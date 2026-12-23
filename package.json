@@ -4,6 +4,9 @@
   "private": true,
   "type": "module",
   "license": "AGPL-3.0-or-later",
+  "author": "Isaiah Macadam (https://github.com/isaiahmacadam)",
+  "homepage": "https://truescale.earth/",
+  "repository": "github:isaiahmacadam/true-scale-earth",
   "engines": { "node": ">=22" },
   "scripts": {
     "dev": "vite",

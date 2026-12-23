@@ -43,4 +43,6 @@ body:
     id: model
     attributes:
       label: Which AI model helped?
-      description: Any model is fine for facts. Or write "none".
+      description: 'Its exact name and version, from the line "AI model:" that it wrote. Please compare it with the model that your app shows, because an AI can get its own name wrong. Only models from APPROVED_MODELS.md, or "none".'
+      placeholder: Claude Opus 5.6
+    validations: { required: true }

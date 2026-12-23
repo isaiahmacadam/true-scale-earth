@@ -2,7 +2,7 @@
 
 This licence covers the city data: everything in `cities/` and `public/data/`. The program code of the models in `cities/*/models/*.js` is under the [code licence](LICENSE). The measurements in it are city data.
 
-Copyright 2026 isaiahmacadam and the contributors to this project. This database is made available under the Open Database License, whose full text follows. Any rights in individual contents of the database are licensed under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Data from other owners keeps the credits in [CREDITS.md](CREDITS.md).
+Copyright 2026 Isaiah Macadam ([isaiahmacadam](https://github.com/isaiahmacadam)) and the contributors to this project. This database is made available under the Open Database License, whose full text follows. Any rights in individual contents of the database are licensed under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Data from other owners keeps the credits in [CREDITS.md](CREDITS.md).
 
 ## Open Data Commons Open Database License (ODbL)
 

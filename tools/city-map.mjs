@@ -1,5 +1,5 @@
 // Draws a city as a printed map from its own data, for the page for contributors: coast, parks, bridges, and every building.
-// Buildings whose walls we know are black. Those with a guessed colour or material are pale.
+// Buildings that already show their real walls are black, the others are pale.
 // usage: node tools/city-map.mjs <file.svg> [city]
 import { readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js'; import { Streets } from '../src/play/streets.js';

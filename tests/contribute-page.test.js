@@ -6,8 +6,9 @@ test('the page for contributors carries the real tasks, spots, models and names'
   assert.ok(data.tasks.length > 5 && data.spots.length > 5 && data.regions.length > 1 && data.helpers.length); assert.equal(data.regions[0].id, 'lower-mainland');
   assert.ok(data.models.every((m) => /\d/.test(m))); assert.match(data.text, /^Task: .+$/m); assert.match(data.enrich, /<number of the issue>/);
 });
-test('it begins with what we would love most, and allows itself nothing but its own code and the public list on GitHub', () => {
-  assert.match(page, /<\/h1>\s*<p class="love">What we'd love most is real details: /); assert.ok(data.weights.mistake > data.weights.idea);
+test('it begins with how to contribute and the game at its best, then what we would love most, and allows itself nothing but its own code and the public list on GitHub', () => {
+  assert.match(page, /<h1[^>]*>How to contribute<\/h1>/); assert.ok(page.indexOf('<h1') < page.indexOf('../preview.jpg') && page.indexOf('../preview.jpg') < page.indexOf("What we'd love most is real details: ") && page.indexOf("What we'd love most is real details: ") < page.indexOf('Do you know this corner?'));
+  const ways = [...page.matchAll(/<li><a href="#(\w+)">/g)].map((m) => m[1]); assert.deepEqual(ways, ['detail', 'photo', 'ai', 'code']); for (const w of ways) assert.match(page, new RegExp(`class="view[^"]*" id="${w}" hidden`)); assert.doesNotMatch(page.replace(/<script id="data".*?<\/script>/s, ''), /guess(ed)? /i); assert.ok(data.weights.mistake > data.weights.idea);
   const rule = page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1], own = [...page.matchAll(/<script(?: type="module")?>([\s\S]*?)<\/script>/g)]; assert.equal(own.length, 2); for (const [, code] of own) assert.ok(rule.includes(`'sha256-${createHash('sha256').update(code).digest('base64')}'`)); assert.match(rule, /default-src 'none'/); assert.match(rule, /connect-src https:\/\/api\.github\.com;/);
 });
 test('it is light for everybody at first, and every colour of words can be read in light and in dark', () => {
@@ -28,5 +29,5 @@ test('it offers asks of every size, each with all that is needed', () => {
 test('the page has no examples or drafts left in it, and only links to pages that we mean', () => {
   assert.doesNotMatch(page.replace(/<script id="data".*?<\/script>/s, ''), /example|draft|lorem/i);
   for (const a of data.asks) for (const [link] of (a.text || '').matchAll(/https?:\S+/g)) assert.match(link, /^https:/);                   // an ask may quote the source of a guess, as plain text
-  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['github.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
+  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['github.com', 'x.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
 });

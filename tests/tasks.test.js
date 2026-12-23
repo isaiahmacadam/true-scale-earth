@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { COLUMNS, LOVE, QUALITY, nextSteps } from '../tools/next-steps.mjs';
+import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
 import { answers, claims, free, give, read, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const task = (id, o = {}) => read(`town/old/${id}`, `# ${id}\n\n- State: ${o.state || 'open'}\n- Size: ${o.size || 'small'}\n- Reach: ${o.reach || 'area'}\n- 3D: ${o.three || 'no'}\n${o.by ? `- By: ${o.by}\n` : ''}- After: ${o.after || 'nothing'}\n- Files: ${o.files || `\`packs/town/old/${id}.csv\``}\n\nText.\n\n## Done when\n\n- [ ] It is.\n`);
@@ -45,7 +45,8 @@ test('real details come first, and a place that was begun is finished before the
 });
 test('every text that an agent copies says what we would love most, in the same words', () => {
   const read = (f) => readFileSync(root + f, 'utf8'), texts = [...read('packs/README.md').matchAll(/```\n(Please[\s\S]+?)```/g)].map((m) => m[1]); assert.equal(texts.length, 2); for (const t of texts) assert.ok(t.includes(QUALITY));
-  assert.ok(QUALITY.startsWith(LOVE)); assert.ok(read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1].includes(LOVE)); for (const t of nextSteps(root.replace(/\/$/, '')).asks) if (t.size === 'tiny') assert.ok(t.text.includes(LOVE), t.id);
+  assert.ok(QUALITY.startsWith(LOVE)); assert.ok(read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1].includes(LOVE)); for (const t of nextSteps(root.replace(/\/$/, '')).asks) if (t.size === 'tiny') { assert.ok(t.text.includes(LOVE), t.id); assert.match(t.text, /^First say which model and version you are.+"AI model: </, t.id); }
+  const list = listed(models(read('APPROVED_MODELS.md'))); assert.match(list, /^Claude Opus 5\.6 or higher, GPT Astra 6\.3 or higher and /); assert.ok(read('docs/REVIEWS.md').includes(`Only ${list} may review`)); for (const t of texts) assert.ok(/^1\. First say which model and version you are, exactly\. Check yourself against APPROVED_MODELS\.md/m.test(t) && t.includes('"AI model: '));
   for (const f of ['answer', 'claim', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f);
 });
 test('answers are counted for each ask', () => { const q = (id) => ({ body: `### Ask\n\n${id}\n\n### Answer\n\nx` }), n = answers([q('a/scan/-3_4'), q('a/scan/-3_4'), q('b/story/x'), { body: null }]); assert.equal(n.get('a/scan/-3_4'), 2); assert.equal(n.get('b/story/x'), 1); });

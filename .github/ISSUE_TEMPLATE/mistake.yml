@@ -25,3 +25,9 @@ body:
       label: How do you know?
       description: A link to a photo, map or official page, with its date. A detail with a link goes ahead in the list. "I live there" helps too. No Google Street View or Google Earth.
     validations: { required: true }
+  - type: input
+    id: model
+    attributes:
+      label: Which AI model helped? (optional)
+      description: 'Leave this empty if none did. Otherwise its exact name and version. Only models from APPROVED_MODELS.md.'
+      placeholder: Claude Opus 5.6

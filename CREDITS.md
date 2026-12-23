@@ -1,5 +1,7 @@
 # Credits
 
+**True Scale Earth was created by Isaiah Macadam** ([GitHub](https://github.com/isaiahmacadam), [@casualisaiah on X](https://x.com/casualisaiah)) in 2026. This credit has to stay in every copy and every changed version, see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
+
 This project stands on open data and open code. Please keep these credits when you reuse it. The game shows the data credits under "About and sources".
 
 ## City data: Vancouver
@@ -26,4 +28,4 @@ The full licence texts of the code and fonts that ship with the game are in [pub
 
 Thank you to everyone who helped: name or GitHub name, and what you did.
 
-- [isaiahmacadam](https://github.com/isaiahmacadam): idea, direction and maintenance
+- [Isaiah Macadam](https://github.com/isaiahmacadam): creator, direction and maintenance

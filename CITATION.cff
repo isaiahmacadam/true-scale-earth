@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "Please name this project and its creator when you use it."
+title: "True Scale Earth"
+type: software
+authors:
+  - given-names: Isaiah
+    family-names: Macadam
+    alias: isaiahmacadam
+repository-code: "https://github.com/isaiahmacadam/true-scale-earth"
+url: "https://truescale.earth/"
+license: AGPL-3.0-or-later
+date-released: "2026-12-23"

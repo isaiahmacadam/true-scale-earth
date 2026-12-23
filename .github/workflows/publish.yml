@@ -69,17 +69,18 @@ jobs:
         if: steps.version.outputs.new
       - run: node tools/apply-places.mjs after
         if: steps.version.outputs.ready
-      # the picture that a link to the game shows in a chat. It is taken in the game, right here, so no picture is stored in the project
+      # the picture that a link to the game shows in a chat, and the first one on the page for contributors. It is taken in the game, right here, so no picture is stored in the project
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg dist/preview.jpg
         if: steps.version.outputs.ready
-        continue-on-error: true
-      # the corners on the page for contributors, taken in the game as well. Without them the page asks its questions in words
-      - run: CHROME=$(command -v google-chrome) PAGES=2 SIZE=1200x675 VIEWS=cities/vancouver/corners.json timeout 900 node tools/views.mjs dist/contribute/look
-        if: steps.version.outputs.ready && hashFiles('cities/vancouver/corners.json')
         continue-on-error: true
         timeout-minutes: 14
         env:
           SHOT: coal-harbour-in-the-evening-sun
+      # the corners on the page for contributors, taken in the game as well. Without them the page asks its questions in words
+      - run: CHROME=$(command -v google-chrome) PAGES=2 SIZE=1200x675 VIEWS=cities/vancouver/corners.json timeout 900 node tools/views.mjs dist/contribute/look
+        if: steps.version.outputs.ready && hashFiles('cities/vancouver/corners.json')
+        continue-on-error: true
+        timeout-minutes: 16
       - uses: actions/upload-pages-artifact@v5
         if: steps.version.outputs.ready
         with:
