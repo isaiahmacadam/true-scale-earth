@@ -1,0 +1,80 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+// The worker and the materials need a browser. Here the worker is played by the test.
+const asked = [];
+registerHooks({
+  resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'fake:worker', shortCircuit: true } : s.endsWith('materials.js') ? { url: 'fake:materials', shortCircuit: true } : next(s, c),
+  load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
+});
+globalThis.asked = asked; globalThis.location = { href: 'http://localhost/' };
+const { City } = await import('../src/world/city.js'), { blockOf } = await import('../src/city/box.js');
+
+const card = { createBuffer: () => ({}), getParameter() {}, bindVertexArray() {}, bindBuffer() {}, bufferData() {}, bufferSubData() {} }, trees = { tileMesh: (l) => ({ geometry: { dispose() {} }, n: l.length / 6 }) };      // a graphics card that takes everything
+const mesh = (o = {}) => ({ pos: new Float32Array(9), nor: new Int8Array(12), mat: new Uint8Array(12), fac: new Float32Array(12), sty: new Uint8Array(12), col: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]), ...o });
+const none = () => new Float32Array(0);
+function answer({ id, near, body, full, walls }) {
+  const [i, j] = id.split('_').map(Number), idx = new Uint32Array(6), d = { id, x: i * 400, y: j * 400, bytes: 1 };
+  if (near) Object.assign(d, { ground: mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) }), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
+  if (body) Object.assign(d, { light: mesh(), blocks: { at: new Float32Array(4), dim: new Float32Array(4), sty: new Uint8Array(4), tint: new Uint8Array(4), lid: new Uint8Array(4) }, balc: none(), trees: none(), objs: none(), cars: none(), signs: [], walls: none(), roofs: none(), rails: none(), pier: null });
+  if (full || walls) d.build = mesh();
+  return d;
+}
+function world() {
+  asked.length = 0; const tiles = []; for (let i = 0; i < 20; i++) tiles.push([i, 0]);
+  const city = new City({ add() {}, remove() {} }, { tiles, grid: [0, 0], extent: [0, 0, 8000, 400], tile: 400, seaLevel: 0 }, '', null, trees, null, card), log = [];
+  const settle = (x, up = 0) => { city.update(x, 200, 0, 0, up); while (asked.length) { const [w, m] = asked.shift(); log.push(m); w.onmessage({ data: answer(m) }); } city.update(x, 200, 0, 0, up); };
+  return { city, log, settle, exact: () => city.index.filter((t) => t.near).map((t) => t.i) };
+}
+
+test('every tile comes once, and only the ones close by with exact ground', () => {
+  const { city, log, settle, exact } = world(); settle(200);
+  assert.equal(log.length, 20); assert.equal(city.tiles.size, 20); assert.deepEqual(exact(), [0, 1, 2]); assert.equal(city.ready(200, 200, 600), 1);
+});
+
+test('exact ground follows the rider and is given back behind', () => {
+  const { city, log, settle, exact } = world(); settle(200); log.length = 0; settle(4200);
+  assert.deepEqual(exact(), [8, 9, 10, 11, 12]); assert.ok(log.every((m) => (m.near || m.walls) && !m.body), 'nothing comes twice'); assert.equal(new Set(log.map((m) => m.id)).size, log.length);
+  const old = city.tiles.get('0_0'); assert.equal(old.road, null); assert.equal(old.foot, null); assert.ok(old.group.userData.ground.light.visible); assert.ok(!old.group.userData.ground.near);
+});
+
+test('a small step back and forth fetches nothing again', () => { const { log, settle } = world(); settle(2000); log.length = 0; for (let k = 0; k < 6; k++) settle(2000 + 150 * (k % 2)); assert.ok(log.length <= 1); });
+
+test('from high up no exact ground is needed', () => { const { settle, exact } = world(); settle(2000, 1600); assert.deepEqual(exact(), []); });
+
+test('after a jump across the map the rider waits for the ground', () => {
+  const { city, settle } = world(); settle(200); assert.equal(city.here(200, 200, 0), true); assert.equal(city.here(6000, 200, 0), false); settle(6000); assert.equal(city.here(6000, 200, 0), true);
+});
+
+test('on a map that reaches further than its tiles, trees of a landmark and the ground underfoot still belong to the tile they stand on', async () => {
+  asked.length = 0; const tiles = []; for (let i = 0; i < 20; i++) tiles.push([i, 0]); const man = { tiles, grid: [0, 0], extent: [-800, -400, 8000, 400], tile: 400, seaLevel: 0 }, city = new City({ add() {}, remove() {} }, man, '', null, trees, null, card); city.terrain = { ground: () => 0 };
+  city.plant([[4100, 100, 9, 3, 0]]); assert.deepEqual(Object.keys(city.planted), ['10_0']);
+  const { Around } = await import('../src/sound/around.js'), looked = [], ear = Object.assign(Object.create(Around.prototype), { man, t: {}, sky: { deck: () => null }, city: { tiles: { get: (id) => { looked.push(id); return { group: { userData: { ground: { light: {} } } } }; } }, step: () => 1 } });
+  assert.equal(ear.ground(4100, 100), 1, 'ground that has not arrived yet is no crash'); assert.deepEqual(looked, ['10_0']);
+});
+
+test('shapes are given up once the graphics card has them, and the sounds still know what lies underfoot', async () => {
+  const { city, settle } = world(); settle(200); const t = city.tiles.get('0_0'), { near } = t.group.userData.ground; for (const m of [near]) for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) { a.onUploadCallback(); assert.equal(a.array.length, 0); }
+  const { Around } = await import('../src/sound/around.js'), ear = Object.assign(Object.create(Around.prototype), { man: city.man, t: {}, sky: { deck: () => null }, city });
+  t.foot[20 * 400 + 30] = 4; assert.deepEqual([ear.ground(30.5, 20.5), ear.ground(31.5, 20.5), ear.ground(30.5, 21.1)], [4, null, null]);
+});
+
+test('far buildings are boxes, and real ones come before you are near', () => {
+  const { city, log, settle } = world(), real = () => city.index.filter((t) => t.full).map((t) => t.i), seen = (id) => { const t = city.tiles.get(id), q = city.boxes.square(t); return [!!t.stone, q.tiles.has(t) && !!q.mesh]; };
+  settle(200); assert.deepEqual(real(), [0, 1, 2, 3]); assert.deepEqual(seen('3_0'), [true, false]); assert.deepEqual(seen('12_0'), [false, true]);
+  settle(1900); assert.deepEqual(seen('0_0'), [true, false], 'some slack before they go');
+  settle(3600); assert.deepEqual(seen('12_0'), [true, false]); assert.deepEqual(seen('0_0'), [false, true]);
+  settle(7000); assert.deepEqual(seen('0_0'), [false, true]); log.length = 0; for (let k = 0; k < 6; k++) settle(7000 + 150 * (k % 2)); assert.ok(log.length <= 1);
+});
+
+test('a box stands where its building stands, turned and as large as its floor', () => {
+  const c = Math.cos(.4), s = Math.sin(.4), at = ([x, y]) => [50 + x * c - y * s, 70 + x * s + y * c], b = blockOf([[-10, -4], [10, -4], [10, 4], [-10, 4]].map(at), 3, 33, 4); assert.deepEqual([...b.at, ...b.dim].map((v) => +v.toFixed(3)), [50, 3, -70, .4, 20, 30, 8, 1]);
+  const l = blockOf([[0, 0], [20, 0], [20, 5], [5, 5], [5, 20], [0, 20]], 0, 9, 0); assert.ok(Math.abs(l.dim[0] * l.dim[2] - 175) < 1e-6);
+});
+
+test('walls and roofs of a tile are sorted in when somebody comes near, once, and also from the tile next door', () => {
+  const { city, settle } = world(), { wait } = city; city.wait = function (t, d) { const [x, y] = t.at; wait.call(this, t, { walls: new Float32Array([x + 390, y + 10, x + 420, y + 10, 5]), rails: d.rails, roofs: new Float32Array([5, 1, 4, x + 380, y, x + 420, y, x + 420, y + 40, x + 380, y + 40, 0]) }); };
+  settle(200); assert.equal(city.walls.size, 0); assert.equal([...city.wallsNear(4410, 10)].filter((s) => s.id === '10_0').length > 0, true); assert.equal(city.roof(4410, 20, 9), 5); const n = city.walls.size;
+  [...city.wallsNear(4410, 10)]; assert.equal(city.walls.size, n); assert.equal(city.asleep.size, 17); city.drop(city.tiles.get('10_0')); city.drop(city.tiles.get('3_0')); assert.equal([...city.wallsNear(4405, 10)].length, 0); assert.equal(city.asleep.size, 16);
+});

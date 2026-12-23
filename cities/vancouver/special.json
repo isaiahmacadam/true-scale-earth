@@ -1,0 +1,21 @@
+{
+  "_help": "Special dates of this city, read by src/life/special.js. sites: from where fireworks go up (at, metres east and north; along: heading of the barge in radians from east) and a good spot to watch from. fireworks: a fixed month and date, or the first such weekday (0 is Sunday) on or after `from`; looked: when the source was read; hour is the clock there; last: the year of the last one if it is no longer held, and then it only runs when somebody picks it. moments: anything else worth seeing: place (where to try it if it cannot happen near the player), hour, note (a few words), start (the name of a starter, see src/play/moments.js), and month and date if it has a day of its own. The colours of landmarks by date are in lights.json. Plain names only: no sponsors and no event brands. Every date needs a source.",
+  "sites": {
+    "bay": { "name": "English Bay", "at": [-1985, 15], "along": 1.0, "watch": [-1640, 180], "guess": "The barge lies in the middle of English Bay, the exact spot is our estimate" },
+    "harbour": { "name": "Coal Harbour", "at": [300, 1040], "along": 0.1, "watch": [-20, 630], "guess": "The barge lay in the inlet a short way off Canada Place, the exact spot is our estimate" }
+  },
+  "fireworks": [
+    { "id": "summer", "name": "Summer fireworks", "site": "bay", "month": 7, "weekday": 5, "from": 29, "hour": 22, "seed": 3,
+      "colours": [[1, 0.16, 0.10], [0.16, 0.42, 1], [0.22, 1, 0.35], [0.72, 0.26, 1], [1, 0.60, 0.18]],
+      "source": "https://vancouver.ca/parks-recreation-culture/summer-lights-in-english-bay.aspx", "looked": "2026-12-23", "guess": "Held on Friday, July 31, 2026, at about 10 pm. That it stays the Friday before the August holiday is our guess." },
+    { "id": "canadaday", "name": "Canada Day", "site": "harbour", "month": 7, "date": 1, "hour": 22.5, "last": 2019, "seed": 5,
+      "colours": [[1, 0.10, 0.08], [1, 0.92, 0.86], [1, 0.12, 0.10], [1, 0.62, 0.22]],
+      "source": "https://vancouversbestplaces.com/canada-day-at-canada-place/", "looked": "2026-12-23" },
+    { "id": "newyear", "name": "New Year's Eve", "site": "harbour", "month": 12, "date": 31, "hour": 23.98, "last": 2019, "seed": 8,
+      "colours": [[1, 0.62, 0.22], [0.55, 0.75, 1], [1, 0.90, 0.80], [0.70, 0.28, 1]],
+      "source": "https://dailyhive.com/vancouver/vancouver-fireworks-2026-new-years-eve-nye", "looked": "2026-12-23", "guess": "The source says the last one was before the pandemic. December 31, 2019, is our reading of that." }
+  ],
+  "moments": [
+    { "id": "orcas", "name": "Orcas swim by", "note": "A family swims by, about 120 metres out", "place": "Third Beach", "hour": 11, "start": "orcas" }
+  ]
+}

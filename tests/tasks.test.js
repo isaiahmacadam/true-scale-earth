@@ -1,0 +1,58 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { COLUMNS, LOVE, QUALITY, nextSteps } from '../tools/next-steps.mjs';
+import { answers, claims, free, give, read, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
+const root = new URL('..', import.meta.url).pathname;
+const task = (id, o = {}) => read(`town/old/${id}`, `# ${id}\n\n- State: ${o.state || 'open'}\n- Size: ${o.size || 'small'}\n- Reach: ${o.reach || 'area'}\n- 3D: ${o.three || 'no'}\n${o.by ? `- By: ${o.by}\n` : ''}- After: ${o.after || 'nothing'}\n- Files: ${o.files || `\`packs/town/old/${id}.csv\``}\n\nText.\n\n## Done when\n\n- [ ] It is.\n`);
+
+test('the real list is complete, and nobody shares a file', () => { const all = readAll(root); assert.ok(all.length > 20); assert.deepEqual([...wrongTasks(all), ...wrongRegions(regions(root)), ...wrongPacks(regions(root), root)], []); });
+test('two tasks on one file are found, also through a folder', () => {
+  const a = task('a', { files: '`packs/x/one.js`' }), b = task('b', { files: '`packs/x/*`' }); assert.match(wrongTasks([a, b])[0], /both change/);
+  assert.deepEqual(wrongTasks([a, task('b', { files: '`packs/x/*`', after: 'a' })]), []);                 // one after the other is fine
+  assert.deepEqual(wrongTasks([{ ...a, state: 'done', by: 'Robin' }, b]), []);
+});
+test('incomplete tasks, unknown names and circles are found', () => {
+  assert.ok(wrongTasks([read('town/old/x', '# x\n')]).length >= 6); assert.match(wrongTasks([task('a', { after: 'zzz' })])[0], /doesn't exist/);
+  assert.ok(wrongTasks([task('a', { after: 'b' }), task('b', { after: 'a' })]).some((w) => /waits for itself/.test(w)));
+  assert.match(wrongTasks([task('a', { files: '`tools/limits.json`' })])[0], /not for a task/); assert.match(wrongTasks([task('a', { state: 'done' })])[0], /to thank/);
+});
+test('a claim ends after 7 days, and the first one counts', () => {
+  const now = Date.parse('2027-01-20'), q = (number, who, made, last, name = 'town/old/a') => ({ number, user: { login: who }, created_at: made, updated_at: last, body: `### Task\n\n${name}\n\n### Which agent` });
+  const held = claims([q(2, 'late', '2027-01-15', '2027-01-19'), q(1, 'first', '2027-01-14', '2027-01-18'), q(3, 'gone', '2027-01-01', '2027-01-10', 'town/old/b')], now);
+  assert.equal(held.get('town/old/a').by, 'first'); assert.equal(held.has('town/old/b'), false);
+  const all = [task('a'), task('b'), task('c', { after: 'b' })]; assert.deepEqual(all.filter((t) => free(t, all, held)).map((t) => t.id), ['town/old/b']);
+});
+test('a finished task may change only its own files, by the list from before', () => {
+  const was = [task('a')], now = [task('a', { state: 'done', by: 'anonymous', files: '`src/main.js`' })];
+  assert.deepEqual(wrongDiff(was, now, ['packs/town/old/a.csv', 'packs/town/old/tasks/a.md', 'CREDITS.md']), []);
+  assert.equal(wrongDiff(was, now, ['src/main.js']).length, 1); assert.deepEqual(wrongDiff(was, was, ['src/main.js']), []);
+});
+
+test('the gaps in the city files become asks that stand alone', () => {
+  const { asks, levels } = nextSteps(root.replace(/\/$/, '')), all = readAll(root); assert.equal(new Set([...asks, ...all].map((t) => t.id)).size, asks.length + all.length); assert.ok(asks.length > 50 && levels.length);
+  for (const t of asks) { assert.match(t.id, /^[\w./-]+$/); assert.ok(t.title && t.text.length > 150 && !/undefined|NaN|\[object/.test(t.title + t.text), t.id); assert.ok(t.size === 'tiny' ? !t.files.length : t.files.length, t.id); }
+  assert.deepEqual([...new Set(asks.map((t) => t.size))].filter((s) => !['tiny', 'small', 'large'].includes(s)), []);
+});
+test('everybody gets an ask that fits, and the ones that help most places come up more often', () => {
+  const list = [task('one', { reach: 'place' }), task('all', { reach: 'everywhere' }), task('shape', { three: 'yes', reach: 'everywhere' }), task('long', { size: 'large' })], n = { one: 0, all: 0 };
+  for (let k = 0; k < 90; k++) n[give(list, 'small', { no3d: true, random: () => k / 90 }).title]++; assert.ok(n.one > 0 && n.all > 5 * n.one); assert.equal(give(list, 'large').title, 'long');
+  assert.equal(give(list, 'tiny'), undefined); assert.equal(give(list, 'small', { inside: 'elsewhere' }), undefined);
+});
+test('real details come first, and a place that was begun is finished before the next one starts', () => {
+  const all = [...readAll(root).filter((t) => t.state === 'open'), ...nextSteps(root.replace(/\/$/, '')).asks], sum = (l) => l.reduce((n, t) => n + weight(t), 0);
+  for (const size of ['tiny', 'small', 'medium']) { const fit = all.filter((t) => t.size === size); assert.ok(sum(fit.filter((t) => t.detail)) > .75 * sum(fit), size); }
+  const a = task('a'); assert.ok(weight({ ...a, begun: true }) > weight(a)); assert.ok(weight({ ...a, detail: true }) > weight(a));
+});
+test('every text that an agent copies says what we would love most, in the same words', () => {
+  const read = (f) => readFileSync(root + f, 'utf8'), texts = [...read('packs/README.md').matchAll(/```\n(Please[\s\S]+?)```/g)].map((m) => m[1]); assert.equal(texts.length, 2); for (const t of texts) assert.ok(t.includes(QUALITY));
+  assert.ok(QUALITY.startsWith(LOVE)); assert.ok(read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1].includes(LOVE)); for (const t of nextSteps(root.replace(/\/$/, '')).asks) if (t.size === 'tiny') assert.ok(t.text.includes(LOVE), t.id);
+  for (const f of ['answer', 'claim', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f);
+});
+test('answers are counted for each ask', () => { const q = (id) => ({ body: `### Ask\n\n${id}\n\n### Answer\n\nx` }), n = answers([q('a/scan/-3_4'), q('a/scan/-3_4'), q('b/story/x'), { body: null }]); assert.equal(n.get('a/scan/-3_4'), 2); assert.equal(n.get('b/story/x'), 1); });
+test('facts about a street are complete, and never from a map that we may not use', () => {
+  const file = (row) => `${COLUMNS}\n${row}\n`, name = 'homer-street_6_-2.csv', ok = '49.28305,-123.11098,500,4,brick,#8f4a37,bakery,round corner,https://commons.wikimedia.org/a,Robin,2026-05,,,';
+  assert.deepEqual(wrongStep(name, file(ok)), []); assert.deepEqual(wrongStep(name, file('49.28305,-123.11098,,,,,,,,,,,,')), []);
+  for (const [a, b] of [['#8f4a37', 'red'], ['brick', 'marzipan'], ['2026-05', 'May'], [',Robin', ','], ['commons.wikimedia.org/a', 'www.google.com/maps/@1'], [',,,', ',https://b.org,Robin,2026,'], ['bakery', 'bakery, cafe'], ['49.28305', '49.2']]) assert.ok(wrongStep(name, file(ok.replace(a, b))).length, b);
+  assert.ok(wrongStep('photo.png', '').length); assert.ok(wrongStep(name, 'a,b\n').length);
+});
+test('a city is built only once the maintainer has opened it', () => { const r = (c) => [{ cities: [{ id: 'x', state: 'core-started', at: [0, 0], maintainer: 'a', position: 'b', heights: 'c', ...c }] }]; assert.match(wrongRegions(r({}))[0], /not open for building/); assert.deepEqual(wrongRegions(r({ building: true })), []); });

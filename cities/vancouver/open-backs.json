@@ -1,0 +1,31 @@
+{
+ "_help": "For tools/check-walls.mjs: upright surfaces that show both their sides, in square metres, because they are meant to be open. A model that is not named here may have 25. More than that is usually a missing wall: close it, or name the model here with the reason.",
+ "_slits_help": "For tools/check-slits.mjs: narrow slits between two walls that are left in a model. A model that is not named here may have none.",
+ "_slits": { "robson-square": 4, "science-world": 4, "the-post": 4, "victory-square": 3, "canada-place": 2, "cruise-ship": 1, "bridge-chandelier": 1, "scooped-tower": 1 },
+ "models": {
+  "lions-gate-bridge": { "area": 9430, "why": "girders, trusses and railings of a bridge, open to all sides" },
+  "skytrain": { "area": 5585, "why": "edges of the guideway and platform screens" },
+  "bridge-chandelier": { "area": 4770, "why": "ribs and frames under a bridge, open to all sides" },
+  "burrard-bridge": { "area": 135, "why": "arches and screens on the bridge" },
+  "senakw": { "area": 1055, "why": "the glass rises 3 m above the roof as a screen" },
+  "central-library": { "area": 720, "why": "the outer wall stands free of the building" },
+  "canada-place": { "area": 495, "why": "sails, masts and screens" },
+  "bc-place": { "area": 485, "why": "steel edges of the walkways and the cable roof" },
+  "cruise-ship": { "area": 390, "why": "open decks and lifeboats" },
+  "butterfly": { "area": 335, "why": "curved edges of the balconies" },
+  "the-post": { "area": 300, "why": "columns and lintels in front of glass, screens" },
+  "vancouver-house": { "area": 255, "why": "frames of the open top floor" },
+  "hanging-building": { "area": 140, "why": "the glass hangs clear of the core" },
+  "art-gallery": { "area": 135, "why": "columns, parapets and the porch" },
+  "one-wall": { "area": 110, "why": "the glass runs past the corners as fins" },
+  "electra": { "area": 105, "why": "piers on the wings and the crown" },
+  "convention-centre": { "area": 85, "why": "fins and stairs" },
+  "science-world": { "area": 70, "why": "canopies and screens" },
+  "robson-square": { "area": 60, "why": "planters and the waterfall" },
+  "convention-centre-grounds": { "area": 55, "why": "screens and stairs" },
+  "law-courts": { "area": 50, "why": "parapets" },
+  "first-baptist": { "area": 50, "why": "gables and parapets" },
+  "port": { "area": 265, "why": "the raised sides of the ship's bow, seen from above" },
+  "waterfront": { "area": 250, "why": "thin walls of the passage to the ferries, drawn from both sides, and parapets of the station" }
+ }
+}

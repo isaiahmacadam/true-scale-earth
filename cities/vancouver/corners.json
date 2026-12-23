@@ -1,0 +1,13 @@
+{
+  "_help": "Corners that the page for contributors shows as pictures from the game, each with one question that somebody who knows the place can answer. Ask only about something that the city really guesses. at and cam are as in tools/views.json, reach is how far the city has to be there, in metres, and the pictures are taken while the site is published: VIEWS=cities/vancouver/corners.json node tools/views.mjs <folder>. When a question is answered, replace it with another one. names and water: what the printed map calls its parts, [name, east, north].",
+  "vancouver": [
+    {"name": "seawall", "place": "Stanley Park seawall, by the Nine O'Clock Gun", "ask": "What divides the bike lane from the footpath here?", "at": [250, 1500], "cam": [245, 1497, 2, 205, 1462, 1], "reach": 2300},
+    {"name": "homer", "place": "Homer Street, near Drake Street", "ask": "Which of these fronts are really red brick?", "at": [-259, -1130], "cam": [-262, -1128, 1.7, -223, -1146, 5.5]},
+    {"name": "keefer", "place": "Keefer Street, near Main Street", "ask": "What colour are these fronts really?", "at": [1474, -569], "cam": [1455, -575, 1.7, 1500, -560, 6]},
+    {"name": "trounce", "place": "Trounce Alley, Gastown", "ask": "It was paved again in 2026. What does it look like now?", "at": [1205, -150], "cam": [1203, -150, 1.7, 1180, -149, 2]},
+    {"name": "pender", "place": "West Pender Street, near Richards Street", "ask": "What are these walls really made of?", "at": [621, -165], "cam": [612, -158, 1.7, 652, -198, 8]},
+    {"name": "mainland", "place": "Mainland Street, Yaletown", "ask": "Is there a raised loading dock along these shops?", "at": [78, -956], "cam": [82, -948, 1.7, 96, -900, 4]}
+  ],
+  "names": [["Stanley Park", -1700, 2100], ["West End", -950, 330], ["Downtown", 250, -260], ["BC Place", 720, -800], ["Granville Island", -1080, -1560], ["Kitsilano", -2550, -1650], ["Yaletown", 210, -1090], ["Chinatown", 1560, -350], ["Olympic Village", 720, -1560], ["Fairview", -500, -2200], ["Mount Pleasant", 1500, -2100], ["Strathcona", 2230, -480], ["Port", 1950, 380]],
+  "water": [["English\nBay", -3250, 1500], ["Burrard Inlet", 1750, 700], ["Coal Harbour", -300, 1250], ["False Creek", 330, -1420]]
+}

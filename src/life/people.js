@@ -1,0 +1,184 @@
+// The people of the city: they walk along the mapped sidewalks and paths, wait at crossings, stop for a talk, sit on benches, jog on
+// the seawall and walk their dogs. They step aside for you, and nobody can ever be hit. How full a place is comes from
+// cities/<city>/people.json, and the shapes from world/figures.js. Positions are metres: x east, y north, z up.
+import { CLIPS } from './gait.js';
+import { dress, warmth } from './wardrobe.js';
+import { Figures, WEAR } from '../world/figures.js';
+import { PEOPLE } from '../settings.js';
+import { SEATS, along, seatsNear } from '../play/seats.js';
+import { Scenes } from './scenes.js';
+
+//             0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15   16   17   18   19   20   21   22   23
+const HOURS = {   // guesses in the usual shape of a day, not counts
+  day:     [.05, .03, .02, .02, .03, .08, .22, .55, .95, .80, .72, .85, 1.0, .95, .80, .80, .90, 1.0, .75, .50, .38, .30, .20, .10],
+  evening: [.35, .22, .12, .05, .04, .06, .12, .25, .40, .48, .58, .72, .88, .88, .85, .86, .90, 1.0, 1.0, 1.0, .98, .90, .75, .55],
+  all:     [.12, .08, .05, .04, .06, .15, .32, .55, .72, .78, .85, .92, 1.0, 1.0, .98, .95, .95, .92, .80, .65, .52, .40, .28, .18],
+};
+const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
+const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
+const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
+
+export class People {
+  // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
+  constructor({ net, city, terrain, skyline, streets, place, man, figures, seed = 7 }) {
+    Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.talk = 8; this.frame = 0; this.waiting = 0;
+    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
+  }
+  rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
+  set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
+  clear() { this.scenes.clear(); this.list.length = 0; this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = null; }
+
+  // --- the walks: is this one really free, where does it cross a road, and how busy is it?
+  tileAt(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile; return this.city.tiles.get(`${floor((x - e[0]) / s)}_${floor((y - e[1]) / s)}`); }
+  free(x, y, z, r = .28) { for (const s of this.city.wallsNear(x, y)) { if (s.top < z + .35 || s.bot > z + 1.6) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r) return false; } return true; }
+  survey(w) {
+    const L = w.line.L, n = max(2, Math.ceil(L / 1.5)), T = this.terrain, sea = this.man.seaLevel ?? -1e9; w.done = true; w.ok = false; w.roads = [];
+    for (let i = 0; i <= 1; i++) { w.line.at(L * i, 0, Q); if (!this.tileAt(Q.x, Q.y)) { w.done = false; return; } }
+    // a bridge is tried from above when the way below leads into the water
+    for (const from of [3, 1e3]) {
+      let z = null, good = true, road = null, on = 0; w.roads = []; w.z = new Float32Array(n + 1); w.room = new Float32Array(n * 2 + 2);
+      for (let i = 0; i <= n && good; i++) { const s = L * i / n; w.line.at(s, 0, Q); const h = T.surface(Q.x, Q.y, z === null ? T.ground(Q.x, Q.y) + from : z + 1); if (h < sea + .3 || (z !== null && abs(h - z) > 1.0) || !this.free(Q.x, Q.y, h)) good = false; z = w.z[i] = h; const X = Q.x, Y = Q.y, nx = sin(Q.a), ny = -cos(Q.a); for (const side of [0, 1]) { let k = 0; while (k < 1.5 && this.free(X + (side ? 1 : -1) * nx * (k + .3), Y + (side ? 1 : -1) * ny * (k + .3), h, .3)) k += .3; w.room[i * 2 + side] = k; } const r = this.city.step(Q.x, Q.y) === 0; if (r) { on++; road ? road[1] = s : w.roads.push(road = [s, s]); } else if (road && s - road[1] > 1.6) road = null; }
+      if (!good) continue; if (w.kind !== 1 && on / (n + 1) > .45) w.roads = [[0, L]]; w.ok = true; break;
+    }
+    if (w.kind === 1) w.roads = [[min(.4, L * .1), L - min(.4, L * .1)]]; w.roads = w.roads.filter((r) => r[1] - r[0] > 1.5); w.along = w.kind !== 1 && w.roads.some((r) => r[1] - r[0] > 26); if (w.along) w.ok = false;       // that is no crossing but a walk in the road
+    w.line.at(L / 2, 0, Q); const name = this.streets.where(Q.x, Q.y)[0], P = this.place; let q = P.streets?.[name]; const sea_ = !q && (this.man.quays || []).some((k) => { const l = k.line; for (let i = 0; i < l.length - 1; i++) { const dx = l[i + 1][0] - l[i][0], dy = l[i + 1][1] - l[i][1], t = clamp(((Q.x - l[i][0]) * dx + (Q.y - l[i][1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(Q.x - l[i][0] - dx * t, Q.y - l[i][1] - dy * t) < 14) return true; } return false; });
+    if (q?.box && (Q.x < q.box[0] || Q.y < q.box[1] || Q.x > q.box[2] || Q.y > q.box[3])) q = null; w.area = sea_ ? P.seawall : q || (name ? { busy: 1, peak: 'all' } : P.paths) || { busy: 1, peak: 'all' }; w.place = sea_ ? 'seawall' : name;
+  }
+  weight(w) { return w.ok && w.kind !== 1 && w.line.L > 5 ? w.line.L * w.area.busy * at(HOURS[w.area.peak] || HOURS.all, this.hour) : 0; }
+  gather(me) {
+    const moved = hypot(me.x - this.at[0], me.y - this.at[1]), v = this.city.version; if (moved > 400) { this.clear(); this.fresh = true; }
+    if (moved > 30 || (this.version !== v && this.frame % 30 === 0)) { this.at = [me.x, me.y]; this.version = v; this.near = this.net.around(this.net.wgrid, me.x, me.y, REACH + 20); this.todo = this.near.filter((w) => !w.done); this.furnish(me); this.sum = -1; }
+    for (let i = this.fresh ? 400 : 5; i > 0 && this.todo.length; i--) { this.survey(this.todo.pop()); this.sum = -1; }
+    if (this.sum < 0 || this.frame % 240 === 0) { this.walks = this.near.filter((w) => w.ok); this.sum = this.walks.reduce((s, w) => s + this.weight(w), 0); }
+  }
+  furnish(me) {                                        // benches, and things to walk around, by squares of 6 m
+    this.things.clear(); this.seats = seatsNear(this.city, this.terrain, me.x, me.y, REACH); for (const t of this.city.near(me.x, me.y, REACH)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) { if (hypot(o[i] - me.x, o[i + 1] - me.y) > REACH) continue; const k = o[i + 4], r = BLOCKS[k]; if (r || SEATS[k]) { const c = `${floor(o[i] / 6)},${floor(o[i + 1] / 6)}`, b = { x: o[i], y: o[i + 1], r: r || .75 }; (this.things.get(c) || this.things.set(c, []).get(c)).push(b); } }
+  }
+
+  // --- who comes, and who has gone
+  populate(me) {
+    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share)); this.want = want;
+    for (const p of this.list) { p.d = hypot(p.x - me.x, p.y - me.y); if (!p.with && !p.stay && (p.d > REACH + 25 || (this.list.length > want + 8 && p.d > 60 && !p.seen))) p.gone = true; } for (const p of this.list) if (p.with?.gone) p.gone = true;
+    if (this.list.some((p) => p.gone)) { this.list = this.list.filter((p) => !p.gone); this.dogs = this.dogs.filter((d) => !d.with.gone); }
+    for (let tries = this.fresh ? want * 6 : 3; tries > 0 && this.list.length < want && this.sum > 0; tries--) {
+      let w = null, s = 0, d = 1e9, dx = 0, dy = 0;      // of three places the nearest one, so that most people are where you are
+      for (let k = 0; k < 3; k++) { let r = this.rnd() * this.sum, v = this.walks[0]; for (const o of this.walks) { r -= this.weight(o); if (r <= 0) { v = o; break; } } if (!v?.area) return; const t = this.rnd() * v.line.L; v.line.at(t, 0, Q); const x = Q.x - me.x, y = Q.y - me.y, e = hypot(x, y); if (e < d && !(e < (this.fresh ? 5 : 40))) { w = v; s = t; d = e; dx = x; dy = y; } } if (!w) continue;
+      const ahead = (dx * cos(me.look) + dy * sin(me.look)) / (d || 1) > .45;
+      if (d > REACH || (!this.fresh && ahead && d < REACH * .6)) continue; this.arrive(w, s, me);
+    }
+    this.fresh = this.fresh && this.todo.length > 0;
+  }
+  arrive(w, s, me) {
+    const who = w.area.who || {}, r = this.rnd(); let sum = 0, role = 'walk'; for (const k of ['gather', 'rest', 'jog', 'dog', 'visit', 'elder', 'outreach', 'cleaner', 'police']) if (r < (sum += who[k] || 0)) { role = k; break; } if (role === 'walk' && r > .985) role = 'jog'; if (role === 'walk' && !who.gather && r > .955) role = 'gather';
+    const seats = this.seats?.filter((b) => b.key !== this.mine && !this.list.some((p) => p.key === b.key)); if (seats?.length && !this.rain && this.temp > 3 && this.rnd() < (this.temp > 15 && seats.some((b) => b.log) ? .45 : .10)) { const b = seats[floor(this.rnd() * seats.length)], d = hypot(b.x - me.x, b.y - me.y); if (this.fresh || d > 60) return this.bench(b); }
+    if (role === 'gather' || role === 'rest') return this.settle(role, w, s); const p = this.add(role, w, s, this.rnd() < .5 ? 1 : -1);
+    if (role === 'dog') { p.lat = .3; this.dogs.push({ with: p, x: p.x + cos(p.a), y: p.y + sin(p.a), z: p.z, a: p.a, v: 0, phase: this.rnd(), size: .5 + this.rnd() * .55, coat: floor(this.rnd() * 6) }); }
+    const pair = role === 'police' || role === 'outreach' || role === 'cleaner' ? 1 : role === 'walk' || role === 'visit' || role === 'elder' ? this.rnd() < .34 : 0; if (pair) { const q = this.add(role === 'walk' && this.rnd() < .28 ? 'child' : role, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68; }
+  }
+  add(role, w, s, dir) {
+    const o = dress(this.rnd, role, { temp: this.temp, rain: this.rain > .4 }); w.line.at(s, 0, Q);
+    const p = { ...o, role, w, s, dir, lat: (this.rnd() - .5) * 1.1, off: 0, x: Q.x, y: Q.y, z: this.height(w, s), a: Q.a + (dir < 0 ? PI : 0), v: 0, ox: 0, oy: 0, clip: '', was: '', phase: this.rnd(), old: 0, blend: 0, grow: this.fresh ? 1 : 0, look: 0, lookTo: 0, notice: this.rnd() < .4, wait: 0, n: this.count = (this.count || 0) + 1, d: 99, seen: false, still: null, draw: null };
+    const l = p.lat * dir; p.x += sin(Q.a) * l; p.y -= cos(Q.a) * l; p.draw = [[0, 0, 0, 0], [0, 0, 0, 1], o.body, o.tone, o.tone2, [0, ...o.cut]]; this.pose(p, 0); this.list.push(p); return p;
+  }
+  bench(b) {                                           // one or two on a bench, facing the way it faces
+    const two = this.rnd() < .35, a = b.a; const mid = (this.rnd() * 2 - 1) * max(0, b.half - .85); for (const k of two ? [mid - .42, mid + .42] : [mid + (this.rnd() - .5) * .8]) { const p = this.add(this.rnd() < .3 ? 'elder' : 'walk', this.walks[0], 0, 1); if (p.child) continue; p.holds = p.holds === 'phone' ? 'phone' : ''; p.key = b.key; p.still = two ? 'sitTalk' : p.holds === 'phone' ? 'sitPhone' : 'sit'; this.bare(p, ['umbrella', 'cup', 'pack', 'tote', 'coat', 'skirt']); [p.x, p.y] = along(b, k); p.along = k; p.z = b.z + b.high - .47; p.a = p.face = a + (two ? -sign(k - mid) * .12 : 0); p.chat = two; this.clipTo(p, p.still, true); }
+  }
+  // somebody who belongs to a room (world/rooms.js): stays in one place, and is not asked to step aside
+  settled(spec, x, y, z, a) {
+    const w = this.near?.find((v) => v.ok); if (!w) return null; const p = this.add(spec.role || 'gather', w, 0, 1); this.bare(p, ['umbrella', 'phone', 'cup', 'pack', 'tote', 'hood', ...(spec.high ? ['coat', 'skirt'] : [])]); p.holds = ''; if (spec.holds) this.hold(p, spec.holds); if (spec.top) { p.tone[2] = parseInt(spec.top.slice(1), 16); p.cut[2] = 5; p.draw[5][3] = 5; }
+    Object.assign(p, { stay: true, x, y, z, a, face: a, still: spec.clip, grow: 1 }); this.clipTo(p, spec.clip, true); this.pose(p, 0); return p;
+  }
+  bare(p, names) { for (const n of names) p.wear &= ~WEAR[n]; p.tone2[2] = p.wear; }
+  hold(p, what) { p.holds = what; p.wear |= WEAR[what]; p.tone2[2] = p.wear; }
+  settle(role, w, s) {                                 // a few people standing together, or somebody sitting by a wall
+    if (w.roads.some((r) => s > r[0] - 3 && s < r[1] + 3)) return; const L = w.line, side = this.rnd() < .5 ? 1 : -1; L.at(s, 0, Q); const z = this.height(w, s), nx = sin(Q.a) * side, ny = -cos(Q.a) * side, base = { x: Q.x, y: Q.y }; let gap = 0; while (gap < 5 && this.free(base.x + nx * (gap + .3), base.y + ny * (gap + .3), z, .3)) gap += .3; const wall = gap < 5;
+    if (this.city.step(base.x + nx * min(gap, 1.4), base.y + ny * min(gap, 1.4)) === 0) return;
+    if (role === 'rest') { if (!wall) return; const p = this.add('rest', w, s, 1); this.bare(p, ['umbrella', 'cup', 'phone', 'coat', 'skirt', 'tote', 'pack']); p.x = base.x + nx * (gap - .12); p.y = base.y + ny * (gap - .12); p.z = z; p.a = p.face = Math.atan2(-ny, -nx); p.still = 'floor'; this.clipTo(p, 'floor', true); return; }
+    const n = w.area.quiet ? 2 + floor(this.rnd() * 4) : this.rnd() < .3 ? 1 : 2 + floor(this.rnd() * 2.4), o = wall ? max(.35, gap - .75) : .9, cx = base.x + nx * o, cy = base.y + ny * o, turn = this.rnd() * 6.3;
+    if (this.list.some((p) => p.still && hypot(p.x - cx, p.y - cy) < 2.4)) return;
+    for (let i = 0; i < n; i++) { const t = turn + i / n * 2 * PI, r = n < 2 ? 0 : .42 + n * .085, x = cx + cos(t) * r, y = cy + sin(t) * r; if (!this.free(x, y, z, .22)) continue; const p = this.add(this.rnd() < .15 ? 'elder' : 'gather', w, s, 1); p.x = x; p.y = y; p.z = this.terrain.surface(x, y, z + 1); p.a = p.face = n < 2 ? Math.atan2(-ny, -nx) + (this.rnd() - .5) : t + PI; if (n < 2 && p.holds === '') this.hold(p, 'phone'); if (n > 1 && p.holds === 'phone') { p.holds = ''; this.bare(p, ['phone']); } p.chat = n > 1; p.still = n < 2 ? this.standing(p) : p.holds ? this.standing(p) : ['talk', 'listen', 'talkMore', 'listen'][i % 4]; this.clipTo(p, p.still, true); }
+  }
+  height(w, s) { const z = w.z, t = clamp(s / w.line.L, 0, 1) * (z.length - 1), i = min(floor(t), z.length - 2); return z[i] + (z[i + 1] - z[i]) * (t - i); }
+
+  within(w, s, side) { const i = min(w.z.length - 2, floor(clamp(s / w.line.L, 0, 1) * (w.z.length - 1))) * 2, R = w.room; return clamp(side, -min(R[i], R[i + 2]), min(R[i + 1], R[i + 3])); }      // as far to the side as the walls allow
+
+  // --- crossings
+  // May somebody start across? A light says so, or no car is about to arrive. A car that is already too close is always let through.
+  may(w, x, y) {
+    if (w.kind === 1 && w.ctrl >= 0) { const ok = this.signal ? this.signal(w) : null; if (ok === false) return false; if (ok !== true) { const [c, left] = this.net.light(w.ctrl, w.phase, this.time); if (c || left < w.line.L / 1.7) return false; } }
+    for (const c of this.cars || []) { const dx = x - c.x, dy = y - c.y, along = dx * cos(c.a) + dy * sin(c.a), off = abs(-dx * sin(c.a) + dy * cos(c.a)); if (c.v > .8 && along > -2 && along < c.v * 4 + 3 && off < 9) return false; } return true;
+  }
+  next(p) {                                            // the way on at the end of a walk: mostly straight ahead, back only at a dead end
+    const { w, dir } = p, node = dir > 0 ? w.b : w.a, L = w.line; L.at(dir > 0 ? L.L : 0, 0, Q); const h = Q.a + (dir < 0 ? PI : 0); let best = null, sum = 0;
+    for (const v of this.net.wout[node]) { if (v === w || !v.ok) continue; const d = v.a === node ? 1 : -1; v.line.at(d > 0 ? 0 : v.line.L, 0, Q); const t = abs(wrap(Q.a + (d < 0 ? PI : 0) - h)), k = (t < .6 ? 5 : t < 1.9 ? 1.4 : .1) * (v.kind === 1 ? .9 : 1) * (v.line.L < 4 && this.net.wout[d > 0 ? v.b : v.a].length < 2 ? .02 : 1) * (.4 + min(3, v.area.busy)); sum += k; if (this.rnd() * sum < k) best = [v, d]; } return best;
+  }
+
+  // --- one moment
+  update(dt, me, { hour, day, rain, cars, climate = this.place.climate }) {
+    if (this.level === 'none') return; this.frame++; this.time += dt; this.hour = hour; this.rain = rain; this.cars = cars; this.temp = warmth(climate || { coldest: 5, warmest: 20 }, day, hour); this.gather(me); if (!this.near) return; if (this.wet !== rain > .4) { this.wet = rain > .4; for (const p of this.list) if (this.wet ? !p.holds && !p.still && !p.child && p.role !== 'jog' && p.role !== 'dog' && p.n % 5 < 3 : p.holds === 'umbrella') { if (this.wet) this.hold(p, 'umbrella'); else { this.bare(p, ['umbrella']); p.holds = ''; if (p.still) p.still = 'stand'; } } }
+    this.populate(me); this.scenes.step(dt, me, { hour, day, rain, temp: this.temp }); this.crossing.length = 0; this.steps.length = 0;
+    const ux = cos(me.a), uy = sin(me.a), fast = abs(me.v); let mx = 0, my = 0, mass = 0, chat = 0;
+    for (const p of this.list) {
+      const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
+      if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (p.d < 22 && !me.ghost) this.yield(p, dt, me, ux, uy, fast); else if (p.ox || p.oy) this.ease(p, dt);
+      if (p.d < 24) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
+      p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
+    }
+    for (const d of this.dogs) if (!d.free) this.trot(d, dt, me); const V = this.voices; V.near = min(1, mass / 9); V.chatting = chat; if (mass) { V.x = mx / mass; V.y = my / mass; }
+    this.list.sort((a, b) => a.d - b.d); for (const p of this.list) { if (this.steps.length > 3 || p.d > 12) break; if (p.v > .3) this.steps.push(Object.assign(this.spare[this.steps.length], { x: p.x + p.ox, y: p.y + p.oy, z: p.z, v: p.v })); }
+    this.speak(dt, me, fast);
+  }
+  walk(p, dt, me) {
+    if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
+    // the kerb: stop short of the road until it is clear
+    for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
+    // others and lamp posts in the way: pass on the right, or slow down behind somebody
+    if (p.d < 60 && (p.n + this.frame) % 4 === 0) {
+      const c = cos(p.a), s = sin(p.a); let push = 0; p.drag = 9; for (const q of this.list) { if (q === p || q.with === p) continue; const dx = q.x - p.x, dy = q.y - p.y, f = dx * c + dy * s, e = dx * s - dy * c; if (f < -.2 || f > 2.6 || abs(e) > .72) continue; const meet = cos(q.a - p.a) < 0 || q.still; push = meet ? -.55 : e > 0 ? -.45 : .45; if (!meet && q.v < p.v && f < 1.1) p.drag = max(.35, q.v * .95); if (q.still) push = e > 0 ? -.8 : .8; }
+      const I = floor(p.x / 6), J = floor(p.y / 6); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.things.get(`${I + i},${J + j}`) || []) { const dx = b.x - p.x, dy = b.y - p.y, f = dx * c + dy * s, e = dx * s - dy * c; if (f > -.2 && f < 2.8 && abs(e) < b.r + .38) push = e > 0 ? -(b.r + .5 - e) : b.r + .5 + e; }
+      p.want = push; if (push && !this.free(p.x + c * .6 + s * push * .7, p.y + s * .6 - c * push * .7, p.z, .3)) p.want = -push;
+    }
+    p.off += clamp((p.want || 0) - p.off, -dt * .9, dt * .9); go = min(go, p.drag || 9); p.v += clamp(go - p.v, -dt * 4, dt * 2.2); p.wait = held && p.v < .1 ? p.wait + dt : 0;
+    p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
+    this.steer(p, dt, (p.lat + p.off), s0);
+  }
+  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * 2.4); this.steer(p, dt, o.lat + o.off + p.beside); }
+  // walks towards a point a little further along, so that corners become curves
+  steer(p, dt, side) {
+    const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
+    const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
+    if (p.d < 45 ? (p.n + this.frame) % 4 === 0 : (p.n + this.frame) % 12 === 0) p.zTo = this.terrain.surface(p.x, p.y, p.z + .7); if (p.zTo !== undefined) p.z += clamp(p.zTo - p.z, -dt * 1.6, dt * 1.6); this.clipTo(p, p.v > .12 ? this.moving(p) : this.standing(p));
+  }
+  rest(p, dt) { p.v = 0; if (p.face !== undefined) p.a = wrap(p.a + clamp(wrap(p.face - p.a), -dt * 2, dt * 2)); }
+
+  notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
+  // You come first: whoever is in your way steps aside in time, and nobody is ever closer than an arm's length.
+  yield(p, dt, me, ux, uy, fast) {
+    const x = p.x + p.ox, y = p.y + p.oy, dx = x - me.x, dy = y - me.y, d = hypot(dx, dy) || .01, dir = me.v < 0 ? -1 : 1, f = (dx * ux + dy * uy) * dir, e = -dx * uy + dy * ux, room = 1.0 + min(.5, fast * .03); p.aside = false;
+    if (abs(me.z - p.z) > 2.2) return this.ease(p, dt);
+    if (fast > .6 && f > -.6 && f < 1.4 + fast * 1.7 && abs(e) < room) { const way = p.way ||= sign(e || 1), k = min(room - abs(e) + .2, dt * (p.still && p.still !== 'talk' ? 2.2 : 2.7)); this.shift(p, -uy * way * k, ux * way * k) || this.shift(p, uy * way * k, -ux * way * k) || (p.way = -way); p.aside = true; p.asked = fast < 6 && d < 5; } else if (f < -1 || abs(e) > 2) { p.way = 0; this.ease(p, dt, me); }
+    const X = p.x + p.ox - me.x, Y = p.y + p.oy - me.y, D = hypot(X, Y) || .01, least = me.walk ? .62 : .85; if (D < least) { const k = (least - D) / D; if (!this.shift(p, X * k, Y * k)) { p.ox += X * k; p.oy += Y * k; } }
+    // some look up as you pass
+    const turn = wrap(Math.atan2(me.y - y, me.x - x) - p.a); p.lookTo = (p.notice || p.aside) && d < 6.5 && fast < 9 && abs(turn) < 1.7 && p.still !== 'floor' ? clamp(turn, -1, 1) : 0;
+  }
+  shift(p, x, y) { if (!this.free(p.x + p.ox + x, p.y + p.oy + y, p.z, .2)) return false; p.ox += x; p.oy += y; return true; }
+  ease(p, dt, me) { const l = hypot(p.ox, p.oy); if (l < .01) { p.ox = p.oy = 0; return; } const k = min(1, dt * .8 / l), x = p.x + p.ox * (1 - k), y = p.y + p.oy * (1 - k); if (me && hypot(x - me.x, y - me.y) < 1.2) return; p.ox *= 1 - k; p.oy *= 1 - k; p.lookTo = 0; }
+
+  // --- what the body does
+  moving(p) { if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.body[1] > 1.1 ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
+  standing(p) { return { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
+  clipTo(p, clip, now) { if (p.clip === clip) return; p.once = false; p.was = p.clip || clip; p.old = p.phase; p.clip = clip; if (CLIPS[clip].secs && !CLIPS[p.was].secs) p.phase = (p.n * .37) % 1; p.blend = now || p.was === clip ? 0 : 1; }
+  pose(p, dt) {
+    if (!p.clip) this.clipTo(p, this.standing(p), true); const c = CLIPS[p.clip], [at_, move, , , , look] = p.draw; p.phase += p.once ? min(dt / c.secs, .999 - p.phase) : c.secs ? dt / c.secs * (p.stay ? 1 : .8 + (p.n % 5) * .1) : p.v * dt / (c.far * p.height); if (p.phase > 1) p.phase -= floor(p.phase); p.blend = max(0, p.blend - dt * 3.2);
+    at_[0] = p.x + p.ox; at_[1] = p.z; at_[2] = -(p.y + p.oy); at_[3] = p.a; move[0] = Figures.row(p.clip, p.phase); move[1] = p.blend ? Figures.row(p.was, p.old) : 0; move[2] = p.blend * p.blend * (3 - 2 * p.blend); move[3] = p.grow; look[0] = p.look;
+  }
+  trot(d, dt, me) { const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), tx = p.x + p.ox + c * out - s * .55, ty = p.y + p.oy + s * out + c * .55, dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
+
+  // --- now and then somebody nearby says something small and kind
+  speak(dt, me, fast) {
+    if (this.says) { this.says.t += dt; if (this.says.t > this.says.long || this.says.p.d > 16 || this.says.p.gone) this.says = null; return; } this.talk -= dt; const aside = this.list.find((p) => p.asked && p.d < 4); if (this.talk > 0 && !(aside && this.talk < 14)) return; if (fast > 7) return;
+    const p = aside || this.list.find((q) => q.d < 7 && q.d > 1.2 && !q.child && q.role !== 'police' && q.spec === undefined && ((q.x - me.x) * cos(me.look) + (q.y - me.y) * sin(me.look)) / q.d > .6); if (!p) return; const month = this.month, sky = this.rain > .4 ? 'rain' : this.sky, h = this.hour;
+    const l = (this.place.lines || []).filter((q) => (q.when === 'aside') === !!aside && (!q.sky || q.sky === sky) && (!q.months || q.months.includes(month)) && (q.from === undefined || (h >= q.from && h < q.to)) && (!q.at || q.at === p.w.place) && q.say !== this.last); if (!l.length) { this.talk = 5; return; } const near = l.filter((q) => q.at), q = near.length && this.rnd() < .6 ? near[floor(this.rnd() * near.length)] : l[floor(this.rnd() * l.length)];
+    for (const o of this.list) o.asked = false; this.last = q.say; this.says = { p, text: q.say, t: 0, long: 2.4 + q.say.length * .05 }; this.talk = 26 + this.rnd() * 34;
+  }
+}

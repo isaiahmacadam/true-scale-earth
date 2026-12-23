@@ -1,0 +1,58 @@
+"""Nobody falls off an open edge. Two places where the map draws none and a railing or a stone edge belongs:
+where one deck lies beside a lower one, and where a path runs right along the top of a quay. What tools/check-edges.mjs finds."""
+import math
+import numpy as np, shapely
+from shapely import LineString, Point, Polygon, box
+from scipy import ndimage as ndi
+from common import *
+import shore
+
+STEP = .9               # metres between two decks that need a railing
+QUAY = 1.1              # height of a walk above the water from which its edge is marked
+ASIDE, GATE = 3.2, 6.   # how far from the edge a path still counts as running along it, and how wide a way down to a dock may be
+EDGES = (16, 17, 18, 19, 20, 21, 30)        # prop kinds that are railings, granite blocks and timber kerbs
+BLOCKS, PIECE = 20, 2.  # the row of granite blocks in src/world/edges.js, and the length of one piece
+parts = lambda g: [l for l in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if l.geom_type == "LineString" and l.length > 1]
+
+
+def whole(deck, reach=3):
+    """The deck heights with their frayed rim filled in from the nearest cell, up to `reach` metres. Without it the floor of some
+    bridges ends in holes half a metre inside the railing. The outline of the decks decides afterwards what is deck."""
+    away, at = ndi.distance_transform_edt(~np.isfinite(deck), return_indices=True); return np.where(away <= reach, deck[tuple(at)], np.nan)
+
+
+def between_decks(d2, G):
+    """Lines along the edge between two decks that lie side by side. `d2` is the deck grid of the game: cells of 2 m, cm above -20 m.
+    The outline of the decks doesn't show these edges, because the two touch or overlap there."""
+    h = d2.astype(np.float32); seen = h > 0; hi = ndi.maximum_filter(h, 3); lo = ndi.minimum_filter(np.where(seen, h, 1e6), 3); near = seen & (hi - lo > STEP * 100); up = near & (h > (hi + lo) / 2)
+    at = lambda j, i: (i * 2 - .5 + X0 - OX, j * 2 - .5 + Y0 - OY); edge = []
+    for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+        low = np.roll(seen & ~up, (-dj, -di), (0, 1)) & (h - np.roll(h, (-dj, -di), (0, 1)) > STEP * 100)
+        for j, i in zip(*np.nonzero(up & low)): x, y = at(j, i); a, b = x + (di > 0) * 2, y + (dj > 0) * 2; edge.append(LineString([(a, y), (a, y + 2)] if di else [(x, b), (x + 2, b)]))
+    if not edge: return []
+    top = shapely.union_all([box(*at(j, i), at(j, i)[0] + 2, at(j, i)[1] + 2) for j, i in zip(*np.nonzero(ndi.binary_dilation(up, iterations=3, mask=seen & ~(near & ~up))))])
+    stairs = [r["g"].buffer(2) for r in G["decks"] if r["cls"] == "steps"]; top = top.buffer(1.2).buffer(-2.4).buffer(1.2).simplify(.5)
+    # one on each side: from the lower deck, a rider would otherwise go in under the upper one, where there is no floor
+    near = shapely.union_all(edge).buffer(1.9); line = shapely.union_all([top.buffer(k).boundary.intersection(near) for k in (-.35, .35)]).intersection(G["road_deck"].buffer(-.3))
+    if stairs: line = line.difference(shapely.union_all(stairs))
+    out = [l for l in parts(line) if l.length > 1.5]; print("railings between two decks:", len(out), "pieces,", round(sum(l.length for l in out)), "m"); return out
+
+
+def quay_edges(G, ground, props, taken):
+    """Granite blocks where a path, a sidewalk, a plaza or other paving runs along the top of a drop to the sea or to a dock. Nobody has
+    looked at these places, so they get the plain edge that most of the harbour has. Left alone: beaches, the seawall that pipeline/shore.py
+    shapes, every place where `props` has a railing or an edge already, and `taken`, the ground of the models."""
+    F = G["final"]; of = lambda *k: shapely.union_all([F[q] for q in k if q in F]); hard = shapely.union_all([of("path", "bike", "sidewalk", "plaza").buffer(ASIDE), of("paved").buffer(.4)])
+    rim = G["sea"].buffer(.35).boundary; there = shapely.union_all([shapely.points(p[1], p[2]).buffer(2.4) for p in props if p[0] in EDGES])
+    gates = [l.buffer(.3) for l in parts(rim.intersection(G["pier"].buffer(.6))) if l.length < GATE]          # where a gangway comes ashore, and no wider
+    line = rim.intersection(hard).difference(shapely.union_all([of("sand").buffer(5), taken, there, shore.zone(), G["road_deck"].buffer(1.), *gates])); out = []
+    for l in parts(line):
+        l = l.simplify(.4); n = round(l.length / PIECE)
+        if n < 2: continue
+        c = [l.interpolate(k / n, normalized=True) for k in range(n + 1)]
+        for a, b in zip(c, c[1:]):
+            x, y, a_ = (a.x + b.x) / 2, (a.y + b.y) / 2, math.atan2(b.y - a.y, b.x - a.x); nx, ny = -math.sin(a_), math.cos(a_)
+            if G["sea"].contains(Point(x + nx, y + ny)): nx, ny, a_ = -nx, -ny, a_ + math.pi
+            j, i = int(y + ny * 2 + OY - Y0), int(x + nx * 2 + OX - X0)
+            if 0 <= j < ground.shape[0] and 0 <= i < ground.shape[1] and ground[j, i] - CFG["sea_level"] > QUAY: out.append([BLOCKS, x, y, a_ - math.pi / 2])
+    print("stone edge along quays that nobody described:", len(out) * PIECE, "m"); return out

@@ -1,0 +1,11 @@
+// Pender Street from the gate to Columbia Street: the narrow building, the Freemasons' corner, and the oldest fronts of Chinatown.
+// Outlines from OpenStreetMap, heights from the federal laser scan of 2016. Floors, balconies, half floors and cornices: Canada's
+// Historic Places (historicplaces.ca) and the City's study of the society buildings, where an entry says so. The register names hardly
+// any colours, so colours are guesses unless an entry gives the date of a photo. The names on the gables are only dates, shop names are
+// invented, and the four Chinese signs are plain words: rice, tea, jade, flowers. No society's name or crest is shown.
+// The descriptions are in the .json beside this file. 3D made with: Claude Opus 5.6
+import { rows } from '../../../src/world/oldfront.js';
+import data from './pender-street-west.json' with { type: 'json' };
+
+export const at = { x: 1225, y: -460, radius: 150 };
+export const build = (s) => rows(s, data.buildings);

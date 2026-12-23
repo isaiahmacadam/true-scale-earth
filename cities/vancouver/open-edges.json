@@ -1,0 +1,12 @@
+{
+  "_help": "Edges with a drop that are open in reality, for tools/check-edges.mjs. at: a point near the middle, reach: how far around it, long: how long one opening may be, on: what lies below (water, the rest see sayEdge). Everything else that the tool finds is a fault.",
+  "edges": [
+    { "name": "Container port", "at": [900, 560], "reach": 260, "long": 1400, "on": "water", "why": "a working quay where ships are loaded" },
+    { "name": "Cruise ship berth at Canada Place", "at": [568, 362], "reach": 60, "long": 110, "on": "water", "why": "a working quay, with a low timber kerb" },
+    { "name": "Seawall of Stanley Park", "at": [-1350, 2950], "reach": 1450, "long": 300, "on": "water", "why": "the seawall has a low granite edge and no railing" },
+    { "name": "Planted bank beside the convention centre", "at": [190, 588], "reach": 30, "long": 28, "why": "steep grass, no drop" },
+    { "name": "Sitting walls round the mound at Robson Square", "at": [-57, -256], "reach": 17, "long": 5, "why": "low walls to sit on" },
+    { "name": "Rim of Kitsilano Pool", "at": [-2650, -1215], "reach": 90, "long": 300, "on": "built", "why": "a swimming pool is open on all sides, the fence stands behind it" },
+    { "name": "Rim of Second Beach Pool", "at": [-2224, 1200], "reach": 60, "long": 200, "on": "built", "why": "a swimming pool is open on all sides" }
+  ]
+}

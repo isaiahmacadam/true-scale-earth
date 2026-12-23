@@ -1,0 +1,12 @@
+{
+  "_about": "The only sites whose photo links we open. 'files' are the hosts a download may lead to; a leading dot means any name under it. A new site needs the maintainer's yes.",
+  "commons.wikimedia.org": { "files": ["commons.wikimedia.org", "upload.wikimedia.org"] },
+  "www.flickr.com": { "files": ["www.flickr.com", "live.staticflickr.com"] },
+  "www.mapillary.com": { "by_hand": "Mapillary needs a key. A person can open this link in a browser." },
+  "drive.google.com": { "shared": true, "files": ["drive.google.com", "drive.usercontent.google.com"] },
+  "photos.app.goo.gl": { "shared": true, "by_hand": "Nobody has tried yet whether a program can read Google Photos safely. A person can open this link in a browser." },
+  "photos.google.com": { "shared": true, "by_hand": "Nobody has tried yet whether a program can read Google Photos safely. A person can open this link in a browser." },
+  "share.icloud.com": { "shared": true, "by_hand": "Nobody has tried yet whether a program can read iCloud safely. A person can open this link in a browser." },
+  "www.icloud.com": { "shared": true, "by_hand": "Nobody has tried yet whether a program can read iCloud safely. A person can open this link in a browser." },
+  "www.dropbox.com": { "shared": true, "files": ["www.dropbox.com", ".dl.dropboxusercontent.com"] }
+}

@@ -1,0 +1,82 @@
+// The checks that walk, ride and fly through a finished city. Each is a job of its own, so that several run side by side.
+// tools/check.mjs starts them all. One alone: node tools/world-checks.mjs <job> [city]
+import { readFileSync } from 'node:fs';
+import { checkStanding, sayStanding } from './check-standing.mjs';
+import { checkThrough, sayThrough } from './check-through.mjs';
+import { checkAutopilot } from './check-autopilot.mjs';
+import { checkOverlap, sayOverlap } from './check-overlap.mjs';
+import { checkBent, sayBent } from './check-bent.mjs';
+import { checkWalls } from './check-walls.mjs';
+import { checkSlits } from './check-slits.mjs';
+import { checkFlicker } from './check-flicker.mjs';
+import { checkQuays } from './check-quays.mjs';
+import { checkRoads } from './check-roads.mjs';
+import { checkRide } from './check-ride.mjs';
+import { checkJumps } from './check-jumps.mjs';
+import { checkFlight } from './check-flight.mjs';
+import { checkGround, countGround } from './check-ground.mjs';
+import { checkEdges, isHard, sayEdge } from './check-edges.mjs';
+import { checkRoam, countRoam } from './check-roam.mjs';
+
+const LIMIT = JSON.parse(readFileSync(new URL('limits.json', import.meta.url)));
+const report = (ok, text) => console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`);
+const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}`);
+
+export const JOBS = {
+  // the slowest first, so that nothing long is left for the end
+  ...Object.fromEntries([0, 1, 2, 3].map((k) => [`jumps-${k + 1}`, async (city) => {
+    const jumps = await checkJumps(city, null, 24, [k, 4]); atMost(`${city} places that hold the bike, part ${k + 1} of 4, in ${jumps.flights} jumps around the landmarks`, jumps.places.length, 0); for (const p of jumps.places.slice(0, 10)) console.log(`      ${p.k} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.kmh} km/h`);
+  }])),
+  async roam(city) {
+    const roam = await checkRoam(city), met = countRoam(roam.spots); for (const k of Object.keys(met)) atMost(`${city} robot rider on ${roam.km.toFixed(0)} km, ${k}`, met[k], LIMIT.roam[k] ?? 0);
+  },
+  async standing(city) {
+    const stand = await checkStanding(city); atMost(`${city} lamps, signs, trees and parked cars in the water or in the air, of ${stand.count}`, stand.wrong.length, 0); for (const o of stand.wrong.slice(0, 20)) console.log(`      ${sayStanding(o)}`);
+  },
+  async through(city) {
+    const cut = await checkThrough(city); atMost(`${city} rocks, trees, lamps, cars and boats that come up through a ramp, dock, step or bridge, of ${cut.count}`, cut.wrong.length, 0); for (const o of cut.wrong.slice(0, 20)) console.log(`      ${sayThrough(o)}`);
+  },
+  async quays(city) {
+    const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
+  },
+  async walls(city) {
+    const open = (await checkWalls(city)).filter((r) => r.area > r.may); atMost(`${city} landmarks with a missing wall`, open.length, 0); for (const r of open) console.log(`      ${r.name}: ${r.area.toFixed(0)} m2 of wall shows both sides, ${r.may} may; the largest at ${r.spots[0].at.map((q) => q.toFixed(0)).join(', ')}`);
+  },
+  async slits(city) {
+    const slit = (await checkSlits(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a new slit between two walls`, slit.length, 0); for (const r of slit) console.log(`      ${r.name}: ${r.spots.length} slits, ${r.may} may; at ${r.spots.map((o) => o.at.map((q) => q.toFixed(0)).join(', ')).join('; ')}`);
+  },
+  async flicker(city) {
+    const flicker = await checkFlicker(city); atMost(`${city} surfaces that flicker, ${flicker[0] ? `the largest at ${flicker[0].where} ${flicker[0].x}, ${flicker[0].y}` : 'none'}`, flicker.reduce((n, p) => n + p.area, 0), LIMIT.flicker, ' m²');
+  },
+  async overlap(city) {
+    const over_ = await checkOverlap(city); atMost(`${city} places where two surfaces lie in one`, over_.spots.length, LIMIT.overlaps); for (const o of over_.spots.slice(0, 10)) console.log(`      ${sayOverlap(o)}`);
+  },
+  async bent(city) {
+    const bent = await checkBent(city); atMost(`${city} paving steeper than 1 in 3`, bent.shore + bent.land, LIMIT.bent, ' m²'); for (const b of bent.spots.slice(0, 10)) console.log(`      ${sayBent(b)}`);
+  },
+  async autopilot(city) {
+    const alone = await checkAutopilot(city, 3); atMost(`${city} autopilot rides that get lost or fall in, of ${alone.length}`, alone.filter((r) => r.lost + r.wet).length, 0);
+  },
+  // what an eye catches at once, and what a robot cyclist runs into; each kind has its own limit
+  async ground(city) {
+    const ground = await checkGround(city), seen = countGround(ground.places); for (const k of new Set([...Object.keys(LIMIT.ground), ...Object.keys(seen)])) atMost(`${city} ground, ${k}`, seen[k] || 0, LIMIT.ground[k] ?? 0);
+  },
+  async edges(city) {
+    const edges = (await checkEdges(city)).spots.filter((o) => !o.known && isHard(o)), sum = (deep) => Math.round(edges.filter((o) => (o.deep > 2.5) === deep).reduce((n, o) => n + o.long, 0)); atMost(`${city} open edges with a fall of more than 2.5 m`, sum(true), LIMIT.openEdges.high, ' m'); atMost(`${city} open edges with a smaller fall`, sum(false), LIMIT.openEdges.low, ' m'); for (const o of edges.slice(0, 10)) console.log(`      ${sayEdge(o)}`);
+  },
+  async roads(city) {
+    const roads = checkRoads(city); atMost(`${city} rough places on ${roads.km.toFixed(0)} km of street`, roads.spots.length, LIMIT.roughRoads);
+  },
+  async flight(city) {
+    const flight = await checkFlight(city, 1); if (flight) report(!flight.wrong.length, `${city} from the air: ${flight.wrong.length ? flight.wrong.join('; ') : flight.lines.join('; ')}`);
+  },
+  async ride(city) {
+    const ride = await checkRide(city); atMost(`${city} rough places on a ride of ${ride.km.toFixed(0)} km`, ride.spots.length, LIMIT.roughRides);
+    atMost(`${city} ground triangles`, ride.tris, LIMIT.rideTriangles);
+  },
+};
+
+if (process.argv[1]?.endsWith('world-checks.mjs')) {
+  const [job, city = 'vancouver'] = process.argv.slice(2);
+  if (JOBS[job]) await JOBS[job](city); else { console.log(`Jobs: ${Object.keys(JOBS).join(', ')}`); process.exitCode = 1; }
+}

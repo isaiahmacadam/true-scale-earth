@@ -1,0 +1,100 @@
+"""Clean bare-ground model: ignore ground returns inside building pits, fill smoothly,
+smooth along streets. Writes ground.npy (1 m) and the 4 m grid the game loads."""
+import json
+import numpy as np, shapely
+from scipy.ndimage import binary_dilation, binary_erosion, label, gaussian_filter, zoom, median_filter
+from shapely.geometry import box
+from common import *
+from raster import burn
+import common, roads, edges, shore
+from edges import push_pull
+
+
+def terraces(v, dsm, inside, seg):
+    """Raised plazas, podiums and quays that people walk on. The scan files them under "not ground", so the bare-ground
+    model runs underneath them. A surface counts when it is flat, seen as a single echo, not a building, and can be
+    walked onto: somewhere along its edge it meets the ground without a step."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.ndimage import maximum_filter, minimum_filter, binary_opening, uniform_filter
+    top = dsm.reshape(H // 2, 2, W // 2, 2).mean(axis=(1, 3)); e = np.load(CACHE / "echoes.npz"); leaf = uniform_filter(e["many"].astype(np.float32), 3) / np.maximum(uniform_filter(e["every"].astype(np.float32), 3), .05)
+    road = burn([r["geometry"].buffer(9) for r in seg if r["subtype"] == "road" and r["class"] in roads.HALFW and r["class"] != "service"], 1.0)
+    rough = maximum_filter(top, 3) - minimum_filter(top, 3); up = top - v; cand = (rough < .45) & (up > .35) & (up < 16) & (leaf < .25) & ~inside & ~road; cand = binary_opening(cand, iterations=2)
+    k = np.full(v.shape, -1, np.int32); n = int(cand.sum()); k[cand] = np.arange(n); I, J = [], []
+    for a, b in (((slice(None, -1), slice(None)), (slice(1, None), slice(None))), ((slice(None), slice(None, -1)), (slice(None), slice(1, None)))):
+        m = cand[a] & cand[b] & (np.abs(top[a] - top[b]) < .4); I.append(k[a][m]); J.append(k[b][m])
+    I, J = np.concatenate(I), np.concatenate(J); c, lab = connected_components(coo_matrix((np.ones(len(I), np.int8), (I, J)), (n, n)), False); area = np.bincount(lab, minlength=c)
+    street = ~cand & ~inside & (np.abs(up) < .6); near = np.zeros(cand.shape, bool)                       # where a surface meets the ground, with room for a few stairs
+    for d in (1, 2, 3):
+        for a, b in (((slice(None, -d), slice(None)), (slice(d, None), slice(None))), ((slice(None), slice(None, -d)), (slice(None), slice(d, None)))):
+            m = cand[a] & street[b] & (np.abs(top[a] - v[b]) < .25 + .3 * d); near[a] |= m; m = cand[b] & street[a] & (np.abs(top[b] - v[a]) < .25 + .3 * d); near[b] |= m
+    touch = np.bincount(lab, weights=near[cand], minlength=c); keep = (area > 120) & (touch > np.maximum(6, .1 * np.sqrt(area))); out = np.zeros(cand.shape, bool); out[cand] = keep[lab]
+    print("raised plazas and quays:", int(keep.sum()), "covering", int(out.sum()), "m2"); w = gaussian_filter(out.astype(np.float32), .8); z = gaussian_filter(np.where(out, top, 0).astype(np.float32), .8) / np.maximum(w, 1e-3); w = np.clip(w * 2 - .5, 0, 1); return v * (1 - w) + z * w
+
+
+def drowned(g, sea):
+    """Ground on the land side of the mapped shore that the scan shows as water or as a pit below it: land that was made, or
+    building sites that were filled, after the scan. Its height has to come from the ground around it. Beaches may be low."""
+    beach = burn(shapely.buffer([r["geometry"] for r in layer("land") if r["class"] in ("beach", "sand", "shingle", "wetland")], 15), 1.0)
+    low = ~sea & ~beach & (g < CFG["sea_level"] + .95); wide = binary_dilation(binary_erosion(low, iterations=5), iterations=6) & low
+    parts, n = label(wide); size = np.bincount(parts.ravel()); keep = size > 300; keep[0] = False
+    print("land under water in the scan:", int(keep.sum()), "places,", int(size[keep].sum()), "m2"); return binary_dilation(keep[parts], iterations=9) & ~sea
+
+
+def quays(v, dsm, inside, sea, reach=16):
+    """Quays and decks stand on piles at the height of the land behind them. The scan files them under "not ground", so the
+    bare-ground model sags to the water there. Where the scanned surface continues the level of the land, take it."""
+    from scipy.ndimage import distance_transform_edt, median_filter as mf, binary_opening
+    top = mf(dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)), 3); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
+    far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; near = ~sea & (wet < reach) & (far < reach * 2)
+    hit = binary_opening(near & ~inside & (np.abs(top - level) < 1.5) & (top - v > .4)); reachable = near & (distance_transform_edt(~hit) < 7); w = gaussian_filter(hit.astype(np.float32), 2.5); z = gaussian_filter(np.where(hit, top, 0).astype(np.float32), 2.5) / np.maximum(w, 1e-4)
+    out = np.where(reachable & (w > .02) & (z > v), z, v); fixed = out > v + .2; print("quays lifted to their scanned height:", int(fixed.sum()), "m2")
+    return out.astype(np.float32)
+
+
+if __name__ == "__main__":
+    dtm, dsm = np.load(CACHE / "dtm.npy"), np.load(CACHE / "dsm.npy")
+    b = [r["geometry"] for r in layer("building")]
+    inside = burn(shapely.buffer(b, 1.0), 1.0)
+    water = shapely.unary_union([r["geometry"] for r in layer("water")
+                                 if r["class"] in ("ocean",) or r["class"] in ("lagoon",)])
+    sea = burn([water], 1.0)
+    g = dtm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3))
+    # keep only cells that are plausible ground
+    med = median_filter(g[::4, ::4], 15)
+    med = zoom(med, 4, order=1, grid_mode=True, mode="nearest")
+    lost = drowned(g, sea); ok = ~inside & ~sea & (np.abs(g - med) < 9) & ~lost
+    # The filling halves the grid again and again. Counted from one fixed corner, known ground stays as it is when the map grows.
+    px, py = [int(-(c - e)) % 2048 for c, e in zip(CFG.get("fill_from", [X0 - OX, Y0 - OY]), (X0 - OX, Y0 - OY))]; from_ = lambda a: np.pad(np.where(ok, a, 0).astype(np.float32), ((py, 0), (px, 0)))
+    v = push_pull(from_(g), from_(1))[py:, px:]
+    v = gaussian_filter(v, 1.6)
+    # everything that reads the scan from here on, streets above all, sees the filled land instead of the water
+    fill, over = np.repeat(np.repeat(v, 2, 0), 2, 1), np.repeat(np.repeat(lost, 2, 0), 2, 1); dtm, dsm = np.where(over, fill, dtm).astype(np.float32), np.where(over, np.maximum(dsm, fill), dsm).astype(np.float32); g = np.where(lost, v, g)
+    seg = layer("segment"); hard = edges.hard_ground(seg)
+    v = terraces(v, dsm, burn(b, 1.0) > 0, seg).astype(np.float32)
+    v = quays(v, dsm, inside, sea); v, _ = edges.brink(v, sea, hard, inside); v, _ = edges.hollows(v, hard, seg, sea)
+    v = shore.bench(v, dtm, inside, sea, seg)
+    # Solve for the streets, then again with what that taught: which stretches stand on structures the map does not mention.
+    known = {}
+    def learn(more):
+        for k, l in more.items(): known.setdefault(k, []).extend(l)
+        (CACHE / "raised.json").write_text(json.dumps(known)); common._raised = known; return bool(more)
+    learn({}); xy, z, chains, raised = roads.solve(seg, dtm, dsm); learn(raised); learn(roads.ramps(seg, xy, z, chains))
+    for _ in range(4):
+        xy, z, chains, _r = roads.solve(seg, dtm, dsm, measured=True); flat = roads.flatten(v, xy, z, chains)
+        if not learn(roads.conflicts(flat, xy, z, chains)): break
+    chains += roads.touch(flat, xy, z, chains); pick = lambda f: np.concatenate([c["n"] for c in chains if f(c)] or [[]]).astype(int)
+    np.savez(CACHE / "profile.npz", xy=xy, z=z, bridge=pick(lambda c: c["kind"] == "bridge"), flat=np.setdiff1d(pick(lambda c: c.get("flat")), pick(lambda c: c["kind"] == "bridge" and not c.get("flat"))))
+    land = v; v = roads.flatten(v, xy, z, chains); v = np.where(sea, land, v)
+    # below the water the seabed slopes away from the shore
+    from scipy.ndimage import distance_transform_edt
+    off = distance_transform_edt(sea).astype(np.float32); v = edges.beyond(v, sea, CFG["sea_level"] - .4 - np.clip((off - 5) * .3, 0, 7))
+    lag = burn([r["geometry"] for r in layer("water") if r["class"] in ("lagoon", "lake", "pond")], 1.0)
+    np.save(CACHE / "ground.npy", v.astype(np.float32))
+    np.save(CACHE / "sea.npy", sea)
+    q = (np.round(v.reshape(H // 8, 4, W // 8, 4).mean(axis=(1, 3)) * 50) / 50).astype(np.float32)          # cell centres, 4 m, in steps of 2 cm: a sixth less to download
+    np.save(CACHE / "ground4.npy", q)
+    print("ground range", q.min(), q.max(), q.shape)
+    # sanity: how far the smoothed model is from LiDAR ground returns on open land
+    e = np.abs(v - g)[ok]
+    print("abs error vs LiDAR ground, median %.2f p95 %.2f m" % (np.median(e), np.percentile(e, 95)))

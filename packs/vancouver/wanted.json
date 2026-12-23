@@ -1,0 +1,13 @@
+{
+  "_help": "Gaps that no program can see: places where nobody could find a good photo. tools/photo-spots.mjs adds the gaps it finds in the city data by itself. at: metres from the city's origin, east and north. visited: 1 quiet, 2 busy, 3 everybody goes there. what: what to photograph. from: where to stand. Public places only, no homes up close, and no people as the subject. When it is answered, add \"answered\": {\"date\", \"by\", \"learned\"}, and it leaves the map. leave: [west, south, east, north] boxes where we ask for no photos at all, and why.",
+  "leave": [{ "box": [900, -480, 2600, -90], "why": "Many people live on these streets. Nobody should be photographed for a game." }],
+  "spots": [
+    { "id": "convention-parkade", "place": "Parkade entrance of the convention centre, West Building", "at": [313, 429], "visited": 3, "what": "The whole entrance: height, walls, signs, lights and how the ramp goes down", "from": "The sidewalk across Canada Place", "pin": "rough" },
+    { "id": "post-plaza", "place": "The Post, plaza on West Georgia Street", "at": [458, -481], "visited": 3, "what": "The finished plaza: paving, seats, planting and lamps. Our newest photo is from 2022, before it was done", "from": "The corner of West Georgia and Homer, and from inside the plaza", "pin": "rough" },
+    { "id": "trounce-alley", "place": "Trounce Alley, beside Maple Tree Square", "at": [1195, -150], "visited": 3, "what": "The new paving from 2026, close up and along the whole lane", "from": "The Carrall Street end, looking in", "pin": "rough" },
+    { "id": "gun-lanes", "place": "Stanley Park seawall at the Nine O'Clock Gun", "at": [250, 1500], "visited": 3, "what": "What divides the bike lane from the footpath today: a painted line, its colour, or a kerb", "from": "The path itself, looking along it in both directions" },
+    { "id": "bathhouse", "place": "English Bay Bathhouse, Beach Avenue", "at": [-1600, 40], "visited": 3, "what": "The long front with its arches, colours and doors. We have no close photo", "from": "The sand, straight in front of it", "pin": "rough" },
+    { "id": "city-hall-station", "place": "Plaza behind Broadway-City Hall Station", "at": [444, -2370], "visited": 2, "what": "Are the headless iron figures still there? The plaza, its paving and seats", "from": "The Cambie Street side", "pin": "rough" },
+    { "id": "plaza-of-nations", "place": "Plaza of Nations, on the seawall", "at": [700, -1140], "visited": 2, "what": "Does the glass and blue former casino still stand, and what is there now?", "from": "The seawall, looking to the city", "pin": "rough" }
+  ]
+}

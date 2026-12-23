@@ -1,0 +1,65 @@
+{
+  "id": "vancouver",
+  "name": "Vancouver",
+  "crs": "EPSG:3157",
+  "origin": [
+    491200,
+    5459100
+  ],
+  "extent": [
+    486600,
+    5455800,
+    493800,
+    5464200
+  ],
+  "sheet": [-3900, -2450, 2600, 2900],
+  "grid": [
+    488600,
+    5457000
+  ],
+  "fill_from": [-3400, -2100],
+  "verges": [[[-4600, -3300], [2600, -3300], [2600, -2060], [-1500, -2060], [-1500, -1450], [-1900, -700], [-4600, -700]], [[-4600, 3300], [2600, 3300], [2600, 5100], [-4600, 5100]]],
+  "bbox": [
+    -123.187,
+    49.247,
+    -123.08,
+    49.34
+  ],
+  "where": { "lat": 49.2827, "lon": -123.1207, "tz": "America/Vancouver" },
+  "seasons": { "Blossom": 95, "Summer": 196, "Autumn": 299, "Winter": 15 },
+  "overture_release": "2026-12-16.0",
+  "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
+  "lidar_tiles": "lidar_tiles.txt",
+  "sea_level": 0.0,
+  "route": [[489, 260], [487, 193], [-301, 179], [-1203, 764], [1524, 70], [1996, -987], [-1154, -1612], [-439, -1456]],
+  "tallest": {
+    "metres": 200.9,
+    "name": "Living Shangri-La",
+    "source": "https://www.skyscrapercenter.com/building/shangri-la-vancouver/1639",
+    "date": "2026-12-23"
+  },
+  "open_data": {
+    "portal": "https://opendata.vancouver.ca",
+    "licence": "Open Government Licence - Vancouver, https://opendata.vancouver.ca/pages/licence/",
+    "sets": {
+      "trees": "public-trees",
+      "lamps": "street-lighting-poles",
+      "signals": "traffic-signals",
+      "shops": "storefronts-inventory",
+      "bike_racks": "bike-racks",
+      "hydrants": "water-hydrants",
+      "art": "public-art",
+      "heritage": "heritage-sites",
+      "map_stands": "wayfinding-map-stands",
+      "parking_meters": "parking-meters",
+      "fountains": "drinking-fountains",
+      "stations": "rapid-transit-stations",
+      "addresses": "property-addresses",
+      "parcels": "property-parcel-polygons",
+      "one_way": "one-way-streets",
+      "lidar": "lidar-2022",
+      "food_carts": "food-vendors",
+      "taxes": { "id": "property-tax-report", "select": "legal_type,land_coordinate,zoning_district,zoning_classification,year_built", "where": "report_year='2026'" }
+    }
+  }
+}

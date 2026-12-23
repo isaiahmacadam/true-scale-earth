@@ -1,0 +1,57 @@
+# Patterns
+
+Copy a template and change it. That is faster than reading rules, and it keeps the game fast and easy to look after. A test runs every template, so they work.
+
+| To add | Copy | Example in the game |
+|---|---|---|
+| A landmark | [templates/landmark.js](../templates/landmark.js) | `cities/vancouver/models/jack-poole-plaza.js` |
+| A row of old shops, building by building | [OLD-STREETS.md](OLD-STREETS.md) | `cities/vancouver/models/water-street-west.json` |
+| A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
+| Sheds and halls whose roofs come from the laser scan | [SHEDS.md](SHEDS.md) | `cities/vancouver/models/granville-island-market.json` |
+| A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
+| A bench, sign or other street object | [templates/prop.js](../templates/prop.js) | `src/world/props.js` |
+| A surface | [templates/surface.js](../templates/surface.js) | `src/core/surfaces.js` |
+| A sound | a line in [src/sound/recipes.js](../src/sound/recipes.js), or `sound.learn()` in a city's model | `cities/vancouver/models/city-sounds.js` |
+| A vehicle to ride, only after the maintainer's yes | [templates/vehicle.js](../templates/vehicle.js) | `src/play/scooter.js` |
+
+## Rules behind them
+
+1. **Draw many as one.** The parts of a landmark or object are joined into one shape (`Kit`). Copies of the same thing are drawn together (`Pool` in `src/world/scatter.js`, `instances` in `src/world/site.js`).
+2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
+3. **Make surfaces in code.** No picture files. Work in metres, so that nothing stretches.
+4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
+5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
+6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
+7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.
+8. **Add no library or framework** without the maintainer's yes.
+
+9. **Play sounds through the shared mix.** `sound.play('gull', { x, y, z })` for one, `sound.voice('car', { x, y, z })` for one that goes on. Never create audio nodes yourself. `node tools/listen.mjs` rides through the city and says whether something is too loud or clicks.
+
+## Budgets
+
+The checks stop anything over these limits, for the whole view and not only for your part. If your change goes over, make something cheaper. The numbers are in `tools/limits.json`.
+
+| At most | Laptop | Phone | Measured on 2026-12-23 |
+|---|---|---|---|
+| Triangles in view | 6 million | 3.5 million | 3.0 and 1.9 million |
+| Draw calls | 600 | 400 | 447 and 301 |
+| Shapes in memory | 220 MB | 220 MB | 208 MB |
+| Memory used by the program | 350 MB | 350 MB | 326 MB |
+| Download before you can ride | 6 MB | 6 MB | 4.8 MB |
+| Program at the start, compressed | 450 KB | 450 KB | 446 KB |
+| Any part of the program that loads later | 30 KB | 30 KB | 23 KB |
+| One 400 m tile | 400 KB | 400 KB | 307 KB |
+| One landmark | 160,000 triangles, 16 draw calls, 15 KB | the same | see the line "landmarks" in `npm run check` |
+
+`npm run speed` rides a fixed route of eight places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
+
+**Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. On a phone, use "Show frame rate" in Settings.
+
+## Where our own code breaks this
+
+Please don't copy these. Fixing one is a welcome contribution.
+
+- **Landmarks have no simple version.** They are drawn in full at any distance (rule 4).
+- **A phone keeps the whole city in memory,** all 143 tiles, the same as a laptop.
+- **You can ride through the seaplanes and the cruise ship.** They have no walls (rule 5).
+- **A building type lives in three files** that must match by hand. A test checks that the names and numbers do.

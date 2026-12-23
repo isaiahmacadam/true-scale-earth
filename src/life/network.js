@@ -1,0 +1,87 @@
+// The road and sidewalk network: directed lanes, junction turns, signal timing and crossings.
+// Distances are metres along a line, headings are radians counter-clockwise from east.
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const GRID = 60;
+
+// One full signal cycle in seconds. The lit lenses in src/world/drive.js, the people and the cars all ask light().
+export const CYCLE = 64, HALF = 32, GREEN = 26, YELLOW = 3.6;
+
+// A polyline that can be read at any distance.
+export class Line {
+  constructor(p) { this.p = p; const n = this.n = p.length / 2, c = this.c = new Float32Array(n); for (let i = 1; i < n; i++) c[i] = c[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); this.L = c[n - 1]; }
+  // writes x, y and the heading at distance s, moved `right` metres to the right of travel
+  at(s, right, out) {
+    const { p, c, n } = this; let i = 0, j = n - 2; while (i < j) { const m = (i + j + 1) >> 1; if (c[m] <= s) i = m; else j = m - 1; }
+    const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dy) || 1, t = s - c[i]; out.x = p[i * 2] + (dx * t + dy * right) / l; out.y = p[i * 2 + 1] + (dy * t - dx * right) / l; out.a = Math.atan2(dy, dx); return out;
+  }
+}
+
+export class Network {
+  constructor(d) {
+    const u = d.meta.unit, F = (a) => Float32Array.from(a, (v) => v * u); this.nodes = F(d.nodes); this.edges = []; this.grid = new Map(); this.signals = [];
+    for (let i = 0; i < d.signals.length; i += 3) this.signals.push({ x: d.signals[i], y: d.signals[i + 1], axis: d.signals[i + 2], shift: (i / 3 * 23.7) % CYCLE });
+    this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl;
+    for (let i = 0, o = 0; i < d.rec.length; i += 12) {   // widths, lanes and the first lane's place for each direction, in centimetres
+      const [a, b, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), p = F(d.pts.subarray(o, o + n * 2)); o += n * 2;
+      const back = new Float32Array(p.length); for (let k = 0; k < n; k++) { back[k * 2] = p[(n - 1 - k) * 2]; back[k * 2 + 1] = p[(n - 1 - k) * 2 + 1]; }
+      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(p) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back) }); f.rev = r; r.rev = f; }
+    }
+    this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e);
+    this.poles = this.placeSignals(); this.turns = new Map();
+    // walking
+    this.wnodes = F(d.wnodes); this.walks = []; this.wout = Array.from({ length: d.wnodes.length / 2 }, () => []); this.wgrid = new Map();
+    for (let i = 0, o = 0; i < d.wrec.length; i += 6) { const [a, b, kind, c, ph, n] = d.wrec.subarray(i, i + 6), w = { id: this.walks.length, a, b, kind, ctrl: c, phase: ph, line: new Line(F(d.wpts.subarray(o, o + n * 2))) }; o += n * 2; this.walks.push(w); this.wout[a].push(w); this.wout[b].push(w); this.cell(this.wgrid, w.line, w); }
+  }
+  add(e) { e.id = this.edges.length; e.L = e.line.L; const q = {}; e.line.at(0, 0, q); const s = {}; e.line.at(Math.min(7, e.L / 2), 0, s); e.h0 = Math.atan2(s.y - q.y, s.x - q.x); e.line.at(e.L, 0, q); e.line.at(Math.max(e.L - 7, e.L / 2), 0, s); e.h1 = Math.atan2(q.y - s.y, q.x - s.x); this.edges.push(e); this.out[e.a].push(e); this.cell(this.grid, e.line, e); return e; }
+  cell(grid, line, v) { const q = {}, seen = new Set(); for (let s = 0; s <= line.L; s += 20) { line.at(s, 0, q); const k = `${Math.floor(q.x / GRID)},${Math.floor(q.y / GRID)}`; if (seen.has(k)) continue; seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(v); } }
+  around(grid, x, y, r) { const s = new Set(), q = Math.ceil(r / GRID), I = Math.floor(x / GRID), J = Math.floor(y / GRID); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) for (const v of grid.get(`${I + i},${J + j}`) || []) s.add(v); return [...s]; }
+
+  // Wide roads meet in several close nodes. Treat such a group as one junction, so nobody stops in the middle of it.
+  join() {
+    const own = this.zone = Int32Array.from(this.out, (_, i) => i), root = (i) => { while (own[i] !== i) i = own[i]; return i; }, size = new Map();
+    for (const e of [...this.edges].sort((a, b) => a.L - b.L)) { const same = this.ctrl[e.a] >= 0 && this.ctrl[e.a] === this.ctrl[e.b]; if (e.L > (same ? 34 : 17)) continue; const a = root(e.a), b = root(e.b); if (a === b) continue; if ((size.get(a) || 0) + (size.get(b) || 0) + e.L > 95) continue; own[b] = a; size.set(a, (size.get(a) || 0) + (size.get(b) || 0) + e.L); }
+    this.inside = new Map(); for (let i = 0; i < own.length; i++) { own[i] = root(i); (this.inside.get(own[i]) || this.inside.set(own[i], []).get(own[i])).push(i); }
+    for (const e of this.edges) e.inner = own[e.a] === own[e.b] && e.L < 35;
+  }
+  exits(e) {                                           // streets you can reach through the junction at the end of e
+    const seen = new Set([e.b]), todo = [e.b], out = []; while (todo.length) { const n = todo.pop(); for (const f of this.out[n]) { if (f === e.rev) continue; if (f.inner) { if (!seen.has(f.b)) { seen.add(f.b); todo.push(f.b); } } else out.push({ e: f, turn: wrap(f.h0 - e.h1) }); } }
+    return out.filter((t) => Math.abs(t.turn) < 2.5);
+  }
+
+  prepare(e) {                                         // where turns begin and end, who has priority, where to stop
+    const reach = (n, h) => { let r = 1.5; for (const f of this.out[n]) { const d = Math.abs(Math.sin(f.h0 - h)); if (d > .42) r = Math.max(r, f.half / d + .8); } return Math.min(r, 14); };
+    e.t0 = reach(e.a, e.h0); e.t1 = reach(e.b, e.h1); const room = e.L - 1; if (e.t0 + e.t1 > room) { const k = Math.max(room, .4) / (e.t0 + e.t1); e.t0 *= k; e.t1 *= k; }
+    const c = e.sig = Math.max(...this.inside.get(this.zone[e.b]).map((n) => this.ctrl[n])); e.z = this.zone[e.b]; e.arms = this.inside.get(e.z).flatMap((n) => this.out[n]).filter((f) => !f.inner && f !== e.rev);
+    e.phase = c < 0 ? 0 : this.phaseOf(c, e.h1); e.stop = Math.max(.5, e.L - e.t1 - (c >= 0 ? 4.6 : 1.6));
+  }
+  phaseOf(c, h) { const d = Math.abs(Math.sin(h - this.signals[c].axis)); return d < .7071 ? 0 : 1; }
+  // 0 green, 1 yellow, 2 red, and the seconds until that changes
+  light(c, phase, t) { const s = ((t + this.signals[c].shift + (phase ? HALF : 0)) % CYCLE + CYCLE) % CYCLE; return s < GREEN ? [0, GREEN - s] : s < GREEN + YELLOW ? [1, GREEN + YELLOW - s] : [2, CYCLE - s]; }
+
+  // the traffic light that belongs to a place, or -1
+  signalAt(x, y, within = 40) { let best = -1, d = within; this.signals.forEach((s, i) => { const q = Math.hypot(s.x - x, s.y - y); if (q < d) { d = q; best = i; } }); return best; }
+  // may people start across? Only when there is time left to reach the other side, at 1.2 m/s
+  mayWalk(w, t) { if (w.ctrl < 0) return true; const [c, left] = this.light(w.ctrl, w.phase, t); return c === 0 && left + YELLOW > w.line.L / 1.2; }
+
+  lane(e, k) { return e.off + k * e.lw; }
+  // where buses stop: every shelter belongs to the street that it stands beside, on the right
+  shelter(x, y) {
+    let best = null, far = 6.5; const q = {}; for (const e of this.around(this.grid, x, y, 30)) { if (e.inner || e.L < 40) continue; let s = 0, d = 1e9; for (let i = 0; i <= e.L; i += 3) { e.line.at(i, 0, q); const h = Math.hypot(q.x - x, q.y - y); if (h < d) { d = h; s = i; } } e.line.at(s, 0, q); const out = (x - q.x) * Math.sin(q.a) - (y - q.y) * Math.cos(q.a) - e.w; if (out > -1.5 && out < far && d < e.w + 7) { far = out; best = [e, s]; } }
+    if (!best) return; const [e, s] = best, at = Math.min(Math.max(s + 1, e.t0 + 15), e.stop - .8), l = e.stops ||= []; if (at > e.t0 + 13 && !l.some((o) => Math.abs(o - at) < 16)) { l.push(at); l.sort((a, b) => a - b); }
+  }
+  // the curve from one lane, through a junction, into another
+  turn(e, k, f, m) {
+    const id = `${e.id},${k},${f.id},${m}`; let t = this.turns.get(id); if (t) return t; const A = {}, B = {}; e.line.at(e.L - e.t1, this.lane(e, k), A); f.line.at(f.t0, this.lane(f, m), B);
+    const d = Math.hypot(B.x - A.x, B.y - A.y), g = Math.abs(wrap(B.a - A.a)), h = d * (g > .3 ? .5 : .36), ax = A.x + Math.cos(A.a) * h, ay = A.y + Math.sin(A.a) * h, bx = B.x - Math.cos(B.a) * h, by = B.y - Math.sin(B.a) * h, n = Math.max(3, Math.min(14, Math.ceil(d / 1.4))), p = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, q = u * u * u; p[i * 2] = a * A.x + b * ax + c * bx + q * B.x; p[i * 2 + 1] = a * A.y + b * ay + c * by + q * B.y; }
+    const line = new Line(p), angle = wrap(B.a - A.a); t = { id, from: e, to: f, lane: k, into: m, line, L: line.L, angle, v: Math.abs(angle) < .25 ? 99 : Math.max(2.6, Math.sqrt(2.3 * line.L / Math.abs(angle))), hits: new Map() }; this.turns.set(id, t); return t;
+  }
+  conflict(a, b) {                                     // do two turns cross or merge?
+    if (a === b || (a.from === b.from && a.lane === b.lane)) return false; let v = a.hits.get(b.id); if (v !== undefined) return v; v = a.to === b.to && a.into === b.into; const P = a.line.p, Q = b.line.p;
+    for (let i = 0; i < P.length && !v; i += 2) for (let j = 0; j < Q.length; j += 2) if ((P[i] - Q[j]) ** 2 + (P[i + 1] - Q[j + 1]) ** 2 < 5.8) { v = true; break; } a.hits.set(b.id, v); b.hits.set(a.id, v); return v;
+  }
+
+  placeSignals() {                                     // a pole at the far right corner of every approach, facing the drivers
+    const out = []; for (const e of this.edges) { if (e.sig < 0 || e.inner) continue; const c = Math.cos(e.h1), s = Math.sin(e.h1), n = e.b, x = this.nodes[n * 2], y = this.nodes[n * 2 + 1], ahead = this.out[n].find((f) => Math.abs(wrap(f.h0 - e.h1)) < .5), far = Math.max(e.t1, ahead ? ahead.t0 : 0) + (ahead ? .9 : 1.6), w = Math.max(e.w, ahead ? ahead.w : 0) + .9; out.push({ x: x + c * far + s * w, y: y + s * far - c * w, a: e.h1, ctrl: e.sig, phase: e.phase, wide: w > 6.5 }); } return out;
+  }
+}

@@ -1,0 +1,18 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import { Track, Trains, place } from '../src/life/trains.js';
+
+const straight = (n) => Array.from({ length: n }, (_, i) => [i * 5, 0, 10]).flat();
+const make = (out = true) => new Track({ p: straight(401), step: 5, from: 0, length: 2000, stops: [['A', 0], ['B', 900], ['C', 1400]], out });
+
+test('a train stops in the right place, waits, and never jumps or speeds', () => {
+  const { run } = make(); let last = place(run, 0), still = 0; for (let t = .1; t < run.total; t += .1) { const [s, v] = place(run, t); assert.ok(s >= last[0] - 1e-3 && s - last[0] < 2.4, `moved ${s - last[0]} m in a tenth of a second`); assert.ok(v <= 22.3 && Math.abs(v - last[1]) < .2, `speed ${last[1]} to ${v}`); if (Math.abs(s - 900) < .6 && v < .01) still += .1; last = [s, v]; } assert.ok(Math.abs(still - 22) < 1, `stood ${still} s at B`);
+});
+test('trains keep their distance all day and none run in the small hours', () => {
+  const every = Array(24).fill(150); every[3] = 0; const line = new Trains([make()], { every, kinds: [4, 5] }); line.update(0, 8);
+  for (let k = 0; k < 6000; k++) { line.update(.25, 8); const s = line.list.map((q) => q.s).sort((a, b) => a - b); for (let i = 1; i < s.length; i++) assert.ok(s[i] - s[i - 1] > 95, `${s[i] - s[i - 1]} m apart`); }
+  assert.ok(line.list.length > 0); line.update(.25, 3); assert.equal(line.list.length, 0);
+});
+test('the measured track is smooth enough to ride', () => {
+  const d = JSON.parse(readFileSync(new URL('../cities/vancouver/models/skytrain.json', import.meta.url)));
+  for (const [name, t] of Object.entries(d.tracks)) for (let i = 5; i < t.p.length; i += 3) assert.ok(Math.abs(t.p[i] - t.p[i - 3]) / t.step < .07, `${name} climbs ${(Math.abs(t.p[i] - t.p[i - 3]) / t.step * 100).toFixed(1)}% at point ${(i - 2) / 3}`);
+});

@@ -1,0 +1,34 @@
+// Reads the binary container written by pipeline/09_pack.py. See docs/DATA_FORMAT.md.
+const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, int32: Int32Array, float32: Float32Array };
+
+export function parse(buffer) {
+  const n = new DataView(buffer).getUint32(0, true);
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n)));
+  const out = { meta: head.meta };
+  for (const [k, [type, offset, length]] of Object.entries(head.arrays)) out[k] = new TYPES[type](buffer, 4 + n + offset, length);
+  return out;
+}
+
+export const EXT = import.meta.env?.VITE_DATA_EXT || 'bin';
+
+const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+const columns = new Map();                             // bundles of tiles that this thread read last
+
+async function get(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; }
+
+async function column(url, i) {
+  const u = url.replace(/[^/]+$/, `c${i}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
+  if (columns.size > 3) columns.delete(columns.keys().next().value); return c;
+}
+
+export async function load(url) {
+  const tile = url.match(/\/tiles\/((-?\d+)_-?\d+)\.json$/); let buf = tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
+  const size = buf.byteLength; let b = new Uint8Array(buf, 0, 2);
+  // some hosts serve only text: tools/text-data.mjs stores the same bytes as a base64 JSON string
+  if (b[0] === 0x22) { buf = unpack(JSON.parse(new TextDecoder().decode(buf))); b = new Uint8Array(buf, 0, 2); }
+  // some hosts unpack gzip for us, some do not
+  if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const out = parse(buf);
+  out.bytes = size;
+  return out;
+}

@@ -1,0 +1,39 @@
+// One date drives the sun, the moon, the length of the day, the trees and the typical weather.
+// The city keeps its own time zone, so summer time follows the rules of the place and not those of the player's computer.
+const R = Math.PI / 180, DAY = 864e5, J2000 = Date.UTC(2000, 0, 1, 12);
+const zones = new Map(), fmt = (tz) => zones.get(tz) || zones.set(tz, new Intl.DateTimeFormat('en-CA', { timeZone: tz, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' })).get(tz);
+
+// what the clocks in a time zone show at an instant (milliseconds since 1970)
+export function local(t, tz) {
+  const p = {}; for (const { type, value } of fmt(tz).formatToParts(new Date(t))) p[type] = +value;
+  return { year: p.year, month: p.month, date: p.day, hour: p.hour + p.minute / 60 + p.second / 3600 };
+}
+const ahead = (t, tz) => { const l = local(t, tz), s = Math.round(l.hour * 3600); return Date.UTC(l.year, l.month - 1, l.date) + s * 1e3 - Math.floor(t / 1e3) * 1e3; };
+// the instant at which the clocks there show this day of the year and hour
+export function instant(year, day, hour, tz) { const wall = Date.UTC(year, 0, 1) + (day - 1) * DAY + hour * 36e5, a = wall - ahead(wall, tz); return wall - ahead(a, tz); }
+
+export const dayOfYear = (year, month, date) => Math.round((Date.UTC(year, month - 1, date) - Date.UTC(year, 0, 1)) / DAY) + 1;
+export const dateOf = (year, day) => { const d = new Date(Date.UTC(year, 0, 1) + (day - 1) * DAY); return { month: d.getUTCMonth() + 1, date: d.getUTCDate(), weekday: d.getUTCDay() }; };
+export const daysIn = (year) => dayOfYear(year, 12, 31);
+
+// direction in the sky from right ascension and declination: { up: height above the horizon, az: from north, clockwise }, radians
+function seen(ra, dec, t, lat, lon) {
+  const d = (t - J2000) / DAY, H = (280.46061837 + 360.98564736629 * d + lon) * R - ra, la = lat * R;
+  return { up: Math.asin(Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(H)), az: Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(la) - Math.sin(la) * Math.cos(H)) };
+}
+const equator = (l, b, d) => { const e = (23.4393 - 3.563e-7 * d) * R; return [Math.atan2(Math.sin(l) * Math.cos(e) - Math.tan(b) * Math.sin(e), Math.cos(l)), Math.asin(Math.sin(b) * Math.cos(e) + Math.cos(b) * Math.sin(e) * Math.sin(l))]; };
+// low-precision positions from the Astronomical Almanac: the sun to 0.01 degrees, the moon to about 0.3 degrees
+const sunLong = (d) => { const g = (357.529 + .98560028 * d) * R; return (280.459 + .98564736 * d + 1.915 * Math.sin(g) + .020 * Math.sin(2 * g)) * R; };
+export function sun(t, lat, lon) { const d = (t - J2000) / DAY; return seen(...equator(sunLong(d), 0, d), t, lat, lon); }
+export function moon(t, lat, lon) {
+  const d = (t - J2000) / DAY, s = (a, b) => Math.sin((a + b * d) * R), l = (218.32 + 13.17639648 * d + 6.29 * s(135, 13.06499295) - 1.27 * s(259.3, -11.31649) + .66 * s(235.7, 24.38149) + .21 * s(269.9, 26.12999) - .19 * s(357.5, .98560) - .11 * s(186.5, 26.45870)) * R;
+  const b = (5.13 * s(93.3, 13.22935) + .28 * s(228.2, 26.29434) - .28 * s(318.3, .16436) - .17 * s(217.6, -10.15214)) * R, q = l - sunLong(d);
+  return { ...seen(...equator(l, b, d), t, lat, lon), lit: (1 - Math.cos(q) * Math.cos(b)) / 2, waxing: Math.sin(q) > 0 };
+}
+
+// sunrise and sunset in local hours, null where the sun does not rise or set that day
+export function daylight(year, day, { lat, lon, tz }) {
+  const h = -.833 * R, up = (hour) => sun(instant(year, day, hour, tz), lat, lon).up - h; let rise = null, set = null;
+  for (let i = 0; i < 24; i++) { const a = up(i), b = up(i + 1); if (a < 0 === b < 0) continue; let lo = i, hi = i + 1; for (let k = 0; k < 12; k++) { const m = (lo + hi) / 2; up(m) < 0 === a < 0 ? lo = m : hi = m; } if (a < 0) rise = hi; else set = hi; }
+  return { rise, set };
+}

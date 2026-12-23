@@ -1,0 +1,10 @@
+{
+  "city": "vancouver",
+  "name": "Commercial Drive",
+  "start": [-123.0697, 49.2718],
+  "scan_tiles": [
+    "bc_092g025_4_1_1_xyes_8_utm10_2018.copc.laz", "bc_092g025_4_1_2_xyes_8_utm10_2018.copc.laz", "bc_092g025_4_1_3_xyes_8_utm10_2018.copc.laz",
+    "bc_092g025_4_1_4_xyes_8_utm10_2018.copc.laz", "bc_092g025_4_3_1_xyes_8_utm10_2018.copc.laz", "bc_092g025_4_3_2_xyes_8_utm10_2018.copc.laz"
+  ],
+  "budget": { "_help": "On top of tools/limits.json. downloadMB: all tiles of the pack together, 1.4 before anybody adds something (2026-12-23). models: hand-made ones.", "downloadMB": 4, "models": 8 }
+}

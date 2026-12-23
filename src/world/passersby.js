@@ -1,0 +1,35 @@
+// Brings the people of a city onto the screen: who is in view, how finely each is drawn, their dogs, and the few words somebody says.
+import { Vector3 } from 'three';
+import { People } from '../life/people.js';
+import { Figures } from './figures.js';
+import { Dogs } from './dogs.js';
+import { Play } from './play.js';
+import { area } from '../ui/screen.js';
+
+const v = new Vector3();
+export class Passersby {
+  constructor(scene, parts) { this.figures = new Figures(scene); this.dogs = new Dogs(scene); this.play = new Play(scene); this.people = new People(parts); this.shown = true; this.me = {}; this.say = Object.assign(document.createElement('div'), { className: 'says off' }); this.say.setAttribute('aria-hidden', 'true'); document.getElementById('ui').prepend(this.say); }
+  // most: [near, middle, everybody], from the graphics level
+  limit([near, mid, all]) { this.figures.most = [near, mid]; this.people.max = all; }
+  update(dt, rider, camera, px, { hour, day, month, rain, sky, level, cars, flying, words }) {
+    const P = this.people, m = this.me, e = camera.matrixWorld.elements; P.set(level); P.month = month; P.sky = sky; m.x = rider.x; m.y = rider.y; m.z = rider.z; m.a = rider.a; m.v = rider.v; m.walk = rider.walk; m.look = Math.atan2(e[10], -e[8]); m.ghost = flying; m.high = flying ? rider.z - P.terrain.ground(rider.x, rider.y) : 0; P.update(dt, m, { hour, day, rain, cars });
+    const cx = e[12], cy = e[13], cz = e[14], f = -1; for (const p of P.list) {      // in front of the camera and inside its picture, with room for the shoulders
+      v.set(p.draw[0][0], p.draw[0][1] + .9, p.draw[0][2]); p.far = Math.hypot(v.x - cx, v.y - cy, v.z - cz); v.applyMatrix4(camera.matrixWorldInverse); const z = f * v.z, half = Math.tan(camera.fov * Math.PI / 360); p.seen = z > -1.5 && Math.abs(v.x) < z * half * camera.aspect + 2 && Math.abs(v.y) < z * half + 2;
+    }
+    const d = P.list.map((p) => p.d); P.list.forEach((p) => { p.d = p.far; }); this.figures.draw(P.list, px); P.list.forEach((p, i) => { p.d = d[i]; }); this.dogs.draw(P.dogs); this.play.draw(P.scenes.things, m); this.speak(camera, words);
+  }
+  // rings and a little foam around whoever swims near you
+  stir(ripples, dt) {
+    const m = this.me; for (const s of this.people.scenes.on) for (const p of s.swimmers || []) { if (p.d > 60) continue; ripples.follow(m.x, m.y); const c = Math.cos(p.a), n = Math.sin(p.a), go = p.fast / .85; ripples.press(p.x + c * .3, p.y + n * .3, .5, .035 + .03 * go, dt); if (p.stroke === 'crawl' && go > .3) ripples.churn(p.x - c * .8, p.y - n * .8, .45, dt * 1.1); }
+  }
+  // what there is to hear, for play/sound.js, once a frame: voices and steps, a musician, and what happens in the scenes
+  hear(sound) {
+    const P = this.people, on = P.scenes.on; sound.crowd?.(P.voices, P.steps, P.dogs); for (const [kind, at] of P.scenes.heard) sound.play?.(kind, at);
+    for (const s of on) if (s.player && !s.sound) s.sound = sound.musician?.({ x: s.player.x, y: s.player.y, z: s.player.z }) || null; this.bands = (this.bands || []).filter((s) => on.includes(s) || (s.sound?.stop?.(), false)); for (const s of on) if (s.sound && !this.bands.includes(s)) this.bands.push(s);
+  }
+  speak(camera, words) {
+    const s = words ? this.people.says : null; if (s !== this.now) { this.now = s; if (s) this.say.textContent = s.text; } let on = false;
+    if (s) { v.set(s.p.draw[0][0], s.p.draw[0][1] + 1.72 * s.p.height + .22, s.p.draw[0][2]).project(camera); on = v.z < 1 && v.z > 0 && Math.abs(v.x) < .92 && Math.abs(v.y) < .92; if (on) this.say.style.transform = `translate(${((v.x + 1) / 2 * area.w).toFixed(1)}px, ${((1 - v.y) / 2 * area.h).toFixed(1)}px) translate(-50%, -100%)`; }
+    this.say.classList.toggle('off', !on);
+  }
+}

@@ -1,0 +1,33 @@
+// Front gardens and lanes: hedges, fences and walls stay out of streets, sidewalks and houses, and nobody's front walk is shut.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
+
+const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const text = (n) => readFileSync(new URL(n, import.meta.url), 'utf8'), code = text('../src/world/gardens.js'), step = text('../pipeline/16_gardens.py');
+const man = JSON.parse(readFileSync(new URL('city.json', base))), d = raw('gardens.bin'), u = d.meta.unit, S = man.tile, tiles = []; { let l = 0, t = 0, p = 0; for (let q = 0; q < d.tiles.length; q += 5) { const [i, j, L, T, P] = d.tiles.subarray(q, q + 5); tiles.push({ i, j, l, L, t, T, p, P }); l = L; t = T; p = P; } }
+const BARRIER = 6, WALK = 6, BIN = 4, line = (k) => [d.lx[k] * u, d.ly[k] * u, (d.lx[k] + d.lu[k]) * u, (d.ly[k] + d.lv[k]) * u];
+
+test('the step that writes the file and the game that draws it name the same kinds in the same order', () => {
+  const js = (n) => code.match(new RegExp(`${n} = \\[([^\\]]*)\\]`))[1].match(/\w+/g), py = (n) => step.match(new RegExp(`^(${n}[A-Z, ]*) = range`, 'm'))[1].toLowerCase().split(', '); const same = { slab: 'walk', lows: 'flowers' };
+  assert.deepEqual(py('HEDGE').map((n) => same[n] || n), js('KINDS')); assert.deepEqual(py('BUSH').map((n) => same[n] || n), js('THINGS'));
+});
+test('the gardens are fetched once the ride has begun, not before', () => {      // tools/check.mjs leaves them out of the first download because of this
+  const main = text('../src/main.js'), begun = main.match(/^.*meet\(\); wildlife\(\); indoors\(\); plants\(\); fields\(\);.*$/m)?.[0]; assert.match(begun || '', /arriv/); assert.equal(main.match(/[^.\w]plants\(\)/g).length, 1); assert.equal(main.match(/gardens\.\$\{EXT\}/g).length, 1);
+});
+test('every list belongs to a tile of the map and lies in it', () => {
+  const known = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)); assert.equal(tiles.at(-1).L, d.lx.length); assert.equal(tiles.at(-1).T, d.tx.length); assert.equal(tiles.at(-1).P, d.px.length);
+  for (const t of tiles) { assert.ok(known.has(`${t.i}_${t.j}`), `${t.i}_${t.j}`); for (let k = t.t; k < t.T; k++) assert.ok(d.tx[k] >= 0 && d.tx[k] * u <= S && d.ty[k] >= 0 && d.ty[k] * u <= S); }
+  assert.ok(d.lx.length > 30000 && d.tx.length > 100000 && d.px.length > 1500, 'the gardens are there');
+});
+test('no hedge, fence or wall stands in a street, on a sidewalk or in a house, and no shrub does', () => {
+  let n = 0, all = 0, plants = 0, wrong = 0; const where = []; const full = tiles.filter((t) => t.L - t.l > 60).filter((_, k) => k % 6 === 0); assert.ok(full.length > 15);
+  for (const t of full) { const at = cover(raw(`tiles/${t.i}_${t.j}.bin`), S);
+    for (let k = t.l; k < t.L; k++) { if (d.lk[k] >= BARRIER) continue; const [ax, ay, bx, by] = line(k), L = Math.hypot(bx - ax, by - ay); for (let s = .5; s < L - .5; s += .5) { all++; if (at(ax + (bx - ax) * s / L, ay + (by - ay) * s / L)) { n++; if (where.length < 8) where.push(`${String.fromCharCode(at(ax + (bx - ax) * s / L, ay + (by - ay) * s / L))} ${(t.i * S + man.grid[0] + ax + (bx - ax) * s / L).toFixed(0)},${(t.j * S + man.grid[1] + ay + (by - ay) * s / L).toFixed(0)}`); } } }
+    for (let k = t.t; k < t.T; k++) if (d.tk[k] !== BIN) { plants++; if (at(d.tx[k] * u, d.ty[k] * u)) wrong++; } }
+  assert.ok(n / all < .004, `${n} of ${all} half metres: ${where.join('  ')}`); assert.ok(wrong / plants < .004, `${wrong} of ${plants} plants`);
+});
+test('no front walk is shut by a hedge, a fence or a wall', () => {
+  let shut = 0, walks = 0; for (const t of tiles) { const B = [], W = []; for (let k = t.l; k < t.L; k++) (d.lk[k] < BARRIER ? B : d.lk[k] === WALK ? W : []).push(line(k)); walks += W.length;
+    for (const [ax, ay, bx, by] of W) if (B.some(([cx, cy, ex, ey]) => { const o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px); return o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, ex, ey) < 0 && o(cx, cy, ex, ey, ax, ay) * o(cx, cy, ex, ey, bx, by) < 0; })) shut++; }
+  assert.ok(walks > 8000); assert.ok(shut <= walks * .002, `${shut} of ${walks} walks`);
+});

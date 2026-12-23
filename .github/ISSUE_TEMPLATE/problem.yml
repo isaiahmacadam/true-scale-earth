@@ -1,0 +1,17 @@
+name: Something doesn't work
+description: A bug, a rough road, or a slow or broken view
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what should have happened?
+    validations: { required: true }
+  - type: input
+    id: where
+    attributes:
+      label: Where in the city?
+      description: The street and corner are shown at the top left of the game
+  - type: input
+    id: device
+    attributes:
+      label: Your device and browser

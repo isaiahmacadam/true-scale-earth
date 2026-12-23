@@ -1,0 +1,5 @@
+{
+  "spawn": { "xy": ["TODO: metres east of the origin", "TODO: metres north"], "look": ["TODO", "TODO"], "label": "TODO: where players start" },
+  "neighbourhoods": [["TODO: name", "TODO: east", "TODO: north"]],
+  "finds": []
+}

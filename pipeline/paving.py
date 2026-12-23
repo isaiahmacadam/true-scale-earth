@@ -1,0 +1,241 @@
+"""Real paving and what stands at the edge of it: quays with their railings, brick sidewalks, stone streets.
+
+The map says where a path or a road is, not what it is made of. cities/<city>/paving.json adds that for the places somebody
+has looked at. This cuts those areas out of the plain surfaces and gives them their own, and lists the railings, stone
+blocks, lamps and bollards that belong there. Everywhere else stays as it was."""
+import json, math
+import numpy as np, shapely
+from shapely import STRtree, Point, LineString, Polygon, box
+from scipy.sparse import csr_matrix
+from scipy.sparse.csgraph import dijkstra
+from common import *
+
+# surface name -> number in the tile data; the same order is used in src/city/tile.worker.js and src/core/materials.js
+SURFACE = dict(seawalk=18, band=19, brickwalk=20, pebble=21, brick=22, fan=23, slab=24, boards=25, setts=26, blockroad=27, brickroad=28, stripe=29, crossbrick=30)
+# things that stand on the ground -> number in the tile data, see KINDS in src/world/props.js
+PROP = dict(rail_black=16, rail_white=17, rail_grey=18, rail_cable=19, blocks=20, low_wall=21, lantern=22, globe=23, disc=24, boxlamp=25, gastown=26, chain=27, post=28, bench_iron=29, red_lamp=38)
+PANEL = {16: 2., 17: 2., 18: 2., 19: 2., 20: 2., 21: 2., 27: 2.2}      # metres that one piece covers
+LONG = {**{k: .9 for k in PANEL}, 0: .75, 29: .8}      # half the length of railings, walls and benches
+
+
+def ends(p):
+    """The middle of a thing, and its two ends if it is long: a way that is clear of the middle of a railing may still graze its end."""
+    r = LONG.get(p[0], 0); return [(p[1] - math.sin(p[3]) * k, p[2] + math.cos(p[3]) * k) for k in ((-r, 0, r) if r else (0,))]
+WALKS = ("path", "paved", "sidewalk", "plaza", "grass", "gravel", "sand", "forest")
+ALL = shapely.get_parts
+FILE = ROOT / "cities" / CITY / "paving.json"; SPEC = json.loads(FILE.read_text()) if FILE.exists() else {}
+def polys(g): keep = [p for p in ALL(g) if p.geom_type == "Polygon" and p.area > .003]; return shapely.multipolygons(keep) if keep else Polygon()
+lines_of = lambda g: [l for l in ALL(g) if l.geom_type == "LineString" and l.length > .05]
+
+
+def along(ring, a, b):
+    """The shorter way along a closed line from the point nearest a to the point nearest b."""
+    s, t, L = ring.project(Point(a)), ring.project(Point(b)), ring.length
+    def cut(s, t): return shapely.ops.substring(ring, s, t) if s <= t else LineString([*shapely.ops.substring(ring, s, L).coords, *list(shapely.ops.substring(ring, 0, t).coords)[1:]])
+    f, r = cut(s, t), cut(t, s); return f if f.length <= r.length else r.reverse()
+
+
+def frame(line, d, e=1.):
+    p, q = line.interpolate(max(0, d - e)), line.interpolate(min(line.length, d + e)); o = line.interpolate(d); L = math.hypot(q.x - p.x, q.y - p.y) or 1
+    return o.x, o.y, (q.x - p.x) / L, (q.y - p.y) / L
+
+
+class Paving:
+    def __init__(self, sea, dry, hole, buildings, streets, bikes, road, cross, path, plaza):
+        self.lay = []; self.props = []; self.lines = []; self.quays = []; self.fans = []; self.nomarks = []; self.areas = []; self.ways = []; self.dry = dry.difference(hole.buffer(.02)) if not hole.is_empty else dry
+        self.b = buildings; self.hole = hole; self.streets, self.bikes, self.road, self.cross = streets, bikes, road, cross; self.sea = sea; self.path, self.plaza = path, plaza; shapely.prepare(self.sea)
+        rings = [LineString(r) for p in ALL(sea) if p.geom_type == "Polygon" for r in [p.exterior, *p.interiors]]
+        for q in SPEC.get("quays", []): self.quay(q, min(rings, key=lambda r: r.distance(Point(q["from"])) + r.distance(Point(q["to"]))))
+        for s in SPEC.get("squares", []): self.near(Point(s["at"]).buffer(s["radius"]), self.square, s)
+        for c in SPEC.get("chains", []):
+            for l in map(LineString, c["lines"]): self.chain([l.interpolate(t, normalized=True) for t in np.linspace(0, 1, max(1, round(l.length / PANEL[PROP["chain"]])) + 1)])
+        for s in SPEC.get("streets", []): self.near(self.corridor(s), self.street, s)
+        self.level = self.bare = Polygon()
+        for s in SPEC.get("commons", []): self.near(Polygon(s["outline"]), self.common, s)
+
+    def near(self, area, lay, s):
+        """Pave with only the ground, buildings and roads around the place in hand: the same result, minutes sooner."""
+        whole = self.dry, self.b, self.road; self.dry, self.b, self.road = self.round_(area); lay(s); self.dry, self.b, self.road = whole
+
+    def put(self, name, area, takes): self.lay.append((name, area, takes))
+
+    def decks(self, q, shore):
+        """A shore of boulders with timber decks reaching out to the water, and the walk some way behind them."""
+        reach = q["reach"]; near = shore.buffer(reach).intersection(self.dry); wood = polys(self.plaza.intersection(near)); walk = polys(self.path.intersection(shore.buffer(reach + 8))); kind = PROP[q["edge"]]; x, y, ux, uy = frame(shore, shore.length / 2); land = 1 if not self.sea.contains(Point(x - uy * 1.5, y + ux * 1.5)) else -1
+        self.put("boards", wood, ("plaza",)); self.put(q["surface"], walk, ("path",)); self.areas.append(near); self.ways.append((near, shore.simplify(5)))
+        for l in lines_of(shapely.line_merge(shore.simplify(.6).offset_curve(.32 * land).intersection(wood.buffer(.8)))):
+            n = max(1, round(l.length / PANEL[kind])); c = [l.interpolate(k / n, normalized=True) for k in range(n + 1)]
+            if l.length < 1.5: continue
+            for a, b in zip(c, c[1:]): self.props.append((kind, (a.x + b.x) / 2, (a.y + b.y) / 2, math.atan2(b.y - a.y, b.x - a.x) - land * math.pi / 2))
+        self.lights = getattr(self, "lights", []) + [(shore.buffer(reach + 10).difference(self.b), PROP[q["lamp"]], None, None, land, None)]; self.quays.append((shore, 0, land, Polygon(), q["name"]))
+
+    def quay(self, q, ring):
+        w = q["walk"]; shore = along(ring, q["from"], q["to"]).simplify(.4)
+        if q.get("reach"): return self.decks(q, shore)
+        smooth = shore.simplify(1.2); deep = shore.buffer(w + 14).intersection(self.dry)
+        x, y, ux, uy = frame(smooth, smooth.length / 2); land = 1 if not self.sea.contains(Point(x - uy * 1.5, y + ux * 1.5)) else -1      # which side of the line the land is on
+        walk = shore.buffer(w, join_style="mitre").intersection(self.dry); bikes = shapely.union_all([r["g"].intersection(deep) for r in self.bikes]); taken = Polygon()
+        self.areas.append(shore.buffer(w)); self.ways.append((shore.buffer(w + 4), shore.simplify(5)))
+        if q.get("bike") and not bikes.is_empty: taken = bikes.buffer(q["bike"] / 2).intersection(self.dry); self.put("bike", taken, WALKS)
+        inner = walk.difference(taken.buffer(.05)); far = shore.buffer(w - .4, join_style="mitre")
+        strips = [walk.difference(far)] if q.get("bands") or q["surface"] == "seawalk" else []
+        if q.get("bands"):
+            for d in np.arange(q["bands"] / 2, smooth.length - 1, q["bands"]):
+                x, y, ux, uy = frame(smooth, d); nx, ny = -uy * land, ux * land
+                for o in (-.42, .12): strips.append(Polygon([(x + ux * (o + k) + nx * r, y + uy * (o + k) + ny * r) for k, r in ((0, -1), (.3, -1), (.3, w), (0, w))]))
+        self.put("band", shapely.union_all(strips, grid_size=.01).intersection(inner), (*WALKS, "bike")) if strips else None
+        self.put(q["surface"], inner, WALKS)
+        if q.get("strip"): self.put(q["strip"], deep.difference(walk).difference(taken.buffer(.05)), ("paved", "path"))
+        # the edge: straight pieces one after another along the shore
+        inset = lines_of(smooth.offset_curve(.32 * land)); kind = PROP[q["edge"]]; step = PANEL[kind]
+        for l in inset:
+            n = max(1, round(l.length / step)); c = [l.interpolate(k / n, normalized=True) for k in range(n + 1)]
+            for a, b in zip(c, c[1:]):
+                x, y = (a.x + b.x) / 2, (a.y + b.y) / 2
+                if not self.hole.is_empty and self.hole.distance(Point(x, y)) < 1.2: continue
+                if self.dry.distance(Point(x, y)) > .3: continue
+                self.props.append((kind, x, y, math.atan2(b.y - a.y, b.x - a.x) - land * math.pi / 2))
+        self.lights = getattr(self, "lights", []) + [(shore.buffer(w + 7).difference(self.b), PROP[q["lamp"]], lines_of(smooth.offset_curve((w + .7) * land)), q.get("lamps_every"), land, taken)]
+        self.quays.append((shore, w, land, taken, q["name"]))
+        if q.get("bench"): self.seats = getattr(self, "seats", []) + [(shore.buffer(w + 8), PROP[q["bench"]], smooth, land)]
+
+    def corridor(self, s):
+        near = shapely.union_all([r["g"] for r in self.streets if r["name"] == s["street"]]); l = shapely.line_merge(near) if near.geom_type != "LineString" else near
+        best = min(lines_of(l), key=lambda k: k.distance(Point(s["from"])) + k.distance(Point(s["to"]))); a, b = best.project(Point(s["from"])), best.project(Point(s["to"])); return shapely.ops.substring(best, min(a, b), max(a, b))
+
+    def cover(self, s, area, line=None):
+        walk = area.intersection(self.dry).difference(self.road)
+        if s.get("curb"): self.put("slab", self.road.buffer(.5).difference(self.road).intersection(walk), WALKS)
+        if s.get("fans") and line is not None:
+            stop = STRtree(ALL(self.b)); R = 2.55
+            for d in np.arange(s["fans"] / 2, line.length, s["fans"]):
+                x, y, ux, uy = frame(line, d, 3)
+                for e in (1, -1):
+                    nx, ny = -uy * e, ux * e; ray = LineString([(x + nx * 4, y + ny * 4), (x + nx * 18, y + ny * 18)]); hit = [ALL(self.b)[k] for k in stop.query(ray, "intersects")]
+                    if not hit: continue
+                    r = min(ray.intersection(h).distance(Point(x, y)) for h in hit); c = (round(x + nx * r, 1), round(y + ny * r, 1)); fan = Point(c).buffer(R, quad_segs=10).intersection(walk)
+                    if r < 7.5 or fan.area < 5 or any(math.hypot(c[0] - f[0], c[1] - f[1]) < 5.2 for f in self.fans): continue
+                    self.fans.append(c); self.put("fan", fan.difference(self.road.buffer(.5)), WALKS)
+        if s.get("walk"): self.put(s["walk"], walk, (*(s.get("takes") or (k for k in WALKS if k not in ("grass", "forest"))), *(("bike",) if s.get("bike") else ())))
+        if s.get("crossings") == "granite" or s.get("road") == "brickroad":
+            for c in self.cross:
+                c = c.intersection(self.road)
+                for l in lines_of(c):
+                    if l.length < 4 or l.length > 24 or not area.contains(l.interpolate(.5, normalized=True)): continue
+                    l = LineString([l.coords[0], l.coords[-1]]); bed = l.buffer(2.6, cap_style="flat").intersection(self.road); self.nomarks.append(l.buffer(2.9))
+                    if s.get("crossings") == "granite": self.put("stripe", shapely.union_all([l.offset_curve(o).buffer(.345, cap_style="flat") for o in (-2.1, -.7, .7, 2.1)]).intersection(bed), ("road",)); self.put("crossbrick", bed, ("road",))
+        if s.get("road"): self.put(s["road"], area.intersection(self.road), ("road",)); self.nomarks.append(area.buffer(-.5))
+        self.areas.append(area)
+        if s.get("lamp"): self.lights = getattr(self, "lights", []) + [(area, PROP[s["lamp"]], None, None, 1, None)]
+
+    def common(self, s):
+        """A place without kerbs, where everybody shares the lanes: the whole ground lies at the height of the roadway. `lanes` is the
+        paving of its streets and walks, `yards` that of all the rest, `decks` are timber wharves that stay a step higher. `no_lawn`: where the map has strips of
+        grass that are paved in reality."""
+        area = polys(Polygon(s["outline"]).intersection(self.dry)); mid = [r["g"].intersection(area) for r in self.streets if r["g"].intersects(area)]; plain = ("road", "alley", "sidewalk", "path", "plaza", "paved", "gravel")
+        wood = polys(shapely.union_all([Polygon(q) for q in s.get("decks", [])]).intersection(area)); self.put("boards", wood, plain); area = polys(area.difference(wood))
+        lanes = polys(shapely.union_all([shapely.union_all(mid).buffer(s.get("width", 11)), self.path.buffer(.3), self.plaza.buffer(.3)]).intersection(area)); self.put(s["lanes"], lanes, plain); self.put(s["yards"], area, plain[1:]); bare = polys(shapely.union_all([Polygon(q) for q in s.get("no_lawn", [])]).intersection(area)); self.put(s["lanes"], bare, ("grass", "turf", "forest")); self.bare = polys(self.bare.union(bare)); self.level = polys(self.level.union(area)); self.nomarks.append(area); self.areas.append(area)
+
+    def street(self, s):
+        l = self.corridor(s); want = Point(s["from"]).distance(Point(s["to"]))
+        if l.length < .8 * want: print(f"PAVING {s['name']}: the street has a gap, only {l.length:.0f} of {want:.0f} m are paved; give each piece its own line in paving.json", flush=True)
+        wide = l.buffer(13, cap_style="flat").union(l.buffer(18, cap_style="flat").intersection(self.b.buffer(5)))        # right up to the building fronts
+        self.cover(s, wide.difference(self.b.buffer(-.1)), l); self.ways.append((l.buffer(13, cap_style="flat"), l.simplify(2)))
+        if s.get("chain"):
+            for k in lines_of(shapely.line_merge(self.road.buffer(.62).boundary.intersection(l.buffer(9, cap_style="flat")))):
+                stops = shapely.union_all([c.buffer(2.8) for c in self.cross if c.distance(k) < 5] or [Polygon()])
+                for part in lines_of(k.difference(stops)):
+                    for end in (0, 1):                 # four chains from each corner
+                        n = min(4, int(part.length / 2 / 2.2)); at = lambda i: part.interpolate(i * 2.2 if not end else part.length - i * 2.2)
+                        self.chain([at(i) for i in range(n + 1)])
+
+    def chain(self, stops):
+        for a, b in zip(stops, stops[1:]): self.props.append((PROP["chain"], (a.x + b.x) / 2, (a.y + b.y) / 2, math.atan2(b.y - a.y, b.x - a.x) + math.pi / 2))
+        if len(stops) > 1: self.props.append((PROP["post"], stops[-1].x + .001, stops[-1].y, 0.))      # the chain ends here
+
+    def square(self, s): self.cover(s, Point(s["at"]).buffer(s["radius"]).difference(self.b.buffer(-.1)))
+
+    def cut(self, tile, where):
+        """Swap the surfaces of one tile. Earlier entries win over later ones."""
+        done = Polygon()
+        for name, area, takes in self.lay:
+            if not area.intersects(where): continue
+            area = polys(polys(shapely.set_precision(polys(area), .01).intersection(where, grid_size=.01)).difference(done, grid_size=.01)); got = [polys(tile[k].intersection(area, grid_size=.01)) for k in takes if k in tile and k != name]
+            got = polys(shapely.union_all(got, grid_size=.01))
+            if got.is_empty: continue
+            for k in takes:
+                if k in tile and k != name: tile[k] = polys(tile[k].difference(got, grid_size=.01))
+            tile[name] = polys(tile[name].union(got, grid_size=.01)) if name in tile else got; done = polys(done.union(got, grid_size=.01))
+        return tile
+
+    def round_(self, area):
+        """Ground, buildings and roads near an area, cut out once: asking the whole city each time takes minutes."""
+        k = tuple(round(v) for v in area.bounds); self.cuts = getattr(self, "cuts", {})
+        if k not in self.cuts: q = box(*area.bounds).buffer(30, join_style="mitre"); self.cuts[k] = [g.intersection(q) for g in (self.dry, self.b, self.road)]; [shapely.prepare(g) for g in self.cuts[k]]
+        return self.cuts[k]
+
+    def aside(self, x, y, keep=.9):
+        """Where a lamp, bench or tree that stands in the way of walkers goes: the inland edge of the walk, or the water's edge."""
+        p = Point(x, y)
+        for shore, w, land, bike, _ in self.quays:
+            a, b, c, e = shore.bounds
+            if not (a - w < x < c + w and b - w < y < e + w): continue
+            dry, b, road = self.round_(shore)
+            if (d := shore.distance(p)) >= w + .3 or d < keep or not dry.contains(p): continue
+            q = shore.interpolate(shore.project(p)); u, v = (x - q.x) / d, (y - q.y) / d
+            for r in (w + .7, .75):
+                n = Point(q.x + u * r, q.y + v * r)
+                if dry.contains(n) and b.distance(n) > .8 and road.distance(n) > .5 and (bike.is_empty or bike.distance(n) > .4) and all(s.distance(n) >= k + .3 or s.distance(n) < .8 for s, k, *_ in self.quays): return n.x, n.y
+            return None
+        return x, y
+
+    def trace(self, props):
+        """The middle of each walk as a line you can follow, found on a 1 m grid: for the riding test and for later routes.
+        Comes last, when everything stands where it stays."""
+        solid = [q for p in props if p[0] != 7 for q in ends(p)]
+        for shore, w, land, _, name in self.quays:
+            dry, bld, _ = self.round_(shore); x0, y0, x1, y1 = [round(v) for v in shore.buffer(w + 18).bounds]; X, Y = np.meshgrid(np.arange(x0, x1) + .5, np.arange(y0, y1) + .5); walk = polys(shapely.union_all([shore.buffer(w).buffer(-1.5), self.path.intersection(shore.buffer(w + 13)).buffer(-.7)])).intersection(dry); ok = dry.difference(bld.buffer(.9)).buffer(-1.6)
+            free = shapely.contains_xy(ok, X, Y); mid = shapely.contains_xy(walk, X, Y) & free; tight = np.zeros(X.shape, bool)
+            for a, b in solid:
+                if x0 < a < x1 and y0 < b < y1: far = np.hypot(X - a, Y - b); free &= far > 1.3; tight |= far < 2.2
+            cost = np.where(mid, 1., 4.) + tight * 3.; n = X.size; H, W_ = X.shape; idx = np.arange(n).reshape(H, W_); I, J, C = [], [], []
+            for dy, dx, k in ((0, 1, 1), (1, 0, 1), (1, 1, 1.414), (1, -1, 1.414)):
+                a = (slice(0, H - dy), slice(max(0, -dx), W_ - max(0, dx))); b = (slice(dy, H), slice(max(0, dx), W_ - max(0, -dx))); f = free[a] & free[b]; I.append(idx[a][f]); J.append(idx[b][f]); C.append(((cost[a] + cost[b]) / 2 * k)[f])
+            g = csr_matrix((np.concatenate(C), (np.concatenate(I), np.concatenate(J))), (n, n)); cells = np.flatnonzero(free.ravel()); near = lambda c: cells[np.argmin(np.hypot(X.ravel()[cells] - c[0], Y.ravel()[cells] - c[1]))]
+            s, t = near(shore.coords[0]), near(shore.coords[-1]); dist, prev = dijkstra(g, directed=False, indices=s, return_predecessors=True)
+            if not np.isfinite(dist[t]): print("no way through:", name); continue
+            path = [t]
+            while path[-1] != s: path.append(prev[path[-1]])
+            l = LineString([(X.flat[k], Y.flat[k]) for k in path[::-1]]); things = shapely.MultiPoint([(a, b) for a, b in solid if x0 < a < x1 and y0 < b < y1]); l = next((q for q in map(l.simplify, (.6, .3, .1)) if things.is_empty or things.distance(q) > 1.15), l); self.lines.append(dict(name=name, width=w or 3, line=[[round(x, 1), round(y, 1)] for x, y in l.coords]))
+
+    def furnish(self, P):
+        """Give lamps and benches near a paved place the shape they have there, and add what the lists leave out."""
+        out = [list(p) for p in P]
+        for area, kind, rows, every, land, bike in getattr(self, "lights", []):
+            shapely.prepare(area); have = []; dry, bld, road = self.round_(area)
+            for p in out:
+                if p[0] in (8, 11) and area.contains(Point(p[1], p[2])): p[0] = kind; have.append((p[1], p[2]))
+            for l in rows or []:
+                for d in np.arange((every or 1e9) / 2, l.length, every or 1e9):
+                    x, y, ux, uy = frame(l, d)
+                    if any(math.hypot(x - a, y - b) < every * .62 for a, b in have) or not dry.contains(Point(x, y)) or bld.distance(Point(x, y)) < 1 or road.distance(Point(x, y)) < .6: continue
+                    if bike is not None and not bike.is_empty and bike.distance(Point(x, y)) < .5: continue
+                    have.append((x, y)); out.append([kind, x, y, math.atan2(-ux * land, uy * land)])
+        for area, kind, line, land in getattr(self, "seats", []):
+            for p in out:
+                if p[0] == 0 and area.contains(Point(p[1], p[2])): x, y, ux, uy = frame(line, line.project(Point(p[1], p[2]))); p[0] = kind; p[3] = math.atan2(-ux * land, uy * land)
+        edge = shapely.union_all([a for a in self.areas]) if self.areas else Polygon(); shapely.prepare(edge)
+        out = [p for p in out if not (p[0] == 7 and edge.contains(Point(p[1], p[2])) and any(math.hypot(p[1] - q[1], p[2] - q[2]) < 2 for q in self.props if q[0] in (27, 28)))]
+        kept = []
+        for p in out:
+            if p[0] in (4, 7, 9, 10): kept.append(p); continue                # racks, bollards, poles and signals stay where they are listed
+            if (n := self.aside(p[1], p[2])) is not None: p[1], p[2] = n; kept.append(p)
+        return kept + [list(p) for p in self.props]
+
+    def angles(self, X, Y):
+        """The way paving is laid at each point, in radians; not a number where the nearest street decides."""
+        out = np.full(X.shape, np.nan); pts = shapely.points(X.ravel(), Y.ravel())
+        for area, line in self.ways:
+            c = shapely.get_coordinates(line); runs = shapely.linestrings(np.stack([c[:-1], c[1:]], 1)); a = np.arctan2(c[1:, 1] - c[:-1, 1], c[1:, 0] - c[:-1, 0])
+            for k in np.flatnonzero(shapely.intersects(area.buffer(6), pts)): out.flat[k] = a[np.argmin(shapely.distance(runs, pts[k]))]
+        return out

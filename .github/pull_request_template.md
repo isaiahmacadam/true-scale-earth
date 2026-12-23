@@ -1,0 +1,29 @@
+**What does this change, and where in the city?**
+
+**Sources:** link and date for every new fact about the real world. Write "guess" where it is one.
+
+**How sure are you?** What did you measure, what is a guess, and do you know this place yourself?
+
+**Accuracy level**, for a building: 1 structure, 2 appearance, 3 detail, 4 photo model
+
+**3D made with:** <!-- Only if 3D changed: "by hand", or the AI model and version, such as Claude Opus 5.6. It must match your commits, see APPROVED_MODELS.md -->
+
+**Before and after:** picture links, if it looks different. Frame rate and device, if you could measure them.
+
+**Efficiency pass**, if it changes what is drawn: paste the table from `npm run speed -- --against before.json`, and say in one line what you removed, merged or simplified.
+
+**Checks** (tick what you ran, and say below what failed or was left out)
+
+- [ ] `npm test` passes
+- [ ] `npm run build` and `npm run check -- --as-on-main` pass
+- [ ] `npm run speed` passes, if it changes what is drawn
+- [ ] I looked at it in the game, at eye level
+
+**Rules**, for the people and agents who review it (docs/REVIEWS.md)
+
+- [ ] Real details, and quality over quantity: one thing done right, not many done roughly
+- [ ] It follows a pattern from docs/PATTERNS.md where there is one
+- [ ] No picture or video files, real business names, logos, private details, private links or keys
+- [ ] Nothing from Google Street View, Google Earth or another source that doesn't allow it
+- [ ] It fits DECISIONS.md, or I explain which call I want to change and why
+- [ ] New exceptions have a real reason and a source, and `places.json` says what I added

@@ -1,0 +1,133 @@
+# Puts the game online with GitHub Pages.
+# "Run workflow" publishes the newest version. A change to public/places.json on main runs it too, but then the version that
+# is already online stays, and only that file is applied. This hides a place or puts it back within minutes.
+# A bad version is online? Tick "back" and run it: the version before it is online again within minutes, without the long checks,
+# because it passed them when it was published. Running it once more with "back" brings the newer one back.
+# Publishing stops when a check fails. By ticking the box, the maintainer lets known faults through: exceeded limits, and what the
+# test rides through the city find. The tests and the rules about private details, pictures, names and sources always count.
+name: Publish
+on:
+  workflow_dispatch:
+    inputs:
+      known_faults:
+        description: Publish with known faults (exceeded limits and test rides). Tests and rules still count.
+        type: boolean
+        default: false
+      back:
+        description: Undo. Puts the version that was online before this one back at once.
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: [public/places.json]
+permissions:
+  contents: read
+env:
+  SITE: 1
+concurrency:
+  group: publish
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      new: ${{ steps.version.outputs.new }}
+      ready: ${{ steps.version.outputs.ready }}
+      sha: ${{ steps.version.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: version
+        env:
+          EVENT: ${{ github.event_name }}
+          BACK: ${{ inputs.back }}
+        run: |
+          tag=live; [ "$BACK" = true ] && tag=before
+          if [ "$EVENT" = workflow_dispatch ] && [ "$BACK" != true ]; then echo new=true >> "$GITHUB_OUTPUT"
+          elif git rev-parse -q --verify "refs/tags/$tag"; then
+            cp public/places.json "$RUNNER_TEMP/places.json"; git checkout -q "refs/tags/$tag"; cp "$RUNNER_TEMP/places.json" public/places.json
+          else echo "There is no version to put online yet."; [ "$BACK" != true ]; exit; fi
+          echo ready=true >> "$GITHUB_OUTPUT"; echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v7
+        if: steps.version.outputs.ready
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        if: steps.version.outputs.ready
+      - run: node tools/apply-places.mjs before
+        if: steps.version.outputs.ready
+      - run: npm run build
+        if: steps.version.outputs.ready
+      - run: node tools/contribute-page.mjs dist/contribute/index.html
+        if: steps.version.outputs.ready && hashFiles('tools/contribute-page.mjs')
+      - run: npm test
+        if: steps.version.outputs.new
+      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || '' }}
+        if: steps.version.outputs.new
+      - run: node tools/apply-places.mjs after
+        if: steps.version.outputs.ready
+      # the picture that a link to the game shows in a chat. It is taken in the game, right here, so no picture is stored in the project
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg dist/preview.jpg
+        if: steps.version.outputs.ready
+        continue-on-error: true
+      # the corners on the page for contributors, taken in the game as well. Without them the page asks its questions in words
+      - run: CHROME=$(command -v google-chrome) PAGES=2 SIZE=1200x675 VIEWS=cities/vancouver/corners.json timeout 900 node tools/views.mjs dist/contribute/look
+        if: steps.version.outputs.ready && hashFiles('cities/vancouver/corners.json')
+        continue-on-error: true
+        timeout-minutes: 14
+        env:
+          SHOT: coal-harbour-in-the-evening-sun
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.version.outputs.ready
+        with:
+          path: dist
+          retention-days: 1
+  rides:                          # through the whole city, shared between six computers. A new version only: the others passed them before
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.back
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      matrix:
+        part: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || '' }}
+  deploy:
+    needs: [build, rides]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v5
+  remember:                       # marks the version that is online and the one before it, for "back" and for the next change to places.json
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          NEW: ${{ needs.build.outputs.sha }}
+        run: |
+          mark() { gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" -f sha="$2" -F force=true --silent || gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$1" -f sha="$2" --silent; }
+          old=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/live" --jq .object.sha || true)
+          case "$old" in "$NEW"|"") ;; [0-9a-f]*) mark before "$old" ;; esac
+          mark live "$NEW"

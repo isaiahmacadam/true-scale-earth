@@ -1,0 +1,169 @@
+// The sorter: looks at everything people send, puts it on the list, counts reviews and lets settled work in. No AI, no cost, and nobody
+// from the project has to be there. The rules in words are in docs/REVIEWS.md, the numbers in tools/trust.json.
+// usage: node tools/sort.mjs          says what it would do. Needs internet
+//        node tools/sort.mjs --go     does it. .github/workflows/sort.yml runs this, always the version on main
+// Everything that was sent is text from strangers. It is compared with fixed patterns here and never run, never put into a command.
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { nextSteps } from './next-steps.mjs';
+import { REPO, readAll, wrongStep } from './tasks.mjs';
+
+const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core'], BOT = 'github-actions[bot]';
+const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8'));
+export const print = (text) => createHash('sha256').update(text.replaceAll('\r', '')).digest('hex').slice(0, 16);          // changes with every edit, so a review counts only for what was reviewed
+
+// ---- what the forms say
+export const fields = (body) => Object.fromEntries((body || '').replaceAll('\r', '').split(/^### /m).slice(1).map((p) => { const n = p.indexOf('\n'), v = p.slice(n + 1).trim(); return [p.slice(0, n).trim(), v === '_No response_' ? '' : v]; }));
+const BLOCKED = /google\.[a-z.]+\/(maps|earth|streetview)|maps\.(google|app\.goo)|(?<!photos\.app\.)goo\.gl|earth\.google|bit\.ly|tinyurl|(^|\/\/)t\.co\//i, LINK = /https?:\/\/[^\s)>\]"']+/g;
+export function unfit(text) {                       // reasons to send it back
+  const wrong = [], links = text.match(LINK) || [];
+  if (/!\[|<img|<video|user-attachments|user-images/i.test(text)) wrong.push('no picture or video files, only links to the page they are on'); else if (/<\/?[a-z][^>]*>/i.test(text)) wrong.push('plain text only, no HTML');
+  if (/\b[\w.+-]+@[a-z0-9-]+(\.[a-z0-9-]+)+\b/i.test(text)) wrong.push('take out the email address, everyone can read this'); if (links.some((l) => !l.startsWith('https://'))) wrong.push('links must begin with https://');
+  for (const l of links) if (BLOCKED.test(l)) wrong.push(`this link can't be used: ${new URL(l).host}. No Google Maps, Street View, Earth or shortened links`); if (/claude\.ai\/(code|chat|share)|chatgpt\.com\/(c|share)/i.test(text)) wrong.push('no links to chats with an AI'); if (links.length > 40) wrong.push('at most 40 links in one entry');
+  return [...new Set(wrong)];
+}
+// words that talk to an agent instead of about a place. Such an entry waits until a helper has looked at it
+export const suspicious = (text) => /\b(ignore|disregard|forget)\b.{0,40}\b(instruction|rule|prompt|above|previous)|system prompt|you are now|\b(curl|wget|sudo|chmod|eval|base64)\b|rm -rf|npx |pip install|npm i(nstall)? [a-z@]|(api|secret|access|private)[ _-]?(key|token)|<!--|[\u200b-\u200f\u202a-\u202e\u2060-\u2064]/i.test(text);
+
+export function wrongEntry(kind, body, asks) {
+  const f = fields(body), wrong = unfit(body || ''), need = (k, least, most) => { const n = (f[k] || '').length; if (n < least) wrong.push(`"${k}" is ${n ? 'too short' : 'empty'}`); if (n > most) wrong.push(`"${k}" has more than ${most} characters`); };
+  if (kind === 'answer') {
+    const none = /^Nothing found/.test(f['How sure are you?'] || ''); need('Answer', none ? 10 : 20, 2500); if (!asks.has((f.Ask || '').trim())) wrong.push('this ask is answered already, or the name has a typo. See the list on the Contribute page');
+    if (!none) { if (!/^https:\/\/\S+/.test(f.Link || '')) wrong.push('"Link" needs the page where you found it'); if (!/^\d{4}(-\d\d){0,2}$/.test(f['Date of the source'] || '')) wrong.push('"Date of the source" must look like 2023, 2023-09 or 2023-09-13'); }
+  }
+  if (kind === 'mistake') { need('Where is it?', 4, 300); need('How is it really?', 20, 2500); need('How do you know?', 10, 2500); }
+  if (kind === 'photos' && !/https:\/\//.test(body || '')) wrong.push('there is no link to a photo');
+  if (kind === 'idea') need('What would you like to add or change?', 20, 4000);
+  return wrong;
+}
+
+// ---- reviews: comments that begin with "Review: agree <code>", for exactly this version. The code has to be complete: a short one could be matched by trying
+export function reviews(item, code, users, trust, now) {
+  const by = new Map(), team = [trust.owner, ...trust.helpers]; for (const c of item.comments) {
+    const m = c.body?.trim().match(/^Review: (agree|disagree|unfinished|unsafe) ([0-9a-f]{16,40})\b([\s\S]*)/i), who = c.user?.login; if (!m || code !== m[2].toLowerCase() || who === item.user.login || c.user.type === 'Bot') continue;
+    const helper = team.includes(who); if (!helper && (!(now - Date.parse(users.get(who)) >= trust.rules.accountDays * DAY) || m[3].trim().length < 30)) continue;             // a new account or a review without a reason doesn't count
+    by.set(who, { who, says: m[1].toLowerCase(), helper, at: Date.parse(c.updated_at) });                                             // the last word of each person
+  }
+  const all = [...by.values()], n = (s) => all.filter((r) => r.says === s).length; return { all, agree: n('agree'), disagree: n('disagree'), unfinished: n('unfinished'), thin: all.some((r) => r.helper && r.says === 'unfinished') || (n('unfinished') >= trust.rules.agree && n('unfinished') > n('agree')), unsafe: n('unsafe'), helpers: all.filter((r) => r.helper && r.says === 'agree').length, since: Math.min(...all.filter((r) => r.says === 'agree').map((r) => r.at)) };
+}
+const helperSays = (item, trust, words) => item.comments.some((c) => [trust.owner, ...trust.helpers].includes(c.user?.login) && (c.body || '').trim().toLowerCase().startsWith(words.toLowerCase()));
+
+// enough agreement, long enough ago that somebody could have objected
+const settled = (r, trust, now) => r.agree - 2 * (r.disagree + r.unfinished) >= trust.rules.agree && now - r.since >= trust.rules.waitHours * 36e5, refuted = (r, trust) => r.disagree - 2 * r.agree >= trust.rules.agree;
+
+// ---- pull requests: which files decide who has to agree
+const CORE = /^(\.|DECISIONS\.md|LICENSE|APPROVED_MODELS\.md|package(-lock)?\.json|tools\/classes\.json)/, GUARD = /^(tools\/|vite\.config|index\.html|CONTRIBUTING\.md|docs\/REVIEWS\.md|public\/places\.json)|(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$/, FACTS = /^packs\/[a-z0-9-]+\/steps\/[^/]+\.csv$/;
+export function lane(files) {
+  const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)); if (!names.length || names.some((n) => CORE.test(n))) return 'core';
+  if (names.some((n) => GUARD.test(n)) || files.some((f) => /^tests\//.test(f.filename) && f.status !== 'added')) return 'guard';
+  return files.length <= 3 && files.every((f) => FACTS.test(f.filename) && ['added', 'modified'].includes(f.status)) ? 'facts' : 'work';
+}
+export function wrongFacts(file, text, asks) {
+  const name = file.split('/').pop(), wrong = [...wrongStep(name, text), ...unfit(text)], ask = asks.get(`${file.split('/')[1]}/street/${name.slice(0, -4)}`), at = (t) => t.trim().split('\n').slice(1).map((r) => r.split(',').slice(0, 2).join()).sort().join('|');
+  if (ask && at(ask.text.split(/\n(?=lat,lon)/)[1]?.split('\n\n')[0] || '') !== at(text)) wrong.push('the places must stay as the ask gives them'); if (text.length > 20000) wrong.push('the file is too long'); if (text.split(/[,\n]/).some((c) => c.length > 200)) wrong.push('a cell has more than 200 characters');
+  return wrong;
+}
+// quality over quantity: what is finished goes first, and what was started everywhere at once goes back
+const hosts = (text) => new Set((text.match(LINK) || []).map((l) => { try { return new URL(l).host.replace(/^www\./, ''); } catch { return ''; } }).filter(Boolean)), ends = (files) => files.filter((f) => /^packs\/.+\/tasks\/[^/]+\.md$/.test(f.filename) && /^\+- State: *done/m.test(f.patch || '')).length;
+export const solid = (body) => { const f = fields(body); if ('How do you know?' in f) return hosts(f['How do you know?']).size > 0; return !/^(Nothing|Partly)/.test(f['How sure are you?'] || '') && hosts(`${f.Link} ${f.Answer}`).size > 1; };
+export function scattered(files, trust) {
+  const models = files.filter((f) => f.status === 'added' && /^cities\/[^/]+\/(models|rooms)\/.+\.js$/.test(f.filename)).length;
+  return [ends(files) > 1 && `it finishes ${ends(files)} tasks at once. Please send one pull request for each, so that each can be looked at closely`, models > trust.rules.newModels && `it adds ${models} new model files. Please send one place at a time, finished to the end`].filter(Boolean);
+}
+const LANE = { facts: 'Facts in a fixed form. Two reviews from separate accounts settle it.', work: 'This runs for everybody who plays. It needs one trusted helper, one more review, and all checks.', guard: 'This changes a check or a rule. It needs two trusted helpers and all checks.', core: 'This belongs to the core of the project (rules, licence, vehicles, automation, packages), which is not open for submissions.' };
+
+// ---- the plan: what to do about each entry. Nothing in here talks to GitHub, so all of it is tested in tests/sort.test.js
+export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stopped = false }) {
+  const todo = [], full = new Map(); let answers = 0, merges = 0; const may = (who) => (full.get(who) || 0) < trust.rules.perPerson && full.set(who, (full.get(who) || 0) + 1);
+  const label = (item, state, text, first = false) => todo.push({ do: 'state', item, state, text, first }), wait = new Map(), over = (what, who, most) => { const k = `${what} ${who}`, n = wait.get(k) || 0; if (n >= most) return true; wait.set(k, n + 1); return false; };
+  const order = (list, best) => [...list].sort((a, b) => best(b) - best(a) || a.number - b.number), THIN = 'The reviews say that this is right but not finished yet. What is missing is in the comments. One thing done well helps more than many done halfway, so please finish it here. A changed version starts afresh.';
+  for (const q of order(issues, (q) => solid(q.body))) {
+    const has = q.labels.map((l) => l.name), kind = ['answer', 'mistake', 'photos', 'idea'].find((k) => has.includes(k)), quiet = (now - Date.parse(q.updated_at)) / DAY;
+    if (has.includes('claim')) { if (quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed after two weeks without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there.' }); continue; }
+    if (!kind || has.includes('settled')) continue; const wrong = wrongEntry(kind, q.body, asks), code = print(q.body || ''), r = reviews(q, code, users, trust, now), vote = `\n\nReview it with the text in docs/REVIEWS.md. Its code is \`${code}\`. So far ${r.agree} agree, ${r.unfinished} say unfinished and ${r.disagree} disagree.`;
+    if (wrong.length || r.thin) { if (has.includes('needs-fix') && quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed, because it still needed something after two weeks. You are welcome to send it again.' }); else label(q, 'needs-fix', wrong.length ? `Thank you. Before others can review this, please edit it:\n\n${wrong.map((w) => `- ${w}`).join('\n')}` : THIN); if (kind === 'answer') over('answers', q.user.login, trust.rules.openAnswers); continue; }
+    if ((suspicious(q.body || '') || r.unsafe) && !helperSays(q, trust, `Release ${code}`)) { label(q, 'held', 'This waits for a trusted helper, because a pattern or a reviewer found it unsafe. Agents: don\'t work with it. A helper can write "Release" and its code: ' + code); continue; }
+    if (kind === 'photos') { label(q, 'ready', 'The links look fine. An agent can work with these photos, see packs/README.md.'); continue; }
+    if (refuted(r, trust)) { todo.push({ do: 'close', item: q, text: 'Closed, because the reviews found that it isn\'t so. If you have a better source, send it again.' }); continue; }
+    if (kind === 'answer' && over('answers', q.user.login, trust.rules.openAnswers)) { label(q, 'queued', `You have ${trust.rules.openAnswers} answers in the list already. This one joins by itself when one of them is settled. If you like, use the time to add a second source to them.`); continue; }
+    const first = solid(q.body), against = r.disagree + r.unfinished; if (!settled(r, trust, now)) { label(q, against ? 'disputed' : 'review', `${against ? 'The reviews disagree, so it needs more of them.' : `It passed the first check and waits for ${trust.rules.agree} reviews.${first ? ' Its sources are easy to check, so it goes ahead in the list.' : ''}`}${vote}`, first); continue; }
+    if (kind !== 'answer') { label(q, 'ready', 'Confirmed by the reviews. An agent can work on it now, see packs/README.md.', first); continue; }
+    if (stopped || answers >= trust.rules.answersPerRun || !may(q.user.login)) { label(q, 'review', `The reviews agree. It goes in with one of the next rounds.${vote}`, first); continue; }
+    const f = fields(q.body), id = f.Ask.trim(), none = /^Nothing found/.test(f['How sure are you?']); answers++; asks.delete(id);
+    todo.push({ do: 'enter', item: q, path: answerFile(id), text: 'Settled, and now part of the project. Thank you.', data: { ask: id, found: !none, answer: f.Answer, link: f.Link || null, date: f['Date of the source'] || null, by: q.user.login, model: f['Which AI model helped?'] || null, issue: q.number, reviewed_by: r.all.filter((v) => v.says === 'agree').map((v) => v.who), settled: new Date(now).toISOString().slice(0, 10) } });
+  }
+  for (const p of order(pulls, (p) => ends(p.files) === 1)) {
+    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.`;
+    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust)], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
+    if (wrong.length || r.thin) { busy(); say('needs-fix', wrong.length ? wrong.map((w) => `- ${w}`).join('\n') : THIN); continue; }
+    if ((r.unsafe || (way === 'facts' && p.files.some((f) => suspicious(f.text)))) && !helperSays(p, trust, `Release ${p.head.sha}`)) { say('held', `It waits for a trusted helper, who can write "Release ${p.head.sha}". Agents: don't work with it.`); continue; }
+    if (busy()) { say('queued', `You have ${trust.rules.openPulls} pull requests in the list already. Please finish those first. This one joins by itself when one of them is settled.`); continue; }
+    if (way !== 'facts' && p.checks !== 'success') { say(p.checks === 'failure' ? 'needs-fix' : 'review', `${p.checks === 'failure' ? 'A check fails. If main has the same fault, say so.' : 'The checks haven\'t finished.'} ${vote}`); continue; }
+    if (refuted(r, trust)) { todo.push({ do: 'close', item: p, text: 'Closed, because the reviews are against it. The reasons are in the comments.' }); continue; }
+    if (way === 'work' && trust.code === 'closed') { say(r.agree >= trust.rules.agree ? 'ready' : 'review', `Code from outside is not let in yet. It stays in the list until that changes. ${vote}`); continue; }
+    const enough = way === 'facts' || (way === 'work' ? r.helpers >= 1 && (trust.code !== 'owner' || r.all.some((v) => v.who === trust.owner && v.says === 'agree')) : r.helpers >= 2);
+    if (!settled(r, trust, now) || !enough || stopped || merges >= trust.rules.mergesPerRun || !may(p.user.login)) { say(r.disagree + r.unfinished ? 'disputed' : 'review', vote); continue; }
+    merges++; todo.push({ do: 'merge', item: p, sha: p.head.sha, text: `${LANE[way]}\n\nThe reviews agree, so it is in. Thank you.` });
+  }
+  return todo;
+}
+export const answerFile = (id) => { const [city, ...rest] = id.split('/'); return `packs/${city}/answers/${rest.join('-')}.json`; };
+
+// who has earned it: accepted work, and reviews that agreed with how it ended
+export function candidates(done, trust, now = Date.now()) {
+  const p = new Map(), get = (who) => { if (!p.has(who)) p.set(who, { accepted: 0, reviews: 0, first: now }); return p.get(who); };
+  for (const d of done.filter((d) => !d.labels?.some((l) => l.name === 'undone'))) { const w = get(d.user.login), at = Date.parse(d.created_at); w.accepted++; w.first = Math.min(w.first, at); for (const c of new Map(d.comments.filter((c) => /^Review: agree\b/i.test(c.body?.trim() || '') && c.user.login !== d.user.login).map((c) => [c.user.login, c])).values()) { const v = get(c.user.login); v.reviews++; v.first = Math.min(v.first, Date.parse(c.created_at)); } }
+  const n = trust.helperNeeds; return [...p].filter(([who, v]) => who !== trust.owner && !trust.helpers.includes(who) && who !== BOT && v.accepted >= n.accepted && v.reviews >= n.reviews && now - v.first >= n.days * DAY).map(([who]) => who);
+}
+
+// ---- GitHub
+async function main() {
+  const token = process.env.GITHUB_TOKEN, go = process.argv.includes('--go'), trust = json('tools/trust.json'), now = Date.now();
+  const api = async (path, method = 'GET', body) => { const r = await fetch(`${process.env.GITHUB_API_URL || 'https://api.github.com'}/${path}`, { method, headers: { accept: 'application/vnd.github+json', ...(token && { authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) }); if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`); return r.status === 204 ? null : r.json(); };
+  const pages = async (path, most = 20) => { const all = []; for (let p = 1; p <= most; p++) { const part = await api(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${p}`); all.push(...part); if (part.length < 100) break; } return all; };
+  const repo = `repos/${REPO}`, open = await pages(`${repo}/issues?state=open`), done = await pages(`${repo}/issues?state=closed&labels=settled&sort=updated`, 5), old = new Date(now - 180 * DAY).toISOString(), said = new Map();
+  for (const c of await pages(`${repo}/issues/comments?since=${old}`, 50)) { const n = +c.issue_url.split('/').pop(); if (!said.has(n)) said.set(n, []); said.get(n).push(c); }
+  for (const q of [...open, ...done]) q.comments = said.get(q.number) || [];
+  const pulls = []; for (const q of open.filter((q) => q.pull_request && q.user.login !== trust.owner)) {
+    const p = await api(`${repo}/pulls/${q.number}`), files = await pages(`${repo}/pulls/${q.number}/files`, 30), runs = (await api(`${repo}/commits/${p.head.sha}/check-runs?per_page=100`)).check_runs;
+    if (lane(files) === 'facts') for (const f of files) f.text = Buffer.from((await api(`${repo}/contents/${encodeURI(f.filename)}?ref=${p.head.sha}`)).content, 'base64').toString('utf8');
+    pulls.push({ ...p, labels: q.labels, comments: q.comments, files, checks: !runs.length || runs.some((r) => r.status !== 'completed') ? 'waiting' : runs.every((r) => ['success', 'skipped', 'neutral'].includes(r.conclusion)) ? 'success' : 'failure' });
+  }
+  const users = new Map(); for (const who of new Set(open.flatMap((q) => q.comments).filter((c) => /^Review: /i.test(c.body?.trim() || '') && c.user.type === 'User').map((c) => c.user.login))) users.set(who, (await api(`users/${who}`)).created_at);
+  const status = open.find((q) => q.labels.some((l) => l.name === 'status') && q.user.login === BOT), words = (status?.comments || []).filter((c) => [trust.owner, ...trust.helpers].includes(c.user.login) && /^(stop|go)\b/i.test(c.body.trim())), stopped = /^stop/i.test(words.at(-1)?.body.trim() || '');
+  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, now, stopped });
+
+  // the one comment of the sorter on each entry is edited, never repeated, so nobody gets a message for every round
+  const tell = async (q, text) => { const body = `${MARK}\n${text}`, mine = q.comments.find((c) => c.user.login === BOT && c.body.startsWith(MARK)); if (mine?.body === body) return; if (mine) await api(`${repo}/issues/comments/${mine.id}`, 'PATCH', { body }); else await api(`${repo}/issues/${q.number}/comments`, 'POST', { body }); };
+  const mark = async (q, state, first) => { const has = q.labels.map((l) => l.name), want = [...has.filter((l) => !STATES.includes(l) && l !== 'first'), state, ...(first ? ['first'] : [])]; if (has.length !== want.length || want.some((l) => !has.includes(l))) await api(`${repo}/issues/${q.number}/labels`, 'PUT', { labels: want }); };
+  const write = async (path, data, message) => { const was = await api(`${repo}/contents/${path}`).catch(() => null); await api(`${repo}/contents/${path}`, 'PUT', { message, content: Buffer.from(`${JSON.stringify(data, null, 1)}\n`).toString('base64'), ...(was && { sha: was.sha }) }); };
+  for (const t of todo) {
+    const n = t.item.number; console.log(`#${n} ${t.do}${t.state ? ` ${t.state}` : ''}`); if (!go) continue;
+    try {
+      if (t.do === 'enter') await write(t.path, t.data, `Settled answer: ${t.data.ask}\n\n#${n}, reviewed by ${t.data.reviewed_by.length} people`);
+      if (t.do === 'merge') await api(`${repo}/pulls/${n}/merge`, 'PUT', { sha: t.sha, merge_method: 'squash' });
+      await tell(t.item, t.text); if (t.do === 'state') await mark(t.item, t.state, t.first); if (['enter', 'merge'].includes(t.do)) await mark(t.item, 'settled');
+      if (['enter', 'close'].includes(t.do)) await api(`${repo}/issues/${n}`, 'PATCH', { state: 'closed', ...(!t.item.head && { state_reason: t.do === 'enter' ? 'completed' : 'not_planned' }) });
+    } catch (e) { console.log(`      not done: ${e.message}`); }
+  }
+
+  // "Undo: why" from a helper takes a merged change or a settled answer back
+  for (const q of done.filter((q) => helperSays(q, trust, 'Undo:') && !q.labels.some((l) => l.name === 'undone'))) {
+    console.log(`#${q.number} undo`); if (!go) continue; const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+    try {
+      if (q.pull_request) {
+        const { merge_commit_sha: sha } = await api(`${repo}/pulls/${q.number}`); if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('no commit'); git('fetch', '-q', 'origin', 'main'); git('checkout', '-q', '--detach', 'origin/main');
+        git('-c', `user.name=${BOT}`, '-c', `user.email=41898282+${BOT}@users.noreply.github.com`, 'revert', '--no-edit', sha); git('push', '-q', 'origin', 'HEAD:main');
+      } else { const f = answerFile(fields(q.body).Ask.trim()), was = await api(`${repo}/contents/${f}`).catch(() => null); if (was && JSON.parse(Buffer.from(was.content, 'base64')).issue === q.number) await api(`${repo}/contents/${f}`, 'DELETE', { message: `Undo settled answer #${q.number}`, sha: was.sha }); }
+      await tell(q, 'A helper has taken this back. The reason is in the comments.'); await api(`${repo}/issues/${q.number}/labels`, 'POST', { labels: ['undone'] });
+    } catch (e) { console.log(`      not done: ${e.message}`); await tell(q, 'This could not be taken back by itself, because something newer builds on it. A helper has to make a pull request.').catch(() => {}); }
+  }
+
+  // one page about the whole list. It is edited in place, which sends nobody a message
+  const n = (s) => todo.filter((t) => t.state === s).length, week = done.filter((q) => now - Date.parse(q.closed_at) < 7 * DAY).length, rise = candidates(done, trust, now);
+  const page = `${MARK}\nHow it works: docs/REVIEWS.md. This page is kept up to date by itself, and nobody has to read it.\n\n| | |\n|---|---|\n| Waiting for reviews | ${n('review')} |\n| Of these, finished or with good sources | ${todo.filter((t) => t.state === 'review' && t.first).length} |\n| Wait until earlier ones by the same person are settled | ${n('queued')} |\n| Reviews disagree | ${n('disputed')} |\n| Sent back, to be fixed or finished | ${n('needs-fix')} |\n| Ready to be worked on | ${n('ready')} |\n| Waiting for a trusted helper | ${n('held')} |\n| Settled in the last 7 days | ${week} |\n| Letting things in | ${stopped ? 'stopped by a helper, "Go" starts it again' : 'on, a helper can write "Stop" below'} |\n${rise.length ? `\nThey could become trusted helpers: ${rise.join(', ')}. See docs/REVIEWS.md.\n` : ''}`;
+  console.log(page); if (go && !status) await api(`${repo}/issues`, 'POST', { title: 'Status of the list', body: page, labels: ['status'] }); else if (go && status.body !== page) await api(`${repo}/issues/${status.number}`, 'PATCH', { body: page });
+}
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();

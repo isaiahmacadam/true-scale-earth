@@ -1,0 +1,16 @@
+// Faults that main already has, so that a pull request is judged by its own work: a fault that is listed in tools/known-faults.json
+// and has not become worse is only named. The limits in tools/limits.json stay the goal, and this list only ever gets shorter or smaller.
+// usage: npm run check -- --list-known-faults > check.log; node tools/known-faults.mjs check.log     writes the list again (maintainer)
+import { readFileSync, writeFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const FILE = new URL('known-faults.json', import.meta.url);
+// "vancouver ground, gap: 6585, limit 2906" is the fault "vancouver ground, gap" with 6585. Other numbers, such as kilometres, may change
+export function readFault(line) { const m = line.match(/^(?:WRONG )?(.*): ([\d.]+)[^,]*, limit /); return m && [m[1].replace(/[\d.]*\d/g, '#'), +m[2]]; }
+export const noWorse = (line, known) => { const f = readFault(line); return !!f && f[1] <= (known[f[0]] ?? -1); };
+export const knownFaults = () => JSON.parse(readFileSync(FILE));
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const found = readFileSync(process.argv[2], 'utf8').split('\n').filter((l) => l.startsWith('WRONG ')).map(readFault).filter(Boolean);
+  writeFileSync(FILE, `${JSON.stringify(Object.fromEntries(found), null, 2)}\n`); console.log(`${found.length} known faults written`);
+}

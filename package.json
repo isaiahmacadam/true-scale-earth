@@ -1,0 +1,27 @@
+{
+  "name": "true-scale-earth",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test \"tests/*.test.js\"",
+    "check": "node tools/check.mjs",
+    "speed": "node tools/check-speed.mjs",
+    "tasks": "node tools/tasks.mjs",
+    "compare-models": "node tools/compare-models.mjs",
+    "photos": "node tools/photo-spots.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/figtree": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}

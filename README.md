@@ -1,0 +1,100 @@
+# True Scale Earth
+
+Ride or walk through a real city, built to true scale, in your web browser. There is nothing to install. The first city is Vancouver, Canada.
+
+**Play:** https://truescale.earth/
+
+## Getting started
+
+What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly.
+
+- **See the city:** open the link above, on a computer, tablet or phone.
+- **Help without writing code:** the [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted.
+- **Build with your own AI agent:** give it this repository and tell it to read [AGENTS.md](AGENTS.md) first. `npm run tasks` lists small tasks that are ready to start.
+- **Write code yourself:** [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
+
+**This repository stores no images or videos.** Everything you see in the game is made with code, and photos are shared as links. That keeps the project small and leaves photos with the people who took them.
+
+You need [Node.js](https://nodejs.org) 22 or newer to run it on your computer:
+
+```
+git clone https://github.com/isaiahmacadam/true-scale-earth
+cd true-scale-earth
+npm ci
+npm run dev
+```
+
+Then open the address that it prints. The city data is included.
+
+## Why
+
+So that anyone can explore a place in detail before going there, plan a visit, or go back to a street they grew up on. It is meant to make real travel better, not to replace it. The game is open source, which means that anyone may read, use and improve the code and the city data.
+
+## How to play
+
+| | Keyboard | Touch | Controller |
+|---|---|---|---|
+| Pedal, brake, steer | `W`, `S`, `A` and `D` | Left thumb, the further the faster | Left stick, the further the faster. Or `RT` and `LT` |
+| Walk, run, sprint | `R` switches walk and run, `Shift` goes faster | How far the left thumb is pushed | How far the left stick is pushed, `RB` sprints |
+| Sharp turn | `Q` and `E` | Left thumb past the edge of the ring | `LB` |
+| Look around | Arrow keys | Drag on the right | Right stick |
+| Jump | `Space` | Jump button | `A` |
+| 30 or 45 km/h | `R` | Vehicle button, then the speed | `X` |
+| Boost | Hold `Shift` | Boost button | `RB` |
+| Walk or ride | `F` | Vehicle button | D-pad left |
+| Next way of getting around | `V` | Vehicle button | `Y` |
+| Fly a seaplane, any at the docks by the convention centre | `V` to board and to get out, `W` for the run and the up arrow to take off, up and down arrows move the nose, `W` and `S` move the throttle and it stays there, `A` and `D` turn, `Q` and `E` turn steeply, both keys of a side turn steepest, `C` changes the view. It lands on water and on any ground, and takes off again from water and grass | Left thumb for the nose and turns, a throttle lever on the right | `Y` to board and to get out, `RT` for the run, the left stick moves the nose and turns, `RT` and `LT` move the throttle, press the right stick to change the view |
+| Fly the helicopter at the harbour heliport, behind the rail yard | `V` to board and to get out, `W` up, `S` down, let go to hover, up and down arrows fly ahead and back, `A` and `D` turn, `Q` and `E` bank and slide, both keys of a side bank steepest, `Space` held makes every move bolder, `Shift` goes much faster, `C` changes the view. It lands on anything flat: water, streets, roofs | Left thumb flies ahead, back and round, a lever on the right goes up and down and returns to hovering, Bold held makes every move bolder | `Y` to board and to get out, `RT` up, `LT` down, let go to hover, the left stick flies ahead, back and round, `LB` banks, `A` held makes every move bolder, `RB` goes much faster |
+| Map, then tap a street to go there | `M` | Small map | `View` button, then move the map under the cross and press `A` |
+| Flashlight or lamp, after dark | `L` | Vehicle button, then the light | D-pad up |
+| Take in the view: everything on the screen steps aside until you move | `T` | Menu, then View | D-pad down |
+| Sit down, beside a bench or a beach log | `T` | Tap Sit down | D-pad down |
+| Pause, look around, and read where you are for a picture | `P` | Menu, then Pause | `Menu` button, then Pause |
+| Back to the street | `Backspace` | Menu, then To street | `Menu` button, then To street |
+
+Time of day, rain, graphics quality and resolution are in the menus at the top, on a phone behind the menu button. A phone always plays sideways: if its screen doesn't turn, the game does. On a phone, add the page to your home screen to play full screen.
+
+A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
+
+## What is real and what is a guess
+
+This is an early version. The map is about 60 square kilometres, water included: downtown, Stanley Park, False Creek, most of Kitsilano and the streets around Broadway.
+
+- **Measured:** the ground, the position and height of buildings, streets, bridges and shorelines. They come from a 2016 laser scan and from open maps, in real metres. Street trees come from the city's own list. Where trees crowd a street, some are hidden, and a setting shows them all.
+- **Mostly guessed:** colours and materials. Of 24,764 buildings, 473 have a recorded or checked colour or material. The other 98% have a believable guess. Windows and shop fronts are invented.
+- **Made by hand:** more than 50 landmarks and places, such as the convention centre, BC Place and Science World. Other landmarks still have simple shapes.
+- **Missing or rough:** almost all interiors, and the SkyTrain below the ground. Some bridge joints have small bumps. Newer buildings may be missing.
+- **Tested on:** few devices so far. If it runs badly on yours, please tell us which device you have.
+
+The game says where its data comes from under "About and sources".
+
+## Privacy and comfort
+
+No accounts, no ads, and nobody is tracked. Your settings stay on your own device. The website's host, GitHub, sees visits as any host does. We count visits with [GoatCounter](https://www.goatcounter.com), so that we notice in time when the free hosting gets too small. It sets no cookie and keeps no address, only sums: how many visits, from which countries and with which kinds of browser. It learns nothing about what you do in the game. If your browser asks for privacy (Global Privacy Control or Do Not Track), your visit isn't counted.
+
+The view never moves with the mouse, and you can turn motion effects down. Keys can't be changed yet, but that is planned.
+
+## What comes next
+
+More landmarks and building fronts, and smoother ground along the seawall and in Stanley Park. Later the rest of Vancouver and other cities.
+
+## Help build it
+
+You don't need to write code. The most useful gift is a link to your own photos of a street or building, with the place and the date. The [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted and what your own AI agent could build. The details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Other commands
+
+```
+npm run build    makes the finished website in dist/
+npm test         runs the tests
+npm run check    runs the other checks (about 20 minutes)
+npm run speed    counts what the graphics card has to draw (needs Chrome, after npm run build)
+```
+
+You only need the Python steps in `pipeline/` to rebuild a city, and they download many gigabytes.
+
+## Licence
+
+The code is under the [GNU Affero General Public License](LICENSE), with an [extra permission for game engines](LICENSE-EXCEPTION.md). The city data is under the [Open Database License](LICENSE-DATA.md). In short: use both for anything and keep the credits. If you publish a changed version, you must share your changes under the same licence. All sources are in [CREDITS.md](CREDITS.md). These licences don't cover names and logos, neither the project's own nor anyone else's.
+
+Most of the code is written by AI agents and directed by people. This project is not connected to the City of Vancouver or to any place shown in the game.

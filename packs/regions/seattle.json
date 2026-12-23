@@ -1,0 +1,13 @@
+{
+ "name": "Seattle",
+ "cities": [
+  {
+   "id": "seattle",
+   "name": "Seattle",
+   "at": [-122.33,47.61],
+   "state": "idea",
+   "maintainer": null,
+   "note": "Another country, so other data sources, licences and map coordinates. Nobody has checked them yet."
+  }
+ ]
+}

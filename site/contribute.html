@@ -1,0 +1,1039 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Help build True Scale Earth</title>
+    <meta name="description" content="Do you know this corner? Share a real detail, send photos or lend your AI, and help make real cities at true scale, free in the browser." />
+    <meta http-equiv="Content-Security-Policy" content="RULE" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Light for everybody at first. Whoever chose dark at the bottom of a page gets it before anything is drawn.
+      const paint = (dark) => {
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        document.querySelector('[name=theme-color]').content = dark ? '#12171a' : '#ffffff';
+      };
+      try {
+        paint(localStorage.getItem('theme') === 'dark');
+      } catch {
+        // a browser that keeps nothing shows the light page
+      }
+    </script>
+    <style>
+      /* A printed survey sheet: paper, ink, the colours of the map, and one red for what we ask of you. */
+      @font-face {
+        font-family: Barlow;
+        src: url(barlow-500.woff2);
+        font-weight: 500;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: Barlow;
+        src: url(barlow-600.woff2);
+        font-weight: 600;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light;
+        --paper: #ffffff;
+        --ink: #14181b;
+        --soft: #50585d;
+        --red: #c8281e;
+        --on: #ffffff;
+        --known: #14181b;
+        --guess: #e3b9ab;
+        --edge: 1px solid var(--ink);
+        --side: clamp(18px, 4vw, 64px);
+      }
+      [data-theme='dark'] {
+        color-scheme: dark;
+        --paper: #12171a;
+        --ink: #f3f2ee;
+        --soft: #aab2b6;
+        --red: #ff6a55;
+        --on: #12171a;
+        --known: #e7e3df;
+        --guess: #6b4f46;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          500 20px/1.36 Barlow,
+          'Arial Narrow',
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      figure {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      h1,
+      h2,
+      h3,
+      b {
+        font-weight: 600;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(64px, min(9.4vw, 17vh), 176px);
+        line-height: 0.84;
+        letter-spacing: -0.012em;
+      }
+      h2 {
+        font-size: clamp(42px, 5.4vw, 82px);
+        line-height: 0.92;
+        letter-spacing: -0.006em;
+      }
+      h3 {
+        font-size: clamp(27px, 2.6vw, 38px);
+        line-height: 1.04;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 1px;
+      }
+      a:hover,
+      button:hover {
+        color: var(--red);
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        background: none;
+        border: 0;
+        padding: 0;
+        text-align: left;
+        cursor: pointer;
+      }
+      .text {
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        text-decoration: underline;
+        text-underline-offset: 0.18em;
+        text-decoration-thickness: 1px;
+      }
+      .go,
+      .go:hover {
+        display: inline-flex;
+        align-items: center;
+        min-height: 54px;
+        padding: 8px 22px 10px;
+        background: var(--red);
+        color: var(--on);
+        font-size: 24px;
+        font-weight: 600;
+        line-height: 1.1;
+        text-decoration: none;
+      }
+      .go:hover {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .soft {
+        color: var(--soft);
+      }
+      :focus-visible {
+        outline: 3px solid var(--red);
+        outline-offset: 3px;
+      }
+      .acts {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px 26px;
+      }
+
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 8px var(--side);
+        font-size: 22px;
+        font-weight: 600;
+      }
+      .top {
+        padding: clamp(10px, 1.6vw, 24px) var(--side) clamp(22px, 2.4vw, 36px);
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+        gap: 24px clamp(24px, 5vw, 90px);
+        align-items: end;
+      }
+      .love {
+        font-size: clamp(20px, 1.75vw, 25px);
+        line-height: 1.3;
+      }
+
+      /* the corner: what the game shows now, and the question beside it */
+      #corner {
+        position: relative;
+      }
+      #corner img {
+        display: block;
+        width: 100%;
+        height: clamp(420px, calc(100vh - 340px), 900px);
+        object-fit: cover;
+        background: var(--guess);
+      }
+      .card {
+        position: absolute;
+        left: 0;
+        bottom: 0;
+        width: min(560px, 60%);
+        background: var(--paper);
+        padding: 22px 34px 18px var(--side);
+      }
+      .card h2 {
+        margin: 6px 0 18px;
+        font-size: clamp(34px, 3.7vw, 54px);
+        line-height: 0.96;
+      }
+      #corner.bare {
+        border-block: var(--edge);
+      }
+      #corner.bare img {
+        display: none;
+      }
+      #corner.bare .card {
+        position: static;
+        width: auto;
+        max-width: 900px;
+      }
+
+      /* the map sheet */
+      #sheet {
+        position: relative;
+        margin-top: clamp(48px, 7vw, 110px);
+        border-block: var(--edge);
+      }
+      #sheet .map {
+        position: relative;
+        width: 100%;
+      }
+      #sheet .map img {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      [data-theme='dark'] #sheet .map img {
+        filter: invert(0.92) hue-rotate(180deg) saturate(0.7);
+      }
+      .title {
+        position: absolute;
+        left: var(--side);
+        top: 40%;
+        width: 25%;
+        z-index: 2;
+      }
+      .title h2 {
+        font-size: clamp(38px, 5.1vw, 92px);
+      }
+      .title,
+      .water,
+      .hood {
+        color: #14181b;
+      }
+      [data-theme='dark'] :is(.title, .water, .hood) {
+        color: #f3f2ee;
+      }
+      .title .count {
+        max-width: none;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        align-items: baseline;
+        margin: 18px 0 14px;
+        font-size: clamp(17px, 1.5vw, 24px);
+        line-height: 1.15;
+      }
+      .count b {
+        font-size: clamp(26px, 2.9vw, 50px);
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+        border-left: 14px solid var(--known);
+        padding-left: 10px;
+      }
+      .count b.guess {
+        border-color: var(--guess);
+      }
+      .title p {
+        max-width: min(300px, 19vw);
+        font-size: clamp(16px, 1.4vw, 21px);
+        line-height: 1.25;
+      }
+      .water,
+      .hood {
+        position: absolute;
+        transform: translate(-50%, -50%);
+        pointer-events: none;
+        white-space: pre;
+        text-align: center;
+        z-index: 1;
+      }
+      .water {
+        font: italic clamp(13px, 1.5vw, 25px)/1.05 Georgia, 'Times New Roman', serif;
+        letter-spacing: 0.06em;
+        color: #1c5a75;
+      }
+      [data-theme='dark'] .water {
+        color: #9fcfe2;
+      }
+      .hood {
+        font-size: clamp(12px, 1.25vw, 21px);
+        font-weight: 600;
+        line-height: 1;
+        -webkit-text-stroke: 4px #ffffff;
+        paint-order: stroke fill;
+      }
+      [data-theme='dark'] .hood {
+        -webkit-text-stroke-color: #12171a;
+      }
+      .mark {
+        position: absolute;
+        width: 26px;
+        height: 26px;
+        margin: -13px;
+      }
+      .mark::after {
+        content: '';
+        position: absolute;
+        inset: 8px;
+        background: #d3261b;
+        outline: 2px solid #ffffff;
+        transform: rotate(45deg);
+      }
+      .mark.look::after {
+        inset: 5px;
+      }
+      .mark:hover::after,
+      .mark[aria-pressed='true']::after {
+        inset: 3px;
+        background: #14181b;
+        outline: 3px solid #d3261b;
+      }
+      .mark[aria-pressed='true'] {
+        z-index: 2;
+      }
+      #spot {
+        position: absolute;
+        right: 0;
+        top: 0;
+        width: 32%;
+        min-height: 27%;
+        background: var(--paper);
+        padding: 24px var(--side) 22px 28px;
+        border-left: var(--edge);
+        border-bottom: var(--edge);
+        z-index: 3;
+      }
+      #spot h3 {
+        margin-bottom: 10px;
+      }
+      #spot p {
+        margin-bottom: 10px;
+        font-size: clamp(17px, 1.4vw, 20px);
+        line-height: 1.28;
+      }
+
+      /* lend us your AI */
+      #lend {
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+        gap: 34px clamp(28px, 6vw, 110px);
+        padding: clamp(56px, 8vw, 130px) var(--side);
+      }
+      #sizes {
+        margin-top: 26px;
+        border-top: var(--edge);
+      }
+      #sizes button {
+        display: flex;
+        justify-content: space-between;
+        gap: 14px;
+        width: 100%;
+        min-height: 50px;
+        align-items: center;
+        border-bottom: var(--edge);
+        font-size: 24px;
+        font-weight: 600;
+      }
+      #sizes span {
+        font-size: 18px;
+        font-weight: 500;
+        color: var(--soft);
+        text-align: right;
+      }
+      #sizes [aria-pressed='true'] {
+        background: var(--ink);
+        color: var(--paper);
+        padding-inline: 12px;
+      }
+      #sizes [aria-pressed='true'] span {
+        color: inherit;
+      }
+      .pick {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px 24px;
+        align-items: end;
+        margin-bottom: 26px;
+      }
+      .pick > div {
+        flex: 1 1 230px;
+      }
+      label {
+        display: block;
+        margin-bottom: 4px;
+        font-size: 18px;
+        color: var(--soft);
+      }
+      input,
+      select {
+        width: 100%;
+        min-height: 48px;
+        font: inherit;
+        color: inherit;
+        background: var(--paper);
+        border: var(--edge);
+        border-radius: 0;
+        padding: 6px 10px;
+      }
+      .steps {
+        counter-reset: n;
+        margin: 20px 0 18px;
+      }
+      .steps li {
+        counter-increment: n;
+        display: grid;
+        grid-template-columns: 34px minmax(0, 1fr) auto;
+        gap: 10px 14px;
+        align-items: center;
+        padding: 10px 0;
+      }
+      .steps li::before {
+        content: counter(n);
+        font-size: 38px;
+        font-weight: 600;
+        line-height: 1;
+        color: var(--red);
+      }
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        border: var(--edge);
+        padding: 14px 16px;
+        font:
+          15px/1.45 ui-monospace,
+          Menlo,
+          Consolas,
+          monospace;
+        max-height: 250px;
+        overflow: auto;
+      }
+      .note {
+        margin-top: 10px;
+        font-size: 18px;
+        color: var(--soft);
+      }
+
+      #end {
+        border-top: var(--edge);
+        padding: clamp(34px, 5vw, 76px) var(--side) 26px;
+        display: grid;
+        grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
+        gap: 40px clamp(28px, 6vw, 110px);
+      }
+      #end h3 {
+        margin-bottom: 8px;
+      }
+      #build:not(:empty) {
+        margin-top: 18px;
+        max-width: 720px;
+      }
+      #build > * + * {
+        margin-top: 12px;
+      }
+      #build li button {
+        display: flex;
+        justify-content: space-between;
+        gap: 16px;
+        width: 100%;
+        min-height: 46px;
+        align-items: center;
+        border-bottom: var(--edge);
+      }
+      #build li span + span {
+        color: var(--soft);
+        white-space: nowrap;
+      }
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 6px 40px;
+        padding: 0 var(--side) 24px;
+        font-size: 17px;
+        color: var(--soft);
+      }
+      footer p {
+        max-width: 760px;
+      }
+
+      @media (max-width: 900px) {
+        .top,
+        #lend,
+        #end {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        h1 {
+          font-size: clamp(64px, 21.5vw, 120px);
+        }
+        #corner img {
+          height: auto;
+          aspect-ratio: 4 / 3;
+        }
+        .card {
+          position: static;
+          width: auto;
+          padding: 20px var(--side) 0;
+        }
+        #sheet {
+          border-bottom: 0;
+        }
+        .title {
+          position: static;
+          width: auto;
+          padding: 28px var(--side) 22px;
+          color: inherit;
+        }
+        .title h2 {
+          font-size: clamp(48px, 15vw, 80px);
+        }
+        .title p {
+          max-width: none;
+          font-size: 20px;
+        }
+        .count b {
+          font-size: 40px;
+        }
+        .count {
+          font-size: 20px;
+        }
+        .pan {
+          overflow-x: auto;
+          border-block: var(--edge);
+        }
+        #sheet .map {
+          width: max(860px, 100%);
+        }
+        .water {
+          font-size: 17px;
+        }
+        .hood {
+          font-size: 15px;
+        }
+        #spot {
+          position: static;
+          width: auto;
+          border: 0;
+          padding: 22px var(--side) 0;
+        }
+        #spot p {
+          font-size: 20px;
+        }
+        .steps li {
+          grid-template-columns: 34px minmax(0, 1fr);
+        }
+        .steps li > :is(a, button) {
+          grid-column: 2;
+          justify-self: start;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header><span>True Scale Earth</span><a href="../">Play the game</a></header>
+    <main>
+      <div class="top">
+        <h1>Do you know this corner?</h1>
+        <p class="love">LOVE</p>
+      </div>
+      <section id="corner" aria-live="polite">
+        <img alt="" width="1200" height="675" />
+        <div class="card">
+          <p class="soft" id="place"></p>
+          <h2 id="ask"></h2>
+          <div class="acts">
+            <a class="go" id="tell" target="_blank" rel="noopener">Tell us how it is</a>
+            <button class="text" id="next">Another corner</button>
+          </div>
+          <p class="note">Opens a public form on GitHub. You need a free account.</p>
+        </div>
+      </section>
+      <section id="sheet">
+        <div class="title">
+          <h2>Most walls are a guess.</h2>
+          <p class="count"><b id="sure"></b><span>buildings with known walls</span><b class="guess" id="guessed"></b><span>still guessed</span></p>
+          <p>Shapes and heights are measured. Landmarks that we built by hand are left white. At the red marks, a photo helps most.</p>
+        </div>
+        <div class="pan">
+          <div class="map" id="map"><img src="map.svg" alt="Map of Vancouver. Buildings whose walls we know are black, the others are pale." width="SHEETW" height="SHEETH" /></div>
+        </div>
+        <div id="spot" aria-live="polite"></div>
+      </section>
+      <section id="lend">
+        <div>
+          <h2>Or lend us your AI.</h2>
+          <div id="sizes" role="group" aria-label="How much would you like to give?"></div>
+        </div>
+        <div id="offer" aria-live="polite"></div>
+      </section>
+      <section id="end">
+        <div>
+          <h3>Built by</h3>
+          <p id="who"></p>
+          <a class="text" id="wrong" target="_blank" rel="noopener">Something else is wrong in the game</a>
+        </div>
+        <div>
+          <h3>For agents that write code</h3>
+          <div class="acts"><button class="text" id="waiting">Use the photos that people sent</button><button class="text" id="new">Pick a place, or start another city</button></div>
+          <div id="build" aria-live="polite"></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps Foundation. Contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada.
+      </p>
+      <button class="text" id="theme"></button>
+    </footer>
+    <script id="data" type="application/json">DATA</script>
+    <script type="module">
+      // The page for contributors. tools/contribute-page.mjs puts the corners, spots, regions and tasks into the block above.
+      const D = JSON.parse(document.getElementById('data').textContent);
+      const $ = (s) => document.querySelector(s),
+        el = (t, o = {}, ...k) => {
+          const e = document.createElement(t);
+          for (const a in o) a.startsWith('on') ? e.addEventListener(a.slice(2), o[a]) : a === 'text' ? (e.textContent = o[a]) : e.setAttribute(a, o[a]);
+          e.append(...k);
+          return e;
+        };
+      const dark = () => document.documentElement.dataset.theme === 'dark',
+        other = () => ($('#theme').textContent = dark() ? 'Light colours' : 'Dark colours');
+      $('#theme').addEventListener('click', () => {
+        paint(!dark());
+        other();
+        try {
+          dark() ? localStorage.setItem('theme', 'dark') : localStorage.removeItem('theme');
+        } catch {
+          // the choice then lasts until the page is closed
+        }
+      });
+      other();
+      const REPO = 'https://github.com/' + D.repo,
+        issue = (o) => `${REPO}/issues/new?` + new URLSearchParams(o),
+        full = (s) => s + (/[.?]$/.test(s) ? '' : '.');
+
+      $('#wrong').href = issue({ template: 'mistake.yml' });
+
+      // a corner of the city as the game shows it now, and one question about it
+      let turn = Math.floor(Math.random() * D.corners.length);
+      const picture = $('#corner img');
+      function corner() {
+        const c = D.corners[turn];
+        $('#corner').classList.remove('bare');
+        picture.src = `look/${c.name}.jpg`;
+        picture.alt = `${c.place}, as the game shows it now`;
+        $('#place').textContent = c.place;
+        $('#ask').textContent = c.ask;
+        $('#tell').href = issue({ template: 'mistake.yml', title: 'Detail: ' + c.place, where: `${c.place}. ${c.ask}` });
+      }
+      picture.addEventListener('error', () => $('#corner').classList.add('bare'));
+      $('#next').addEventListener('click', () => {
+        turn = (turn + 1) % D.corners.length;
+        corner();
+      });
+      corner();
+
+      // the sheet: every building, and a mark where a photo from the ground helps most
+      const number = (n) => n.toLocaleString('en-CA'),
+        [west, south, east, north] = D.sheet,
+        put = (e, [x, y]) => {
+          e.style.left = ((x - west) / (east - west)) * 100 + '%';
+          e.style.top = ((north - y) / (north - south)) * 100 + '%';
+          $('#map').append(e);
+        };
+      $('#sure').textContent = number(D.sure);
+      $('#guessed').textContent = number(D.guessed);
+      for (const [name, x, y, kind] of D.names) put(el('span', { class: kind, text: name }), [x, y]);
+      const marks = new Map();
+      function show(s) {
+        for (const [t, m] of marks) m.setAttribute('aria-pressed', t === s);
+        const pin = `https://www.openstreetmap.org/?mlat=${s.pin[1]}&mlon=${s.pin[0]}#map=19/${s.pin[1]}/${s.pin[0]}`;
+        $('#spot').replaceChildren(
+          el('h3', { text: s.place }),
+          el('p', { text: full(s.what) }),
+          el('p', { class: 'soft' }, `Stand here: ${full(s.from)} `, el('a', { href: pin, target: '_blank', rel: 'noopener', style: 'white-space:nowrap', text: 'On a map' })),
+          el('div', { class: 'acts' }, el('a', { class: 'go', target: '_blank', rel: 'noopener', href: issue({ template: 'photo-links.yml', title: 'Photos: ' + s.place, pin, place: s.place }), text: 'Send a photo link' })),
+          el('p', { class: 'note', text: 'From public places. No homes up close, no people as the subject.' }),
+        );
+      }
+      for (const s of D.spots) {
+        const m = el('button', { class: 'mark', 'aria-label': s.place, title: s.place, onclick: () => show(s) });
+        marks.set(s, m);
+        put(m, s.at);
+      }
+      show(D.spots[0]);
+      const pan = $('.pan');
+      pan.scrollLeft = (pan.scrollWidth - pan.clientWidth) * 0.62;
+
+      // for builders: the photos that wait, and the regions, cities and places with their tasks
+      let at = {},
+        way = '';
+      const tasksOf = (c, p) => D.tasks.filter((t) => t.id.startsWith(c + '/' + (p ? p + '/' : ''))),
+        ready = (t) => t.state === 'open' && t.after.every((a) => D.tasks.find((o) => o.id === a)?.state === 'done');
+      const WORD = {
+        under_way: "The project's own builders are on it.",
+        later: 'Not open yet. It opens when the ground next to it is finished.',
+        facts: 'You can collect facts and build parts on your own computer now. It joins the map later.',
+        simple: 'Stays simple: plain shapes, so the view from the centre is right.',
+        done: 'Finished. Better ideas are always welcome.',
+        open: 'Open for building.',
+      };
+      const SIZE = { small: 'one short session', medium: 'one long session', large: 'several sessions' };
+      const row = (a, b, f) => el('li', {}, el('button', { onclick: f }, el('span', { text: a }), el('span', { text: b })));
+      const back = (text, f) => el('button', { class: 'text', text: '‹ ' + text, onclick: f });
+      function build() {
+        const b = $('#build');
+        b.replaceChildren();
+        const add = (...k) => b.append(...k);
+        if (way === 'waiting') return waiting(add);
+        if (at.task) return form(b);
+        if (!at.region) return add(el('ul', {}, ...D.regions.map((r) => row(r.name, r.cities.length + (r.cities.length > 1 ? ' cities' : ' city'), () => go({ region: r })))));
+        if (!at.city)
+          return add(
+            back('All regions', () => go({})),
+            el('ul', {}, ...at.region.cities.map((c) => row(c.name, c.state === 'idea' ? 'nobody yet' : 'being built', () => go({ region: at.region, city: c })))),
+          );
+        add(back(at.place ? at.city.name : at.region.name, () => go(at.place ? { region: at.region, city: at.city } : { region: at.region })));
+        if (at.city.state === 'idea')
+          return add(
+            el('h2', { text: at.city.name }),
+            el('p', { text: at.city.note || 'Nobody has started here. The first step is small: find out which free data exists.' }),
+            el('p', { class: 'soft', text: at.city.building ? 'This city is open for building once its data is checked.' : 'Building is open in Vancouver and Victoria for now. A finished data check decides which city is next.' }),
+            el('button', {
+              class: 'go',
+              text: 'Start with the data check',
+              onclick: () => go({ ...at, task: { id: at.city.id + '/data-check', title: 'Data check for ' + at.city.name, size: 'small', three: 'no', fresh: true } }),
+            }),
+          );
+        const p = at.place,
+          list = p ? tasksOf(at.city.id, p.id) : D.tasks.filter((t) => t.id.startsWith(at.city.id + '/') && ready(t));
+        add(el('h3', { text: p ? p.name : at.city.name }), el('p', { text: p ? WORD[p.state.replace('-', '_')] || '' : 'These tasks are free now.' }));
+        if (p && !list.length) add(el('p', { class: 'soft', text: 'No tasks here yet. Photo links and local knowledge help at any time.' }));
+        add(el('ul', {}, ...list.map((t) => row(t.title, ready(t) ? SIZE[t.size] : 'later', () => go({ ...at, task: t })))));
+        if (!p && at.city.places?.length) add(el('h3', { text: 'Or a neighbourhood' }), el('ul', {}, ...at.city.places.map((p) => row(p.name, tasksOf(at.city.id, p.id).some(ready) ? 'free now' : '', () => go({ ...at, place: p })))));
+      }
+
+      // one ask that fits. What others hold comes from GitHub's public list; without it, everything is offered
+      const GIVE = {
+          tiny: 'any chat, free plan',
+          review: 'any chat, free plan',
+          small: 'coding agent, 20 minutes',
+          medium: 'coding agent',
+          large: 'coding agent',
+        },
+        CAN = ['Yes, or I work by hand', 'No, or I am not sure'];
+      let size = 'tiny',
+        can = CAN[0],
+        where = '',
+        given = null,
+        live = null;
+      async function look() {
+        const get = async (label) => {
+            const r = await fetch(`https://api.github.com/repos/${D.repo}/issues?state=open&labels=${label}&per_page=100`, { headers: { accept: 'application/vnd.github+json' } });
+            if (!r.ok) throw 0;
+            return r.json();
+          },
+          name = (q, k) => (q.body || '').match(new RegExp('### ' + k + '\\s+([\\w./-]+)'))?.[1];
+        try {
+          const [claim, answer, ready, review, disputed] = await Promise.all(['claim', 'answer', 'ready', 'review', 'disputed'].map(get)),
+            seen = answer.map((q) => name(q, 'Ask'));
+          live = {
+            taken: new Set([...claim.filter((q) => Date.now() - Date.parse(q.updated_at) < 7 * 864e5).map((q) => name(q, 'Task')), ...seen.filter((a, k) => seen.indexOf(a) !== k)]),
+            more: ready.flatMap((q) => {
+              const k = !q.pull_request && ['mistake', 'idea'].find((k) => q.labels.some((l) => l.name === k));
+              return k
+                ? [{ id: 'issues/' + q.number, title: `${D.confirmed[k][0]}, #${q.number}`, size: k === 'idea' ? 'medium' : 'small', three: 'yes', w: D.weights[k], text: D.confirmed[k][1].replace('LINK', `${REPO}/issues/${q.number}`).replace('NUMBER', q.number) }]
+                : [];
+            }),
+            review: [...review, ...disputed].flatMap((q) => Array(q.labels.some((l) => l.name === 'first') ? D.first : 1).fill(q.number)),
+          };
+        } catch {
+          live = { taken: new Set(), more: [], review: [], failed: true };
+        }
+        draws();
+      }
+      function draws() {
+        if (size === 'review') given = live.review.length ? { review: live.review[Math.floor(Math.random() * live.review.length)] } : null;
+        else {
+          const fit = D.asks.concat(live.more).filter((t) => t.size === size && t.id !== given?.id && !live.taken.has(t.id) && (t.three === 'no' || can === CAN[0]) && t.id.startsWith(where));
+          let left = Math.random() * fit.reduce((n, t) => n + t.w, 0);
+          given = fit.find((t) => (left -= t.w) < 0) || fit.at(-1) || null;
+        }
+        offer((...k) => $('#offer').replaceChildren(...k));
+      }
+      const choice = (id, text, list, value, change) => {
+        const s = el('select', { id, onchange: () => change(s.value) }, ...list.map(([v, t]) => el('option', { value: v, text: t })));
+        s.value = value;
+        return el('div', {}, el('label', { for: id, text }), s);
+      };
+      const NAME = { tiny: 'One question', review: 'Check one answer', small: 'A short session', medium: 'A long session', large: 'Several sessions' };
+      function offer(set) {
+        for (const b of $('#sizes').children) b.setAttribute('aria-pressed', b.id === 'size-' + size);
+        const list = [],
+          add = (...k) => {
+            list.push(...k);
+            set(...list);
+          },
+          again = () => {
+            given = null;
+            draws();
+          },
+          code = size !== 'tiny' && size !== 'review';
+        if (size !== 'review')
+          add(
+            el(
+              'div',
+              { class: 'pick' },
+              choice('where', 'Where?', [['', 'Where it helps most'], ...D.regions.flatMap((r) => r.cities.map((c) => [c.id + '/', c.name])).filter(([id]) => D.asks.some((t) => t.size === size && t.id.startsWith(id)))], where, (v) => {
+                where = v;
+                again();
+              }),
+              ...(code
+                ? [
+                    choice('can', `Is your model one of these: ${D.models.join(', ')}?`, CAN.map((c) => [c, c]), can, (v) => {
+                      can = v;
+                      again();
+                    }),
+                  ]
+                : []),
+            ),
+          );
+        if (!live) {
+          add(el('p', { class: 'soft', text: 'Looking for one that nobody has yet.' }));
+          if (!look.on) look.on = look();
+          return;
+        }
+        if (!given) return add(el('p', { text: size === 'review' ? 'Nothing waits to be checked right now. Try one question instead.' : 'Nothing of that size is free there right now. Try another size or place.' }));
+        const pre = el('pre', { tabindex: 0 }),
+          to = (text, href) => el('a', { class: 'text', target: '_blank', rel: 'noopener', href, text }),
+          steps = (...all) => el('ol', { class: 'steps' }, ...all.map(([text, button]) => el('li', {}, el('span', { text }), ...(button ? [button] : []))));
+        pre.textContent = given.review
+          ? D.review.replace('<number>', given.review)
+          : size === 'tiny'
+            ? given.text
+            : D.text.replace(/^Task: .*/m, 'Task: ' + given.id).replace(/^You are: .*\n/m, '') + (given.text ? `\nThe task:\n\n${given.title}\n\n${given.text}` : '');
+        add(
+          el('h3', { text: given.review ? 'Check what somebody else found' : given.title }),
+          given.review
+            ? steps(['Copy the text below.', copyButton('Copy', pre)], ['Paste it into your AI. It needs web search, and for code an agent.'], ['Post its review as a comment.', to('Open the entry', `${REPO}/issues/${given.review}`)])
+            : size === 'tiny'
+              ? steps(
+                  ['Copy the question below.', copyButton('Copy the question', pre)],
+                  ['Paste it into an AI chat with web search. Open its links yourself. Two good sources go ahead in the list.'],
+                  ['Send us the answer.', to('Send the answer', issue({ template: 'answer.yml', title: 'Answer: ' + given.id, ask: given.id }))],
+                )
+              : steps(
+                  ['Take it, so that nobody does it twice.', to('Take it', issue({ template: 'claim.yml', title: 'Claim: ' + given.id, task: given.id }))],
+                  ['Give the text below to your agent.', copyButton('Copy the text', pre)],
+                  ['Look closely at the result. Send it when it is finished, not before.'],
+                ),
+          pre,
+          el('div', { class: 'acts' }, el('button', { class: 'text', text: 'Another one', onclick: draws })),
+          el('p', { class: 'note', text: `Sending needs a free GitHub account, and everyone can read it.${live.failed ? " We couldn't see what others are doing right now, so look there first." : ''}` }),
+        );
+      }
+      for (const k of Object.keys(NAME))
+        $('#sizes').append(
+          el(
+            'button',
+            {
+              id: 'size-' + k,
+              onclick: () => {
+                size = k;
+                given = null;
+                live ? draws() : offer((...k) => $('#offer').replaceChildren(...k));
+              },
+            },
+            NAME[k],
+            el('span', { text: GIVE[k] }),
+          ),
+        );
+
+      // what people sent, straight from GitHub's public list; titles are other people's words, so they are only ever shown as plain text
+      let sent = null;
+      async function load() {
+        try {
+          const r = await fetch(`https://api.github.com/repos/${D.repo}/issues?state=open&labels=photos,ready&per_page=50`, { headers: { accept: 'application/vnd.github+json' } });
+          if (!r.ok) throw 0;
+          sent = (await r.json()).filter((i) => !i.pull_request).map((i) => ({ number: i.number, title: i.title.replace(/^Photos: */, '').slice(0, 90) }));
+        } catch {
+          sent = 'failed';
+        }
+        if (way === 'waiting') build();
+      }
+      let chosen = null;
+      function waiting(add) {
+        if (!sent) {
+          sent = 'loading';
+          load();
+        }
+        const issues = `${REPO}/issues?q=is%3Aopen+label%3Aphotos+label%3Aready`;
+        add(el('p', { text: 'Your agent compares the photos with the game and corrects colours, materials and details. One place, done fully, is just right.' }));
+        if (sent === 'loading') return add(el('p', { class: 'soft', text: 'Looking for new photos.' }));
+        if (sent === 'failed') return add(el('p', {}, 'The list could not be loaded. ', el('a', { href: issues, text: 'See it on GitHub' }), '.'));
+        if (!sent.length) return add(el('p', { text: 'Nothing is waiting right now.' }));
+        if (!chosen)
+          return add(
+            el(
+              'ul',
+              {},
+              ...sent.map((i) =>
+                row(i.title, '#' + i.number, () => {
+                  chosen = i;
+                  build();
+                }),
+              ),
+            ),
+          );
+        const pre = el('pre', { tabindex: 0 });
+        pre.textContent = D.enrich.replace('<number of the issue>', chosen.number);
+        add(
+          el('button', {
+            class: 'text',
+            text: '‹ All photos',
+            onclick: () => {
+              chosen = null;
+              build();
+            },
+          }),
+          el('p', {}, el('a', { href: `${REPO}/issues/${chosen.number}`, target: '_blank', rel: 'noopener', text: chosen.title })),
+          el('a', {
+            class: 'go',
+            target: '_blank',
+            rel: 'noopener',
+            href: `${REPO}/issues/new?` + new URLSearchParams({ template: 'claim.yml', title: 'Claim: photos/' + chosen.number, task: 'photos/' + chosen.number }),
+            text: '1. Claim it on GitHub',
+          }),
+          el('p', { class: 'soft', text: 'You need a free GitHub account.', style: 'margin:6px 0 12px' }),
+          copyButton('2. Copy the text for your agent', pre),
+          pre,
+        );
+      }
+      const copyButton = (text, pre) => {
+        const b = el('button', {
+          class: 'go',
+          text,
+          onclick: async () => {
+            try {
+              await navigator.clipboard.writeText(pre.textContent);
+              b.textContent = 'Copied';
+            } catch {
+              getSelection().selectAllChildren(pre);
+              b.textContent = 'Selected, now copy it';
+            }
+          },
+        });
+        return b;
+      };
+      function form(b) {
+        const t = at.task,
+          ok = t.fresh || ready(t);
+        b.append(el('button', { class: 'text', text: '‹ Back', onclick: () => go({ ...at, task: null }) }), el('h3', { text: t.title }));
+        if (!ok) return b.append(el('p', { text: 'Something else has to be finished first: ' + t.after.map((a) => D.tasks.find((o) => o.id === a)?.title || a).join('; ') + '.' }));
+        b.append(el('p', { class: 'soft', text: `Size: ${SIZE[t.size]}.${t.three === 'yes' ? ' 3D needs an approved model.' : ''}` }));
+        const f = {
+            made_with: ['Which agent and model?', D.models.concat(t.three === 'yes' ? ['By hand'] : ['Another model', 'By hand'])],
+            effort: ['How much would you like to do?', ['One evening', 'A few evenings', 'As much as it takes']],
+            local: ['Do you know this place?', ['I live nearby', 'I have visited', 'No']],
+          },
+          v = {};
+        for (const k in f) {
+          const s = el(
+            'select',
+            {
+              id: k,
+              onchange: () => {
+                v[k] = s.value;
+                out();
+              },
+            },
+            ...f[k][1].map((x) => el('option', { text: x })),
+          );
+          v[k] = f[k][1][0];
+          b.append(el('label', { for: k, text: f[k][0] }), s);
+        }
+        const n = el('input', {
+          id: 'thank',
+          placeholder: 'a name, or anonymous',
+          oninput: () => {
+            v.by = n.value;
+            out();
+          },
+        });
+        b.append(el('label', { for: 'thank', text: 'Which name should we thank?' }), n);
+        const pre = el('pre', { tabindex: 0 }),
+          claim = el('a', { class: 'go', target: '_blank', rel: 'noopener', text: '1. Claim it on GitHub' }),
+          copy = copyButton('2. Copy the text for your agent', pre);
+        b.append(
+          el('p', { class: 'soft', text: 'Nothing you enter here is stored.', style: 'margin-top:12px' }),
+          claim,
+          el('p', { class: 'soft', text: 'You need a free GitHub account.', style: 'margin:6px 0 12px' }),
+          copy,
+          pre,
+        );
+        function out() {
+          pre.textContent = D.text
+            .replace(/^Task: .*/m, 'Task: ' + t.id)
+            .replace(/^You are: .*/m, `I plan to use: ${v.made_with}. If you are a different model, tell me first.\nThank me as: ${v.by || 'anonymous'}`);
+          claim.href =
+            `${REPO}/issues/new?` + new URLSearchParams({ template: 'claim.yml', title: 'Claim: ' + t.id, task: t.id, made_with: v.made_with, effort: v.effort, local: v.local });
+        }
+        out();
+      }
+      function go(to) {
+        at = to;
+        build();
+      }
+      $('#waiting').onclick = () => {
+        way = 'waiting';
+        chosen = null;
+        build();
+      };
+      $('#new').onclick = () => {
+        way = 'new';
+        go({});
+      };
+      $('#who').textContent = [...new Set(D.helpers.map((h) => h.who))].join(', ');
+      offer((...k) => $('#offer').replaceChildren(...k));
+    </script>
+  </body>
+</html>

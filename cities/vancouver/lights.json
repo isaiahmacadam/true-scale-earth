@@ -1,0 +1,26 @@
+{
+  "_help": "Lights that change colour at night. Colours are red, green and blue of the light, 0 to 1. hold and fade are seconds. Both buildings can show any colour and follow causes and events (bcplace.com/northern-lights-display, dailyhive.com/vancouver/science-world-dome-outdoor-lighting-update, read 2026-12-23). Neither source gives an everyday order or speed, so the colours, their order and the times here are estimates.",
+  "BC Place": {
+    "hold": 40, "fade": 14,
+    "colours": [[1, 0.17, 0.012], [0.9, 0.03, 0.16], [0.34, 0.05, 0.85], [0.012, 0.14, 0.85], [0.01, 0.5, 0.5], [0.05, 0.55, 0.06]]
+  },
+  "Science World": {
+    "hold": 32, "fade": 12,
+    "colours": [[0.8, 0.87, 1], [0.1, 0.32, 1], [0.05, 0.75, 0.7], [0.12, 0.8, 0.2], [1, 0.5, 0.08], [1, 0.12, 0.42], [0.5, 0.16, 1]]
+  },
+  "_dates_help": "Passed to src/world/show.js, setColours, by src/play/moments.js. Colours are names from palette, whose values are estimates. Month-day and the colours BC Place announced for that day, from its lists of December 2020 (bcplace.com/blog/2020-11-25/northern-lights-display-december-2020) and February 2024 (bcplace.com/blog/2024-02-01/northern-lights-display-february-2024), and June and September 2024 (bcplace.com/blog/2024-06-01/northern-lights-display-june-2024, bcplace.com/blog/2024-09-01/northern-lights-display-sept-2024). Canada Day is lit specially (vanmag.com, 2018), its red and white are an estimate. Valentine's Day is a show of hearts, its colours are an estimate.",
+  "palette": { "red": [1, 0.02, 0.02], "blue": [0.012, 0.14, 0.85], "purple": [0.34, 0.05, 0.85], "cyan": [0.02, 0.6, 0.8], "white": [0.8, 0.85, 0.95], "orange": [1, 0.2, 0.01], "yellow": [1, 0.55, 0.03], "green": [0.05, 0.55, 0.06], "teal": [0.01, 0.5, 0.45], "pink": [1, 0.12, 0.42] },
+  "dates": {
+    "02-04": { "for": "World Cancer Day", "colours": ["cyan", "purple"] },
+    "02-14": { "for": "Valentine's Day", "colours": ["pink", "red"], "estimate": true },
+    "02-21": { "for": "World Thinking Day", "colours": ["blue"] },
+    "06-21": { "for": "National Indigenous Peoples Day", "colours": ["teal", "orange", "red"] },
+    "06-28": { "for": "Pride", "colours": ["red", "orange", "yellow", "green", "blue", "purple"] },
+    "07-01": { "for": "Canada Day", "colours": ["red", "white"], "estimate": true },
+    "09-30": { "for": "National Day for Truth and Reconciliation", "colours": ["orange"] },
+    "12-01": { "for": "World AIDS Day", "colours": ["red"] },
+    "12-03": { "for": "International Day of Persons with Disabilities", "colours": ["purple"] },
+    "12-05": { "for": "International Volunteer Day", "colours": ["red"] },
+    "12-06": { "for": "National Day of Remembrance and Action on Violence Against Women", "colours": ["red"] }
+  }
+}

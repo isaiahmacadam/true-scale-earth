@@ -1,0 +1,47 @@
+name: Photo links
+description: Share links to your own photos of a place, to help us get it right
+labels: [photos]
+body:
+  - type: textarea
+    id: links
+    attributes:
+      label: Links to your photos
+      description: Google Photos, iCloud, a Google Drive folder, Dropbox links to single photos, Flickr, Wikimedia Commons or Mapillary. They must open without signing in. Everyone can read this issue, so share a folder or album that holds only these photos. Google Drive can show your name and email address. Please don't upload files.
+    validations: { required: true }
+  - type: markdown
+    attributes:
+      value: Everything from here to "Your permission" is optional. The more you tell us, the sooner we can use your photos.
+  - type: input
+    id: pin
+    attributes:
+      label: Map pin (optional)
+      description: A link to the spot on OpenStreetMap or another map. Location data inside the photos helps too.
+  - type: input
+    id: place
+    attributes:
+      label: Address or name of the place (optional)
+      description: Address, corner or name of the building. Not your own home, because everyone can read this.
+  - type: input
+    id: view
+    attributes:
+      label: Which way were you facing? (optional)
+      placeholder: North, toward the water
+  - type: input
+    id: date
+    attributes:
+      label: Month and year (optional)
+      placeholder: May 2026
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else? (optional)
+      description: What should we look at? For example "the bricks are darker than in the game". Photos by day under a cloudy sky show colours best.
+  - type: checkboxes
+    id: rights
+    attributes:
+      label: Your permission
+      options:
+        - label: I took these photos, or I have the right to share them, and you may use them to build the model. They won't be copied into the game.
+          required: true
+        - label: The folder holds only photos for this project. I left out photos taken at or near my home, and faces and number plates are blurred or can't be recognised.
+          required: true

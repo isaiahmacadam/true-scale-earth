@@ -1,0 +1,30 @@
+# Compares what a pull request says about the AI model that made its 3D. See APPROVED_MODELS.md.
+# The check and the list come from main, so a pull request can't change its own check.
+name: 3D made with
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+permissions:
+  contents: read
+concurrency:
+  group: made-with-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          NUMBER: ${{ github.event.number }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch -q origin "refs/pull/$NUMBER/head"
+          node tools/private.mjs "$BASE" FETCH_HEAD || bad=1
+          node tools/check-made-with.mjs "$BASE" FETCH_HEAD || bad=1
+          exit ${bad:-0}

@@ -1,0 +1,107 @@
+"""Shared helpers for the data pipeline. Units are metres everywhere."""
+import json, os, sys
+from pathlib import Path
+import numpy as np
+from shapely.ops import substring
+
+ROOT = Path(__file__).resolve().parent.parent
+CITY = os.environ.get("CITY", "vancouver")
+CFG = json.loads((ROOT / "cities" / CITY / "city.json").read_text())
+CACHE = ROOT / ".cache" / CITY
+OUT = ROOT / "public" / "data" / CITY
+CACHE.mkdir(parents=True, exist_ok=True)
+OUT.mkdir(parents=True, exist_ok=True)
+
+X0, Y0, X1, Y1 = CFG["extent"]
+OX, OY = CFG["origin"]
+RES = 0.5                                   # raster cell size
+W, H = int((X1 - X0) / RES), int((Y1 - Y0) / RES)
+
+
+def layer(name):
+    """Overture layer as a list of dicts, geometry projected to local metres
+    (x east, y north, relative to the city origin)."""
+    import pyarrow.parquet as pq, shapely
+    from pyproj import Transformer
+    tr = Transformer.from_crs("EPSG:4326", CFG["crs"], always_xy=True)
+    rows = pq.read_table(CACHE / "ov" / f"{name}.parquet").to_pylist()
+    geoms = shapely.from_wkb([r["geometry"] for r in rows])
+
+    def proj(c):
+        x, y = tr.transform(c[:, 0], c[:, 1])
+        return np.column_stack([np.asarray(x) - OX, np.asarray(y) - OY])
+    geoms = shapely.transform(geoms, proj)
+    for r, g in zip(rows, geoms):
+        r["geometry"] = g
+    if name == "water":                                   # quays that the map shows as water, outlined from the laser scan
+        from shapely import Polygon
+        file = ROOT / "cities" / CITY / "paving.json"
+        extra = shapely.union_all([Polygon(q["outline"]) for q in json.loads(file.read_text()).get("land", [])]) if file.exists() else Polygon()
+        from shore import land                             # the mapped shoreline cuts across the seawall path in places: the path is on land
+        extra = extra.union(land(layer("segment")))
+        for r in rows:
+            if r["class"] == "ocean" and not extra.is_empty: r["geometry"] = shapely.make_valid(r["geometry"]).difference(extra)
+    return rows
+
+
+def sample(r, x, y, order=1):
+    """Bilinear sample of a RES raster (row 0 = south) at local coordinates."""
+    from scipy.ndimage import map_coordinates
+    c = (np.asarray(x, float) + OX - X0) / RES - .5
+    w = (np.asarray(y, float) + OY - Y0) / RES - .5
+    return map_coordinates(r, [w, c], order=order, mode="nearest")
+
+
+def drawn(at=.5, more=0, water=False):
+    """The ground as the game draws it (Terrain.ground in src/city/terrain.js) from the 4 m heights, once per metre: at
+    cell centres (.5), or at whole metres with one row and column more (0, 1). What has to meet the land without a step
+    is measured against this, not against the finer model it was made from. The land's own height carries on past the shore
+    (Terrain.level); with `water` the sea has its bed there, as for whoever stands in it (Terrain.ground)."""
+    from scipy.sparse import csr_matrix
+    q = np.load(CACHE / "ground4.npy")
+    def weights(n):
+        f = np.clip((np.arange(n * 4 + more) + at) / 4, 1, n - 1.001); i = f.astype(int); u = f - i; k = np.arange(len(f))
+        return csr_matrix((np.concatenate([(1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2]), (np.tile(k, 3), np.concatenate([i - 1, i, np.minimum(i + 1, n - 1)]))), (len(f), n), dtype=np.float32)
+    z = (weights(q.shape[1]) @ (weights(q.shape[0]) @ q).T).T.astype(np.float32)
+    return np.where(np.load(CACHE / "sea.npy"), np.minimum(z, CFG["sea_level"] - 1), z) if water else z
+
+
+def flagged(s, flag, key="road_flags"):
+    iv = []
+    for f in s[key] or []:
+        if flag in (f["values"] or []): iv.append(f["between"] or [0, 1])
+    return iv
+
+
+def built():
+    """Ground that landmark models lay themselves. tools/built.mjs writes the outlines."""
+    from shapely import Polygon
+    import shapely; f = CACHE / "built.json"
+    if not f.exists(): return Polygon()
+    p = shapely.set_precision(shapely.make_valid([Polygon(p) for p in json.loads(f.read_text())]), .01)      # an outline that crosses itself or has no width must not stop the build
+    return shapely.union_all(p, grid_size=.01).buffer(.02).buffer(-.03)
+
+
+_raised = None
+
+
+def split(s, measured=True):
+    """-> list of (kind, line) with kind ground / bridge / tunnel. Stretches that the street profile found to stand
+    on a structure (raised.json, written by step 03) count as bridges, whatever the map says."""
+    global _raised
+    if _raised is None: f = CACHE / "raised.json"; _raised = json.loads(f.read_text()) if f.exists() else {}
+    ln = s["geometry"]; key = "rail_flags" if s["subtype"] == "rail" else "road_flags"
+    cuts = [("tunnel", a) for a in flagged(s, "is_tunnel", key) + flagged(s, "is_covered", key)] + [("bridge", a) for a in flagged(s, "is_bridge", key)]
+    if measured: cuts = [(a[2] if len(a) > 2 else "bridge", a[:2]) for a in _raised.get(s["id"], [])] + cuts
+    for lv in s["level_rules"] or []:
+        # a railway below the street runs in a tunnel, also where its other end is a bridge
+        if lv["value"] < 0 and (not cuts or s["subtype"] == "rail"): cuts.append(("tunnel", lv["between"] or [0, 1]))
+    up = [lv for lv in s["level_rules"] or [] if lv["value"] > 0] if s["class"] == "service" else []
+    if up and (not flagged(s, "is_bridge", key) or max(lv["value"] for lv in up) > 1): cuts = [("tunnel", lv["between"] or [0, 1]) for lv in up] + cuts      # inside or on top of a car park: not modelled
+    if not cuts: return [("ground", ln)]
+    ts = sorted({0, 1} | {t for _, a in cuts for t in a}); out = []
+    for a, b in zip(ts, ts[1:]):
+        if b - a < 1e-4: continue
+        m = (a + b) / 2; k = next((k for k, i in cuts if i[0] <= m <= i[1]), "ground")
+        out.append((k, substring(ln, a, b, normalized=True)))
+    return out

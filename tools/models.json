@@ -1,0 +1,121 @@
+{
+  "_help": "The models that anyone may replace with a better one. Each entry is a slot: change its files, keep the names they export, and the new model shows up everywhere in the game. tools/compare-models.mjs makes the pictures of old and new. `most` is the number of triangles that all models of the picture may have together, close by and far away. Raising it needs the maintainer's yes, see DECISIONS.md.",
+  "_places": {
+    "land": [1320, -678],
+    "water": [-300, 900]
+  },
+  "people": {
+    "name": "People",
+    "files": [
+      "src/world/bodies.js",
+      "src/world/form.js",
+      "src/world/figures.js",
+      "src/life/wardrobe.js",
+      "src/life/gait.js",
+      "tools/people/"
+    ],
+    "wanted": 1,
+    "must": "One shape for everybody, 1.72 m tall, on the bones and joints in src/life/gait.js. Three versions: near, middle and far. Age, build, skin, hair and clothes still come from src/life/wardrobe.js, and every movement in gait.js still works: walk, run, sit, wave, swim, play.",
+    "moves": true,
+    "most": { "near": 51000, "far": 20000 },
+    "near": 5,
+    "far": 26
+  },
+  "cars": {
+    "name": "Cars, vans and buses",
+    "files": [
+      "src/world/cars.js",
+      "src/world/carbody.js"
+    ],
+    "wanted": 2,
+    "must": "The kinds and their order in CAR_KINDS stay. Sizes: \"traffic\" in tools/classes.json. Wheels stand where CAR_AXLES says, so that they can turn, and lamps keep their marks from LAMP, so that brakes and signals light up. A detailed and a plain version each.",
+    "most": { "near": 184000, "far": 30000 },
+    "near": 17,
+    "far": 36
+  },
+  "boats": {
+    "name": "Boats",
+    "files": [
+      "src/world/boats.js"
+    ],
+    "must": "The list BOATS stays, with length and beam. Sizes: \"boats\" in tools/classes.json. Forward is +x and the origin floats on the waterline, so that a boat can rock. A detailed and a light version each.",
+    "most": { "near": 68000, "far": 4000 },
+    "near": 19,
+    "far": 70,
+    "place": "water"
+  },
+  "seaplane": {
+    "name": "Seaplane",
+    "files": [
+      "src/world/floatplane.js",
+      "src/world/airframe.js",
+      "src/play/seaplane.js"
+    ],
+    "must": "Size: \"rideable\" in tools/classes.json. Propeller, rudder and flaps are parts of their own that turn. The cockpit is seen from inside. It floats on its waterline and also flies as a plain far version.",
+    "most": { "near": 47000, "far": 70000 },
+    "near": 13,
+    "far": 36
+  },
+  "helicopter": {
+    "name": "Helicopter",
+    "files": [
+      "src/world/helicopter.js",
+      "src/play/helicopter.js"
+    ],
+    "must": "Size: \"rideable\" in tools/classes.json. Rotor and tail fan turn, the cockpit is seen from inside.",
+    "most": { "near": 16000, "far": 16000 },
+    "near": 12,
+    "far": 36
+  },
+  "rides": {
+    "name": "Bike and scooter",
+    "files": [
+      "src/play/bike.js",
+      "src/play/scooter.js"
+    ],
+    "must": "Size: \"rideable\" in tools/classes.json. Wheels, handlebar and pedals turn, the lamp lights up, and the hands of the rider reach the grips.",
+    "most": { "near": 189000, "far": 189000 },
+    "near": 3.2,
+    "far": 14
+  },
+  "dogs": {
+    "name": "Dogs",
+    "files": [
+      "src/world/dogs.js"
+    ],
+    "must": "One shape, 0.5 to 0.8 m at the shoulder after scaling, legs that walk, and a collar where the lead ends.",
+    "moves": true,
+    "near": 3.6,
+    "far": 16
+  },
+  "animals": {
+    "name": "Sea animals",
+    "files": [
+      "src/world/animals.js"
+    ],
+    "must": "Seal, duck and goose, heron and orca. The movements in SEAL, FOWL, HERON and ORCA still work, above and below the water.",
+    "most": { "near": 30000, "far": 30000 },
+    "near": 7,
+    "far": 26,
+    "place": "water"
+  },
+  "trees": {
+    "name": "Trees",
+    "files": [
+      "src/world/trees.js"
+    ],
+    "must": "The shapes in SHAPES keep their order. A tree is stretched to its measured height and width. Leaves turn, fall and bloom with the date, and the far version is photographed from the near one inside the game.",
+    "near": 0,
+    "far": 0,
+    "spots": [[1325, -681, 1.7, 1300, -664, 5], [1296, -661, 1.7, 1270, -643, 6]]
+  },
+  "furniture": {
+    "name": "Street furniture",
+    "files": [
+      "src/world/props.js"
+    ],
+    "must": "The names in KINDS stay. The origin is on the ground, +x faces the street. Sizes: \"street\" in tools/classes.json. Lamps keep their light where LIGHTS says.",
+    "near": 9,
+    "far": 32
+  }
+}

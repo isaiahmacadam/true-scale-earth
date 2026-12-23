@@ -1,0 +1,14 @@
+{
+  "_": "Yearly races. The date is the first such weekday on or after `from` in that month (0 is Sunday). Plain names only: no sponsors and no event brands. The courses are in races.geojson.",
+  "races": [
+    {"id": "winterhalf", "name": "Winter half marathon", "km": 21.1, "month": 2, "weekday": 0, "from": 2, "at": 8.5, "colour": "#2f6fb0"},
+    {"id": "spring10k", "name": "Spring 10K", "km": 10, "month": 4, "weekday": 0, "from": 15, "at": 9, "colour": "#e4572e"},
+    {"id": "marathon", "name": "City marathon", "km": 42.2, "month": 5, "weekday": 0, "from": 1, "at": 8.5, "colour": "#1f7a6d"},
+    {"id": "cityhalf", "name": "City half marathon", "km": 21.1, "month": 5, "weekday": 0, "from": 1, "at": 7, "colour": "#7a4fa3"},
+    {"id": "city8k", "name": "City 8K", "km": 8, "month": 5, "weekday": 0, "from": 1, "at": 9.5, "colour": "#c98a12"},
+    {"id": "summerhalf", "name": "Summer half marathon", "km": 21.1, "month": 6, "weekday": 0, "from": 24, "at": 7.75, "colour": "#d1495b"},
+    {"id": "augusthalf", "name": "August half marathon", "km": 21.1, "month": 8, "weekday": 6, "from": 8, "at": 7, "colour": "#1d8fb3"},
+    {"id": "east10k", "name": "East side 10K", "km": 10, "month": 9, "weekday": 0, "from": 24, "at": 8.5, "colour": "#3f7d3a"},
+    {"id": "thanks10k", "name": "Thanksgiving 10K", "km": 10, "month": 10, "weekday": 1, "from": 8, "colour": "#b5541c"}
+  ]
+}

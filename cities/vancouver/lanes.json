@@ -1,0 +1,6 @@
+{
+  "_help": "Lanes that differ from what the map tags give. street: its name. at: [east, north] a point on its line. reach: how close the line must pass, in metres. x0: left edge of the first lane, in metres to the right of the mapped line. lane: lane width. why, source and date: how we know.",
+  "list": [
+    {"street": "West Pender Street", "oneway": true, "at": [1141.8, -438], "reach": 3, "x0": -3.45, "lane": 3.45, "why": "Both eastbound lanes pass between the two inner columns of the Chinatown gate.", "source": "Column positions from federal LiDAR 2016", "date": "2026-12-23"}
+  ]
+}

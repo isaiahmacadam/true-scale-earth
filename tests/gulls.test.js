@@ -1,0 +1,17 @@
+// Gulls over the real shore: they fly clear of the buildings, come down on something, and leave when you come close.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { around } from './world.js';
+import { Gulls } from '../src/life/gulls.js';
+
+const at = { x: 111, y: 581 }, { T, city, sky } = await around(at, [], 250); city.near = () => [...city.tiles.values()]; city.version = 1;
+const you = { ...at, z: T.ground(at.x, at.y), v: 0 }, make = (o) => new Gulls({ city, terrain: T, sky, ...o });
+
+test('gulls glide, land and take off again without touching a building', () => {
+  const G = make(), seen = new Set(), was = new Map(); let low = 0, n = 0, jump = 0; for (let i = 0; i < 60 * 240; i++) { G.update(1 / 60, you, { hour: 13 }); for (const g of G.list) { seen.add(g.state); const w = was.get(g); if (w) jump = Math.max(jump, Math.hypot(g.x - w[0], g.y - w[1], g.z - w[2])); was.set(g, [g.x, g.y, g.z]); assert.ok(Number.isFinite(g.x + g.y + g.z + g.bank)); if (g.state === 'glide') { n++; if (g.z < sky.top(g.x, g.y) + .5) low++; } } }
+  assert.ok(G.list.length >= 5, `${G.list.length} gulls`); for (const s of ['glide', 'land', 'stand', 'swim']) assert.ok(seen.has(s), `none ever: ${s}`); assert.ok(low / n < .01, `too low ${low} of ${n}`); assert.ok(jump < .7, `a jump of ${jump}`);
+});
+test('a gull flies off when you come close, and there are none away from the water', () => {
+  const G = make(); for (let i = 0; i < 60; i++) G.update(1 / 60, you, { hour: 13 }); const g = G.list.find((g) => g.state === 'stand'); assert.ok(g); for (let i = 0; i < 30; i++) G.update(1 / 60, { x: g.x + 2, y: g.y, z: g.z, v: 1 }, { hour: 13 }); assert.ok(!['stand', 'swim'].includes(g.state));
+  const D = make(); for (let i = 0; i < 300; i++) D.update(1 / 60, { x: -60, y: 60, z: 30, v: 0 }, { hour: 13 }); assert.equal(D.list.length, 0);
+});

@@ -1,0 +1,12 @@
+{
+  "area-commercial-drive": [
+    { "name": "drive-north", "shows": "Commercial Drive at Venables, looking south", "at": [3746, -905], "cam": [3746, -905, 1.7, 3744, -1010, 3] },
+    { "name": "britannia", "shows": "Napier Street, looking west to the school and community centre", "at": [3728, -1088], "cam": [3728, -1088, 1.7, 3660, -1086, 4] },
+    { "name": "park-and-corner", "shows": "From Grandview Park to the brick corner at Charles Street", "at": [3722, -1262], "cam": [3722, -1262, 1.7, 3764, -1300, 5] },
+    { "name": "drive-middle", "shows": "Commercial Drive at Kitchener, looking north", "at": [3737, -1400], "cam": [3737, -1400, 1.7, 3740, -1290, 4] },
+    { "name": "first-avenue", "shows": "First Avenue, looking south along the wider Drive", "at": [3734, -1650], "cam": [3734, -1650, 1.7, 3732, -1790, 4] },
+    { "name": "houses", "shows": "Side street with old houses, east of the Drive", "at": [3800, -1390], "cam": [3800, -1390, 1.7, 3880, -1392, 4] },
+    { "name": "station-and-cut", "shows": "The bridge over the Cut, looking to the station", "at": [3728, -2330], "cam": [3728, -2330, 1.7, 3765, -2420, 6] },
+    { "name": "from-the-air", "shows": "The whole Drive from the south", "at": [3700, -2050], "cam": [3500, -2700, 320, 3735, -1700, 0], "reach": 1200 }
+  ]
+}

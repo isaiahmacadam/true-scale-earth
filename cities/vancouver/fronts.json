@@ -1,0 +1,15 @@
+{
+  "_help": "Apartment towers whose front someone has seen, on an openly licensed photo or in person. Everything here is known, and it wins over what pipeline/13_homes.py guesses from the year. at: a point inside the tower. front: punched (painted wall with single windows), bands (rows of windows between concrete bands), fins (dark upright strips between pale balconies) or ends (balconies on two sides, bare concrete on the other two). wall: colour of the wall. photo: link to the page of the photo. seen: year it was taken. mural: where someone stands to see a painted strip; the game shows a pattern of its own there, never a copy of the artwork.",
+  "warehouses": {
+    "_help": "Old warehouses. zone: the zoning district whose rules ask for masonry in earth tones and windows of several panes (https://bylaws.vancouver.ca/zoning/zoning-by-law-district-schedule-ha-3.pdf). docks: streets that had a rail line, with loading docks under steel canopies. look: which way the docks face, here down to False Creek; that they are on this side only is a conclusion from the heritage report and the slope, not a survey. without: points inside buildings that never had a canopy, here 1132 Hamilton Street (https://council.vancouver.ca/20100323/documents/phea1.pdf).",
+    "zone": "HA-3", "docks": ["Mainland Street", "Hamilton Street"], "look": [1, -1], "without": [[-36, -1029]]
+  },
+  "list": [
+    {"at": [-1488, 161], "front": "punched", "wall": "#dcc6b2", "photo": "https://commons.wikimedia.org/wiki/File:Sunset_at_English_Bay%2C_Vancouver.JPG", "seen": 2010, "note": "Tall slab at the beach. The photo is in low sun, so the colour is less sure."},
+    {"at": [-1477, -12], "front": "fins", "wall": "#5a4a40", "photo": "https://commons.wikimedia.org/wiki/File:Sunset_at_English_Bay%2C_Vancouver.JPG", "seen": 2010},
+    {"at": [-1512, -51], "front": "fins", "wall": "#5a4a40", "photo": "https://commons.wikimedia.org/wiki/File:Sunset_at_English_Bay%2C_Vancouver.JPG", "seen": 2010},
+    {"at": [-1511, 258], "front": "punched", "wall": "#e9e8e4", "mural": [-1521, 336], "photo": "https://commons.wikimedia.org/wiki/File:A-maze-ing_Laughter_and_Muro_%282026%29.jpg", "seen": 2026, "note": "White, with a painted strip up the side that faces the laughing figures. Our pattern is not the artwork."},
+    {"at": [-1705, 688], "front": "bands", "wall": "#c9b89a", "photo": "https://commons.wikimedia.org/wiki/File:Vancouver%20%28BC%2C%20Canada%29%2C%20English%20Bay%20Beach%20--%202022%20--%201941.jpg", "seen": 2022},
+    {"at": [-1639, 547], "front": "ends", "wall": "#e2dfd6", "photo": "https://commons.wikimedia.org/wiki/File:Vancouver%20%28BC%2C%20Canada%29%2C%20English%20Bay%20Beach%20--%202022%20--%201941.jpg", "seen": 2022}
+  ]
+}

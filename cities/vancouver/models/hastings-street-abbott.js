@@ -1,0 +1,10 @@
+// Hastings Street from Cambie to a little past Abbott, the south side: two to five storeys of brick and pale stone.
+// Outlines from OpenStreetMap, heights from the federal laser scan of 2016. How the shops are closed follows the City's count of spring 2026,
+// what lies on the sidewalk the research in docs/OLD-STREETS.md. Colours and windows are guesses that fit age and written sources.
+// Shop and hotel names are invented. The descriptions are in the .json beside this file. 3D made with: Claude Opus 5.6
+import { rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
+import data from './hastings-street-abbott.json' with { type: 'json' };
+
+export const at = { x: 965, y: -310, radius: 95 };
+export const build = (s) => rows(s, data.buildings);

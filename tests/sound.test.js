@@ -1,0 +1,60 @@
+// The sounds are arithmetic, so a test can check them without ears: level, silence at both ends, loops that close, direction and distance.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { RECIPES } from '../src/sound/recipes.js';
+import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
+import { Quietly, SKIES, TUNES, arrange, line } from '../src/sound/music.js';
+import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
+import { silence } from '../src/sound/unlock.js';
+import { TYPES } from '../src/city/shopfronts.js';
+import { Around, groundSound } from '../src/sound/around.js';
+
+const db = (v) => 20 * Math.log10(v);
+for (const [name, r] of Object.entries(RECIPES)) if (!r.live) test(`the sound "${name}" has its level and no click`, () => {
+  const d = cook(name, r); assert.ok(d.every(Number.isFinite)); assert.ok(Math.abs(db(rms(d)) - (r.level ?? -26)) < 2.5, `level ${db(rms(d))}`); let peak = 0, step = 0; for (let i = 0; i < d.length; i++) { peak = Math.max(peak, Math.abs(d[i])); if (i) step = Math.max(step, Math.abs(d[i] - d[i - 1])); } assert.ok(peak < .9, `peak ${peak}`);
+  if (r.loop) assert.ok(Math.abs(d[0] - d.at(-1)) <= step, 'the end does not meet the start'); else assert.ok(Math.abs(d[0]) < .002 && Math.abs(d.at(-1)) < .002, 'starts or ends with a jump');
+});
+test('the same sound is the same every time', () => assert.deepEqual(cook('gull', RECIPES.gull, 2), cook('gull', RECIPES.gull, 2)));
+test('sounds fade with distance and are gone at their reach', () => { let last = 2; for (let d = 0; d <= 200; d += 5) { const v = fade(d, 5, 200); assert.ok(v <= last && v >= 0 && v <= 1); last = v; } assert.equal(fade(200, 5, 200), 0); assert.ok(treble(100, 0) > treble(400, 0) && treble(50, 1) < treble(50, 0) * .1); });
+test('left is left and right is right, whichever way you look', () => { const at = (a, x, y) => side({ x: 0, y: 0, a }, x, y, {}); assert.ok(at(Math.PI / 2, 20, 0).pan > .8); assert.ok(at(Math.PI / 2, -20, 0).pan < -.8); assert.ok(at(0, 0, 20).pan < -.8); assert.ok(at(Math.PI, 0, 20).pan > .8); assert.ok(Math.abs(at(0, 20, 0).pan) < 1e-9); assert.ok(at(0, -20, 0).back > .9); });
+test('sounds can be asked for before the player has tapped, and unknown ones do no harm', () => { const m = new Mixer(); assert.equal(m.play('gull', { x: 0, y: 0 }), null); m.voice('car', { x: 1, y: 2, z: 3 }).set(4, 5, 6, { gain: .5 }).stop(); m.voice('no such sound', { x: 0, y: 0 }).set(1, 1, 1).stop(); m.setVolume('all', 3); assert.equal(m.volume.all, 1); m.setVolume('city', 'x'); assert.equal(m.volume.city, 0); });
+test('a building in between hides a sound, open space and a low wall do not', () => {
+  const w = 100, roof = new Uint8Array(w * w); for (let j = 0; j < w; j++) for (let i = 48; i < 56; i++) roof[j * w + i] = 20; const sky = { e: [0, 0, 200, 200], w, h: w, roof, stands: (k) => roof[k], deck: () => null }, a = new Around(new Mixer(), { skyline: sky, terrain: { ground: () => 0 }, city: {}, streets: {}, man: {} });
+  assert.ok(a.between({ x: 60, y: 50, z: 2 }, { x: 150, y: 50, z: 2 }) > .5); assert.equal(a.between({ x: 60, y: 50, z: 2 }, { x: 60, y: 150, z: 2 }), 0); assert.equal(a.between({ x: 60, y: 50, z: 2 }, { x: 150, y: 50, z: 200 }) < .5, true); assert.ok(a.covered(104, 50, 1)); assert.ok(!a.covered(94, 50, 1));
+});
+test('under a bridge the traffic above is dull', () => { const sky = { e: [0, 0, 200, 200], w: 100, h: 100, roof: new Uint8Array(1e4), stands: () => 0, deck: (x) => x < 100 ? [10, 16] : null }, a = new Around(new Mixer(), { skyline: sky, terrain: { ground: () => 0 }, city: {}, streets: {}, man: {} }); assert.ok(a.between({ x: 50, y: 50, z: 2 }, { x: 70, y: 50, z: 13 }) >= .6); assert.equal(a.between({ x: 150, y: 50, z: 2 }, { x: 180, y: 50, z: 2 }), 0); });
+test('a tile whose exact ground is not loaded does no harm', () => { for (const ground of [undefined, { light: {} }]) { const a = new Around(new Mixer(), { skyline: { deck: () => null }, terrain: {}, city: { tiles: new Map([['0_0', { group: { userData: { ground } } }]]), rough: () => false, step: () => false }, streets: {}, man: { tile: 400, grid: [0, 0] } }); assert.equal(a.ground(20, 20), 0); } });
+test('every kind of ground has a sound for wheels and for feet', () => { for (let m = 0; m <= 32; m++) { const g = groundSound(m); assert.ok(RECIPES[`tyre-${g}`], g); assert.ok(RECIPES[`step-${g === 'asphalt' ? 'stone' : g}`], g); } assert.equal(groundSound(25), 'boards'); assert.equal(groundSound(26), 'stone'); assert.equal(groundSound(2), 'grass'); assert.equal(groundSound(32), 'sand'); });
+// the pitch of a sound, by the frequency it answers to most
+const heard = (d, about) => { let best = 0, at = 0; for (let c = -60; c <= 60; c += 2) { const w = 2 * Math.PI * about * 2 ** (c / 1200) / RATE; let a = 0, b = 0; for (let j = 0; j < 14000; j++) { const h = Math.sin(Math.PI * j / 14000) ** 2 * d[j + 600]; a += h * Math.cos(w * j); b += h * Math.sin(w * j); } if (a * a + b * b > best) { best = a * a + b * b; at = c; } } return at; };
+test('the instruments are in tune', () => { for (const [name, r] of Object.entries(RECIPES)) { const m = name.match(/^(pluck|piano)-(\d+)$/); if (m) { const off = heard(cook(name, r), 440 * 2 ** ((m[2] - 69) / 12)); assert.ok(Math.abs(off) < 12, `${name} is ${off.toFixed(1)} cents off`); } } });
+test('every tune has as much melody as chords, and only notes the instruments have', () => {
+  for (const [list, lo, hi, piano] of [[Object.values(TUNES), 40, 86], [SKIES, 36, 99, true]]) for (const t of list) {
+    for (const k of new Set(t.form)) { const p = t[k], bars = p.chords.split('|').length * t.beats, l = line(p.line).reduce((s, [, b]) => s + b, 0); assert.ok(bars - l >= 0 && bars - l <= 1, `${t.bpm} ${k}: ${l} beats of melody over ${bars}`); }
+    const n = arrange(t, dice(5), piano), o = arrange(t, dice(6), piano); assert.ok(n.every(([a, m, l, g], i) => m >= lo && m <= hi && l > 0 && g > 0 && g < 1.3 && (!i || a >= n[i - 1][0]))); assert.notDeepEqual(n, o); assert.ok(n.at(-1)[0] > 25 && n.at(-1)[0] < 200, `${n.at(-1)[0]} s`);
+  }
+});
+// A player heard nothing on an iPhone and an iPad (2026-12-23): too quiet, begun outside the tap, and muted by silent mode.
+test('the silence that keeps the sound on in silent mode is a real sound file', () => { const b = silence(4000), v = new DataView(b.buffer), t = (o) => String.fromCharCode(...b.subarray(o, o + 4)); assert.deepEqual([t(0), t(8), t(12), t(36)], ['RIFF', 'WAVE', 'fmt ', 'data']); assert.equal(v.getUint32(4, true), b.length - 8); assert.equal(v.getUint32(40, true), 4000); assert.ok(b.subarray(44).every((x) => x === 128)); });
+test('the sound starts inside the tap on Start, not after the flight in', () => { const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), at = main.indexOf('function start()'), wake = main.indexOf('sound.wake()', at); assert.ok(at > 0 && wake > at && wake < main.indexOf('landscape()', at)); });
+test('cafés are alive in the morning, bars at night, and closed rooms are silent', () => {
+  const type = (n) => TYPES.indexOf(n), shop = (n, x) => ({ x, y: 10, z: 0, o: [0, -1], type: type(n) }), city = { tiles: new Map([['0_0', { at: [0, 0], shops: [shop('cafe', 10), shop('bar', 20), shop('books', 15)] }]]), rough: () => false, step: () => false }, a = new Around(new Mixer(), { skyline: { deck: () => null }, terrain: {}, city, streets: {}, man: { tile: 400, grid: [0, 0] } }), at = (hour) => { a.turn = 6; a.look({ x: 14, y: 5, z: 0 }, { hour }); return a.rooms.map((q) => TYPES[q.type]).join(); };
+  assert.ok(a.lively(type('cafe'), 10) > .9 && a.lively(type('bar'), 22) > .9 && a.lively(type('bar'), 1) > .3); assert.equal(at(10), 'cafe'); assert.equal(at(17), 'cafe,bar'); assert.equal(at(23), 'bar'); assert.equal(at(4), ''); assert.equal(a.doors.length, 3);
+});
+test('a hall is heard while it is open, from its nearest part, and all round you inside', () => {
+  const hall = { f: { x: 100, y: 50, t: [0, 1] }, W: 60, D: 25, z: 4, open: [9, 18] }, a = new Around(new Mixer(), { skyline: { deck: () => null }, terrain: {}, city: { tiles: new Map() }, streets: {}, man: { tile: 400, grid: [0, 0] } }), at = (x, y, hour) => { a.turn = 6; a.look({ x, y, z: 4 }, { hour }); return a.rooms.length; };
+  assert.equal(at(90, 80, 12), 0); a.halls.push(hall); assert.equal(at(90, 80, 12), 1); assert.equal(at(90, 80, 20), 0); assert.equal(at(200, 80, 12), 0);
+  assert.deepEqual(a.within(hall, 90, 80).map(Math.round), [90, 80, 6]); assert.deepEqual(a.within(hall, 120, 80).map(Math.round), [95, 80, 6]); assert.deepEqual(a.within(hall, 60, 0).map(Math.round), [80, 55, 6]);
+});
+// "There's a constant rustling, and playful boing boing boing" (a player, 2026-12-23). Quiet is the normal state.
+test('whoever stands still hears nothing that goes on without a break, wherever that is', () => {
+  const asked = [], s = Object.assign(new Mixer(), { c: { currentTime: 0 }, bed: (n, g) => { if (g >= .004) asked.push(n); }, play: () => null, voice: (n) => { asked.push(n); return { set() {}, stop() {} }; } }), at = { d: 9, x: 9, y: 0, z: 0, a: 0, flat: 9 };
+  for (const beach of [false, true]) for (const trees of [0, 1]) for (const busy of [0, 1]) { const a = new Around(s, { skyline: { deck: () => null, sea: 0 }, terrain: {}, city: { tiles: new Map() }, streets: {}, man: { tile: 400, grid: [0, 0] } }); a.look = () => {}; Object.assign(a, { water: [{ ...at, beach }], trees, busy }); for (let t = 0; t < 60; t += .1) a.update(.1, { x: 0, y: 0, z: 0, v: 0, dist: 0 }, { hour: 14, day: 160, rain: 0, wet: 0, wind: 6, light: { rise: 5, set: 21 }, traffic: 'heavy', playing: true }); }
+  assert.deepEqual([...new Set(asked)], []); for (const n of ['breeze', 'leaves', 'hum', 'lap']) assert.ok(RESTING.has(n));
+});
+test('background music is rare: only by the sea or high up, after a while, never early and never twice in a row', () => {
+  const run = (kind, minutes, seed, on = true) => { const rnd = dice(seed), q = new Quietly({ players: [], bus: { music: {} }, to() {} }, typeof rnd === 'function' ? rnd : () => rnd.rnd()), starts = []; q.on = on; q.p = { notes: null, begin(t) { this.notes = [t]; this.end = 1500; starts.push([q.time, t]); }, step() { if (--this.end > 0) return true; this.notes = null; return false; } }; for (let t = 0; t < minutes * 60; t += .1) q.step(.1, typeof kind === 'function' ? kind(t) : kind); return starts; };
+  assert.equal(run(null, 120, 1).length, 0); assert.equal(run('sea', 240, 2, false).length, 0); assert.equal(run((t) => t % 40 < 30 ? 'sea' : null, 240, 3).length, 0);
+  for (let seed = 1; seed < 6; seed++) for (const kind of ['sea', 'air']) { const s = run(kind, 240, seed); assert.ok(s.length > 1 && s.length < 16, `${s.length} pieces in four hours`); s.forEach(([t, k], i) => assert.ok(i ? t - s[i - 1][0] > 900 && k !== s[i - 1][1] : t > 300)); }
+});

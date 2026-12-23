@@ -1,0 +1,15 @@
+{
+  "_help": "The SkyTrain in city metres. tracks: the pieces of the map that make up a track, in the direction of travel; out: true when it leaves downtown; portal: the tunnel mouth; heights: track height at the start and the end of the part above ground, read from the scan. stations: the middle of the platform.",
+  "source": "Track lines and platforms: OpenStreetMap through Overture Maps 2026-12-16.0. Heights: federal laser scan, Lower Mainland 2016",
+  "tracks": {
+    "outbound": { "out": true, "pieces": [[[677, 157], [1112, -761]], [[1112, -761], [8797, -6758]]], "portal": [795, -529], "heights": [10.4, 11.7], "stops": ["Waterfront", "Burrard", "Granville", "Stadium–Chinatown", "Main Street–Science World"] },
+    "inbound": { "out": false, "pieces": [[[8802, -6751], [1146, -762]], [[1146, -762], [741, 111]]], "portal": [812, -534], "heights": [11.7, 10.4], "stops": ["Main Street–Science World", "Stadium–Chinatown", "Granville", "Burrard", "Waterfront"] }
+  },
+  "stations": {
+    "Waterfront": { "at": [620, 188] },
+    "Burrard": { "at": [113, 103] },
+    "Granville": { "at": [391, -160] },
+    "Stadium–Chinatown": { "at": [858.9, -586.9] },
+    "Main Street–Science World": { "at": [1499, -1275] }
+  }
+}

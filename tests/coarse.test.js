@@ -1,0 +1,21 @@
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js'; import { coarse } from '../src/city/coarse.js';
+
+const flat = ({ pos: P, idx }) => { let s = 0; for (let q = 0; q < idx.length; q += 3) { const [a, b, c] = [idx[q] * 3, idx[q + 1] * 3, idx[q + 2] * 3]; s += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[b + 2] - P[a + 2]) * (P[c] - P[a])) / 2; } return s; };
+
+test('the light ground for far away covers the land once: no kerb spreads over a street, no meadow closes over a road', async () => {
+  const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base)));
+  let got; const send = globalThis.postMessage, get = globalThis.fetch; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: raw('terrain.bin'), extent: man.extent, sea: man.seaLevel } } });
+  let shown = 0, all = 0, most = 0, corners = 0;
+  for (const [x, y] of [[-1460, 2950], [-1500, 2500], [-300, -900], [300, 300], [900, -300]]) {      // steep woods with a road through them, the causeway, bridges, downtown
+    const [i, j] = [x - man.grid[0], y - man.grid[1]].map((v) => Math.floor(v / man.tile)); await globalThis.onmessage({ data: { id: `${i}_${j}`, near: true, body: true, url: new URL(`tiles/${i}_${j}.bin`, base).href } }); assert.ok(!got.error, got.error);
+    const full = flat({ ...got.ground, idx: got.ground.mid }), light = flat(got.light); shown += light; all += full; most = Math.max(most, light / full); corners += got.light.pos.length / 3 / (got.ground.pos.length / 3); assert.ok(!got.light.mat.some((m, k) => k % 4 === 0 && m === 12), 'a kerb is drawn');
+  }
+  globalThis.postMessage = send; globalThis.fetch = get; assert.ok(most < 1.03, `drawn ${most.toFixed(2)} times over`); assert.ok(shown > all * .97, `only ${(shown / all).toFixed(2)} of the land`); assert.ok(corners / 5 < .5, 'not light');
+});
+
+test('a narrow path keeps its width, and land on both sides of a road stays apart', () => {
+  const pos = [], nor = [], mat = [], idx = [], strip = (z0, z1, m, n) => { const b = pos.length / 3; for (let i = 0; i <= n; i++) for (const z of [z0, z1]) { pos.push(i * 100 / n, 0, z); nor.push(0, 127, 0, 0); mat.push(m, 0, 0, 0); } for (let i = 0; i < n; i++) idx.push(b + i * 2, b + i * 2 + 1, b + i * 2 + 2, b + i * 2 + 2, b + i * 2 + 1, b + i * 2 + 3); };
+  strip(0, 10, 9, 50); strip(10, 12, 3, 50); strip(12, 22, 9, 50); const g = { pos: new Float32Array(pos), nor: new Int8Array(nor), mat: new Uint8Array(mat), idx: new Uint32Array(idx) }, o = coarse(g);
+  assert.ok(o.idx.length < g.idx.length * .4); const path = { pos: o.pos, idx: [...o.idx].filter((v, k, a) => o.mat[a[k - k % 3] * 4] === 3) }; assert.ok(Math.abs(flat(path) - 200) < 12, `${flat(path)} m² of path`); assert.ok(Math.abs(flat(o) - 2200) < 60);
+});

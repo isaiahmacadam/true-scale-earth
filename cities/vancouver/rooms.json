@@ -1,0 +1,6 @@
+{
+  "note": "Rooms you can walk into, see docs/ROOMS.md. at is the middle of the shop front, in city metres, as the game places it. deep and high are the room's own measures and a design, not the real ones.",
+  "rooms": [
+    { "file": "wrong-name-coffee", "sign": "Rong Naym Coffee", "where": "498 Robson Street", "no": 498, "at": [233.8, -522.9], "deep": 9, "high": 3.9 }
+  ]
+}

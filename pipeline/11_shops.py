@@ -1,0 +1,105 @@
+"""Give every shop in cities/<city>/shops.json (one entry per name, with its places: street, number, x, y and, where it differs, the
+text on the sign) its piece of wall, and write one small file per map tile, shops/<tile>.bin, which loads with its tile. shops.bin only
+lists the tiles that have one, so more streets cost nothing at the start. Runs on the finished city files, so no tile is packed again. A shop belongs to the walls of its parcel that face its street. Shops of one parcel stand in the order of their
+house numbers and share the wall by what their kind of business usually needs."""
+import collections, itertools, math, shutil
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+from open_data import city_layer
+from tiles import *
+
+# must match TYPES in src/city/shopfronts.js; metres of wall a business usually takes, and the most it takes
+TYPES = dict(cafe=(7, 14), food=(8, 16), quick=(5.5, 11), bar=(8, 18), sweets=(5.5, 11), fashion=(9, 24), shoes=(8, 18), beauty=(6.5, 13), salon=(5, 9), optical=(6, 11), jewel=(5.5, 10), grocery=(12, 28), conv=(6, 11),
+             pharmacy=(12, 30), liquor=(9, 18), smoke=(5, 9), phone=(6.5, 13), bank=(10, 20), home=(10, 22), sport=(9, 20), books=(8, 20), gifts=(6, 12), flowers=(5, 9), clinic=(6, 11), gym=(8, 18), club=(9, 20), service=(5, 9),
+             office=(7, 14), car=(7, 12), gallery=(6, 11), vacant=(6, 14))
+KINDS = list(TYPES); LEAST = 2.6
+
+
+def left(w, u, used):
+    """What the pieces of wall in `used` leave of the wall w from u[0] to u[1]. Two buildings on one lot can have a wall in the same place."""
+    free = [list(u)]
+    for a, b in used:
+        if abs(np.dot(a - w["a"], w["n"])) > 1.2 or abs(np.dot(b - w["a"], w["n"])) > 1.2: continue
+        f, t = sorted(float(np.dot(q - w["a"], w["d"])) for q in (a, b)); free = [p for x, y in free for p in ([[x, min(y, f)], [max(x, t), y]] if f < y and t > x else [[x, y]])]
+    return [p for p in free if p[1] - p[0] >= LEAST]
+
+
+def main():
+    data = [dict(street=p[0], no=p[1], at=p[2:4], type=e["kind"], name="" if e["kind"] == "vacant" else p[4] if len(p) > 4 else e["name"], line=e.get("line")) for e in json.loads((ROOT / "cities" / CITY / "shops.json").read_text()) for p in e["at"]]; ways = collections.defaultdict(list)
+    for s in streets(): ways[s["name"]].append(s)
+    ways = {n: ([LineString(s["line"]) for s in l if len(s["line"]) > 1], max(s["w"] for s in l)) for n, l in ways.items() if n}; ways = {n: v for n, v in ways.items() if v[0]}
+    parcels = [r["g"] for r in city_layer("parcels")]; ptree = STRtree(parcels); T, _ = None, None
+    B = buildings(); solid, walls = [], []
+    for b in B:
+        for rings, z0, z1 in b["parts"]:
+            if z0 >= b["front"] + 1.5: continue
+            solid.append(Polygon(rings[0]).buffer(0)); r = rings[0]; n = len(r)
+            for i in range(n):
+                a, c = r[i], r[(i + 1) % n]; L = math.hypot(*(c - a))
+                if L > .8: walls.append(dict(a=a, d=(c - a) / L, L=L, n=np.array([(c - a)[1], -(c - a)[0]]) / L, z1=z1, b=b))
+    btree = STRtree(solid); wtree = STRtree([LineString([w["a"], w["a"] + w["d"] * w["L"]]) for w in walls])
+    # shops on one parcel share its walls, wherever inside it the survey put their points
+    lots, plots = collections.defaultdict(list), {}
+    for s in data:
+        p = Point(s["at"]); hit = ptree.query(p, "within"); key = int(hit[0]) if len(hit) else tuple(s["at"]); plots[key] = parcels[key] if len(hit) else p.buffer(9); lots[(s["street"], key)].append(s)
+    # house numbers grow in one direction along a street
+    grow = {}
+    for name in {k[0] for k in lots}:
+        k = [s for q, l in lots.items() if q[0] == name for s in l]; g = np.linalg.lstsq(np.array([[*s["at"], 1] for s in k]), np.array([s["no"] for s in k], float), rcond=None)[0][:2]; grow[name] = g / (np.hypot(*g) or 1)
+    out, lost, rest, taken = [], [], [], []
+
+    def runs(plot, at, name, far):
+        """The free pieces of wall of a parcel that look at a street, first number first."""
+        near, wide = min(ways[name][0], key=lambda l: l.distance(Point(at))), ways[name][1]; line = shapely.union_all(ways[name][0]); d = near.project(Point(at)); t = np.diff(shapely.get_coordinates([near.interpolate(max(0, d - 4)), near.interpolate(min(near.length, d + 4))]), axis=0)[0]; t = t / (np.hypot(*t) or 1)
+        # the strip in front of the parcel: outlines of buildings and parcels come from different maps and can be a few metres apart
+        s_ = (shapely.get_coordinates(plot) - at) @ t; off = np.array([-t[1], t[0]]) * 60; e0, e1 = at + t * s_.min(), at + t * s_.max(); lot = plot.buffer(6).intersection(Polygon([e0 - off, e1 - off, e1 + off, e0 + off])); got = []
+        for i in wtree.query(lot, "intersects"):
+            w = walls[i]; cut = wtree.geometries[i].intersection(lot)
+            if cut.is_empty or cut.geom_type != "LineString" or cut.length < 1.2: continue
+            u = sorted(float(np.dot(np.array(c) - w["a"], w["d"])) for c in (cut.coords[0], cut.coords[-1])); u = [0 if u[0] < 1.2 else u[0], w["L"] if u[1] > w["L"] - 1.2 else u[1]]; m = w["a"] + w["d"] * sum(u) / 2; q = shapely.get_coordinates(line.interpolate(line.project(Point(m))))[0]; to = q - m; D = math.hypot(*to)
+            if D > far or D < 3 or np.dot(to / D, w["n"]) < .8: continue
+            sight = LineString([m + w["n"] * .4, m + w["n"] * max(1., D - wide / 2 - 1)])
+            if any(solid[k].intersection(sight).length > 2.5 for k in btree.query(sight, "intersects")): continue
+            if w["z1"] - w["b"]["front"] > 3: got += [[w, v, i, float(np.dot(w["a"] + w["d"] * sum(v) / 2, grow.get(name, t))), (w["a"] + w["d"] * v[0], w["a"] + w["d"] * v[1])] for v in left(w, u, taken + [r[4] for r in got])]
+        return sorted(got, key=lambda r: r[3])
+
+    def stand(shops, got, name):
+        """Shops go to the walls in order, each wall taking its share of them, and split it by what they need. Gives back who found no place."""
+        shops, back = sorted(shops, key=lambda s: s["no"]), []; line, wide = shapely.union_all(ways[name][0]), ways[name][1]
+        def leave(l): k = next((k for k in range(len(l) - 1, -1, -1) if l[k]["type"] == "vacant"), -1); back.append(l.pop(k))      # an empty shop is missed least
+        while shops and len(shops) > sum(int((r[1][1] - r[1][0]) / LEAST) for r in got): leave(shops)
+        if not shops: return back
+        need = [TYPES[s["type"]][0] for s in shops]; total = sum(need); acc = 0; share = collections.defaultdict(list); ends = np.cumsum([r[1][1] - r[1][0] for r in got])
+        for s, v in zip(shops, need): at = (acc + v / 2) / total * ends[-1]; acc += v; share[int(np.searchsorted(ends, at))].append(s)
+        for k in range(len(got)):                                         # what is too much for one wall goes on to the next, then back
+            while len(share[k]) * LEAST > got[k][1][1] - got[k][1][0]:
+                room = [j for j in range(len(got)) if (len(share[j]) + 1) * LEAST <= got[j][1][1] - got[j][1][0]]; j = min(room, key=lambda j: abs(j - k)); share[j].insert(0 if j > k else len(share[j]), share[k].pop(-1 if j > k else 0))
+        for k, l in share.items():
+            if not l: continue
+            w, u = got[k][:2]; L = u[1] - u[0]; forward = np.dot(w["d"], grow.get(name, w["d"])) > 0; l = l if forward else l[::-1]; v = np.array([TYPES[s["type"]][0] for s in l], float); v = LEAST + v * (L - LEAST * len(l)) / v.sum(); most = np.array([TYPES[s["type"]][1] for s in l], float); v = np.minimum(v, most); gap = (L - v.sum()) / len(l); at = u[0]
+            for s, width in zip(l, v):
+                a, b = at + gap / 2, at + gap / 2 + width; at = b + gap / 2; A_, B_ = w["a"] + w["d"] * a, w["a"] + w["d"] * b; taken.append((A_, B_)); m = (A_ + B_) / 2; q = shapely.get_coordinates(line.interpolate(line.project(Point(m))))[0]
+                out.append(dict(s, p=[*A_, *B_], walk=max(0, math.hypot(*(q - m)) - wide / 2), tile=w["b"]["tile"], n=w["b"]["n"]))
+        return back
+
+    for (name, key), shops in lots.items():
+        if name not in ways: lost += shops; continue
+        at = np.mean([s["at"] for s in shops], axis=0); got = runs(plots[key], at, name, 34) or runs(plots[key], at, name, 75); rest.append((key, name, at, stand(shops, got, name)))
+    # who found no place stands round the corner, where the side wall looks at the other street, or next door, where the survey put a whole row on one parcel
+    for key, name, at, shops in rest:
+        near = sorted((min(l.distance(plots[key]) for l in v[0]), n) for n, v in ways.items() if n != name)[:2] if shops else []
+        for d, n in near:
+            if shops and d < 25: shops = stand(shops, runs(plots[key], at, n, 34), n)
+        if shops and plots[key].area < 3000: shops = stand(shops, runs(plots[key].buffer(20), at, name, 26), name)
+        lost += shops
+    order, ids, size = sorted(out, key=lambda s: (s["tile"], s["no"])), [], 0; shutil.rmtree(OUT / "shops", ignore_errors=True); (OUT / "shops").mkdir()
+    for (i, j), l in itertools.groupby(order, key=lambda s: s["tile"]):
+        l, names = list(l), {}; text = lambda t: names.setdefault(t or "", len(names)); ids.append(f"{i}_{j}")
+        rec = [[KINDS.index(s["type"]), text(s["name"]), text(s["line"]), min(255, round(s["walk"] * 10)), s["no"], i, j, s["n"]] for s in l]
+        size += write(f"shops/{i}_{j}.bin", dict(wall=np.round(np.array([s["p"] for s in l]) * 100).astype(np.int32).reshape(-1), rec=np.array(rec, np.int16).reshape(-1)), dict(names=list(names), step=.01))
+    size += write("shops.bin", {}, dict(types=KINDS, tiles=ids)); by = lambda l: dict(collections.Counter(s["street"] for s in l)); print(len(order), "shop fronts", by(order), "without a wall", by(lost), size >> 10, "KB in", len(ids), "tiles")
+    print("  no wall for", [(s["no"], s["street"], s["type"]) for s in lost]); return order
+
+
+if __name__ == "__main__": main()

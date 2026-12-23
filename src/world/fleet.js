@@ -1,0 +1,78 @@
+// Moored and anchored boats near the viewer. Places, lengths and beams come from the laser scan (pipeline/14_marinas.py). All of them
+// are always there, further off with fewer parts, so that nothing appears as you come closer. Every boat close by floats for itself: it rides on the water you see, wakes included, rolls at the pace of its size, and has only as
+// much room as its ropes give it. Boats at anchor swing slowly.
+import { Color } from 'three';
+import { kitMaterial } from './kit.js';
+import { Pool } from './scatter.js';
+import { without } from './small.js';
+import { slim } from './slim.js';
+import { BOATS, HULLS } from './boats.js';
+
+const ALIVE = 260, SHADE = 80, TAU = Math.PI * 2, SAIL = 1, AIR = {};                        // m: up to here boats move, and cast shadows
+// from how far away, in metres, a boat is drawn with fewer parts, and without those that would be smaller than a pixel
+const SIMPLE = 110, PLAIN_FROM = 600, FAR = 1500;
+const PLAIN = [8, 9, 18].map((long, group) => BOATS.reduce((best, b, k) => (b[3] === group && (best < 0 || Math.abs(b[1] - long) < Math.abs(BOATS[best][1] - long)) ? k : best), -1));        // far off, one model of each group is enough
+const share = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
+
+// points stored as steps from one to the next, see packed() in pipeline/14_marinas.py: [x, y, x, y ...] in 1/50 m
+export function points(b) { const n = b.length / 6, out = new Int32Array(n * 2); for (let k = 0; k < 2; k++) for (let i = 0, v = 0; i < n; i++) { const q = k * n + i, d = b[q] | b[q + 2 * n] << 8 | b[q + 4 * n] << 16; out[i * 2 + k] = v += (d >>> 1) ^ -(d & 1); } return out; }
+// marinas.bin as the game uses it: boats as [east, north, bow, length, beam, group] and who lies at anchor
+export function readBoats(d) {
+  const n = d.ba.length, at = points(d.bxy), boats = new Array(n * 6), loose = new Uint8Array(n); for (let i = 0; i < n; i++) { boats[i * 6] = at[i * 2] / 50; boats[i * 6 + 1] = at[i * 2 + 1] / 50; boats[i * 6 + 2] = d.ba[i] / 256 * TAU; boats[i * 6 + 3] = d.bs[i * 2] / 10; boats[i * 6 + 4] = d.bs[i * 2 + 1] / 10; boats[i * 6 + 5] = d.bk[i] & 3; loose[i] = d.bk[i] >> 2; } return { boats, loose };
+}
+// which model a boat gets: always the same one for the same boat
+export function modelOf(i, length, group) {
+  let sum = 0, best = 0, gap = 1e9; for (let k = 0; k < BOATS.length; k++) { const b = BOATS[k]; if (b[3] !== group) continue; if (length >= b[4] && length < b[5]) sum += b[6]; if (Math.abs(b[1] - length) < gap) { gap = Math.abs(b[1] - length); best = k; } } let at = share(i, 1) * sum;
+  for (let k = 0; k < BOATS.length; k++) { const b = BOATS[k]; if (b[3] === group && length >= b[4] && length < b[5] && (at -= b[6]) < 0) return k; } return best;
+}
+
+// How one boat moves, as [heave, its speed, pitch, its speed, roll, its speed]. bow, stern, left and right: how high the water stands
+// there. A boat is a weight on a soft spring: it follows long waves, and short ones only make it nod. The wind makes it `lively`,
+// 1 on a usual day, and holds it at an angle, `lean`.
+export function ride(s, o, dt, bow, stern, left, right, L, B, t, seed, lean = 0, lively = 1) {
+  const h = Math.min(.05, dt), up = 5.2 / Math.sqrt(1 + L * .12), nod = 5.6 / Math.sqrt(1 + L * .16), roll = TAU / (1.3 + B * .42), gust = Math.sin(t * roll * .97 + seed * 9) * (.35 + .65 * Math.sin(t * .13 + seed * 40) ** 2) * .011 * lively + lean;
+  s[o + 1] += ((bow + stern + left + right) / 4 - s[o]) * up * up * h; s[o + 1] *= Math.exp(-h * up * .9); s[o] += s[o + 1] * h;
+  s[o + 3] += ((bow - stern) / L * .9 - s[o + 2]) * nod * nod * h; s[o + 3] *= Math.exp(-h * nod * .7); s[o + 2] += s[o + 3] * h;
+  s[o + 5] += ((left - right) / B * .8 + gust - s[o + 4]) * roll * roll * h; s[o + 5] *= Math.exp(-h * roll * .3); s[o + 4] += s[o + 5] * h; if (s[o + 4] > .3) s[o + 4] = .3; else if (s[o + 4] < -.3) s[o + 4] = -.3;
+}
+// writes a place, a heading, bow up, right side down and three scales as a matrix
+export function stand(e, o, x, y, z, a, p, q, sx, sy, sz) {
+  const c = Math.cos(a), s = Math.sin(a), cp = Math.cos(p), sp = Math.sin(p), cq = Math.cos(q), sq = Math.sin(q), ux = -c * sp, uz = s * sp;       // up before the roll; the right side is (s, 0, c)
+  e[o] = c * cp * sx; e[o + 1] = sp * sx; e[o + 2] = -s * cp * sx; e[o + 4] = (ux * cq + s * sq) * sy; e[o + 5] = cp * cq * sy; e[o + 6] = (uz * cq + c * sq) * sy; e[o + 8] = (s * cq - ux * sq) * sz; e[o + 9] = -cp * sq * sz; e[o + 10] = (c * cq - uz * sq) * sz; e[o + 12] = x; e[o + 13] = z; e[o + 14] = -y;
+}
+
+export class Fleet {
+  constructor(scene, man) {
+    const b = this.b = man.boats || [], n = b.length / 6, count = BOATS.map(() => 0), mat = kitMaterial({ key: 'boat', slim: true }); this.loose = man.loose || new Uint8Array(n); this.z = man.seaLevel; this.at = [1e9, 0, 0]; this.reach = 1; this.t = 0; this.live = []; this.state = new Float32Array(n * 6);
+    this.model = Uint8Array.from({ length: n }, (_, i) => { const m = modelOf(i, b[i * 6 + 3], b[i * 6 + 5]); count[m]++; return m; }); this.paint = HULLS.map((h) => { const c = new Color(h); return [c.r, c.g, c.b, 1]; });
+    const pool = (geo, k, cast) => new Pool(scene, slim(geo), mat, Math.max(1, k), { cast, share: true }), low = BOATS.map(([make]) => make(true));
+    this.near = BOATS.map(([make], k) => pool(make(false), count[k], true)); this.mid = low.map((g, k) => pool(g, count[k], false));
+    this.far = [.7, 1.6].map((size) => PLAIN.map((k, group) => k < 0 ? null : pool(without(low[k], size), count.reduce((a, c, m) => a + (BOATS[m][3] === group ? c : 0), 0), false))); this.all = [...this.near, ...this.mid, ...this.far.flat()].filter(Boolean);
+  }
+  // sorts all boats by how far they are from the eye, nearest first, so that those that move are the first ones in every pool
+  update(x, y, up = 0) {
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < 15) return; this.at = [x, y, up]; this.fresh = true; for (const p of this.all) p.begin(); this.live.length = 0; const r = this.reach, b = this.b, near = [], rest = [];
+    for (let i = 0; i < b.length; i += 6) { const d = Math.hypot(b[i] - x, b[i + 1] - y, up - this.z); (d < ALIVE ? near : rest).push([d, i]); } near.sort((p, q) => p[0] - q[0]);
+    for (const list of [near, rest]) for (const [d, i] of list) {
+      const e = d / r, g = b[i + 5], own = this.model[i / 6], m = e < PLAIN_FROM ? own : PLAIN[g], pool = e < SIMPLE ? this.near[m] : e < PLAIN_FROM ? this.mid[m] : this.far[e < FAR ? 0 : 1][g], [, L, B] = BOATS[m], sx = b[i + 3] / L, sz = Math.min(1.35 * sx, Math.max(.7 * sx, b[i + 4] / B)), sy = Math.min(1.35, Math.sqrt(sx * sz)), slot = pool.n;
+      if (pool.put(b[i], b[i + 1], this.z, b[i + 2], sx, sy, sz, this.paint[Math.floor(share(i, 2) * this.paint.length)], 0, d < SHADE * r) && list === near) this.live.push({ i, pool, o: slot * 16, sx, sy, sz, c: Math.cos(b[i + 2]), s: Math.sin(b[i + 2]), far: d > 110, seed: share(i, 3) });
+    }
+    for (const p of this.all) { p.end(); p.moving = 0; } for (const l of this.live) l.pool.moving = Math.max(l.pool.moving, l.o + 16);
+  }
+  // what the wind does to a boat: masts catch far more of it than cabins. Looked up twice a second for each one.
+  blown(l, wind, x, y, a) {
+    const w = wind.at(x, y, 5, AIR), v = Math.hypot(w.x, w.y), side = v > 0 ? (w.x * Math.sin(a) - w.y * Math.cos(a)) / v : 0; l.lean = Math.max(-.06, Math.min(.06, side * v * v * (this.b[l.i + 5] === SAIL ? .0011 : .0003))); l.lively = Math.min(2.2, .35 + v * .16);
+  }
+  // every frame: wave(x, y) is how far the water stands above the still sea, wind the one of the city (see wind.js), if there is one
+  sway(dt, wave, wind = null) {
+    this.t += dt; this.turn = !this.turn; const { b, state: s, t, z } = this;
+    for (const l of this.live) {
+      if (l.far && !this.fresh && (l.i / 6 & 1) === +this.turn) continue; const { i, seed } = l, o = i, L = b[i + 3], B = b[i + 4], loose = this.loose[i / 6], step = l.far ? dt * 2 : dt; let x = b[i], y = b[i + 1], a = b[i + 2], c = l.c, n = l.s;
+      if (loose) { const w = .2 * Math.sin(t * TAU / (70 + 40 * seed) + seed * 50) + .05 * Math.sin(t * .21 + seed * 9), k = L / 2 + 2.5; a += w; x += c * k; y += n * k; c = Math.cos(a); n = Math.sin(a); x -= c * k; y -= n * k; }        // round its anchor
+      else { const u = .1 * Math.sin(t * .31 + seed * 60) + .05 * Math.sin(t * .77 + seed * 21), v = .06 * Math.sin(t * .43 + seed * 33); x += c * u - n * v; y += n * u + c * v; a += .008 * Math.sin(t * .37 + seed * 17); }      // as far as the ropes let it
+      if (wind && (l.lean === undefined || (t * 2 + seed | 0) !== ((t - step) * 2 + seed | 0))) this.blown(l, wind, x, y, a);
+      const p = L * .42, q = B * .45; ride(s, o, step, wave(x + c * p, y + n * p), wave(x - c * p, y - n * p), wave(x - n * q, y + c * q), wave(x + n * q, y - c * q), L, B, t, seed, l.lean, l.lively); stand(l.pool.m.instanceMatrix.array, l.o, x, y, z + s[o], a, s[o + 2], s[o + 4], l.sx, l.sy, l.sz);
+    }
+    this.fresh = false; for (const p of this.all) if (p.moving) { const m = p.m.instanceMatrix; if (!m.updateRanges.length) m.addUpdateRange(0, p.moving); m.needsUpdate = true; }       // a new list still on its way to the graphics card goes whole
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "_help": "Which animals live along the water of this city, read by src/life/sealife.js. months: how many there are in each month, January first, 1 is the usual number. Everything called a guess is one. Real counts exist only where a source is named. Sources were read on 2026-12-23.",
+  "seals": {
+    "often": 3, "resting": 3, "months": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1], "length": [1.35, 1.8],
+    "source": "Harbour seals live in False Creek, English Bay and Burrard Inlet all year and rest on rocks, log booms and docks: https://seavancouver.com/harbour-seals/. Length up to 1.68 to 1.89 m: https://vanaqua.org/explore/animals/harbour-seal",
+    "guess": "How many, and which rocks they lie on: the federal counts leave out Burrard Inlet (https://waves-vagues.dfo-mpo.gc.ca/library-bibliotheque/41309224.pdf). Any low boulder with water all round will do. Dives are shorter than real ones, so that you see them again."
+  },
+  "birds": [
+    { "kind": "mallard", "where": "calm", "flock": [2, 7], "months": [1, 1, 1, 0.9, 0.8, 0.7, 0.7, 0.8, 1, 1, 1, 1], "source": "Live in Stanley Park all year, along the seawall too: https://stanleyparkvan.com/stanley-park-van-wild-animals.html. 50 to 65 cm: https://allaboutbirds.org/guide/Mallard/id" },
+    { "kind": "goose", "where": "lawn", "flock": [3, 9], "months": [0.4, 0.4, 0.5, 0.6, 0.9, 1.4, 1, 0.6, 0.5, 0.5, 0.4, 0.4], "source": "Park Board counts February to September 2022, most in June, most at Stanley Park, English Bay and Vanier Park: https://parkboardmeetings.vancouver.ca/2023/20230508/CanadaGooseManagementTechnicalReport-Sept302022.pdf. 76 to 110 cm: https://allaboutbirds.org/guide/Canada_Goose/id", "guess": "October to January, and the size of a flock" },
+    { "kind": "goose", "where": "calm", "flock": [2, 6], "months": [0.5, 0.5, 0.6, 0.7, 0.9, 1, 0.9, 0.7, 0.6, 0.6, 0.5, 0.5], "source": "as above" },
+    { "kind": "goldeneye", "where": "shore", "flock": [4, 12], "months": [1.3, 1.3, 1.1, 0.5, 0, 0, 0, 0, 0, 0.4, 1, 1.3], "source": "Barrow's goldeneye winter along the Stanley Park seawall: https://stanleyparkecology.ca/wildlife-watch-spectacle-of-sea-ducks/ and the weekly counts September to April, https://open.canada.ca/data/en/dataset/45390554-ad83-47ef-9743-b2dca18b54ff. 43 to 48 cm: https://allaboutbirds.org/guide/Barrows_Goldeneye/id", "guess": "The share of each month and the size of a flock" },
+    { "kind": "scoter", "where": "shore", "flock": [5, 16], "months": [1.2, 1.2, 1.2, 0.8, 0.1, 0, 0, 0, 0.3, 0.8, 1.1, 1.2], "source": "Surf scoters winter there too, same pages. 48 to 60 cm: https://www.allaboutbirds.org/guide/Surf_Scoter/id", "guess": "The share of each month and the size of a flock" }
+  ],
+  "herons": {
+    "often": 2, "months": [0.7, 0.9, 1, 1, 1, 1, 1, 1, 0.8, 0.7, 0.7, 0.7],
+    "source": "The colony at 2099 Beach Avenue is busy from late January to August: https://vancouver.ca/parks-recreation-culture/herons.aspx. They fish along the shore nearby, in False Creek and at Vanier Park: https://princeofwhales.com/5-best-photo-spots-for-wildlife-near-granville-island/. 97 to 137 cm, wings 167 to 201 cm: https://www.allaboutbirds.org/guide/Great_Blue_Heron/id", "guess": "How many outside the nesting season"
+  },
+  "orcas": {
+    "chance": 0.02, "group": [["mother", 6.6], ["bull", 7.8], ["young", 5.2], ["young", 4.4], ["calf", 2.9]],
+    "route": [[-3900, 560], [-3200, 600], [-2450, 640], [-2130, 620], [-2380, 960], [-2860, 1360], [-3000, 1800], [-2940, 2200], [-2800, 2650], [-2640, 2950], [-2330, 3260], [-1900, 3560], [-1500, 3600], [-1050, 3340], [-650, 3060], [-250, 2830], [300, 2560], [900, 2150], [1500, 1600]],
+    "watch": { "at": [-2578, 2050], "look": [-2960, 2020], "hour": 14, "place": "Third Beach" },
+    "source": "Bigg's killer whales, three to six at a time, a mother with her young: from English Bay and Howe Sound below the Lions Gate Bridge into the harbour, in every season (April, May and June 2025 and 2026, https://stanleyparkecology.ca/2026/05/29/meet-the-whales/; December 2026, https://www.castanet.net/news/BC/641310/Cool-to-see-the-backlit-blows-Orcas-make-epic-appearances-in-Vancouver). Length up to 9.0 m for males and 7.7 m for females, calves 2.2 to 2.6 m at birth, back fin up to 1.8 m and 0.9 m: https://www.canada.ca/en/environment-climate-change/services/species-risk-public-registry/recovery-strategies/killer-whales/chapter-1.html",
+    "guess": "The line they swim, how long they stay down, and the chance: once in about 50 times ten minutes by the bay"
+  }
+}

@@ -1,0 +1,60 @@
+/* Phones and tablets: two thumbs, a low screen. Left, the stick appears where the thumb lands. Right, only what a ride needs.
+   Everything else waits behind the menu button and the vehicle button. */
+.turned :is(#view, #ui, #intro) { inset: auto; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: translateX(var(--h)) rotate(90deg); }
+.turned .panel, .turned .panel * { touch-action: none; }
+.touch, .menu, .more, .thumbs, .shut { display: none; } body:not(.turned) .level { display: none; }
+@keyframes appear { from { opacity: 0; } }
+.is-touch {
+  --out: 14px;                                          /* how far the thumb buttons stay from the corner */
+  -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; -webkit-user-select: none; user-select: none;
+  .ways, .speed .btns { display: none; }
+  .mini { left: max(14px, var(--sl)); top: max(12px, var(--st)); bottom: auto; } .mini canvas { width: 72px; height: 72px; }
+  .where { left: calc(max(14px, var(--sl)) + 84px); top: max(14px, var(--st)); max-width: min(250px, calc(var(--w) * .3)); } .where b { font-size: 15px; } .where span { font-size: 12.5px; }
+  .where.old { opacity: 0; }
+  .menu { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--glass); pointer-events: auto; } .menu svg { width: 24px; height: 24px; }
+  .noise { right: calc(max(14px, var(--sr)) + 56px); top: max(12px, var(--st)); display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; background: var(--glass); pointer-events: auto; } .noise svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } .noise.mute { color: #ffb09c; }
+  /* where the left thumb goes. It may land anywhere on the left, and the stick then takes over from there */
+  .pad { left: max(24px, var(--sl)); bottom: max(calc(var(--out) + 6px), var(--sb)); width: 96px; height: 96px; transition: opacity .3s; } .pad svg { width: 100%; height: 100%; fill: none; stroke: rgba(244, 247, 246, .8); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .5)); } .pad circle { stroke-opacity: .5; fill: rgba(12, 24, 31, .25); } .pad .slow { stroke-dasharray: 3 7; fill: none; } .pad .nub { fill: rgba(244, 247, 246, .55); stroke: none; } .pad.off, .busy .pad, #ui:has(.card:not(.off), .paused, .note:not(.off)) .pad { opacity: 0; }
+  .tools { right: max(14px, var(--sr)); top: max(12px, var(--st)); display: grid; grid-template-columns: repeat(4, 84px); justify-content: end; gap: 8px; } .tools button:not(.menu) { display: none; } .menu { grid-column: 4; justify-self: end; }
+  .tools.open button:not(.menu) { display: grid; width: 84px; height: 72px; background: var(--panel); gap: 2px; align-content: center; } .tools button span { font-size: 13px; font-weight: 600; text-shadow: none; }
+  .touch { display: block; right: max(var(--out), var(--sr)); bottom: max(var(--out), var(--sb)); width: 156px; height: 148px; }
+  .touch button { position: absolute; pointer-events: auto; border-radius: 50%; background: var(--glass); border: 1px solid var(--line); font-size: 14px; font-weight: 650; line-height: 1.1; padding: 0; touch-action: none; }
+  .touch .big { right: 0; bottom: 0; width: 82px; height: 82px; font-size: 16px; } .touch .mid { right: 92px; bottom: 0; width: 62px; height: 62px; } .touch .kind { right: 0; bottom: 94px; width: 50px; height: 50px; } .touch .kind svg { width: 28px; height: 28px; margin: auto; display: block; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+  /* the throttle: red is too little to stay in the air, green the cruise */
+  .lever { position: absolute; right: 0; bottom: 0; width: 58px; height: min(196px, calc(var(--h) - var(--st) - var(--sb) - 92px)); border-radius: 18px; background: linear-gradient(0deg, rgba(226, 85, 58, .55) calc(14px + 14%), rgba(12, 24, 31, .62) 0); border: 1px solid var(--line); pointer-events: auto; touch-action: none; }
+  .lever::before { content: ''; position: absolute; left: 8px; right: 8px; top: calc(50% - 1px); height: 2px; background: var(--go); } .speed .gas { display: none; }
+  .lever i { position: absolute; left: 5px; right: 5px; height: 28px; bottom: calc(min(1, var(--g, 0)) * (100% - 28px)); border-radius: 12px; background: #f4f7f6; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); } .lever i::after { content: ''; position: absolute; left: 12px; right: 12px; top: 13px; height: 2px; background: #10202a; }
+  .flying .touch .boost { right: 72px; width: 72px; height: 72px; font-size: 15px; } .flying .touch .mid { right: 141px; bottom: 80px; } .flying .touch .kind { right: 83px; bottom: 86px; } .flying .more.open { right: calc(max(var(--out), var(--sr)) + 142px); } #ui:has(.more.open) .card { opacity: 0; }
+  /* inside the inner ring is slow, outside is fast; on foot a word says which */
+  .stick.rim { border-color: var(--go); } .stick u { position: absolute; inset: 26px; border-radius: 50%; border: 1.5px dashed rgba(244, 247, 246, .4); } .stick::after { content: attr(data-gait); position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); text-align: center; font-size: 14px; font-weight: 650; }
+  .afoot .touch .boost, .afoot .more [data-b=mode] { display: none; } .afoot .touch .mid { right: 0; width: 82px; height: 82px; font-size: 16px; }
+  .touch button:active, .touch :is(.boost, .mid).held { background: var(--go); color: #0c1f0a; }
+  .more.open { display: flex; right: calc(max(var(--out), var(--sr)) + 60px); bottom: calc(max(var(--out), var(--sb)) + 84px); gap: 8px; padding: 6px; border-radius: 16px; background: var(--panel); box-shadow: 0 8px 30px rgba(0, 0, 0, .35); }
+  .more button { pointer-events: auto; width: 54px; height: 54px; border-radius: 12px; font-size: 11.5px; font-weight: 600; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; color: var(--ink); text-shadow: none; background: rgba(244, 247, 246, .08); } .more svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .more .night { display: none; } .dark .more .night { display: grid; }
+  .touch.away, #ui:has(.paused) :is(.touch, .more) { opacity: 0; } .touch.away *, #ui:has(.paused) :is(.touch, .more) * { pointer-events: none; }
+  /* what is not used steps back */
+  .calm :is(.touch, .tools, .mini, .pad, .noise:not(.mute)) { opacity: .5; }
+  /* the handlebar already shows the speed; only the plane needs numbers on the screen */
+  .speed { display: none; } .flying .speed { display: flex; align-items: baseline; gap: 14px; right: auto; left: 50%; bottom: max(12px, var(--sb)); transform: translateX(-50%); } .speed b { font-size: 34px; min-width: 0; } .speed span { font-size: 15px; margin-left: -9px; } .speed .alt { font-size: 22px; }
+  .hint { top: calc(max(12px, var(--st)) + 60px); font-size: 15px; max-width: calc(var(--w) * .46); } .flying .hint { left: calc(max(22px, var(--sl)) + 250px); transform: none; max-width: min(240px, calc(var(--w) - 348px - max(22px, var(--sl)))); } .pilot { top: max(14px, var(--st)); }
+  .note { left: 42%; bottom: max(12px, var(--sb)); width: min(330px, calc(var(--w) * .42)); padding: 12px 16px; } .note b { font-size: 16px; } .note p { font-size: 14px; }
+  .card { top: calc(max(12px, var(--st)) + 124px); transform: none; font-size: 13px; padding: 10px 12px; max-width: 260px; } .card b { font-weight: 650; }
+  .paused { bottom: max(14px, var(--sb)); max-width: calc(var(--w) * .56); } .paused button { min-height: 44px; padding: 0 18px; }
+  /* sheets use the full height, with a way out that is always in the same corner */
+  .panel { top: max(10px, var(--st)); right: max(10px, var(--sr)); bottom: max(10px, var(--sb)); max-height: none; width: min(380px, calc(var(--w) - 40px)); padding: 0 18px 18px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } .panel h2 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 14px 52px 12px 0; background: var(--panel); }
+  .shut { display: grid; place-items: center; position: sticky; float: right; top: 6px; z-index: 2; width: 44px; height: 44px; margin: 6px -8px -50px 0; font-size: 20px; border-radius: 12px; background: #1b3340; }
+  .busy :is(.touch, .tools, .more, .noise) { opacity: 0; } #ui.title .noise, .busy .noise, .busy :is(.touch, .tools, .more) * { pointer-events: none !important; }
+  .seg button { min-height: 44px; } .row { min-height: 44px; margin-top: 6px; } .row input[type=checkbox] { width: 26px; height: 26px; } input[type=range] { height: 44px; } .panel h3 { margin: 12px 0 6px; }
+  .map .races select { min-height: 44px; font-size: 16px; max-width: 200px; } .map .line { min-height: 44px; margin: 0; } .map .bar { padding: 8px 14px; } .map .races { margin-top: 4px; }
+  .thumbs.on { display: block; position: absolute; inset: 0; pointer-events: none; animation: appear .5s .7s both; } :is(.busy, .title, .leaving, .flying, .quiet) .thumbs.on, .tools.open ~ .thumbs, .more.open ~ .thumbs, .map ~ .thumbs, #ui:has(.map, .paused) .thumbs { visibility: hidden; } .thumbs div { position: absolute; bottom: 12%; width: 190px; text-align: center; font-size: 14px; font-weight: 600; text-shadow: 0 1px 8px rgba(0, 0, 0, .7); transition: opacity .5s; } .thumbs div:first-child { left: max(24px, var(--sl)); bottom: calc(max(calc(var(--out) + 6px), var(--sb)) + 108px); width: 170px; text-align: left; } .thumbs div:last-child { right: calc(max(var(--out), var(--sr)) + 58px); bottom: calc(max(var(--out), var(--sb)) + 92px); } .thumbs .done { opacity: 0; } .thumbs svg { display: block; margin: 0 auto -14px; width: 84px; height: 84px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 1px 5px rgba(0, 0, 0, .6)); }
+}
+/* a tablet has the room, and a window on it has a handle in the lower corner */
+@media (min-width: 600px) and (min-height: 600px) { .is-touch { --out: 34px; } }
+/* a controller in the hands: its buttons are named, and what is there for fingers alone steps aside until a finger comes back */
+.pb { display: none; } .is-pad .pb { display: revert; } .is-pad :is(.kb, .tc, .nb) { display: none !important; }
+.is-pad :is(.touch, .pad, .noise, .thumbs, .more, .stick) { opacity: 0; pointer-events: none; } .is-pad :is(.touch, .noise, .more) * { pointer-events: none !important; } .is-pad.is-touch .flying .speed .gas { display: block; }
+/* with a controller nothing sits on the right, so the longer list of buttons goes there, under the menu, and hints stay beside the small map */
+.is-pad.is-touch .card { left: auto; right: max(12px, var(--sr)); top: calc(max(12px, var(--st)) + 58px); max-width: none; white-space: nowrap; gap: 4px 10px; padding: 8px 12px; line-height: 1.3; } .is-pad.is-touch .card kbd { font-size: 12px; padding: 0 6px; } .is-pad.is-touch .flying .hint { left: calc(max(12px, var(--sl)) + 88px); max-width: min(240px, calc(var(--w) - 434px - max(12px, var(--sl)) - max(0px, var(--sr)))); font-size: 14px; }
+.is-pad .here { outline: 3px solid var(--go); outline-offset: 2px; } .bar kbd { font: 600 13px 'Figtree Variable', sans-serif; border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; } .is-pad :is(.panel, .bar) .here { outline-offset: 1px; }
+.is-pad .tools.open { display: grid; grid-template-columns: repeat(4, 84px); gap: 8px; } .is-pad .tools.open button:not(.menu) { display: grid; backdrop-filter: none; width: 84px; height: 72px; background: var(--panel); gap: 2px; align-content: center; } .is-pad .tools.open button .only { display: block; font-size: 13px; font-weight: 600; text-shadow: none; }
+.aim { position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; pointer-events: none; background: linear-gradient(#fff, #fff) 50% / 2px 100% no-repeat, linear-gradient(#fff, #fff) 50% / 100% 2px no-repeat; filter: drop-shadow(0 0 2px #000); }

@@ -1,0 +1,102 @@
+// Rides a fixed route through the finished build and measures what the graphics card has to draw, for a laptop and a phone.
+// usage: npm run build && npm run speed            counts triangles, draw calls and memory, limits are in tools/limits.json
+//        npm run speed -- --save before.json, and later --against before.json     prints a table of before and after for the pull request
+//        npm run build && npm run speed -- --fps    also times every frame, in a window, on your own graphics card
+// Counting gives the same numbers on every computer. Frame times don't, so compare your change with main on one computer.
+// It also plays for a moment in a small window that keeps changing, and fails if a single picture reaches the screen empty.
+// Needs Chrome or Chromium. If it isn't found, set CHROME to its path.
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, normalize } from 'node:path';
+import { builtProgram } from './program-size.mjs';
+
+const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), LIMIT = JSON.parse(readFileSync(join(root, 'tools/limits.json'))).speed, fps = process.argv.includes('--fps');
+const after = (flag) => { const i = process.argv.indexOf(flag); return i < 0 ? null : process.argv[i + 1]; }, SAVE = after('--save'), AGAINST = after('--against');
+const city = process.argv.slice(2).find((a, i, all) => !a.startsWith('-') && !/^--(save|against)$/.test(all[i - 1])) || 'vancouver', { route } = JSON.parse(readFileSync(join(root, `cities/${city}/city.json`)));
+const DEVICES = { laptop: { width: 1440, height: 900, quality: 'high', dpr: 2 }, phone: { width: 390, height: 844, quality: 'low', dpr: 3, mobile: true } };
+const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => f && existsSync(f));
+const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
+
+// a browser page that this script can talk to, over Chrome's own remote control
+async function page(address, { width, height, dpr, mobile = false, scale = fps ? dpr : .2 }) {
+  const profile = mkdtempSync(join(tmpdir(), 'speed-')), looks = fps ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
+  const chrome = spawn(CHROME, [...looks, ...(process.env.CI || process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
+  const socket = await new Promise((done, fail) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/[^/]+/); if (m) done(m[0].slice(5)); }); chrome.once('exit', () => fail(new Error(`Chrome did not start: ${s.slice(-300)}`))); });
+  const tab = (await (await fetch(`http://${socket}/json`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let n = 0; await new Promise((r) => { ws.onopen = r; });
+  ws.onmessage = ({ data }) => { const m = JSON.parse(data); wait.get(m.id)?.(m); wait.delete(m.id); };
+  const send = (method, params = {}) => new Promise((done, fail) => { wait.set(++n, (m) => m.error ? fail(new Error(m.error.message)) : done(m.result)); ws.send(JSON.stringify({ id: n, method, params })); });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); await send('Page.navigate', { url: address });
+  return {
+    send, async run(f, ...args) { const r = await send('Runtime.evaluate', { expression: `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
+    async close() { const gone = new Promise((r) => chrome.once('exit', r)); chrome.kill(); await gone; try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a leftover temporary folder does no harm */ } },
+  };
+}
+
+// --- these four run inside the page ---
+async function ready(quality) {
+  const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
+  game.city.update(game.rider.x, game.rider.y); while (game.city.busy || game.city.queue?.length) await rest();
+}
+// all shapes, once each, and here: the detailed ones come and go with the rider
+function shapes() {
+  let bytes = 0; const seen = new Set(); game.scene.traverse((o) => { for (const a of [...Object.values(o.geometry?.attributes || {}), o.geometry?.index, o.instanceMatrix]) { const d = a?.data || a; if (d && !seen.has(d)) { seen.add(d); bytes += d.count * (d.stride || d.itemSize) * (d.elementSize || d.array.BYTES_PER_ELEMENT); } } }); return bytes / 1e6;      // counted by size, for the array itself may live on the graphics card alone
+}
+async function look(x, y, turn, frames) {
+  const { rider, renderer, head, city } = game, gl = renderer.getContext(); game.travel(x, y); for (let i = 0; i < 1200 && (city.update(x, y), city.busy || city.queue?.length); i++) await new Promise((r) => setTimeout(r, 25)); await game.plants?.(); await game.fields?.(); if (game.parks) game.parks.rush = true; if (game.gardens) game.gardens.rush = true; rider.a += turn; head.reset(rider.a); game.step(.3); game.porches?.all(x, y, rider.z + 2); game.step(.016); game.draw(); const { calls, triangles } = renderer.info.render, ms = [], pixel = new Uint8Array(4);
+  for (let i = 0; i < frames; i++) { const t = performance.now(); game.step(.001); game.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); ms.push(performance.now() - t); }       // reading a pixel waits until the card is done
+  return { where: game.streets.where(rider.x, rider.y).filter(Boolean).join(' at '), calls, triangles, ms };
+}
+// Plays while the window, the level and the sharpness change, and looks at every picture just before it is shown. A canvas is
+// empty from the moment it gets a new size until something is drawn on it, which shows as a black flash.
+async function flashes(frames) {
+  await new Promise((r) => { const t = setInterval(() => { if (globalThis.game?.loaded) { clearInterval(t); r(); } }, 50); }); await game.loaded; const ui = document.getElementById('ui'), t0 = performance.now(); while (performance.now() - t0 < 40000 && (!game.city.ready(game.rider.x, game.rider.y, 200) || document.querySelector('.intro'))) await new Promise((r) => setTimeout(r, 100)); game.begin(); game.set('sound', false);
+  const c = game.renderer.domElement, gl = game.renderer.getContext(), p = new Uint8Array(4), box = document.documentElement.style, seen = { frames: 0, sizes: 0, empty: 0 }; let was = '', fresh = false;
+  const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'); Object.defineProperty(c, 'width', { get() { return size.get.call(this); }, set(v) { fresh = true; size.set.call(this, v); } });
+  return new Promise((done) => requestAnimationFrame(function eye() {
+    requestAnimationFrame(eye); if (++seen.frames % 6 === 0) game.set('quality', ['low', 'ultra', 'phone', 'auto'][seen.frames / 6 % 4]);
+    if (fresh) { fresh = false; seen.sizes++; const old = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let any = 0; for (const x of [.1, .5, .9]) for (const y of [.2, .8]) { gl.readPixels(c.width * x, c.height * y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); any += p[0] + p[1] + p[2]; } gl.bindFramebuffer(gl.FRAMEBUFFER, old); if (!any) seen.empty++; }
+    if (seen.sizes >= 6 || seen.frames >= frames) done(seen);
+  }));
+}
+const heap = () => performance.memory.usedJSHeapSize / 1e6;
+// what the graphics card refused to compile: whatever is drawn with it is invisible, and the counts above don't show that
+const refused = () => game.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).map((p) => (p.diagnostics.vertexShader.log || p.diagnostics.fragmentShader.log || p.diagnostics.programLog).split('\n')[0]);
+// shapes in the full form with a material for the small one (see slim.js), or the other way round: the graphics card reads 0, and they come out black
+const unfed = () => {
+  const { renderer, scene } = game, found = new Set(); scene.traverse((o) => { if (o.geometry) for (const m of [o.material].flat()) { const p = renderer.properties.get(m).currentProgram; if (p) for (const k of Object.keys(p.getAttributes())) if (/^(kit|look|color|normal)/.test(k) && !o.geometry.attributes[k]) found.add(`${m.customProgramCacheKey?.().slice(0, 24) || m.type} without ${k}`); } }); return [...found];
+};
+// ---
+
+if (!CHROME) { console.error('Chrome was not found. Install it, or set CHROME to its path.'); process.exit(1); }
+if (!existsSync(join(dist, 'index.html'))) { console.error('Run "npm run build" first.'); process.exit(1); }
+const server = createServer((q, r) => { const f = normalize(join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname))), file = f.endsWith('/') ? `${f}index.html` : f; if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[file.split('.').at(-1)] || 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1');
+await new Promise((r) => server.once('listening', r)); let wrong = 0;
+
+async function measure(name) {
+  const device = DEVICES[name], tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, device);
+  try {
+    const all = []; let geometryMB = 0; await tab.run(ready, device.quality); for (const [i, [x, y]] of route.entries()) { console.error(`      ${name}: place ${i + 1} of ${route.length}`); for (let q = 0; q < 4; q++) all.push(await tab.run(look, x, y, q * Math.PI / 2, fps ? 12 : 0)); geometryMB = Math.max(geometryMB, await tab.run(shapes)); }
+    await tab.send('HeapProfiler.collectGarbage'); return { name, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
+  } finally { await tab.close(); }
+}
+async function steady() {
+  const tab = await page(`http://127.0.0.1:${server.address().port}/?city=${city}`, { width: 180, height: 120, scale: 4 });
+  try { const { frames, sizes, empty } = await tab.run(flashes, 200), ok = sizes >= 6 && !empty; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${empty} of ${frames} pictures reached the screen empty, while the size changed ${sizes} times`); } finally { await tab.close(); }
+}
+const results = [], numbers = {}; if (fps) for (const d of Object.keys(DEVICES)) results.push(await measure(d)); else results.push(...await Promise.all(Object.keys(DEVICES).map(measure)));      // one at a time when timing
+await steady(); server.close();
+for (const { name, geometryMB, programMB, all, broken, hungry } of results) {
+  if (hungry.length) wrong++; console.log(`${hungry.length ? 'WRONG' : 'ok   '} ${name}: ${hungry.length} kinds of shapes that don't fit their material${hungry.length ? `: ${hungry.join('; ').slice(0, 300)}` : ''}`);
+  if (broken.length) wrong++; console.log(`${broken.length ? 'WRONG' : 'ok   '} ${name}: ${broken.length} materials that the graphics card refuses${broken.length ? `: ${broken.join('; ').slice(0, 300)}` : ''}`);
+  const top = (k) => all.reduce((a, b) => b[k] > a[k] ? b : a), t = top('triangles'), c = top('calls');
+  for (const [what, value, limit, at] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB]]) {
+    const ok = value <= limit; if (!ok) wrong++; numbers[`${name}: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${+value.toFixed(2)} ${what}${at ? `, at most, at ${at}` : ''}, limit ${limit}`);
+  }
+  if (fps) { const ms = all.flatMap((a) => a.ms).sort((a, b) => a - b), p = (q) => ms[Math.floor(ms.length * q)]; console.log(`time  ${name}: ${(1000 / p(.5)).toFixed(0)} frames a second usually, ${(1000 / p(.95)).toFixed(0)} in the slowest places. Screen as on a ${name}, but on your own graphics card`); }
+}
+const { start, parts } = builtProgram(dist); numbers['program at the start, KB'] = +start.toFixed(1); numbers['program that loads later, KB'] = +parts.reduce((n, [, kb]) => n + kb, 0).toFixed(1);
+if (SAVE) { writeFileSync(SAVE, JSON.stringify(numbers, null, 2)); console.log(`Saved to ${SAVE}`); }
+if (AGAINST) { const was = JSON.parse(readFileSync(AGAINST)); console.log(['', '| At most | Before | After | Change |', '|---|---|---|---|', ...Object.entries(numbers).map(([k, v]) => `| ${k} | ${was[k] ?? ''} | ${v} | ${was[k] ? `${v > was[k] ? '+' : ''}${((v / was[k] - 1) * 100).toFixed(1)}%` : ''} |`)].join('\n')); }
+process.exitCode = wrong ? 1 : 0;

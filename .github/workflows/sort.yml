@@ -1,0 +1,36 @@
+# Looks at what people send, counts reviews and lets settled work in, so that nobody from the project has to. See docs/REVIEWS.md.
+# It always runs the version on main and never the code of a pull request. What people wrote is only read as data by tools/sort.mjs,
+# so nothing from an issue or a comment may ever be written into this file as ${{ }}.
+name: Sort
+on:
+  schedule:
+    - cron: '17 */3 * * *'
+  issues:
+    types: [opened, edited]
+  issue_comment:
+    types: [created, edited]
+  workflow_dispatch:
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  checks: read
+concurrency:
+  group: sort
+jobs:
+  sort:
+    # its own comments don't start it again
+    if: github.ref == 'refs/heads/main' && github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node tools/sort.mjs --go
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

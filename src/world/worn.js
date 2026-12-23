@@ -1,0 +1,79 @@
+// Streets that have seen better days: how closed shops look, tags on blind walls, and what lies on the sidewalk. Adds its words to
+// oldfront.js; docs/OLD-STREETS.md lists them. It shows a place as it is, with the belongings of people who live there. No person,
+// no drug use and no crime is part of it, and nothing here can be broken, taken or kicked over.
+// 3D made with: Claude Opus 5.6
+import { EXTRA, shopBays, doorAt, st } from './oldfront.js';
+import { rnd } from './front.js';
+
+const one = (list, ...id) => list[Math.floor(rnd(...id) * list.length)], all = (o, ...c) => c.map((q) => st(q, o));
+const STEEL = all({ r: .6, m: .25 }, '#8b8f90', '#7d8283', '#9a9a94', '#6f777b'), RIB = st('#5f6566', { r: .6, m: .3 }), GRILLE = st('#3a3f41', { r: .5, m: .5 }), WOOD = all({ r: .95 }, '#a08c69', '#8f7b5b', '#ab9a7a', '#847055', '#66757c', '#77746c'), WASH = st('#c9cbc4', { r: .8 });
+const POSTER = all({ r: .9 }, '#d9d3c4', '#c7b04a', '#b0503f', '#4b6f86', '#c5cfcb', '#7a5a86', '#d8a88a'), INK = all({ r: .7 }, '#17181a', '#1b2a52', '#d8dcdc', '#7a2130', '#28513b', '#b9bec0');
+
+// A tag: one line that loops along, thick and thin. It spells nothing.
+function tag(D, f, u, z, w, h, d, style, id) {
+  const n = 30, k = 2.5 + Math.floor(rnd(id, 31) * 3), p = rnd(id, 32) * 6, P = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = t * k * Math.PI * 2 + p; return [u + w * (t + Math.cos(a) * .09), z + h * (.5 + Math.sin(a) * (.3 + .2 * Math.sin(t * 9 + p)))]; });
+  for (let i = 0; i < n; i++) { const [a, b] = [P[i], P[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, q = h * (.035 + .03 * Math.abs(Math.sin(i * .7 + p))), x = -(b[1] - a[1]) / l * q, y = (b[0] - a[0]) / l * q; D.quad(f(a[0] - x, a[1] - y, d), f(b[0] - x, b[1] - y, d), f(b[0] + x, b[1] + y, d), f(a[0] + x, a[1] + y, d), style); }
+}
+
+// L.shut: one letter for each shop window, from left to right, then again from the start. o open, r shutter down, t the same with a
+// tag, h shutter halfway, g folding grille, w boarded up with old posters, p glass painted over.
+EXTRA.shut = (F, D, s, f, u0, u1, lo, z, top, L, id) => {
+  const { n, pw, b, sign } = shopBays(L, u0, u1, top), hi = sign - .06, d = .1;
+  for (let i = 0; i < n; i++) {
+    const how = L.shut[i % L.shut.length], a = u0 + i * b + pw, c = a + b - pw, q = Math.abs(id) * 16 + i; if (how === 'o') continue;
+    if (how === 'g') { if (D) { const h = hi - z, w = c - a, m = Math.max(4, Math.round(w / .27)), g = w / m, r = Math.max(3, Math.round(h / .46)), v = h / r; for (let x = 0; x < m; x++) for (let y = 0; y < r; y++) { const t = .012, p = a + x * g, e = z + y * v, up = (x + y) % 2; D.quad(f(p, e + (up ? v : 0) - t * 1.6, d - .02), f(p + g, e + (up ? 0 : v) - t * 1.6, d - .02), f(p + g, e + (up ? 0 : v) + t * 1.6, d - .02), f(p, e + (up ? v : 0) + t * 1.6, d - .02), GRILLE); } for (let x = 0; x <= m; x += 2) D.rect(f, Math.max(a, a + x * g - .015), z + .03, Math.min(c, a + x * g + .015), hi, d, GRILLE); D.block(f, a, hi - .1, c, hi, 0, d + .02, GRILLE); } continue; }
+    if (how === 'p') { F.rect(f, a, z + .5, c, sign - .8, D ? -.02 : d, WASH); continue; }
+    if (how === 'w') {
+      const m = Math.max(1, Math.round((c - a) / 1.22)), w = (c - a) / m; F.block(f, a, lo - .3, c, hi, 0, d, one(WOOD, q, 1)); if (!D) continue;
+      for (let k = 0; k < m; k++) { D.rect(f, a + k * w + .015, z + .03, a + (k + 1) * w - .015, z + 2.42, d + .05, one(WOOD, q, k, 2)); for (let j = 0; j < 3; j++) { const x = a + k * w + .08 + rnd(q, k, j, 3) * (w - .62), y = z + .75 + j * .5 + rnd(q, k, j, 4) * .2, e = .3 + rnd(q, k, j, 5) * .18; if (rnd(q, k, j, 6) < .75) D.rect(f, x, y, x + e, y + e * 1.35, d + .1 + j * .015, one(POSTER, q, k, j)); } }
+      if (rnd(q, 8) < .5) tag(D, f, a + .3, z + 1.2, (c - a) * .7, .9, d + .16, one(INK, q, 9), q); continue;
+    }
+    const from = how === 'h' ? z + 1.5 + rnd(q, 7) * .5 : lo - .3, skin = one(STEEL, q); F.block(f, a, from, c, hi, 0, d, skin); F.block(f, a, hi - .36, c, hi, d, d + .16, skin); if (!D) continue;
+    for (let y = Math.max(from, z) + .1; y < hi - .4; y += .3) D.rect(f, a, y, c, y + .03, d + .015, RIB); if (how === 'h') D.block(f, a, from - .05, c, from + .03, d - .06, d + .04, RIB);
+    if (how === 't') { tag(D, f, a + .25, z + .5, (c - a) * .75, 1.3, d + .05, one(INK, q, 10), q); if (rnd(q, 11) < .6) tag(D, f, a + (c - a) * .3, z + 1.7, (c - a) * .5, .7, d + .07, one(INK, q, 12), q + 7); }
+  }
+};
+
+// b.tags: large ones on a wall: [wall, along it, height above the street, width, height], ...
+EXTRA.tags = (F, D, f, i, b, id) => { b.tags.forEach(([w, u, z, l, h], k) => { if (w === i) tag(F, f, u, b.z[1] + z, l, h, .06, one(INK, id, k, 13), id * 7 + k); }); };
+
+// What lies there. Each thing is put together round its own middle: x along the wall, y away from it, z up.
+const BAG = all({ r: .3 }, '#1b1c1e', '#1b1c1e', '#24272a', '#c4c8c6', '#4f6d8c'), CLOTH = all({ r: 1 }, '#5b3f3a', '#3f4f63', '#75685a', '#7d3b3b', '#4d5a48', '#8a7f91', '#a08a62'), TARP = all({ r: .55 }, '#2f62a0', '#2f62a0', '#3c6b4a', '#c26a2c'), CARD = all({ r: .95 }, '#a9845a', '#b8946a', '#94704a'), CRATE = all({ r: .6 }, '#2f6aa0', '#a83c33', '#3d3f42', '#c9a13a'), WIRE = st('#9aa0a2', { r: .4, m: .6 }), TYRE = st('#1c1d1e', { r: .9 }), PAPER = all({ r: .9 }, '#d8d5cb', '#c9c2b0', '#b59b78', '#e3e2dc', '#a9b4b8'), SKIN = st('#cfcabd', { r: .95 });
+const boxy = (D, q, x0, y0, z0, x1, y1, z1, s) => { const P = (x, y, z) => q(x, y, z), k = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]; k.forEach(([a, b], i) => { const [c, e] = k[(i + 1) % 4]; D.quad(P(a, b, z0), P(c, e, z0), P(c, e, z1), P(a, b, z1), s); }); D.quad(P(x0, y0, z1), P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), s); };
+// a soft heap: rings that shrink towards the top, none of them even
+const heap = (D, q, rx, ry, h, s, id, rings = [[1, 0], [1.04, .35], [.72, .8], [0, 1]], x = 0, y = 0) => { const n = 8, R = rings.map(([r, t], j) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, e = r * (.82 + .36 * rnd(id, i, j)); return q(x + Math.cos(a) * rx * e, y + Math.sin(a) * ry * e, h * t * (j > 1 && r ? .85 + .3 * rnd(id, i, j, 1) : 1)); })); for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n; rings[j + 1][0] ? D.quad(R[j][i], R[j][k], R[j + 1][k], R[j + 1][i], s) : D.tri(R[j][i], R[j][k], R[j + 1][0], s); } };
+const wheel = (s, q, x, z, r, y = 0) => { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; s.rod(q(x + Math.cos(a) * r, y, z + Math.sin(a) * r), q(x + Math.cos(b) * r, y, z + Math.sin(b) * r), .018, TYRE, 4); } };
+const THINGS = {
+  bags(D, s, q, id) { const n = 1 + Math.floor(rnd(id, 1) * 3); for (let k = 0; k < n; k++) { const x = (k - n / 2) * .5, y = rnd(id, k, 2) * .25; heap(D, q, .27, .25, .42 + rnd(id, k, 3) * .14, one(BAG, id, k), id + k, [[.8, 0], [1.1, .35], [.7, .75], [.16, .92], [.3, 1.05], [0, 1.02]], x, y); } },
+  blanket(D, s, q, id) { heap(D, q, .85, .42, .24, one(CLOTH, id, 1), id); heap(D, q, .3, .24, .3, one(CLOTH, id, 2), id + 3, undefined, .75, .05); },
+  boxes(D, s, q, id) { const c = one(CARD, id), w = .5 + rnd(id, 1) * .2; boxy(D, q, -w, -.22, 0, 0, .22, .34, c); boxy(D, q, .06, -.2, 0, .5, .2, .26, one(CARD, id, 2)); D.quad(q(-.9, .3, .02), q(.2, .36, .02), q(.25, .95, .02), q(-.85, .9, .02), one(CARD, id, 3)); },
+  tarp(D, s, q, id) { heap(D, q, 1.05, .5, .75, one(TARP, id), id, [[1.05, 0], [.98, .3], [.7, .8], [.3, .97], [0, 1]]); heap(D, q, .25, .22, .4, one(BAG, id, 2), id + 5, undefined, 1.35, .05); },
+  crates(D, s, q, id) { for (let k = 0; k < 2 + (id & 1); k++) { const c = one(CRATE, id, k), x = k === 2 ? .15 : k * .37 - .2, z = k === 2 ? .29 : 0; boxy(D, q, x - .16, -.16, z, x + .16, .16, z + .28, c); boxy(D, q, x - .13, -.13, z + .1, x + .13, .13, z + .3, one(CLOTH, id, k)); } },
+  mattress(D, s, q, id) { const w = .95, t = .19, c = SKIN, P = (x, y, z) => q(x, y - .42 + (1.35 - z) * .22, z); boxy(D, P, -w, 0, .02, w, t, 1.35, c); for (const z of [.4, .75, 1.1]) D.quad(P(-w, t + .012, z), P(w, t + .012, z), P(w, t + .012, z + .03), P(-w, t + .012, z + .03), CARD[2]); },
+  suitcase(D, s, q, id) { const c = one(CLOTH, id); boxy(D, q, -.24, -.12, .05, .24, .12, .66, c); for (const x of [-.12, .12]) s.rod(q(x, -.1, .66), q(x, -.1, .95), .01, WIRE, 4); s.rod(q(-.12, -.1, .95), q(.12, -.1, .95), .014, TYRE, 4); heap(D, q, .24, .2, .36, one(BAG, id), id, undefined, .55, .02); },
+  chair(D, s, q, id) { const c = one(CRATE, id); boxy(D, q, -.22, -.2, .42, .22, .2, .45, c); boxy(D, q, -.22, -.24, .55, .22, -.2, .84, c); for (const x of [-.22, .22]) { s.rod(q(x, .2, 0), q(x, -.22, .84), .012, WIRE, 4); s.rod(q(x, -.24, 0), q(x, .18, .44), .012, WIRE, 4); } },
+  cart(D, s, q, id) {
+    const T = [[-.44, -.27], [.44, -.24], [.44, .24], [-.44, .27]], z0 = .42, z1 = .98, B = T.map(([x, y]) => [x * .86, y * .84]);
+    for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, m = i % 2 ? 4 : 7; for (const [p, z] of [[B, z0], [T, z1]]) s.rod(q(...p[i], z), q(...p[j], z), .011, WIRE, 4); for (let k = 0; k < m; k++) { const t = k / m, l = (p) => [p[i][0] + (p[j][0] - p[i][0]) * t, p[i][1] + (p[j][1] - p[i][1]) * t]; s.rod(q(...l(B), z0), q(...l(T), z1), .005, WIRE, 3); } }
+    for (const z of [.6, .79]) for (let i = 0; i < 4; i++) { const j = (i + 1) % 4, t = (z - z0) / (z1 - z0), l = (k) => [B[k][0] + (T[k][0] - B[k][0]) * t, B[k][1] + (T[k][1] - B[k][1]) * t]; s.rod(q(...l(i), z), q(...l(j), z), .005, WIRE, 3); }
+    s.rod(q(-.52, -.25, 1.04), q(-.52, .25, 1.04), .016, CRATE[1], 6); for (const y of [-.22, .22]) { s.rod(q(-.52, y, 1.04), q(-.4, y, .42), .012, WIRE, 4); s.rod(q(-.4, y, .2), q(.42, y, .16), .012, WIRE, 4); s.rod(q(-.38, y, .42), q(-.38, y, .1), .012, WIRE, 4); for (const x of [-.38, .4]) boxy(D, q, x - .055, y - .015, 0, x + .055, y + .015, .11, TYRE); }
+    const up = (x, y, z) => q(x, y, z + .45); heap(D, up, .36, .2, .5, one(BAG, id, 4), id); heap(D, up, .26, .19, .82, one(id & 1 ? TARP : CLOTH, id, 5), id + 2, undefined, .08, 0);
+  },
+  bike(D, s, q, id) { const c = one(CRATE, id), p = (x, z) => q(x, -.3 + z * .12, z); for (const x of [-.5, .5]) wheel(s, (a, b, z) => p(a, z), x, .34, .33); for (const [a, b] of [[[-.5, .34], [-.12, .3]], [[-.12, .3], [-.22, .8]], [[-.2, .72], [.33, .74]], [[-.12, .3], [.36, .64]], [[-.5, .34], [-.2, .72]], [[.5, .34], [.32, .92]]]) s.rod(p(...a), p(...b), .017, c, 5); s.rod(p(-.32, .84), p(-.12, .84), .04, TYRE, 5); s.rod(p(.2, .96), p(.42, .92), .016, TYRE, 5); },
+  tent(D, s, q, id) { const c = one(TARP, id), n = 10, A = (i, j) => { const a = i / n * 6.283, t = j / 4 * Math.PI / 2; return q(Math.cos(a) * Math.cos(t) ** .7 * 1.05, Math.sin(a) * Math.cos(t) ** .7 * .72 + .35, Math.sin(t) * 1.15); }; for (let j = 0; j < 4; j++) for (let i = 0; i < n; i++) j < 3 ? D.quad(A(i, j), A(i + 1, j), A(i + 1, j + 1), A(i, j + 1), i === 2 && j < 2 ? CLOTH[2] : c) : D.tri(A(i, j), A(i + 1, j), A(i, 4), c); },
+};
+const OFTEN = ['bags', 'bags', 'blanket', 'boxes', 'cart', 'bags', 'tarp', 'crates', 'blanket', 'suitcase', 'chair', 'boxes', 'bike', 'bags', 'mattress', 'cart', 'tent'];
+
+// b.walk: [how wide the sidewalk is, how much lies there from 0 to 1]. Things stand along the wall, never before the door of an open shop,
+// and within 1.1 m of it, so that people have room. Paper and cups drift along the wall and the kerb.
+EXTRA.left = (D, s, b, id) => {
+  const [walk, much] = b.walk, z = b.z[1], looks = [].concat(b.l), main = b.e.reduce((m, e, i) => { const l = (k) => Math.hypot(b.o[k][0] - b.o[(k + 1) % b.o.length][0], b.o[k][1] - b.o[(k + 1) % b.o.length][1]); return e === 'f' && Math.abs(b.o[i][0] - b.o[(i + 1) % b.o.length][0]) > .85 * l(i) && (m < 0 || l(i) > l(m)) ? i : m; }, -1); if (main < 0) return;
+  const [p, q] = [b.o[main], b.o[(main + 1) % b.o.length]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], at = (u, d) => [p[0] + t[0] * u + t[1] * d, p[1] + t[1] * u - t[0] * d];
+  const spot = (u, d, a = 0) => { const c = Math.cos(a), k = Math.sin(a), g = s.height(at(u, d)); return (x, y, h) => [...at(u + x * c - y * k, d + x * k + y * c), g + h]; };
+  let u0 = 0; looks.forEach((L, k) => {
+    const u1 = k === looks.length - 1 ? l : u0 + L.p * l, { n, pw, b: w } = shopBays(L, u0, u1, z + (L.g || 4.6)), seat = id * 10 + (looks.length > 1 || b.e.length ? k : 0);
+    for (let i = 0; i < n; i++) { const how = L.shut?.[i % L.shut.length] || 'o', open = how === 'o' || how === 'h' || how === 'g', r = id * 32 + k * 8 + i; if (rnd(r, 1) > much * (open ? .62 : 1.3) || (open && doorAt(i, n, seat))) continue; const a = u0 + pw + i * w + w * (.3 + .3 * rnd(r, 2)); THINGS[one(OFTEN, r, 3)](D, s, spot(a, .62, (rnd(r, 4) - .5) * .25), r); if (w > 2.8 && rnd(r, 5) < much * (open ? .3 : .85)) THINGS[one(['bags', 'blanket', 'crates', 'boxes'], r, 6)](D, s, spot(a + 1.5, .55, rnd(r, 7) * .4), r + 1); }
+    u0 = u1;
+  });
+  for (let i = 0, n = Math.round(l * 3.4 * much); i < n; i++) { const edge = rnd(id, i, 1), d = edge < .45 ? .12 + rnd(id, i, 2) ** 2 * 1.4 : edge < .85 ? walk - .25 - rnd(id, i, 2) ** 2 * 1.2 : .5 + rnd(id, i, 2) * (walk - 1), a = rnd(id, i, 3) * 6.3, e = spot(rnd(id, i, 4) * l, d, a), w = .05 + rnd(id, i, 5) * .09, c = one(PAPER, id, i); if (i % 9 === 0) { boxy(D, e, -.055, -.035, 0, .055, .035, .06, c); continue; } D.quad(e(-w, -w * .7, .02), e(w, -w * .7, .02), e(w, w * .7, .025 + (i % 3) * .015), e(-w, w * .7, .02), c); }
+};

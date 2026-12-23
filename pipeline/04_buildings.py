@@ -1,0 +1,255 @@
+"""Buildings: map footprints + LiDAR roof heights -> stacked prisms at true scale.
+
+Each footprint is measured against the LiDAR surface. Its roof heights are grouped into
+levels (podium, tower, penthouse) and each level becomes a prism. Houses and garages (houses.py)
+get the gabled, hipped or flat roof that the LiDAR shows. Buildings newer than the LiDAR use the mapped height.
+Output: buildings.json (intermediate), one entry per prism.
+"""
+import json, math
+from multiprocessing import Pool
+import numpy as np, shapely
+from shapely import affinity
+from shapely.geometry import Polygon, box, LineString
+from scipy import ndimage as ndi
+from skimage.measure import find_contours
+from common import *
+import houses
+
+dsm = np.load(CACHE / "dsm_raw.npy", mmap_mode="r")
+ground = np.load(CACHE / "ground.npy", mmap_mode="r")
+LAND = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
+FH = 3.05
+LOW = {**dict.fromkeys(("house", "detached", "semidetached_house", "terrace", "bungalow"), 14.), "in a park": 12., **dict.fromkeys(("garage", "garages", "carport", "shed", "outbuilding"), 5.5)}      # highest roof, in metres, by class of building
+
+
+def main_angle(p):
+    c = np.asarray(p.exterior.coords)[:, :2]
+    d = np.diff(c, axis=0); L = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0])
+    if L.sum() == 0: return 0
+    return math.atan2((L ** 2 * np.sin(4 * a)).sum(), (L ** 2 * np.cos(4 * a)).sum()) / 4
+
+
+def square_up(ring, tol=.9):
+    """Simplify a traced outline and snap near-axis edges to the axes."""
+    p = Polygon(ring).simplify(tol)
+    if p.is_empty or p.geom_type != "Polygon": return None
+    c = np.asarray(p.exterior.coords)[:-1]
+    n = len(c)
+    if n < 4: return None
+    e = []
+    for i in range(n):
+        a, b = c[i], c[(i + 1) % n]; d = b - a; L = math.hypot(*d)
+        if L < 1e-6: continue
+        t = abs(math.atan2(d[1], d[0])) % math.pi
+        k = "h" if min(t, math.pi - t) < .42 else "v" if abs(t - math.pi / 2) < .42 else "o"
+        e.append([k, a, b, L])
+    out = []
+    for x in e:                                      # merge runs of the same axis
+        if out and x[0] != "o" and out[-1][0] == x[0]:
+            y = out[-1]; k = 0 if x[0] == "v" else 1
+            pos0 = (y[1][k] + y[2][k]) / 2; pos1 = (x[1][k] + x[2][k]) / 2
+            if abs(pos0 - pos1) < 1.6:
+                w = (pos0 * y[3] + pos1 * x[3]) / (y[3] + x[3])
+                a, b = y[1].copy(), x[2].copy(); a[k] = b[k] = w
+                out[-1] = [x[0], a, b, x[3] + y[3]]; continue
+            j = x[1].copy(); a = j.copy(); b = j.copy(); a[k] = pos0; b[k] = pos1
+            out.append(["v" if x[0] == "h" else "h", a, b, .01])
+        out.append(x)
+    ln = []
+    for k, a, b, L in out:
+        if k == "h": y = (a[1] + b[1]) / 2; ln.append((np.array([a[0], y]), np.array([1., 0])))
+        elif k == "v": x = (a[0] + b[0]) / 2; ln.append((np.array([x, a[1]]), np.array([0, 1.])))
+        else: ln.append((a, (b - a) / max(L, 1e-6)))
+    pts = []
+    for i in range(len(ln)):
+        (p0, d0), (p1, d1) = ln[i - 1], ln[i]
+        cr = d0[0] * d1[1] - d0[1] * d1[0]
+        if abs(cr) < .2: pts.append(out[i][1]); continue
+        t = ((p1[0] - p0[0]) * d1[1] - (p1[1] - p0[1]) * d1[0]) / cr
+        pts.append(p0 + t * d0)
+    if len(pts) < 4: return p
+    q = Polygon(pts)
+    if not q.is_valid or q.area < .5 * p.area or q.area > 1.5 * p.area or q.hausdorff_distance(p) > 4:
+        return p if p.is_valid else p.buffer(0)
+    return q
+
+
+def trace(mask, x0, y0, res):
+    polys = []
+    for c in find_contours(np.pad(mask.astype(float), 1), .5):
+        r = np.column_stack([(c[:, 1] - .5) * res + x0, (c[:, 0] - .5) * res + y0])
+        if len(r) < 5: continue
+        q = square_up(r)
+        if q is not None and not q.is_empty and q.area > 8:
+            polys += [g for g in shapely.get_parts(q) if g.geom_type == "Polygon"]
+    polys.sort(key=lambda g: -g.area)
+    keep = []
+    for g in polys:                                  # holes: contours inside a bigger one with empty middle
+        if any(k.contains(g.representative_point()) for k in keep):
+            m = g.representative_point(); i, j = int((m.y - y0) / res), int((m.x - x0) / res)
+            if 0 <= i < mask.shape[0] and 0 <= j < mask.shape[1] and not mask[i, j]:
+                keep = [k.difference(g) if k.contains(m) else k for k in keep]
+            continue
+        keep.append(g)
+    return [p for k in keep for p in shapely.get_parts(k) if p.geom_type == "Polygon" and p.area > 8]
+
+
+def levels(h):
+    """Group roof heights into flat levels. Returns ascending (height, share)."""
+    lo, hi = max(2, h.min()), h.max()
+    if hi - lo < 2: return [float(np.median(h))]
+    n, e = np.histogram(h, np.arange(math.floor(lo) - .5, hi + 1, .5))
+    s = np.convolve(n, [1, 2, 3, 2, 1], "same") / 9
+    need = max(60, .035 * len(h))                    # 60 cells = 15 m2
+    pk = []
+    o = np.argsort(-s)
+    for i in o:
+        if s[i] <= 0: break
+        z = e[i] + .25
+        if all(abs(z - p) > 2.6 for p in pk) and (np.abs(h - z) < 1.3).sum() > need: pk.append(z)
+        if len(pk) >= 7: break
+    if not pk: return [float(np.percentile(h, 60))]
+    pk.sort()
+    return [float(np.median(h[np.abs(h - p) < 1.3])) for p in pk]
+
+
+def simple(p, t=.35):
+    q = p.simplify(t)
+    return q if q.is_valid and not q.is_empty and q.geom_type == "Polygon" else p
+
+
+def build(r):
+    p, tag = r["p"], r["tag"]
+    x0, y0, x1, y1 = p.bounds
+    ax0, ay0, ax1, ay1 = X0 - OX, Y0 - OY, X1 - OX, Y1 - OY
+    if x0 < ax0 + 5 or y0 < ay0 + 5 or x1 > ax1 - 5 or y1 > ay1 - 5: return None
+    ang = main_angle(p); o = p.centroid
+    pr = affinity.rotate(p, -ang, origin=o, use_radians=True)
+    rx0, ry0, rx1, ry1 = pr.bounds; rx0 -= 1; ry0 -= 1; rx1 += 1; ry1 += 1
+    nx, ny = int((rx1 - rx0) / .5) + 1, int((ry1 - ry0) / .5) + 1
+    gx, gy = np.meshgrid(rx0 + (np.arange(nx) + .5) * .5, ry0 + (np.arange(ny) + .5) * .5)
+    ca, sa = math.cos(ang), math.sin(ang)
+    wx = o.x + (gx - o.x) * ca - (gy - o.y) * sa; wy = o.y + (gx - o.x) * sa + (gy - o.y) * ca
+    ij = ((wy + OY - Y0) / RES).astype(int), ((wx + OX - X0) / RES).astype(int)
+    z = dsm[ij]
+    ring = np.asarray(p.exterior.segmentize(3).coords)[:, :2]
+    ri = np.clip((ring[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((ring[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)
+    gr = ground[ri]; base = float(np.percentile(gr, 8)); front = float(np.median(gr))
+    inside = shapely.contains_xy(pr.buffer(-.4), gx, gy) if p.area > 30 else shapely.contains_xy(pr, gx, gy)
+    ok = inside & np.isfinite(z)
+    if r["wood"]: tag = "in a park"
+    elif r["home"]: tag = r["home"]
+    # over a house or a shed the scanner also sees the trees that lean over it: what is too high for such a roof is no roof
+    if tag in LOW and ok.any() and np.percentile(z[ok] - front, 97) > LOW[tag]:
+        roof = ok & (z - front < LOW[tag] * .85); ok = roof if roof.sum() > .35 * ok.sum() else np.zeros_like(ok); z = np.where(ok, z, np.nan)
+    h = z[ok] - front
+    mh = r["mapped"]
+    prisms, src = [], "lidar"
+    med = float(np.percentile(h, 70)) if len(h) else 0
+    top = float(np.percentile(h, 97)) if len(h) else 0
+    stale = len(h) < 20 or med < 2.2
+    # a small outline that nobody has said anything about, where the scan shows nothing as high as a door: a mistake in the map
+    if len(h) >= 20 and p.area < 60 and not r["wood"] and not r["tag"] and not r["parts"] and not r["floors"] and float(np.percentile(h, 90)) < 2: return dict(bare=True)
+    if stale and r["found"]: return dict(bare=True)
+    if mh and mh > 12 and top < mh * .72 and mh - top > 7: stale = True
+    if r["parts"] and any(q[1] and q[1] > top + 9 for q in r["parts"]): stale = True
+    back = lambda g: affinity.rotate(g, ang, origin=o, use_radians=True)
+    if stale:
+        src = "map"
+        good = [q for q in r["parts"] if q[1]]
+        if good:
+            # parts give their own min height
+            for g, ht, mn in good: prisms.append([g, base if mn < 2 else front + mn, front + ht])
+        else:
+            ht = mh or {"garage": 3, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
+            if r["home"] == "house" and p.area < 420 and 5 < ht < 14:       # newer than the scan, or hidden under trees
+                q = houses.guess((rx1 - rx0 - 2, ry1 - ry0 - 2), ht, r["year"], r["shape"])
+                if q: return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + (0 if q[2] == "x" else math.pi / 2), q[1]])
+            if ht > 45 and p.area > 1500:             # a tower on a podium
+                pod = 14.; prisms.append([p, base, front + pod])
+                q = shapely.minimum_rotated_rectangle(p); f = math.sqrt(780 / q.area)
+                prisms.append([affinity.scale(q, f, f), front + pod, front + ht])
+            else: prisms.append([p, base, front + ht])
+        return dict(prisms=prisms, src=src, base=base, front=front, top=max(q[2] for q in prisms) - front)
+    # houses, garages and other small buildings with a sloped roof
+    if p.area < 420 and top < 15 and p.area > (18 if r["home"] else 35):
+        gz, gxg = np.gradient(ndi.gaussian_filter(np.where(ok, z, np.nanmedian(z[ok])), 1.0), .5)
+        sl = np.hypot(gz, gxg)[ndi.binary_erosion(ok, iterations=2)]; sloped = len(sl) > 40 and np.median(sl) > .25; size = rx1 - rx0 - 2, ry1 - ry0 - 2
+        if r["home"] or sloped:
+            q = houses.roof(gx[ok] - rx0 - 1, gy[ok] - ry0 - 1, h, size, r["home"] or "house", r["year"], r["shape"], sloped)
+            if q and q[2]:
+                return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + {"x": 0, "y": math.pi / 2, "hip": houses.HIP}[q[2]], q[1]])
+            if q and r["home"] and p.area < 330 and (r["home"] in ("garage", "shed") or h[np.abs(h - q[0]) < 1.3].size > .6 * h.size): return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0])
+    zz = np.where(ok, z - front, np.nan)
+    fillv = np.where(np.isfinite(zz), zz, -99)
+    fillv = ndi.maximum_filter(fillv, 3) * (~np.isfinite(zz)) + np.where(np.isfinite(zz), fillv, 0)
+    sm = ndi.median_filter(np.where(inside | (fillv > -50), fillv, -99), 5)
+    hh = sm[inside & (sm > 1.5)]
+    if len(hh) < 20: hh = h[h > 1.5]
+    L = levels(hh)
+    if len(L) > 1 and L[0] < 2.8: L = L[1:]
+    region, zlo, prev = [simple(p)], base, L[0]
+    acc = p.area
+    for k, lv in enumerate(L):
+        if k == 0: continue
+        cut = (L[k - 1] + lv) / 2
+        m = inside & (sm > cut)
+        m = ndi.binary_opening(m, iterations=2); m = ndi.binary_closing(m, iterations=2) & inside
+        a = m.sum() * .25
+        if a < max(16, .02 * p.area): continue
+        if a > .84 * acc: prev = lv; continue         # nearly everything is this tall
+        polys = trace(m, rx0, ry0, .5)
+        polys = [back(q) for q in polys]
+        cl = []
+        for q in polys:
+            for u in shapely.get_parts(q.intersection(shapely.union_all(region).buffer(.05))):
+                if u.geom_type == "Polygon" and u.area > 14: cl.append(simple(u, .3))
+        if not cl: continue
+        for q in region: prisms.append([q, zlo, front + prev])
+        region, zlo, prev = cl, front + prev, lv
+        acc = sum(q.area for q in cl)
+    for q in region: prisms.append([q, zlo, front + prev])
+    prisms = [q for q in prisms if q[2] - q[1] > .6]
+    return dict(prisms=prisms, src=src, base=base, front=front, top=prev)
+
+
+if __name__ == "__main__":
+    B = [r for r in layer("building") if not r["is_underground"]]
+    parts = {}
+    for q in layer("building_part"):
+        ht = q["height"] or (q["num_floors"] or 0) * FH
+        for g in shapely.get_parts(q["geometry"]):
+            if g.geom_type == "Polygon": parts.setdefault(q["building_id"], []).append((g, ht, q["min_height"] or (q["min_floor"] or 0) * FH))
+    jobs, meta, lots = [], [], []
+    for r in B:
+        for g in shapely.get_parts(r["geometry"]):
+            if g.geom_type != "Polygon" or g.area < 9: continue
+            jobs.append(dict(p=shapely.make_valid(g) if not g.is_valid else g, tag=r["class"] or r["subtype"], parts=parts.get(r["id"], []),
+                             floors=r["num_floors"], shape=r["roof_shape"], mapped=r["height"] or (r["num_floors"] or 0) * FH))
+            meta.append(dict(id=r["id"], name=(r["names"] or {}).get("primary"), sub=r["subtype"], cls=r["class"], floors=r["num_floors"], shape=r["roof_shape"], mapped=r["height"], by=r["sources"][0]["dataset"]))
+    # a small building in a park, which the map does not call tall, stands under trees that are taller than it
+    parks = [q["geometry"] for q in layer("land_use") if q["class"] == "park" and q["geometry"].area > 20000]; near = shapely.STRtree(parks)
+    # outlines that a computer found in a satellite picture: on a beach or in a park, where the scan saw nothing, they are awnings, boats or shadows
+    open_ = shapely.STRtree(parks + [q["geometry"] for q in layer("land") if q["class"] in ("beach", "sand")])
+    for j, m in zip(jobs, meta): j["found"] = m.pop("by").startswith("Microsoft") and not j["tag"] and len(open_.query(j["p"].centroid, "within")) > 0
+    for j in jobs: j["wood"] = (not j["tag"] or j["floors"] in (1, 2)) and (j["mapped"] or 0) < 9 and len(near.query(j["p"].centroid, "within")) > 0
+    for j, q in zip(jobs, houses.records([j["p"] for j in jobs], [j["tag"] for j in jobs])): j.update(home=q["home"], year=q["year"]); lots.append((q["lot"], q["street"]))
+    with Pool(4) as pool: res = pool.map(build, jobs, chunksize=40)
+    out = []
+    ring = lambda c: [[round(x, 2), round(y, 2)] for x, y in np.asarray(c.coords)[:-1, :2]]
+    for m, q, j, lot in zip(meta, res, jobs, lots):
+        if not q or not q.get("prisms"): continue
+        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["home"], m["year"] = j["home"], j["year"]
+        m["c"] = [j["p"].centroid.x, j["p"].centroid.y]
+        m["prisms"] = [dict(o=ring(shapely.orient_polygons(g).exterior), i=[ring(h) for h in shapely.orient_polygons(g).interiors], z=[round(float(a), 2), round(float(b), 2)]) for g, a, b in q["prisms"] if g.geom_type == "Polygon"]
+        out.append(m); m["lot"], m["street"] = lot
+    own = [m for m in out if m["home"] == "house" and m["prisms"] and m["area"] < 420]; roads = [((s["names"] or {}).get("primary"), s["geometry"]) for s in layer("segment") if s["class"] in ("residential", "tertiary", "secondary", "primary", "unclassified", "living_street") and s["geometry"].geom_type == "LineString"]
+    for m, d in zip(own, houses.doors([dict(ring=m["prisms"][0]["o"], lot=m["lot"], street=m["street"], year=m["year"], key=int(m["id"][:8], 16), eave=m["prisms"][0]["z"][1] - m["front"]) for m in own], roads)): m["door"] = d
+    for m in out: del m["lot"], m["street"]
+    json.dump(out, open(CACHE / "buildings.json", "w"), default=float)
+    import collections
+    print("small outlines on bare ground, left out:", sum(bool(q) and "bare" in q for q in res))
+    print(len(out), "buildings", sum(len(m["prisms"]) for m in out), "prisms", collections.Counter(m["src"] for m in out))
+    print("front doors", sum(bool(m["door"]) for m in own), "of", len(own), collections.Counter(houses.PORCHES[m["door"]["kind"]] for m in own if m["door"]))
+    print("houses and garages by age and roof", sorted(collections.Counter((m["home"], houses.age(m["year"]), "flat" if not m["gable"] else "hipped" if m["gable"][0] > 6 else "gabled") for m in out if m["home"]).items()))
+    for m in sorted(out, key=lambda m: -m["top"])[:22]: print(round(m["top"], 1), m["mapped"], m["src"], m["name"], len(m["prisms"]))

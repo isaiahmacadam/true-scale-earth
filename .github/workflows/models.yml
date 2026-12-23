@@ -1,0 +1,35 @@
+# Shows the old and the new model side by side when a pull request changes one. The page is under "Artifacts" on the summary of the
+# run, for 30 days, and never becomes part of the project. Which files belong to which model: tools/models.json.
+name: Models
+on:
+  pull_request:
+    paths: ['src/world/**', 'src/play/**', 'src/life/gait.js', 'src/life/wardrobe.js', 'tools/people/**', 'tools/compare-models.mjs', 'tools/models.json']
+permissions:
+  contents: read
+concurrency:
+  group: models-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts && npm install --no-save --ignore-scripts playwright@1.63.0 && npx playwright install --with-deps chromium
+      - run: npm run compare-models -- --against "origin/$BASE"
+        env:
+          BASE: ${{ github.base_ref }}
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          path: models.html
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 30

@@ -1,0 +1,9 @@
+numpy
+scipy
+shapely>=2
+pyarrow
+pyproj
+laspy[lazrs]
+mapbox_earcut
+scikit-image
+requests

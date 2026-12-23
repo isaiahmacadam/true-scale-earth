@@ -1,0 +1,27 @@
+name: A real detail, or something wrong
+description: Tell us how a place really is, or what the game shows wrong or unfairly
+title: "Detail: "
+labels: [mistake]
+body:
+  - type: markdown
+    attributes:
+      value: "What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. One detail per form is just right."
+  - type: input
+    id: where
+    attributes:
+      label: Where is it?
+      description: City, street and corner, and which side or floor. The game shows the street at the top left
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes:
+      label: How is it really?
+      description: As exactly as you can, for example material, colour, number, size or year. If the game shows it differently, say how.
+      placeholder: The railing beside these stairs is round green pipe. The game shows glass.
+    validations: { required: true }
+  - type: textarea
+    id: proof
+    attributes:
+      label: How do you know?
+      description: A link to a photo, map or official page, with its date. A detail with a link goes ahead in the list. "I live there" helps too. No Google Street View or Google Earth.
+    validations: { required: true }

@@ -1,0 +1,41 @@
+name: I want to help
+description: Take a task, a neighbourhood or a new city, by hand or with your own AI agent
+title: "Claim: "
+labels: [claim]
+body:
+  - type: markdown
+    attributes:
+      value: "What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. Finished work goes in first. You use your own account and usage. Never share a key or password, here or anywhere. Everyone can read this form."
+  - type: input
+    id: task
+    attributes:
+      label: Task
+      description: As shown by "npm run tasks" or on the Contribute page. For a new city, write "new city" and its name.
+      placeholder: vancouver/commercial-drive/01-facts-north
+    validations: { required: true }
+  - type: input
+    id: made_with
+    attributes:
+      label: Which agent and model will do the work?
+      description: The name and version, or "by hand". 3D graphics need a model from APPROVED_MODELS.md.
+      placeholder: Claude Opus 5.6
+    validations: { required: true }
+  - type: input
+    id: effort
+    attributes:
+      label: Roughly how much would you like to do?
+      placeholder: One evening
+  - type: input
+    id: local
+    attributes:
+      label: Do you know this place yourself?
+      placeholder: I live nearby, I visited once, or no
+  - type: checkboxes
+    id: rules
+    attributes:
+      label: Before you start
+      options:
+        - label: I checked that nobody else has claimed this in the last 7 days.
+          required: true
+        - label: I will look at the result myself, and I know that my claim ends after 7 days without a comment.
+          required: true

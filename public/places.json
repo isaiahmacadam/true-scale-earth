@@ -1,0 +1,18 @@
+{
+  "vancouver": {
+    "show": "latest",
+    "checked": null,
+    "areas": [
+      {
+        "name": "Downtown, West End, False Creek and Stanley Park south",
+        "outline": "all",
+        "label": "measured",
+        "source": "CanElevation LiDAR Point Clouds, Lower Mainland 2016",
+        "date": "2016",
+        "by": [{ "who": "isaiahmacadam", "what": "First version", "date": "2026-12-23" }],
+        "confirmed": null,
+        "reports": []
+      }
+    ]
+  }
+}

@@ -1,0 +1,87 @@
+// Looks at every hand-made model the way somebody on foot does, for faults that no triangle shows by itself:
+//   glass  a look through a window that ends on water or nothing, because a room behind it has no floor or wall
+//   post   a lamp or column that stands in a table, a bench or a sunshade
+// Edges without a railing are the subject of check-edges.mjs.
+// usage: node tools/check-openings.mjs [city] [model...]        lists the places, by model
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
+import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js';
+
+const EYE = 1.7, SEE = 60;        // metres: eye height, how far a look goes
+const CELL = 2, key = (i, j) => i * 65536 + j;
+
+// triangles by place, for rays
+class Mesh {
+  constructor() { this.cells = new Map(); this.t = []; }
+  add(p) { const n = this.t.length / 9; this.t.push(...p); const lo = (k) => Math.floor(Math.min(p[k], p[k + 3], p[k + 6]) / CELL), hi = (k) => Math.floor(Math.max(p[k], p[k + 3], p[k + 6]) / CELL); for (let i = lo(0); i <= hi(0); i++) for (let j = lo(1); j <= hi(1); j++) { const k = key(i, j), l = this.cells.get(k); if (l) l.push(n); else this.cells.set(k, [n]); } }
+  // the nearest hit from o in direction d (length 1) up to `far`: how far away it is, or Infinity
+  ray(o, d, far) {
+    let i = Math.floor(o[0] / CELL), j = Math.floor(o[1] / CELL), best = Infinity; const si = d[0] > 0 ? 1 : -1, sj = d[1] > 0 ? 1 : -1, di = Math.abs(CELL / d[0]), dj = Math.abs(CELL / d[1]);
+    let ti = d[0] ? ((i + (si > 0)) * CELL - o[0]) / d[0] : Infinity, tj = d[1] ? ((j + (sj > 0)) * CELL - o[1]) / d[1] : Infinity;
+    for (let t = 0; t <= far && t <= best;) { for (const n of this.cells.get(key(i, j)) || []) { const h = this.hit(n * 9, o, d); if (h < best) best = h; } if (ti < tj) { t = ti; ti += di; i += si; } else { t = tj; tj += dj; j += sj; } }
+    return best <= far ? best : Infinity;
+  }
+  hit(n, o, d) {
+    const t = this.t, e = [t[n + 3] - t[n], t[n + 4] - t[n + 1], t[n + 5] - t[n + 2]], f = [t[n + 6] - t[n], t[n + 7] - t[n + 1], t[n + 8] - t[n + 2]], p = [d[1] * f[2] - d[2] * f[1], d[2] * f[0] - d[0] * f[2], d[0] * f[1] - d[1] * f[0]], det = e[0] * p[0] + e[1] * p[1] + e[2] * p[2]; if (Math.abs(det) < 1e-9) return Infinity;
+    const s = [o[0] - t[n], o[1] - t[n + 1], o[2] - t[n + 2]], u = (s[0] * p[0] + s[1] * p[1] + s[2] * p[2]) / det; if (u < 0 || u > 1) return Infinity;
+    const q = [s[1] * e[2] - s[2] * e[1], s[2] * e[0] - s[0] * e[2], s[0] * e[1] - s[1] * e[0]], v = (d[0] * q[0] + d[1] * q[1] + d[2] * q[2]) / det; if (v < 0 || u + v > 1) return Infinity; const h = (f[0] * q[0] + f[1] * q[1] + f[2] * q[2]) / det; return h > .02 ? h : Infinity;
+  }
+}
+
+// one city with all its models: their triangles, their glass, the ground they lay
+async function gather(city) {
+  const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
+  const T = new Terrain(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man.extent), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [];
+  // the city's own docks, 60 cm above the sea as src/city/tile.worker.js draws them
+  const grid = man.grid || man.extent; for (const [i, j] of man.tiles) { const z = gunzipSync(readFileSync(new URL(`tiles/${i}_${j}.bin`, data))), d = parse(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength)), at = (k) => [grid[0] + i * man.tile + d.pierv[k * 2] / 100, grid[1] + j * man.tile + d.pierv[k * 2 + 1] / 100, man.seaLevel + .6]; for (let k = 0; k < d.pieri.length; k += 3) docks.add(at(d.pieri[k]), at(d.pieri[k + 1]), at(d.pieri[k + 2])); }
+  for (const name of man.models) {
+    const posts = [], s = new Site(T), { rod, box } = s;
+    s.rod = function (a, c, r, ...o) { if (r < .35 && c[2] - a[2] > 3.2 && Math.hypot(c[0] - a[0], c[1] - a[1]) < .4) posts.push(a); return rod.call(this, a, c, r, ...o); };
+    s.box = function (x, y, z, l, w, h, ...o) { if (h > 3.2 && l < .6 && w < .6) posts.push([x, y, z]); return box.call(this, x, y, z, l, w, h, ...o); };
+    (await import(new URL(`cities/${city}/models/${name}.js`, root).href)).build(s);
+    const panes = []; for (const [kit, glass] of [[s.kit, false], [s.lace, false], [s.glass, true], [s.thin, true]]) if (kit.parts.length) {
+      const g = kit.build(), a = g.attributes.position.array, ix = g.index?.array, n = ix ? ix.length : a.length / 3, at = (k) => { const q = (ix ? ix[k] : k) * 3; return [a[q], -a[q + 2], a[q + 1]]; };
+      for (let k = 0; k < n; k += 3) { const p = [...at(k), ...at(k + 1), ...at(k + 2)]; if (glass) panes.push(p); else solid.add(p); }
+    }
+    for (const [a, c, e, under] of s.tiles) land.add(a, c, e, under !== null);
+    floors.push(...s.floors);
+    for (const poly of s.cut) { const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); cuts.push({ poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }); }
+    sites.push({ name, s, panes, posts });
+  }
+  return { T, solid, land, cuts, floors, docks, sites };
+}
+
+const inside = (poly, x, y) => { let odd = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i][1] > y !== poly[j][1] > y && x < (poly[j][0] - poly[i][0]) * (y - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) odd = !odd; return odd; };
+
+export async function checkOpenings(city = 'vancouver', only = []) {
+  const { T, solid, land, cuts, floors, docks, sites } = await gather(city), out = [], look = sites.filter((l) => !only.length || only.includes(l.name));
+  const gone = (x, y) => cuts.some((c) => x > c.box[0] && x < c.box[2] && y > c.box[1] && y < c.box[3] && inside(c.poly, x, y)), level = (x, y) => gone(x, y) || land.at(x, y) !== null ? -2 : (T.level ?? T.ground).call(T, x, y),      // a model takes the mapped ground away where it lays its own
+     // what a model lays, or a floor it gives to walk on (a platform, a pontoon), as Terrain.surface sees them
+     laid = (x, y, z) => { let g = land.at(x, y, z); for (const f of floors) if (z > f.z - 1.6 && f.z > (g ?? -9) && inside(f.poly, x, y)) g = f.z; return g; },
+     ground = (x, y, z) => Math.max(laid(x, y, z) ?? -9, land.at(x, y) !== null ? -9 : level(x, y));
+
+  for (const { name, s, panes, posts } of look) {
+    // --- looks through glass that is as tall as a person, from 1.5 m in front of it
+    const bad = new Map(), glass = new Mesh(); for (const p of panes) glass.add(p);
+    for (const p of panes) {
+      const n = [(p[4] - p[1]) * (p[8] - p[2]) - (p[5] - p[2]) * (p[7] - p[1]), (p[5] - p[2]) * (p[6] - p[0]) - (p[3] - p[0]) * (p[8] - p[2])], l = Math.hypot(...n), high = Math.max(p[2], p[5], p[8]) - Math.min(p[2], p[5], p[8]); if (l < .4 || high < 2) continue; n[0] /= l; n[1] /= l;
+      const steps = Math.min(60, Math.ceil(Math.max(Math.hypot(p[3] - p[0], p[4] - p[1]), Math.hypot(p[6] - p[0], p[7] - p[1])) / 2)); for (let u = .5; u < steps; u++) for (const side of [1, -1]) {
+        const lowest = [0, 1, 2].map((k) => p.slice(k * 3, k * 3 + 3)).sort((a, b) => a[2] - b[2]), t = u / steps, foot = [0, 1].map((k) => lowest[0][k] + ((Math.abs(lowest[1][2] - lowest[0][2]) < 1.5 ? lowest[1] : lowest[2])[k] - lowest[0][k]) * t), x = foot[0] + n[0] * side * 1.5, y = foot[1] + n[1] * side * 1.5, z = ground(x, y, lowest[0][2] + 1.2), eye = [x, y, z + EYE]; if (z < .3 || Math.abs(z - lowest[0][2]) > 3) continue;
+        for (const turn of [-.6, 0, .6]) for (const tilt of [-.5, -.25, -.06]) {
+          const c = Math.cos(turn), q = Math.sin(turn), h = Math.cos(tilt), d = [(-n[0] * c + n[1] * q) * side * h, (-n[1] * c - n[0] * q) * side * h, Math.sin(tilt)], first = glass.ray(eye, d, 6); if (first === Infinity || solid.ray(eye, d, SEE) < Infinity) continue;
+          const again = glass.ray(eye.map((v, k) => v + d[k] * (first + .05)), d, SEE); if (again < Infinity) continue;                       // a glass box that one sees right through: a lift, a shelter
+          let end = 'nothing', r = first; for (; r < SEE; r += .5) { const X = eye[0] + d[0] * r, Y = eye[1] + d[1] * r, Z = eye[2] + d[2] * r, g = laid(X, Y, Z + .3) ?? docks.at(X, Y), e = level(X, Y); if (g !== null && g > 0 && Z <= g) { end = null; break; } if (Z <= Math.max(0, e)) { end = e > .3 ? null : 'water'; break; } } if (!end || end === 'nothing' && tilt > -.4) continue;
+          const id = `${Math.round(x / 8)},${Math.round(y / 8)}`, o = bad.get(id) || { n: 0, end, at: [x, y, z] }; o.n++; bad.set(id, o);
+        }
+      }
+    }
+    for (const o of bad.values()) if (o.n > 2) out.push({ kind: 'glass', name, at: o.at, text: `${o.n} looks through the glass end on ${o.end}` });
+
+    // --- posts: between knee and head height nothing but the post itself may be in its place
+    for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around); if (around.length > 2) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
+  }
+  return out;
+}
+
+export const sayOpening = (o) => `${o.kind.padEnd(5)} ${o.name} at ${o.at.slice(0, 2).map((v) => v.toFixed(0)).join(', ')} (z ${o.at[2].toFixed(1)}): ${o.text}`;
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }

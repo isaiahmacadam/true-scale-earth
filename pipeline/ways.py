@@ -1,0 +1,58 @@
+"""Nothing stands in the way: a tree, lamp or bollard that the map puts in a lane or in the middle of a path moves to the
+nearest free spot beside it. Mapped positions are a metre or two off, and so are the middles of the paths."""
+import math
+import numpy as np, shapely
+from shapely import STRtree
+from shapely.geometry import Point
+
+WALK = 1.15             # metres from the middle of a path or sidewalk to a trunk or a post
+KERB, WALL = .45, .5    # metres from the kerb, and from a house
+REACH = 4.5             # further away it would stand somewhere else altogether
+NOT_WALKED = {"is_tunnel", "is_covered", "is_indoor"}
+STAYS = {3, 5, 7, 9, 10, 13, 14, *range(16, 22), 27, 28, 29}      # stands where it belongs, see KINDS in src/world/props.js: shelters, bike docks, bollards, poles, signals, fountains, art, railings and walls
+
+
+def walked(segments):
+    """The lines that people walk along, the same ones as in step 08."""
+    for s in segments:
+        if s["subtype"] == "road" and s["class"] in ("footway", "path", "pedestrian") and s["subclass"] != "crosswalk" and not any(f.get("values") and set(f["values"]) & NOT_WALKED for f in s["road_flags"] or []): yield s["geometry"]
+
+
+class Ways:
+    def __init__(self, G, segments, buildings, lines=()):
+        self.road = shapely.union_all([G["final"]["road"], G["final"]["bike"]]); self.near_road = self.road.buffer(KERB); self.wet = shapely.union_all([G["sea"], G["lake"]]).buffer(.3)
+        self.deck = G["road_deck"]; self.lines = [*walked(segments), *lines]; self.tree = STRtree(self.lines); self.houses = list(buildings); self.home = STRtree(self.houses)
+        for g in (self.road, self.near_road, self.wet, self.deck): shapely.prepare(g)
+        a = np.arange(24) * math.tau / 24; self.ring = [(r * math.cos(k), r * math.sin(k)) for r in np.arange(.3, REACH + .01, .3) for k in a]      # the nearest spots first
+
+    def free(self, p, walk=WALK):
+        return not (self.near_road.contains(p) or self.wet.contains(p) or len(self.tree.query(p, "dwithin", walk)) or len(self.home.query(p, "dwithin", WALL)))
+
+    def blocks(self, p):
+        """Does whatever stands here stand in a lane, or right where people walk?"""
+        return self.road.contains(p) or len(self.tree.query(p, "dwithin", .8)) > 0
+
+    def aside(self, x, y, needles=False, room=None):
+        """The same spot if it is in nobody's way, else the nearest that is free, else None. Needle trees have low boughs and
+        stand further off if they can. `room` says whether another thing already stands at a spot."""
+        p = Point(x, y)
+        if self.deck.contains(p) or not self.blocks(p): return x, y
+        for walk in ((2.4,) if needles else ()) + (WALK, .85):
+            for u, v in self.ring:
+                if (room is None or room(x + u, y + v)) and self.free(Point(x + u, y + v), walk): return x + u, y + v
+        return None
+
+    def furniture(self, P):
+        """The same for rows of [kind, x, y, angle]. What belongs in the way stays there, and so does whatever stands on a bridge or a dock."""
+        in_way = [int(k) < 64 and int(k) not in STAYS and not self.deck.contains(Point(x, y)) and self.blocks(Point(x, y)) for k, x, y, _ in P]
+        taken, out, moved, lost = {}, [], 0, 0
+        def stand(x, y): taken.setdefault((round(x), round(y)), []).append((x, y))
+        def room(x, y): return all(math.hypot(x - u, y - v) > 1 for i in (-1, 0, 1) for j in (-1, 0, 1) for u, v in taken.get((round(x) + i, round(y) + j), ()))
+        for (_, x, y, _), w in zip(P, in_way):
+            if not w: stand(x, y)
+        for (kind, x, y, a), w in zip(P, in_way):
+            q = self.aside(x, y, room=room) if w else (x, y)
+            if q is None: lost += 1; continue
+            if w: stand(*q); moved += 1
+            out.append([kind, *q, a])
+        print("street furniture moved off roads and paths", moved, "no room, left out", lost); return out

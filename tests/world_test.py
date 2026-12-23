@@ -1,0 +1,61 @@
+"""A new city must lie where it really is, and what helpers note about a front must reach the right building. Run: python tests/world_test.py"""
+import copy, json, sys, tempfile, unittest
+from pathlib import Path
+
+ROOT = Path(__file__).parents[1]
+sys.path.insert(0, str(ROOT / "pipeline"))
+import looks
+from check_place import wrong_place, wrong_sources
+
+CITY = json.loads((ROOT / "cities/vancouver/city.json").read_text())
+
+
+def at(crs, half=1000, **more):
+    """Vancouver's city.json as somebody would fill it in with another map system."""
+    from pyproj import Transformer
+    c = copy.deepcopy(CITY); w = c["where"]; x, y = Transformer.from_crs(4326, crs, always_xy=True).transform(w["lon"], w["lat"])
+    return {**c, "crs": crs, "origin": [x, y], "extent": [x - half, y - half, x + half, y + half], **more}
+
+
+class Place(unittest.TestCase):
+    def says(self, city, word): self.assertTrue(any(word in w for w in wrong_place(city)), wrong_place(city))
+
+    def test_vancouver_is_right(self): self.assertEqual(wrong_place(CITY), [])
+    def test_feet(self): self.says(at("EPSG:2285"), "metres are needed")
+    def test_degrees(self): self.says(at("EPSG:4326"), "counts in degrees")
+    def test_stretched_web_map(self): self.says(at("EPSG:3857"), "in reality")
+    def test_grid_of_another_zone(self): self.says(at("EPSG:32612"), "true north")
+    def test_too_large(self): self.says(at("EPSG:3157", half=9000), "too much")
+    def test_somewhere_else(self): self.says(at("EPSG:3157", where={"lat": 48.43, "lon": -123.37, "tz": "America/Vancouver"}), "lies outside")
+    def test_bbox_too_small(self): self.says(at("EPSG:3157", bbox=[-123.121, 49.282, -123.12, 49.283]), "must cover")
+    def test_unfinished(self): self.says(json.loads((ROOT / "templates/city/city.json").read_text()), "TODO")
+
+    def test_licences(self):
+        good = {k: "x" for k in ("what", "name", "by", "surveyed", "area")} | {"url": "https://example.org"}
+        for l in ("ODbL 1.0", "CC0 1.0", "Open Government Licence 3.0", "public domain"): self.assertEqual(wrong_sources([{**good, "licence": l}]), [])
+        for l in ("CC BY-NC 4.0", "CC BY-SA 4.0", "CC-BY-ND 4.0", "non-commercial use only"): self.assertIn("can't go", wrong_sources([{**good, "licence": l}])[0])
+        self.assertIn("written yes", wrong_sources([{**good, "licence": "CC BY 4.0"}])[0]); self.assertEqual(wrong_sources([{**good, "licence": "CC BY 4.0", "permission": "https://example.org/letter"}]), [])
+
+
+class Notes(unittest.TestCase):
+    HEAD = "lat,lon,number,storeys,wall,colour,ground_floor,recognise,link,photographer,date,link_2,photographer_2,date_2\n"
+    B = {"id": "27b09a59-ce53", "sub": None, "cls": "office", "top": 12, "front": 0, "area": 300, "name": None}
+
+    def setUp(self): looks._rows = {}, {}
+    def tearDown(self): looks._rows = None
+
+    def test_a_note_finds_its_building_or_none(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "a.csv").write_text(self.HEAD + "1.0,2.0,,,brick,,,,https://a.org,Robin,2026,,,\n50.0,2.0,,,brick,,,,https://a.org,Robin,2026,,,\n3.0,4.0,,3,,,,,https://a.org,Robin,2026,,,\n")
+            found = looks.notes(Path(d), lambda lon, lat: (lon, lat))
+        self.assertEqual(len(found), 2); self.assertEqual(list(looks.noted(found, [(0, 0, 100, 1), (-8, -9, 12, 11)])), [1])
+
+    def test_one_photographer_is_used_and_two_are_known(self):
+        note = {"wall": "brick", "colour": "#8f4a37", "link_2": ""}; style, colour, _, flags = looks.look(self.B, 0, 0, {}, note)
+        self.assertEqual((style, colour, flags >> 3 & 3), ("brick", "#8f4a37", looks.MATERIAL)); self.assertEqual(looks.look(self.B, 0, 0, {}, {**note, "link_2": "https://b.org"})[3] >> 3 & 3, looks.COLOUR)
+        self.assertEqual(looks.look(self.B, 0, 0, {"color": "#112233"}, note)[1], "#112233")                  # a hand-set look wins
+
+    def test_without_notes_nothing_changes(self): self.assertEqual(looks.look(self.B, 0, 0, {}), looks.look(self.B, 0, 0, {}, None))
+
+
+if __name__ == "__main__": unittest.main()

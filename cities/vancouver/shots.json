@@ -1,0 +1,393 @@
+{
+ "_help": "Camera moves for the title screen (title: true) and for films, see src/intro/shots.js and src/intro/film.js. Shots with film: false are for the title screen only. Cut to music: 80 beats a minute, one bar is 3 seconds, every cut is on a bar.",
+ "shots": [
+  {
+   "name": "dawn over the harbour",
+   "title": true,
+   "seconds": 6,
+   "day": 80,
+   "hours": [7.25, 7.6],
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [60, 1420, 30.35],
+     "to": [500, 300, 61.32],
+     "fov": 42
+    },
+    {
+     "at": [190, 1330, 26.35],
+     "to": [520, 300, 61.11],
+     "fov": 42
+    }
+   ]
+  },
+  {
+   "name": "four seasons",
+   "seconds": 6,
+   "hour": 14,
+   "days": [
+    [0, 92],
+    [1.5, 170],
+    [3, 296],
+    [4.5, 15]
+   ],
+   "soft": 0,
+   "path": [
+    {
+     "at": [-262, -918, 20.88],
+     "to": [-240, -980, 23.5],
+     "fov": 52
+    },
+    {
+     "at": [-260.5, -922, 20.86],
+     "to": [-239, -983, 23.46],
+     "fov": 52
+    }
+   ]
+  },
+  {
+   "name": "spring ride",
+   "seed": 11,
+   "seconds": 6,
+   "day": 100,
+   "hour": 9.5,
+   "ride": "bike",
+   "speed": 7.5,
+   "from": {
+    "v": 7
+   },
+   "line": [
+    [-154.5, 752.5],
+    [-105.5, 703.5],
+    [-104.5, 703.5],
+    [-96.5, 695.5],
+    [-95.5, 695.5],
+    [-81.5, 681.5],
+    [-61.5, 666.5],
+    [-57.5, 662.5],
+    [-24.5, 641.5],
+    [-14.5, 633.5],
+    [-12.5, 633.5],
+    [4.5, 624.5],
+    [6.5, 622.5],
+    [10.5, 620.5],
+    [12.5, 620.5],
+    [23.5, 614.5],
+    [25.5, 614.5],
+    [27.5, 612.5],
+    [31.5, 610.5],
+    [33.5, 610.5],
+    [38.5, 607.5],
+    [86.5, 592.5],
+    [92.5, 589.5],
+    [97.5, 589.5],
+    [98.5, 588.5],
+    [109.5, 588.5],
+    [111.5, 586.5],
+    [124.5, 586.5],
+    [126.5, 584.5],
+    [140.5, 584.5]
+   ]
+  },
+  {
+   "name": "summer in gastown",
+   "seconds": 6,
+   "day": 190,
+   "hour": 11,
+   "people": "heavy",
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [858, -24, 8.72],
+     "to": [884, -24, 9.88],
+     "fov": 50
+    },
+    {
+     "at": [866, -29, 8.39],
+     "to": [886, -23, 9.69],
+     "fov": 50
+    }
+   ]
+  },
+  {
+   "name": "seaplane",
+   "seconds": 6,
+   "day": 205,
+   "hour": 20.3,
+   "ride": "seaplane",
+   "from": {
+    "x": -500,
+    "y": 1050,
+    "z": 70,
+    "a": -0.35,
+    "v": 46
+   },
+   "keys": [
+    [
+     0,
+     {}
+    ],
+    [
+     2,
+     {
+      "turn": 0.4
+     }
+    ],
+    [
+     4,
+     {}
+    ]
+   ]
+  },
+  {
+   "name": "english bay in the fall",
+   "title": true,
+   "seconds": 6,
+   "day": 299,
+   "hour": 17.55,
+   "people": "heavy",
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-1277, -590, 5.54],
+     "to": [-1400, -420, 7],
+     "fov": 50
+    },
+    {
+     "at": [-1296, -566, 5.66],
+     "to": [-1425, -390, 7.76],
+     "fov": 50
+    }
+   ]
+  },
+  {
+   "name": "sunset beach in the fall",
+   "title": true,
+   "seconds": 6,
+   "day": 299,
+   "hour": 17.5,
+   "people": "heavy",
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-1353, -536, 4.9],
+     "to": [-1165, -800, 9.35],
+     "fov": 42
+    },
+    {
+     "at": [-1350, -548, 4.9],
+     "to": [-1158, -812, 9.35],
+     "fov": 42
+    }
+   ]
+  },
+  {
+   "name": "last light at english bay",
+   "title": true,
+   "seconds": 6,
+   "day": 299,
+   "hours": [17.5, 17.7],
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-1606, 146, 4.92],
+     "to": [-1800, 40, 2.35],
+     "fov": 46
+    },
+    {
+     "at": [-1613.3, 127.6, 4.92],
+     "to": [-1800, 15, 2.35],
+     "fov": 46
+    }
+   ]
+  },
+  {
+   "name": "robson in the rain",
+   "seconds": 3,
+   "day": 318,
+   "hour": 18.5,
+   "weather": "rain",
+   "people": "heavy",
+   "traffic": "heavy",
+   "soft": 0,
+   "path": [
+    {
+     "at": [-215, -61, 34.86],
+     "to": [-118, -158, 36.12],
+     "fov": 50
+    },
+    {
+     "at": [-205, -71, 34.66],
+     "to": [-108, -168, 36.02],
+     "fov": 50
+    }
+   ]
+  },
+  {
+   "name": "sails on a winter night",
+   "title": true,
+   "seconds": 3,
+   "day": 15,
+   "hour": 17.6,
+   "soft": 0,
+   "path": [
+    {
+     "at": [330, 760, 10.35],
+     "to": [560, 480, 14.35],
+     "fov": 45
+    },
+    {
+     "at": [352, 770, 10.35],
+     "to": [565, 480, 14.35],
+     "fov": 45
+    }
+   ]
+  },
+  {
+   "name": "lions gate",
+   "title": true,
+   "seconds": 10,
+   "day": 172,
+   "hours": [20.92, 21.3],
+   "soft": 0.5,
+   "path": [
+    {
+     "at": [-700, 2950, 8.35],
+     "to": [-1250, 3480, 111.34],
+     "fov": 45
+    },
+    {
+     "at": [-600, 2980, 14.35],
+     "to": [-1250, 3480, 111.34],
+     "fov": 45
+    }
+   ]
+  },
+  {
+   "name": "canada place at golden hour",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 290,
+   "hour": 17.6,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [330, 640, 12],
+     "to": [560, 560, 18],
+     "fov": 45
+    },
+    {
+     "at": [356, 622, 12],
+     "to": [560, 560, 18],
+     "fov": 45
+    }
+   ]
+  },
+  {
+   "name": "yachts in coal harbour",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 299,
+   "hour": 17.0,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-240, 790, 6],
+     "to": [-420, 850, 5],
+     "fov": 50
+    },
+    {
+     "at": [-262, 798, 6],
+     "to": [-440, 850, 5],
+     "fov": 50
+    }
+   ]
+  },
+  {
+   "name": "coal harbour in the evening sun",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 299,
+   "hour": 17.3,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-60, 1050, 38],
+     "to": [-300, 700, 20],
+     "fov": 45
+    },
+    {
+     "at": [-120, 1040, 34],
+     "to": [-340, 700, 20],
+     "fov": 45
+    }
+   ]
+  },
+  {
+   "name": "skyline after dark",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 205,
+   "hour": 21.6,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [250, 1150, 14],
+     "to": [350, 500, 60],
+     "fov": 48
+    },
+    {
+     "at": [330, 1140, 14],
+     "to": [390, 500, 60],
+     "fov": 48
+    }
+   ]
+  },
+  {
+   "name": "harbour green in the fall",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 299,
+   "hour": 17.2,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [-20, 665, 3],
+     "to": [-160, 700, 7],
+     "fov": 55
+    },
+    {
+     "at": [-34, 672, 3],
+     "to": [-170, 705, 7],
+     "fov": 55
+    }
+   ]
+  },
+  {
+   "name": "fall colours below the towers",
+   "title": true,
+   "film": false,
+   "seconds": 6,
+   "day": 299,
+   "hour": 16.6,
+   "soft": 0.3,
+   "path": [
+    {
+     "at": [90, 830, 30],
+     "to": [-120, 640, 10],
+     "fov": 48
+    },
+    {
+     "at": [40, 850, 28],
+     "to": [-150, 650, 10],
+     "fov": 48
+    }
+   ]
+  }
+ ]
+}

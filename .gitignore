@@ -1,0 +1,12 @@
+.cache/
+node_modules/
+dist/
+before.json
+__pycache__/
+*.pyc
+.DS_Store
+.env*
+cities/*/private/
+cities/area-*/
+public/data/area-*/
+models.html

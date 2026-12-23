@@ -1,0 +1,31 @@
+{
+  "_help": "Routes that tools/look-around.mjs goes along at eye level, taking pictures. via: points [east, north] that the route passes. on: walk follows the footpaths, road the streets, line goes straight. high: true stays on top of a bridge. The seawall sections in paving.json are added by themselves.",
+  "routes": [
+    {"name": "seawall Canada Place to Harbour Green", "on": "walk", "via": [[600, 300], [440, 415], [330, 590], [150, 585]]},
+    {"name": "seawall English Bay to Sunset Beach", "on": "walk", "via": [[-1560, 500], [-1545, 320], [-1535, -40], [-1370, -460], [-1230, -720], [-1030, -980], [-790, -1280], [-500, -1505]]},
+    {"name": "seawall Plaza of Nations to Science World", "on": "walk", "via": [[775, -1160], [860, -1080], [1255, -1070]]},
+    {"name": "seawall Olympic Village to the south shore", "on": "walk", "via": [[850, -1365], [620, -1420], [520, -1485]]},
+    {"name": "seawall south shore to Granville Island", "on": "walk", "via": [[215, -1705], [-60, -1830], [-420, -1820], [-760, -1700], [-1050, -1500]]},
+    {"name": "Robson Street", "on": "walk", "via": [[-1200, 910], [-600, 330], [-150, -110], [470, -740]]},
+    {"name": "West Georgia Street", "on": "road", "via": [[-1060, 1030], [660, -680]]},
+    {"name": "Granville Street", "on": "road", "via": [[590, 150], [-600, -1000]]},
+    {"name": "Burrard Street", "on": "walk", "via": [[400, 390], [-740, -760]]},
+    {"name": "Burrard Bridge", "on": "line", "high": true, "via": [[-887, -878], [-1664, -1260]]},
+    {"name": "Granville Bridge", "on": "road", "high": true, "via": [[-560, -1010], [-1343, -1780]]},
+    {"name": "Cambie Bridge", "on": "road", "high": true, "via": [[464, -1077], [449, -1900]]},
+    {"name": "Viaducts", "on": "road", "high": true, "via": [[677, -691], [1587, -835]]},
+    {"name": "Water Street and Gastown", "on": "walk", "via": [[730, 10], [890, -45], [1210, -130]]},
+    {"name": "West Cordova Street", "on": "walk", "via": [[-200, 600], [260, 390], [530, 215], [1210, -230]]},
+    {"name": "West Hastings Street", "on": "walk", "via": [[-600, 700], [300, 300], [1210, -345]]},
+    {"name": "East Hastings Street", "on": "walk", "via": [[1215, -350], [1900, -380]]},
+    {"name": "West Pender Street and Chinatown", "on": "walk", "via": [[600, -130], [1200, -430], [1600, -460]]},
+    {"name": "Denman Street", "on": "walk", "via": [[-840, 980], [-1540, 240]]},
+    {"name": "Davie Street", "on": "road", "via": [[-1500, 290], [70, -1270]]},
+    {"name": "Howe Street and Robson Square", "on": "walk", "via": [[515, 220], [100, -180], [-200, -500]]},
+    {"name": "Mainland and Hamilton Street", "on": "walk", "via": [[250, -765], [-80, -1115], [-230, -1190], [300, -700], [800, -205]]},
+    {"name": "Beach Avenue", "on": "road", "via": [[-1500, 500], [-720, -1160]]},
+    {"name": "Pacific Boulevard", "on": "road", "via": [[-340, -1280], [120, -1130], [700, -1040], [1300, -840]]},
+    {"name": "Main Street", "on": "walk", "via": [[1580, 60], [1500, -1300]]},
+    {"name": "Jack Poole Plaza and Thurlow", "on": "walk", "via": [[250, 520], [140, 420], [-200, 100]]}
+  ]
+}

@@ -1,0 +1,61 @@
+// Leaves out what is too small to see. A model's parts lie in memory from the largest to the smallest (see Kit.build), so
+// drawing only the first ones leaves out bolts, rails and thin rods where each would cover less than a pixel.
+import * as THREE from 'three';
+
+// how large a closed part looks, in metres: the side of a square with a quarter of its surface, or four times the width of a
+// rod if that is less; loose panels always stay
+export function sizeOf(g) {
+  if (g.userData.panel) return Infinity; const p = g.attributes.position.array, i = g.index.array; let a = 0;
+  for (let t = 0; t < i.length; t += 3) { const [q, r, s] = [i[t] * 3, i[t + 1] * 3, i[t + 2] * 3], ux = p[r] - p[q], uy = p[r + 1] - p[q + 1], uz = p[r + 2] - p[q + 2], vx = p[s] - p[q], vy = p[s + 1] - p[q + 1], vz = p[s + 2] - p[q + 2]; a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; }
+  return Math.min(Math.sqrt(a) / 2, (g.userData.thick ?? Infinity) * 4);
+}
+
+// how many corners to draw so that everything of at least `size` metres is there; `steps` is [[size, corners up to its end], ...]
+export function upTo(steps, size) { let a = 0, b = steps.length; while (a < b) { const m = (a + b) >> 1; if (steps[m][0] >= size) a = m + 1; else b = m; } return a ? steps[a - 1][1] : 0; }
+
+// a second geometry on the same corners, without the parts below `size`
+export function without(geo, size) { const g = new THREE.BufferGeometry(); g.attributes = { ...geo.attributes }; g.index = new THREE.BufferAttribute(geo.index.array.slice(0, upTo(geo.userData.steps, size)), 1); g.boundingSphere = geo.boundingSphere; return g; }
+
+const eye = new THREE.Vector3(), box = new THREE.Box3();
+// metres covered by one pixel at the nearest point of a box, and the way there
+export function away(mesh, camera) { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); return box.distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)); }
+export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements[5] * renderer.domElement.height);
+
+// Does the shadow of a box fall where the shadow map is used, within `reach` of the viewer? Further off the shadow from the city's
+// height map takes over. The box is moved along the light, step by step, until it is below the ground it stands on.
+export function shades(mesh, camera, light, reach) { if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); return shadesBox(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach); }
+export function shadesBox(box, camera, light, reach = 190) {
+  eye.setFromMatrixPosition(camera.matrixWorld); const e = light.matrixWorld.elements, h = box.max.y - box.min.y, far = Math.min(700, h / Math.max(.05, e[9])), n = Math.ceil(far / 80), d = far / n;
+  for (let i = 0; i <= n; i++) { if (box.distanceToPoint(eye) < reach + d / 2) return true; eye.x += e[8] * d; eye.y += e[9] * d; eye.z += e[10] * d; } return false;
+}
+
+// Lets a large model leave out its small parts by itself, in its shadow as well.
+export function lighten(mesh) {
+  const { steps } = mesh.geometry.userData; if (!steps) return mesh; mesh.geometry.computeBoundingBox(); const all = mesh.geometry.index.count;
+  mesh.onBeforeRender = (r, s, camera, g) => { g.setDrawRange(0, upTo(steps, away(mesh, camera) * pixel(r, camera))); };
+  mesh.onBeforeShadow = (r, o, camera, light, g) => { g.setDrawRange(0, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
+  mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
+}
+
+// The graphics card keeps its own copy of a shape. For shapes that never change, ours is given up once it is there: that halves
+// the memory of the city. If the card loses its copies, the page starts again at the same place (see main.js).
+export function handOver(geo) { for (const a of [...Object.values(geo.attributes), geo.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); return geo; }
+
+// A stand-in for a boat from afar: its hull with a pointed bow and one block for the cabin, in the average colours of the model.
+// Everything is read off the model: x runs to the bow, y up. 26 triangles.
+export function boatBlock(geo) {
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.attributes.color.array, K = geo.attributes.kit.array, I = geo.index.array, A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(); let x0 = 1e9, x1 = -1e9, w = 0;
+  for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); w = Math.max(w, Math.abs(P[i + 2])); }
+  let deck = 0; for (let i = 0; i < P.length; i += 3) if (Math.abs(P[i + 2]) > w * .85) deck = Math.max(deck, P[i + 1]);
+  const sum = { side: Array(8).fill(0), top: Array(8).fill(0), cabin: Array(8).fill(0) }, box = [1e9, -1e9, 0, deck];      // cabin: from, to, half its width, its top
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]], q = [a, b, c].map((v) => P[v * 3 + 1]), y = (q[0] + q[1] + q[2]) / 3, size = A.fromArray(P, b * 3).sub(D.fromArray(P, a * 3)).cross(B.fromArray(P, c * 3).sub(D)).length() / 2, high = y > deck + .25; if (y < 0) continue;
+    const s = sum[high ? 'cabin' : N[a * 3 + 1] > .7 ? 'top' : 'side']; for (let e = 0; e < 3; e++) s[e] += C[a * 3 + e] * size; for (let e = 0; e < 4; e++) s[3 + e] += K[a * 4 + e] % 2 * size; s[7] += size;
+    if (high && size > .25) for (const v of [a, b, c]) { box[0] = Math.min(box[0], P[v * 3]); box[1] = Math.max(box[1], P[v * 3]); box[2] = Math.max(box[2], Math.abs(P[v * 3 + 2])); if (P[v * 3 + 1] < deck + 6) box[3] = Math.max(box[3], P[v * 3 + 1]); }
+  }
+  const pos = [], nor = [], col = [], kit = [], face = (of, ...p) => { A.fromArray(p[1]).sub(D.fromArray(p[0])).cross(B.fromArray(p[2]).sub(D)).normalize(); const s = sum[of][7] ? sum[of] : sum.side; for (let i = 2; i < p.length; i++) for (const v of [p[0], p[i - 1], p[i]]) { pos.push(...v); nor.push(A.x, A.y, A.z); for (let e = 0; e < 3; e++) col.push(s[e] / s[7]); for (let e = 0; e < 4; e++) kit.push(s[3 + e] / s[7]); } };
+  const ring = (y, k) => [[x0, y, w * k], [x1 - (x1 - x0) * .35, y, w * k], [x1, y, 0], [x1 - (x1 - x0) * .35, y, -w * k], [x0, y, -w * k]], low = ring(-.3, .8), up = ring(deck, 1); for (let i = 0; i < 5; i++) { const j = (i + 1) % 5; face('side', low[i], low[j], up[j], up[i]); } face('top', ...up);
+  if (box[1] > box[0]) { const [a, b, c, h] = box, q = c * .85, f = b - (h - deck) * .5, lo = [[a, deck, q], [b, deck, q], [b, deck, -q], [a, deck, -q]], hi = [[a, h, q * .85], [f, h, q * .85], [f, h, -q * .85], [a, h, -q * .85]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face('cabin', lo[i], lo[j], hi[j], hi[i]); } face('cabin', ...hi); }
+  const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['kit', kit, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex([...Array(pos.length / 3).keys()]); g.computeBoundingSphere(); return g;
+}
+export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { g.setDrawRange(0, shades(mesh, camera, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }

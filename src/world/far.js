@@ -1,0 +1,90 @@
+// The region around the detailed city: mountains, the North Shore, and simple blocks for distant buildings.
+import * as THREE from 'three';
+import { U, patch } from '../core/shared.js';
+import { away, pixel } from './small.js';
+
+// Street lights across the water. Seen from the city the far shore lies nearly flat, and lights painted on the ground would run
+// together into a brown smear. Real lamps stay points however far away they are, so each one here is a point: never smaller
+// than a pixel or so but fainter instead, and always equally bright, so that nothing flickers while you move.
+const LIGHTS = 9000;
+export function lampsFar(d, height, inside, count = LIGHTS) {
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }, N = d.h.length, at = new Float32Array(count * 3), kind = new Uint8Array(count * 4); let n = 0;
+  for (let tries = 0; n < count && tries < count * 4; tries++) {
+    const i = Math.floor(rnd() * N), along = rnd() < .5, main = rnd() < .35, [a, b] = main ? [95 * 6, 62 * 8] : [95, 62];      // lamps stand along the streets that far land is painted with, and closer together on the main ones
+    let x = d.xy[i * 2] + (rnd() - .5) * 60, y = d.xy[i * 2 + 1] + (rnd() - .5) * 60; if (along) { x = Math.round(x / a) * a; y = Math.round(y / 34) * 34; } else { y = Math.round(y / b) * b; x = Math.round(x / 34) * 34; }
+    const z = height(x, y); if (inside(x, y, -30) || !(z > 1.5)) continue; const c = rnd();
+    at.set([x, z + 8, -y], n * 3); kind.set(c < .5 ? [255, 190, 118] : c < .82 ? [255, 150, 66] : c < .97 ? [226, 234, 255] : c < .985 ? [255, 60, 40] : [90, 255, 170], n * 4); kind[n * 4 + 3] = Math.round((main ? 150 : 70) + rnd() * 100); n++;
+  }
+  return { at: at.subarray(0, n * 3), kind: kind.subarray(0, n * 4), n };
+}
+const lampMat = () => new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  vertexShader: `attribute vec4 lamp; uniform float uHaze, uNight; varying vec3 vC; void main(){ vec4 p = viewMatrix * vec4(position, 1.); float far = max(-p.z, 1.); gl_Position = projectionMatrix * p;
+    float px = 900. * projectionMatrix[1][1] * 5.5 * (.5 + lamp.a) / far, size = clamp(px, 2.2, 9.); vC = pow(lamp.rgb, vec3(2.2)) * lamp.a * uNight * exp(-far * uHaze * 1.3) * mix(.12, 1., clamp(px / 2.2, 0., 1.)); gl_PointSize = size; }`,
+  fragmentShader: 'varying vec3 vC; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float d = dot(q, q); if (d > 1.) discard; gl_FragColor = vec4(vC * (1. - d) * (1.6 - d * .6), 1.); \n#include <colorspace_fragment>\n }' });
+
+export function farScene(d, man, ground) {
+  const { n, step, half } = d.meta, [x0, y0, x1, y1] = man.extent, pos = new Float32Array(n * n * 3), z = new Float32Array(n * n), idx = [];
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0, a = 0; i < n; i++, k++) { a = (a + d.z[k]) & 65535; z[k] = a / 10 - 300; }
+  const inside = (x, y, m) => x > x0 + m && x < x1 - m && y > y0 + m && y < y1 - m;
+  // The far land begins at the edge of the city: its first corners inside are moved back onto the edge. There it lies as low as the
+  // lowest ground of the city near by, so that no gap opens below it.
+  const edge = (v, lo, hi) => v >= lo && v - lo < step ? lo : v <= hi && hi - v < step ? hi : v, high = (x, y) => { const a = Math.min(n - 1.001, (x + half) / step), b = Math.min(n - 1.001, (y + half) / step), i = a | 0, j = b | 0, k = j * n + i; return (z[k] * (1 - a + i) + z[k + 1] * (a - i)) * (1 - b + j) + (z[k + n] * (1 - a + i) + z[k + n + 1] * (a - i)) * (b - j); };
+  const within = (v, lo, hi) => Math.min(hi - 1, Math.max(lo + 1, v)), rim = (x, y) => {
+    let h = high(x, y); if (!ground || h < 1) return h;
+    for (let q = -step; q <= step; q += 20) for (const [u, v] of [[x, y + q], [x + q, y]]) if (inside(u, v, -1) && !inside(u, v, 1)) h = Math.min(h, Math.max(1, ground(within(u, x0, x1), within(v, y0, y1))));
+    return h;
+  };
+  for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { let x = -half + i * step, y = -half + j * step, h = z[k]; if (inside(x, y, -1)) { x = edge(x, x0, x1); y = edge(y, y0, y1); h = inside(x, y, 0) ? -30 : rim(x, y); } pos[k * 3] = x; pos[k * 3 + 1] = h < 1 ? h > -30 && inside(x, y, -1200) ? -2.5 : Math.min(h, -14) : Math.max(1, h - (inside(x, y, -1) ? 1.5 : inside(x, y, -400) ? 3 : .6)); pos[k * 3 + 2] = -y; }
+  // coarser squares further out; each block of 4 x 4 cells picks one size
+  for (let j = 0; j < n - 1; j += 4) for (let i = 0; i < n - 1; i += 4) {
+    const r = Math.hypot(i - n / 2, j - n / 2) * step, s = r < 11000 ? 1 : r < 22000 ? 2 : 4;
+    for (let b = j; b < j + 4; b += s) for (let a = i; a < i + 4; a += s) { const k = b * n + a, q = s * n; if (Math.max(z[k], z[k + s], z[k + q], z[k + q + s]) < 1) continue; const x = -half + a * step, y = -half + b * step; if (inside(x, y, -1) && inside(x + step, y + step, -1)) continue; idx.push(k, k + s, k + q + s, k, k + q + s, k + q); }
+  }
+  // how built-up each corner is, counted from the mapped buildings and softened; beyond the mapped buildings the height decides
+  const near = new Float32Array(n * n), town = new Float32Array(n * n).fill(.85), B = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < d.h.length; i++) { const X = d.xy[i * 2], Y = d.xy[i * 2 + 1], p = Math.round((X + half) / step), q = Math.round((Y + half) / step); near[q * n + p] += Math.min(d.size[i * 2] * d.size[i * 2 + 1], 3000); B[0] = Math.min(B[0], X); B[1] = Math.min(B[1], Y); B[2] = Math.max(B[2], X); B[3] = Math.max(B[3], Y); }
+  for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const x = -half + i * step, y = -half + j * step; if (x < B[0] || x > B[2] || y < B[1] || y > B[3]) continue; let s = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) s += near[(j + b) * n + i + a] * (a || b ? .09 : .28); town[j * n + i] = Math.min(1, s / 1600); }
+  const full = new THREE.BufferGeometry(); full.setAttribute('position', new THREE.BufferAttribute(pos, 3)); full.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); full.computeVertexNormals();
+  // only the corners that a triangle uses, with direction and town in one byte a number
+  const at = new Map(); for (const k of idx) if (!at.has(k)) at.set(k, at.size); const m = at.size, P = new Float32Array(m * 3), N3 = full.attributes.normal.array, D = new Int8Array(m * 4), W = new Uint8Array(m * 4); for (const [k, i] of at) { for (let e = 0; e < 3; e++) { P[i * 3 + e] = pos[k * 3 + e]; D[i * 4 + e] = Math.round(N3[k * 3 + e] * 127); } W[i * 4] = Math.round(town[k] * 255); }
+  const g = new THREE.BufferGeometry(), num = m > 65535 ? Uint32Array : Uint16Array; for (const [k, a, n] of [['position', P, 3], ['normal', D, 4], ['town', W, 4]]) g.setAttribute(k, new THREE.BufferAttribute(a, n, n === 4)); g.setIndex(new THREE.BufferAttribute(num.from(idx, (k) => at.get(k)), 1)); g.computeBoundingSphere();
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
+    key: 'far', noCityShadow: true, vPars: 'attribute float town; varying float vTown;', vMain: 'vTown = town;', fPars: 'varying float vTown;', fColor: `
+      float h = vW.y, sl = 1. - N.y; vec2 p = vW.xz; float n1 = fbm(p * .0011), n2 = fbm(p * .009), n3 = fbm(p * .05);
+      vec3 forest = mix(vec3(.030, .052, .030), vec3(.058, .082, .040), n2) * mix(.65, 1.25, n3); 
+      // gardens and street trees between pale roofs, in blocks along the streets
+      vec2 blk = p / vec2(95., 62.); float lane = max(smoothstep(.43, .49, abs(fract(blk.x) - .5)), smoothstep(.41, .485, abs(fract(blk.y) - .5))) * exp(-length(vW - cameraPosition) * .00022); vec2 lot = floor(p / vec2(13., 17.));
+      vec3 town = mix(vec3(.055, .078, .038), vec3(.135, .13, .12), smoothstep(.30, .85, h21(lot) * .55 + n3 * .5)); town = mix(town, vec3(.10, .10, .102), lane * .7);
+      vec3 rock = mix(vec3(.16, .155, .15), vec3(.27, .265, .26), n3); float urban = smoothstep(300., 160., h + n1 * 120.) * smoothstep(.16, .05, sl) * smoothstep(.12, .55, vTown + (n2 - .5) * .25);
+      vec3 c = mix(forest, town, urban); c = mix(c, rock, smoothstep(1150., 1500., h + n2 * 500. - 250.) * smoothstep(.08, .3, sl + n3 * .1)); c = mix(c, vec3(.82, .85, .90), smoothstep(1250., 1480., h + (n2 - .5) * 420. - sl * 700.));
+      diffuseColor.rgb = c * mix(1., .75, uWet); emi = urban * uNight * vec3(.020, .0125, .0062) * (.12 + 1.5 * lane) * mix(.4, 1.3, n2); rough_ = 1.; occ = 1.;`,
+  });
+  const land = new THREE.Mesh(g, mat); land.frustumCulled = false;
+  const height = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i > n - 2 || j > n - 2) return -1; const u = a - i, v = b - j, k = j * n + i; return (z[k] * (1 - u) + z[k + 1] * u) * (1 - v) + (z[k + n] * (1 - u) + z[k + n + 1] * u) * v; };
+  const L = lampsFar(d, height, inside), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(L.at, 3)); lg.setAttribute('lamp', new THREE.BufferAttribute(L.kind, 4, true));
+  const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); land.onBeforeRender = () => { lamps.visible = U.uNight.value > .02; };      // only after dark
+
+  // distant buildings: one instanced box each, in 3 km squares, so that the ones behind you are skipped
+  const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1]) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
+  const shown = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = a | 0, j = b | 0, k = j * n + i, h = (q) => pos[q * 3 + 1] < -20 ? 9 : pos[q * 3 + 1]; return (h(k) * (1 - a + i) + h(k + 1) * (a - i)) * (1 - b + j) + (h(k + n) * (1 - a + i) + h(k + n + 1) * (a - i)) * (b - j); };
+  const areas = new Map(); order.forEach((i, rank) => { if (inside(d.xy[i * 2], d.xy[i * 2 + 1], -700) && shown(d.xy[i * 2], d.xy[i * 2 + 1]) < .5) return;      // the far land is too coarse for every bay: close by, no house stands in the sea
+    const k = `${Math.floor(d.xy[i * 2] / 3000)},${Math.floor(d.xy[i * 2 + 1] / 3000)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
+  const bm = patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
+    key: 'farb', noCityShadow: true, vPars: 'attribute vec4 fa, fs; varying vec4 vB; varying vec3 vL;', vMain: `float ca_ = cos(fa.w), sa_ = sin(fa.w); vec3 q_ = position * vec3(fs.x, fs.y + 3., fs.z); q_.y -= 3.; vL = q_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z); vB = fs;`,
+    fPars: 'varying vec4 vB; varying vec3 vL;', fColor: `
+      vec3 w = mix(mix(vec3(.46, .44, .40), vec3(.62, .62, .60), h11(vB.w * 31.)), mix(vec3(.30, .20, .16), vec3(.28, .34, .37), step(.5, h11(vB.w * 7.))), step(.62, h11(vB.w * 13.))); vec3 roof = vec3(.22, .215, .21) * mix(.6, 1.4, h11(vB.w * 91.)); float top = step(.5, N.y);
+      float u = abs(N.y) > .5 ? 0. : (abs(vL.x) > vB.x * .499 ? vL.z : vL.x); vec2 cl = vec2(u / 3.2, vL.y / 3.1); vec2 fw = fwidth(cl); float wn = (1. - top) * smoothstep(.0, .12, .32 - abs(fract(cl.x) - .5)) * smoothstep(.0, .12, .3 - abs(fract(cl.y) - .5)); wn = mix(wn, .34 * (1. - top), smoothstep(.3, .9, max(fw.x, fw.y)));
+      diffuseColor.rgb = mix(mix(w, roof, top), vec3(.06, .07, .08), wn * .85); rough_ = mix(.85, .25, wn); float on = mix(step(.6, h21(floor(cl) + vB.w * 77.)), .4, smoothstep(.3, .9, max(fw.x, fw.y))); emi = wn * on * uNight * mix(vec3(1., .66, .36), vec3(1., .86, .66), h11(vB.w * 57.)) * mix(.12, .62, pow(h11(vB.w * 173.), 2.)); occ = .85;`,
+  });
+  const blocks = new THREE.Group(); for (const list of areas.values()) {
+    const b = new THREE.InstancedBufferGeometry(), A = new Float32Array(list.length * 4), S = new Float32Array(list.length * 4), bb = new THREE.Box3(), v = new THREE.Vector3(); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
+    list.forEach(([i], k) => { const x = d.xy[i * 2], y = d.g[i] / 10, z = -d.xy[i * 2 + 1], w = d.size[i * 2], l = d.size[i * 2 + 1], r = Math.hypot(w, l) / 2; A.set([x, y, z, d.a[i] / 255 * Math.PI], k * 4); S.set([w, d.h[i], l, (i * 7919 % 997) / 997], k * 4); bb.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + d.h[i], z + r)); });
+    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; b.boundingBox = bb; b.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(b, bm); m.userData.ranks = list.map(([, rank]) => rank); blocks.add(m);
+    // the rows come largest first, seen from the middle of the city: from where you are, those below a pixel and a half are left out
+    const look = list.map(([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))), mid = Math.hypot(...bb.getCenter(v).sub(new THREE.Vector3(mx, 0, -my)).toArray()); m.onBeforeRender = (r, s, camera, g) => {
+      const least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / Math.max(1500, mid); let a = 0, z = m.userData.most ?? list.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
+    };
+  }
+  // draws only the n buildings that stand out most
+  const most = (n) => { for (const m of blocks.children) { const r = m.userData.ranks, k = r.findIndex((q) => q >= n); m.userData.most = k < 0 ? r.length : k; m.visible = k !== 0; } };
+  return { land, blocks, most };
+}

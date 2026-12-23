@@ -1,0 +1,18 @@
+name: Idea, or a new city
+description: Tell us before you start on something big
+labels: [idea]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to add or change?
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: Why is it better for the people who play?
+      description: If it goes against an entry in DECISIONS.md, say which one.
+  - type: textarea
+    id: data
+    attributes:
+      label: For a new city, which open data is there, and under which licence?

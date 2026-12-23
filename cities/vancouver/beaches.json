@@ -1,0 +1,14 @@
+{
+  "_help": "How the bottom falls away from the water's edge at each beach, read by pipeline/18_beaches.py. at and reach: middle and radius in city metres. slope: metres down for each metre out. No depth survey covers the first 100 m, so every slope is an estimate: the distance from the water's edge in the federal scan (August 2018) to the outer line of sand and rock on OpenStreetMap, read as low tide at about -3 m.",
+  "slope": 0.07,
+  "beaches": [
+    { "name": "Kits Beach, south", "at": [-2453, -1081], "reach": 90, "slope": 0.05, "guess": true },
+    { "name": "Kits Beach, middle", "at": [-2403, -1009], "reach": 75, "slope": 0.07, "guess": true },
+    { "name": "Kits Beach, north", "at": [-2305, -851], "reach": 110, "slope": 0.10, "guess": true },
+    { "name": "English Bay, south", "at": [-1675, 90], "reach": 110, "slope": 0.12, "guess": true },
+    { "name": "English Bay, north", "at": [-1650, 330], "reach": 150, "slope": 0.055, "guess": true },
+    { "name": "Sunset Beach", "at": [-1330, -590], "reach": 230, "slope": 0.14, "guess": true },
+    { "name": "Second Beach", "at": [-2137, 1050], "reach": 170, "slope": 0.035, "guess": true },
+    { "name": "Third Beach", "at": [-2615, 2130], "reach": 220, "slope": 0.04, "guess": true }
+  ]
+}

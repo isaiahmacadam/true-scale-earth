@@ -1,0 +1,74 @@
+{
+  "_help": "What the ground is made of and what stands at the edge of it, place by place. Read by pipeline/paving.py. Coordinates are metres from the city's origin, x east and y north. Surfaces are drawn in src/core/materials.js, edges and lamps in src/world/props.js.",
+  "_sources": "Widths of the seawall: City of Vancouver waterfront inventory, surveyed 2005. Gastown sidewalk pattern: City of Vancouver streetscape drawing, 2016. Paving, railings and lamps: seen in photos from Wikimedia Commons, 2010 to 2026. Positions: OpenStreetMap and City of Vancouver open data.",
+
+  "_land": "Quays and decks that the map shows as open water, outlined from the laser scan. seen: how the outline was found.",
+  "land": [
+    { "name": "Head of False Creek: quay, Science World's deck, boat basin", "seen": "federal laser scan 2016; the mapped shore was up to 24 m too far inland",
+      "outline": [[1330, -1063.5], [1287, -1063.5], [1266, -1063.5], [1262, -1067], [1261.5, -1135], [1257.5, -1139], [1257.5, -1206.2], [1248, -1205.6], [1238, -1205], [1225, -1207.5], [1214, -1214], [1219.5, -1222.5], [1212.5, -1231], [1208.5, -1241], [1207.2, -1251], [1208.8, -1262], [1212.5, -1272], [1205.5, -1279], [1212, -1287], [1225, -1293.5], [1240, -1296.3], [1256, -1293.8], [1266, -1288.5], [1276, -1281.5], [1297, -1281.5], [1297, -1300], [1311, -1311], [1313, -1314], [1313, -1352], [1310, -1359], [1302, -1366], [1299, -1367.5], [1277, -1367.5], [1277, -1361], [1271, -1361], [1271, -1368], [1208, -1368], [1208, -1390], [1330, -1390]] },
+    { "name": "Granville Island: wharf north of the public market", "seen": "federal laser scan 2016: a level deck at 3.7 m", "outline": [[-1094, -1287], [-1094, -1267], [-1043.2, -1267], [-1043.2, -1287]] },
+    { "name": "Granville Island: deck east of the public market", "seen": "federal laser scan 2016: a level deck at 3.6 m", "outline": [[-1006, -1291], [-996, -1286.5], [-987, -1292.5], [-977.5, -1302.5], [-981.5, -1310.3], [-990, -1317], [-1000, -1311]] }
+  ],
+
+  "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
+  "quays": [
+    { "name": "Harbour Green Park", "from": [143, 586], "to": [-150, 757], "walk": 6, "surface": "seawalk", "bike": 4, "bands": 9, "strip": "grass", "edge": "blocks", "lamp": "lantern", "lamps_every": 14, "bench": "bench_iron" },
+    { "name": "Coal Harbour marina", "from": [-168, 764], "to": [-538, 813], "walk": 5, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 16, "bench": "bench_iron" },
+    { "name": "Coal Harbour, west basin", "from": [-538, 813], "to": [-690, 918], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
+    { "name": "Coal Harbour, Denman Street end", "from": [-690, 918], "to": [-830, 1002], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
+    { "name": "False Creek at Granville Bridge", "from": [-500, -1512], "to": [-352, -1510], "walk": 7, "surface": "brickwalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
+    { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22 },
+    { "name": "Yaletown quay", "from": [-100, -1502], "to": [338, -1319], "walk": 6, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Coopers' Park", "from": [353, -1332], "to": [545, -1283], "walk": 5, "surface": "pebble", "edge": "blocks", "lamp": "globe", "lamps_every": 24 },
+    { "name": "Plaza of Nations", "from": [545, -1283], "to": [768, -1160], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Science World, north quay", "from": [1266, -1063.5], "to": [1216, -1213], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Science World, south deck", "from": [1207, -1280], "to": [1276, -1281.5], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 24 },
+    { "name": "Boat basin", "from": [1276, -1281.5], "to": [1208, -1368], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Olympic Village, east", "from": [1207, -1380], "to": [1078, -1392], "walk": 3, "reach": 20, "surface": "seawalk", "edge": "rail_cable", "lamp": "disc" },
+    { "name": "Olympic Village, basin and west", "from": [1062, -1391], "to": [845, -1354], "walk": 3, "reach": 24, "surface": "seawalk", "edge": "rail_cable", "lamp": "disc" },
+    { "name": "South shore", "from": [500, -1488], "to": [212, -1704], "walk": 4, "surface": "seawalk", "bike": 4, "edge": "low_wall", "lamp": "boxlamp", "lamps_every": 22 }
+  ],
+
+  "_streets": "Paving of a street between two others. road and walk: the surfaces. fans: half circles of brick against the buildings. crossings: how crosswalks are laid. chain: bollards with chains near the corners.",
+  "streets": [
+    { "name": "Water Street, west", "street": "Water Street", "from": [752, 4], "to": [888, -31], "road": "blockroad", "walk": "brick", "fans": 5.5, "curb": "granite", "crossings": "granite", "lamp": "gastown", "chain": true, "seen": "2024-07" },
+    { "name": "Water Street, middle", "street": "Water Street", "from": [888, -31], "to": [1063, -79], "road": "blockroad", "walk": "brick", "fans": 5.5, "curb": "granite", "crossings": "granite", "lamp": "gastown", "chain": true, "seen": "2024-06" },
+    { "name": "Water Street, east", "street": "Water Street", "from": [1063, -79], "to": [1200, -120], "road": "blockroad", "walk": "brick", "fans": 5.5, "curb": "granite", "crossings": "granite", "lamp": "gastown", "chain": true, "seen": "2024-07" },
+    { "name": "Alexander Street", "street": "Alexander Street", "from": [1275, -118], "to": [1372, -93], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2019" },
+    { "name": "Powell Street", "street": "Powell Street", "from": [1213, -125], "to": [1330, -190], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2025-05" },
+    { "name": "Carrall Street", "street": "Carrall Street", "from": [1217, -69], "to": [1213, -125], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2026-05" },
+    { "name": "Carrall Street, south of the square", "street": "Carrall Street", "from": [1217, -181], "to": [1215, -237], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2026-05" },
+    { "name": "Abbott Street", "street": "Abbott Street", "from": [1077, -30], "to": [1035, -190], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2024-06" },
+    {"name": "East Hastings, plain concrete to the walls", "street": "East Hastings Street", "from": [1226, -351], "to": [1700, -368], "walk": "sidewalk", "takes": ["path", "paved", "plaza", "grass", "gravel"], "seen": "2024-05"},
+    { "name": "Chinatown, West Pender Street at the gate", "street": "West Pender Street", "from": [1125, -432], "to": [1164, -442], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
+    { "name": "Chinatown, West Pender Street", "street": "West Pender Street", "from": [1164, -442], "to": [1209, -458], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
+    { "name": "Chinatown, East Pender Street", "street": "East Pender Street", "from": [1209, -458], "to": [1690, -474], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
+    { "name": "Chinatown, Keefer Street", "street": "Keefer Street", "from": [1345, -600], "to": [1690, -574], "walk": "pebble", "lamp": "red_lamp" },
+    { "name": "Cambie Street", "street": "Cambie Street", "from": [900, 14], "to": [872, -100], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2024-06" },
+    { "name": "Hamilton Street by Victory Square", "street": "Hamilton Street", "from": [803, -202], "to": [700, -310], "road": "setts", "seen": "2026-12, confirmed by a local; paving from 1924" }
+  ],
+  "_chains": "Bollards with a chain between them, along lines from point to point.",
+  "chains": [
+    { "name": "Maple Tree Square", "lines": [[[1219.5, -123.0], [1227.4, -129.1]], [[1230.6, -131.5], [1235.0, -134.5]], [[1250.5, -141.4], [1262, -142.9]], [[1213.5, -132.8], [1221, -138.6]], [[1230, -144.8], [1240.5, -149.2]]], "seen": "2025-05" }
+  ],
+  "_squares": "Round areas, for junctions that are paved as one. bike: a bike path across it has the same bricks.",
+  "_commons": "Places without kerbs, where everybody shares the lanes. outline: how far it goes. lanes: paving of the streets and walks. yards: all the rest. decks: timber wharves, a step higher.",
+  "commons": [
+    { "name": "Granville Island", "lanes": "blockroad", "yards": "road", "no_lawn": [[[-985, -1441], [-977, -1449.5], [-957, -1473], [-800, -1656], [-826, -1656], [-960, -1488], [-990, -1450]]], "seen": "photos on Wikimedia Commons, 2009 to 2023: grey interlocking pavers from wall to wall, no kerbs",
+      "outline": [[-1190, -1255], [-930, -1255], [-690, -1560], [-690, -1700], [-800, -1697], [-905, -1666], [-1015, -1639], [-1037, -1626], [-1082, -1600], [-1125, -1583], [-1160, -1550], [-1200, -1500]],
+      "decks": [[[-1034, -1331], [-1007, -1296], [-1006, -1290], [-997, -1284], [-972, -1300], [-945, -1345], [-968, -1368], [-983, -1358], [-1005, -1331], [-1022, -1342]], [[-1096, -1282.5], [-1096, -1262], [-1040, -1262], [-1040, -1282.5]]] }
+  ],
+
+  "_squares": "Round areas, for junctions that are paved as one.",
+  "squares": [
+    {"name": "Kitsilano Pool", "at": [-2690, -1222], "radius": 105, "walk": "sidewalk", "takes": ["plaza", "paved"], "seen": "2020-09"},
+    {"name": "Kitsilano Beach, by the restaurant", "at": [-2385, -1128], "radius": 70, "walk": "sidewalk", "takes": ["plaza", "paved"], "seen": "2013-08"},
+    { "name": "Water and Cambie", "at": [888, -31], "radius": 15, "road": "brickroad", "walk": "brick", "seen": "2024-06" },
+    { "name": "Maple Tree Square", "at": [1212, -128], "radius": 24, "bike": true, "road": "crossbrick", "walk": "brick", "lamp": "gastown", "seen": "2025-05" },
+    { "name": "Maple Tree Square, east to the wedge", "at": [1238, -142], "radius": 23, "bike": true, "road": "crossbrick", "walk": "brick", "lamp": "gastown", "seen": "2025-05" },
+    { "name": "Maple Tree Square, south", "at": [1218, -158], "radius": 18, "bike": true, "road": "crossbrick", "walk": "brick", "lamp": "gastown", "seen": "2025-05" },
+    { "name": "Alexander Street, north side", "at": [1261, -117], "radius": 14, "walk": "brick", "seen": "2019" },
+    { "name": "Carrall Street, east side", "at": [1226, -186], "radius": 17, "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2026-05" },
+    { "name": "Carrall Street, corner of Cordova", "at": [1224, -212], "radius": 18, "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2026-05" }
+  ]
+}
