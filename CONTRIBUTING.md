@@ -153,6 +153,7 @@ When somebody reports a fault, it is an example. Find the cause, fix it where it
 | Edges with a drop and no railing, wall, stone or planting | `node tools/check-edges.mjs` looks at every square metre that somebody can stand on. Edges that are open in reality go into `cities/<city>/open-edges.json`, with the reason |
 | Places where the bike gets stuck, falls through or bounces | `node tools/check-roam.mjs` sends a robot cyclist down every street, path, ramp and dock, and off them |
 | Buttons on a phone that cover each other, or something only a keyboard can do | `node --test tests/touch.test.js`, and `node tools/check-touch.mjs`, which plays with a finger only |
+| A tablet or phone that is turned while playing: the picture upside down, cut off, or touches in the wrong place | `node --test tests/turned.test.js`, and `node tools/check-turn.mjs`, which turns the device every way, back and forth |
 | Something that a game controller cannot do, or a hint that names the wrong button | `node --test tests/pad.test.js`, and `node tools/check-pad.mjs`, which plays with a simulated controller only |
 | Something that looked right yesterday | `node tools/views.mjs <folder> <earlier folder>` photographs fixed viewpoints and names the ones that changed. Look at each of those |
 

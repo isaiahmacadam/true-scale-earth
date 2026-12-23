@@ -4,6 +4,7 @@ import { AUTHOR, SOURCE } from './settings.js';
 import './ui/style.css';
 import { intro } from './intro/intro.js';
 import { start } from './ui/theme.js';
+import { settle } from './ui/screen.js';
 
 console.info(`True Scale Earth. Created by ${AUTHOR}. ${SOURCE}`);
-start((light) => intro.light(light)); intro.start(); import('./main.js'); visit();
+settle(); start((light) => intro.light(light)); intro.start(); import('./main.js'); visit();

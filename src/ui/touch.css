@@ -1,6 +1,6 @@
 /* Phones and tablets: two thumbs, a low screen. Left, the stick appears where the thumb lands. Right, only what a ride needs.
    Everything else waits behind the menu button and the vehicle button. */
-.turned :is(#view, #ui, #intro) { inset: auto; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: translateX(var(--h)) rotate(90deg); }
+.turned :is(#view, #ui, #intro) { inset: auto; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: translateX(var(--h)) rotate(90deg); } .turned.left :is(#view, #ui, #intro) { transform: translateY(var(--w)) rotate(-90deg); }
 .turned .panel, .turned .panel * { touch-action: none; }
 .touch, .menu, .more, .thumbs, .shut { display: none; } body:not(.turned) .level { display: none; }
 @keyframes appear { from { opacity: 0; } }

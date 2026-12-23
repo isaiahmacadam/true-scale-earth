@@ -1,0 +1,37 @@
+// Turns a phone and a tablet every way while the game runs, back and forth, and looks after each turn: the game fills the screen,
+// it stays as it lay on the glass, a finger lands where it touches, the view and the map have their new size, and nothing stays held.
+// usage: npm run build, then: node tools/check-turn.mjs [folder for pictures] [tablet,phone]        It needs Playwright, see tools/views.mjs.
+import { createServer } from 'node:http'; import { readFileSync, existsSync, mkdirSync, writeFileSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
+
+const { chromium } = createRequire(import.meta.url)('playwright'), out = process.argv[2], root = resolve(process.env.DIST || 'dist'), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' }; if (out) mkdirSync(out, { recursive: true });
+const SCREENS = { tablet: [1180, 820], phone: [852, 393] }, TYPE = { 0: 'portraitPrimary', 90: 'landscapePrimary', 180: 'portraitSecondary', 270: 'landscapeSecondary' }, WAY = [0, 90, 180, 270, 0, 270, 180, 90, 270, 0, 90];
+const server = createServer((q, r) => { const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); }).listen(0);
+const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] }), wrong = [], names = process.argv[3]?.split(',') || Object.keys(SCREENS);
+
+for (const name of names) {
+  const [L, S] = SCREENS[name], cx = await browser.newContext({ viewport: { width: L, height: S }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 }), page = await cx.newPage(), cdp = await cx.newCDPSession(page); page.on('pageerror', (e) => wrong.push(`${name}: ${e.message}`));
+  let lay = 90;                                         // how the game should lie: as the device was last held on its side
+  const turn = (a) => { if (a % 180) lay = a; const [width, height] = a % 180 ? [L, S] : [S, L]; return cdp.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenWidth: width, screenHeight: height, screenOrientation: { type: TYPE[a], angle: a } }); };
+  const still = async () => { await page.waitForTimeout(200); await page.waitForFunction(() => !document.body.classList.contains('turning'), null, { timeout: 30000 }); }, finger = (type, ...p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p });
+  await turn(90); await page.goto(`http://localhost:${server.address().port}/?hold&sky=128`); await page.waitForFunction(() => globalThis.game?.fly !== undefined, null, { timeout: 90000 });
+  await page.evaluate(async () => { const g = game; for (let i = 0; i < 1200 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, 120) < 1); i++) await new Promise((r) => setTimeout(r, 50)); await g.loaded; g.set('sound', false); });
+  const look = async (a, what) => {
+    const bad = await page.evaluate(({ lay, a, L, S }) => {
+      const bad = [], [w, h] = ['--w', '--h'].map((v) => parseFloat(document.documentElement.style.getPropertyValue(v))), ui = document.querySelector('#ui'), R = (e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round).join(); }, all = [0, 0, innerWidth, innerHeight].join(), m = getComputedStyle(ui).transform.match(/-?\d[\d.e-]*/g)?.map(Number) || [1, 0], lies = Math.round(a + Math.atan2(m[1], m[0]) * 180 / Math.PI + 360) % 360; game.step(.05); game.draw();
+      if (lies !== lay) bad.push(`the game lies by ${lies} degrees on the glass and not by ${lay}`); if (R(ui) !== all) bad.push(`the controls cover ${R(ui)} of ${all}`); if (!document.querySelector('#ui.title') && R(document.querySelector('#view')) !== all) bad.push(`the view covers ${R(document.querySelector('#view'))} of ${all}`);
+      if (Math.abs(game.camera.aspect - L / S) > .01) bad.push(`the view is ${game.camera.aspect.toFixed(2)} wide`); if (document.documentElement.scrollWidth > innerWidth || scrollX || scrollY) bad.push('the page moves'); if (w !== L || h !== S) bad.push(`measured ${w} by ${h}`); return bad;
+    }, { lay, a, L, S }); for (const b of bad) wrong.push(`${name}, ${what}, held at ${a}: ${b}`); if (out) writeFileSync(join(out, `${name}-${what}-${a}.jpg`.replaceAll(' ', '-')), Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 })).data, 'base64'));       // Playwright's own pictures would turn the device back
+  };
+  const spot = (a, x, y) => a % 180 ? [x, y] : (a + 90) % 360 === lay ? [S - y, x] : [y, L - x];
+  for (const a of [0, 270, 180]) { await turn(a); await still(); await look(a, 'title'); } await turn(90); await still(); await page.evaluate(() => { game.begin(); for (let i = 0; i < 4; i++) game.step(.05); }); await page.waitForTimeout(1200);
+  for (const a of WAY) {
+    // a thumb steers while the device turns: it lets go, and the next one works at once
+    await page.evaluate(() => { game.travel(...game.city.man.spawn.xy); game.rider.v = 0; game.step(.05); }); const [x0, y0] = [L * .2, S * .6]; await finger('touchStart', { id: 1, x: 150, y: 200 }); await turn(a); await still(); if (await page.evaluate(() => !!game.input.stick || !!game.input.drag || game.input.keys.size > 0)) wrong.push(`${name}, held at ${a}: a finger stays behind`); await finger('touchEnd'); await look(a, 'ride');
+    const [x, y] = spot(a, x0, y0), [X, Y] = spot(a, x0, y0 - 60); await finger('touchStart', { id: 2, x, y }); await finger('touchMove', { id: 2, x: X, y: Y }); await page.waitForTimeout(60); const go = await page.evaluate(() => { for (let i = 0; i < 6; i++) game.step(.05); return [game.input.go, game.input.turn, game.input.stick?.x, game.input.stick?.y]; }); await finger('touchEnd'); if (!(go[0] > .9 && Math.abs(go[1]) < .1)) wrong.push(`${name}, held at ${a}: a thumb pushed ahead gives ${go}`);
+  }
+  // the map and a list stay open through a turn
+  await page.evaluate(() => game.ui.on.key?.('KeyM')); const map = await page.evaluate(() => { if (!document.querySelector('.map')) document.querySelector('.mini button').click(); return !!document.querySelector('.map canvas'); }); if (!map) wrong.push(`${name}: no map to turn`); else for (const a of [0, 270, 90]) { await turn(a); await still(); await look(a, 'map'); const ok = await page.evaluate(() => { const c = document.querySelector('.map canvas'); return Math.abs(c.width / c.height - c.offsetWidth / c.offsetHeight) < .02; }); if (!ok) wrong.push(`${name}, held at ${a}: the map is stretched`); }
+  // back and forth faster than it can come to rest
+  await page.evaluate(() => document.querySelector('.map > button')?.click()); for (const a of [0, 90, 0, 270, 0, 90, 270, 0, 90]) { await turn(a); await page.waitForTimeout(60); } await still(); await look(90, 'after a quick back and forth'); await cx.close();
+}
+await browser.close(); server.close(); console.log(wrong.length ? wrong.map((w) => `WRONG ${w}`).join('\n') : ''); console.log(`${names.length} devices turned: ${wrong.length} things wrong`); process.exit(wrong.length ? 1 : 0);

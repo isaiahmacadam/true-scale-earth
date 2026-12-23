@@ -20,6 +20,7 @@ export function slides(root) {
     if (!g || e.pointerId !== g.id) return; const { roll, slider, way } = g; let v = e.timeStamp - g.t > 60 ? 0 : g.v * 16; g = null; if (!area.turned) return; if (!way && slider) put(slider, at(e)[0]);
     const on = () => { v *= .95; if (Math.abs(v) < .3) return; roll.scrollTop -= v; glide = requestAnimationFrame(on); }; if (way === 'roll') on();
   });
+  addEventListener('turning', () => { g = null; });
   // the browser took the touch for scrolling: a slider under the finger keeps the value it had
   root.addEventListener('pointercancel', (e) => { if (g?.slider && e.pointerId === g.id && g.slider.value !== g.was) { g.slider.value = g.was; g.slider.dispatchEvent(new Event('input', { bubbles: true })); } if (e.pointerId === g?.id) g = null; });
 }

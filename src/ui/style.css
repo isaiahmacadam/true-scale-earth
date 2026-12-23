@@ -2,8 +2,10 @@
 @import '@fontsource/barlow-condensed/600.css';
 :root { --ink: #f4f7f6; --soft: rgba(244, 247, 246, .74); --glass: rgba(12, 24, 31, .62); --line: rgba(244, 247, 246, .16); --go: #7ad465; --panel: #10202a; --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); --w: 100vw; --h: 100vh; --sheet: clamp(400px, calc(var(--w) * .4), 640px); font-family: 'Figtree Variable', system-ui, sans-serif; color: var(--ink); -webkit-text-size-adjust: 100%; }
 * { box-sizing: border-box; }
-/* turned by a quarter, the top of the game lies along the right edge of the screen */
+/* turned by a quarter, the top of the game lies along the right edge of the screen, or along the left one, see screen.js */
 body.turned { --st: env(safe-area-inset-right, 0px); --sr: env(safe-area-inset-bottom, 0px); --sb: env(safe-area-inset-left, 0px); --sl: env(safe-area-inset-top, 0px); }
+body.turned.left { --st: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-top, 0px); --sb: env(safe-area-inset-right, 0px); --sl: env(safe-area-inset-bottom, 0px); }
+body::after { content: ''; position: fixed; inset: 0; z-index: 9; background: #10202a; opacity: 0; pointer-events: none; transition: opacity .35s; } body.turning::after { opacity: 1; transition: none; } html:not([data-theme=dark]) body:has(#ui.title)::after { background: #fff; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #fff; overscroll-behavior: none; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; user-select: none; -webkit-user-select: none; outline: none; }
 #intro { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -32,7 +34,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 [data-theme=dark] :is(.start, .shade) { --paper: #12171a; --ink: #f3f2ee; --soft: #aab2b6; --line: #f3f2ee; --red: #ff6a55; --on: #12171a; } [data-theme=dark], [data-theme=dark] body { background: #12171a; }
 .shade { position: absolute; inset: 0 auto 0 0; width: calc(var(--sheet) + var(--sl)); background: var(--paper); border-right: 1px solid var(--line); transition: opacity .6s, transform .6s; } #ui:not(.title) .shade, #ui.leaving .shade { opacity: 0; transform: translateX(-40px); }
 /* what the city shows best stands in the middle of the part beside the sheet, and glides to the middle of the screen at the start */
-:is(#view, #intro) { transition: translate .9s ease; } body:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: calc(var(--sheet) / 2) 0; } body.turned:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: 0 calc(var(--sheet) / 2); }
+:is(#view, #intro) { transition: translate .9s ease; } body:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: calc(var(--sheet) / 2) 0; } body.turned:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: 0 calc(var(--sheet) / 2); } body.turned.left:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: 0 calc(var(--sheet) / -2); }
 .start { position: absolute; left: var(--sl); top: 0; bottom: 0; width: var(--sheet); padding: max(var(--pad), var(--st)) var(--pad) max(var(--pad), var(--sb)); display: flex; flex-direction: column; align-items: flex-start; overflow: auto; scrollbar-width: none; pointer-events: auto; transition: opacity .4s, transform .5s; } #ui:not(.title) .start, #ui.leaving .start { opacity: 0; pointer-events: none; transform: translateX(-40px); }
 .start :is(h1, .name, .go, .links, kbd, summary) { font-family: var(--card); font-weight: 600; } .start .name { font-size: 24px; line-height: 1; margin: 0 0 auto; padding-bottom: 20px; color: var(--ink); }
 .start h1 { font-size: min(calc((var(--sheet) - 2 * var(--pad)) * .262), 150px); line-height: .86; margin: 0 0 .16em -.03em; } .start p { font-size: 19px; line-height: 1.4; margin: 0 0 22px; }

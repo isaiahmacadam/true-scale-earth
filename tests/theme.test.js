@@ -17,4 +17,5 @@ test('a choice is remembered under one name on both pages, and dark is the only 
   const { start, show, isLight } = await import('../src/ui/theme.js'); start((l) => said.push(l)); assert.ok(isLight()); assert.equal(button.textContent, 'Dark colours');
   click({ target: button }); assert.deepEqual(kept, { theme: 'dark' }); assert.equal(button.textContent, 'Light colours'); click({ target: button }); assert.deepEqual(kept, {}); assert.deepEqual(said, [false, true]);
   show(true); assert.equal(bar.content, '#12171a'); show(false); assert.equal(bar.content, '#ffffff'); assert.match(read('site/contribute.html'), /localStorage\.(get|set)Item\(\s*['"]theme['"]/);
+  assert.match(read('site/contribute.html'), /<button id="theme"[^>]*><\/button><\/header>/); assert.match(read('site/contribute.html'), /aria-label', dark\(\) \? 'Light colours' : 'Dark colours'/);          // a small icon in the corner with a name for screen readers
 });

@@ -171,6 +171,26 @@
         font-size: 22px;
         font-weight: 600;
       }
+      header a[href='../'] {
+        margin: 0 clamp(4px, 1vw, 14px) 0 auto;
+      }
+      #theme {
+        width: 44px;
+        height: 44px;
+        margin-right: -11px;
+        padding: 11px;
+        flex: none;
+      }
+      #theme svg {
+        display: block;
+        width: 22px;
+        height: 22px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
       .top {
         padding: clamp(10px, 1.6vw, 24px) var(--side) clamp(22px, 2.4vw, 36px);
         display: grid;
@@ -632,10 +652,28 @@
           justify-self: start;
         }
       }
+
+      /* small phones: a second link stands beside the button instead of taking a row of its own */
+      @media (max-width: 400px) {
+        header {
+          font-size: 19px;
+        }
+        .go {
+          font-size: 22px;
+          padding-inline: 15px;
+        }
+        .acts {
+          gap: 8px 16px;
+        }
+        .acts .text,
+        .foot {
+          font-size: 18px;
+        }
+      }
     </style>
   </head>
   <body>
-    <header><span id="name">True Scale Earth</span><a id="up" href="#start" hidden>‹ How to contribute</a><a href="../">Play the game</a></header>
+    <header><span id="name">True Scale Earth</span><a id="up" href="#start" hidden>‹ How to contribute</a><a href="../">Play the game</a><button id="theme" type="button"></button></header>
     <main>
       <div class="view" id="start">
         <div class="top">
@@ -708,7 +746,6 @@
       <p>
         Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps Foundation. Contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada.
       </p>
-      <button class="text" id="theme"></button>
     </footer>
     <script id="data" type="application/json">DATA</script>
     <script type="module">
@@ -722,7 +759,13 @@
           return e;
         };
       const dark = () => document.documentElement.dataset.theme === 'dark',
-        other = () => ($('#theme').textContent = dark() ? 'Light colours' : 'Dark colours');
+        // a moon while it is light, a sun while it is dark: the switch shows what you get, and the start page has the same two
+        MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>',
+        SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>',
+        other = () => {
+          $('#theme').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${dark() ? SUN : MOON}</svg>`;
+          $('#theme').setAttribute('aria-label', dark() ? 'Light colours' : 'Dark colours');
+        };
       $('#theme').addEventListener('click', () => {
         paint(!dark());
         other();

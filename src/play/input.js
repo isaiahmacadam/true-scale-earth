@@ -46,7 +46,7 @@ export class Input {
   async enableTilt(on) {
     if (this.tiltFn) { removeEventListener('deviceorientation', this.tiltFn); this.tiltFn = null; this.tilt = null; } if (!on) return true; const D = globalThis.DeviceOrientationEvent; if (!D) return false;
     if (D.requestPermission) { try { if (await D.requestPermission() !== 'granted') return false; } catch { return false; } }
-    this.tiltFn = (e) => { const o = screen.orientation?.angle ?? globalThis.orientation ?? 0; const v = o === 90 || area.turned ? e.beta : o === 270 || o === -90 ? -e.beta : e.gamma; if (v !== null) this.tilt = Math.max(-1, Math.min(1, (Math.abs(v) < 2.5 ? 0 : v - Math.sign(v) * 2.5) / 24)); }; addEventListener('deviceorientation', this.tiltFn); return true;
+    this.tiltFn = (e) => { const v = [e.gamma, e.beta, -e.gamma, -e.beta][area.lies / 90] ?? null; if (v !== null) this.tilt = Math.max(-1, Math.min(1, (Math.abs(v) < 2.5 ? 0 : v - Math.sign(v) * 2.5) / 24)); }; addEventListener('deviceorientation', this.tiltFn); return true;
   }
   // plane: the state of the flight, or false on the ground
   read(dt = .016, walk = false, plane = false) {

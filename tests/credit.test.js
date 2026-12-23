@@ -7,7 +7,7 @@ test('the creator is named on the pages, in the licence and in the finished file
   assert.equal(AUTHOR, 'Isaiah Macadam');
   for (const f of ['LICENSE-EXCEPTION.md', 'LICENSE-DATA.md', 'CREDITS.md', 'README.md', 'package.json']) assert.ok(read(f).includes(AUTHOR), f);
   for (const n of AUTHOR.split(' ')) assert.ok(read('CITATION.cff').includes(n), 'CITATION.cff');
-  assert.ok(read('index.html').includes(`<meta name="author" content="${AUTHOR}">`)); assert.ok(page().transformIndexHtml(read('index.html')).includes(`<p class="by">${SHOWN}</p>`)); assert.match(read('src/ui/ui.js'), /class="by">\$\{CREDIT\}/);
+  assert.ok(read('index.html').includes(`<meta name="author" content="${AUTHOR}">`)); assert.ok(page().transformIndexHtml(read('index.html')).includes(`<p class="by">${SHOWN}</p>`)); assert.equal(read('src/ui/ui.js').match(/class="by">\$\{CREDIT\}/g).length, 2, 'the start page, which ui.js draws again, and About this city');
   assert.ok(SHOWN.startsWith(`Created by ${AUTHOR}`)); for (const to of Object.values(LINKS)) assert.ok(SHOWN.includes(`href="${to}"`));
   assert.deepEqual([...read('README.md').match(/Created by \*\*.+\n(.*)/)[1].matchAll(/\[(.+?)\]\((.+?)\)/g)].map((m) => [m[1], m[2]]), Object.entries(LINKS), 'README.md and LINKS in settings.js name different links');
   assert.match(read('src/start.js'), /Created by \$\{AUTHOR\}/); assert.ok(CREDIT.startsWith('/*!') && CREDIT.includes(AUTHOR) && CREDIT.includes(SOURCE));

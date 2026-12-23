@@ -3,7 +3,7 @@
 const down = new Map();                                // finger: how to let go of it
 const sweep = (e) => { const there = new Set([...e.touches, ...e.changedTouches].map((t) => t.identifier)); for (const [id, end] of [...down]) if (!there.has(id)) end(id); };
 for (const n of ['touchstart', 'touchend', 'touchcancel']) globalThis.addEventListener?.(n, sweep, { capture: true, passive: true });
-for (const n of ['blur', 'pagehide']) globalThis.addEventListener?.(n, () => { for (const [id, end] of [...down]) end(id); });
+for (const n of ['blur', 'pagehide', 'turning']) globalThis.addEventListener?.(n, () => { for (const [id, end] of [...down]) end(id); });
 
 // The fingers that land on el: { down, move, up }, each with { id, clientX, clientY, type }. The browser gets nothing of them.
 export function fingers(el, on) {
