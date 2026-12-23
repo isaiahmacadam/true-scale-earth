@@ -42,23 +42,18 @@ jobs:
     outputs:
       go: ${{ steps.look.outputs.go }}
       new: ${{ steps.look.outputs.new }}
+      sha: ${{ steps.look.outputs.sha }}
+      state: ${{ steps.look.outputs.state }}
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           fetch-depth: 0
-      - id: look
+      - id: look                  # version.json on the website says which version is online and which one was there before it
         env:
           EVENT: ${{ github.event_name }}
           BACK: ${{ inputs.back }}
-        run: |
-          tag() { git rev-parse -q --verify "refs/tags/$1" > /dev/null; }
-          if [ "$ALONE" = true ]; then
-            if ! tag live; then echo "The first version is published by hand."; exit; fi
-            if tag paused; then echo "Paused, because a version was taken back. Publishing by hand starts it again."; exit; fi
-            if git diff --quiet refs/tags/live HEAD; then echo "Nothing has changed."; exit; fi
-          fi
-          echo go=true >> "$GITHUB_OUTPUT"; if [ "$EVENT" != push ] && [ "$BACK" != true ]; then echo new=true >> "$GITHUB_OUTPUT"; fi
+        run: node tools/version.mjs >> "$GITHUB_OUTPUT"
   build:
     needs: what
     if: needs.what.outputs.go
@@ -67,7 +62,6 @@ jobs:
     outputs:
       new: ${{ steps.version.outputs.new }}
       ready: ${{ steps.version.outputs.ready }}
-      sha: ${{ steps.version.outputs.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -76,14 +70,11 @@ jobs:
       - id: version
         env:
           NEW: ${{ needs.what.outputs.new }}
-          BACK: ${{ inputs.back }}
+          SHA: ${{ needs.what.outputs.sha }}
         run: |
-          tag=live; [ "$BACK" = true ] && tag=before
           if [ "$NEW" = true ]; then echo new=true >> "$GITHUB_OUTPUT"
-          elif git rev-parse -q --verify "refs/tags/$tag"; then
-            cp public/places.json "$RUNNER_TEMP/places.json"; git checkout -q "refs/tags/$tag"; cp "$RUNNER_TEMP/places.json" public/places.json
-          else echo "There is no version to put online yet."; [ "$BACK" != true ]; exit; fi
-          echo ready=true >> "$GITHUB_OUTPUT"; echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          else cp public/places.json "$RUNNER_TEMP/places.json"; git checkout -q "$SHA"; cp "$RUNNER_TEMP/places.json" public/places.json; fi
+          echo ready=true >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v7
         if: steps.version.outputs.ready
         with:
@@ -104,16 +95,27 @@ jobs:
         if: steps.version.outputs.ready
       # the picture that a link to the game shows in a chat, and the first one on the page for contributors. It is taken in the game, right here, so no picture is stored in the project
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg dist/preview.jpg
-        if: steps.version.outputs.ready
+        if: steps.version.outputs.new
         continue-on-error: true
         timeout-minutes: 14
         env:
           SHOT: coal-harbour-in-the-evening-sun
       # the corners on the page for contributors, taken in the game as well. An answered question makes room for the next one. Without the pictures the page asks its questions in words
       - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x675 VIEWS="$RUNNER_TEMP/corners.json" timeout 900 node tools/views.mjs dist/contribute/look
-        if: steps.version.outputs.ready && hashFiles('tools/corners.mjs')
+        if: steps.version.outputs.new
         continue-on-error: true
         timeout-minutes: 16
+      # going back has to be quick: it takes the pictures that are on the website already
+      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && jq -r '.[][] | "contribute/look/\(.name).jpg"' "$RUNNER_TEMP/corners.json" > "$RUNNER_TEMP/pictures"; mkdir -p dist/contribute/look; for f in preview.jpg $(cat "$RUNNER_TEMP/pictures"); do curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done
+        if: steps.version.outputs.ready && !steps.version.outputs.new
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          HOME_PAGE: https://truescale.earth/
+      - run: echo "$STATE" > dist/version.json
+        if: steps.version.outputs.ready
+        env:
+          STATE: ${{ needs.what.outputs.state }}
       - uses: actions/upload-pages-artifact@v5
         if: steps.version.outputs.ready
         with:
@@ -163,24 +165,6 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
-  remember:                       # marks the version that is online and the one before it, for "back" and for the next change to places.json
-    needs: [build, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name != 'push' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          NEW: ${{ needs.build.outputs.sha }}
-          BACK: ${{ inputs.back }}
-        run: |
-          mark() { gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" -f sha="$2" -F force=true --silent || gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$1" -f sha="$2" --silent; }
-          old=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/live" --jq .object.sha || true)
-          case "$old" in "$NEW"|"") ;; [0-9a-f]*) mark before "$old" ;; esac
-          mark live "$NEW"
-          if [ "$BACK" = true ]; then mark paused "$NEW"; else gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/paused" --silent || true; fi
   note:                           # nobody has to watch this. A failure becomes one entry that anybody's agent can work on, and it closes itself
     needs: [what, build, rides, deploy, look]
     if: ${{ !cancelled() && needs.what.outputs.new }}
