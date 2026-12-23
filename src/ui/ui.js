@@ -4,7 +4,7 @@ import './touch.css';
 
 import { FOOT, HELP, SOURCE } from '../settings.js';
 import { CREDIT } from './credit.js';
-import { area, at, box, measure, own } from './screen.js';
+import { area, at, box, measure, own, title } from './screen.js';
 import { slides } from './slide.js'; import { fingers, taps } from './fingers.js'; import { Steps } from './steps.js'; import { show } from './theme.js';
 import { MUTED, apple } from '../sound/unlock.js';
 const icon = { map: '<path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>', sky: '<circle cx="9" cy="9" r="3.500"/><path d="M9 2v1.500M2 9h1.500M4 4l1 1M14 4l-1 1M8 20h9a3.500 3.500 0 0 0 0-7 5 5 0 0 0-9.500 1.500A2.800 2.800 0 0 0 8 20z"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', pause: '<path d="M8.500 5v14M15.500 5v14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', sound: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>', rest: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', home: '<path d="M12 21c4-5 6-8 6-11a6 6 0 0 0-12 0c0 3 2 6 6 11z"/><circle cx="12" cy="10" r="2"/>', info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.01"/>' };
@@ -34,12 +34,11 @@ export class UI {
       <div class="hud touch"><button class="boost big" data-n="Boost">Boost</button><button class="mid" data-a="jump">Jump</button><div class="fly lever" role="slider" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="kind" aria-label="Vehicle, bell and speed" aria-expanded="false"></button></div><div class="hud more"></div>
       <div class="thumbs" aria-hidden="true"><div>Left thumb: the further you push, the faster you go. Sideways steers, down brakes.</div><div><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="6.500" fill="rgba(255,255,255,.85)" stroke="none"/><path d="M13 24H3M6 20.500 2.500 24 6 27.500M35 24h10M42 20.500l3.500 3.500-3.500 3.500"/></svg>Right thumb: drag to look</div></div>
       <div class="dip"></div><button class="hud offer off">Take in the view <kbd class="kb">T</kbd><kbd class="pb">D-pad down</kbd></button><button class="hud offer aboard off"><span></span> <kbd class="kb">V</kbd><kbd class="pb">Y</kbd></button><div class="hud pilot off" role="status">Autopilot</div><div class="hud stick" hidden><u></u><i></i></div><div class="hud hint off"></div><div class="hud note off"><b></b><p></p><small></small></div>
-      <section class="start"><p class="name">True Scale Earth</p><h1>${esc(man.name)}</h1><p>The real city at true scale. Ride, walk or fly.</p><button class="go" disabled><i></i><span>Loading the city</span></button><div class="links"><a href="${HELP}" target="_blank" rel="noopener">Help build it</a><button class="theme" type="button">Dark colours</button></div>
+      <section class="start"><p class="name">True Scale Earth</p><button class="theme" type="button" aria-label="Dark colours"></button><h1>${esc(man.name)}</h1><p>The real city at true scale. Ride, walk or fly.</p><button class="go" disabled><i></i><span>Loading the city</span></button><div class="links"><a href="${HELP}" target="_blank" rel="noopener">Help build it</a></div>
         <div class="keys"><div class="kb"><p><kbd>W A S D</kbd> ride <kbd>Space</kbd> jump</p><p><kbd>Shift</kbd> boost <kbd>R</kbd> 30 or 45 km/h</p><p><kbd>V</kbd> walk, bike or scooter</p><p><kbd>M</kbd> map <kbd>P</kbd> pause</p>
           <details><summary>All keys</summary><p><kbd>Q E</kbd> turn sharply</p><p><kbd>Arrows</kbd> look around, and turn you on foot</p><p><kbd>R</kbd> on foot: walk or run <kbd>Shift</kbd> jog or sprint</p><p><kbd>F</kbd> get off and on <kbd>B</kbd> bell <kbd>L</kbd> light</p><p><kbd>T</kbd> take in the view</p></details></div>
           <div class="pb"><p><kbd>Left stick</kbd> goes and steers, <kbd>right stick</kbd> looks around</p><p><kbd>RT</kbd> faster <kbd>LT</kbd> brakes <kbd>RB</kbd> boost <kbd>A</kbd> jump</p><p><kbd>Y</kbd> the way of getting around, boards the seaplane</p><p><kbd>View</kbd> map <kbd>Menu</kbd> everything else</p>
-          <details><summary>All buttons</summary><p><kbd>LB</kbd> turns sharply <kbd>X</kbd> 30 or 45 km/h <kbd>B</kbd> bell</p><p>In the plane the left stick moves the nose and turns, <kbd>RT</kbd> and <kbd>LT</kbd> move the throttle</p><p><kbd>D-pad</kbd> light, bike, time, take in the view</p></details></div>
-          <div class="tc">Left thumb: push up to go, down to brake. Right thumb: look around.<span class="level"> Hold your phone sideways.</span></div></div><p class="by">${CREDIT}</p></section>`;
+          <details><summary>All buttons</summary><p><kbd>LB</kbd> turns sharply <kbd>X</kbd> 30 or 45 km/h <kbd>B</kbd> bell</p><p>In the plane the left stick moves the nose and turns, <kbd>RT</kbd> and <kbd>LT</kbd> move the throttle</p><p><kbd>D-pad</kbd> light, bike, time, take in the view</p></details></div></div><p class="by">${CREDIT}</p></section>`;
     show(); this.q = (s) => root.querySelector(s); this.go = this.q('.go'); this.go.onclick = () => on.start(); this.q('.mini button').onclick = () => on.map(true); this.fingers();
     this.q('.offer').onclick = () => on.rest(); this.q('.aboard').onclick = () => on.go(this.boards);
     root.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => b.dataset.p === 'map' ? on.map(true) : b.dataset.p === 'rest' ? on.rest() : b.dataset.p === 'pause' ? on.pause(true) : this.panel(b.dataset.p)); this.mode(`Mode ${on.state.mode}`); root.querySelectorAll('[data-a]').forEach((b) => b.onclick = (e) => { if (!b.dataset.held || !e.detail) on[b.dataset.a](); });
@@ -77,7 +76,7 @@ export class UI {
   // a button for quiet music beside the start button; f switches it and says whether it plays now
   tune(f) { if (this.q('.tune')) return; const b = el('<button class="tune" aria-pressed="false"><span>Play music</span></button>'); this.q('.links').prepend(b); b.onclick = () => { const on = f(); b.setAttribute('aria-pressed', on); b.firstChild.textContent = on ? 'Music is on' : 'Play music'; }; }
   fade(on) { this.q('.dip').classList.toggle('on', !!on); }
-  leave() { this.root.classList.add('leaving'); }                                      // the start screen steps aside while the camera flies in
+  leave() { this.root.classList.add('leaving'); title(false); this.sideways(); }       // the start screen steps aside while the camera flies in
   dark(on) { this.root.classList.toggle('dark', on); }
   // taking in the view: everything steps aside, and for a few breaths a faint ring keeps time
   quiet(on) {
@@ -91,7 +90,9 @@ export class UI {
   // a small line while the game is paused: where you are, or false to take it away
   pause(rows) { this.paused?.remove(); this.paused = null; if (!rows) return; this.root.append(this.paused = el(`<div class="paused"><b>Paused</b> ${rows.map((r) => `<span>${esc(r)}</span>`).join('')}<button>Keep going</button></div>`)); this.paused.lastElementChild.onclick = () => this.on.pause(false); }
   again(text) { this.start = text; }                       // what the start button says to someone who carries on
-  playing(on) { this.root.classList.remove('leaving'); this.root.classList.toggle('title', !on); show(on); }
+  playing(on) { this.root.classList.remove('leaving'); this.root.classList.toggle('title', !on); show(on); title(!on); this.sideways(); }
+  // The city lies on its side on an upright phone: a word about it, upright, that goes by itself or as soon as the phone is turned
+  sideways() { if (!area.turned || this.told) return; this.told = true; const e = el(`<div class="sideways" role="status"><svg viewBox="0 0 48 48"><rect x="14" y="6" width="20" height="36" rx="4"/><path d="M22 37h4"/></svg>Turn your ${area.h < 600 ? 'phone' : 'tablet'} sideways</div>`); this.root.append(e); e.onanimationend = (a) => { if (a.target === e) e.remove(); }; }
   // a finger on the city itself: the sheet or row that was open goes away
   // a controller took over, or was put down: its buttons are named instead of keys, and the touch controls step aside
   pad(on) { document.body.classList.toggle('is-pad', on); }

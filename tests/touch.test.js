@@ -1,8 +1,8 @@
 // Whatever a key does, a finger can do too, and the thumb stick behaves the same wherever it lands. tools/check-touch.mjs plays it for real.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 const listeners = {}, W = 735, H = 345; Object.assign(globalThis, { matchMedia: () => ({ matches: true }), innerWidth: W, innerHeight: H, addEventListener(n, f) { listeners[n] ||= f; }, document: { body: { classList: { toggle() {} } }, documentElement: { style: { setProperty() {} } } } });
-const { area, at, measure } = await import('../src/ui/screen.js'), { Input, push, hold, stride } = await import('../src/play/input.js');
-const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), { need, ways } = JSON.parse(src('tools/touch.json'));
+const { area, at, measure, title } = await import('../src/ui/screen.js'), { Input, push, hold, stride } = await import('../src/play/input.js');
+title(false); const src = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), { need, ways } = JSON.parse(src('tools/touch.json'));
 const pad = () => { const l = {}, i = new Input({ addEventListener: (n, f) => { l[n] = f; }, setPointerCapture() {} }, {}); return { i, go: (n, x, y, id = 1) => l[n]({ changedTouches: [{ identifier: id, clientX: x, clientY: y }] }) }; };
 const push2 = (from, to, walk = false) => { const { i, go } = pad(); go('touchstart', ...from); go('touchmove', ...to); return i.read(.016, walk, false); };
 

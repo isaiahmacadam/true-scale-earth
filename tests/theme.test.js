@@ -12,10 +12,10 @@ test('the start page and the page for contributors begin light, whatever the dev
 });
 
 test('a choice is remembered under one name on both pages, and dark is the only thing ever kept', async () => {
-  const kept = {}, button = { textContent: '', closest: () => button }, bar = { setAttribute(k, v) { this[k] = v; } }; let click, said = [];
+  const kept = {}, button = { closest: () => button, setAttribute(k, v) { this[k] = v; } }, bar = { setAttribute(k, v) { this[k] = v; } }; let click, said = [];
   Object.assign(globalThis, { document: { documentElement: { dataset: {} }, querySelector: () => bar, querySelectorAll: () => [button], addEventListener: (_, f) => { click = f; } }, localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: (k) => { delete kept[k]; } } });
-  const { start, show, isLight } = await import('../src/ui/theme.js'); start((l) => said.push(l)); assert.ok(isLight()); assert.equal(button.textContent, 'Dark colours');
-  click({ target: button }); assert.deepEqual(kept, { theme: 'dark' }); assert.equal(button.textContent, 'Light colours'); click({ target: button }); assert.deepEqual(kept, {}); assert.deepEqual(said, [false, true]);
+  const { start, show, isLight } = await import('../src/ui/theme.js'); start((l) => said.push(l)); assert.ok(isLight()); assert.equal(button['aria-label'], 'Dark colours');
+  click({ target: button }); assert.deepEqual(kept, { theme: 'dark' }); assert.equal(button['aria-label'], 'Light colours'); click({ target: button }); assert.deepEqual(kept, {}); assert.deepEqual(said, [false, true]);
   show(true); assert.equal(bar.content, '#12171a'); show(false); assert.equal(bar.content, '#ffffff'); assert.match(read('site/contribute.html'), /localStorage\.(get|set)Item\(\s*['"]theme['"]/);
   assert.match(read('site/contribute.html'), /<button id="theme"[^>]*><\/button><\/header>/); assert.match(read('site/contribute.html'), /aria-label', dark\(\) \? 'Light colours' : 'Dark colours'/);          // a small icon in the corner with a name for screen readers
 });

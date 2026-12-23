@@ -13,7 +13,7 @@ test('nothing is laid over the page itself, only into #ui', () => {
 const L = 1194, S = 754; Object.assign(globalThis, { innerWidth: L, innerHeight: S, orientation: 90, matchMedia: () => ({ matches: true }), scrollX: 0, scrollY: 0, document: { body: { classList: { on: new Set(), toggle(c, v) { this.on[v ? 'add' : 'delete'](c); }, add(c) { this.on.add(c); }, remove(c) { this.on.delete(c); } } }, documentElement: { style: { setProperty() {} } } } });
 const heard = {}, frames = []; let clock = 0; globalThis.addEventListener = (n, f) => { (heard[n] ||= []).push(f); }; globalThis.requestAnimationFrame = (f) => frames.push(f); const clockNow = performance.now; performance.now = () => clock; test.after(() => { performance.now = clockNow; });
 const tell = (type, isTrusted = false) => { for (const f of heard[type] || []) f({ type, isTrusted }); }; globalThis.dispatchEvent = (e) => tell(e.type);
-const { area, at, box, measure, settle } = await import('../src/ui/screen.js'), pass = (ms) => { for (const end = clock + ms; clock < end; clock += 16) for (const f of frames.splice(0)) f(); }, on = document.body.classList.on; settle(); addEventListener('resize', () => measure());
+const { area, at, box, measure, settle, title } = await import('../src/ui/screen.js'), pass = (ms) => { for (const end = clock + ms; clock < end; clock += 16) for (const f of frames.splice(0)) f(); }, on = document.body.classList.on; settle(); addEventListener('resize', () => measure()); title(false);
 const size = (a) => { [globalThis.innerWidth, globalThis.innerHeight] = a % 180 ? [L, S] : [S, L]; }, side = (a) => { globalThis.orientation = a === 270 ? -90 : a; };
 const turn = { 'size first': (a) => { size(a); tell('resize', true); pass(120); side(a); tell('orientationchange', true); }, 'direction first': (a) => { side(a); tell('orientationchange', true); pass(120); size(a); tell('resize', true); }, 'at once': (a) => { side(a); size(a); tell('resize', true); tell('orientationchange', true); }, 'without a word about the size': (a) => { side(a); tell('orientationchange', true); pass(200); size(a); } };
 test('held upright, the game stays as it lay on the glass, whichever way the device was turned', () => {
@@ -24,5 +24,9 @@ test('fingers and boxes follow the game, turned either way', () => {
 });
 test('a turn is covered until it has come to rest, and lets every finger go', () => {
   let let_go = 0; addEventListener('turning', () => let_go++); turn['at once'](90); pass(1500); let_go = 0; assert.ok(!on.has('turning')); turn['size first'](0); assert.ok(on.has('turning')); assert.ok(let_go > 0); pass(300); assert.ok(on.has('turning')); pass(400); assert.ok(!on.has('turning')); let_go = 0; globalThis.innerHeight -= 60; tell('resize', true); pass(900); assert.equal(let_go, 0, 'the bars of the browser come and go without a curtain'); assert.equal(area.w, L - 60);
+});
+test('the start page stands upright, however the device is held, and the ride begins on its side', () => {
+  turn['at once'](90); pass(1500); title(true); for (const a of [0, 90, 180, 270, 0]) { turn['size first'](a); pass(1500); assert.deepEqual([area.w, area.h, area.turned, area.lies], [a % 180 ? L : S, a % 180 ? S : L, false, a]); }
+  title(false); assert.ok(on.has('turning')); pass(1500); assert.deepEqual([area.w, area.h, area.turned, area.lies], [L, S, true, 90]); assert.ok(!on.has('turning'));
 });
 test('only src/ui/screen.js asks how the device is held', () => { const bad = files.filter((f) => /screen\.orientation|globalThis\.orientation|orientationchange/.test(readFileSync(new URL(f, src), 'utf8'))); assert.deepEqual(bad, []); });

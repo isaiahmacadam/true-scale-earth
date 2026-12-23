@@ -54,9 +54,56 @@ jobs:
           EVENT: ${{ github.event_name }}
           BACK: ${{ inputs.back }}
         run: node tools/version.mjs >> "$GITHUB_OUTPUT"
-  build:
+  # tests, rides and pictures of a new version run side by side, so that it is online in about ten minutes
+  tests:
     needs: what
-    if: needs.what.outputs.go
+    if: needs.what.outputs.new
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build
+      - run: npm test
+      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+  # taken in the game, right here, so no picture is stored in the project: the one that a link to the game shows in a chat, which is also the first
+  # one on the page for contributors, and the corners on that page. An answered question makes room for the next one. Without pictures the page asks its questions in words
+  pictures:
+    needs: what
+    if: needs.what.outputs.new
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [link, corners]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build && npm install --no-save --ignore-scripts playwright@1.63.0
+      - run: CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && mkdir -p pictures && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg pictures/preview.jpg
+        if: matrix.of == 'link'
+        env:
+          SHOT: coal-harbour-in-the-evening-sun
+      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x675 VIEWS="$RUNNER_TEMP/corners.json" timeout 900 node tools/views.mjs pictures/contribute/look
+        if: matrix.of == 'corners'
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.of }}
+          path: pictures
+          retention-days: 1
+  build:
+    needs: [what, pictures]
+    if: ${{ !cancelled() && needs.what.outputs.go }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -87,24 +134,15 @@ jobs:
         if: steps.version.outputs.ready
       - run: node tools/contribute-page.mjs dist/contribute/index.html
         if: steps.version.outputs.ready && hashFiles('tools/contribute-page.mjs')
-      - run: npm test
-        if: steps.version.outputs.new
-      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
-        if: steps.version.outputs.new
       - run: node tools/apply-places.mjs after
         if: steps.version.outputs.ready
-      # the picture that a link to the game shows in a chat, and the first one on the page for contributors. It is taken in the game, right here, so no picture is stored in the project
-      - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg dist/preview.jpg
+      - uses: actions/download-artifact@v8
         if: steps.version.outputs.new
         continue-on-error: true
-        timeout-minutes: 14
-        env:
-          SHOT: coal-harbour-in-the-evening-sun
-      # the corners on the page for contributors, taken in the game as well. An answered question makes room for the next one. Without the pictures the page asks its questions in words
-      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x675 VIEWS="$RUNNER_TEMP/corners.json" timeout 900 node tools/views.mjs dist/contribute/look
-        if: steps.version.outputs.new
-        continue-on-error: true
-        timeout-minutes: 16
+        with:
+          pattern: pictures-*
+          merge-multiple: true
+          path: dist
       # going back has to be quick: it takes the pictures that are on the website already
       - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && jq -r '.[][] | "contribute/look/\(.name).jpg"' "$RUNNER_TEMP/corners.json" > "$RUNNER_TEMP/pictures"; mkdir -p dist/contribute/look; for f in preview.jpg $(cat "$RUNNER_TEMP/pictures"); do curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done
         if: steps.version.outputs.ready && !steps.version.outputs.new
@@ -139,8 +177,8 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
   deploy:
-    needs: [build, rides]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
+    needs: [build, tests, rides]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -166,7 +204,7 @@ jobs:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
   note:                           # nobody has to watch this. A failure becomes one entry that anybody's agent can work on, and it closes itself
-    needs: [what, build, rides, deploy, look]
+    needs: [what, tests, build, rides, deploy, look]
     if: ${{ !cancelled() && needs.what.outputs.new }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

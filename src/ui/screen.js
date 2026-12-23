@@ -1,16 +1,17 @@
 // The area the game is drawn in. A phone or tablet always plays in landscape: where the browser cannot turn the page itself
 // (an iPhone cannot), an upright phone gets the whole game turned by a quarter, fingers included. While somebody turns the device
 // the game stays where it is on the glass: held upright after lying on its left or its right side, it is turned the one way or the other.
+// The start page is the exception: it stands upright on an upright phone, and the quarter turn begins with the ride.
 const coarse = matchMedia('(pointer: coarse)');
 // lies: how the game lies on the glass, in degrees clockwise from the top of the device. left: turned the other way round
 export const area = { w: innerWidth, h: innerHeight, turned: false, left: false, lies: 0 };
 // How the page lies there. An iPad counts screen.orientation.angle from its long side and the other way round, `orientation` is right on every device.
 const page = () => ((globalThis.orientation ?? globalThis.screen?.orientation?.angle ?? 0) + 360) % 360;
-let kept = null, seen = '';                            // how the game lay when the device last came to rest, and what was measured last
+let front = true, kept = null, seen = '';                            // how the game lay when the device last came to rest, and what was measured last
 const now = () => `${innerWidth} ${innerHeight} ${page()}`;
 
 export function measure() {
-  const w = innerWidth, h = innerHeight, turned = coarse.matches && h > w * 1.05, p = page(), left = turned && kept === (p + 270) % 360; seen = now(); Object.assign(area, turned ? { w: h, h: w } : { w, h }, { turned, left, lies: (p + (left ? 270 : turned ? 90 : 0)) % 360 });
+  const w = innerWidth, h = innerHeight, turned = !front && coarse.matches && h > w * 1.05, p = page(), left = turned && kept === (p + 270) % 360; seen = now(); Object.assign(area, turned ? { w: h, h: w } : { w, h }, { turned, left, lies: (p + (left ? 270 : turned ? 90 : 0)) % 360 });
   document.body.classList.toggle('turned', turned); document.body.classList.toggle('left', left); const s = document.documentElement.style; s.setProperty('--w', `${area.w}px`); s.setProperty('--h', `${area.h}px`); return area;
 }
 // where a pointer is, seen from the top left corner of the game
@@ -26,10 +27,13 @@ function follow() {
   if (now() !== seen) dispatchEvent(new Event('resize')); const s = `${area.lies} ${area.turned} ${page()}`; if (s !== was) { was = s; until = performance.now() + REST; document.body.classList.add('turning'); dispatchEvent(new Event('turning')); }
   if (performance.now() < until) return requestAnimationFrame(follow); until = 0; kept = area.lies; if (scrollX || scrollY) scrollTo(0, 0); document.body.classList.remove('turning');
 }
+const go = () => { const idle = !until; until = performance.now() + REST; if (idle) follow(); };
 export function settle() {
-  if (!coarse.matches) return; measure(); kept = area.lies; was = `${area.lies} ${area.turned} ${page()}`;
-  const go = () => { const idle = !until; until = performance.now() + REST; if (idle) follow(); }; for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, (e) => { if (!e.isTrusted) return; if (n === 'resize') measure(); go(); });
+  if (!coarse.matches) return; measure(); kept = area.lies; was = `${area.lies} ${area.turned} ${page()}`; for (const n of ['resize', 'orientationchange', 'pageshow']) addEventListener(n, (e) => { if (!e.isTrusted) return; if (n === 'resize') measure(); go(); });
 }
+
+// the start page is there, or the city takes the whole screen
+export function title(on) { if (on === front) return; front = on; const { turned } = area; if (measure().turned !== turned) { dispatchEvent(new Event('resize')); go(); } }
 
 // The finger on e belongs to the game alone. Otherwise the browser sees a fast swipe as a throw, and swallows the next tap to stop it.
 export const own = (e, when = () => true) => { for (const n of ['touchstart', 'touchmove']) e.addEventListener(n, (t) => { if (when(t) && t.cancelable) t.preventDefault(); }, { passive: false }); };
