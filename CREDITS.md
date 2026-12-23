@@ -1,6 +1,6 @@
 # Credits
 
-**True Scale Earth was created by Isaiah Macadam** ([GitHub](https://github.com/isaiahmacadam), [@casualisaiah on X](https://x.com/casualisaiah)) in 2026. This credit has to stay in every copy and every changed version, see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
+**True Scale Earth was created by Isaiah Macadam** in 2026. This credit has to stay in every copy and every changed version, see [LICENSE-EXCEPTION.md](LICENSE-EXCEPTION.md).
 
 This project stands on open data and open code. Please keep these credits when you reuse it. The game shows the data credits under "About and sources".
 

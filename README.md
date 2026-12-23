@@ -97,6 +97,7 @@ You only need the Python steps in `pipeline/` to rebuild a city, and they downlo
 
 The code is under the [GNU Affero General Public License](LICENSE), with [two additional terms](LICENSE-EXCEPTION.md): the credit "Created by Isaiah Macadam" stays visible in every copy, and game engines are allowed. The city data is under the [Open Database License](LICENSE-DATA.md). In short: use both for anything and keep the credits. If you publish a changed version, you must share your changes under the same licence. All sources are in [CREDITS.md](CREDITS.md). These licences don't cover names and logos, neither the project's own nor anyone else's.
 
-Created by **Isaiah Macadam**: [GitHub](https://github.com/isaiahmacadam), [@casualisaiah on X](https://x.com/casualisaiah).
+Created by **Isaiah Macadam**\
+[GitHub](https://github.com/isaiahmacadam) · [X](https://x.com/casualisaiah) · [Instagram](https://www.instagram.com/casualisaiah)
 
 Most of the code is written by AI agents and directed by people. This project is not connected to the City of Vancouver or to any place shown in the game.

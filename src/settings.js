@@ -12,8 +12,9 @@ export const BOOST = { 30: 60, 45: 100 };               // km/h while boost is h
 export const FOOT = { walk: { go: 6, boost: 12, label: 'Walk', fast: 'Jog' }, run: { go: 18, boost: 40, label: 'Run', fast: 'Sprint' } };
 export const TRAFFIC = { none: 0, light: .45, heavy: 1 };   // how much of a full street each traffic setting shows, driving and parked
 export const PEOPLE = { none: 0, light: .5, heavy: 1 };     // the same for the people on the sidewalks
-export const AUTHOR = 'Isaiah Macadam';                         // named on the start page, under "About this city", in the finished files and in the licence. tests/credit.test.js compares them
-export const PROFILE = 'https://github.com/isaiahmacadam', HANDLE = '@casualisaiah', X = 'https://x.com/casualisaiah';   // where to find the author
+export const AUTHOR = 'Isaiah Macadam';                         // named on the pages (ui/credit.js), in the finished files and in the licence. tests/credit.test.js compares them
+// The author's links, in the order they are shown. Take one out or change it here, and in README.md: the pages follow by themselves, and the test names what is left.
+export const LINKS = { GitHub: 'https://github.com/isaiahmacadam', X: 'https://x.com/casualisaiah', Instagram: 'https://www.instagram.com/casualisaiah' };
 export const SOURCE = 'https://github.com/isaiahmacadam/true-scale-earth';   // the licence asks every copy to link to its source
 export const HOME = 'https://truescale.earth/', HELP = `${HOME}contribute/`;   // where the game is online, and its page for people who want to help
 export const COUNTER = 'truescale';                              // the name at goatcounter.com where visits are counted, see core/count.js. Empty: nothing is counted

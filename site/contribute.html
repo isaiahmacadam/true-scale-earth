@@ -227,6 +227,10 @@
         padding: 0 var(--side) clamp(28px, 4vw, 60px);
         color: var(--soft);
       }
+      .by a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
       h1:focus {
         outline: none;
       }
@@ -649,7 +653,7 @@
           <p>You need a free <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub account</a>. Every way ends in a short form.</p>
           <a class="text" id="wrong" target="_blank" rel="noopener">Report a mistake in the game</a>
         </div>
-        <p class="by">Created by <a class="text" id="author" target="_blank" rel="noopener author"></a>, <a class="text" id="handle" target="_blank" rel="noopener"></a> on X<span id="who"></span></p>
+        <p class="by">CREDIT<span id="who"></span></p>
       </div>
       <div class="view" id="detail" hidden>
       <div class="top">
@@ -1104,12 +1108,8 @@
         press();
         go({});
       };
-      $('#author').textContent = D.author;
-      $('#author').href = D.profile;
-      $('#handle').textContent = D.handle;
-      $('#handle').href = D.x;
       const helped = [...new Set(D.helpers.map((h) => h.who))].filter((w) => w !== D.repo.split('/')[0]);
-      if (helped.length) $('#who').textContent = `. With help from ${helped.join(', ')}`;
+      if (helped.length) $('#who').textContent = ` · With help from ${helped.join(', ')}`;
       $('#best').addEventListener('error', () => ($('#best').hidden = true));
       if ($('#best').complete && !$('#best').naturalWidth) $('#best').hidden = true;
 

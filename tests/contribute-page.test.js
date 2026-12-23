@@ -29,5 +29,5 @@ test('it offers asks of every size, each with all that is needed', () => {
 test('the page has no examples or drafts left in it, and only links to pages that we mean', () => {
   assert.doesNotMatch(page.replace(/<script id="data".*?<\/script>/s, ''), /example|draft|lorem/i);
   for (const a of data.asks) for (const [link] of (a.text || '').matchAll(/https?:\S+/g)) assert.match(link, /^https:/);                   // an ask may quote the source of a guess, as plain text
-  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['github.com', 'x.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
+  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['github.com', 'x.com', 'www.instagram.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
 });
