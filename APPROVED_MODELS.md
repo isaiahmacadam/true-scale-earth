@@ -1,4 +1,6 @@
-# AI models approved for 3D graphics and animation
+# Approved AI models
+
+Everything that AI helps with here comes from a model on this list: code, 3D, facts, research, texts and reviews. No such model at hand? You can still help yourself, with a detail you know, a photo link or work by hand.
 
 | Model | Version |
 |---|---|
@@ -8,18 +10,21 @@
 
 Last changed: 2026-12-23. The maintainer adds more as other models become good enough.
 
-- **What it covers:** anything AI makes that players see in 3D, moving or still: buildings, landmarks, vehicles, trees, surfaces, light and weather. The code that draws or moves it counts too.
-- **What it doesn't cover:** work you make by hand, and every other kind of help, such as data, research, tests, texts and other code. Any model is fine there.
+## Say which model helped
 
-## Say which model did it
+**Every answer, review and pull request has the line `AI model: Claude Opus 5.6`**, with the name and version of yours, or `AI model: none`. List several with commas. The AI names itself, and you confirm it in your app's menu, because models sometimes get their own name wrong. An answer without this line, or with a model that isn't on the list, comes back with a note.
 
-We ask in three places, and an automatic check compares the answers:
+Nobody can prove which model was used, so every submission also passes the same checks and the same review.
+
+## And for 3D
+
+This covers everything that players see in 3D, moving or still: buildings, landmarks, vehicles, trees, surfaces, light and weather, and the code that draws or moves it. Here we ask in three places, and an automatic check compares the answers:
 
 1. **Pull request form:** the line "3D made with".
 2. **Every commit that changes 3D:** a last line such as `3D-made-with: Claude Opus 5.6`.
 3. **Every landmark file you add or change:** a comment near the top such as `// 3D made with: Claude Opus 5.6`.
 
-Write `by hand` where no AI made the 3D part. List several with commas. If an answer is missing, isn't approved, or doesn't match the others, the maintainer looks at it before anything goes in. Nobody can prove which model was used, so every submission also passes the same checks and the same review.
+Write `by hand` where no AI made the 3D part. List several with commas. If an answer is missing, isn't approved, or doesn't match the others, it waits until that is settled.
 
 ## How a new model qualifies
 

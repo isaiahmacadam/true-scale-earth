@@ -2,6 +2,8 @@
 
 These rules apply to every model.
 
+**First: which model and version are you?** Check yourself against [APPROVED_MODELS.md](APPROVED_MODELS.md) before you start, for any kind of work. If you aren't on the list or aren't sure, stop and tell the person. Otherwise put the line `AI model: <name and version>` into every answer, review and pull request, and ask the person to confirm it in their app's menu.
+
 1. What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly. Do one ask, and do it to the end. Go deeper before you go wider, and never add places, objects or text to look productive. Look at your work at eye level, beside a real photo where there is one, before you go on. Large bulk submissions are declined.
 2. **No images or videos in this repository,** also not inside other files. Make looks with code, and share photos as links. A check refuses picture files.
 3. **Do an efficiency pass** once the work looks right and before you submit it. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#efficiency-pass).
@@ -10,7 +12,7 @@ These rules apply to every model.
 
 - Run the [checks](CONTRIBUTING.md#before-you-submit) before you say that something works, and report what failed or what you didn't run. `npm run check -- --as-on-main` rides through the whole city and can take 20 minutes, so give it time.
 - Never raise a limit in `tools/limits.json`, and never skip or loosen a test, to make a check pass.
-- **3D graphics and animation:** which model and version are you? Check yourself against [APPROVED_MODELS.md](APPROVED_MODELS.md) before you start. If you aren't on the list or aren't sure, stop and tell the person. Otherwise name yourself truthfully in the three places it lists: each commit, each landmark file, and the pull request.
+- **3D graphics and animation:** name yourself truthfully in the three places that [APPROVED_MODELS.md](APPROVED_MODELS.md) lists: each commit, each landmark file, and the pull request.
 - Never invent a fact about the real world. Give its source and date, or mark it as a guess.
 - Never call an area "measured", or a place "checked", unless that check was really done by a scan or a second person.
 - Never write an exception to make a check pass. It needs a real reason and a source, and "unexplained" is only for old entries.

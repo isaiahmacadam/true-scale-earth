@@ -1,6 +1,6 @@
 # How to help
 
-This guide is for people and for their AI agents. The same rules apply to both. The person who submits is responsible for the result. 3D graphics and animation made with AI must come from a model in [APPROVED_MODELS.md](APPROVED_MODELS.md). For everything else, any model is fine.
+This guide is for people and for their AI agents. The same rules apply to both. The person who submits is responsible for the result. AI help of any kind must come from a model in [APPROVED_MODELS.md](APPROVED_MODELS.md): Claude Opus 5.6, GPT Astra 6.3, or later. You need no AI to share a detail or a photo.
 
 What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly. So pick one ask and stay with it. Finish one block or object to the standard, look at it at eye level beside a real photo, and only then go on. We decline large bulk submissions.
 
@@ -56,7 +56,7 @@ The same checks run by themselves on every pull request, free of charge. `main` 
 - [ ] Every new fact about the real world has a source and a date. Guesses are marked as guesses.
 - [ ] No picture or video files, real business names, logos, private details or keys. That includes your commit messages and the text of the pull request: leave out links to your chats with an AI, other people's names and email addresses. Everybody can read them, and GitHub keeps them.
 - [ ] Nothing comes from Google Street View, Google Earth or another source that doesn't allow it.
-- [ ] 3D made with AI: the model is in [APPROVED_MODELS.md](APPROVED_MODELS.md), and the form, your commits and the landmark file all name it.
+- [ ] The line "AI model" in the form names every AI that helped, or says `none`. For 3D made with AI, your commits and the landmark file name it too. All of them are in [APPROVED_MODELS.md](APPROVED_MODELS.md).
 - [ ] If you changed how something looks, link to a before and an after picture.
 - [ ] If you changed how something is drawn, do the [efficiency pass](#efficiency-pass) and paste its table. If you have a graphics card, add the frame rate before and after, and your device. It may cost at most 5%, and the [budgets](docs/PATTERNS.md#budgets) are firm.
 - [ ] Menus work with a keyboard, text is easy to read, and movement respects "reduce motion".

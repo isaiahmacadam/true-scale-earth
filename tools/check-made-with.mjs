@@ -37,7 +37,7 @@ export function compare({ body, commits, files }, list) {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [base, head] = process.argv.slice(2), git = (...a) => execFileSync('git', a, { encoding: 'utf8', maxBuffer: 1e8 }), list = approved(readFileSync(new URL('../APPROVED_MODELS.md', import.meta.url), 'utf8')), start = git('merge-base', base, head).trim();
   const changed = git('diff', '--name-only', '--diff-filter=d', start, head).split('\n').filter((f) => IS_3D.test(f)); let bad = [];
-  if (!changed.length) console.log('No 3D changed, so any model is fine.');
+  if (!changed.length) console.log('No 3D changed, so there is nothing to compare.');
   else {
     const commits = git('rev-list', '--no-merges', `${start}..${head}`).split('\n').filter(Boolean).filter((id) => git('diff-tree', '--no-commit-id', '--name-only', '-r', '--root', id).split('\n').some((f) => IS_3D.test(f))).map((id) => ({ id: id.slice(0, 7), message: git('log', '-1', '--format=%B', id) }));
     bad = compare({ body: process.env.PR_BODY || '', commits, files: changed.filter((f) => LANDMARK.test(f)).map((name) => ({ name, text: git('show', `${head}:${name}`) })) }, list);

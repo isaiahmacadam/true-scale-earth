@@ -4,28 +4,6 @@ Ride or walk through a real city, built to true scale, in your web browser. Ther
 
 **Play:** https://truescale.earth/
 
-## Getting started
-
-What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly.
-
-- **See the city:** open the link above, on a computer, tablet or phone.
-- **Help without writing code:** the [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted.
-- **Build with your own AI agent:** give it this repository and tell it to read [AGENTS.md](AGENTS.md) first. `npm run tasks` lists small tasks that are ready to start.
-- **Write code yourself:** [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
-
-**This repository stores no images or videos.** Everything you see in the game is made with code, and photos are shared as links. That keeps the project small and leaves photos with the people who took them.
-
-You need [Node.js](https://nodejs.org) 22 or newer to run it on your computer:
-
-```
-git clone https://github.com/isaiahmacadam/true-scale-earth
-cd true-scale-earth
-npm ci
-npm run dev
-```
-
-Then open the address that it prints. The city data is included.
-
 ## Why
 
 So that anyone can explore a place in detail before going there, plan a visit, or go back to a street they grew up on. It is meant to make real travel better, not to replace it. The game is open source, which means that anyone may read, use and improve the code and the city data.
@@ -56,6 +34,36 @@ Time of day, rain, graphics quality and resolution are in the menus at the top, 
 
 A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
 
+## Getting started
+
+What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly.
+
+- **See the city:** open https://truescale.earth/ on a computer, tablet or phone.
+- **Help without writing code:** the [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted.
+- **Build with your own AI agent:** give it this repository and tell it to read [AGENTS.md](AGENTS.md) first. `npm run tasks` lists small tasks that are ready to start.
+- **Write code yourself:** [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
+
+**This repository stores no images or videos.** Everything you see in the game is made with code, and photos are shared as links. That keeps the project small and leaves photos with the people who took them.
+
+You need [Node.js](https://nodejs.org) 22 or newer to run it on your computer:
+
+```
+git clone https://github.com/isaiahmacadam/true-scale-earth
+cd true-scale-earth
+npm ci
+npm run dev
+```
+
+Then open the address that it prints. The city data is included.
+
+## What comes next
+
+More landmarks and building fronts, and smoother ground along the seawall and in Stanley Park. Later the rest of Vancouver and other cities.
+
+## Help build it
+
+You don't need to write code. The most useful gift is a link to your own photos of a street or building, with the place and the date. The [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted and what your own AI agent could build. The details are in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## What is real and what is a guess
 
 This is an early version. The map is about 60 square kilometres, water included: downtown, Stanley Park, False Creek, most of Kitsilano and the streets around Broadway.
@@ -73,14 +81,6 @@ The game says where its data comes from under "About and sources".
 No accounts, no ads, and nobody is tracked. Your settings stay on your own device. The website's host, GitHub, sees visits as any host does. We count visits with [GoatCounter](https://www.goatcounter.com), so that we notice in time when the free hosting gets too small. It sets no cookie and keeps no address, only sums: how many visits, from which countries and with which kinds of browser. It learns nothing about what you do in the game. If your browser asks for privacy (Global Privacy Control or Do Not Track), your visit isn't counted.
 
 The view never moves with the mouse, and you can turn motion effects down. Keys can't be changed yet, but that is planned.
-
-## What comes next
-
-More landmarks and building fronts, and smoother ground along the seawall and in Stanley Park. Later the rest of Vancouver and other cities.
-
-## Help build it
-
-You don't need to write code. The most useful gift is a link to your own photos of a street or building, with the place and the date. The [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted and what your own AI agent could build. The details are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Other commands
 

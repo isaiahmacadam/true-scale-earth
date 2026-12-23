@@ -6,6 +6,8 @@
 
 **Accuracy level**, for a building: 1 structure, 2 appearance, 3 detail, 4 photo model
 
+**AI model:** <!-- Every AI that helped, with its version, such as Claude Opus 5.6, or "none". It must be in APPROVED_MODELS.md. Please confirm it in your app's menu -->
+
 **3D made with:** <!-- Only if 3D changed: "by hand", or the AI model and version, such as Claude Opus 5.6. It must match your commits, see APPROVED_MODELS.md -->
 
 **Before and after:** picture links, if it looks different. Frame rate and device, if you could measure them.

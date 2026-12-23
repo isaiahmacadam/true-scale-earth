@@ -115,6 +115,19 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
+  look:                           # opens the website as a visitor does and fails when something is missing. "back" undoes a bad version
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && !inputs.back }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
   remember:                       # marks the version that is online and the one before it, for "back" and for the next change to places.json
     needs: [build, deploy]
     if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'workflow_dispatch' }}

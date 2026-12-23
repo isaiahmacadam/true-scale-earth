@@ -1,0 +1,26 @@
+// Looks at the website itself, right after a version went online: every address answers, http and www lead to the one https address,
+// and the game starts in a real browser without an error. The visit isn't counted.
+// usage: node tools/check-live.mjs [address] [--no-browser]        The browser needs Playwright and Chrome, as in .github/workflows/publish.yml
+import { HOME } from '../src/settings.js';
+
+const at = process.argv.slice(2).find((a) => !a.startsWith('--')) || HOME, own = at === HOME, wait = (s) => new Promise((r) => setTimeout(r, s * 1000)); let wrong = 0;
+const say = (ok, text) => { if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`); }, ask = (url, how) => fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(30000), ...how }).catch((e) => ({ ok: false, status: String(e.cause?.code || e.message), headers: new Headers(), text: async () => '' }));
+
+// the network that hands out the files can need some minutes until it shows the new version everywhere
+let page = '', scripts = []; for (let i = 0; i < 20; i++) { page = await (await ask(at)).text(); scripts = [...page.matchAll(/(?:src|href)="(\.\/[^"]+)"/g)].map((m) => m[1]); if (scripts.some((s) => /\/main-|\/index-|\/start-/.test(s))) break; await wait(15); }
+say(scripts.length > 2, `the start page names ${scripts.length} files of its own`); say(page.includes('Content-Security-Policy'), 'the start page says what it may load');
+const city = 'data/vancouver/', help = await (await ask(new URL('contribute/', at))).text(), files = [...scripts, 'places.json', 'licences.txt', 'app.webmanifest', 'preview.jpg', ...['city.json', 'terrain.bin', 'streets.bin', 'maps.bin', 'sketch.json', 'beaches.bin', 'porches.bin'].map((f) => city + f)];
+say(/<title>[^<]*True Scale Earth/.test(help), 'the page for contributors answers'); const theirs = [...help.matchAll(/(?:src|href)="([^"#:]+\.\w{2,5})"/g)].map((m) => new URL(m[1], new URL('contribute/', at)).href), lost = [];
+for (const f of new Set([...files.map((f) => new URL(f, at).href), ...theirs])) { const r = await ask(f, { method: 'HEAD' }); if (!r.ok) lost.push(`${r.status} ${f}`); } say(!lost.length, `${new Set([...files, ...theirs]).size} files asked for, ${lost.length} missing${lost.length ? `: ${lost.join(', ')}` : ''}`);
+if (own) for (const from of [at.replace('https:', 'http:'), at.replace('//', '//www.')]) { let url = from, r; for (let i = 0; i < 4; i++) { r = await ask(url); if (r.status < 300 || r.status > 399) break; url = new URL(r.headers.get('location'), url).href; } say(r.ok && url === at, `${from} leads to ${url}, ${r.status}`); }
+
+if (!process.argv.includes('--no-browser')) {
+  const { chromium } = await import('playwright'), browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), tab = await browser.newPage({ viewport: { width: 640, height: 400 } }), bad = [];
+  await tab.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })); tab.on('pageerror', (e) => bad.push(e.message)); tab.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()); }); tab.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
+  try {
+    await tab.goto(at); await tab.waitForFunction(() => document.querySelector('.go:not(:disabled)'), null, { timeout: 240000, polling: 500 }); await tab.evaluate(() => document.querySelector('.go').click());
+    await tab.waitForFunction(() => !document.getElementById('ui').classList.contains('title'), null, { timeout: 180000, polling: 500 }); say(true, 'the game loads and starts');
+  } catch (e) { say(false, `the game doesn't start: ${e.message.split('\n')[0]}`); }
+  say(!bad.length, `${bad.length} errors in the browser${bad.length ? `: ${[...new Set(bad)].join(' | ').slice(0, 1200)}` : ''}`); await browser.close();
+}
+process.exitCode = wrong ? 1 : 0;
