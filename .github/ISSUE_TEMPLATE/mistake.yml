@@ -23,7 +23,7 @@ body:
     id: proof
     attributes:
       label: How do you know?
-      description: A link to a photo, map or official page, with its date. A detail with a link goes ahead in the list. "I live there" helps too. No Google Street View or Google Earth.
+      description: A link that shows it, with its date. Your own photo, shared from Google Photos or iCloud, is perfect. So is an official page. No Google Street View or Google Earth.
     validations: { required: true }
   - type: input
     id: model

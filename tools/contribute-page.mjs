@@ -6,6 +6,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { CREDIT } from '../src/ui/credit.js';
 import { cityMap } from './city-map.mjs';
+import { corners as views } from './corners.mjs';
 import { photoSpots } from './photo-spots.mjs';
 import { LOVE, listed, models as onList, nextSteps } from './next-steps.mjs';
 import { CONFIRMED, FIRST, REPO, confirmed, free, readAll, regions, weight } from './tasks.mjs';
@@ -19,9 +20,9 @@ export function contributePage(root = new URL('..', import.meta.url).pathname.re
   const helpers = Object.values(JSON.parse(read('public/places.json'))).flatMap((p) => p.areas.flatMap((a) => a.by.map(({ who, what }) => ({ who, what }))));
   for (const t of tasks) if (t.state === 'done' && t.by) helpers.push({ who: t.by.replace(/^\[(.+?)\]\(.*\)$/, '$1'), what: t.title });
   const { svg, ...map } = cityMap('vancouver', root), [x0, y0, x1, y1] = map.sheet, inside = ([x, y]) => x > x0 + 60 && x < x1 - 60 && y > y0 + 60 && y < y1 - 60, corners = JSON.parse(read('cities/vancouver/corners.json')), names = [...corners.names, ...corners.water.map((w) => [...w, 'water'])].map(([n, x, y, kind = 'hood']) => [n, x, y, kind]);
-  const review = read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1], open = [...tasks.filter((t) => free(t, tasks)), ...nextSteps(root).asks];
+  const steps = nextSteps(root), review = read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1], open = [...tasks.filter((t) => free(t, tasks)), ...steps.asks];
   const asks = open.map((t) => ({ id: t.id, title: t.title, size: t.size, three: t.three, w: +weight(t).toFixed(2), ...(t.auto && { text: t.text }) }));
-  const data = { repo: REPO, regions: regions(root).sort((a, b) => place(a) - place(b)), ...map, names, corners: corners.vancouver.map(({ name, place, ask }) => ({ name, place, ask })), spots: photoSpots('vancouver', root).spots.filter((s) => inside(s.at)), first: FIRST, weights: Object.fromEntries(['mistake', 'idea'].map((name) => [name, weight(confirmed([{ number: 1, labels: [{ name }] }])[0])])), text, enrich, review, confirmed: CONFIRMED, asks, models, helpers,
+  const data = { repo: REPO, regions: regions(root).sort((a, b) => place(a) - place(b)), ...map, names, corners: views(steps.levels).map(({ name, place, ask }) => ({ name, place, ask })), spots: photoSpots('vancouver', root).spots.filter((s) => inside(s.at)), first: FIRST, weights: Object.fromEntries(['mistake', 'idea'].map((name) => [name, weight(confirmed([{ number: 1, labels: [{ name }] }])[0])])), text, enrich, review, confirmed: CONFIRMED, asks, models, helpers,
     tasks: tasks.map(({ id, title, state, size, three, after }) => ({ id, title, state, size, three, after })) };
   // the browser runs only this page's own code and talks only to GitHub's public list
   const html = read('site/contribute.html'), own = [...html.matchAll(/<script(?: type="module")?>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');

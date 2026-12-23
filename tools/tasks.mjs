@@ -88,7 +88,7 @@ export function wrongStep(name, text) {
 }
 
 // a settled answer, written by tools/sort.mjs
-export function wrongAnswer(name, text) { try { const a = JSON.parse(text); return [!/^[a-z0-9_-]+\.json$/.test(name) && 'only settled answers belong here', !(a.ask && a.answer && a.by && a.issue && a.settled && a.reviewed_by?.length >= 2) && 'needs ask, answer, by, issue, settled and two in reviewed_by', a.found && !(a.link?.startsWith('https://') && a.date) && 'needs link and date'].filter(Boolean); } catch { return ['is not JSON']; } }
+export function wrongAnswer(name, text) { try { const a = JSON.parse(text); return [!/^[a-z0-9_-]+\.json$/.test(name) && 'only settled answers belong here', !(a.ask && a.answer && a.by && a.issue && a.settled && a.reviewed_by?.length >= 2 && a.model) && 'needs ask, answer, by, model, issue, settled and two in reviewed_by', a.found && !(a.link?.startsWith('https://') && a.date) && 'needs link and date'].filter(Boolean); } catch { return ['is not JSON']; } }
 
 // issues: as GitHub's public API gives them, open ones with the label "claim". The oldest claim on a task counts.
 export function claims(issues, now = Date.now()) {

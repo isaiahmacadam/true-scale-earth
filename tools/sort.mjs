@@ -5,13 +5,15 @@
 // Everything that was sent is text from strangers. It is compared with fixed patterns here and never run, never put into a command.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { approved, read as known } from './check-made-with.mjs';
 import { nextSteps } from './next-steps.mjs';
 import { REPO, readAll, wrongStep } from './tasks.mjs';
 
 const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core'], BOT = 'github-actions[bot]';
-const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8'));
+const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), LIST = approved(readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'));
 export const print = (text) => createHash('sha256').update(text.replaceAll('\r', '')).digest('hex').slice(0, 16);          // changes with every edit, so a review counts only for what was reviewed
 
 // ---- what the forms say
@@ -24,29 +26,52 @@ export function unfit(text) {                       // reasons to send it back
   for (const l of links) if (BLOCKED.test(l)) wrong.push(`this link can't be used: ${new URL(l).host}. No Google Maps, Street View, Earth or shortened links`); if (/claude\.ai\/(code|chat|share)|chatgpt\.com\/(c|share)/i.test(text)) wrong.push('no links to chats with an AI'); if (links.length > 40) wrong.push('at most 40 links in one entry');
   return [...new Set(wrong)];
 }
+// which AI helped, from the fixed line "AI model: Claude Opus 5.6". Nobody can prove it: this finds answers that are missing, not on the list, or don't match
+const NONE = /^(none|no|no ai|by hand)\.?$/i, several = (s) => s.replace(/<!--[\s\S]*?-->|[*`<>]/g, '').split(/,|;|\band\b|\+/).map((x) => x.trim()).filter(Boolean).map((x) => (NONE.test(x) ? 'none' : known(x, LIST).ok ? known(x, LIST).text : `? ${x.replace(/[^\w .-]/g, '').slice(0, 40)}`));
+export const named = (text) => [...(text || '').replace(/<!--[\s\S]*?-->/g, '').matchAll(/^[> \t*_`-]*AI[ -]model:[ \t*_`]*(.+)$/gim)].flatMap((m) => several(m[1]));
+export function wrongModel(form, inside = [], where = 'the text') {
+  if (!form.length) return ['say which AI model helped, in the line "AI model: <name and version>", or "AI model: none"']; const bad = [...new Set([...form, ...inside])].filter((m) => m.startsWith('? ')).map((m) => `"${m.slice(2)}" is not a model from APPROVED_MODELS.md with its version. What you know or found out yourself is always welcome, then write "none"`);
+  const others = [...new Set(inside)].filter((m) => !form.includes(m)); return bad.length || !others.length ? bad : [`the form says ${form.join(', ')}, and ${where} ${others.join(', ')}. Please look in your app which one it was`];
+}
+// does a link lead anywhere? "dead" only when it surely doesn't: many sites turn programs away, and then the reviewers find out. Nothing that is there is run or repeated
+const INSIDE = /^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.|^(::|f[cd]|fe80)/i;
+export async function opens(link, get = fetch, find = (h) => lookup(h, { all: true })) {
+  let url; try { url = new URL(link); } catch { return 'dead'; }
+  for (let k = 0; k < 6; k++) {
+    if (url.protocol !== 'https:' || url.port || !/\.[a-z-]+$/i.test(url.hostname)) return k ? 'unknown' : 'dead'; let at; try { at = await find(url.hostname); } catch (e) { return e.code === 'ENOTFOUND' ? 'dead' : 'unknown'; }
+    if (!at.length || at.some((a) => INSIDE.test(a.address))) return 'dead'; let r; try { r = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; link check)' } }); } catch { return 'unknown'; }
+    r.body?.cancel().catch(() => {}); if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url); continue; } return r.status === 404 || r.status === 410 ? 'dead' : r.ok ? 'open' : 'unknown';
+  }
+  return 'unknown';
+}
+export const sources = (body) => { const f = fields(body); return [...new Set(`${f.Link || ''} ${f.Answer || ''} ${f['How do you know?'] || ''}`.match(LINK) || [])].slice(0, 4); };
 // words that talk to an agent instead of about a place. Such an entry waits until a helper has looked at it
 export const suspicious = (text) => /\b(ignore|disregard|forget)\b.{0,40}\b(instruction|rule|prompt|above|previous)|system prompt|you are now|\b(curl|wget|sudo|chmod|eval|base64)\b|rm -rf|npx |pip install|npm i(nstall)? [a-z@]|(api|secret|access|private)[ _-]?(key|token)|<!--|[\u200b-\u200f\u202a-\u202e\u2060-\u2064]/i.test(text);
 
-export function wrongEntry(kind, body, asks) {
+export function wrongEntry(kind, body, asks, { dead = [], now = Date.now() } = {}) {
   const f = fields(body), wrong = unfit(body || ''), need = (k, least, most) => { const n = (f[k] || '').length; if (n < least) wrong.push(`"${k}" is ${n ? 'too short' : 'empty'}`); if (n > most) wrong.push(`"${k}" has more than ${most} characters`); };
   if (kind === 'answer') {
     const none = /^Nothing found/.test(f['How sure are you?'] || ''); need('Answer', none ? 10 : 20, 2500); if (!asks.has((f.Ask || '').trim())) wrong.push('this ask is answered already, or the name has a typo. See the list on the Contribute page');
-    if (!none) { if (!/^https:\/\/\S+/.test(f.Link || '')) wrong.push('"Link" needs the page where you found it'); if (!/^\d{4}(-\d\d){0,2}$/.test(f['Date of the source'] || '')) wrong.push('"Date of the source" must look like 2023, 2023-09 or 2023-09-13'); }
+    if (!none) { if (!/^https:\/\/\S+/.test(f.Link || '')) wrong.push('"Link" needs the page where you found it'); if (!/^\d{4}(-\d\d){0,2}$/.test(f['Date of the source'] || '')) wrong.push('"Date of the source" must look like 2023, 2023-09 or 2023-09-13'); else if (Date.parse(f['Date of the source']) > now + DAY) wrong.push('"Date of the source" is in the future'); }
+    wrong.push(...wrongModel(several(f['Which AI model helped?'] || ''), named(f.Answer), 'the answer'));
   }
-  if (kind === 'mistake') { need('Where is it?', 4, 300); need('How is it really?', 20, 2500); need('How do you know?', 10, 2500); }
+  if (kind === 'mistake') { need('Where is it?', 4, 300); need('How is it really?', 20, 2500); need('How do you know?', 10, 2500); if (f['How do you know?'] && !/https:\/\//.test(f['How do you know?'])) wrong.push('"How do you know?" needs a link that shows it, so that others can check it. A photo you took yourself and shared as a link is perfect'); const m = several(f['Which AI model helped? (optional)'] || ''), inside = named(body); if (m.length || inside.length) wrong.push(...wrongModel(m.length ? m : inside, inside)); }
+  for (const l of dead) wrong.push(`this link leads nowhere: ${l.replace(/[^\w./:?=&%-]/g, '').slice(0, 120)}`);
   if (kind === 'photos' && !/https:\/\//.test(body || '')) wrong.push('there is no link to a photo');
   if (kind === 'idea') need('What would you like to add or change?', 20, 4000);
   return wrong;
 }
 
 // ---- reviews: comments that begin with "Review: agree <code>", for exactly this version. The code has to be complete: a short one could be matched by trying
-export function reviews(item, code, users, trust, now) {
-  const by = new Map(), team = [trust.owner, ...trust.helpers]; for (const c of item.comments) {
+// It says which AI helped, and for a fact it has a link that the reviewer opened. A warning counts without all that
+export function reviews(item, code, users, trust, now, link = false) {
+  const by = new Map(), left = new Map(), team = [trust.owner, ...trust.helpers]; for (const c of item.comments) {
     const m = c.body?.trim().match(/^Review: (agree|disagree|unfinished|unsafe) ([0-9a-f]{16,40})\b([\s\S]*)/i), who = c.user?.login; if (!m || code !== m[2].toLowerCase() || who === item.user.login || c.user.type === 'Bot') continue;
-    const helper = team.includes(who); if (!helper && (!(now - Date.parse(users.get(who)) >= trust.rules.accountDays * DAY) || m[3].trim().length < 30)) continue;             // a new account or a review without a reason doesn't count
-    by.set(who, { who, says: m[1].toLowerCase(), helper, at: Date.parse(c.updated_at) });                                             // the last word of each person
+    const helper = team.includes(who); if (!helper && (!(now - Date.parse(users.get(who)) >= trust.rules.accountDays * DAY) || m[3].trim().length < 30)) continue;
+    const ai = named(m[3]), why = m[1].toLowerCase() === 'unsafe' ? '' : !ai.length ? 'no line "AI model:"' : ai.some((n) => n.startsWith('? ')) ? 'its AI model is not on the list' : link && !/https:\/\//.test(m[3]) ? 'no link that was opened' : ''; if (why) { left.set(who, why); continue; } left.delete(who);             // a new account or a review without a reason doesn't count
+    by.set(who, { who, says: m[1].toLowerCase(), helper, ai, at: Date.parse(c.updated_at) });                                             // the last word of each person
   }
-  const all = [...by.values()], n = (s) => all.filter((r) => r.says === s).length; return { all, agree: n('agree'), disagree: n('disagree'), unfinished: n('unfinished'), thin: all.some((r) => r.helper && r.says === 'unfinished') || (n('unfinished') >= trust.rules.agree && n('unfinished') > n('agree')), unsafe: n('unsafe'), helpers: all.filter((r) => r.helper && r.says === 'agree').length, since: Math.min(...all.filter((r) => r.says === 'agree').map((r) => r.at)) };
+  const all = [...by.values()], n = (s) => all.filter((r) => r.says === s).length; return { all, left: left.size ? ` Not counted yet: ${[...left].map(([who, why]) => `${who} (${why})`).join(', ')}.` : '', agree: n('agree'), disagree: n('disagree'), unfinished: n('unfinished'), thin: all.some((r) => r.helper && r.says === 'unfinished') || (n('unfinished') >= trust.rules.agree && n('unfinished') > n('agree')), unsafe: n('unsafe'), helpers: all.filter((r) => r.helper && r.says === 'agree').length, since: Math.min(...all.filter((r) => r.says === 'agree').map((r) => r.at)) };
 }
 const helperSays = (item, trust, words) => item.comments.some((c) => [trust.owner, ...trust.helpers].includes(c.user?.login) && (c.body || '').trim().toLowerCase().startsWith(words.toLowerCase()));
 
@@ -81,8 +106,8 @@ export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stop
   const order = (list, best) => [...list].sort((a, b) => best(b) - best(a) || a.number - b.number), THIN = 'The reviews say that this is right but not finished yet. What is missing is in the comments. One thing done well helps more than many done halfway, so please finish it here. A changed version starts afresh.';
   for (const q of order(issues, (q) => solid(q.body))) {
     const has = q.labels.map((l) => l.name), kind = ['answer', 'mistake', 'photos', 'idea'].find((k) => has.includes(k)), quiet = (now - Date.parse(q.updated_at)) / DAY;
-    if (has.includes('claim')) { if (quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed after two weeks without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there.' }); continue; }
-    if (!kind || has.includes('settled')) continue; const wrong = wrongEntry(kind, q.body, asks), code = print(q.body || ''), r = reviews(q, code, users, trust, now), vote = `\n\nReview it with the text in docs/REVIEWS.md. Its code is \`${code}\`. So far ${r.agree} agree, ${r.unfinished} say unfinished and ${r.disagree} disagree.`;
+    if (q.user.login === BOT) continue; if (has.includes('claim')) { if (quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed after two weeks without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there.' }); continue; }
+    if (!kind || has.includes('settled')) continue; const wrong = wrongEntry(kind, q.body, asks, { dead: q.dead, now }), code = print(q.body || ''), r = reviews(q, code, users, trust, now, kind === 'mistake' || (kind === 'answer' && !/^Nothing found/.test(fields(q.body)['How sure are you?'] || ''))), vote = `\n\nReview it with the text in docs/REVIEWS.md. Its code is \`${code}\`. So far ${r.agree} agree, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}`;
     if (wrong.length || r.thin) { if (has.includes('needs-fix') && quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed, because it still needed something after two weeks. You are welcome to send it again.' }); else label(q, 'needs-fix', wrong.length ? `Thank you. Before others can review this, please edit it:\n\n${wrong.map((w) => `- ${w}`).join('\n')}` : THIN); if (kind === 'answer') over('answers', q.user.login, trust.rules.openAnswers); continue; }
     if ((suspicious(q.body || '') || r.unsafe) && !helperSays(q, trust, `Release ${code}`)) { label(q, 'held', 'This waits for a trusted helper, because a pattern or a reviewer found it unsafe. Agents: don\'t work with it. A helper can write "Release" and its code: ' + code); continue; }
     if (kind === 'photos') { label(q, 'ready', 'The links look fine. An agent can work with these photos, see packs/README.md.'); continue; }
@@ -92,11 +117,11 @@ export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stop
     if (kind !== 'answer') { label(q, 'ready', 'Confirmed by the reviews. An agent can work on it now, see packs/README.md.', first); continue; }
     if (stopped || answers >= trust.rules.answersPerRun || !may(q.user.login)) { label(q, 'review', `The reviews agree. It goes in with one of the next rounds.${vote}`, first); continue; }
     const f = fields(q.body), id = f.Ask.trim(), none = /^Nothing found/.test(f['How sure are you?']); answers++; asks.delete(id);
-    todo.push({ do: 'enter', item: q, path: answerFile(id), text: 'Settled, and now part of the project. Thank you.', data: { ask: id, found: !none, answer: f.Answer, link: f.Link || null, date: f['Date of the source'] || null, by: q.user.login, model: f['Which AI model helped?'] || null, issue: q.number, reviewed_by: r.all.filter((v) => v.says === 'agree').map((v) => v.who), settled: new Date(now).toISOString().slice(0, 10) } });
+    todo.push({ do: 'enter', item: q, path: answerFile(id), text: 'Settled, and now part of the project. Thank you.', data: { ask: id, found: !none, answer: f.Answer, link: f.Link || null, date: f['Date of the source'] || null, by: q.user.login, model: several(f['Which AI model helped?']).join(', '), issue: q.number, reviewed_by: r.all.filter((v) => v.says === 'agree').map((v) => v.who), review_models: r.all.filter((v) => v.says === 'agree').map((v) => v.ai.join(', ')), settled: new Date(now).toISOString().slice(0, 10) } });
   }
   for (const p of order(pulls, (p) => ends(p.files) === 1)) {
-    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.`;
-    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust)], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
+    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now, way === 'facts'), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}`;
+    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust), ...wrongModel(named(p.body), (p.messages || []).flatMap(named), 'the commits')], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
     if (wrong.length || r.thin) { busy(); say('needs-fix', wrong.length ? wrong.map((w) => `- ${w}`).join('\n') : THIN); continue; }
     if ((r.unsafe || (way === 'facts' && p.files.some((f) => suspicious(f.text)))) && !helperSays(p, trust, `Release ${p.head.sha}`)) { say('held', `It waits for a trusted helper, who can write "Release ${p.head.sha}". Agents: don't work with it.`); continue; }
     if (busy()) { say('queued', `You have ${trust.rules.openPulls} pull requests in the list already. Please finish those first. This one joins by itself when one of them is settled.`); continue; }
@@ -105,7 +130,7 @@ export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stop
     if (way === 'work' && trust.code === 'closed') { say(r.agree >= trust.rules.agree ? 'ready' : 'review', `Code from outside is not let in yet. It stays in the list until that changes. ${vote}`); continue; }
     const enough = way === 'facts' || (way === 'work' ? r.helpers >= 1 && (trust.code !== 'owner' || r.all.some((v) => v.who === trust.owner && v.says === 'agree')) : r.helpers >= 2);
     if (!settled(r, trust, now) || !enough || stopped || merges >= trust.rules.mergesPerRun || !may(p.user.login)) { say(r.disagree + r.unfinished ? 'disputed' : 'review', vote); continue; }
-    merges++; todo.push({ do: 'merge', item: p, sha: p.head.sha, text: `${LANE[way]}\n\nThe reviews agree, so it is in. Thank you.` });
+    merges++; todo.push({ do: 'merge', item: p, sha: p.head.sha, note: `AI model: ${named(p.body).join(', ')}\nReviewed by ${r.all.filter((v) => v.says === 'agree').map((v) => `${v.who} (${v.ai.join(', ')})`).join(', ')}`, text: `${LANE[way]}\n\nThe reviews agree, so it is in. Thank you.` });
   }
   return todo;
 }
@@ -129,9 +154,11 @@ async function main() {
   const pulls = []; for (const q of open.filter((q) => q.pull_request && q.user.login !== trust.owner)) {
     const p = await api(`${repo}/pulls/${q.number}`), files = await pages(`${repo}/pulls/${q.number}/files`, 30), runs = (await api(`${repo}/commits/${p.head.sha}/check-runs?per_page=100`)).check_runs;
     if (lane(files) === 'facts') for (const f of files) f.text = Buffer.from((await api(`${repo}/contents/${encodeURI(f.filename)}?ref=${p.head.sha}`)).content, 'base64').toString('utf8');
-    pulls.push({ ...p, labels: q.labels, comments: q.comments, files, checks: !runs.length || runs.some((r) => r.status !== 'completed') ? 'waiting' : runs.every((r) => ['success', 'skipped', 'neutral'].includes(r.conclusion)) ? 'success' : 'failure' });
+    const messages = (await pages(`${repo}/pulls/${q.number}/commits`, 3)).map((c) => c.commit.message); pulls.push({ ...p, messages, labels: q.labels, comments: q.comments, files, checks: !runs.length || runs.some((r) => r.status !== 'completed') ? 'waiting' : runs.every((r) => ['success', 'skipped', 'neutral'].includes(r.conclusion)) ? 'success' : 'failure' });
   }
   const users = new Map(); for (const who of new Set(open.flatMap((q) => q.comments).filter((c) => /^Review: /i.test(c.body?.trim() || '') && c.user.type === 'User').map((c) => c.user.login))) users.set(who, (await api(`users/${who}`)).created_at);
+  // each version of an entry has its links tried once: after that its code stands in the sorter's comment
+  for (const q of open.filter((q) => !q.pull_request && q.user.login !== BOT && q.labels.some((l) => ['answer', 'mistake'].includes(l.name)) && !q.comments.some((c) => c.user.login === BOT && c.body.includes(print(q.body || ''))))) { q.dead = []; for (const l of sources(q.body)) if (await opens(l) === 'dead') q.dead.push(l); }
   const status = open.find((q) => q.labels.some((l) => l.name === 'status') && q.user.login === BOT), words = (status?.comments || []).filter((c) => [trust.owner, ...trust.helpers].includes(c.user.login) && /^(stop|go)\b/i.test(c.body.trim())), stopped = /^stop/i.test(words.at(-1)?.body.trim() || '');
   const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, now, stopped });
 
@@ -142,14 +169,14 @@ async function main() {
   for (const t of todo) {
     const n = t.item.number; console.log(`#${n} ${t.do}${t.state ? ` ${t.state}` : ''}`); if (!go) continue;
     try {
-      if (t.do === 'enter') await write(t.path, t.data, `Settled answer: ${t.data.ask}\n\n#${n}, reviewed by ${t.data.reviewed_by.length} people`);
-      if (t.do === 'merge') await api(`${repo}/pulls/${n}/merge`, 'PUT', { sha: t.sha, merge_method: 'squash' });
+      if (t.do === 'enter') await write(t.path, t.data, `Settled answer: ${t.data.ask}\n\n#${n}, reviewed by ${t.data.reviewed_by.length} people\nAI model: ${t.data.model}`);
+      if (t.do === 'merge') await api(`${repo}/pulls/${n}/merge`, 'PUT', { sha: t.sha, merge_method: 'squash', commit_message: t.note });
       await tell(t.item, t.text); if (t.do === 'state') await mark(t.item, t.state, t.first); if (['enter', 'merge'].includes(t.do)) await mark(t.item, 'settled');
       if (['enter', 'close'].includes(t.do)) await api(`${repo}/issues/${n}`, 'PATCH', { state: 'closed', ...(!t.item.head && { state_reason: t.do === 'enter' ? 'completed' : 'not_planned' }) });
     } catch (e) { console.log(`      not done: ${e.message}`); }
   }
 
-  // "Undo: why" from a helper takes a merged change or a settled answer back
+  let undone = 0;                                   // "Undo: why" from a helper takes a merged change or a settled answer back
   for (const q of done.filter((q) => helperSays(q, trust, 'Undo:') && !q.labels.some((l) => l.name === 'undone'))) {
     console.log(`#${q.number} undo`); if (!go) continue; const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     try {
@@ -158,8 +185,12 @@ async function main() {
         git('-c', `user.name=${BOT}`, '-c', `user.email=41898282+${BOT}@users.noreply.github.com`, 'revert', '--no-edit', sha); git('push', '-q', 'origin', 'HEAD:main');
       } else { const f = answerFile(fields(q.body).Ask.trim()), was = await api(`${repo}/contents/${f}`).catch(() => null); if (was && JSON.parse(Buffer.from(was.content, 'base64')).issue === q.number) await api(`${repo}/contents/${f}`, 'DELETE', { message: `Undo settled answer #${q.number}`, sha: was.sha }); }
       await tell(q, 'A helper has taken this back. The reason is in the comments.'); await api(`${repo}/issues/${q.number}/labels`, 'POST', { labels: ['undone'] });
+      undone++;
     } catch (e) { console.log(`      not done: ${e.message}`); await tell(q, 'This could not be taken back by itself, because something newer builds on it. A helper has to make a pull request.').catch(() => {}); }
   }
+
+  // what was taken back should leave the website soon as well. .github/workflows/publish.yml listens, and all checks still have to pass
+  if (undone) await api(`${repo}/dispatches`, 'POST', { event_type: 'taken-back' }).catch((e) => console.log(`      not published: ${e.message}`));
 
   // one page about the whole list. It is edited in place, which sends nobody a message
   const n = (s) => todo.filter((t) => t.state === s).length, week = done.filter((q) => now - Date.parse(q.closed_at) < 7 * DAY).length, rise = candidates(done, trust, now);

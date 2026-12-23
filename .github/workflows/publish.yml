@@ -1,5 +1,8 @@
 # Puts the game online with GitHub Pages.
-# "Run workflow" publishes the newest version. A change to public/places.json on main runs it too, but then the version that
+# Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
+# check passes. A fault that is in tools/known-faults.json and has not become worse doesn't stop it, any other does: then the version
+# that is online stays, and a note in the list says that something needs repair. After "back" this pauses until somebody publishes again.
+# "Run workflow" publishes the newest version at once. A change to public/places.json on main runs it too, but then the version that
 # is already online stays, and only that file is applied. This hides a place or puts it back within minutes.
 # A bad version is online? Tick "back" and run it: the version before it is online again within minutes, without the long checks,
 # because it passed them when it was published. Running it once more with "back" brings the newer one back.
@@ -20,15 +23,45 @@ on:
   push:
     branches: [main]
     paths: [public/places.json]
+  schedule:                       # work that the sorter merges starts no other workflow, so this looks for it
+    - cron: '41 9 * * *'
+  repository_dispatch:            # sent by tools/sort.mjs
+    types: [taken-back]
 permissions:
   contents: read
 env:
   SITE: 1
+  ALONE: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
 concurrency:
   group: publish
 jobs:
+  what:                           # is there anything to do?
+    if: github.ref == 'refs/heads/main' && !github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+      new: ${{ steps.look.outputs.new }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: look
+        env:
+          EVENT: ${{ github.event_name }}
+          BACK: ${{ inputs.back }}
+        run: |
+          tag() { git rev-parse -q --verify "refs/tags/$1" > /dev/null; }
+          if [ "$ALONE" = true ]; then
+            if ! tag live; then echo "The first version is published by hand."; exit; fi
+            if tag paused; then echo "Paused, because a version was taken back. Publishing by hand starts it again."; exit; fi
+            if git diff --quiet refs/tags/live HEAD; then echo "Nothing has changed."; exit; fi
+          fi
+          echo go=true >> "$GITHUB_OUTPUT"; if [ "$EVENT" != push ] && [ "$BACK" != true ]; then echo new=true >> "$GITHUB_OUTPUT"; fi
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: what
+    if: needs.what.outputs.go
     runs-on: ubuntu-latest
     timeout-minutes: 45
     outputs:
@@ -42,11 +75,11 @@ jobs:
           fetch-depth: 0
       - id: version
         env:
-          EVENT: ${{ github.event_name }}
+          NEW: ${{ needs.what.outputs.new }}
           BACK: ${{ inputs.back }}
         run: |
           tag=live; [ "$BACK" = true ] && tag=before
-          if [ "$EVENT" = workflow_dispatch ] && [ "$BACK" != true ]; then echo new=true >> "$GITHUB_OUTPUT"
+          if [ "$NEW" = true ]; then echo new=true >> "$GITHUB_OUTPUT"
           elif git rev-parse -q --verify "refs/tags/$tag"; then
             cp public/places.json "$RUNNER_TEMP/places.json"; git checkout -q "refs/tags/$tag"; cp "$RUNNER_TEMP/places.json" public/places.json
           else echo "There is no version to put online yet."; [ "$BACK" != true ]; exit; fi
@@ -65,7 +98,7 @@ jobs:
         if: steps.version.outputs.ready && hashFiles('tools/contribute-page.mjs')
       - run: npm test
         if: steps.version.outputs.new
-      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || '' }}
+      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
         if: steps.version.outputs.new
       - run: node tools/apply-places.mjs after
         if: steps.version.outputs.ready
@@ -76,9 +109,9 @@ jobs:
         timeout-minutes: 14
         env:
           SHOT: coal-harbour-in-the-evening-sun
-      # the corners on the page for contributors, taken in the game as well. Without them the page asks its questions in words
-      - run: CHROME=$(command -v google-chrome) PAGES=2 SIZE=1200x675 VIEWS=cities/vancouver/corners.json timeout 900 node tools/views.mjs dist/contribute/look
-        if: steps.version.outputs.ready && hashFiles('cities/vancouver/corners.json')
+      # the corners on the page for contributors, taken in the game as well. An answered question makes room for the next one. Without the pictures the page asks its questions in words
+      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x675 VIEWS="$RUNNER_TEMP/corners.json" timeout 900 node tools/views.mjs dist/contribute/look
+        if: steps.version.outputs.ready && hashFiles('tools/corners.mjs')
         continue-on-error: true
         timeout-minutes: 16
       - uses: actions/upload-pages-artifact@v5
@@ -87,7 +120,8 @@ jobs:
           path: dist
           retention-days: 1
   rides:                          # through the whole city, shared between six computers. A new version only: the others passed them before
-    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && !inputs.back
+    needs: what
+    if: needs.what.outputs.new
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -101,7 +135,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || '' }}
+      - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
   deploy:
     needs: [build, rides]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
@@ -131,7 +165,7 @@ jobs:
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
   remember:                       # marks the version that is online and the one before it, for "back" and for the next change to places.json
     needs: [build, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'workflow_dispatch' }}
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name != 'push' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -140,8 +174,29 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           NEW: ${{ needs.build.outputs.sha }}
+          BACK: ${{ inputs.back }}
         run: |
           mark() { gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$1" -f sha="$2" -F force=true --silent || gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$1" -f sha="$2" --silent; }
           old=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/live" --jq .object.sha || true)
           case "$old" in "$NEW"|"") ;; [0-9a-f]*) mark before "$old" ;; esac
           mark live "$NEW"
+          if [ "$BACK" = true ]; then mark paused "$NEW"; else gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/tags/paused" --silent || true; fi
+  note:                           # nobody has to watch this. A failure becomes one entry that anybody's agent can work on, and it closes itself
+    needs: [what, build, rides, deploy, look]
+    if: ${{ !cancelled() && needs.what.outputs.new }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          BAD: ${{ contains(needs.*.result, 'failure') }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="The newest version is not online yet"
+          n=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          text="A check stopped it, or the website had a fault right after. The version before it is still there, or can be put back. What went wrong: $RUN Find the first step that failed, repair the cause and not the check, and open a pull request. This note closes itself when a version passes."
+          if [ "$BAD" = true ] && [ -z "$n" ]; then gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$text" -f "labels[]=mistake" -f "labels[]=ready" --silent
+          elif [ "$BAD" = true ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f body="$text" --silent
+          elif [ -n "$n" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed --silent; fi

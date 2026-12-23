@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs'; import { contributePage } from '../tools/contribute-page.mjs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { resolve } from 'node:path'; import { corners, SHOWN } from '../tools/corners.mjs'; import { nextSteps } from '../tools/next-steps.mjs'; import { contributePage } from '../tools/contribute-page.mjs';
 const { html: page, svg } = contributePage(), data = JSON.parse(page.match(/<script id="data" type="application\/json">(.*?)<\/script>/s)[1]);
 
 test('the page for contributors carries the real tasks, spots, models and names', () => {
@@ -22,6 +22,12 @@ test('each corner has a place, one question and a view, and the map shows every 
   for (const c of file.vancouver) { assert.match(c.name, /^[a-z0-9-]+$/); assert.ok(c.place && c.at.length === 2 && c.cam.length === 6, c.name); assert.match(c.ask, /^[^?]{10,70}\?$/, c.name); }
   const [x0, y0, x1, y1] = data.sheet; for (const [x, y] of [...data.names.map(([, x, y]) => [x, y]), ...data.spots.map((s) => s.at)]) assert.ok(x > x0 && x < x1 && y > y0 && y < y1);
   assert.ok(data.guessed > data.sure && data.sure > 100); assert.match(svg, /^<svg [^>]*viewBox/); assert.doesNotMatch(svg, /NaN|undefined/); assert.ok(svg.length < 900000, 'the map is too heavy');
+});
+test('a question about a corner is gone once it is answered, and the next one from the data takes its place', () => {
+  const dir = mkdtempSync(`${tmpdir()}/corners-`); for (const d of ['cities', 'packs', 'public', 'node_modules', 'APPROVED_MODELS.md', 'src']) symlinkSync(resolve(d), `${dir}/${d}`); rmSync(`${dir}/packs`); cpSync('packs', `${dir}/packs`, { recursive: true });
+  const names = () => corners(nextSteps(dir).levels).map((c) => c.name), was = names(), all = nextSteps(dir); assert.equal(was.length, SHOWN); assert.deepEqual(data.corners.map((c) => c.name), was); for (const n of was) assert.ok(all.asks.some((a) => a.id === `vancouver/corner/${n}` && a.size === 'tiny'));
+  mkdirSync(`${dir}/packs/vancouver/answers`, { recursive: true }); writeFileSync(`${dir}/packs/vancouver/answers/corner-${was[0]}.json`, JSON.stringify({ ask: `vancouver/corner/${was[0]}`, found: true, answer: 'x', by: 'x' }));
+  const now = names(); rmSync(dir, { recursive: true }); assert.ok(!now.includes(was[0])); assert.equal(now.length, SHOWN); assert.deepEqual(now.slice(0, -1), was.slice(1));
 });
 test('it offers asks of every size, each with all that is needed', () => {
   for (const size of ['tiny', 'small', 'medium']) assert.ok(data.asks.some((a) => a.size === size), size); assert.ok(data.asks.every((a) => a.title && a.w > 0 && (a.size !== 'tiny' || a.text.length > 150))); assert.match(data.review, /<number>/);

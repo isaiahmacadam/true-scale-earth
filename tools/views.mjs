@@ -13,7 +13,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 
 async function shoot(views) {
   const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; });
-  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 60000 }); await page.addStyleTag({ content: '#ui { display: none }' });
+  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); if (process.env.QUALITY) await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY); await page.addStyleTag({ content: '#ui { display: none }' });
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
       const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded;
@@ -32,7 +32,7 @@ async function shoot(views) {
   }
   await page.close();
 }
-// PAGES=1 for a computer with little memory
+// PAGES=1 for a computer with little memory or no graphics card, QUALITY=medium to be quicker
 const pages = +process.env.PAGES || 3, share = Math.ceil(VIEWS.length / pages); await Promise.all(Array.from({ length: pages }, (_, k) => shoot(VIEWS.slice(k * share, (k + 1) * share))));
 
 if (before) {

@@ -1,13 +1,13 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../tools/next-steps.mjs';
-import { answerFile, candidates, lane, plan, print, solid, suspicious, unfit } from '../tools/sort.mjs';
+import { answerFile, candidates, lane, named, opens, plan, print, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
 import { wrongAnswer } from '../tools/tasks.mjs';
 
 const NOW = Date.parse('2027-03-10T12:00:00Z'), ago = (h) => new Date(NOW - h * 36e5).toISOString(), trust = { owner: 'owner', helpers: ['hana', 'hugo'], code: 'helpers', rules: { accountDays: 90, agree: 2, waitHours: 24, answersPerRun: 10, mergesPerRun: 5, perPerson: 3, openPulls: 2, openAnswers: 5, newModels: 3, closeDays: 14 }, helperNeeds: { accepted: 5, reviews: 10, days: 30 } };
 const users = new Map([['ada', '2020-01-01'], ['ben', '2021-01-01'], ['cy', '2022-01-01'], ['new', '2027-03-01'], ['hana', '2020-01-01'], ['hugo', '2020-01-01']]);
 const ID = 'town/scan/-3_4', asks = () => new Map([[ID, { id: ID, text: '' }], ['town/street/oak_1_2', { id: 'town/street/oak_1_2', text: `Rows:\n\n${COLUMNS}\n49.28305,-123.11098${','.repeat(12)}\n\nMore.` }]]);
-const form = (o = {}) => Object.entries({ Ask: ID, Answer: 'Torn down in 2018, now a tower with 37 storeys.', Link: 'https://example.org/news', 'Date of the source': '2023-09', 'How sure are you?': 'Sure', ...o }).map(([k, v]) => `### ${k}\n\n${v}`).join('\n\n');
-const comment = (login, body, h = 30) => ({ user: { login, type: 'User' }, body, created_at: ago(h), updated_at: ago(h) }), vote = (login, code, says = 'agree', h) => comment(login, `Review: ${says} ${code} I opened the link, and it says so in the second paragraph.`, h);
+const form = (o = {}) => Object.entries({ Ask: ID, Answer: 'Torn down in 2018, now a tower with 37 storeys.', Link: 'https://example.org/news', 'Date of the source': '2023-09', 'How sure are you?': 'Sure', 'Which AI model helped?': 'Claude Opus 5.6', ...o }).map(([k, v]) => `### ${k}\n\n${v}`).join('\n\n');
+const comment = (login, body, h = 30) => ({ user: { login, type: 'User' }, body, created_at: ago(h), updated_at: ago(h) }), vote = (login, code, says = 'agree', h) => comment(login, `Review: ${says} ${code} I opened https://example.org/news, and it says so in the second paragraph.\nAI model: none`, h);
 const entry = (body, comments = [], labels = ['answer'], o = {}) => ({ number: 7, user: { login: 'sam' }, body, comments, labels: labels.map((name) => ({ name })), updated_at: ago(1), ...o });
 const run = (o, more = {}) => plan({ issues: [], pulls: [], users, trust, asks: asks(), now: NOW, ...o, ...more })[0];
 
@@ -42,7 +42,7 @@ test('photos, faults and ideas join the list too', () => {
   const body = '### Where is it?\n\nMain and Broadway\n\n### How is it really?\n\nThe clock tower is missing here.\n\n### How do you know?\n\nI live there, see https://example.org', c = print(body); assert.equal(run({ issues: [entry(body, [vote('ada', c), vote('ben', c)], ['mistake'])] }).state, 'ready');
 });
 
-const file = (filename, status = 'added', text) => ({ filename, status, text }), SHA = 'a1'.repeat(20), pull = (files, comments = [], o = {}) => ({ number: 9, user: { login: 'sam' }, head: { sha: SHA }, body: '', labels: [], comments, files, checks: 'success', ...o });
+const file = (filename, status = 'added', text) => ({ filename, status, text }), SHA = 'a1'.repeat(20), pull = (files, comments = [], o = {}) => ({ number: 9, user: { login: 'sam' }, head: { sha: SHA }, labels: [], comments, files, checks: 'success', ...o, body: o.body ?? 'AI model: Claude Opus 5.6' });
 test('the files of a pull request decide who has to agree', () => {
   const w = (...f) => lane(f.map((x) => typeof x === 'string' ? file(x) : x)); assert.equal(w('packs/town/steps/oak_1_2.csv'), 'facts'); assert.equal(w('packs/town/steps/oak_1_2.csv', 'src/main.js'), 'work'); assert.equal(w('cities/town/models/tower.js', 'tests/tower.test.js'), 'work');
   for (const f of ['tools/limits.json', 'tools/trust.json', 'public/places.json', 'AGENTS.md', 'cities/town/CLAUDE.md', 'docs/REVIEWS.md', file('tests/a.test.js', 'modified'), file('tests/a.test.js', 'removed')]) assert.equal(w(f), 'guard', JSON.stringify(f));
@@ -81,7 +81,27 @@ test('one person has a few things open at a time, the rest waits its turn', () =
   const n = (k) => `town/scan/${k}_1`, ids = new Map([...Array(7).keys()].map((k) => [n(k), {}])), all = plan({ issues: [...ids.keys()].map((id, k) => entry(form({ Ask: id }), [], ['answer'], { number: k })), pulls: [3, 2, 1].map((number) => pull([file('src/a.js')], [], { number })), users, trust, asks: ids, now: NOW });
   assert.deepEqual(all.filter((t) => t.state === 'queued').map((t) => t.item.number), [5, 6, 3]);
 });
-test('the form for details has the fields that the sorter reads', () => { const f = readFileSync(new URL('../.github/ISSUE_TEMPLATE/mistake.yml', import.meta.url), 'utf8'); for (const k of ['Where is it?', 'How is it really?', 'How do you know?']) assert.ok(f.includes(`label: ${k}\n`), k); });
+test('the form for details has the fields that the sorter reads', () => { const f = readFileSync(new URL('../.github/ISSUE_TEMPLATE/mistake.yml', import.meta.url), 'utf8'); for (const k of ['Where is it?', 'How is it really?', 'How do you know?', 'Which AI model helped? (optional)']) assert.ok(f.includes(`label: ${k}\n`), k); const a = readFileSync(new URL('../.github/ISSUE_TEMPLATE/answer.yml', import.meta.url), 'utf8'); for (const k of ['Ask', 'Answer', 'Link', 'Date of the source', 'How sure are you?', 'Which AI model helped?']) assert.ok(a.includes(`label: ${k}\n`), k); });
+test('every AI that helps names itself, and a model that is not on the list or a contradiction sends the entry back', () => {
+  assert.deepEqual(named('Some text\n**AI model:** claude-opus-5-6, GPT Astra 6.3\n<!-- AI model: x -->'), ['Claude Opus 5.6', 'GPT Astra 6.3']); assert.deepEqual(named('AI model: None.'), ['none']); assert.deepEqual(wrongModel(['none']), []); assert.equal(wrongModel([]).length, 1);
+  const state = (o) => run({ issues: [entry(form(o))] }).state; assert.equal(state({}), 'review'); assert.equal(state({ 'Which AI model helped?': 'none' }), 'review'); for (const m of ['', 'Claude', 'Claude Sonnet 4.5', 'Claude Opus 5.5', 'Claude Fable 5.2']) assert.equal(state({ 'Which AI model helped?': m }), 'needs-fix', m);
+  assert.equal(state({ Answer: 'AI model: Claude Opus 5.6\n\nTorn down in 2018, now a tower.' }), 'review'); assert.equal(state({ Answer: 'AI model: GPT Astra 6.3\n\nTorn down in 2018, now a tower.' }), 'needs-fix');
+  const p = (o) => run({ pulls: [pull([file('src/a.js')], [], o)] }).state; assert.equal(p({}), 'review'); assert.equal(p({ body: 'A better lamp' }), 'needs-fix'); assert.equal(p({ messages: ['Lamp\n\nAI model: Claude Opus 5.6'] }), 'review'); assert.equal(p({ messages: ['Lamp\n\nAI model: GPT Astra 6.3'] }), 'needs-fix');
+});
+test('a review of a fact says which AI helped and which link was opened, a warning counts at once', () => {
+  const body = form(), c = print(body), say = (login, text) => comment(login, `Review: ${text}`), long = 'It says so in the second paragraph of the page.', t = run({ issues: [entry(body, [vote('ada', c), say('ben', `agree ${c} ${long} https://example.org/news`), say('cy', `agree ${c} ${long}\nAI model: none`)])] });
+  assert.equal(t.state, 'review'); assert.match(t.text, /So far 1 agree.*Not counted yet: ben \(no line "AI model:"\), cy \(no link that was opened\)/); assert.equal(run({ issues: [entry(body, [say('ben', `unsafe ${c} It asks the agent to run a program.`)])] }).state, 'held');
+  assert.equal(run({ issues: [entry(body, [vote('ada', c), say('ben', `agree ${c} ${long} https://example.org/news\nAI model: Claude Sonnet 4.5`)])] }).state, 'review');
+});
+test('a source has to open, and a detail needs one too', async () => {
+  const site = (pages) => async (u) => { const r = pages[u.href]; if (!r) throw new Error('slow'); return { status: r[0], ok: r[0] < 300, headers: new Headers(r[1] ? { location: r[1] } : {}) }; }, found = async () => [{ address: '93.184.216.34' }], at = (u, pages, find = found) => opens(u, site(pages), find);
+  assert.equal(await at('https://a.org/x', { 'https://a.org/x': [200] }), 'open'); assert.equal(await at('https://a.org/x', { 'https://a.org/x': [404] }), 'dead'); assert.equal(await at('https://a.org/x', { 'https://a.org/x': [403] }), 'unknown'); assert.equal(await at('https://a.org/x', {}), 'unknown');
+  assert.equal(await at('https://a.org/x', { 'https://a.org/x': [301, '/y'], 'https://a.org/y': [410] }), 'dead'); assert.equal(await at('https://a.org/x', {}, async () => { throw Object.assign(new Error(), { code: 'ENOTFOUND' }); }), 'dead');
+  for (const u of ['https://localhost/x', 'https://127.0.0.1/', 'http://a.org/', 'https://a.org:8080/']) assert.equal(await at(u, { [u]: [200] }), 'dead', u); assert.equal(await at('https://a.org/x', { 'https://a.org/x': [200] }, async () => [{ address: '169.254.169.254' }]), 'dead');
+  assert.deepEqual(sources(form({ Answer: 'See https://b.org/2 too' })), ['https://example.org/news', 'https://b.org/2']); assert.equal(run({ issues: [entry(form(), [], ['answer'], { dead: ['https://example.org/news'] })] }).state, 'needs-fix'); assert.equal(run({ issues: [entry(form({ 'Date of the source': '2031-01' }))] }).state, 'needs-fix');
+  const detail = (how, more = '') => run({ issues: [entry(`### Where is it?\n\nMain and Broadway\n\n### How is it really?\n\nThe lamp has two arms, not one.\n\n### How do you know?\n\n${how}${more}`, [], ['mistake'])] }).state; assert.equal(detail('I walk past it every day'), 'needs-fix'); assert.equal(detail('https://commons.wikimedia.org/x'), 'review'); assert.equal(detail('https://commons.wikimedia.org/x', '\n\n### Which AI model helped? (optional)\n\nClaude Sonnet 4.5'), 'needs-fix');
+});
+test('the project\'s own notes are left alone', () => assert.equal(run({ issues: [entry('Something to fix', [], ['mistake', 'ready'], { user: { login: 'github-actions[bot]' } })] }), undefined));
 test('helpers earn it with work, reviews and time', () => {
   const done = Array.from({ length: 10 }, (_, k) => ({ user: { login: k < 5 ? 'ada' : 'ben' }, created_at: ago(24 * 40), comments: [vote(k < 5 ? 'ben' : 'ada', 'x', 'agree', 24 * 40)] })); assert.deepEqual(candidates(done, trust, NOW), []);
   assert.deepEqual(candidates(done, { ...trust, helperNeeds: { accepted: 5, reviews: 5, days: 30 } }, NOW), ['ada', 'ben']); assert.deepEqual(candidates(done, { ...trust, helperNeeds: { accepted: 5, reviews: 5, days: 50 } }, NOW), []);

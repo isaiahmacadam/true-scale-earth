@@ -658,7 +658,7 @@
       <div class="view" id="detail" hidden>
       <div class="top">
         <h1 tabindex="-1">Do you know this corner?</h1>
-        <p class="lead">This is how it looks in the game. Tell us one thing about the real place. Once somebody has checked it, it goes into the game.</p>
+        <p class="lead"><span id="seen">This is how it looks in the game. </span>Tell us one thing about the real place. Once somebody has checked it, it goes into the game.</p>
       </div>
       <section id="corner" aria-live="polite">
         <img alt="" width="1200" height="675" />
@@ -669,7 +669,7 @@
             <a class="go" id="tell" target="_blank" rel="noopener">Tell us how it is</a>
             <button class="text" id="next">Another corner</button>
           </div>
-          <p class="note">Opens a public form on GitHub. You need a free account.</p>
+          <p class="note">Opens a short public form on GitHub. A link to your own photo is the best proof.</p>
         </div>
       </section>
       </div>
@@ -746,13 +746,17 @@
       function corner() {
         const c = D.corners[turn];
         $('#corner').classList.remove('bare');
+        $('#seen').hidden = false;
         picture.src = `look/${c.name}.jpg`;
         picture.alt = `${c.place}, as the game shows it now`;
         $('#place').textContent = c.place;
         $('#ask').textContent = c.ask;
-        $('#tell').href = issue({ template: 'mistake.yml', title: 'Detail: ' + c.place, where: `${c.place}. ${c.ask}` });
+        $('#tell').href = issue({ template: 'answer.yml', title: 'Answer: ' + c.place, ask: 'vancouver/corner/' + c.name, model: 'none' });
       }
-      picture.addEventListener('error', () => $('#corner').classList.add('bare'));
+      picture.addEventListener('error', () => {
+        $('#corner').classList.add('bare');
+        $('#seen').hidden = true;
+      });
       $('#next').addEventListener('click', () => {
         turn = (turn + 1) % D.corners.length;
         corner();
@@ -1088,7 +1092,7 @@
             .replace(/^Task: .*/m, 'Task: ' + t.id)
             .replace(/^You are: .*/m, `I plan to use: ${v.made_with}. If you are a different model, tell me first.\nThank me as: ${v.by || 'anonymous'}`);
           claim.href =
-            `${REPO}/issues/new?` + new URLSearchParams({ template: 'claim.yml', title: 'Claim: ' + t.id, task: t.id, made_with: v.made_with, effort: v.effort, local: v.local });
+            `${REPO}/issues/new?` + new URLSearchParams({ template: 'claim.yml', title: 'Claim: ' + t.id, task: t.id, ...(v.made_with === 'By hand' && { made_with: 'by hand' }), effort: v.effort, local: v.local });
         }
         out();
       }

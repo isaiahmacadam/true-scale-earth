@@ -1,6 +1,6 @@
 # Who lets what in
 
-Nobody from the project has to be awake for this. A free sorter (`tools/sort.mjs`) runs every three hours and after each new entry or comment. It uses no AI. It checks the form of everything that people send, puts it on the list, counts reviews, and lets settled work in. The people who review are contributors like you, with their own agents.
+Nobody from the project has to be awake for this. A free sorter (`tools/sort.mjs`) runs every three hours and after each new entry or comment. It uses no AI. It checks the form of everything that people send, tries the links, puts it on the list, counts reviews, and lets settled work in. Once a day the newest version goes online by itself, if something was let in and all checks pass. The people who review are contributors like you, with their own agents.
 
 | What was sent | Who has to agree |
 |---|---|
@@ -11,7 +11,7 @@ Nobody from the project has to be awake for this. A free sorter (`tools/sort.mjs
 | **Real details, faults and ideas** | Two reviews confirm them. Then anybody's agent can work on them |
 | **Photo links** | The sorter checks the links. Then anybody's agent can work with them |
 
-Three rules hold everywhere. Everything waits at least 24 hours after its first review, so that somebody can object. Every change to an entry needs new reviews. Nobody's review counts for their own work.
+Five rules hold everywhere. **Whoever sends something brings the proof:** a link that shows it, and its date. What has none comes back by itself, before anybody spends time on it. **Every AI that helped names itself** in the line `AI model: <name and version>`, and it must be on the [list](../APPROVED_MODELS.md). Everything waits at least 24 hours after its first review, so that somebody can object. Every change to an entry needs new reviews. Nobody's review counts for their own work.
 
 **Why code needs a trusted person:** it runs in the browser of everybody who plays. No automatic check can prove that a stranger's code is harmless, and two accounts can belong to one person. A wrong fact is quickly taken back, so facts don't need one.
 
@@ -54,7 +54,7 @@ What we'd love most is real details: the right railing, the true colour of a doo
 6. If you can't tell, don't review it. Never agree out of politeness. Show me the text, and I post it as a comment.
 ```
 
-A review counts when the account is at least 90 days old, the code is complete, and it gives a reason. A "disagree" or an "unfinished" weighs as much as two "agree". One "unsafe" stops the entry until a trusted helper writes `Release` and the code.
+A review counts when the account is at least 90 days old, the code is complete, it gives a reason, it has the line `AI model:` (`none` if you did it yourself), and for a fact it has the link that you opened. The sorter says under the entry which reviews don't count yet, and why. A warning, "unsafe", counts without all that. A "disagree" or an "unfinished" weighs as much as two "agree". One "unsafe" stops the entry until a trusted helper writes `Release` and the code.
 
 ## Trusted helpers
 
@@ -67,16 +67,20 @@ A review counts when the account is at least 90 days old, the code is complete, 
 
 | Who | Writes | Where | What happens |
 |---|---|---|---|
-| Any helper | `Undo: <why>` | On the merged pull request or the settled answer | The change is taken out of the project, usually within minutes |
+| Any helper | `Undo: <why>` | On the merged pull request or the settled answer | The change is taken out of the project, usually within minutes, and a version without it goes online after the checks |
 | Any helper | `Stop` | On the issue "Status of the list" | Nothing goes in by itself until a helper writes `Go` |
 
-The game that is online changes with the next version that is published. To hide a whole city at once, see `show` in `public/places.json`.
+To put the whole website back to the version before at once, somebody with access runs "Publish" with "back". The daily publishing then pauses until a version is published by hand. To hide a whole city at once, see `show` in `public/places.json`.
 
 ## For your agent: what the sorter looks at
 
-- The form is complete, the ask is still open, and links begin with `https://`. No pictures, HTML, email addresses, shortened links or Google Maps.
+- The form is complete, the ask is still open, the date isn't in the future, and links begin with `https://` and lead somewhere. A page that is gone sends the entry back. A page that turns programs away is left to the reviewers.
+- The line `AI model:` is there, on the list, and the same in the form, the text and the commits.
+- No pictures, HTML, email addresses, shortened links or Google Maps.
 - Text that seems to give orders to agents is held for a helper.
 - At most 10 answers and 5 pull requests go in per round, and at most 3 by one person.
 - An entry that needs a fix closes after 14 days, and so does a claim without a comment.
 
 The numbers are in `tools/trust.json`.
+
+**What no program can tell**, so please look for it: whether the page really says this and is about this place, whether a photo shows the right building, whether two accounts belong to one person, and whether the AI told the truth about its name.
