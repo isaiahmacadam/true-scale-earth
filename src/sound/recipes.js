@@ -149,6 +149,27 @@ const brake = (k) => {
   return k.add(d, k.shape(k.filter(k.noise(1.47), 'band', k.span(600, 900), 1.2), [[0, 0], [.06, .65], [.5, .42], [1, .12], [1.47, 0]]), .03);
 };
 
+// Tyre pressure over uneven ground, with a faint rub from the tread. Grass folds
+// over in soft patches. A patch of gravel gives way in several small cracks.
+const trail = (gravel) => (k) => {
+  const roll = k.filter(k.filter(k.noise(4), 'high', 90), 'low', gravel ? 380 : 270, .62);
+  const tread = k.swell(k.noise(4), .21, gravel ? .006 : .01), patches = k.empty(4);
+  for (let t = 0; t < 4; t += k.span(.003, gravel ? .027 : .039)) {
+    const load = k.span(.22, 1), len = gravel ? k.span(.005, .016) : k.span(.015, .05);
+    const touch = k.shape(k.noise(len), [[0, 0], [len * (gravel ? .05 : .3), 1], [len * .53, .35], [len, 0]]);
+    if (gravel) for (let j = 0; j < 5; j++) {
+      const i = Math.floor(k.rnd() * (touch.length - 2)), a = k.span(-1.1, 1.1);
+      touch[i] += a; touch[i + 1] += a; touch[i + 2] += a * .5;
+    }
+    k.add(patches, touch, t, load);
+  }
+  const rub = k.filter(k.filter(tread, 'band', gravel ? 700 : 850, .63), 'low', 1650);
+  const edge = k.filter(k.filter(patches, 'high', gravel ? 290 : 1050), 'low', 2850);
+  k.add(even(k.swell(roll, .61, .031)), even(rub), 0, gravel ? .8 : .54);
+  k.add(roll, even(edge), 0, gravel ? 1.02 : .42);
+  return k.swell(roll, .74, .14);
+};
+
 // Each joint goes under the front wheel and then the back. Planks ring longer than paving stones.
 const joints = (wood) => (k) => {
   const d = k.filter(k.noise(4), 'band', wood ? 300 : 460, .8);
@@ -219,8 +240,8 @@ export const RECIPES = {
   'tyre-asphalt': { bus: 'ride', loop: true, level: -27, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 900, .65), 'low', 2400), .65, .09), k.swell(k.filter(k.noise(4), 'band', 185, 1.1), .4, .22), 0, 1.4) },
   'tyre-stone': { bus: 'ride', loop: true, level: -21, make: joints(false) },
   'tyre-boards': { bus: 'ride', loop: true, level: -19, make: joints(true) },
-  'tyre-gravel': { bus: 'ride', loop: true, level: -23, make: (k) => k.add(k.swell(k.grains(k.empty(4), 420, { f: [360, 2300], len: [.001, .004], noise: .48 }), .25, .042), k.filter(k.noise(4), 'band', 330, .6), 0, .82) },
-  'tyre-grass': { bus: 'ride', loop: true, level: -28, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1150, .6), 'low', 2450), .33, .085), k.swell(k.filter(k.noise(4), 'low', 290), .24, .13), 0, 1.45) },
+  'tyre-gravel': { bus: 'ride', loop: true, level: -26, make: trail(true) },
+  'tyre-grass': { bus: 'ride', loop: true, level: -29, make: trail(false) },
   'tyre-sand': { bus: 'ride', loop: true, level: -26, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1100, .4), 'low', 2600), .45, .07), k.grains(k.empty(4), 700, { f: [1800, 5200], len: [.0005, .0015], noise: .85 }), 0, .12) },
   'tyre-wet': { bus: 'ride', loop: true, level: -30, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'high', 980, .5), 'low', 4000), .48, .07), k.swell(k.filter(k.noise(4), 'band', 740, .75), .19, .17), 0, 1.25) },
   freewheel: { bus: 'ride', loop: true, level: -44, make: freewheel },
