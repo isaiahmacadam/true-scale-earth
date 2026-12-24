@@ -18,3 +18,6 @@ const MONTH = 30 * 864e5;
 export function lighter(store, was, now = Date.now()) {
   const s = store.get('cuts', { n: 0, at: 0 }); if (now - s.at > MONTH) s.n = 0; if (cut(was)) Object.assign(s, { n: s.n + 1, at: now, well: 0 }); else if (was) s.well = 1; store.set('cuts', s); return s.n > 1 ? 2 : +(s.n === 1 && !s.well);
 }
+// The level and the resolution to begin with. On a phone each visit starts light, whatever was picked last time, and after a crash nothing heavy is left. main.js saves what
+// this gives back: otherwise the level that broke the game would be there again after one good visit, and with it the next crash.
+export const startLight = ({ quality, sharp }, phone, broke) => broke ? { quality: 'auto', sharp: 0 } : { quality: phone && quality !== 'low' ? 'auto' : quality, sharp };

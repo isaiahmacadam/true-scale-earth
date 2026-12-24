@@ -12,7 +12,7 @@ const files = forAgents(), start = files['llms.txt'], WHO = listed(models(readFi
 test('an agent that gets only our address finds the page made for it, without running a program', () => {
   const plain = contributePage().html.replace(/<script[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>/g, '');
   assert.ok(plain.indexOf(`${SITE}llms.txt`) < 200); assert.match(plain, new RegExp(`<a href="${SITE}llms.txt"`)); assert.match(plain, /id="say">Read https:\/\/truescale\.earth\/contribute\/ and tell me how I can help\.</);
-  assert.match(readFileSync('index.html', 'utf8'), /llms\.txt/); assert.match(readFileSync('AGENTS.md', 'utf8'), /llms\.txt/);
+  assert.match(readFileSync('index.html', 'utf8'), /<noscript>[^\n]*get started[^\n]*>https:\/\/truescale\.earth\/llms\.txt</, 'the address itself too, because some readers drop links'); assert.ok(start.indexOf('ask how to get started') < 900); assert.match(readFileSync('AGENTS.md', 'utf8'), /llms\.txt/);
 });
 test('the models come first, from the one list, and another model is sent back before it does anything', () => {
   assert.ok(start.includes(WHO)); assert.ok(start.indexOf(WHO) < start.indexOf('## 2.')); assert.ok(start.includes(LOVE)); assert.doesNotMatch(start, /\{[A-Z]+\}|undefined/);
@@ -21,6 +21,11 @@ test('the models come first, from the one list, and another model is sent back b
 test('an agent learns to talk in plain words, with options, and not to ask twice', () => {
   const quotes = [...start.matchAll(/^> (.+)$/gm)].map((m) => m[1]).filter((q) => !q.startsWith('Real cities')); assert.ok(quotes.length > 6); assert.ok(readFileSync('AGENTS.md', 'utf8').includes(quotes[2]));
   assert.doesNotMatch(quotes.join(' '), /\b(claim|sorter|pull request|repo|repository|lane|pack|session|label|branch|fork)s?\b/i); assert.equal(quotes.filter((q) => /recommended/.test(q)).length, 3);
+});
+test('a chat begins with the wish or a very short welcome, and the rules stay with the agent', () => {
+  const talk = start.split('### Guide, and keep the rules to yourself')[0], hello = talk.match(/very short welcome[^\n]*\n\n((?:>.*\n)+)/)[1]; assert.ok(hello.split(/\s+/).length < 110, 'very short'); assert.doesNotMatch(hello, /\b(must|never|not allowed|rules?|don't)\b/i);
+  assert.ok(start.indexOf('Go straight there') < start.indexOf('Then a very short welcome')); assert.equal((talk.match(/^\d\. \*\*/gm) || []).length, 5, 'a few ways to help'); assert.match(start, /template=standard\.yml/);
+  assert.doesNotMatch(start, /\]\((?!https?:|#)/, 'links work from the website too');
 });
 test('every question that is shown as an example decides one thing, recommends one answer first, and says where to hear or see what it is about', () => {
   const blocks = [...start.matchAll(/(?:^>.*\n?)+/gm)].map(([b]) => b).filter((b) => /^> 1\. /m.test(b)); assert.equal(blocks.length, 3);
@@ -38,6 +43,11 @@ test('every list leads to pages that are there, every open ask has one, and noth
   const linked = new Set(); for (const text of Object.values(files)) for (const [, f] of text.matchAll(/https:\/\/truescale\.earth\/((?:for-agents\/|llms)[\w./-]+\.txt)/g)) { assert.ok(files[f], f); linked.add(f); }
   assert.deepEqual(Object.keys(files).filter((f) => f !== 'llms.txt' && !linked.has(f)), []); assert.ok(Object.keys(files).length > 100);
   for (const [name, text] of Object.entries(files)) { assert.deepEqual(privateIn(text), [], name); assert.ok(text.length < 40000, `${name} is too long to read in one go`); }
+});
+test('every place that somebody may name has a page with how far it is and what is free there', () => {
+  const list = files['for-agents/places.txt'], at = (name) => files[list.match(new RegExp(`^- ${name}: https://truescale\\.earth/(\\S+)$`, 'm'))[1]];
+  assert.match(at('Commercial Drive, Vancouver'), /joins the map once[\s\S]+commercial-drive\.05-grandview-park\.txt/); assert.match(at('Gastown, Vancouver'), /on the map already/); assert.match(at('Seattle'), /seattle\.data-check\.txt/); assert.equal(list.match(/^- /gm).length, Object.keys(files).filter((f) => f.includes('/place.')).length);
+  assert.match(files['for-agents/vancouver.commercial-drive.05-grandview-park.txt'], /## Done when/);
 });
 test('links to files of the project lead to files that are there', () => {
   for (const text of Object.values(files)) for (const [, f] of text.matchAll(/raw\.githubusercontent\.com\/[\w-]+\/[\w-]+\/main\/([\w./-]+\w)/g)) assert.ok(readFileSync(f, 'utf8').length, f);

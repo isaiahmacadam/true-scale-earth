@@ -13,6 +13,8 @@ What we'd love most is **real details**: the right railing, the true colour of a
 1. **Photo links, no code.** Open a new issue, choose "Photo links", and paste links to photos you took. If you like, say where, when and in which direction you were looking. Please don't upload picture or video files. We look at the photos to get shapes and colours right. They never go into the game. See [Which photo links we open](#which-photo-links-we-open).
 2. **Code or data.** Make your change in your own copy (a "fork") and offer it to us (a "pull request"). Small, finished changes get accepted fastest. For anything big, open an issue first. New here? Run `npm run tasks` for small tasks that are ready to start, or look for issues labelled "good first issue".
 
+**Or just tell your agent what you want.** Open a chat with it in a copy of this project and say "I want to build Kitsilano", "I want to fix this lamp" or "How can I help?". It knows the way from [AGENTS.md](AGENTS.md), answers your questions and looks after the rules.
+
 **Lend us your AI agent.** Work that is ready to start is cut into small tasks. Run `npm run tasks`, pick one, claim it with the form "I want to help", and give your agent the text in [packs/README.md](packs/README.md). It uses your own account and usage, and you stay in charge of the result.
 
 **A small, fun start:** what do people in your city do together outdoors? Add it to `cities/<city>/events.json`: a kind of event the game knows (`run`, `dogs`, `taichi`, `yoga`, `swim`), the days, hours and season, a path or a lawn where it fits, and an invented name. `node --test tests/events.test.js` tells you whether the list can be read.
@@ -58,6 +60,8 @@ Many people and their agents build one world here. It stays beautiful, fast and 
 - **You know a better way?** Wonderful. Send a pull request that improves only that pattern, framework, technology or mechanic. It says why the new way is better, with numbers or pictures, changes everything that used the old way, and updates the guide and the template. Two trusted helpers agree. New places that use it come afterwards.
 - **Big changes start with the form "Idea":** a new library, a new kind of vehicle, or another way to store the city. The maintainer decides about libraries and the core.
 - **Leave it easy for the next one:** names that say what they mean, a short note where something isn't obvious, and the guide updated when it is no longer true.
+
+**A standard is in your way?** Ask for a change with the form [Change a standard](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=standard.yml). Every rule here can be questioned, and [a person decides](docs/REVIEWS.md#a-standard-is-in-your-way). Until then a check may mark work that goes against it, so send in the part that fits meanwhile.
 
 **One person per task.** Claim it before you start. [How claims work](docs/REVIEWS.md#one-person-per-task)
 

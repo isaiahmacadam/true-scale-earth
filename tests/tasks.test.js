@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
+import { NOW, about, spots, tell } from '../tools/about.mjs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
 import { answers, claims, free, give, read, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
@@ -49,7 +50,13 @@ test('every text that an agent copies says what we would love most, in the same 
   const read = (f) => readFileSync(root + f, 'utf8'), texts = [...read('packs/README.md').matchAll(/```\n(Please[\s\S]+?)```/g)].map((m) => m[1]); assert.equal(texts.length, 2); for (const t of texts) assert.ok(t.includes(QUALITY));
   assert.ok(QUALITY.startsWith(LOVE)); assert.ok(read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1].includes(LOVE)); for (const t of nextSteps(root.replace(/\/$/, '')).asks) if (t.size === 'tiny') { assert.ok(t.text.includes(LOVE), t.id); assert.match(t.text, /^Check your own model and version first\. .+never into our chat/, t.id); }
   const list = listed(models(read('APPROVED_MODELS.md'))); assert.match(list, /^Claude Opus 5\.6 or higher, GPT Astra 6\.3 or higher and /); assert.ok(read('docs/REVIEWS.md').includes(`Only ${list} may review`)); for (const t of texts) assert.ok(/^1\. Check your own model and version against APPROVED_MODELS\.md/m.test(t) && t.includes('"AI model: '));
-  for (const f of ['answer', 'claim', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f);
+  for (const f of ['answer', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f); assert.ok(read('.github/ISSUE_TEMPLATE/claim.yml').includes(LOVE.split('. ')[0]), 'short, because whoever starts should start');
+});
+test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
+  const home = root.replace(/\/$/, ''), all = { regions: regions(home), spots: spots(home), tasks: nextSteps(home).asks }, find = (name, o) => about(name, { ...all, ...o }), ids = (f) => f.tasks.map((t) => t.id);
+  const kits = find('Kitsilano'); assert.equal(kits.places.length, 1); assert.ok(kits.tasks.length && kits.tasks.some((t) => !/kitsilano/i.test(t.id + t.title)), 'also by where it is on the map'); assert.deepEqual(find('kitsilano', { held: new Map([[ids(kits)[0], {}]]) }).taken.map((t) => t.id), ids(kits).slice(0, 1));
+  assert.deepEqual(find('victoria').places.map((p) => p.id), ['victoria']); assert.match(find('Gastown').places[0].now, /on the map already/); assert.match(find('Seattle').places[0].now, /open data/); assert.deepEqual(ids(about('boats', { regions: [], tasks: [task('better-boat')] })), [task('better-boat').id]);
+  for (const r of all.regions) for (const c of r.cities) for (const p of c.places || []) assert.ok(NOW[p.state], p.state); assert.match(tell('Tokyo', find('Tokyo'), 'a/b'), /open data[\s\S]+template=idea\.yml/); assert.deepEqual(find('?!').tasks, []);
 });
 test('answers are counted for each ask', () => { const q = (id) => ({ body: `### Ask\n\n${id}\n\n### Answer\n\nx` }), n = answers([q('a/scan/-3_4'), q('a/scan/-3_4'), q('b/story/x'), { body: null }]); assert.equal(n.get('a/scan/-3_4'), 2); assert.equal(n.get('b/story/x'), 1); });
 test('facts about a street are complete, and never from a map that we may not use', () => {

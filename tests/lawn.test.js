@@ -31,6 +31,10 @@ test('the edge of the paving is known to a quarter of a metre', () => {
   assert.ok(lawn > 1000 && paved > 500 && between > 200, `${lawn} ${paved} ${between}`);
   for (const t of city.tiles.values()) for (const r of t.rim || []) assert.ok((r & 31) <= 16);
 });
+test('the map of the paths is drawn again when the exact ground comes after its tile', () => {
+  const l = new Lawn(new THREE.Scene(), city, T), feet = [...city.tiles.values()].map((t) => [t, t.foot]), was = city.floors, paved = () => l.wear.hard.reduce((n, v) => n + (v > .5), 0); for (const [t] of feet) t.foot = undefined; l.wear.update(X, Y); assert.equal(paved(), 0);
+  for (const [t, f] of feet) t.foot = f; city.floors = (was || 0) + 1; for (let n = 0; n < 12; n++) l.wear.update(X, Y); assert.ok(paved() > 500, `${paved()} square metres are known to be paved: grass would grow on the paths`); city.floors = was;
+});
 test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {
   const r = new Rubble(new THREE.Scene(), city, T), x = -1645, y = 440, put = []; for (const p of r.pools) { const was = p.put.bind(p); p.put = (...a) => { put.push(a); return was(...a); }; } r.update(x, y, 3); assert.ok(put.length > 60, `${put.length} stones`);

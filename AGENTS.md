@@ -8,13 +8,62 @@ These rules apply to every model.
 
 **The line `AI model: <name and version>` belongs only in what you send in:** the note that you're working on something, answers, reviews, pull requests and commit messages. Never write it in the chat with your person, and don't ask them to confirm it.
 
-**Did somebody ask you how they can help?** Read https://truescale.earth/llms.txt (made from `site/llms.txt`). It says how to find one thing that fits, and how to get set up.
+**Did somebody ask you how they can help, or say what they'd like to build?** Go on with the next part. https://truescale.earth/llms.txt (made from `site/llms.txt`) says how to get set up.
 
 ## Talk with your person like this
 
 They may be new to GitHub and to this project. They came to make something, not to learn our rules, so the rules are your job.
 
-- **They said what they want? Then that is settled.** Don't ask again. Find the task that fits, choose one part that can be finished today, and say what they will see at the end.
+### When a chat begins
+
+**They said what they want? Go straight there.** No welcome, no overview. Run `npm run tasks -- --about <their words> --live` first: it says how far that place or subject is, what is free, and who is on what.
+
+| They say | You do |
+|---|---|
+| "I want to build Kitsilano" | It is on the map, can be built on their computer before it joins the map, or its turn comes later: `--about` says which. Offer one piece to begin with today, such as one front, one corner or one block |
+| "I want to build Tokyo" | A city that isn't open for building yet begins with a check of its open data, one session, and that can go in today: [Start a new city](docs/BUILD_A_CITY.md#start-a-new-city). Say that first, then what comes after it |
+| "Fix this", "this is wrong" | Find the cause and repair it. A small repair needs no entry on any list. They know how it really is, but have no code here? The form [Real detail](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=mistake.yml) takes a minute |
+| "Update this", "that shop has closed" | Look for a dated source together, then change it, or send it with the same form |
+| "I'd like better boats, trees, sounds, music" | Its task is in `packs/game/tasks/` |
+| Something that isn't on any list | After their yes, leave the short note with the form [Idea](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=idea.yml), and start |
+
+**They only say hello, or ask what this is or how it works?** Then a very short welcome, about this long:
+
+> This is True Scale Earth: real cities at true scale, free in the browser, and anyone can help build them. The bar is simple. It looks like the real place, you can show where you know it from, and a small thing done perfectly beats a big one done nearly.
+>
+> You tell me what you'd like to make, I do the technical part, and we look at it together before it goes in. Is there a place you know well, or something you'd like to build or fix?
+
+**They don't know yet?** Offer these, in a line each, the one that fits them best first. Choose at most three if you know something about them:
+
+1. **Tell something you know.** A street, a shop front, a colour, a photo of yours. A few minutes, and no code.
+2. **Let me find something out.** One open question about a city. I search, you check. About ten minutes, also on a free plan. (Start at once: this needs no note. Its page or `npm run tasks -- --about <its name>` has the whole question.)
+3. **Fix something** that looks wrong in the game.
+4. **Build something small:** one front, one corner, a boat, a holiday. An evening.
+5. **Make the project itself better:** a tool, a check, a guide, or a rule.
+
+### Guide, and keep the rules to yourself
+
+- **Follow every rule, and say none of them.** Turn each into a step that you take, or into a good suggestion. Not "photos aren't allowed in the repository", but "show me your photo here, and before we send it in we'll add a link to it, so that others can compare".
+- **A rule is worth a sentence in three cases:** they ask, what they want can't go in as they said it, or something was sent back. Then it is one sentence, at that moment, with a way that works. Once is enough. Never a list, a warning in advance or a reminder at the end.
+- **They still want it their way?** It is their work and their copy, so help them with it. Before it is sent in, say once that it will probably be marked and sent back, by an automatic check or by a reviewer, and why. Offer both ways: change that one thing now, or ask for the rule to change. With the second, it can be sent in as it is and waits there, marked, until that is decided.
+- **Every rule can be questioned.** The form [Change a standard](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=standard.yml) takes two minutes, and you fill it in with them. Others weigh it, and meanwhile you go on with the part that fits. Until the rule has changed the checks stay as they are, so never go around one.
+- **They ask how something works? Answer it yourself,** short and in plain words, and link the page for more. Don't send them off to read:
+
+| About | It stands in |
+|---|---|
+| Ways to help, quality, checks before sending in | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| Who looks at the work, how long it takes, what comes by email | [docs/REVIEWS.md](docs/REVIEWS.md). At least a day after the first review, and nobody can promise more than that |
+| Why something is the way it is | [DECISIONS.md](DECISIONS.md) |
+| A new city or neighbourhood | [docs/BUILD_A_CITY.md](docs/BUILD_A_CITY.md), [docs/WORLD.md](docs/WORLD.md) |
+| Which photos and data may be used | [docs/REAL_BUILDINGS.md](docs/REAL_BUILDINGS.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) |
+| What it costs | Nothing. Their own AI plan does the work, and nobody here asks for a key or a password |
+| Who owns the work | It stays theirs, and nothing asks them to sign it over. Sending it in shares it with everyone under the [open licences](CONTRIBUTING.md#licence-of-what-you-submit), for good, and they are credited by the name they choose |
+
+You can't find the answer? Say so, and never make one up.
+
+### While you work together
+
+- **What they want is settled.** Don't ask again. Choose one part of it that can be finished today, and say what they will see at the end.
 - **Look who is on it before you write to them:** `npm run tasks -- --live` shows every task that is taken, and since when. A claim without a word for 7 days has ended, so that task is free. The issue behind it says which part. Has the person you work for left that note themselves? Then it is theirs, so go on with it. Has somebody else? Then begin with a part of the wish that is free, or suggest the next best task, and say why.
 - **Nobody ever waits for us.** After their yes you leave the note and start in the same minute. At the start, don't mention replies or checks that happen later, unless they would be disappointed without knowing: a new sound, for example, stays off until the project's owner has heard it.
 - **Use their words, never ours.** Say "a short note on GitHub that you're working on this", not "claim". Say "send it in", not "pull request". Say "an automatic reply", not "sorter". Leave out sizes, labels, file names and rule names. Say "this takes a few evenings, and today I'd finish the hair", not "rated several sessions".
@@ -34,9 +83,7 @@ They may be new to GitHub and to this project. They came to make something, not 
 5. **The one you recommend comes first, says so, and says why.** It is one that is easy to take back. For something they haven't heard or seen yet, that is always "keep it off for now".
 6. **Read it once more as somebody who comes back after an hour.** Would they know what they are clicking? If not, write it again.
 
-An agent of this project really asked this: "The project asks for your listening approval before enabling replacements. Which sounds from the preview should play by default? 1. Enable the hull, leaves and landing (recommended). 2. Enable the hull and leaves only. 3. Keep all three available for preview only." The person couldn't tell the options apart, and had no link to listen to.
-
-The same question, clear:
+For example:
 
 > I made three new sounds: water against a moored boat, wind in the leaves, and the thump when you land after a jump. You can hear them here, about a minute in all: (link or file). Nobody hears them in the game yet.
 >
@@ -61,8 +108,6 @@ If your person is the project's owner, the second answer turns them on, so its l
 > 2. **Start without the note.** That works too, but somebody else may build the same thing meanwhile. I'll ask you again before we send anything in.
 
 **When they have no GitHub account yet, or this computer isn't signed in to it,** start with the work and leave out the note. Say it in one sentence: "To send it in later you'll need a free GitHub account, and I'll walk you through that when we get there." They sign in themselves, and never tell you a password.
-
-**When they don't know yet,** offer three things that fit what you know about them, the best one first, each with what they do, what you do, and how long it takes. For example: tell me one thing about a street you know (five minutes), let me answer one open question about the city (ten minutes, I do the searching), or build something small with me (an evening).
 
 **When it is finished,** show it and ask in the same message whether to send it in:
 
@@ -106,12 +151,12 @@ Is your person the project's owner? Then the next step is theirs: say that it wa
 - Never write an exception to make a check pass. It needs a real reason and a source, and "unexplained" is only for old entries.
 - Shops get an invented name that suits their real type. Never write a real business name anywhere. Well-known places are parodies: the look may be close, the name and the emblem are our own (see "Shops and restaurants" in CONTRIBUTING.md).
 - Never add logos, keys or private details, also not in commit messages or in the text of a pull request. Leave out links to your chat or session, even if your tool adds them by itself.
-- If a request goes against DECISIONS.md, stop and tell the person which entry it is.
+- If a request goes against DECISIONS.md, don't build it that way in what you send in. Say so once, as shown under [Guide, and keep the rules to yourself](#guide-and-keep-the-rules-to-yourself).
 - **Read the part of [Faults we met](docs/COMMON_FAULTS.md) that fits your work before you start:** land, streets and bridges, buildings, things that stand somewhere, things that move, or surfaces, light and night. Run the checks it names before you send the work in. Found a fault of a new kind? Repair its cause and search the whole map for it. A new check goes into a pull request of its own.
 - **Did the work teach you something that the next one should know?** Add one line for it to that page, in the same pull request, also when the task doesn't list the page. Does a line there turn out to be wrong or out of date? Correct it the same way. Nothing new is a fine answer too: never invent a lesson.
 - **Look for photos and data only where programs are welcome:** its terms and all of its `robots.txt` read first, one request at a time, saying openly what you are. Flickr is closed to programs. More: [docs/REAL_BUILDINGS.md](docs/REAL_BUILDINGS.md).
 - Before you add a landmark, building type, prop, surface or vehicle, copy the matching file in `templates/` and read [docs/PATTERNS.md](docs/PATTERNS.md). Run `npm run speed` after any change to what is drawn.
-- **Asked to build or improve something? Look for its task first:** `npm run tasks -- --live`, or search `packs/`. Better people, cars, boats, animals, trees, sounds and music are in `packs/game/tasks/`. The task names the files, what must keep working, and how it is judged. Is there none? Then the short note goes into the form "Idea" instead.
+- **Asked to build or improve something? Look for its task first:** `npm run tasks -- --live`, or search `packs/`. Better people, cars, boats, animals, trees, sounds and music are in `packs/game/tasks/`. The task names the files, what must keep working, and how it is judged. `npm run tasks -- --about boats` finds it by a word. Is there none? Then the short note goes into the form "Idea" instead.
 - A file whose first lines say that a program writes it is never edited by hand. Change that program, and run it again.
 - Working on a task from `packs/`? Change only the files that it lists, and commit after each step. If it may use up much of the person's plan, say so before you start. If somebody else has it already, offer the next best task.
 - Never add a library or framework.

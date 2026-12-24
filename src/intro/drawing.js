@@ -53,11 +53,23 @@ export class Drawing {
   }
 }
 
+// The graphics card has one queue for the whole page. So a picture is only asked for when no more than one is still on its way, and after a slow one the
+// card gets three times as long for the game. A busy computer would otherwise be given pictures faster than it can draw them, and in Firefox the game then
+// waits behind all of them, twice as long each time: the start stood still for minutes, and with it everything that could have said so.
+const WAY = 2, SLOW = 50, REST = 3, MOST = 4000;       // pictures on their way at most; ms from which one is slow; how much longer the pause is, and ms it lasts at most
+export function pacing(g) {
+  const way = []; let rest = 0;
+  return {
+    free(now) { while (way.length && (g.getSyncParameter(way[0][0], g.SYNC_STATUS) === g.SIGNALED || g.isContextLost())) { const [f, at] = way.shift(), took = now - at; g.deleteSync(f); if (took > SLOW) rest = now + Math.min(MOST, took * REST); } return way.length < WAY && now >= rest; },
+    sent(now) { const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush(); if (f) way.push([f, now]); },
+  };
+}
+
 // The same messages drive it in a worker and, where a browser can't do that, on the page itself.
 export function run(answer) {
-  let d = null, last = 0, off = false; const tick = (now) => { if (off) return; requestAnimationFrame(tick); const dt = Math.min(.05, (now - last) / 1000); last = now; try { d.draw(dt); } catch (e) { off = true; answer({ error: String(e) }); } };
+  let d = null, pace = null, last = 0, off = false; const tick = (now) => { if (off) return; requestAnimationFrame(tick); try { if (!pace.free(now)) return; const dt = Math.min(.1, (now - last) / 1000); last = now; d.draw(dt); pace.sent(now); } catch (e) { off = true; answer({ error: String(e) }); } };
   return async (m) => { try {
-    if (m.canvas) { d = new Drawing(m.canvas, m.still); d.day = +m.light; m.canvas.width = m.size[0]; m.canvas.height = m.size[1]; last = performance.now(); requestAnimationFrame(tick); const r = await fetch(m.url); if (r.ok) d.fill(await r.json()); }
+    if (m.canvas) { d = new Drawing(m.canvas, m.still); d.day = +m.light; pace = pacing(d.g); m.canvas.width = m.size[0]; m.canvas.height = m.size[1]; last = performance.now(); requestAnimationFrame(tick); const r = await fetch(m.url); if (r.ok) d.fill(await r.json()); }
     else if (!d) return; else if (m.light !== undefined) d.day = +m.light; else if (m.size) { d.canvas.width = m.size[0]; d.canvas.height = m.size[1]; } else if (m.eye) d.look(m.eye, m.dir, m.fov); else if (m.p !== undefined) d.p = m.p; else if (m.end) { off = true; d.g.getExtension('WEBGL_lose_context')?.loseContext(); }
   } catch (e) { answer({ error: String(e) }); } };
 }

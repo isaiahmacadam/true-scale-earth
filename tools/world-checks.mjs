@@ -18,6 +18,7 @@ import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
 import { checkShore, sayShore } from './check-shore.mjs';
+import { checkPaths, sayPath } from './check-paths.mjs';
 import { checkRails, sayRail } from './check-rails.mjs';
 import { checkRailings, sayRailing } from './check-railings.mjs';
 import { checkRoads } from './check-roads.mjs';
@@ -63,6 +64,9 @@ export const JOBS = {
   },
   async waves(city) {
     const LIMIT = limitsOf(city); const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
+  },
+  async paths(city) {
+    const LIMIT = limitsOf(city), all = await checkPaths(city); atMost(`${city} places where grass stands on paving or a lawn stays bare, 3 m² or more`, all.length, LIMIT.paths); for (const o of all.slice(0, 10)) console.log(`      ${sayPath(o)}`);
   },
   async shore(city) {
     for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);

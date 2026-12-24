@@ -65,7 +65,7 @@ export class Crumbs {
     return out;
   }
   update(x, y, up, day) {
-    const { city, cells, pools, at, t: T } = this; if (this.floors !== city.version || this.day !== day || cells.size > 2500) { cells.clear(); this.floors = city.version; this.day = day; at[0] = 1e9; }
+    const { city, cells, pools, at, t: T } = this; const now = (city.version || 0) + (city.floors || 0); if (this.now !== now || this.day !== day || cells.size > 2500) { cells.clear(); this.now = now; this.day = day; at[0] = 1e9; }
     if (Math.hypot(x - at[0], y - at[1], up - at[2]) < STEP) return; at[0] = x; at[1] = y; at[2] = up; for (const p of pools) p.begin(); let room = this.rush ? 1e9 : ROOM, trunks = null;
     if (up - T.ground(x, y) < REACH) for (let i = Math.floor((x - REACH) / CELL); i <= (x + REACH) / CELL; i++) for (let j = Math.floor((y - REACH) / CELL); j <= (y + REACH) / CELL; j++) {
       if (Math.hypot((i + .5) * CELL - x, (j + .5) * CELL - y) > REACH) continue; const k = i * 65536 + j; let c = cells.get(k);

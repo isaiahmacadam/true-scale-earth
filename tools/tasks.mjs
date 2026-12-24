@@ -5,10 +5,12 @@
 //        node tools/tasks.mjs --live          the same, with the claims and answers on GitHub. Needs internet, no account
 //        node tools/tasks.mjs --give small    one ask that fits, with everything in it. tiny, small, medium, large or review. Add --live to skip what others hold,
 //                                             --no-3d for a model that isn't on the approved list, and --in vancouver to stay with one city
+//        node tools/tasks.mjs --about kitsilano   what is open in one place or about one subject, and how to begin there
 //        node tools/tasks.mjs --diff main     did this branch change only what its finished tasks allow?
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { about, spots, tell } from './about.mjs';
 import { COLUMNS, QUALITY, WALLS, nextSteps } from './next-steps.mjs';
 
 export const REPO = 'isaiahmacadam/true-scale-earth', DAYS = 7;                 // a claim ends after so many days without a new comment, unless its work waits in a pull request
@@ -141,15 +143,16 @@ async function main() {
     if (label === 'claim') held = claims(found); else if (label === 'answer') told = answers(found); else sent = confirmed(found);
   }
   const { asks } = nextSteps(), all = [...written, ...asks, ...sent], can = all.filter((t) => free(t, all, held) && !(told.get(t.id) > 1)), size = value('--give');
+  const whole = (t) => `Ask: ${t.id}\nSize: ${t.size}. Reach: ${t.reach}.${t.three === 'yes' ? ' 3D: only with a model from APPROVED_MODELS.md, or by hand.' : ''}${t.files.length && t.auto ? `\nFiles: ${t.files.join(', ')}` : ''}\n\n${t.auto ? `${t.title}\n\n` : ''}${t.text.trim()}\n\n${t.size === 'tiny' ? '' : `${QUALITY}\n\n`}${t.size === 'tiny' ? `Send the answer with the form "Answer an ask": https://github.com/${REPO}/issues/new?template=answer.yml&title=${encodeURIComponent(`Answer: ${t.id}`)}&ask=${t.id}` : `Claim it first, with the form "I want to help": https://github.com/${REPO}/issues/new?template=claim.yml&title=${encodeURIComponent(`Claim: ${t.id}`)}&task=${t.id}`}${live ? '' : '\nThis list doesn\'t know what others hold. Add --live to see it.'}`;
   if (size !== undefined) {
     if (!SIZES.includes(size)) { console.error(`How much would you like to give? ${SIZES.join(', ')}. See packs/README.md`); process.exitCode = 1; return; }
-    const t = give(can, size, { no3d: args.includes('--no-3d'), inside: value('--in') || '' }); if (!t) { console.log('Nothing of that size is free right now. Try another size.'); return; }
-    console.log(`Ask: ${t.id}\nSize: ${t.size}. Reach: ${t.reach}.${t.three === 'yes' ? ' 3D: only with a model from APPROVED_MODELS.md, or by hand.' : ''}${t.files.length && t.auto ? `\nFiles: ${t.files.join(', ')}` : ''}\n\n${t.auto ? `${t.title}\n\n` : ''}${t.text.trim()}\n\n${t.size === 'tiny' ? '' : `${QUALITY}\n\n`}${t.size === 'tiny' ? `Send the answer with the form "Answer an ask": https://github.com/${REPO}/issues/new?template=answer.yml&title=${encodeURIComponent(`Answer: ${t.id}`)}&ask=${t.id}` : `Claim it first, with the form "I want to help": https://github.com/${REPO}/issues/new?template=claim.yml&title=${encodeURIComponent(`Claim: ${t.id}`)}&task=${t.id}`}${live ? '' : '\nThis list doesn\'t know what others hold. Add --live to see it.'}`); return;
+    const t = give(can, size, { no3d: args.includes('--no-3d'), inside: value('--in') || '' }); console.log(t ? whole(t) : 'Nothing of that size is free right now. Try another size.'); return;
   }
+  if (value('--about')) { const name = args.slice(args.indexOf('--about') + 1).filter((a) => !a.startsWith('--')).join(' '); const t = all.find((t) => t.id === name); console.log(t && !held.has(name) ? whole(t) : `${tell(name, about(name, { regions: regions(), spots: spots(), tasks: all.filter((t) => can.includes(t) || held.has(t.id)).sort((a, b) => weight(b) - weight(a)), held }), REPO)}${live ? '' : '\n\nClaims are not shown. Add: --live'}`); return; }
   const say = (t) => `  ${t.id.padEnd(52)} ${t.size.padEnd(7)} ${t.three === 'yes' ? '3D ' : '   '} ${t.title}`, useful = (list) => [...list].sort((a, b) => weight(b) - weight(a)), taken = written.filter((t) => held.has(t.id)), rest = written.filter((t) => t.state === 'open' && !can.includes(t) && !taken.includes(t));
   console.log(`Free now, the ones that help most places first\n${useful(can.filter((t) => !t.auto)).map(say).join('\n') || '  nothing'}`); const found = can.filter((t) => t.auto);
   console.log(`\nFound in the gaps of the city files: ${found.length}. The first of each kind\n${[...new Map(useful(found).reverse().map((t) => [t.id.replace(/^[^/]+/, '*').replace(/[^/]+$/, ''), t])).values()].reverse().map(say).join('\n')}`);
   if (taken.length) console.log(`\nTaken\n${taken.map((t) => [say(t), ...[held.get(t.id), ...(held.get(t.id).also || [])].map((h) => `      ${h.part ? `${h.part}: ` : ''}${h.by} in #${h.issue}, last word ${DAYS - h.left || 'less than a'} day${DAYS - h.left > 1 ? 's' : ''} ago`)].join('\n')).join('\n')}\n  Free again ${DAYS} days after the last word. The issue says which part somebody does, and another part of a big task can be yours`); if (told.size) console.log(`\nAnswers that wait for reviews: ${[...told.values()].reduce((a, b) => a + b, 0)}`);
-  if (rest.length) console.log(`\nLater, something else comes first\n${rest.map(say).join('\n')}`); console.log(`\n${live ? '' : 'Claims are not shown. Add: -- --live\n'}One that fits you: npm run tasks -- --give small --live\nHow it works: packs/README.md`);
+  if (rest.length) console.log(`\nLater, something else comes first\n${rest.map(say).join('\n')}`); console.log(`\n${live ? '' : 'Claims are not shown. Add: -- --live\n'}One that fits you: npm run tasks -- --give small --live\nOne place or subject: npm run tasks -- --about kitsilano --live\nHow it works: packs/README.md`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();

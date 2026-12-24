@@ -31,11 +31,11 @@ export class Wear {
   blur(a, times, mid = 2) { const b = this.tmp; for (let n = 0; n < times; n++) { for (let j = 0; j < N; j++) for (let i = 0, k = j * N; i < N; i++, k++) b[k] = (a[i ? k - 1 : k] + a[k] * mid + a[i < N - 1 ? k + 1 : k]) / (mid + 2); for (let j = 0; j < N; j++) for (let i = 0, k = j * N; i < N; i++, k++) a[k] = (b[j ? k - N : k] + b[k] * mid + b[j < N - 1 ? k + N : k]) / (mid + 2); } }
   spot(x, y, r, much) { const u = x - this.x + HALF, v = y - this.y + HALF; for (let j = Math.max(0, Math.floor(v - r)); j <= Math.min(N - 1, v + r); j++) for (let i = Math.max(0, Math.floor(u - r)); i <= Math.min(N - 1, u + r); i++) { const w = much * Math.min(1, 1.6 * (1 - Math.hypot(i + .5 - u, j + .5 - v) / r)); if (w > this.worn[j * N + i]) this.worn[j * N + i] = w; } }
   update(x, y) {
-    const { city } = this, late = this.at && this.version !== city.version; if (this.at && Math.hypot(x - this.x, y - this.y) < STEP && !(late && ++this.wait > 30)) return false;
-    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.wait = 0; const { hard, park, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
+    const { city } = this, late = this.at && (this.version !== city.version || this.floors !== city.floors); if (this.at && Math.hypot(x - this.x, y - this.y) < STEP && !(late && ++this.wait > (this.any ? 30 : 8))) return false;      // the exact ground of a tile comes after the tile itself
+    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; const { hard, park, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
     for (let j = 0, k = 0; j < N; j++) for (let i = 0; i < N; i++, k++) { const m = foot(tiles, man, this.x - HALF + i + .5, this.y - HALF + j + .5), g = GRASS.has(m); any += g; hard[k] = g || m === undefined || m === 255 || m === 4 || m === 9 || m === 32 ? 0 : 1; park[k] = PATH.has(m) ? 1 : 0; }
     if (any) { this.edges(); this.blur(hard, 1, 6); this.blur(park, 6); for (const t of city.near(x, y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } }
-    const d = U.uLitter.value.image.data, from = N * N * 3 * 4; for (let k = 0, o = from; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
+    this.any = any; const d = U.uLitter.value.image.data, from = N * N * 3 * 4; for (let k = 0, o = from; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
     TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); U.uLitter.value.needsUpdate = true; return true;
   }
 }

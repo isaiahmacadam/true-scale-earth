@@ -2,7 +2,7 @@
 import { solidFirst } from './core/order.js';
 import { Front } from './core/front.js';
 import { Pace, named, resolutions } from './core/steady.js';
-import { watch, cut, ending, lighter } from './core/watch.js';
+import { watch, cut, ending, lighter, startLight } from './core/watch.js';
 import * as THREE from 'three';
 import { U } from './core/shared.js';
 import { load, EXT } from './city/format.js';
@@ -14,6 +14,7 @@ import { Terrain } from './city/terrain.js';
 import { City } from './world/city.js';
 import { FlyIn } from './play/flyin.js';
 import { intro } from './intro/intro.js';
+import { play as counted } from './core/count.js';
 import { Tour } from './intro/tour.js';
 import { area, measure, landscape } from './ui/screen.js';
 import { raceDay } from './life/races.js';
@@ -167,7 +168,7 @@ async function main() {
   let quality, dpr = 1, screenDots;
 
   // a phone has few points and many pixels: at one pixel a point it would look coarse
-  if (spare && cut(was)) Object.assign(state, { quality: 'auto', sharp: 0 });
+  Object.assign(state, startLight(state, phone, spare && cut(was))); if (phone || spare) store.set('state', { ...store.get('state', {}), quality: state.quality, sharp: state.sharp });
   const pace = new Pace(QUALITY, { first: spare ? 'phone' : 'low', top: spare ? 'phone' : phone ? 'low' : 'high', floor: phone ? 1.2 : .9, least: phone ? 1.2 : .66, most: phone ? 2 : 4, store });
   if (state.sharp > 0 && state.sharp < 1) { const { w, h } = measure(); state.sharp = named(state.sharp, w, h, devicePixelRatio || 1, pace.most); store.set('state', { ...store.get('state', {}), sharp: state.sharp }); }
   function applyQuality(at) {
@@ -209,7 +210,7 @@ async function main() {
   let range = null; const peaks = () => range ??= Promise.all([load(`${BASE}mountains.${EXT}`).catch(() => null), import('./world/mountains.js'), loaded]).then(([d, m]) => d && m.mountains(d, { far: fs, sky: skyline, light: sky, phone })).then((r) => r?.ready()).catch((e) => console.error('mountains', e));
   // Can be pressed from the first second. If the city isn't there yet, the sheet steps aside for the drawing of it and a line that says what is still missing
   function start() {
-    if (playing || wanted && (intro.covers || !arrived)) return; if (state.sound) { sound.set(true); sound.wake(); } landscape(); if (intro.covers || !arrived) { wanted = true; return ui.leave(true); }
+    if (playing || wanted && (intro.covers || !arrived)) return; counted(); if (state.sound) { sound.set(true); sound.wake(); } landscape(); if (intro.covers || !arrived) { wanted = true; return ui.leave(true); }
     if (!spare) across().then(peaks); if (tour) home(); if (!fly || fly.on || state.motion === 'off') return begin(); if (city.ready(rider.x, rider.y, 1200) < .97) fly.hurry(); ui.leave(); canvas.focus?.(); fly.go();
   }
   addEventListener('pointerdown', () => { hands(); if (fly?.t > .02) fly.skip(); }, true); addEventListener('pointermove', () => { if (!pilot.on) pilot.idle = idle = 0; });

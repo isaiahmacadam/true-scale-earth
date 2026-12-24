@@ -1,0 +1,23 @@
+name: Change a standard
+description: A rule, a check or a limit is in the way of something good
+title: "Standard: "
+labels: [idea]
+body:
+  - type: textarea
+    id: standard
+    attributes:
+      label: Which standard, and what should it say instead?
+      description: In your own words. A link to where it stands, or to the message you got, is enough.
+      placeholder: Roof gardens count as trees in the limit for shapes. They should have a limit of their own.
+    validations: { required: true }
+  - type: textarea
+    id: why
+    attributes:
+      label: What gets better with it?
+      description: An example that it stops today says the most. For numbers, say how you measured them.
+    validations: { required: true }
+  - type: input
+    id: work
+    attributes:
+      label: Does your work wait for this? Then its link
+      placeholder: "#123"

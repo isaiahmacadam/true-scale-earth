@@ -19,6 +19,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
     pick('Graphics', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]); pick('Resolution', 'sharp', on.resolutions());
     pick('Traffic', 'traffic', MANY); if (s.people !== undefined) pick('People', 'people', MANY); volume(); turn('Steady camera', 'motion', { at: s.motion === 'off', set: (v) => on.set('motion', v ? 'off' : 'gentle') });
     if (on.photo) add('<div class="one"><span>Photo mode</span><button data-do="photo">Open</button></div>').lastElementChild.onclick = () => { ui.panel(null); on.photo(); };
+    if (matchMedia('(pointer: coarse)').matches) { const p = words('This level lasts until you close the game. Next time it starts on Low again.'); (ui.tick = () => { p.hidden = s.quality === 'auto' || s.quality === 'low'; })(); }      // see startLight in core/watch.js
   }
   if (k === 'ride') {
     pick('Top speed', 'mode', [[30, '30 km/h'], [45, '45 km/h']]); pick('On foot', 'foot', Object.entries(FOOT).map(([id, f]) => [id, f.label])); pick('In a plane, up is', 'stick', [['up', 'Nose up'], ['down', 'Nose down']]);

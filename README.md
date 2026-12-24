@@ -84,7 +84,7 @@ The game says where its data comes from under "About and sources".
 
 ## Privacy and comfort
 
-No accounts, no ads, and nobody is tracked. Your settings stay on your own device. The website's host, GitHub, sees visits as any host does. We count visits with [GoatCounter](https://www.goatcounter.com), so that we notice in time when the free hosting gets too small. It sets no cookie and keeps no address, only sums: how many visits, from which countries and with which kinds of browser. It learns nothing about what you do in the game. If your browser asks for privacy (Global Privacy Control or Do Not Track), your visit isn't counted.
+No accounts, no ads, and nobody is tracked. Your settings stay on your own device. The website's host, GitHub, sees visits as any host does. We count visits with [GoatCounter](https://www.goatcounter.com), so that we notice in time when the free hosting gets too small, and we count how often start is pressed. It sets no cookie and keeps no address, only sums: how many visits and starts, from which countries and with which kinds of browser. It learns nothing about what you do in the game after that. If your browser asks for privacy (Global Privacy Control or Do Not Track), your visit isn't counted.
 
 The view never moves with the mouse, and you can turn motion effects down. Keys can't be changed yet, but that is planned.
 

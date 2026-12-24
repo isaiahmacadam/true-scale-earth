@@ -7,7 +7,7 @@ Nobody from the project has to be awake for this. A free sorter (`tools/sort.mjs
 | **Facts in a fixed form:** answers to an ask, files in `packs/<city>/steps/` | Two reviews from separate accounts, and nobody against |
 | **Game and city:** code, models, city files, texts, new tests | One trusted helper and one more review. All checks pass |
 | **Checks, rules and patterns:** `tools/` (without `tools/people/`, which makes a shape), existing tests, agent instructions, the list of helpers, `public/places.json`, `templates/`, `docs/PATTERNS.md`, `docs/DATA_FORMAT.md`, `docs/PEOPLE_TEXTURES.md` | Two trusted helpers. All checks pass |
-| **The core:** licence, DECISIONS.md, approved models, vehicles, automation, packages | Closed. Suggest it with the form "Idea" |
+| **The core:** licence, DECISIONS.md, approved models, vehicles, automation, packages | Closed for pull requests. [Suggest a change](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=standard.yml), and the owner decides |
 | **Real details, faults and ideas** | Two reviews confirm them. Then anybody's agent can work on them |
 | **Photo links** | The sorter checks the links. Then anybody's agent can work with them |
 
@@ -22,12 +22,16 @@ Every one of these is a comment of its own on your work, so GitHub also sends it
 | When | What it says |
 |---|---|
 | You sent it in | Thank you, it is in the list, and who has to agree |
-| A check fails | Which one, and a sentence that you paste to your agent |
+| A check fails, or something doesn't fit | Which one, a sentence that you paste to your agent, and where to ask for a change of the rule itself |
 | It is approved | How many people agree, and when it goes in by itself |
 | It is in | Thank you, and when players see it |
 | The project changed the same place while your work was waiting | You did nothing wrong. A sentence for your agent that brings both together. No time? Write `Please finish it for me`, and it gets the label `finish-for-me` |
 
 **A pull request with the label `finish-for-me`** may be finished by anybody. Start from its branch, keep the commits of the person who began, and write "Finishes #" with its number into a pull request of your own. A helper then closes the first one, with a link to yours.
+
+## A standard is in your way?
+
+Then say so with the form [Change a standard](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=standard.yml): which one, what it should say instead, and what gets better with it. An example that it stops today says the most. Two reviews show whether others see it the same way. Then a person decides: the owner for DECISIONS.md, the limits and the core, two trusted helpers for the rest. The rule holds until then, and your work can go in meanwhile without the part in question.
 
 ## One person per task
 
