@@ -120,7 +120,13 @@ export class Around {
   }
 
   ride(me, w, v) {
-    const s = this.s, roll = !me.walk && !me.fly && !me.air && v > .3 ? 1 : 0, k = clamp(v / 12, 0, 1.3), rate = clamp(v / 5, .35, 3.2); for (const g in TYRES) { const on = roll && this.under === g; s.bed(`tyre-${g}`, on ? (g === 'asphalt' ? .02 + k * .3 : .08 + k * .24) : 0, { slow: .15, cut: TYRES[g] * (.8 + .32 * k), rate: g === 'asphalt' || g === 'grass' ? .75 + k * .5 : rate }); }
+    const s = this.s, roll = !me.walk && !me.fly && !me.air && v > .3 ? 1 : 0, k = clamp(v / 12, 0, 1.3), rate = clamp(v / 5, .35, 3.2);
+    // Keep loose surfaces quiet at walking speed and avoid pitching the gravel up into a hiss.
+    for (const g in TYRES) {
+      const on = roll && this.under === g, loose = g === 'grass' || g === 'gravel';
+      const gain = loose || g === 'asphalt' ? .02 + k * .3 : .08 + k * .24;
+      s.bed(`tyre-${g}`, on ? gain : 0, { slow: .15, cut: TYRES[g] * (.8 + .32 * k), rate: loose ? .68 + k * .5 : g === 'asphalt' ? .75 + k * .5 : rate });
+    }
     s.bed('tyre-wet', roll && this.under !== 'grass' && this.under !== 'gravel' && this.under !== 'sand' ? clamp(w.wet) * k ** 1.3 * 1.1 * (1 - this.roof * .8) : 0, { slow: .1, rate: .8 + k * .4 });
   }
 
