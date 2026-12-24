@@ -74,7 +74,10 @@ export function build(s) {
   // roof of the passage: glass on slim steel ribs, sloping a little to the library
   for (let i = 5; i < 19; i++) { const t = (i - 5) / 14, u = (i - 4) / 14, a = back[i], b = back[i + 1], c = lib(t * lib.l, ROOF, .2), d = lib(u * lib.l, ROOF, .2); F.quad([...a, ROOF + .3], [...b, ROOF + .3], [d[0], d[1], ROOF - .1], [c[0], c[1], ROOF - .1], clear); s.rod([...a, ROOF - .1], [c[0], c[1], ROOF - .4], .16, steel, 5); for (const k of [.33, .66]) s.rod([a[0] + (c[0] - a[0]) * k, a[1] + (c[1] - a[1]) * k, ROOF + .05], [b[0] + (d[0] - b[0]) * k, b[1] + (d[1] - b[1]) * k, ROOF + .05], .06, steel, 4); if (i % 2) s.box((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, 33.5, .9, .9, .25, lamp); }
 
-  portal(s, F, frame([379.3, -583.3], on(O, deep(-76.5), -76.5)), 24.4); portal(s, F, frame(back[19], [429.2, -532.7]), null);
+  const south = on(O, deep(-76.5), -76.5);
+  // Sound only. Follow the glass ends and the shops along the curve, below the passage roof.
+  s.halls.push({ atrium: [[379.3, -583.3], [381.6, -578.6], [425, -535.4], [429.2, -532.7], ...back.slice(7).reverse(), south], z: ROOF });
+  portal(s, F, frame([379.3, -583.3], south), 24.4); portal(s, F, frame(back[19], [429.2, -532.7]), null);
 
   // stepped planted terraces on the Robson Street side
   const step = (r0, r1, a, b, z, st = green, floor0 = 0) => {

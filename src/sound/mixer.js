@@ -24,25 +24,22 @@ export const treble = (d, hidden) => clamp(OPEN / (1 + d / 160), 350, OPEN) * (1
 export function side(ear, x, y, out) { const dx = x - ear.x, dy = y - ear.y, l = Math.hypot(dx, dy) || 1, c = Math.cos(ear.a), s = Math.sin(ear.a); out.pan = (dx * s - dy * c) / l * Math.min(1, l / 4) * .85; out.back = Math.max(0, -(dx * c + dy * s) / l) * Math.min(1, l / 4); return out; }
 
 const S = { pan: 0, back: 0 };
+// A running target keeps converging on its own, including between frames.
+const targets = new WeakMap();
 
 class Voice {
-  constructor(mixer, name, at, loop) { this.m = mixer; this.name = name; this.r = null; this.loop = loop; this.x = at.x; this.y = at.y; this.z = at.z ?? 0; this.vx = at.vx || 0; this.vy = at.vy || 0; this.gain = at.gain ?? 1; this.rate = at.rate ?? 1; this.bus = at.bus; this.loud = 0; this.hidden = 0; this.look = Math.random() * .3; this.last = null; this.shift = 1; this.node = null; this.dead = false; }
+  constructor(mixer, name, at, loop) { this.m = mixer; this.name = name; this.r = null; this.loop = loop; this.x = at.x; this.y = at.y; this.z = at.z ?? 0; this.vx = at.vx || 0; this.vy = at.vy || 0; this.gain = at.gain ?? 1; this.rate = at.rate ?? 1; this.bus = at.bus; this.loud = 0; this.hidden = 0; this.look = loop ? Math.random() * .3 : 0; this.last = null; this.shift = 1; this.node = null; this.dead = false; }
   set(x, y, z, { gain, rate } = {}) { this.x = x; this.y = y; this.z = z ?? this.z; if (gain !== undefined) this.gain = gain; if (rate !== undefined) this.rate = rate; return this; }
   stop() { this.dead = true; }
 }
 
-// Not played for now. A player heard "constant rustling" and "playful boing boing boing" (2026-12-23): sounds that never stop, and water
-// bubbles and plucked strings that slide in pitch. Quiet is the normal state. Each of these comes back only once somebody has listened
-// to it and found it real, and none of them as a loop that goes on all the time. The same player found every footstep unreal, and `land`,
-// the thump after a jump, a stair or a curb, is a tone that slides down. The last row are sounds the game already asks for and nobody has
-// made yet. To hear resting sounds in the game before that, add ?hear=gull,crow to the address, or ?hear=all.
-export const RESTING = new Set(['breeze', 'leaves', 'needles', 'hum', 'lap', 'surf', 'freewheel', 'crowd', 'cafe', 'bar', 'cafe-talk', 'guitar', 'cuckoo', 'peep', 'ting', 'gull', 'gull-long', 'crow', 'dog', 'dog-small', 'creak', 'drip', 'song', 'chirp', 'door-bell', 'back-up', 'train-leaves', 'ball-hit',
-  'step-stone', 'step-boards', 'step-gravel', 'step-grass', 'step-sand', 'land',
+// Quiet is the default. Keep continuous ambience and unconvincing calls out until auditioned. Use ?hear=gull,crow or ?hear=all to listen.
+export const RESTING = new Set(['breeze', 'leaves', 'needles', 'hum', 'lap', 'surf', 'crowd', 'cafe', 'bar', 'cafe-talk', 'guitar', 'cuckoo', 'peep', 'ting', 'gull', 'gull-long', 'crow', 'dog', 'dog-small', 'creak', 'drip', 'song', 'chirp', 'door-bell', 'back-up', 'train-leaves', 'ball-hit',
   'gull-flap', 'gull-snatch', 'gull-gulp', 'gull-brag', 'gull-shoo', 'gull-feet']);
 
 export class Mixer {
   constructor() {
-    this.on = true; this.c = null; this.age = 0; this.volume = { all: 1, ride: 1, city: 1, nature: 1 }; this.voices = []; this.players = []; this.beds = new Map(); this.buffers = new Map(); this.asked = new Set(); this.own = {}; this.table = {}; this.ear = { x: 0, y: 0, z: 0, a: 0 };
+    this.on = true; this.c = null; this.volume = { all: 1, ride: 1, city: 1, nature: 1 }; this.voices = []; this.players = []; this.beds = new Map(); this.buffers = new Map(); this.asked = new Set(); this.variants = new Map(); this.own = {}; this.table = {}; this.ear = { x: 0, y: 0, z: 0, a: 0 };
     this.woken = new Set(new URLSearchParams(globalThis.location?.search).get('hear')?.split(','));
     this.phone = !!globalThis.matchMedia?.('(pointer: coarse)').matches; this.slots = this.phone ? SLOTS.phone : SLOTS.laptop; this.tick = 0; this.cover = 0; this.echo = 0;
   }
@@ -53,16 +50,16 @@ export class Mixer {
 
   // Builds the mix in a context: the browser's own, or one that a test records from.
   open(c) {
-    this.c = c; this.buffers.clear(); this.asked.clear(); this.beds.clear(); for (const v of this.voices) v.node = null; this.voices = this.voices.filter((v) => v.loop);
+    this.c = c; this.reflections = this.wet = null; this.echo = this.cover = 0; this.buffers.clear(); this.asked.clear(); this.beds.clear(); for (const v of this.voices) v.node = null; this.voices = this.voices.filter((v) => v.loop);
     const gain = (v, to = null) => { const g = c.createGain(); g.gain.value = v; if (to) g.connect(to); return g; };
     // everything → volume → a limiter that catches sudden peaks → the loudspeaker
     const guard = c.createDynamicsCompressor(); guard.threshold.value = -9; guard.knee.value = 6; guard.ratio.value = 12; guard.attack.value = .004; guard.release.value = .22; guard.connect(c.destination); this.end = guard;   // `end` is what really goes out, for measuring
     let into = guard;
     if (this.phone) { const low = c.createBiquadFilter(), high = c.createBiquadFilter(); low.type = 'highpass'; low.frequency.value = 170; high.type = 'peaking'; high.frequency.value = 1400; high.Q.value = .5; high.gain.value = 3; low.connect(high).connect(gain(1.1, guard)); into = low; }   // a phone can't play the deep half, so it gets more of the middle
     this.all = gain(0, into); this.level(1.2);
-    this.bus = {}; this.dull = {}; for (const k of ['ride', 'city', 'nature']) { const g = gain(this.volume[k], null), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = OPEN; f.Q.value = .4; g.connect(f).connect(this.all); this.bus[k] = g; this.dull[k] = f; }
-    // quiet music has a bus of its own, with a long soft tail behind it
-    this.bus.music = gain(0, this.all); { const d = c.createDelay(1), f = c.createBiquadFilter(), back = gain(.46), wet = gain(.42, this.all); d.delayTime.value = .41; f.type = 'lowpass'; f.frequency.value = 1500; this.bus.music.connect(d); d.connect(f).connect(wet); f.connect(back).connect(d); }
+    this.bus = {}; this.dull = {}; for (const k of ['ride', 'city', 'nature']) { const g = gain(this.volume[k] ** 1.6), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = OPEN; f.Q.value = .4; g.connect(f).connect(this.all); this.bus[k] = g; this.dull[k] = f; }
+    // The piano already has its own decay. Leave room between notes, especially in the recording.
+    this.bus.music = gain(0, this.all);
     this.out = this.bus.ride; this.signs = gain(1, this.all);              // `out` is where the player's own vehicle plays, `signs` is for chimes and warnings
     if (!this.phone) {                                     // the short echo under a bridge and between tall buildings
       const e = c.createConvolver(), n = Math.round(c.sampleRate * .9), b = c.createBuffer(2, n, c.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); let l = 0; for (let i = 0; i < n; i++) { const t = i / c.sampleRate; l += (Math.random() * 2 - 1 - l) * .35; d[i] = l * Math.exp(-t * 6.5) * Math.min(1, t / .012); } } e.buffer = b; this.wet = gain(0, e); e.connect(gain(.6, this.all)); this.bus.ride.connect(this.wet); this.bus.city.connect(this.wet);
@@ -70,7 +67,7 @@ export class Mixer {
     const n = c.sampleRate * 3 | 0, m = c.sampleRate * .25 | 0, b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0), w = new Float32Array(n + m); let l = 0; for (let i = 0; i < w.length; i++) { const v = Math.random() * 2 - 1; l = l * .96 + v * .04; w[i] = v * .35 + l * 2.2; } for (let i = 0; i < n; i++) { const t = i / m * Math.PI / 2; d[i] = i < m ? w[i] * Math.sin(t) + w[n + i] * Math.cos(t) : w[i]; } this.hiss = b;   // plain noise for whoever makes a sound out of it, such as the seaplane's engine
   }
   level(slow = .1) { this.to(this.all?.gain, this.on ? 1.35 * this.volume.all ** 1.6 : 0, slow); }
-  to(p, v, slow = .1) { if (p) p.setTargetAtTime(v, this.c.currentTime, slow); }
+  to(p, v, slow = .1) { if (p && targets.get(p) !== v) { targets.set(p, v); p.setTargetAtTime(v, this.c.currentTime, slow); } }
   // which: all, ride, city or nature; v: 0 to 1
   setVolume(which, v) { this.volume[which] = clamp(+v || 0, 0, 1); if (!this.c) return; if (which === 'all') this.level(); else this.to(this.bus[which].gain, this.volume[which] ** 1.6, .1); }
 
@@ -94,8 +91,12 @@ export class Mixer {
 
   voice(name, at) { const v = new Voice(this, name, at, true); this.voices.push(v); return v; }
   play(name, at) {
-    if (this.asleep()) return null; const v = new Voice(this, name, at, false), d = this.away(v); if (!(v.r = this.recipe(name))) return null; if (d >= (v.r.reach || 200)) return null;
-    v.variant = Math.random() * VARIANTS | 0; v.wait = Math.min(12, d / SPEED) + (at.wait || 0); v.until = this.c.currentTime + v.wait + 12; this.buffer(name, v.variant); this.voices.push(v); return v;             // far things are heard later, as in real life
+    const r = this.recipe(name); if (!r || this.asleep()) return null;
+    const v = new Voice(this, name, at, false), d = this.away(v); v.r = r; if (d >= (v.r.reach || 200)) return null;
+    v.variant = Math.random() * VARIANTS | 0;
+    if (v.variant === this.variants.get(name)) v.variant = (v.variant + 1) % VARIANTS;
+    this.variants.set(name, v.variant);
+    v.at = this.c.currentTime + Math.min(12, d / SPEED) + (at.wait || 0); this.buffer(name, v.variant); this.voices.push(v); return v;             // far things are heard later, as in real life
   }
   // a sound that is all around you rather than at a place: rain, wind, the hum of the city
   bed(name, gain, { rate = 1, slow = .4, pan = 0, cut = OPEN } = {}) {
@@ -112,18 +113,55 @@ export class Mixer {
   mix(dt) {
     this.tick += dt; if (this.tick < 1 / 15) return; const step = this.tick, t = this.c.currentTime; this.tick = 0; const list = this.voices;
     for (const v of list) {
-      if (!v.loop && (v.vx || v.vy) && !(v.wait > 0)) { v.x += v.vx * step; v.y += v.vy * step; } const d = this.away(v), r = v.r ||= this.recipe(v.name); v.d = d; if (!r) { v.loud = v.rank = 0; continue; } if (v.loop) { if (v.last !== null) { const u = (d - v.last) / step, k = Math.abs(u) > 140 ? 1 : SPEED / (SPEED + u); v.shift += (clamp(k, .75, 1.35) - v.shift) * Math.min(1, step * 5); } v.last = d; }
-      const plain = v.dead ? 0 : v.gain * fade(d, r.near, r.reach); if (plain > SILENT && (v.look -= step) <= 0) { v.look = .3; v.want = this.between(this.ear, v); if (!v.node) v.hidden = v.want; } v.hidden += ((v.want || 0) - v.hidden) * Math.min(1, step * 5); v.loud = plain * (1 - .72 * v.hidden) * 10 ** ((r.level ?? -26) / 20); v.rank = v.loud * (1 + (r.keep || 0) * 3) * (v.node ? 1.25 : 1);     // what plays already gives way only to something clearly louder
+      // Scheduled sounds and expired tails must not steal a channel from a sound we can hear now.
+      if (!v.loop) {
+        // A late footfall is worse than missing one. Give longer city sounds more time on a cold worker.
+        if (v.node ? t > v.node.end : t > v.at + (v.r.bus === 'ride' ? .35 : 2)) v.dead = true;
+        if (v.dead || t < v.at) { v.loud = v.rank = 0; continue; }
+      }
+      if (!v.loop && (v.vx || v.vy) && v.node) { v.x += v.vx * step; v.y += v.vy * step; } const d = this.away(v), r = v.r ||= this.recipe(v.name); v.d = d; if (!r) { v.loud = v.rank = 0; continue; } if (v.loop) { if (v.last !== null) { const u = (d - v.last) / step, k = Math.abs(u) > 140 ? 1 : SPEED / (SPEED + u); v.shift += (clamp(k, .75, 1.35) - v.shift) * Math.min(1, step * 5); } v.last = d; }
+      const plain = v.dead ? 0 : v.gain * fade(d, r.near, r.reach); if (plain > (v.loop ? SILENT : 0) && (v.look -= step) <= 0) { v.look = .3; v.want = this.between(this.ear, v); if (!v.node) v.hidden = v.want; } v.hidden += ((v.want || 0) - v.hidden) * Math.min(1, step * 5); v.loud = plain * (1 - .72 * v.hidden) * 10 ** ((r.level ?? -26) / 20); v.rank = v.loud * (1 + (r.keep || 0) * 3) * (v.node ? 1.25 : 1);     // what plays already gives way only to something clearly louder
     }
     list.sort((a, b) => b.rank - a.rank); let n = 0;
     for (const v of list) {
-      const play = v.loud > SILENT * .05 && n < this.slots; if (play) n++; if (!v.loop) { if (v.node ? t > v.node.end : t > v.until) { this.cut(v, 0); v.dead = true; continue; } if (v.wait > 0) { v.wait -= step; continue; } if (!v.node && !play) { v.dead = true; continue; } }
-      if (!play) { if (v.node) this.cut(v); continue; } if (!v.node) { const b = v.r.live || this.buffer(v.name, v.loop ? 0 : v.variant); if (!b) continue; this.wire(v, b); } const q = v.node; side(this.ear, v.x, v.y, S);
+      if (v.dead || (!v.loop && t < v.at)) continue;
+      if (v.loud <= SILENT * .05 || n >= this.slots) {
+        if (v.node) this.cut(v);
+        if (!v.loop) v.dead = true;
+        continue;
+      }
+      if (!v.node) { const b = v.r.live || this.buffer(v.name, v.loop ? 0 : v.variant); if (!b) continue; this.wire(v, b); }
+      n++; const q = v.node; side(this.ear, v.x, v.y, S);
       this.to(q.g.gain, v.gain * fade(v.d, v.r.near, v.r.reach) * (1 - .72 * v.hidden), .07); this.to(q.p.pan, S.pan, .06); this.to(q.f.frequency, treble(v.d, v.hidden) * (1 - .45 * S.back), .08); if (v.loop && !v.r.live) this.to(q.s.playbackRate, clamp(v.rate * v.shift, .25, 4), .07);
     }
     if (list.some((v) => v.dead)) this.voices = list.filter((v) => { if (v.dead && v.node) this.cut(v); return !v.dead; });
+    const atrium = this.around?.atrium;
+    if (atrium || this.reflections) this.hall(atrium, t);
     // under a bridge or a roof the open city sounds duller, and your own sounds come back from the walls
-    this.to(this.dull.nature.frequency, OPEN * (1 - .8 * this.cover), .25); this.to(this.dull.city.frequency, OPEN * (1 - .7 * this.cover), .25); if (this.wet) this.to(this.wet.gain, this.echo, .3);
+    this.to(this.dull.nature.frequency, OPEN * (1 - .8 * this.cover), .25); this.to(this.dull.city.frequency, OPEN * (1 - (atrium ? .91 : .7) * this.cover), .25); if (this.wet) this.to(this.wet.gain, this.echo, .3);
+  }
+  // Two soft early reflections off the atrium walls, even on phones without the long reverb.
+  // Only the rider feeds these. Outside sounds stay behind the glass and the piano keeps its own space.
+  hall(inside, t) {
+    let h = this.reflections;
+    if (!h && inside) {
+      const c = this.c, send = c.createGain(), low = c.createBiquadFilter();
+      send.gain.value = 0; low.frequency.value = 4100; low.Q.value = .5;
+      this.bus.ride.connect(send).connect(low);
+      for (const [seconds, side, level] of [[.029, -.58, .29], [.053, .53, .21]]) {
+        const delay = c.createDelay(.06), pan = c.createStereoPanner(), g = c.createGain();
+        delay.delayTime.value = seconds; pan.pan.value = side; g.gain.value = level;
+        low.connect(delay).connect(pan).connect(g).connect(this.all);
+        if (this.wet) g.connect(this.wet);
+      }
+      h = this.reflections = { send };
+    }
+    if (!h) return;
+    this.to(h.send.gain, inside ? 1 : 0, .16);
+    if (inside) h.last = t;
+    else if (t - h.last > 1.5) {
+      this.bus.ride.disconnect(h.send); h.send.disconnect(); this.reflections = null;
+    }
   }
   wire(v, b) {
     const c = this.c, t = c.currentTime, live = v.r.live, s = live ? c.createGain() : c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(), p = c.createStereoPanner(); if (!live) { s.buffer = b; s.loop = v.loop; s.playbackRate.value = clamp(v.rate, .25, 4); } f.type = 'lowpass'; f.Q.value = .4; f.frequency.value = treble(v.d, v.hidden); side(this.ear, v.x, v.y, S); p.pan.value = S.pan; g.gain.value = v.loop ? 0 : v.gain * fade(v.d, v.r.near, v.r.reach) * (1 - .72 * v.hidden);

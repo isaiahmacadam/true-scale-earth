@@ -15,8 +15,70 @@ import { even } from './kitchen.js';
 const TAU = Math.PI * 2;
 
 const mix = (k, s, ...layers) => { const d = k.empty(s); for (const [e, g] of layers) k.add(d, e, 0, g); return d; };
-// a step: the heel, then the ball of the foot
-const step = (f, grit, len, tone = 0) => (k) => { const d = k.empty(.3), heel = k.filter(k.noise(.12), 'low', f, 1.1), sole = k.filter(k.noise(.16), 'band', f * 2.6, .7); k.shape(heel, [[0, 0], [.004, 1], [len, .12], [.12, 0]]); k.shape(sole, [[0, 0], [.02, .7], [.05 + len, .1], [.16, 0]]); k.add(d, heel, .002); k.add(d, sole, .045 + k.rnd() * .03, .5); if (tone) k.add(d, k.shape(k.tone(.14, [[0, tone * k.span(.92, 1.08)], [.14, tone * .9]], [1, .4, .15]), [[0, 0], [.003, .9], [.05, .2], [.14, 0]]), .002); if (grit) { const g = k.grains(k.empty(.2), 260, { f: [1500, 6000], len: [.0008, .003], noise: .7 }); k.add(d, k.shape(g, [[0, 0], [.02, 1], [.2, 0]]), .01, grit); } return d; };
+// A padded heel takes the load, then the ball of the foot. Only the latter slides very far.
+// Both knocks come from brief pressure pulses. Let each one die away before the next.
+const step = (ground) => (k) => {
+  const wood = ground === 'boards', stone = ground === 'stone', wet = ground === 'wet', land = ground === 'land';
+  const grass = ground === 'grass', sand = ground === 'sand', gravel = ground === 'gravel', loose = sand || grass || gravel;
+  const s = loose ? .33 : .30, d = k.empty(s), heel = land ? .008 : k.span(.039, .06), toe = heel + (land ? .021 : k.span(.052, .09));
+  const plank = k.span(143, 181), slide = k.span(.65, 1.42);
+  for (const t of [heel, toe]) {
+    const first = t === heel, load = first ? 1 : k.span(.36, .68);
+    const width = (loose || land ? .006 : stone ? .0026 : .0037) * k.span(.85, 1.2) * (first ? 1 : 1.3);
+    const tap = k.empty(.105);
+    for (let i = 0; i < width * k.rate; i++) tap[i] = Math.sin(Math.PI * i / (width * k.rate)) ** 2;
+    const shoe = k.filter(k.filter(tap.slice(), 'high', land ? 48 : 65), 'low', loose ? 135 : 215, .86);
+    k.add(d, shoe, t, load * (land ? .9 : loose || wood ? .4 : .21));
+    const weight = k.shape(k.noise(.135), [[0, 0], [.011, 1], [.03, .55], [.07, .14], [.135, 0]]);
+    k.add(d, k.filter(weight, 'low', first ? 159 : 247, 1.1), t, load * (first ? 1.02 : .54));
+    if (wood) {
+      k.add(d, k.filter(tap.slice(), 'band', plank, 14), t, load * 4.6);
+      k.add(d, k.filter(tap, 'band', plank * 2.43, 10), t, load * 4);
+    }
+    // The tread catches in small patches, especially as the front of the shoe comes down.
+    if (!loose && !land) {
+      const grip = k.grains(k.empty(.04), 370, { f: [1100, 4300], len: [.0006, .002], noise: .86 });
+      k.add(d, k.filter(grip, 'low', stone ? 4350 : 3100), t, (first ? .018 : .033) * k.span(.6, 1.3));
+    }
+    const tread = k.shape(k.noise(.058), [[0, 0], [.002, 1], [.006, .7], [.016, .27], [.058, 0]]);
+    const edge = k.filter(tread, 'band', k.span(440, 760), 1.35);
+    k.add(d, k.filter(edge, 'low', stone ? 2600 : 1400), t, load * (loose ? .25 : stone ? .62 : .35));
+  }
+  // The sole brushes forward, catches, then twists free as the other foot swings through.
+  const lift = k.span(.207, .245), grain = grass ? 2900 : sand ? 920 : k.span(1300, 2000);
+  const drag = k.swell(k.filter(k.noise(s), 'band', grain, .72), .08, .009);
+  if (!wood && !land) {
+    const bits = k.grains(k.empty(s), gravel ? 185 : sand ? 1450 : loose || wet ? 430 : 150, {
+      f: gravel ? [490, 3400] : wet ? [1350, 4800] : [1900, 6900],
+      len: gravel ? [.001, .0035] : [.0004, .0018], noise: gravel ? .84 : wet ? .57 : .94,
+    });
+    k.add(drag, bits, 0, gravel ? 2.8 : wet ? 1.6 : loose ? .85 : 1.7);
+  }
+  if (!land) k.shape(drag, [[0, 0], [heel, k.span(.31, .9)], [heel + .016, loose ? .86 : .18], [toe - .015, .05],
+    [toe + .01, 1], [toe + .05, loose ? .55 : .07], [lift, k.span(.12, loose ? .85 : .61)], [s, 0]]);
+  else k.shape(drag, [[0, 0], [toe, 1], [.11, .24], [s, 0]]);
+  const friction = gravel ? .089 : sand ? .14 : grass ? .08 : wet ? .115 : wood || land ? .055 : slide * (stone ? .033 : .045);
+  k.add(d, k.filter(drag, 'low', sand ? 2250 : grass || wet ? 5600 : 3750), 0, friction);
+  if (!land) {
+    const brush = k.swell(k.filter(k.noise(s), 'low', k.span(830, 1380), .76), .35, .024);
+    k.shape(brush, [[0, 0], [heel * .8, .62], [toe, .19], [lift - .015, 1], [s, 0]]);
+    k.add(d, brush, 0, slide * .052);
+  }
+  // The ground and the shoe return a darker, scattered copy of the impact.
+  const reflected = k.filter(d.slice(0, k.rate * .19), 'low', loose ? 460 : 1100);
+  for (let t = .006; t < .09; t += k.span(.002, .006)) {
+    k.add(d, reflected, t, k.span(-1, 1) * (loose ? .15 : .24) * Math.exp(-t * 25));
+  }
+  return k.filter(d, 'high', land ? 48 : loose ? 72 : 108);
+};
+
+// A wash of distant rain with closer impacts. Shelter takes the sharp edges off the drops.
+const rain = (low, high, density, detail) => (k) => {
+  const air = k.swell(k.filter(k.filter(k.noise(5), 'high', low), 'low', high), .58, .31);
+  const drops = k.grains(k.empty(5), density, { f: [low, high], len: [.0007, .004], noise: .9 });
+  const hits = k.swell(k.filter(k.filter(drops, 'high', low), 'low', high, .95), .26, .068);
+  return k.add(air, hits, 0, detail);
+};
 
 // what the crossing signals of older design sound like; which tone means which direction belongs to the city
 const cuckoo = (k) => { const d = k.empty(.62); k.add(d, k.shape(k.tone(.16, [[0, 1100], [.16, 1085]], [1, .06]), [[0, 0], [.012, 1], [.12, .8], [.16, 0]])); k.add(d, k.shape(k.tone(.24, [[0, 880], [.24, 870]], [1, .06]), [[0, 0], [.015, 1], [.17, .7], [.24, 0]]), .22); return d; };
@@ -57,6 +119,52 @@ const horn = (k, s, notes, parts, breath = .06) => { const d = k.empty(s); for (
 // an engine or motor: overtones of one note, kept to a multiple of 4 hertz so that a loop of whole seconds closes, over the rush of `air`
 const engine = (k, s, f, parts, dirt, air = .5) => { f = Math.round(f / 4) * 4; const d = k.empty(s), n = d.length; for (let i = 0; i < n; i++) { const p = TAU * f * i / k.rate; let y = 0; for (let h = 0; h < parts.length; h++) y += parts[h] * Math.sin(p * (h + 1) + h * h); d[i] = y; } return k.add(even(d), even(k.filter(k.filter(k.noise(s), 'low', dirt, .6), 'high', dirt / 6, .6)), 0, air); };
 
+// The engine pushes against the exhaust in uneven strokes. Let the bus body pick up some of the sharper knock.
+const traffic = (bus) => (k) => {
+  const d = k.empty(4), cylinders = bus ? [1, .85, .95, .75, 1, .88] : [1, .86, .96, .9], hz = bus ? 48 : 60;
+  const hit = k.empty(bus ? .003 : .0045);
+  for (let i = 0; i < 4 * hz; i++) {
+    for (let j = 0; j < hit.length; j++) hit[j] = k.span(.25, 1.35) * (1 - j / hit.length);
+    k.add(d, hit, i / hz + k.span(0, .001), cylinders[i % cylinders.length] * k.span(.8, 1.2));
+  }
+  const body = k.filter(k.filter(d, 'high', 42), 'low', bus ? 350 : 215, .7);
+  const tyres = k.swell(k.filter(k.filter(k.noise(4), 'band', bus ? 520 : 900, .65), 'low', 2350), .65, .23);
+  k.add(tyres, k.swell(k.filter(k.noise(4), 'low', 270, 1), .45, .38), 0, 1.4);
+  return k.add(tyres, k.swell(body, .65, .48), 0, bus ? 2.2 : .85);
+};
+// The valve knocks open. The bright rush falls away first, leaving a softer breath in the pipe.
+const brake = (k) => {
+  const d = k.empty(1.5), air = k.swell(k.filter(k.filter(k.noise(1.1), 'high', 1250), 'low', 7400), .7, .026);
+  k.add(d, k.shape(k.filter(k.noise(.08), 'low', 470, 1.8), [[0, 0], [.004, 1], [.018, .3], [.08, 0]]), .006, 2.6);
+  k.add(d, k.shape(air, [[0, 0], [.016, 1], [.13, .68], [k.span(.32, .54), .22], [1.1, 0]]), .02);
+  return k.add(d, k.shape(k.filter(k.noise(1.47), 'band', k.span(600, 900), 1.2), [[0, 0], [.06, .65], [.5, .42], [1, .12], [1.47, 0]]), .03);
+};
+
+// Each joint goes under the front wheel and then the back. Planks ring longer than paving stones.
+const joints = (wood) => (k) => {
+  const d = k.filter(k.noise(4), 'band', wood ? 300 : 460, .8);
+  for (let x = 0; x < 20; x += wood ? k.span(.14, .16) : k.span(.16, .27)) {
+    const hit = k.shape(k.noise(.018), [[0, 0], [.001, 1], [.006, .38], [.018, 0]]), g = k.span(.4, 1.5) * (wood ? 13 : 4);
+    const knock = k.filter(k.add(k.empty(wood ? .075 : .03), hit), 'band', wood ? k.span(165, 220) : k.span(320, 500), wood ? 8 : 1.8);
+    k.add(knock, hit, 0, .04);
+    k.add(d, knock, x / 5, g);
+    k.add(d, knock, (x + 1.09) / 5, g * .75);
+  }
+  return k.filter(d, 'low', wood ? 1050 : 1650);
+};
+// The pawls strike a little apart. Fit nine wheel turns into the 3.75 seconds left after blending the loop.
+const freewheel = (k) => {
+  const d = k.empty(4), interval = 3.75 / (9 * 22);
+  for (let t = 0; t < 4; t += interval) {
+    const hit = k.shape(k.noise(.004), [[0, 0], [.00025, 1], [.001, .4], [.004, 0]]);
+    const tick = k.filter(k.add(k.empty(.009), hit), 'band', 2950, 5);
+    k.add(tick, k.filter(hit, 'band', 1550, 2), 0, .8);
+    k.add(d, tick, t, k.span(.7, 1.1));
+    k.add(d, tick, t + k.span(.001, .002), .4);
+  }
+  return k.swell(d, .62, .13);
+};
+
 // a plucked nylon string: a short push that runs round and round the string and gets duller each time, and the wood around it
 const pluck = (f) => (k) => {
   const s = 3.2, d = k.empty(s), n = d.length, period = k.rate / f, damp = Math.min(.42, 95 / f), w = TAU / period, late = Math.atan2(damp * Math.sin(w), 1 - damp + damp * Math.cos(w)) / w, whole = Math.floor(period - late - .1), part = period - late - whole, a = Math.sin((1 - part) * w / 2) / Math.sin((1 + part) * w / 2), ring = new Float32Array(whole), loss = 10 ** (-3 / (f * (4.6 - 2.6 * Math.min(1, f / 800))));
@@ -72,24 +180,54 @@ const pitch = (m) => 440 * 2 ** ((m - 69) / 12), scale = (name, from, to, by, ma
 // a bark: the voice jumps up and drops, through a throat of size `f`, with breath in it; one to three in a row
 const bark = (f, len) => (k) => { const n = 1 + (k.rnd() * 3 | 0), d = k.empty(.5 * n + .1), base = f * k.span(.92, 1.08); let t = .02; for (let i = 0; i < n; i++) { const l = len * k.span(.85, 1.15), p = base * k.span(.94, 1.06), v = k.tone(l, [[0, p * .75], [l * .25, p * 1.25], [l * .6, p], [l, p * .6]], [.5, 1, .9, .7, .45, .3, .2, .12], 2), a = k.filter(k.noise(l), 'band', f * 3.2, .8); for (let j = 0; j < v.length; j++) v[j] = Math.tanh(v[j] * 1.4) + a[j] * .7; k.add(d, k.shape(k.filter(v, 'band', f * 2.4, .45), [[0, 0], [l * .1, 1], [l * .55, .7], [l, 0]]), t, k.span(.75, 1)); t += l + k.span(.12, .28); } return d; };
 
+// A ripple folds against the hull. Air trapped in the water escapes in smaller bubbles as it drains.
+const hull = (k) => {
+  const s = k.span(.81, 1.16), peak = k.span(.12, .24), d = k.swell(k.filter(k.noise(s), 'band', k.span(205, 330), .85), .35, .04);
+  k.add(d, k.grains(k.empty(s), 270, { f: [1020, 5100], len: [.0007, .003], noise: .58 }), .01, .33);
+  for (let i = 0; i < 43; i++) {
+    const u = k.rnd() ** 1.7, f = k.span(360, 1360) * (1 + u), l = k.span(.011, .032);
+    const bubble = k.tone(l, [[0, f], [l, f * k.span(1.06, 1.35)]], [1, .08]);
+    k.add(d, k.shape(bubble, [[0, 0], [.001, 1], [l * .35, .35], [l, 0]]), peak * .7 + u * (s - peak), k.span(.033, .15));
+  }
+  return k.shape(d, [[0, 0], [peak, 1], [peak + .13, .35], [s * .54, .52], [s, 0]]);
+};
+
+// A gust brushes one patch of leaves, then stirs the next branch as the first settles.
+const canopy = (k) => {
+  const s = k.span(1.22, 1.74), peak = s * k.span(.23, .44);
+  const air = k.swell(k.filter(k.noise(s), 'band', k.span(440, 610), .89), .58, .13);
+  const leaves = k.grains(k.empty(s), 260, { f: [1900, 5600], len: [.001, .004], noise: .95 });
+  k.swell(k.filter(leaves, 'band', k.span(2000, 3100), .68), .09, .042);
+  k.add(k.filter(air, 'low', 3400), leaves, 0, .3);
+  return k.shape(air, [[0, 0], [peak, 1], [s * .52, .47], [s * .69, k.span(.29, .77)], [s, 0]]);
+};
+
 export const RECIPES = {
   // instruments, one sound every few half tones, for music.js; `guitar` is the person who plays, heard from where they are
   guitar: { bus: 'city', live: true, level: -20, near: 8, reach: 130, keep: 3 }, ...scale('pluck', 40, 84, 4, pluck, { level: -30 }), ...scale('piano', 36, 96, 6, felt, { level: -37 }), ...scale('cloud', 48, 72, 6, cloud, { level: -43, loop: true, tone: true, blend: 2 }),
 
   // under your wheels and feet; loops are laid down for 5 m/s and played faster or slower
-  'tyre-asphalt': { bus: 'ride', loop: true, level: -27, make: (k) => mix(k, 4, [k.filter(k.filter(k.noise(4), 'band', 900, .5), 'low', 2600), 1], [k.grains(k.empty(4), 260, { f: [1800, 5200], len: [.0006, .002], noise: .6 }), .08]) },
-  'tyre-stone': { bus: 'ride', loop: true, level: -21, make: (k) => { const d = k.filter(k.noise(4), 'band', 480, .6); k.add(d, d.slice(), 0, -.6); for (let x = 0; x < 20; x += k.span(.19, .23)) { const e = k.filter(k.noise(.03), 'low', k.span(300, 620), 1.4); k.add(d, k.shape(e, [[0, 0], [.003, 1], [.03, 0]]), x / 5, k.span(1.1, 2.2)); } return d; } },
-  'tyre-boards': { bus: 'ride', loop: true, level: -19, make: (k) => { const d = k.filter(k.noise(4), 'low', 340, .7); k.add(d, d.slice(), 0, -.7); for (let x = 0; x < 20; x += .15) { const f = k.span(150, 240), e = k.shape(k.tone(.07, [[0, f], [.07, f * .9]], [1, .45, .3, .12]), [[0, 0], [.003, 1], [.03, .3], [.07, 0]]); k.add(d, e, x / 5, k.span(.5, 1.1)); } return d; } },
-  'tyre-gravel': { bus: 'ride', loop: true, level: -21, make: (k) => k.add(k.grains(k.empty(4), 900, { f: [900, 5200], len: [.0008, .004], noise: .75 }), k.filter(k.noise(4), 'band', 420, .6), 0, .25) },
-  'tyre-grass': { bus: 'ride', loop: true, level: -28, make: (k) => k.swell(k.filter(k.filter(k.noise(4), 'band', 2300, .4), 'low', 4200), .4, .06) },
+  'tyre-asphalt': { bus: 'ride', loop: true, level: -27, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 900, .65), 'low', 2400), .65, .09), k.swell(k.filter(k.noise(4), 'band', 185, 1.1), .4, .22), 0, 1.4) },
+  'tyre-stone': { bus: 'ride', loop: true, level: -21, make: joints(false) },
+  'tyre-boards': { bus: 'ride', loop: true, level: -19, make: joints(true) },
+  'tyre-gravel': { bus: 'ride', loop: true, level: -21, make: (k) => k.add(k.swell(k.grains(k.empty(4), 420, { f: [470, 3700], len: [.001, .004], noise: .55 }), .25, .042), k.filter(k.noise(4), 'band', 420, .6), 0, .55) },
+  'tyre-grass': { bus: 'ride', loop: true, level: -28, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 2300, .4), 'low', 4200), .24, .06), k.swell(k.filter(k.noise(4), 'low', 230), .18, .13)) },
   'tyre-sand': { bus: 'ride', loop: true, level: -26, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1100, .4), 'low', 2600), .45, .07), k.grains(k.empty(4), 700, { f: [1800, 5200], len: [.0005, .0015], noise: .85 }), 0, .12) },
-  'tyre-wet': { bus: 'ride', loop: true, level: -24, make: (k) => k.swell(k.filter(k.filter(k.noise(4), 'high', 2000, .5), 'low', 8200), .6, .05) },
-  freewheel: { bus: 'ride', loop: true, level: -39, make: (k) => { const d = k.empty(4); for (let x = 0; x < 20; x += .095) k.add(d, k.shape(k.filter(k.noise(.006), 'band', 3600, 2), [[0, 0], [.0008, 1], [.006, 0]]), x / 5, k.span(.7, 1.1)); return d; } },
-  'step-stone': { bus: 'ride', level: -27, make: step(420, .15, .03) }, 'step-boards': { bus: 'ride', level: -24, make: step(300, 0, .05, 135) }, 'step-gravel': { bus: 'ride', level: -26, make: step(500, 1.1, .06) }, 'step-grass': { bus: 'ride', level: -32, make: step(700, .5, .07) },
-  'step-sand': { bus: 'ride', level: -31, make: (k) => { const d = k.empty(.42), press = k.shape(k.filter(k.noise(.3), 'low', k.span(650, 900), .6), [[0, 0], [.05, 1], [.14, .4], [.3, 0]]), grit = k.shape(k.grains(k.empty(.4), 900, { f: [1600, 6000], len: [.0005, .0016], noise: .9 }), [[0, 0], [.06, .8], [.16, .3], [.23, .7], [.4, 0]]); return k.add(k.add(d, press), grit, .01, .5); } },
+  'tyre-wet': { bus: 'ride', loop: true, level: -24, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'high', 2000, .5), 'low', 8200), .55, .05), k.swell(k.filter(k.noise(4), 'band', 930, .9), .12, .17), 0, .85) },
+  freewheel: { bus: 'ride', loop: true, level: -39, make: freewheel },
+  'step-asphalt': { bus: 'ride', level: -39, make: step('asphalt') },
+  'step-stone': { bus: 'ride', level: -38, make: step('stone') },
+  'step-boards': { bus: 'ride', level: -37, make: step('boards') },
+  'step-gravel': { bus: 'ride', level: -36, make: step('gravel') },
+  'step-grass': { bus: 'ride', level: -39, make: step('grass') },
+  'step-sand': { bus: 'ride', level: -39, make: step('sand') },
+  'step-wet': { bus: 'ride', level: -37, make: step('wet') },
+  land: { bus: 'ride', keep: 2, level: -26, make: step('land') },
 
   // wind and leaves
   breeze: { bus: 'nature', loop: true, level: -31, make: (k) => k.swell(k.filter(k.filter(k.noise(9), 'band', 330, .45), 'low', 900), .25, 1.7) },
+  canopy: { bus: 'nature', level: -37, near: 7, reach: 40, make: canopy },
+  hull: { bus: 'nature', level: -34, near: 6, reach: 40, make: hull },
   leaves: { bus: 'nature', loop: true, level: -29, make: (k) => { const a = k.swell(k.filter(k.filter(k.noise(8), 'band', 3400, .5), 'low', 7000), .12, 1.3); return k.add(k.swell(a, .45, .05), k.grains(k.empty(8), 90, { f: [2500, 6500], len: [.001, .004], noise: .9 }), 0, .1); } },
   needles: { bus: 'nature', loop: true, level: -31, make: (k) => k.swell(k.filter(k.filter(k.noise(9), 'band', 950, .5), 'low', 2600), .2, 1.9) },
 
@@ -99,11 +237,11 @@ export const RECIPES = {
   'wave-tips': { bus: 'nature', level: -20, near: 9, reach: 260, keep: 1, make: tips }, 'wave-runs': { bus: 'nature', level: -24, near: 7, reach: 170, keep: 1, make: runs }, 'wave-draws': { bus: 'nature', level: -29, near: 5, reach: 80, keep: 1, make: draws },
 
   // rain, by what it falls on
-  'rain-air': { bus: 'nature', loop: true, level: -31, make: (k) => k.swell(k.filter(k.filter(k.noise(5), 'high', 1500, .5), 'low', 7500), .8, .6) },
-  'rain-street': { bus: 'nature', loop: true, level: -27, make: (k) => k.grains(k.empty(5), 1100, { f: [1400, 6000], len: [.0006, .003], noise: .5 }) },
-  'rain-leaves': { bus: 'nature', loop: true, level: -28, make: (k) => k.filter(k.grains(k.empty(5), 620, { f: [500, 2300], len: [.001, .006], noise: .6 }), 'low', 3200) },
-  'rain-water': { bus: 'nature', loop: true, level: -29, make: (k) => k.add(k.grains(k.empty(5), 800, { f: [2200, 9000], len: [.001, .005] }), k.filter(k.noise(5), 'high', 5000), 0, .02) },
-  'rain-roof': { bus: 'nature', loop: true, level: -27, make: (k) => k.filter(k.grains(k.empty(5), 420, { f: [160, 850], len: [.004, .016], noise: .25 }), 'low', 1500) },
+  'rain-air': { bus: 'nature', loop: true, level: -34, make: (k) => k.swell(k.filter(k.filter(k.noise(5), 'high', 530, .5), 'low', 5300), .65, .6) },
+  'rain-street': { bus: 'nature', loop: true, level: -29, make: rain(620, 5900, 520, 3.1) },
+  'rain-leaves': { bus: 'nature', loop: true, level: -29, make: rain(320, 3300, 220, 5.4) },
+  'rain-water': { bus: 'nature', loop: true, level: -30, make: rain(1250, 7800, 770, 2.4) },
+  'rain-roof': { bus: 'nature', loop: true, level: -27, make: rain(145, 1350, 160, 6) },
   drip: { bus: 'nature', level: -26, near: 3, reach: 30, make: (k) => { const f = k.span(900, 1700); return k.shape(k.tone(.09, [[0, f], [.09, f * 1.7]], [1, .1]), [[0, 0], [.003, 1], [.03, .35], [.09, 0]]); } },
 
   // animals and the harbour
@@ -120,13 +258,13 @@ export const RECIPES = {
 
   // streets and people
   hum: { bus: 'city', loop: true, level: -30, make: (k) => k.add(k.swell(k.filter(k.noise(11), 'low', 260, .5), .55, 2.3), k.swell(k.filter(k.filter(k.noise(11), 'band', 700, .5), 'low', 1300), .05, 2.8), 0, .5) },
-  car: { bus: 'city', loop: true, level: -23, near: 13, reach: 90, make: (k) => k.add(k.filter(k.filter(k.noise(4), 'band', 850, .5), 'low', 2400), engine(k, 4, 60, [.5, .35, .2, .1], 300, .6), 0, .07) },
-  bus: { bus: 'city', loop: true, tone: true, level: -21, near: 6, reach: 80, make: (k) => k.add(engine(k, 4, 48, [.8, 1, .8, .7, .55, .5, .4, .4, .3, .3], 420, .4), even(k.filter(k.noise(4), 'band', 800, .5)), 0, .75) },
+  car: { bus: 'city', loop: true, level: -23, near: 8, reach: 48, make: traffic(false) },
+  bus: { bus: 'city', loop: true, tone: true, level: -21, near: 6, reach: 58, make: traffic(true) },
   crowd: { bus: 'city', loop: true, level: -26, near: 6, reach: 90, make: crowd },
   // what comes out of the doors of a street, and what passes through it now and then
   cafe: { bus: 'city', loop: true, level: -27, near: 3, reach: 38, make: room(false) }, bar: { bus: 'city', loop: true, level: -25, near: 3, reach: 45, make: room(true) },
   'door-bell': { bus: 'city', level: -31, near: 3, reach: 30, make: (k) => { const d = k.empty(1.2), f = k.span(1900, 2500); for (let i = 0, t = .01; i < 4; i++, t += k.span(.06, .15)) for (const [m, g] of [[1, 1], [2.76, .35], [5.1, .12]]) k.add(d, k.shape(k.tone(.6, [[0, f * m * (1 - i * .004)], [.6, f * m * (1 - i * .004)]], [1]), [[0, 0], [.002, 1], [.14, .3], [.6, 0]]), t, g * (1 - i * .2)); return d; } },
-  'air-brake': { bus: 'city', level: -25, near: 6, reach: 130, make: (k) => { const s = 1.5; return k.shape(k.filter(k.filter(k.noise(s), 'high', 900), 'low', 6500), [[0, 0], [.02, 1], [.3, .55], [.9, .3], [1, .02], [1.06, .3], [s, 0]]); } },
+  'air-brake': { bus: 'city', level: -25, near: 6, reach: 130, make: brake },
   siren: { bus: 'city', level: -18, near: 40, reach: 1700, make: (k) => { const s = 12, w = []; for (let t = 0; t <= s; t += .25) w.push([t, 690 + 420 * (.5 - .5 * Math.cos(TAU * t / 4)) ** .7]); return k.shape(k.filter(k.tone(s, w, [1, .5, .5, .25, .15]), 'low', 2200, .6), [[0, 0], [2, .7], [6, 1], [9.5, .7], [s, 0]]); } },
   'back-up': { bus: 'city', level: -26, near: 6, reach: 220, make: (k) => { const d = k.empty(6.4); for (let i = 0; i < 6; i++) k.add(d, k.shape(k.tone(.45, [[0, 1180], [.45, 1180]], [1, .12, .2]), [[0, 0], [.01, 1], [.43, 1], [.45, 0]]), .05 + i * 1.02); return d; } },
   'train-leaves': { bus: 'city', level: -22, near: 8, reach: 300, make: (k) => { const s = 3.6, d = k.empty(s), n = [[0, 174], [.75, 218], [1.45, 277], [2.1, 370]]; n.forEach(([t, f], i) => { const l = i < 3 ? n[i + 1][0] - t + .08 : s - t; k.add(d, k.shape(k.tone(l, [[0, f], [l * .5, f * 1.03], [l, f * (i < 3 ? 1.06 : 1.5)]], [1, .4, .5, .2, .22, .1]), [[0, 0], [.05, 1], [l - .09, i < 3 ? .9 : .1], [l, 0]]), t, 1 - i * .14); }); return k.add(d, k.shape(k.filter(k.noise(s), 'band', 640, .7), [[0, 0], [2.4, 1], [s, 0]]), 0, .35); } },
