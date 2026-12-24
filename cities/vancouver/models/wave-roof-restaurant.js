@@ -55,6 +55,6 @@ function base(s) {
 }
 
 export function build(s) {
-  s.floor([...box(.4, 35, 22.6, 28.6)], DECK).floor(box(-2.3, .5, 23.6, 27.4), DECK); s.solid(box(3, 34.4, 1.5, 22.6), 9); s.solid(box(1, 34.4, -1, 1.5), 7.7); s.lamp(...f(12, 25.6), DECK, 2.6, { reach: 9, power: .5, glow: false }); s.lamp(...f(24, 25.6), DECK, 2.6, { reach: 9, power: .5, glow: false });
+  s.floor([...box(.4, 35, 22.6, 28.6)], DECK).floor(box(-2.3, .5, 23.6, 27.4), DECK); s.solid(box(3, 34.4, 1.5, 22.6), 9); s.solid(box(1, 34.4, -1, 1.5), 7.7); s.lamp(...f(12, 25.6, DECK), 2.6, { reach: 9, power: .5, glow: false }); s.lamp(...f(24, 25.6, DECK), 2.6, { reach: 9, power: .5, glow: false });
   base(s); wave(s); house(s);
 }

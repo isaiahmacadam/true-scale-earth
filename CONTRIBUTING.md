@@ -171,37 +171,9 @@ Look for a scan before you settle for less. Canada publishes [free ones](https:/
 
 ## A report stands for a kind of fault
 
-When somebody reports a fault, it is an example. Find the cause, fix it where it starts, look for the same fault on the whole map, and add a check so that it can't come back. These checks came from players:
+When somebody reports a fault, it is an example. Find the cause, fix it where it starts, look for the same fault on the whole map, and add a check so that it can't come back.
 
-| What a player saw | The check that looks everywhere |
-|---|---|
-| Bridges and walkways ending in mid-air | `python pipeline/check_decks.py` |
-| A lookout floating above its tower | `node tools/check-floating.mjs` |
-| A port that sank under water | `python pipeline/check_land.py` |
-| Bridge lamps standing in the water below the bridge | `node tools/check-standing.mjs` |
-| Road lines that cross, lamps or parked cars in a lane, raised strips inside a crossing | `python pipeline/check_lanes.py` |
-| Dips and bumps that swallow the bike | `node tools/check-roads.mjs` and `node tools/check-ride.mjs` |
-| Holes and dead ends on the seawall | `python pipeline/check_quays.py` and `node tools/check-quays.mjs` |
-| A jump that gets stuck in a building | `node tools/check-jumps.mjs` |
-| Docks that carried nobody, floors that were not there | `node tools/check-standing.mjs` |
-| Trains, track or tunnel mouths on the wrong side of the ground | `node tools/check-rails.mjs` |
-| Rocks, trees or lamps that come up through a ramp, a dock or a bridge | `node tools/check-through.mjs` |
-| Surfaces that flicker | `node tools/check-flicker.mjs` finds the spots, `node tools/check-overlap.mjs` finds two things built in one place |
-| A missing wall | `node tools/check-walls.mjs` finds landmarks that one can look into. Openings that belong there are named with a reason in `cities/<city>/open-backs.json` |
-| An autopilot that rides into a wall | `node tools/check-autopilot.mjs` |
-| A view that made somebody queasy | `node --test tests/head.test.js` |
-| A camera or a vehicle that shakes | `node --test tests/calm.test.js` measures every movement faster than 3.5 times a second |
-| A helicopter that hangs on a wall or can't be set down | `node tools/check-hover.mjs` flies it into the city, round it, and down at 150 places |
-| Sidewalks that dip or bulge, benches on a slope, trees in the road, dark lines in the paving | `node tools/check-ground.mjs` looks at every 2 m of ground and at every object |
-| Edges with a drop and no railing, wall, stone or planting | `node tools/check-edges.mjs` looks at every square metre that somebody can stand on. Edges that are open in reality go into `cities/<city>/open-edges.json`, with the reason |
-| Places where the bike gets stuck, falls through or bounces | `node tools/check-roam.mjs` sends a robot cyclist down every street, path, ramp and dock, and off them |
-| Rain that falls through a roof or a glass hall | `node tools/check-rain.mjs` stands in covered and open places from `cities/<city>/covered.json` while it rains, and `node --test tests/shelter.test.js` |
-| Buttons on a phone that cover each other, or something only a keyboard can do | `node --test tests/touch.test.js`, and `node tools/check-touch.mjs`, which plays with a finger only |
-| A menu that stays open after a click beside it, or a click that closes it and also does something in the game | `node tools/check-menus.mjs`, which opens every menu with a mouse and with a finger |
-| A tablet or phone that is turned while playing: the picture upside down, cut off, or touches in the wrong place | `node --test tests/turned.test.js`, and `node tools/check-turn.mjs`, which turns the device every way, back and forth |
-| Something that a game controller cannot do, or a hint that names the wrong button | `node --test tests/pad.test.js`, and `node tools/check-pad.mjs`, which plays with a simulated controller only |
-| A place that is lit evenly and looks flat | `node tools/views.mjs <folder>` says `FLAT?`. What to do: [docs/LIGHT.md](docs/LIGHT.md) |
-| Something that looked right yesterday | `node tools/views.mjs <folder> <earlier folder>` photographs fixed viewpoints and names the ones that changed. Look at each of those |
+**[Faults we met, and how not to repeat them](docs/COMMON_FAULTS.md)** lists every kind so far: what it looks like, why it happens, what to do instead, and which check finds it. Read the part that fits your work before you start, and add a line when you find a new kind.
 
 ## Keep the view comfortable
 
@@ -220,7 +192,7 @@ A check only finds what somebody thought of. So every new area, and every place 
 3. Look at every sheet. Ask of each picture: does the ground bend or run into the water, does something float, sink, stick through or stop halfway, does it stand where people walk or face the wrong way, would someone who lives here believe it?
 4. Look again with `--hour 22` and with `--weather rain`.
 5. Run `node tools/check-ground.mjs` and `node tools/check-roam.mjs`. `SHOW=30` lists more places. To look at one of them, use `--at x,y,heading`.
-A fault that you see and no check finds needs a new check.
+A fault that you see and no check finds needs [a new check](docs/COMMON_FAULTS.md#you-found-a-kind-that-isnt-here).
 
 ## Make a better model
 

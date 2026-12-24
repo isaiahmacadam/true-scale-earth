@@ -29,7 +29,7 @@ function front(s) {
   for (const v of POSTS) { for (const u of [.25, -.05]) s.rod(p(u, v, G + .5), p(u, v, EAVE + .1), .06, steel, 8); s.prism(box(-.25, v - .22, .45, v + .22), G - .3, G + .55, foot, { solid: true }); s.rod(p(.25, v, UP - .15), p(3, v, UP - .15), .09, steel, 4); }
   // the band of slats: dark behind, nine boards in front
   const band = F([-.12, b], [-.12, a]), back = F([.02, a], [.02, b]); flat(s, band, 0, l, SLAT, EAVE + .1, behind, -.1); flat(s, back, 0, l, SLAT, EAVE + .1, behind); for (let i = 0; i < 8; i++) flat(s, band, 0, l, SLAT + .02 + i * .18, SLAT + .15 + i * .18, slat);
-  const c = p(2.4, a), d = p(2.4, b), e = p(.15, a), g = p(.15, b); s.walls.push(c[0], c[1], d[0], d[1], EAVE); s.rails.push(e[0], e[1], g[0], g[1], UP + 1.1, UP - .4); for (const t of [3, 8, 13, 18, 23]) s.lamp(...p(1.3, t), UP - .5, 3, { reach: 7, power: .6, glow: false });
+  const c = p(2.4, a), d = p(2.4, b), e = p(.15, a), g = p(.15, b); s.walls.push(c[0], c[1], d[0], d[1], EAVE); s.rails.push(e[0], e[1], g[0], g[1], UP + 1.1, UP - .4); for (const t of [3, 8, 13, 18, 23]) s.lamp(...p(1.3, t, UP - .5), 3, { reach: 7, power: .6, glow: false });
   // both ends of the terrace
   for (const [v, k] of [[a, 1], [b, -1]]) { const f = k > 0 ? F([.1, v], [3, v]) : F([3, v], [.1, v]); flat(s, f, 0, f.l, SLAT, EAVE + .1, slat); }
 }
@@ -54,10 +54,10 @@ function body(s) {
   // on the roof: what the scan sees between the kitchen's vents
   for (const [u, v, l, w, h] of [[13.5, 7.5, 2.4, 4, 1.5], [17.4, 6, 2.2, 1.6, 1.2], [14, 12.6, 1.6, 2.4, .9], [16.6, 1.8, 3, 1.2, 1.3], [7.2, 27.4, .9, .9, 1.4]]) s.box(...p(u, v, u < 8 ? 7.25 : 10.6), l, w, h, dull, Math.atan2(-N[0], N[1]));
   // washrooms: a strip of high windows and the doors to the beach
-  const w = F([.1, 37.4], [.1, 26.1]); flat(s, w, .7, 10.6, 5.9, 6.6, glass, .02); for (const t of [2.4, 8.4]) flat(s, w, t - .55, t + .55, G, 5.65, door, .02); s.lamp(...p(-.3, 31.5), 6.75, 3.3, { reach: 6, power: .5 });
+  const w = F([.1, 37.4], [.1, 26.1]); flat(s, w, .7, 10.6, 5.9, 6.6, glass, .02); for (const t of [2.4, 8.4]) flat(s, w, t - .55, t + .55, G, 5.65, door, .02); s.lamp(...p(-.3, 31.5, 6.75), 3.3, { reach: 6, power: .5 });
   const n = F([-2.7, 44.5], [-2.7, 37.5]); flat(s, n, 1, 6, G + .9, G + 2.9, glass, .02); flat(s, n, .8, 6.2, 7.6, 9.3, glass, .02); const n2 = F([3.6, 44.5], [-2.7, 44.5]); flat(s, n2, 1, 5.3, 7.6, 9.3, glass, .02); const n3 = F([-2.7, 37.5], [3.6, 37.5]); flat(s, n3, 1, 5.3, 7.7, 9.3, glass, .02);
   // towards the street and the lawn: windows above, a wide way in and a gate for deliveries
-  const e = F([20.2, -.6], [20.2, 17.8]), e2 = F([13.6, 26.1], [13.6, 37.5]); for (let i = 0; i < 4; i++) flat(s, e, 1.6 + i * 4.2, 4.2 + i * 4.2, 7.5, 9.4, glass, .02); flat(s, e, 2, 5.4, G, G + 2.9, door, .02); flat(s, e, 11.6, 14, G, G + 2.5, glass, .02); s.box(...p(21, 12.2, G + 2.75), 2.2, 3.4, .16, white, Math.atan2(-N[0], N[1])); for (const t of [2, 7]) flat(s, e2, t, t + 2.4, 5.7, 6.6, glass, .02); flat(s, e2, 5, 6, G, 5.6, door, .02); s.lamp(...p(20.9, 12.2), G + 2.6, 2.6, { reach: 6, power: .6 });
+  const e = F([20.2, -.6], [20.2, 17.8]), e2 = F([13.6, 26.1], [13.6, 37.5]); for (let i = 0; i < 4; i++) flat(s, e, 1.6 + i * 4.2, 4.2 + i * 4.2, 7.5, 9.4, glass, .02); flat(s, e, 2, 5.4, G, G + 2.9, door, .02); flat(s, e, 11.6, 14, G, G + 2.5, glass, .02); s.box(...p(21, 12.2, G + 2.75), 2.2, 3.4, .16, white, Math.atan2(-N[0], N[1])); for (const t of [2, 7]) flat(s, e2, t, t + 2.4, 5.7, 6.6, glass, .02); flat(s, e2, 5, 6, G, 5.6, door, .02); s.lamp(...p(20.9, 12.2, G + 2.6), 2.6, { reach: 6, power: .6 });
   const so = F([10.7, -5.8], [18, -5.8]); for (const t of [1, 4.2]) flat(s, so, t, t + 2.2, 7.5, 9.3, glass, .02); const no = F([20.2, 17.8], [10.8, 17.8]); for (const t of [1, 5]) flat(s, no, t, t + 2.4, 7.5, 9.3, glass, .02); const nu = F([10.8, 26.1], [.1, 26.1]); for (const t of [1.2, 5.6]) flat(s, nu, t, t + 3, 8.2, 9.9, glass, .02);
 }
 // long planters with three palms each, benches of yellow wood along both sides

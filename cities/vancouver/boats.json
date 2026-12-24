@@ -1,0 +1,11 @@
+{
+  "_help": "Where the motorboat that anyone can take out may lie. berths: [east, north, heading, name], a point on the edge of a dock in metres and the way the bow points, with the dock on the left; at least 9 m of open water beside it. One boat for all of them: it waits at the one that is nearest to the player. The docks are real, that a boat for everybody lies there is our own idea.",
+  "berths": [
+    [-321.5, -1547.9, 2.36, "David Lam Park"],
+    [232.4, -1405.6, 5.5, "Yaletown"],
+    [1139, -1347, 4.71, "Olympic Village"],
+    [-948.6, -1163.6, 5.5, "Hornby Street"],
+    [-1037, -1262.6, 3.14, "Granville Island"],
+    [-276.9, 818.8, 2.62, "Coal Harbour"]
+  ]
+}

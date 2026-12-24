@@ -23,15 +23,18 @@ export class Wake {
     const w = this.ripples; if (!w) return; w.knock(x, y, .9 + k, -1.2 - 5 * k); w.churn(x, y, 1.2 + 2 * k, .5 + .5 * k);
   }
   update(r, dt) {
-    const f = r.fl, wet = f && !f.up && !f.ground && !f.body && f.wet !== null, c = Math.cos(r.a), s = Math.sin(r.a), v = Math.abs(r.v), night = U.uNight.value, w = this.ripples; this.spray.material.color.copy(U.uHorizon.value).multiplyScalar(.9).addScalar(.10 * (1 - night));
+    const f = r.fl, wet = f && !f.up && !f.ground && !f.body && f.wet !== null, c = Math.cos(r.a), s = Math.sin(r.a), v = Math.abs(r.v), w = this.ripples;
     if (f && f.wet !== null) this.low = f.wet - .3;
     if (wet && w && dt > 0) {
       // The faster it goes, the less time the hull has to push the water, and the more it cuts it into foam. At speed the steps between two pictures are filled in.
       const gone = r.v * dt, n = clamp(Math.ceil(Math.abs(gone) / .7), 1, 5), rise = clamp((v - 7) / 9, 0, 1), deep = .08 + .3 * clamp(v / 7, 0, 1) - .14 * rise;
       for (const [p, o, half] of this.hulls) for (let i = 0; i < n; i++) for (const q of v < 1 ? [0] : [half * .7, -half * .2, -half * .8]) { const d = p + (v < 1 ? 0 : q) - gone * i / n, x = r.x + c * d + s * o, y = r.y + s * d - c * o; w.press(x, y, .75, deep, dt / n); if (v > 8 && q < 0) w.knock(x, y, .7, -.8 * Math.min(1, v / 14) / n); if (v > 2.5 && q < -half * .5) w.churn(x, y, .55, clamp((v - 2) / 12, .04, .55) / Math.sqrt(n)); }
     }
-    if (wet && v > 5) { this.due += dt * 150 * Math.min(1, (v - 4) / 9) * (v > 24 ? .7 : 1); while (this.due > 1) { this.due--; const [mid, o] = this.hulls[this.next % this.hulls.length], side = Math.random() < .5 ? 1 : -1, p = mid + 1.2 - Math.random() * 1.6 - clamp((v - 12) / 20, 0, 1) * 1.4, u = o + side * .42, out = side * (1.4 + Math.random() * 2.2) * Math.min(1.5, v / 12), on = v * (.55 + Math.random() * .3); this.drop(r.x + c * p + s * u, r.y + s * p - c * u, r.z + .1, c * on + s * out, s * on - c * out, (1.2 + Math.random() * 2.4) * Math.min(1.6, v / 11)); } } else this.due = 0;
-    let live = 0; for (let i = 0; i < this.age.length; i++) { if (this.age[i] > 1.8 || (this.age[i] > .2 && this.pos[i * 3 + 1] < this.low)) { this.age[i] = 9; this.pos[i * 3 + 1] = -1e4; continue; } live++; this.age[i] += dt; this.vel[i * 3 + 1] -= 9.81 * dt; const drag = 1 - Math.min(1, dt * 1.8); this.vel[i * 3] *= drag; this.vel[i * 3 + 2] *= drag; for (let q = 0; q < 3; q++) this.pos[i * 3 + q] += this.vel[i * 3 + q] * dt; }
+    if (wet && v > 5) { this.due += dt * 150 * Math.min(1, (v - 4) / 9) * (v > 24 ? .7 : 1); while (this.due > 1) { this.due--; const [mid, o] = this.hulls[this.next % this.hulls.length], side = Math.random() < .5 ? 1 : -1, p = mid + 1.2 - Math.random() * 1.6 - clamp((v - 12) / 20, 0, 1) * 1.4, u = o + side * .42, out = side * (1.4 + Math.random() * 2.2) * Math.min(1.5, v / 12), on = v * (.55 + Math.random() * .3); this.drop(r.x + c * p + s * u, r.y + s * p - c * u, r.z + .1, c * on + s * out, s * on - c * out, (1.2 + Math.random() * 2.4) * Math.min(1.6, v / 11)); } } else this.due = 0; this.fall(dt);
+  }
+  // the drops in the air
+  fall(dt) {
+    this.spray.material.color.copy(U.uHorizon.value).multiplyScalar(.9).addScalar(.10 * (1 - U.uNight.value)); let live = 0; for (let i = 0; i < this.age.length; i++) { if (this.age[i] > 1.8 || (this.age[i] > .2 && this.pos[i * 3 + 1] < this.low)) { this.age[i] = 9; this.pos[i * 3 + 1] = -1e4; continue; } live++; this.age[i] += dt; this.vel[i * 3 + 1] -= 9.81 * dt; const drag = 1 - Math.min(1, dt * 1.8); this.vel[i * 3] *= drag; this.vel[i * 3 + 2] *= drag; for (let q = 0; q < 3; q++) this.pos[i * 3 + q] += this.vel[i * 3 + q] * dt; }
     this.spray.visible = live > 0; if (live) this.spray.geometry.attributes.position.needsUpdate = true;
   }
 }

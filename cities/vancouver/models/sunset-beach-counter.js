@@ -46,7 +46,7 @@ function house(s) {
   for (const [a, b] of SERVE) { flat(s, front, a - .09, b + .09, G + .98, G + 2.12, trim, .03); flat(s, front, a, b, G + 1.07, G + 2.05, dark, .04); } const q = [front(.45, 0), front(SERVE[1][1] + .2, 0), front(SERVE[1][1] + .2, 0, .34), front(.45, 0, .34)].map((k) => k.slice(0, 2)); s.prism(q, G + 1, G + 1.06, steel);
   // chimneys and the kitchen's fan on the roof
   for (const [u, v, k] of [[5.2, 12.6, .11], [5.4, 11.7, .09]]) { const g = p(u, v, 7.2); s.rod(g, [g[0], g[1], 8.35], k, steel, 8).rod([g[0], g[1], 8.35], [g[0], g[1], 8.5], k * 1.7, steel, 8); } s.box(...p(5.9, 9.8, 7.3), .95, .95, .85, steel, TURN); const k = p(5.9, 9.8, 8.15); s.rod(k, [k[0], k[1], 8.5], .42, steel, 12).rod([k[0], k[1], 8.5], [k[0], k[1], 8.62], .52, steel, 12);
-  s.lamp(...p(1.2, 10.6), G + 2.2, 2.2, { reach: 7, power: .7 }); s.lamp(...p(6.2, 25.9), G + 2.1, 2.1, { reach: 6, power: .6 }); return { front, left, path, wc };
+  s.lamp(...p(1.2, 10.6, G + 2.2), 2.2, { reach: 7, power: .7 }); s.lamp(...p(6.2, 25.9, G + 2.1), 2.1, { reach: 6, power: .6 }); return { front, left, path, wc };
 }
 const SERVE = [[.6, 2.35], [2.6, 4.35]];      // the two serving windows, from the left end of the middle part
 

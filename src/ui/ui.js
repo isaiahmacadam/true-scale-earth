@@ -19,6 +19,7 @@ const way = {
   seaplane: '<path d="M3 12.500h26M5.500 17.500c6 2.500 14 2.500 20-.5l3-5M9 12.500l3 6M23 12.500l-3 6M6 25.500h17c2 0 3.500-1 4-2.500M11 20v5.500M20 20v5.500M5.500 17.500 3.500 9"/>',
   helicopter: '<path d="M3 6.500h24M15 6.500v4.500M8.500 17.500c0-4 3-6.500 6.500-6.500h2.500l3.500 4.500 8 .5v2.500l-8 1-2 2.500H12c-2.200 0-3.500-1.500-3.500-4zM27.500 12.500l2.500 8M8 25.500h12.500M12 22v3.500M17.500 22v3.500"/>',
   gull: '<path d="M2.500 15c4-6 10-5.500 13.500 1 3.500-6.500 9.500-7 13.500-1M13.500 18.500c1.500 2 3.500 2 5 0"/>',
+  motorboat: '<path d="M2.500 17.500 5 24h17.500c3.500-1 6-3.500 7-7.500zM11 17l2.500-5.500h5L21 16.800M7.500 17v-3.500h-3M2 28.500c2.500-1.500 4.500-1.500 7 0s4.500 1.500 7 0 4.500-1.500 7 0 4.500 1.500 7 0"/>',
   scooter: '<circle cx="7" cy="25" r="2.800"/><circle cx="25" cy="25" r="2.800"/><path d="M9.800 25h10.700c0-3 1.500-4.500 3.500-5L21.500 6H17"/>',
 };
 
@@ -68,7 +69,7 @@ export class UI {
   // the row beside the vehicle button: how to get around, and what this vehicle can do
   row() {
     const r = this.q('.more'), g = this.garage; if (!g || !r.classList.contains('open')) return; const flying = this.root.classList.contains('flying'), b = (attr, art, text, on) => `<button ${attr} class="${on ? 'on' : ''}${/light/.test(attr) ? ' night' : ''}">${art}<span>${esc(text)}</span></button>`, art = (k) => `<svg viewBox="0 0 32 32">${way[k] || way.walk}</svg>`;
-    r.innerHTML = g.fitting().map((k) => b(`data-k="${k}"`, art(k), g.label(k), k === g.now)).join('') + (flying ? b('data-b="view"', '', 'View') : b('data-b="mode"', '', this.lm || '') + b('data-b="bell"', '', 'Bell') + b('data-b="light"', '', 'Light'));
+    r.innerHTML = g.fitting().map((k) => b(`data-k="${k}"`, art(k), g.label(k), k === g.now)).join('') + (flying ? b('data-b="view"', '', 'View') : b('data-b="mode"', '', this.lm || '') + (g.now === 'motorboat' ? b('data-b="view"', '', 'View') : b('data-b="bell"', '', 'Bell')) + b('data-b="light"', '', 'Light'));
     r.querySelectorAll('[data-k]').forEach((e) => e.onclick = () => { this.shutAll(); if (e.dataset.k !== g.now) this.on.go(e.dataset.k); }); r.querySelectorAll('[data-b]').forEach((e) => e.onclick = () => { this.on[e.dataset.b](); this.row(); });
   }
   // the controls step back after a while without a finger on the screen
@@ -116,7 +117,7 @@ export class UI {
   mode(t, boost) { if (t === this.lm) return; this.lm = t; this.root.querySelectorAll('[data-a=mode]').forEach((b) => { b.textContent = t; b.classList.toggle('on', !!boost); }); }
   // a short row of the ways to get around, with the current one lit
   ways(garage, quiet) {
-    this.garage = garage; const now = garage.now, row = this.q('.ways'), draw = (k) => `<svg viewBox="0 0 32 32">${way[k] || way.walk}</svg>`; this.root.querySelectorAll('[data-a=go]').forEach((b) => { b.innerHTML = `${draw(now)}<span>${garage.label(now)}</span>`; }); this.q('.kind').innerHTML = draw(now); this.root.classList.toggle('afoot', now === 'walk'); const heli = now === 'helicopter'; this.root.classList.toggle('heli', heli); this.q('.touch [data-a=jump]').textContent = heli ? 'Bold' : now === 'gull' ? 'Flap' : 'Jump'; this.row();
+    this.garage = garage; const now = garage.now, row = this.q('.ways'), draw = (k) => `<svg viewBox="0 0 32 32">${way[k] || way.walk}</svg>`; this.root.querySelectorAll('[data-a=go]').forEach((b) => { b.innerHTML = `${draw(now)}<span>${garage.label(now)}</span>`; }); this.q('.kind').innerHTML = draw(now); this.root.classList.toggle('afoot', now === 'walk'); const heli = now === 'helicopter'; this.root.classList.toggle('heli', heli); this.root.classList.toggle('afloat', now === 'motorboat'); this.q('.touch [data-a=jump]').textContent = heli ? 'Bold' : now === 'gull' ? 'Flap' : 'Jump'; this.row();
     if (quiet) return; row.innerHTML = garage.fitting().map((k) => `<span class="${k === now ? 'on' : ''}">${draw(k)}${garage.label(k)}</span>`).join(''); row.classList.remove('off'); clearTimeout(this.wt); this.wt = setTimeout(() => row.classList.add('off'), 1800);
   }
   stick(s) { const e = this.q('.stick'); e.hidden = !s; this.q('.pad').classList.toggle('off', !!s); if (s) { e.dataset.gait = s.gait || ''; e.classList.toggle('rim', s.far > 1.28); e.style.left = s.x + 'px'; e.style.top = s.y + 'px'; const k = 36 / Math.max(1, Math.hypot(s.dx, s.dy)); e.lastElementChild.style.transform = `translate(${s.dx * k}px,${s.dy * k}px)`; } }

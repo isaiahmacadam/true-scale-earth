@@ -24,7 +24,7 @@ test('what a shot asks for exists, and an upright picture has a path of its own 
     const read = (f) => { const u = new URL(`../cities/${city}/${f}`, import.meta.url); return existsSync(u) ? JSON.parse(readFileSync(u)) : null; }, sites = read('special.json')?.sites || {};
     for (const s of read('shots.json')?.shots || []) for (const o of [s, ...(s.tall ? [{ ...s, ...s.tall }] : [])]) {
       if (o.path) for (const v of new Shot(o).view(o.seconds / 2).at) assert.ok(Number.isFinite(v), o.name); else assert.ok(o.ride, `${o.name}: needs a path or a ride`);
-      if (o.ride) assert.ok(['walk', 'bike', 'scooter', 'seaplane', 'helicopter'].includes(o.ride), o.name); if (o.call) assert.ok(o.call === 'orcas' || sites[o.call], `${o.name}: nothing called ${o.call}`);
+      if (o.ride) assert.ok(['walk', 'bike', 'scooter', 'seaplane', 'helicopter', 'motorboat'].includes(o.ride), o.name); if (o.call) assert.ok(o.call === 'orcas' || sites[o.call], `${o.name}: nothing called ${o.call}`);
       if (o.follow) assert.ok(['ride', 'orcas', 'gull', 'boat'].includes(o.follow), o.name); if (o.beside || o.gaze || o.go) assert.ok(o.follow, `${o.name}: beside what?`);
       for (const [a, b] of [o.gaze, o.go].filter(Boolean)) assert.ok(a < b && b < o.seconds, o.name);
     }

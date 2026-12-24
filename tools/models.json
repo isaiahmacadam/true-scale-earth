@@ -67,6 +67,19 @@
     "near": 12,
     "far": 36
   },
+  "motorboat": {
+    "name": "Motorboat",
+    "files": [
+      "src/world/motorboat.js",
+      "src/world/skipper.js",
+      "src/play/motorboat.js"
+    ],
+    "must": "Size: \"rideable\" in tools/classes.json. Forward is +x and the origin floats on the waterline. Wheel, throttle lever and engine turn, both hands reach them, and the helm is seen from inside. No water shows through the floor. Its name is invented.",
+    "most": { "near": 76000, "far": 2000 },
+    "near": 7,
+    "far": 26,
+    "place": "water"
+  },
   "rides": {
     "name": "Bike and scooter",
     "files": [

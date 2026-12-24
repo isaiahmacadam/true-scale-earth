@@ -7,7 +7,7 @@
 - After: nothing
 - Files: `packs/vancouver/commercial-drive/models/station.js`, `packs/vancouver/commercial-drive/models/grandview-cut.js`, `packs/vancouver/commercial-drive/looks/station.json`, `packs/vancouver/commercial-drive/facts/station.md`
 
-The most complicated place in the pack, so read [Mistakes we made](../../../../docs/BUILD_A_CITY.md#mistakes-we-made-so-that-you-dont-have-to) first. Two train lines cross at different heights, above a railway cutting with streets on bridges. `pipeline/raised.py` already draws tracks and bridges from the map and the scan. Look at what is there before you model anything: on 2026-12-23 the viewpoint "station-and-cut" showed the raised track with jagged, wrong pieces near the station. Find out why first. If the cause is in the pipeline, report it with the form "Something is broken", because it would come back elsewhere.
+The most complicated place in the pack, so read [Faults we met](../../../../docs/COMMON_FAULTS.md#land-streets-and-bridges) first. Two train lines cross at different heights, above a railway cutting with streets on bridges. `pipeline/05_ground.py` already draws bridges and `pipeline/12_rail.py` the tracks, from the map and the scan. Look at what is there before you model anything: on 2026-12-23 the viewpoint "station-and-cut" showed the raised track with jagged, wrong pieces near the station. Find out why first. If the cause is in the pipeline, report it with the form "Something is broken", because it would come back elsewhere.
 
 No operator logos or real signs. The station keeps its real name.
 

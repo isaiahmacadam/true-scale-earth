@@ -15,6 +15,7 @@ export class Chase {
   // are we in the seat right now? When the plane is thrown about, the view steps outside and comes back once it is calm again
   get seated() { return this.first && !this.out; }
   update(C, head, r, dt, base) {
+    if (r.spec.eyes) return r.spec.eyes(this, C, head, r, dt, base);      // a boat brings its own
     const k = (s) => 1 - Math.exp(-dt / s), f = r.fl, lively = head.motion !== 'off', yaw = clamp(head.yaw + head.side, -Math.PI / 3, Math.PI / 3), tip = clamp(head.pitch + head.tip, -1.15, 1.2);
     // a landing or a knock is one soft dip of the camera and no more. On the ground and on the water it lets the plane move over the bumps and the waves, and follows them a moment later
     if (r.landed) { if (lively) this.heave.knock(-Math.min(1.1, r.landed * .4)); r.landed = 0; } this.heave.step(dt); const jump = this.z === null || Math.abs(r.z - this.z) > 1 ? 0 : r.z - this.z; this.z = r.z; if (f && !f.up && !f.body) this.late = clamp(this.late - jump, -.5, .5); this.late *= 1 - k(.3); const eye = r.z + this.heave.up + this.late;

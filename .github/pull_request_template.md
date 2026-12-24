@@ -19,7 +19,7 @@
 - [ ] `npm test` passes
 - [ ] `npm run build` and `npm run check -- --as-on-main` pass
 - [ ] `npm run speed` passes, if it changes what is drawn
-- [ ] I looked at it in the game, at eye level
+- [ ] I looked at it in the game, at eye level, above all where it meets what was there before ([faults we met](https://github.com/isaiahmacadam/true-scale-earth/blob/main/docs/COMMON_FAULTS.md))
 
 **Rules**, for the people and agents who review it (docs/REVIEWS.md)
 

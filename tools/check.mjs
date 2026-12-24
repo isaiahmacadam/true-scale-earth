@@ -17,6 +17,7 @@ import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
 import { commitsOf, privateCommits, privateIn, textOf } from './private.mjs';
+import { limitsOf } from './limits.mjs';
 import { knownFaults, noWorse } from './known-faults.mjs';
 import { incomplete, readExceptions } from './exceptions.mjs';
 import { readAll, regions, wrongPacks, wrongRegions, wrongTasks } from './tasks.mjs';
@@ -60,6 +61,7 @@ report(!models.length, models.length ? `sizes: ${models.map(say).join('; ')}` : 
 // 4. every city: who made it and how sure we are, sources, size and roads
 const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), places = json('public/places.json');
 for (const city of cities) {
+  const LIMIT = limitsOf(city);
   const dir = `cities/${city}`, data = `public/data/${city}`, conf = json(`${dir}/city.json`), missing = [];
   const sources = existsSync(`${dir}/sources.json`) ? json(`${dir}/sources.json`) : [];
   if (!sources.length) missing.push('sources.json is missing or empty');

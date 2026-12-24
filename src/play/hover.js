@@ -153,4 +153,11 @@ export function climbOut(r) {
   } return false;
 }
 
-Object.assign(VEHICLES.helicopter, { move: hover, put: settle, fits: beside, board: climbIn, leave: climbOut, again, free });
+// What the player reads, as [keys, thumbs, controller]
+const CARD = [
+  [[['W', 'S'], 'up and down, let go to hover'], [['↑', '↓'], 'fly ahead and back'], [['A', 'D'], 'turn'], [['Q', 'E'], 'bank and slide, steepest with A or D'], [['←', '→'], 'look around'], [['Shift'], 'much faster'], [['Space'], 'bolder turns and stops'], [['C'], 'change the view'], [['V'], 'get out, once it stands']],
+  [[['Left thumb'], 'fly ahead and back, turn'], [['Lever'], 'up and down, or hover'], [['Boost'], 'much faster'], [['Bold'], 'bolder turns and stops']],
+  [[['RT', 'LT'], 'up and down, let go to hover'], [['Left stick'], 'fly ahead and back, turn'], [['LB', 'Left stick'], 'bank and slide'], [['Right stick'], 'look around'], [['RB'], 'much faster'], [['A'], 'bolder turns and stops'], [['press right stick'], 'change the view'], [['Y'], 'get out, once it stands']]];
+Object.assign(VEHICLES.helicopter, { move: hover, put: settle, fits: beside, board: climbIn, leave: climbOut, again, free, card: CARD,
+  hello: ['Hold W to lift off. Let go of everything, and it hovers.', 'Push the lever up to lift off', 'Hold RT to lift off. Let go of everything, and it hovers.'],
+  stay: (r, by) => (r.fl.up ? `Set it down first: ${by('hold S', 'pull the lever down', 'hold LT')}, on any flat spot` : r.fl.wet === null ? 'No room to step out here' : 'Come closer to a dock or the shore to get out') });

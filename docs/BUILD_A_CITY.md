@@ -31,14 +31,7 @@ This is how Vancouver is built and how every new city starts. Each stage has a c
 
 ## Mistakes we made, so that you don't have to
 
-- **Ground that bends into the water.** At quays, the scan sees the water beside the edge. Look at every shoreline from the side. `check_land.py` finds land below the water.
-- **Buildings mapped twice.** Two sources can both have the same building, a little apart. The walls then flicker. `check-overlap.mjs` and `check-flicker.mjs` find them.
-- **Noise read as roofs and trees.** Cranes, masts, cables, birds and boats are in the scan too. Something very tall, thin or alone is probably not a building.
-- **Raised tracks measured on roofs beside them.** A bridge or track needs one smooth line through its own points only. `check_decks.py` looks at each one.
-- **Lamps under bridges.** A map shows a lamp as a dot, without saying on which level it stands. `check-standing.mjs` finds the ones in the water.
-- **Ramps that turn into rock.** The laser scan also sees gangways and decks, and what stands beside the seawall counts as shore. `tools/built.mjs` therefore writes down every surface of the models that people walk on, `pipeline/overhead.py` keeps rock, trees and lamps clear of them and of bridges, and `check-through.mjs` looks for what still comes up through one.
-- **A tower that is newer than the scan** looks like a mistake. Find its real height, and write it down as an exception with the source.
-- **A loud guess.** A guessed brick front among glass towers catches the eye at once. Guesses stay plain and fit their neighbours.
+They are on a page of their own: [Faults we met, and how not to repeat them](COMMON_FAULTS.md). It says what each one looks like, why it happens, what to do instead and which check finds it. Read "Land, streets and bridges" before you run the first step. **Your city starts clean:** its limits for faults are Vancouver's, made smaller to fit its size, and none of the worst kinds are allowed.
 
 ## What a pack is
 

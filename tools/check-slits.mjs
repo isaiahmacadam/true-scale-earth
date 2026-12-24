@@ -3,7 +3,7 @@
 // between them into the building or right through it. They come about where a wall that is set back meets one that is not.
 // What is left of them, below the ground or open on purpose, is counted for each model in cities/<city>/open-backs.json.
 // usage: node tools/check-slits.mjs [city] [model...]
-import * as THREE from 'three'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
+import * as THREE from 'three'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js';
 
 const NARROW = .08, WIDE = .3, TALL = 1.2, CELL = 2, TOUCH = .02;        // metres: width of a slit, least height, search grid, how close a surface has to be to close an edge
@@ -38,7 +38,7 @@ export function slits(site) {
 
 export async function checkSlits(city = 'vancouver', only = []) {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
-  const terrain = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), may = JSON.parse(readFileSync(new URL(`cities/${city}/open-backs.json`, root)))._slits || {}, out = [];
+  const terrain = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), open = new URL(`cities/${city}/open-backs.json`, root), may = existsSync(open) ? JSON.parse(readFileSync(open))._slits || {} : {}, out = [];
   for (const name of man.models || []) { if (only.length && !only.includes(name)) continue; const site = new Site(terrain); (await import(new URL(`cities/${city}/models/${name}.js`, root).href)).build(site); out.push({ name, spots: slits(whole(site)), may: may[name] || 0 }); }
   return out;
 }

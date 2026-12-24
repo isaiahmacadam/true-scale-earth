@@ -8,6 +8,8 @@
     "helicopter": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost", ".touch [data-a=jump]"],
     "gull": [".menu", ".mini button", ".touch .kind", ".noise", ".touch .boost", ".touch [data-a=jump]"],
     "gull on the ground": [".menu", ".mini button", ".touch .kind", ".touch .boost", ".touch [data-a=jump]"],
+    "boat": [".menu", ".mini button", ".touch .kind", ".noise", ".touch .boost"],
+    "boat vehicles": [".more [data-k=walk]", ".more [data-b=mode]", ".more [data-b=view]"],
     "bench": [".menu", ".mini button", ".touch .kind", ".noise", ".offer"],
     "sitting": [],
     "menu": ["[data-p=map]", "[data-p=sky]", "[data-p=set]", "[data-p=info]", "[data-p=rest]", "[data-p=pause]", "[data-p=sound]", ".home"],

@@ -10,7 +10,7 @@ import { STYLE } from '../src/city/styles.js';
 import { CAR_KINDS, carModels } from '../src/world/cars.js';
 import { readBoats } from '../src/world/fleet.js';
 import { propModels } from '../src/world/props.js';
-import { VEHICLES } from '../src/play/vehicles.js';
+import { VEHICLES } from '../src/play/vehicles.js'; import '../src/play/boating.js';
 import { covers, readExceptions } from './exceptions.mjs';
 
 export const CLASSES = JSON.parse(readFileSync(new URL('classes.json', import.meta.url)));

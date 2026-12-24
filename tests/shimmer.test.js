@@ -16,6 +16,7 @@ const none = (name, o) => { const l = list(o); assert.equal(l.length, 0, `${name
 
 test('the seaplane', () => { for (const inside of [false, true]) for (const flap of [0, .3]) { const s = new Seaplane(new THREE.Scene()); s.detail(true, true); s.view(inside); for (const o of [...s.flaps, ...s.ailerons, s.elevator]) o.rotation.z = flap; s.rudder.rotation.y = flap; none(`inside ${inside}, flaps ${flap}`, s.g); } });
 test('the helicopter', () => { for (const inside of [false, true]) { const s = new Helicopter(new THREE.Scene()); s.detail(true, true); s.view(inside); none(`inside ${inside}`, s.g); } none('from afar', still(helicopter())); });
+test('the motorboat', async () => { const { Motorboat } = await import('../src/play/motorboat.js'), { plain } = await import('../src/world/motorboat.js'); for (const seat of [false, true]) { const s = new Motorboat(new THREE.Scene()); s.detail(true, true); s.view(seat); await s.man(); s.crew.visible = true; for (const l of s.limbs) l.top.visible = l.low.visible = l.hand.visible = false; none(`at the helm ${seat}`, s.g); } none('from afar', still(plain())); });
 test('the bike and the scooter', () => { for (const C of [Bike, Scooter]) none(C.name, new C(new THREE.Scene()).g); });
 test('boats and moored planes', () => { for (const [make] of BOATS) none(make.name, still(make())); none('floatplane', still(floatplane())); });
 test('cars, vans and buses', () => { carModels().forEach((l, i) => l.forEach((g, k) => none(`${CAR_KINDS[i]} ${k}`, still(g)))); });

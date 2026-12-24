@@ -12,6 +12,9 @@ export class Garage {
   // rides: a model with pose(rider, dt) and display(...) for each entry of the vehicle list
   constructor(rides, rider, kind) { this.rides = rides; this.rider = rider; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => rides[k])]; this.last = this.land = this.list.includes(kind) && kind !== 'walk' && !VEHICLES[kind].fits ? kind : this.list[1]; this.show(this.last); rider.spec = VEHICLES[this.last]; }
 
+  // one that comes later
+  join(kind, ride) { this.rides[kind] = ride; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => this.rides[k])]; }
+
   get now() { return this.rider.walk ? 'walk' : this.last; }
   get ride() { return this.rides[this.last]; }
   label(k) { return k === 'walk' ? 'Walk' : VEHICLES[k].label; }

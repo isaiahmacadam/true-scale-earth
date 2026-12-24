@@ -27,7 +27,7 @@ function lineup(kind, at, far, t) {
     g.crowd.dogs.draw([]); g.crowd.figures.draw(P.list, far ? 500 : 1400);
   } else if (kind === 'cars') pools(g.scatter.cars.flat(), () => row(g.scatter.cars.length, 3.4).forEach(([x, y], i) => g.scatter.cars[i][+far].put(x, y, z(x, y), side, 1, 1, 1, tones[i % 6])));
   else if (kind === 'boats') { const list = far ? g.fleet.mid : g.fleet.near; pools(g.fleet.all, () => { let s = -34; list.forEach((p, i) => { p.g.computeBoundingBox(); const w = 2.5 + (p.g.boundingBox.max.x - p.g.boundingBox.min.x) * .5; s += w / 2; p.put(at.x - Math.sin(face) * s, at.y + Math.cos(face) * s, at.z, side, 1, 1, 1, tones[i % 6]); s += w / 2; }); }); }
-  else if (kind === 'seaplane') solo([g.garage.rides.seaplane], 0, 0); else if (kind === 'helicopter') solo([g.garage.rides.helicopter], 0, 0); else if (kind === 'rides') solo([g.garage.rides.bike, g.garage.rides.scooter], 1.6, 0);
+  else if (kind === 'seaplane') solo([g.garage.rides.seaplane], 0, 0); else if (kind === 'helicopter') solo([g.garage.rides.helicopter], 0, 0); else if (kind === 'motorboat') solo([g.garage.rides.motorboat], 0, 0); else if (kind === 'rides') solo([g.garage.rides.bike, g.garage.rides.scooter], 1.6, 0);
   else if (kind === 'dogs') pools([g.crowd.dogs.pool, g.crowd.dogs.lead], () => row(5, .9).forEach(([x, y], i) => { const s = [.7, .85, 1, 1.1, .6][i]; g.crowd.dogs.pool.put(x, y, z(x, y), side, s, s, s * .95, [.3 - i * .06, .2 - i * .04, .1, i === 1 ? .25 : (t + i * .2) % 1]); }));
   else if (kind === 'animals') { const S = g.sealife, o = far ? 1 : 0; for (const d of S.divers) d.begin(); const r = row(6, 1.5); S.seal?.put(...r[0], at.z, side, 1, [.1, 0, 0, o], 0, true); [0, 2, 6].forEach((sp, i) => S.fowl?.put(...r[i + 1], at.z, side, 1, [sp, .3, 0, 0], 0, true)); S.heron?.put(...r[4], at.z, side, 1, [.6, 0, 0, -1], 0, true); S.orca?.put(at.x - Math.cos(face) * 9, at.y - Math.sin(face) * 9, at.z, side + .8, 1, [0, 0, 1, 0], 0, false); for (const d of S.divers) d.end(); }
   else if (kind === 'furniture') { const P = g.scatter.pools, names = ['bench', 'hydrant', 'waste', 'rack', 'shelter', 'planter', 'signal', 'lampLow', 'lantern', 'post'].filter((n) => P[n]); pools(Object.values(P), () => row(names.length, 1.7).forEach(([x, y], i) => P[names[i]].put(far ? 60 : 5, x, y, z(x, y), side))); }
@@ -39,7 +39,7 @@ function emptied(kind) {
 async function settle(spot, quality) {
   const g = globalThis.game, rest = () => new Promise((r) => setTimeout(r, 40)), [x, y] = spot; await g.loaded; g.begin(); for (let i = 0; i < 500 && !(g.crowd?.figures.near && g.sealife && g.porches && g.parks); i++) { g.step(.02); await rest(); } await g.crowd.figures.ready; g.set('quality', quality); g.rider.place(x + 60, y, [x, y]);
   for (let i = 0; i < 900 && (g.city.update(x, y), g.city.ready(x, y, 300) < 1); i++) await rest(); for (let i = 0; i < 300 && !g.crowd.people.walks.length; i++) { g.step(.05); await rest(); }
-  await g.fields?.(); await g.plants?.();
+  await g.fields?.(); await g.plants?.(); await g.boat;
 }
 function look({ cam, hour }) {
   const g = globalThis.game, c = g.camera, [x, y, h, tx, ty, th] = cam; g.set('hour', hour); g.set('day', 165); g.sky.day = 165; g.set('weather', 'clear'); Object.assign(g.sky, { hour, rain: 0, cloud: .3 }); g.sky.update(0, true); g.step(.001);

@@ -5,6 +5,7 @@ import { WAKES, wakes } from './swell.js';
 // Boats that leave a wake: whoever moves them hands them over once and keeps x, y, a (heading) and v (m/s, less than 0 backwards) up to
 // date. top: how fast they go when under way, wide: of the hull at the waterline, m. The water draws the wakes of those nearest to the viewer.
 const FADE = 200, REACH = 1800, boats = [], clamp = (v, a, b) => Math.min(b, Math.max(a, v)), turned = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+export const moving = boats;
 export const trail = (list, top, wide) => { for (const b of list) boats.push({ b, top, wide, a: null, bend: 0, much: 0, far: 0 }); wakes.lay = lay; };
 // The length of the waves belongs to `top`, so a wake fades where a boat slows down and doesn't shrink. bend: how the way behind it curves, 1/m
 export function lay(out, x, y, dt) {

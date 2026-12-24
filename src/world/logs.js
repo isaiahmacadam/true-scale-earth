@@ -20,7 +20,7 @@ export function logModels() {
   for (const [name, l, r, s] of [['logShort', 3.2, .37, 1], ['log', 4.8, .35, 4], ['logLong', 6.6, .33, 7]]) {
     const k = new Kit(), n = 7, bow = (rnd(s) - .5) * .16, rows = Array.from({ length: n }, (_, j) => { const t = j / (n - 1), z = (t - .5) * l, q = r * (1.1 - t * .2) * (.95 + rnd(s * 7 + j) * .1), x = Math.sin(t * Math.PI) * bow, y = r * LOG_AXIS + (rnd(s + j * 3) - .5) * .03;
       return Array.from({ length: 12 }, (_, i) => { const a = i / 12 * Math.PI * 2, d = q * (.94 + rnd(s * 31 + i) * .1 + (rnd(s * 13 + i * 7 + j * 29) - .5) * .09); return [x + Math.cos(a) * d, y + Math.sin(a) * d, z + (j % (n - 1) ? 0 : (rnd(s + i * 5 + j) - .5) * .05)]; }); });
-    k.loft(rows, bark, { closed: true }); for (const e of [rows[0], rows[n - 1]]) k.loft([e, e.map(([, , z]) => [e.reduce((v, p) => v + p[0], 0) / 12, r * LOG_AXIS, z])], cut, { closed: true, flat: true }); g[name] = k.build();
+    k.loft(rows, bark, { closed: true }); for (const [e, far] of [[rows[0], false], [rows[n - 1], true]]) { const ring = [e, e.map(([, , z]) => [e.reduce((v, p) => v + p[0], 0) / 12, r * LOG_AXIS, z])]; k.loft(far ? ring : ring.reverse(), cut, { closed: true, flat: true, keep: true }); } g[name] = k.build();
   }
   return g;
 }

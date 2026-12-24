@@ -83,6 +83,7 @@ Movements are stored in `gait.js` as a table of 32 moments for each bone. A capt
 
 - **Yours:** how a movement looks. The poses for walking, running and standing, each a function `pose(t)`, and `far`, the metres in one whole step.
 - **Not yours:** where the feet go in the world. Stepping aside, stopping, starting and turning on the spot are being built right now in a file of their own, `src/life/footwork.js`. It takes any pose, holds the foot that is on the ground, and adds the steps that are missing. So please don't build such movements. Did you already? Leave them out of the table, and say so in your pull request.
+- **People also step sideways.** Look at every skirt, coat and pair of trousers in such a step: today's skirt shows a sharp corner at the knee.
 - **What it relies on:** while a foot is on the ground it moves straight back, by exactly the distance walked. A new body reads its pose the way today's does, through `bone_()` and `iMove` in `figures.js`.
 
 ## What there is

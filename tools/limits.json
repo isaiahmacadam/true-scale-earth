@@ -22,6 +22,7 @@
   "looksWithoutPhotos": 22,
   "ground": { "gap": 2906, "crack": 122, "steep": 751, "bend": 812, "bank": 192, "dive": 61, "poke": 4, "tilted": 110, "doubled": 94, "housed": 192, "roadway": 623, "inpath": 1489, "boughs": 274, "turned": 197, "afloat": 1 },
   "openEdges": { "high": 2000, "low": 900 },
+  "doors": { "below": 43, "above": 60, "nothing": 14 },
   "roam": { "trapped": 0, "through": 29, "blocked": 253, "water": 17, "drop": 8, "step": 71 },
   "sound": { "clipKB": 60, "clipsKB": 1000, "musicKB": 2000, "musicsKB": 4000 },
   "libraries": ["@fontsource-variable/figtree", "@fontsource/barlow-condensed", "three", "vite"],

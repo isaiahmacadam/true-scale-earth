@@ -31,9 +31,9 @@ function base() {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.chdir(new URL('..', import.meta.url).pathname); const command = process.argv.slice(2), here = await run(command), known = knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code;
+  process.chdir(new URL('..', import.meta.url).pathname); const command = process.argv.slice(2), here = await run(command), known = knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code || +(wrong.length > 0);
   if (here.broke) { console.log('\nThe check itself broke off, so nobody knows what else is wrong. The message is above.'); process.exitCode = 1; }
-  else if (here.code && wrong.length) {
+  else if (wrong.length) {
     const sha = base(); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
     else {
       const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on main, to see which of them are new\n`);

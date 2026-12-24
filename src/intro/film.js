@@ -11,7 +11,7 @@
 //   drops: true                 a few water drops on the lens in blown rain and beside splashes, as a player has them (lens.js)
 //   shutter, samples            its own shutter and number of moments          reach: metres that must be loaded, 1500 if left out
 //   lean: 0 to 1                how far the camera leans into its bends, as a bird does
-//   ride: "walk", "bike", "scooter", "seaplane" or "helicopter" instead of a path: a real ride with the game's own physics and camera, with
+//   ride: "walk", "bike", "scooter", "seaplane", "helicopter" or "motorboat" instead of a path: a real ride with the game's own physics and camera, with
 //   from: { x, y, z, a, v }, line: [[x, y], ...] to follow at speed (m/s), keys: [[0, { "go": 1 }], ...] held from each second on
 //   call: "orcas", or a site in special.json for its fireworks: they begin while the shot is made ready, `before` seconds ahead of it, and last `show` seconds (240)
 //   follow: "ride", "orcas", "gull" or "boat"   the camera on its path turns with it, and with
@@ -81,13 +81,13 @@ export function film(g) {
   return {
     // gets a shot ready: the place, the light, the weather, and some seconds for traffic and people to spread out
     async open(shot) {
-      s = shot; t = 0; aim = 0; prey = null; going = false; path = s.path ? new Shot(s) : null; document.body.classList.add('is-film'); await Promise.all([g.loaded, lettering()]); r.update = own.rider; g.head.update = own.head; g.input.read = own.read; g.garage.quit(); g.moments.show?.stop();
+      s = shot; t = 0; aim = 0; prey = null; going = false; path = s.path ? new Shot(s) : null; document.body.classList.add('is-film'); await Promise.all([g.loaded, lettering(), s.ride === 'motorboat' && Promise.resolve(g.boat).then((b) => b.man())]); r.update = own.rider; g.head.update = own.head; g.input.read = own.read; g.garage.quit(); g.moments.show?.stop();
       for (let i = 0; i < 3000 && !g.crowd; i++) { g.step(.02); await wait(20); } g.begin(); Object.assign(g.state, { weather: s.weather || 'clear', traffic: s.traffic || 'light', people: s.people || 'light', lamp: !!s.ride && s.ride !== 'walk', words: false, auto: false, cycle: false, drops: !!s.drops, mode: 45 }); g.head.motion = 'gentle';
       const folk = g.crowd.people; folk.clear(); folk.fresh = true; folk.seed = s.seed || 7; Object.assign(g.gulls.flock, { list: [], at: [1e9, 0], time: 0, seed: s.seed || 11 });        // the same people and gulls whatever was filmed before
       if (!s.ride) { r.walk = true; r.update = () => {}; g.head.update = camera; g.garage.show(null); camera(); }
       else {
         const f = { v: 0, ...s.from }, foot = s.ride === 'walk', spec = foot ? {} : VEHICLES[s.ride]; g.input.read = hands; if (!f.a && s.line) f.a = Math.atan2(s.line[1][1] - s.line[0][1], s.line[1][0] - s.line[0][0]);
-        r.walk = foot; if (foot) g.garage.show(null); else { r.spec = spec; g.garage.last = s.ride; g.garage.show(s.ride); } if (spec.again) { spec.again(r, { gas: .5, up: true, ...f }); g.chase.reset(); g.chase.first = !!s.seat; } else { const [x, y] = s.line?.[0] || [f.x, f.y]; r.place(x, y, null, f.z); r.a = f.a; r.good = [x, y, f.a, r.z]; } r.v = f.v; g.head.reset(r.a);
+        r.walk = foot; if (foot) g.garage.show(null); else { r.spec = spec; g.garage.last = s.ride; g.garage.show(s.ride); } if (spec.again) { spec.again(r, { gas: .5, up: true, ...(s.line && { x: s.line[0][0], y: s.line[0][1] }), ...f }); g.chase.reset(); g.chase.first = !!s.seat; } else { const [x, y] = s.line?.[0] || [f.x, f.y]; r.place(x, y, null, f.z); r.a = f.a; r.good = [x, y, f.a, r.z]; } r.v = f.v; g.head.reset(r.a);
         const look = own.head; g.head.update = function (dt, who, o) { return look.call(this, dt, who, { ...o, base: s.fov || base }); }; if (path || s.beside) g.head.update = camera;
       }
       g.state.hour = ((s.hour ?? 14) + 6) % 24; g.step(1e-3); light(true); await ready(); if (s.call) await call(s.call); const go = r.update, start = [r.x, r.y, r.z, r.a, r.v]; r.update = () => {}; for (let k = 0; k < (s.before ?? 6) * 20; k++) { g.step(.05); if (k % 20 === 0) await ready(); } r.update = go; [r.x, r.y, r.z, r.a, r.v] = start; going = !!s.follow; if (s.gull) { const [x, y, z, a, ...to] = s.gull, F = g.gulls.flock; F.list.push(prey = { one: null, x, y, z, a, v: 8.5, vz: 0, bank: 0, flap: 0, beat: .2, power: 0, state: 'glide', wait: 0, size: 1.05, tone: .4, head: 0, headTo: 0, d: 20, glide: 0, spot: null, to }); prey = { one: prey, x, y, z, a, to: a }; } light(true); if (going) { g.step(.02); g.step(.02); } await ready();        // two steps show which way it goes

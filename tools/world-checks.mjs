@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The checks that walk, ride and fly through a finished city. Each is a job of its own, so that several run side by side.
 // tools/check.mjs starts them all. One alone: node tools/world-checks.mjs <job> [city]
-import { readFileSync } from 'node:fs';
+import { limitsOf } from './limits.mjs';
 import { checkStanding, sayStanding } from './check-standing.mjs';
+import { checkDoors, sayDoor } from './check-doors.mjs';
 import { checkThrough, sayThrough } from './check-through.mjs';
 import { checkAutopilot } from './check-autopilot.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
@@ -24,7 +25,6 @@ import { checkGround, countGround } from './check-ground.mjs';
 import { checkEdges, isHard, sayEdge } from './check-edges.mjs';
 import { checkRoam, countRoam } from './check-roam.mjs';
 
-const LIMIT = JSON.parse(readFileSync(new URL('limits.json', import.meta.url)));
 const report = (ok, text) => console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`);
 const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}`);
 
@@ -34,22 +34,25 @@ export const JOBS = {
     const jumps = await checkJumps(city, null, 24, [k, 4]); atMost(`${city} places that hold the bike, part ${k + 1} of 4, in ${jumps.flights} jumps around the landmarks`, jumps.places.length, 0); for (const p of jumps.places.slice(0, 10)) console.log(`      ${p.k} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.kmh} km/h`);
   }])),
   async roam(city) {
-    const roam = await checkRoam(city), met = countRoam(roam.spots); for (const k of Object.keys(met)) atMost(`${city} robot rider on ${roam.km.toFixed(0)} km, ${k}`, met[k], LIMIT.roam[k] ?? 0);
+    const LIMIT = limitsOf(city); const roam = await checkRoam(city), met = countRoam(roam.spots); for (const k of Object.keys(met)) atMost(`${city} robot rider on ${roam.km.toFixed(0)} km, ${k}`, met[k], LIMIT.roam[k] ?? 0);
   },
   async standing(city) {
     const stand = await checkStanding(city); atMost(`${city} lamps, signs, trees and parked cars in the water or in the air, of ${stand.count}`, stand.wrong.length, 0); for (const o of stand.wrong.slice(0, 20)) console.log(`      ${sayStanding(o)}`);
+  },
+  async doors(city) {
+    const LIMIT = limitsOf(city), doors = await checkDoors(city); for (const [kind, what] of [['below', 'doors that lie below the ground before them'], ['above', 'doors with a high step before them'], ['nothing', 'doors with no ground before them']]) { const l = doors.found.filter((o) => o.kind === kind); atMost(`${city} ${what}, of ${doors.count}`, l.length, LIMIT.doors[kind]); if (l.length > LIMIT.doors[kind]) for (const o of l.slice(0, 10)) console.log(`      ${sayDoor(o)}`); }
   },
   async through(city) {
     const cut = await checkThrough(city); atMost(`${city} rocks, trees, lamps, cars and boats that come up through a ramp, dock, step or bridge, of ${cut.count}`, cut.wrong.length, 0); for (const o of cut.wrong.slice(0, 20)) console.log(`      ${sayThrough(o)}`);
   },
   async humps(city) {
-    const h = checkHumps(city); atMost(`${city} humps along ${h.km.toFixed(0)} km of shore, quays and seawall path`, h.found.length, LIMIT.humps); for (const o of h.found.slice(0, 12)) console.log(`      ${sayHump(o)}`);
+    const LIMIT = limitsOf(city); const h = checkHumps(city); atMost(`${city} humps along ${h.km.toFixed(0)} km of shore, quays and seawall path`, h.found.length, LIMIT.humps); for (const o of h.found.slice(0, 12)) console.log(`      ${sayHump(o)}`);
   },
   async railings(city) {
-    const { wrong } = checkRailings(city); atMost(`${city} railings across a path, and corners in the side of a footbridge`, wrong.length, LIMIT.railings); for (const o of wrong.slice(0, 20)) console.log('       ' + sayRailing(o));
+    const LIMIT = limitsOf(city); const { wrong } = checkRailings(city); atMost(`${city} railings across a path, and corners in the side of a footbridge`, wrong.length, LIMIT.railings); for (const o of wrong.slice(0, 20)) console.log('       ' + sayRailing(o));
   },
   async waves(city) {
-    const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
+    const LIMIT = limitsOf(city); const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
@@ -64,35 +67,35 @@ export const JOBS = {
     const slit = (await checkSlits(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a new slit between two walls`, slit.length, 0); for (const r of slit) console.log(`      ${r.name}: ${r.spots.length} slits, ${r.may} may; at ${r.spots.map((o) => o.at.map((q) => q.toFixed(0)).join(', ')).join('; ')}`);
   },
   async roofs(city) {
-    const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);
+    const LIMIT = limitsOf(city); const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);
   },
   async flicker(city) {
-    const flicker = await checkFlicker(city); atMost(`${city} surfaces that flicker, ${flicker[0] ? `the largest at ${flicker[0].where} ${flicker[0].x}, ${flicker[0].y}` : 'none'}`, flicker.reduce((n, p) => n + p.area, 0), LIMIT.flicker, ' m²');
+    const LIMIT = limitsOf(city); const flicker = await checkFlicker(city); atMost(`${city} surfaces that flicker, ${flicker[0] ? `the largest at ${flicker[0].where} ${flicker[0].x}, ${flicker[0].y}` : 'none'}`, flicker.reduce((n, p) => n + p.area, 0), LIMIT.flicker, ' m²');
   },
   async overlap(city) {
-    const over_ = await checkOverlap(city); atMost(`${city} places where two surfaces lie in one`, over_.spots.length, LIMIT.overlaps); for (const o of over_.spots.slice(0, 10)) console.log(`      ${sayOverlap(o)}`);
+    const LIMIT = limitsOf(city); const over_ = await checkOverlap(city); atMost(`${city} places where two surfaces lie in one`, over_.spots.length, LIMIT.overlaps); for (const o of over_.spots.slice(0, 10)) console.log(`      ${sayOverlap(o)}`);
   },
   async bent(city) {
-    const bent = await checkBent(city); atMost(`${city} paving steeper than 1 in 3`, bent.shore + bent.land, LIMIT.bent, ' m²'); for (const b of bent.spots.slice(0, 10)) console.log(`      ${sayBent(b)}`);
+    const LIMIT = limitsOf(city); const bent = await checkBent(city); atMost(`${city} paving steeper than 1 in 3`, bent.shore + bent.land, LIMIT.bent, ' m²'); for (const b of bent.spots.slice(0, 10)) console.log(`      ${sayBent(b)}`);
   },
   async autopilot(city) {
     const alone = await checkAutopilot(city, 3); atMost(`${city} autopilot rides that get lost or fall in, of ${alone.length}`, alone.filter((r) => r.lost + r.wet).length, 0);
   },
   // what an eye catches at once, and what a robot cyclist runs into; each kind has its own limit
   async ground(city) {
-    const ground = await checkGround(city), seen = countGround(ground.places); for (const k of new Set([...Object.keys(LIMIT.ground), ...Object.keys(seen)])) atMost(`${city} ground, ${k}`, seen[k] || 0, LIMIT.ground[k] ?? 0);
+    const LIMIT = limitsOf(city); const ground = await checkGround(city), seen = countGround(ground.places); for (const k of new Set([...Object.keys(LIMIT.ground), ...Object.keys(seen)])) atMost(`${city} ground, ${k}`, seen[k] || 0, LIMIT.ground[k] ?? 0);
   },
   async edges(city) {
-    const edges = (await checkEdges(city)).spots.filter((o) => !o.known && isHard(o)), sum = (deep) => Math.round(edges.filter((o) => (o.deep > 2.5) === deep).reduce((n, o) => n + o.long, 0)); atMost(`${city} open edges with a fall of more than 2.5 m`, sum(true), LIMIT.openEdges.high, ' m'); atMost(`${city} open edges with a smaller fall`, sum(false), LIMIT.openEdges.low, ' m'); for (const o of edges.slice(0, 10)) console.log(`      ${sayEdge(o)}`);
+    const LIMIT = limitsOf(city); const edges = (await checkEdges(city)).spots.filter((o) => !o.known && isHard(o)), sum = (deep) => Math.round(edges.filter((o) => (o.deep > 2.5) === deep).reduce((n, o) => n + o.long, 0)); atMost(`${city} open edges with a fall of more than 2.5 m`, sum(true), LIMIT.openEdges.high, ' m'); atMost(`${city} open edges with a smaller fall`, sum(false), LIMIT.openEdges.low, ' m'); for (const o of edges.slice(0, 10)) console.log(`      ${sayEdge(o)}`);
   },
   async roads(city) {
-    const roads = checkRoads(city); atMost(`${city} rough places on ${roads.km.toFixed(0)} km of street`, roads.spots.length, LIMIT.roughRoads);
+    const LIMIT = limitsOf(city); const roads = checkRoads(city); atMost(`${city} rough places on ${roads.km.toFixed(0)} km of street`, roads.spots.length, LIMIT.roughRoads);
   },
   async flight(city) {
     const flight = await checkFlight(city, 1); if (flight) report(!flight.wrong.length, `${city} from the air: ${flight.wrong.length ? flight.wrong.join('; ') : flight.lines.join('; ')}`);
   },
   async ride(city) {
-    const ride = await checkRide(city); atMost(`${city} rough places on a ride of ${ride.km.toFixed(0)} km`, ride.spots.length, LIMIT.roughRides);
+    const LIMIT = limitsOf(city); const ride = await checkRide(city); atMost(`${city} rough places on a ride of ${ride.km.toFixed(0)} km`, ride.spots.length, LIMIT.roughRides);
     atMost(`${city} ground triangles`, ride.tris, LIMIT.rideTriangles);
   },
 };

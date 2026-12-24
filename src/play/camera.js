@@ -35,7 +35,7 @@ export class Head {
     this.idle = dragging ? 0 : this.idle + dt; if (v > (ride ? 1.4 : .3) && this.idle > REST) { this.pull = Math.min(1, this.pull + dt / .5); const q = k(RETURN) * this.pull; this.yawTo -= this.yawTo * q; this.pitchTo -= this.pitchTo * q; } else this.pull = 0;
     glide(this, 'yaw', this.yawTo, 11, dt); glide(this, 'pitch', this.pitchTo, 11, dt);
     // arrow keys turn the head while they are held; on foot, left and right turn the whole walker
-    const len = ride ? Math.max(1, Math.hypot(...glance)) : 1, across = -glance[0] / len, tilt = ride && rider.spec.view && !this.still ? 0 : glance[1] / len;     // in an aircraft, up and down move its nose and never the head, unless the game is paused
+    const len = ride ? Math.max(1, Math.hypot(...glance)) : 1, across = -glance[0] / len, tilt = ride && rider.spec.view && !rider.spec.eyes && !this.still ? 0 : glance[1] / len;     // in an aircraft, up and down move its nose and never the head, unless the game is paused
     // up held at the top for a while: the head goes on a little higher, to see the top of a tower
     const raised = tilt * GLANCE[tilt > 0 ? 1 : 2]; this.top = tilt <= 0 ? 0 : this.top > 0 || this.tip > raised - 1.5 * RAD ? this.top + dt : 0;
     glide(this, 'side', ride ? across * GLANCE[0] : 0, across ? TURN : BACK, dt); glide(this, 'tip', raised + (this.top > HEAD.pause ? HEAD.higher * RAD : 0), tilt ? TURN : BACK, dt);

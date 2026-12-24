@@ -67,6 +67,7 @@ export const VEHICLES = {
     hull: [[1.6, 0, 1.6], [-1.2, 0, 1.6], [-5, 0, 1]],
     seat: [1.42, 2.0, .38], gaze: .25, // m, the pilot's eyes: on the right, as in most helicopters; how far they look down, in radians
   },
+  // The motorboat puts itself in here once it has loaded: its numbers are in boating.js
 };
 
 // Force along the direction of travel. throttle -1..1, v m/s, slope in radians (uphill positive).
