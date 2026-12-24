@@ -44,14 +44,6 @@ test('a small step back and forth fetches nothing again', () => { const { log, s
 
 test('from a plane exact ground, and with it the lines on the road, comes from further away than on the street', () => { const low = world(), high = world(); low.settle(1240); high.settle(1240, 200); assert.deepEqual(low.exact(), [1, 2, 3, 4]); assert.deepEqual(high.exact(), [0, 1, 2, 3, 4, 5]); });
 
-test('the nearest tile comes first, and far away one neighbour after the other', () => {
-  const city = { dist: City.prototype.dist, man: { tile: 400 } }, all = []; for (let i = -12; i < 12; i++) for (let j = -12; j < 12; j++) all.push({ cx: i * 400 + 200, cy: j * 400 + 200, state: 0 });
-  const rank = new Map(all.map((t) => [t, City.prototype.rank.call(city, t, 0, 0, 0, 0)])), order = [...all].sort((a, b) => { const p = rank.get(a), q = rank.get(b); return p[0] - q[0] || p[1] - q[1] || p[2] - q[2]; }), off = order.map((t) => city.dist(t, 0, 0)), n = off.findIndex((d) => d >= 1200);
-  assert.ok(n > 20 && off.slice(n).every((d) => d >= 1200), 'everything within 1200 m is first'); for (let k = 1; k < n; k++) assert.ok(off[k] >= off[k - 1]);
-  const steps = order.slice(n + 1).map((t, k) => Math.hypot(t.cx - order[n + k].cx, t.cy - order[n + k].cy)).sort((a, b) => a - b); assert.ok(steps[Math.floor(steps.length / 2)] < 1500, `usually ${steps[Math.floor(steps.length / 2)]} m to the next one`);
-  assert.ok(City.prototype.rank.call(city, { cx: 700, cy: 0, state: 2 }, 0, 0, 0, 0)[0] < 1 && City.prototype.rank.call(city, { cx: 350, cy: 0, state: 2 }, 0, 0, 0, 0)[0] === 0, 'walls close by are not kept waiting');
-});
-
 test('from high up no exact ground is needed', () => { const { settle, exact } = world(); settle(2000, 1600); assert.deepEqual(exact(), []); });
 
 test('after a jump across the map the rider waits for the ground', () => {

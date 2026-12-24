@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
-import { slim } from './slim.js'; import { fileOf } from '../city/format.js';
+import { slim } from './slim.js';
 
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
@@ -156,9 +156,9 @@ export function place(o, ground) {
 export class Parks {
   constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'prop', slim: true }); }
   take(d) { this.list = d.fields.map((o) => { const p = o.k === 'courts' ? o.c[0].slice(1, 3) : o.o ? [o.o[0], o.o[1]] : [o.x, o.y]; return { o, x: p[0], y: p[1], made: null }; }); return this; }
-  async load(url) { const r = await fetch(fileOf(url)); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
+  async load(url) { const r = await fetch(url); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
   // a city with a list of building permits has building sites too, in a file beside this one
-  async more(url) { const r = await fetch(fileOf(url)).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
+  async more(url) { const r = await fetch(url).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
   update(x, y, up = 0, reach = 1) {
     if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
     if (Math.hypot(x - this.at[0], y - this.at[1], (up - (this.up || 0)) * .5) < 8 && reach === this.reach) return; this.at = [x, y]; this.up = up; this.reach = reach; let room = 1; const q = Math.min(1.2, reach);

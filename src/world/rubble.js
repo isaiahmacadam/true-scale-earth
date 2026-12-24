@@ -18,7 +18,7 @@ const chance = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 
 // a stone one metre across: a ball, pressed and dented, with one side a little flat
 function stone(seed) {
   const ball = ballOf(1), p = ball.attributes.position, n = (x, y, z) => Math.sin(x * 5.1 + seed) * Math.cos(y * 4.3 + seed * 2) * Math.sin(z * 4.7 + seed * 3); for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 2, y = p.getY(i) / 2, z = p.getZ(i) / 2, k = 1 + n(x, y, z) * .24; p.setXYZ(i, Math.min(x * k, .43), y * k * .74, z * k * .86); }
-  ball.computeVertexNormals(); const k = new Kit(); k.add(ball, { c: '#7b7974', r: .97, paint: 1 }); return slim(k.build());
+  ball.computeVertexNormals(); const k = new Kit(); k.add(ball, { c: '#7f796e', r: .97, paint: 1 }); return slim(k.build());
 }
 
 export class Rubble {

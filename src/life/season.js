@@ -2,7 +2,7 @@
 // How every kind of tree looks on a day of the year: leaves, autumn colour and blossom. The kinds are YEARS in pipeline/species.py.
 // Dates are days of the year for a mild coast at 49 degrees north. A city elsewhere can shift them with `seasonShift` in its city.json.
 // out: leaves open from, all open. turn: colour begins, is full. fall: leaves begin to drop, all down. bloom: opens, full, begins to drop,
-// gone; most: the largest share of the crown in blossom; thin: how much of a spray stays free between the flowers. young: the colour of new leaves where it is not light green: never redder than green, or the low sun makes fall of it. Only a kind known for its red spring has `red`: purple then, green by the middle of June.
+// gone; most: the largest share of the crown in blossom; thin: how much of a spray stays free between the flowers. young: the colour of new leaves where it is not light green: never redder than green, or the low sun makes fall of it.
 // bud: what shows on the bare twigs before the leaves, as [colour, begins, at its best, how thick]: swelling buds, catkins, or flowers without
 // petals. It goes when the leaves cover it.
 // Sources: cherries by UBC Botanical Garden (botanicalgarden.ubc.ca, "Cherry Blossoms Through the Season"); maples, katsura, willows and
@@ -43,7 +43,6 @@ export const KINDS = [
   { name: 'small maple', out: [88, 112], turn: [276, 302], fall: [302, 328], tint: '#dc4e28', bud: ['#94705e', 72, 84, .7], young: '#9eb452' },
   { name: 'redbud', out: [112, 136], turn: [276, 300], fall: [298, 324], tint: '#dcb03e', bloom: [102, 112, 126, 138], petal: '#d684b2', bud: ['#a84a78', 80, 96, .7] },
   { name: 'white in early summer', out: [96, 120], turn: [274, 298], fall: [298, 326], tint: '#c65a34', bloom: [134, 146, 162, 175], petal: '#fbf9ec', most: .7, bud: ['#a9ae62', 80, 93, .6] },
-  { name: 'maple red in spring', out: [100, 126], turn: [276, 302], fall: [300, 330], tint: '#d98a34', bloom: [86, 97, 108, 120], petal: '#c8d448', thin: .55, bud: ['#a8604e', 80, 96, 1], young: '#5c2930', red: true },
 ];
 const FRESH = [.47, .80, .17], ramp = (d, a, b) => { const t = Math.min(1, Math.max(0, (d - a) / (b - a))); return t * t * (3 - 2 * t); };
 const linear = (hex) => [1, 3, 5].map((i) => { const c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
@@ -54,7 +53,7 @@ export function look(kind, day) {
   const k = KINDS[kind] || KINDS[0]; if (!k.out) return { leaf: 1, tint: [0, 0, 0], turned: 0, bloom: 0, petal: [1, 1, 1], petals: 0, leaves: 0, lying: [0, 0, 0], bud: 0, budding: [0, 0, 0] };
   const turned = ramp(day, ...k.turn), young = ramp(day, k.out[0], k.out[0] + 4) * (1 - ramp(day, k.out[1], k.out[1] + 32)), down = ramp(day, ...k.fall), b = k.bloom, late = day < 90 ? day + 365 : day, most = k.most || 1, u = k.bud;                 // fallen leaves lie into the new year
   return {
-    leaf: ramp(day, ...k.out) * (1 - down), tint: turned ? linear(k.tint) : k.young ? linear(k.young).map((c) => c * 1.5) : FRESH, turned: turned || young * (k.red ? 1 : .55),
+    leaf: ramp(day, ...k.out) * (1 - down), tint: turned ? linear(k.tint) : k.young ? linear(k.young).map((c) => c * 1.5) : FRESH, turned: turned || young * .55,
     lying: linear(k.tint).map((c, i) => c + ([.075, .040, .018][i] - c) * .85 * ramp(late, k.fall[0] + 12, k.fall[1] + 12)),       // brown and wet before long
     bloom: b ? ramp(day, b[0], b[1]) * (1 - ramp(day, b[2], b[3])) * most : 0, petal: b ? linear(k.petal) : [1, 1, 1],
     petals: b ? ramp(day, b[1], b[2] + 3) * (1 - ramp(day, b[3], b[3] + 10)) * most : 0,

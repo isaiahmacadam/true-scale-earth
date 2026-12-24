@@ -37,18 +37,11 @@ test('a mesh whose last piece goes gives its buffers back, and the next piece op
 });
 test('a second mesh is opened when the first is full, also for one very large piece', () => { const s = scene(), b = new Batch(card(), s, ATTRS, {}); b.add(square(15000), 0, 0); b.add(square(15000), 0, 0); assert.equal(s.list.length, 2); b.add(square(30000), 0, 0); assert.equal(s.list.length, 3); });
 
-test('a piece lies with its nearest neighbours, and not with one from the other side of the city', () => {
-  const s = scene(), b = new Batch(card(), s, ATTRS, {}, { reach: 3000, room: 1024 }); b.add(square(280), 0, 0); b.add(square(280), 0, 5000); assert.equal(s.list.length, 2, 'too far apart for one buffer');
-  b.add(square(), 0, 4800); b.add(square(), 0, 200); b.add(square(), 0, 20000); b.add(square(), 0, 90000); assert.deepEqual(s.list.map((m) => m.pieces.length), [2, 2, 2], 'a buffer with much room takes also what is far away'); assert.ok(s.list.slice(0, 2).every((m) => m.pieces.every((q) => Math.abs(q.box.min.z - m.pieces[0].box.min.z) < 600)));
-});
-test('for the last pieces no whole buffer is opened', () => {
-  const s = scene(), b = new Batch(card(), s, ATTRS, {}), size = (m) => m.corners.size; b.add(square(15000), 0, 0, 9); const n = b.add(square(15000), 0, 0, 1) && size(s.list[1]); assert.ok(size(s.list[0]) > 65000 && n >= 45000); b.add(square(20000), 0, 0, 0); assert.ok(size(s.list[2]) < 61000 && size(s.list[2]) >= 60000);
-});
 test('free stretches grow together again', () => { const f = new Stretches(100), a = f.take(30), b = f.take(30), c = f.take(40); assert.equal(f.take(1), -1); f.give(a, 30); f.give(c, 40); f.give(b, 30); assert.deepEqual(f.free, [[0, 100]]); });
 
-test('distant trees are joined over five by five tiles and drawn up again only where something changed', () => {
-  let made = 0; const s = scene(), g = new Groves(s, { tileMesh: (l) => (made++, { n: l.length / 6, geometry: { dispose() {} } }) }), one = new Float32Array(6); for (let i = 0; i < 10; i++) g.set({ i, j: 0 }, one); g.update(); assert.deepEqual(s.list.map((m) => m.n), [5, 5]);
-  g.set({ i: 6, j: 1 }, one); g.update(); g.update(); assert.equal(made, 3); assert.deepEqual(s.list.map((m) => m.n), [5, 6]);
+test('distant trees are joined over three by three tiles and drawn up again only where something changed', () => {
+  let made = 0; const s = scene(), g = new Groves(s, { tileMesh: (l) => (made++, { n: l.length / 6, geometry: { dispose() {} } }) }), one = new Float32Array(6); for (let i = 0; i < 6; i++) g.set({ i, j: 0 }, one); g.update(); assert.deepEqual(s.list.map((m) => m.n), [3, 3]);
+  g.set({ i: 4, j: 1 }, one); g.update(); g.update(); assert.equal(made, 3); assert.deepEqual(s.list.map((m) => m.n), [3, 4]);
 });
 
 test('corners that are there twice are kept once, and every triangle stays where it was', () => {

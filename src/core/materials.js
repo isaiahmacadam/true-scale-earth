@@ -183,7 +183,7 @@ void lay(int m, vec2 p, vec2 q, vec2 hub, float ang, float dist, inout vec3 col,
 // Each bar covers its true share of a pixel, so that from afar the railing is a thin veil and never flickers. Seen along the bridge
 // the bars stand closer together until they shut.
 export function railingMaterial() {
-  return patch(new THREE.MeshStandardMaterial({ roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide }), {
     key: 'railing', shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute vec2 at; varying vec2 vAt;', vMain: 'vAt = at;', fPars: `varying vec2 vAt;
       float share_(float x, float every, float half_, float w){ float d = abs(fract(x / every) - .5) * every, h_ = min(half_, every * .5), one = clamp((min(d + w * .5, h_) - max(d - w * .5, -h_)) / w, 0., 1.); return mix(one, 2. * h_ / every, smoothstep(.4, .9, w / every)); }`,
     fColor: `vec2 w_ = max(fwidth(vAt), vec2(1e-4)); float turn_ = max(abs(dot(normalize(cameraPosition - vW), normalize(N))), .06);

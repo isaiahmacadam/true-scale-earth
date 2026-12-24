@@ -4,12 +4,8 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
-- The great steps of Olympic Village are rough grey granite, speckled, split by hand and dark between the blocks, and the boardwalk round the basin stands on its piles. Boulders and granite edges along the whole shore are greyer too.
-- The Canoe Bridge has its real shape: thick white tubes that turn down at both ends, dark planks and a railing of galvanized steel.
-- No more brown trees in summer: purple plums, copper beeches and other trees with dark red leaves are purple. The maple beside the steam clock, and others of its kind, are red in spring and green in summer.
-- Opened from a link in an app such as Instagram or X, the game offers the way to your normal browser, where it runs best. You can also stay where you are.
+- No more black shards across buildings on Macs. The big walls were drawn once ahead of everything else, and some of them stood in the wrong place.
 - The game opens in the browsers inside apps such as Instagram too. The scripts those apps add to a page no longer stop the start.
-- When a new version of the city goes online while you play, the game notices, says so and opens it by itself at a calm moment, right where you are. Before, the ground stayed empty until you opened the page again.
 - A first visit begins on a summer day, whatever the date is. Pick another season, or today's date with everything that belongs to it, under time and weather: the game remembers it for the next visit.
 - The walks and the yearly races are behind the flag on the map now, so the map lies free, also on a phone. Pick one from the list to see its course and go to its start.
 - Restaurants and club houses on piers stand on their decks, with doors and windows that begin there, no longer sunk into the water. Two more floating offices have a raft.

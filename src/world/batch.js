@@ -26,7 +26,6 @@ const GL = { Uint32Array: [5125, 4], Uint16Array: [5123, 2], Int16Array: [5122, 
 export class Stretches {
   constructor(size) { this.free = [[0, size]]; this.size = size; }
   take(n) { const i = this.free.findIndex(([a, b]) => b - a >= n); if (i < 0) return -1; const s = this.free[i], at = s[0]; s[0] += n; if (s[0] === s[1]) this.free.splice(i, 1); return at; }
-  left() { return this.free.reduce((n, [a, b]) => n + b - a, 0); }
   give(at, n) { if (!n) return; this.free.push([at, at + n]); this.free.sort((p, q) => p[0] - q[0]); for (let i = this.free.length - 1; i > 0; i--) if (this.free[i - 1][1] === this.free[i][0]) { this.free[i - 1][1] = this.free[i][1]; this.free.splice(i, 1); } }
 }
 
@@ -68,19 +67,14 @@ class Shelf extends Pieces {
 export const boxAt = (s, at, x, y) => new THREE.Box3(new THREE.Vector3(s[at] + x, s[at + 1], s[at + 2] - y), new THREE.Vector3(s[at + 3] + x, s[at + 4], s[at + 5] - y));
 
 // `attrs` lists [name in the shader, name in the data, numbers per corner, whether they are shares of one]; one of them is `place`.
-// `room` is how many corners a buffer holds, `each` how many numbers there usually are for each of them,
-// `reach` how many metres apart two neighbours in a buffer may lie, unless a quarter of it is still free: a small gap is not worth a tile from the other side of the city.
+// `room` is how many corners a buffer holds, `each` how many numbers there usually are for each of them.
 export class Batch {
-  constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3, reach = Infinity } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each, reach }); this.shelves = []; this.sum = this.ever = 0; }
-  // The buffers, first the one that holds the piece nearest to this box: neighbours are seen together, and throw their shadows together
-  near(box) { const x = box.min.x + box.max.x, z = box.min.z + box.max.z, far = (s) => { let d = Infinity; for (const { box: b } of s.pieces) d = Math.min(d, Math.hypot(b.min.x + b.max.x - x, b.min.z + b.max.z - z) / 2); return d; }; return this.shelves.map((s) => [far(s), s]).filter(([d, s]) => d <= this.reach || s.corners.left() > s.corners.size / 4).sort(([a], [b]) => (a > this.reach) - (b > this.reach) || a - b).map(([, s]) => s); }
+  constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3 } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each }); this.shelves = []; }
   // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove). An empty shelf is given up.
-  // `rest` is how many more are still to come: for the last ones no whole buffer is opened.
-  add(d, x, y, rest = Infinity) {
+  add(d, x, y) {
     const n = d.place.length / 4, k = d.idx.length, m = k + (d.mid?.length || 0), box = boxAt(d.span, 0, x, y);
-    let shelf, at = -1, from = -1; for (shelf of this.near(box)) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
-    this.sum += n; this.ever++; const room = Math.max(n, Math.min(this.room, Math.ceil((n + rest * this.sum / this.ever) / BLOCK) * BLOCK));
-    if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, room, Math.max(Math.ceil(room * this.each), m)); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
+    let shelf, at = -1, from = -1; for (shelf of this.shelves) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
+    if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, Math.max(this.room, n), Math.max(Math.ceil(this.room * this.each), m)); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
     for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
     const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : d.mid[i - k]) + at; shelf.fill(shelf.geometry.index, from, idx);
     const p = { box, from, count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
