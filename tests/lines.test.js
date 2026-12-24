@@ -7,7 +7,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { Chatter, answers, fits, lasts, weight, YOU, NEAR, WHO, SKY } from '../src/life/chatter.js';
 
 const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), CITIES = readdirSync(new URL('cities/', root)).filter((c) => existsSync(new URL(`cities/${c}/lines.json`, root)));
-const FIELDS = new Set(['say', 'then', 'why', 'source', 'by', 'confirmed', 'at', 'sky', 'months', 'weekdays', 'from', 'to', 'temp', 'you', 'near', 'who', 'tone']);
+const FIELDS = new Set(['say', 'then', 'why', 'source', 'by', 'confirmed', 'at', 'sky', 'months', 'weekdays', 'from', 'to', 'temp', 'you', 'near', 'who', 'tone', 'pass']);
 const only = (l, all, what, say) => { if (l === undefined) return; assert.ok(Array.isArray(l) && l.length, `${say}: ${what} must be a list`); for (const v of l) assert.ok(all.includes(v), `${say}: "${v}" is no ${what}`); };
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
@@ -18,6 +18,7 @@ test('every city writes its lines so that the game can use them', () => {
     for (const [n, p] of Object.entries(places)) assert.ok(p.box?.length === 4 && p.box[0] < p.box[2] && p.box[1] < p.box[3], `${n}: box is west, south, east, north`);
     for (const l of lines) {
       const s = l.say; assert.ok(s && s.length <= 70, `${c}: "${s}" is longer than 70 characters`); assert.ok(!said.has(s.toLowerCase()), `${c}: "${s}" is there twice`); said.add(s.toLowerCase()); if (l.then !== undefined) { const a = answers(l); assert.ok(a.length >= 1 && a.length <= 5 && a.every((t) => typeof t === 'string' && t && t.length <= 70), `${s}: one to five answers of at most 70 characters`); assert.ok(lasts(l) < 22, `${s}: takes ${lasts(l).toFixed(0)} seconds, too long for a talk in passing`); }
+      const club = l.who?.some((w) => w === 'pack' || w === 'last'); if (club) assert.equal(l.who.length, 1, `${s}: only the pack or only the last one`); if (l.near?.some((n) => ['hill', 'walker', 'bike'].includes(n)) || l.pass) assert.deepEqual(club, true, `${s}: that is for run clubs`); assert.equal(!!l.pass, !!l.near?.some((n) => n === 'walker' || n === 'bike'), `${s}: walker and bike are the calls that go down the line`);
       for (const k of Object.keys(l)) assert.ok(FIELDS.has(k), `${s}: the game doesn't know "${k}"`); for (const t of [s, ...answers(l)]) assert.ok(!/https?:|www\.|@|#|\d{3}[- .]\d{4}/.test(t), `${s}: no links, names with @ or phone numbers`);
       only(l.you, YOU, 'you', s); only(l.near, NEAR, 'near', s); only(l.who, WHO, 'who', s); only(l.months, range(1, 12), 'month', s); only(l.weekdays, range(0, 6), 'weekday', s); if (l.sky) assert.ok(SKY.includes(l.sky), `${s}: sky ${l.sky}`); if (l.tone) assert.equal(l.tone, 'warm');
       assert.equal(l.from === undefined, l.to === undefined, `${s}: from and to belong together`); if (l.from !== undefined) assert.ok(l.from >= 0 && l.from < 24 && l.to > 0 && l.to <= 24 && l.from !== l.to, `${s}: hours`); if (l.temp) assert.ok(l.temp.length === 2 && l.temp[0] < l.temp[1], `${s}: temp`);

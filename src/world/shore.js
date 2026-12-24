@@ -74,13 +74,13 @@ export const SANDY = /* glsl */`
 // the shore (below 0 on the front), z: foam. d: metres from the shore, deep: metres of water. In a gale the big ones rear up, fall over where the water gets shallow, and come in as walls of white water,
 // row behind row. Nothing of that on a usual day: storm is 0 up to a size of 1.2.
 export const COMING = /* glsl */`
-float thick = 99.;      // m of water from the front of the wave to its back, at this height
+float thick = 99., bulk = 0.;      // m of water from the front of the wave to its back, at this height. bulk, m2: how broad the top of a low wave is, where light dives into the water instead of coming out at the back
 vec3 coming(vec2 c, float d, float wear, float deep){
   vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d);
   for (int i = 0; i < ${WAVES}; i++) {
     vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);
     float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));
-    if (q < 0. && e * high > .4 * o.x) thick = -q * (1. + (.75 + r * .08) / wide) * 2. * r / ${PACE}; o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
+    if (e * high > .4 * o.x) { float back = .75 + r * .08, m = 2. * r / ${PACE}; if (q < 0.) thick = -q * (1. + back / wide) * m; else if (storm < 1.) thick = mix(q * (1. + (.32 + r * .05) / back) * m, 99., storm); bulk = (1. - storm) * back * back * m * m; } o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
     float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (vnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, vnoise(c * .07 + w.w * 3.) + w.y * .3);
     if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(c, .8 * exp(-max(q, 0.) / 2.2))));
       if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(c, .95 * exp(-max(q, 0.) / 4.)))); } }

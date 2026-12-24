@@ -10,11 +10,12 @@ import { around, man } from './world.js';
 import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
 import { Footwork } from '../src/life/footwork.js';
+import { Chatter, answers } from '../src/life/chatter.js';
 import { Events, KIND, SHIRTS, Way, dayFor, happens, luck } from '../src/life/events.js';
 import { dayOfYear, daysIn } from '../src/life/calendar.js';
 
 const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), read = (name) => { const b = gunzipSync(readFileSync(new URL(`public/data/vancouver/${name}.bin`, root))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-const place = json('cities/vancouver/people.json'), list = json('cities/vancouver/events.json').events, net = new Network(read('network')), YEAR = 2027, { hypot, max, min, abs } = Math;
+const place = json('cities/vancouver/people.json'), list = json('cities/vancouver/events.json').events, LINES = json('cities/vancouver/lines.json'), net = new Network(read('network')), YEAR = 2027, { hypot, max, min, abs, floor } = Math;
 const visit = async (event, spot, { off = 12, reach = 170, max: most = 30, hour = event.hours[0][0] + .5, rain = 0, temp = 18, ahead = 0 } = {}) => {
   const [x, y] = spot.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [] }, man, seed: 7 }); P.feet = new Footwork(P); P.set('light'); P.max = most;
   const E = P.scenes.events = new Events(P.scenes, { events: [{ ...event, places: [{ ...spot }] }] }, YEAR); let day = 1; while (day <= daysIn(YEAR) && !happens(event, spot, YEAR, { day, hour, rain, temp })) day++; assert.ok(day <= daysIn(YEAR), `${event.name} never happens at ${spot.name}`);
@@ -65,6 +66,28 @@ test('every runner of a club wears a shirt of another color, in town and by the 
     if (spot !== e.places[0]) return; const { E, step } = await visit(e, spot, { off: 0, max: 120 }); step(45); const tops = E.on.cast.map((p) => p.tone[2]), apart = (a, b) => hypot(...[16, 8, 0].map((k) => (a >> k & 255) - (b >> k & 255))); assert.ok(tops.every((c) => SHIRTS.includes(c)), e.name); assert.ok(new Set(tops).size >= min(tops.length, SHIRTS.length), `${e.name}: ${new Set(tops).size} colors for ${tops.length} runners`);
     tops.forEach((c, i) => { for (let k = 1; k < 5 && i + k < tops.length; k++) assert.ok(apart(c, tops[i + k]) > 60, `${e.name}: runners ${i} and ${i + k} look alike`); });
   });
+});
+// what is said while a club goes past. you: 'foot' stands beside the way, 'path' on it, 'bike' comes up from behind; chant: they sing this time
+const listen = async (e, spot, how, { rain = 0, chant = false, said = [], turn = 0 } = {}) => {
+  const w = await visit(e, spot, { off: 0, reach: 200, max: 120, rain }), { P, E, you, step } = w, o = {}, out = [], room = []; P.chatter = new Chatter(P, LINES, { year: YEAR, said, keep: (l) => { out.kept = [...l]; } }); step(10); const s = E.on, { way, cast } = s, tail = cast.at(-1), sh = P.chatter.shouts; let was = null, ride = 0; sh.chant = chant; if (how !== 'path') sh.seen = true;
+  for (let i = 0; i < turn; i++) P.rnd();
+  if (how === 'foot') { way.at(way.L / 2, 2.2, o); you.x = o.x; you.y = o.y; }
+  for (let i = 0; i < 30 * 75 && E.on === s; i++) {
+    if (how === 'bike') { if (!ride && tail.run > 45) { ride = tail.run - 38; you.walk = false; you.craft = 'e-bike'; you.v = 6; } if (ride) { ride += .2; if (ride > cast[0].run + 6 || ride > way.L - 3) break; way.at(ride, .3, o); Object.assign(you, { x: o.x, y: o.y, z: o.z, a: o.a, look: o.a }); } } else { const q = cast.filter((p) => !p.last && p.d > 1.2).sort((a, b) => a.d - b.d)[0], p = !q || q.d > 20 ? tail : q; you.look = Math.atan2(p.y - you.y, p.x - you.x); }
+    step(); if (ride) for (const p of cast) { const c = Math.cos(you.a), n = Math.sin(you.a), x = p.x - you.x, y = p.y - you.y; if (abs(x * c + y * n) < .15) room.push(abs(x * n - y * c)); } if (P.says && P.says !== was && P.says.p.run !== undefined) out.push({ text: P.says.text, p: P.says.p, at: i / 30, i: cast.indexOf(P.says.p) }); was = P.says;
+  } return { out, room, w };
+};
+test('a run club calls out as it passes: one or two lines, the last one late, and nothing twice', async () => {
+  const say = (t) => LINES.lines.find((l) => l.say === t), club = list.filter((e) => e.what === 'run'); let talked = 0, late = 0, said = []; const heard = [];
+  for (const e of club) for (const spot of e.places.slice(0, 3)) { const { out } = await listen(e, spot, 'foot', { said, rain: spot === e.places[1] ? 1 : 0 }), at = `${e.name}, ${spot.name}`; said = out.kept || said; assert.ok(out.length <= 2, `${at}: ${out.map((s) => s.text).join(' / ')}`); if (out.length) talked++; heard.push(...out.map((s) => s.text)); const [a, b] = out; if (b) { late++; assert.ok(!a.p.last && b.p.last && b.at - a.at > 4, `${at}: the last one answers late`); if (say(a.text)?.then) assert.equal(b.text, say(a.text).then); } }
+  assert.ok(talked >= 8, `they call out ${talked} times of 9`); assert.ok(late >= 4); assert.equal(new Set(heard).size, heard.length, `twice: ${heard.join(' / ')}`);
+});
+test('now and then one of them calls, the pack answers, and the last one too late', async () => {
+  const e = list[0], { out } = await listen(e, e.places[2], 'foot', { chant: true }), l = LINES.lines.find((q) => q.say === out[0].text); assert.ok(answers(l).length > 1); assert.deepEqual(out.map((s) => s.text), [l.say, ...answers(l)]); assert.notEqual(out[0].p, out[1].p); assert.ok(!out[1].p.last && out[2].p.last && out[2].at - out[1].at > 4);
+});
+test('"Walker!" goes down the line when somebody is in their way, "Bike back!" up the line when a bike comes, and they make room', async () => {
+  let walker = 0, tries = 1; for (const e of list.filter((q) => q.what === 'run')) for (const spot of e.places.slice(0, 3)) { const { out } = await listen(e, spot, 'path', { turn: tries++ }), c = out.filter((s) => s.text === 'Walker!'); if (c.length > 1) { walker++; assert.ok(c.length <= 4 && c.every((s, i) => !i || (s.i > c[i - 1].i && s.at - c[i - 1].at < 5)), 'from the front to the back'); } } assert.ok(walker >= 2 && walker <= 8, `${walker} times of 9`);
+  for (const spot of list[0].places) { const { out, room } = await listen(list[0], spot, 'bike'), c = out.filter((s) => s.text === 'Bike back!'); assert.ok(c.length > 1 && c.length <= 4, `${spot.name}: ${c.length} calls`); assert.ok(c.every((s, i) => !i || s.i < c[i - 1].i), 'from the back to the front'); room.sort((a, b) => a - b); assert.ok(room.length > 10 && room[0] > .8 && room[floor(room.length / 2)] > 1.05, `${spot.name}: ${room[0]?.toFixed(2)}, ${room[floor(room.length / 2)]?.toFixed(2)} m from the bike`); }
 });
 for (const [what, name, reach] of [['dogs', 'dog walkers talk while their dogs chase each other around them', 8.6], ['taichi', 'tai chi in the park, slowly', 8], ['yoga', 'yoga on the grass, one of them asleep', 8]]) test(name, async () => {
   await each(what, async (e, spot) => {

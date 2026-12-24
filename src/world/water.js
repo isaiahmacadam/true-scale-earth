@@ -113,7 +113,7 @@ export function waterMaterial(kind = 'lake') {
           bed *= 1. + near * max(net, 0.) * net * 1.5 * cs * uSun.y * (1. - uCover) * smoothstep(.02, .35, down); deep = mix(deep, vec3(.050, .066, .046) * sun, shallow * exp(-sh.y * .045)); deep = mix(deep, bed * sun * (1. - uNight * .6), exp(-way * CLEAR) * shallow); }
         #ifdef FINE
         // light shines through a wave that rears up, the more the less water is in the way: across it at this height, and longer for a ray that dives below its foot
-        if (rears > 0.) { float l = thick * (1. + 2. * thick * dive / (length(in_.xz) * high)) + .25; vec3 behind = skyMap(normalize(vec3(v.x, abs(v.y) + .12, v.z)), 4.).rgb * .8 + uSunCol * cs * (1. - uCover) * (.04 + .3 * on); deep = mix(deep, behind, exp(-l * CLEAR * 1.6) * rears); thin = exp(-l * 3.) * rears; }
+        if (rears > 0.) { float l = thick + (2. * thick * thick + .5 * bulk) * dive / (length(in_.xz) * high) + .25; vec3 behind = skyMap(normalize(vec3(v.x, abs(v.y) + .12, v.z)), 4.).rgb * .8 + uSunCol * cs * (1. - uCover) * (.04 + .3 * on); deep = mix(deep, behind, exp(-l * CLEAR * 1.6) * rears); thin = exp(-l * 3.) * rears; }
         #endif
         vec3 c = mix(deep, sky, f);
         c += glitter(v, uSun, g, s2, uSunCol) * cs * (1. - uCover) + glitter(v, uMoon, g, s2, vec3(.62, .74, 1.) * .16 * abs(uMoonLit)) * uNight * (1. - uCover);

@@ -60,6 +60,10 @@ test('a wave is lit from the side that faces you: the slope the water is shaded 
   // `to` in water.js points out to sea, so what falls that way is taken off the slope
   assert.match(readFileSync(new URL('../src/world/water.js', import.meta.url), 'utf8'), /g -= vec2\(to\.x, -to\.y\) \* clamp\(w\.y/);
 });
+test('a low wave has no bright thread along its top: light dives into it there, and nothing jumps from its front to its back', () => {
+  assert.match(COMING, /bulk = \(1\. - storm\) \* back \* back \* m \* m;/); assert.match(COMING, /else if \(storm < 1\.\) thick = mix\(q \*/);
+  assert.match(readFileSync(new URL('../src/world/water.js', import.meta.url), 'utf8'), /float l = thick \+ \(2\. \* thick \* thick \+ \.5 \* bulk\) \* dive/);
+});
 test('what floats off a beach goes over the same waves that the water draws', () => {
   // the sums of the shader that give the height, word for word: whoever changes them changes rise() and beachAt() in heave.js too
   for (const part of ['grow = wear * (1. - smoothstep(7., 64. * .8, d)) * smoothstep(0., 3.5, d)', 'storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + 2.9 * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);', 'wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));', 'o.x += high * e;']) assert.ok(COMING.includes(part), part);

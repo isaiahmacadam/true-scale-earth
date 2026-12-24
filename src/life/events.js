@@ -76,11 +76,11 @@ export const SHIRTS = ['#d8342b', '#f0642d', '#f39a1f', '#f2cf2a', '#b9d63a', '#
 // somebody drops back to keep them company.
 class Run {
   constructor(all, place, me, now, event, n, fresh) {
-    this.all = all; this.cast = []; this.things = []; this.time = 0; const P = all.people, r = P.rnd, way = this.way = place.way || new Way(P, place.at, event.town ? 150 : 125, event.town); if (!place.way) { if (way.L < 110) return; const far = (s) => { way.at(s, 0, Q); return hypot(Q.x - me.x, Q.y - me.y); }; if (far(way.L - 1) > far(1)) way.flip(); } const from = way.at(3, 0, {});        // they come from the farther end if (hypot(from.x - me.x, from.y - me.y) < 45 && !fresh) return;
+    this.all = all; this.cast = []; this.things = []; this.time = 0; const P = all.people, r = P.rnd, way = this.way = place.way || new Way(P, place.at, event.town ? 150 : 125, event.town); if (!place.way) { if (way.L < 110) return; const far = (s) => { way.at(s, 0, Q); return hypot(Q.x - me.x, Q.y - me.y); }; if (far(way.L - 1) > far(1)) way.flip(); } const from = way.at(3, 0, {}); if (hypot(from.x - me.x, from.y - me.y) < 45 && !fresh) return;          // they come from the farther end
     const first = floor(r() * SHIRTS.length); let gap = 0;
     for (let i = 0; i < n; i++) {      // `gap`: how far behind the first; the pack gets thinner towards its end
       const last = i === n - 1, mate = i === n - 2, s = (place.start || 1) - gap, o = way.at(max(0, s), 0, {}), p = all.put('jog', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'trot', 'run'); Object.assign(p, { moves: true, run: s, gap, home: last ? .45 : mate ? -.45 : [-.75, .1, .9][i % 3] + (r() - .5) * .35, lane: 0, v: 2.6, swing: r() * 6, last, mate, puff: 9 + r() * 5, zTo: o.z, notice: r() < .3 });
-      p.lane = p.home; p.tone[2] = SHIRTS[(first + i * 7) % SHIRTS.length]; if (last) p.lines = event.behind; if (s < 0 || !fresh) p.grow = 0; this.cast.push(p); gap += i % 3 === 2 ? 1.5 + r() * 1.1 + i * .10 : .35 + r() * .5; if (i === n - 3) gap += 9;
+      p.lane = p.home; p.tone[2] = SHIRTS[(first + i * 7) % SHIRTS.length]; if (s < 0 || !fresh) p.grow = 0; this.cast.push(p); gap += i % 3 === 2 ? 1.5 + r() * 1.1 + i * .10 : .35 + r() * .5; if (i === n - 3) gap += 9;
       if (i === 4 && now.rain > .4) all.people.hold(p, 'umbrella');          // there is always one
     } this.pace = 2.55 + r() * .2;
   }
@@ -106,13 +106,17 @@ class Run {
   // the light they run by; a crossing that the map has without one gets that of the junction beside it. Runners need less time than walkers
   light(g) { const { net } = this.all.people, long = g.to - g.from; let { ctrl, phase } = g.w; if (ctrl < 0 && long > 9) { ctrl = net.signalAt(g.x, g.y, 20); this.way.at(g.from, 0, Q); if (ctrl >= 0) phase = net.phaseOf(ctrl, Q.a); } return { kind: ctrl < 0 ? 0 : 1, ctrl, phase, line: { L: long * .75 } }; }
   away(me) { return min(...this.cast.map((p) => hypot(p.x - me.x, p.y - me.y))); }
+  // a bike or scooter comes up from behind: they make room for it before it is there. bike: seconds this still counts
+  behind(me) { if (me.walk || me.ghost || me.v < 3.2) return false; const c = cos(me.a), s = sin(me.a); return this.cast.some((p) => { const x = p.x - me.x, y = p.y - me.y, f = x * c + y * s; return f > 0 && f < 26 && abs(x * s - y * c) < 3 && cos(p.a - me.a) > .7; }); }
+  // uphill, more than 4 in 100
+  climbs(p) { const { way } = this, a = clamp(p.run, 0, way.L - 13), z = way.at(a, 0, Q).z; return way.at(a + 12, 0, Q).z - z > .5; }
   step(dt, me) {
-    const { way, cast, all } = this, P = all.people, T = P.terrain, head = cast[0], tail = cast.at(-1), mate = cast.at(-2); this.time += dt; if (this.over) return; const left = cast.find((p) => p.held && p.held.to < head.run)?.held, next = left && way.gates.find((o) => o.from > left.to), beyond = left && min(left.to + 9, next ? this.stop(next) : 1e9);          // a road that some of them still have to cross
+    const { way, cast, all } = this, P = all.people, T = P.terrain, head = cast[0], tail = cast.at(-1), mate = cast.at(-2); this.time += dt; if (this.over) return; this.bike = this.behind(me) ? 1.5 : max(0, (this.bike || 0) - dt); const left = cast.find((p) => p.held && p.held.to < head.run)?.held, next = left && way.gates.find((o) => o.from > left.to), beyond = left && min(left.to + 9, next ? this.stop(next) : 1e9);          // a road that some of them still have to cross
     for (const p of cast) {
       let want; if (p === head) want = this.pace; else if (p === tail) { const lag = head.run - p.run - (mate.gap - 9); p.puff -= dt; if (p.puff < 0) { p.walks = !p.walks && lag < 34; p.puff = p.walks ? 4 + P.rnd() * 3 : 9 + P.rnd() * 7; } want = p.walks ? 1.45 : lag > 26 ? 3.15 : lag < 9 ? 2.3 : 2.85; }
       else if (p === mate) want = tail.v + clamp((tail.run + .5 - p.run) * .8, -.8, .8); else want = this.pace + clamp((head.run - p.gap - .5 * sin(this.time * .13 + p.swing) - p.run) * .35, -.6, .7);
       p.slot = undefined; let room = this.kerb(p); const g = way.gates.find((o) => p.run > o.from - 1.5 && p.run < o.to + 1.5), on = g && p.run > g.from && p.run < g.to + 1; if (g && (on || p.held)) P.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 });
-      let near = 9, side = 0; if (way.town) for (const q of cast) if (q !== p && abs(q.run - p.run) < .7 && hypot(q.x - p.x, q.y - p.y) < .6) { const e = p.lane - q.lane; side = abs(e) > .02 ? sign(e) : p.n < q.n ? -1 : 1; if (q.run > p.run || (q.run === p.run && q.n < p.n)) near = min(near, q.v * .75); }          // nobody runs in somebody else: one drops back, both move apart
+      let near = 9, side = 0; if (way.town || this.bike) for (const q of cast) if (q !== p && abs(q.run - p.run) < .7 && hypot(q.x - p.x, q.y - p.y) < .6) { const e = p.lane - q.lane; side = abs(e) > .02 ? sign(e) : p.n < q.n ? -1 : 1; if (q.run > p.run || (q.run === p.run && q.n < p.n)) near = min(near, q.v * .75); }          // nobody runs in somebody else: one drops back, both move apart
       p.apart = side ? clamp((p.apart || 0) + side * dt * 1.6, -.6, .6) : (p.apart || 0) * (1 - min(1, dt * .5));
       if (on) want = max(want, 2.5); else if (left && p.run > left.to) room = min(room, this.place(p, (q) => q.run > left.to, beyond)); if (room < 9) want = min(want, room < .12 ? 0 : sqrt(3 * room)); want = min(want, max(on ? 1 : .5, near));
       p.v += clamp(want - p.v, -(room < 9 ? 3 : 1.6) * dt, 1.4 * dt); p.run += p.v * dt;
@@ -131,7 +135,7 @@ class Run {
     const P = this.all.people, c = cos(p.a), s = sin(p.a); let off = 0; const see = (x, y, wide, far = 5.5) => { const dx = x - p.x, dy = y - p.y, f = dx * c + dy * s, e = dx * s - dy * c; if (f > -.4 && f < far && abs(e - (off - (p.off || 0))) < wide) off = (p.off || 0) + (e > 0 ? e - wide - .1 : e + wide + .1); };
     if (p.d < 60) { for (const q of P.list) if (q !== p && q.d < 70) { const own = this.cast.includes(q); see(q.x + q.ox, q.y + q.oy, own ? .5 : .75, own ? 1.3 : 5.5); } const I = floor(p.x / 6), J = floor(p.y / 6), t = P.things; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of t.get(`${I + i},${J + j}`) || []) see(b.x, b.y, b.r + .4, 4); }
     // round you on the side where the path has more room
-    if (!me.ghost) { const dx = me.x - p.x, dy = me.y - p.y, f = dx * c + dy * s, m = p.lane + dx * s - dy * c; if (f > -.6 && f < 10 && abs(m - p.home - off) < 1.2) off = (m + (p.l ?? 1) > (p.r ?? 1) - m ? m - 1.25 : m + 1.25) - p.home; }
+    if (!me.ghost) { const dx = me.x - p.x, dy = me.y - p.y, f = dx * c + dy * s, m = p.lane + dx * s - dy * c; if (f > (this.bike ? -14 : -.6) && f < 10 && abs(m - p.home - off) < 1.2) off = (m + (p.l ?? 1) > (p.r ?? 1) - m ? m - 1.25 : m + 1.25) - p.home; }
     p.off = clamp(off, -2, 2);
   }
 }
