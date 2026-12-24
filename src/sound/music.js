@@ -44,8 +44,12 @@ export class Quietly {
   // kind: 'sea' while you stand and look out over the water, 'air' from take-off to landing, 'title' on the title screen if somebody asked for music, or null
   step(dt, kind, loud = 1) {
     const s = this.s; this.time += dt; if (kind && kind === this.kind) this.held += dt; else if (kind) { this.kind = kind; this.held = 0; this.patience = kind === 'sea' ? 40 + this.rnd() * 35 : 110 + this.rnd() * 25; } this.lost = kind ? 0 : this.lost + dt; if (this.lost > 2) this.kind = null;
-    const want = this.on && (kind || (this.playing && this.lost < 2)) && !s.players.some((m) => m.playing && m.v.d < 150);
-    if (this.playing) { this.level = Math.min(1, Math.max(0, this.level + (want ? dt / (kind === 'title' ? 4 : IN) : -dt / OUT))); if (!want && !this.level) { this.now.stop?.(); this.rest(); } else if (!this.now.step(s.bus.music)) this.rest(); }
+    const enabled = this.on && s.on !== false && s.volume?.all !== 0;
+    const want = enabled && (kind || (this.playing && this.lost < 2)) && !s.players.some((m) => m.playing && m.v.d < 150);
+    if (!this.playing && (this.disc?.pending || this.disc?.b) && (!want || kind !== 'air')) this.disc.stop();
+    // A landing beside the sea still ends the flight. Keep the short grace period for a bounce on the water.
+    const carry = want && (this.now !== this.disc || !kind || kind === 'air');
+    if (this.playing) { this.level = Math.min(1, Math.max(0, this.level + (carry ? dt / (kind === 'title' ? 4 : IN) : -dt / OUT))); if (!carry && !this.level) { this.now.stop?.(); this.rest(); } else if (!this.now.step(s.bus.music)) this.rest(); }
     else if (want && kind === 'air') { if (this.time > this.next && this.held > FETCH) { this.disc ||= this.record(); if (this.held > this.patience && this.disc.ready) this.begin(this.disc); } }
     else if (want && (kind === 'title' ? (this.wait -= dt) < 0 : this.time > Math.max(this.next, this.early) && this.held > this.patience) && score()) { if (kind === 'sea' && this.rnd() < .35) this.next = this.time + 240 + this.rnd() * 240; else this.begin(this.p, tunes.SKIES[this.k++ % tunes.SKIES.length]); }
     s.to(s.bus.music.gain, this.level ** 2 * loud, .15);

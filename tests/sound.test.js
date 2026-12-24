@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RECIPES } from '../src/sound/recipes.js';
 import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
-import { spare } from '../src/sound/record.js';
+import { Recording, spare } from '../src/sound/record.js';
 import { Quietly, loaded } from '../src/sound/music.js'; import { SKIES, TUNES, arrange, line } from '../src/sound/tunes.js';
 import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
 import { silence } from '../src/sound/unlock.js';
@@ -81,4 +81,188 @@ test('a recording is small, lies in its folder and is credited as free for every
   assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`), 0); assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`, 61), 1); assert.equal(say(f, `\`${f}\` by A, ${link}, CC BY 4.0`), 1); assert.equal(say(f, `\`${f}\` by A, CC0`), 1); assert.equal(say(f, ''), 1); assert.equal(say('src/crow.mp3', 'src/crow.mp3 https://a.org CC0'), 1);
   assert.equal(wrongSounds([1, 2, 3].map((i) => ({ name: `public/sounds/a${i}.bin`, KB: 50, sound: true })), [1, 2, 3].map((i) => `public/sounds/a${i}.bin ${link} CC0`).join('\n'), limit).length, 1);
   const b = (...v) => Buffer.from([...v, ...Array(16).fill(0)]); assert.ok(isSound('a.ogg', b(0))); assert.ok(isSound('a.bin', b(0x49, 0x44, 0x33, 4))); assert.ok(isSound('a.bin', b(0xff, 0xfb, 0x90, 0))); assert.ok(!isSound('a.bin', b(0x1f, 0x8b, 8, 0))); assert.ok(!isSound('a.js', b(0x2f, 0x2f)));
+});
+
+test('a delayed or uncooked sound leaves the last voice free until it can play', () => {
+  const s = new Mixer(), at = { x: 0, y: 0 }, c = s.c = { state: 'running', currentTime: 0 };
+  s.slots = 1; s.table = RECIPES; s.dull = { nature: {}, city: {} };
+  let ready = false;
+  s.buffer = (name) => name === 'car' || ready;
+  s.wire = (v) => { v.node = { g: {}, f: {}, s: {}, p: {}, end: c.currentTime + .24 }; };
+  s.cut = (v) => { v.node = null; };
+  const car = s.voice('car', { ...at, gain: .1 }), hit = s.play('land', { ...at, wait: .5 });
+  s.mix(.1); assert.ok(car.node); assert.ok(!hit.node);
+  c.currentTime = .5; s.mix(.1); assert.ok(car.node); assert.ok(!hit.node);
+  ready = true; c.currentTime = .6; s.mix(.1); assert.ok(!car.node); assert.ok(hit.node);
+  c.currentTime = .9; s.mix(.1); assert.ok(car.node); assert.deepEqual(s.voices, [car]);
+});
+
+test('a steady target needs one automation event, including when it is zero', () => {
+  const s = new Mixer(), values = [], p = { setTargetAtTime(v) { values.push(v); } };
+  s.c = { currentTime: 0 };
+  for (const v of [0, 0, .5, .5, .5, 0, 0]) { s.to(p, v); s.c.currentTime += 1 / 60; }
+  assert.deepEqual(values, [0, .5, 0]);
+});
+
+test('shoe contacts and landings vary without clipping, and repeated steps do not play the same buffer twice', () => {
+  const s = new Mixer(); s.c = { state: 'running', currentTime: 0 }; s.table = RECIPES;
+  for (const n of ['step-stone', 'step-boards', 'step-gravel', 'step-sand', 'step-grass', 'land']) {
+    let previous;
+    for (let i = 0; i < 4; i++) {
+      const d = cook(n, s.recipe(n), i);
+      assert.ok(d.length < RATE * .35 && d.every((v) => Math.abs(v) < .9));
+      assert.equal(Math.abs(d[0]) + Math.abs(d.at(-1)), 0);
+      assert.notDeepEqual(d, previous); previous = d;
+    }
+    let last;
+    for (let i = 0; i < 20; i++) {
+      const v = s.play(n, { x: 0, y: 0 });
+      assert.notEqual(v.variant, last); last = v.variant;
+      s.play('air-brake', { x: 0, y: 0 });
+    }
+  }
+});
+
+test('rain follows the direction of the shore and trees, and shelter cuts out both', () => {
+  const s = new Mixer(), pans = {}, a = new Around(s, {});
+  s.c = {}; s.bed = (name, g, opts) => { if (g) pans[name] = opts?.pan; else delete pans[name]; };
+  a.look = () => {}; a.water = [{ d: 2, a: Math.PI / 2 }]; a.treeAt = [0, -.8]; a.trees = 1;
+  const update = () => a.update(.1, { v: 0 }, { rain: 1, wet: 1, hour: 12, light: { rise: 6, set: 18 } });
+  update(); assert.ok(pans['rain-water'] < 0 && pans['rain-leaves'] > 0);
+  s.ear.a = Math.PI; update(); assert.ok(pans['rain-water'] > 0 && pans['rain-leaves'] < 0);
+  a.roof = 1; update(); assert.ok(!('rain-water' in pans) && !('rain-leaves' in pans) && 'rain-roof' in pans);
+});
+
+test('muted flights skip the recording and landing by the sea still fades it out', () => {
+  const s = { players: [], bus: { music: {} }, to() {}, on: false, volume: { all: 1 } };
+  const q = new Quietly(s, () => .5);
+  let fetched = 0, stopped = 0;
+  q.record = () => { fetched++; return { ready: true, begin() {}, step: () => true, stop() { stopped++; } }; };
+  const fly = (kind, seconds) => { for (let i = 0; i < seconds * 10; i++) q.step(.1, kind); };
+  fly('air', 160); s.on = true; s.volume.all = 0; fly('air', 160); assert.equal(fetched, 0);
+  s.volume.all = 1; fly('air', 30); assert.equal(fetched, 1); assert.equal(q.level, 1);
+  fly('sea', 10); assert.equal(stopped, 1); assert.equal(q.level, 0); assert.equal(q.playing, false);
+});
+
+test('flight music decodes on demand and a late result cannot survive landing', async (t) => {
+  const pending = [];
+  const old = globalThis.OfflineAudioContext;
+  t.after(() => { if (old) globalThis.OfflineAudioContext = old; else delete globalThis.OfflineAudioContext; });
+  globalThis.OfflineAudioContext = class {
+    decodeAudioData() { return new Promise((resolve) => pending.push(resolve)); }
+  };
+  const disc = new Recording({}, Promise.resolve(new ArrayBuffer(1)));
+  await Promise.resolve(); assert.equal(pending.length, 0);
+  assert.equal(disc.ready, false); assert.equal(disc.ready, false); assert.equal(pending.length, 1);
+  disc.stop(); assert.equal(disc.ready, false); assert.equal(pending.length, 1);
+  pending[0]({}); await Promise.resolve(); assert.equal(disc.ready, false); assert.equal(pending.length, 2);
+  pending[1]({}); await Promise.resolve(); assert.equal(disc.ready, true);
+  disc.stop(); assert.equal(disc.b, null);
+});
+
+test('a delayed horn behind a building sounds muffled from its first sample', () => {
+  const s = new Mixer();
+  s.c = { state: 'running', currentTime: 0 }; s.table = RECIPES; s.dull = { nature: {}, city: {} };
+  s.between = () => 1; s.buffer = () => true;
+  s.wire = (v) => { assert.equal(v.hidden, 1); v.node = { g: {}, f: {}, s: {}, p: {}, end: 5 }; };
+  const horn = s.play('ship-horn', { x: 343, y: 0 });
+  s.mix(.1); assert.ok(!horn.node);
+  s.c.currentTime = 1; s.mix(.1); assert.ok(horn.node);
+});
+
+test('steps follow the walking camera, alternate feet and stay quiet in the air and on the tour', () => {
+  const s = new Mixer(), a = new Around(s, {}), played = [];
+  s.play = (name, at) => played.push({ name, ...at });
+  const me = { x: 0, y: 0, z: 0, a: 0, walk: true, v: 1.67, dist: 0 };
+  const walk = (seconds, wet = 0) => {
+    for (let i = 0; i < 60 * seconds; i++) { a.steps(me, { wet }); me.dist += me.v / 60; }
+  };
+  walk(10);
+  assert.equal(played.length, 18);
+  assert.ok(played.every((p, i) => p.name === 'step-asphalt' && (i % 2 ? p.y > 0 : p.y < 0)));
+  const count = played.length;
+  me.auto = true; walk(2); me.auto = false; me.air = true; walk(2); me.air = false;
+  me.v = 0; walk(1); assert.equal(played.length, count);
+  me.v = 5; walk(1, 1);
+  assert.equal(played.at(-1).name, 'step-wet');
+  assert.ok(played.at(-1).gain > played[0].gain && played.at(-1).rate > played[0].rate);
+  a.roof = 1; walk(1, 1); assert.equal(played.at(-1).name, 'step-asphalt');
+  a.under = 'grass'; a.roof = 0; walk(1, 1); assert.equal(played.at(-1).name, 'step-grass');
+});
+
+test('an atrium shelters only its footprint below the roof and is never a shop', () => {
+  const s = new Mixer(), a = new Around(s, { city: { tiles: new Map() }, man: {} });
+  a.halls.push({ atrium: [[0, 0], [14, 0], [10, 30], [0, 30]], z: 35 });
+  const at = (x, z) => {
+    a.turn = 6; a.look({ x, y: 20, z }, { hour: 12 });
+    assert.equal(a.rooms.length, 0);
+    return [a.atrium, a.roof];
+  };
+  assert.deepEqual(at(6, 1), [true, 1]);
+  assert.deepEqual(at(13, 1), [false, 0]);
+  assert.deepEqual(at(6, 36), [false, 0]);
+  a.room = 1; assert.deepEqual(at(19, 1), [false, 1]);
+});
+
+test('the two reflections are shared, fade through the door and disconnect outside', () => {
+  let delays = 0, detached = 0;
+  const node = () => ({ gain: { setTargetAtTime() {} }, frequency: {}, Q: {}, delayTime: {}, pan: {},
+    connect(out) { return out; }, disconnect() { detached++; } });
+  const s = new Mixer();
+  s.bus = { ride: node() }; s.all = node();
+  s.c = { currentTime: 0, createGain: node, createBiquadFilter: node, createStereoPanner: node,
+    createDelay() { delays++; return node(); } };
+  s.hall(false, 0); assert.equal(delays, 0);
+  s.hall(true, 1); s.hall(false, 2); s.hall(true, 2.3);
+  assert.equal(delays, 2); assert.equal(detached, 0);
+  s.hall(false, 4); assert.equal(detached, 2); assert.equal(s.reflections, null);
+});
+
+test('all dry and wet footstep variants fit in a megabyte together', () => {
+  let bytes = 0;
+  for (const [name, recipe] of Object.entries(RECIPES)) if (name.startsWith('step-')) {
+    for (let i = 0; i < 4; i++) {
+      const samples = cook(name, recipe, i);
+      assert.ok(samples.every((x) => Math.abs(x) < .9));
+      assert.equal(Math.abs(samples[0]) + Math.abs(samples.at(-1)), 0);
+      bytes += samples.byteLength;
+    }
+  }
+  assert.ok(bytes > 0 && bytes < 1000000);
+});
+
+test('footsteps stay soft and grow quicker and a little stronger from slow walking through sprinting', (t) => {
+  t.mock.method(Math, 'random', () => .5);
+  let last = { gain: 0, rate: 0, count: 0 };
+  for (const speed of [2, 6, 12, 18, 40]) {
+    const s = new Mixer(), a = new Around(s, {}), steps = [];
+    s.play = (_, at) => steps.push(at);
+    const v = speed / 3.6;
+    for (let i = 0; i < 600; i++) a.steps({ x: 0, y: 0, walk: true, v, dist: i * v / 60 }, { wet: 0 });
+    const { gain, rate } = steps[0];
+    assert.ok(gain > last.gain && rate > last.rate && steps.length > last.count);
+    assert.ok(steps.every((p) => p.gain < (speed <= 6 ? .22 : .43)));
+    last = { gain, rate, count: steps.length };
+  }
+});
+
+test('a gust needs real trees and wind, and shares long pauses with water at a nearby hull', () => {
+  const s = new Mixer(), played = [], sky = { w: 80, h: 80, e: [-80, -80], sea: 0, roof: new Uint8Array(6400), built: () => 0, stands: () => 13 };
+  const a = new Around(s, { skyline: sky, man: { boats: [18, 2, 0, 0, 0, 0, -6, 1, 0, 0, 0, 0] } });
+  const me = { x: 0, y: 0, z: 2, v: 0 }, w = { hour: 12, day: 90, light: { rise: 5, set: 20 }, rain: 0, wind: 5 };
+  s.play = (name, at) => { if (name === 'hull' || name === 'canopy') played.push([name, at]); };
+  const tick = () => a.events(.1, me, w, 1, 1);
+  for (const n of ['hull', 'canopy', 'land']) { assert.ok(!s.rests(n)); assert.ok(!RECIPES[n].loop); }
+  a.next.detail = 0; a.turn = 2; a.look(me, w); tick();
+  assert.equal(a.trees, 0); assert.equal(played.length, 0);
+  sky.built = () => 8; a.turn = 2; a.look(me, w);
+  w.wind = 0; tick(); w.wind = 5; a.roof = 1; tick(); a.roof = 0;
+  me.fly = true; tick(); me.fly = false; w.rain = .6; tick(); w.rain = 0;
+  assert.equal(played.length, 0);
+  tick(); assert.equal(played[0][0], 'canopy'); assert.equal(played[0][1].x, 4);
+  a.turn = 5; a.look(me, w);
+  for (let i = 0; i < 150; i++) tick();
+  assert.equal(played.length, 1);
+  a.next.detail = 0; tick();
+  assert.equal(played[1][0], 'hull'); assert.equal(played[1][1].x, -6);
 });
