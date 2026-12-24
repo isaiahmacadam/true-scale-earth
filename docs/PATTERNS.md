@@ -16,6 +16,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 | A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
 | A bench, sign or other street object | [templates/prop.js](../templates/prop.js) | `src/world/props.js` |
 | Building sites with fences, frames and cranes | a list of building permits for the city, then `pipeline/21_sites.py` | `src/world/sites.js` |
+| A picture texture for a person's face, hair or clothes | [PEOPLE_TEXTURES.md](PEOPLE_TEXTURES.md) | none yet |
 | A flag | `s.flag()` or `raise()`, with the design in [src/world/flags.js](../src/world/flags.js) | `cities/vancouver/models/city-hall-grounds.js` |
 | Paving between a sloping street and a level deck | `s.ground()` for an outline, `s.run()` for a path. Both lay it evenly ([src/world/even.js](../src/world/even.js)), so it doesn't look like waves | `cities/vancouver/models/robson-square.js` |
 | A surface | [templates/surface.js](../templates/surface.js) | `src/core/surfaces.js` |
@@ -26,7 +27,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 
 1. **Draw many as one.** The parts of a landmark or object are joined into one shape (`Kit`). Copies of the same thing are drawn together (`Pool` in `src/world/scatter.js`, `instances` in `src/world/site.js`).
 2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
-3. **Make surfaces in code.** No picture files. Work in metres, so that nothing stretches.
+3. **Make surfaces in code.** No picture files, except [textures for people](PEOPLE_TEXTURES.md). Work in metres, so that nothing stretches.
 4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
 5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
@@ -47,6 +48,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Shapes in memory | 220 MB | 220 MB | 208 MB |
 | Memory used by the program | 350 MB | 350 MB | 326 MB |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
+| Picture textures of the people, on the graphics card | 64 MB | 16 MB | none yet |
 | Program at the start, compressed | 450 KB | 450 KB | 446 KB |
 | Any part of the program that loads later | 30 KB | 30 KB | 23 KB |
 | One 400 m tile | 400 KB | 400 KB | 307 KB |

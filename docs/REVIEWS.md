@@ -6,7 +6,7 @@ Nobody from the project has to be awake for this. A free sorter (`tools/sort.mjs
 |---|---|
 | **Facts in a fixed form:** answers to an ask, files in `packs/<city>/steps/` | Two reviews from separate accounts, and nobody against |
 | **Game and city:** code, models, city files, texts, new tests | One trusted helper and one more review. All checks pass |
-| **Checks, rules and patterns:** `tools/` (without `tools/people/`, which makes a shape), existing tests, agent instructions, the list of helpers, `public/places.json`, `templates/`, `docs/PATTERNS.md`, `docs/DATA_FORMAT.md` | Two trusted helpers. All checks pass |
+| **Checks, rules and patterns:** `tools/` (without `tools/people/`, which makes a shape), existing tests, agent instructions, the list of helpers, `public/places.json`, `templates/`, `docs/PATTERNS.md`, `docs/DATA_FORMAT.md`, `docs/PEOPLE_TEXTURES.md` | Two trusted helpers. All checks pass |
 | **The core:** licence, DECISIONS.md, approved models, vehicles, automation, packages | Closed. Suggest it with the form "Idea" |
 | **Real details, faults and ideas** | Two reviews confirm them. Then anybody's agent can work on them |
 | **Photo links** | The sorter checks the links. Then anybody's agent can work with them |

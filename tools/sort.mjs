@@ -85,7 +85,7 @@ const helperSays = (item, trust, words) => item.comments.some((c) => [trust.owne
 const agreed = (r, trust) => r.agree - 2 * (r.disagree + r.unfinished) >= trust.rules.agree, settled = (r, trust, now) => agreed(r, trust) && now - r.since >= trust.rules.waitHours * 36e5, refuted = (r, trust) => r.disagree - 2 * r.agree >= trust.rules.agree;
 
 // ---- pull requests: which files decide who has to agree
-const CORE = /^(\.|DECISIONS\.md|LICENSE|APPROVED_MODELS\.md|package(-lock)?\.json|tools\/classes\.json)/, PATTERN = /^(docs\/(PATTERNS|DATA_FORMAT)\.md$|templates\/)/, GUARD = /^(tools\/(?!people\/)|vite\.config|index\.html|CONTRIBUTING\.md|docs\/REVIEWS\.md|public\/places\.json)|(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$/, FACTS = /^packs\/[a-z0-9-]+\/steps\/[^/]+\.csv$/;
+const CORE = /^(\.|DECISIONS\.md|LICENSE|APPROVED_MODELS\.md|package(-lock)?\.json|tools\/classes\.json)/, PATTERN = /^(docs\/(PATTERNS|DATA_FORMAT|PEOPLE_TEXTURES)\.md$|templates\/)/, GUARD = /^(tools\/(?!people\/)|vite\.config|index\.html|CONTRIBUTING\.md|docs\/REVIEWS\.md|public\/places\.json)|(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$/, FACTS = /^packs\/[a-z0-9-]+\/steps\/[^/]+\.csv$/;
 export function lane(files) {
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)); if (!names.length || names.some((n) => CORE.test(n))) return 'core';
   if (names.some((n) => GUARD.test(n) || PATTERN.test(n)) || files.some((f) => /^tests\//.test(f.filename) && f.status !== 'added')) return 'guard';

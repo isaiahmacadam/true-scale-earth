@@ -25,6 +25,7 @@
   "doors": { "below": 43, "above": 60, "nothing": 14 },
   "roam": { "trapped": 0, "through": 29, "blocked": 253, "water": 17, "drop": 8, "step": 71 },
   "sound": { "clipKB": 60, "clipsKB": 1000, "musicKB": 2000, "musicsKB": 4000 },
+  "peopleTextures": { "goalKB": 64, "mostKB": 1000, "side": 2048, "phoneMB": 16, "computerMB": 64 },
   "libraries": ["@fontsource-variable/figtree", "@fontsource/barlow-condensed", "three", "vite"],
   "landmark": { "triangles": 160000, "calls": 16, "KB": 15, "colours": 400 },
   "speed": {

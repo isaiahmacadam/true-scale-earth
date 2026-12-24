@@ -15,7 +15,7 @@
       "tools/people/"
     ],
     "wanted": 1,
-    "must": "Stylized realism, as packs/game/tasks/better-people.md describes it. One skeleton for everybody, 1.72 m tall, with the bones and joints in src/life/gait.js, drawn as copies. Three versions: near, middle and far. Every body has a field build: 'slender', 'average', 'muscular' or 'heavy', and is drawn for people whose p.build is the same word. Age, build, skin, hair and clothes still come from src/life/wardrobe.js, and every movement in gait.js still works: walk, run, sit, wave, swim, play.",
+    "must": "Stylized realism, as packs/game/tasks/better-people.md describes it. Picture textures only as docs/PEOPLE_TEXTURES.md allows them, and every person also looks right without. One skeleton for everybody, 1.72 m tall, with the bones and joints in src/life/gait.js, drawn as copies. Three versions: near, middle and far. Every body has a field build: 'slender', 'average', 'muscular' or 'heavy', and is drawn for people whose p.build is the same word. Age, build, skin, hair and clothes still come from src/life/wardrobe.js, and every movement in gait.js still works: walk, run, sit, wave, swim, play.",
     "moves": true,
     "most": { "near": 51000, "far": 20000 },
     "near": 5,

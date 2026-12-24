@@ -1,6 +1,6 @@
 # Licence of the city data
 
-This licence covers the city data: everything in `cities/` and `public/data/`. The program code of the models in `cities/*/models/*.js` is under the [code licence](LICENSE). The measurements in it are city data.
+This licence covers the city data: everything in `cities/` and `public/data/`. The program code of the models in `cities/*/models/*.js` is under the [code licence](LICENSE). The measurements in it are city data. The picture textures of the people in `public/people/` are not city data: each has a licence of its own, in the record beside it.
 
 Copyright 2026 Isaiah Macadam ([isaiahmacadam](https://github.com/isaiahmacadam)) and the contributors to this project. This database is made available under the Open Database License, whose full text follows. Any rights in individual contents of the database are licensed under the [Database Contents License](https://opendatacommons.org/licenses/dbcl/1-0/). Data from other owners keeps the credits in [CREDITS.md](CREDITS.md).
 

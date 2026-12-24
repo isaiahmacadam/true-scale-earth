@@ -59,6 +59,10 @@ Older works whose copyright has run out, shown after the originals: the lions at
 
 The full licence texts of the code and fonts that ship with the game are in [public/licences.txt](public/licences.txt).
 
+## Textures of the people
+
+Each picture in `public/people/` has a record beside it that says who made it, how, and under which licence. Work that came from somebody else also stands here, with the name of the file, the author, the link and the licence. There is none yet.
+
 ## People
 
 Thank you to everyone who helped: name or GitHub name, and what you did.

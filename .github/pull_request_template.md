@@ -26,7 +26,7 @@
 - [ ] It is [world class at its size](https://github.com/isaiahmacadam/true-scale-earth/blob/main/CONTRIBUTING.md#world-class-at-its-size): I compared it with a real photo at eye level, and all five answers are yes
 - [ ] It is built with the patterns in docs/PATTERNS.md. Or it only improves a pattern, and adds nothing else
 - [ ] My claim is in here as `Closes #` and its number, or `Part of #` if the task goes on, when it is a task from the list
-- [ ] No picture or video files, real business names, logos, private details, private links or keys
+- [ ] No picture or video files except textures for people with their records (`docs/PEOPLE_TEXTURES.md`), real business names, logos, private details, private links or keys
 - [ ] Nothing from Google Street View, Google Earth or another source that doesn't allow it
 - [ ] It fits DECISIONS.md, or I explain which call I want to change and why
 - [ ] New exceptions have a real reason and a source, and `places.json` says what I added

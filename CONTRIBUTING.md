@@ -6,7 +6,7 @@ This guide is for people and for their AI agents. The same rules apply to both. 
 
 What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. So pick one ask and stay with it, and go on only when it passes [the comparison below](#world-class-at-its-size). We decline large bulk submissions.
 
-**This repository stores no images or videos.** Surfaces, signs and icons are made with code, and photos are shared as links. That keeps the project small and quick to download, and photos stay with the people who took them. A check refuses picture files, also ones hidden inside other files.
+**This repository stores no images or videos.** Surfaces, signs and icons are made with code, and photos are shared as links. That keeps the project small and quick to download, and photos stay with the people who took them. A check refuses picture files, also ones hidden inside other files. There is one exception: the people in the city may have small textures, under the rules in [PEOPLE_TEXTURES.md](docs/PEOPLE_TEXTURES.md).
 
 ## Ways to help
 
@@ -98,7 +98,7 @@ The same checks run by themselves on every pull request, free of charge. `main` 
 
 - [ ] It does one thing, follows a [pattern](docs/PATTERNS.md), and you tried it in the game.
 - [ ] Every new fact about the real world has a source and a date. Guesses are marked as guesses.
-- [ ] No picture or video files, real business names, logos, private details or keys. That includes your commit messages and the text of the pull request: leave out links to your chats with an AI, other people's names and email addresses. Everybody can read them, and GitHub keeps them.
+- [ ] No picture or video files (except [textures for people](docs/PEOPLE_TEXTURES.md), each with its record), real business names, logos, private details or keys. That includes your commit messages and the text of the pull request: leave out links to your chats with an AI, other people's names and email addresses. Everybody can read them, and GitHub keeps them.
 - [ ] Nothing comes from Google Street View, Google Earth or another source that doesn't allow it.
 - [ ] The line "AI model" in the form names every AI that helped, or says `none`. For 3D made with AI, your commits and the landmark file name it too. All of them are in [APPROVED_MODELS.md](APPROVED_MODELS.md).
 - [ ] If you changed how something looks, link to a before and an after picture.
@@ -263,6 +263,6 @@ Some steps still contain rules made for Vancouver, such as which neighbourhoods 
 
 ## Licence of what you submit
 
-By submitting, you agree that your code is shared under the GNU Affero General Public License with our extra permission for game engines, and your city data under the Open Database License, and that you have the right to share it.
+By submitting, you agree that your code is shared under the GNU Affero General Public License with our extra permission for game engines, and your city data under the Open Database License, a texture for people under the licence that its record names, and that you have the right to share it.
 
 We thank everyone whose work goes in by name in [CREDITS.md](CREDITS.md). Add yourself in your pull request, or leave it out if you prefer. Please follow our [code of conduct](.github/CODE_OF_CONDUCT.md).

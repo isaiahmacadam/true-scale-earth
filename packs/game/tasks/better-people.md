@@ -5,11 +5,11 @@
 - Reach: everywhere
 - 3D: yes
 - After: nothing
-- Files: `src/world/bodies.js`, `src/world/form.js`, `src/world/figures.js`, `src/life/wardrobe.js`, `src/life/gait.js`, `src/world/person.js`, `src/world/person-form.js`, `tools/people/*`
+- Files: `src/world/bodies.js`, `src/world/form.js`, `src/world/figures.js`, `src/life/wardrobe.js`, `src/life/gait.js`, `src/world/person.js`, `src/world/person-form.js`, `tools/people/*`, `public/people/*`
 
 **The direction changed on 2026-12-24.** Did you start before that? Your claim stays yours. **Keep** what you made for walking and running: movements are shared by everybody, so a better step may go in first, as a small pull request of its own. **Leave** what you began on the bodies, hair and clothes of today, such as a jacket for them, and make it for the new person instead.
 
-The people today try to look like photos and don't have the detail for it. So they look smooth and a little eerie. We now go for **stylized realism**: people who are clearly drawn, by somebody with a steady hand.
+The people today try to look like photos and don't have the detail for it. So they look smooth and a little eerie. We now go for believable, detailed, naturally proportioned people with expressive faces, real-looking clothes and convincing movement, in **stylized realism**: people who are clearly drawn, by somebody with a steady hand.
 
 | Yes | No |
 |---|---|
@@ -53,7 +53,8 @@ Each body you make carries a field `build`, with one of these four words: `'slen
 - **A phone is nearly full.** All things in view together may have 3.5 million triangles and 400 draw calls there (`tools/limits.json`), and the busiest streets come close. So once the style goes to everybody, the new people replace the old ones and get no draw calls on top: everybody of a version is drawn as copies of one shape, and hair, hats and clothes that somebody doesn't wear are folded away in the shader (`WEAR` in `figures.js`). `npm run speed` tells you.
 - **Size:** each part of the program that loads later has at most 30 KB, compressed, and the bodies use 23 of them. `person.js` with `person-form.js` is a second part with 30 KB of its own. `figures.js` belongs to what everybody waits for at the start, and that has only one or two KB left, so new shader code goes into `person.js` too. A head and an outfit fit when they are stored as `form.js` stores the body: right half only where it is symmetrical, whole numbers, packed.
 - **One skeleton for everybody:** the bones and joints in `src/life/gait.js`, 1.72 m tall, looking along +x, the right hand at +z, y up. Height and age come from scaling it, the build from the shape itself. You may add bones at the end of the list, for example for fingers, if every movement still works. The 17 names and the places in `JOINT` stay.
-- **No picture files,** also not inside a model. Skin, cloth and patterns come from shapes, colours at the corners, and code in the shader. The body of today has no colours at its corners, the new shape may.
+- **Picture textures are allowed here,** and nowhere else in the game: for faces, hair, skin, clothes, shoes and accessories. Read [PEOPLE_TEXTURES.md](../../../docs/PEOPLE_TEXTURES.md) before you make one. In short: `.webp` in `public/people/` with a record beside it, 64 KB as the goal, 16 MB of graphics memory for all of them on a phone and 64 MB on a computer, loaded after the ride has begun, and a face that also looks right without. Shapes, colours at the corners and code in the shader stay the first choice for everything they can do.
+- **One picture for many.** Everybody of a version is drawn as copies of one shape with one material, so faces and clothes share an atlas. A texture of its own for each person would cost a draw call for each.
 - **Clear edges need split corners.** `bodies.js` smooths every corner that faces share. For a jaw, a nose or a lock of hair, store the corner twice or give it its own direction, and leave cheeks smooth.
 
 ## From Blender into the game
@@ -84,7 +85,7 @@ This project is public, and everybody may copy and sell it. So a source must all
 | [Ready Player Me](https://docs.readyplayer.me/ready-player-me/support/terms-of-use) | Business use only for registered partners | **No** |
 | [Rokoko's free moves](https://www.rokoko.com/mocap/free-mocap-assets) | Free in games. Nothing about passing them on | **No,** until its terms say so |
 
-Something else? Look for the words CC0 or public domain on its own page. If you don't find them, ask first with the form "Idea". The same goes for faces from an image or model generator. Nobody real is ever shown: no scan, no celebrity, no neighbour.
+Something else? Look for the words CC0 or public domain on its own page. If you don't find them, ask first with the form "Idea". The same goes for a face from a model generator. A texture from an image generator may be used when its terms let everybody pass it on, and its record names the generator. Nobody real is ever shown: no scan, no celebrity, no neighbour.
 
 ## How movements fit in
 
@@ -115,6 +116,7 @@ For the first person:
 - [ ] It moves with weight. The standing foot doesn't slide, walking or running.
 - [ ] It holds in daylight, in the evening and in rain, and the change between the three versions isn't noticed.
 - [ ] The script makes the same file again, and every source stands in `CREDITS.md` with its licence.
+- [ ] Every texture has its record, `node tools/check-images.mjs` passes, and the person also looks right while the texture is missing.
 - [ ] `npm test` and `npm run speed` pass, with a new test beside `tests/bodies.test.js` that holds the new shape to the same limits, and the pull request has the table of the efficiency pass.
 - [ ] The maintainer has seen the page with the pictures and the clip, and has written yes.
 
@@ -124,3 +126,4 @@ For everybody, after that:
 - [ ] There are bodies with each of the four words in `build`, and a person with `p.build` `'slender'` is drawn with a slender one. A test holds both.
 - [ ] `npm run compare-models -- people` shows it clearly better close by, no worse from afar, and under the limit.
 - [ ] Everything under "must" for `people` still works, tried in the game.
+- [ ] A full sidewalk was measured on a computer and on a real phone, with and without the textures: frame time, memory, and memory again after ten minutes. The numbers are in the pull request.

@@ -49,7 +49,7 @@ What we'd love most is **real details**: the right railing, the true colour of a
 - **Build with your own AI agent:** give it this repository and tell it to read [AGENTS.md](AGENTS.md) first. `npm run tasks` lists small tasks that are ready to start.
 - **Write code yourself:** [CONTRIBUTING.md](CONTRIBUTING.md) has the rules and the checks.
 
-**This repository stores no images or videos.** Everything you see in the game is made with code, and photos are shared as links. That keeps the project small and leaves photos with the people who took them.
+**This repository stores no images or videos.** Everything you see in the game is made with code, and photos are shared as links. Only the people in the city may have small [picture textures](docs/PEOPLE_TEXTURES.md). That keeps the project small and leaves photos with the people who took them.
 
 You need [Node.js](https://nodejs.org) 22 or newer to run it on your computer:
 
