@@ -19,7 +19,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 | A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
 | A bench, sign or other street object | [templates/prop.js](../templates/prop.js) | `src/world/props.js` |
 | Building sites with fences, frames and cranes | a list of building permits for the city, then `pipeline/21_sites.py` | `src/world/sites.js` |
-| A picture texture for a person's face, hair or clothes | [PEOPLE_TEXTURES.md](PEOPLE_TEXTURES.md) | none yet |
+| A picture texture for a person's face, hair or clothes | [PEOPLE_TEXTURES.md](PEOPLE_TEXTURES.md) | [src/world/person.js](../src/world/person.js), a guest with `?person=new` |
 | A flag | `s.flag()` or `raise()`, with the design in [src/world/flags.js](../src/world/flags.js) | `cities/vancouver/models/city-hall-grounds.js` |
 | Paving between a sloping street and a level deck | `s.ground()` for an outline, `s.run()` for a path. Both lay it evenly ([src/world/even.js](../src/world/even.js)), so it doesn't look like waves | `cities/vancouver/models/robson-square.js` |
 | A surface | [templates/surface.js](../templates/surface.js) | `src/core/surfaces.js` |
@@ -51,7 +51,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Shapes in memory | 220 MB | 220 MB | 208 MB |
 | Memory used by the program | 350 MB | 350 MB | 326 MB |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
-| Picture textures of the people, on the graphics card | 64 MB | 16 MB | none yet |
+| Picture textures of the people, on the graphics card | 64 MB | 16 MB | 2.1 MB, for a guest on computers |
 | Program at the start, compressed | 450 KB | 450 KB | 446 KB |
 | Any part of the program that loads later | 30 KB | 30 KB | 23 KB |
 | One 400 m tile | 400 KB | 400 KB | 307 KB |

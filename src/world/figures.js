@@ -127,11 +127,17 @@ class Crowd {
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene) { this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial()); }); }
+  constructor(scene) { this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+    if (new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
+      const { runner } = await import('./person.js');
+      this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
+    }
+  }); }
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px) {
     const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0;
-    for (const p of list) { if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n < this.most[0]) near.put(p); else if (p.d < small && mid.n < this.most[1]) mid.put(p); else far.put(p); }
+    const guest = this.runner?.(list, small, NEAR, this.most);
+    for (const p of list) { if (p === guest) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n < this.most[0]) near.put(p); else if (p.d < small && mid.n < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;
   }
   // a row of the table for a movement at a moment of 0 to 1
