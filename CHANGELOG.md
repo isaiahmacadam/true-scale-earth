@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- The game opens in the browsers inside apps such as Instagram too. The scripts those apps add to a page no longer stop the start.
 - A first visit begins on a summer day, whatever the date is. Pick another season, or today's date with everything that belongs to it, under time and weather: the game remembers it for the next visit.
 - The walks and the yearly races are behind the flag on the map now, so the map lies free, also on a phone. Pick one from the list to see its course and go to its start.
 - Restaurants and club houses on piers stand on their decks, with doors and windows that begin there, no longer sunk into the water. Two more floating offices have a raft.

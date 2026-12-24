@@ -2,6 +2,7 @@
 // Breaks the start in each way that has been thought of. The page has to get over it by itself, or say what is wrong and offer a way on: it must never just sit there.
 // published: a new version took the place of the files this page asks for. program: the program never comes. silent: a file of the city that nothing answers for, once. dead: nothing ever
 // answers for it. worker: the thread that builds the streets doesn't start at first. threads: it never does. graphics: no 3D graphics. old: a browser from before 2023.
+// app: an app such as Instagram puts a script of its own into the page, which the page refuses: nothing of the game is missing.
 // usage: npm run build, then: node tools/check-stuck.mjs [published,program,...]        It needs Playwright, see tools/views.mjs. SHOTS=folder keeps a picture of each message.
 import { createServer } from 'node:http'; import { existsSync, readFileSync } from 'node:fs'; import { basename, extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
@@ -12,6 +13,7 @@ const KINDS = {
   silent: { mute: (f, n) => /maps\.\w+$/.test(f) && n === 1, says: /waiting for the connection/i, starts: true, opened: 1 }, dead: { mute: (f) => /maps\.\w+$/.test(f), says: /waiting for the connection/i, ways: 2, opened: 1 },
   worker: { gone: (f, n) => /tile\.worker/.test(f) && n < 4, starts: true, opened: 1 }, threads: { gone: (f) => /tile\.worker/.test(f), says: /did not arrive/, ways: 1, opened: 2 },
   graphics: { before: () => { HTMLCanvasElement.prototype.getContext = () => null; }, says: /3D graphics/, ways: 1, opened: 1 }, old: { before: () => { delete globalThis.DecompressionStream; }, says: /too old/, ways: 0, opened: 1 },
+  app: { before: () => addEventListener('DOMContentLoaded', () => { document.head.appendChild(document.createElement('script')).src = 'https://app.invalid/own.js'; }), starts: true, opened: 1, quiet: /did not arrive/ },
 }, names = process.argv[2]?.split(',') || Object.keys(KINDS), AT = 2;
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 
@@ -25,7 +27,7 @@ async function look(name) {
   const now = () => page.evaluate(() => ({ ready: !!globalThis.game?.way?.ready, says: document.querySelector('#guard p')?.textContent, ways: document.querySelectorAll('#guard button').length })).catch(() => ({})); let s = {}, met = false;
   while (Date.now() - from < 200000) { s = await now(); if (s.says && !said.has(s.says)) { said.add(s.says); if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `stuck-${name}-${said.size}.png`) }); } met = kind.starts ? s.ready : kind.says.test(s.says) && s.ways === kind.ways; if (met) break; await new Promise((go) => setTimeout(go, 250)); }
   if (process.env.SHOTS) await page.screenshot({ path: join(process.env.SHOTS, `stuck-${name}.png`) }).catch(() => {});
-  if (!met) wrong.push(`${name}: ${kind.starts ? 'the start button never works' : `it should say ${kind.says} with ${kind.ways} buttons`}, it says ${JSON.stringify(s)}`); if (kind.says && ![...said].some((t) => kind.says.test(t))) wrong.push(`${name}: it never said ${kind.says}`); if (opened !== kind.opened) wrong.push(`${name}: the page was opened ${opened} times, not ${kind.opened}`);
+  if (!met) wrong.push(`${name}: ${kind.starts ? 'the start button never works' : `it should say ${kind.says} with ${kind.ways} buttons`}, it says ${JSON.stringify(s)}`); if (kind.says && ![...said].some((t) => kind.says.test(t))) wrong.push(`${name}: it never said ${kind.says}`); if (kind.quiet && [...said].some((t) => kind.quiet.test(t))) wrong.push(`${name}: it says that a file is missing`); if (opened !== kind.opened) wrong.push(`${name}: the page was opened ${opened} times, not ${kind.opened}`);
   console.log(`${name}: ${met ? 'fine' : 'WRONG'} after ${Math.round((Date.now() - from) / 1000)} s, opened ${opened} times, said: ${[...said].join(' | ') || 'nothing'}`); await cx.close(); server.closeAllConnections(); server.close();
 }
 const todo = [...names]; await Promise.all(Array.from({ length: AT }, async () => { while (todo.length) await look(todo.shift()); }));

@@ -5,6 +5,9 @@
 (function () {
   var SAY = 20, OFFER = 45, SLOW = 40, AGAIN = 3 * 60000;      // seconds without a beat until it speaks, and until it offers a way on; seconds until a computer without a graphics card is told so; ms in which the page opens itself afresh only once
   var idle = 0, total = 0, open = 0, over = false, last = false, alive = false, soft = false, offered = false, card = null, text, row, kept = {};
+  // Apps such as Instagram put scripts of their own into every page they show. The page refuses them, and that says nothing about the game: only files that come from where this one comes from count.
+  var HOME = (document.currentScript && document.currentScript.src || '').replace(/[?#].*/, '').replace(/[^\/]*$/, '');
+  function ours(address) { return !HOME || String(address || '').indexOf(HOME) === 0; }
   function get(k) { try { return sessionStorage.getItem('tsc.' + k); } catch (e) { return kept[k] || null; } }
   function set(k, v) { try { sessionStorage.setItem('tsc.' + k, v); return true; } catch (e) { kept[k] = v; return false; } }
   function reload() { location.reload(); }
@@ -34,7 +37,7 @@
   };
   if (/[?&](hold|film)\b/.test(location.search)) { over = true; return; }      // for the tools, which take their time
   if (!('noModule' in document.createElement('script')) || !window.Worker || !window.DecompressionStream || !window.TransformStream) return me.fail(OLD, 0);
-  addEventListener('error', function (e) { var t = e.target, tag = t && t.tagName; if (tag === 'SCRIPT' || tag === 'LINK' && t.rel === 'stylesheet') me.stale(); else if (!alive && e.error instanceof SyntaxError) me.fail(OLD, 0); }, true);
+  addEventListener('error', function (e) { var t = e.target, tag = t && t.tagName; if (tag === 'SCRIPT' || tag === 'LINK' && t.rel === 'stylesheet') { if (ours(t.src || t.href)) me.stale(); } else if (!alive && e.error instanceof SyntaxError && ours(e.filename)) me.fail(OLD, 0); }, true);
   addEventListener('load', function () { setTimeout(function () { if (!alive) me.stale(); }, 500); });      // all the page asked for has come or has failed, and the program did not start
   try { new PerformanceObserver(me.beat).observe({ type: 'resource' }); } catch (e) { /* the steps count without it */ }
   setInterval(function () {

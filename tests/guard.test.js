@@ -6,7 +6,7 @@ const code = readFileSync(new URL('../public/guard.js', import.meta.url), 'utf8'
 
 function page({ search = '', kept = {}, online = true, without = [] } = {}) {
   const heard = {}, body = [], el = () => { const e = { style: {}, kids: [], setAttribute() {}, appendChild(k) { k.parentNode = e; e.kids.push(k); }, removeChild(k) { e.kids.splice(e.kids.indexOf(k), 1); }, noModule: false }; Object.defineProperty(e, 'textContent', { get: () => e.text, set(v) { e.text = v; e.kids.length = 0; } }); return e; }, b = el(); let tick, reloads = 0, beat;
-  const w = { document: { hidden: false, body: b, documentElement: { getAttribute: () => null }, createElement: el, querySelectorAll: () => [] }, location: { search, reload() { reloads++; } }, navigator: { onLine: online }, sessionStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); } }, addEventListener: (n, f) => { heard[n] = f; }, setInterval: (f) => { tick = f; }, setTimeout: (f) => f(), PerformanceObserver: class { constructor(f) { beat = f; } observe() {} }, Worker: 1, DecompressionStream: 1, TransformStream: 1 };
+  const w = { document: { hidden: false, body: b, documentElement: { getAttribute: () => null }, createElement: el, querySelectorAll: () => [], currentScript: { src: 'https://city.test/game/guard.js' } }, location: { search, reload() { reloads++; } }, navigator: { onLine: online }, sessionStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); } }, addEventListener: (n, f) => { heard[n] = f; }, setInterval: (f) => { tick = f; }, setTimeout: (f) => f(), SyntaxError, PerformanceObserver: class { constructor(f) { beat = f; } observe() {} }, Worker: 1, DecompressionStream: 1, TransformStream: 1 };
   for (const k of without) delete w[k]; w.window = w; vm.runInNewContext(code, w); const card = () => b.kids[0];
   return { w, heard, kept, wait: (s) => { while (s--) tick(); }, file: () => beat(), get says() { return card()?.kids[0].text; }, get ways() { return card()?.kids[1].kids.map((k) => k.text) || []; }, press: (k) => card().kids[1].kids[k].onclick(), get reloads() { return reloads; } };
 }
@@ -23,6 +23,12 @@ test('a page in the background does not count the time, and a page without a con
 test('files that a new version has replaced: the page opens itself afresh once, then it says so', () => {
   const kept = {}, first = page({ kept }); first.heard.load(); assert.equal(first.reloads, 1); assert.equal(first.says, undefined); const second = page({ kept }); second.heard.load(); assert.equal(second.reloads, 0); assert.match(second.says, /did not arrive/); assert.deepEqual(second.ways, ['Try again']);
   const good = page(); good.w.loading.awake(); good.heard.load(); assert.equal(good.reloads, 0);
+});
+
+test('a script that an app or an add-on puts into the page has nothing to do with the game, a file of its own does', () => {
+  const p = page(), broken = (target, more) => p.heard.error({ target, ...more }), foreign = 'https://connect.app.test/en_US/pcm.js';
+  broken({ tagName: 'SCRIPT', src: foreign }); broken({ tagName: 'SCRIPT', src: '' }); broken({ tagName: 'LINK', rel: 'stylesheet', href: 'https://app.test/a.css' }); broken(p.w, { error: new SyntaxError('x'), filename: foreign }); broken(p.w, { error: new SyntaxError('x'), filename: '' }); assert.equal(p.reloads, 0); assert.equal(p.says, undefined);
+  broken({ tagName: 'SCRIPT', src: 'https://city.test/game/assets/main-1.js' }); assert.equal(p.reloads, 1); const q = page(); q.heard.error({ target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://city.test/game/assets/main-1.css' } }); assert.equal(q.reloads, 1); const old = page(); old.heard.error({ target: old.w, error: new SyntaxError('x'), filename: 'https://city.test/game/assets/start-1.js' }); assert.match(old.says, /too old/);
 });
 
 test('a browser that is too old is told so, and the tools are left alone', () => { for (const k of ['DecompressionStream', 'TransformStream', 'Worker']) assert.match(page({ without: [k] }).says, /too old/); const p = page({ search: '?hold' }); p.w.loading.fail('no'); assert.equal(p.says, undefined); });
