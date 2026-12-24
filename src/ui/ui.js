@@ -103,8 +103,12 @@ export class UI {
   pause(d) { this.halted = d; if (this.paused) this.paused.leave(); this.paused = null; if (d) import('./pause.js').then((m) => { if (this.halted !== d) return; const e = m.halt(this, d, { el, esc }); this.paused = { leave: () => m.leave(e) }; }); }
   again(text) { this.start = text; }                       // what the start button says to someone who carries on
   playing(on) { this.root.classList.remove('leaving'); this.root.classList.toggle('title', !on); show(on); title(!on); this.sideways(); }
-  // The city lies on its side on an upright phone: a word about it, upright, that goes by itself or as soon as the phone is turned
-  sideways() { if (!area.turned || this.told) return; this.told = true; const e = el(`<div class="sideways" role="status"><svg viewBox="0 0 48 48"><rect x="14" y="6" width="20" height="36" rx="4"/><path d="M22 37h4"/></svg>Turn your ${area.h < 600 ? 'phone' : 'tablet'} sideways${barred() ? '<small>Best with rotation lock on</small>' : ''}</div>`); this.root.append(e); e.onanimationend = (a) => { if (a.target === e) e.remove(); }; }
+  // The city lies on its side on an upright phone: a word about it, upright, that goes by itself or as soon as the phone is turned.
+  // A browser whose bars stay on the screen gets another one, see room.js
+  sideways() {
+    if (this.told) return; this.told = true; const plain = () => { const e = el(`<div class="sideways" role="status"><svg viewBox="0 0 48 48"><rect x="14" y="6" width="20" height="36" rx="4"/><path d="M22 37h4"/></svg>Turn your ${area.h < 600 ? 'phone' : 'tablet'} sideways</div>`); this.root.append(e); e.onanimationend = (a) => { if (a.target === e) e.remove(); }; };
+    if (barred()) import('./room.js').then((m) => m.room(this.root, plain)).catch(() => area.turned && plain()); else if (area.turned) plain();
+  }
   // a finger on the city itself: the sheet or row that was open goes away
   // a controller took over, or was put down: its buttons are named instead of keys, and the touch controls step aside
   pad(on) { document.body.classList.toggle('is-pad', on); }
