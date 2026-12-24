@@ -14,6 +14,8 @@ export function beachAt({ w, h, cell, x, y, px }, X, Y) {
   const u = Math.min(w - 1.001, Math.max(0, (X - x) / cell)), v = Math.min(h - 1.001, Math.max(0, (Y - y) / cell)), i = u | 0, j = v | 0, at = (k) => { const o = (j * w + i) * 4 + k; return mix(mix(px[o], px[o + 4], u - i), mix(px[o + w * 4], px[o + w * 4 + 4], u - i), v - j) / 255; };
   return [at(0), at(1) * 80 - 16, at(2) * 5];
 }
+// All of it: the swell of the open water, which dies down in the shallows, and the waves that run up the beach
+export function surge(map, x, y) { const [wear, away] = beachAt(map, x, y); return swell(x, y) * mix(1, smooth(-1, 16, away), Math.min(wear * 3, 1)) + rise(map, x, y); }
 export function rise(map, x, y, waves = SHORE.uSwash.value) {
   const [wear, away, deep] = beachAt(map, x, y); if (wear <= .02 || away >= 60) return 0;
   const d = Math.max(away, 0), r = Math.sqrt(d + .05), grow = wear * (1 - smooth(7, REACH * .8, d)) * smooth(0, 3.5, d), off = later(x, y); let sum = 0;
@@ -35,7 +37,7 @@ export class Rafts {
   update(t) {
     const dt = t - this.t; this.t = t; if (!this.list.length) return; const e = this.pool.m.instanceMatrix.array;
     for (const r of this.list) {
-      const c = Math.cos(r.a), s = Math.sin(r.a), U = r.l * .4, V = r.w * .4; let up = 0, along = 0, across = 0; for (const [i, j] of NINE) { const x = r.x + c * U * i - s * V * j, y = r.y + s * U * i + c * V * j, h = swell(x, y) + rise(this.map, x, y); up += h / 9; along += h * i / 6 / U; across += h * j / 6 / V; }
+      const c = Math.cos(r.a), s = Math.sin(r.a), U = r.l * .4, V = r.w * .4; let up = 0, along = 0, across = 0; for (const [i, j] of NINE) { const x = r.x + c * U * i - s * V * j, y = r.y + s * U * i + c * V * j, h = surge(this.map, x, y); up += h / 9; along += h * i / 6 / U; across += h * j / 6 / V; }
       const now = [up, along, across], k = 1 - Math.exp(-dt / LATE), S = r.state && dt >= 0 && dt < 1 ? r.state : r.state = [...now, ...now]; for (let i = 0; i < 3; i++) { S[i + 3] += (now[i] - S[i + 3]) * k; S[i] += (S[i + 3] - S[i]) * k; }
       stand(e, r.i * 16, r.x, r.y, SHORE.uSea.value + S[0], r.a, S[1], S[2], r.l / 13, 1, r.w / 6);
     } this.pool.m.instanceMatrix.needsUpdate = true;

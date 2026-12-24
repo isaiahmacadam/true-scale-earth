@@ -85,12 +85,20 @@ def flagged(s, flag, key="road_flags"):
     return iv
 
 
+def models_noted():
+    """Stops a build whose outlines of the landmark models are older than the models: once a new garden got the mapped soil drawn through it.
+    tools/built.mjs leaves the sum of the models it has read."""
+    import hashlib; folder, f = ROOT / "cities" / CITY / "models", CACHE / "built.sum"; h = hashlib.sha256()
+    for p in sorted(folder.rglob("*.js"), key=lambda p: p.relative_to(folder).as_posix()): h.update(p.relative_to(folder).as_posix().encode()); h.update(p.read_bytes())
+    if (CACHE / "built.json").exists() and (not f.exists() or f.read_text() != h.hexdigest()): raise SystemExit(f"The landmark models have changed since their outlines were listed. Run: node tools/built.mjs {CITY}")
+
+
 def built():
     """Ground that landmark models lay themselves. tools/built.mjs writes the outlines."""
     from shapely import Polygon
     import shapely; f = CACHE / "built.json"
     if not f.exists(): return Polygon()
-    p = shapely.set_precision(shapely.make_valid([Polygon(p) for p in json.loads(f.read_text())]), .01)      # an outline that crosses itself or has no width must not stop the build
+    models_noted(); p = shapely.set_precision(shapely.make_valid([Polygon(p) for p in json.loads(f.read_text())]), .01)      # an outline that crosses itself or has no width must not stop the build
     return shapely.union_all(p, grid_size=.01).buffer(.02).buffer(-.03)
 
 
@@ -99,7 +107,7 @@ def solids():
     from shapely import Polygon
     import shapely; f = CACHE / "solids.json"
     if not f.exists(): return Polygon()
-    p = [shapely.make_valid(Polygon(p)) for p in json.loads(f.read_text())]; p = shapely.union_all(shapely.set_precision(p, .01), grid_size=.01).buffer(.6); shapely.prepare(p); return p
+    models_noted(); p = [shapely.make_valid(Polygon(p)) for p in json.loads(f.read_text())]; p = shapely.union_all(shapely.set_precision(p, .01), grid_size=.01).buffer(.6); shapely.prepare(p); return p
 
 
 def beside_stairs(x, y, room=.35):

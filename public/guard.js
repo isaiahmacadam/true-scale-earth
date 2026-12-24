@@ -29,7 +29,7 @@
     // opens the page afresh, once: true if it does
     afresh: function () { if (over || !me.once('fresh')) return false; last = true; reload(); return true; },
     stale: function () { if (!over && !last && !me.afresh()) me.fail('Part of the game did not arrive. Check your connection and try again.'); },
-    fail: function (words, ways) { if (over && ways !== 2) return; say(words, ways === undefined ? 1 : ways); last = true; var go = document.querySelector('.go[disabled] span'); if (go) go.textContent = 'Loading stopped'; },
+    fail: function (words, ways) { if (over && ways !== 2) return; say(words, ways === undefined ? 1 : ways); last = me.failed = true; var all = document.querySelectorAll('.doing'), i; for (i = 0; i < all.length; i++) all[i].textContent = 'Loading stopped'; },
     done: function () { if (over) return; over = true; hide(); }
   };
   if (/[?&](hold|film)\b/.test(location.search)) { over = true; return; }      // for the tools, which take their time

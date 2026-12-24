@@ -51,7 +51,7 @@ export class Helicopter extends Craft {
   // Air pushed down onto the water: a ring of ruffled water and a mist that blows outwards
   wash(p, dt) {
     const f = p.fl, up = f.wet === null ? 1e9 : p.z - f.wet, k = clamp(1.15 - up / 15, 0, 1) * clamp(f.power * 2 - 1, 0, 1), w = this.wake.ripples; if (k <= .02 || !dt) return; const R = REACH * (1.05 + up * .06);
-    if (w) for (let i = 0; i < 5; i++) { const a = Math.random() * PI * 2, r = R * (.85 + Math.random() * .5), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; w.knock(x, y, .8, (Math.random() - .55) * 1.5 * k); w.churn(x, y, .8, .10 * k); }
+    if (w) for (this.gusts = Math.min(15, (this.gusts || 0) + dt * 300); this.gusts >= 1; this.gusts--) { const a = Math.random() * PI * 2, r = R * (.85 + Math.random() * .5), x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r; w.knock(x, y, .8, (Math.random() - .55) * 1.5 * k); w.churn(x, y, .8, .10 * k); }
     this.due += dt * 130 * k; while (this.due > 1) { this.due--; const a = Math.random() * PI * 2, r = R * (.8 + Math.random() * .5), out = 4 + Math.random() * 6; this.wake.drop(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r, f.wet + .15, Math.cos(a) * out + f.vx * .3, Math.sin(a) * out + f.vy * .3, .7 + Math.random() * 1.9); }
   }
 

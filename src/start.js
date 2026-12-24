@@ -7,7 +7,9 @@ import { again } from './core/patient.js';
 import { intro } from './intro/intro.js';
 import { start } from './ui/theme.js';
 import { settle } from './ui/screen.js';
+import { ahead } from './core/ahead.js';
+import { way } from './intro/way.js';
 
 console.info(`True Scale Earth. Created by ${AUTHOR}. ${SOURCE}`);
-settle(); start((light) => intro.light(light)); intro.start(); globalThis.loading?.awake(); visit();
-again(() => import('./main.js'), [1500]).catch((e) => { console.error('program', e); globalThis.loading?.stale(); });      // see public/guard.js
+settle(); start((light) => intro.light(light)); intro.start(); globalThis.loading?.awake(); way.tell = (p) => intro.progress(p); visit();
+const program = again(() => import('./main.js'), [1500]); ahead(program); program.catch((e) => { console.error('program', e); globalThis.loading?.stale(); });      // see public/guard.js

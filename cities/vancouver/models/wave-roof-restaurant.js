@@ -1,8 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The restaurant on piles beside the seawall in Coal Harbour: a zinc roof like a breaking wave, its end filled with wooden slats.
-// Place, sizes and heights: federal laser scan 2018, read every half metre. Look: a photo of 2007 on Flickr (1441168520), taken from the
-// north-west. The steel masts in that photo are not in the scan any more and are left out. Guessed: the side to the seawall, the windows
-// under the canopies, the piles. No name and no sign. 3D made with: Claude Opus 5.6
+// The restaurant on piles beside the seawall in Coal Harbour: a metal roof like a breaking wave, its end filled with wooden slats.
+// Place, sizes and heights: federal laser scan 2018, read every half metre. A curved roof after hulls and waves, walls of folding glass, teak and
+// stainless steel, finished in 2004: its architects, https://www.da-architects.ca/projects/lift-bar-grill/, read December 2026. Guessed: the
+// colour of the roof, the slats at its end, the side to the seawall, the windows under the canopies, the piles. No name and no sign. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 
 export const at = { x: -469.8, y: 776.6, radius: 320 };

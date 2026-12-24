@@ -3,9 +3,9 @@
 // 1929 to 1931, architect S. G. Davenport. It steps back twice towards Granville Street, with rows of small arches along every roof edge, tall round
 // windows for the banking hall and a deep round-arched entrance. Only the western half was ever built, so its east side is a plain wall with a light well.
 // Measured in the 2016 federal laser scan: outline and height of all steps, roofs, parapets and the light well. Outline: OpenStreetMap.
-// Worked out from two openly licensed photos (2006 and 2012, listed in docs/OLD-BUILDINGS.md) set against the scan: every row and column of
-// windows on both streets, the arches, both bands, lanterns, the side door. The lane side follows a photo of 2015.
-// Estimated: the east side, the ground floor in the lane, the hall behind the glass, how deep things are carved, and the lights at night.
+// Compared with photos on Wikimedia Commons (2007 and 2015, listed in docs/OLD-BUILDINGS.md) and set against the scan: the rows and columns of
+// windows, the small arches, the lane side. The City's report of 2020 names the round-arched windows of the base, the great entrance and its lights.
+// Estimated: the number of arches in the base, the look of the lanterns, the side door, the east side, the ground floor in the lane, the hall behind the glass, how deep things are carved, and the lights at night.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, rnd } from '../../../src/world/front.js';

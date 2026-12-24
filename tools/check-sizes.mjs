@@ -14,7 +14,7 @@ import { VEHICLES } from '../src/play/vehicles.js'; import '../src/play/boating.
 import { covers, readExceptions } from './exceptions.mjs';
 
 export const CLASSES = JSON.parse(readFileSync(new URL('classes.json', import.meta.url)));
-const TREES = ['broad', 'conifer', 'column', 'small', 'open', 'cedar', 'old conifer'], BOAT = ['motorboat', 'sailboat', 'yacht'];       // order of the kinds in the tile data
+const TREES = ['broad', 'conifer', 'column', 'small', 'open', 'cedar', 'old conifer', 'weeping tree'], BOAT = ['motorboat', 'sailboat', 'yacht'];       // order of the kinds in the tile data
 
 // what lies outside its row: [{ what, measure, value, limit }]
 export function outside(row, name, size, tallest = Infinity) {

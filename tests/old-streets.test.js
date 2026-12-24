@@ -11,3 +11,15 @@ test('every corner of every old street is a real place, in all of its detail', a
   for (const f of streets) { const s = new Site({ ground: () => 5, surface: () => 5, level: () => 5, land: { at: () => 5 } }); const { build } = await import(new URL(f, dir)); if (!build) continue; build(s); whole(s); let ok = true; s.finish().traverse((o) => { const a = o.geometry?.attributes.position; if (a) for (let i = 0; i < a.count * a.itemSize; i++) if (!Number.isFinite(a.array[i])) { ok = false; return; } }); if (!ok) bad.push(f); }
   assert.deepEqual(bad, []);
 });
+
+// East Hastings Street, Abbott to Dunlevy, looks as worn as it is, see "Not prettier than it is" in docs/OLD-STREETS.md
+test('no front on East Hastings Street is prettier than the street is', () => {
+  const swept = [], bright = [], narrow = []; let windows = 0, covered = 0;
+  for (const f of ['abbott', 'columbia', 'main', 'gore', 'dunlevy']) for (const [n, b] of JSON.parse(readFileSync(new URL(`hastings-street-${f}.json`, dir), 'utf8')).buildings.entries()) {
+    const wide = b.e.map((e, i) => { const p = b.o[i], q = b.o[(i + 1) % b.o.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return e === 'f' && Math.abs(p[0] - q[0]) > .85 * l ? l : 0; }), l = Math.max(...wide); if (l < 5) continue;
+    const walks = [].concat(b.walk || []).length ? (Array.isArray(b.walk[0]) ? b.walk : [b.walk]) : [], id = `${f} ${n}`; if (!walks.some(([, much]) => much >= .3)) swept.push(id);
+    for (const [width, much] of walks) if (width < 2.7 || much > 1) narrow.push(id);
+    for (const L of [].concat(b.l)) { if (L.kind === 'home') continue; const w = l * (L.p || 1), c = L.shut ? [...L.shut].filter((k) => k !== 'o').length / L.shut.length : 0; windows += w; covered += w * c; if (!L.shut) bright.push(id); }
+  }
+  assert.deepEqual({ swept, bright, narrow }, { swept: [], bright: [], narrow: [] }); assert.ok(covered / windows > .45, `only ${Math.round(covered / windows * 100)}% of the shop fronts have a grille, shutter or boards`);
+});

@@ -4,11 +4,11 @@
 The open map leaves three of four houses in Vancouver without a word about what they are. The City's lots and tax records
 know: a small, low building on a lot in a residential zone, with a handful of homes on it at most, is a house, and a much
 smaller one behind it is a garage. Only the year and the kind of home are taken from the records, nothing about owners or values.
-A city without such records keeps what the map says.
+Where there are no such records, as in North Vancouver, a low building of that size on land that the open map calls residential is one too.
 
 The roof is fitted to the scan: flat, a ridge along the house, a ridge across it, or hipped. Trees that lean over a house
 pull a fit up in places, so every point counts less the further it lies from the roof."""
-import collections, re
+import collections, math, re
 import numpy as np, shapely
 
 HIP = 8                                             # added to the direction of a hipped roof, see docs/DATA_FORMAT.md
@@ -33,7 +33,7 @@ def records(outlines, tags):
     """What the City's records say about each outline -> list of dict(home="house", "garage", "shed" or None, year, lot, street)."""
     out = [dict(home="house" if t in HOUSES else "garage" if t in GARAGES else None, year=0, lot=None, street=None) for t in tags]
     from open_data import DATA, DIR, city_layer
-    if not {"taxes", "parcels"} <= set(DATA.get("sets", {})): return out
+    if not {"taxes", "parcels"} <= set(DATA.get("sets", {})): return sheds(on_homes(out, outlines, tags, range(len(out))), outlines)
     if not (DIR / "taxes.parquet").exists(): raise SystemExit(f"{DIR / 'taxes.parquet'} is missing. Run python3 pipeline/open_data.py first. Without it nobody knows which buildings are houses.")
     import pyarrow.parquet as pq
     tax = collections.defaultdict(list)
@@ -49,8 +49,28 @@ def records(outlines, tags):
         if o["home"] or t not in (None, "residential") or not re.match("R[0-9MTS]", rows[0]["zoning_district"] or "") or len(rows) > 8: continue
         if p.area < 75 and max(on[k]) > 1.4 * p.area: o["home"] = "garage"
         elif 38 < p.area < 330: o["home"] = "house"
+    return sheds(on_homes(out, outlines, tags, [i for i, k in enumerate(at) if k is None]), outlines)
+
+
+def sheds(out, outlines):
     for o, p in zip(out, outlines):
         if o["home"] == "garage" and (p.area < CAR[0] * CAR[1] or across(p) < CAR[1]): o["home"] = "shed"
+    return out
+
+
+def on_homes(out, outlines, tags, which):
+    """Houses and garages where nobody keeps records: by their size, on land that the open map calls residential and nothing else. A guess, and a safe one: anything else there has a label."""
+    from common import layer
+    land = [r for r in layer("land_use") if "Polygon" in r["geometry"].geom_type]; tree = shapely.STRtree([r["geometry"] for r in land]); ways = {"residential", "aboriginal_land"}; mine = {}
+    for i in which:
+        if out[i]["home"] or tags[i] not in (None, "residential") or not 12 < outlines[i].area < 330: continue
+        on = {land[k]["class"] for k in tree.query(outlines[i].representative_point(), "intersects")}
+        if "residential" in on and on <= ways: mine[i] = outlines[i]
+    if not mine: return out
+    solid = shapely.STRtree(outlines)
+    for i, p in mine.items():
+        larger = p.area < 75 and any(outlines[k].area > 1.4 * p.area for k in solid.query(p, "dwithin", 22))
+        out[i]["home"] = "garage" if larger or p.area < 38 else "house"
     return out
 
 
@@ -63,19 +83,21 @@ def line(f, h):
     return e, s, float(np.minimum(d, 1.2).mean())
 
 
-def roof(x, y, h, size, home, year, mapped, sloped):
+def roof(x, y, h, size, home, year, mapped, sloped, pitch=0):
     """The roof over an outline of a size = (along x, along y): x and y from its lower left corner and h above the street are
-    what the scan saw. sloped: whether most of what it saw is steep. -> eave, rise, and "x", "y" (where the ridge runs), "hip" or None for a flat one."""
+    what the scan saw. sloped: whether most of what it saw is steep. pitch: how steep, where that is surely boards and no tree: such a
+    roof is never flat, also if it has more ridges than we draw. -> eave, rise, and "x", "y" (where the ridge runs), "hip" or None for a flat one."""
     hi = 13. if home == "house" else 5.2; ok = (h > 1.8) & (h < hi); half = [size[1] / 2, size[0] / 2]; long = "x" if size[0] >= size[1] else "y"; known = ROOF.get(mapped)
     if ok.sum() < 40: return None
     x, y, h = x[ok], y[ok], h[ok]; dx, dy = np.minimum(x, size[0] - x), np.minimum(y, size[1] - y)
     level = float(np.median(h)); flat = float(np.minimum(np.abs(h - level), 1.2).mean()); fit = {"x": line(dy, h), "y": line(dx, h), "hip": line(np.minimum(dx, dy), h)}
     ridge = min("xy", key=lambda k: fit[k][2]); best = known if known == "hip" else ridge if known == "gable" else "hip" if fit["hip"][2] < .95 * fit[ridge][2] else ridge
     e, s, off = fit[best]; run = min(half) if best == "hip" else half[0] if best == "x" else half[1]
-    if known == "flat" or not known and not (s > .12 and off < .85 * flat) and not (sloped and s > .2) and not (home == "house" and age(year) == 1): return level, 0, None
+    if known == "flat" or not known and not (s > .12 and off < .85 * flat) and not (sloped and s > .2) and not pitch and not (home == "house" and age(year) == 1): return level, 0, None
     if s < .12 or off > .97 * flat:                 # the scan can't say: a house of that age has a pitched roof, along its longer side
         if best != "hip": best = long; run = half[0] if long == "x" else half[1]
         s = .6 if home == "house" else .35; top = min(float(np.percentile(h, 80)), 9.5 if home == "house" else 4.2); e = top - s * run
+        if pitch: s = min(pitch, .9); e = level - s * run / 2       # as steep as seen, and as high on average
     s = min(s, 1.2); rise = min(s * run, 5.5 if home == "house" else 2.); low = 2.6 if home == "house" else 2.2; top = min(e + s * run, 12.5)
     return max(low, top - rise), max(.3, min(rise, top - low)), best
 
@@ -93,6 +115,23 @@ def words(name):
 
 
 PORCHES = ["steps", "porch", "half", "balcony"]     # the kind of entrance, in the order of KINDS in src/world/porches.js: a few steps and a small roof, a porch along the front, one on half of it, and a balcony over the door
+
+
+def gates(rings, lanes, streets):
+    """The side on which a car drives into each garage: the wall that looks at the lane behind it, or else at a street. -> the way it looks, as a number of steps of 12 degrees, or None where nothing to drive on is near."""
+    trees = [(shapely.STRtree(l), l, reach) for l, reach in ((lanes, 16), (streets, 40))]; out = []
+    for r in rings:
+        p = shapely.geometry.polygon.orient(shapely.Polygon(r)); c = np.asarray(p.exterior.simplify(.3).coords)[:, :2]; best = None
+        for tree, lines, reach in trees:
+            for a, b in zip(c[:-1], c[1:]):
+                d = b - a; l = float(np.hypot(*d)); n = np.array([d[1], -d[0]]) / max(l, 1e-6); m = shapely.Point(a + d / 2 + n * .1)
+                if l < 2.4: continue
+                for k in tree.query(m, "dwithin", reach):
+                    q = lines[k].interpolate(lines[k].project(m)); way = np.array([q.x - m.x, q.y - m.y]); far = float(np.hypot(*way)); look = float(n @ way) / max(far, 1e-6)
+                    if look > .75 and (best is None or far - 4 * look < best[0]): best = far - 4 * look, round(math.atan2(n[1], n[0]) % (2 * math.pi) / math.radians(12)) % 30
+            if best: break
+        out.append(best and best[1])
+    return out
 
 
 def doors(houses, streets):

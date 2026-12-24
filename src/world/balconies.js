@@ -6,7 +6,7 @@ import { Kit } from './kit.js';
 import { slim } from './slim.js';
 
 export const FAR = 270, NEAR = 70, SHADOW = 90, STEP = 9;      // metres; numbers per balcony: x, y, z, angle, width, kind, red, green, blue
-const DEPTH = 1.55;
+export const DEPTH = 1.55;
 
 // one metre wide along z, standing out along x. Only faces that can be seen: nothing against the wall.
 function model(solid, full) {

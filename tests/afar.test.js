@@ -14,9 +14,9 @@ test('from afar a truss keeps its thin bars', () => {
 });
 test('a large building keeps its simple shape behind the full one and changes over far away', () => {
   const g = shape((k) => { k.box(20, 90, 20, { c: '#999' }, 0, 45, 0); for (let i = 0; i < 180; i++) k.box(20.2, .2, 20.2, { c: '#ccc' }, 0, .25 + i / 2, 0); }), n = g.index.count, was = [...g.index.array]; aside(g); const { far } = g.userData;
-  assert.equal(far.start, n); assert.equal(far.count, simple(shape((k) => { k.box(20, 90, 20, { c: '#999' }, 0, 45, 0); for (let i = 0; i < 180; i++) k.box(20.2, .2, 20.2, { c: '#ccc' }, 0, .25 + i / 2, 0); })).index.length); assert.equal(g.index.count, n + far.count); assert.deepEqual([...g.index.array.subarray(0, n)], was);
+  assert.equal(far.start, n); assert.equal(far.count, simple(shape((k) => { k.box(20, 90, 20, { c: '#999' }, 0, 45, 0); for (let i = 0; i < 180; i++) k.box(20.2, .2, 20.2, { c: '#ccc' }, 0, .25 + i / 2, 0); })).index.length); assert.equal(far.next.start, n + far.count); assert.ok(far.next.count < far.count * .6); assert.equal(g.index.count, n + far.count + far.next.count); assert.deepEqual([...g.index.array.subarray(0, n)], was);
   const m = lighten(new THREE.Mesh(g)), camera = new THREE.PerspectiveCamera(60, 2, .1, 1e5), r = { tall: 800 }, at = (z) => { camera.position.set(0, 45, z); camera.updateMatrixWorld(); m.onBeforeRender(r, null, camera, g); return [g.drawRange.start, g.drawRange.count]; };
-  assert.deepEqual(at(20), [0, n]); assert.deepEqual(at(3000), [far.start, far.count]); m.onAfterShadow(); assert.deepEqual([g.drawRange.start, g.drawRange.count], [0, n]);
+  assert.deepEqual(at(20), [0, n]); assert.deepEqual(at(1000), [far.start, far.count]); assert.deepEqual(at(3000), [far.next.start, far.next.count]); m.onAfterShadow(); assert.deepEqual([g.drawRange.start, g.drawRange.count], [0, n]);
 });
 test('a shadow beyond the end of its map is not drawn, one in the corner of the picture is', () => {
   const camera = new THREE.PerspectiveCamera(60, 2, .1, 1000), light = new THREE.Camera(); light.rotation.x = -Math.PI / 2; light.updateMatrixWorld(); light.to = 90; camera.updateMatrixWorld();      // the sun straight above

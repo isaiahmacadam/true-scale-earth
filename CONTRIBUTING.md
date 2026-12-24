@@ -164,6 +164,7 @@ Look for a scan before you settle for less. Canada publishes [free ones](https:/
 - **Exceptions:** a real thing that breaks a rule, such as a giant roadside statue or a tower newer than the scan, goes in `cities/<city>/exceptions.json` with a reason, a source and a date.
 - **Facts:** each one has a source and a date, or is marked as a guess.
 - **Looks:** colours and styles need links to photos by at least two different people, listed as `photos` with `link`, `by`, `date`, `seen` (when you looked) and `learned` (what the photo shows, in your own words).
+- **No street prettier than it is, and none worse:** where people have little, show it as it is, with dignity: worn walls, closed shutters, belongings on the sidewalk, and the people as neighbours, never as a joke or a sight. No flower boxes, café tables or fresh paint that aren't there. How it is done for East Hastings in Vancouver: [docs/OLD-STREETS.md](docs/OLD-STREETS.md).
 - **Plants:** each city gets the trees that grow in its climate, from official tree data where it exists. Planted exotics are fine where they really stand.
 - **Names:** `places.json` records who added what. A place counts as **checked** only when a second person who knows it well confirms it in public, with a link.
 - **Start small:** your first pull requests improve a building or a street. Whole places come after that.

@@ -1,10 +1,21 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { SHAPES } from '../src/world/trees.js'; import { branches } from '../src/world/branches.js';
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js'; import { SHAPES } from '../src/world/trees.js'; import { branches } from '../src/world/branches.js';
 
 test('every shape of tree has a picture for the distance, also the ones the map adds later', () => {
   const ids = readFileSync(new URL('../pipeline/shore.py', import.meta.url), 'utf8').match(/^TALL\s*=\s*(\d+)/m); assert.ok(SHAPES.length > (ids ? +ids[1] : 5));
   for (const s of SHAPES) assert.ok(s.pic > 1 && s.pic < 2.5 && s.tall > 1, JSON.stringify(s));
+});
+
+test('no two trees of the city\'s list stand in each other', () => {
+  const dir = new URL('../public/data/vancouver/tiles/', import.meta.url), twice = [];
+  for (const f of readdirSync(dir)) {
+    const b = gunzipSync(readFileSync(new URL(f, dir))), d = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), at = [];
+    for (let i = 0; i < d.th.length; i++) if (d.tk[i] & 16) at.push([d.txy[i * 2] / 50, d.txy[i * 2 + 1] / 50]);
+    at.sort((p, q) => p[0] - q[0]); for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length && at[j][0] - at[i][0] < 1.4; j++) if (Math.hypot(at[j][0] - at[i][0], at[j][1] - at[i][1]) < 1.4) twice.push(at[i].map((v, k) => Math.round(v + (k ? d.meta.y : d.meta.x))).join());
+  }
+  assert.equal(twice.length, 0, `${twice.length} pairs, the first near ${twice[0]}: pipeline/woods.py singles() keeps one of them`);
 });
 test('trunks and limbs show their outside, or the sun lights them from the wrong side', () => {
   for (const [kind, S] of SHAPES.entries()) {

@@ -1,9 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The plaza where David Lam Park meets Pacific Boulevard: three broad terraces of red brick in a grid of pale bands, with flights of low
 // concrete steps between them that people sit on, and square concrete posts with lamps set into their sides.
-// Places, levels and the lines of the steps: federal laser scan 2016. Looks: photos on Flickr, 175259717 and 307972849 (park sign and plaza;
-// the posts in the snow), 2006. The posts under the trees: the city's list of
-// street lamps. Guessed: the size of the brick fields. 3D made with: Claude Opus 5.6
+// Places, levels and the lines of the steps: federal laser scan 2016. The posts under the trees: the city's list of
+// street lamps. Guessed: the red brick, its pale bands and the size of the fields, the concrete of the steps, the shape of the posts. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 

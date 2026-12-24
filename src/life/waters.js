@@ -18,7 +18,7 @@ export class Waters {
   }
   stone(x, y) { return this.stones.has(Math.floor(x) * 1e5 + Math.floor(y)); }
   // height of the water here, or null. A lake counts from the size of a duck pond; its bed is a guess, the scan does not see it
-  surface(x, y) { for (const l of this.sky.lakes) if (l.a > POND && x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3]) { const z = this.sky.lake(x, y); if (z !== null) return z; } const w = this.sky.water(x, y); return w === this.sea && this.bed(x, y) > w - .15 ? null : w; }
+  surface(x, y) { for (const l of this.sky.ponds || this.sky.lakes) if (l.a > POND && x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3]) { const z = this.sky.lake(x, y, this.sky.ponds); if (z !== null) return z; } const w = this.sky.water(x, y); return w === this.sea && this.bed(x, y) > w - .15 ? null : w; }
   // the ground below the water, with the rock and sand that runs on into it from the shore
   bed(x, y) { const g = this.terrain.ground(x, y), s = this.city.shore?.(x, y); return s != null && s > g ? s : g; }
   // free surface here: its height, or null on land, below a dock, or where a boat or a quay is

@@ -7,7 +7,8 @@ import { kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 import { without } from './small.js';
 import { slim } from './slim.js';
-import { BOATS, HULLS } from './boats.js';
+import { KINDS as BOATS, HULLS } from './boat-kinds.js';
+import { Shape, float } from './decks.js';
 
 const ALIVE = 260, SHADE = 80, TAU = Math.PI * 2, SAIL = 1, AIR = {};                        // m: up to here boats move, and cast shadows
 // from how far away, in metres, a boat is drawn with fewer parts, and without those that would be smaller than a pixel
@@ -65,15 +66,27 @@ export class Fleet {
   constructor(scene, man) {
     const b = this.b = man.boats || [], n = b.length / 6, count = BOATS.map(() => 0), mat = boatMaterial(); this.loose = man.loose || new Uint8Array(n); this.z = man.seaLevel; this.at = [1e9, 0, 0]; this.reach = 1; this.t = 0; this.live = []; this.state = new Float32Array(n * 6);
     this.model = Uint8Array.from({ length: n }, (_, i) => { const m = modelOf(i, b[i * 6 + 3], b[i * 6 + 5]); count[m]++; return m; }); this.paint = HULLS.map((h) => { const c = new Color(h); return [c.r, c.g, c.b, 1]; });
-    const pool = (geo, k, cast) => new Pool(scene, slim(geo), mat, Math.max(1, k), { cast, share: true }), low = BOATS.map(([make]) => make(true));
-    this.near = BOATS.map(([make], k) => pool(make(false), count[k], true)); this.mid = low.map((g, k) => pool(g, count[k], false));
-    this.far = [.7, 1.6].map((size) => PLAIN.map((k, group) => k < 0 ? null : pool(without(low[k], size), count.reduce((a, c, m) => a + (BOATS[m][3] === group ? c : 0), 0), false))); this.all = [...this.near, ...this.mid, ...this.far.flat()].filter(Boolean);
+    this.count = count; this.all = []; this.ready = import('./boats.js').then((m) => this.build(scene, mat, m.BOATS)); float({ near: (...a) => this.around(...a) });
   }
+  // the models come a moment after the start: nobody has to wait for them to see the city
+  build(scene, mat, makes) {
+    this.makes = makes;
+    const { count } = this, pool = (geo, k, cast) => new Pool(scene, slim(geo), mat, Math.max(1, k), { cast, share: true }), low = makes.map(([make]) => make(true)), full = makes.map(([make]) => make(false)); this.ties = full.map((g) => g.userData.ties);
+    this.near = full.map((g, k) => pool(g, count[k], true)); this.mid = low.map((g, k) => pool(g, count[k], false));
+    this.far = [.7, 1.6].map((size) => PLAIN.map((k, group) => k < 0 ? null : pool(without(low[k], size), count.reduce((a, c, m) => a + (BOATS[m][3] === group ? c : 0), 0), false))); this.all = [...this.near, ...this.mid, ...this.far.flat()].filter(Boolean); this.at = [1e9, 0, 0];
+  }
+  // for decks.js: the boats around a place, as solid as they are drawn. Those that move are where they are now
+  around(x, y, reach, see) {
+    if (!this.makes) return;
+    const b = this.b, key = (u, v) => Math.floor(u / 32) * 4096 + Math.floor(v / 32); if (!this.squares) { this.squares = new Map(); this.poses = new Map(); this.shapes = this.makes.map(([make]) => new Shape(() => make(true))); for (let i = 0; i < b.length; i += 6) { const k = key(b[i], b[i + 1]), l = this.squares.get(k); if (l) l.push(i); else this.squares.set(k, [i]); } }
+    for (let u = -1; u <= 1; u++) for (let v = -1; v <= 1; v++) for (const i of this.squares.get(key(x + u * 32, y + v * 32)) || []) if (Math.hypot(b[i] - x, b[i + 1] - y) < b[i + 3] * .75 + reach) see(this.pose(i), this.shapes[this.model[i / 6]], `boat ${i}`);
+  }
+  pose(i) { let p = this.poses.get(i); if (!p) { const b = this.b, [sx, sy, sz] = stretch(this.model[i / 6], b[i + 3], b[i + 4]); this.poses.set(i, p = { x: b[i], y: b[i + 1], z: this.z, a: b[i + 2], p: 0, q: 0, sx, sy, sz }); } return p; }
   // colour of the hull, and what vHome says
   look(i) { const c = this.paint[Math.floor(share(i, 2) * this.paint.length)]; c[3] = share(i, 4); return c; }
   // sorts all boats by how far they are from the eye, nearest first, so that those that move are the first ones in every pool
   update(x, y, up = 0) {
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < 15) return; this.at = [x, y, up]; this.fresh = true; for (const p of this.all) p.begin(); this.live.length = 0; const r = this.reach, b = this.b, near = [], rest = [];
+    if (!this.near || Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < 15) return; this.at = [x, y, up]; this.fresh = true; for (const p of this.all) p.begin(); this.live.length = 0; const r = this.reach, b = this.b, near = [], rest = [];
     for (let i = 0; i < b.length; i += 6) { const d = Math.hypot(b[i] - x, b[i + 1] - y, up - this.z); (d < ALIVE ? near : rest).push([d, i]); } near.sort((p, q) => p[0] - q[0]);
     for (const list of [near, rest]) for (const [d, i] of list) {
       const e = d / r, g = b[i + 5], own = this.model[i / 6], m = e < PLAIN_FROM ? own : PLAIN[g], pool = e < SIMPLE ? this.near[m] : e < PLAIN_FROM ? this.mid[m] : this.far[e < FAR ? 0 : 1][g], [sx, sy, sz] = stretch(m, b[i + 3], b[i + 4]), slot = pool.n;
@@ -93,7 +106,7 @@ export class Fleet {
       if (loose) { const w = .2 * Math.sin(t * TAU / (70 + 40 * seed) + seed * 50) + .05 * Math.sin(t * .21 + seed * 9), k = L / 2 + 2.5; a += w; x += c * k; y += n * k; c = Math.cos(a); n = Math.sin(a); x -= c * k; y -= n * k; }        // round its anchor
       else { const u = .1 * Math.sin(t * .31 + seed * 60) + .05 * Math.sin(t * .77 + seed * 21), v = .06 * Math.sin(t * .43 + seed * 33); x += c * u - n * v; y += n * u + c * v; a += .008 * Math.sin(t * .37 + seed * 17); }      // as far as the ropes let it
       if (wind && (l.lean === undefined || (t * 2 + seed | 0) !== ((t - step) * 2 + seed | 0))) this.blown(l, wind, x, y, a);
-      const p = L * .42, q = B * .45; ride(s, o, step, wave(x + c * p, y + n * p), wave(x - c * p, y - n * p), wave(x - n * q, y + c * q), wave(x + n * q, y - c * q), L, B, t, seed, l.lean, l.lively); stand(l.pool.m.instanceMatrix.array, l.o, x, y, z + s[o], a, s[o + 2], s[o + 4], l.sx, l.sy, l.sz);
+      const p = L * .42, q = B * .45; ride(s, o, step, wave(x + c * p, y + n * p), wave(x - c * p, y - n * p), wave(x - n * q, y + c * q), wave(x + n * q, y - c * q), L, B, t, seed, l.lean, l.lively); const solid = this.poses?.get(i); if (solid) { solid.x = x; solid.y = y; solid.z = z + s[o]; solid.a = a; solid.p = s[o + 2]; solid.q = s[o + 4]; } stand(l.pool.m.instanceMatrix.array, l.o, x, y, z + s[o], a, s[o + 2], s[o + 4], l.sx, l.sy, l.sz);
     }
     this.fresh = false; for (const p of this.all) if (p.moving) { const m = p.m.instanceMatrix; if (!m.updateRanges.length) m.addUpdateRange(0, p.moving); m.needsUpdate = true; }       // a new list still on its way to the graphics card goes whole
   }

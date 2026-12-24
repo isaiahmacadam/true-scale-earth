@@ -29,11 +29,22 @@ def push_pull(v, w, n=11):
     return v * a + up * (1 - a)
 
 
+def banks():
+    """The slopes of boulders and grass that paving.json names under `shores`: natural ground, whatever the map leaves out about them."""
+    from paving import SPEC, along; import shore
+    named = SPEC.get("shores", []); free = shore.natural()
+    if not named: return burn([free], 1.0) > 0 if not free.is_empty else np.zeros((H // 2, W // 2), bool)
+    sea = shapely.union_all([r["geometry"] for r in layer("water") if r["class"] == "ocean"]).intersection(shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY)); rings = [shapely.LineString(r) for p in shapely.get_parts(sea) if p.geom_type == "Polygon" for r in (p.exterior, *p.interiors)]; out = []
+    for s in named:
+        a, b = shapely.points(s["from"]), shapely.points(s["to"]); ring = min(rings, key=lambda r: r.distance(a) + r.distance(b)); out.append(along(ring, s["from"], s["to"]).buffer(s["grass"], cap_style="flat"))
+    return burn([*out, free], 1.0) > 0
+
+
 def hard_ground(seg):
     """Paved, as far as the map tells: everything that is not a beach, a park or a wood, and the walks inside those."""
     wild = burn([r["geometry"] for n in ("land", "land_use") for r in layer(n) if r["class"] in WILD and r["geometry"].geom_type in ("Polygon", "MultiPolygon")], 1.0)
     walks = burn([g.buffer(2.5) for r in seg if r["subtype"] == "road" and r["class"] in ON_FOOT for k, g in split(r) if k == "ground"], 1.0)
-    return ~wild | walks
+    return ~(wild | banks()) | walks
 
 
 def refill(v, lost):

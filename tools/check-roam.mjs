@@ -11,7 +11,7 @@
 // and, for information only: detour (furniture or a car in the way, with room to pass) and ledge (an open drop off the path).
 // usage: node tools/check-roam.mjs [city]        SHOW=30 lists more, KIND=blocked only one kind, NEAR=x,y,r only there, JSON=file writes everything
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { runsOf, stops } from '../src/world/seawall.js'; import { Gardens } from '../src/world/gardens.js'; import { place } from '../src/world/parks.js'; import { Porches } from '../src/world/porches.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
+import { runsOf, stops } from '../src/world/seawall.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay } from '../src/world/trailside.js'; import { Gardens } from '../src/world/gardens.js'; import { place } from '../src/world/parks.js'; import { Porches } from '../src/world/porches.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
 
 const DT = 1 / 60, CELL = 16, INFO = new Set(['detour', 'ledge']);
 export const WAYS = ['trapped', 'through', 'blocked', 'water', 'drop', 'step', 'detour', 'ledge'];
@@ -37,9 +37,10 @@ class Walls extends Solid {
 // What the game builds round the rider while they ride, and what stops them too: garden fences and hedges, porches, things in parks, the low walls behind a beach
 async function extras(city, base, raw, man, T, W) {
   const there = (n) => existsSync(new URL(n, base)), none = { add: () => null };
-  if (there('gardens.bin')) { const g = Object.assign(Object.create(Gardens.prototype), { city: W, terrain: T, man, tiles: [] }); g.take(raw('gardens.bin')); for (const t of g.tiles) g.make(t); }
+  if (there('gardens.bin')) { const g = Object.assign(Object.create(Gardens.prototype), { city: W, terrain: T, man, tiles: [] }); g.take(raw('gardens.bin')); if (there('yards.bin')) g.take(raw('yards.bin'), 'y'); for (const t of g.tiles) g.make(t); }
   if (there('parks.json')) for (const [i, o] of JSON.parse(readFileSync(new URL('parks.json', base))).fields.entries()) W.addWalls(Float32Array.from(place(o, (x, y) => T.ground(x, y) + .15).solid), `p${i}`, 0);
   if (there('porches.bin')) { const p = new Porches({ facades: none, addWalls: (...a) => W.addWalls(...a) }, T, raw('porches.bin')); for (const c of p.cells.values()) p.fill(c, 1); }
+  if (there('trails.bin')) lay(read(raw('trails.bin')), { terrain: T, city: W, water: afloat(lakesOf(man)) });      // bridges, lookouts, stumps and signs along the trails
   const sand = new URL(`../cities/${city}/beaches.json`, import.meta.url);
   if (there('beaches.bin') && existsSync(sand)) Beach.prototype.walls.call({ city: W, t: T }, beaches(raw('beaches.bin')).wall || [], JSON.parse(readFileSync(sand)).walls?.[0] || {});
 }

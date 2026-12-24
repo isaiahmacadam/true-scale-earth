@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; 
 import { parse } from '../src/city/format.js';
 import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
-const GAP = .05, IN = .02, CELL = 4;                      // m between a wall and its roof, how far inside the wall that is measured, and the squares in which triangles are looked up
+const GAP = .05, IN = .02, NEAR = .2, CELL = 4;           // m between a wall and its roof, how far inside the wall that is measured, how far a wall may have stepped back from a neighbour, and the squares in which triangles are looked up
 const inside = (R, x, y) => { let on = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > y) !== (R[j][1] > y) && x < (R[j][0] - R[i][0]) * (y - R[i][1]) / (R[j][1] - R[i][1]) + R[i][0]) on = !on; return on; };
 const away = (R, x, y) => Math.min(...R.map((a, i) => { const b = R[(i + 1) % R.length], ux = b[0] - a[0], uy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))); return Math.hypot(a[0] + ux * t - x, a[1] + uy * t - y); }));
 
@@ -16,7 +16,7 @@ export function sorted({ pos, idx }) {
   const up = new Map(), put = (m, x0, x1, y0, y1, v) => { for (let i = Math.floor(x0 / CELL); i <= Math.floor(x1 / CELL); i++) for (let j = Math.floor(y0 / CELL); j <= Math.floor(y1 / CELL); j++) { const k = `${i},${j}`; if (!m.has(k)) m.set(k, []); m.get(k).push(v); } }, walls = new Map();
   for (let i = 0; i < idx.length; i += 3) {
     const [a, b, c] = [0, 1, 2].map((k) => { const v = idx[i + k] * 3; return [pos[v], -pos[v + 2], pos[v + 1]]; }), n = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]), X = [a[0], b[0], c[0]], Y = [a[1], b[1], c[1]];
-    put(Math.abs(n) > 1e-4 ? up : walls, Math.min(...X), Math.max(...X), Math.min(...Y), Math.max(...Y), [a, b, c, n]);
+    const flat = Math.abs(n) > 1e-4, e = flat ? 0 : NEAR; put(flat ? up : walls, Math.min(...X) - e, Math.max(...X) + e, Math.min(...Y) - e, Math.max(...Y) + e, [a, b, c, n]);
   }
   return { up, walls };
 }
@@ -30,7 +30,7 @@ export function over({ up }, x, y, facing = 1) {
 // how high the walls reach at a point, at most top
 export function wall({ walls }, x, y, top) {
   let best = -Infinity; for (const t of walls.get(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`) || []) for (let i = 0; i < 3; i++) {
-    const a = t[i], b = t[(i + 1) % 3], ux = b[0] - a[0], uy = b[1] - a[1], l = ux * ux + uy * uy; if (l < 1e-6) continue; const s = ((x - a[0]) * ux + (y - a[1]) * uy) / l; if (s < -.01 || s > 1.01 || Math.hypot(a[0] + ux * s - x, a[1] + uy * s - y) > .2) continue; const z = a[2] + (b[2] - a[2]) * s; if (z <= top) best = Math.max(best, z);
+    const a = t[i], b = t[(i + 1) % 3], ux = b[0] - a[0], uy = b[1] - a[1], l = ux * ux + uy * uy; if (l < 1e-6) continue; const s = ((x - a[0]) * ux + (y - a[1]) * uy) / l; if (s < -.01 || s > 1.01 || Math.hypot(a[0] + ux * s - x, a[1] + uy * s - y) > NEAR) continue; const z = a[2] + (b[2] - a[2]) * s; if (z <= top) best = Math.max(best, z);
   }
   return best;
 }
@@ -50,6 +50,7 @@ export async function checkRoofs(city = 'vancouver', base = new URL(`../public/d
   for (const [i, j] of man.tiles) {
     const name = `tiles/${i}_${j}.bin`, d = raw(name), slope = new Map(); await globalThis.onmessage({ data: { id: '', url: new URL(name, base).href } }); if (got.error) throw new Error(got.error);
     for (let k = 0; k < d.gable.length; k += 3) slope.set(d.gable[k], d.gable[k + 2]);
+    for (let k = 0; k < (d.hall?.length || 0); k += 4 + d.hall[k + 3] * 2) slope.set(d.hall[k], d.hall[k + 2]);      // large halls, pipeline/halls.py
     const tris = sorted(got.build); let q = 0, o = 0;
     for (let p = 0; p < d.pb.length; p++) {
       const rings = []; for (let r = 0; r < d.pr[p]; r++) { const ring = []; for (let n = d.rn[q++]; n > 0; n--, o += 2) ring.push([d.xy[o] / 50, d.xy[o + 1] / 50]); rings.push(ring); }

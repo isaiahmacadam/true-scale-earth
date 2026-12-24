@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // King Edward VII Memorial Fountain beside the Art Gallery, on the Hornby Street side: given by the Daughters of the Empire in 1912 for the forecourt of
 // the courthouse, taken down in 1966, here since 1983. Charles Marega; he died in 1939, his copyright has ended. Place and height: federal laser scan of
-// 2016. Proportions measured in two photos on Flickr: the city archives' of 1912 (27522376657) and one of today, seen from the front (3514718392). Guessed:
-// the back, and the words on the small plates, which are left out. 3D made with: Claude Opus 5.6
+// 2016. Proportions measured in the photo of 1912 on Wikimedia Commons (category "King Edward VII fountain"), the epitaph read off a photo there of 2013
+// ("King Edward VII Fountain in Vancouver in 2013"). Guessed: that the epitaph is on the back, the rest of the back, that nothing but the forecourt has
+// changed since 1912, and the words on the small plates, which are left out. 3D made with: Claude Opus 5.6
 import { Sculpt, aged, statues } from '../../../src/world/sculpt.js';
 import { place, stack } from '../../../src/world/plinth.js';
 import { Front, frame } from '../../../src/world/front.js';
@@ -67,6 +68,8 @@ export function build(s) {
   statues(s, [at.x, at.y], [{ parts: portrait(), at: pt(0, P + .012, z(2.25)), a: pt.angle, s: 1, style: bronze, tint }, { parts: lion(), at: pt(0, P, z(1.40)), a: pt.angle, s: 1, style: lime, tint: worn }, { parts: crest(), at: pt(0, P, z(3.0)), a: pt.angle, s: 1, style: lime, tint: worn }], { reach: 160, fine: 18, coarse: 2.6 });
   visited(s, [at.x, at.y], 45, [(d) => {
     const D = new Front(d), metal = { c: '#4a4538', r: .5, m: .45 }, f = frame(pt(-.635, P + .004), pt(.635, P + .004)); letters(D, f, 'EDWARD VII.', (f.l - textWidth('EDWARD VII.', .095)) / 2, z(1.82), .095, 0, metal, 1.1); D.done();
+    // the epitaph on the back of the pier, cut into the stone
+    const C = new Front(d), b = frame(pt(.635, P - .62 - .003), pt(-.635, P - .62 - .003)), carved = { c: '#7d776a', r: .95 }; for (const [t, h, size] of [['IN', 2.50, .062], ['MEMORY OF', 2.40, .062], ['EDWARD VII.', 2.28, .078], ['NOT MONUMENTAL STONE PRESERVES OUR FAME', 2.14, .036], ['NOR SKY-ASPIRING PYRAMIDS OUR NAME', 2.06, .036], ['THE MEMORY OF HIM FOR WHOM THIS STANDS', 1.98, .036], ['SHALL OUTLIVE MARBLE AND DEFACERS HANDS.', 1.90, .036]]) letters(C, b, t, (b.l - textWidth(t, size)) / 2, z(h), size, 0, carved, .9); letters(C, b, 'SHAKESPEARE', b.l - .12 - textWidth('SHAKESPEARE', .028), z(1.83), .028, 0, carved, .9); C.done();
     for (const [u, w] of [[-.30, .10], [0, .33], [.30, .10]]) stack(d, pt, u, P, [[z(1.63), w, .03], [z(1.73), w, .03]], metal, { solid: false });
   }]);
 }

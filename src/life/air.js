@@ -3,6 +3,7 @@
 // that come and go. Where they fly, and how often, belongs to the city: see models/air-traffic.js there.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
+import { slim } from '../world/slim.js';
 import { hitch } from '../world/hitch.js';
 import { floatplane } from '../world/craft.js';
 import { U } from '../core/shared.js'; import { pixels } from '../play/aircraft.js';
@@ -49,9 +50,9 @@ const glint = (geo) => { const px = { value: 900 }, p = new THREE.Points(geo, ne
 export class AirTraffic {
   // plan: { jets: { east, west }: lists of { way, land, share }, hourly: [night, day], harbour: { come, go, wait } }
   constructor(plan, { rnd = Math.random, lights = typeof document !== 'undefined' } = {}) {
-    this.plan = plan; this.rnd = rnd; this.jets = []; this.next = 0; this.group = new THREE.Group(); const N = this.max = 12, mesh = (geo, n) => { const m = new THREE.InstancedMesh(geo, kitMaterial(), n); geo.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.count = 0; this.group.add(m); return m; };
+    this.plan = plan; this.rnd = rnd; this.jets = []; this.next = 0; this.group = new THREE.Group(); const N = this.max = 12, mesh = (geo, n) => { const m = new THREE.InstancedMesh(slim(geo), kitMaterial({ key: 'small', slim: true }), n); geo.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.count = 0; this.group.add(m); return m; };
     for (const l of Object.values(plan.jets)) for (const r of l) r.path ||= new Way(r.way, 150); this.big = mesh(jet(), N); this.small = mesh(floatplane(), 2); this.small.castShadow = true;
-    if (plan.harbour) { const h = plan.harbour; this.come = new Way(h.come, 4); this.go = new Way(h.go, 4); this.boats = [{ leg: 0, s: this.come.length * .45, rest: 0, v: 40, tone: '#e0b52e' }, { leg: -1, s: 0, rest: h.wait * 3, v: 40, tone: '#1f4f8a' }]; hitch(this.boats, [[3.2, 1.42, .585], [3.2, -1.42, .585]], 'seaplane'); }
+    if (plan.harbour) { const h = plan.harbour; this.come = new Way(h.come, 4); this.go = new Way(h.go, 4); this.boats = [{ leg: 0, s: this.come.length * .45, rest: 0, v: 40, tone: '#e0b52e' }, { leg: -1, s: 0, rest: h.wait * 3, v: 40, tone: '#1f4f8a' }]; hitch(this.boats, [[-.55, 1.42, .585], [-.55, -1.42, .585]], 'seaplane'); }
     if (lights) { const b = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['color', 3], ['wide', 1]]) b.setAttribute(n, new THREE.BufferAttribute(new Float32Array(N * 5 * k), k)); this.lamps = glint(b); this.lamps.frustumCulled = false; this.lamps.renderOrder = 6; this.group.add(this.lamps); }
     this.t = 0; this.launch('west', true);
   }

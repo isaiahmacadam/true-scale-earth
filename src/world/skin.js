@@ -5,28 +5,45 @@
 // well before it gets there, and forgotten when it is far behind.
 import * as THREE from 'three';
 import { Site } from './site.js';
+import { Kit } from './kit.js';
 
-const breath = () => new Promise((r) => setTimeout(r));
+const breath = () => new Promise((r) => setTimeout(r)), calmly = async (work) => { for (let done = false; !done;) { const t = performance.now(); while (!done && performance.now() - t < SPELL) done = work.next().done; await breath(); } };
 
-const { floor, min, max, abs, hypot } = Math, CELL = 4, SMALL = .3;           // m: the boxes the triangles are kept in; pieces smaller than this are left out
-const NEAR = 320, FAR = 900, REST = .7;                                      // m from which a model is built and beyond which it is dropped; s between two of them
+const { floor, min, max, abs, hypot } = Math, CELL = 6, SMALL = .3;           // m: the boxes the triangles are kept in; pieces smaller than this are left out, but not those of statues
+const NEAR = 100, FAR = 220, REST = .7, SPELL = 3;                                      // m from which a model is built and beyond which it is dropped; s between two of them; ms of work at a time
 const key = (a, b, c) => (a + 4096) * 67108864 + (b + 4096) * 8192 + c + 4096;
+
+// A model is built from the same few calls everywhere, so it can be built without its looks: no colours, no shading, nothing for the graphics
+// chip, only triangles, one after another in `t`, x y z as three.js has them. That takes a fraction of the time and the memory
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), ONE = new THREE.Vector3(1, 1, 1), O = new THREE.Vector3(), V = [0, 1, 2].map(() => new THREE.Vector3()), C = Array.from({ length: 8 }, () => new THREE.Vector3());
+const SIDES = [[4, 5, 7, 6], [1, 0, 2, 3], [5, 1, 3, 7], [0, 4, 6, 2], [6, 7, 3, 2], [0, 1, 5, 4]];      // the corners of a box, counted by x, y and z: its six sides, seen from outside
+class Bare extends Kit {
+  constructor(t) { super(); this.t = t; this.parts = [{ userData: {} }]; }      // one part that stands for all, for those who write a note on the last one
+  tri(a, b, c, all) { if (all || max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) >= SMALL) this.t.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z); }
+  add(...all) { return this.take(...all); }
+  take(geo, s, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    const p = geo.attributes.position, ix = geo.index, n = (ix || p).count; M.compose(O.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), ONE); for (let i = 0; i < n; i += 3) { for (let k = 0; k < 3; k++) V[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(M); this.tri(...V, geo.userData.soft); } return this;
+  }
+  box(w, h, d, s, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
+    M.compose(O.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), ONE); C.forEach((c, i) => c.set(i & 1 ? w / 2 : -w / 2, i & 2 ? h / 2 : -h / 2, i & 4 ? d / 2 : -d / 2).applyMatrix4(M)); for (const [a, b, c, e] of SIDES) { this.tri(C[a], C[b], C[c]); this.tri(C[a], C[c], C[e]); } return this;
+  }
+}
+export class Shell extends Site {
+  constructor(terrain) { super(terrain); this.bare = true; this.t = []; for (const k of ['kit', 'glass', 'thin', 'lace']) this[k] = new Bare(this.t); }
+  raw(pos, style) { if (style) for (let i = 0; i < pos.length; i += 9) { for (let k = 0; k < 3; k++) V[k].fromArray(pos, i + k * 3); this.kit.tri(...V); } return this; }
+}
 
 // the triangles of one model in boxes: east, north, up
 export class Skin {
-  constructor(site) {
-    this.box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const t = [], B = this.box;
-    for (const kit of [site.kit, site.glass, site.thin, site.lace]) for (const g of kit.parts) {
-      const p = g.attributes.position.array, ix = g.index?.array, n = ix ? ix.length : p.length / 3;
-      for (let i = 0; i < n; i += 3) { const at = t.length; let long = 0; for (let q = 0; q < 3; q++) { const k = (ix ? ix[i + q] : i + q) * 3; t.push(p[k], -p[k + 2], p[k + 1]); } for (let q = 0; q < 3; q++) { const a = at + q * 3, b = at + (q + 1) % 3 * 3; long = max(long, hypot(t[a] - t[b], t[a + 1] - t[b + 1], t[a + 2] - t[b + 2])); } if (long < SMALL) t.length = at; }
-    }
-    this.t = Float32Array.from(t); const cells = new Map(), T = this.t, h = CELL * .87;
+  // all at once, for tools and tests. In the game Skins fills it a little at a time
+  constructor(shell, wait) { this.cells = new Map(); this.lines = shell.lines || []; const work = this.fill(shell.t); if (wait) this.work = work; else while (!work.next().done); }
+  * fill(from) {
+    let n_ = 0; this.t = new Float32Array(from.length); for (let i = 0; i < from.length; i += 3) { if (++n_ % 4096 === 0) yield; this.t[i] = from[i]; this.t[i + 1] = -from[i + 2]; this.t[i + 2] = from[i + 1]; } const B = this.box = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], cells = this.cells, T = this.t, h = CELL * .87;
     for (let i = 0; i < T.length; i += 9) {
-      const lo = [0, 0, 0], hi = [0, 0, 0]; for (let q = 0; q < 3; q++) { const a = min(T[i + q], T[i + q + 3], T[i + q + 6]), b = max(T[i + q], T[i + q + 3], T[i + q + 6]); B[q] = min(B[q], a); B[q + 3] = max(B[q + 3], b); lo[q] = floor(a / CELL); hi[q] = floor(b / CELL); }
+      if (++n_ % 256 === 0) yield; const lo = [0, 0, 0], hi = [0, 0, 0]; for (let q = 0; q < 3; q++) { const a = min(T[i + q], T[i + q + 3], T[i + q + 6]), b = max(T[i + q], T[i + q + 3], T[i + q + 6]); B[q] = min(B[q], a); B[q + 3] = max(B[q + 3], b); lo[q] = floor(a / CELL); hi[q] = floor(b / CELL); }
       const [nx, ny, nz] = this.normal(i), d = nx * T[i] + ny * T[i + 1] + nz * T[i + 2];
       for (let a = lo[0]; a <= hi[0]; a++) for (let b = lo[1]; b <= hi[1]; b++) for (let c = lo[2]; c <= hi[2]; c++) { if (abs(nx * (a + .5) * CELL + ny * (b + .5) * CELL + nz * (c + .5) * CELL - d) > h) continue; const k = key(a, b, c), l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); }
     }
-    this.cells = cells;
   }
   normal(i) { const T = this.t, ax = T[i + 3] - T[i], ay = T[i + 4] - T[i + 1], az = T[i + 5] - T[i + 2], bx = T[i + 6] - T[i], by = T[i + 7] - T[i + 1], bz = T[i + 8] - T[i + 2], x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
   over(x, y, r) { const b = this.box; return x > b[0] - r && x < b[3] + r && y > b[1] - r && y < b[4] + r; }
@@ -74,15 +91,21 @@ export function reaches(models) {
 
 export class Skins {
   // places: { name: [x, y, radius] } of what stands in the city. load(name): the model's file. gone(name): whether it is away right now
-  constructor({ places, load, terrain, gone = () => false }) { Object.assign(this, { places, load, terrain, gone }); this.on = new Map(); this.busy = false; this.wait = 0; }
+  constructor({ places, load, terrain, gone = () => false }) { Object.assign(this, { places, load, terrain, gone }); this.on = new Map(); this.busy = false; this.wait = 0; this.shelves = null; }
   far(name, x, y) { const p = this.places[name]; return hypot(p[0] - x, p[1] - y) - p[2]; }
-  update(x, y, dt) {
+  update(x, y, z, dt) {
+    this.shelves?.update(x, y, z);
     if ((this.wait -= dt) > 0 || this.busy) return; this.wait = REST; for (const n of this.on.keys()) if (this.far(n, x, y) > FAR) this.on.delete(n);
     let next = null, best = NEAR; for (const n in this.places) if (!this.on.has(n)) { const d = this.far(n, x, y); if (d < best) { best = d; next = n; } } if (!next) return;
-    this.busy = true; return Promise.resolve(this.load(next)).then(async ({ build }) => { const s = new Site(this.terrain); build(s); for (const make of s.later || []) { await breath(); make(s); } await breath(); this.on.set(next, new Skin(s)); }).catch((e) => { console.error('skin', next, e); this.on.set(next, null); }).finally(() => { this.busy = false; });
+    this.busy = true; return Promise.resolve(this.load(next)).then(async ({ build }) => { const s = new Shell(this.terrain); build(s); await breath(); for (const make of s.later || []) await calmly(make(s)); const skin = new Skin(s, true); await calmly(skin.work); skin.work = null; this.on.set(next, skin); }).catch((e) => { console.error('skin', next, e); this.on.set(next, null); }).finally(() => { this.busy = false; });
   }
   // whether every model right here is known: then the simple walls it gives itself no longer count
   known(x, y) { for (const n in this.places) if (!this.on.get(n) && this.far(n, x, y) < 25) return false; return true; }
-  push(o, r) { let hit = false; for (const [n, s] of this.on) if (s && !this.gone(n) && s.push(o, r)) hit = true; return hit; }
-  top(x, y, z, deep) { let best = -Infinity; for (const [n, s] of this.on) if (s && !this.gone(n)) best = max(best, s.top(x, y, z, deep)); return best; }
+  push(o, r) { let hit = !!this.shelves?.push(o, r); for (const [n, s] of this.on) if (s && !this.gone(n) && s.push(o, r)) hit = true; return hit; }
+  top(x, y, z, deep) { let best = this.shelves?.top(x, y, z) ?? -Infinity; for (const [n, s] of this.on) if (s && !this.gone(n)) best = max(best, s.top(x, y, z, deep)); return best; }
+  // what one can sit on that is too thin to stand on: arms of cranes, railings of balconies. The nearest point of each within `reach`
+  perches(x, y, z, reach) {
+    const out = [], add = (a, b) => { const u = b[0] - a[0], v = b[1] - a[1], w = b[2] - a[2], t = min(1, max(0, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))), p = { x: a[0] + u * t, y: a[1] + v * t, z: a[2] + w * t }; if (hypot(p.x - x, p.y - y) < reach && abs(p.z - z) < 8) out.push(p); };
+    for (const l of this.shelves?.lines() || []) add(...l); for (const [n, s] of this.on) if (s?.lines.length && !this.gone(n) && s.over(x, y, reach)) for (const l of s.lines) add(...l); return out;
+  }
 }

@@ -30,6 +30,11 @@ test('a flight that another model stands on by the time you come back is left ou
   assert.ok(parts() > 0, 'it is drawn while there is room for it'); built = true; assert.equal(parts(), 0);
 });
 
+test('a folded ramp is walked up run by run, and its railings stop whoever leaves it', () => {
+  const plates = [[[0, 0, 10], [10, 0, 10.5], [10, 2, 10.5], [0, 2, 10]], [[0, 2, 11], [10, 2, 10.5], [10, 4, 10.5], [0, 4, 11]]], s = new Site({ level: () => 8 }); stairs(s, [], [], [{ plates, rails: [[[0, 0, 10], [10, 0, 10.5]]] }]);
+  assert.ok(Math.abs(s.land.at(5, 1, 10.6) - 10.25) < .02); assert.ok(Math.abs(s.land.at(5, 3, 11) - 10.75) < .02, 'the run beside it lies higher'); assert.ok(s.rails.length, 'a railing to bump into');
+});
+
 test('in the city no ground shows through the steps', () => {
   const base = new URL('../public/data/vancouver/', import.meta.url), man = JSON.parse(readFileSync(new URL('city.json', base))), b = gunzipSync(readFileSync(new URL('terrain.bin', base))), s = new Site(landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, base)), h = ([x, y]) => s.height([x, y]);
   const list = JSON.parse(readFileSync(new URL('../cities/vancouver/models/outdoor-stairs.json', import.meta.url))).flights, made = list.map((r) => flight(h, r)).filter(Boolean); assert.ok(made.length > 200, `${made.length} flights`);

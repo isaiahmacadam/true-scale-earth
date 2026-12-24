@@ -7,6 +7,9 @@ import { U } from '../core/shared.js';
 // All tubes of a building in one drawing. runs: [{ p: [[x, y, z], ...], c, r, glow, power, beat, closed, dyed }]: the line of a tube, its colour, radius,
 // how far its shine reaches and how bright it is. Every tube is a ribbon that turns to the eye, far cheaper than a round one, and never thinner
 // than a pixel. dyed: coloured glass, which keeps its colour by day. beat: ['blink', times per second, start from 0 to 1], ['chase', ...] for lights that run, ['worn', ...] for a tube that flickers now and then.
+// Numbers of 2 bytes instead of 4, exact to a thousandth of their size: enough for all but places. By fours, for graphics cards like to read from every
+// fourth byte. An older browser that doesn't know such numbers gets the long ones from three.js.
+const half = (a, k) => new THREE.Float16BufferAttribute(k === 3 ? Array.from({ length: a.length / 3 * 4 }, (_, i) => i % 4 < 3 ? a[(i >> 2) * 3 + i % 4] : 0) : a, k === 3 ? 4 : k);
 const BEAT = { blink: 1, chase: 2, worn: 3 };
 export function tubes(s, runs, { reach = 900 } = {}) {
   const pos = [], dir = [], look = [], rib = [], beat = [], index = [], C = new THREE.Color(), sub = (a, b) => a.map((v, i) => v - b[i]), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -16,7 +19,7 @@ export function tubes(s, runs, { reach = 900 } = {}) {
     let from = put(l[0], closed && dot(d[0], d.at(-1)) > .5 ? unit(d[0].map((v, i) => v + d.at(-1)[i])) : d[0]);
     for (let i = 1; i < n; i++) { const next = d[i] || (closed ? d[0] : null), soft = next && dot(d[i - 1], next) > .5, to = put(l[i], soft ? unit(d[i - 1].map((v, j) => v + next[j])) : d[i - 1]); index.push(from, from + 1, to + 1, from, to + 1, to); from = soft || !d[i] ? to : put(l[i], d[i]); }      // round a sharp corner two ribbons meet, round a soft one they share an edge
   }
-  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['dir', dir, 3], ['look', look, 4], ['rib', rib, 3], ['beat', beat, 4]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(index); g.computeBoundingSphere(); g.boundingSphere.radius += 1;
+  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['dir', dir, 3], ['look', look, 4], ['rib', rib, 3], ['beat', beat, 4]]) g.setAttribute(n, n === 'position' ? new THREE.Float32BufferAttribute(a, k) : half(a, k)); g.setIndex(index); g.computeBoundingSphere(); g.boundingSphere.radius += 1;
   const px = { value: .001 }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uNight: U.uNight, uTime: U.uTime, uPx: px },
     vertexShader: `attribute vec3 dir, rib; attribute vec4 look, beat; uniform float uPx, uTime; varying vec4 vC, vR;
       void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 d = normalize((modelViewMatrix * vec4(dir, 0.)).xyz), n = cross(d, normalize(p.xyz)); float far_ = -p.z * uPx, w = max(rib.z, far_ * 1.5), r = max(rib.y, far_ * .55);
@@ -48,7 +51,7 @@ function wetLight(s, runs, reach) {
   const at = [], size = [], look = [], corner = [], beat = [], index = [], C = new THREE.Color(); for (const q of patches(runs)) {
     const n = at.length / 3, [k, a = 0, b = 0] = q.beat || []; C.set(q.c); for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { at.push(q.at[0], q.at[2], -q.at[1]); size.push(q.side[0], q.up, -q.side[1]); look.push(C.r, C.g, C.b, q.shine); corner.push(e, f); beat.push(BEAT[k] || 0, a, b); } index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   }
-  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', at, 3], ['size', size, 3], ['look', look, 4], ['corner', corner, 2], ['pulse', beat, 3]]) g.setAttribute(n, new THREE.Float32BufferAttribute(a, k)); g.setIndex(index); g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere;
+  const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', at, 3], ['size', size, 3], ['look', look, 4], ['corner', corner, 2], ['pulse', beat, 3]]) g.setAttribute(n, n === 'position' ? new THREE.Float32BufferAttribute(a, k) : half(a, k)); g.setIndex(index); g.computeBoundingSphere(); const { center: c, radius } = g.boundingSphere;
   const plane = groundPlane(runs, (x, y) => s.terrain.level(x, y)), m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, uniforms: { uNight: U.uNight, uWet: U.uWet, uTime: U.uTime, uPlane: { value: new THREE.Vector4(...plane) } },
     vertexShader: `attribute vec3 size, pulse; attribute vec4 look; attribute vec2 corner; uniform vec4 uPlane; uniform float uTime; varying vec4 vC; varying vec2 vE; varying vec3 vP;
       void main(){ vec3 n = uPlane.xyz, p = position - 2. * (dot(n, position) + uPlane.w) * n, v = p - cameraPosition; float far_ = length(v), eye = dot(n, cameraPosition) + uPlane.w - .3, t = eye / max(-dot(n, v), .01), soft = .12 + .035 * (1. - min(t, 1.)) * far_; v /= far_;
@@ -78,6 +81,7 @@ export const GLYPHS = {
     G: { o: [[1, .66], [1, .75], ...arc(.5, .75, .5, .25, .0, 1).slice(1), ...arc(.5, .25, .5, .25, 1, 2), [1, .54], [.5, .54], [.5, .42], [1 - T, .42], ...arc(.5, .25, .5 - T, .25 - S, 2, 1), ...arc(.5, .75, .5 - T, .25 - S, 1, 0), [1 - T, .66]], h: [] },
     H: { o: [[0, 0], [T, 0], [T, .43], [1 - T, .43], [1 - T, 0], [1, 0], [1, 1], [1 - T, 1], [1 - T, .57], [T, .57], [T, 1], [0, 1]], h: [] },
     I: { o: [[.36, 0], [.64, 0], [.64, 1], [.36, 1]], h: [] },
+    K: { o: [[0, 0], [T, 0], [T, .34], [.38, .46], [.69, 0], [1, 0], [.56, .62], [.97, 1], [.66, 1], [T, .6], [T, 1], [0, 1]], h: [] },
     L: { o: [[0, 0], [1, 0], [1, S], [T, S], [T, 1], [0, 1]], h: [] },
     M: { o: [[0, 0], [.22, 0], [.22, .62], [.42, .12], [.58, .12], [.78, .62], [.78, 0], [1, 0], [1, 1], [.77, 1], [.5, .38], [.23, 1], [0, 1]], h: [] },
     N: { o: [[0, 0], [T, 0], [T, .58], [1 - T, 0], [1, 0], [1, 1], [1 - T, 1], [1 - T, .42], [T, 1], [0, 1]], h: [] },
@@ -90,6 +94,7 @@ export const GLYPHS = {
     V: { o: [[0, 1], [.36, 0], [.64, 0], [1, 1], [.72, 1], [.5, .3], [.28, 1]], h: [] },
     X: { o: [[0, 0], [.3, 0], [.5, .33], [.7, 0], [1, 0], [.655, .5], [1, 1], [.7, 1], [.5, .67], [.3, 1], [0, 1], [.345, .5]], h: [] },
     W: { o: [[.2, 0], [.36, 0], [.5, .5], [.64, 0], [.8, 0], [1, 1], [.8, 1], [.71, .42], [.58, .9], [.42, .9], [.29, .42], [.2, 1], [0, 1]], h: [] },
+    Y: { o: [[.36, 0], [.64, 0], [.64, .4], [1, 1], [.71, 1], [.5, .6], [.29, 1], [0, 1], [.36, .4]], h: [] },
     '+': { o: [[.4, .22], [.6, .22], [.6, .43], [.9, .43], [.9, .57], [.6, .57], [.6, .78], [.4, .78], [.4, .57], [.1, .57], [.1, .43], [.4, .43]], h: [] },
     '-': { o: [[.15, .43], [.85, .43], [.85, .57], [.15, .57]], h: [] },
     "'": { o: [[.42, .68], [.58, .68], [.64, 1], [.36, 1]], h: [] },

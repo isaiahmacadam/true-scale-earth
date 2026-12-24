@@ -9,6 +9,8 @@ export class Planes {
   // `ride` is the plane that flies; `paint` gives it a colour. Planes come in with add(), each { x, y, a, r, h, tone, show(on) }.
   // After a reload `rider.took` says whose place is empty.
   constructor(rider, ride) { this.r = rider; this.ride = ride; this.list = []; this.spare = null; this.own = ride?.tone; rider.planes = this; }
+  // the one that flies, when it comes later than the others
+  fly(ride) { this.ride = ride; this.own = ride.tone; this.sync(); }
   add(planes, spare) { for (const p of planes) { this.list.push(p); p.on = true; p.mark = this.r.sky.stamp(p.x, p.y, p.r, p.h); if (this.r.took && dist({ x: this.r.took[0], y: this.r.took[1] }, p) < 1) this.r.tail = p; } if (spare) { this.spare = spare; spare.on = true; this.show(spare, false); } this.sync(); return this; }
   show(p, on) { if (p.on === on) return; p.on = on; p.show(on); if (on) p.mark = this.r.sky.stamp(p.x, p.y, p.r, p.h); else if (p.mark) p.mark = this.r.sky.unstamp(p.mark); }
 

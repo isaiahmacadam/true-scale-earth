@@ -74,6 +74,8 @@ def berths(fleet, docks, sheds, ground, posts=(), guests=(), log=print):
         v = math.sin(i * 12.9898 + b[0]) * 43758.5453
         if any(q > .8 for q in side) and any(q < -.8 for q in side) and not any(k in empty for k in by) and v - math.floor(v) < EMPTY: empty.add(n)
     out = [b for n, (i, b) in sorted(enumerate(placed), key=lambda q: q[1][0]) if n not in empty]
+    for b in out:
+        if b[5] == 2 and b[3] < 12: b[5] = 0                    # a yacht that became smaller to fit in is a motorboat, see tools/classes.json
     log("berths", len(out), "of", len(fleet), "boats | moved", moved, "of them smaller", smaller, "| no room", gone, "| berths left empty", len(empty)); return out
 
 
@@ -83,10 +85,18 @@ WALK, WIDER, LIP = 1.5, 2.6, .25                                    # m that sta
 BOXES = .4                                                 # so many berths with a post have a box as well
 
 
-def tidy(stuff, docks, fleet, ways=(), stops=()):
+def apart(stuff, fleet):
+    """Without the piles that a boat would lean on: fenders make it a tenth broader than its hull."""
+    if not len(fleet): return stuff
+    wide = [shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-l / 2, -w * .55, l * .3, w * .55), a, (0, 0), use_radians=True), x, y) for x, y, a, l, w, *_ in fleet]; T, H = STRtree(wide), STRtree(hulls([b[:5] for b in fleet]))
+    return [f for f in stuff if f[3] != PILE or not len(T.query(p := Point(f[0], f[1]), "dwithin", .2)) and not len(H.query(p, "dwithin", POST))]
+
+
+def tidy(stuff, docks, fleet, ways=(), stops=(), calls=()):
     """Power posts, boxes and life rings [x, y, direction, kind] at the edge of the dock, with a clear way past them for a bike, near a
-    berth that is taken, and nothing where a gangway comes down or a ferry stops. Piles stay where they are."""
-    T = STRtree(hulls(fleet)); clear = [Point(w[2], w[3]).buffer(3.5) for w in ways] + [Point(p[0], p[1]).buffer(4.5) for p in stops]; C = STRtree(clear); D = STRtree(docks); out = [f for f in stuff if f[3] == PILE]; stands = []
+    berth that is taken, and nothing where a gangway comes down or a ferry stops. Piles stay where they are,
+    except where a ferry comes alongside: `calls`."""
+    T = STRtree(hulls(fleet)); clear = [Point(w[2], w[3]).buffer(3.5) for w in ways] + [Point(p[0], p[1]).buffer(4.5) for p in (*stops, *calls)]; C = STRtree(clear); D = STRtree(docks); S = STRtree([shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-7, -4.5, 7, 1), p[2], (0, 0), use_radians=True), p[0], p[1]) for p in calls]); out = [f for f in stuff if f[3] == PILE and not len(S.query(Point(f[0], f[1]), "within"))]; stands = []
     for k, dock in enumerate(docks):
         shapely.prepare(dock); mine = [f for f in stuff if f[3] != PILE and dock.dwithin(Point(f[0], f[1]), .1)]; sides = []
         for ring in (dock.exterior, *dock.interiors):
@@ -111,23 +121,36 @@ def tidy(stuff, docks, fleet, ways=(), stops=()):
                 for side in (.85, -.85):
                     g = e + d * side
                     if .7 < u + side < l - .7 and room(dock, g, d, n, ALONG[CHEST], INTO[CHEST]) and not len(C.query(Point(g), "within")) and not any(q[2] is not d and math.hypot(g[0] - q[0], g[1] - q[1]) < WIDER + 1 for q in stands): out.append([*(g + n * (INTO[CHEST] / 2 + LIP)), a, CHEST]); stands.append((g[0], g[1], d)); break
-    for d in blocked(docks, out): out = [f for f in out if f[3] == PILE or not d.dwithin(Point(f[0], f[1]), .1)]      # rather nothing than something in the way
+    for _ in range(6):                                                                    # rather nothing than something in the way
+        bad = blocked(docks, out)
+        if not bad: break
+        out = [f for f in out if f[3] == PILE or not any(near(f, d) for d in bad)]
     return out
 
 
 def room(dock, e, d, n, along, into):
     """Is there WALK metres of dock left behind something at the point `e` of an edge that runs along `d`, with the dock on the side `n`?"""
-    a, b = e - d * (along / 2 + .1), e + d * (along / 2 + .1); w = into + LIP + WALK; return dock.buffer(.05).contains(shapely.Polygon([a + n * .02, b + n * .02, b + n * w, a + n * w]))
+    a, b = e - d * (along / 2 + .1), e + d * (along / 2 + .1); w = into + LIP + (WALK if along > .3 else WALK - .15); return dock.buffer(.05).contains(shapely.Polygon([a + n * .02, b + n * .02, b + n * w, a + n * w]))
 
 
-def blocked(docks, stuff, wide=1.3):
-    """Docks on which something keeps a bike from getting from end to end: what is left of the way, `wide` metres broad, falls into more pieces than without it."""
+def blocked(docks, stuff, wide=(1.2, 1.3, 1.4, 1.5)):
+    """[dock, places] where something keeps a bike from getting from end to end: what is left of the way, `wide` metres broad, falls into more pieces than without it."""
     B = [shapely.affinity.translate(shapely.affinity.rotate(shapely.box(-INTO[k] / 2, -ALONG[k] / 2, INTO[k] / 2, ALONG[k] / 2), a, (0, 0), use_radians=True), x, y) for x, y, a, k in stuff if k in INTO]; T = STRtree(B); out = []
     parts = lambda g: [p for p in shapely.get_parts(g) if p.area > .5]
     for d in docks:
-        on = T.query(d, "intersects"); way = d.buffer(-wide / 2)
-        if len(on) and len(parts(way.difference(shapely.union_all([B[k].buffer(wide / 2) for k in on])))) > len(parts(way)): out.append(d)
+        on = T.query(d, "intersects"); places = []
+        for w in wide if len(on) else ():
+            full = shapely.union_all([B[k].buffer(w / 2) for k in on])
+            for way in parts(d.buffer(-w / 2)):
+                left = parts(way.difference(full)); here = [k for k in on if B[k].dwithin(way, w / 2)]
+                if len(left) > 1: places += [B[k].centroid for k in here if sum(p.dwithin(B[k], w / 2 + .05) for p in left) > 1] or [B[k].centroid for k in here]
+        if places: out.append([d, places])
     return out
+
+
+def near(thing, blocked):
+    """Is this one of the things in the way?"""
+    p = Point(thing[0], thing[1]); return any(p.dwithin(q, .2) for q in blocked[1])
 
 
 def crowded(fleet, docks, posts=(), sheds=()):
@@ -157,13 +180,19 @@ def finished(out):
     return docks, sheds, m14.heights()
 
 
-def bridges(ways):
-    """The room that gangways take over the water."""
-    return [LineString([w[:2], w[2:4]]).buffer(1.1, cap_style="flat") for w in ways]
+def bridges(root, city):
+    """Where no boat can lie because people walk above the water: gangways, and piers on piles."""
+    get = lambda f, k: json.loads((root / "cities" / city / "models" / f).read_text()).get(k, []) if (root / "cities" / city / "models" / f).exists() else []
+    return [LineString([w[:2], w[2:4]]).buffer(max(1.1, (w[5] if len(w) > 5 else 0) / 2 + .3), cap_style="flat") for w in get("gangways.json", "ways")] + [shapely.make_valid(shapely.Polygon(p[1])) for p in get("wharves.json", "wharves")]
+
+
+def ferries(root, city):
+    """Where the small ferries stop: [x, y, heading] on the edge of a dock."""
+    f = root / "cities" / city / "models/ferry-stops.json"; return list(json.loads(f.read_text())["stops"].values()) if f.exists() else []
 
 
 def around(root, city):
-    """What people walk on and board: gangways [x, y on the quay, x, y on the dock], berths of the boats for everyone, and where ferries stop."""
+    """What people walk on and board: gangways [x, y on the quay, x, y on the dock] and berths of the boats for everyone."""
     base = root / "cities" / city; get = lambda f, k: json.loads((base / f).read_text()).get(k, []) if (base / f).exists() else []
     return get("models/gangways.json", "ways"), get("boats.json", "berths")
 
@@ -175,6 +204,6 @@ if __name__ == "__main__":
     housed = m14.sheltered(); own = {tuple(np.round(b[:2])) for b in housed}; loose = [l for b, l in zip(fleet, loose) if tuple(np.round(b[:2])) not in own]; fleet = [b for b in fleet if tuple(np.round(b[:2])) not in own]; housed = roofed(housed, docks, posts)      # under the roof of a boathouse, where they belong
     sheds += [h.buffer(.3) for h in hulls(housed)] if housed else []      # and nobody else is moored where they lie
     print("touching before: boats, docks, piles, buildings", crowded(fleet, docks, posts, sheds), "| docks blocked", len(blocked(docks, stuff))); anchored = {tuple(np.round(b[:2], 1)) for b, l in zip(fleet, loose) if l}
-    new = overhead.boats(berths(fleet, docks, sheds + bridges(ways), ground, posts, guests), CFG.get("sea_level", .35)); things = tidy(stuff, docks, new, ways, guests)
+    new = overhead.boats(berths(fleet, docks, sheds + bridges(ROOT, CITY), ground, posts, guests), CFG.get("sea_level", .35)); things = tidy(apart(stuff, new + housed), docks, new, ways, guests, ferries(ROOT, CITY))
     print("after", crowded(new, docks, posts, sheds), "| docks blocked", len(blocked(docks, things)), "| piles, posts, boxes, rings", [sum(f[3] == k for f in stuff) for k in (0, 2, 3, 4)], "->", [sum(f[3] == k for f in things) for k in (0, 2, 3, 4)])
     if "--dry" not in sys.argv: m14.save(new + housed, things, [int(tuple(np.round(b[:2], 1)) in anchored) for b in new] + [0] * len(housed))

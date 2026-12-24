@@ -39,6 +39,7 @@ export function billOf({ open = 0, legs = 1, tread = 1, v = 0, pitch = 0, neck =
 }
 
 const P = new Float64Array(3), Q = new Float64Array(3), T = new Float64Array(5);
+const ALIKE = [];      // what is the same on every gull is kept once: the pattern of its feathers and how its points hang together
 export class GullBody {
   // fine: 1 for the camera of a film and for laptops, 0 for phones
   constructor(scene, mat, fine = 1) {
@@ -54,7 +55,7 @@ export class GullBody {
     const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(this.n * 3); this.nor = new Float32Array(this.n * 3); g.setIndex(this.idx); const dyn = (a) => new THREE.BufferAttribute(a, 3).setUsage(THREE.DynamicDrawUsage); g.setAttribute('position', dyn(this.pos)); g.setAttribute('normal', dyn(this.nor));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.look), 3)); const kit = new Float32Array(this.n * 4); for (let i = 0; i < this.n; i++) kit[i * 4] = .7; g.setAttribute('kit', new THREE.BufferAttribute(kit, 4)); this.rest = new Float32Array(this.n * 3); g.setAttribute('rest', new THREE.BufferAttribute(this.rest, 3)); this.idx = g.index.array; this.look = null;
     // where each point lies on a gull with spread wings: the pattern of the feathers is tied to that
-    this.pose({ open: 1, legs: 0, ground: false, calm: true }); this.outside(); this.rest.set(this.pos); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.1); this.m = new THREE.Mesh(g, mat); this.m.visible = false; this.m.castShadow = this.m.receiveShadow = true; this.m.rotation.order = 'YXZ'; scene.add(this.m);
+    this.pose({ open: 1, legs: 0, ground: false, calm: true }); this.outside(); this.rest.set(this.pos); const same = ALIKE[F] ||= [g.attributes.color, g.attributes.kit, g.attributes.rest, g.index]; ['color', 'kit', 'rest'].forEach((n, i) => g.setAttribute(n, same[i])); g.setIndex(same[3]); this.rest = null; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1.1); this.m = new THREE.Mesh(g, mat); this.m.visible = false; this.m.castShadow = this.m.receiveShadow = true; this.m.rotation.order = 'YXZ'; scene.add(this.m);
   }
   // n rows of m points each; `look` gives zone, along and across for the skin. Gives back the number of its first point
   grid(n, m, closed, look) { const o = this.n; this.parts.push([this.idx.length, closed]); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) this.look.push(...look(i, j, n, m)); for (let i = 0; i < n - 1; i++) for (let j = 0; j < (closed ? m : m - 1); j++) { const a = o + i * m + j, b = o + i * m + (j + 1) % m, c = a + m, d = b + m; this.idx.push(a, c, b, b, c, d); } this.n += n * m; return o; }

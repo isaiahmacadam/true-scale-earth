@@ -110,7 +110,7 @@ function cauldron(s) {
 }
 
 // --- The Drop: a 20 m raindrop of painted steel that leans to the east. Place and lean from the laser scan, which has its upper side from 11 to 25 m;
-// how it tapers from photos on Flickr (51667501120, 52702804978), the lamps in the ground round it and their light too (50338641397).
+// how it tapers, the lamps in the ground round it and their light: Wikimedia Commons, category "The Drop".
 const TAPER = [[-1.62, 0], [-1.58, .36], [-1.46, .70], [-1.24, 1.04], [-.92, 1.33], [-.5, 1.54], [0, 1.62], [.7, 1.60], [1.5, 1.49], [2.6, 1.28], [4, 1.02], [5.6, .79], [7.5, .59], [9.6, .435], [12, .315], [14.6, .215], [17, .14], [18.55, .10], [18.68, .07], [18.72, 0]];
 function drop(s) {
   const G = 8.95, foot = [494.95, 531.6, G + 1.64], d = [5.75, -.5, 18.4], L = Math.hypot(...d), [a, b, c] = d.map((v) => v / L), n = 40, side = [c / Math.hypot(a, c), 0, -a / Math.hypot(a, c)], up = [b * side[2] - c * side[1], c * side[0] - a * side[2], a * side[1] - b * side[0]];

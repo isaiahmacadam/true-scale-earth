@@ -40,6 +40,19 @@ The model also tells the game about the hall, `s.halls.push({ f, W, D, z, open: 
 
 `tests/market-hall.test.js` walks and rides through every door. A shop behind an ordinary front is something else, see [ROOMS.md](ROOMS.md).
 
+## Small buildings that float
+
+The marina's shop and the boat rental are ordinary sheds on a raft. Four more words describe them, and `pipeline/roofs.py` measures them like all the others:
+
+| Word of a building | Meaning |
+|---|---|
+| `near` | how many metres the outline may move to where the scan shows the building: maps often draw floating things a little beside their place |
+| `lift` | how much higher the water of the game stands than on the day of the scan. Compare a dock in the scan with a dock in the game: 0.7 m in Vancouver |
+| `raft` in the look | a floating deck that reaches so many metres beyond the roof |
+| `floors` in the look | how many floors share the height, where they are lower than usual |
+
+Example: `cities/vancouver/models/marina-buildings.json`. `node tools/check-afloat.mjs` lists the buildings that still stand in the water like a house.
+
 ## Covered moorings
 
 Rows of narrow roofs over the water with a boat under each: `pipeline/boathouses.py` finds every single roof in the scan and writes it to `cities/<city>/boathouses.json`, `src/world/boathouses.js` draws roofs, posts and docks, and `pipeline/14_marinas.py` puts the boats below. To add a row: put the first letters of its map id under `of`, or trace it under `drawn`, name the id with its model in `landmarks.json`, run the tool, then steps 04 to 14.

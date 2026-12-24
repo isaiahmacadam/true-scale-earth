@@ -2,12 +2,13 @@
 // Leaves out what is too small to see. A model's parts lie in memory from the largest to the smallest (see Kit.build), so
 // drawing only the first ones leaves out bolts, rails and thin rods where each would cover less than a pixel.
 import * as THREE from 'three';
+import { U } from '../core/shared.js';
 
 // how large a closed part looks, in metres: the side of a square with a quarter of its surface, or four times the width of a
 // rod if that is less; loose panels always stay
 export function sizeOf(g) {
   if (g.userData.panel) return Infinity; const p = g.attributes.position.array, i = g.index.array; let a = 0;
-  for (let t = 0; t < i.length; t += 3) { const [q, r, s] = [i[t] * 3, i[t + 1] * 3, i[t + 2] * 3], ux = p[r] - p[q], uy = p[r + 1] - p[q + 1], uz = p[r + 2] - p[q + 2], vx = p[s] - p[q], vy = p[s + 1] - p[q + 1], vz = p[s + 2] - p[q + 2]; a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; }
+  for (let t = 0; t < i.length; t += 3) { const q = i[t] * 3, r = i[t + 1] * 3, s = i[t + 2] * 3, ux = p[r] - p[q], uy = p[r + 1] - p[q + 1], uz = p[r + 2] - p[q + 2], vx = p[s] - p[q], vy = p[s + 1] - p[q + 1], vz = p[s + 2] - p[q + 2]; a += Math.hypot(uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx) / 2; }
   return Math.min(Math.sqrt(a) / 2, (g.userData.thick ?? Infinity) * 4);
 }
 
@@ -17,6 +18,7 @@ export function upTo(steps, size) { let a = 0, b = steps.length; while (a < b) {
 // a second geometry on the same corners, without the parts below `size`
 export function without(geo, size) { const g = new THREE.BufferGeometry(); g.attributes = { ...geo.attributes }; g.index = new THREE.BufferAttribute(geo.index.array.slice(0, upTo(geo.userData.steps, size)), 1); g.boundingSphere = geo.boundingSphere; return g; }
 
+export const simplest = (far, dot) => !far || dot <= far.off ? null : far.next && dot > far.next.off ? far.next : far;      // which of the simple shapes stands in where a dot covers that many metres
 export const OFF = .8;      // metres one dot of the screen covers where the simple shapes of afar.js take over
 const eye = new THREE.Vector3(), box = new THREE.Box3(), SPECK = 1.5;
 // metres covered by one pixel at the nearest point of a box, and the way there
@@ -28,7 +30,7 @@ export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements
 export function shades(mesh, camera, light, reach) { if (mesh.boundingBox) return shadesBox(box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach);      // many copies: all of them together
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); return shadesBox(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach); }
 // Metres from the eye in which a shadow can be seen: the map of `light` ends at `to` metres ahead of the eye, and the corners of the picture are further away than its middle
-const within = (camera, light) => { const p = camera.projectionMatrix.elements; return Math.min(190, (light.to ?? 190) * Math.hypot(1, 1 / p[0], 1 / p[5])); };
+const within = (camera, light) => { const p = camera.projectionMatrix.elements; return Math.min(U.uSunFar.value + 20, (light.to ?? 190) * Math.hypot(1, 1 / p[0], 1 / p[5])); };
 export function shadesBox(box, camera, light, reach = within(camera, light)) {
   eye.setFromMatrixPosition(camera.matrixWorld); const e = light.matrixWorld.elements, h = box.max.y - box.min.y, far = Math.min(700, h / Math.max(.05, e[9])), n = Math.ceil(far / 80), d = far / n;
   for (let i = 0; i <= n; i++) { if (box.distanceToPoint(eye) < reach + d / 2) return true; eye.x += e[8] * d; eye.y += e[9] * d; eye.z += e[10] * d; } return false;
@@ -50,9 +52,26 @@ export const first = (g, n) => n ? g.setDrawRange(0, n) : g.setDrawRange(1, -1);
 // Lets a large model leave out its small parts by itself, in its shadow as well.
 export function lighten(mesh) {
   const { steps, far } = mesh.geometry.userData; if (!steps) return mesh; mesh.geometry.computeBoundingBox(); const all = far?.start ?? mesh.geometry.index.count;      // far: a simple shape behind the full one, see afar.js
-  mesh.onBeforeRender = (r, s, camera, g) => { const dot = away(mesh, camera) * pixel(r, camera); if (far && dot > far.off) g.setDrawRange(far.start, far.count); else first(g, upTo(steps, dot)); };
+  mesh.onBeforeRender = (r, s, camera, g) => { const dot = away(mesh, camera) * pixel(r, camera); const less = simplest(far, dot); if (less) g.setDrawRange(less.start, less.count); else first(g, upTo(steps, dot)); };
   mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
   mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
+}
+
+// A phone on the lowest level. There the simple shape of a building does close by as well, and it is the phone that has the least to spare. No computer has so small a screen.
+export const device = { small: Math.min(globalThis.screen?.width ?? 1e4, globalThis.screen?.height ?? 1e4) < 500 };
+export const onPhone = () => device.small && !U.uLevel.value;
+
+// The shadow of a building as plain blocks, for phones: [[corners seen from above, counter-clockwise, from, up to], ...]. The blocks themselves are never seen.
+// They stand a little inside the walls, so that no shadow lies on the building's own face.
+export function shadowOnly(s, blocks) {
+  const pos = [], index = []; for (const [ring, z0, z1] of blocks) {
+    const n = ring.length, a = pos.length / 3; for (const z of [z0, z1]) for (const [x, y] of ring) pos.push(x, z, -y);
+    for (let i = 0; i < n; i++) { const j = (i + 1) % n; index.push(a + i, a + j, a + n + j, a + i, a + n + j, a + n + i); } for (const t of THREE.ShapeUtils.triangulateShape(ring.map((p) => new THREE.Vector2(...p)), [])) index.push(...t.map((i) => a + n + i));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeBoundingBox(); g.computeBoundingSphere();
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), all = index.length; m.castShadow = true; m.name = 'shadow';
+  m.onBeforeRender = () => first(g, 0); m.onAfterRender = () => g.setDrawRange(0, all); m.onBeforeShadow = (r, o, camera, light) => first(g, shades(m, camera, light) ? all : 0); m.onAfterShadow = () => g.setDrawRange(0, all);
+  s.moving.push(() => { m.visible = onPhone(); }); s.extra.push(m); return m;
 }
 
 // Leaves a whole object out while it is smaller than a pixel or so: a bell or a lamp of a building two kilometres away. Each costs a drawing of its own.
@@ -106,4 +125,15 @@ export function shadeSmall(mesh, size) { const all = mesh.geometry.index.count; 
 export function dwindle(mesh, list) {
   const g = mesh.geometry, b = (g.computeBoundingBox(), g.boundingBox), long = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * Math.max(...list.map(({ s = 1 }) => s.length ? Math.max(...s) : s));
   mesh.onBeforeRender = (r, s, camera, now) => first(now, box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld).distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)) * pixel(r, camera) * .5 < long ? now.index.count : 0); return mesh;
+}
+
+// Two simpler shapes for many copies of one, among the same corners: `plain` stands in from afar, `dark` throws the shadow. Gives back what switches between near (false) and afar (true).
+export function plainer(mesh, plain, dark) {
+  const near = mesh.geometry, all = [near, plain, dark], at = []; let corners = 0, from = 0; for (const g of all) { at.push([from, g.index.count]); from += g.index.count; }
+  const index = new Uint16Array(from), geo = new THREE.BufferGeometry(); all.forEach((g, i) => { index.set(g.index.array.map((v) => v + corners), at[i][0]); corners += g.attributes.position.count; });
+  for (const k of ['position', 'look']) { const A = near.attributes[k], to = new A.array.constructor(corners * A.itemSize); let o = 0; for (const g of all) { to.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } geo.setAttribute(k, new THREE.BufferAttribute(to, A.itemSize, A.normalized)); }
+  geo.setAttribute('tone', near.attributes.tone); geo.setIndex(new THREE.BufferAttribute(index, 1)); geo.boundingSphere = near.boundingSphere; geo.boundingBox = near.boundingBox; mesh.geometry = geo;
+  const { onBeforeRender, onBeforeShadow } = mesh, only = (g, i) => { if (g.drawRange.count > 0) g.setDrawRange(...at[i]); }; let far = 0;
+  mesh.onBeforeRender = function (r, s, camera, g, ...more) { onBeforeRender.call(this, r, s, camera, g, ...more); only(g, far); }; mesh.onBeforeShadow = function (r, o, camera, light, g, ...more) { onBeforeShadow.call(this, r, o, camera, light, g, ...more); only(g, 2); };
+  return (yes) => { far = yes ? 1 : 0; };
 }

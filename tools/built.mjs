@@ -7,7 +7,7 @@
 // hand.json holds the same without the stairs that pipeline/21_stairs.py lists: it leaves out what a model already has, and once left out its own.
 // And solids.json, the outlines of everything in a model that stands higher than 4 m and that nobody can walk through: no mapped tree grows there.
 // usage: node tools/built.mjs [city]     run it before pipeline/05_ground.py whenever such a model changes
-import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs'; import { createHash } from 'node:crypto'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js';
 
 const bodies = [];
@@ -19,4 +19,6 @@ for (const name of JSON.parse(readFileSync(`${root}cities/${city}/landmarks.json
 // a terrace with its own ceiling once took the sidewalk below it out of the map, and the sea showed there.
 const above = ([x, y, z]) => z > terrain.ground(x, y) + 2.2 || all.some(({ site }) => { const q = site.land.at(x, y, z - 1); return q !== null && q < z - 2.2; });
 for (const { name, site, overGround } of all) { for (const [a, b, c] of site.tiles) if (!(overGround && above([0, 1, 2].map((k) => (a[k] + b[k] + c[k]) / 3)))) out.push([a, b, c].map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)])); for (const p of site.cut) out.push(p); console.log(name, site.tiles.length, 'pieces of ground'); }
-if (existsSync(`${root}.cache/${city}`)) { writeFileSync(`${root}.cache/${city}/built.json`, JSON.stringify(out)); writeFileSync(`${root}.cache/${city}/walks.json`, JSON.stringify(walks)); writeFileSync(`${root}.cache/${city}/hand.json`, JSON.stringify(hand)); writeFileSync(`${root}.cache/${city}/solids.json`, JSON.stringify(bodies.filter(([l, top]) => top > Math.max(...l.map(([x, y]) => terrain.ground(x, y))) + 4).map(([l]) => l.map(([x, y]) => [round(x), round(y)])))); }
+// which state of the models this speaks of: pipeline/common.py stops when they have changed since
+const folder = `${root}cities/${city}/models/`, sum = createHash('sha256'); for (const f of readdirSync(folder, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js')).sort()) sum.update(f).update(readFileSync(folder + f));
+if (existsSync(`${root}.cache/${city}`)) { writeFileSync(`${root}.cache/${city}/built.sum`, sum.digest('hex')); writeFileSync(`${root}.cache/${city}/built.json`, JSON.stringify(out)); writeFileSync(`${root}.cache/${city}/walks.json`, JSON.stringify(walks)); writeFileSync(`${root}.cache/${city}/hand.json`, JSON.stringify(hand)); writeFileSync(`${root}.cache/${city}/solids.json`, JSON.stringify(bodies.filter(([l, top]) => top > Math.max(...l.map(([x, y]) => terrain.ground(x, y))) + 4).map(([l]) => l.map(([x, y]) => [round(x), round(y)])))); }

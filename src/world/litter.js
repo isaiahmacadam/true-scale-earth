@@ -1,11 +1,13 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What the trees let fall: leaves in autumn and petals in spring, drawn by the ground itself, so that they lie on every kerb,
-// step and slope. A small map around the rider says how thickly they lie, and in which colour.
+// step and slope. A small map around the rider says how thickly they lie, and in which colour. The same map carries the forest trails
+// (`trace`, set by trails.js), because the ground has no room for a texture of their own: bands of leaves, petals and trails, and lawns (lawn.js), one above the other.
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
 import { KINDS, look, SPREAD } from '../life/season.js';
 
-const N = 256, CELL = 1.5, HALF = N * CELL / 2;            // cells across, metres each
+const N = 256, CELL = 1.5, HALF = N * CELL / 2, BANDS = 4;  // cells across, metres each
+const EDGE = 4;                                            // metres on both sides of a trail's edge that the third band can tell
 export const AROUND = HALF, STEP = 24;                    // how far the map reaches, and how far the rider goes before it is drawn anew
 
 // One tile of ground, 2 metres wide. Red: how light a leaf is, green: which leaves lie there first (0: no leaf). Blue and alpha: the
@@ -27,31 +29,62 @@ function scatterTexture() {
 
 export class Litter {
   constructor() {
-    this.sum = new Float32Array(N * N * 2 * 4); this.map = new THREE.DataTexture(new Uint8Array(N * N * 2 * 4), N, N * 2, THREE.RGBAFormat); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
-    U.uLitter.value = this.map; U.uScatter.value = scatterTexture(); this.kinds = null; this.on(196);
+    this.sum = new Float32Array(N * N * 2 * 4); this.map = new THREE.DataTexture(new Uint8Array(N * N * BANDS * 4), N, N * BANDS, THREE.RGBAFormat); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
+    U.uLitter.value = this.map; U.uScatter.value = scatterTexture(); this.kinds = null; this.trace = null; this.on(196);
   }
-  on(day) { this.kinds = KINDS.map((_, k) => [look(k, day + SPREAD), look(k, day - SPREAD)]); this.any = this.kinds.some(([a, b]) => a.leaves + a.petals + b.leaves + b.petals > .01); }
+  on(day) { this.fall = day > 200; this.kinds = KINDS.map((_, k) => [look(k, day + SPREAD), look(k, day - SPREAD)]); this.any = this.kinds.some(([a, b]) => a.leaves + a.petals + b.leaves + b.petals + (this.fall ? a.turned + b.turned : 0) > .01); }
   begin(x, y) { this.x = Math.round(x / CELL) * CELL; this.y = Math.round(y / CELL) * CELL; if (this.any || this.full) this.sum.fill(0); this.full = false; }
   // a tree at x, y with crown radius r: kind of year and seed
   tree(x, y, r, kind, seed) {
-    if (!this.any) return; const [a, b] = this.kinds[kind] || this.kinds[0], leaves = a.leaves + (b.leaves - a.leaves) * seed, petals = a.petals + (b.petals - a.petals) * seed; if (leaves > .01) this.spread(0, x, y, r * 1.7 + 1, leaves, a.lying); if (petals > .01) this.spread(1, x, y, r * 1.35 + .6, petals, a.petal);
+    if (!this.any) return; const [a, b] = this.kinds[kind] || this.kinds[0], turned = a.turned + (b.turned - a.turned) * seed; let leaves = a.leaves + (b.leaves - a.leaves) * seed; const petals = a.petals + (b.petals - a.petals) * seed; if (this.fall) leaves = Math.max(leaves, .42 * turned);      // the first ones lie below while the tree still wears its colours
+     if (leaves > .01) this.spread(0, x, y, r * 1.7 + 1, leaves, a.lying); if (petals > .01) this.spread(1, x, y, r * 1.35 + .6, petals, a.petal);
   }
   spread(half, x, y, r, much, [cr, cg, cb]) {
     const u = (x - this.x + HALF) / CELL, v = (y - this.y + HALF) / CELL, R = r / CELL; this.full = true;
     for (let j = Math.max(1, Math.floor(v - R)); j <= Math.min(N - 2, v + R); j++) for (let i = Math.max(1, Math.floor(u - R)); i <= Math.min(N - 2, u + R); i++) { const d = 1 - Math.hypot(i + .5 - u, j + .5 - v) / R; if (d <= 0) continue; const w = much * Math.min(1, d * 1.8), o = ((half * N + j) * N + i) * 4, s = this.sum; s[o] += cr * w; s[o + 1] += cg * w; s[o + 2] += cb * w; s[o + 3] += w; }
   }
+  // a trail from a to b: half its width, how earthy it is (0 grey gravel, 1 forest earth). Red: metres inside its edge
+  way(ax, ay, bx, by, half, earth) {
+    const d = this.map.image.data, R = half + EDGE, ux = bx - ax, uy = by - ay, ll = ux * ux + uy * uy || 1, X = this.x - HALF, Y = this.y - HALF, on = (v) => Math.min(N - 1, Math.max(0, Math.round(v / CELL - .5)));
+    for (let j = on(Math.min(ay, by) - R - Y), j1 = on(Math.max(ay, by) + R - Y); j <= j1; j++) for (let i = on(Math.min(ax, bx) - R - X), i1 = on(Math.max(ax, bx) + R - X); i <= i1; i++) {
+      const x = X + (i + .5) * CELL - ax, y = Y + (j + .5) * CELL - ay, t = Math.min(1, Math.max(0, (x * ux + y * uy) / ll)), v = (half - Math.hypot(x - ux * t, y - uy * t) + EDGE) / (2 * EDGE) * 255, o = ((2 * N + j) * N + i) * 4; if (v > d[o]) { d[o] = Math.min(255, v); d[o + 1] = earth * 255; }
+    }
+  }
+  // the bank of a lake from a to b. Blue: how close to the water, 1 at its edge, 0 from 4 m on
+  bank(ax, ay, bx, by) {
+    const d = this.map.image.data, ux = bx - ax, uy = by - ay, ll = ux * ux + uy * uy || 1, X = this.x - HALF, Y = this.y - HALF, on = (v) => Math.min(N - 1, Math.max(0, Math.round(v / CELL - .5)));
+    for (let j = on(Math.min(ay, by) - 6 - Y), j1 = on(Math.max(ay, by) + 6 - Y); j <= j1; j++) for (let i = on(Math.min(ax, bx) - 6 - X), i1 = on(Math.max(ax, bx) + 6 - X); i <= i1; i++) { const x = X + (i + .5) * CELL - ax, y = Y + (j + .5) * CELL - ay, t = Math.min(1, Math.max(0, (x * ux + y * uy) / ll)), o = ((2 * N + j) * N + i) * 4 + 2; d[o] = Math.max(d[o], Math.min(255, (1.6 - Math.hypot(x - ux * t, y - uy * t) / 3.6) * 255)); }
+  }
+  // paving within r metres of a place stays paving, although a trail meets it there
+  keep(x, y, r) { const d = this.map.image.data, u = (x - this.x + HALF) / CELL - .5, v = (y - this.y + HALF) / CELL - .5, R = r / CELL; for (let j = Math.max(0, Math.ceil(v - R)); j <= Math.min(N - 1, v + R); j++) for (let i = Math.max(0, Math.ceil(u - R)); i <= Math.min(N - 1, u + R); i++) if (Math.hypot(i - u, j - v) < R) d[((2 * N + j) * N + i) * 4 + 3] = 255; }
+  // metres inside a trail, less than 0 beside it, -4 for further away
+  inside(x, y) {
+    const u = (x - this.x + HALF) / CELL - .5, v = (y - this.y + HALF) / CELL - .5, i = Math.floor(u), j = Math.floor(v); if (!this.trace || i < 0 || j < 0 || i > N - 2 || j > N - 2) return -EDGE; const d = this.map.image.data, o = ((2 * N + j) * N + i) * 4, f = u - i, g = v - j, w = N * 4;
+    return ((d[o] * (1 - f) + d[o + 4] * f) * (1 - g) + (d[o + w] * (1 - f) + d[o + w + 4] * f) * g) / 255 * 2 * EDGE - EDGE;
+  }
   end() {
-    U.uLitterAt.value.set(this.x, this.y, 1 / (HALF * 2), this.full ? 1 : 0); if (!this.full) return;
-    const s = this.sum, d = this.map.image.data; for (let o = 0; o < s.length; o += 4) { const w = s[o + 3], k = w > 0 ? 255 / Math.max(w, 1) : 0; for (let q = 0; q < 3; q++) d[o + q] = Math.min(255, s[o + q] * k); d[o + 3] = Math.min(255, w * 255); } this.map.needsUpdate = true;
+    U.uLitterAt.value.set(this.x, this.y, 1 / (HALF * 2), (this.full ? 1 : 0) + (this.trace ? 2 : 0)); if (!this.full && !this.trace) return; const s = this.sum, d = this.map.image.data;
+    if (this.full) for (let o = 0; o < s.length; o += 4) { const w = s[o + 3], k = w > 0 ? 255 / Math.max(w, 1) : 0; for (let q = 0; q < 3; q++) d[o + q] = Math.min(255, s[o + q] * k); d[o + 3] = Math.min(255, w * 255); }
+    if (this.trace) { d.fill(0, s.length, N * N * 3 * 4); this.trace(this); } this.map.needsUpdate = true;
   }
 }
+
+// For the ground's shader, before it picks a surface: where a trail runs, whatever is mapped there, turns into surface 33, with an edge
+// that wanders. What is left of the mapped path outside of it grows over. way_: distance inside the edge (m), how earthy it is, and how close to a lake
+export const WAYS = `
+  vec3 way_ = vec3(-4., 0., 0.); if (uLitterAt.w > 1.5 && vert < .5 && (m == 2 || m == 3 || m == 6 || m == 8 || m == 9)) {
+    vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; if (at_.x > .01 && at_.x < .99 && at_.y > .01 && at_.y < .99) {
+      vec4 w_ = texture(uLitter, vec2(at_.x, (at_.y + 2.) / 4.)); way_ = vec3(w_.r * 8. - 4., w_.g, w_.b);
+      if (way_.x > -2.5) { way_.x += (fbm(p * .55) - .5) * .8 + (vnoise(p * 2.9) - .5) * .4 + (vnoise(p * 11.) - .5) * .18; if (way_.x > 0.) m = 33; else if (w_.a < .5 && (m == 3 || m == 6 || m == 8)) m = way_.y > .3 ? 9 : 2; else if (m == 9 && way_.y < .3 && way_.x > -1.2 - 1.5 * vnoise(p * 1.7)) m = 2; }
+    }
+  }`;
 
 // For the ground's shader: col is the colour of the ground, r how rough it is, det.b the wear of the surface. Grass holds the leaves; on
 // paths they are blown and trodden aside, and wheels sweep the road, so that there they lie in drifts.
 export const LITTER = `
-  if (uLitterAt.w > .5 && vert < .5) {
+  if (mod(uLitterAt.w, 2.) > .5 && vert < .5) {
     vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; if (at_.x > .01 && at_.x < .99 && at_.y > .01 && at_.y < .99) {
-      vec4 leaf_ = texture(uLitter, vec2(at_.x, at_.y * .5)), fall_ = texture(uLitter, vec2(at_.x, at_.y * .5 + .5));
+      vec4 leaf_ = texture(uLitter, vec2(at_.x, at_.y / 4.)), fall_ = texture(uLitter, vec2(at_.x, (at_.y + 1.) / 4.));
       if (leaf_.a + fall_.a > .01) {
         bool soft_ = m == 2 || m == 9 || m == 10; float drift_ = vnoise(p * .55 + 3.) * .6 + vnoise(p * 1.9) * .4, hold_ = soft_ ? 1. : m == 0 || m == 17 ? .38 : .5;
         // how much of the ground they cover: thick under the tree, thinner outward, in drifts

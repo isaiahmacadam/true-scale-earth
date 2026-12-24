@@ -11,6 +11,7 @@ import json, math
 import numpy as np, shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
+import spans
 from common import *
 
 RANK = dict(motorway=7, trunk=6, primary=5, secondary=4, tertiary=3, unclassified=2, residential=1, living_street=0)
@@ -318,7 +319,10 @@ def paint(streets, crossings, signals, stops, others=()):
                 m = g.interpolate(min(max(at + way * 8, 0), L)); near = [streets[j] for j in cross if bodies[j].distance(m) < 7]; walk = len(ct.query(m, "dwithin", 7)) > 0; stopped = False
                 if (near or walk) and 0 < at + way * .5 < L + .5: stopped = len(sg.query(m, "dwithin", 26)) > 0 or any(RANK[o["cls"]] > RANK[r["cls"]] and RANK[r["cls"]] < 3 for o in near) or bool(near) and len(sp.query(g.interpolate(at), "dwithin", 11)) > 0
                 ends.append(stopped)
-            def along(x, d0, d1): return shapely.ops.substring(g, d0, d1).offset_curve(-x) if d1 - d0 > 1 and abs(x) > .02 else shapely.ops.substring(g, d0, d1)
+            def along(x, d0, d1):
+                q = shapely.ops.substring(g, d0, d1); past = r.get("past", (0, 0)); past = (past[0] if d0 < .1 else 0, past[1] if d1 > L - .1 else 0)
+                if dk and max(past) > 0 and d1 - d0 > 1: q = spans.onward(dict(past=past), q)      # lines on a bridge run up to the joint where its deck ends
+                return q.offset_curve(-x) if d1 - d0 > 1 and abs(x) > .02 else q
             hold = [min(18, (e - s) / 3) if ends[0] else 0, min(18, (e - s) / 3) if ends[1] else 0]
             if drawn:
                 if r["nb"]:

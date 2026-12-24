@@ -5,4 +5,4 @@ import { stairs } from '../../../src/world/stairs.js';
 import list from './outdoor-stairs.json' with { type: 'json' };
 
 export const at = { x: 875, y: -532, radius: 60 }, overGround = true, overQuay = true;
-export function build(s) { stairs(s, list.flights, list.up); }
+export function build(s) { stairs(s, list.flights, list.up, list.ramps); }

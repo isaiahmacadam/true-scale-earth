@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The steel of Burrard Bridge: the arched truss over the main span and the deep trusses below the road on either side of it.
 // Measured in the 2016 federal laser scan: planes and frames of the truss, its struts and slanting ties, the width of its beams.
-// From photos of 2009 to 2025: which faces are laced, the cross bars, gussets, portals and everything below the road.
-// Estimated: sizes of the beams below the road, how many panels the side spans have. 3D made with: Claude Opus 5.6
+// Laced faces, cross bars, gussets, portals: photos on Wikimedia Commons, looked at 2026-12-24: "Burrard ne approach.jpg", 2008,
+// "Burrard Bridge from the east.jpg", Ymblanter, 2019, "Burrard Street Bridge May 2011.jpg", Matthew Grapengieser. Guessed: the
+// crosses and the deep beams below the road, their sizes, how many panels the side spans have. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front } from '../../../src/world/front.js';
 import { Steelwork, add, domes, heads, minus, unit } from '../../../src/world/lattice.js';

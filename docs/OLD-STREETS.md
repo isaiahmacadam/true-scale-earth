@@ -4,7 +4,7 @@
 
 Write only `i` and `l` by hand. `python3 pipeline/old_streets.py cities/<city>/models/<name>.json --say` measures the rest from the map and the laser scan: `o`, `z`, `e`, `low` and `up`. What you know better goes into `fix`, which wins over the measurement: `h` (roof above the street), `o`, `z`, `up`, `low`, or `e` with the number of the wall. An entry without `i` is left as you wrote it.
 
-Sizes are metres. A building without `seen` is a guess: its size is measured, its look only fits its age.
+Sizes are metres. A building without `seen` and `known` is a guess: its size is measured, its look only fits its age, and it stays plain and quiet.
 
 | Word of a building | Meaning |
 |---|---|
@@ -21,14 +21,14 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `slope` | `1` where the streets around the building lie at different heights: each gets its own ground floor, and the shop windows step down with the sidewalk |
 | `on` | on a slope, the street from which the floors `n` are counted, by its full name. The script then measures the street level on that side |
 | `big` | one tall window with a round top over several floors: wall, where along it, width, foot, spring of the arch |
-| `tags` | large tags on a wall: wall, along it, height above the street, width, height |
-| `walk` | width of the sidewalk, and how much lies on it from 0 to 1, see below |
+| `tags` | large tags on a wall: wall, along it, height above the street, width, height. A building with `walk` also gets some by itself, on piers and bare side walls |
+| `walk` | width of the sidewalk from the wall to the curb of the map, how much lies on it from 0 to 1, and before which wall (the longest one that looks north or south, if left out). Or a list of these for a corner. See below |
 | `own` | walls that look different from the rest: the number of the wall and the words of the look that change there |
 | `shops` | the shops along a wall, by the number of the wall, from left to right: see below |
 | `giant` | round columns over several floors in front of a wall: wall, radius, a list of places along it, foot, top, `1` for a beam over all of them. Needs `market.js`, see below |
 | `gable` | an old house behind the shop front, its gable to the street: wall, how far back, how deep, height of the ridge, wall colour, roof colour |
-| `seen` | date of the photo it was checked against |
-| `known` | what a written source says about it, where no photo was seen |
+| `seen` | the photo it was drawn after: `VHF 57-w-cordova-st` is the page heritagesitefinder.ca/location/57-w-cordova-st-vancouver-bc of the Vancouver Heritage Foundation, `Commons …` a file on Wikimedia Commons. `beside it` means that the building stands at the edge of that photo. The photos are only looked at, never stored here |
+| `known` | what a written source says about it, in our own words, with the source in front: `historicplaces.ca 2504` is the page historicplaces.ca/en/rep-reg/place-lieu.aspx?id=2504. A colour that no source names is a guess, and says so |
 
 | Word of a look | Meaning |
 |---|---|
@@ -44,8 +44,8 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `pil`, `line` | width of the upright piers between bays, a ledge at every floor |
 | `cor`, `br`, `dent`, `par` | how far the cornice stands out, spacing of its brackets and of its small blocks, height of the wall above the roof |
 | `corc` | colour of the cornice where it is not the trim's |
-| `bow`, `bowc` | bay windows, `1` on every other bay, `2` on every bay, or a list such as `[0, 3]` that names the bays from the left, and their colour |
-| `log`, `iron` | in `rows`: `1` for a balcony set back into the building over the whole width, with columns, lamps and an iron railing in this colour |
+| `bow`, `bowc`, `bowg` | bay windows, `1` on every other bay, `2` on every bay, or a list such as `[0, 3]` that names the bays from the left, their colour, and how much wall shows on each side of one, in metres |
+| `log`, `iron` | in `rows`: `1` for a balcony set back into the building over the whole width, with columns, lamps and an iron railing in this colour; with `arch` the openings have round tops |
 | `mez` | height of a low half floor above the shop, part of `g` |
 | `eave` | a strip of glazed roof tiles with raised corners on the wall above the cornice: colour, how far out, how high. Needs a `par` of about 2 |
 | `ped`, `pedt` | the middle of the front rises above the roof: share of the width, height, `1` for a round top, and the year on it |
@@ -53,8 +53,10 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `can`, `rail` | how far a glass roof over the sidewalk reaches, `1` for flower boxes and a railing on a low roof |
 | `arcade`, `grand` | warehouse arches at street level, one big arch over the door |
 | `kind` | what is in the shop window: `goods`, `food`, `shop`, or `empty` for papered over. `home` is a ground floor without shops, with windows and a lit entrance: for housing, halls, courts and offices, which must not look like closed shops |
+| `gc`, `gfin` | colour and kind of the wall on the ground floor, where it differs: for `pier` and `arcade` |
+| `block` | `1` for panes of glass blocks |
 | `base`, `pier`, `bay` | stone at the foot, shop piers in the wall's material, width of a shop window |
-| `shut` | how the shop windows are closed, one letter each from left to right and then again: `o` open, `r` shutter, `t` shutter with a tag, `h` shutter halfway, `g` folding grille, `w` boards with posters, `p` painted glass |
+| `shut` | how the shop windows are closed, one letter each from left to right and then again: `o` open, `r` shutter, `t` shutter with a tag, `h` shutter halfway, `g` folding grille, `w` boards with posters, `p` painted glass. At an open shop the window with the door stays free |
 | `ply` | share of the upper windows that are boarded up |
 | `open` | `1` for open decks without glass, as in a parking garage |
 | `aw` | awning colours |
@@ -79,6 +81,16 @@ In Vancouver the order, the trades and the vacant shops come from the City's Sto
 The back of a building (`r`) is drawn down to the ground there, which may lie a storey lower than the street: shallow arches, loading doors, barred windows, drainpipes.
 
 `shut`, `tags` and `walk` come from `src/world/worn.js`, which a street has to import. It shows streets where many people live outside, as they are: closed shops, bags, blankets, carts, tarps, a few tents, paper at the kerb. Agreed with the maintainer: with dignity and never as a joke or a target, no people as scenery for it, no drug use, no crime, nothing that can be broken or taken, and always 1.5 m of free sidewalk. Which windows are closed follows a count, on Hastings Street the City of Vancouver's survey of shop fronts in spring 2026, where about one in four stood empty.
+
+**Not prettier than it is.** The maintainer, 24 December 2026: East Hastings must not look more gentrified than it is. This holds from Abbott Street to Dunlevy Avenue, strongest from Carrall to Main, and for the corners of the streets that cross it.
+
+- Most shops are open, and still look closed: about half have a grille, a shutter or boards over part of the front. `shut` belongs on every front with shops, also on open ones.
+- `walk` belongs on every front: .95 from Carrall to Main, .65 to Gore, .5 to Dunlevy, .6 from Abbott to Carrall, .3 west of that and on the streets beside it. The order of the blocks follows the City's requests for cleaning in 2026, the numbers are our estimate.
+- Walls, shutters and fences carry tags, some painted over. The concrete is stained.
+- Leave out what the street doesn't have: flower boxes, café tables on the sidewalk, strings of lights, fresh paint, joke names about poverty, drugs or illness. Something nice that is really there, such as a mural, a neon sign or a garden, is welcome with its source.
+- Not worse than it is, either: no needles, no scenes of misery, nobody lying injured. The people there are neighbours, drawn with the same care as everybody else.
+
+`tests/old-streets.test.js` checks the first two points.
 
 Every building has two versions, made from the same description by `src/world/later.js`. The simple one, about 80 triangles, is always there. The detailed one is put together when the camera is within 150 m, its small parts within 80 m, and given back beyond 210 m. So a street may be long, but keep an eye on how much stands within 150 m of one spot.
 

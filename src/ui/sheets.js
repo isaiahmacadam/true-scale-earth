@@ -1,15 +1,15 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sheets behind the menu: settings, sound, time and weather. One line for each thing, its name on the left and what to choose on the right.
 // The first page of the settings holds what people change most and fits every phone without scrolling, the rest waits behind the quiet links at its foot.
-import { FOOT } from '../settings.js'; import { clock } from '../life/calendar.js'; import { MUTED, apple } from '../sound/unlock.js';
+import { FOOT } from '../settings.js'; import { clock, stillLight } from '../life/calendar.js'; import { MUTED, apple } from '../sound/unlock.js';
 
-const MANY = [['none', 'None'], ['light', 'Light'], ['heavy', 'Busy']], PAGES = { ride: 'Riding', sound: 'Sound', more: 'More' }, TITLE = { set: 'Settings', sky: 'Time and weather', ...PAGES };
+const MANY = [['none', 'None'], ['light', 'Light'], ['heavy', 'Busy']], PAGES = { ride: 'Riding', sound: 'Sound', more: 'More' }, TITLE = { set: 'Settings', sky: 'Time and weather', races: 'Walks and races', ...PAGES };
 
 // k: the sheet, or a page of the settings with `from`, the sheet that it goes back to
 export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   const { on } = ui, s = on.state, touch = document.body.classList.contains('is-touch'), list = el('<div class="lines"></div>'), add = (h) => { const e = el(h); list.append(e); return e; };
   // a few words, one of them chosen
-  const pick = (label, key, options, name = label) => { const w = add(`<div class="one">${label ? `<span>${label}</span>` : ''}<div class="seg" role="radiogroup" aria-label="${name}"></div></div>`), all = options.map(([v, t]) => { const b = el(`<button role="radio" data-v="${v}">${esc(t)}</button>`); b.onclick = () => { on.set(key, v); show(); ui.tick?.(); }; return b; }), show = () => all.forEach((b, i) => b.setAttribute('aria-checked', s[key] === options[i][0])); w.lastElementChild.append(...all); show(); return show; };
+  const pick = (label, key, options, set = (v) => on.set(key, v), name = label) => { const w = add(`<div class="one">${label ? `<span>${label}</span>` : ''}<div class="seg" role="radiogroup" aria-label="${name}"></div></div>`), all = options.map(([v, t]) => { const b = el(`<button role="radio" data-v="${v}">${esc(t)}</button>`); b.onclick = () => { set(v); show(); ui.tick?.(); }; return b; }), show = () => all.forEach((b, i) => b.setAttribute('aria-checked', s[key] === options[i][0])); w.lastElementChild.append(...all); show(); return show; };
   // on or off. The device may refuse, then it goes back
   const turn = (label, key, { at = s[key], set = (v) => on.set(key, v) } = {}) => { const i = add(`<label class="one"><span>${label}</span><input type="checkbox" role="switch" data-k="${key}" ${at ? 'checked' : ''}></label>`).lastElementChild; i.onchange = async () => { if (await set(i.checked) === false) i.checked = false; }; };
   const slide = (label, key, { at = s[key] ?? .8, min = 0, max = 1, step = .05, set = (v) => on.set(key, v) } = {}) => { const w = add(`<label class="one"><span>${label}<b></b></span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${at}"></label>`), i = w.lastElementChild; i.oninput = () => { set(+i.value); ui.tick?.(); }; return [i, w.querySelector('b')]; };
@@ -29,7 +29,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   if (k === 'more') { turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) }); turn('Show the frame rate', 'fps'); }
   if (k === 'sky') {
     const D = on.date, day = (d) => { const { month, date } = D.of(d); return `${MONTH[month - 1]} ${date}`; };
-    const [hour, now] = slide('Time', 'hour', { at: s.hour, max: 23.9, step: .1 }), [date, that] = slide('Date', 'day', { at: s.day, min: 1, max: D.days, step: 1 }), days = pick('', 'day', [['Today', D.today], ...Object.entries(ui.man.seasons || {})].map(([t, d]) => [d, t]), 'Best days'), sun = words('');
+    const [hour, now] = slide('Time', 'hour', { at: s.hour, max: 23.9, step: .1 }), [date, that] = slide('Date', 'day', { at: s.day, min: 1, max: D.days, step: 1, set: (v) => on.set('when', v) }), days = pick('Season', 'day', [...Object.entries(ui.man.seasons || {}), ['Today', D.today]].map(([t, d]) => [d, t]), (v) => { const h = stillLight(s.hour, D.light(s.day), D.light(v)); on.set('when', v); if (h !== s.hour) on.set('hour', h); }), sun = words('');
     pick('Weather', 'weather', [['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain']]); pick('Wind', 'wind', [['auto', 'Auto'], ['calm', 'Calm'], ['windy', 'Windy']]); turn('Let time pass', 'cycle');
     ui.tick = () => { if (document.activeElement !== hour || s.cycle) hour.value = s.hour; if (+date.value !== s.day) date.value = s.day; const { rise, set } = D.light(s.day), t = rise === null || set === null ? '' : `Sunrise ${clock(rise)}, sunset ${clock(set)}`; if (now.textContent !== clock(s.hour)) now.textContent = clock(s.hour); if (that.textContent !== day(s.day)) { that.textContent = day(s.day); sun.textContent = t; days(); } }; ui.tick();
     // the evenings with fireworks, to go there at once, and fireworks on any night
@@ -38,6 +38,11 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
       const w = add(`<div class="moments">${m.rows().map((r) => `<button data-m="${esc(r.id)}"><b>${esc(r.name)}</b><span>${esc(when(r))}</span></button>`).join('')}${m.canFire ? `<button class="now"><b>${m.on ? 'Stop the fireworks' : 'Fireworks now'}</b></button>` : ''}</div>`);
       w.querySelectorAll('[data-m]').forEach((b) => { b.onclick = () => { ui.panel(null); m.visit(b.dataset.m); }; }); w.querySelector('.now')?.addEventListener('click', () => { ui.panel(null); m.now(); });
     }
+  }
+  // the named walks and the yearly races, behind the flag on the map. A race stands in the streets by itself around its day, and one picked here at any date
+  if (k === 'races') {
+    const row = (id, walk, on, name, more) => { add(`<button class="one" data-${walk ? 'w' : 'r'}="${esc(id)}" aria-pressed="${on}"><span>${esc(name)}</span><span>${esc(more)}</span></button>`).onclick = () => { ui.panel(null); ui.course(id, walk); }; };
+    for (const [id, label, picked] of on.walks()) { const [name, ...size] = label.split(', '); row(id, true, picked, name, size[0]); } for (const [id, name, { month, date }] of on.races()) row(id, false, id === s.race, name, `${MONTH[month - 1]} ${date}`);
   }
 
   // two columns on a phone

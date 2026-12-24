@@ -13,7 +13,7 @@ test('the step that writes the file and the game that draws it name the same kin
   assert.deepEqual(py('HEDGE').map((n) => same[n] || n), js('KINDS')); assert.deepEqual(py('BUSH').map((n) => same[n] || n), js('THINGS'));
 });
 test('the gardens are fetched once the ride has begun, not before', () => {      // tools/check.mjs leaves them out of the first download because of this
-  const main = text('../src/main.js'), begun = main.match(/^.*meet\(\); wildlife\(\); indoors\(\); plants\(\); fields\(\);.*$/m)?.[0]; assert.match(begun || '', /arriv/); assert.equal(main.match(/[^.\w]plants\(\)/g).length, 1); assert.equal(main.match(/gardens\.\$\{EXT\}/g).length, 1);
+  const main = text('../src/main.js'), late = main.match(/function grow\(\) \{.*?\bplants\(\); fields\(\);/)?.[0], calls = [...main.matchAll(/^.*(?<!function )\bgrow\(\);.*$/gm)].map((m) => m[0]); assert.ok(late && calls.length); for (const c of calls) assert.match(c, /arrived( = true|\) grow| && !grown)/); assert.equal(main.match(/[^.\w]plants\(\)/g).length, 1); assert.equal(main.match(/gardens\.\$\{EXT\}/g).length, 1);
 });
 test('every list belongs to a tile of the map and lies in it', () => {
   const known = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)); assert.equal(tiles.at(-1).L, d.lx.length); assert.equal(tiles.at(-1).T, d.tx.length); assert.equal(tiles.at(-1).P, d.px.length);

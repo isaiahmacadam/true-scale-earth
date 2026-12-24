@@ -3,7 +3,7 @@
 // (core/materials.js draws both). A box takes 44 bytes, a building some thousands, and from there you can't tell them apart.
 import * as THREE from 'three';
 
-export const FULL = 1400, SLACK = 300;                   // m, within the first a tile gets its real buildings, beyond both together it gives them back
+export const FULL = 1400, SLACK = 150;                   // m, within the first a tile gets its real buildings, beyond both together it gives them back
 
 let unit = null;
 function box() {

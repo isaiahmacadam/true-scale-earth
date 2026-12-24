@@ -24,7 +24,7 @@ const bright = (c) => c[0] * .3 + c[1] * .5 + c[2] * .2;
 
 export class Sky {
   constructor(renderer, scene, opts) {
-    this.renderer = renderer; this.scene = scene; this.on = opts; this.year = opts.year; this.day = opts.day; this.hour = 15.5; this.rain = 0; this.cloud = .32; this.wet = 0; this.sharp = 2048;      // sharp: dots across the sun's shadow
+    this.renderer = renderer; this.scene = scene; this.on = opts; this.year = opts.year; this.day = opts.day; this.hour = 15.5; this.rain = 0; this.cloud = .32; this.wet = 0; this.sharp = 2048; this.wide = 170;      // sharp: dots across the sun's shadow, wide: metres it reaches
     this.sun = new SunLight(0xffffff, 3); this.sun.castShadow = true; const s = this.sun.shadow; s.mapSize.set(2048, 2048); s.camera.far = 170; s.bias = -.0004; s.normalBias = .05; s.radius = 1.6;
     // without sun and moon, as on a rainy night, nothing has to be drawn for a shadow that nobody sees
     Object.defineProperty(s, 'autoUpdate', { get: () => this.sun.intensity > 0 || !s.map });
@@ -76,7 +76,7 @@ export class Sky {
     const moon = e < -2, up = lune.up > .12 && lune.lit > .15; U.uMoon.value.copy(lune.dir); U.uMoonLit.value = lune.waxing ? lune.lit : -lune.lit; const sd = moon ? up ? lune.dir : new THREE.Vector3(-.45, .62, .5).normalize() : dir; U.uSun.value.copy(dir);
     this.sun.position.copy(sd); this.sun.color.copy(moon ? C('#8fa8d8') : new THREE.Color(...air.sun)); this.sun.intensity = moon ? (up ? .05 + .42 * lune.lit : .05) * (1 - grey) * night : num(2) * sunLeft(grey) * 1.05; if (this.sun.intensity < .002) this.sun.intensity = 0; U.uSunCol.value.copy(this.sun.color).multiplyScalar(moon ? 0 : num(2));
     this.shadeDir = sd; this.veil = veil; if (veil > 0) { this.shadeDir = new THREE.Vector3(dir.x * LEAN, 1, dir.z * LEAN).normalize(); this.sun.position.copy(this.shadeDir); this.sun.color.setRGB(.96, 1, 1.03); this.sun.intensity = l * amb * (1 - .28 * this.rain) * VEIL * veil; }
-    const s = this.sun.shadow, dots = veil > 0 ? Math.max(512, this.sharp / 4) : this.sharp; if (s.mapSize.x !== dots) { s.mapSize.set(dots, dots); s.map?.dispose(); s.map = null; s.normalBias = veil > 0 ? .2 : .05; }
+    const s = this.sun.shadow, dots = veil > 0 ? Math.max(512, this.sharp / 4) : this.sharp; if (s.mapSize.x !== dots) { s.mapSize.set(dots, dots); s.map?.dispose(); s.map = null; s.normalBias = veil > 0 ? .2 : .05; } s.camera.far = U.uSunFar.value = this.wide;
     m.power = air.power; m.white.fromArray(white); m.lamp.copy(sd); m.moonlight.copy(C('#8fa8d8')).multiplyScalar(moon && up ? .10 * lune.lit * night : 0);
     // under a low sun most of a city lies in shade, and the eye opens up for it
     const low = THREE.MathUtils.smoothstep(e, -5, 2) * (1 - THREE.MathUtils.smoothstep(e, 8, 26));

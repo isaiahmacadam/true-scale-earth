@@ -72,7 +72,7 @@ function leafTexture() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.premultiplyAlpha = false; return t;
 }
 
-// Shapes, matched to pipeline/species.py: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading, 4 tall and open, 5 dense cone, 6 old conifer with a bare lower trunk.
+// Shapes, matched to pipeline/species.py: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading, 4 tall and open, 5 dense cone, 6 old conifer with a bare lower trunk, 7 weeping.
 // pic: half the width of its picture for the distance, in crown radii; tall: height over crown radius; base: where the crown begins; wide: crown profile from its base (0) to its top (1).
 export const SHAPES = [
   { pic: 1.42, tall: 3.3, base: .27, n: 30, q: .40, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.96, .14 + t * .8)), .7) },
@@ -82,15 +82,17 @@ export const SHAPES = [
   { pic: 1.42, tall: 3.5, base: .33, n: 28, q: .34, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.95, .2 + t * .72)), .6), airy: true },
   { pic: 1.52, tall: 6, base: .03, n: 60, q: .37, wide: (t) => 1.02 - .9 * t, needles: true, dense: true },
   { pic: 1.5, tall: 8, base: .42, needles: true, old: true },
+  { pic: 1.42, tall: 2.7, base: .42, skirt: .1, most: 900, slim: .17, wide: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.6))) * .92 },      // weeping: skirt is how far up its curtains end, in tree heights
 ];
-const VARIANTS = [[0, 1], [0, 2], [1, 4], [1, 5], [2, 3], [3, 6], [4, 7], [5, 8], [6, 9], [6, 10]], NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(([k]) => +!!(SHAPES[k].needles && !SHAPES[k].dense)), DENSE = VARIANTS.map(([k]) => +!!SHAPES[k].dense), OLD = VARIANTS.map(([k]) => +!!SHAPES[k].old);      // OPEN: made of whorls with gaps between them, so it has a picture from above
+export const VARIANTS = [[0, 1], [0, 2], [1, 4], [1, 5], [2, 3], [3, 6], [4, 7], [5, 8], [6, 9], [6, 10], [7, 11]];
+const NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(([k]) => +!!(SHAPES[k].needles && !SHAPES[k].dense)), DENSE = VARIANTS.map(([k]) => +!!SHAPES[k].dense), OLD = VARIANTS.map(([k]) => +!!SHAPES[k].old);      // OPEN: made of whorls with gaps between them, so it has a picture from above
 const ANY = (list, v) => list.map((n, i) => n ? `step(${i - .5}, ${v}) * step(${v}, ${i + .5})` : '').filter(Boolean).join(' + ');      // 1 where v is one of the marked columns
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
 const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, FRAME = 1.22, SWAP = 14, AFTER = 3;      // over the last SWAP metres a tree is both, and one fades into the other. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
-function model(kind, seed) {
+export function model(kind, seed, leafy = LEAFY) {
   const S = SHAPES[kind], H = S.tall, r = rnd(seed * 977 + 13), k = new Kit(), bark = { c: S.needles ? '#4d453e' : kind === 4 ? '#88847b' : '#69625b', r: .95 }, pos = [], nor = [], uv = [], idx = [], shade = [], pick = [], V = new THREE.Vector3(), e = new THREE.Euler();
   const card = (x, y, z, w, h, yaw, pitch, roll, n, sh, hang) => {
     const b = pos.length / 3; e.set(pitch, yaw, roll, 'YXZ');
@@ -101,12 +103,12 @@ function model(kind, seed) {
   // Leaves grow on the sprays of twigs: a card stands on the end of a branch and runs on the way it grows. How much light one gets
   // goes by how many others lie above it and further out, so a crown has bright pads of leaves and dark hollows between them.
   const foliage = (tips) => {
-    const step = Math.max(1, tips.length / LEAFY), grow = Math.min(2.1, 1.26 * Math.sqrt(step)), all = [], X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (let i = r() * step; i < tips.length; i += step) { const { p, way, long, roll } = tips[i | 0], l = Math.min(.66, long * grow) * (.85 + r() * .3), w = l * .52; Y.copy(way); Y.y -= .12; Y.normalize(); X.crossVectors(Y, Math.abs(Y.y) > .9 ? V.set(1, 0, 0) : up).normalize().applyAxisAngle(Y, roll); all.push({ p: p.clone().addScaledVector(Y, -l * .16), X: X.clone().multiplyScalar(w), Y: Y.clone().multiplyScalar(l), mid: p.clone().addScaledVector(Y, l * .4), l }); }
+    const rich = leafy > LEAFY && !S.most, step = Math.max(rich ? .4 : 1, tips.length / (S.most || leafy)), grow = Math.min(2.1, (rich ? 1.6 : 1.26) * Math.sqrt(step)), all = [], X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    for (let i = r() * step; i < tips.length; i += step) { const { p, way, long, roll } = tips[i | 0], l = Math.min(.66, long * grow) * (.85 + r() * .3), w = l * (S.slim || .52); Y.copy(way); if (step < 1) Y.add(V.set(r() - .5, r() - .5, r() - .5)); Y.y -= .12; Y.normalize(); X.crossVectors(Y, Math.abs(Y.y) > .9 ? V.set(1, 0, 0) : up).normalize().applyAxisAngle(Y, step < 1 ? r() * 6.3 : roll); all.push({ p: p.clone().addScaledVector(Y, -l * .16), X: X.clone().multiplyScalar(w), Y: Y.clone().multiplyScalar(l), mid: p.clone().addScaledVector(Y, l * .4), l }); }
     for (const c of all) {
       const e0 = Math.max(S.wide(Math.min(1, Math.max(0, (c.mid.y - yb) / span))), .25), t = (c.mid.y - yb) / span, out = new THREE.Vector3(c.mid.x / e0, (t - .35) * 1.2, c.mid.z / e0), far = Math.min(1, out.length()); out.normalize(); V.set(out.x * .7, .75, out.z * .7).normalize(); let cover = 0;
       for (const o of all) if (o !== c) { const dx = o.mid.x - c.mid.x, dy = o.mid.y - c.mid.y, dz = o.mid.z - c.mid.z, d = Math.hypot(dx, dy, dz) + .02, a = (dx * V.x + dy * V.y + dz * V.z) / d; if (a > .3 && d < 1.3) cover += (a - .3) * o.l * o.l / (.12 + d * d); }
-      const light = Math.exp(-cover * .2) * (.75 + .25 * far), b = pos.length / 3, seed = r(), n = out.multiplyScalar(.8).addScaledVector(c.Y, .5 / c.l); n.x += (r() - .5) * .5; n.z += (r() - .5) * .5; n.y += .3; n.normalize();
+      const light = Math.exp(-cover * (S.skirt ? .055 : rich ? .12 : .2)) * (.75 + .25 * far), b = pos.length / 3, seed = r(), n = out.multiplyScalar(.8).addScaledVector(c.Y, .5 / c.l); n.x += (r() - .5) * .5; n.z += (r() - .5) * .5; n.y += .3; n.normalize();
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const q = (u - .5) * 2; pos.push(c.p.x + c.X.x * q + c.Y.x * v, c.p.y + c.X.y * q + c.Y.y * v, c.p.z + c.X.z * q + c.Y.z * v); nor.push(n.x, n.y, n.z); uv.push(u * .5, .5 + v * .5); pick.push(seed * .999); shade.push(Math.min(1, light * (.8 + .3 * v))); }
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
@@ -283,7 +285,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
   }
 
   variant(x, y, k, slim) {                             // k: shape, +8 red leaves, +16 species on record, +64 left out where trees crowd the street
-    let q = k & 7; if (slim > 6.2 && (q === 0 || q === 4)) q = 2; const h = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1; return q === 0 ? h * 2 | 0 : q === 1 ? 2 + (h * 2 | 0) : q === 6 ? 8 + (h * 2 | 0) : q + 2;
+    let q = k & 7; if (slim > 6.2 && (q === 0 || q === 4)) q = 2; const h = Math.abs(Math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1; return q === 0 ? h * 2 | 0 : q === 1 ? 2 + (h * 2 | 0) : q === 6 ? 8 + (h * 2 | 0) : q === 7 ? 10 : q + 2;
   }
   shown(all) { if (this.every) return all; const o = []; for (let i = 0; i < all.length; i += 6) if (!(all[i + 5] & 64)) o.push(...all.subarray(i, i + 6)); return new Float32Array(o); }
   seed(x, y) { return Math.abs(Math.sin(x * 39.346 + y * 11.135) * 24634.6345) % 1 * .98; }
@@ -304,8 +306,8 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
   }
 
   // Puts one tree among the models. How bare it is today decides what is drawn of it: leaves, twigs or both.
-  plant([x, y, z, h, r, k], turn = 0, close = true) {
-    const [leaf, wood, fine] = this.near[this.variant(x, y, k, h / r)], s = this.seed(x, y), red = (k & 8 ? 2 : 0) + (k >> 8) * 4, t = this.season.image.data, share = (row, q) => { const i = ((row * KINDS.length) + (k >> 8)) * 4 + q, late = i + ROWS * KINDS.length * 4; return t[i] + (t[late] - t[i]) * s; }, a = s * 6.283 + turn;
+  plant([x, y, z, h, r, k], turn = 0, close = true, near = this.near) {
+    const [leaf, wood, fine] = near[this.variant(x, y, k, h / r)], s = this.seed(x, y), red = (k & 8 ? 2 : 0) + (k >> 8) * 4, t = this.season.image.data, share = (row, q) => { const i = ((row * KINDS.length) + (k >> 8)) * 4 + q, late = i + ROWS * KINDS.length * 4; return t[i] + (t[late] - t[i]) * s; }, a = s * 6.283 + turn;
     if (!fine || share(2, 0) > .08 || share(1, 3) > .01) leaf.put(x, y, z, a, r, h, r, [s + red, 0, 0, 1], 0, close); wood.put(x, y, z, a, r, h, r, [s, 0, 0, 1], 0, close); if (fine && share(2, 0) < .97) fine.put(x, y, z, a, r, h, r, [s + red, 0, 0, 1], 0, close);
   }
 
@@ -320,12 +322,13 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
 
   update(x, y, up = 0) {
     this.fall(x, y); this.arrange(x, y);
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) return; this.at = [x, y]; this.up = up; this.version = this.city.version; const R = NEAR * this.reach; this.reachU.value = R;
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) return; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js
+    VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
     for (const p of this.near.flat()) p.begin();
-    const list = []; for (const t of this.city.near(x, y, R + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
-      const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > R + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
+    const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
+      const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    for (const [d, tree] of list.sort((a, b) => a[0] - b[0])) this.plant(tree, 0, d < 48);      // the nearest first: what they hide is not worked out
+    list.sort((a, b) => a[0] - b[0]); const R = this.reachU.value = full ? full.fit(list, x, y) : most; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < 48);      // the nearest first: what they hide is not worked out
     for (const p of this.near.flat()) p.end();
   }
 }

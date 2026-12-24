@@ -1,9 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Both edges of Burrard Bridge: the concrete balustrade with its slots, the tall fence of thin bars of uneven height on it (2017),
 // the eight-sided concrete lamp standards, and the round lamps on the posts of the truss, rebuilt after those of 1932.
-// Places of the lamps: the city's list of street lights. Shapes and sizes: a photo taken on the sidewalk and photos of 2017 to 2025.
-// Source: the city's list of street lights and the photos named here.
-// Estimated: the distance between the posts of the balustrade, the colour of the light. 3D made with: Claude Opus 5.6
+// Source of the lamps' places: the city's list of street lights. Shapes: photos on Wikimedia Commons, looked at
+// 2026-12-24: "Bike space on Burrard Street Bridge (4748016442).jpg", Robert Ashworth, 2010 (balustrade), "Giving Hope Today - Burrard
+// Street Bridge, Vancouver.jpg", Enoch Leung, 2024 (fence), "Burrard Bridge, Vancouver (2012) - 1.JPG", Another Believer (lantern).
+// Guessed: sizes, the distance between the posts of the balustrade, the round lamps on the truss, the colour of the light. 3D made with: Claude Opus 5.6
 import { LatheGeometry, Vector2 } from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Front } from '../../../src/world/front.js';

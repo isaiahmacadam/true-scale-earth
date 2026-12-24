@@ -16,17 +16,18 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from common import *
 from raster import burn
-import berths, overhead
+import berths, container, overhead
 
 PILE, _, POST, CHEST, RING = range(5)       # what stands on or beside a dock, the order in src/world/marina.js, which adds the cleats
 MARKS = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {})
 FLATS = shapely.union_all([Point(x, y).buffer(r) for x, y, r in MARKS.get("tide_flats", [])])
+# Where the little ferries call: {name: [east, north, heading]}
+CALLS = json.loads(p.read_text())["stops"] if (p := ROOT / "cities" / CITY / "models/ferry-stops.json").exists() else {}
 COVERED = json.loads(p.read_text()) if (p := ROOT / "cities" / CITY / "boathouses.json").exists() else {}
 
 
 def read(path):
-    raw = gzip.decompress(path.read_bytes()); n = struct.unpack("<I", raw[:4])[0]; head = json.loads(raw[4:4 + n])
-    return head["meta"], {k: np.frombuffer(raw, np.dtype(t), c, 4 + n + o) for k, (t, o, c) in head["arrays"].items()}
+    return container.unpack(path.read_bytes())
 
 
 def write(path, arrays):
@@ -153,7 +154,8 @@ def boats(dock):
 def furnish(dock, fleet):
     """-> [x, y, direction, kind] for all that stands on or beside the docks. Directions point away from the dock."""
     ships = [shapely.affinity.translate(shapely.affinity.rotate(box(-L / 2, -W / 2, L / 2, W / 2), a, (0, 0), use_radians=True), x, y) for x, y, a, L, W, _ in fleet]; tree = STRtree(ships); every = shapely.union_all(dock); shapely.prepare(every); out = []
-    free = lambda x, y, r=.35: not len(tree.query(Point(x, y), "dwithin", r)) and not every.dwithin(Point(x, y), .12)
+    berths = shapely.union_all([shapely.affinity.translate(shapely.affinity.rotate(box(-6.5, -4.5, 6.5, .6), a, (0, 0), use_radians=True), x, y) for x, y, a in CALLS.values()]); shapely.prepare(berths)      # the dock is on the left of a boat that has come in: no pile in its way
+    free = lambda x, y, r=.55: not len(tree.query(Point(x, y), "dwithin", r)) and not every.dwithin(Point(x, y), .12) and not berths.contains(Point(x, y))
     sea = shapely.union_all([r["geometry"] for r in layer("water") if r["class"] == "ocean" or r["subtype"] == "ocean"]); shapely.prepare(sea)
     def put(x, y, a, kind, gap=0.):
         if gap and any(k == kind and (x - p) ** 2 + (y - q) ** 2 < gap * gap for p, q, _, k in mine): return False
@@ -214,7 +216,7 @@ def sheltered():
 
 
 if __name__ == "__main__":
-    D, sheds, ground = berths.finished(OUT); ways, guests = berths.around(ROOT, CITY); found = afloat(boats(D), D); B = overhead.boats(berths.berths(found, D, sheds + berths.bridges(ways), ground, (), guests), CFG.get("sea_level", .35)); F = berths.tidy(furnish(D, B), D, B, ways, guests); A = loose(D, B); S = sheltered(); B, A = B + S, A + [0] * len(S); save(B, F, A)
+    D, sheds, ground = berths.finished(OUT); ways, guests = berths.around(ROOT, CITY); S = berths.roofed(sheltered(), D); taken = [h.buffer(.3) for h in berths.hulls(S)] if S else []; found = afloat(boats(D), D); B = overhead.boats(berths.berths(found, D, sheds + taken + berths.bridges(ROOT, CITY), ground, (), guests), CFG.get("sea_level", .35)); F = berths.tidy(berths.apart(furnish(D, B), B + S), D, B, ways, guests, berths.ferries(ROOT, CITY)); A = loose(D, B); B, A = B + S, A + [0] * len(S); save(B, F, A)
     print("docks", len(D), round(sum(p.area for p in D)), "m2 | boats", len(B), "motor, sail, yacht", [sum(k[5] == q for k in B) for q in range(3)], "| piles, posts, boxes, rings", [sum(f[3] == k for f in F) for k in (PILE, POST, CHEST, RING)], "| at anchor", sum(A), "| under a roof", len(S), "|", (OUT / "marinas.bin").stat().st_size // 1024, "KB")
     print("touching: boats, docks, piles, buildings", berths.crowded(B, D, [f[:2] for f in F if f[3] == PILE], sheds), "| docks blocked", len(berths.blocked(D, F)))
     man = json.loads((OUT / "city.json").read_text()); man["boats"] = []; (OUT / "city.json").write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False))

@@ -16,7 +16,8 @@ export function build(s) {
   const ring = (t0, t1) => H.map(([f, w, d, h]) => { const at_ = (t) => [f + (f > 100 ? t * 0 : 0), w + (d - w) * Math.min(1, t * 1.15), -1 + (h + 1) * t]; const a = at_(t0), b = at_(t1); return [[a[0], -a[1], a[2]], [b[0], -b[1], b[2]], [b[0], b[1], b[2]], [a[0], a[1], a[2]]]; });
   for (const [t0, t1, m] of [[0, .16, red], [.16, .5, navy], [.5, .56, white], [.56, 1, white]]) for (const side of [0, 1]) loft(ring(t0, t1).map((r) => side ? [r[2], r[3]] : [r[0], r[1]]), m);
   k.loft(H.map(([f, , d, h]) => [P(f, -d, h), P(f, 0, h + .05), P(f, d, h)]), deck); const q = ring(0, 1)[0]; loft([[q[0], q[3]], [q[1], q[2]]], navy);
-  for (const z of [5.4, 8.6]) for (let f = -132; f < 96; f += 3.4) for (const l of [1, -1]) { const w = f > 40 ? 16.1 - (f - 40) ** 2 * .0011 : 16.12; if (z > 6 || f % 2) box(f, l * w, z, 1.1, .12, .9, chance(f, z * l) < .45 ? lit : cabin); }
+  const side = (f, z) => { const i = Math.max(1, H.findIndex((r) => r[0] >= f)), a = H[i - 1], b = H[i], t = (f - a[0]) / (b[0] - a[0]), at = ([, w, d, h]) => w + (d - w) * Math.min(1, (z + 1) / (h + 1) * 1.15); return at(a) + (at(b) - at(a)) * t; };      // half the beam at a height
+  for (const z of [5.4, 8.6]) for (let f = -132; f < 96; f += 3.4) for (const l of [1, -1]) { if (z > 6 || f % 2) box(f, l * side(f, z + .45), z, 1.1, .3, .9, chance(f, z * l) < .45 ? lit : cabin); }
   // decks of cabins: a dark recess, a white floor edge and a divider for every balcony
   const D = 2.85, decks = 9; for (let i = 0; i < decks; i++) {
     const z = 16.2 + i * D, a = -136 + i * 1.6 + (i > 6 ? 6 : 0), b = 92 - i * 2.6, L = b - a, m = (a + b) / 2, w = 15.2; box(m, 0, z, L, w * 2 - 2.6, D, cabin); box(m, 0, z + D - .32, L + 1.2, w * 2 + .5, .32, white); box(b + .2, 0, z, .9, w * 2 - 1.5, D, white); box(a - .2, 0, z, .9, w * 2 - 2, D, white); box(b + .7, 0, z + 1.0, .3, w * 2 - 4, 1.1, dark);
@@ -31,5 +32,5 @@ export function build(s) {
   loft([[-52, 6.2, 9, top], [-54.5, 5.6, 8, top + 6], [-57, 4.8, 6.6, top + 12.5]].map(([f, w, l, z]) => Array.from({ length: 19 }, (_, i) => { const g = i / 18 * 6.2832; return [f + Math.cos(g) * l, Math.sin(g) * w, z]; })), navy); loft([[-53.6, 5.91, 8.46, top + 3.6], [-54.5, 5.74, 8.16, top + 5.6]].map(([f, w, l, z]) => Array.from({ length: 19 }, (_, i) => { const g = i / 18 * 6.2832; return [f + Math.cos(g) * l, Math.sin(g) * w, z]; })), white);
   box(-57, 0, top + 12.3, 12, 8, .3, dark); for (const l of [-1.6, 0, 1.6]) rod([-57, l, top + 12], [-59.5, l, top + 15], .55, dark); rod([36, 0, top + 3.5], [34, 0, top + 14], .5, white); box(35, 0, top + 9, 1, 8, .5, white); box(35, 0, top + 11.4, .6, 5, .4, steel); for (const l of [5, -5]) k.ball(2, white, ...P(20, l, top + 5.4), 14);
   // mooring lines to the pier
-  for (const [f, g] of [[-140, -158], [-136, -120], [118, 102], [130, 146]]) rod([f, 14, 11.5], [g, 21, 6], .07, steel, 4);
+  for (const [f, g] of [[-140, -158], [-136, -120], [118, 102], [130, 146]]) rod([f, side(f, 11.5), 11.5], [g, 21, 4], .07, steel, 4);
 }

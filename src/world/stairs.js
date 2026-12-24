@@ -2,6 +2,7 @@
 // Outdoor stairs from the map, for any city: every flight gets its steps where the ground really climbs, with landings where it is level.
 // The list comes from pipeline/21_stairs.py, each entry [kind, width, x, y, x, y, …]. Steps are put together only near the camera.
 // 3D made with: Claude Opus 5.6
+import { ShapeUtils, Vector2 } from 'three';
 import { FINISH, KERB } from './site.js';
 import { visited } from './later.js';
 
@@ -37,7 +38,7 @@ export function flight(height, [kind, wide, ...xy]) {
   return { kind, wide, at, risers, z0: z0 + from * rise, z1: z0 + to * rise, rise, L: end, bends: long.slice(1, -1) };
 }
 
-function draw(s, f, height) {
+function draw(s, f, height, bare) {
   const { at, risers, z0, rise, wide, L } = f, look = LOOK[f.kind], w = wide / 2, n = risers.length, log = f.kind === 2 ? .1 : 0, on = (p, z) => [...p, z];
   risers.forEach((d, k) => {
     const e = k + 1 < n ? risers[k + 1] : L, z = z0 + (k + 1) * rise, [a, b, p, q] = [at(d, -w), at(d, w), at(e, -w), at(e, w)], low = (c) => min(height(c) - .12, z - rise);
@@ -45,7 +46,7 @@ function draw(s, f, height) {
     if (log) { const [i, j] = [at(d + log, -w), at(d + log, w)]; s.panel(on(a, z), on(i, z), on(j, z), on(b, z), look.front); s.panel(on(i, z), on(p, z), on(q, z), on(j, z), look.top); } else s.panel(on(a, z), on(p, z), on(q, z), on(b, z), look.top);
     s.panel(on(a, low(a)), on(p, low(p)), on(p, z), on(a, z), look.side); s.panel(on(q, low(q)), on(b, low(b)), on(b, z), on(q, z), look.side);
   });
-  if (n < 5 || log) return;
+  if (n < 5 || log || bare) return;
   // handrails along the noses of the steps: one on narrow stairs, both sides on others, and one more in the middle of wide ones
   const lines = wide < 2 ? [w - .06] : wide < 5 ? [w - .06, .06 - w] : wide < 14 ? [w - .06, 0, .06 - w] : [w - .06, w / 3, -w / 3, .06 - w];
   const nose = (d) => { let k = 0; while (k < n - 1 && risers[k + 1] <= d) k++; const e = k + 1 < n ? risers[k + 1] : null, base = z0 + (k + 1) * rise; return e !== null && e - risers[k] < PART ? base + rise * (d - risers[k]) / (e - risers[k]) : base; };
@@ -60,17 +61,26 @@ function slope(a, b, xy) {
   return ([x, y]) => { let far = 1e9, d = 0; for (let i = 1; i < P.length; i++) { const [p, q] = [P[i - 1], P[i]], l = max(q[2] - p[2], 1e-6), t = max(0, min(1, ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / l / l)), e = hypot(x - p[0] - (q[0] - p[0]) * t, y - p[1] - (q[1] - p[1]) * t); if (e < far) { far = e; d = p[2] + l * t; } } return a + (b - a) * d / L; };
 }
 
-// `list`: flights on the land. `up`: flights from a walkway in the air, [kind, width, 1 if nothing else carries it, height of the first end, height of the last, x, y, …]
-export function stairs(s, list, up = []) {
-  const { terrain } = s, land = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = [];
-  for (const [row, height, foot] of [...list.map((r) => [r, land]), ...up.map(([kind, wide, own, a, b, ...xy]) => [[kind, wide, ...xy], slope(a, b, xy), own && land])]) {
+// ramps folded up like a ruler, from pipeline/zigzag.py: plates that stand on the ground, each with its own height at every corner, and the railings on their edges
+function zigzag(s, { plates, rails }, land) {
+  const at = plates[0][0], look = LOOK[0]; for (const p of plates) for (const t of ShapeUtils.triangulateShape(p.map(([x, y]) => new Vector2(x, y)), [])) s.tri(...t.map((i) => p[i]), null);
+  for (const l of rails) for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]]; s.rails.push(a[0], a[1], b[0], b[1], max(a[2], b[2]) + 1.05, min(a[2], b[2]) - .4); }
+  visited(s, at, SEEN, [
+    (d) => { for (const p of plates) { d.face(p, look.top); p.forEach((a, i) => { const b = p[(i + 1) % p.length], low = ([x, y, z]) => [x, y, min(land([x, y]) - .12, z - .3)]; d.panel(low(a), low(b), b, a, look.side); }); } },
+    (d) => { for (const l of rails) d.railing(l, 1.05, steel, 1.8); }]);
+}
+
+// `list`: flights on the land. `up`: flights from a walkway in the air, [kind, width, 1 if nothing else carries it or 2 beside a folded ramp that has the railings, height of the first end, height of the last, x, y, …]
+export function stairs(s, list, up = [], ramps = []) {
+  const { terrain } = s, land = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = []; for (const r of ramps) zigzag(s, r, land);
+  for (const [row, height, foot, bare] of [...list.map((r) => [r, land]), ...up.map(([kind, wide, own, a, b, ...xy]) => [[kind, wide, ...xy], slope(a, b, xy), own && land, own === 2])]) {
     const f = flight(height, row); if (!f) continue; const { at, risers, wide, z0, z1, rise, L } = f, w = wide / 2 + .1, n = risers.length; made.push(f);
     // wheels and feet feel a slope through the middle of the steps, level on the landings
     const way = [[risers[0] - .15, z0], [risers[0], z0 + rise / 2]]; for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) way.push([risers[k - 1] + .3, z0 + k * rise], [risers[k] - .15, z0 + k * rise], [risers[k], z0 + (k + .5) * rise]); way.push([min(L, risers[n - 1] + .15), z1], [L, z1]);
     for (let i = 1; i < way.length; i++) { const [[d, a], [e, b]] = [way[i - 1], way[i]]; if (e - d < .02) continue; const m = max(1, ceil((e - d) / 4)); for (let j = 0; j < m; j++) { const t = [j / m, (j + 1) / m].map((k) => [d + (e - d) * k, a + (b - a) * k]), [p, q, r, o] = [[...at(t[0][0], -w), t[0][1]], [...at(t[1][0], -w), t[1][1]], [...at(t[1][0], w), t[1][1]], [...at(t[0][0], w), t[0][1]]]; s.tri(p, q, r, null); s.tri(p, r, o, null); } }
-    const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m, height, foot || height]);
+    const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m, height, foot || height, bare]);
   }
   // a flight is worked out again when someone comes: kept, all of them together would take half a megabyte. By then other models may stand in its way
-  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row, , height, foot]) => (d) => { const f = flight(height, row); if (f) draw(d, f, foot); })); }
+  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row, , height, foot, bare]) => (d) => { const f = flight(height, row); if (f) draw(d, f, foot, bare); })); }
   return made;
 }

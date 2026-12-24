@@ -13,14 +13,22 @@ SMALL = "PRUNUS MALUS MAGNOLIA CORNUS CRATAEGUS STYRAX PARROTIA SYRINGA AMELANCH
 OPEN = "PLATANUS ULMUS GLEDITSIA LIRIODENDRON FRAXINUS BETULA ROBINIA JUGLANS PTEROCARYA ZELKOVA SALIX GYMNOCLADUS AILANTHUS CATALPA".split()
 SLIM = ("FASTIG", "COLUMN", "BOWHALL", "ARMSTRONG", "PYRAMID", "SPIRE", "DAWYCK", "SENTINEL", "KARPICK", "TOWER", "FRANS", "AMANOGAWA", "GREEN GABLE", "RUBY VASE", "VANESSA", "ERECT", "UPRIGHT", "CHANTICLEER", "ARISTOCRAT")
 RED = ("ATROPUR", "CRIMSON", "NIGRA", "BLOODGOOD", "SCHWEDLER", "PURPUREA", "ROYAL RED", "RED RAGE", "BLIREIANA", "PISSARDII", "THUNDERCLOUD", "RIVERSII", "DAWYCKII PURPLE")
-WIDTH = {0: .30, 1: .15, 2: .14, 3: .42, 4: .31, 5: .16}      # crown radius as a share of the height
-STOUT = {0: .42, 1: .30, 2: .19, 3: .50, 4: .38, 5: .30}      # and no wider than this
+WIDTH = {0: .30, 1: .15, 2: .14, 3: .42, 4: .31, 5: .16, 7: .36}      # crown radius as a share of the height
+STOUT = {0: .42, 1: .30, 2: .19, 3: .50, 4: .38, 5: .30, 7: .50}      # and no wider than this
+
+WEEPS = ("PENDULA", "PENDULUM", "SHIDARE", "CHRYSOCOMA", "TRISTIS", "YOUNGII", "CAMPERDOWN", "SNOFOZAM")      # kinds whose twigs hang down like a curtain
+
+
+def weeps(genus, species, cultivar):
+    """Whether a leafy tree is a weeping one. The silver birch is Betula pendula and only droops a little: there the cultivar decides."""
+    g, s, c = ((v or "").upper() for v in (genus, species, cultivar))
+    return g.strip() not in CONE + FIR + ["CALLITROPSIS"] and (g.strip() == "SALIX" and ("BABYLONICA" in s or "VITELLINA" in c) or any(w in c for w in WEEPS))
 
 
 def look(genus, species, cultivar):
     g, c = (genus or "").upper().strip(), (cultivar or "").upper()
-    k = 5 if g in CONE else 1 if g in FIR else 2 if g == "POPULUS" and "NIGRA" in (species or "").upper() or any(s in c for s in SLIM) or g == "CARPINUS" else 3 if g in SMALL else 4 if g in OPEN else 0
-    red = k in (0, 2, 3) and any(s in c for s in RED) and not (g in ("PINUS", "PICEA")) or (g == "PRUNUS" and "CERASIFERA" in (species or "").upper())
+    k = 7 if weeps(genus, species, cultivar) else 5 if g in CONE else 1 if g in FIR else 2 if g == "POPULUS" and "NIGRA" in (species or "").upper() or any(s in c for s in SLIM) or g == "CARPINUS" else 3 if g in SMALL else 4 if g in OPEN else 0
+    red = k in (0, 2, 3, 7) and any(s in c for s in RED) and not (g in ("PINUS", "PICEA")) or (g == "PRUNUS" and "CERASIFERA" in (species or "").upper())
     return k + 8 * bool(red) + 16
 
 
@@ -80,3 +88,19 @@ def guess_year(shape, dice, woods=False):
     """For a tree nobody has named, in about the mix of the city's own street trees (public-trees, counted December 2026), or of the woods."""
     if shape in (1, 5): return 0
     return next(k for top, k in (WOODS_MIX if woods else SMALL_MIX if shape == 3 else LARGE_MIX) if dice <= top)
+
+
+def natural(trees):
+    """Rows x, y, height, kind, radius. The scan knows the height, the kind is a guess: a broad crown taller than any maple
+    in the province is a conifer, and a conifer lower than 8 m has no old bare trunk yet. Limits: tools/classes.json."""
+    t = trees.copy(); kind = t[:, 3].astype(int); shape = kind & 7; tall = (shape == 0) & (t[:, 2] > 48.8); young = (shape == 6) & (t[:, 2] < 8)
+    t[tall, 3] = (kind[tall] & 0xF8) | 1; t[young, 3] = (kind[young] & ~7) | 1; return t
+
+
+LOWEST = 2.12                                              # m: nobody builds a house that one can't stand up in, and a door is 2.03 m high
+
+
+def upright(front, prisms):
+    """The scan catches the edge of some small roofs only. A building lower than its own door gets the height of one."""
+    top = max((p[3] for p in prisms), default=front + LOWEST)
+    return [(o, inn, z0, front + LOWEST if z1 == top else z1) for o, inn, z0, z1 in prisms] if top < front + LOWEST - .02 else prisms

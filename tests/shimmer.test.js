@@ -2,7 +2,7 @@
 // Nothing on a vehicle, a boat or a plane may flicker: no two surfaces of different colours in the same place, moving parts at
 // rest and on their way included.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { twins } from '../tools/twins.mjs'; import { BOATS, floatplane } from '../src/world/craft.js'; import { carModels, CAR_KINDS } from '../src/world/cars.js';
+import { twins } from '../tools/twins.mjs'; import { BOATS } from '../src/world/boats.js'; import { floatplane } from '../src/world/craft.js'; import { carModels, CAR_KINDS } from '../src/world/cars.js';
 
 const any = () => new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => 0 : any()), apply: () => any(), set: () => true }); globalThis.document ??= { createElement: () => ({ getContext: any, width: 0, height: 0 }) };
 const { Seaplane } = await import('../src/play/seaplane.js'), { Bike } = await import('../src/play/bike.js'), { Scooter } = await import('../src/play/scooter.js'), { Helicopter } = await import('../src/play/helicopter.js'), { helicopter } = await import('../src/world/helicopter.js');

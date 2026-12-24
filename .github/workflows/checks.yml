@@ -38,7 +38,9 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           python-version: '3.12'
-      - run: pip install pillow requests numpy scipy shapely pyproj && python tests/world_test.py && python tests/look_at_photos_test.py && python tests/straight_test.py && python tests/overhead_test.py && python tests/terraces_test.py && python tests/abutments_test.py && python tests/footing_test.py && python tests/brims_test.py && python tests/looks_test.py && python tests/floors_test.py && python tests/match_photo_test.py && python tests/bridge_heads_test.py && python tests/decking_test.py
+      - run: pip install pillow requests numpy scipy shapely pyproj mapbox_earcut scikit-image && python tests/world_test.py && python tests/look_at_photos_test.py && python tests/planks_test.py && python tests/overhead_test.py && python tests/terraces_test.py && python tests/abutments_test.py && python tests/footing_test.py && python tests/brims_test.py && python tests/looks_test.py && python tests/floors_test.py && python tests/two_floors_test.py && python tests/lawns_test.py && python tests/halls_test.py && python tests/match_photo_test.py && python tests/singles_test.py && python tests/canopies_test.py && python tests/bridge_heads_test.py && python tests/decking_test.py && python tests/zigzag_test.py && python tests/walkway_ends_test.py
+        if: ${{ !cancelled() }}
+      - run: python tests/modelled_test.py
         if: ${{ !cancelled() }}
   speed:                            # what the graphics card has to draw. Slow here, because these computers have no graphics card
     runs-on: ubuntu-latest

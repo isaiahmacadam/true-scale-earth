@@ -8,12 +8,33 @@ export function inside(p, x, y) {
   return c;
 }
 
+// The slits between two decks at different heights. The grid has one height every 2 m, so right beside a slit the nearest one may
+// belong to the other deck: a place there asks further in on its own side.
+const NEAR = 2.2;
+class Rifts {
+  constructor({ n, p }, [x0, y0]) {
+    Object.assign(this, { n, p, cells: new Map() });
+    for (let l = 0, k = 0; l < n.length; k += n[l++]) for (let i = k; i < k + n[l] - 1; i++) {
+      const s = [p[i * 2] / 100 + x0, p[i * 2 + 1] / 100 + y0, p[i * 2 + 2] / 100 + x0, p[i * 2 + 3] / 100 + y0, i === k, i === k + n[l] - 2], at = (v) => Math.floor(v / 8);
+      for (let u = at(Math.min(s[0], s[2]) - NEAR); u <= at(Math.max(s[0], s[2]) + NEAR); u++) for (let v = at(Math.min(s[1], s[3]) - NEAR); v <= at(Math.max(s[1], s[3]) + NEAR); v++) { const c = u * 65536 + v; if (!this.cells.has(c)) this.cells.set(c, []); this.cells.get(c).push(s); }
+    }
+  }
+  // the place to ask instead of x, y, or null where no slit is near
+  off(x, y, far = NEAR) {
+    let best = null, d = far; for (const [ax, ay, bx, by, first, last] of this.cells.get(Math.floor(x / 8) * 65536 + Math.floor(y / 8)) || []) {
+      const ux = bx - ax, uy = by - ay, L = Math.hypot(ux, uy), t = ((x - ax) * ux + (y - ay) * uy) / L; if (t < 0 && first || t > L && last) continue;      // past its end the two decks are one
+      const s = Math.min(L, Math.max(0, t)), e = ((y - ay) * ux - (x - ax) * uy) / L, near = Math.hypot(e, t - s); if (near < d) { d = near; const m = ((e < 0 ? -far : far) - e) / L; best = [x - uy * m, y + ux * m]; }
+    }
+    return best;
+  }
+}
+
 export class Land {
   static unpack = null;                               // (file, extent) => what parts() gives; set by terrain.js, which the worker does without
   // d: what parts() of another thread's land gave to this one, or the file as it is read
   constructor(d, extent) {
     if (!d.cm) d = Land.unpack(d, extent); const { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea = -20 } = d.meta;
-    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, cm: d.cm, crags: new Crags(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet) });
+    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, cm: d.cm, crags: new Crags(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet), rifts: d.rifts && new Rifts(d.rifts, extent) });
   }
   // Bare ground height. In open water it is the seabed, right from the edge of the land on.
   ground(x, y) { const z = this.level(x, y); return z > this.bed && this.wet && this.bit(this.wet, x, y) ? this.bed : z; }
@@ -35,6 +56,10 @@ export class Land {
 
   // Height of a bridge deck, or null where there is none.
   deck(x, y) {
+    const q = this.rifts?.off(x, y); return (q && this.deckAt(q[0], q[1])) ?? this.deckAt(x, y);
+  }
+
+  deckAt(x, y) {
     const { dw, dh, dcell, decks, extent } = this;
     const fx = (x - extent[0]) / dcell, fy = (y - extent[1]) / dcell, i0 = Math.floor(fx), j0 = Math.floor(fy);
     const own = decks.get(Math.min(Math.max(Math.round(fx - .25), 0), dw - 1), Math.min(Math.max(Math.round(fy - .25), 0), dh - 1)); let s = 0, n = 0;

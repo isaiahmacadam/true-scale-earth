@@ -3,7 +3,7 @@
 // storeys in cream glazed terra cotta, red granite piers with scrolled capitals round the shops, green window frames and a wide cornice
 // on heavy blocks. One of the buildings in old-banks.js.
 // Measured in the 2016 federal laser scan: the ledge over the shops, the sills of all storeys, cornice, parapet, roofs, the light court at
-// the back. Outline: OpenStreetMap. From openly licensed photos (2006 to 2011, listed in docs/OLD-BUILDINGS.md): eleven windows on Granville
+// the back. Outline: OpenStreetMap. From photos on Wikimedia Commons (2006 and 2015, listed in docs/OLD-BUILDINGS.md): eleven windows on Granville
 // and nine on Pender Street, the places of the granite piers, capitals, carved shields, bands and frames.
 // Estimated: the shops (invented names), which panes have a light on, the walls towards the lane, the rooms on the roof.
 // 3D made with: Claude Opus 5.6

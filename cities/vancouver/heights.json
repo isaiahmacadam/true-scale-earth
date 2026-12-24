@@ -25,6 +25,14 @@
     {"id": "16b8637a-c22c-4588-889d-424f21217fac", "where": "1280 Seymour Street", "height": 35.5, "source": "City of Vancouver, Urban Design Panel, minutes of 21 September 2016, https://vancouver.ca/files/cov/committees/minutes-urban-design-panel-20160921.pdf", "date": "2026-12-23"},
     {"id": "70c20031-8a37-4a73-b3ac-fce3b4baf88f", "where": "the shop by the totem poles in Stanley Park", "height": 4.6, "source": "Government of Canada, laser scan CanElevation: half of its roof lies at 4.2 to 4.9 m, everything higher is trees", "date": "2026-12-24"}
 ],
+"_below_a_bridge": "Buildings of which the laser scan sees only a part, because a bridge hides the rest. lid: metres above the street, everything higher is the bridge and not this roof. roof: how high the part is that one sees.",
+"below_a_bridge": [
+    {"id": "e090b767-1f93-4791-ba44-c39f16197401", "where": "beside the south gateway of Granville Bridge, on Granville Island", "lid": 8, "roof": "3.4 m", "source": "the same laser scan, beside the road", "date": "2026-12-24"},
+    {"id": "81754995-1b4d-4429-ab3b-86372be3f477", "where": "below the ramp of Granville Bridge at Fir Street", "lid": 8, "roof": "4 m", "source": "the same laser scan, beside the road", "date": "2026-12-24"},
+    {"id": "d19b4601-980f-4a9d-916c-9dbaef1276c2", "where": "below the ramp of Granville Bridge at Fir Street", "lid": 9, "roof": "3.5 m, 6.5 m in one part", "source": "the same laser scan, beside the road", "date": "2026-12-24"},
+    {"id": "d0aa0c34-ecfe-468d-b308-01c0cea449db", "where": "below the ramp of Granville Bridge at Fir Street", "lid": 9, "roof": "7.3 m", "source": "the same laser scan, beside the road", "date": "2026-12-24"},
+    {"id": "1818e2a1-d54c-47d6-8143-6d2750c02fce", "where": "rectifier station below the ramp of Granville Bridge at Fir Street", "lid": 10.9, "roof": "9.3 m", "source": "the same laser scan, beside the road", "date": "2026-12-24"}
+],
 "_topped": "Building sites where somebody has published when the highest floor was reached. address: number and street as the City writes them.",
 "topped": [
     {"address": ["550", "DRAKE ST"], "date": "2025-12-01", "source": "DA Architects, https://www.da-architects.ca/topping-off-richards-drake/"}

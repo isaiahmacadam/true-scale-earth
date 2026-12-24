@@ -3,6 +3,7 @@
 // the neighbours, and a painted wall on the roof that says what the house is. Its old cornice is gone. Front and sides compared with photos of 2007
 // and 2010, sizes from the federal laser scan of 2016. No name is shown. 3D made with: Claude Opus 5.6
 import { rows, letters, textWidth, st } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
 import { Front, frame } from '../../../src/world/front.js';
 import data from './carrall-street-hotel.json' with { type: 'json' };
 

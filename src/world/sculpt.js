@@ -161,12 +161,12 @@ export const aged = (base, high, low, much = 1) => { const [b, h, l] = [base, hi
 // Beyond `reach` metres nothing is drawn, within `fine` the full skin, between them a skin with `coarse` times wider steps.
 export function statues(s, [x, y], list, { reach = 260, fine = 42, coarse = 3.2 } = {}) {
   const { terrain } = s, all = new THREE.Group(), levels = [{ k: coarse }, { k: 1 }], was = new THREE.Vector3(1e6, 0, 0); s.extra.push(all);
-  function* make(k, d) { const known = new Map(); for (const t of list) for (const w of [t.parts].flat()) { const p = w.o ? w.part : w; let r = known.get(p); if (!r) { const it = p.skin(p.cell * k); r = it.next(); while (!r.done) { yield; r = it.next(); } known.set(p, r); yield; } const g = shaped(w.o ? placed(r.value, w) : r.value, t.tint); if (t.s) g.scale(t.s, t.s, t.s); d.kit.add(g, t.style, t.at[0], t.at[2], -t.at[1], 0, t.a - Math.PI / 2, 0); d.kit.parts.at(-1).attributes.color.array.set(g.userData.tint); yield; } }
+  function* make(k, d) { const known = new Map(); for (const t of list) for (const w of [t.parts].flat()) { const p = w.o ? w.part : w; let r = known.get(p); if (!r) { const it = p.skin(p.cell * k); r = it.next(); while (!r.done) { yield; r = it.next(); } known.set(p, r); yield; } const g = shaped(w.o ? placed(r.value, w) : r.value, t.tint); if (t.s) g.scale(t.s, t.s, t.s); g.userData.soft = true; d.kit.add(g, t.style, t.at[0], t.at[2], -t.at[1], 0, t.a - Math.PI / 2, 0); if (!d.bare) d.kit.parts.at(-1).attributes.color.array.set(g.userData.tint); yield; } }
   function* build(l) { const d = new Site(terrain); yield* make(l.k, d); all.add(l.made = d.finish()); l.made.visible = false; l.work = null; }
   const drop = (l) => { if (l.made) { all.remove(l.made); l.made.traverse((o) => o.geometry?.dispose()); } l.made = l.work = null; };
   s.moving.push(all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach; if (!all.visible) { if (far > reach + 150) levels.forEach(drop); return; }
     const want = far < fine + 25 ? 1 : 0, l = levels[far < fine + 25 && !levels[0].made && !jump ? 0 : want]; if (!l.made) { l.work ||= build(l); const end = performance.now() + 2.5; do l.work.next(); while (l.work && (jump || performance.now() < end)); }
     if (far > fine + 120) drop(levels[1]); const show = levels[1].made && (far < fine || !levels[0].made) ? 1 : 0; levels.forEach((q, i) => { if (q.made) q.made.visible = i === show; });
-  }); (s.later ||= []).push((d) => { for (const _ of make(1, d)); }); return all;
+  }); s.afterwards((d) => make(d.bare ? coarse * 1.5 : 1, d)); return all;
 }

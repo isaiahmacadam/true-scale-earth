@@ -13,6 +13,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 | Doors, lobbies and wall colours of ordinary buildings | [STREET-LEVEL.md](STREET-LEVEL.md) | `cities/vancouver/street/hastings.json` |
 | The real colours of a block, from open photos | [REAL_BUILDINGS.md](REAL_BUILDINGS.md) | the rows that `packs/<city>/steps/` collects |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
+| Forest trails, named walks with stops, lookouts and what grows by a lake | `cities/<city>/walks.json`, then `python3 pipeline/23_trails.py` | `cities/vancouver/walks.json` |
 | Curb ramps at crossings, tracks and garages | `pipeline/21_ramps.py` | `src/city/ramps.js` |
 | Trees and street furniture that keep out of buildings | `pipeline/23_inside.py`, always the last step | `tools/check-inside.mjs` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
@@ -62,7 +63,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 | One 400 m tile | 400 KB | 400 KB | 307 KB |
 | One landmark | 160,000 triangles, 16 draw calls, 15 KB | the same | see the line "landmarks" in `npm run check` |
 
-`npm run speed` rides a fixed route of eight places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
+`npm run speed` rides a fixed route of ten places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
 
 **Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. On a phone, use "Show the frame rate" under More in Settings.
 

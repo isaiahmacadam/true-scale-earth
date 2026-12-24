@@ -2,9 +2,9 @@
 // 510 West Georgia Street at Seymour (2015): an office tower with two boxes pushed out of it, a glass box carried by steel trusses
 // that reaches over the Seymour sidewalk, and between them and Georgia Street a roof of glass on curved wooden ribs.
 // Measured in the 2016 federal laser scan: outlines and heights of the tower (118 m), its boxes and the truss box (61 m), the whole surface
-// of the glass roof west of the tower, the lift house at the corner. From photos of 2015 to 2022 (Flickr 51939557629, 22830266771,
-// 50928689248, 51320953686, 48532616212, 39487047171): ribs, white edge beam, trusses, solar panels, restaurant, lobby with trees.
-// Estimated: the roof's course inside the lobby, floors below 44 m on the other sides, shops and names. 3D made with: Claude Opus 5.6
+// of the glass roof west of the tower, the lift house at the corner. Photos on Wikimedia Commons, looked at 2026-12-24: "Telus Garden
+// (2025).jpg", Northwest, "Telus Garden exterior 2016.jpg", Daylen, "Telus Garden Entrance 201807.jpg", "... Lobby 201807.jpg" and "... view
+// 201807.jpg", Wpcpey, 2018: ribs, white edge beam, trusses, solar panels, restaurant, glass in the ground, lobby with trees. Guessed: the roof's course inside the lobby, floors below 44 m on the other sides, shops and names. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, rnd } from '../../../src/world/front.js';
 import { row } from '../../../src/world/groundfloor.js';

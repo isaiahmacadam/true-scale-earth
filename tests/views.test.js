@@ -1,0 +1,12 @@
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
+import { Pool } from '../src/world/scatter.js'; import { Views } from '../src/world/views.js';
+
+const setup = (n, detail = 24) => { const scene = new THREE.Scene(), p = new Pool(scene, new THREE.SphereGeometry(1, detail, 16), new THREE.MeshBasicMaterial(), 400), camera = new THREE.PerspectiveCamera(60, 2, .1, 1000); camera.position.set(0, 2, 0); camera.lookAt(50, 2, 0); camera.updateMatrixWorld(); camera.matrixWorldInverse.copy(camera.matrixWorld).invert(); p.begin(); for (let i = 0; i < n; i++) p.put(Math.cos(i / n * 6.2832) * 50, Math.sin(i / n * 6.2832) * 50, 0, 0, 1, 1, 1, [i, 0, 0, 1]); p.end(); return { scene, p, camera, v: new Views(scene) }; };
+test('of a list with many triangles only what lies in the picture is drawn, and all of it stays for the shadows', () => {
+  const { p, camera, v } = setup(100); v.update(camera); const { m } = v.views.get(p); assert.equal(p.m.count, 0); assert.ok(m.count > 20 && m.count < 40, `${m.count} of 100`); assert.equal(p.n, 100); p.m.onAfterShadow(); assert.equal(p.m.count, 0); Pool.all.length = 0;
+});
+test('a boat that rocks, or a list that is put together anew, is seen on the next picture', () => {
+  const { p, camera, v } = setup(100); v.update(camera); const { m } = v.views.get(p), at = m.instanceMatrix.array; assert.equal(at[13], 0); p.m.instanceMatrix.array[13] = .4; v.update(camera); assert.equal(at[13], 0); p.m.instanceMatrix.needsUpdate = true; v.update(camera); assert.ok(Math.abs(at[13] - .4) < 1e-6);
+  p.begin(); p.put(50, 0, 0, 0); p.end(); v.update(camera); assert.equal(m.count, 1); p.begin(); p.end(); v.update(camera); assert.equal(m.visible, false); Pool.all.length = 0;
+});
+test('a short list stays as it is, and one that only throws shadows shows nothing', () => { const { p, camera, v } = setup(3, 8); v.update(camera); assert.equal(p.m.count, 3); assert.equal(v.views.size, 0); const b = setup(100); b.v.update(b.camera); b.p.shadow = () => {}; b.v.update(b.camera); assert.equal(b.v.views.get(b.p).m.visible, false); Pool.all.length = 0; });

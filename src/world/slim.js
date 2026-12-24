@@ -3,18 +3,19 @@
 import * as THREE from 'three';
 
 // Loose triangles (nine numbers each) to a shape. Triangles that follow each other in one plane share corners; an edge between two planes stays sharp.
+const MUCH = 2000, p = [], n = [], idx = [];                         // room to work in, used again for every shape; what a very large one needed is given back
 export function weld(pos) {
-  const p = [], n = [], idx = []; let from = 0, N = [0, 0, 0];
+  let from = 0, X = 0, Y = 0, Z = 0, end = 0, m = 0;
   for (let i = 0; i < pos.length; i += 9) {
     const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2], vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
-    if (x * N[0] + y * N[1] + z * N[2] < .99999) { from = p.length / 3; N = [x, y, z]; }
+    if (x * X + y * Y + z * Z < .99999) { from = end; X = x; Y = y; Z = z; }
     for (let k = i; k < i + 9; k += 3) {
-      let j = from = Math.max(from, p.length / 3 - 8); const end = p.length / 3; while (j < end && (p[j * 3] !== pos[k] || p[j * 3 + 1] !== pos[k + 1] || p[j * 3 + 2] !== pos[k + 2])) j++;
-      if (j === end) { p.push(pos[k], pos[k + 1], pos[k + 2]); n.push(...N); } idx.push(j);
+      let j = from = Math.max(from, end - 8); while (j < end && (p[j * 3] !== pos[k] || p[j * 3 + 1] !== pos[k + 1] || p[j * 3 + 2] !== pos[k + 2])) j++;
+      if (j === end) { const o = end++ * 3; p[o] = pos[k]; p[o + 1] = pos[k + 1]; p[o + 2] = pos[k + 2]; n[o] = X; n[o + 1] = Y; n[o + 2] = Z; } idx[m++] = j;
     }
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); return g;
+  const g = new THREE.BufferGeometry(), whole = (A, from, size) => { const a = new A(size); for (let i = 0; i < size; i++) a[i] = from[i]; return a; }; g.setAttribute('position', new THREE.BufferAttribute(whole(Float32Array, p, end * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(whole(Float32Array, n, end * 3), 3)); g.setIndex(new THREE.BufferAttribute(whole(end > 65535 ? Uint32Array : Uint16Array, idx, m), 1)); if (end > MUCH) p.length = n.length = idx.length = 0; return g;
 }
 
 // Colour and surface (roughness, metal, glow, finish, see Kit.add) stand once in a list that all shapes share, for the whole city

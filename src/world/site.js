@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { U, patch, closer } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
-import { away, dwindle, soon, speck, lighten, shadeNear } from './small.js';
+import { hide } from './behind.js';
+import { away, dwindle, plainer, soon, speck, lighten, shadeNear } from './small.js';
 import { LARGE, aside, simple } from './afar.js';
 import { compact, pack, slim, weld } from './slim.js';
 import { split } from './split.js';
@@ -14,7 +15,7 @@ import { even } from './even.js';
 import { WILD } from './wild.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
@@ -33,6 +34,7 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   else if ((fin == 7 || fin == 12) && abs(N.y) > .7) {      // concrete one walks on: brushed and trodden the same way in every direction. The streaks of rain belong on walls
     float close = exp(-length(vW - cameraPosition) * .05); diffuseColor.rgb = c * mix(.88, 1.08, fbm(p * .55 + 3.)) * mix(.95, 1.04, vnoise(p * 7.)) * (1. + (vnoise(p * 46.) + vnoise(p * 95.) - 1.) * .13 * close) * (1. - .14 * smoothstep(.62, .74, fbm(p * 1.3 + 20.)));
   }
+  else if (fin == 32) { vec2 u = q / 2.4; diffuseColor.rgb = c * texture(uSurf, vec3(u, 19.)).rgb / vec3(.168, .159, .138); vec2 n = (texture(uSurfN, vec3(u, 19.)).xy * 2. - 1.) * near; gRel = vec3(n.x, 0., -n.y) * .8; }      // washed pebbles, as on the walks beside it
   else if (fin == 7) { diffuseColor.rgb = c * texture(uSurf, vec3(q / 4., 12.)).rgb / .68 * mix(.88, 1.06, fbm(vec2(q.x * .2, q.y * .07))); }
   else if (fin == 12) {                                       // cast concrete: joints of the forms, tie holes, runs of rain, weed where the tide reaches
     diffuseColor.rgb = c * texture(uSurf, vec3(q / 4., 12.)).rgb / .68;
@@ -66,19 +68,22 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
     for (int i = 0; i < 3; i++) { float o = float(i), a = x * (.17 + .07 * o) + o * 19.7, peak = 1. - abs(fract(a + .35 * vnoise(vec2(a, o))) * 2. - 1.), top_ = .74 - o * .20 + (peak - .5) * (.44 - .09 * o) + (vnoise(vec2(x * 1.3, o * 7.)) - .5) * .12 + (vnoise(vec2(x * 4.1, o * 5.)) - .5) * .045, in_ = smoothstep(top_ + soft, top_ - soft, y); shade = mix(shade, .20 + .08 * o - .30 * smoothstep(0., .45, top_ - y), in_); }
     float dent = vnoise(q * 9.) * .6 + vnoise(q * 21.) * .4; diffuseColor.rgb = c * (1. - max(shade, -.04) * (1. - smoothstep(.5, 1.6, w.y))) * mix(.965, 1.03, h21(floor(s))) * (1. - .62 * max(j.x, j.y)) * mix(1., mix(.88, 1.1, dent), near);
     gRel = (t * (vnoise((q + vec2(.05, 0.)) * 9.) - vnoise(q * 9.)) + vec3(0., vnoise((q + vec2(0., .05)) * 9.) - vnoise(q * 9.), 0.)) * -.2 * near; }
-  else if (fin == 10) { vec2 s = q / vec2(.3, .3), w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(vec2(.93) - w, vec2(1.), f); diffuseColor.rgb = c * mix(.85, 1.1, h21(floor(s))) * (1. - .4 * max(j.x, j.y) * (1. - smoothstep(.2, .8, w.x))); }
+  else if (fin == 10) { vec2 s = q / (run > 3. ? .11 : .3), w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(vec2(.93) - w, vec2(1.), f); diffuseColor.rgb = c * mix(.85, 1.1, h21(floor(s))) * (1. - .4 * max(j.x, j.y) * (1. - smoothstep(.2, .8, w.x))); }
+  else if (fin == 14 && run > 3.) {      // slates laid as diamonds, 26 cm wide
+    vec2 s = vec2(q.x + q.y, q.y - q.x) / .368, w = fwidth(s), f = fract(s), l = smoothstep(.80, .94, f);
+    diffuseColor.rgb = c * mix((1. - .5 * max(l.x, l.y)) * (1. + .16 * smoothstep(.10, .0, min(f.x, f.y))) * mix(.84, 1.13, h21(floor(s))), .92, smoothstep(.2, .8, max(w.x, w.y))) * mix(.9, 1.06, vnoise(q * .8)); }
   else if (fin == 13 || fin == 14 || fin == 29) {      // painted boards or shingles that lap over the row below: a fine shadow under every row, shingles also with staggered joints. 29: small wooden shingles in rows of 11.5 cm, as on old houses and churches
     vec2 s = q / (fin == 13 ? vec2(3.6, .16) : fin == 29 ? vec2(.17, .115) : vec2(.24, .2)), w = fwidth(s); float r = floor(s.y), x = s.x + h11(r + .5) * 3., far = smoothstep(.2, .7, w.y), lap = smoothstep(.80, .95, fract(s.y)), j = smoothstep(fin == 13 ? .992 : .9, 1., abs(fract(x) - .5) * 2.) * (1. - smoothstep(.15, .5, w.x));
     diffuseColor.rgb = c * mix((1. - .42 * max(lap, j * .8)) * mix(1., mix(.8, 1.14, h21(vec2(floor(x), r))), fin == 13 ? .25 : fin == 29 ? .6 : 1.), fin == 13 ? .94 : .9, far) * mix(.93, 1.05, vnoise(q * .8)); }
   else if (fin == 16) {      // pavers of 10 by 20 cm laid in a herringbone, with thin dark joints that fade out with distance
     vec2 u = q / .105, i = floor(u), f = u - i; float k = mod(i.x - i.y, 4.), lies = step(k, 1.5), w = max(fwidth(u.x), fwidth(u.y)), far = smoothstep(.12, .55, w); vec2 at = lies > .5 ? vec2(i.x - k, i.y) : vec2(i.x, i.y - (k < 2.5 ? 1. : 0.)), l = u - at, e = lies > .5 ? min(l, vec2(2., 1.) - l) : min(l, vec2(1., 2.) - l);
     float id = h21(at + .5), joint = (1. - smoothstep(.035, .075 + w, min(e.x, e.y))) * (1. - far); diffuseColor.rgb = c * mix(1., mix(.80, 1.16, id) * mix(.95, 1.05, vnoise(q * 60.)), 1. - far * .8) * mix(.92, 1.06, vnoise(p * .3)) * mix(1., .84, far) * mix(1., mix(.88, 1.1, h21(floor(q / .9))), .5 * smoothstep(.12, .55, w) * (1. - smoothstep(.25, 1., w * .12))) * (1. - .62 * joint); rough_ = mix(.92, .80, h21(at + 7.)); }
-  else if (fin == 17) {      // smooth blocks of stone or glazed clay in even courses, 80 by 40 cm, with fine joints, and the faint runs of many years of rain
-    vec2 s = q / vec2(.8, .4), w = fwidth(s); s.x += mod(floor(s.y), 2.) * .5; vec2 f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.022, .05) - w * 1.6, vec2(1.) - w * .4, f); float far = smoothstep(.12, .6, max(w.x, w.y));
+  else if (fin == 17) {      // smooth blocks of stone or glazed clay in even courses, 80 by 40 cm, or with run over 3 glazed bricks of 21 by 10 cm, with fine joints, and the faint runs of many years of rain
+    vec2 s = q / (run > 3. ? vec2(.21, .104) : vec2(.8, .4)), w = fwidth(s); s.x += mod(floor(s.y), 2.) * .5; vec2 f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.022, .05) - w * 1.6, vec2(1.) - w * .4, f); float far = smoothstep(.12, .6, max(w.x, w.y));
     diffuseColor.rgb = c * mix(mix(.93, 1.05, h21(floor(s))) * (1. - .27 * max(j.x, j.y)), .97, far) * mix(.88, 1.05, fbm(vec2(q.x * .55, q.y * .11) + 2.)); }
-  else if (fin == 21 || fin == 23 || fin == 26) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 23 is the same under paint, 26 dark hard-burnt bricks between joints of pale mortar
+  else if (fin == 33 || fin == 21 || fin == 23 || fin == 26) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 33 mixes black, red, brown and buff bricks, 23 is the same under paint, 26 dark hard-burnt bricks between joints of pale mortar
     vec2 u = q / 2.; float r = floor(u.y * 28.), x = u.x * 9. + mod(r, 2.) * .5, far = (fin == 26 ? smoothstep(.12, .5, fwidth(u.y * 28.)) : smoothstep(.25, .9, fwidth(u.y * 28.))); vec2 e = vec2(fract(x), fract(u.y * 28.)); e = min(e, 1. - e); float joint = (1. - smoothstep(.05, .13, min(e.x * 3.1, e.y))) * (1. - far), k = h21(vec2(floor(x), r)), old = fin == 26 ? .8 : .22;
-    float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 26 ? .55 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
+    float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); if (fin == 33) b = c * mix(vec3(1.), k < .24 ? vec3(.42, .4, .42) : k < .48 ? vec3(.92, .7, .62) : k < .8 ? vec3(.98, 1., .98) : vec3(1.55, 1.62, 1.6), 1. - smoothstep(.7, 2., fwidth(u.y * 28.))); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 26 ? .55 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
     gRel = (texture(uSurfN, vec3(u, 9.)).xyz * 2. - 1.) * (1. - far) * (fin == 23 ? .5 : .8); gRel = t * gRel.x + vec3(0., gRel.y, 0.); }
   else if (fin == 22) {      // rough-faced stone blocks, 60 by 36 cm
     vec2 u = q / 1.8; vec3 tx = texture(uSurf, vec3(u, 11.)).rgb / .27; float far = smoothstep(.2, .8, fwidth(u.y * 5.)); diffuseColor.rgb = c * mix(vec3(1.), tx, .8) * mix(.80, 1.10, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .95; vec2 n = (texture(uSurfN, vec3(u, 11.)).xy * 2. - 1.) * (1. - far) * 1.4; gRel = t * n.x + vec3(0., n.y, 0.); }
@@ -92,7 +97,7 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
     float weed = smoothstep(2.5, 1.3, y + (small - .5) * 1.8); c = mix(c, mix(vec3(.022, .019, .009), vec3(.070, .054, .021), fine), weed * .92); diffuseColor.rgb = c; rough_ = mix(.97, .62, weed);
     vec3 o = r * 2.7; float h0 = vnoise(vec2(o.x + o.z * .6, o.y)); gRel = vec3(h0 - vnoise(vec2(o.x + .3 + o.z * .6, o.y)), h0 - vnoise(vec2(o.x + o.z * .6, o.y + .3)), h0 - vnoise(vec2(o.x + o.z * .6 + .18, o.y))) * 1.1 * near; }
   // what feet, rain and years leave on paving: broad stains, slabs relaid at another time, small dark spots
-  if (N.y > .8 && (fin == 3 || fin == 16 || fin == 7 || fin == 9 || fin == 12)) {
+  if (N.y > .8 && (fin == 3 || fin == 16 || fin == 7 || fin == 9 || fin == 12 || fin == 32)) {
     float old = fbm(p * .13 + 3.), slab = h21(floor(p / 2.44)); diffuseColor.rgb *= mix(.80, 1.08, smoothstep(.28, .66, old)) * mix(.955, 1.035, slab) * mix(1., .86, smoothstep(.60, .74, vnoise(p * .55 + 40.)));
     if (near > .45) { vec2 i = floor(p * 1.4), o = h22(i + 9.); float d = length(fract(p * 1.4) - .2 - o * .6), z = mix(.02, .055, h21(i + 5.)); diffuseColor.rgb *= 1. - .38 * step(.62, h21(i)) * smoothstep(z + .012, z - .012, d) * smoothstep(.45, .7, near); }
   }
@@ -118,12 +123,16 @@ const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [
 export class Site {
   constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
 
+  // What is only built when somebody comes near, for those who want all of it: `steps` is a generator that adds it to the site it is given.
+  // Whoever builds without looks (skin.js) takes the steps one at a time
+  afterwards(steps) { (this.later ||= []).push((site) => { const work = steps(site); if (site.bare) return work; while (!work.next().done); }); }
+
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
     const p = area(poly) < 0 ? [...poly].reverse() : poly, tri = THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), []), pos = [];
     for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) pos.push(...P(...p[i])); return this.raw(pos, style);
   }
-  raw(pos, style, target = this.kit) { if (!style) return this; const g = weld(pos); g.userData.panel = true; target.add(g, style); return this; }
+  raw(pos, style, target = this.kit) { if (!style) return this; const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
   // one four-sided panel, corners given counter-clockwise as seen from outside
   panel(a, b, c, d, style, target) { return this.raw([...P(...a), ...P(...b), ...P(...c), ...P(...a), ...P(...c), ...P(...d)], style, target); }
 
@@ -320,8 +329,9 @@ export class Site {
     geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(dwindle(m, list))); return this;
   }
 
-  // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds
-  simpler(geo, [x, y], far = 350) { const m = this.extra.at(-1), near = m.geometry, plain = slim(geo); plain.setAttribute('tone', near.attributes.tone); this.moving.push((dt, w) => { m.geometry = Math.hypot(w.x - x, w.y - y) < far ? near : plain; }); return this; }
+  // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds.
+  // A slightly smaller one of the same kind throws the shadow at any distance, for every copy is drawn again for each of the sun's two shadow maps
+  simpler(geo, [x, y], far = 350) { const near = this.extra.at(-1), show = plainer(near, slim(geo.clone()), slim(geo.scale(.94, .94, .94))); this.moving.push((dt, w) => show(Math.hypot(w.x - x, w.y - y) >= far)); return this; }
 
   // one separate object that a model wants to move by itself; add what moves it to `moving`, called every frame
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
@@ -340,7 +350,7 @@ export class Site {
     if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
     if (this.flying.length) this.extra.push(this.hoist());
     if (this.wild.length) this.extra.push(this.grow());
-    const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
+    const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); for (const o of g.children) if (o.isMesh && o.frustumCulled && (!o.isInstancedMesh || o.boundingBox) && !o.geometry.isInstancedBufferGeometry) hide(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn

@@ -6,7 +6,7 @@
 // Brick has an age too: 1 warehouses, some with a steel canopy over the loading dock on the street side, 2 apartment blocks until 1930.
 // Walk-ups are stucco with an age: 1 from 1931 to 1959, 2 until 1979 with solid balconies, 3 after that with white ones.
 import { EXT, load } from './format.js';
-import { BAY, STYLE } from './styles.js';
+import { BAY, STYLE, TRIM } from './styles.js';
 
 let homes = null;
 // the records for the city that a tile belongs to, or null where a city has none
@@ -21,7 +21,7 @@ export class Homes {
     for (let p = 0; p < d.pb.length; p++) {
       const b = d.pb[p]; if (!seen.has(b)) {
         seen.add(b); const i = this.at.get(key(d.xy[o] + Math.round(x * 50), d.xy[o + 1] + Math.round(y * 50), d.bz[b * 4 + 3]));
-        if (i !== undefined) { const s = this.d.style[i]; Object.assign(B[b], { style: s, plain: !this.d.year[i], fh: this.d.fh[i], rgb: [...this.d.rgb.subarray(i * 3, i * 3 + 3)], flags: B[b].flags & 7 | (s === STYLE.slab ? this.d.front : this.d.era)[i] << 6, mural: local(this.d.meta.murals?.[i]), dock: local(this.d.meta.docks?.[i]) }); }
+        if (i !== undefined) { const s = this.d.style[i]; Object.assign(B[b], { style: s, plain: !this.d.year[i], fh: this.d.fh[i], trim: this.d.trim?.[i] ?? 0, rgb: [...this.d.rgb.subarray(i * 3, i * 3 + 3)], flags: B[b].flags & 7 | (s === STYLE.slab ? this.d.front : this.d.era)[i] << 6, mural: local(this.d.meta.murals?.[i]), dock: local(this.d.meta.docks?.[i]) }); }
       }
       for (let r = 0; r < d.pr[p]; r++) o += d.rn[q++] * 2;
     }
@@ -30,12 +30,13 @@ export class Homes {
 
 // Balcony patterns by number. The same rule is porch() in core/materials.js, which darkens the wall behind them.
 export const BAYS = [() => false, (c, n) => c === 0 || c === n - 1, (c, n) => Math.abs(c * 2 - n + 1) < 1.5, (c) => c % 3 === 1, (c) => c === 0, (c, n) => c === n - 1, (c) => c % 4 === 1 || c % 4 === 2, () => true, (c, n) => c > 0 && c < n - 1 && !(n > 6 && c === n >> 1)];
-export const BOX = 9, END = 10, MURAL = 11;             // walls without balconies: the machine room on the roof, a bare end, and a painted strip
+export const BOX = 9, END = 10, MURAL = 11, HUES = 12;             // walls without balconies: the machine room on the roof, a bare end, and a painted strip
 export const bays = (style, L) => Math.max(1, Math.floor(Math.round(L * 100) / 100 / BAY[style] + .5));      // in whole centimetres, as the walls are drawn
 
 const roll = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-// the pattern for wall i of ring r, or 0. A slab that is no home (`plain`) has none. Beside an inner corner a balcony would run into the next wall.
-export function porches(st, r, i, L, high) {
+// the pattern for wall i of ring r, or 0; for a concrete tower also the number of its second colour, times HUES. A slab that is no home (`plain`) has none. Beside an inner corner a balcony would run into the next wall.
+export function porches(st, r, i, L, high) { return pattern(st, r, i, L, high) + (st.style === STYLE.slab ? (st.trim ?? 0) * HUES : 0); }
+function pattern(st, r, i, L, high) {
   const walkup = st.style === STYLE.stucco && st.flags >> 6; if ((st.style !== STYLE.condo && st.style !== STYLE.slab && !walkup) || (st.plain && st.style === STYLE.slab) || high < (walkup ? 5.5 : 7) || L < 2.6) return 0;
   const n = r.length, p = (k) => r[(i + k + n) % n], bend = (a, b, c) => (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -.4, k = bays(st.style, L), t = roll(st.id, i), side = t * 97 % 1 < .5 ? 4 : 5;
   if (st.style === STYLE.slab) {                        // opposite walls of a tower are alike
@@ -60,11 +61,11 @@ export function canopies(st, a, b, L, z0, put) {
   const n = Math.max(1, Math.round(L / 9)), w = L / n; for (let i = 0; i < n; i++) put((i + .5) * w, st.front + 4.3, w - (n > 1 ? .02 : .3));
 }
 // what a balcony looks like: solid or glass, and its colour
-const PALE = [226, 223, 216], WHITE = [236, 235, 230], PANEL = [[111, 84, 62], [226, 223, 216], [126, 137, 128], [142, 118, 92], [84, 88, 90]];
-export const rail = (st) => { const e = st.flags >> 6; return st.style === STYLE.stucco ? [1, ...(e === 2 ? PANEL[st.seed % 5] : WHITE)] : st.style === STYLE.slab ? [1, ...(e === 2 ? PALE : st.rgb)] : [0, ...st.rgb]; };
+const PALE = [226, 223, 216], WHITE = [236, 235, 230], PANEL = [[111, 84, 62], [226, 223, 216], [126, 137, 128], [142, 118, 92], [84, 88, 90]], HUE = TRIM.map((h) => h && [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+export const rail = (st) => { const e = st.flags >> 6; return st.style === STYLE.stucco ? [1, ...(e === 2 ? PANEL[st.seed % 5] : WHITE)] : st.style === STYLE.slab ? [1, ...(HUE[st.trim] || (e === 2 ? PALE : st.rgb))] : [0, ...st.rgb]; };
 // calls put(middle along the wall, height, width) for every balcony; bays side by side share one
 export function runs(code, st, L, z0, z1, put) {
-  if (!BAYS[code]) return; const n = bays(st.style, L), w = L / n, on = BAYS[code], fh = st.fh / 25, first = Math.max(st.flags & 1 ? 4.2 : 3.4, fh), top = z1 - st.front, list = [];
+  code %= HUES; if (!BAYS[code]) return; const n = bays(st.style, L), w = L / n, on = BAYS[code], fh = st.fh / 25, first = Math.max(st.flags & 1 ? 4.2 : 3.4, fh), top = z1 - st.front, list = [];
   for (let c = 0; c < n; c++) if (on(c, n)) { const a = c; while (c + 1 < n && on(c + 1, n)) c++; list.push([(a + c + 1) / 2 * w, (c + 1 - a) * w - .12]); }
   for (let z = Math.max(first, st.style === STYLE.stucco && !(st.flags & 1) ? 0 : 4.4); z + fh <= top + .25; z += fh) { const f = first + Math.ceil((z - first) / fh - 1e-6) * fh; z = f; if (f + fh > top + .25) break; if (st.front + f < z0 + .4) continue; for (const [t, wide] of list) put(t, st.front + f, wide); }
 }

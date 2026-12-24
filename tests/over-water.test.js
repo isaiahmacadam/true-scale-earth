@@ -8,13 +8,13 @@ import { around, man } from './world.js'; import { Rider } from '../src/play/rid
 
 const file = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url))), net = new Network(parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
 const bridges = [
-  ['the Canoe Bridge', [[950, -1393], [1008, -1394.3]]],
+  ['the Canoe Bridge', [[950, -1393], [1008, -1394.3]], ['canoe-bridge', 'canoe-bridge-landing']],
   ['the seawall bridge of False Creek North on foot', [[2, -1511], [-.3, -1513.2], [-7.1, -1519.9], [-15.6, -1523.7], [-34.6, -1523.6], [-43.7, -1521.9], [-50.7, -1515.5], [-53, -1513.3], [-55, -1511.4]]],
   ['the same bridge by bike', [[-3, -1505.9], [-4.9, -1508.4], [-11.4, -1515.5], [-20.3, -1517.9], [-39.4, -1517.7], [-46.7, -1511.7], [-48.9, -1509.4], [-51, -1507.2]]]];
 
 test('a footbridge over the water reaches the land at both ends', async () => {
-  for (const [name, line] of bridges) {
-    const { T, sky } = await around({ x: line[0][0], y: line[0][1] }, [], 70); let was = null, over = 0;
+  for (const [name, line, models = []] of bridges) {
+    const { T, sky } = await around({ x: line[0][0], y: line[0][1] }, models, 70); let was = null, over = 0;
     for (let k = 1; k < line.length; k++) {
       const [x0, y0] = line[k - 1], [x1, y1] = line[k], n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 2);
       for (let i = 0; i < n; i++) {
@@ -28,8 +28,8 @@ test('a footbridge over the water reaches the land at both ends', async () => {
 });
 
 test('nothing stands across the ends of a footbridge', async () => {
-  for (const [name, line] of bridges) for (const way of [line, [...line].reverse()]) {
-    const { T, city } = await around({ x: way[0][0], y: way[0][1] }, [], 70), S = man.tile; city.parked = 0;
+  for (const [name, line, models = []] of bridges) for (const way of [line, [...line].reverse()]) {
+    const { T, city } = await around({ x: way[0][0], y: way[0][1] }, models, 70), S = man.tile; city.parked = 0;
     city.near = (x, y, r) => [...city.tiles.values()].filter((t) => x > t.x - r && x < t.x + S + r && y > t.y - r && y < t.y + S + r);
     const r = new Rider(city, T); r.walk = true; r.place(way[0][0], way[0][1], way[1]); let i = 1, t = 0, stuck = 0; const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
     while (i < way.length && t < 90) {

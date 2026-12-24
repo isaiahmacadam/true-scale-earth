@@ -6,6 +6,7 @@
 // hoods behind it, 4.3 m high (Park Board lighting plan 2001; photos of 2006, 2012). It is a real memorial: nothing may be stood on.
 // Estimated: the exact places of lamps, seat walls and rails. Shop names are invented. 3D made with: Claude Opus 5.6
 import { rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
 import { Front } from '../../../src/world/front.js';
 import { later } from '../../../src/world/later.js';
 import { FINISH } from '../../../src/world/site.js';

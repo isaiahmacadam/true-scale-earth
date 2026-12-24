@@ -3,9 +3,10 @@
 // doors in a quarter of a circle, brick halls behind it, the glass pavilion of Engine 374, the old turntable with a white sail on red masts.
 // Measured in the 2016 federal laser scan: the circle (radius 24.7 m), front 14.2 m, brick hall 16.35 m, long hall with its ridge at 16.8 m, gym
 // 16.9 m, pavilion 13.8 m, vents, the turntable (bridge at 6.0, pit at 4.2, wooden decks at 5.5 m), corners and ridge of the sail.
-// From photos, only looked at (Flickr 5899491927, 9735222877, 47242566862, 309782906, 7245968074, 3648626080, 3631394717, 52177986948, 1940363437,
-// 52177987248, 52176956977, 13959242774, 45134649292, 6998286941, 9545242954, 50631695737, 1045035804): doors, timbers, colours, lamps, letters.
-// Estimated: sizes of doors and windows to about 10 cm, windows of the gym, timbers of the pavilion, paving outside the photos, the
+// Photos on Wikimedia Commons, looked at 2026-12-24: "YaletownRoundhouseExterior.JPG", James Kruk, 2012 (front, sail, red blocks), "Vancouver Roundhouse
+// Community Arts and Recreation Centre.jpg", Bryson430 (doors, timbers, paving), "Roundhouse Community Arts & Recreation Centre (48888614848).jpg"
+// and "(48888615008).jpg", GoToVan, 2019, and "... 2026.JPG", Canmenwalker (halls, entrance, lamps, letters).
+// Guessed: gold letters in the pit, sizes of doors and windows to about 10 cm, windows of the gym, timbers of the pavilion, paving outside the photos, the
 // arcade in the south and its shops (invented names). 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, len, near, pick, rnd } from '../../../src/world/front.js';

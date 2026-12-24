@@ -18,7 +18,8 @@ function roof(s, a, b, look) {
     const q = [f(k * h, -l * k, e), f(k * h, l * k, e), f(0, l * k, g), f(0, -l * k, g)]; s.panel(...q, look.top); s.panel(...[...q].reverse().map(([x, y, z]) => [x, y, z - .07]), look.under);
     for (const t of [1, -1]) { const lo = t * k > 0 ? [f(0, t * l, g - EDGE), f(k * h, t * l, e - EDGE), f(k * h, t * l, e), f(0, t * l, g)] : [f(k * h, t * l, e - EDGE), f(0, t * l, g - EDGE), f(0, t * l, g), f(k * h, t * l, e)]; s.panel(...(t > 0 ? [...lo].reverse() : [...lo].reverse()), look.edge); s.panel(...lo, look.edge); }
   }
-  if (w <= HALL) return;
+  const at = [[-h, -l, e], [h, -l, e], [h, l, e], [-h, l, e], [0, -l, g], [0, l, g]].map((q) => f(...q)), tri = [[1, 2, 5], [1, 5, 4], [3, 0, 4], [3, 4, 5]].flat().flatMap((i) => at[i]); s.roofs.push(g, 1, 4, ...at.slice(0, 4).flatMap((q) => q.slice(0, 2)), 4, ...tri);      // to land on
+  if (w <= HALL) return; for (let i = 0; i < 4; i++) { const [p, q] = [at[i], at[(i + 1) % 4]]; s.walls.push(p[0], p[1], q[0], q[1], e); }
   for (const k of [1, -1]) {                             // a hall: ribbed walls down to its dock, and in the end towards the water a wide door
     s.panel(f(k * h, -l * k, .3), f(k * h, l * k, .3), f(k * h, l * k, e), f(k * h, -l * k, e), look.wall);
     s.panel(f(h * k, l * k, .3), f(-h * k, l * k, .3), f(-h * k, l * k, e), f(h * k, l * k, e), look.wall); s.raw([[h * k, e], [-h * k, e], [0, g]].flatMap(([u, z]) => { const [x, y, q] = f(u, l * k, z); return [x, q, -y]; }), look.wall);

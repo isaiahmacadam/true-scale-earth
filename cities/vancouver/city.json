@@ -34,7 +34,7 @@
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
   "lidar_tiles": "lidar_tiles.txt",
   "sea_level": 0.0,
-  "route": [[489, 260], [487, 193], [-301, 179], [-1203, 764], [1524, 70], [1996, -987], [-1154, -1612], [-439, -1456]],
+  "route": [[489, 260], [487, 193], [-301, 179], [-1203, 764], [1524, 70], [1996, -987], [-1154, -1612], [-439, -1456], [1100, -250], [1500, -400]],
   "tallest": {
     "metres": 200.9,
     "name": "Living Shangri-La",

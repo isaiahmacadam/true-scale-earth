@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Apartment towers, walk-ups and warehouses: every record finds its building, and balconies hang where the wall shows them and nowhere else.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { BAYS, Homes, bays, canopies, porches, rail, runs } from '../src/city/homes.js'; import { STYLE } from '../src/city/styles.js';
+import { parse } from '../src/city/format.js'; import { BAYS, Homes, bays, canopies, porches, rail, runs } from '../src/city/homes.js'; import { STYLE, TRIM } from '../src/city/styles.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
@@ -29,4 +29,14 @@ test('a canopy hangs over the loading dock and on no other wall', () => {
 test('even a black glass front lets the light out at night', () => {      // a recorded colour of pure black once left five office blocks without one lit window
   const [, least] = readFileSync(new URL('../src/core/materials.js', import.meta.url), 'utf8').match(/emi = inside \* mix\(gt, vec3\(max\(dot\(gt, vec3\([^)]*\)\), ([.\d]+)\)\), night \* [.\d]+\)/);
   assert.ok(+least >= .3, least);
+});
+test('a second colour for the panels between the windows keeps the balconies as they are', () => {
+  const styles = readFileSync(new URL('../pipeline/styles.py', import.meta.url), 'utf8'), names = styles.match(/^TRIM = \[([^\]]*)\]/m)[1].split(','), shader = readFileSync(new URL('../src/core/materials.js', import.meta.url), 'utf8');
+  assert.equal(names.length, TRIM.length, 'pipeline/styles.py and src/city/styles.js name the same colours'); assert.equal(+shader.match(/const vec3 HUE\[(\d+)\]/)[1], TRIM.length); assert.ok(12 * TRIM.length <= 128, 'pattern and colour share one byte');
+  const ring = [[0, 0], [30, 0], [30, 20], [0, 20]], st = { style: STYLE.slab, flags: 1, fh: 70, front: 10, id: 3, seed: 3 }, hung = (code) => { const o = []; runs(code, st, 30, 10, 70, (...a) => o.push(a)); return o; };
+  for (let i = 0; i < 4; i++) { const plain = porches(st, ring, i, i % 2 ? 20 : 30, 60), painted = porches({ ...st, trim: 5 }, ring, i, i % 2 ? 20 : 30, 60); assert.equal(painted, plain + 60); assert.deepEqual(hung(painted), hung(plain)); }
+});
+test('shops, offices and workshops have an age that the wall shader knows, and floors a person fits in', () => {      // age 0 is the plain look, for a building that somebody described without its year
+  const d = raw('homes.bin'), rule = readFileSync(new URL('../src/core/materials.js', import.meta.url), 'utf8'), trade = [STYLE.ribbon, STYLE.shed]; for (const s of trade) assert.match(rule, new RegExp(`st == ${s}\\) \\{[^]{0,260}if \\(era > 0\\.\\)`));
+  for (let i = 0; i < d.style.length; i++) if (trade.includes(d.style[i])) { assert.ok(d.era[i] <= 3, `age ${d.era[i]}`); assert.ok(d.fh[i] >= 60, `storey of ${d.fh[i] / 25} m`); if (d.era[i]) assert.ok(d.year[i] > 1885, `year ${d.year[i]}`); }
 });

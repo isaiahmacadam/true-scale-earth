@@ -55,11 +55,10 @@ export function wayOut({ t, city, sky }, { x, y, a }, ahead = false) {
 // The places: named ones first if they are still good, then on every dock whatever is furthest from a boat, until nobody has far to go
 export function spread(docks, r, old = []) {
   const good = (pick, l, ahead) => { const k = ahead ? 'ahead' : 'out'; l = [...l]; for (;;) { const s = pick(l); if (!s || (s[k] ??= wayOut(r, s, ahead) >= 25)) return s; l.splice(l.indexOf(s), 1); } }, best = (pick, l) => good(pick, l, true) || good(pick, l);
-  // a named place belongs to one dock, the one with the nearest spot, also where two docks lie close together
-  const nearest = ([x, y]) => docks.reduce((a, d) => { const m = (d.spots || []).reduce((m, s) => min(m, hypot(s.x - x, s.y - y)), 90); return m < a[1] ? [d, m] : a; }, [null, 90])[0], named = old.filter((b) => b[3]).map((b) => [b, nearest(b)]);
-  const picked = [], far = (p, l) => l.reduce((m, q) => min(m, hypot(p.x - q.x, p.y - q.y)), Infinity); for (const dock of docks) {
-    dock.boats = []; const { spots, boats } = dock, add = (s, more) => { boats.push(s); picked.push({ ...s, ...more }); }; if (!spots.length) continue;
-    for (const [[x, y, , name, marked], home] of named) if (home === dock) { const s = best((l) => l.reduce((a, b) => (!a || hypot(b.x - x, b.y - y) < hypot(a.x - x, a.y - y) ? b : a), null), spots.filter((s) => hypot(s.x - x, s.y - y) < 90)); if (s) add(s, { name, marked }); }
+  const picked = [], gap = (p, q) => hypot(p.x - q.x, p.y - q.y), far = (p, l) => l.reduce((m, q) => min(m, gap(p, q)), Infinity), put = (dock, s, more) => { dock.boats.push(s); picked.push({ ...s, ...more }); }; for (const d of docks) d.boats = [];
+  for (const [x, y, , name, marked] of old) if (name) for (const [, dock] of docks.map((d) => [far({ x, y }, d.spots), d]).filter(([d]) => d < 90).sort((a, b) => a[0] - b[0])) { const s = best((l) => l.reduce((a, b) => (!a || gap(b, { x, y }) < gap(a, { x, y }) ? b : a), null), dock.spots.filter((s) => gap(s, { x, y }) < 90)); if (s) { put(dock, s, { name, marked }); break; } }      // once, on the dock closest to where it was
+  for (const dock of docks) {
+    const { spots, boats } = dock, add = (s) => put(dock, s); if (!spots.length) continue;
     const cost = (s) => max(s.walk, near + PAST) + (s.free < 3 ? 20 : 0), near = min(...dock.far.values()), first = () => { const l = spots.filter((s) => far(s, picked) > 25); const pick = (l) => l.reduce((a, b) => (!a || cost(b) < cost(a) ? b : a), null), all = l.length ? l : spots, f = good(pick, all); return f && (good(pick, all.filter((s) => cost(s) < cost(f) + 40), true) || f); }; const f = first(); if (!f) continue; if (!boats.some((b) => cost(b) < cost(f) + 15)) add(f);
     for (const ahead of [true, false]) for (;;) { const s = good((l) => { let b = null, m = EACH; for (const s of l) { const d = far(s, boats); if (d > m && far(s, picked) > 25) { m = d; b = s; } } return b; }, spots, ahead); if (!s) break; add(s); }
   } return picked;

@@ -76,7 +76,7 @@ for (const city of cities) {
     if (s.url && !/^https:\/\//.test(s.url)) missing.push(`source ${i + 1} needs an https link`);
   });
   if (conf.open_data && !sources.some((s) => s.url?.startsWith(conf.open_data.portal))) missing.push(`${conf.open_data.portal} is used but not listed`);
-  const own = existsSync(`${dir}/models`) ? readdirSync(`${dir}/models`, { recursive: true }).filter((m) => m.endsWith('.js')) : [];      // also the parts of large models in models/parts/
+  const own = existsSync(`${dir}/models`) ? readdirSync(`${dir}/models`, { recursive: true }).filter((m) => /\.(js|json)$/.test(m)) : [];
   for (const m of own) if (!/\b(source|scan|lidar|openstreetmap|own design)\b/i.test(readFileSync(`${dir}/models/${m}`, 'utf8').slice(0, 900))) missing.push(`models/${m} doesn't say where its facts come from`);
   report(!missing.length, missing.length ? `${city} sources: ${missing.join('; ')}` : `${city}: ${sources.length} sources and ${own.length} models say where they come from`);
 
@@ -116,7 +116,7 @@ for (const city of cities) {
   atMost(`${city} total size`, size(data) / MB, LIMIT.cityMB, ' MB');
   atMost(`${city} largest tile`, tiles[0] / 1e3, LIMIT.tileKB, ' KB');
   // a tile comes with its shops. The nine heaviest pairs count, everything but the tiles further away, and what main.js asks for only after the landmarks have loaded or once the ride has begun
-  atMost(`${city} download before you can ride, at most`, (size(data) - ['sky.bin', 'network.bin', 'gardens.bin', 'beaches.bin', 'porches.bin', 'across.bin', 'seawall.bin', 'mountains.bin', 'races.json', 'wires.json', 'parks.json'].reduce((n, f) => n + (existsSync(`${data}/${f}`) ? size(`${data}/${f}`) : 0), 0) - pairs.reduce((a, b) => a + b, 0) + pairs.slice(0, 9).reduce((a, b) => a + b, 0)) / MB, LIMIT.startMB, ' MB');
+  atMost(`${city} download before you can ride, at most`, (size(data) - ['sky.bin', 'network.bin', 'gardens.bin', 'beaches.bin', 'porches.bin', 'across.bin', 'seawall.bin', 'mountains.bin', 'races.json', 'wires.json', 'parks.json', 'yards.bin'].reduce((n, f) => n + (existsSync(`${data}/${f}`) ? size(`${data}/${f}`) : 0), 0) - pairs.reduce((a, b) => a + b, 0) + pairs.slice(0, 9).reduce((a, b) => a + b, 0)) / MB, LIMIT.startMB, ' MB');
 
   // every landmark: how heavy it is
   const heavy = await checkLandmarks(city), over = heavy.filter((l) => ['triangles', 'calls', 'KB', 'colours'].some((k) => l[k] > LIMIT.landmark[k])), most = (k) => Math.max(...heavy.map((l) => l[k]));

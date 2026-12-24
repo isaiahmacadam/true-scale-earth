@@ -3,8 +3,8 @@
 // two Ionic columns on Hastings Street and six on Granville, scroll brackets between the windows under a wide copper cornice, a dark iron
 // canopy, and the street clock of 1906 in front. A jeweller's shop since 1994; here it carries no name. One of the buildings in old-banks.js.
 // Measured in the 2016 federal laser scan: the ledge over the street storey, cornice, parapet, roof and the canopy. Outline: OpenStreetMap.
-// Worked out from two openly licensed photos (2006 and 2011, listed in docs/OLD-BUILDINGS.md) set against the scan: every height between
-// ledge and cornice, columns, piers, windows, doors and the clock. From postcards of 1908 to 1910: fourteen openings under the cornice on Granville.
+// Compared with photos on Wikimedia Commons (2006, 2011 and 2015, listed in docs/OLD-BUILDINGS.md) and set against the scan: every height between
+// ledge and cornice, columns, piers, windows, doors, the clock and the row of openings under the cornice on Granville.
 // Estimated: the wall towards the lane, the boxes on the roof, the inside behind the shop windows, and which lights are on at night.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

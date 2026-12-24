@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { U } from '../src/core/shared.js';
 import { Litter, AROUND, STEP } from '../src/world/litter.js';
 
-const cover = (l, x, y) => { const N = Math.sqrt(l.map.image.data.length / 8), c = AROUND * 2 / N, i = Math.floor((x - l.x + AROUND) / c), j = Math.floor((y - l.y + AROUND) / c); return l.map.image.data[(j * N + i) * 4 + 3] / 255; };
+const cover = (l, x, y) => { const N = l.map.image.width, c = AROUND * 2 / N, i = Math.floor((x - l.x + AROUND) / c), j = Math.floor((y - l.y + AROUND) / c); return l.map.image.data[(j * N + i) * 4 + 3] / 255; };
 const under = (day, r = 5) => { const l = new Litter(); l.on(day); l.begin(100, -50); l.tree(130, -20, r, 2, .5); l.end(); return l; };
 
 test('in early November the leaves lie under their own tree and not out in the open', () => { const l = under(307); assert.ok(cover(l, 130, -20) > .3); assert.ok(cover(l, 130, -20) > cover(l, 136, -20)); assert.equal(cover(l, 100, -50), 0); });

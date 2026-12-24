@@ -21,7 +21,7 @@ ways_ = None
 
 def ways():
     global ways_
-    if ways_ is None: ways_ = shore.ways(layer("segment")) if shore.SPEC else (shapely.LineString(), shapely.LineString())
+    if ways_ is None: ways_ = shore.ways(layer("segment")) if shore.SPEC.get("bike") else (shapely.LineString(), shapely.LineString())
     return ways_
 
 
@@ -49,7 +49,7 @@ def level_of(c, read, off=np.arange(-4, 4.01, .5)):
 def profile(dtm=None, sea=None, roads=None):
     """[(kind, points, heights, how much it counts, side of the water)] with a point every STEP metres. kind 0 rides, 1 walks.
     It counts for nothing where a street crosses: there the street decides."""
-    if not shore.SPEC: return []
+    if not shore.SPEC.get("bike"): return []
     dtm = np.load(CACHE / "dtm.npy", mmap_mode="r") if dtm is None else dtm; bike, walk = ways(); out, tree, top = [], None, None
     for kind, g in enumerate((bike, walk)):
         for l in shore.parts(g):
@@ -176,8 +176,9 @@ def cliffs(sea):
     plain grid is enough. Towards its rim it goes over into that grid, so that nothing breaks off."""
     from common import H, W, drawn
     out = np.zeros((H // 2 + 1, W // 2 + 1), np.uint16)
-    if not shore.SPEC: np.save(CACHE / "crag.npy", out); return
-    both = shapely.union_all(ways()); x0, y0 = X0 - OX, Y0 - OY; b = both.bounds; i0, j0, i1, j1 = max(int(b[0] - x0 - 60), 0), max(int(b[1] - y0 - 60), 0), min(int(b[2] - x0 + 60), W // 2), min(int(b[3] - y0 + 60), H // 2); win = (slice(j0, j1 + 1), slice(i0, i1 + 1))
+    both = shapely.union_all(ways()) if shore.SPEC.get("bike") else shapely.Point()
+    if both.is_empty: np.save(CACHE / "crag.npy", out); return
+    x0, y0 = X0 - OX, Y0 - OY; b = both.bounds; i0, j0, i1, j1 = max(int(b[0] - x0 - 60), 0), max(int(b[1] - y0 - 60), 0), min(int(b[2] - x0 + 60), W // 2), min(int(b[3] - y0 + 60), H // 2); win = (slice(j0, j1 + 1), slice(i0, i1 + 1))
     dtm = np.load(CACHE / "dtm.npy", mmap_mode="r"); g = drawn(0, 1)[win]; wet = np.pad(sea, ((0, 1), (0, 1)), "edge")[win]
     z = np.asarray(dtm[max(2 * j0 - 1, 0):2 * j1 + 1, max(2 * i0 - 1, 0):2 * i1 + 1]).astype(np.float32); z = np.pad(z, ((2 * j1 + 2 - 2 * j0 - z.shape[0], 0), (2 * i1 + 2 - 2 * i0 - z.shape[1], 0)), "edge"); z = z.reshape(z.shape[0] // 2, 2, z.shape[1] // 2, 2).mean(axis=(1, 3))      # the four heights around a whole metre
     z = ndi.median_filter(z, 3); z = z * .7 + ndi.gaussian_filter(z, .8) * .3

@@ -154,6 +154,12 @@ def around(r, good, front, tallest):
     return out
 
 
+def taller(parts, top):
+    """Is a part so much higher than the scan that it must be newer? Storeys counted at the height of a home are wrong by up to a quarter in old towers,
+    so metres alone are not enough: 14 towers of 1965 to 2012 once stood 10 to 22 m too tall. Real newcomers reach at most two thirds in the scan."""
+    return any(q[3] > top + 9 and top < q[3] * .72 for q in parts)
+
+
 def build(r):
     p, tag = r["p"], r["tag"]
     if r["now"] == "gone": return dict(gone=True)
@@ -167,7 +173,7 @@ def build(r):
     gx, gy = np.meshgrid(rx0 + (np.arange(nx) + .5) * .5, ry0 + (np.arange(ny) + .5) * .5)
     ca, sa = math.cos(ang), math.sin(ang)
     wx = o.x + (gx - o.x) * ca - (gy - o.y) * sa; wy = o.y + (gx - o.x) * sa + (gy - o.y) * ca
-    ij = ((wy + OY - Y0) / RES).astype(int), ((wx + OX - X0) / RES).astype(int)
+    ij = np.clip(((wy + OY - Y0) / RES).astype(int), 0, H - 1), np.clip(((wx + OX - X0) / RES).astype(int), 0, W - 1)
     z = dsm[ij]
     ring = np.asarray(p.exterior.segmentize(3).coords)[:, :2]
     ri = np.clip((ring[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((ring[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)
@@ -183,6 +189,8 @@ def build(r):
     # over a house or a shed the scanner also sees the trees that lean over it: what is too high for such a roof is no roof
     if tag in LOW and ok.any() and np.percentile(z[ok] - front, 97) > LOW[tag]:
         roof = ok & (z - front < LOW[tag] * .85); ok = roof if roof.sum() > .35 * ok.sum() else np.zeros_like(ok); z = np.where(ok, z, np.nan)
+    # below a bridge the scanner sees the road: what is higher than somebody who looked says is no roof
+    if r["lid"]: ok = ok & (z - front < r["lid"]); z = np.where(ok, z, np.nan)
     h = z[ok] - front
     mh = r["mapped"]
     prisms, src = [], "lidar"
@@ -194,7 +202,7 @@ def build(r):
     if stale and r["found"]: return dict(bare=True)
     least = r["least"]                              # storeys counted at the height of a home: only what is higher than that is surely newer than the scan
     if least and least > 12 and top < least * .72 and least - top > 7: stale = True
-    if any(q[3] > top + 9 for q in r["parts"]): stale = True
+    if taller(r["parts"], top): stale = True
     know = r["height"] or (permits.tall(*r["now"]) if r["now"] else 0)      # the height of a building that is younger than the scan
     if know: stale = True
     back = lambda g: affinity.rotate(g, ang, origin=o, use_radians=True)
@@ -219,10 +227,12 @@ def build(r):
         return dict(prisms=prisms, src=src, base=base, front=front, top=max(q[2] for q in prisms) - front)
     # houses, garages and other small buildings with a sloped roof
     if p.area < 420 and top < 15 and p.area > (18 if r["home"] else 35):
-        gz, gxg = np.gradient(ndi.gaussian_filter(np.where(ok, z, np.nanmedian(z[ok])), 1.0), .5)
-        sl = np.hypot(gz, gxg)[ndi.binary_erosion(ok, iterations=2)]; sloped = len(sl) > 40 and np.median(sl) > .25; size = rx1 - rx0 - 2, ry1 - ry0 - 2
+        soft = ndi.gaussian_filter(np.where(ok, z, np.nanmedian(z[ok])), 1.0); gz, gxg = np.gradient(soft, .5)
+        sl = np.hypot(gz, gxg)[ndi.binary_erosion(ok, iterations=2)]; steep = float(np.median(sl)) if len(sl) > 40 else 0; sloped = steep > .25; size = rx1 - rx0 - 2, ry1 - ry0 - 2
         if r["home"] or sloped:
-            q = houses.roof(gx[ok] - rx0 - 1, gy[ok] - ry0 - 1, h, size, "house" if r["home"] in (None, "park") else r["home"], r["year"], r["shape"], sloped)
+            # boards are even, a tree is rough: measured on 320 roofs whose shape the open map names, 1 of 42 flat ones passes for a steep one
+            even = .28 < steep < .95 and float(np.median(np.abs(ndi.laplace(soft))[ndi.binary_erosion(ok, iterations=2)])) < .14
+            q = houses.roof(gx[ok] - rx0 - 1, gy[ok] - ry0 - 1, h, size, "house" if r["home"] in (None, "park") else r["home"], r["year"], r["shape"], sloped, steep if even else 0)
             if q and q[2]:
                 return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + {"x": 0, "y": math.pi / 2, "hip": houses.HIP}[q[2]], q[1]])
             if q and r["home"] and p.area < 330 and (r["home"] in ("garage", "shed") or h[np.abs(h - q[0]) < 1.3].size > .6 * h.size): return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0])
@@ -256,7 +266,28 @@ def build(r):
         acc = sum(q.area for q in cl)
     for q in region: prisms.append([q, zlo, front + prev])
     prisms = [q for q in prisms if q[2] - q[1] > .6]
+    if tag not in LOW and prisms:
+        whole = shapely.union_all([q[0] for q in prisms])
+        prisms += rooms(prisms, zz, inside, wx, wy, front, lambda m: [simple(u, .3) for q in trace(m, rx0, ry0, .5) for u in shapely.get_parts(back(q).intersection(whole)) if u.geom_type == "Polygon" and u.area > 7])
     return dict(prisms=prisms, src=src, base=base, front=front, top=prev)
+
+
+def rooms(prisms, zz, inside, wx, wy, front, make):
+    """What stands on a flat roof: the room of the elevator, stairs, plant behind a screen. The steps of levels() are for storeys and lose it when it is
+    small or stands on a lower part, and then a skyline of towers looks cut off. Only what is level counts: a tree that leans over a roof never is. -> prisms"""
+    roof = np.full(zz.shape, -1.)
+    for g, _, hi in prisms: roof = np.where(shapely.contains_xy(g, wx, wy), np.maximum(roof, hi - front), roof)
+    up = ndi.median_filter(np.where(np.isfinite(zz), zz, -99), 3); over = ndi.binary_opening(inside & (roof > 8) & (up > roof + 1.8) & (up < roof + 9), iterations=2)
+    out, (L, n) = [], ndi.label(over)
+    for k in sorted(range(1, n + 1), key=lambda k: -(L == k).sum())[:8]:
+        rest = L == k
+        for _ in range(3):                           # a high room often has a lower one beside it
+            if rest.sum() < 36: break                # 36 cells = 9 m2
+            v = np.sort(up[rest]); i = int(np.argmax(np.searchsorted(v, v + .6, "right") - np.arange(len(v)))); hi = float(np.median(v[(v >= v[i]) & (v <= v[i] + .6)])); one = rest & (np.abs(up - hi) < .9); rest = ndi.binary_opening(rest & ~one)
+            flat = ndi.binary_opening(one); on = float(np.median(roof[one]))
+            if flat.sum() < 36 or (np.abs(up[flat] - hi) < .45).mean() < .7 or hi < on + 1.8: continue
+            for g in make(ndi.binary_closing(flat, iterations=2) & inside & (np.abs(roof - on) < 1)): out.append([g, front + on, front + hi])
+    return out
 
 
 def slivers(B):
@@ -300,9 +331,10 @@ if __name__ == "__main__":
         if j["p"].area < 600 and j["tag"] in PLAIN and len(greens.query(j["p"].centroid, "within")): j.update(home="park", year=0)
     drawn = (ROOT / "cities" / CITY / "landmarks.json").read_text()      # what somebody has built by hand stays until that model is taken out
     facts = json.loads(HEIGHTS.read_text()) if HEIGHTS.exists() else {}; known = {q["id"]: q["height"] for q in facts.get("list", [])}; torn = {q["id"] for q in facts.get("gone", []) if q["id"] not in drawn}
+    lids = {q["id"]: q["lid"] for q in facts.get("below_a_bridge", [])}
     with Pool(4) as pool: seen = pool.map(scanned, [j["p"] for j in jobs], chunksize=200)
     now = permits.of([j["p"] for j in jobs], [dict(osm=m["osm"], seen=m.pop("seen"), floors=m["floors"] or (m["mapped"] or 0) / FH, top=t, peak=h, house=j["home"] == "house") for j, m, (t, h) in zip(jobs, meta, seen)], [q["geometry"] for q in layer("land_use") if q["class"] in ("construction", "brownfield")])
-    for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else "gone" if m["id"] in torn else q; m.pop("osm")
+    for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["lid"] = lids.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else "gone" if m["id"] in torn else q; m.pop("osm")
     for j in jobs:
         if isinstance(j["now"], int): j.update(year=j["now"], now=None)
     # one outline can go round several blocks, like that of a mall under the streets: where another building stands inside it, that ground is taken
@@ -313,11 +345,13 @@ if __name__ == "__main__":
     ring = lambda c: [[round(x, 2), round(y, 2)] for x, y in np.asarray(c.coords)[:-1, :2]]
     for m, q, j, lot in zip(meta, res, jobs, lots):
         if not q or not q.get("prisms"): continue
-        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["free"] = j["p"].difference(j["others"]).area; m["home"], m["year"] = None if j["home"] == "house" and q["top"] > 20 else j["home"], j["year"]
+        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["free"] = j["p"].difference(j["others"]).area; m["home"], m["year"] = None if j["home"] == "house" and (q["top"] > 20 or q["top"] < 2.2 and not j["year"]) else j["home"], j["year"]
         m["c"] = [j["p"].centroid.x, j["p"].centroid.y]
         m["prisms"] = [dict(o=ring(shapely.orient_polygons(g).exterior), i=[ring(h) for h in shapely.orient_polygons(g).interiors], z=[round(float(a), 2), round(float(b), 2)]) for g, a, b in q["prisms"] if g.geom_type == "Polygon"]
         out.append(m); m["lot"], m["street"] = lot
     # a building that covers much less than its outline has lost something: a mall once stood as its tower alone
+    odd = [(round(q["top"] - t), round(q["top"]), m["id"][:8], m["name"]) for m, q, j, (t, _) in zip(meta, res, jobs, seen) if q and q.get("prisms") and q["src"] == "map" and not j["height"] and not j["now"] and t > .72 * q["top"] and q["top"] - t > 9]
+    print("LOOK" if odd else "good:", len(odd), "buildings stand more than 9 m above the scan, though it shows them nearly as high (m too high, height, id, name)", sorted(odd, reverse=True, key=lambda q: q[0])[:20])
     whole = lambda m: shapely.union_all([Polygon(q["o"], q["i"]).buffer(0) for q in m["prisms"]]).area; lost = [(round(m["free"] - a), m["id"][:8], m["name"]) for m in out if (a := whole(m)) < min(.88 * m["free"], m["free"] - 60)]
     if lost: raise SystemExit(f"WRONG {len(lost)} buildings have lost a part of their outline (m2, id, name): {sorted(lost, reverse=True)[:20]}")
     own = [m for m in out if m["home"] == "house" and m["prisms"] and m["area"] < 420]; roads = [((s["names"] or {}).get("primary"), s["geometry"]) for s in layer("segment") if s["class"] in ("residential", "tertiary", "secondary", "primary", "unclassified", "living_street") and s["geometry"].geom_type == "LineString"]

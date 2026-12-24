@@ -12,22 +12,19 @@ import { Ferries } from '../../../src/life/ferries.js';
 import { hitch } from '../../../src/world/hitch.js';
 import { KINDS } from '../../../src/world/little-ferries.js';
 import { trail } from '../../../src/world/wakes.js';
+import docked from './ferry-stops.json' with { type: 'json' };
 
-const stops = {                                            // a place on the edge of the dock, east and north, and the heading with the dock on the left
-  museum: [-1884.3, -654.0, 0], aquatic: [-1156.0, -887.0, 5.24], island: [-1093.1, -1259.0, 3.14], hornby: [-972.3, -1146.8, 3.93], market: [-942.7, -1341.8, 2.23],
-  lam: [-304.9, -1568.1, .79], stamps: [168.3, -1693.0, 2.36], spyglass: [395.9, -1513.6, 5.89], yaletown: [223.1, -1428.3, 2.23], plaza: [812.3, -1157.2, 6.15], village: [1112.2, -1347.4, 3.27],
-};
 const down = [[-775.3, -1442.4], [-646.9, -1553.9], [-517.1, -1608.4], [-455.8, -1617.3], [-361.5, -1618.5]];
 const lines = {                                            // the middle of the water between two stops
   'museum aquatic': [[-1834.3, -645.1], [-1784.2, -617.8], [-1743.4, -599], [-1688.9, -596.7], [-1642.1, -605.4], [-1593.4, -622.9], [-1540, -645.2], [-1205, -862]],
   'aquatic island': [[-1146.8, -951], [-1068.7, -1135.3], [-1069.1, -1186.7]], 'hornby market': [[-1000, -1190], [-985, -1240], [-930, -1295]],
   'island lam': [[-1030.2, -1234.4], [-996.7, -1237.1], [-946.3, -1271.7], ...down], 'market lam': [[-890, -1335], ...down],
-  'lam stamps': [[-263.3, -1590], [-44.4, -1615], [102, -1604], [148, -1648]], 'stamps spyglass': [[190, -1668], [248, -1618], [270, -1608], [350, -1536]],
+  'lam stamps': [[-263.3, -1590], [-44.4, -1615], [102, -1604], [176, -1648]], 'stamps spyglass': [[182, -1664], [248, -1618], [270, -1608], [350, -1536]],
   'spyglass yaletown': [[340, -1490], [264, -1458]], 'yaletown plaza': [[264, -1430], [380.2, -1420.9], [532.1, -1377.4], [764.6, -1242.8], [790, -1200]], 'plaza village': [[826.3, -1209.9], [844.8, -1238.1], [1035.1, -1289.3], [1074.5, -1302]],
 };
 const LONG = ['lam', 'stamps', 'spyglass', 'yaletown', 'plaza', 'village'], blue = (stops, kind, slot, at) => ({ firm: 'blue', stops, kind, slot, at }), rainbow = (stops, at) => ({ firm: 'rainbow', stops, kind: 'rainbow', at }), bikes = (stops, tone, slot, at) => ({ firm: 'rainbow', stops, kind: 'bikes', tone, slot, at });
 export const plan = {
-  stops, lines, hours: [7, 22],
+  stops: docked.stops, lines, hours: [7, 22],
   boats: [
     blue(['aquatic', 'island'], 'round', 0, .1), blue(['aquatic', 'island'], 'round', 1, .6), blue(['museum', 'aquatic', 'island'], 'big', 4, .3), blue(['museum', 'aquatic', 'island'], 'round', 2, .8),
     blue(['island', ...LONG], 'big', 5, .06), blue(['island', ...LONG], 'round', 3, .39), blue(['island', ...LONG], 'big', 6, .73),

@@ -4,10 +4,12 @@ import { SAND, SANDY, SHORE, SURF } from '../world/shore.js';
 import * as THREE from 'three';
 import { patch } from './shared.js';
 import { SURFACES } from './surfaces.js';
-import { BAY, BELOW } from '../city/styles.js';
-import { LITTER } from '../world/litter.js';
+import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
+import { LITTER, WAYS } from '../world/litter.js';
+import { TRODDEN, TURF, TURF_AT } from '../world/turf.js';
 import { GLASS } from './glass.js';
 import { STREET, WALLS, WEAR } from './wear.js';
+import { FLOOR, NEEDLES, TRAIL } from './forest.js';
 
 const f = (n) => (Number.isInteger(n) ? n + '.' : String(n));
 const LAYER = SURFACES.map(([name]) => name);
@@ -15,22 +17,23 @@ const L = (n) => f(LAYER.indexOf(n));
 
 export function groundMaterial() {
   // surface id -> texture layer, metres per tile, brightness, colour (for the pale layers that take one)
-  const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 3.2, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 2.6, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
-    ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['slab', 2, 1], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1]];
+  const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 2.1, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 1.9, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
+    ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['path', 2.3, 2.05], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1], ['gravel', 1.9, 1]];
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-    key: 'ground', uniforms: SHORE, shadowAt: 'vW + vec3(0., .6, 0.)',
+    key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
     fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter, uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
-      const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${SURF}\n${SAND}\n${STREET}`,
+      const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
-      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; if (m == 32) m = 4;
+      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; bool bar_ = m == 32; if (bar_) m = 4;
       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
-      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (fbm(p * .45) - .5) * 3.4 + (vnoise(p * 2.7) - .5) * 1.5 + (vnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
+      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (fbm(p * .45) - .5) * 3.4 + (vnoise(p * 2.7) - .5) * 1.5 + (vnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
+${WAYS}
       vec3 sf = SURF[m];
       if (vert > .5) q = vec2(dot(p, vec2(-N.z, -N.x)) + (m > 11 && m < 15 ? vAng / 3.1415927 * (m == 13 ? 2.4 : 4.) : 0.), vW.y);      // along the wall; built walls say where their stones begin
-      else if (m == 0 || m == 5 || m == 17) q = p;                   // asphalt has no direction
+      else if (m == 0 || m == 2 || m == 4 || m == 5 || m == 10 || m == 17) q = p;                   // asphalt, grass and sand have no direction
       else { float c = cos(vAng), s = sin(vAng); q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y); }
       if (m == 25) q = q.yx;                                          // boards lie across the walk
       vec2 uv = q / sf.y;
@@ -56,36 +59,42 @@ export function groundMaterial() {
         if (dist < 22.) { float near_ = 1. - smoothstep(5., 22., dist), g1 = vnoise(p * 62.), g2 = vnoise(p * 140. + 9.); col *= 1. + ((g1 - .5) * .22 + (g2 - .5) * .26) * near_; col += vec3(.10, .10, .095) * smoothstep(.80, .95, g2) * near_ * .55; r -= smoothstep(.8, .95, g2) * near_ * .15; }
       }
       // a path of asphalt: finer stones than a road, rolled smooth, patched here and there
-      bool trail_ = m == 3 || m == 6; if (trail_ && vert < .5) {
-        float flat3 = dot(col, vec3(.3, .55, .15)), patch3 = smoothstep(.52, .56, vnoise(p * .11 + 70.)); col = mix(vec3(flat3) * vec3(.98, 1., 1.03), col, .25) * mix(.86, 1.04, patch3) * mix(.93, 1.05, fbm(p * .8)); r = mix(r, .93, .7);
-        if (dist < 26.) { float near3 = 1. - smoothstep(4., 26., dist), g1 = vnoise(p * 85.), g2 = vnoise(p * 190. + 9.); col *= 1. + ((g1 - .5) * .26 + (g2 - .5) * .30) * near3; col += vec3(.085) * smoothstep(.82, .96, g2) * near3 * .5; float crack3 = abs(vnoise(p * .9 + vnoise(p * 3.) * .7) - .5); col *= 1. - .42 * (1. - smoothstep(.0, .010, crack3)) * smoothstep(.58, .7, vnoise(p * .13 + 20.)) * near3; } }
-      if (m == 2 || m == 10 || m == 9) { col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.)); if (m != 9) col *= mix(vec3(.82, .9, .8), vec3(1.1, 1.2, 1.), fbm(p * .33 + 21.) * .6 + vnoise(p * 1.7) * .4); }
-      // the floor of a forest: moss in patches, and further off the ferns and bushes that are only drawn close by (undergrowth.js)
-      if (m == 9 && vert < .5) { float moss_ = smoothstep(.28, .6, fbm(p * .21 + 3.) * .7 + vnoise(p * 1.9) * .3); col = mix(col * vec3(.72, .78, .66), vec3(.034, .062, .017) * (.7 + .7 * vnoise(p * 2.3) * vnoise(p * .8 + 7.) * 2.), max(moss_ * .8, .85 * smoothstep(18., 46., dist))); }
+      bool trail_ = m == 3 || m == 6, lawn_ = (m == 2 || m == 10) && vert < .5; vec3 path_ = vert < .5 && (lawn_ || trail_ || m == 1 || m == 7 || m == 11 || m == 24) ? paths(p) : vec3(-1.5, 0., 0.);
+      if (trail_ && vert < .5) {
+        trodden(p, dist, path_.x, col, r, wear_); }
+${TRAIL}
+      if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.));
+      // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
+      if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45, k_ = mix(g_.x, smoothstep(n_ - .20, n_ + .20, g_.x), 1. - smoothstep(12., 30., dist)); vec3 f_ = colonies(p, g_); col = mix(soil(p, near_), turfHue(col, p, g_), k_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * smoothstep(uMist.x, uMist.y, dist)); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * smoothstep(uMist.x, uMist.y, dist)); r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * (1. - g_.x) * near_; }
+      else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
+${FLOOR}
       // sandstone: the smooth pale cliffs above the seawall, streaked and stained (a lawn holds on a steeper bank); and the dark cobbles on the shore below it
-      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) : 0.; vec3 bump_ = N;
+      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
       if (crag > 0.) {
         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
         #define SIDES(f) (side < .001 ? f(a_) : side > .999 ? f(b_) : mix(f(a_), f(b_), side))
         #define BULGE(v) (fbm(v * vec2(.16, .22)) * 1.5 + fbm(v * vec2(.7, .5) + 5.) * .25 + near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, CRACK(v)))))
         // cracks along the beds of the rock and a few across them
         #define CRACK(v) min(abs(vnoise(v * vec2(.05, .55) + fbm(v * vec2(.5, 1.3)) * .22) - .5) * 1.4 + step(vnoise(v * .17 + 3.), .56), abs(vnoise(v * vec2(.42, .035) + fbm(v * vec2(1.3, .5) + 7.) * .20 + 60.) - .5) * 1.4 + step(vnoise(v * vec2(.21, .1) + 80.), .60))
-        #define STAIN(v) fbm(v * vec2(.55, .10) + 31.)
+        // blocks that broke away leave edges and corners, not only soft bulges
+        #define CREASE(v) (1. - abs(vnoise(v * vec2(.62, .95) + fbm(v * vec2(.9, .7) + 23.) * 1.1) * 2. - 1.))
+        #define CHIP(v) (1. - abs(vnoise(v * vec2(2.3, 3.4) + fbm(v * 2.9 + 41.) * .9) * 2. - 1.))
+        #define STAIN(v) fbm(v * vec2(.55, .13) + fbm(v * vec2(.8, .5)) * .7 + 31.)
         #define LICHEN(v) (fbm(v * vec2(.62, .16) + 13.) * .62 + fbm(v * vec2(2.6, 1.1) + 3.) * .22 + vnoise(v * vec2(9., 6.)) * .16)
         #define WASH(v) fbm(v * vec2(.10, .13) + 47.)
         #define GRIT(v) (vnoise(v * 7.) * .35 + vnoise(v * 23.) * .35 + vnoise(v * 71.) * .3)
-        #define SPECK(v) texture(uSurf, vec3(v / 3.1, ${L('concrete')})).rgb
-        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH); 
+        #define SPECK(v) (texture(uSurf, vec3(v / 2.3, ${L('path')})).rgb * texture(uSurf, vec3(v.yx / 7.9 + .37, ${L('path')})).rgb)
+        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH), dot_ = length(dFdx(vW)) + length(dFdy(vW)), crease_ = SIDES(CREASE) * (1. - smoothstep(.12, .45, dot_)), fine_ = 1. - smoothstep(.03, .11, dot_), chip_ = fine_ > 0. ? SIDES(CHIP) * fine_ : 0.; high -= crease_ * .42 + chip_ * .10;
         // it broke along its beds: a groove in the shade under each ledge, and ferns and grass where soil lies on it
         float along_ = vW.x - vW.z, bed_ = vW.y * .46 + (vW.x + vW.z) * .03 + vnoise(vec2(vW.y * .33, 3.)) * 1.3 + fbm(vec2(along_ * .055, vW.y * .04)) * 3.4 + fbm(vec2(along_ * .42, vW.y * .3) + 9.) * .75, step_ = floor(bed_), up_ = bed_ - step_, ledge_ = smoothstep(.44, .66, vnoise(vec2(along_ * .15 + step_ * 7.3, step_ * 3.1))) * (1. - smoothstep(.12, .4, length(vec2(dFdx(vW.y), dFdy(vW.y))))), lip_ = smoothstep(.0, .16, up_) * (1. - smoothstep(.80, 1., up_)), tuft_ = ledge_ * (1. - smoothstep(.05, .34, min(up_, (1. - up_) * 1.5))) * smoothstep(.50, .64, vnoise(vec2(along_ * .7 + step_ * 5., vW.y * .5)) * .55 + vnoise(vec2(along_ * 3.1, vW.y * 4.)) * .45);
         high += ledge_ * lip_ * .6;
         vec3 stone_ = mix(vec3(.235, .185, .138), vec3(.455, .375, .275), smoothstep(.3, .72, stain)); stone_ = mix(stone_, vec3(.235, .24, .25), smoothstep(.52, .70, wash) * .65);
-        stone_ *= SIDES(SPECK) / .68 * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
+        stone_ *= SIDES(SPECK) / vec3(.0250, .0228, .0192) * mix(1.10, .66, smoothstep(.70, 1., crease_)) * mix(1.06, .78, smoothstep(.72, 1., chip_)) * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
         vec3 dx_ = dFdx(vW), dy_ = dFdy(vW), r1 = cross(dy_, N), r2 = cross(N, dx_); float dt_ = dot(dx_, r1); bump_ = normalize(abs(dt_) * N - clamp(sign(dt_) * (dFdx(high) * r1 + dFdy(high) * r2), -abs(dt_), abs(dt_)) * .8);
         bump_ = normalize(mix(N, bump_, mix(.35, 1., smoothstep(.02, .30, dot(N, uSun)))));      // where the sun only grazes the rock, a bump would shine alone
         col = mix(col, stone_, crag); r = mix(r, .92, crag);
       }
-      vec2 tip_ = vec2(0.);
+      vec2 tip_ = vec2(0.); float film_ = 0.;
       // the shore below the wall: dark cobbles and slabs of rock, barnacles where the sea reaches every day, brown and green weed further down, wet stones and pools
       if (m == 31) {
         float near4 = 1. - smoothstep(26., 70., dist), grit = vnoise(p * 9.) * .45 + vnoise(p * 37.) * .55, stone1 = 0., own_ = .5, deep_ = 1.; vec2 lean_ = vec2(0.);
@@ -99,13 +108,21 @@ export function groundMaterial() {
         vec3 rock_ = mix(vec3(.050, .048, .046), vec3(.185, .178, .165), own_ * own_ * .8 + grit * .2); rock_ *= own_ > .84 ? vec3(1.18, .98, .80) : own_ < .2 ? vec3(.92, 1., 1.08) : vec3(1.); vec3 gravel_ = mix(vec3(.050, .046, .040), vec3(.185, .172, .150), h21(floor(p * 27.)) * .6 + grit * .4); col = mix(gravel_, rock_ * (.62 + .76 * grit), mix(.6, stone1, near4)) * mix(.78, 1.2, fbm(p * .12 + 3.)) * mix(.8, deep_, near4);
         float shell_ = smoothstep(.62, .78, vnoise(p * 41.) * .6 + vnoise(p * 9. + 5.) * .4) * smoothstep(1.7, 1.25, tide) * smoothstep(.45, .8, tide) * stone1; col = mix(col, vec3(.33, .32, .29), shell_ * .7 * near4);
         float weed1 = smoothstep(1.25, .75, tide) * smoothstep(.36, .56, vnoise(p * 1.1 + 4.) * .55 + vnoise(p * 4.3) * .25 + vnoise(p * 19.) * .2), kind1 = smoothstep(.44, .60, vnoise(p * .23 + 9.)) * smoothstep(1.05, .7, tide); col = mix(col, mix(mix(vec3(.045, .032, .010), vec3(.150, .098, .026), vnoise(p * 23.)), mix(vec3(.035, .066, .012), vec3(.095, .165, .030), vnoise(p * 17.)), kind1), weed1 * .92);
-        float damp1 = smoothstep(1.35, .55, tide); col *= mix(1., .62, damp1); r = mix(.93, .42, damp1); tip_ = lean_ * near4 * (1. - weed1 * .6) + (vec2(vnoise(p * 21.), vnoise(p * 21. + 30.)) - .5) * .35 * near4; }
+        float damp1 = smoothstep(1.35, .55, tide); col *= mix(1., .62, damp1); r = mix(.93, .42, damp1); tip_ = lean_ * near4 * (1. - weed1 * .6) + (vec2(vnoise(p * 21.), vnoise(p * 21. + 30.)) - .5) * .35 * near4;
+        // where the stones border on a beach, sand fills the gaps between them and buries the smaller ones
+        float in_sand = smoothstep(.35, .75, 1.12 + sea_.w * .26 + (vnoise(p * .8 + 6.) - .5) * .7 + (vnoise(p * 7.) - .5) * .25 - stone1 * (.18 + .55 * own_) * near4); if (in_sand > 0.) { col = mix(col, vec3(.300, .240, .172) * (.85 + .3 * vnoise(p * 41.)) * mix(1., .55, damp1), in_sand); r = mix(r, mix(.97, .6, damp1), in_sand); tip_ *= 1. - in_sand; } }
+      // away from the beaches, whose waves wet the sand, rock and sand get dark towards the water and end in a film of it: without that the shore's
+      // large triangles stick out of the sea as pale shards with straight edges
+      if (bar_ || m == 31) {
+        float up_ = vW.y - .35 + (fbm(p * 1.1) - .5) * .24 + (vnoise(p * 6.) - .5) * .08, own_ = bar_ ? 1. - smoothstep(.02, .25, sea_.x) : 1.; film_ = smoothstep(.13, .02, up_) * own_;
+        if (bar_) { float damp_ = smoothstep(.60, .14, up_) * own_; col = mix(col, vec3(.200, .175, .140) * (.7 + .6 * vnoise(p * 41.)), .5 * own_) * mix(1., .5, damp_); r = mix(r, .5, damp_); }
+        col = mix(col, vec3(.018, .032, .032), film_ * .72); r = mix(r, .32, film_); }
       if (m == 13) { float low_ = vW.y + (fbm(vec2(dot(p, vec2(.8, .6)), dot(p, vec2(-.6, .8))) * .7) - .5) * .5; col = mix(col, mix(vec3(.075, .080, .040), vec3(.17, .105, .030), vnoise(vec2(p.x + p.y, vW.y * 2.) * 3.)), smoothstep(1.75, 1.35, low_) * .85); }      // rockweed up to the tide line
       if (m == 1 || m == 11) { float gum = step(.985, h21(floor(q * 5.))); col *= 1. - gum * .12; }
       if (crag < .35) {
 ${LITTER}
       }
-      vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ ? .16 : m == 9 ? .45 : 1.) + wear_;
+      vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ || m == 24 ? .16 : m == 9 ? .28 : 1.) + wear_;
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;
       float pud = uWet > .25 ? smoothstep(.56, .66, fbm(p * .22 + 3.) + (det.b - .85) * .5 * exp(-dist * .05) + dip) * flat_ * hard * uWet * smoothstep(.25, .8, uWet) : 0.;
@@ -116,7 +133,7 @@ ${SANDY}
       col = mix(col, vec3(.235, .195, .095) * (.6 + .8 * vnoise(p * 23.)), dry_ * .6);
       diffuseColor.rgb = col; rough_ = clamp(r, .03, 1.); float ao = skyOpen(vW); occ = ambient(ao); occS = mix(ao, 1., .2) * mix(1., .75, pud);
       float ang_ = (m == 0 || m == 5 || m == 17) ? 0. : vAng, ca = cos(ang_), sa = sin(ang_); gN = vert > .5 ? normalize(N + vec3(-N.z, 0., N.x) * nx.x + vec3(0., nx.y, 0.)) : normalize(N + vec3(ca * nx.x - sa * nx.y, 0., -(sa * nx.x + ca * nx.y))); if (crag > 0.) gN = normalize(mix(gN, bump_, crag));
-      if (m == 31) gN = normalize(gN + vec3(tip_.x, 0., tip_.y));
+      if (m == 31) gN = normalize(gN + vec3(tip_.x, 0., tip_.y)); if (film_ > 0.) gN = normalize(mix(gN, vec3(0., 1., 0.), film_ * .85));
       if (film > .02 || pud > .02) { float F; vec3 v_ = normalize(vW - cameraPosition), w_ = wetSeen(vW, normalize(mix(N, gN, mix(.09, .5, pud) * exp(-dist * .05))), v_, film, pud, ao, F); emi += w_ * F; col *= 1. - F; diffuseColor.rgb = col; occS *= 1. - min(film + pud, 1.); lampy = 1. - min(film + pud, 1.); }
       if ((m == 2 || m == 10) && vert < .5) { gloss = .25; gN = normalize(gN + vec3(uSun.x, 0., uSun.z) * .34 * smoothstep(-.02, .12, uSun.y) * (1. - crag)); }      // blades stand up: they catch a low sun that only grazes the ground
     `,
@@ -162,6 +179,19 @@ void lay(int m, vec2 p, vec2 q, vec2 hub, float ang, float dist, inout vec3 col,
 }
 `;
 
+// Open railings on bridges: posts, upright bars and a low rail, drawn on a thin sheet. `at`: metres along it, and up from its foot.
+// Each bar covers its true share of a pixel, so that from afar the railing is a thin veil and never flickers. Seen along the bridge
+// the bars stand closer together until they shut.
+export function railingMaterial() {
+  return patch(new THREE.MeshStandardMaterial({ roughness: .5, metalness: .2, transparent: true, depthWrite: false, side: THREE.DoubleSide }), {
+    key: 'railing', shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute vec2 at; varying vec2 vAt;', vMain: 'vAt = at;', fPars: `varying vec2 vAt;
+      float share_(float x, float every, float half_, float w){ float d = abs(fract(x / every) - .5) * every, h_ = min(half_, every * .5), one = clamp((min(d + w * .5, h_) - max(d - w * .5, -h_)) / w, 0., 1.); return mix(one, 2. * h_ / every, smoothstep(.4, .9, w / every)); }`,
+    fColor: `vec2 w_ = max(fwidth(vAt), vec2(1e-4)); float turn_ = max(abs(dot(normalize(cameraPosition - vW), normalize(N))), .06);
+      float a_ = max(max(share_(vAt.x, .13, .009 / turn_, w_.x), share_(vAt.x, 2.6, .032 / max(turn_, .7), w_.x)), share_(vAt.y + .74, 1.6, .02, w_.y) * step(vAt.y, .5)); if (a_ < .01) discard;
+      diffuseColor = vec4(vec3(.20, .205, .21) * (.9 + .2 * vnoise(vW.xz * 3.)), a_); rough_ = .5; occ = ambient(skyOpen(vW)); occS = occ;`,
+  });
+}
+
 export function paintMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, transparent: false }), {
     key: 'paint', shadowAt: 'vW + vec3(0., .6, 0.)', vPars: 'attribute vec4 mat; varying vec4 vK;', vMain: 'vK = mat;', fPars: `varying vec4 vK;${GLASS}
@@ -198,7 +228,10 @@ export function facadeMaterial(boxes = false) {
 const FACADE_PARS = /* glsl */`
 varying vec4 vF; flat varying vec4 vS; varying vec4 vC; vec3 gN;
 const float BAY[9] = float[](${BAY.map(f).join(',')});
+// the paint of frames and gables of old houses
+const vec3 DYE[${PAINTS.length}] = vec3[](vec3(0.), ${PAINTS.slice(1).map((_, k) => `vec3(${paintOf(k + 1).map((v) => f((v / 255) ** 2.2)).join(',')})`).join(',')});
 // how far a window sits behind the wall, in metres, by style
+const vec3 HUE[10] = vec3[10](${TRIM.map((h) => `vec3(${[1, 3, 5].map((i) => (h ? (parseInt(h.slice(i, i + 2), 16) / 255) ** 2.2 : 0).toFixed(3))})`)});
 const float DEEP[9] = float[](.11, .0, .16, .20, .11, .07, .20, .10, .28);
 ${GLASS}${WEAR}${WALLS}
 // which bays of a wall have a balcony; the same rule as BAYS in city/homes.js
@@ -274,7 +307,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   float worn_ = .92; if (!pitched) flatRoof(p, seed, max(length(dFdx(p)), length(dFdy(p))), col, worn_);
   col *= .78 * mix(1., .62, uWet); rough = mix(worn_, .3, uWet * (pitched ? .5 : .9)); occ = .95; occS = .8;
 } else {
-  float u = vF.x, v = vF.y, len = vF.z, top = vF.w; vec2 fw = max(fwidth(vF.xy), vec2(1e-4)); vec2 aa = fw * .7 + .004;
+  float u = vF.x, v = vF.y, len = floor(vF.z * 100. + .5) * .01, top = vF.w; vec2 fw = max(fwidth(vF.xy), vec2(1e-4)); vec2 aa = fw * .7 + .004;
   // the way the eye looks into the wall: along it, up, and in; and how far it moves sideways for every metre of depth
   vec3 vd = normalize(vW - cameraPosition), rd = vec3(dot(vd, T), vd.y, -dot(vd, N)); rd.z = max(rd.z, .02); vec2 lean = rd.xy / max(rd.z, .05); float close_ = 1. - (uLevel > .5 ? smoothstep(70., 140., dist) : smoothstep(45., 90., dist));
   vec3 sunIn = vec3(dot(uSun, T), uSun.y, dot(uSun, N)); vec2 cast_ = sunIn.xy / max(sunIn.z, .04);       // the same for the sunlight
@@ -297,9 +330,9 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   vec4 w = vec4(.6, .9, bw - .6, 2.5);                                                 // window: x0 y0 x1 y1
   float frame = .06, mull = 0.; vec3 fc = vec3(.10, .11, .12), wallc = vC.rgb; float lay = ${L('plaster')}, sc = 3.; bool blank = len < 1.7 || crown;
   float slab = 0., blind = 0., spandrel = 0.; vec3 gt = vec3(.72, .86, .84);
-  bool steps = false, terrace = !gf && porch(int(vC.a * 255. + .5), ci, n), punched = false, block = false; float era = floor(flags / 64.), pane = 0.;
+  bool steps = false, terrace = !gf && st != 5 && porch(int(vC.a * 255. + .5) % 12, ci, n), punched = false, block = false; float era = floor(flags / 64.), pane = 0.;
   float round_ = 0., base_ = 0., entry = 0., bar2 = -9.;       // how round a window's head is; a low panel or a canopy; the way in; the height of a level bar
-  float casing = 0., pale = 0., f0 = .09, wavy = .011, bulge = .010;      // how much the glass mirrors face on, and how uneven its panes hang and bend
+  float gate_ = 0., casing = 0., pale = 0., f0 = .09, wavy = .011, bulge = .010;      // how much the glass mirrors face on, and how uneven its panes hang and bend
   if (st == 0) {                                        // apartment towers, by the decade in homes.js: 1 pale frames and green glass, 2 blue-green, 3 today's
     float kind = h11(seed * 1.7), e = era == 1. ? .19 : .11; punched = !terrace && n > 2. && h21(vec2(ci, seed)) < (era == 1. ? .36 : .13); blank = len < .6 || crown;
     w = punched ? vec4(.62, .8, bw - .62, 2.35) : vec4(.03, .13, bw - .03, fh - .12); sc = 4.; slab = band(y, -.1, e, aa.y) + band(y, fh - e * .8, fh + .2, aa.y); mull = punched ? (bw - 1.24) * .5 : bw / 3.; frame = .035;
@@ -312,12 +345,13 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
     spandrel = bands ? 0. : 1.; f0 = mix(.13, .32, h11(seed * 7.7)) * mix(.55, 1., smoothstep(.02, .14, max(vC.g, vC.b))); wavy = .006; bulge = .012;
   }
   else if (st == 2) {                                   // concrete towers of the 60s and 70s; here era is the kind of front, see homes.js
-    int k = int(vC.a * 255. + .5); sc = 4.; fc = vec3(.55, .55, .53); w = terrace ? vec4(.25, .12, bw - .25, 2.35) : vec4(.62, .9, bw - .62, 2.3);
+    int k = int(vC.a * 255. + .5), hue = k / 12; k %= 12; sc = 4.; fc = vec3(.55, .55, .53); w = terrace ? vec4(.25, .12, bw - .25, 2.35) : vec4(.62, .9, bw - .62, 2.3);
     if (k == 9) { blank = true; wallc *= .55; }
     else if (k == 10) { if (ci == floor(n * .5)) w = vec4(bw * .5 - .4, 1., bw * .5 + .4, 2.2); else blank = true; }
     else if (era == 1.) { blank = len < .6 || crown; if (!terrace) w = vec4(-.1, .98, bw + .1, 2.42); }
     else if (k == 11) { float m = u - len * .5; if (abs(m) < min(len * .33, 7.)) { wallc = mural(vec2(m, v), seed); w = vec4(bw * .5 - .7, 1., bw * .5 + .7, 2.2); } else w = vec4(.1, .5, bw - .1, 2.5); }
     else if (era == 2.) { if (n < 1.5 || (n > 2. ? !porch(8, ci, n) : ci < .5)) { w = vec4(bw * .5 - .5, .9, bw * .5 + .5, 2.2); blank = blank || h21(vec2(ci, seed)) < .5; } else { wallc = vec3(.72, .70, .66); if (!terrace) w = vec4(.12, .8, bw - .12, 2.4); } }
+    if (hue > 0 && !blank && k < 9 && (!gf || era == 1.)) wallc = mix(wallc, HUE[hue], era == 0. || era == 3. ? band(x, w.x - .08, w.z + .08, aa.x) : era == 2. ? step(.6, wallc.b) : 1.);      // the panels between the windows of one floor and the next, in a second colour
     mull = (w.z - w.x) * .5; slab = terrace ? band(y, -.1, .16, aa.y) : 0.;
   }
   else if (st == 3) {
@@ -347,11 +381,28 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   else if (st == 5) {                                   // houses by age, see pipeline/houses.py: 1 wood until 1945, 2 stucco until 1989, 3 today's
     float k = h21(vec2(ci + 3., fl * 5. + seed)), half_ = era == 2. ? (k < .6 ? .95 : .5) : k < .45 ? .42 : k < .85 ? .82 : 1.2; half_ = min(half_, bw * .5 - .3); lay = era == 2. ? (v < 1.1 && h11(seed * 5.1) < .4 ? ${L('brick')} : ${L('plaster')}) : ${L('siding')}; sc = 2.; frame = era == 1. ? .06 : .05;
     float sill = gf ? .75 + raised : .8; w = vec4(bw * .5 - half_, sill + (half_ < .5 ? .15 : 0.), bw * .5 + half_, (gf ? 2.3 + raised : 2.15)); mull = half_ < .5 ? 0. : half_ > 1.1 ? half_ * 2. / 3. : half_; blank = blank || k > .93 || half_ < .3; bool dark = era == 3. && h11(seed * 9.1) < .4; fc = dark ? vec3(.05) : era == 1. && h11(seed * 9.1) < .25 ? vec3(.07, .10, .08) : vec3(.72, .70, .65);
-    if (lay == ${L('brick')}) wallc = vec3(.30, .13, .09); else if (era == 1.) { if (!gf && h11(seed * 2.9) < .4) wallc = mix(wallc, vec3(.34, .27, .20), .45); if (v < raised) wallc = vec3(.36, .35, .33); }       // shingles above, a concrete base below
+    int dye = int(vC.a * 255. + .5);                    // its paint, where that is written down: the frames, and 8 times the gable
+    if (lay == ${L('brick')}) wallc = vec3(.30, .13, .09); else if (era == 1.) { if (!gf && dye == 0 && h11(seed * 2.9) < .4) wallc = mix(wallc, vec3(.34, .27, .20), .45); if (v < raised) wallc = vec3(.36, .35, .33); }       // shingles above, a concrete base below
     casing = era == 2. ? .05 : .12;
+    if (dye > 95) { gate_ = float(dye - 96); frame = .05; w = vec4(bw * .5 - .42, 1.2, bw * .5 + .42, 2.); mull = 0.; blank = gate_ > 0. || ci != floor(n * .5) || h21(vec2(face, seed)) > .3 || !gf; }      // a garage: plain walls, a small window here and there, the door on the side of the lane
+    else { if (dye % 8 > 0) fc = DYE[dye % 8]; if (dye > 7) wallc = mix(wallc, DYE[dye / 8], smoothstep(top - .3 - aa.y, top - .3 + aa.y, v)); }       // the gable begins above the lower corner of its wall
   }
-  else if (st == 6) { w = vec4(.0, 1., bw, fh - .7); sc = 4.; mull = 0.; frame = .05; gt = vec3(.42, .47, .48); f0 = mix(.12, .24, h11(seed * 7.7)); wavy = .007; bulge = .013; }
-  else if (st == 7) { w = vec4(1., max(2.6, flh - 2.4), bw - 1., flh - 1.2); lay = ${L('metal')}; sc = 2.2; mull = 1.; if (h21(vec2(ci, seed)) < .45) blank = true; }
+  else if (st == 6) {
+    w = vec4(.0, 1., bw, fh - .7); sc = 4.; mull = 0.; frame = .05; gt = vec3(.42, .47, .48); f0 = mix(.12, .24, h11(seed * 7.7)); wavy = .007; bulge = .013;
+    if (era > 0.) {                                     // shops and offices by decade, see trade() in pipeline/13_homes.py: 1 until 1979, painted panels under bands of windows between piers; 2 until 1999, stucco with coloured frames; 3 dark frames and cladding
+      float k = h11(seed * 5.3); sc = 3.; if (len < 2.2) blank = true; f0 = .11; gt = vec3(.62, .70, .70);
+      if (era == 1.) { w = vec4(.16, 1., bw - .16, fh - .55); mull = (bw - .32) * .5; fc = k < .5 ? vec3(.40, .40, .39) : vec3(.62, .61, .57); if (!gf && !crown && !blank) { vec3 pc = k < .22 ? vec3(.10, .19, .20) : k < .42 ? vec3(.20, .10, .06) : k < .58 ? vec3(.33, .25, .12) : k < .78 ? wallc * .55 : vec3(.62, .61, .57); wallc = mix(wallc, pc, rect(vec2(x, y), vec2(.16, .12), vec2(bw - .16, 1.), aa)); } }
+      else if (era == 2.) { w = vec4(.32, .85, bw - .32, fh - .65); mull = (bw - .64) * .5; fc = k < .35 ? vec3(.06, .20, .19) : k < .7 ? vec3(.68, .67, .63) : vec3(.20, .06, .06); float trim_ = max(gf ? 0. : band(y, -.12, .10, aa.y), smoothstep(top - .38 - aa.y, top - .38 + aa.y, v)); wallc = mix(wallc, k < .7 ? wallc * 1.25 + .04 : wallc * .6, trim_); }
+      else { bool clad = h21(vec2(ci, seed)) < .24; w = vec4(.07, clad ? .95 : .22, bw - .07, fh - .32); mull = bw * .5 - .07; fc = vec3(.045, .047, .05); if (!gf && clad) wallc = k < .4 ? vec3(.24, .13, .07) : k < .75 ? vec3(.07, .075, .08) : wallc * .7; slab = gf ? 0. : band(y, -.10, .12, aa.y); }
+    }
+  }
+  else if (st == 7) { w = vec4(1., max(2.6, flh - 2.4), bw - 1., flh - 1.2); lay = ${L('metal')}; sc = 2.2; mull = 1.; if (h21(vec2(ci, seed)) < .45) blank = true;
+    if (era > 0.) {                                     // workshops by decade: 1 until 1959, wide windows in small panes; 2 until 1979, painted blocks with a stripe; 3 concrete panels, windows only at one end
+      float k = h11(seed * 5.3), t = top - v; lay = ${L('plaster')}; sc = 3.; f0 = .10; blank = len < 3. || crown;
+      if (era == 1.) { w = vec4(.45, 1.15, bw - .45, min(flh - .75, 3.7)); mull = (bw - .9) / max(4., floor((bw - .9) / .5 + .5)); fc = k < .5 ? vec3(.05, .09, .08) : vec3(.42, .42, .40); frame = .035; blank = blank || h21(vec2(ci, seed)) < .22; wallc *= mix(1., .72, 1. - smoothstep(.9 - aa.y, .9 + aa.y, v)); wallc = mix(wallc, wallc * .6, smoothstep(-aa.y, aa.y, .22 - t)); }
+      else if (era == 2.) { w = vec4(bw * .5 - 1.4, 1.5, bw * .5 + 1.4, 2.6); mull = 1.4; fc = vec3(.45); blank = blank || h21(vec2(ci, seed)) < .55; vec3 pc = k < .3 ? vec3(.06, .16, .26) : k < .5 ? vec3(.28, .07, .05) : k < .7 ? vec3(.07, .20, .15) : wallc * .5; wallc = mix(wallc, pc, max(band(v, top - 1.15, top - .55, aa.y), k > .5 ? 1. - smoothstep(1.1 - aa.y, 1.1 + aa.y, v) : 0.)); vec2 q = vec2(mod(u + .2 * mod(floor(v * 5.), 2.), .4), mod(v, .2)); wallc *= 1. - .22 * max(1. - step(.014, q.x), 1. - step(.014, q.y)) * (1. - smoothstep(.02, .08, fw.y)); }
+      else { bool glass = k < .5 ? ci < 2. : ci > n - 2.5; w = glass ? vec4(.12, .5, bw - .12, min(flh - .6, 3.4)) : vec4(.8, flh - 1.7, bw - .8, flh - .8); mull = glass ? (bw - .24) / 4. : (bw - 1.6) / 3.; fc = vec3(.06, .065, .07); blank = blank || !glass && h11(seed * 7.1) < .6; wallc *= 1. - .45 * (1. - band(u, .03, len - .03, .02)); wallc *= 1. - .5 * max(1. - smoothstep(.012, .012 + aa.x, x), 1. - smoothstep(.012, .012 + aa.x, bw - x)); wallc = mix(wallc, k < .4 ? vec3(.07, .15, .22) : k < .6 ? vec3(.24, .06, .045) : vec3(.085, .09, .095), band(v, top - 1.5, top - .7, aa.y)); }
+    } }
   else { w = vec4(.75, .8, bw - .75, fh - .7); lay = ${L('plaster')}; sc = 3.; mull = (bw - 1.5) * .5; fc = vec3(.16, .14, .12); wavy = .014; }
   bool front_ = false; vec2 sz = vec2(bw, flh); float deep = casing > .1 ? 0. : DEEP[st];
   if (gf) {
@@ -360,7 +411,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
       float nb = max(1., floor(len / 5.4 + .5)), b2 = len / nb; ci = min(floor(u / b2), nb - 1.); x = u - ci * b2; sz.x = b2; id = h21(vec2(ci + seed * 5., 2.)); float k = h21(vec2(ci, seed + 4.)), dx = k < .5 ? .42 : b2 - 1.52; entry = k > .16 && b2 > 3. ? rect(vec2(x, 1.), vec2(dx, 0.), vec2(dx + 1.1, 2.), aa) : 0.;
       w = entry > .5 ? vec4(dx, .05, dx + 1.1, 3.15) : vec4(.30, .45, b2 - .30, 3.15); mull = entry > .5 ? 0. : (b2 - .6) / max(1., floor(b2 / 1.8)); frame = .055; bar2 = 2.42; fc = h11(seed * 8.3) < .6 ? vec3(.030, .031, .034) : vec3(.22, .22, .21); base_ = rect(vec2(x, y), vec2(.30, .02), vec2(b2 - .30, .45), aa) * (1. - entry);
       front_ = true; blank = len < 3.; gt = vec3(.9); slab = 0.; deep = .30; }
-    else if (st == 0 || st == 1 || st == 6) { w = vec4(.05, .12, bw - .05, gh - .75); blank = len < 1.7; front_ = busy; gt = vec3(.8, .88, .88); deep = .22; frame = .06; bar2 = 2.5; mull = mid_ ? bw * .5 : 0.; if (mid_) { w.y = .03; frame = .09; } base_ = blank ? 0. : band(v, gh - .62, gh - .30, aa.y); }
+    else if (st == 0 || st == 1 || st == 6) { w = vec4(.05, .12, bw - .05, gh - .75); blank = len < 1.7; front_ = busy; gt = vec3(.8, .88, .88); deep = .22; frame = .06; bar2 = 2.5; mull = mid_ ? bw * .5 : 0.; if (mid_) { w.y = .03; frame = .09; } base_ = blank ? 0. : band(v, gh - .62, gh - .30, aa.y); if (st == 6 && era > 0. && era < 3. && !mid_) { w = vec4(.22, .75, bw - .22, gh - .8); front_ = false; base_ = 0.; bar2 = 0.; } }
     else if (steps || !mid_ && h21(vec2(ci, seed + 2.)) < .10 && st != 7 && !block && (st != 5 || era < 1.)) { w = vec4(bw * .5 - .55, .05, bw * .5 + .55, 2.3); mull = 0.; }
     else if ((st == 3 || st == 8 || st == 2) && era != 1. && !terrace && !block) {      // brick, stone and concrete: tall windows over a base, and one way in
       w = vec4(.45, 1.05, bw - .45, gh - .8); mull = bw > 2.6 ? (bw - .9) * .5 : 0.; bar2 = gh - 1.5; blank = len < 1.7; deep = max(deep, .24);
@@ -383,6 +434,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   float fr = win * mix(1. - rect(vec2(x, y), a + frame, b - frame, aa), st == 0 ? .08 : st == 1 ? .03 : .14, tiny);
   if (mull > .3) { float mx = mod(x - w.x, mull); fr = max(fr, win * (1. - tiny) * (1. - band(mx, frame * .5, mull - frame * .5, aa.x)) ); }
   if (bar2 < 0. && (st == 3 || st == 8 || st == 5 && era < 2.)) fr = max(fr, win * (1. - tiny) * band(y, (w.y + w.w) * .5 - .04, (w.y + w.w) * .5 + .04, aa.y));
+  if (st == 7 && era == 1. && !lane_) fr = max(fr, win * (1. - tiny) * (1. - band(mod(y - w.y, .5), .017, .483, aa.y)));       // steel windows in small panes
   if (bar2 > 0.) fr = max(fr, win * (1. - tiny) * band(y, bar2 - frame * .5, bar2 + frame * .5, aa.y));
   // wall surface, left out where there is only glass
   float gl = win * (1. - fr); vec2 wuv = vec2(dot(vW, T), vW.y) / sc; vec3 wc = vec3(0.), tx = texture(uSurf, vec3(wuv, lay)).rgb, dt = texture(uSurfN, vec3(wuv, lay)).rgb;
@@ -392,12 +444,20 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   if (st == 1) { vec2 q = vec2(u / bw, (y - w.w + fh) / fh); wc = wallc * mix(.90, 1.06, h21(floor(q) + seed)) * mix(.92, 1.04, grime) * (1. - .5 * (1. - smoothstep(.006, .006 + aa.x, abs(fract(q.x + .5) - .5) * bw)) * nk); nx = vec2(0.); rough = .42; }
   if (st == 3) wc = mix(vec3(.42, .39, .35), wallc * tx * 1.25, smoothstep(.0, .5, tx.g)) * mix(.8, 1.1, grime);
   wc *= 1. - .22 * smoothstep(.9, 0., abs(v)) ; nx = (dt.rg * 2. - 1.) * nk * (st == 1 ? 0. : st == 0 || st == 2 || st == 6 ? .35 : 1.); rough = st == 1 ? .42 : dt.b;
-  age(st, wuv * sc, vec2(x, y), w, sz.x, flh, v, top, blank, seed, fw, grime, wc, nx, rough);
+  age((st == 6 || st == 7) && era > 0. ? 4 : st, wuv * sc, vec2(x, y), w, sz.x, flh, v, top, blank, seed, fw, grime, wc, nx, rough);
   vec3 slc = vec3(st == 0 && era == 1. || st == 4 && era == 3. ? .74 : .62) * mix(.85, 1.08, grime); wc = mix(wc, slc, clamp(slab, 0., 1.));
   // trim: sills, lintels, cornice, shop sign band
   if (!blank && (st == 3 || st == 8 || st == 4)) { float sill = rect(vF.xy - vec2(u - x, v - y) , vec2(w.x - .12, w.y - .16), vec2(w.z + .12, w.y), aa) + rect(vec2(x, y), vec2(w.x - .1, w.w), vec2(w.z + .1, w.w + .22), aa) * (st == 4 ? 0. : 1.); wc = mix(wc, wallc * 1.0 + .16, clamp(sill, 0., 1.) * .7); }
-  if (casing > 0.) { float c_ = blank ? 0. : rect(vec2(x, y), a - casing, b + vec2(casing, casing * 1.5), aa); if (era != 2.) c_ = max(c_, max(1. - band(u, .11, len - .11, aa.x), era == 1. && !gf ? band(y, -.02, .2, aa.y) : 0.)); wc = mix(wc, fc * .92, c_ * (1. - tiny)); }
+  if (casing > 0.) { float c_ = blank ? 0. : rect(vec2(x, y), a - casing, b + vec2(casing, casing * 1.5), aa); if (era != 2.) c_ = max(c_, max(1. - band(u, .11, len - .11, aa.x), era == 1. && !gf ? top - v + y > .9 ? band(y, -.02, .2, aa.y) : band(v, top - .4, top - .18, aa.y) : 0.)); wc = mix(wc, fc * .92, c_ * (1. - tiny)); }
   if (gf) { float under = 1. - smoothstep(-aa.y, aa.y, v); wc = mix(wc, vec3(.27, .265, .25) * tx * 1.25 * mix(.8, 1.05, grime), under); }       // on a slope: the footing that shows below the floor
+  if (gate_ > 0. && gf) {                              // garage doors: one or two, of boards, a plain leaf or panels by their age. Their kind and colour are guesses
+    float two = len > 6.3 && h11(seed * 3.3) < .55 ? 2. : 1., part = len / two, dw = two > 1.5 ? 2.45 : len > 5.3 ? 4.8 : min(2.6, len - .5), gx = mod(u, part) - part * .5, hi = min(2.12, top - .32), k = h11(seed * 6.7), c = h11(seed * 8.9), thin = 1. - smoothstep(.012, .05, max(fw.x, fw.y));
+    float leaf = (1. - smoothstep(dw * .5 - aa.x, dw * .5 + aa.x, abs(gx))) * (1. - smoothstep(hi - aa.y, hi + aa.y, v)), rim = (1. - smoothstep(dw * .5 + .1 - aa.x, dw * .5 + .1 + aa.x, abs(gx))) * (1. - smoothstep(hi + .1 - aa.y, hi + .1 + aa.y, v));
+    vec3 dc = c < .46 ? vec3(.60, .59, .55) : c < .62 ? wallc * .75 : c < .76 ? vec3(.19, .11, .065) : c < .9 ? vec3(.27, .28, .28) : vec3(.07, .11, .09); float line = 0., q = gx + dw * .5;
+    if (era == 1. && k < .5) line = max(1. - smoothstep(.008, .008 + aa.x, abs(mod(q, .15) - .075)), 1. - smoothstep(.015, .015 + aa.x, abs(gx)));      // boards that swing open in the middle
+    else if (era == 3. || k > .7) { vec2 cell = vec2(dw / floor(dw / .6), hi / 4.), p = mod(vec2(q, v), cell); line = max(1. - smoothstep(.008, .008 + aa.y, min(p.y, cell.y - p.y)), .55 * (rect(p, vec2(.07), cell - .07, aa) - rect(p, vec2(.09), cell - .09, aa))); if (era == 3. && k < .3 && v > hi - cell.y) dc = mix(dc, vec3(.03, .04, .045), rect(p, vec2(.08), cell - .08, aa)); }
+    else line = .7 * (1. - smoothstep(.007, .007 + aa.y, abs(mod(v, .3) - .15)));
+    dc *= (1. - .6 * line * thin) * mix(.82, 1.06, grime) * (1. - .5 * band(v, hi - .13, hi + .02, .04)); wc = mix(mix(wc, fc * .92, rim), dc, leaf); nx *= 1. - rim; rough = mix(rough, .55, leaf); }
   if (gf && base_ > 0.) { wc = mix(wc, plain ? fc * 1.3 + .01 : vec3(.045, .047, .05), base_); rough = mix(rough, .45, base_); }
   if (gf && !plain && !lane_ && !block && (st == 3 || st == 8 || st == 2)) { vec3 stone = mix(vec3(.42, .40, .36), wallc * .9 + .06, st == 3 ? .15 : .7) * mix(.86, 1.06, grime); float k = max(entry, max(1. - smoothstep(.80, .80 + aa.y, v), band(v, gh - .34, gh - .06, aa.y))); wc = mix(wc, stone, k * .92); nx *= 1. - k * .6; wc *= 1. - .38 * band(v, gh - .52, gh - .34, .05) - .25 * band(v, .80, .86, .01); }
   float cor = smoothstep(top - .75, top - .7, v) * (st == 3 || st == 8 ? 1. : 0.); wc = mix(wc, wallc * .7 + .1, cor * .8); if (block) wc = mix(wc, vec3(.50, .47, .41) * mix(.8, 1.1, grime), max(pale, cor)); wc *= 1. - .4 * band(v, top - 1.0, top - .74, .04) * (st == 3 || st == 8 ? 1. : 0.);

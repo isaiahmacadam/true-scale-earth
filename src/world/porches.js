@@ -3,7 +3,7 @@
 // the kind of porch is a guess that fits the year of the house. Everything is drawn with the walls of the city, in the same order, so
 // it costs no order of its own. Loaded after the start, built for the houses around you: fine up to FINE, simple up to FAR. 3D made with: Claude Opus 5.6
 import { shingles } from '../city/pitched.js';
-import { STYLE } from '../city/styles.js';
+import { STYLE, paintOf } from '../city/styles.js';
 import { tuck } from '../city/tuck.js';
 
 export const FINE = 110, FAR = 420, CELL = 100;
@@ -26,12 +26,12 @@ class Shape {
 // house i of the file, in metres
 export function read(d, i) {
   const t = (v) => v / 65535 * Math.PI * 2, [wide, deep, up, wall] = [0, 1, 2, 3].map((k) => d.size[i * 4 + k] / 10), k = d.kind[i], x = d.at[i * 2] / 50, y = d.at[i * 2 + 1] / 50, seed = d.seed[i];
-  return { x, y, a: t(d.out[i]), kind: k & 3, age: k >> 2 & 3, roof: k >> 4 & 3, ends: k >> 6, wide, deep, up, wall, shift: d.shift[i] / 20, front: d.front[i] / 100 - 20, eave: d.eave[i] / 100, seed, rgb: [...d.rgb.subarray(i * 3, i * 3 + 3)], mid: [x + d.mid[i * 2] / 50, y + d.mid[i * 2 + 1] / 50], ridge: t(d.ridge[i]), rise: d.roof[i * 3] / 10, along: d.roof[i * 3 + 1] / 10, run: d.roof[i * 3 + 2] / 10 };
+  return { x, y, a: t(d.out[i]), kind: k & 3, age: k >> 2 & 3, roof: k >> 4 & 3, ends: k >> 6, wide, deep, up, wall, shift: d.shift[i] / 20, front: d.front[i] / 100 - 20, eave: d.eave[i] / 100, seed, rgb: [...d.rgb.subarray(i * 3, i * 3 + 3)], trim: d.trim?.[i] || 0, mid: [x + d.mid[i * 2] / 50, y + d.mid[i * 2 + 1] / 50], ridge: t(d.ridge[i]), rise: d.roof[i * 3] / 10, along: d.roof[i * 3 + 1] / 10, run: d.roof[i * 3 + 2] / 10 };
 }
 
 // Everything that belongs to house h, into shape s. `ground` gives the height of the land. `solid` collects what one can't walk through.
 export function build(s, h, ground, fine, solid = null) {
-  const c = Math.cos(h.a), n = Math.sin(h.a), at = (u, o, z) => [h.x - n * u + c * o, h.y + c * u + n * o, z], dice = (k) => ((h.seed * (k * 2 + 7) + k * 7919) % 997) / 997, trim = TRIM[h.age][h.seed % TRIM[h.age].length], shingle = shingles(h.seed);
+  const c = Math.cos(h.a), n = Math.sin(h.a), at = (u, o, z) => [h.x - n * u + c * o, h.y + c * u + n * o, z], dice = (k) => ((h.seed * (k * 2 + 7) + k * 7919) % 997) / 997, trim = paintOf(h.trim & 7) || TRIM[h.age][h.seed % TRIM[h.age].length], shingle = shingles(h.seed);
   // a box beside the wall: u along it, o out from it. `but` leaves out faces: b back, t top, u under, l and r the ends, f front
   const box = (u0, u1, o0, o1, z0, z1, rgb, but = 'b', flags) => {
     const q = (...p) => s.face(p, rgb, flags, h.seed & 255);
@@ -67,7 +67,7 @@ export function build(s, h, ground, fine, solid = null) {
       else box(u0 - e, u1 + e, 0, D + e, z, z + .12, trim);
     } else {                                              // a gable of its own to the street
       const g = Math.min(h.wide / 2 * .62, 1.7), k = z + g, l = u0 - e, r = u1 + e, v = z - e * .5; tile(at(l, 0, v), at(l, D + e, v), at(m, D + e, k + .06), at(m, 0, k + .06)); tile(at(r, D + e, v), at(r, 0, v), at(m, 0, k + .06), at(m, D + e, k + .06));
-      s.face([at(u0, D - .06, z), at(u1, D - .06, z), at(m, D - .06, k)], h.rgb); s.face([at(l, 0, v - .02), at(r, 0, v - .02), at(r, D + e, v - .02), at(l, D + e, v - .02)], trim);
+      s.face([at(u0, D - .06, z), at(u1, D - .06, z), at(m, D - .06, k)], paintOf(h.trim >> 3) || h.rgb); s.face([at(l, 0, v - .02), at(r, 0, v - .02), at(r, D + e, v - .02), at(l, D + e, v - .02)], trim);
       for (const [a, b] of [[l, m], [m, r]]) { const z0 = a === l ? v : k + .06, z1 = a === l ? k + .06 : v; s.face([at(a, D + e, z0 - .2), at(b, D + e, z1 - .2), at(b, D + e, z1), at(a, D + e, z0)], trim); }
     }
   } else if (h.kind === 3) {                              // a balcony along the front, above the door
@@ -87,7 +87,7 @@ function crown(s, h, dice, shingle, trim, fine) {
   if (h.age === 1 && Math.abs(side) > .8 && h.rise > 1.9 && h.run > 2.6 && h.along > 2.6) {
     const e = Math.sign(side), two = h.along > 5.2 && dice(3) < .5, w = two ? .8 : 1.05 + dice(4) * .5, t1 = h.run * .72, z0 = top - k * t1, tall = Math.min(1.55, h.rise * .72 - .25), z1 = z0 + tall, gable = dice(5) < .6, peak = gable ? Math.min(z1 + w * .55, top - .06) : z1 + .22;
     for (const p of two ? [-h.along * .42, h.along * .42] : [0]) {
-      const q = (u, t, z) => at(p + u * e, t * e, z), back = (z) => Math.max(0, (top - z) / k), v = .22, rgb = h.rgb; if (tall < .8) continue;      // u to the left as seen from the street, t down the slope
+      const q = (u, t, z) => at(p + u * e, t * e, z), back = (z) => Math.max(0, (top - z) / k), v = .22, rgb = paintOf(h.trim >> 3) || h.rgb; if (tall < .8) continue;      // u to the left as seen from the street, t down the slope
       quad(rgb, q(w, t1, z0 - .1), q(-w, t1, z0 - .1), q(-w, t1, z1), q(w, t1, z1)); quad(rgb, q(-w, t1, z0), q(-w, back(z1), z1), q(-w, t1, z1)); quad(rgb, q(w, back(z1), z1), q(w, t1, z0), q(w, t1, z1));
       const a = w * .72, y0 = z0 + .3, y1 = z1 - .12; quad(trim, q(a, t1 + .03, y0), q(-a, t1 + .03, y0), q(-a, t1 + .03, y1), q(a, t1 + .03, y1)); for (const [l, r] of [[a - .09, .05], [-.05, -a + .09]]) s.face([q(l, t1 + .05, y0 + .09), q(r, t1 + .05, y0 + .09), q(r, t1 + .05, y1 - .09), q(l, t1 + .05, y1 - .09)], DARK, PAINT | LAMP, h.seed & 255);
       const W = w + v, T = t1 + v; if (gable) { quad(rgb, q(w, t1, z1), q(-w, t1, z1), q(0, t1, peak)); tile(q(W, back(z1), z1 - .04), q(W, T, z1 - .04), q(0, T, peak + .05), q(0, back(peak), peak + .05)); tile(q(-W, T, z1 - .04), q(-W, back(z1), z1 - .04), q(0, back(peak), peak + .05), q(0, T, peak + .05)); for (const f of [1, -1]) { const l = [q(W * f, T, z1 - .16), q(0, T, peak - .1), q(0, T, peak + .05), q(W * f, T, z1 - .04)]; quad(trim, ...(f > 0 ? l : l.reverse())); } }

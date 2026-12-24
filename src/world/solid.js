@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
 import { dip } from '../city/ramps.js';
+import * as decks from './decks.js';
 export class Solid {
-  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; }
+  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; }
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
   // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, and only
@@ -45,7 +46,7 @@ export class Solid {
       for (let i = 0, t = f.tri; t && i < t.length; i += 9) { const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], w = ux * vy - vx * uy; if (Math.abs(w) < 1e-6) continue; const px = x - t[i], py = y - t[i + 1], u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u >= 0 && v >= 0 && u + v <= 1) { h = t[i + 2] + (t[i + 5] - t[i + 2]) * u + (t[i + 8] - t[i + 2]) * v; break; } }
       if (h <= z && h > best) best = h;
     }
-    return best;
+    return this.decks ? Math.max(best, this.decks.deck(x, y, z)) : best;
   }
   // How far the visible ground stands above the bare height field: a kerb, except on the roadway itself.
   step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15 * (1 - dip(t.ramps || [], x - e[0] - i * s, y - e[1] - j * s)); }
@@ -67,5 +68,5 @@ export class Solid {
   cover(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s); return this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; }
   // height of the planks of a mapped dock, or null
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }
-  *wallsNear(x, y) { this.wake(x, y); const i = Math.floor(x / 16), j = Math.floor(y / 16); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const l = this.walls.get(`${i + a},${j + b}`); if (l) yield* l; } }
+  *wallsNear(x, y) { this.wake(x, y); const i = Math.floor(x / 16), j = Math.floor(y / 16); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const l = this.walls.get(`${i + a},${j + b}`); if (l) yield* l; } if (this.decks) yield* this.decks.walls(x, y); }
 }

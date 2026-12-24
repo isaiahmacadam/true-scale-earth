@@ -3,9 +3,9 @@
 // southern half and the entrance with two columns in the middle of 1924 to 1926 (K. G. Rea). Cream stone and terra cotta, dark bronze
 // windows, two wide cornices. A university's business school since 2005; here it carries no name. One of the buildings in old-banks.js.
 // Measured in the 2016 federal laser scan: both cornices, roof, parapet and the width of all sides. Outline: OpenStreetMap.
-// From old photos of 1916 and about 1926 (City of Vancouver Archives, listed in docs/OLD-BUILDINGS.md) set against the scan: seven bays on
-// both streets, heights of windows and bands, bronze panels, round shields, lanterns, the entrances.
-// Estimated: the colour of the stone, that the lanterns still hang there, the doors of today, the south side and what stands on the roof.
+// Compared with photos on Wikimedia Commons (2010 and 2015, listed in docs/OLD-BUILDINGS.md) and set against the scan: seven bays and the
+// heights of windows and bands, bronze panels, round shields, lanterns, the colour of the stone.
+// Estimated: the entrances, the windows in the southern half, which trees hide on those photos, the south side and what stands on the roof.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, rnd } from '../../../src/world/front.js';

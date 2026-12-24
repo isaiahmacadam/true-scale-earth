@@ -12,8 +12,9 @@ const twin = (g) => { const t = new THREE.BufferGeometry(); t.setIndex(g.index);
 
 const FEW = 32;
 export class Pool {
+  static all = [];      // for ultra.js, which draws of each only what is in view
   constructor(scene, geo, mat, cap, { cast = true, share = false } = {}) {      // share: use the numbers of an existing shape instead of copying them
-    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.m = new THREE.InstancedMesh(this.g, mat, 0); this.make(Math.min(cap, FEW)); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m);
+    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.m = new THREE.InstancedMesh(this.g, mat, 0); this.make(Math.min(cap, FEW)); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m); Pool.all.push(this);
     // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
     this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
   }
@@ -63,13 +64,18 @@ export class Levels {
   end() { for (const p of this.pools) p.end(); }
 }
 
+export const STONE = new Set(['rockSmall', 'rock', 'rockBig', 'riprap']);      // no two boulders of a shore are of one size
+// granite of the coast: grey, dark, pale, tan and nearly white
+export const TONES = [[1, .97, .90, 1], [.80, .78, .74, 1], [1.22, 1.12, .96, 1], [.66, .65, .63, 1], [1.16, 1.0, .82, 1], [1.38, 1.32, 1.20, 1]];
+// wood that stood outside for one winter or for ten: from warm brown to silver grey
+const GREY = [1, 1, 1, 1], weathered = (x, y) => { const v = Math.sin(x * 12.99 + y * 78.23) * 43758.55, k = (v - Math.floor(v)) ** 1.5, l = 1.06 - .2 * Math.abs(Math.sin(v)); GREY[0] = l * (1 - .34 * k); GREY[1] = l * (1 + .06 * k); GREY[2] = l * (1 + .52 * k); return GREY; };
 const CAR = 190, CARS = 1500;                          // m, up to here a parked car is a model, and up to here a simple block
 const grown = (d, r) => Math.min(1, (r - d) / (r * .15));     // things rise out of the ground at the edge of their reach, too small to notice
 
 
 // boulders, known by a roughness that nothing else has: clouded and speckled stone, dark and smooth where the sea reaches
-const GRAIN = `if (abs(vKit.x - .97) < .008) {
-  vec2 v_ = vW.xz + vW.y * vec2(.8, -.7); float a_ = exp(-length(vW - cameraPosition) * .03), g_ = vnoise(v_ * 21.) * .5 + vnoise(v_ * 67.) * .5; diffuseColor.rgb *= mix(vec3(.50, .47, .42), vec3(.92, .90, .87), fbm(vW.xz * 2.1 + vW.y * vec2(1.3, -1.9))) * mix(1., mix(.45, 1.45, g_), a_);
+export const GRAIN = `if (abs(vKit.x - .97) < .008) {
+  vec3 n_ = abs(normalize(cross(dFdx(vW), dFdy(vW)))); vec2 v_ = n_.y > .6 ? vW.xz : n_.x > n_.z ? vW.zy : vW.xy; float a_ = exp(-length(vW - cameraPosition) * .03), g_ = vnoise(v_ * 21.) * .5 + vnoise(v_ * 67.) * .5; diffuseColor.rgb *= mix(vec3(.66, .62, .55), vec3(1.10, 1.07, 1.02), fbm(vW.xz * 2.1 + vW.y * vec2(1.3, -1.9))) * mix(1., mix(.45, 1.45, g_), a_);
   float up_ = vW.y + (vnoise(vW.xz * .8) - .5) * .7, sea_ = smoothstep(1.45, .85, up_); diffuseColor.rgb *= mix(vec3(1.), vec3(.50, .50, .46), sea_);      // barnacles in the reach of every tide, brown weed below them
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .345, .31), smoothstep(.54, .72, vnoise(v_ * 38.) * .55 + vnoise(v_ * 7. + 5.) * .45) * smoothstep(1.7, 1.3, up_) * smoothstep(.45, .85, up_) * .8 * a_);
   float weed_ = smoothstep(1.05, .65, up_) * smoothstep(.30, .52, vnoise(v_ * 3.1) * .6 + vnoise(v_ * 17.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045, .032, .010), vec3(.155, .098, .026), vnoise(v_ * vec2(31., 19.))), weed_ * .9); rough_ = mix(rough_, .5, sea_); }`;
@@ -78,7 +84,7 @@ export class Scatter {
   constructor(scene, city, terrain) {
     this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = -1; this.reach = 1;
     const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
-    this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
+    this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
     this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
     const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160), new Pool(scene, slim(lo), paint, 500)]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);
   }
@@ -105,7 +111,7 @@ export class Scatter {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next
         const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
-        this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], 1, grown(d, r * q), 1, undefined, 0, d < 70, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
+        const wide = STONE.has(name) ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, r * q) * wide * (STONE.has(name) ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < 70, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
         this.cars[k][d < fine ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);

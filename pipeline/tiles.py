@@ -1,21 +1,23 @@
 # True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Reads the finished city files back, for steps that only add to them. The format is described in docs/DATA_FORMAT.md."""
-import gzip, json, struct
+import container
 import numpy as np
 from common import *
 
 
 def read(path):
-    raw = gzip.decompress((OUT / path).read_bytes()); n = struct.unpack("<I", raw[:4])[0]; head = json.loads(raw[4:4 + n])
-    return head["meta"], {k: np.frombuffer(raw, np.dtype(t).newbyteorder("<"), c, 4 + n + o) for k, (t, o, c) in head["arrays"].items()}
+    return container.unpack((OUT / path).read_bytes())
 
 
 def write(path, arrays, meta=None):
-    head, blob = {"meta": meta or {}, "arrays": {}}, bytearray()
-    for k, a in arrays.items():
-        a = np.ascontiguousarray(a); a = a.astype(a.dtype.newbyteorder("<")); blob += b"\0" * (-len(blob) % 4); head["arrays"][k] = [a.dtype.name, len(blob), int(a.size)]; blob += a.tobytes()
-    h = json.dumps(head, separators=(",", ":"), ensure_ascii=False).encode(); h += b" " * (-(len(h) + 4) % 4)
-    (OUT / path).write_bytes(gzip.compress(struct.pack("<I", len(h)) + h + bytes(blob), 9, mtime=0)); return (OUT / path).stat().st_size
+    (OUT / path).write_bytes(container.pack(meta, arrays, container.STEPS if path.startswith("tiles/") else None)); return (OUT / path).stat().st_size
+
+
+def halls(a):
+    """The parts of a tile with a roof by pipeline/halls.py -> {part: how far its ridge is above its eaves}"""
+    h, k, out = a.get("hall", []), 0, {}
+    while k < len(h): out[int(h[k])] = float(h[k + 2]); k += 4 + int(h[k + 3]) * 2
+    return out
 
 
 def buildings():

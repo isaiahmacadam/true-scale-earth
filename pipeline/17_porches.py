@@ -7,7 +7,7 @@ import math
 import numpy as np, shapely
 from common import *
 from houses import HIP, age
-from looks import look
+from looks import look, trim
 from tiles import write
 
 LM = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
@@ -33,9 +33,9 @@ if __name__ == "__main__":
         d = b["door"]; g = b["gable"]; colour = look(b, *b["c"], {})[1]; m, l, w, a = frame(b["prisms"][0]["o"], g) if g else (b["c"], 0, 0, 0)
         rows.append(dict(at=[round(v * 50) for v in d["at"]], out=round(math.atan2(d["out"][1], d["out"][0]) % (2 * math.pi) / (2 * math.pi) * 65535), kind=d["kind"] + 4 * age(b["year"]) + 16 * (0 if not g else 2 if g[0] >= HIP - 1 else 1) + 64 * (gables(b["prisms"][0]["o"], m, l, w, a) if g else 0),
             size=[min(255, round(v * 10)) for v in (d["wide"], d["deep"], d["up"], d["wall"])], shift=round(d["shift"] * 20), front=round((b["front"] + 20) * 100), eave=round((b["prisms"][0]["z"][1] - b["front"]) * 100), seed=int(b["id"][:4], 16),
-            rgb=[int(colour[i:i + 2], 16) for i in (1, 3, 5)], mid=[round((m[i] - d["at"][i]) * 50) if g else 0 for i in (0, 1)], ridge=round(a % (2 * math.pi) / (2 * math.pi) * 65535), roof=[round(min(v * 10, 255)) for v in ((g[1] if g else 0), l, w)]))
-    kinds = dict(at=np.int32, out=np.uint16, kind=np.uint8, size=np.uint8, shift=np.int8, front=np.uint16, eave=np.uint16, seed=np.uint16, rgb=np.uint8, mid=np.int16, ridge=np.uint16, roof=np.uint8)
+            rgb=[int(colour[i:i + 2], 16) for i in (1, 3, 5)], trim=trim(b, *b["c"], colour), mid=[round((m[i] - d["at"][i]) * 50) if g else 0 for i in (0, 1)], ridge=round(a % (2 * math.pi) / (2 * math.pi) * 65535), roof=[round(min(v * 10, 255)) for v in ((g[1] if g else 0), l, w)]))
+    kinds = dict(at=np.int32, out=np.uint16, kind=np.uint8, size=np.uint8, shift=np.int8, front=np.uint16, eave=np.uint16, seed=np.uint16, rgb=np.uint8, trim=np.uint8, mid=np.int16, ridge=np.uint16, roof=np.uint8)
     at = np.array([r["at"] for r in rows]).reshape(-1, 2); at[1:] -= at[:-1].copy()              # from the door before it: packs to half the size
     for r, v in zip(rows, at.tolist()): r["at"] = v
-    size = write("porches.bin", {k: np.array([r[k] for r in rows], t).reshape(-1) for k, t in kinds.items()}, {"guessed": ["kind", "size", "shift", "rgb"]})
+    size = write("porches.bin", {k: np.array([r[k] for r in rows], t).reshape(-1) for k, t in kinds.items()}, {"guessed": ["kind", "size", "shift", "rgb", "trim"]})
     print(len(rows), "front doors,", size, "bytes")

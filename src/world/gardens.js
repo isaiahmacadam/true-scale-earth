@@ -10,6 +10,7 @@ import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 import { blades, leafMaterial } from './undergrowth.js';
 import { slim } from './slim.js';
+import { green } from './greenery.js';
 
 export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers'];
 const FAR = 270, PLANTS = 130, LEAVES = 20, WIRES = 210, POLE = 10.4, PIECE = 4;      // metres: how far things are drawn, the length of a piece that follows the ground, and how high a pole is
@@ -81,16 +82,20 @@ export class Gardens {
     this.pools.shrub.m.material = this.pools.hedge.m.material;
     this.wire = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uNight: U.uNight }, vertexShader: 'varying float vD; void main(){ vec4 p = viewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: `uniform float uNight; varying float vD; void main(){ gl_FragColor = vec4(vec3(.03), clamp(12. / vD, .12, .8) * (1. - smoothstep(${WIRES * .6}., ${WIRES}., vD)));\n#include <colorspace_fragment>\n }` })); this.wire.frustumCulled = false; this.wire.renderOrder = 3; scene.add(this.wire);
   }
-  async load(url) { this.take(await load(url)); return this; }
+  // round the houses, and round blocks of flats (pipeline/22_yards.py), where a city has that file
+  async load(url) { const [a, b] = await Promise.all([load(url), load(url.replace('gardens.', 'yards.')).catch(() => null)]); this.take(a); if (b) this.take(b, 'y'); await green(this); return this; }
   // the lists of the file, tile by tile
-  take(d) {
+  take(d, name = 'g') {
     const [x0, y0] = this.man.grid || this.man.extent, S = this.man.tile, u = d.meta.unit; let l = 0, t = 0, p = 0; this.d = d;
-    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ id: `g${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null }); l = L; t = T; p = P; }
+    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ d, id: `${name}${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null }); l = L; t = T; p = P; }
   }
+  // what a city lists by hand (greenery.js), as one more tile: its plants have a width of their own
+  own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S: Math.max(Math.max(...xs) - x, Math.max(...ys) - y), made: null }); this.at = [1e9, 1e9]; }
   height(x, y) { return this.terrain.ground(x, y) + .15; }
   // the pieces of a tile, each at its height, and the walls to run into
   make(t) {
-    const d = this.d, u = t.u, lines = [], things = [], walls = [];
+    if (t.list) { t.made = { lines: [], things: t.list.map((o) => ({ ...o, z: this.height(o.x, o.y), s: o.h, a: chance(o.x, o.y, 2) * 6.283, c: chance(o.x, o.y) })), poles: [], keys: [] }; return; }
+    const d = t.d, u = t.u, lines = [], things = [], walls = [];
     for (let i = t.l[0]; i < t.l[1]; i++) {
       const ax = t.x + d.lx[i] * u, ay = t.y + d.ly[i] * u, bx = ax + d.lu[i] * u, by = ay + d.lv[i] * u, k = d.lk[i], h = d.lh[i] / 50, L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / (k > 5 ? 1.35 : PIECE))), a = Math.atan2(by - ay, bx - ax), c = chance(ax, ay), tone = TONES[k][Math.floor(c * TONES[k].length)]; if (L < .3) continue;
       let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
@@ -116,8 +121,8 @@ export class Gardens {
         if (o.k === 4) { P.box.put(o.x, o.y, o.z, o.a, .7, 1.05, .58, [...(o.s < .005 ? [.03, .12, .05] : [.03, .032, .035]), 4], 0, d < 40); continue; }
         if (o.k === 3) { if (d < 50 * q) P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false); continue; }
         if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false); continue; }
-        const tall = o.k === 2 ? .85 : 1, c = o.k === 2 ? [.045, .09, .02] : [.04 + g * .025, .078 + g * .035, .022 + g * .01], f = o.k === 1 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0;
-        P.shrub.put(o.x, o.y, o.z - .05, o.a, s * 1.25, s * tall, s * 1.2, [...c, f + .5], 0, false); if (d < LEAVES * q + 4 && o.k < 2) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * 1.3, s * 1.02, s * 1.25, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
+        const tall = o.k === 2 && !o.w ? .85 : 1, wide = o.w ? o.w / o.h : 1.25, c = o.k === 2 ? [.045, .09, .02] : [.04 + g * .025, .078 + g * .035, .022 + g * .01], f = o.k === 1 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0;
+        P.shrub.put(o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96, [...c, f + .5], 0, false); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * wide * 1.04, s * 1.02, s * wide, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
       }
       for (const o of t.made.poles) { const d = Math.hypot(o.x - x, o.y - y, over); if (d < R + 60) { poles.push(o); if (!(o.n & 1)) (o.can && P.can || P.pole).put(o.x, o.y, o.z - .2, o.a, 1, 1, 1, [1, 1, 1, 1], 0, d < 70); } }
     }

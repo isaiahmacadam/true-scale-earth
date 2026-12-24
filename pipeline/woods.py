@@ -44,3 +44,29 @@ def closed(canopy, ox, oy, cell=4, least=900):
     for j, row in enumerate(full):
         d = np.flatnonzero(np.diff(np.concatenate([[0], row, [0]]))); rows += [shapely.box(a * cell + ox, j * cell + oy, b * cell + ox, (j + 1) * cell + oy) for a, b in d.reshape(-1, 2)]
     return shapely.union_all(rows).buffer(cell).buffer(-1.5 * cell).buffer(cell / 2).simplify(1)
+
+
+ONE, ROOM = 1.5, 2.5         # metres between two trees of the city's list, and between a tree that was only guessed from the scan and any other one
+
+
+def singles(T, wild):
+    """Which trees to keep so that no two stand in each other. The city's list has some trees twice, a young one beside the old one it
+    replaces, and hundreds of trees without a known place piled up on two spots. A listed tree goes before a guessed one and a tall one
+    before a small one. Woods (`wild`) may be dense, but the same listed tree stands there once as well."""
+    sure = (T[:, 3].astype(int) & 16) > 0; first = np.lexsort((-T[:, 2], ~sure)); place = np.empty(len(T), int); place[first] = np.arange(len(T)); keep = np.ones(len(T), bool); near = {}
+    p = cKDTree(T[:, :2]).query_pairs(ROOM, output_type="ndarray"); d = np.hypot(*(T[p[:, 0], :2] - T[p[:, 1], :2]).T); both = sure[p[:, 0]] & sure[p[:, 1]]; p = p[np.where(both, d < ONE, ~(wild[p[:, 0]] & wild[p[:, 1]]))]
+    for a, b in p: near.setdefault(max(a, b, key=place.__getitem__), []).append(min(a, b, key=place.__getitem__))
+    for k in sorted(near, key=place.__getitem__): keep[k] = not keep[near[k]].any()
+    print("trees that stood in another one, left out", int((~keep).sum()), "listed", int((~keep & sure).sum())); return keep
+
+
+def beside(T, things, free, room=1.3):
+    """Trees whose trunk stands in a lamp, a pole or a bench step aside, as far as `room` metres from it. Both places are only known to
+    about a metre. free: function (x, y) -> where a tree may stand. No tree steps into the next one. A tree that finds no place stays where it is."""
+    if not len(things): return T
+    T = T.copy(); kd = cKDTree(things); d, k = kd.query(T[:, :2]); moved = 0; trees = cKDTree(T[:, :2])
+    for i in np.flatnonzero(d < room - .4):
+        x, y = things[k[i]]; a = np.arctan2(T[i, 1] - y, T[i, 0] - x) + np.radians([0, 45, -45, 90, -90, 135, -135, 180]); q = np.column_stack([x + np.cos(a) * room, y + np.sin(a) * room]); ok = free(q[:, 0], q[:, 1]) & (kd.query(q)[0] > room - .1)
+        for j in trees.query_ball_point(T[i, :2], 2 * room + ONE): ok &= (j == i) | (np.hypot(*(q - T[j, :2]).T) > ONE)      # nor into the next tree
+        if ok.any(): T[i, :2] = q[ok.argmax()]; moved += 1
+    print("trees that stood in a lamp, a pole or a bench, moved aside", moved, "of", int((d < room - .4).sum())); return T

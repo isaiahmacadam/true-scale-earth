@@ -2,7 +2,7 @@
 // Does any part of a building hang in the air? A part has to stand on the ground, or touch something that does, and most of it has
 // something below it: a block that only leans against a thin tower hangs as well.
 // usage: node tools/check-floating.mjs [city]        lists every part that floats and exits with an error if there is any
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
+import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs';
 
 const LOW = 1.2, GAP = .6, SEA = -2;        // metres: a base this close to the ground stands on it; two parts this close in height touch; over water the base is set below this
@@ -25,15 +25,18 @@ export function buildingParts(man, raw) {
 export function checkFloating(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
   const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base);
   const parts = buildingParts(man, raw), cells = new Map(), key = (x, y) => (Math.round(x) + 1e5) * 4e5 + Math.round(y) + 1e5;
+  // the deck of a pier on piles carries what stands on it, as the ground does
+  const file = new URL(`../cities/${city}/models/wharves.json`, import.meta.url), decks = new Map(); for (const [z, p] of existsSync(file) ? JSON.parse(readFileSync(file)).wharves : []) for (const c of footprint([p])) decks.set(key(...c), Math.max(z, decks.get(key(...c)) ?? -Infinity));
+  const ground = (x, y) => Math.max(T.ground(x, y), decks.get(key(x, y)) ?? -Infinity);
   parts.forEach((p, n) => { for (const [x, y] of p.cells) { const k = key(x, y), l = cells.get(k); if (l) l.push(n); else cells.set(k, [n]); } });
   // spread upwards and sideways from everything that stands on the ground
   const held = new Uint8Array(parts.length), next = [];
-  parts.forEach((p, n) => { const s = p.cells, m = Math.max(1, Math.floor(s.length / 40)); for (let c = 0; c < s.length; c += m) if (p.z0 < SEA || p.z0 < T.ground(...s[c]) + LOW) { held[n] = 1; next.push(n); break; } });
+  parts.forEach((p, n) => { const s = p.cells, m = Math.max(1, Math.floor(s.length / 40)); for (let c = 0; c < s.length; c += m) if (p.z0 < SEA || p.z0 < ground(...s[c]) + LOW) { held[n] = 1; next.push(n); break; } });
   while (next.length) { const p = parts[next.pop()]; for (const [x, y] of p.cells) for (const n of cells.get(key(x, y))) if (!held[n] && parts[n].z0 <= p.z1 + GAP && p.z0 <= parts[n].z1 + GAP) { held[n] = 1; next.push(n); } }
-  const over = (p, n) => { let free = 0; for (const [x, y] of p.cells) { let top = T.ground(x, y); if (p.z0 - top > HIGH) for (const m of cells.get(key(x, y))) if (m !== n && parts[m].z0 < p.z0 - .3) top = Math.max(top, Math.min(parts[m].z1, p.z0)); if (p.z0 - top > HIGH) free++; } return free > 60 && free > FREE * p.cells.length; };
+  const over = (p, n) => { let free = 0; for (const [x, y] of p.cells) { let top = ground(x, y); if (p.z0 - top > HIGH) for (const m of cells.get(key(x, y))) if (m !== n && parts[m].z0 < p.z0 - .3) top = Math.max(top, Math.min(parts[m].z1, p.z0)); if (p.z0 - top > HIGH) free++; } return free > 60 && free > FREE * p.cells.length; };
   const places = parts.flatMap((p, n) => {
     if (held[n] && !over(p, n)) return []; const c = p.rings[0].reduce((a, v) => [a[0] + v[0] / p.rings[0].length, a[1] + v[1] / p.rings[0].length], [0, 0]); let below = -Infinity;
-    for (const [x, y] of p.cells) { below = Math.max(below, T.ground(x, y)); for (const m of cells.get(key(x, y))) if (m !== n && held[m] && !held[n] && parts[m].z1 <= p.z0) below = Math.max(below, parts[m].z1); }
+    for (const [x, y] of p.cells) { below = Math.max(below, ground(x, y)); for (const m of cells.get(key(x, y))) if (m !== n && held[m] && !held[n] && parts[m].z1 <= p.z0) below = Math.max(below, parts[m].z1); }
     return [{ at: c.map((v) => +v.toFixed(1)), from: p.z0, to: p.z1, gap: p.z0 - below, area: p.cells.length, of: p.of }];
   });
   return { parts: parts.length, places };

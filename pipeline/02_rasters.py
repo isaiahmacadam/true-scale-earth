@@ -4,6 +4,7 @@ from multiprocessing import Pool
 import laspy, numpy as np
 from scipy.ndimage import distance_transform_edt, gaussian_filter, median_filter
 from common import *
+import lawns
 
 ZMAX = CFG.get("z_max", 260)
 
@@ -76,3 +77,4 @@ if __name__ == "__main__":
     np.save(CACHE / "wet.npy", wet)
     print("dsm", np.percentile(dsm, [0, 1, 50, 99, 100]), "ground holes", hole.mean())
     leafy()
+    lawns.main()

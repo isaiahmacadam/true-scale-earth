@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { U } from '../core/shared.js';
-import { Wake } from '../world/wake.js';
+import { Wake, often } from '../world/wake.js';
 import { ride } from '../world/fleet.js';
 import { clearGlass } from '../world/site.js';
 import { Craft, FAR, afar, lamps } from './aircraft.js';
@@ -50,10 +50,10 @@ class Foam extends Wake {
   update(p, dt) {
     const f = p.fl, v = f ? p.v : 0, fast = abs(v), wet = f && !f.free && !(f.load > .5), w = this.ripples, c = cos(p.a), s = sin(p.a), place = (u, o) => [p.x + c * u + s * o, p.y + s * u - c * o]; if (f) this.low = f.wet - .25; this.clock += dt;
     if (wet && w && dt > 0) {
-      const gone = v * dt, n = clamp(Math.ceil(abs(gone) / .6), 1, 5), deep = .05 + .13 * smooth(.5, 5, fast) - .11 * f.rise; for (let i = 0; i < n; i++) for (const [u, r, k] of fast < 1 ? [[.9, .7, .8], [-.4, .85, 1], [-1.7, .8, 1]] : [[1.3 - .9 * f.rise, .6, .7], [0, .8, 1], [-1.5, .85, 1.1]]) { const [x, y] = place(u - gone * i / n, 0); w.press(x, y, r, deep * k, dt / n); }
+      const pace = often(dt), gone = v * dt, n = clamp(Math.ceil(abs(gone) / .6), 1, 5), deep = .05 + .13 * smooth(.5, 5, fast) - .11 * f.rise; for (let i = 0; i < n; i++) for (const [u, r, k] of fast < 1 ? [[.9, .7, .8], [-.4, .85, 1], [-1.7, .8, 1]] : [[1.3 - .9 * f.rise, .6, .7], [0, .8, 1], [-1.5, .85, 1.1]]) { const [x, y] = place(u - gone * i / n, 0); w.press(x, y, r, deep * k, dt / n); }
       // the arms of the bow wave, and the water behind the propeller
-      if (fast > 1.5) for (const e of [1, -1]) { const [x, y] = place(1.0 - 1.1 * f.rise, e * 1.05); w.knock(x, y, .5, min(.55, fast * .05) * max(0, 1 + .4 * f.sway * e)); if (fast > 4) w.churn(x, y, .5, .10 * smooth(4, 9, fast)); }
-      const push = abs(f.gas); if (push > .05 || fast > 2) { const [x, y] = place(STERN - .7, 0); w.churn(x, y, .55, clamp(.03 + push * .10 + (fast - 2) * .03, 0, .5)); if (push > .3) w.knock(x, y, .5, .5 * push * sin(this.clock * 19)); }
+      if (fast > 1.5) for (const e of [1, -1]) { const [x, y] = place(1.0 - 1.1 * f.rise, e * 1.05); w.knock(x, y, .5, pace * min(.55, fast * .05) * max(0, 1 + .4 * f.sway * e)); if (fast > 4) w.churn(x, y, .5, pace * .10 * smooth(4, 9, fast)); }
+      const push = abs(f.gas); if (push > .05 || fast > 2) { const [x, y] = place(STERN - .7, 0); w.churn(x, y, .55, pace * clamp(.03 + push * .10 + (fast - 2) * .03, 0, .5)); if (push > .3) w.knock(x, y, .5, pace * .5 * push * sin(this.clock * 19)); }
     }
     const k = this.much += ((wet ? smooth(4.2, 12, v) + f.slam * .5 : 0) - this.much) * min(1, dt * 5), base = this.look; this.mesh.visible = !!f && k > .02; f && (f.slam *= 1 - min(1, dt * 3.5));
     if (this.mesh.visible) {

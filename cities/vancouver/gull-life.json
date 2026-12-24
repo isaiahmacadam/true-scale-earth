@@ -38,7 +38,7 @@
     { "say": "Okay, now I feel bad about the poster." },
     { "say": "So that's who the fries were for." }
   ],
-  "home": [-1464, 216],
+  "home": [-1458, 214],
   "sheets": [
     { "sheet": "seen", "title": ["HAVE YOU SEEN", "THIS GULL?"], "text": ["Answers to Davie.", "Only when there are fries."], "tab": "Davie" },
     { "sheet": "wanted", "from": 6, "title": "WANTED", "text": ["for one croissant", "It was twice baked."] },

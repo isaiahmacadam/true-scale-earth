@@ -34,7 +34,8 @@ test('every known beach has waves, shallows and sand that runs on below the wate
 // strips of grass beside a street or a quay, near the sea and far from any sand
 const LAWNS = { 'Beach Avenue': [-1576, 144], 'Coal Harbour quay': [-379, 668], 'Yaletown quay': [401, -1331], 'Plaza of Nations': [609, -1248] };
 test('a strip of grass along a street stays grass, however small it is', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
-  const { w, cell, x, y, px } = beaches(read('beaches.bin'), () => 1); for (const [name, [a, b]] of Object.entries(LAWNS)) { const v = px[(Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4 + 3] / 255 * 16 - 8; assert.ok(v < -5, `${name}: sand ${v.toFixed(1)} m into the grass`); }
+  const { w, h, cell, x, y, px } = beaches(read('beaches.bin'), () => 1), to = (v, n) => Math.min(n - 1, Math.max(0, Math.round(v / cell)));      // past the edge of the map its last dots go on, as on the graphics card
+  for (const [name, [a, b]] of Object.entries(LAWNS)) { const v = px[(to(b - y, h) * w + to(a - x, w)) * 4 + 3] / 255 * 16 - 8; assert.ok(v < -5, `${name}: sand ${v.toFixed(1)} m into the grass`); }
 });
 test('what stands on the beaches in summer stands on dry sand, the rafts swim, and the wall has its length', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
   const d = read('beaches.bin'), { w, cell, x, y, px } = beaches(d, () => 1), set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))), at = (a, b) => { const k = (Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4; return { far: px[k + 1] / 255 * 80 - 16, deep: px[k + 2] / 51, lawn: px[k + 3] / 255 * 16 - 8 }; };

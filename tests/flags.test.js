@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every flag on the map is the shared one of src/world/flags.js, in its official proportions. Nobody draws a rough one of his own.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { U } from '../src/core/shared.js'; import { device } from '../src/world/small.js';
 import { DESIGNS, LEAF, RED, flags } from '../src/world/flags.js';
 
 const flat = (p) => Math.abs(p.reduce((a, [x, y], i) => { const q = p[(i + 1) % p.length]; return a + x * q[1] - q[0] * y; }, 0) / 2);
@@ -15,7 +16,8 @@ test('the maple leaf has eleven points, is the same on both sides and as large a
   const r = LEAF.map(([x, y]) => Math.hypot(x, y + .06)), n = r.length, tips = LEAF.filter((p, i) => p[1] > -.3 && r[i] > r[(i + 1) % n] && r[i] >= r[(i + n - 1) % n]); assert.equal(tips.length, 11, tips.join(' | '));
   for (const [x, y] of LEAF) assert.ok(LEAF.some(([a, b]) => a === -x && b === y) || x === 0); const hi = Math.max(...LEAF.map((p) => p[1])), lo = Math.min(...LEAF.map((p) => p[1])), w = Math.max(...LEAF.map((p) => p[0])) * 2; assert.ok(Math.abs(hi - lo - .8396) < .002 && Math.abs(w - .775) < .002); assert.ok(flat(LEAF) > .24 && flat(LEAF) < .32, flat(LEAF));
 });
-test('one drawing for all flags of a place, shown only near it', () => { const moving = [], m = flags([['canada', 10, 20, 30, 3], ['bc', 14, 20, 30, 2]], moving); assert.equal(m.count, 2); moving[0](.1, { x: 5000, y: 0 }); assert.equal(m.visible, false); moving[0](.1, { x: 12, y: 60 }); assert.equal(m.visible, true); assert.ok(m.geometry.index.count / 3 < 400); });
+test('one drawing for all flags of a place, shown only near it', () => { const moving = [], m = flags([['canada', 10, 20, 30, 3], ['bc', 14, 20, 30, 2]], moving); assert.equal(m.count, 2); moving[0](.1, { x: 5000, y: 0 }); assert.equal(m.visible, false); moving[0](.1, { x: 12, y: 60 }); assert.equal(m.visible, true); assert.ok(m.geometry.drawRange.count / 3 < 400);
+  device.small = true; const level = U.uLevel.value; U.uLevel.value = 0; moving[0](.1, { x: 12, y: 60 }); assert.ok(m.geometry.drawRange.count / 3 < 120, 'a phone draws the cloth in fewer pieces'); assert.equal(m.castShadow, false); U.uLevel.value = level; device.small = false; });
 test('no model draws a flag or a maple leaf of its own', () => {
   const root = new URL('../cities/', import.meta.url); for (const city of readdirSync(root)) { let files = []; try { files = readdirSync(new URL(`${city}/models/`, root)).filter((f) => f.endsWith('.js')); } catch { continue; }
     for (const f of files) {

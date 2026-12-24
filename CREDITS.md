@@ -15,6 +15,7 @@ This project stands on open data and open code. Please keep these credits when y
 - **Forest, rock and water on the mountains:** © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified to a dot every 20 m.
 - **Snow lines through the year:** read off Copernicus Sentinel-2 pictures. Contains modified Copernicus Sentinel data 2019 to 2025.
 - **Mountains outside the detailed area:** Terrain Tiles by Mapzen. Canada terrain data contains information licensed under the Open Government Licence – Canada. United States 3DEP and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
+- **Fronts of the old streets, Gastown to Chinatown and Hastings Street:** drawn by hand after looking at the [Vancouver Heritage Site Finder](https://www.heritagesitefinder.ca) of the Vancouver Heritage Foundation, at [Canada's Historic Places](https://www.historicplaces.ca), and at photographs on [Wikimedia Commons](https://commons.wikimedia.org/wiki/Category:Streets_in_Vancouver), among them by LeandroSerafim, Xicotencatl, Spudgun67, eekim, Hinto, Yuet Man Lee and Canadian2006. No photo and no text of theirs is in the game or in this repository. Each building in `cities/vancouver/models/` names its page or photo, see [docs/OLD-STREETS.md](docs/OLD-STREETS.md).
 
 None of these organisations endorses this project.
 
@@ -45,7 +46,10 @@ These works stand visibly in public and are shown as part of the city. They belo
 - **Figure of Diana** on the Vogue Theatre, Bud Graves, 1941, remade in the 1960s. The switch `PLAIN` in `vogue-theatre.js` takes it away
 - **Brush with Illumination** off David Lam Park, Buster Simpson, 1998
 - **A False Creek** on the piers of Cambie Bridge, Rhonda Weppler and Trevor Mahovsky, 2012
+- **Welcome to the Land of Light**, letters on the railing at the foot of Drake Street, Henry Tsang, 1997, renewed in 2022 (two lines of the text only)
 - **Red Horizontal**, benches at David Lam Park, Gisele Amantea, 2005 (without its photos)
+- **Untitled fountain** (the lotus) near Davie Street, Al McWilliams, 2000
+- **Coopers Mews**, Alan Storey, 2002
 
 ## Music
 

@@ -6,8 +6,8 @@
 import { Outboard } from '../sound/outboard.js';
 import { VEHICLES } from './vehicles.js'; import { stands } from './resume.js';
 import { Motorboat } from './motorboat.js';
-import { Berthed } from './berths.js'; import { moving, trail } from '../world/wakes.js';
-import { rise } from '../world/heave.js'; import { swell } from '../world/swell.js';
+import { Berthed } from './berths.js'; import { moving, trail } from '../world/wakes.js'; import { BOAT, float as solid } from '../world/decks.js';
+import { surge } from '../world/heave.js'; import { swell } from '../world/swell.js';
 const G = 9.81, STEP = 1 / 120, { PI, abs, atan2, cos, exp, hypot, max, min, sign, sin } = Math;
 const clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -34,7 +34,7 @@ export function launch(r) { r.fl = { boat: true, up: false, ground: false, gas: 
 // At a point of the hull: 0 open water, 1 land, 2 a dock or a low bridge, 3 a ship or a wall
 export function shut(r, x, y) {
   const { sky, t } = r, w = sky.water(x, y); if (w === null) return 1; if (sky.ships?.over(x, y)) return 3; if (!sky.inCity(x, y)) return 0; if (t.surface(x, y, w + 2.1) > w + .2) return 2;
-  for (const s of r.city.wallsNear(x, y)) { if (s.top < w + .25 || s.bot > w + 1.7) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, k = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * k, y - s.ay - dy * k) < .22) return 3; } return 0;
+  for (const s of r.city.wallsNear(x, y)) { if (s.kind === BOAT || s.top < w + .25 || s.bot > w + 1.7) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, k = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * k, y - s.ay - dy * k) < .22) return 3; } return 0;
 }
 // The same for the hull as it lies now, p metres ahead of its middle: a shore that is flat enough is no obstacle, it slides up on it
 const KEEL = .3, STEEP = .5, KERB = .4, LEDGE = .5;      // m from the waterline down to the keel, which rises to the bow; the steepest bank it climbs, as rise over run; the highest edge; how far apart a slope is measured
@@ -42,7 +42,7 @@ const under = (r, p) => r.z + sin(r.pitch) * p + (p > 2.6 ? .45 : p > 2 ? .05 : 
 function stops(r, x, y, p) {
   const { sky } = r; if (sky.water(x, y) !== null || !sky.inCity(x, y)) return shut(r, x, y); if (sky.ships?.over(x, y)) return 3;
   const k = under(r, p), g = r.t.surface(x, y, k + 2.1); if (g < sky.sea - .5 || g - k > KERB) return 1; if (g > k - .3 && hypot(...bank(r, x, y, k + 2.1)) > STEEP) return 1;
-  for (const s of r.city.wallsNear(x, y)) { if (s.top < k + .55 || s.bot > k + 2) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * t, y - s.ay - dy * t) < .22) return 3; } return 0;
+  for (const s of r.city.wallsNear(x, y)) { if (s.kind === BOAT || s.top < k + .55 || s.bot > k + 2) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * t, y - s.ay - dy * t) < .22) return 3; } return 0;
 }
 // Boats close by as boxes: those that lie there and those under way. A ferry that is away for the night (`gone`) is nowhere.
 let grid = null; const CELL = 24;
@@ -128,7 +128,7 @@ function scrape(r, f, dt) {
 let stirred = () => 0;                                 // the wakes of others around it, see ripples.js. Only those ahead: behind and below, it is its own
 // It rides on the waves that you see: the water at bow, stern and both sides carries it, and the hull is too heavy to follow every ripple
 function float(r, f, dt, more) {
-  const { sky } = r, v = r.v, c = cos(r.a), s = sin(r.a), h = (p, o) => { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; return swell(x, y) + (sky.surf ? rise(sky.surf, x, y) : 0); };
+  const { sky } = r, v = r.v, c = cos(r.a), s = sin(r.a), h = (p, o) => { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; return sky.surf ? surge(sky.surf, x, y) : swell(x, y); };
   const ahead = stirred(r.x + c * 4.4, r.y + s * 4.4) * .7, bow = h(2, 0) + ahead, stern = h(-2, 0), right = h(0, 1), left = h(0, -1), soft = 1 - .45 * f.rise; f.rise += (smooth(4.4, 9, v) - f.rise) * min(1, dt * 1.3);
   let lift = f.wet + (bow + stern + right + left) / 4 * soft + .03 * f.rise, trim = .012 + .046 * f.rise + .075 * exp(-(((v - 4.8) / 1.9) ** 2)) * clamp(f.gas * 1.6, 0, 1) + clamp(more, -4, 4) * .007, tip = atan2(bow - stern, 4) * .85 * soft + trim, bank = clamp(-f.turn * v / G * .66, -.33, .33) * smooth(2, 7, abs(v)) + atan2(left - right, 2) * .8 * soft, fall = -1e9;
   if (f.shore) { const g = lie(r, f, lift, tip, bank); if (g) { ({ lift, tip, bank } = g); if (f.load > .3) fall = -G; } }
@@ -160,10 +160,11 @@ export function settle(r, x, y, a) {
 export const beside = (r) => { const p = r.sky && where(r); if (!p || r.air) return false; const c = cos(p.a), s = sin(p.a), u = clamp(c * (r.x - p.x) + s * (r.y - p.y), -2.4, 2.6); return hypot(p.x + c * u - r.x, p.y + s * u - r.y) < 4.6 && abs(r.z - (p.z ?? r.sky.sea)) < 3.4; };
 const dry = (r, p) => { const f = r.fl; r.z = p.z; r.pitch = p.pitch || 0; r.lean = p.lean || 0; f.wet = r.sky.sea; f.load = 1; f.prop = 0; f.shore = true; return f; };
 export function board(r) { const p = where(r); r.walk = false; stall(r).left = null; const f = launch(r); r.x = p.x; r.y = p.y; r.a = p.a; if (p.dry) return dry(r, p); f.wet = r.z = r.sky.water(p.x, p.y) ?? r.sky.sea; if (!room(r, r.x, r.y, r.a)) settle(r, p.x, p.y, p.a); }
-// Out onto a dock or a shore beside it, the place that is nearest to the helm
+// Out onto a dock or a shore beside it, the place that is nearest to the helm. The fingers between the boats are only 1.1 m wide: there both feet have to fit, no more
+const FINGER = .3;
 export function ashore(r) {
   const f = r.fl; if (!f?.boat || hypot(r.v, f.sway) > 2.2) return false; let best = null; const q = stall(r), h = q.home, high = f.load > .25, low = high ? r.z - KEEL : f.wet;
-  for (const d of [.7, 1.2, 1.8, 2.5, 3.3, 4.2, 5.4, 6.8]) { if (d > 5 && !f.load) break; for (const [p, o] of HULL.concat([[.3, 1.08], [.3, -1.08], [-1.6, 1.05], [-1.6, -1.05], [-2.6, 0]])) { const e = p > 2.5 ? 0 : p < -2.55 ? PI : -sign(o) * PI / 2, [x0, y0] = at(r, p, o), x = x0 + cos(r.a + e) * d, y = y0 + sin(r.a + e) * d; if (!r.sky.inCity(x, y)) continue; const z = r.t.surface(x, y, low + 3.2); if (z < f.wet + .15 || z < low - 1.4 || z > low + 3.3 || !stands(r, x, y, z)) continue; const far = hypot(p + .4, o - .5) + d * 2; if (!best || far < best.far) best = { x, y, z, far }; } if (best) break; }
+  for (const d of [.7, 1.2, 1.8, 2.5, 3.3, 4.2, 5.4, 6.8]) { if (d > 5 && !f.load) break; for (const [p, o] of HULL.concat([[.3, 1.08], [.3, -1.08], [-1.6, 1.05], [-1.6, -1.05], [-2.6, 0]])) { const e = p > 2.5 ? 0 : p < -2.55 ? PI : -sign(o) * PI / 2, [x0, y0] = at(r, p, o), x = x0 + cos(r.a + e) * d, y = y0 + sin(r.a + e) * d; if (!r.sky.inCity(x, y)) continue; const z = r.t.surface(x, y, low + 3.2); if (z < f.wet + .15 || z < low - 1.4 || z > low + 3.3 || !stands(r, x, y, z, FINGER)) continue; const far = hypot(p + .4, o - .5) + d * 2; if (!best || far < best.far) best = { x, y, z, far }; } if (best) break; }
   if (!best) return false; const { x, y, z } = best; q.left = h && hypot(h.x - r.x, h.y - r.y) < 2.5 ? null : { x: r.x, y: r.y, a: r.a, z: high ? r.z : f.wet, ...(high && { dry: true, pitch: r.pitch, lean: r.lean }) }; const from = [r.x, r.y]; r.walk = true; r.place(x, y, [2 * x - from[0], 2 * y - from[1]], z); return true;
 }
 // Out of trouble: on open water close by
@@ -202,16 +203,17 @@ Object.assign(VEHICLES, { motorboat: Object.assign(SPEC, {
 // away, then it is back at its dock. Marked ones are on the map from the start, the others once you have come across them.
 export function moorings({ scene, garage, rider: r, ripples, moving: each, sound, scatter }, berths) {
   const ride = new Motorboat(scene), q = stall(r); ride.wake.ripples = ripples; drawn = scatter; since = null; stirred = (x, y) => ripples.height(x, y); ride.sky = r.sky; q.all = berths.map(([x, y, a, name, open]) => ({ x: x + sin(a) * 1.2, y: y - cos(a) * 1.2, a, name, open: !!open, left: null, z: r.sky.sea })); trail([wake], 5, 2.1); const motor = new Outboard(sound), rest = new Berthed(scene, q.all, r.sky); let t = 0;
+  const lies = { x: 0, y: 0, z: 0, a: 0, p: 0, q: 0 }, driven = () => !r.walk && garage.last === 'motorboat'; solid({ near: (x, y, reach, see) => { const p = ride.at; if (p && !driven() && hypot(p.x - x, p.y - y) < 4 + reach) see(lies, rest.shape, lies); } });      // solid while nobody is at the helm
   const far = (p) => hypot(p.x - r.x, p.y - r.y), least = (f) => q.all.reduce((a, b) => (f(b) < f(a) ? b : a)), take = (b) => { if (q.home) { q.home.left = q.left; q.home.bob.set(ride.bob); } q.home = b; q.left = b.left; b.left = null; ride.bob.set(b.bob); garage.settle('motorboat'); };
   others.more = () => q.all.filter((b) => b !== q.home).map((b) => b.left || b); if (q.left) { const l = q.left; q.home = least((b) => hypot(b.x - l.x, b.y - l.y)); }
   const tend = () => {
-    if (!r.walk && garage.last === 'motorboat') return; for (const b of q.all) if (b.left && far(b.left) > 600 && far(b) > 170) b.left = null; if (q.left && far(q.left) > 600 && far(q.home) > 170) { q.left = null; garage.settle('motorboat'); }
+    if (driven()) return; for (const b of q.all) if (b.left && far(b.left) > 600 && far(b) > 170) b.left = null; if (q.left && far(q.left) > 600 && far(q.home) > 170) { q.left = null; garage.settle('motorboat'); }
     const near = least((b) => far((b === q.home ? q.left : b.left) || b)); if (near !== q.home) take(near);
   };
   // Whoever comes by the map stands on the dock, a step from the edge. The city around may still be loading, so the few boards under the feet
   // are there from the start.
   const TOP = r.sky.sea + .6, step = (h) => [h.x - sin(h.a) * 2.2, h.y + cos(h.a) * 2.2]; for (const h of q.all) if (h.open) { const [x, y] = step(h); r.t.addFloor({ poly: [[x - .4, y - .4], [x + .4, y - .4], [x + .4, y + .4], [x - .4, y + .4]], z: TOP }); }
   ride.meet = (p) => { const h = least((b) => hypot(b.x - p.x, b.y - p.y)), [x, y] = step(h); if (h !== q.home) take(h); q.left = null; garage.settle('motorboat'); return { x, y, z: TOP }; };
-  each.push((dt) => { if ((t -= dt) <= 0) { t = .5; tend(); } const on = !r.walk && garage.last === 'motorboat', p = on ? r : ride.at || r; wake.x = p.x; wake.y = p.y; wake.a = p.a; wake.v = on ? r.v * (1 - r.fl.load) : 0; motor.update(dt, on ? r : null, ride.first); rest.update(dt, r.x, r.y, q.home); });
+  each.push((dt) => { if ((t -= dt) <= 0) { t = .5; tend(); } const on = driven(), p = on ? r : ride.at || r, g = ride.g; lies.x = p.x; lies.y = p.y; lies.a = p.a; lies.z = g.position.y; lies.p = g.rotation.z; lies.q = g.rotation.x; wake.x = p.x; wake.y = p.y; wake.a = p.a; wake.v = on ? r.v * (1 - r.fl.load) : 0; motor.update(dt, on ? r : null, ride.first); rest.update(dt, r.x, r.y, q.home); });
   ride.stops = (x, y) => shut(r, x, y); garage.join('motorboat', ride); tend(); garage.settle('motorboat'); return ride;
 }

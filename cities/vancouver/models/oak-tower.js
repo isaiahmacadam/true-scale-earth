@@ -3,11 +3,11 @@
 // green glass with a round bay on a concrete cone, and above it a wide concrete bowl with the tree.
 // Measured in the 2016 federal laser scan: outline, height of every storey (2.90 m, read from the edges of the balconies), terrace 58.8 m, rim of
 // the bowl 59.9 m, curve of the roof 61.9 to 64.4 m, chimneys 64.7 m, balconies and half landings at the back, low wing 10.3 m, ground.
-// From photos (Flickr 4162929059, 53976844319, 3210476739, 862668262, 862667648, 862668456, 861807283, 9149194020, only looked at): how the
-// windows are divided, the bay, cone and bowl, piers and lobby, pool, granite wall on the street, colours.
+// Photos on Wikimedia Commons, looked at 2026-12-24: "Vancouver Eugenia Place (3925264726).jpg", Thomas Woodtli, 2009, and "2018-01-22 Sylvia Hote;
+// (39950384541).jpg", Darren Kirby (the tower beside the hotel): how the windows are divided, the bay, bowl and tree, chimneys, colours.
 // Architect Richard Henriquez, first pin oak planted 1987; it died, and a new pin oak of about 10 m was lifted up on 1 November 2017: cbc.ca, "Eugenia
 // Place tree", 2017-11-01. House and tree together show how high the old forest stood here: viewpointvancouver.ca, 2017-11-02. Both read 2026-12-24.
-// Estimated: how much the oak has grown since, the windows at the back, everything in the lobby, low wing and plants. 3D made with: Claude Opus 5.6
+// Guessed: concrete cone, piers, pool and granite wall at the street, how much the oak has grown since, the back, everything in the lobby, low wing and plants. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
 

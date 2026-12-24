@@ -1,0 +1,24 @@
+{
+ "about": "Greenery that the map does not know: weeping willows, thick shrubs and planted beds, each place with its source. Drawn by src/world/greenery.js. Metres east and north, as everywhere.",
+ "places": [
+  {
+   "name": "Entrance to Granville Island, Anderson Street under the bridge",
+   "date": "2026-12-24",
+   "source": "Willows: City of Vancouver, public trees (three Salix babylonica at 1318 Cartwright Street); their height and spread and the shrubs on the right from the provincial laser scan of 2018. Shrubs on the left and the clipped ones by the sidewalk: photo of 2010 by Geoff Peters, https://commons.wikimedia.org/wiki/File:Granville_Island_Sign_(4720461608).jpg",
+   "guess": "The scan cannot see below the bridge, so the height of the shrubs there is read from the photo by eye, and where each one stands is drawn by lot.",
+   "trees": [
+    { "at": [-1131.93, -1605.55], "high": 10.5, "wide": 3.7, "kind": 5655, "swap": 4.2 },
+    { "at": [-1138.2, -1609.75], "high": 14, "wide": 4.4, "kind": 5655, "swap": 4.2 },
+    { "at": [-1154.96, -1625.66], "high": 12.5, "wide": 4.2, "kind": 5655, "swap": 4.2 }
+   ],
+   "beds": [
+    { "note": "left of the road, behind the gateway", "edge": [[-1147.69, -1594.85], [-1158.57, -1606.74]], "deep": 5.4, "side": "right", "low": 0.5, "high": 2.6 },
+    { "note": "left of the road, before the path crosses", "edge": [[-1162.62, -1611.17], [-1170.59, -1619.88]], "deep": 6.4, "side": "right", "low": 0.5, "high": 3.0 },
+    { "note": "left of the road, between the two frames nearest the entrance", "edge": [[-1178.16, -1628.15], [-1189.78, -1640.84]], "deep": 7.6, "side": "right", "low": 0.5, "high": 3.4 },
+    { "note": "under the first two willows", "edge": [[-1137.07, -1605.23], [-1148.1, -1616.83]], "deep": 3.6, "side": "left", "low": 0.55, "high": 1.2, "share": 0.62, "clipped": true },
+    { "note": "under the third willow, thick towards the slope as the scan shows", "edge": [[-1152.21, -1621.48], [-1160.87, -1630.64]], "deep": 8.5, "side": "left", "low": 0.8, "high": 1.7, "share": 0.85, "clipped": true },
+    { "note": "beside the path up from the seawall", "edge": [[-1167.81, -1638.97], [-1178.36, -1650.34]], "deep": 3.4, "side": "left", "low": 0.6, "high": 1.5, "share": 0.7, "clipped": true }
+   ]
+  }
+ ]
+}

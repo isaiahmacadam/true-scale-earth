@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Site, surfaced } from './site.js';
 import { pack } from './slim.js';
-import { away, handOver, pixel } from './small.js';
+import { away, handOver, onPhone, pixel, simplest } from './small.js';
 import { aside } from './afar.js';
 import { U } from '../core/shared.js';
 
@@ -19,8 +19,10 @@ const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); o.userDa
 // a Site that only stands for a while: what is put into it needs no loading of its own
 export const passing = (terrain) => Object.assign(new Site(terrain), { passing: true });
 
-// parts: [{ at: [x, y, z], r, far(site), near(site), fine(site) }], one for each building; r is how far it reaches from its middle
-export function later(s, parts, { size = 8, spread = 38 } = {}) {
+// parts: [{ at: [x, y, z], r, far(site), near(site), fine(site) }], one for each building; r is how far it reaches from its middle.
+// phones: the part of the usual distance from which a phone puts the details together, 0 for never. Below 1 they cast no shadow there: see shadowOnly.
+// alone: the simple shape stays an object of its own instead of joining its neighbourhood (see together): as one object that is drawn whole as soon as any of it is in view
+export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = false } = {}) {
   const { terrain } = s;                               // the functions below live on: they must not hold on to the whole site with its walls and tiles
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), groups = [];
   for (const p of parts) { let g = groups.findLast((q) => q.list.length < size && apart(q.at, p.at) < spread); if (!g) groups.push(g = { list: [], made: null, work: null }); g.list.push(p); g.at = [0, 1, 2].map((k) => g.list.reduce((n, q) => n + q.at[k], 0) / g.list.length); }
@@ -28,23 +30,23 @@ export function later(s, parts, { size = 8, spread = 38 } = {}) {
   let end = 0; shapes.forEach((q, i) => { groups[i].from = end; groups[i].to = end += q.index.count; });
   const joined = mergeGeometries(shapes, false); joined.computeBoundingSphere(); joined.userData.rods = shapes.flatMap((q, i) => q.userData.rods.map((r) => r.map((n) => n + groups[i].from))); const mesh = surfaced(joined); all.add(mesh); s.extra.push(all);
   // the simple shape leaves out the groups that stand there in detail: their corners all lie in one point
-  const simple = all.userData.simple = { mesh, own: mesh.geometry.index.array.slice(), start: 0, groups };
+  const simple = { mesh, own: mesh.geometry.index.array.slice(), start: 0, groups }; if (!alone) all.userData.simple = simple;
   const refresh = (g) => { const to = simple.mesh.geometry.index, { own, start } = simple; if (g.made) to.array.fill(to.array[start + g.from], start + g.from, start + g.to); else to.array.set(own.subarray(g.from, g.to), start + g.from); to.addUpdateRange(start + g.from, g.to - g.from); to.needsUpdate = true; if (simple.mesh === mesh) mesh.visible = groups.some((q) => !q.made); };
   function* build(g) {
     const near = passing(terrain), fine = passing(terrain); for (const p of g.list) { p.near(near); yield; p.fine(fine); yield; }
     const a = near.finish(); yield; const b = fine.finish(); yield; g.made = new THREE.Group().add(a, b); g.fine = b; g.work = null; shade(g); all.add(g.made); refresh(g);
   }
   // Phones draw no shadows of the small parts: the shadow of a moulding is finer than what a small screen shows, and every part would be drawn twice
-  const shade = (g) => { const on = U.uLevel.value > 0; if (g.casts !== on) g.fine.traverse((o) => { if (o.userData.casts ??= o.castShadow) o.castShadow = on; }); g.casts = on; };
+  const shade = (g) => { const want = phones < 1 && onPhone() ? 0 : U.uLevel.value ? 2 : 1; if (g.casts === want) return; g.casts = want; [g.made.children[0], g.fine].forEach((half, i) => half.traverse((o) => { if (o.userData.casts ??= o.castShadow) o.castShadow = want > i; })); };
   const drop = (g) => { all.remove(g.made); clear(g.made); g.made = g.fine = g.casts = null; refresh(g); };
   const was = new THREE.Vector3(1e6, 0, 0);
   const step = all.userData.settle = () => {
-    const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach(); let next = null;
+    const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach() * (phones < 1 && onPhone() ? phones : 1); let next = null;
     for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > NEAR * k + GONE) drop(g); } else if (g.d < NEAR * k) { if (jump) { for (const _ of g.work || build(g)); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > NEAR * k + GONE) g.work = null; }
     if (next) (next.work ||= build(next)).next();
   };
   s.moving.push(step);
-  (s.later ||= []).push((site) => { for (const p of parts) { p.near(site); p.fine(site); } }); return groups;
+  s.afterwards(function* (site) { for (const p of parts) { p.near(site); yield; p.fine(site); yield; } }); return groups;
 }
 
 // Small parts round one place that are put together when the camera comes within `reach` metres, one of `makes` on every frame (or all
@@ -60,7 +62,7 @@ export function visited(s, [x, y], reach, makes, { solid = false } = {}) {
     if (all.visible && !made) { work ||= build(); if (jump) for (const _ of work); else work.next(); } else if (far > reach + 200) { if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
     if (all.visible && made && now.length) for (const move of moving) move(...now);
   };
-  s.moving.push(step); (s.later ||= []).push((site) => { for (const make of makes) make(site); }); return all;
+  s.moving.push(step); s.afterwards(function* (site) { for (const make of makes) { make(site); yield; } }); return all;
 }
 
 // The same for the many small things of one building, such as what stands in its shops: everything within 40 metres is loaded and drawn as one.
@@ -93,5 +95,5 @@ function join(list) {
     n += p.count; k += s.own.length; m.removeFromParent(); m.geometry.dispose(); m.geometry = NONE; s.mesh = all;      // the streets still know their old object, but nothing in it
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('look', new THREE.BufferAttribute(look, 2)); geo.setIndex(new THREE.BufferAttribute(whole, 1)); geo.userData.rods = rods; const { far } = aside(geo).userData, both = geo.index.array; both.set(index); pack(all, TOWN, false); geo.computeBoundingSphere(); handOver(geo).setIndex(new THREE.BufferAttribute(both, 1)); all.receiveShadow = true;
-  if (far) all.onBeforeRender = (r, s, camera, g) => { const on = away(all, camera) * pixel(r, camera) > far.off; g.setDrawRange(on ? far.start : 0, on ? far.count : far.start); }; return all;
+  if (far) all.onBeforeRender = (r, s, camera, g) => { const less = simplest(far, away(all, camera) * pixel(r, camera)); g.setDrawRange(less ? less.start : 0, less ? less.count : far.start); }; return all;
 }

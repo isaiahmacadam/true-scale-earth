@@ -4,6 +4,7 @@
 // Source: own design, after the habit of common street trees. The proportions are a guess.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
+import { curtain } from './weeping.js';
 
 const TURN = 2.39996, UP = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), D = new THREE.Vector3();
 // how a crown is built, by its shape in trees.js: limbs, how steeply they climb, how far a branch stands off its limb (radians), how much of the trunk goes on through the crown
@@ -12,6 +13,7 @@ const HABIT = {
   2: { limbs: 20, climb: 3.4, open: .42, leader: .97, girth: .058 },
   3: { limbs: 12, climb: .62, open: .95, leader: .5, girth: .05 },
   4: { limbs: 13, climb: 1.5, open: .75, leader: .72, girth: .055 },
+  7: { limbs: 15, climb: .95, open: .8, leader: .62, girth: .085 },
 };
 
 // a bent, thinning pipe through the points of a line
@@ -34,7 +36,7 @@ const at = (line, t, p, way) => { const f = Math.min(.9999, Math.max(0, t)) * (l
 export function branches(kind, S, r, solid, spray) {
   const make = () => ({ pos: [], nor: [], uv: [], shade: [], idx: [] }), wood = make(), fine = make(), tips = [], H = S.tall, yb = S.base * H, span = H - yb, T = HABIT[kind];
   const root = r() * 6, top = yb + span * T.leader, trunk = bow(new THREE.Vector3(), new THREE.Vector3((r() - .5) * .12, top * .5, (r() - .5) * .12), new THREE.Vector3((r() - .5) * .16, top, (r() - .5) * .16), 8, r, .05), thick = (t) => T.girth * (t < .02 ? 1.45 : 1) * (1 - .88 * Math.pow(t, 1.25)); pipe(wood, [trunk[0], at(trunk, .05, new THREE.Vector3()), ...trunk.slice(1)], (t, a) => thick(t) * (1 + .16 * Math.max(0, 1 - t * 9) * Math.sin(a * 3 + root)), 12);      // the foot spreads into roots
-  const twigs = (p, way, long, twice) => {               // a picture of a spray, at the end of a branch two of them crossed
+  const twigs = S.skirt ? curtain({ fine, tips, r, spray, S }) : (p, way, long, twice) => {               // a picture of a spray, at the end of a branch two of them crossed
     const roll = r() * 3.14; for (const q of twice ? [0, 1.57] : [0]) { tips.push({ p: p.clone(), way: way.clone(), long, roll: roll + q });
       B.crossVectors(way, Math.abs(way.y) > .9 ? D.set(1, 0, 0) : UP).normalize().applyAxisAngle(way, roll + q); const b = fine.pos.length / 3, w = long * .46; C.crossVectors(B, way);
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { fine.pos.push(p.x + B.x * (u - .5) * 2 * w + way.x * v * long, p.y + B.y * (u - .5) * 2 * w + way.y * v * long, p.z + B.z * (u - .5) * 2 * w + way.z * v * long); const L = Math.hypot(p.x, p.z, .4); fine.nor.push(p.x / L * .7 + C.x * .3, .6, p.z / L * .7 + C.z * .3); fine.uv.push(spray[0] + u * spray[2], spray[1] + v * spray[2]); fine.shade.push(.8 + .2 * v); }

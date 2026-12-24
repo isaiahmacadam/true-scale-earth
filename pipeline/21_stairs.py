@@ -68,7 +68,8 @@ def main():
         out.append([kind, round(wide, 1)] + [round(v, 1) for p in ln.simplify(.15).coords for v in p[:2]])
     out.sort(key=lambda f: (round(f[2] / 60), f[3])); f = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"
     up = CACHE / "flights.json"; up = [[CONCRETE, 2.4] + r for r in json.loads(up.read_text())] if up.exists() else []      # from a walkway in the air: step 05 found their two heights, and draws the slab below the steps unless they begin below a deck
-    f.write_text('{"source":"lines from OpenStreetMap through Overture, heights from the federal laser scan, widths mostly guessed","flights":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out) + '],\n"up":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in up) + "]}\n"); print(f"{len(out)} flights and {len(up)} up to a walkway, {f.stat().st_size / 1e3:.0f} KB. Width measured for {found}. Left out: {left}")
+    ramps = CACHE / "ramps.json"; ramps = json.loads(ramps.read_text()) if ramps.exists() else []      # folded ramps, worked out in zigzag.py
+    f.write_text('{"source":"lines from OpenStreetMap through Overture, heights from the federal laser scan, widths mostly guessed","flights":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out) + '],\n"up":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in up) + '],\n"ramps":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in ramps) + "]}\n"); print(f"{len(out)} flights and {len(up)} up to a walkway, {len(ramps)} folded ramps, {f.stat().st_size / 1e3:.0f} KB. Width measured for {found}. Left out: {left}")
 
 
 if __name__ == "__main__": main()

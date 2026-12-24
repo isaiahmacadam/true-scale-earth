@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Angel of Victory in front of Waterfront Station: Coeur de Lion MacCarthy (1881 to 1979), 1921, put up by the Canadian Pacific Railway for its workers who
-// died in the war. An angel lifts a fallen soldier to heaven. Shapes: photos on Flickr from the front (54034023481, 55513636481, 49223336827), from his
-// side (51072835898, 3599901591) and of the feet (6211201362). Place, height of the pedestal, and 4.6 m at least up to the wing: federal laser scan (maps have it 30 m off). Guessed: the backs. The work isn't covered by
-// this project's licence, see CREDITS.md. 3D made with: Claude Opus 5.6
+// died in the war. An angel lifts a fallen soldier to heaven. Shapes: Wikimedia Commons, category "Angel of Victory, Vancouver", and for the backs "Angel of
+// Victory, Montreal", which is a cast of the same figure (public art list of the City, no. 24). There the wreath is whole, here a few leaves are left of it.
+// Place, height of the pedestal, and 4.6 m at least up to the wing: federal laser scan (maps have it 30 m off). Guessed: how thick the pedestal is.
+// The work isn't covered by this project's licence, see CREDITS.md. 3D made with: Claude Opus 5.6
 import { Sculpt, aged, statues } from '../../../src/world/sculpt.js';
 import { FINISH } from '../../../src/world/site.js';
 import { place, stack } from '../../../src/world/plinth.js';
@@ -40,8 +41,10 @@ export function soldier() {
 export function angel() {
   const s = new Sculpt({ k: .022, cell: .0165 }), h = new Sculpt({ k: .02, cell: .0078 }), f = [.72, .69], l = [-.69, .72], on = (c, a, b, z) => [c[0] + f[0] * a + l[0] * b, c[1] + f[1] * a + l[1] * b, z];
   // the long robe is blown back round her legs; below it her bare feet
-  s.limb([[-.20, .0, 1.06, .215], [-.19, .02, 1.35, .185], [-.14, .02, 1.72, .165], [-.05, .0, 2.12, .122]], { folds: [12, .020, .4, 1.5], k: .02 }).limb([[-.36, -.06, 1.08, .10], [-.38, -.07, 1.42, .115], [-.27, -.05, 1.90, .085], [-.18, .0, 2.12, .05]], { folds: [7, .016, 0, 2], k: .05 });
-  s.part((x, y, z) => z - 1.03 - .022 * sin(x * 21) - .02 * sin(y * 17 + 1), [-.75, -.5, .7], [.3, .5, 1.12], { cut: true, k: .012 });
+  s.limb([[-.24, -.09, 1.05, .205], [-.22, -.03, 1.35, .190], [-.14, .01, 1.72, .168], [-.05, .0, 2.12, .122]], { folds: [12, .020, .4, 1.5], k: .02 }).limb([[-.44, -.19, 1.07, .115], [-.43, -.15, 1.40, .125], [-.29, -.08, 1.90, .090], [-.18, .0, 2.12, .05]], { folds: [7, .018, 0, 2], k: .06 });
+  // behind her the cloth of the base runs on upwards as far as her shoulders
+  s.limb([[-.06, -.13, 1.08, .105], [-.13, -.21, 1.32, .110], [-.17, -.20, 1.68, .100], [-.13, -.13, 2.06, .080], [-.08, -.10, 2.40, .050]], { folds: [9, .016, 0, 3], k: .04 });
+  s.part((x, y, z) => z - 1.03 - .022 * sin(x * 21) - .02 * sin(y * 17 + 1), [-.75, -.5, .7], [.3, .5, 1.12], { cut: true, k: .012 }).limb([[-.06, -.12, .96, .10], [-.12, -.20, 1.25, .108]], { folds: [9, .016, 0, 3], k: .03 });
   for (const [x, y, z, t] of [[-.02, .06, .87, 1], [-.29, .085, .85, -1]]) { s.limb([[x - .01, y - .06, 1.15, .056], [x, y - .02, z + .09, .043], [x, y, z, .034]], { k: .02 }); h.in([x, y, z], [t * .12, .52, -.85], [0, .85, .52], 1, (q) => { q.limb([[0, -.03, -.035, .030], [0, .03, -.032, .034], [.002 * t, .085, -.045, .032], [.002 * t, .125, -.052, .024]], { flat: [[0, 0, 1], .85], k: .02 }).ball([0, -.035, -.045], [.028, .032, .028], { k: .015 }); for (let i = 0; i < 5; i++) q.limb([[(-.034 + i * .017) * -t, .135 - i * .006, -.056, .012 - i * .001], [(-.037 + i * .0185) * -t, .168 - i * .009, -.060, .0115 - i * .0013]], { k: .004 }); }); }
   // the tunic falls over the belt in a frill
   s.limb([[-.055, 0, 2.06, .178], [-.03, 0, 2.20, .136]], { folds: [16, .013, 0, 3], k: .008 }).limb([[-.025, 0, 2.215, .138], [-.02, 0, 2.245, .138]], { k: .003 }).limb([[-.02, 0, 2.25, .126], [0, .005, 2.42, .138], [.015, 0, 2.56, .088]], { folds: [14, .006, 1, 2], k: .012 });

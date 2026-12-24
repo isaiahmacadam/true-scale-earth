@@ -48,7 +48,7 @@ const heap = () => many(26, (a, r) => ({ a: a + r(0) * 2, dir: r(7) * 6.3, len: 
 export class Beach {
   constructor(scene, city, terrain, map, scatter, set = {}) {
     const wood = logMaterial(), logs = logModels(); for (const k in logs) { slim(logs[k]); scatter.add(k, logs[k], wood, 400); }
-    this.city = city; this.t = terrain; this.map = map; this.at = [1e9, 1e9]; this.floors = -1; this.reach = 1; this.far = { value: REACH };
+    this.city = city; this.t = terrain; this.map = map; this.at = [1e9, 1e9]; this.floors = -1; this.reach = this.more = 1; this.far = { value: REACH };
     const leaf = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
       key: 'beach', uniforms: { uFar: this.far }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute vec4 tone; uniform float uTime, uFar; varying float vB; varying vec3 vT;',
       vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
@@ -88,7 +88,7 @@ export class Beach {
   }
   update(x, y, up = 0, day = 1) {
     this.rafts.update(U.uTime.value); if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5 && this.floors === this.city.floors && day === this.day) return; this.day = day; this.summer(x, y); this.at = [x, y]; this.up = up; this.floors = this.city.floors;
-    const R = REACH * Math.min(1, this.reach), { t: T, pools: [tufts, heaps, sticks], map: { w, h, cell, px, x: X, y: Y } } = this, sea = SHORE.uSea.value; this.far.value = R; for (const p of this.pools) p.begin();
+    const R = REACH * Math.min(1, this.reach) * this.more, { t: T, pools: [tufts, heaps, sticks], map: { w, h, cell, px, x: X, y: Y } } = this, sea = SHORE.uSea.value; this.far.value = R; for (const p of this.pools) p.begin();
     if (up - T.ground(x, y) < R) for (let j = Math.max(0, Math.floor((y - R - Y) / cell)), j1 = Math.min(h, (y + R - Y) / cell); j < j1; j++) for (let i = Math.max(0, Math.floor((x - R - X) / cell)), i1 = Math.min(w, (x + R - X) / cell); i < i1; i++) {
       const k = (j * w + i) * 4, L = px[k + 3], x0 = X + i * cell, y0 = Y + j * cell; if (Math.hypot(x0 - x, y0 - y) > R + 3) continue;
       if (L > 70 && L < 190) for (let n = 0; n < 26; n++) {

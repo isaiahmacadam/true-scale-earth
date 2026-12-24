@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Shakespeare monument in Stanley Park, a pier of brick with a carved portrait, among the trees of the Shakespeare Garden. J. F. Watson, 1935.
-// Place: the City's list of public art; the trees hide it from the laser scan. Shape: a photo on Flickr (from the front left). Guessed: height, back and the
-// tablets on the sides. 3D made with: Claude Opus 5.6
+// Place, brick and limestone: the City's list of public art, no. 88; the trees hide it from the laser scan. The words on it: placesthatmatter.ca, "Shakespeare
+// Garden". Guessed, because no source that may be used shows it yet: its form and height, the portrait, the tablets and the top. 3D made with: Claude Opus 5.6
 import { Sculpt, aged, statues } from '../../../src/world/sculpt.js';
 import { FINISH } from '../../../src/world/site.js';
 import { place, stack } from '../../../src/world/plinth.js';

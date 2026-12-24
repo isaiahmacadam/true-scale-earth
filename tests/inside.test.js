@@ -20,3 +20,9 @@ const cities = readdirSync(new URL('../cities', import.meta.url)).filter((c) => 
 test('beside the library no tree and no lamp stands in its walls', { skip: !cities.length && 'no map files here' }, async () => {
   for (const city of cities) { const { trees, out } = await checkInside(city, [356, -560, 90]); assert.ok(trees > 20, `${trees} trees`); assert.deepEqual(out.map(sayInside), [], 'run pipeline/23_inside.py, the last step of the map build'); }
 });
+
+test('a crown keeps out of the barrier of a raised road, and a tree below one stays lower', async () => {
+  const { raised } = await import('../tools/check-inside.mjs'), T = { rideable: (x) => x > 2, deck: (x) => x > 2 ? 8 : null };      // a road 8 m up that begins 2 m east of the trunk
+  assert.ok(raised([0, 0, 0, 16, 6, 0], T, 0).wide < 3.5); assert.equal(raised([0, 0, 0, 5, 3, 0], T, 0).wide, Infinity); assert.equal(raised([-9, 0, 0, 16, 6, 0], T, 0).wide, Infinity);
+  assert.ok(raised([5, 0, 0, 9, 3, 0], T, 0).trunk); assert.ok(!raised([5, 0, 0, 5, 3, 0], T, 0).trunk); assert.ok(!raised([5, 0, 8, 9, 3, 0], T, 0).trunk, 'it stands on the road itself, in a planter');
+});

@@ -14,7 +14,7 @@ export function entry(f, kind, rnd) {
   const r = (k) => rnd(f.no, Math.round(f.a[0] * 10), k), of = (l, k) => l[Math.min(l.length - 1, r(k) * l.length | 0)], grand = kind === 'lobby' || kind === 'hotel';
   const door = grand ? (f.W > 5 ? 2 : 1.05) : kind === 'home' ? 1.05 : kind === 'garage' ? Math.min(f.W - .5, 6) : f.W > 3.4 ? 1.9 : 1, head = grand ? Math.min(f.top - .5, f.z + 3.9) : kind === 'garage' ? Math.min(f.top - .4, f.z + 2.9) : Math.min(f.top - .3, f.z + (kind === 'home' ? 2.75 : 2.2));
   const side = (f.W - door) / 2, reach = Math.max(0, Math.min(kind === 'hotel' ? 3.2 : 2.1, f.walk - 1.2)), roof = kind !== 'backdoor' && kind !== 'garage' && reach > .7 && head - f.high > 2.5 && (kind === 'hotel' || r(1) < .8);
-  return { grand, door, head, side, stone: of(STONE, 2), frame: of(FRAME, 3), paint: of(DOOR, 4), deep: kind === 'garage' ? .55 : kind === 'backdoor' ? .14 : f.W > 4 ? .9 : .5, canopy: roof ? { out: reach, z: head + .02, glass: r(5) < .4 } : null, foot: f.low - .5, r };
+  return { grand, door, head, side, stone: of(STONE, 2), frame: of(FRAME, 3), paint: of(DOOR, 4), deep: f.back ? .14 : kind === 'garage' ? .55 : kind === 'backdoor' ? .14 : f.W > 4 ? .9 : .5, canopy: roof ? { out: reach, z: head + .02, glass: r(5) < .4 } : null, foot: f.low - .5, r };
 }
 
 export function entryShell(m, f, kind, rnd) {

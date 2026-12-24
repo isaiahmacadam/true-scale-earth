@@ -8,7 +8,11 @@ export function parse(buffer) {
   const n = new DataView(buffer).getUint32(0, true);
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n)));
   const out = { meta: head.meta };
-  for (const [k, [type, offset, length]] of Object.entries(head.arrays)) out[k] = new TYPES[type](buffer, 4 + n + offset, length);
+  for (const [k, [type, offset, length, step]] of Object.entries(head.arrays)) {
+    let a = new TYPES[type](buffer, 4 + n + offset, length);
+    if (step) { a = a.slice(); for (let i = step; i < length; i++) a[i] += a[i - step]; }      // stored as steps from the value before; wraps around like the way there
+    out[k] = a;
+  }
   return out;
 }
 
@@ -34,9 +38,10 @@ async function column(url, i) {
 const plain = (buf) => new Uint8Array(buf, 0, 1)[0] === 0x22 ? unpack(JSON.parse(new TextDecoder().decode(buf))) : buf;
 export const bytes = async (url, signal) => plain(await (await get(url, signal)).arrayBuffer());                       // a file as it is, such as the recording in public/music
 
-export const load = (url) => again(() => read(url));
-async function read(url) {
-  const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
+// given: the bytes, where somebody has asked for them already (core/ahead.js)
+export const load = (url, given) => given ? read(url, given) : again(() => read(url));
+async function read(url, given) {
+  const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = given ? await given : tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
   // some hosts unpack gzip for us, some do not
   if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

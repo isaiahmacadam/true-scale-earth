@@ -4,10 +4,11 @@
 // entrance to the pond on the north side, and the small observatory with its dome beside it.
 // Measured in the 2016 federal laser scan: the cone (22.5 m high at 20 m from the middle, 32 m at 4.9 m, lip at 36 m), its edge at 21.6 m,
 // roofs of the wings (17.3 m) with two raised halls (19.7 m), the court, the bridge and its two arms (11.4 down to 10.6 m), the dome.
-// From photos of 2008 to 2019 (Flickr 12400984915, 3707022279, 19029467519, 19626699583, 5692129759, 37220272752, 4637300893, 3808974973):
-// saucer with its coffers, pillars with arches, window band, panels, glass entrance. Outlines: OpenStreetMap. Architect and year:
+// Photos on Wikimedia Commons, looked at 2026-12-24: "Museum of Vancouver.jpg", Ɑ, 2019, "Museum of Vancouver and H.R. MacMillan Space Centre
+// WLM2012.JPG", MRDXII, 2012, and "Museum of Vancouver back.jpg", Jeff Hitchcock, 2017 (glass entrance): saucer with its coffers, pillars with
+// arches, window band, patterned panels. Outlines: OpenStreetMap. Architect and year:
 // Wikipedia, Museum of Vancouver and H. R. MacMillan Space Centre (read 2026-12-23).
-// Estimated: heights inside the saucer (from photos), number of coffers, hall behind the glass, corners of the wings, doors, lamps.
+// Guessed: heights inside the saucer, number of coffers, hall behind the glass, corners of the wings, doors, lamps.
 // The Crab and its pool are in the-crab.js. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';

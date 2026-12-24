@@ -22,7 +22,7 @@ export const shelterPanes = () => { const c = { c: '#8fa8a0', r: .06 }, k = new 
 
 export function propModels() {
   const g = edgeModels();
-  let k = new Kit(); for (let i = 0; i < 4; i++) k.box(.11, .04, 1.7, wood, -.18 + i * .13, .45, 0); for (let i = 0; i < 3; i++) k.box(.035, .1, 1.7, wood, -.3 - i * .025, .6 + i * .13, 0);
+  const slat = { ...wood, paint: 1 }; let k = new Kit(); for (let i = 0; i < 4; i++) k.box(.11, .04, 1.7, slat, -.18 + i * .13, .45, 0); for (let i = 0; i < 3; i++) k.box(.035, .1, 1.7, slat, -.3 - i * .025, .6 + i * .13, 0); k.box(.006, .05, .15, { c: '#a08a55', r: .4, m: .6 }, -.329, .86, 0);      // the small plate for the person whom a bench remembers, without a name
   for (const z of [-.7, .7]) k.box(.5, .05, .06, dark, 0, .41, z).box(.05, .41, .06, dark, .18, .2, z).box(.05, .9, .06, dark, -.29, .45, z); g.bench = k.build();
   k = new Kit(); const red = { c: '#b3261e', r: .45 }; k.cyl(.17, .17, .06, 14, red, 0, .03, 0).cyl(.12, .11, .5, 14, red, 0, .3, 0).cyl(.15, .15, .05, 14, red, 0, .56, 0).ball(.115, red, 0, .58, 0, 12).cyl(.03, .03, .08, 6, steel, 0, .72, 0).cyl(.055, .055, .36, 10, steel, 0, .42, 0, Math.PI / 2, 0, 0).cyl(.075, .075, .18, 10, steel, .12, .38, 0, 0, 0, Math.PI / 2); g.hydrant = k.build();
   k = new Kit(); k.cyl(.28, .3, .95, 16, dark, 0, .5, 0).cyl(.31, .31, .06, 16, steel, 0, .98, 0).cyl(.2, .2, .02, 16, { c: '#080808', r: 1 }, 0, 1.015, 0); g.waste = k.build();
@@ -61,7 +61,7 @@ export function propModels() {
 // object kind in the tile data -> model, draw distance
 export const KINDS = [['bench', 110], ['hydrant', 90], ['waste', 100], ['shelter', 220], ['rack', 90], ['dock', 160], ['post', 100], ['bollard', 80], ['lamp', 300], ['pole', 300], ['signal', 260], ['lamp', 300], ['planter', 110], ['fountain', 80], ['art', 160], ['stop', 150],
   ['railBlack', 170], ['railWhite', 170], ['railGrey', 170], ['railCable', 170], ['blocks', 170], ['lowWall', 170], ['lantern', 260], ['globe', 260], ['disc', 260], ['boxlamp', 260], ['gastown', 260], ['chain', 120], ['stub', 120], ['benchIron', 130], ['coping', 210],
-  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300], ['trunk', 300], ['lightTubes', 300], ['trough', 130], ['bikeSignal', 150], ['benchSteel', 130], ['tallGrass', 150], ['hook', 260]];
+  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300], ['trunk', 300], ['lightTubes', 300], ['trough', 130], ['bikeSignal', 150], ['benchSteel', 130], ['tallGrass', 150], ['hook', 260], ['lightPost', 90]];
 export const PIECES = new Set([16, 17, 18, 19, 20, 21, 27, 30]);      // pieces that join end to end
 // lamps: object kind -> how far the light hangs over the street, its height, and how wide a pool it makes (metres)
-export const LIGHTS = { 8: [2, 8.45, 25], 11: [2, 8.45, 25], 22: [0, 3.5, 13], 23: [0, 3.9, 13], 24: [0, 4.9, 16], 25: [0, 3.8, 13], 26: [0, 3.8, 14], 38: [2, 7.6, 18], 40: [.4, 5.4, 19], 45: [.78, 4.15, 14] };
+export const LIGHTS = { 8: [2, 8.45, 25], 11: [2, 8.45, 25], 22: [0, 3.5, 13], 23: [0, 3.9, 13], 24: [0, 4.9, 16], 25: [0, 3.8, 13], 26: [0, 3.8, 14], 38: [2, 7.6, 18], 40: [.4, 5.4, 19], 45: [.78, 4.15, 14], 46: [0, .88, 5] };

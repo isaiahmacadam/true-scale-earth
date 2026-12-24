@@ -10,7 +10,7 @@ import { Batch, Pieces, boxAt } from './batch.js';
 import { Groves } from './groves.js';
 import { FULL, SLACK, Boxes } from './blocks.js';
 import TileWorker from '../city/tile.worker.js?worker';
-import { groundMaterial, paintMaterial, facadeMaterial } from '../core/materials.js';
+import { groundMaterial, paintMaterial, facadeMaterial, railingMaterial } from '../core/materials.js'; import { firstCorner } from '../core/corner.js';
 import { SHELLS, shopMaterial, shopMesh } from './shops.js';
 
 const index = (d, idx) => new THREE.BufferAttribute(d.pos.length / 3 < 65535 ? new Uint16Array(idx) : idx, 1);
@@ -21,36 +21,38 @@ const GROUND = [['place', 'place', 4], ['mat', 'mat', 4]], FACADE = [['place', '
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });      // for a shape that only casts a shadow
 const NEAR = 80, LIGHT = 650;                           // m, up to here the ground is exact, then right to within 10 cm, and then a light copy
 const SILENT = 120000;                                   // ms
-const COMES = 900, GOES = 1200;                           // m, the exact ground of a tile is fetched and given back at these distances
+const COMES = 750, SPARE = 100;                          // m, the exact ground of a tile is fetched at this distance, and given back that much further off
 
 export class City extends Solid {
   constructor(scene, man, base, terrainRaw, trees, shops, gl, most = 3) {      // most: threads that build tiles. Each needs up to 170 MB
-    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
+    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.each = 2; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
-    this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
+    this.mats = { ground: groundMaterial(), paint: paintMaterial(), railing: railingMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 5.25 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.64 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
     const n = Math.min(most, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
-    this.lost = 0; const init = { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true };
-    this.hire = () => { const w = new TileWorker(); w.free = true; w.quiet = 0; w.postMessage({ init }); w.onmessage = ({ data }) => { w.quiet = 0; w.spoke = true; if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; } if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data); }; w.onerror = (e) => this.lose(w, e.message || 'its file did not come'); this.workers.push(w); }; for (let k = 0; k < n; k++) this.hire();
+    this.lost = 0; const init = { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true, first: firstCorner(gl) };
+    this.hire = () => { const w = new TileWorker(); w.has = 0; w.jobs = []; w.quiet = 0; w.postMessage({ init }); w.onmessage = ({ data }) => { w.quiet = 0; w.spoke = true; if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; } if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data); }; w.onerror = (e) => this.lose(w, e.message || 'its file did not come'); this.workers.push(w); }; for (let k = 0; k < n; k++) this.hire();
   }
 
   // A thread that died (one that never spoke is not the tile's fault), or that has said nothing for two minutes: another one takes its place and its tile. When none can be had, the page is opened afresh.
   lose(w, why) {
-    if (!this.workers.includes(w)) return; console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = null; this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open); if (!w.free) { this.busy--; if (w.spoke) this.miss(w.job); else w.job.state = this.tiles.has(w.job.id) ? 2 : 0; }
+    if (!this.workers.includes(w)) return; console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = null; this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open); for (const t of w.jobs) { this.busy--; if (w.spoke) this.miss(t); else t.state = this.tiles.has(t.id) ? 2 : 0; }
     if (++this.lost <= 6) setTimeout(() => { this.hire(); this.pump(); }, 500 * this.lost); else if (!this.workers.length) globalThis.loading?.stale();
   }
   miss(ref) { ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(ref.id) ? 2 : 0 : 3; this.failed += ref.state === 3; }
-  listen() { const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now; for (const w of [...this.workers]) if (w.free) w.quiet = 0; else if ((w.quiet += gap) > SILENT) this.lose(w, 'no answer'); }
+  listen() { const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now; for (const w of [...this.workers]) if (!w.has) w.quiet = 0; else if ((w.quiet += gap) > SILENT) this.lose(w, 'no answer'); }
 
   dist(t, x, y) { const h = this.man.tile / 2; return Math.hypot(Math.max(0, Math.abs(x - t.cx) - h), Math.max(0, Math.abs(y - t.cy) - h)); }
 
   // within r metres of the eye, of where it will be soon, or of the place that the title screen shows
+  // From up in the air the lines on the road, which come with the exact ground, can be made out from further away than from a street
+  comes() { return COMES + Math.min(150, Math.max(0, ((this.eye || this.watch)?.[2] || 0) - 40) * 2); }
   close(t, r) { const [x, y, up] = this.eye || [0, 0, 0], [px, py] = this.lead || [x, y], w = this.watch; return Math.hypot(Math.min(this.dist(t, x, y), this.dist(t, px, py)), up) < r || !!w && Math.hypot(this.dist(t, w[0], w[1]), w[2]) < r; }
 
   // ask for tiles nearest first, with a lead in the direction of travel so 60 km/h never outruns loading
   update(x, y, vx = 0, vy = 0, up = 0) {
-    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, GOES)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
-    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, COMES) || !t.full && this.close(t, FULL))).sort((a, b) => Math.min(this.dist(a, x, y), this.dist(a, px, py)) - Math.min(this.dist(b, x, y), this.dist(b, px, py)) || Math.hypot(a.cx - x, a.cy - y) - Math.hypot(b.cx - x, b.cy - y)); this.pump();
+    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
+    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, FULL))).sort((a, b) => Math.min(this.dist(a, x, y), this.dist(a, px, py)) - Math.min(this.dist(b, x, y), this.dist(b, px, py)) || Math.hypot(a.cx - x, a.cy - y) - Math.hypot(b.cx - x, b.cy - y)); this.pump();
     if (this.radius < 1e8) for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
   }
   // the title screen looks at other places near the start: the exact ground is fetched and shown there, while the start stays loaded
@@ -70,12 +72,13 @@ export class City extends Solid {
     a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
     const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
   }
-  pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; w.job = t; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
+  // each worker has two: while it builds one, the other is on its way. On a phone only one, because memory is short there
+  pump() { for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.has++; w.jobs.push(t); this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
   // spent: ms of the page's own time that parts of the city took since the last picture
   done(w, d) { const t = performance.now(); this.come(w, d); this.spent += performance.now() - t; }
   come(w, d) {
-    w.free = true; this.busy--; const ref = this.index.find((t) => t.id === d.id);
+    w.has--; w.jobs = w.jobs.filter((t) => t.id !== d.id); this.busy--; const ref = this.index.find((t) => t.id === d.id);
     if (d.error) { console.error('tile', d.id, d.error); this.miss(ref); this.pump(); return; }
     ref.state = 2; if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
   }
@@ -85,36 +88,38 @@ export class City extends Solid {
     this.terrain?.crags?.add(d.x, d.y, d.crag); const g = new THREE.Group(); this.bytes += d.bytes; const lies = [], into = (batch, shape) => { const p = batch.add(shape, d.x, d.y); lies.push(p); return p; };
     if (d.light.idx.length) g.userData.ground = { light: into(this.light, d.light) };
     const shell = d.shells && [shadeNear(shopMesh(d.shells, this.mats.shops, [d.x, d.y]))]; if (shell) g.add(shell[0]);
-    if (this.planted[d.id]) d.trees = new Float32Array([...d.trees, ...this.planted[d.id]]); this.settle(d); this.groves.set(ref, d.trees);
+    if (this.swaps) d.trees = this.swap(d.trees); if (this.planted[d.id]) d.trees = new Float32Array([...d.trees, ...this.planted[d.id]]); this.settle(d); this.groves.set(ref, d.trees);
     this.scene.add(g); this.stand?.(d.id, false); const t = { ref, id: d.id, group: g, trees: d.trees, lies, boxes: d.blocks, shine: d.shine, objs: d.objs, high: d.high, cars: d.cars, balc: d.balc, signs: d.signs, shops: d.shops, shell, worker: w, at: [d.x, d.y], pier: d.pier, docks: d.docks }; this.wait(t, d);
     this.tiles.set(d.id, t); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.version++; this.onTile?.(t);
   }
   // the real buildings of a tile take the place of its boxes, and the other way round
-  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); if (d.build.idx.length) t.stone = this.facades.add(d.build, d.x, d.y); }
-  lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.remove(); t.stone = null; }
+  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => this.facades.add(p, d.x, d.y)); }
+  lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.forEach((p) => p.remove()); t.stone = null; }
   exact(t, d) {
-    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
+    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rim: d.rim, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
     if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
     if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, soon(geo), this.mats.paint, false); }
+    if (d.bars?.idx.length) u.bars = this.mesh(t.group, d, geometry(d.bars, [['position', 'pos', 3], ['normal', 'nor', 4, true], ['at', 'at', 2]]), this.mats.railing, false);
     this.detail(t);
   }
   thin(t) {
-    const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
-    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.fore = t.ramps = null;
+    const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under, u.bars]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
+    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = u.bars = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.rim = t.fore = t.ramps = null;
   }
-  // Trees that landmark models bring along join those of their tile.
-  plant(list) { for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)]; if (p[5] != null) this.potted.add(q[0]); (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }
+  // Trees that landmark models bring along join those of their tile. One with a seventh number takes the place of the mapped trees within that many metres.
+  swap(trees) { const l = this.swaps, out = []; for (let i = 0; i < trees.length; i += 6) if (!l.some(([x, y, r]) => Math.hypot(x - trees[i], y - trees[i + 1]) < r)) out.push(...trees.subarray(i, i + 6)); return out.length === trees.length ? trees : new Float32Array(out); }
+  plant(list) { const gone = list.filter((p) => p[6]).map((p) => [p[0], p[1], p[6]]); if (gone.length) { this.swaps = [...this.swaps || [], ...gone]; for (const t of this.tiles.values()) t.trees = this.swap(t.trees); } for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)]; if (p[5] != null) this.potted.add(q[0]); (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }
   // Trees and street furniture stand on built ground where a landmark model has laid some. A mapped tree on a raised terrace
   // keeps its top where it was measured.
   settle(d) { const l = this.terrain?.land; if (!l) return false; let n = 0; for (const [a, k] of [[d.trees, 6], [d.objs, 5], [d.cars, 5]]) for (let i = 0; i < a.length; i += k) { if (a === d.objs && d.high?.[i / k] || a === d.trees && this.potted.has(a[i])) continue; const h = l.at(a[i], a[i + 1]); if (h !== null) { const up = h - a[i + 2]; if (a === d.trees && up > 1 && !this.planted[d.id]?.includes(a[i])) a[i + 3] = Math.max(a[i + 3] - up, a[i + 3] * .4); a[i + 2] = h; n++; } } return n > 0; }
   resettle() { for (const t of this.tiles.values()) if (this.settle(t)) t.tilt = null; this.redrawTrees(); }
   redrawTrees() { for (const t of this.tiles.values()) this.groves.set(t.ref, t.trees); this.groves.update(); this.version++; }
-  drop(t) { this.thin(t); this.stand?.(t.id, true); t.blocks?.m.dispose(); for (const p of t.lies) p.remove(); t.stone?.remove(); this.boxes.put(t, false); this.groves.set(t.ref, []); this.upper.delete(t.id); if (!this.asleep.delete(t.id)) this.dropRoofs(t.id); this.scene.remove(t.group); t.group.traverse((m) => m.geometry?.dispose()); this.tiles.delete(t.id); t.ref.state = 0; t.ref.near = t.ref.full = false; this.dropWalls(t.segs, t.id); this.version++; }
+  drop(t) { this.thin(t); this.stand?.(t.id, true); t.blocks?.m.dispose(); for (const p of [...t.lies, ...t.stone || []]) p.remove(); this.boxes.put(t, false); this.groves.set(t.ref, []); this.upper.delete(t.id); if (!this.asleep.delete(t.id)) this.dropRoofs(t.id); this.scene.remove(t.group); t.group.traverse((m) => m.geometry?.dispose()); this.tiles.delete(t.id); t.ref.state = 0; t.ref.near = t.ref.full = false; this.dropWalls(t.segs, t.id); this.version++; }
 
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }
   // ready to start when everything within r metres is in place
-  ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.state === 3 || t.state === 2 && (t.near || !this.close(t, COMES))).length / need.length : 1; }
+  ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.state === 3 || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
   // whether the ground right here has arrived: after a jump across the map nobody moves before it has
   here(x, y, up) { if (!this.eye || Math.hypot(x - this.eye[0], y - this.eye[1]) > 60) this.update(x, y, 0, 0, up); return this.ready(x, y, 20) === 1; }
 }

@@ -33,5 +33,5 @@ test('a splash only reaches the view from close by', () => {
 
 test('films only have drops where a shot asks for them, and phones never load them', () => {
   assert.match(readFileSync(new URL('../src/intro/film.js', import.meta.url), 'utf8'), /drops: !!s\.drops/); const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /lens === null && finish && playing && state\.drops && quality !== 'low'/); assert.match(main, /finish && \{ drops: !matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches \}/);
+  assert.match(main, /lens === null && finish && playing && state\.drops && quality !== 'low'/); assert.match(main, /!phone && \{ drops: !matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches \}/);
 });

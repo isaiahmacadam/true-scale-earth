@@ -2,8 +2,9 @@
 // Pauline Johnson's memorial among the trees at Ferguson Point, over the place where her ashes lie: rough boulders with her portrait cut into the highest one, and
 // a basin beside them. Put up in 1922 by the Women's Canadian Club. Place: the small clearing
 // in the trees by the way into the car park, from heritagesitefinder.ca; the City's list puts it 30 m away on the road. The trees hide it from the laser scan.
-// Shape: photos on Flickr (8 of one visit, from the front). Guessed: its size, the back and which way it looks. The spring is dry in the photos, so no water runs here.
-// 3D made with: Claude Opus 5.6
+// The big stones, portrait, name, small plate and the flat stones in front: Wikimedia Commons, category "Pauline Johnson memorial, Stanley Park". The cairn, the
+// spring and the plate: the City's list of public art, no. 102. Guessed: its size, the back, which way it looks, the low walls and the basin, and that the
+// spring is dry. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { Sculpt, statues } from '../../../src/world/sculpt.js';
 import { FINISH } from '../../../src/world/site.js';
@@ -21,7 +22,7 @@ const { sin, max, min, abs, hypot, PI } = Math, C = new THREE.Color(), [grey, pa
 const wave = (x, y, z) => .5 * sin(x * 3.1 + 1.7 * sin(y * 2.3 + z)) + .3 * sin(y * 5.3 + z * 3.7 + 2 * sin(x * 2.9)) + .2 * sin(z * 9 + x * 7 + 1.3 * sin(y * 8));
 const tint = (o, up, x, y, z) => { const n = wave(x * 2.1, y * 2.1, z * 2.1) * .5 + .5, m = wave(x * 9, y * 9, z * 9) * .5 + .5, w = (v) => max(0, min(1, v)); return C.copy(grey).lerp(pale, w(n * 1.3 - .35)).lerp(green, w(up * 1.2 - .3) * w(1.2 - n) * .7).lerp(dark, w((.35 - z) * 1.6) * .6).multiplyScalar((.45 + .55 * o) * (.88 + .22 * m)); };
 
-// a boulder split off a cliff: an egg with flat faces broken off it, and small chips off the edges between them. own: faces a photo shows, [x, y, z, how far out]
+// a boulder split off a cliff: an egg with flat faces broken off it, and small chips off the edges between them. own: faces known from pictures of the stone, [x, y, z, how far out]
 function boulder(s, [a, b, c], [p, q, h], seed, { faces = 11, chips = 26, own = [], bow = .03, rough = .012, front = null, open = 1, k = .03 } = {}) {
   const F = Array.from({ length: faces + chips }, (_, i) => { const u = rnd(i, seed) * 2 - 1, t = rnd(i, seed, 2) * 2 * PI, r = Math.sqrt(1 - u * u); return [Math.cos(t) * r, sin(t) * r, u, i < faces ? .66 + rnd(i, seed, 3) * .16 : .90 + rnd(i, seed, 3) * .14]; }).filter((f) => f[1] < open).concat(own), R = min(p, q, h);
   return s.part((x, y, z) => { x = (x - a) / p; y = (y - b) / q; z = (z - c) / h; let d = Math.cbrt(abs(x) ** 3 + abs(y) ** 3 + abs(z) ** 3) - 1; for (const f of F) d = max(d, x * f[0] + y * f[1] + z * f[2] - f[3]); d *= R; if (front !== null) { const e = y * q + b - front + bow * wave(x * p * 2.1 + seed, 0, z * h * 2.1), k = .05, w = max(k - abs(d - e), 0) / k; d = max(d, e) + w * w * k / 4; } return d + rough * wave(x * p * 3 + seed, y * q * 3, z * h * 3) + rough * .4 * wave(x * p * 11, y * q * 11, z * h * 11 + seed); }, [a - p, b - q, c - h], [a + p, b + q, c + h], { k });

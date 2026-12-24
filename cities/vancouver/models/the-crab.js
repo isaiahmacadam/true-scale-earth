@@ -1,8 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Crab in front of the museum in Vanier Park: George A. Norris, 1968, stainless steel. The work belongs to its artist, see CREDITS.md. Its place:
-// OpenStreetMap, where the laser scan of 2016 has its points up to 5 m above the pool. Form and size: photos on Flickr from the front (14044871705,
-// 24246217180), both sides (1106097743, 3068761216) and the museum (30086285742, 14055663449). The rim of the pool: the edge of the plaza on
-// OpenStreetMap. Guessed: which plate lies over which inside the body, how deep the pool is, when the jets run. 3D made with: Claude Opus 5.6
+// OpenStreetMap, where the laser scan of 2016 has its points up to 5 m above the pool; the City's list of public art, no. 108, says 20 feet high. Form, the
+// round tubs of flowers and the pool against the museum: Wikimedia Commons, category "The Crab by George Norris". The rim of the pool: the edge of the plaza on
+// OpenStreetMap. Guessed: which plate lies over which inside the body, the benches, how deep the pool is, when the jets run. 3D made with: Claude Opus 5.6
 import { jets } from '../../../src/world/jets.js';
 import { visited } from '../../../src/world/later.js';
 import { plates } from '../../../src/world/plates.js';
@@ -61,7 +61,7 @@ export function build(s) {
   strip(rim.map(([x, y]) => [x, y, S]).reverse(), [[0, BED - .1], [0, RIM - .02], [.02, RIM], [.36, RIM], [.38, RIM - .02], [.38, RIM - .6]], curb);
   strip(wall.map(([x, y]) => [x, y, D]), [[0, BED - .1], [0, RIM]], curb);
   for (const e of [[rim.at(-1), wall[0]], [wall.at(-1), rim[0]]]) { const [p, q] = e, l = hypot(q[0] - p[0], q[1] - p[1]), o = [(q[1] - p[1]) / l * .3, -(q[0] - p[0]) / l * .3], out = (v, z) => [v[0] + o[0], v[1] + o[1], z]; s.panel(lift(q, BED - .1), lift(p, BED - .1), lift(p, RIM), lift(q, RIM), curb).panel(lift(p, RIM), out(p, RIM), out(q, RIM), lift(q, RIM), curb).panel(out(p, RIM - .6), out(q, RIM - .6), out(q, RIM), out(p, RIM), curb); }
-  // benches and round tubs of flowers along the rim, as in the photos
+  // benches and round tubs of flowers along the rim
   const spot = (t, r) => [c[0] + cos(t) * r, c[1] + sin(t) * r];
   visited(s, [at.x, at.y], 130, [(d) => {
     for (let i = 0; i < 9; i++) { const t = a0 + .16 + (a1 - a0 - .3) * i / 8, z = s.height(spot(t, R + 1.25)) - .02, o = [cos(t), sin(t)], g = (u, v, h) => [c[0] + o[0] * (R + 1.25 + v) - o[1] * u, c[1] + o[1] * (R + 1.25 + v) + o[0] * u, z + h];

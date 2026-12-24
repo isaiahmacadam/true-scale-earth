@@ -7,6 +7,7 @@ import { Kit, kitMaterial } from '../world/kit.js';
 import { Pool } from '../world/scatter.js';
 import { slim } from '../world/slim.js';
 import { ride, stand } from '../world/fleet.js';
+import { Shape, float } from '../world/decks.js';
 import { lid, plain } from '../world/motorboat.js';
 
 const { cos, hypot, sin } = Math, ALIVE = 130, SHADE = 80, SIGN = 420, SEEN = 1600, WHITE = [1, 1, 1, 1];      // m: how far they move, cast a shadow, and are drawn
@@ -25,7 +26,9 @@ export class Berthed {
     this.boats = boats; this.sky = sky; this.at = [1e9, 0]; this.t = 0; this.live = []; for (const [i, b] of boats.entries()) { b.bob = new Float32Array(6); b.seed = i * .618 % 1; }
     const n = boats.length, mat = kitMaterial({ key: 'boat', slim: true }), pool = (geo, m, o) => { const p = new Pool(scene, geo, m, n, o); p.m.renderOrder = -2; return p; };
     this.hulls = pool(slim(plain()), mat); this.lids = pool(lid(), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }), { cast: false }); this.lids.m.renderOrder = -1; this.lids.m.receiveShadow = false; this.signs = pool(slim(sign()), mat);
+    const shape = this.shape = new Shape(plain); float({ near: (x, y, reach, see) => { for (const b of boats) { const p = b.left || b; if (b !== this.own && hypot(p.x - x, p.y - y) < 4 + reach) see(this.pose(b), shape, b); } } });
   }
+  pose(b) { const p = b.left || b, o = b.pose ||= { x: 0, y: 0, z: 0, a: 0, p: 0, q: 0 }; o.x = p.x; o.y = p.y; o.a = p.a; o.z = p.dry ? p.z : this.sky.sea + b.bob[0]; o.p = p.dry ? p.pitch || 0 : b.bob[2]; o.q = p.dry ? p.lean || 0 : b.bob[4]; return o; }
   // own: the one that is drawn by itself, or that somebody is out with
   list(x, y, own) {
     this.at = [x, y]; this.own = own; this.live.length = 0; const { hulls, lids, signs, sky } = this, far = (p) => hypot(p.x - x, p.y - y), all = this.boats.map((b) => [far(b.left || b), b]).sort((p, q) => p[0] - q[0]); for (const p of [hulls, lids, signs]) p.begin();

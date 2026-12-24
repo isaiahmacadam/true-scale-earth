@@ -12,6 +12,7 @@ import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
 from houses import words
+from modelled import without
 from open_data import DIR, city_layer
 from styles import PALETTE, QUIET
 from tiles import *
@@ -24,13 +25,14 @@ WORDS = {"at", "seen", "guessed", "note", "look", "sides", "above"}
 FIELDS, SHOP_KINDS = 8, 31
 
 
-def usual(style, high, area, shops, homes):
+def usual(style, high, area, shops, homes, address):
     """What a building of this kind usually has -> at its street, at its back. Doors are (kind, place along the front from 0 to 1)."""
     if style in (CONDO, SLAB, STUCCO) and high > 22: return ["lobby"], ["garage", "backdoor"]
     if style in (CONDO, SLAB, STUCCO) and high > 8 and area > 220: return ["home"], ["garage"] if area > 500 else ["backdoor"]
     if style in (GLASS, RIBBON, STONE) and high > 11: return ["lobby"], ["garage", "backdoor"]
     if style == BRICK and high > 22 and not homes: return ["lobby"], ["garage", "backdoor"]
     if style == BRICK and high > 8: return ["home"], ["backdoor"]
+    if address and not shops and high > 5.5 and area > 160 and (style in (CONDO, STUCCO) or style == BRICK and homes): return ["home"], ["backdoor"]      # two or three low storeys are home to somebody too
     if style == SHED and area > 150: return ["garage", "backdoor"], []
     return [], ["backdoor"] if shops and area > 120 else []
 
@@ -121,7 +123,8 @@ def split(B, known):
         b = B[k]; lift = e["above"]["from"] - 3; i, j = b["tile"]; m, a = read(f"tiles/{i}_{j}.bin"); own = np.nonzero(a["pb"] == b["n"])[0]; up = [p for p, (_, z0, _) in zip(own, b["parts"]) if z0 - b["front"] >= lift]
         if up and len(up) < len(own):
             n = len(a["bstyle"]); a = {q: v.copy() for q, v in a.items()}; a["pb"][up] = n
-            for q, w in (("bstyle", 1), ("bflag", 1), ("brgb", 6), ("bz", 4)): a[q] = np.concatenate([a[q], a[q][b["n"] * w:(b["n"] + 1) * w]])
+            for q, w in (("bstyle", 1), ("bflag", 1), ("brgb", 6), ("bz", 4), ("btrim", 1)):
+                if q in a: a[q] = np.concatenate([a[q], a[q][b["n"] * w:(b["n"] + 1) * w]])
             write(f"tiles/{i}_{j}.bin", a, m); B.append(dict(b, n=n, solid=[], parts=[q for q in b["parts"] if q[1] - b["front"] >= lift])); b["parts"] = [q for q in b["parts"] if q[1] - b["front"] < lift]; top = len(B) - 1
         else: top = next((q for q, o in enumerate(B) if o["tile"] == b["tile"] and o["n"] != b["n"] and o["parts"] and all(z0 - b["front"] >= lift for _, z0, _ in o["parts"]) and over(o, b)), None)      # split already
         if top is None: raise SystemExit(f"{at}: no part of it begins {e['above']['from']} m over the sidewalk")
@@ -204,6 +207,24 @@ def make_room(walls, shops, still, door, doors):
     return True
 
 
+def terrace_walls():
+    """The walls between two levels of the street, and the open edges, of the finished tiles: no door stands behind one. -> tree of lines"""
+    out = []
+    for i, j, *_ in json.loads((OUT / "city.json").read_text())["tiles"]:
+        m, a = read(f"tiles/{i}_{j}.bin"); xy, o = a["dedge"].reshape(-1, 2) / 50 + [m["x"], m["y"]], 0
+        for n in a["dedgen"].astype(int): out += [LineString(xy[o:o + n])] if n > 1 else []; o += n
+    return STRtree(out)
+
+
+def behind(tree, a, d, L, o, far=1.6):
+    """The stretches of the house wall from a along d, L metres long, that have such a wall less than `far` metres before them. o: out of the house"""
+    zone = Polygon([a + o * .1, a + d * L + o * .1, a + d * L + o * far, a + o * far]); out = []
+    for i in tree.query(zone, "intersects"):
+        for g in shapely.get_parts(tree.geometries[i].intersection(zone)):
+            u = (shapely.get_coordinates(g) - a) @ d; out.append((float(u.min()) - .3, float(u.max()) + .3))
+    return out
+
+
 def main():
     near = [float(v) for v in sys.argv[sys.argv.index("--near") + 1].split(",")] if "--near" in sys.argv else None; B = buildings(); ways = [(s["name"], LineString(s["line"]), s["w"]) for s in streets() if len(s["line"]) > 1]; wtree = STRtree([w[1] for w in ways]); solid, owner = [], []
     for k, b in enumerate(B):
@@ -211,14 +232,15 @@ def main():
     told_apart(B); aged = 0 if near else decades(B); homes = addresses(B); tree = STRtree(solid); given, wrong = entries(); known = {}
     for at, e in given:
         hit = {owner[i] for i in tree.query(Point(e["at"]), "intersects")}
-        if len(hit) != 1: wrong.append(f"{at}: {'no building' if not hit else 'more than one building'} there. One with a model of its own is not in the list"); continue
+        if not hit and not without([e])[0]: print(f"{at}: has a hand-made model now, its line does nothing"); continue
+        if len(hit) != 1: wrong.append(f"{at}: {'no building' if not hit else 'more than one building'} there"); continue
         k = hit.pop()
         if k in known: wrong.append(f"{at}: this building is listed twice")
         known[k] = (at, e)
     if wrong: sys.exit("step 19 stopped, nothing was written:\n" + "\n".join(wrong))
     if not near: split(B, known)
     # the shops of step 11, by building, and what else is in their files
-    files = {}
+    files = {}; edges = terrace_walls()
     for f in sorted((OUT / "shops").glob("*.bin")):
         m, a = read(f"shops/{f.name}"); rec, wall = a["rec"].reshape(-1, FIELDS), a["wall"].reshape(-1, 4); own = rec[:, 0] < SHOP_KINDS; files[f.stem] = (m, rec[own], wall[own])
     at = {(b["tile"], b["n"]): k for k, b in enumerate(B)}; taken, shops = collections.defaultdict(list), collections.defaultdict(list)
@@ -229,7 +251,7 @@ def main():
     for k, b in enumerate(B):
         if not b["solid"] or b["style"] == HOUSE and k not in known: continue
         if known.get(k): b["style"] = KINDS_OF.get(known[k][1].get("look", {}).get("kind"), b["style"])
-        high = max(z1 for _, _, z1 in b["parts"]) - b["front"]; area = sum(p.area for p in b["solid"]); front, back = usual(b["style"], high, area, len(taken[k]) or b["flags"] & 1, b["flags"] & 4); told = known.get(k)
+        high = max(z1 for _, _, z1 in b["parts"]) - b["front"]; area = sum(p.area for p in b["solid"]); front, back = usual(b["style"], high, area, len(taken[k]) or b["flags"] & 1, b["flags"] & 4, k in homes); told = known.get(k)
         if not told and not front and not back and not near or b["style"] == HOUSE and not told: continue
         # its walls: which street each one looks at, and how much room is before it
         sides = collections.defaultdict(list)
@@ -261,6 +283,7 @@ def main():
                 best = None
                 for a, d, L, o, walk in l:
                     used = sorted((min(L - .25, max(0, min((p - a) @ d for p in q) - .3)), min(L, max((p - a) @ d for p in q) + .3)) for q in taken[k] if all(abs((p - a) @ o) < .3 for p in q)); u = .25
+                    if not told: used = sorted(used + behind(edges, a, d, L, o))
                     for x, y in used + [(L - .25, L)]:
                         if x - u >= least:
                             W = min(want, x - u); mid = min(max((aim - a @ t) / (d @ t), u + W / 2), x - W / 2); off = abs((a + d * mid) @ t - aim) + (want - W) * 2

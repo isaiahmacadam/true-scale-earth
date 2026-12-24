@@ -4,12 +4,12 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Batch, Stretches } from '../src/world/batch.js';
 import { once } from '../src/city/coarse.js';
-import { BLOCK, FAR, FINE, tuck, turn } from '../src/city/tuck.js';
+import { BLOCK, FAR, FINE, pieces, tuck, turn } from '../src/city/tuck.js';
 import { Groves } from '../src/world/groves.js';
 
 // a graphics card that keeps what it is given
 function card() {
-  let bound = null; return { ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, createBuffer: () => ({}), getParameter: () => null, bindVertexArray() {}, bindBuffer: (t, b) => { bound = b; }, bufferData: (t, size) => { bound.data = new Uint8Array(size); }, bufferSubData: (t, at, d) => { assert.ok(at + d.byteLength <= bound.data.length, 'nothing is written past the end'); bound.data.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); } };
+  let bound = null; return { ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, createBuffer: () => ({}), getParameter: () => null, bindVertexArray() {}, bindBuffer: (t, b) => { bound = b; }, bufferData: (t, size) => { bound.data = new Uint8Array(size); }, bufferSubData: (t, at, d) => { assert.ok(at + d.byteLength <= bound.data.length, 'nothing is written past the end'); bound.data.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); }, deleteBuffer: (b) => { b.data = null; } };
 }
 const scene = () => ({ list: [], add(m) { this.list.push(m); }, remove(m) { this.list = this.list.filter((q) => q !== m); } });
 const square = (n = 1) => { const pos = [], idx = []; for (let k = 0; k < n; k++) { pos.push(0, 0, -k, 10, 0, -k, 10, 5, -k); idx.push(k * 3, k * 3 + 1, k * 3 + 2); } return tuck({ pos: new Float32Array(pos), nor: new Int8Array(n * 12).fill(9), idx: new Uint16Array(idx) }); };
@@ -31,6 +31,10 @@ test('a hidden piece is not drawn, and what a removed one leaves free is used ag
   a.remove(); c.visible = true; m.onBeforeRender(null, null, eye); assert.deepEqual(drawn(m).map((t) => t[0]), [[0, 0, -200]]); b.add(square(15000), 0, 300); assert.equal(s.list.length, 1);
 });
 
+test('a mesh whose last piece goes gives its buffers back, and the next piece opens a new one', () => {
+  const s = scene(), b = new Batch(card(), s, ATTRS, {}), one = b.add(square(), 0, 100), two = b.add(square(), 0, 200), m = s.list[0], buffers = [m.geometry.attributes.place.buffer, m.geometry.index.buffer];
+  one.remove(); assert.equal(s.list.length, 1); assert.ok(buffers.every((q) => q.data)); two.remove(); two.remove(); assert.equal(s.list.length + b.shelves.length, 0); assert.ok(buffers.every((q) => !q.data)); b.add(square(), 0, 100); assert.equal(s.list.length, 1);
+});
 test('a second mesh is opened when the first is full, also for one very large piece', () => { const s = scene(), b = new Batch(card(), s, ATTRS, {}); b.add(square(15000), 0, 0); b.add(square(15000), 0, 0); assert.equal(s.list.length, 2); b.add(square(30000), 0, 0); assert.equal(s.list.length, 3); });
 
 test('free stretches grow together again', () => { const f = new Stretches(100), a = f.take(30), b = f.take(30), c = f.take(40); assert.equal(f.take(1), -1); f.give(a, 30); f.give(c, 40); f.give(b, 30); assert.deepEqual(f.free, [[0, 100]]); });
@@ -59,4 +63,9 @@ test('directions keep to within one degree, and the straight ones come out exact
   const back = (w) => { const n = [(w & 255) / 127 - 1, 0, (w >> 8) / 127 - 1]; n[1] = 1 - Math.abs(n[0]) - Math.abs(n[2]); const t = Math.max(-n[1], 0); n[0] += n[0] < 0 ? t : -t; n[2] += n[2] < 0 ? t : -t; const l = Math.hypot(...n); return n.map((v) => v / l); };      // as in the shader of world/batch.js
   for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) back(turn(...n)).forEach((v, a) => assert.ok(Math.abs(v - n[a]) < 1e-9, `${n}`));
   for (let i = 0; i < 4000; i++) { const y = 1 - (i + .5) / 2000, r = Math.sqrt(1 - y * y), n = [r * Math.cos(i * 2.4), y, r * Math.sin(i * 2.4)], b = back(turn(...n)); assert.ok(n[0] * b[0] + n[1] * b[1] + n[2] * b[2] > Math.cos(Math.PI / 180)); }
+});
+test('walls cut into pieces are the same triangles, each once, in small boxes', () => {
+  const pos = [], nor = [], fac = [], idx = []; for (let i = 0; i < 900; i++) { const x = (i * 37) % 400, z = (i * 91) % 380, k = pos.length / 3; for (const [a, b] of [[0, 0], [8, 0], [8, 9], [0, 9]]) { pos.push(x + a, b, z); nor.push(0, 0, 127, 0); fac.push(i % 251, a, b, 1); } idx.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  const all = { pos: Float32Array.from(pos), nor: Int8Array.from(nor), fac: Uint8Array.from(fac), idx: Uint32Array.from(idx) }, say = (d) => Array.from({ length: d.idx.length / 3 }, (_, t) => [0, 1, 2].map((c) => { const v = d.idx[t * 3 + c]; return [...d.pos.subarray(v * 3, v * 3 + 3), ...d.nor.subarray(v * 4, v * 4 + 4), ...d.fac.subarray(v * 4, v * 4 + 4)].join(); }).join('|')), list = pieces(all, 500);
+  assert.ok(list.length >= 8 && list.length < 30, `${list.length} pieces`); assert.ok(list.every((p) => p.pos.length / 3 <= 500)); assert.deepEqual(list.flatMap(say).sort(), say(all).sort()); assert.equal(pieces(all, 1e5).length, 1);
 });

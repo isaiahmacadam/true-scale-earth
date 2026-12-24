@@ -9,6 +9,7 @@ import { OFF, first, handOver, pixel, upTo } from './small.js';
 
 export const CELL = 1, TOWN = 700;      // metres: the cubes, and how long a neighbourhood may be
 export const LARGE = 24000;               // corner numbers (three for a triangle): a building with more keeps its simple shape among its own corners
+const WIDE = 2.5;                        // metres: the larger cubes for a large building two or three kilometres away
 const WORTH = .6;                       // a simple shape with more than this share of the triangles is not worth its memory
 
 // Numbers for threes of whole numbers, in the order they come: the same three always get the same one. Much faster than a Map, and there are millions.
@@ -19,7 +20,7 @@ function numbers(n) {
 
 // `g`: a slim shape in the city's metres, before pack(). Gives back its triangles from afar as numbers of its own corners, or null where little would be saved.
 // Every cube takes the place of the first corner found in it, and of all corners with one look the one nearest to that.
-function coarse(g, cell) {
+function coarse(g, cell, most = g.index.count) {
   const P = g.attributes.position.array, L = g.attributes.look.array, I = g.index.array, steps = g.userData.steps, rods = g.userData.rods || [], end = steps ? upTo(steps, OFF) : I.length, n = P.length / 3;
   const cube = new Int32Array(n).fill(-1), corner = new Int32Array(n), cubes = numbers(n), corners = numbers(n), faces = numbers(end / 3), from = [], best = [], near = [], out = []; let r = 0, all = 0;
   const thin = (i) => { while (r < rods.length && rods[r][1] <= i) r++; return r < rods.length && rods[r][0] <= i; };
@@ -32,16 +33,18 @@ function coarse(g, cell) {
     const a = cube[u], b = cube[v], c = cube[w]; if (a === b || b === c || a === c) continue;
     if ((a < b && a < c ? faces(a, b, c) : b < c ? faces(b, c, a) : faces(c, a, b)) < all) continue; all++; out.push(best[corner[u]], best[corner[v]], best[corner[w]]);      // the same surface once more, seen from the same side, is left out
   }
-  return out.length < I.length * WORTH ? out : null;
+  return out.length < most * WORTH ? out : null;
 }
 // The simple shape with corners of its own: { pos, look, index }. For small buildings, which can then be joined.
 export function simple(g, cell = CELL) {
   const index = coarse(g, cell); if (!index) return null; const P = g.attributes.position.array, L = g.attributes.look.array, to = new Map(), pos = [], look = [];
   index.forEach((v, i) => { let q = to.get(v); if (q === undefined) { to.set(v, q = to.size); pos.push(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); look.push(L[v * 2], L[v * 2 + 1]); } index[i] = q; }); return { pos, look, index };
 }
-// The simple shape behind the full one, among the same corners: that takes a third of the memory. `far` in its userData says where it lies (see lighten).
+// The simple shape behind the full one, among the same corners: that takes a third of the memory. `far` in its userData says where it lies (see lighten), and `far.next` where
+// an even simpler one does, for a dot that covers most of a larger cube.
 export function aside(g, cell = CELL) {
-  const more = coarse(g, cell), I = g.index.array, n = I.length; if (!more?.length) return g; const both = new I.constructor(n + more.length); both.set(I); both.set(more, n); g.setIndex(new THREE.BufferAttribute(both, 1)); g.userData.far = { start: n, count: more.length, off: OFF }; return g;
+  const I = g.index.array, n = I.length, one = coarse(g, cell), two = coarse(g, cell * WIDE, one?.length); if (!one?.length && !two?.length) return g; const parts = [[one, OFF], [two, OFF * WIDE]].filter(([p]) => p?.length), both = new I.constructor(parts.reduce((s, [p]) => s + p.length, n)); both.set(I);
+  let at = n, far; for (const [p, off] of parts) { both.set(p, at); const s = { start: at, count: p.length, off }; if (far) far.next = s; else far = s; at += p.length; } g.setIndex(new THREE.BufferAttribute(both, 1)); g.userData.far = far; return g;
 }
 
 // Joins the simple shapes of all landmarks, neighbourhood by neighbourhood, once they are all there, and lets each one step aside for them.

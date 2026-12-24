@@ -80,7 +80,7 @@ def open_ways(P, G, lines):
     map draws on into the water, to a dock that isn't there, does not open the edge."""
     from shapely import STRtree
     rows = [k for k, p in enumerate(P) if int(p[0]) & 63 in (*EDGES, CHAIN)]; bars = [LineString([(P[k][1] + math.sin(P[k][3]) * .8, P[k][2] - math.cos(P[k][3]) * .8), (P[k][1] - math.sin(P[k][3]) * .8, P[k][2] + math.cos(P[k][3]) * .8)]) for k in rows]; tree = STRtree(bars); gone = set(); wet = shapely.union_all([G["sea"], G["lake"]])
-    floor = [G["road_deck"], G["pier"]]; [shapely.prepare(g) for g in (wet, *floor)]; stands = lambda q: not wet.contains(q) or any(g.contains(q) for g in floor)
+    floor = [G["road_deck"], G["pier"], G.get("wharf", Polygon())]; [shapely.prepare(g) for g in (wet, *floor)]; stands = lambda q: not wet.contains(q) or any(g.contains(q) for g in floor)
     for l in lines:
         for i in tree.query(l, "crosses"):
             t = l.project(shapely.get_parts(l.intersection(bars[i]))[0]); a, b = l.interpolate(max(t - 1.6, 0)), l.interpolate(min(t + 1.6, l.length)); u = np.array([b.x - a.x, b.y - a.y]); h = P[rows[i]][3]
@@ -94,7 +94,7 @@ def quay_edges(G, ground, props, taken):
     gives an edge of its own, every place where `props` has a railing or an edge already, and `taken`, the ground of the models."""
     F = G["final"]; of = lambda *k: shapely.union_all([F[q] for q in k if q in F]); hard = shapely.union_all([of("path", "bike", "sidewalk", "plaza").buffer(ASIDE), of("paved").buffer(.4)])
     rim = G["sea"].buffer(.35).boundary; there = shapely.union_all([shapely.points(p[1], p[2]).buffer(2.4) for p in props if p[0] in EDGES])
-    gates = [l.buffer(.3) for l in parts(rim.intersection(G["pier"].buffer(.6))) if l.length < GATE]          # where a gangway comes ashore, and no wider
+    gates = [l.buffer(.3) for l in parts(rim.intersection(G["pier"].buffer(.6))) if l.length < GATE] + [l.buffer(.3) for l in parts(rim.intersection(G.get("wharf", Polygon()).buffer(.6)))]          # where a gangway comes ashore, and no wider, and where a pier begins
     shore_ = np.load(CACHE / "fore.npy", mmap_mode="r"); loop = getattr(G["paving"], "loop", Polygon()).buffer(8)
     # where the walk swings away from the edge for a few metres, the stones go on behind the lawn: an edge doesn't stop in the middle
     more = []; shapely.prepare(hard)

@@ -101,6 +101,7 @@ Is your person the project's owner? Then the next step is theirs: say that it wa
 - Never raise a limit in `tools/limits.json`, and never skip or loosen a test, to make a check pass.
 - **3D graphics and animation:** name yourself truthfully in the three places that [APPROVED_MODELS.md](APPROVED_MODELS.md) lists: each commit, each landmark file, and the pull request.
 - Never invent a fact about the real world. Give its source and date, or mark it as a guess.
+- Never make a street look richer, cleaner or poorer than it really is. **Before you add anything around East Hastings Street in Vancouver** (Abbott to Dunlevy), read "Not prettier than it is" in [docs/OLD-STREETS.md](docs/OLD-STREETS.md).
 - Never call an area "measured", or a place "checked", unless that check was really done by a scan or a second person.
 - Never write an exception to make a check pass. It needs a real reason and a source, and "unexplained" is only for old entries.
 - Shops get an invented name that suits their real type. Never write a real business name anywhere. Well-known places are parodies: the look may be close, the name and the emblem are our own (see "Shops and restaurants" in CONTRIBUTING.md).

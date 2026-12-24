@@ -103,7 +103,7 @@ export class Finish {
     this.r = renderer; this.level = null; this.size = new THREE.Vector2(); this.cam = new THREE.OrthographicCamera(); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.quad.frustumCulled = false; this.scene.add(this.quad);
     const own = { tDepth: { value: null }, uLens: { value: new THREE.Vector4() }, uZ: { value: new THREE.Vector2(...(renderer.capabilities.reversedDepthBuffer ? [1, 0] : [2, -1])) }, uSize: { value: new THREE.Vector2() }, uTurn: { value: new THREE.Matrix4() }, tColour: { value: null }, tSoft: { value: null }, tGlow: { value: null }, tIn: { value: null }, tBase: { value: null }, uCrisp: { value: 0 }, uFrom: { value: 0 }, uGlowing: { value: 0 } }; this.u = own;
     this.make = (fragmentShader, defines = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader, defines, uniforms: { ...U, ...own }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
-    this.smooth = this.make(SMOOTH); this.small = this.make(SMALL); this.large = this.make(LARGE); this.last = this.make(LAST); this.copy = this.make(COPY); this.grow = this.make(GROW); this.share = 1; this.crisp = .3;
+    this.smooth = this.make(SMOOTH); this.small = this.make(SMALL); this.large = this.make(LARGE); this.last = this.make(LAST); this.copy = this.make(COPY); this.grow = this.make(GROW); this.share = 1; this.crisp = .3; this.reads = `${DEPTH} uniform sampler2D tColour;`; this.after = null;      // after(camera): once the city is drawn, see past.js
   }
 
   // a level of TOUCH
@@ -128,7 +128,7 @@ export class Finish {
   draw(scene, camera) {
     const r = this.r; r.getDrawingBufferSize(this.size); const less = this.share < .98; if (less) this.size.multiplyScalar(this.share).round(); r.tall = this.size.y; this.fit(this.size.x, this.size.y); const u = this.u; r.setRenderTarget(this.main); r.render(scene, camera);
     const P = camera.projectionMatrix.elements; u.uLens.value.set(1 / P[0], 1 / P[5], P[10], P[14]); u.uTurn.value.copy(camera.matrixWorld); this.cam.position.copy(camera.position); this.cam.updateMatrixWorld(); u.tDepth.value = this.main.depthTexture; u.tColour.value = this.main.texture;
-    const auto = r.autoClear, shadow = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
+    const auto = r.autoClear, shadow = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false; this.after?.(camera);
     if (!this.shade) { if (less) this.pass(this.grow, null, this.main); else this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
     this.pass(this.shade, this.a); this.pass(this.smooth, this.b, this.a); u.tSoft.value = this.b.texture;
     const night = U.uNight.value; u.uGlowing.value = this.down.length ? .16 + .30 * night : 0; u.uFrom.value = .93 - .25 * night; let from = this.main; for (const d of this.down) { this.pass(this.small, d, from); u.uFrom.value = 0; from = d; }

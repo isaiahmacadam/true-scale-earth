@@ -26,11 +26,25 @@ function boulder(k, w, h, sink, seed) {
   };
   for (let i = 0; i < ball.count; i += 3) {
     const t = [p(i), p(i + 1), p(i + 2)]; if (Math.max(...t.map((q) => q[1])) < -sink) continue;
-    const foot = (t[0][1] + t[1][1] + t[2][1]) / 3 < h * .16; (tones[foot ? WEED : STONES[Math.max(...t.map((q) => q[3])) % STONES.length]] ||= []).push(...t.map((q) => q.slice(0, 3)));
+    (tones[STONES[Math.max(...t.map((q) => q[3])) % STONES.length]] ||= []).push(...t.map((q) => q.slice(0, 3)));
   }
-  for (const [c, l] of Object.entries(tones)) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l.flat(), 3)); q.computeVertexNormals(); k.add(q, { c, r: .97 }); }      // this roughness gives it its grain, see scatter.js
+  for (const [c, l] of Object.entries(tones)) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(l.flat(), 3)); q.computeVertexNormals(); k.add(q, { c, r: .97, paint: 1 }); }      // this roughness gives it its grain, see scatter.js
 }
-const STONES = ['#736f67', '#625f59', '#7d786e', '#57554f', '#6b665c'], WEED = '#3f3e34';
+// a ball of triangles that share their corners, so that it looks smooth
+export function ballOf(fine) {
+  const p = new THREE.IcosahedronGeometry(1, fine).attributes.position, seen = new Map(), at = [], idx = []; for (let i = 0; i < p.count; i++) { const v = [p.getX(i), p.getY(i), p.getZ(i)], k = v.map((q) => Math.round(q * 1e4)).join(); if (!seen.has(k)) { seen.set(k, at.length / 3); at.push(...v); } idx.push(seen.get(k)); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx); return g;
+}
+// The same block for looking at up close: the sea has worn down the edges between its cuts, and its faces are a little uneven
+function worn(k, w, h, sink, seed, fine = 3) {
+  const ball = ballOf(fine), at = ball.attributes.position, cuts = Array.from({ length: 8 }, (_, i) => { const y = .95 - i * .16, a = i * 2.4 + rnd(seed + i) * 1.5, q = Math.sqrt(1 - y * y); return [Math.cos(a) * q, y, Math.sin(a) * q, .58 + rnd(seed * 7 + i) * .3]; });
+  for (let i = 0; i < at.count; i++) {
+    const v = [at.getX(i), at.getY(i), at.getZ(i)], t = 1 / Math.hypot(...v.map((q) => q * q)) ** .5; let sum = t ** -26; for (const [a, b, c, d] of cuts) { const q = v[0] * a + v[1] * b + v[2] * c; if (q > .05) sum += (q / d) ** 26; }
+    const [x, y, z] = v, r = sum ** (-1 / 26) * (1 + .035 * Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 + seed * 2) + .025 * Math.sin(y * 7.3 + x * 5.9 + seed * 3)); at.setXYZ(i, x * r * w * .56, Math.max(y * r * (h + sink) * .66 + h * .36, -sink), z * r * w * .42);
+  }
+  ball.computeVertexNormals(); k.add(ball, { c: '#79736a', r: .97, paint: 1 });      // this roughness gives it its grain, see scatter.js, and its place its colour
+}
+const STONES = ['#736f67', '#625f59', '#7d786e', '#57554f', '#6b665c'];
 
 // railing of the walks at Yaletown: a thick pale blue tube on posts that bend over to the walk, below it four flat bars and a thin rod
 export function mistRail() {
@@ -62,8 +76,8 @@ export function edgeModels() {
       k.rod([c * r, 0, t * r], e, .0045, { c: '#b59f6c', r: .95 }, 3, true); const ear = { c: i % 3 ? '#c4b08a' : '#b39a72', r: 1 }; for (const [p, q, a0, a1] of [[e, mid, .004, .017], [mid, tip, .017, .001]]) { const g = new THREE.CylinderGeometry(a1, a0, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), 4, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize())); k.add(g, ear, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); } } } g.tallGrass = k.build();
   // the top of the old seawall: long granite slabs end to end, about knee high, rough on the water side
   k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#a29d92', '#949087'][i], .84); z += d[i] + .02; } } g.coping = k.build();
-  // boulders on the shore: broken granite, cut flat from many sides, in several greys. Weed darkens the foot, where the tide comes
-  for (const [name, w, h, s, sink] of [['rockSmall', 1.15, .7, 3, .2], ['rock', 2, 1.15, 12, .25], ['rockBig', 3.1, 2.0, 21, .25], ['riprap', 1.85, 1.15, 33, .4]]) { k = new Kit(); boulder(k, w, h, sink * h, s); g[name] = k.build(); }
+  // boulders on the shore: broken granite, cut flat from many sides, in several greys. The sea darkens their foot, see GRAIN in scatter.js
+  for (const [name, w, h, s, sink] of [['rockSmall', 1.15, .7, 3, .2], ['rock', 2, 1.15, 12, .25], ['rockBig', 3.1, 2.0, 21, .25], ['riprap', 1.85, 1.15, 33, .4]]) { k = new Kit(); boulder(k, w, h, sink * h, s); g[name] = k.build(); g[name].userData.near = () => { const q = new Kit(); worn(q, w, h, sink * h, s); return q.build(); }; g[name].userData.mid = () => { const q = new Kit(); worn(q, w, h, sink * h, s, 2); return q.build(); }; }
   // knee-high concrete wall with a pale cap, boulders on the water side
   k = new Kit(); k.box(.34, .44, 2.02, { c: '#9b9890', r: .93 }, 0, .22, 0).box(.42, .07, 2.02, { c: '#b5b1a8', r: .85 }, 0, .475, 0); for (let i = 0; i < 3; i++) rock(k, .8 + rnd(i + 60) * .4, .5 + rnd(i + 70) * .25, .72, .85 + rnd(i + 80) * .3, -.66 + i * .66, i * 11 + 50, ['#77756f', '#83817a', '#6c6a65'][i]); g.lowWall = k.build();
 
@@ -75,6 +89,8 @@ export function edgeModels() {
   // slim pale blue post that bends over the walk like a shepherd's crook, with a bell of enamel at its end
   k = new Kit(); const blue = { c: '#6f8ea8', r: .45, m: .25 }; k.cyl(.15, .13, .05, 12, blue, 0, .025, 0).cyl(.12, .06, .32, 12, blue, 0, .2, 0).cyl(.055, .042, 3.75, 10, blue, 0, 2.2, 0).tube([[0, 4.05, 0], [.03, 4.4, 0], [.17, 4.68, 0], [.42, 4.8, 0], [.67, 4.68, 0], [.78, 4.42, 0]], .03, blue, 12, 7);
   k.cyl(.06, .035, .1, 10, blue, .78, 4.37, 0).cyl(.25, .07, .14, 16, blue, .78, 4.26, 0).cyl(.25, .25, .015, 16, blue, .78, 4.185, 0).cyl(.14, .17, .05, 12, bulb, .78, 4.155, 0); g.hook = k.build();
+  // waist-high dark post with a band of light under its cap, for the edge of a plaza
+  k = new Kit(); k.cyl(.12, .12, .02, 16, black, 0, .01, 0).cyl(.085, .085, .8, 16, black, 0, .41, 0).cyl(.07, .07, .1, 16, bulb, 0, .86, 0).cyl(.085, .085, .1, 16, black, 0, .96, 0); for (let i = 0; i < 3; i++) k.cyl(.084, .084, .008, 16, black, 0, .835 + i * .025, 0); g.lightPost = k.build();
   // a bundle of grey tubes with a flat disc on top
   k = new Kit(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; k.cyl(.028, .028, 5, 6, grey, Math.cos(a) * .06, 2.5, Math.sin(a) * .06); } for (const y of [.05, 1.6, 3.2, 4.9]) k.cyl(.1, .1, .04, 12, grey, 0, y, 0); k.cyl(.42, .46, .06, 24, grey, 0, 5.06, 0).cyl(.36, .36, .02, 24, bulb, 0, 5.02, 0); g.disc = k.build();
   // slim dark post, square box lantern

@@ -1,6 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a pilot has to know about the city: how high things reach, where there is open water, and which bridges can be passed
 // underneath. It reads the height maps that are loaded anyway, so it knows every part of the city from the first second.
+import { Blocks, gather } from '../city/blocks.js';
+
 const CELL = 2, FAR_CELL = 40, MARGIN = 2400;          // metres
 const BIG = 5;                                         // cells of the fine map in one of the coarse map: 10 m, so that no thin tower slips between two looks
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -9,17 +11,18 @@ const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i
 export class Skyline {
   // maps: roof heights in metres and tree heights in quarter metres above the ground; far: the land and buildings around the city
   constructor(terrain, maps, man, far) {
-    this.t = terrain; this.man = man; this.sea = man.seaLevel ?? 0; this.e = man.extent; const { w, h, cell = 2, treecell = cell } = maps.meta, n = w * h; this.w = w; this.h = h; this.roof = maps.roof.slice(); this.tree = maps.tree.slice();      // copies, so that the rest of the file can go
-    this.step = treecell / cell; this.tw = w / this.step | 0; this.stood = new Map();
-    this.bigW = Math.ceil(w / BIG); this.bigH = Math.ceil(h / BIG); this.big = new Uint8Array(this.bigW * this.bigH); for (let j = 0, i = 0; j < h; j++) for (let k = Math.floor(j / BIG) * this.bigW, q = 0; q < w; q++, i++) { const c = k + (q / BIG | 0), u = this.stands(i); if (u > this.big[c]) this.big[c] = u; }
-    this.lakes = (man.lakes || []).map(({ z, p }) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } const X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return { z: z + .22, p, a: Math.abs(a / 2), b: [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] }; }).filter((l) => l.a > 60000);   // big enough to land on
+    this.t = terrain; this.man = man; this.sea = man.seaLevel ?? 0; this.e = man.extent; const { w, h, cell = 2, treecell = cell } = maps.meta, n = w * h; this.w = w; this.h = h; this.step = treecell / cell; this.tw = w / this.step | 0;
+    this.roof = new Blocks(gather(maps.roof, w, h)); this.tree = new Blocks(gather(maps.tree, this.tw, maps.tree.length / this.tw));      // copies, so that the rest of the file can go, and only of the squares where something stands: less than half of the map
+    this.stood = new Map();
+    this.bigW = Math.ceil(w / BIG); this.bigH = Math.ceil(h / BIG); this.big = new Uint8Array(this.bigW * this.bigH); for (let j = 0, i = 0; j < h; j++) for (let k = Math.floor(j / BIG) * this.bigW, t = (j / this.step | 0) * this.tw, q = 0; q < w; q++, i++) { const c = k + (q / BIG | 0), u = Math.max(maps.roof[i], maps.tree[t + (q / this.step | 0)] >> 2); if (u > this.big[c]) this.big[c] = u; }
+    this.ponds = (man.lakes || []).map(({ z, p }) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } const X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return { z: z + .22, p, a: Math.abs(a / 2), b: [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] }; }); this.lakes = this.ponds.filter((l) => l.a > 60000);   // big enough to land on
     if (far) this.addFar(far);
     const b = man.boats || []; for (let i = 0; i < b.length; i += 6) this.stamp(b[i], b[i + 1], Math.max(b[i + 3], b[i + 4]) / 2, [3, 13, 6][b[i + 5]] ?? 4);
   }
 
   // the height of what stands in cell k: a roof, a treetop or something that was put there with stamp()
-  built(k) { const i = k % this.w, j = (k - i) / this.w; return Math.max(this.roof[k], this.tree[(j / this.step | 0) * this.tw + (i / this.step | 0)] >> 2); }
-  stands(k) { const i = k % this.w, j = (k - i) / this.w, a = this.roof[k], b = this.tree[(j / this.step | 0) * this.tw + (i / this.step | 0)] >> 2, c = a > b ? a : b, s = this.stood.size && this.stood.get(k) || 0; return s > c ? s : c; }
+  built(k) { const i = k % this.w, j = (k - i) / this.w; return Math.max(this.roof.get(i, j), this.tree.get(i / this.step | 0, j / this.step | 0) >> 2); }
+  stands(k) { const i = k % this.w, j = (k - i) / this.w, a = this.roof.get(i, j), b = this.tree.get(i / this.step | 0, j / this.step | 0) >> 2, c = a > b ? a : b, s = this.stood.size && this.stood.get(k) || 0; return s > c ? s : c; }
   up(x, y) { return this.stands(clamp(Math.floor((y - this.e[1]) / CELL), 0, this.h - 1) * this.w + clamp(Math.floor((x - this.e[0]) / CELL), 0, this.w - 1)); }
 
   // something that stands on the water: a moored boat, a parked plane. Gives back what was there.
@@ -37,14 +40,17 @@ export class Skyline {
   }
   farGround(x, y) { const f = this.far; if (!f) return -10; const u = clamp((x + f.half) / f.step, 0, f.n - 1.001), v = clamp((y + f.half) / f.step, 0, f.n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * f.n + i; return (f.z[k] * (1 - a) + f.z[k + 1] * a) * (1 - b) + (f.z[k + f.n] * (1 - a) + f.z[k + f.n + 1] * a) * b; }
   inCity(x, y) { const e = this.e; return x > e[0] && x < e[2] && y > e[1] && y < e[3]; }
-  lake(x, y) { for (const l of this.lakes) if (x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3] && inside(l.p, x, y)) return l.z; return null; }
+  lake(x, y, all = this.lakes) { for (const l of all) if (x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3] && inside(l.p, x, y)) return l.z; return null; }
 
   // how far the surface stands above the still water: the waves, and what stirs it nearby (the game sets it)
   wave() { return 0; }
   // how rough the water is there, 1 in the usual light breeze on open water
   chop() { return 1; }
+  // metres from the ground to the roof there, 0 in the open
+  roofAt(x, y) { return this.roof.get(clamp(Math.floor((x - this.e[0]) / CELL), 0, this.w - 1), clamp(Math.floor((y - this.e[1]) / CELL), 0, this.h - 1)); }
+  roofOf(k) { return this.roof.get(k % this.w, k / this.w | 0); }      // of cell k
   // under a building, by the 2 m roof map
-  roofed(x, y) { return this.roof[Math.min(this.h - 1, Math.floor((y - this.e[1]) / CELL)) * this.w + Math.min(this.w - 1, Math.floor((x - this.e[0]) / CELL))] > 2; }
+  roofed(x, y) { return this.roofAt(x, y) > 2; }
 
   // solid from here up to top(): a building, or a boat or a quay on the water. Trees give way.
   hard(x, y) { if (this.ships && this.ships.over(x, y)) return true; if (!this.inCity(x, y)) return this.farBlock(x, y) > 12; return this.roofed(x, y) || this.water(x, y) !== null; }

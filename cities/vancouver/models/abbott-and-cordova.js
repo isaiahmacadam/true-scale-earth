@@ -4,6 +4,7 @@
 // scan of 2016. Colours, windows, shops and the look of the bridge are guesses. Shop names are invented. 3D made with: Claude Opus 5.6
 import { Front, frame } from '../../../src/world/front.js';
 import { rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
 import data from './abbott-and-cordova.json' with { type: 'json' };
 
 export const at = { x: 954, y: -221, radius: 74 };

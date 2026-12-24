@@ -86,8 +86,9 @@ export const SURFACES = [
     c = mix(tone(${hex('#aaa59c')}, (id - .5) * .10 + noise(uv, .1, 64., 256., 82u) * .10 + noise(uv, 1.5, 1., 16., 83u) * .03), ${hex('#5c5852')}, j); h = noise(uv, .3, 64., 256., 84u) * .2 - j * 2.2;`],
 ];
 
-// Returns two layered textures: colour, and relief (normal x, y) with roughness.
-export function drawSurfaces(renderer, size = 512) {
+// Returns two layered textures: colour, and relief (normal x, y) with roughness. It takes a moment on purpose: the graphics card translates
+// the code on its own while the files of the city arrive, and the page stays free in between.
+export async function drawSurfaces(renderer, size = 512) {
   const n = SURFACES.length, layered = (colorSpace) => { const t = new THREE.WebGLArrayRenderTarget(size, size, n, { depthBuffer: false, colorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = 8; return t; };
   const color = layered(THREE.SRGBColorSpace), relief = layered(THREE.NoColorSpace), work = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
   const pass = (body, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; precision highp int; out vec4 o;\n${body}` });
@@ -95,9 +96,12 @@ export function drawSurfaces(renderer, size = 512) {
   const paint = pass('uniform sampler2D uWork; void main(){ vec3 c = texelFetch(uWork, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }', { uWork: { value: work.texture } });
   const carve = pass(`uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
     void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, 1.); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
-  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), was = renderer.getRenderTarget(), auto = renderer.autoClear; quad.frustumCulled = false; scene.add(quad); renderer.autoClear = false;
+  const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), pause = () => new Promise((go) => setTimeout(go)); quad.frustumCulled = false; scene.add(quad);
+  // whatever else is drawn in between finds the renderer as it was
+  const own = (f) => { const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; try { return f(); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; } };
+  await Promise.all([[draw, work], [paint, color], [carve, relief]].map(([mat, target]) => own(() => { quad.material = mat; renderer.setRenderTarget(target, 0); return renderer.compileAsync(scene, eye); }))).catch(() => {});
   const go = (mat, target, layer) => { quad.material = mat; renderer.setRenderTarget(target, layer); renderer.render(scene, eye); };
-  SURFACES.forEach(([, rough, strength], i) => { draw.uniforms.uLayer.value = i; carve.uniforms.uLook.value.set(rough, strength); go(draw, work, 0); go(paint, color, i); go(carve, relief, i); });
-  renderer.setRenderTarget(was); renderer.autoClear = auto; quad.geometry.dispose(); work.dispose(); for (const m of [draw, paint, carve]) m.dispose();
+  for (const [i, [, rough, strength]] of SURFACES.entries()) { color.texture.generateMipmaps = relief.texture.generateMipmaps = i === n - 1; own(() => { draw.uniforms.uLayer.value = i; carve.uniforms.uLook.value.set(rough, strength); go(draw, work, 0); go(paint, color, i); go(carve, relief, i); }); if (i % 4 === 3) await pause(); }
+  quad.geometry.dispose(); work.dispose(); for (const m of [draw, paint, carve]) m.dispose();
   return { color: color.texture, relief: relief.texture };
 }

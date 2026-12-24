@@ -3,9 +3,10 @@
 // Park, the towers of Street Light at the foot of Davie Street, the spaceship on the shore at Coopers' Park, and the great brush that
 // stands on a pile in the water off David Lam Park.
 // Places, sizes and heights: federal laser scan 2018. Looks: photos on Wikimedia Commons (David Lam Park waterfront 2026 by Canmenwalker,
-// False Creek 5548866673 and 5549427404 of 2011 by Guilhem Vellut) and on Flickr (5850987537, 5850987367). Guessed: what is behind and
-// inside, the joints, how the beams of Street Light cross, the legs of the spaceship. The brush: scan 2016 and Flickr 1242918879,
-// 4961182655, 2345643297, 3265888216. The red benches: the artist's words in the city's list of public art. 3D made with: Claude Opus 5.6
+// False Creek 5548866673 and 5549427404 of 2011 by Guilhem Vellut), and the texts in the city's register of public art,
+// https://opendata.vancouver.ca/explore/dataset/public-art, read December 2026: a bronze spaceship crusted by the sea, a brush of stainless steel
+// with solar panels on a steel pile, balanced by two large floats. Guessed: the glass shelters but for their place and size, what is behind and
+// inside, the joints, how the beams of Street Light cross, the legs of the spaceship, the arms of the brush beyond the scan. The red benches: the artist's words in the city's list of public art. 3D made with: Claude Opus 5.6
 // The artworks belong to their artists and stay outside the open licence, see CREDITS.md. PLAIN turns one of them back into a bare shape.
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';

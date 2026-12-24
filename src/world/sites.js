@@ -73,7 +73,7 @@ export function crane(st, o, f, g, luck) {
   for (const [u, h, l] of [[J + .42, z + .05, .4], [-B + .15, z + .1, .7], [0, z + 5.95, .3]]) { st.rod(j, [u, 0, h], [u, 0, h + l], .05, frame, 5); st.box(j, .3, .07, .3, frame, u, 0, h + l); st.k.cyl(.16, .1, .34, 8, red, ...st.p(j, u, 0, h + l + .2)); }
   for (const v of [-1, 1]) { st.box(j, .35, .8, 1.3, bulb, 0, v * 1.75, z - 2.2); st.rod(j, [0, v * .9, z - .7], [0, v * 1.75, z - 1.9], .06, frame, 4); }     // the big lamps under the arm, each on its bracket
   // for a bird: along the top of the arm, along the arm at the back, and the very top of the mast
-  const e = (u, h) => [...j.at(u, 0), f.z + h]; st.lines?.push([e(1.5, z + 1.43), e(J - 2.2, z + 1.43)], [e(-1.5, z + .2), e(-B + .7, z + .2)], [e(0, z + 6.62), e(.01, z + 6.62)], [e(J + .42, z + .82), e(J + .43, z + .82)]);
+  const e = (u, h) => [...j.at(u, 0), f.z + h]; st.lines?.push([e(1.5, z + 1.43), e(J - 2.2, z + 1.43)], [e(-1.5, z + .15), e(-B + .7, z + .15)], [e(0, z + 6.62), e(.01, z + 6.62)], [e(J + .42, z + .82), e(J + .43, z + .82)]);
   const u = J * (.35 + .5 * chance(x, y, 5)), hook = Math.max(g.top + 6, H * .55); st.box(j, 1.6, .3, 1.5, frame, u, 0, z - .25); for (const v of [-.22, .22]) st.rod(j, [u, v, z - .3], [u, v, hook], .035, dark, 3); st.box(j, .5, .8, .6, c, u, 0, hook - .3);
 }
 
@@ -127,6 +127,8 @@ export class Sites extends Parks {
     for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { this.raise(c); if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
     super.update(x, y, up, reach);
   }
+  // frame and crane of each larger site as a model of its own, for world/skin.js: { name: { at: [x, y, radius], build(site) } }
+  models() { return Object.fromEntries(this.list.flatMap(({ o }, i) => o.n > 3 ? [[`site ${i}`, { at: [o.b[0], o.b[1], o.c ? 60 : Math.hypot(o.b[3], o.b[4]) / 2 + 3], build: (s) => { const st = new Stand(s.kit, this.ground, [0, 0, 0]); st.lines = s.lines = []; tall(st, o, this.ground); } }]] : [])); }
   raise(c) {
     const z = this.ground(c.x, c.y), kit = new Kit(), st = new Stand(kit, this.ground, [c.x, c.y, z]); for (const o of c.own) tall(st, o, this.ground);
     const m = c.made = shadeNear(new THREE.Mesh(slim(kit.build()), this.solid)); m.position.set(c.x, z, -c.y); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !this.low; this.scene.add(m);

@@ -1,15 +1,17 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The neon signs of Granville Street between Robson and Nelson, beside those of the two theatres (theatres.js). Which signs hang there, their
-// shape, colour and place come from photos: the narrow boxes at 881, the row of boxes at 855 and the red line under the cornice at 929 from 2025
-// and 2026, the tall script at 919, the arcade at 906, the round pizza sign and the two signs of the hotels at 1006 and 1018 from 2024 and 2025, the arrow at 838
-// from 2012. The words are our own, most of them those of the shops below. The walls are where the 2016 federal laser scan has them.
-// Estimated: all sizes, judged against storeys and doors in the photos. The arcade is closed and its sign is dark today; here it still flickers.
+// The neon signs of Granville Street between Robson and Nelson, beside those of the two theatres (theatres.js). The words are our own, most of
+// them those of the shops below. The walls are where the 2016 federal laser scan has them. Photos on Wikimedia Commons, looked at 2026-12-24:
+// "2026 FIFA World Cup on Granville Street at night.jpg", Northwest, 2026 (red line under the cornice at 929), "Lights of Granville Street 2.jpg",
+// 5 and 8, Andreagh, 2009 (blue hotel sign with the light on its roof, round pizza sign at Nelson Street), "Night Scene of Granville Street.jpg",
+// 1946 (bowling sign), "Granville Street night view 2018.jpg", Wpcpey. Guessed: the narrow boxes at 881, the row of boxes at 855, the tall script
+// at 919, the arcade at 906, the arrow of the bowling sign, all sizes. The arcade is closed and its sign is dark today; here it still flickers.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { frame, Front } from '../../../src/world/front.js';
 import { textWidth, written } from '../../../src/world/oldfront.js';
 import { bent, channel, edge, GLYPHS, tubes } from '../../../src/world/neon.js';
 import { sheetOn, wash } from '../../../src/world/wash.js';
+import { front, pt } from './parts/hotels-parts.js';
 
 export const at = { x: -60, y: -510, radius: 230 };
 
@@ -50,12 +52,12 @@ export function build(s) {
   const sign = (f, x, d0, d1, thick, p, style) => { const g = blade(f, x, d0, d1, thick); g.thick = thick; slab(g, p, style); return g; };
   const arm = (f, x, z, d0, d1, w = .1) => F.block(f, x - w / 2, z, x + w / 2, z + w, d0, d1, iron, { back: false });
 
-  { // 838: a bowling sign over the sidewalk, an arrow that swings back to the door
-    const f = east(62.3, 108.7, 6.55), x = 4.2, top = [[.45, 34.05], [3.9, 34.05], [4.35, 35.05], [.0, 35.05]].map(([d, z]) => [d + .4, z]), g = sign(f, x, .3, 5.3, .3, top, plum); arm(f, x, 35.05, 0, 4.9);
-    slab(g, [[.5, 33.1], [5.2, 33.1], [5.2, 34.05], [.5, 34.05]], gold); const bow = [[.35, 32.55], [.95, 33.2], [.95, 32.92], [2.4, 32.6], [4, 32.62], [5.2, 32.9], [5.05, 32.25], [3.9, 32.02], [2.3, 32], [.95, 32.3], [.95, 32]]; slab(g, bow, navy);
-    both(g, (w, m) => { across(w, "ADMIRAL'S", w.out(2.6), 34.27, .32, .56, { paint: gold, tube: '#ffd890' }); across(w, 'BOWLING + BILLIARDS', w.out(2.87), 33.34, .2, .46, { paint: navy, tube: BLUE }); line(w, m([...bow, bow[0]]), .06, { c: PALE, r: .016, glow: .14, beat: ['chase', .7, 0] });
-      for (let i = 0, k = 0; i < 4; i++) for (let j = 0; j <= i; j++, k++) line(w, m(ring(3 + (j - i / 2) * .3, 31.15 + i * .24, .075, 14)), .08, { c: SUN, r: .015, glow: .13, closed: true, beat: ['chase', .5, -i * .25] }); });
-    slab(g, [[3, 30.95], [3.75, 32.04], [2.25, 32.04]], navy);
+  { // 838: a bowling sign under the curved canopy at the left end of the ballroom (granville-ballroom.js), an arrow that swings back to the door. Its size was measured there on a photo of 2010
+    const f = east(62.3, 108.7, 6.86), x = 1.56, Q = (l) => l.map(([d, z]) => [.2 + d * .53, 33.1 - (35.05 - z) * .47]), g = sign(f, x, .35, 3, .22, Q([[.85, 34.05], [4.3, 34.05], [4.75, 35.05], [.4, 35.05]]), plum); arm(f, x, 32.75, 0, .5, .07); arm(f, x, 32.35, 0, .5, .07);
+    slab(g, Q([[.5, 33.1], [5.2, 33.1], [5.2, 34.05], [.5, 34.05]]), gold); const bow = Q([[.35, 32.55], [.95, 33.2], [.95, 32.92], [2.4, 32.6], [4, 32.62], [5.2, 32.9], [5.05, 32.25], [3.9, 32.02], [2.3, 32], [.95, 32.3], [.95, 32]]); slab(g, bow, navy);
+    both(g, (w, m) => { across(w, "ADMIRAL'S", w.out(1.57), 32.72, .165, .28, { paint: gold, tube: '#ffd890' }); across(w, 'BOWLING + BILLIARDS', w.out(1.72), 32.29, .105, .24, { paint: navy, tube: BLUE }); line(w, m([...bow, bow[0]]), .04, { c: PALE, r: .012, glow: .09, beat: ['chase', .7, 0] });
+      for (let i = 0, k = 0; i < 4; i++) for (let j = 0; j <= i; j++, k++) line(w, m(ring(1.79 + (j - i / 2) * .16, 31.27 + i * .113, .038, 12)), .05, { c: SUN, r: .01, glow: .08, closed: true, beat: ['chase', .5, -i * .25] }); });
+    slab(g, Q([[3, 30.95], [3.75, 32.04], [2.25, 32.04]]), navy);
   }
   { // 855: ten boxes in three steps, with a white tube round each, and a small sign that stands out
     const f = west(69.3, 114.7, -17.7), b = 1.28; let x = 9; F.block(f, 7.6, 32.5, 24.6, 36.6, 0, .16, ash, { back: true });
@@ -97,18 +99,29 @@ export function build(s) {
       line(w, [[o - .42, z - .19], [o + .34, z - .19], [o + .34, z + .19], [o - .42, z + .19]], .1, { c: PALE, r: .014, glow: .12, closed: true }); line(w, [[o - .32, z - .1], [o - .32, z + .1]], .1, { c: HOT, r: .04, glow: .2, beat: ['blink', .6, 0] }); line(w, ring(o, z, .72, 24), .08, { c: SUN, r: .016, glow: .16, closed: true }); });
     line(blade(f, x, .5, 3, .4)[0], ring(1.25, z, r + .12, 22, .82, 1.95), -.2, { c: AMBER, r: .02, glow: .2 });
   }
-  { // 1006: the hotel at the corner of Nelson, white letters down four storeys
-    const f = east(330.6, 345.7, 4.25), x = 1.1, g = sign(f, x, .5, 1.9, .3, [[.5, 33.4], [1.9, 33.4], [1.9, 45.2], [.5, 45.2]], black); for (const z of [34.2, 37.8, 41.2, 44.6]) arm(f, x, z, 0, .52);
-    for (let u = 1; u < f.l; u += 1.7) { F.block(f, u - .16, 47.75, u + .16, 47.98, -.1, .22, iron); line(f, [[u - .12, 47.86], [u + .12, 47.86]], .26, { c: PALE, r: .07, glow: .75 }); }
-    both(g, (w, m) => { down(w, 'BELLHOP', .7, 44.8, .78, 1.14, .42, { paint: cream, tube: PALE }); line(w, m([[.58, 33.5], [1.82, 33.5], [1.82, 45.1], [.58, 45.1]]), .05, { c: PALE, r: .014, glow: .12, power: .6, closed: true }); });
+  { // 1006: the hotel at the corner of Nelson, a tall sign that stands out at an angle from the corner itself, yellow letters down four storeys
+    const o = pt(0, 0), q = pt(-1, 1), k = Math.SQRT1_2, dir = [(q[0] - o[0]) * k, (q[1] - o[1]) * k], w0 = (d, t) => [o[0] + dir[0] * d - dir[1] * t, o[1] + dir[1] * d + dir[0] * t], d0 = .4, d1 = 1.95, t = .17, l = d1 - d0, g = [Object.assign(frame(w0(d0, -t), w0(d1, -t)), { out: (d) => d - d0, l }), Object.assign(frame(w0(d1, t), w0(d0, t)), { out: (d) => d1 - d, l })]; g.thick = t * 2;
+    slab(g, [[d0, 34.1], [d1, 34.1], [d1, 45.65], [d0, 45.05]], navy); for (const z of [35, 38.4, 41.8, 44.6]) F.s.rod([...w0(0, 0), z], [...w0(d0 + .1, 0), z], .05, iron, 6);
+    both(g, (w, m, i) => { down(w, 'BELLHOP', l / 2, 43.75, .82, 1.02, .28, { paint: gold, tube: SUN }); line(w, m([[d0 + .08, 34.18], [d1 - .08, 34.18], [d1 - .08, 45.5], [d0 + .08, 44.98]]), .05, { c: PALE, r: .013, glow: .11, power: .6, closed: true }); const y = Object.assign((x, z, d) => w(x, z + (i ? l - x : x) * .3, d), { l }); across(y, 'HOTEL', l / 2, 44.12, .2, .42, { paint: gold, tube: SUN }); });
   }
-  { // 1018: the hostel. A sun that looks over a cloud, as it does here on most days
-    const f = east(345.7, 359.6, 3.95), x = 8.2, z = 40.1, c = 2, g = sign(f, x, .5, 3.5, .3, ring(c, z, 1.45, 28), field); arm(f, x, z - .3, 0, .62, .14); arm(f, x, 35.2, 0, 1.4, .1);
-    const lamps = []; for (let i = 0; i < 9; i++) lamps.push({ at: f(x, 31.8 + i * 1.1, 1), c: HOT, power: .24 }); sheets.push([sheetOn(f, .15, 30.6, f.l - .15, 41.2, .06), 18, 14, lamps]);
-    slab(g, oval(1.42, 31.6, 2.58, 38.8), red); both(g, (w, m) => { const o = w.out(c), T = (l) => l.map(([a, b]) => [o + a, z + b]); F.shape(w, ring(o, z + .1, .74, 20), 0, .04, gold); F.shape(w, T([[-1.05, -.6], [1.05, -.6], [1.2, -.36], [1, -.1], [.68, -.08], [.5, .16], [.12, .2], [-.14, -.02], [-.5, .08], [-.8, -.1], [-1.15, -.3]]), .04, .1, sky);
-      line(w, T(ring(0, .1, .76, 20, .02, 1.02)), .1, { c: SUN, r: .024, glow: .26 }); for (let i = 0; i < 9; i++) { const t = (.02 + i / 8) * Math.PI; line(w, T([[Math.cos(t) * .9, .1 + Math.sin(t) * .9], [Math.cos(t) * 1.16, .1 + Math.sin(t) * 1.16]]), .1, { c: SUN, r: .022, glow: .22, beat: ['chase', .5, -i / 9] }); }
-      line(w, T(smooth([[-1.05, -.6], [1.05, -.6], [1.2, -.36], [1, -.1], [.68, -.08], [.5, .16], [.12, .2], [-.14, -.02], [-.5, .08], [-.8, -.1], [-1.15, -.3], [-1.05, -.6]], 2)), .16, { c: ICE, r: .02, glow: .2 }); line(w, T(ring(0, 0, 1.38, 30)), .06, { c: HOT, r: .024, glow: .26, closed: true });
-      down(w, 'SOME SUN', o, 38.3, .52, .66, .2, { paint: cream, tube: SUN }); line(w, m(oval(1.5, 31.68, 2.5, 38.72)), .06, { c: HOT, r: .018, glow: .2, closed: true }); });
+  { // 1018: the hostel. A sun on a round head over a long white board, red letters. Until 2023 a longer one in red and gold hung there, whose light coloured the whole front
+    const f = front(), x = 27.33, c = 2, z = 39.2, g = sign(f, x, .75, 3.25, .3, ring(c, z, 1.22, 28), black); arm(f, x, z, 0, .85, .12); arm(f, x, 35.6, 0, 1.4, .1); arm(f, x, 32, 0, 1.4, .1); slab(g, oval(1.28, 30.6, 2.72, 38.1), black);
+    both(g, (w, m) => { const o = w.out(c); F.shape(w, m(oval(1.38, 30.7, 2.62, 38)), 0, .03, cream); F.shape(w, Array.from({ length: 48 }, (_, i) => { const r = [.62, .72, 1, .7][i % 4], a = (i + (i % 4 === 2 ? .5 : 0)) / 24 * Math.PI; return [o + Math.cos(a) * r, z + Math.sin(a) * r]; }), 0, .04, gold); F.shape(w, ring(o, z, .56, 20), .04, .07, red);
+      line(w, ring(o, z, 1.13, 30), .05, { c: HOT, r: .02, glow: .24, closed: true }); line(w, ring(o, z, .58, 20), .09, { c: SUN, r: .02, glow: .2, closed: true }); for (let i = 0; i < 12; i++) { const a = i / 6 * Math.PI; line(w, [[o + Math.cos(a) * .66, z + Math.sin(a) * .66], [o + Math.cos(a + .06) * .93, z + Math.sin(a + .06) * .93]], .07, { c: AMBER, r: .016, glow: .16, beat: ['chase', .5, -i / 12] }); }
+      down(w, 'HOSTEL', o, 37.55, .74, .92, .22, { paint: red, tube: HOT, look: { glow: .13, dyed: true } }); line(w, m(oval(1.33, 30.65, 2.67, 38.05)), .05, { c: PALE, r: .016, glow: .15, closed: true }); });
+  }
+  { // 1036: a burger counter. The tall board leans like the original, its words run upwards
+    const f = front(), x = 53, lean = (z) => (z - 31.4) * .06, g = sign(f, x, .5, 2.2, .26, [[.55, 31.4], [1.5, 31.4], [1.5 + lean(36.2), 36.2], [.55 + lean(36.2), 36.2]], orange); arm(f, x, 35.2, 0, .8, .08); arm(f, x, 32.2, 0, .7, .08);
+    both(g, (w, m, i) => { const up = Object.assign((u, v, d) => { const q = 31.62 + u, e = 1.0 + lean(q); return w(w.out(e) - v + .17, q, d); }, { l: 4.4 }), T = 'HOME OF THE EXTRA PICKLE', k = 4.35 / textWidth(T, .34); for (const p of written(T, .34)) for (let j = 1; j < p.length; j++) { const [a, b] = [p[j - 1], p[j]], n = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ex = (b[0] - a[0]) / n * .028, ey = (b[1] - a[1]) / n * .028, P = (u, v) => up(u * k, v, .02); F.quad(P(a[0] - ex + ey, a[1] - ey - ex), P(b[0] + ex + ey, b[1] + ey - ex), P(b[0] + ex - ey, b[1] + ey + ex), P(a[0] - ex - ey, a[1] - ey + ex), cream); } });
+    const e = (r, k, n = 26, a = 0, b = 2) => ring(0, 0, 1, n, a, b).map(([u, v]) => [1.75 + u * r, 30.7 + v * k]), h = sign(f, x, .6, 2.9, .34, e(1.18, .52), cream); arm(f, x, 30.65, 0, .75, .1); both(h, (w, m) => { across(w, 'A+Y', w.out(1.75), 30.46, .42, .5, { paint: orange, tube: EMBER }); line(w, m(e(1.1, .46)), .05, { c: EMBER, r: .024, glow: .22, closed: true }); });
+  }
+  { // 1050: a small green sign in front of the glass bays
+    const f = front(), x = 82.95, g = sign(f, x, .5, 1.25, .16, [[.5, 30.9], [1.25, 30.9], [1.25, 34.3], [.5, 34.3]], { c: '#a9b83c', r: .55 }); for (const z of [31.2, 33.9]) arm(f, x, z, 0, .52, .06); both(g, (w, m) => { down(w, 'COMIC', .375, 34.15, .42, .5, .13, { paint: navy, tube: GREEN, look: { glow: .07, power: .7 } }); line(w, m([[.55, 30.95], [1.2, 30.95], [1.2, 34.25], [.55, 34.25]]), .05, { c: GREEN, r: .012, glow: .12, closed: true }); });
+  }
+  { // 1046: letters one below the other in orange tubes, and the name across them on boxes that stand far out over the sidewalk
+    const f = front(), x = 62.15, g = sign(f, x, 1.8, 2.7, .3, [[1.8, 31.95], [2.7, 31.95], [2.7, 37.1], [1.8, 37.1]], wine); for (const z of [32.6, 36.4]) arm(f, x, z, 0, 1.85, .09); both(g, (w, m) => { down(w, 'HOTEL', .45, 36.86, .56, .82, .15, { paint: cream, tube: EMBER }); line(w, m([[1.86, 32.01], [2.64, 32.01], [2.64, 37.04], [1.86, 37.04]]), .05, { c: EMBER, r: .016, glow: .16, closed: true }); });
+    for (let i = 0; i < 5; i++) { const a = .3 + i * .68, b = sign(f, x, a, a + .62, .34, [[a, 31.02], [a + .62, 31.02], [a + .62, 31.88], [a, 31.88]], navy), t = 'RIGEL'; both(b, (w, m, k) => { cut(w, t[k ? 4 - i : i], .31 - .19, 31.17, .38, .56, { paint: gold, tube: '#ff6ad0' }); line(w, [[.04, 31.06], [.58, 31.06], [.58, 31.84], [.04, 31.84]], .05, { c: '#b06aff', r: .012, glow: .12, closed: true }); }); }
+    F.block(f, x - .06, 31.88, x + .06, 31.98, .1, 3.67, iron);
   }
   F.done(); tubes(s, runs); wash(s, sheets, { veil: .6 });
 }

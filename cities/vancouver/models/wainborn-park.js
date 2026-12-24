@@ -1,8 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // George Wainborn Park on False Creek: the fountain on its upper terrace, with a high pool that spills over a wall and a low one fed by
 // broken slabs, the concrete lanterns that stand in two rows across the lawn, and the boulders between them.
-// Places, sizes and heights: federal laser scan 2016. Looks: photos on Flickr by Jeff Hitchcock, July 2018 (45995150654, 31778246687,
-// 39754774383, 46719691941), and 6019822069, 7547148098 of 2011 and 2012. Guessed: how the slabs are cut, the depth of the water, the
+// Places, sizes and heights: federal laser scan 2016. The raised plaza with its sculptural
+// water feature, the lawn below it and the pyramids of concrete and iron with lights beside it: the landscape architects,
+// https://www.pwlpartnership.com/projects/george-wainborn-park, read December 2026. Guessed: the broken slabs and how they are cut, the depth of the water, the
 // colour of each boulder, one lantern that the trees hide from the scan, which months the jets run. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';

@@ -1,7 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// LightShed at the end of Broughton Street: a freight shed from the old piers, on stilts, every board of it cast in aluminium. Liz Magor, 2004; the work
-// belongs to the artist. Place, height, length and lean: federal laser scan. Boards, door, windows and logs: photos on Flickr (13 of them, 2008 to 2020).
-// Guessed: the thickness of the logs and the underside. 3D made with: Claude Opus 5.6
+// LightShed at the end of Broughton Street: a freight shed from the old piers at half its size, on stilts, every board of it cast in aluminium. Liz Magor,
+// 2004; the work belongs to the artist. Place, height, length and lean: federal laser scan. Material, size and the soft light inside at night: public art list
+// of the City, no. 404. Boards, door, windows, logs and the long side to the west: Wikimedia Commons, category "LightShed by Liz Magor".
+// Guessed: the east side, the back, the thickness of the logs and the underside. 3D made with: Claude Opus 5.6
 import { rnd } from '../../../src/world/front.js';
 import { visited } from '../../../src/world/later.js';
 import { place, turned } from '../../../src/world/plinth.js';

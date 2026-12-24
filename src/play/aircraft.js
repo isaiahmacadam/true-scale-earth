@@ -3,12 +3,13 @@
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
 import { kitMaterial } from '../world/kit.js';
+import { slim } from '../world/slim.js';
 
 // From far away: one shape in one draw call, in the colour of its coat
 export const FAR = 240;                                // m, from here on it is enough
 let mat = null;
 export function afar(geo, tone) {
-  const m = new THREE.InstancedMesh(geo, mat ||= kitMaterial(), 1), t = new THREE.InstancedBufferAttribute(new Float32Array(4).fill(1), 4), c = new THREE.Color(); m.setMatrixAt(0, new THREE.Matrix4()); geo.setAttribute('tone', t); m.castShadow = m.receiveShadow = true;
+  const m = new THREE.InstancedMesh(slim(geo), mat ||= kitMaterial({ key: 'small', slim: true }), 1), t = new THREE.InstancedBufferAttribute(new Float32Array(4).fill(1), 4), c = new THREE.Color(); m.setMatrixAt(0, new THREE.Matrix4()); geo.setAttribute('tone', t); m.castShadow = m.receiveShadow = true;
   m.tint = (tone) => { c.set(tone); t.set([c.r, c.g, c.b, 1]); t.needsUpdate = true; }; m.tint(tone); return m;
 }
 

@@ -57,7 +57,7 @@ class Footing:
         self.crest = self.deck.buffer(-CREST).boundary; self.inner, self.rim, self.beside = self.deck.buffer(-EDGE), self.dock.buffer(-EDGE), self.rail.buffer(1.6).boundary
         for g in (self.deck, self.rail, self.dock, self.dry, self.road, self.inner, self.rim): shapely.prepare(g)
         areas = lambda rows: [q for r in rows if "lay" in r and r["cls"] != "living_street" and (q := lane_area(r)) is not None]
-        self.lanes = areas(G["decks"]); self.tree = STRtree(self.lanes); self.room = self.inner.difference(shapely.union_all([*self.lanes, *(g for m, g in G["on_deck"] if m == 6), *(l.buffer(CLEAR) for _, l in G["dividers"])])).intersection(shapely.union_all([self.deck.boundary, *(l for _, l in G["dividers"])]).buffer(3 * CLEAR)).buffer(-.05); shapely.prepare(self.room)      # beside the traffic, close to a wall or a curb
+        tracks = [q for m, g in G["on_deck"] if m == 6 for q in shapely.get_parts(g)]; self.lanes = [*areas(G["decks"]), *tracks]; self.tree = STRtree(self.lanes); self.room = self.inner.difference(shapely.union_all([*self.lanes, *(l.buffer(CLEAR) for _, l in G["dividers"])])).intersection(shapely.union_all([self.deck.boundary, *(l for _, l in G["dividers"])]).buffer(3 * CLEAR)).buffer(-.05); shapely.prepare(self.room)      # beside the traffic, close to a wall or a curb
         self.below = areas(G["streets"]); self.streets = STRtree(self.below); self.kerb = self.road.boundary; shapely.prepare(self.kerb)
 
     def stand(self, x, y, high=0):
@@ -69,7 +69,7 @@ class Footing:
             below = not wet and (off > .6 or (self.road.distance(p) < 2.5 and self.deck.boundary.distance(p) > 2) or not up > 1.2)
             if not below: return (DECK, *self.aside(x, y))
             # what is too tall to stand below belongs to the railing above, if that is near, or was mapped in the wrong place
-            if off == 0 and 0 < up <= 1.2: return (DECK, *self.aside(x, y))           # where the bridge begins, it is the ground
+            if off == 0 and -.4 < up <= 1.2: return (DECK, *self.aside(x, y))           # where the bridge begins, it is the ground
             if off < 1.1 and .3 < self.high(x, y) - self.seen(x, y) < high: return (DECK, *self.aside(x, y)) if self.deck.boundary.distance(p) < 3 else None
         if self.rail.distance(p) < .5 and .3 < self.high(x, y) - self.seen(x, y) < high:      # beside a railway bridge, not up through it
             q = shapely.ops.nearest_points(self.beside, p)[0]

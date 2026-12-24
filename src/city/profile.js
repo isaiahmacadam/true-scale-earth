@@ -2,18 +2,41 @@
 // Paths with heights of their own. The ground is a grid with one height every 4 m, which mixes a level path with the cliff on
 // one side of it and the wall on the other. Along the seawall the pipeline therefore stores the middle line of the path with
 // its height every 3 m (pipeline/promenade.py), and those win here: level across, smooth along, and the cliff starts beside it.
-export const CELL = 8; const FLAT = 2.6, WET = 8.8, SOFT = 3.4, HARD = .35, HELD = 192; export const FAR = WET + SOFT;      // m either side of the middle that are level, on the land side and on the water's side, and how far the ground takes to get back to its own height. HARD: the same where a seat wall holds it, which the file marks with both bits (HELD)
+export const CELL = 8; const FLAT = 2.6, WET = 8.8, HARD = .35, HELD = 192; export const SOFT = 3.4, FAR = WET + SOFT, HALF = [1.2, 1.6, 2.2, 3];      // m either side of the middle that are level, on the land side and on the water's side, and how far the ground takes to get back to its own height. HARD: the same where a seat wall holds it, which the file marks with both bits (HELD)
+
+// The squares of CELL m that a path comes near to, in a table without objects: a city has 50,000 of them, and every thread keeps a copy.
+const spot = (key, n) => Math.imul(key, 0x9E3779B1) >>> 0 & n - 1;
+export function find(keys, key) { const n = keys.length / 2; for (let i = spot(key, n); ; i = i + 1 & n - 1) { const v = keys[i * 2 + 1]; if (!v || keys[i * 2] === key) return v; } }
+export function table(S) {      // S: square -> the points whose piece of path comes near
+  let n = 16, all = 0; while (n < S.size * 2) n *= 2; const keys = new Int32Array(n * 2), from = new Uint32Array(S.size + 1); for (const l of S.values()) all += l.length; const list = new Uint16Array(all); let o = 0, v = 0;
+  for (const [key, l] of S) { let i = spot(key, n); while (keys[i * 2 + 1]) i = i + 1 & n - 1; keys[i * 2] = key; keys[i * 2 + 1] = ++v; list.set(l, o); o += l.length; from[v] = o; } return { keys, from, list };
+}
 
 export class Profile {
   // d: what waysOf() in terrain.js found in the file
   constructor(d) { Object.assign(this, d); }
 
-  near(x, y) { const b = this.box; return x > b[0] && x < b[2] && y > b[1] && y < b[3] ? this.cells.get(Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)) : undefined; }
+  // Which of the lists of points belongs to the square around a place, 0 for none
+  near(x, y) { const b = this.box; return x > b[0] && x < b[2] && y > b[1] && y < b[3] ? find(this.keys, Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)) : 0; }
+
+  // Any other path that would lean on a hillside (pipeline/camber.py): level as far as it is wide, then the slope begins. All of them that
+  // are near have a say, so where two meet the ground goes over from one into the other.
+  side(from, to, x, y, g) {
+    let sum = 0, all = 0, hold = 0, way = -1, best = 1e9, z = 0, f = 0, flat = 0; const { list } = this;
+    const done = () => { const r = flat + SOFT; if (best < r && f) { const p = ((r - best) / (best + .4)) ** 2 * f, q = best < flat ? 0 : (best - flat) / SOFT; all += p; sum += p * z; hold = Math.max(hold, f * (1 - q * q * (3 - 2 * q))); } best = 1e9; };
+    for (let k = from; k < to; k++) {
+      const i = list[k]; if (this.kind[i] !== 2) continue; if (this.way[i] !== way) { done(); way = this.way[i]; }
+      const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, d = Math.hypot(x - ax - ux * t, y - ay - uy * t);
+      if (d < best) { best = d; z = this.z[i] + (this.z[i + 1] - this.z[i]) * t; f = ((this.f[i] & 63) * (1 - t) + (this.f[i + 1] & 63) * t) / 63; flat = HALF[this.f[i] >> 6]; }
+    }
+    done(); return all ? g + (sum / all - g) * hold : g;
+  }
 
   // The height at a place, where the grid says `g`. The nearest point of the ride and of the walk count, the closer one more.
   at(x, y, g) {
-    const l = this.near(x, y); if (!l) return g; let da = 1e9, za = 0, fa = 0, ea = 1e9, sa = SOFT, db = 1e9, zb = 0, fb = 0, eb = 1e9;
-    for (const i of l) {
+    const n = this.near(x, y); if (!n) return g; const { list } = this, to = this.from[n]; let k = this.from[n - 1]; if (this.others) g = this.side(k, to, x, y, g); let da = 1e9, za = 0, fa = 0, ea = 1e9, sa = SOFT, db = 1e9, zb = 0, fb = 0, eb = 1e9;
+    for (; k < to; k++) {
+      const i = list[k]; if (this.kind[i] > 1) continue;
       const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, px = x - ax - ux * t, py = y - ay - uy * t, d = Math.sqrt(px * px + py * py); if (d >= FAR || d >= (this.kind[i] ? db : da)) continue;
       const f0 = this.f[i], f1 = this.f[i + 1], mix = (a, b) => a + (b - a) * t, side = ux * py - uy * px > 0 ? 64 : 128, z = mix(this.z[i], this.z[i + 1]), f = mix(f0 & 63, f1 & 63) / 63, h0 = (f0 & HELD) === HELD, h1 = (f1 & HELD) === HELD, e = d - FLAT - (WET - FLAT) * mix(!h0 && !!(f0 & side), !h1 && !!(f1 & side));
       if (this.kind[i]) { db = d; zb = z; fb = f; eb = e; } else { da = d; za = z; fa = f; ea = e; sa = h0 && h1 ? HARD : SOFT; }

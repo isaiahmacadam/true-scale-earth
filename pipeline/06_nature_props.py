@@ -3,7 +3,7 @@
 import json, math, pickle
 import numpy as np, shapely
 from shapely import STRtree
-from shapely.geometry import Point, LineString
+from shapely.geometry import Point, LineString, Polygon
 from scipy import ndimage as ndi
 from common import *
 from raster import burn
@@ -99,6 +99,7 @@ if own:
     edge_r = R5_far(T); wall = np.array([min((B[i].distance(Point(x, y)) for i in bt_.query(Point(x, y), "dwithin", 8.0)), default=9.) for x, y in T[:, :2]]); wild = at(forest, T[:, 0], T[:, 1])
 T, cr, edge_r, wall, wild = (a[keep_] for keep_ in [~(~np.isin(T[:, 3].astype(int) & 7, (1, 5)) & (T[:, 2] > 42))] for a in (T, cr, edge_r, wall, wild))      # no broadleaf here is that tall: a piece of a building
 wet = at(np.load(CACHE / "sea.npy"), T[:, 0], T[:, 1]) & at(ndi.binary_erosion(np.load(CACHE / "sea.npy"), iterations=2), T[:, 0], T[:, 1]); T, cr, edge_r, wall, wild = (a[~wet] for a in (T, cr, edge_r, wall, wild))
+one = woods.singles(T, wild); T, cr, edge_r, wall, wild = (a[one] for a in (T, cr, edge_r, wall, wild))
 kind = T[:, 3].astype(int) & 7; con = np.isin(kind, (1, 5))
 # Crowns over a street keep clear of traffic: they may reach over the parking lane, further only when the tree is tall.
 street = (edge_r < 7) & ~wild; cr = np.where(street & ~con, np.minimum(cr, edge_r + np.where(T[:, 2] > 15, 4.2, np.where(T[:, 2] > 10, 3, 1.6))), cr); cr = np.minimum(cr, wall + .7); cr[con] = np.minimum(cr[con], np.maximum(edge_r[con] - .3, .9)); cr = np.minimum(np.maximum(cr, .7), T[:, 2] * np.array([species.STOUT[i] for i in kind]))      # a young tree is slim, or its whole crown would be squeezed into a bush on a stick
@@ -119,13 +120,14 @@ T[hide, 3] += 64
 # (the street, wall and park rules above are for trees that stand by themselves; what fills the woods comes after them)
 T, cr = woods.fill(T, cr, burn([G["final"]["forest"].buffer(-1)], 1.0) & ~roads & ~nob, tree_only, X0 - OX, Y0 - OY, rng); wild = at(forest, T[:, 0], T[:, 1])
 T, cr = shore.forest(T, cr, G, wild); con = np.isin(T[:, 3].astype(int) & 7, (1, 5, shore.TALL))
-away = [G["paving"].aside(x, y, .5) for x, y in T[:, :2]]; T[:, :2] = [a or (0, 0) for a in away]; stay = np.array([a is not None for a in away]); T, cr, con = T[stay], cr[stay], con[stay]      # nobody plants a tree in the middle of the seawall
+away = [G["paving"].aside(x, y, .5, tree=True) for x, y in T[:, :2]]; T[:, :2] = [a or (0, 0) for a in away]; stay = np.array([a is not None for a in away]); T, cr, con = T[stay], cr[stay], con[stay]      # nobody plants a tree in the middle of the seawall
 W_ = Ways(G, layer("segment"), B, [LineString(q["line"]) for q in G["paving"].lines])
 clear = [W_.aside(x, y, bool(c)) for (x, y), c in zip(T[:, :2], con)]; print("trees moved off roads and paths", sum(c is not None and c != (x, y) for c, (x, y) in zip(clear, T[:, :2])), "no room, left out", sum(c is None for c in clear))
 T, clear = promenade.off_cliffs(T, clear)
 T[:, :2] = [c or (0, 0) for c in clear]; stay = np.array([c is not None for c in clear]); T, cr, con = T[stay], cr[stay], con[stay]
 cr = W_.prune(T, cr, con, [(q[0], q[1]) for q in G["paving"].quays if q[1]])      # boughs that reach over a walk
 D1 = np.load(CACHE / "deck1.npy"); bridge = burn([spans.buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(name="ground4_low.npy"); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y)); T[overhead.walled_in(T, json.load(open(CACHE / "buildings.json")), lambda x, y: at(SEEN, x, y)), 2] = 0; T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
+one = woods.singles(T, at(forest, T[:, 0], T[:, 1])); T, cr, con = T[one], cr[one], con[one]      # once more, because some were moved off roads and paths
 print("trees", len(T), "mapped", n_map, "conifers", int(con.sum()), "species on record", int(((T[:, 3].astype(int) & 16) > 0).sum()), "tallest", T[:, 2].max())
 
 # --- street furniture (real positions from OpenStreetMap) -----------------------
@@ -165,12 +167,23 @@ for r in layer("infrastructure"):
         x, y = q.x + (x - q.x) / d * w, q.y + (y - q.y) / d * w
     P.append([k, x, y, to])
 # lamp posts, hydrants, map stands and fountains from the city's own lists, where it has them
+def small(rows, close=6, apart=8):
+    """The city's list counts every light it looks after. Where three stand within a few steps of each other they are no street lamps, but
+    the waist-high posts of a plaza or a boardwalk, or lights under a ceiling. Away from the streets their row may be wider spaced, or run out
+    in a last pair; beside a street two double lamps are as close as that (Granville Street has them every 8 m)."""
+    c = np.array([r["g"].centroid.coords[0] for r in rows]); tree = cKDTree(c); third = tree.query(c, 3)[0][:, 2]; off = shapely.distance(shapely.points(c), road) > apart
+    core = (third < close) | (off & (third < apart)); return {i for i, q in enumerate(tree.query_ball_point(c, 6.5)) if core[i] or (off[i] and core[q].any())}
+
+
 def listed(name, kind, apart):
     global P
-    rows = city_layer(name); have = [p for p in P if p[0] == kind]; kd = cKDTree([(p[1], p[2]) for p in have]) if have else None; n = 0
-    for r in rows:
+    rows = city_layer(name); low = small(rows) if name == "lamps" else set(); have = [p for p in P if p[0] == kind]; kd = cKDTree([(p[1], p[2]) for p in have]) if have else None; n = 0
+    for j, r in enumerate(rows):
         x, y = r["g"].centroid.coords[0]; i, q, a = face(x, y); d = q.distance(Point(x, y)); w = half(i, x, y)
         if kd is not None and kd.query((x, y))[0] < apart: continue
+        if j in low:                                       # in a road they hang under a bridge or a roof
+            if not (road.contains(Point(x, y)) or at(bridge, np.array([x]), np.array([y]))[0] or len(bt.query(Point(x, y), "intersects"))): P.append([46, x, y, math.atan2(q.y - y, q.x - x)]); n += 1
+            continue
         if road.contains(Point(x, y)):
             if d < .5 or w - d > 2.5: continue
             x, y = q.x + (x - q.x) / d * (w + .7), q.y + (y - q.y) / d * (w + .7)
@@ -191,11 +204,13 @@ for r in G["streets"]:
 P += [[0, x, y, a] for x, y, a in G["benches"]]
 P = G["paving"].furnish(P)                            # railings, lamps and benches of the places in paving.json
 P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
+if (CACHE / "ramps.json").exists():      # a folded ramp is a structure of its own: benches and bins that were mapped there would stick up through it
+    over = shapely.union_all([shapely.make_valid(Polygon([c[:2] for c in p])) for r in json.loads((CACHE / "ramps.json").read_text()) for p in r["plates"]]); few = [q for q in P if int(q[0]) & 63 > 7 or not over.contains(Point(q[1], q[2]))]; print("furniture left out below folded ramps:", len(P) - len(few)); P = few
 P = brims.open_heads(P, G)
 seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
-P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P)
+P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P, T[:, :2])
 shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza", "paved")], G["paving"].paved, *G["shore"]])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 
@@ -271,6 +286,7 @@ for k, sl in enumerate(ndi.find_objects(lab), 1):
 print("moored boats", len(BT), "with masts", sum(b[5] == 1 for b in BT))
 
 low = drawn(water=True); dry_ = at(ndi.minimum_filter(low, 5), T[:, 0], T[:, 1]) > CFG["sea_level"] + .3; print("trees that would stand in the water", int((~dry_).sum())); T, cr = T[dry_], cr[dry_]
+built = burn([G["final"]["road"]] + list(B), 1.0); T = woods.beside(T, np.array([q[1:3] for q in P if q[0] in (0, 1, 2, 4, 8, 9, 10, 11, 15)], float), lambda x, y: ~at(built, x, y))
 
 body = solids(); free = ~shapely.contains_xy(body, T[:, 0], T[:, 1]) if not body.is_empty else np.ones(len(T), bool); print("trees that would grow through hand-made buildings", int((~free).sum())); T, cr = T[free], cr[free]
 T[:, 0], T[:, 1], n = beside_stairs(T[:, 0], T[:, 1]); post = [k for k, q in enumerate(P) if q[0] in (8, 9, 11, 22, 23, 24, 25, 26, 38, 40)]; px, py, m = beside_stairs([P[k][1] for k in post], [P[k][2] for k in post]); print("moved to the edge of outdoor stairs: trees", n, "lamps", m)

@@ -6,7 +6,7 @@ import { VEHICLES, G, drive, maxSteer } from './vehicles.js'; import { Springs, 
 // Low street furniture you can bump into, jump over or land on: object kind -> half depth, half width, height (metres)
 export const LOW = { 0: [.3, .85, .47], 1: [.17, .17, .75], 2: [.3, .3, 1], 6: [.27, .27, 1.42], 12: [.55, .55, .6], 16: [.09, 1.01, 1.12], 17: [.06, 1.01, 1.11], 18: [.05, 1.01, 1.11], 19: [.07, 1.01, 1.11], 20: [.25, 1.01, .36], 21: [.21, 1.01, .51], 22: [.14, .14, 3.96], 23: [.11, .11, 4.11], 24: [.1, .1, 5.09], 25: [.09, .09, 4.03], 26: [.2, .2, 4.24], 38: [.2, .2, 7], 27: [.07, 1.12, .62], 28: [.1, .1, .78], 29: [.32, .9, .47], 43: [.32, .9, .47], 30: [.28, 1.01, .34] };
 // Height of the top at a point along the object: a car has a bonnet, a windscreen and a roof.
-const topAt = (b, lx) => { const h = b.h ?? 1.5; if (!b.car) return b.z + h; const t = clamp((.64 - Math.abs(lx) / b.l) / .26, 0, 1); return b.z + h * (.62 + .38 * t); };
+export const topAt = (b, lx) => { const h = b.h ?? 1.5; if (!b.car) return b.z + h; const t = clamp((.64 - Math.abs(lx) / b.l) / .26, 0, 1); return b.z + h * (.62 + .38 * t); };
 
 const STEP = 1 / 120, STEP_UP = .35, BOUNCE = .3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -19,7 +19,7 @@ export class Rider {
   get moored() { return this.stall('seaplane').left; } set moored(m) { this.stall('seaplane').left = m; }
 
   // z: the height you were at, for a bridge, a dock or a floor above the ground
-  place(x, y, look, z) { if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.v = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
+  place(x, y, look, z) { if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
 
   jump() { if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 
@@ -42,6 +42,7 @@ export class Rider {
   // What the wheels stand on at a point: the street, a roof, or the top of something they are already above.
   support(x, y) {
     let z = this.t.surface(x, y, this.feet() + .6); if (this.air || this.on) { const roof = this.city.roof?.(x, y, this.z + STEP_UP, this.bare); if (roof > z) { z = roof; this.top = true; } }
+    const boats = this.city.decks, deck = boats ? boats.deck(x, y, this.feet() + STEP_UP) : -1e9; if (deck >= z) { z = deck; this.top = true; if (this.z - deck < .5) this.raft = boats.on(); }      // on board
     const feet = this.z + (this.on ? .6 : .3);
     for (const b of this.boxes || []) { if (b.z + (b.h ?? 1.5) < z || Math.abs(b.x - x) > b.l + b.w || Math.abs(b.y - y) > b.l + b.w) continue; const c = Math.cos(b.a), s = Math.sin(b.a), lx = c * (x - b.x) + s * (y - b.y), ly = -s * (x - b.x) + c * (y - b.y); if (Math.abs(lx) > b.l || Math.abs(ly) > b.w) continue; const top = topAt(b, lx); if (top > z && top < feet) { z = top; this.top = true; } }
     return z;
@@ -52,15 +53,22 @@ export class Rider {
     this.boxes = b.concat(this.obstacles); this.gx = this.x; this.gy = this.y;
   }
 
+  // A boat takes along who stands on it, also through a jump
+  sail() {
+    const l = this.lift; if (!l) return; const { b } = l, c = Math.cos(b.a), s = Math.sin(b.a), x = b.x + c * l.u - s * l.v, y = b.y + s * l.u + c * l.v; if (Math.hypot(x - this.x, y - this.y) < 2) { this.x = x; this.y = y; this.a = wrap(this.a + b.a - l.a); }
+  }
+  aboard(jump) { const b = this.raft?.b || (jump && this.lift?.b); if (!b) { this.lift = null; return; } const c = Math.cos(b.a), s = Math.sin(b.a), dx = this.x - b.x, dy = this.y - b.y; this.lift = { b, a: b.a, u: c * dx + s * dy, v: c * dy - s * dx }; }
+
   // The physics runs at a fixed 120 steps a second, so it behaves the same at any frame rate.
   update(dt, inp) {
-    if (!this.walk && this.spec.move) return this.spec.move(this, dt, inp);              // a vehicle that doesn't roll on the street
+    this.city.decks?.tide(); if (!this.walk && this.spec.move) { this.sail(); this.raft = null; this.spec.move(this, dt, inp); return this.aboard(); }              // a vehicle that doesn't roll on the street
     this.rattle += ((!this.air && !this.on && !this.walk && this.city.rough?.(this.x, this.y) ? 1 : 0) - this.rattle) * Math.min(1, dt * 4); this.springs(dt);
-    this.gather(); this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { if (this.want > 0) { this.want -= STEP; if (!this.air) this.leap(); } this.walk ? this.stepWalk(STEP, inp) : this.stepRide(STEP, inp); this.left -= STEP; }
+    this.sail(); this.gather(); this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { this.raft = null; if (this.want > 0) { this.want -= STEP; if (!this.air) this.leap(); } this.walk ? this.stepWalk(STEP, inp) : this.stepRide(STEP, inp); this.left -= STEP; }
+    this.aboard(this.air);
     // Remember the last good spot, a few metres clear of any edge. Whoever ends up in the water, or under the ground, goes back to it.
     this.lost = null; const sea = this.city.man.seaLevel ?? -1e9, at = (dx, dy) => this.t.surface(this.x + dx, this.y + dy, this.floor + .6), low = at(0, 0);
     this.under = this.z < low - .6 ? (this.under || 0) + dt : 0;      // a high step takes the wheels a moment: only who stays under the ground is lost
-    const sunk = (low < sea && this.z < sea + .05) || this.under > .4; if (sunk && !this.good) this.good = this.refuge?.(this.x, this.y);      // no good spot yet, so ask for one
+    const sunk = (low < sea && !this.raft && this.z < sea + .05) || this.under > .4; if (sunk && !this.good) this.good = this.refuge?.(this.x, this.y);      // no good spot yet, so ask for one
     if (sunk && this.good) { const [x, y, a, z] = this.good, wet = low < sea, d = Math.hypot(x - this.x, y - this.y); this.lost = { x, y, z, a: wet && d > .5 ? Math.atan2(y - this.y, x - this.x) : a, wet, from: [this.x, this.y, sea] }; }
     else if ((this.safe = (this.safe || 0) + dt) > .25 && !this.air && !this.on && [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].every(([dx, dy]) => { const z = at(dx, dy); return z > sea + .5 && Math.abs(z - low) < 1.2; })) { this.safe = 0; this.good = [this.x, this.y, this.a, low]; }
     const e = this.city.man.extent; this.x = clamp(this.x, e[0] + 12, e[2] - 12); this.y = clamp(this.y, e[1] + 12, e[3] - 12);

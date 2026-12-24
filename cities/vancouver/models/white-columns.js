@@ -2,10 +2,11 @@
 // Bentall Centre on Burrard Street: two dark glass towers behind white concrete columns that run up to a frieze (1967 and 1969), a third
 // tower with bands of glass (1974), a glass pavilion under a flat white roof, and a long pool with a bronze fountain.
 // Measured in the 2016 federal laser scan: outlines and heights of all four (105.6, 91, 134 with a sloping top to 140.6, 30.8 m), the edge
-// of the pool. From photos of 2004 to 2017 (Flickr 3850666833, 3851463578, 2288391977, 40698773420, 13345717023, 9221747636,
-// 12669239465): five bays to a side, the frieze, columns with a groove, recessed lobbies, the fountain from four sides. Storeys: Wikipedia,
+// of the pool. Photos on Wikimedia Commons, looked at 2026-12-24: "One Bentall Centre Vancouver.jpg", Darren Kirby, 2010, "Bentall One & Two
+// 2018.jpg", Wpcpey, "Bentall-ctrs.jpg" and "Bentall-3.jpg", Arnold C, 2006: five bays to a side, the frieze, columns with a groove, the third
+// tower, the flat roof of the pavilion. Storeys: Wikipedia,
 // Bentall Centre (read 2026-12-23). Fountain: public art registry of the City of Vancouver, no. 173.
-// Estimated: lobbies, shops, planters, size of the fountain (4.6 m), all sides of the third tower's foot. 3D made with: Claude Opus 5.6
+// Guessed: recessed lobbies, shops, planters, shape and size of the fountain (4.6 m), all sides of the third tower's foot. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, rnd, walls } from '../../../src/world/front.js';
 import { openLobby } from '../../../src/world/lobby.js';
@@ -58,7 +59,7 @@ function third(s, F, lines) {
 export function darkTower(s, F, lines, plan, { LOW, HEAD, TOP, floors, id, up }) {
   const slot = TOP - 2.6; s.solid(plan, TOP);
   walls(plan).forEach((w, k) => {
-    F.glazing(w, .7, w.l - .7, LOW, HEAD, { bay: 1.5, floor: (HEAD - LOW) / floors, list: bronzed, lit: .2, id: id + k, line: null, d: -.12, spandrel: 1.7, under: grey }); lines.push([w, LOW, HEAD, Math.round(w.l / 3), floors, .7, w.l - .7, -.12]);
+    F.glazing(w, .7, w.l - .7, LOW, HEAD, { bay: 1.5, floor: (HEAD - LOW) / floors, list: bronzed, lit: .2, id: id + k, line: null, d: -.12, spandrel: 1.7, under: panel }); lines.push([w, LOW, HEAD, Math.round(w.l / 3), floors, .7, w.l - .7, -.12]);
     for (const u of [0, w.l - .7]) F.block(w, u, LOW, u + .7, HEAD, -.12, 0, white, { top: false, under: false }); F.rect(w, 0, slot, w.l, TOP, 0, white).rect(w, 0, HEAD, w.l, slot, -.6, shade).quad(w(0, slot, -.6), w(w.l, slot, -.6), w(w.l, slot, 0), w(0, slot, 0), white).quad(w(0, HEAD, 0), w(w.l, HEAD, 0), w(w.l, HEAD, -.6), w(0, HEAD, -.6), white);
     const n = Math.round(w.l / 1.5); for (let i = 0; i <= n; i++) { const u = Math.min(w.l - .36, i * w.l / n); F.block(w, u, HEAD, u + .36, slot, -.6, 0, white, { top: false, under: false }); }
   });

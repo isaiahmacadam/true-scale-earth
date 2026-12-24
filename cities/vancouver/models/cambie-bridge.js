@@ -2,9 +2,9 @@
 // Cambie Bridge (1985) from below, the way one sees it from the walk along False Creek: two concrete girders that grow deeper towards the
 // piers in the water, pairs of square piers under them, an island of boulders round each pair in the water. The road on top belongs to
 // the city data. On the piers at the shore are the blue bands of A False Creek, painted up to five metres above the sea.
-// Places: outline and height of the deck and the ends of the islands from the federal laser scan 2016. Looks: photos on Flickr,
-// 51005449528 (2021), 5735922842, 2532459695 and 308703173. The bands: the City's register of public art. Guessed: the depth of the girders
-// in metres, the piers on land (where no road or path is mapped), each boulder. 3D made with: Claude Opus 5.6
+// Places: outline and height of the deck and the ends of the islands from the federal laser scan 2016. Twin structures of
+// post-tensioned concrete without a break: https://en.wikipedia.org/wiki/Cambie_Bridge, read December 2026. The bands: the City's register of
+// public art. Guessed: how the girders grow deeper and by how much, the square pairs of piers, the piers on land (where no road or path is mapped), each boulder. 3D made with: Claude Opus 5.6
 // The artwork belongs to its artists and stays outside the open licence, see CREDITS.md. PLAIN leaves the piers bare.
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';

@@ -3,9 +3,9 @@
 // into bays, a sharp wing to the north, offices with a blue tower on the street in the east.
 // Measured in the 2016 federal laser scan: the ring (a rounded rectangle of 119 by 91 m, turned 10 degrees), the curve of the dome up to 42.4 m, the
 // comb on top at 44.9 m, wing 38.55 m, offices 28.9 m, blue tower 38.05 m, stair tower 32.6 m, terraces at 9.46 and 17.7 m, the stair in the south.
-// From photos (Flickr 4278191168, 1382790203, 1382776601, 538323879, 4519776767 for the offices, 536959115, 1833745701, 538323869, 1834601694 for the
-// north-west, 1161384929, 54091142486, 54318058986 of 2025 for the roof and the blue tower, only looked at): bays, windows, louvres, banners, doors.
-// Estimated: heights of the window rows to about 30 cm, everything indoors, the terraces' railings. The gates of 1995 in the west are gone, a
+// Photos on Wikimedia Commons, looked at 2026-12-24: "Rogers Arena (Vancouver).jpg", Quintin Soloviev, 2026 (roof, offices, blue tower, banners), "Rogers
+// Arena, Vancouver (2012).JPG", Another Believer, and "Rogers Arena.jpg", Hucul002, 2011 (north side: bays, windows, louvres, wing).
+// Guessed: the west side, doors, heights of the window rows to about 30 cm, everything indoors, the terraces' railings. The gates of 1995 in the west are gone, a
 // residential tower stands there. Name, emblem and banners are our own joke, no team, no sponsor. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';

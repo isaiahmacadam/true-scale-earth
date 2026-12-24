@@ -20,7 +20,7 @@ export function tall(sky) {
   t.onUpdate = () => { t.image = { ...t.image, data: null }; t.mipmaps = m.map((q) => ({ ...q, data: null })); t.onUpdate = null; }; return t;      // from then on only the graphics card holds it: 5 MB
 }
 
-// from: a place on the water, to: the direction of the mirrored ray, soft: how much its end is blurred with the distance.
+// from: a place on the water, to: the direction of the mirrored ray, soft: how much its end is blurred with the distance, s: how many metres on the search begins.
 // Returns how surely something is met, how far away and how high; `at` is where, in metres from the corner of the city.
 // The squares only say where to look. How high something really stands there is read from the city's maps, whose edges are smooth:
 // roofs and trees to 2 m, and the squares, blended into each other, for what is low: quays, docks and the hulls of boats.
@@ -29,8 +29,8 @@ float stands(vec2 a, vec2 all, out bool low){
   vec4 m = texture2D(uMaps, a / all); float g = texture2D(uTone, a / all).a * 255., built = max(m.g * 255., m.b * 52.); vec2 c = a / ${CELL}. - .5, f = fract(c); ivec2 i = ivec2(floor(c)), end = textureSize(uTall, 0) - 1; ivec2 j = min(i + 1, end); i = max(i, ivec2(0));
   float b = min(mix(mix(texelFetch(uTall, i, 0).r, texelFetch(uTall, ivec2(j.x, i.y), 0).r, f.x), mix(texelFetch(uTall, ivec2(i.x, j.y), 0).r, texelFetch(uTall, j, 0).r, f.x), f.y) * 255., g + 3.); low = b > g + built; return low ? b : built > .6 ? g + built : 0.;
 }
-vec3 mirrored(vec3 from, vec3 to, float soft, out vec2 at, out bool low){
-  vec2 q = vec2(from.x - uExt.x, -from.z - uExt.y), all = uExt.zw - uExt.xy; float l = max(length(to.xz), 1e-4), up = to.y / l, s = .6; vec2 d = vec2(to.x, -to.z) / l; d += vec2(lessThan(abs(d), vec2(1e-5))) * 2e-5; vec3 best = vec3(0.); int level = 1, parts = uLevel < .5 ? 2 : 3; at = q;
+vec3 mirrored(vec3 from, vec3 to, float soft, float s, out vec2 at, out bool low){
+  vec2 q = vec2(from.x - uExt.x, -from.z - uExt.y), all = uExt.zw - uExt.xy; float l = max(length(to.xz), 1e-4), up = to.y / l; vec2 d = vec2(to.x, -to.z) / l; d += vec2(lessThan(abs(d), vec2(1e-5))) * 2e-5; vec3 best = vec3(0.); int level = 1, parts = uLevel < .5 ? 2 : 3; at = q;
   float own = stands(q, all, low); low = false;      // the wall beside this very place must not be met by a ray that leaves it: only what is higher than here counts
   for (int i = 0; i < 52; i++) {
     vec2 a = q + d * s; float y = from.y + up * s; if (a.x < 0. || a.y < 0. || a.x >= all.x || a.y >= all.y || y > 230.) break;

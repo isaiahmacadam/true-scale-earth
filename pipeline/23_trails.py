@@ -1,0 +1,193 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+"""Forest trails, named walks and lakes that close over with lilies -> trails.bin.
+
+A trail is every mapped way of gravel, dirt or earth, and every way without a known surface that runs through a wood. The map gives its line with
+sharp corners; here it is rounded, because the ground draws its soft edges from it (src/world/trails.js). The walks of cities/<city>/walks.json
+are laid along the mapped ways, and each one is measured. In the tiles it takes paint and trees off the trails and turns the edge of lakes into banks. Signs stand by themselves where two trails with different names meet. Reads only map data
+and that file, so it may run alone, any time after steps 09 and 20_bikeways, and twice as well as once."""
+import collections, heapq
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+from tiles import *
+
+FILE = ROOT / "cities" / CITY / "walks.json"
+WAYS = ("footway", "path", "cycleway", "bridleway", "track")
+STEP, ROUND, SNAP = 2.5, 2, .12                          # metres between points, times that corners are cut, how close two ends count as one
+GREY, BROWN, EARTH = 0, 1, 2                             # gravel that wears grey; gravel under needles; bare earth
+name_of = lambda s: (s["names"] or {}).get("primary") or ""
+key = lambda p: (round(p[0] / SNAP), round(p[1] / SNAP))
+
+
+def rounded(p):
+    """Corners cut, ends kept, then evenly spaced."""
+    for _ in range(ROUND):
+        if len(p) < 3: break
+        q = [p[0]]
+        for a, b in zip(p[:-1], p[1:]): q += [a * .75 + b * .25, a * .25 + b * .75]
+        p = np.array([*q, p[-1]])
+    l = LineString(p); n = max(1, round(l.length / STEP)); return shapely.get_coordinates(shapely.line_interpolate_point(l, np.linspace(0, l.length, n + 1)))
+
+
+def surface(s):
+    v = [(r["value"], (r["between"] or [0, 1])) for r in s["road_surface"] or []]; w = collections.Counter()
+    for k, (a, b) in v: w[k] += b - a
+    return w.most_common(1)[0][0] if w else None
+
+
+def trails(seg, land, conf):
+    """The ways that are trails, cut where they meet, so that a crossing keeps its place when corners are rounded."""
+    woods = shapely.union_all([shapely.make_valid(r["geometry"]) for r in land if r["class"] in ("wood", "forest") and r["geometry"].geom_type in ("Polygon", "MultiPolygon")]); shapely.prepare(woods); rows = []
+    for s in seg:
+        if s["subtype"] != "road" or s["class"] not in WAYS or s["subclass"] in ("sidewalk", "crosswalk"): continue
+        g, kind = s["geometry"], surface(s)
+        if kind not in conf["surfaces"] and not (kind in (None, "unknown") and s["class"] == "path" and woods.intersection(g).length > .8 * g.length): continue
+        rows.append(dict(p=shapely.get_coordinates(g), half=conf["half"][s["class"]], name=name_of(s), kind=EARTH if kind in ("dirt", "ground", "earth", None, "unknown") else BROWN if woods.intersection(g).length > .5 * g.length else GREY, boards=[*flagged(s, "is_bridge")], line=g))
+    met = collections.Counter(k for s in seg if s["subtype"] == "road" for k in {key(p) for p in shapely.get_coordinates(s["geometry"])}); out = []
+    for r in rows:
+        at = 0; p = r["p"]
+        for i in range(1, len(p)):
+            if i < len(p) - 1 and met[key(p[i])] < 2: continue
+            out.append(dict(r, p=rounded(p[at:i + 1]))); at = i
+    return out, rows
+
+
+def ends(cut, seg):
+    """Where a trail meets a way that is paved: the ground keeps the paving there."""
+    mine = {id(r["line"]) for r in cut}; paved = {key(p) for s in seg if s["subtype"] == "road" and id(s["geometry"]) not in mine for p in shapely.get_coordinates(s["geometry"])}
+    return np.array(sorted({tuple(r["p"][i].round(1).tolist()) for r in cut for i in (0, -1) if key(r["p"][i]) in paved})).reshape(-1, 2)
+
+
+def signs(rows):
+    """Where trails with different names meet: a post beside the crossing, in the widest gap between them, with one plate along each trail."""
+    met = collections.defaultdict(list)
+    for r in rows:
+        if not r["name"]: continue
+        for i, p in enumerate(r["p"]):
+            for j in (i - 1, i + 1):
+                if 0 <= j < len(r["p"]): d = r["p"][j] - p; met[key(p)].append((np.arctan2(d[1], d[0]), r["name"], r["half"], p))
+    out = []
+    for ways in met.values():
+        names = sorted({w[1] for w in ways})
+        if len(names) < 2 or any(np.hypot(*(ways[0][3] - o["at"])) < 14 for o in out): continue
+        a = np.sort([w[0] for w in ways]); gap = np.diff([*a, a[0] + 2 * np.pi]); i = int(gap.argmax()); mid = a[i] + gap[i] / 2; half = max(w[2] for w in ways); far = (half + .7) / max(.45, np.sin(min(gap[i], np.pi) / 2))
+        out.append(dict(at=ways[0][3] + far * np.array([np.cos(mid), np.sin(mid)]), face=float(mid + np.pi), plates=[[n, float(next(w[0] for w in ways if w[1] == n))] for n in names[:4]]))
+    return out
+
+
+KEEP = 3.2                                               # m of paving left round a place where a trail meets it, as in src/world/trails.js
+
+
+def tidy(cut, met, lakes):
+    """What the tiles say about the ground under the trails and beside lakes: no paint on gravel, no tree in the middle of the way, and a bank of
+    earth instead of a granite edge where forest or grass runs down to a lake."""
+    lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); paved = STRtree([Point(p) for p in met]); rims = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]; n = collections.Counter()
+    def out_of(p, room):                                 # how far inside the edge of a trail, and the way out of it
+        best = None
+        for k in tree.query(Point(p).buffer(3 + room)):
+            q = np.array(lines[k].interpolate(lines[k].project(Point(p))).coords[0]); d = p - q; l = float(np.hypot(*d)); deep = half[k] + room - l
+            if deep > 0 and (best is None or deep > best[0]): best = (deep, d / l if l > .05 else np.array([1., 0.]))
+        return best
+    for f in sorted((OUT / "tiles").glob("*_*.bin")):
+        i, j = map(int, f.stem.split("_")); m, a = read(f"tiles/{f.name}"); o = np.array([m["x"], m["y"]]); box = shapely.box(*o, *(o + 400)); lake = [r for r in rims if r.intersects(box)]
+        if not len(tree.query(box)) and not lake: continue
+        a = dict(a); change = False
+        if len(a["markn"]):
+            p = np.split(a["mark"].reshape(-1, 2) / 50 + o, np.cumsum(a["markn"])[:-1]); keep = [not (all(out_of(q, .3) for q in c) and paved.query_nearest(LineString(c) if len(c) > 1 else Point(c[0]), return_distance=True)[1].min() > KEEP) for c in p]
+            if not all(keep): n["marks"] += len(keep) - sum(keep); q = [np.round((c - o) * 50).astype(np.int16) for c, k in zip(p, keep) if k]; a.update(markn=a["markn"][keep], markk=a["markk"][keep], mark=np.concatenate(q).reshape(-1) if q else a["mark"][:0]); change = True
+        t = a["txy"].reshape(-1, 2) / 50 + o; new = t.copy()
+        for k, p in enumerate(t):
+            for _ in range(3):
+                deep = out_of(new[k], .55)
+                if deep: new[k] = new[k] + deep[1] * (deep[0] + .05)
+            if out_of(new[k], .5): new[k] = next((q for r in np.arange(.5, 8, .5) for u in np.arange(0, 2 * np.pi, .4) if not out_of(q := p + r * np.array([np.cos(u), np.sin(u)]), .6)), p)      # between two trails: the nearest free place
+        moved = np.hypot(*(new - t).T) > .02
+        if moved.any(): n["trees"] += int(moved.sum()); a["txy"] = np.round((new - o) * 50).clip(-32000, 32000).astype(np.int16).reshape(-1); change = True
+        if lake and len(a["shoren"]):
+            soft = shapely.union_all(ground(a, o, (2, 9, 10))).buffer(.01); shapely.prepare(soft); ns, ks, cs = [], [], []
+            for c, kind in zip(np.split(a["shore"].reshape(-1, 2), np.cumsum(a["shoren"])[:-1]), a["shorek"]):
+                w = c / 50 + o; bank = []
+                for p, q in zip(w[:-1], w[1:]):
+                    mid = (p + q) / 2; d = (q - p) / (np.hypot(*(q - p)) or 1); rim = any(r.exterior.distance(Point(mid)) < .8 for r in lake); bank.append(1 if rim and any(soft.contains(Point(mid + e * np.array([d[1], -d[0]]))) for e in (.8, -.8)) else int(kind))
+                at = 0
+                for e in range(1, len(bank) + 1):
+                    if e == len(bank) or bank[e] != bank[at]: ns.append(e - at + 1); ks.append(bank[at]); cs.append(c[at:e + 1]); at = e
+            if 1 in ks: n["banks"] += sum(k == 1 for k in ks); a.update(shoren=np.array(ns, np.uint16), shorek=np.array(ks, np.uint8), shore=np.concatenate(cs).reshape(-1)); change = True
+        if change: write(f"tiles/{f.name}", a, m)
+    return dict(n)
+
+
+def ground(a, o, kinds):
+    """The ground of one tile as triangles, for these surfaces."""
+    out, v, i = [], 0, 0
+    for k, nv, ni in zip(a["gmat"], a["gnv"], a["gni"]):
+        if k in kinds: p = a["gv"].reshape(-1, 2)[v:v + nv] / 100 + o; out.append(shapely.union_all(shapely.polygons(p[a["gi"][i:i + ni].reshape(-1, 3)])))
+        v += int(nv); i += int(ni)
+    return out
+
+
+class Net:
+    """All ways that somebody can walk, as a graph."""
+    def __init__(self, seg):
+        self.at, self.to = {}, collections.defaultdict(list)
+        for s in seg:
+            if s["subtype"] != "road" or s["class"] in ("motorway", "trunk", "steps"): continue
+            dear = 1 if s["class"] in WAYS else 1.6; p = shapely.get_coordinates(s["geometry"])
+            for a, b in zip(p[:-1], p[1:]):
+                i, j = key(a), key(b); self.at[i], self.at[j] = a, b; d = float(np.hypot(*(b - a))) * dear; self.to[i].append((j, d)); self.to[j].append((i, d))
+        self.keys = list(self.at); self.tree = STRtree([Point(self.at[k]) for k in self.keys])
+
+    def route(self, a, b):
+        a, b = (self.keys[self.tree.nearest(Point(p))] for p in (a, b)); best, came, heap = {a: 0}, {}, [(0, a)]
+        while heap:
+            d, i = heapq.heappop(heap)
+            if i == b: break
+            if d > best[i]: continue
+            for j, w in self.to[i]:
+                if d + w < best.get(j, 1e18): best[j] = d + w; came[j] = i; heapq.heappush(heap, (d + w, j))
+        if b != a and b not in came: raise SystemExit(f"no way on foot from {self.at[a]} to {self.at[b]}")
+        out = [b]
+        while out[-1] != a: out.append(came[out[-1]])
+        return [self.at[k] for k in out[::-1]]
+
+
+def course(net, w):
+    via = [*w["via"], *(w["via"][:1] if w.get("loop") else [])]; p = []
+    for a, b in zip(via[:-1], via[1:]): q = net.route(a, b); p += q[1:] if p else q
+    out, spur = [], 0                                    # a point of via beside the way makes a short trip there and back: left out
+    for q in p:
+        if len(out) > 1 and key(out[-2]) == key(q): spur += np.hypot(*(out.pop() - q)); continue
+        if not out or key(out[-1]) != key(q): out.append(q)
+    assert spur < 60, f"{w['id']}: {spur:.0f} m there and back again, move the points of via closer to the way"
+    p = out
+    return rounded(np.array(p))
+
+
+def main():
+    conf = json.loads(FILE.read_text()) if FILE.exists() else {}
+    if not conf: print("no walks.json: this city has no trails"); return
+    seg, land = layer("segment"), layer("land"); cut, rows = trails(seg, land, conf["trails"]); box = shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY); cut = [r for r in cut if box.contains(LineString(r["p"]))]; net = Net(seg); walks, lines = [], {}
+    for w in conf["walks"]:
+        p = course(net, w); l = LineString(p); lines[w["id"]] = l; km = l.length / 1000
+        for s in w["stops"]: assert s["along"] < l.length, f"{w['id']}: {s['name']} lies beyond the end"; s["at"] = np.round(l.interpolate(s["along"]).coords[0], 1).tolist()
+        walks.append(dict({k: w[k] for k in ("id", "name", "effort", "note", "stops")}, loop=bool(w.get("loop")), metres=round(l.length), minutes=max(5, round(km / conf["pace"] * 60 / 5) * 5), n=len(p))); print(w["name"], round(km, 2), "km", walks[-1]["minutes"], "min")
+    things = []
+    for t in conf["things"]:
+        t = {k: v for k, v in t.items() if k != "source"}
+        if "walk" in t:
+            l = lines[t.pop("walk")]; s = t.pop("along"); a, b = (np.array(l.interpolate(min(max(s + d, 0), l.length)).coords[0]) for d in (-1.5, 1.5)); d = (b - a) / np.hypot(*(b - a)); n = np.array([-d[1], d[0]]) * (1 if t.pop("side") == "left" else -1); t["at"] = (np.array(l.interpolate(s).coords[0]) + n * t.pop("off")).round(2).tolist(); t["a"] = round(float(np.arctan2(n[1], n[0])), 3)
+        things.append(t)
+    for r in rows:
+        for a, b in r["boards"]:
+            g = shapely.ops.substring(r["line"], a, b, normalized=True)
+            if g.length > 2 and box.contains(g): things.append(dict(kind="bridge", line=np.round(shapely.get_coordinates(g), 2).tolist(), half=r["half"]))
+    for s in signs(rows):
+        if box.contains(Point(s["at"])): things.append(dict(kind="sign", at=s["at"].round(2).tolist(), a=round(s["face"], 3), plates=[[n, round(a, 3)] for n, a in s["plates"]]))
+    water = {name_of(r): r["geometry"] for r in layer("water") if name_of(r) and r["geometry"].geom_type == "Polygon"}; marsh = []
+    for m in conf["marsh"]: marsh.append(dict({k: v for k, v in m.items() if k != "source"}, p=np.round(shapely.get_coordinates(water[m["lake"]].simplify(.4))[:-1], 1).reshape(-1).tolist()))
+    met = ends(cut, seg); print("in the tiles:", tidy(cut, met, json.loads((OUT / "city.json").read_text())["lakes"]))
+    names = sorted({r["name"] for r in cut if r["name"]}); pts = np.concatenate([r["p"] for r in cut]); size = write("trails.bin", dict(n=np.array([len(r["p"]) for r in cut], np.uint16), half=np.array([round(r["half"] * 100) for r in cut], np.uint8), kind=np.array([r["kind"] for r in cut], np.uint8), name=np.array([names.index(r["name"]) + 1 if r["name"] else 0 for r in cut], np.uint8), pts=np.round(pts * 10).astype(np.int32).reshape(-1), ends=np.round(met * 10).astype(np.int32).reshape(-1), walks=np.round(np.concatenate([shapely.get_coordinates(lines[w["id"]]) for w in walks]) * 10).astype(np.int32).reshape(-1)), dict(unit=.1, names=names, walks=walks, things=things, marsh=marsh))
+    print(len(cut), "pieces of trail,", round(sum(LineString(r["p"]).length for r in cut) / 1000, 1), "km;", collections.Counter(t["kind"] for t in things), round(size / 1000), "KB")
+
+
+if __name__ == "__main__": main()

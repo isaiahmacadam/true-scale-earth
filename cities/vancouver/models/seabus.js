@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Crossing } from '../../../src/life/ferry.js';
 import { Kit } from '../../../src/world/kit.js';
 import { hitch } from '../../../src/world/hitch.js';
+import { Shape, float } from '../../../src/world/decks.js';
 import { swell } from '../../../src/world/swell.js';
 import { trail } from '../../../src/world/wakes.js';
 import { FINISH } from '../../../src/world/site.js';
@@ -29,6 +30,9 @@ export function build(s) { terminal(s); walkway(s); ferries(s); }
 // Three arms on one pontoon with two berths between them, under roofs that rise towards the boats
 function terminal(s) {
   const f = T, top = .95, at = (l) => l.map(([S, t, z]) => f(S, t, z)), plate = (l, th = .28) => s.slab(at(l), th, { top: metal, edge: steel, under });
+  // the pontoon, 60 cm above the sea: its outline from the laser scan of 2016. The map's own docks don't reach below a roof
+  const raft = [[-17.9, 49.1], [-6.8, 50.3], [-6.1, 38.9], [48.6, 39.3], [48.8, 29.4], [13.3, 28.9], [13.3, 12.3], [75.9, 13.2], [76.3, -4.3], [14.1, -5.4], [14.1, -22.6], [49.8, -22], [50, -32.3], [3.9, -32.3], [3.4, -37.6], [-3.7, -37.7], [-3.5, -45.7], [-17.1, -45.8]].map(([S, t]) => f(S, t, top));
+  s.slab(raft, .75, { top: { ...deck, finish: FINISH.concrete }, edge: steel }).floor(raft, top);
   // [from, to along the arm, then across it: low side, high side, and their heights]
   for (const [a, b, t0, t1, z0, z1] of [[10, 49.4, -31.8, -17.3, 5.35, 7.75], [10, 59.5, 2.5, -9.9, 5.3, 7.75], [10, 59.5, 2.5, 18.4, 5.3, 7.85], [10, 48.8, 39, 26.1, 5.35, 7.6]]) {
     const cut = 5; plate([[a, t0, z0], [b, t0, z0], [b, mix(t0, t1, .55), mix(z0, z1, .55)], [b - cut, t1, z1], [a, t1, z1]]);
@@ -89,7 +93,7 @@ function walkway(s) {
 }
 
 // a ferry with two hulls, the same at both ends; x runs along it, y up from the water
-function boat() {
+export function boat() {
   const k = new Kit(), rows = [[-17, .15], [-15.4, .8], [-12.4, 1.45], [-6, 1.6], [6, 1.6], [12.4, 1.45], [15.4, .8], [17, .15]]; for (const z of [-4.4, 4.4]) for (const e of [1, -1]) k.loft(rows.map(([x, w]) => [[x, -1.3, z + e * w * .25], [x, -.2, z + e * w * .85], [x, 1.35, z + e * w]]), hull);
   // the plan of the deck: half widths along the boat, and the cabin above it in bands [height, moved in by]
   const plan = [[-16.6, 3.6], [-15.4, 5.3], [-13.2, 6.1], [-8, 6.2], [8, 6.2], [13.2, 6.1], [15.4, 5.3], [16.6, 3.6]], band = (y0, i0, y1, i1, m) => { for (const e of [1, -1]) k.loft(plan.map(([x, w]) => [[x * (1 - i0 * .05), y0, e * (w - i0)], [x * (1 - i1 * .05), y1, e * (w - i1)]]), m); for (const e of [1, -1]) { const [x, w] = plan.at(-1); k.loft([[[e * x * (1 - i0 * .05), y0, -(w - i0)], [e * x * (1 - i1 * .05), y1, -(w - i1)]], [[e * x * (1 - i0 * .05), y0, w - i0], [e * x * (1 - i1 * .05), y1, w - i1]]], m); } }, lid = (y, i, m) => k.loft(plan.map(([x, w]) => [[x * (1 - i * .05), y, -(w - i)], [x * (1 - i * .05), y, w - i]]), m);
@@ -102,9 +106,10 @@ function boat() {
 function ferries(s) {
   const geo = boat(), line = (b) => { const [x0, y0] = T(32.3, BERTHS[b], 0), [x1, y1] = T(82, BERTHS[b], 0), [x2, y2] = T(150, BERTHS[b] * .6, 0); return [[x0, y0], [x1, y1], [x2, y2], [1085, 389 + b * 40], [1316, 561 + b * 40], [1685, 971 + b * 40], [2048, 1410 + b * 30], [2590, 2540 + b * 20], [2660, 2690 + b * 20]]; };
   const boats = [0, 1].map((b) => new Crossing({ line: line(b), top: 5.92, every: 900, from: 6, to: 1 })); s.instances(geo, [0, 1].map(() => ({ x: 0, y: 0, z: -90 }))); const m = s.extra.at(-1), M4 = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), Q = new THREE.Quaternion(), P = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), o = [0, 1].map(() => ({ x: 0, y: 0, a: 0, v: 0 })), voices = [null, null]; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; trail(o, 5.92, 12); hitch(o, [[2.6, 1.9, 6.48], [-2.6, -1.9, 6.48], [12, -1.4, 5.35], [-12, -1.4, 5.35]], 'ferry');
+  const shape = new Shape(boat, .3); float({ near: (x, y, reach, see) => { for (const q of o) if (Math.hypot(q.x - x, q.y - y) < 18 + reach) see(q, shape, q); } });
   s.moving.push((dt, w) => {
     boats.forEach((c, b) => {
-      const q = c.place(b, c.tick(dt, w.hour), o[b]), a = Math.cos(q.a), n = Math.sin(q.a), h = (d, e) => swell(q.x + a * d - n * e, q.y + n * d + a * e), z = (h(12, 0) + h(-12, 0) + h(0, 5) + h(0, -5)) / 4; q.bank = (h(0, 5) - h(0, -5)) / 30; q.up = (h(12, 0) - h(-12, 0)) / 60; q.z = SEA + z * .5; E.set(q.bank, q.a, q.up); P.set(q.x, q.z, -q.y); m.setMatrixAt(b, M4.compose(P, Q.setFromEuler(E), one));
+      const q = c.place(b, c.tick(dt, w.hour), o[b]), a = Math.cos(q.a), n = Math.sin(q.a), h = (d, e) => swell(q.x + a * d - n * e, q.y + n * d + a * e), z = (h(12, 0) + h(-12, 0) + h(0, 5) + h(0, -5)) / 4; q.bank = q.q = (h(0, 5) - h(0, -5)) / 30; q.up = q.p = (h(12, 0) - h(-12, 0)) / 60; q.z = SEA + z * .5; E.set(q.bank, q.a, q.up); P.set(q.x, q.z, -q.y); m.setMatrixAt(b, M4.compose(P, Q.setFromEuler(E), one));
       const far = Math.hypot(w.x - q.x, w.y - q.y); if (far < 700 && !voices[b]) voices[b] = w.sound?.voice?.('seabus', { x: q.x, y: q.y, z: 2 }) ?? null; if (far > 760 && voices[b]) { voices[b].stop?.(); voices[b] = null; } voices[b]?.set?.(q.x, q.y, 2, { gain: .35 + .65 * Math.min(1, Math.abs(q.v) / 6), rate: .7 + .3 * Math.min(1, Math.abs(q.v) / 6) });
     }); m.visible = o.some((q) => Math.hypot(w.x - q.x, w.y - q.y) < 1800); m.instanceMatrix.needsUpdate = true;
   });

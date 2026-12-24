@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The neon signs of Granville Street: light, all tubes in one drawing, and letters that are whole outlines.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Site } from '../src/world/site.js'; import { GLYPHS, groundPlane, patches } from '../src/world/neon.js'; import { U } from '../src/core/shared.js'; import { written } from '../src/world/oldfront.js'; import * as signs from '../cities/vancouver/models/granville-neon.js';

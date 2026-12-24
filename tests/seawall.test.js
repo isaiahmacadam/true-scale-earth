@@ -11,11 +11,21 @@ const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw
 test('the path is level from side to side and never bumpy', () => {
   assert.ok(P, 'the map has paths with heights of their own'); let tilted = 0, bumpy = 0, steep = 0, n = 0;
   for (let i = 0; i + 2 < P.x.length; i++) {
-    if (P.last[i] || P.last[i + 1] || P.f[i] < 63 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63 || (P.f[i + 2] & 63) < 63) continue; n++;
+    if (P.kind[i] > 1 || P.last[i] || P.last[i + 1] || P.f[i] < 63 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63 || (P.f[i + 2] & 63) < 63) continue; n++;
     const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] - dy / L * o, P.y[i] + dx / L * o), a = z(0), b = T.level(P.x[i + 1], P.y[i + 1]), c = T.level(P.x[i + 2], P.y[i + 2]);
     if (Math.abs(z(1.2) - z(-1.2)) > .12) tilted++; if (Math.abs(a - 2 * b + c) > .12) bumpy++; if (Math.abs(b - a) / L > .12) steep++;
   }
   assert.ok(n > 2000, `${n} points`); assert.ok(tilted / n < .02, `${tilted} of ${n} points lean`); assert.ok(bumpy / n < .005, `${bumpy} of ${n} points bump`); assert.ok(steep / n < .01, `${steep} of ${n} points are steep`);
+});
+
+// the same for all other paths of the city (kind 2, pipeline/camber.py). They climb hills, so they may be steep, but they never lean or jolt
+test('every other built path is level from side to side as well', { skip: !P?.kind.includes(2) && 'this map was made before pipeline/camber.py' }, () => {
+  let tilted = 0, bumpy = 0, n = 0;
+  for (let i = 0; i + 2 < P.x.length; i++) {
+    if (P.kind[i] !== 2 || P.last[i] || P.last[i + 1] || [0, 1, 2].some((k) => (P.f[i + k] & 63) < 63)) continue; n++;
+    const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] - dy / L * o, P.y[i] + dx / L * o); if (Math.abs(z(1) - z(-1)) > .1) tilted++; if (Math.abs(P.z[i] - 2 * P.z[i + 1] + P.z[i + 2]) > .3) bumpy++;
+  }
+  assert.ok(n > 5000, `${n} points`); assert.ok(tilted / n < .04, `${tilted} of ${n} points lean`); assert.ok(bumpy / n < .02, `${bumpy} of ${n} points jolt`);
 });
 
 test('the granite wall has no holes, stands on its foot and follows the path', () => {
@@ -69,10 +79,10 @@ test('rock is kept in small patches, with every height as the file has it', () =
 
 test('where a low wall holds the lawn beside a quay, the walk is level right up to it', () => {
   let n = 0, off = 0; for (let i = 0; i + 1 < P.x.length; i++) {
-    if (P.last[i] || (P.f[i] & 192) !== 192 || (P.f[i + 1] & 192) !== 192 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63) continue; n++;
+    if (P.kind[i] > 1 || P.last[i] || (P.f[i] & 192) !== 192 || (P.f[i + 1] & 192) !== 192 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63) continue; n++;
     const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] + dx / 2 - dy / L * o, P.y[i] + dy / 2 + dx / L * o); if (Math.abs(z(2.4) - z(-2.4)) > .12) off++;
   }
-  assert.ok(n > 120, `${n} pieces beside a seat wall`); assert.ok(off / n < .06, `${off} of ${n} lean`);
+  assert.ok(n > 100, `${n} pieces beside a seat wall`); assert.ok(off / n < .04, `${off} of ${n} lean`);      // 115 since the marina walk in Yaletown is paved up to its trees, 2 of them lean
 });
 
 test('a boat shed or an office on a dock stands on the water, not on the sea bed', () => {

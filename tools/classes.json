@@ -11,7 +11,8 @@
     "small": { "height": [1, 35.5], "source": "Tallest cherry (bitter cherry), BC BigTree Registry" },
     "open": { "height": [1, 57.7], "source": "Tallest black cottonwood, BC BigTree Registry" },
     "cedar": { "height": [1, 71.5], "source": "Tallest western redcedar, BC BigTree Registry" },
-    "old conifer": { "height": [8, 96], "source": "A conifer in old woods, with a bare lower trunk. Tallest Sitka spruce, BC BigTree Registry" }
+    "old conifer": { "height": [8, 96], "source": "A conifer in old woods, with a bare lower trunk. Tallest Sitka spruce, BC BigTree Registry" },
+    "weeping tree": { "height": [1, 30], "source": "Weeping willow: up to about 25 m, City of Vancouver public trees" }
   },
   "traffic": {
     "car": { "length": [2.6, 6.5], "width": [1.4, 2.6], "height": [1, 2.6], "is": ["sedan", "hatch", "suv", "van", "pickup", "sport"], "source": "Shortest and longest production cars: Smart Fortwo 2.695 m, Cadillac Series 75 6.405 m. Lowest: Ford GT40 1.03 m. Width with mirrors: legal limit, BC Commercial Transport Regulations 7.06" },

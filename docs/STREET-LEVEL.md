@@ -1,6 +1,6 @@
 # Doors at the sidewalk
 
-Every larger building gets the doors that its kind usually has: a lobby with a canopy, the entrance of an apartment house, a back door, a garage door. `pipeline/19_street.py` places them on the whole map in about 15 seconds. The main door stands on the street of the building's address and carries its real house number, both from the city's list of addresses. Shops come from `shops.json` and stay as step 11 left them, with one exception: where shops fill the whole front of a building over 22 m, those on one wall move together and leave 5 m for the main door.
+Every larger building, and every low walk-up from two storeys with an address, gets the doors that its kind usually has: a lobby with a canopy, the entrance of an apartment house, a back door, a garage door. `pipeline/19_street.py` places them on the whole map in about 15 seconds. The main door stands on the street of the building's address and carries its real house number, both from the city's list of addresses. Shops come from `shops.json` and stay as step 11 left them, with one exception: where shops fill the whole front of a building over 22 m, those on one wall move together and leave 5 m for the main door.
 
 The same step gives office blocks the look of their decade, from the year in the property tax records.
 
@@ -37,6 +37,7 @@ Kinds of doors: `lobby` (glass front 7 m wide with a canopy), `hotel` (10 m, lar
 
 ## Rules
 
+- No street prettier than it is: around East Hastings Street in Vancouver, read "Not prettier than it is" in [OLD-STREETS.md](OLD-STREETS.md) first.
 - No names. The only text is the house number and the height of a garage door.
 - A building with a model of its own (`landmarks.json`) is not in the list and can't be described here.
 - At most 15 KB for an area. Doors cost no draw call of their own where a map tile has shops, and are drawn up to 180 m away, with all parts from 70 m.

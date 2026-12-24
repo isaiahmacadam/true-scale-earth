@@ -1,14 +1,30 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// A graphics card prepares a material only when something is drawn with it for the first time, and the picture waits for that. On a
-// first visit nothing is prepared yet, so every new kind of thing around a corner would cost a short stop. Therefore one thing of
-// each kind is drawn before the city shows, a few at a time, wherever it stands and whether it is there right now or not.
-const FEW = 8, LAYER = 9;
+// A graphics card has to translate the small programs that draw a material before anything is drawn with it, and the picture waits for that.
+// The city has more than a hundred of them and a phone needs a good part of a second for a big one, so all of them in one go hold the page
+// for half a minute, and with it the bar that shows how far the start is. The first picture needs only a third. Therefore those come
+// first, a few at a time with a breath in between, and the rest one by one while the city can already be seen.
+import * as THREE from 'three';
+const LAYER = 9, MOST = 16, SHORT = 60, LONG = 250;     // kinds drawn at once at most; ms for one lot: below it the next may be larger, above it has to be smaller
+const pause = (ms) => new Promise((go) => setTimeout(go, ms)), within = (work, ms) => Promise.race([work, pause(ms)]);
 
-// one thing for each kind: a material with the same sort of shape. What can't be seen right now comes first, the first picture draws the rest
-export function kinds(scene) {
+// what makes a program its own: a material with the same sort of shape
+const names = (o) => [o.material].flat().map((m) => `${m.uuid} ${!!o.isInstancedMesh} ${o.castShadow} ${Object.keys(o.geometry.attributes).sort()}`), drawn = (o) => o.material && o.geometry && o.geometry.drawRange.count !== 0;
+
+// one thing for each kind, without the kinds that are `done`. What can't be seen right now comes first, the first picture draws the rest
+export function kinds(scene, done = new Set()) {
   const met = new Map(), there = new Set(); scene.traverseVisible((o) => there.add(o));
-  scene.traverse((o) => { if (!o.material || !o.geometry || o.geometry.drawRange.count === 0) return; for (const m of [o.material].flat()) { const k = `${m.uuid} ${!!o.isInstancedMesh} ${o.castShadow} ${Object.keys(o.geometry.attributes).sort()}`; if (!met.has(k) || there.has(o) && !there.has(met.get(k))) met.set(k, o); } });
+  scene.traverse((o) => { if (drawn(o)) for (const k of names(o)) if (!done.has(k) && (!met.has(k) || there.has(o) && !there.has(met.get(k)))) met.set(k, o); });
   return [...new Set(met.values())].sort((a, b) => there.has(a) - there.has(b));
+}
+
+// only the kinds that this camera sees from where it stands, the one that fills most of the picture first
+const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), ball = new THREE.Sphere();
+const large = (o, eye) => { const b = o.boundingSphere || o.geometry.boundingSphere; if (!o.frustumCulled || !b || b.radius < 0) return 1; ball.copy(b).applyMatrix4(o.matrixWorld); return Math.min(1, ball.radius / Math.max(ball.radius, ball.center.distanceTo(eye))); };
+export function inView(scene, camera, done = new Set()) {
+  scene.updateMatrixWorld(); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
+  const met = new Map(), eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+  scene.traverseVisible((o) => { if (!drawn(o) || !o.layers.test(camera.layers)) return; const open = names(o).filter((k) => !done.has(k)); if (!open.length || (o.frustumCulled && !frustum.intersectsObject(o))) return; const size = large(o, eye); for (const k of open) if (!(met.get(k)?.[1] >= size)) met.set(k, [o, size]); });
+  const best = new Map(); for (const [o, size] of met.values()) best.set(o, size); return [...best].sort((x, y) => y[1] - x[1]).map((e) => e[0]);
 }
 
 // draws these things and nothing else, and leaves everything as it was. `draw` is the game's own, so that the whole way to the screen is prepared
@@ -19,7 +35,44 @@ export function only(list, scene, camera, draw) {
   try { draw(); } finally { for (const f of back.reverse()) f(); }
 }
 
-// most: ms it may take. The page breathes in between
-export async function warm(scene, camera, draw, most = 1500) {
-  const list = kinds(scene), end = performance.now() + most; for (let i = 0; i < list.length && performance.now() < end; i += FEW) { only(list.slice(i, i + FEW), scene, camera, draw); await new Promise((go) => setTimeout(go)); }
+// Prepares the city in lots. draw() is the game's own, so that the whole way to the screen is prepared with it.
+// first(enough, over, said): what the camera sees, also what comes to stand there meanwhile, until enough() says that nothing more is waited for.
+// Once over() says that the time is up, the small things that aren't ready stay hidden and the city opens without them. said(share) hears how far it is.
+// rest(): what was hidden, which shows as soon as it is ready, then all the others, each followed by a pause several times as long as it took.
+// One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody.
+const FEW = 3, REST = 100;                              // so many are translated at the same time once the city is open, and ms between two
+const AHEAD = 12;                                       // before it
+// What may come a moment after the city has opened, by the name its material gives to its program: things people look at from close by. Everything
+// else is waited for, also what nobody has thought of yet: a city without houses is no city.
+const LATER = /^(kit|kitboat|kitbike|kitmoving|kitprop|kitcopies|kitship|kitlace|kitdog|kitblock|cloth|flag|mast|wire|people|kitsmall|paint|shops|siteglass0\.3)$/;
+export const later = (o) => [o.material].flat().every((m) => LATER.test(m.customProgramCacheKey?.() ?? ''));
+export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
+  const done = new Set(), gl = renderer.getContext?.(), hidden = new Map(); let count = 0;
+  const translate = (list) => within(renderer.compileAsync({ traverse: (f) => list.forEach(f), traverseVisible() {} }, camera, scene), patience).catch((e) => console.error('surfaces', e));
+  // the card works on its own time: has it really drawn what it was given?
+  const through = async () => { if (!gl?.fenceSync) return; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + patience; gl.flush(); if (!f) return; do await pause(4); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < end && !gl.isContextLost()); gl.deleteSync(f); };
+  const mark = (o, l = names(o)) => { for (const k of l) done.add(k); return l; };
+  const hide = (kinds) => scene.traverse((o) => { if (!drawn(o) || hidden.has(o)) return; const l = names(o).filter((k) => kinds.has(k)); if (l.length) { hidden.set(o, [new Set(l), o.layers.mask]); o.layers.mask = 0; } });
+  const show = (kinds) => { for (const [o, [l, mask]] of hidden) { for (const k of kinds) l.delete(k); if (!l.size) { o.layers.mask = mask; hidden.delete(o); } } };
+  return {
+    get count() { return count; }, get hidden() { return hidden.size; },
+    async first(enough, over, said = () => {}) {
+      const coming = new Set(); let ready = [], wake = () => {}, few = 2;
+      for (;;) {
+        const seen = inView(scene, camera, done), small = seen.filter(later), open = [...seen.filter((o) => !small.includes(o)), ...small], left = open.length + coming.size + ready.length; if (!left) { said(1); if (enough()) return; await pause(50); continue; }
+        if (over() && [...open, ...coming, ...ready].every(later)) return hide(new Set([...open, ...coming, ...ready].flatMap(names)));
+        for (const o of open.slice(0, Math.max(0, AHEAD - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
+        if (!ready.length) { await Promise.race([new Promise((go) => { wake = go; }), pause(250)]); continue; }
+        const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, draw); await through(); count += lot.length; said(count / (count + left - lot.length));
+        const ms = performance.now() - t; few = ms > LONG ? Math.max(1, few >> 1) : ms < SHORT ? Math.min(MOST, few * 2) : few;
+      }
+    },
+    async rest(stop = () => false) {
+      // several are translated at the same time, but only one a time is put up, because its first picture may take a moment
+      const missing = [...new Map([...hidden].flatMap(([o, [l]]) => [...l].map((k) => [k, o])))], work = []; let n = 0;
+      for (const [k, o] of missing) { if (n >= FEW) await work[n - FEW]; if (stop()) return; done.add(k); work.push(translate([o]).then(() => { show([k]); count++; return pause(REST); })); n++; } await Promise.all(work);
+      const one = async (o) => { const t = performance.now(); mark(o); await translate([o]); count++; await pause(Math.max(REST, (performance.now() - t) * 3)); };
+      for (let idle = 0; idle < 20 && !stop();) { const open = kinds(scene, done).reverse(); if (!open.length) { idle++; await pause(3000); continue; } idle = 0; for (const o of open) { if (stop()) return; await one(o); } }
+    },
+  };
 }

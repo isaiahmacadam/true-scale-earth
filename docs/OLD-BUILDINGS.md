@@ -31,10 +31,10 @@ Three more helpers: `clockface.js` draws a dial with Roman numerals and hands th
 | The old department store, Granville and West Georgia Street | 1913, 1926, 1949, architects Burke, Horwood and White | `old-department-store.js` | ledges, window sills, cornices, balustrade, roofs, canopies, footbridge | eleven bays on Granville and fifteen on Seymour Street, the walls and loading doors towards the lane, papered windows, the lamps left on under the canopies |
 | The temple bank, 698 West Hastings Street | 1908, architects Darling and Pearson | `temple-bank.js` | height of ledges, columns, cornice and windows, places of the columns | depth of the carving, the hall behind the glass, the lamps |
 | The street clock on its corner | 1906, E. Howard & Co. of Boston, here since 1994 | `temple-bank.js` | height and dials | the works inside, the scrolls on its post. Its hands show the time in the game |
-| The bank at 500 Granville Street, now a school | 1916, architects Somervell and Putnam, widened in the 1920s | `pender-bank.js` | ledges, tall windows, piers, copper roof edge, the two doors | the pattern in the bronze frames, the rooms behind the glass |
+| The bank at 500 Granville Street, now a school | 1916, architects Somervell and Putnam, widened in the 1920s | `pender-bank.js` | ledges, tall windows, piers, copper roof edge | the two doors, the windows of the southern half, the pattern in the bronze frames, the rooms behind the glass |
 | The ten-storey block at 470 Granville Street | 1912, architects Gould and Champney | `terra-cotta-block.js` | storeys, window grid, bands, shields, granite piers, cornice | which shop stands where, the lobby, the sheds on the roof, the wall to the lane |
 | The bank tower, 675 West Hastings Street | 1929 to 1931, architect S. G. Davenport | `stone-tower.js` | outline and height of every step, windows, small arches, bands, the great arch | the east side, the lane at street level, the hall behind the glass, depth of the carving. Only its western half was ever built |
-| The white marble bank, 580 Granville Street | 1958, architects McCarter & Nairne | `marble-bank.js` | storeys, windows on both streets, roof edge, canopy, two of the columns | the other columns, the shops, the lane side, how high the mosaic hangs |
+| The white marble bank, 580 Granville Street | 1958, architects McCarter & Nairne | `marble-bank.js` | outline, storeys, underside of the block, canopy, the mosaic's length | windows on both streets, roof edge, places of the columns, fields and colours of the mosaic, the shops, the lane side |
 | The old post office, West Hastings and Granville Street, part of Sinclair Centre | 1905 to 1910, architect David Ewart | `old-post-office.js` | outline, ledges, roofs, tower, dome, lantern, every bay, column and dormer on Hastings Street | the back, the carving, what stands behind the windows. Its evening lights follow a photo of 2007 |
 | The offices at Hastings and Howe Street, part of Sinclair Centre | 1908 to 1911, architect Thomas Hooper | `howe-offices.js` | outline, cornice, parapets, windows, hoods, arches, the round corner | the carving of the portal, the doors, the back. The green awnings are those of 2007 |
 | The federal building, Granville and West Cordova Street, part of Sinclair Centre | 1937 to 1939, architects McCarter & Nairne and T. W. Fuller | `federal-building.js` | outline, cornice, roof, every window on both streets, arches, discs, carved panels | the court side, the lower openings on Granville Street, the word on its sign |
@@ -42,10 +42,15 @@ Three more helpers: `clockface.js` draws a dial with Roman numerals and hands th
 | The glass court between the four | 1986, architects Henriquez and Toby Russell Buckwell | `sinclair-court.js` | roofs and dome | its three glass fronts, what is seen behind them |
 | The Orpheum, 884 Granville Street | 1927, architect B. Marcus Priteca, side entrance of the 1970s and 1980s | `orpheum-theatre.js` | outline, roofs, chimney, canopies, everything on the Granville front, the upright sign and its frame, the folds of the glass wall, the brick corner at Smithe and Seymour Street | the far half of the hall on Seymour Street, the side towards its neighbours, the rooms behind the doors, how bright each lamp is |
 | The Vogue, 918 Granville Street | 1941, architects Kaplan and Sprachman | `vogue-theatre.js` | outline, roof, stage house, canopy, sign tower, ribs, ornaments, letters, board | the hall inside the doors, the shop, the sides and the back |
+| The ballroom, 868 Granville Street | 1930, architect H. H. Gillingham | `granville-ballroom.js` | outline, roofs, the whole front with its brick, trim, windows and tiles, canopies, tiled openings, ticket windows, the neon | the rooms behind the glass, the wall on the lane, which windows are lit |
+| Four hotels, 1006, 1018, 1046 and 1060 Granville Street, and the shops between them | 1910 to 1912, architects Parr & Fee | `granville-hotels.js` with `parts/hotels-row.js`, `parts/hotels-corner.js`, `parts/hotels-street.js`, `parts/hotels-shops.js`, `parts/hotels-parts.js` | outlines, roofs, light wells, every window on both streets, cornices and brackets, ledges, doors and canopies, the hanging signs | the windows in the light wells and on the lane, the depth of the mouldings, curtains, all rooms behind the glass, the glazing of 1036 and 1050, the hoarding |
 | St. Paul's Hospital, 1081 Burrard Street, its front | 1912 and 1913, architect Robert F. Tegen, north wing 1931 and south wing 1940, architects Gardiner and Mercer | `st-pauls-hospital.js` with `hospital-wings.js`, `hospital-centre.js`, `hospital-yard.js`, `hospital-brick.js` | outline, roofs, towers, canopy, every window on Burrard Street and on Comox Street as far as the stair hall, belts, bands, arches, balconies, crosses, the saint | the outer side of the south wing (the mirror image of Comox Street), the link behind the trees, all that faces the back court, the shrubs, the arrangement of the stars |
 | Beatty Street Drill Hall, 620 Beatty Street, with its tanks and guns | 1899 to 1901, architect Thomas William Fuller | `beatty-drill-hall.js` with `drill-hall-front.js`, `drill-hall-ends.js`, `drill-hall-yard.js`, `drill-hall-tanks.js`, `drill-hall-parts.js` | outline, towers, chimneys, roofs and gables, every window, belt and door on Beatty Street, Dunsmuir Street and towards the park, the fire escape, both tanks, one gun | the whole back wall, the sides of the gatehouse over the roof, the second gun, the wall side of the tanks, what is lit at night |
+| Hotel, 801 West Georgia Street | 1927, architects Robert T. Garrow and John Graham | `hotel-1927.js` with `parts/georgia-walls.js`, `parts/georgia-roof.js`, `parts/georgia-street.js`, `parts/georgia-parts.js` | outlines, storeys, every window on both streets, ledges, vases, carved shields, balustrade, canopies, letters, flag poles, the upright sign, the heights of the roofs | curtains, all rooms behind the glass, the ground floor on Howe Street behind its trees, the garden and rooms on the roof, the windows at the back and towards the neighbour |
+| Heritage Hall, 3102 Main Street | 1914 to 1916, architect Archibald Campbell Hope, built as Postal Station C; tower clock of 1915 by J. B. Joyce & Co., Whitchurch; a hall for everybody since 1983, new slate roof 2021 to 2023 | `heritage-hall.js` with `parts/hall-walls.js`, `parts/hall-tower.js`, `parts/hall-roof.js`, `parts/hall-street.js`, `parts/hall-parts.js` | outline, every window, pier, ledge and roof edge towards East 15th Avenue and on the tower, slopes and heights of all roofs, the pavilions, the dials, the flagpole, height and place of the hood over the entrance, the raised beds | the windows, doors and carving towards Main Street, which no open photo shows from the front, the side to the lane and the low part behind, the exact shape of the winged beasts, plants, curtains and all rooms |
+| Seaforth Armoury, 1650 Burrard Street | 1935 and 1936, architects McCarter and Nairne, for the Seaforth Highlanders of Canada; strengthened from 2012 to 2016 | `seaforth-armoury.js` with `parts/seaforth-gable.js`, `parts/seaforth-north.js`, `parts/seaforth-towers.js`, `parts/seaforth-hall.js`, `parts/seaforth-street.js`, `parts/seaforth-parts.js` | outline, both fronts to the street and to the north with every window, step, ledge and pipe that can be seen, the towers, chimneys and dormers, slopes and heights of all roofs, the entrance with its stag, hedges and cypresses | the shade of white today, windows behind the trees, the end wall in the south, everything towards the yard in the east except its outline and heights, the great door, the bird on the weather vane, the lamps and which rooms are lit |
 
-The two theatres carry names of our own on their signs, and the boards announce events of our own. The kneeling Diana on the Vogue is a work of art, see [CREDITS.md](../CREDITS.md): `PLAIN` in its file takes it away.
+The two theatres, the ballroom and the four hotels carry names of our own on their signs, and the boards announce events of our own. The kneeling Diana on the Vogue is a work of art, see [CREDITS.md](../CREDITS.md): `PLAIN` in its file takes it away.
 
 The hospital still works in these buildings; it moves to a new one in 2027, and what becomes of the old front is open. `lightsOn` in `hospital-yard.js` holds the days of the Lights of Hope: in 2026 they were lit on 12 November ([Destination Vancouver](https://www.destinationvancouver.com/events/listings/St-Pauls-Lights-of-Hope-2611121700)), the last day, 7 January, is a guess. The names of donors on the real stars are left out.
 
@@ -68,33 +73,24 @@ The store, all from [Wikimedia Commons](https://commons.wikimedia.org/). None of
 | Thebay-downtownvancouver.jpg | Arnold C | 2006 | with attribution | the corner of Seymour and Georgia Street |
 | HudsonBayCompany.jpg | Dennislo | 2005 | public domain | the building at night, floodlit in those years |
 
-The banks, from Flickr. None of them is in the game either.
+The banks, from Wikimedia Commons. None of the photos is in the game either. On 24 December 2026 every bank but 580 Granville was compared again with exactly these photos and texts: columns, bays and windows were counted, arches, steps and cornices compared by eye, and they agree.
 
 | Photo | By | Year | Licence | What it showed |
 |---|---|---|---|---|
-| [186090163](https://www.flickr.com/photo.gne?id=186090163) | Mike W. | 2006 | CC BY-SA 2.0 | the temple bank from the corner: heights, columns, windows |
-| [5729349880](https://www.flickr.com/photo.gne?id=5729349880) | Mike W. | 2011 | CC BY-SA 2.0 | both its fronts, its neighbour at 688 West Hastings |
-| [5939201578](https://www.flickr.com/photo.gne?id=5939201578) | flightlog | 2011 | CC BY 2.0 | Ionic columns, brackets, canopy |
-| [5168949090](https://www.flickr.com/photo.gne?id=5168949090) | Heritage Vancouver Society | 2010 | CC BY-NC-ND 2.0 | the street clock |
-| [4281442913](https://www.flickr.com/photo.gne?id=4281442913) | Mike W. | 2010 | CC BY-SA 2.0 | the clock and its dials |
-| [22652524420](https://www.flickr.com/photo.gne?id=22652524420) | Rob | 1908 to 1910 | public domain mark | old postcard: fourteen openings on Granville |
-| [134509092](https://www.flickr.com/photo.gne?id=134509092) | jmv | 2006 | CC BY 2.0 | 470 Granville from the corner: windows, bands, shields, cornice |
-| [495859972](https://www.flickr.com/photo.gne?id=495859972) | Mike W. | 2007 | CC BY-SA 2.0 | a capital and the granite of the piers |
-| [15871219532](https://www.flickr.com/photo.gne?id=15871219532) | pkdon50 | 1916 and 1926, put together 2014 | CC BY 2.0 | 500 Granville before and after it was widened |
-| [37773541106](https://www.flickr.com/photo.gne?id=37773541106) | Jeff Hitchcock | 2017 | CC BY 2.0 | the windows of 500 Granville from inside |
-| [143709792](https://www.flickr.com/photo.gne?id=143709792) | jmv | 2006 | CC BY 2.0 | 675 West Hastings from the corner: steps, rows of windows, small arches |
-| [7373416096](https://www.flickr.com/photo.gne?id=7373416096) | Can Pac Swire | 2012 | CC BY-NC 2.0 | its front on Hastings, the great arch, lanterns |
-| [24089901025](https://www.flickr.com/photo.gne?id=24089901025), [23463122043](https://www.flickr.com/photo.gne?id=23463122043) | Mike McHolm | not checked | CC BY-ND 2.0 | its lane side, a window |
-| [4287232160](https://www.flickr.com/photo.gne?id=4287232160) | Mike W. | 2010 | CC BY-SA 2.0 | its top |
-| [5659426645](https://www.flickr.com/photo.gne?id=5659426645) | Mike W. | 2011 | CC BY-SA 2.0 | 580 Granville from the corner of Dunsmuir: windows, roof edge, canopy, columns |
-| [53548189062](https://www.flickr.com/photo.gne?id=53548189062) | Ted McGrath | 2023 | CC BY-NC-SA 2.0 | the whole mosaic |
-| [23459153630](https://www.flickr.com/photo.gne?id=23459153630) | Robert B. Moffatt | 2009 | CC BY-SA 2.0 | a part of the mosaic |
-| [4528297385](https://www.flickr.com/photo.gne?id=4528297385) | Venture Vancouver | 2010 | CC BY-ND 2.0 | the old post office from Hastings Street: every bay, column, ledge and dormer |
-| [7373414578](https://www.flickr.com/photo.gne?id=7373414578), [7373417298](https://www.flickr.com/photo.gne?id=7373417298) | Can Pac Swire | 2012 | CC BY-NC 2.0 | its tower, dials, corner hoods |
-| [286486161](https://www.flickr.com/photo.gne?id=286486161) | Kumi Kush | 2006 | CC BY-NC 2.0 | the tower and the corner |
-| [2311033759](https://www.flickr.com/photo.gne?id=2311033759) | Hisakazu Watanabe | 2008 | CC BY-SA 2.0 | the corner and Granville Street |
-| [115180383](https://www.flickr.com/photo.gne?id=115180383) | Imran Ali | 2006 | CC BY-NC-ND 2.0 | the tower |
-| [20241760432](https://www.flickr.com/photo.gne?id=20241760432) | Miguel Garcia | 2015 | CC BY-NC-ND 2.0 | the roofs from above |
+| [Birks Building Vancouver 01.JPG](https://commons.wikimedia.org/wiki/File:Birks_Building_Vancouver_01.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | 698 West Hastings: six columns on Granville, the row of openings and brackets under the cornice, the street clock |
+| [Birks Cdn Bank of Commerce Vancouver.jpg](https://commons.wikimedia.org/wiki/File:Birks_Cdn_Bank_of_Commerce_Vancouver.jpg) | Canadian2006 | 2011 | CC BY-SA 3.0 | both its fronts, canopy and clock, its neighbour at 688 West Hastings |
+| [Birks store in Vancouver.jpg](https://commons.wikimedia.org/wiki/File:Birks_store_in_Vancouver.jpg) | Mike | 2006 | CC BY 2.0 | the corner, the two columns on Hastings, the clock and its dials |
+| [SFUBusiness Segal.JPG](https://commons.wikimedia.org/wiki/File:SFUBusiness_Segal.JPG) | SFU Business | 2010 | CC BY-SA 3.0 | 500 Granville from the corner: seven bays, bronze panels, round shields, lanterns, colour of the stone |
+| [Segal Graduate School of Business 01.JPG](https://commons.wikimedia.org/wiki/File:Segal_Graduate_School_of_Business_01.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | 500 Granville beside its neighbours |
+| [Rogers Building Vancouver 02.JPG](https://commons.wikimedia.org/wiki/File:Rogers_Building_Vancouver_02.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | 470 Granville from the corner: eleven and nine windows a floor, shields, capitals, cornice |
+| [Rogers Building, Vancouver.jpg](https://commons.wikimedia.org/wiki/File:Rogers_Building,_Vancouver.jpg) | Jason V | 2006 | CC BY 2.0 | its granite piers and shop windows |
+| [Royal Bank Building Vancouver 04.JPG](https://commons.wikimedia.org/wiki/File:Royal_Bank_Building_Vancouver_04.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | 675 West Hastings from below: steps, rows of windows, small arches along the edges |
+| [Royal Bank Building Vancouver 01.JPG](https://commons.wikimedia.org/wiki/File:Royal_Bank_Building_Vancouver_01.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | its upper floors from the south |
+| [RBC WHastings.jpg](https://commons.wikimedia.org/wiki/File:RBC_WHastings.jpg) | Bobanny | 2007 | public domain | its side towards the lane |
+
+The street level of 675 West Hastings follows a text: the [City's report on its protection of 2020](https://council.vancouver.ca/20200310/documents/rr2.pdf) names the high base with its round-arched windows of double height, the great arched entrance and the cast metal lights at the office door.
+
+580 Granville has no photo with an open licence yet. In writing are the block of white Vermont marble, the elliptical columns of black granite, the glass hall, the length of the mosaic of 44 feet and its 200,000 pieces ([Vancouver Heritage Foundation](https://www.heritagesitefinder.ca/location/580-granville-st-vancouver-bc)), its size of about 500 square feet and its place opposite the entrance ([Eve Lazarus](https://evelazarus.com/bc-binnings-secret-mural/)). Size and storeys come from the laser scan. **Guessed:** the number of windows, their frames, the pierced roof edge, and the fields and colours of the mosaic. A photo of your own would settle it.
 
 Sinclair Centre, from Wikimedia Commons. The names of the four photos of 2007 are mixed up there, so go by what they show.
 
@@ -104,10 +100,12 @@ Sinclair Centre, from Wikimedia Commons. The names of the four photos of 2007 ar
 | [CustomsExaminingWarehouse.jpg](https://commons.wikimedia.org/wiki/File:CustomsExaminingWarehouse.jpg) | Bobanny | 2007 | public domain | the federal building, with a steel gallery that is gone since |
 | [OldPostOffice.jpg](https://commons.wikimedia.org/wiki/File:OldPostOffice.jpg) | Bobanny | 2007 | public domain | the customs warehouse |
 | [FederalBuilding.jpg](https://commons.wikimedia.org/wiki/File:FederalBuilding.jpg) | Bobanny | 2007 | public domain | the old post office on Granville Street with its evening lights |
+| [Vancouver Former Main Post Office.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Former_Main_Post_Office.jpg) | Xicotencatl | 2012 | CC BY-SA 3.0 | the old post office from the corner: tower, dials, round hoods, every bay, column and dormer of one side |
+| [Sinclair Centre Vancouver 02.JPG](https://commons.wikimedia.org/wiki/File:Sinclair_Centre_Vancouver_02.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | both sides of the old post office and the federal building |
 | [Sinclair Centre in Vancouver.jpg](https://commons.wikimedia.org/wiki/File:Sinclair_Centre_in_Vancouver.jpg) | Tmv | 2023 | CC BY-SA 4.0 | the corner today: no awnings, rough blocks, scrolls over the arches |
 | [Sinclair Centre (47313104112).jpg](https://commons.wikimedia.org/wiki/File:Sinclair_Centre_(47313104112).jpg) | GoToVan | 2019 | CC BY 2.0 | the corner in winter |
 
-The two theatres, from Wikimedia Commons, and one from Flickr.
+The two theatres, from Wikimedia Commons.
 
 | Photo | By | Year | Licence | What it showed |
 |---|---|---|---|---|
@@ -127,8 +125,69 @@ The two theatres, from Wikimedia Commons, and one from Flickr.
 | [Vogue Theatre (33053886814).jpg, (33053891194).jpg](https://commons.wikimedia.org/wiki/File:Vogue_Theatre_(33053886814).jpg) | Jeff Hitchcock | 2016 | CC BY 2.0 | tower, board, ribs, ornaments |
 | [Vancouver - Vogue 01.jpg, Vancouver - Vogue pano 01.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_-_Vogue_01.jpg) | Joe Mabel | 2010 | CC BY-SA 3.0 | the figure and the tower, the front in its row |
 | [Vogue Theatre Vancouver 01.JPG, 02.JPG, Vogue Theater Vancouver 01.jpg](https://commons.wikimedia.org/wiki/File:Vogue_Theatre_Vancouver_01.JPG) | Xicotencatl | 2012 and 2013 | CC BY-SA 3.0 | the front from both sides |
+
+The ballroom at 868 Granville Street, from Wikimedia Commons. The large picture of 2010 was straightened and fitted to points of the laser scan of 2016, so sizes on the front could be read from it to about 10 cm. Date and architect: [Heritage Site Finder](https://heritagesitefinder.ca/location/868-granville-st-vancouver-bc), more in the [conservation plan](https://rezoning.vancouver.ca/applications/800-876-granville-st/conservation-plan.pdf) of the project for this block, which keeps the front. Which shops stand empty: the City's list of 2026.
+
+| Photo | By | Year | Licence | What it showed |
+|---|---|---|---|---|
+| [Vancouver - Commodore Building pano 01.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_-_Commodore_Building_pano_01.jpg) | Joe Mabel | 2010 | CC BY-SA 3.0 | the whole front, every measurement on it |
+| [Commodore Ballroom in Vancouver.JPG](https://commons.wikimedia.org/wiki/File:Commodore_Ballroom_in_Vancouver.JPG) | Deinocheirus | 2013 | CC BY-SA 3.0 | the front from the right, the red window frames, the depth of the canopies |
+| [Commodore.jpg](https://commons.wikimedia.org/wiki/File:Commodore.jpg) | houseoftext | 2006 | CC BY-SA 2.0 | the entrance at night |
+| [The fabulous commodore ballroom neon (3683353819).jpg](https://commons.wikimedia.org/wiki/File:The_fabulous_commodore_ballroom_neon_(3683353819).jpg) | Ben Aston | 2009 | CC BY 2.0 | the lines and colours of the neon |
+| [Commodore Ballroom.jpg](https://commons.wikimedia.org/wiki/File:Commodore_Ballroom.jpg) | Rocknrollvice | 2011 | CC BY-SA 3.0 | the light under the canopy on a wet night |
 | [Vogue Theatre National Historic Site of Canada.jpg](https://commons.wikimedia.org/wiki/File:Vogue_Theatre_National_Historic_Site_of_Canada.jpg) | Socratic | 2012 | CC BY-SA 3.0 | the entrance |
-| [8183865794](https://www.flickr.com/photo.gne?id=8183865794) | Can Pac Swire | 2012 | Creative Commons, kind not checked | the Vogue's front |
+| [Vogue Theatre Vancouver 01.JPG](https://commons.wikimedia.org/wiki/File:Vogue_Theatre_Vancouver_01.JPG) | Xicotencatl | 2012 | CC BY-SA 3.0 | the Vogue's sign tower with the figure on top, from the side |
+
+The four hotels in the 1000 block of Granville Street, from Wikimedia Commons. The camera of each photo was solved together with points of the laser scan of 2016, so windows and mouldings could be read to about 5 to 10 cm. Dates and architects: [cultural heritage study of Granville Street](https://syc.vancouver.ca/projects/granville-street-planning/granville-street-planning-cultural-heritage-study.pdf) and the [history of the hotel at the corner](https://www.historichotels.org/hotels-resorts/hotel-belmont-vancouver-mgallery/history). Today's colours, signs and shops were looked at on newer photos and in the City's list of storefronts of 2026. 1020 burned in 2023 and is an empty lot.
+
+| Photo | By | Year | Licence | What it showed |
+|---|---|---|---|---|
+| [Vancouver Hotel Barron Comfort Inn 2010.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Hotel_Barron_Comfort_Inn_2010.jpg) | Canadian2006 | 2010 | CC BY-SA 3.0 | the corner hotel on both streets |
+| [Vancouver Glenaird Hotel 2010.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Glenaird_Hotel_2010.jpg) | Canadian2006 | 2010 | CC BY-SA 3.0 | 1018: windows, cornice, street level |
+| [Vancouver, BC - Samesun Backpackers 04.jpg](https://commons.wikimedia.org/wiki/File:Vancouver,_BC_-_Samesun_Backpackers_04.jpg) | Joe Mabel | 2010 | CC BY-SA 3.0 | 1018 from the left, the depth of the cornice |
+| [Vancouver Regal Hotel 2010.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Regal_Hotel_2010.jpg) | Canadian2006 | 2010 | CC BY-SA 3.0 | 1046 from the right with its painted wall, the glass bays of 1050 |
+| [Vancouver, BC - Hotel Regal 04.jpg](https://commons.wikimedia.org/wiki/File:Vancouver,_BC_-_Hotel_Regal_04.jpg) | Joe Mabel | 2010 | CC BY-SA 3.0 | 1046 from the left, the hanging signs, the wooden slats of 1036 |
+| [Vancouver Hotel Vogue 2010.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Hotel_Vogue_2010.jpg) | Canadian2006 | 2010 | CC BY-SA 3.0 | 1060: windows, cornice, canopy, side wall and light well |
+
+The Labour Temple at 411 Dunsmuir Street and the Odd Fellows Hall at 505 Hamilton Street, from Wikimedia Commons. Solved in the same way, three photos and the laser scan of 2016 together for each hall. Dates and architects: [Labour Temple](https://www.historicplaces.ca/en/rep-reg/place-lieu.aspx?id=10664) and [Odd Fellows Hall](https://www.historicplaces.ca/en/rep-reg/place-lieu.aspx?id=6508) in the Canadian Register of Historic Places. No photo shows the rooms or the back walls: those are estimated.
+
+| Photo | By | Year | Licence | What it showed |
+|---|---|---|---|---|
+| [Labor Temple (front - south side) 411 Dunsmuir St, Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:Labor_Temple_(front_-_south_side)_411_Dunsmuir_St,_Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | the front on Dunsmuir Street, the entrance with its two columns |
+| [Labor Temple (east side) 411 Dunsmuir St, Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:Labor_Temple_(east_side)_411_Dunsmuir_St,_Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | the side on Homer Street, the glass part behind |
+| [Labor Temple (SW corner) 411 Dunsmuir St, Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:Labor_Temple_(SW_corner)_411_Dunsmuir_St,_Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | the side to the lane, the rounded corner |
+| [International Order of Odd Fellows Hall (front - east side) 505 Hamilton St. Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:International_Order_of_Odd_Fellows_Hall_(front_-_east_side)_505_Hamilton_St._Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | the long side on Hamilton Street |
+| [International Order of Odd Fellows Hall (north side) 505 Hamilton St. Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:International_Order_of_Odd_Fellows_Hall_(north_side)_505_Hamilton_St._Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | the front on Pender Street: entrance, three linked rings, balcony |
+| [International Order of Odd Fellows Hall (NE corner) 505 Hamilton St. Vancouver. 2020 Dec 14.jpg](https://commons.wikimedia.org/wiki/File:International_Order_of_Odd_Fellows_Hall_(NE_corner)_505_Hamilton_St._Vancouver._2020_Dec_14.jpg) | Luke Shwart | 2020 | CC BY-SA 4.0 | both fronts, the curved gables |
+
+Heritage Hall, 3102 Main Street, from Wikimedia Commons. Both photos solved for their camera together with the laser scan of 2016, so that windows and ledges are right to about 10 cm. Dates and people from the [Vancouver Heritage Site Finder](https://www.heritagesitefinder.ca/location/3102-main-st-vancouver-bc) and [Wikipedia](https://en.wikipedia.org/wiki/Heritage_Hall_(Vancouver)), the repair of the roof from the [Copper Development Association](https://archive.copper.org/applications/architecture/awards/2023/heritage-hall-envelope-seismic-upgrade/), read 24 December 2026. The roof was red tile in 2010 and is dark slate since the repair: the model shows it as it is now. Looked at only.
+
+| Photo | What it showed |
+|---|---|
+| [Heritage Hall Vancouver 2026.jpg](https://commons.wikimedia.org/wiki/File:Heritage_Hall_Vancouver_2026.jpg) by Canmenwalker, CC BY 4.0 | the whole front on 15th Avenue, the tower, stones, windows and lamps, the slate roofs |
+| [Heritage Hall.JPG](https://commons.wikimedia.org/wiki/File:Heritage_Hall.JPG) by Iota 9, CC BY-SA 3.0 | dial, louvres, garlands and capitals, both pavilions, the hood over the entrance from the side, before the repair |
+
+Seaforth Armoury, 1650 Burrard Street, from Wikimedia Commons. Both photos solved for their camera together with the laser scan of 2016, so that windows and ledges are right to about 15 cm. It was cream in 2007 and white in 2012: the model shows it white. Dates and architects from [Canada's Historic Places](https://historicplaces.ca/en/rep-reg/place-lieu.aspx?id=9494), [Wikipedia](https://en.wikipedia.org/wiki/Seaforth_Armoury) and the [Vancouver Heritage Site Finder](https://www.heritagesitefinder.ca/location/1650-burrard-st-vancouver-bc), read 24 December 2026. The stag's head over the entrance is our own simplified drawing, without the regiment's motto. `turned` in `seaforth-parts.js` draws round walls that are shaded smoothly and leaves windows open in them. Looked at only.
+
+| Photo | What it showed |
+|---|---|
+| [Seaforth Armoury WLM2012.JPG](https://commons.wikimedia.org/wiki/File:Seaforth_Armoury_WLM2012.JPG) by MRDXII, CC BY-SA 3.0 | the whole front on Burrard Street and the side to the north, the entrance, lawn, hedges and cypresses |
+| [Seaforth Armoury.jpg](https://commons.wikimedia.org/wiki/File:Seaforth_Armoury.jpg) by Bobanny, public domain | the same from further north, before it was painted white: pipes, balcony, chimney, the flag on its pole |
+
+The hotel of 1927 at 801 West Georgia Street, from Wikimedia Commons. Three photos solved together with the laser scan of 2016. Its architects were [Robert T. Garrow and John Graham](https://en.wikipedia.org/wiki/Rosewood_Hotel_Georgia). The model shows it as on the photos of 2012 to 2015. Estimated: the rooms behind the shop windows, the ground floor on Howe Street behind its trees, the garden and the rooms on the roof, the back and the side to the neighbour. The name on its signs is our own.
+
+| Photo | By | Year | Licence | What it showed |
+|---|---|---|---|---|
+| [Hotel Georgia Vancouver 02.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_Vancouver_02.JPG) | Xicotencatl | 2015 | CC BY-SA 4.0 | both street sides from the crossing, solved for its camera: the colours, the flags, the sign from its edge |
+| [Hotel Georgia - 801 West Georgia Street, Vancouver, BC - 2012.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_-_801_West_Georgia_Street,_Vancouver,_BC_-_2012.JPG) | Filip Conev | 2012 | CC BY-SA 3.0 | the front on West Georgia Street, solved for its camera |
+| [Hotel Georgia Vancouver 01.jpg](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_Vancouver_01.jpg) | Xicotencatl | 2013 | CC BY-SA 3.0 | the side on Howe Street, solved for its camera |
+| [Hotel Georgia Vancouver 2.jpg](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_Vancouver_2.jpg) | Xicotencatl | 2012 | CC BY-SA 3.0 | the side on Howe Street from nearer, the top floor |
+| [Hotel Georgia Vancouver.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_Vancouver.JPG) | Xicotencatl | 2012 | CC BY-SA 3.0 | the roofs from Granville Street |
+| [Vancouver Hotel Georgia 2011.jpg](https://commons.wikimedia.org/wiki/File:Vancouver_Hotel_Georgia_2011.jpg) | Canadian2006 | 2011 | CC BY-SA 3.0 | the carved shields between the windows on Howe Street, the canopy round the corner |
+| [Hotel Georgia 801 West Georgia Vancouver BC CA IM2 0784.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_801_West_Georgia_Vancouver_BC_CA_IM2_0784.JPG) | Unixandthings | 2012 | CC BY-SA 3.0 | the letters on the canopy, the tall windows with their railings, the poles of the flags |
+| [Hotel Georgia 801 West Georgia Vancouver BC CA IM2 0785.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_801_West_Georgia_Vancouver_BC_CA_IM2_0785.JPG) | Unixandthings | 2012 | CC BY-SA 3.0 | the upright sign |
+| [Hotel Georgia 801 West Georgia Vancouver BC CA IM2 0787.JPG](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_801_West_Georgia_Vancouver_BC_CA_IM2_0787.JPG) | Unixandthings | 2012 | CC BY-SA 3.0 | a vase on the ledge, the bricks |
+| [Hotel Georgia light up with heart (49779282608).jpg](https://commons.wikimedia.org/wiki/File:Hotel_Georgia_light_up_with_heart_(49779282608).jpg) | GoToVan | 2020 | CC BY 2.0 | the lamps at night |
 
 St. Paul's Hospital, from Wikimedia Commons.
 
@@ -157,28 +216,43 @@ The drill hall, from Wikimedia Commons.
 
 Four more photos on Flickr, all rights reserved, were looked at only: [front in summer](https://www.flickr.com/photos/ambrosiano_julien/39705057982), [front in winter](https://www.flickr.com/photos/ffwoodycooks/52928627870), [gable on Dunsmuir Street](https://www.flickr.com/photos/ambrosiano_julien/27957760249), [side towards the park](https://www.flickr.com/photos/rockinroddy/33337637023).
 
-The neon signs of Granville Street between Robson and Nelson (`granville-neon.js`), from Flickr, where each page names its photographer, and from Wikimedia Commons. Looked at only, kinds of licence not checked.
+The neon signs of Granville Street between Robson and Nelson (`granville-neon.js`), from Wikimedia Commons, looked at on 24 December 2026. Not confirmed by any of them, so a guess: the narrow boxes at 881, the row of boxes at 855, the tall script at 919, the arcade sign at 906, the arrow of the bowling sign.
 
-| Photo | What it showed |
-|---|---|
-| [53471695477](https://www.flickr.com/photo.gne?id=53471695477) | the tall red handwriting at 919, January 2024 |
-| [53541702744](https://www.flickr.com/photo.gne?id=53541702744) | the arcade sign at 906 and its supports |
-| [54932577743](https://www.flickr.com/photo.gne?id=54932577743) | the row of boxes at 855 |
-| [54945197381](https://www.flickr.com/photo.gne?id=54945197381) | the five boxes at 881 at night |
-| [54784871072](https://www.flickr.com/photo.gne?id=54784871072) | the hotel signs at 1006 and 1018, the lamps on the roof, the red light on the wall |
-| [54429432614](https://www.flickr.com/photo.gne?id=54429432614) | the round pizza sign at Nelson Street |
-| [7742979516](https://www.flickr.com/photo.gne?id=7742979516) | the bowling arrow at 838, 2012 |
-| [2026 FIFA World Cup on Granville Street at night.jpg](https://commons.wikimedia.org/wiki/File:2026_FIFA_World_Cup_on_Granville_Street_at_night.jpg) | the street in 2026: which signs are lit, the red line at 929 |
+| Photo | By | Year | What it showed |
+|---|---|---|---|
+| [2026 FIFA World Cup on Granville Street at night.jpg](https://commons.wikimedia.org/wiki/File:2026_FIFA_World_Cup_on_Granville_Street_at_night.jpg) | Northwest | 2026 | the street at night: which signs are lit, the red line at 929 |
+| [Lights of Granville Street 2.jpg, 5, 8](https://commons.wikimedia.org/wiki/File:Lights_of_Granville_Street_2.jpg) | Andreagh | 2009 | the blue hotel sign with the light on its roof, the round pizza sign at Nelson Street |
+| [Granville Street night view 2018.jpg](https://commons.wikimedia.org/wiki/File:Granville_Street_night_view_2018.jpg) | Wpcpey | 2018 | the row of signs from further away |
+| [Night Scene of Granville Street.jpg](https://commons.wikimedia.org/wiki/File:Night_Scene_of_Granville_Street.jpg) | not checked | 1946 | the bowling sign |
 
 Burrard Bridge (`burrard-bridge.js`, `burrard-steel.js`, `burrard-railing.js`). Place, planes and heights of its steel come from the 2016 federal laser scan, dates and the restoration of 2017 from [Heritage Vancouver](https://heritagevancouver.org/pdf_media/HVS-Burrard-Bridge-heritage-restoration-2017-10-19.pdf). Looked at only.
 
-| Photo | What it showed |
-|---|---|
-| [Burrard Bridge 04.jpg](https://commons.wikimedia.org/wiki/File:Burrard_Bridge_04.JPG) | the main span with both piers, 2016 |
-| [Burrard Street Bridge in Night.JPG](https://commons.wikimedia.org/wiki/File:Burrard_Street_Bridge_in_Night.JPG) | amber light on the piers and the towers |
-| [37006860102](https://www.flickr.com/photo.gne?id=37006860102) | the trusses below the road, the smaller piers, the fence, the opening in the great pier |
-| [36781193850](https://www.flickr.com/photo.gne?id=36781193850) | the truss and the balustrade from the water |
-| [4238359507](https://www.flickr.com/photo.gne?id=4238359507) | everything below the road: which beams are laced, crosses, deep beams across |
-| [37942322941](https://www.flickr.com/photo.gne?id=37942322941) | the laced posts and the round lamps at night |
+| Photo | By | Year | What it showed |
+|---|---|---|---|
+| [Burrard Bridge 04.JPG, 01, 02](https://commons.wikimedia.org/wiki/File:Burrard_Bridge_04.JPG) | Xicotencatl | 2016 | the main span with both piers |
+| [Burrard Bridge from the east.jpg](https://commons.wikimedia.org/wiki/File:Burrard_Bridge_from_the_east.jpg) | Ymblanter | 2019 | the truss from the water |
+| [Burrard ne approach.jpg](https://commons.wikimedia.org/wiki/File:Burrard_ne_approach.jpg) | not checked | 2008 | a gateway, the laced portal behind it |
+| [Bike space on Burrard Street Bridge (4748016442).jpg](https://commons.wikimedia.org/wiki/File:Bike_space_on_Burrard_Street_Bridge_(4748016442).jpg) | Robert Ashworth | 2010 | a gateway and the balustrade before the fence |
+| [Burrard Bridge, Vancouver (2012) - 1.JPG](https://commons.wikimedia.org/wiki/File:Burrard_Bridge,_Vancouver_(2012)_-_1.JPG) | Another Believer | 2012 | a lantern on its tower |
+| [Burrard Street Bridge in Night.JPG, in the Evening.JPG](https://commons.wikimedia.org/wiki/File:Burrard_Street_Bridge_in_Night.JPG) | Jayaddev | not checked | amber light on the piers and the towers |
+| [Burrard Street Bridge May 2011.jpg](https://commons.wikimedia.org/wiki/File:Burrard_Street_Bridge_May_2011.jpg) | Matthew Grapengieser | 2011 | the truss |
+| [Giving Hope Today - Burrard Street Bridge, Vancouver.jpg](https://commons.wikimedia.org/wiki/File:Giving_Hope_Today_-_Burrard_Street_Bridge,_Vancouver.jpg) | Enoch Leung | 2024 | the fence of tall bars |
+| [Under the Buurrard Bridge vancouver , canada - panoramio.jpg](https://commons.wikimedia.org/wiki/File:Under_the_Buurrard_Bridge_vancouver_,_canada_-_panoramio.jpg) | bynyalcin | 2012 | the concrete approach from below |
+
+Granville Bridge (`granville-bridge.js`, `parts/granville-steel.js`, `parts/granville-edge.js`). Axis, piers, road and lamps come from the 2016 federal laser scan, the length of the seven steel spans from [Teratec](https://www.teratec.ca), the path of 2025 from the [City of Vancouver](https://vancouver.ca/streets-transportation/granville-bridge-connector.aspx), read 24 December 2026. The laser sees no columns below the road, so the 23 m between the frames over Anderson Street are a guess, after those at Beach Avenue. The federal wordmark and the event banners of the real gateway are left out. Looked at only.
+
+| Photo | By | Year | What it showed |
+|---|---|---|---|
+| [Granville Street Bridge 2018.jpg](https://commons.wikimedia.org/wiki/File:Granville_Street_Bridge_2018.jpg) | Wpcpey | 2018 | the whole arch |
+| [Granville Street Bridge, Vancouver (7960614894).jpg](https://commons.wikimedia.org/wiki/File:Granville_Street_Bridge,_Vancouver_(7960614894).jpg) | InSapphoWeTrust | 2012 | the arch and its great pier |
+| [Underside of Granville Bridge from the Sandbar restaurant 01.jpg, 02](https://commons.wikimedia.org/wiki/File:Underside_of_Granville_Bridge_from_the_Sandbar_restaurant_01.jpg) | Joe Mabel | 2010 | rivets, joints and beams below the road |
+| [Granville Street Bridge from below.jpg, from the south.jpg](https://commons.wikimedia.org/wiki/File:Granville_Street_Bridge_from_below.jpg) | Ymblanter | 2019 | the steel from below; lamp, railing and sidewalk |
+| [Granville Crossing (3605683534).jpg](https://commons.wikimedia.org/wiki/File:Granville_Crossing_(3605683534).jpg) | Kenny Louie | 2009 | the railing |
+| [Granville Bridge (7037234567).jpg](https://commons.wikimedia.org/wiki/File:Granville_Bridge_(7037234567).jpg) | GoToVan | 2012 | railing, lamp and banners |
+| [Granville Island Sign (4720461608).jpg](https://commons.wikimedia.org/wiki/File:Granville_Island_Sign_(4720461608).jpg) | Geoff Peters | 2010 | gateway, letters and frames by day |
+| [Granville Island sign, Vancouver (2012).JPG](https://commons.wikimedia.org/wiki/File:Granville_Island_sign,_Vancouver_(2012).JPG) | Another Believer | 2012 | the same, and the willows |
+| [Granville Island information booth (6071383801).jpg](https://commons.wikimedia.org/wiki/File:Granville_Island_information_booth_(6071383801).jpg) | Ruth Hartnup | 2011 | the ivy on its lattice |
+| [Vancouver under the granville bridge. (11678985495).jpg](https://commons.wikimedia.org/wiki/File:Vancouver_under_the_granville_bridge._(11678985495).jpg) | alyssa BLACK | 2013 | the light below at night |
+| [The Granville Bridge, Vancouver (6937965933).jpg](https://commons.wikimedia.org/wiki/File:The_Granville_Bridge,_Vancouver_(6937965933).jpg) | Reg Natarajan | 2012 | the lamps at night |
 
 `src/world/lattice.js` makes beams of plates, crossed flat bars and rivets for any old steel bridge. `later()` shows them as closed boxes from afar.

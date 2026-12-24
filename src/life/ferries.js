@@ -4,8 +4,11 @@
 // the water, ride on the waves, and close to you they push the water aside, so that moored boats rock.
 import * as THREE from 'three';
 import { kitMaterial } from '../world/kit.js';
+import { slim } from '../world/slim.js';
 import { KINDS, letters, littleFerry, print } from '../world/little-ferries.js';
 import { ride, stand } from '../world/fleet.js';
+import { Shape, float } from '../world/decks.js';
+import { BOARDING } from '../world/marina.js';
 import { swell } from '../world/swell.js';
 import { Way } from './air.js';
 
@@ -27,11 +30,12 @@ export class Ferries {
   // stops: { name: [east, north, heading] }; lines: { 'a b': [[east, north], ...] }, the middle of the water between two stops
   // boats: [{ stops: [name, ...], kind, tone, slot: which name is painted on it, at: where it starts, 0 to 1 }]; hours: [first, last]
   constructor({ stops, lines, boats, hours = [0, 24], words }, sea) {
-    this.group = new THREE.Group(); this.sea = sea; this.t = 0; this.hours = hours; this.docks = {}; const mat = kitMaterial(), ink = typeof document === 'undefined' ? null : {}, kinds = [...new Set(boats.map((b) => b.kind))];
+    this.group = new THREE.Group(); this.sea = sea; this.t = 0; this.hours = hours; this.docks = {}; const mat = kitMaterial({ key: 'small', slim: true }), ink = typeof document === 'undefined' ? null : {}, kinds = [...new Set(boats.map((b) => b.kind))];
     this.draw = Object.fromEntries(kinds.map((kind) => {
       const own = boats.filter((b) => b.kind === kind), n = own.length, make = (g, m, name, size) => { g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(n * size), size)); const q = new THREE.InstancedMesh(g, m, n); q.count = 0; q.frustumCulled = false; q.receiveShadow = true; this.group.add(q); return q; };
-      const full = make(littleFerry(kind, false), mat, 'tone', 4), low = make(littleFerry(kind, true), mat, 'tone', 4); full.castShadow = true; const text = words[own[0].firm]; let paint = null; if (ink) { paint = make(letters(kind), ink[own[0].firm] ||= print(text), 'slot', 1); paint.renderOrder = 2; } return [kind, { full, low, paint }];
+      const full = make(slim(littleFerry(kind, false)), mat, 'tone', 4), low = make(slim(littleFerry(kind, true)), mat, 'tone', 4); full.castShadow = true; const text = words[own[0].firm]; let paint = null; if (ink) { paint = make(letters(kind), ink[own[0].firm] ||= print(text), 'slot', 1); paint.renderOrder = 2; } return [kind, { full, low, paint }];
     }));
+    for (const [x, y] of Object.values(stops)) BOARDING.push([x, y, 3]);      // no rail where people get on
     this.boats = boats.map(({ stops: S, kind, tone = '#ffffff', slot = 0, at = 0 }, k) => {
       const round = [...S.keys(), ...[...S.keys()].slice(1, -1).reverse()].map((i) => S[i]), between = (a, b) => lines[`${a} ${b}`] || [...lines[`${b} ${a}`]].reverse(), n = round.length;
       // at every stop the boat lies the way that needs the least turning, and turns to the left where it goes back, so that two lanes don't cross
@@ -39,7 +43,8 @@ export class Ferries {
       const legs = round.map((name, i) => { const j = (i + 1) % n, w = leg(berths[i], berths[j], between(name, round[j]), KINDS[kind].B); w.from = name; w.to = round[j]; w.ends = [berths[i], berths[j]].map(([, , a, flip]) => flip ? a + Math.PI : a); return w; }), c = new THREE.Color(tone);
       return { legs, kind, size: KINDS[kind], tone: [c.r, c.g, c.b, 1], slot, start: at, k, leg: 0, s: 0, rest: 0, x: 0, y: 0, a: null, v: 0, late: 0, gone: false, state: new Float32Array(6), seed: k * .37 };
     });
-    this.spread();
+    this.spread(); const shapes = Object.fromEntries(kinds.map((k) => [k, new Shape(() => littleFerry(k, true), .15)]));
+    float({ near: (x, y, reach, see) => { for (const b of this.boats) if (!b.gone && b.a !== null && Math.hypot(b.x - x, b.y - y) < b.size.L / 2 + reach) see(b, shapes[b.kind], b); } });      // solid, and they take along who stands on them
   }
   // where every boat is in the middle of the day
   spread() { this.docks = {}; for (const b of this.boats) { let go = b.start * b.legs.reduce((n, l) => n + l.length, 0); b.leg = 0; while (go > b.legs[b.leg].length) go -= b.legs[b.leg++].length; b.s = go; b.rest = 0; b.a = null; b.gone = false; const p = b.legs[b.leg].pose(b.s, 4); b.x = p.x; b.y = p.y; } }
@@ -72,7 +77,7 @@ export class Ferries {
       const d = you(b), low = d > CLOSE; if (d > SEEN) continue;
       const c = Math.cos(b.a), s = Math.sin(b.a), { L, B } = b.size, u = L * .42, v = B * .45, f = L / 7.6;
       if (d < 70 && w.ripples && speed > .4) { const k = speed / CRUISE; w.ripples.follow(w.x, w.y); w.ripples.press(b.x + c * 2.4 * f, b.y + s * 2.4 * f, 1.1, .16 * k, dt); w.ripples.press(b.x - c * 1.5 * f, b.y - s * 1.5 * f, 1.3, .12 * k, dt); w.ripples.churn(b.x - c * 3.9 * f, b.y - s * 3.9 * f, .7, dt * 1.6 * k); }
-      ride(b.state, 0, dt, swell(b.x + c * u, b.y + s * u), swell(b.x - c * u, b.y - s * u), wave(b.x - s * v * 2, b.y + c * v * 2), wave(b.x + s * v * 2, b.y - c * v * 2), L, B, this.t, b.seed); b.z = this.sea + b.state[0]; b.up = b.state[2] + .012 * speed / CRUISE; b.bank = b.state[4];
+      ride(b.state, 0, dt, swell(b.x + c * u, b.y + s * u), swell(b.x - c * u, b.y - s * u), wave(b.x - s * v * 2, b.y + c * v * 2), wave(b.x + s * v * 2, b.y - c * v * 2), L, B, this.t, b.seed); b.z = this.sea + b.state[0]; b.up = b.p = b.state[2] + .012 * speed / CRUISE; b.bank = b.q = b.state[4];
       const D = this.draw[b.kind], put = (m, name, value) => { const a = m.geometry.attributes[name]; a.array.set(value, m.count * a.itemSize); a.needsUpdate = true; stand(m.instanceMatrix.array, m.count++ * 16, b.x, b.y, b.z, b.a, b.up, b.bank, 1, 1, 1); m.instanceMatrix.needsUpdate = true; };
       put(low ? D.low : D.full, 'tone', b.tone); if (D.paint && d < READ) put(D.paint, 'slot', [b.slot]);
     }

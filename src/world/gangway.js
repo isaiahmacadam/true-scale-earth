@@ -3,6 +3,7 @@
 // 3D made with: Claude Opus 5.6
 import { frame } from './front.js';
 import { FINISH } from './site.js';
+import { BOARDING } from './marina.js';
 
 const DECK = { c: '#a9aaa6', r: .7, m: .3, finish: FINISH.ribs }, FRAME = { c: '#e4e6e4', r: .45, m: .25 }, DARK = { c: '#3a3f42', r: .7, m: .2 };
 
@@ -11,7 +12,7 @@ export const PLATE = .95, height = (a, b, l) => (u) => a[2] + (b[2] - a[2]) * Ma
 
 // The slope that carries you, for the site that owns the ground, and railings on both sides that stop you.
 export function slope(s, a, b, w) {
-  const f = frame(a, b), z = height(a, b, f.l), p = (u, d) => [...f(u, 0, d).slice(0, 2), z(u)]; s.run([0, PLATE, f.l].map((u) => [p(u, -w / 2), p(u, w / 2)]), null, { under: .25 });
+  BOARDING.push([b[0], b[1], w / 2 + .5]); const f = frame(a, b), z = height(a, b, f.l), p = (u, d) => [...f(u, 0, d).slice(0, 2), z(u)]; s.run([0, PLATE, f.l].map((u) => [p(u, -w / 2), p(u, w / 2)]), null, { under: .25 });
   for (const d of [-w / 2, w / 2]) for (let k = 0, n = Math.ceil(f.l / 4); k < n; k++) { const q = p(f.l * k / n + (k ? 0 : .8), d), r = p(f.l * (k + 1) / n - (k < n - 1 ? 0 : .5), d); s.rails.push(q[0], q[1], r[0], r[1], q[2] + 1.05, r[2] - .2); }
 }
 

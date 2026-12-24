@@ -58,6 +58,8 @@ class Shelf extends Pieces {
   // Three.js remembers what it has connected, so its connections are set aside while ours are made.
   apart(target, b, work) { const { gl } = this, was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), old = gl.getParameter(gl.ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); gl.bindBuffer(target, b); work(gl); gl.bindBuffer(target, null); gl.bindBuffer(gl.ARRAY_BUFFER, old); gl.bindVertexArray(was); }
   buffer(kind, n, count, norm = false, target = this.gl.ARRAY_BUFFER) { const { gl } = this, [type, size] = GL[kind], b = gl.createBuffer(); this.apart(target, b, () => gl.bufferData(target, count * n * size, gl.STATIC_DRAW)); return Object.assign(new THREE.GLBufferAttribute(b, type, n, size, count, norm), { target }); }
+  // everything back to the graphics card
+  drop() { this.geometry.dispose(); this._matricesTexture.dispose(); for (const a of new Set([...Object.values(this.geometry.attributes), this.geometry.index])) this.gl.deleteBuffer(a.buffer); }
   fill(a, at, data) { this.apart(a.target, a.buffer, (gl) => gl.bufferSubData(a.target, at * a.itemSize * a.elementSize, data)); }
 }
 
@@ -68,13 +70,13 @@ export const boxAt = (s, at, x, y) => new THREE.Box3(new THREE.Vector3(s[at] + x
 // `room` is how many corners a buffer holds, `each` how many numbers there usually are for each of them.
 export class Batch {
   constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3 } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each }); this.shelves = []; }
-  // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove).
+  // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove). An empty shelf is given up.
   add(d, x, y) {
     const n = d.place.length / 4, k = d.idx.length, m = k + (d.mid?.length || 0), box = boxAt(d.span, 0, x, y);
     let shelf, at = -1, from = -1; for (shelf of this.shelves) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
     if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, Math.max(this.room, n), Math.max(Math.ceil(this.room * this.each), m)); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
     for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
     const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : d.mid[i - k]) + at; shelf.fill(shelf.geometry.index, from, idx);
-    const p = { box, from, count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
+    const p = { box, from, count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
   }
 }

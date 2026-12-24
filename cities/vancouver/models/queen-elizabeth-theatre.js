@@ -1,10 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Queen Elizabeth Theatre of 1959 with the Vancouver Playhouse behind it: a concrete hall inside a frame of pale tiles and glass.
 // Measured in the 2016 federal laser scan: all outlines, the roof (36.1 m), the slopes of the hall's roof (up to 45.4 m), the stage
-// tower (53.6 m), canopies, balcony and lift. From photos of 2009 to 2022 (Flickr 14240351153, 5923357945, 6461240389, 30264720261,
-// 36650919484, 2789940645): seven bays to the square, three panes across and three rows, stairs behind the glass, blue doors on
-// Cambie Street. Concrete, terra cotta and the grey-blue: historicplaces.ca, place 8921 (read 2026-12-23).
-// Estimated: everything inside, the north-east end, the closed bays on Hamilton Street. 3D made with: Claude Opus 5.6
+// tower (53.6 m), canopies, balcony and lift. Photos on Wikimedia Commons, looked at 2026-12-24: "8921 q e theatre
+// vancouver 1.JPG", SamGusway, 2012, and "Queen Elizabeth Theatre 2024.JPG", Canmenwalker: seven bays to the square, three panes across and
+// three rows, stairs behind the glass, balcony, bare concrete with upright ribs. Concrete, terra cotta and the grey-blue: historicplaces.ca, place 8921 (read 2026-12-23).
+// Guessed: blue doors on Cambie Street, everything inside but the stairs, the north-east end, the closed bays on Hamilton Street. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd, walls } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';

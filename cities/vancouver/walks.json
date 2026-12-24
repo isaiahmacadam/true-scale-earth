@@ -1,0 +1,39 @@
+{
+  "_about": "Forest trails and named walks. Read by pipeline/23_trails.py, which finds the trails themselves in the map data. `walks`: a walk follows the mapped paths past the points in `via`, and `loop` closes it. `along` counts metres from its start, `side` is as seen in walking direction, `off` is metres from the middle of the path. Everything says whether it was seen (source, date) or is a guess.",
+  "trails": {
+    "surfaces": ["gravel", "unpaved", "dirt", "ground", "compacted", "fine_gravel", "earth", "woodchips"],
+    "half": { "footway": 1.55, "cycleway": 1.75, "bridleway": 1.75, "path": 0.75, "track": 1.6 },
+    "source": "Which paths are gravel or dirt: OpenStreetMap through Overture Maps. Widths are guesses, compared with photos of Stanley Park's trails"
+  },
+  "pace": 4.2,
+  "walks": [
+    { "id": "beaver-lake", "name": "Beaver Lake", "loop": true, "effort": "Easy, level gravel", "note": "A quiet forest lake that is slowly closing over with water lilies.",
+      "via": [[-1249.7, 2277.7], [-1345.1, 2272.8], [-1459.7, 2195.6], [-1480.6, 2149.7], [-1404.1, 2050.7], [-1256.2, 2024.4], [-1193.9, 2122.3], [-1204.7, 2229.1]],
+      "source": "https://vancouver.ca/files/cov/beaver-lake-walking-tour-guide.pdf", "date": "2026-12-24",
+      "stops": [
+        { "name": "Beaver lodge", "along": 45, "text": "The low heap of sticks on the water is home to the beavers. They come out at dusk." },
+        { "name": "The shrinking lake", "along": 98, "text": "Leaves and mud fill the lake a little more each year. Left alone, it would turn into a bog and then into forest." },
+        { "name": "Nurse stump", "along": 200, "text": "A giant cedar stump. Young trees sprout on top of it and send their roots down its sides." },
+        { "name": "The bog behind the trees", "along": 480, "text": "Labrador tea and tiny sundews grow here, and skunk cabbage lights up the wet ground in April." },
+        { "name": "Edge of the lake", "along": 905, "text": "Where water meets land everybody finds something to eat. Look for herons, ducks and dragonflies." }
+      ] },
+    { "id": "lost-lagoon", "name": "Lost Lagoon", "loop": true, "effort": "Easy, level", "note": "Once a tidal flat, now a lake between the forest and the city.",
+      "via": [[-1188, 1106], [-1538, 1346], [-1843, 1259], [-1505, 1036]], "stops": [] },
+    { "id": "seawall", "name": "Stanley Park Seawall", "loop": true, "effort": "Easy, long and level", "note": "All the way round the park, with the sea beside you the whole time.",
+      "via": [[-1080, 1185], [-469, 1291], [302, 1683], [-272, 1842], [-724, 2113], [-2409, 2750], [-2714, 1792], [-2562, 1435], [-2252, 1169], [-1810, 1217], [-1505, 1036]], "stops": [] }
+  ],
+  "things": [
+    { "kind": "deck", "walk": "beaver-lake", "along": 45, "side": "left", "off": 3.6, "long": 7, "wide": 3.4, "source": "Lookout in OpenStreetMap, boards and low beam after a photo of 2017 on Flickr. Size: guess" },
+    { "kind": "deck", "walk": "beaver-lake", "along": 92, "side": "left", "off": 4.2, "long": 6, "wide": 3.4, "source": "Lookout in OpenStreetMap, named in the City's walking guide. Size: guess" },
+    { "kind": "panel", "walk": "beaver-lake", "along": 52, "side": "left", "off": 2.3, "source": "City's walking guide, stop 2" },
+    { "kind": "panel", "walk": "beaver-lake", "along": 98, "side": "left", "off": 2.3, "source": "City's walking guide, stop 3" },
+    { "kind": "panel", "walk": "beaver-lake", "along": 905, "side": "left", "off": 2.3, "source": "City's walking guide, stop 9" },
+    { "kind": "lodge", "at": [-1296, 2261], "source": "City's walking guide: a low island 30 m off the shore. Exact place: guess" },
+    { "kind": "stump", "walk": "beaver-lake", "along": 206, "side": "left", "off": 4.0, "size": 1.5, "saplings": 3, "source": "City's walking guide, stop 4. Size: guess" },
+    { "kind": "nurselog", "walk": "beaver-lake", "along": 330, "side": "right", "off": 4.6, "size": 0.62, "long": 11, "source": "guess, after the nurse log near North Creek Trail" }
+  ],
+  "marsh": [
+    { "lake": "Beaver Lake", "lilies": 0.62, "reeds": 0.55, "still": true, "source": "Lilies over most of the water, dark open water by the lookouts, sedge and cattails along the edge: photos of 2008 to 2020 on Flickr. Where exactly: guess" },
+    { "lake": "Lost Lagoon", "lilies": 0, "reeds": 0.3, "still": true, "source": "Reeds in places along the shore: guess" }
+  ]
+}

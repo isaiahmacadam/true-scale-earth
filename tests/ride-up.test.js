@@ -2,7 +2,7 @@
 // Riding up to a car or a boat, its simple shape gives way to the one with all parts. Nobody should see that happen, so both have to
 // show the same colours in the same places: each is drawn here from several sides, in squares as large as a dot of the screen where the change happens.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { carModels, CAR_KINDS, allParts } from '../src/world/cars.js'; import { BOATS } from '../src/world/craft.js';
+import { carModels, CAR_KINDS, allParts } from '../src/world/cars.js'; import { BOATS } from '../src/world/boats.js';
 
 const DOT = .035, FAR = .06;                            // m: one dot of a phone at 24 m, where a car changes, and at 46 m, where a boat does
 const FROM = { left: [0, 0], right: [Math.PI, 0], front: [Math.PI / 2, 0], back: [-Math.PI / 2, 0], corner: [.7, .12], 'other corner': [-2.4, .12] };

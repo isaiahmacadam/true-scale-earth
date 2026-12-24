@@ -71,6 +71,8 @@ function arcade(F, D, s, G) {
   for (const [t, e] of [[0, -1], [LONG, 1]]) {
     const W = (w, z, d = 0) => way(t + e * d, w, z), top = (w) => { const i = Math.max(0, BOW.findIndex((p) => p[0] >= w) - 1), [a, b] = [BOW[i], BOW[i + 1] || BOW[i]]; return a[1] + (b[1] - a[1]) * Math.min(1, (w - a[0]) / (b[0] - a[0] || 1)); }, put = (Q, w0, w1, z0, a, b, d, style) => { const q = [W(w0, z0, d), W(w1, z0, d), W(w1, b, d), W(w0, a, d)]; Q.quad(...(e < 0 ? q : [q[1], q[0], q[3], q[2]]), style); };
     for (let i = 0; i + 1 < BOW.length; i++) { const [a, b] = [BOW[i], BOW[i + 1]]; put(F, a[0], b[0], G - .6, a[1], b[1], 0, HALL[i % 3]); }
+    // below the roof garden the glass turns the corner, so that no slit is left beside the houses
+    { const lo = e < 0 ? t - .3 : t - 1.5, hi = lo + 1.8; F.rect(frame(way(lo, 5.6), way(hi, 5.6)), 0, G - .6, 1.8, DECK, 0, HALL[2]).rect(frame(way(hi, -5.4), way(lo, -5.4)), 0, G - .6, 1.8, DECK, 0, RIM); }
     if (!D) continue;
     for (let w = -5.4; w <= 5.6; w += 1.375) put(D, w - .05, w + .05, G, top(w), top(w), .05, WHITE); for (let z = G + 3.1; z < 28; z += 3.1) put(D, -5.4, z > 23.4 ? 5.6 - (z - 23.4) * .37 : 5.6, z, z + .1, z + .1, .06, WHITE);
     for (let k = -2; k < 2; k++) { put(D, k * 1.1 + .06, k * 1.1 + 1.04, G + .05, G + 2.4, G + 2.4, .1, DARK); put(D, k * 1.1 + .16, k * 1.1 + .94, G + .3, G + 2.28, G + 2.28, .13, HALL[0]); }

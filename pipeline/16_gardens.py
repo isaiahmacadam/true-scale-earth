@@ -5,13 +5,15 @@ usage: python pipeline/16_gardens.py        writes gardens.bin, a file of its ow
 
 Facts: the property lines (parcels, City of Vancouver), the houses (step 04) and what covers the ground (step 05). Guesses, made
 by rules from the place, so that they stay the same in every build: which lot has a hedge, a fence or an open lawn, how high they
-are, where a walk leads to the door, what grows beside it, and where the poles of a lane stand. Needs steps 04 and 05."""
+are, where a walk leads to the door, how wide the paving
+before a garage door is, what grows beside it, and where the poles of a lane stand. Needs steps 04 and 05."""
 import collections, gzip, json, math, pickle, struct
 import numpy as np, shapely
 from PIL import Image, ImageDraw
 from shapely import LineString, Point, Polygon, STRtree
 from common import *
 from open_data import city_layer
+import houses
 from looks import silent_home
 
 RES, SEEK = .5, 14                                              # m of a cell, m from the edge of a lot to its street
@@ -54,9 +56,9 @@ class Gardens:
         self.G = pickle.load(open(CACHE / "ground.pkl", "rb")); self.homes = []
         for b in json.loads((CACHE / "buildings.json").read_text()):
             g = shapely.make_valid(shapely.union_all([shapely.make_valid(Polygon(p["o"])) for p in b["prisms"] if len(p["o"]) > 2]))
-            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") in ("garage", "park"), lives=b["sub"] == "residential" or silent_home(b, *b["c"])))
+            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") in ("garage", "park"), ring=b["prisms"][0]["o"] if b.get("home") == "garage" else None, lives=b["sub"] == "residential" or silent_home(b, *b["c"]), flats=b.get("home") != "house" and b["top"] - b["front"] > 7 and g.area > 180))
         self.cover = Cover(self.G, [h["g"].buffer(.35) for h in self.homes]); self.tree = STRtree([h["g"] for h in self.homes]); self.taken = np.zeros(self.cover.a.shape, bool)
-        self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter(); self.walks = []
+        self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter(); self.walks = []; self.aprons = []
 
     # --- lines --------------------------------------------------------------------------------------------------------
     def along(self, a, b, step=RES): n = max(2, int(math.dist(a, b) / step) + 1); t = np.linspace(0, 1, n); return a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
@@ -186,6 +188,21 @@ class Gardens:
                     p = Point(x + .5 * dice(x, y, 1), y + .5 * dice(x, y, 2))
                     if inner.contains(p): self.things.append((p.x, p.y, BLOOM, .7 + .35 * dice(x, y, 3), dice(x, y, 9))); self.count["thing%d" % BLOOM] += 1
 
+    def drives(self):
+        """Paving from the door of each garage to the lane or street behind it. Nothing is planted or built on it later."""
+        cars = [h for h in self.homes if h["ring"]]
+        for h, k in zip(cars, houses.gates([h["ring"] for h in cars], [r["g"] for r in self.G["alleys"]], [r["g"] for r in self.G["streets"]])):
+            if k is None: continue
+            t = math.radians(12 * k); u, v = math.cos(t), math.sin(t); c = np.asarray(shapely.geometry.polygon.orient(Polygon(h["ring"]).simplify(.3)).exterior.coords)[:, :2]
+            a, b = max(zip(c, c[1:]), key=lambda e: math.hypot(*(e[1] - e[0])) if ((e[1] - e[0])[1] * u - (e[1] - e[0])[0] * v) > .9 * math.hypot(*(e[1] - e[0])) else 0); m = (a + b) / 2; L = math.hypot(*(b - a)); u, v = (b - a)[1] / L, -(b - a)[0] / L
+            s = np.arange(1, 9, .25); at = self.cover.at(m[0] + u * s, m[1] + v * s); stop = np.flatnonzero(np.isin(at, (LANE, ROAD, WALK))); n = stop[0] if len(stop) else 0
+            if (at[:n] == HOUSE).any() or not len(stop): continue
+            far = float(s[n]) if n else 0; self.aprons.append((LineString([m, m + np.array([u, v]) * (far + .8)]), L / 2)); parts = math.ceil((L - .4) / 5); wide = (L - .4) / parts      # a line is 5 m wide at most
+            if far > .8:
+                for i in range(parts): p = m + (b - a) / L * wide * (i - (parts - 1) / 2); self.lines.append((float(p[0] + u * .02), float(p[1] + v * .02), float(p[0] + u * far), float(p[1] + v * far), SLAB, wide))
+                self.count["drives"] += 1
+        self.apron_tree = STRtree([w.buffer(r, cap_style="flat") for w, r in self.aprons])
+
     # --- one lot ------------------------------------------------------------------------------------------------------
     def lot(self, g):
         if not 110 < g.area < 5200: return
@@ -199,6 +216,7 @@ class Gardens:
             if L < 2: continue
             n = ((b[1] - a[1]) / L, -(b[0] - a[0]) / L); n = n if ccw else (-n[0], -n[1]); facing = n[0] * out[0] + n[1] * out[1]; mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
             beyond = self.cover.at(mid[0] + n[0] * np.arange(.5, 5, .5), mid[1] + n[1] * np.arange(.5, 5, .5)); move = lambda p, d: (p[0] - n[0] * d, p[1] - n[1] * d)
+            if h["flats"] and (facing > .75 or abs(facing) < .45 and np.isin(beyond, (WALK, ROAD)).any()): continue      # no garden fence before a block of flats: 22_yards.py plants there
             if facing > .75:                                     # along the street, open where walks lead in
                 if front - deep(mid) > 3: continue
                 inset = next((d for d in (.4, .8, 1.2, 1.7, 2.3) if np.isin(self.cover.at(*self.along(move(a, d), move(b, d))), (LAWN, YARD)).mean() > .7), None)
@@ -206,8 +224,10 @@ class Gardens:
                 p, q = move(a, inset), move(b, inset); l = LineString([p, q]); gaps = [(s - 1.0, s + 1.0) for w, _ in self.walks_near(l) if l.intersects(w) for s in [l.project(shapely.intersection(l, w).centroid)]]
                 kind, tall = (HEDGE, .75 + high * .6) if style < .62 else (STONE, .4 + high * .25) if style < .72 else (CONCRETE, .4 + high * .3) if style < .8 else (PICKETS, .9 + high * .15) if style < .9 else (CEDAR, 1.1 + high * .7); self.line(p, q, kind, tall, on=(LAWN,), gaps=gaps)
             elif facing < -.6 and (beyond == LANE).any():        # along the lane: boards, with room to drive in
-                p, q = move(a, .35), move(b, .35); room = min(L * .55, 3.2 + 2.6 * high); s = (L - room) * (0 if dice(*seed, 2) < .5 else 1); self.line(p, q, BOARDS, 1.5 + .3 * high, gaps=[(s, s + room)]) if style > .2 else None
-                if L > 5: u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); e = s + .8 if s else s + room - 1.6; turn = math.atan2(n[1], n[0]); [self.thing(p[0] + u[0] * (e + .75 * i) - n[0] * .3, p[1] + u[1] * (e + .75 * i) - n[1] * .3, BIN, i, turn / math.tau % 1) for i in range(2) if self.cover.at(p[0] + u[0] * (e + .75 * i) - n[0] * .3, p[1] + u[1] * (e + .75 * i) - n[1] * .3) in (LAWN, YARD)]
+                p, q = move(a, .35), move(b, .35); u = ((q[0] - p[0]) / L, (q[1] - p[1]) / L); door = len(self.apron_tree.query(LineString([p, q]), "intersects")); room = min(L * .55, 3.2 + 2.6 * high); s = (L - room) * (0 if dice(*seed, 2) < .5 else 1)
+                e = self.beside(p, u, L) if door else s + .8 if s else s + room - 1.6; gap = (s, s + room) if not door else (e - .45, e + 1.2) if e is not None else (0, 0)      # beside the paving of a garage only the bins need a gap
+                if style > .2: self.line(p, q, BOARDS, 1.5 + .3 * high, gaps=[gap])
+                if L > 5 and e is not None: turn = math.atan2(n[1], n[0]); [self.thing(*at, BIN, i, turn / math.tau % 1) for i in range(2) for at in [(p[0] + u[0] * (e + .75 * i) - n[0] * .3, p[1] + u[1] * (e + .75 * i) - n[1] * .3)] if self.cover.at(*at) in (LAWN, YARD)]
             elif abs(facing) < .45:                              # between neighbours: a fence behind the front of the house, sometimes a low hedge before it
                 da, db = deep(a), deep(b); at = lambda d: tuple(a[i] + (b[i] - a[i]) * (d - da) / (db - da) for i in (0, 1))
                 if abs(db - da) < 1.5: continue
@@ -216,6 +236,11 @@ class Gardens:
                 if hi - back > 3 and dice(*mid, 3) < (.55 if street else .3): self.line(move(at(back + 1), inset), move(at(hi - .6), inset), HEDGE, .7 + .5 * high, on=(LAWN,))
                 elif hi - back > 3 and dice(*mid, 4) < .5:
                     for s in np.arange(back + 1.2, hi - 1, 1.5 + dice(*mid, 5)): x, y = move(at(s), .75); self.thing(x, y, BLOOM if dice(x, y, 1) < .35 else BUSH, .5 + .6 * dice(x, y, 7)) if dice(x, y, 2) < .7 else None
+
+    def beside(self, p, u, L):
+        """Where two bins stand along the lane, next to the paving of the garage and not on it."""
+        row = lambda e: LineString([(p[0] + u[0] * (e - .4), p[1] + u[1] * (e - .4)), (p[0] + u[0] * (e + 1.15), p[1] + u[1] * (e + 1.15))]).buffer(.4)
+        return next((e for e in np.arange(.5, L - 1.2, .4) if not len(self.apron_tree.query(row(e), "intersects"))), None)
 
     def walks_near(self, l): return [self.walks[k] for k in self.walk_tree.query(l.buffer(1))]
 
@@ -229,7 +254,7 @@ class Gardens:
         while d < l.length - 4 and len(known) < 3:
             for t in (0, 2, -2, 4, -4, 6, 8):
                 p, q = l.interpolate(d + t - .5), l.interpolate(d + t + .5); a = math.atan2(q.y - p.y, q.x - p.x)
-                spot = next(((x, y) for o in (w, w + .5, w + 1) for x, y in [((p.x + q.x) / 2 + math.sin(a) * o * keep, (p.y + q.y) / 2 - math.cos(a) * o * keep)] if self.cover.at(x, y) in (LAWN, YARD, FREE)), None)
+                spot = next(((x, y) for o in (w, w + .5, w + 1) for x, y in [((p.x + q.x) / 2 + math.sin(a) * o * keep, (p.y + q.y) / 2 - math.cos(a) * o * keep)] if self.cover.at(x, y) in (LAWN, YARD, FREE) and not len(self.apron_tree.query(Point(x, y), "dwithin", .3))), None)
                 if spot: break
             if spot and not any(math.dist(spot, q.coords[0]) < 22 for _, q in known):
                 x, y = spot; u, v = np.meshgrid(np.arange(-28, 29, 4), np.arange(-28, 29, 4))
@@ -241,6 +266,7 @@ class Gardens:
 
     def run(self):
         S = [r for r in self.G["streets"] if not r["link"] and r["name"]]; self.roads = np.array([r["g"] for r in S]); self.streets = STRtree(self.roads)
+        self.drives()
         for k in range(len(self.homes)): self.house(k)
         self.walk_tree = STRtree([w for w, _ in self.walks]); lots = {shapely.to_wkb(shapely.set_precision(r["g"], .1)): r["g"] for r in city_layer("parcels")}
         for g in lots.values(): self.lot(g)
@@ -248,18 +274,18 @@ class Gardens:
         self.known = [q["geometry"] for q in layer("infrastructure") if q["class"] in ("power_pole", "utility_pole") and q["geometry"].geom_type == "Point"]; self.known_tree = STRtree(self.known)
         for n, r in enumerate(self.G["alleys"]):
             if r["sub"] == "alley": self.lane(r, n)
-        self.lines = [piece for l in self.lines for piece in self.open(l)]
+        self.lines = [piece for l in self.lines for piece in self.open(l)]; self.things = [t for t in self.things if not len(self.apron_tree.query(Point(t[:2]), "intersects"))]
         return self
 
     def open(self, l):
-        """Whatever was planned from another lot still leaves a gap for every front walk."""
+        """Whatever was planned from another lot still leaves a gap for every front walk and every garage door."""
         if l[4] >= SLAB: return [l]
-        a = LineString([l[:2], l[2:4]]); near = [w for w, _ in self.walks_near(a) if w.intersects(a)]
+        a = LineString([l[:2], l[2:4]]); near = [w.buffer(1, cap_style="flat") for w, _ in self.walks_near(a) if w.intersects(a)] + [self.apron_tree.geometries[k] for k in self.apron_tree.query(a, "intersects")]
         if not near: return [l]
-        return [(*p.coords[0], *p.coords[-1], *l[4:]) for p in shapely.get_parts(a.difference(shapely.union_all([w.buffer(1, cap_style="flat") for w in near]))) if p.length > 1]
+        return [(*p.coords[0], *p.coords[-1], *l[4:]) for p in shapely.get_parts(a.difference(shapely.union_all(near))) if p.length > 1]
 
 
-def write(g, S=400):
+def write(g, S=400, name="gardens.bin", source="property lines: parcels, City of Vancouver open data. Hedges, fences, walks, plants, poles and bins are guesses made by rules."):
     """Grouped by the tiles of the map. Places in centimetres / 5 from the corner of the tile."""
     x0, y0 = CFG["grid"][0] - OX, CFG["grid"][1] - OY; key = lambda x, y: (math.floor(x / S - x0 / S), math.floor(y / S - y0 / S)); tiles = collections.defaultdict(lambda: ([], [], []))
     for l in g.lines: tiles[key(*l[:2])][0].append(l)
@@ -269,13 +295,13 @@ def write(g, S=400):
     for i, j in ids:
         X, Y = x0 + i * S, y0 + j * S; L, T, P = tiles[i, j]; L.sort(key=lambda l: (l[4], l[0])); T.sort(key=lambda t: (t[2], t[0]))
         rows[0] += [(q(a, X), q(b, Y), q(c, X), q(d, Y), k, round(h * 50)) for a, b, c, d, k, h in L]; rows[1] += [(q(a, X), q(b, Y), k, round(s * 100), round(t * 255)) for a, b, k, s, t in T]; rows[2] += [(q(a, X), q(b, Y), round(t * 255), n) for a, b, t, n in P]; ends.append((i, j, *(len(r) for r in rows)))
-    L, T, P = (np.array(r) for r in rows); near = lambda a: np.diff(a, axis=0, prepend=a[:1] * 0)      # ends are stored as steps from the start, which are small
+    L, T, P = (np.array(r).reshape(-1, n) for r, n in zip(rows, (6, 5, 4))); near = lambda a: np.diff(a, axis=0, prepend=a[:1] * 0)      # ends are stored as steps from the start, which are small
     arrays = dict(tiles=np.array(ends, np.int32), lx=L[:, 0].astype(np.int16), ly=L[:, 1].astype(np.int16), lu=(L[:, 2] - L[:, 0]).astype(np.int16), lv=(L[:, 3] - L[:, 1]).astype(np.int16), lk=L[:, 4].astype(np.uint8), lh=L[:, 5].astype(np.uint8),
                   tx=T[:, 0].astype(np.int16), ty=T[:, 1].astype(np.int16), tk=T[:, 2].astype(np.uint8), ts=T[:, 3].astype(np.uint8), ta=T[:, 4].astype(np.uint8), px=P[:, 0].astype(np.int16), py=P[:, 1].astype(np.int16), pa=P[:, 2].astype(np.uint8), pn=P[:, 3].astype(np.int32))
-    head, blob = {"meta": {"source": "property lines: parcels, City of Vancouver open data. Hedges, fences, walks, plants, poles and bins are guesses made by rules.", "unit": .05}, "arrays": {}}, bytearray()
+    head, blob = {"meta": {"source": source, "unit": .05}, "arrays": {}}, bytearray()
     for k, v in arrays.items(): v = v.reshape(-1); blob += b"\0" * (-len(blob) % 4); head["arrays"][k] = [v.dtype.name, len(blob), int(v.size)]; blob += v.astype(v.dtype.newbyteorder("<")).tobytes()
-    h = json.dumps(head, separators=(",", ":")).encode(); h += b" " * (-(len(h) + 4) % 4); (OUT / "gardens.bin").write_bytes(gzip.compress(struct.pack("<I", len(h)) + h + bytes(blob), 9, mtime=0))
-    print(len(g.lines), "lines,", len(g.things), "plants and bins,", len(g.poles), "poles,", (OUT / "gardens.bin").stat().st_size, "bytes")
+    h = json.dumps(head, separators=(",", ":")).encode(); h += b" " * (-(len(h) + 4) % 4); (OUT / name).write_bytes(gzip.compress(struct.pack("<I", len(h)) + h + bytes(blob), 9, mtime=0))
+    print(len(g.lines), "lines,", len(g.things), "plants and bins,", len(g.poles), "poles,", (OUT / name).stat().st_size, "bytes")
 
 
 if __name__ == "__main__":

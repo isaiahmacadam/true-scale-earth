@@ -28,3 +28,21 @@ import paving
 a = [dict(g=LineString([(0, y), (60, y)]), sub="parking_aisle") for y in (0, 17)]; g = paving.car_parks(a); print(json.dumps([g.contains(box(0, -8, 60, 25)), paving.car_parks([dict(g=a[0]["g"], sub="alley")]).area]))`);
   assert.equal(two, true); assert.equal(none, 0);
 });
+
+test('a row of trees on a wide quay stays on it, while a lamp there and a tree in the way of walkers move to the inland edge', needs, () => {
+  const [row, close, lamp, lane, beside] = run(`
+import paving
+P = paving.Paving.__new__(paving.Paving); P.dry = box(0, 0, 100, 60); P.b = P.road = P.riding = box(0, 20, 100, 25); shore = LineString([(0, -9), (0, 0), (100, 0)]); none = shapely.Polygon()
+at = lambda y, bike=none, **k: (setattr(P, "quays", [(shore, 7, 1, bike, "x")]), P.aside(50, y, .5, **k)[1])[1]
+print(json.dumps([at(4.8, tree=True), at(2, tree=True), at(4.8), at(4.8, box(0, 2, 100, 6.8), tree=True), at(4.8, box(0, 5, 100, 6), tree=True)]))`);
+  assert.equal(row, 4.8); assert.ok(beside > 3.7 && beside < 4.3, `${beside}`); for (const y of [close, lamp, lane]) assert.ok(Math.abs(y - 7.7) < .01, `${y}`);
+});
+
+test('a shore without a wall is gravel instead of beach sand, with stones on it, and its path stays free', needs, () => {
+  const [left, gravel, stones, close] = run(`
+import paving
+P = paving.Paving.__new__(paving.Paving); free = shapely.union_all([box(0, 0, 40, 30), box(60, 0, 90, 30)]); P.dry = box(0, 2, 100, 30); P.sea = box(0, -20, 100, 2); P.path = box(0, 14, 40, 16); P.road = P.b = P.hole = shapely.Polygon(); P.props = []; P.lay = []
+sand = box(0, 2, 100, 20); P.natural(free, sand); g = shapely.union_all([a for k, a, *_ in P.lay if k == "gravel"])
+print(json.dumps([sand.difference(g).area, g.area, len(P.props), min(P.path.distance(shapely.Point(p[1], p[2])) for p in P.props)]))`);
+  assert.equal(gravel, 70 * 18); assert.equal(left, 30 * 18); assert.ok(stones > 40, `${stones}`); assert.ok(close > .85, `${close}`);
+});

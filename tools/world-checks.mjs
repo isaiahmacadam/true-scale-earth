@@ -4,6 +4,7 @@
 import { limitsOf } from './limits.mjs';
 import { checkStanding, sayStanding } from './check-standing.mjs';
 import { checkDoors, sayDoor } from './check-doors.mjs';
+import { checkAfloat, sayAfloat } from './check-afloat.mjs';
 import { checkThrough, sayThrough } from './check-through.mjs';
 import { checkAutopilot } from './check-autopilot.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
@@ -16,6 +17,7 @@ import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
+import { checkShore, sayShore } from './check-shore.mjs';
 import { checkRails, sayRail } from './check-rails.mjs';
 import { checkRailings, sayRailing } from './check-railings.mjs';
 import { checkRoads } from './check-roads.mjs';
@@ -47,6 +49,9 @@ export const JOBS = {
   async doors(city) {
     const LIMIT = limitsOf(city), doors = await checkDoors(city); for (const [kind, what] of [['below', 'doors that lie below the ground before them'], ['above', 'doors with a high step before them'], ['nothing', 'doors with no ground before them']]) { const l = doors.found.filter((o) => o.kind === kind); atMost(`${city} ${what}, of ${doors.count}`, l.length, LIMIT.doors[kind]); if (l.length > LIMIT.doors[kind]) for (const o of l.slice(0, 10)) console.log(`      ${sayDoor(o)}`); }
   },
+  async afloat(city) {
+    const { count, afloat, twice, sunk } = await checkAfloat(city); atMost(`${city} ordinary buildings in open water or below the pier they stand on, and buildings of the map inside a hand-made one, of ${count} parts`, afloat.length + twice.length + sunk.length, 0); for (const o of [...afloat, ...twice, ...sunk].slice(0, 20)) console.log(`      ${sayAfloat(o)}`);
+  },
   async through(city) {
     const cut = await checkThrough(city); atMost(`${city} rocks, trees, lamps, cars and boats that come up through a ramp, dock, step or bridge, of ${cut.count}`, cut.wrong.length, 0); for (const o of cut.wrong.slice(0, 20)) console.log(`      ${sayThrough(o)}`);
   },
@@ -58,6 +63,9 @@ export const JOBS = {
   },
   async waves(city) {
     const LIMIT = limitsOf(city); const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
+  },
+  async shore(city) {
+    for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);

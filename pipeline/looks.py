@@ -10,7 +10,7 @@ import csv, re
 from collections import defaultdict
 import numpy as np
 from common import CFG
-from styles import PALETTE, pick
+from styles import PAINTS, PALETTE, pick
 
 GUESS, MATERIAL, COLOUR, HAND = 0, 1, 2, 3          # wall source, stored in the building flags (bits 3-4)
 ROOF_KNOWN = 32                                     # flag: roof colour is recorded or hand-set
@@ -71,6 +71,37 @@ def on_land(x, y, *kinds):
     return len(_land[kinds].query(Point(x, y), "within")) > 0
 
 
+_paint = None
+
+
+def _sunlit(h):
+    """A paint maker's shade as a wall in the game: strong, light colours burn in our sun (gold turns orange), so the stronger and lighter one is, the greyer it is written."""
+    import colorsys
+    a, l, v = colorsys.rgb_to_hsv(*(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)))
+    return "#" + "".join(f"{round(c * 255):02x}" for c in colorsys.hsv_to_rgb(a, l * (1 - .7 * l * v), v * (1 - .12 * l)))
+
+
+def _tin(h, n):
+    """The number of the nearest of the first n shades in PAINTS, 0 for none."""
+    rgb = lambda c: [int(c[i:i + 2], 16) for i in (1, 3, 5)]
+    return min(range(1, n + 1), key=lambda k: sum((a - b) ** 2 for a, b in zip(rgb(PAINTS[k]), rgb(h)))) if h else 0
+
+
+def paint(b, x, y):
+    """What is written down about the paint of an old house, see cities/<city>/paint.json -> (its own or None, those of its neighbourhood or None). A paint is the wall's colour and the number of its frames plus 8 times that of its gable."""
+    global _paint
+    if _paint is None:
+        import json, shapely
+        from common import CITY, ROOT
+        f = ROOT / "cities" / CITY / "paint.json"; d = json.loads(f.read_text()) if f.exists() else dict(palette={}, houses=[], quarters=[]); shade = {k: _sunlit(v[0]) for k, v in d["palette"].items()}
+        _paint = [(*h["at"], shade[h["body"]], _tin(shade.get(h.get("trim")), 7) + 8 * _tin(shade.get(h.get("gable")), 11)) for h in d["houses"]], [(shapely.Polygon(q["outline"]), q["before"]) for q in d["quarters"]]
+    if b.get("home") != "house": return None, None
+    from shapely import Point, Polygon
+    here = Polygon(b["prisms"][0]["o"]).buffer(.3) if any(abs(h[0] - x) + abs(h[1] - y) < 25 for h in _paint[0]) else None
+    own = next(((c, t) for u, v, c, t in _paint[0] if here is not None and here.contains(Point(u, v))), None)
+    return own, [(c, t) for *_, c, t in _paint[0]] if any((b.get("year") or 9999) < before and g.contains(Point(x, y)) for g, before in _paint[1]) else None
+
+
 def in_yard(x, y):
     """On the land of a works, a terminal or a yard. What stands there and says nothing about itself is a hall, a tank or a silo, never a block of offices."""
     return on_land(x, y, "industrial", "port", "depot")
@@ -100,9 +131,16 @@ def noted(found, boxes, near=3):
     return out
 
 
+def trim(b, x, y, colour):
+    """The paint of the frames and the gable of an old house in the wall colour it got from look(), as a number, see paint(). A house that took a colour of its neighbourhood takes the frames that go with it there."""
+    own, near = paint(b, x, y); fits = [own[1]] if own and own[0] == colour else [t for c, t in near or [] if c == colour]
+    return fits[int(b["id"][4:8], 16) % len(fits)] if fits else 0
+
+
 def look(b, x, y, hand, note=None):
     """-> style name, wall colour, roof colour or None, flag bits saying where they came from."""
-    b = dict(b, yard=in_yard(x, y) or b["front"] < CFG["sea_level"] + .6, homes=silent_home(b, x, y)); style, colour = pick(b, x, y); src = GUESS
+    own, near = paint(b, x, y); b = dict(b, yard=in_yard(x, y) or b["front"] < CFG["sea_level"] + .6, homes=silent_home(b, x, y), paints=near and [c for c, _ in near]); style, colour = pick(b, x, y); src = GUESS
+    if own: colour, src = own[0], COLOUR
     material = recorded(b["id"], "facade_material")
     if material:
         s = _style(material, b, style); src = MATERIAL

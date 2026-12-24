@@ -11,7 +11,7 @@ export const U = {
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uOldLamps: { value: new THREE.Vector3(0, 0, -1e3) }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 },
   uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
-  uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uSoft: { value: .42 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
+  uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uSoft: { value: .42 }, uSunFar: { value: 170 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
   uBurst: { value: new THREE.Vector4() }, uBurstCol: { value: new THREE.Vector3() },
 };
 
@@ -23,7 +23,7 @@ vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u
 `;
 
 export const COMMON = /* glsl */`
-uniform float uSoft, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
+uniform float uSoft, uSunFar, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
 uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
 uniform vec4 uExt; uniform vec3 uOldLamps;
 uniform sampler2D uMaps, uShade, uLamps; uniform vec4 uStrip;
@@ -156,7 +156,7 @@ export function patch(mat, h = {}) {
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getSunShadow\([^;]*;/,
   (m) => `if ((veiled() > 0. || dot(geometryNormal, directLight.direction) > 0.) && directLight.color.g > 0.) { float out_ = smoothstep(SHADOW_FAR * .75, SHADOW_FAR * .95, vSunShadowWorldPosition.w), near_ = 1.; far_ = veiled() > 0. ? 0. : uSoft > 0. ? uSoft * castFar(vW) : 0.; if (out_ < 1. && directLight.visible && receiveShadow) near_ = getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ); directLight.color *= out_ > 0. ? mix(near_, cityShadow(SHADOW_AT), out_) : near_; under_ = mix(1., .7 + .3 * near_, veiled()); directLight.color *= cloudShade(vW); }`,
-).replace('IncidentLight directLight;', '#define SHADOW_FAR 170.\nIncidentLight directLight;').replaceAll('RE_Direct(', 'if (directLight.color.g > 0.) RE_Direct(');
+).replace('IncidentLight directLight;', '#define SHADOW_FAR uSunFar\nIncidentLight directLight;').replaceAll('RE_Direct(', 'if (directLight.color.g > 0.) RE_Direct(');
 
 // Under a grey sky a wall is as light as the spot one metre in front of it: in shade below an awning, but not below a ledge
 const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * mix(vec3(1.), vec3(5., 1., 5.), veiled()) * sunLightShadow.shadowNormalBias')

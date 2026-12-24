@@ -15,13 +15,15 @@ DEEP, STRIP = 8, 2.4                                     # metres: up to here al
 FAR, GAP = 26, .8                                        # metres: no way is longer, and a strip of paving narrower than this is only a border
 
 
-def lawns(tiles):
-    """All ground that is soft, as triangles in city metres."""
+def lawns(tiles, kinds=SOFT):
+    """All ground that is soft, or of other kinds, as triangles in city metres."""
     out = []
     for m, a in tiles.values():
+        j, i = np.divmod(np.flatnonzero(np.isin(a["cells"], SOFT)), 50); x, y = i * 8. + m["x"], j * 8. + m["y"]      # squares of 8 m that are lawn all over
+        out.append(np.stack([np.column_stack(c) for c in ((x, y), (x + 8, y), (x + 8, y + 8))], 1)); out.append(np.stack([np.column_stack(c) for c in ((x, y), (x + 8, y + 8), (x, y + 8))], 1))
         v0 = t0 = 0
         for mat, nv, ni in zip(a["gmat"], a["gnv"].astype(int), a["gni"].astype(int)):
-            if mat in SOFT and ni: v = a["gv"][v0 * 2:(v0 + nv) * 2].reshape(-1, 2) / 100 + [m["x"], m["y"]]; out.append(v[a["gi"][t0:t0 + ni].astype(int).reshape(-1, 3)])
+            if mat in kinds and ni: v = a["gv"][v0 * 2:(v0 + nv) * 2].reshape(-1, 2) / 100 + [m["x"], m["y"]]; out.append(v[a["gi"][t0:t0 + ni].astype(int).reshape(-1, 3)])
             v0 += nv; t0 += ni
     return shapely.polygons(np.concatenate(out))
 
@@ -50,6 +52,8 @@ def main():
                 n = max(1, round(L / STRIP)); at = [p + (q - p) * (i + .5) / n for i in range(n)]; reach = [ahead(c, o, soft, tree) for c in at]; lawn = [v is None or v > DEEP for v in reach]
                 for c, v, l in zip(at, reach, lawn):
                     if v or l: pave(c - o * .05, c + o * (2 if l else v + .1), L / n + .02, "strips before shops")
+                for c, v in zip(at, reach):              # the map's lawn often ends at the wall or a hand before it: no green line below the window and none in the doorway
+                    if v == 0 and len(tree.query(Polygon([c + d * L / n * k + o * e for k, e in ((-.48, -.1), (.48, -.1), (.48, .42), (-.48, .42))]), "intersects")): pave(c - o * .15, c + o * .7, L / n + .02, "borders at shops")
                 if not all(lawn): continue
             far = ahead(mid, o, soft, tree)
             if far is None: count["too far"] += 1; continue

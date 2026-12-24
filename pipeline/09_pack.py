@@ -8,10 +8,12 @@ from scipy import ndimage as ndi
 import mapbox_earcut as earcut
 from common import *
 from raster import burn
+from species import natural, upright
 from stand import stand
+from thin import thin
 from styles import STYLES
 import looks
-import abutments, brims, copies, houses, promenade
+import abutments, brims, canopies, container, copies, halls, houses, planks, promenade, terraces
 from spans import edge_of
 from shore import SAND, UNDER
 
@@ -30,19 +32,13 @@ B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is fi
 ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = np.load(CACHE / "fore.npy", mmap_mode="r")
 ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
 stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
+print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
 LX, LY = X0 - OX, Y0 - OY
 SIZES = {}
 
 
 def write(path, arrays, meta=None):
-    """Container: uint32 header length, JSON header, then 4-byte aligned little-endian arrays; gzipped."""
-    head, blob = {"meta": meta or {}, "arrays": {}}, bytearray()
-    for k, a in arrays.items():
-        a = np.ascontiguousarray(a); a = a.astype(a.dtype.newbyteorder("<"))
-        blob += b"\0" * (-len(blob) % 4); head["arrays"][k] = [a.dtype.name, len(blob), int(a.size)]; blob += a.tobytes()
-    h = json.dumps(head, separators=(",", ":"), ensure_ascii=False).encode(); h += b" " * (-(len(h) + 4) % 4)
-    f = OUT / path; f.parent.mkdir(parents=True, exist_ok=True)
-    f.write_bytes(gzip.compress(struct.pack("<I", len(h)) + h + bytes(blob), 9, mtime=0)); SIZES[path] = f.stat().st_size
+    f = OUT / path; f.parent.mkdir(parents=True, exist_ok=True); f.write_bytes(container.pack(meta, arrays, container.STEPS if path.startswith("tiles/") else None)); SIZES[path] = f.stat().st_size
 
 
 def spread(fn, items, size=24):
@@ -100,9 +96,13 @@ if __name__ == "__main__":
     wet = burn([G["sea"].buffer(-.7).difference(G["sea"].buffer(-40))], 1.0) > 0; under = (np.asarray(fore) & (SAND | UNDER)) == (SAND | UNDER); wet &= ~(under[:-1, :-1] | under[1:, :-1] | under[:-1, 1:] | under[1:, 1:])[:wet.shape[0], :wet.shape[1]]
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller
     e_ = d2.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
+    slits = [l.simplify(.05) for l in G["rifts"]]        # between two decks at different heights: each side has its own height up to the edge (spans.apart)
+    if slits: proms.update(riftn=np.array([len(l.coords) for l in slits], np.uint16), riftp=np.round((np.vstack([shapely.get_coordinates(l) for l in slits]) + [OX - X0, OY - Y0]) * 100).astype(np.int32).ravel())
     write("terrain.bin", dict(ground=dq, deck=e_, rideable=np.packbits(rideable), water=np.packbits(wet.astype(np.uint8)), **proms), dict(sea=CFG["sea_level"], w=q.shape[1], h=q.shape[0], cell=4, dw=d2.shape[1], dh=d2.shape[0], dcell=2, rcell=1, rw=rideable.shape[1], rh=rideable.shape[0], near=1))
 
     # --- buildings
+    own = {k for k, v in LM.items() if isinstance(v, dict) and {"model", "surface", "tents", "cap"} & set(v)}
+    big = halls.fit(B, own, lambda x, y: dsm[np.clip(((y - LY) * 2).astype(int), 0, H - 1), np.clip(((x - LX) * 2).astype(int), 0, W - 1)], spread); print("large halls with a pitched or round roof", len(big), "| in steps before", sum(q[3] > 1 for q in big), big)
     shops = STRtree([Point(s["x"], s["y"]) for s in P["signs"]]); heights = []
     major = STRtree([r["g"] for r in G["streets"] if r["cls"] in ("primary", "secondary", "tertiary", "trunk")])
     sea = G["sea"]; shapely.prepare(sea); seab = sea.buffer(3); shapely.prepare(seab); dome = []; tents = []; seen = [0] * 5
@@ -137,6 +137,13 @@ if __name__ == "__main__":
                 for g in shapely.get_parts(part):
                     if g.geom_type == "Polygon" and g.area > 4: g = shapely.geometry.polygon.orient(g.simplify(.05)); out.append(dict(p, o=[list(q[:2]) for q in g.exterior.coords[:-1]], i=[[list(q[:2]) for q in h.coords[:-1]] for h in g.interiors], z=[a, z1]))
         return out
+    pumps = STRtree([r["geometry"].centroid for r in layer("place") if "gas_station" in str(r["taxonomy"]) + str(r["basic_category"])]); level = lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])
+    told = shapely.union_all([Point(e["at"]) for f in sorted((ROOT / "cities" / CITY / "street").glob("*.json")) for e in json.loads(f.read_text())["buildings"]])      # described by hand for step 19: a house with walls, whatever the map calls it
+    def opened(b, prisms, x, y):
+        """Only a roof on posts, see canopies.py."""
+        g = Polygon(prisms[0]["o"]).buffer(0); other = [q.buffer(0) for i in btree.query(g, "intersects") if B[i]["id"] != b["id"] and (q := Polygon(B[i]["prisms"][0]["o"])).buffer(0).intersection(g).area < .5 * g.area]
+        avoid = shapely.union_all([*other, *(lanes[i].buffer(3.2, cap_style="flat") for i in ltree.query(g, "intersects"))]); fuel = g.area > 45 and len(pumps.query(g, "dwithin", 30)) > 0; return canopies.raised(b, prisms, level, avoid, fuel), fuel
+    cars = [b for b in B if b.get("home") == "garage"]; GATE = {b["id"]: 97 + g for b, g in zip(cars, houses.gates([b["prisms"][0]["o"] for b in cars], [r["g"] for r in G["alleys"]], [r["g"] for r in G["streets"]])) if g is not None}
     def building(b):
         x, y = b["c"]; k = tkey(x, y); dome, tents, was = [], [], through[0]
         if k not in tiles: return None
@@ -145,8 +152,8 @@ if __name__ == "__main__":
         if not foot.is_valid: foot = foot.buffer(0)
         shop = len(shops.query(foot, "dwithin", 1.0)); floorh = {"house": 2.9, "condo": 2.95, "slab": 2.8, "brick": 3.7, "stucco": 3.0, "shed": 6.0, "stone": 3.8}.get(s, 3.75)
         flags = (1 if shop else 0) | (2 if len(major.query(foot, "dwithin", 16)) else 0) | (4 if b["sub"] == "residential" or b.get("home") not in (None, "park") or looks.silent_home(b, x, y) else 0) | known | (houses.age(b.get("year")) << 6 if s == "house" else 0)
-        rec = dict(style=STYLES[s], rgb=hexrgb(c), roof=[max(v, 1) for v in hexrgb(roof)] if roof else [0, 0, 0], flags=flags, floorh=floorh, front=b["front"], base=b["base"], seed=int(b["id"][:4], 16), prisms=[], gable=None, id=b["id"])
-        over = seab.intersects(foot)
+        rec = dict(style=STYLES[s], rgb=hexrgb(c), roof=[max(v, 1) for v in hexrgb(roof)] if roof else [0, 0, 0], flags=flags, floorh=floorh, front=b["front"], base=b["base"], seed=int(b["id"][:4], 16), prisms=[], wings=[], gable=None, id=b["id"], trim=GATE.get(b["id"], 96) if b.get("home") == "garage" and s == "house" else looks.trim(b, x, y, c) if s == "house" else 0)      # 96: a garage, and from 97 on the way its door looks
+        over = seab.intersects(foot) and not b.get("pier")
         if o.get("dome"):
             j, i = int((y + OY - Y0) * 2), int((x + OX - X0) * 2); w = np.array(dsm[j - 90:j + 90, i - 90:i + 90]); m = np.argwhere(w > w.max() - 6); cy, cx = m.mean(0)
             dome.append([(i - 90 + cx) / 2 + LX, (j - 90 + cy) / 2 + LY, float(w.max()), float(b["front"])])
@@ -163,14 +170,18 @@ if __name__ == "__main__":
                         if g.geom_type == "Polygon" and g.area > 40: g = g.simplify(.3); cut.append(dict(p, o=[list(q[:2]) for q in shapely.geometry.polygon.orient(g).exterior.coords[:-1]], i=[]))
                 prisms = cut
             if "cap" in o: prisms = [dict(p, z=[p["z"][0], min(p["z"][1], o["cap"])]) for p in prisms if p["z"][0] < o["cap"]]
-            prisms = [p for p in open_street(below_decks(prisms)) if p["z"][1] - p["z"][0] > .8]
-            prisms = stand(prisms, b["base"], lambda g: any(B[i]["id"] != b["id"] for i in btree.query(g, "dwithin", .6)))      # after the street has cut pieces off
+            prisms = [p for p in open_street(below_decks(prisms)) if p["z"][1] - p["z"][0] > .8 or p.get("wing")]
+            if canopies.is_open(b, o) and len(prisms) <= 2 and not told.intersects(Polygon(b["prisms"][0]["o"])): free, fuel = opened(b, prisms, x, y)
+            else: free = None
+            prisms = free or stand(prisms, b["base"], lambda g: any(B[i]["id"] != b["id"] for i in btree.query(g, "dwithin", .6)))      # after the street has cut pieces off
+            if free: rec.update(style=STYLES["shed"], trim=0, flags=known | 64 | 128 * fuel, **({} if o.get("color") else {"rgb": [104, 84, 62] if b.get("home") == "park" else [196, 198, 196], "roof": [96, 92, 84] if b.get("home") == "park" else [172, 174, 172]}))
             for n, p in enumerate(prisms):
                 if len(p["o"]) < 3: continue
                 z0, z1 = p["z"]
                 if z0 <= b["base"] + .01: z0 = -2.5 if over else z0 - .6
+                if (w := p.get("wing")) and w[1] > .3 and abs(z1 - w[3]) < .02 and abs(Polygon(p["o"], p["i"]).area - w[4]) < 1: rec["wings"].append((len(rec["prisms"]), w))      # not where a street or a bridge has cut it
                 rec["prisms"].append((p["o"], p["i"], z0, z1))
-            rec["gable"] = b.get("gable")
+            rec["gable"] = b.get("gable"); rec["hall"] = b.get("hall") if len(rec["prisms"]) == len(b["prisms"]) else None
         return k, None if o.get("model") else rec, [(Polygon(p["o"]), p["z"][1]) for p in b["prisms"]], dome, tents, known, through[0] - was      # a hand-made model in cities/<id>/models/ stands here instead
     for res in spread(building, B):
         if res is None: continue
@@ -207,7 +218,9 @@ if __name__ == "__main__":
                     if l.geom_type == "LineString" and l.length > .05: out[k].append((l, tags[i] if tags is not None else 0))
         return out
     wet = shapely.union_all([sea, G["lake"]]).buffer(.3); shapely.prepare(wet)
-    kerb = by_tile([shapely.LineString(r.coords) for p in shapely.orient_polygons(shapely.get_parts(G["final"]["road"].union(G["flush"], grid_size=.01))) if p.geom_type == "Polygon" and not p.is_empty for r in [p.exterior, *p.interiors]])  # road is always on the left
+    kerb = [shapely.LineString(r.coords) for p in shapely.orient_polygons(shapely.get_parts(G["final"]["road"].union(G["flush"], grid_size=.01))) if p.geom_type == "Polygon" and not p.is_empty for r in [p.exterior, *p.interiors]]  # road is always on the left
+    room = deck - drawn(water=True, name="ground4_low.npy"); same = terraces.runs((burn([spans.buffer(.5)], 1.0) > 0) & np.isfinite(room) & (np.abs(room) < .7), X0 - OX, Y0 - OY).buffer(.6).intersection(spans.buffer(.25))      # where a deck comes down to the land the road below it ends unseen: its curb would lie across the lanes and tracks that go on
+    kerb = by_tile([q for l in kerb for q in (shapely.get_parts(l.difference(same)) if l.intersects(same) else [l]) if q.geom_type == "LineString" and q.length > .05])
     kerb = {k: [(l, t) for l, t in v if not wet.contains(l.interpolate(.5, normalized=True))] for k, v in kerb.items()}
     shore = by_tile(promenade.behind(G["shore"], promenade.wall(G, ride)))
     marks = by_tile([shapely.LineString(c) for _, c in G["marks"]], [k for k, _ in G["marks"]])
@@ -225,10 +238,19 @@ if __name__ == "__main__":
     tracks = shapely.union_all([r["g"].buffer(2) for r in G["decks"] if r["cls"] in ("subway", "light_rail", "standard_gauge")])      # no low wall across the track where a guideway passes under a street or into a building
     over, between, rail_edge = edge_of(spans, G["spans"]), brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), [l for e in edges(G["rail_deck"]) for l in brims.parts(e.difference(tracks))]
     f_ = CACHE / "flights.json"; tops = [Point(*(f[3:5] if f[1] > f[2] else f[-2:])).buffer(1.5) for f in json.loads(f_.read_text()) if f[0]] if f_.exists() else []       # no parapet stands across the head of a stair that comes up from below the deck
-    if tops or not G["seam"].is_empty: tops = shapely.union_all([*tops, G["seam"].buffer(.25)]); over = [(q, foot) for l, foot in over for q in shapely.get_parts(l.difference(tops)) if q.length > .3]
+    if tops or G["shared"] or not G["seam"].is_empty: tops = shapely.union_all([*tops, G["seam"].buffer(.25), *(l.buffer(.45) for l in G["shared"])]); over = [(q, foot) for l, foot in over for q in shapely.get_parts(l.difference(tops)) if q.length > .3]
     abut = abutments.lines(spans, deck, drawn(water=True, name="ground4_low.npy"), [r["g"] for k in ("streets", "alleys", "paths", "bikes") for r in G[k]])
-    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []) + [l for _, l in G["dividers"]], [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])) + [k for k, _ in G["dividers"]])      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet
-    pedge = by_tile(edges(G["pier"]))
+    trod_ = shapely.union_all([g for _, g in G["on_deck"]]).buffer(1.2); over = [(q, k) for l, foot in over for g, k in (((l, 4),) if foot else ((l.intersection(trod_), 11), (l.difference(trod_), 0))) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .05]      # beside a sidewalk or a track the scan's laser goes through an open railing 1.1 m high, beside the lanes it meets a low wall
+    # where a way comes on to the deck its edge is a piece of its own, marked with 64: there no curb goes on from the end of a railing (src/city/tile.worker.js), it would lie across the way
+    onto = shapely.union_all([shapely.make_valid(G["final"][k]) for k in ("road", "bike", "sidewalk", "path", "alley") if k in G["final"]]).buffer(.3); shapely.prepare(onto)
+    over = [(q, k | m) for l, k in over for g, m in (((l.intersection(onto), 64), (l.difference(onto), 0)) if k in (0, 11) and onto.intersects(l) else ((l, 0),)) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .05]
+    if G["rifts"]: near_ = shapely.union_all([l.buffer(1.8) for l in G["rifts"]]); between, abut = ([q for l in ls for q in brims.parts(l.difference(near_))] for ls in (between, abut))      # along a slit each deck has its wall already
+    dedge = by_tile([l for l, _ in over] + G["shared"] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []) + [l for _, l in G["dividers"]], [k for _, k in over] + [10] * len(G["shared"]) + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])) + [k for k, _ in G["dividers"]])      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet, 8 and 9: what stands on a bridge (decking.py), 10: the wall that two decks at different heights share, 11: the open railing beside a sidewalk or a track on a bridge
+    # by the ground as the game draws it, with the bed of the sea: `level` is the bare scan, where the water below a dock reads as high as the quay beside it, and 14 real docks once went that way
+    bed = drawn(water=True, name="ground4_low.npy"); all_ = shapely.get_parts(G["pier"]); stay = planks.afloat(G["pier"], lambda x, y: float(bed[int(np.clip(y + OY - Y0, 0, bed.shape[0] - 1)), int(np.clip(x + OX - X0, 0, bed.shape[1] - 1))]))
+    print("docks", len(stay), "left out, because they would lie in the ground", [tuple(round(c) for c in q.representative_point().coords[0]) for q in all_ if not any(q is s for s in stay) and not any(q.equals(s) for s in stay)], flush=True)
+    if len(stay) < len(all_) * .97: raise SystemExit("too many docks would go: look at the heights before you go on")
+    G["pier"] = shapely.union_all(stay); pedge = by_tile(edges(shapely.MultiPolygon(planks.wound(G["pier"]))))      # the water is always on the right
     def flat(poly, k, cell):
         """Cut a polygon on a grid and triangulate. Returns tile-local cm vertices and indices."""
         bx = boxes[k]; q = poly.intersection(bx); V, I, n = [], [], 0
@@ -273,7 +295,7 @@ if __name__ == "__main__":
     def tile(k):
         t = tiles[k]; x0, y0 = GX + k[0] * T, GY + k[1] * T; A, meta = {}, dict(x=x0, y=y0)
         loc = lambda p: np.round((np.asarray(p, float) - [x0, y0]) * 50).astype(np.int16)          # 2 cm units
-        _, _, cells, tris = full[k]; A["cells"] = cells
+        _, _, cells, tris = full[k]; tris = thin(tris); A["cells"] = cells
         ck = dirs[int(y0 - LY) // 8:int(y0 - LY) // 8 + T // 8, int(x0 - LX) // 8:int(x0 - LX) // 8 + T // 8]; A["cang"] = ck
         A["gmat"] = np.array([m for m in tris], np.uint8); A["gnv"] = np.array([len(v) for v, _ in tris.values()], np.uint32); A["gni"] = np.array([i.size for _, i in tris.values()], np.uint32)
         A["gv"] = np.concatenate([v.reshape(-1) for v, _ in tris.values()]) if tris else np.zeros(0, np.uint16)
@@ -289,20 +311,24 @@ if __name__ == "__main__":
         # buildings: b* per building, p* per prism, rings as tile-local 2 cm units
         bs = t["b"]; zc = lambda z: int(np.clip(round((z + 20) * 100), 0, 65535))
         A["bstyle"] = np.array([b["style"] for b in bs], np.uint8); A["brgb"] = np.array([b["rgb"] + b["roof"] for b in bs], np.uint8).reshape(-1); A["bflag"] = np.array([b["flags"] for b in bs], np.uint8)
+        if any(b["trim"] for b in bs): A["btrim"] = np.array([b["trim"] for b in bs], np.uint8)
         A["bz"] = np.array([[zc(b["front"]), zc(b["base"]), round(b["floorh"] * 100), b["seed"]] for b in bs], np.uint16).reshape(-1)
-        pb, pz, pr, rn, xy, gb = [], [], [], [], [], []
+        pb, pz, pr, rn, xy, gb, hl = [], [], [], [], [], [], []
         for n, b in enumerate(bs):
+            if not (b["gable"] or b.get("wings") or b.get("hall") or b.get("mesh")): b["prisms"] = upright(b["front"], b["prisms"])
             for o, inn, z0, z1 in b["prisms"]:
                 pb.append(n); pz += [zc(z0), zc(z1)]; pr.append(1 + len(inn))
                 for r in [o] + inn: rn.append(len(r)); xy.append(loc(r).reshape(-1))
             if b["gable"] and b["prisms"]: gb += [len(pb) - 1, b["gable"][0], b["gable"][1]]
-        A.update(pb=np.array(pb, np.uint16), pz=np.array(pz, np.uint16), pr=np.array(pr, np.uint8), rn=np.array(rn, np.uint16), xy=np.concatenate(xy) if xy else np.zeros(0, np.int16), gable=np.array(gb, np.float32))
+            for part, w in b.get("wings", ()): hl += [len(pb) - len(b["prisms"]) + part, *w[:2], len(w[2]), *(v for q in w[2] for v in q)]
+            if b.get("hall"): hl += [len(pb) - 1, *b["hall"][:2], len(b["hall"][2]), *(v for q in b["hall"][2] for v in q)]
+        A.update(pb=np.array(pb, np.uint16), pz=np.array(pz, np.uint16), pr=np.array(pr, np.uint8), rn=np.array(rn, np.uint16), xy=np.concatenate(xy) if xy else np.zeros(0, np.int16), gable=np.array(gb, np.float32), hall=np.array(hl, np.float32))
         ms = [(n, b) for n, b in enumerate(bs) if b.get("mesh")]
         A["mb"] = np.array([[n, len(b["mesh"]["v"]), b["mesh"]["i"].size, len(b["mesh"]["ring"]), round((b["low"] + 20) * 100)] for n, b in ms], np.uint32).reshape(-1)
         A["mv"] = np.concatenate([(b["mesh"]["v"] - [x0, y0, 0]).astype(np.float32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.float32)
         A["mi"] = np.concatenate([b["mesh"]["i"].astype(np.uint32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.uint32)
         A["mr"] = np.concatenate([(b["mesh"]["ring"] - [x0, y0, 0]).astype(np.float32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.float32)
-        tr = rows(P["trees"], k); A["txy"] = loc(tr[:, :2]).reshape(-1); A["th"] = np.round(tr[:, 2] * 10).astype(np.uint16); A["tr"] = np.round(tr[:, 4] * 20).astype(np.uint8); kinds = tr[:, 3].astype(int); A["tk"] = (kinds & 255).astype(np.uint8); A["ts"] = (kinds >> 8).astype(np.uint8)
+        tr = natural(rows(P["trees"], k)); A["txy"] = loc(tr[:, :2]).reshape(-1); A["th"] = np.round(tr[:, 2] * 10).astype(np.uint16); A["tr"] = np.round(tr[:, 4] * 20).astype(np.uint8); kinds = tr[:, 3].astype(int); A["tk"] = (kinds & 255).astype(np.uint8); A["ts"] = (kinds >> 8).astype(np.uint8)
         pp = rows(ptile, k); A["oxy"] = loc(pp[:, :2]).reshape(-1); A["ok"] = pp[:, 2].astype(np.uint8); A["oa"] = np.round((pp[:, 3] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16)
         cc = rows(P["cars"], k); A["cxy"] = loc(cc[:, :2]).reshape(-1); A["ca"] = np.round((cc[:, 2] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16); A["cs"] = (cc[:, 3].astype(np.int64) % 65536).astype(np.uint16)
         f_ = np.asarray(fore[int(y0 - LY):int(y0 - LY) + T + 1, int(x0 - LX):int(x0 - LX) + T + 1]); A["fore"] = np.diff(f_.astype(np.int32), axis=1, prepend=0).astype(np.int16) if f_.any() else np.zeros(0, np.int16)

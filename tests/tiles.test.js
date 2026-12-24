@@ -7,19 +7,19 @@ import { registerHooks } from 'node:module';
 const asked = [];
 registerHooks({
   resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'fake:worker', shortCircuit: true } : s.endsWith('materials.js') ? { url: 'fake:materials', shortCircuit: true } : next(s, c),
-  load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
+  load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, railingMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
 });
 globalThis.asked = asked; globalThis.location = { href: 'http://localhost/' };
 const { City } = await import('../src/world/city.js'), { tuck } = await import('../src/city/tuck.js'), { blockOf, tipsOf } = await import('../src/city/box.js');
 
-const card = { createBuffer: () => ({}), getParameter() {}, bindVertexArray() {}, bindBuffer() {}, bufferData() {}, bufferSubData() {} }, trees = { tileMesh: (l) => ({ geometry: { dispose() {} }, n: l.length / 6 }) };      // a graphics card that takes everything
+const card = { createBuffer: () => ({}), getParameter() {}, bindVertexArray() {}, bindBuffer() {}, bufferData() {}, bufferSubData() {}, deleteBuffer() {} }, trees = { tileMesh: (l) => ({ geometry: { dispose() {} }, n: l.length / 6 }) };      // a graphics card that takes everything
 const mesh = (o = {}) => ({ pos: new Float32Array(9), nor: new Int8Array(12), mat: new Uint8Array(12), fac: new Uint16Array(12), sty: new Uint8Array(12), col: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]), ...o });
 const none = () => new Float32Array(0);
 function answer({ id, near, body, full, walls }) {
   const [i, j] = id.split('_').map(Number), idx = new Uint32Array(6), d = { id, x: i * 400, y: j * 400, bytes: 1 };
   if (near) Object.assign(d, { ground: tuck(mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) })), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
   if (body) Object.assign(d, { light: tuck(mesh()), blocks: { at: new Float32Array(4), dim: new Float32Array(4), sty: new Uint8Array(4), tint: new Uint8Array(4), lid: new Uint8Array(4) }, balc: none(), trees: none(), objs: none(), cars: none(), signs: [], walls: none(), roofs: none(), rails: none(), pier: null });
-  if (full || walls) d.build = tuck(mesh());
+  if (full || walls) d.build = [tuck(mesh())];
   return d;
 }
 function world() {
@@ -41,6 +41,8 @@ test('exact ground follows the rider and is given back behind', () => {
 });
 
 test('a small step back and forth fetches nothing again', () => { const { log, settle } = world(); settle(2000); log.length = 0; for (let k = 0; k < 6; k++) settle(2000 + 150 * (k % 2)); assert.ok(log.length <= 1); });
+
+test('from a plane exact ground, and with it the lines on the road, comes from further away than on the street', () => { const low = world(), high = world(); low.settle(1240); high.settle(1240, 200); assert.deepEqual(low.exact(), [1, 2, 3, 4]); assert.deepEqual(high.exact(), [0, 1, 2, 3, 4, 5]); });
 
 test('from high up no exact ground is needed', () => { const { settle, exact } = world(); settle(2000, 1600); assert.deepEqual(exact(), []); });
 
@@ -92,6 +94,6 @@ test('the walls that begin high up are sorted in only while somebody flies like 
 });
 
 test('a thread that dies gives its tile back, and another one takes its place', () => {
-  const c = Object.create(City.prototype), t = { id: '1_1', state: 1 }, w = { free: false, job: t, terminate() { this.ended = true; } }; let hired = 0; Object.assign(c, { workers: [w], tiles: new Map(), busy: 1, failed: 0, lost: 6, hire: () => hired++ });
+  const c = Object.create(City.prototype), t = { id: '1_1', state: 1 }, w = { has: 1, jobs: [t], terminate() { this.ended = true; } }; let hired = 0; Object.assign(c, { workers: [w], tiles: new Map(), busy: 1, failed: 0, lost: 6, hire: () => hired++ });
   let stale = 0; globalThis.loading = { stale: () => stale++, open() {} }; c.lose(w, 'gone'); delete globalThis.loading; assert.equal(w.ended, true); assert.equal(t.state, 0); assert.equal(c.busy, 0); assert.equal(stale, 1, 'the seventh time the page starts afresh'); c.lose(w, 'again'); assert.equal(stale, 1); assert.equal(t.tries, undefined, 'it never spoke, so the tile is not to blame');
 });

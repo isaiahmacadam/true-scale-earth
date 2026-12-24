@@ -2,10 +2,10 @@
 // The square in front of the Queen Elizabeth Theatre: concrete slabs between dark bands, a round fountain, steps, a glass-roofed
 // walk along Hamilton Street, a low restaurant with a bridge to the theatre. Its name since 2018 is šxʷƛ̓exən Xwtl'a7shn.
 // Measured in the 2016 federal laser scan: levels (25.8 to 25.9 m), steps, plant beds, fountain (rim 4.25 m from its middle, top 30.4 m),
-// the seven lamps, the walk (29.15 m) and the restaurant (30 m). From photos of 2009 to 2022 (Flickr 14240351153, 5469725041, 5677825218,
-// 14249905345, 37103846900): the bands, the cage of hoops, the frames of the walk, five glass bays and a brick end.
-// The artist of the fountain wasn't found, so the hoops and leaves are our own simple version. Estimated: distance of the bands, the
-// restaurant towards Cambie Street, plants. 3D made with: Claude Opus 5.6
+// the seven lamps, the walk (29.15 m) and the restaurant (30 m). Photos on Wikimedia Commons, looked at 2026-12-24:
+// "8921 q e theater vancouver fountain.JPG", SamGusway, 2012 (fountain), and "Queen Elizabeth Theatre 2024.JPG", Canmenwalker (dark bands, walk,
+// restaurant). The artist of the fountain wasn't found, so hoops and pod are our own simple version. Guessed: the low apron round the fountain, distance of the bands, frames of
+// the walk, the brick end, the restaurant towards Cambie Street, plants. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { room } from '../../../src/world/lobby.js';
 import { rnd, walls } from '../../../src/world/front.js';
@@ -38,14 +38,17 @@ function levels(s) {
 }
 
 function fountain(s) {
-  const [x, y] = pt(83, 44), z = pave(83), ring = (r, h, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, h]; }), T = z + .44, outer = ring(4.25, T), inner = ring(3.55, T);
-  for (let i = 0; i < 40; i++) { const j = (i + 1) % 40, a = outer[i], b = outer[j], c = inner[j], d = inner[i], low = (q, h) => [q[0], q[1], h]; s.panel(low(a, z - .2), low(b, z - .2), b, a, stone).panel(a, b, c, d, stone).panel(low(c, z), low(d, z), d, c, stone); } s.face(ring(3.56, z + .26), water); s.solid(ring(4.25, 0).map((q) => q.slice(0, 2)), T);
+  const [x, y] = pt(83, 44), z = pave(83), ring = (r, h, n = 40) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return [x + Math.cos(a) * r, y + Math.sin(a) * r, h]; }), T = z + .44, foot = ring(3.5, z - .05), outer = ring(4.25, T), inner = ring(3.55, T);
+  for (let i = 0; i < 40; i++) { const j = (i + 1) % 40, a = outer[i], b = outer[j], c = inner[j], d = inner[i], low = (q, h) => [q[0], q[1], h], e = low(a, T - .12), f = low(b, T - .12); s.panel(foot[i], foot[j], f, e, stone).panel(e, f, b, a, stone).panel(a, b, c, d, stone).panel(low(c, z), low(d, z), d, c, stone); } s.face(ring(3.56, z + .26), water);
+  // a low stone apron round it, 5 cm high: the map has a pond of its own here, a little wider than the basin
+  const [hem, top, under] = [ring(5.65, z - .02), ring(5.5, z + .05), ring(3.4, z + .05)]; for (let i = 0; i < 40; i++) { const j = (i + 1) % 40; s.panel(hem[i], hem[j], top[j], top[i], stone).panel(top[i], top[j], under[j], under[i], stone); }
+  s.solid(ring(4.25, 0).map((q) => q.slice(0, 2)), T);
   // the cage of hoops round a stem, with leaves that open round a ball
-  const m = 28.55, R = 1.72, K = 1.86, P3 = (a, r, h) => [x + Math.cos(a) * r, h, -(y + Math.sin(a) * r)]; s.kit.cyl(.17, .13, 2.2, 14, bronze, x, z + 1.1, -y).cyl(.05, .02, 1.9, 8, bronze, x, 29.9, -y).ball(.36, bronze, x, m + .05, -y, 14); for (const h of [m - K, m + K]) s.kit.cyl(.16, .16, .09, 14, bronze, x, h, -y);
-  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; s.kit.tube(Array.from({ length: 9 }, (_, k) => { const t = -Math.PI / 2 + k / 8 * Math.PI; return P3(a, Math.cos(t) * R + .06, m + Math.sin(t) * K); }), .032, bronze, 16, 5); }
+  const m = 28.55, R = 1.72, K = 1.86, P3 = (a, r, h) => [x + Math.cos(a) * r, h, -(y + Math.sin(a) * r)]; s.kit.cyl(.17, .13, 2.2, 14, bronze, x, z + 1.1, -y).cyl(.075, .075, 2.9, 10, bronze, x, 30.15, -y).ball(.36, bronze, x, m + .05, -y, 14); for (const h of [m - K, m + K]) s.kit.cyl(.16, .16, .09, 14, bronze, x, h, -y);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2; s.kit.tube(Array.from({ length: 9 }, (_, k) => { const t = -Math.PI / 2 + k / 8 * Math.PI; return P3(a, Math.cos(t) * R * (1 + .16 * Math.sin(t)) + .06, m + Math.sin(t) * K); }), .032, bronze, 16, 5); }
   for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2, leaf = (t) => { const c = Math.sin(t * Math.PI), h = m - .85 + t * 1.75, r = .28 + c * .5, w = c * .62; return [-1, -.5, 0, .5, 1].map((e) => P3(a + e * w, r - e * e * .06, h)); }; for (let k = 0; k < 10; k++) { const p = leaf(k / 10), q = leaf((k + 1) / 10); for (let e = 0; e < 4; e++) { s.raw([...p[e], ...p[e + 1], ...q[e + 1], ...p[e], ...q[e + 1], ...q[e]], bronze); const d = (o) => { const l = 1 - .05 / Math.max(.2, Math.hypot(o[0] - x, o[2] + y)); return [x + (o[0] - x) * l, o[1], -y + (o[2] + y) * l]; }; s.raw([...d(p[e]), ...d(q[e + 1]), ...d(p[e + 1]), ...d(p[e]), ...d(q[e]), ...d(q[e + 1])], bronze); } } }
-  // water that falls from the cage in thin veils
-  for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + .13, at = (t, e) => { const r = .45 + t * 1.5, h = m - .5 - 1.75 * t * t; return P3(a + e * (.05 + .1 * t), r, h); }; for (let k = 0; k < 5; k++) { const [t, u] = [k / 5, (k + 1) / 5]; s.raw([...at(t, -1), ...at(u, -1), ...at(u, 1), ...at(t, -1), ...at(u, 1), ...at(t, 1)], falling, s.thin); } }
+  // two thick gushes that pour out of the pod on either side, each of seven strands
+  for (let i = 0; i < 14; i++) { const a = (i < 7 ? .5 : .5 + Math.PI) + (i % 7 - 3) * .14, far = 1.75 - Math.abs(i % 7 - 3) * .12, at = (t, e) => P3(a + e * (.05 + .06 * t), .42 + t * far, m - .1 + .35 * t - 2.35 * t * t); for (let k = 0; k < 6; k++) { const [t, u] = [k / 6, (k + 1) / 6]; s.raw([...at(t, -1), ...at(u, -1), ...at(u, 1), ...at(t, -1), ...at(u, 1), ...at(t, 1)], falling, s.thin); } }
   for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; s.lamp(x + Math.cos(a) * 3, y + Math.sin(a) * 3, z + .3, .5, { reach: 5, power: .5, glow: false }); }
 }
 

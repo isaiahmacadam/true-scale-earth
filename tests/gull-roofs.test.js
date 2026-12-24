@@ -11,7 +11,7 @@ import { Skins } from '../src/world/skin.js';
 const { cos, sin, abs, min, max, PI } = Math, SWOOP = { go: 0, fast: true }, SLOW = { go: -1 };
 const dice = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const gull = ({ T, city, sky }, x, y, a, z, skins) => { const r = new Rider(city, T); r.sky = sky; r.spec = { bird: true }; r.skins = skins; perch(r, x, y, a, z); r.kin = true; Object.assign(r.fl, { up: true, since: 3, wet: null }); r.v = 9; return r; };
-const place = async (x, y, reach = 60) => { const w = await around({ x, y }, [], reach); w.city.near = () => [...w.city.tiles.values()]; w.city.version = 1; w.city.high = true; return w; };
+const place = async (x, y, reach = 60, models = []) => { const w = await around({ x, y }, models, reach); w.city.near = () => [...w.city.tiles.values()]; w.city.version = 1; w.city.high = true; return w; };
 
 // the houses around a point, each once: its middle, the height of its roof there, and the ground
 function houses({ city, T, sky }, x, y, rnd, n) {
@@ -53,8 +53,8 @@ test('nor through the roof or the walls of a landmark', async () => {
 });
 
 test('a house that stands in the harbour has a roof for it, not water', async () => {
-  const w = await place(-854.5, 1094.7), { city } = w, h = city.roof(-854.76, 1092.66, 1e3); let n = 0;
-  for (const back of [4, 6, 8, 10]) { const r = gull(w, -854.76 - cos(1.44) * back, 1092.66 - sin(1.44) * back, 1.44, h + 5); for (let i = 0; i < 400 && r.fl.up; i++) soar(r, 1 / 30, { turn: 0, glance: [0, 0], ...SLOW }); assert.ok(!r.fl.up && abs(r.z - h) < .1 && r.fl.wet === null, `it stands at ${r.z.toFixed(1)} m, the roof is at ${h.toFixed(1)} m`); n++; } assert.equal(n, 4);
+  const w = await place(-413, 720.8, 60, ['marina-buildings']), { city } = w, h = city.roof(-413, 720.8, 1e3); let n = 0;
+  for (const back of [4, 6, 8, 10]) { const r = gull(w, -413 - cos(1.44) * back, 720.8 - sin(1.44) * back, 1.44, h + 5); for (let i = 0; i < 400 && r.fl.up; i++) soar(r, 1 / 30, { turn: 0, glance: [0, 0], ...SLOW }); assert.ok(!r.fl.up && abs(r.z - h) < .1 && r.fl.wet === null, `it stands at ${r.z.toFixed(1)} m, the roof is at ${h.toFixed(1)} m`); n++; } assert.equal(n, 4);
 });
 
 test('the gable of a house is closed: level flight at a height between eaves and ridge ends in front of it or on the roof', async () => {

@@ -36,7 +36,7 @@ export const carried = (S, v, tip) => Math.min(1, (v / S.off) ** 2) * (.84 + ((t
 
 // ---- what is there --------------------------------------------------------------------------------------------------
 // Is there really water to float on here, for something at height z? Docks stand above it.
-export function afloat(r, x, y, z) { const w = r.sky.water(x, y); return w !== null && r.t.surface(x, y, z + 1) < w + .15 ? w : null; }
+export function afloat(r, x, y, z) { const w = r.sky.water(x, y); return w !== null && r.t.surface(x, y, z + 1) < w + .15 && !(r.city.decks?.deck(x, y, z + .6) > w) ? w : null; }
 // the ground around the city; the map of it has no sea bed, only a flat 0 a hand's breadth below the water
 const far = (sky, x, y) => (sky.water(x, y) === null ? sky.farGround(x, y) : -10);
 // the floor under a point near height z: street, field, dock, bridge or roof

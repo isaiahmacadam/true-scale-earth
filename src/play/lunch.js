@@ -9,7 +9,7 @@ const { cos, sin, hypot, min, max, abs, PI } = Math, wrap = (a) => Math.atan2(si
 const SEE = 24, CONE = .95, REACH = .55, STRIKE = .85;     // m, how far a target is marked and how far to a side, in radians; m from the bill to the food: brushing past, and in a swoop at it
 const EAT = 1.7, PEACE = 2.1, CHAIN = 45, MOST = 5;       // s to eat it, m without anybody near, s until the next one still counts double, and the highest that goes
 const FORGET = .005, NOTE = .15;                          // how fast people calm down, each second, and how much each theft puts them on their guard
-const LAMPS = new Set([8, 11, 22, 23]), ARM = [2.1, 8.63];  // object kinds that are lamps; m, how far out and how high the top of a street lamp is
+const LAMPS = new Set([8, 11, 22, 23]), ARM = [2.1, 8.63], MORE = { 4: .87, 7: .97, 34: .56, 35: .9 };  // object kinds that are lamps; m, how far out and how high the top of a street lamp is; m, bike racks, bollards and boulders, which only a tame gull sits on
 export const LAMP_POST = { 8: .08, 11: .08 };              // object kind -> m, how thick the post of a street lamp is at eye height
 const FREE = new Set(['walk', 'visit', 'gather', 'jog']);
 export const HEAD = 1.74;                                 // m, the top of a head for somebody of height 1
@@ -23,7 +23,7 @@ export class Lunch {
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   pick(l) { return l[Math.floor(this.rnd() * l.length)]; }
   // a line that fits and was not said lately
-  line(list, { month, rain } = {}) { const l = (list || []).filter((q) => (!q.months || q.months.includes(month)) && (!q.sky || (q.sky === 'rain') === rain > .4)), fresh = l.filter((q) => !this.said.includes(q.say)); if (!l.length) return ''; const q = this.pick(fresh.length ? fresh : l).say; this.said.push(q); if (this.said.length > 12) this.said.shift(); return q; }
+  line(list, { month, rain } = {}) { const l = (list || []).filter((q) => (!q.months || q.months.includes(month)) && (!q.sky || (q.sky === 'rain') === rain > .4)), fresh = l.filter((q) => !this.said.includes(q.say)); if (!l.length) return ''; const q = (fresh.find((q) => q.first) || this.pick(fresh.length ? fresh : l)).say; this.said.push(q); if (this.said.length > 12) this.said.shift(); return q; }
 
   start() { this.on = true; this.reset(); this.fresh = true; }
   stop() { this.on = false; if (this.people()) this.people().feast = 1; this.drop(); for (const e of this.rivals) this.calm(e); for (const q of this.fuss) this.settle(q); for (const p of this.people()?.list || []) this.empty(p); this.reset(); this.crumbs = []; }
@@ -70,7 +70,7 @@ export class Lunch {
     const f = this.rider.fl, food = this.place.foods[m.kind]; if (f.dive) f.dive = null; f.pecks = 0; if (m.p || m.party) f.flee = 1.1; else if (f.up) f.flee = .5;
     if (m.kind === 'fry') { this.crumbs = this.crumbs.filter((c) => c !== m); this.sound('gull-gulp'); this.gain(food.points, food.name, false); return; }
     const p = m.p; this.carry = { kind: m.kind, points: m.points, t: 0, from: p }; this.eating = 0; this.took = 0; this.sound('gull-snatch'); this.wary = min(1, this.wary + NOTE);
-    const own = this.rnd() < .7 && this.line(food.lines, this.now), say = own || this.line(this.place.lines, this.now); if (m.party) m.party.taken(m, this.rider); else { p.meal = null; p.holds = ''; this.react(p, 'shoo', 2.4); } this.tell('took', food, say); this.rival = 2.2 + this.rnd() * 2;
+    const own = (this.rnd() < .7 || food.lines?.some((q) => q.first && !this.said.includes(q.say))) && this.line(food.lines, this.now), say = own || this.line(this.place.lines, this.now); if (m.party) m.party.taken(m, this.rider); else { p.meal = null; p.holds = ''; this.react(p, 'shoo', 2.4); } this.tell('took', food, say); this.rival = 2.2 + this.rnd() * 2;
   }
   // somebody turns to the gull and waves both arms, and a moment later goes on with the day
   react(p, clip, t) { if (SEATED.test(p.still || '')) return; let q = this.fuss.find((e) => e.p === p); if (!q) this.fuss.push(q = { p, still: p.still, face: p.face }); q.t = t; q.clip = p.still = clip; p.face = Math.atan2(this.rider.y - p.y, this.rider.x - p.x); this.people().clipTo(p, clip); }
@@ -111,7 +111,7 @@ export class Lunch {
   // what to come down on around here: railings, lamps, stones and logs, and heads
   perches(r, reach = 11) {
     const l = this.heads(r); for (const t of r.city.near(r.x, r.y, reach)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) {
-      const k = o[i + 4], arm = k === 8 || k === 11, h = arm ? ARM[1] : PERCH[k]; if (!h || abs(o[i] - r.x) > reach || abs(o[i + 1] - r.y) > reach) continue; let x = o[i], y = o[i + 1]; if (arm) { x += cos(o[i + 3]) * ARM[0]; y += sin(o[i + 3]) * ARM[0]; } const wide = LOW[k]?.[1] || 0; if (wide > .5) { const c = -sin(o[i + 3]), s = cos(o[i + 3]), q = max(.15 - wide, min(wide - .15, (r.x - x) * c + (r.y - y) * s)); x += c * q; y += s * q; } l.push({ x, y, z: o[i + 2] + h, lamp: LAMPS.has(k) });
+      const k = o[i + 4], arm = k === 8 || k === 11, h = arm ? ARM[1] : PERCH[k] ?? MORE[k]; if (!h || abs(o[i] - r.x) > reach || abs(o[i + 1] - r.y) > reach) continue; let x = o[i], y = o[i + 1]; if (arm) { x += cos(o[i + 3]) * ARM[0]; y += sin(o[i + 3]) * ARM[0]; } const wide = LOW[k]?.[1] || 0; if (wide > .5) { const c = -sin(o[i + 3]), s = cos(o[i + 3]), q = max(.15 - wide, min(wide - .15, (r.x - x) * c + (r.y - y) * s)); x += c * q; y += s * q; } l.push({ x, y, z: o[i + 2] + h, lamp: LAMPS.has(k) });
     } return l;
   }
   heads(r) { const l = []; for (const p of this.people()?.list || []) { if (p.d > 14) break; if (!this.grown(p) || SEATED.test(p.still || '') || p.holds === 'umbrella' || p.hatted || p.guard > 0) continue; const o = { p, at: () => p.gone || p.hatted > 1.7 ? null : { x: o.x, y: o.y, z: o.z }, get x() { return p.x + p.ox + cos(p.a) * CROWN * p.height; }, get y() { return p.y + p.oy + sin(p.a) * CROWN * p.height; }, get z() { return p.z + HEAD * p.height; } }; l.push(o); } return l; }

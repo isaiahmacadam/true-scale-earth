@@ -2,9 +2,10 @@
 // Burrard Bridge (1932): the two concrete gateways over the road on their piers in the water, and the four piers beside them.
 // The steel is in burrard-steel.js, the edges with railings and lamps in burrard-railing.js. The road itself is the map's.
 // Measured in the 2016 federal laser scan: place, direction, outline and height of the towers, roof of the galleries, piers.
-// From photos of 2012 to 2025: arches, windows, tiles, brackets, prows, lanterns, colours, the openings through the piers.
-// The city crest and the two figures on the prows are plain stand-ins of our own. Estimated: how thick the piers are near the
-// ground, the strength of the light on the towers. 3D made with: Claude Opus 5.6
+// Arches, windows, tiles, brackets, prows, lanterns, colours, light: photos on Wikimedia Commons, looked at 2026-12-24: "Burrard Bridge
+// 04.JPG", Xicotencatl, 2016, "Burrard ne approach.jpg", 2008, "Burrard Bridge, Vancouver (2012) - 1.JPG", Another Believer,
+// "Burrard Street Bridge in Night.JPG", Jayaddev; all of them in docs/OLD-BUILDINGS.md. The city crest and the two figures on the
+// prows are plain stand-ins of our own. Guessed: how thick the piers are near the ground, how strong the light on the towers is. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame } from '../../../src/world/front.js';
 import { later } from '../../../src/world/later.js';

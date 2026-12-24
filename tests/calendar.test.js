@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { clock, clockForm, dateOf, dayOfYear, daylight, instant, local, moon, sun } from '../src/life/calendar.js';
+import { clock, clockForm, dateOf, dayOfYear, daylight, firstDay, instant, local, moon, stillLight, sun } from '../src/life/calendar.js';
 
 const V = { lat: 49.28, lon: -123.12, tz: 'America/Vancouver' }, D = 180 / Math.PI, near = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a}, expected ${b}`);
 test('sunrise and sunset match the almanac within three minutes', () => {
@@ -25,4 +25,12 @@ test('times read the way people in the city write them', () => {
 test('only clock() writes a time', () => {
   const all = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? all(`${d}/${e.name}`) : /\.js$/.test(e.name) ? [`${d}/${e.name}`] : []), src = new URL('../src', import.meta.url).pathname;
   assert.deepEqual(all(src).filter((f) => !f.endsWith('life/calendar.js') && /\}:\$\{[^}]*padStart|toLocaleTimeString|hour12/.test(readFileSync(f, 'utf8'))), [], 'use clock() of src/life/calendar.js');
+});
+test('a first visit begins in summer whatever the date is, and a date that was picked is kept', () => {
+  for (const c of readdirSync(new URL('../cities/', import.meta.url))) { let f; try { f = JSON.parse(readFileSync(new URL(`../cities/${c}/city.json`, import.meta.url), 'utf8')); } catch { continue; } const { month } = dateOf(2025, firstDay(undefined, 358, f.seasons, f.where.lat)); assert.ok((f.where.lat < 0 ? [12, 1, 2] : [6, 7, 8]).includes(month), `${c} begins in month ${month}`); }
+  const s = { Summer: 196 }; assert.equal(firstDay(undefined, 358, s, 49), 196); assert.equal(firstDay(15, 358, s, 49), 15); assert.equal(firstDay('today', 358, s, 49), 358); assert.equal(firstDay('today', 2, s, 49), 2, 'today is the date of each visit'); assert.equal(firstDay('nonsense', 358, s, 49), 196); assert.equal(firstDay(undefined, 358, {}, -34), 15);
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'); assert.match(main, /day_ = firstDay\(chosen\.when, today, man\.seasons/); assert.match(main, /const \{ tilt, day, race, \.\.\.keep \} = state/, 'what was picked stays in the store, the day itself does not'); assert.match(main, /back\?\.day\) state\.day = back\.day/, 'a ride goes on in its own season');
+});
+test('daylight stays daylight in another season, and night stays night', () => {
+  const at = (d) => daylight(2025, d, V), summer = at(196), winter = at(15); near(stillLight(16.2, summer, winter), winter.set - 1.6, 1e-9, 'afternoon'); near(stillLight(summer.set - .5, summer, winter), winter.set - .5, 1e-9, 'evening sun'); for (const h of [3, 12, 22.5]) assert.equal(stillLight(h, summer, winter), h); assert.equal(stillLight(14, winter, summer), 14); assert.equal(stillLight(14, { rise: null, set: null }, winter), 14);
 });

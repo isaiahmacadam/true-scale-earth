@@ -3,6 +3,7 @@
 import hashlib, random
 from houses import age
 STYLES = dict(condo=0, glassoffice=1, slab=2, brick=3, stucco=4, house=5, ribbon=6, shed=7, stone=8)
+TRIM = [None, "white", "cream", "pale blue", "blue", "pink", "green", "brown", "ochre", "dark"]      # a second colour for concrete towers, in the order of TRIM in src/city/styles.js
 PALETTE = {
     "condo": ["#c8cbc8", "#d8d7d0", "#b9bfc0", "#cfcabd", "#aeb6b9", "#e2e0da"],
     "glassoffice": ["#7f98a3", "#6f8a90", "#8fa5a8", "#5d7079", "#9aa9ad", "#a7a89c"],
@@ -17,6 +18,8 @@ PALETTE = {
 # Houses by age, see houses.py: painted wood until 1945, mostly dark and mid tones with pale trim; pale stucco until 1989; greys, white and a few dark ones since
 HOMES = {1: ["#5f7785", "#7c8c74", "#c4b48e", "#7a4a40", "#d5d0c2", "#5c6a5c", "#a3b0b4", "#83705c", "#47545e", "#b9b5a4", "#8a8d86", "#d9cfb0", "#6b7f86", "#94826a", "#4f5d52", "#c9c3b5"],
          2: ["#dcd6c6", "#e3dfd4", "#d2c7ae", "#cfd0c6", "#d9c7b4", "#c4cbc0", "#e6e3da", "#cdc0a4", "#bfc6c4"], 3: ["#c9cac6", "#e2e1dc", "#a9acab", "#7e8586", "#b8b2a4", "#5b6468", "#d6d2c6", "#8f9a9c", "#4c5256", "#9a917f"]}
+# The paint of window frames, corner boards and gables on old houses, must match src/city/styles.js. The first seven are for frames, a gable takes any
+PAINTS = [None, "#e8d9bd", "#d6c49c", "#39493f", "#616669", "#738478", "#a98848", "#6b2f2b", "#5b4436", "#432722", "#8c7355", "#844c35"]
 # A field house or a kiosk: brown and green stains, grey blocks, never a bright front
 PARK = ["#75685a", "#867a69", "#66715f", "#8f9089", "#a59d8c", "#5d6a62", "#9b968a"]
 # A guess must never be the most striking thing in the street. Outside the old brick districts it gets one of these: pale, grey, plain.
@@ -42,5 +45,5 @@ def pick(b, x, y):
     elif b.get("homes") and h < 9 and a < 160: s = "house" if a >= 15 else "shed"            # nobody lives on less than 15 m²: a garden shed or a small garage
     elif home and 1968 <= (b.get("year") or 0) < 1996: s = r.choices(["stucco", "slab"], [9, 1])[0]            # low homes of those years: pale stucco nearly everywhere, seldom bare concrete
     else: s = r.choices(["stucco", "slab", "ribbon"], [3, 4, 0 if home or h < 8 else 3])[0]
-    if s == "house" and age(b.get("year")): return s, r.choice(HOMES[age(b["year"])])
+    if s == "house" and age(b.get("year")): return s, r.choice(b["paints"] if b.get("paints") and r.random() < .65 else HOMES[age(b["year"])])
     return s, r.choice((PALETTE if old else QUIET)[s])

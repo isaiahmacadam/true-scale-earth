@@ -12,7 +12,7 @@ function material() {
   if (MAT) return MAT; const m = waterMaterial('lake'), put = (key, a, b) => { if (!(typeof a === 'string' ? m[key].includes(a) : a.test(m[key]))) throw new Error(`pool.js: water.js has changed, ${a} is gone`); m[key] = m[key].replace(a, b); };      // the build takes spaces out of shaders
   put('vertexShader', 'varying vec3 vW;', 'varying vec3 vW; varying vec4 vPool; attribute vec4 pool;'); put('vertexShader', 'void main(){', 'void main(){ vPool = pool;');
   put('fragmentShader', 'varying vec3 vW;', 'varying vec3 vW; varying vec4 vPool; uniform vec3 uLanes;');
-  put('fragmentShader', /vec3 c ?= ?mix\(deep, ?sky, ?f\);/, `{ // what lies below: the eye's ray runs flatter outside than in the water
+  put('fragmentShader', /float calm_ ?= ?/, `{ // what lies below: the eye's ray runs flatter outside than in the water
     float down = max(vPool.x, .05), way = down * (1. + 1. / sqrt(1. - .56 * (1. - v.y * v.y))), near = 1. - smoothstep(18., 70., dist); vec2 h = vec2(v.x, v.z) * .75 / sqrt(1. - .56 * (1. - v.y * v.y)), off = h * down + g * down * .45, b = p + off;
     // the same step in the pool's own directions, from how they change across the picture
     vec2 ex = dFdx(p), ey = dFdy(p); float det = ex.x * ey.y - ex.y * ey.x; vec2 st = abs(det) > 1e-12 ? vec2(off.x * ey.y - off.y * ey.x, ex.x * off.y - ex.y * off.x) / det : vec2(0.); vec2 q = vPool.yz + dFdx(vPool.yz) * st.x + dFdy(vPool.yz) * st.y;
@@ -23,7 +23,7 @@ function material() {
     bed *= 1. + near * max(net, 0.) * net * .95 * cs * max(uSun.y, 0.) * (1. - uCover) * smoothstep(.02, .3, down); bed *= mix(.72, 1., smoothstep(0., .5, vPool.w));
     deep = mix(vec3(.035, .30, .36) * sun, bed * sun, exp(-way * vec3(.42, .085, .060))) * (1. - uNight * .75) + uNight * vec3(.0021, .0026, .0034);
     if (uNight > .05) { vec3 shine_; deep += bed * lampLight(vW, vec3(0., 1., 0.), v, 1., shine_) * exp(-way * vec3(.42, .085, .060)) * .4; } }      // lamps beside the pool reach its floor
-        vec3 c = mix(deep, sky, f);`);
+        float calm_ = `);
   m.uniforms = Object.assign(Object.create(Object.getPrototypeOf(m.uniforms)), m.uniforms, { uLanes: { value: new THREE.Vector3() } }); return MAT = m;
 }
 

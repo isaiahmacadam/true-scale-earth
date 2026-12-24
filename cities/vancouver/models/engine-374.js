@@ -1,10 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Engine 374: the black steam locomotive that pulled the first passenger train across Canada into Vancouver on 23 May 1887
-// (wcra.org/engine-374, read 2026-12-23). It stands indoors at the roundhouse in Yaletown.
-// From photos, only looked at (Flickr 48244448276, 54640628360, 8918034921, 5899491563): funnel chimney, square headlamp, bell, two domes, wide
-// cowcatcher, four small and four big wheels with white rims, cab, tender with the number in gold.
-// Source: the photos and the page named here.
-// Estimated: all sizes, from the wheels in the photos (big ones taken as 1.6 m) and the length of the pavilion. 3D made with: Claude Opus 5.6
+// (source: wcra.org/engine-374, read 2026-12-23). It stands indoors at the roundhouse in Yaletown.
+// Photos on Wikimedia Commons, looked at 2026-12-24: "CPR Steam engine No 374 2011.jpg", Nils Öberg, and "Canadian steam.jpg": funnel chimney,
+// square headlamp, bell, two domes, wide cowcatcher, four small and four big wheels with white rims, cab.
+// Guessed: the tender and its number in gold, all sizes, from the wheels in the photos (big ones taken as 1.6 m) and the length of the pavilion. 3D made with: Claude Opus 5.6
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 
 const black = { c: '#17181a', r: .32, m: .35 }, soot = { c: '#232426', r: .6, m: .2 }, iron = { c: '#3a3c3f', r: .4, m: .6 }, rim = { c: '#dedcd2', r: .6 }, gold = { c: '#c9a03a', r: .4, m: .5, glow: .05 }, brass = { c: '#b88a3a', r: .25, m: .8 }, red = { c: '#7d2320', r: .7 }, lens = { c: '#e9dca6', r: .15, glow: .5 }, dark = { c: '#0f1215', r: .1, m: .4 }, coal = { c: '#1a1a1b', r: .95 };

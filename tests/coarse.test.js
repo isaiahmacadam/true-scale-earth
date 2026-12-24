@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { coarse, flatter } from '../src/city/coarse.js';
+import { parse } from '../src/city/format.js'; import { coarse, flatter, single } from '../src/city/coarse.js';
 import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
 const flat = ({ pos: P, idx }) => { let s = 0; for (let q = 0; q < idx.length; q += 3) { const [a, b, c] = [idx[q] * 3, idx[q + 1] * 3, idx[q + 2] * 3]; s += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[b + 2] - P[a + 2]) * (P[c] - P[a])) / 2; } return s; };
@@ -11,7 +11,7 @@ test('the light ground for far away covers the land once: no kerb spreads over a
   let shown = 0, all = 0, most = 0, corners = 0;
   for (const [x, y] of [[-1460, 2950], [-1500, 2500], [-300, -900], [300, 300], [900, -300]]) {      // steep woods with a road through them, the causeway, bridges, downtown
     const [i, j] = [x - man.grid[0], y - man.grid[1]].map((v) => Math.floor(v / man.tile)); await globalThis.onmessage({ data: { id: `${i}_${j}`, near: true, body: true, url: new URL(`tiles/${i}_${j}.bin`, base).href } }); assert.ok(!got.error, got.error);
-    const full = flat({ ...got.ground, idx: got.ground.mid }), light = flat(got.light); shown += light; all += full; most = Math.max(most, light / full); corners += got.light.pos.length / 3 / (got.ground.pos.length / 3); assert.ok(!got.light.mat.some((m, k) => k % 4 === 0 && m === 12), 'a kerb is drawn');
+    const full = flat({ ...got.ground, idx: single(got.ground.mid, got.ground.pos.length / 3) }), light = flat(got.light); shown += light; all += full; most = Math.max(most, light / full); corners += got.light.pos.length / 3 / (got.ground.pos.length / 3); assert.ok(!got.light.mat.some((m, k) => k % 4 === 0 && m === 12), 'a kerb is drawn');
   }
   globalThis.postMessage = send; globalThis.fetch = get; assert.ok(most < 1.03, `drawn ${most.toFixed(2)} times over`); assert.ok(shown > all * .97, `only ${(shown / all).toFixed(2)} of the land`); assert.ok(corners / 5 < .5, 'not light');
 });

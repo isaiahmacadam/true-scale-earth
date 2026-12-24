@@ -3,6 +3,7 @@
 // Colours, windows and ground floors: photos from Wikimedia Commons where an entry says `seen`, otherwise a guess.
 // Shop names are invented. The descriptions are in the .json beside this file. 3D made with: Claude Opus 5.6
 import { rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
 import data from './carrall-street.json' with { type: 'json' };
 
 export const at = { x: 1210, y: -205, radius: 75 };

@@ -1,5 +1,5 @@
 {
-  "_help": "Playing as a gull, read by src/play/seagull.js. name: what the gull is called; people talk about it in lines.json, but never say that one can be it. spots: where the gull that you can be hangs out, on sand or grass with room around it, [east, north, the way it looks in radians], map metres; of several it is at the one nearest to you. reach: metres it strolls from there. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. pause: what the pause calls this game while you are the gull (game, title, what, go); without a title it is the name of the gull and \"World\". No food and no jokes where people.json says quiet.",
+  "_help": "Playing as a gull, read by src/play/seagull.js. name: what the gull is called; people talk about it in lines.json, but never say that one can be it. spots: where the gull that you can be hangs out, on sand or grass with room around it, [east, north, the way it looks in radians], map metres; of several it is at the one nearest to you. reach: metres it strolls from there. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. first: said the first time that food is taken. pause: what the pause calls this game while you are the gull (game, title, what, go); without a title it is the name of the gull and \"World\". No food and no jokes where people.json says quiet.",
   "name": "Davie",
   "pause": { "game": "Seagull Simulator", "what": "A true-scale simulation of other people’s lunch.", "go": "Back to the fries" },
   "spots": [{ "name": "English Bay", "at": [-1654, 112, 0.6] }],
@@ -16,6 +16,7 @@
     "fries": { "name": "Box of fries", "points": 3, "lines": [
       { "say": "They warned me about the fries." },
       { "say": "I had three left. Three!" },
+      { "say": "I had counted those." },
       { "say": "Those were the good ones from the bottom." },
       { "say": "Truffle oil was two dollars extra. Enjoy." },
       { "say": "I said no when my own kid asked for one." },
@@ -23,6 +24,7 @@
     ] },
     "icecream": { "name": "Ice cream", "points": 4, "lines": [
       { "say": "I waited forty minutes for that cone." },
+      { "say": "I will be going back to the end of the line, then." },
       { "say": "It is four degrees. We both have a problem.", "months": [11, 12, 1, 2], "why": "People here eat ice cream in winter too." },
       { "say": "That was lavender. You won't even like it." },
       { "say": "Forty minutes in line. Four seconds of cone." },
@@ -34,11 +36,13 @@
       { "say": "There was a line around the building for that.", "why": "People really do line up for donuts on Granville Island." },
       { "say": "I took the SkyTrain for that donut.", "why": "People cross the region for the right one." },
       { "say": "Sourdough. Three days to rise. Gone.", "why": "Sourdough donuts are a local thing." },
-      { "say": "I was going to say I only had half." }
+      { "say": "I was going to say I only had half." },
+      { "say": "I had plans for that donut." }
     ] },
     "hotdog": { "name": "Hot dog", "points": 5, "lines": [
       { "say": "With seaweed and everything!", "why": "Hot dogs with Japanese toppings are a Vancouver street food." },
       { "say": "It didn't even leave the onions." },
+      { "say": "That was my second one. I have learned nothing." },
       { "say": "I had just found the perfect napkin." },
       { "say": "Nine dollars, and I got the smell.", "why": "What street food costs downtown." },
       { "say": "Even my dog is shocked. And he's seen things." }
@@ -49,10 +53,11 @@
       { "say": "That was my California roll. It is from here, you know.", "why": "A Vancouver chef is one of those said to have invented the California roll." },
       { "say": "Do you want the soy sauce too? Take the soy sauce." },
       { "say": "The happy hour was for me.", "why": "Sushi at happy hour prices is a local sport." },
-      { "say": "No chopsticks. No shame." }
+      { "say": "No chopsticks. No shame." },
+      { "say": "I was told the fish here is very fresh. So is the gull." }
     ] },
     "croissant": { "name": "Croissant", "points": 9, "lines": [
-      { "say": "That was a nine dollar croissant!", "why": "Everybody has a story about what a coffee and a pastry cost here." },
+      { "say": "I paid $9 for that croissant.", "first": true, "why": "Everybody has a story about what a coffee and a pastry cost here." },
       { "say": "It was twice baked!" },
       { "say": "I put that croissant on my credit card.", "why": "What a pastry costs here." },
       { "say": "I hadn't even taken the picture yet!" },
@@ -61,6 +66,7 @@
     "nanaimo": { "name": "Nanaimo bar", "points": 12, "lines": [
       { "say": "That came all the way over on the ferry!", "why": "Nanaimo is on Vancouver Island, across the water." },
       { "say": "Grandma's recipe. She will want to know." },
+      { "say": "I was saving that for the ferry home." },
       { "say": "Three layers. It didn't even slow down.", "why": "A Nanaimo bar has three layers." },
       { "say": "I queued two sailings for that.", "why": "Waiting for the next ferry is part of every island trip." }
     ] },
@@ -70,6 +76,7 @@
       { "say": "Nobody is going to believe this." },
       { "say": "It's bigger than you are! How?" },
       { "say": "I folded it and everything." },
+      { "say": "I am not angry. I am hungry." },
       { "say": "Two for five, they said. Now it's one for five.", "why": "Cheap slices late in the evening are an old downtown tradition." }
     ] }
   },

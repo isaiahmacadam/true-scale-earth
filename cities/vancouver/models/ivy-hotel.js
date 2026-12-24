@@ -2,10 +2,11 @@
 // The ivy hotel on English Bay, 1154 Gilford Street (1912): eight storeys of dark brown brick on two storeys of pale stone, a deep cornice on
 // brackets, and a climber that has covered it from the ground to the top floor since the 1930s. Walls of the ivy: src/world/ivy.js.
 // Measured in the 2016 federal laser scan: outline, roof 34.4 m, edge of the cornice 34.7 m, parapet 35.5 m, penthouse 37.1 m, four vents.
-// From photos (Flickr 2423636109, 51812097485, 15366948140, 15935523887, 5206244482, 53310379762, 37098700353, 2008 to 2022, only looked at):
-// columns and rows of windows, balcony, big windows of the restaurant, stone arch, blue awnings, bed along the wall, where the ivy is thin.
+// Photos on Wikimedia Commons, looked at 2026-12-24: "Sylvia hotel vancouver.jpg", Usgnus, 2006, "Sylvia Hotel (2807882678).jpg", RAF-YYC, 2005, and
+// "2018-01-22 Sylvia Hote; (39950384541).jpg", Darren Kirby: columns and rows of windows, balcony, big windows of the restaurant, blue awnings, bed
+// along the wall, where the ivy is thin, the bare walls in winter.
 // Built 1912, eight storeys, ivy: the hotel's own history page and heritagesitefinder.ca, read 2026-12-23.
-// Estimated: spacing of the windows on Gilford Street to about 40 cm, sides away from the street, everything indoors, the plants. The name on the
+// Guessed: spacing of the windows on Gilford Street to about 40 cm, sides away from the street, everything indoors, the plants. The name on the
 // signs is a plain description, the shield is our own. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';

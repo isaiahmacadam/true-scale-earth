@@ -23,12 +23,12 @@ export class Around {
   cell(x, y) { const e = this.sky.e, i = Math.floor((x - e[0]) / CELL), j = Math.floor((y - e[1]) / CELL); return i < 0 || j < 0 || i >= this.sky.w || j >= this.sky.h ? -1 : j * this.sky.w + i; }
 
   // below a roof or a canopy, and not just beside a wall, where the 2 m map can't tell which side you are on
-  covered(x, y, z) { let n = 0; for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const c = this.cell(x + a, y + b); if (c >= 0 && this.sky.roof[c] > 2 && z < this.t.ground(x, y) + this.sky.roof[c] - 1) n++; } return n > 3; }
+  covered(x, y, z) { let n = 0; for (const [a, b] of [[0, 0], [2, 0], [-2, 0], [0, 2], [0, -2]]) { const c = this.cell(x + a, y + b); if (c >= 0 && this.sky.roofOf(c) > 2 && z < this.t.ground(x, y) + this.sky.roofOf(c) - 1) n++; } return n > 3; }
 
   // How much building stands between two points, 0 to 1. A bridge deck between them counts too.
   between(ear, v) {
     const dx = v.x - ear.x, dy = v.y - ear.y, d = Math.hypot(dx, dy); if (d < 6) return 0; const n = Math.min(26, Math.ceil(d / 5)), g = d / n; let wall = 0;
-    for (let i = 1; i < n; i++) { const f = i / n, x = ear.x + dx * f, y = ear.y + dy * f, c = this.cell(x, y); if (c < 0) continue; const h = this.sky.roof[c]; if (h > 2 && this.t.ground(x, y) + h > ear.z + (v.z - ear.z) * f + .5 && !this.sky.deck(x, y)) wall += g; }
+    for (let i = 1; i < n; i++) { const f = i / n, x = ear.x + dx * f, y = ear.y + dy * f, c = this.cell(x, y); if (c < 0) continue; const h = this.sky.roofOf(c); if (h > 2 && this.t.ground(x, y) + h > ear.z + (v.z - ear.z) * f + .5 && !this.sky.deck(x, y)) wall += g; }
     let out = 1 - Math.exp(-wall / 14); for (const [a, b] of [[ear, v], [v, ear]]) { const k = this.sky.deck(a.x, a.y); if (k && a.z < k[0] && b.z > k[0] + 1) out = Math.max(out, .6); } return clamp(out);
   }
 
@@ -53,14 +53,14 @@ export class Around {
         let n = 0, sx = 0, sy = 0, nearest = 33;
         for (let k = 0; k < 12; k++) for (const d of [4, 10, 19, 32]) {
           const a = (k + d % 2 / 2) / 12 * TURN, u = Math.cos(a), v = Math.sin(a), c = this.cell(x + u * d, y + v * d);
-          if (c < 0 || this.sky.built(c) <= Math.max(3, this.sky.roof[c])) continue;
+          if (c < 0 || this.sky.built(c) <= Math.max(3, this.sky.roofOf(c))) continue;
           const g = 1 / (1 + d / 9); n += g; sx += u * g; sy += v * g;
           if (d < nearest) { nearest = d; this.leafX = x + u * d; this.leafY = y + v * d; }
         }
         this.trees = clamp(n / 11); this.treeAt = n ? [sx / n, sy / n] : [0, 0]; break;
       }
       case 3: { let n = 0; for (const e of this.streets.near(x, y, 150)) n += (CLASS[e.s.cls] ?? .3) * Math.max(1, e.s.lanes || 1) ** .5 / (1 + e.d / 28); this.busy = clamp(n / 3.2); break; }
-      case 4: { let n = 0; for (let k = 0; k < 8; k++) for (const d of [12, 26]) { const c = this.cell(x + Math.cos(k * TURN / 8) * d, y + Math.sin(k * TURN / 8) * d); if (c >= 0 && this.sky.roof[c] > 9) n++; } this.closed = n / 16; const deck = this.sky.deck(x, y); this.over = !!deck && z > deck[0]; this.shelter = deck && z < deck[0] ? 1 : !deck && this.covered(x, y, z) ? .75 : 0; break; }
+      case 4: { let n = 0; for (let k = 0; k < 8; k++) for (const d of [12, 26]) { const c = this.cell(x + Math.cos(k * TURN / 8) * d, y + Math.sin(k * TURN / 8) * d); if (c >= 0 && this.sky.roofOf(c) > 9) n++; } this.closed = n / 16; const deck = this.sky.deck(x, y); this.over = !!deck && z > deck[0]; this.shelter = deck && z < deck[0] ? 1 : !deck && this.covered(x, y, z) ? .75 : 0; break; }
       case 5: { const b = this.man.boats || [], o = this.boats; o.length = 0; for (let i = 0; i < b.length && o.length < 24; i += 6) if (Math.abs(b[i] - x) < 60 && Math.abs(b[i + 1] - y) < 60) o.push(i); break; }
       case 6: {                                          // the open doors nearby: the two nearest rooms with people in them, and any shop for its bell
         const hit = []; for (const t of this.city.tiles.values()) if (t.shops?.length && Math.abs(t.at[0] + this.man.tile / 2 - x) < this.man.tile && Math.abs(t.at[1] + this.man.tile / 2 - y) < this.man.tile) for (const q of t.shops) { if (q.type > SHOP) continue; const d = Math.hypot(q.x - x, q.y - y, q.z - z); if (d < 45) hit.push([d, q]); }

@@ -1,0 +1,173 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+"""No open edge between the land and its shore. Where the land ends there is either a wall, or the strip of sand and rock below it
+(pipeline/shore.py) has to come up to it. In a corner between a beach and a mound neither was the case: the wall had ended because a beach
+began, and the beach stayed low because the mound beside it was high. One saw a trench with water in it, and below the ground.
+
+Reads and changes only what 09_pack.py wrote. 18_beaches.py calls close_all() first of all. Run by itself it lists the open edges:
+python pipeline/seams.py vancouver"""
+import json
+import numpy as np
+import camber, container
+from scipy import ndimage as ndi
+
+SAND, UNDER, KERB = 1024, 2048, .15                             # as in shore.py and src/city/tile.worker.js
+FINE = 2                                                        # squares to a metre, for the outline of the land
+DROP, WALL = .3, .8                                             # m: a lower edge is no fault, and a wall this near closes it
+STEEP, HIGH, GRANITE = .5, 2.6, 9                                           # a bank of sand or rock falls half a metre for each metre; from higher up than HIGH m nothing but a wall helps. This near to the seawall path 20_seawall.py builds the wall
+
+
+def lines(d, name):
+    v = d[name].reshape(-1, 2) / 50; o = 0
+    for n in d[name + "n"]: yield v[o:o + n]; o += n
+
+
+def land(d, T):
+    """Which half metres of a tile the land covers."""
+    from PIL import Image, ImageDraw
+    im = Image.fromarray(np.repeat(np.repeat(d["cells"].reshape(T // 8, T // 8) != 255, 8 * FINE, 0), 8 * FINE, 1).astype(np.uint8)); draw = ImageDraw.Draw(im); v0 = i0 = 0
+    for n, k in zip(d["gnv"], d["gni"]):
+        v = d["gv"][v0:v0 + n * 2].reshape(-1, 2) / 100 * FINE - .5; t = d["gi"][i0:i0 + k].reshape(-1, 3); v0 += n * 2; i0 += k
+        for q in v[t]: draw.polygon([tuple(p) for p in q], fill=1)
+    return np.asarray(im) > 0
+
+
+def walls(d, T):
+    from PIL import Image, ImageDraw
+    im = Image.new("L", (T * FINE, T * FINE)); draw = ImageDraw.Draw(im)
+    for name in ("shore", "dedge"):
+        for l in lines(d, name): draw.line([tuple(p * FINE - .5) for p in l], fill=1)
+    return np.asarray(im) > 0
+
+
+def drawn(h):
+    """The strip as the game draws it, for the middle of each half metre. nan: there is none."""
+    z = np.where(h > 0, (h & 1023) / 100 - 1, np.nan).astype(np.float32); o = np.empty(((h.shape[0] - 1) * FINE, (h.shape[1] - 1) * FINE), np.float32)
+    for j in range(FINE):
+        for i in range(FINE): u, v = (i + .5) / FINE, (j + .5) / FINE; o[j::FINE, i::FINE] = (z[:-1, :-1] * (1 - u) + z[:-1, 1:] * u) * (1 - v) + (z[1:, :-1] * (1 - u) + z[1:, 1:] * u) * v
+    return o
+
+
+def edges(L, W, h, g):
+    """Every half metre along the edge of the land that no wall closes, and how far it drops there. All for one window."""
+    e = L & ~ndi.binary_erosion(L, border_value=1) & (ndi.distance_transform_edt(~W) / FINE > WALL); s = drawn(h); low = ndi.minimum_filter(np.where(L, 99, np.nan_to_num(s, nan=-1)), 3)
+    return e, np.where(e & (low < 90), np.repeat(np.repeat(g, FINE, 0), FINE, 1) - low, 0), ndi.maximum_filter(np.isfinite(s) & ~L, 5)
+
+
+def close(L, W, h, g):
+    """Lets the strip h come up to the land wherever its edge is open. g: height of the land as drawn, one per metre."""
+    e, drop, strip = edges(L, W, h, g); bad = (drop > DROP) & strip & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)
+    if not bad.any(): return h
+    # all of the open edge around a fault, not only where it is deep: so the bank runs out evenly to both sides
+    e &= ndi.distance_transform_edt(~bad) / FINE < 4; far, (j, i) = ndi.distance_transform_edt(~e, return_indices=True); at = lambda a: np.pad(a, ((0, 1), (0, 1)), "edge")[::FINE, ::FINE]
+    G = np.pad(g, ((0, 1), (0, 1)), "edge"); edge = at(np.repeat(np.repeat(g, FINE, 0), FINE, 1)[j, i]); d = at(far) / FINE; inside = at(L); z = np.where(h > 0, (h & 1023) / 100 - 1, -1.); near = d < 14
+    up = np.where(inside, np.where(d < 3, G - .04, -1), edge - .04 - np.maximum(d - .4, 0) * STEEP); new = (up > z + .005) & near & ((h > 0) | (up > -.7) & ~inside | inside & (d < 1.5))
+    # sand where most of the strip around it is sand
+    own = (h > 0) & (h & UNDER == 0); share = ndi.gaussian_filter((own & (h & SAND > 0)).astype(np.float32), 2) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 2), 1e-4)
+    code = np.clip(np.round((up + 1) * 100), 1, 1000).astype(h.dtype) + np.where(share > .4, SAND, 0).astype(h.dtype) + np.where(inside, UNDER, 0).astype(h.dtype); return np.where(new, code, h)
+
+
+def even(h, sea):
+    """Sand that waves run over is smooth. The scan's own noise, a few centimetres, moves the water's edge by a metre on a flat beach and
+    gave it corners."""
+    own = (h & SAND > 0) & (h & UNDER == 0); z = (h & 1023) / 100 - 1; w = ndi.gaussian_filter(own.astype(np.float32), 1.6); soft = ndi.gaussian_filter(np.where(own, z, 0).astype(np.float32), 1.6) / np.maximum(w, 1e-3)
+    k = np.clip((1.2 - np.abs(z - sea)) / .6, 0, 1) * (np.abs(soft - z) < .3); new = np.clip(np.round((z + (soft - z) * k + 1) * 100), 1, 1000).astype(h.dtype) | (h & ~np.uint16(1023)); return np.where(own, new, h)
+
+
+class City:
+    """All tiles by the water, side by side."""
+    def __init__(self, out, man, read, low):
+        self.out, self.T, self.tiles = out, man["tile"], man["tiles"]; T = self.T; self.E0, self.N0, E1, N1 = man["extent"]; H, W = N1 - self.N0, E1 - self.E0; self.low = low; self.at = {}; self.L = np.zeros((H * FINE, W * FINE), bool); self.W = np.zeros_like(self.L); self.h = np.zeros((H + 1, W + 1), np.uint16); self.data = {}; self.high = np.zeros((H, W), bool)
+        for x, y in (camber.known(read(out / "terrain.bin")[1], self.E0, self.N0) - [self.E0, self.N0] if (out / "terrain.bin").exists() else []): j, i, r = int(y), int(x), GRANITE; self.high[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1] = True
+        for t in man["tiles"]:
+            m, d = read(out / f"tiles/{t[0]}_{t[1]}.bin"); x, y = man["grid"][0] + t[0] * T - self.E0, man["grid"][1] + t[1] * T - self.N0; w = (slice(y * FINE, (y + T) * FINE), slice(x * FINE, (x + T) * FINE)); self.L[w] = land(d, T); self.W[w] = walls(d, T)
+            if d["fore"].size: q = np.cumsum(d["fore"].reshape(T + 1, T + 1).astype(np.int32), axis=1) & 65535; o = self.h[y:y + T + 1, x:x + T + 1]; o[:] = np.maximum(o, q); self.data[t[0], t[1]] = (x, y)
+
+    def settled(self): self.low = np.where(self.high, 99, self.low)      # nothing to close there
+
+    def windows(self):
+        """Where the edge of the land meets the strip, in squares of 100 m with a rim."""
+        S, R = 100, 16; H, W = self.low.shape
+        for y in range(0, H, S):
+            for x in range(0, W, S):
+                a, b, c, d = max(y - R, 0), min(y + S + R, H), max(x - R, 0), min(x + S + R, W); h = self.h[a:b + 1, c:d + 1]
+                if h.any(): yield (a, b, c, d), (slice(y - a, y - a + S), slice(x - c, x - c + S)), self.L[a * FINE:b * FINE, c * FINE:d * FINE], self.W[a * FINE:b * FINE, c * FINE:d * FINE], h, self.low[a:b, c:d]
+
+    def faults(self):
+        """[x, y, drop] for every half metre of open edge above the strip. Higher land than HIGH m ends at the granite wall of the seawall (seawall.bin) or at a landing, which this doesn't know."""
+        out = []
+        for (a, b, c, d), (v, u), L, W, h, g in self.windows():
+            e, drop, strip = edges(L, W, h, g); k = np.zeros_like(e); k[v.start * FINE:v.stop * FINE, u.start * FINE:u.stop * FINE] = True; j, i = np.nonzero((drop > DROP + .05) & strip & k & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)); out += [(c + (q + .5) / FINE + self.E0, a + (p + .5) / FINE + self.N0, float(drop[p, q])) for p, q in zip(j, i)]
+        return out
+
+
+def close_all(out, man, read, low, write):
+    """Closes the shore of the whole city and writes the tiles that changed. Returns how many metres were open, and still are."""
+    c = City(out, man, read, low); c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = even(c.h, man["seaLevel"])
+    for _ in range(2):                                   # what closes one gap can leave a small one at its own end
+        new = c.h.copy()
+        for (a, b, x, d), (v, u), L, W, h, g in c.windows():
+            q = close(L, W, h, g); v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1); new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
+        c.h = new
+    for (i, j), (x, y) in c.data.items():
+        w = (slice(y, y + T + 1), slice(x, x + T + 1))
+        if (new[w] == first[w]).all(): continue
+        p = out / f"tiles/{i}_{j}.bin"; m, d = read(p); d["fore"] = np.diff(new[w].astype(np.int32), axis=1, prepend=0).astype(np.int16); write(p, m, d); n += 1
+    left = len(c.faults()); print(f"open edges between land and shore: {was / FINE:.0f} m, now {left / FINE:.0f} m, {n} tiles changed", flush=True); stones(c, read, write); return was / FINE, left / FINE
+
+
+STONES = {34: .575, 35: 1., 36: 1.55, 37: .925}                  # half the width of the boulders by kind, see propModels() in src/world/edges.js
+CLEAR = .85                                                     # so much of that a boulder keeps from the middle of a wall: it may lean on it, it doesn't stand in it
+
+
+def size(x, y, r): return r * (.72 + .62 * np.abs(np.sin(x * 12.9 + y * 7.7)))      # no two are of one size, the same sum as in src/world/scatter.js
+
+
+def stones(c, read, write):
+    """Boulders that stand in a wall by the water move to its foot, or a step back where they lie on the land behind it. One that
+    finds no room there goes. Returns how many stood in a wall before and still do."""
+    from scipy.spatial import cKDTree
+    W, N = [], []; tiles = {}
+    for t in c.tiles:
+        m, d = read(c.out / f"tiles/{t[0]}_{t[1]}.bin")
+        for name in ("shore", "dedge"):
+            for l in lines(d, name):
+                for a, b in zip(l[:-1], l[1:]):
+                    v = b - a; n = float(np.hypot(*v))
+                    if n > .01: k = int(n / .25) + 1; W.append(a + v * np.arange(k + 1)[:, None] / k + [m["x"], m["y"]]); N.append(np.repeat([[v[1] / n, -v[0] / n]], k + 1, 0))
+        q = np.isin(d["ok"] & 63, list(STONES))
+        if q.any(): tiles[t[0], t[1]] = (m, d, np.flatnonzero(q), d["oxy"].reshape(-1, 2) / 50 + [m["x"], m["y"]])
+    if not W or not tiles: return 0, 0
+    W, N = np.vstack(W), np.vstack(N); tree = cKDTree(W); wet = lambda p: ~c.L[np.clip(((p[..., 1] - c.N0) * FINE).astype(int), 0, c.L.shape[0] - 1), np.clip(((p[..., 0] - c.E0) * FINE).astype(int), 0, c.L.shape[1] - 1)]
+    was = left = 0; all_ = np.vstack([p[k] for _, _, k, p in tiles.values()]); others = cKDTree(all_)
+    for (i, j), (m, d, own, p) in tiles.items():
+        p = p.copy(); gone = []; moved = False
+        for k in own:
+            r = STONES[int(d["ok"][k] & 63)]; q = p[k]; far, a = tree.query(q)
+            if far >= CLEAR * size(*q, r): continue
+            was += 1; n = N[a] if wet(W[a] + N[a] * .9) else -N[a]; side = (q - W[a]) @ n; best = None
+            for way in ((n, -n) if side > -.35 * r else (-n, n)):          # most of them belong to the foot of the wall
+                for o in np.arange(.75, 2.6, .1) * r:
+                    z = np.round((W[a] + way * o - [m["x"], m["y"]]) * 50) / 50 + [m["x"], m["y"]]
+                    if not (0 <= z[0] - m["x"] <= c.T and 0 <= z[1] - m["y"] <= c.T) or bool(wet(z)) != (way is n) or way is n and not c.h[int(z[1] - c.N0), int(z[0] - c.E0)]: continue      # with no shore below the wall it would sink out of sight
+                    if tree.query(z)[0] >= CLEAR * size(*z, r) + .02 and len(others.query_ball_point(z, .55 * r)) == 0: best = z; break
+                if best is not None: break
+            if best is None: gone.append(k)
+            else: p[k] = best
+            moved = True
+        if not moved: continue
+        left += sum(tree.query(p[k])[0] < CLEAR * size(*p[k], STONES[int(d["ok"][k] & 63)]) for k in own if k not in gone); keep = np.ones(len(p), bool); keep[gone] = False
+        d = dict(d); d["oxy"] = np.round((p[keep] - [m["x"], m["y"]]) * 50).astype(d["oxy"].dtype).ravel(); d["ok"], d["oa"] = d["ok"][keep], d["oa"][keep]; write(c.out / f"tiles/{i}_{j}.bin", m, d); c.gone = getattr(c, "gone", 0) + len(gone)
+    print(f"boulders in a wall by the water: {was} of {len(all_)}, now {left}, {getattr(c, 'gone', 0)} had no room", flush=True); return was, left
+
+
+def pack(path, meta, arrays):
+    """The other way round from read() in 18_beaches.py, as 09_pack.py writes it."""
+    path.write_bytes(container.pack(meta, arrays, container.STEPS if path.parent.name == "tiles" else None))
+
+
+if __name__ == "__main__":
+    from importlib import import_module
+    from common import OUT
+    B = import_module("18_beaches"); c = City(OUT, B.MAN, B.read, B.ground()); c.settled(); f = c.faults(); seen = {}
+    for x, y, d in f: k = seen.setdefault((round(x / 12), round(y / 12)), [x, y, 0, 0]); k[2] += 1 / FINE; k[3] = max(k[3], d)
+    print(f"{len(f) / FINE:.0f} m of open edge between land and shore"); [print(f"  {x:.0f}, {y:.0f}: {n:.0f} m, up to {d:.1f} m deep") for x, y, n, d in sorted(seen.values(), key=lambda q: -q[2])]

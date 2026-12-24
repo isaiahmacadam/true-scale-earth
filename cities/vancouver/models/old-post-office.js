@@ -3,8 +3,8 @@
 // a base of rough granite blocks with round arches, tall columns with scrolled capitals, a green copper roof with a row of stone dormers,
 // and on the corner two broad round hoods under a clock tower with a copper dome. One of the buildings in sinclair-centre.js.
 // Measured in the 2016 federal laser scan: outline, both cornices, roofs, the tower, its dome, lantern and weather vane.
-// Worked out from an openly licensed photo of 2010 set against the scan (every bay, column, window, ledge and dormer on Hastings Street) and
-// from seven more of the corner, the tower and Granville Street, listed in docs/OLD-BUILDINGS.md.
+// Compared with photos on Wikimedia Commons of 2007 to 2023 (listed in docs/OLD-BUILDINGS.md) and set against the scan: bays, columns, windows,
+// ledges and dormers on both streets, the corner and the tower.
 // Estimated: the back towards the glass roofs, the inside behind the windows, how deep things are carved, what the crests show, the lights at night.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';

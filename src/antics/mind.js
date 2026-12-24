@@ -29,7 +29,7 @@ export class Mind {
     const f = r.fl; if (!f?.bird) return inp; if (asked(inp)) { if (this.will) this.yield(f); return inp; }
     this.t += dt; this.will = smooth(SOFT, FREE, this.t); if (!this.will) return inp;
     if (!this.here || this.t - dt <= SOFT) this.here = [r.x, r.y]; const o = this.o = { ...NONE, glance: [inp.glance?.[0] || 0, 0] }; this.dt = dt; this.sway += dt;
-    if (this.alone) this.live(r, f, dt); else f.up ? this.muse(r, f, dt) : this.idle(r, f, dt); if (f.up) this.shun(r, f, dt); this.near = undefined; return o;
+    if (this.alone) this.live(r, f, dt); else f.up ? this.muse(r, f, dt) : this.idle(r, f, dt); if (f.up) this.shun(r, f, dt); this.near = undefined; if (f.tap) o.hop = true; return o;      // when it leaves by itself it holds on: a short press would only be a hop
   }
   yield(f) { if (this.deed && f.dive) f.dive = null; this.reset(); this.here = null; }
 

@@ -3,10 +3,10 @@
 // change from floor to floor between a straight slanting line and a row of square corners, and ivy hangs over the terraces.
 // Measured in the 2016 federal laser scan: outline of every storey on its grid of 7.8 m, decks 3.5 m apart from 22.9 to 50.9 m, parapets, plant
 // room 56.3 m, stair tower 57.7 m, podium 13.0 m, ground.
-// From photos (Flickr 2678636089, 9512353869, 9512361625, 9515145768, 104547087, 4078105396, 72002689, 9515142484, 2004 to 2013, only looked
-// at): section of the concrete edges, windows, columns, where the ivy hangs, openings of the car park.
+// Photo on Wikimedia Commons, looked at 2026-12-24: "1285 JJGTCA.jpg", JJGTCA, 2020: section of the concrete edges, windows, columns, where the ivy
+// hangs, the side on West Pender Street.
 // Architect Arthur Erickson, planting Cornelia Hahn Oberlander, ten storeys, finished 1980: historicplaces.ca, place 10822, read 2026-12-24.
-// Estimated: width of the panes, the lowest storey, doors, everything indoors. 3D made with: Claude Opus 5.6
+// Guessed: the ivy towards the harbour, openings of the car park, width of the panes, the lowest storey, doors, everything indoors. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, inset, near, pick, rnd, walls } from '../../../src/world/front.js';
 

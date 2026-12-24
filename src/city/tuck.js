@@ -31,3 +31,16 @@ export function tuck({ pos, nor, idx, mid, ...rest }, step = FINE) {
   }
   for (const l of [idx, mid]) if (l) for (let k = 0; k < l.length; k++) l[k] = at[l[k]]; return { ...rest, ...more, idx, mid, place, table: new Float32Array(table), span };
 }
+
+// The walls of a tile in pieces of at most `most` corners, cut in the middle again and again. What lies behind you or beside the picture is then left out piece by piece, and the
+// shared buffers of world/batch.js stay well filled: a whole tile can need half a buffer, and what is left beside it fits no other. A corner that two pieces use is in both.
+export function pieces({ pos, nor, idx, ...rest }, most = 9000) {
+  const out = [], mid = (t, a) => pos[idx[t] * 3 + a] + pos[idx[t + 1] * 3 + a] + pos[idx[t + 2] * 3 + a], to = new Int32Array(pos.length / 3), todo = [Uint32Array.from({ length: idx.length / 3 }, (_, i) => i * 3)]; let round = 0;
+  while (todo.length) {
+    const list = todo.pop(), box = [1e9, 1e9, -1e9, -1e9]; let n = 0; round++; for (const t of list) { for (let c = 0; c < 3; c++) if (to[idx[t + c]] !== round) { to[idx[t + c]] = round; n++; } const x = mid(t, 0), z = mid(t, 2); if (x < box[0]) box[0] = x; if (z < box[1]) box[1] = z; if (x > box[2]) box[2] = x; if (z > box[3]) box[3] = z; }
+    const w = box[2] - box[0], d = box[3] - box[1], a = w > d ? 0 : 2, at = (w > d ? box[0] + box[2] : box[1] + box[3]) / 2; if (n > most && Math.max(w, d) > 3) { todo.push(list.filter((t) => mid(t, a) > at), list.filter((t) => mid(t, a) <= at)); continue; }
+    const name = new Map(), I = new idx.constructor(list.length * 3); let k = 0; for (const t of list) for (let c = 0; c < 3; c++) { const v = idx[t + c]; let q = name.get(v); if (q === undefined) name.set(v, q = name.size); I[k++] = q; }
+    const own = (src, per) => { const o = new src.constructor(name.size * per); for (const [v, q] of name) for (let i = 0; i < per; i++) o[q * per + i] = src[v * per + i]; return o; }, one = { pos: own(pos, 3), nor: own(nor, nor.length / pos.length * 3), idx: I }; for (const k in rest) one[k] = own(rest[k], rest[k].length / pos.length * 3); out.push(one);
+  }
+  return out;
+}

@@ -20,6 +20,11 @@ export const clock = (hour) => { const n = Math.round(hour * 60) % 1440, h = Mat
 
 export const dayOfYear = (year, month, date) => Math.round((Date.UTC(year, month - 1, date) - Date.UTC(year, 0, 1)) / DAY) + 1;
 export const dateOf = (year, day) => { const d = new Date(Date.UTC(year, 0, 1) + (day - 1) * DAY); return { month: d.getUTCMonth() + 1, date: d.getUTCDate(), weekday: d.getUTCDay() }; };
+// The day a visit begins on. `picked` is what the player chose: a day, 'today', or nothing yet. Then it is summer, by the seasons in the
+// city's city.json, for that is how a city looks its best to somebody who comes for the first time.
+export const firstDay = (picked, today, seasons, lat) => picked === 'today' ? today : picked >= 1 && picked <= 366 ? picked : seasons?.Summer ?? (lat < 0 ? 15 : 196);
+// The hour to go on with in another season: who had daylight keeps it, as long before the sunset as it was, for a winter's evening is night.
+export const stillLight = (hour, was, is) => was.set && is.set && hour > was.rise && hour < was.set && hour > is.set - 1.6 ? is.set - Math.min(1.6, was.set - hour) : hour;
 export const daysIn = (year) => dayOfYear(year, 12, 31);
 
 // direction in the sky from right ascension and declination: { up: height above the horizon, az: from north, clockwise }, radians

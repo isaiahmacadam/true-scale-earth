@@ -37,7 +37,7 @@ def drowned(g, sea):
     """Ground on the land side of the mapped shore that the scan shows as water or as a pit below it: land that was made, or
     building sites that were filled, after the scan. Its height has to come from the ground around it. Beaches may be low."""
     beach = burn(shapely.buffer([r["geometry"] for r in layer("land") if r["class"] in ("beach", "sand", "shingle", "wetland")], 15), 1.0)
-    low = ~sea & ~beach & (g < CFG["sea_level"] + .95); wide = binary_dilation(binary_erosion(low, iterations=5), iterations=6) & low
+    low = ~sea & ~beach & ~edges.banks() & (g < CFG["sea_level"] + .95); wide = binary_dilation(binary_erosion(low, iterations=5), iterations=6) & low
     parts, n = label(wide); size = np.bincount(parts.ravel()); keep = size > 300; keep[0] = False
     print("land under water in the scan:", int(keep.sum()), "places,", int(size[keep].sum()), "m2"); return binary_dilation(keep[parts], iterations=9) & ~sea
 
@@ -48,11 +48,20 @@ def quays(v, dsm, inside, sea, reach=16):
     below a wooded bank, branches at the height of the bank's top once passed for one and made the seawall path rise by 7 m."""
     from scipy.ndimage import distance_transform_edt, median_filter as mf, binary_opening, uniform_filter
     raw = dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)); top = mf(raw, 3); gy, gx = np.gradient(top); even = uniform_filter(((np.abs(raw - top) < .12) & (np.hypot(gx, gy) < .2)).astype(np.float32), 7); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
-    far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; near = ~sea & (wet < reach) & (far < reach * 2)
+    far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; near = ~sea & (wet < reach) & (far < reach * 2) & ~edges.banks()      # bushes on a natural bank are no quay
     hit = binary_opening(near & ~inside & (level < CFG["sea_level"] + 12.5) & (np.abs(top - level) < 1.5) & (top - v > .4)); lab, n = label(hit, np.ones((3, 3))); n_ = np.maximum(np.bincount(lab.ravel()), 1); firm = np.bincount(lab.ravel(), (even > .25).ravel()) / n_ >= .3; firm[0] = False
     print("treetops at the shore that are no quays:", int(n_[1:][~firm[1:]].sum()), "m2"); hit = firm[lab]; reachable = near & (distance_transform_edt(~hit) < 7); w = gaussian_filter(hit.astype(np.float32), 2.5); z = gaussian_filter(np.where(hit, top, 0).astype(np.float32), 2.5) / np.maximum(w, 1e-4)
     out = np.where(reachable & (w > .02) & (z > v), z, v); fixed = out > v + .2; print("quays lifted to their scanned height:", int(fixed.sum()), "m2")
     return out.astype(np.float32)
+
+
+def trenches(v, dsm, inside, wide=5):
+    """Between two ways that run side by side at the foot of a bridge the bare-ground model can leave a pit a metre or two wide: it took the ramp for
+    a building. The game keeps one height every 4 m, so such a pit pulled down the ways beside it, and the bridge ended on a lip. Where the scanned
+    surface goes on level from side to side there is no pit."""
+    from scipy.ndimage import grey_closing
+    top = np.median(np.asarray(dsm).reshape(H // 2, 2, W // 2, 2).transpose(0, 2, 1, 3).reshape(H // 2, W // 2, 4), axis=2); full = grey_closing(v, (wide, wide)); pit = ~inside & (full - v > .3) & (np.abs(top - full) < .35)
+    print("narrow pits that the scan does not show:", int(pit.sum()), "m2"); return np.where(pit, full, v).astype(np.float32)
 
 
 if __name__ == "__main__":
@@ -89,7 +98,7 @@ if __name__ == "__main__":
     learn(roads.walkways(seg, v, dsm))
     chains += roads.touch(flat, xy, z, chains); pick = lambda f: np.concatenate([c["n"] for c in chains if f(c)] or [[]]).astype(int)
     np.savez(CACHE / "profile.npz", xy=xy, z=z, bridge=pick(lambda c: c["kind"] == "bridge"), flat=np.setdiff1d(pick(lambda c: c.get("flat")), pick(lambda c: c["kind"] == "bridge" and not c.get("flat"))))
-    land = v; v = roads.flatten(v, xy, z, chains); v = np.where(sea, land, v)
+    land = v; v = roads.flatten(v, xy, z, chains); v = np.where(sea, land, trenches(v, dsm, inside))
     # below the water the seabed slopes away from the shore
     from scipy.ndimage import distance_transform_edt
     off = distance_transform_edt(sea).astype(np.float32); v = edges.beyond(v, sea, CFG["sea_level"] - .4 - np.clip((off - 5) * .3, 0, 7))

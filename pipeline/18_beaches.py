@@ -1,13 +1,15 @@
 # True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Where the beaches are, for the waves, the wet sand, the clear shallows and the grass along their edge (src/world/shore.js).
 
-Runs last and reads only what 09_pack.py wrote, so it needs no raw data and takes a few seconds. The water's edge comes from the
+Runs last and reads only what 09_pack.py wrote, so it needs no raw data and takes two minutes. Before anything else it
+lays the paths level across (camber.py) and closes the open edges between land and shore (seams.py). The water's edge comes from the
 one-metre heights of the shore (`fore`) and the ground, never from the coarse ground alone: that breaks off at the map's
 shoreline, metres before the sand ends. How the bottom falls away is in cities/<city>/beaches.json, with its source."""
 import gzip, json, struct
 import numpy as np
 from scipy import ndimage as ndi
 from common import CITY, OUT, ROOT
+import camber, container, seams
 
 CELL, SEAWARD, INLAND, EDGE = 4, 64, 16, 8                      # m: a cell of the map; how far it tells the distance to the water's edge, out and in; and to the lawn
 LEAST, LONG = 700, 45                                           # m2 of dry sand and m of water's edge that make a beach
@@ -18,8 +20,7 @@ MAN = json.loads((OUT / "city.json").read_text()); SEA = MAN["seaLevel"]; E0, N0
 
 
 def read(path):
-    b = gzip.decompress(path.read_bytes()); n = struct.unpack("<I", b[:4])[0]; h = json.loads(b[4:4 + n])
-    return h["meta"], {k: np.frombuffer(b, np.dtype(t).newbyteorder("<"), c, 4 + n + o) for k, (t, o, c) in h["arrays"].items()}
+    return container.unpack(path.read_bytes())
 
 
 def ground():
@@ -64,7 +65,7 @@ def wall(edge, out):
 
 
 def main():
-    mat, fore = surfaces(); low = ground(); own = (fore > 0) & (fore & 2048 == 0); z = np.where(own, (fore & 1023) / 100 - 1, low); sand = (mat == SAND_MAT) | own & (fore & 1024 > 0)
+    low = camber.lay(OUT, MAN, read, ground(), seams.pack); seams.close_all(OUT, MAN, read, low, seams.pack); mat, fore = surfaces(); own = (fore > 0) & (fore & 2048 == 0); z = np.where(own, (fore & 1023) / 100 - 1, low); sand = (mat == SAND_MAT) | own & (fore & 1024 > 0)
     wet = (z < SEA) & (fore & 2048 == 0) & ((mat == 255) | own | (mat == SAND_MAT)); sea = np.zeros_like(wet); lab, _ = ndi.label(wet); size = np.bincount(lab.ravel()); size[0] = 0; sea = (size > 20000)[lab]      # the sea, not a pit in the ground
     shore = ~sea & ndi.binary_dilation(sea); high = sand & ~sea & (z < SEA + 6); lab, n = ndi.label(ndi.binary_closing(high, iterations=2) & ~sea, np.ones((3, 3)))
     area, edge = np.bincount(lab.ravel(), minlength=n + 1), np.bincount(lab[shore & high], minlength=n + 1); good = (area >= LEAST) & (edge >= LONG); good[0] = False; beach = good[lab] & high; print("\n".join(f"  {int(E0 + c[1])}, {int(N0 + c[0])}: {int(area[k])} m2 of dry sand, {int(edge[k])} m of edge" for k, c in zip(np.flatnonzero(good), ndi.center_of_mass(beach, lab, np.flatnonzero(good))))); print("beaches", int(good.sum()), "with", int((shore & beach).sum()), "m of water's edge")

@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Polygon, box, MultiPolygon, Point
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import mapbox_earcut as earcut
-import banks, benches, brims, common, decking, promenade, shopfloor, spans, terraces
+import banks, benches, brims, camber, common, decking, lawns, planks, promenade, shopfloor, spans, terraces, zigzag
 from common import *
 from raster import burn
 import lanes
@@ -21,7 +21,6 @@ from open_data import city_layer
 
 from paving import PROP, Paving, SURFACE, WALKS, by_quays, car_parks, on_paving
 import shore as seawall, woods
-from straight import square
 MAT = dict(road=0, sidewalk=1, grass=2, path=3, sand=4, alley=5, bike=6, plaza=7, gravel=8, forest=9, turf=10, paved=11, **SURFACE)
 HALF = dict(trunk=6.6, primary=6.4, secondary=6.2, tertiary=5.6, unclassified=4.6, residential=4.4, living_street=3.6)
 LIM = dict(trunk=(5, 8.5), primary=(5, 8.5), secondary=(4.6, 8), tertiary=(4.2, 7), unclassified=(3.4, 6), residential=(3.8, 5.2), living_street=(3, 4.5))
@@ -97,22 +96,6 @@ def partition(a):
     return out
 
 
-def floats(sea):
-    """Floating docks as the scanner saw them: flat, 0.25 to 1.2 m above the water, among moored boats. Their edges are made straight."""
-    flats = [Point(x, y).buffer(r) for x, y, r in json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {}).get("tide_flats", [])]      # sand that falls dry looks the same
-    raw = np.load(CACHE / "dsm_raw.npy", mmap_mode="r"); a = np.nan_to_num(np.asarray(raw), nan=-9); wet = burn([sea.buffer(-4).difference(shapely.union_all(flats))], .5) > 0
-    dock = ndi.binary_opening((a > .25) & (a < 1.25) & wet, iterations=1); near = ndi.zoom(ndi.maximum_filter((a[::4, ::4] > 1.4) & wet[::4, ::4], 13), 4, order=0)
-    lab, n = ndi.label(dock & near[:dock.shape[0], :dock.shape[1]]); size = np.bincount(lab.ravel()); keep = size > 90; keep[0] = False; out = []
-    for k, sl in enumerate(ndi.find_objects(lab), 1):
-        if not keep[k]: continue
-        m = lab[sl] == k; runs = []
-        for j, row in enumerate(m):
-            d = np.flatnonzero(np.diff(np.concatenate([[0], row, [0]]))); runs += [box(i0 / 2, j / 2, i1 / 2, j / 2 + .5) for i0, i1 in d.reshape(-1, 2)]
-        g = shapely.union_all(runs).buffer(.6).buffer(-.6).simplify(.55); out.append(shapely.affinity.translate(g, sl[1].start / 2 + X0 - OX, sl[0].start / 2 + Y0 - OY))
-    out = [square(p) for g in out for p in polys(g)]; out = polys(shapely.make_valid(shapely.union_all(out, grid_size=.01).buffer(.6, join_style="mitre").buffer(-.6, join_style="mitre").simplify(.02)))      # moored boats and the grid of the scan leave ragged edges, but docks are built straight
-    print("floating docks", len(out), round(sum(g.area for g in out)), "m2", flush=True); return out
-
-
 def track(ground, seen, step, grade, ends=(None, None), top=22., res=.2):
     """The height of a raised track or walkway along its line, given the scanned heights that might be its deck.
     A scan sees roofs, trees and wires as well, so a single place can be wrong by many metres. This finds the one line
@@ -129,10 +112,18 @@ def track(ground, seen, step, grade, ends=(None, None), top=22., res=.2):
         opts = np.stack([np.concatenate([np.full(max(m, 0), 1e9), total[max(-m, 0):len(Z) - max(m, 0)], np.full(max(-m, 0), 1e9)]) + w for m, w in zip(moves, pay)]); pick = opts.argmin(0); total = opts[pick, np.arange(len(Z))] + cost[k]; back[k] = moves[pick]
     at = int(total.argmin()); out = np.empty(n)
     for k in range(n - 1, -1, -1): out[k] = Z[at]; at -= back[k, at]
-    return ndi.gaussian_filter1d(out, 2.5, mode="nearest") if n > 5 else out
+    off = np.where(np.isnan(seen), 9., seen - out[:, None]); near = np.take_along_axis(off, np.abs(off).argmin(1)[:, None], 1)[:, 0]; near[[k for k, z in zip((0, -1), ends) if z is not None]] = 0; out += np.where(np.abs(near) < .35, near, 0)      # the way is found, now its real heights: the search takes steps and would rather stay level
+    return slope_on(out, 2.5) if n > 5 else out
+
+
+def slope_on(z, soft):
+    """Smoothed heights along a line that keep their slope up to both ends. A plain average flattens the last metres, and a ramp would end 40 cm above the street."""
+    edge = lambda v: ndi.gaussian_filter1d(v, soft, mode="constant"); x = np.arange(len(z), dtype=float); w, wx, wz = edge(np.ones(len(z))), edge(x), edge(z); xx, xz = edge(x * x), edge(x * z)
+    return (wz + (w * xz - wx * wz) / np.maximum(w * xx - wx * wx, 1e-9) * (w * x - wx)) / w
 
 
 if __name__ == "__main__":
+    models_noted()
     dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
     seg = layer("segment"); use = layer("land_use"); land = layer("land"); water = layer("water"); infra = layer("infrastructure")
     bld = shapely.union_all([g for r in layer("building") for g in [r["geometry"]] if g.is_valid])
@@ -169,12 +160,12 @@ if __name__ == "__main__":
                 w = {"alley": 2.7, "driveway": 1.8, "parking_aisle": 2.8, "drive_through": 1.6}.get(sub, 2.8)
                 (alleys if kind == "ground" else bridges).append(dict(g=ln, w=w, cls=c, name=name, sub=sub, ow=False))
             elif c == "cycleway":
-                (bikes if kind == "ground" else bridges).append(dict(g=ln, w=1.5, cls=c, name=name, ow=False))
+                (bikes if kind == "ground" else bridges).append(dict(g=camber.round_off(ln) if kind == "ground" else ln, w=1.5, cls=c, name=name, ow=False))
             elif c == "footway" and sub == "sidewalk" and kind == "ground": sidewalks.append(ln)
             elif c == "footway" and sub == "crosswalk" and kind == "ground": cross.append(ln)
             elif c in ("footway", "path", "pedestrian", "track", "bridleway"):
                 w = 3.4 if c == "pedestrian" else 1.2
-                (paths if kind == "ground" else bridges).append(dict(g=ln, w=w, cls=c, name=name, ow=False, side=sub == "sidewalk", surf=(s["road_surface"] or [{}])[0].get("value")))
+                (paths if kind == "ground" else bridges).append(dict(g=camber.round_off(ln) if kind == "ground" and sub != "sidewalk" else ln, w=w, cls=c, name=name, ow=False, side=sub == "sidewalk", surf=(s["road_surface"] or [{}])[0].get("value")))
     # blend widths along each named street so that kerbs do not jump at every block
     by = {}
     for r in streets: by.setdefault((r["name"], r["cls"], r["ow"]), []).append(r)
@@ -188,7 +179,7 @@ if __name__ == "__main__":
     S = lambda a, x, y: a[np.clip(((np.asarray(y) + OY - Y0) / .5).astype(int), 0, H - 1), np.clip(((np.asarray(x) + OX - X0) / .5).astype(int), 0, W - 1)]
     # g1: a walkway may end up to 5 m past the edge of a quay and still end on it. bed1: what lies below, water from the shore on
     np.save(CACHE / "firm.npy", common.firm(5)); g1, bed1 = np.load(CACHE / "firm.npy", mmap_mode="r"), common.firm(); best = np.full((H // 2, W // 2), 9., np.float32); deck = np.full_like(best, np.nan); deckpoly = []; decks = []
-    prof = np.load(CACHE / "profile.npz"); on = np.unique(prof["bridge"]); ptree = cKDTree(prof["xy"][on]) if len(on) else None      # heights solved together with the streets, so decks meet them exactly
+    prof = np.load(CACHE / "profile.npz"); on = np.unique(prof["bridge"]); on, ptree = (on, cKDTree(prof["xy"][on])) if len(on) else (np.zeros(2, int), cKDTree([[1e7, 1e7]] * 2))      # heights solved together with the streets, so decks meet them exactly
     alltree = cKDTree(prof["xy"]); bridges.sort(key=lambda r: r["cls"] not in HALF)      # streets first: walkways only fill what is left beside them
     def looks(c, nx, ny, grade, step, ends=(None, None)):                    # what the scan offers along a line; under a building's roof it offers nothing
         o = np.arange(-1.5, 1.6, .5); v = S(dsm, c[:, :1] + nx[:, None] * o, c[:, 1:2] + ny[:, None] * o); seen = np.percentile(v, (15, 40, 65), axis=1).T; seen[shapely.contains_xy(roofs, c[:, 0], c[:, 1])] = np.nan
@@ -216,7 +207,9 @@ if __name__ == "__main__":
             share = float((np.abs(v - z) < .8).mean())
             if z > ground_at(p) + 1.2 and share > best_[0]: best_ = (share, z)
         return best_[1]
-    def tip(p, own): return joins(p) if joins(p) is not None else None if roofs.contains(p) or steps_ is not None and len(steps_.query(p.buffer(1.5), "intersects")) or any(lines_[k] is not own for k in ltree.query(p.buffer(1.5), "intersects")) else ground_at(p)
+    def hidden(p):                                                            # ... or below a tree beside such a street, where the scan shows neither: the way goes on as it came
+        v = S(dsm, p.x + near2[:, 0], p.y + near2[:, 1]); return spans.hidden(v, ground_at(p), prof["z"][alltree.query_ball_point((p.x, p.y), 14)])
+    def tip(p, own): return joins(p) if joins(p) is not None else None if hidden(p) or roofs.contains(p) or steps_ is not None and len(steps_.query(p.buffer(1.5), "intersects")) or any(lines_[k] is not own for k in ltree.query(p.buffer(1.5), "intersects")) else ground_at(p)
     # a sidewalk that runs on beside the end of a bridge, high above the land, is still a part of the bridge
     high = STRtree([r["g"] for r in bridges if r["cls"] in HALF]); on_foot = []
     for ln in sidewalks:
@@ -227,7 +220,13 @@ if __name__ == "__main__":
         for a, b in zip(*[np.nonzero(np.diff(np.pad((~up).astype(int), 1)) == k)[0] for k in (1, -1)]):
             if b - a > 1: on_foot.append(shapely.ops.substring(ln, t[a], t[b - 1]))
     print("sidewalks that belong to a bridge", len(sidewalks), "->", len(on_foot), [(round(r["g"].centroid.x), round(r["g"].centroid.y), round(r["g"].length)) for r in bridges[len(lines_):]]); sidewalks = on_foot
-    queue = list(bridges); street = np.zeros(best.shape, bool)        # the cells of the streets' decks with their rim: a railway that passes below must not pull that rim down
+    # a ramp folded up like a ruler, three runs and more in the width of a street: closer together than the heights can tell apart
+    folded = [r for r in bridges if r["cls"] not in HALF and r["cls"] != "service" and r["cls"] not in RAIL and spans.folds(r["g"]) > .3]; bridges = [r for r in bridges if not any(r is q for q in folded)]      # zigzag.py builds them
+    for r in folded:                                          # the map often marks only its upper runs as a bridge
+        while more := next(((p, g) for p in paths if p["g"].distance(r["g"]) < .05 and p["g"].within(r["g"].convex_hull.buffer(12)) and (g := shapely.line_merge(shapely.union_all([p["g"], r["g"]]))).geom_type == "LineString" and spans.folds(g) > .3), None): r["g"] = more[1]; paths = [p for p in paths if p is not more[0]]
+    if folded: print("folded ramps:", [(round(r["g"].centroid.x), round(r["g"].centroid.y), round(r["g"].length)) for r in folded])
+    shine = np.load(CACHE / "shine.npz")["shine"] if (CACHE / "shine.npz").exists() else None; raw_ = np.load(CACHE / "dsm_raw.npy", mmap_mode="r"); walked_ = [r["g"] for r in [*bridges, *paths, *bikes] if r["cls"] not in HALF and r["cls"] != "service" and r["cls"] not in RAIL] + list(sidewalks)
+    queue = sorted(bridges, key=lambda r: r["cls"] not in HALF); street = np.zeros(best.shape, bool)        # the cells of the streets' decks with their rim: a railway that passes below must not pull that rim down
     while queue:
         r = queue.pop(0); ln = r["g"]; n = max(2, int(ln.length / 3)); t = np.linspace(0, ln.length, n)
         c = np.array([ln.interpolate(a).coords[0] for a in t]); d = np.gradient(c, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]
@@ -243,7 +242,7 @@ if __name__ == "__main__":
             z = looks(c, nx, ny, .16, ln.length / (n - 1), r["tips"])
             if r.get("side") and ptree:      # the sidewalk of a street bridge lies level with the street. Mapped a step too far out, the scan shows the ground or the trains below it
                 sq, sk = ptree.query(c); over = prof["z"][on][sk]; z = np.where((sq < 12) & (over - ground_z(c) > 2.5), over, z)
-        else: z = ndi.gaussian_filter1d(ndi.median_filter(z, 9, mode="nearest"), 2.5, mode="nearest")
+        else: z = slope_on(ndi.median_filter(z, 9, mode="nearest"), 2.5)
         if r["cls"] in HALF or r["cls"] == "service":
             q_, k_ = ptree.query(c, k=2); w_ = 1 / np.maximum(q_, .05); w_ /= w_.sum(1, keepdims=True); near = q_[:, 0] < 4.5; z = np.where(near, (prof["z"][on][k_] * w_).sum(1), z)
         gz = bed1[np.clip((c[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((c[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)]
@@ -277,11 +276,13 @@ if __name__ == "__main__":
             q = shapely.union_all([ln.buffer(r["hw"][0], cap_style="flat", single_sided=True), ln.buffer(-r["hw"][1], cap_style="flat", single_sided=True)])
         else: q = ln.buffer(max(r["w"], 1.6) + (.9 if r["cls"] == "subway" else .3), cap_style="flat")
         r["z"] = z; r["c"] = c; decks.append(r); deckpoly.append((q, r["cls"]))
-        m = np.arange(0, ln.length + .6, .7); m = np.minimum(m, ln.length); C = np.column_stack([np.interp(m, t, c[:, k]) for k in (0, 1)]); N = np.column_stack([np.interp(m, t, v) for v in (nx, ny)]); zz = np.interp(m, t, z); half = max(r.get("hw", [r["w"] + .6]))
-        for off in np.arange(-half - 1.4, half + 1.5, .7):
-            j = np.clip((C[:, 1] + N[:, 1] * off + OY - Y0).astype(int), 0, H // 2 - 1); i = np.clip((C[:, 0] + N[:, 0] * off + OX - X0).astype(int), 0, W // 2 - 1); d_ = abs(off) / half; k = (d_ < best[j, i] - 1e-6) & ((best[j, i] > 1) | (r["cls"] in HALF)) & ~((r["cls"] in RAIL) & street[j, i]); best[j[k], i[k]] = d_; deck[j[k], i[k]] = zz[k]
+        if r["cls"] in HALF and shine is not None:
+            for g in decking.unmapped(r, walked_, S, shine, raw_): walked_.append(g); queue.append(dict(g=g, w=1.2, cls="footway", name=None, ow=False, surf=None, side=True, seen=True, tips=[float(np.interp(ln.project(Point(g.coords[k])), t, z)) for k in (0, -1)])); print("a sidewalk on a bridge that only the scan shows:", tuple(round(v) for v in g.centroid.coords[0]), round(g.length), "m")
+        m = np.arange(0, ln.length + .6, .7); m = np.minimum(m, ln.length); C = np.column_stack([np.interp(m, t, c[:, k]) for k in (0, 1)]); N = np.column_stack([np.interp(m, t, v) for v in (nx, ny)]); zz = np.interp(m, t, z); left, right = r.get("hw", [r["w"] + .6] * 2)      # each side by itself: where a ramp leaves on one side, the floor there is not this one
+        for off in np.arange(-right - 1.4, left + 1.5, .7):
+            j = np.clip((C[:, 1] + N[:, 1] * off + OY - Y0).astype(int), 0, H // 2 - 1); i = np.clip((C[:, 0] + N[:, 0] * off + OX - X0).astype(int), 0, W // 2 - 1); d_ = abs(off) / (left if off > 0 else right); k = (d_ < best[j, i] - 1e-6) & ((best[j, i] > 1) | (r["cls"] in HALF)) & ~((r["cls"] in RAIL) & street[j, i]); best[j[k], i[k]] = d_; deck[j[k], i[k]] = zz[k]
             if r["cls"] in HALF: street[j, i] = True
-    del bed1
+    del bed1, shine
     built = common.built().buffer(6); road_lines = shapely.union_all([r["g"] for r in streets]); shapely.prepare(road_lines)
     # a walkway that ends in mid-air is one we do not know well enough: leave it out
     brought = [shapely.Polygon(q) for q in json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {}).get("no_decks", [])]
@@ -302,7 +303,7 @@ if __name__ == "__main__":
     print("walkways left out, in mid-air or replaced by a model:", [tuple(int(v) for v in decks[i]["c"][0]) for i in lost]); decks[:] = [d for i, d in enumerate(decks) if i not in lost]; deckpoly[:] = [d for i, d in enumerate(deckpoly) if i not in lost]
     # stairs from a walkway down to the street
     ends_ = cKDTree(np.vstack([d["c"] for d in decks if d["cls"] not in RAIL])); ez = np.concatenate([d["z"] for d in decks if d["cls"] not in RAIL])
-    flights = []
+    flights, cut_by, ramps = [], {}, []
     for ln in stairs:
         if ln.length < 2: continue
         n = max(2, int(ln.length)); t = np.linspace(0, ln.length, n); c = np.array([ln.interpolate(a).coords[0] for a in t]); opts = []
@@ -317,20 +318,28 @@ if __name__ == "__main__":
                 if best_ is None or cost < best_[0]: best_ = cost, a, b
         if best_ is None: continue
         _, a, b = best_; z = a + (b - a) * t / ln.length; under_ = bool((over - z > 1.5).any()); flights.append([int(under_), round(a, 2), round(b, 2)] + [round(v, 1) for p in ln.simplify(.15).coords for v in p[:2]])
+        beside_ = [r for r in folded if len(zigzag.bends(r["g"], ln)) > 1]
+        if beside_: flights.pop(); cut_by[id(beside_[0])] = (ln, round(a, 2), round(b, 2), 2.4); continue      # it cuts across the bends of a folded ramp: built together with it
         if under_: continue                                 # it begins below another deck. Decks have one height at each place, so step 21 alone builds this one
         z = a + (b - a) * t / ln.length; r = dict(g=ln, w=1.2, cls="steps", name=None, z=z, c=c); decks.append(r); q = ln.buffer(1.4, cap_style="flat"); deckpoly.append((q, "steps")); x0, y0, x1, y1 = q.bounds
         for j in range(int(y0 + OY - Y0) - 1, int(y1 + OY - Y0) + 2):
             for i in range(int(x0 + OX - X0) - 1, int(x1 + OX - X0) + 2):
                 p = Point(i + .5 + X0 - OX, j + .5 + Y0 - OY)
                 if 0 <= j < H // 2 and 0 <= i < W // 2 and ln.distance(p) < 2.2 and np.isnan(deck[j, i]): deck[j, i] = np.interp(ln.project(p), t, z)
-    (CACHE / "flights.json").write_text(json.dumps(flights)); print("stairs from a walkway in the air:", len(flights), [(int(f[3]), int(f[4]), f[1], f[2], "from below a deck" * f[0]) for f in flights])      # step 21 lays steps on them
+    for r in folded:
+        st = cut_by.get(id(r)); z_ = []
+        for p in (Point(r["g"].coords[0]), Point(r["g"].coords[-1])):
+            tops = [float(ez[j]) for j in ends_.query_ball_point((p.x, p.y), 2.5) if ez[j] > ground_at(p) + 1.2]; z_.append(next((st[1 + k] for k in (0, 1) if st and Point(st[0].coords[-k]).distance(p) < 2.5), max(tops, default=ground_at(p))))
+        q = zigzag.build(r["g"], *z_, 2., st, lambda x, y: ground_at(Point(x, y))); ramps.append(dict(plates=q["plates"], rails=q["rails"])); flights += [[2, round(a, 2), round(b, 2)] + [round(v, 1) for p in ln.coords for v in p[:2]] for ln, a, b in q["flights"]]
+    (CACHE / "ramps.json").write_text(json.dumps(ramps))
+    (CACHE / "flights.json").write_text(json.dumps(flights)); print("stairs from a walkway in the air:", len(flights), [(int(f[3]), int(f[4]), f[1], f[2], ["", "from below a deck", "beside a folded ramp"][f[0]]) for f in flights])      # step 21 lays steps on them
     miss = np.isnan(deck); near = ndi.distance_transform_edt(miss, return_distances=False, return_indices=True); far = ndi.distance_transform_edt(miss) > 6; full = deck[tuple(near)]
     # past its end a deck carries on along the street's own profile, so that it never hangs over a falling road
     j, i = np.nonzero(miss & ~far); q_, k_ = alltree.query(np.column_stack([i + .5 + X0 - OX, j + .5 + Y0 - OY]), k=4); fz = full[j, i]; ok_ = (np.abs(prof["z"][k_] - fz[:, None]) < 1) & (q_ < 9); first = ok_.argmax(1); r_ = np.arange(len(j)); full[j, i] = np.where(ok_.any(1), prof["z"][k_[r_, first]], fz)
     deck = np.where(far, np.nan, ndi.median_filter(full, 3)).astype(np.float32)
     ridden = [r for r in decks if r["cls"] in HALF]; decking.widths(ridden, [r for r in decks if r["cls"] == "cycleway" or r["cls"] in ("footway", "path", "pedestrian")])
     # where a deck comes down to the land, both are drawn at one height: a street meets the roadway, a walkway the land a kerb above it
-    low = common.drawn() + np.where(burn([lanes.body(dict(r, w=r["wr"]), .3) for r in ridden], 1.0) > 0, 0, .13).astype(np.float32); up = deck - low; t = np.clip((np.abs(up) - .15) / .5, 0, 1); deck = low + up * t * t * (3 - 2 * t); del low, up, t
+    low = common.drawn() + np.where(burn([lanes.body(dict(r, w=r["wr"], g=spans.longer(shapely.get_coordinates(r["g"]), 7)), .3) for r in ridden], 1.0) > 0, 0, .13).astype(np.float32); up = deck - low; t = np.clip((np.abs(up) - .15) / .5, 0, 1); deck = low + up * t * t * (3 - 2 * t); del up, t
     small = spans.outlines(decks, ocean)      # footbridges over the water, as the scan shows them
     road_deck = shapely.union_all([small, *[q for q, c in deckpoly if c not in RAIL]]).buffer(.6).buffer(-.6)
     own_decks = [Polygon(q) for q in json.load(open(ROOT / "cities" / CITY / "landmarks.json")).get("_models", {}).get("own_decks", [])]; own_area = shapely.union_all([q.convex_hull for q in own_decks])
@@ -338,21 +347,24 @@ if __name__ == "__main__":
     # a small gap between a roadway and its walkway is not a hole that somebody would put a railing around
     level = lambda ring: np.ptp(S1(ring)) < 1; S1 = lambda ring: deck[np.clip((np.asarray(ring.coords)[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((np.asarray(ring.coords)[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)]
     road_deck = shapely.union_all([Polygon(p.exterior, [h for h in p.interiors if Polygon(h).area > 15 or not level(h)]) for p in polys(road_deck)])
-    on_foot_ = [(r["g"], max(r.get("hw", [r["w"] + .3]))) for r in decks if r["cls"] not in RAIL]; road_deck = shapely.union_all([road_deck, spans.floor(road_deck, on_foot_, deck, dsm, g1, common.drawn(), bld, small.buffer(4).intersection(ocean))])
+    ways_on = [r for r in decks if r["cls"] not in RAIL]; on_foot_ = [(r["g"], *r.get("hw", [r["w"] + .3] * 2)) for r in ways_on]; more, past = spans.floor(road_deck, on_foot_, deck, dsm, g1, low, bld, small.buffer(4).intersection(ocean)); road_deck = shapely.union_all([road_deck, more]); spans.land(on_foot_, past, deck, low, [(r["z"][0], r["z"][-1]) for r in ways_on], floor=road_deck); del low
+    for r, two in zip(ways_on, past): r["past"] = two
     road_deck = shapely.union_all(polys(road_deck.buffer(.35, join_style="mitre").buffer(-.6, join_style="mitre").buffer(.25, join_style="mitre").simplify(.05)))      # nor teeth where the two outlines meet
-    road_deck = spans.clear_of(road_deck, [g for g, _ in on_foot_], [p for r in layer("building") for p in polys(r["geometry"])], deck, dsm)
+    road_deck = spans.clear_of(road_deck, [g for g, *_ in on_foot_], [p for r in layer("building") for p in polys(r["geometry"])], deck, dsm)
     # beside a street that climbs next to it, a deck ends where that street begins
+    onto_ = shapely.union_all([spans.tip(g, e, by + 14, l, r) for (g, l, r), two in zip(on_foot_, past) for e, by in enumerate(two)]); shapely.prepare(onto_)      # the street that goes on from a deck's end does not run beside it
     ZB = prof["z"]; aside = []; middle = STRtree([d["g"] for d in decks if d["cls"] in HALF])
     for r in streets:
         g = r["g"]; m = max(2, int(g.length / 3)); p = np.array([g.interpolate(a).coords[0] for a in np.linspace(0, g.length, m)]); hz = g1[np.clip((p[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((p[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)]
         q_, k_ = ptree.query(p); up = ZB[on][k_] - hz; hit = (q_ < 14) & (q_ > .5) & (up > .1) & (up < 3)
         for k in middle.query(g, "crosses"):                    # unless it dives under
             for X in shapely.get_parts(shapely.force_2d(g.intersection(middle.geometries[k]))): d_ = np.hypot(*(p - np.array(X.centroid.coords[0])).T); hit &= (d_ > 12) | (up[d_.argmin()] < 2.2)
-        hit[1:] |= hit[:-1].copy(); hit[:-1] |= hit[1:].copy()
+        hit[1:] |= hit[:-1].copy(); hit[:-1] |= hit[1:].copy(); hit = spans.alongside(hit, shapely.contains_xy(onto_, *p.T))
         for a in range(m - 1):
             if hit[a] and hit[a + 1]: aside.append(LineString(p[a:a + 2]).buffer(min(r["w"] + .5, max((q_[a] + q_[a + 1]) / 4, .6))))
     if aside: road_deck = shapely.union_all(polys(road_deck.difference(shapely.union_all(aside)).buffer(-.4).buffer(.4)))
-    road_deck = shapely.union_all(polys(brims.apart(road_deck, deck)))
+    deck = spans.sills(road_deck, [r["g"].buffer(r["w"]) for r in streets], deck, common.drawn(), g1, middles=[r["g"] for r in streets])      # before the slits: a sill would become one
+    before = road_deck; road_deck, deck, rifts, shared = spans.apart(road_deck, [spans.onward(dict(r, past=[k + 1 if k else 0 for k in r["past"]])) for r in ways_on], deck, [r["g"] for r in decks if r["cls"] == "steps"], wide=lambda l: spans.gap(l, deck, g1, raw_), half=[max(l, r) for _, l, r in on_foot_]); rift = before.difference(road_deck)
     rail_deck = shapely.union_all([q for q, c in deckpoly if c in RAIL]).difference(shapely.union_all([road_deck.buffer(UNDER_STREET), *brought]))
     np.save(CACHE / "deck1.npy", deck)
     print("decks", len(decks), "area", round(road_deck.area), round(rail_deck.area), flush=True)
@@ -388,7 +400,7 @@ if __name__ == "__main__":
     road = shapely.union_all([road, shapely.union_all(feet).buffer(.3).buffer(-.3).intersection(road_deck)]); del hem
     # where the two lie at one height there is only the land: two surfaces in one place flicker
     ends = shapely.union_all(ends).buffer(.3).buffer(-.3).intersection(road_deck).difference(shapely.union_all([own_area.buffer(1), tracked, walked])); ends = shapely.union_all([p for p in polys(ends) if p.area > 6]); road_deck = shapely.union_all(polys(road_deck.difference(ends).buffer(-.2).buffer(.2))); print("roadway under bridge ends", len(feet), "of it without a deck", round(ends.area), "m2")
-    road_deck = road_deck.union(road_deck.buffer(.35, join_style="mitre").buffer(-.35, join_style="mitre"))              # no slit where one piece ends and the next begins
+    road_deck = road_deck.union(road_deck.buffer(.35, join_style="mitre").buffer(-.35, join_style="mitre")).difference(rift)              # no slit where one piece ends and the next begins
     under = shapely.union_all(feet).intersection(road_deck).buffer(-.15)              # and where the deck lies just above the land, nobody sees the land beneath it
     lay = {}
     lay["road"] = road
@@ -427,11 +439,12 @@ if __name__ == "__main__":
     # Under closed treetops lies forest floor, also where the map calls the whole park a lawn.
     shade = woods.closed(np.asarray(dsm).reshape(H // 2, 2, W // 2, 2).max(axis=(1, 3)) - ground, X0 - OX, Y0 - OY).intersection(lay["grass"].difference(resi.union(bld.buffer(3)))); print("forest floor under closed treetops", round(shade.area), "m2"); lay["forest"] = lay["forest"].union(shapely.union_all([p for p in polys(shade.buffer(-1).buffer(1)) if p.area > 300]))
     lay.pop("grass_mapped", None)
-    spans.fords(lakes, paths + bikes, shapely.union_all([road_deck, pick(infra, ("pier", "boardwalk"))])); lake = shapely.union_all([shapely.make_valid(r["geometry"]) for r in lakes]).difference(sea)
+    spans.fords(lakes, paths + bikes, shapely.union_all([road_deck, pick(infra, ("pier", "boardwalk")), common.built()])); lake = shapely.union_all([shapely.make_valid(r["geometry"]) for r in lakes]).difference(sea)
     wet = shapely.union_all([sea, lake])
     dry = EXT.difference(wet)
     # What is too steep to be paved, and mapped as nothing, is planted. Where it is as steep as a wall, a footpath gives way too, but not a stair, nor the top of a quay, where the sea floor begins.
     # Where the scan has a sharp edge between two levels, the upper one ends at a wall instead.
+    del dsm, ground      # a gigabyte that nothing below needs
     g1 = np.load(CACHE / "ground.npy", mmap_mode="r")
     # Outside the dense city, what is left between the buildings is old asphalt, not the pale slabs of a plaza: car parks, lots of shops, yards of works and terminals. Heaps in such a yard are bare, other slopes are planted. A strip beside the streets stays, so that they keep their kerbs.
     if CFG.get("yards"):
@@ -442,9 +455,10 @@ if __name__ == "__main__":
     ways_ = shapely.union_all([lay["road"], lay["bike"]]); wet_ = wet.buffer(3); hole_ = common.built()
     through = [q for r in seg if r["subtype"] == "road" and r["class"] != "steps" and r["geometry"].intersects(EXT) for k, g in split(r) if k == "ground" for q in shapely.get_parts(g.difference(mouths)) if q.length > 2]      # what people follow
     step, high, cut = terraces.build(np.asarray(g1, np.float32), np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), burn([ways_, wet_, lay["sand"], hole_], 1.0) > 0, burn(polys(bld), 1.0) > 0, [g for g in (r["g"].difference(mouths) for r in alleys + paths + bikes) if not g.is_empty] + stairs,
-                                      shapely.union_all([ways_.buffer(.1), wet_, hole_.buffer(1), road_deck.buffer(.5), rail_deck.buffer(.5), own_area]), lambda low: common.drawn(heights=coarse(low)), through, burn(polys(wet), 1.0) > 0,
-                                      [shapely.Point(p) for r in seg if r["subtype"] == "road" for k, g in split(r) if k == "tunnel" for q in shapely.get_parts(g) if q.geom_type == "LineString" for p in (q.coords[0], q.coords[-1])])
-    on_ = np.isfinite(high) & ~(burn([road_deck.buffer(1), rail_deck.buffer(1)], 1.0) > 0); deck = np.where(on_, np.round((high + np.where(burn([lay["alley"]], 1.0) > 0, 0, .13)) * 50) / 50, deck).astype(np.float32); np.save(CACHE / "deck1.npy", deck); del on_, high
+                                      shapely.union_all([shapely.make_valid(q) for q in (ways_.buffer(.1), wet_, hole_.buffer(1), road_deck.buffer(.5), rail_deck.buffer(.5), own_area)], grid_size=.01), lambda low: common.drawn(heights=coarse(low)), through, burn(polys(wet), 1.0) > 0,
+                                      [shapely.Point(p) for r in seg if r["subtype"] == "road" for k, g in split(r) if k == "tunnel" for q in shapely.get_parts(g) if q.geom_type == "LineString" for p in (q.coords[0], q.coords[-1])], decks=road_deck)
+    over_ = burn([road_deck], 1.0) > 0; next_ = deck[tuple(ndi.distance_transform_edt(~over_, return_distances=False, return_indices=True))] if over_.any() else deck      # the height of the deck next to each place
+    on_ = np.isfinite(high) & ~over_ & (~(burn([road_deck.buffer(1), rail_deck.buffer(1)], 1.0) > 0) | (np.abs(high - next_) < spans.SEAM) & ~(burn([rail_deck.buffer(1)], 1.0) > 0)); del over_, next_; deck = np.where(on_, np.round((high + np.where(burn([lay["alley"]], 1.0) > 0, 0, .13)) * 50) / 50, deck).astype(np.float32); np.save(CACHE / "deck1.npy", deck); del on_, high
     np.save(CACHE / "ground_low.npy", cut); np.save(CACHE / "ground4_low.npy", coarse(cut)); g1 = cut
     at_ = (g1, X0 - OX, Y0 - OY); free_ = burn([*lay.values(), wet, common.built(), step.buffer(1)], 1.0) == 0; bank = banks.steep(*at_, free_); bank = shapely.union_all([bank, banks.steep(*at_, free_ & (burn([by_quays(wet)], 1.0) > 0), banks.LEAN)], grid_size=.01)
     sheer = banks.steep(*at_, burn([lay[k] for k in ("road", "alley", "bike", "sand", "turf", "gravel", "forest")] + [g.buffer(3) for g in stairs] + [wet.buffer(5), common.built(), road_deck, step.buffer(1)], 1.0) == 0, banks.SHEER)
@@ -457,6 +471,8 @@ if __name__ == "__main__":
     bent = banks.steep(*at_, burn([lay["plaza"]], 1.0) & (burn([lay[k] for k in ("road", "alley", "bike", "path", "sidewalk")] + [g.buffer(3) for g in stairs] + [wet.buffer(5), common.built(), road_deck, step.buffer(1)], 1.0) == 0), banks.PLAZA)
     print("plazas bent up a slope", round(lay["plaza"].intersection(bent).area), "m2", [(round(p.centroid.x), round(p.centroid.y), round(p.area)) for p in polys(bent)]); lay["plaza"] = lay["plaza"].difference(bent); sheer = sheer.union(bent)
     lay["grass"] = shapely.union_all([lay["grass"], bank, sheer])
+    taken = shapely.union_all([bld.buffer(.5), wet.buffer(2), common.built(), road_deck.buffer(1), rail_deck.buffer(1), step.buffer(1), *(shapely.make_valid(lay[k]) for k in ("road", "bike", "sidewalk", "alley", "path", "plaza", "sand", "turf", "gravel", "forest", "grass"))])
+    lay["grass"] = lay["grass"].union(lawns.found(lay["road"], EXT.difference(taken)))        # and where nobody has mapped anything, the scan tells lawn from paving
     order = ["road", "bike", "sidewalk", "alley", "path", "plaza", "sand", "turf", "gravel", "forest", "grass"]
     order += ["paved"]
     lay["paved"] = EXT
@@ -478,15 +494,15 @@ if __name__ == "__main__":
     trod = shapely.union_all([*[final[k] for k in ("path", "bike", "sidewalk", "plaza")], paving.paved], grid_size=.01); seats = benches.off_roads(benches.place(wet, trod, bld, final["road"]), shapely.union_all([final["road"], final["bike"], final["alley"], *[q[1] for q in paving.lay if q[0] in ("road", "bike", "alley")]]), shapely.union_all([wet, bld], grid_size=.01)); paving.put("slab", shapely.union_all([s for *_, s in seats if s is not None]).difference(trod).difference(wet), ("grass", "forest", "gravel", "sand", "turf", "paved"))
     paving.links(paths); paving.held, paving.walls = promenade.seat_walls(paving, through, final["grass"]); paving.lay.insert(0, ("band", shapely.union_all([l.buffer(.23, cap_style="flat") for l in paving.walls]), (*WALKS, "bike", "turf")))
     paving.props = [q for q in paving.props if q[0] not in (PROP["rock_small"], PROP["tall_grass"]) or not road_deck.contains(Point(q[1], q[2]))]      # nothing is planted on a bridge, nor in its shade
-    paving.shores(final["alley"]); paving.put("alley", car_parks(alleys), ("paved",))
-    bare = on_paving(tiled, paving.lay); paving.put("paved", bare, ("path",)); print("footpaths that only cross paved ground", round(bare.area), "m2", flush=True)
+    paving.shores(final["alley"]); paving.natural(seawall.natural(), final["sand"]); paving.reeds(lake); paving.put("alley", car_parks(alleys), ("paved",))
+    bare = on_paving(tiled, paving.lay); paving.put("paved", bare, ("path",)); print("footpaths that only cross paved ground", round(bare.area), "m2", flush=True); paving.stones(seg)
     tiled = [paving.cut(dict(t), box(tx, ty, tx + 400, ty + 400)) for (tx, ty), t in zip(tb, tiled)]
     print("paved places", len(paving.areas), "pieces of edge", len(paving.props), "fans", len(paving.fans), flush=True)
-    pier = pick(infra, ("pier", "boardwalk")).intersection(sea.buffer(2))
-    pl = shapely.union_all([r["geometry"].buffer(1.3) for r in infra if r["class"] in ("pier", "boardwalk") and r["geometry"].geom_type == "LineString" and r["geometry"].intersects(EXT)])
-    tagged = [shapely.make_valid(r["geometry"]) for r in infra if dict(r["source_tags"] or []).get("man_made") == "pier" and r["geometry"].geom_type in ("Polygon", "MultiPolygon")]   # such as a seaplane terminal
-    pier = shapely.union_all([pier, *tagged, *seawall.docks(floats(sea))]).difference(seawall.stone().buffer(1))
-    pier = shapely.union_all(polys(shapely.union_all([pier, pl]).intersection(wet).difference(road_deck).difference(hole))).simplify(.1)
+    pl = shapely.union_all([r["geometry"].buffer(1.3) if r["geometry"].geom_type.endswith("LineString") else shapely.make_valid(r["geometry"]) for r in infra if (r["class"] in ("pier", "boardwalk") or dict(r["source_tags"] or []).get("man_made") == "pier") and r["geometry"].intersects(lake)]).intersection(lake)
+    ways = ROOT / "cities" / CITY / "models/gangways.json"; ways = json.loads(ways.read_text())["ways"] if ways.exists() else []      # a gangway is not a dock: the flat docks end where it comes down
+    found = seawall.docks(planks.seen(sea, planks.flats())); pier, piles = planks.together(found, planks.mapped(sea), shapely.union_all(list(final.values()), grid_size=.01), ways); wharf = shapely.union_all([g for g, _ in piles])
+    print("floating docks", len(pier), "piers on piles", len(piles), flush=True); pier = shapely.union_all([*pier, pl]).difference(seawall.stone().buffer(1))
+    pier = shapely.union_all(polys(pier.intersection(wet).difference(road_deck).difference(hole))).simplify(.1)
     pier = shapely.union_all([g for g in seawall.lasting(polys(pier)) if g.area > 40 or hole.distance(g) > .3])      # no slivers of the mapped dock beside one that a model builds
 
     # what lies on the terraces, and the wall and parapet at their edge; the land carries on a little way under them, so that no slit is left
@@ -507,7 +523,7 @@ if __name__ == "__main__":
     # --- markings ---------------------------------------------------------------
     lights = [r["geometry"] for r in infra if r["class"] == "traffic_signals" and r["geometry"].geom_type == "Point"] + [r["g"] for r in city_layer("signals")]; stops = [r["geometry"] for r in infra if r["class"] == "stop" and r["geometry"].geom_type == "Point"]
     marks = lanes.paint(everyst, cross, lights, stops, [g.buffer(w) for g, w in ((island, .2), (inside, .6)) if not g.is_empty])
-    onto = road_deck.buffer(.1); shapely.prepare(onto); shapely.prepare(ends); marks = [m if m[0] < 16 or onto.contains(LineString(m[1])) else (m[0] - 16, *m[1:]) for m in marks if m[0] < 16 or onto.contains(LineString(m[1])) or ends.contains(LineString(m[1]))]
+    marks = decking.painted(marks, road_deck, ends)
     lt = STRtree([r["g"] for r in everyst])
     ctags = [(r["geometry"], dict(r["source_tags"] or [])) for r in infra if r["class"] == "crossing" and r["geometry"].geom_type == "Point"]
     ct = STRtree([g for g, _ in ctags])
@@ -537,4 +553,4 @@ if __name__ == "__main__":
     print("kerb km", round(sum(l.length for l in kerb) / 1000, 1), "shore km", round(sum(l.length for l in shore) / 1000, 1), "marks", len(marks), "crossings skipped", skipped, flush=True)
     green = shapely.union_all([final[k].intersection(paving.level) for k in ("grass", "turf", "forest", "sand") if k in final]); flush = areal(paving.level.difference(green.difference(paving.bare)))      # places without kerbs: only their lawns have an edge
     pickle.dump(dict(tiles=tiles, flush=flush, kerb=kerb, shore=shore, marks=marks, streets=streets, alleys=alleys, bikes=bikes, paths=paths, decks=decks, cross=cross,
-                     road_deck=road_deck, spans=small.intersection(road_deck), rail_deck=rail_deck, pier=pier, sea=sea, lakes=lakes, lake=lake, final=final, rails=rails, paving=paving, benches=[q[:3] for q in seats], step=step, seam=seam, step_rim=rim, paved=paved, on_deck=[(MAT[k], g.intersection(road_deck).difference(step.buffer(.01))) for k, g in (("bike", tracked), ("sidewalk", walked))], dividers=dividers), open(CACHE / "ground.pkl", "wb"))
+                     road_deck=road_deck, spans=small.intersection(road_deck), rail_deck=rail_deck, pier=pier, wharf=wharf, sea=sea, lakes=lakes, lake=lake, final=final, rails=rails, paving=paving, benches=[q[:3] for q in seats], step=step, seam=seam, rifts=rifts, shared=shared, step_rim=rim, paved=paved, on_deck=[(MAT[k], g.intersection(road_deck).difference(step.buffer(.01))) for k, g in (("bike", tracked), ("sidewalk", walked))], dividers=dividers), open(CACHE / "ground.pkl", "wb"))

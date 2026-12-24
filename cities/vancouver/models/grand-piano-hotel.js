@@ -3,9 +3,9 @@
 // towards Robson and Homer Street, brick on the straight sides. It stands on a base of rosy stone with a pool on its roof, and along
 // Homer Street an open stone frame with a curved steel trellis.
 // Measured in the 2016 federal laser scan: the wave in plan, tower 107.8 m with its roof at 104.9 m, base 36.2 m, frame 46.1 m.
-// From photos of 2007 to 2019 (Flickr 1898599937, 48505597927, 8443120912, 8442034583, 27850322637, 957158254, 957158856, 956300065):
-// floors and mullions, curtains, brick sides with small balconies, bays of the frame, trellis, the way in for cars, the pool terrace.
-// Estimated: number of floors (25), windows of the brick sides, shops, lobby, furniture. The hotel's name is invented. 3D made with: Claude Opus 5.6
+// Two photos on Wikimedia Commons, looked at 2026-12-24: "The Westin Grand light up with heart (49779282363).jpg" and "(49779815341).jpg", GoToVan,
+// 2020: the wave with its floors and windows, bays of the frame, curved trellis, shops at the corner.
+// Guessed: brick sides with small balconies, the way in for cars, the pool terrace, number of floors (25), curtains, colours by day, lobby, furniture. The hotel's name is invented. 3D made with: Claude Opus 5.6
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
 import { canopy } from '../../../src/world/lobby.js';
 import { row } from '../../../src/world/groundfloor.js';

@@ -1,9 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The search and rescue station on its pier beside Vanier Park: a blue building on piles, an open workplace below it, a long deck
 // with a shed at the end and a gangway down to the boats.
-// Place, outlines and heights: federal laser scan 2016, read every half metre; the pier's outline also from OpenStreetMap. Look: a photo
-// on Flickr (7055195959), taken from the shore south of it. Guessed: the north and the east side, the spacing of the piles, what lies
-// on the workbench. The station was rebuilt for its return in 2016 and may look different today. No name, no crest, no sign.
+// Place, outlines and heights: federal laser scan 2016, read every half metre; the pier's outline also from OpenStreetMap. Guessed:
+// the colour, doors and windows of the building, the open workplace, the piles, what lies on the workbench. The station was reopened in 2016,
+// and a new workshop on its concrete wharf was planned in 2021 (https://acee.gc.ca/050/evaluations/document/139068), so it may look different today. No name, no crest, no sign.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front } from '../../../src/world/front.js';
@@ -27,6 +27,7 @@ const wall = (s, a, b, z0, z1, style) => s.panel(f(...a, z0), f(...b, z0), f(...
 
 function pier(s) {
   s.prism(flat(PIER), DECK - .32, DECK, beam, { top: deck });
+  s.prism(box(-3.6, -3.2, -.7, 17.5), -1.5, DECK - .32, beam);                          // the wall that holds the shore where the pier begins
   PIER.forEach((a, i) => { const b = PIER[(i + 1) % PIER.length]; if (i < PIER.length - 1) s.rod(f(...a, DECK - .6), f(...b, DECK - .6), .32, beam, 4); });
   for (let u = 0; u < 69; u += 4) {
     const lo = u < 25 ? 0 : u < 50 ? 6.2 : 11, hi = 16.2, n = Math.round((hi - lo) / 4); s.prism(box(u - .3, u + .3, lo - .4, hi + .4), DECK - .95, DECK - .3, beam);

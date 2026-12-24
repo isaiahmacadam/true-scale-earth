@@ -2,7 +2,7 @@
 // Sheds, workshops and halls whose roofs were read from the laser scan by pipeline/roofs.py. A model file gives the shapes and a
 // few words on how each one looks; this file puts walls, doors, shop windows, awnings and roof edges on them. Knows nothing about
 // any one city. 3D made with: Claude Opus 5.6
-import { Front, frame, pick, rnd, len } from './front.js';
+import { Front, frame, inset, pick, rnd, len } from './front.js';
 import { FINISH, Site } from './site.js';
 import { later } from './later.js';
 import { letters, textWidth } from './oldfront.js';
@@ -40,7 +40,7 @@ function bay(F, D, f, u0, u1, z, top, kind, L, wall, id) {
   if (kind === 'wall') return F.rect(f, u0, foot, u1, top, 0, wall);
   if (kind === 'open') { const o = doorway(u0, u1, z, top); F.hole(f, u0, foot, u1, top, o, WALLS, { wall, side: trim, pane: null }); D.block(f, o[0] - .14, z, o[0], o[3] + .14, 0, .06, trim).block(f, o[2], z, o[2] + .14, o[3] + .14, 0, .06, trim).block(f, o[0], o[3], o[2], o[3] + .14, 0, .06, trim); return; }
   if (kind === 'load') { const h = Math.min(w * .42, 1.7), y = Math.min(top - .35, z + 3), c = st(pick(L.doors || ['#b9402e', '#d9a62e', '#2f5d86', '#53684a'], .25, ...id, 4), { r: .7, finish: FINISH.slats }); F.hole(f, u0, foot, u1, top, [m - h, z, m + h, y], .22, { wall, pane: c }); D.block(f, m - h - .2, y + .05, m + h + .9, y + .15, 0, .1, DARK); return; }
-  const door = kind === 'door', h = door ? Math.min(.95, w * .4) : w / 2 - .22, y0 = door ? z : z + .55, y1 = Math.min(top - .3, z + (door ? 2.5 : 2.95)), o = [m - h, y0, m + h, y1]; F.hole(f, u0, foot, u1, top, o, deep, { wall, side: trim, pane });
+  const door = kind === 'door', h = door ? Math.min(.95, w * .4) : w / 2 - .22, y0 = door ? z : z + .55, y1 = Math.min(top - (L.raft ? .1 : .3), z + (door ? 2.5 : 2.95)), o = [m - h, y0, m + h, y1]; F.hole(f, u0, foot, u1, top, o, deep, { wall, side: trim, pane });
   bars(D, f, o, door ? 2 : Math.max(2, Math.round(h * 2 / .8)), door ? 1 : 3, -deep + .05, door ? st((L.doors || ['#b9402e'])[0], { r: .6 }) : trim, door ? .13 : .08);
   if (door) D.block(f, m + .08, z + .95, m + .12, z + 1.3, -deep + .05, -deep + .1, STEEL); else D.block(f, m - h - .06, y0 - .1, m + h + .06, y0, 0, .1, trim);
 }
@@ -50,7 +50,7 @@ export const WALLS = .3, doorway = (u0, u1, z, top) => { const m = (u0 + u1) / 2
 // What stands along the ground floor of an outer wall w: { n bays, c wide each, kinds, z, top }. id: [building, wall]
 export function ground(w, L, g, id) {
   const l = len([w[0], w[1]], [w[2], w[3]]), low = Math.min(w[6], w[7]), z = Math.max(g, w[4]), n = Math.max(1, Math.round(l / (L.bay || 3.6))), set = MIX[(L.sides || {})[id[1]] || L.g || 'back'], open = (L.open || {})[id[1]] || [];
-  return { n, c: l / n, z, top: Math.min(z + 3.7, low - .05), low, l, set, kinds: Array.from({ length: n }, (_, i) => open.includes(i) ? 'open' : set[Math.floor(rnd(...id, i, 1) * set.length)]) };
+  return { n, c: l / n, z, top: Math.min(z + (L.floors ? (low - z) / L.floors : 3.7), low - .05), low, l, set, kinds: Array.from({ length: n }, (_, i) => open.includes(i) ? 'open' : set[Math.floor(rnd(...id, i, 1) * set.length)]) };
 }
 // the pieces of that wall that stop you: all of it but the open doorways
 function stops(w, L, g, id) {
@@ -64,12 +64,12 @@ const MIX = { shop: ['pane', 'pane', 'door', 'pane', 'load'], work: ['load', 'wa
 function outer(F, D, s, w, L, g, id) {
   const f = frame([w[0], w[1]], [w[2], w[3]]), l = f.l, [a, b] = [w[6], w[7]], low = Math.min(a, b), wall = wallOf(L), z = Math.max(g, w[4]), hang = w[4] > g + 2;
   const cap = (y0, u0, u1) => { const t = (u) => a + (b - a) * u / l; if (Math.max(t(u0), t(u1)) - y0 > .02) F.quad(f(u0, y0), f(u1, y0), f(u1, Math.max(y0, t(u1))), f(u0, Math.max(y0, t(u0))), wall); };
-  if (hang || l < 2.6 || low - z < 2.6) { F.quad(f(0, hang ? w[4] : z - .6), f(l, hang ? w[5] : z - .6), f(l, b), f(0, a), wall); return edge(F, f, a, b, L); }
+  if (hang || l < 2.6 || low - z < (L.raft ? 1.9 : 2.6)) { F.quad(f(0, hang ? w[4] : z - .6), f(l, hang ? w[5] : z - .6), f(l, b), f(0, a), wall); return edge(F, f, a, b, L); }
   const { n, c, top, set, kinds } = ground(w, L, g, id), shopping = set === MIX.shop || set === MIX.glass;
   kinds.forEach((k, i) => bay(F, D, f, i * c, (i + 1) * c, z, top, k, L, wall, [...id, i]));
   if (L.base) for (let i = 0; i < n; i++) if (kinds[i] === 'wall') F.rect(f, i * c, z - .6, (i + 1) * c, z + 1, .055, st(L.base, { r: .8 }));
   // above the ground floor: rows of windows where there is room
-  let y = top; const floors = L.up === 0 ? 0 : Math.max(0, Math.floor((low - top - .5) / 2.9)), fh = floors ? (low - top - .2) / floors : 0;
+  let y = top; const floors = L.up === 0 ? 0 : L.floors ? L.floors - 1 : Math.max(0, Math.floor((low - top - .5) / 2.9)), fh = floors ? (low - top - .2) / floors : 0;
   for (let k = 0; k < floors; k++, y += fh) for (let i = 0; i < n; i++) { const u = i * c, on = rnd(...id, i, k, 7) < (L.up ?? .7), e = Math.min(1.15, c * .34), m = u + c / 2, o = [m - e, y + fh * .28, m + e, y + fh * .28 + Math.min(1.7, fh * .6)]; if (!on) { F.rect(f, u, y, u + c, y + fh, 0, wall); continue; } const trim = st(L.t || '#d9d6cb', { r: .6 }); F.hole(f, u, y, u + c, y + fh, o, .12, { wall, side: trim, pane: pick(PANES, .3, ...id, i, k) }); bars(D, f, o, 3, 2, -.07, trim, .07); }
   cap(y, 0, l);
   if (L.gable && Math.abs(a - b) > 1.5) { const t = st(L.gable, { r: .5 }), hi = a > b ? 0 : l, sl = (b - a) / l, m = Math.min(l - .5, (Math.max(a, b) - y - 1) / Math.abs(sl)); if (m > 1.2) { const u = (q) => hi ? hi - q : q, h = (q) => a + sl * u(q) - .55, P = [f(u(.25), y + .25, .06), f(u(m), y + .25, .06), f(u(m), Math.max(y + .3, h(m)), .06), f(u(.25), h(.25), .06)]; hi ? F.quad(P[1], P[0], P[3], P[2], PANES[2]) : F.quad(P[0], P[1], P[2], P[3], PANES[2]); for (let q = .25; q <= m; q += Math.max(.8, (m - .25) / Math.max(1, Math.round((m - .25) / 1.3)))) D.bar(f, u(q) - .05, y + .25, u(q) + .05, Math.max(y + .3, h(q)), .06, .13, t); D.bar(f, Math.min(u(.25), u(m)), y + .2, Math.max(u(.25), u(m)), y + .3, .06, .13, t); } }
@@ -87,13 +87,17 @@ function boards(D, L, list, g) {
   [L.name].flat().forEach((t, i) => { const [w, l] = room[i] || []; if (!w) return; const h = Math.min(.4, (l - 1.4) / textWidth(t, 1)), wide = textWidth(t, h), u = (l - wide) / 2, f = frame([w[0], w[1]], [w[2], w[3]]), z = Math.max(g, w[4]) + 3.8, dark = i % 2 === 0; D.block(f, u - .35, z, u + wide + .35, z + .68, .02, .12, st(dark ? '#2b2f31' : '#efe9da', { r: .7 })); letters(D, f, t, u, z + (.68 - h) / 2, h, .15, st(dark ? '#f1e9d2' : '#7a2f28', { r: .6, glow: dark ? .35 : 0 }), 1.7); });
 }
 
+// What a floating building stands on: a deck that reaches a little further than each of its roofs, `out` metres, on black floats.
+function raft(F, f, g, out) { const p = inset(f, -out); F.prism(p.map(([x, y]) => [x, y]), g - 1, g - .06, st('#2b2d2d', { r: .8 }), st('#857a69', { r: .92, finish: FINISH.boards })); }
+
 // A list of buildings. `body` holds what is always drawn, `fine` what is drawn from close by; both are Fronts.
 function sheds(s, F, D, list, from = 0) {
   list.forEach((b, i) => {
     const k = from + i;
-    const L = b.l, run = b.t || 0, flat = st(L.tar || '#83817a', { r: .96 }), sheet = st(L.r, { ...(L.rf === 'shingle' ? { finish: FINISH.shingles, r: .95 } : { finish: FINISH.ribs, r: .55, m: .2 }), run }), g = b.g ?? s.terrain.level(b.f[0][0][0], b.f[0][0][1]) + .12;
+    const L = b.l, run = b.t || 0, flat = st(L.tar || '#83817a', { r: .96 }), sheet = st(L.r, { ...(L.rf === 'shingle' ? { finish: FINISH.shingles, r: .95 } : { finish: FINISH.ribs, r: .55, m: .2 }), run }), g = b.g !== undefined ? b.g + (b.lift || 0) : s.terrain.level(b.f[0][0][0], b.f[0][0][1]) + .12;
     for (const f of b.f) { const q = slope(f); q > 1.1 && L.steep ? F.flat(f, pick(PANES, .4, k, f.length)) : F.flat(f, q > .06 || L.metal ? sheet : flat); s.roofs.push(f.reduce((n, p) => n + p[2], 0) / f.length, 1, f.length, ...f.flatMap(([x, y]) => [x, y]), 0); }
     if (L.name) boards(D, L, b.w || [], g);
+    if (L.raft) for (const f of b.f) raft(F, f, g, L.raft);
     (b.w || []).forEach((w, i) => {
       if (w[0] === w[2] && w[1] === w[3]) return;
       const f = frame([w[0], w[1]], [w[2], w[3]]); if (w[8]) { for (const p of stops(w, L, g, [k, i])) s.walls.push(...p); return outer(F, D, s, w, L, g, [k, i]); }

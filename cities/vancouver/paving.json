@@ -1,31 +1,40 @@
 {
   "_help": "What the ground is made of and what stands at the edge of it, place by place. Read by pipeline/paving.py. Coordinates are metres from the city's origin, x east and y north. Surfaces are drawn in src/core/materials.js, edges and lamps in src/world/props.js.",
-  "_sources": "Widths of the seawall: City of Vancouver waterfront inventory, surveyed 2005. Gastown sidewalk pattern: City of Vancouver streetscape drawing, 2016. Paving, railings and lamps: seen in photos from Wikimedia Commons, 2010 to 2026. Positions: OpenStreetMap and City of Vancouver open data.",
+  "_sources": "Widths of the seawall: City of Vancouver waterfront inventory, surveyed 2005. Gastown sidewalk pattern: City of Vancouver streetscape drawing, 2016. Paving, railings and lamps: seen in photos from Wikimedia Commons, 2010 to 2026. Yaletown's brick walk, granite edge, bent blue lamps and pale blue railing are guesses; where each edge begins: its height in the laser scan of 2016. Positions: OpenStreetMap and City of Vancouver open data.",
 
   "_land": "Quays and decks that the map shows as open water, outlined from the laser scan. seen: how the outline was found.",
   "land": [
     { "name": "Head of False Creek: quay, Science World's deck, boat basin", "seen": "federal laser scan 2016; the mapped shore was up to 24 m too far inland",
       "outline": [[1330, -1063.5], [1287, -1063.5], [1266, -1063.5], [1262, -1067], [1261.5, -1135], [1257.5, -1139], [1257.5, -1206.2], [1248, -1205.6], [1238, -1205], [1225, -1207.5], [1214, -1214], [1219.5, -1222.5], [1212.5, -1231], [1208.5, -1241], [1207.2, -1251], [1208.8, -1262], [1212.5, -1272], [1205.5, -1279], [1212, -1287], [1225, -1293.5], [1240, -1296.3], [1256, -1293.8], [1266, -1288.5], [1276, -1281.5], [1297, -1281.5], [1297, -1300], [1311, -1311], [1313, -1314], [1313, -1352], [1310, -1359], [1302, -1366], [1299, -1367.5], [1277, -1367.5], [1277, -1361], [1271, -1361], [1271, -1368], [1208, -1368], [1208, -1390], [1330, -1390]] },
     { "name": "Granville Island: wharf north of the public market", "seen": "federal laser scan 2016: a level deck at 3.7 m", "outline": [[-1094, -1287], [-1094, -1267], [-1043.2, -1267], [-1043.2, -1287]] },
-    { "name": "Granville Island: deck east of the public market", "seen": "federal laser scan 2016: a level deck at 3.6 m", "outline": [[-1006, -1291], [-996, -1286.5], [-987, -1292.5], [-977.5, -1302.5], [-981.5, -1310.3], [-990, -1317], [-1000, -1311]] }
+    { "name": "Granville Island: deck east of the public market", "seen": "federal laser scan 2016: a level deck at 3.6 m", "outline": [[-1006, -1291], [-996, -1286.5], [-987, -1292.5], [-977.5, -1302.5], [-981.5, -1310.3], [-990, -1317], [-1000, -1311]] },
+    { "name": "Olympic Village: boardwalk around the basin", "seen": "federal laser scan 2016: a level deck at 4.1 m, its edge up to 5 m further out than the mapped shore", "outline": [[953, -1368], [954.8, -1365.4], [954.8, -1359.3], [963, -1359.3], [963, -1391], [962.5, -1397], [961.8, -1426.5], [1004, -1427.4], [1004, -1432], [954, -1432]] },
+    { "name": "Olympic Village: lookout at the west end of the boardwalk", "seen": "federal laser scan 2016", "outline": [[884.6, -1368], [884.6, -1360.6], [890, -1360.6], [890, -1363.6], [955, -1365.4], [955, -1370]] },
+    { "name": "Olympic Village: lookout among the trees", "seen": "federal laser scan 2016", "outline": [[1022.6, -1376], [1022.6, -1370.2], [1027.9, -1370.2], [1027.9, -1376]] },
+    { "name": "Olympic Village: lookout beside the small bay", "seen": "federal laser scan 2016", "outline": [[1055.6, -1392], [1055.6, -1379.6], [1060.8, -1379.6], [1060.8, -1392]] }
   ],
 
-  "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. kerb: a pale edge along the land side. beds: tall grass and boulders beside it. bench: which bench stands there. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
+  "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. kerb: a pale edge along the land side. rim: width of a pale edge at the water, on which the railing stands. stones: a row of granite blocks at the foot of the railing. beds: tall grass and boulders beside it. bench: which bench stands there. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
   "quays": [
     { "name": "Harbour Green Park", "from": [143, 586], "to": [-150, 757], "walk": 6, "surface": "seawalk", "bike": 4, "bands": 9, "strip": "grass", "edge": "blocks", "lamp": "lantern", "lamps_every": 14, "bench": "bench_iron" },
     { "name": "Coal Harbour marina", "from": [-168, 764], "to": [-538, 813], "walk": 5, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 16, "bench": "bench_iron" },
     { "name": "Coal Harbour, west basin", "from": [-538, 813], "to": [-690, 918], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
     { "name": "Coal Harbour, Denman Street end", "from": [-690, 918], "to": [-830, 1002], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
     { "name": "False Creek at Granville Bridge", "from": [-500, -1512], "to": [-352, -1510], "walk": 7, "surface": "brickwalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
-    { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22, "bench": "bench_steel" },
-    { "name": "Yaletown quay", "from": [-100, -1502], "to": [338, -1319], "walk": 6, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
-    { "name": "Coopers' Park", "from": [353, -1332], "to": [545, -1283], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "coping", "lamp": "globe", "lamps_every": 24 },
+    { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22, "bench": "bench_steel" },
+    { "name": "Yaletown, foot of Drake Street", "from": [-100, -1502], "to": [78.6, -1453.4], "walk": 6, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Yaletown, beside the trees at Drake Street", "from": [78.6, -1453.4], "to": [88.9, -1427], "walk": 4.5, "surface": "brickwalk", "edge": "blocks", "lamp": "hook", "lamps_every": 24 },
+    { "name": "Yaletown, granite edge", "from": [88.9, -1427], "to": [89.5, -1331], "walk": 7, "surface": "brickwalk", "edge": "blocks", "lamp": "hook", "lamps_every": 24, "bench": "bench_steel" },
+    { "name": "Yaletown quay", "from": [89.5, -1331], "to": [338, -1319], "walk": 7, "surface": "brickwalk", "edge": "rail_grey", "stones": true, "lamp": "hook", "lamps_every": 24, "bench": "bench_steel" },
+    { "name": "Coopers' Park", "from": [353, -1332], "to": [463, -1327], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "coping", "lamp": "globe", "lamps_every": 24 },
+    { "name": "Coopers' Park, east", "from": [463, -1327], "to": [545, -1283], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "rail_grey", "lamp": "globe", "lamps_every": 24 },
     { "name": "Plaza of Nations", "from": [545, -1283], "to": [768, -1160], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, north quay", "from": [1266, -1063.5], "to": [1216, -1213], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, south deck", "from": [1207, -1280], "to": [1276, -1281.5], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 24 },
     { "name": "Boat basin", "from": [1276, -1281.5], "to": [1208, -1368], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Olympic Village, east", "from": [1207, -1380], "to": [1078, -1392], "walk": 3, "reach": 20, "surface": "seawalk", "edge": "rail_cable", "lamp": "disc" },
-    { "name": "Olympic Village, basin and west", "from": [1062, -1391], "to": [845, -1354], "walk": 3, "reach": 24, "surface": "seawalk", "edge": "rail_cable", "lamp": "disc" },
+    { "name": "Olympic Village, small bay", "from": [1074, -1391.5], "to": [1056, -1380], "walk": 3, "reach": 20, "surface": "seawalk", "edge": "rail_cable", "lamp": "disc" },
+    { "name": "Olympic Village, basin and west", "from": [1003, -1427.4], "to": [884.6, -1361], "walk": 5.5, "surface": "boards", "edge": "rail_cable", "lamp": "disc" },
     { "name": "South shore", "from": [500, -1488], "to": [212, -1704], "walk": 4, "surface": "seawalk", "bike": 4, "edge": "low_wall", "lamp": "boxlamp", "lamps_every": 22 }
   ],
 
@@ -55,15 +64,21 @@
   "_squares": "Round areas, for junctions that are paved as one. bike: a bike path across it has the same bricks.",
   "_plantings": "Flower beds with a clipped hedge around them. outline: the hedge's middle, or at and radius. high: of the hedge, in metres. flowers: roses and summer flowers inside. Read by pipeline/16_gardens.py.",
   "plantings": [
-    { "name": "George Wainborn Park, at the end of Homer Street", "high": 0.65, "flowers": true, "outline": [[-548.6, -1275.8], [-542.4, -1281.9], [-551.2, -1289.2], [-555.9, -1285.0]], "seen": "federal laser scan 2016, photo 46719691941 on Flickr, July 2018" },
-    { "name": "George Wainborn Park, giant sequoia by the fountain", "high": 0.5, "at": [-589.0, -1323.4], "radius": 3.9, "seen": "federal laser scan 2016, photo 39754776513 on Flickr, July 2018" },
-    { "name": "George Wainborn Park, round bed by the water", "high": 0.75, "flowers": true, "at": [-621.2, -1406.0], "radius": 2.7, "seen": "federal laser scan 2016, photo 8743649707 on Flickr" }
+    { "name": "George Wainborn Park, at the end of Homer Street", "high": 0.65, "flowers": true, "outline": [[-548.6, -1275.8], [-542.4, -1281.9], [-551.2, -1289.2], [-555.9, -1285.0]], "seen": "federal laser scan 2016. The flowers are a guess" },
+    { "name": "George Wainborn Park, giant sequoia by the fountain", "high": 0.5, "at": [-589.0, -1323.4], "radius": 3.9, "seen": "federal laser scan 2016. That the tree is a giant sequoia is a guess" },
+    { "name": "George Wainborn Park, round bed by the water", "high": 0.75, "flowers": true, "at": [-621.2, -1406.0], "radius": 2.7, "seen": "federal laser scan 2016. The flowers are a guess" }
   ],
   "_shores": "A shore without a quay between two points: boulders over the first `rocks` metres of the slope, rough grass up to `grass` metres from the water. lamp, lamps_every: lamp posts along its bike path.",
+  "_reeds": "A brook or a pond with tall grass and stones on its banks: around at, as far as radius. share: how much of the bank is grown over.",
+  "reeds": [
+    { "name": "Hinge Park, the brook", "at": [779, -1512], "radius": 62, "share": 0.7, "seen": "reed and grass beds, old logs along the wetland: the landscape architects, https://pwlpartnership.com/case-studies/southeast-false-creek, read December 2026. How dense they stand and the stones are a guess" }
+  ],
   "_grounds": "Land that the map says nothing about and that is not paved. surface: what lies there. verge: metres of rough grass along the paths.",
   "_commons": "Places without kerbs, where everybody shares the lanes. outline: how far it goes. lanes: paving of the streets and walks. yards: all the rest. decks: timber wharves, a step higher.",
   "shores": [
-    { "name": "False Creek, east of the stadium", "from": [850, -1064], "to": [1272, -1004], "rocks": 7.5, "grass": 15, "lamp": "globe", "lamps_every": 24, "seen": "photos of 2019 and 2022 on Flickr (49168801372 and 51825217847): a slope of boulders, grass, then the bike path and the walk, no railing. Slope: laser scan of 2018. The lamps are a guess, the same as on the walks before and after" }
+    { "name": "False Creek, east of the stadium", "from": [850, -1064], "to": [1272, -1004], "rocks": 7.5, "grass": 15, "lamp": "globe", "lamps_every": 24, "seen": "the slope: laser scan of 2018. The boulders, the grass and that there is no railing are guesses, the lamps too, the same as on the walks before and after" },
+    { "name": "Olympic Village, point beside the basin", "from": [1055.6, -1381], "to": [1004, -1407], "rocks": 8, "grass": 24, "seen": "slope and trees: federal laser scan 2016. The boulders are a guess after the City's public realm plan of June 2006, which names large boulders by the water" },
+    { "name": "Olympic Village, west of the boardwalk", "from": [884.6, -1362], "to": [836, -1356], "rocks": 7, "grass": 11, "seen": "federal laser scan 2016: a natural bank with shrubs. The boulders are a guess" }
   ],
   "grounds": [
     { "name": "City land between Cambie Bridge and Hinge Park", "outline": [[498, -1478], [560, -1470], [640, -1440], [716, -1430], [728, -1452], [716, -1530], [620, -1570], [500, -1560]], "surface": "gravel", "verge": 4, "seen": "a guess: undeveloped city land, empty in the laser scan of 2018" },

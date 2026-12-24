@@ -16,6 +16,7 @@ from common import *
 
 HALFW = dict(motorway=7, trunk=7.5, primary=6.5, secondary=6, tertiary=5.5, unclassified=4.6, residential=4.4, living_street=3.4, service=2.7)
 STEP, MAX_GRADE = 4.0, .16
+SAG = 1.6           # metres that a whole stretch of a deck may lie off the first guess, and still be believed
 HEAD = 1.5          # metres that the bare ground drops below a street where a bridge has begun
 
 
@@ -58,10 +59,10 @@ def solve(seg, dtm, dsm, measured=False, log=print):
     mid = hi.reshape(n, len(o[0]), len(al))[:, 3:6].reshape(n, -1); m0 = np.median(mid, 1); r0 = np.percentile(mid, 80, axis=1) - np.percentile(mid, 20, axis=1)
     w0[deck] = 0; z1 = np.where(deck, m0, z1); w1 = np.where(deck, np.where(r0 < .3, 1.6, np.where(r0 < .8, .5, .04)), w1)
     # bending: within a street, and straight on through a junction
-    I, J, V, m = [], [], [], 0
+    I, J, V, middle, m = [], [], [], [], 0
     def bend(a, b, c, h0, h1, w):
         nonlocal m
-        k = w / ((h0 + h1) / 2) * STEP; I.extend([m] * 3); J.extend([a, b, c]); V.extend([k / h0 * STEP, -k * (1 / h0 + 1 / h1) * STEP, k / h1 * STEP]); m += 1
+        k = w / ((h0 + h1) / 2) * STEP; I.extend([m] * 3); J.extend([a, b, c]); V.extend([k / h0 * STEP, -k * (1 / h0 + 1 / h1) * STEP, k / h1 * STEP]); middle.append(b); m += 1
     links = {}; E = []                                    # every way out of a shared point, with the piece it belongs to
     for ci, c in enumerate(chains):
         q, s = c["n"], np.maximum(np.diff(c["s"]), .3); E += [(a, b, h) for a, b, h in zip(q, q[1:], s) if a != b]
@@ -79,11 +80,24 @@ def solve(seg, dtm, dsm, measured=False, log=print):
     # start stiff and trusting, then let each point pick the reading that fits its street
     z = np.where((w1 > 1) & (np.abs(z1 - z0) < 6), z1, z0); steep = np.zeros(len(E)); excess = np.zeros(len(E)); stiff = D.T @ D; both = np.abs(z1 - z0) < .4       # where bare ground and visible surface agree, that is the street
     fit = lambda r_, tol: np.where(both, 1 / np.sqrt(1 + (r_ / tol) ** 2), 1 / (1 + (r_ / tol) ** 2) ** 2)
-    for it in range(24):
+    # A bridge often starts to climb within a few metres. A stiff street would cut that corner and then take the scan for a mistake. So a reading on
+    # a deck is judged by its neighbours: a lamp or a truck stands out from them, where all are off together the deck really bends
+    spans_ = [np.array(c["n"]) for c in chains if c["kind"] == "bridge" and len(c["n"]) > 4]; sure = deck & (r0 < .6)
+    def together(r_):
+        off = np.zeros(n)
+        for q in spans_: off[q] = np.where(deck[q], ndi.median_filter(np.r_[r_[q[1]], r_[q[1:-1]], r_[q[-2]]], 7, mode="nearest"), 0)
+        return np.clip(off, -SAG, SAG)
+    supple = np.zeros(n, bool)
+    for it in range(30):
         # 16 rounds with a supple street decide which reading is right; after that the choice stands and the street is made smooth
         big = 60. if it < 16 else 500.
         if it == 0: a0, a1 = np.where(deck, 0, w0 * both + .02), np.where(deck, w1, w1 * both + .02)
-        elif it <= 16: tol = max(.25, 1.6 * .82 ** it); a0, a1 = w0 * fit(z - z0, tol), w1 * fit(z - z1, tol * np.where(deck, 2, 1))
+        elif it <= 16: tol = max(.25, 1.6 * .82 ** it); a0, a1 = w0 * fit(z - z0, tol), w1 * fit(z - z1 - together(z - z1), tol * np.where(deck, 2, 1))
+        if it > 23:                                         # and there the finished street may bend as well
+            if it < 27: supple |= sure & (a1 > .2) & (np.abs(z - z1) > .2)
+            near = supple.copy()
+            for _ in range(4): near[A] |= near[B]; near[B] |= near[A]
+            K = sp.diags(np.where(near[middle], .12, 1.)) @ D; stiff = K.T @ K
         M = sp.diags(a0 + a1 + 1e-4) + big * stiff + G.T @ sp.diags(steep) @ G; z = splu(M.tocsc()).solve(a0 * z0 + a1 * z1 + 1e-4 * z + G.T @ (steep * excess))
         g = G @ z; over = np.abs(g) > MAX_GRADE; steep = np.where(over, 400., steep * .6); excess = np.clip(g, -MAX_GRADE, MAX_GRADE)
     log(f"street profile: {n} points, {sum(len(c['n']) for c in chains)} on {len(chains)} pieces; moved off the bare ground by over 1 m at {int((np.abs(z - z0) > 1).sum())}; steepest {np.abs(G @ z).max():.2f}")
@@ -230,6 +244,24 @@ def past(shape, chains):
     b = [c["g"].buffer(c["w"] + 11, cap_style="flat") for c in chains if c["kind"] == "bridge" and not c.get("flat")]; return burn(b, 1.0) > 0 if b else np.zeros(shape, bool)
 
 
+def shoulders(v, xy, z, chains):
+    """Where a street meets its bridge it is as wide as the bridge, with sidewalks that the street's own width leaves out. Often a cross street
+    lies right there, lower down: the corner between them would sink to its level. So the land beside the last metres of the street counts as street
+    as well, wherever the bare ground of the scan lies at the same height."""
+    ends = {n for c in chains if c["kind"] == "bridge" and not c.get("flat") for n in (c["n"][0], c["n"][-1])}; out = []; h, w = v.shape
+    for c in chains:
+        if c["kind"] != "ground" or c["cls"] == "service" or c.get("faint") or c.get("flat") or len(c["n"]) < 2: continue
+        q = xy[c["n"]]; L = c["s"][-1]
+        for e, node in ((0, c["n"][0]), (L, c["n"][-1])):
+            if node not in ends or L < 3: continue
+            s = np.arange(0, min(10., L), 1.); s = s if e == 0 else L - s; x, y, t = (np.interp(s, c["s"], k) for k in (q[:, 0], q[:, 1], z[c["n"]])); d = np.array([x[-1] - x[0], y[-1] - y[0]]); d /= max(np.hypot(*d), 1e-6)
+            for o in (4, 6, 8, 10):
+                for a in (-o, o):
+                    X, Y = x - d[1] * a, y + d[0] * a; j, i = (Y + OY - Y0).astype(int), (X + OX - X0).astype(int); ok = (j >= 0) & (j < h) & (i >= 0) & (i < w); land = np.full(len(X), np.nan); land[ok] = v[j[ok], i[ok]]; ok &= np.abs(np.nan_to_num(land, nan=99.) - t) < .6
+                    out.append(np.column_stack([X, Y, np.clip(t, land - .2, land + .2), np.full(len(X), 1.), np.full(len(X), .6)])[ok])
+    return out
+
+
 def flatten(v, xy, z, chains):
     """Lay the profile into the 1 m ground: level across the street and its sidewalks, then easing into the land."""
     h, w = v.shape; num, den, far = np.zeros((h, w), np.float32), np.zeros((h, w), np.float32), np.full((h, w), 1e3, np.float32); P = []
@@ -237,7 +269,7 @@ def flatten(v, xy, z, chains):
         if c["kind"] == "bridge": continue
         s = np.arange(0, c["s"][-1] + .5, 1.); s = np.minimum(s, c["s"][-1]); q = xy[c["n"]]
         P.append(np.column_stack([np.interp(s, c["s"], q[:, 0]), np.interp(s, c["s"], q[:, 1]), np.interp(s, c["s"], z[c["n"]] - c.get("drop", 0)), np.full(len(s), c["w"]), np.full(len(s), .04 if c.get("faint") else .25 if c["cls"] == "service" else 1.)]))
-    P = np.concatenate(P); j, i = (P[:, 1] + OY - Y0).astype(int), (P[:, 0] + OX - X0).astype(int); ok = (j >= 0) & (j < h) & (i >= 0) & (i < w); P, j, i = P[ok], j[ok], i[ok]
+    P = np.concatenate(P + shoulders(v, xy, z, chains)); j, i = (P[:, 1] + OY - Y0).astype(int), (P[:, 0] + OX - X0).astype(int); ok = (j >= 0) & (j < h) & (i >= 0) & (i < w); P, j, i = P[ok], j[ok], i[ok]
     np.add.at(num, (j, i), P[:, 2] * P[:, 4]); np.add.at(den, (j, i), P[:, 4]); base = np.float32(P[:, 2].mean()); num -= base * den
     A, B = ndi.gaussian_filter(num, 2.6, truncate=6.5), ndi.gaussian_filter(den, 2.6, truncate=6.5); Z = base + A / np.maximum(B, 1e-12)
     for hw in np.unique(P[:, 3]):                           # distance to the kerb of the nearest street

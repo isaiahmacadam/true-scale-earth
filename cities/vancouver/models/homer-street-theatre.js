@@ -3,9 +3,9 @@
 // end of a barrel roof in dark metal shingles, a tall cone of glass over the doors and a round glass canopy.
 // Measured in the 2016 federal laser scan: outline, front wall 46.1 m, barrel roof 51.2 m, stage house 58.4 m with an open arch of slats up to
 // 61.4 m over its roof, tip of the cone 49 m, round canopy 29.5 m, long canopy 29.4 to 30.8 m.
-// From two photos (Flickr 8587628676 of 2013 by day, 51755505246 of 2021 at night): the steps, the pattern of the shingles, rings of the cone,
-// row of piers, arch with two posters, slots below the edge, white light along the steps, the cross.
-// Estimated: lobby, floors behind the glass, lane side, width of the slats. The posters are invented. 3D made with: Claude Opus 5.6
+// Photo on Wikimedia Commons, looked at 2026-12-24: "Ctrperformingarts-van.jpg", Arnold C, 2006: granite in courses, slots below the edge, stepped
+// top with the shingles behind it, rings of the cone, round canopy, piers and doors.
+// Guessed: the arch with two posters, white light along the steps, the cross, lobby, floors behind the glass, lane side, width of the slats. The posters are invented. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
 import { room } from '../../../src/world/lobby.js';

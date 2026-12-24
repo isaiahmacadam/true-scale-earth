@@ -8,7 +8,9 @@ adds "f", the flat faces of the roof as [x, y, z] corners, "w", the walls below 
 roof. A roof is taken as a profile across the building that stays the same for some length: gables, sheds, saw teeth and flat roofs
 in any order. Needs steps 01 and 02. Options per building: "a" the direction of the ridge in degrees, "cap" the height above which
 the scan shows something else (a bridge, a tree), "flat" one height for a roof that the scan can't see, "price" what one
-more length costs (higher is simpler), "g" the height of the ground."""
+more length costs (higher is simpler), "g" the height of the ground, "near" how far the outline may be moved, in metres, to where the scan
+shows the building: what floats is often drawn a little beside its real place. "lift" for what floats: how much higher the water of the
+game stands than the water on the day of the scan (0.7 m in Coal Harbour: docks lie at 0.25 in the scan and at 0.95 in the game)."""
 import json, math, sys, warnings
 from pathlib import Path
 import numpy as np, shapely
@@ -49,7 +51,9 @@ class Scan:
 
     def at(self, x, y):
         j, i = ((np.asarray(y) - (Y0 - OY)) * 2).astype(int), ((np.asarray(x) - (X0 - OX)) * 2).astype(int); lo = (slice(j.min() - 3, j.max() + 4), slice(i.min() - 3, i.max() + 4)); h = np.asarray(self.h[lo]).astype(float)
-        leaf = ndi.uniform_filter(self.many[lo].astype(np.float32), 5) / np.maximum(ndi.uniform_filter(self.every[lo].astype(np.float32), 5), .04); return h[j - lo[0].start, i - lo[1].start], leaf[j - lo[0].start, i - lo[1].start]
+        half = tuple(slice(q.start // 2, q.stop // 2 + 1) for q in lo)                    # the echoes were counted per metre, the heights per half metre
+        leaf = ndi.uniform_filter(self.many[half].astype(np.float32), 3) / np.maximum(ndi.uniform_filter(self.every[half].astype(np.float32), 3), .04)
+        return h[j - lo[0].start, i - lo[1].start], leaf[j // 2 - half[0].start, i // 2 - half[1].start]
 
 
 def read(scan, poly, turn, b):
@@ -80,6 +84,13 @@ def profile(V, m, wide, b):
         if len(out) > 1 and e[1] - e[0] < 3 and abs(e[3] - e[2]) > 1.3 * (e[1] - e[0]) and e[5 - inner] < e[inner]: e[5 - inner] = e[inner]
     p, q = out[0], out[-1]; s, t = (p[3] - p[2]) / (p[1] - p[0]), (q[3] - q[2]) / (q[1] - q[0]); p[2] -= s * .6; p[0] -= .6; q[3] += t * .6; q[1] += .6       # the eaves stand out a little
     return ([[p[0] - 99, p[0], p[2], p[2]]] if p[0] > V[0] + 1 else []) + out + ([[q[1], q[1] + 99, q[3], q[3]]] if q[1] < V[-1] - 1 else [])
+
+
+def settle(scan, b, poly):
+    """The outline moved to where the scan shows the building: most of it high, and little of a rim around it."""
+    x0, y0, x1, y1 = poly.buffer(b["near"] + 3).bounds; x, y = np.meshgrid(np.arange(x0, x1, .5), np.arange(y0, y1, .5)); high = np.nan_to_num(scan.at(x, y)[0]) > b.get("g", 3.8) + 1; n = int(b["near"] * 2)
+    inside, rim = (shapely.contains_xy(g, x, y).astype(float) for g in (poly, poly.buffer(2.5).difference(poly))); fits = lambda i, j: (lambda h: (h * inside).sum() / inside.sum() - (h * rim).sum() / rim.sum())(np.roll(high, (-j, -i), (0, 1)))
+    i, j = max(((i, j) for i in range(-n, n + 1) for j in range(-n, n + 1)), key=lambda k: fits(*k) - .002 * math.hypot(*k)); return affinity.translate(poly, i / 2, j / 2)
 
 
 def roof(scan, b, poly):
@@ -133,9 +144,11 @@ def sides(all_faces, ground):
 def main(path):
     path = Path(path); d = json.loads(path.read_text()); scan = Scan(); B = {r["id"]: r["geometry"] for r in layer("building")}; faces = []
     for k, b in enumerate(d["buildings"]):
-        poly = Polygon(b["o"]) if "o" in b else next(g for i, g in B.items() if i.startswith(b["i"])); poly = max(shapely.get_parts(shapely.make_valid(poly.simplify(.3))), key=lambda g: g.area); f, b["u"], b["t"] = roof(scan, b, poly); faces += [(k, q) for q in f]; b["f"] = f
+        poly = Polygon(b["o"]) if "o" in b else next(g for i, g in B.items() if i.startswith(b["i"])); poly = max(shapely.get_parts(shapely.make_valid(poly.simplify(.3))), key=lambda g: g.area)
+        if b.get("near"): poly = settle(scan, b, poly)
+        f, b["u"], b["t"] = roof(scan, b, poly); f = [[[x, y, round(z + b.get("lift", 0), 1)] for x, y, z in q] for q in f]; faces += [(k, q) for q in f]; b["f"] = f
         print(b.get("i", b.get("n")), "faces", len(f), "z", sorted({q[2] for p in f for q in p})[:: max(1, len(f) // 3)][:6], "units", len(b["u"]))
-    for k, w in sides(faces, [b.get("g", 3.8) for b in d["buildings"]]).items(): d["buildings"][k]["w"] = w
+    for k, w in sides(faces, [b.get("g", 3.8) + b.get("lift", 0) for b in d["buildings"]]).items(): d["buildings"][k]["w"] = w
     keys = lambda b: "    " + json.dumps(b, separators=(",", ":"), ensure_ascii=False)
     path.write_text(json.dumps({k: v for k, v in d.items() if k != "buildings"}, ensure_ascii=False)[:-1] + ',\n  "buildings": [\n' + ",\n".join(map(keys, d["buildings"])) + "\n  ]}\n"); print(path.stat().st_size // 1024, "KB")
 

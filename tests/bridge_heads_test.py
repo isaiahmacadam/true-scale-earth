@@ -17,4 +17,8 @@ common._raised = found; xy, z, chains, _ = roads.solve(seg, dtm, dsm, measured=T
 assert g[80, WALL + 6] < 13 and g[80, WALL - 12] > 19.5, f"the street goes on past its wall as a hill: {g[80, WALL + 6]:.1f} m"
 walk = roads.walkways(seg, land, dsm, log=quiet); assert WALL - 9 < 5 + walk["walk"][0][0] * 150 <= WALL + 1, "the sidewalk comes down before the street does"
 common._raised = {}; flat = np.full_like(dtm, 20.); xy, z, chains, _ = roads.solve(seg, flat, dsm, log=quiet); assert not roads.heads(seg, xy, z, chains, flat, dsm, log=quiet), "a bridge begins earlier though the land is level with it"
+# an overpass that starts to climb within a few metres follows the scan. A stiff street cut that corner, then took the scan for a mistake and lay 1.6 m too low
+rise = lambda x: 20 + np.clip(x - 70, 0, 50) * .1; up = (rise(x) * np.ones((N * 2, 1))).astype(np.float32); up[150:170, 200:204] += 4          # and a truck stood on it
+common._raised = {}; low = np.where(x < 75, 20., 14.).astype(np.float32) * np.ones((N * 2, 1), np.float32); xy, z, chains, _ = roads.solve(seg[:1], low, up, log=quiet); off = z - rise(xy[:, 0]); on = (xy[:, 0] > 78) & (xy[:, 0] < 150)
+assert np.abs(off[on]).max() < .35, f"off the scan by {np.abs(off[on]).max():.2f} m"
 print("bridge heads ok")

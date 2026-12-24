@@ -70,19 +70,19 @@ test('a lunch eaten on a street lamp counts twice', () => {
 const net = new Network((() => { const b = gunzipSync(readFileSync(new URL('public/data/vancouver/network.bin', root))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); })());
 function lunch(seed, secs) {
   const P = new People({ net, city, terrain: T, skyline: sky, streets, place: folk, man, seed }); P.set('light'); P.max = 90; const F = new Gulls({ city, terrain: T, sky }), r = gull(AT.x, AT.y), g = shape(), log = [], L = new Lunch({ place, rider: r, people: () => P, flock: () => F, tell: (w, ...a) => log.push([w, ...a]), seed }); F.list.push(g);
-  const me = { a: 0, look: 0, v: 0, walk: false, ghost: true }, dt = 1 / 30, out = { L, P, r, log, nearest: 9, served: new Set() }; let last = false;
+  const me = { a: 0, look: 0, v: 0, walk: false, ghost: true }, dt = 1 / 30, out = { L, P, r, log, nearest: 9, wary: 0, served: new Set() }; let last = false;
   const step = (i) => { soar(r, dt, { go: 0, turn: 0, glance: [0, 0], ...i }); pose(r, g, dt); F.update(dt, r, { hour: 14 }); Object.assign(me, { x: r.x, y: r.y, z: r.z, a: r.a, v: r.v, look: r.a, high: r.z - T.ground(r.x, r.y) }); P.update(dt, me, { hour: 14, day: 200, rain: 0 }); L.update(dt, { month: 7, rain: 0 }); };
   for (let i = 0; i < 60; i++) step(); L.start(); step();
   for (let n = 0; n < secs * 30; n++) {
     const f = r.fl, i = {}, h = r.z - f.under, goal = P.list.filter((p) => p.meal).sort((a, b) => a.d * (a.guard > 0 ? 3 : 1) - b.d * (b.guard > 0 ? 3 : 1))[0];
-    if (L.carry) { if (f.up) { i.go = L.took < 3 ? 1 : -1; i.hop = h < 5 && L.took < 3; } } else if (!f.up) i.hop = f.t % .4 < .2; else { i.go = 1; if (goal) i.turn = Math.max(-1, Math.min(1, wrap(Math.atan2(goal.y - r.y, goal.x - r.x) - r.a) * -2)); if (h < 4) i.glance = [0, 1]; last = i.fast = !!L.target && !f.dive && !last; }
-    step(i); for (const p of P.list) { if (p.meal) out.served.add(p); if (f.up && p.d < 3 && r.z < p.z + 1.72 * p.height + .3 && r.z > p.z - .2) out.nearest = Math.min(out.nearest, hypot(p.x + p.ox - r.x, p.y + p.oy - r.y)); }
+    if (L.carry) { if (f.up) { i.go = L.took < 3 ? 1 : -1; i.hop = h < 5 && L.took < 3; } } else if (!f.up || f.tap) i.hop = !!f.tap || f.t % .4 < .2; else { i.go = 1; if (goal) i.turn = Math.max(-1, Math.min(1, wrap(Math.atan2(goal.y - r.y, goal.x - r.x) - r.a) * -2)); if (h < 4) i.glance = [0, 1]; last = i.fast = !!L.target && !f.dive && !last; }
+    step(i); out.wary = Math.max(out.wary, L.wary); for (const p of P.list) { if (p.meal) out.served.add(p); if (f.up && p.d < 3 && r.z < p.z + 1.72 * p.height + .3 && r.z > p.z - .2) out.nearest = Math.min(out.nearest, hypot(p.x + p.ox - r.x, p.y + p.oy - r.y)); }
   }
   return out;
 }
 
 test('lunches can be taken, eaten and counted, and nobody is ever touched', () => {
-  const { L, P, r, log, nearest, served } = lunch(7, 150), n = (w) => log.filter((l) => l[0] === w).length; assert.ok(n('took') >= 3, `took ${n('took')}`); assert.ok(n('points') >= 2 && L.score > 0, 'eating gives the points'); assert.ok(L.wary > 0, 'people get to know you');
+  const { L, P, r, log, nearest, served, wary } = lunch(7, 150), n = (w) => log.filter((l) => l[0] === w).length; assert.ok(n('took') >= 3, `took ${n('took')}`); assert.ok(n('points') >= 2 && L.score > 0, 'eating gives the points'); assert.ok(wary > 0, 'people get to know you');
   assert.ok(nearest > .4, `${nearest.toFixed(2)} m from somebody's middle`); assert.ok(log.filter((l) => l[0] === 'took').every((l) => typeof l[2] === 'string' && l[2].length <= 70), 'and somebody has something to say'); for (const p of served) assert.ok(!p.child && !p.elder, 'children and elders keep their lunch');
   L.stop(); assert.ok(P.list.every((p) => !p.meal) && P.feast === 1 && !L.fuss.length, 'afterwards everything is as it was');
 });
@@ -160,4 +160,8 @@ test('whoever walks up to it is greeted: it stays there, turns round with steps,
     me.x = g.x + PARTS + 9; me.y = g.y; for (let i = 0; i < 60; i++) h.step(g, 1 / 60, me, home, place.reach, false); assert.equal(h.hello, null, 'the next visit is a new one'); assert.ok(g.patter < .01); assert.ok(GREETS < PARTS);
   }
   assert.equal(new Set(rounds).size, rounds.length, 'no two alike');
+});
+
+test('whoever loses a croissant says what it cost, the first time', () => {
+  for (const seed of [1, 2, 3, 44, 555]) { const l = new Lunch({ place, rider: gull(AT.x, AT.y), people: () => null, seed }), { lines } = place.foods.croissant; assert.equal(l.line(lines), 'I paid $9 for that croissant.'); const next = new Set(Array.from({ length: 4 }, () => l.line(lines))); assert.equal(next.size, 4, 'then the others'); assert.ok(!next.has('I paid $9 for that croissant.')); }
 });

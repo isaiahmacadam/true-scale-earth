@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { GUST } from './drift.js';
+import { onPhone } from './small.js';
 
 // The right half of the maple leaf from stem to tip, measured in heights of the flag from its middle, y up
 const HALF = [[.0187, -.4229], [.0094, -.2431], [.0123, -.2319], [.021, -.2242], [.0325, -.2227], [.2115, -.2542], [.1873, -.1875], [.1865, -.182], [.1879, -.1766], [.1915, -.1723], [.3875, -.0135], [.3433, .0071], [.3383, .0112], [.3358, .0171], [.3362, .0235], [.375, .1427], [.2621, .1187], [.256, .1189], [.2505, .1217], [.2469, .1267], [.225, .1781], [.1369, .0835], [.1264, .0793], [.1164, .0845], [.1138, .0954], [.1562, .3146], [.0881, .2752], [.0811, .2734], [.0741, .2754], [.0692, .2808], [0, .4167]];
@@ -88,11 +89,12 @@ function material() {
 // All flags of a landmark in one drawing: [design, x, y, height of the upper corner at the mast, length]
 export function flags(list, moving) {
   const NS = 26, NT = 7, pos = [], uv = [], idx = [], n = NS + 1; for (let j = 0; j <= NT; j++) for (let i = 0; i <= NS; i++) { pos.push(i / NS, j / NT, 0); uv.push(i / NS, 1 - j / NT); } for (let j = 0; j < NT; j++) for (let i = 0; i < NS; i++) { const a = j * n + i; idx.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); }
+  const all = idx.length; for (const [j, k] of [[0, 2], [2, 4], [4, NT]]) for (let i = 0; i < NS; i += 2) idx.push(j * n + i, k * n + i, j * n + i + 2, j * n + i + 2, k * n + i, k * n + i + 2);      // the same cloth in fewer, larger pieces, for phones
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_, i) => +(i % 3 === 2)), 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, -.3, 0), 1.3);
   const m = new THREE.InstancedMesh(g, material(), list.length), M = new THREE.Matrix4(), cell = [], trait = []; let X = 0, Y = 0, most = 0;
   list.forEach(([key, x, y, z, long], i) => { const { ratio, at: [a, b, w, h] } = DESIGNS[key], e = .75; m.setMatrixAt(i, M.makeScale(long, long, long).setPosition(x, z, -y)); cell.push((a + e) / SIZE, 1 - (b + h - e) / SIZE, (a + w - e) / SIZE, 1 - (b + e) / SIZE); trait.push(1 / ratio, (x * 1.7 + y * 2.3) % TAU); X += x / list.length; Y += y / list.length; most = Math.max(most, long); });
   g.setAttribute('cell', new THREE.InstancedBufferAttribute(new Float32Array(cell), 4)); g.setAttribute('trait', new THREE.InstancedBufferAttribute(new Float32Array(trait), 2)); m.customDepthMaterial = shade; m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.name = 'flags';
-  const reach = 260 * most + 60; moving.push((dt, w) => { m.visible = Math.hypot(w.x - X, w.y - Y) < reach; }); return m;
+  const reach = 260 * most + 60; moving.push((dt, w) => { const d = Math.hypot(w.x - X, w.y - Y), few = onPhone(); m.visible = d < reach; m.castShadow = !few || d < 25; g.setDrawRange(few ? all : 0, few ? idx.length - all : all); }); return m;
 }
 
 // A pole that gets thinner towards its top, with a ball, the line and its cleat, and the flag. h: height of the pole, m

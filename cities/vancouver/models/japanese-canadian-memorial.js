@@ -1,7 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Japanese Canadian War Memorial in Stanley Park: a limestone column on twelve granite petals, with a marble lantern on top that burns again since
-// 1985. James Anderson Benzie, 1920. Place and height: federal laser scan. Shape: photos on Flickr (2009 to 2023). Guessed: which way the first name plate looks,
-// the relief on the shields and the depth of the flutes. 3D made with: Claude Opus 5.6
+// 1985. James Anderson Benzie, 1920. Place and height: federal laser scan. Petals, stone, lantern and the wall behind: Veterans Affairs Canada,
+// register of memorials (veterans.gc.ca). Shape, posts and chains: Wikimedia Commons, category "Japanese Canadian War Memorial".
+// Guessed: which way the first name plate looks, the relief on the shields and the depth of the flutes. 3D made with: Claude Opus 5.6
 import { visited } from '../../../src/world/later.js';
 import { place, stack, turned } from '../../../src/world/plinth.js';
 import { plates } from '../../../src/world/plates.js';

@@ -6,6 +6,7 @@ import { GullScreen } from '../ui/gull.js';
 import { billOf } from '../world/gull.js';
 import { middle, poseOf } from '../world/gullview.js';
 import { GRIP, Food } from '../world/lunch.js';
+import { Shelves } from '../world/shelves.js';
 import { Skins, reaches } from '../world/skin.js';
 import { Follow } from './follow.js';
 import { Hangout } from './hangout.js';
@@ -15,7 +16,7 @@ import { free, pose, perch, soar } from './wings.js';
 
 const { cos, sin, hypot, min, max, abs } = Math, wrap = (a) => Math.atan2(sin(a), cos(a)), BY = 3.2, STEP = .7;      // m, how near you have to be; m, how far you step aside from it
 // what it can do, always in this order: antics/lessons.js ticks off what has been tried
-const card = (up, fly, dive, land, call, out) => [[up, 'take off, hold to climb'], [fly, 'fly and turn'], [dive, 'dive at a marked snack'], [land, 'slow down and land'], [call, 'squawk at everybody'], [out, 'be yourself again, once down']];
+const card = (up, fly, dive, land, call, out) => [[up, 'tap to hop, hold to fly'], [fly, 'fly and turn'], [dive, 'dive at a marked snack'], [land, 'slow down and land'], [call, 'squawk at everybody'], [out, 'be yourself again, once down']];
 const KEYS = card(['Space'], ['W', 'A', 'D'], ['Shift'], ['S'], ['B'], ['V']), THUMB = card(['Flap'], ['Left thumb'], ['Swoop'], ['Thumb back'], ['Squawk'], ['Round button']), PAD = card(['A'], ['Left stick'], ['RB'], ['Stick back'], ['B'], ['Y']);
 
 export class Seagull {
@@ -27,7 +28,7 @@ export class Seagull {
     this.g = { x: 0, y: 0, z: -99, a: 0, v: 0, vz: 0, size: 1.06, tone: .2, state: 'stand', open: 0, legs: 1, tread: 1, stride: 0, power: 0, beat: 0, bank: 0, pitch: 0, neck: .6, head: 0, peck: 0, mine: true, act: (g, dt) => this.act(g, dt) }; gulls.flock.list.push(this.g);
     const was = head.outside; head.outside = { update: (...a) => (rider.spec.bird ? this.follow : was).update(...a) };
     this.homes = place.spots.map(({ name, at: [x, y, a] }) => ({ name: `A gull at ${name}`, x, y, a, z: rider.t.surface(x, y, rider.t.ground(x, y) + 1.5) }));
-    Object.assign(VEHICLES.gull = { label: 'Seagull', view: 'follow', reverse: 0 }, { bird: { card: () => by(KEYS, THUMB, PAD), start: () => `You are ${place.name || 'a gull'} now. ${by('Space to take off.', 'Hold Flap to take off.', 'Hold A to take off.')}`, stay: () => rider.fl?.up ? `Land first: ${by('hold S', 'pull your left thumb back', 'pull the left stick back')}` : 'Come down to open ground first' },
+    Object.assign(VEHICLES.gull = { label: 'Seagull', view: 'follow', reverse: 0 }, { bird: { card: () => by(KEYS, THUMB, PAD), start: () => `You are ${place.name || 'a gull'} now. ${by('Hold Space to take off.', 'Hold Flap to take off.', 'Hold A to take off.')}`, stay: () => rider.fl?.up ? `Land first: ${by('hold S', 'pull your left thumb back', 'pull the left stick back')}` : 'Come down to open ground first' },
       move: (r, dt, inp) => { const was = r.fl?.up, a = this.antics; r.kin = true; soar(r, dt, a ? a.move(r, dt, inp) : inp); a?.moved(r, was); }, call: () => this.antics?.call(), put: (r, x, y, a) => { perch(r, x, y, a, r.fl?.back); }, free: (r) => { free(r); (r.fl ||= {}).back = r.lost.z; }, fits: (r) => this.near(r), board: (r) => this.board(r), leave: (r) => this.leave(r) });
     this.hang = new Hangout({ floor: (x, y) => this.sand(x, y), tip: (g) => this.tip(g) });
     garage.rides.gull = { g: { visible: true }, found: { secret: true }, ask: 'Be the seagull', pose() {}, display() {}, beam() {}, moor: (at) => { this.hang.reset(); Object.assign(this.g, { x: at.x, y: at.y, z: at.z, a: at.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0 }); } }; garage.list.push('gull'); this.home();
@@ -40,7 +41,8 @@ export class Seagull {
   home() { const r = this.rider, q = this.stall, at = this.homes.reduce((a, b) => hypot(b.x - r.x, b.y - r.y) < hypot(a.x - r.x, a.y - r.y) ? b : a); if (q.home === at && !q.left) return; q.home = at; if (!this.on) { q.left = null; this.game.garage.settle('gull'); } }
 
   board(r) {
-    const { g } = this; this.game.ui.cut(); r.walk = false; r.city.high = true; this.stall.left = null; perch(r, g.x, g.y, g.a, g.z); r.fl.spots = (r) => this.antics?.spots(r) ?? this.lunch.perches(r); this.follow.reset(); this.game.head.reset(r.a); this.lunch.start(); this.antics?.begin(); this.screen.show(true); const M = this.game.landmarks; r.skins ||= new Skins({ places: reaches(M.models), load: M.load, gone: M.gone, terrain: r.t });
+    const { g } = this; this.game.ui.cut(); r.walk = false; r.city.high = true; this.stall.left = null; perch(r, g.x, g.y, g.a, g.z); r.fl.spots = (r) => this.antics?.spots(r) ?? this.lunch.perches(r); this.follow.reset(); this.game.head.reset(r.a); this.lunch.start(); this.antics?.begin(); this.screen.show(true); const M = this.game.landmarks; if (!r.skins) { r.skins = new Skins({ places: reaches(M.models), load: (n) => this.frames?.[n] || M.load(n), gone: M.gone, terrain: r.t }); r.skins.shelves = new Shelves(r.city); }
+    if (!this.frames && this.game.parks?.sites) { this.frames = this.game.parks.sites.models(); for (const n in this.frames) r.skins.places[n] = this.frames[n].at; }
   }
   // back on your own feet beside the gull, if a person can stand there
   leave(r) {

@@ -13,7 +13,9 @@ const { blue, clear, concrete, dark, floor, glass, glow, light, roof, sign, stee
 export const mix = (a, b, t) => a + (b - a) * t;
 // a station has its own frame: s along the platform, t to the left of it, z up
 export const frame = ([x, y], [x0, y0, x1, y1]) => { const a = Math.atan2(y1 - y0, x1 - x0), c = Math.cos(a), n = Math.sin(a), f = (s, t, z) => [x + c * s - n * t, y + n * s + c * t, z]; f.a = a; return f; };
-export const box = (s, f, S0, S1, t0, t1, z0, z1, m) => { const [x, y] = f((S0 + S1) / 2, (t0 + t1) / 2, 0); s.box(x, y, z0, S1 - S0, t1 - t0, z1 - z0, m, f.a); };
+// a frame made of another one often lacks its direction, so it is asked for it
+const turned = (f) => { if (f.a !== undefined) return f.a; const [x, y] = f(0, 0, 0), [u, v] = f(1, 0, 0); return Math.atan2(v - y, u - x); };
+export const box = (s, f, S0, S1, t0, t1, z0, z1, m) => { const [x, y] = f((S0 + S1) / 2, (t0 + t1) / 2, 0); s.box(x, y, z0, S1 - S0, t1 - t0, z1 - z0, m, turned(f)); };
 export const ring = (f, S0, S1, t0, t1) => [f(S0, t0, 0), f(S1, t0, 0), f(S1, t1, 0), f(S0, t1, 0)].map(([x, y]) => [x, y]);
 // a skin along the platform: the same outline [t, z] at every cut
 export function skin(s, f, cuts, line, m, target) { for (let i = 0; i < cuts.length - 1; i++) for (let k = 0; k < line.length - 1; k++) s.panel(f(cuts[i], ...line[k]), f(cuts[i + 1], ...line[k]), f(cuts[i + 1], ...line[k + 1]), f(cuts[i], ...line[k + 1]), m, target); }

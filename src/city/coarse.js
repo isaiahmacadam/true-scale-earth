@@ -2,9 +2,12 @@
 // A light copy of a tile's ground for looking at from afar: streets, parks and squares keep their shapes, and kerbs and the
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.
+export { FAR, pieces, tuck } from './tuck.js';      // what packs all shapes comes along, so that the worker itself stays a small file
+// every triangle just once: what lies across a border of two squares is listed in both, see squares() in tile.worker.js
+export const single = (idx, n) => { const seen = new Set(), out = []; for (let t = 0; t < idx.length; t += 3) { const k = (idx[t] * n + idx[t + 1]) * n + idx[t + 2]; if (!seen.has(k)) { seen.add(k); out.push(idx[t], idx[t + 1], idx[t + 2]); } } return new Uint32Array(out); };
 const KERB = 12, ROAD = 0;                               // as in tile.worker.js: seen from afar a kerb belongs to its street
-export function coarse({ pos, nor, mat, idx }, cell = 8, inside = 32) {
-  const n = pos.length / 3, kind = (i) => mat[i * 4] === KERB ? ROAD : mat[i * 4];
+export function coarse({ pos, nor, mat, idx: listed }, cell = 8, inside = 32) {
+  const idx = single(listed, pos.length / 3), n = pos.length / 3, kind = (i) => mat[i * 4] === KERB ? ROAD : mat[i * 4];
   // corners at one place are one point, whatever lies on either side of them
   const spots = new Map(), spot = new Int32Array(n), from = []; let m = 0;
   for (let i = 0; i < n; i++) { const k = `${Math.round(pos[i * 3] * 20)},${Math.round(pos[i * 3 + 1] * 20)},${Math.round(pos[i * 3 + 2] * 20)}`; let s = spots.get(k); if (s === undefined) { spots.set(k, s = m++); from.push(i); } spot[i] = s; }

@@ -2,10 +2,10 @@
 // The bank at 580 Granville Street, on the corner of Dunsmuir, opened in 1958, by McCarter & Nairne: a block of white Vermont marble that floats on
 // elliptical columns of black granite over a hall of glass, with a long glass mosaic by B. C. Binning inside. Shops and offices today.
 // Measured in the 2016 federal laser scan: outline, underside of the block, roof, parapet, the storey on the roof, the canopy, the storeys.
-// Worked out from an openly licensed photo of 2011 (listed in docs/OLD-BUILDINGS.md) set against the scan: every window on both streets, the
-// frames round the lowest row, the pierced roof edge, two of the columns. The mosaic of 1958 follows two open photos,
-// it hangs opposite the entrance on Granville Street.
-// Estimated: where the other columns stand, the shops, the lane side, the height of the mosaic, everything lit at night.
+// In writing (see docs/OLD-BUILDINGS.md): marble, elliptical granite columns, the glass hall, the mosaic's length and about its size, and that it
+// hangs opposite the entrance on Granville Street.
+// Guessed, because no source we may use shows them: the number of windows on both streets, the frames round the lowest row, the pierced roof
+// edge, the fields and colours of the mosaic. Also where the columns stand, the shops, the lane side, everything lit at night.
 // The mosaic belongs to its artist and is not part of the open licence, see CREDITS.md. PLAIN puts a plain wall in its place at once.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
