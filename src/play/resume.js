@@ -51,7 +51,7 @@ export function resume(r, garage, streets, s) {
   for (const k in s.left || {}) if (VEHICLES[k]?.leave && real(s.left[k].x, s.left[k].y, s.left[k].z, s.left[k].a)) r.stall(k).left = s.left[k];
   if (spec?.again && garage.rides[s.kind]) { r.walk = false; r.spec = spec; garage.last = s.kind; garage.show(s.kind); const how = spec.again(r, s); if (how) return how; }
   r.fl = null; r.walk = s.kind === 'walk'; garage.last = garage.land; r.spec = VEHICLES[garage.land]; r.lean = r.pitch = 0; r.wx = r.wy = 0; garage.show(r.walk ? null : garage.land);
-  if (!spec?.again && stands(r, s.x, s.y, s.z)) { r.place(s.x, s.y, null, s.z); r.a = s.a; r.good = [s.x, s.y, s.a, r.t.surface(s.x, s.y, s.z + .6)]; return 'same'; }
+  if (!spec?.again && stands(r, s.x, s.y, s.z)) { r.place(s.x, s.y, null, s.up ? undefined : s.z); r.a = s.a; r.good = [s.x, s.y, s.a, r.t.surface(s.x, s.y, s.z + .6)]; return 'same'; }
   return refuge(r, streets, s.x, s.y, s.good) && 'moved';
 }
 // the last good spot, or the nearest street

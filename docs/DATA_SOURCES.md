@@ -35,7 +35,7 @@ A photo is different: we look at it and write down what we see in our own words.
 - a map system in feet or degrees
 - a web map, which draws Vancouver one and a half times too large
 - the grid of another zone, which turns north by several degrees
-- an area, centre or time zone that doesn't fit together
+- an area, centre or time zone that doesn't fit together, or no word on how people there write the time (`where.clock`: 12 for 8:33 PM, 24 for 20:33)
 - a licence that can't be mixed with OpenStreetMap
 
 The steps read scans in the COPC format today. Readers for other kinds are open tasks in [packs/game](../packs/game/README.md).

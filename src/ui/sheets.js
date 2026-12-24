@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sheets behind the menu: settings, sound, time and weather. One line for each thing, its name on the left and what to choose on the right.
 // The first page of the settings holds what people change most and fits every phone without scrolling, the rest waits behind the quiet links at its foot.
-import { FOOT } from '../settings.js'; import { MUTED, apple } from '../sound/unlock.js';
+import { FOOT } from '../settings.js'; import { clock } from '../life/calendar.js'; import { MUTED, apple } from '../sound/unlock.js';
 
 const MANY = [['none', 'None'], ['light', 'Light'], ['heavy', 'Busy']], PAGES = { ride: 'Riding', sound: 'Sound', more: 'More' }, TITLE = { set: 'Settings', sky: 'Time and weather', ...PAGES };
 
@@ -26,9 +26,9 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
     if (on.pad) { const c = words(''); ui.status = () => { const t = `Controller: ${on.pad()}`; if (c.textContent !== t) c.textContent = t; }; ui.status(); }
   }
   if (k === 'sound') { volume(); for (const [key, label] of [['volRide', 'Your ride and steps'], ['volCity', 'City and people'], ['volNature', 'Water and weather']]) slide(label, key); turn('Music now and then', 'music'); turn('Show what people say', 'words'); if (apple()) words(MUTED); }
-  if (k === 'more') { turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) }); turn('Show the frame rate', 'fps'); }
+  if (k === 'more') { turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) }); turn('Show the frame rate', 'fps'); }
   if (k === 'sky') {
-    const D = on.date, clock = (h) => { const n = Math.round(h * 60) % 1440; return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`; }, day = (d) => { const { month, date } = D.of(d); return `${MONTH[month - 1]} ${date}`; };
+    const D = on.date, day = (d) => { const { month, date } = D.of(d); return `${MONTH[month - 1]} ${date}`; };
     const [hour, now] = slide('Time', 'hour', { at: s.hour, max: 23.9, step: .1 }), [date, that] = slide('Date', 'day', { at: s.day, min: 1, max: D.days, step: 1 }), days = pick('', 'day', [['Today', D.today], ...Object.entries(ui.man.seasons || {})].map(([t, d]) => [d, t]), 'Best days'), sun = words('');
     pick('Weather', 'weather', [['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain']]); pick('Wind', 'wind', [['auto', 'Auto'], ['calm', 'Calm'], ['windy', 'Windy']]); turn('Let time pass', 'cycle');
     ui.tick = () => { if (document.activeElement !== hour || s.cycle) hour.value = s.hour; if (+date.value !== s.day) date.value = s.day; const { rise, set } = D.light(s.day), t = rise === null || set === null ? '' : `Sunrise ${clock(rise)}, sunset ${clock(set)}`; if (now.textContent !== clock(s.hour)) now.textContent = clock(s.hour); if (that.textContent !== day(s.day)) { that.textContent = day(s.day); sun.textContent = t; days(); } }; ui.tick();
@@ -41,7 +41,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   }
 
   // two columns on a phone
-  const n = list.children.length; list.style.setProperty('--rows', list.querySelector('.moments') ? `repeat(${n - 1}, auto) 1fr` : `repeat(${k === 'set' ? 4 : Math.ceil(n / 2)}, auto)`); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
+  const n = list.children.length; list.style.setProperty('--rows', k === 'sky' ? `repeat(${n - !!list.querySelector('.moments')}, auto) 1fr` : `repeat(${k === 'set' ? 4 : Math.ceil(n / 2)}, auto)`); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
   for (const e of p.querySelectorAll('h2, .lines, .links')) e.remove(); if (k !== 'ride') ui.status = null; const go = (to, back) => { sheet(p, ui, to, { el, esc, MONTH }, back); ui.steps.go(null); p.scrollTop = 0; p.querySelector(back ? '.back' : `[data-page=${k}]`)?.focus({ preventScroll: true }); };
   p.append(el(from ? `<h2><button class="back" aria-label="Back to the settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.500 3.500 6 8 10.500"/></svg>${TITLE[k]}</button></h2>` : `<h2>${TITLE[k]}</h2>`), list); if (from) p.querySelector('.back').onclick = () => go(from);
   if (k === 'set') { const w = el(`<div class="links">${Object.entries(PAGES).map(([id, t]) => `<button data-page="${id}">${t}</button>`).join('')}</div>`); w.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.page, k); }); p.append(w); }

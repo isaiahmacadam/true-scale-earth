@@ -18,6 +18,7 @@ THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
 vec4 at_ = texelFetch(batchingTexture, ivec2(gl_VertexID / ${BLOCK}, 0), 0); mat4 batchingMatrix = mat4(at_.w, 0., 0., 0., 0., at_.w, 0., 0., 0., 0., at_.w, 0., at_.xyz, 1.);
 #endif`;
 
+const LONG = 1500, LOW = .06;                               // metres away, and metres up for each of them
 const ROOM = (1 << 16) - BLOCK;                               // corners in one buffer: as many as a number of two bytes can name. The very last number means the start of a new strip
 const GL = { Uint32Array: [5125, 4], Uint16Array: [5123, 2], Int16Array: [5122, 2], Int8Array: [5120, 1], Uint8Array: [5121, 1] };
 
@@ -38,11 +39,11 @@ export class Pieces extends THREE.Mesh {
     this.table = table; this._matricesTexture = new THREE.DataTexture(table, table.length / 4, 1, THREE.RGBAFormat, THREE.FloatType); this._matricesTexture.needsUpdate = true;      // three.js hands it to the shader under this name
   }
   room(n) { if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }
-  // which pieces to draw for this camera
+  // which pieces to draw for this camera. A piece may have a simpler version of itself (`less`): it does where the eye looks flat along it from afar
   pick(camera, wanted) {
     frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); V.setFromMatrixPosition(camera.matrixWorld); let n = 0;
     for (const p of this.pieces) { p.now = p.visible && frustum.intersectsBox(p.box) && (!wanted || wanted(p)); if (p.now) p.away = p.box.distanceToPoint(V); } this.pieces.sort((a, b) => a.away - b.away);
-    for (const p of this.pieces) if (p.now) { this._multiDrawStarts[n] = p.from * this.Num.BYTES_PER_ELEMENT; this._multiDrawCounts[n++] = p.count; } this._multiDrawCount = n;
+    for (const p of this.pieces) if (p.now) { const q = p.less && p.away > LONG && V.y - p.box.min.y < p.away * LOW ? p.less : p; this._multiDrawStarts[n] = q.from * this.Num.BYTES_PER_ELEMENT; this._multiDrawCounts[n++] = q.count; } this._multiDrawCount = n;
   }
   onBeforeRender(r, s, camera) { this.pick(camera); }
   onBeforeShadow(r, o, camera, light) { this.pick(light, (p) => shadesBox(p.box, camera, light)); }
@@ -69,11 +70,11 @@ export class Batch {
   constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3 } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each }); this.shelves = []; }
   // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove).
   add(d, x, y) {
-    const n = d.place.length / 4, m = d.idx.length, box = boxAt(d.span, 0, x, y);
+    const n = d.place.length / 4, k = d.idx.length, m = k + (d.mid?.length || 0), box = boxAt(d.span, 0, x, y);
     let shelf, at = -1, from = -1; for (shelf of this.shelves) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
     if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, Math.max(this.room, n), Math.max(Math.ceil(this.room * this.each), m)); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
     for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
-    const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = d.idx[i] + at; shelf.fill(shelf.geometry.index, from, idx);
-    const p = { box, from, count: m, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
+    const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : d.mid[i - k]) + at; shelf.fill(shelf.geometry.index, from, idx);
+    const p = { box, from, count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
   }
 }

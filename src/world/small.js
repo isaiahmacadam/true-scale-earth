@@ -24,7 +24,8 @@ export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements
 
 // Does the shadow of a box fall where the shadow map is used, within `reach` of the viewer? Further off the shadow from the city's
 // height map takes over. The box is moved along the light, step by step, until it is below the ground it stands on.
-export function shades(mesh, camera, light, reach) { if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); return shadesBox(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach); }
+export function shades(mesh, camera, light, reach) { if (mesh.boundingBox) return shadesBox(box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach);      // many copies: all of them together
+  if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); return shadesBox(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach); }
 export function shadesBox(box, camera, light, reach = 190) {
   eye.setFromMatrixPosition(camera.matrixWorld); const e = light.matrixWorld.elements, h = box.max.y - box.min.y, far = Math.min(700, h / Math.max(.05, e[9])), n = Math.ceil(far / 80), d = far / n;
   for (let i = 0; i <= n; i++) { if (box.distanceToPoint(eye) < reach + d / 2) return true; eye.x += e[8] * d; eye.y += e[9] * d; eye.z += e[10] * d; } return false;

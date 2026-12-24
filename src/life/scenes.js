@@ -20,7 +20,7 @@ export class Scenes {
   fits(s, { hour, rain, temp, day }) { return (rain < .3 || s.indoors) && s.players !== false && this.up(s, day) && temp >= (s.warm ?? -9) && (s.hours || [[10, 21]]).some(([a, b]) => hour >= a && hour < b); }
   step(dt, me, now) {
     this.heard.length = 0; const P = this.people;
-    if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now) && !this.events?.takes(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.ghost && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
+    if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now) && !this.events?.takes(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.loud && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
     this.events?.step(dt, me, now); for (const s of this.on) s.step(dt, me);          // life/events.js
   }
   // the volleyball nets hang all summer, whether somebody plays or not
@@ -68,7 +68,7 @@ class Frisbee {
     const { all, player: p, dog: d, disc: o } = this, P = all.people, T = P.terrain; this.t += dt; const ground = (x, y, z) => T.surface(x, y, z + .7), hx = p.x + p.ox, hy = p.y + p.oy;
     const run = (x, y, fast) => { const dx = x - d.x, dy = y - d.y, l = hypot(dx, dy); d.v += clamp(min(fast, l * 3.2) - d.v, -14 * dt, 9 * dt); if (l > .08) d.a = wrap(d.a + clamp(wrap(atan2(dy, dx) - d.a), -dt * 7, dt * 7)); const c = l > 2 ? cos(d.a) : dx / (l || 1), s = l > 2 ? sin(d.a) : dy / (l || 1); d.x += c * d.v * dt; d.y += s * d.v * dt; d.phase += d.v * dt / (.75 * d.size + .35); return l; };
     // it never runs into you
-    const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < 1 && !me.ghost) { d.x += X / D * (1 - D); d.y += Y / D * (1 - D); }
+    const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < 1 && !me.loud) { d.x += X / D * (1 - D); d.y += Y / D * (1 - D); }
     const mouth = () => { const k = d.size; o.x = d.x + cos(d.a) * .56 * k; o.y = d.y + sin(d.a) * .56 * k; o.z = d.z + (.63 + d.tilt * .5) * k; o.a = d.a; o.tilt = .15; }, hand = () => { [o.x, o.y, o.z] = all.hand(p); o.a = p.a; o.tilt = .25; };
     if (this.state === 'wait') { hand(); const x = hx + cos(p.a) * REST[0] - sin(p.a) * REST[1], y = hy + sin(p.a) * REST[0] + cos(p.a) * REST[1]; if (run(x, y, 2.5) < .4) d.a = wrap(d.a + clamp(wrap(atan2(hy - d.y, hx - d.x) - d.a), -dt * 4, dt * 4)); p.face = this.dir; all.idle(p, 'stand'); if (this.t > 1.6 + this.pause) { const r = P.rnd, a = this.aim = this.dir + (r() - .5) * .24; p.face = a; this.far = this.reach * (.72 + r() * .28); this.miss = r() < .2; all.act(p, 'throwDisc'); this.next('throw'); } }
     else if (this.state === 'throw') {      // the dog is off before the disc is
@@ -182,12 +182,12 @@ class Beach extends Coast {
     const v0 = this.castle ? clamp(this.castle.v + (this.castle.v > 0 ? -11 : 11), -W + 6, W - 6) : 0; this.v0 = v0; for (let k = 0; k < 2; k++) { const [x, y] = this.map(-2 - k, v0 + k * 2); if (!far(x, y)) continue; const p = this.lay('play', x, y, site.a, 'stand'); p.fast = 0; p.quick = 2.1 + r() * .7; p.wait = r() * 2; p.goal = [-2 - k, v0 + k * 2]; this.kids.push(p); }
     if (this.kids.length) { const [x, y] = this.map(-5.5, v0 + 1); if (far(x, y) && all.free(x, y)) this.lay('beach', x, y, site.a, 'stand'); }
     let deep = 7; const shoal = (u) => this.line.some((_, i) => { const [x, y] = this.map(u, i * 2 - W); return (T.shore?.(x, y) ?? T.ground(x, y)) > this.sea - 1; }); while (deep < 13 && shoal(deep)) deep++;          // where it is deep enough to swim
-    if (day >= SWIM[0] && day <= SWIM[1] && !me.ghost) for (let k = 0, n = 3 + Math.floor(r() * 3); k < n; k++) { const v = (r() * 2 - 1) * (W - 2), out = deep + (k + r() * .6) / n * (OUT - 8), p = this.lay('swim', ...this.map(out, v), site.a, 'tread'); Object.assign(p, { v, along: v, out, dir: r() < .5 ? 1 : -1, stroke: r() < .5 ? 'crawl' : 'breast', wait: k % 2 ? r() * 8 : 0, fast: 0 }); this.swimmers.push(p); }
+    if (day >= SWIM[0] && day <= SWIM[1] && !me.loud) for (let k = 0, n = 3 + Math.floor(r() * 3); k < n; k++) { const v = (r() * 2 - 1) * (W - 2), out = deep + (k + r() * .6) / n * (OUT - 8), p = this.lay('swim', ...this.map(out, v), site.a, 'tread'); Object.assign(p, { v, along: v, out, dir: r() < .5 ? 1 : -1, stroke: r() < .5 ? 'crawl' : 'breast', wait: k % 2 ? r() * 8 : 0, fast: 0 }); this.swimmers.push(p); }
     this.step(0, me);
   }
   step(dt, me) {
     const { all } = this, P = all.people, r = P.rnd, T = P.terrain; this.time += dt;
-    if (me.ghost && this.swimmers.length && hypot(me.x - this.site.at[0], me.y - this.site.at[1]) < 400) { for (const p of this.swimmers) p.gone = true; this.cast = this.cast.filter((p) => !p.gone); this.swimmers = []; }
+    if (me.loud && this.swimmers.length && hypot(me.x - this.site.at[0], me.y - this.site.at[1]) < 400) { for (const p of this.swimmers) p.gone = true; this.cast = this.cast.filter((p) => !p.gone); this.swimmers = []; }
     for (const p of this.swimmers) {
       p.wait -= dt; const go = p.wait <= 0, want = go ? p.stroke === 'crawl' ? .85 : .55 : 0; p.fast += clamp(want - p.fast, -dt * .6, dt * .6); if (go && p.along * p.dir > this.W - 3) { p.dir *= -1; p.wait = 3 + r() * 9; }
       p.along += p.dir * p.fast * dt; const [x, y] = this.map(p.out, p.along), dx = x - p.x, dy = y - p.y; if (go && hypot(dx, dy) > 1e-4) this.turn(p, atan2(dy, dx), dt, 1.4); else if (!go) this.turn(p, this.site.a + PI + sin(this.time * .2 + p.n), dt, .8); p.x = x; p.y = y; p.v = p.fast; p.z = this.sea + swell(x, y); all.idle(p, p.fast > .12 ? p.stroke : 'tread');
@@ -195,7 +195,7 @@ class Beach extends Coast {
     for (const p of this.kids) {
       const [x, y] = this.map(...p.goal), dx = x - p.x, dy = y - p.y, l = hypot(dx, dy); p.wait -= dt; const go = p.wait <= 0 && l > .25; p.fast += clamp((go ? min(p.quick, l * 2.5) : 0) - p.fast, -9 * dt, 6 * dt); if (go) { this.turn(p, atan2(dy, dx), dt, 7); p.x += dx / l * p.fast * dt; p.y += dy / l * p.fast * dt; }
       else if (p.wait <= 0) { const wet = p.goal[0] > -.6; p.goal = [wet ? -4.5 - r() * 1.5 : -.4 + r() * .7, clamp(p.goal[1] + (r() - .5) * 7, this.v0 - 5, this.v0 + 5)]; p.wait = wet || r() < .4 ? 1.2 + r() * 2.2 : .2; p.play = wet ? 'splash' : 'hop'; }
-      const mx = p.x - me.x, my = p.y - me.y, m = hypot(mx, my); if (m < 1 && m > .01 && !me.ghost) { p.x += mx / m * (1 - m); p.y += my / m * (1 - m); }
+      const mx = p.x - me.x, my = p.y - me.y, m = hypot(mx, my); if (m < 1 && m > .01 && !me.loud) { p.x += mx / m * (1 - m); p.y += my / m * (1 - m); }
       p.v = p.fast; const z = max(T.surface(p.x, p.y, T.ground(p.x, p.y) + 1), this.sea - .45); p.z += (z - p.z) * min(1, dt * 9 || 1); all.idle(p, p.fast > .5 ? 'jog' : p.wait > 0 && p.play ? p.play : 'stand');
     }
   }

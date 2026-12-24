@@ -6,6 +6,8 @@
     "at the dock": [".menu", ".mini button", ".touch .kind", ".noise", ".touch [data-a=jump]", ".aboard"],
     "plane": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost"],
     "helicopter": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost", ".touch [data-a=jump]"],
+    "gull": [".menu", ".mini button", ".touch .kind", ".noise", ".touch .boost", ".touch [data-a=jump]"],
+    "gull on the ground": [".menu", ".mini button", ".touch .kind", ".touch .boost", ".touch [data-a=jump]"],
     "bench": [".menu", ".mini button", ".touch .kind", ".noise", ".offer"],
     "sitting": [],
     "menu": ["[data-p=map]", "[data-p=sky]", "[data-p=set]", "[data-p=info]", "[data-p=rest]", "[data-p=pause]", "[data-p=sound]", ".home"],

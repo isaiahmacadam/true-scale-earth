@@ -26,7 +26,7 @@
     -123.08,
     49.34
   ],
-  "where": { "lat": 49.2827, "lon": -123.1207, "tz": "America/Vancouver" },
+  "where": { "lat": 49.2827, "lon": -123.1207, "tz": "America/Vancouver", "clock": 12 },
   "warm_lamps": [980, -75, 330],
   "seasons": { "Blossom": 95, "Summer": 196, "Autumn": 299, "Winter": 15 },
   "overture_release": "2026-12-16.0",

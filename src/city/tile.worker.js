@@ -4,7 +4,7 @@ import earcut from './earcut.js';
 import { EXT, load } from './format.js';
 import { Land, inside } from './land.js';
 import { Crags } from './profile.js';
-import { coarse, once } from './coarse.js';
+import { coarse, flatter, once } from './coarse.js';
 import { BAY, BELOW, STYLE } from './styles.js';
 import { shine } from './shine.js';
 import { blockOf, tipsOf } from './box.js';
@@ -518,7 +518,7 @@ function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   for (let i = 0; i < d.th.length; i++) { const x = d.txy[i * 2] / 50 + ox, y = d.txy[i * 2 + 1] / 50 + oy; trees.set([x, y, root(x, y, d.th[i] / 10), d.th[i] / 10, d.tr[i] / 20, d.tk[i] + (d.ts?.[i] || 0) * 256], i * 6); }
   for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
   for (let i = 0; i < d.cs.length; i++) { const x = d.cxy[i * 2] / 50 + ox, y = d.cxy[i * 2 + 1] / 50 + oy; cars.set([x, y, T.level(x, y), d.ca[i] / 65535 * Math.PI * 2, d.cs[i]], i * 5); }
-  return { light: coarse({ ...g.ground, idx: g.ground.mid }), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
+  return { light: flatter(coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
 }
 
 // the straight stretches of dock edge: [east, north of the middle, direction, length ...], with the water on the right

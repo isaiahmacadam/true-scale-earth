@@ -58,7 +58,7 @@ export class People {
 
   // --- who comes, and who has gone
   populate(me) {
-    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share + (this.scenes.events?.extra || 0))); this.want = want;
+    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share * (this.feast || 1) + (this.scenes.events?.extra || 0))); this.want = want;
     for (const p of this.list) { p.d = hypot(p.x - me.x, p.y - me.y); if (!p.with && !p.stay && (p.d > REACH + 25 || (this.list.length > want + (this.scenes.events?.on ? 0 : 8) && p.d > 60 && !p.seen))) p.gone = true; } for (const p of this.list) if (p.with?.gone) p.gone = true;
     if (this.list.some((p) => p.gone)) { this.list = this.list.filter((p) => !p.gone); this.dogs = this.dogs.filter((d) => !d.with.gone); }
     for (let tries = this.fresh ? want * 6 : 3; tries > 0 && this.list.length < want && this.sum > 0; tries--) {

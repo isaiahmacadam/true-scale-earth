@@ -6,7 +6,7 @@
   "heights": "TODO: what the heights of your scan are measured from, such as CGVD2013",
   "extent": ["TODO: west", "TODO: south", "TODO: east", "TODO: north. About 2 by 2 km to begin with"],
   "bbox": ["TODO: the same area in degrees: west", "TODO: south", "TODO: east", "TODO: north"],
-  "where": { "lat": "TODO", "lon": "TODO", "tz": "TODO: such as America/Vancouver" },
+  "where": { "lat": "TODO", "lon": "TODO", "tz": "TODO: such as America/Vancouver", "clock": "TODO: 12 where people write 8:33 PM, 24 where they write 20:33" },
   "seasons": { "Blossom": "TODO: day of the year", "Summer": "TODO", "Autumn": "TODO", "Winter": "TODO" },
   "overture_release": "TODO: the newest one, see https://docs.overturemaps.org/release/latest/",
   "lidar_base": "TODO: address of the folder with the scan tiles",

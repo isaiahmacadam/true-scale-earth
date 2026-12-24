@@ -33,6 +33,11 @@ test('a slow phone settles at a steady 30, a fast one at 60', () => {
   const view = [390, 844, 3], slow = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2 }); slow.use('auto', ...view); live(slow, 90, (l, at) => 20 + 3 * at * at, view); assert.equal(slow.name, 'phone'); const r = live(slow, 120, (l, at) => 20 + 3 * at * at, view); assert.ok(r.fps > 29 && r.fps < 31, `${r.fps}`); assert.ok(slow.steady.at > 1.8, `${slow.steady.at}`);
   const quick = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2 }); quick.use('auto', ...view); assert.ok(live(quick, 120, (l, at) => 5 + 2 * at * at, view).fps > 58);
 });
+test('after another program took the graphics card for a while, 60 comes back by itself, and a device that can only do 30 is hardly bothered', () => {
+  for (const view of [[1710, 990, 2], [1710, 990, 2, undefined, 720]]) { const p = new Pace(LEVELS, { first: 'low', top: 'high', least: .66, store: keep() }); p.use('auto', ...view); const run = (s, cost) => { let t = 0, n = 0; while (t < s) { const ms = Math.max(p.gap(), Math.ceil(cost / (50 / 3) - 1e-6) * 50 / 3); t += ms / 1000; n++; if (p.frame(ms) === 'level') p.use('auto', view[0], view[1], view[2], p.steady.at, view[4]); } return n / s; };
+    run(60, 60); assert.equal(p.goal, 1000 / 30); assert.ok(run(30, 60) < 21); run(900, 6); assert.ok(run(20, 6) > 59); assert.equal(p.name, 'phone'); assert.equal(p.wish, true); }
+  const view = [390, 844, 3], cost = (l, at) => 20 + 3 * at * at, p = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2 }); p.use('auto', ...view); live(p, 600, cost, view); const at = p.steady.at; let less = 0, n = 0; for (let t = 0; t < 1800;) { const ms = Math.max(p.gap(), Math.ceil(cost(p.name, p.steady.at) * .06) * 50 / 3); t += ms / 1000; n++; if (p.steady.at < at * .9) less++; if (p.frame(ms) === 'level') p.use('auto', ...view, p.steady.at); } assert.ok(less / n < .01, `${less} of ${n} pictures coarser`);
+});
 test('a chosen level stays, ultra starts as sharp as the screen, and a pause draws half as often', () => {
   const p = new Pace(LEVELS, { first: 'high' }); p.use('high', 1710, 1023, 2); live(p, 60, () => 40); assert.equal(p.name, 'high'); assert.equal(p.use('ultra', 1710, 1023, 2), 2); live(p, 60, () => 10); assert.equal(p.steady.at, 2); live(p, 60, () => 60); assert.equal(p.name, 'ultra'); assert.ok(p.steady.at < 1);
   assert.equal(p.gap(false, false), 0); assert.ok(p.gap(true, false) > 30 && p.gap(false, true) > 30);
@@ -88,6 +93,7 @@ test('during the ride Auto never goes up by itself: it waits for a moment in whi
 });
 test('with a chosen resolution Auto finds the level that holds it, and a chosen level is never tried away', () => {
   assert.equal(visitor(MAC, keep(), [1710, 990, 2], 1080).p.name, 'medium'); assert.equal(visitor(MAC, keep(), [1710, 990, 2], 1).p.name, 'low'); assert.equal(visitor(STRONG, keep(), [1710, 990, 2], 1).p.name, 'high'); assert.equal(visitor(WEAK, keep(), [1710, 990, 2], 1).p.name, 'phone'); assert.equal(visitor(MAC, keep(), [1710, 990, 2], 1080).at, 1080 / 990);
+  const phone = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2, store: keep() }); phone.use('auto', 393, 852, 3, undefined, 1080); assert.equal(phone.settle(() => assert.fail('nothing to try'), () => assert.fail('no other level')), 1080 / 393);
   for (const l of Object.keys(MAC)) { const v = visitor(WEAK, keep(), [1710, 990, 2], 0, l); assert.equal(v.p.name, l); assert.deepEqual(v.tried, []); }
 });
 test('the resolutions to choose from are those the window has lines for', () => {

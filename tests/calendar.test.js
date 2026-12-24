@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { dateOf, dayOfYear, daylight, instant, local, moon, sun } from '../src/life/calendar.js';
+import { readFileSync, readdirSync } from 'node:fs';
+import { clock, clockForm, dateOf, dayOfYear, daylight, instant, local, moon, sun } from '../src/life/calendar.js';
 
 const V = { lat: 49.28, lon: -123.12, tz: 'America/Vancouver' }, D = 180 / Math.PI, near = (a, b, d, what) => assert.ok(Math.abs(a - b) <= d, `${what}: ${a}, expected ${b}`);
 test('sunrise and sunset match the almanac within three minutes', () => {
@@ -17,3 +18,11 @@ test('local time survives the switch to summer time and back', () => {
   for (const [day, hour] of [[67, 12], [68, 12], [180, 23.5], [306, 12], [1, 0]]) { const l = local(instant(2025, day, hour, V.tz), V.tz), d = dateOf(2025, day); assert.deepEqual([l.month, l.date], [d.month, d.date]); near(l.hour, hour, 1e-3, 'hour'); }
 });
 test('places where the sun stays up have no sunset', () => { const l = daylight(2025, 172, { lat: 69.65, lon: 18.96, tz: 'Europe/Oslo' }); assert.equal(l.set, null); });
+test('times read the way people in the city write them', () => {
+  assert.deepEqual([0, .5, 8.25, 11.99, 12, 12 + 1 / 60, 20.55, 23.999].map(clock), ['12:00 AM', '12:30 AM', '8:15 AM', '11:59 AM', '12:00 PM', '12:01 PM', '8:33 PM', '12:00 AM']);
+  clockForm(24); assert.deepEqual([0, 8.25, 20.55].map(clock), ['00:00', '08:15', '20:33']); clockForm(); assert.equal(clock(20.55), '8:33 PM');
+});
+test('only clock() writes a time', () => {
+  const all = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? all(`${d}/${e.name}`) : /\.js$/.test(e.name) ? [`${d}/${e.name}`] : []), src = new URL('../src', import.meta.url).pathname;
+  assert.deepEqual(all(src).filter((f) => !f.endsWith('life/calendar.js') && /\}:\$\{[^}]*padStart|toLocaleTimeString|hour12/.test(readFileSync(f, 'utf8'))), [], 'use clock() of src/life/calendar.js');
+});

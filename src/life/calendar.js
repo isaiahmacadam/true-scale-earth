@@ -13,6 +13,11 @@ const ahead = (t, tz) => { const l = local(t, tz), s = Math.round(l.hour * 3600)
 // the instant at which the clocks there show this day of the year and hour
 export function instant(year, day, hour, tz) { const wall = Date.UTC(year, 0, 1) + (day - 1) * DAY + hour * 36e5, a = wall - ahead(wall, tz); return wall - ahead(a, tz); }
 
+// an hour of the day as people there write it, the one way for every time on the screen and on signs. 12: 8:33 PM, 24: 20:33.
+// `where.clock` in the city's city.json says which, once at the start
+let form = 12; export const clockForm = (f) => { form = f === 24 ? 24 : 12; };
+export const clock = (hour) => { const n = Math.round(hour * 60) % 1440, h = Math.floor(n / 60), m = String(n % 60).padStart(2, '0'); return form === 24 ? `${String(h).padStart(2, '0')}:${m}` : `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`; };
+
 export const dayOfYear = (year, month, date) => Math.round((Date.UTC(year, month - 1, date) - Date.UTC(year, 0, 1)) / DAY) + 1;
 export const dateOf = (year, day) => { const d = new Date(Date.UTC(year, 0, 1) + (day - 1) * DAY); return { month: d.getUTCMonth() + 1, date: d.getUTCDate(), weekday: d.getUTCDay() }; };
 export const daysIn = (year) => dayOfYear(year, 12, 31);

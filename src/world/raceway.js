@@ -3,12 +3,11 @@
 // written on them. Loaded by course.js when you come near the first of them.
 import * as THREE from 'three';
 import { raceDay } from '../life/races.js';
-import { dateOf } from '../life/calendar.js';
+import { clock, dateOf } from '../life/calendar.js';
 
 const METAL = { c: '#c9cdd0', r: .38, m: .75 }, DARK = { c: '#23282c', r: .7 }, WHITE = { c: '#f3f1ea', r: .75 }, TABLE = { c: '#dfe3e4', r: .5 };
 const FONT = '"Barlow Condensed", sans-serif', DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const FLAG = [.86, 2.5];                                // width and height of the cloth of a flag, m
-const clock = (h) => `${Math.floor(h)}:${String(Math.round(h % 1 * 60)).padStart(2, '0')}`;
 
 // one picture per race with everything that is written on its signs
 export function lettering(race, year) {
@@ -22,7 +21,7 @@ export function lettering(race, year) {
   const flag = (key, big, small) => cell(key, 88, 256, (w, h) => { field(w, h); g.fillStyle = deep; g.fillRect(0, h - 58, w, 58); text(big, big.length > 2 ? 40 : 84, w / 2, h * .36, ink, w - 10); text(small, 34, w / 2, h - 28, ink, w - 8); });
   for (const k of new Set(race.spots.filter((s) => s[0] === 'km').map((s) => s[1]))) flag('km' + k, String(k), 'km'); flag('half', 'HALF', 'way'); flag('water', 'WATER', 'ahead');
   for (const k of ['left', 'right']) cell(k, 192, 128, (w, h) => { g.fillStyle = deep; g.fillRect(0, 0, w, h); g.fillStyle = race.colour; g.fillRect(8, 8, w - 16, h - 16); g.fillStyle = ink; g.translate(w / 2, h / 2); if (k === 'right') g.scale(-1, 1); g.beginPath(); for (const [a, b] of [[-68, 0], [-14, -44], [-14, -18], [66, -18], [66, 18], [-14, 18], [-14, 44]]) g.lineTo(a, b); g.closePath(); g.fill(); });
-  cell('board', 256, 384, (w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = race.colour; g.fillRect(0, 0, w, 112); text(race.name, 52, w / 2, 58, ink, w - 24); text(DAYS[d.weekday], 56, w / 2, 160, deep, w - 24); text(`${MONTHS[d.month - 1]} ${d.date}`, 56, w / 2, 218, deep, w - 24); if (race.at) text(`from ${clock(race.at)}`, 44, w / 2, 276, deep); text('Runners on this street', 27, w / 2, 338, deep, w - 16); });
+  cell('board', 256, 384, (w, h) => { g.fillStyle = ink; g.fillRect(0, 0, w, h); g.fillStyle = race.colour; g.fillRect(0, 0, w, 112); text(race.name, 52, w / 2, 58, ink, w - 24); text(DAYS[d.weekday], 56, w / 2, 160, deep, w - 24); text(`${MONTHS[d.month - 1]} ${d.date}`, 56, w / 2, 218, deep, w - 24); if (race.at) text(`from ${clock(race.at)}`, 44, w / 2, 276, deep, w - 24); text('Runners on this street', 27, w / 2, 338, deep, w - 16); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return { map: t, at };
 }
 

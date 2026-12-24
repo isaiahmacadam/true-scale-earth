@@ -1,0 +1,81 @@
+{
+  "_help": "Playing as a gull, read by src/play/seagull.js. spots: where a gull stands that you can be, [east, north, the way it looks in radians], map metres. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. No food and no jokes where people.json says quiet.",
+  "spots": [
+    { "name": "Jack Poole Plaza", "at": [262, 606, 2.4] },
+    { "name": "English Bay", "at": [-1606, 112, 3.3] },
+    { "name": "Granville Island", "at": [-1006, -1299, 1.2] }
+  ],
+  "busy": [
+    { "name": "English Bay", "at": [-1600, 130], "reach": 340, "share": 0.75, "food": ["fries", "icecream", "hotdog", "pizza", "sushi"] },
+    { "name": "Sunset Beach", "at": [-1420, -400], "reach": 260, "share": 0.75, "food": ["fries", "icecream", "hotdog"] },
+    { "name": "Granville Island", "at": [-1000, -1330], "reach": 300, "share": 0.8, "food": ["donut", "croissant", "pizza", "fries", "nanaimo"] },
+    { "name": "Canada Place", "at": [330, 560], "reach": 300, "share": 0.6, "food": ["hotdog", "icecream", "croissant", "nanaimo", "sushi"] }
+  ],
+  "share": 0.25,
+  "foods": {
+    "fry": { "name": "Dropped fry", "points": 1 },
+    "fries": { "name": "Box of fries", "points": 3, "lines": [
+      { "say": "They warned me about the fries." },
+      { "say": "I had three left. Three!" },
+      { "say": "Those were the good ones from the bottom." }
+    ] },
+    "icecream": { "name": "Ice cream", "points": 4, "lines": [
+      { "say": "I waited forty minutes for that cone." },
+      { "say": "It is four degrees. We both have a problem.", "months": [11, 12, 1, 2], "why": "People here eat ice cream in winter too." },
+      { "say": "That was lavender. You won't even like it." }
+    ] },
+    "donut": { "name": "Donut", "points": 5, "lines": [
+      { "say": "That was the last maple one!" },
+      { "say": "There was a line around the building for that.", "why": "People really do line up for donuts on Granville Island." }
+    ] },
+    "hotdog": { "name": "Hot dog", "points": 5, "lines": [
+      { "say": "With seaweed and everything!", "why": "Hot dogs with Japanese toppings are a Vancouver street food." },
+      { "say": "It didn't even leave the onions." }
+    ] },
+    "sushi": { "name": "Sushi roll", "points": 8, "lines": [
+      { "say": "At least it eats local." },
+      { "say": "It took the salmon and left the ginger.", "why": "Sushi is everyday lunch in Vancouver." },
+      { "say": "That was my California roll. It is from here, you know.", "why": "A Vancouver chef is one of those said to have invented the California roll." }
+    ] },
+    "croissant": { "name": "Croissant", "points": 9, "lines": [
+      { "say": "That was a nine dollar croissant!", "why": "Everybody has a story about what a coffee and a pastry cost here." },
+      { "say": "It was twice baked!" }
+    ] },
+    "nanaimo": { "name": "Nanaimo bar", "points": 12, "lines": [
+      { "say": "That came all the way over on the ferry!", "why": "Nanaimo is on Vancouver Island, across the water." },
+      { "say": "Grandma's recipe. She will want to know." }
+    ] },
+    "pizza": { "name": "Whole slice of pizza", "points": 20, "lines": [
+      { "say": "The whole slice? The WHOLE slice?" },
+      { "say": "That was dinner. And breakfast." },
+      { "say": "Nobody is going to believe this." }
+    ] }
+  },
+  "lines": [
+    { "say": "Hey!" },
+    { "say": "Rude." },
+    { "say": "It looked me right in the eye." },
+    { "say": "Fine. Take it." },
+    { "say": "I pay rent here too, you know." },
+    { "say": "Was that the same gull as yesterday?" },
+    { "say": "Ten out of ten. No notes." },
+    { "say": "I only wanted to look at the mountains.", "why": "The view is why everybody eats outside." },
+    { "say": "Do you at least recycle?", "why": "Sorting garbage is a local sport." },
+    { "say": "And that is why we can't have a patio.", "why": "Patio season is short, and everybody wants a table." },
+    { "say": "In this rain? Really?", "sky": "rain" }
+  ],
+  "guard": [
+    { "say": "Not today." },
+    { "say": "Nope. Nope. Nope." },
+    { "say": "I have heard about you." },
+    { "say": "Shoo! This one is mine." }
+  ],
+  "head": [
+    { "say": "Is it still up there?" },
+    { "say": "Nobody move." },
+    { "say": "I am not a lamp post." },
+    { "say": "This was a sixty dollar haircut." },
+    { "say": "Somebody take a picture. Quick." },
+    { "say": "Is this good luck? It feels like good luck." }
+  ]
+}

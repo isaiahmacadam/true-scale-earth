@@ -4,7 +4,7 @@
 // Nobody can see from the frame time how much room is left once a frame fits, so after a calm while it tries a little more,
 // and if that was too much it goes back and waits longer before it tries again. A computer that gets hot is followed down
 // and, once it has cooled, up again.
-const SMOOTH = .03, LOOK = 45, SOON = 18, CALM = 20, LONGEST = 600, HALF = 1000 / 30;
+const SMOOTH = .03, LOOK = 45, SOON = 18, CALM = 20, LONGEST = 600, HALF = 1000 / 30, AGAIN = 60;
 export const GOAL = 1000 / 60;
 
 // The sharpness to start with: every dot the screen has, up to a number of dots the level can be expected to manage.
@@ -49,12 +49,13 @@ export class Steady {
 const FINE = 1080, SPARE = .75;
 export class Pace {
   // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
-  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, store }) { this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; }
+  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, store }) { this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; this.wait = AGAIN; this.held = 0; }
   size(w, h, screen) { this.short = Math.min(w, h); this.screen = screen; return this.lines === 1 ? screen : Math.min(screen, this.lines / this.short); }
   // chosen: 'auto' or a level. Returns the sharpness to begin with
   use(chosen, w, h, screen, at, lines = 0) {
     if (lines !== this.lines) { this.lines = lines; this.goal = GOAL; this.top = this.last; this.tried = -1; }      // what was too much before may fit now
     if (chosen !== this.chosen) { this.chosen = chosen; this.goal = GOAL; this.top = this.last; const was = this.names.indexOf(this.store?.get('level', '')); this.i = chosen !== 'auto' ? this.names.indexOf(chosen) : was < 0 ? this.first : Math.min(this.top, was); }
+    if (this.back && this.goal > GOAL) { at = this.back; this.back = 0; }
     this.wish = false; this.name = this.names[this.i]; const all = this.size(w, h, screen); if (lines) return this.steady.set({ cap: all, floor: all, goal: this.goal }); const q = this.levels[this.name], cap = Math.min(screen, this.most, q.dpr), fits = q.dots ? start(w, h, cap, q.dots) : cap, was = this.store?.get('sharp', {})[this.name];
     return this.steady.set({ cap, floor: Math.min(this.floor, Math.max(this.least, 720 / this.short)), at: at ?? (was ? Math.min(was, fits * 1.4) : fits), goal: this.goal });
   }
@@ -65,9 +66,10 @@ export class Pace {
     this.slow = a - dot * (was * was - s.floor * s.floor); return left > 0 ? Math.sqrt(left / dot) : 0;      // slow: what the coarsest picture takes
   }
   trial(time) { const s = this.steady; if (this.lines || s.cap <= s.floor || !this.levels[this.name].dots) return s.at; const last = this.store?.get('sharp', {})[this.name]; s.at = Math.min(s.cap, last ? last * 1.07 : 9, Math.max(s.floor, this.fits(time))); s.fresh(); return s.at; }
-  // While nobody sees it: finds the sharpness, and with Auto the level too. `apply` puts the level of the moment to work.
+  // While nobody sees it: finds the sharpness, and with Auto the level too. `apply` puts the level of the moment to work. On a phone with a
+  // chosen resolution there is no better level and nothing to try.
   settle(time, apply) {
-    const s = this.steady; this.slow = 0; let at = this.wish ? s.at : this.trial(time); this.wish = false; if (this.chosen !== 'auto') return at; const holds = () => this.lines ? this.fits(time) >= s.cap : at >= Math.min(s.cap, FINE / this.short) - .005, from = this.i;
+    const s = this.steady; if (this.lines && this.i >= this.top) return s.at; this.slow = 0; let at = this.wish ? s.at : this.trial(time); this.wish = false; if (this.chosen !== 'auto') return at; const holds = () => this.lines ? this.fits(time) >= s.cap : at >= Math.min(s.cap, FINE / this.short) - .005, from = this.i;
     if (this.lines) this.fits(time); while (this.i > 0 && this.slow > this.goal * 1.5) { this.top = --this.i; apply(); at = this.trial(time); if (this.lines) this.fits(time); }
     while (this.i < this.top && holds()) { const was = at; this.i++; apply(); at = this.trial(time); if (holds()) { this.tried = this.i; continue; } this.top = --this.i; apply(); at = s.at = was; }
     if (this.i !== from) this.store?.set('level', this.names[this.i]); s.fresh(); return at;
@@ -76,11 +78,14 @@ export class Pace {
   view(k, w, h) { const s = this.steady, all = this.size(w, h, this.screen); if (this.lines) s.at = s.cap = s.floor = all; else if (this.levels[this.name].dots) { s.at = Math.min(s.cap, Math.max(s.floor, s.at / Math.sqrt(k))); s.fresh(); } return s.at; }
   // one frame took ms, `own` of them the page's own work: 'level' when a lighter level is to be used, a number for a new sharpness, or nothing.
   // `wish` says that there may be time for a better level: it waits for a moment in which nobody sees it being tried, see settle()
+  // Slow pictures may be the fault of another program that needs the graphics card for a while. So a calm 30 is left again after a minute, and
+  // if that was too early it waits twice as long before the next try. In the same way a level that was too much may be tried again after ten calm minutes.
   frame(ms, own) {
+    if (this.goal > GOAL && ms < 1500 && (this.held += ms / 1000) > this.wait) { this.held = 0; this.wait = Math.min(LONGEST, this.wait * 2); this.goal = GOAL; this.back = this.steady.at; return 'level'; }
     const r = this.steady.frame(ms, own); if (r === undefined) return;
     if (typeof r === 'number') { this.store?.set('sharp', { ...this.store.get('sharp', {}), [this.name]: +r.toFixed(3) }); return r; }
-    if (this.chosen !== 'auto') return; if (r === 'more') { this.wish = this.goal === GOAL && this.i < this.top; return; }
-    if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (this.goal < HALF) this.goal = HALF; else return;      // nothing lighter is left: a calm 30 is better than a restless 40
+    if (this.chosen !== 'auto') return; if (r === 'more') { if (this.goal > GOAL) return; this.wait = AGAIN; if (this.i >= this.top && this.top < this.last && (this.held += AGAIN) >= LONGEST) { this.held = 0; this.top++; } this.wish = this.i < this.top; return; }
+    if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (this.goal < HALF) { this.goal = HALF; this.held = 0; } else return;      // nothing lighter is left: a calm 30 is better than a restless 40
     this.store?.set('level', this.names[this.i]); return 'level';
   }
   // the shortest time between two pictures, in ms. Nothing moves in a pause, and nobody looks closely at a window they are not using

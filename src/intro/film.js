@@ -8,6 +8,7 @@
 //   days: [[0, 95, 19], [3, 296, 17.4]]   the day of the year from each second on, and the hour if it differs from day to day        hours: [19, 21]   the hour at the start and at the end
 //   weather, traffic, people    as in the settings                             soft: 0 to 1, how gently the camera sets off and stops
 //   seed                        another number, other people in the picture
+//   drops: true                 a few water drops on the lens in blown rain and beside splashes, as a player has them (lens.js)
 //   shutter, samples            its own shutter and number of moments          reach: metres that must be loaded, 1500 if left out
 //   lean: 0 to 1                how far the camera leans into its bends, as a bird does
 //   ride: "walk", "bike", "scooter", "seaplane" or "helicopter" instead of a path: a real ride with the game's own physics and camera, with
@@ -81,7 +82,7 @@ export function film(g) {
     // gets a shot ready: the place, the light, the weather, and some seconds for traffic and people to spread out
     async open(shot) {
       s = shot; t = 0; aim = 0; prey = null; going = false; path = s.path ? new Shot(s) : null; document.body.classList.add('is-film'); await Promise.all([g.loaded, lettering()]); r.update = own.rider; g.head.update = own.head; g.input.read = own.read; g.garage.quit(); g.moments.show?.stop();
-      for (let i = 0; i < 3000 && !g.crowd; i++) { g.step(.02); await wait(20); } g.begin(); Object.assign(g.state, { weather: s.weather || 'clear', traffic: s.traffic || 'light', people: s.people || 'light', lamp: !!s.ride && s.ride !== 'walk', words: false, auto: false, cycle: false, mode: 45 }); g.head.motion = 'gentle';
+      for (let i = 0; i < 3000 && !g.crowd; i++) { g.step(.02); await wait(20); } g.begin(); Object.assign(g.state, { weather: s.weather || 'clear', traffic: s.traffic || 'light', people: s.people || 'light', lamp: !!s.ride && s.ride !== 'walk', words: false, auto: false, cycle: false, drops: !!s.drops, mode: 45 }); g.head.motion = 'gentle';
       const folk = g.crowd.people; folk.clear(); folk.fresh = true; folk.seed = s.seed || 7; Object.assign(g.gulls.flock, { list: [], at: [1e9, 0], time: 0, seed: s.seed || 11 });        // the same people and gulls whatever was filmed before
       if (!s.ride) { r.walk = true; r.update = () => {}; g.head.update = camera; g.garage.show(null); camera(); }
       else {

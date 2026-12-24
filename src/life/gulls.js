@@ -6,12 +6,12 @@
 // A gull is { x, y, z, a, v } and the numbers its shape follows. state: 'walk' and 'stand' with z at its feet, 'swim' with z at the
 // surface, and 'rise', 'glide' and 'land' in the air with z in the middle of the body. open: wings 0 to 1. legs: 0 drawn in, 1 down.
 // stride: 0 to 1 for two steps. power, beat: how hard and where in the beat. An entry with a function of its own, act(g, dt), is
-// left alone by the flock: that is how the film and other shows lead one.
+// left alone by the flock: that is how the film and other shows lead one. Whoever comes as a gull (`kin`) frightens none of them.
 import { STAND, strideLength } from '../world/gait.js';
 import { swell } from '../world/swell.js';
 const smooth = (t) => { const u = min(1, max(0, t)); return u * u * (3 - 2 * u); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, max, min, abs, PI } = Math;
 // object kind -> where a gull stands on it, metres above its foot: railings, granite, lamps, logs
-const PERCH = { 16: 1.10, 17: 1.10, 18: 1.10, 19: 1.10, 20: .40, 21: .51, 30: .40, 22: 3.52, 23: 3.62, 31: .61, 32: .59, 33: .54 };
+export const PERCH = { 16: 1.10, 17: 1.10, 18: 1.10, 19: 1.10, 20: .40, 21: .51, 30: .40, 22: 3.52, 23: 3.62, 31: .61, 32: .59, 33: .54 };
 const AROUND = 150, CRUISE = 8.5, SHY = 5.5, TAME = 2.3;     // metres; metres a second; how near you may come to one on a perch or on the water, and to one that walks
 const WALK = .42, RUN = 2.7, LIFT = 2.1;                      // metres a second, guesses: no source found for the steps of a gull
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt)), toward = (v, to, most) => v + clamp(to - v, -most, most);
@@ -52,6 +52,7 @@ export class Gulls {
     const free = (p, r) => !this.list.some((g) => g.spot && hypot(g.spot[0] - p[0], g.spot[1] - p[1]) < r);
     if (this.lands.length && this.rnd() < .5) for (let i = 0; i < 6; i++) { const p = this.pick(this.lands); if (free(p, 1.6) && (!me || hypot(p[0] - me.x, p[1] - me.y) > SHY + 1)) return [...p, 'land']; }
     if (this.perches.length && this.rnd() < .7) for (let i = 0; i < 5; i++) { const p = this.pick(this.perches); if (free(p, .7)) return [...p, 'perch']; }
+    if (!this.shore.length) return null;      // inland, on its way out
     const s = this.pick(this.shore), x = s[0] + (this.rnd() - .5) * 8, y = s[1] + (this.rnd() - .5) * 8, w = this.sky.dock(x, y) ? null : this.sky.water(x, y); return w === null || this.floor(x, y) !== null ? null : [x, y, w, 'water'];
   }
   // the way out nearest to where it looks with nothing tall in the next 30 m, else the lowest one
@@ -61,7 +62,7 @@ export class Gulls {
 
   // down on something: sleep, look, walk, peck, and off again
   rest(g, dt, me, night) {
-    const swim = g.state === 'swim', land = g.spot?.[3] === 'land', near = hypot(g.d, me.z - g.z), shy = (land ? TAME : SHY) + min(8, abs(me.v)) * .8, wary = near < shy * 1.7 + 1; g.wait -= dt * (night ? .05 : 1); g.vz = 0; g.power = toward(g.power, g.off ? 1 : 0, dt * 4); if (g.power > 0) g.beat += dt * 3.4;
+    const swim = g.state === 'swim', land = g.spot?.[3] === 'land', near = me.kin ? 1e9 : hypot(g.d, me.z - g.z), shy = (land ? TAME : SHY) + min(8, abs(me.v)) * .8, wary = near < shy * 1.7 + 1; g.wait -= dt * (night ? .05 : 1); g.vz = 0; g.power = toward(g.power, g.off ? 1 : 0, dt * 4); if (g.power > 0) g.beat += dt * 3.4;
     g.legs = toward(g.legs, 1, dt * 6); g.tread = toward(g.tread, 1, dt * 7); g.bank = ease(g.bank, 0, 10, dt); g.pitch = ease(g.pitch, 0, 7, dt); g.open = toward(g.open, g.off ? 1 : 0, dt * (g.off ? land ? 1.9 : 4.5 : 1.7)); g.neck = ease(g.neck, g.off || wary ? 0 : g.v > .05 ? .3 : g.tone > .5 || night ? .95 : .55, 3, dt);
     if (this.rnd() < dt * .5) g.headTo = (this.rnd() - .5) * 2.2; g.head += clamp((g.v > .1 || g.peck > .1 ? 0 : g.headTo) - g.head, -dt * 5, dt * 5);
     if (swim) { const w = this.sky.water(g.x, g.y); g.v = 0; g.z = (w ?? g.z) + swell(g.x, g.y) - .02; g.a += sin(this.time * .23 + g.tone * 9) * dt * .12; }
@@ -95,8 +96,8 @@ export class Gulls {
     // legs forward and body up in front to land; drawn in soon after the start
     g.legs = toward(g.legs ?? 0, down && d < 6 ? 1 : g.state === 'rise' && g.vz > 0 && g.legs > .97 && (g.up = (g.up || 0) + dt) < .22 ? 1 : 0, dt * (down ? 2 : 1.7)); if (g.state !== 'rise') { g.up = 0; g.tread = toward(g.tread ?? 0, 0, dt * 6); } else g.tread = min(g.tread, smooth(g.legs * 2 - 1));
     if (down) { v = clamp(d * .62, .9, CRUISE); z = goal + min(9, max(0, d - .5) * .24); if (d < .06 && abs(g.z - goal) < .05) return this.land(g); if (g.spot[3] === 'land' && d < .8 && g.z - goal < .02 && this.floor(g.x, g.y) !== null) return this.land(g); }
-    else if (d < 14) { if (this.rnd() < (night ? .8 : .3 + rain * .25)) { const p = this.place(me); if (p) { g.spot = p; g.to = p.slice(0, 3); g.state = 'land'; } } else this.route(g); }
-    if (down && hypot(me.x - g.to[0], me.y - g.to[1]) < (g.spot[3] === 'land' ? TAME : SHY) + 2) this.route(g);
+    else if (d < 14) { if (this.shore.length && this.rnd() < (night ? .8 : .3 + rain * .25)) { const p = this.place(me); if (p) { g.spot = p; g.to = p.slice(0, 3); g.state = 'land'; } } else this.route(g); }
+    if (down && !me.kin && hypot(me.x - g.to[0], me.y - g.to[1]) < (g.spot[3] === 'land' ? TAME : SHY) + 2) this.route(g);
     // turn towards the goal in a wide arc, tighter when slow; a gull that circles a perch too closely goes straight for it
     const close = down && d < 1.3, off = wrap(Math.atan2(dy, dx) - g.a), most = down && d < 9 ? 5 : .85, turn = g.state === 'rise' ? 0 : clamp(off * 1.6, -most, most) * (close ? min(1, d) : 1); g.a = wrap(g.a + turn * dt); g.v += clamp(v - g.v, -5 * dt, 3.5 * dt); if (close) { const s = min(d, max(.35, min(g.v, d * 2.4)) * dt); g.v = max(.35, min(g.v, d * 2.4)); g.x += dx / (d || 1) * s; g.y += dy / (d || 1) * s; } else { g.x += cos(g.a) * g.v * dt; g.y += sin(g.a) * g.v * dt; }
     const floor = down && d < 16 ? -1e9 : max(this.sky.top(g.x, g.y), this.sky.broad(g.x + cos(g.a) * 9, g.y + sin(g.a) * 9), this.sky.broad(g.x + cos(g.a) * 20, g.y + sin(g.a) * 20), this.sky.broad(g.x + cos(g.a) * 32, g.y + sin(g.a) * 32)) + 2.2, vz = clamp((max(z, floor) - g.z) * (close ? 3 : down || g.z < floor ? 1.6 : .5), down ? -4 : -1.3, g.z < floor ? 6 : 1.9); g.vz += clamp(vz - g.vz, -5 * dt, 6 * dt); g.z += g.vz * dt; if (down && d < 3 && g.z < goal) { g.z = goal; g.vz = max(0, g.vz); }

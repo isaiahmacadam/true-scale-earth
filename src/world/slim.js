@@ -68,7 +68,7 @@ export function slim(g) {
 export const REACH = 500;
 export function pack(mesh, reach = REACH) {
   const g = mesh.geometry, p = g.attributes.position, i = g.index; if (i && i.array.BYTES_PER_ELEMENT > 2 && p.count < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(i.array), 1));
-  if (p.normalized || p.isInterleavedBufferAttribute) return mesh; g.computeBoundingBox(); const c = g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3()), half = Math.max(s.x, s.y, s.z) / 2; if (!(half > 0 && half * 2 <= reach)) return mesh;
+  if (p.normalized || p.isInterleavedBufferAttribute) return mesh; g.computeBoundingBox(); const f = g.userData.frame, c = f ? new THREE.Vector3(...f.o) : g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3()), half = f ? f.half : Math.max(s.x, s.y, s.z) / 2; if (!f && !(half > 0 && half * 2 <= reach)) return mesh;      // frame: from split.js
   const P = new Int16Array(p.count * 4), o = [c.x, c.y, c.z]; for (let k = 0; k < p.count; k++) for (let a = 0; a < 3; a++) P[k * 4 + a] = Math.round((p.array[k * 3 + a] - o[a]) / half * 32767);
   g.setAttribute('position', new THREE.BufferAttribute(P, 4, true)); g.computeBoundingBox(); g.computeBoundingSphere(); mesh.position.copy(c); mesh.scale.setScalar(half); mesh.updateMatrix(); return mesh;
 }

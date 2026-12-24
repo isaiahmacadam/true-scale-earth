@@ -4,10 +4,17 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- Times read 8:33 PM instead of 20:33, everywhere in the game. A city where people write 20:33 can say so in its own data.
+- A few drops of water land on the view when you ride into rain and wind, when a wave breaks beside you or when you fall in. They run down and are dry again within seconds, never under a roof. Settings, More, turns them off. On computers, from Medium graphics up.
+- Spray that leaps up a seawall is made of finer drops.
 - The little ferries and the SeaBus leave a wake that you can see from far away: white water and a V of waves behind it. The swimming rafts ride on the waves.
 - Sunlight plays in the small ripples when you look down into the water from a dock or a quay.
 - The settings are short and clear: what people change most on one page, everything else behind Riding, Sound and More, and nothing to scroll in them on a phone. Time and weather, sound and the page about the city look the same way.
+- When another program needs your graphics card for a while, the game slows down with it, and now finds its way back to 60 pictures a second by itself.
 - Everybody starts smoothly: automatic graphics begin on Low with a soft picture and go up only where your computer has shown, before the first picture or in a pause, that it has plenty of time to spare. Resolution comes in real sizes now: 720p, 1080p, 1440p and 4K where your screen has them, or Native. Edges are rebuilt on Low too.
+- Be a seagull. One with a fry in its bill stands at Jack Poole Plaza, English Bay or Granville Island: go up to it and press V. Fly over the city, swoop at people's lunches, get away from the other gulls and eat in peace, best of all on a lamp post. The harder the catch, the more points. Nobody is ever touched, and people learn to watch the sky.
+- The little ferries and the SeaBus leave a wake that you can see from far away: white water and a V of waves behind it. The swimming rafts ride on the waves.
+- Sunlight plays in the small ripples when you look down into the water from a dock or a quay.
 - A sharper picture at the same speed: where the city is drawn with fewer dots than your screen has, edges and fine lines are now rebuilt instead of blurred. Fewer short stops when you first see something new.
 - The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - The Yaletown waterfront, from the Plaza of Nations to David Lam Park: an even railing without gaps, paving without stray strips of asphalt, low concrete walls to sit on, blue wire benches, and at Coopers' Park a pale edge, flat granite blocks, tall grass and boulders. The glass shelters, the ring over the pond, the towers of street lights and the spaceship on its legs stand where they belong.
@@ -22,7 +29,6 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 - Outdoor stairs are real stairs now, about 300 of them, with landings and handrails: the Keefer Steps, the way down to Third Beach, the steps round the stadiums and many more. Before, most were bare slopes.
 - Lifetime Membership, the big outdoor store on 2nd Avenue at Quebec Street, is a building of its own: timber behind glass, a long wooden canopy, canoes in the atrium, sloping green roofs and a painted lane.
 - The start page is calmer. Press the name of the city to see the cities, the keys fold out beside it, and it fits every screen without scrolling.
-- The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - Sidewalks go down to the road at 4,200 crossings, at garage doors and where a bike track meets the road, so that you can ride on and off them. Many more walkways beside streets are concrete slabs now instead of asphalt.
 - Bike tracks: Drake Street has its two-way track of 2025, about 10 km that lay hidden under roads can be seen and ridden, planters stand between the bikes and the cars on Hornby, Dunsmuir, Beatty and Cambie, and no lamp stands in the way any more.
 - Yaletown has its old loading docks, raised over the street, with stairs, ramps, railings and the shops on top.

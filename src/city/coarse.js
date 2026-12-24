@@ -45,6 +45,14 @@ export function coarse({ pos, nor, mat, idx }, cell = 8, inside = 32) {
   return { pos: new Float32Array(P), nor: new Int8Array(N), mat: new Uint8Array(A), idx: new Uint32Array(I) };
 }
 
+// The light copy once more, for the ground kilometres away that is seen flat along the land: its triangles are named in `mid`, from the
+// same corners. The few that are missing there are added.
+export function flatter(d) {
+  const { pos, nor, mat } = d, far = coarse(d, 24, 96), key = (g, i) => `${g.pos[i * 3]},${g.pos[i * 3 + 1]},${g.pos[i * 3 + 2]},${g.mat[i * 4]}`, at = new Map(), n = pos.length / 3, more = []; for (let i = 0; i < n; i++) at.set(key(d, i), i);
+  const own = Array.from({ length: far.pos.length / 3 }, (_, i) => at.get(key(far, i)) ?? n + more.push(i) - 1), join = (a, b, k) => { const o = new a.constructor(a.length + more.length * k); o.set(a); more.forEach((i, q) => o.set(b.subarray(i * k, i * k + k), a.length + q * k)); return o; };
+  return { ...d, pos: join(pos, far.pos, 3), nor: join(nor, far.nor, 4), mat: join(mat, far.mat, 4), mid: far.idx.map((i) => own[i]) };
+}
+
 // The same shape with every corner kept once. Neighbouring pieces of ground bring their own corners along, and one in five is there twice.
 export function once({ pos, nor, mat, idx, ...rest }) {
   const n = pos.length / 3, at = new Uint32Array(n), first = [], bits = new Uint32Array(pos.buffer, pos.byteOffset, pos.length), N = new Uint32Array(nor.buffer, nor.byteOffset, n), A = new Uint32Array(mat.buffer, mat.byteOffset, n), size = 1 << Math.ceil(Math.log2(n * 2 + 2)), table = new Int32Array(size).fill(-1);

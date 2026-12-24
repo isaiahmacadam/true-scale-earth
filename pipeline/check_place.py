@@ -46,6 +46,7 @@ def wrong_place(c):
     try:
         from zoneinfo import ZoneInfo; ZoneInfo(c["where"]["tz"])
     except Exception: out.append(f"where: {c['where'].get('tz')} is not a time zone, it looks like America/Vancouver")
+    if c["where"].get("clock") not in (12, 24): out.append("where: clock says how people there write the time, 12 for 8:33 PM or 24 for 20:33")
     return out
 
 

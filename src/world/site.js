@@ -5,8 +5,9 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { U, patch, closer } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
-import { away, handOver, lighten } from './small.js';
+import { away, handOver, lighten, shadeNear } from './small.js';
 import { compact, pack, slim, weld } from './slim.js';
+import { split } from './split.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
 
@@ -288,10 +289,14 @@ export class Site {
   }
   railing(line, h = 1.1, style, post = 2.4) { for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / post)), at = (t, dz) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) + dz]; this.rails.push(a[0], a[1], b[0], b[1], Math.max(a[2], b[2]) + h, Math.min(a[2], b[2]) - .4); this.rod(at(0, h), at(1, h), .035, style, 6).rod(at(0, h * .5), at(1, h * .5), .015, style, 4, true).rod(at(0, h * .2), at(1, h * .2), .015, style, 4, true); for (let k = 0; k <= n; k++) this.rod(at(k / n, 0), at(k / n, h), .025, style, 4, true); } return this; }
 
-  // many copies of one shape: [{ x, y, z, a: heading, s: scale or [along, up, across], tone: colour of its painted parts }]
+  // many copies of one shape, in up to four stretches where there are thousands, so that those out of sight cost nothing: [{ x, y, z, a: heading, s: scale or [along, up, across], tone: colour of its painted parts }]
   instances(geo, list) {
+    if (list.length < 1500) return this.copies(geo, list); const span = (k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return [a, b - a]; }, x = span('x'), y = span('y'), k = x[1] > y[1] ? 'x' : 'y', [from, long] = k === 'x' ? x : y, n = Math.min(4, Math.ceil(long / 250) || 1);
+    for (let i = 0; i < n; i++) { const l = list.filter((p) => Math.min(n - 1, Math.floor((p[k] - from) / (long || 1) * n)) === i); if (l.length) this.copies(i ? geo.clone() : geo, l); } return this;
+  }
+  copies(geo, list) {
     const m = new THREE.InstancedMesh(slim(geo), INST ||= smallMaterial(), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
-    geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.extra.push(m); return this;
+    geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(m)); return this;
   }
 
   // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds
@@ -302,7 +307,7 @@ export class Site {
 
   finish() {
     const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); handOver(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
-    if (this.kit.parts.length) lighten(add(this.kit.build(), OPAQUE ||= siteMaterial(), true));
+    if (this.kit.parts.length) for (const part of split(this.kit.build())) lighten(add(part, OPAQUE ||= siteMaterial(), true));
     if (this.lace.parts.length) lighten(add(this.lace.build(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {

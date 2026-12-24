@@ -27,7 +27,7 @@ export class City extends Solid {
     super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
-    this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 3.5 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.72 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
+    this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 5.4 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.72 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
     const n = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
     for (let k = 0; k < n; k++) { const w = new TileWorker(); w.free = true; w.postMessage({ init: { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true } }); w.onmessage = ({ data }) => data.detail ? this.onDetail?.(data.detail, data.mesh, data.what) : this.done(w, data); w.onerror = (e) => console.error('tile worker', e.message); this.workers.push(w); }
   }

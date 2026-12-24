@@ -31,7 +31,7 @@ test('no foot slides, no part jumps, and the wings stay out of the sand', () => 
   for (let i = 0; i < 60 * 240; i++) {
     G.update(DT, you, { hour: 13 }); for (const g of G.list) {
       const soon = onGround(g) || ((g.state === 'land' || g.state === 'rise') && g.spot?.[3] !== 'water' && (g.legs > 0 || was.has(g))); if (!soon || (g.state === 'stand' && g.v === 0 && g.open === 0 && i % 9)) { was.delete(g); continue; }
-      body.pose(poseOf(g)); seen++; const w = was.get(g), feet = foot.map((f) => point(g, f)), head = point(g, body.skull), wing = tip.map((f) => point(g, f)), now = { feet, head, wing, state: g.state, stride: g.stride, v: g.v, x: g.x, y: g.y, n: i };
+      body.pose(poseOf(g)); seen++; const w = was.get(g), feet = foot.map((f) => point(g, f)), head = point(g, body.skin + (body.trunkRows + body.neckRows + body.turnRows) * body.across), wing = tip.map((f) => point(g, f)), now = { feet, head, wing, state: g.state, stride: g.stride, v: g.v, x: g.x, y: g.y, n: i };
       if (w && w.n === i - 1) {
         const by = apart([g.x, g.y, 0], [w.x, w.y, 0]); if (g.state === 'walk' && g.v > .3 && g.open < .05) feet.forEach((f, q) => { const u = (g.stride + q * .5) % 1; if (u > .06 && u < .55 && (w.stride + q * .5) % 1 < u) { steps += by; slide += Math.hypot(f[0] - w.feet[q][0], f[1] - w.feet[q][1]); } });
         const j = Math.max(apart(head, w.head), apart(feet[0], w.feet[0]) - .12, apart(wing[0], w.wing[0]) - .25) - by; if (j > jerk) { jerk = j; what = `${w.state} to ${g.state}, ${g.spot?.[3]}, open ${g.open.toFixed(2)}, legs ${g.legs.toFixed(2)}, head ${apart(head, w.head).toFixed(3)}, foot ${apart(feet[0], w.feet[0]).toFixed(3)}, wing ${apart(wing[0], w.wing[0]).toFixed(3)}, by ${by.toFixed(3)}`; }
@@ -40,4 +40,14 @@ test('no foot slides, no part jumps, and the wings stay out of the sand', () => 
     }
   }
   assert.ok(seen > 3000 && steps > 2, `${seen} looked at, ${steps} m walked`); assert.ok(slide / steps < .12, `feet slide ${(slide / steps * 100).toFixed(0)}% of the way`); assert.ok(deep < .01, `a wing ${deep} m in the sand`); assert.ok(jerk < .06, `${jerk.toFixed(3)} m more than the way in one picture: ${what}`);
+});
+
+test('the skin of the neck never folds, and the near shape stays inside its limits', () => {
+  for (const fine of [0, 1]) {
+    const b = new GullBody(new THREE.Scene(), new THREE.MeshBasicMaterial(), fine), W = b.across, top = W >> 2, low = W * 3 >> 2, y = (i, j) => { const k = (b.skin + i * W + j) * 3; return [b.pos[k], b.pos[k + 1]]; }; assert.ok(b.g.index.count / 3 <= (fine ? 11000 : 3000), `${b.g.index.count / 3} triangles`);
+    // each ring of the neck lies ahead of the one before, at the nape and at the throat
+    for (const neck of [0, .35, 1]) for (const o of [{}, { peck: 1 }, { open: .5, v: 2.2 }, { open: 1, legs: 0, ground: false }, { open: 1, legs: .5, pitch: .4, ground: false }]) for (let stride = 0; stride < 1; stride += .125) {
+      const p = { v: .43, ...o, neck, stride }; b.pose(p); for (let i = b.trunkRows; i < b.trunkRows + b.neckRows + b.turnRows - 1; i++) { const a = y(i - 1, top), c = y(i - 1, low), d = y(i, top), e = y(i, low), ahead = [a[1] - c[1], c[0] - a[0]], l = Math.hypot(...ahead); for (const [u, w] of [[a, d], [c, e]]) assert.ok(((w[0] - u[0]) * ahead[0] + (w[1] - u[1]) * ahead[1]) / l > 0, `folds at ring ${i} of ${JSON.stringify(p)}`); }
+    }
+  }
 });

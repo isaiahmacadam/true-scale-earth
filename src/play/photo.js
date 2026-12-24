@@ -5,11 +5,10 @@
 import { Float, lens, framing } from './float.js';
 import { PAST } from './input.js';
 import { B } from './pad.js';
-import { dateOf } from '../life/calendar.js';
+import { clock, dateOf } from '../life/calendar.js';
 import './photo.css';
 
 const RAD = Math.PI / 180, IDLE = 6, el = (h) => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild; };
-const hm = (h) => { const m = Math.floor(h * 60 + 1e-6); return `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 
 export class Photo {
   constructor(g) {
@@ -57,7 +56,7 @@ export class Photo {
 
   dots() { return this.g.renderer.domElement.height / (2 * Math.tan(this.f.fov * RAD / 2)); }      // dots a metre, one metre away
   say(t) { this.g.ui.hint(t, 2600); }
-  name() { const g = this.g; return `${g.streets.where(this.f.x, this.f.y)[0] || g.city.man.name}, ${hm(g.state.hour)}`; }
+  name() { const g = this.g; return `${g.streets.where(this.f.x, this.f.y)[0] || g.city.man.name}, ${clock(g.state.hour)}`; }
   // the place, direction and lens of the camera as one line of text: a shot as intro/shots.js reads them, with one point
   async copy() {
     const t = framing(this.f, { name: this.name(), day: this.g.state.day, hour: this.g.state.hour, weather: this.g.state.weather, wide: this.g.camera.aspect }); this.text = t;

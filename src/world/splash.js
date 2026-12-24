@@ -3,6 +3,10 @@
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
 
+// Water that splashes at x east, y north, z up (m), as hard as k, 0 to 1. If it is close enough, some drops land on the view (lens.js).
+// Whoever makes a splash calls it, whether or not anybody listens.
+export const near = { wet: null }, splatter = (x, y, z, k) => near.wet?.(x, y, z, k);
+
 export class Splash {
   constructor(scene, n = 260) {
     const g = new THREE.BufferGeometry(), a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const w = i * 2.39996, r = .8 + 2.2 * Math.random(); a.set([Math.cos(w) * r, 3 + 4.5 * Math.random(), Math.sin(w) * r], i * 3); }
@@ -11,6 +15,6 @@ export class Splash {
       fragmentShader: `uniform vec3 uHorizon; varying float vA; void main(){ float d = length(gl_PointCoord - .5); if (d > .5) discard; gl_FragColor = vec4(uHorizon * .8 + .12, vA * (1. - d * 1.6)); \n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }` }));
     this.m.frustumCulled = false; this.m.visible = false; this.m.renderOrder = 7; scene.add(this.m);
   }
-  at(x, y, z) { this.t.value = 0; this.m.position.set(x, z, -y); this.m.visible = true; }
+  at(x, y, z) { splatter(x, y, z + .5, 1); this.t.value = 0; this.m.position.set(x, z, -y); this.m.visible = true; }
   update(dt) { if (this.m.visible && (this.t.value += dt) > 1.4) this.m.visible = false; }
 }

@@ -29,6 +29,7 @@ class Place(unittest.TestCase):
     def test_grid_of_another_zone(self): self.says(at("EPSG:32612"), "true north")
     def test_too_large(self): self.says(at("EPSG:3157", half=9000), "too much")
     def test_somewhere_else(self): self.says(at("EPSG:3157", where={"lat": 48.43, "lon": -123.37, "tz": "America/Vancouver"}), "lies outside")
+    def test_clock(self): self.says({**CITY, "where": {k: v for k, v in CITY["where"].items() if k != "clock"}}, "8:33 PM")
     def test_bbox_too_small(self): self.says(at("EPSG:3157", bbox=[-123.121, 49.282, -123.12, 49.283]), "must cover")
     def test_unfinished(self): self.says(json.loads((ROOT / "templates/city/city.json").read_text()), "TODO")
 
