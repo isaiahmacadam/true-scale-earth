@@ -13,7 +13,7 @@ const EMAIL = 'email address', PRIVATE = [
   ['password or secret', /\b(password|passwd|secret|api_?key|access_?token)\b["']?\s*[:=]\s*["'][^"'\s]{8,}["']/i],
   [EMAIL, /\b[\w.+-]+@(?!users\.noreply\.github\.com)[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|ca|org|net|io|dev|app|me)\b/i],
   ['folder on someone\'s computer', /(\/Users\/|\/home\/|\/mnt\/|C:\\Users\\)[\w.-]+/],
-  ['link to a private chat', /claude\.ai\/(code|chat|artifact|project)|chatgpt\.com\/(c|share|codex)\/|^claude-session:/i],
+  ['link to a private chat', /claude\.ai\/(code|chat|artifact|project)\/\w|chatgpt\.com\/(c|share|codex)\/|^claude-session:/i],
 ];
 // what is private in a text, line by line. It names the kind and the line, and never repeats what it found
 export const privateIn = (text, signed = false) => text.split('\n').flatMap((line, i) => PRIVATE.filter(([what, look]) => !(signed && what === EMAIL) && look.test(line)).map(([what]) => ({ what, line: i + 1 })));
