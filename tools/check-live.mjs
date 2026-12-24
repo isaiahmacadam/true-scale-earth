@@ -19,7 +19,7 @@ if (!process.argv.includes('--no-browser')) {
   const { chromium } = await import('playwright'), browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), tab = await browser.newPage({ viewport: { width: 640, height: 400 }, reducedMotion: 'reduce' }), bad = [];
   await tab.addInitScript(() => Object.defineProperty(navigator, 'globalPrivacyControl', { value: true })); tab.on('pageerror', (e) => bad.push(e.message)); tab.on('console', (m) => { if (m.type() === 'error') bad.push(m.text()); }); tab.on('response', (r) => { if (r.status() >= 400) bad.push(`${r.status()} ${r.url()}`); });
   try {
-    await tab.goto(at); await tab.waitForFunction(() => document.querySelector('.go:not(:disabled)'), null, { timeout: 360000, polling: 500 }); await tab.evaluate(() => document.querySelector('.go').click());
+    await tab.goto(at); await tab.waitForFunction(() => document.querySelector('.go:not(:disabled)'), null, { timeout: 360000, polling: 500 }); say(await tab.evaluate(() => !!document.querySelector('.start .pick')), 'the start page has the list of cities'); await tab.evaluate(() => document.querySelector('.go').click());
     await tab.waitForFunction(() => !document.getElementById('ui').classList.contains('title'), null, { timeout: 480000, polling: 500 }); say(true, 'the game loads and starts');
   } catch (e) { say(false, `the game doesn't start: ${e.message.split('\n')[0]}`); }
   say(!bad.length, `${bad.length} errors in the browser${bad.length ? `: ${[...new Set(bad)].join(' | ').slice(0, 1200)}` : ''}`); await browser.close();

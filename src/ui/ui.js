@@ -3,7 +3,7 @@
 import './style.css';
 import './touch.css';
 
-import { FOOT, HELP } from '../settings.js'; import { CREDIT, OPEN_SOURCE } from './credit.js';
+import { FOOT, HELP, SOURCE } from '../settings.js'; import { CREDIT, PLEDGE } from './credit.js';
 import { area, at, box, measure, own, title } from './screen.js';
 import { slides } from './slide.js'; import { fingers, taps } from './fingers.js'; import { Steps } from './steps.js'; import { show } from './theme.js';
 import { MUTED, apple } from '../sound/unlock.js';
@@ -21,6 +21,11 @@ const way = {
   scooter: '<circle cx="7" cy="25" r="2.800"/><circle cx="25" cy="25" r="2.800"/><path d="M9.800 25h10.700c0-3 1.500-4.500 3.500-5L21.500 6H17"/>',
 };
 
+// what stands on the leaf beside the start page
+const LEAVES = {
+  how: () => `<div class="keys"><div class="kb"><p><kbd>W A S D</kbd> move and steer</p><p><kbd>Q E</kbd> turn sharply</p><p><kbd>Arrows</kbd> look around</p><p><kbd>Space</kbd> jump</p><p><kbd>Shift</kbd> go faster</p><p><kbd>R</kbd> change speed</p><p><kbd>V</kbd> walk, bike or scooter</p><p><kbd>F</kbd> get off and on</p><p><kbd>T</kbd> take in the view</p><p><kbd>M</kbd> map</p><p><kbd>P</kbd> pause</p><p><kbd>B</kbd> bell</p><p><kbd>L</kbd> light</p></div><div class="pb"><p><kbd>Left stick</kbd> move and steer</p><p><kbd>Right stick</kbd> look around</p><p><kbd>RT LT</kbd> faster, brake</p><p><kbd>RB</kbd> boost</p><p><kbd>LB</kbd> turn sharply</p><p><kbd>A</kbd> jump</p><p><kbd>Y</kbd> change vehicle</p><p><kbd>X</kbd> change speed</p><p><kbd>B</kbd> bell</p><p><kbd>D-pad ↑</kbd> light</p><p><kbd>D-pad ↓</kbd> take in the view</p><p><kbd>View</kbd> map</p><p><kbd>Menu</kbd> everything else</p></div></div>`,
+  pick: (man) => `<div class="cities"><button><b>${esc(man.name)}</b><span>Ready to explore</span></button><a href="${SOURCE}/blob/main/docs/BUILD_A_CITY.md" target="_blank" rel="noopener"><b>Your city next?</b><span>How to build it with us</span></a></div>`,
+};
 export class UI {
   constructor(root, man, on) {
     this.root = root; this.man = man; this.on = on; root.classList.add('title'); measure();
@@ -34,12 +39,8 @@ export class UI {
       <div class="hud touch"><button class="boost big" data-n="Boost">Boost</button><button class="mid" data-a="jump">Jump</button><div class="fly lever" role="slider" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="kind" aria-label="Vehicle, bell and speed" aria-expanded="false"></button></div><div class="hud more"></div>
       <div class="thumbs" aria-hidden="true"><div>Left thumb: the further you push, the faster you go. Sideways steers, down brakes.</div><div><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="6.500" fill="rgba(255,255,255,.85)" stroke="none"/><path d="M13 24H3M6 20.500 2.500 24 6 27.500M35 24h10M42 20.500l3.500 3.500-3.500 3.500"/></svg>Right thumb: drag to look</div></div>
       <div class="dip"></div><button class="hud offer off">Take in the view <kbd class="kb">T</kbd><kbd class="pb">D-pad down</kbd></button><button class="hud offer aboard off"><span></span> <kbd class="kb">V</kbd><kbd class="pb">Y</kbd></button><div class="hud pilot off" role="status">Autopilot</div><div class="hud stick" hidden><u></u><i></i></div><div class="hud hint off"></div><div class="hud note off"><b></b><p></p><small></small></div>
-      <section class="start"><p class="name">True Scale Earth</p><button class="theme" type="button" aria-label="Dark colours"></button><h1>${esc(man.name)}</h1><p>The real city at true scale. Ride, walk or fly.</p><button class="go" disabled><i></i><span>Loading the city</span></button><div class="links"><a href="${HELP}" target="_blank" rel="noopener">Help build it</a></div>
-        <div class="keys"><div class="kb"><p><kbd>W A S D</kbd> ride <kbd>Space</kbd> jump</p><p><kbd>Shift</kbd> boost <kbd>R</kbd> 30 or 45 km/h</p><p><kbd>V</kbd> walk, bike or scooter</p><p><kbd>M</kbd> map <kbd>P</kbd> pause</p>
-          <details><summary>All keys</summary><p><kbd>Q E</kbd> turn sharply</p><p><kbd>Arrows</kbd> look around, and turn you on foot</p><p><kbd>R</kbd> on foot: walk or run <kbd>Shift</kbd> jog or sprint</p><p><kbd>F</kbd> get off and on <kbd>B</kbd> bell <kbd>L</kbd> light</p><p><kbd>T</kbd> take in the view</p></details></div>
-          <div class="pb"><p><kbd>Left stick</kbd> goes and steers, <kbd>right stick</kbd> looks around</p><p><kbd>RT</kbd> faster <kbd>LT</kbd> brakes <kbd>RB</kbd> boost <kbd>A</kbd> jump</p><p><kbd>Y</kbd> the way of getting around, boards the seaplane</p><p><kbd>View</kbd> map <kbd>Menu</kbd> everything else</p>
-          <details><summary>All buttons</summary><p><kbd>LB</kbd> turns sharply <kbd>X</kbd> 30 or 45 km/h <kbd>B</kbd> bell</p><p>In the plane the left stick moves the nose and turns, <kbd>RT</kbd> and <kbd>LT</kbd> move the throttle</p><p><kbd>D-pad</kbd> light, bike, time, take in the view</p></details></div></div><p class="by open">${OPEN_SOURCE}</p><p class="by">${CREDIT}</p></section>`;
-    show(); this.q = (s) => root.querySelector(s); this.go = this.q('.go'); this.go.onclick = () => on.start(); this.q('.mini button').onclick = () => on.map(true); this.fingers();
+      <section class="start"><p class="name">True Scale Earth</p><button class="theme" type="button" aria-label="Dark colours"></button><div class="city"><h1 style="--fit: ${Math.min(1, 9 / man.name.length)}"><button class="pick" aria-expanded="false">${esc(man.name)}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3.500l5 5 5-5"/></svg></button></h1><p>Our first city, at true scale. Ride, walk or fly.</p></div><button class="go" disabled><i></i><span>Loading the city</span></button><div class="links"><a href="${HELP}" target="_blank" rel="noopener">Help build it</a><button class="how" aria-expanded="false"><span class="kb">Keys</span><span class="pb">Buttons</span></button></div><div class="foot"><p class="by">${CREDIT}</p><p class="by open">${PLEDGE}</p></div></section>`;
+    show(); this.q = (s) => root.querySelector(s); this.go = this.q('.go'); this.go.onclick = () => on.start(); for (const k of Object.keys(LEAVES)) this.q('.' + k).onclick = () => this.leaf(k); document.addEventListener('pointerdown', (e) => { if (this.fold && !e.target.closest('.leaf, .how, .pick')) this.leaf(null); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.leaf(null); }); this.q('.mini button').onclick = () => on.map(true); this.fingers();
     this.q('.offer').onclick = () => on.rest(); this.q('.aboard').onclick = () => on.go(this.boards);
     root.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => b.dataset.p === 'map' ? on.map(true) : b.dataset.p === 'rest' ? on.rest() : b.dataset.p === 'pause' ? on.pause(true) : this.panel(b.dataset.p)); this.mode(`Mode ${on.state.mode}`); root.querySelectorAll('[data-a]').forEach((b) => b.onclick = (e) => { if (!b.dataset.held || !e.detail) on[b.dataset.a](); });
     root.addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur?.(); });   // so that Space jumps instead of pressing the last button again
@@ -75,12 +76,17 @@ export class UI {
   // what each thumb does, in words: the left one until it has ridden, the right one until it has looked around, or for a while
   thumbs(which) { const t = this.q('.thumbs'); if (which === undefined) { t.classList.add('on'); this.wake(); setTimeout(() => this.thumbs(1), 20000); } else t.children[which].classList.add('done'); }
   progress(f) { if (!this.go.disabled) return; this.go.firstElementChild.style.width = `${Math.round(f * 100)}%`; if (f >= 1) { this.go.disabled = false; this.go.firstElementChild.remove(); this.go.querySelector('span').textContent = this.start || 'Start riding'; } }
+  // the leaf beside the start page: how, the keys and buttons, or pick, the cities. The same one again, or null, folds it away
+  leaf(k) {
+    if (!k && !this.fold) return; const was = this.fold?.k; this.fold?.e.remove(); this.fold = null; if (k && k !== was) { this.fold = { k, e: el(`<section class="leaf"><p class="name">${k === 'pick' ? 'Cities' : '<span class="kb">Keys</span><span class="pb">Buttons</span>'}</p><button class="close" aria-label="Close"><svg viewBox="0 0 20 20"><path d="M3 3l14 14M17 3L3 17"/></svg></button>${LEAVES[k](this.man)}</section>`) }; this.root.append(this.fold.e); for (const b of this.fold.e.querySelectorAll('button')) b.onclick = () => this.leaf(null); }
+    for (const n of Object.keys(LEAVES)) this.q('.' + n).setAttribute('aria-expanded', this.fold?.k === n);
+  }
   // dark at once, then the picture comes back
   cut() { const d = this.q('.dip'); d.style.transition = 'none'; d.classList.add('on'); d.offsetWidth; d.style.transition = ''; d.classList.remove('on'); }
   // a button for quiet music beside the start button; f switches it and says whether it plays now
-  tune(f) { if (this.q('.tune')) return; const b = el('<button class="tune" aria-pressed="false"><span>Play music</span></button>'); this.q('.links').prepend(b); b.onclick = () => { const on = f(); b.setAttribute('aria-pressed', on); b.firstChild.textContent = on ? 'Music is on' : 'Play music'; }; }
+  tune(f) { if (this.q('.tune')) return; const b = el('<button class="tune" aria-pressed="false"><span>Play music</span></button>'); this.q('.links').append(b); b.onclick = () => { const on = f(); b.setAttribute('aria-pressed', on); b.firstChild.textContent = on ? 'Music is on' : 'Play music'; }; }
   fade(on) { this.q('.dip').classList.toggle('on', !!on); }
-  leave() { this.root.classList.add('leaving'); title(false); this.sideways(); }       // the start screen steps aside while the camera flies in
+  leave() { this.leaf(null); this.root.classList.add('leaving'); title(false); this.sideways(); }       // the start screen steps aside while the camera flies in
   dark(on) { this.root.classList.toggle('dark', on); }
   // taking in the view: everything steps aside, and for a few breaths a faint ring keeps time
   quiet(on) {

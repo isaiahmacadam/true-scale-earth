@@ -5,4 +5,4 @@ import { AUTHOR, LINKS } from '../settings.js';
 
 export const CREDIT = `Created by ${AUTHOR}<br>${Object.entries(LINKS).map(([name, to]) => `<a href="${to}" target="_blank" rel="noopener me">${name}</a>`).join(' · ')}`;
 // Where it stands: on the start page above the name, and in README.md.
-export const OPEN_SOURCE = 'Open source from the start.';
+export const PLEDGE = 'Open source from the start.';

@@ -5,17 +5,17 @@ const seen = (e) => !e.disabled && e.getClientRects().length > 0 && getComputedS
 export class Steps {
   constructor(ui) { this.ui = ui; this.at = null; this.wait = 0; this.dir = null; }
   // what lies on top
-  scope() { const q = (s) => this.ui.root.querySelector(s); return q('.map') || q('.panel') || q('.paused') || q('.tools.open') || (this.ui.root.matches('.title:not(.leaving)') ? q('.start') : null); }
+  scope() { const q = (s) => this.ui.root.querySelector(s); return q('.map') || q('.panel') || q('.paused') || q('.tools.open') || (this.ui.root.matches('.title:not(.leaving)') ? q('.leaf') || q('.start') : null); }
   open() { return !!this.scope(); }
   start() { this.ui.menu(true); this.go(null); }
   go(e) { this.at?.classList.remove('here'); this.at = e; if (!e) return; e.classList.add('here'); if (this.ui.open) e.scrollIntoView({ block: 'nearest' }); }
   all(s) { return [...s.querySelectorAll('button, select, input, a[href]')].filter(seen); }
-  // the nearest one in a direction, seen from where we are
+  // the nearest one in a direction, seen from where we are. What lies above or below is never to the left or the right
   next(all, [dx, dy]) {
-    const [l, t, r, b] = box(this.at); let best = null, least = 1e9; for (const e of all) { if (e === this.at) continue; const [L, T, R, D] = box(e), along = dx ? dx * ((L + R) - (l + r)) / 2 : dy * ((T + D) - (t + b)) / 2, side = dx ? Math.max(0, T - b, t - D) : Math.max(0, L - r, l - R), off = dx ? Math.abs((T + D) - (t + b)) / 2 : Math.abs((L + R) - (l + r)) / 2; if (along < 4) continue; const far = along + side * 4 + off * .3; if (far < least) { least = far; best = e; } }
+    const [l, t, r, b] = box(this.at); let best = null, least = 1e9; for (const e of all) { if (e === this.at) continue; const [L, T, R, D] = box(e), along = dx ? dx * ((L + R) - (l + r)) / 2 : dy * ((T + D) - (t + b)) / 2, side = dx ? Math.max(0, T - b, t - D) : Math.max(0, L - r, l - R), off = dx ? Math.abs((T + D) - (t + b)) / 2 : Math.abs((L + R) - (l + r)) / 2; if (along < 4 || (dx && side && L < r && R > l)) continue; const far = along + side * 4 + off * .3; if (far < least) { least = far; best = e; } }
     return best;
   }
-  back() { const ui = this.ui, s = this.scope(); this.go(null); if (s?.matches('.map')) ui.on.map(false); else if (s?.matches('.panel')) ui.panel(null); else if (s?.matches('.paused')) ui.on.pause(false); else ui.shutAll(); }
+  back() { const ui = this.ui, s = this.scope(); this.go(null); if (s?.matches('.map')) ui.on.map(false); else if (s?.matches('.panel')) ui.panel(null); else if (s?.matches('.leaf')) ui.leaf(null); else if (s?.matches('.paused')) ui.on.pause(false); else ui.shutAll(); }
   read(pad, dt) {
     const s = this.scope(), map = s?.matches('.map'), hit = pad.hit; if (!s) return; if (hit[B.B] || hit[B.MENU]) return s.matches('.start') ? undefined : this.back();
     if (map) return this.map(pad, dt, s); const all = this.all(s); if (!all.includes(this.at)) this.go(all.find((e) => e.matches('.go, [aria-checked=true]')) || all.find((e) => !e.matches('.shut, .menu')) || null); if (!this.at) return;

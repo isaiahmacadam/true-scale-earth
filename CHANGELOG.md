@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- The start page is calmer. Press the name of the city to see the cities, the keys fold out beside it, and it fits every screen without scrolling.
 - The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - Stone and concrete walls along the water no longer look stretched where they run at an angle, and their courses run on round every bend.
 - The Stanley Park seawall has a level, smooth path, a granite wall of fitted stones with weed at its foot, and real sandstone cliffs beside it. Benches everywhere look at the water or at the path, and nothing lies on the paths any more.
