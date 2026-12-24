@@ -3,7 +3,8 @@
 // crossed waves, galvanized ship's cleats to sit on, and the timber piles below its edge.
 // Source of the swivel chairs, oversized loungers and giant cleats: the landscape architects, https://pwlpartnership.com/case-studies/southeast-false-creek.
 // The timber boardwalk: City of Vancouver, Southeast False Creek public realm plan, June 2006, https://vancouver.ca/docs/sefc/public-realm.pdf.
-// Both read December 2026. Guessed: the shape, colour, place and heading of every piece, the number of piles. 3D made with: Claude Opus 5.6
+// Both read December 2026. The dark gap below the planks, the beam and the pale heads of the piles:
+// photo of 2024 named in olympic-steps.js, looked at only. Guessed: the shape, colour, place and heading of every piece, the number of piles. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 
@@ -43,12 +44,22 @@ function cleat(s, [x, y, a]) {
   s.box(x, y, p(0, 0, 0)[2], 1, .34, .07, zinc, a);
 }
 
+// The edge of the boardwalk from a to b, the water on the left: it stands on piles a little way in front of the wall. Below its planks a heavy beam, between the
+// piles deep shade, and green from the tide on what the water reaches
+const beam = { c: '#4b443b', r: .95, finish: FINISH.boards }, shade = { c: '#191c1b', r: 1 }, cap = { c: '#8b8a84', r: .9, finish: FINISH.concrete }, slime = { c: '#2b2e22', r: .8 };
+function apron(s, a, b) {
+  const l = Math.hypot(b[0] - a[0], b[1] - a[1]), [dx, dy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], at = (t, out) => [a[0] + dx * t - dy * out, a[1] + dy * t + dx * out], n = Math.round(l / 3.1), top = (t) => floor(s, ...at(t, -1.6)) - .03;
+  for (let i = 0; i < n; i++) {
+    const [t, u] = [i, i + 1].map((k) => l * k / n), z = [top(t), top(u)], p = (k, out, h) => [...at(k ? u : t, out), h], m = at(t + 1.2, .3), crossing = Math.abs(m[1] + 1393.7) < 2.4 && m[0] > 960;
+    s.panel(p(1, .05, -2.4), p(0, .05, -2.4), p(0, .05, z[0] - .1), p(1, .05, z[1] - .1), shade); if (crossing) continue;
+    s.panel(p(1, .5, z[1] - .42), p(0, .5, z[0] - .42), p(0, .5, z[0]), p(1, .5, z[1]), beam).panel(p(0, 0, z[0]), p(1, 0, z[1]), p(1, .5, z[1]), p(0, .5, z[0]), beam).panel(p(1, 0, z[1] - .42), p(0, 0, z[0] - .42), p(0, .5, z[0] - .42), p(1, .5, z[1] - .42), shade);
+    const f = at(t + 1.2, .3), lean = Math.sin(i * 7.3) * .04; s.rod([f[0], f[1], -2.4], [f[0] + lean, f[1], 1.1], .17, slime, 8).rod([f[0] + lean, f[1], 1.1], [f[0] + lean, f[1], z[0] - .75], .17, timber, 8).rod([f[0] + lean, f[1], z[0] - .75], [f[0] + lean, f[1], z[0] - .4], .2, cap, 8);
+  }
+}
+
 export function build(s) {
   for (const [x, y] of CHAIRS) s.solid([[x - .25, y - .25], [x + .25, y - .25], [x + .25, y + .25], [x - .25, y + .25]], floor(s, x, y) + .9);
   for (const [x, y, r] of [[...LOUNGER, .9], ...CLEATS.map(([x, y]) => [x, y, .4])]) s.solid(Array.from({ length: 6 }, (_, i) => [x + r * Math.cos(i * 1.047), y + r * Math.sin(i * 1.047)]), floor(s, x, y) + .5);
-  // timber piles below the edge, each a little out of line
-  const pile = (x, y, n) => s.rod([x, y, -2.4], [x + Math.sin(n * 7.3) * .05, y + Math.cos(n * 3.1) * .05, 3.55 + (n * .37 % 1) * .25], .17, timber, 7, true);
-  for (let y = -1360.5, n = 0; y > -1426; y -= 3.1, n++) if (Math.abs(y + 1393.7) > 2.2) pile(y > -1391 ? 963.25 : 963.05 - (n - 11) * .07, y, n);
-  for (let x = 892, n = 30; x < 954; x += 3.1, n++) pile(x, -1363.65 - (x - 890) * .0277 + .28, n);
+  apron(s, [963.2, -1360.4], [963.12, -1390.9]); apron(s, [963.12, -1390.9], [962.72, -1426.4]); apron(s, [890, -1363.62], [963, -1365.64]); apron(s, [962.6, -1426.5], [1004, -1427.38]);
   visited(s, [at.x, at.y], 170, [(d) => { for (const c of CHAIRS) chair(d, c); for (const c of CLEATS) cleat(d, c); wave(d, LOUNGER[0], LOUNGER[1], 2.5); wave(d, LOUNGER[0] + .25, LOUNGER[1] - .1, 2.5 + 2.55); }], { solid: true });
 }

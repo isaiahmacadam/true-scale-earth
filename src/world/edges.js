@@ -6,14 +6,14 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 
 const black = { c: '#1b1e20', r: .45, m: .35 }, iron = { c: '#1c2220', r: .5, m: .3 }, white = { c: '#dfe2e0', r: .4, m: .1 }, grey = { c: '#8c9296', r: .4, m: .6 }, silver = { c: '#b4b9bb', r: .3, m: .8 }, teak = { c: '#8a6f54', r: .8 }, pale = { c: '#b39a78', r: .8 };
-const milk = { c: '#ffe7c0', r: .5, glow: 1.1 }, bulb = { c: '#fff1d8', r: .4, glow: 1 }, stone = ['#97928a', '#a39d94', '#8a867f', '#aca69b'];
+const milk = { c: '#ffe7c0', r: .5, glow: 1.1 }, bulb = { c: '#fff1d8', r: .4, glow: 1 }, stone = ['#92908b', '#9d9b96', '#858481', '#a6a49e'];
 const along = (k, y, x, r, s, sides = 6) => k.cyl(r, r, 2.02, sides, s, x, y, 0, Math.PI / 2);
 const rnd = (i) => { const v = Math.sin(i * 127.1 + 3.7) * 43758.5453; return v - Math.floor(v); };
 
 // a rough block: a box with its corners pushed about
 function rock(k, w, h, d, x, z, seed, c, slab = 0) {
   const p = (i, a, b, e) => [x + a * w / 2 * (.86 + rnd(seed + i) * .2), Math.max(-.05, b * h * (.9 + rnd(seed + i + 20) * .14)), z + e * d / 2 * (.93 + rnd(seed + i + 40) * .07)];
-  k.loft([[p(1, -1, 0, -1), p(2, 1, 0, -1), p(3, 1, 0, 1), p(4, -1, 0, 1)], [p(5, -1, slab || .55, -1), p(6, 1.04, slab || .55, -1), p(7, 1.04, slab || .55, 1), p(8, -1, slab || .55, 1)], [p(9, slab ? -.93 : -.8, 1, slab ? -.98 : -.94), p(10, slab ? .95 : .82, 1, slab ? -.98 : -.94), p(11, slab ? .95 : .82, 1, slab ? .98 : .94), p(12, slab ? -.93 : -.8, 1, slab ? .98 : .94)]], { c, r: .95 }, { closed: true, caps: true, flat: true });
+  k.loft([[p(1, -1, 0, -1), p(2, 1, 0, -1), p(3, 1, 0, 1), p(4, -1, 0, 1)], [p(5, -1, slab || .55, -1), p(6, 1.04, slab || .55, -1), p(7, 1.04, slab || .55, 1), p(8, -1, slab || .55, 1)], [p(9, slab ? -.93 : -.8, 1, slab ? -.98 : -.94), p(10, slab ? .95 : .82, 1, slab ? -.98 : -.94), p(11, slab ? .95 : .82, 1, slab ? .98 : .94), p(12, slab ? -.93 : -.8, 1, slab ? .98 : .94)]], { c, r: .975 }, { closed: true, caps: true, flat: true });      // this roughness gives it the grain of the boulders, without their moss
 }
 
 // `w` long, `h` high above a foot that is `sink` deep in the ground: a block with round corners, cut flat from eight sides. What lies on one cut has one grey
@@ -36,15 +36,16 @@ export function ballOf(fine) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setIndex(idx); return g;
 }
 // The same block for looking at up close: the sea has worn down the edges between its cuts, and its faces are a little uneven
+const EDGE = 48;      // how sharp the edges still are
 function worn(k, w, h, sink, seed, fine = 3) {
   const ball = ballOf(fine), at = ball.attributes.position, cuts = Array.from({ length: 8 }, (_, i) => { const y = .95 - i * .16, a = i * 2.4 + rnd(seed + i) * 1.5, q = Math.sqrt(1 - y * y); return [Math.cos(a) * q, y, Math.sin(a) * q, .58 + rnd(seed * 7 + i) * .3]; });
   for (let i = 0; i < at.count; i++) {
-    const v = [at.getX(i), at.getY(i), at.getZ(i)], t = 1 / Math.hypot(...v.map((q) => q * q)) ** .5; let sum = t ** -26; for (const [a, b, c, d] of cuts) { const q = v[0] * a + v[1] * b + v[2] * c; if (q > .05) sum += (q / d) ** 26; }
-    const [x, y, z] = v, r = sum ** (-1 / 26) * (1 + .035 * Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 + seed * 2) + .025 * Math.sin(y * 7.3 + x * 5.9 + seed * 3)); at.setXYZ(i, x * r * w * .56, Math.max(y * r * (h + sink) * .66 + h * .36, -sink), z * r * w * .42);
+    const v = [at.getX(i), at.getY(i), at.getZ(i)], t = 1 / Math.hypot(...v.map((q) => q * q)) ** .5; let sum = t ** -EDGE; for (const [a, b, c, d] of cuts) { const q = v[0] * a + v[1] * b + v[2] * c; if (q > .05) sum += (q / d) ** EDGE; }
+    const [x, y, z] = v, r = sum ** (-1 / EDGE) * (1 + .035 * Math.sin(x * 4.1 + seed) * Math.cos(z * 3.7 + seed * 2) + .025 * Math.sin(y * 7.3 + x * 5.9 + seed * 3)); at.setXYZ(i, x * r * w * .56, Math.max(y * r * (h + sink) * .66 + h * .36, -sink), z * r * w * .42);
   }
-  ball.computeVertexNormals(); k.add(ball, { c: '#79736a', r: .97, paint: 1 });      // this roughness gives it its grain, see scatter.js, and its place its colour
+  ball.computeVertexNormals(); k.add(ball, { c: '#757470', r: .97, paint: 1 });      // this roughness gives it its grain, see scatter.js, and its place its colour
 }
-const STONES = ['#736f67', '#625f59', '#7d786e', '#57554f', '#6b665c'];
+const STONES = ['#706f6c', '#5f5f5d', '#7a7975', '#545453', '#696865'];
 
 // railing of the walks at Yaletown: a thick pale blue tube on posts that bend over to the walk, below it four flat bars and a thin rod
 export function mistRail() {
@@ -75,7 +76,7 @@ export function edgeModels() {
     for (let i = 0; i < 11; i++) { const a = i * 2.4 + 1, r = .03 + rnd(i + 7) * .1, out = r + .08 + rnd(i + 47) * .26, h = 1.05 + rnd(i + 87) * .4, c = Math.cos(a), t = Math.sin(a), e = [c * out, h, t * out], tip = [c * (out + .07), h + .26, t * (out + .07)], mid = [c * (out + .02), h + .09, t * (out + .02)];
       k.rod([c * r, 0, t * r], e, .0045, { c: '#b59f6c', r: .95 }, 3, true); const ear = { c: i % 3 ? '#c4b08a' : '#b39a72', r: 1 }; for (const [p, q, a0, a1] of [[e, mid, .004, .017], [mid, tip, .017, .001]]) { const g = new THREE.CylinderGeometry(a1, a0, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), 4, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize())); k.add(g, ear, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); } } } g.tallGrass = k.build();
   // the top of the old seawall: long granite slabs end to end, about knee high, rough on the water side
-  k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#a29d92', '#949087'][i], .84); z += d[i] + .02; } } g.coping = k.build();
+  k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#9a9994', '#8b8a87'][i], .84); z += d[i] + .02; } } g.coping = k.build();
   // boulders on the shore: broken granite, cut flat from many sides, in several greys. The sea darkens their foot, see GRAIN in scatter.js
   for (const [name, w, h, s, sink] of [['rockSmall', 1.15, .7, 3, .2], ['rock', 2, 1.15, 12, .25], ['rockBig', 3.1, 2.0, 21, .25], ['riprap', 1.85, 1.15, 33, .4]]) { k = new Kit(); boulder(k, w, h, sink * h, s); g[name] = k.build(); g[name].userData.near = () => { const q = new Kit(); worn(q, w, h, sink * h, s); return q.build(); }; g[name].userData.mid = () => { const q = new Kit(); worn(q, w, h, sink * h, s, 2); return q.build(); }; }
   // knee-high concrete wall with a pale cap, boulders on the water side

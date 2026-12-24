@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The distant trees, joined over three by three tiles: as many trees as before with a ninth of the orders.
-const WIDE = 3;
+// The distant trees, joined over five by five tiles: as many trees as before with a twentieth of the orders.
+const WIDE = 5;
 
 export class Groves {
   constructor(scene, trees) { this.scene = scene; this.trees = trees; this.all = new Map(); this.late = new Set(); }

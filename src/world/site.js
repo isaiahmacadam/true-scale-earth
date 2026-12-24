@@ -15,7 +15,7 @@ import { even } from './even.js';
 import { WILD } from './wild.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33, granite: 34, shingle: 35 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
@@ -96,6 +96,16 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
     float moss = smoothstep(.45, .78, N.y + (small - .5) * .9 + (big - .5) * .5) * smoothstep(3., 6., y); c = mix(c, mix(vec3(.036, .048, .016), vec3(.090, .102, .032), fine), moss * .8);
     float weed = smoothstep(2.5, 1.3, y + (small - .5) * 1.8); c = mix(c, mix(vec3(.022, .019, .009), vec3(.070, .054, .021), fine), weed * .92); diffuseColor.rgb = c; rough_ = mix(.97, .62, weed);
     vec3 o = r * 2.7; float h0 = vnoise(vec2(o.x + o.z * .6, o.y)); gRel = vec3(h0 - vnoise(vec2(o.x + .3 + o.z * .6, o.y)), h0 - vnoise(vec2(o.x + o.z * .6, o.y + .3)), h0 - vnoise(vec2(o.x + o.z * .6 + .18, o.y))) * 1.1 * near; }
+  else if (fin == 34) {      // granite split into blocks by hand: grey with black and white grains, clouds of damp and lichen, dents. The sides show the halves of the drill holes and hold more dirt, the sea stains what it reaches
+    float off = length(vW - cameraPosition), fine = 1. - smoothstep(2.5, 13., off), mid = 1. - smoothstep(12., 70., off), cloud = fbm(q * .8 + 2.), dent = vnoise(q * 5.5) * .6 + vnoise(q * 14.) * .4, grain = vnoise(q * 75. + 9.), side = 1. - smoothstep(.5, .75, abs(N.y));
+    c *= mix(.70, 1.20, cloud) * mix(1., mix(.74, 1.24, dent), .35 + .5 * mid) * mix(1., mix(.60, 1.38, grain), .8 * fine) * (1. - .55 * smoothstep(.70, .80, vnoise(q * 118.)) * fine) * (1. + .4 * smoothstep(.72, .82, vnoise(q * 96. + 30.)) * fine) * (1. - .34 * smoothstep(.52, .70, fbm(q * 1.9 + 11.)) * mix(.4, 1., mid));
+    float s = q.x / .16, w = fwidth(s), hole = smoothstep(.62, .95, abs(fract(s) - .5) * 2.) * (1. - smoothstep(.25, .8, w)) * step(.6, h11(floor(q.x / 1.9) + 3.)); c *= mix(1., (1. - .30 * hole * vnoise(q * vec2(3., 1.3) + 5.)) * mix(.55, .95, vnoise(vec2(q.x * 2.3, q.y * .7))), side);
+    float sea = smoothstep(1.3, .5, vW.y + (vnoise(q * 2.2) - .5) * .5); c = mix(c, mix(vec3(.030, .034, .022), vec3(.085, .090, .066), dent), sea * .82); diffuseColor.rgb = c; rough_ = mix(.93, .7, sea);
+    vec2 b = q * 5.5, e = q * 14.; float h0 = vnoise(b) + vnoise(e) * .5; vec2 n = vec2(h0 - vnoise(b + vec2(.3, 0.)) - vnoise(e + vec2(.3, 0.)) * .5, h0 - vnoise(b + vec2(0., .3)) - vnoise(e + vec2(0., .3)) * .5) * mix(.9, 1.5, side) * mid; gRel = side > .5 ? t * n.x + vec3(0., n.y, 0.) : vec3(d.x, 0., -d.y) * n.x + vec3(-d.y, 0., -d.x) * n.y; }
+  else if (fin == 35) {      // a beach of small pebbles: finer ones between coarser ones, broad drifts, wet and dark where the sea was last, with a thin line of weed
+    vec2 u = q / 1.3, w = q.yx / 2.3 + .37; vec3 a = texture(uSurf, vec3(u, 7.)).rgb, b = texture(uSurf, vec3(w, 7.)).rgb; float drift = fbm(p * .55 + 7.), wet = smoothstep(1.05, .6, vW.y + (vnoise(p * .6) - .5) * .4), weed = smoothstep(.10, .03, abs(vW.y - 1.02 + (fbm(p * .8) - .5) * .35)) * step(vW.y, 2.) * smoothstep(.45, .6, vnoise(p * 7.));
+    diffuseColor.rgb = c * mix(a, b, smoothstep(.4, .6, drift)) / vec3(.258, .235, .198) * mix(.72, 1.16, drift) * mix(1., .5, wet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .026, .014), weed * .7); rough_ = mix(.95, .55, wet);
+    vec2 n = (texture(uSurfN, vec3(u, 7.)).xy * 2. - 1.) * near; gRel = vec3(n.x, 0., -n.y); }
   // what feet, rain and years leave on paving: broad stains, slabs relaid at another time, small dark spots
   if (N.y > .8 && (fin == 3 || fin == 16 || fin == 7 || fin == 9 || fin == 12 || fin == 32)) {
     float old = fbm(p * .13 + 3.), slab = h21(floor(p / 2.44)); diffuseColor.rgb *= mix(.80, 1.08, smoothstep(.28, .66, old)) * mix(.955, 1.035, slab) * mix(1., .86, smoothstep(.60, .74, vnoise(p * .55 + 40.)));
