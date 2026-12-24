@@ -74,7 +74,8 @@ try {
   git('worktree', 'add', '--detach', old, base); symlinkSync(join(root, 'node_modules'), join(old, 'node_modules'));
   for (const [cwd, to] of [[old, join(old, 'dist')], [root, join(old, 'new')]]) execFileSync(process.execPath, [vite, 'build', '--outDir', to, '--emptyOutDir', '--logLevel', 'error'], { cwd, stdio: 'inherit' });
   const { chromium } = createRequire(process.env.PLAYWRIGHT || import.meta.url)('playwright'), browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
-  const jobs = Object.keys(SCREENS).flatMap((s) => [[s, 'old', join(old, 'dist')], [s, 'new', join(old, 'new')]]), done = await Promise.all(jobs.map(([s, , dir]) => shoot(browser, dir, s))); await browser.close(); result = jobs.map(([screen, age], i) => ({ screen, age, ...done[i] }));
+  const jobs = Object.keys(SCREENS).flatMap((s) => [[s, 'old', join(old, 'dist')], [s, 'new', join(old, 'new')]]), done = []; for (const [s, , dir] of jobs) done.push(await shoot(browser, dir, s));        // one after the other: four games at once on a machine without a graphics card took longer to start than the check waits
+  await browser.close(); result = jobs.map(([screen, age], i) => ({ screen, age, ...done[i] }));
 } finally { try { git('worktree', 'remove', '--force', old); } catch { rmSync(old, { recursive: true, force: true }); } }
 
 const get = (screen, age) => result.find((r) => r.screen === screen && r.age === age), esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt()};`), n = (v) => v.toLocaleString('en-CA'); let bad = 0, page = '', table = '| Model | Screen | Picture | Triangles before | after | Draw calls before | after |\n|---|---|---|---|---|---|---|\n';
