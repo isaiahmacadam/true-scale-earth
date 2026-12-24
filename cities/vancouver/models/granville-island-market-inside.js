@@ -23,7 +23,7 @@ const half = () => {
   for (let k = 0; k < 5; k++) { const a = 1 + k, b = 1 + (k + 1) % 5, c = 6 + k, d = 6 + (k + 1) % 5; i.push(0, b, a, a, b, d, a, d, c); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.flatMap((_, n) => n % 3 ? [] : new THREE.Vector3(p[n], p[n + 1] + .1, p[n + 2]).normalize().toArray()), 3)); g.setIndex(i); return g;
 };
 const tin = (n) => { const g = new THREE.CylinderGeometry(1, 1, 1, n, 1).translate(0, .5, 0); g.setIndex([...g.index.array].slice(0, n * 9)); return g; };      // without a bottom
-const loaf = () => new THREE.SphereGeometry(1, 6, 4), jar = () => tin(7), wheel = () => tin(13), glow = () => new THREE.IcosahedronGeometry(1, 0), shade = () => new THREE.CylinderGeometry(.25, 1, 1, 10, 1, true).translate(0, .5, 0), bloom = () => new THREE.IcosahedronGeometry(1, 0);
+const loaf = () => new THREE.SphereGeometry(1, 6, 4), jar = () => tin(6), wheel = () => tin(11), glow = () => new THREE.IcosahedronGeometry(1, 0), shade = () => new THREE.CylinderGeometry(.25, 1, 1, 10, 1, true).translate(0, .5, 0), bloom = () => new THREE.IcosahedronGeometry(1, 0);
 const FRUIT = [['#c8352c', .042], ['#e8872a', .045], ['#d9c22f', .046], ['#6f9a35', .042], ['#7a2a4a', .034], ['#f0b43a', .05], ['#3f7a3a', .055], ['#b8462f', .038], ['#8a4f9a', .05], ['#e6d9a8', .05], ['#e2574c', .036], ['#a4c04a', .045]].map(([c, r]) => [st(c, { r: .45 }), r * 1.12]);
 const LOAF = [st('#a8662e', { r: .8 }), st('#c08a48', { r: .85 }), st('#7a4a26', { r: .85 })], FISH = [st('#9fb0b8', { r: .25, m: .35 }), st('#d98a72', { r: .35 }), st('#7f8f98', { r: .25, m: .35 })], CHEESE = [st('#e8c662', { r: .6 }), st('#f1e3b4', { r: .65 }), st('#c9632e', { r: .5 }), st('#d9b04a', { r: .6 })], JAR = [st('#9a2438', { r: .15 }), st('#c9842a', { r: .15 }), st('#6a7a2f', { r: .15 }), st('#e0b23c', { r: .15 }), st('#5a2a4f', { r: .15 })], LEAF = [st('#4a7d3a', { r: .8 }), st('#6b9448', { r: .8 })], BLOOM = ['#e24f6f', '#f3c63b', '#f4efe4', '#a663c4', '#ee8b3a', '#d8302f'].map((c) => st(c, { r: .8 }));
 
@@ -40,7 +40,7 @@ const GOODS = {
   },
   fish(m, u0, u1, v, way, id) {
     m.box(u0, v + way * .03, .86, u1, v + way * .9, .95, ICE); for (let i = 0; i < (u1 - u0) * 9; i++) { const r = .05 + rnd(id, i) * .05; m.many('fruit', half, ICE, u0 + .1 + rnd(id, i, 1) * (u1 - u0 - .2), v + way * (.1 + rnd(id, i, 2) * .72), .945, [r, r * .6, r], i); }
-    for (let i = 0, n = Math.floor((u1 - u0) / .3); i < n; i++) { const u = u0 + (i + .5) * (u1 - u0) / n, s = FISH[Math.floor(rnd(id, i >> 2, 5) * 3)], g = new THREE.SphereGeometry(1, 7, 5); g.scale(.062, .05, .27); const lean = (rnd(id, i) - .5) * .3; m.put(g, s, u, v + way * .46, .985, lean); const t = new THREE.ConeGeometry(.075, .13, 4); t.scale(1, 1, .3); t.rotateX(-Math.PI / 2 * way); m.put(t, s, u - Math.sin(lean) * .3 * way, v + way * .77, .985, lean); }
+    for (let i = 0, n = Math.floor((u1 - u0) / .3); i < n; i++) { const u = u0 + (i + .5) * (u1 - u0) / n, s = FISH[Math.floor(rnd(id, i >> 2, 5) * 3)], g = new THREE.SphereGeometry(1, 6, 4); g.scale(.062, .05, .27); const lean = (rnd(id, i) - .5) * .3; m.put(g, s, u, v + way * .46, .985, lean); const t = new THREE.ConeGeometry(.075, .13, 4); t.scale(1, 1, .3); t.rotateX(-Math.PI / 2 * way); m.put(t, s, u - Math.sin(lean) * .3 * way, v + way * .77, .985, lean); }
   },
   bread(m, u0, u1, v, way, id) {
     const n = Math.floor((u1 - u0) / .7), w = (u1 - u0) / n;
@@ -103,12 +103,12 @@ const PARTS = [(m) => ROW(m, 0), (m) => ROW(m, 1), (m) => BOOTHS.forEach((b, i) 
   // posts under the edges of the high roof, with braces, and the frames that carry it
   for (let i = 0; i < 10; i++) {
     const u = 1.2 + i * 6.52; for (const v of [4.6, 22.55]) { m.box(u - .13, v - .13, 0, u + .13, v + .13, 4.45, POST).box(u - .2, v - .2, 0, u + .2, v + .2, .5, DARK); m.solid(u - .16, v - .16, u + .16, v + .16, 4); }
-    const V = [4.6, 9.15, 13.5, 17.85, 22.55], up = [5.75, 6.95, 9.3, 6.85, 5.65], low = 5.45; m.box(u - .1, 4.6, low - .24, u + .1, 22.55, low, POST); for (let k = 0; k < 4; k++) m.rod([u, V[k], up[k]], [u, V[k + 1], up[k + 1]], .09, POST, 5); for (let k = 1; k < 4; k++) m.rod([u, V[k], low - .1], [u, V[k], up[k]], .05, STEEL, 5); m.rod([u, V[1], low], [u, V[2], up[2]], .035, STEEL, 4).rod([u, V[3], low], [u, V[2], up[2]], .035, STEEL, 4);
-    for (const [v, e] of [[4.6, 1], [22.55, -1]]) m.rod([u, v, 3.4], [u, v + e * 1.5, low - .2], .06, POST, 5);
+    const V = [4.6, 9.15, 13.5, 17.85, 22.55], up = [5.75, 6.95, 9.3, 6.85, 5.65], low = 5.45; m.box(u - .1, 4.6, low - .24, u + .1, 22.55, low, POST); for (let k = 0; k < 4; k++) m.rod([u, V[k], up[k]], [u, V[k + 1], up[k + 1]], .09, POST, 4); for (let k = 1; k < 4; k++) m.rod([u, V[k], low - .1], [u, V[k], up[k]], .05, STEEL, 4); m.rod([u, V[1], low], [u, V[2], up[2]], .035, STEEL, 3).rod([u, V[3], low], [u, V[2], up[2]], .035, STEEL, 3);
+    for (const [v, e] of [[4.6, 1], [22.55, -1]]) m.rod([u, v, 3.4], [u, v + e * 1.5, low - .2], .06, POST, 4);
   }
   for (const v of [4.6, 22.55]) m.box(.35, v - .1, 4.35, 60.9, v + .1, 4.62, POST);
   // an air pipe under the north side, lamps in rows above the aisles
-  m.rod([1, 19.9, 5.9], [60.2, 19.9, 5.9], .32, PIPE, 12); for (let u = 4; u < 60; u += 5.9) m.box(u - .03, 19.55, 5.7, u + .03, 20.25, 6.3, DARK);
+  m.rod([1, 19.9, 5.9], [60.2, 19.9, 5.9], .32, PIPE, 10); for (let u = 4; u < 60; u += 5.9) m.box(u - .03, 19.55, 5.7, u + .03, 20.25, 6.3, DARK);
   for (let i = 0; i < LAMPS.nu; i++) for (const [k, v] of [[1, 5.8], [2, 12.9], [1, 20.6]]) lamp(m, LAMPS.u0 + i * LAMPS.du, v, 3.7, v < 8 ? 5.3 : 5.25, 0);
   // tables by the windows to the water
   for (let i = 0; i < 9; i++) { const u = 4 + i * 6.52, v = 24; if ([1, 4, 7].includes(i)) continue; for (const e of [-1, 1]) { const t = u + e * 1.05; m.drum(t, v, .72, .76, .42, .42, TOP, 16).drum(t, v, .03, .72, .035, .035, DARK, 6).drum(t, v, 0, .03, .24, .24, DARK, 12); for (const a of [.6, 2.5, 4.4]) { const x = t + Math.cos(a) * .66, y = v + Math.sin(a) * .66; m.many('wheel', wheel, SHADE[i % 3], x, y, .43, [.17, .04, .17]).many('jar', jar, DARK, x, y, 0, [.04, .43, .04]).many('jar', jar, DARK, x, y, 0, [.15, .02, .15]); } m.solid(t - .4, v - .4, t + .4, v + .4, .76); } }

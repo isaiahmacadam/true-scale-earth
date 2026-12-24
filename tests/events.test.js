@@ -9,13 +9,14 @@ import { parse } from '../src/city/format.js';
 import { around, man } from './world.js';
 import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
+import { Footwork } from '../src/life/footwork.js';
 import { Events, KIND, Way, dayFor, happens, luck } from '../src/life/events.js';
 import { dayOfYear, daysIn } from '../src/life/calendar.js';
 
 const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), read = (name) => { const b = gunzipSync(readFileSync(new URL(`public/data/vancouver/${name}.bin`, root))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const place = json('cities/vancouver/people.json'), list = json('cities/vancouver/events.json').events, net = new Network(read('network')), YEAR = 2027, { hypot, max, min, abs } = Math;
 const visit = async (event, spot, { off = 12, reach = 170, max: most = 30, hour = event.hours[0][0] + .5, rain = 0, temp = 18, ahead = 0 } = {}) => {
-  const [x, y] = spot.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [] }, man, seed: 7 }); P.set('light'); P.max = most;
+  const [x, y] = spot.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [] }, man, seed: 7 }); P.feet = new Footwork(P); P.set('light'); P.max = most;
   const E = P.scenes.events = new Events(P.scenes, { events: [{ ...event, places: [{ ...spot }] }] }, YEAR); let day = 1; while (day <= daysIn(YEAR) && !happens(event, spot, YEAR, { day, hour, rain, temp })) day++; assert.ok(day <= daysIn(YEAR), `${event.name} never happens at ${spot.name}`);
   const you = { x: x + off, y, z: W.T.surface(x + off, y, W.T.ground(x + off, y) + 1), a: 0, look: 0, v: 0, walk: true, high: 0 }, now = { hour, day, rain, temp }; return { ...W, P, E, you, now, step: (n = 1) => { for (let i = 0; i < n; i++) P.update(1 / 30, you, now); } };
 };

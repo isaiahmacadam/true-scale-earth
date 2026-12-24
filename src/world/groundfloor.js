@@ -33,6 +33,11 @@ export function awning(F, w, a, b, z, cloth, { out = 1.15, drop = .75, hem = .24
   }; side(0, 0); side(.05, 1); return F;
 }
 
+// An awning like a quarter of a shell in the head of a round arch: m its middle, z where the arch begins, w half its width. `hem`: the cloth of its straight lower edge
+export function bonnet(F, f, m, z, w, d, cloth, { up = w * .98, out = 1, drop = .5, hem = cloth } = {}) {
+  const n = F.far ? 4 : 10, k = F.far ? 1 : 3, foot = z - drop, p = (i, j, e) => { const a = i / n * Math.PI, q = j / k * Math.PI / 2; return f(m - Math.cos(a) * Math.cos(q) * (w - e), z + Math.sin(q) * (up - e), d + Math.sin(a) * Math.cos(q) * (out - e) + .02); }, low = (i, e) => { const a = i / n * Math.PI; return f(m - Math.cos(a) * (w - e), foot, d + Math.sin(a) * (out - e) + .02); };
+  for (let i = 0; i < n; i++) { F.quad(low(i, 0), low(i + 1, 0), p(i + 1, 0, 0), p(i, 0, 0), hem); for (let j = 0; j < k; j++) F.quad(p(i, j, 0), p(i + 1, j, 0), p(i + 1, j + 1, 0), p(i, j + 1, 0), cloth); if (F.far) continue; F.quad(low(i + 1, .06), low(i, .06), p(i, 0, .06), p(i + 1, 0, .06), hem); for (let j = 0; j < k; j++) F.quad(p(i + 1, j, .06), p(i, j, .06), p(i, j + 1, .06), p(i + 1, j + 1, .06), cloth); F.quad(low(i, .06), low(i + 1, .06), low(i + 1, 0), low(i, 0), hem); } return F;
+}
 // a lantern on a wall, for both sides of a door
 export function lantern(F, s, w, u, z, frame = dark) {
   F.block(w, u - .16, z, u + .16, z + .55, .16, .46, lens).block(w, u - .2, z + .55, u + .2, z + .64, 0, .5, frame).block(w, u - .2, z - .06, u + .2, z, 0, .5, frame); const [x, y] = w(u, 0, .5); s.sparks([[x, y, z + .28]], { c: '#ffdca8', size: .8, power: .7 }); return F;

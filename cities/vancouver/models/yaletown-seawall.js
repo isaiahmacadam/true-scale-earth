@@ -1,19 +1,21 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What the walk along False Creek in Yaletown is known by: three glass shelters at the corner of the quay, the concrete ring at David Lam
-// Park, the towers of Street Light at the foot of Davie Street, and the spaceship on the shore at Coopers' Park.
+// Park, the towers of Street Light at the foot of Davie Street, the spaceship on the shore at Coopers' Park, and the great brush that
+// stands on a pile in the water off David Lam Park.
 // Places, sizes and heights: federal laser scan 2018. Looks: photos on Wikimedia Commons (David Lam Park waterfront 2026 by Canmenwalker,
 // False Creek 5548866673 and 5549427404 of 2011 by Guilhem Vellut) and on Flickr (5850987537, 5850987367). Guessed: what is behind and
-// inside, the joints, how the beams of Street Light cross, the legs of the spaceship. 3D made with: Claude Opus 5.6
+// inside, the joints, how the beams of Street Light cross, the legs of the spaceship. The brush: scan 2016 and Flickr 1242918879,
+// 4961182655, 2345643297, 3265888216. The red benches: the artist's words in the city's list of public art. 3D made with: Claude Opus 5.6
 // The artworks belong to their artists and stay outside the open licence, see CREDITS.md. PLAIN turns one of them back into a bare shape.
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 
-export const PLAIN = { ring: false, streetLight: false, timeTop: false };
+export const PLAIN = { ring: false, streetLight: false, timeTop: false, brush: false, red: false };
 export const at = { x: 60, y: -1410, radius: 420 };
 
 const concrete = { c: '#a19d94', r: .9, finish: FINISH.concrete }, pale = { c: '#b3aea3', r: .88, finish: FINISH.concrete }, dark = { c: '#4b4a47', r: .55, m: .5 }, pane = { c: '#a9c4b8', r: .08 };
 const bronze = { c: '#4d443b', r: .5, m: .55 }, plate = { c: '#4a3d33', r: .6, m: .4, finish: FINISH.bars }, lime = { c: '#c3bdae', r: .85, finish: FINISH.stone }, crust = { c: '#b9b7a6', r: .95, finish: FINISH.concrete }, weed = { c: '#6f7058', r: .95, finish: FINISH.concrete };
-const { cos, sin, PI, hypot } = Math, ring = (x, y, r, n = 24, a = 0) => Array.from({ length: n }, (_, k) => [x + cos(a + k / n * 2 * PI) * r, y + sin(a + k / n * 2 * PI) * r]);
+const { cos, sin, PI, hypot, max } = Math, ring = (x, y, r, n = 24, a = 0) => Array.from({ length: n }, (_, k) => [x + cos(a + k / n * 2 * PI) * r, y + sin(a + k / n * 2 * PI) * r]);
 const flat = (...p) => p.flatMap(([x, y, z]) => [x, z, -y]), add = (a, b, k = 1) => a.map((v, i) => v + b[i] * k), unit = (a) => { const l = hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 
 // a straight piece of steel from a to b, `w` wide and `t` thick, `lie` is the direction of its width; the far end may be narrower
@@ -65,9 +67,41 @@ function timeTop(s) {
   for (let k = 0; k < 3; k++) { const a = k / 3 * 2 * PI + .5, p = (r, h) => [x + cos(a) * r, y + sin(a) * r, h]; s.rod(p(1.0, 3.1), p(1.42, 2.0), .13, crust, 10); s.rod(p(1.42, 2.02), p(1.5, z - .3), .1, weed, 10); s.solid(ring(...p(1.46, 0).slice(0, 2), .16, 6), 2.6); }
 }
 
+// A steel pile in the water carries a mast like a calligraphy brush, clad in dark solar panels, and two arms that reach over to round
+// floats. Tide and waves rock it. The scan caught the mast and the first half of both arms.
+const BRUSH = [-137.5, -1504.8], STEM = [[-138.1, -1505.4, 4.1], [-135.5, -1502.5, 9.3]], ARMS = [[.404, .915], [.89, .455]];
+function brush(s) {
+  const [x, y] = BRUSH, steel = { c: '#9a958a', r: .42, m: .6 }, rust = { c: '#5d3a2c', r: .95 }, cell = { c: '#23262c', r: .3, m: .4 }, tuft = { c: '#cfd8d6', r: .15 };
+  turned(s, x, y, [[-5, .32], [.5, .32]], { c: '#3b3a30', r: 1 }, 14); turned(s, x, y, [[.5, .3], [2.5, .28]], rust, 14); turned(s, x, y, [[2.5, .34], [3.3, .34], [3.5, .12], [3.5, 0]], steel, 14); s.solid(ring(x, y, .4, 8), 3.4);
+  if (PLAIN.brush) return;
+  const [a, b] = STEM, d = unit(add(b, a, -1)), L = hypot(...add(b, a, -1)), on = (t) => add(a, d, t), u = unit(cross(d, [0, 0, 1])), v = cross(d, u), rod = (p, q, r, st, n = 8) => s.rod(p, q, r, st, n);
+  for (const [cx, cy] of ARMS) {
+    const at = (e) => { const k = 2.6 + cos(e) * 4.66; return [x + cx * k, y + cy * k, max(.3, sin(e) * 4.4)]; }, n = 13;      // half an ellipse from the pile over to the float
+    let last = [x, y, 3.45]; for (let k = 0; k <= n; k++) { const q = at(PI * (.68 - .65 * k / n)); rod(last, q, .1, steel, 8); last = q; }
+    turned(s, last[0], last[1], [[-.5, .3], [-.3, .62], [0, .8], [.3, .8], [.6, .66], [.82, .42], [.94, .16], [.96, 0]], steel, 18);
+  }
+  rod([x, y, 3.45], on(.35), .1, steel); rod([x + .5, y + .55, 4.1], on(1.5), .07, steel);
+  rod(on(-.45), on(.75), .2, steel, 12); for (let k = 0; k < 7; k++) { const g = k / 7 * 2 * PI, o = (r) => add(add([0, 0, 0], u, cos(g) * r), v, sin(g) * r); rod(add(on(-.4), o(.1)), add(on(-1.7), o(.24)), .018, tuft, 5); }      // the tuft of the brush, clear rods
+  for (let k = 0; k < 4; k++) { const g = (k + .5) / 4 * 2 * PI, o = (r) => add(add([0, 0, 0], u, cos(g) * r), v, sin(g) * r); rod(add(on(.6), o(.2)), add(on(L), o(.035)), .022, steel, 5); }
+  for (let k = 0; k < 9; k++) { const t = .95 + k * .5, w = .34 * (1 - t / L * .72); for (const [m, q] of [[u, v], [v, u]]) bar(s, on(t), on(t + .42), w, .05, cell, m); }
+}
+
+// Red Horizontal, Gisele Amantea, 2005: a line of red enamel in the upper part of long concrete benches beside the walk. On the real panels faint photos show
+// the rooms of people who live here: they are left out, only panels of slightly different red stand for them. Where along the walk each bench stands is a guess
+function redHorizontal(s) {
+  const t = unit([47, 55, 0]), n = [-t[1], t[0]], reds = ['#8c1418', '#96191b', '#821217', '#901618'].map((c) => ({ c, r: .22 }));
+  for (const [i, d] of [19.1, 26.6, 34.5, 43, 51.1, 59].entries()) {      // between the trees
+    const m = [-333.5 + t[0] * d + n[0] * 4.7, -1478.7 + t[1] * d + n[1] * 4.7], z = s.height(m), p = (u, o, h) => [m[0] + t[0] * u + n[0] * o, m[1] + t[1] * u + n[1] * o, z + h], L = 2.7;
+    s.prism([p(-L, -.27, 0), p(L, -.27, 0), p(L, .27, 0), p(-L, .27, 0)].map((q) => q.slice(0, 2)), z - .3, z + .46, concrete, { solid: true, top: pale });
+    for (const e of [-1, 1]) for (let k = 0; k < 9; k++) { const a = -L + .06 + k * .588, b = a + .58, q = [p(a, .275 * e, .27), p(b, .275 * e, .27), p(b, .275 * e, .39), p(a, .275 * e, .39)]; s.panel(...(e < 0 ? q : [q[1], q[0], q[3], q[2]]), PLAIN.red ? concrete : reds[(i * 5 + k * 3 + e) % 4]); }
+  }
+}
+
 export function build(s) {
   visited(s, [-104, -1495], 420, SHELTERS.map(([x, y]) => (d) => shelter(d, x, y)), { solid: true });
   visited(s, RING, 420, [waiting], { solid: true });
   visited(s, [97, -1314], 380, [streetLight], { solid: true });
   visited(s, SHIP, 300, [timeTop], { solid: true });
+  visited(s, BRUSH, 420, [brush], { solid: true });
+  visited(s, [-315, -1454], 170, [redHorizontal], { solid: true });
 }

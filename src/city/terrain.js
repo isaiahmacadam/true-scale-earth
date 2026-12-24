@@ -15,21 +15,22 @@ function waysOf(d, x0, y0) {
 }
 
 Land.unpack = (d, extent) => {
-  const { w, h, dw, dh, rw, rh } = d.meta, n = w * h, z = new Float32Array(n), q = new Uint16Array(n);
+  const { w, h, dw, dh, rw, rh } = d.meta, n = w * h, q = new Uint16Array(n);
   // each height was guessed from its three neighbours, and only the rest is stored: low bytes first, then high bytes
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const e = d.ground[k] | d.ground[k + n] << 8; q[k] = (i ? q[k - 1] : 0) + (j ? q[k - w] : 0) - (i && j ? q[k - w - 1] : 0) + ((e >>> 1) ^ -(e & 1)); z[k] = q[k] / 100 - 20; }
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const e = d.ground[k] | d.ground[k + n] << 8; q[k] = (i ? q[k - 1] : 0) + (j ? q[k - w] : 0) - (i && j ? q[k - w - 1] : 0) + ((e >>> 1) ^ -(e & 1)); }
   // a deck's height is stored as the difference to the cell before it, or to the one in the row before
   if (d.meta.near) { const q = d.deck; for (let k = 0; k < q.length; k++) if (q[k]) { const e = q[k] - 1; q[k] = (q[k - 1] || q[k - dw] || 0) + ((e >>> 1) ^ -(e & 1)); } d.meta.near = 0; }
   // The file is 32 MB once unpacked, on a phone in up to four threads. Decks cover few squares, so only those stay
-  return { meta: d.meta, z, path: d.wayz?.length ? waysOf(d, extent[0], extent[1]) : null, decks: gather(d.deck, dw, dh), ride: gather(d.rideable, rw / 8, rh), wet: d.water ? gather(d.water, rw / 8, rh) : null };
+  return { meta: d.meta, cm: q, path: d.wayz?.length ? waysOf(d, extent[0], extent[1]) : null, decks: gather(d.deck, dw, dh), ride: gather(d.rideable, rw / 8, rh), wet: d.water ? gather(d.water, rw / 8, rh) : null };
 };
 
 export class Terrain extends Land {
   floors = []; land = null;
-  parts() { const { w, h, cell, dw, dh, dcell, rcell, rw, rh, z, decks, ride, wet, bed, path } = this; return { path: path && { ...path }, meta: { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea: bed + 1 }, z, wet: wet && { ...wet }, decks: { ...decks }, ride: { ...ride } }; }
+  parts() { const { w, h, cell, dw, dh, dcell, rcell, rw, rh, cm, decks, ride, wet, bed, path } = this; return { path: path && { ...path }, meta: { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea: bed + 1 }, cm, wet: wet && { ...wet }, decks: { ...decks }, ride: { ...ride } }; }
 
-  // a flat floor that belongs to a hand-made model
-  addFloor({ poly, z }) { const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]); this.floors.push({ poly, z, x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }); }
+  // A floor that belongs to a hand-made model or a room. slope: [a, b, c] for a ramp or a stair, where the height is a * x + b * y + c.
+  // holes: outlines left open. up: how far above you a floor may be to lift you onto it; less inside a building with many floors
+  addFloor({ poly, z, slope = null, holes = null, up = 1.6 }) { const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]); this.floors.push({ poly, z, slope, holes, up, x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }); }
 
   // built ground from a landmark model: triangles of [corner, corner, corner, under]
   addLand(tiles) { this.land ||= new Patches(); for (const [a, b, c, under] of tiles) this.land.add(a, b, c, under !== null); }
@@ -37,7 +38,7 @@ export class Terrain extends Land {
   // The surface a traveller at height z would stand on.
   surface(x, y, z) {
     const built = this.land?.at(x, y, z, 0) ?? this.shore?.(x, y) ?? null; let g = built ?? this.ground(x, y) + (this.step?.(x, y) ?? 0);
-    for (const f of this.floors) if (z > f.z - 1.6 && f.z > g && x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1 && inside(f.poly, x, y)) g = f.z;
+    for (const f of this.floors) { if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue; const h = f.slope ? f.slope[0] * x + f.slope[1] * y + f.slope[2] : f.z; if (z > h - f.up && h > g && inside(f.poly, x, y) && !f.holes?.some((o) => inside(o, x, y))) g = h; }
     const p = this.pier?.(x, y) ?? null; if (p !== null && p > g && z > p - 1.6) g = p;
     if (!this.rideable(x, y)) return g;
     const d = this.deck(x, y);

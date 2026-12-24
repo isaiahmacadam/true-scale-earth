@@ -16,6 +16,60 @@ EDGES = (16, 17, 18, 19, 20, 21, 30)     # railings, granite blocks and timber k
 RANK = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service", "standard_gauge", "subway", "light_rail")
 
 
+def floor(road_deck, lines, deck, dsm, land, drawn, houses, known, wide=6., rim=5.):
+    """What lies between two decks, or between a deck and the land it comes down to, and belongs to the same structure: the scan shows a
+    floor at their height, high above the bare ground. The map knows only the middle lines of the ways across it, and a wall would stand
+    in the middle of the floor along each of them. And at the wall where a bridge begins the game's ground, `drawn` with heights 4 m
+    apart, bends down some metres too early: there the deck reaches on to where the ground is level with it.
+    `lines`: the middle lines of the decks with their half widths, `deck`: heights around the decks, `dsm`: the scanned surface on the grid of 0.5 m, `land`: the ground on that of 1 m,
+    `known`: where the width is known already, beside a footbridge over the water: a wider floor there left its railing inside and drew a wall at the edge."""
+    import terraces
+    x0, y0 = X0 - OX, Y0 - OY; free = shapely.union_all([road_deck, houses.buffer(.5)]); close = road_deck.buffer(wide).buffer(.1 - wide).difference(free); tips = []; tree = shapely.STRtree([g for g, _ in lines])
+    for n_, (g, w) in enumerate(lines):
+        for a, b in ((0, min(1, g.length)), (g.length, max(g.length - 1, 0))):
+            p, q = g.interpolate(a), g.interpolate(b); k = rim / max(p.distance(q), 1e-6)
+            on = 3 / max(p.distance(q), 1e-6); past = Point(p.x + (p.x - q.x) * on, p.y + (p.y - q.y) * on)
+            if any(m != n_ for m in tree.query(past, "dwithin", 2)): continue      # the next piece goes on here
+            tips.append(LineString([q, (p.x + (p.x - q.x) * k, p.y + (p.y - q.y) * k)]).buffer(w + .6, cap_style="flat"))
+    near = shapely.union_all(tips).difference(free)
+    top = np.median(np.asarray(dsm).reshape(H // 2, 2, W // 2, 2).transpose(0, 2, 1, 3).reshape(H // 2, W // 2, 4), axis=2); z = np.nan_to_num(deck); d = top - z; has = np.isfinite(deck)
+    up = has & ((burn([close], 1.0) > 0) & (z - land > .5) | (burn([near], 1.0) > 0) & (z - land < .5) & (z - drawn > .2)); level = up & (np.abs(d) < .6); hidden = up & (d >= .6)
+    lab, n = ndi.label(level | hidden, np.ones((3, 3))); size = np.maximum(np.bincount(lab.ravel(), minlength=n + 1), 1); good = np.bincount(lab.ravel(), level.ravel(), minlength=n + 1) / size > .4; good[0] = False      # below a tree nobody knows, but its surroundings tell
+    out = terraces.runs(good[lab], x0, y0).buffer(.7).difference(houses); whole = shapely.union_all([road_deck, out]).buffer(1).buffer(-2).buffer(1)      # the grid's stairs are rounded off, or the walls along this edge zigzag
+    soft = [shapely.make_valid(Polygon(rounded(p.exterior), [rounded(h) for h in p.interiors if h.length > 8])) for p in shapely.get_parts(whole) if p.geom_type == "Polygon" and p.area > 1 and p.intersects(out)]
+    out = shapely.union_all([p for p in shapely.get_parts(shapely.union_all(soft).intersection(out.buffer(2)).difference(shapely.union_all([road_deck, houses]))) if p.geom_type == "Polygon" and p.area > .3]).simplify(.08) if soft else Polygon()
+    lip = terraces.runs(good[lab] & (burn([near], 1.0) > 0) & (z - land < .5), x0, y0).buffer(1.6, join_style="mitre").intersection(near).difference(houses); out = shapely.union_all([p for p in shapely.get_parts(shapely.union_all([out, lip]).difference(road_deck)) if p.geom_type == "Polygon" and p.area > .3])      # a narrow strip before the wall counts too: it ends on level ground, without a wall that could zigzag
+    out = shapely.union_all([p for p in shapely.get_parts(out.difference(known)) if p.geom_type == "Polygon" and p.area > .3])
+    print("floor beside the decks, as the scan shows it:", round(out.area), "m2 in", len(shapely.get_parts(out)), "pieces", sorted([(round(p.area), round(p.centroid.x), round(p.centroid.y)) for p in shapely.get_parts(out)], reverse=True)[:30]); return out.buffer(.02)
+
+
+def clear_of(road_deck, lines, houses, deck, dsm):
+    """A walkway along a house, mapped as a line with a guessed width, reaches a little way into it: its floor stuck out of a glass front as
+    a spike. What lies inside a house that is higher than the deck goes, unless the way itself leads through that house."""
+    tree = shapely.STRtree(houses); ways = shapely.STRtree(lines); cut = []; at = lambda a, p, r: a[np.clip(((p[:, 1] + OY - Y0) * r).astype(int), 0, a.shape[0] - 1), np.clip(((p[:, 0] + OX - X0) * r).astype(int), 0, a.shape[1] - 1)]
+    for i in tree.query(road_deck, "intersects"):
+        h = houses[i]; part = road_deck.intersection(h)
+        if part.area < .05 or any(lines[k].intersection(h).length > 4 for k in ways.query(h, "intersects")): continue
+        c = h.representative_point(); q = np.vstack([shapely.get_coordinates(h.buffer(-1.5)), [[c.x, c.y]]]); z = float(np.nanmax(np.append(at(deck, shapely.get_coordinates(part), 1), -99)))
+        if np.median(at(dsm, q, 2)) > z + 2: cut.append(h)
+    print("houses that a deck reached into:", len(cut), [(round(h.centroid.x), round(h.centroid.y)) for h in cut][:20]); return shapely.union_all([p for p in shapely.get_parts(road_deck.difference(shapely.union_all(cut).buffer(.05)).buffer(-.2).buffer(.2)) if p.geom_type == "Polygon"]) if cut else road_deck
+
+
+def seam(road_deck, step, deck):
+    """The slit between a deck and a terrace that go on at one height, piece by piece. Without it each got its own wall there."""
+    gap = road_deck.buffer(.6).intersection(step.buffer(.6)).difference(shapely.union_all([road_deck, step])); out = []; h, w = deck.shape
+    for p in shapely.get_parts(gap):
+        if p.geom_type != "Polygon" or p.is_empty: continue
+        a, b, c, d = p.bounds
+        for x in np.arange(a, c, 3):
+            for y in np.arange(b, d, 3):
+                q = shapely.clip_by_rect(p, x, y, x + 3, y + 3)
+                if q.is_empty: continue
+                m = q.bounds; z = deck[max(0, int(m[1] + OY - Y0) - 1):int(m[3] + OY - Y0) + 2, max(0, int(m[0] + OX - X0) - 1):int(m[2] + OX - X0) + 2]
+                if np.isfinite(z).any() and np.nanmax(z) - np.nanmin(z) < .6: out.append(q)
+    out = shapely.union_all(out).buffer(.03) if out else Polygon(); print("seams between decks and terraces:", round(out.area), "m2"); return out
+
+
 def rounded(ring, step=1.):
     """A closed outline without the stairs of the grid: every metre a point, each the mean of its neighbours within about 3 m."""
     l = LineString(ring.coords); n = max(8, int(l.length / step)); p = np.array([l.interpolate(k / n, normalized=True).coords[0] for k in range(n)]); return ndi.gaussian_filter1d(p, 1.6, axis=0, mode="wrap")
@@ -76,7 +130,7 @@ def edge_of(deck, spans):
 def railings(props, G, deck_height, bed):
     """Open railings along both sides of these bridges, wherever it goes down beside them, in place of what the quay had in their way.
     `bed`: the height of the ground at a place, and of the seabed where there is water."""
-    over = G["road_deck"]; shapely.prepare(over); floors = shapely.union_all([d["g"].buffer(1.3, cap_style="flat") for d in G["decks"] if d["cls"] not in RANK and d["cls"] != "steps"]); mouth = shapely.union_all([G["spans"].buffer(.45), floors]); shapely.prepare(mouth); known = json.loads((ROOT / "cities" / CITY / "seawall.json").read_text()).get("footbridges", [])
+    over = G["road_deck"]; shapely.prepare(over); floors = shapely.union_all([d["g"].buffer(1.3, cap_style="flat") for d in G["decks"] if d["cls"] not in RANK and d["cls"] != "steps"]); mouth = shapely.union_all([G["spans"].buffer(.45), floors]); shapely.prepare(mouth); f = ROOT / "cities" / CITY / "seawall.json"; known = json.loads(f.read_text()).get("footbridges", []) if f.exists() else []
     kept = [p for p in props if int(p[0]) & 63 not in EDGES or not mouth.contains(Point(p[1], p[2]))]; out = []
     for l, foot in edge_of(over, G["spans"]):
         if not foot or l.length < .8: continue

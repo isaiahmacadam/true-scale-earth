@@ -1,10 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Parts of classical buildings, drawn with a Front (see front.js): columns with fluted shafts and leafed capitals, flat pilasters,
-// blocks under a cornice, balustrades, framed panels with garlands, scroll brackets, walls of large blocks with deep joints. Openings with round heads come from Front.arch and gothic.js.
+// blocks under a cornice, balustrades, framed panels with garlands, carved shields, scroll brackets, walls of large blocks with deep joints or rough faces. Openings with round heads come from Front.arch and gothic.js.
 // Like there, F.far = true draws the same building for a view from far away: what stands out stays, its small shapes go.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { ccw } from './front.js';
+import { ccw, rnd } from './front.js';
 
 const mix = (a, b, t) => a + (b - a) * t;
 
@@ -46,7 +46,7 @@ export function roll(F, f, u, z, R, d0, d1, st, e = 1, { waist = .8, turns = 2, 
   const D = !back ? [[d0, 1], [d1, 1]] : [[d0, 1], [mix(d0, d1, .25), waist], [mix(d0, d1, .5), waist * .94], [mix(d0, d1, .75), waist], [d1, 1]], at = (i, [d, k]) => { const a = i / n * Math.PI * 2; return f(u + Math.cos(a) * R * k, z + Math.sin(a) * R * k, d); };
   for (let k = 0; k < D.length - 1; k++) for (let i = 0; i < n; i++) F.quad(at(i, D[k + 1]), at(i, D[k]), at(i + 1, D[k]), at(i + 1, D[k + 1]), st);
   for (let i = 0; i < n; i++) { F.tri(f(u, z, d1), at(i, D.at(-1)), at(i + 1, D.at(-1)), st); if (back) F.tri(f(u, z, d0), at(i + 1, D[0]), at(i, D[0]), st); }
-  F.fine(() => { const m = turns * 10, p = (t, w) => { const a = Math.PI / 2 - e * t / 10 * Math.PI * 2, q = R * (.98 - .74 * t / m) + w; return [u + Math.cos(a) * q, z + Math.sin(a) * q]; }; for (const [d, s] of back ? [[d1, 1], [d0, -1]] : [[d1, 1]]) for (let i = 0; i < m; i++) { const w = R * .085, b = d + s * .05, [A, B, C, E] = [p(i, -w), p(i + 1, -w), p(i + 1, w), p(i, w)], q = [f(...A, b), f(...B, b), f(...C, b), f(...E, b)], g = (P, Q) => { const v = [f(...P, d), f(...Q, d), f(...Q, b), f(...P, b)]; F.quad(...(e * s > 0 ? v : v.reverse()), st); }; F.quad(...(e * s > 0 ? q.reverse() : q), st); g(E, C); g(B, A); } }); return F;
+  F.fine(() => { const m = turns * 10, p = (t, w) => { const a = Math.PI / 2 - e * t / 10 * Math.PI * 2, q = R * (.98 - .74 * t / m) + w; return [u + Math.cos(a) * q, z + Math.sin(a) * q]; }; for (const [d, s] of back ? [[d1, 1], [d0, -1]] : [[d1, 1]]) for (let i = 0; i < m; i++) { const w = R * .085, b = d + s * .05, [A, B, C, E] = [p(i, -w), p(i + 1, -w), p(i + 1, w), p(i, w)], q = [f(...A, b), f(...B, b), f(...C, b), f(...E, b)], g = (P, Q) => { const v = [f(...P, d), f(...Q, d), f(...Q, b), f(...P, b)]; F.quad(...(e * s > 0 ? v : v.reverse()), st); }; F.quad(...(e * s > 0 ? q.reverse() : q), st); if (R > .3) { g(E, C); g(B, A); } } }); return F;
 }
 // A scroll bracket that stands on a ledge in front of a pier: a block, a body that swings out at the top and in at the bottom, and a plate it carries.
 // `w` wide round u, from z0 to z1, its back at d0 and its furthest point at d1
@@ -92,3 +92,21 @@ export function panel(F, f, u0, z0, u1, z1, d, st, { w = .07, out = .05, garland
     if (garland) { const m = (u0 + u1) / 2, k = (u1 - u0) * .36, z = z0 + (z1 - z0) * .2; for (let i = -2; i <= 2; i++) { const u = m + i * k * .45, e = .07 + .035 * (2 - Math.abs(i)), y = z - .09 * (2 - Math.abs(i)); F.block(f, u - k * .21, y - e, u + k * .21, y + e, d, d + out * 1.6, st, { back: false }); } F.block(f, m - .045, z + .1, m + .045, z1 - .3, d, d + out * .8, st, { back: false }); }
   }); return F;
 }
+// Real rough-faced blocks on a wall, seen from close by: every one stands out a little differently. They lie on the rows of FINISH.rough.
+// holes: [[middle, half its width, foot, spring, r], ...], openings with a round head of radius r, or a level one with r = 0
+export function quarry(F, f, u0, u1, z0, z1, d, holes, st, { row = .36, long = .72, out = .1, seed = 0 } = {}) {
+  F.fine(() => { for (let k = Math.ceil(z0 / row - .02), a; (a = k * row) + row < z1 + .02; k++) {
+    const b = a + row, wide = ([m, w, lo, hi, r]) => b <= lo || a >= hi + r ? null : a < hi ? [m - w - (r ? r - w : 0), m + w + (r ? r - w : 0)] : (() => { const e = Math.sqrt(Math.max(0, r * r - (a - hi) ** 2)); return [m - e, m + e]; })(), cuts = holes.map(wide).filter(Boolean).sort((p, q) => p[0] - q[0]); let u = u0 + (k % 2 ? 0 : .01);
+    for (const [x0, x1] of [...cuts, [u1, 0]]) { const L = x0 - u, n = Math.round(L / long); if (L > .16) { let x = u; for (let i = 0; i < Math.max(1, n); i++) { const e = i >= n - 1 ? x0 : u + (i + 1 + (rnd(seed, k, i) - .5) * .5) * L / n, g = .014, t = d + out * (.35 + .65 * rnd(seed, k, i, 1)), p = .05 + .05 * rnd(seed, k, i, 2), q = .045 + .05 * rnd(seed, k, i, 3), y = [f(x + g, a + g, d), f(e - g, a + g, d), f(e - g, b - g, d), f(x + g, b - g, d)], c = [f(x + g + p, a + g + q, t), f(e - g - q, a + g + p, t * .97 + d * .03), f(e - g - p, b - g - q, t), f(x + g + q, b - g - p * .8, t)]; F.quad(...c, st); for (let j = 0; j < 4; j++) F.quad(y[j], y[(j + 1) % 4], c[(j + 1) % 4], c[j], st); x = e; } } u = Math.max(u, x1); }
+  } }); return F;
+}
+// Carving: an oval shield between scrolls and leaves, `w` wide and from z0 to z1 high, on a ground that lies in shadow
+export function cartouche(F, f, m, z0, z1, w, d, { out = .12, trim, carved = trim, hollow }) {
+  if (F.far) return F; F.rect(f, m - w / 2, z0, m + w / 2, z1, d + .012, hollow); return F.fine(() => {
+    const h = z1 - z0, z = (z0 + z1) / 2, k = Math.min(w, h), r = k * .15, n = Math.max(1, Math.round((h - 4 * r) / (k * .26))), leaf = (x, y, a, l, b, e, st = carved) => { const c = Math.cos(a), t = Math.sin(a), q = (i, j) => [x + c * i - t * j, y + t * i + c * j]; F.shape(f, [q(0, -b * .5), q(l * .45, -b), q(l, 0), q(l * .45, b), q(0, b * .5)], d, d + e, st); };
+    for (const x of [-1, 1]) { for (const y of [-1, 1]) { roll(F, f, m + x * (w / 2 - r), z + y * (h / 2 - r), r, d, d + out, trim, x * y, { turns: 1, n: 7, back: false }); leaf(m + x * w * .08, z + y * h * .36, x > 0 ? y * .5 : Math.PI - y * .5, w * .24, k * .07, out * .8); } for (let i = 0; i < n; i++) { const y = z - h / 2 + 2 * r + (h - 4 * r) * (i + .5) / n; leaf(m + x * k * .2, y, (x > 0 ? 0 : Math.PI) + x * .5, w / 2 - k * .22, k * .09, out * .75); } }
+    F.shape(f, Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2; return [m + Math.cos(a) * k * .2, z + Math.sin(a) * Math.min(h * .3, k * .34)]; }), d, d + out * 1.35, trim); leaf(m, z + h * .3, Math.PI / 2, h * .2, k * .13, out * 1.1); leaf(m, z - h * .3, -Math.PI / 2, h * .2, k * .1, out);
+  });
+}
+// the frame of a sash window in front of its pane: the rail in the middle, and the thin parts round both halves
+export function sash(F, f, a, b, lo, hi, d, st, cols = 1) { if (F.far) return F; const m = (lo + hi) / 2; F.rect(f, a, m - .05, b, m + .05, d + .08, st); return F.fine(() => { for (const [x0, y0, x1, y1] of [[a, lo, a + .08, hi], [b - .08, lo, b, hi], [a, lo, b, lo + .09], [a, hi - .08, b, hi]]) F.rect(f, x0, y0, x1, y1, d + .06, st); for (let i = 1; i < cols; i++) { const x = a + (b - a) * i / cols; F.rect(f, x - .025, lo, x + .025, hi, d + .055, st); } }); }

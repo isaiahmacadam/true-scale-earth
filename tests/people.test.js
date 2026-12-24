@@ -9,11 +9,12 @@ import { parse } from '../src/city/format.js';
 import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
 import { CLIPS, bones, table } from '../src/life/gait.js';
+import { Footwork } from '../src/life/footwork.js';
 
 const read = (name) => { const b = gunzipSync(readFileSync(new URL(`../public/data/vancouver/${name}.bin`, import.meta.url))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const place = JSON.parse(readFileSync(new URL('../cities/vancouver/people.json', import.meta.url))), net = new Network(read('network'));
 const robson = [-60, 60], { T, city, streets } = await around({ x: robson[0], y: robson[1] }, [], 200);
-const make = () => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed: 7 }); P.set('heavy'); return P; };
+const make = () => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed: 7 }); P.set('heavy'); P.feet = new Footwork(P); return P; };
 const now = { hour: 13, day: 357, rain: 0 }, me = (o) => ({ x: robson[0], y: robson[1], z: T.ground(...robson), a: 0, look: 0, v: 0, walk: true, high: 0, ...o });
 const spot = (p) => [p.x + p.ox, p.y + p.oy];
 

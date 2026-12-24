@@ -144,7 +144,7 @@ if __name__ == "__main__":
         foot = Polygon(b["prisms"][0]["o"])
         if not foot.is_valid: foot = foot.buffer(0)
         shop = len(shops.query(foot, "dwithin", 1.0)); floorh = {"house": 2.9, "condo": 2.95, "slab": 2.8, "brick": 3.7, "stucco": 3.0, "shed": 6.0, "stone": 3.8}.get(s, 3.75)
-        flags = (1 if shop else 0) | (2 if len(major.query(foot, "dwithin", 16)) else 0) | (4 if b["sub"] == "residential" or b.get("home") not in (None, "park") else 0) | known | (houses.age(b.get("year")) << 6 if s == "house" else 0)
+        flags = (1 if shop else 0) | (2 if len(major.query(foot, "dwithin", 16)) else 0) | (4 if b["sub"] == "residential" or b.get("home") not in (None, "park") or looks.silent_home(b, x, y) else 0) | known | (houses.age(b.get("year")) << 6 if s == "house" else 0)
         rec = dict(style=STYLES[s], rgb=hexrgb(c), roof=[max(v, 1) for v in hexrgb(roof)] if roof else [0, 0, 0], flags=flags, floorh=floorh, front=b["front"], base=b["base"], seed=int(b["id"][:4], 16), prisms=[], gable=None, id=b["id"])
         over = seab.intersects(foot)
         if o.get("dome"):
@@ -211,19 +211,23 @@ if __name__ == "__main__":
     kerb = {k: [(l, t) for l, t in v if not wet.contains(l.interpolate(.5, normalized=True))] for k, v in kerb.items()}
     shore = by_tile(promenade.behind(G["shore"], promenade.wall(G, ride)))
     marks = by_tile([shapely.LineString(c) for _, c in G["marks"]], [k for k, _ in G["marks"]])
+    driven = shapely.union_all([p for p in shapely.get_parts(spans.difference(shapely.union_all([g for _, g in G["on_deck"]]))) if p.geom_type == "Polygon" and p.area > .01])      # tracks and sidewalks on a bridge have surfaces of their own
     rails = by_tile(G["rails"])
     def edges(poly): return [l for p in shapely.get_parts(poly) if p.geom_type == "Polygon" and not p.is_empty for l in [shapely.LineString(p.exterior.coords)] + [shapely.LineString(h.coords) for h in p.interiors]]
     green = shapely.union_all([shapely.make_valid(r["geometry"]) for r in layer("land_use") if r["class"] == "park" and r["geometry"].geom_type.endswith("Polygon")]); shapely.prepare(green)
-    # a wall in a park is of stone, and where only lawn or shrubs lie on top of it, it ends there: a parapet belongs beside a walk
+    # a wall in a park is of stone, and where only lawn or shrubs lie on top of it, it ends there: a parapet belongs beside a walk,
+    # not as a loose piece of a few metres in the lawn where a wall only touches one
     trod = shapely.union_all([G["final"][k].intersection(green) for k in ("path", "bike", "plaza", "paved", "sidewalk", "road")]).buffer(2.2); step_edge, step_kind = [], []
     for l in shapely.get_parts(shapely.line_merge(G["step_rim"])):
         if l.geom_type != "LineString" or l.length <= 1: continue
         rows = [(l, 2)] if not green.contains(l.interpolate(.5, normalized=True)) else [(q, k) for g, k in ((l.intersection(trod), 6), (l.difference(trod), 7)) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .3]
-        step_edge += [q for q, _ in rows]; step_kind += [k for _, k in rows]
+        step_edge += [q for q, _ in rows]; step_kind += [7 if k == 6 and q.length < 8 < l.length else k for q, k in rows]
     tracks = shapely.union_all([r["g"].buffer(2) for r in G["decks"] if r["cls"] in ("subway", "light_rail", "standard_gauge")])      # no low wall across the track where a guideway passes under a street or into a building
     over, between, rail_edge = edge_of(spans, G["spans"]), brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), [l for e in edges(G["rail_deck"]) for l in brims.parts(e.difference(tracks))]
+    f_ = CACHE / "flights.json"; tops = [Point(*(f[3:5] if f[1] > f[2] else f[-2:])).buffer(1.5) for f in json.loads(f_.read_text()) if f[0]] if f_.exists() else []       # no parapet stands across the head of a stair that comes up from below the deck
+    if tops or not G["seam"].is_empty: tops = shapely.union_all([*tops, G["seam"].buffer(.25)]); over = [(q, foot) for l, foot in over for q in shapely.get_parts(l.difference(tops)) if q.length > .3]
     abut = abutments.lines(spans, deck, drawn(water=True, name="ground4_low.npy"), [r["g"] for k in ("streets", "alleys", "paths", "bikes") for r in G[k]])
-    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []), [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])))      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet
+    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []) + [l for _, l in G["dividers"]], [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])) + [k for k, _ in G["dividers"]])      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet
     pedge = by_tile(edges(G["pier"]))
     def flat(poly, k, cell):
         """Cut a polygon on a grid and triangulate. Returns tile-local cm vertices and indices."""
@@ -242,8 +246,10 @@ if __name__ == "__main__":
         return u.astype(np.uint16), inv.reshape(-1)[np.vstack(I)].astype(np.uint32)
 
     # direction of the nearest street per 8 m cell, so paving lines up with kerbs
-    st_ = STRtree([r["g"] for r in G["streets"]]); cx, cy = np.meshgrid(LX + 4 + 8 * np.arange(int((X1 - X0) // 8)), LY + 4 + 8 * np.arange(int((Y1 - Y0) // 8)))
-    pt = shapely.points(cx.ravel(), cy.ravel()); ni = st_.nearest(pt); sg = np.array([r["g"] for r in G["streets"]], object)[ni]; ds_ = shapely.line_locate_point(sg, pt)
+    ground_ = [r["g"] for r in G["streets"]]; st_ = STRtree(ground_); cx, cy = np.meshgrid(LX + 4 + 8 * np.arange(int((X1 - X0) // 8)), LY + 4 + 8 * np.arange(int((Y1 - Y0) // 8)))
+    pt = shapely.points(cx.ravel(), cy.ravel()); ni = st_.nearest(pt); sg = np.array([r["g"] for r in G["streets"]], object)[ni]; above = [r["g"] for r in G["decks"] if "hw" in r]
+    if above: up_, far_ = STRtree(above).query_nearest(pt, return_distance=True, all_matches=False); on_ = far_ < 14; on_[on_] = shapely.dwithin(pt[up_[0][on_]], spans, 1); sg[up_[0][on_]] = np.array(above, object)[up_[1][on_]]      # on a bridge they follow the bridge
+    ds_ = shapely.line_locate_point(sg, pt)
     a_, b2 = shapely.get_coordinates(shapely.line_interpolate_point(sg, np.maximum(ds_ - 3, 0))), shapely.get_coordinates(shapely.line_interpolate_point(sg, ds_ + 3))
     dirs = np.round((np.arctan2(b2[:, 1] - a_[:, 1], b2[:, 0] - a_[:, 0]) % (math.pi / 2)) / (math.pi / 2) * 255).astype(np.uint8).reshape(cx.shape)
     # snap to the city's main street directions, so paving stays straight across a whole district
@@ -261,7 +267,8 @@ if __name__ == "__main__":
     if laid.exists(): own = shapely.union_all([shapely.Polygon(q) for q in json.loads(laid.read_text())], grid_size=.01).buffer(.3); hide.append(own); shapely.prepare(own); P["props"] = P["props"][~shapely.contains_xy(own, P["props"][:, 1], P["props"][:, 2])]
     stay = shapely.union_all([shapely.Polygon(q) for q in LM.get("_models", {}).get("keep_trees", [])])
     if hide: P["trees"] = P["trees"][[stay.contains(Point(t[0], t[1])) or not any(h.contains(Point(t[0], t[1])) for h in hide) for t in P["trees"]]]
-    shapely.prepare(G["step"]); P["trees"], P["cars"] = (a[~shapely.contains_xy(G["step"], a[:, 0], a[:, 1])] for a in (P["trees"], P["cars"]))      # they stand on the ground, which lies lower under a terrace
+    shapely.prepare(G["step"]); on = lambda a: shapely.contains_xy(G["step"], a[:, 0], a[:, 1])      # the ground lies lower under a terrace:
+    P["cars"] = P["cars"][~on(P["cars"])]; P["trees"][on(P["trees"]), 3] += 32                      # no car stands there, and a tree has its foot on the terrace (32)
     ptile = np.column_stack([P["props"][:, 1:3], P["props"][:, 0], P["props"][:, 3]]); full = {tkey(t[0] + 1, t[1] + 1): t for t in G["tiles"]}; index = []
     def tile(k):
         t = tiles[k]; x0, y0 = GX + k[0] * T, GY + k[1] * T; A, meta = {}, dict(x=x0, y=y0)
@@ -275,9 +282,9 @@ if __name__ == "__main__":
         for nm, src in (("kerb", kerb), ("shore", shore), ("mark", marks), ("rail", rails), ("dedge", dedge), ("pedge", pedge)):
             ls = src[k]; A[nm + "n"] = np.array([len(l.coords) for l, _ in ls], np.uint16); A[nm] = np.concatenate([loc(np.asarray(l.coords)[:, :2]).reshape(-1) for l, _ in ls]) if ls else np.zeros(0, np.int16)
             A[nm + "k"] = np.array([g for _, g in ls], np.uint8)
-        for nm, poly, cell in (("deck", spans, 4), ("rdeck", G["rail_deck"], 4), ("pier", G["pier"], 20)):
+        for nm, poly, cell in (("deck", driven, 4), ("rdeck", G["rail_deck"], 4), ("pier", G["pier"], 20)):
             v, i = flat(poly, k, cell); A[nm + "v"] = v.reshape(-1); A[nm + "i"] = i.reshape(-1)
-        ps = [(m, *flat(g, k, 4)) for m, g in G["paved"].get((x0, y0), [])]; A["tmat"] = np.array([m for m, *_ in ps], np.uint8); A["tnv"] = np.array([len(v) for _, v, _ in ps], np.uint32); A["tni"] = np.array([i.size for *_, i in ps], np.uint32)      # what lies on the terraces
+        ps = [(m, *flat(g, k, 4)) for m, g in G["paved"].get((x0, y0), [])] + [(128 | m, *q) for m, g in G["on_deck"] if len((q := flat(g, k, 4))[1])]; A["tmat"] = np.array([m for m, *_ in ps], np.uint8); A["tnv"] = np.array([len(v) for _, v, _ in ps], np.uint32); A["tni"] = np.array([i.size for *_, i in ps], np.uint32)      # what lies on the terraces, and with 128 on bridges
         A["tv"] = np.concatenate([v.reshape(-1) for _, v, _ in ps] or [np.zeros(0, np.uint16)]); A["ti"] = np.concatenate([i.reshape(-1) for *_, i in ps] or [np.zeros(0, np.uint32)])
         # buildings: b* per building, p* per prism, rings as tile-local 2 cm units
         bs = t["b"]; zc = lambda z: int(np.clip(round((z + 20) * 100), 0, 65535))
@@ -337,12 +344,12 @@ if __name__ == "__main__":
     fz = np.clip(np.round((F["z"] + 300) * 10), 0, 65535).astype(np.int32)
     write("far.bin", dict(z=np.diff(fz, axis=1, prepend=0).astype(np.int16), xy=np.round(fb[:, :2]).astype(np.int16).reshape(-1), size=np.round(np.clip(fb[:, 2:4], 0, 300)).astype(np.uint16).reshape(-1), a=np.round((fb[:, 4] % math.pi) / math.pi * 255).astype(np.uint8), h=np.round(np.clip(fb[:, 5], 3, 250)).astype(np.uint8), g=np.round(np.clip(fb[:, 6], 0, 6000)).astype(np.uint16)), dict(n=F["z"].shape[0], step=int(F["step"]), half=int(F["half"])))
     sm = sea.simplify(3)
-    man = dict(format=1, id=CFG["id"], name=CFG["name"], where=CFG["where"], seasons=CFG.get("seasons", {}), **({"warmLamps": CFG["warm_lamps"]} if "warm_lamps" in CFG else {}), crs=CFG["crs"], origin=CFG["origin"], units="metres, x east, y north, z up", extent=[LX, LY, X1 - OX, Y1 - OY], grid=[GX, GY], tile=T, tiles=index, rock=[r[:2] for r in index if crag[int(GY + r[1] * T - LY):int(GY + r[1] * T - LY) + T + 1, int(GX + r[0] * T - LX):int(GX + r[0] * T - LX) + T + 1].any()], seaLevel=.35, quays=P["walks"], ownDecks=[np.round(shapely.Polygon(q).convex_hull.buffer(1).exterior.coords, 1).tolist() for q in LM.get("_models", {}).get("own_decks", [])], models=LM.get("_models", {}).get("files", []), boats=[round(float(v), 2) for b in P["boats"] for v in b], domes=[[round(v, 2) for v in q] for q in dome], tents=tents, known=dict(guessed=seen[0], material=seen[1], colour=seen[2], hand=seen[3], roof=seen[4]), lakes=lakes,
+    man = dict(format=1, id=CFG["id"], name=CFG["name"], where=CFG["where"], seasons=CFG.get("seasons", {}), **({"warmLamps": CFG["warm_lamps"]} if "warm_lamps" in CFG else {}), crs=CFG["crs"], origin=CFG["origin"], units="metres, x east, y north, z up", extent=[LX, LY, X1 - OX, Y1 - OY], grid=[GX, GY], tile=T, tiles=index, rock=[r[:2] for r in index if crag[int(GY + r[1] * T - LY):int(GY + r[1] * T - LY) + T + 1, int(GX + r[0] * T - LX):int(GX + r[0] * T - LX) + T + 1].any()], seaLevel=.35, quays=P["walks"], ownDecks=[np.round(shapely.Polygon(q).convex_hull.buffer(1).exterior.coords, 1).tolist() for q in [*LM.get("_models", {}).get("own_decks", []), *LM.get("_models", {}).get("own_edges", [])]], models=LM.get("_models", {}).get("files", []), boats=[round(float(v), 2) for b in P["boats"] for v in b], domes=[[round(v, 2) for v in q] for q in dome], tents=tents, known=dict(guessed=seen[0], material=seen[1], colour=seen[2], hand=seen[3], roof=seen[4]), lakes=lakes,
                water=[np.round(np.asarray(p.exterior.coords)[:, :2]).astype(int).reshape(-1).tolist() for p in shapely.get_parts(sm) if p.area > 3000], land=[np.round(np.asarray(h.coords)[:, :2]).astype(int).reshape(-1).tolist() for p in shapely.get_parts(sm) for h in p.interiors if Polygon(h).area > 200],
                parks=[np.round(np.asarray(p.exterior.coords)[:, :2]).astype(int).reshape(-1).tolist() for p in shapely.get_parts(shapely.union_all([G["final"]["forest"], G["final"]["grass"], G["final"]["turf"]]).buffer(2).buffer(-2).simplify(8)) if p.area > 8000],
                sources=json.loads((ROOT / "cities" / CITY / "sources.json").read_text()), **PL)
     (OUT / "city.json").write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False)); SIZES["city.json"] = (OUT / "city.json").stat().st_size
-    for f in ("across.bin", "mountains.bin"):               # drawn once from land outside the map, by steps of their own that need not run each time
+    for f in ("across.bin", "mountains.bin", "sites.json"):               # by steps of their own: land outside the map, building sites
         if (DONE / f).exists(): shutil.copy2(DONE / f, OUT / f)
     shutil.rmtree(DONE, ignore_errors=True); OUT.rename(DONE)
     print({k: round(v / 1e3) for k, v in SIZES.items() if "tiles" not in k}, "tiles MB", round(sum(v for k, v in SIZES.items() if "tiles" in k) / 1e6, 2), "largest", max(v for k, v in SIZES.items() if "tiles" in k)); print("domes", dome, "streets", n_st, "lakes", [(l["z"], len(l["p"])) for l in lakes][:8])

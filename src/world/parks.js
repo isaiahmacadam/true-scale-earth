@@ -69,7 +69,7 @@ const DRAW = /* glsl */`
 
 const PARS = 'varying vec4 vC, vK; float line_(float d, float w, float px){ return (1. - smoothstep(w * .5, w * .5 + px, abs(d))) * min(1., .25 + w / max(px, 1e-4)); } float edge_(vec2 d, float w, float px){ return line_(max(d.x, d.y), w, px); }';
 function flat() {
-  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court; vK = tone;', fPars: PARS, fColor: DRAW });
+  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court; vK = tone;', fPars: PARS, fColor: DRAW });
 }
 
 // --- what stands there, each in its own measures: x forward, z to the right, on a kit that is turned afterwards ----------------------

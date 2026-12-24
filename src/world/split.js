@@ -5,10 +5,10 @@
 import * as THREE from 'three';
 import { REACH } from './slim.js';
 
-const MOST = 65535, WORTH = 85000, PIECES = 12;      // corners a piece can have, and a shape must have before it is worth another drawing; more pieces cost more to draw than they save
+const MOST = 65535, PIECES = 12;      // corners a piece can have; more pieces cost more to draw than they save
 
 export function split(g) {
-  const p = g.attributes.position, index = g.index.array, P = p.array; if (p.count < WORTH) return [g]; g.computeBoundingBox(); const size = g.boundingBox.getSize(new THREE.Vector3()), long = Math.max(size.x, size.y, size.z);
+  const p = g.attributes.position, index = g.index.array, P = p.array; if (p.count <= MOST) return [g]; g.computeBoundingBox(); const size = g.boundingBox.getSize(new THREE.Vector3()), long = Math.max(size.x, size.y, size.z);
   // Walk along the longest side and put every triangle into the first piece that has room for it and stays short enough with it.
   const n = index.length / 3, a = [size.x, size.y, size.z].indexOf(long), at = new Float32Array(n), done = [], lo = [0, 0, 0], hi = [0, 0, 0]; for (let t = 0; t < n; t++) at[t] = P[index[t * 3] * 3 + a] + P[index[t * 3 + 1] * 3 + a] + P[index[t * 3 + 2] * 3 + a];
   for (const t of Uint32Array.from({ length: n }, (_, i) => i).sort((p, q) => at[p] - at[q])) {

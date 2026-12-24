@@ -1,4 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Read first what went wrong before: docs/COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far
 // TEMPLATE: a kick bike. A new vehicle that players ride always needs the maintainer's yes first, so ask in an issue.
 // 1. `spec` goes into VEHICLES in src/play/vehicles.js: only real, published numbers, in SI units. The physics needs nothing else.
 // 2. The model goes into src/play/<name>.js, and one line in src/main.js puts it into the Garage.

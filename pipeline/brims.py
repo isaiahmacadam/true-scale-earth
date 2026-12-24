@@ -6,11 +6,13 @@ import numpy as np, shapely, shapely.ops
 from shapely import LineString, Point, Polygon, box
 from scipy import ndimage as ndi
 from common import *
+from raster import burn
 import shore
 
 STEP = .9               # metres between two decks that need a railing
 QUAY = 1.1              # height of a walk above the water from which its edge is marked
 ASIDE, GATE = 3.2, 6.   # how far from the edge a path still counts as running along it, and how wide a way down to a dock may be
+GORE = 1.               # metres that are left free on each side between two decks at different heights
 EDGES = (16, 17, 18, 19, 20, 21, 30)        # prop kinds that are railings, granite blocks and timber kerbs
 CHAIN = 27                                  # and a chain between posts, which closes a way just the same
 BLOCKS, PIECE = 20, 2.  # the row of granite blocks in src/world/edges.js, and the length of one piece
@@ -23,19 +25,35 @@ def whole(deck, reach=3):
     away, at = ndi.distance_transform_edt(~np.isfinite(deck), return_indices=True); return np.where(away <= reach, deck[tuple(at)], np.nan)
 
 
-def between_decks(d2, G):
-    """Lines along the edge between two decks that lie side by side. `d2` is the deck grid of the game: cells of 2 m, cm above -20 m.
-    The outline of the decks doesn't show these edges, because the two touch or overlap there."""
+def upper(d2):
+    """Where two decks at different heights lie side by side: the edges between their cells, and the outline of the higher one there.
+    `d2` is the deck grid of the game: cells of 2 m, cm above -20 m."""
     h = d2.astype(np.float32); seen = h > 0; hi = ndi.maximum_filter(h, 3); lo = ndi.minimum_filter(np.where(seen, h, 1e6), 3); near = seen & (hi - lo > STEP * 100); up = near & (h > (hi + lo) / 2)
     at = lambda j, i: (i * 2 - .5 + X0 - OX, j * 2 - .5 + Y0 - OY); edge = []
     for dj, di in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         low = np.roll(seen & ~up, (-dj, -di), (0, 1)) & (h - np.roll(h, (-dj, -di), (0, 1)) > STEP * 100)
         for j, i in zip(*np.nonzero(up & low)): x, y = at(j, i); a, b = x + (di > 0) * 2, y + (dj > 0) * 2; edge.append(LineString([(a, y), (a, y + 2)] if di else [(x, b), (x + 2, b)]))
-    if not edge: return []
+    if not edge: return shapely.Polygon(), shapely.Polygon()
     top = shapely.union_all([box(*at(j, i), at(j, i)[0] + 2, at(j, i)[1] + 2) for j, i in zip(*np.nonzero(ndi.binary_dilation(up, iterations=3, mask=seen & ~(near & ~up))))])
-    stairs = [r["g"].buffer(2) for r in G["decks"] if r["cls"] == "steps"]; top = top.buffer(1.2).buffer(-2.4).buffer(1.2).simplify(.5)
+    return shapely.union_all(edge).buffer(1.9), top.buffer(1.2).buffer(-2.4).buffer(1.2).simplify(.5)
+
+
+def apart(road_deck, deck):
+    """Leaves a gap between two bridges at different heights, or between a bridge and the stairs beside it. Drawn as one surface, the higher
+    one hung down to the lower one like a curtain. The gap is as wide as the cells of the game need to tell the two apart."""
+    on = (burn([road_deck.buffer(1.)], 1.0) > 0) & np.isfinite(deck); d2 = np.where(on, np.clip(np.round((np.nan_to_num(whole(deck)) + 20) * 100), 1, 65535), 0)[::2, ::2]
+    near, top = upper(d2); gap = top.boundary.intersection(near).buffer(GORE, cap_style="flat").simplify(.1); left = road_deck.difference(gap)
+    thin = left.intersection(gap.buffer(3)); thin = thin.difference(thin.buffer(-.4).buffer(.45)); left = left.difference(thin.buffer(.01)); print("gaps between two bridges at different heights:", round(gap.intersection(road_deck).area), "m2")
+    return shapely.union_all([p for p in shapely.get_parts(left) if p.area > 6 or not p.intersects(gap.buffer(.1))])
+
+
+def between_decks(d2, G):
+    """Lines along the edge between two decks that lie side by side, where the outline of the decks doesn't show it, because the two touch or overlap."""
+    near, top = upper(d2)
+    if top.is_empty: return []
+    stairs = [r["g"].buffer(2) for r in G["decks"] if r["cls"] == "steps"]
     # one on each side: from the lower deck, a rider would otherwise go in under the upper one, where there is no floor
-    near = shapely.union_all(edge).buffer(1.9); line = shapely.union_all([top.buffer(k).boundary.intersection(near) for k in (-.35, .35)]).intersection(G["road_deck"].buffer(-.3))
+    line = shapely.union_all([top.buffer(k).boundary.intersection(near) for k in (-.35, .35)]).intersection(G["road_deck"].buffer(-.3))
     if stairs: line = line.difference(shapely.union_all(stairs))
     out = [l for l in parts(line) if l.length > 1.5]; print("railings between two decks:", len(out), "pieces,", round(sum(l.length for l in out)), "m"); return out
 
@@ -95,6 +113,6 @@ def quay_edges(G, ground, props, taken):
             j, i = int(y + ny * 2 + OY - Y0), int(x + nx * 2 + OX - X0)
             if not (0 <= j < ground.shape[0] and 0 <= i < ground.shape[1]): continue
             if decks.contains(Point(x, y)) and not np.nanmin(np.append(deck[max(0, j - 2):j + 3, max(0, i - 2):i + 3], np.inf)) - ground[j, i] > 3: continue      # the bridge itself begins here. A quay below a high one has its edge
-            foot = int(shore_[int(y - ny * 2 + OY - Y0), int(x - nx * 2 + OX - X0)]) & 1023; foot = max(foot / 100 - 1, CFG["sea_level"]) if foot else CFG["sea_level"]      # rock or sand below the edge, where the scan saw it
+            foot = int(shore_[min(max(int(y - ny * 2 + OY - Y0), 0), shore_.shape[0] - 1), min(max(int(x - nx * 2 + OX - X0), 0), shore_.shape[1] - 1)]) & 1023; foot = max(foot / 100 - 1, CFG["sea_level"]) if foot else CFG["sea_level"]      # rock or sand below the edge, where the scan saw it
             if ground[j, i] - foot > QUAY: out.append([BLOCKS, x, y, a_ - math.pi / 2])
     print("stone edge along quays that nobody described:", len(out) * PIECE, "m"); return out

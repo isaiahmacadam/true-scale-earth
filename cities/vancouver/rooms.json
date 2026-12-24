@@ -2,5 +2,10 @@
   "note": "Rooms you can walk into, see docs/ROOMS.md. at is the middle of the shop front, in city metres, as the game places it. deep and high are the room's own measures and a design, not the real ones.",
   "rooms": [
     { "file": "wrong-name-coffee", "sign": "Rong Naym Coffee", "where": "498 Robson Street", "no": 498, "at": [233.8, -522.9], "deep": 9, "high": 3.9 }
+  ],
+  "_buildings": "Whole buildings to walk through, floor by floor. name: as it is said in a hint. file: the file in rooms/, and the landmark whose part named `shut <file>` gives way (model: that landmark's own file, where it has another name). at and r: the middle of the building and how far it reaches from there, in metres.",
+  "buildings": [
+    { "file": "central-library", "name": "The Central Library", "where": "350 West Georgia Street", "at": [385, -547], "r": 48 },
+    { "file": "waterfront-station", "model": "waterfront", "name": "Waterfront Station", "where": "601 West Cordova Street", "at": [677, 128], "r": 62 }
   ]
 }

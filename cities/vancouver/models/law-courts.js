@@ -117,7 +117,7 @@ function hornby(s, F, g) {
   // the long walls in sections: shallow piers and joints every eight metres
   for (const [u, v0, v1, h] of [[-35.5, -272, -396, 34.6], [-31, -276, -392, 40]]) { const f = line([u, v0], [u, v1]); for (let i = 0; i <= 15; i++) { const c = i * f.l / 15; F.block(f, Math.max(0, c - .35), base, Math.min(f.l, c + .35), h + .1, 0, .22, smooth); } F.block(f, 0, h - .35, f.l, h + .1, 0, .3, smooth); }
   for (const v of [-282, -290, -298]) bench(s, F, -24.6, v, 0);
-  g.trees([[-29, -286, 4, 1.9], [-28.9, -300, 3.6, 1.7], [-29, -318, 3.4, 1.7], [-29, -341, 3.6, 1.8], [-29, -362, 3.5, 1.7], [-29, -381, 3.7, 1.8], [-33.3, -279, 6, 2.6], [-33.3, -309, 6.5, 2.8], [-33.3, -333, 6.6, 2.8], [-33.2, -357, 7, 2.9], [-33.3, -379, 6.8, 2.8]]);
+  g.trees([[-29, -286, 4, 1.9], [-28.9, -300, 3.6, 1.7], [-29, -318, 3.4, 1.7], [-29, -341, 3.6, 1.8], [-29, -362, 3.5, 1.7], [-29, -381, 3.7, 1.8], [-33.3, -279, 6, 2.6], [-33.3, -309, 6.5, 2.8], [-33.3, -333, 6.6, 2.8], [-33.2, -357, 7, 2.9], [-33.3, -379, 6.8, 2.8]].map(([u, v, h, r]) => [u, v, h, r, 0, u > -31 ? 40 : 34.6]));      // on the soil of the two planters
 }
 
 // ---- street level. The Law Courts' door on Smithe Street and the hall below the galleries are real, how they look up close is a guess ----

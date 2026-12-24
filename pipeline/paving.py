@@ -163,8 +163,10 @@ class Paving:
         ring = min(rings, key=lambda r: r.distance(Point(s["from"])) + r.distance(Point(s["to"]))); l = along(ring, s["from"], s["to"]).simplify(.3); r = s["rocks"]; near = l.buffer(s["grass"] + 4); free = self.dry.intersection(near)
         bed = l.buffer(r, cap_style="flat").intersection(free); self.put("gravel", bed, ("paved", "sand", "plaza", "grass")); self.put("grass", l.buffer(s["grass"], cap_style="flat").intersection(free), ("paved", "sand"))
         keep = shapely.union_all([bed, l.buffer(1.6, cap_style="flat").difference(free)]).difference(shapely.union_all([g.intersection(near).buffer(.9) for g in (self.b, self.road, self.path, self.hole, alley)] + [b["g"].buffer(b["w"] + .9) for b in self.bikes if b["g"].intersects(near)])); shapely.prepare(keep)
+        # big ones at the water, smaller ones above, and single ones where the grass begins
         x0, y0, x1, y1 = keep.bounds; X, Y = np.meshgrid(np.arange(x0, x1, 1.45), np.arange(y0, y1, 1.45)); R = np.random.default_rng(7).random((3, *X.shape)); X, Y = X + (R[0] - .5) * .9, Y + (R[1] - .5) * .9; on = shapely.contains_xy(keep, X, Y); here = list(zip(X[on], Y[on], R[2][on] * 6.28))
-        self.props += [(PROP["riprap"], float(x), float(y), float(a)) for x, y, a in here]; print(f"{s['name']}: {l.length:.0f} m of boulders, {len(here)} of them", flush=True)
+        away = shapely.distance(l, shapely.points([q[:2] for q in here])) if here else []; here = [(*q, d) for q, d, t in zip(here, away, R[1][on]) if d < r - 1 or t < .6]
+        self.props += [(PROP["riprap" if d < r * .45 else "rock_small"], float(x), float(y), float(a)) for x, y, a, d in here]; print(f"{s['name']}: {l.length:.0f} m of boulders, {len(here)} of them", flush=True)
         if s.get("lamp"):         # along the bike path, on its landward edge or whichever side is free
             wide = l.buffer(s["grass"] + 30); rows = [q for b in self.bikes if b["g"].intersects(wide) for side in (1, -1) for q in lines_of(b["g"].intersection(wide).simplify(.2).offset_curve((b["w"] + .8) * side)) if q.length > 8]
             self.lights = getattr(self, "lights", []) + [(wide.difference(self.b), PROP[s["lamp"]], rows, s["lamps_every"], 1, None)]
@@ -261,6 +263,8 @@ class Paving:
         if k not in self.cuts: q = box(*area.bounds).buffer(30, join_style="mitre"); self.cuts[k] = [g.intersection(q) for g in (self.dry, self.b, self.road)]; [shapely.prepare(g) for g in self.cuts[k]]
         return self.cuts[k]
 
+    riding = Polygon()                                   # all bike paths, whichever walk they belong to: step 05 sets it
+
     def aside(self, x, y, keep=.9):
         """Where a lamp, bench or tree that stands in the way of walkers goes: the inland edge of the walk, or the water's edge."""
         p = Point(x, y)
@@ -272,7 +276,7 @@ class Paving:
             q = shore.interpolate(shore.project(p)); u, v = (x - q.x) / d, (y - q.y) / d
             for r in (w + .7, .75):
                 n = Point(q.x + u * r, q.y + v * r)
-                if dry.contains(n) and b.distance(n) > .8 and road.distance(n) > .5 and (bike.is_empty or bike.distance(n) > .4) and all(s.distance(n) >= k + .3 or s.distance(n) < .8 for s, k, *_ in self.quays): return n.x, n.y
+                if dry.contains(n) and b.distance(n) > .8 and road.distance(n) > .5 and (bike.is_empty or bike.distance(n) > .4) and self.riding.distance(n) > .4 and all(s.distance(n) >= k + .3 or s.distance(n) < .8 for s, k, *_ in self.quays): return n.x, n.y
             return None
         return x, y
 
@@ -317,7 +321,19 @@ class Paving:
         for p in out:
             if p[0] in (4, 7, 9, 10): kept.append(p); continue                # racks, bollards, poles and signals stay where they are listed
             if (n := self.aside(p[1], p[2])) is not None: p[1], p[2] = n; kept.append(p)
-        return kept + [list(p) for p in self.props]
+        return self.clear_of_railings(kept) + [list(p) for p in self.props]
+
+    def clear_of_railings(self, P, room=.55):
+        """No lamp or hydrant grows out of a railing: it stands beside it, on the side away from the water."""
+        line = [LineString(q) for p in self.props if p[0] in PANEL and p[0] != 27 for q in [ends(p)] if len(q) > 1]; tree = STRtree(line); n = 0
+        for p in P:
+            if p[0] in PANEL or p[0] == 28: continue
+            at = Point(p[1], p[2]); i, d = tree.query_nearest(at, max_distance=room, return_distance=True, all_matches=False)
+            if not len(i): continue
+            (ax, ay), *_, (bx, by) = line[i[0]].coords; l = math.hypot(bx - ax, by - ay); nx, ny = (ay - by) / l, (bx - ax) / l; foot = line[i[0]].interpolate(line[i[0]].project(at))
+            spots = [Point(foot.x + nx * s * room, foot.y + ny * s * room) for s in (1, -1)]; spots = [q for q in spots if self.dry.contains(q)]
+            if spots: q = max(spots, key=lambda q: self.sea.distance(q)); p[1], p[2] = q.x, q.y; n += 1
+        print("moved out of a railing", n); return P
 
     def angles(self, X, Y):
         """The way paving is laid at each point, in radians; not a number where the nearest street decides."""

@@ -61,8 +61,8 @@ export function groundMaterial() {
       if (m == 2 || m == 10 || m == 9) { col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.)); if (m != 9) col *= mix(vec3(.82, .9, .8), vec3(1.1, 1.2, 1.), fbm(p * .33 + 21.) * .6 + vnoise(p * 1.7) * .4); }
       // the floor of a forest: moss in patches, and further off the ferns and bushes that are only drawn close by (undergrowth.js)
       if (m == 9 && vert < .5) { float moss_ = smoothstep(.28, .6, fbm(p * .21 + 3.) * .7 + vnoise(p * 1.9) * .3); col = mix(col * vec3(.72, .78, .66), vec3(.034, .062, .017) * (.7 + .7 * vnoise(p * 2.3) * vnoise(p * .8 + 7.) * 2.), max(moss_ * .8, .85 * smoothstep(18., 46., dist))); }
-      // sandstone: the smooth pale cliffs above the seawall, streaked and stained; and the dark cobbles on the shore below it
-      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (vnoise(p * .31 + vW.y * .2) - .5) * .22) : 0.; vec3 bump_ = N;
+      // sandstone: the smooth pale cliffs above the seawall, streaked and stained (a lawn holds on a steeper bank); and the dark cobbles on the shore below it
+      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) : 0.; vec3 bump_ = N;
       if (crag > 0.) {
         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
         #define SIDES(f) (side < .001 ? f(a_) : side > .999 ? f(b_) : mix(f(a_), f(b_), side))
@@ -74,8 +74,12 @@ export function groundMaterial() {
         #define WASH(v) fbm(v * vec2(.10, .13) + 47.)
         #define GRIT(v) (vnoise(v * 7.) * .35 + vnoise(v * 23.) * .35 + vnoise(v * 71.) * .3)
         #define SPECK(v) texture(uSurf, vec3(v / 3.1, ${L('concrete')})).rgb
-        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH); vec3 stone_ = mix(vec3(.235, .185, .138), vec3(.455, .375, .275), smoothstep(.3, .72, stain)); stone_ = mix(stone_, vec3(.235, .24, .25), smoothstep(.52, .70, wash) * .65);
-        stone_ *= SIDES(SPECK) / .68 * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
+        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH); 
+        // it broke along its beds: a groove in the shade under each ledge, and ferns and grass where soil lies on it
+        float along_ = vW.x - vW.z, bed_ = vW.y * .46 + (vW.x + vW.z) * .03 + vnoise(vec2(vW.y * .33, 3.)) * 1.3 + fbm(vec2(along_ * .055, vW.y * .04)) * 3.4 + fbm(vec2(along_ * .42, vW.y * .3) + 9.) * .75, step_ = floor(bed_), up_ = bed_ - step_, ledge_ = smoothstep(.44, .66, vnoise(vec2(along_ * .15 + step_ * 7.3, step_ * 3.1))) * (1. - smoothstep(.12, .4, length(vec2(dFdx(vW.y), dFdy(vW.y))))), lip_ = smoothstep(.0, .16, up_) * (1. - smoothstep(.80, 1., up_)), tuft_ = ledge_ * (1. - smoothstep(.05, .34, min(up_, (1. - up_) * 1.5))) * smoothstep(.50, .64, vnoise(vec2(along_ * .7 + step_ * 5., vW.y * .5)) * .55 + vnoise(vec2(along_ * 3.1, vW.y * 4.)) * .45);
+        high += ledge_ * lip_ * .6;
+        vec3 stone_ = mix(vec3(.235, .185, .138), vec3(.455, .375, .275), smoothstep(.3, .72, stain)); stone_ = mix(stone_, vec3(.235, .24, .25), smoothstep(.52, .70, wash) * .65);
+        stone_ *= SIDES(SPECK) / .68 * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
         vec3 dx_ = dFdx(vW), dy_ = dFdy(vW), r1 = cross(dy_, N), r2 = cross(N, dx_); float dt_ = dot(dx_, r1); bump_ = normalize(abs(dt_) * N - clamp(sign(dt_) * (dFdx(high) * r1 + dFdy(high) * r2), -abs(dt_), abs(dt_)) * .8);
         bump_ = normalize(mix(N, bump_, mix(.35, 1., smoothstep(.02, .30, dot(N, uSun)))));      // where the sun only grazes the rock, a bump would shine alone
         col = mix(col, stone_, crag); r = mix(r, .92, crag);

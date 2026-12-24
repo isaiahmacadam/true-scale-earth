@@ -1,0 +1,7 @@
+{
+  "_help": "Trees that a landmark model plants inside its own walls on purpose, for tools/check-inside.mjs. at: a point near the middle, reach: how far around it. Every other tree that stands in a building is a fault.",
+  "trees": [
+    { "name": "Firs on Siwash Rock", "at": [-2541, 2693], "reach": 3, "why": "they grow out of cracks in the rock, which counts as a wall here" },
+    { "name": "Trees in the hall of wooden ribs", "at": [316, -365], "reach": 7, "why": "they stand in long planters inside the glass lobby" }
+  ]
+}

@@ -53,6 +53,12 @@
     { "name": "Maple Tree Square", "lines": [[[1219.5, -123.0], [1227.4, -129.1]], [[1230.6, -131.5], [1235.0, -134.5]], [[1250.5, -141.4], [1262, -142.9]], [[1213.5, -132.8], [1221, -138.6]], [[1230, -144.8], [1240.5, -149.2]]], "seen": "2025-05" }
   ],
   "_squares": "Round areas, for junctions that are paved as one. bike: a bike path across it has the same bricks.",
+  "_plantings": "Flower beds with a clipped hedge around them. outline: the hedge's middle, or at and radius. high: of the hedge, in metres. flowers: roses and summer flowers inside. Read by pipeline/16_gardens.py.",
+  "plantings": [
+    { "name": "George Wainborn Park, at the end of Homer Street", "high": 0.65, "flowers": true, "outline": [[-548.6, -1275.8], [-542.4, -1281.9], [-551.2, -1289.2], [-555.9, -1285.0]], "seen": "federal laser scan 2016, photo 46719691941 on Flickr, July 2018" },
+    { "name": "George Wainborn Park, giant sequoia by the fountain", "high": 0.5, "at": [-589.0, -1323.4], "radius": 3.9, "seen": "federal laser scan 2016, photo 39754776513 on Flickr, July 2018" },
+    { "name": "George Wainborn Park, round bed by the water", "high": 0.75, "flowers": true, "at": [-621.2, -1406.0], "radius": 2.7, "seen": "federal laser scan 2016, photo 8743649707 on Flickr" }
+  ],
   "_shores": "A shore without a quay between two points: boulders over the first `rocks` metres of the slope, rough grass up to `grass` metres from the water. lamp, lamps_every: lamp posts along its bike path.",
   "_grounds": "Land that the map says nothing about and that is not paved. surface: what lies there. verge: metres of rough grass along the paths.",
   "_commons": "Places without kerbs, where everybody shares the lanes. outline: how far it goes. lanes: paving of the streets and walks. yards: all the rest. decks: timber wharves, a step higher.",
@@ -60,7 +66,8 @@
     { "name": "False Creek, east of the stadium", "from": [850, -1064], "to": [1272, -1004], "rocks": 7.5, "grass": 15, "lamp": "globe", "lamps_every": 24, "seen": "photos of 2019 and 2022 on Flickr (49168801372 and 51825217847): a slope of boulders, grass, then the bike path and the walk, no railing. Slope: laser scan of 2018. The lamps are a guess, the same as on the walks before and after" }
   ],
   "grounds": [
-    { "name": "City land between Cambie Bridge and Hinge Park", "outline": [[498, -1478], [560, -1470], [640, -1440], [716, -1430], [728, -1452], [716, -1530], [620, -1570], [500, -1560]], "surface": "gravel", "verge": 4, "seen": "a guess: undeveloped city land, empty in the laser scan of 2018" }
+    { "name": "City land between Cambie Bridge and Hinge Park", "outline": [[498, -1478], [560, -1470], [640, -1440], [716, -1430], [728, -1452], [716, -1530], [620, -1570], [500, -1560]], "surface": "gravel", "verge": 4, "seen": "a guess: undeveloped city land, empty in the laser scan of 2018" },
+    { "name": "Lanes of Beach Avenue at Morton Park that became the bike path", "outline": [[-1590, 445], [-1575, 412], [-1567, 395], [-1566, 340], [-1562, 285], [-1574, 240], [-1556, 250], [-1545, 280], [-1520, 290], [-1508, 308], [-1550, 348], [-1530, 378], [-1540, 400]], "surface": "alley", "seen": "City of Vancouver, Room to Move, Beach Avenue interim design, December 2020: the bike path runs in the former eastbound lanes. The outline is the ground between the two mapped sidewalks" }
   ],
   "commons": [
     { "name": "Granville Island", "lanes": "blockroad", "yards": "road", "no_lawn": [[[-985, -1441], [-977, -1449.5], [-957, -1473], [-800, -1656], [-826, -1656], [-960, -1488], [-990, -1450]]], "seen": "photos on Wikimedia Commons, 2009 to 2023: grey interlocking pavers from wall to wall, no kerbs",

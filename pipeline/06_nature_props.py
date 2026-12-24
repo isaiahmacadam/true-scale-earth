@@ -9,13 +9,13 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, footing, overhead, promenade, shore, species, woods
+import brims, floors, footing, overhead, promenade, shore, species, woods
 import spans as footbridges
 from ways import Ways
 
 rng = np.random.default_rng(7)
 G = pickle.load(open(CACHE / "ground.pkl", "rb"))
-promenade.cliffs(np.load(CACHE / "sea.npy"))
+promenade.cliffs(np.load(CACHE / "sea.npy")); floors.lay(G)
 spans = G["road_deck"].difference(G["step"].buffer(.01))        # bridges and walkways, without the terraces, which stand on the ground
 dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
 B = [r["geometry"] for r in layer("building")]
@@ -196,7 +196,7 @@ seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P i
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
 P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P)
-shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza")], G["paving"].paved])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
+shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza", "paved")], G["paving"].paved, *G["shore"]])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 
 # --- parked cars (synthetic) ------------------------------------------------------
@@ -272,5 +272,8 @@ print("moored boats", len(BT), "with masts", sum(b[5] == 1 for b in BT))
 
 low = drawn(water=True); dry_ = at(ndi.minimum_filter(low, 5), T[:, 0], T[:, 1]) > CFG["sea_level"] + .3; print("trees that would stand in the water", int((~dry_).sum())); T, cr = T[dry_], cr[dry_]
 
+body = solids(); free = ~shapely.contains_xy(body, T[:, 0], T[:, 1]) if not body.is_empty else np.ones(len(T), bool); print("trees that would grow through hand-made buildings", int((~free).sum())); T, cr = T[free], cr[free]
+T[:, 0], T[:, 1], n = beside_stairs(T[:, 0], T[:, 1]); post = [k for k, q in enumerate(P) if q[0] in (8, 9, 11, 22, 23, 24, 25, 26, 38, 40)]; px, py, m = beside_stairs([P[k][1] for k in post], [P[k][2] for k in post]); print("moved to the edge of outdoor stairs: trees", n, "lamps", m)
+for k, u, v in zip(post, px, py): P[k] = [P[k][0], float(u), float(v), *P[k][3:]]
 pickle.dump(dict(boats=np.array(BT, float), trees=np.column_stack([T, cr]), props=np.array(P, float), cars=np.array(C, float), signs=S,
                  walks=G["paving"].lines, shops={}), open(CACHE / "props.pkl", "wb"))

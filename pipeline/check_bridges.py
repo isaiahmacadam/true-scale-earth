@@ -1,0 +1,69 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+"""Where bridges, ramps and raised walkways meet the ground: finds what looks torn or broken there, in any city.
+
+usage: CITY=<city> python pipeline/check_bridges.py        after step 05, exits with 1 if something is over its limit
+
+hill     the ground beside or below a bridge lies metres above the bare ground of the scan: a street was laid out past the wall that ends it
+through  the ground comes up through the roadway of a bridge
+torn     the height of a deck jumps from one metre to the next
+slit     two edges of a deck close beside each other: each gets its own wall, in the middle of the way
+house    a deck reaches into a house that is higher than it, and no way leads through that house
+hole     neither ground nor deck nor house: the sea shows, far from any shore
+across   the land dips just before a deck that a street drives on to: a parapet closes the street there
+post     a lamp, sign or tree on a bridge stands in a wall, on a lane or on the track for bikes (needs step 06)"""
+import pickle, sys
+import numpy as np, shapely
+from scipy import ndimage as ndi
+from shapely import STRtree
+from common import *
+from raster import burn
+import common, decking, lanes, terraces
+
+LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, post=0)      # square metres (across: metres) in one place: less is too small to notice
+
+
+def main():
+    G = pickle.load(open(CACHE / "ground.pkl", "rb")); deck, land = np.load(CACHE / "deck1.npy"), np.load(CACHE / "ground.npy"); step = G["step"]; roads = G["road_deck"].difference(step.buffer(.5)); x0, y0 = X0 - OX, Y0 - OY; found = {}
+    inner = (burn([roads.buffer(-1)], 1.0) > 0) & np.isfinite(deck); drawn = common.drawn(name="ground4_low.npy"); bare = np.load(CACHE / "dtm.npy", mmap_mode="r").reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3))
+    ways = [r["g"] for r in G["decks"]]; tops = [p for r in layer("building") for p in shapely.get_parts(r["geometry"]) if p.geom_type == "Polygon"]; houses = burn(shapely.buffer(tops, 2), 1.0) > 0 if tops else np.zeros(deck.shape, bool)
+    def places(name, m, least=1):
+        lab, n = ndi.label(ndi.binary_dilation(m)); size = np.bincount(lab.ravel(), m.ravel(), minlength=n + 1); at = ndi.center_of_mass(m, lab, np.arange(1, n + 1)) if n else []
+        found[name] = sorted([(round(float(size[k + 1])), round(x0 + i), round(y0 + j)) for k, (j, i) in enumerate(at) if size[k + 1] > LIMITS[name]], reverse=True)
+    around = burn([shapely.union_all([r["g"].buffer(max(r.get("hw", [r["w"]])) + 4, cap_style="flat") for r in G["decks"]])], 1.0) > 0 if ways else np.zeros(deck.shape, bool)
+    places("hill", around & ~houses & (land - bare > 2.5) & (np.abs(land - np.nan_to_num(deck, nan=-99)) < 1.5))
+    places("through", inner & (drawn > deck + .25))
+    jump = np.zeros(deck.shape, bool)
+    with np.errstate(invalid="ignore"): jump[1:] |= np.abs(deck[1:] - deck[:-1]) > .9; jump[:, 1:] |= np.abs(deck[:, 1:] - deck[:, :-1]) > .9
+    places("torn", inner & jump)
+    all_ = G["road_deck"]; shut = all_.buffer(.45, join_style="mitre").buffer(-.45, join_style="mitre").difference(all_); found["slit"] = sorted([(round(p.area, 1), round(p.centroid.x), round(p.centroid.y)) for p in shapely.get_parts(shut) if p.area > LIMITS["slit"] and p.length > 6], reverse=True)
+    dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); tree = STRtree(ways) if ways else None; found["house"] = []
+    for h in [tops[i] for i in STRtree(tops).query(roads, "intersects")] if tops else []:
+        p = h.intersection(roads); c = h.representative_point()
+        if p.area < LIMITS["house"] or any(ways[k].intersection(h).length > 4 for k in tree.query(h, "intersects")): continue
+        q = p.representative_point(); z = deck[int(q.y - y0), int(q.x - x0)]
+        if np.isfinite(z) and dsm[int((c.y - y0) * 2), int((c.x - x0) * 2)] > z + 2: found["house"].append((round(p.area, 1), round(q.x), round(q.y)))
+    # where a street drives on to a deck, the land as the game draws it must reach up to it, or a parapet closes the street there
+    way = shapely.union_all([*(lanes.body(r) for r in G["streets"]), *(r["g"].buffer(1.5) for r in G["bikes"])]).buffer(-.5); shapely.prepare(way); found["across"] = []
+    for l in shapely.get_parts(shapely.line_merge(roads.boundary.intersection(way)) if roads.boundary.intersection(way).geom_type == "MultiLineString" else roads.boundary.intersection(way)):
+        if l.geom_type != "LineString": continue
+        n = 0
+        for d in np.arange(.5, l.length, 1):
+            p, q = l.interpolate(d), l.interpolate(min(d + .2, l.length)); u = np.array([q.x - p.x, q.y - p.y]); u /= max(np.hypot(*u), 1e-6)
+            at = [(p.x - u[1] * k, p.y + u[0] * k) for k in (1.5, -1.5)]; out = [a for a in at if not roads.contains(shapely.Point(a))]
+            if not out: continue
+            cell = lambda a: (min(max(int(a[1] - y0), 0), deck.shape[0] - 1), min(max(int(a[0] - x0), 0), deck.shape[1] - 1)); z = deck[cell((p.x, p.y))]
+            if abs(land[cell(out[0])] - z) < .35 and z - min(drawn[cell((p.x, p.y))], drawn[cell(out[0])]) > .5: n += 1
+        if n > LIMITS["across"]: c = l.interpolate(.5, normalized=True); found["across"].append((n, round(c.x), round(c.y)))
+    ground = shapely.union_all([G["road_deck"], *G["final"].values(), G["flush"], G["sea"], G["lake"], G["pier"], common.built()], grid_size=.01); edge = shapely.box(x0, y0, x0 + deck.shape[1], y0 + deck.shape[0]).buffer(-3)
+    open_ = edge.difference(shapely.union_all([ground, *[t.buffer(.3) for t in tops]], grid_size=.01)); seen = open_.buffer(-.25).buffer(.25)
+    found["hole"] = sorted([(round(p.area), round(p.centroid.x), round(p.centroid.y)) for p in shapely.get_parts(seen) if p.area > LIMITS["hole"]], reverse=True)
+    f = CACHE / "props.pkl"; found["post"] = []
+    if f.exists():
+        from footing import CREST, DECK, EDGES, lane_area
+        walls = shapely.union_all([roads.boundary.buffer(.25), *(l.buffer(.3 if k == decking.BARRIER else .1) for k, l in G["dividers"])]); lanes_ = [q for r in G["decks"] if "lay" in r and (q := lane_area(r)) is not None]; bad = shapely.union_all([walls, *(q.buffer(-.2) for q in lanes_), *(g.buffer(-.3) for m, g in G["on_deck"] if m == 6)]); bad = bad.difference(roads.buffer(-CREST).boundary.buffer(.03)); shapely.prepare(bad)      # right on top of the outer wall is fine
+        found["post"] = [(int(q[0]) & 63, round(q[1]), round(q[2])) for q in pickle.load(open(f, "rb"))["props"] if int(q[0]) & DECK and int(q[0]) & 63 not in EDGES and roads.contains(shapely.Point(q[1], q[2])) and bad.contains(shapely.Point(q[1], q[2]))]
+    for k, l in found.items(): print(f"{'WRONG' if l else 'ok':6}{k:9}{len(l):4} places, [(m2, east, north)]", l[:25])
+    return any(found.values())
+
+
+if __name__ == "__main__": sys.exit(1 if main() else 0)

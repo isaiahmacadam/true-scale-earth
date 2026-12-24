@@ -12,12 +12,14 @@ from PIL import Image, ImageDraw
 from shapely import LineString, Point, Polygon, STRtree
 from common import *
 from open_data import city_layer
+from looks import silent_home
 
 RES, SEEK = .5, 14                                              # m of a cell, m from the edge of a lot to its street
 FREE, LAWN, YARD, WALK, LANE, ROAD, HOUSE = range(7)            # what covers a cell: something else, grass, paving, a way for people, a lane, a street, a building
 COVER = dict(grass=LAWN, turf=FREE, paved=YARD, gravel=YARD, plaza=WALK, sidewalk=WALK, path=WALK, bike=WALK, alley=LANE, road=ROAD)
 HEDGE, CEDAR, BOARDS, PICKETS, STONE, CONCRETE, SLAB, BED = range(8)  # kinds of lines, see KINDS in src/world/gardens.js
 BUSH, BLOOM, BALL, GRASSES, BIN, LOWS = range(6)                # kinds of single things
+BY_WATER = 75                                                   # m from the edge of a quay: homes there look at the water
 LOW, SHARE = 15, .45                                            # m: houses up to this height have gardens; a front yard has at least this much lawn
 
 
@@ -52,7 +54,7 @@ class Gardens:
         self.G = pickle.load(open(CACHE / "ground.pkl", "rb")); self.homes = []
         for b in json.loads((CACHE / "buildings.json").read_text()):
             g = shapely.make_valid(shapely.union_all([shapely.make_valid(Polygon(p["o"])) for p in b["prisms"] if len(p["o"]) > 2]))
-            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") in ("garage", "park")))
+            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") in ("garage", "park"), lives=b["sub"] == "residential" or silent_home(b, *b["c"])))
         self.cover = Cover(self.G, [h["g"].buffer(.35) for h in self.homes]); self.tree = STRtree([h["g"] for h in self.homes]); self.taken = np.zeros(self.cover.a.shape, bool)
         self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter(); self.walks = []
 
@@ -136,6 +138,54 @@ class Gardens:
         if not w or w[5] < SHARE or w[4] < 1.6: return
         h["out"], h["walk"] = out, w; wide = 1.2 if h["area"] < 260 else 1.7; self.border(w, wide, (round(c.x), round(c.y))); self.lines.append((*w[:4], SLAB, wide)); self.count["walks"] += 1; self.walks.append((LineString([w[:2], w[2:4]]), k)); self.plant(h, out, w, (round(c.x), round(c.y)))
 
+    # --- homes at a walk by the water ---------------------------------------------------------------------------------
+    def waterside(self):
+        """Where a tall apartment house looks onto a walk by the water instead of a street, homes with small terraces fill its ground
+        floor: a low wall with a hedge on it, a gate for each home, a screen between neighbours. Walls with a listed shop stay as
+        they are. Which homes have one is a guess, the kind is the usual one along False Creek and Coal Harbour."""
+        quays = [q[0] for q in self.G["paving"].quays]
+        if not quays: return
+        near = shapely.union_all(quays).buffer(BY_WATER); shapely.prepare(near); shops = STRtree([Point(p[2], p[3]) for e in json.loads((ROOT / "cities" / CITY / "shops.json").read_text()) for p in e["at"] if len(p) > 3]); n = 0
+        for h in self.homes:
+            if not h["lives"] or h["high"] <= 8 or h["area"] < 250 or not near.contains(h["c"]): continue
+            for part in shapely.get_parts(shapely.simplify(h["g"], .25)):
+                if part.geom_type != "Polygon" or part.area < 120: continue
+                c = np.asarray(shapely.geometry.polygon.orient(part).exterior.coords)
+                for a, b in zip(c, c[1:]):
+                    L = math.dist(a, b)
+                    if L < 5: continue
+                    u, m = ((b[0] - a[0]) / L, (b[1] - a[1]) / L), ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); out = (u[1], -u[0]); far = np.arange(.75, 26, .5); at = self.cover.at(m[0] + out[0] * far, m[1] + out[1] * far); stop = np.flatnonzero(np.isin(at, (LANE, ROAD, HOUSE)))
+                    # a walk before any street, and room for a terrace
+                    walk = np.flatnonzero(at == WALK)
+                    if not len(walk) or len(stop) and stop[0] < walk[0] + 4 or len(shops.query(LineString([a, b]), "dwithin", 6)): continue
+                    n += self.terraces(a, b, u, out, L)
+        print("homes with a terrace at a walk by the water", n, flush=True)
+
+    def terraces(self, a, b, u, out, L):
+        bed = lambda s, d: (a[0] + u[0] * s + out[0] * d, a[1] + u[1] * s + out[1] * d); k = max(1, round(L / 6.8)); w = L / k; got = 0
+        for i in range(k):
+            s, t = i * w + (.35 if i == 0 else 0), (i + 1) * w - (.35 if i == k - 1 else 0); row = lambda d: self.cover.at(*self.along(bed(s, d), bed(t, d)))
+            deep = next((d for d in (3.4, 2.8, 2.2) if all(np.isin(row(q), (LAWN, YARD)).all() for q in (.6, d * .5, d, d + .5))), None)
+            if deep is None: continue
+            gate = s + (t - s) * (.22 if i % 2 else .78); self.lines.append((*bed(s + .06, deep / 2), *bed(t - .06, deep / 2), SLAB, deep - .1)); high = .95 + .25 * dice(*bed(s, 0), 3)
+            for p, q in ((s, gate - .55), (gate + .55, t)):
+                if q - p > .5: self.lines.append((*bed(p, deep), *bed(q, deep), CONCRETE, .42)); self.lines.append((*bed(p, deep - .42), *bed(q, deep - .42), HEDGE, high)); self.count["terrace hedge"] += q - p
+            if i < k - 1: self.lines.append((*bed(t, .15), *bed(t, deep - .75), CEDAR, 1.55))
+            got += 1
+        return got
+
+    def plantings(self):
+        """Beds with a clipped hedge that somebody described by hand, see plantings in paving.json."""
+        for r in json.loads((ROOT / "cities" / CITY / "paving.json").read_text()).get("plantings", []):
+            g = Polygon(r["outline"]) if "outline" in r else Point(r["at"]).buffer(r["radius"], 4); c = shapely.geometry.polygon.orient(g).exterior.coords
+            for a, b in zip(c, c[1:]): self.lines.append((*a, *b, HEDGE, r["high"])); self.count["hedge around a bed"] += math.dist(a, b)
+            if not r.get("flowers"): continue
+            inner = g.buffer(-.75); x0, y0, x1, y1 = inner.bounds
+            for x in np.arange(x0, x1, .95):
+                for y in np.arange(y0, y1, .95):
+                    p = Point(x + .5 * dice(x, y, 1), y + .5 * dice(x, y, 2))
+                    if inner.contains(p): self.things.append((p.x, p.y, BLOOM, .7 + .35 * dice(x, y, 3), dice(x, y, 9))); self.count["thing%d" % BLOOM] += 1
+
     # --- one lot ------------------------------------------------------------------------------------------------------
     def lot(self, g):
         if not 110 < g.area < 5200: return
@@ -194,6 +244,7 @@ class Gardens:
         for k in range(len(self.homes)): self.house(k)
         self.walk_tree = STRtree([w for w, _ in self.walks]); lots = {shapely.to_wkb(shapely.set_precision(r["g"], .1)): r["g"] for r in city_layer("parcels")}
         for g in lots.values(): self.lot(g)
+        self.waterside(); self.plantings()
         self.known = [q["geometry"] for q in layer("infrastructure") if q["class"] in ("power_pole", "utility_pole") and q["geometry"].geom_type == "Point"]; self.known_tree = STRtree(self.known)
         for n, r in enumerate(self.G["alleys"]):
             if r["sub"] == "alley": self.lane(r, n)

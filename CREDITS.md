@@ -42,6 +42,10 @@ These works stand visibly in public and are shown as part of the city. They belo
 - **Waiting for Low Tide**, Don Vaughan, 1996
 - **Street Light**, Bernie Miller and Alan Tregebov, 1997
 - **Time Top**, Jerry Pethick, 2006
+- **Figure of Diana** on the Vogue Theatre, Bud Graves, 1941, remade in the 1960s. The switch `PLAIN` in `vogue-theatre.js` takes it away
+- **Brush with Illumination** off David Lam Park, Buster Simpson, 1998
+- **A False Creek** on the piers of Cambie Bridge, Rhonda Weppler and Trevor Mahovsky, 2012
+- **Red Horizontal**, benches at David Lam Park, Gisele Amantea, 2005 (without its photos)
 
 ## Music
 

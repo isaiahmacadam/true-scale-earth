@@ -14,9 +14,12 @@ export const plan = (cx, cy, turn = Math.PI / 4) => {      // a plan of its own:
 // m: middle, w: half its clear width, sill, spring: where the arch begins, h: how high the arch rises from there
 export const ogive = (m, w, sill, spring, h, n = 6) => ({ m, w, sill, spring, h, n, R: (w * w + h * h) / (2 * w) });
 export const flat = (m, w, sill, top) => ({ m, w, sill, spring: top, h: 0, n: 1, R: w, flat: true });      // the same with a level head
+// the same with a low arch, a part of one circle that rises by `rise` over the springing: the usual head of windows in brick walls
+export const segment = (m, w, sill, spring, rise, n = 6) => ({ m, w, sill, spring, h: rise, n, R: (w * w + rise * rise) / (2 * rise), low: true });
 // the arch alone at `t` outside the clear width, from left over the point to the right
 export function arc(o, t = 0, n = o.n) {
   if (o.flat) return [[o.m - o.w - t, o.spring + t], [o.m + o.w + t, o.spring + t]];
+  if (o.low) { const r = o.R + t, e = Math.asin((o.w + t) / r); return Array.from({ length: 2 * n + 1 }, (_, i) => { const a = (i / n - 1) * e; return [o.m + r * Math.sin(a), o.spring + o.h - o.R + r * Math.cos(a)]; }); }
   const c = o.R - o.w, r = o.R + t, end = Math.acos(c / r), p = []; for (let i = 0; i <= n; i++) p.push([o.m + c - r * Math.cos(end * i / n), o.spring + r * Math.sin(end * i / n)]);
   return [...p, ...p.slice(0, -1).reverse().map(([x, y]) => [2 * o.m - x, y])];
 }

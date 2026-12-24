@@ -17,7 +17,7 @@ test('a worn stick does nothing, and the rest of the way starts at nothing and g
 test('the further the left stick, the faster: on foot, on wheels, and the triggers do it too', () => {
   const { g, wish, press } = rig(), foot = (y) => { g.axes[1] = -y; return wish(true).pace; }; assert.ok(foot(.3) < 4); assert.equal(foot(.52), 6); assert.equal(foot(1), 18); let was = 0; for (let f = 0; f <= 1; f += .02) { assert.ok(strut(f) >= was); was = strut(f); }
   g.axes[1] = -.55; let i = wish(); assert.ok(i.want > .4 && i.want < .65, `${i.want}`); assert.equal(i.go, 1); g.axes = [1, -.1, 0, 0]; i = wish(); assert.equal(i.go, 0, 'to the side only steers'); assert.ok(i.turn > .9);
-  press(B.RT, .6); i = wish(); assert.ok(i.go > .5 && i.go < .7 && i.want === null); press(B.RT, 0); press(B.LT); assert.equal(wish().go, -1); press(B.LT, 0); g.axes[0] = 0; press(B.RB); i = wish(); assert.ok(i.fast && i.go === 1);
+  g.axes[1] = 0; for (const [v, low, high] of [[.3, .2, .35], [.6, .55, .7], [1, 1, 1]]) { press(B.RT, v); i = wish(); assert.ok(i.go === 1 && i.want >= low && i.want <= high, `${v}: ${i.want}`); } press(B.RT, 0); press(B.LT); assert.equal(wish().go, -1); press(B.LT, 0); g.axes[0] = 0; press(B.RB); i = wish(); assert.ok(i.fast && i.go === 1);
 });
 test('in the plane the stick is gentle near the middle, up raises the nose, and the triggers take the throttle over', () => {
   const { g, wish, press } = rig(); g.axes = [.5, -1, 0, 0]; let i = wish(false, { up: true }); assert.ok(i.turn > .05 && i.turn < .25, `${i.turn}`); assert.ok(i.pitch > .7 && i.rim && i.lever === .4); g.axes = [1, 0, 0, 0]; assert.ok(wish(false, { up: true }).turn > .95); press(B.RT); i = wish(false, { up: true }); assert.equal(i.lever, null); assert.equal(i.go, 1);

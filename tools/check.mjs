@@ -73,7 +73,7 @@ for (const city of cities) {
     if (s.url && !/^https:\/\//.test(s.url)) missing.push(`source ${i + 1} needs an https link`);
   });
   if (conf.open_data && !sources.some((s) => s.url?.startsWith(conf.open_data.portal))) missing.push(`${conf.open_data.portal} is used but not listed`);
-  const own = existsSync(`${dir}/models`) ? readdirSync(`${dir}/models`) : [];
+  const own = existsSync(`${dir}/models`) ? readdirSync(`${dir}/models`, { recursive: true }).filter((m) => m.endsWith('.js')) : [];      // also the parts of large models in models/parts/
   for (const m of own) if (!/\b(source|scan|lidar|openstreetmap|own design)\b/i.test(readFileSync(`${dir}/models/${m}`, 'utf8').slice(0, 900))) missing.push(`models/${m} doesn't say where its facts come from`);
   report(!missing.length, missing.length ? `${city} sources: ${missing.join('; ')}` : `${city}: ${sources.length} sources and ${own.length} models say where they come from`);
 

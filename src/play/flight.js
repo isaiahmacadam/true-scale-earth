@@ -6,6 +6,7 @@
 // other way, contact.js takes over until it is in good order again. Nothing breaks and nobody is hurt.
 //   pitch 1 nose up, -1 nose down or stay down   turn  bank to that side           sharp a steeper bank
 //   go    1 faster, take off    -1 slower, brake on the water, settle             fast  much faster
+//   hop   Space: as long as it is held, the nose goes on to almost straight up or down
 import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js';
 const G = 9.81, AIR = 1.2, DEG = Math.PI / 180, STEP = 1 / 120;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -14,7 +15,7 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2
 export const stall = (s) => Math.sqrt(2 * s.mass * G / (AIR * s.wing * s.lift));
 const drag = (s, v, n) => { const q = .5 * AIR * v * v * s.wing, cl = n * s.mass * G / Math.max(q, 1); return q * (s.cd0 + s.cdi * Math.min(cl, s.lift) ** 2); };
 
-export function launch(r) { r.fl = { up: false, vz: 0, bank: 0, bankV: 0, power: 0, hold: null, hits: 0, calm: 9, look: 0, tilt: 0, warn: 0, wet: 1, ask: 0, stick: 0, brake: 0, rise: -1e9, home: 0, gas: .5, stall: 0, fell: 0, shake: 0, side: -1, drop: 0, gust: 0, body: null, sit: new Springs(6, .8), ground: false, face: null, least: -1e9, sprays: [] }; r.steer = r.slide = r.spin = r.sharp = 0; r.air = false; r.vz = 0; r.kx = r.ky = 0; return r.fl; }
+export function launch(r) { r.fl = { up: false, vz: 0, bank: 0, bankV: 0, power: 0, hold: null, hits: 0, calm: 9, look: 0, tilt: 0, warn: 0, wet: 1, ask: 0, stick: 0, bold: 0, steep: 0, loop: 0, gain: 0, brake: 0, rise: -1e9, home: 0, gas: .5, stall: 0, fell: 0, shake: 0, side: -1, drop: 0, gust: 0, body: null, sit: new Springs(6, .8), ground: false, face: null, least: -1e9, sprays: [] }; r.steer = r.slide = r.spin = r.sharp = 0; r.air = false; r.vz = 0; r.kx = r.ky = 0; return r.fl; }
 
 // Afloat at a point, at rest
 export function float(r, x, y, a) { r.x = x; r.y = y; r.a = a; r.v = 0; r.z = r.sky.water(x, y) ?? r.sky.sea; r.pitch = r.lean = 0; r.left = 0; return launch(r); }
@@ -51,9 +52,9 @@ function ahead(r, inp) {
 }
 // seconds until the path the plane is on meets something solid, or 0 when the way is free
 function soon(r, inp, span = 3) {
-  const { sky, fl: f } = r, v = Math.max(r.v, 25), dt = 5 / v, w = -G * Math.tan(f.bank) / v; let x = r.x, y = r.y, a = r.a;
+  const { sky, fl: f } = r, v = Math.max(r.v, 25), dt = 5 / v, w = -G * Math.tan(f.bank) / v, on = f.steep ? 5 * Math.sqrt(Math.max(0, 1 - (f.vz / v) ** 2)) : 5; let x = r.x, y = r.y, a = r.a;
   for (let t = dt; t <= span; t += dt) {
-    a += w * dt; x += Math.cos(a) * 5; y += Math.sin(a) * 5; const z = r.z + f.vz * t, c = Math.cos(a), s = Math.sin(a), wet = sky.water(x, y); if (wet !== null && z < wet + 2) { if (sky.top(x, y) < wet + .5) return f.vz < -9 ? t : 0; }
+    a += w * dt; x += Math.cos(a) * on; y += Math.sin(a) * on; const z = r.z + f.vz * t, c = Math.cos(a), s = Math.sin(a), wet = sky.water(x, y); if (wet !== null && z < wet + 2) { if (sky.top(x, y) < wet + .5) return f.vz < -9 ? t : 0; }
     for (const o of [0, -4, 4, -9, 9]) { const px = x - s * o, py = y + c * o, d = sky.deck(px, py), q = sky.water(px, py), top = sky.top(px, py); if ((d && z + 2 > d[0] && z < d[1]) || ((q === null || top > q + .5) && z < top + .5)) return t; }
   } return 0;
 }
@@ -70,18 +71,21 @@ const BACK = 42 * DEG;
 // ---- in the air -----------------------------------------------------------------------------------------------------
 function wing(r, f, dt, inp) {
   const S = r.spec, vs = stall(S), land = f.wet === null && r.sky.inCity(r.x, r.y) && !r.sky.hard(r.x, r.y) ? r.z - KEEL - r.t.ground(r.x, r.y) : 1e9, over = f.wet === null ? land : r.z - f.wet, go = clamp(inp.go, -1, 1), back = !!f.home; f.stick += (clamp(inp.pitch || 0, -1, 1) - f.stick) * Math.min(1, dt * 9);
-  const landing = f.wet !== null && !(f.stick < -.05) && Math.abs(f.bank) < .5 && low(f, over, go);
-  // W and S move the throttle along with the speed, and it stays where it is left. Held on at the slowest speed, S closes it.
+  const landing = f.steep < .2 && f.wet !== null && !(f.stick < -.05) && Math.abs(f.bank) < .5 && low(f, over, go);
+  // W and S move the throttle along with the speed, and it stays where it is left. Held on at the slowest speed, S closes it. A
+  // trigger that is pressed only a little does the same more slowly: go is how much of it is asked for.
   if (go > 0) f.gas = Math.max(f.gas, throttle(S, r.v)); else if (go < 0) f.gas = r.v > S.slow * 1.08 ? Math.min(f.gas, throttle(S, r.v)) : Math.max(0, f.gas + go * .13 * dt);
-  const want = Math.max(inp.fast && !back ? S.boost : go > 0 ? S.fast : go < 0 ? Math.min(level(S, f.gas), S.slow) : level(S, f.gas), landing ? S.slow : 0);
+  const even = level(S, f.gas), want = Math.max(inp.fast && !back ? S.boost : mix(even, go > 0 ? S.fast : Math.min(even, S.slow), Math.abs(go)), landing ? S.slow : 0);
   // Below its slowest speed the wing carries less and less, and once it has let go it needs some speed to catch the air again. You
   // feel it coming (f.shake, 0 to 1): it answers late, the nose grows heavy and one wing slowly drops. It never shakes.
   const slowly = landing ? 0 : 1, load = 1 / Math.max(.25, Math.cos(f.bank)); if (r.v < vs * Math.sqrt(Math.min(load, 2.6)) * .99 && slowly) { if (!f.stall) { f.fell = 1; f.side = f.bank > .02 ? 1 : -1; } f.stall = 1; f.hold = null; } else if (r.v > vs * 1.16 || !slowly) f.stall = 0; f.fell = Math.max(0, f.fell - dt * .4); f.shake += (slowly * Math.max(f.stall, 1 - smooth(vs * 1.02, vs * 1.13, r.v)) - f.shake) * Math.min(1, dt * 7); f.drop += (f.stall * f.side - f.drop) * Math.min(1, dt * 1.6); if (f.shake > .3) r.note = 'slow';
   // The nose: it moves as long as the key is held, up to a limit, and comes back to level by itself. The limit is the climb the
   // engine can keep up, and more as long as there is speed to spend, so a long climb settles at a gentle one.
-  const keen = mix(.6, 1, smooth(S.slow, S.cruise, r.v)) + .4 * smooth(S.cruise, 92, r.v), turnRate = Math.min(S.nimble * DEG * keen, 32 / Math.max(r.v, 30)), high = S.nose * DEG * (1 - .4 * smooth(S.fast, S.boost, r.v)) * (1 - smooth(S.ceiling - 260, S.ceiling, r.z)) * steepest(S, r.v, f.gas, go > 0, inp.fast && !back), p = Math.abs(f.stick) < .05 ? 0 : f.stick;
-  if (p < 0) f.least = -1e9; if (p) { f.ask += p * turnRate * (p * f.ask < 0 ? 2.2 : 1) * (p > 0 ? 1 - .5 * f.shake : 1) * dt; f.hold = null; } else f.ask *= 1 - Math.min(1, dt * 1.9); f.ask = clamp(f.ask, -S.dive * DEG, high);
-  if (r.z > f.least) f.least = -1e9; let vz = r.v * Math.sin(f.ask); if (!p && Math.abs(f.ask) < 1.4 * DEG) { f.hold ??= Math.max(r.z + f.vz * .55, go < 0 ? -1e9 : f.least); vz = clamp((f.hold - r.z) * .6, -2.5, 4); }
+  const keen = mix(.6, 1, smooth(S.slow, S.cruise, r.v)) + .4 * smooth(S.cruise, 92, r.v), turnRate = Math.min(S.nimble * DEG * keen, 32 / Math.max(r.v, 30)), high = S.nose * DEG * (1 - .4 * smooth(S.fast, S.boost, r.v)) * (1 - smooth(S.ceiling - 260, S.ceiling, r.z)) * steepest(S, r.v, f.gas, Math.max(0, go), inp.fast && !back), p = Math.abs(f.stick) < .02 ? 0 : f.stick;
+  // Space: the nose goes on, almost straight up or down, and sooner. Nothing pays for it but the speed there is
+  const bold = f.bold = clamp(f.bold + (inp.hop && !back ? dt * 4 : -dt * 1.6), 0, 1), up = mix(high, S.loop * DEG * (1 - smooth(S.ceiling - 260, S.ceiling, r.z)), bold), down = -mix(S.dive, S.loop, bold) * DEG, share = Math.min(1, Math.abs(p) * 1.15), rate = mix(turnRate, Math.min(S.swift * DEG, 44 / Math.max(r.v, 30)), bold);
+  if (p < 0) f.least = -1e9; const reach = p > 0 ? up * share : down * share; if (p && (p > 0 ? f.ask < reach : f.ask > reach)) { f.ask += p * rate * (p * f.ask < 0 ? mix(2.2, 1.2, bold) : 1) * (p > 0 ? 1 - .5 * f.shake : 1) * dt; f.ask = p > 0 ? Math.min(f.ask, reach) : Math.max(f.ask, reach); } else f.ask *= 1 - Math.min(1, dt * 1.9); if (p) f.hold = null; f.ask = clamp(f.ask, down, up);
+  if (r.z > f.least) f.least = -1e9; let vz = r.v * Math.sin(f.ask); if (!p && !f.steep && Math.abs(f.ask) < 1.4 * DEG) { f.hold ??= Math.max(r.z + f.vz * .55, go < 0 ? -1e9 : f.least); vz = clamp((f.hold - r.z) * .6, -2.5, 4); }
   // low over open water with the throttle back it settles softly by itself. The nose, held up or down, always has the last word
   if (landing && !p && r.v < S.skim && f.vz < 3) { const soft = -(.55 + Math.max(0, over) * .21); if (f.room > stopping(r.v) + over * 6 || over < 1.2) { vz = Math.max(Math.min(vz, soft * .8), soft); f.hold = null; } else r.note = 'short'; }
   // on its side the wing can't hold the height: that takes the nose up, and more throttle
@@ -91,29 +95,37 @@ function wing(r, f, dt, inp) {
   // the ailerons roll the plane softly towards that bank; the nose follows from the lift alone
   const acc = (hard ? 17 : 11) * keen * keen * (bank - f.bank) * (1 - .6 * f.shake) - (hard ? 7.4 : 6.2) * keen * f.bankV + f.drop * .5; f.bankV += acc * dt; f.bank += f.bankV * dt; r.lean = f.bank;
   const cb = Math.cos(f.bank), q = .5 * AIR * r.v * r.v * S.wing, most = q * S.lift / (S.mass * G), n = clamp((1 + clamp((vz - f.vz) * 2.6, -9, 21) / G) / cb, 0, Math.min(3.6, most * (1 - .38 * Math.abs(f.drop))));
-  f.vz += (n * cb - 1) * G * dt; const climb = f.vz / Math.max(r.v, 10);
+  // Steep is flown along its own path: the wing bends it, as hard as the speed lets it, and once that is spent the nose falls through.
+  // Only Space leads into it, and it lasts until the path is moderate again, so that letting go never jerks.
+  f.steep = bold && p ? Math.min(1, f.steep + dt * 4) : Math.abs(f.vz) > .44 * r.v ? f.steep : Math.max(0, f.steep - dt * 1.2); let g = (n * cb - 1) * G, pull = n;
+  if (f.steep) {
+    const v = Math.max(r.v, 12), path = Math.asin(clamp(f.vz / Math.max(r.v, 8), -1, 1)), lies = Math.cos(path), can = Math.min(mix(3.6, 5, bold), most * (1 - .38 * Math.abs(f.drop))) * cb; f.loop += (Math.max(-.95, clamp((f.ask - path) * 4, -(1.5 + lies) * G / v, (can - lies) * G / v) - f.shake * smooth(-.5, .2, path)) - f.loop) * Math.min(1, dt * 6);
+    g = mix(g, r.v * lies * f.loop + f.gain * f.vz / Math.max(r.v, 8), f.steep); pull = mix(n, clamp((f.loop * v / G + lies) / Math.max(cb, .3), 0, 5), f.steep);
+  } else f.loop = 0;
+  f.vz += g * dt; const climb = f.vz / Math.max(r.v, 10);
   // The engine gives what the throttle asks for, and no more: climbs and steep turns cost speed, a dive gains it.
-  const hot = inp.fast && !back, D = drag(S, r.v, 1 + (n - 1) * .7), have = hot ? Math.min(S.boostThrust, S.boostPower / Math.max(r.v, 8)) : power(S, r.v, f.gas, go > 0) * (go > 0 || p > 0 ? 1 : mix(1.9, 1, smooth(.03, .1, climb))), ask = S.mass * (want - r.v) * .55 + drag(S, r.v, 1), T = clamp(ask, -((climb < -.06 && go >= 0 && !back ? .02 : .12) + .16 * (f.brake += (Math.max(0, -go) - f.brake) * Math.min(1, dt * 5))) * S.mass * G, have);
-  r.v += ((T - D) / S.mass - G * climb) * dt; r.v = Math.max(r.v, 8); f.power += (clamp(T / S.thrust * 1.6, .12, hot ? 1.25 : 1) - f.power) * Math.min(1, dt * 3); r.drive = Math.min(1, f.power);
+  const hot = inp.fast && !back, D = drag(S, r.v, 1 + (pull - 1) * .7), have = hot ? Math.min(S.boostThrust, S.boostPower / Math.max(r.v, 8)) : power(S, r.v, f.gas, Math.max(0, go)) * (go > 0 || p > 0 ? 1 : mix(1.9, 1, smooth(.03, .1, climb))), ask = S.mass * (want - r.v) * .55 + drag(S, r.v, 1), T = clamp(ask, -((climb < -.06 && go >= 0 && !back ? .02 : go < 0 ? .12 * -go : .12) + .16 * (f.brake += (Math.max(0, -go) - f.brake) * Math.min(1, dt * 5))) * S.mass * G, have);
+  f.gain = (T - D) / S.mass - G * climb; r.v = Math.max(r.v + f.gain * dt, 8); f.power += (clamp(T / S.thrust * 1.6, .12, hot ? 1.25 : 1) - f.power) * Math.min(1, dt * 3); r.drive = Math.min(1, f.power);
   // Now and then a gust rocks it and lets it drift a little, more so higher up and in bad weather. Hands off it settles by itself.
   f.gust = 0; let drift = 0; if (r.wind && !back) { const w = r.wind.at(r.x, r.y, r.z, f.air ||= {}), k = Math.min(1.5, w.v / 6) * smooth(15, 320, over < 1e8 ? over : r.z); f.gust = w.gust * Math.min(1, k); f.bankV += w.side * .75 * k * dt; f.vz += w.up * 1.1 * k * dt; drift = w.side * 1.7 * k * Math.cos(f.bank); }
   r.a = wrap(r.a + swerve(r.v, f.bank, vs) * dt); r.x += Math.sin(r.a) * drift * dt; r.y -= Math.cos(r.a) * drift * dt;
   const flat = Math.sqrt(Math.max(0, r.v * r.v - f.vz * f.vz)); r.x += Math.cos(r.a) * flat * dt; r.y += Math.sin(r.a) * flat * dt; r.z += f.vz * dt; r.dist += r.v * dt; r.bump *= 1 - Math.min(1, dt * 4);
-  const cl = n * S.mass * G / Math.max(q, 1), nose = clamp(Math.asin(clamp(climb, -.9, .9)) + Math.min(cl - .75, 2.4) * .062 + f.stick * .07 - .07 * f.shake, -.65, .65); r.pitch += (nose - r.pitch) * Math.min(1, dt * 6);
+  const cl = pull * S.mass * G / Math.max(q, 1), nose = clamp(Math.asin(clamp(climb, -.97, .97)) + Math.min(cl - .75, 2.4) * .062 + f.stick * .07 - .07 * f.shake, -mix(.65, 1.36, f.steep), mix(.65, 1.36, f.steep)); r.pitch += (nose - r.pitch) * Math.min(1, dt * 6);
   touch(r, f);
 }
 // The throttle, 0 to 1: half of it is the cruise, and at IDLE and above the plane can stay level.
 export const IDLE = .2;
 export const level = (S, g) => g > .5 ? mix(S.cruise, S.fast, g * 2 - 1) : g > IDLE ? mix(S.slow * 1.05, S.cruise, (g - IDLE) / (.5 - IDLE)) : S.slow * g / IDLE;
 export const throttle = (S, v) => clamp(v > S.cruise ? .5 + (v - S.cruise) / (S.fast - S.cruise) / 2 : IDLE + (v - S.slow * 1.05) / (S.cruise - S.slow * 1.05) * (.5 - IDLE), IDLE, 1);
-// the most the propeller pulls at this speed: with W held all of it, otherwise what the throttle is set to
-const power = (S, v, g, more) => { const all = Math.min(S.thrust, S.power / Math.max(v, 8)), w = level(S, g); return more ? all : Math.min(all, mix(drag(S, Math.max(w, S.slow), 1) * Math.min(1, g / IDLE) * w / Math.max(v, 20), all, clamp(g * 2 - 1, 0, 1))); };
+// the most the propeller pulls at this speed: with W held all of it (more is 1), otherwise what the throttle is set to
+const power = (S, v, g, more) => { const all = Math.min(S.thrust, S.power / Math.max(v, 8)), w = level(S, g); return mix(Math.min(all, mix(drag(S, Math.max(w, S.slow), 1) * Math.min(1, g / IDLE) * w / Math.max(v, 20), all, clamp(g * 2 - 1, 0, 1))), all, more); };
 // slow and low over the water with the throttle back: it is landing, and is let down softly
 const low = (f, over, go) => over < 30 && (go < 0 || (f.gas < .215 && go <= 0));
-// The bank asked for, in degrees. With keys Q or E is steeper, and both keys of a side steepest; a thumb gets there at the rim.
-const tilt = (S, i) => i.turn * (i.hard ? S.hard : i.sharp ? S.steep : i.rim ? mix(S.bank, S.hard, smooth(.62, 1, Math.abs(i.turn))) : S.bank);
+// The bank asked for, in degrees. With keys Q or E is steeper, and both keys of a side steepest; a thumb or a
+// stick stays gentle for the first half of its way and gets there at the rim, evenly.
+const tilt = (S, i) => i.turn * (i.hard ? S.hard : i.sharp ? S.steep : i.rim ? mix(S.bank, S.hard, clamp(Math.abs(i.turn) * 2 - 1, 0, 1)) : S.bank);
 // how far the nose goes up at this speed, as a share of the most
-function steepest(S, v, g, more, hot) { const w = level(S, g), base = hot || more ? S.cruise * .99 : Math.min(w * .68, S.cruise * .99), even = Math.asin(clamp(((hot ? Math.min(S.boostThrust, S.boostPower / v) : power(S, v, g, more)) - drag(S, v, 1)) / (S.mass * G), 0, 1)); return clamp((even * (1 - .5 * smooth(-base, 12 - base, -v)) + Math.max(0, v - base) * (more || hot ? .04 : .03)) / DEG / S.nose, .08, 1); }
+function steepest(S, v, g, more, hot) { const w = level(S, g), base = hot ? S.cruise * .99 : mix(Math.min(w * .68, S.cruise * .99), S.cruise * .99, more), even = Math.asin(clamp(((hot ? Math.min(S.boostThrust, S.boostPower / v) : power(S, v, g, more)) - drag(S, v, 1)) / (S.mass * G), 0, 1)); return clamp((even * (1 - .5 * smooth(-base, 12 - base, -v)) + Math.max(0, v - base) * (hot ? .04 : .03 + .01 * more)) / DEG / S.nose, .08, 1); }
 const stopping = (v) => v * v / 9 + 40;                 // m: floats, and the propeller pulling back
 // The first touch: a gentle one on level floats is a landing, on water or on the ground. Everything else goes by contact.
 function touch(r, f) {
@@ -123,7 +135,7 @@ function touch(r, f) {
   else loosen(r, f);
 }
 function thrown(r, f, dt, inp) {
-  const S = r.spec, more = inp.go > 0; f.body.want = more ? S.fast : level(S, f.gas); f.body.pull = (v) => power(S, v, f.gas, more);
+  const S = r.spec; f.body.want = mix(level(S, f.gas), S.fast, clamp(inp.go, 0, 1)); f.body.pull = (v) => power(S, v, f.gas, Math.max(0, inp.go));
   const now = body(r, f, dt, inp, f.vs); if (!now) return; f.cars = null; if (now === 'lost') { f.body = null; return rescue(r); } const ahead = Math.cos(r.a) * f.body.V[0] + Math.sin(r.a) * f.body.V[1]; f.body = null; f.look = 0; f.hold = null; f.stick = 0;
   if (now === 'air') { f.up = true; f.ground = false; f.ask = clamp(Math.asin(clamp(f.vz / Math.max(r.v, 1), -1, 1)), -.5, .35); } else { f.up = false; f.lifted = true; f.ground = now === 'ground'; r.v = ahead; f.vz = 0; }
 }

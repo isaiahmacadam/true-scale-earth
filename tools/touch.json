@@ -4,7 +4,7 @@
     "ride": [".menu", ".mini button", ".touch .kind", ".noise", ".touch [data-a=jump]", ".touch .boost"],
     "walk at night": [".menu", ".mini button", ".touch .kind", ".noise", ".touch [data-a=jump]"],
     "at the dock": [".menu", ".mini button", ".touch .kind", ".noise", ".touch [data-a=jump]", ".aboard"],
-    "plane": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost"],
+    "plane": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost", ".touch [data-a=jump]"],
     "helicopter": [".menu", ".mini button", ".touch .kind", ".noise", ".lever", ".touch .boost", ".touch [data-a=jump]"],
     "gull": [".menu", ".mini button", ".touch .kind", ".noise", ".touch .boost", ".touch [data-a=jump]"],
     "gull on the ground": [".menu", ".mini button", ".touch .kind", ".touch .boost", ".touch [data-a=jump]"],

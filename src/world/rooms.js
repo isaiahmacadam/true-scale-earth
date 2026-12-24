@@ -99,7 +99,7 @@ export class Rooms {
   // on: what the room works with: { scene, camera, renderer, city, terrain, lamps, seats, sound, hint, crowd(), rider, man (its rooms are the list in rooms.json), files: how to load the room files }
   constructor(on) {
     Object.assign(this, on); this.wait = 0; this.inside = null;
-    this.list = this.man.rooms.map((spec) => ({ spec, state: 'away' }));
+    this.list = this.man.rooms.map((spec) => ({ spec, state: 'away' })); if (this.man.insides?.length) import('./inside.js').then(({ Insides }) => { this.whole = new Insides(on); }).catch((e) => console.error('inside', e));
   }
   // the front of a room among the shops that are there now
   find({ at: [x, y] }) { for (const t of this.city.tiles.values()) for (const s of t.shops || []) if (hypot(s.x - x, s.y - y) < 1) return [t, s]; return null; }
@@ -148,6 +148,7 @@ export class Rooms {
   out() { this.inside = null; this.sound.around.room = 0; this.seats.extra = []; }
 
   update(dt, w) {
+    this.whole?.update(dt, w);
     if ((this.wait -= dt) < 0) { this.wait = .25; for (const r of this.list) { const d = hypot(r.spec.at[0] - w.x, r.spec.at[1] - w.y); if (r.state === 'away' && d < NEAR && w.z < this.terrain.ground(...r.spec.at) + 60) this.build(r); else if (d > FAR && r.state !== 'away' && r.state !== 'broken') this.leave(r); if (r.state === 'here') { this.trim(r); this.host(r, w); } } }
     for (const r of this.list) {
       if (r.state !== 'here') continue; const { room } = r, c = this.camera.position, here = this.rider.walk && room.inside(w.x, w.y, w.z); if (here && this.inside !== r) { this.inside = r; this.sound.around.room = 1; this.seats.extra = room.seats; } else if (!here && this.inside === r) this.out(); r.life?.(dt, w, here, this.crowd()?.people);

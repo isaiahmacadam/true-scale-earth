@@ -14,11 +14,12 @@ export const HEAD = [.022, 1.612, 0];
 const { PI } = Math;
 
 // Puts a corner of the figure where the pose, the build and the place of this person say. Shared by the picture and its shadow.
-const T = table(), POSE = /* glsl */`
+const LIVE = 24;                                         // rows below the table for the people near you, whose feet life/footwork.js sets
+export const TABLE = table(); const T = TABLE, POSE = /* glsl */`
 attribute vec4 aBone, aPart, iPos, iMove, iBody, iTone, iTone2, iLook; attribute vec3 aSkin, aFem;
 uniform highp sampler2D uBones;
 vec3 fP, fN, fB; float fArm;
-void bone_(float b, float row, float w, inout vec4 a, inout vec4 c, inout vec4 d){ float v = (row + .5) / ${T.h}., u = (b * 3. + .5) / ${T.w}., e = 1. / ${T.w}.; a += w * textureLod(uBones, vec2(u, v), 0.); c += w * textureLod(uBones, vec2(u + e, v), 0.); d += w * textureLod(uBones, vec2(u + 2. * e, v), 0.); }
+void bone_(float b, float row, float w, inout vec4 a, inout vec4 c, inout vec4 d){ float v = (row + .5) / ${T.h + LIVE}., u = (b * 3. + .5) / ${T.w}., e = 1. / ${T.w}.; a += w * textureLod(uBones, vec2(u, v), 0.); c += w * textureLod(uBones, vec2(u + e, v), 0.); d += w * textureLod(uBones, vec2(u + 2. * e, v), 0.); }
 bool wears(float bits, float part){ return part < .5 || (uint(bits + .5) & uint(part + .5)) != 0u; }
 void figure(){
   if (!wears(iTone2.z, aPart.x)) { fP = fB = vec3(0., -1e4, 0.); fN = vec3(0., 1., 0.); return; }
@@ -46,8 +47,10 @@ void figure(){
   p.z += arm * sign(aPart.z) * .15 * (iBody.y - 1.);
   p *= iBody.x; p.xz *= iMove.w; float co = cos(iPos.w), si = sin(iPos.w); fP = iPos.xyz + vec3(co * p.x + si * p.z, p.y, -si * p.x + co * p.z); fN = normalize(vec3(co * n.x + si * n.z, n.y, -si * n.x + co * n.z));
 }`;
-const uBones = { value: null };
-function tex() { const h = new Uint16Array(T.d.length); for (let i = 0; i < h.length; i++) h[i] = THREE.DataUtils.toHalfFloat(T.d[i]); const t = new THREE.DataTexture(h, T.w, T.h, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; }
+const uBones = { value: null }, half = THREE.DataUtils.toHalfFloat;
+function tex() { const h = new Uint16Array(T.d.length + LIVE * T.w * 4); for (let i = 0; i < T.d.length; i++) h[i] = half(T.d[i]); const t = new THREE.DataTexture(h, T.w, T.h + LIVE, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.onUpdate = () => { t.there = true; }; t.needsUpdate = true; return t; }
+// a pose of its own for somebody, in row n below the table
+function own(p, n) { const t = uBones.value, w = T.w * 4, o = (T.h + n) * w; for (let i = 0; i < w; i++) t.image.data[o + i] = half(p.live[i]); if (t.there) t.addUpdateRange(o, w); t.needsUpdate = true; p.draw[1][0] = T.h + n; p.draw[1][2] = 0; }
 
 function material() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
@@ -104,7 +107,8 @@ function material() {
       if (slot == 5 && vB.y > 1.9) { col *= .86 + .2 * abs(sin(atan(vB.z, vB.x) * 4.)); rough_ = .4; }
       if (vB.y < .80 && vB.y > .5 && slot == 3) col *= mix(.55, 1., smoothstep(.0, .06, side));                  // between the legs
       if (!gl_FrontFacing) col *= vB.y > 1.42 ? .12 : slot == 2 && !sleeve ? .35 : .85;                                          // the inside of a collar, a hem or a mouth lies in shade
-      diffuseColor.rgb = col; float ao = skyOpen(vW); occ = ambient(ao) * mix(.74, 1., smoothstep(-.9, .5, N.y)); occS = mix(.3, .9, ao); if (slot != 0) rough_ = mix(rough_, min(rough_, .42), uWet * .55);`,
+      diffuseColor.rgb = col; float ao = skyOpen(vW); occ = ambient(ao) * mix(.74, 1., smoothstep(-.9, .5, N.y)); occS = mix(.3, .9, ao); if (slot != 0) rough_ = mix(rough_, min(rough_, .42), uWet * .55);
+      if (id > 2.) { float up_ = mix(.62, 1., smoothstep(-.6, .9, N.y)); occ = max(occ, .9 * up_); emi += col * vec3(1., .88, .70) * .20 * up_; rough_ = max(rough_, .3); }          // indoors, where the ground's lamps don't reach: lamps and daylight of the building`,
     fNormal: 'if (near_ > 0.) normal = normalize(normal + (viewMatrix * vec4(fold, 0.)).xyz * .55 * near_);',
     after: (s) => { s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'figure(); vec3 objectNormal = fN;'); },
   });
@@ -135,7 +139,7 @@ export class Figures {
   }); }
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px) {
-    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0;
+    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++);
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n < this.most[0]) near.put(p); else if (p.d < small && mid.n < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;

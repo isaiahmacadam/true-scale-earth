@@ -1,11 +1,11 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The ground round BC Place: a lower plaza under the raised walkway, the retaining wall of the viaduct's ramp north of it, and
+// The ground round BC Place: a lower plaza under the raised walkway, and
 // walls, steps and an upper terrace on the west side. The map has only slopes there, because its height grid blends the street
 // and the plaza over several metres. Heights: 2016 federal laser scan. Lines of the walls: where the scan drops from one level
 // to the other. Estimated: that the walls stand upright, their parapets, and the steps. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 
-const paving = { c: '#a8a39a', r: .92, finish: FINISH.slabs }, path = { c: '#7d7a75', r: .95 }, conc = { c: '#a19888', r: .9, finish: FINISH.concrete }, pale = { c: '#b9b4a8', r: .85, finish: FINISH.concrete }, rail = { c: '#2f7f76', r: .4, m: .4 };
+const paving = { c: '#a8a39a', r: .92, finish: FINISH.slabs }, conc = { c: '#a19888', r: .9, finish: FINISH.concrete }, pale = { c: '#b9b4a8', r: .85, finish: FINISH.concrete }, rail = { c: '#2f7f76', r: .4, m: .4 };
 const C = [654.07, -878.9], RAD = Math.PI / 180;
 const polar = (a, r, z = null) => [C[0] + Math.cos(a * RAD) * r, C[1] + Math.sin(a * RAD) * r, z];
 export const at = { x: 660, y: -800, radius: 110 };
@@ -14,8 +14,6 @@ export const lowered = (x, y) => { const a = Math.atan2(y - C[1], x - C[0]) / RA
 
 // The lower plaza under the walkway: [angle, inner edge, outer edge]. It runs on to the outer edge at the height of the street there.
 const RING = [[34, 114.5, 147], [40, 114.8, 147], [46, 115.8, 147], [51, 116.7, 149], [56, 117.6, 141], [61, 117.8, 137], [66, 117.8, 137.5], [71, 117, 143], [76, 115.2, 142], [81, 113, 141], [86, 110, 139], [91, 107.3, 134], [96, 104.5, 134], [101, 101.6, 134], [106, 99, 134], [112, 97, 128]];
-// The ramp up to the viaduct: foot of the wall, then the wall itself, from west to east
-const RAMP = [[[654, -702], [657, -690]], [[659.5, -706.5], [664.2, -698]], [[666.5, -712], [672, -705]], [[674, -719], [680, -712]], [[681, -725], [687, -718.5]], [[688, -732], [693.5, -725]], [[694, -739], [700, -731.5]], [[701, -743.6], [705, -735.5]], [[707.5, -746.8], [711.5, -738.6]], [[725, -746], [725, -740.6]], [[734, -746], [734, -740.6]], [[744, -745], [742, -738]], [[751, -741], [748, -734]]];
 // The west side: street, wall, back of the terrace
 const WEST = [[[522.6, -897.3], [527, -896.6], [539, -894.8]], [[523, -903], [528, -903], [538.3, -901.5]], [[523, -906], [528.2, -906], [539.2, -906]], [[522.6, -914], [528.2, -914], [541.4, -914]], [[522, -917], [528.2, -917], [542.4, -917]], [[521.6, -919.6], [528.4, -919.6], [534.6, -920]], [[521, -926], [529, -926], [536.6, -926]], [[520.6, -933], [530, -933], [539.6, -933]]], TERRACE = 9.8;
 // The street side of the west gate block: outer line, then the block
@@ -39,16 +37,13 @@ export function build(s) {
   s.run([row(27, 114.5, 147, null), ...fine(RING, 4).map(([a, r0, r1]) => row(a, r0, r1, flat(polar(a, r1)))), row(118, 97, 128, null)], paving, { step: 2 });
   for (const poly of [[[688, -732], [694, -739, 6.1], [701, -743.6, 6.3], polar(71, 143, 6.3), polar(76, 142)], [polar(71, 143, 6.3), [701, -743.6, 6.3], [707.5, -746.8], [709, -749.6], polar(66, 137.5)]]) s.ground(poly, paving);
 
-  // a wall between two levels: the lower ground, the strips above it, and a parapet with a rail
-  const across = (a, b) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
-  const ramp = fine(RAMP, 3), end = (i) => !i || i === ramp.length - 1, top = ramp.map(([a, b], i) => { const n = across(a, b), o = (d) => [b[0] + n[0] * d, b[1] + n[1] * d], z = h(o(5.4)); return !end(i) ? [0, .9, 3.9, 5.4].map((d) => [...o(d), d < 5 ? z : null]) : [0, .9, 3.9, 5.4].map((d) => [...o(d), null]); });
-  s.run(ramp.map(([a, b], i) => [[...a, flat(a)], [...b, end(i) ? null : flat(a) + .05]]), paving); s.run(top.slice(0, 25), [pale, path, paving]); s.run(top.slice(24), [pale, paving, paving]);
+  // a wall between two levels: the lower ground, the terrace above it, and a parapet with a rail
   const last = WEST.length - 1, wall = WEST.map(([a, b], i) => [b[0], b[1], i === last ? null : TERRACE]), foot = WEST.map(([a, b], i) => [a, [b[0], b[1], i === last ? null : h(a) + .05]]), back = WEST.map(([, , c], i) => [c[0], c[1], i === last ? null : TERRACE]);
   s.run(foot.slice(0, 3), paving); s.run(foot.slice(3), paving); s.run([0, 1, 2].map((i) => [wall[i], back[i]]), paving); s.run(wall.slice(3).map((w, i) => [w, back[i + 3]]), paving);
   const up = [[531.4, -914, TERRACE], [531.4, -906, TERRACE]]; s.steps(WEST[3][0], WEST[2][0], up[0], up[1], pale); s.run([[up[1], back[2]], [up[0], back[3]]], paving);
   s.run(fine(LANE, 4).map(([a, b], i) => [a, mid(a, b, .5), b].map((p, k) => [p[0], p[1], i ? h(a) + k * .05 : null])), paving);
   s.ledges(conc);
 
-  for (const line of [top.slice(1, -1).map((r) => r[0]), wall.slice(0, 3), wall.slice(3)]) { s.coping(line, .45, .35, pale); s.railing(line.map((p) => { const z = h(p); return [p[0], p[1], z + .4]; }), .75, rail); }
+  for (const line of [wall.slice(0, 3), wall.slice(3)]) { s.coping(line, .45, .35, pale); s.railing(line.map((p) => { const z = h(p); return [p[0], p[1], z + .4]; }), .75, rail); }
   for (const y of [-907.4, -910, -912.6]) { const a = [523.2, y], z = h(a); s.railing([[a[0], a[1], z + .1], [531.4, y, TERRACE]], 1, rail, 2); }
 }

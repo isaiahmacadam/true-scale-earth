@@ -39,8 +39,14 @@ export function title(on) { if (on === front) return; front = on; const { turned
 // The finger on e belongs to the game alone. Otherwise the browser sees a fast swipe as a throw, and swallows the next tap to stop it.
 export const own = (e, when = () => true) => { for (const n of ['touchstart', 'touchmove']) e.addEventListener(n, (t) => { if (when(t) && t.cancelable) t.preventDefault(); }, { passive: false }); };
 
+// A phone's browser that keeps its bars on the screen: it gives a page no full screen, and the game was not opened from the home screen
+const alone = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+export const barred = () => coarse.matches && self === top && !document.documentElement.requestFullscreen && !alone();
+// its bars lie across the top of a phone held on its side, and take at least this many points from it
+const BARS = 64; export const crossed = () => barred() && innerWidth > innerHeight && Math.min(screen.width, screen.height) - innerHeight > BARS;
+
 // Android turns the page itself once it fills the screen. This must follow a tap. Inside another page it is left alone.
 export function landscape() {
-  if (!coarse.matches || self !== top || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches) return; const e = document.documentElement;
+  if (!coarse.matches || self !== top || alone()) return; const e = document.documentElement;
   Promise.resolve(e.requestFullscreen?.({ navigationUI: 'hide' })).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
 }

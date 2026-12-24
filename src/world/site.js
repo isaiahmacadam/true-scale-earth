@@ -5,14 +5,14 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { U, patch, closer } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
-import { away, handOver, lighten, shadeNear } from './small.js';
+import { away, soon, speck, lighten, shadeNear } from './small.js';
 import { compact, pack, slim, weld } from './slim.js';
 import { split } from './split.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, brick: 21, rough: 22, painted: 23, crag: 28, hall: 30, courses: 24, cladding: 25 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
@@ -46,22 +46,37 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   else if (fin == 9) { vec2 s = q / 1.2, w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(vec2(.975) - w, vec2(1.), f); diffuseColor.rgb = c * mix(.9, 1.06, h21(floor(s))) * (1. - .35 * max(j.x, j.y) * near) * mix(.95, 1.04, vnoise(p * 40.)); }
   else if (fin == 24) {      // sawn granite in long courses: dark joints between the rows, faint ones between the stones of a row
     vec2 s = q / vec2(1.85, .74); s.x += mod(floor(s.y), 2.) * .5; vec2 w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.012, .05) - w * 1.5, vec2(1.) - w * .4, f) * (1. - smoothstep(.2, .8, w)); diffuseColor.rgb = c * mix(mix(.93, 1.05, h21(floor(s))), 1., smoothstep(.3, .9, w.y)) * (1. - max(j.x * .22, j.y * .5)) * mix(.95, 1.04, vnoise(p * 40.) * near + .5 * (1. - near)); }
+  else if (fin == 31) {      // concrete of crushed sandstone, washed out, in panels: sand and chips up close, thin joints, soft runs of rain; fine grain fades before it could shimmer
+    vec2 P = vec2(1.53, 1.55), s = q / P, i = floor(s), f = fract(s) * P, w = fwidth(q), e = min(f, P - f); float off = length(vW - cameraPosition), fine = 1. - smoothstep(2., 7., off), k = h21(i), wide = .007 + max(w.x, w.y) * .6, joint = (1. - smoothstep(wide * .6, wide * 1.4, min(e.x, e.y))) * min(1., .012 / wide + .12), h0 = vnoise(q * 130.);
+    diffuseColor.rgb = c * mix(.94, 1.05, k) * mix(vec3(.9, .87, .85), vec3(1.07, 1.06, 1.04), fbm(q * .55 + 3.)) * (1. + (vnoise(q * 95.) + h0 - 1.) * .18 * fine) * mix(1., mix(.74, 1.22, smoothstep(.35, .65, vnoise(q * 21.))), .5 * smoothstep(.7, .82, vnoise(q * 58. + k * 9.)) * (1. - smoothstep(6., 22., off))) * (1. - .16 * smoothstep(.3, .62, vnoise(vec2(q.x * 2.6, q.y * .16)) * vnoise(vec2(q.x * 9., q.y * .35)))) * (1. - .55 * joint);
+    rough_ = .93; gRel = (t * (h0 - vnoise(q * 130. + vec2(.4, 0.))) + vec3(0., 1., 0.) * (h0 - vnoise(q * 130. + vec2(0., .4)))) * .55 * fine; }
   else if (fin == 25) {      // metal panels 2.6 m long and 95 cm high, one above the other, with dark open joints
     vec2 s = q / vec2(2.6, .95), w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.012, .034) - w * 1.6, vec2(1.) - w * .4, f) * (1. - smoothstep(.25, .9, w)); diffuseColor.rgb = c * mix(mix(.95, 1.04, h21(floor(s))), 1., smoothstep(.3, .9, w.y)) * (1. - .5 * max(j.x, j.y)) * mix(.95, 1.03, vnoise(q * vec2(.9, .22))); }
+  else if (fin == 19) {      // painted steel in the open: paint of several years, dark runs of rain, rust that bleeds here and there
+    float big = fbm(vec2(vW.x + vW.z, q.y) * .23 + 4.), run = vnoise(vec2(q.x * 5.3, q.y * .4)) * vnoise(vec2(q.x * 1.3 + 7., q.y * .7)), rust = smoothstep(.76, .88, vnoise(vec2(vW.x * .8 - vW.z * .6, vW.y * .55 + vW.z * .2) + 11.)) * smoothstep(.34, .72, vnoise(vec2(q.x * 11., q.y * 1.6)));
+    diffuseColor.rgb = mix(c * mix(.80, 1.12, big) * (1. - .34 * smoothstep(.22, .55, run)), vec3(.150, .062, .026) * mix(.6, 1.3, vnoise(q * 21.)), rust * .7); rough_ = mix(.52, .95, max(rust, .5 * big)); }
+  else if (fin == 27) {      // old painted concrete in the rain: grey where the paint is thin, black runs of algae that start below ledges and fade out downwards
+    float broad = fbm(vec2(q.x * .32, q.y * .10) + 9.), run = vnoise(vec2(q.x * 3.1, q.y * .17)) * .6 + vnoise(vec2(q.x * 8.7, q.y * .35)) * .4, spot = vnoise(vec2(q.x * 1.1 + 5., q.y * .42)), wet = smoothstep(.50, .74, spot) * smoothstep(.36, .62, run);
+    diffuseColor.rgb = c * texture(uSurf, vec3(q / 4., 12.)).rgb / .68 * mix(.90, 1.06, broad); float g = dot(diffuseColor.rgb, vec3(.3, .55, .15)); diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(g) * vec3(1.02, 1., .95), .55 * smoothstep(.42, .62, broad)), vec3(.055, .050, .042), wet * .62); rough_ = .95; }
+  else if (fin == 18) {      // hammered metal panels, 3 m wide and a storey high, with soft ridges of mountains one behind the other. The glow is no light here: it says how far up a piece of four storeys this place is, and run where along the wall a joint stands
+    vec2 s = vec2(q.x / 3. - run / 3.14159265, vKit.z * 4.), w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.014, .012) - w * 1.6, vec2(1.) - w * .4, f) * (1. - smoothstep(.25, .9, w)); lit_ = 0.; float k = floor(s.y + .0001), y = s.y - k, soft = .035 + w.y, x = q.x + k * 37.3, shade = 0.;
+    for (int i = 0; i < 3; i++) { float o = float(i), a = x * (.17 + .07 * o) + o * 19.7, peak = 1. - abs(fract(a + .35 * vnoise(vec2(a, o))) * 2. - 1.), top_ = .74 - o * .20 + (peak - .5) * (.44 - .09 * o) + (vnoise(vec2(x * 1.3, o * 7.)) - .5) * .12 + (vnoise(vec2(x * 4.1, o * 5.)) - .5) * .045, in_ = smoothstep(top_ + soft, top_ - soft, y); shade = mix(shade, .20 + .08 * o - .30 * smoothstep(0., .45, top_ - y), in_); }
+    float dent = vnoise(q * 9.) * .6 + vnoise(q * 21.) * .4; diffuseColor.rgb = c * (1. - max(shade, -.04) * (1. - smoothstep(.5, 1.6, w.y))) * mix(.965, 1.03, h21(floor(s))) * (1. - .62 * max(j.x, j.y)) * mix(1., mix(.88, 1.1, dent), near);
+    gRel = (t * (vnoise((q + vec2(.05, 0.)) * 9.) - vnoise(q * 9.)) + vec3(0., vnoise((q + vec2(0., .05)) * 9.) - vnoise(q * 9.), 0.)) * -.2 * near; }
   else if (fin == 10) { vec2 s = q / vec2(.3, .3), w = fwidth(s), f = abs(fract(s) - .5) * 2., j = smoothstep(vec2(.93) - w, vec2(1.), f); diffuseColor.rgb = c * mix(.85, 1.1, h21(floor(s))) * (1. - .4 * max(j.x, j.y) * (1. - smoothstep(.2, .8, w.x))); }
-  else if (fin == 13 || fin == 14) {      // painted boards or shingles that lap over the row below: a fine shadow under every row, shingles also with staggered joints
-    vec2 s = q / (fin == 13 ? vec2(3.6, .16) : vec2(.24, .2)), w = fwidth(s); float r = floor(s.y), x = s.x + h11(r + .5) * 3., far = smoothstep(.2, .7, w.y), lap = smoothstep(.80, .95, fract(s.y)), j = smoothstep(fin == 13 ? .992 : .9, 1., abs(fract(x) - .5) * 2.) * (1. - smoothstep(.15, .5, w.x));
-    diffuseColor.rgb = c * mix((1. - .42 * max(lap, j * .8)) * mix(1., mix(.8, 1.14, h21(vec2(floor(x), r))), fin == 13 ? .25 : 1.), fin == 13 ? .94 : .9, far) * mix(.93, 1.05, vnoise(q * .8)); }
+  else if (fin == 13 || fin == 14 || fin == 29) {      // painted boards or shingles that lap over the row below: a fine shadow under every row, shingles also with staggered joints. 29: small wooden shingles in rows of 11.5 cm, as on old houses and churches
+    vec2 s = q / (fin == 13 ? vec2(3.6, .16) : fin == 29 ? vec2(.17, .115) : vec2(.24, .2)), w = fwidth(s); float r = floor(s.y), x = s.x + h11(r + .5) * 3., far = smoothstep(.2, .7, w.y), lap = smoothstep(.80, .95, fract(s.y)), j = smoothstep(fin == 13 ? .992 : .9, 1., abs(fract(x) - .5) * 2.) * (1. - smoothstep(.15, .5, w.x));
+    diffuseColor.rgb = c * mix((1. - .42 * max(lap, j * .8)) * mix(1., mix(.8, 1.14, h21(vec2(floor(x), r))), fin == 13 ? .25 : fin == 29 ? .6 : 1.), fin == 13 ? .94 : .9, far) * mix(.93, 1.05, vnoise(q * .8)); }
   else if (fin == 16) {      // pavers of 10 by 20 cm laid in a herringbone, with thin dark joints that fade out with distance
     vec2 u = q / .105, i = floor(u), f = u - i; float k = mod(i.x - i.y, 4.), lies = step(k, 1.5), w = max(fwidth(u.x), fwidth(u.y)), far = smoothstep(.12, .55, w); vec2 at = lies > .5 ? vec2(i.x - k, i.y) : vec2(i.x, i.y - (k < 2.5 ? 1. : 0.)), l = u - at, e = lies > .5 ? min(l, vec2(2., 1.) - l) : min(l, vec2(1., 2.) - l);
     float id = h21(at + .5), joint = (1. - smoothstep(.035, .075 + w, min(e.x, e.y))) * (1. - far); diffuseColor.rgb = c * mix(1., mix(.80, 1.16, id) * mix(.95, 1.05, vnoise(q * 60.)), 1. - far * .8) * mix(.92, 1.06, vnoise(p * .3)) * mix(1., .84, far) * mix(1., mix(.88, 1.1, h21(floor(q / .9))), .5 * smoothstep(.12, .55, w) * (1. - smoothstep(.25, 1., w * .12))) * (1. - .62 * joint); rough_ = mix(.92, .80, h21(at + 7.)); }
   else if (fin == 17) {      // smooth blocks of stone or glazed clay in even courses, 80 by 40 cm, with fine joints, and the faint runs of many years of rain
     vec2 s = q / vec2(.8, .4), w = fwidth(s); s.x += mod(floor(s.y), 2.) * .5; vec2 f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.022, .05) - w * 1.6, vec2(1.) - w * .4, f); float far = smoothstep(.12, .6, max(w.x, w.y));
     diffuseColor.rgb = c * mix(mix(.93, 1.05, h21(floor(s))) * (1. - .27 * max(j.x, j.y)), .97, far) * mix(.88, 1.05, fbm(vec2(q.x * .55, q.y * .11) + 2.)); }
-  else if (fin == 21 || fin == 23) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 23 is the same under paint
-    vec2 u = q / 2.; float r = floor(u.y * 28.), x = u.x * 9. + mod(r, 2.) * .5, far = smoothstep(.25, .9, fwidth(u.y * 28.)); vec2 e = vec2(fract(x), fract(u.y * 28.)); e = min(e, 1. - e); float joint = (1. - smoothstep(.05, .13, min(e.x * 3.1, e.y))) * (1. - far), k = h21(vec2(floor(x), r)), old = fin == 11 ? 1. : .22;
-    float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 11 ? .62 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
-    gRel = (texture(uSurfN, vec3(u, 9.)).xyz * 2. - 1.) * (1. - far) * (fin == 21 ? .8 : .5); gRel = t * gRel.x + vec3(0., gRel.y, 0.); }
+  else if (fin == 21 || fin == 23 || fin == 26) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 23 is the same under paint, 26 dark hard-burnt bricks between joints of pale mortar
+    vec2 u = q / 2.; float r = floor(u.y * 28.), x = u.x * 9. + mod(r, 2.) * .5, far = (fin == 26 ? smoothstep(.12, .5, fwidth(u.y * 28.)) : smoothstep(.25, .9, fwidth(u.y * 28.))); vec2 e = vec2(fract(x), fract(u.y * 28.)); e = min(e, 1. - e); float joint = (1. - smoothstep(.05, .13, min(e.x * 3.1, e.y))) * (1. - far), k = h21(vec2(floor(x), r)), old = fin == 26 ? .8 : .22;
+    float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 26 ? .55 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
+    gRel = (texture(uSurfN, vec3(u, 9.)).xyz * 2. - 1.) * (1. - far) * (fin == 23 ? .5 : .8); gRel = t * gRel.x + vec3(0., gRel.y, 0.); }
   else if (fin == 22) {      // rough-faced stone blocks, 60 by 36 cm
     vec2 u = q / 1.8; vec3 tx = texture(uSurf, vec3(u, 11.)).rgb / .27; float far = smoothstep(.2, .8, fwidth(u.y * 5.)); diffuseColor.rgb = c * mix(vec3(1.), tx, .8) * mix(.80, 1.10, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .95; vec2 n = (texture(uSurfN, vec3(u, 11.)).xy * 2. - 1.) * (1. - far) * 1.4; gRel = t * n.x + vec3(0., n.y, 0.); }
   else if (fin == 28) {      // bare rock by the sea: greys in blotches and bands, dark cracks from top to bottom, yellow lichen, moss where rain stays, brown weed where the tide reaches. Seen from east and from north, blended by the way a place faces, so that nothing stretches
@@ -290,12 +305,13 @@ export class Site {
   railing(line, h = 1.1, style, post = 2.4) { for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / post)), at = (t, dz) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t) + dz]; this.rails.push(a[0], a[1], b[0], b[1], Math.max(a[2], b[2]) + h, Math.min(a[2], b[2]) - .4); this.rod(at(0, h), at(1, h), .035, style, 6).rod(at(0, h * .5), at(1, h * .5), .015, style, 4, true).rod(at(0, h * .2), at(1, h * .2), .015, style, 4, true); for (let k = 0; k <= n; k++) this.rod(at(k / n, 0), at(k / n, h), .025, style, 4, true); } return this; }
 
   // many copies of one shape, in up to four stretches where there are thousands, so that those out of sight cost nothing: [{ x, y, z, a: heading, s: scale or [along, up, across], tone: colour of its painted parts }]
-  instances(geo, list) {
-    if (list.length < 1500) return this.copies(geo, list); const span = (k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return [a, b - a]; }, x = span('x'), y = span('y'), k = x[1] > y[1] ? 'x' : 'y', [from, long] = k === 'x' ? x : y, n = Math.min(4, Math.ceil(long / 250) || 1);
-    for (let i = 0; i < n; i++) { const l = list.filter((p) => Math.min(n - 1, Math.floor((p[k] - from) / (long || 1) * n)) === i); if (l.length) this.copies(i ? geo.clone() : geo, l); } return this;
+  // finish: the shape has one of the finishes above, such as columns of stone
+  instances(geo, list, { finish = false } = {}) {
+    if (list.length < 1500) return this.copies(geo, list, finish); const span = (k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return [a, b - a]; }, x = span('x'), y = span('y'), k = x[1] > y[1] ? 'x' : 'y', [from, long] = k === 'x' ? x : y, n = Math.min(4, Math.ceil(long / 250) || 1);
+    for (let i = 0; i < n; i++) { const l = list.filter((p) => Math.min(n - 1, Math.floor((p[k] - from) / (long || 1) * n)) === i); if (l.length) this.copies(i ? geo.clone() : geo, l, finish); } return this;
   }
-  copies(geo, list) {
-    const m = new THREE.InstancedMesh(slim(geo), INST ||= smallMaterial(), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
+  copies(geo, list, finish) {
+    const m = new THREE.InstancedMesh(slim(geo), finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial(), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
     geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(m)); return this;
   }
 
@@ -306,7 +322,7 @@ export class Site {
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
   finish() {
-    const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); handOver(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
+    const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); soon(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
     if (this.kit.parts.length) for (const part of split(this.kit.build())) lighten(add(part, OPAQUE ||= siteMaterial(), true));
     if (this.lace.parts.length) lighten(add(this.lace.build(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
@@ -317,11 +333,11 @@ export class Site {
     if (this.thin.parts.length) { const m = add(this.thin.build(), THIN ||= glassMaterial(.3), false); once(m, .3); m.userData.roofing = true; }      // shop windows that show the room behind
     if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
     if (this.flying.length) this.extra.push(this.hoist());
-    const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
+    const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn
-let OPAQUE, LACE, GLASS, INST, THIN, RIM;
+let OPAQUE, LACE, GLASS, INST, COPIES, THIN, RIM;
 const smallMaterial = () => kitMaterial({ key: 'small', slim: true });
 const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer('2.')}`); }; return m; };
 // one ready shape with the surface of a landmark, for those who join shapes themselves (see later.js)
@@ -338,16 +354,19 @@ export const clearGlass = () => (THIN ||= glassMaterial(.3));
 // the water, each pane bent and tilted a little of its own, and shows little of what is behind. At night it is the other way round.
 function glassMaterial(k = 1) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .04, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), compact({
-    key: 'siteglass' + k, shadowAt: 'vW + N * 3.', vPars: 'varying vec2 vHall;', vMain: 'vHall = vec2(step(29.5, kit.w), kit.z);', fPars: MIRRORED + `
-      varying vec2 vHall;                 // x: 1 for the clear glass of a hall that stands back under a roof; y: how far above this point that roof hangs, in units of 25 m
+    key: 'siteglass' + k, shadowAt: 'vW + N * 3.', vPars: 'varying vec3 vHall;', vMain: 'vHall = vec3(step(29.5, kit.w), kit.z, kit.w);', fPars: MIRRORED + `
+      varying vec3 vHall;                 // x: 1 for the clear glass of a hall that stands back under a roof; y: how far above this point that roof hangs, in units of 25 m; z: the finish
       vec3 behind(vec3 r){                // the light that comes from the way r: sky, buildings, trees, the ground or the sea
         if (uLevel < .5) return roughMirror(vW, r, skyOpen(vW), 0.); vec3 c = cityMirror(vW + r * (r.y < 0. ? clamp(-1.2 / r.y, 3., 24.) : 24.), r, .004, uLevel > 1.5 ? 34 : 24, 0); if (r.y > 0. || hitAt < 9e3) return c;
         // no wall below the horizon: the smooth ground in front of the glass, or the sea
         vec2 all = uExt.zw - uExt.xy, p = vec2(vW.x - uExt.x, -vW.z - uExt.y), d = vec2(r.x, -r.z); float l = max(length(d), 1e-3), land = texture2D(uTone, p / all).a * 255., s = min(max(vW.y - land, .5) * l / max(-r.y, 1e-3), 400.); d /= l; p += d * s;
         vec3 sea = skyBase(vec3(r.x, .12, r.z)) * mix(vec3(.20, .27, .27), vec3(.55, .62, .64), exp(r.y * 14.)); float dry = smoothstep(.4, 1.6, texture2D(uTone, p / all).a * 255.); if (dry < .01) return sea; return mix(sea, citySeen(p, d, land, s, 1., true, false), dry);
-      }`, fColor: `vec3 vd_ = normalize(cameraPosition - vW), T_ = abs(N.y) > .9 ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)); float side_ = dot(vd_, N) < 0. ? -1. : 1.; vec2 pane_ = vec2(dot(vW, T_) / 1.5, vW.y / 2.4), id_ = floor(pane_), in_ = fract(pane_) - .5;
-      vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(.30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
+      }`, fColor: `vec3 vd_ = normalize(cameraPosition - vW), T_ = abs(N.y) > .9 ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)); float side_ = dot(vd_, N) < 0. ? -1. : 1.; vec2 pane_ = vec2(dot(vW, T_) / 1.5, vW.y / 2.4);
+      // Large flat sheets, 1.5 m wide and a storey high, with thin dark joints: as with the ridges, run says where a joint stands and glow how far up four storeys this is. Lying flat, run is their direction
+      bool sheet_ = abs(vHall.z - 20.5) < .5; float turn_ = (fract(vHall.z) - .05) / .9; if (sheet_) { if (abs(N.y) > .9) { vec2 d_ = vec2(cos(turn_ * 3.14159265), sin(turn_ * 3.14159265)); T_ = vec3(d_.x, 0., -d_.y); pane_ = vec2(dot(vW, T_), dot(vec2(vW.x, -vW.z), vec2(-d_.y, d_.x))) / 1.5; } else pane_ = vec2(pane_.x - turn_, vHall.y * 4.); }
+      vec2 id_ = floor(pane_ + 1e-4), in_ = pane_ - id_ - .5; vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))) * (sheet_ ? .3 : 1.); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(sheet_ ? .48 : .30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
       vec3 r_ = reflect(-vd_, n_), seen_ = behind(r_); if (hall_ > .5) { float out_ = vHall.y * 25. / max(r_.y, .001) * abs(dot(r_, N)); seen_ = mix(vec3(.16, .10, .055) * uHorizon * .5, seen_, r_.y > 0. ? smoothstep(5.5, 7., out_) : 1.) * mix(1., .35, smoothstep(.03, -.05, r_.y)); }      // upwards it mirrors the wooden ceiling of the roof, below the horizon the paving in its shade
-      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;`, vEnd: closer('1.'),        // always in front of a solid part in the same place
+      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;
+      if (sheet_) { vec2 w_ = fwidth(pane_) + 1e-4, half_ = vec2(.017, abs(N.y) > .9 ? .017 : .010), j_ = clamp((half_ + w_ * .5 - (.5 - abs(in_))) / w_, 0., 1.) * min(vec2(1.), 2. * half_ / w_); j_ = mix(j_, 2. * half_, smoothstep(.3, .8, w_)); float J_ = max(j_.x, j_.y); diffuseColor = vec4(mix(diffuseColor.rgb, vec3(.012), J_), mix(diffuseColor.a, 1., J_ * .92)); emi *= 1. - J_; }`, vEnd: closer('1.'),        // always in front of a solid part in the same place
   }));
 }

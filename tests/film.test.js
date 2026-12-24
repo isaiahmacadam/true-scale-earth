@@ -16,14 +16,16 @@ test('days jump and hours glide', () => {
 test('every shot of every city can be filmed', () => {
   for (const city of readdirSync(new URL('../cities/', import.meta.url))) {
     const file = new URL(`../cities/${city}/shots.json`, import.meta.url); if (!existsSync(file)) continue; const { shots } = JSON.parse(readFileSync(file)), names = new Set();
-    for (const s of shots) { assert.ok(!names.has(s.name), s.name); names.add(s.name); assert.ok(s.seconds > 0, s.name); assert.ok(!s.weather || ['clear', 'cloudy', 'rain'].includes(s.weather), s.name); if (s.ride) assert.ok(s.line || s.from, s.name); else for (const v of [...new Shot(s).view(0).at, ...new Shot(s).view(s.seconds).to]) assert.ok(Number.isFinite(v), s.name); if (s.title) assert.ok(s.path, `${s.name}: the title screen needs a path`); }
+    for (const s of shots) { assert.ok(!names.has(s.name), s.name); names.add(s.name); assert.ok(s.seconds > 0, s.name); assert.ok(!s.weather || ['clear', 'cloudy', 'rain'].includes(s.weather), s.name); if (s.ride) assert.ok(s.line || s.from, s.name); else if (s.path) for (const v of [...new Shot(s).view(0).at, ...new Shot(s).view(s.seconds).to]) assert.ok(Number.isFinite(v), s.name); if (s.title) assert.ok(s.path, `${s.name}: the title screen needs a path`); }
   }
 });
 test('what a shot asks for exists, and an upright picture has a path of its own where the shot has one', () => {
   for (const city of readdirSync(new URL('../cities/', import.meta.url))) {
-    const read = (f) => { const u = new URL(`../cities/${city}/${f}`, import.meta.url); return existsSync(u) ? JSON.parse(readFileSync(u)) : null; }, sites = read('special.json')?.sites || {};
+    const read = (f) => { const u = new URL(`../cities/${city}/${f}`, import.meta.url); return existsSync(u) ? JSON.parse(readFileSync(u)) : null; }, sites = read('special.json')?.sites || {}, halls = (read('rooms.json')?.buildings || []).map((b) => b.file);
     for (const s of read('shots.json')?.shots || []) for (const o of [s, ...(s.tall ? [{ ...s, ...s.tall }] : [])]) {
-      if (o.path) for (const v of new Shot(o).view(o.seconds / 2).at) assert.ok(Number.isFinite(v), o.name); else assert.ok(o.ride, `${o.name}: needs a path or a ride`);
+      if (o.path) for (const v of new Shot(o).view(o.seconds / 2).at) assert.ok(Number.isFinite(v), o.name); else assert.ok(o.ride || (o.follow === 'gull' && o.bird), `${o.name}: needs a path, a ride or a gull of its own to follow`);
+      if (o.indoors) assert.ok(halls.includes(o.indoors), `${o.name}: no building ${o.indoors} to be in`);
+      if (o.bird) { const { do: act, line, from, to, a } = o.bird; assert.ok(act === 'walk' ? line?.length > 1 : ['start', 'fly', 'land'].includes(act) && (act === 'land' ? to : from)?.length >= 2 && Number.isFinite(a), `${o.name}: what does the gull do?`); }
       if (o.ride) assert.ok(['walk', 'bike', 'scooter', 'seaplane', 'helicopter', 'motorboat'].includes(o.ride), o.name); if (o.call) assert.ok(o.call === 'orcas' || sites[o.call], `${o.name}: nothing called ${o.call}`);
       if (o.follow) assert.ok(['ride', 'orcas', 'gull', 'boat'].includes(o.follow), o.name); if (o.beside || o.gaze || o.go) assert.ok(o.follow, `${o.name}: beside what?`);
       for (const [a, b] of [o.gaze, o.go].filter(Boolean)) assert.ok(a < b && b < o.seconds, o.name);

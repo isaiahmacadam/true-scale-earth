@@ -6,7 +6,7 @@ usage: python pipeline/21_stairs.py        writes cities/<city>/models/outdoor-s
 Facts: where a flight begins and ends (OpenStreetMap, through Overture) and, when the game runs, the height of the ground along it (laser scan).
 The width comes from the scan where the ground beside the line climbs along with it, from the map, or from `wide` in
 cities/<city>/stairs.json. Guesses: the width in parks and wherever the scan saw too little, and the material. Left out: stairs inside, below or on top of
-buildings, those from a walkway in the air (step 05 draws them), and those where a hand-made model has its own. Needs steps 01 and 02 and tools/built.mjs."""
+buildings, and those where a hand-made model has its own. Needs steps 01 and 02 and tools/built.mjs."""
 import json
 import numpy as np, shapely
 from shapely import LineString, Point, Polygon, STRtree
@@ -43,8 +43,8 @@ def measure(ln, raw, others):
 def main():
     own = ROOT / "cities" / CITY / "stairs.json"; own = json.loads(own.read_text()) if own.exists() else {}
     man = json.loads((OUT / "city.json").read_text()); full = {(t[0], t[1]) for t in man["tiles"] if t[2] + t[3]}; gx, gy = man["grid"]; size = man["tile"]
-    walks = CACHE / "walks.json"; built_ = [p for p in (Polygon([q[:2] for q in t]) for t in json.loads(walks.read_text())) if p.area > .01] if walks.exists() else []; mine = STRtree(built_)
-    if not built_: print("walks.json is missing: run node tools/built.mjs first")
+    walks = CACHE / "hand.json"; built_ = [p for p in (Polygon([q[:2] for q in t]) for t in json.loads(walks.read_text())) if p.area > .01] if walks.exists() else []; mine = STRtree(built_)
+    if not built_: print("hand.json is missing: run node tools/built.mjs first")
     houses = [r["geometry"] for r in layer("building")]; inside = STRtree(houses)
     soft = STRtree([r["geometry"] for r in layer("land_use") if r["class"] in SOFT and r["geometry"].geom_type.endswith("Polygon")])
     raw = CACHE / "dsm_raw.npy"; raw = np.load(raw, mmap_mode="r") if raw.exists() else None; found = 0
@@ -67,7 +67,8 @@ def main():
             if m.distance(Point(w["at"])) < 6: wide = w.get("width", wide); kind = w.get("kind", kind); ln = LineString(w["line"]) if "line" in w else ln
         out.append([kind, round(wide, 1)] + [round(v, 1) for p in ln.simplify(.15).coords for v in p[:2]])
     out.sort(key=lambda f: (round(f[2] / 60), f[3])); f = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"
-    f.write_text('{"source":"lines from OpenStreetMap through Overture, heights from the federal laser scan, widths mostly guessed","flights":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out) + "]}\n"); print(f"{len(out)} flights, {f.stat().st_size / 1e3:.0f} KB. Width measured for {found}. Left out: {left}")
+    up = CACHE / "flights.json"; up = [[CONCRETE, 2.4] + r for r in json.loads(up.read_text())] if up.exists() else []      # from a walkway in the air: step 05 found their two heights, and draws the slab below the steps unless they begin below a deck
+    f.write_text('{"source":"lines from OpenStreetMap through Overture, heights from the federal laser scan, widths mostly guessed","flights":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in out) + '],\n"up":\n[' + ",\n".join(json.dumps(r, separators=(",", ":")) for r in up) + "]}\n"); print(f"{len(out)} flights and {len(up)} up to a walkway, {f.stat().st_size / 1e3:.0f} KB. Width measured for {found}. Left out: {left}")
 
 
 if __name__ == "__main__": main()

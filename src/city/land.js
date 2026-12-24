@@ -12,8 +12,8 @@ export class Land {
   static unpack = null;                               // (file, extent) => what parts() gives; set by terrain.js, which the worker does without
   // d: what parts() of another thread's land gave to this one, or the file as it is read
   constructor(d, extent) {
-    if (!d.z) d = Land.unpack(d, extent); const { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea = -20 } = d.meta;
-    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, z: d.z, crags: new Crags(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet) });
+    if (!d.cm) d = Land.unpack(d, extent); const { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea = -20 } = d.meta;
+    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, cm: d.cm, crags: new Crags(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet) });
   }
   // Bare ground height. In open water it is the seabed, right from the edge of the land on.
   ground(x, y) { const z = this.level(x, y); return z > this.bed && this.wet && this.bit(this.wet, x, y) ? this.bed : z; }
@@ -24,13 +24,13 @@ export class Land {
   level(x, y) { const z = this.crags.at(x, y) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
 
   grid(x, y) {
-    const { w, h, cell, z, extent } = this;
+    const { w, h, cell, cm: z, extent } = this;      // whole centimetres above 20 m below the sea's zero: half the memory of metres, in every thread
     const fx = Math.min(Math.max((x - extent[0]) / cell, 1), w - 1.001), fy = Math.min(Math.max((y - extent[1]) / cell, 1), h - 1.001);
     const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, i0 = i - 1, i1 = Math.min(i + 1, w - 1), a0 = (1 - u) * (1 - u) / 2, a2 = u * u / 2, a1 = 1 - a0 - a2, b0 = (1 - v) * (1 - v) / 2, b2 = v * v / 2;
     const p = (j - 1) * w, q = j * w, r = Math.min(j + 1, h - 1) * w;
     const past = (a, f, s) => Math.max(-1, Math.min(1, a - f)) * (a < f ? z[q + i] - z[q + i - s] : z[q + i + s] - z[q + i]);      // the last metres at the edge of the map keep their slope
     const ex = (x - extent[0]) / cell, ey = (y - extent[1]) / cell, rim = (ex < 1 || ex > w - 1 ? past(ex, fx, 1) : 0) + (ey < 1 || ey > h - 1 ? past(ey, fy, w) : 0);
-    return rim + (z[p + i0] * a0 + z[p + i] * a1 + z[p + i1] * a2) * b0 + (z[q + i0] * a0 + z[q + i] * a1 + z[q + i1] * a2) * (1 - b0 - b2) + (z[r + i0] * a0 + z[r + i] * a1 + z[r + i1] * a2) * b2;
+    return (rim + (z[p + i0] * a0 + z[p + i] * a1 + z[p + i1] * a2) * b0 + (z[q + i0] * a0 + z[q + i] * a1 + z[q + i1] * a2) * (1 - b0 - b2) + (z[r + i0] * a0 + z[r + i] * a1 + z[r + i1] * a2) * b2) / 100 - 20;
   }
 
   // Height of a bridge deck, or null where there is none.

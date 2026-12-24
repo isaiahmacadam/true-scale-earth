@@ -1,4 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Read first what went wrong before: docs/COMMON_FAULTS.md#buildings
 // TEMPLATE: a timber boathouse look for many buildings. A building type is one look for all facades of that kind. It lives
 // in three files that must match:
 // 1. `name` and its number, and `palette`: STYLES and PALETTE in pipeline/styles.py, and a rule in pick() that says who gets it;

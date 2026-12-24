@@ -140,7 +140,7 @@ export function shopMesh(d, mat, at) { const m = new THREE.Mesh(shopGeometry(d),
 export const SHELLS = 700; let signs = null;      // how to write the signs comes a moment after the start
 export const lettering = () => import('./shopsigns.js').then((m) => { signs = m.signs; });
 export class Shops {
-  constructor(city) { this.city = city; this.reach = 1; this.at = [1e9, 0, 0]; this.version = -1; city.onDetail = (id, mesh, what) => this.arrive(id, mesh, what); }
+  constructor(city) { this.city = city; this.reach = this.crisp = 1; this.at = [1e9, 0, 0]; this.version = -1; city.onDetail = (id, mesh, what) => this.arrive(id, mesh, what); }
   update(x, y, z, h) {      // where the eyes are, and the time of day
     hour.value = h; if (Math.hypot(x - this.at[0], y - this.at[1], z - this.at[2]) < 6 && this.version === this.city.version) return; this.at = [x, y, z]; this.version = this.city.version;
     for (const t of this.city.tiles.values()) {
@@ -152,7 +152,7 @@ export class Shops {
   drop(t, k) { if (!Array.isArray(t[k])) return; for (const m of t[k]) { t.group.remove(m); m.geometry.dispose(); if (m.userData.map) { m.userData.map.dispose(); m.material.dispose(); } } t[k] = null; }
   arrive(id, d, what) {
     const t = this.city.tiles.get(id); if (!t || t[what] !== 'asked') return; if (t.want !== what) { t[what] = null; return; } if (what !== 'shell' && !signs) { lettering().then(() => this.arrive(id, d, what)).catch(() => { t[what] = null; }); return; } const a = shopMesh(d, this.city.mats.shops, t.at); t[what] = [a];
-    if (what === 'shell') { shadeNear(a); if (!t.shops.some((s) => isShop(s.type))) a.castShadow = false; } else { const b = signs(d.text); b.receiveShadow = true; b.position.set(t.at[0], 0, -t.at[1]); b.matrixAutoUpdate = false; b.updateMatrix(); t.fine.push(b); }
+    if (what === 'shell') { shadeNear(a); if (!t.shops.some((s) => isShop(s.type))) a.castShadow = false; } else { const b = signs(d.text, { crisp: this.crisp }); b.receiveShadow = true; b.position.set(t.at[0], 0, -t.at[1]); b.matrixAutoUpdate = false; b.updateMatrix(); t.fine.push(b); }
     for (const m of t[what]) { t.group.add(m); m.updateMatrixWorld(true); } this.drop(t, what === 'shell' ? 'fine' : 'shell');
   }
 }

@@ -24,6 +24,7 @@ import { checkFlight } from './check-flight.mjs';
 import { checkGround, countGround } from './check-ground.mjs';
 import { checkEdges, isHard, sayEdge } from './check-edges.mjs';
 import { checkRoam, countRoam } from './check-roam.mjs';
+import { checkInside, sayInside } from './check-inside.mjs';
 
 const report = (ok, text) => console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`);
 const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}`);
@@ -35,6 +36,9 @@ export const JOBS = {
   }])),
   async roam(city) {
     const LIMIT = limitsOf(city); const roam = await checkRoam(city), met = countRoam(roam.spots); for (const k of Object.keys(met)) atMost(`${city} robot rider on ${roam.km.toFixed(0)} km, ${k}`, met[k], LIMIT.roam[k] ?? 0);
+  },
+  async inside(city) {
+    const { trees, things, out } = await checkInside(city); atMost(`${city} trees and street furniture inside a building, of ${trees + things}`, out.length, LIMIT.inside); for (const o of out.slice(0, 20)) console.log(`      ${sayInside(o)}`);
   },
   async standing(city) {
     const stand = await checkStanding(city); atMost(`${city} lamps, signs, trees and parked cars in the water or in the air, of ${stand.count}`, stand.wrong.length, 0); for (const o of stand.wrong.slice(0, 20)) console.log(`      ${sayStanding(o)}`);

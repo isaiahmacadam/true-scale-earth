@@ -1,10 +1,12 @@
 {
-  "_help": "Lights that go up for a season, such as Christmas. A season is up from one [month, day] up to and including the other, every year, also over the new year. Another city writes its own seasons and leaves out what it doesn't have. 'streets': street trees with lights wound round trunk and limbs; 'box' is [west, south, east, north] in metres, 'share' how many of the trees. 'tree': one tall decorated tree, 'height' with its star. 'homes' and 'balconies': 'share' of them that have lights, 'roofs' how many of those homes have them along the roof. 'colours' gives shares of the sets in 'colours' at the top, each a list of [red, green, blue]. Everything carries a 'source' with the day it was looked at, or a 'guess' that says what we don't know. Lights shine steadily: nothing here can blink. Drawn by src/world/festive.js.",
+  "_help": "Lights that go up for a season, such as Christmas. A season is up from one [month, day] up to and including the other, every year, also over the new year. Another city writes its own seasons and leaves out what it doesn't have. 'streets': street trees with lights wound round trunk and limbs; 'box' is [west, south, east, north] in metres, 'share' how many of the trees. 'tree': one tall decorated tree, 'height' with its star. 'sails': the two colours of the floodlights under fabric roofs such as Canada Place. 'homes' and 'balconies': 'share' of them that have lights, 'roofs' how many of those homes have them along the roof. 'colours' gives shares of the sets in 'colours' at the top, each a list of [red, green, blue]. Everything carries a 'source' with the day it was looked at, or a 'guess' that says what we don't know. Lights shine steadily: nothing here can blink. Drawn by src/world/festive.js.",
   "colours": {
     "warm": [[1, 0.5, 0.18], [1, 0.55, 0.24], [1, 0.45, 0.14]],
     "white": [[0.8, 0.9, 1]],
     "blue": [[0.12, 0.3, 1], [0.2, 0.42, 1], [0.5, 0.7, 1]],
     "mixed": [[1, 0.1, 0.05], [1, 0.5, 0.08], [0.1, 0.8, 0.16], [0.14, 0.32, 1], [1, 0.6, 0.24]],
+    "red": [[1, 0.03, 0.02]],
+    "green": [[0.06, 0.8, 0.16]],
     "square": [[0.14, 0.28, 1], [0.38, 0.2, 1], [0.2, 0.4, 1], [1, 0.62, 0.28], [1, 0.62, 0.28], [1, 0.34, 0.05], [1, 0.08, 0.05], [0.1, 0.8, 0.2]]
   },
   "seasons": [
@@ -38,6 +40,12 @@
         { "street": "Hamilton Street", "box": [-240, -1200, 300, -600], "share": 0.7, "colours": { "warm": 1 }, "guess": "We found no source for Yaletown." },
         { "street": "Mainland Street", "share": 0.7, "colours": { "warm": 1 }, "guess": "We found no source for Yaletown." }
       ],
+      "sails": {
+        "lights": ["red", "green"],
+        "source": "https://vancouversbestplaces.com/top-attractions/canada-place/canada-place-at-night-at-christmas-vbp/",
+        "looked": "2026-12-24",
+        "guess": "The page shows the sails of Canada Place in red and green at Christmas in an earlier year. We found no word on their colours this year. The Christmas event with trees on the deck is not held in 2026, so there are none here."
+      },
       "homes": { "share": 0.16, "roofs": 0.45, "colours": { "warm": 0.55, "mixed": 0.35, "blue": 0.1 }, "guess": "About one house in six. Nobody has counted them, and which ones is chance." },
       "balconies": { "share": 0.09, "colours": { "warm": 0.6, "mixed": 0.28, "blue": 0.12 }, "guess": "About one balcony in eleven, by chance." }
     }

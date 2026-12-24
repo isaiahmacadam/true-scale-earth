@@ -2,6 +2,7 @@
 // Takes pictures from the fixed viewpoints in tools/views.json, and says which of them changed since an earlier set.
 // Look at every picture that changed before you publish: a check can pass while a place is visibly broken.
 // usage: npm run build, then: node tools/views.mjs <folder for the pictures> [folder of the earlier set] [names, with commas]
+// A viewpoint gives heights above the ground, or above the sea with "flat": true, for places inside a building.
 // It needs Playwright with Chromium, which is not part of this project: npm install --no-save playwright
 import { contrast, FLAT } from './contrast.mjs';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
@@ -18,13 +19,15 @@ async function shoot(views) {
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY || 'high'); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' });
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
-      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.(); await g.peaks?.();
+      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => v.flat ? 0 : Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.(); await g.peaks?.();
       for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, v.reach || 600) < 1); i++) await new Promise((r) => setTimeout(r, 50));
       g.sky.hour = g.state.hour; g.sky.rain = g.state.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[g.state.weather]; g.sky.update(0, true); g.step(.016); g.step(.016);
       // a room you can walk into is built once you are near it
       for (let i = 0; i < 200 && !g.rooms; i++) await new Promise((r) => setTimeout(r, 50)); const open = (r) => r.state === 'here' && Array.isArray(r.tile.fine) && r.tile.fine.every((m) => r.done.has(m)), near = g.rooms?.list.filter((r) => Math.hypot(r.spec.at[0] - g.rider.x, r.spec.at[1] - g.rider.y) < 40) || [];
       for (let i = 0; i < 300 && near.some((r) => r.state !== 'broken' && !open(r)); i++) { const { x, y, z } = g.rider; g.shops.update(x, y, z + 2, g.state.hour); g.rooms.update(.3, { x, y, z, hour: g.state.hour }); await new Promise((r) => setTimeout(r, 20)); }
-      const c = g.camera; c.position.set(x, top(x, y) + h, -y); c.lookAt(tx, top(tx, ty) + th, -ty); c.fov = v.fov || 62; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.garage.ride.g.visible = false; g.U.uEye.value.copy(c.position); g.scene.traverse((o) => o.userData.settle?.());
+      // the same for a whole building, with the people in it
+      for (let i = 0; i < 200 && g.rooms?.man?.insides?.length && !g.rooms.whole; i++) await new Promise((r) => setTimeout(r, 50)); const all = g.rooms?.whole, whole = all?.list.filter((r) => Math.hypot(r.spec.at[0] - g.rider.x, r.spec.at[1] - g.rider.y) < r.spec.r + 60) || []; for (let i = 0; i < 4000 && whole.some((r) => r.state === 'away' || r.state === 'comes'); i++) { all.update(.3, { ...g.rider, hour: g.state.hour }); await new Promise((r) => setTimeout(r, 20)); }
+      const c = g.camera; c.position.set(x, top(x, y) + h, -y); c.lookAt(tx, top(tx, ty) + th, -ty); c.fov = v.fov || 62; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.garage.ride.g.visible = false; g.U.uEye.value.copy(c.position); for (const r of whole) r.b?.around(c.position.y); g.scene.traverse((o) => o.userData.settle?.());
       // trees, furniture, cars and shop signs belong to where the camera is
       for (let i = 0; i < 200 && !g.porches; i++) await new Promise((r) => setTimeout(r, 50)); g.porches?.all(x, y, c.position.y);
       await g.moments?.dress?.(g.sky.day); if (g.moments?.lightsUp) { g.moments.lightsUp.at = [1e9, 0, 0]; g.moments.lightsUp.update(x, y, c.position.y); }

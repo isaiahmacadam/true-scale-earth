@@ -15,3 +15,12 @@ test('nobody is lifted on to a wall or a bridge from the ground beside it', () =
   const beside = (deck) => Object.assign(Object.create(Terrain.prototype), { floors: [], ground: () => 5, level: () => 5, rideable: () => true, deck: () => deck }).surface(0, 0, 5 + .6);      // a rider asks 60 cm above the wheels
   assert.equal(beside(6.1), 5, 'an edge of 1.1 m carries whoever stands below it'); assert.equal(beside(5.5), 5.5, 'the end of a ramp is out of reach');
 });
+
+test('the wall of a terrace stands without a gap where the terrace itself falls steeply', async () => {
+  const { T, city } = await around({ x: -262, y: -2377 }, [], 30), walls = [...new Set([...city.walls.values()].flat())]; let falls = 0; const open = [];
+  const away = (x, y, w) => { const u = w.bx - w.ax, v = w.by - w.ay, k = Math.max(0, Math.min(1, ((x - w.ax) * u + (y - w.ay) * v) / (u * u + v * v || 1))); return Math.hypot(w.ax + u * k - x, w.ay + v * k - y); };
+  for (let y = -2386; y < -2368; y += .5) for (let x = -272; x < -252; x += .5) for (const q of [[x + 1, y], [x, y + 1]]) {
+    if (Math.abs(T.surface(x, y, 99) - T.surface(...q, 99)) < 2) continue; falls++; if (!walls.some((w) => away((x + q[0]) / 2, (y + q[1]) / 2, w) < 1.8)) open.push([x, y]);
+  }
+  assert.ok(falls > 20, `${falls} places where it goes down`); assert.ok(open.length === 0, `no wall at ${open.join(' and ')}`);
+});

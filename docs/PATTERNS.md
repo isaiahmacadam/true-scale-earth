@@ -14,7 +14,9 @@ This page says how things are built. What went wrong before, and how to avoid it
 | The real colours of a block, from open photos | [REAL_BUILDINGS.md](REAL_BUILDINGS.md) | the rows that `packs/<city>/steps/` collects |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
 | Curb ramps at crossings, tracks and garages | `pipeline/21_ramps.py` | `src/city/ramps.js` |
+| Trees and street furniture that keep out of buildings | `pipeline/23_inside.py`, always the last step | `tools/check-inside.mjs` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
+| A whole building to walk through | the second half of [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/central-library.js`, `tests/insides.test.js` |
 | Sheds and halls whose roofs come from the laser scan | [SHEDS.md](SHEDS.md) | `cities/vancouver/models/granville-island-market.json` |
 | A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
 | A bench, sign or other street object | [templates/prop.js](../templates/prop.js) | `src/world/props.js` |
@@ -31,7 +33,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 1. **Draw many as one.** The parts of a landmark or object are joined into one shape (`Kit`). Copies of the same thing are drawn together (`Pool` in `src/world/scatter.js`, `instances` in `src/world/site.js`).
 2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
 3. **Make surfaces in code.** No picture files, except [textures for people](PEOPLE_TEXTURES.md). Work in metres, so that nothing stretches.
-4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
+4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change, and one effect fades out exactly as much as the next one comes in: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
 5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.
@@ -50,6 +52,8 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Draw calls | 600 | 400 | 447 and 301 |
 | Shapes in memory | 220 MB | 220 MB | 208 MB |
 | Memory used by the program | 350 MB | 350 MB | 326 MB |
+| Pictures on the graphics card | | 165 MB | 154 MB |
+| Shapes, pictures and program together | | 690 MB | 669 MB |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
 | Picture textures of the people, on the graphics card | 64 MB | 16 MB | 2.1 MB, for a guest on computers |
 | Program at the start, compressed | 450 KB | 450 KB | 446 KB |

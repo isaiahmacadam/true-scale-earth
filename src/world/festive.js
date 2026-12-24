@@ -9,6 +9,7 @@ import { dice, pick, porchLines, roofLines, shown } from '../life/festive.js';
 import { read } from './porches.js';
 import { GUST } from './drift.js';
 import { fir } from './fir.js';
+import { FEAST } from './tent.js';
 
 const MOST = 60000, STEP = 9;                            // dots in all, and metres between two lists
 const TREE = { bulbs: 300, full: 26, least: 22, far: 900, size: .042 }, HOME = { every: .24, full: 45, least: 5, far: 520, size: .06 }, RAIL = { every: .17, full: 60, least: 5, far: 600, size: .07 }, FIR = { bulbs: 3600, full: 90, least: 700, far: 2600, size: .075 };
@@ -32,6 +33,7 @@ export class Festive {
     g.setAttribute('position', dyn(3, Float32Array)); g.setAttribute('look', dyn(4, Uint8Array, true)); g.setAttribute('root', dyn(4, Float32Array)); g.setDrawRange(0, 0);
     this.m = new THREE.Points(g, material()); this.m.frustumCulled = false; this.m.renderOrder = 5; this.m.onBeforeRender = (r, _, cam) => { this.m.material.uniforms.uPx.value = (r.tall || r.domElement.height) / 2 * cam.projectionMatrix.elements[5]; }; scene.add(this.m);
     this.at = [1e9, 0, 0]; this.done = new Map(); this.lit = []; this.shapes = []; this.houses = null; this.fir = null; if (data.tree) this.raise(data.tree);
+    if (data.sails) { const [a, b] = data.sails.lights.map((k) => colours[k][0]); FEAST.uFeastA.value.setRGB(...a); FEAST.uFeastB.value.setRGB(...b); FEAST.uFeast.value = 1; }
   }
 
   raise(spec) {
@@ -96,7 +98,7 @@ export class Festive {
   }
   // the day has changed: everything comes down again, and its light with it
   remove() {
-    this.scene.remove(this.m); this.g.dispose(); this.m.material.dispose(); const f = this.fir; if (f) for (const o of [f.near, f.all]) { this.scene.remove(o); o.traverse((m) => m.geometry?.dispose()); } if (this.keys) this.game.city.dropWalls(this.keys, 'festive');
+    FEAST.uFeast.value = 0; this.scene.remove(this.m); this.g.dispose(); this.m.material.dispose(); const f = this.fir; if (f) for (const o of [f.near, f.all]) { this.scene.remove(o); o.traverse((m) => m.geometry?.dispose()); } if (this.keys) this.game.city.dropWalls(this.keys, 'festive');
     if (this.lit.length) this.game.lamps.add(this.lit.map((l) => ({ ...l, power: -l.power })), this.scene);
   }
 }

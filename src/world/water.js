@@ -1,11 +1,12 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sea and lakes: waves, moving ripples, sky and skyline reflections, city lights at night. The waves themselves are in swell.js,
-// the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round mesh that really goes up and down;
+// the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round net that really goes up and down (net.js);
 // further out it is flat.
 import * as THREE from 'three';
 import { U, COMMON } from '../core/shared.js';
 import { COUNT, FINE, SWELL, WAKE, WAKES, phases, sea, settle, wakes } from './swell.js';
 import { CELL, N, RIPPLES } from './ripples.js';
+import { SLICES, Shores, net } from './net.js';
 import { RUFFLE, Ruffle } from './ruffle.js';
 import { MIRROR, tall } from './mirror.js';
 import { SHOW, SHOWN } from './show.js';
@@ -13,19 +14,19 @@ import { COMING, SHORE, SURF, Shore } from './shore.js';
 import { FIRE } from './fireworks.js';
 export { breeze, swell } from './swell.js';
 
-// uSwell and uShelter: the waves, uFine: middle of the fine water and its radius, uRipple: wakes and rings, all read through the
+// uSwell and uShelter: the waves, uFine: middle of the fine water and its radius, uNet: one bit for each slice of it that is there (net.js), uRipple: wakes and rings, all read through the
 // functions in SWELL and RIPPLES
-export const SEA = { uSwell: { value: Array.from({ length: COUNT }, () => new THREE.Vector4()) }, uShelter: { value: null }, uShelterAt: { value: new THREE.Vector4() }, uFine: { value: new THREE.Vector3(0, 0, FINE) }, uRipple: { value: null }, uRippleAt: { value: new THREE.Vector4() }, uRuffle: { value: null }, uVeer: { value: sea.veer }, uBoat: { value: Array.from({ length: WAKES * 2 }, () => new THREE.Vector4()) }, uTall: U.uTall };
+export const SEA = { uSwell: { value: Array.from({ length: COUNT }, () => new THREE.Vector4()) }, uShelter: { value: null }, uShelterAt: { value: new THREE.Vector4() }, uFine: { value: new THREE.Vector3(0, 0, FINE) }, uNet: { value: 0 }, uRipple: { value: null }, uRippleAt: { value: new THREE.Vector4() }, uRuffle: { value: null }, uVeer: { value: sea.veer }, uBoat: { value: Array.from({ length: WAKES * 2 }, () => new THREE.Vector4()) }, uTall: U.uTall };
 const tex = (data, w, h, format, type, filter) => { const t = new THREE.DataTexture(data, w, h, format, type); t.magFilter = t.minFilter = filter; t.needsUpdate = true; return t; };
 // once the city's height maps are there
-export function fill(sky, ripples, set) { SEA.uTall.value = tall(sky); shore = new Shore(sky.sea); const s = settle(sky, set); SEA.uShelter.value = tex(s.map, s.w, s.h, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter); SEA.uShelter.value.unpackAlignment = 1; SEA.uShelterAt.value.set(s.x, s.y, 1 / (s.w * s.cell), 1 / (s.h * s.cell)); SEA.uRipple.value = tex(ripples.data, N, N, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter); }
-let seen = 0, wind = null, shore = null;
+export function fill(sky, ripples, set) { SEA.uTall.value = tall(sky); shore = new Shore(sky.sea); land = new Shores(sky); const s = settle(sky, set); SEA.uShelter.value = tex(s.map, s.w, s.h, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter); SEA.uShelter.value.unpackAlignment = 1; SEA.uShelterAt.value.set(s.x, s.y, 1 / (s.w * s.cell), 1 / (s.h * s.cell)); SEA.uRipple.value = tex(ripples.data, N, N, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter); }
+let seen = 0, wind = null, shore = null, land = null;
 // tell(wave) is called whenever a small wave breaks on the beach near the viewer
 export function listen(tell) { if (shore) shore.heard = tell; }
 // the map of the beaches, once it is loaded
 export const chart = (d) => shore.chart(d);
 // every frame before it is drawn, with the camera's place: x east, y north
-export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(renderer, sea.base); wind.update(t); SEA.uRuffle.value = wind.rt.texture; shore?.update(t, x, y, sea.rough); wakes.lay?.(SEA.uBoat.value, x, y, Math.min(.1, t - sea.t)); sea.t = t; phases(SEA.uSwell.value); SEA.uVeer.value = sea.veer; SEA.uFine.value.set(x, -y, FINE); fine.position.x = x; fine.position.z = -y; if (seen !== ripples.version) { seen = ripples.version; SEA.uRipple.value.needsUpdate = true; } SEA.uRippleAt.value.set(ripples.x, ripples.y, 1 / CELL, ripples.awake > 0 ? 1 : 0); }
+export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(renderer, sea.base); wind.update(t); SEA.uRuffle.value = wind.rt.texture; shore?.update(t, x, y, sea.rough); wakes.lay?.(SEA.uBoat.value, x, y, Math.min(.1, t - sea.t)); sea.t = t; phases(SEA.uSwell.value); SEA.uVeer.value = sea.veer; SEA.uFine.value.set(x, -y, FINE); if (land) { land.around(x, y); SEA.uNet.value = land.mask; } fine.position.x = x; fine.position.z = -y; if (seen !== ripples.version) { seen = ripples.version; SEA.uRipple.value.needsUpdate = true; } SEA.uRippleAt.value.set(ripples.x, ripples.y, 1 / CELL, ripples.awake > 0 ? 1 : 0); }
 
 // kind: 'fine' for the round mesh near the viewer, 'sea' for the flat sea around it, 'lake'
 export function waterMaterial(kind = 'lake') {
@@ -37,7 +38,7 @@ export function waterMaterial(kind = 'lake') {
         w.y += swell(w.xz, distance(w.xz, uFine.xy)) + ripples(w.xz).x; vec4 b = beachAt(vec2(w.x, -w.z)); if (b.x > .02 && b.y < 60.) w.y += coming(vec2(w.x, -w.z), b.y, b.x, b.z).x;
         #endif
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `varying vec3 vW; uniform vec4 uFireAt[3]; uniform vec3 uFireCol[3]; uniform float uFire; ${COMMON} ${SWELL} ${WAKE} ${RIPPLES} ${RUFFLE} ${MIRROR} ${SHOWN} ${SURF} ${COMING}
+    fragmentShader: `varying vec3 vW; uniform uint uNet; uniform vec4 uFireAt[3]; uniform vec3 uFireCol[3]; uniform float uFire; ${COMMON} ${SWELL} ${WAKE} ${RIPPLES} ${RUFFLE} ${MIRROR} ${SHOWN} ${SURF} ${COMING}
       const vec3 CLEAR = vec3(.70, .42, .58);      // how fast the water of the harbour swallows red, green and blue, for each metre of the way
       // light from a small round source mirrored by water whose slopes scatter around g with a mean square of s2: a path of glitter
       vec3 glitter(vec3 v, vec3 to, vec2 g, float s2, vec3 light){ if (to.y < -.03) return vec3(0.); vec3 h = normalize(to - v); vec2 d = -h.xz / h.y - g; float f = .02 + .98 * pow(1. - max(dot(-v, h), 0.), 5.); return light * min(f * exp(-dot(d, d) / s2) / (3.1416 * s2 * 4. * h.y * h.y * h.y * h.y * max(-v.y, .07)), 14.) * smoothstep(-.03, .03, to.y); }
@@ -53,7 +54,7 @@ export function waterMaterial(kind = 'lake') {
       }
       void main(){
         #ifdef SEA
-        if (distance(vW.xz, uFine.xy) < uFine.z - 4.) discard;
+        { vec2 d = vW.xz - uFine.xy; if (length(d) < uFine.z - 4. && (uNet >> (int(floor(atan(-d.y, d.x) / 6.2832 * ${SLICES}. + ${SLICES}.)) % ${SLICES}) & 1u) == 1u) discard; }
         #endif
         vec3 v = vW - cameraPosition; float dist = length(v); v /= dist; vec2 p = vW.xz;
         float flat_ = 1., foam = 0., surf = 0.;
@@ -138,11 +139,5 @@ export function waterMeshes(man) {
   // all lakes and ponds as one shape: a map has dozens, mostly far away, and each of its own would be an order for a handful of triangles
   const at = [], tri = []; for (const l of man.lakes) { const p = []; for (let i = 0; i < l.p.length; i += 2) p.push(new THREE.Vector2(l.p[i], l.p[i + 1])); if (THREE.ShapeUtils.isClockWise(p)) p.reverse(); const n = at.length / 3; for (const t of THREE.ShapeUtils.triangulateShape(p, [])) for (const i of t) tri.push(n + i); for (const q of p) at.push(q.x, l.z + .22, -q.y); }
   if (tri.length) out.push(new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(at, 3)).setIndex(tri), lake));
-  out.fine = new THREE.Mesh(disc(), waterMaterial('fine')); out.fine.position.y = z; out.fine.frustumCulled = false; out.push(out.fine); return out;
-}
-// rings that grow with the distance, so that every wave is drawn with enough corners wherever it can be told apart
-function disc(round = 160, first = 1.2) {
-  const pos = [0, 0, 0], idx = [], grow = 1 + 2 * Math.PI / round; let rings = 0; for (let r = first; ; r = Math.min(FINE, r * grow)) { for (let k = 0; k < round; k++) { const a = (k + rings % 2 / 2) / round * 2 * Math.PI; pos.push(Math.cos(a) * r, 0, -Math.sin(a) * r); } rings++; if (r >= FINE) break; }
-  for (let k = 0; k < round; k++) idx.push(0, 1 + k, 1 + (k + 1) % round); for (let j = 0; j < rings - 1; j++) for (let k = 0; k < round; k++) { const a = 1 + j * round, b = a + round, n = (k + 1) % round; if (j % 2) idx.push(a + k, b + n, a + n, a + k, b + k, b + n); else idx.push(a + k, b + k, a + n, a + n, b + k, b + n); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  out.fine = net(waterMaterial('fine'), () => land); out.fine.position.y = z; out.push(out.fine); return out;
 }

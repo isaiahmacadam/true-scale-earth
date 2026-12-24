@@ -10,7 +10,7 @@ import { handOver } from './small.js';
 import { U } from '../core/shared.js';
 
 const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camera to a group: detailed, with its small parts, and how much further until it is given back
-const reach = () => U.uLevel.value ? 1 : .6;            // phones and Low start later: on a small screen the simple shape does as well at 90 metres
+const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
 
 // a Site that only stands for a while: what is put into it needs no loading of its own
 export const passing = (terrain) => Object.assign(new Site(terrain), { passing: true });
@@ -71,21 +71,22 @@ export function whole(s) { for (const make of s.later || []) make(s); s.later = 
 // The simple shapes of all streets of one neighbourhood as a single object, once they are all there: from afar the whole old town is
 // then drawn in one go instead of one for each street, and a phone can only draw some hundred things in time. Streets further apart
 // than TOWN get an object of their own: that keeps the places in 8 bytes, in steps of 2.5 cm at most, and leaves out what is behind you.
-const TOWN = 1600;
-export function together(models) {
+// With fewer than 65,536 corners a corner is counted in 2 bytes instead of 4, which is worth a few objects more (`most`).
+const TOWN = 1600, NONE = new THREE.BufferGeometry();
+export function together(models, most = Infinity) {
   const towns = []; for (const s of models.flatMap((m) => m.children.map((o) => o.userData.simple).filter(Boolean))) {
-    s.mesh.updateMatrix(); s.mesh.geometry.computeBoundingBox(); const box = s.mesh.geometry.boundingBox.clone().applyMatrix4(s.mesh.matrix), size = new THREE.Vector3();
-    const t = towns.find((q) => { box.clone().union(q.box).getSize(size); return Math.max(size.x, size.z) <= TOWN; }); if (t) { t.list.push(s); t.box.union(box); } else towns.push({ list: [s], box });
+    s.mesh.updateMatrix(); s.mesh.geometry.computeBoundingBox(); const box = s.mesh.geometry.boundingBox.clone().applyMatrix4(s.mesh.matrix), size = new THREE.Vector3(), n = s.mesh.geometry.attributes.position.count;
+    const t = towns.find((q) => { if (q.n + n > most) return false; box.clone().union(q.box).getSize(size); return Math.max(size.x, size.z) <= TOWN; }); if (t) { t.list.push(s); t.box.union(box); t.n += n; } else towns.push({ list: [s], box, n });
   }
   return towns.filter((t) => t.list.length > 1).map((t) => join(t.list));
 }
 function join(list) {
   let n = 0, k = 0; for (const { mesh: m, own } of list) { n += m.geometry.attributes.position.count; k += own.length; }
-  const pos = new Float32Array(n * 3), look = new Uint16Array(n * 2), index = new Uint32Array(k), geo = new THREE.BufferGeometry(), all = new THREE.Mesh(geo, list[0].mesh.material), v = new THREE.Vector3(); n = k = 0;
+  const pos = new Float32Array(n * 3), look = new Uint16Array(n * 2), Num = n < 65536 ? Uint16Array : Uint32Array, index = new Num(k), geo = new THREE.BufferGeometry(), all = new THREE.Mesh(geo, list[0].mesh.material), v = new THREE.Vector3(); n = k = 0;
   for (const s of list) {
     const { mesh: m } = s, p = m.geometry.attributes.position; m.updateMatrix(); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).toArray(pos, (n + i) * 3);
-    look.set(m.geometry.attributes.look.array, n * 2); s.own = Uint32Array.from(s.own, (i) => i + n); s.start = k; index.set(s.own, k); for (const g of s.groups) if (g.made) index.fill(index[k + g.from], k + g.from, k + g.to);
-    n += p.count; k += s.own.length; m.removeFromParent(); m.geometry.dispose(); s.mesh = all;
+    look.set(m.geometry.attributes.look.array, n * 2); s.own = Num.from(s.own, (i) => i + n); s.start = k; index.set(s.own, k); for (const g of s.groups) if (g.made) index.fill(index[k + g.from], k + g.from, k + g.to);
+    n += p.count; k += s.own.length; m.removeFromParent(); m.geometry.dispose(); m.geometry = NONE; s.mesh = all;      // the streets still know their old object, but nothing in it
   }
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('look', new THREE.BufferAttribute(look, 2)); pack(all, TOWN); geo.computeBoundingSphere(); handOver(geo).setIndex(new THREE.BufferAttribute(index, 1)); all.receiveShadow = true; return all;
 }

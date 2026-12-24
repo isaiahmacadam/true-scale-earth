@@ -23,6 +23,9 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `big` | one tall window with a round top over several floors: wall, where along it, width, foot, spring of the arch |
 | `tags` | large tags on a wall: wall, along it, height above the street, width, height |
 | `walk` | width of the sidewalk, and how much lies on it from 0 to 1, see below |
+| `own` | walls that look different from the rest: the number of the wall and the words of the look that change there |
+| `giant` | round columns over several floors in front of a wall: wall, radius, a list of places along it, foot, top, `1` for a beam over all of them. Needs `market.js`, see below |
+| `gable` | an old house behind the shop front, its gable to the street: wall, how far back, how deep, height of the ridge, wall colour, roof colour |
 | `seen` | date of the photo it was checked against |
 | `known` | what a written source says about it, where no photo was seen |
 
@@ -33,12 +36,12 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `n`, `g` | floors above the shop, height of the ground floor |
 | `b` or `bw` | number of window bays, or their width |
 | `w`, `h`, `per`, `cols`, `light` | window: share of the bay, share of the floor, how many to a bay, upright bars, a small pane above |
-| `arch`, `hood`, `surround`, `sill` | round (`1`) or shallow (`seg`) top, what sits above (`lintel`, `cap`, `arch`), a painted frame, `0` for no sill |
+| `arch`, `hood`, `surround`, `sill` | round (`1`) or shallow (`seg`) top, what sits above (`lintel`, `cap`, `arch`), a painted frame, `0` for no sill. A wall without sills, or a `smooth` one, counts as modern: its back gets straight windows, an old one gets shallow arches |
 | `rows` | the same words for one floor at a time, from the bottom, also `c` for its wall and `pilc` for its piers |
 | `pil`, `line` | width of the upright piers between bays, a ledge at every floor |
 | `cor`, `br`, `dent`, `par` | how far the cornice stands out, spacing of its brackets and of its small blocks, height of the wall above the roof |
 | `corc` | colour of the cornice where it is not the trim's |
-| `bow`, `bowc` | bay windows, `1` on every other bay, `2` on every bay, and their colour |
+| `bow`, `bowc` | bay windows, `1` on every other bay, `2` on every bay, or a list such as `[0, 3]` that names the bays from the left, and their colour |
 | `log`, `iron` | in `rows`: `1` for a balcony set back into the building over the whole width, with columns, lamps and an iron railing in this colour |
 | `mez` | height of a low half floor above the shop, part of `g` |
 | `eave` | a strip of glazed roof tiles with raised corners on the wall above the cornice: colour, how far out, how high. Needs a `par` of about 2 |
@@ -52,6 +55,7 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `ply` | share of the upper windows that are boarded up |
 | `open` | `1` for open decks without glass, as in a parking garage |
 | `aw` | awning colours |
+| `tub` | round awnings over the shops, one entry each: colour `c`, words `t` and their colour `ink`, colour of a loose cloth below `s`, colour of a flat board instead `box`, share of the width `p`, and what lies on tables under it, `goods` `1` for fresh and `2` for dried. Needs `market.js`: the model of the street imports `src/world/market.js`, as it does `worn.js` for closed shops |
 | `sign` | invented name, its colour, and a board over the sidewalk: board colour, tube colour, word, how many times larger. Besides Latin letters there are 米 rice, 茶 tea, 玉 jade and 花 flowers |
 
 The back of a building (`r`) is drawn down to the ground there, which may lie a storey lower than the street: shallow arches, loading doors, barred windows, drainpipes.

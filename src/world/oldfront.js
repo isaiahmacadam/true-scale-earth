@@ -2,6 +2,7 @@
 // Old main-street buildings, drawn from a short description each: outline, heights, and how the front is put together.
 // Knows nothing about any one city. The descriptions live in cities/<city>/models/*.json; docs/OLD-STREETS.md lists the words.
 // 3D made with: Claude Opus 5.6
+import { GLYPHS, LOW, TALL, read } from './lettering.js';
 import { Front, frame, pick, rnd, len } from './front.js';
 import { later } from './later.js';
 import { FINISH } from './site.js';
@@ -22,11 +23,23 @@ const INSIDE = ['#b5925f', '#a9855c', '#c2a877', '#8f6c4a', '#a39a80'], GOODS = 
 const ABC = { A: '0003142320 0222', B: '000414231202 12211000', C: '231403011021', D: '00041423211000', E: '24040020 0212', F: '240400 0212', G: '2314030110212212', H: '0004 2024 0222', I: '1014', J: '24211001', K: '0004 240220', L: '040020', M: '0004122420', N: '00042024', O: '01031423211001', P: '000414231202', Q: '01031423211001 1120', R: '000414231202 1220', S: '23140312211001', T: '0424 1410', U: '0401102124', V: '041024', W: '0400122024', X: '0024 0420', Y: '041224 1210', Z: '04240020', 0: '0004242000', 1: '031410', 2: '031424230020', 3: '042412212000', 4: '040222 2420', 5: '240402222000', 6: '240400202202', 7: '042400', 8: '0004242000 0222', 9: '2202042420', '-': '0222', '&': '2003142302011022', "'": '1314' };
 // Four plain Chinese words for the kind of shop, on a grid twice as fine: rice, tea, jade, flowers.
 const HAN = { '米': '4840 0585 1736 7756 4501 4581', '茶': '0787 3836 5856 4604 4684 2363 4440 3211 5271', '玉': '1777 1474 0181 4741 5362', '花': '0787 3836 5856 2503 1410 7543 4541 4150 5070 7082' };
-const step = (c) => HAN[c] ? 5 : c === ' ' || c === 'I' || c === "'" ? 1.7 : 3;
-export const textWidth = (t, h) => ([...t.toUpperCase()].reduce((n, c) => n + step(c), 0) - 1) * h / 4;
-function strokes(t, h, each) { let x = 0; const k = h / 4; for (const c of t.toUpperCase()) { const thin = c === 'I' || c === "'", m = HAN[c] ? .5 : 1; for (const line of (HAN[c] || ABC[c] || '').split(' ')) for (let i = 0; i + 3 < line.length; i += 2) each((x + line[i] * m - (thin ? 1 : 0)) * k, line[i + 1] * m * k, (x + line[i + 2] * m - (thin ? 1 : 0)) * k, line[i + 3] * m * k); x += step(c); } }
-// painted or raised letters on a wall
-export function letters(F, f, t, u, z, h, d, style, bold = 1) { const w = h * .075 * bold; strokes(t, h, (x0, y0, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1, a = (x1 - x0) / l * w, b = (y1 - y0) / l * w; x0 -= a; x1 += a; y0 -= b; y1 += b; F.quad(f(u + x0 + b, z + y0 - a, d), f(u + x1 + b, z + y1 - a, d), f(u + x1 - b, z + y1 + a, d), f(u + x0 - b, z + y0 + a, d), style); }); }
+// How far each letter reaches, as a share of its height, from the real letters in lettering.js. Tubes of glass follow single strokes and keep the same widths
+const GAP = .055, shapes = {}, shape = (c) => shapes[c] ||= (() => { const g = GLYPHS[c]; if (!g) return { w: HAN[c] ? 1.25 : .28, p: [], t: [] }; const [w, ...p] = read(g[0]); return { w: w / TALL, p: p.map((v, i) => (i % 2 ? v - LOW : v) / TALL), t: read(g[1]) }; })();
+export const textWidth = (t, h) => { const all = [...t.toUpperCase()]; return (all.reduce((n, c) => n + shape(c).w, 0) + GAP * (all.length - 1)) * h; };
+function strokes(t, h, each) { let x = 0; const k = h / 4; for (const c of t.toUpperCase()) { const thin = c === 'I' || c === "'" || c === '1', w = shape(c).w * h, m = HAN[c] ? .5 : 1, wide = (w - h * .12) / 2 / k; for (const line of (HAN[c] || ABC[c] || '').split(' ')) for (let i = 0; i + 3 < line.length; i += 2) { const at = (v) => HAN[c] ? x + v * m * k : thin ? x + w / 2 + (v - 1) * k * .8 : x + h * .06 + v * wide * k; each(at(+line[i]), line[i + 1] * m * k, at(+line[i + 2]), line[i + 3] * m * k); } x += w + GAP * h; } }
+// the same words as lines [[x, z], ...] with their corners, for glass tubes that bend round them (see neon.js)
+export function written(t, h) {
+  let x = 0; const k = h / 4, out = []; for (const c of t.toUpperCase()) { const thin = c === 'I' || c === "'" || c === '1', w = shape(c).w * h, wide = (w - h * .12) / 2 / k, at = (v) => thin ? x + w / 2 + (v - 1) * k * .8 : x + h * .06 + v * wide * k;
+    for (const line of (ABC[c] || '').split(' ')) if (line) out.push([...line.matchAll(/../g)].map(([p]) => [at(+p[0]), +p[1] * k])); x += w + GAP * h; } return out;
+}
+// Painted or raised letters on a wall. Everything goes through quad, which is all that some callers have
+export function letters(F, f, t, u, z, h, d, style) {
+  const put = (a, b, c) => F.tri ? F.tri(a, b, c, style) : F.quad(a, b, c, c, style);
+  for (const c of t.toUpperCase()) {
+    const { w, p, t: tri } = shape(c); if (HAN[c]) strokes(c, h, (x0, y0, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1, a = (x1 - x0) / l * h * .06, b = (y1 - y0) / l * h * .06; F.quad(f(u + x0 - a + b, z + y0 - b - a, d), f(u + x1 + a + b, z + y1 + b - a, d), f(u + x1 + a - b, z + y1 + b + a, d), f(u + x0 - a - b, z + y0 - b + a, d), style); });
+    const q = []; for (let i = 0; i < p.length; i += 2) q.push(f(u + p[i] * h, z + p[i + 1] * h, d)); for (let i = 0; i < tri.length; i += 3) put(q[tri[i]], q[tri[i + 1]], q[tri[i + 2]]); u += (w + GAP) * h;
+  }
+}
 // bent glass tubes that light up after dark
 export function neon(s, at, t, u, z, h, style) { strokes(t, h, (x0, y0, x1, y1) => s.rod(at(u + x0, z + y0), at(u + x1, z + y1), h * .035, style, 5)); }
 
@@ -87,7 +100,7 @@ function shop(F, D, f, u0, u1, lo, zz, top, L, id, kind) {
 
 // The back of a building, towards a yard, a lane or the tracks: shallow brick arches, and below them loading doors, barred windows and
 // walled-up openings, down to the ground there, which may lie a storey lower than the street.
-const old = (L) => L.fin !== 'smooth', behind = (L) => ({ ...L, arch: old(L) ? 'seg' : null, hood: old(L) ? 'arch' : 'lintel', ring: .24, ringc: L.back || L.c, surround: 0, cols: 2, light: 0, reveal: 0, few: 1, deep: .3, kind: L.kind === 'empty' ? 'empty' : 'shop' });
+const old = (L) => L.fin !== 'smooth' && L.sill !== 0, behind = (L) => ({ ...L, arch: old(L) ? 'seg' : null, hood: old(L) ? 'arch' : 'lintel', ring: .24, ringc: L.back || L.c, surround: 0, cols: 2, light: 0, reveal: 0, few: 1, deep: .3, kind: L.kind === 'empty' ? 'empty' : 'shop' });
 const backBays = (w) => Math.max(1, Math.round(w / 3.3)), DOORS = [st('#4d3b2c', { r: .85 }), st('#3f4a45', { r: .7 }), st('#5a2f28', { r: .8 }), st('#6d7274', { r: .6, m: .2 })];
 function yard(F, D, f, u0, u1, lo, g, L, id) {
   const wall = wallOf(L), H = g - lo, k = Math.max(1, Math.round(H / 4.6)), h = H / k, n = backBays(u1 - u0), b = (u1 - u0) / n, trim = st(L.t, { r: .8 }), Q = behind(L);
@@ -139,6 +152,7 @@ function distant(F, f, u0, u1, { lo, z, top }, L, id, { m0, m1, plain, above }) 
   else {
     const c = L.arcade || L.pier ? wall : S, k = Math.max(1, Math.round(w / (L.bay || 3.3))), b = w / k, pw = L.arcade ? b * .14 : .2, hi = L.arcade ? g - 1.1 : g - .8, glass = L.kind === 'empty' ? PAPER : SHOP; F.rect(f, u0, lo - .4, u1, g, 0, c); for (let i = 0; i < k; i++) F.rect(f, u0 + i * b + pw, z + .5, u0 + i * b + b - pw, hi, .06, glass);
     if (L.shut) EXTRA.shut?.(F, null, null, f, u0, u1, lo, z, g, L, id);
+    if (L.tub) EXTRA.tub?.(F, null, f, u0, u1, z, g, L, id);
     if (L.aw) for (let i = 0; i < k; i++) F.quad(f(u0 + i * b + .1, g - 1.6, 1.15), f(u0 + i * b + b - .1, g - 1.6, 1.15), f(u0 + i * b + b - .1, g - .7, .08), f(u0 + i * b + .1, g - .7, .08), st(L.aw[i % L.aw.length], { r: .95 }));
   }
   const pier = plain ? 0 : L.pil || 0, bays = baysOf(L, w, plain), edge = pier || Math.min(.45, w * .06), b = (w - edge * 2) / bays;
@@ -171,7 +185,7 @@ export function facade(F, D, s, f, u0, u1, { lo, z, top }, L, id, { m0 = 0, m1 =
     const Q = { ...L, ...(L.rows?.[k] || {}) }, a = g + k * fh, c = a + fh, per = plain ? 1 : Q.per || 1;
     if (Q.log && !plain) loggia(F, D, s, f, u0 + edge, u1 - edge, a, c, Q, bays, id + k);
     else for (let i = 0; i < bays * per; i++) { const cb = b / per, x = u0 + edge + i * cb, ww = cb * (plain ? .4 : Q.w || .5), hh = fh * (plain ? .56 : Q.h || .62), y0 = a + (fh - hh) * (Q.arch || plain ? .42 : .52);
-      if (Q.bow && !plain && (Q.bow > 1 || i % 2 === (Q.bowAt || 0))) bow(F, D, f, x, a, x + cb, c, L, [id, k, i]); else win(F, D, f, x, a, x + cb, c, [x + cb / 2 - ww / 2, y0, x + cb / 2 + ww / 2, y0 + hh], plain ? behind(L) : Q, [id, k, i, Math.round(u0 * 10)]); }
+      if (Q.bow && !plain && (Q.bow.length ? Q.bow.includes(i) : Q.bow > 1 || i % 2 === (Q.bowAt || 0))) bow(F, D, f, x, a, x + cb, c, L, [id, k, i]); else win(F, D, f, x, a, x + cb, c, [x + cb / 2 - ww / 2, y0, x + cb / 2 + ww / 2, y0 + hh], plain ? behind(L) : Q, [id, k, i, Math.round(u0 * 10)]); }
     if (!plain && k && Q.line) mould(F, f, u0, u1, [[0, a - .22], [.09, a - .16], [.14, a - .02], [0, a + .04]], trim, m0, m1);
   }
   F.rect(f, u0 + edge, g + n * fh, u1 - edge, roof, 0, wall);
@@ -189,6 +203,7 @@ export function facade(F, D, s, f, u0, u1, { lo, z, top }, L, id, { m0 = 0, m1 =
   if (!plain && L.balc) balconies(F, D, s, f, u0 + edge, b, bays, g, fh, L);
   if (!plain && L.can) canopy(F, s, f, u0, u1, g, L);
   if (!plain && L.rail) railing(D, s, f, u0, u1, roof, L);
+  if (!plain && !above && L.tub) EXTRA.tub?.(F, D, f, u0, u1, z, g - (L.mez || 0), L, id);
   if (!plain && !above && L.sign) signs(F, D, s, f, u0, u1, g - (L.mez || 0), z, L, id);
 }
 
@@ -276,6 +291,14 @@ function signs(F, D, s, f, u0, u1, g, z, L, id) {
 // An iron fire escape: a landing at every upper floor, stairs between them.
 export function escape(s, f, u, g, fh, n) { const L = 3.2, o = 1.05; for (let k = 1; k <= n; k++) { const z = g + (k - 1) * fh + .35; for (const d of [.05, .4, .75, o]) s.rod(f(u, z, d), f(u + L, z, d), .025, IRON, 4); for (let i = 0; i <= 8; i++) s.rod(f(u + L * i / 8, z, .05), f(u + L * i / 8, z, o), .014, IRON, 3); for (const h of [.5, 1]) { s.rod(f(u, z + h, o), f(u + L, z + h, o), .02, IRON, 4); for (const e of [0, L]) s.rod(f(u + e, z + h, 0), f(u + e, z + h, o), .02, IRON, 4); } for (const e of [0, L / 2, L]) s.rod(f(u + e, z, o), f(u + e, z + 1, o), .02, IRON, 4); if (k < n) { const a = k % 2 ? .5 : L - .5, b = L - a; for (const d of [.42, .9]) s.rod(f(u + a, z, d), f(u + b, z + fh, d), .03, IRON, 4); for (let i = 1; i < 10; i++) s.rod(f(u + a + (b - a) * i / 10, z + fh * i / 10, .42), f(u + a + (b - a) * i / 10, z + fh * i / 10, .9), .018, IRON, 3); } } }
 
+// The old house behind a shop front, its gable to the street: b.gable = [wall, how far back, how deep, height of the ridge, wall colour, roof colour]
+function house(F, f, z, [, d0, deep, h, c, r]) {
+  const wall = st(c, { r: .9 }), roof = st(r, { r: .95 }), m = f.l / 2, a = -d0, b = -d0 - deep, z0 = z - .9;
+  for (const [d, l, q] of [[a, .35, f.l - .35], [b, f.l - .35, .35]]) F.quad(f(l, z0, d), f(q, z0, d), f(q, z, d), f(l, z, d), wall).tri(f(l, z, d), f(q, z, d), f(m, z + h, d), wall);
+  if (h > 2) { F.rect(f, m - .62, z + .2, m + .62, z + 1.72, a + .03, st('#e6e2d8', { r: .8 })); F.rect(f, m - .5, z + .32, m + .5, z + 1.6, a + .05, PANES[1]); }
+  for (const [u, t] of [[f.l - .1, 1], [.1, -1]]) { const e = z - .3 * h / m, P = (k, d) => k ? f(m, z + h + .12, d) : f(u, e, d), [p, q] = t > 0 ? [a + .4, b - .3] : [b - .3, a + .4]; F.quad(P(0, p), P(0, q), P(1, q), P(1, p), roof); F.quad(P(0, q), P(0, p), P(1, p), P(1, q), roof); }
+}
+
 // One tall window with a round top that takes in several floors: b.big = [wall, where along it, width, foot, spring of the arch]
 function bigWindow(F, D, f, [, m, w, y0, y1], L, id) {
   const trim = st(L.t, { r: .8 }), bar = st('#23282a', { r: .55 }), r = w / 2, N = 16, P = (k, R) => { const a = k / N * Math.PI; return [m - Math.cos(a) * R, y1 + Math.sin(a) * R]; }, d = .26;
@@ -291,7 +314,7 @@ function bigWindow(F, D, f, [, m, w, y0, y1], L, id) {
 export function building(F, D, d, b, id) {
   const [lo, z, top] = b.z, N = b.o.length, wall = (i) => frame(b.o[i], b.o[(i + 1) % N]), all = [].concat(b.l), main = all.length > 1 ? b.main ?? b.e.reduce((m, e, i) => e === 'f' && (m < 0 || len(b.o[i], b.o[(i + 1) % N]) > len(b.o[m], b.o[(m + 1) % N])) ? i : m, -1) : -1, bend = (i, j) => { const p = b.o[i], q = b.o[j], r = b.o[(j + 1) % N], x = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); return x / (len(p, q) * len(q, r)); };
   for (let i = 0; i < N; i++) {
-    const f = wall(i), e = b.e[i], L = all[i === main ? 0 : b.end?.[i] ?? 0], prev = (i + N - 1) % N, next = (i + 1) % N, turn = (a, c) => { const t = bend(a, c); return t > .05 ? t / (1 + Math.sqrt(Math.max(0, 1 - t * t))) : 0; };
+    const f = wall(i), e = b.e[i], L = { ...all[i === main ? 0 : b.end?.[i] ?? 0], ...b.own?.[i] }, prev = (i + N - 1) % N, next = (i + 1) % N, turn = (a, c) => { const t = bend(a, c); return t > .05 ? t / (1 + Math.sqrt(Math.max(0, 1 - t * t))) : 0; };
     const open = (j) => b.e[j] === 'f' || b.e[j] === 'u';
     if (open(i) && f.l > .8) { const m0 = open(prev) ? turn(prev, i) : 0, m1 = open(next) ? turn(i, next) : 0; if (i === main && all.length > 1) { let u = 0; all.forEach((K, k) => { const v = k === all.length - 1 ? f.l : u + K.p * f.l; facade(F, D, d, f, u, v, { lo, z, top: top + (K.up || 0) }, K, id * 10 + k, { m0: k ? 0 : m0, m1: k === all.length - 1 ? m1 : 0 }); if (K.up) F.rect(f, u, top, v, top + K.up, -6, wallOf(K)); u = v; }); } else { const y = b.s?.[i] ?? z; facade(F, D, d, f, 0, f.l, { lo, z: y, top }, y === z ? L : { ...L, fall: b.fall?.[i], n: Math.max(1, L.n + Math.round((z - y) / ((top - z - (L.g || 4.6)) / Math.max(1, L.n)))) }, id * 10 + 5 + i, { m0, m1, above: e === 'u' }); } }
     else if (e === 'r' && f.l > 3) facade(F, D, d, f, 0, f.l, { lo, z, top }, { ...L, c: L.back || L.c, fin: L.fin === 'stone' ? 'brick' : L.fin }, id * 10 + 5 + i, { plain: true });
@@ -305,6 +328,8 @@ export function building(F, D, d, b, id) {
     const skin = st(all[0].back || all[0].c, { r: .9, finish: FINISH.brick }), K = { ...all[0], c: all[0].back || all[0].c, fin: all[0].fin === 'stone' ? 'brick' : all[0].fin, par: .3, g: 4.4, n: Math.max(0, Math.round((roof - z - 4.4) / 3.9)) };
     F.flat(o.map(([x, y]) => [x, y, roof]), ROOF); o.forEach((p, i) => { const f = frame(p, o[(i + 1) % o.length]); free.includes(i) && roof - z > 4 ? facade(F, D, d, f, 0, f.l, { lo, z, top: roof }, K, id * 10 + 40 + i, { plain: true }) : F.rect(f, 0, lo - .4, f.l, roof, 0, skin); });
   }
+  if (b.giant) EXTRA.giant?.(F, D, wall, b);
+  if (b.gable) house(F, wall(b.gable[0]), top + (all[0].par ?? .9), b.gable);
   if (b.big) bigWindow(F, D, wall(b.big[0]), b.big, all[0], id);
   for (const [o, z0, z1] of b.up || []) { const g = st('#8d9292', { r: .8 }); F.prism(o, z0 - .05, z1, g, ROOF); if (z1 - z0 > 2.4) for (let i = 0; i < o.length; i++) { const f = frame(o[i], o[(i + 1) % o.length]); if (f.l > 3) for (let k = 0, n = Math.round(f.l / 3.2); k < n; k++) F.rect(f, f.l * (k + .15) / n, z0 + .9, f.l * (k + .85) / n, z1 - .5, .03, pick(PANES, .3, id, i, k)); } }
 }

@@ -38,9 +38,9 @@ def off_roads(seats, wheels, taken):
     """Nobody sits where others drive or ride: a bench on a roadway or a bike path (`wheels`) steps to the nearest place beside it, at most 6 m away and not in a
     house, in the water or in `taken`. Without such a place it is left out. The map draws many of them a little off, and road widths are estimates."""
     only = lambda g: [p for p in shapely.get_parts(g) if p.geom_type == "Polygon"]; parts = only(wheels); tree, no, out, moved, lost = STRtree(parts), STRtree(only(taken)), [], 0, 0
-    stands = STRtree([Point(q[:2]) for q in seats]); free = lambda q, i: not len(tree.query(q, "dwithin", .4)) and not len(no.query(q, "dwithin", .4)) and all(k == i for k in stands.query(q, "dwithin", APART))
+    stands = STRtree([Point(q[:2]) for q in seats]); free = lambda q, i: not len(tree.query(q, "dwithin", .6)) and not len(no.query(q, "dwithin", .4)) and all(k == i for k in stands.query(q, "dwithin", APART))
     for i, (x, y, a, slab) in enumerate(seats):
-        p = Point(x, y); on = tree.query(p, "within")
+        p = Point(x, y); on = tree.query(p, "dwithin", .55)      # its feet, too, stay off the road
         if not len(on): out.append((x, y, a, slab)); continue
         best = None
         for r in (.75, 1.5, 2.25, 3, 4, 5, 6):

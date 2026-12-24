@@ -13,13 +13,13 @@ export function parse(buffer) {
 export const EXT = import.meta.env?.VITE_DATA_EXT || 'bin';
 
 const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
-const columns = new Map();                             // bundles of tiles that this thread read last
+const columns = new Map();                             // bundles of tiles and shops that this thread read last
 
 async function get(url, signal) { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; }
 
 async function column(url, i) {
   const u = url.replace(/[^/]+$/, `c${i}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
-  if (columns.size > 3) columns.delete(columns.keys().next().value); return c;
+  if (columns.size > 6) columns.delete(columns.keys().next().value); return c;
 }
 
 // some hosts serve only text: tools/text-data.mjs stores the same bytes as a base64 JSON string
@@ -27,7 +27,7 @@ const plain = (buf) => new Uint8Array(buf, 0, 1)[0] === 0x22 ? unpack(JSON.parse
 export const bytes = async (url, signal) => plain(await (await get(url, signal)).arrayBuffer());                       // a file as it is, such as the recording in public/music
 
 export async function load(url) {
-  const tile = url.match(/\/tiles\/((-?\d+)_-?\d+)\.json$/); let buf = tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
+  const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
   // some hosts unpack gzip for us, some do not
   if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

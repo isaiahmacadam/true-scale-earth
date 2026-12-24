@@ -127,7 +127,7 @@ export function patch(mat, h = {}) {
     else s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS.replaceAll('SHADOW_AT', h.shadowAt || 'vW + N * 3.2'));
     if (h.after) h.after(s);
   };
-  mat.customProgramCacheKey = () => (h.key || mat.uuid);
+  mat.customProgramCacheKey = () => (h.key || mat.uuid); mat.userData.holes = /\bdiscard\b/.test(Object.values(h).join());      // see order.js
   return mat;
 }
 

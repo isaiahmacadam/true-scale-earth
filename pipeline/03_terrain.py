@@ -82,10 +82,11 @@ if __name__ == "__main__":
     def learn(more):
         for k, l in more.items(): known.setdefault(k, []).extend(l)
         (CACHE / "raised.json").write_text(json.dumps(known)); common._raised = known; return bool(more)
-    learn({}); xy, z, chains, raised = roads.solve(seg, dtm, dsm); learn(raised); learn(roads.ramps(seg, xy, z, chains))
+    learn({}); xy, z, chains, raised = roads.solve(seg, dtm, dsm); learn(raised); learn(roads.heads(seg, xy, z, chains, dtm, dsm)); learn(roads.ramps(seg, xy, z, chains))
     for _ in range(4):
         xy, z, chains, _r = roads.solve(seg, dtm, dsm, measured=True); flat = roads.flatten(v, xy, z, chains)
         if not learn(roads.conflicts(flat, xy, z, chains)): break
+    learn(roads.walkways(seg, v, dsm))
     chains += roads.touch(flat, xy, z, chains); pick = lambda f: np.concatenate([c["n"] for c in chains if f(c)] or [[]]).astype(int)
     np.savez(CACHE / "profile.npz", xy=xy, z=z, bridge=pick(lambda c: c["kind"] == "bridge"), flat=np.setdiff1d(pick(lambda c: c.get("flat")), pick(lambda c: c["kind"] == "bridge" and not c.get("flat"))))
     land = v; v = roads.flatten(v, xy, z, chains); v = np.where(sea, land, v)

@@ -215,12 +215,12 @@ if __name__ == "__main__":
         return False
 
     # --- tracks beside the road and paths of their own. Where the road covers one, its bikes get a lane on the road, further below
-    seen, rows, over_road = [], [], []; high = STRtree([r["g"] if r["deck"] else shapely.Point() for r in R])
+    seen, rows, over_road = [], [], []
     for g, one, deck, walk in T:
         r = told(g, 20, False); k = OWN + DECK * deck
         cross = [R[j] for j in road.query(g, "intersects") if R[j]["deck"] == deck and apart(turn(g, g.project(shapely.shortest_line(g, R[j]["g"]).centroid)), turn(R[j]["g"], R[j]["g"].project(shapely.shortest_line(g, R[j]["g"]).centroid))) > .5]
         over = shapely.union_all([o["body"] for o in cross]) if cross else shapely.Point()
-        if deck: free = [] if one and any(apart(turn(R[j]["g"], R[j]["g"].project(p)), turn(g, g.length / 2)) < .4 for p in [g.interpolate(.5, normalized=True)] for j in high.query(p, "dwithin", 14)) else [(q, 3.) for q in lines(g, 5)]
+        if deck: free = [(q, 2.3 if one else 3.7) for q in lines(g, 5)]      # a bridge has a surface of its own for it, see decking.py
         else: free = [e for q in lines(g.difference(over.buffer(.6)) if cross else g, 5) for e in centred(q, bed, bt)]
         for q in lines(g.intersection(over), 3.5):          # where cars cross it: green, between two rows of white squares
             if q.length < 45 and any(q.distance(e) < 5 for e, _ in free): out.line(k + GREEN, q); out.line(k + FEET, q); out.km["over a road"] += q.length / 1000; over_road += [(q, max(e, key=lambda f: f[0])[1])] if (e := [(-q.distance(e), w) for e, w in free if q.distance(e) < 5]) and not one and max(e)[1] > 1.9 and not deck and not walk and r is not None and r["bikeway_type"] == "Protected Bike Lanes" else []
@@ -240,6 +240,8 @@ if __name__ == "__main__":
         if r["link"] or g.length < 12: continue
         w = told(g, 16, True)
         if not w: continue
+        p = g.interpolate(.5, normalized=True); c = w["g"].interpolate(w["g"].project(p))      # a street below a bridge, or the bridge above it, may be the one that the list means
+        if any(R[j]["deck"] != r["deck"] and R[j]["g"].distance(c) < g.distance(c) - 1 and apart(turn(R[j]["g"], R[j]["g"].project(c)), turn(g, g.length / 2)) < .4 for j in road.query(c, "dwithin", 16)): short["the list means the street above or below"] += g.length; continue
         stop = [R[j]["body"].buffer(1) for j in r["cross"]] + [zebra[k] for k in zt.query(g, "dwithin", 3)]; free = lines(g.difference(shapely.union_all(stop)) if stop else g, 9)
         k = OWN + DECK * r["deck"]
         for side in (1,) if r["ow"] and w["bikeway_direction"] != "CFlow" else (1, -1):          # with the line on its right, against it on its left

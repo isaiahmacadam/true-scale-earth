@@ -5,11 +5,11 @@ import * as THREE from 'three';
 import { U } from '../core/shared.js';
 
 export class Shade {
-  constructor(renderer, terrain, ext) {
-    this.r = renderer; const { w, h, z } = terrain, half = new Uint16Array(w * h); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(z[i]);
+  constructor(renderer, terrain, ext, cell = 3) {      // metres, the size of a cell
+    this.r = renderer; const { w, h, cm } = terrain, half = new Uint16Array(w * h); for (let i = 0; i < half.length; i++) half[i] = THREE.DataUtils.toHalfFloat(cm[i] / 100 - 20);
     this.ground = new THREE.DataTexture(half, w, h, THREE.RedFormat, THREE.HalfFloatType); this.ground.minFilter = this.ground.magFilter = THREE.LinearFilter; this.ground.needsUpdate = true;
     this.ground.onUpdate = () => { this.ground.image = { data: null, width: w, height: h }; this.ground.onUpdate = null; };      // from then on only the graphics card holds it: 8 MB
-    const W = Math.round((ext[2] - ext[0]) / 3), H = Math.round((ext[3] - ext[1]) / 3);
+    const W = Math.round((ext[2] - ext[0]) / cell), H = Math.round((ext[3] - ext[1]) / cell);
     this.rt = new THREE.WebGLRenderTarget(W, H, { format: THREE.RedFormat, type: THREE.HalfFloatType, depthBuffer: false }); U.uShade.value = this.rt.texture; U.uGround.value = this.ground;
     this.mat = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false,
       uniforms: { uG: { value: this.ground }, uM: U.uMaps, uD: { value: new THREE.Vector3() }, uS: { value: new THREE.Vector2(ext[2] - ext[0], ext[3] - ext[1]) } },

@@ -1,11 +1,18 @@
 /* True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md */
 /* Phones and tablets: two thumbs, a low screen. Left, the stick appears where the thumb lands. Right, only what a ride needs.
    Everything else waits behind the menu button and the vehicle button. */
+/* the ends of the screen beside the turned game, where the browser's own bars lie */
+body.turned, html:has(body.turned) { background: #10202a; }
 .turned :is(#view, #ui, #intro) { inset: auto; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: translateX(var(--h)) rotate(90deg); } .turned.left :is(#view, #ui, #intro) { transform: translateY(var(--w)) rotate(-90deg); }
 .turned .panel, .turned .panel * { touch-action: none; }
 .touch, .menu, .more, .thumbs, .shut { display: none; } .turned :is(.start, .shade), body:not(.turned) .sideways { display: none; }
 .sideways { position: absolute; left: 50%; top: 50%; display: grid; justify-items: center; gap: 14px; padding: 22px 26px; border-radius: 20px; background: var(--panel); font-size: 18px; font-weight: 600; white-space: nowrap; pointer-events: none; transform: translate(-50%, -50%) rotate(-90deg); animation: told 5.5s both; } .left .sideways { transform: translate(-50%, -50%) rotate(90deg); --way: 90deg; }
+.sideways small { margin-top: -6px; font-size: 14px; font-weight: 500; color: var(--soft); }
 .sideways svg { width: 56px; height: 56px; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; rotate: var(--way, -90deg); animation: tip 1.6s .9s ease-in-out both; } @keyframes tip { from { rotate: 0deg; } } @keyframes told { 0%, 8% { opacity: 0; } 16%, 90% { opacity: 1; } 100% { opacity: 0; } } @media (prefers-reduced-motion: reduce) { .sideways svg { animation: none; } }
+/* how to get Safari's bars out of the way, see room.js. Whatever else has something to say goes first */
+.room { position: absolute; left: 50%; top: calc(max(12px, var(--st)) + 60px); transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 2px 2px 2px 14px; border-radius: 14px; background: var(--glass); font-size: 14px; line-height: 1.3; white-space: nowrap; pointer-events: auto; animation: appear .5s both; } .room p { margin: 0; } .room b { display: block; font-weight: 650; }
+.room svg { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; } .room button { display: grid; place-items: center; width: 44px; height: 48px; } .room button svg { width: 14px; height: 14px; }
+.turned .room, :is(.flying, .afloat, .busy, .quiet, .title, .leaving) .room, #ui:has(.panel h2, .map, .paused, .hint:not(.off), .card:not(.off), .offer:not(.off), .tools.open, .more.open) .room { display: none; }
 @keyframes appear { from { opacity: 0; } }
 .is-touch {
   --out: 14px;                                          /* how far the thumb buttons stay from the corner */
@@ -27,7 +34,7 @@
   .lever { position: absolute; right: 0; bottom: 0; width: 58px; height: min(196px, calc(var(--h) - var(--st) - var(--sb) - 92px)); border-radius: 18px; background: linear-gradient(0deg, rgba(226, 85, 58, .55) calc(14px + 14%), rgba(12, 24, 31, .62) 0); border: 1px solid var(--line); pointer-events: auto; touch-action: none; }
   .lever::before { content: ''; position: absolute; left: 8px; right: 8px; top: calc(50% - 1px); height: 2px; background: var(--go); } .speed .gas { display: none; }
   .lever i { position: absolute; left: 5px; right: 5px; height: 28px; bottom: calc(min(1, var(--g, 0)) * (100% - 28px)); border-radius: 12px; background: #f4f7f6; box-shadow: 0 2px 8px rgba(0, 0, 0, .4); } .lever i::after { content: ''; position: absolute; left: 12px; right: 12px; top: 13px; height: 2px; background: #10202a; }
-  .flying .touch .boost { right: 72px; width: 72px; height: 72px; font-size: 15px; } .flying .touch .mid { right: 141px; bottom: 80px; } .flying .touch .kind { right: 83px; bottom: 86px; } .flying .more.open { right: calc(max(var(--out), var(--sr)) + 142px); } #ui:has(.more.open) :is(.card, .hint) { opacity: 0; }
+  .flying .touch .boost { right: 72px; width: 72px; height: 72px; font-size: 15px; } .flying .touch .mid { right: 141px; bottom: 80px; } .flying .touch .kind { right: 83px; bottom: 86px; } .flying .more.open { right: calc(max(var(--out), var(--sr)) + 142px); } /* in an aircraft the row of vehicles lies over the button for bolder moves */ .flying:has(.more.open) .touch [data-a=jump] { visibility: hidden; } #ui:has(.more.open) :is(.card, .hint) { opacity: 0; }
   /* inside the inner ring is slow, outside is fast; on foot a word says which */
   .stick.rim { border-color: var(--go); } .stick u { position: absolute; inset: 26px; border-radius: 50%; border: 1.5px dashed rgba(244, 247, 246, .4); } .stick::after { content: attr(data-gait); position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); text-align: center; font-size: 14px; font-weight: 650; }
   .afoot .touch .boost, .afoot .more [data-b=mode] { display: none; } .afoot .touch .mid { right: 0; width: 82px; height: 82px; font-size: 16px; }

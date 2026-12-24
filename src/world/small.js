@@ -17,7 +17,7 @@ export function upTo(steps, size) { let a = 0, b = steps.length; while (a < b) {
 // a second geometry on the same corners, without the parts below `size`
 export function without(geo, size) { const g = new THREE.BufferGeometry(); g.attributes = { ...geo.attributes }; g.index = new THREE.BufferAttribute(geo.index.array.slice(0, upTo(geo.userData.steps, size)), 1); g.boundingSphere = geo.boundingSphere; return g; }
 
-const eye = new THREE.Vector3(), box = new THREE.Box3();
+const eye = new THREE.Vector3(), box = new THREE.Box3(), SPECK = 1.5;
 // metres covered by one pixel at the nearest point of a box, and the way there
 export function away(mesh, camera) { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); return box.distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)); }
 export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements[5] * (renderer.tall || renderer.domElement.height));
@@ -52,9 +52,31 @@ export function lighten(mesh) {
   mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
 }
 
+// Leaves a whole object out while it is smaller than a pixel or so: a bell or a lamp of a building two kilometres away. Each costs a drawing of its own.
+const span = new THREE.Vector3();
+export function speck(mesh) {
+  const g = mesh.geometry, before = mesh.onBeforeRender, after = mesh.onAfterRender; if (!g.boundingBox) g.computeBoundingBox(); let was = null;
+  mesh.onBeforeRender = function (r, s, camera, geo, ...more) { before.call(this, r, s, camera, geo, ...more); const px = away(mesh, camera) * pixel(r, camera); if (box.getSize(span).length() >= px * SPECK) return; was = { ...geo.drawRange }; first(geo, 0); };
+  mesh.onAfterRender = function (...a) { if (was) g.setDrawRange(was.start, was.count); was = null; after.apply(this, a); }; return mesh;
+}
+
 // The graphics card keeps its own copy of a shape. For shapes that never change, ours is given up once it is there: that halves
 // the memory of the city. If the card loses its copies, the page starts again at the same place (see main.js).
 export function handOver(geo) { for (const a of [...Object.values(geo.attributes), geo.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); return geo; }
+
+// That only happens once a shape is first drawn, and most hand-made buildings stand where a visitor never looks: until then they were kept
+// twice. So when everything has loaded, the waiting shapes go to the graphics card one by one, by drawing none of their corners. `soon` hands
+// a shape over and puts it on that list; call `stow` on every frame, at most `room` bytes and at least one shape each time.
+const waiting = new Set(); let nothing = null;
+export function soon(geo) { const done = () => { waiting.delete(geo); geo.removeEventListener('dispose', done); }; waiting.add(geo); geo.addEventListener('dispose', done); return handOver(geo); }
+export function stow(renderer, room = 2e6) {
+  if (!waiting.size) return 0; const { mesh, target, eye } = nothing ||= { mesh: Object.assign(new THREE.Mesh(undefined, new THREE.MeshBasicMaterial()), { frustumCulled: false }), target: new THREE.WebGLRenderTarget(1, 1), eye: new THREE.OrthographicCamera() }, was = renderer.getRenderTarget(), { shadowMap } = renderer, auto = shadowMap.autoUpdate; shadowMap.autoUpdate = false; renderer.setRenderTarget(target);
+  for (const geo of waiting) {
+    waiting.delete(geo); const all = [...Object.values(geo.attributes), geo.index].filter((a) => a?.array.length); if (!all.length) continue; const size = all.reduce((n, a) => n + a.array.byteLength, 0), { start, count } = geo.drawRange;
+    if (!geo.boundingSphere) geo.computeBoundingSphere(); geo.setDrawRange(0, 0); mesh.geometry = geo; renderer.render(mesh, eye); geo.setDrawRange(start, count); if ((room -= size) <= 0) break;
+  }
+  renderer.setRenderTarget(was); shadowMap.autoUpdate = auto; return waiting.size;
+}
 
 // A stand-in for a boat from afar: its hull with a pointed bow and one block for the cabin, in the average colours of the model.
 // Everything is read off the model: x runs to the bow, y up. 26 triangles.

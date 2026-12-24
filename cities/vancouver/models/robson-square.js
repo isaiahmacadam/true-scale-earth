@@ -36,7 +36,7 @@ export function garden(s, F) {
     bed(u0, v0, u1, v1, z, { h = .35, n = 1, size = 1, under } = {}) { o.flat(u0, v0, u1, v1, z, soil, under === undefined ? undefined : { under }); o.edge(u0, v0, u1, v1, z, h); const m = Math.round((u1 - u0) * (v1 - v0) / 3 * n); for (let i = 0; i < m; i++) o.shrub(u0 + .7 + rnd(u0, v0, i, 1) * (u1 - u0 - 1.4), v0 + .7 + rnd(u0, v0, i, 2) * (v1 - v0 - 1.4), z, (.5 + rnd(u0, v0, i, 3) * .6) * size); return o; },
     shrub(u, v, z, r) { const [x, y] = pt(u, v); shrubs.push({ x, y, z: z + r * .3, r, low: z, a: u * 3, s: r * .72, tone: TONES[Math.floor(rnd(Math.round(u * 9), Math.round(v * 9)) * 5)] }); return o; },
     pool(u0, v0, u1, v1, z) { o.flat(u0, v0, u1, v1, z, water); o.edge(u0, v0, u1, v1, z, .22, .45); return o; },
-    trees(list) { for (const [u, v, h, r, k] of list) s.tree(...pt(u, v), h, r ?? h * .33, k ?? 0); return o; },
+    trees(list) { for (const [u, v, h, r, k, z] of list) s.tree(...pt(u, v), h, r ?? h * .33, k ?? 0, z); return o; },      // z: the soil of a planter that isn't ground
     // a slim railing along an open edge, through points in plan
     rail(z, ...line) { s.railing(line.map(([u, v, h]) => pt(u, v, h ?? z)), 1.05, bar, 2.2); return o; },
     // a sheet of water running down a wall, from u0 to u1 in front of the wall at v

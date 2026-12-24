@@ -18,6 +18,8 @@ FLAT = (0, 1, 2, 3, 4, 5, 6)     # benches, hydrants, bins, stops, bicycle racks
 BANK = .4               # rise per metre
 HIGH = {8: 9, 9: 11, 10: 7, 11: 9}     # metres, of what reaches up to a low bridge; other things end below 4
 EDGE = .45              # metres from the railing of a deck or the rim of a dock
+CREST = .06            # the middle of the wall at the edge of a deck, where a lamp stands that has no room beside the lanes
+CLEAR, ONTO, FAR = .45, 6., 8.   # metres from the edges of a sidewalk on a bridge, how far a lamp may move to get onto it, and how far out of the traffic
 
 
 def lane_area(r):
@@ -51,10 +53,12 @@ class Footing:
         # what is drawn as land: the mapped shore, the surfaces that reach past it, and the ground that hand-made models lay
         solid = [*G["final"].values(), *[area for _, area, _ in G["paving"].lay], built()]
         self.dry, self.road = shapely.box(*(EXTENT if G["sea"].is_empty else G["sea"].bounds)).difference(G["sea"]).union(shapely.union_all(solid, grid_size=.01)), G["final"]["road"]
-        self.inner, self.rim, self.beside = self.deck.buffer(-EDGE), self.dock.buffer(-EDGE), self.rail.buffer(1.6).boundary
+        self.walk = shapely.union_all([g for m, g in G["on_deck"] if m == 1]).buffer(-CLEAR); shapely.prepare(self.walk)
+        self.crest = self.deck.buffer(-CREST).boundary; self.inner, self.rim, self.beside = self.deck.buffer(-EDGE), self.dock.buffer(-EDGE), self.rail.buffer(1.6).boundary
         for g in (self.deck, self.rail, self.dock, self.dry, self.road, self.inner, self.rim): shapely.prepare(g)
         areas = lambda rows: [q for r in rows if "lay" in r and r["cls"] != "living_street" and (q := lane_area(r)) is not None]
-        self.lanes = areas(G["decks"]); self.tree = STRtree(self.lanes); self.below = areas(G["streets"]); self.streets = STRtree(self.below); self.kerb = self.road.boundary; shapely.prepare(self.kerb)
+        self.lanes = areas(G["decks"]); self.tree = STRtree(self.lanes); self.room = self.inner.difference(shapely.union_all([*self.lanes, *(g for m, g in G["on_deck"] if m == 6), *(l.buffer(CLEAR) for _, l in G["dividers"])])).intersection(shapely.union_all([self.deck.boundary, *(l for _, l in G["dividers"])]).buffer(3 * CLEAR)).buffer(-.05); shapely.prepare(self.room)      # beside the traffic, close to a wall or a curb
+        self.below = areas(G["streets"]); self.streets = STRtree(self.below); self.kerb = self.road.boundary; shapely.prepare(self.kerb)
 
     def stand(self, x, y, high=0):
         """Where a mapped object `high` metres tall really stands: (level, x, y), or None if nothing there can carry it."""
@@ -87,9 +91,12 @@ class Footing:
 
     def aside(self, x, y):
         """On a deck, and out of its lanes: at the railing if it was mapped in the traffic."""
-        p = self.near(self.inner, self.deck, Point(x, y))
-        if any(self.lanes[k].contains(p) for k in self.tree.query(p, "intersects")): p = shapely.ops.nearest_points(self.inner.boundary, p)[0]
-        return p.x, p.y
+        p = Point(x, y); q = self.near(self.walk, self.walk, p) if not self.walk.is_empty else None
+        if q is not None and q.distance(p) < ONTO: return q.x, q.y            # on the sidewalk, clear of the parapet, of the barrier and of the track for bikes
+        if self.room.contains(p): return p.x, p.y
+        q = shapely.ops.nearest_points(self.room, p)[0] if self.room.distance(p) < FAR else None
+        if q is None: p = self.near(self.inner, self.deck, p); q = shapely.ops.nearest_points(self.crest, p)[0] if any(self.lanes[k].contains(p) for k in self.tree.query(p, "intersects")) else p      # no room beside the lanes: on the railing itself
+        return q.x, q.y
 
 
 def tilt(z, x, y, r=1.5):

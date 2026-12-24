@@ -135,10 +135,15 @@ def shelve(code, land):
     out[change] = np.clip(np.round((new[change] + 1) * 100), 1, 1000).astype(np.uint16) + SAND; print("beaches run on under the water:", int(wet.sum()), "m2", flush=True); return out
 
 
-def docks(found):
-    """What lies flat in the water off the park is rock, not a floating dock. A swimming raft is only there in summer, the game draws it."""
+def lasting(found):
+    """All of these docks but the swimming rafts, whoever has mapped them: they are only there in summer, and the game draws them."""
     b = ROOT / "cities" / CITY / "beaches.json"; rafts = [Point(r["at"]).buffer(9) for r in json.loads(b.read_text()).get("summer", {}).get("rafts", [])] if b.exists() else []
-    found = [g for g in found if not any(r.intersects(g) and g.area < 250 for r in rafts)]; f = np.load(CACHE / "fore.npy", mmap_mode="r"); out = []
+    return [g for g in found if not any(r.intersects(g) and g.area < 250 for r in rafts)]
+
+
+def docks(found):
+    """What lies flat in the water off the park is rock, not a floating dock."""
+    f = np.load(CACHE / "fore.npy", mmap_mode="r"); out = []
     for g in found:
         x0, y0, x1, y1 = g.bounds; X, Y = np.meshgrid(np.arange(math.floor(x0), x1 + 1), np.arange(math.floor(y0), y1 + 1)); m = shapely.contains_xy(g, X, Y)
         if not m.any() or (f[np.clip((Y[m] + OY - Y0).astype(int), 0, f.shape[0] - 1), np.clip((X[m] + OX - X0).astype(int), 0, f.shape[1] - 1)] > 0).mean() < .25: out.append(g)
@@ -177,7 +182,7 @@ def logs(sand, inland, walks):
     """The logs people lean on along the beaches, one by one from the scan: long, narrow, knee-high things on dry sand.
     Returns rows of kind, x, y, angle. Longer ones are laid as two or three, the way the city lays them end to end.
     The scan is from August 2018. Fewer came back after 2020: today the rows at the back are whole and those nearer the water half as
-    full (news reports and photos of 2022 to 2024, which half is a guess). `inland` is where the beach ends towards the city. Nothing lies on `walks`: what the scan saw there were people, benches and bins."""
+    full (news reports and photos of 2022 to 2024, which half is a guess). `inland` is where the beach ends towards the city. Nothing lies on `walks` (paving, and the edge stones of a quay): what the scan saw there were people, benches and bins."""
     raw, dtm = (np.load(CACHE / n, mmap_mode="r") for n in ("dsm_raw.npy", "dtm.npy")); near = burn([sand.buffer(6)], .5) > 0; out = []; shapely.prepare(inland); clear = walks.buffer(.5); shapely.prepare(clear); dice = np.random.default_rng(11)
     for part in ndi.find_objects(ndi.label(near)[0]):
         r, g = np.asarray(raw[part]), np.asarray(dtm[part]); d = np.where(np.isnan(r), 0, r - g); tall = ndi.binary_dilation(ndi.binary_opening(d > 1.3), iterations=3); lab, _ = ndi.label((d > .17) & near[part] & (g > .9) & ~tall, np.ones((3, 3)))

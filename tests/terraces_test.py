@@ -35,4 +35,7 @@ bare = [k for k, s in step.items() if s > .35 and rim.distance(shapely.Point(k[1
 # two walls, one 14 m behind the other: there is no room for two terraces, and no cliff in the middle of one
 stairs = np.where(x < 46, 19., np.where(x < 60, 13., 6.)); land, area, high, low = build(stairs)
 assert area.area > 500 and terraces.cliffs(area, high).is_empty, "a terrace has a cliff in it"
+# a road runs through the wall into a tunnel: above it the wall goes on, elsewhere a gap stays a gap
+half = lambda a, b: dict(p=np.column_stack([np.full(b - a, 60.), np.arange(a, b)]).astype(float), up=np.full(b - a, 13.), down=np.full(b - a, 6.))
+assert len(terraces.join([half(10, 40), half(50, 90)], [shapely.Point(63, 45)])) == 1 and len(terraces.join([half(10, 40), half(50, 90)], [])) == 2, "walls beside a tunnel"
 print("terraces ok")

@@ -68,10 +68,10 @@ export class Way {
 // somebody drops back to keep them company.
 class Run {
   constructor(all, place, me, now, event, n, fresh) {
-    this.all = all; this.cast = []; this.things = []; this.time = 0; const P = all.people, r = P.rnd, way = this.way = new Way(P, place.at, 125); if (way.L < 110) return; const far = (s) => { way.at(s, 0, Q); return hypot(Q.x - me.x, Q.y - me.y); }; if (far(way.L - 1) > far(1)) way.flip(); const from = way.at(3, 0, {});        // they come from the farther end if (hypot(from.x - me.x, from.y - me.y) < 45 && !fresh) return;
+    this.all = all; this.cast = []; this.things = []; this.time = 0; const P = all.people, r = P.rnd, way = this.way = place.way || new Way(P, place.at, 125); if (!place.way) { if (way.L < 110) return; const far = (s) => { way.at(s, 0, Q); return hypot(Q.x - me.x, Q.y - me.y); }; if (far(way.L - 1) > far(1)) way.flip(); } const from = way.at(3, 0, {});        // they come from the farther end if (hypot(from.x - me.x, from.y - me.y) < 45 && !fresh) return;
     const shirt = event.shirt && pack(event.shirt); let gap = 0;
     for (let i = 0; i < n; i++) {      // `gap`: how far behind the first; the pack gets thinner towards its end
-      const last = i === n - 1, mate = i === n - 2, s = 1 - gap, o = way.at(max(0, s), 0, {}), p = all.put('jog', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'trot'); Object.assign(p, { moves: true, run: s, gap, home: last ? .45 : mate ? -.45 : [-.75, .1, .9][i % 3] + (r() - .5) * .35, lane: 0, v: 2.6, swing: r() * 6, last, mate, puff: 9 + r() * 5, zTo: o.z, notice: r() < .3 });
+      const last = i === n - 1, mate = i === n - 2, s = (place.start || 1) - gap, o = way.at(max(0, s), 0, {}), p = all.put('jog', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'trot'); Object.assign(p, { moves: true, run: s, gap, home: last ? .45 : mate ? -.45 : [-.75, .1, .9][i % 3] + (r() - .5) * .35, lane: 0, v: 2.6, swing: r() * 6, last, mate, puff: 9 + r() * 5, zTo: o.z, notice: r() < .3 });
       p.lane = p.home; if (shirt && r() < .55) p.tone[2] = shirt; if (last) p.lines = event.behind; if (s < 0 || !fresh) p.grow = 0; this.cast.push(p); gap += i % 3 === 2 ? 1.5 + r() * 1.1 + i * .10 : .35 + r() * .5; if (i === n - 3) gap += 9;
     } this.pace = 2.55 + r() * .2;
   }

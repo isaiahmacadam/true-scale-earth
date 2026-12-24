@@ -66,7 +66,7 @@ if __name__ == "__main__":
         c = np.mean([nodes[n] for n in near], 0); names = {d[2] for d in ds if d[2]}
         for n in near: ctrl_of[n] = len(C)
         C.append([c[0], c[1], big[0] % math.pi, 1 if len(names) < 2 and all(deg[n] < 3 for n in near) else 0])
-    C = np.array(C)
+    C = np.array(C).reshape(-1, 4)      # no lights at all: still four columns
 
     # walking: sidewalks, paths and crossings
     wide = [r for r in G["decks"] if min(r.get("hw", [0])) > 9]; spans = STRtree([r["g"] for r in wide]); inner = G["road_deck"].buffer(-1.5); shapely.prepare(inner)

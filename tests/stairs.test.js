@@ -19,6 +19,11 @@ test('whoever walks up the stairs stands on them, not in them', () => {
   for (let x = 4.2; x < 14.5; x += .1) { const z = s.land.at(x, .5, was + .5); assert.ok(z !== null && z >= was - .01, `${x}`); assert.ok(z > hill([x]) - .02 && z < hill([x]) + .4, `${x}: ${z}`); was = z; }
 });
 
+test('a flight up to a bridge climbs to the height it is given, not along the ground', () => {
+  const s = new Site({ level: () => 12 }), [f] = stairs(s, [], [[0, 2.4, 1, 20, 12.2, 0, 0, 14, 0]]); assert.ok(Math.abs(f.z0 - 12.2) < .1 && Math.abs(f.z1 - 20) < .1, `${f.z0} to ${f.z1}`);
+  const z = s.land.at(7, 0, 17); assert.ok(z > 15.5 && z < 16.8, `half way up one stands at ${z}`);
+});
+
 test('in the city no ground shows through the steps', () => {
   const base = new URL('../public/data/vancouver/', import.meta.url), man = JSON.parse(readFileSync(new URL('city.json', base))), b = gunzipSync(readFileSync(new URL('terrain.bin', base))), s = new Site(landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, base)), h = ([x, y]) => s.height([x, y]);
   const list = JSON.parse(readFileSync(new URL('../cities/vancouver/models/outdoor-stairs.json', import.meta.url))).flights, made = list.map((r) => flight(h, r)).filter(Boolean); assert.ok(made.length > 200, `${made.length} flights`);

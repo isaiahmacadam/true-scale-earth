@@ -37,9 +37,11 @@ export const carried = (S, v, tip) => Math.min(1, (v / S.off) ** 2) * (.84 + ((t
 // ---- what is there --------------------------------------------------------------------------------------------------
 // Is there really water to float on here, for something at height z? Docks stand above it.
 export function afloat(r, x, y, z) { const w = r.sky.water(x, y); return w !== null && r.t.surface(x, y, z + 1) < w + .15 ? w : null; }
+// the ground around the city; the map of it has no sea bed, only a flat 0 a hand's breadth below the water
+const far = (sky, x, y) => (sky.water(x, y) === null ? sky.farGround(x, y) : -10);
 // the floor under a point near height z: street, field, dock, bridge or roof
 export function floor(r, x, y, z) {
-  const { sky, t } = r; let g = sky.inCity(x, y) ? t.surface(x, y, z + 1) : sky.hard(x, y) ? sky.top(x, y) : sky.farGround(x, y); const d = sky.deck(x, y); if (d && z > d[0] - .2) g = Math.max(g, d[0] + 1.9);
+  const { sky, t } = r; let g = sky.inCity(x, y) ? t.surface(x, y, z + 1) : sky.hard(x, y) ? sky.top(x, y) : far(sky, x, y); const d = sky.deck(x, y); if (d && z > d[0] - .2) g = Math.max(g, d[0] + 1.9);
   if (sky.inCity(x, y) && sky.hard(x, y)) { const top = sky.top(x, y); if (top > g + 2 && z > top - 1.6) g = top; } return g;
 }
 // what a point is inside of: { n: the way out, deep, floor } or { tree } or null
@@ -48,7 +50,7 @@ export function solid(r, x, y, z, u) {
     const c = Math.cos(b.a), s = Math.sin(b.a), l = c * (x - b.x) + s * (y - b.y), w = c * (y - b.y) - s * (x - b.x); if (Math.abs(l) > b.l || Math.abs(w) > b.w) continue; const top = b.z + (b.h ?? 1.5); if (top - z < .8 && u[2] < 0) return { n: [0, 0, 1], deep: top - z, floor: true };
     const long = b.l - Math.abs(l) < b.w - Math.abs(w), k = Math.sign(long ? l : w) || 1; return { n: long ? [c * k, s * k, 0] : [-s * k, c * k, 0], deep: .3 }; }
   const { sky } = r, d = sky.deck(x, y); if (d && z > d[0] && z < d[0] + 1.9) return rim(r, x, y, u) || (d[0] + 1.9 - z < 1.3 ? { n: [0, 0, 1], deep: d[0] + 1.9 - z, floor: true } : { n: [0, 0, -1], deep: z - d[0] });
-  const city = sky.inCity(x, y), g = city ? r.t.surface(x, y, z + 1) : sky.farGround(x, y); if (z < g) return g - z < 2.4 ? { n: slope(r, x, y, z), deep: g - z, floor: true } : { n: out(r, x, y, z, u), deep: 1 };
+  const city = sky.inCity(x, y), g = city ? r.t.surface(x, y, z + 1) : far(sky, x, y); if (z < g) return g - z < 2.4 ? { n: slope(r, x, y, z), deep: g - z, floor: true } : { n: out(r, x, y, z, u), deep: 1 };
   const top = sky.top(x, y), wet = sky.water(x, y); if (z >= top || (wet !== null && top < wet + .5)) return null;
   if (!sky.hard(x, y)) return { tree: true }; return top - z < 1.5 && u[2] < 2 ? { n: [0, 0, 1], deep: top - z, floor: true } : { n: out(r, x, y, z, u), deep: .6 };
 }
@@ -170,10 +172,17 @@ function settle(r, f, dt) {
 // grip: the share of the weight on the floats that drags; slip: m/s at which half of it does; digs: how many times more it drags
 // once it has slid a long way, with earth or sand piled up ahead of the floats, or their keels scraped flat
 const HARD = { grip: .72, slip: 3.4, digs: 3.5 }, GRASS = { grip: .42, slip: 1.1, digs: 4.5 }, SAND = { grip: .5, slip: 1.4, digs: 4 }, STEP = .9;      // STEP: m, the highest step it slides over
+// Everything of it that can run into a house while it creeps along: the floats, the body and the wings, close enough together that
+// no corner of a roof map, 2 m wide, fits between. As a bit for each part that is in one, standing at x, y with its nose to a.
+const HULL = [...[-3.2, -1.6, 0, 1.6, 3.2].flatMap((p) => [[p, 1.42, 0], [p, -1.42, 0]]), ...[-5.9, -4.3, -2.7, -1.1, .5, 2.1, 3.7, 4.4].map((p) => [p, 0, p < -3 ? 2 : 1.1]), ...[-7.6, -5.7, -3.8, 3.8, 5.7, 7.6].map((o) => [.4, o, 3])];
+function within(r, x, y, a, low) {
+  const c = Math.cos(a), s = Math.sin(a), { sky } = r; let bits = 0; HULL.forEach(([p, o, b], i) => { const px = x + c * p + s * o, py = y + s * p - c * o; if (sky.inCity(px, py) && sky.hard(px, py) && !sky.deck(px, py) && sky.top(px, py) > Math.max(low, r.z + b)) bits |= 1 << i; }); return bits;
+}
 export function slide(r, f, dt, inp, vs) {
+  const x0 = r.x, y0 = r.y, a0 = r.a;
   const S = r.spec, m = S.mass, W = m * G, c = Math.cos(r.a), s = Math.sin(r.a), tip = f.stick += (clamp(inp.pitch || 0, -1, 1) - f.stick) * Math.min(1, dt * 7), hot = inp.fast && inp.go >= 0, go = clamp(inp.go + hot, -1, 1), keel = r.z - KEEL, under = (p, o) => floor(r, r.x + c * p + s * o, r.y + s * p - c * o, keel + .4), mid = under(.2, 0); f.shake *= 1 - Math.min(1, dt * 3);
   const wet = afloat(r, r.x, r.y, r.z); if (wet !== null) { if (r.z < wet + .8) return 'water'; f.vz = 0; return 'fall'; } if (mid < keel - STEP) { f.vz = 0; return 'fall'; }
-  const soft = !!r.city.soft?.(r.x, r.y) && !r.sky.deck(r.x, r.y) && !r.sky.hard(r.x, r.y), M = !soft ? HARD : r.city.sand?.(r.x, r.y) ? SAND : GRASS, near = (h) => clamp(h, mid - .5, mid + .8), fr = under(3.4, 1.42), fl = under(3.4, -1.42), br = near(under(-3.2, 1.42)), bl = near(under(-3.2, -1.42)), bow = Math.max(fr, fl);
+  const soft = !!r.city.soft?.(r.x, r.y) && !r.sky.deck(r.x, r.y) && !r.sky.hard(r.x, r.y), M = !soft ? HARD : r.city.sand?.(r.x, r.y) ? SAND : GRASS, near = (h) => clamp(h, mid - .5, mid + .8), fr = under(3.4, 1.42), fl = under(3.4, -1.42), br = near(under(-3.2, 1.42)), bl = near(under(-3.2, -1.42)), bow = Math.max(fr, fl), stern = Math.max(under(-3.2, 1.42), under(-3.2, -1.42));
   // a kerb or a bank is climbed, a wall is not
   const rise = clamp((near(fr) + near(fl) - br - bl) / 2 / 6.6, -.5, .5), ride = soft && hot && tip > .25, load = W * (1 - (ride ? Math.min(.88, (r.v / vs) ** 2 * .9) : Math.min(.72, carried(S, r.v, tip))));
   // the more of it touches and the further it slides, the more it brakes. Only with boost and the nose up it rides over soft ground.
@@ -182,6 +191,7 @@ export function slide(r, f, dt, inp, vs) {
   const T = go > 0 ? go * (hot && soft ? Math.min(S.boostThrust, S.boostPower / Math.max(r.v, 8)) : S.thrust) + Math.max(0, rise) * W * .85 : go < 0 && r.v < .3 ? -W * .3 : 0, v = r.v, drag = M.grip * plough * load * (go < 0 && v > 0 ? 1.25 : 1) * Math.abs(v) / (Math.abs(v) + M.slip) + 1.5 * v * v; let acc = (T - Math.sign(v) * drag - W * rise) / m;
   if (!go && Math.abs(v) < .4) { r.v *= 1 - Math.min(1, dt * 6); acc = 0; } r.v += acc * dt; if (go < 0) r.v = Math.max(r.v, -1.3); if (go >= 0 && v > 0 && r.v < 0) r.v = 0;
   if (bow > mid + STEP && r.v > 0) { if (r.v > 7) { f.vz = 0; return 'hit'; } if (r.v > 1) { r.bump = Math.min(1, r.v / 8); r.landed = r.v * .3; } r.v = 0; }
+  if (stern > mid + STEP && r.v < 0) r.v = 0;
   // the floats scrape round only while it moves: standing still, the rudder has nothing to push against
   const rate = rudder(r.v, 7.5, .42) * (1 - smooth(8, 26, r.v) * .5) * (inp.sharp ? 1.35 : 1); f.tilt += (-inp.turn * rate - f.tilt) * Math.min(1, dt * 3); r.a += f.tilt * dt; r.a = Math.atan2(Math.sin(r.a), Math.cos(r.a));
   r.x += Math.cos(r.a) * r.v * dt; r.y += Math.sin(r.a) * r.v * dt; r.dist += Math.abs(r.v) * dt; if (r.v > 7 && post(r)) { f.vz = 0; return 'hit'; }
@@ -189,6 +199,13 @@ export function slide(r, f, dt, inp, vs) {
     const into = -dot(u, q.n); if (into > 7) { f.vz = 0; return 'hit'; } r.x += q.n[0] * .08; r.y += q.n[1] * .08; if (into > 0) { if (into > 1) r.bump = Math.min(1, into / 8); r.v *= 1 - Math.min(1, into / Math.max(Math.abs(r.v), .1)) * .6; } f.tilt += clamp(h[0] * q.n[1] - h[1] * q.n[0], -5, 5) * .02; }
   // it slips along parked cars, and everything smaller goes under the floats
   if (r.gather && Math.hypot(r.x - (r.gx ?? 1e9), r.y - (r.gy ?? 1e9)) > 2) r.gather(); for (const b of r.boxes || []) { if (b.l < 1.5 || Math.abs(b.z - mid) > 1.5) continue; for (const [p, o] of [[3.2, 1.42], [3.2, -1.42], [0, 1.42], [0, -1.42], [-3, 1.42], [-3, -1.42]]) aside(r, f, b, c * p + s * o, s * p - c * o); }
+  // no part of it moves into a house that it wasn't in before: it slides along the wall if it can, only turns, or stays where it is
+  if (r.x !== x0 || r.y !== y0 || r.a !== a0) {
+    const low = mid + STEP, was = within(r, x0, y0, a0, low), free = ([x, y, a]) => !(within(r, x, y, a, low) & ~was);
+    if (!free([r.x, r.y, r.a])) {
+      const v = r.v, [x, y, a, keep] = [[r.x, r.y, a0, 1], [r.x, y0, a0, .95], [x0, r.y, a0, .95], [x0, y0, r.a, 0]].find(free) || [x0, y0, a0, 0]; if (Math.abs(v) > 1) r.bump = Math.max(r.bump, Math.min(1, Math.abs(v) / 8)); if (a === a0) f.tilt = 0; r.x = x; r.y = y; r.a = a; r.v = v * keep;
+    }
+  }
   // over the bumps on its floats: they lie where they lie, so a plane that stands is still, and one that slides rolls over them softly
   const high = soft ? .045 : .012, hump = (p, o) => uneven(r.x + c * p + s * o, r.y + s * p - c * o, 6) * high, b1 = hump(2.4, 1.42), b2 = hump(2.4, -1.42), b3 = hump(-2.4, 1.42), b4 = hump(-2.4, -1.42); f.sit.step(dt, (b1 + b2 + b3 + b4) / 4, (b1 + b2 - b3 - b4) / 9.6, (b2 + b4 - b1 - b3) / 5.7); const z = Math.max((near(fr) + near(fl) + br + bl) / 4, mid) + KEEL, k = Math.min(1, dt * 13); f.vz = 0; r.z += (z + f.sit.up - r.z) * k; r.pitch += (Math.atan(rise) + f.sit.nod + .015 + Math.max(0, tip) * (.03 + .1 * smooth(4, 14, r.v)) - r.pitch) * Math.min(1, dt * 6); f.bank += (Math.atan2((near(fl) + bl - near(fr) - br) / 2, 2.84) + f.sit.tilt - f.bank) * Math.min(1, dt * 7); r.lean = f.bank; f.bankV = 0;
   r.scrape = Math.min(1, Math.abs(r.v) / (soft ? 14 : 5)) * (soft ? .5 : 1); r.bump *= 1 - Math.min(1, dt * 5); f.soft = soft;

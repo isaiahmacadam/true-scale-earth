@@ -96,6 +96,7 @@ def of(outlines, facts, sites):
     for r in pq.read_table(DIR / "taxes.parquet", columns=["land_coordinate", "year_built"]).to_pylist(): built[r["land_coordinate"]] = max(built[r["land_coordinate"]], int(r["year_built"] or 0))
     rows = city_layer("permits"); lots = [q for q in city_layer("parcels") if q["g"].geom_type in ("Polygon", "MultiPolygon")]; shapes = [q["g"].buffer(0) for q in lots]; tree = shapely.STRtree(shapes); dug = shapely.STRtree(sites)
     spots = {place(q["civic_number"], q["std_street"]): q["g"] for q in city_layer("addresses") if q["civic_number"] and q["std_street"]}
+    if not rows: return [None] * len(outlines)      # a small area where nobody has asked for one
     said = read(rows, shapes, spots); today = max(day(r["issuedate"]) for r in rows); on = collections.defaultdict(list); out = [None] * len(outlines)
     for i, p in enumerate(outlines):
         k = max(tree.query(p, "intersects"), key=lambda k: shapes[k].intersection(p).area, default=None)

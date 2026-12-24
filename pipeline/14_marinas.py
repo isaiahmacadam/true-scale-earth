@@ -21,6 +21,7 @@ import overhead
 PILE, _, POST, CHEST, RING = range(5)       # what stands on or beside a dock, the order in src/world/marina.js, which adds the cleats
 MARKS = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {})
 FLATS = shapely.union_all([Point(x, y).buffer(r) for x, y, r in MARKS.get("tide_flats", [])])
+COVERED = json.loads(p.read_text()) if (p := ROOT / "cities" / CITY / "boathouses.json").exists() else {}
 
 
 def read(path):
@@ -104,7 +105,7 @@ def boats(dock):
     over = shapely.union_all([g.buffer(13) for r in layer("segment") if r["subtype"] in ("road", "rail") for k, g in split(r, False) if k == "bridge"]); keep = shapely.union_all([FLATS] + [Point(x, y).buffer(r) for x, y, r in MARKS.get("no_boats", [])])
     wet = burn([sea.buffer(-1.5)], .5) & ~burn(list(shapely.get_parts(over)) + list(shapely.get_parts(keep)), .5); solid = burn(dock, .5) & wet
     edges = [LineString(p) for d in dock for r in [d.exterior, *d.interiors] for c in [np.asarray(r.simplify(.4).coords)] for p in zip(c, c[1:])]; edges = [e for e in edges if e.length > 3]; near = STRtree(edges); turn = [math.atan2(e.coords[1][1] - e.coords[0][1], e.coords[1][0] - e.coords[0][0]) % (math.pi / 2) for e in edges]
-    sheds = shapely.union_all([r["geometry"] for r in layer("building") if r["geometry"].intersects(sea)]); wet &= ~burn(list(shapely.get_parts(sheds.buffer(.5))), .5)      # covered moorings are buildings already
+    sheds = shapely.union_all([r["geometry"] for r in layer("building") if r["geometry"].intersects(sea)] + [Polygon(p) for p in COVERED.get("drawn", [])]); wet &= ~burn(list(shapely.get_parts(sheds.buffer(.5))), .5)      # covered moorings are buildings already
     mask = ndi.binary_opening(ndi.binary_closing((a > .95) & (a < 26) & wet) & ~solid, np.ones((2, 2))); lab, _ = ndi.label(mask)
     def patch(job):
         k, sl = job; out = []; m = lab[sl] == k; n = m.sum()
@@ -184,9 +185,19 @@ def afloat(fleet, dock):
     return [k for k in fleet if ((g := high(k[0], k[1])) < .3 or g < 1.5 and beside(k, k[4] / 2 + 2)) and (beside(k, k[3] / 2 + 6) or not shore.dwithin(Point(k[0], k[1]), 25))]
 
 
+def sheltered():
+    """Boats under the roofs of pipeline/boathouses.py, where the scan can't see them. Guessed: nine berths of ten are taken, and each boat fills its berth."""
+    out = []
+    for r in COVERED.get("rows", []):
+        for x, y, w, d, _, ridge in r["b"]:
+            q = (math.sin(x * 12.9898 + y * 78.233) * 43758.5453) % 1; L = min(d - 1, (w - 1.9) * 3.4, (ridge - .4) / .39) * (.86 + .14 * (q * 7 % 1)); W = min(w - 1.9, L * .36)      # a motor yacht is .39 of its length high
+            if w <= 14 and W > 1.7 and L > 4.5 and q < .9: out.append([x, y, r["a"] + math.pi / 2 + (math.pi if q * 31 % 1 < .3 else 0), L, W, 2 if L >= 12 else 0])        # a yacht begins at 12 m, see tools/classes.json
+    return out
+
+
 if __name__ == "__main__":
-    D = docks(); B = overhead.boats(afloat(boats(D), D), CFG.get("sea_level", .35)); F = furnish(D, B); A = loose(D, B); count = [sum(f[3] == k for f in F) for k in (PILE, POST, CHEST, RING)]; b, f = np.array(B), np.array(F)
+    D = docks(); B = overhead.boats(afloat(boats(D), D), CFG.get("sea_level", .35)); F = furnish(D, B); A = loose(D, B); S = sheltered(); B, A = B + S, A + [0] * len(S); count = [sum(f[3] == k for f in F) for k in (PILE, POST, CHEST, RING)]; b, f = np.array(B), np.array(F)
     turned = lambda a: np.round(a % (2 * math.pi) / (2 * math.pi) * 256).astype(np.int32).astype(np.uint8)
     write("marinas.bin", dict(bxy=packed(b[:, :2]), ba=turned(b[:, 2]), bs=np.round(b[:, 3:5] * 10).astype(np.uint16).ravel(), bk=(b[:, 5] + 4 * np.array(A)).astype(np.uint8), fxy=packed(f[:, :2]), fa=turned(f[:, 2]), fk=f[:, 3].astype(np.uint8)))
-    print("docks", len(D), round(sum(p.area for p in D)), "m2 | boats", len(B), "motor, sail, yacht", [sum(k[5] == q for k in B) for q in range(3)], "| piles, posts, boxes, rings", count, "| at anchor", sum(A), "|", (OUT / "marinas.bin").stat().st_size // 1024, "KB")
+    print("docks", len(D), round(sum(p.area for p in D)), "m2 | boats", len(B), "motor, sail, yacht", [sum(k[5] == q for k in B) for q in range(3)], "| piles, posts, boxes, rings", count, "| at anchor", sum(A), "| under a roof", len(S), "|", (OUT / "marinas.bin").stat().st_size // 1024, "KB")
     man = json.loads((OUT / "city.json").read_text()); man["boats"] = []; (OUT / "city.json").write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False))

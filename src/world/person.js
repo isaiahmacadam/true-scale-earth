@@ -4,6 +4,9 @@ import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { COUNT as n, DATA, LODS, build } from './person-form.js';
 
+// Heights count in figures of 1.72 m, as in life/wardrobe.js. Below WOMAN is the shape of a woman there, and none is above TALLEST.
+const WOMAN = .97, TALLEST = 1.005;
+
 export async function shapes() {
   const z = Uint8Array.from(atob(DATA), c => c.charCodeAt(0));
   const stream = new Blob([z]).stream().pipeThrough(new DecompressionStream('deflate'));
@@ -181,15 +184,17 @@ export async function runner(scene, Crowd, pose, uBones, shadow) {
   const silhouette = new Crowd(scene,geo[2].clone(),mat,1,shadow);
   function assign(slot,p) {
     slot.put(p);
-    slot.a[2].array.set([p.draw[2][0],1,1,1]);
+    slot.a[2].array.set([Math.min(p.draw[2][0],TALLEST),1,1,1]);
     slot.a[4].array[2]=0;
     slot.end();
   }
   let keep;
+  // She takes the place and the height of somebody in the crowd, so only of a grown woman on her feet. Men there reach 1.86 m.
+  const fits = p => p.seen && !p.child && !p.elder && !p.key && p.draw[2][2] < WOMAN;
   return (list,small,near,most) => {
     for (const slot of slots) { slot.n=0;slot.m.visible=false; }
-    if (!list.includes(keep)) keep=list.find(p=>p.seen && !p.child && p.role==='jog') ||
-      list.find(p=>p.seen && !p.child && p.role==='walk' && !p.holds);
+    if (!list.includes(keep)) keep=list.find(p=>fits(p) && p.role==='jog') ||
+      list.find(p=>fits(p) && p.role==='walk' && !p.holds);
     const p=list.find(p=>p.star) || keep;
     silhouette.n=0;
     silhouette.m.visible=false;

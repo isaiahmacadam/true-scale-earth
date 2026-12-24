@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Shop fronts: the two files that hold their types match, every front is whole and sound, and none stands in another one's place.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { FONTS, LOC, TYPES, buildDetails, buildShells, hours, isShop } from '../src/city/shopfronts.js'; import { ENTRIES } from '../src/city/entries.js'; import { readShops } from './shops-read.js';
+import { FONTS, LOC, TYPES, buildDetails, buildShells, hours, isShop, plan } from '../src/city/shopfronts.js'; import { ENTRIES } from '../src/city/entries.js'; import { readShops } from './shops-read.js';
 
 const front = (o) => ({ a: [3, 4], t: [1, 0], o: [0, -1], W: 7, z: 10, low: 9.9, high: 9.98, top: 14.2, H: 4.2, type: 0, name: 'Test & Sons', line: 'coffee', walk: 4.5, no: 12, ground: () => 9.95, ...o });
 const sound = (m) => { for (const k of ['pos', 'loc']) assert.ok(m[k].every(Number.isFinite), k); assert.ok(m.idx.every((i) => i < m.kind.length / 4)); assert.equal(m.pos.length * 4, m.kind.length * (m.mid ? 4 : 3)); assert.ok(m.text.every((t) => t.say && t.at.length === 12 && t.at.every(Number.isFinite))); };
@@ -28,5 +28,11 @@ test('well-known places have a line on the sign and posters that can be read', (
     assert.ok(line, `${name} has no line for its sign`); assert.ok(posters?.length, `${name} has no posters`); for (const c of [board, ink, frame]) assert.ok(!c || c.length === 3 && c.every((v) => v >= 0 && v <= 255), `${name}: a colour is wrong`);
     for (const { text, paper, ink } of posters) { assert.ok(text.length && text.length < 5 && text.every((t) => t.length && t.length < 16), `${name}: too much text on "${text.join(' ')}"`); assert.ok(Math.abs(paper[0] + paper[1] + paper[2] - ink[0] - ink[1] - ink[2]) > 200, `${name}: "${text.join(' ')}" has too little contrast`); }
     assert.ok(!font || FONTS.includes(font), `${name}: no lettering called ${font}`); if (emblem) { assert.ok(emblem.wide > 30 && emblem.wide <= 140); for (const { d, ink } of emblem.parts) assert.ok(/^M[\d\s.,\-MLHVCSQTAZmlhvcsqtaz]+$/.test(d) && ink.length === 3, `${name}: a part of the emblem can't be drawn`); }
+  }
+});
+test('on a hill the door is at the upper end of the front, where the sidewalk is as high as the floor', () => {
+  for (const W of [3, 7, 12, 24]) for (const no of [12, 13]) for (const type of [0, TYPES.indexOf('grocery'), TYPES.indexOf('sweets')]) {
+    const at = (tilt) => plan(front({ W, no, type, tilt })), up = at(.6), down = at(-.6), flat = at(.05);
+    assert.ok(W - up.side - up.door < .5 && up.side > .2, `${up.side} of ${W}`); assert.ok(down.side < .5 && down.side >= .2); assert.equal(flat.side, at(0).side);
   }
 });

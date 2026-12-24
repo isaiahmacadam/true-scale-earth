@@ -11,7 +11,7 @@ import { U, COMMON } from '../core/shared.js';
 export const TOUCH = { low: { shade: 0, air: 0, glow: 0, grow: true }, medium: { shade: 10, air: 0, glow: 2, grow: true }, high: { shade: 14, air: 8, glow: 3, grow: true }, ultra: { shade: 30, air: 24, glow: 4, grow: true } };
 
 const VERT = 'out vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
-const DEPTH = `uniform sampler2D tDepth; uniform vec4 uLens; uniform vec2 uZ;
+export const DEPTH = `uniform sampler2D tDepth; uniform vec4 uLens; uniform vec2 uZ;
 // metres from the eye, straight ahead; huge where there is only sky
 float far_(float d){ return uLens.w / max(d * uZ.x + uZ.y + uLens.z, 1e-7); }
 vec3 spot(vec2 u, float l){ return vec3((u * 2. - 1.) * uLens.xy * l, -l); }`;
@@ -132,6 +132,6 @@ export class Finish {
     if (!this.shade) { if (less) this.pass(this.grow, null, this.main); else this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
     this.pass(this.shade, this.a); this.pass(this.smooth, this.b, this.a); u.tSoft.value = this.b.texture;
     const night = U.uNight.value; u.uGlowing.value = this.down.length ? .16 + .30 * night : 0; u.uFrom.value = .93 - .25 * night; let from = this.main; for (const d of this.down) { this.pass(this.small, d, from); u.uFrom.value = 0; from = d; }
-    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
+    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; if (this.lens?.on) { u.uCrisp.value = 0; this.pass(this.last, this.lens.before(this)); this.lens.after(this); } else this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
   }
 }

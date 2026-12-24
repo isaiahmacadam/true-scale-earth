@@ -39,11 +39,13 @@ export class Pad {
   // what the sticks and triggers add to the wishes of the player, see input.js
   steer(i, walk, plane) {
     if (!this.g || this.stale || !this.left) return; const [x, y, far] = this.left, [slow, fast] = this.down; let go = fast - slow;
-    if (plane) { const slide = plane.heli && this.held[B.LB]; i.turn += plane.up && !slide ? soft(x) : x; i.pitch -= soft(y); if (x) i.rim = true; if (go) i.lever = null; if (slide) { i.side = x; i.hard = Math.abs(x) > .92; } }                    // the throttle stays where the triggers leave it
+    // in an aircraft the throttle stays where the triggers leave it, and how far they are pressed says how fast it moves there
+    if (plane) { const slide = plane.heli && this.held[B.LB]; i.turn += plane.up && !slide ? soft(x) : x; i.pitch -= soft(y); if (x) i.rim = true; if (go) i.lever = null; if (slide) { i.side = x; i.hard = Math.abs(x) > .92; } }
     else if (walk) { if (far) { i.go -= y / far; i.turn += x / far; i.pace = strut(far); } else if (go > .05) i.pace = strut(go); }
     else {
       i.turn += x * (.6 + .4 * x * x); const up = far ? -y / far : 0;
-      if (!fast && !slow && up > .3) { i.want = Math.min(1, far * 1.04) * clamp((up - .3) / .3, 0, 1); if (i.want) go = 1; } else if (!fast && up < -.6) go = -far;       // pushed up, the distance is the speed; pushed sideways it only steers
+      if (fast && !slow) { i.want = Math.min(1, fast * 1.04); go = 1; }       // the trigger is a pedal: how far it is pressed is the speed, as with the stick
+      else if (!fast && !slow && up > .3) { i.want = Math.min(1, far * 1.04) * clamp((up - .3) / .3, 0, 1); if (i.want) go = 1; } else if (!fast && up < -.6) go = -far;       // pushed up, the distance is the speed; pushed sideways it only steers
     }
     i.go += go; if (this.held[B.RB] || this.held[B.LS]) { i.fast = true; if (!plane && !walk && !slow) { i.go = 1; i.want = null; } } if (this.held[B.LB]) i.sharp = 1; if (this.held[B.A]) i.hop = true;
   }

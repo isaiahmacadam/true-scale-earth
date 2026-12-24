@@ -15,6 +15,8 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 X0, Y0, X1, Y1 = CFG["extent"]
 OX, OY = CFG["origin"]
+_off = [(v - CFG.get("grid", CFG["extent"])[i % 2]) % 400 for i, v in enumerate(CFG["extent"])]
+if any(_off): raise SystemExit(f"cities/{CITY}/city.json: every side of `extent` has to lie on the tile lines, 400 m apart, counted from `grid`. They are off by {_off} m, and the ground would be missing in places.")
 RES = 0.5                                   # raster cell size
 W, H = int((X1 - X0) / RES), int((Y1 - Y0) / RES)
 
@@ -90,6 +92,25 @@ def built():
     if not f.exists(): return Polygon()
     p = shapely.set_precision(shapely.make_valid([Polygon(p) for p in json.loads(f.read_text())]), .01)      # an outline that crosses itself or has no width must not stop the build
     return shapely.union_all(p, grid_size=.01).buffer(.02).buffer(-.03)
+
+
+def solids():
+    """What landmark models fill from the ground up, a little widened: no tree of the map or the scan stands there. tools/built.mjs writes the outlines."""
+    from shapely import Polygon
+    import shapely; f = CACHE / "solids.json"
+    if not f.exists(): return Polygon()
+    p = [shapely.make_valid(Polygon(p)) for p in json.loads(f.read_text())]; p = shapely.union_all(shapely.set_precision(p, .01), grid_size=.01).buffer(.6); shapely.prepare(p); return p
+
+
+def beside_stairs(x, y, room=.35):
+    """Trees and lamps that the map or the scan puts on an outdoor staircase stand beside it in reality: the nearest place next to the steps, for arrays of places.
+    pipeline/21_stairs.py lists the staircases, so it runs before step 06."""
+    import shapely; f = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"; x, y = np.array(x, float), np.array(y, float)
+    if not f.exists(): return x, y, 0
+    steps = shapely.union_all([shapely.LineString(np.array(q[2:]).reshape(-1, 2)).buffer(q[1] / 2 + room, cap_style="square") for q in json.loads(f.read_text())["flights"]]); shapely.prepare(steps)
+    on = np.nonzero(shapely.contains_xy(steps, x, y))[0]
+    for k in on: e = steps.boundary; q = e.interpolate(e.project(shapely.Point(x[k], y[k]))); x[k], y[k] = q.x, q.y
+    return x, y, len(on)
 
 
 _raised = None

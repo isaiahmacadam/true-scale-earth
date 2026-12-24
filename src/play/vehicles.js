@@ -44,6 +44,7 @@ export const VEHICLES = {
     slow: 20.8, cruise: 46, fast: 72, boost: 111,      // m/s: 75, 165, 260 and 400 km/h
     skim: 54,             // m/s, up to this speed it can touch down on the water
     nose: 24, dive: 30, nimble: 17,   // degrees the nose goes up and down, and degrees a second while the key is held
+    loop: 75, swift: 42,  // the same with Space held
     bank: 32, steep: 52, hard: 72,    // degrees in a turn, in a sharp turn, and with both keys of a side
     ceiling: 900,         // m above the sea, where the last of the climb fades out
     roam: 250,            // m past the edge of the map, where it turns back

@@ -10,32 +10,40 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, normalize } from 'node:path';
+import { join, resolve, normalize } from 'node:path';
 import { builtProgram } from './program-size.mjs';
 
-const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), LIMIT = JSON.parse(readFileSync(join(root, 'tools/limits.json'))).speed, fps = process.argv.includes('--fps');
+const root = new URL('..', import.meta.url).pathname, dist = resolve(process.env.DIST || join(root, 'dist')), LIMIT = JSON.parse(readFileSync(join(root, 'tools/limits.json'))).speed, fps = process.argv.includes('--fps');
 const after = (flag) => { const i = process.argv.indexOf(flag); return i < 0 ? null : process.argv[i + 1]; }, SAVE = after('--save'), AGAINST = after('--against');
 const city = process.argv.slice(2).find((a, i, all) => !a.startsWith('-') && !/^--(save|against)$/.test(all[i - 1])) || 'vancouver', { route } = JSON.parse(readFileSync(join(root, `cities/${city}/city.json`)));
-const DEVICES = { laptop: { width: 1440, height: 900, quality: 'high', dpr: 2 }, phone: { width: 390, height: 844, quality: 'low', dpr: 3, mobile: true } };
+const DEVICES = { laptop: { width: 1440, height: 900, quality: 'high', dpr: 2 }, phone: { width: 390, height: 844, quality: 'low', dpr: 3, mobile: true }, memory: { width: 390, height: 844, quality: 'low', dpr: 3, mobile: true, touch: true } };      // memory: what the page of a phone holds, for a phone's browser closes a page that takes too much. With a touch screen, for only then the game takes it for a phone
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => f && existsSync(f));
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
 
 // a browser page that this script can talk to, over Chrome's own remote control
-async function page(address, { width, height, dpr, mobile = false, scale = fps ? dpr : .2 }) {
+async function page(address, { width, height, dpr, mobile = false, touch = false, scale = fps ? dpr : .2 }) {
   const profile = mkdtempSync(join(tmpdir(), 'speed-')), looks = fps ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   const chrome = spawn(CHROME, [...looks, ...(process.env.CI || process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const socket = await new Promise((done, fail) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/[^/]+/); if (m) done(m[0].slice(5)); }); chrome.once('exit', () => fail(new Error(`Chrome did not start: ${s.slice(-300)}`))); });
   const tab = (await (await fetch(`http://${socket}/json`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let n = 0; await new Promise((r) => { ws.onopen = r; });
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); wait.get(m.id)?.(m); wait.delete(m.id); };
   const send = (method, params = {}) => new Promise((done, fail) => { wait.set(++n, (m) => m.error ? fail(new Error(m.error.message)) : done(m.result)); ws.send(JSON.stringify({ id: n, method, params })); });
-  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); await send('Page.navigate', { url: address });
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pictures})()` }); await send('Page.navigate', { url: address });
   return {
     send, async run(f, ...args) { const r = await send('Runtime.evaluate', { expression: `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
     async close() { const gone = new Promise((r) => chrome.once('exit', r)); chrome.kill(); await gone; try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a leftover temporary folder does no harm */ } },
   };
 }
 
-// --- these four run inside the page ---
+// --- these five run inside the page ---
+// Counts what the pictures on the graphics card take up, by their size there: a small file can be a large picture. It has to be there before the game is.
+function pictures() {
+  const card = globalThis.card = { bytes: 0 }, P = WebGL2RenderingContext.prototype, held = new WeakMap(), BYTES = { 0x8229: 1, 0x8232: 1, 0x822B: 2, 0x822D: 2, 0x81A5: 2, 0x881A: 8, 0x822F: 4, 0x8230: 8, 0x8814: 16, 0x8CAD: 8 }, BOUND = { 0x0DE1: 0x8069, 0x8C1A: 0x8C1D, 0x806F: 0x806A, 0x8513: 0x8514 };      // four bytes a dot, except these
+  const put = (o, n) => { if (!o) return; card.bytes += n - (held.get(o) || 0); held.set(o, n); }, wrap = (name, f) => { const own = P[name]; P[name] = function (...a) { f(this, a); return own.apply(this, a); }; }, size = (levels, kind, dots) => dots * (BYTES[kind] || 4) * (levels > 1 ? 4 / 3 : 1);
+  wrap('texStorage2D', (gl, [at, levels, kind, w, h]) => put(gl.getParameter(BOUND[at]), size(levels, kind, w * h) * (at === 0x8513 ? 6 : 1))); wrap('texStorage3D', (gl, [at, levels, kind, w, h, d]) => put(gl.getParameter(BOUND[at]), size(levels, kind, w * h * d)));
+  wrap('texImage2D', (gl, a) => { if (!a[1] && a[0] in BOUND) put(gl.getParameter(BOUND[a[0]]), size(1, a[2], a.length > 8 ? a[3] * a[4] : a[5].width * a[5].height)); }); wrap('deleteTexture', (gl, [o]) => put(o, 0));
+}
 async function ready(quality) {
   const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; await game.across?.(); await game.peaks?.(); for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
   game.city.update(game.rider.x, game.rider.y); while (game.city.busy || game.city.queue?.length) await rest();
@@ -62,7 +70,7 @@ async function flashes(frames) {
     if (seen.sizes >= 6 || seen.frames >= frames) done(seen);
   }));
 }
-const heap = () => performance.memory.usedJSHeapSize / 1e6;
+const heap = () => performance.memory.usedJSHeapSize / 1e6, painted = () => globalThis.card.bytes / 1e6, threads = () => game.city.workers.length;
 // what the graphics card refused to compile: whatever is drawn with it is invisible, and the counts above don't show that
 const refused = () => game.renderer.info.programs.filter((p) => p.diagnostics && !p.diagnostics.runnable).map((p) => (p.diagnostics.vertexShader.log || p.diagnostics.fragmentShader.log || p.diagnostics.programLog).split('\n')[0]);
 // shapes in the full form with a material for the small one (see slim.js), or the other way round: the graphics card reads 0, and they come out black
@@ -73,7 +81,7 @@ const unfed = () => {
 
 if (!CHROME) { console.error('Chrome was not found. Install it, or set CHROME to its path.'); process.exit(1); }
 if (!existsSync(join(dist, 'index.html'))) { console.error('Run "npm run build" first.'); process.exit(1); }
-const server = createServer((q, r) => { const f = normalize(join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname))), file = f.endsWith('/') ? `${f}index.html` : f; if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[file.split('.').at(-1)] || 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1');
+console.error(`      measuring ${dist}`); const server = createServer((q, r) => { const f = normalize(join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname))), file = f.endsWith('/') ? `${f}index.html` : f; if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[file.split('.').at(-1)] || 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r)); let wrong = 0;
 
 async function measure(name) {
@@ -87,8 +95,18 @@ async function steady() {
   const tab = await page(`http://127.0.0.1:${server.address().port}/?city=${city}`, { width: 180, height: 120, scale: 4 });
   try { const { frames, sizes, empty } = await tab.run(flashes, 200), ok = sizes >= 6 && !empty; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${empty} of ${frames} pictures reached the screen empty, while the size changed ${sizes} times`); } finally { await tab.close(); }
 }
-const results = [], numbers = {}; if (fps) for (const d of Object.keys(DEVICES)) results.push(await measure(d)); else results.push(...await Promise.all(Object.keys(DEVICES).map(measure)));      // one at a time when timing
+// a street of shops, the island and the bridge: the places that ask for most
+async function memory() {
+  const tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, DEVICES.memory); let shape = 0, picture = 0;
+  try {
+    await tab.run(ready, DEVICES.memory.quality); for (const i of [0, 2, 6]) if (route[i]) { console.error(`      memory of a phone: place ${i + 1} of ${route.length}`); await tab.run(look, ...route[i], 0, 0); shape = Math.max(shape, await tab.run(shapes)); picture = Math.max(picture, await tab.run(painted)); }
+    await tab.send('HeapProfiler.collectGarbage'); const program = await tab.run(heap); if (!await tab.run(() => matchMedia('(pointer: coarse)').matches)) throw new Error('This browser was not taken for a phone');
+    return [['MB of pictures on the graphics card', picture, 'pictureMB'], ['MB of shapes, pictures and program together', shape + picture + program, 'allMB'], ['threads that build the city', await tab.run(threads), 'threads']];
+  } finally { await tab.close(); }
+}
+const results = [], numbers = {}, RIDES = ['laptop', 'phone'], held = fps ? [] : await memory(); if (fps) for (const d of RIDES) results.push(await measure(d)); else results.push(...await Promise.all(RIDES.map(measure)));      // one at a time when timing
 await steady(); server.close();
+for (const [what, value, key] of held) { const limit = LIMIT.memory[key], ok = value <= limit; if (!ok) wrong++; numbers[`phone's memory: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} phone's memory: ${+value.toFixed(2)} ${what}, limit ${limit}`); }
 for (const { name, geometryMB, programMB, all, broken, hungry } of results) {
   if (hungry.length) wrong++; console.log(`${hungry.length ? 'WRONG' : 'ok   '} ${name}: ${hungry.length} kinds of shapes that don't fit their material${hungry.length ? `: ${hungry.join('; ').slice(0, 300)}` : ''}`);
   if (broken.length) wrong++; console.log(`${broken.length ? 'WRONG' : 'ok   '} ${name}: ${broken.length} materials that the graphics card refuses${broken.length ? `: ${broken.join('; ').slice(0, 300)}` : ''}`);

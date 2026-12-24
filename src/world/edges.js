@@ -32,6 +32,12 @@ function boulder(k, w, h, sink, seed) {
 }
 const STONES = ['#736f67', '#625f59', '#7d786e', '#57554f', '#6b665c'], WEED = '#3f3e34';
 
+// railing of the walks at Yaletown: a thick pale blue tube on posts that bend over to the walk, below it four flat bars and a thin rod
+export function mistRail() {
+  const k = new Kit(), mist = { c: '#8fa3b4', r: .42, m: .35 }; for (const z of [-1, 0]) k.tube([[.03, 0, z], [.03, .5, z], [.028, .78, z], [-.01, .95, z], [-.09, 1.04, z]], .034, mist, 6, 6).box(.13, .02, .13, mist, .03, .01, z);
+  along(k, 1.05, -.1, .055, mist, 8); for (const y of [.17, .36, .57, .76]) k.box(.014, .042, 2.02, mist, -.012, y, 0); return along(k, .9, 0, .011, mist, 4).build();
+}
+
 export function edgeModels() {
   const g = {}; let k = new Kit();
   // marina railing: heavy posts that curve out at the top, thin rails, a round hand rail
@@ -40,8 +46,7 @@ export function edgeModels() {
   // thick white tubes with four thin bars
   k = new Kit(); for (const z of [-1]) k.cyl(.045, .045, 1.05, 10, white, 0, .525, z).cyl(.08, .08, .03, 10, white, 0, .015, z); k.cyl(.03, .03, 1.0, 8, white, 0, .52, 0);
   along(k, 1.06, 0, .045, white, 10); along(k, .14, 0, .03, white, 8); for (const y of [.32, .5, .68, .86]) along(k, y, 0, .012, white, 5); g.railWhite = k.build();
-  // plain grey railing with upright bars
-  k = new Kit(); k.box(.05, 1.05, .05, grey, 0, .525, -1); along(k, 1.07, 0, .035, grey, 8); along(k, .12, 0, .016, grey, 5); along(k, .95, 0, .014, grey, 5); for (let i = 1; i < 14; i++) k.cyl(.008, .008, .83, 4, grey, 0, .535, -1 + i / 7); g.railGrey = k.build();
+  g.railGrey = mistRail();
   // steel posts, thin cables, a round timber hand rail
   k = new Kit(); for (const z of [-1, 0]) k.box(.09, 1.0, .02, grey, 0, .5, z).box(.12, .02, .1, grey, 0, .01, z); along(k, 1.07, -.02, .045, teak, 10); for (let i = 0; i < 8; i++) along(k, .13 + i * .11, .02, .005, silver, 4); g.railCable = k.build();
   // one row of rough granite blocks
@@ -49,9 +54,12 @@ export function edgeModels() {
   // a bench of thin blue-grey steel wires, bent in one sweep from the back to the front of the seat
   k = new Kit(); { const wire = { c: '#465061', r: .42, m: .45 }, bend = [[-.33, .84], [-.31, .74], [-.28, .64], [-.25, .55], [-.2, .47], [-.12, .43], [-.03, .42], [.07, .43], [.16, .44], [.24, .425], [.27, .37]]; for (const [x, y] of bend) k.cyl(.009, .009, 1.7, 5, wire, x, y, 0, Math.PI / 2);
     for (const z of [-.7, 0, .7]) k.tube(bend.map(([x, y]) => [x - .012, y - .016, z]), .014, wire, 12, 5); for (const z of [-.7, .7]) k.cyl(.03, .03, .42, 8, wire, -.03, .2, z).box(.4, .025, .07, wire, -.02, .012, z); } g.benchSteel = k.build();
-  // tall ornamental grass, dry for most of the year: a clump of thin stalks that lean apart, with feathery tops
-  k = new Kit(); for (let i = 0; i < 34; i++) { const a = i * 2.4, r = .05 + rnd(i) * .2, out = r + .1 + rnd(i + 40) * .38, h = 1 + rnd(i + 80) * .55, c = Math.cos(a), t = Math.sin(a), s = { c: ['#b59a68', '#a68a59', '#c2a976', '#96804f'][i % 4], r: .95 }, m = [c * (r + out) * .5, h * .55, t * (r + out) * .5], e = [c * out, h, t * out];
-    k.rod([c * r, 0, t * r], m, .008, s, 3, true).rod(m, e, .006, s, 3, true); if (i % 2) k.add(new THREE.ConeGeometry(.028, .26, 4, 1, true), { c: '#a8876a', r: 1 }, e[0], e[1] + .06, e[2], t * .25, 0, -c * .25); } g.tallGrass = k.build();
+  // tall ornamental grass, dry for most of the year: a tuft of narrow leaves that bend over, some still green at the foot, and above it slim stalks with feathery ears
+  k = new Kit(); { const blade = (a, r, h, out, w, s) => { const c = Math.cos(a), t = Math.sin(a), P = []; for (let q = 0; q < 4; q++) { const u = q / 3, d = r + (out - r) * u * u, y = h * (1.35 * u - .35 * u * u * u), b = q < 3 ? w * (1 - u * .55) : 0; P.push([c * d - t * b, y, t * d + c * b], [c * d + t * b, y, t * d - c * b]); }
+      const f = []; for (let q = 0; q < 3; q++) for (const [a, b, e] of q < 2 ? [[0, 1, 2], [1, 3, 2]] : [[0, 1, 2]]) f.push(P[q * 2 + a], P[q * 2 + b], P[q * 2 + e], P[q * 2 + b], P[q * 2 + a], P[q * 2 + e]); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(f.flat()), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(f.flatMap(() => [c * .45, .89, t * .45])), 3)); k.add(g, s); };      // lit from above on both sides, as something so thin is
+    for (let i = 0; i < 26; i++) blade(i * 2.4, .03 + rnd(i) * .12, .55 + rnd(i + 80) * .45, .3 + rnd(i + 40) * .4, .007 + rnd(i + 60) * .004, { c: ['#a89a5e', '#8f9455', '#b8a56c', '#7f8b4c', '#c0ab76'][i % 5], r: .95 });
+    for (let i = 0; i < 11; i++) { const a = i * 2.4 + 1, r = .03 + rnd(i + 7) * .1, out = r + .08 + rnd(i + 47) * .26, h = 1.05 + rnd(i + 87) * .4, c = Math.cos(a), t = Math.sin(a), e = [c * out, h, t * out], tip = [c * (out + .07), h + .26, t * (out + .07)], mid = [c * (out + .02), h + .09, t * (out + .02)];
+      k.rod([c * r, 0, t * r], e, .0045, { c: '#b59f6c', r: .95 }, 3, true); const ear = { c: i % 3 ? '#c4b08a' : '#b39a72', r: 1 }; for (const [p, q, a0, a1] of [[e, mid, .004, .017], [mid, tip, .017, .001]]) { const g = new THREE.CylinderGeometry(a1, a0, Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), 4, 1, true); g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(q[0] - p[0], q[1] - p[1], q[2] - p[2]).normalize())); k.add(g, ear, (p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2); } } } g.tallGrass = k.build();
   // the top of the old seawall: long granite slabs end to end, about knee high, rough on the water side
   k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#a29d92', '#949087'][i], .84); z += d[i] + .02; } } g.coping = k.build();
   // boulders on the shore: broken granite, cut flat from many sides, in several greys. Weed darkens the foot, where the tide comes
@@ -64,6 +72,9 @@ export function edgeModels() {
   k = post(3.3); k.cyl(.13, .19, .42, 12, milk, 0, 3.49, 0).cyl(.23, .09, .14, 12, black, 0, 3.77, 0).cyl(.05, .02, .12, 8, black, 0, 3.9, 0); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; k.rod([Math.cos(a) * .135, 3.28, Math.sin(a) * .135], [Math.cos(a) * .2, 3.71, Math.sin(a) * .2], .009, black, 4); } g.lantern = k.build();
   // black post, one globe
   k = new Kit(); k.cyl(.13, .12, .3, 12, black, 0, .15, 0).cyl(.055, .045, 3.4, 10, black, 0, 1.95, 0).cyl(.05, .12, .1, 12, black, 0, 3.67, 0).ball(.21, bulb, 0, 3.9, 0, 16); g.globe = k.build();
+  // slim pale blue post that bends over the walk like a shepherd's crook, with a bell of enamel at its end
+  k = new Kit(); const blue = { c: '#6f8ea8', r: .45, m: .25 }; k.cyl(.15, .13, .05, 12, blue, 0, .025, 0).cyl(.12, .06, .32, 12, blue, 0, .2, 0).cyl(.055, .042, 3.75, 10, blue, 0, 2.2, 0).tube([[0, 4.05, 0], [.03, 4.4, 0], [.17, 4.68, 0], [.42, 4.8, 0], [.67, 4.68, 0], [.78, 4.42, 0]], .03, blue, 12, 7);
+  k.cyl(.06, .035, .1, 10, blue, .78, 4.37, 0).cyl(.25, .07, .14, 16, blue, .78, 4.26, 0).cyl(.25, .25, .015, 16, blue, .78, 4.185, 0).cyl(.14, .17, .05, 12, bulb, .78, 4.155, 0); g.hook = k.build();
   // a bundle of grey tubes with a flat disc on top
   k = new Kit(); for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .78; k.cyl(.028, .028, 5, 6, grey, Math.cos(a) * .06, 2.5, Math.sin(a) * .06); } for (const y of [.05, 1.6, 3.2, 4.9]) k.cyl(.1, .1, .04, 12, grey, 0, y, 0); k.cyl(.42, .46, .06, 24, grey, 0, 5.06, 0).cyl(.36, .36, .02, 24, bulb, 0, 5.02, 0); g.disc = k.build();
   // slim dark post, square box lantern

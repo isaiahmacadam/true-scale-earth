@@ -54,16 +54,23 @@ function draw(s, f, height) {
   for (const u of lines) { const top = (d) => on(at(d, u), nose(d) + .92); for (const d of posts) { const p = top(d); s.rod([p[0], p[1], p[2] - .94], p, .019, steel, 4, true); } for (let i = 1; i < turns.length; i++) if (turns[i] - turns[i - 1] > .02) s.rod(top(turns[i - 1]), top(turns[i]), .021, steel, 5, i > 1 && i < turns.length - 1); }
 }
 
-export function stairs(s, list) {
-  const { terrain } = s, height = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = [];
-  for (const row of list) {
+// the height along a line that climbs evenly from a to b
+function slope(a, b, xy) {
+  const P = []; let L = 0; for (let i = 0; i < xy.length; i += 2) { if (i) L += hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]); P.push([xy[i], xy[i + 1], L]); }
+  return ([x, y]) => { let far = 1e9, d = 0; for (let i = 1; i < P.length; i++) { const [p, q] = [P[i - 1], P[i]], l = max(q[2] - p[2], 1e-6), t = max(0, min(1, ((x - p[0]) * (q[0] - p[0]) + (y - p[1]) * (q[1] - p[1])) / l / l)), e = hypot(x - p[0] - (q[0] - p[0]) * t, y - p[1] - (q[1] - p[1]) * t); if (e < far) { far = e; d = p[2] + l * t; } } return a + (b - a) * d / L; };
+}
+
+// `list`: flights on the land. `up`: flights from a walkway in the air, [kind, width, 1 if nothing else carries it, height of the first end, height of the last, x, y, …]
+export function stairs(s, list, up = []) {
+  const { terrain } = s, land = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = [];
+  for (const [row, height, foot] of [...list.map((r) => [r, land]), ...up.map(([kind, wide, own, a, b, ...xy]) => [[kind, wide, ...xy], slope(a, b, xy), own && land])]) {
     const f = flight(height, row); if (!f) continue; const { at, risers, wide, z0, z1, rise, L } = f, w = wide / 2 + .1, n = risers.length; made.push(f);
     // wheels and feet feel a slope through the middle of the steps, level on the landings
     const way = [[risers[0] - .15, z0], [risers[0], z0 + rise / 2]]; for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) way.push([risers[k - 1] + .3, z0 + k * rise], [risers[k] - .15, z0 + k * rise], [risers[k], z0 + (k + .5) * rise]); way.push([min(L, risers[n - 1] + .15), z1], [L, z1]);
     for (let i = 1; i < way.length; i++) { const [[d, a], [e, b]] = [way[i - 1], way[i]]; if (e - d < .02) continue; const m = max(1, ceil((e - d) / 4)); for (let j = 0; j < m; j++) { const t = [j / m, (j + 1) / m].map((k) => [d + (e - d) * k, a + (b - a) * k]), [p, q, r, o] = [[...at(t[0][0], -w), t[0][1]], [...at(t[1][0], -w), t[1][1]], [...at(t[1][0], w), t[1][1]], [...at(t[0][0], w), t[0][1]]]; s.tri(p, q, r, null); s.tri(p, r, o, null); } }
-    const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m]);
+    const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m, height, foot || height]);
   }
   // a flight is worked out again when someone comes: kept, all of them together would take half a megabyte
-  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row]) => (d) => draw(d, flight(height, row), height))); }
+  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row, , height, foot]) => (d) => draw(d, flight(height, row), foot))); }
   return made;
 }

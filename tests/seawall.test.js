@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Stanley Park seawall as it is published: a level and smooth path, a wall without holes, and one line along it.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { readFileSync, readdirSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { humps } from '../tools/check-humps.mjs'; import { checkWaves, sayWaves, waves } from '../tools/check-waves.mjs'; import { Seawall, runsOf, stops, wallShape, TALL, KERB } from '../src/world/seawall.js'; import { Solid } from '../src/world/solid.js';
 import { checkRailings, sayRailing } from '../tools/check-railings.mjs'; import { Crags } from '../src/city/profile.js';
 
@@ -66,4 +66,9 @@ test('where a low wall holds the lawn beside a quay, the walk is level right up 
     const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] + dx / 2 - dy / L * o, P.y[i] + dy / 2 + dx / L * o); if (Math.abs(z(2.4) - z(-2.4)) > .12) off++;
   }
   assert.ok(n > 120, `${n} pieces beside a seat wall`); assert.ok(off / n < .06, `${off} of ${n} lean`);
+});
+
+test('a boat shed or an office on a dock stands on the water, not on the sea bed', () => {
+  const low = []; for (const f of readdirSync(new URL('tiles/', base)).filter((n) => n.endsWith('.bin'))) { const d = raw(`tiles/${f}`); for (let i = 0; i < (d.bz?.length || 0); i += 4) { const z = d.bz[i] / 100 - 20; if (z < man.seaLevel) low.push(`${f} ${z.toFixed(1)}`); } }
+  assert.deepEqual(low.slice(0, 5), [], `${low.length} of them`);
 });

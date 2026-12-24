@@ -5,7 +5,7 @@ import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
 import { EXT } from '../city/format.js';
 import { Solid } from './solid.js';
-import { handOver, shadeNear } from './small.js';
+import { soon, shadeNear } from './small.js';
 import { Batch, Pieces, boxAt } from './batch.js';
 import { Groves } from './groves.js';
 import { FULL, SLACK, Boxes } from './blocks.js';
@@ -14,7 +14,7 @@ import { groundMaterial, paintMaterial, facadeMaterial } from '../core/materials
 import { SHELLS, shopMaterial, shopMesh } from './shops.js';
 
 const index = (d, idx) => new THREE.BufferAttribute(d.pos.length / 3 < 65535 ? new Uint16Array(idx) : idx, 1);
-const geometry = (d, attrs) => { const g = new THREE.BufferGeometry(); for (const [k, src, n, norm] of attrs) g.setAttribute(k, new THREE.BufferAttribute(d[src], n, !!norm)); g.setIndex(index(d, d.idx)); g.computeBoundingSphere(); g.computeBoundingBox(); return handOver(g); };
+const geometry = (d, attrs) => { const g = new THREE.BufferGeometry(); for (const [k, src, n, norm] of attrs) g.setAttribute(k, new THREE.BufferAttribute(d[src], n, !!norm)); g.setIndex(index(d, d.idx)); g.computeBoundingSphere(); g.computeBoundingBox(); return soon(g); };
 
 const GROUND = [['place', 'place', 4], ['mat', 'mat', 4]], FACADE = [['place', 'place', 4], ['fac', 'fac', 4], ['sty', 'sty', 4], ['tint', 'col', 4]];
 
@@ -23,12 +23,12 @@ const NEAR = 80, LIGHT = 650;                           // m, up to here the gro
 const COMES = 900, GOES = 1200;                           // m, the exact ground of a tile is fetched and given back at these distances
 
 export class City extends Solid {
-  constructor(scene, man, base, terrainRaw, trees, shops, gl) {
+  constructor(scene, man, base, terrainRaw, trees, shops, gl, most = 3) {      // most: threads that build tiles. Each needs up to 170 MB
     super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
-    this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 5.4 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.72 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
-    const n = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
+    this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 5.25 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.64 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
+    const n = Math.min(most, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
     for (let k = 0; k < n; k++) { const w = new TileWorker(); w.free = true; w.postMessage({ init: { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true } }); w.onmessage = ({ data }) => data.detail ? this.onDetail?.(data.detail, data.mesh, data.what) : this.done(w, data); w.onerror = (e) => console.error('tile worker', e.message); this.workers.push(w); }
   }
 
@@ -58,7 +58,7 @@ export class City extends Solid {
     const { place, mat, idx, mid, part, box, table, span } = d.ground, all = new Uint32Array(idx.buffer), Num = place.length < 4 * 65536 ? Uint16Array : Uint32Array, g = new THREE.BufferGeometry(), a = g.attributes, at = (from, to, b) => ({ box: b, from, count: to - from, visible: false, away: 0 }), parts = [at(idx.length, idx.length + mid.length, boxAt(span, 0, d.x, d.y))];
     for (let k = 0; k < 16; k++) { const b = boxAt(box, k * 6, d.x, d.y); parts.push(at(part[k * 4], part[k * 4 + 1], b), at(part[k * 4 + 2], part[k * 4 + 3], b)); }
     a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
-    const near = this.put(t.group, d, Object.assign(new Pieces(handOver(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
+    const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
   }
   pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
@@ -86,7 +86,7 @@ export class City extends Solid {
     const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
     if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
-    if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, handOver(geo), this.mats.paint, false); }
+    if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, soon(geo), this.mats.paint, false); }
     this.detail(t);
   }
   thin(t) {

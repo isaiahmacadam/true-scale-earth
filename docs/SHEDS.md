@@ -39,3 +39,7 @@ A building from this list can be open. `"open": {"22": [2, 8]}` in its look take
 The model also tells the game about the hall, `s.halls.push({ f, W, D, z, open: [9, 18] })`: no rain falls inside, and between those hours you hear voices, from the open doors on and all round you inside.
 
 `tests/market-hall.test.js` walks and rides through every door. A shop behind an ordinary front is something else, see [ROOMS.md](ROOMS.md).
+
+## Covered moorings
+
+Rows of narrow roofs over the water with a boat under each: `pipeline/boathouses.py` finds every single roof in the scan and writes it to `cities/<city>/boathouses.json`, `src/world/boathouses.js` draws roofs, posts and docks, and `pipeline/14_marinas.py` puts the boats below. To add a row: put the first letters of its map id under `of`, or trace it under `drawn`, name the id with its model in `landmarks.json`, run the tool, then steps 04 to 14.

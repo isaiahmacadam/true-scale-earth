@@ -32,13 +32,13 @@ export function entrance(s) {
   near(s, W(-30, 30), 150, (d) => { const g = new Front(d); planting(d, s); bollards(d); trolleys(d); g.done(); });
 }
 
-// what is behind the glass: a floor, a lit back wall with pictures, lamps, a long desk, sofas and pillars
+// what is behind the glass: a floor, a lit back wall with pictures, lamps, a long desk, sofas and pillars. No sofa where a post of the glass roof stands
 function lobby(f, s, sides) {
   const inner = [[-21.2, 65.4], [-21.2, 37], [-15, 24.2], [-.2, 12], [1, 7.8]].map((p) => W(...p)), room = [...FRONT.slice(0, 5).map((p) => W(...p)), W(1, 7.6), ...inner.slice(0, 4).reverse()]; f.flat(room.map((p) => [...p, FOOT]), floor).flat(room.map((p) => [...p, HEAD]), ceiling, false);
   for (let i = 0; i < inner.length - 1; i++) { const w = frame(inner[i], inner[i + 1]); f.rect(w, 0, FOOT, w.l, HEAD, .02, i % 2 ? cream : warm); for (let u = 2.2, k = 0; u < w.l - 3; u += 5.2, k++) f.block(w, u, FOOT + 1.1, u + 2.2, FOOT + 2.7, .02, .09, art[(i + k) % 3]); }
   { const w = frame(inner[0], W(-27, 65.4)); f.rect(w, 0, FOOT, w.l, HEAD, 0, cream); const e = frame(inner[0], inner[1]); f.block(e, 9, FOOT, 18, FOOT + 1.1, 1.3, 2.1, warm).block(e, 8.9, FOOT + 1.1, 18.1, FOOT + 1.18, 1.2, 2.2, stone); }
   const lamps = [], spot = (w, u, d, k) => { const [x, y] = w(u, 0, d); s.kit.rod([x, HEAD, -y], [x, HEAD - .7, -y], .012, black, 4); s.kit.ball(.17, bulb, x, HEAD - .85, -y, 8); lamps.push([x, y, HEAD - .85]); if (k % 2) return; };
-  sides.slice(0, 4).forEach((w, i) => { for (let u = 1.8, k = 0; u < w.l - 1; u += 3.4, k++) { spot(w, u, -2.4, k); const [x, y] = w(u + 1, 0, -2.7), a = w.a + (rnd(i, k) < .5 ? 0 : Math.PI); if (w.l > 10 && k % 2 === (i % 2)) { const c = cloth[(i * 2 + k) % 4], t = Math.cos(a), n = Math.sin(a); s.box(x, y, FOOT + .16, 2, .8, .28, c, a); s.box(x - n * .34, y + t * .34, FOOT + .42, 2, .16, .5, c, a); s.box(x + n * .95, y - t * .95, FOOT, .9, .55, .38, stone, a); } } });
+  sides.slice(0, 4).forEach((w, i) => { for (let u = 1.8, k = 0; u < w.l - 1; u += 3.4, k++) { spot(w, u, -2.4, k); const [x, y] = w(u + 1, 0, -2.7), a = w.a + (rnd(i, k) < .5 ? 0 : Math.PI); if (w.l > 10 && k % 2 === (i % 2) && Math.hypot(x - 565.9, y - 344.6) > 1.6) { const c = cloth[(i * 2 + k) % 4], t = Math.cos(a), n = Math.sin(a); s.box(x, y, FOOT + .16, 2, .8, .28, c, a); s.box(x - n * .34, y + t * .34, FOOT + .42, 2, .16, .5, c, a); s.box(x + n * .95, y - t * .95, FOOT, .9, .55, .38, stone, a); } } });
   s.sparks(lamps, { c: '#ffdca8', size: .7, power: .7 });
   for (const [u, v] of [[-26, 51], [-24.5, 31], [-19.5, 19.5], [-10, 11]]) { const [x, y] = W(u + 1.2, v); s.rod([x, y, FOOT], [x, y, HEAD], .36, white, 14); }
 }

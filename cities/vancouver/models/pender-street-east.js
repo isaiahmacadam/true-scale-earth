@@ -6,6 +6,7 @@
 // invented, and the four Chinese signs are plain words: rice, tea, jade, flowers. No society's name or crest is shown.
 // The descriptions are in the .json beside this file. 3D made with: Claude Opus 5.6
 import { rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/market.js';
 import data from './pender-street-east.json' with { type: 'json' };
 
 export const at = { x: 1450, y: -468, radius: 130 };

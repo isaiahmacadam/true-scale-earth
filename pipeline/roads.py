@@ -16,6 +16,7 @@ from common import *
 
 HALFW = dict(motorway=7, trunk=7.5, primary=6.5, secondary=6, tertiary=5.5, unclassified=4.6, residential=4.4, living_street=3.4, service=2.7)
 STEP, MAX_GRADE = 4.0, .16
+HEAD = 1.5          # metres that the bare ground drops below a street where a bridge has begun
 
 
 def network(seg, measured=False):
@@ -155,6 +156,80 @@ def touch(v, xy, z, chains):
     return out
 
 
+def heads(seg, xy, z, chains, dtm, dsm, log=print):
+    """Where a bridge really begins. The map often starts it some metres too late, past the wall that carries its end. The scan
+    shows that wall: the bare ground drops away while the surface goes on level. Without this the street's height is laid out as a
+    hill beyond the wall. Walks back from every end of a bridge, metre by metre and over junctions, until the street lies on land."""
+    S = lambda a, x, y: a[np.clip(((y + OY - Y0) * 2).astype(int), 0, H - 1), np.clip(((x + OX - X0) * 2).astype(int), 0, W - 1)]
+    at = {}; out = {}; moved = []
+    for i, c in enumerate(chains):
+        if c["kind"] == "ground": at.setdefault(c["n"][0], []).append((i, 1)); at.setdefault(c["n"][-1], []).append((i, -1))
+    todo = [(n, 60.) for c in chains if c["kind"] == "bridge" and not c.get("flat") for n in (c["n"][0], c["n"][-1])]; done = set()
+    while todo:
+        n, left = todo.pop()
+        for i, way in at.get(n, []):
+            if (i, way) in done: continue
+            done.add((i, way)); c = chains[i]; g, L = c["g"], c["s"][-1]; m = np.minimum(np.arange(0, min(L, left) + 1), L); s = m if way > 0 else L - m
+            p = np.array([g.interpolate(v).coords[0][:2] for v in s]); e = np.array([g.interpolate(min(v + .5, L)).coords[0][:2] for v in s]) - np.array([g.interpolate(max(v - .5, 0)).coords[0][:2] for v in s]); e /= np.maximum(np.hypot(*e.T), 1e-6)[:, None]
+            o = np.linspace(-.6, .6, 9) * max(c["w"], 3); X, Y = p[:, :1] - e[:, 1:] * o, p[:, 1:] + e[:, :1] * o; h = np.interp(s, c["s"], z[c["n"]])
+            gap = h - np.median(S(dtm, X, Y), 1); seen = np.abs(np.percentile(S(dsm, X, Y), 30, axis=1) - h) < .9
+            up = ndi.binary_closing(np.pad((gap > .6) & seen, 5, mode="edge"), np.ones(5))[5:-5]; k = len(up) if up.all() else int(np.argmin(up))
+            if k < 2 or gap[:k].max() < HEAD: continue
+            k = min(k + 4, len(m)) - 1                  # the game's ground, in steps of 4 m, bends down that much before the wall
+            whole = L - m[k] < 3; far = (L if way > 0 else 0) if whole else s[k]; ln = c["seg"]["geometry"]; t = [ln.project(g.interpolate(v), normalized=True) for v in (s[0], far)]
+            out.setdefault(c["seg"]["id"], []).append([round(min(t), 6), round(max(t), 6)]); moved.append((round(p[0, 0]), round(p[0, 1]), int(m[k]), round(float(gap[:k].max()), 1)))
+            if whole and left > L: todo.append((c["n"][-1] if way > 0 else c["n"][0], left - L))
+    log("bridges that begin before the map says so:", len(moved), "[(east, north, metres, drop)]", moved); return out
+
+
+ON_FOOT = ("cycleway", "footway", "path", "pedestrian")
+
+
+def walkways(seg, v, dsm, log=print):
+    """The same for the sidewalks and bike paths beside a street: they have no solved height, so the scanned surface itself is
+    followed from the end of the mapped bridge, over trees and lamps, for as long as the land `v` lies clearly below it."""
+    S = lambda a, x, y: a[np.clip(((y + OY - Y0) * 2).astype(int), 0, H - 1), np.clip(((x + OX - X0) * 2).astype(int), 0, W - 1)]
+    key = lambda p: (round(p[0] * 2), round(p[1] * 2)); area = box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY); land = []; at = {}; todo = []; out = {}; moved = []
+    def heights(g, s, way):
+        p, a, b = (np.array([g.interpolate(min(max(d + o, 0), g.length)).coords[0][:2] for d in s]) for o in (0, -.5, .5)); e = b - a; e /= np.maximum(np.hypot(*e.T), 1e-6)[:, None]; o = np.linspace(-.8, .8, 5)
+        X, Y = p[:, :1] - e[:, 1:] * o, p[:, 1:] + e[:, :1] * o; return np.median(S(dsm, X, Y), 1), np.median(under(v, np.column_stack([X.ravel(), Y.ravel()])).reshape(X.shape), 1)
+    for r in seg:
+        if r["subtype"] != "road" or r["class"] not in ON_FOOT or not r["geometry"].intersects(area): continue
+        for k, g in split(r):
+            if g.geom_type != "LineString" or g.length < 1 or k == "tunnel" or not area.covers(g): continue
+            if k == "ground": land.append((r, g)); at.setdefault(key(g.coords[0]), []).append((len(land) - 1, 1)); at.setdefault(key(g.coords[-1]), []).append((len(land) - 1, -1)); continue
+            for end, inner in ((0, np.arange(0, min(g.length, 6))), (-1, g.length - np.arange(0, min(g.length, 6)))):
+                up, low = heights(g, inner, 1); z = float(np.median(up))
+                if z - low[0] > .6: todo.append((key(g.coords[end]), z, 80.))
+    done = set(); tips = {key(g.coords[k]): g.coords[k][:2] for _, g in land for k in (0, -1)}
+    while todo:
+        n, z, left = todo.pop()
+        for i, way in at.get(n, []):
+            if (i, way) in done: continue
+            done.add((i, way)); r, g = land[i]; L = g.length; m = np.minimum(np.arange(0, min(L, left) + 1), L); s = m if way > 0 else L - m; up, low = heights(g, s, way); was, last, high, top, flat = z, 0., -1, 0., 0
+            for k, d in enumerate(m):
+                if abs(up[k] - was) > .3 + .15 * (d - last):          # a tree, a lamp or a person: the walkway is hidden here
+                    if d - last > 8: break
+                    continue
+                was, last = float(up[k]), d; drop = up[k] - low[k]; flat = 0 if drop > .6 else flat + 1
+                if drop > .6: high, top = k, max(top, drop)
+                elif flat > 2: break
+            if high < 1 or top < HEAD: continue
+            k = min(high + 4, len(m) - 1); whole = L - m[k] < 3; ln = r["geometry"]; t = [ln.project(g.interpolate(d), normalized=True) for d in (s[0], (L if way > 0 else 0) if whole else s[k])]
+            if abs(t[0] - t[1]) < 1e-6: continue
+            out.setdefault(r["id"], []).append([round(min(t), 6), round(max(t), 6)]); p = g.interpolate(s[0]); moved.append((round(p.x), round(p.y), int(m[k]), round(float(top), 1)))
+            for e in tips:                                       # whatever branches off from it up there
+                q = Point(tips[e]); d = g.project(q); j = int(np.argmin(np.abs(s - d)))
+                if j <= high and q.distance(g) < .6 and up[j] - low[j] > .6 and left > m[j]: todo.append((e, float(up[j]), left - m[j]))
+    log("walkways that stay up beside the end of a bridge:", len(moved), "[(east, north, metres, drop)]", moved); return out
+
+
+def past(shape, chains):
+    """The land below a bridge and beside it: 1 m cells that lie past the end of the street before it."""
+    from raster import burn
+    b = [c["g"].buffer(c["w"] + 11, cap_style="flat") for c in chains if c["kind"] == "bridge" and not c.get("flat")]; return burn(b, 1.0) > 0 if b else np.zeros(shape, bool)
+
+
 def flatten(v, xy, z, chains):
     """Lay the profile into the 1 m ground: level across the street and its sidewalks, then easing into the land."""
     h, w = v.shape; num, den, far = np.zeros((h, w), np.float32), np.zeros((h, w), np.float32), np.full((h, w), 1e3, np.float32); P = []
@@ -168,4 +243,5 @@ def flatten(v, xy, z, chains):
     for hw in np.unique(P[:, 3]):                           # distance to the kerb of the nearest street
         m = np.ones((h, w), bool); k = P[:, 3] == hw; m[j[k], i[k]] = False; walk = 1. if hw < 3 else 4.; far = np.minimum(far, ndi.distance_transform_edt(m).astype(np.float32) - hw - walk)
     t = np.clip(1 - far / 6, 0, 1); t = t * t * (3 - 2 * t); t[B < 1e-9] = 0
+    t[(Z - v > HEAD) & past(v.shape, chains)] = 0           # a street ends at its bridge, it is not carried on below it as a hill
     return (v * (1 - t) + Z * t).astype(np.float32)

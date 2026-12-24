@@ -82,6 +82,25 @@ test('guest is optional, stays with one walker and yields to a marked figure',as
   }
 });
 
+test('the guest is as tall as the women around her, never as a man', async () => {
+  const { dress } = await import('../src/life/wardrobe.js'), before = globalThis.location; let seed = 5; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  try {
+    globalThis.location = { search: '?person=new' };
+    const scene = new Scene(), shown = new Figures(scene); await shown.ready;
+    const slots = scene.children.filter(m => m.geometry?.userData.build === 'slender'), heights = [];
+    const person = role => { const o = dress(rnd, role, { temp: 5, rain: false }); return { ...o, role, holds: '', seen: true, d: 3, draw: [[0, 0, 0, 0], [0, 0, 0, 1], o.body, o.tone, o.tone2, [0, ...o.cut]] }; };
+    for (let i = 0; i < 300; i++) {
+      const crowd = Array.from({ length: 6 }, (_, k) => person(k % 2 ? 'jog' : 'walk')), guest = shown.runner(crowd, 36, 11, [2, 6]);
+      if (!guest) { assert.ok(crowd.every(p => p.elder || p.body[2] >= .97)); continue; }
+      assert.ok(guest.body[2] < .97 && !guest.elder); for (const m of slots) if (m.geometry.instanceCount) heights.push(m.geometry.getAttribute('iBody').getX(0) * 1.72);
+    }
+    heights.sort((a, b) => a - b); const middle = heights[heights.length >> 1];
+    assert.ok(heights.length > 200 && heights[0] > 1.54 && heights.at(-1) < 1.74 && middle > 1.60 && middle < 1.67, `${heights[0]} ${middle} ${heights.at(-1)}`);
+    const tall = person('walk'); tall.star = true; tall.draw[2] = [1.08, 1, 1, 1]; shown.runner([tall], 36, 11, [2, 6]);
+    assert.ok(slots.some(m => m.geometry.instanceCount && m.geometry.getAttribute('iBody').getX(0) < 1.01));
+  } finally { if (before === undefined) delete globalThis.location; else globalThis.location = before; }
+});
+
 // Exercise the browser-only guest path without an image decoder in Node.
 test('one local head map serves all distances and a failed load keeps the usual crowd',async t=>{
   const {TextureLoader,Texture,SRGBColorSpace}=await import('three');

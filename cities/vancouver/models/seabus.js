@@ -18,6 +18,9 @@ const { clear, concrete, dark, floor, glow, light, steel, under } = M;
 const white = { c: '#e9ecec', r: .35, m: .05 }, navy = { c: '#1d4569', r: .4 }, yellow = { c: '#e0a92f', r: .45 }, hull = { c: '#2a4a63', r: .5 }, rubber = { c: '#1a1c1e', r: .95 }, pane = { c: '#1a2329', r: .08, m: .3, glow: .55 }, deck = { c: '#8d9396', r: .8 }, metal = { c: '#8f979b', r: .55, m: .25, finish: FINISH.ribs }, brown = { c: '#5e3a30', r: .6, m: .15 }, slate = { c: '#767c80', r: .7, finish: FINISH.panels }, wet = { c: '#6d6a63', r: .95, finish: FINISH.concrete };
 const SEA = .35, T = frame([830, 242], [0, 0, 41.1, 21.2]), WALK = frame([692.2, 158.4], [692.2, 158.4, 781.6, 222.9]), LONG = 110.2, BERTHS = [-13.9, 20.75];
 
+// The walkway begins at the end wall of the hall over the tracks, which stands askew to it, and ends in the grey stair block
+const HALF = 2.45, start = (t) => 1.28 - .414 * t, END = 107.3, lid = (S) => mix(17.15, 14.85, S / LONG), foot = (S) => lid(S) - 3.7;
+
 export const at = { x: 830, y: 240, radius: 130 };
 
 export function build(s) { terminal(s); walkway(s); ferries(s); }
@@ -38,10 +41,10 @@ function terminal(s) {
   for (const t of BERTHS) wall([13.4, t + 8.4], [13.4, t - 8.4], ([, q]) => gable([0, q]) + .3); for (const t of [-24, -4, 12, 30.4]) for (const S of [18, 24, 30, 36, 42]) box(s, f, S - .8, S + .8, t - .05, t + .05, top, top + 1.1, steel);
   const [x, y] = f(0, 3, 0); s.lamp?.(x, y, top, 5, { reach: 22 }); for (const S of [24, 42]) for (const t of [-27, 4, 33]) { const [p, q] = f(S, t, 0); s.lamp?.(p, q, top, 4, { reach: 13 }); }
   // from the walkway down to the pontoon: a block on the shore with stairs, then a sloping passage
-  const g = ground(s, f, -50, 4) - .4; s.prism(ring(f, -55, -45, .4, 9.6), g, 14.9, slate, { solid: true, top: metal }); box(s, f, -45, -40, -.6, 8.8, g, 14.6, slate); s.solid(ring(f, -45, -40, -.6, 8.8), 14.6);
+  const g = ground(s, f, -50, 4) - .4; stairs(s, f, g);
   s.slab(at([[-40, -.4, 14.6], [-29, -.4, 7.4], [-29, 8.4, 7.4], [-40, 8.4, 14.6]]), .3, { top: metal, edge: steel, under }); s.slab(at([[-29, -2.6, 7.35], [-22.6, -2.6, 7.35], [-22.6, 8.6, 7.35], [-29, 8.6, 7.35]]), .3, { top: metal, edge: steel, under }); s.slab(at([[-22.6, -2.4, 5.75], [-5.9, -2.4, 5.75], [-5.9, 9.4, 5.75], [-22.6, 9.4, 5.75]]), .3, { top: metal, edge: steel, under });
   const roof = (S) => mix(14.4, 7.2, (S + 40) / 11), low = (S) => mix(g, top - .3, (S + 40) / 11), side = (t, a, b, z0, z1) => { s.panel(f(a, t, z0(a)), f(b, t, z0(b)), f(b, t, z1(b)), f(a, t, z1(a)), slate); s.panel(f(b, t, z0(b)), f(a, t, z0(a)), f(a, t, z1(a)), f(b, t, z1(b)), slate); };
-  side(8.2, -40, -29, low, roof); s.solid([f(-40, 8.2, 0), f(-29, 8.2, 0)], 7, false); const lintel = () => g + 3.3; side(-.2, -31, -29, low, roof); side(-.2, -40, -31, lintel, roof); s.solid([f(-31, -.2, 0), f(-29, -.2, 0)], 7, false); box(s, f, -40, -31, -.3, -.1, g + 3.2, g + 3.7, light);
+  side(8.2, -40, -29, low, roof); s.solid([f(-40, 8.2, 0), f(-29, 8.2, 0)], 14, false); const lintel = () => g + 3.3; side(-.2, -31, -29, low, roof); side(-.2, -40, -31, lintel, roof); s.solid([f(-31, -.2, 0), f(-29, -.2, 0)], 7, false); box(s, f, -40, -31, -.3, -.1, g + 3.2, g + 3.7, light);
   // the way in at street level: a ramp from the shore, which is higher on one side, down to the pontoon
   const shore = (S) => [-1.95, 8.15].map((t) => { const [x, y] = f(S, t, 0); return s.terrain.ground(x, y) + .25; }); let a = shore(-24);
   for (const [S0, S1, b] of [[-24, -18.5, shore(-18.5)], [-18.5, -7, [top + .06, top + .06]]]) {
@@ -51,15 +54,37 @@ function terminal(s) {
   for (const [t, u] of [[-2.2, -2.2], [8.9, 8.9]]) { s.curtain(f(-29, t, top - .3), f(-5.9, u, top - .3), f(-29, t, 5.5), f(-5.9, u, 5.5), { bay: 3, row: 2, glass: clear, frame: steel }); s.solid([f(-29, t, 0), f(-5.9, u, 0)], 5.5, false); } s.panel(f(-22.6, -2.4, 5.7), f(-22.6, 8.6, 5.7), f(-22.6, 8.6, 7.2), f(-22.6, -2.4, 7.2), slate);
 }
 
-// A closed bridge of brown steel lattice with a band of windows, on pairs of white columns
+// The stair block: a landing at the end of the walkway, and wide stairs between two moving ones, down to the shore. That stairs are
+// in there is known (OpenStreetMap), how they lie is estimated. Beside them the way in from the street stays free
+function stairs(s, f, g) {
+  const Z = foot(END), A = 3, B = 8.2, FOOT = -30.8, low = [A, B].map((t) => ground(s, f, FOOT, t)), up = (S, t = A) => mix(mix(...low, (t - A) / (B - A)), Z, (S - FOOT) / (-45 - FOOT)), inner = { c: '#d6d5cf', r: .75, finish: FINISH.panels }, lining = (a, b, z0, z1 = z0) => s.panel(f(...a, z0[0]), f(...b, z0[1]), f(...b, z1[1]), f(...a, z1[0]), inner);
+  const rail = (a, b, z0, z1) => { const [x0, y0] = f(...a, 0), [x1, y1] = f(...b, 0); s.rails.push(x0, y0, x1, y1, z1, z0); };
+  // the landing, 11 m above the sea
+  s.prism(ring(f, -55, -45, .4, 9.6), g, Z - .3, slate, { solid: true }); const deck = [[-54.9, .5], [-45, .5], [-45, 9.5], [-54.9, 9.5]].map(([S, t]) => f(S, t, Z)), end = [HALF, -HALF].map((t) => WALK(END, t, Z)); s.slab([...deck, f(-54.9, 7.3, Z), ...end, f(-54.9, 2.2, Z)], .3, { top: floor, edge: slate }); s.ground([...deck, f(-54.9, 7.3, Z), ...end, f(-54.9, 2.2, Z)], null, { under: .3 });
+  const wall = (S0, S1, t0, t1, z0 = Z - .3, z1 = 14.8) => { box(s, f, S0, S1, t0, t1, z0, z1, slate); const along = S1 - S0 > t1 - t0, S = (S0 + S1) / 2, t = (t0 + t1) / 2; if (z0 < Z + 1) rail(along ? [S0, t] : [S, t0], along ? [S1, t] : [S, t1], Z - .6, z1); };
+  wall(-55, -54.8, .4, 2.2); wall(-55, -54.8, 7.3, 9.6); wall(-55, -45, .4, .6); wall(-45.2, -45, .4, A); wall(-45.2, -45, B, 9.6); wall(-45.2, -45, A, B, 14, 14.8); wall(-55, -45, 9.4, 9.6, Z - .3, Z + .9); wall(-55, -45, 9.4, 9.6, Z + 2.7, 14.8); s.curtain(f(-45, 9.5, Z + .9), f(-55, 9.5, Z + .9), f(-45, 9.5, Z + 2.7), f(-55, 9.5, Z + 2.7), { bay: 2, row: 2, glass: clear, frame: steel });
+  s.slab(ring(f, -55, -45, .4, 9.6).map(([x, y]) => [x, y, 15.05]), .25, { top: metal, edge: slate, under }); for (const t of [2.8, 7.2]) box(s, f, -53.8, -46.2, t - .09, t + .09, 14.66, 14.74, glow);
+  for (const [a, b, z0 = Z, z1 = 14.8] of [[[-54.74, 2.2], [-54.74, .66]], [[-54.74, 9.34], [-54.74, 7.3]], [[-54.74, .66], [-45.26, .66]], [[-45.26, .66], [-45.26, A]], [[-45.26, B], [-45.26, 9.34]], [[-45.26, A], [-45.26, B], 14], [[-45.26, 9.34], [-54.74, 9.34], Z, Z + .9], [[-45.26, 9.34], [-54.74, 9.34], Z + 2.7]]) lining(a, b, [z0, z0], [z1, z1]);
+  // the stairs, their wall towards the shore and the solid part beside them
+  box(s, f, -45, -40, -.6, A - .1, g, 14.6, slate); s.solid(ring(f, -45, -40, -.6, A - .1), 14.6); box(s, f, -45, -40, B, 8.8, g, 14.3, slate); s.solid(ring(f, -45, -40, B, 8.8), 14.3); s.slab([[-45, A - .1], [-40, A - .1], [-40, 8.8], [-45, 8.8]].map(([S, t]) => f(S, t, 14.6)), .3, { top: metal, edge: slate, under });
+  s.steps(f(FOOT, A, low[0]), f(FOOT, B, low[1]), f(-45, A, Z), f(-45, B, Z), floor, { rise: .17, under: .3 }); for (const t of [A + .75, B - .75]) flight(s, f, FOOT, up(FOOT, t) + .1, -44.7, Z + .1, t, 1.3);
+  const roof = (S) => mix(14.3, 7.1, (S + 40) / 11); lining([-45, A - .04], [-40, A - .04], [Z - .1, up(-40) - .1], [14.3, 14.3]); lining([-40, B - .06], [-45, B - .06], [up(-40) - .1, Z - .1], [14.3, 14.3]); lining([-29.06, B - .06], [-40, B - .06], [low[1] - .2, up(-40) - .1], [roof(-29.06), 14.3]);
+  const t = A - .05; for (const e of [0, 1]) { const [P, Q] = e ? [FOOT, -40] : [-40, FOOT]; s.panel(f(P, t, g), f(Q, t, g), f(Q, t, up(Q)), f(P, t, up(P)), e ? slate : inner); } s.curtain(f(-40, t, up(-40)), f(FOOT, t, up(FOOT)), f(-40, t, up(-40) + 1.05), f(FOOT, t, up(FOOT) + 1.05), { bay: 1.6, row: 2, glass: clear, frame: steel });
+  for (let k = 0; k < 6; k++) { const a = mix(-40, FOOT, k / 6), b = mix(-40, FOOT, (k + 1) / 6); s.solid([f(a, t, 0), f(b, t, 0)], up(a) + 1.1, false); }
+  for (const e of [4.62, B - 1.62]) s.rod(f(FOOT, e, up(FOOT, e) + .95), f(-45, e, Z + .95), .03, steel, 6); s.rod(f(-44, 5.6, 14.2), f(-40.2, 5.6, 14.2), .06, glow, 6).rod(f(-39.6, 5.6, 13.6), f(-30, 5.6, 7.5), .06, glow, 6);
+  for (const [S, z] of [[-50, Z], [-40, up(-40)], [-31.5, low[0]]]) { const [x, y] = f(S, 5.6, 0); s.lamp?.(x, y, z, 3, { reach: 11, glow: false }); }
+}
+
+// A closed bridge of brown steel lattice with a band of windows, on pairs of white columns. Its floor falls by two metres on the way
 function walkway(s) {
-  const f = WALK, w = 2.45, roof = (S) => mix(17.15, 14.85, S / LONG), foot = (S) => roof(S) - 3.7, n = 36;
-  s.slab([[0, -w - .2, roof(0)], [LONG, -w - .2, roof(LONG)], [LONG, w + .2, roof(LONG)], [0, w + .2, roof(0)]].map((q) => f(...q)), .3, { top: metal, edge: brown, under }); s.slab([[0, -w, foot(0)], [LONG, -w, foot(LONG)], [LONG, w, foot(LONG)], [0, w, foot(0)]].map((q) => f(...q)), .45, { top: floor, edge: brown, under: brown });
+  const f = WALK, w = HALF, roof = lid, n = 36, plan = (t, more, z) => [[start(-t) - more, -t], [END, -t], [END, t], [start(t) - more, t]].map(([S, t]) => f(S, t, z(S)));
+  s.slab(plan(w + .2, 0, roof), .3, { top: metal, edge: brown, under }); const [a, b, c, d] = plan(w, .33, foot); s.slab([a, b, c, d], .45, { top: floor, edge: brown, under: brown }); s.run([[a, d], [b, c]], null, { under: .45, step: 12 });
   for (const e of [-1, 1]) {
-    const t = e * w, q = (S, z) => f(S, t, z), pn = (a, b, m, target) => { for (const [A, B] of [[0, LONG], [LONG, 0]]) { if (target && A) continue; s.panel(q(A, a(A)), q(B, a(B)), q(B, b(B)), q(A, b(A)), m, target); } }; pn(foot, (S) => foot(S) + .95, brown); pn((S) => foot(S) + .95, (S) => roof(S) - .55, clear, s.glass); pn((S) => roof(S) - .55, (S) => roof(S) - .3, brown);
-    for (let i = 0; i < n; i++) { const a = i / n * LONG, b = (i + 1) / n * LONG, m = (a + b) / 2, o = e * (w + .08); s.rod(f(a, o, foot(a) - .2), f(m, o, roof(m) - .4), .075, brown, 4); s.rod(f(m, o, roof(m) - .4), f(b, o, foot(b) - .2), .075, brown, 4); } s.rod(f(0, e * (w + .08), foot(0) + .95), f(LONG, e * (w + .08), foot(LONG) + .95), .06, brown, 4);
+    const t = e * w, q = (S, z) => f(S, t, z), pn = (a, b, m, target) => { for (const [A, B] of [[start(t), END], [END, start(t)]]) { if (target && A > B) continue; s.panel(q(A, a(A)), q(B, a(B)), q(B, b(B)), q(A, b(A)), m, target); } }; pn(foot, (S) => foot(S) + .95, brown); pn((S) => foot(S) + .95, (S) => roof(S) - .55, clear, s.glass); pn((S) => roof(S) - .55, (S) => roof(S) - .3, brown);
+    for (let i = 0; i < n; i++) { const a = mix(start(t), END, i / n), b = mix(start(t), END, (i + 1) / n), m = (a + b) / 2, o = e * (w + .08); s.rod(f(a, o, foot(a) - .2), f(m, o, roof(m) - .4), .075, brown, 4); s.rod(f(m, o, roof(m) - .4), f(b, o, foot(b) - .2), .075, brown, 4); } s.rod(f(start(t), e * (w + .08), foot(0) + .95), f(END, e * (w + .08), foot(END) + .95), .06, brown, 4);
+    for (let i = 0; i < 12; i++) { const a = mix(start(t) - .4, END + .3, i / 12), b = mix(start(t) - .4, END + .3, (i + 1) / 12); s.rails.push(...f(a, t, 0).slice(0, 2), ...f(b, t, 0).slice(0, 2), roof(a), foot(b) - .6); }
   }
-  for (const S of [19, 47, 74, 97]) for (const t of [-1.7, 1.7]) { const g = ground(s, f, S, t) - .4, [x, y] = f(S, t, 0); s.rod([x, y, g], [x, y, foot(S) - .9], .42, white, 12); s.solid(ring(f, S - .4, S + .4, t - .4, t + .4), foot(S)); if (t > 0) box(s, f, S - .5, S + .5, -w, w, foot(S) - 1.1, foot(S) - .45, light); } s.slab([[1, -.45], [LONG - 1, -.45], [LONG - 1, .45], [1, .45]].map(([S, t]) => f(S, t, roof(S) - .62)), .08, { top: glow, edge: glow, under: glow });
+  for (const S of [19, 47, 74, 97]) for (const t of [-1.7, 1.7]) { const g = ground(s, f, S, t) - .4, [x, y] = f(S, t, 0); s.rod([x, y, g], [x, y, foot(S) - .9], .42, white, 12); s.solid(ring(f, S - .4, S + .4, t - .4, t + .4), foot(S)); if (t > 0) box(s, f, S - .5, S + .5, -w, w, foot(S) - 1.1, foot(S) - .45, light); } s.slab([[2.5, -.3], [END - 1, -.3], [END - 1, .3], [2.5, .3]].map(([S, t]) => f(S, t, roof(S) - .62)), .08, { top: glow, edge: glow, under: glow }); for (const S of every(5, END - 4, 9)) { const [x, y, z] = f(S, 0, foot(S)); s.lamp?.(x, y, z, 3.2, { reach: 9, power: .6, glow: false }); }      // light from the strip on the floor
 }
 
 // a ferry with two hulls, the same at both ends; x runs along it, y up from the water

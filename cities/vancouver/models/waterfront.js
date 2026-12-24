@@ -6,5 +6,5 @@ import { build as station } from './waterfront-station.js';
 import { build as seabus } from './seabus.js';
 import { build as yard } from './rail-yard.js';
 
-export const at = { x: 760, y: 170, radius: 200 };
+export const at = { x: 760, y: 170, radius: 200 }, overGround = true;      // the walkway passes over the tracks, whose ground stays
 export function build(s) { station(s); seabus(s); yard(s); }

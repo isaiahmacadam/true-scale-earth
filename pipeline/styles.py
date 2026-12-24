@@ -29,7 +29,7 @@ def pick(b, x, y):
     h, a, cls, sub = b["top"], b["area"], b["cls"] or "", b["sub"] or ""
     old = (900 < x < 1900 and -560 < y < 160) or (-60 < x < 330 and -1150 < y < -700 and h < 30)
     westend = x < -330 and -650 < y < 900 and x + y < 350
-    home = sub == "residential" or cls in ("apartments", "residential", "condominium")
+    home = sub == "residential" or cls in ("apartments", "residential", "condominium") or bool(b.get("homes"))
     work = cls in ("office", "commercial", "bank", "hotel") or sub in ("commercial", "civic", "medical", "education")
     if b.get("home") == "park": return "house" if b["area"] > 45 else "shed", r.choice(PARK)
     if b.get("home") == "shed": s = "shed"
@@ -39,6 +39,8 @@ def pick(b, x, y):
     elif old and h < 38: s = r.choices(["brick", "stone", "stucco"], [7, 2, 1])[0]
     elif h > 42: s = (r.choices(["slab", "condo"], [6, 4])[0] if westend else "condo") if home else r.choices(["glassoffice", "ribbon", "condo", "stone"], [5, 3, 3 if not work else 0, 1])[0]
     elif h > 16: s = r.choices(["slab", "condo", "stucco"], [7, 2, 2] if westend else [4, 5, 1])[0] if home or westend else r.choices(["ribbon", "stone", "glassoffice"], [5, 3, 3])[0]
+    elif b.get("homes") and h < 9 and a < 160: s = "house" if a >= 15 else "shed"            # nobody lives on less than 15 m²: a garden shed or a small garage
+    elif home and 1968 <= (b.get("year") or 0) < 1996: s = r.choices(["stucco", "slab"], [9, 1])[0]            # low homes of those years: pale stucco nearly everywhere, seldom bare concrete
     else: s = r.choices(["stucco", "slab", "ribbon"], [3, 4, 0 if home or h < 8 else 3])[0]
     if s == "house" and age(b.get("year")): return s, r.choice(HOMES[age(b["year"])])
     return s, r.choice((PALETTE if old else QUIET)[s])

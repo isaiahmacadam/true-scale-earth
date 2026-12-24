@@ -16,6 +16,7 @@ DEPTH = 13.         # metres: how far a terrace reaches back from its edge, if n
 SOFT = 6.           # metres within which the ground of the game mixes the heights of its grid
 FAR = 11.           # metres in front of the wall within which its foot is levelled
 RAMP = .7            # metres of difference that a way can still climb where it meets a terrace
+PORTAL = 14.        # metres that a wall leaves open over a road into a tunnel: it goes on above
 GAP = 6.            # metres that may be missing between two walls, or between a wall and a house: the scan is confused at corners and stairs
 
 
@@ -75,7 +76,7 @@ def find(v, top, keep, solid, ways, x0, y0):
     return out
 
 
-def build(v, scan, keep, solid, ways, taken, drawn, through, wet):
+def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=()):
     """-> the terraces as one area, their height, and the ground without the slopes that they replace, both on the grid of 1 m.
     `taken`: what a terrace leaves alone (roadways, water, bridges, the ground of models). `drawn(low)`: the ground
     as the game draws it, with these heights instead of `v`. `through`: the ways that people follow. Each has to get on to a terrace without a
@@ -95,7 +96,9 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet):
     for n, l in enumerate(each):                        # windows overlap: the longer of two that say the same stays
         if n not in drop: drop |= {int(k) for k in tree.query(l, "dwithin", 2) if k > n and each[k].intersection(l.buffer(2)).length > .3 * each[k].length}
     walls = [r for n, r in enumerate(walls) if n not in drop]; print("one line each", len(walls), round(sum(shapely.length(each))), "m", flush=True)
+    n = len(walls); walls = join(walls, list(mouths)); print("walls that go on above a road into a tunnel:", n - len(walls), [tuple(int(c) for c in shapely.get_coordinates(q.centroid)[0]) for r in walls for q in r.get("portals", [])], flush=True)
     shown_, tree = drawn(v), shapely.STRtree(through)
+    model = built(); shapely.prepare(model); solid = ndi.binary_dilation(solid)
     for go in range(6):
         area, high, low, areas = lay(walls, v, keep, taken, shown_, x0, y0); land = drawn(low); lift, bad = [], set(); pad = shapely.STRtree(areas)
         for i in np.unique(tree.query(area.boundary, "intersects")):
@@ -107,6 +110,7 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet):
                 s = g.project(c); a, b = (np.array(g.interpolate(np.clip(s + k, 0, g.length)).coords[0]) for k in (-1., 1.)); m, n = ((int(np.clip(q[1] - y0, 0, h - 1)), int(np.clip(q[0] - x0, 0, w - 1))) for q in (a, b))
                 if area.contains(shapely.Point(a)) == area.contains(shapely.Point(b)): continue
                 if area.contains(shapely.Point(b)): m, n = n, m
+                if solid[n] or model.dwithin(c, 2) or slip(i, c, area, through, tree): continue      # mapped through a building, on to a floor that a model brings, or a little too close to the edge
                 gap = float(land[n] - np.nan_to_num(high[m], nan=land[n]))
                 if abs(gap) > RAMP: bad |= {int(k) for k in pad.query(c, "dwithin", .5)}
                 elif abs(gap) > .06: lift.append((c.x, c.y, gap))
@@ -135,11 +139,35 @@ def meet(area, high, land, x0, y0):
     print("edges of terraces brought level with the ground beside them:", done, "m", flush=True)
 
 
+def slip(i, c, area, through, tree):
+    """A way that sticks out over the edge by a step or two and goes nowhere from there: the map is a little off, nobody goes down here."""
+    out = [q for q in shapely.get_parts(through[i].difference(area)) if q.distance(c) < .3 and q.length > .05]
+    if not out or max(q.length for q in out) > 4: return False
+    ends = [shapely.Point(p) for q in out for p in (q.coords[0], q.coords[-1]) if not area.dwithin(shapely.Point(p), .3)]; return bool(ends) and not any(k != i and through[k].difference(area).length > 4 for e in ends for k in tree.query(e, "dwithin", .3))
+
+
+def join(walls, mouths):
+    """A road runs through a wall into a tunnel, and the edge above it is lost in the scan: the walls on both sides become one. `mouths`: the ends of tunnels."""
+    tree, n = shapely.STRtree(mouths), 0
+    while n >= 0 and len(mouths):
+        n = -1
+        for i, a in enumerate(walls):
+            near = [(np.hypot(*(b["p"][0] - a["p"][-1])), k) for k, b in enumerate(walls) if k != i and abs(b["up"][0] - a["up"][-1]) < 1 and np.hypot(*(b["p"][0] - a["p"][-1])) < PORTAL]
+            for d, k in sorted(near):
+                b = walls[k]; over = LineString([a["p"][-1], b["p"][0]]); into, out = a["p"][-1] - a["p"][-4], b["p"][3] - b["p"][0]; way = b["p"][0] - a["p"][-1]
+                if d < .1 or into @ way < 0 or out @ way < 0 or not len(tree.query(over, "dwithin", 8)): continue
+                t = np.linspace(0, 1, int(d) + 2)[1:-1]; between = a["p"][-1] + t[:, None] * way; mix = lambda q: np.concatenate([a[q], a[q][-1] + t * (b[q][0] - a[q][-1]), b[q]])
+                walls[i] = dict(p=np.vstack([a["p"], between, b["p"]]), up=mix("up"), down=mix("down"), portals=a.get("portals", []) + b.get("portals", []) + [over.buffer(DEPTH, single_sided=True)]); walls.pop(k); n = i; break
+            if n >= 0: break
+    return walls
+
+
 def lay(walls, v, keep, taken, shown_, x0, y0):
     """The terraces behind these walls: their area, their height, the ground without the slopes, and the share of each wall."""
     h, w = v.shape; high = np.full(v.shape, np.nan, np.float32); low = v.copy(); best = np.full(v.shape, 99., np.float32); areas = []
     for r in walls:
-        l = LineString(r["p"]); left = l.buffer(DEPTH, single_sided=True); g = left.difference(shapely.union_all([shapely.clip_by_rect(taken, *left.buffer(1).bounds), l.buffer(-FAR, single_sided=True).buffer(-.05)])); g = g.buffer(-.4).buffer(.4)
+        l = LineString(r["p"]); left = l.buffer(DEPTH, single_sided=True); mine = shapely.clip_by_rect(taken, *left.buffer(1).bounds); mine = mine.difference(shapely.union_all(r["portals"])) if r.get("portals") else mine
+        g = left.difference(shapely.union_all([mine, l.buffer(-FAR, single_sided=True).buffer(-.05)])); g = g.buffer(-.4).buffer(.4)
         g = shapely.union_all([p for p in shapely.get_parts(g) if p.geom_type == "Polygon" and p.area > 12 and p.distance(l) < .5]); r["area"] = g; areas.append(g)
     area = shapely.union_all(areas) if areas else Polygon(); shut = area.buffer(GAP / 2, join_style="mitre").buffer(-GAP / 2, join_style="mitre").difference(area)      # corners where the scan lost the edge
     ends = shapely.union_all([shapely.points(r["p"][k]).buffer(GAP) for r in walls if not r["area"].is_empty for k in (0, -1)]); shut = [p for p in shapely.get_parts(shut) if p.geom_type == "Polygon" and p.area > .2 and p.intersects(ends) and p.area < 60]

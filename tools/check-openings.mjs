@@ -4,7 +4,7 @@
 //   wall   a level look that meets neither a wall nor a second window, where most looks beside it do: a piece of the wall may be missing.
 //          A hint, not a fault: past the end of a glass screen, or through the corner of a hall, such a look is right
 //   foot   a wall below the edge of a walk or a quay that ends above the ground or the water in front of it, so that one looks in under the walk
-//   post   a lamp or column that stands in a table, a bench or a sunshade
+//   post   a lamp or column that stands in a table, a bench or a sunshade. A palm whose foot is up in the soil of a raised bed stands right
 // Edges without a railing are the subject of check-edges.mjs.
 // usage: node tools/check-openings.mjs [city] [model...]        lists the places, by model
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
@@ -99,7 +99,7 @@ export async function checkOpenings(city = 'vancouver', only = []) {
     for (const o of feet.values()) if (o.long > 1) out.push({ kind: 'foot', name, at: o.at, text: `${o.long.toFixed(0)} m of wall leave up to ${o.gap.toFixed(1)} m open above the ground in front, seen from ${o.from.map((v) => v.toFixed(0)).join(', ')}` });
 
     // --- posts: between knee and head height nothing but the post itself may be in its place
-    for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around); if (around.length > 2) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
+    for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around), bed = around.length > 2 && g + .5 + Math.max(...around) < z + .15; if (around.length > 2 && !bed) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
   }
   return out;
 }

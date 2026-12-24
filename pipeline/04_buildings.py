@@ -4,7 +4,7 @@
 Each footprint is measured against the LiDAR surface. Its roof heights are grouped into
 levels (podium, tower, penthouse) and each level becomes a prism. Houses and garages (houses.py)
 get the gabled, hipped or flat roof that the LiDAR shows. Buildings newer than the LiDAR use the height that somebody has
-published (heights.json), or the storeys of the building permit or of the map. What the permits say is torn down is left out (permits.py).
+published (heights.json), or the storeys of the building permit or of the map. What the permits say is torn down is left out (permits.py), and what "gone" in heights.json names.
 Output: buildings.json (intermediate), one entry per prism.
 """
 import json, math
@@ -22,6 +22,7 @@ ground = np.load(CACHE / "ground.npy", mmap_mode="r")
 HEIGHTS = ROOT / "cities" / CITY / "heights.json"
 LAND = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
 FH = 3.05
+SEA, AFLOAT = CFG["sea_level"], .5                             # metres: how high a floating dock lies above the water
 OFFICE = ("office", "commercial")
 PLAIN = (None, "service", "toilets", "civic", "shelter", "garage", "garages", "shed", "outbuilding", "carport")      # kinds that don't tell what a building in a park is
 PARKS = ("park", "playground", "pitch", "dog_park", "recreation_ground", "nature_reserve", "plaza")
@@ -171,6 +172,8 @@ def build(r):
     ring = np.asarray(p.exterior.segmentize(3).coords)[:, :2]
     ri = np.clip((ring[:, 1] + OY - Y0).astype(int), 0, H // 2 - 1), np.clip((ring[:, 0] + OX - X0).astype(int), 0, W // 2 - 1)
     gr = ground[ri]; base = float(np.percentile(gr, 8)); front = float(np.median(gr))
+    # a boat shed or an office on a dock: the scan's ground there is the sea bed, but it stands on the water, not 7 m below it
+    base, front = max(base, SEA - 1), max(front, SEA + AFLOAT)
     inside = shapely.contains_xy(pr.buffer(-.4), gx, gy) if p.area > 30 else shapely.contains_xy(pr, gx, gy)
     ok = inside & np.isfinite(z)
     if r["wood"] or r["home"] == "park" and tag not in LOW: tag = "in a park"
@@ -296,10 +299,10 @@ if __name__ == "__main__":
     for j in jobs:
         if j["p"].area < 600 and j["tag"] in PLAIN and len(greens.query(j["p"].centroid, "within")): j.update(home="park", year=0)
     drawn = (ROOT / "cities" / CITY / "landmarks.json").read_text()      # what somebody has built by hand stays until that model is taken out
-    known = {q["id"]: q["height"] for q in json.loads(HEIGHTS.read_text())["list"]} if HEIGHTS.exists() else {}
+    facts = json.loads(HEIGHTS.read_text()) if HEIGHTS.exists() else {}; known = {q["id"]: q["height"] for q in facts.get("list", [])}; torn = {q["id"] for q in facts.get("gone", []) if q["id"] not in drawn}
     with Pool(4) as pool: seen = pool.map(scanned, [j["p"] for j in jobs], chunksize=200)
     now = permits.of([j["p"] for j in jobs], [dict(osm=m["osm"], seen=m.pop("seen"), floors=m["floors"] or (m["mapped"] or 0) / FH, top=t, peak=h, house=j["home"] == "house") for j, m, (t, h) in zip(jobs, meta, seen)], [q["geometry"] for q in layer("land_use") if q["class"] in ("construction", "brownfield")])
-    for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else q; m.pop("osm")
+    for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else "gone" if m["id"] in torn else q; m.pop("osm")
     for j in jobs:
         if isinstance(j["now"], int): j.update(year=j["now"], now=None)
     # one outline can go round several blocks, like that of a mall under the streets: where another building stands inside it, that ground is taken

@@ -116,13 +116,14 @@ function lobby(s, F) {
 
 function canopies(s, F) {
   const lit = [], plate = (u0, v0, u1, v1, z0, z1) => { const q = box(u0, v0, u1, v1); for (const f of walls(q)) F.rect(f, 0, z0 + .06, f.l, z1 - .16, 0, blue); F.cornice(q, [[0, z1 - .16], [.05, z1 - .16], [.05, z1], [-.4, z1]], trim); F.flat(q.map((p) => [...p, z1 - .01]), roof).flat(q.map((p) => [...p, z0 + .06]), soffit, false); }, post = (u, v, z) => { const [x, y] = pt(u, v), g = s.terrain.ground(x, y); s.box(x, y, g, .5, .5, z - g, trim, A); s.solid(box(u - .25, v - .25, u + .25, v + .25), z); };
-  const name = (f, text, m, z, d) => letters(F, f, text, m - textWidth(text, .3) / 2, z, .3, d, dark, 1);
+  const name = (f, text, m, z, d) => letters(F, f, text, m - textWidth(text, .3) / 2, z, .3, d, { c: '#f1ead9', r: .4, glow: .35 }, 1);
   plate(97.7, V1 + .17, 139.2, 61.1, 28.75, 29.42); plate(139.2, 58.9, 176.2, 61.1, 28.75, 29.42); plate(176.2, V1 + .17, 190.6, 61.1, 29.3, 29.98);
   for (let u = 99.5; u < 176; u += 6.35) post(u, 60.4, 28.8); for (const u of [177.4, 183.4, 189.6]) post(u, 60.4, 29.35);
   // low rooms between the two entrances, and the lift
   F.prism(box(139.2, V1 - .1, 166.1, 58.8), 25, 31.41, tile, roof); F.prism(box(166.1, V1 - .1, 176.2, 58.8), 25, 30.48, blue, roof); s.solid(box(139.2, V1, 176.2, 58.8), 31); const r = wall(166, 58.8, 139.3, 58.8); for (let i = 0; i < 5; i++) { F.rect(r, 1 + i * 5.2, 26.3, 4.6 + i * 5.2, 28.5, .06, i % 2 ? strip[1] : deep); }
   const L = box(115.4, V1 - .1, 119.4, 55.3); F.prism(L, 25, 33.5, blue, roof); F.prism(L, 37.2, 37.42, trim, roof, true); s.solid(L, 37); for (const f of [wall(119.4, V1 + .1, 119.4, 55.3), wall(119.4, 55.3, 115.4, 55.3), wall(115.4, 55.3, 115.4, V1 + .1)]) { F.rect(f, .05, 33.5, f.l - .05, 37.2, -.08, clear); for (const u of [.08, f.l / 2, f.l - .08]) F.bar(f, u - .07, 33.5, u + .07, 37.2, -.12, .03, trim); for (const z of [33.55, 35.3]) F.bar(f, 0, z - .06, f.l, z + .06, -.12, .03, trim); }
-  const h = wall(U1, V1, U0, V1); for (const k of [2, 10]) { const a = k * BAY + .3, w = (k === 2 ? 1 : 2) * BAY - .6, z = (k === 2 ? 26.4 : FL) + 2.62; F.block(h, a, z, a + w, z + .62, -.1, .06, trim); name(h, k === 2 ? 'VANCOUVER PLAYHOUSE' : 'THE QUEEN ELIZABETH THEATRE', a + w / 2, z + .16, .06); }
+  const h = wall(U1, V1, U0, V1); for (const k of [2, 10]) { const a = k * BAY + .3, w = (k === 2 ? 1 : 2) * BAY - .6, z = (k === 2 ? 26.4 : FL) + 2.62; F.block(h, a, z, a + w, z + .62, -.1, .06, trim); }
+  name(wall(190.6, 61.1, 176.2, 61.1), 'VANCOUVER PLAYHOUSE', 7.2, 29.44, .03); name(wall(139.2, 61.1, 97.7, 61.1), 'THE QUEEN ELIZABETH THEATRE', 20, 28.89, .03);      // on the canopies' edges: over the doors the canopies would hide them
   for (const [u0, u1, z] of [[100, 138, 28.75], [178, 189, 29.3]]) for (let u = u0 + 1; u < u1; u += 3.4) for (const v of [54.4, 58]) { if (u > 114.5 && u < 120.3 && v < 56) continue; const [x, y] = pt(u, v); s.kit.cyl(.1, .1, .04, 8, bulb, x, z + .03, -y); lit.push([x, y, z - .03]); }
   s.sparks(lit, { c: '#ffe3b8', size: .7, power: .7 }); for (const u of [105, 125, 183]) s.lamp(...pt(u, 57), 26, 2.7, { reach: 10, power: .8, glow: false });
 }

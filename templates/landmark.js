@@ -1,4 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Read first what went wrong before: docs/COMMON_FAULTS.md#buildings
 // TEMPLATE: a small harbour kiosk with a glass front. Copy to cities/<city>/models/<name>.js and add the name to `_models`
 // in landmarks.json. Say here what you measured, with source and date: outline from OpenStreetMap, height from the laser scan.
 // 3D made with: by hand

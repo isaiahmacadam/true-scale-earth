@@ -129,7 +129,7 @@ def quays(G, walks=(), dtm=None):
         wide = reach[np.maximum(np.cumprod(flat | (reach < 5), 1).sum(1) - 1, 0)]; wide = ndi.gaussian_filter1d(ndi.minimum_filter1d(ndi.median_filter(wide, 9, mode="nearest"), 5, mode="nearest"), 5, mode="nearest")
         wall_ = getattr(P, "held", {}).get(name, np.full(len(e), np.nan)); held = np.isfinite(wall_); wide = np.where(held, wall_ - .1, wide)      # a seat wall: level right up to it, and where a way leads through, a ramp
         if held.any(): held &= shapely.distance(shapely.points(e + n * np.nan_to_num(wall_)[:, None]), shapely.union_all(P.walls)) < .6; wide = np.where(np.isfinite(wall_) & ~held, wide - 1.4, wide)
-        at = np.maximum(wide - 2.6, 0); far = e + n * at[:, None]; there = ndi.gaussian_filter1d(ndi.median_filter(np.clip(read(far[:, 0], far[:, 1]) - level, -.05, .25), 9, mode="nearest"), 8, mode="nearest")
+        at = np.maximum(wide - 2.6, 0); far = e + n * at[:, None]; room = np.maximum(at - min(w / 2, 2.6), 0) * .035; there = ndi.gaussian_filter1d(ndi.median_filter(np.clip(read(far[:, 0], far[:, 1]) - level, -np.minimum(room, .05), np.minimum(room, .25)), 9, mode="nearest"), 8, mode="nearest")
         if held.any(): there = ndi.gaussian_filter1d(np.where(held, np.minimum(there, .02 * at), there), 3, mode="nearest")      # up to a seat wall it only rises as much as paving does for the rain to run off
         ends = np.clip(np.minimum(np.arange(len(e)), np.arange(len(e))[::-1]) / 9, 0, 1); k = np.unique(np.append(np.arange(0, len(e), STEP), len(e) - 1)); wet = np.full(len(e), -land)
         for kind, c, h, f in ((1, q, level, ends), (0, far, level + there, ends * np.clip((wide - w - .5) / 1.5, 0, 1))):
@@ -195,6 +195,7 @@ def cliffs(sea):
 def wall(G, rows):
     """Where the granite wall stands, as runs of points that are the joints between the slabs on top: place, height of the path there,
     height of the ground at its foot, and the number of the level length that the slab belongs to. The water is on the right."""
+    if not rows: return []                                    # a map without a seawall path
     lines, sea = [l for l in G["shore"]], G["sea"]; bike, walk = ways(); both = shapely.union_all([bike, walk]); near = both.buffer(8); shapely.prepare(near); shapely.prepare(sea)
     P = np.vstack([r[1] for r in rows]); Z = np.concatenate([r[2] for r in rows]); tree = cKDTree(P); f = np.load(CACHE / "fore.npy", mmap_mode="r"); runs = []; total = 0
     def low(x, y):

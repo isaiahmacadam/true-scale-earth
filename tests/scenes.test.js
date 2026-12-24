@@ -8,10 +8,11 @@ import { parse } from '../src/city/format.js';
 import { around, man } from './world.js';
 import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
+import { Footwork } from '../src/life/footwork.js';
 
 const read = (name) => { const b = gunzipSync(readFileSync(new URL(`../public/data/vancouver/${name}.bin`, import.meta.url))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const place = JSON.parse(readFileSync(new URL('../cities/vancouver/people.json', import.meta.url))), net = new Network(read('network'));
-const visit = async (site, reach = 60) => { const [x, y] = site.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [site] }, man, seed: 7 }); P.set('light'); const you = { x: x + 9, y, z: W.T.ground(x + 9, y), a: 0, look: 0, v: 0, walk: true, high: 0 }; return { ...W, P, you, run: (s, now = {}) => { for (let i = 0; i < s * 30; i++) P.update(1 / 30, you, { hour: 14, day: 200, rain: 0, ...now }); } }; };
+const visit = async (site, reach = 60) => { const [x, y] = site.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [site] }, man, seed: 7 }); P.feet = new Footwork(P); P.set('light'); const you = { x: x + 9, y, z: W.T.ground(x + 9, y), a: 0, look: 0, v: 0, walk: true, high: 0 }; return { ...W, P, you, run: (s, now = {}) => { for (let i = 0; i < s * 30; i++) P.update(1 / 30, you, { hour: 14, day: 200, rain: 0, ...now }); } }; };
 const S = (what) => place.scenes.filter((s) => s.what === what);
 
 test('somebody plays the guitar, a few people listen and clap between two songs', async () => {

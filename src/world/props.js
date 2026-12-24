@@ -61,7 +61,7 @@ export function propModels() {
 // object kind in the tile data -> model, draw distance
 export const KINDS = [['bench', 110], ['hydrant', 90], ['waste', 100], ['shelter', 220], ['rack', 90], ['dock', 160], ['post', 100], ['bollard', 80], ['lamp', 300], ['pole', 300], ['signal', 260], ['lamp', 300], ['planter', 110], ['fountain', 80], ['art', 160], ['stop', 150],
   ['railBlack', 170], ['railWhite', 170], ['railGrey', 170], ['railCable', 170], ['blocks', 170], ['lowWall', 170], ['lantern', 260], ['globe', 260], ['disc', 260], ['boxlamp', 260], ['gastown', 260], ['chain', 120], ['stub', 120], ['benchIron', 130], ['coping', 210],
-  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300], ['trunk', 300], ['lightTubes', 300], ['trough', 130], ['bikeSignal', 150], ['benchSteel', 130], ['tallGrass', 150]];
+  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300], ['trunk', 300], ['lightTubes', 300], ['trough', 130], ['bikeSignal', 150], ['benchSteel', 130], ['tallGrass', 150], ['hook', 260]];
 export const PIECES = new Set([16, 17, 18, 19, 20, 21, 27, 30]);      // pieces that join end to end
 // lamps: object kind -> how far the light hangs over the street, its height, and how wide a pool it makes (metres)
-export const LIGHTS = { 8: [2, 8.45, 25], 11: [2, 8.45, 25], 22: [0, 3.5, 13], 23: [0, 3.9, 13], 24: [0, 4.9, 16], 25: [0, 3.8, 13], 26: [0, 3.8, 14], 38: [2, 7.6, 18], 40: [.4, 5.4, 19] };
+export const LIGHTS = { 8: [2, 8.45, 25], 11: [2, 8.45, 25], 22: [0, 3.5, 13], 23: [0, 3.9, 13], 24: [0, 4.9, 16], 25: [0, 3.8, 13], 26: [0, 3.8, 14], 38: [2, 7.6, 18], 40: [.4, 5.4, 19], 45: [.78, 4.15, 14] };

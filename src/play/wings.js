@@ -74,7 +74,7 @@ function air(r, f, dt, inp) {
   else if (climb > .1) { v = go > 0 ? 9.5 : 7; vz = CLIMB * climb; power = 1; }
   else if ((inp.fast && go >= 0) || climb < -.1) { v = PACE.swoop - 2; vz = -DIVE * (inp.fast ? 1 : -climb) * smooth(.8, 6, low); power = 0; if (go > 0 || inp.fast) vz = max(vz, (1.1 - low) * 3); }
   else if (go > 0) { v = mix(PACE.glide, PACE.beat, inp.want ?? go); vz = low < 1.1 ? (1.1 - low) * 3 : 0; power = .8; }
-  else if (go < 0) { v = PACE.slow; vz = -clamp(h * .8, .7, 3.2); power = 1; }
+  else if (go < 0) { v = mix(PACE.glide, PACE.slow, -go); vz = -clamp(h * .8, .7, mix(1.2, 3.2, -go)); power = 1; }
   else { v = PACE.glide; [vz, power] = drift(r, f, dt); if (!turn) rate = f.veer * .8; }
   if (f.over && vz < 4) { vz = 4; power = 1; } if (f.away) rate = f.away * 1.7; if (f.home) { rate = clamp(f.home * 1.5, -1.3, 1.3); f.dive = null; r.note = 'edge'; } if (vz > 0) vz *= 1 - smooth(CEILING - 40, CEILING, r.z - r.sky.sea);
   f.turn = ease(f.turn, rate, quick, dt); r.a = wrap(r.a + f.turn * dt); r.v = toward(r.v, v, dt * (r.v > v ? 7 : f.dive ? 14 : 8)); f.vz = ease(f.vz, vz, f.dive ? 7 : f.since < .5 ? 1.5 : 3.2, dt); f.work = power;
