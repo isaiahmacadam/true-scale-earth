@@ -61,9 +61,9 @@ Many people and their agents build one world here. It stays beautiful, fast and 
 
 ## Which photo links we open
 
-1. **Best:** [Wikimedia Commons](https://commons.wikimedia.org) or [Mapillary](https://www.mapillary.com). Anyone can check them, and they stay online. Flickr works too.
+1. **Best:** [Wikimedia Commons](https://commons.wikimedia.org) or [Mapillary](https://www.mapillary.com). Anyone can check them, and they stay online. [How an agent looks for photos](docs/REAL_BUILDINGS.md#2-find-photos-that-you-may-use) without bothering a site.
 2. **Also fine:** a Google Drive folder, or Dropbox links to single photos. Set them so that anyone with the link can view, without signing in.
-3. **Welcome too:** Google Photos and iCloud links. For now a person opens these by hand, so an answer takes longer.
+3. **Welcome too:** Google Photos, iCloud and Flickr links. A person opens these by hand, so an answer takes longer.
 
 **Only the link is needed.** A pin on a map, the address, the direction you were facing, the month and year, and notes all help, and all are optional. So is location data (GPS) inside the photo. If nobody can tell where a photo was taken, it waits until someone recognises the place. For true colours, take photos by day under a cloudy sky, because sun and street lamps change them.
 
@@ -175,7 +175,7 @@ Look for a scan before you settle for less. Canada publishes [free ones](https:/
 
 When somebody reports a fault, it is an example. Find the cause, fix it where it starts, look for the same fault on the whole map, and add a check so that it can't come back.
 
-**[Faults we met, and how not to repeat them](docs/COMMON_FAULTS.md)** lists every kind so far: what it looks like, why it happens, what to do instead, and which check finds it. Read the part that fits your work before you start, and add a line when you find a new kind.
+**[Faults we met, and how not to repeat them](docs/COMMON_FAULTS.md)** lists every kind so far: what it looks like, why it happens, what to do instead, and which check finds it. Read the part that fits your work before you start. Did your work teach you something new? One line for it goes into the same pull request, so the page grows by itself and the next person starts where you stopped. Is a line there wrong or out of date? [Anybody can correct it](docs/COMMON_FAULTS.md#a-line-is-wrong-or-out-of-date).
 
 ## Keep the view comfortable
 

@@ -14,6 +14,8 @@
 
 **Efficiency pass**, if it changes what is drawn: paste the table from `npm run speed -- --against before.json`, and say in one line what you removed, merged or simplified.
 
+**Learned something the next one should know?** One line for it is in `docs/COMMON_FAULTS.md`, in this pull request. Or "nothing new"
+
 **Checks** (tick what you ran, and say below what failed or was left out)
 
 - [ ] `npm test` passes

@@ -7,7 +7,7 @@ const page = readFileSync('docs/COMMON_FAULTS.md', 'utf8');
 test('every program and page that the list of faults names is there, and every fault says why, what to do and what finds it', () => {
   for (const [, f] of page.matchAll(/((?:tools|pipeline|tests)\/[\w-]+\.(?:mjs|py|json|js)\b)/g)) assert.ok(existsSync(f), f);
   for (const [, f] of page.matchAll(/\]\(([\w./]+\.md)/g)) assert.ok(existsSync(`docs/${f}`), f);
-  const [, land, houses, things] = page.split(/^## /m).slice(1); for (const part of [land, houses, things]) { const rows = part.split('\n').filter((l) => /^\| (?!What it|--)/.test(l) && !l.startsWith('|--')); assert.ok(rows.length > 4); for (const r of rows) { const cells = r.split('|').slice(1, -1).map((c) => c.trim()); assert.equal(cells.length, 4, r); assert.ok(cells.every((c) => c.length > 10), r); } }
+  const [, land, houses, things, moving] = page.split(/^## /m).slice(1); for (const part of [land, houses, things, moving]) { const rows = part.split('\n').filter((l) => /^\| (?!What it|--)/.test(l) && !l.startsWith('|--')); assert.ok(rows.length > 4); for (const r of rows) { const cells = r.split('|').slice(1, -1).map((c) => c.trim()); assert.equal(cells.length, 4, r); assert.ok(cells.every((c) => c.length > 10), r); } }
 });
 test('a check that looks at a city on the map is named on the page', () => {
   const jobs = readFileSync('tools/world-checks.mjs', 'utf8'); for (const [, f] of jobs.matchAll(/from '\.\/(check-[\w-]+)\.mjs'/g)) if (!['check-flight', 'check-autopilot'].includes(f)) assert.ok(page.includes(`${f}.mjs`), `${f} is missing in docs/COMMON_FAULTS.md`);

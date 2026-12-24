@@ -45,6 +45,10 @@ A tiny ask needs no claim. Two people who find the same answer are better than o
 
 New work uses the patterns, tools and materials that are there. [CONTRIBUTING.md](../CONTRIBUTING.md#fit-in-or-improve-the-pattern) says how to improve one of them: in a pull request that does only that. One that changes a pattern and adds something new to a city goes back, to be split.
 
+## What one learned, all know
+
+Work that taught something new brings one line for [Faults we met](COMMON_FAULTS.md) in the same pull request. A line that is wrong or out of date can be [corrected by anybody](COMMON_FAULTS.md#a-line-is-wrong-or-out-of-date), without a task or a claim. It goes through the review for texts in the table above, because agents follow what stands there. A reviewer who sees that the line is missing writes a suggestion for it. That alone never sends finished work back.
+
 ## Quality over quantity
 
 What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. The list acts on that:

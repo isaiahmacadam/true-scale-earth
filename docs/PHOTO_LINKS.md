@@ -40,7 +40,8 @@ Nobody has tried yet whether the command can read these safely, so it refuses th
 
 | Site | What works |
 |---|---|
-| Wikimedia Commons, Flickr | A link to one photo |
+| Wikimedia Commons | A link to one photo |
+| Flickr | A person looks at it in a browser, because the site closes its pages to programs |
 | Google Drive | A link to one photo or to a folder. Folders inside it are not opened |
 | Dropbox | A link to one photo. A whole folder comes as a ZIP file, which is refused |
 | Google Photos, iCloud | A person looks at it in a browser, see above |

@@ -2,6 +2,8 @@
 
 Copy a template and change it. That is faster than reading rules, and it keeps the game fast and easy to look after. A test runs every template, so they work.
 
+This page says how things are built. What went wrong before, and how to avoid it, is in [Faults we met](COMMON_FAULTS.md): read only the part that fits your work.
+
 | To add | Copy | Example in the game |
 |---|---|---|
 | A landmark | [templates/landmark.js](../templates/landmark.js) | `cities/vancouver/models/jack-poole-plaza.js` |
@@ -9,6 +11,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 | A church or another Gothic building | [CHURCHES.md](CHURCHES.md) | `cities/vancouver/models/christ-church.js` |
 | An old bank, store or other building with columns | [OLD-BUILDINGS.md](OLD-BUILDINGS.md) | `cities/vancouver/models/old-department-store.js` |
 | Doors, lobbies and wall colours of ordinary buildings | [STREET-LEVEL.md](STREET-LEVEL.md) | `cities/vancouver/street/hastings.json` |
+| The real colours of a block, from open photos | [REAL_BUILDINGS.md](REAL_BUILDINGS.md) | the rows that `packs/<city>/steps/` collects |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
 | Curb ramps at crossings, tracks and garages | `pipeline/21_ramps.py` | `src/city/ramps.js` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
@@ -28,7 +31,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 1. **Draw many as one.** The parts of a landmark or object are joined into one shape (`Kit`). Copies of the same thing are drawn together (`Pool` in `src/world/scatter.js`, `instances` in `src/world/site.js`).
 2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
 3. **Make surfaces in code.** No picture files, except [textures for people](PEOPLE_TEXTURES.md). Work in metres, so that nothing stretches.
-4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
+4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
 5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.

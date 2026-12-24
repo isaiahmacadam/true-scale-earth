@@ -4,7 +4,7 @@ Every larger building gets the doors that its kind usually has: a lobby with a c
 
 The same step gives office blocks the look of their decade, from the year in the property tax records.
 
-All of that is a guess about the single building. What you know better goes into `cities/<city>/street/<area>.json` and wins. You write facts there, no shapes and no code.
+All of that is a guess about the single building. What you know better goes into `cities/<city>/street/<area>.json` and wins. You write facts there, no shapes and no code. How to find photos and tell the right building in them: [REAL_BUILDINGS.md](REAL_BUILDINGS.md).
 
 ## Describe a building
 

@@ -1,7 +1,7 @@
 {
   "_about": "The only sites whose photo links we open. 'files' are the hosts a download may lead to; a leading dot means any name under it. A new site needs the maintainer's yes.",
   "commons.wikimedia.org": { "files": ["commons.wikimedia.org", "upload.wikimedia.org"] },
-  "www.flickr.com": { "files": ["www.flickr.com", "live.staticflickr.com"] },
+  "www.flickr.com": { "by_hand": "Flickr closes its pages to programs. A person can open this link in a browser." },
   "www.mapillary.com": { "by_hand": "Mapillary needs a key. A person can open this link in a browser." },
   "drive.google.com": { "shared": true, "files": ["drive.google.com", "drive.usercontent.google.com"] },
   "photos.app.goo.gl": { "shared": true, "by_hand": "Nobody has tried yet whether a program can read Google Photos safely. A person can open this link in a browser." },

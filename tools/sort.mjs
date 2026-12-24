@@ -40,11 +40,13 @@ export function wrongModel(form, inside = [], where = 'the text') {
 export const refused = (body) => { const f = fields(body), said = several(f['Which agent and model will do the work?'] || ''); return said.length || named(body).length ? wrongModel(said.length ? said : named(body), named(body)) : []; };
 // does a link lead anywhere? "dead" only when it surely doesn't: many sites turn programs away, and then the reviewers find out. Nothing that is there is run or repeated
 const INSIDE = /^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.|^(::|f[cd]|fe80)/i;
+// a site that closes its pages to programs isn't asked: tools/photo-sites.json
+const BY_HAND = Object.entries(JSON.parse(readFileSync(new URL('photo-sites.json', import.meta.url), 'utf8'))).filter(([, s]) => s.by_hand).map(([h]) => h.replace(/^www\./, ''));
 export async function opens(link, get = fetch, find = (h) => lookup(h, { all: true })) {
   let url; try { url = new URL(link); } catch { return 'dead'; }
   for (let k = 0; k < 6; k++) {
-    if (url.protocol !== 'https:' || url.port || !/\.[a-z-]+$/i.test(url.hostname)) return k ? 'unknown' : 'dead'; let at; try { at = await find(url.hostname); } catch (e) { return e.code === 'ENOTFOUND' ? 'dead' : 'unknown'; }
-    if (!at.length || at.some((a) => INSIDE.test(a.address))) return 'dead'; let r; try { r = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'Mozilla/5.0 (compatible; link check)' } }); } catch { return 'unknown'; }
+    if (url.protocol !== 'https:' || url.port || !/\.[a-z-]+$/i.test(url.hostname)) return k ? 'unknown' : 'dead'; if (BY_HAND.some((h) => url.hostname === h || url.hostname.endsWith(`.${h}`))) return 'unknown'; let at; try { at = await find(url.hostname); } catch (e) { return e.code === 'ENOTFOUND' ? 'dead' : 'unknown'; }
+    if (!at.length || at.some((a) => INSIDE.test(a.address))) return 'dead'; let r; try { r = await get(url, { redirect: 'manual', signal: AbortSignal.timeout(10000), headers: { 'user-agent': 'link-check/1.0' } }); } catch { return 'unknown'; }
     r.body?.cancel().catch(() => {}); if (r.status >= 300 && r.status < 400 && r.headers.get('location')) { url = new URL(r.headers.get('location'), url); continue; } return r.status === 404 || r.status === 410 ? 'dead' : r.ok ? 'open' : 'unknown';
   }
   return 'unknown';

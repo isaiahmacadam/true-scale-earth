@@ -68,13 +68,6 @@ def kind(data):
     raise Skip("it is not a JPEG, PNG or WebP photo")
 
 
-def as_json(data):
-    try:
-        return json.loads(data)
-    except ValueError:
-        raise Skip("the site didn't answer as expected") from None
-
-
 class Folder(html.parser.HTMLParser):
     """The file links in the plain list view of a shared Drive folder."""
 
@@ -119,17 +112,11 @@ def photos_in(session, link):
         if re.match(r"/(scl/fi|s)/[\w-]+/", path):
             key = query.get("rlkey", [""])[0]
             return site, [f"https://www.dropbox.com{quote(unquote(path))}?{f'rlkey={quote(key)}&' if key else ''}dl=1"], 0
-    if site == "commons.wikimedia.org" and (m := re.fullmatch(r"/wiki/(File:.+)", unquote(path))):
-        a = as_json(fetch(session, f"https://commons.wikimedia.org/w/api.php?action=query&format=json&prop=imageinfo&iiprop=url&iiurlwidth={WIDTH}&titles={quote(m[1])}", site, 1_000_000))
-        try:
-            info = next(iter(a["query"]["pages"].values()))["imageinfo"][0]
-            return site, [info.get("thumburl") or info["url"]], 0
-        except (KeyError, IndexError, StopIteration):
-            raise Skip("this photo doesn't exist on Wikimedia Commons") from None
-    if site == "www.flickr.com" and re.fullmatch(r"/photos/[\w@-]+/\d+(/.*)?", path):
-        a = as_json(fetch(session, f"https://www.flickr.com/services/oembed/?format=json&url={quote('https://www.flickr.com' + path, safe='')}", site, 1_000_000))
-        if a.get("type") == "photo" and isinstance(a.get("url"), str):
-            return site, [a["url"]], 0
+    if site == "commons.wikimedia.org" and path.startswith("/wiki/File:"):          # the page of the photo, as its robots.txt closes the interface to programs
+        page = fetch(session, f"https://commons.wikimedia.org{quote(unquote(path), safe='/:')}", site, 3_000_000).decode("utf-8", "replace")
+        if m := re.search(r'class="fullImageLink"[^>]*>\s*<a href="(https://upload\.wikimedia\.org/wikipedia/commons/[^"?]+)', page):
+            return site, [html.unescape(m[1])], 0
+        raise Skip("this page on Wikimedia Commons shows no photo")
     raise Skip("this is not a link to a photo or, on Google Drive, to a folder")
 
 
@@ -213,7 +200,7 @@ def main(args):
     import requests
     with requests.Session() as session:
         session.auth = lambda r: r   # never send a saved password
-        session.headers["User-Agent"] = "photo-link-check/1.0"
+        session.headers["User-Agent"] = "photo-link-check/1.0 (a program, opens one link after the other)"
         look(args, session)
 
 
