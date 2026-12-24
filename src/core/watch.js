@@ -5,7 +5,7 @@ export function watch(canvas, store, save) {
   const was = store.get('run', null), run = {}, keep = () => store.set('run', run); keep();
   addEventListener('pagehide', () => { run.end = 1; keep(); }); addEventListener('pageshow', () => { run.end = 0; keep(); }); addEventListener('visibilitychange', () => { run.away = +document.hidden; keep(); });
   for (const e of ['error', 'unhandledrejection']) addEventListener(e, (v) => { run.error ||= String(v.message || v.reason?.message || v.reason || '').slice(0, 120); keep(); });
-  let once = false; const again = () => { if (once || document.hidden) return; once = true; location.reload(); };
+  let once = false; const again = () => { if (once || document.hidden) return; once = true; if (!globalThis.loading || loading.once('lost')) return location.reload(); loading.fail('The graphics card ran out of memory. Closing other tabs and programs helps, and so does a lighter city.', 2); };
   canvas.addEventListener('webglcontextlost', () => { run.why = 'the graphics card ran out of memory'; keep(); save(); setTimeout(again, 1500); addEventListener('visibilitychange', again); }); canvas.addEventListener('webglcontextrestored', again);
   return was;
 }

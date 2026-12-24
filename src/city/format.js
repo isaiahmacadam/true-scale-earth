@@ -1,5 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Reads the binary container written by pipeline/09_pack.py. See docs/DATA_FORMAT.md.
+import { again } from '../core/patient.js';
+
 const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, int32: Int32Array, float32: Float32Array };
 
 export function parse(buffer) {
@@ -15,7 +17,13 @@ export const EXT = import.meta.env?.VITE_DATA_EXT || 'bin';
 const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 const columns = new Map();                             // bundles of tiles and shops that this thread read last
 
-async function get(url, signal) { const r = await fetch(url, { signal }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r; }
+// A request that no byte comes for is given up, so that it can be sent again: some connections break off without a word.
+const STILL = 40000;
+export async function get(url, signal, how, still = STILL) {
+  const stop = new AbortController(); let t; const on = () => { clearTimeout(t); t = setTimeout(() => stop.abort(new Error(`${url}: no answer`)), still); }; signal?.addEventListener('abort', () => stop.abort(signal.reason)); on();
+  try { const r = await fetch(url, { ...how, signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
+}
+export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 
 async function column(url, i) {
   const u = url.replace(/[^/]+$/, `c${i}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
@@ -26,7 +34,8 @@ async function column(url, i) {
 const plain = (buf) => new Uint8Array(buf, 0, 1)[0] === 0x22 ? unpack(JSON.parse(new TextDecoder().decode(buf))) : buf;
 export const bytes = async (url, signal) => plain(await (await get(url, signal)).arrayBuffer());                       // a file as it is, such as the recording in public/music
 
-export async function load(url) {
+export const load = (url) => again(() => read(url));
+async function read(url) {
   const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
   // some hosts unpack gzip for us, some do not

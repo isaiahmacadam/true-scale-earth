@@ -20,6 +20,7 @@ const GROUND = [['place', 'place', 4], ['mat', 'mat', 4]], FACADE = [['place', '
 
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });      // for a shape that only casts a shadow
 const NEAR = 80, LIGHT = 650;                           // m, up to here the ground is exact, then right to within 10 cm, and then a light copy
+const SILENT = 120000;                                   // ms
 const COMES = 900, GOES = 1200;                           // m, the exact ground of a tile is fetched and given back at these distances
 
 export class City extends Solid {
@@ -29,8 +30,17 @@ export class City extends Solid {
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 5.25 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.64 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
     const n = Math.min(most, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
-    for (let k = 0; k < n; k++) { const w = new TileWorker(); w.free = true; w.postMessage({ init: { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true } }); w.onmessage = ({ data }) => data.detail ? this.onDetail?.(data.detail, data.mesh, data.what) : this.done(w, data); w.onerror = (e) => console.error('tile worker', e.message); this.workers.push(w); }
+    this.lost = 0; const init = { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true };
+    this.hire = () => { const w = new TileWorker(); w.free = true; w.quiet = 0; w.postMessage({ init }); w.onmessage = ({ data }) => { w.quiet = 0; w.spoke = true; if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; } if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data); }; w.onerror = (e) => this.lose(w, e.message || 'its file did not come'); this.workers.push(w); }; for (let k = 0; k < n; k++) this.hire();
   }
+
+  // A thread that died (one that never spoke is not the tile's fault), or that has said nothing for two minutes: another one takes its place and its tile. When none can be had, the page is opened afresh.
+  lose(w, why) {
+    if (!this.workers.includes(w)) return; console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = null; this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open); if (!w.free) { this.busy--; if (w.spoke) this.miss(w.job); else w.job.state = this.tiles.has(w.job.id) ? 2 : 0; }
+    if (++this.lost <= 6) setTimeout(() => { this.hire(); this.pump(); }, 500 * this.lost); else if (!this.workers.length) globalThis.loading?.stale();
+  }
+  miss(ref) { ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(ref.id) ? 2 : 0 : 3; this.failed += ref.state === 3; }
+  listen() { const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now; for (const w of [...this.workers]) if (w.free) w.quiet = 0; else if ((w.quiet += gap) > SILENT) this.lose(w, 'no answer'); }
 
   dist(t, x, y) { const h = this.man.tile / 2; return Math.hypot(Math.max(0, Math.abs(x - t.cx) - h), Math.max(0, Math.abs(y - t.cy) - h)); }
 
@@ -39,7 +49,7 @@ export class City extends Solid {
 
   // ask for tiles nearest first, with a lead in the direction of travel so 60 km/h never outruns loading
   update(x, y, vx = 0, vy = 0, up = 0) {
-    const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, GOES)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
+    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, GOES)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
     this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, COMES) || !t.full && this.close(t, FULL))).sort((a, b) => Math.min(this.dist(a, x, y), this.dist(a, px, py)) - Math.min(this.dist(b, x, y), this.dist(b, px, py)) || Math.hypot(a.cx - x, a.cy - y) - Math.hypot(b.cx - x, b.cy - y)); this.pump();
     if (this.radius < 1e8) for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
   }
@@ -60,13 +70,13 @@ export class City extends Solid {
     a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
     const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
   }
-  pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
+  pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; w.job = t; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
   // spent: ms of the page's own time that parts of the city took since the last picture
   done(w, d) { const t = performance.now(); this.come(w, d); this.spent += performance.now() - t; }
   come(w, d) {
     w.free = true; this.busy--; const ref = this.index.find((t) => t.id === d.id);
-    if (d.error) { console.error('tile', d.id, d.error); ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(d.id) ? 2 : 0 : 3; this.failed += ref.state === 3; this.pump(); return; }
+    if (d.error) { console.error('tile', d.id, d.error); this.miss(ref); this.pump(); return; }
     ref.state = 2; if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
   }
   mesh(g, d, geo, mat, cast) { return this.put(g, d, new THREE.Mesh(geo, mat), cast); }

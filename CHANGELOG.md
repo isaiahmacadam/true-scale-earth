@@ -5,6 +5,8 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 ## Next
 
 - The ride sounds softer: a low roll on asphalt, gravel, grass and wet streets, nothing that rattles or ticks, and no tones at the start or when you find a place. Rain and the water that runs back down the beach hiss less.
+- The city no longer gets stuck on loading without a word. It asks again for a file that doesn't come, starts afresh when a new version has just been published, and otherwise says what is wrong and offers to try again or to load a lighter city.
+- The button on the start page says "Start exploring".
 - The railing along the water in Yaletown looks like the real one: a thick pale blue tube on posts that bend over to the walk, with four flat bars below. David Lam Park has its long concrete benches with the red line.
 - Coastal Church of 1919 stands on West Georgia Street as it is, with its second front on Alberni Street: dark brown brick, pale stone, round-arched windows of amber glass and the cross on the roof. After dark the windows glow and strings of small bulbs trace its edges.
 - The Central Library as it stands at Homer and Robson: the passage under its glass roof is twice as wide, with a level floor, café tables, people and nine shops you can walk into. Curved steps lead up from the square, columns stand on the ground, the free end of the wall has open arches. Signs on hand-made buildings have real letters, and no tree grows through one of them.
