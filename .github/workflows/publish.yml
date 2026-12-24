@@ -143,9 +143,9 @@ jobs:
           pattern: pictures-*
           merge-multiple: true
           path: dist
-      # going back has to be quick: it takes the pictures that are on the website already
-      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && jq -r '.[][] | "contribute/look/\(.name).jpg"' "$RUNNER_TEMP/corners.json" > "$RUNNER_TEMP/pictures"; mkdir -p dist/contribute/look; for f in preview.jpg $(cat "$RUNNER_TEMP/pictures"); do curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done
-        if: steps.version.outputs.ready && !steps.version.outputs.new
+      # what wasn't made this time stays as it is on the website. Going back makes none, so that it is quick
+      - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && jq -r '.[][] | "contribute/look/\(.name).jpg"' "$RUNNER_TEMP/corners.json" > "$RUNNER_TEMP/pictures"; mkdir -p dist/contribute/look; for f in preview.jpg $(cat "$RUNNER_TEMP/pictures"); do [ -s "dist/$f" ] || curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done
+        if: steps.version.outputs.ready
         continue-on-error: true
         timeout-minutes: 3
         env:

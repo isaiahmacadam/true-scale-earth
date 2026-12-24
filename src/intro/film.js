@@ -73,14 +73,14 @@ export function film(g) {
     Object.assign(this, { go: 0, turn: 0, pitch: 0, sharp: 0, hard: false, fast: false, hop: false, glance: [0, 0] }, s.keys && from(s.keys, t)); g.pilot.idle = 0; const l = s.line; if (!l) return this;
     if (r.walk) this.pace = (s.speed || 1.5) * KMH; while (aim < l.length - 1 && Math.hypot(l[aim][0] - r.x, l[aim][1] - r.y) < Math.max(4, r.v * .8)) aim++; const d = wrap(Math.atan2(l[aim][1] - r.y, l[aim][0] - r.x) - r.a); this.turn = clamp(-d * 2.4, -1, 1); this.go = r.walk || r.v < (s.speed || 7) ? 1 : 0; return this;
   };
-  const call = async (what) => { for (let i = 0; i < 400 && !(what === 'orcas' ? g.sealife : g.moments.sites[what]); i++) { g.step(.02); await wait(20); } if (what === 'orcas') { g.step(.02); const all = g.sealife?.life.orcas; if (all) { all.t = 0; all.w.seed = (s.seed || 1) * 7919; }        // the same family in the same order every time
+  const call = async (what) => { for (let i = 0; i < 400 && !(what === 'orcas' ? g.sealife : g.moments.sites?.[what]); i++) { g.step(.02); await wait(20); } if (what === 'orcas') { g.step(.02); const all = g.sealife?.life.orcas; if (all) { all.t = 0; all.w.seed = (s.seed || 1) * 7919; }        // the same family in the same order every time
       if (!g.sealife?.call('orcas')) console.error('film: no orcas here'); } else g.moments.begin({ site: what, seed: s.seed || 3, colours: g.moments.list.find((m) => m.site === what)?.colours }, s.show || 240, 0); for (let i = 0; what !== 'orcas' && i < 400 && !g.moments.show.show; i++) await wait(20); };
   const hide = () => { for (const k in g.garage.rides) if (!g.garage.rides[k].stays) g.garage.rides[k].g.visible = false; };
 
   return {
     // gets a shot ready: the place, the light, the weather, and some seconds for traffic and people to spread out
     async open(shot) {
-      s = shot; t = 0; aim = 0; prey = null; going = false; path = s.path ? new Shot(s) : null; document.body.classList.add('is-film'); await Promise.all([g.loaded, lettering()]); r.update = own.rider; g.head.update = own.head; g.input.read = own.read; g.garage.quit(); g.moments.show.stop();
+      s = shot; t = 0; aim = 0; prey = null; going = false; path = s.path ? new Shot(s) : null; document.body.classList.add('is-film'); await Promise.all([g.loaded, lettering()]); r.update = own.rider; g.head.update = own.head; g.input.read = own.read; g.garage.quit(); g.moments.show?.stop();
       for (let i = 0; i < 3000 && !g.crowd; i++) { g.step(.02); await wait(20); } g.begin(); Object.assign(g.state, { weather: s.weather || 'clear', traffic: s.traffic || 'light', people: s.people || 'light', lamp: !!s.ride && s.ride !== 'walk', words: false, auto: false, cycle: false, mode: 45 }); g.head.motion = 'gentle';
       const folk = g.crowd.people; folk.clear(); folk.fresh = true; folk.seed = s.seed || 7; Object.assign(g.gulls.flock, { list: [], at: [1e9, 0], time: 0, seed: s.seed || 11 });        // the same people and gulls whatever was filmed before
       if (!s.ride) { r.walk = true; r.update = () => {}; g.head.update = camera; g.garage.show(null); camera(); }
