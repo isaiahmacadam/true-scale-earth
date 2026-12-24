@@ -34,7 +34,7 @@ True Scale Earth was planned as open source from the start. The code, the city d
 
 Time of day, rain, graphics quality and resolution are in the menus at the top, on a phone behind the menu button. A phone always plays sideways: if its screen doesn't turn, the game does. On a phone, add the page to your home screen to play full screen.
 
-A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
+A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Riding in the Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
 
 ## Getting started
 

@@ -26,7 +26,7 @@ let next = 0, bad = 0;
 async function worker() {
   const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); bad++; }); page.on('console', (m) => { if (m.text().startsWith('not in the pictures')) console.error(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=128&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 90000 });
-  await page.evaluate(async ([hour, weather]) => { const g = globalThis.game; document.getElementById('ui').style.display = 'none'; g.set('hour', hour); g.set('weather', weather); await g.loaded; g.sky.hour = hour; g.sky.rain = weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[weather]; g.sky.update(0, true); g.garage.ride.g.visible = false;
+  await page.evaluate(async ([hour, weather]) => { const g = globalThis.game; document.getElementById('ui').style.display = 'none'; g.set('quality', 'high'); g.set('hour', hour); g.set('weather', weather); await g.loaded; g.sky.hour = hour; g.sky.rain = weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[weather]; g.sky.update(0, true); g.garage.ride.g.visible = false;
     // the seawall, gardens, parks, front doors and beaches come after the start: without waiting for them the pictures show less than the game
     await Promise.all([g.plants?.(), g.fields?.(), g.stones?.()]); for (let n = 0; n < 400 && !(g.porches && g.beach); n++) await new Promise((r) => setTimeout(r, 50));
     const late = ['seawall', 'gardens', 'parks', 'porches', 'beach', 'undergrowth'].filter((k) => !g[k]); if (late.length) console.warn('not in the pictures: ' + late.join(', ')); }, [hour, weather]);

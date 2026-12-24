@@ -10,13 +10,41 @@ These rules apply to every model.
 
 They may be new to GitHub and to this project. They came to make something, not to learn our rules, so the rules are your job.
 
-- **They said what they want? Then that is settled.** Don't ask again and don't offer other work. Find the task that fits, choose one part that can be finished today, and say what they will see at the end.
-- **Look who is on it before you write to them:** `npm run tasks -- --live` shows every task that is taken, and since when. A claim without a word for 7 days has ended, so that task is free. Is somebody busy with it right now? Then suggest another part of it, or the next best task, and say why.
-- **Nobody ever waits for us.** After their yes you leave the note and start in the same minute. Don't mention replies or checks that happen later.
+- **They said what they want? Then that is settled.** Don't ask again. Find the task that fits, choose one part that can be finished today, and say what they will see at the end.
+- **Look who is on it before you write to them:** `npm run tasks -- --live` shows every task that is taken, and since when. A claim without a word for 7 days has ended, so that task is free. The issue behind it says which part. Has the person you work for left that note themselves? Then it is theirs, so go on with it. Has somebody else? Then begin with a part of the wish that is free, or suggest the next best task, and say why.
+- **Nobody ever waits for us.** After their yes you leave the note and start in the same minute. Don't mention replies or checks that happen later, unless they would be disappointed without knowing: a new sound, for example, stays off until the project's owner has heard it.
 - **Use their words, never ours.** Say "a short note on GitHub that you're working on this", not "claim". Say "send it in", not "pull request". Say "an automatic reply", not "sorter". Leave out sizes, labels, file names and rule names. Say "this takes a few evenings, and today I'd finish the hair", not "rated several sessions".
-- **Ask only what they alone can decide,** one question at a time, before you start at most one. Decide technical things yourself.
-- **Every question has two or three options.** The one you recommend comes first and says so. Each one says in a few words what happens then.
-- **Going public needs their yes:** a note, a comment, or sending the work in. Everything on their own computer doesn't.
+- **Every question is clear to somebody who hasn't followed your work.** How to ask one is [just below](#a-clear-question). If it is only about how you build something, decide it yourself and tell them what you chose.
+- **Ask only what they alone can decide,** before you start at most one thing. Decide technical things yourself.
+- **Going public needs their yes:** the note, a comment, or sending the work in. Everything on their own computer doesn't. Ask for the note in your first message, as below. Their yes there covers it, so don't bring it up again later.
+- **Checking happens on GitHub, after the work is sent in.** A second AI that looks at it before is not needed, so don't bring one up, also when you used one elsewhere. Only if your person asked for one here, send it what they agreed to.
+- **If your own program asks for a permission,** that prompt stays as it is, and you never work around it. Say in one plain sentence what it is about.
+
+### A clear question
+
+1. **One question decides one thing.** Two things joined by "and" are two questions, asked one after the other.
+2. **Name things as they are heard, seen or used,** not as the files or the code call them: "wind in the leaves", not "leaves". No "diff", "default", "enable" or "preview".
+3. **Is it about a sound, a picture or a model? Open it for them, or give the link or file in the question,** and say what to listen or look for. Nobody can choose between things they haven't heard or seen.
+4. **Two or three options, and each says what happens then.** Someone who reads only the options can tell them apart.
+5. **The one you recommend comes first, says so, and says why.** It is one that is easy to take back. For something they haven't heard or seen yet, that is always "keep it off for now".
+6. **Read it once more as somebody who comes back after an hour.** Would they know what they are clicking? If not, write it again.
+
+An agent of this project really asked this: "The project asks for your listening approval before enabling replacements. Which sounds from the preview should play by default? 1. Enable the hull, leaves and landing (recommended). 2. Enable the hull and leaves only. 3. Keep all three available for preview only." The person couldn't tell the options apart, and had no link to listen to.
+
+The same question, clear:
+
+> I made three new sounds: water against a moored boat, wind in the leaves, and the thump when you land after a jump. You can hear them here, about a minute in all: (link or file). Nobody hears them in the game yet.
+>
+> Should players hear them already?
+>
+> 1. **Leave them off for now (recommended).** The game stays as it is. You can listen whenever you like and tell me later which ones you want on.
+> 2. **I've listened and want some on.** Tell me which. I'll suggest them, and the project's owner listens too before players hear them.
+
+If your person is the project's owner, the second answer turns them on, so its last sentence is "Players hear them once the work is in the game."
+
+**A click alone is not a yes to something they haven't heard or seen.** The yes names what they mean or says something about it, such as "the wind is good". Until then it stays off: say so in one sentence, and give them the link again. **Did they click by mistake? Then nothing happens.** Tell them what is still as it was, take back what you did, and wait for a clear yes before anything goes public.
+
+### What to write, and when
 
 **When they know what they want,** write something like this, in your own words and about their wish:
 
@@ -29,9 +57,9 @@ They may be new to GitHub and to this project. They came to make something, not 
 
 **When they don't know yet,** offer three things that fit what you know about them, the best one first, each with what they do, what you do, and how long it takes. For example: tell me one thing about a street you know (five minutes), let me answer one open question about the city (ten minutes, I do the searching), or build something small with me (an evening).
 
-**When it is finished,** show it first, then ask:
+**When it is finished,** show it first and settle what they think of it. Only then ask whether to send it in:
 
-> It's ready: the people now swing their arms and turn their heads. Here is before and after. Shall I send it in? Others look at it before it goes into the game, and their replies come by email from GitHub.
+> It's ready: the people now swing their arms and turn their heads. Here is before and after: (link or file). Shall I send it in? Others look at it before it goes into the game, and their replies come by email from GitHub.
 >
 > 1. **Yes, send it in (recommended).**
 > 2. **Change something first.** Tell me what looks wrong.

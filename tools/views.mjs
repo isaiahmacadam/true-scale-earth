@@ -15,7 +15,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 
 async function shoot(views) {
   const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; }); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { console.error('ERROR', m.text().slice(0, 300)); process.exitCode = 1; } });
-  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); if (process.env.QUALITY) await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' });
+  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY || 'high'); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' });
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
       const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.(); await g.peaks?.();

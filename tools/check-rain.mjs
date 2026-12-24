@@ -23,7 +23,7 @@ async function visit({ at: [x, y, z] }) {
 }
 const wrong = []; async function go(places) {
   const page = await browser.newPage({ viewport: { width: 160, height: 90 } }); page.on('pageerror', (e) => wrong.push(`the page stopped with ${e.message}`));
-  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 60000 });
+  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 60000 }); await page.evaluate(() => globalThis.game.set('quality', 'high'));
   for (const p of places) { const share = await page.evaluate(visit, p), ok = p.dry ? share > .98 : share < .02; if (!ok) wrong.push(p.name); console.log(`${ok ? 'ok   ' : 'WRONG'} ${p.name}: ${Math.round(share * 100)}% under a roof, should be ${p.dry ? 'covered' : 'open'}`); }
   await page.close();
 }

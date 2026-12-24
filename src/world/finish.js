@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { U, COMMON } from '../core/shared.js';
 
 // what each graphics setting gets. shade: samples for the soft shade, air: steps through the air, glow: sizes of glow around lights, grow: fill every dot of the screen
-export const TOUCH = { low: { shade: 0, air: 0, glow: 0 }, medium: { shade: 10, air: 0, glow: 2, grow: true }, high: { shade: 14, air: 8, glow: 3, grow: true }, ultra: { shade: 30, air: 24, glow: 4, grow: true } };
+export const TOUCH = { low: { shade: 0, air: 0, glow: 0, grow: true }, medium: { shade: 10, air: 0, glow: 2, grow: true }, high: { shade: 14, air: 8, glow: 3, grow: true }, ultra: { shade: 30, air: 24, glow: 4, grow: true } };
 
 const VERT = 'out vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = `uniform sampler2D tDepth; uniform vec4 uLens; uniform vec2 uZ;
@@ -129,7 +129,7 @@ export class Finish {
     const r = this.r; r.getDrawingBufferSize(this.size); const less = this.share < .98; if (less) this.size.multiplyScalar(this.share).round(); r.tall = this.size.y; this.fit(this.size.x, this.size.y); const u = this.u; r.setRenderTarget(this.main); r.render(scene, camera);
     const P = camera.projectionMatrix.elements; u.uLens.value.set(1 / P[0], 1 / P[5], P[10], P[14]); u.uTurn.value.copy(camera.matrixWorld); this.cam.position.copy(camera.position); this.cam.updateMatrixWorld(); u.tDepth.value = this.main.depthTexture; u.tColour.value = this.main.texture;
     const auto = r.autoClear, shadow = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
-    if (!this.shade) { this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
+    if (!this.shade) { if (less) this.pass(this.grow, null, this.main); else this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
     this.pass(this.shade, this.a); this.pass(this.smooth, this.b, this.a); u.tSoft.value = this.b.texture;
     const night = U.uNight.value; u.uGlowing.value = this.down.length ? .16 + .30 * night : 0; u.uFrom.value = .93 - .25 * night; let from = this.main; for (const d of this.down) { this.pass(this.small, d, from); u.uFrom.value = 0; from = d; }
     for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;

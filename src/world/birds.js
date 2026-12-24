@@ -78,7 +78,7 @@ export class Birds {
   constructor(scene, waters, place, man) { this.life = new LandBirds(waters, place, man); const m = bodyMaterial(LAND); this.near = new Pool(scene, shape(true), m, 30); this.far = new Pool(scene, shape(false), m, 80, { cast: false }); this.sky = new Pool(scene, speck(), m, 270, { cast: false }); }
   // eye: where the camera is, and fx, fy the direction it looks in; q: how far to draw on this device, 1 is everything
   update(dt, me, eye, when, q = 1) {
-    const L = this.life, small = q < .6; L.max = small ? 12 : 40; for (const s of L.sky) s.max = s === L.crows ? small ? 34 : 70 : small ? 60 : 170; L.update(dt, me, when); this.near.begin(); this.far.begin(); this.sky.begin(); let fine = small ? 1 : 30;
+    const L = this.life, small = q < .6; L.max = small ? 12 : 40; for (const s of L.sky) s.max = s === L.crows ? small ? 34 : 70 : small ? 60 : 170; if (dt) L.update(dt, me, when); this.near.begin(); this.far.begin(); this.sky.begin(); let fine = small ? 1 : 30;
     // far away in the sky a bird is drawn a little larger than it is: narrower than a dot of the screen, a flock would flicker or vanish
     const one = (b) => {
       const x = b.x - eye.x, y = b.y - eye.y, d = hypot3(x, y, b.z - eye.z), up = b.flap !== null; if (d > (up ? 470 : REACH[b.sp] * q) || (d > 6 && eye.fx !== undefined && x * eye.fx + y * eye.fy < d * SIDE)) return; let k = SIZE[b.sp] * b.size; if (up) k *= Math.min(2.4, Math.max(1, d * SEEN / (.92 * k))); const t = b.sp + 8 * b.look;
