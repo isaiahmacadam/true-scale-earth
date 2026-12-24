@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How people move: every movement is worked out here once and stored as a table of bones, which the graphics card reads back.
 // A figure is 1.72 m tall, looks along +x, its right hand is at +z, y is up. All angles are in radians. Own design, made from the
 // usual shape of a human step: the standing foot stays where it is on the ground, so nobody slides.

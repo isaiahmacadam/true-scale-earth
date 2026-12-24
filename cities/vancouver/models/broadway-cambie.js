@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The corner of Broadway and Cambie Street: the entrance of Broadway-City Hall station (2009) under its swooping timber roof, the
 // fence round the subway site behind it, the glass bank building across Cambie, and a small burger place with a billboard.
 // Measured in the federal laser scan (Lower Mainland 2016, tiles marked 2018) to about 20 cm: every height along the station roof, the

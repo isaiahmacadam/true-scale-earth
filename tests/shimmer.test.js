@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nothing on a vehicle, a boat or a plane may flicker: no two surfaces of different colours in the same place, moving parts at
 // rest and on their way included.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';

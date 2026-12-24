@@ -1,8 +1,9 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
 import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
 import { propModels, KINDS, PIECES } from './props.js';
-import { without } from './small.js';
+import { without, inMap } from './small.js';
 import { Balconies } from './balconies.js';
 import { slim } from './slim.js';
 import { carModels, carBlock, carKind, carTone, isParked, CAR_SIZE } from './cars.js';
@@ -13,8 +14,13 @@ export class Pool {
   constructor(scene, geo, mat, cap, { cast = true, share = false } = {}) {      // share: use the numbers of an existing shape instead of copying them
     this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.tone = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4).fill(1), 4); this.tone.setUsage(THREE.DynamicDrawUsage); this.g.setAttribute('tone', this.tone);
     this.m = new THREE.InstancedMesh(this.g, mat, cap); this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m);
-    // only the first `close` items stand inside the shadow range, so only they are drawn into it
-    this.m.onBeforeShadow = () => { this.m.count = this.close; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
+    // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
+    this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
+  }
+  reaches(eye, light) {      // does the shadow of any close item show in the map of `light`?
+    if (!this.g.boundingSphere) this.g.computeBoundingSphere(); const { center, radius } = this.g.boundingSphere, size = (center.length() + radius) * 1.2 + .5, e = this.m.instanceMatrix.array;      // a little more, for what sways or walks
+    for (let o = 0; o < this.close * 16; o += 16) if (inMap(e[o + 12], e[o + 13], e[o + 14], size * Math.max(Math.hypot(e[o], e[o + 1], e[o + 2]), Math.hypot(e[o + 4], e[o + 5], e[o + 6]), Math.hypot(e[o + 8], e[o + 9], e[o + 10])), eye, light)) return true;
+    return false;
   }
   begin() { this.n = 0; this.close = 0; }
   // data coordinates: x east, y north, z up, heading a (counter-clockwise from east)
@@ -56,7 +62,11 @@ const grown = (d, r) => Math.min(1, (r - d) / (r * .15));     // things rise out
 
 
 // boulders, known by a roughness that nothing else has: clouded and speckled stone, dark and smooth where the sea reaches
-const GRAIN = `if (abs(vKit.x - .97) < .008) { float a_ = exp(-length(vW - cameraPosition) * .03); diffuseColor.rgb *= mix(.45, 1.5, fbm(vW.xz * 2.1 + vW.y * vec2(1.3, -1.9))) * mix(1., mix(.6, 1.35, vnoise((vW.xz + vW.y * vec2(.8, -.7)) * 21.)), a_); float sea_ = smoothstep(1.1, .45, vW.y + vnoise(vW.xz * .8) * .4); diffuseColor.rgb *= mix(vec3(1.), vec3(.52, .54, .46), sea_); rough_ = mix(rough_, .5, sea_); }`;
+const GRAIN = `if (abs(vKit.x - .97) < .008) {
+  vec2 v_ = vW.xz + vW.y * vec2(.8, -.7); float a_ = exp(-length(vW - cameraPosition) * .03), g_ = vnoise(v_ * 21.) * .5 + vnoise(v_ * 67.) * .5; diffuseColor.rgb *= mix(vec3(.50, .47, .42), vec3(.92, .90, .87), fbm(vW.xz * 2.1 + vW.y * vec2(1.3, -1.9))) * mix(1., mix(.45, 1.45, g_), a_);
+  float up_ = vW.y + (vnoise(vW.xz * .8) - .5) * .7, sea_ = smoothstep(1.45, .85, up_); diffuseColor.rgb *= mix(vec3(1.), vec3(.50, .50, .46), sea_);      // barnacles in the reach of every tide, brown weed below them
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .345, .31), smoothstep(.54, .72, vnoise(v_ * 38.) * .55 + vnoise(v_ * 7. + 5.) * .45) * smoothstep(1.7, 1.3, up_) * smoothstep(.45, .85, up_) * .8 * a_);
+  float weed_ = smoothstep(1.05, .65, up_) * smoothstep(.30, .52, vnoise(v_ * 3.1) * .6 + vnoise(v_ * 17.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045, .032, .010), vec3(.155, .098, .026), vnoise(v_ * vec2(31., 19.))), weed_ * .9); rough_ = mix(rough_, .5, sea_); }`;
 
 export class Scatter {
   constructor(scene, city, terrain) {

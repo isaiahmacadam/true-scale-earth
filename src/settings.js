@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The values that carry the decisions in DECISIONS.md, in one place. Each has a test in tests/.
 // Change one only together with its entry there.
 export const HEAD = {

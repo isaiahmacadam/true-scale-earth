@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Taking in the view: the player stands still for as long as they like, everything on the screen steps aside, and nobody else
 // takes the controls. The city goes on: light, weather, water and people. Looking around stays possible, any step ends it.
 // The camera never moves for it (see "Keep the view comfortable" in CONTRIBUTING.md): the breathing is a faint ring on the screen.

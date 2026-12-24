@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Wrong Name Coffee at 498 Robson Street, the first room in the city you can walk into. Its name is invented and so is everything in it:
 // nobody has measured the real inside. True are only the front, its door and its windows, which come from the shop data and the city's
 // building outlines. The joke of the house: the name on your cup is always a little wrong, and never mean.

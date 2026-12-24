@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The concrete plant on Granville Island: six painted silos in a row, the long conveyor that climbs from the quay, the batching tower
 // and the yard with its trucks. Source of places and heights: the federal laser scan of 2016 and outlines from OpenStreetMap; the
 // silos' 21.3 m from vancouverbiennale.com. The real silos carry a mural by two artists. This one is our own design in a similar

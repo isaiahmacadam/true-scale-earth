@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Courts, fields and playgrounds: painted lines, nets, hoops, goals, backstops, fences and play equipment. Where they lie and what is
 // played there comes from parks.json (pipeline/18_parks.py). Everything of one place is joined into two shapes, so a park costs two
 // orders to the graphics chip. Fetched after the start. 3D made with: Claude Opus 5.6.
@@ -112,12 +113,13 @@ class Stand {
 const PAINT = [['#c9402e', '#2f6fb0', '#e0a92b'], ['#2f7f4f', '#e0a92b', '#c9402e'], ['#2f6fb0', '#d9762b', '#3f9a5a'], ['#5c4a8a', '#3f9a8a', '#e0a92b']];      // own mixes of the usual bright colours
 const ACRYLIC = [[[.030, .072, .042], [.018, .040, .082]], [[.030, .072, .042], [.022, .056, .034]], [[.050, .072, .058], [.030, .072, .042]]], TAR = [.052, .053, .056], CHALK = [.55, .55, .53];
 
-// where on a playground there is room: places by how far they are from the rim and from what already stands there
-function places(poly, want) {
+// where on a playground there is room: places by how far they are from the rim and from what already stands there. taken: x, y, radius
+// of what a landmark model has put there itself, `_models.play` in landmarks.json
+function places(poly, want, taken = []) {
   const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), off = (x, y) => { let d = 1e9, inside = false; for (let i = 0; i < poly.length; i++) { const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t)); if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside; } return inside ? d : -d; };
-  const spots = [], got = []; for (let y = Math.min(...Y); y < Math.max(...Y); y += .8) for (let x = Math.min(...X); x < Math.max(...X); x += .8) { const d = off(x, y); if (d > .9) spots.push([x, y, d]); }
+  const spots = [], got = []; for (let i = 0; i < taken.length; i += 3) got.push({ x: taken[i], y: taken[i + 1], r: taken[i + 2] }); const n = got.length; for (let y = Math.min(...Y); y < Math.max(...Y); y += .8) for (let x = Math.min(...X); x < Math.max(...X); x += .8) { const d = off(x, y); if (d > .9) spots.push([x, y, d]); }
   for (const [name, r] of want) { let best = null; for (const s of spots) { if (s[2] < r) continue; let free = 1e9; for (const g of got) free = Math.min(free, Math.hypot(g.x - s[0], g.y - s[1]) - g.r); if (free < r) continue; const v = Math.min(s[2], 6) - Math.min(free, 12) * .4 + chance(s[0], s[1], r) * .8; if (!best || v > best.v) best = { v, x: s[0], y: s[1], r, name }; } if (best) got.push(best); }
-  return got;
+  return got.slice(n);
 }
 
 // one place of parks.json as its flat shape, what stands on it, and the walls to run into
@@ -146,7 +148,7 @@ export function place(o, ground) {
     // a rim of timber around it, and things as long as there is room
     for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 3); for (let j = 0; j < n; j++) { const m = (j + .5) / n, f = st.from(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, Math.atan2(b[1] - a[1], b[0] - a[0])); st.box(f, L / n + .02, .2, .14, sand || rubber ? { c: '#a5a39c', r: .85 } : timber, 0, 0, .04); } }
     const want = [['tower', 4.3], ['swings', 2.9], ['dome', 2.3], ['spinner', 1.7], ['rider', 1], ['seesaw', 1.9], ['rider', 1]]; if (area > 420) want.push(['tower', 4.3], ['swings', 2.9], ['rider', 1], ['spinner', 1.7]); if (area > 900) want.push(['swings', 2.9], ['seesaw', 1.9], ['dome', 2.3]); const c = PAINT[Math.floor(luck * 997) % PAINT.length];
-    for (const g of places(poly, want.map((w) => w[0] === 'tower' && area < 130 ? ['rider', 1] : w))) st[g.name](st.from(g.x, g.y, Math.floor(chance(g.x, g.y, 2) * 8) * Math.PI / 4), c);
+    for (const g of places(poly, want.map((w) => w[0] === 'tower' && area < 130 ? ['rider', 1] : w), o.t)) st[g.name](st.from(g.x, g.y, Math.floor(chance(g.x, g.y, 2) * 8) * Math.PI / 4), c);
   }
   return { x, y, z, sheet: sheet.build(), kit: kit.parts.length ? kit.build() : null, solid: st.solid };
 }

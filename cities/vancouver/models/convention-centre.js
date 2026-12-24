@@ -1,12 +1,14 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver Convention Centre West (2009), with its promenade over the harbour.
 // Measured: every roof plane was fitted to the 2016 federal LiDAR (median error 7 to 27 cm).
 // Seen in photos: glass leaning out over the water, timber ceilings, planted roof, white concrete promenade.
+import { FINISH } from '../../../src/world/site.js';
 import { below, EAST, harbour, shift } from './convention-centre-harbour.js';
 
 const meadow = { c: '#76803f', r: 1, finish: 2 }, metal = { c: '#6f7678', r: .5, m: .4, finish: 4 }, timber = { c: '#bc8748', r: .7, glow: .08, finish: 1, run: .55 };
 // finish numbers are listed in src/world/site.js
 // 3D made with: Claude Opus 5.6
-const frame = { c: '#5d6669', r: .5, m: .4 }, band = { c: '#d9dcda', r: .5 }, glass = { c: '#8fa9a6', r: .05 }, dark = { c: '#23282a', r: .9 }, steel = { c: '#868d91', r: .38, m: .55 }, floor = { c: '#80705c', r: .7, glow: .10 }, pillar = { c: '#4d5254', r: .5, glow: .05 }, woven = { c: '#d99a3c', r: .6, glow: .95 };
+const frame = { c: '#5d6669', r: .5, m: .4 }, band = { c: '#d9dcda', r: .5 }, glass = { c: '#8fa9a6', r: .05, finish: FINISH.hall }, dark = { c: '#23282a', r: .9 }, steel = { c: '#868d91', r: .38, m: .55 }, floor = { c: '#80705c', r: .7, glow: .10 }, pillar = { c: '#4d5254', r: .5, glow: .05 }, woven = { c: '#d99a3c', r: .6, glow: .95 };
 
 // roof planes: corners as [east, north, height]
 const ROOF = [
@@ -39,7 +41,7 @@ function tall(a, b, make) {
 }
 
 const RAILS = [15.4, 18.2, 20.4, 22.6, 25.4, 27.8, 30.2, 32.6, 35, 37.4, 39.8], FOOT = [[428, 549], [475.5, 529.3], EAST(6, -2.7), EAST(100, -2.7), ...GLASS.slice(2, 15).map(([x, y]) => [x, y])].map(([x, y]) => [x, y]);
-const wood = { c: '#a8712a', r: .7, glow: .62, finish: 15 }, sofa = { c: '#4a4d50', r: .9 }, lit = { c: '#ffdcae', r: .6, glow: .5 }, spot = { c: '#fff1da', r: .4, glow: 1 };
+const wood = { c: '#a8712a', r: .7, glow: .25, finish: 15 }, sofa = { c: '#4a4d50', r: .9 }, lit = { c: '#ffdcae', r: .6, glow: .13 }, spot = { c: '#fff1da', r: .4, glow: 1 };
 const move = (l, d) => shift(l.map(([x, y]) => [x, y]), -d);
 
 export const at = { x: 380, y: 500, radius: 160 };
@@ -54,7 +56,7 @@ export function build(s) {
   const ring = [...GLASS, GLASS[0]];
   for (let i = 0; i < ring.length - 1; i++) tall(ring[i], ring[i + 1], (a, b, za, zb) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 1.5)), on = (t, z) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, z], hi = (t) => za + (zb - za) * t, low = (t) => i === 0 ? 16.9 : a[2] + (b[2] - a[2]) * t;
-    s.panel(on(0, low(0)), on(1, low(1)), on(1, zb), on(0, za), glass, s.glass); for (let k = 0; k <= n; k++) s.rod(on(k / n, low(k / n)), on(k / n, hi(k / n)), k % 6 ? .035 : .06, frame, 4);
+    s.panel(on(0, low(0)), on(1, low(1)), on(1, zb), on(0, za), { ...glass, glow: (x, y, z) => Math.max(0, Math.min(1, ((za + zb) / 2 - z) / 25)) }, s.glass); for (let k = 0; k <= n; k++) s.rod(on(k / n, low(k / n)), on(k / n, hi(k / n)), k % 6 ? .035 : .06, frame, 4);
     for (const z of RAILS) { const t0 = za > z ? 0 : zb > z ? (z - za) / (zb - za) : 1, t1 = zb > z ? 1 : za > z ? (z - za) / (zb - za) : 0; if (t1 - t0 > .02 && z > Math.max(low(0), low(1)) + 1.2) s.rod(on(t0, z), on(t1, z), z === 25.4 || z === 18.2 ? .16 : .075, band, 4); }
   });
   for (const [a, b] of ring.slice(0, -1).map((p, i) => [p, ring[i + 1]])) s.solid([a, b], 24, false);

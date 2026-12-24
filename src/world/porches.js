@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Front doors, porches, front stairs, dormers and chimneys of houses. Where the door is comes from the City's address and lot (pipeline/houses.py),
 // the kind of porch is a guess that fits the year of the house. Everything is drawn with the walls of the city, in the same order, so
 // it costs no order of its own. Loaded after the start, built for the houses around you: fine up to FINE, simple up to FAR. 3D made with: Claude Opus 5.6
 import { shingles } from '../city/pitched.js';
 import { STYLE } from '../city/styles.js';
+import { tuck } from '../city/tuck.js';
 
 export const FINE = 110, FAR = 420, CELL = 100;
 export const KINDS = ['steps', 'porch', 'half', 'balcony'];     // as PORCHES in pipeline/houses.py
@@ -123,7 +125,7 @@ export class Porches {
   floor(c) { return c.z ??= this.terrain.ground(c.x + CELL / 2, c.y + CELL / 2); }
   fill(c, level) {
     const s = new Shape(c.x, c.y), walls = [], ground = (x, y) => this.terrain.ground(x, y); for (const i of c.list) build(s, read(this.d, i), ground, level === 2, c.keys ? null : walls);
-    const was = c.piece; c.piece = this.city.facades.add(s.done(), c.x, c.y); was?.remove(); c.level = level; if (walls.length) c.keys = this.city.addWalls(new Float32Array(walls), c.id, 0);
+    const was = c.piece; c.piece = this.city.facades.add(tuck(s.done()), c.x, c.y); was?.remove(); c.level = level; if (walls.length) c.keys = this.city.addWalls(new Float32Array(walls), c.id, 0);
   }
   drop(c) { c.piece?.remove(); c.piece = null; if (c.keys) this.city.dropWalls(c.keys, c.id); c.keys = null; }
 }

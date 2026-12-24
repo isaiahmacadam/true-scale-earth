@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The SkyTrain above ground: the track on its guideway from the tunnel mouth below Beatty Street to the edge of the map, the
 // stations Stadium-Chinatown and Main Street-Science World, and the trains. 3D made with: Claude Opus 5.6
 // Measured in the federal laser scan (2016): track heights (pipeline/12_rail.py), the outline, height and length of both
@@ -45,7 +46,7 @@ function mainStreet(s, rail) {
   platform(s, f, A + 1, B - 2, -3.5, 3.5, z);
   // the hoops, from the scan: straight sides, round shoulders, a flat top
   const hoop = [[7.55, 11.9], [7.75, 13.0], [7.72, 14.4], [7.4, 15.4], [6.7, 16.05], [5.2, 16.3]].map(([t, h]) => [t, h + up]), top = [[5.2, 16.3], [0, 16.5], [-5.2, 16.3]].map(([t, h]) => [t, h + up]);
-  for (const S of cuts) for (const e of [1, -1]) { for (let i = 0; i < hoop.length - 1; i++) s.rod(f(S, hoop[i][0] * e, hoop[i][1]), f(S, hoop[i + 1][0] * e, hoop[i + 1][1]), .09, steel, 6); s.rod(f(S, 5.2 * e, 16.2 + up), f(S, 0, 16.38 + up), .08, steel, 6); }
+  for (const S of cuts) for (const e of [1, -1]) { for (let i = 0; i < hoop.length - 1; i++) s.rod(f(S, hoop[i][0] * e, hoop[i][1]), f(S, hoop[i + 1][0] * e, hoop[i + 1][1]), .09, steel, 5); s.rod(f(S, 5.2 * e, 16.2 + up), f(S, 0, 16.38 + up), .08, steel, 5); }
   skin(s, f, [A, B], top, roof); skin(s, f, [A, B], [...top].reverse().map(([t, h]) => [t, h - .16]), under); for (const S of [A, B]) s.raw([f(S, 5.2, 16.14 + up), f(S, 5.2, 16.3 + up), f(S, 0, 16.5 + up), f(S, 0, 16.34 + up), f(S, -5.2, 16.14 + up), f(S, -5.2, 16.3 + up)].reduce((o, q, i, l) => i > 1 ? [...o, l[i - 2], l[i - 1], q] : o, []).flatMap(([x, y, h]) => [x, h, -y]), steel);
   for (const e of [1, -1]) { const side = hoop.map(([t, h]) => [t * e, h]); skin(s, f, [A, B], side.slice(2), glass, s.glass); skin(s, f, [A, B], side.slice(0, 2), roof); box(s, f, A, B, e * 6.35 - .2, e * 6.35 + .2, 16.35 + up, 16.75 + up, steel); for (const k of [1, 2, 4]) s.rod(f(A, ...side[k]), f(B, ...side[k]), .05, steel, 5); { const [a, b] = [f(A, e * 7.6, 0), f(B, e * 7.6, 0)]; s.rails.push(a[0], a[1], b[0], b[1], 13 + up, z - 1.6); } }      // the sides hang above Main Street, which passes below
   for (const S of every(A + 3, B - 4, 8.8)) { s.rod(f(S, 0, z), f(S, 0, 16.3 + up), .13, steel, 10); for (const e of [-2, 2]) box(s, f, S - 3, S + 3, e - .09, e + .09, 15.55 + up, 15.63 + up, glow); }

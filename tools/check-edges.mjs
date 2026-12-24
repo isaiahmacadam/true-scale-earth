@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nobody falls off an open edge: wherever a walk, a plaza, a street or a deck ends above water or above lower ground, there is
 // a railing, a wall, a stone edge or planting. Looks at every square metre of the map that somebody can stand on, finds the
 // nearest drop beside it, and what stands in between. A ramp, a stair or a gangway needs no exception: the ground goes on there.

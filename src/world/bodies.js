@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The shapes of people: a body with a face from world/form.js, and hair, clothes and things to carry built in code, in three versions for near,
 // middle and far. 3D made with: Claude Opus 5.6. The body is an average of many (see tools/people/shape.py), nobody real.
 import * as THREE from 'three';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Runs the traffic without a screen and checks that it flows and never drives through anything.
 import test from 'node:test';
 import assert from 'node:assert/strict';

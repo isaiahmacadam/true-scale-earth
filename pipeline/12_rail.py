@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """The SkyTrain above ground: where its tracks run and how high they lie.
 
 Lines come from the map (OpenStreetMap through Overture), heights from the federal laser scan: along each track the scan

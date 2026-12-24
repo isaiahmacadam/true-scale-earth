@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The ground round BC Place: a lower plaza under the raised walkway, the retaining wall of the viaduct's ramp north of it, and
 // walls, steps and an upper terrace on the west side. The map has only slopes there, because its height grid blends the street
 // and the plaza over several metres. Heights: 2016 federal laser scan. Lines of the walls: where the scan drops from one level

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The seaplane you can fly: its shape from world/floatplane.js, with moving parts, lights, a cockpit and a wake. Forward is +x,
 // up +y, right +z; the origin floats on the waterline under the wing.
 import * as THREE from 'three';

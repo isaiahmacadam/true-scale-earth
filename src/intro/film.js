@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Film mode, only for making films: open the game with ?film and the shots of a city (cities/<city>/shots.json) can be taken one
 // picture at a time. The clock moves by exactly one picture, however long the drawing takes, so a slow computer makes the same
 // film as a fast one. There is nothing on screen but the city, and nothing in it that a player would not see.
 // The shutter is that of a camera: it stays open for a share of each picture, and what moves meanwhile is blurred. The picture is
 // the average of several moments, taken in light and not in screen values. Never on while somebody plays.
 // tools/film.mjs works it. A shot is what intro/shots.js reads, and may also have:
-//   days: [[0, 95], [3, 296]]   the day of the year from each second on        hours: [19, 21]   the hour at the start and at the end
+//   days: [[0, 95, 19], [3, 296, 17.4]]   the day of the year from each second on, and the hour if it differs from day to day        hours: [19, 21]   the hour at the start and at the end
 //   weather, traffic, people    as in the settings                             soft: 0 to 1, how gently the camera sets off and stops
 //   seed                        another number, other people in the picture
 //   shutter, samples            its own shutter and number of moments          reach: metres that must be loaded, 1500 if left out
@@ -40,7 +41,7 @@ class Blur {
 export function film(g) {
   const r = g.rider, own = { rider: r.update, head: g.head.update, read: g.input.read }, base = 64; let s, path, t = 0, blur = null, aim = 0;
   const light = (force) => {
-    const day = s.days ? from(s.days, t) : s.day ?? 170, hour = s.hours ? along(s.hours, t / s.seconds) : s.hour ?? 14; if (day !== g.state.day) { g.set('day', day); force = true; } g.sky.day = day; g.state.hour = g.sky.hour = hour;
+    const day = s.days ? from(s.days, t) : s.day ?? 170, hour = s.days?.findLast(([at]) => t >= at)?.[2] ?? (s.hours ? along(s.hours, t / s.seconds) : s.hour ?? 14); if (day !== g.state.day) { g.set('day', day); force = true; } g.sky.day = day; g.state.hour = g.sky.hour = hour;
     if (force) { g.sky.rain = s.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86 }[s.weather] ?? .3; } if (force) g.sky.update(0, true);        // an hour that glides is painted bit by bit, as in the game
   };
   const eye = () => { const { at } = path ? path.view(t, s.soft ?? .5) : { at: [r.x, r.y, r.z] }; return [at[0], at[1], Math.max(0, at[2] - 60)]; };

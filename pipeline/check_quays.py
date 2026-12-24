@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Compare the seawall sections of paving.json with the laser scan: where the edge is, and how high the walk lies.
 
 Run after 05_ground.py. The scan shows the ground dropping to the water; its distance from the mapped shoreline is the

@@ -1,20 +1,29 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Marine Building, 355 Burrard Street at West Hastings Street (1930, McCarter and Nairne): a stepped brown brick tower in the Art Deco
 // style with pale terracotta like snow on every step, a green pyramid roof and a tall arched entrance with a sunrise.
 // Measured in the 2016 federal laser scan: the height of every step (84.6, 88.8, 89.9, 94.3, 99.3 m above sea level), the pyramid, its
 // lantern (110.2 m, 96 m above the lower street; published height 97 m), both wings. Outline: the City's building map. Storeys: City
 // report r6 of 6 May 2025. Seen on open photos of 2005 to 2015: the zigzag edges of the terracotta, the paired windows, the recessed
-// middle bays, the round lantern, colours, the parts of the entrance. Estimated: window sizes, the back, the low wing, night lighting.
+// middle bays, the round lantern, colours, the parts of the entrance. Estimated: window sizes, the back, the low wing, the shops
+// and their trades, night lighting.
 // The reliefs, the sunrise and the doors are our own designs in the spirit of the time, not copies of the real ones.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, walls } from '../../../src/world/front.js';
+import { groundFloor, lantern } from '../../../src/world/groundfloor.js';
 
 const O = [283.8, 297.2], U = [.7143, .6999], V = [-.6999, .7143], pt = ([u, v]) => [O[0] + u * U[0] + v * V[0], O[1] + u * U[1] + v * V[1]], wall = (a, b) => frame(pt(a), pt(b)), plan = (p) => p.map(pt);      // u along Burrard Street to the north-east, v away from it
-// floodlights on the terraces wash the pale tops: strongest just above each terrace
-const wash = (x, y, z) => z < 50 ? .012 : .008 + .05 * Math.exp(-(z - ([54, 71, 82, 87, 92.5].findLast((t) => z > t) ?? 50)) / 2.6);
-const brick = { c: '#64503b', r: .92, finish: FINISH.brick }, dark = { c: '#4c3b2b', r: .92, finish: FINISH.brick }, cream = { c: '#c8bda3', r: .6, finish: FINISH.slabs, glow: wash }, trim = { c: '#d2c8b0', r: .6, glow: wash }, carved = { c: '#93866b', r: .7, glow: wash }, sea = { c: '#6f9a92', r: .4, glow: wash };
-const granite = { c: '#8b8b88', r: .7, finish: FINISH.stone }, tar = { c: '#8b8780', r: 1 }, copper = { c: '#8fb3a0', r: .55, finish: FINISH.ribs, glow: .06 }, seam = { c: '#c3d0bf', r: .6, glow: .06 }, black = { c: '#26292b', r: .6 }, rail = { c: '#33302c', r: .6 };
+// Floodlights on short arms stand on the edge of every terrace, as the photos show, and shine at the step above. So the light is
+// strongest near each lamp and fades up the wall and between the lamps, on brick and terracotta alike. Below the crown nothing is lit.
+const FLOODS = [[1.3, 1.5, 24.9, 28.3, 84.6], [5.2, 6, 20, 24, 88.9], [7.7, 8.3, 17.2, 21.7, 94.2], [8.2, 9, 16.9, 21, 99.6]].flatMap(([a, b, c, d, z]) => {
+  const edge = (p, q, n) => Array.from({ length: n }, (_, i) => p.map((v, k) => v + (q[k] - v) * (i + .5) / n)), n = Math.max(2, Math.round((c - a) / 4.5)), m = Math.max(2, Math.round((d - b) / 4.5));
+  return [...edge([a, b], [c, b], n), ...edge([c, b], [c, d], m), ...edge([c, d], [a, d], n), ...edge([a, d], [a, b], m)].map((p) => [...pt(p), z]);
+});
+const wash = (x, y, z) => z < 83.4 ? 0 : .003 + FLOODS.reduce((sum, [a, b, c]) => { const up = z - c, d = (x - a) ** 2 + (y - b) ** 2 + (up > 0 ? up * .62 : up * 2.2) ** 2; return sum + .21 * (1 + d / 1.8) ** -1.7; }, 0);
+const brick = { c: '#64503b', r: .92, finish: FINISH.brick, glow: wash }, dark = { c: '#4c3b2b', r: .92, finish: FINISH.brick }, cream = { c: '#c8bda3', r: .6, finish: FINISH.slabs, glow: wash }, trim = { c: '#d2c8b0', r: .6, glow: wash }, carved = { c: '#93866b', r: .7, glow: wash }, sea = { c: '#6f9a92', r: .4, glow: wash };
+const granite = { c: '#8b8b88', r: .7, finish: FINISH.slabs }, tar = { c: '#8b8780', r: 1 }, copper = { c: '#8fb3a0', r: .55, finish: FINISH.ribs, glow: wash }, seam = { c: '#c3d0bf', r: .6, glow: wash }, black = { c: '#26292b', r: .6 }, rail = { c: '#33302c', r: .6 };
 const tile = { c: '#6f9a98', r: .3, glow: .10 }, vault = { c: '#c9bea5', r: .6, finish: FINISH.slabs, glow: .10 }, gold = { c: '#c39a45', r: .35, m: .6, glow: .2 }, brass = { c: '#b08d4e', r: .35, m: .7, glow: .12 }, lattice = { c: '#e4dfd0', r: .6, glow: .06 }, wood = { c: '#4d2413', r: .4, glow: .06 }, hall = { c: '#4a4a40', r: .1, m: .2, glow: .2 };
+const ink = { c: '#4a3d28', r: .5, m: .3 }, plinth = { c: '#6f6f6d', r: .5 }, cloth = { c: '#2b3350', r: .9 };
 const panes = [{ c: '#9c8a60', r: .12, glow: .13 }, { c: '#8d989a', r: .1, m: .3 }, { c: '#58646a', r: .08, m: .4 }, { c: '#3e484d', r: .08, m: .4 }, { c: '#737f82', r: .1, m: .35 }];
 
 const F0 = 34.5, H = 3.5, W = 1.35, BASE = 31, floors = (z0, z1, s = 1, h = 2.05) => { const r = []; for (let z = F0 - 4 * H; z < z1; z += H) if (z + s > z0 && z + s + h < z1) r.push([z + s, z + s + h]); return r; };
@@ -116,12 +125,15 @@ function base(F, f, u0, u1, z0, cols, rows, id, w = W) {
 const SHOP = [[18.8, 22.6], [25, 27.05], [28.5, 30.55]], M = 13.75, R = 2.75, SPRING = 24.4;
 
 function street(F) {
-  const f = wall(TOWER[0], TOWER[1]), n = wall(NORTH[0], NORTH[1]), h = wall(SOUTH[4], SOUTH[0]), hc = Array.from({ length: 10 }, (_, i) => 2.2 + i * 2.8), foot = (g, a, b, d = .15) => F.block(g, a, 12.5, b, 18.2, d, d + .08, granite, { under: false, back: false }), band = (g, a, b) => { relief(F, g, a, b, 23.8, .2, 1.35, .5); for (const z of [23.08, 24.36]) F.block(g, a - .4, z, b + .4, z + .14, .15, .26, trim, { back: false }); };
-  base(F, f, 0, 10.2, 12.5, A, SHOP, 50, 1.6); base(F, f, 17.3, f.l, 12.5, A.map((m) => f.l - m).reverse(), SHOP, 51, 1.6); F.arch(f, 10.2, 12.5, 17.3, BASE, [M - R, 12.5, M + R, SPRING], 3, { wall: cream, side: vault, d: .15, n: 14 }).quad(f(10.2, BASE, .15), f(17.3, BASE, .15), f(17.3, BASE, 0), f(10.2, BASE, 0), trim);
+  const f = wall(TOWER[0], TOWER[1]), n = wall(NORTH[0], NORTH[1]), h = wall(SOUTH[4], SOUTH[0]), hc = Array.from({ length: 10 }, (_, i) => 2.2 + i * 2.8), band = (g, a, b) => { relief(F, g, a, b, 23.8, .2, 1.35, .5); for (const z of [23.08, 24.36]) F.block(g, a - .4, z, b + .4, z + .14, .15, .26, trim, { back: false }); };
+  const up = SHOP.slice(1), go = (g, a, b, units, id) => { const w = Object.assign((u, z, d) => g(u, z, d + .15), { l: g.l, a: g.a }); groundFloor(F, F.s, w, a, b, 23.06, units, { wall: cream, side: trim, sign: ink, foot: plinth, high: .7, bar: brass, id, deep: 2.6, pier: .9, letter: .3 }); };
+  base(F, f, 0, 10.2, 23, A, up, 50, 1.6); base(F, f, 17.3, f.l, 23, A.map((m) => f.l - m).reverse(), up, 51, 1.6);
+  go(f, 0, M - R, [{ u: [3, 8.6], n: 2, door: 0, head: 21.6, sign: 'MAPS' }], 50); go(f, M + R, f.l, [{ u: [18.6, 24.2], n: 2, door: 1, head: 21.6, sign: 'STAMPS' }], 51);
+  go(n, 0, n.l, [{ u: [1.2, 9.4], n: 3, door: 1, sign: 'COFFEE', awning: cloth, head: 20.6 }, { u: [11.4, 18.8], n: 2, door: 0, sign: 'SAILS AND ROPE', awning: cloth, head: 20 }], 52);
+  go(h, 0, h.l, [{ u: [2.9, 5.6], kind: 'lobby', door: 0, head: 20.6 }, { u: [8, 15.6], n: 2, door: 1, sign: 'BOOKS', head: 21 }, { u: [18, h.l - 2.9], n: 2, door: 0, sign: 'BRASS BAR', head: 21 }], 53); F.arch(f, 10.2, 12.5, 17.3, BASE, [M - R, 12.5, M + R, SPRING], 3, { wall: cream, side: vault, d: .15, n: 14 }).quad(f(10.2, BASE, .15), f(17.3, BASE, .15), f(17.3, BASE, 0), f(10.2, BASE, 0), trim);
   relief(F, f, 10.6, 16.9, 29.4, .2, 1.05, .5);
-  foot(f, 0, M - R); foot(f, M + R, f.l); band(f, .4, 10.2); band(f, 17.3, f.l - .4);
-  base(F, n, 0, n.l, 12.5, NA, SHOP, 52, 1.5); foot(n, 0, n.l); band(n, .4, n.l - .4);
-  base(F, h, 0, h.l, 12.5, hc, SHOP, 53, 1.8); foot(h, 0, h.l); band(h, .4, h.l - .4);
+  band(f, .4, 10.2); band(f, 17.3, f.l - .4); base(F, n, 0, n.l, 23, NA, up, 52, 1.5); band(n, .4, n.l - .4); base(F, h, 0, h.l, 23, hc, up, 53, 1.8); band(h, .4, h.l - .4);
+  for (const u of [M - R - .75, M + R + .75]) lantern(F, F.s, Object.assign((a, z, d) => f(a, z, d + .15), { l: f.l, a: f.a }), u, 20.4, brass);
 }
 
 // the four-storey wing on Hastings Street
@@ -137,7 +149,8 @@ function low(F) {
   F.arch(f, 0, z, f.l, T, [1.3, 17, 3.9, 20.4], .4, { wall: cream, pane: glass, n: 10 }); F.bars(f, [1.3, 17, 3.9, 21.6], 3, 3, -.38, .08, rail);
   F.arch(g, 0, z, 8, T, [2.4, 16.6, 5.6, 20.2], .4, { wall: cream, pane: glass, n: 10 }); F.bars(g, [2.4, 16.6, 5.6, 21.6], 3, 3, -.38, .08, rail);
   grid(F, g, 8, g.l, z, T, Array.from({ length: 13 }, (_, i) => 13.4 + i * 2.8), [[17, 22]], { wall: cream, w: 1.25, id: 60, deep: .35 }); F.rect(b, 0, z, b.l, T, 0, cream);
-  for (const h of [f, g]) { F.block(h, 0, z, h.l, 15.6, 0, .1, granite, { under: false }); F.block(h, 0, T - .5, h.l, T, 0, .14, trim); relief(F, h, .5, h.l - .5, T - 1.3, .05, 1.4, .45); }
+  const u = 10.4, z0 = F.s.height(g(u, 0, 1).slice(0, 2)), way = [u - 1.1, z0, u + 1.1, z0 + 2.7]; F.block(g, u - 1.5, z0 - .5, u - 1.1, z0 + 4, 0, .3, trim).block(g, u + 1.1, z0 - .5, u + 1.5, z0 + 4, 0, .3, trim).block(g, u - 1.7, z0 + 4, u + 1.7, z0 + 4.4, 0, .45, trim).rect(g, ...way, .12, hall).rect(g, u - 1.1, z0 + 2.7, u + 1.1, z0 + 4, .12, panes[0]); F.bars(g, way, 2, 1, .12, .1, brass); F.block(g, u - 1.1, z0 + 2.62, u + 1.1, z0 + 2.78, .12, .22, brass); for (const e of [-.16, .16]) F.bar(g, u + e - .02, z0 + .9, u + e + .02, z0 + 1.6, .16, .24, brass); for (const e of [-2.1, 2.1]) lantern(F, F.s, g, u + e, z0 + 2.6, brass);
+  for (const h of [f, g]) { F.block(h, 0, z, h.l, 15.4, 0, .1, plinth, { under: false }); F.block(h, 0, T - .5, h.l, T, 0, .14, trim); relief(F, h, .5, h.l - .5, T - 1.3, .05, 1.4, .45); }
   F.flat(p.map((q) => [...q, 24.4]), tar); parapet(F, p, 24.4, T, [3, 4, 5, 6, 7, 8]);
 }
 

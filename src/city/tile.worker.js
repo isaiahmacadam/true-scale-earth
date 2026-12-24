@@ -1,19 +1,24 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Turns one tile file into ready-to-draw buffers, off the main thread.
 import earcut from './earcut.js';
 import { EXT, load } from './format.js';
-import { Terrain, inside } from './terrain.js';
+import { Land, inside } from './land.js';
+import { Crags } from './profile.js';
 import { coarse, once } from './coarse.js';
 import { BAY, BELOW, STYLE } from './styles.js';
 import { shine } from './shine.js';
-import { blockOf } from './box.js';
+import { blockOf, tipsOf } from './box.js';
 import { EAVES, pitched, shingles } from './pitched.js';
 import { BOX, canopies, homesOf, porches, rail, runs } from './homes.js';
-import { FIELDS, buildDetails, buildShells } from './shopfronts.js';
 import { trimmed } from './ledges.js';
+import { FAR, tuck } from './tuck.js';
+import { dabs } from './dabs.js';
 
-let T = null, SEA = .35, OWN = [], SHOPS = null, ROOMS = []; const FRONTS = new Map();      // SHOPS: which tiles have shops. FRONTS: shop fronts by tile, for their fine parts
+const fetchFront = async () => { FRONT ||= await import('./shopfronts.js'); }; let FRONT = null;      // the shop fronts, a part of the program of their own
+
+let T = null, SEA = .35, OWN = [], SHOPS = null, ROOMS = [], TUCK = false; const FRONTS = new Map();      // SHOPS: which tiles have shops. FRONTS: shop fronts by tile, for their fine parts. TUCK: shapes for the graphics card, see tuck.js
 const handmade = (x, y) => OWN.some((p) => inside(p, x, y));       // on a bridge whose edges and supports a landmark model draws
-const M = { road: 0, sidewalk: 1, grass: 2, path: 3, sand: 4, alley: 5, bike: 6, plaza: 7, gravel: 8, forest: 9, turf: 10, paved: 11, kerb: 12, granite: 13, concrete: 14, planks: 15, metal: 16, deck: 17, seawalk: 18, band: 19, brickwalk: 20, pebble: 21, brick: 22, fan: 23, slab: 24, boards: 25, setts: 26, blockroad: 27, brickroad: 28, stripe: 29, crossbrick: 30, shorerock: 31, shoresand: 32 };
+const M = Object.fromEntries('road sidewalk grass path sand alley bike plaza gravel forest turf paved kerb granite concrete planks metal deck seawalk band brickwalk pebble brick fan slab boards setts blockroad brickroad stripe crossbrick shorerock shoresand'.split(' ').map((name, i) => [name, i]));      // materials by number, as in pipeline/09_pack.py and paving.py: new ones go at the end
 const SOFT = new Map([[M.grass, .05], [M.forest, .06], [M.gravel, .05], [M.paved, .03]]), ROAD = new Set([M.road, M.setts, M.blockroad, M.brickroad, M.stripe, M.crossbrick]), GIVES = new Set([M.grass, M.sand, M.gravel, M.forest, M.turf]), ROUGH = new Set([M.setts, M.stripe, M.blockroad, M.brickroad, M.brick, M.fan, M.boards]);
 const KERB = .15, TRIM = [206, 203, 194];
 const hash = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
@@ -67,7 +72,7 @@ function buildGround(d, ox, oy, exact) {
   // a brick fan carries its centre, in steps of 10 cm that start again every 25.6 m
   const hub = (x, y) => { let b = [0, 0], n = 1e9; for (const [fx, fy] of d.meta.fans || []) { const q = (fx - x) ** 2 + (fy - y) ** 2; if (q < n) { n = q; b = [Math.round((fx + ox) * 10) & 255, Math.round((fy + oy) * 10) & 255]; } } return b; };
   const vert = (x, y, z, nx, ny, nz, mat, ang) => { P.push(x, z, -y); N.push(nx * 127, nz * 127, -ny * 127, 0); if (mat === M.fan) A.push(mat, ang, ...hub(x, y)); else A.push(mat, ang, 0, 0); };
-  const slope = (x, y) => { const e = 3, a = (gz(x - e, y) - gz(x + e, y)) / (2 * e), b = (gz(x, y - e) - gz(x, y + e)) / (2 * e), l = 1 / Math.hypot(a, b, 1); return [a * l, b * l, l]; };
+  const own = (x, y) => T.crags.at(ox + x, oy + y) !== null || T.path?.near(ox + x, oy + y), slope = (x, y) => { const e = own(x, y) ? .6 : 3, a = (gz(x - e, y) - gz(x + e, y)) / (2 * e), b = (gz(x, y - e) - gz(x, y + e)) / (2 * e), l = 1 / Math.hypot(a, b, 1); return [a * l, b * l, l]; };
   const ang = (x, y) => d.cang[Math.min(49, Math.max(0, y / 8 | 0)) * 50 + Math.min(49, Math.max(0, x / 8 | 0))];
   const lift = (m) => ROAD.has(m) ? 0 : KERB, along = panels(d, (x, y) => ang(x, y)), way = (m, x, y) => m === M.sidewalk || m === M.paved ? along(x, y) : ang(x, y);
 
@@ -125,11 +130,11 @@ function buildGround(d, ox, oy, exact) {
   refine(0, gz, lift);
 
   // where the ground is roadway, half a metre to a bit: everything else stands a kerb higher
-  const road = new Uint8Array(80000), rough = new Uint8Array(80000), soft = new Uint8Array(80000), paved = new Uint8Array(80000), pier = d.pieri.length ? new Uint8Array(80000) : null; let wood = null;       // rough: brick, stone and boards, which you feel through the wheels; wood: the floor of a forest
+  const road = new Uint8Array(80000), rough = new Uint8Array(80000), soft = new Uint8Array(80000), paved = new Uint8Array(80000), alley = new Uint8Array(80000), pier = d.pieri.length ? new Uint8Array(80000) : null; let wood = null;       // rough: brick, stone and boards, which you feel through the wheels; wood: the floor of a forest
   for (let q = 0; q < I.n; q += 3) {
-    const t = [I.a[q], I.a[q + 1], I.a[q + 2]]; const isRoad = ROAD.has(A.a[t[0] * 4]), isRough = ROUGH.has(A.a[t[0] * 4]), isSoft = GIVES.has(A.a[t[0] * 4]), isWood = A.a[t[0] * 4] === M.forest; if (isWood) wood ||= new Uint8Array(80000); const isWalk = A.a[t[0] * 4] === M.sidewalk || A.a[t[0] * 4] === M.paved; if (!isRoad && !isRough && !isSoft && !isWalk) continue; const X = t.map((v) => P.a[v * 3] * 2), Y = t.map((v) => -P.a[v * 3 + 2] * 2), w = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(w) < 1e-6) continue;
+    const t = [I.a[q], I.a[q + 1], I.a[q + 2]]; const isRoad = ROAD.has(A.a[t[0] * 4]), isRough = ROUGH.has(A.a[t[0] * 4]), isSoft = GIVES.has(A.a[t[0] * 4]), isWood = A.a[t[0] * 4] === M.forest; if (isWood) wood ||= new Uint8Array(80000); const isWalk = A.a[t[0] * 4] === M.sidewalk || A.a[t[0] * 4] === M.paved, isAlley = A.a[t[0] * 4] === M.alley; if (!isRoad && !isRough && !isSoft && !isWalk && !isAlley) continue; const X = t.map((v) => P.a[v * 3] * 2), Y = t.map((v) => -P.a[v * 3 + 2] * 2), w = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(w) < 1e-6) continue;
     for (let j = Math.max(0, Math.floor(Math.min(...Y))); j <= Math.min(799, Math.max(...Y)); j++) for (let i = Math.max(0, Math.floor(Math.min(...X))); i <= Math.min(799, Math.max(...X)); i++) {
-      const x = i + .5, y = j + .5, u = ((X[1] - x) * (Y[2] - y) - (X[2] - x) * (Y[1] - y)) / w, v = ((X[2] - x) * (Y[0] - y) - (X[0] - x) * (Y[2] - y)) / w; if (u >= 0 && v >= 0 && u + v <= 1) { const k = j * 800 + i; if (isRoad) road[k >> 3] |= 1 << (k & 7); if (isWalk) paved[k >> 3] |= 1 << (k & 7); if (isRough) rough[k >> 3] |= 1 << (k & 7); if (isSoft) soft[k >> 3] |= 1 << (k & 7); if (isWood) wood[k >> 3] |= 1 << (k & 7); }
+      const x = i + .5, y = j + .5, u = ((X[1] - x) * (Y[2] - y) - (X[2] - x) * (Y[1] - y)) / w, v = ((X[2] - x) * (Y[0] - y) - (X[0] - x) * (Y[2] - y)) / w; if (u >= 0 && v >= 0 && u + v <= 1) { const k = j * 800 + i; if (isRoad) road[k >> 3] |= 1 << (k & 7); if (isWalk) paved[k >> 3] |= 1 << (k & 7); if (isAlley) alley[k >> 3] |= 1 << (k & 7); if (isRough) rough[k >> 3] |= 1 << (k & 7); if (isSoft) soft[k >> 3] |= 1 << (k & 7); if (isWood) wood[k >> 3] |= 1 << (k & 7); }
     }
   }
 
@@ -144,11 +149,12 @@ function buildGround(d, ox, oy, exact) {
     return o;
   };
   const wall = (p, lo, hi, mat, both) => {            // vertical strip; faces the left of the line
+    let far = 0; const W = mat === M.granite ? 2.4 : 4;      // metres until the stones repeat, as in materials.js
     for (let i = 1; i < p.length; i++) {
       const [ax, ay] = p[i - 1], [bx, by] = p[i], L = Math.hypot(bx - ax, by - ay); if (L < .01) continue;
-      const nx = -(by - ay) / L, ny = (bx - ax) / L, a = (Math.atan2(by - ay, bx - ax) + Math.PI * 2) % (Math.PI / 2) / (Math.PI / 2) * 255;
+      const nx = -(by - ay) / L, ny = (bx - ax) / L, u = (far - (ax + ox) * ny + (ay + oy) * nx) / W; far += L;
       for (const s of both ? [1, -1] : [1]) {
-        const b = nv();
+        const b = nv(), a = (u * s - Math.floor(u * s)) * 255;      // where the courses of this piece begin, so that they run on round every bend
         vert(ax, ay, lo(ax, ay), nx * s, ny * s, 0, mat, a); vert(bx, by, lo(bx, by), nx * s, ny * s, 0, mat, a); vert(bx, by, hi(bx, by), nx * s, ny * s, 0, mat, a); vert(ax, ay, hi(ax, ay), nx * s, ny * s, 0, mat, a);
         if (s > 0) I.push(b, b + 2, b + 1, b, b + 3, b + 2); else I.push(b, b + 1, b + 2, b, b + 2, b + 3);
       }
@@ -196,14 +202,22 @@ function buildGround(d, ox, oy, exact) {
       if (s > 0) refine(top0, dz, () => .02, (x, y) => { const a = (dz(x - 3, y) - dz(x + 3, y)) / 6, c = (dz(x, y - 3) - dz(x, y + 3)) / 6, l = 1 / Math.hypot(a, c, 1); return [a * l, c * l, l]; });
     }
   }
-  lines('dedge', (p, rail) => {
-    p = split(p, 6); const th = rail ? 1.8 : 1.5, own = (x, y) => handmade(x + ox, y + oy);
+  // the strip behind a wall between two street levels: the same surfaces as on the ground beside it, without an underside
+  for (let k = 0, v0 = 0, i0 = 0; k < (d.tmat?.length || 0); v0 += d.tnv[k] * 2, i0 += d.tni[k], k++) {
+    const b = nv(), top0 = I.n, up = (x, y) => { const a = (dz(x - 3, y) - dz(x + 3, y)) / 6, c = (dz(x, y - 3) - dz(x, y + 3)) / 6, l = 1 / Math.hypot(a, c, 1); return [a * l, c * l, l]; };
+    for (let q = v0; q < v0 + d.tnv[k] * 2; q += 2) { const x = d.tv[q] / 100, y = d.tv[q + 1] / 100; vert(x, y, dz(x, y) + .02, ...up(x, y), d.tmat[k], way(d.tmat[k], x, y)); }
+    for (let q = i0; q < i0 + d.tni[k]; q++) I.push(b + d.ti[q]);
+    refine(top0, dz, () => .02, up);
+  }
+  lines('dedge', (p, kind) => {
+    p = split(p, 6); const rail = kind === 1, th = [1.5, 1.8, 90][kind], own = (x, y) => handmade(x + ox, y + oy);
+    // kind 0: a bridge, 1: a railway bridge, 2: a terrace on its wall
     // a railing stands where the ground, right there or a step outside, lies too low to step down to
     const low = (x, y, ux, uy) => Math.min(bed(x, y), ...[1, -1].map((k) => [x - uy * k, y + ux * k]).filter((q) => !T.rideable(q[0] + ox, q[1] + oy)).map((q) => bed(...q)));
     let run = [];
-    const flush = () => { if (run.length > 1) { wall(run, (x, y) => Math.max(dz(x, y) - th, bed(x, y) - .2), (x, y) => dz(x, y) + .95, M.concrete, true); strip(right(run, -.12), right(run, .12), (x, y) => dz(x, y) + .95, M.concrete, 0); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, dz(...run[i]) + 1, dz(...run[i]) - .8); } run = []; };
+    const flush = () => { if (run.length > 1) { wall(run, (x, y) => Math.max(dz(x, y) - th, bed(x, y) - .2), (x, y) => dz(x, y) + .95, M.concrete, true); strip(right(run, -.12), right(run, .12), (x, y) => dz(x, y) + .95, M.concrete, 0); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, dz(...run[i]) + 1, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - .8); } run = []; };      // a terrace is solid down to the ground below
     let last = null; for (const [i, q] of p.entries()) {
-      const [ax, ay] = p[Math.max(0, i - 1)], [bx, by] = p[i ? i : 1] || q, l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, high = (x, y) => dz(x, y) - low(x, y, ux, uy) > (rail ? .9 : .7) && !own(x, y), now = high(...q);
+      const [ax, ay] = p[Math.max(0, i - 1)], [bx, by] = p[i ? i : 1] || q, l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, high = (x, y) => dz(x, y) - low(x, y, ux, uy) > [.7, .9, .2][kind] && !own(x, y), now = high(...q);
       if (last !== null && now !== last) { let u = 0, v = 1; for (let k = 0; k < 4; k++) { const m = (u + v) / 2; if (high(ax + (bx - ax) * m, ay + (by - ay) * m) === last) u = m; else v = m; } const m = last ? u : v; if (m > 0 && m < 1) run.push([ax + (bx - ax) * m, ay + (by - ay) * m]); }      // to the very end of the drop
       if (now) run.push(q); else flush(); last = now;
     }
@@ -227,6 +241,14 @@ function buildGround(d, ox, oy, exact) {
     lines('pedge', (p) => wall(p, () => SEA - .5, () => SEA + .6, M.planks, true));
   }
   lines('rail', (p) => { p = split(p, 8); for (const o of [-.72, .72]) { const a = right(p, o - .035), c = right(p, o + .035); strip(a, c, (x, y) => gz(x, y) + KERB + .1, M.metal, 0); } });
+
+  // low curbs with gaps between bikes and cars on the road, and a post on every other one
+  if (exact) lines('mark', (p, kind) => {
+    if ((kind & 47) !== 39) return; const z = kind & 16 ? dz : gz, q = split(p, 1.5); for (let i = 2; i < q.length; i += 2) {
+      const a = q.slice(i - 1, i + 1), l = right(a, -.13), r = right(a, .13), top = (x, y) => z(x, y) + .13; wall(l, z, top, M.kerb); wall(r.toReversed(), z, top, M.kerb); wall([r[0], l[0]], z, top, M.kerb); wall([l[1], r[1]], z, top, M.kerb); strip(l, r, top, M.kerb, 0);
+      if (i % 4 === 2) { const [x, y] = [(a[0][0] + a[1][0]) / 2, (a[0][1] + a[1][1]) / 2], e = .04; wall([[x - e, y - e], [x + e, y - e], [x + e, y + e], [x - e, y + e], [x - e, y - e]].reverse(), top, (x, y) => z(x, y) + .85, M.kerb); }
+    }
+  });
 
   // rock and sand between the seawall and the water: one height per metre, see pipeline/shore.py
   let fore = null;
@@ -260,7 +282,20 @@ function buildGround(d, ox, oy, exact) {
     quad(at(0, 0), at(bits & 1 ? L - .9 : L * .5, 0), .18, z, 0, 60); if (bits & 1) tip(at(L - .95, -.32), at(L, 0), at(L - .95, .32));
     for (const e of [bits & 2 ? 1 : 0, bits & 4 ? -1 : 0]) if (e) { const m = L * .5, c = at(m + .28, e * .22), d = at(m + .36, e * .55); quad(at(m - .04, 0), c, .18, z, 0, 60); quad(c, d, .18, z, 0, 60); const p = at(m - .02, e * .5), q = at(m + .5, e * 1.2), r = at(m + .72, e * .48); e > 0 ? tip(p, r, q) : tip(p, q, r); }
   };
+  // what is painted for bikes, see pipeline/20_bikeways.py: on the road, on a bridge, or on a track that lies a kerb higher
+  const lies = (x, y) => { const k = Math.floor(y * 2) * 800 + Math.floor(x * 2); return gz(x, y) + (road[k >> 3] >> (k & 7) & 1 ? .014 : KERB + .012); };
+  const bikes = (p, k, z) => {
+    if (k === 2 || k === 5) {                         // a bike with a diamond, or with two chevrons where cars share the lane
+      const [[ax, ay], [bx, by]] = p, L = Math.hypot(bx - ax, by - ay) || 1, rx = (by - ay) / L * .6, ry = -(bx - ax) / L * .6, q = pp.n / 3; for (const [x, y, u, v] of [[ax - rx, ay - ry, 0, 0], [ax + rx, ay + ry, 255, 0], [bx + rx, by + ry, 255, 255], [bx - rx, by - ry, 0, 255]]) { pp.push(x, z(x, y), -y); pc.push(k === 2 ? 5 : 6, 60, u, v); }
+      return pi.push(q, q + 1, q + 2, q, q + 2, q + 3);
+    }
+    if (k === 7) return; const q = split(p, k === 0 ? 4 : k === 3 ? 2 : k === 4 ? .8 : 1), side = k === 4 ? [right(q, 1.55), right(q, -1.55)] : [q];      // 0 edge of a lane, 1 middle of a track, 3 green where cars cross, 4 white squares beside it, 6 green in blocks
+    for (const s of side) for (let i = 1; i < s.length; i++) {
+      const a = s[i - 1], b = s[i]; if (k === 0) quad(a, b, .1, z, 0, 90); else if (k === 3) quad(a, b, 2.7, z, 7, 0); else if (k === 4) quad(a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], .4, z, 0, 60); else if (k === 1 ? i % 3 === 0 : i % 2) quad(a, b, k === 1 ? .1 : 1.5, z, k === 1 ? 1 : 7, 60);
+    }
+  };
   lines('mark', (p, kind) => {
+    if (kind & 32) return bikes(p, kind & 15, kind & 16 ? (x, y) => dz(x, y) + .035 : lies);
     const onDeck = kind & 16, k = kind & 15, z = onDeck ? (x, y) => dz(x, y) + .035 : (x, y) => gz(x, y) + .014;
     if (k === 3) return quad(p[0], p[1], .6, z, 0, 60);
     if (k === 6) { const q = split(p, 2); for (let i = 1; i < q.length; i++) quad(q[i - 1], q[i], .45, z, 0, 60); return; }
@@ -273,7 +308,7 @@ function buildGround(d, ox, oy, exact) {
     } else { const q = split(p, 4); for (let i = 1; i < q.length; i++) quad(q[i - 1], q[i], w, z, col, 90); }
   });
   same(I.n);
-  const foot = exact ? underfoot(P, A, I) : null; return { foot, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...squares(P.a, I.done(), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, railSeg, road, rough, soft, wood, pier, fore };
+  const foot = exact ? underfoot(P, A, I) : null; return { foot, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...squares(P.a, I.done(), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 
 // Some buildings are mapped twice, or share a wall or a roof with their neighbour. Two surfaces in the same place flicker, so the
@@ -304,26 +339,27 @@ function apart(faces, pos) {
 // The shops of a tile, in its own metres, from the file that comes with it. wallRun() finds the wall that each one stands in and leaves an opening for it.
 function shopsOf(file, ox, oy) {
   const out = []; if (!file) return out; const { wall, rec, meta } = file;
-  for (let k = 0, o = 0; k < rec.length; k += FIELDS, o += 4) { const [ax, ay, bx, by] = [0, 1, 2, 3].map((i) => wall[o + i] * meta.step - (i & 1 ? oy : ox)), W = Math.hypot(bx - ax, by - ay), t = [(bx - ax) / W, (by - ay) / W]; out.push({ a: [ax, ay], t, o: [t[1], -t[0]], W, type: rec[k], name: meta.names[rec[k + 1]], line: meta.names[rec[k + 2]], walk: rec[k + 3] / 10, no: rec[k + 4], b: rec[k + 7] }); }
+  for (let k = 0, o = 0; k < rec.length; k += FRONT.FIELDS, o += 4) { const [ax, ay, bx, by] = [0, 1, 2, 3].map((i) => wall[o + i] * meta.step - (i & 1 ? oy : ox)), W = Math.hypot(bx - ax, by - ay), t = [(bx - ax) / W, (by - ay) / W]; out.push({ a: [ax, ay], t, o: [t[1], -t[0]], W, type: rec[k], name: meta.names[rec[k + 1]], line: meta.names[rec[k + 2]], walk: rec[k + 3] / 10, no: Math.abs(rec[k + 4]), side: rec[k + 4] < 0, b: rec[k + 7], own: meta.fronts?.[meta.names[rec[k + 1]]] }); }
   return out;
 }
-const REAL = 32;                                        // in the flags of a wall: no plain shop windows here, see FACADE in materials.js
+const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see FACADE in materials.js
 const LOW = 2.75;                                       // m, a ground floor lower than this has no room for a shop front
+const TALL = 90;                                        // m, from here on a roof carries red lamps for aircraft
 const FLOOR = 3.4;                                      // m, the wall of a building with a shop in it is at least this high over the sidewalk. The laser scan measures some roofs lower, where a street climbs or the edge of the roof stands above it
 
-function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad) {
+function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, inLane) {
   const P = new Grow(Float32Array, 65536), N = new Grow(Int8Array, 65536), F = new Grow(Uint16Array, 65536), S = new Grow(Uint8Array, 65536), C = new Grow(Uint8Array, 65536), I = new Grow(Uint32Array, 65536);
   const balc = [], units = [];
   // The place on a wall in whole centimetres, in half the room: from its corner, up from the street (or down to BELOW metres under it), and how long and high the wall is. Roofs need none.
-  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), NOWHERE = [0, 0, 0, 0], boxes = { at: [], dim: [], sty: [], tint: [], lid: [] }, far = (st, ring, z0, z1) => { const b = blockOf(ring, z0, z1, st.front); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
+  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), NOWHERE = [0, 0, 0, 0], boxes = { at: [], dim: [], sty: [], tint: [], lid: [], tips: [] }, far = (st, ring, z0, z1) => { const b = blockOf(ring, z0, z1, st.front); if (z1 - st.front > TALL) boxes.tips.push(tipsOf(ring), z1); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
   const V = (x, y, z, nx, ny, nz, u, v, len, top, st, col, a) => { P.push(x, z, -y); N.push(nx * 127, nz * 127, -ny * 127, 0); F.push(...(a === 255 ? NOWHERE : [cm(u), cm(v + BELOW), cm(len), cm(top)])); S.push(st.style, st.flags, st.seed, st.fh); C.push(col[0], col[1], col[2], a); return P.n / 3 - 1; };
   const zz = (v) => v / 100 - 20;
   const B = [];                                        // bits 3 to 5 of the flags in the file say where a colour comes from, for the pipeline only
   for (let b = 0; b < d.bstyle.length; b++) {
     const s = d.bstyle[b], seed = d.bz[b * 4 + 3], g = seed % 5 * 6 + 118, own = d.brgb[b * 6 + 3] + d.brgb[b * 6 + 4] + d.brgb[b * 6 + 5];
-    B.push({ style: s, flags: d.bflag[b] & (s === STYLE.house ? 199 : 7), seed: seed & 255, id: seed + b * 7919, fh: Math.round(d.bz[b * 4 + 2] / 100 * 25), front: zz(d.bz[b * 4]), base: zz(d.bz[b * 4 + 1]), rgb: [...d.brgb.subarray(b * 6, b * 6 + 3)], roof: own ? [...d.brgb.subarray(b * 6 + 3, b * 6 + 6)] : s === STYLE.house ? shingles(seed) : [g, g - 2, g - 6] });
+    B.push({ style: s, plain: s === STYLE.slab && !!(d.bflag[b] & 64), flags: d.bflag[b] & (s === STYLE.house ? 199 : 7), seed: seed & 255, id: seed + b * 7919, fh: Math.round(d.bz[b * 4 + 2] / 100 * 25), front: zz(d.bz[b * 4]), base: zz(d.bz[b * 4 + 1]), rgb: [...d.brgb.subarray(b * 6, b * 6 + 3)], roof: own ? [...d.brgb.subarray(b * 6 + 3, b * 6 + 6)] : s === STYLE.house ? shingles(seed) : [g, g - 2, g - 6] });
   }
-  homes?.dress(B, d); for (const f of shops) if (B[f.b]) B[f.b].real = true;       // it has real shop fronts, see wallRun()
+  homes?.dress(B, d); for (const f of shops) if (B[f.b]) { B[f.b].doors = true; if (FRONT.isShop(f.type)) B[f.b].real = true; }       // it has real shop fronts, see wallRun()
   const faces = []; let unit = 0;                      // walls and flat roofs by building part, see apart()
   // the sidewalk before each shop, at its lowest and highest
   for (const f of shops) { const g = [.02, .25, .5, .75, .98].map((k) => T.level(ox + f.a[0] + f.t[0] * f.W * k + f.o[0] * .6, oy + f.a[1] + f.t[1] * f.W * k + f.o[1] * .6) + KERB); f.low = Math.min(...g); f.high = Math.max(...g); }
@@ -338,17 +374,19 @@ function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad) {
     for (const f of shops) {
       const u = along(f, st, ax, ay, nx, ny, L); if (Number.isNaN(u)) continue;
       f.z = f.high + .02; f.top = Math.min(Math.max(st.front + Math.max(4.2, st.fh / 25), f.z + 3.5), f.z + 5.6, Math.min(roof(u), roof(u + f.W)) - .35); f.H = f.top - f.z; if (f.H < LOW || f.top <= z0) continue;
-      f.done = true; f.unit = unit; f.u = Math.max(0, u); f.W = Math.min(f.W, L - f.u); f.a = [ax - ny * f.u, ay + nx * f.u]; out.push(f);
+      f.done = true; f.unit = unit; f.rgb = st.rgb; f.u = Math.max(0, u); f.W = Math.min(f.W, L - f.u); f.a = [ax - ny * f.u, ay + nx * f.u]; out.push(f);
     }
     return out.sort((a, b) => a.u - b.u);
   };
+  const street = (x, y, nx, ny) => { for (let r = 1; r < 17; r++) if (inRoad(x + ox + nx * r, y + oy + ny * r)) return true; return false; };       // a road within 16 m of the wall
+  const backs = (x, y, nx, ny) => { const u = x + nx * 16, v = y + ny * 16; if (u < 0 || v < 0 || u > 400 || v > 400 || street(x, y, nx, ny)) return 0; for (let r = 1; r < 9; r++) if (inLane(x + ox + nx * r, y + oy + ny * r)) return 2; return 1; };      // no street before the wall: 1, a lane: 2. Beyond the edge of the tile nobody knows
   const wallRun = (r, z0, z1, own, solid) => {        // r: ring, counter-clockwise outside. A corner: x, y, height of the wall there and, under a pitched roof, how far along its wall it lies, how long that is and the bends in its edge
     for (let i = 0; i < r.length; i++) {
       const [ax, ay, at = z1, along = 0, whole = 0, bends = []] = r[i], [bx, by, bt = z1] = r[(i + 1) % r.length], L = Math.hypot(bx - ax, by - ay); if (L < .05) continue;
       const nx = (by - ay) / L, ny = -(bx - ax) / L, s0 = nx * ay - ny * ax, line = [[0, at], ...bends, [L, bt]];
       const h = (u) => { let j = 1; while (j < line.length - 1 && u > line[j][0]) j++; const [a, za] = line[j - 1], [b, zb] = line[j]; return za + (zb - za) * (u - a) / (b - a || 1); };
-      // a wall with real fronts has no plain shop windows between them, the other sides of the building keep theirs
-      const cut = solid ? openings(own, ax, ay, nx, ny, L, z0, h) : null, st = own.real && cut && (cut.length || L < 3) ? { ...own, flags: own.flags | REAL } : own, por = st.box ? BOX : porches(st, r, i, L, z1 - Math.max(z0, st.front));
+      // plain shop windows: not between real fronts and not on a side that looks at no street, such as a lane or a yard. The other sides of the building keep them
+      const cut = solid ? openings(own, ax, ay, nx, ny, L, z0, h) : null, back = solid && backs((ax + bx) / 2, (ay + by) / 2, nx, ny), st = back || own.real && cut && (cut.length || L < 3) ? { ...own, flags: own.flags | REAL | (back > 1 ? LANE : 0) } : own, por = st.box ? BOX : porches(st, r, i, L, z1 - Math.max(z0, st.front));
       const high = st.style === STYLE.house && (at !== bt || bends.length) ? Math.min(at, bt) + .35 : z1, piece = (u, w, lo) => { // the wall from u to w along it, from lo up to its edge
         const bend = bends.find((q) => u < q[0] - .01 && w > q[0] + .01); if (bend) { piece(u, bend[0], lo); piece(bend[0], w, lo); return; }
         const hu = h(u), hw = h(w), p = [[u, lo], [w, lo], [w, hw], [u, hu]].map(([s, z]) => [ax + (bx - ax) * s / L, ay + (by - ay) * s / L, z, s]), k = P.n / 3; for (const [x, y, z, s] of p) V(x, y, z, nx, ny, 0, along + s, z - st.front, whole || L, high - st.front, st, st.rgb, por);
@@ -362,26 +400,27 @@ function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad) {
       if (por) runs(por, st, L, z0, z1, (t, z, w) => cut?.some((f) => z < f.top + .1 && t + w / 2 > f.u && t - w / 2 < f.u + f.W) || balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, ...rail(st)));
     }
   };
-  const street = (x, y, nx, ny) => { for (let r = 1; r < 17; r++) if (inRoad(x + ox + nx * r, y + oy + ny * r)) return true; return false; };       // a road within 16 m of the wall
   const roof = (top, rings, tri = []) => { roofs.push(top, rings.length); for (const r of rings) { roofs.push(r.length); for (const v of r) roofs.push(v[0] + ox, v[1] + oy); } roofs.push(tri.length / 9); for (const v of tri) roofs.push(v); };
   let q = 0, o = 0; const gab = new Map(); for (let i = 0; i < d.gable.length; i += 3) gab.set(d.gable[i], [d.gable[i + 1], d.gable[i + 2]]);
   for (let p = 0; p < d.pb.length; p++) {
     unit = p; let st = B[d.pb[p]]; const z0 = zz(d.pz[p * 2]), rings = []; let z1 = zz(d.pz[p * 2 + 1]);
     for (let r = 0; r < d.pr[p]; r++) { const R = []; for (let i = 0; i < d.rn[q]; i++, o += 2) R.push([d.xy[o] / 50, d.xy[o + 1] / 50]); q++; rings.push(R); }
-    if (st.real && z0 < st.front + 1.5) z1 = roomy(st, rings[0], z1);
+    if (st.doors && z0 < st.front + 1.5) z1 = roomy(st, rings[0], z1);
     far(st, rings[0], z0, z1 + (gab.get(p)?.[1] || 0) * .6);
     const solid = z0 < st.front + 1.5, g = gab.get(p), side = (k) => Math.max(...rings[0].map((v) => v[k])) - Math.min(...rings[0].map((v) => v[k]));
     if (st.style === STYLE.slab && z0 > st.front + 12 && z1 - z0 < 11 && side(0) < 14 && side(1) < 14) st = { ...st, box: true };
     if (g && rings.length === 1) {
       const roof_ = pitched(rings[0], g[0], g[1], z1, side(0) > 6 && side(1) > 6 ? EAVES : 0), slopes = [], paint = { ...st, style: STYLE.house, flags: 8 }, quad = (c, n) => { const k = P.n / 3; for (const [x, y, z] of c) V(x, y, z, ...n, 0, 0, 0, 0, paint, TRIM, 0); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       // a shop needs its whole wall, so under real fronts the wall is not split at the ridge: its corner keeps the bends, [how far along, how high]
-      const uncut = []; if (st.real) for (const v of roof_.ring) if (v[3]) uncut.at(-1)[5].push([v[3], v[2]]); else uncut.push([...v, []]);
-      wallRun(st.real ? uncut : roof_.ring, z0, z1 + g[1], st, solid);
+      const uncut = []; if (st.doors) for (const v of roof_.ring) if (v[3]) uncut.at(-1)[5].push([v[3], v[2]]); else uncut.push([...v, []]);
+      wallRun(st.doors ? uncut : roof_.ring, z0, z1 + g[1], st, solid);
       for (const { at, tri, n } of roof_.faces) {
         const b = P.n / 3; for (const v of at) V(v[0], v[1], v[2] + .12, ...n, v[0], v[1], 0, 0, st, st.roof, 255);
         for (let i = 0; i < tri.length; i += 3) { const [A_, B_, C_] = [at[tri[i]], at[tri[i + 1]], at[tri[i + 2]]], cr = (B_[0] - A_[0]) * (C_[1] - A_[1]) - (B_[1] - A_[1]) * (C_[0] - A_[0]); I.push(b + tri[i], b + tri[cr > 0 ? i + 1 : i + 2], b + tri[cr > 0 ? i + 2 : i + 1]); for (const v of [A_, B_, C_]) slopes.push(v[0] + ox, v[1] + oy, v[2] + .12); }
       }
-      for (const [a, b, c, e] of roof_.edge) {           // the eaves: a pale board, and the underside back to the wall
+      // The eaves: a pale board, and the underside back to the wall. A roof without them gets the board on top of its walls: from the street even a gap of 12 cm shows the sky
+      if (!roof_.edge.length) roof_.ring.forEach((a, i) => { const b = roof_.ring[(i + 1) % roof_.ring.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > .05) quad([a, b, [b[0], b[1], b[2] + .12], [a[0], a[1], a[2] + .12]], [(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0]); });
+      for (const [a, b, c, e] of roof_.edge) {
         const l = Math.hypot(b[0] - a[0], b[1] - a[1]), at = ([x, y, z], dz) => [x, y, z + dz]; quad([at(a, -.1), at(b, -.1), at(b, .12), at(a, .12)], [(b[1] - a[1]) / l, (a[0] - b[0]) / l, 0]); quad([at(e, -.1), at(c, -.1), at(b, -.1), at(a, -.1)], [0, 0, -1]);
       }
       roof(z1 + g[1], [roof_.ring], slopes); continue;
@@ -418,23 +457,25 @@ function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad) {
     mv += nv * 3; mi += ni; mr += nr * 3;
   }
   const moved = apart(faces, P.a); for (const f of shops) if (f.done) { const m = moved(f.unit); f.a = [f.a[0] - f.o[0] * m, f.a[1] - f.o[1] * m]; }
-  return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(balc), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid) } };
+  return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(balc), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
 }
 
 function buildBody(d, homes, signs, ox, oy, g, id, shells) {
-  const inRoad = (x, y) => { if (x < ox || y < oy || x >= ox + 400 || y >= oy + 400) return 0; const k = Math.min(799, (y - oy) * 2 | 0) * 800 + Math.min(799, (x - ox) * 2 | 0); return g.road[k >> 3] >> (k & 7) & 1; };
-  const segs = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
+  const on = (bits) => (x, y) => { if (x < ox || y < oy || x >= ox + 400 || y >= oy + 400) return 0; const k = Math.min(799, (y - oy) * 2 | 0) * 800 + Math.min(799, (x - ox) * 2 | 0); return bits[k >> 3] >> (k & 7) & 1; }, inRoad = on(g.road);
+  const segs = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, on(g.alley)), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
   const lift = (x, y) => T.level(x, y) + (inRoad(x, y) ? 0 : KERB);      // a sidewalk is one kerb higher than the roadway
   // Logs and rocks lie on the sand, which below the seawall has its own heights. They stop whoever does not jump: half length, top.
   const shore = (x, y, kind) => { const k = Math.min(400, Math.round(y - oy)) * 401 + Math.min(400, Math.round(x - ox)), h = g.fore?.[k]; return h && !(h & 2048) ? (h & 1023) / 100 - 1 : kind > 33 ? Math.min(T.ground(x, y), SEA - .35) : lift(x, y); };
-  const HARD = { 31: [1.6, .53], 32: [2.4, .5], 33: [3.3, .47], 35: [.4, .95], 36: [.9, 1.6] };
+  const HARD = { 31: [1.6, .6], 32: [2.4, .57], 33: [3.3, .53], 35: [.4, .95], 36: [.9, 1.6] };
   // points: trees x,y,z,height,radius,kind · objects x,y,z,angle,kind · cars x,y,z,angle,seed
   // an object's kind also says what carries it: + 64 a bridge deck, + 128 a dock (pipeline/footing.py)
   const high = new Uint8Array(d.ok.length), trees = new Float32Array(d.th.length * 6), objs = new Float32Array(d.ok.length * 5), cars = new Float32Array(d.cs.length * 5);
-  for (let i = 0; i < d.th.length; i++) { const x = d.txy[i * 2] / 50 + ox, y = d.txy[i * 2 + 1] / 50 + oy; trees.set([x, y, T.level(x, y), d.th[i] / 10, d.tr[i] / 20, d.tk[i] + (d.ts?.[i] || 0) * 256], i * 6); }
+  // On a slope a trunk goes into the ground on the uphill side and must not hang in the air on the other: it stands on the lowest ground around it
+  const root = (x, y, h) => { const e = Math.min(1.1, .25 + h * .022), z = T.level(x, y), low = Math.min(T.level(x + e, y), T.level(x - e, y), T.level(x, y + e), T.level(x, y - e)); return z - low > .06 ? Math.max(low, z - 1.6) : z; };
+  for (let i = 0; i < d.th.length; i++) { const x = d.txy[i * 2] / 50 + ox, y = d.txy[i * 2 + 1] / 50 + oy; trees.set([x, y, root(x, y, d.th[i] / 10), d.th[i] / 10, d.tr[i] / 20, d.tk[i] + (d.ts?.[i] || 0) * 256], i * 6); }
   for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
   for (let i = 0; i < d.cs.length; i++) { const x = d.cxy[i * 2] / 50 + ox, y = d.cxy[i * 2 + 1] / 50 + oy; cars.set([x, y, T.level(x, y), d.ca[i] / 65535 * Math.PI * 2, d.cs[i]], i * 5); }
-  return { light: coarse({ ...g.ground, idx: g.ground.mid }), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.length ? buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
+  return { light: coarse({ ...g.ground, idx: g.ground.mid }), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
 }
 
 // the straight stretches of dock edge: [east, north of the middle, direction, length ...], with the water on the right
@@ -448,15 +489,16 @@ function dockEdges(d, ox, oy, pier) {
 }
 
 globalThis.onmessage = async ({ data }) => {
-  if (data.init) { T = new Terrain(data.init.terrain, data.init.extent); SEA = data.init.sea; OWN = data.init.own || []; SHOPS = data.init.shops; ROOMS = data.init.rooms || []; return; }
-  if (data.fronts) { const { fronts, ox, oy } = FRONTS.get(data.fronts) || {}; if (!fronts) return; const mesh = data.what === 'shell' ? buildShells(fronts) : buildDetails(fronts.map((f) => ({ ...f, ground: (x, y) => T.level(ox + x, oy + y) + KERB }))); postMessage({ detail: data.fronts, what: data.what, mesh }, [mesh.pos.buffer, mesh.nor.buffer, mesh.loc.buffer, mesh.kind.buffer, mesh.tint.buffer, mesh.idx.buffer]); return; }
+  if (data.init) { T = new Land(data.init.terrain, data.init.extent); SEA = data.init.sea; OWN = data.init.own || []; SHOPS = data.init.shops; ROOMS = data.init.rooms || []; TUCK = !!data.init.tuck; return fetchFront().catch(() => {}); }
+  if (data.fronts) { const { fronts, ox, oy } = FRONTS.get(data.fronts) || {}; if (!fronts) return; const mesh = data.what === 'shell' ? FRONT.buildShells(fronts) : FRONT.buildDetails(fronts.map((f) => ({ ...f, ground: (x, y) => T.level(ox + x, oy + y) + KERB }))); postMessage({ detail: data.fronts, what: data.what, mesh }, [mesh.pos.buffer, mesh.nor.buffer, mesh.loc.buffer, mesh.kind.buffer, mesh.tint.buffer, mesh.idx.buffer]); return; }
   // `near` asks for what only counts close by: exact ground, paint, kerbs. `body` asks for all the rest.
   const { id, url, near = true, body = true, shells = true, full = true, walls = false } = data;
   try {
-    const some = body || walls, [d, homes, signs] = await Promise.all([load(url), some && homesOf(url), some && SHOPS?.meta.tiles.includes(id) && load(new URL(`../shops/${id}.${EXT}`, url).href)]), { x: ox, y: oy } = d.meta;
-    const g = buildGround(d, ox, oy, near), out = { id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = once(g.ground), under: g.under, paint: g.paint, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, fore: g.fore });
+    await fetchFront(); const some = body || walls, [d, homes, signs] = await Promise.all([load(url), some && homesOf(url), some && SHOPS?.meta.tiles.includes(id) && load(new URL(`../shops/${id}.${EXT}`, url).href)]), { x: ox, y: oy } = d.meta;
+    T.crags = new Crags(); T.crags.add(ox, oy, d.crag); const g = buildGround(d, ox, oy, near), out = { crag: d.crag?.length ? d.crag.slice() : null, id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = once(g.ground), under: g.under, paint: g.paint, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, fore: g.fore });
     if (body) Object.assign(out, buildBody(d, homes, signs, ox, oy, g, id, shells)); if (!full) delete out.build;
     if (walls) out.build = buildBody(d, homes, signs, ox, oy, g, id, false).build;      // back within sight: only the buildings, all else is still there
+    if (TUCK) { if (out.build) { out.dabs = dabs(out.build); out.build = tuck(out.build); } if (out.ground) out.ground = tuck(out.ground); if (out.light) out.light = tuck(out.light, FAR); }
     const move = new Set(); const walk = (o) => { for (const v of Object.values(o)) if (ArrayBuffer.isView(v)) move.add(v.buffer); else if (v && typeof v === 'object' && !Array.isArray(v)) walk(v); }; walk(out);
     postMessage(out, [...move]);
   } catch (e) { postMessage({ id, error: String(e && e.stack || e) }); }

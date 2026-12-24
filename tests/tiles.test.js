@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -9,16 +10,16 @@ registerHooks({
   load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
 });
 globalThis.asked = asked; globalThis.location = { href: 'http://localhost/' };
-const { City } = await import('../src/world/city.js'), { blockOf } = await import('../src/city/box.js');
+const { City } = await import('../src/world/city.js'), { tuck } = await import('../src/city/tuck.js'), { blockOf, tipsOf } = await import('../src/city/box.js');
 
 const card = { createBuffer: () => ({}), getParameter() {}, bindVertexArray() {}, bindBuffer() {}, bufferData() {}, bufferSubData() {} }, trees = { tileMesh: (l) => ({ geometry: { dispose() {} }, n: l.length / 6 }) };      // a graphics card that takes everything
-const mesh = (o = {}) => ({ pos: new Float32Array(9), nor: new Int8Array(12), mat: new Uint8Array(12), fac: new Float32Array(12), sty: new Uint8Array(12), col: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]), ...o });
+const mesh = (o = {}) => ({ pos: new Float32Array(9), nor: new Int8Array(12), mat: new Uint8Array(12), fac: new Uint16Array(12), sty: new Uint8Array(12), col: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]), ...o });
 const none = () => new Float32Array(0);
 function answer({ id, near, body, full, walls }) {
   const [i, j] = id.split('_').map(Number), idx = new Uint32Array(6), d = { id, x: i * 400, y: j * 400, bytes: 1 };
-  if (near) Object.assign(d, { ground: mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) }), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
-  if (body) Object.assign(d, { light: mesh(), blocks: { at: new Float32Array(4), dim: new Float32Array(4), sty: new Uint8Array(4), tint: new Uint8Array(4), lid: new Uint8Array(4) }, balc: none(), trees: none(), objs: none(), cars: none(), signs: [], walls: none(), roofs: none(), rails: none(), pier: null });
-  if (full || walls) d.build = mesh();
+  if (near) Object.assign(d, { ground: tuck(mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) })), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
+  if (body) Object.assign(d, { light: tuck(mesh()), blocks: { at: new Float32Array(4), dim: new Float32Array(4), sty: new Uint8Array(4), tint: new Uint8Array(4), lid: new Uint8Array(4) }, balc: none(), trees: none(), objs: none(), cars: none(), signs: [], walls: none(), roofs: none(), rails: none(), pier: null });
+  if (full || walls) d.build = tuck(mesh());
   return d;
 }
 function world() {
@@ -71,6 +72,12 @@ test('far buildings are boxes, and real ones come before you are near', () => {
 test('a box stands where its building stands, turned and as large as its floor', () => {
   const c = Math.cos(.4), s = Math.sin(.4), at = ([x, y]) => [50 + x * c - y * s, 70 + x * s + y * c], b = blockOf([[-10, -4], [10, -4], [10, 4], [-10, 4]].map(at), 3, 33, 4); assert.deepEqual([...b.at, ...b.dim].map((v) => +v.toFixed(3)), [50, 3, -70, .4, 20, 30, 8, 1]);
   const l = blockOf([[0, 0], [20, 0], [20, 5], [5, 5], [5, 20], [0, 20]], 0, 9, 0); assert.ok(Math.abs(l.dim[0] * l.dim[2] - 175) < 1e-6);
+});
+
+test('the red lamps of a tall building stand on its roof, at two corners far from each other', () => {
+  const L = [[0, 0], [20, 0], [20, 5], [5, 5], [5, 20], [0, 20]], round = Array.from({ length: 24 }, (_, i) => [50 + 12 * Math.cos(i * Math.PI / 12), 12 * Math.sin(i * Math.PI / 12)]);
+  const on = (r, x, y) => r.reduce((c, [ax, ay], i) => { const [bx, by] = r[(i + 1) % r.length]; return (ay > y) !== (by > y) && x < ax + (y - ay) / (by - ay) * (bx - ax) ? !c : c; }, false);
+  for (const [r, far] of [[L, 26], [round, 22]]) { const [a, b, c, d] = tipsOf(r); assert.ok(on(r, a, b) && on(r, c, d)); assert.ok(Math.hypot(a - c, b - d) > far); }
 });
 
 test('walls and roofs of a tile are sorted in when somebody comes near, once, and also from the tile next door', () => {

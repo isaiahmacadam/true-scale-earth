@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The seaplane docks as they are in the game: down from the seawall to the plane and back, and a jump onto every part.
 import test from 'node:test';
 import assert from 'node:assert/strict';

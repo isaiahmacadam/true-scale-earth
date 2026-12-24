@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Race courses: races.json and races.geojson in the city's folder become one small file in local metres.
 
 It needs no other step, so a corrected course is live after `python pipeline/10_races.py`."""

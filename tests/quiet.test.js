@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { KEY, Quiet } from '../src/play/quiet.js';
 const make = () => { const seen = [], q = new Quiet((on) => seen.push(on)); return [q, seen]; }, still = { go: 0, turn: 0, stick: null };
 

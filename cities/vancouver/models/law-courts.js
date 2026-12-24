@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Law Courts (Arthur Erickson, 1979): a great hall below one sloping sheet of glass on a white steel lattice, courtrooms
 // stacked in stepped concrete galleries behind it, planted terraces at both ends, and the decks that carry the garden of Robson
 // Square over Smithe Street.

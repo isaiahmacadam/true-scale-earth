@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // One Wall Centre at 1088 Burrard Street (2001): a slim tower of smooth blue-grey glass with the plan of a pointed oval.
 // Measured in the 2016 federal laser scan: outline (OpenStreetMap agrees), top of the glass (171.4 m above sea level), the crown,
 // set back 2.5 m and sloping from 182 m in the west to 177.5 m in the east. Published: 149.8 m, 48 floors (reference/striking-buildings).
@@ -5,7 +6,8 @@
 // louvred belts eleven floors apart, small opening windows, sharp edges at both tips, the open screen on the crown. Estimated: the
 // height of the belts, the width of a pane, the mast, the lobby.
 // 3D made with: Claude Opus 5.6
-import { Front, frame, len, pick, rnd } from '../../../src/world/front.js';
+import { Front, frame, inset, len, pick, rnd, walls } from '../../../src/world/front.js';
+import { canopy, openLobby } from '../../../src/world/lobby.js';
 
 const line = { c: '#2b3135', r: .4, m: .5 }, edge = { c: '#23282b', r: .35, m: .5 }, louvre = { c: '#68625b', r: .7, m: .2 }, slit = { c: '#3a3835', r: .9 }, pale = { c: '#aeb4b8', r: .35, m: .5 }, screen = { c: '#4b545a', r: .3, m: .5 }, roof = { c: '#8f8f8b', r: .95 }, soffit = { c: '#8b8a86', r: .8, glow: .06 }, mast = { c: '#d8dadb', r: .5 };
 const panes = [{ c: '#656a69', r: .05, m: .74, glow: .85 }, { c: '#606b74', r: .04, m: .78 }, { c: '#646f78', r: .05, m: .77 }, { c: '#5d6871', r: .04, m: .79 }, { c: '#67727a', r: .05, m: .77 }, { c: '#626c73', r: .05, m: .77 }], lobby = [{ c: '#6a5f4e', r: .1, m: .2, glow: .8 }, { c: '#39444a', r: .06, m: .5 }, { c: '#414d53', r: .06, m: .5 }];
@@ -29,7 +31,7 @@ export function build(s) {
   sides.forEach((pts, side) => {
     const n = pts.length - 1; for (let i = 0; i < n; i++) {
       const f = frame(pts[i], pts[i + 1]), L = f.l, ground = Math.min(s.terrain.ground(...pts[i]), s.terrain.ground(...pts[i + 1]));
-      F.rect(f, 0, low, L, ground + .3, 0, edge).rect(f, 0, ground + .3, L, FOOT, 0, pick(lobby, .6, side, i)); F.bar(f, -.05, ground, .05, FOOT, 0, .04, line); F.bar(f, 0, FOOT - .5, L, FOOT, 0, .06, line);
+      F.bar(f, 0, FOOT - .5, L, FOOT, 0, .06, line);
       const opens = i % 9 === 4 || i % 9 === 5;                      // two panes side by side have a window that tilts open
       for (let k = 0; k < FLOORS; k++) {
         const z = FOOT + k * H, belt = BELTS.includes(k), z1 = belt ? z + H - 1.25 : z + H; F.rect(f, 0, z, L, z1, 0, pick(panes, .16, side, i, k));
@@ -42,6 +44,9 @@ export function build(s) {
     // the sharp edge at each tip runs a little past the glass
     const f = frame(pts[0], pts[1]); F.block(f, -.32, FOOT, .04, TOP + .5, -.1, .06, edge);
   });
+  // the lobby: clear glass from the plaza up to the first floor. The ground rises to the west, where only its top shows.
+  const FL = 33.35, foot = inset([...smooth(NORTH, 9).slice(0, -1), ...smooth(SOUTH, 9).slice(0, -1)], .12), g = walls(foot), way = g.map((f, i) => i).filter((i) => g[i].l > 3.6 && Math.abs(s.height(g[i](g[i].l / 2, 0, 1).slice(0, 2)) - FL) < .35), doors = g.map((f, i) => way.includes(i) && way.indexOf(i) % 2 === 1 ? [f.l / 2 - 1.13] : []);
+  openLobby(F, s, foot, FL, FOOT, { core: inset(foot, 7), doors, bay: 1.7, bar: line, rail: 2.6, id: 2, seats: way.filter((i) => !doors[i].length).map((i) => [...g[i](g[i].l / 2, 0, -2.2).slice(0, 2), g[i].a]) }); way.forEach((i) => { if (doors[i].length) canopy(F, s, g[i], -.2, g[i].l + .2, FL + 2.75, 2.2, pale, { thick: .24, hung: false }); });
   F.cornice(ring, [[0, TOP], [.05, TOP], [.05, TOP + .35], [-.25, TOP + .35], [-.25, TOP - .02]], edge); F.flat(ring.map((p) => [...p, TOP - .02]), roof);
 
   // the crown: set back, higher towards Burrard Street, an open screen on that end and pale metal on the rest

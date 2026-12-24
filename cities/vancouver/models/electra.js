@@ -1,18 +1,21 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Electra (1957, once the head office of the electricity company), with its low wings, and the old substation beside it on
 // Burrard Street (1954). Twenty-one floors on a lozenge plan, so that every desk was near a window.
 // Measured in the 2016 federal laser scan: outlines (OpenStreetMap agrees), roof 112 m, edge slab 113.8 m, the block on the roof
 // 123.9 m, wings 50.3 and 40.8 m, substation 49.7 m above sea level. From the Canadian Register of Historic Places (8779, 8777):
 // slender steel piers, strips of triangular panes on both ends, a cornice with lozenge openings, glass tiles in patterns of grey,
 // green and blue, the open plaza under the tower; the substation's glass front in a grid with panels of blue, grey, mauve, black
-// and green. From a photo of 2025: bays, panes, colours. Estimated: the lobby, the patterns, the backs, the wings' windows.
+// and green. From a photo of 2025: bays, panes, colours. Estimated: the lobby, the shops in the wings, the patterns, the backs, the wings' windows.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Front, ccw, inset, pick, rnd, walls } from '../../../src/world/front.js';
+import { row } from '../../../src/world/groundfloor.js';
+import { openLobby } from '../../../src/world/lobby.js';
 
 const pier = { c: '#4a4541', r: .5, m: .4 }, panel = { c: '#8b8680', r: .55, m: .25 }, span = { c: '#8b837c', r: .5, m: .2 }, upright = { c: '#d9d8d2', r: .5 }, slab = { c: '#3e3b38', r: .7 }, roof = { c: '#8d8a84', r: 1 }, line = { c: '#33363a', r: .4, m: .5 }, concrete = { c: '#a8a49b', r: .9, finish: FINISH.concrete }, soffit = { c: '#a5a49c', r: .8, glow: .07 }, paving = { c: '#4a4a4b', r: .5 }, black = { c: '#17181a', r: .8 };
 const jade = [{ c: '#97b5a4', r: .12, m: .18, glow: .6 }, { c: '#8fbcae', r: .1, m: .25 }, { c: '#86b3a8', r: .1, m: .28 }, { c: '#97c2b2', r: .12, m: .22 }, { c: '#7fabaa', r: .1, m: .3 }], sash = [{ c: '#93a097', r: .09, m: .3, glow: .75 }, { c: '#8ea6a6', r: .08, m: .4 }, { c: '#7d9698', r: .08, m: .42 }, { c: '#566a6e', r: .07, m: .5 }], strip = [{ c: '#5a635f', r: .1, m: .4, glow: .35 }, { c: '#454f50', r: .1, m: .45, glow: .1 }, { c: '#66716d', r: .1, m: .4, glow: .1 }];
-const lobby = [{ c: '#6d6a5c', r: .1, m: .2, glow: .8 }, { c: '#3a4748', r: .06, m: .45 }, { c: '#465354', r: .06, m: .45 }], tileA = [{ c: '#2f4a4e', r: .25, m: .2 }, { c: '#24393f', r: .25, m: .2 }, { c: '#3f6063', r: .25, m: .2 }], tileB = [{ c: '#7d9490', r: .3 }, { c: '#5b7a78', r: .3 }, { c: '#93a39d', r: .3 }, { c: '#46656a', r: .3 }];
+const SHOPS = ['', 'RADIO', 'LAMPS', '', 'CAMERA', 'SOUP', 'WATCH'], tileA = [{ c: '#2f4a4e', r: .25, m: .2 }, { c: '#24393f', r: .25, m: .2 }, { c: '#3f6063', r: .25, m: .2 }], tileB = [{ c: '#7d9490', r: .3 }, { c: '#5b7a78', r: .3 }, { c: '#93a39d', r: .3 }, { c: '#46656a', r: .3 }];
 
 const T = [[-332.8, -367.9], [-312.3, -393.4], [-288, -412], [-283.9, -405.2], [-277, -400.7], [-295.9, -375], [-321.3, -355.9], [-326, -362.3]], ENDS = [2, 3, 6, 7];
 const HOUSE = [[-318.2, -368.6], [-321, -370.9], [-308.6, -387.7], [-291.7, -400.4], [-289, -397], [-301.4, -381.1]];
@@ -64,7 +67,7 @@ function crown(F) {
 
 // Below the first floor the tower stands on its piers over an open plaza, around a glass lobby
 function foot(s, F) {
-  F.flat(T.map((p) => [...p, BASE]), soffit, false); const L = inset(T, 3.4), G = 36.25; for (const f of walls(L)) F.glazing(f, 0, f.l, G, BASE, { bay: 1.9, floor: 3.1, list: lobby, lit: .55, id: 3, line });
+  F.flat(T.map((p) => [...p, BASE]), soffit, false); const L = inset(T, 3.4), G = 36.25; const g = walls(L), long = g.map((f, i) => i).filter((i) => g[i].l > 14); openLobby(F, s, L, G, BASE, { core: inset(T, 7.6), doors: g.map((f, i) => long.includes(i) ? [f.l / 2 - 2.4, f.l / 2 + .1] : []), bay: 1.9, bar: line, rail: 3, id: 1, seats: long.map((i) => [...g[i](g[i].l / 2 + 5.4, 0, -2).slice(0, 2), g[i].a]) });
   walls(T).forEach((f, i) => { if (ENDS.includes(i)) return; const n = Math.round(f.l / 2.75), b = f.l / n; for (let j = 0; j <= n; j += 2) F.block(f, j * b - .2, 34.5, j * b + .2, BASE, -.45, .36, pier, { top: false }); });
   s.ground([[-333.5, -368.6], [-312.6, -394.6], [-303, -402], [-291.8, -409.4], [-288, -404], [-277.4, -400.6], [-295.9, -375], [-313.3, -362], [-320.8, -355.4], [-327, -361.6]].map((p) => [...p, G]), paving);
   for (const [x, y] of [[-326, -370], [-316, -383], [-305, -394]]) s.lamp(x, y, G, 5, { reach: 10, power: .5, glow: false });
@@ -75,12 +78,12 @@ function box(s, F, poly, top, wall, skip = () => false) { const p = ccw(poly); w
 // Two low wings: rows of windows between slender piers over bands of small glass tiles in lozenges
 function wings(s, F) {
   const face = (f, top, floors, id) => {
-    const g = Math.min(s.terrain.ground(...f(.5, 0, .3).slice(0, 2)), s.terrain.ground(...f(f.l - .5, 0, .3).slice(0, 2))), hi = Math.max(s.terrain.ground(...f(.5, 0, .3).slice(0, 2)), s.terrain.ground(...f(f.l - .5, 0, .3).slice(0, 2))) + .1, n = Math.max(1, Math.round(f.l / 2.4)), b = f.l / n, m = Math.min(floors, Math.max(1, Math.round((top - hi) / 3.9))), h = (top - hi) / m;
-    F.rect(f, 0, g - 1, f.l, hi, 0, black); for (let k = 0; k < m; k++) for (let j = 0; j < n; j++) {
-      const u = j * b, z = hi + k * h, y = z + (k ? 1.15 : .25); if (k) { F.rect(f, u, z, u + b, y, 0, tileB[0]); for (let q = 0; q < 3; q++) { const c = u + (q + .5) * b / 3, w = b / 6.6; F.quad(f(c - w, z + .58, .05), f(c, z + .08, .05), f(c + w, z + .58, .05), f(c, z + 1.08, .05), tileB[1 + (q + j + k) % 3]); } } else F.rect(f, u, z, u + b, y, 0, black);
-      F.rect(f, u, y, u + b, z + h, -.02, pick(k ? sash : lobby, k ? .3 : .5, id, j, k)); F.rect(f, u, z + h - .06, u + b, z + h, .01, line).rect(f, u, y, u + b, y + .06, .01, line);
+    const hi = Math.max(s.terrain.ground(...f(.5, 0, .3).slice(0, 2)), s.terrain.ground(...f(f.l - .5, 0, .3).slice(0, 2))) + .1, n = Math.max(1, Math.round(f.l / 2.4)), b = f.l / n, m = Math.min(floors, Math.max(1, Math.round((top - hi) / 3.9))), h = (top - hi) / m;
+    row(F, s, f, hi + h, Array.from({ length: Math.max(1, Math.round(f.l / 6.5)) }, (_, i) => SHOPS[(id * 3 + i) % SHOPS.length]), { wall: tileB[0], bar: line, sign: black, ends: 2.9, high: 3, deep: 2.5, id: id * 7 }); for (let k = 1; k < m; k++) for (let j = 0; j < n; j++) {
+      const u = j * b, z = hi + k * h, y = z + 1.15; F.rect(f, u, z, u + b, y, 0, tileB[0]); for (let q = 0; q < 3; q++) { const c = u + (q + .5) * b / 3, w = b / 6.6; F.quad(f(c - w, z + .58, .05), f(c, z + .08, .05), f(c + w, z + .58, .05), f(c, z + 1.08, .05), tileB[1 + (q + j + k) % 3]); }
+      F.rect(f, u, y, u + b, z + h, -.02, pick(sash, .3, id, j, k)); F.rect(f, u, z + h - .06, u + b, z + h, .01, line).rect(f, u, y, u + b, y + .06, .01, line);
     }
-    for (let j = 0; j <= n; j++) F.bar(f, j * b - .08, hi, j * b + .08, top, 0, .2, pier);
+    for (let j = 0; j <= n; j++) F.bar(f, j * b - .08, hi + h, j * b + .08, top, 0, .2, pier);
   };
   const inner = (f) => { const m = f(f.l / 2, 0, 1); return Math.hypot(m[0] + 304, m[1] + 384) < 12 || f.l < 5; };
   for (const [poly, top, n, id] of [[NORTH, 50.3, 3, 1], [SOUTH, 40.8, 2, 2]]) { box(s, F, poly, top, concrete, (f) => f.l > 5); walls(poly).forEach((f, i) => { if (f.l > 5) inner(f) ? F.rect(f, 0, 35, f.l, top, 0, concrete) : face(f, top, n, id * 10 + i); }); }

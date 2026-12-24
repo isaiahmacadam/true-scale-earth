@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Finds missing walls in the hand-made models: places where somebody on foot or in the seaplane looks into the inside of a
 // building, because the piece that should close the building there is missing. Of a closed building one ever only sees one
 // side of each surface. Where both sides show, there is an opening. Thin sheets that are meant to be seen
 // from both sides count too, so each model has its own allowance in cities/<city>/open-backs.json, with the reason.
 // usage: node tools/check-walls.mjs [city] [model...]        SHOW=20 lists more places
 import * as THREE from 'three'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js';
 
 const LEAST = .35, SPREAD = 3, CELL = 2, key = (i, j) => (i + 4096) * 8192 + j + 4096;        // m2 of the smallest piece, m between looks at a large one, m of the search grid
 const EYES = [...[10, 26, 60].flatMap((far) => Array.from({ length: 8 }, (_, k) => [k * Math.PI / 4 + far, far, 1.7])), ...Array.from({ length: 4 }, (_, k) => [k * Math.PI / 2 + .6, 60, 45])];      // direction, how far away, height above the ground
@@ -28,7 +29,7 @@ class Mesh {
 }
 
 export async function checkWalls(city = 'vancouver', only = []) {
-  const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data))), T = new Terrain(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man.extent), out = [];
+  const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data))), T = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), out = [];
   const names = [...new Set([...man.models || [], ...existsSync(new URL(`cities/${city}/landmarks.json`, root)) ? JSON.parse(readFileSync(new URL(`cities/${city}/landmarks.json`, root)))._models?.files || [] : []])];      // also models that the packed city data doesn't know yet
   const list = await Promise.all(names.map(async (name) => ({ name, m: await import(new URL(`cities/${city}/models/${name}.js`, root).href) })));
   const tris = (l) => { const s = new Site(T), own = []; l.m.build(s); for (const [a, b, c, under] of s.tiles) land.add(a, b, c, under !== null); for (const [kit, glass] of [[s.kit, false], [s.glass, true], [s.thin, true]]) if (kit.parts.length) { const g = kit.build(), a = g.attributes.position.array, ix = g.index?.array, n = ix ? ix.length : a.length / 3; for (let k = 0; k < n; k += 3) { const p = []; for (let q = 0; q < 3; q++) { const w = (ix ? ix[k + q] : k + q) * 3; p.push(a[w], -a[w + 2], a[w + 1]); } own.push([p, glass]); } }

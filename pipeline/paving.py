@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Real paving and what stands at the edge of it: quays with their railings, brick sidewalks, stone streets.
 
 The map says where a path or a road is, not what it is made of. cities/<city>/paving.json adds that for the places somebody
@@ -17,6 +18,8 @@ PROP = dict(rail_black=16, rail_white=17, rail_grey=18, rail_cable=19, blocks=20
 PANEL = {16: 2., 17: 2., 18: 2., 19: 2., 20: 2., 21: 2., 27: 2.2}      # metres that one piece covers
 LONG = {**{k: .9 for k in PANEL}, 0: .75, 29: .8}      # half the length of railings, walls and benches
 
+ROUND, SLIM = 1.6, 1.3      # m: how round the inland edge of a walk is, and half the width of a leftover strip that joins it
+
 
 def ends(p):
     """The middle of a thing, and its two ends if it is long: a way that is clear of the middle of a railing may still graze its end."""
@@ -26,6 +29,11 @@ ALL = shapely.get_parts
 FILE = ROOT / "cities" / CITY / "paving.json"; SPEC = json.loads(FILE.read_text()) if FILE.exists() else {}
 def polys(g): keep = [p for p in ALL(g) if p.geom_type == "Polygon" and p.area > .003]; return shapely.multipolygons(keep) if keep else Polygon()
 lines_of = lambda g: [l for l in ALL(g) if l.geom_type == "LineString" and l.length > .05]
+
+
+def by_quays(sea, reach=26):
+    """The land behind the quays that paving.json describes."""
+    return shapely.union_all([sea.intersection(LineString([q["from"], q["to"]]).buffer(140)).buffer(reach) for q in SPEC.get("quays", [])])
 
 
 def along(ring, a, b):
@@ -77,8 +85,13 @@ class Paving:
         walk = shore.buffer(w, join_style="mitre").intersection(self.dry); bikes = shapely.union_all([r["g"].intersection(deep) for r in self.bikes]); taken = Polygon()
         self.areas.append(shore.buffer(w)); self.ways.append((shore.buffer(w + 4), shore.simplify(5)))
         if q.get("bike") and not bikes.is_empty: taken = bikes.buffer(q["bike"] / 2).intersection(self.dry); self.put("bike", taken, WALKS)
-        inner = walk.difference(taken.buffer(.05)); far = shore.buffer(w - .4, join_style="mitre")
-        strips = [walk.difference(far)] if q.get("bands") or q["surface"] == "seawalk" else []
+        # its inland edge is one even curve, whatever the corners of the quay do, and no slivers of other paving stay between it and the path beside it
+        walk = self.dry.intersection(shapely.union_all([walk.buffer(ROUND).buffer(-2 * ROUND).buffer(ROUND), shore.buffer(2)])) if w > 2 * ROUND else walk
+        thin = lambda g, r: (g := polys(g)).difference(g.buffer(-r).buffer(r + .1)); rest = thin(shore.buffer(w + 5).intersection(self.dry).difference(shapely.union_all([walk, taken, self.road, self.b])), SLIM)
+        rest = shapely.union_all([p for p in ALL(rest) if p.distance(walk) < .1 and p.area > .02] or [Polygon()]); crumbs = thin(self.path.intersection(shore.buffer(w + 5)).difference(shapely.union_all([walk, taken, rest])), .9)
+        left = self.path.intersection(shore.buffer(w + 5)).difference(shapely.union_all([walk, taken, rest, crumbs])); crumbs = shapely.union_all([crumbs, *[p for p in ALL(left) if p.area < 9 and shore.buffer(w + 4.9).contains(p)]])      # ends of a footpath that lead nowhere
+        inner = walk.difference(taken.buffer(.05)); far = walk.buffer(-.4).union(shore.buffer(1)); self.put("band", rest, ("paved", "sidewalk", "plaza", "path")); self.put("paved", crumbs, ("path",))
+        strips = [walk.difference(far).difference(shore.buffer(w * .6))] if q.get("bands") or q["surface"] == "seawalk" else []
         if q.get("bands"):
             for d in np.arange(q["bands"] / 2, smooth.length - 1, q["bands"]):
                 x, y, ux, uy = frame(smooth, d); nx, ny = -uy * land, ux * land

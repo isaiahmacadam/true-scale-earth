@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """How each building looks, and how we know.
 
 Order of trust, per building: a hand-set entry in cities/<city>/landmarks.json, then what helpers
@@ -7,6 +8,7 @@ guess can always be told apart from a record and corrected.
 """
 import csv, re
 from collections import defaultdict
+import numpy as np
 from styles import PALETTE, pick
 
 GUESS, MATERIAL, COLOUR, HAND = 0, 1, 2, 3          # wall source, stored in the building flags (bits 3-4)
@@ -55,6 +57,22 @@ def _style(material, b, guess):
     }.get(material, guess)
 
 
+_yards = None
+
+
+def in_yard(x, y):
+    """On the land of a works, a terminal or a yard. What stands there and says nothing about itself is a hall, a tank or a silo, never a block of offices."""
+    global _yards
+    if _yards is None:
+        import pyarrow.parquet as pq, shapely
+        from pyproj import Transformer
+        from common import CACHE, CFG, OX, OY
+        tr = Transformer.from_crs("EPSG:4326", CFG["crs"], always_xy=True); rows = [r for r in pq.read_table(CACHE / "ov" / "land_use.parquet", columns=["class", "geometry"]).to_pylist() if r["class"] in ("industrial", "port", "depot")]
+        _yards = shapely.STRtree([g if g.is_valid else g.buffer(0) for g in shapely.transform(shapely.from_wkb([r["geometry"] for r in rows]), lambda c: np.column_stack(tr.transform(c[:, 0], c[:, 1])) - [OX, OY]) if "Polygon" in g.geom_type])
+    from shapely import Point
+    return len(_yards.query(Point(x, y), "within")) > 0
+
+
 def notes(folder, project):
     """What helpers saw, from the .csv files in packs/<city>/steps/: (x, y, row). project turns longitude and latitude into metres in the city."""
     out = []
@@ -75,7 +93,7 @@ def noted(found, boxes, near=3):
 
 def look(b, x, y, hand, note=None):
     """-> style name, wall colour, roof colour or None, flag bits saying where they came from."""
-    style, colour = pick(b, x, y); src = GUESS
+    b = dict(b, yard=in_yard(x, y)); style, colour = pick(b, x, y); src = GUESS
     material = recorded(b["id"], "facade_material")
     if material:
         s = _style(material, b, style); src = MATERIAL

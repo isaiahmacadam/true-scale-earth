@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Rides through the finished build with the sound on and measures what you would hear: how loud, how deep or bright, left and
 // right, and whether anything clicks. Nobody has to listen for that, but it saves the rides as WAV files if you name a folder.
 // usage: npm run build && node tools/listen.mjs [folder outside the project] [one scene]          exits with an error when a limit is passed

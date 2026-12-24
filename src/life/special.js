@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The special dates of a city: when its fireworks are, from where they are seen best, and in which colours the landmarks are lit.
 // The dates themselves are in cities/<city>/special.json. Nothing here draws anything, see world/fireworks.js for that.
 import { dayOfYear } from './calendar.js';

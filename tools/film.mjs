@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Makes films of the game: takes the shots of a city (cities/<city>/shots.json) picture by picture in the film mode (src/intro/film.js).
 // usage: npm run build, then: node tools/film.mjs <folder> [--shots a,b] [--list file] [--size 1920x1080] [--fps 30] [--samples 8]
 //        [--shutter .5] [--quality high] [--workers 1]        --at 0,.5,1 takes only single pictures at those shares of each shot

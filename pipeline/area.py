@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Make a small city of its own from one neighbourhood pack, so that you can build and ride it without the rest.
 
 usage: python pipeline/area.py packs/vancouver/commercial-drive     then run the commands that it prints

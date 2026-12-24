@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Small scenes that a place is known for, listed under "scenes" in cities/<city>/people.json: somebody playing the guitar with a few
 // listeners. A scene starts when you come near, keeps to its hours and its weather, and its people step aside like all the others.
 // The people belong to life/people.js; here is only what they do. What they hold is in `things`, for world/play.js to draw.
@@ -9,18 +10,18 @@ const START = 135, END = 185, LOOSE = ['umbrella', 'phone', 'cup', 'tote', 'pack
 const HAND = { R: BONES.indexOf('handR'), L: BONES.indexOf('handL') };
 
 export class Scenes {
-  constructor(people, sites = []) { this.people = people; this.on = []; this.heard = []; this.nets = []; this.wait = 0; this.seen = 0; this.sites = sites.map((s) => ({ ...s, on: null })); }
+  constructor(people, sites = []) { this.people = people; this.events = null; this.on = []; this.heard = []; this.nets = []; this.wait = 0; this.seen = 0; this.sites = sites.map((s) => ({ ...s, on: null })); }
   // the things people hold or play with, by kind: { x, y, z, a, tilt, size }
   get things() { return [...this.nets, ...this.on.flatMap((s) => s.things)]; }
-  clear() { for (const s of this.on) { s.site.on = null; s.leave?.(); } this.on.length = this.nets.length = 0; this.wait = this.seen = 0; }
+  clear() { for (const s of this.on) { s.site.on = null; s.leave?.(); } this.on.length = this.nets.length = 0; this.wait = this.seen = 0; this.events?.clear(); }
   // is the place there at this time of the year? needs: a model of the city it belongs to, days: the first and last day of the year
   up(s, day) { return (!s.needs || this.people.man.models.includes(s.needs)) && (!s.days || (day >= s.days[0] && day <= s.days[1])); }
   // may it happen now? hours: pairs of from and to; warm: the least warmth, in degrees
   fits(s, { hour, rain, temp, day }) { return (rain < .3 || s.indoors) && s.players !== false && this.up(s, day) && temp >= (s.warm ?? -9) && (s.hours || [[10, 21]]).some(([a, b]) => hour >= a && hour < b); }
   step(dt, me, now) {
     this.heard.length = 0; const P = this.people;
-    if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.ghost && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
-    for (const s of this.on) s.step(dt, me);
+    if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now) && !this.events?.takes(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.ghost && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
+    this.events?.step(dt, me, now); for (const s of this.on) s.step(dt, me);          // life/events.js
   }
   // the volleyball nets hang all summer, whether somebody plays or not
   hang(me, { day }) { const T = this.people.terrain; this.nets = this.sites.filter((s) => s.net && hypot(s.at[0] - me.x, s.at[1] - me.y) < 300 && this.up(s, day) && this.people.tileAt(...s.at)).map((s) => ({ kind: 'net', x: s.at[0], y: s.at[1], z: T.surface(...s.at, T.ground(...s.at) + 1), a: s.a + Math.PI / 2, long: s.net })); }
@@ -142,12 +143,25 @@ class Volleyball {
 // v metres along it. Swimmers stay within OUT of where it gets deep, inside where the City's lifeguards watch, and come out before a seaplane does.
 const OUT = 24, SWIM = [136, 250], TOWELS = [[.70, .10, .07, 1], [.06, .24, .42, 1], [.88, .60, .10, 1], [.10, .38, .30, 1], [.80, .76, .62, 1], [.45, .10, .30, 1]];      // the days with lifeguards, 16 May to 7 September
 const SHADE = { sunbathe: [1.0, .05, .34], sunbatheKnee: [.95, .0, .34], book: [1.0, .05, .34], sandSit: [.72, .32, .32], sandKnees: [.52, .2, .32], dig: [.42, .02, .28] };          // the shade under each: half length, how far ahead, half width
-class Beach {
-  constructor(all, site, me, { day }) {
-    this.all = all; this.site = site; const P = all.people, r = P.rnd, T = P.terrain, sky = P.skyline; this.c = cos(site.a); this.s = sin(site.a); this.sea = sky.sea; const W = this.W = site.wide; this.time = 0; this.cast = []; this.things = []; this.walls = []; this.swimmers = []; this.kids = [];
+export class Coast {
+  constructor(all, site) {
+    this.all = all; this.site = site; const P = all.people, T = P.terrain; this.c = cos(site.a); this.s = sin(site.a); this.sea = P.skyline.sea; const W = this.W = site.wide; this.time = 0; this.cast = []; this.things = []; this.walls = []; this.swimmers = [];
     // where the water begins, every two metres along the beach, smoothed a little
     const raw = Array.from({ length: W + 5 }, (_, i) => { const v = (i - 2) * 2 - W; for (let u = -12; u < 90; u += .5) { const [x, y] = this.raw(u, v); if ((T.shore?.(x, y) ?? T.ground(x, y)) < this.sea) return u; } return 90; }); this.line = raw.slice(2, -2).map((_, i) => (raw[i] + raw[i + 1] + raw[i + 2] + raw[i + 3] + raw[i + 4]) / 5);
-    const height = (u, v) => { const [x, y] = this.map(u, v); return T.surface(x, y, T.ground(x, y) + 1); }, groups = [], far = (x, y) => hypot(x - me.x, y - me.y) > 3.5; this.height = height;
+    this.height = (u, v) => { const [x, y] = this.map(u, v); return T.surface(x, y, T.ground(x, y) + 1); };
+  }
+  raw(u, v) { return [this.site.at[0] + this.c * u - this.s * v, this.site.at[1] + this.s * u + this.c * v]; }
+  edge(v) { const l = this.line, i = clamp((v + this.W) / 2, 0, l.length - 1.001), k = Math.floor(i); return l[k] + (l[k + 1] - l[k]) * (i - k); }
+  map(u, v) { return this.raw(this.edge(v) + u, v); }
+  lay(role, x, y, a, clip) { const p = this.all.put(role, x, y, [x + cos(a), y + sin(a)], clip); p.moves = p.firm = true; p.notice = false; p.phase = this.all.people.rnd(); p.v = 0; this.cast.push(p); const long = SHADE[clip]; if (long) { const T = this.all.people.terrain, c = cos(p.a), n = sin(p.a), at = (f) => { const X = x + c * f, Y = y + n * f; return T.surface(X, Y, T.ground(X, Y) + 1); }; this.things.push({ kind: 'under', x: x + c * long[1], y: y + n * long[1], z: at(long[1]) + (clip === 'dig' ? .012 : .035), a: p.a, long: long[0], wide: long[2], tilt: atan2(at(.5) - at(-.5), 1) }); } return p; }
+  // you walk round people who lie on the sand, not over them
+  fence([ax, ay], [bx, by], z) { this.walls.push(...this.all.people.city.addWalls(new Float32Array([ax, ay, bx, by, z + .8]), this, 0)); }
+  leave() { this.all.people.city.dropWalls(this.walls, this); this.walls = []; }
+  turn(p, a, dt, fast = 5) { p.a = wrap(p.a + clamp(wrap(a - p.a), -dt * fast, dt * fast)); }
+}
+class Beach extends Coast {
+  constructor(all, site, me, { day }) {
+    super(all, site); const { height, W } = this, P = all.people, r = P.rnd, T = P.terrain, groups = [], far = (x, y) => hypot(x - me.x, y - me.y) > 3.5; this.kids = [];
     // towels, on the sand that is level enough to lie on and clear of the logs
     for (let i = 0; i < 160 && groups.length < (site.towels ?? 5); i++) {
       const v = (r() * 2 - 1) * (W - 3), u = -9 - r() * (site.deep ?? 28), n = r() < .45 ? 2 : r() < .3 ? 3 : 1, turn = (r() - .5) * .8, [x, y] = this.map(u, v), a = site.a + turn, at = (f, e) => [x + cos(a) * f - sin(a) * e, y + sin(a) * f + cos(a) * e];
@@ -171,14 +185,6 @@ class Beach {
     if (day >= SWIM[0] && day <= SWIM[1] && !me.ghost) for (let k = 0, n = 3 + Math.floor(r() * 3); k < n; k++) { const v = (r() * 2 - 1) * (W - 2), out = deep + (k + r() * .6) / n * (OUT - 8), p = this.lay('swim', ...this.map(out, v), site.a, 'tread'); Object.assign(p, { v, along: v, out, dir: r() < .5 ? 1 : -1, stroke: r() < .5 ? 'crawl' : 'breast', wait: k % 2 ? r() * 8 : 0, fast: 0 }); this.swimmers.push(p); }
     this.step(0, me);
   }
-  raw(u, v) { return [this.site.at[0] + this.c * u - this.s * v, this.site.at[1] + this.s * u + this.c * v]; }
-  edge(v) { const l = this.line, i = clamp((v + this.W) / 2, 0, l.length - 1.001), k = Math.floor(i); return l[k] + (l[k + 1] - l[k]) * (i - k); }
-  map(u, v) { return this.raw(this.edge(v) + u, v); }
-  lay(role, x, y, a, clip) { const p = this.all.put(role, x, y, [x + cos(a), y + sin(a)], clip); p.moves = p.firm = true; p.notice = false; p.phase = this.all.people.rnd(); p.v = 0; this.cast.push(p); const long = SHADE[clip]; if (long) { const T = this.all.people.terrain, c = cos(p.a), n = sin(p.a), at = (f) => { const X = x + c * f, Y = y + n * f; return T.surface(X, Y, T.ground(X, Y) + 1); }; this.things.push({ kind: 'under', x: x + c * long[1], y: y + n * long[1], z: at(long[1]) + (clip === 'dig' ? .012 : .035), a: p.a, long: long[0], wide: long[2], tilt: atan2(at(.5) - at(-.5), 1) }); } return p; }
-  // you walk round people who lie on the sand, not over them
-  fence([ax, ay], [bx, by], z) { this.walls.push(...this.all.people.city.addWalls(new Float32Array([ax, ay, bx, by, z + .8]), this, 0)); }
-  leave() { this.all.people.city.dropWalls(this.walls, this); this.walls = []; }
-  turn(p, a, dt, fast = 5) { p.a = wrap(p.a + clamp(wrap(a - p.a), -dt * fast, dt * fast)); }
   step(dt, me) {
     const { all } = this, P = all.people, r = P.rnd, T = P.terrain; this.time += dt;
     if (me.ghost && this.swimmers.length && hypot(me.x - this.site.at[0], me.y - this.site.at[1]) < 400) { for (const p of this.swimmers) p.gone = true; this.cast = this.cast.filter((p) => !p.gone); this.swimmers = []; }

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sounds that belong to Vancouver and to no other city. Only sound, nothing to see. The source of each, looked up on 2026-12-23:
 // - The Nine O'Clock Gun near Brockton Point fires every day at 21:00: https://en.wikipedia.org/wiki/9_O%27Clock_Gun (place from there too)
 // - Ten horns on the hotel roof at Canada Place play the first four notes of "O Canada" at noon, in about six seconds:

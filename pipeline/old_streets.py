@@ -1,10 +1,11 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Measures the hand-described buildings of old streets (cities/<id>/models/*.json with a list `buildings`, see docs/OLD-STREETS.md).
 
     python3 pipeline/old_streets.py cities/vancouver/models/maple-tree-square.json [--say]
 
 Write the map id `i` and the look `l` of each building by hand. This fills in what can be measured: outline `o`, heights `z`, the kind of
 every wall `e`, lower parts `low` and roof storeys `up`. It needs the outlines and scans that steps 01 to 04 leave in the cache.
-What the hand knows better goes into `fix`: any of o, h (height above the street), z, e ({wall: kind}), low, up. It wins over the measurement.
+On a slope `on` names the street from which the floors are counted. What the hand knows better goes into `fix`: any of o, h (height above the street), z, e ({wall: kind}), low, up. It wins over the measurement.
 """
 import json, math, sys
 from pathlib import Path
@@ -17,11 +18,16 @@ ROADS = ("primary", "secondary", "tertiary", "residential", "unclassified", "ped
 B = json.loads((CACHE / "buildings.json").read_text()); BY = {b["id"][:8]: b for b in B}
 WHOLE = [shapely.union_all([Polygon(q["o"], q["i"]).buffer(.05, join_style="mitre") for q in b["prisms"]]).buffer(-.05, join_style="mitre") for b in B]; TREE = STRtree(WHOLE)
 ROAD = [(r["geometry"], (r["names"] or {}).get("primary")) for r in layer("segment") if r["subtype"] == "road" and r["class"] in ROADS]; ROADT = STRtree([g for g, _ in ROAD])
-SCAN = np.load(CACHE / "dsm_raw.npy", mmap_mode="r")
+SCAN = np.load(CACHE / "dsm_raw.npy", mmap_mode="r"); GROUND = np.load(CACHE / "ground.npy", mmap_mode="r")
 
 biggest = lambda g: max(shapely.get_parts(g), key=lambda p: p.area)
 ring = lambda g: [[round(x, 2), round(y, 2)] for x, y in list(shapely.geometry.polygon.orient(g).exterior.coords)[:-1]]
 at = lambda x, y: float(SCAN[int((y + OY - Y0) * 2), int((x + OX - X0) * 2)])
+
+def sidewalk(o, name, own):
+    """The highest sidewalk before the walls that look at this street."""
+    z = [float(GROUND[int(a[1] + (c[1] - a[1]) * t + ny + OY - Y0), int(a[0] + (c[0] - a[0]) * t + nx + OX - X0)]) for _, a, c, L, nx, ny in edges(o) if L > 2.5 and street(a, c, nx, ny, own) == name for t in (.05, .25, .5, .75, .95)]
+    return max(z, default=None)
 
 def edges(o):
     for k, a in enumerate(o):
@@ -73,7 +79,8 @@ def measure(rec, tops):
     # which sides of the lower parts stand free, so that they get windows and doors too
     def free(g):
         q = ring(shapely.geometry.polygon.orient(g)); return [q, [k for k, a, c, L, nx, ny in edges(q) if L > 3 and not any(neighbours(a[0] + (c[0] - a[0]) * t + nx, a[1] + (c[1] - a[1]) * t + ny, "") for t in (.25, .5, .75))]]
-    out = dict(i=rec["i"][:8], o=o, z=fix.get("z", [round(b["base"], 2), round(b["front"], 2), round(top, 2)]), e=e); up, low = fix.get("up", up), fix.get("low", [[q, round(z, 2), k] if k else [q, round(z, 2)] for (q, k), z in ((free(g), z) for g, z in low)])
+    front = (sidewalk(o, rec["on"], b["id"][:8]) if "on" in rec else None) or b["front"]
+    out = dict(i=rec["i"][:8], o=o, z=fix.get("z", [round(min(b["base"], front), 2), round(front, 2), round(top, 2)]), e=e); up, low = fix.get("up", up), fix.get("low", [[q, round(z, 2), k] if k else [q, round(z, 2)] for (q, k), z in ((free(g), z) for g, z in low)])
     if up: out["up"] = up
     if low: out["low"] = low
     return out, f"{rec['i'][:8]} h {h:.1f} ({b['src']}) {' '.join(say)} | up {[round(u[2] - top, 1) for u in up]} low {[round(l[1] - b['front'], 1) for l in low]} parts {[(round(p.area), round(z[1] - b['front'], 1)) for p, z in pr][:6]}"

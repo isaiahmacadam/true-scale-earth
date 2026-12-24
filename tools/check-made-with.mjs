@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Compares the three answers to "which model made the 3D?" in a pull request: the form, the commits and the landmark files.
 // usage: PR_BODY="..." node tools/check-made-with.mjs <base commit> <head commit>
 // It can't prove which model was used. It finds answers that are missing, not approved, or don't match.

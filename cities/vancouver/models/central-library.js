@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Central Library (1995): a free-standing wall of paired columns round a square library, a glass-roofed passage, and an
 // office tower with a hollow curved front. Measured: an ellipse and two arcs were fitted to the OpenStreetMap outline (largest
 // error 0.7 m), every height is from the 2016 federal laser scan. From photos: paired columns, tall windows with small square

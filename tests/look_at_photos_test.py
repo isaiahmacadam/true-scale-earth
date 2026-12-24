@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Bad files and links that must never get through. Run: python tests/look_at_photos_test.py"""
 import contextlib, importlib.util, io, struct, tempfile, unittest, zipfile, zlib
 from pathlib import Path

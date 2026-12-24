@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Flying a helicopter in metres and seconds. The rotor pushes along its own axis: tilt the machine and it goes that way, tilt it
 // further than the rotor can carry and it sinks. That is how a real one flies. What makes this one easy is a pilot's aid that
 // holds the attitude: with no key held it levels itself, comes to rest in the air and keeps its height. Nothing else flies it for
@@ -63,7 +64,9 @@ function step(r, f, dt, inp) {
 
   // ---- up and down: slow, with a soft cushion of air near the ground
   // the throttle alone decides over up and down, whatever the tilt does. With speed it sinks faster, more so nose down, or S would only make a flat glide of it
-  let up; if (g && !f.home) { f.hold = null; up = g > 0 ? g * (boost ? S.climb * 1.8 : S.climb) * (1 - smooth(S.ceiling - 120, S.ceiling, r.z)) : g * S.sink * (1 + smooth(8, 56, vF) * (.9 + .6 * Math.max(0, lead))); } else { f.hold ??= r.z + f.vz * .52; up = clamp((f.hold - r.z) * 1.7, -2.5, f.home ? 12 : 2.5); }
+  let up; const more = .15 * f.bold; if (g && !f.home) { f.hold = null; up = g > 0 ? g * S.climb * ((boost ? 1.8 : 1) + more) * (1 - smooth(S.ceiling - 120, S.ceiling, r.z)) : g * S.sink * (1 + more + smooth(8, 56, vF) * (.8 + .5 * Math.max(0, lead))); }
+  else if (f.hold === null && !f.home && Math.abs(f.vz) > 2.5) up = 0;      // let go: first it stops, and then it keeps the height where it stopped, so that it never swings back
+  else { f.hold ??= r.z + f.vz * .52; up = clamp((f.hold - r.z) * 1.7, -2.5, f.home ? 12 : 2.5); }
   if (up < 0) up = Math.max(up, -(.5 + Math.max(0, h) * .42));
   // ---- Space: as long as it is held, every tilt goes further and comes sooner, and it fades in and out so that nothing jerks
   const bold = f.bold = clamp(f.bold + (inp.hop && !f.home ? dt * 4 : -dt * 1.6), 0, 1);
@@ -76,9 +79,9 @@ function step(r, f, dt, inp) {
   const brisk = 1 + .18 * Math.abs(side) + .7 * bold; f.bankV += ((bank - f.bank) * 17 * brisk * firm - f.bankV * mix(3, 7.4, firm) * Math.sqrt(brisk) + air * .5) * dt; f.bank = clamp(f.bank + f.bankV * dt, -1.48, 1.48);
   f.tipV += ((nose - f.tip) * 13 * (1 + .7 * bold) * firm - f.tipV * mix(3, 6.5, firm) * Math.sqrt(1 + .7 * bold) + wave * .25) * dt; f.tip = clamp(f.tip + f.tipV * dt, -.9, .95);
   // ---- the push of the rotor, as much as it can give, along its axis
-  const cb = Math.cos(f.bank), ct = Math.cos(f.tip), most = S.most * Math.max(g > 0 ? 1.25 : 1, 1 + .2 * Math.abs(side) + .3 * bold) * (1 - .75 * Math.min(1, f.daze)) * f.power, az = clamp((up - f.vz) * 3.4, -5.5, 6), T = Math.min((G + az) / Math.max(.2, cb * ct), most * G); if (most * G * cb * ct < G - 1 && !g) f.hold = null;
+  const cb = Math.cos(f.bank), ct = Math.cos(f.tip), most = S.most * Math.max(g > 0 ? 1.25 : 1, 1 + .2 * Math.abs(side) + .3 * bold) * (1 - .75 * Math.min(1, f.daze)) * f.power, az = clamp((up - f.vz) * 3.4, -6.8, 7.5), T = Math.min((G + az) / Math.max(.2, cb * ct), most * G); if (most * G * cb * ct < G - 1 && !g) f.hold = null;
   // W always climbs: banked too far for that, it climbs slower, but it never sinks
-  const lift = g > 0 && !f.daze ? Math.max(T * cb * ct, G + clamp((up * mix(.4, 1, smooth(.15, .6, cb * ct)) - f.vz) * 3.4, -5.5, 6)) : T * cb * ct; f.vz += (lift - G - f.vz * Math.abs(f.vz) * .004) * dt; const kick = boost && lead > 0 ? S.kick : 1;
+  const lift = g > 0 && !f.daze ? Math.max(T * cb * ct, G + clamp((up * mix(.4, 1, smooth(.15, .6, cb * ct)) - f.vz) * 3.4, -6.8, 7.5)) : T * cb * ct; f.vz += (lift - G - f.vz * Math.abs(f.vz) * .004) * dt; const kick = boost && lead > 0 ? S.kick : 1;
   const slick = mix(.4, 1, smooth(.04, .36, Math.abs(f.tip)));      // level, it meets less air than with its nose down or up
   vF += (T * Math.sin(f.tip) * kick - vF * (.02 + (vF > 0 ? .00104 * slick : .012) * Math.abs(vF))) * dt; vR += (T * ct * Math.sin(f.bank) - vR * (.05 + .009 * Math.abs(vR))) * dt; f.shake = smooth(.5, 1, f.daze);
   // ---- the nose: the pedals turn it when slow, and with speed it follows the way it flies

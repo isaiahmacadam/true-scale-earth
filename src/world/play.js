@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The things people play with, drawn where life/scenes.js says: a guitar with its open case, a frisbee, a volleyball, towels and a sandcastle. 3D made with: Claude Opus 5.6. Own designs, no makes.
 import { BufferGeometry, Float32BufferAttribute, MeshBasicMaterial } from 'three';
 import { Kit, kitMaterial } from './kit.js';

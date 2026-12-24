@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The container port east of the SeaBus terminal: seven cranes on the quay, the rows of stacked containers with the gantries that
 // straddle them, trains on the tracks behind, and a container ship alongside. 3D made with: Claude Opus 5.6
 // Measured in the federal laser scan (2016): the cranes, how high the containers stood in every bay, the gantries, and the ship with

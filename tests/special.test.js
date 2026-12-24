@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Special dates: the right evenings, nothing begins twice or on the wrong day, and a show that opens, builds up and ends.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { KINDS, bursts, dayOf, due, lightColoursFor, nearest, programme } from '../src/life/special.js'; import { dateOf } from '../src/life/calendar.js';

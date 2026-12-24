@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Takes pictures from the fixed viewpoints in tools/views.json, and says which of them changed since an earlier set.
 // Look at every picture that changed before you publish: a check can pass while a place is visibly broken.
 // usage: npm run build, then: node tools/views.mjs <folder for the pictures> [folder of the earlier set] [names, with commas]
@@ -12,11 +13,11 @@ const server = createServer((q, r) => { const f = join(root, decodeURIComponent(
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 
 async function shoot(views) {
-  const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; });
+  const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; }); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { console.error('ERROR', m.text().slice(0, 300)); process.exitCode = 1; } });
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); if (process.env.QUALITY) await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY); await page.addStyleTag({ content: '#ui { display: none }' });
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
-      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded;
+      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.();
       for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, v.reach || 600) < 1); i++) await new Promise((r) => setTimeout(r, 50));
       g.sky.hour = g.state.hour; g.sky.rain = g.state.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[g.state.weather]; g.sky.update(0, true); g.step(.016); g.step(.016);
       // a room you can walk into is built once you are near it
@@ -25,7 +26,7 @@ async function shoot(views) {
       const c = g.camera; c.position.set(x, top(x, y) + h, -y); c.lookAt(tx, top(tx, ty) + th, -ty); c.fov = v.fov || 62; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.garage.ride.g.visible = false; g.U.uEye.value.copy(c.position); g.scene.traverse((o) => o.userData.settle?.());
       // trees, furniture, cars and shop signs belong to where the camera is
       for (let i = 0; i < 200 && !g.porches; i++) await new Promise((r) => setTimeout(r, 50)); g.porches?.all(x, y, c.position.y);
-      for (const k of ['trees', 'scatter', 'fleet']) g[k].update(x, y, c.position.y); await g.plants?.(); await g.fields?.(); if (g.parks) { g.parks.rush = true; g.parks.update(x, y, c.position.y); } if (g.gardens) { g.gardens.rush = true; g.gardens.update(x, y, c.position.y, g.state.day); } g.marina?.update(x, y, g.city); g.shops?.update(x, y, c.position.y, g.state.hour); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await new Promise((r) => setTimeout(r, 50));
+      for (const k of ['trees', 'scatter', 'fleet']) g[k].update(x, y, c.position.y); await g.plants?.(); await g.fields?.(); await g.stones?.(); g.undergrowth?.update(x, y, c.position.y); if (g.parks) { g.parks.rush = true; g.parks.update(x, y, c.position.y); } if (g.seawall) { g.seawall.rush = true; g.seawall.at = [1e9, 1e9]; g.seawall.update(x, y, c.position.y); } if (g.gardens) { g.gardens.rush = true; g.gardens.update(x, y, c.position.y, g.state.day); } g.marina?.update(x, y, g.city); g.shops?.update(x, y, c.position.y, g.state.hour); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await new Promise((r) => setTimeout(r, 50));
       g.draw(); return { tris: g.renderer.info.render.triangles, url: g.renderer.domElement.toDataURL('image/jpeg', .88) };
     }, v);
     writeFileSync(join(out, v.name + '.jpg'), Buffer.from(n.url.split(',')[1], 'base64')); v.tris = n.tris;

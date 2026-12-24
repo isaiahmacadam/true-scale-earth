@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Road paint and lanes: lines never cross, stay on the road, nothing solid stands in a lane, and no strip of sidewalk inside a crossing.
 usage: python pipeline/check_lanes.py     after 05_ground.py and 06_nature_props.py"""
 import pickle, sys

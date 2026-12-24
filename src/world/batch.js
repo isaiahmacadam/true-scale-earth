@@ -1,14 +1,25 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // One drawing order for a whole city's worth of one kind of shape. Every tile brings its own walls and streets, and asking the
 // graphics card for each of them apart costs more time than drawing them. Here they lie one after another in a few large
 // buffers, and one order names all the pieces that are in sight, nearest first.
 import * as THREE from 'three';
 import { shadesBox } from './small.js';
+import { BLOCK } from '../city/tuck.js';
 
-// three.js looks up a place in the world for every piece. Ours are already where they belong, so that work is left out.
-THREE.ShaderChunk.batching_pars_vertex = ''; THREE.ShaderChunk.batching_vertex = '#ifdef USE_BATCHING\nmat4 batchingMatrix = mat4(1.);\n#endif';
+// Shapes come tucked (see city/tuck.js): `place` holds steps from the middle of the corner's block and the direction. The number of the corner tells
+// the block, so a piece starts at a multiple of BLOCK. three.js would look up a matrix here for every piece.
+THREE.ShaderChunk.batching_pars_vertex = `#ifdef USE_BATCHING
+attribute vec4 place; uniform highp sampler2D batchingTexture;
+vec3 turn_(int w){ vec3 n = vec3(w & 255, 0, w >> 8 & 255) / 127. - 1.; n.y = 1. - abs(n.x) - abs(n.z); float t = max(-n.y, 0.); n.x += n.x < 0. ? t : -t; n.z += n.z < 0. ? t : -t; return normalize(n); }
+#define position place.xyz
+#define normal turn_(int(place.w))
+#endif`;
+THREE.ShaderChunk.batching_vertex = `#ifdef USE_BATCHING
+vec4 at_ = texelFetch(batchingTexture, ivec2(gl_VertexID / ${BLOCK}, 0), 0); mat4 batchingMatrix = mat4(at_.w, 0., 0., 0., 0., at_.w, 0., 0., 0., 0., at_.w, 0., at_.xyz, 1.);
+#endif`;
 
-const ROOM = 1 << 16;                                         // corners in one buffer: as many as a number of two bytes can name
-const GL = { Float32Array: [5126, 4], Uint32Array: [5125, 4], Uint16Array: [5123, 2], Int8Array: [5120, 1], Uint8Array: [5121, 1] };
+const ROOM = (1 << 16) - BLOCK;                               // corners in one buffer: as many as a number of two bytes can name. The very last number means the start of a new strip
+const GL = { Uint32Array: [5125, 4], Uint16Array: [5123, 2], Int16Array: [5122, 2], Int8Array: [5120, 1], Uint8Array: [5121, 1] };
 
 // Free stretches of a buffer: the first one that is long enough is used, and what is given back joins its neighbours.
 export class Stretches {
@@ -19,16 +30,14 @@ export class Stretches {
 
 const M = new THREE.Matrix4(), V = new THREE.Vector3(), frustum = new THREE.Frustum();
 
-// One set of buffers and the mesh that draws from them. `like` is one piece's arrays, `attrs` as in Batch.
-class Shelf extends THREE.Mesh {
-  constructor(gl, attrs, like, mat, corners, numbers) {
-    super(new THREE.BufferGeometry(), mat); this.isBatchedMesh = true; this._colorsTexture = null; this.gl = gl; this.pieces = []; this.corners = new Stretches(corners); this.numbers = new Stretches(numbers); this.frustumCulled = false; this.matrixAutoUpdate = false; this.boundingSphere = new THREE.Sphere();
-    for (const [k, src, n, norm] of attrs) this.geometry.setAttribute(k, this.buffer(like[src].constructor.name, n, corners, norm)); this.Num = corners > ROOM ? Uint32Array : Uint16Array; this.geometry.setIndex(this.buffer(this.Num.name, 1, numbers, false, gl.ELEMENT_ARRAY_BUFFER)); this._multiDrawStarts = new Int32Array(0); this._multiDrawCounts = new Int32Array(0); this._multiDrawCount = 0;
+// A mesh of tucked shapes that draws several stretches of its corner numbers in one order. A piece has a box on the map (`box`), where its numbers
+// start (`from`), how many there are (`count`) and whether it is wanted (`visible`). table: where the blocks lie.
+export class Pieces extends THREE.Mesh {
+  constructor(geo, mat, table, pieces = []) {
+    super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this.pieces = pieces; this.matrixAutoUpdate = false; this.boundingSphere = geo.boundingSphere || new THREE.Sphere(); this.room(pieces.length); this._multiDrawCount = 0;
+    this.table = table; this._matricesTexture = new THREE.DataTexture(table, table.length / 4, 1, THREE.RGBAFormat, THREE.FloatType); this._matricesTexture.needsUpdate = true;      // three.js hands it to the shader under this name
   }
-  // Three.js remembers what it has connected, so its connections are set aside while ours are made.
-  apart(target, b, work) { const { gl } = this, was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), old = gl.getParameter(gl.ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); gl.bindBuffer(target, b); work(gl); gl.bindBuffer(target, null); gl.bindBuffer(gl.ARRAY_BUFFER, old); gl.bindVertexArray(was); }
-  buffer(kind, n, count, norm = false, target = this.gl.ARRAY_BUFFER) { const { gl } = this, [type, size] = GL[kind], b = gl.createBuffer(); this.apart(target, b, () => gl.bufferData(target, count * n * size, gl.STATIC_DRAW)); return Object.assign(new THREE.GLBufferAttribute(b, type, n, size, count, norm), { target }); }
-  fill(a, at, data) { this.apart(a.target, a.buffer, (gl) => gl.bufferSubData(a.target, at * a.itemSize * a.elementSize, data)); }
+  room(n) { if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }
   // which pieces to draw for this camera
   pick(camera, wanted) {
     frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); V.setFromMatrixPosition(camera.matrixWorld); let n = 0;
@@ -39,16 +48,32 @@ class Shelf extends THREE.Mesh {
   onBeforeShadow(r, o, camera, light) { this.pick(light, (p) => shadesBox(p.box, camera, light)); }
 }
 
-// `attrs` lists [name in the shader, name in the data, numbers per corner, whether they are shares of one]; the first is the place.
+// One set of buffers and the mesh that draws from them. `like` is one piece's arrays, `attrs` as in Batch.
+class Shelf extends Pieces {
+  constructor(gl, attrs, like, mat, corners, numbers) {
+    super(new THREE.BufferGeometry(), mat, new Float32Array(Math.ceil(corners / BLOCK) * 4)); this.gl = gl; this.corners = new Stretches(corners); this.numbers = new Stretches(numbers); this.frustumCulled = false;
+    for (const [k, src, n, norm] of attrs) this.geometry.setAttribute(k, this.buffer(like[src].constructor.name, n, corners, norm)); this.geometry.attributes.position = this.geometry.attributes.normal = this.geometry.attributes.place; this.Num = corners > ROOM ? Uint32Array : Uint16Array; this.geometry.setIndex(this.buffer(this.Num.name, 1, numbers, false, gl.ELEMENT_ARRAY_BUFFER));
+  }
+  // Three.js remembers what it has connected, so its connections are set aside while ours are made.
+  apart(target, b, work) { const { gl } = this, was = gl.getParameter(gl.VERTEX_ARRAY_BINDING), old = gl.getParameter(gl.ARRAY_BUFFER_BINDING); gl.bindVertexArray(null); gl.bindBuffer(target, b); work(gl); gl.bindBuffer(target, null); gl.bindBuffer(gl.ARRAY_BUFFER, old); gl.bindVertexArray(was); }
+  buffer(kind, n, count, norm = false, target = this.gl.ARRAY_BUFFER) { const { gl } = this, [type, size] = GL[kind], b = gl.createBuffer(); this.apart(target, b, () => gl.bufferData(target, count * n * size, gl.STATIC_DRAW)); return Object.assign(new THREE.GLBufferAttribute(b, type, n, size, count, norm), { target }); }
+  fill(a, at, data) { this.apart(a.target, a.buffer, (gl) => gl.bufferSubData(a.target, at * a.itemSize * a.elementSize, data)); }
+}
+
+// where the numbers from `at` on (six for each box, x y z of its corners) put a box on the map for a shape that stands at x, y
+export const boxAt = (s, at, x, y) => new THREE.Box3(new THREE.Vector3(s[at] + x, s[at + 1], s[at + 2] - y), new THREE.Vector3(s[at + 3] + x, s[at + 4], s[at + 5] - y));
+
+// `attrs` lists [name in the shader, name in the data, numbers per corner, whether they are shares of one]; one of them is `place`.
 // `room` is how many corners a buffer holds, `each` how many numbers there usually are for each of them.
 export class Batch {
   constructor(gl, scene, attrs, mat, { cast = false, order = 0, room = ROOM, each = 3 } = {}) { Object.assign(this, { gl, scene, attrs, mat, cast, order, room, each }); this.shelves = []; }
-  // Adds the shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove).
+  // Adds the tucked shape `d`, which stands at x, y. What comes back can be hidden (visible) and taken out again (remove).
   add(d, x, y) {
-    const pos = d.pos.slice(), n = pos.length / 3, m = d.idx.length, box = new THREE.Box3(); for (let i = 0; i < pos.length; i += 3) { pos[i] += x; pos[i + 2] -= y; box.expandByPoint(V.set(pos[i], pos[i + 1], pos[i + 2])); }
+    const n = d.place.length / 4, m = d.idx.length, box = boxAt(d.span, 0, x, y);
     let shelf, at = -1, from = -1; for (shelf of this.shelves) { at = shelf.corners.take(n); if (at < 0) continue; from = shelf.numbers.take(m); if (from >= 0) break; shelf.corners.give(at, n); at = -1; }
     if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, Math.max(this.room, n), Math.max(Math.ceil(this.room * this.each), m)); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
-    for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, src === this.attrs[0][1] ? pos : d[src]); const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = d.idx[i] + at; shelf.fill(shelf.geometry.index, from, idx);
-    const p = { box, from, count: m, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); } }; shelf.pieces.push(p); if (shelf.pieces.length > shelf._multiDrawStarts.length) { shelf._multiDrawStarts = new Int32Array(shelf.pieces.length + 32); shelf._multiDrawCounts = new Int32Array(shelf.pieces.length + 32); } return p;
+    for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
+    const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = d.idx[i] + at; shelf.fill(shelf.geometry.index, from, idx);
+    const p = { box, from, count: m, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
   }
 }

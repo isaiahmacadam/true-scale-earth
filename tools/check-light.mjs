@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Is the light at night where it belongs? Holds a white card near the ground and high above the same street lamps, and compares
 // how bright it gets. Street light must not reach planes, roofs or upper floors from below.
 // usage: npm run build, then: node tools/check-light.mjs        needs Playwright, like tools/views.mjs

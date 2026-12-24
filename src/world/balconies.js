@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Balconies of the apartment towers and walk-ups, and the steel canopies of the warehouses. Each tile has one list of them, made once when you first come near, and every balcony is
 // a floor slab with a railing. Further off than FAR the wall itself shows them, see `terrace` in core/materials.js.
 import * as THREE from 'three';

@@ -1,7 +1,8 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The ground floor of an older building: a wall with deep openings, clear glass and real rooms behind it, doors, a dark stone foot,
 // signs of single letters, cloth awnings. Knows nothing about any one building.
 // 3D made with: Claude Opus 5.6
-import { room } from './lobby.js';
+import { canopy, glassFront, room } from './lobby.js';
 import { letters, textWidth } from './oldfront.js';
 
 const granite = { c: '#4b4a49', r: .35 }, brass = { c: '#b8934f', r: .35, m: .5, glow: .22 }, steel = { c: '#6d7173', r: .5, m: .4 }, dark = { c: '#23282a', r: .5 }, lens = { c: '#fff1d6', r: .3, glow: 1 };
@@ -39,3 +40,22 @@ export function lantern(F, s, w, u, z, frame = dark) {
 
 // a stone tub with a clipped ball of box, for both sides of a door
 export function tub(s, x, y, a, stone, leaf) { const z = s.height([x, y]); s.box(x, y, z, .7, .7, .6, stone, a); s.kit.ball(.42, leaf, x, z + .95, -y, 9); return s; }
+
+// A whole street side of a newer building, one unit for each name: a word is a shop with its sign, '' a lobby under a small canopy,
+// 'GATE' a garage door. Each unit has its floor at the height of the sidewalk there. `high`: how far the glass goes up,
+// `ends`: the closed piece at each corner, one number or two. A sharp corner needs a longer one, or the room behind it comes out of the next wall. `floor`: one
+// height for all units, where the model lays its own ground
+export function row(F, s, w, top, names, { ends = .6, gap = .7, high = 3.4, wall, roof, sill = .35, floor = null, ...o } = {}) {
+  const [a, b] = [ends].flat().length > 1 ? ends : [ends, ends], k = names.length, e = (w.l - a - b + gap) / k, units = names.map((name, i) => {
+    const u = [a + i * e, a + (i + 1) * e - gap], z = floor ?? Math.max(...u.map((q) => { const [x, y] = w(q, 0, .7); return s.height([x, y]); })), n = Math.max(1, Math.round((u[1] - u[0]) / 3.2)), head = Math.min(top - (name && name !== 'GATE' ? .85 : .5), z + high);
+    return { u, n: name === 'GATE' ? 1 : n, head, sill, kind: name === 'GATE' ? 'gate' : name ? 'shop' : 'lobby', door: name ? i % 2 ? 0 : n - 1 : Math.floor(n / 2), sign: name && name !== 'GATE' ? name : null };
+  });
+  groundFloor(F, s, w, 0, w.l, top, units, { wall, pier: .3, high: sill, ...o }); for (const q of units) if (q.kind === 'lobby') canopy(F, s, w, q.u[0] - .2, q.u[1] + .2, q.head + .08, 1.8, roof || steel, { thick: .26, hung: false }); return F;
+}
+
+// A small glass porch that stands out from a closed wall, with doors in front and a warm wall behind them
+export function porch(F, s, w, u, { wide = 4.4, out = 2.2, high = 3, d = 0, roof = steel, sign = null } = {}) {
+  const a = u - wide / 2, b = u + wide / 2, z = s.height(w(u, 0, d + out + .6).slice(0, 2)), warm = { c: '#c39a6b', r: .6, glow: .35 }, side = (x, k) => { const p = (v, h, o) => w(x + k * o, h, d + (k > 0 ? out - v : v)); p.l = out; p.a = w.a + k * Math.PI / 2; return p; };
+  F.rect(w, a, z, b, z + high, d + .05, warm).block(w, a, z - .8, b, z + .02, d, d + out, granite); glassFront(F, s, w, a, b, z, z + high, { d: d + out, doors: wide > 5.4 ? [u - 2.4, u + .1] : [u - 1.13], bay: 1.4, land: (x, y) => s.height([x, y]), bar: steel });
+  for (const [x, k] of [[a, -1], [b, 1]]) glassFront(F, s, side(x, k), 0, out, z, z + high, { bay: 1.4, bar: steel }); canopy(F, s, w, a - .4, b + .4, z + high, d + out + .9, roof, { thick: .3, hung: false }); if (sign) { const h = .42; letters(F, w, sign, u - textWidth(sign, h) / 2, z + high + .38, h, d + out + .7, brass, 1.3); } return F;
+}

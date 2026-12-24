@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Pitched roofs of houses: gabled, or hipped where the direction in the tile is HIP more (pipeline/houses.py). A roof is
 // the lowest of two or four sloping planes over an outline of any shape.
 import earcut from './earcut.js';

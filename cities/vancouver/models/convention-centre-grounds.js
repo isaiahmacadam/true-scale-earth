@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The ground around the convention centre: here the seawall on its two levels and the promenade over
 // the harbour; the planted banks, the plaza and the street corners are in the files beside this one.
 // Outlines: OpenStreetMap (via Overture, 2025). Heights: federal LiDAR 2016, read at each corner. Finishes: seen in photos.

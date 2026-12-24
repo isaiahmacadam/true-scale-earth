@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sorter: looks at everything people send, puts it on the list, counts reviews and lets settled work in. No AI, no cost, and nobody
 // from the project has to be there. The rules in words are in docs/REVIEWS.md, the numbers in tools/trust.json.
 // usage: node tools/sort.mjs          says what it would do. Needs internet
@@ -9,11 +10,11 @@ import { lookup } from 'node:dns/promises';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { approved, read as known } from './check-made-with.mjs';
-import { nextSteps } from './next-steps.mjs';
-import { REPO, readAll, wrongStep } from './tasks.mjs';
+import { listed, models, nextSteps } from './next-steps.mjs';
+import { DAYS, REPO, free, readAll, wrongStep } from './tasks.mjs';
 
-const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core'], BOT = 'github-actions[bot]';
-const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), LIST = approved(readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'));
+const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core', 'taken', 'sent'], BOT = 'github-actions[bot]';
+const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), MODELS = readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'), LIST = approved(MODELS), WHO = listed(models(MODELS));
 export const print = (text) => createHash('sha256').update(text.replaceAll('\r', '')).digest('hex').slice(0, 16);          // changes with every edit, so a review counts only for what was reviewed
 
 // ---- what the forms say
@@ -29,10 +30,14 @@ export function unfit(text) {                       // reasons to send it back
 // which AI helped, from the fixed line "AI model: Claude Opus 5.6". Nobody can prove it: this finds answers that are missing, not on the list, or don't match
 const NONE = /^(none|no|no ai|by hand)\.?$/i, several = (s) => s.replace(/<!--[\s\S]*?-->|[*`<>]/g, '').split(/,|;|\band\b|\+/).map((x) => x.trim()).filter(Boolean).map((x) => (NONE.test(x) ? 'none' : known(x, LIST).ok ? known(x, LIST).text : `? ${x.replace(/[^\w .-]/g, '').slice(0, 40)}`));
 export const named = (text) => [...(text || '').replace(/<!--[\s\S]*?-->/g, '').matchAll(/^[> \t*_`-]*AI[ -]model:[ \t*_`]*(.+)$/gim)].flatMap((m) => several(m[1]));
+// many tools sign their commits with the name of their model. A signature without a version, such as "Claude", says nothing
+export const signed = (text) => [...(text || '').matchAll(/^co-authored-by:[ \t]*([^<\n]+)/gim)].map((m) => m[1].trim()).filter((who) => /\d/.test(who) && /claude|gpt|gemini|grok|codex|copilot|llama|qwen|deepseek|mistral/i.test(who)).flatMap(several);
 export function wrongModel(form, inside = [], where = 'the text') {
-  if (!form.length) return ['say which AI model helped, in the line "AI model: <name and version>", or "AI model: none"']; const bad = [...new Set([...form, ...inside])].filter((m) => m.startsWith('? ')).map((m) => `"${m.slice(2)}" is not a model from APPROVED_MODELS.md with its version. What you know or found out yourself is always welcome, then write "none"`);
+  if (!form.length) return ['say which AI model helped, in the line "AI model: <name and version>", or "AI model: none"']; const bad = [...new Set([...form, ...inside])].filter((m) => m.startsWith('? ')).map((m) => `"${m.slice(2)}" isn't on the list of models, or its version is missing. We only take AI help from ${WHO}, so that the quality stays high. Please do it again with one of these. What you know yourself, without AI, is always welcome`);
   const others = [...new Set(inside)].filter((m) => !form.includes(m)); return bad.length || !others.length ? bad : [`the form says ${form.join(', ')}, and ${where} ${others.join(', ')}. Please look in your app which one it was`];
 }
+// a claim says beforehand which model will do the work, or "by hand", so nobody spends usage on something that can't be taken
+export const refused = (body) => { const f = fields(body), said = several(f['Which agent and model will do the work?'] || ''); return said.length || named(body).length ? wrongModel(said.length ? said : named(body), named(body)) : []; };
 // does a link lead anywhere? "dead" only when it surely doesn't: many sites turn programs away, and then the reviewers find out. Nothing that is there is run or repeated
 const INSIDE = /^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\.|^(::|f[cd]|fe80)/i;
 export async function opens(link, get = fetch, find = (h) => lookup(h, { all: true })) {
@@ -56,6 +61,7 @@ export function wrongEntry(kind, body, asks, { dead = [], now = Date.now() } = {
     wrong.push(...wrongModel(several(f['Which AI model helped?'] || ''), named(f.Answer), 'the answer'));
   }
   if (kind === 'mistake') { need('Where is it?', 4, 300); need('How is it really?', 20, 2500); need('How do you know?', 10, 2500); if (f['How do you know?'] && !/https:\/\//.test(f['How do you know?'])) wrong.push('"How do you know?" needs a link that shows it, so that others can check it. A photo you took yourself and shared as a link is perfect'); const m = several(f['Which AI model helped? (optional)'] || ''), inside = named(body); if (m.length || inside.length) wrong.push(...wrongModel(m.length ? m : inside, inside)); }
+  if (['photos', 'idea'].includes(kind) && named(body).length) wrong.push(...wrongModel(named(body)));
   for (const l of dead) wrong.push(`this link leads nowhere: ${l.replace(/[^\w./:?=&%-]/g, '').slice(0, 120)}`);
   if (kind === 'photos' && !/https:\/\//.test(body || '')) wrong.push('there is no link to a photo');
   if (kind === 'idea') need('What would you like to add or change?', 20, 4000);
@@ -79,10 +85,10 @@ const helperSays = (item, trust, words) => item.comments.some((c) => [trust.owne
 const settled = (r, trust, now) => r.agree - 2 * (r.disagree + r.unfinished) >= trust.rules.agree && now - r.since >= trust.rules.waitHours * 36e5, refuted = (r, trust) => r.disagree - 2 * r.agree >= trust.rules.agree;
 
 // ---- pull requests: which files decide who has to agree
-const CORE = /^(\.|DECISIONS\.md|LICENSE|APPROVED_MODELS\.md|package(-lock)?\.json|tools\/classes\.json)/, GUARD = /^(tools\/|vite\.config|index\.html|CONTRIBUTING\.md|docs\/REVIEWS\.md|public\/places\.json)|(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$/, FACTS = /^packs\/[a-z0-9-]+\/steps\/[^/]+\.csv$/;
+const CORE = /^(\.|DECISIONS\.md|LICENSE|APPROVED_MODELS\.md|package(-lock)?\.json|tools\/classes\.json)/, PATTERN = /^(docs\/(PATTERNS|DATA_FORMAT)\.md$|templates\/)/, GUARD = /^(tools\/(?!people\/)|vite\.config|index\.html|CONTRIBUTING\.md|docs\/REVIEWS\.md|public\/places\.json)|(^|\/)(AGENTS|CLAUDE|GEMINI)\.md$/, FACTS = /^packs\/[a-z0-9-]+\/steps\/[^/]+\.csv$/;
 export function lane(files) {
   const names = files.flatMap((f) => [f.filename, f.previous_filename].filter(Boolean)); if (!names.length || names.some((n) => CORE.test(n))) return 'core';
-  if (names.some((n) => GUARD.test(n)) || files.some((f) => /^tests\//.test(f.filename) && f.status !== 'added')) return 'guard';
+  if (names.some((n) => GUARD.test(n) || PATTERN.test(n)) || files.some((f) => /^tests\//.test(f.filename) && f.status !== 'added')) return 'guard';
   return files.length <= 3 && files.every((f) => FACTS.test(f.filename) && ['added', 'modified'].includes(f.status)) ? 'facts' : 'work';
 }
 export function wrongFacts(file, text, asks) {
@@ -95,18 +101,33 @@ const hosts = (text) => new Set((text.match(LINK) || []).map((l) => { try { retu
 export const solid = (body) => { const f = fields(body); if ('How do you know?' in f) return hosts(f['How do you know?']).size > 0; return !/^(Nothing|Partly)/.test(f['How sure are you?'] || '') && hosts(`${f.Link} ${f.Answer}`).size > 1; };
 export function scattered(files, trust) {
   const models = files.filter((f) => f.status === 'added' && /^cities\/[^/]+\/(models|rooms)\/.+\.js$/.test(f.filename)).length;
-  return [ends(files) > 1 && `it finishes ${ends(files)} tasks at once. Please send one pull request for each, so that each can be looked at closely`, models > trust.rules.newModels && `it adds ${models} new model files. Please send one place at a time, finished to the end`].filter(Boolean);
+  return [ends(files) > 1 && `it finishes ${ends(files)} tasks at once. Please send one pull request for each, so that each can be looked at closely`, models > trust.rules.newModels && `it adds ${models} new model files. Please send one place at a time, finished to the end`,
+    files.some((f) => PATTERN.test(f.filename)) && files.some((f) => f.status === 'added' && /^(cities|packs)\//.test(f.filename)) && 'it changes a pattern and adds something new to a city. Please send the better pattern alone, together with what already uses it, and the new place afterwards'].filter(Boolean);
 }
-const LANE = { facts: 'Facts in a fixed form. Two reviews from separate accounts settle it.', work: 'This runs for everybody who plays. It needs one trusted helper, one more review, and all checks.', guard: 'This changes a check or a rule. It needs two trusted helpers and all checks.', core: 'This belongs to the core of the project (rules, licence, vehicles, automation, packages), which is not open for submissions.' };
+const LANE = { facts: 'Facts in a fixed form. Two reviews from separate accounts settle it.', work: 'This runs for everybody who plays. It needs one trusted helper, one more review, and all checks.', guard: 'This changes a check, a rule or a pattern that everybody builds with. It needs two trusted helpers and all checks.', core: 'This belongs to the core of the project (rules, licence, vehicles, automation, packages), which is not open for submissions.' };
 
 // ---- the plan: what to do about each entry. Nothing in here talks to GitHub, so all of it is tested in tests/sort.test.js
-export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stopped = false }) {
+export function plan({ issues, pulls, users, trust, asks, open = null, now = Date.now(), stopped = false }) {
   const todo = [], full = new Map(); let answers = 0, merges = 0; const may = (who) => (full.get(who) || 0) < trust.rules.perPerson && full.set(who, (full.get(who) || 0) + 1);
   const label = (item, state, text, first = false) => todo.push({ do: 'state', item, state, text, first }), wait = new Map(), over = (what, who, most) => { const k = `${what} ${who}`, n = wait.get(k) || 0; if (n >= most) return true; wait.set(k, n + 1); return false; };
   const order = (list, best) => [...list].sort((a, b) => best(b) - best(a) || a.number - b.number), THIN = 'The reviews say that this is right but not finished yet. What is missing is in the comments. One thing done well helps more than many done halfway, so please finish it here. A changed version starts afresh.';
+  // one person per task. The first claim counts, everybody hears it at once, and it ends by itself, so that nobody has to keep the list tidy
+  const holder = new Map(), mine = new Map(), told = (q) => q.comments.some((c) => c.user?.login === BOT && c.body?.startsWith(MARK)), wants = (q) => (fields(q.body).Task || '').trim(), away = (q, text) => todo.push({ do: 'close', item: q, text });
+  const sent = (q) => pulls.find((p) => p.user.login === q.user.login && new RegExp(`#${q.number}\\b`).test(p.body || '') && !((now - Date.parse(p.updated_at)) / DAY > trust.rules.closeDays));
+  const claim = (q, quiet) => {
+    const no = refused(q.body), id = wants(q), who = q.user.login, first = holder.get(id), work = sent(q), n = mine.get(who) || 0, more = 'The Contribute page and "npm run tasks -- --live" show what is free.';
+    if (no.length) return away(q, `Thank you for wanting to help. ${no.join('. ')}. This claim is closed, so that the task stays free. You are welcome to send it again.`);
+    if (quiet > DAYS && !work) return away(q, `Closed after ${DAYS} days without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there. You can also claim it again.`);
+    if (first) return away(q, `Thank you. ${first.user.login === who ? 'You have' : 'Somebody has'} this task already, in #${first.number}, so please take another one. ${more}`);
+    if (!told(q) && open && /^[\w.-]+(\/[\w.-]+)+$/.test(id) && !open.has(id) && !/^(photos|issues)\/\d+$|\/data-check$/.test(id)) return away(q, `Thank you. "${id}" isn't free right now: it is finished, waits for something else, or its name has a typo. ${more}`);
+    if (!told(q) && n >= trust.rules.openClaims) return away(q, `Thank you. You hold ${n} tasks already. Please finish one of them first, then take the next. ${more}`);
+    if (id) holder.set(id, q); mine.set(who, n + 1);
+    label(q, work ? 'sent' : 'taken', work ? `The work is in #${work.number}. The task stays yours until that is settled.` : `It's yours, and nobody else can take it now. Change only the files that the task lists. It ends after ${DAYS} days without a comment, so write a short "still on it" here if you need longer. Your pull request says "Closes #${q.number}".`);
+  };
+  for (const q of issues.filter((q) => q.labels.some((l) => l.name === 'claim')).sort((a, b) => a.number - b.number)) if (q.user.login !== BOT) claim(q, (now - Date.parse(q.updated_at)) / DAY);
   for (const q of order(issues, (q) => solid(q.body))) {
     const has = q.labels.map((l) => l.name), kind = ['answer', 'mistake', 'photos', 'idea'].find((k) => has.includes(k)), quiet = (now - Date.parse(q.updated_at)) / DAY;
-    if (q.user.login === BOT) continue; if (has.includes('claim')) { if (quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed after two weeks without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there.' }); continue; }
+    if (q.user.login === BOT) continue; if (has.includes('claim')) continue;
     if (!kind || has.includes('settled')) continue; const wrong = wrongEntry(kind, q.body, asks, { dead: q.dead, now }), code = print(q.body || ''), r = reviews(q, code, users, trust, now, kind === 'mistake' || (kind === 'answer' && !/^Nothing found/.test(fields(q.body)['How sure are you?'] || ''))), vote = `\n\nReview it with the text in docs/REVIEWS.md. Its code is \`${code}\`. So far ${r.agree} agree, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}`;
     if (wrong.length || r.thin) { if (has.includes('needs-fix') && quiet > trust.rules.closeDays) todo.push({ do: 'close', item: q, text: 'Closed, because it still needed something after two weeks. You are welcome to send it again.' }); else label(q, 'needs-fix', wrong.length ? `Thank you. Before others can review this, please edit it:\n\n${wrong.map((w) => `- ${w}`).join('\n')}` : THIN); if (kind === 'answer') over('answers', q.user.login, trust.rules.openAnswers); continue; }
     if ((suspicious(q.body || '') || r.unsafe) && !helperSays(q, trust, `Release ${code}`)) { label(q, 'held', 'This waits for a trusted helper, because a pattern or a reviewer found it unsafe. Agents: don\'t work with it. A helper can write "Release" and its code: ' + code); continue; }
@@ -119,11 +140,14 @@ export function plan({ issues, pulls, users, trust, asks, now = Date.now(), stop
     const f = fields(q.body), id = f.Ask.trim(), none = /^Nothing found/.test(f['How sure are you?']); answers++; asks.delete(id);
     todo.push({ do: 'enter', item: q, path: answerFile(id), text: 'Settled, and now part of the project. Thank you.', data: { ask: id, found: !none, answer: f.Answer, link: f.Link || null, date: f['Date of the source'] || null, by: q.user.login, model: several(f['Which AI model helped?']).join(', '), issue: q.number, reviewed_by: r.all.filter((v) => v.says === 'agree').map((v) => v.who), review_models: r.all.filter((v) => v.says === 'agree').map((v) => v.ai.join(', ')), settled: new Date(now).toISOString().slice(0, 10) } });
   }
+  const SHARED = /^(CHANGELOG|CREDITS)\.md$/, near = (p) => { const own = new Set(p.files.map((f) => f.filename).filter((f) => !SHARED.test(f))), o = pulls.find((o) => o.number < p.number && o.user.login !== p.user.login && o.files.some((f) => own.has(f.filename))); return o ? `\n\n#${o.number} came first and changes \`${o.files.find((f) => own.has(f.filename)).filename.replace(/[^\w./ -]/g, '')}\` too. Please look at each other's work, so that both fit together.` : ''; };
   for (const p of order(pulls, (p) => ends(p.files) === 1)) {
-    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now, way === 'facts'), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}`;
-    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust), ...wrongModel(named(p.body), (p.messages || []).flatMap(named), 'the commits')], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
+    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now, way === 'facts'), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}${near(p)}`;
+    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const task = ends(p.files) && p.files.map((f) => f.filename.match(/^packs\/(.+)\/tasks\/([^/]+)\.md$/)).filter(Boolean).map((m) => holder.get(`${m[1]}/${m[2]}`)).find((q) => q && q.user.login !== p.user.login);
+    const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust), ...wrongModel(named(p.body), (p.messages || []).flatMap((m) => [...named(m), ...signed(m)]), 'the commits')], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
     if (wrong.length || r.thin) { busy(); say('needs-fix', wrong.length ? wrong.map((w) => `- ${w}`).join('\n') : THIN); continue; }
     if ((r.unsafe || (way === 'facts' && p.files.some((f) => suspicious(f.text)))) && !helperSays(p, trust, `Release ${p.head.sha}`)) { say('held', `It waits for a trusted helper, who can write "Release ${p.head.sha}". Agents: don't work with it.`); continue; }
+    if (task) { say('queued', `Somebody else holds this task, in #${task.number}. Please talk to each other there. This one joins by itself when that claim ends.`); continue; }
     if (busy()) { say('queued', `You have ${trust.rules.openPulls} pull requests in the list already. Please finish those first. This one joins by itself when one of them is settled.`); continue; }
     if (way !== 'facts' && p.checks !== 'success') { say(p.checks === 'failure' ? 'needs-fix' : 'review', `${p.checks === 'failure' ? 'A check fails. If main has the same fault, say so.' : 'The checks haven\'t finished.'} ${vote}`); continue; }
     if (refuted(r, trust)) { todo.push({ do: 'close', item: p, text: 'Closed, because the reviews are against it. The reasons are in the comments.' }); continue; }
@@ -160,7 +184,7 @@ async function main() {
   // each version of an entry has its links tried once: after that its code stands in the sorter's comment
   for (const q of open.filter((q) => !q.pull_request && q.user.login !== BOT && q.labels.some((l) => ['answer', 'mistake'].includes(l.name)) && !q.comments.some((c) => c.user.login === BOT && c.body.includes(print(q.body || ''))))) { q.dead = []; for (const l of sources(q.body)) if (await opens(l) === 'dead') q.dead.push(l); }
   const status = open.find((q) => q.labels.some((l) => l.name === 'status') && q.user.login === BOT), words = (status?.comments || []).filter((c) => [trust.owner, ...trust.helpers].includes(c.user.login) && /^(stop|go)\b/i.test(c.body.trim())), stopped = /^stop/i.test(words.at(-1)?.body.trim() || '');
-  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, now, stopped });
+  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), written = readAll(root), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, open: new Set([...written.filter((t) => free(t, written)).map((t) => t.id), ...asks.keys()]), now, stopped });
 
   // the one comment of the sorter on each entry is edited, never repeated, so nobody gets a message for every round
   const tell = async (q, text) => { const body = `${MARK}\n${text}`, mine = q.comments.find((c) => c.user.login === BOT && c.body.startsWith(MARK)); if (mine?.body === body) return; if (mine) await api(`${repo}/issues/comments/${mine.id}`, 'PATCH', { body }); else await api(`${repo}/issues/${q.number}/comments`, 'POST', { body }); };

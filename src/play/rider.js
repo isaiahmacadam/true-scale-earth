@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Movement in metres and seconds: riding, walking, hills, walls and parked cars.
 import { CAR_LENGTH, CAR_TOP, carKind, isParked } from '../world/cars.js';
 import { VEHICLES, G, drive, maxSteer } from './vehicles.js'; import { Springs, uneven } from './springs.js';

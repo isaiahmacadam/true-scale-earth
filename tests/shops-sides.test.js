@@ -1,5 +1,7 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A building that gets real shop fronts keeps the plain shop windows on its other sides, such as the side street.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { parse } from '../src/city/format.js';
+import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // the walls of a tile by their size and direction, and how many of each kind have shop windows

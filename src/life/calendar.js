@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // One date drives the sun, the moon, the length of the day, the trees and the typical weather.
 // The city keeps its own time zone, so summer time follows the rules of the place and not those of the player's computer.
 const R = Math.PI / 180, DAY = 864e5, J2000 = Date.UTC(2000, 0, 1, 12);

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sound of the game: you, your vehicle and the signals. Where you are is in sound/around.js, the shared mix in
 // sound/mixer.js, and what everything is made of in sound/recipes.js. It starts with the first tap, because phones allow no sound before.
 import CookWorker from '../sound/cook.worker.js?worker';
@@ -42,7 +43,7 @@ export class Sound extends Mixer {
     const roll = !me.walk && !me.fly, scooter = me.kind === 'scooter', hum = roll ? Math.min(1, v / 2) * (me.drive * .8 + .2 * scooter) : 0; this.to(this.motor.m.gain, hum * (scooter ? .014 : .008), .1); for (const [o, r] of this.motor.o) this.to(o.frequency, (scooter ? 70 + v * 30 : 95 + v * 24) * r, .08);
     this.bed('freewheel', roll && !scooter && !me.air && v > 1 && !(me.drive > 0) ? .8 : 0, { slow: .05, rate: Math.min(3.5, Math.max(.3, v / 5)) });
     if (me.walk && !me.air) { if (this.stepped === undefined || me.dist < this.stepped) this.stepped = me.dist; if (me.dist - this.stepped > wide(v) && v > .3) { this.stepped = me.dist; this.foot(me.x, me.y, me.z, v, 1); } } else this.stepped = me.dist;
-    this.mix(dt); for (const m of this.players) m.step(dt); this.music.step(dt, !w.playing ? w.calm ? 'title' : null : me.fly ? me.z > 60 && Math.abs(me.v) > 15 ? 'air' : null : v < .6 && this.around?.overSea(ear) ? 'sea' : null, me.fly ? 1.5 : 1);
+    this.mix(dt); for (const m of this.players) m.step(dt); this.music.step(dt, !w.playing ? w.calm ? 'title' : null : me.fly ? me.up ? 'air' : null : v < .6 && this.around?.overSea(ear) ? 'sea' : null, me.fly ? 1.5 : 1);
   }
   foot(x, y, z, v, gain) { const g = this.around?.under || 'asphalt'; this.play(`step-${g === 'asphalt' ? 'stone' : g}`, { x, y, z, bus: gain < 1 ? 'city' : undefined, gain: gain * Math.min(1, .55 + v * .08), rate: .92 + Math.random() * .16 }); }
 

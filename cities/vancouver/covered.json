@@ -1,0 +1,29 @@
+{
+  "_help": "For tools/check-rain.mjs. dry: places with a roof, a canopy, a bridge or clear glass above, where no rain may fall. wet: open places where it must. at: metres east and north, and the height of the floor where several lie above each other.",
+  "dry": [
+    { "name": "glass hall of City Square", "at": [334, -2640] },
+    { "name": "gallery of City Square", "at": [373.8, -2638.8] },
+    { "name": "station entrance at Broadway and Cambie", "at": [467.3, -2403.7] },
+    { "name": "platform at Main Street", "at": [1474.7, -1269.7] },
+    { "name": "platform at Stadium", "at": [844.7, -574.7] },
+    { "name": "market hall on Granville Island", "at": [-1048.7, -1333.4] },
+    { "name": "cafe on Robson Street", "at": [232, -526.5] },
+    { "name": "roof of the convention centre over the sidewalk", "at": [360, 428.2] },
+    { "name": "canopy on Robson Street", "at": [-319.7, 66.1] },
+    { "name": "under Burrard Bridge", "at": [-1010, -944, 5.8] },
+    { "name": "under Granville Bridge, downtown", "at": [-692, -1162, 11.6] },
+    { "name": "under Granville Bridge, Granville Island", "at": [-954, -1408, 3.9] },
+    { "name": "under Cambie Bridge, north", "at": [446, -1284, 4.2] },
+    { "name": "under Cambie Bridge, south", "at": [442, -1546, 4.1] },
+    { "name": "under the viaducts", "at": [866, -642, 5.3] },
+    { "name": "under the north end of Lions Gate Bridge", "at": [-966, 3930, 5] }
+  ],
+  "wet": [
+    { "name": "Cambie Street at Broadway", "at": [440, -2350] },
+    { "name": "Georgia and Granville", "at": [-40, 16] },
+    { "name": "on Cambie Bridge", "at": [427.2, -1639.7, 17.5] },
+    { "name": "Jack Poole Plaza", "at": [252, 598] },
+    { "name": "in front of City Hall", "at": [512, -2580] },
+    { "name": "Science World's forecourt", "at": [1215, -1385] }
+  ]
+}

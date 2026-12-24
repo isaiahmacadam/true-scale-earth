@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Granville Island: every shape is a real number, homes don't lie in each other, and nothing on the lanes stands inside a building or on the rails.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { Site } from '../src/world/site.js';
 const dir = new URL('../cities/vancouver/models/', import.meta.url), read = (n) => JSON.parse(readFileSync(new URL(`granville-island-${n}.json`, dir))), parts = ['market', 'west', 'south', 'east'], terrain = { ground: () => 3.8, level: () => 3.8 };

@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Everything beyond the detailed area: mountains (Terrain Tiles) and simplified far buildings."""
 import io, math, urllib.request
 import numpy as np, shapely

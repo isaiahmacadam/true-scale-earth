@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The seaplanes that lie at the docks. Any of them can be boarded: you walk up to it, get in, and it is the one you fly, in its
 // own colour. Its place stays empty until you bring it back to a dock, or leave it somewhere for long enough. Meanwhile another
 // plane lies ready at the berth, so there is always one to come back to.

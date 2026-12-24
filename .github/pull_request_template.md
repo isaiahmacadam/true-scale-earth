@@ -24,7 +24,8 @@
 **Rules**, for the people and agents who review it (docs/REVIEWS.md)
 
 - [ ] Real details, and quality over quantity: one thing done right, not many done roughly
-- [ ] It follows a pattern from docs/PATTERNS.md where there is one
+- [ ] It is built with the patterns in docs/PATTERNS.md. Or it only improves a pattern, and adds nothing else
+- [ ] My claim is in here as `Closes #` and its number, or `Part of #` if the task goes on, when it is a task from the list
 - [ ] No picture or video files, real business names, logos, private details, private links or keys
 - [ ] Nothing from Google Street View, Google Earth or another source that doesn't allow it
 - [ ] It fits DECISIONS.md, or I explain which call I want to change and why

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How high the sea stands at any place and moment. The game asks swell() and the water shader draws the same waves from the
 // same numbers, so whatever floats sits exactly on the water you see. Plain mathematics, nothing drawn here.
 // A city may set its own sea in city.json: "water": { "size": 1, "toward": 0.1 }, how high the waves are against these and

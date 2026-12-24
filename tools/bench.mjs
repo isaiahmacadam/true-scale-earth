@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // For the checks that play the game: runs in the page, on foot in front of the nearest free bench, looking at it.
 export async function toBench() {
   const g = game, { x, y } = g.rider, all = []; for (const t of g.city.near(x, y, 400)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) if (o[i + 4] === 0 || o[i + 4] === 29) all.push([o[i], o[i + 1], o[i + 3]]);

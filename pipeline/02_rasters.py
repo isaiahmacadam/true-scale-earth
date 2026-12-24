@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """LiDAR points -> 0.5 m rasters: dsm (top surface) and dtm (bare ground)."""
 from multiprocessing import Pool
 import laspy, numpy as np

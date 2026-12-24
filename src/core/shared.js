@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Light, sky, weather and distance haze shared by every material, so the whole city agrees.
 import * as THREE from 'three';
 
@@ -8,7 +9,7 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
 export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-  uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 },
+  uOldLamps: { value: new THREE.Vector3(0, 0, -1e3) }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 },
   uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
   uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
   uBurst: { value: new THREE.Vector4() }, uBurstCol: { value: new THREE.Vector3() },
@@ -24,7 +25,7 @@ vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u
 export const COMMON = /* glsl */`
 uniform float uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
 uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
-uniform vec4 uExt;
+uniform vec4 uExt; uniform vec3 uOldLamps;
 uniform sampler2D uMaps, uShade, uLamps;
 uniform vec4 uBeam; uniform vec3 uBeamDir;
 uniform vec4 uBurst; uniform vec3 uBurstCol;
@@ -57,17 +58,18 @@ float skyOpen(vec3 p){ vec2 u = cityUV(p); return inCity(u) ? texture2D(uMaps, u
 // them. Lamps shine down, so nothing above them is lit directly. What does reach higher up is the soft light that streets
 // and walls throw back, on faces that look down or sideways, and it fades with height.
 // The eye gets used to a bright street: where many lamps and windows shine on one spot, each one more adds less.
-float lampSum(float i){ return .125 * (1. - exp(-i * 2.4)); }
-// older lamps are orange, newer ones nearly white; a neighbourhood has mostly one kind
-vec3 lampHue(vec2 p){ return mix(vec3(1.62, .98, .46), vec3(1.46, 1.14, .80), smoothstep(.42, .62, vnoise(p * .0043 + 7.))); }
+float lampSum(float i){ return .43 * (1. - exp(-i * 1.3)); }
+// The city has changed nearly all of its orange street lamps for warm white ones; here and there a few streets still have the
+// old, and so does the old town: warm_lamps in city.json, east, north and radius
+vec3 lampHue(vec2 p){ return mix(vec3(1.62, .98, .46), vec3(1.33, 1.13, .87), smoothstep(.12, .24, vnoise(p * .0043 + 7.)) * smoothstep(-40., 40., distance(vec2(p.x, -p.y), uOldLamps.xy) - uOldLamps.z)); }
 float dark_ = 1.;      // how far this place is from any lamp, for nightGlow()
 vec3 lampLight(vec3 p, vec3 n, vec3 v, float rough, out vec3 shine){
   shine = vec3(0.); if (uNight < .02) return vec3(0.); vec2 u = cityUV(p); vec3 c = vec3(0.);
   if (inCity(u)) {
     vec4 m = texture2D(uLamps, u), far = textureLod(uLamps, u, 4.); vec3 LAMP = lampHue(p.xz); float i = max(m.r, 1e-4), over = p.y - far.g / max(far.r, 1e-4);
-    vec3 to = vec3(m.b / i, m.g / i - p.y, -m.a / i); m.r = lampSum(m.r); dark_ = (1. - smoothstep(.004, .05, m.r)) * (1. - .9 * smoothstep(.004, .06, far.r)); far.r = min(far.r, .20); float under = smoothstep(-.5, .8, to.y); to = normalize(vec3(to.x, max(to.y, .4), to.z));
+    vec3 to = vec3(m.b / i, m.g / i - p.y, -m.a / i); m.r = lampSum(m.r); dark_ = (1. - smoothstep(.004, .05, m.r)) * (1. - .9 * smoothstep(.004, .06, far.r)); far.r = min(far.r, .26); float under = smoothstep(-.5, .8, to.y); to = normalize(vec3(to.x, max(to.y, .4), to.z));
     c = LAMP * m.r * under * min((.14 + .86 * max(dot(n, to), 0.)) / max(to.y, .38), 1.9);
-    float low = smoothstep(4., -4., over); c += LAMP * far.r * .20 * mix(max(.5 - .55 * n.y, 0.), .8, low) * exp(-max(over, 0.) * .055);
+    float low = smoothstep(4., -4., over); over = max(over, 0.); c += LAMP * far.r * .60 * mix(max(.5 - n.y * (n.y > 0. ? .55 : .2), 0.), .8, low) / (1. + over * over * .0039);
     if (rough < .5) { vec3 h = normalize(to - v); float a = max(rough * rough, .012); shine = LAMP * m.r * under * pow(max(dot(n, h), 0.), 2. / a) * min(.10 / a, 7.) * (.04 + .96 * pow(1. - max(dot(-v, h), 0.), 5.)); }
   }
   if (uBeam.w > 0.) { vec3 d = p - uBeam.xyz; float l = length(d); d /= max(l, .01); float k = smoothstep(.86, .985, dot(d, uBeamDir)); c += vec3(1., .95, .86) * k * uBeam.w * 9. / (4. + l * l * .16) * (.25 + .75 * max(dot(n, -d), 0.)); }
@@ -102,6 +104,9 @@ export function patch(mat, h = {}) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vMain || ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp_ = vec4(transformed, 1.); vec3 wn_ = objectNormal;
+        #ifdef USE_BATCHING
+          wp_ = batchingMatrix * wp_;
+        #endif
         #ifdef USE_INSTANCING
           wp_ = instanceMatrix * wp_; wn_ = mat3(instanceMatrix) * wn_;
         #endif

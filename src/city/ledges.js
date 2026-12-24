@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ledges and roof edges that really stand out from old brick and stone fronts, on the sides that look at a street: a cornice at the top,
 // a band over the ground floor and one under the top floor. Blocks go to `put`, which writes them into the shape of the tile, so they
 // cost no draw call. How far they stand out is a guess that fits the age.

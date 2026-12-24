@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // An upright phone draws the game turned by a quarter. Whatever is laid over the city must turn with it, so nothing but
 // src/ui/screen.js may ask the browser how big the page is.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';

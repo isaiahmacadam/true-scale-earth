@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The old library of 1903 at Hastings and Main, today a community centre: sandstone on a granite foot, a round porch of columns on the
 // corner with a dome above it, and a steep slate roof. Outline: OpenStreetMap. Heights: federal laser scan of 2016 (eaves 9.5 m, roof 14.5 m,
 // dome 20.2 m above the street). Age, stone, porch and dome: City of Vancouver heritage register. Estimated: the number of windows and

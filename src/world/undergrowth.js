@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What grows under the trees: sword ferns, low evergreen bushes, and old mossy logs. They stand only on forest floor and only near
 // the eye; where each one stands follows from its place alone, so it is there again when you come back.
 // Source: own design, after the plants of a coastal rain forest. How many there are is a guess.
@@ -26,43 +27,59 @@ export function blades(list) {
 }
 // a sword fern, a metre high when its size is 1
 function fern() { const r = rnd(11), l = []; for (let i = 0; i < 13; i++) { const high = i % 3 === 0; l.push({ a: i * 2.39996 + r() * .4, len: (high ? .62 : .98) * (.8 + r() * .35), wide: .085 + r() * .03, rise: (high ? 1.5 : 1.05) * (.85 + r() * .3), sag: (high ? .72 : .86) * (.85 + r() * .3), segs: 4, k: 0 }); } return blades(l); }
-// a bush of leathery oval leaves on bent stems
-function bush() { const r = rnd(23), l = []; for (let i = 0; i < 46; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / 46) * .62, h = (.72 - d * d * .9) * (.55 + r() * .55); l.push({ a: a + (r() - .5) * 1.4, len: .24 + r() * .1, wide: .075 + r() * .02, rise: .06 + r() * .1, sag: .1 + r() * .08, segs: 2, k: 1, from: [Math.cos(a) * d, h, Math.sin(a) * d] }); } return blades(l); }
+// a bush of leathery oval leaves, set left and right along stems that lean out from one root
+function bush() {
+  const r = rnd(23), l = [];
+  for (let i = 0; i < 17; i++) {
+    const a = i * 2.39996 + r() * .3, d = .12 + .5 * Math.sqrt((i + .5) / 17) * (.85 + r() * .3), h = (.92 - d * d * 1.35) * (.8 + r() * .35), n = 8; l.push({ a, len: d / .82, wide: .007, rise: h * 1.25, sag: h * .25, segs: 3, k: 1 });
+    for (let j = 0; j < n; j++) { const t = .3 + .7 * j / (n - 1), out = d / .82 * (t - .18 * t * t); l.push({ a: a + (j === n - 1 ? 0 : (j % 2 ? 1 : -1) * (.75 + r() * .5)), len: .15 + r() * .07, wide: .044 + r() * .014, rise: .05 + r() * .08, sag: .05 + r() * .08, segs: 2, k: 1, from: [Math.cos(a) * out, h * 1.25 * t - h * .25 * t * t, Math.sin(a) * out] }); }
+  }
+  return blades(l);
+}
 // a fallen trunk, a metre thick and one metre long when its size is 1
 function log() { const k = new Kit(), bark = { c: '#4b3c2d', r: .97 }; k.cyl(.5, .44, 1, 10, bark, 0, 0, 0, 0, 0, Math.PI / 2); return k.build(); }
 
 // Leaves near the eye, which move in the wind. far: { value: metres } from where on there are none.
 export function leafMaterial(far) {
-  return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7 }), {
+  return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7, alphaToCoverage: true }), {
     key: 'undergrowth', uniforms: { uFar: far }, shadowAt: 'vW + vec3(0., 7., 0.)', vPars: 'attribute vec4 tone; attribute float leaf; uniform float uTime, uRain, uFar; varying vec2 vB; varying vec3 vT; varying float vK, vH;',
     // towards the end of their range they sink into the ground instead of popping up
     vMain: 'vB = uv; vK = leaf; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; float grow_ = 1. - smoothstep(uFar * .72, uFar, distance(ip_, cameraPosition)); vH = position.y; transformed *= grow_; transformed.x += sin(uTime * 1.6 + ip_.x + uv.x * 2.) * .012 * uv.x * (1. + uRain * 2.);',
     fPars: 'varying vec2 vB; varying vec3 vT; varying float vK, vH;',
-    fColor: `float t_ = vB.x, e_ = abs(vB.y), px_ = fwidth(t_ * 21.), rib_ = smoothstep(.12, .03, e_);
-      if (vK < .5) { float w_ = (1. - smoothstep(.55, 1., t_) * .92) * smoothstep(0., .16, t_), cut_ = abs(fract(t_ * 21. - e_ * .8) - .5) * 2.; if (e_ > w_ || (cut_ > .78 - e_ * .25 && e_ > .1 && px_ < .7)) discard; }
+    fColor: `float t_ = vB.x, e_ = abs(vB.y), px_ = fwidth(t_ * 21.), rib_ = smoothstep(.12, .03, e_), shade_ = 1.;
+      // a frond: some thirty pairs of narrow leaflets that lean forward, taper to a point and almost touch, and further off the plain outline
+      if (vK < .5) { float w_ = (1. - smoothstep(.45, 1., t_) * .94) * smoothstep(0., .14, t_), q_ = e_ / max(w_, .01), f_ = t_ * 30. - q_ * .9, lobe_ = abs(fract(f_) - .5) * 2., half_ = .97 * sqrt(max(0., 1. - q_ * q_ * q_)), far_ = smoothstep(.35, .8, px_ * 1.43); float in_ = e_ < .07 ? 1. : clamp((mix(half_, 1.1, far_) - lobe_) / max(px_ * 2.9, .001) + .5, 0., 1.) * clamp((1. - q_) / max(fwidth(q_), .001) + .5, 0., 1.); if (in_ < .1) discard; diffuseColor.a = in_; shade_ = mix(mix(.55, 1.12, smoothstep(1., .2, lobe_ / max(half_, .05))) * mix(.82, 1.12, fract(floor(f_) * .618)), .85, far_); }
       else if (e_ > sqrt(max(0., 1. - (2. * t_ - 1.) * (2. * t_ - 1.)))) discard;
-      diffuseColor.rgb = vT * mix(.62, 1.12, smoothstep(.0, .8, t_)) * mix(1., 1.3, rib_); rough_ = mix(.72, .4, uWet); gloss = .35; occ = mix(.35, 1., smoothstep(.0, .7, vH)) * ambient(skyOpen(vW)); occS = occ * .4;`,
+      diffuseColor.rgb = vT * mix(.62, 1.12, smoothstep(.0, .8, t_)) * mix(1., 1.3, rib_) * shade_; rough_ = mix(.72, .4, uWet); gloss = .35; occ = mix(.35, 1., smoothstep(.0, .7, vH)) * ambient(skyOpen(vW)); occS = occ * .4;`,
     fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.)), 0.)).xyz);',
   });
 }
 
+// whether a fallen trunk lies on forest floor along its whole length, and does not reach out over a path
+export function clear(city, x, y, a, l) { const c = Math.cos(a), s = Math.sin(a); for (let t = -l / 2 - .5; t < l / 2 + 1; t += .7) for (const o of [-.7, .7]) if (!city.wood(x + c * t - s * o, y + s * t + c * o)) return false; return true; }
+
 export class Undergrowth {
   constructor(scene, city, terrain) {
-    this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.floors = -1; this.reach = 1; this.far = { value: REACH };
+    this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.floors = -1; this.beds = []; this.reach = 1; this.far = { value: REACH };
     const leaf = leafMaterial(this.far);
     const wood = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { key: 'mossylog', shadowAt: 'vW + vec3(0., 7., 0.)', vPars: 'attribute vec4 kit;', fColor: 'float moss_ = smoothstep(.1, .75, N.y + fbm(vW.xz * 2.7 + vW.y) - .35); vec3 bk_ = texture(uSurf, vec3(vW.x * .9 + vW.z * .9, vW.y * .5, 14.)).rgb; diffuseColor.rgb *= mix(vec3(dot(bk_, vec3(.4))), bk_, .35) * 4.5; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .085, .018) * (.7 + .8 * vnoise(vW.xz * 23.)), moss_ * .9); occ = ambient(skyOpen(vW)) * .8; occS = .2;' });
-    this.pools = [new Pool(scene, fern(), leaf, 2400, { cast: false }), new Pool(scene, bush(), leaf, 700, { cast: false }), new Pool(scene, log(), wood, 60, { cast: false })];
+    this.pools = [new Pool(scene, fern(), leaf, 2400, { cast: false }), new Pool(scene, bush(), leaf, 900, { cast: false }), new Pool(scene, log(), wood, 60, { cast: false })];
   }
+  // shrubs that a model planted in its beds, see shrub() in site.js
+  add(list) { this.beds.push(...list); if (list.length) this.floors = -1; }
   update(x, y, up = 0) {
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.floors === this.city.floors) return; this.at = [x, y]; this.up = up; this.floors = this.city.floors;
     const R = REACH * Math.min(1, this.reach), { city, terrain: T, pools: [ferns, bushes, logs] } = this; this.far.value = R; for (const p of this.pools) p.begin();
     if (up - T.ground(x, y) < R) for (let j = Math.floor((y - R) / CELL), j1 = (y + R) / CELL; j < j1; j++) for (let i = Math.floor((x - R) / CELL), i1 = (x + R) / CELL; i < i1; i++) {
       const a = chance(i, j, 0), patch_ = .5 + .5 * Math.sin(i * .19 + Math.sin(j * .13) * 2) * Math.cos(j * .17 + i * .05); if (a > .6 + .35 * patch_) continue;      // in drifts, with open places between them
-      const px = (i + .15 + chance(i, j, 1) * .7) * CELL, py = (j + .15 + chance(i, j, 2) * .7) * CELL, d = Math.hypot(px - x, py - y); if (d > R + 3 || !SIDES.every(([a, b]) => city.wood(px + a, py + b))) continue;
-      const z = T.ground(px, py) + city.step(px, py), turn = a * 97, big = .55 + chance(i, j, 3) * .75, hue = chance(i, j, 4);
-      if (a < .004 && city.wood(px + 3, py) && city.wood(px - 3, py) && city.wood(px, py + 3) && city.wood(px, py - 3)) { const c = Math.cos(turn), s = Math.sin(turn), l = 3 + big * 3, w = .35 + big * .45, tilt = Math.atan2(T.ground(px + c * l / 2, py + s * l / 2) - T.ground(px - c * l / 2, py - s * l / 2), l); logs.put(px, py, z + w * .3, turn, l, w, w, [1, 1, 1, 1], tilt, false); continue; }
+      const px = (i + .15 + chance(i, j, 1) * .7) * CELL, py = (j + .15 + chance(i, j, 2) * .7) * CELL, d = Math.hypot(px - x, py - y); if (d > R + 3 || !SIDES.every(([a, b]) => city.wood(px + a, py + b)) || T.land?.at(px, py) != null) continue;      // nothing grows on the paving that a model lays
+      // nothing grows out of bare rock: on a bank steeper than 1 in 1 only a few hold on, low and close to it, and none on a cliff
+      const at = T.ground(px, py), fall = Math.max(Math.abs(T.ground(px + .7, py) - T.ground(px - .7, py)), Math.abs(T.ground(px, py + .7) - T.ground(px, py - .7))) / 1.4; if (fall > 1.5 || fall > .8 && chance(i, j, 6) > .35) continue;
+      const z = at + city.step(px, py) - Math.min(.3, fall * .22), turn = a * 97, big = (.55 + chance(i, j, 3) * .75) * (fall > .8 ? .7 : 1), hue = chance(i, j, 4);
+      if (a < .004 && fall < .5 && clear(city, px, py, turn, 3 + big * 3)) { const c = Math.cos(turn), s = Math.sin(turn), l = 3 + big * 3, w = .35 + big * .45, tilt = Math.atan2(T.ground(px + c * l / 2, py + s * l / 2) - T.ground(px - c * l / 2, py - s * l / 2), l); logs.put(px, py, z + w * .3, turn, l, w, w, [1, 1, 1, 1], tilt, false); continue; }
       const low = hue > .72 && patch_ < .6; (low ? bushes : ferns).put(px, py, z - .04, turn, big * 1.15, big, big * 1.15, low ? [.028 + hue * .012, .062 + hue * .02, .02, 1] : [.034 + hue * .03, .085 + hue * .035, .018 + hue * .008, 1], 0, false);
     }
+    for (const [px, py, z, r, h, tone] of this.beds) if (Math.hypot(px - x, py - y, z - up) < R) { const hue = chance(px, py, 4); bushes.put(px, py, z, hue * 97, r * 1.3, h * 1.3, r * 1.3, tone || [.03 + hue * .022, .068 + hue * .03, .02, 1], 0, false); }
     for (const p of this.pools) p.end();
   }
 }

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The two street corners of the convention centre: the stepped entrance at Thurlow Street with its long low seats and the ramp
 // beside the glass, the pavement below the roof along Canada Place, and the stepped entrance and open corner at Burrard Street.
 // Levels, step edges, walls, the glass canopy and the light markers: federal LiDAR 2016, read at each corner. Outlines also from

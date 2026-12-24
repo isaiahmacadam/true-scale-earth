@@ -1,15 +1,22 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The Post: the pale main post office of 1958, which fills a whole block, with two glass office towers of 2023 on its roof.
 // Measured: outlines from OpenStreetMap, height of the old block from the 2016 federal laser scan (roof 54.3 m), tower heights
 // 86.6 and 83 m from a published list of tall buildings. The scan is older than the towers. From photos of 2004, 2011 and 2022:
-// the window grid with red-brown panels, dotted walls, colonnade. Estimated: the pattern of the three quieter sides.
+// the window grid with red-brown panels, dotted walls, colonnade. Estimated: the pattern of the three quieter sides, all shops and
+// their trades, doors and gates; the way in from Homer Street is in the middle of that side (Daily Hive).
 // The two reliefs are a plain shield and crest of our own, not the real coat of arms. The red granite slab stands in for
 // "The Postman" by Paul Huba. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick } from '../../../src/world/front.js';
+import { groundFloor } from '../../../src/world/groundfloor.js';
+import { canopy, room } from '../../../src/world/lobby.js';
+import { letters, textWidth } from '../../../src/world/oldfront.js';
 
-const cream = { c: '#d3cdbf', r: .8, finish: FINISH.panels }, pale = { c: '#d6d0c2', r: .75 }, clay = { c: '#8c3f2b', r: .55 }, granite = { c: '#7d8488', r: .35 }, red = { c: '#7a4236', r: .3, finish: FINISH.slabs }, metal = { c: '#7b8083', r: .45, m: .6, glow: (x, y, z) => .03 + .2 * Math.exp(-Math.max(0, z - 39.4) / 2.6) }, hole = { c: '#1d1c1a', r: .9 }, roof = { c: '#a3a19b', r: .95, finish: FINISH.slabs }, soffit = { c: '#c9c5ba', r: .8, glow: .02 }, steel = { c: '#3a4348', r: .4, m: .5 }, shade = { c: '#b9c4c9', r: .35, m: .5 }, slat = { c: '#a9a497', r: .8 }, bulb = { c: '#fff0d2', glow: 1.4 };
+const cream = { c: '#d3cdbf', r: .8, finish: FINISH.panels }, pale = { c: '#d6d0c2', r: .75 }, clay = { c: '#8c3f2b', r: .55 }, granite = { c: '#7d8488', r: .35 }, red = { c: '#66463e', r: .28, finish: FINISH.slabs }, metal = { c: '#7b8083', r: .45, m: .6, glow: (x, y, z) => .03 + .2 * Math.exp(-Math.max(0, z - 39.4) / 2.6) }, hole = { c: '#1d1c1a', r: .9 }, roof = { c: '#a3a19b', r: .95, finish: FINISH.slabs }, soffit = { c: '#c9c5ba', r: .8, glow: .02 }, steel = { c: '#3a4348', r: .4, m: .5 }, shade = { c: '#b9c4c9', r: .35, m: .5 }, slat = { c: '#a9a497', r: .8 }, bulb = { c: '#fff0d2', glow: 1.4 };
+const pearl = { c: '#ece6d8', r: .5, glow: .35 };
 const old = [{ c: '#33322c', r: .12, m: .35, glow: 1.4 }, { c: '#26302f', r: .1, m: .4 }, { c: '#2f3a38', r: .12, m: .4 }, { c: '#1f2827', r: .1, m: .4 }], blue = [{ c: '#43494a', r: .07, m: .6, glow: .75 }, { c: '#2b3b48', r: .05, m: .62 }, { c: '#314452', r: .06, m: .62 }, { c: '#273642', r: .05, m: .62 }], shop = [{ c: '#6e6250', r: .12, m: .2, glow: .5 }, { c: '#2b3436', r: .08, m: .4 }, { c: '#323d3f', r: .08, m: .4 }];
 
+const SIGNS = [['', 'NOODLES', 'KITES', 'GATE', '', 'BICYCLES', 'GATE'], ['LAMPS', '', 'GATE', 'SOUP', 'PIANOS'], ['BAKERY', 'TEA', 'RECORDS', 'SHOES', 'FRUIT', 'CHEESE', 'PAPER']];
 const W = [449.5, -432.9], S = [504.5, -487.6], E = [601.4, -391.3], N = [544.8, -335.8], TOP = 54.4, G1 = 52.1, G0 = 38.2, CREAM = 35.2, P = 1.45;
 // rows of the window grid from the top: height and kind
 const ROWS = [[1.1, 0], [2.15, 0], [1.3, 0], [1.95, 1], [1.3, 1], [3.45, 0], [2.65, 0]];
@@ -49,7 +56,8 @@ export function build(s) {
   F.cornice([W, S, E, N], [[0, TOP - .35], [.35, TOP - .3], [.35, TOP], [-.3, TOP], [-.3, TOP - .6]], pale); F.flat([W, S, E, N].map((p) => [...p, TOP - .5]), roof);
 
   // Georgia Street: an open colonnade of grey granite over a base that rises out of the slope
-  const f = sides[0], FL = s.height(W) + .02, back = -4.6; F.quad(f(0, CREAM, back), f(f.l, CREAM, back), f(f.l, CREAM, 0), f(0, CREAM, 0), soffit); F.glazing(f, 1.2, f.l - 1.2, FL, CREAM, { bay: 1.6, floor: 2.9, list: shop, lit: .55, id: 5, line: steel, d: back, out: back + .12 });
+  const f = sides[0], FL = s.height(W) + .02, back = -4.6; F.quad(f(0, CREAM, back), f(f.l, CREAM, back), f(f.l, CREAM, 0), f(0, CREAM, 0), soffit); const inner = Object.assign((u, z, d) => f(u, z, d + back), { l: f.l, a: f.a });
+  room(F, s, inner, 1.2, f.l - 1.2, FL, CREAM - .02, { deep: 6, d: 0, id: 4, bar: steel, bay: 1.8, doors: [11.6, 14.4, 37.4, 40.2], land: () => FL, rail: 2.9 }); for (const u of [14.1, 39.9]) canopy(F, s, inner, u - 3.6, u + 3.6, FL + 3.1, 1.8, steel, { thick: .22, hung: false });
   for (let i = 0; i <= 8; i++) { const u = .7 + i * (f.l - 1.4) / 8; F.block(f, u - .7, low, u + .7, CREAM, -1.4, -.02, granite, { top: false, under: false }); F.rect(f, u - .7, FL, u + .7, CREAM, -1.4, granite); s.solid([[u - .7, -1.4], [u + .7, -1.4], [u + .7, 0], [u - .7, 0]].map(([a, d]) => f(a, 0, d).slice(0, 2)), CREAM); }
   F.flat([f(0, FL, 0), f(f.l, FL, 0), f(f.l, FL, back), f(0, FL, back)], { c: '#8b8d8c', r: .7, finish: FINISH.slabs }); s.floor([f(0, 0, .3), f(f.l, 0, .3), f(f.l, 0, back), f(0, 0, back)], FL); F.rect(f, 0, low, f.l, FL, 0, red); s.solid([f(0, 0).slice(0, 2), f(34, 0).slice(0, 2)], FL, false).solid([f(1, 0, back).slice(0, 2), f(f.l - 1, 0, back).slice(0, 2)], CREAM, false);
   // wide steps along the lower half: each begins where the pavement has fallen that far. Railings where the porch and the steps end above it.
@@ -59,8 +67,16 @@ export function build(s) {
 
   // the other three ground floors: red granite with a ribbon of windows, shops and entrances with flat canopies
   sides.slice(1).forEach((g, k) => {
-    const n = Math.round(g.l / 7.6), w = g.l / n; F.block(g, 0, CREAM - .5, g.l, CREAM, -.3, 0, pale, { ends: false, top: false });
-    for (let i = 0; i < n; i++) { const m = g(i * w + w / 2, 0), z = s.terrain.ground(m[0], m[1]) + .15, door = (i + k) % 6 === 2, h = [.5, z + (door ? .02 : .7), w - .5, Math.min(z + 4.2, CREAM - 1)]; const q = (u, y, d) => g(i * w + u, y, d); F.hole(q, 0, low, w, h[3] + .3, h, .5, { wall: red, pane: pick(shop, door ? 1 : .5, k, i) }); fine.push([q, null, h]); if (CREAM - h[3] > 2.2) F.hole(q, 0, h[3] + .3, w, CREAM - .5, [.3, Math.max(h[3] + .7, CREAM - 2.3), w - .3, CREAM - .7], .3, { wall: red, pane: pick(old, .4, k, i, 4) }); else F.rect(q, 0, h[3] + .3, w, CREAM - .5, 0, red); if (door) F.block(q, -.6, h[3] + .02, w + .6, h[3] + .24, 0, 2.4, steel); }
+    const n = Math.round(g.l / 7.6), w = g.l / n, homer = k === 2, top = homer ? CREAM - .5 : CREAM - 2.7, names = SIGNS[k]; F.block(g, 0, CREAM - .5, g.l, CREAM, -.3, 0, pale, { ends: false, top: false });
+    // one unit for each bay between two piers; on Homer Street three bays in the middle are the way into the hall that runs through the block
+    const hall = homer ? Math.floor(n / 2) - 1 : -9, units = []; for (let i = 0; i < n; i++) {
+      if (i === hall) { const q = [i * w + .6, (i + 3) * w - .6]; units.push({ u: q, n: 5, kind: 'lobby', door: [1, 2, 3], sill: .2, deep: 5 }); i += 2; continue; }
+      const name = names[i % names.length], u = [i * w + (i ? .45 : 3.4), (i + 1) * w - (i < n - 1 ? .45 : 3.4)], small = u[1] - u[0] < 5; units.push(name === 'GATE' ? { u, kind: 'gate' } : name ? { u, n: small ? 1 : 2, door: small ? 0 : i % 2, sign: name } : { u, n: small ? 1 : 3, kind: 'lobby', door: small ? 0 : 1, sill: .3 });
+    }
+    for (const q of units) q.head = Math.min(top - .85, Math.max(...q.u.map((u) => { const [x, y] = g(u, 0, .7); return s.height([x, y]); })) + (homer ? 3.3 : 3.7));
+    groundFloor(F, s, g, 0, g.l, top, units, { wall: red, bar: steel, foot: granite, high: .45, pier: .4, deep: 2.6, id: 300 + k * 40, letter: .32, sign: pearl });
+    units.forEach((q) => { if (q.kind === 'lobby') canopy(F, s, g, q.u[0] - .3, q.u[1] + .3, q.head + .12, q.n === 5 ? 3 : 1.8, steel, { thick: .26, hung: false }); if (q.n === 5) { const t = 'THE POST', h = .42, m = (q.u[0] + q.u[1]) / 2; letters(F, g, t, m - textWidth(t, h) / 2, q.head + .46, h, 2.96, { c: '#8a5a30', r: .4, glow: .6 }, 1.4); } });
+    if (!homer) for (let i = 0; i < n; i++) { const h = [.3, CREAM - 2.3, w - .3, CREAM - .7]; F.hole((u, y, d) => g(i * w + u, y, d), 0, top, w, CREAM - .5, h, .3, { wall: red, pane: pick(old, .4, k, i, 4) }); }
     s.solid([g(0, 0).slice(0, 2), g(g.l, 0).slice(0, 2)], TOP, false);
   });
   s.roofs.push(TOP - .5, 1, 4, ...W, ...S, ...E, ...N, 0);

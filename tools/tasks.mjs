@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The open work: lists the tasks in packs/, and finds tasks that are incomplete or would put two people on the same file.
 // Two sources: the tasks that people wrote in packs/, and the asks that tools/next-steps.mjs finds in the gaps of the city files.
 // usage: node tools/tasks.mjs                 what is open
@@ -10,7 +11,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { COLUMNS, QUALITY, WALLS, nextSteps } from './next-steps.mjs';
 
-export const REPO = 'isaiahmacadam/true-scale-earth', DAYS = 7;                 // a claim ends after so many days without a new comment
+export const REPO = 'isaiahmacadam/true-scale-earth', DAYS = 7;                 // a claim ends after so many days without a new comment, unless its work waits in a pull request
 const STATES = ['open', 'wait', 'ours', 'done'], SIZES = ['tiny', 'small', 'medium', 'large'], REACH = { everywhere: 8, city: 4, area: 2, place: 1 }, ALWAYS = ['CHANGELOG.md', 'CREDITS.md'];
 const PLACES = ['later', 'facts', 'open', 'under-way', 'done', 'simple'], CITIES = ['idea', 'data-checked', 'core-started', 'core-done', 'open'];
 const dirs = (d) => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
@@ -40,7 +41,7 @@ export function wrongTasks(all) {
     const say = (what) => wrong.push(`${t.id}: ${what}`);
     if (!t.title) say('no title'); if (!STATES.includes(t.state)) say(`State must be ${STATES.join(', ')}`); if (!SIZES.includes(t.size)) say(`Size must be ${SIZES.join(', ')}`); if (!REACH[t.reach]) say(`Reach must be ${Object.keys(REACH).join(', ')}`);
     if (!['yes', 'no'].includes(t.three)) say('3D must be yes or no'); if (!t.files.length) say('no Files'); if (!t.done) say('nothing under "Done when"');
-    for (const f of t.files) if (/^[/.]|\.\.|\\/.test(f) || /^(\.github|tools)\//.test(f)) say(`${f} is not for a task`);
+    for (const f of t.files) if (/^[/.]|\.\.|\\/.test(f) || /^(\.github|tools(?!\/people))\//.test(f)) say(`${f} is not for a task`);
     for (const a of t.after) if (!by.has(a)) say(`"After" names ${a}, which doesn't exist`);
     if (before(t).has(t.id)) say('waits for itself');
     if (t.state === 'done' ? !t.by : t.by) say('a finished task, and only that, has a line "By" with the name to thank, or "anonymous"');
@@ -93,7 +94,7 @@ export function wrongAnswer(name, text) { try { const a = JSON.parse(text); retu
 // issues: as GitHub's public API gives them, open ones with the label "claim". The oldest claim on a task counts.
 export function claims(issues, now = Date.now()) {
   const held = new Map(); for (const q of [...issues].filter((q) => !q.pull_request).sort((a, b) => a.created_at < b.created_at ? -1 : 1)) {
-    const task = q.body?.match(/### Task\s+([\w./-]+)/)?.[1], days = (now - Date.parse(q.updated_at)) / 864e5; if (task && days < DAYS && !held.has(task)) held.set(task, { by: q.user.login, issue: q.number, left: Math.ceil(DAYS - days) });
+    const task = q.body?.match(/### Task\s+([\w./-]+)/)?.[1], days = (now - Date.parse(q.updated_at)) / 864e5; if (task && (days < DAYS || q.labels?.some((l) => l.name === 'sent')) && !held.has(task)) held.set(task, { by: q.user.login, issue: q.number, left: Math.max(1, Math.ceil(DAYS - days)) });
   }
   return held;
 }

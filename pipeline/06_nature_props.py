@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Trees (mapped and detected in the LiDAR canopy), street furniture, parked cars, signs."""
 import json, math, pickle
 import numpy as np, shapely
@@ -8,11 +9,13 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, footing, overhead, shore, species, woods
+import brims, footing, overhead, promenade, shore, species, woods
 from ways import Ways
 
 rng = np.random.default_rng(7)
 G = pickle.load(open(CACHE / "ground.pkl", "rb"))
+promenade.cliffs(np.load(CACHE / "sea.npy"))
+spans = G["road_deck"].difference(G["step"].buffer(.01))        # bridges and walkways, without the terraces, which stand on the ground
 dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
 B = [r["geometry"] for r in layer("building")]
 at = lambda a, x, y: a[np.clip((np.asarray(y) + OY - Y0).astype(int), 0, a.shape[0] - 1), np.clip((np.asarray(x) + OX - X0).astype(int), 0, a.shape[1] - 1)]
@@ -20,7 +23,7 @@ at = lambda a, x, y: a[np.clip((np.asarray(y) + OY - Y0).astype(int), 0, a.shape
 # --- trees ---------------------------------------------------------------------
 top = dsm.reshape(H // 2, 2, W // 2, 2).max(axis=(1, 3))
 chm = np.clip(top - ground, 0, 70)
-nob = burn(shapely.buffer(B, 1.2), 1.0) | burn([G["road_deck"].buffer(4), G["rail_deck"].buffer(3)], 1.0)
+nob = burn(shapely.buffer(B, 1.2), 1.0) | burn([spans.buffer(4), G["rail_deck"].buffer(3), G["step"]], 1.0)
 sea = burn([G["sea"].buffer(-1), G["lake"].buffer(-1)], 1.0); roads = burn([G["final"]["road"].buffer(-1.5)], 1.0)
 forest = burn([G["final"]["forest"]], 1.0)
 tree_only = np.where(nob | sea, 0, chm)
@@ -116,13 +119,15 @@ T, cr = shore.forest(T, cr, G, wild); con = np.isin(T[:, 3].astype(int) & 7, (1,
 away = [G["paving"].aside(x, y, .5) for x, y in T[:, :2]]; T[:, :2] = [a or (0, 0) for a in away]; stay = np.array([a is not None for a in away]); T, cr, con = T[stay], cr[stay], con[stay]      # nobody plants a tree in the middle of the seawall
 W_ = Ways(G, layer("segment"), B, [LineString(q["line"]) for q in G["paving"].lines])
 clear = [W_.aside(x, y, bool(c)) for (x, y), c in zip(T[:, :2], con)]; print("trees moved off roads and paths", sum(c is not None and c != (x, y) for c, (x, y) in zip(clear, T[:, :2])), "no room, left out", sum(c is None for c in clear))
+T, clear = promenade.off_cliffs(T, clear)
 T[:, :2] = [c or (0, 0) for c in clear]; stay = np.array([c is not None for c in clear]); T, cr, con = T[stay], cr[stay], con[stay]
-D1 = np.load(CACHE / "deck1.npy"); bridge = burn([G["road_deck"].buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y)); T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
+D1 = np.load(CACHE / "deck1.npy"); bridge = burn([spans.buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(name="ground4_low.npy"); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y)); T[overhead.walled_in(T, json.load(open(CACHE / "buildings.json")), lambda x, y: at(SEEN, x, y)), 2] = 0; T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
 print("trees", len(T), "mapped", n_map, "conifers", int(con.sum()), "species on record", int(((T[:, 3].astype(int) & 16) > 0).sum()), "tallest", T[:, 2].max())
 
 # --- street furniture (real positions from OpenStreetMap) -----------------------
 KIND = dict(bench=0, fire_hydrant=1, waste_basket=2, bus_stop=3, bicycle_parking=4, bicycle_rental=5, post_box=6, bollard=7,
             street_lamp=8, utility_pole=9, power_pole=9, traffic_signals=10, planter=12, drinking_water=13, artwork=14, stop=15)
+FLAT = {"mural", "mosaic", "graffiti", "street_art", "sign"}     # artworks on a wall or on the ground: nothing stands there
 P = []
 st = STRtree([r["g"] for r in G["streets"]]); lines = st.geometries
 road = G["final"]["road"]; shapely.prepare(road)
@@ -135,7 +140,12 @@ def half(i, x, y):                                     # from the mapped line to
 bt = STRtree(B)
 for r in layer("infrastructure"):
     k = KIND.get(r["class"]); g = r["geometry"]
+    if k == 0: continue                                # benches: see benches.py
     if k is None or g.geom_type != "Point" or not (X0 - OX + 3 < g.x < X1 - OX - 3 and Y0 - OY + 3 < g.y < Y1 - OY - 3): continue
+    if k == 14:
+        art = dict(r["source_tags"] or []).get("artwork_type")
+        if art in FLAT or G["road_deck"].contains(g): continue          # on a bridge the point means a work at its end, and would stand in the lane
+        if art == "totem_pole": k = 39
     i, q, a = face(g.x, g.y); x, y = g.x, g.y
     to = math.atan2(q.y - y, q.x - x)
     if k in (10, 15):                                  # signal nodes sit on the road: move the pole to the right-hand kerb
@@ -174,11 +184,14 @@ for r in G["streets"]:
         x, y = p.x + math.sin(a) * w * side, p.y - math.cos(a) * w * side
         if road.contains(Point(x, y)) or len(real.query(Point(x, y), "dwithin", 13)) or len(bt.query(Point(x, y), "intersects")): continue
         P.append([11, x, y, math.atan2(p.y - y, p.x - x)])
+P += [[0, x, y, a] for x, y, a in G["benches"]]
 P = G["paving"].furnish(P)                            # railings, lamps and benches of the places in paving.json
-P = footing.stand_all(P, G, D1, np.load(CACHE / "ground.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
-P = footing.free(W_.furniture(P), G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
+P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
+P = brims.open_heads(P, G)
+seat = lambda p: int(p[0]) & 63 in (0, 29); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
+P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); G["paving"].trace(P)
-shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
+shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road")], G["paving"].paved])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 
 # --- parked cars (synthetic) ------------------------------------------------------

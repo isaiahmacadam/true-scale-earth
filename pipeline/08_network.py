@@ -1,6 +1,7 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """The routes that traffic and pedestrians follow: road pieces between junctions, signals, sidewalks and crossings."""
 import json, math, pickle
-from collections import defaultdict
+from collections import Counter, defaultdict
 import numpy as np, shapely, shapely.ops
 from shapely import STRtree
 from shapely.geometry import LineString, Point
@@ -105,10 +106,10 @@ if __name__ == "__main__":
     inside = shapely.union_all([shapely.Polygon(p["o"], p["i"]).buffer(-.4) for b in json.loads((CACHE / "buildings.json").read_text()) if not {b["id"], b["name"]} & own for p in b["prisms"] if p["z"][0] < b["base"] + 1.5]); shapely.prepare(inside)
     open_sea = G["sea"].buffer(-1).difference(shapely.union_all([over, G["pier"].buffer(.6)])); shapely.prepare(open_sea); lost = dict(water=0., wall=0.)
     def free(q):
-        for what, area in ("water", open_sea), ("wall", inside):
+        for what, area, away in ("water", open_sea, .05), ("wall", inside, 1.5):         # `away`: a path ends a step before the wall, not in it
             if not area.intersects(q): continue
             cut = [p for p in parts(q.intersection(area)) if p.length > 2]
-            if cut: lost[what] += sum(p.length for p in cut); q = q.difference(shapely.union_all([p.buffer(.05) for p in cut]))
+            if cut: lost[what] += sum(p.length for p in cut); q = q.difference(shapely.union_all([p.buffer(away) for p in cut]))
         return parts(q)
     walk, kind, cliffs = [], [], 0; raised = {key(p) for s in layer("segment") if s["subtype"] == "road" and s["class"] in ("footway", "path", "pedestrian") for a, b in flagged(s, "is_bridge") for p in shapely.ops.substring(s["geometry"], a, b, normalized=True).coords}
     for s in layer("segment"):
@@ -118,6 +119,17 @@ if __name__ == "__main__":
             if climbs(q): cliffs += 1; continue
             if len(wide) and s["subclass"] != "crosswalk": q = beside(q, s)
             for f in free(q): walk.append(f); kind.append({"sidewalk": 0, "crosswalk": 1}.get(s["subclass"], 2))
+    # ... and one that ends at a front door stops a step before it: right at the wall nobody can turn around
+    house = inside.buffer(.4); shapely.prepare(house); met = Counter(k for q in walk for k in {key(c) for c in q.coords})
+    def door(q):
+        for k in (0, -1):
+            e = Point(q.coords[k])
+            if met[key(q.coords[k])] > 1 or house.distance(e) > .8: continue
+            for r in (1.2, 2, 3):
+                rest = [p for p in parts(q.difference(e.buffer(r))) if p.length > 2]
+                if len(rest) == 1 and house.distance(Point(rest[0].coords[k])) > .8: return rest[0]
+        return q
+    ends = [door(q) if n != 1 else q for q, n in zip(walk, kind)]; print("paths that end a step before a door:", sum(a is not b for a, b in zip(walk, ends))); walk = ends
     print("paths left out because they climb a cliff:", cliffs, "| ended at a quay that has no way down:", len(jumps), "| m that led", {k: round(v) for k, v in lost.items()}); wn, wp = graph(walk); ct = STRtree([Point(c[:2]) for c in C]); W = []
     for a, b, q, i in wp:
         c = ph = -1

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Long-range shadows: marches the city height map once whenever the sun moves and stores, for every
 // spot, the height below which it is in shade. Any material can then look its shadow up.
 import * as THREE from 'three';

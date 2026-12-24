@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Some hosts serve only text and images. This turns every .bin file of a build into a .json file
 // holding the same bytes as base64. Build with VITE_DATA_EXT=json so the game asks for those names.
 // Tiles are bundled by column (tiles/c<i>.json holds every <i>_<j>), so an update is a handful of files.

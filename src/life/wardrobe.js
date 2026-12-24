@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Who somebody is: age, build, colours and clothes for the weather. Everyone is drawn from the same wide mix, wherever they are.
 import { WEAR, pack } from '../world/figures.js';
 

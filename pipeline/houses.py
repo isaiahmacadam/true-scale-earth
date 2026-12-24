@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Houses: which outlines are one, how old they are, and what roof the laser scan shows.
 
 The open map leaves three of four houses in Vancouver without a word about what they are. The City's lots and tax records

@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Finds places where two surfaces that look different lie in one plane, so that they flicker as the camera moves: walls and
 // roofs of the generated buildings, also across the border of two map tiles, and faces of the hand-made models that rank.js
 // could not put in order.
 // usage: node tools/check-flicker.mjs [city]        lists the places, the largest first
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Site } from '../src/world/site.js'; import { rank } from '../src/world/rank.js'; import { whole } from '../src/world/later.js'; import { twins } from './twins.mjs';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { rank } from '../src/world/rank.js'; import { whole } from '../src/world/later.js'; import { twins } from './twins.mjs';
 
 export async function checkFlicker(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
   const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), spots = [];
@@ -16,7 +17,7 @@ export async function checkFlicker(city = 'vancouver', base = new URL(`../public
   }
   // the tiles are drawn one by one, so buildings of two tiles that share a wall never meet above: compare them square by square
   for (const [key, l] of squares) { if (new Set(l.map((t) => t.tile)).size < 2) continue; const [X, Z] = key.split(',').map((v) => v * SQUARE), own = l.map((t) => t.tile); add('buildings of two tiles', Float32Array.from(l.flatMap((t) => t.p)), l.map((t) => t.kind), .3, X, Z, (a, b) => own[a] !== own[b]); }
-  globalThis.fetch = real; const T = new Terrain(terr, man.extent);
+  globalThis.fetch = real; const T = landOf(terr, man, base);
   for (const name of JSON.parse(readFileSync(new URL(`../cities/${city}/landmarks.json`, import.meta.url)))._models?.files || []) {
     const { build } = await import(`../cities/${city}/models/${name}.js`), s = new Site(T), pos = [], kind = [], look = []; build(s); whole(s); if (s.kit.parts.length) rank(s.kit.parts);
     for (const [glass, l] of [[0, s.kit.parts], [1, s.glass.parts]]) for (const g of l) { const p = g.attributes.position.array, c = g.attributes.color.array, k = g.attributes.kit.array, x = g.index.array; for (let i = 0; i < x.length; i += 3) { for (let j = 0; j < 3; j++) pos.push(p[x[i + j] * 3], p[x[i + j] * 3 + 1], p[x[i + j] * 3 + 2]); const v = x[i]; look.push([...c.subarray(v * 3, v * 3 + 3)].map((q) => q.toFixed(2)).join()); kind.push(glass || Math.floor(Math.min(k[x[i] * 4], k[x[i + 1] * 4], k[x[i + 2] * 4]) / 2)); } }

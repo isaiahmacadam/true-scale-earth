@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Reads the finished city files back, for steps that only add to them. The format is described in docs/DATA_FORMAT.md."""
 import gzip, json, struct
 import numpy as np
@@ -21,7 +22,7 @@ def buildings():
     """Every mapped building as the game draws it: its style, the height of its front door and its parts with outlines in city metres."""
     out = []
     for i, j, *_ in json.loads((OUT / "city.json").read_text())["tiles"]:
-        m, a = read(f"tiles/{i}_{j}.bin"); bs = [dict(tile=(i, j), n=n, style=int(a["bstyle"][n]), flags=int(a["bflag"][n]), front=a["bz"][n * 4] / 100 - 20, base=a["bz"][n * 4 + 1] / 100 - 20, floor=a["bz"][n * 4 + 2] / 100, parts=[]) for n in range(len(a["bstyle"]))]; q = o = 0
+        m, a = read(f"tiles/{i}_{j}.bin"); bs = [dict(tile=(i, j), n=n, style=int(a["bstyle"][n]), flags=int(a["bflag"][n]), front=a["bz"][n * 4] / 100 - 20, base=a["bz"][n * 4 + 1] / 100 - 20, floor=a["bz"][n * 4 + 2] / 100, seed=int(a["bz"][n * 4 + 3]), rgb=[int(v) for v in a["brgb"][n * 6:n * 6 + 3]], parts=[]) for n in range(len(a["bstyle"]))]; q = o = 0
         for p, b in enumerate(a["pb"]):
             rings = []
             for _ in range(a["pr"][p]): k = int(a["rn"][q]); rings.append(a["xy"][o:o + 2 * k].reshape(-1, 2) / 50 + [m["x"], m["y"]]); o += 2 * k; q += 1

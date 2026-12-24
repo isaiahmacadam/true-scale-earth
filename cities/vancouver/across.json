@@ -1,0 +1,10 @@
+{
+  "_help": "The shore across the harbour, drawn from afar: see pipeline/19_across.py and docs/DATA_FORMAT.md. area: west, south, east, north in metres from the city's origin, in steps of 800. Heights: HRDEM mosaic, Natural Resources Canada, 1 m, read 2026-12-23. Outlines: OpenStreetMap through Overture Maps.",
+  "area": [-10400, 800, 12800, 8000],
+  "heights": "https://canelevation-dem.s3.ca-central-1.amazonaws.com/hrdem-mosaic-1m/2_3-mosaic-1m-",
+  "heights_crs": "EPSG:3979",
+  "heights_corner": [-2000000, 500000],
+  "coal": [
+    { "about": "the coal terminal east of the grain elevators, by the piles in the height map", "outline": [[4905, 2275], [5000, 2262], [5120, 2320], [5330, 2440], [5295, 2492], [5105, 2432], [4935, 2405]] }
+  ]
+}

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The wood of a leafy tree: a trunk, limbs that arch out to the edge of the crown, branches on them, and sprays of fine twigs at
 // the ends. Every bough thins towards its tip and grows from a thicker one, as on a real tree in winter.
 // Source: own design, after the habit of common street trees. The proportions are a guess.

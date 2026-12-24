@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every way of getting around, taken from the vehicle list, with walking first. Switching brings the next one to you at once:
 // it appears under you and keeps your speed, up to what it can do. Stepping off leaves it standing where you stopped.
 import { VEHICLES } from './vehicles.js';

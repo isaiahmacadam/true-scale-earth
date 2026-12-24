@@ -1,3 +1,4 @@
+/* True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md */
 /* Phones and tablets: two thumbs, a low screen. Left, the stick appears where the thumb lands. Right, only what a ride needs.
    Everything else waits behind the menu button and the vehicle button. */
 .turned :is(#view, #ui, #intro) { inset: auto; left: 0; top: 0; width: var(--w); height: var(--h); transform-origin: 0 0; transform: translateX(var(--h)) rotate(90deg); } .turned.left :is(#view, #ui, #intro) { transform: translateY(var(--w)) rotate(-90deg); }

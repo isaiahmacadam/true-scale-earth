@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The soft lights that lit shop windows throw on the sidewalk, along the plain shop walls of a tile: [x, y, z of the pavement]
 // for each of them, in metres from the corner of the tile. The worker finds them, so that they are there from any distance.
 import { BELOW } from './styles.js';

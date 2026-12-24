@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Land may not lie below the water: every spot on the land side of the mapped shore, beaches aside, must stand above it.
 usage: python pipeline/check_land.py     after 03_terrain.py"""
 import sys

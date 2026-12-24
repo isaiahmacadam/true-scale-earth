@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The templates that contributors copy have to work, and stay within the same limits as everything else.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { Scene } from 'three';
 import * as landmark from '../templates/landmark.js'; import { noticeBoard } from '../templates/prop.js'; import surface from '../templates/surface.js'; import type from '../templates/building-type.js'; import { KickBike, spec } from '../templates/vehicle.js';

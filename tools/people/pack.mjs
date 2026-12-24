@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Thins the body out for near, middle and far, and packs it into a small file: node tools/people/pack.mjs FORM.json src/world/form.js
 // Needs npm install meshoptimizer (MIT) somewhere that node finds it; the game itself does not use it.
 import { readFileSync, writeFileSync } from 'node:fs'; import { deflateSync } from 'node:zlib'; import { createRequire } from 'node:module';

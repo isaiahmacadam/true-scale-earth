@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // No pictures are stored in this project: surfaces, signs and icons are made in code, and photos stay where they are, as links.
 // Looks at file names and at the first bytes of every tracked file, and for pictures tucked inside text or 3D models.
 // usage: node tools/check-images.mjs             exits with an error when it finds one

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The rooms you can walk into, in the real city: each one fits its building, lets a walker in and out through its door, keeps a bike
 // outside, has seats that work, and leaves nothing behind when it closes.
 import test from 'node:test';

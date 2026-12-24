@@ -1,0 +1,66 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Community events (life/events.js), played without a screen: each city's list can be read, an event comes by luck on its own days,
+// everybody stays on dry land and off the roads, steps aside for you, and nobody jumps.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js';
+import { around, man } from './world.js';
+import { Network } from '../src/life/network.js';
+import { People } from '../src/life/people.js';
+import { Events, KIND, Way, dayFor, happens, luck } from '../src/life/events.js';
+import { dayOfYear, daysIn } from '../src/life/calendar.js';
+
+const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), read = (name) => { const b = gunzipSync(readFileSync(new URL(`public/data/vancouver/${name}.bin`, root))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const place = json('cities/vancouver/people.json'), list = json('cities/vancouver/events.json').events, net = new Network(read('network')), YEAR = 2027, { hypot, max, min, abs } = Math;
+const visit = async (event, spot, { off = 12, reach = 170, max: most = 30, hour = event.hours[0][0] + .5, rain = 0, temp = 18, ahead = 0 } = {}) => {
+  const [x, y] = spot.at, W = await around({ x, y }, [], reach); W.city.near = () => [...W.city.tiles.values()]; for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city: W.city, terrain: W.T, skyline: W.sky, streets: W.streets, place: { ...place, scenes: [] }, man, seed: 7 }); P.set('light'); P.max = most;
+  const E = P.scenes.events = new Events(P.scenes, { events: [{ ...event, places: [{ ...spot }] }] }, YEAR); let day = 1; while (day <= daysIn(YEAR) && !happens(event, spot, YEAR, { day, hour, rain, temp })) day++; assert.ok(day <= daysIn(YEAR), `${event.name} never happens at ${spot.name}`);
+  const you = { x: x + off, y, z: W.T.surface(x + off, y, W.T.ground(x + off, y) + 1), a: 0, look: 0, v: 0, walk: true, high: 0 }, now = { hour, day, rain, temp }; return { ...W, P, E, you, now, step: (n = 1) => { for (let i = 0; i < n; i++) P.update(1 / 30, you, now); } };
+};
+const each = (what, f) => Promise.all([]).then(async () => { for (const e of list) if (e.what === what) for (const s of e.places) await f(e, s); });
+
+test('every city lists its events in a way that the game can read', () => {
+  for (const c of readdirSync(new URL('cities/', root))) { if (!existsSync(new URL(`cities/${c}/events.json`, root))) continue;
+    for (const e of json(`cities/${c}/events.json`).events) {
+      assert.ok(KIND[e.what], `${c}: unknown kind ${e.what}`); assert.ok(e.name && e.source, `${c}: ${e.name} needs a name and a source`); for (const p of e.places) for (const [a, b] of p.hours || e.hours) assert.ok(a >= 0 && a < b && b <= 24, e.name); assert.ok((e.chance ?? 1) > 0 && (e.chance ?? 1) <= 1); assert.ok(e.people[0] >= 3 && e.people[0] <= e.people[1] && e.people[1] <= 24, `${e.name}: 3 to 24 people`);
+      assert.ok(!e.weekdays || e.weekdays.every((d) => d >= 0 && d < 7)); assert.ok(e.places.length && e.places.every((p) => p.name && p.at.length === 2 && p.at.every(Number.isFinite)), e.name); for (const l of [e.lines, e.behind, e.lost, e.watching].flat()) if (l) assert.ok(l.length < 70, `too long to read in passing: ${l}`);
+    } }
+});
+test('an event comes by luck, but the same for everybody that day, and only on its days', () => {
+  const run = list[0], days = Array.from({ length: 365 }, (_, i) => i + 1), at = run.places[0], on = days.filter((d) => dayFor(run, YEAR, d)), yes = on.filter((day) => happens(run, at, YEAR, { day, hour: 18 })); assert.ok(on.length > 100 && on.length < 108); assert.ok(yes.length > on.length * .5 && yes.length < on.length * .9, `${yes.length} of ${on.length}`);
+  assert.equal(luck('a'), luck('a')); assert.ok(!yes.some((day) => happens(run, at, YEAR, { day, hour: 12 }))); const swim = list.find((e) => e.what === 'swim'); assert.deepEqual(days.filter((d) => dayFor(swim, YEAR, d)), [1]);
+  const wrap = { season: [[11, 1], [2, 28]] }; assert.ok(dayFor(wrap, YEAR, dayOfYear(YEAR, 12, 24)) && dayFor(wrap, YEAR, 40) && !dayFor(wrap, YEAR, 150));
+});
+test('the run club runs past in a loose pack, off the roads and round you, with somebody always a bit behind', async () => {
+  for (const [most, least] of [[30, 10], [120, 17]]) await each('run', async (e, spot) => {
+    const { P, E, you, step, city, sky, T } = await visit(e, spot, { off: 0, max: most }); step(45); const s = E.on, at = `${e.name}, ${spot.name}`; assert.ok(s, `${at}: nobody runs`); assert.ok(s.cast.length >= least && s.cast.length <= e.people[1], `${at}: ${s.cast.length} runners`); const tail = s.cast.at(-1), last = new Map(); let jump = 0, near = 99, sink = 0, lag = [99, 0], road = 0, n = 0, closest = 99, crowd = 0;
+    for (let i = 0; i < 30 * 150 && E.on === s; i++) {
+      step(); if (i % 2) continue; if (i > 90) crowd = max(crowd, P.list.length); if (s.cast[0].gap === 0 && tail.run > 10 && s.cast.length >= least) { const back = s.cast[0].run - tail.run; lag = [min(lag[0], back), max(lag[1], back)]; } closest = min(closest, s.away(you));
+      for (const p of s.cast) { const q = last.get(p); if (q) jump = max(jump, hypot(p.x - q[0], p.y - q[1])); last.set(p, [p.x, p.y]); if (p.grow < .5) continue; n++; near = min(near, hypot(p.x + p.ox - you.x, p.y + p.oy - you.y)); if (city.step(p.x, p.y) === 0 || (sky.water(p.x, p.y) !== null && p.z < P.skyline.sea + .3)) road++; sink = max(sink, abs(p.z - T.surface(p.x, p.y, p.z + .7))); }
+    }
+    assert.ok(E.on !== s, `${at}: they never leave`); assert.ok(closest < 9, `${at}: they don't come past`); assert.ok(near > .9, `${at}: ${near.toFixed(2)} m from you`); assert.ok(lag[0] > 12 && lag[1] < 62, `${at}: the last one is ${lag.map((v) => v.toFixed(0))} m behind`); assert.ok(jump < .45, `${at}: a jump of ${jump.toFixed(2)}`); assert.ok(sink < .25, `${at}: ${sink.toFixed(2)} m off the ground`); assert.ok(road < n * .003, `${at}: ${road} of ${n} on a road or in the water`);
+    assert.ok(crowd <= most + 6, `${at}: ${crowd} people, the level allows ${most}`); step(60); assert.ok(!E.on, `${at}: straight back again`); assert.ok(!P.list.some((p) => p.run !== undefined));
+  });
+});
+for (const [what, name, reach] of [['dogs', 'dog walkers talk while their dogs chase each other around them', 8.6], ['taichi', 'tai chi in the park, slowly', 8], ['yoga', 'yoga on the grass, one of them asleep', 8]]) test(name, async () => {
+  await each(what, async (e, spot) => {
+    const { P, E, you, step, city, sky, T } = await visit(e, spot, { off: 10, reach: 70, max: 120, hour: (spot.hours || e.hours)[0][0] + .5 }); step(45); const s = E.on, at = `${e.name}, ${spot.name}`; assert.ok(s, `${at}: nobody there`); assert.ok(s.cast.length >= e.people[1] - 2, `${at}: only ${s.cast.length}`); const last = new Map(), clips = new Set(), lift = what === 'yoga' ? .12 : .08; let jump = 0;
+    for (let i = 0; i < 30 * 110; i++) { if (i === 1500) { you.x = spot.at[0] + 3.4; you.y = spot.at[1] + 1; step(2); last.clear(); } step(); for (const p of [...s.cast, ...(s.dogs || [])]) {
+      const q = last.get(p); if (q) jump = max(jump, hypot(p.x - q[0], p.y - q[1])); last.set(p, [p.x, p.y]); assert.ok(hypot(p.x - spot.at[0], p.y - spot.at[1]) < reach + (i > 1500 ? 1 : 0), `${at}: too far`); assert.ok(city.step(p.x, p.y) !== 0 && sky.water(p.x, p.y) === null, `${at}: on a road or in the water`); assert.ok(abs(p.z - T.surface(p.x, p.y, p.z + .7)) < lift, `${at}: not on the ground`); if (p.clip) clips.add(p.clip); if (p.size && i > 1530) assert.ok(hypot(p.x - you.x, p.y - you.y) > .7, `${at}: a dog runs through you`);
+    } } assert.ok(jump < .4, `${at}: a jump of ${jump.toFixed(2)}`); assert.ok(clips.size >= 4, `${at}: ${[...clips]}`); if (what === 'dogs') assert.ok(s.dogs.length >= 5 && s.dogs[0].size < .45); else assert.ok(s.cast.some((p) => p.lost)); if (what === 'yoga') assert.ok(s.cast.some((p) => p.sleeps));
+    you.x += 220; step(60); assert.ok(!E.on && !P.dogs.some((d) => s.dogs?.includes(d)) && !P.list.some((p) => s.cast.includes(p)), `${at}: it doesn't end`);
+  });
+});
+test("on New Year's Day they run into the sea together and back out, and on no other day", async () => {
+  await each('swim', async (e, spot) => {
+    const { P, E, you, now, step, sky } = await visit(e, spot, { off: 14, reach: 90, max: 120, rain: 1, temp: 4 }); step(45); const s = E.on; assert.ok(s, 'nobody swims'); assert.ok(s.runners.length >= 18, `${s.runners.length} swimmers`); const last = new Map(), seen = new Set(); let jump = 0, most = 0, dry = 0, deep = 0;
+    for (let i = 0; i < 30 * 110; i++) { step(); seen.add(s.state); let wet = 0; for (const p of s.runners) { const q = last.get(p); if (q) jump = max(jump, hypot(p.x - q[0], p.y - q[1])); last.set(p, [p.x, p.y]); if (p.z < P.skyline.sea - .08) wet++; deep = max(deep, P.skyline.sea - p.z); assert.ok(hypot(p.x - you.x, p.y - you.y) > .7); } most = max(most, wet); if (s.state === 'wait' && s.t < 5 && wet) dry++; }
+    assert.deepEqual([...seen].sort(), ['in', 'out', 'ready', 'splash', 'wait']); assert.ok(most >= s.runners.length * .5, `only ${most} get wet`); assert.equal(dry, 0, 'somebody stays in the water'); assert.ok(deep < 1.05, `${deep.toFixed(2)} m deep`); assert.ok(jump < .3, `a jump of ${jump.toFixed(2)}`); assert.ok(sky.water(s.old.x, s.old.y) !== null); P.clear(); now.day = 2; step(90); assert.ok(!E.on);
+  });
+});
+test('nobody in an event adds a sound, and an event takes the place of a small scene beside it', async () => {
+  const e = list.find((o) => o.what === 'dogs'), spot = e.places[0], { P, E, now, step } = await visit(e, spot, { reach: 70 }), site = place.scenes.find((s) => s.what === 'frisbee' && hypot(s.at[0] - spot.at[0], s.at[1] - spot.at[1]) < 40); step(45); assert.ok(E.on.cast.every((p) => p.hush) && E.on.dogs.every((d) => d.hush)); P.list = [...E.on.cast]; P.max = 0; step(); assert.equal(P.voices.near, 0); assert.equal(P.voices.chatting, 0); assert.equal(P.steps.length, 0);
+  assert.ok(site && E.takes(site, now)); assert.ok(!E.takes({ at: [spot.at[0] + 90, spot.at[1]] }, now)); assert.ok(!E.takes(site, { ...now, hour: 13 }));
+});

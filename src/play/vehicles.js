@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What makes each vehicle move, in SI units. The rider code reads only these numbers, so a scooter
 // or a boat is a new entry here plus a model, not a rewrite.
 import { fly, float, aloft, docked, board, ashore } from './flight.js'; import { again, beside, climbIn, climbOut, hover, settle } from './hover.js';
@@ -55,7 +56,7 @@ export const VEHICLES = {
     label: 'Helicopter',
     move: hover, put: settle, fits: beside, board: climbIn, leave: climbOut, again, view: 'chase', far: [15.5, 5.4],      // m behind and above, for the view from outside
     mass: 2400, most: 1.7,            // kg with people on board, and the most the rotor lifts, in weights
-    climb: 6.5, sink: 5.5,            // m/s, up and down with the throttle right open and closed
+    climb: 8, sink: 6.8,            // m/s, up and down with the throttle right open and closed
     tilt: 24, lean: 33, back: 21, rear: 34,     // degrees it tilts ahead, with boost, back, and back with Space
     bank: 40, steep: 61, hard: 78, edge: 83,    // degrees at speed: in a turn, with Q or E, with both keys of a side, and with Space on top
     yaw: 84,                          // degrees a second it turns on the spot

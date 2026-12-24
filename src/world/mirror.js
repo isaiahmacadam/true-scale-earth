@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What still water mirrors: a map of how high everything stands, and a search through it along a ray. The map holds the highest
 // point of every 4 m, and of every 8, 16, 32 m and so on above that. The search crosses open water in big strides and looks
 // closely only where something is high enough to be met, so it is quick and never strides over a tower.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Moving traffic and its lights, as you see them: cars, vans and buses, their lamps, and the traffic lights at every junction.
 // What the cars do is decided in src/life/traffic.js. This file only draws it. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

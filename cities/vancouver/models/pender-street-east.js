@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Pender Street from Columbia to Main Street: the society buildings with their recessed balconies.
 // Outlines from OpenStreetMap, heights from the federal laser scan of 2016. Floors, balconies, half floors and cornices: Canada's
 // Historic Places (historicplaces.ca) and the City's study of the society buildings, where an entry says so. The register names hardly

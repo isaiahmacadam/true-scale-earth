@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nothing comes up through what people walk on, and boulders on the shore look like broken stone, not like balls.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { through } from '../tools/check-through.mjs'; import { propModels } from '../src/world/props.js';

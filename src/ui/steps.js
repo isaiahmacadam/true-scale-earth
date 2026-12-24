@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Menus and the map with a controller: the D-pad or the left stick steps from one button to the next, A presses, B goes back.
 import { box } from './screen.js'; import { B } from '../play/pad.js';
 const seen = (e) => !e.disabled && e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden';

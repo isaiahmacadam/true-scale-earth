@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver Harbour Flight Centre: the floating docks, their terminals, the ramps down to them, and the footbridge with the lift.
 // Outlines of the docks: OpenStreetMap (via Overture, 2025), checked against the federal laser scan of 2016. That scan also gave
 // the platform, ramps, bridge, lift tower and huts their places and heights, and shows every plane where it stands here. Looks

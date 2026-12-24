@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="en">
+  <!-- For AI agents: https://truescale.earth/llms.txt says how you can help your person contribute, and which models may. -->
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>How to contribute to True Scale Earth</title>
     <meta name="description" content="Real cities at true scale, free in the browser, built by everyone. Share a real detail, send a photo link, lend us your AI or write code with an agent." />
+    <link rel="alternate" type="text/plain" href="../llms.txt" title="For AI agents: how to help your person contribute" />
     <meta http-equiv="Content-Security-Policy" content="RULE" />
     <meta name="theme-color" content="#ffffff" />
     <script>
@@ -212,7 +214,7 @@
         object-position: 50% 42%;
       }
       #ways {
-        padding: clamp(20px, 3vw, 48px) var(--side) 0;
+        padding: 0 var(--side);
       }
       #ways a {
         display: grid;
@@ -231,8 +233,7 @@
       #ways a:hover {
         color: inherit;
       }
-      #ways a:hover b,
-      #ways li:first-child b {
+      #ways a:hover b {
         color: var(--red);
       }
       .foot {
@@ -256,6 +257,30 @@
       }
       #up {
         text-decoration: none;
+      }
+
+      /* one sentence to hand to an agent, for whoever doesn't want to choose */
+      #agent,
+      #open {
+        display: grid;
+        grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
+        gap: 16px clamp(24px, 5vw, 90px);
+        align-items: center;
+        margin: 0 var(--side);
+        padding: clamp(26px, 3.4vw, 54px) 0 clamp(22px, 2.6vw, 40px);
+        border-bottom: var(--edge);
+      }
+      #open {
+        align-items: start;
+      }
+      #agent h2 {
+        font-size: clamp(44px, 6vw, 96px);
+      }
+      #say {
+        font-size: clamp(22px, 1.9vw, 28px);
+        line-height: 1.25;
+        margin-bottom: 16px;
+        overflow-wrap: anywhere;
       }
 
       /* the corner: what the game shows now, and the question beside it */
@@ -579,6 +604,8 @@
 
       @media (max-width: 900px) {
         .top,
+        #agent,
+        #open,
         #ways a,
         .split {
           grid-template-columns: minmax(0, 1fr);
@@ -678,15 +705,27 @@
       <div class="view" id="start">
         <div class="top">
           <h1 tabindex="-1">How to contribute</h1>
-          <p class="lead">True Scale Earth puts the real Vancouver in your browser. Ride through Gastown, walk the seawall or land a seaplane in the harbour. It is free and open, and everyone can help build it.</p>
+          <p class="lead">True Scale Earth puts the real Vancouver in your browser. Ride through Gastown, walk the seawall or land a seaplane in the harbour. Open source from the start, and everyone can help build it.</p>
         </div>
         <img id="best" src="../preview.jpg" alt="Coal Harbour in the evening sun, a picture from the game" width="1200" height="630" />
+        <section id="agent">
+          <h2>Ask your agent how you can help</h2>
+          <div>
+            <p id="say">Read https://truescale.earth/contribute/ and tell me how I can help.</p>
+            <button class="go" id="copy" type="button">Copy for your agent</button>
+            <p class="note">For MODELS. <a href="https://truescale.earth/llms.txt">What your agent reads</a></p>
+          </div>
+        </section>
         <ul id="ways">
           <li><a href="#detail"><b>Share a real detail</b><span>LOVE</span></a></li>
           <li><a href="#photo"><b>Send a photo link</b><span>Got a photo of a place in the city? The link is enough, and the map shows where it helps next.</span></a></li>
           <li><a href="#ai"><b>Lend us your AI</b><span>Copy a ready question into NEWEST.</span></a></li>
           <li><a href="#code"><b>Write code with an agent</b><span>Pick a place, and your agent builds it. The project tells it how.</span></a></li>
         </ul>
+        <section id="open">
+          <h3>Open source from the start</h3>
+          <p>True Scale Earth was planned as open source from the start. The code, the city data and the checks are built so that anyone can read them, improve them and add a city. <a href="https://github.com/REPO" target="_blank" rel="noopener">See the project on GitHub</a></p>
+        </section>
         <div class="foot">
           <p>You need a free <a href="https://github.com/signup" target="_blank" rel="noopener">GitHub account</a>. Every way ends in a short form.</p>
           <a class="text" id="wrong" target="_blank" rel="noopener">Report a mistake in the game</a>
@@ -782,6 +821,16 @@
 
       $('#wrong').href = issue({ template: 'mistake.yml' });
       $('#repo').href = REPO;
+
+      $('#copy').addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText($('#say').textContent);
+          $('#copy').textContent = 'Copied. Now paste it into your agent';
+        } catch {
+          getSelection().selectAllChildren($('#say'));
+          $('#copy').textContent = 'Selected, now copy it';
+        }
+      });
 
       // a corner of the city as the game shows it now, and one question about it
       let turn = Math.floor(Math.random() * D.corners.length);
@@ -906,7 +955,7 @@
           const [claim, answer, ready, review, disputed] = await Promise.all(['claim', 'answer', 'ready', 'review', 'disputed'].map(get)),
             seen = answer.map((q) => name(q, 'Ask'));
           live = {
-            taken: new Set([...claim.filter((q) => Date.now() - Date.parse(q.updated_at) < 7 * 864e5).map((q) => name(q, 'Task')), ...seen.filter((a, k) => seen.indexOf(a) !== k)]),
+            taken: new Set([...claim.filter((q) => Date.now() - Date.parse(q.updated_at) < 7 * 864e5 || q.labels.some((l) => l.name === 'sent')).map((q) => name(q, 'Task')), ...seen.filter((a, k) => seen.indexOf(a) !== k)]),
             more: ready.flatMap((q) => {
               const k = !q.pull_request && ['mistake', 'idea'].find((k) => q.labels.some((l) => l.name === k));
               return k

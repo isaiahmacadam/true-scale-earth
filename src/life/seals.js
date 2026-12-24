@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Harbour seals: a round head that comes up, looks at you and sinks again, a body gliding by below the surface, and now and then a few of
 // them lying on a boulder that has water all round. They let you look, and are gone when you come too close. Nothing drawn here, see world/sealife.js.
 import { swell } from '../world/swell.js';

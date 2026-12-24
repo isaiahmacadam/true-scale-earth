@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The end of the harbour basin between the convention centre and Canada Place: a level walk above the water with a leaning
 // rail, four glass canopies over benches, light posts and raised beds along the street.
 // Heights and edge: federal LiDAR 2016. The edge is straight there, the mapped shoreline lies up to eight metres out. Trees: city

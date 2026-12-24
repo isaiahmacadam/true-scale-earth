@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Everything that lives along the water, in one place: seals, ducks and geese, herons, and the orcas now and then. Which animals
 // a city has comes from its wildlife.json. All of them keep their distance and nothing can be hurt. Drawn by world/sealife.js.
 import { Herons } from './herons.js';

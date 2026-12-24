@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // While nobody has pressed start: the camera glides slowly past places near the start that look their best, each in its own season
 // and at its own hour, and the picture dips to dark in between. The places are the shots of a city that say "title": true (see
 // shots.js). A place is shown only once everything around it is there, and nothing is loaded for it: the start comes first.

@@ -1,12 +1,14 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The hotel at the street end of Canada Place and the entrance below it. Outlines from the federal LiDAR (2016); storeys, window rows, columns and
 // glass were measured in photos whose place and direction were worked out from the masts of the sails (Rabich, June 2022, and Vellut, April 2011).
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, walls } from '../../../src/world/front.js';
+import { LEAF } from '../../../src/world/flags.js';
 
 const white = { c: '#dfe2e2', r: .42, finish: FINISH.panels }, plain = { c: '#e6e8e7', r: .42 }, shade = { c: '#a9afb1', r: .7, finish: FINISH.panels }, roof = { c: '#bfc1bd', r: .85 }, line = { c: '#aebfc6', r: .3, m: .35 }, dim = { c: '#6f8189', r: .35, m: .35 };
 const lit = { c: '#5b523f', r: .08, m: .35, glow: .7 }, room = [lit, { c: '#5c8596', r: .08, m: .35 }, { c: '#527a8b', r: .08, m: .35 }, { c: '#688f9d', r: .08, m: .35 }];                        // windows in the white walls; which have the light on is a guess
-const sky = [{ c: '#8d9c98', r: .08, m: .35, glow: .7 }, { c: '#86b3c4', r: .06, m: .5 }, { c: '#7dabbd', r: .06, m: .5 }, { c: '#90bccb', r: .06, m: .5 }], blue = [{ c: '#6d8488', r: .08, m: .35, glow: .7 }, { c: '#4a83a6', r: .06, m: .5 }, { c: '#42799c', r: .06, m: .5 }], night = [lit, { c: '#27343a', r: .06, m: .45 }, { c: '#2d3b42', r: .06, m: .45 }, { c: '#222d33', r: .06, m: .45 }];
+const sky = [{ c: '#8fb4c2', r: .08, m: .62, glow: .7 }, { c: '#86b3c4', r: .06, m: .5 }, { c: '#7dabbd', r: .06, m: .5 }, { c: '#90bccb', r: .06, m: .5 }], blue = [{ c: '#5c8ba6', r: .08, m: .62, glow: .7 }, { c: '#4a83a6', r: .06, m: .5 }, { c: '#42799c', r: .06, m: .5 }], night = [lit, { c: '#27343a', r: .06, m: .45 }, { c: '#2d3b42', r: .06, m: .45 }, { c: '#222d33', r: .06, m: .45 }];
 const black = { c: '#20262a', r: .3, m: .3 }, shutter = { c: '#7d868a', r: .6, finish: FINISH.ribs }, red = { c: '#c81f2d', r: .5, glow: .35 }, snow = { c: '#f3f3f1', r: .5, glow: .35 }, rail = { c: '#dfe2e1', r: .4 }, dome = { c: '#39474e', r: .25, m: .4 }, rib = { c: '#1f282d', r: .4, m: .4 };
 
 // The hotel's own directions: u along the side to the east basin, towards the harbour; v from there across to the plaza
@@ -87,8 +89,8 @@ function street(f, s) {
   f.rect(w, 0, LOW, 22, 37.8, 0, white).rect(w, 0, 40.4, 22, BASE, 0, white).rect(w, 5, 20, 22, LOW, 0, white); f.glazing(w, .3, 22, 37.8, 40.4, { bay: 2.4, floor: 9, list: blue, lit: .1, id: 31, line: plain, w: .06, d: -.2, out: -.1 }).rect(w, 0, 37.8, .3, 40.4, 0, plain).quad(w(.3, 37.8, 0), w(22, 37.8, 0), w(22, 37.8, -.2), w(.3, 37.8, -.2), plain).quad(w(.3, 40.4, -.2), w(22, 40.4, -.2), w(22, 40.4, 0), w(.3, 40.4, 0), plain);
   f.grid(w, 22, w.l, 20, BASE, cols.slice(0, 3), [[20.4, 24.2], [27.2, 31.4], [33.6, 36.6], [38.4, 40.6]], { wall: white, panes: night, w: 2.3, deep: .25, lit: .16, id: 33 }); f.glazing(w, 31, w.l, 20.2, 37.4, { bay: 1.4, floor: 1.9, list: night, lit: .1, id: 35, line: dim, w: .05, d: .03, out: .09 });
   // the screen, with the flag on it
-  const [a, b, c, d] = [12.2, 20.6, 29.3, 35.2], m = (a + b) / 2, h = (c + d) / 2, leaf = [[0, -2], [.12, -1], [1.05, -1.12], [.92, -.72], [1.85, .05], [1.6, .2], [1.75, .85], [1.15, .72], [1, 1], [.5, .45], [.72, 1.55], [.38, 1.35], [0, 2.05]]; f.block(w, a - .25, c - .25, b + .25, d + .25, .02, .75, black).rect(w, a, c, b, d, .78, snow).rect(w, a, c, a + 2, d, .8, red).rect(w, b - 2, c, b, d, .8, red);
-  f.shape(w, [...leaf, ...leaf.slice(1, -1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => [m + x, h + y * 1.05]), .78, .82, red);
+  const [a, b, c, d] = [12.2, 20.6, 29.3, 35.2], m = (a + b) / 2, h = (c + d) / 2; f.block(w, a - .25, c - .25, b + .25, d + .25, .02, .75, black).rect(w, a, c, b, d, .78, snow).rect(w, a, c, a + 2, d, .8, red).rect(w, b - 2, c, b, d, .8, red);
+  f.shape(w, LEAF.map(([x, y]) => [m + x * 4.9, h + y * 4.9]), .78, .82, red);
   // the wall round the corner to the plaza: an overhang with two ribbons, a balcony and columns with wide heads
   const p = wall([48, 70.8], [-27.5, 70.8]), L = p.l, K = 58.5; f.rect(p, 0, LOW, L, 34.6, 0, white).rect(p, K, 34.6, L, 37.8, 0, white).rect(p, K, 40.4, L, BASE, 0, white).glazing(p, K, L - .3, 37.8, 40.4, { bay: 2.4, floor: 9, list: blue, lit: .1, id: 41, line: plain, w: .06, d: -.2, out: -.1 }).rect(p, L - .3, 37.8, L, 40.4, 0, plain).quad(p(K, 37.8, 0), p(L, 37.8, 0), p(L, 37.8, -.2), p(K, 37.8, -.2), plain).quad(p(K, 40.4, -.2), p(L, 40.4, -.2), p(L, 40.4, 0), p(K, 40.4, 0), plain);
   const o = at([[48, 74], [-10.5, 74], [-10.5, 70.8], [48, 70.8]]), W2 = [wall([48, 74], [-10.5, 74]), wall([-10.5, 74], [-10.5, 70.8]), wall([48, 70.8], [48, 74])]; for (const x of W2) ribbon(f, x, 34.6, BASE, [[36, 37.9], [39.6, 41.5]], 43); f.flat(o.map((q) => [...q, 34.6]), shade, false).flat(o.map((q) => [...q, BASE]), roof);

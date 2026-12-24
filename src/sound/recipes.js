@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every sound of the city as a few lines of arithmetic. There are no recordings. A recipe fills a list of samples and says how
 // the result is used, so it runs the same in the game and in a test. To add a sound, add a line to RECIPES or call sound.learn().
 //

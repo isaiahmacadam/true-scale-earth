@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The hanging building at 1333 West Georgia Street (1969): twelve dark glass floors that hang from cables over the top of a
 // bare concrete core, high above an open plaza. Nothing but the core touches the ground, so people walk and ride below it.
 // Measured in the 2016 federal laser scan: the square roof (33.4 m, 75.0 m above sea level), the core with its arches (86.8 m
@@ -6,12 +7,13 @@
 // cables over arches, dark glass. The gap below comes out at 11 m twice: from twelve floors of 12 feet, and from the
 // perspective of a photo of 2012. Estimated: the soffit, the doors at the foot of the core, plants and paving.
 // 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd } from '../../../src/world/front.js';
+import { room } from '../../../src/world/lobby.js';
+import { shrubBody } from '../../../src/world/vines.js';
 
 const concrete = { c: '#a19a8d', r: .9, finish: FINISH.concrete }, smooth = { c: '#a19a8d', r: .9, finish: FINISH.concrete }, steel = { c: '#16171a', r: .45, m: .5 }, line = { c: '#1b1b1d', r: .4, m: .5 }, band = { c: '#17181b', r: .12, m: .6 }, roofing = { c: '#9b9a94', r: .95 }, louvre = { c: '#26282a', r: .7 };
-const soffit = { c: '#8a8478', r: .8, glow: .05 }, lamp = { c: '#fff0d2', r: .4, glow: 1.2 }, paving = { c: '#aca598', r: .88, finish: FINISH.slabs }, stair = { c: '#b3ac9f', r: .85 }, wall = { c: '#958e82', r: .9, finish: FINISH.concrete }, soil = { c: '#4d5a35', r: 1, finish: FINISH.meadow }, door = { c: '#2a3033', r: .08, m: .5, glow: .9 }, rail = { c: '#2b2d2f', r: .5, m: .5 };
+const soffit = { c: '#8a8478', r: .8, glow: .05 }, lamp = { c: '#fff0d2', r: .4, glow: 1.2 }, paving = { c: '#aca598', r: .88, finish: FINISH.slabs }, stair = { c: '#b3ac9f', r: .85 }, wall = { c: '#958e82', r: .9, finish: FINISH.concrete }, soil = { c: '#4d5a35', r: 1, finish: FINISH.meadow }, rail = { c: '#2b2d2f', r: .5, m: .5 };
 // dark glass, no two panes quite alike; only a few rooms have their lights on
 const panes = [{ c: '#2c241a', r: .07, m: .6, glow: 2.2 }, { c: '#20242a', r: .05, m: .7 }, { c: '#2b323b', r: .06, m: .7 }, { c: '#1b1e23', r: .05, m: .7 }, { c: '#2e363f', r: .07, m: .7 }, { c: '#242528', r: .05, m: .7 }];
 
@@ -28,8 +30,7 @@ export function build(s) { const F = new Front(s); core(s, F); floors(s, F); cab
 function core(s, F) {
   const low = rect(-CORE, -CORE, CORE, CORE), E = 6.5, rise = (t) => 86.8 + 3.5 * (1 - Math.abs(t) ** 2.3), N = 14;
   for (const f of sides(low)) {
-    const m = f.l / 2; F.hole(f, 0, PLAZA - .3, f.l, LOW, [m - 2.6, PLAZA, m + 2.6, PLAZA + 3.1], .9, { wall: concrete, side: smooth, pane: door });
-    for (const u of [-2.6, -.9, .8, 2.5]) F.bar(f, m + u, PLAZA, m + u + .1, PLAZA + 3.1, -.9, -.82, line); F.bar(f, m - 2.6, PLAZA + 2.3, m + 2.6, PLAZA + 2.4, -.9, -.82, line);
+    const m = f.l / 2; F.hole(f, 0, PLAZA - .3, f.l, LOW, [m - 2.6, PLAZA, m + 2.6, PLAZA + 3.1], .9, { wall: concrete, side: smooth }); room(F, s, f, m - 2.6, m + 2.6, PLAZA + .02, PLAZA + 3.08, { d: -.9, deep: 1.95, doors: [m - 1.13], bay: 1.5, bar: line, id: 3 });
     F.block(f, m - 3.1, PLAZA + 3.1, m + 3.1, PLAZA + 3.35, -.1, 1.4, steel);
   }
   s.solid(low, 90);
@@ -87,8 +88,9 @@ function plaza(s, F) {
     const o = rect(u0, v0, u1, v1), i = rect(u0 + r, v0 + r, u1 - r, v1 - r); F.cornice(o, [[0, k < 2 ? 14 : 20.6], [0, z + .3], [-r, z + .3], [-r, z]], wall); F.flat(i.map((p) => [...p, z]), soil); s.solid(o, z + .3);
     const n = Math.round((u1 - u0) * (v1 - v0) / 2.6); for (let q = 0; q < n; q++) spots.push([u0 + .9 + rnd(k, q, 1) * (u1 - u0 - 1.8), v0 + .9 + rnd(k, q, 2) * (v1 - v0 - 1.8), z - .15, k === 1 ? 1 + rnd(k, q, 3) * 1.1 : .55 + rnd(k, q, 3) * .4]);
   });
-  const leaf = [{ c: '#3d5230', r: 1 }, { c: '#4a6136', r: 1 }, { c: '#34482c', r: 1 }, { c: '#9a4f86', r: 1 }], G = new THREE.IcosahedronGeometry(1, 1), v = G.attributes.position; for (let i = 0; i < v.count; i++) { const m = .84 + rnd(Math.round(v.getX(i) * 50), Math.round(v.getY(i) * 50), Math.round(v.getZ(i) * 50)) * .3; v.setXYZ(i, v.getX(i) * m, v.getY(i) * m, v.getZ(i) * m); } G.computeVertexNormals();
-  spots.forEach(([a, b, z, m], i) => { const p = pt(a, b), t = G.clone(); t.scale(m * 1.15, m, m * 1.15).rotateY(i * 1.7).translate(p[0], z + m * .7, -p[1]); s.raw(t.attributes.position.array, leaf[i % 11 === 5 ? 3 : i % 3]); });
+  const leaf = [{ c: '#3d5230', r: 1 }, { c: '#4a6136', r: 1 }, { c: '#34482c', r: 1 }, { c: '#9a4f86', r: 1 }], G = shrubBody();
+  spots.forEach(([a, b, z, m], i) => { const p = pt(a, b), t = G.clone(); t.scale(m * .8, m * .7, m * .8).rotateY(i * 1.7).translate(p[0], z + m * .45, -p[1]); s.kit.add(t, leaf[i % 3]); });
+  spots.forEach(([a, b, z, m], i) => { const p = pt(a, b); s.shrub(p[0], p[1], z - .05, m * 1.2, m * 1.25, i % 11 === 5 ? [.2, .05, .16, 1] : undefined); });
   // the wall above the lane, with its rail
   const north = [pt(E, 18.2), pt(-16.8, 18.2)]; F.block(frame(north[0], north[1]), 0, 14, 50.3, H + .35, -.35, 0, wall); s.solid(north, H + .35, false); s.railing(north.map((p) => [p[0] - .1, p[1] - .1, H + .35]), .75, rail); s.ledges(wall);
   for (const [a, b, c, d] of [[-7, -9, -4, -9], [4, -9, 7, -9], [22.5, -10, 22.5, -6]]) { const f = frame(pt(a, b), pt(c, d)); F.block(f, 0, (a > 20 ? H : P) + .32, f.l, (a > 20 ? H : P) + .46, -.5, 0, smooth); for (const u of [.2, f.l - .5]) F.block(f, u, a > 20 ? H : P, u + .3, (a > 20 ? H : P) + .32, -.45, -.05, wall); }

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stands on the screen while the city loads. The game tells it how far things are and where its camera is, and says when
 // the real city may show. If anything goes wrong here it steps aside, and the game goes on without it.
 import DrawingWorker from './drawing.worker.js?worker';

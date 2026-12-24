@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The road and sidewalk network: directed lanes, junction turns, signal timing and crossings.
 // Distances are metres along a line, headings are radians counter-clockwise from east.
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));

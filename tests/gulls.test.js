@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Gulls over the real shore: they fly clear of the buildings, come down on something, and leave when you come close.
 import test from 'node:test';
 import assert from 'node:assert/strict';

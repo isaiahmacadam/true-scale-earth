@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How an animal in the water is seen: what stands out of it is an ordinary solid, and the rest of the body shows through the
 // surface, bent and wobbling as water does that, and fainter the more water lies in between. The water itself (water.js) knows
 // nothing of this. The second drawing lies flat on the surface, at the places where the light from the body comes out of it.

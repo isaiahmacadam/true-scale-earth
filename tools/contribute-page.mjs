@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Builds the page for contributors from the real regions, tasks, photo spots and names.
 // usage: node tools/contribute-page.mjs dist/contribute/index.html        .github/workflows/publish.yml runs it, the game itself never shows this page
 import { createHash } from 'node:crypto';
@@ -7,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { CREDIT } from '../src/ui/credit.js';
 import { cityMap } from './city-map.mjs';
 import { corners as views } from './corners.mjs';
+import { forAgents } from './for-agents.mjs';
 import { photoSpots } from './photo-spots.mjs';
 import { LOVE, listed, models as onList, nextSteps } from './next-steps.mjs';
 import { CONFIRMED, FIRST, REPO, confirmed, free, readAll, regions, weight } from './tasks.mjs';
@@ -27,12 +29,13 @@ export function contributePage(root = new URL('..', import.meta.url).pathname.re
   // the browser runs only this page's own code and talks only to GitHub's public list
   const html = read('site/contribute.html'), own = [...html.matchAll(/<script(?: type="module")?>([\s\S]*?)<\/script>/g)].map((m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`).join(' ');
   const rule = `default-src 'none'; script-src ${own}; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'`;
-  return { svg, html: html.replace('"RULE"', () => `"${rule}"`).replace('SHEETW', x1 - x0).replace('SHEETH', y1 - y0).replace('CREDIT', CREDIT).replace('LOVE', LOVE).replace('MODELS', listed(models)).replace('NEWEST', models.filter((m) => m.endsWith(' or higher')).map((m) => m.split(' ').slice(1, 3).join(' ')).join(', ') + ' or later').replace('>DATA<', () => `>${JSON.stringify(data).replaceAll('<', '\\u003c')}<`) };
+  return { svg, html: html.replace('"RULE"', () => `"${rule}"`).replace('SHEETW', x1 - x0).replace('SHEETH', y1 - y0).replace('CREDIT', CREDIT).replace('REPO"', `${REPO}"`).replace('LOVE', LOVE).replaceAll('MODELS', listed(models)).replace('NEWEST', models.filter((m) => m.endsWith(' or higher')).map((m) => m.split(' ').slice(1, 3).join(' ')).join(', ') + ' or later').replace('>DATA<', () => `>${JSON.stringify(data).replaceAll('<', '\\u003c')}<`) };
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = process.argv[2]; if (!out) { console.log('Where should the page go? For example: node tools/contribute-page.mjs dist/contribute/index.html'); process.exit(1); }
   const { html, svg } = contributePage(), beside = (f) => join(dirname(out), f); mkdirSync(dirname(out), { recursive: true }); writeFileSync(out, html); writeFileSync(beside('map.svg'), svg);
   for (const w of [500, 600]) copyFileSync(new URL(`../node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-${w}-normal.woff2`, import.meta.url), beside(`barlow-${w}.woff2`));
-  console.log(`The page for contributors is in ${out}`);
+  const files = forAgents(); for (const f in files) { const to = beside(`../${f}`); mkdirSync(dirname(to), { recursive: true }); writeFileSync(to, files[f]); }         // what agents read, from the root of the website
+  console.log(`The page for contributors is in ${out}, with ${Object.keys(files).length} pages for agents beside it`);
 }

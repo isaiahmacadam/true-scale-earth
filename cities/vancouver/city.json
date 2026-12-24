@@ -26,6 +26,7 @@
     49.34
   ],
   "where": { "lat": 49.2827, "lon": -123.1207, "tz": "America/Vancouver" },
+  "warm_lamps": [980, -75, 330],
   "seasons": { "Blossom": 95, "Summer": 196, "Autumn": 299, "Winter": 15 },
   "overture_release": "2026-12-16.0",
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
@@ -57,9 +58,11 @@
       "addresses": "property-addresses",
       "parcels": "property-parcel-polygons",
       "one_way": "one-way-streets",
+      "bikeways": "bikeways",
       "lidar": "lidar-2022",
       "food_carts": "food-vendors",
-      "taxes": { "id": "property-tax-report", "select": "legal_type,land_coordinate,zoning_district,zoning_classification,year_built", "where": "report_year='2026'" }
+      "taxes": { "id": "property-tax-report", "select": "legal_type,land_coordinate,zoning_district,zoning_classification,year_built", "where": "report_year='2026'" },
+      "permits": { "id": "issued-building-permits", "select": "issuedate,typeofwork,address,projectdescription,propertyuse,geom", "where": "typeofwork in ('New Building','Demolition / Deconstruction')" }
     }
   }
 }

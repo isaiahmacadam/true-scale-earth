@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The other ride: a stand-up electric scooter like the ones on the city's docks. Our own design, with no company marks. 3D made with: Claude Opus 5.6
 // Forward is +x, origin on the ground under the middle of the deck.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
+import { shadeSmall } from '../world/small.js';
 import { AMBER, CLEAR, DARK, REAR as RED, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, sweep, turned } from './parts.js';
 
 const T = { c: '#188f8b', r: .24, m: .18 }, MAT = { c: '#232629', r: .95 }, D = .127, REAR = -.46, FRONT = .52, lerp = (a, b, t) => a + (b - a) * t;
@@ -17,7 +19,7 @@ const guard = (k, x, a0, arc, s) => { const rows = [], prof = [[-.044, .136], [-
 
 export class Scooter {
   constructor(scene) {
-    this.g = new THREE.Group(); const mat = kitMaterial({ key: 'bike', slim: true }), mesh = (g, p) => { const m = new THREE.Mesh(slim(g), mat); m.castShadow = m.receiveShadow = true; (p || this.g).add(m); return m; };
+    this.g = new THREE.Group(); const mat = kitMaterial({ key: 'bike', slim: true }), mesh = (g, p) => { const m = new THREE.Mesh(slim(g), mat); m.castShadow = m.receiveShadow = true; (p || this.g).add(m); return shadeSmall(m, 1.3); };
     // the deck: a flat hull with round edges that narrows to both ends and runs up into the neck
     let k = new Kit(); sweep(k, [[-.4, .152], [-.33, .15], [-.05, .147], [.18, .147], [.29, .158], [.365, .2], [.405, .28], [.42, .375]], (t) => { const u = Math.min(1, t * 1.55); return [t < .64 ? .055 + .038 * Math.sin(Math.min(1, u * 1.6 + .12) * Math.PI / 2) * (t > .52 ? 1 - (t - .52) * 2.2 : 1) : lerp(.067, .034, Math.min(1, (t - .64) / .3)), lerp(.031, .034, t), 4.2 - t * 1.6]; }, T, 34);
     for (let i = 0; i < 9; i++) pod(k, .5 - Math.abs(i - 4) ** 2 * .006, .016, .0125, .0024, MAT, -.08, .184, -.062 + i * .0155); for (const s of [1, -1]) { pod(k, .34, .012, .006, .002, SHELL, -.07, .145, s * .0945); pod(k, .05, .012, .004, .0015, AMBER, .08, .146, s * .0985); k.loft([[-.31, .16, .012], [-.4, .15, .011], [REAR, D, .012]].map(([x, y, h]) => oval(.006, h, 4, 10).map(([a, b]) => [x, y + b, s * .056 + a])), DARK, { closed: true, caps: true }); turned(k, [REAR, D, s * .058], [REAR, D, s * .072], [[0, .014], [.8, .012], [1, .001]], STEEL, 10); }

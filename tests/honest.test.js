@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What keeps a contributed place honest: certainty labels, normal sizes, exceptions, and taking a place back.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { areaAt, problems, status } from '../src/city/places.js'; import { CLASSES, checkModels, checkRideable, outside } from '../tools/check-sizes.mjs'; import { covers, incomplete } from '../tools/exceptions.mjs'; import { VEHICLES } from '../src/play/vehicles.js';

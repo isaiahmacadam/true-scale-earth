@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Two faces of a model in the same place would flicker, because a graphics card can't tell which one is in front. So the one
 // that was added later gets a rank above the earlier one, and the material draws it a hair nearer (see closer() in shared.js).
 const LEAST = .04, GAP = .03, MOST = 3, CELL = 10;               // twice the m² that count, m between two faces that count as one, the highest rank, m of a square

@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Shared helpers for the data pipeline. Units are metres everywhere."""
 import json, os, sys
 from pathlib import Path
@@ -52,18 +53,27 @@ def sample(r, x, y, order=1):
     return map_coordinates(r, [w, c], order=order, mode="nearest")
 
 
-def drawn(at=.5, more=0, water=False):
+def drawn(at=.5, more=0, water=False, name="ground4.npy", heights=None):
     """The ground as the game draws it (Terrain.ground in src/city/terrain.js) from the 4 m heights, once per metre: at
     cell centres (.5), or at whole metres with one row and column more (0, 1). What has to meet the land without a step
     is measured against this, not against the finer model it was made from. The land's own height carries on past the shore
     (Terrain.level); with `water` the sea has its bed there, as for whoever stands in it (Terrain.ground)."""
     from scipy.sparse import csr_matrix
-    q = np.load(CACHE / "ground4.npy")
+    q = np.load(CACHE / name) if heights is None else heights
     def weights(n):
         f = np.clip((np.arange(n * 4 + more) + at) / 4, 1, n - 1.001); i = f.astype(int); u = f - i; k = np.arange(len(f))
         return csr_matrix((np.concatenate([(1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2]), (np.tile(k, 3), np.concatenate([i - 1, i, np.minimum(i + 1, n - 1)]))), (len(f), n), dtype=np.float32)
     z = (weights(q.shape[1]) @ (weights(q.shape[0]) @ q).T).T.astype(np.float32)
     return np.where(np.load(CACHE / "sea.npy"), np.minimum(z, CFG["sea_level"] - 1), z) if water else z
+
+
+def firm(reach=0):
+    """ground.npy with the seabed from `reach` metres past the shore on. In the file the land carries on past the shore at its own
+    level, for the drawing. Whoever asks what a bridge stands over has to see the water, or its first metres count as a path on land."""
+    from scipy.ndimage import distance_transform_edt
+    z = np.load(CACHE / "ground.npy"); sea = np.load(CACHE / "sea.npy")
+    if reach: sea = distance_transform_edt(sea) > reach
+    z[sea] = np.minimum(z[sea], CFG["sea_level"] - 1); return z
 
 
 def flagged(s, flag, key="road_flags"):

@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { defineConfig } from 'vite';
 import icons from './tools/icons.mjs';
-import comments, { page } from './tools/comments.mjs';
+import comments, { notes, page } from './tools/comments.mjs';
 import policy from './tools/policy.mjs';
 import sketch from './tools/sketch.mjs';
 import tight from './tools/tight.mjs';
 // Relative paths, so a build runs from any folder or host. PLAIN_NAMES=1 drops the hashes from file names.
 const plain = process.env.PLAIN_NAMES ? { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } : {};
-export default defineConfig({ base: './',  plugins: [tight(), icons(), comments(), page(), sketch(), policy()], build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900, rollupOptions: { output: plain } }, worker: { format: 'es', rollupOptions: { output: plain } } });
+export default defineConfig({ base: './',  plugins: [tight(), icons(), comments(), page(), sketch(), policy()], build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900, rollupOptions: { output: plain } }, worker: { format: 'es', plugins: () => [notes()], rollupOptions: { output: plain } } });

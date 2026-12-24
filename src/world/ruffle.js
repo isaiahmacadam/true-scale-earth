@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The small waves that the wind draws on the water, too fine for the mesh: ripples of 20 cm up to swells of 50 m, as three
 // repeating pictures of their slope. They are worked out once per frame and then only looked up, which is cheaper than adding
 // waves up for every pixel, and from afar the lookup blends them the way the eye does. What gets blended away is not lost: it is

@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Compares the buildings and the ground in the game with the official laser scan.
 
 usage: python tools/check_shapes.py [city]        lists what differs and exits with an error if anything unexplained does

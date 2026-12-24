@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Robson Square: the garden that climbs three blocks from the Art Gallery to the Law Courts (Arthur Erickson with the landscape
 // architect Cornelia Hahn Oberlander, 1979). A sunken plaza on both sides of Robson Street with two glass domes over the skating
 // rink, a grass mound, steps with ramps cut through them, pools that spill from terrace to terrace, and planted decks.
@@ -6,10 +7,10 @@
 // Outlines of the block: OpenStreetMap. Materials and planting: The Cultural Landscape Foundation (concrete, pink granite paving,
 // pines, magnolias and maples in boxes). Estimated: the glass fronts below street level, windows under the terraces, the
 // lines of the ramps. The sculptures on the square are artworks and are left out. 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Kit } from '../../../src/world/kit.js';
 import { Front, frame, pick, rnd } from '../../../src/world/front.js';
+import { shrubBody } from '../../../src/world/vines.js';
 
 const concrete = { c: '#a4967f', r: .9, finish: FINISH.concrete }, cap = { c: '#b0a28b', r: .88 }, paving = { c: '#a8968a', r: .88, finish: FINISH.slabs }, stair = { c: '#ab9d87', r: .9 }, ramp = { c: '#b9ab94', r: .88 }, floor = { c: '#9b9186', r: .8, finish: FINISH.slabs }, soil = { c: '#54663a', r: 1, finish: FINISH.meadow }, grass = { c: '#5d7a35', r: 1, finish: FINISH.meadow };
 const water = { c: '#2f4a4c', r: .03, m: .55 }, falls = ['#8fa5a8', '#a7babc', '#c3d0d0', '#7c9396'].map((c) => ({ c, r: .12, m: .15 })), steel = { c: '#d9dbd8', r: .45, m: .3 }, bar = { c: '#3a3632', r: .5, m: .4 }, lamp = { c: '#ffe2b0', r: .5, glow: .5 }, dome = { c: '#8fa39d', r: .05 };
@@ -24,6 +25,7 @@ export const at = { x: -88, y: -317, radius: 120 };
 
 export function build(s) { const F = new Front(s).glass(dome), g = garden(s, F); pit(s, F, g); mound(s, g); street(s, F, g); terraces(s, F, g); upper(s, F, g); s.ledges(concrete); g.done(); F.done(); }
 
+const TONES = ['#34452a', '#3c5030', '#2f3f27', '#435531', '#485532'];
 // What all parts share: level pieces of ground, planted beds with a raised edge, pools, trees and shrubs
 export function garden(s, F) {
   const shrubs = [], o = {
@@ -31,7 +33,7 @@ export function garden(s, F) {
     steps(a, b, c, d, st = stair, rise = .165, q) { s.steps(pt(...a), pt(...b), pt(...c), pt(...d), st, { rise, ...q }); return o; },
     edge(u0, v0, u1, v1, z, h = .4, w = .3) { F.cornice(rect(u0, v0, u1, v1).map((p) => p), [[0, z - .3], [0, z + h], [-w, z + h], [-w, z - .1]], cap); s.solid([...rect(u0, v0, u1, v1), pt(u0, v0)], z + h, false); return o; },
     bed(u0, v0, u1, v1, z, { h = .35, n = 1, size = 1, under } = {}) { o.flat(u0, v0, u1, v1, z, soil, under === undefined ? undefined : { under }); o.edge(u0, v0, u1, v1, z, h); const m = Math.round((u1 - u0) * (v1 - v0) / 3 * n); for (let i = 0; i < m; i++) o.shrub(u0 + .7 + rnd(u0, v0, i, 1) * (u1 - u0 - 1.4), v0 + .7 + rnd(u0, v0, i, 2) * (v1 - v0 - 1.4), z, (.5 + rnd(u0, v0, i, 3) * .6) * size); return o; },
-    shrub(u, v, z, r) { const [x, y] = pt(u, v); shrubs.push({ x, y, z: z + r * .45, a: u * 3, s: r, tone: ['#3f5230', '#4b6238', '#37492c', '#53673a', '#5b6a3c'][Math.floor(rnd(Math.round(u * 9), Math.round(v * 9)) * 5)] }); return o; },
+    shrub(u, v, z, r) { const [x, y] = pt(u, v); shrubs.push({ x, y, z: z + r * .3, r, low: z, a: u * 3, s: r * .72, tone: TONES[Math.floor(rnd(Math.round(u * 9), Math.round(v * 9)) * 5)] }); return o; },
     pool(u0, v0, u1, v1, z) { o.flat(u0, v0, u1, v1, z, water); o.edge(u0, v0, u1, v1, z, .22, .45); return o; },
     trees(list) { for (const [u, v, h, r, k] of list) s.tree(...pt(u, v), h, r ?? h * .33, k ?? 0); return o; },
     // a slim railing along an open edge, through points in plan
@@ -40,7 +42,8 @@ export function garden(s, F) {
     fall(u0, u1, v, z0, z1) { const f = line([u1, v], [u0, v]); const n = Math.round(f.l / .3); for (let i = 0; i < n; i++) F.rect(f, i / n * f.l, z0, (i + 1) / n * f.l, z1, .1 + rnd(i, z0) * .08, falls[Math.floor(rnd(i, u0, z1) * 4)]); F.rect(f, 0, z1, f.l, z1 + .05, .2, water); return o; },
     // glass between concrete bands on a wall from a to b
     windows(a, b, z0, z1, { list = panes, lit = .35, bay = 2.4, d = .08, id = 0 } = {}) { F.glazing(line(a, b), .4, line(a, b).l - .4, z0, z1, { bay, floor: z1 - z0, list, lit, id, line: bar, w: .05, d }); return o; },
-    done() { const k = new Kit(), b = new THREE.IcosahedronGeometry(1, 1), p = b.attributes.position; for (let i = 0; i < p.count; i++) { const q = [p.getX(i), p.getY(i), p.getZ(i)], w = .74 + rnd(...q.map((c) => Math.round(c * 40))) * .42; p.setXYZ(i, q[0] * w, q[1] * w * .85, q[2] * w); } b.computeVertexNormals(); k.add(b, { c: '#fff', r: 1, paint: 1 }); if (shrubs.length) s.instances(k.build(), shrubs); },
+    done() { const k = new Kit(); k.add(shrubBody(.85), { c: '#fff', r: 1, paint: 1 }); if (shrubs.length) s.instances(k.build(), shrubs); for (const q of shrubs) s.shrub(q.x, q.y, q.low - .06, q.r * 1.1, q.r * 1.15);
+    },
   }; return o;
 }
 

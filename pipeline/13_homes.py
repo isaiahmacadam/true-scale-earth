@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Apartment towers: which buildings are homes, when they were built, and what that says about their look.
 
 Year built and ownership come from the city's property tax records, joined to each building through the parcel it stands

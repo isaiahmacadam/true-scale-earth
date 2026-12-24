@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streets that have seen better days: how closed shops look, tags on blind walls, and what lies on the sidewalk. Adds its words to
 // oldfront.js; docs/OLD-STREETS.md lists them. It shows a place as it is, with the belongings of people who live there. No person,
 // no drug use and no crime is part of it, and nothing here can be broken, taken or kicked over.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A gangway from a quay down to a floating dock: a ribbed deck between two light trusses that are its railings, as marinas have them.
 // 3D made with: Claude Opus 5.6
 import { frame } from './front.js';

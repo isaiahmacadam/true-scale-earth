@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Carries out public/places.json when the game is published.
 // usage: node tools/apply-places.mjs before    puts places back to their last checked version, run before the build
 //        node tools/apply-places.mjs after     takes hidden places out of the finished build in dist/

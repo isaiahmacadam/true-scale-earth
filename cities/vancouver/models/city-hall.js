@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver City Hall, 1936 (architects Townley and Matheson): white-grey stepped tower with a red clock on four sides, white
 // light lines along the roof edges, both porches, the north steps and the statue of Captain Vancouver.
 // Measured in the federal laser scan (Lower Mainland 2016, tiles marked 2018) to about 10 cm: outline, every roof and parapet (56.2,
@@ -150,11 +151,7 @@ function clocks(s) {
 
 // The flagpole on the roof, with Canada's flag
 function flag(s) {
-  const p = pt(-.2, -.6), white = { c: '#f2f1ec', r: .85 }, cloth = { c: '#c8202c', r: .85 }, L = 4.6, W = 2.3; s.rod([...p, 86.3], [...p, 102.1], .075, white, 8); s.kit.ball(.16, steel, p[0], 102.15, -p[1], 8);
-  const leaf = [[0, -.44], [.03, -.2], [.27, -.23], [.23, -.12], [.45, .07], [.39, .11], [.43, .26], [.29, .23], [.26, .29], [.13, .16], [.18, .39], [.09, .35], [0, .5]], half = [...leaf, ...leaf.slice(1, -1).reverse().map(([x, y]) => [-x, y])].reverse(), wave = (x) => Math.sin(x * 1.7) * .2 * Math.min(1, x);
-  const m = s.part((k) => { const add = (pos, st) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); k.add(g, st); }, quad = (a, b, c, d) => [...a, ...b, ...c, ...a, ...c, ...d], sheet = (a, b, st) => { for (let i = 0; i < 4; i++) { const x = a + (b - a) * i / 4, y = a + (b - a) * (i + 1) / 4, q = [[x, 0, wave(x)], [y, 0, wave(y)], [y, W, wave(y)], [x, W, wave(x)]]; add([...quad(...q), ...quad(...[...q].reverse())], st); } };
-    sheet(0, L / 4, cloth); sheet(L / 4, L * .75, white); sheet(L * .75, L, cloth); for (const e of [1, -1]) add(THREE.ShapeUtils.triangulateShape(half.map((q) => new THREE.Vector2(...q)), []).flatMap((t) => (e > 0 ? t : [...t].reverse()).flatMap((i) => { const x = L / 2 + half[i][0] * W * .85; return [x, W / 2 + half[i][1] * W * .85, wave(x) + e * .03]; })), cloth); });
-  m.position.set(p[0], 99.6, -p[1]); let time = 0; s.moving.push((dt, v) => { const near_ = Math.hypot(v.x - p[0], v.y - p[1]) < 1200; m.visible = near_; if (near_) { time += dt; m.rotation.y = .3 + Math.sin(time * .5) * .2 + Math.sin(time * 1.7) * .05; } });
+  const p = pt(-.2, -.6), white = { c: '#f2f1ec', r: .85 }; s.rod([...p, 86.3], [...p, 102.1], .075, white, 8); s.kit.ball(.16, steel, p[0], 102.15, -p[1], 8); s.flag('canada', ...p, 101.9, 4.6);
 }
 
 // The north edge of the terrace: a wall over four metres high, planting along it, and the broad steps in two flights

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // People: how they are posed, dressed, painted and drawn, in three versions for near, middle and far. Their shapes come from world/bodies.js,
 // which is loaded after the start.
 // Everybody is drawn from the same shape. Height, build, colours, hair and clothes come with each person, and the pose comes from the

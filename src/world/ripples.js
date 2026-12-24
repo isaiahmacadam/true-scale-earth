@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The water around you as something you can stir: a square of small cells that passes waves on to its neighbours. Hulls, splashes
 // and the air under a rotor push it down, and bow waves, wakes and rings follow by themselves. It carries foam as well, and it
 // rests, at no cost, when nothing has touched it for a while. Plain arrays, so the game can ask it for heights.

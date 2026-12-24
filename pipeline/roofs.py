@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Roof shapes for a hand-made model, read from the laser scan, so that nobody has to guess a ridge or a shed roof.
 
 usage: python pipeline/roofs.py cities/vancouver/models/granville-island.json

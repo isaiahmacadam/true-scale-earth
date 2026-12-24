@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver Art Gallery: the granite courthouse of 1912 between Georgia, Howe and Hornby Streets, with its dome, columned porches,
 // stone lions, copper roofs, the annex behind it and the dark stepped terrace on the Howe Street side.
 // Measured in the 2016 federal laser scan to about 10 cm: the ground (30.4 m above sea level), every landing of the steps, terraces

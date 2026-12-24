@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """One set of lanes for every real roadway: how wide it is on each side, where its lanes run, and what is painted.
 
 The map gives a line per roadway, and two lines where a street is divided. Each line gets its own lanes here. Where two

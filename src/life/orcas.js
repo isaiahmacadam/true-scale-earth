@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A family of orcas, now and then. They travel along a line through the bay, breathe a few times close together, and go down
 // for a while. They hold their course at a distance and dive when a boat or a plane comes near. Nothing drawn here, see world/sealife.js.
 import { swell } from '../world/swell.js';

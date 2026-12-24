@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How a room you can walk into is lit and what its surfaces look like. The light is worked out for the room alone: its lamps, the
 // daylight through its real windows, the sun when it reaches them, and what the walls throw back. It costs nothing until a room is open.
 // Everything is in the room's own metres: x along the street front, y up from its floor, z out to the street (so inside is negative).

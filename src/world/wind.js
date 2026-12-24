@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The one wind of the city: which way it goes, how strong it is, its gusts, and where land and buildings keep it off. Everything
 // that moves in the wind asks here: the plane now, and the water, the trees and the sounds as they come to use it.
 // Plain mathematics, nothing drawn here. World axes: x east, y north, z up. Speeds in metres a second.

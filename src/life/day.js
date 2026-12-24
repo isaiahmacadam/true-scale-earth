@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How full the streets are through the day. The curves are guesses in the usual shape of a downtown weekday, not counts.
 import { TRAFFIC } from '../settings.js';
 

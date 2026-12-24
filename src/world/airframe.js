@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Tools for the bodies of aircraft: a smooth skin over a few cross-sections, with real window openings, frames, seams and stripes
 // that follow the surface, and wings and struts. Forward is +x, up +y, right +z, in metres. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

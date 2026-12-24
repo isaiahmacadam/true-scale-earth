@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Metro trains and the track they run on. The cars are our own design in the size of the real ones, with no operator's
 // colours or marks. A car's origin is on the rail head at its middle, forward is +x. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

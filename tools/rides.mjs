@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The long rides, walks and flights through every finished city, as many side by side as this computer has processors.
 // tools/check.mjs runs them all. The checks on GitHub share them between several computers, which takes minutes instead of half an hour:
 // usage: node tools/rides.mjs [--part 2/6] [--as-on-main | --list-known-faults]     the two switches are explained in tools/check.mjs

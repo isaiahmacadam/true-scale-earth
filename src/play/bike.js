@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The ride: an electric city bike with a front carrier and wide fenders, inspired by Vancouver's share bikes.
 // Our own design, with no company marks. 3D made with: Claude Opus 5.6 Forward is +x, origin on the ground under the pedals.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
+import { shadeSmall } from '../world/small.js';
 import { AMBER, CLEAR, DARK, REAR, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, sweep, turned } from './parts.js';
 
 const G = { c: '#3fa04a', r: .24, m: .18 }, SOFT = { c: '#26292c', r: .72 }, R = .345, lerp = (a, b, t) => a + (b - a) * t;
@@ -32,7 +34,7 @@ function tray(k, at) {
 
 export class Bike {
   constructor(scene) {
-    this.g = new THREE.Group(); const mat = this.mat = kitMaterial({ key: 'bike', slim: true }), mesh = (g, p) => { const m = new THREE.Mesh(slim(g), mat); m.castShadow = true; m.receiveShadow = true; (p || this.g).add(m); return m; };
+    this.g = new THREE.Group(); const mat = this.mat = kitMaterial({ key: 'bike', slim: true }), mesh = (g, p) => { const m = new THREE.Mesh(slim(g), mat); m.castShadow = true; m.receiveShadow = true; (p || this.g).add(m); return shadeSmall(m, 1.3); };
     // the frame: one low beam to step over, thick where the battery sits, a seat tube and a rear triangle
     let k = new Kit(); sweep(k, [[.462, .775], [.41, .66], [.31, .49], [.17, .385], [.02, .345], [-.12, .345]], (t) => [lerp(.029, .043, Math.min(1, t * 2.2)) - Math.max(0, t - .8) * .05, .036 + Math.sin(Math.min(1, t * 1.15) * Math.PI) * .026, 2.8], G, 26); sweep(k, [[.345, .565], [.24, .45], [.1, .386], [.0, .374]], (t) => [.026, .033 * Math.sin(Math.PI * Math.min(.92, .16 + t * .8)) + .004, 3], SOFT, 14);
     turned(k, [-.1, .33, 0], [-.205, .84, 0], [[0, .034], [.1, .03], [.75, .0245], [.93, .0245], [.94, .029], [1, .029], [1, .016]], G, 16); k.rod([-.2, .82, 0], [-.236, .985, 0], .0135, STEEL, 14); pod(k, .03, .018, .055, .006, DARK, -.215, .835, .02); saddle(k, -.24, 1.03);

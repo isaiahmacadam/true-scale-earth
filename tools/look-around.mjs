@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Goes along routes at the eye height of a rider and takes pictures: ahead at every stop, and to each side in turn. Look at every
 // sheet as somebody who knows the place would: bent or gaping ground, things that float, sink, stick out or face the wrong way.
 // usage: npm run build, then: node tools/look-around.mjs <folder> [--routes words,to,match] [--every 20] [--hour 15] [--weather clear|rain]

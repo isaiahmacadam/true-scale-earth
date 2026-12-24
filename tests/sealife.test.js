@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The animals along the real shore: they stay where they belong, move without jumps, keep their distance and are never hurt.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Hastings Street from Columbia to Main: tall old hotels between low shops, the tan block at Main Street with its deep cornice, and the
 // lot where a hotel came down in 2024, now a place for the neighbourhood behind a fence.
 // Outlines from OpenStreetMap, heights from the federal laser scan of 2016. How the shops are closed follows the City's count of spring 2026,

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Trains that run to a timetable. A track is a line with stops; every train on it drives the same way: it speeds up, keeps to
 // the limit, slows down for bends and stops, and waits at the platform. So one table of time and place serves them all, and
 // where a train is follows from when it left. Nothing here draws anything. Distances in metres, times in seconds.

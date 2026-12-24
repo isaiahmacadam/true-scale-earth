@@ -1,0 +1,50 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// The Stanley Park seawall as it is published: a level and smooth path, a wall without holes, and one line along it.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { humps } from '../tools/check-humps.mjs'; import { checkWaves, sayWaves, waves } from '../tools/check-waves.mjs'; import { Seawall, runsOf, stops, wallShape, TALL, KERB } from '../src/world/seawall.js'; import { Solid } from '../src/world/solid.js';
+
+const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
+const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base), P = T.path, { walls, lines } = runsOf(raw('seawall.bin'));
+
+test('the path is level from side to side and never bumpy', () => {
+  assert.ok(P, 'the map has paths with heights of their own'); let tilted = 0, bumpy = 0, steep = 0, n = 0;
+  for (let i = 0; i + 2 < P.x.length; i++) {
+    if (P.last[i] || P.last[i + 1] || P.f[i] < 63 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63 || (P.f[i + 2] & 63) < 63) continue; n++;
+    const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] - dy / L * o, P.y[i] + dx / L * o), a = z(0), b = T.level(P.x[i + 1], P.y[i + 1]), c = T.level(P.x[i + 2], P.y[i + 2]);
+    if (Math.abs(z(1.2) - z(-1.2)) > .12) tilted++; if (Math.abs(a - 2 * b + c) > .12) bumpy++; if (Math.abs(b - a) / L > .12) steep++;
+  }
+  assert.ok(n > 2000, `${n} points`); assert.ok(tilted / n < .02, `${tilted} of ${n} points lean`); assert.ok(bumpy / n < .005, `${bumpy} of ${n} points bump`); assert.ok(steep / n < .01, `${steep} of ${n} points are steep`);
+});
+
+test('the granite wall has no holes, stands on its foot and follows the path', () => {
+  let long = 0; assert.ok(walls.length > 5);
+  for (const w of walls) for (let i = 1; i < w.length; i++) {
+    const [ax, ay] = w[i - 1], [x, y, path, foot, cap] = w[i], L = Math.hypot(x - ax, y - ay); long += L; assert.ok(L > .3 && L < 3.4, `a slab of ${L} m at ${x}, ${y}`); assert.ok(path > foot && Math.abs(cap - path) < .4, `the wall at ${x}, ${y}: path ${path}, foot ${foot}, top ${cap}`);
+  }
+  assert.ok(long > 4000, `${long} m of wall`); const g = wallShape(walls[0].slice(0, 6), 0, 5, [0, 2, 4, 6, 8, 10]), pos = g.attributes.position; let top = -99; for (let i = 0; i < pos.count; i++) { assert.ok(Number.isFinite(pos.getX(i) + pos.getY(i) + pos.getZ(i))); top = Math.max(top, pos.getY(i)); }
+  // its faces look outwards: the tops of the slabs up, the blocks towards the water, which is on the right of the run
+  const nor = g.attributes.normal, st = g.attributes.stone, [a, b] = walls[0], l = Math.hypot(b[0] - a[0], b[1] - a[1]), out = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l]; let up = 0, down = 0;
+  for (let i = 0; i < pos.count; i++) { if (st.getZ(i) === 0 && nor.getY(i) > .9) up++; if (st.getZ(i) === 0 && nor.getY(i) < -.9) down++; } assert.ok(up > 8 && down <= up, `${up} corners look up, ${down} down`);
+  const first = [...Array(pos.count).keys()].filter((i) => st.getZ(i) === 1 && Math.abs(nor.getX(i) * out[0] - nor.getZ(i) * out[1]) > .5); assert.ok(first.length && first.every((i) => nor.getX(i) * out[0] - nor.getZ(i) * out[1] > 0), 'the blocks look at the water');
+  assert.ok(top > walls[0][0][2] + KERB && top < walls[0][0][2] + KERB + TALL + .5);
+});
+
+test('one line divides riders and walkers, in long runs and not in pieces', () => { const all = lines.reduce((a, l) => a + l.points.length, 0); assert.ok(lines.length < 40, `${lines.length} pieces`); assert.ok(all / lines.length > 40, `${all / lines.length} points in each`); });
+
+test('a hump is found, and neither a slope nor a step is one', () => {
+  const line = (f) => Array.from({ length: 100 }, (_, i) => f(i * 2)), peak = (s) => 3 + 6 * Math.exp(-(((s - 90) / 6) ** 2));
+  assert.deepEqual(humps(line(peak)).map(([i]) => i), [45]); assert.equal(humps(line((s) => 3 + s * .12)).length, 0); assert.equal(humps(line((s) => (s > 100 ? 7 : 3))).length, 0); assert.equal(humps(line((s) => 3 + .6 * Math.sin(s / 9))).length, 0);
+});
+
+test('the walks along the quays are flat: they neither wave nor lean, least of all at the marina in Coal Harbour', () => {
+  const all = checkWaves(), marina = all.find((q) => q.name === 'Coal Harbour marina'), sum = (k) => all.reduce((a, q) => a + q[k].length, 0); assert.ok(all.length > 8, `${all.length} walks`);
+  assert.equal(marina.wave.length + marina.lean.length, 0, sayWaves([marina])); assert.ok(marina.high - marina.low < .3, sayWaves([marina])); assert.ok(sum('wave') < 120 && sum('lean') < 150, sayWaves(all));
+  const line = Array.from({ length: 80 }, (_, i) => [i, 0]); assert.ok(waves(line, (x) => 3 + .3 * Math.sin(x / 4)).wave.length > 20); assert.equal(waves(line, (x) => 3 + x * .05).wave.length, 0); assert.ok(waves(line, (x, y) => 3 + y * .1).lean.length > 60);
+});
+
+test('what stops a rider at the granite slabs stays at the slabs, and never runs across the city', () => {
+  const W = new Solid(), all = new Set(); new Seawall({ add() {} }, raw('seawall.bin'), { city: W }); for (const l of W.walls.values()) for (const w of l) all.add(w);
+  assert.ok(all.size > 500, `${all.size} pieces`); for (const w of all) { assert.ok(Math.hypot(w.bx - w.ax, w.by - w.ay) < 20, `from ${w.ax}, ${w.ay} to ${w.bx}, ${w.by}`); assert.ok(w.top - w.bot > .3 && w.top - w.bot < 6, `from ${w.bot} up to ${w.top}`); }
+  assert.equal(stops(walls).length % 6, 0); assert.throws(() => W.addWalls(new Float32Array(5), 'x', 2)); assert.throws(() => W.addWalls(new Float32Array(6), 'x', 0)); const said = console.error; console.error = () => {}; try { W.addWalls(new Float32Array([0, 0, 900, 0, 3]), 'slipped', 0); } finally { console.error = said; } assert.ok(![...W.walls.values()].flat().some((w) => w.id === 'slipped'));
+});

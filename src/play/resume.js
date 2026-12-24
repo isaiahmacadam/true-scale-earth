@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Carrying on where you were. The whole state is written down every second, so a reload, a crash or a new version of the game puts
 // you back in the same vehicle at the same place, in the air as well. Whatever comes back is checked first: nobody starts in the
 // water, inside a building or under the ground. If the place is no good, it becomes the last good spot, or the nearest street.

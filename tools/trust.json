@@ -3,6 +3,6 @@
   "owner": "isaiahmacadam",
   "helpers": [],
   "code": "helpers",
-  "rules": { "accountDays": 90, "agree": 2, "waitHours": 24, "answersPerRun": 10, "mergesPerRun": 5, "perPerson": 3, "openPulls": 2, "openAnswers": 5, "newModels": 3, "closeDays": 14 },
+  "rules": { "accountDays": 90, "agree": 2, "waitHours": 24, "answersPerRun": 10, "mergesPerRun": 5, "perPerson": 3, "openClaims": 2, "openPulls": 2, "openAnswers": 5, "newModels": 3, "closeDays": 14 },
   "helperNeeds": { "accepted": 5, "reviews": 10, "days": 30 }
 }

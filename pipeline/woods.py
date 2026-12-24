@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Closes the canopy of the woods. A search for treetops finds the tallest trees only; between them the laser scan still
 sees leaves and needles from one end of the forest to the other. Every such gap gets a tree as high as the scan there.
 

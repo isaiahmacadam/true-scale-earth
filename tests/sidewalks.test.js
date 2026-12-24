@@ -1,5 +1,7 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { trimmed } from '../src/city/ledges.js'; import { STYLE } from '../src/city/styles.js';
+import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
 const SIDEWALK = [1, 11], PIT = 4;                  // materials of the ground, and a kind of paint
 

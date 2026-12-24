@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What makes a floating dock a dock: timber edges over black floats, piles, cleats, power posts with a lamp, boxes and life rings.
 // Their places come from pipeline/14_marinas.py, which puts them by rule on the docks that the tiles draw.
 // 3D made with: Claude Opus 5.6

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a hull does to the water: it presses it down, so that bow waves and a wake run out from it, it leaves foam, and at speed
 // it throws up spray. The waves and the foam live in ripples.js, the drops are here. Nothing is left in the air: spray stops the
 // moment the hull lifts off.

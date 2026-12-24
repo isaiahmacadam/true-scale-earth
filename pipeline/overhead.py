@@ -1,8 +1,9 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """What people walk and ride on above the ground: ramps, gangways, decks and steps of the landmark models (walks.json, written by
 tools/built.mjs) and the road bridges. Nothing that grows, lies or stands below may come up through it."""
 import json
 import math
-import numpy as np
+import numpy as np, shapely
 from scipy import ndimage as ndi
 from common import CACHE, OX, OY, W, H, X0, Y0
 
@@ -38,3 +39,11 @@ def boats(B, sea):
     """Boats [x, y, bow, length, beam ...] without those that would lie in a gangway: a cabin needs two metres."""
     low = lowest(0); hit = lambda x, y, a, l, w: any(sea < at(low, x + math.cos(a) * u * l - math.sin(a) * v * w, y + math.sin(a) * u * l + math.cos(a) * v * w) < sea + 2.4 for u in np.linspace(-.5, .5, 13) for v in (-.5, -.25, 0, .25, .5))
     out = [b for b in B if not hit(*b[:5])]; print("boats in a gangway, left out", len(B) - len(out)); return out
+
+
+def walled_in(T, buildings, ground):
+    """Which trees stand inside a building: their trunk is behind a wall and they do not reach over its roof, so they would only put
+    their boughs through the wall. The city's list has the tree, the house came later or its outline is wider than the trunk's place
+    allows. What is taller than the roof grows on it. ground: function (x, y) -> height."""
+    parts = [(shapely.Polygon(q["o"], [h for h in q.get("i") or [] if len(h) > 3]).buffer(0), q["z"]) for b in buildings for q in b["prisms"] if len(q["o"]) > 3]; tree = shapely.STRtree([p for p, _ in parts]); t, k = tree.query(shapely.points(T[:, 0], T[:, 1]), "within"); z = np.array([p[1] for p in parts]); g = ground(T[:, 0], T[:, 1]); out = np.zeros(len(T), bool)
+    hit = (z[k, 0] < g[t] + 2.5) & (z[k, 1] > g[t] + T[t, 2] - 1.5); out[t[hit]] = True; print("trees inside a building, left out", int(out.sum())); return out

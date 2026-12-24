@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Counts one visit, so that the project notices when the free hosting gets too small. It sends the address of this page's counter and
 // nothing else: no cookie, no name, no place in the city, nothing kept on the device. Only on the project's own address, and never
 // when the browser asks not to be tracked. tools/traffic.mjs reads the sum.

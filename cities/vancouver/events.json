@@ -1,0 +1,56 @@
+{
+  "_help": [
+    "Community events that people come across by luck, in the background. The game never announces them and never moves the player.",
+    "what: run (a run club that runs past along the paths), dogs (dog walkers who meet), taichi, yoga (a class on the grass), swim (a cold swim from a beach).",
+    "name: always an invented name, never a real club, company or person. It isn't shown in the game.",
+    "chance: 0 to 1, how often it happens on one of its days. Each place draws its own luck, once a day.",
+    "weekdays: 0 is Sunday. season: first and last day as [month, day], it may run over New Year. dates: single days as [month, day]. Leave them out for any day.",
+    "hours: pairs of from and to. warm: the least warmth in degrees. rain: true if they don't mind it. people: on small phones and on fast computers.",
+    "places: at [x, y] in metres on the map. run: on a path away from roads. taichi, yoga: the middle of a flat lawn, look is where the teacher stands. dogs: wide is how far the dogs run. swim: the water's edge, a the direction of the water, wide half the width of the beach.",
+    "lines: what one of them may say as you pass. behind: the last runner. lost: the one who is out of step. watching: those who stay dry. Keep them kind.",
+    "source: say where it comes from, or that it is a guess."
+  ],
+  "events": [
+    {
+      "what": "run", "name": "Slow and Soggy Run Club", "weekdays": [2, 4], "hours": [[17.5, 20]], "chance": 0.7, "rain": true, "people": [10, 18], "shirt": [0.86, 0.30, 0.10, 1],
+      "places": [{ "name": "Coal Harbour", "at": [141, 583] }, { "name": "Yaletown", "at": [74, -1306] }, { "name": "English Bay", "at": [-1595, 300] }],
+      "lines": ["Easy pace, everybody! Easy pace!", "It's only a bit of rain. It's always only a bit of rain.", "Coffee's at the end. That's the whole plan."],
+      "behind": ["Go on without me! No, wait, don't!", "I was told this was the slow group.", "Is that the end? That's not the end."],
+      "source": "Run clubs on the seawall on weekday evenings are common. The club, its days and its route are invented."
+    },
+    {
+      "what": "run", "name": "Second Breakfast Runners", "weekdays": [0, 6], "hours": [[8, 10.5]], "chance": 0.7, "rain": true, "people": [10, 18], "shirt": [0.10, 0.42, 0.40, 1],
+      "places": [{ "name": "Coal Harbour", "at": [141, 583] }, { "name": "Yaletown", "at": [74, -1306] }, { "name": "Sunset Beach", "at": [-1316, -539] }],
+      "lines": ["Pancakes in four kilometres!", "Morning! Lovely day for it!", "Nobody gets left behind. Somebody gets waited for."],
+      "behind": ["I'm only here for the pancakes.", "Go on without me! No, wait, don't!", "My watch says I'm walking. My watch is rude."],
+      "source": "Weekend morning run clubs on the seawall are common. The club, its days and its route are invented."
+    },
+    {
+      "what": "dogs", "name": "Dog walkers' meet-up", "hours": [[8, 9.9], [14.5, 17]], "chance": 0.55, "people": [5, 7],
+      "places": [{ "name": "Devonian Harbour Park", "at": [-944, 1157], "wide": 8 }, { "name": "Charleson Park", "at": [-240, -1914], "wide": 8 }, { "name": "Coopers' Park", "at": [624, -1206], "wide": 7 }, { "name": "CRAB Park", "at": [1408, 26], "wide": 7, "hours": [[8, 9.9], [17, 19]] }],
+      "lines": ["The tiny one's in charge. We've all accepted it.", "I know every dog's name here. The people, not one.", "Come here! Come! No? All right then."],
+      "source": "The places are the City's off-leash areas. That people meet there and when is a guess."
+    },
+    {
+      "what": "taichi", "name": "Morning tai chi", "hours": [[7.5, 10]], "chance": 0.6, "warm": 1, "people": [8, 15],
+      "places": [{ "name": "Harbour Green Park", "at": [-9, 618], "look": [-9, 640] }, { "name": "David Lam Park", "at": [-56, -1258], "look": [-56, -1290] }, { "name": "Morton Park", "at": [-1480, 388], "look": [-1500, 388] }],
+      "lines": ["Slowly. We've got all morning."],
+      "lost": ["Left foot. No, the other left.", "I'm not behind. I'm very, very slow."],
+      "source": "Tai chi in the parks in the morning is a familiar sight. Exact lawns and hours are guesses."
+    },
+    {
+      "what": "yoga", "name": "Yoga on the grass", "weekdays": [0, 2, 3, 6], "season": [[6, 1], [9, 10]], "hours": [[9, 11], [17.5, 19.5]], "chance": 0.6, "warm": 13, "people": [8, 15],
+      "places": [{ "name": "David Lam Park", "at": [-56, -1258], "look": [-56, -1290] }, { "name": "Sunset Beach", "at": [-1226, -592], "look": [-1260, -640] }, { "name": "Harbour Green Park", "at": [63, 586], "look": [63, 620] }],
+      "lines": ["Breathe in. Ignore the geese."],
+      "lost": ["Which leg are we on?", "I came for the nap at the end."],
+      "source": "Yoga is held outdoors at David Lam Park in summer. The other lawns, the days and the hours are guesses."
+    },
+    {
+      "what": "swim", "name": "New Year's Day swim", "dates": [[1, 1]], "hours": [[12, 15.5]], "rain": true, "people": [10, 24],
+      "places": [{ "name": "English Bay", "at": [-1622, 300], "a": 3.1, "wide": 30 }],
+      "lines": ["It's not that cold! It's that cold!", "Happy New Year! I can't feel my feet!", "Every year I say never again."],
+      "watching": ["I'm holding the towels. It's an important job.", "Happy New Year! I'm staying right here.", "They do this on purpose, you know."],
+      "source": "vancouver.ca: held at English Bay on January 1 since 1920. Here it is smaller, and they run in again and again."
+    }
+  ]
+}

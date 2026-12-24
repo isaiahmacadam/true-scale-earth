@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Parts that the bike and the scooter share: everything the rider's eyes are on. Metres, forward +x, up +y, z to the right.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

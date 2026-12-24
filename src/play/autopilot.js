@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // When nobody touches the controls for a while, the rider goes for a calm ride alone: along real streets and the seawall, from
 // one sight to the next, on the right-hand side, one-way streets the right way round. Any input gives control back at once.
 // Everything comes from the city's own data (street network, seawall, places to find), so it works for every city.

@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Looks over all the ground that people walk and ride on, not only the streets, for what an eye would catch at once:
 // paving that bends or tips over, paving that runs down into the water, cracks between two surfaces, mapped ground that pokes
 // through a hand-made plaza, and street furniture that is tilted, doubled, in a building, in the roadway or turned away from the view,
 // and trees that stand in the middle of a path or reach across it at eye height.
 // usage: node tools/check-ground.mjs [city]        SHOW=30 lists more of each kind, KIND=bend only one kind, JSON=file writes everything
 import { readFileSync, writeFileSync } from 'node:fs'; import { cpus } from 'node:os'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Network } from '../src/life/network.js'; import { Site } from '../src/world/site.js'; import { KINDS, PIECES } from '../src/world/props.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Site } from '../src/world/site.js'; import { KINDS, PIECES } from '../src/world/props.js';
 
 const STEP = 2;                                                                    // m between the points looked at
 const ROADWAY = new Set([0, 26, 27, 28, 29, 30]), SOFT = new Set([2, 4, 8, 9, 10]), EDGE = new Set([12, 13, 16]), DECK = new Set([14, 15, 17]), SHORE = new Set([31, 32]);        // materials: see M in src/city/tile.worker.js
@@ -15,7 +16,7 @@ const SEATS = new Set(['bench', 'benchIron']), LOOSE = /^(rip|rock|log)/;       
 
 function open(city) {
   const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin');
-  return { base, raw, man, terr, T: new Terrain(terr, man.extent) };
+  return { base, raw, man, terr, T: landOf(terr, man, base) };
 }
 const inside = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c; return c; };
 

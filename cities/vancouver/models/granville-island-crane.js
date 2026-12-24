@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The old yellow crane on Granville Island, which once unloaded barges: a cabin that turns on four riveted legs, and a long light jib.
 // Place, direction, heights and lengths: the federal laser scan of 2016. Shape and colour: photos on Wikimedia Commons, looked at only.
 // It was repaired and painted again in 2022 and may have been moved by a few metres since the scan (granvilleisland.com, dailyhive.com).

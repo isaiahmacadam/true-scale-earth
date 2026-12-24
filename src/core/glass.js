@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What glass and wet streets mirror: the sky with its clouds, and the city itself. A ray is followed through the map of how high
 // everything stands (world/mirror.js), with roofs to 2 m from the city's maps, and what it meets is coloured from the map of wall
 // colours (world/tones.js): sun and shade, rows of windows, lit rooms at night, the glow of the street. It costs only where
@@ -28,7 +29,8 @@ vec3 citySeen(vec2 p, vec2 d, float y, float s, float foot, bool flat_, bool tre
     float rows = mix(smoothstep(.22 - w, .22 + w, fr) - smoothstep(.86 - w, .86 + w, fr), .62, smoothstep(.25, .7, w)), cols = mix(smoothstep(.18 - wx, .18 + wx, x) - smoothstep(.82 - wx, .82 + wx, x), .62, smoothstep(.25, .7, wx)), pane = clamp(rows, 0., 1.) * mix(clamp(cols, 0., 1.), 1., smoothstep(.55, .8, t.b));
     vec3 back = skyBase(normalize(vec3(-d.x, .22, d.y))) * vec3(.62, .74, .80) * mix(.36, .62, t.b) * mix(1., .45, low); o = mix(o, back, pane * .84);
     if (uNight > .01) {
-      vec2 id = floor(vec2(along, f)); float h = h21(id + floor(p / 61.)), on = mix(step(.70, h), .30, smoothstep(.3, 1., max(w, wx))), big = vnoise(p / 23. + y / 31.); vec3 bulb = mix(vec3(1., .60, .30), vec3(1., .84, .60), h21(id + 7.));
+      o += (c + .06) * uNight * vec3(.030, .026, .024);       // the glow of the city on its walls
+      vec2 id = floor(vec2(along, f)); float h = h21(id + floor(p / 61.)), on = mix(step(.70, h), .30, max(.55, smoothstep(.3, 1., max(w, wx)))), big = vnoise(p / 23. + y / 31.); vec3 bulb = mix(vec3(1., .60, .30), vec3(1., .84, .60), h21(id + 7.));
       o = mix(o, bulb * (.06 + .55 * fract(h * 17.)) * (.35 + 1.1 * big), on * pane * uNight);
       float base = 1. - smoothstep(3.2, 4.6, over); if (base > 0.) { float glow = textureLod(uLamps, (p - d * 3.) / all, 1.).r; o += base * smoothstep(.12, .5, glow) * vec3(1., .74, .47) * .2 * (.62 + .38 * vnoise(vec2(along * .5, 1.))) * uNight; }      // shop windows
     }

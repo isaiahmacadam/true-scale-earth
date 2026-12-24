@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Rooms you can walk into. Each one belongs to a real shop front, listed in cities/<city>/rooms.json, and is built in code by a file in
 // cities/<city>/rooms/ when you come near. Then the drawn room behind that front's glass gives way to the real one, the wall opens at
 // the door, and there are floors, walls and seats to use. When you leave, all of it goes. How to add one: docs/ROOMS.md.
@@ -95,7 +96,7 @@ export function open(city, room, id) {
 }
 
 export class Rooms {
-  // on: what the room works with: { scene, camera, renderer, city, terrain, lamps, rain, seats, sound, hint, crowd(), rider, man (its rooms are the list in rooms.json), files: how to load the room files }
+  // on: what the room works with: { scene, camera, renderer, city, terrain, lamps, seats, sound, hint, crowd(), rider, man (its rooms are the list in rooms.json), files: how to load the room files }
   constructor(on) {
     Object.assign(this, on); this.wait = 0; this.inside = null;
     this.list = this.man.rooms.map((spec) => ({ spec, state: 'away' }));
@@ -144,12 +145,12 @@ export class Rooms {
     r.state = 'away'; if (!r.g) return; r.close(); for (const back of r.done.values()) back(); r.done.clear(); this.terrain.floors.splice(this.terrain.floors.indexOf(r.floor), 1); for (const p of r.folk || []) p.gone = true; r.life?.(null); this.free(r.g, r.map, r.own); r.g = r.room = r.map = r.own = null; if (this.inside === r) this.out();
   }
   free(g, map, own) { this.scene.remove(g); for (const m of g.children) { m.geometry.dispose(); m.material.dispose(); } map.dispose(); own.uFloor.value?.dispose(); }
-  out() { this.inside = null; this.sound.around.room = 0; this.rain.keepOut(null); this.seats.extra = []; }
+  out() { this.inside = null; this.sound.around.room = 0; this.seats.extra = []; }
 
   update(dt, w) {
     if ((this.wait -= dt) < 0) { this.wait = .25; for (const r of this.list) { const d = hypot(r.spec.at[0] - w.x, r.spec.at[1] - w.y); if (r.state === 'away' && d < NEAR && w.z < this.terrain.ground(...r.spec.at) + 60) this.build(r); else if (d > FAR && r.state !== 'away' && r.state !== 'broken') this.leave(r); if (r.state === 'here') { this.trim(r); this.host(r, w); } } }
     for (const r of this.list) {
-      if (r.state !== 'here') continue; const { room } = r, c = this.camera.position, here = this.rider.walk && room.inside(w.x, w.y, w.z); if (here && this.inside !== r) { this.inside = r; this.sound.around.room = 1; this.rain.keepOut(room); this.seats.extra = room.seats; } else if (!here && this.inside === r) this.out(); r.life?.(dt, w, here, this.crowd()?.people);
+      if (r.state !== 'here') continue; const { room } = r, c = this.camera.position, here = this.rider.walk && room.inside(w.x, w.y, w.z); if (here && this.inside !== r) { this.inside = r; this.sound.around.room = 1; this.seats.extra = room.seats; } else if (!here && this.inside === r) this.out(); r.life?.(dt, w, here, this.crowd()?.people);
       if (!w.playing || this.rider.walk || r.told || abs(this.rider.v) > 4) continue; const [u, q] = room.own(w.x, w.y); if (q < 0 && q > -4 && u > room.door.u0 - 3 && u < room.door.u1 + 3) { r.told = true; this.hint(`${r.spec.sign} is open. ${this.touch() ? 'Tap the round vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); }
     }
   }

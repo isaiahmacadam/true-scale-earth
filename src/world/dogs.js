@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Dogs on their walks, and the lead to the hand that holds it. 3D made with: Claude Opus 5.6. Own design, no breed in particular.
 import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
@@ -16,8 +17,8 @@ function dog() {
 export class Dogs {
   constructor(scene) {
     const swing = 'float ph_ = tone.a * 6.2831853 + (position.x > 0. ? 0. : 1.9) + (position.z > 0. ? 3.14159 : 0.), low_ = clamp((.40 - position.y) / .40, 0., 1.); transformed.x += sin(ph_) * low_ * .13; transformed.y += max(cos(ph_), 0.) * low_ * .035; if (position.x < -.35) transformed.z += sin(uTime * 9.) * (position.x + .35) * .45;';
-    this.pool = new Pool(scene, dog(), kitMaterial({ key: 'dog', vMain: swing, vPars: 'uniform float uTime;' }), 12);
-    const k = new Kit(); k.tube(Array.from({ length: 6 }, (_, i) => [i / 5, -Math.sin(i / 5 * Math.PI) * .12, 0]), .004, { c: '#1c1a1a', r: .7 }, 7, 3); this.lead = new Pool(scene, k.build(), kitMaterial(), 12, { cast: false });
+    this.pool = new Pool(scene, dog(), kitMaterial({ key: 'dog', vMain: swing, vPars: 'uniform float uTime;' }), 18);
+    const k = new Kit(); k.tube(Array.from({ length: 6 }, (_, i) => [i / 5, -Math.sin(i / 5 * Math.PI) * .12, 0]), .004, { c: '#1c1a1a', r: .7 }, 7, 3); this.lead = new Pool(scene, k.build(), kitMaterial(), 18, { cast: false });
   }
   draw(dogs, reach = 60) {
     this.pool.begin(); this.lead.begin();

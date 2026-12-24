@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The routes in cities/<city>/inspect.json as points to stop at, for the tools that look at the city along the way.
 // A route follows the footpaths ("on": "walk") or the streets ("on": "road") between its `via` points, or goes straight ("on": "line").
 // Every seawall section in the city's data is a route too, so a new one is inspected without being listed here.

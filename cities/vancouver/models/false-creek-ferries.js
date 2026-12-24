@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The small passenger ferries of False Creek. Stops and routes: OpenStreetMap (via Overture Maps, release 2026-12-16), read
 // 2026-12-23, cut back to 2 m from the docks. Guessed: how many boats are out at a time, their speed (6 knots) and how long they wait.
 // The boats are our own plain design, without the name or colours of any company.

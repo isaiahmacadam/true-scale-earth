@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A splash where someone lands in the water: drops thrown up in a crown, falling back under gravity.
 import * as THREE from 'three';
 import { U } from '../core/shared.js';

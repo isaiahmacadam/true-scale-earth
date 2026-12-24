@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Draws a city as a printed map from its own data, for the page for contributors: coast, parks, bridges, and every building.
 // Buildings that already show their real walls are black, the others are pale.
 // usage: node tools/city-map.mjs <file.svg> [city]

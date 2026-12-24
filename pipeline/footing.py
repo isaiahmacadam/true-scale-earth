@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Everything on the street stands on something: the ground, a bridge deck or a dock. Never in the water, never on the
 ground below the bridge that it belongs to.
 

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ducks and geese: small flocks that drift, feed, dive and doze on the water near the shore, and geese that graze on the lawns
 // beside it. A slow walker may come close, then they swim or walk away; whoever is fast makes them fly. Nothing drawn here, see world/sealife.js.
 import { exposed, swell } from '../world/swell.js';

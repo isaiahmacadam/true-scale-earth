@@ -1,8 +1,9 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nothing sticks up through what people walk and ride on: no rock, log, tree, lamp, parked car or moored boat through a ramp, a gangway, a dock,
 // a deck, a flight of steps or a bridge. Rocks also stay a hand's breadth below, so that nobody sees them touch.
 // Looks at every tile as the game builds it, and at every surface of the landmark models. usage: node tools/check-through.mjs [city]
 import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { KINDS, propModels } from '../src/world/props.js'; import { Site } from '../src/world/site.js'; import { Patches } from '../src/city/patches.js'; import { readBoats } from '../src/world/fleet.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { KINDS, propModels } from '../src/world/props.js'; import { Site } from '../src/world/site.js'; import { Patches } from '../src/city/patches.js'; import { readBoats } from '../src/world/fleet.js';
 
 const ROCKY = /^(rock|riprap|log)/, DOCK = .95, BELOW = .1, UP = .4;      // UP: this much of a foot may be in the paving, a bench on a slope or a post on a step
 
@@ -13,7 +14,7 @@ const surfaces = (P, x, y) => (P.cells.get(Math.floor(x / 4) * 65536 + Math.floo
 export const through = (z0, z1, s, rocky) => s > z0 + (rocky ? 0 : UP) && s < z1 + (rocky ? BELOW : 0);
 
 export async function checkThrough(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
-  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = new Terrain(terr, man.extent), all = new Patches();
+  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), all = new Patches();
   for (const name of JSON.parse(readFileSync(new URL(`../cities/${city}/landmarks.json`, import.meta.url)))._models.files) {
     const site = new Site(T), one = new Patches(); (await import(`../cities/${city}/models/${name}.js`)).build(site); for (const [a, b, c] of site.tiles) one.add(a, b, c, true); for (const { poly, z } of site.floors) for (let k = 2; k < poly.length; k++) one.add(...[poly[0], poly[k - 1], poly[k]].map(([x, y]) => [x, y, z]), true);
     for (const [k, l] of one.cells) { for (const t of l) t.name = name; const o = all.cells.get(k); if (o) o.push(...l); else all.cells.set(k, l); }

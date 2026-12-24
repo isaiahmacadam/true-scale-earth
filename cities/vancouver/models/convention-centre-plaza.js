@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Jack Poole Plaza: four broad levels that step down to the harbour, the angular pool, the viewing deck above the seawall, and
 // the ramp and stairs up to the terrace at the convention centre's west doors.
 // Levels, steps, walls and the pool: federal LiDAR 2016, read at each corner (within about 5 cm). Outlines also from

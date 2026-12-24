@@ -1,7 +1,10 @@
-// The two saltwater pools on the shore and what stands around them: Kits Beach with its pool, stage and posts for
-// volleyball, and the pool at Second Beach. Outlines of the pools: OpenStreetMap, 2026. Water and deck levels, the
-// posts and the stage: federal laser scan, August 2018. Looks: photos on Wikimedia Commons, 2008 to 2026. Guesses: depth of
-// the water, and that the pools stay full in winter.
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// The long saltwater pool at Kits Beach, its stage and the posts for volleyball. The pool at Second Beach: second-beach-pool.js.
+// Outline of the pool: OpenStreetMap, 2026. Water and deck levels, the posts and the stage: federal laser scan, August 2018. Looks:
+// photos on Wikimedia Commons, 2008 to 2026. Season of 2026: the City. Guesses: how deep the water is and where its lanes run to the
+// metre, and that the pool stays full in winter.
+import { poolWater, season } from '../../../src/world/pool.js';
+
 const deck = { c: '#a9a69e', r: .92 }, rim = { c: '#c9c6bd', r: .85 }, bed = null, picket = { c: '#e4dcc3', r: .7 }, brown = { c: '#5a4636', r: .7 }, line = { c: '#e9ebe8', r: .8 }, lane = { c: '#2f6f86', r: .15 };
 const blue = { c: '#5b8fb4', r: .8 }, trim = { c: '#eef0ea', r: .75 }, floor = { c: '#8d8f8e', r: .9 }, black = { c: '#26282b', r: .6 }, red = { c: '#a8322b', r: .7 }, timber = { c: '#8a8175', r: .95 }, steel = { c: '#b9bec0', r: .35, m: .7 }, wood = { c: '#7d6c58', r: .9 };
 const slide = { c: '#2f7fc4', r: .4 };
@@ -9,21 +12,19 @@ const slide = { c: '#2f7fc4', r: .4 };
 export const at = { x: -2480, y: -1090, radius: 1500 };
 
 const KITS = { top: [[-2774.4, -1208.8], [-2736.9, -1201.1], [-2716.8, -1199], [-2693.7, -1198.6], [-2673.4, -1200.2], [-2654.3, -1202.6], [-2638, -1206.1]], foot: [[-2774.4, -1228.2], [-2735.5, -1237.8], [-2726.3, -1230.4], [-2719, -1228], [-2710.9, -1228.5], [-2702.3, -1231.3], [-2697.1, -1235.7], [-2691.4, -1244.5], [-2659.8, -1242.6], [-2638, -1239.4]], water: 2.5, deck: 2.7 };
-const SECOND = [[-2270.2, 1184], [-2223.2, 1164.5], [-2219.7, 1172.8], [-2211.1, 1169.2], [-2203.8, 1167], [-2197.8, 1166.7], [-2193.3, 1167.4], [-2188.8, 1168.7], [-2183.6, 1171.2], [-2184.2, 1174.3], [-2175.7, 1184], [-2173.6, 1189.2], [-2182.8, 1192.5], [-2181.5, 1199.3], [-2182.5, 1204.4], [-2185.6, 1206.1], [-2187.9, 1211.9], [-2193.3, 1214.9], [-2203.1, 1216.2], [-2223.8, 1213.5], [-2226.1, 1209.4], [-2229.4, 1210.4], [-2230.7, 1214.9], [-2248.7, 1212.9], [-2251, 1210], [-2253.6, 1210.8], [-2259.9, 1203.6], [-2265.4, 1195]];
 
 const mix = (a, b, t) => a + (b - a) * t, on = (l, x) => { for (let i = 1; i < l.length; i++) if (x <= l[i][0]) return mix(l[i - 1][1], l[i][1], (x - l[i - 1][0]) / (l[i][0] - l[i - 1][0])); return l.at(-1)[1]; };
-const flat = (p) => p.flatMap(([x, y, z]) => [x, z, -y]), hex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(mix(parseInt(a.slice(i, i + 2), 16), parseInt(b.slice(i, i + 2), 16), t)).toString(16).padStart(2, '0')).join('');
 
 function kits(s) {
   const { top, foot, water, deck: z } = KITS, xs = [...new Set([...top, ...foot].map((p) => p[0]).concat(Array.from({ length: 24 }, (_, i) => -2774.4 + i * 5.93)))].filter((x) => x >= -2774.4 && x <= -2638).sort((a, b) => a - b);
   const deep = (x) => Math.min(1, Math.max(.06, (x + 2774.4) / 55)), up = (x) => on(top, x), lo = (x) => on(foot, x), land = (x, y) => [x, y, null];
-  // pale and shallow at the west end, turquoise further out
-  xs.slice(1).forEach((b, i) => { const a = xs[i]; s.raw(flat([[a, lo(a), water], [b, lo(b), water], [b, up(b), water], [a, lo(a), water], [b, up(b), water], [a, up(a), water]]), { c: hex('#cfeeea', '#4fb9c9', Math.sqrt(deep((a + b) / 2))), r: .07 }); });
+  // pale and shallow at the west end, turquoise further out; the lanes run along the side of the sea
+  s.extra.push(poolWater([...foot, ...[...top].reverse()], water, deep, { from: [-2741, -1216.4], to: [-2641, -1214.6], width: 2.5, n: 5 }, 5));
   s.run(xs.map((x) => [[x, lo(x), water - deep(x)], [x, up(x), water - deep(x)]]), bed);
   s.run(xs.map((x) => [land(x, lo(x) - 3), [x, lo(x), z]]), deck).run(xs.map((x) => [[x, up(x), z], [x, up(x) + 4.2, z]]), deck);
   for (const [a, b] of [[-2774.4, -2779], [-2638, -2633.5]]) s.run([[land(b, lo(a) - 3), land(b, up(a) + 4.2)], [[a, lo(a) - 3, null], [a, up(a) + 4.2, z]]], deck);
   s.ledges(rim);
-  for (const f of [.35, .6, .8]) { const p = xs.filter((x) => x > -2735 && x < -2645).map((x) => [x, mix(lo(x), up(x), f)]); for (let i = 1; i < p.length; i++) { const [a, b] = [p[i - 1], p[i]]; s.raw(flat([[a[0], a[1] - .12, water + .015], [b[0], b[1] - .12, water + .015], [b[0], b[1] + .12, water + .015], [a[0], a[1] - .12, water + .015], [b[0], b[1] + .12, water + .015], [a[0], a[1] + .12, water + .015]]), lane); } }
+  season(s, [6, 13], [9, 13], (q) => { for (const k of [0, 1, 3, 5]) for (let i = 0; i < 48; i++) { const p = (t) => [-2741 + t * 100, -1216.4 + t * 1.8 + k * 2.5, water + .015]; if (p((i + 1) / 48)[1] > up(p(i / 48)[0]) - .4) break; q.rod(p((i + .1) / 48), p((i + .9) / 48), k ? .05 : .035, i % 3 ? trim : lane, 5, true); } });
   const edge = xs.filter((_, i) => i % 3 === 0 || i === xs.length - 1).map((x) => [x, up(x) + 4.1, z]); s.railing(edge, 1.15, picket, 2.4);
   for (let i = 1; i < edge.length; i++) { const [a, b] = [edge[i - 1], edge[i]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / .3); for (let k = 0; k < n; k++) { const t = k / n, u = (b[0] - a[0]) / L * .05, v = (b[1] - a[1]) / L * .05, x = mix(a[0], b[0], t), y = mix(a[1], b[1], t), q = [[x - u, y - v, z + .1], [x + u, y + v, z + .1], [x + u, y + v, z + 1.1], [x - u, y - v, z + 1.1]]; s.panel(...q, picket).panel(q[1], q[0], q[3], q[2], picket); } }
   for (const x of [-2745, -2700, -2655]) { const y = up(x) + 2.6; for (const [a, b] of [[-.6, -.5], [.6, -.5], [.6, .5], [-.6, .5]]) s.rod([x + a, y + b, z], [x + a * .6, y + b * .6, z + 2], .03, trim, 5); s.box(x, y, z + 1.9, .8, .7, .08, trim).box(x, y + .35, z + 2, .8, .06, .6, trim); }
@@ -53,8 +54,4 @@ function courts(s) {
   { const [x, y] = [-2398, -1106], z = g([x, y]); s.box(x, y, z - .15, 2.6, 2.6, .19, deck, .5).box(x, y, z, .16, .16, 2.4, steel, .5); for (const k of [-1, 1]) s.rod([x, y, z + 2.2], [x + k * .4, y + k * .2, z + 2.15], .03, steel, 6); }
 }
 
-function second(s) {
-  const water = 3.35, z = 3.5; s.face(SECOND.map(([x, y]) => [x, y, water]), { c: '#62c0cf', r: .07 }); s.ground(SECOND.map(([x, y]) => [x, y, water - .7]), bed); s.ledges(rim); const ring = [...SECOND, SECOND[0]].map(([x, y]) => [x, y, z]); s.coping(ring, .12, .5, rim, { solid: false, sink: .9 });
-}
-
-export function build(site) { kits(site); stage(site); courts(site); second(site); }
+export function build(site) { kits(site); stage(site); courts(site); }

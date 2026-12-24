@@ -1,5 +1,7 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { coarse } from '../src/city/coarse.js';
+import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
 const flat = ({ pos: P, idx }) => { let s = 0; for (let q = 0; q < idx.length; q += 3) { const [a, b, c] = [idx[q] * 3, idx[q + 1] * 3, idx[q + 2] * 3]; s += Math.abs((P[b] - P[a]) * (P[c + 2] - P[a + 2]) - (P[b + 2] - P[a + 2]) * (P[c] - P[a])) / 2; } return s; };
 

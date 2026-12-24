@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Great blue herons: they stand in the shallows like a post, take a slow step, and strike. One or two along a stretch of shore, and
 // they leave with a few slow wing beats when somebody comes near. Nothing drawn here, see world/sealife.js.
 import { TAU, clamp, ease, wrap } from './waters.js';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A light copy of a tile's ground for looking at from afar: streets, parks and squares keep their shapes, and kerbs and the
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.

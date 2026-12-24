@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // BC Place (1983, new roof 2011): a round concrete stadium under a white fabric roof that hangs from 36 leaning masts.
 // Measured in the 2016 federal laser scan: every mast tip (89.1 m above sea level), roof edge, steel ring, middle hub, the
 // heights of the fabric, and the eight gate blocks (24.7 m). Opening 100 x 85 m, cushion band 12.5 m and masts 47.5 m above

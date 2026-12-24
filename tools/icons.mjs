@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The home-screen icon, drawn from a few shapes while the game is built, so that no picture is stored in the project.
 import { deflateSync, crc32 } from 'node:zlib';
 

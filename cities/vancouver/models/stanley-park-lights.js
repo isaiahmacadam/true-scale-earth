@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Lights and the evening gun on the Stanley Park seawall. Positions, heights and outlines: federal laser scan 2018 and
 // OpenStreetMap. Looks: photos on Wikimedia Commons, 2006 to 2024. Heights also from the Coast Guard's list of lights.
 // Inner details that no photo shows are guesses.

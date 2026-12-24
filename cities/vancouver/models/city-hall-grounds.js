@@ -1,15 +1,17 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Around Vancouver City Hall: the wall with the building's name and the steps on Cambie Street, two flagpoles on the lawn, the
 // raised beds of the community garden, and Helena Gutteridge Plaza, an open terrace on the base of the former east annex.
 // Measured in the federal laser scan (Lower Mainland 2016, tiles marked 2018) to about 10 cm: the terrace (38.5 to 38.8 m above sea
 // level), its edges and parapets, the steps on its east and west sides, the ground everywhere. Outlines: Overture Maps 2026-12.
 // Read from photos (Wikimedia Commons, 2010 to 2018): both lettered walls, handrails, lamps, benches, the materials.
 // Guessed: the exact place and length of the wall on Cambie Street, which trees hide in the scan, where the flagpoles stand and their
-// height, the size of the garden beds, what stands on the plaza, and the fronts of the parking level below it. The city's crest is a
-// plain shield, the flags are plain cloth and the Olympic stone is left blank. 3D made with: Claude Opus 5.6
+// size, the size of the garden beds, what stands on the plaza, and the fronts of the parking level below it. The city's crest is a
+// plain shield and the Olympic stone is left blank. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, rnd } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
+import { raise } from '../../../src/world/flags.js';
 
 const boards = { c: '#a19d91', r: .92, finish: FINISH.formwork }, pale = { c: '#bab7ac', r: .9, finish: FINISH.concrete }, step = { c: '#aaa79c', r: .9 }, sunk = { c: '#4b4941', r: .95 }, bronze = { c: '#4a3821', r: .4, m: .5 }, relief = { c: '#7d5f38', r: .4, m: .55 }, steel = { c: '#b8bbbb', r: .35, m: .7 }, dark = { c: '#1e2023', r: .5, m: .4 };
 const rock = { c: '#48494c', r: .85, finish: FINISH.concrete }, cap = { c: '#66676a', r: .7 }, gold = { c: '#c9a24a', r: .35, m: .6, glow: .12 }, paved = { c: '#a3a097', r: .9, finish: FINISH.slabs }, granite = { c: '#8f908e', r: .8, finish: FINISH.rough }, grille = { c: '#1a1c1d', r: .7 }, slat = { c: '#5b5e60', r: .5, m: .4 }, concrete = { c: '#a8a59b', r: .9, finish: FINISH.concrete }, table = { c: '#2c5a78', r: .5 }, white = { c: '#e9ebea', r: .5 }, wood = { c: '#8a6a45', r: .9 }, soil = { c: '#4a3b2c', r: 1 }, leaf = [{ c: '#3f5f2c', r: 1 }, { c: '#567534', r: 1 }, { c: '#6d7d3a', r: 1 }], bloom = [{ c: '#b04a72', r: 1 }, { c: '#c4552c', r: 1 }], warm = { c: '#ffe2ac', r: .4, glow: 1.3 };
@@ -50,14 +52,8 @@ function street(s, F, fine) {
   };
 }
 
-// Two tall white poles with cloth that hangs in folds and moves a little
-function poles(s) {
-  for (const [i, [x, y, c1, c2]] of [[466.7, -2584.1, '#2d4a8f', '#d9a92e'], [457.4, -2574.7, '#1f6a4c', '#e4e6e2']].entries()) {
-    const z = s.height([x, y]), H = 15.5; s.kit.cyl(.1, .045, H, 10, white, x, z + H / 2 - .1, -y); s.kit.cyl(.3, .28, .3, 14, pale, x, z + .1, -y); s.kit.ball(.1, gold, x, z + H, -y, 8); s.walls.push(x - .15, y, x + .15, y, z + H, x, y - .15, x, y + .15, z + H);
-    const m = s.part((k) => { for (const [a, b, c] of [[0, .5, c1], [.5, 1, c2]]) for (let j = 0; j < 5; j++) { const p = (t, v) => { const u = a + (b - a) * t; return [.06 + v * 1.5, -v * 1.1 - u * 1.35, Math.sin(v * 7 + u * 2) * .12 * v]; }, q = [p(0, j / 5), p(0, (j + 1) / 5), p(1, (j + 1) / 5), p(1, j / 5)], put = (n) => { const g = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(n.flatMap((o) => q[o]), 3)); g.computeVertexNormals(); k.add(g, { c, r: .85 }); }; put([0, 2, 1, 0, 3, 2]); put([0, 1, 2, 0, 2, 3]); } });
-    m.position.set(x, z + H - .25, -y); let time = i * 3; s.moving.push((dt, v) => { m.visible = Math.hypot(v.x - x, v.y - y) < 500; if (m.visible) { time += dt; m.rotation.y = .5 + Math.sin(time * .6) * .25; } });
-  }
-}
+// Two white poles of 80 feet with the flags of British Columbia and of the City (City policy COUN009, section 3.5). Which stands where is a guess
+function poles(s) { for (const [design, x, y] of [['bc', 466.7, -2584.1], ['vancouver', 457.4, -2574.7]]) raise(s, design, [x, y, s.height([x, y])], 24.4, { long: 4.8 }); }
 
 // The community garden: wooden boxes in rows, each planted differently
 function garden(s) {

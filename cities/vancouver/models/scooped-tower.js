@@ -1,13 +1,15 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The apartment tower at 1550 Alberni Street with two great scoops (2023, Kengo Kuma): a square tower of 43 storeys. One scoop takes
 // away its west corner higher up, the other its east corner lower down, so that it looks pinched. The straight sides are a patchwork of
 // aluminium and glass, inside the curves lie long balconies with wood, and at the foot slanted beams shelter an open court with moss.
 // Outline: the City's building map. Height 133.1 m and 43 storeys: Skyscraper Center, Azure. The curves are measured by us on one open photo
 // of August 2023 taken from the north-west (straight uprights, so heights are true to about 2 m), the far sides follow from the
 // architect's "diagonally symmetrical" (Azure). It is newer than the 2016 laser scan. Estimated: panels, windows, balconies' depth,
-// the court, colours of the wood, night lighting.
+// the court, the shops and lobbies, colours of the wood, night lighting.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
+import { row } from '../../../src/world/groundfloor.js';
 
 // a runs from the north corner to the west, b from the north corner to the east along Alberni Street, metres
 const O = [-743.6, 601.6], A = [-.7057, -.7085], B = [.7114, -.7028], LA = 36.7, LB = 36.1, pt = ([a, b]) => [O[0] + a * A[0] + b * B[0], O[1] + a * A[1] + b * B[1]], P = (p, z) => [...pt(p), z];
@@ -33,7 +35,7 @@ function plate(z) {
 const body = (z) => plate(Math.max(z, OPEN * H + .01));      // the lowest storeys stand back behind the beams
 
 export function build(s) {
-  const F = new Front(s); tower(F); foot(F); F.done(); near(s, pt([8, 26]), 90, (d) => { const K = new Front(d); court(K); K.done(); });
+  const F = new Front(s); tower(F); foot(F); street(s, F); F.done(); near(s, pt([8, 26]), 90, (d) => { const K = new Front(d); court(K); K.done(); });
   s.solid(body(0).map(pt), G + 45).solid(plate(52).map(pt), TOP); const c = pt([6, 25]); s.lamp(c[0], c[1], G, 5, { reach: 11, power: .8, glow: false });
   s.sparks([[P([1, 1], TOP + 2)], [P([18, 34], TOP + 2)]].flat(), { c: '#ff5a3c', size: .5, power: .6 });
 }
@@ -42,7 +44,7 @@ function tower(F) {
   for (let i = 0; i < FLOORS; i++) {
     const h = i * H, z = G + h, t = z + H, q = body(h + H * .5), up = i < FLOORS - 1 ? body(h + H * 1.5) : [], sides = (l) => l.filter((p) => p[2] === 'east' || p[2] === 'west').map((p) => p[2]);
     q.forEach((p, j) => {
-      const n = q[(j + 1) % q.length], side = p[2], f = frame(pt(p), pt(n)), cut = side === 'east' || side === 'west';
+      const n = q[(j + 1) % q.length], side = p[2], f = frame(pt(p), pt(n)), cut = side === 'east' || side === 'west'; if (i < (LOW[side] || 0)) return;
       if (cut) {      // a balcony along the scoop: glass far back, a pale slab with wood below, a railing, upright fins of wood
         // its ends lie along the straight sides, which meet the scoop at an angle: how far they run on at a depth of t metres
         const D = 2.6, E = 4.6, end = (o, c) => { const l = Math.hypot(c[0] - o[0], c[1] - o[1]), v = [n[0] - p[0], n[1] - p[1]], w = Math.hypot(...v), x = ((c[0] - o[0]) * v[0] + (c[1] - o[1]) * v[1]) / l / w, y = Math.abs((c[0] - o[0]) * v[1] - (c[1] - o[1]) * v[0]) / l / w; return (d) => x / y * Math.min(d, l * y); }, e0 = end(p, q[(j + q.length - 1) % q.length]), e1 = end(n, q[(j + 2) % q.length]), a = (d) => e0(d), b = (d) => f.l + e1(d), R = D - .4, lid = t - .3;
@@ -61,15 +63,25 @@ function tower(F) {
   const r = body(133), o = r.map(pt); F.flat(r.map((p) => P(p, TOP)), tar).parapet(o, TOP, TOP + 1.2, slab, back); o.forEach((p, i) => F.rect(frame(p, o[(i + 1) % o.length]), 0, TOP, Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]), TOP + 1.2, 0, r[i][2] === 'west' ? slab : skin[3]));
   F.prism([[7, 12], [17, 12], [22, 25], [12, 25]].map(pt), TOP, TOP + 3.2, skin[5], tar);
 }
+// The street: shops up the hill on the north-west and south-west, lobbies on Alberni Street, at the court and at the garden behind
+const LOW = { nw: 2, sw: 2, se: 0, ne: 1, east: 1 }, NAMES = { nw: ['', 'MOSS', 'PAPER', 'TEA'], sw: ['BOWLS', 'KNIVES', '', 'LAMPS'], se: ['', 'CYCLES', ''], ne: ['MUSIC', '', 'FLOWERS'], east: ['', 'PIANO'] };
+function street(s, F) {
+  const q = body(0); q.forEach((p, i) => {
+    const side = p[2], f = frame(pt(p), pt(q[(i + 1) % q.length])), top = G + LOW[side] * H - (side === 'east' ? .3 : 0); row(F, s, f, top, NAMES[side], { wall: side === 'se' ? stone : dark, bar: dark, sign: slab, ends: side === 'se' ? [5.5, 3.2] : 3.2, high: 3.1, id: side.charCodeAt(0) * 3, floor: side === 'east' ? yard(s) : null, deep: 2.6 });
+  });
+}
+
 // slanted beams go on where the balconies end and come down along the street
 function foot(F) {
-  const q = body(0), N = 13; q.forEach((p, i) => F.rect(frame(pt(p), pt(q[(i + 1) % q.length])), 0, 8, 1e-3 + Math.hypot(...[0, 1].map((k) => pt(q[(i + 1) % q.length])[k] - pt(p)[k])), G, 0, stone));
+  const q = body(0), N = 13; q.forEach((p, i) => p[2] in LOW || F.rect(frame(pt(p), pt(q[(i + 1) % q.length])), 0, 8, 1e-3 + Math.hypot(...[0, 1].map((k) => pt(q[(i + 1) % q.length])[k] - pt(p)[k])), G, 0, stone));
   const edge = (z, t) => { const e = east(z), l = Math.min(e < 0 ? 0 : e, LB), a1 = (LB - e) / 2, p = [0, l], r = [Math.max(0, a1), LB]; return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t]; }, z0 = OPEN * H;
   for (let k = 0; k <= N; k++) for (let j = 0; j < 4; j++) { const a = edge(z0 * j / 4, k / N), b = edge(z0 * (j + 1) / 4, k / N); F.s.rod(P(a, G - (j ? 0 : 2) + z0 * j / 4), P(b, G - .2 + z0 * (j + 1) / 4), .2, beam, 4); }
 }
 
+const YARD = [[.4, 25], [6, 35.6], [.4, 35.6]], yard = (s) => Math.max(...YARD.map(([a, b]) => s.terrain.ground(...pt([a, b])) + .22));
+
 // the court: moss, wide steps to sit on, and a grand piano of our own
 function court(F) {
-  const T = F.s.terrain, z = ([a, b]) => T.ground(...pt([a, b])) + .22, tri = [[.4, 25], [6, 35.6], [.4, 35.6]], g = Math.max(...tri.map(z)); F.flat(tri.map((p) => P(p, g)), stone); [[.6, 26.5, 1.6, 30], [.6, 31, 2.4, 35.2]].forEach(([a, b, c, d]) => F.prism([[a, b], [c, b], [c, d], [a, d]].map(pt), g, g + .18, moss));
+  const tri = YARD, g = yard(F.s); F.flat(tri.map((p) => P(p, g)), stone); [[.6, 26.5, 1.6, 30], [.6, 31, 2.4, 35.2]].forEach(([a, b, c, d]) => F.prism([[a, b], [c, b], [c, d], [a, d]].map(pt), g, g + .18, moss));
   const x = [3.6, 33.6], prism = (p, a, b, st) => F.prism(p.map(([u, v]) => pt([x[0] + u, x[1] + v])), g + a, g + b, st, st, true); prism([[-.75, -.6], [.75, -.6], [.75, .3], [.2, 1], [-.35, 1.25], [-.75, 1.1]], .62, .98, black); prism([[-.75, -.85], [.75, -.85], [.75, -.6], [-.75, -.6]], .6, .74, slab); for (const [u, v] of [[-.6, -.4], [.6, -.4], [-.4, .9]]) prism([[u - .06, v - .06], [u + .06, v - .06], [u + .06, v + .06], [u - .06, v + .06]], 0, .62, black); prism([[-.4, -1.55], [.4, -1.55], [.4, -1.2], [-.4, -1.2]], .4, .5, black); prism([[-.3, -1.5], [.3, -1.5], [.3, -1.25], [-.3, -1.25]], 0, .4, black);
 }

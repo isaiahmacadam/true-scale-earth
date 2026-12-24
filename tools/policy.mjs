@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // For the website, switched on with SITE=1 as the workflows do. It tells the browser that this page may load code, data and pictures from its own address only, so that a harmful
 // file can't bring in more code or send something away from the page. And it says what a link to the game shows in a chat: the picture
 // preview.jpg is taken in the game by .github/workflows/publish.yml and never stored in the project.

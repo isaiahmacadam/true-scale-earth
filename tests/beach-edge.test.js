@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Where a beach meets the land there is no slit: whoever walks from the grass or the walk onto the sand never drops to the seabed.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A cruise ship at the east berth of Canada Place, 290 m long and 32 m wide, the size that calls here in season.
 // Our own design with no cruise line's marks. It is a visitor: Settings can send it back to sea.
 const white = { c: '#f0f1ef', r: .4 }, navy = { c: '#1b2f4a', r: .4 }, dark = { c: '#141b21', r: .12, m: .3, glow: .35 }, cabin = { c: '#20292f', r: .15, m: .2 }, lit = { c: '#4a4234', r: .12, m: .2, glow: .7 }, deck = { c: '#a58a66', r: .85 }, orange = { c: '#d8642a', r: .5 }, steel = { c: '#cfd4d6', r: .4, m: .3 }, pool = { c: '#3f9fc0', r: .1, glow: .3 }, green = { c: '#5f7f6a', r: .9 }, red = { c: '#7a2b26', r: .7 };

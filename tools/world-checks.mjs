@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The checks that walk, ride and fly through a finished city. Each is a job of its own, so that several run side by side.
 // tools/check.mjs starts them all. One alone: node tools/world-checks.mjs <job> [city]
 import { readFileSync } from 'node:fs';
@@ -9,7 +10,10 @@ import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
 import { checkSlits } from './check-slits.mjs';
 import { checkFlicker } from './check-flicker.mjs';
+import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkQuays } from './check-quays.mjs';
+import { checkHumps, sayHump } from './check-humps.mjs';
+import { checkWaves, sayWaves } from './check-waves.mjs';
 import { checkRoads } from './check-roads.mjs';
 import { checkRide } from './check-ride.mjs';
 import { checkJumps } from './check-jumps.mjs';
@@ -36,6 +40,12 @@ export const JOBS = {
   async through(city) {
     const cut = await checkThrough(city); atMost(`${city} rocks, trees, lamps, cars and boats that come up through a ramp, dock, step or bridge, of ${cut.count}`, cut.wrong.length, 0); for (const o of cut.wrong.slice(0, 20)) console.log(`      ${sayThrough(o)}`);
   },
+  async humps(city) {
+    const h = checkHumps(city); atMost(`${city} humps along ${h.km.toFixed(0)} km of shore, quays and seawall path`, h.found.length, LIMIT.humps); for (const o of h.found.slice(0, 12)) console.log(`      ${sayHump(o)}`);
+  },
+  async waves(city) {
+    const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
+  },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
   },
@@ -44,6 +54,9 @@ export const JOBS = {
   },
   async slits(city) {
     const slit = (await checkSlits(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a new slit between two walls`, slit.length, 0); for (const r of slit) console.log(`      ${r.name}: ${r.spots.length} slits, ${r.may} may; at ${r.spots.map((o) => o.at.map((q) => q.toFixed(0)).join(', ')).join('; ')}`);
+  },
+  async roofs(city) {
+    const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);
   },
   async flicker(city) {
     const flicker = await checkFlicker(city); atMost(`${city} surfaces that flicker, ${flicker[0] ? `the largest at ${flicker[0].where} ${flicker[0].x}, ${flicker[0].y}` : 'none'}`, flicker.reduce((n, p) => n + p.area, 0), LIMIT.flicker, ' m²');

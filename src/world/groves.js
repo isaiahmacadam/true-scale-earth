@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The distant trees, joined over three by three tiles: as many trees as before with a ninth of the orders.
 const WIDE = 3;
 

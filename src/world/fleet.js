@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Moored and anchored boats near the viewer. Places, lengths and beams come from the laser scan (pipeline/14_marinas.py). All of them
 // are always there, further off with fewer parts, so that nothing appears as you come closer. Every boat close by floats for itself: it rides on the water you see, wakes included, rolls at the pace of its size, and has only as
 // much room as its ropes give it. Boats at anchor swing slowly.

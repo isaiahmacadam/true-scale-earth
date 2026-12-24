@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What the wind does to trees: they lean and shiver with the gusts that travel over the city, and let go of a leaf or a petal
 // now and then. The wind itself is worked out in wind.js.
 import * as THREE from 'three';

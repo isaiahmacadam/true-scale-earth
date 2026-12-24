@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Batch, Stretches } from '../src/world/batch.js';
 import { once } from '../src/city/coarse.js';
+import { BLOCK, FAR, FINE, tuck, turn } from '../src/city/tuck.js';
 import { Groves } from '../src/world/groves.js';
 
 // a graphics card that keeps what it is given
@@ -10,12 +12,12 @@ function card() {
   let bound = null; return { ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, createBuffer: () => ({}), getParameter: () => null, bindVertexArray() {}, bindBuffer: (t, b) => { bound = b; }, bufferData: (t, size) => { bound.data = new Uint8Array(size); }, bufferSubData: (t, at, d) => { assert.ok(at + d.byteLength <= bound.data.length, 'nothing is written past the end'); bound.data.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); } };
 }
 const scene = () => ({ list: [], add(m) { this.list.push(m); }, remove(m) { this.list = this.list.filter((q) => q !== m); } });
-const square = (n = 1) => { const pos = [], idx = []; for (let k = 0; k < n; k++) { pos.push(0, 0, -k, 10, 0, -k, 10, 5, -k); idx.push(k * 3, k * 3 + 1, k * 3 + 2); } return { pos: new Float32Array(pos), nor: new Int8Array(n * 12).fill(9), idx: new Uint16Array(idx) }; };
-const ATTRS = [['position', 'pos', 3], ['normal', 'nor', 4, 1]];
-// the corners that a mesh would draw, read back from the card
+const square = (n = 1) => { const pos = [], idx = []; for (let k = 0; k < n; k++) { pos.push(0, 0, -k, 10, 0, -k, 10, 5, -k); idx.push(k * 3, k * 3 + 1, k * 3 + 2); } return tuck({ pos: new Float32Array(pos), nor: new Int8Array(n * 12).fill(9), idx: new Uint16Array(idx) }); };
+const ATTRS = [['place', 'place', 4]];
+// the corners that a mesh would draw, read back from the card and put in their place as its shader does
 function drawn(m) {
-  const P = new Float32Array(m.geometry.attributes.position.buffer.data.buffer), I = new m.Num(m.geometry.index.buffer.data.buffer), size = m.Num.BYTES_PER_ELEMENT, out = [];
-  for (let k = 0; k < m._multiDrawCount; k++) out.push([...I.subarray(m._multiDrawStarts[k] / size, m._multiDrawStarts[k] / size + m._multiDrawCounts[k])].map((i) => [...P.subarray(i * 3, i * 3 + 3)])); return out;
+  const P = new Int16Array(m.geometry.attributes.place.buffer.data.buffer), I = new m.Num(m.geometry.index.buffer.data.buffer), size = m.Num.BYTES_PER_ELEMENT, out = [];
+  for (let k = 0; k < m._multiDrawCount; k++) out.push([...I.subarray(m._multiDrawStarts[k] / size, m._multiDrawStarts[k] / size + m._multiDrawCounts[k])].map((i) => { const k = Math.floor(i / BLOCK) * 4, at = m.table.subarray(k, k + 4); return [0, 1, 2].map((a) => P[i * 4 + a] * at[3] + at[a]); })); return out;
 }
 const looking = (x, y, tx, ty) => { const c = new THREE.PerspectiveCamera(60, 1, .1, 5000); c.position.set(x, 2, -y); c.lookAt(tx, 2, -ty); c.updateMatrixWorld(true); return c; };
 
@@ -42,4 +44,19 @@ test('corners that are there twice are kept once, and every triangle stays where
   const pos = new Float32Array([0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 1]), nor = new Int8Array(24), mat = new Uint8Array(24), all = new Uint32Array([0, 1, 2, 3, 5, 4, 2, 1, 0]); mat[4] = mat[12] = 7; const was = [...all].map((i) => [...pos.subarray(i * 3, i * 3 + 3), mat[i * 4]]);
   const g = once({ pos, nor, mat, idx: all.subarray(0, 6), mid: all.subarray(6), part: 5 }); assert.equal(g.pos.length, 12); assert.equal(g.part, 5); assert.deepEqual([...g.idx, ...g.mid].map((i) => [...g.pos.subarray(i * 3, i * 3 + 3), g.mat[i * 4]]), was);
   mat[4] = 9; assert.equal(once({ pos, nor, mat, idx: new Uint32Array([0, 1, 2, 3, 5, 4]) }).pos.length, 15, 'another surface keeps its own corner');
+});
+
+test('a tucked shape stays where it was to half a step, every triangle of it, and two tiles that meet leave no gap', () => {
+  const rnd = (k) => Math.abs(Math.sin(k * 12.9898) * 43758.5453) % 1, rim = Array.from({ length: 300 }, (_, k) => [rnd(k) * 90, rnd(k + 500) * -400]), at = (t, i) => { const k = Math.floor(i / BLOCK) * 4; return [0, 1, 2].map((a) => t.place[i * 4 + a] * t.table[k + 3] + t.table[k + a]); };
+  const tile = (x, seed) => { const pos = rim.flatMap(([h, z]) => [x, h, z]); for (let k = 0; k < 900; k++) pos.push(rnd(k + seed) * 400, rnd(k + seed + .3) * 210, rnd(k + seed + .6) * -400); const idx = Uint32Array.from({ length: 1200 }, (_, k) => k), mat = Uint8Array.from({ length: 4800 }, (_, k) => (k >> 2) % 251); return { pos: new Float32Array(pos), nor: new Int8Array(4800), mat, idx: idx.subarray(0, 600), mid: idx.subarray(600) }; };
+  for (const step of [FINE, FAR]) {
+    const [a, b] = [tile(400, 1000), tile(0, 5000)].map((d) => { const pos = d.pos, t = tuck(d, step); assert.equal(t.place.length / 4 % BLOCK, 0); assert.equal(t.table.length / 4, t.place.length / 4 / BLOCK); [...t.idx, ...t.mid].forEach((q, i) => { at(t, q).forEach((v, a) => assert.ok(Math.abs(v - pos[i * 3 + a]) <= step / 2 + 1e-4)); assert.equal(t.mat[q * 4], i % 251); }); return t; });
+    rim.forEach((_, i) => { const p = at(a, a.idx[i]), q = at(b, b.idx[i]); assert.deepEqual([p[0] - 400, p[1], p[2]], q); });
+  }
+});
+
+test('directions keep to within one degree, and the straight ones come out exactly', () => {
+  const back = (w) => { const n = [(w & 255) / 127 - 1, 0, (w >> 8) / 127 - 1]; n[1] = 1 - Math.abs(n[0]) - Math.abs(n[2]); const t = Math.max(-n[1], 0); n[0] += n[0] < 0 ? t : -t; n[2] += n[2] < 0 ? t : -t; const l = Math.hypot(...n); return n.map((v) => v / l); };      // as in the shader of world/batch.js
+  for (const n of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) back(turn(...n)).forEach((v, a) => assert.ok(Math.abs(v - n[a]) < 1e-9, `${n}`));
+  for (let i = 0; i < 4000; i++) { const y = 1 - (i + .5) / 2000, r = Math.sqrt(1 - y * y), n = [r * Math.cos(i * 2.4), y, r * Math.sin(i * 2.4)], b = back(turn(...n)); assert.ok(n[0] * b[0] + n[1] * b[1] + n[2] * b[2] > Math.cos(Math.PI / 180)); }
 });

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Lets people walk around the real streets without a screen: they stay out of walls and off the road, wait at a red light, and make room for you.
 import test from 'node:test';
 import assert from 'node:assert/strict';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { PerspectiveCamera } from 'three';
 globalThis.matchMedia = () => ({ matches: false }); const { Head } = await import('../src/play/camera.js'), { Chase } = await import('../src/play/chase.js');

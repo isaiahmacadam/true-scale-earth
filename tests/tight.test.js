@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The finished build leaves out spare spaces in shaders, and nothing that has a meaning.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { tight, squeeze } from '../tools/tight.mjs';
 

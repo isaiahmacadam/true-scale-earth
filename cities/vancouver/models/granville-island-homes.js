@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The floating homes at the east end of Granville Island. Where each one lies, its length, width and direction are from OpenStreetMap,
 // its height from the federal laser scan of 2016. The mix of clapboard and shingle in many colours, the porches, balconies, round
 // window and tubs of flowers follow photos on Wikimedia Commons (2012 to 2019); which home has which colour and roof is a guess.

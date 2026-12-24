@@ -1,13 +1,14 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Lists every stretch of street that a real street could not have: sudden dips, bumps, sideways tilt or walls to climb.
 // usage: node tools/check-roads.mjs [city]        exits with an error when any are found
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Network } from '../src/life/network.js'; import { Streets } from '../src/play/streets.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Streets } from '../src/play/streets.js';
 
 const LIMIT = { bend: .10, tilt: .10, grade: .20 };        // change of slope over 3 m; slope across the road; slope along it
 
 export function checkRoads(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
   const read = (n) => { const b = gunzipSync(readFileSync(new URL(`${n}.bin`, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-  const man = JSON.parse(readFileSync(new URL('city.json', base))), T = new Terrain(read('terrain'), man.extent), net = new Network(read('network')), streets = new Streets(read('streets')), q = {}, bad = [], all = { bend: [], tilt: [], grade: [] }; let metres = 0;
+  const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(read('terrain'), man, base), net = new Network(read('network')), streets = new Streets(read('streets')), q = {}, bad = [], all = { bend: [], tilt: [], grade: [] }; let metres = 0;
   for (const e of net.edges) {
     if (e.deck || (e.rev && e.rev.id < e.id)) continue; metres += e.L;
     for (let s = 4; s < e.L - 4; s += 2) {

@@ -15,7 +15,10 @@
       "colours": [[1, 0.62, 0.22], [0.55, 0.75, 1], [1, 0.90, 0.80], [0.70, 0.28, 1]],
       "source": "https://dailyhive.com/vancouver/vancouver-fireworks-2026-new-years-eve-nye", "looked": "2026-12-23", "guess": "The source says the last one was before the pandemic. December 31, 2019, is our reading of that." }
   ],
+  "flames": { "_help": "When the Olympic Cauldron burns: month, date, from and to by the clock there", "lit": [[2, 6, 15.75, 17.75], [7, 1, 20, 23]],
+    "source": "https://dailyhive.com/vancouver/vancouver-olympic-cauldron-relighting-milano-cortina-2026-games", "looked": "2026-12-23", "guess": "February 6, 2026, from 3:45 pm for two hours is from the source. Canada Day is from Wikipedia, its hours are our guess." },
   "moments": [
+    { "id": "cauldron", "name": "The Olympic Cauldron burns", "note": "It is on Jack Poole Plaza, as on February 6, 2026", "place": "Jack Poole Plaza", "month": 2, "date": 6, "hour": 16.9 },
     { "id": "orcas", "name": "Orcas swim by", "note": "A family swims by, about 120 metres out", "place": "Third Beach", "hour": 11, "start": "orcas" }
   ]
 }

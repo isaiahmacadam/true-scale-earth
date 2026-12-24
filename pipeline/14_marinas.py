@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Moored boats, and everything that makes a floating dock a dock: piles, cleats, power posts, boxes, life rings.
 
 Reads the docks out of the finished tiles, so what stands on them always fits the docks the game draws, and the boats out of the

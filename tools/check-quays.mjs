@@ -1,11 +1,12 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Rides and walks every seawall section in paving.json from end to end, both ways, with the real physics.
 // Reports where something stops the rider, where the height jumps, and where the way ends in the water.
 // usage: node tools/check-quays.mjs [city]        exits with an error when a section can't be ridden through
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Solid } from '../src/world/solid.js'; import { Rider } from '../src/play/rider.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Solid } from '../src/world/solid.js'; import { Rider } from '../src/play/rider.js';
 
 export async function checkQuays(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
-  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = new Terrain(terr, man.extent), S = man.tile, [X0, Y0] = man.grid;
+  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), S = man.tile, [X0, Y0] = man.grid;
   let got = null; globalThis.postMessage = (o) => { got = o; }; const real = globalThis.fetch; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   const world = new Solid(man), near = new Set(); T.step = (x, y) => world.step(x, y); world.near = (x, y, r) => [...world.tiles.values()].filter((t) => x > t.x - r && x < t.x + S + r && y > t.y - r && y < t.y + S + r); world.parked = 0;
   for (const q of man.quays) for (const [x, y] of q.line) for (const [a, b] of [[0, 0], [60, 0], [-60, 0], [0, 60], [0, -60]]) near.add(`${Math.floor((x + a - X0) / S)}_${Math.floor((y + b - Y0) / S)}`);

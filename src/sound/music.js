@@ -1,5 +1,7 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Music made in code: someone with a guitar in the park, and quiet music now and then while you fly or take in the view.
-// The tunes are our own, or folk tunes far older than any copyright. No recordings, and nobody else's arrangement.
+// The tunes are our own, or folk tunes far older than any copyright, and nobody else's arrangement. In the air there is one real
+// recording instead, which everybody may use: see record.js and CREDITS.md.
 //
 //   const m = sound.musician({ x, y, z })                a guitarist; can be called before the player has tapped
 //   m.set(x, y, z)  m.stop()                             if they move, and when they leave
@@ -75,19 +77,25 @@ export class Musician {
   step(dt) { if (this.playing) { if (!this.p.step(this.v.node?.s)) { this.playing = false; this.rest = 7 + this.p.rnd() * 14; } } else if ((this.rest -= dt) < 0 && this.v.d < 130 && this.s.recipe('guitar')) { this.p.begin(Object.values(TUNES)[this.k++ % 4]); this.playing = true; } }
 }
 
-// Quiet piano music that comes, maybe, after you have looked out over the sea or flown above the city for a while, and that you did not
-// expect. Never in the first minutes, with long silence in between, and no piece again before the others were heard. People who play
-// in the city are something else: they are heard where they stand, and `on` does not touch them.
+// Quiet piano music that comes, maybe, after you have looked out over the sea for a while, and after about two minutes in the air. It
+// fades in so slowly that you notice it only once it is there, and goes softly when you land. With long silence in between, and no piece
+// again before the others were heard. People who play in the city are something else: they are heard where they stand, and `on` does not
+// touch them.
+const IN = 25, OUT = 7, FETCH = 25;                        // seconds from silence to full, and back; and how long a flight must be before the recording is loaded
 export class Quietly {
-  constructor(sound, rnd = Math.random) { this.s = sound; this.on = true; this.rnd = rnd; this.p = new Player(sound, 'piano', Date.now() & 0xffff); this.k = rnd() * SKIES.length | 0; this.wait = 0; this.level = 0; this.time = 0; this.held = 0; this.lost = 0; this.next = 300 + rnd() * 240; this.kind = null; }
-  get playing() { return !!this.p.notes; }
-  // kind: 'sea' while you stand and look out over the water, 'air' while you fly high, 'title' on the title screen if somebody asked for music, or null
+  constructor(sound, rnd = Math.random) { this.s = sound; this.on = true; this.rnd = rnd; this.p = new Player(sound, 'piano', Date.now() & 0xffff); this.disc = null; this.now = null; this.k = rnd() * SKIES.length | 0; this.wait = 0; this.level = 0; this.time = 0; this.held = 0; this.lost = 0; this.next = 0; this.early = 300 + rnd() * 240; this.kind = null; }
+  get playing() { return !!this.now; }
+  // kind: 'sea' while you stand and look out over the water, 'air' from take-off to landing, 'title' on the title screen if somebody asked for music, or null
   step(dt, kind, loud = 1) {
-    const s = this.s; this.time += dt; if (kind && kind === this.kind) this.held += dt; else if (kind) { this.kind = kind; this.held = 0; this.patience = kind === 'sea' ? 40 + this.rnd() * 35 : 100 + this.rnd() * 80; } this.lost = kind ? 0 : this.lost + dt; if (this.lost > 5) this.kind = null;
-    const want = this.on && (kind || (this.playing && this.lost < 5)) && !s.players.some((m) => m.playing && m.v.d < 150) ? 1 : 0;
-    if (this.playing) { this.level += (want - this.level) * Math.min(1, dt * (want ? .3 : .45)); if (!want && this.level < .02) { this.p.notes = null; this.level = 0; this.rest(); } else if (!this.p.step(s.bus.music)) this.rest(); }
-    else if (want && (kind === 'title' ? (this.wait -= dt) < 0 : this.time > this.next && this.held > this.patience)) { if (kind !== 'title' && this.rnd() < .35) this.next = this.time + 240 + this.rnd() * 240; else { this.level = 0; this.p.begin(SKIES[this.k++ % SKIES.length]); } }
-    s.to(s.bus.music.gain, this.level * loud, .15);
+    const s = this.s; this.time += dt; if (kind && kind === this.kind) this.held += dt; else if (kind) { this.kind = kind; this.held = 0; this.patience = kind === 'sea' ? 40 + this.rnd() * 35 : 110 + this.rnd() * 25; } this.lost = kind ? 0 : this.lost + dt; if (this.lost > 2) this.kind = null;
+    const want = this.on && (kind || (this.playing && this.lost < 2)) && !s.players.some((m) => m.playing && m.v.d < 150);
+    if (this.playing) { this.level = Math.min(1, Math.max(0, this.level + (want ? dt / (kind === 'title' ? 4 : IN) : -dt / OUT))); if (!want && !this.level) { this.now.stop?.(); this.rest(); } else if (!this.now.step(s.bus.music)) this.rest(); }
+    else if (want && kind === 'air') { if (this.time > this.next && this.held > FETCH) { this.disc ||= this.record(); if (this.held > this.patience && this.disc.ready) this.begin(this.disc); } }
+    else if (want && (kind === 'title' ? (this.wait -= dt) < 0 : this.time > Math.max(this.next, this.early) && this.held > this.patience)) { if (kind === 'sea' && this.rnd() < .35) this.next = this.time + 240 + this.rnd() * 240; else this.begin(this.p, SKIES[this.k++ % SKIES.length]); }
+    s.to(s.bus.music.gain, this.level ** 2 * loud, .15);
   }
-  rest() { this.wait = 20 + this.rnd() * 20; this.next = this.time + 900 + this.rnd() * 900; }
+  begin(p, tune) { this.level = 0; this.now = p; p.begin(tune); }
+  rest() { this.p.notes = null; this.now = null; this.level = 0; this.wait = 20 + this.rnd() * 20; this.next = this.time + 900 + this.rnd() * 900; }
+  // The recording and what plays it come over the net only now. Until then, and where that fails, the air stays silent.
+  record() { const d = { ready: false }; import('./record.js').then(({ Recording }) => { this.disc = new Recording(this.s); }).catch(() => {}); return d; }
 }

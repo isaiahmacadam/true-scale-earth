@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What the trees let fall: leaves in autumn and petals in spring, drawn by the ground itself, so that they lie on every kerb,
 // step and slope. A small map around the rider says how thickly they lie, and in which colour.
 import * as THREE from 'three';

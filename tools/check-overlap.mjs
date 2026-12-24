@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Two surfaces may not lie in the same place: they flicker, or the wrong one shows. Samples the ground of every tile as it is
 // drawn, every 2 metres, and reports where two different materials that face up are less than 12 cm apart.
 // usage: node tools/check-overlap.mjs [city]
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js';
+import '../src/city/terrain.js';      // so that the tile worker can read the land from the file
 
 const THIN = new Set([12, 13, 16]);                    // kerbs, granite edges and rails lie on top of a surface on purpose
 export async function checkOverlap(city = 'vancouver', step = 2, base = new URL(`../public/data/${city}/`, import.meta.url)) {

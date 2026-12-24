@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A bad version must be gone within minutes, so the website always has to know which one was there before.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { online, plan } from '../tools/version.mjs';
 

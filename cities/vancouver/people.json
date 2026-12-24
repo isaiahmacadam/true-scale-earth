@@ -1,5 +1,5 @@
 {
-  "_help": "Who is out on the streets of this city, read by src/life/people.js. busy: how full a street is against an ordinary one, our estimate. peak: day (offices), evening (going out) or all. who: shares of joggers, dogs, visitors and people standing in groups (gather) or sitting along the walls (rest). box: only this part [west, south, east, north]. How full and who: estimates by people who know the city, not counts, unless a source is named. Lines: small, kind, true of the place, no names of real people or businesses, never about how somebody looks or lives.",
+  "_help": "Who is out on the streets of this city, read by src/life/people.js. busy: how full a street is against an ordinary one, our estimate. peak: day (offices), evening (going out) or all. who: shares of joggers, dogs, visitors and people standing in groups (gather) or sitting along the walls (rest). box: only this part [west, south, east, north]. How full and who: estimates by people who know the city, not counts, unless a source is named. What people say is in lines.json.",
   "climate": { "coldest": 4, "warmest": 22, "source": "Average January and July temperatures in Vancouver, rounded, Environment Canada climate normals 1991 to 2020" },
   "seawall": { "busy": 1.7, "peak": "all", "who": { "jog": 0.24, "dog": 0.14, "gather": 0.04 } },
   "paths": { "busy": 0.6, "peak": "all", "who": { "jog": 0.10, "dog": 0.16, "gather": 0.05 } },
@@ -45,35 +45,5 @@
   ],
   "beach_source": "Beaches with lifeguards from 16 May to 7 September, City of Vancouver, 2026. Swimmers appear between those days, everybody only when it is dry and 17.5 degrees or warmer. The exact spots and who is there are ours.",
   "volleyball_source": "The seven courts with fixed posts at Kits Beach: places from the federal scan of 2018. That the nets hang from May to September is on the City's beach pages, the exact days are our guess, and so is who plays where.",
-  "frisbee_source": "Dog off leash parks, City of Vancouver open data, Open Government Licence - Vancouver, read 2026-12-23. All four are grass areas in that list, and the scenes keep to its hours. The exact spots are ours.",
-  "lines": [
-    { "say": "Morning!", "from": 6, "to": 11 },
-    { "say": "Hi there." },
-    { "say": "Sorry!" , "when": "aside" },
-    { "say": "Oh, sorry, go ahead.", "when": "aside" },
-    { "say": "All good!", "when": "aside" },
-    { "say": "You can see the mountains today.", "sky": "clear", "from": 8, "to": 16 },
-    { "say": "The mountains are out!", "sky": "clear", "from": 8, "to": 16 },
-    { "say": "It's only a drizzle.", "sky": "rain" },
-    { "say": "I forgot my umbrella again.", "sky": "rain" },
-    { "say": "It'll stop by lunch. Maybe.", "sky": "rain", "from": 6, "to": 11 },
-    { "say": "At least we don't have to shovel it.", "sky": "rain", "months": [11, 12, 1, 2] },
-    { "say": "Is it getting dark already?", "months": [11, 12, 1], "from": 15, "to": 18 },
-    { "say": "The cherry trees are out!", "months": [4] },
-    { "say": "It's still light out at nine!", "months": [6, 7], "from": 20, "to": 22 },
-    { "say": "Look at those leaves.", "months": [10, 11] },
-    { "say": "Want to grab a coffee?", "from": 8, "to": 17 },
-    { "say": "Sushi tonight?", "from": 15, "to": 20 },
-    { "say": "Let's walk the seawall after.", "from": 8, "to": 19 },
-    { "say": "I think that was a seal!", "at": "seawall" },
-    { "say": "Did you see the heron?", "at": "seawall", "from": 7, "to": 19 },
-    { "say": "One more loop?", "at": "seawall" },
-    { "say": "There goes a seaplane.", "at": "seawall", "from": 8, "to": 17 },
-    { "say": "Is the clock about to whistle?", "at": "Water Street" },
-    { "say": "Which way is Stanley Park?", "at": "Canada Place" },
-    { "say": "That's a big ship.", "at": "Canada Place" },
-    { "say": "Hey, neighbour.", "at": "East Hastings Street" },
-    { "say": "Stay warm out there.", "at": "East Hastings Street", "months": [11, 12, 1, 2, 3] },
-    { "say": "Good to see you.", "at": "East Hastings Street" }
-  ]
+  "frisbee_source": "Dog off leash parks, City of Vancouver open data, Open Government Licence - Vancouver, read 2026-12-23. All four are grass areas in that list, and the scenes keep to its hours. The exact spots are ours."
 }

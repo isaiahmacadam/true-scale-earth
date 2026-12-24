@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The seaplane as a solid body, for every moment in which it touches something: water, ground, a roof, a wall, a tree. Each part
 // that can touch has its own point, and what happens there pushes, drags and turns the whole plane from that point. So a wing tip
 // that digs into the water swings the plane round, a nose that goes in throws up water and comes out again, and a wall knocks the

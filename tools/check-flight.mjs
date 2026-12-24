@@ -1,12 +1,13 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // An automatic pilot flies over the real city: first a list of set tasks, then people who hold keys at random for hours.
 // Reports every place where the plane ends up inside something, gets stuck, leaves the map or is hit without a warning.
 // usage: node tools/check-flight.mjs [city] [hours at random]        exits with an error when something is wrong
 import { readFileSync, readdirSync, existsSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Skyline } from '../src/world/skyline.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { float, stall, ashore, aloft } from '../src/play/flight.js'; import { KEEL } from '../src/play/contact.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Skyline } from '../src/world/skyline.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { float, stall, ashore, aloft } from '../src/play/flight.js'; import { KEEL } from '../src/play/contact.js';
 
 export async function world(city = 'vancouver') {
   const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base)));
-  const terrain = new Terrain(raw('terrain.bin'), man.extent), sky = new Skyline(terrain, raw('maps.bin'), man, raw('far.bin')); let berth = null; const { Site } = await import('../src/world/site.js');
+  const terrain = landOf(raw('terrain.bin'), man, base), sky = new Skyline(terrain, raw('maps.bin'), man, raw('far.bin')); let berth = null; const { Site } = await import('../src/world/site.js');
   for (const name of man.models || []) { const f = new URL(`../cities/${city}/models/${name}.js`, import.meta.url); if (!existsSync(f) || !/mooring/.test(readFileSync(f, 'utf8'))) continue; const s = new Site(terrain); (await import(f)).build(s); s.afloat.forEach((q) => sky.stamp(...q)); if (s.tiles.length) terrain.addLand(s.tiles); for (const q of s.floors) terrain.addFloor(q); berth ||= s.berth; }
   return { man, terrain, sky, berth };
 }

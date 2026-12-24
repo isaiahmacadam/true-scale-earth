@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Trees end below bridges and walkways, and rock keeps clear of the ramps in walks.json. usage: python tests/overhead_test.py"""
 import json, sys
 from pathlib import Path

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a pilot has to know about the city: how high things reach, where there is open water, and which bridges can be passed
 // underneath. It reads the height maps that are loaded anyway, so it knows every part of the city from the first second.
 const CELL = 2, FAR_CELL = 40, MARGIN = 2400;          // metres

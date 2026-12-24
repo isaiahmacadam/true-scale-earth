@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Real things that break a normal rule, from cities/<city>/exceptions.json. Used by check-sizes.mjs and check_shapes.py alike.
 import { existsSync, readFileSync } from 'node:fs';
 

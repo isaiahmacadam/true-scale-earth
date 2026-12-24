@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Rides a fixed route through the finished build and measures what the graphics card has to draw, for a laptop and a phone.
 // usage: npm run build && npm run speed            counts triangles, draw calls and memory, limits are in tools/limits.json
 //        npm run speed -- --save before.json, and later --against before.json     prints a table of before and after for the pull request
@@ -36,7 +37,7 @@ async function page(address, { width, height, dpr, mobile = false, scale = fps ?
 
 // --- these four run inside the page ---
 async function ready(quality) {
-  const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
+  const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; await game.across?.(); for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
   game.city.update(game.rider.x, game.rider.y); while (game.city.busy || game.city.queue?.length) await rest();
 }
 // all shapes, once each, and here: the detailed ones come and go with the rider
@@ -44,7 +45,7 @@ function shapes() {
   let bytes = 0; const seen = new Set(); game.scene.traverse((o) => { for (const a of [...Object.values(o.geometry?.attributes || {}), o.geometry?.index, o.instanceMatrix]) { const d = a?.data || a; if (d && !seen.has(d)) { seen.add(d); bytes += d.count * (d.stride || d.itemSize) * (d.elementSize || d.array.BYTES_PER_ELEMENT); } } }); return bytes / 1e6;      // counted by size, for the array itself may live on the graphics card alone
 }
 async function look(x, y, turn, frames) {
-  const { rider, renderer, head, city } = game, gl = renderer.getContext(); game.travel(x, y); for (let i = 0; i < 1200 && (city.update(x, y), city.busy || city.queue?.length); i++) await new Promise((r) => setTimeout(r, 25)); await game.plants?.(); await game.fields?.(); if (game.parks) game.parks.rush = true; if (game.gardens) game.gardens.rush = true; rider.a += turn; head.reset(rider.a); game.step(.3); game.porches?.all(x, y, rider.z + 2); game.step(.016); game.draw(); const { calls, triangles } = renderer.info.render, ms = [], pixel = new Uint8Array(4);
+  const { rider, renderer, head, city } = game, gl = renderer.getContext(); game.travel(x, y); for (let i = 0; i < 1200 && (city.update(x, y), city.busy || city.queue?.length); i++) await new Promise((r) => setTimeout(r, 25)); await game.plants?.(); await game.fields?.(); await game.stones?.(); if (game.parks) game.parks.rush = true; if (game.gardens) game.gardens.rush = true; rider.a += turn; head.reset(rider.a); game.step(.3); game.porches?.all(x, y, rider.z + 2); game.step(.016); game.draw(); const { calls, triangles } = renderer.info.render, ms = [], pixel = new Uint8Array(4);
   for (let i = 0; i < frames; i++) { const t = performance.now(); game.step(.001); game.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); ms.push(performance.now() - t); }       // reading a pixel waits until the card is done
   return { where: game.streets.where(rider.x, rider.y).filter(Boolean).join(' at '), calls, triangles, ms };
 }

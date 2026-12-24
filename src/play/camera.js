@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The rider's head. The view follows the way you travel; the arrow keys, a finger or the right stick turn the
 // head on top of that. Every turn starts and stops softly, and while you ride the head eases back to straight ahead.
 import { HEAD } from '../settings.js';

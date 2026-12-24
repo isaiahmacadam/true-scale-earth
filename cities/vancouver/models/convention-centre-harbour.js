@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The water side of the convention centre: the shops and the slatted ceiling over the seawall, the leaning columns, the
 // terraces above, and the service level under the promenade with its wall at the waterline.
 // Measured in the federal LiDAR 2016: the promenade, the wall at the water and the ledges below it (within about 20 cm).
@@ -10,7 +11,7 @@ import { FINISH } from '../../../src/world/site.js';
 import { black, bollards, edge, lampglow, post, steel, tube, white } from './convention-centre-finishes.js';
 
 const metal = { c: '#5d6265', r: .5, m: .4, finish: FINISH.ribs }, slats = { c: '#4b443f', r: .75, finish: FINISH.slats, run: .55 }, floor = { c: '#6d6a65', r: .8, finish: FINISH.slabs }, column = { c: '#868d91', r: .38, m: .55 };
-const pane = { c: '#8fa9a6', r: .05 }, bars = { c: '#4f575a', r: .5, m: .4 }, line = { c: '#d3d7d6', r: .5 }, louvre = { c: '#8b9294', r: .5, m: .4 };
+const pane = { c: '#8fa9a6', r: .05, finish: FINISH.hall, glow: .15 }, bars = { c: '#4f575a', r: .5, m: .4 }, line = { c: '#d3d7d6', r: .5 }, louvre = { c: '#8b9294', r: .5, m: .4 };
 const rough = { c: '#a8a297', r: .95, finish: FINISH.formwork }, beam = { c: '#3a332c', r: 1, finish: FINISH.strips }, stones = { c: '#6f6c64', r: 1, finish: FINISH.stone }, back = { c: '#77766f', r: .85, glow: .32, finish: FINISH.panels }, bay = { c: '#6b6a64', r: .9, glow: .14 }, girder = { c: '#8b8982', r: .9 };
 const lamp = { c: '#fff4de', r: .4, glow: 1 }, shade = [{ c: '#2f4f7c', r: .85 }, { c: '#d79a32', r: .85 }, { c: '#36588a', r: .85 }], INSIDE = ['#8a5a3a', '#6d7f86', '#b08a55', '#74503e', '#8f8a7c', '#a0623e'];
 

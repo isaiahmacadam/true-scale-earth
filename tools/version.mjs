@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Which version goes online now, and which one was there before it? The website itself knows: every publish puts version.json beside the
 // game, so the two can never disagree. .github/workflows/publish.yml runs this first and writes the new version.json with the site.
 // usage: EVENT=workflow_dispatch BACK=false ALONE=false node tools/version.mjs        prints go, new, sha and state for the workflow

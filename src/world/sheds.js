@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sheds, workshops and halls whose roofs were read from the laser scan by pipeline/roofs.py. A model file gives the shapes and a
 // few words on how each one looks; this file puts walls, doors, shop windows, awnings and roof edges on them. Knows nothing about
 // any one city. 3D made with: Claude Opus 5.6

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The table of cases: the plane against every kind of thing it can meet, slow and fast, head on and grazing, with the nose, a wing
 // tip, the floats and the tail. In each case it must not pass through, stick, jump, shake or be put back without need.
 import test from 'node:test'; import assert from 'node:assert/strict';

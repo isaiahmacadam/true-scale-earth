@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Looks at every hand-made model the way somebody on foot does, for faults that no triangle shows by itself:
 //   glass  a look through a window that ends on water or nothing, because a room behind it has no floor or wall
 //   post   a lamp or column that stands in a table, a bench or a sunshade
 // Edges without a railing are the subject of check-edges.mjs.
 // usage: node tools/check-openings.mjs [city] [model...]        lists the places, by model
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js';
 
 const EYE = 1.7, SEE = 60;        // metres: eye height, how far a look goes
 const CELL = 2, key = (i, j) => i * 65536 + j;
@@ -30,7 +31,7 @@ class Mesh {
 // one city with all its models: their triangles, their glass, the ground they lay
 async function gather(city) {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
-  const T = new Terrain(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man.extent), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [];
+  const T = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [];
   // the city's own docks, 60 cm above the sea as src/city/tile.worker.js draws them
   const grid = man.grid || man.extent; for (const [i, j] of man.tiles) { const z = gunzipSync(readFileSync(new URL(`tiles/${i}_${j}.bin`, data))), d = parse(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength)), at = (k) => [grid[0] + i * man.tile + d.pierv[k * 2] / 100, grid[1] + j * man.tile + d.pierv[k * 2 + 1] / 100, man.seaLevel + .6]; for (let k = 0; k < d.pieri.length; k += 3) docks.add(at(d.pieri[k]), at(d.pieri[k + 1]), at(d.pieri[k + 2])); }
   for (const name of man.models) {

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Finds surfaces of different kinds that lie in the same place and face the same way. A graphics card can't tell which one is
 // in front, so they take turns with every small move of the camera: that is what flickering roofs and walls are.
 const CELL = 6, SAME = .012;                           // m: search squares, and the gap below which two surfaces count as one

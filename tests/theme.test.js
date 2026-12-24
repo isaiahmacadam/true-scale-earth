@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The pages around the game are light for everybody at first, and one choice counts for both
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,3 +20,5 @@ test('a choice is remembered under one name on both pages, and dark is the only 
   show(true); assert.equal(bar.content, '#12171a'); show(false); assert.equal(bar.content, '#ffffff'); assert.match(read('site/contribute.html'), /localStorage\.(get|set)Item\(\s*['"]theme['"]/);
   assert.match(read('site/contribute.html'), /<button id="theme"[^>]*><\/button><\/header>/); assert.match(read('site/contribute.html'), /aria-label', dark\(\) \? 'Light colours' : 'Dark colours'/);          // a small icon in the corner with a name for screen readers
 });
+
+test('the start button keeps its height on a small phone, where the sheet is taller than the screen', () => assert.match(readFileSync(new URL('../src/ui/style.css', import.meta.url), 'utf8'), /\.start > \* \{ flex-shrink: 0; \}/));

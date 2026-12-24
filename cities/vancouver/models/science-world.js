@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Science World: the silver ball in its cage of white tubes, the red drum it stands on, the masts and their stays, the east
 // wing with its coloured panels, the glass entrance with its canopy, and the piles under the deck. Sizes and places are
 // read from the federal LiDAR (2016), finishes from photos (2011 to 2024). The solar ornament and the sponsor's
@@ -121,11 +122,7 @@ function entrance(s, F) {
 
 // maple leaf flags on three of the masts (photos of 2011 and 2024 show them on poles beside the ball)
 function flags(s) {
-  const cloth = [{ c: '#c8202f', r: .8 }, { c: '#f2f2ee', r: .8 }]; for (const a of [18, 306, 90]) {
-    const [x, y] = on(a, 34.4, 0), z = 30.4, H = 1.7, at_ = (u, h, k = 0) => [x + u * 3.4 * .92, y + u * 3.4 * .38 + Math.sin(u * 5) * .22 + k, z - h * H - u * .35]; s.rod([x, y, 30], [x, y, 30.9], .05, white, 6);
-    for (let i = 0; i < 12; i++) { const c = cloth[i < 3 || i > 8 ? 0 : 1], q = [at_(i / 12, 0), at_((i + 1) / 12, 0), at_((i + 1) / 12, 1), at_(i / 12, 1)]; s.panel(q[3], q[2], q[1], q[0], c); s.panel(q[2], q[3], q[0], q[1], c); }
-    const leaf = [[0, .1], [.1, .32], [.24, .26], [.2, .5], [.38, .46], [.3, .62], [.12, .68], [.1, .74], [0, .72]].flatMap(([u, h]) => [[u, h]]); for (const k of [-.03, .03]) for (let i = 0; i < leaf.length - 1; i++) for (const e of [-1, 1]) { const m = (q) => at_(.5 + q[0] * e * .42, q[1] + .06, k), T = [m([0, .45]), m(leaf[i]), m(leaf[i + 1])].map(([p, q, h]) => [p, h, -q]); s.raw((e * k > 0 ? T : [T[0], T[2], T[1]]).flat(), cloth[0]); }
-  }
+  for (const a of [18, 306, 90]) { const [x, y] = on(a, 34.4, 0); s.rod([x, y, 30], [x, y, 30.9], .05, white, 6).flag('canada', x, y, 30.8, 3.4); }
 }
 
 // The garden before the east wing: raised beds of cedar with vegetables, a slatted shed and benches (photo of 2012; the places are a guess)

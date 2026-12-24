@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Parts of railway stations that hand-made models share: platforms, benches, glass houses, moving stairs, and stairs that
 // go down from the street to a station below it.
 import * as THREE from 'three';

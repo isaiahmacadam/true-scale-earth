@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Looks at the website itself, right after a version went online: every address answers, http and www lead to the one https address,
 // and the game starts in a real browser without an error. The visit isn't counted.
 // usage: node tools/check-live.mjs [address] [--no-browser]        The browser needs Playwright and Chrome, as in .github/workflows/publish.yml

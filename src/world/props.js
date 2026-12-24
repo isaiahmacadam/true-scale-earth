@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Street furniture. Origin is on the ground; +x faces the street.
 import { CylinderGeometry } from 'three';
 import { Kit } from './kit.js';
@@ -38,7 +39,10 @@ export function propModels() {
   k.box(.1, .26, .22, y, -.12, 2.4, -.2); g.signal = k.build();
   k = new Kit(); k.box(1.1, .5, 1.1, conc, 0, .25, 0).box(.94, .04, .94, { c: '#2b2118', r: 1 }, 0, .5, 0); for (let i = 0; i < 14; i++) k.ball(.2 + (i % 3) * .05, { c: ['#46663a', '#5a7c40', '#3b5a35'][i % 3], r: .9 }, Math.sin(i * 2.4) * .32, .62 + (i % 4) * .05, Math.cos(i * 2.4) * .32, 7); g.planter = k.build();
   k = new Kit(); k.cyl(.15, .1, .85, 10, steel, 0, .42, 0).cyl(.2, .14, .12, 14, steel, 0, .9, 0); g.fountain = k.build();
-  k = new Kit(); k.cyl(.5, .5, .4, 20, conc, 0, .2, 0); k.tube([[-.3, .4, 0], [-.45, 1.3, .2], [.1, 2.1, .1], [.4, 1.4, -.2], [.1, .8, 0]], .13, { c: '#8c4a2c', r: .6, m: .6 }, 26, 10); g.art = k.build();
+  // an artwork nobody has modelled yet: a plain cut stone on a base, so that something stands there without pretending to be it.
+  // Carved poles belong to First Nations: only a bare cedar trunk of a usual height marks where one stands
+  k = new Kit(); k.box(1, .16, 1, conc, 0, .08, 0).box(.42, 1.5, .66, { c: '#8f8d87', r: .72 }, 0, .91, 0); g.art = k.build();
+  k = new Kit(); k.cyl(.62, .66, .14, 16, conc, 0, .07, 0).cyl(.27, .37, 7.2, 14, { c: '#7d6a55', r: .9 }, 0, 3.74, 0); g.trunk = k.build();
   // stop sign: red, eight sides, white edge, facing the drivers who come towards it
   k = new Kit(); k.cyl(.035, .035, 2.75, 8, steel, 0, 1.375, 0); for (const [r, t, c, x] of [[.39, .02, '#e9e9e4', -.05], [.36, .008, '#b3151b', -.064]]) k.add(new CylinderGeometry(r, r, t, 8).rotateY(Math.PI / 8), { c, r: .45 }, x, 2.42, 0, 0, 0, Math.PI / 2); g.stop = k.build();
   return g;
@@ -46,7 +50,7 @@ export function propModels() {
 // object kind in the tile data -> model, draw distance
 export const KINDS = [['bench', 110], ['hydrant', 90], ['waste', 100], ['shelter', 220], ['rack', 90], ['dock', 160], ['post', 100], ['bollard', 80], ['lamp', 300], ['pole', 300], ['signal', 260], ['lamp', 300], ['planter', 110], ['fountain', 80], ['art', 160], ['stop', 150],
   ['railBlack', 170], ['railWhite', 170], ['railGrey', 170], ['railCable', 170], ['blocks', 170], ['lowWall', 170], ['lantern', 260], ['globe', 260], ['disc', 260], ['boxlamp', 260], ['gastown', 260], ['chain', 120], ['stub', 120], ['benchIron', 130], ['coping', 210],
-  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300]];
+  ['logShort', 320], ['log', 320], ['logLong', 320], ['rockSmall', 150], ['rock', 260], ['rockBig', 380], ['riprap', 200], ['redLamp', 300], ['trunk', 300]];
 export const PIECES = new Set([16, 17, 18, 19, 20, 21, 27, 30]);      // pieces that join end to end
 // lamps: object kind -> how far the light hangs over the street, its height, and how wide a pool it makes (metres)
 export const LIGHTS = { 8: [2, 8.45, 25], 11: [2, 8.45, 25], 22: [0, 3.5, 13], 23: [0, 3.9, 13], 24: [0, 4.9, 16], 25: [0, 3.8, 13], 26: [0, 3.8, 14], 38: [2, 7.6, 18] };

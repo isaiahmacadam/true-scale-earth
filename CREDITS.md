@@ -11,9 +11,24 @@ This project stands on open data and open code. Please keep these credits when y
 - **Heights of ground, roofs and trees:** CanElevation LiDAR Point Clouds, Natural Resources Canada, surveyed 2016. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 - **Street trees, lamps and other city records:** City of Vancouver open data, downloaded 2026-12-23. Contains information licensed under the [Open Government Licence – Vancouver](https://opendata.vancouver.ca/pages/licence/).
 - **Which buildings have shops:** City of Vancouver storefronts inventory, as above, and Overture Maps places ([CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/), with some places from Foursquare, Copyright 2024 Foursquare Labs, Inc., Apache License 2.0).
+- **Heights across the harbour, West Vancouver to Deep Cove:** High Resolution Digital Elevation Model Mosaic, Natural Resources Canada. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
 - **Mountains outside the detailed area:** Terrain Tiles by Mapzen. Canada terrain data contains information licensed under the Open Government Licence – Canada. United States 3DEP and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
 
 None of these organisations endorses this project.
+
+## Public artworks
+
+These works stand visibly in public and are shown as part of the city. They belong to their artists. Our models of them are **not** covered by the open licences of this project: ask the artist before you use them for anything else. If you are the artist and don't want your work shown, open an issue, and a plain shape takes its place.
+
+- **Digital Orca**, Douglas Coupland, 2009
+- **Olympic Cauldron** at Jack Poole Plaza, made for VANOC, 2010
+- **The Drop**, Inges Idee, 2009
+
+## Music
+
+- **While you fly:** Erik Satie, Gymnopédie no. 1 (1888), played by Robin Alciatore, about 2008. Piece and recording are in the public domain, the recording was given by [Musopen](https://musopen.org). Taken 2026-12-23 from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) (SHA-1 `96b2343c81047abd9723488d8540b5a2af688233`) and made smaller: `ffmpeg -i in.ogg -ac 1 -ar 24000 -map_metadata -1 -b:a 48k -f mp3 public/music/gymnopedie-1.bin`.
+- **Everything else** is made in code, in `src/sound/`: our own tunes and very old folk tunes.
+Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge and the Harding memorial by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
 
 ## Code and fonts
 

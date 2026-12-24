@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { raceDay, stage, showing, NOTICE } from '../src/life/races.js'; import { dateOf } from '../src/life/calendar.js';
 const { races } = JSON.parse(readFileSync('public/data/vancouver/races.json')), of = (id) => races.find((r) => r.id === id), on = (year, id) => { const d = dateOf(year, raceDay(year, of(id))); return `${d.month}-${d.date}`; };

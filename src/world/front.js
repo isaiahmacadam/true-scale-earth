@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Fronts of hand-made buildings: walls with real openings, collected by surface and handed to a Site as a few large shapes.
 // A wall is a frame (u, z, d): metres along it, height above sea level, and metres out of it (negative is inwards).
 import * as THREE from 'three';

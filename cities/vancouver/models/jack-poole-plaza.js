@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Beside the convention centre: the restaurant building on Jack Poole Plaza and the white light posts.
 // Positions are from OpenStreetMap; sizes are read from the LiDAR and from photos.
 // 3D made with: Claude Opus 5.6

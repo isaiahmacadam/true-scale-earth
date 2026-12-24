@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Victory Square with its war memorial, and the old corner buildings that look at it: the red and yellow tower with the curved
 // roof, the grey stone block with the cut corner, and the south side of Hastings. Outlines from OpenStreetMap, heights from the
 // federal laser scan of 2016, colours and windows from photos where an entry in the .json says `seen`, otherwise a guess.

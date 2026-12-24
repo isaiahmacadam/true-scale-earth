@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Does a new city lie where it really is, and at its true size? Run it before anything is built.
 
 usage: python pipeline/check_place.py <city>

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The hall of the public market on Granville Island, in the real city: every open door lets you in, and nobody walks through its walls.
 import test from 'node:test';
 import assert from 'node:assert/strict';

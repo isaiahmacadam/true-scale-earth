@@ -1,9 +1,11 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Slopes that nobody could have paved. Where two streets lie at different heights the map often says nothing about the
 ground between them, and it would be drawn as concrete that bends over like cloth. There it becomes a planted bank."""
 import numpy as np, scipy.ndimage as ndi, shapely
 from shapely.geometry import Polygon
 
 STEEP = .3          # rise per metre: more than any ramp, sidewalk or parking lot has
+LEAN = .17         # beside a walk on a quay, which is flat, even this is a bank: slabs that lean there look like a fault
 WALK = .4          # no sidewalk of a street climbs like this, except by a stair
 SHEER = .6         # steeper than this is no path either, whatever the map says: a wall stands there that we do not have yet
 SMALL = 30          # m²: a smaller patch would look like a stray tuft

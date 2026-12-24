@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Lists and sliders on an upright phone. The game is drawn turned by a quarter there, and browsers don't turn the fingers with
 // it: a list would not scroll and a slider would not slide. So here both are moved by hand. On its side a phone does it itself.
 import { area, at, box, own } from './screen.js';

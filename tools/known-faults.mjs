@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Faults that main already has, so that a pull request is judged by its own work: a fault that is listed in tools/known-faults.json
 // and has not become worse is only named. The limits in tools/limits.json stay the goal, and this list only ever gets shorter or smaller.
 // usage: npm run check -- --list-known-faults > check.log; node tools/known-faults.mjs check.log     writes the list again (maintainer)

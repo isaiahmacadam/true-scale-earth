@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // When the city's yearly races are run, and what stands on the streets around them.
 import { dateOf, dayOfYear } from './calendar.js';
 

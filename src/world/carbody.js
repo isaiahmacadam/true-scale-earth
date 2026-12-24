@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The shape of a road vehicle: a body that runs around in plan like a real one, with round corners, wheel arches and lamps
 // that follow the skin. Forward is +x, z is to the side, origin on the ground, metres. 3D made with: Claude Opus 5.6
 const lerp = (a, b, t) => a + (b - a) * t, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));

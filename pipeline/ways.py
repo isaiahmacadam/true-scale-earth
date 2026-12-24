@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Nothing stands in the way: a tree, lamp or bollard that the map puts in a lane or in the middle of a path moves to the
 nearest free spot beside it. Mapped positions are a metre or two off, and so are the middles of the paths."""
 import math

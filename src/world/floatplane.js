@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A seaplane of our own design, with no company marks: a high-wing floatplane with one turbine and seats for eight, at the usual
 // size for its kind, 11.4 m long with 15.8 m of wing. The one you fly and the ones at the docks have the same shape: `near` is
 // the full one with real windows, the other has fewer corners and dark panes, for many at once. Forward is +x, up +y, right +z;

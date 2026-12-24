@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """City open data portals (Opendatasoft): download, cache, and read in local metres.
 
 Which datasets a city offers is listed in cities/<city>/city.json under "open_data": the portal, its licence and a map

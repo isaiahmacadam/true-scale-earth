@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """What stands on the lots round the houses: hedges, fences, low walls, front walks, shrubs, and the poles, bins and fences of the lanes.
 
 usage: python pipeline/16_gardens.py        writes gardens.bin, a file of its own, which src/world/gardens.js draws
@@ -51,7 +52,7 @@ class Gardens:
         self.G = pickle.load(open(CACHE / "ground.pkl", "rb")); self.homes = []
         for b in json.loads((CACHE / "buildings.json").read_text()):
             g = shapely.make_valid(shapely.union_all([shapely.make_valid(Polygon(p["o"])) for p in b["prisms"] if len(p["o"]) > 2]))
-            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") == "garage"))
+            if not g.is_empty: self.homes.append(dict(g=g, high=b["top"] - b["base"], area=g.area, c=g.centroid, door=b.get("door"), garage=b.get("home") in ("garage", "park")))
         self.cover = Cover(self.G, [h["g"].buffer(.35) for h in self.homes]); self.tree = STRtree([h["g"] for h in self.homes]); self.taken = np.zeros(self.cover.a.shape, bool)
         self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter(); self.walks = []
 

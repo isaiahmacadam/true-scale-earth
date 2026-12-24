@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """One smooth height profile for the whole street network.
 
 The bare-ground scan cannot be trusted under a street: where a street runs on a structure it drops to the level

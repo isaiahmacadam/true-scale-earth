@@ -1,12 +1,13 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // An automatic rider covers every street and bridge, with the real physics and the ground as it is drawn.
 // Reports each place where the wheels leave the visible road, where the height jumps, or where something blocks the way.
 // usage: node tools/check-ride.mjs [city]        exits with an error when any are found
 import { readFileSync, existsSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Network, Line } from '../src/life/network.js'; import { Site } from '../src/world/site.js'; import { Streets } from '../src/play/streets.js'; import { Solid } from '../src/world/solid.js'; import { Rider } from '../src/play/rider.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network, Line } from '../src/life/network.js'; import { Site } from '../src/world/site.js'; import { Streets } from '../src/play/streets.js'; import { Solid } from '../src/world/solid.js'; import { Rider } from '../src/play/rider.js';
 
 export async function checkRide(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
   const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base)));
-  const terr = raw('terrain.bin'), T = new Terrain(terr, man.extent), net = new Network(raw('network.bin')), streets = new Streets(raw('streets.bin'));
+  const terr = raw('terrain.bin'), T = landOf(terr, man, base), net = new Network(raw('network.bin')), streets = new Streets(raw('streets.bin'));
   // the tile worker builds the same triangles that the game draws
   let got = null; globalThis.postMessage = (o) => { got = o; }; const real = globalThis.fetch; globalThis.fetch = async (u) => { const b = readFileSync(new URL(u)); return new Response(b); }; await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   const city_ = new Solid(man); city_.near = () => []; T.step = (x, y) => city_.step(x, y); T.shore = (x, y) => city_.shore(x, y); let tris = 0; const [X0, Y0] = man.grid, S = man.tile;

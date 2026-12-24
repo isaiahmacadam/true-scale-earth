@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // An automatic pilot flies the helicopter over the real city: straight at it from all sides, over the edges, and with keys held
 // at random. Then it sets down all over the place. Reports where it ends up inside something, gets stuck or leaves the map.
 // usage: node tools/check-hover.mjs [city] [hours at random]        exits with an error when something is wrong

@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Download the open data for a city: Overture Maps layers and LiDAR tiles."""
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor

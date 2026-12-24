@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Photos wanted: where the city is guessed, and so where a photo from the ground helps most. Everything comes from the city's
 // own files each time, so a gap that is filled is gone from the list. Two sources: walls with a guessed colour and shop fronts
 // that are missing, from public/data/<city>, and the open questions in packs/<city>/wanted.json.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Trees: leafy models close by, lit picture cards of the same models further away.
 import * as THREE from 'three';
 import { Kit } from './kit.js';

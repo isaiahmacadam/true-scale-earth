@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Road vehicles, lofted from side profiles. Forward is +x, origin on the ground.
 import { BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';

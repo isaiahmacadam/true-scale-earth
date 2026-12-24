@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streams the city in 400 m tiles around the viewer. Trees, boxes for the buildings and a light copy of the ground stay, the real buildings and the exact
 // ground come and go with distance.
 import * as THREE from 'three';
 import { EXT } from '../city/format.js';
 import { Solid } from './solid.js';
 import { handOver, shadeNear } from './small.js';
-import { Batch } from './batch.js';
+import { Batch, Pieces, boxAt } from './batch.js';
 import { Groves } from './groves.js';
 import { FULL, SLACK, Boxes } from './blocks.js';
 import TileWorker from '../city/tile.worker.js?worker';
@@ -14,7 +15,7 @@ import { SHELLS, shopMaterial, shopMesh } from './shops.js';
 const index = (d, idx) => new THREE.BufferAttribute(d.pos.length / 3 < 65535 ? new Uint16Array(idx) : idx, 1);
 const geometry = (d, attrs) => { const g = new THREE.BufferGeometry(); for (const [k, src, n, norm] of attrs) g.setAttribute(k, new THREE.BufferAttribute(d[src], n, !!norm)); g.setIndex(index(d, d.idx)); g.computeBoundingSphere(); g.computeBoundingBox(); return handOver(g); };
 
-const GROUND = [['position', 'pos', 3], ['normal', 'nor', 4, 1], ['mat', 'mat', 4]], FACADE = [['position', 'pos', 3], ['normal', 'nor', 4, 1], ['fac', 'fac', 4], ['sty', 'sty', 4], ['tint', 'col', 4]];
+const GROUND = [['place', 'place', 4], ['mat', 'mat', 4]], FACADE = [['place', 'place', 4], ['fac', 'fac', 4], ['sty', 'sty', 4], ['tint', 'col', 4]];
 
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });      // for a shape that only casts a shadow
 const NEAR = 80, LIGHT = 650;                           // m, up to here the ground is exact, then right to within 10 cm, and then a light copy
@@ -22,12 +23,12 @@ const COMES = 900, GOES = 1200;                           // m, the exact ground
 
 export class City extends Solid {
   constructor(scene, man, base, terrainRaw, trees, shops, gl) {
-    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = 0; this.failed = 0; this.planted = {};
+    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 3.5 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.72 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
     const n = Math.min(3, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
-    for (let k = 0; k < n; k++) { const w = new TileWorker(); w.free = true; w.postMessage({ init: { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms } }); w.onmessage = ({ data }) => data.detail ? this.onDetail?.(data.detail, data.mesh, data.what) : this.done(w, data); w.onerror = (e) => console.error('tile worker', e.message); this.workers.push(w); }
+    for (let k = 0; k < n; k++) { const w = new TileWorker(); w.free = true; w.postMessage({ init: { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true } }); w.onmessage = ({ data }) => data.detail ? this.onDetail?.(data.detail, data.mesh, data.what) : this.done(w, data); w.onerror = (e) => console.error('tile worker', e.message); this.workers.push(w); }
   }
 
   dist(t, x, y) { const h = this.man.tile / 2; return Math.hypot(Math.max(0, Math.abs(x - t.cx) - h), Math.max(0, Math.abs(y - t.cy) - h)); }
@@ -47,16 +48,16 @@ export class City extends Solid {
   // higher where the ground is less exact, so that it never sinks in.
   detail(t) {
     const { ground, paint, level = 0 } = t.group.userData; if (!ground) return; if (!ground.near) { ground.light.visible = true; t.group.userData.level = 2; return; } const [x, y, up] = this.watch || this.eye || [0, 0, 0], d = Math.hypot(this.dist(t.ref, x, y), up), now = d > LIGHT - 60 * (level > 1) ? 2 : d > NEAR - 25 * (level > 0) ? 1 : 0;
-    ground.near.visible = now === 1; ground.light.visible = now === 2; if (!now) ground.squares ||= this.squares(t); ground.squares?.forEach((m, k) => {
-      if (now) { m.visible = false; return; } const { min, max } = m.geometry.boundingBox, o = m.position, q = Math.hypot(Math.max(min.x + o.x - x, 0, x - max.x - o.x), Math.max(min.z + o.z + y, 0, -y - max.z - o.z), up), exact = q < NEAR + 15 * m.userData.exact; m.userData.exact = +exact; const e = k * 4 + 2 * !exact; const n = ground.part[e + 1] - ground.part[e]; m.geometry.setDrawRange(ground.part[e], n); m.visible = n > 0;
-    });
+    ground.near.visible = now < 2; ground.light.visible = now === 2; const [all, ...squares] = ground.parts; all.visible = now === 1;
+    for (let k = 0; k < 32; k += 2) { const p = squares[k], { min, max } = p.box, exact = !now && Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z + y, 0, -y - max.z), up) < NEAR + 15 * p.visible; p.visible = exact; squares[k + 1].visible = !now && !exact; }
     if (paint) { paint.visible = d < 1500; if (now !== level) { paint.position.y = now ? .1 : 0; paint.updateMatrix(); paint.matrixWorldNeedsUpdate = true; } } t.group.userData.level = now;
   }
-  // the ground of a nearby tile in sixteen squares, which share one list of corners
-  squares(t) {
-    const { near, box } = t.group.userData.ground, from = near.geometry; return Array.from({ length: 16 }, (_, k) => {
-      const g = new THREE.BufferGeometry(), m = near.clone(), b = box.subarray(k * 6, k * 6 + 6); g.attributes = from.attributes; g.index = from.index; g.boundingBox = new THREE.Box3(new THREE.Vector3(...b), new THREE.Vector3(...b.subarray(3))); g.boundingSphere = g.boundingBox.getBoundingSphere(new THREE.Sphere()); m.geometry = g; m.userData = { exact: 0 }; t.group.add(m); return m;
-    });
+  // The ground of a nearby tile, in one order: all of it in the simpler version, or sixteen squares that each have an exact and a simpler one.
+  floor(t, d) {
+    const { place, mat, idx, mid, part, box, table, span } = d.ground, all = new Uint32Array(idx.buffer), Num = place.length < 4 * 65536 ? Uint16Array : Uint32Array, g = new THREE.BufferGeometry(), a = g.attributes, at = (from, to, b) => ({ box: b, from, count: to - from, visible: false, away: 0 }), parts = [at(idx.length, idx.length + mid.length, boxAt(span, 0, d.x, d.y))];
+    for (let k = 0; k < 16; k++) { const b = boxAt(box, k * 6, d.x, d.y); parts.push(at(part[k * 4], part[k * 4 + 1], b), at(part[k * 4 + 2], part[k * 4 + 3], b)); }
+    a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
+    const near = this.put(t.group, d, Object.assign(new Pieces(handOver(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
   }
   pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
@@ -65,9 +66,10 @@ export class City extends Solid {
     if (d.error) { console.error('tile', d.id, d.error); ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(d.id) ? 2 : 0 : 3; this.failed += ref.state === 3; this.pump(); return; }
     ref.state = 2; if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
   }
-  mesh(g, d, geo, mat, cast) { const m = new THREE.Mesh(geo, mat); m.position.set(d.x, 0, -d.y); m.receiveShadow = true; m.castShadow = cast; m.matrixAutoUpdate = false; m.updateMatrix(); g.add(m); return m; }
+  mesh(g, d, geo, mat, cast) { return this.put(g, d, new THREE.Mesh(geo, mat), cast); }
+  put(g, d, m, cast) { m.position.set(d.x, 0, -d.y); m.receiveShadow = true; m.castShadow = cast; m.matrixAutoUpdate = false; m.updateMatrix(); g.add(m); return m; }
   body(ref, d, w) {
-    const g = new THREE.Group(); this.bytes += d.bytes; const lies = [], into = (batch, shape) => { const p = batch.add(shape, d.x, d.y); lies.push(p); return p; };
+    this.terrain?.crags?.add(d.x, d.y, d.crag); const g = new THREE.Group(); this.bytes += d.bytes; const lies = [], into = (batch, shape) => { const p = batch.add(shape, d.x, d.y); lies.push(p); return p; };
     if (d.light.idx.length) g.userData.ground = { light: into(this.light, d.light) };
     const shell = d.shells && [shadeNear(shopMesh(d.shells, this.mats.shops, [d.x, d.y]))]; if (shell) g.add(shell[0]);
     if (this.planted[d.id]) d.trees = new Float32Array([...d.trees, ...this.planted[d.id]]); this.settle(d); this.groves.set(ref, d.trees);
@@ -79,23 +81,23 @@ export class City extends Solid {
   lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.remove(); t.stone = null; }
   exact(t, d) {
     const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, fore: d.fore }); u.level = 0; this.floors++;
-    if (d.ground.idx.length) { const near = this.mesh(t.group, d, handOver(geometry(d.ground, GROUND).setIndex(index(d.ground, new Uint32Array(d.ground.idx.buffer)))), this.mats.ground, false); near.geometry.setDrawRange(d.ground.idx.length, Infinity); Object.assign(u.ground, { near, part: d.ground.part, box: d.ground.box }); }
+    if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
     if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, handOver(geo), this.mats.paint, false); }
     this.detail(t);
   }
   thin(t) {
-    const u = t.group.userData, { near, squares = [] } = u.ground || {}; for (const m of [near, u.paint, u.under, ...squares]) if (m) { t.group.remove(m); m.geometry.dispose(); }
+    const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
     if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.fore = null;
   }
   // Trees that landmark models bring along join those of their tile.
-  plant(list) { for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], this.terrain.ground(p[0], p[1]), ...p.slice(2)]; (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }
+  plant(list) { for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)]; if (p[5] != null) this.potted.add(q[0]); (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }
   // Trees and street furniture stand on built ground where a landmark model has laid some. A mapped tree on a raised terrace
   // keeps its top where it was measured.
-  settle(d) { const l = this.terrain?.land; if (!l) return false; let n = 0; for (const [a, k] of [[d.trees, 6], [d.objs, 5], [d.cars, 5]]) for (let i = 0; i < a.length; i += k) { if (a === d.objs && d.high?.[i / k]) continue; const h = l.at(a[i], a[i + 1]); if (h !== null) { const up = h - a[i + 2]; if (a === d.trees && up > 1 && !this.planted[d.id]?.includes(a[i])) a[i + 3] = Math.max(a[i + 3] - up, a[i + 3] * .4); a[i + 2] = h; n++; } } return n > 0; }
+  settle(d) { const l = this.terrain?.land; if (!l) return false; let n = 0; for (const [a, k] of [[d.trees, 6], [d.objs, 5], [d.cars, 5]]) for (let i = 0; i < a.length; i += k) { if (a === d.objs && d.high?.[i / k] || a === d.trees && this.potted.has(a[i])) continue; const h = l.at(a[i], a[i + 1]); if (h !== null) { const up = h - a[i + 2]; if (a === d.trees && up > 1 && !this.planted[d.id]?.includes(a[i])) a[i + 3] = Math.max(a[i + 3] - up, a[i + 3] * .4); a[i + 2] = h; n++; } } return n > 0; }
   resettle() { for (const t of this.tiles.values()) if (this.settle(t)) t.tilt = null; this.redrawTrees(); }
   redrawTrees() { for (const t of this.tiles.values()) this.groves.set(t.ref, t.trees); this.groves.update(); this.version++; }
-  drop(t) { this.stand?.(t.id, true); t.blocks?.m.dispose(); for (const p of t.lies) p.remove(); t.stone?.remove(); this.boxes.put(t, false); this.groves.set(t.ref, []); if (!this.asleep.delete(t.id)) this.dropRoofs(t.id); this.scene.remove(t.group); t.group.traverse((m) => m.geometry?.dispose()); this.tiles.delete(t.id); t.ref.state = 0; t.ref.near = t.ref.full = false; this.dropWalls(t.segs, t.id); this.version++; }
+  drop(t) { this.thin(t); this.stand?.(t.id, true); t.blocks?.m.dispose(); for (const p of t.lies) p.remove(); t.stone?.remove(); this.boxes.put(t, false); this.groves.set(t.ref, []); if (!this.asleep.delete(t.id)) this.dropRoofs(t.id); this.scene.remove(t.group); t.group.traverse((m) => m.geometry?.dispose()); this.tiles.delete(t.id); t.ref.state = 0; t.ref.near = t.ref.full = false; this.dropWalls(t.segs, t.id); this.version++; }
 
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }
   // ready to start when everything within r metres is in place

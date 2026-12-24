@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The lights a wet street mirrors. Every frame the ones that count most from where the camera is: street lamps, headlights, tail
 // lights and traffic lights. The ground asks them one by one (core/glass.js), so each draws its own long streak in its own colour.
 import * as THREE from 'three';

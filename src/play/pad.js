@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A game controller, laid out as browsers call "standard": an Xbox controller, and most others. What a key does, a button does too.
 // Left stick: moves, and how far it is pushed sets the speed. Right stick: looks around. Triggers: faster and slower.
 // Browsers show a controller only after a button was pressed on it, and a page inside another page may be refused altogether.

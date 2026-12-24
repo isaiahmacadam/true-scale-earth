@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Bulk carriers at anchor in English Bay, waiting for grain, coal or a berth.
 // Source of the places: the numbered anchorages of the port, with the longest ship each one takes, from tables 10-3 and 10-4 of a public filing,
 // http://transmountain.s3.amazonaws.com/application/update1/V8C_TR_8C_10_TERMPOL_3.5_3.12_ROUTE_ANCHORAGE.pdf, read 2026-12-23.

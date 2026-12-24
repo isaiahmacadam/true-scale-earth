@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Front gardens and lanes: hedges, fences and walls stay out of streets, sidewalks and houses, and nobody's front walk is shut.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { cover } from './cover.js';

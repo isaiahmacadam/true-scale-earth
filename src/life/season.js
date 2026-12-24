@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How every kind of tree looks on a day of the year: leaves, autumn colour and blossom. The kinds are YEARS in pipeline/species.py.
 // Dates are days of the year for a mild coast at 49 degrees north. A city elsewhere can shift them with `seasonShift` in its city.json.
 // out: leaves open from, all open. turn: colour begins, is full. fall: leaves begin to drop, all down. bloom: opens, full, begins to drop, gone.

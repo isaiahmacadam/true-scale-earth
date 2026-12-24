@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The area the game is drawn in. A phone or tablet always plays in landscape: where the browser cannot turn the page itself
 // (an iPhone cannot), an upright phone gets the whole game turned by a quarter, fingers included. While somebody turns the device
 // the game stays where it is on the glass: held upright after lying on its left or its right side, it is turned the one way or the other.

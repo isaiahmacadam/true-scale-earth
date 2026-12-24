@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """The body of the people in the city, made from the open human form of the MakeHuman project.
 
     python3 tools/people/shape.py MPFB2_DATA OUT.json      then      node tools/people/pack.mjs OUT.json src/world/form.js

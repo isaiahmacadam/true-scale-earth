@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The shapes of the animals along the shore: harbour seal, orca, ducks and goose, great blue heron. Built in code, in metres, looking along +x.
 // 3D made with: Claude Opus 5.6. Own design from the body lengths and colours in cities/vancouver/wildlife.json.
 // The red of a part's colour is its zone, which the skin below turns into a colour. Necks are straight in the shape, x running

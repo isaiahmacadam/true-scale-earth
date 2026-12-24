@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Where the beaches are, for the waves, the wet sand, the clear shallows and the grass along their edge (src/world/shore.js).
 
 Runs last and reads only what 09_pack.py wrote, so it needs no raw data and takes a few seconds. The water's edge comes from the
@@ -53,6 +54,14 @@ def surfaces():
     return mat, fore
 
 
+def wall(edge, out):
+    """The line along the edge of a path, from marked square metres, as points 2 m apart. `out`: how near the water each place is."""
+    p = np.argwhere(edge).astype(float); c = p - p.mean(0); u = np.linalg.eigh(c.T @ c)[1][:, 1]; t = np.round(c @ u / 2).astype(int); line = {}
+    for k in np.unique(t): q = p[t == k]; o = out[tuple(q.astype(int).T)]; line[k] = q[o > o.max() - 1.5].mean(0) + .5
+    ks = np.array(sorted(line)); v = np.array([line[k] for k in ks]); runs = np.split(np.arange(len(ks)), np.flatnonzero((np.diff(ks) > 2) | (np.hypot(*np.diff(v, axis=0).T) > 5)) + 1)
+    return [np.column_stack([ndi.gaussian_filter1d(v[r, a], 2.5, mode="nearest") for a in (0, 1)]) for r in runs if len(r) > 4]
+
+
 def main():
     mat, fore = surfaces(); low = ground(); own = (fore > 0) & (fore & 2048 == 0); z = np.where(own, (fore & 1023) / 100 - 1, low); sand = (mat == SAND_MAT) | own & (fore & 1024 > 0)
     wet = (z < SEA) & (fore & 2048 == 0) & ((mat == 255) | own | (mat == SAND_MAT)); sea = np.zeros_like(wet); lab, _ = ndi.label(wet); size = np.bincount(lab.ravel()); size[0] = 0; sea = (size > 20000)[lab]      # the sea, not a pit in the ground
@@ -68,6 +77,10 @@ def main():
     slope = ndi.uniform_filter(slope, 41); deep = np.maximum(far, 0) * slope[tuple(near)]
     # how far the sand reaches towards the lawn: positive on the sand
     green = np.isin(mat, GREEN) & ~own; lab, _ = ndi.label(green); green &= np.bincount(lab.ravel())[lab] > 60      # a crumb of lawn on the beach is a mistake of the map
+    walls = []; path = np.isin(mat, (3, 6, 7)) & ~own
+    for s in SPEC.get("walls", []):                       # sand reaches up to the wall there, whatever the map says about the last metres
+        r, x, y = s["reach"], s["at"][0] - X0, s["at"][1] - Y0; jj, ii = np.ogrid[:z.shape[0], :z.shape[1]]; here = np.hypot(ii - x, jj - y) < r; sandy = mat == SAND_MAT; d, at = ndi.distance_transform_edt(~(path & here), return_indices=True)
+        strip = green & here & (ndi.distance_transform_edt(~sandy) < 8) & (d < 12) & (far > far[tuple(at)]); green &= ~strip; walls += wall(path & here & ndi.binary_dilation(strip | sandy), far)
     keep = beach | ((mat == SAND_MAT) | np.isin(mat, GREEN) & ~own & ~green) & (z < SEA + 8); lawn = np.where(keep, ndi.distance_transform_edt(~green), -ndi.distance_transform_edt(~keep)).astype(np.float32)
     lawn = np.where(keep, lawn - .5, lawn + .5); lawn[sea] = EDGE      # no grass where the sand meets the water
     # sand and beach grass reach into the lawn that touches the sand, not across a path into the one behind it
@@ -78,8 +91,9 @@ def main():
     R, G, B, A = q(much, 0, 1), q(far, -INLAND, SEAWARD), q(deep, 0, 5), q(lawn, -EDGE, EDGE); G[~on] = 255; B[~on] = 255; A[pick(ndi.minimum_filter(np.abs(lawn), 9)) > EDGE] = 0; A[(A == 0) & (pick(keep))] = 255
     # points along the water's edge, every 6 m or so, for the sound of the waves
     p = np.argwhere(shore & (much > .3)); keep_ = {}; [keep_.setdefault((y // 6, x // 6), (x + X0, y + Y0, round(float(much[y, x]) * 100))) for y, x in p]; line = np.array(list(keep_.values()), np.int16).reshape(-1, 3)
+    stone = np.array([q for w_ in walls for q in [*((w_[:, ::-1] + (X0, Y0)) * 5).round().tolist(), (-32768, 0)]], np.int16).reshape(-1, 2); print("walls", [len(w_) * 2 for w_ in walls], "m")
     head, blob = {"meta": {"w": int(w), "h": int(h), "cell": CELL, "x": int(i0 + X0), "y": int(j0 + Y0), "seaward": SEAWARD, "inland": INLAND, "edge": EDGE, "deep": 5}, "arrays": {}}, bytearray()
-    for k, v in dict(beach=R, far=np.diff(G.astype(np.int16), axis=1, prepend=0).astype(np.uint8), deep=np.diff(B.astype(np.int16), axis=1, prepend=0).astype(np.uint8), lawn=np.diff(A.astype(np.int16), axis=1, prepend=0).astype(np.uint8), line=line).items():
+    for k, v in dict(beach=R, far=np.diff(G.astype(np.int16), axis=1, prepend=0).astype(np.uint8), deep=np.diff(B.astype(np.int16), axis=1, prepend=0).astype(np.uint8), lawn=np.diff(A.astype(np.int16), axis=1, prepend=0).astype(np.uint8), line=line, wall=stone).items():
         v = np.ascontiguousarray(v); blob += b"\0" * (-len(blob) % 4); head["arrays"][k] = [v.dtype.name, len(blob), int(v.size)]; blob += v.tobytes()
     s = json.dumps(head, separators=(",", ":")).encode(); s += b" " * (-(len(s) + 4) % 4); f = OUT / "beaches.bin"; f.write_bytes(gzip.compress(struct.pack("<I", len(s)) + s + bytes(blob), 9, mtime=0)); print("beaches.bin", w, "x", h, f.stat().st_size // 1024, "KB,", len(line), "points")
 

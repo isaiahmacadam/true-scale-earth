@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Light or dark colours for the pages around the game: this start page and the page for contributors. Everybody begins with light,
 // whatever the device is set to. A choice is kept on the device and counts for both pages. The panels inside the game lie over the
 // city and stay as they are.

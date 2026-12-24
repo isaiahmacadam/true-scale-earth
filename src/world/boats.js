@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Boats of many kinds, modelled in metres: forward is +x, up is +y, and the origin floats on the waterline. Our own plain
 // designs after common types, with no maker's marks. Each has a light version for looking at from further off.
 // 3D made with: Claude Opus 5.6

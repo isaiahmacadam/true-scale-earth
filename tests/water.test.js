@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The waves that move things are the waves that are drawn, and water that is stirred behaves: it spreads, fades and rests.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { COUNT, exposed, phases, sea, settle, swell } from '../src/world/swell.js'; import { CELL, N, Ripples, SIZE } from '../src/world/ripples.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Rider } from '../src/play/rider.js'; import { float } from '../src/play/flight.js';

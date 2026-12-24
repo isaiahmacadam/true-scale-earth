@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Draws the city as a sketch while the real one loads: the shoreline first, then the streets, then the buildings rise. The data
 // is sketch.json, made by tools/sketch.mjs. Plain WebGL without the 3D library, because it has to be there before that is.
 // Runs in a worker of its own, so it stays smooth while the page is busy.

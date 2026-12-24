@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every finger by itself, however many there are. Touch events carry a list of all fingers on the screen, so one that the browser
 // forgot (Safari does, when it turns a touch into a gesture of its own) is noticed and let go. A mouse or a pen counts as a finger too.
 const down = new Map();                                // finger: how to let go of it

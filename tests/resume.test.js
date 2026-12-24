@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Carrying on after a reload: exactly where you were, in the air as well, and never in the water, in a building or under the ground.
 import { KEEL, loosen } from '../src/play/contact.js'; import test from 'node:test';
 import assert from 'node:assert/strict';

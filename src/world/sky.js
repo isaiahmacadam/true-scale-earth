@@ -1,10 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Time of day, sky dome, sun, stars, clouds, weather blending and the environment map.
 import * as THREE from 'three';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { U, COMMON } from '../core/shared.js';
 import { instant, moon, sun } from '../life/calendar.js';
 import { SkyMap } from './skymap.js';
-import { airLight, sunThrough } from './air.js';
+import { DUSK, airLight, sunThrough } from './air.js';
 
 const D2R = Math.PI / 180, C = (h) => new THREE.Color(h);
 // Sun height in degrees -> how bright the sky is low down, how strong the sun is, how much light comes from all around. The eye
@@ -21,7 +22,7 @@ export class Sky {
     Object.defineProperty(s, 'autoUpdate', { get: () => this.sun.intensity > 0 || !s.map });
     // tall towers stand well outside the shadow range: raise the caster ceiling
     const up = s.updateMatrices.bind(s), dir = new THREE.Vector3();
-    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.position.addScaledVector(dir, 380); c.far += 380; c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
+    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; c.position.addScaledVector(dir, 380); c.far += 380; c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
     scene.add(this.sun);
     // Drawn after everything solid, at the farthest depth, so it only costs where the sky is really in view.
     const dome = (f, env) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: !env, uniforms: U, vertexShader: env ? 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 10., 1.); }' : `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.);
@@ -56,12 +57,12 @@ export class Sky {
     const a = KEYS[i], b = KEYS[i + 1], t = THREE.MathUtils.clamp((e - a[0]) / (b[0] - a[0]), 0, 1), num = (k) => a[k] + (b[k] - a[k]) * t;
     const night = THREE.MathUtils.smoothstep(-e, -4, 7), cover = Math.max(this.cloud, this.rain * .97), grey = THREE.MathUtils.smoothstep(cover, .55, 1), amb = num(3);
     if (!(Math.abs(e - this.airAt) < .1)) {            // the clear sky for this sun: straight up, and low down to the side
-      this.airAt = e; const low = airLight(.06, 0, E), power = num(1) / Math.max(bright(low), 1e-7), c = sunThrough(Math.max(E, .012)), top = Math.max(...c);
-      this.air = { power: Math.min(power, 4e3), up: airLight(1, dir.y, E), low, glow: airLight(.03, Math.cos(E), E), sun: c.map((v) => v / top) };
+      this.airAt = e; const S = Math.max(E, DUSK), low = airLight(.06, 0, S), power = num(1) / Math.max(bright(low), 1e-7), c = sunThrough(Math.max(E, .012)), top = Math.max(...c);
+      this.air = { power: Math.min(power, 4e3), up: airLight(1, Math.sin(S), S), low, glow: airLight(.03, Math.cos(S), S), sun: c.map((v) => v / top) };
     }
     const air = this.air, m = this.map.now, colour = (u, c, k = air.power) => u.value.setRGB(c[0] * k, c[1] * k, c[2] * k), l = bright(air.low) * air.power;
     colour(U.uZenith, air.up).lerp(new THREE.Color(.62, .66, .70).multiplyScalar(l * .62 * (1 - .28 * this.rain)), grey); colour(U.uHorizon, air.low).lerp(new THREE.Color(.94, .98, 1.02).multiplyScalar(l * .80 * (1 - .28 * this.rain)), grey); colour(U.uGlow, air.glow);
-    U.uNight.value = night; U.uCover.value = cover; U.uRain.value = this.rain; U.uHorizon.value.add(new THREE.Color(.018, .0145, .0115).multiplyScalar(night));
+    U.uNight.value = night; U.uCover.value = cover; U.uRain.value = this.rain; U.uHorizon.value.add(new THREE.Color(.0158, .0146, .0140).multiplyScalar(night));
     this.wet += (Math.max(this.rain > .05 ? 1 : 0, 0) - this.wet) * Math.min(1, dt / (this.rain > .05 ? 6 : 25)); if (force) this.wet = this.rain > .05 ? 1 : 0; U.uWet.value = this.wet;
     U.uHaze.value = THREE.MathUtils.lerp(3.2e-5 + 2.6e-5 * THREE.MathUtils.smoothstep(-e, -24, -4), 4.2e-4, this.rain) + grey * 2.5e-5;
     const moon = e < -2, up = lune.up > .12 && lune.lit > .15; U.uMoon.value.copy(lune.dir); U.uMoonLit.value = lune.waxing ? lune.lit : -lune.lit; const sd = moon ? up ? lune.dir : new THREE.Vector3(-.45, .62, .5).normalize() : dir; U.uSun.value.copy(dir);

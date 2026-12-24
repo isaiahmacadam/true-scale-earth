@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The opening flight: from high over the water, past the skyline, down behind the rider and into the saddle.
 // The path is made from the starting place alone, so it works for any city. Coordinates: x east, y north, z up.
 import * as THREE from 'three';

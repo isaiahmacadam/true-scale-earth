@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Leaves the spare spaces inside our own shader text out of the finished build: 7 KB of the compressed start. Works on the source of
 // each file, on quoted text with a vec2, vec3 or vec4 in it, and never on three.js, whose shaders are looked up by their exact words.
 const SHADER = /\bvec[234]\b/, OPEN = /#[^\n]*$/;

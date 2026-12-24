@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Docks that come out ragged from the laser scan have to become straight without moving. Run: python tests/straight_test.py"""
 import sys, unittest
 from pathlib import Path

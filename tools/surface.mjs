@@ -1,15 +1,16 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Writes the tops of all buildings and landmarks as the game draws them, for tools/check_shapes.py.
 // usage: node tools/surface.mjs <city> <output folder>
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
-import { Terrain } from '../src/city/terrain.js';
+import { landOf } from './rock.mjs';
 import { Site } from '../src/world/site.js';
 
 const [city = 'vancouver', out = `.cache/${city}/shapes`] = process.argv.slice(2), base = new URL(`../public/data/${city}/`, import.meta.url), CELL = 1;
 const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const man = JSON.parse(readFileSync(new URL('city.json', base))), [X0, Y0, X1, Y1] = man.extent, W = Math.round((X1 - X0) / CELL), H = Math.round((Y1 - Y0) / CELL);
-const top = new Float32Array(W * H).fill(-99), low = new Float32Array(W * H), owner = new Uint16Array(W * H), list = [null], trees = [], terr = raw('terrain.bin'), T = new Terrain(terr, man.extent);
+const top = new Float32Array(W * H).fill(-99), low = new Float32Array(W * H), owner = new Uint16Array(W * H), list = [null], trees = [], terr = raw('terrain.bin'), T = landOf(terr, man, base);
 
 // highest point of a triangle set in every cell whose middle it covers
 function drape(tris, own) {

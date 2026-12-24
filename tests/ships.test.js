@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ships at anchor: real sizes, inside their anchorage, never into each other however the wind turns, solid, and cheap from afar.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { SHIPS, ship, lights } from '../src/world/ships.js'; import { Ships } from '../src/life/ships.js'; import { plan, bows } from '../cities/vancouver/models/english-bay-ships.js'; import { around } from './world.js'; import { twins } from '../tools/twins.mjs';
 

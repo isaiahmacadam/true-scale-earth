@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stands along the water and in the old streets: railings, stone edges, and the lamps, benches and bollards that
 // belong to one place. Origin is on the ground; +x points to the water or the street, and edge pieces run 2 m along z.
 // Heights are judged by eye from photos until somebody measures them.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A small made-up place to fly in: a bay 4 km wide with land in the south, a tower and a row of houses on it, a park with trees,
 // and a high bridge across the bay.
 import { Skyline } from '../src/world/skyline.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { float } from '../src/play/flight.js';

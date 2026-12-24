@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Streets with trolley bus wires over them: wires.json, a small file of its own in local metres.
 
 Which streets have wires is a fact from OpenStreetMap (trolley_wire=yes, in the tags that osm_tags.py fetched). Over which

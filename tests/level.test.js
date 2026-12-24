@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Whatever made the head look up or down, walking brings the view back to level by itself, and so does riding.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 globalThis.matchMedia = () => ({ matches: false }); const listeners = {}; globalThis.addEventListener = (n, f) => { (listeners[n] ||= []).push(f); }; Object.assign(globalThis, { innerWidth: 735, innerHeight: 345, document: { body: { classList: { toggle() {} } }, documentElement: { style: { setProperty() {} } } } });

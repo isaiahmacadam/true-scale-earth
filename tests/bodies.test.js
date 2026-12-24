@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The shapes of people: one body in three versions, made after the start from world/form.js.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { body, unpack } from '../src/world/bodies.js'; import { WEAR } from '../src/world/figures.js';

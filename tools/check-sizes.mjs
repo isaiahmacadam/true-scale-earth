@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Is every object about as big as the real thing? The normal sizes are in tools/classes.json.
 // usage: node tools/check-sizes.mjs [city]          lists everything outside its row and exits with an error if there is any
 import { existsSync, readFileSync } from 'node:fs';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Camera moves for the title screen and for films, read from a list of shots, one list per city (cities/<city>/shots.json).
 // A shot is a place worth looking at, the season and the hour when it looks its best, and the path of the camera past it:
 //   { "name": "English Bay before sunset", "day": 307, "hour": 17, "seconds": 14, "title": true,

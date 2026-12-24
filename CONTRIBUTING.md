@@ -13,7 +13,22 @@ What we'd love most is **real details**: the right railing, the true colour of a
 
 **Lend us your AI agent.** Work that is ready to start is cut into small tasks. Run `npm run tasks`, pick one, claim it with the form "I want to help", and give your agent the text in [packs/README.md](packs/README.md). It uses your own account and usage, and you stay in charge of the result.
 
+**A small, fun start:** what do people in your city do together outdoors? Add it to `cities/<city>/events.json`: a kind of event the game knows (`run`, `dogs`, `taichi`, `yoga`, `swim`), the days, hours and season, a path or a lawn where it fits, and an invented name. `node --test tests/events.test.js` tells you whether the list can be read.
+
+**Or tell us a joke only locals get:** `cities/<city>/lines.json` holds what people say in passing. Tease the habits everybody shares: the weather, the rent, the bridge that is always blamed. Never how somebody looks, speaks or lives, and no real people or businesses. `node --test tests/lines.test.js` checks the file.
+
 **How a city grows:** the core first, then its neighbourhoods. A small centre that a local would recognise comes before anything around it. A neighbourhood opens once the core is that far and the neighbourhood touches finished ground. [Build a city](docs/BUILD_A_CITY.md) has all the stages, the mistakes we made, and how to start a new city.
+
+## Fit in, or improve the pattern
+
+Many people and their agents build one world here. It stays beautiful, fast and easy to go on with only if everything fits together.
+
+- **Everybody builds with what is there:** the [patterns](docs/PATTERNS.md) and templates, the shared shapes and materials in `src/`, the [data format](docs/DATA_FORMAT.md) and the checks. Look for the nearest example first, and copy how it does things. Don't add a second way of doing something.
+- **You know a better way?** Wonderful. Send a pull request that improves only that pattern, framework, technology or mechanic. It says why the new way is better, with numbers or pictures, changes everything that used the old way, and updates the guide and the template. Two trusted helpers agree. New places that use it come afterwards.
+- **Big changes start with the form "Idea":** a new library, a new kind of vehicle, or another way to store the city. The maintainer decides about libraries and the core.
+- **Leave it easy for the next one:** names that say what they mean, a short note where something isn't obvious, and the guide updated when it is no longer true.
+
+**One person per task.** Claim it before you start. [How claims work](docs/REVIEWS.md#one-person-per-task)
 
 ## Which photo links we open
 
@@ -152,7 +167,9 @@ When somebody reports a fault, it is an example. Find the cause, fix it where it
 | Sidewalks that dip or bulge, benches on a slope, trees in the road, dark lines in the paving | `node tools/check-ground.mjs` looks at every 2 m of ground and at every object |
 | Edges with a drop and no railing, wall, stone or planting | `node tools/check-edges.mjs` looks at every square metre that somebody can stand on. Edges that are open in reality go into `cities/<city>/open-edges.json`, with the reason |
 | Places where the bike gets stuck, falls through or bounces | `node tools/check-roam.mjs` sends a robot cyclist down every street, path, ramp and dock, and off them |
+| Rain that falls through a roof or a glass hall | `node tools/check-rain.mjs` stands in covered and open places from `cities/<city>/covered.json` while it rains, and `node --test tests/shelter.test.js` |
 | Buttons on a phone that cover each other, or something only a keyboard can do | `node --test tests/touch.test.js`, and `node tools/check-touch.mjs`, which plays with a finger only |
+| A menu that stays open after a click beside it, or a click that closes it and also does something in the game | `node tools/check-menus.mjs`, which opens every menu with a mouse and with a finger |
 | A tablet or phone that is turned while playing: the picture upside down, cut off, or touches in the wrong place | `node --test tests/turned.test.js`, and `node tools/check-turn.mjs`, which turns the device every way, back and forth |
 | Something that a game controller cannot do, or a hint that names the wrong button | `node --test tests/pad.test.js`, and `node tools/check-pad.mjs`, which plays with a simulated controller only |
 | Something that looked right yesterday | `node tools/views.mjs <folder> <earlier folder>` photographs fixed viewpoints and names the ones that changed. Look at each of those |
@@ -201,15 +218,15 @@ A city is more than its buildings. Every city follows the same short list, so th
 **Shops and restaurants**
 
 - [ ] The type of business and what it is known for are real, at the real address, with a source and a date.
-- [ ] The name and sign are invented: a playful twist on the original, by meaning or by sound, but never close enough to be mistaken for the real business. Never use the real name or logo. If you're not sure, ask the maintainer, who has the last word on names.
-- [ ] All places of a chain share one invented name. Look in the city's `shops.json` whether the chain has one already. That file has one entry per name: `name`, `kind` (a type from `src/city/shopfronts.js`), `line` (what it says below the name), `source`, `date`, and `at`, a list of places: street, house number, x, y and, if it differs there, the text on the sign. Then run `python3 pipeline/11_shops.py`.
+- [ ] The name is invented: a playful twist on the original, by meaning or by sound. A well-known place is a parody that a local recognizes at a glance: the same look, making fun of it. Colours, style of lettering and layout of the sign may be close to the real one. Two things are always your own: the name, and the drawing of the emblem. Never copy, trace or rebuild a real logo, and never use the real name. Nobody may take it for the real shop. The maintainer has the last word.
+- [ ] All places of a chain share one invented name. Look in the city's `shops.json` whether the chain has one already. That file has one entry per name: `name`, `kind` (a type from `src/city/shopfronts.js`), `line` (what it says below the name), `source`, `date`, and `at`, a list of places: street, house number, x, y and, if it differs there, the text on the sign. A well-known place may also have `front`, its own sign: `board`, `ink` and `frame` (colours), `font` (a lettering from `FONTS` in `src/city/shopfronts.js`), `case` (`upper` or `lower`), `space` between the letters, `stripes`, `emblem` (your own drawing as SVG paths in a box 100 high and `wide` wide: `d`, `ink` and, for a line instead of a filled shape, `line`), `awning`: false, `always`: true (never closes), and joke `posters` for its windows (`paper`, `ink` and up to four lines of `text`; `few` is the most that hang in one front). `neutral`: true next to `name` turns the sign into an ordinary one, in case a company complains. Jokes go at our own habits, never at the people who work there, and never say anything bad about the business. Then run `python3 pipeline/11_shops.py`.
 - [ ] The real name appears nowhere in the project, also not in comments.
 
 **Things to find**
 
 - [ ] It is local: a custom, a story, food, art, music, nature or a small oddity. Not something that any city has.
 - [ ] It has a source and a date, and the text is in your own words.
-- [ ] It is shown with respect. Use the name that the people whose culture it is use themselves. Don't copy sacred or ceremonial things, or works of First Nations, without permission. Other artworks that stand visibly in public may be shown as they look: name title, artist and year, list the work in [CREDITS.md](CREDITS.md), leave out logos, and give it a switch that puts a plain shape in its place.
+- [ ] It is shown with respect. Use the name that the people whose culture it is use themselves. Don't copy sacred or ceremonial things, or works of First Nations, without permission. Other artworks that stand visibly in public may be shown as they look: name title, artist and year, list the work in [CREDITS.md](CREDITS.md), leave out logos, and give it a switch that puts a plain shape in its place, like `PLAIN` in `cities/vancouver/models/public-art.js`.
 
 **Yearly races**
 

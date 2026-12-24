@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a gull looks like in the air and at rest: white, with pale grey back and wings, as on the Pacific coast.
 // 3D made with: Claude Opus 5.6. Own design. Where they fly is decided in life/gulls.js.
 import { Gulls as Flock } from '../life/gulls.js';

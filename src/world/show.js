@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Buildings whose lights change colour at night: slow fades through a few colours, each held for a while, never a flash.
 // The water mirrors the same colours, see water.js. Colours, times and dates of a city are in cities/<id>/lights.json.
 import * as THREE from 'three';
@@ -8,6 +9,10 @@ export const SHOW = { uShowAt: { value: Array.from({ length: MOST }, () => new T
 export const SHOWN = /* glsl */`uniform vec4 uShowAt[${MOST}]; uniform vec3 uShowCol[${MOST}];
 // the coloured light of whatever stands at a place, z up; w: how much of it is such a building
 vec4 shown(vec3 p){ vec4 c = vec4(0.); for (int i = 0; i < ${MOST}; i++) { vec4 b = uShowAt[i]; if (b.z > 0.) { float k = (1. - smoothstep(b.z, b.z + 8., distance(p.xy, b.xy))) * smoothstep(b.w - 3., b.w + 3., p.z); c += vec4(uShowCol[i] * k, k); } } return c; }`;
+
+// Which day it is in the game, for what a model shows on certain days only. flames: when the burners of a
+// cauldron are lit, [month, date, from, to] by the clock there. Filled in by moments.js.
+export const today = { month: 0, date: 0, hour: 0, flames: [] };
 
 // Special days: other colours for a while, [red, green, blue] from 0 to 1 each, or null for the usual ones. For one building by
 // its name in lights.json, or for all of them. The change is a fade as well.

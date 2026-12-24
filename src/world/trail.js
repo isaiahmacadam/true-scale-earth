@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a swimming animal leaves on the water: the arrow of small waves behind a duck, rings where a head comes up or goes down,
 // and for whales the smooth white patch and the breath in the air. All of it is one drawing, laid over the water without touching it.
 import * as THREE from 'three';

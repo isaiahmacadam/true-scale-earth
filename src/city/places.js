@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How sure we are about each place, from public/places.json. The game shows this, and tools/check.mjs guards it.
 export const LABELS = {
   measured: 'Shapes measured with a laser scan',

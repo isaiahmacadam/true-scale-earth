@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The slow journey past places near the start while nobody has pressed start yet, see src/intro/tour.js.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { Tour, NEAR, FIRST } from '../src/intro/tour.js';

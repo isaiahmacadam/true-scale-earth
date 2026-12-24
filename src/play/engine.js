@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The engine of the seaplane, the rotor and turbine of the helicopter, and the water under the floats, made from the same hiss as the wind. Starts with the sound of the game.
 export class Engine {
   constructor(sound) { this.s = sound; }

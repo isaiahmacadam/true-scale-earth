@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The steam clock at Water and Cambie: a street clock of our own design at the real clock's place and height. The case, its
 // ornament, windows and hands are drawn for this project and do not copy the real one, whose maker died in 2024. An exact
 // version could replace this file if the City and the maker's family agree. The tune is the Westminster Quarters (1793).

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Old main-street buildings, drawn from a short description each: outline, heights, and how the front is put together.
 // Knows nothing about any one city. The descriptions live in cities/<city>/models/*.json; docs/OLD-STREETS.md lists the words.
 // 3D made with: Claude Opus 5.6
@@ -6,6 +7,7 @@ import { later } from './later.js';
 import { FINISH } from './site.js';
 
 const styles = new Map();
+const TEETH = .4;       // m from one small tooth under a cornice to the next, at least: nobody counts them from the street, and a long row costs thousands of triangles
 export const st = (c, o = {}) => { const k = c + JSON.stringify(o); if (!styles.has(k)) styles.set(k, { c, r: .85, ...o }); return styles.get(k); };
 const WALL = { brick: FINISH.brick, painted: FINISH.painted, stone: FINISH.rough, smooth: FINISH.concrete };
 const wallOf = (L) => st(L.c, { r: .9, finish: WALL[L.fin || 'brick'] });
@@ -108,7 +110,8 @@ function arcade(F, D, f, u0, u1, lo, z, top, L, id) {
 }
 
 // A row of upright brackets under a cornice, or small blocks close together.
-function brackets(D, f, u0, u1, z, h, d, every, style) { const n = Math.max(2, Math.round((u1 - u0) / every)); for (let i = 0; i <= n; i++) { const u = u0 + .15 + (u1 - u0 - .3) * i / n, w = Math.min(.09, every * .28); D.block(f, u - w, z - h, u + w, z, 0, d * .55, style).block(f, u - w, z - h * .45, u + w, z, d * .55, d, style); } }
+// a small one is a single block: nobody sees a step of 5 cm from the street
+function brackets(D, f, u0, u1, z, h, d, every, style) { const n = Math.max(2, Math.round((u1 - u0) / every)); for (let i = 0; i <= n; i++) { const u = u0 + .15 + (u1 - u0 - .3) * i / n, w = Math.min(.09, every * .28); if (h < .3) { D.block(f, u - w, z - h, u + w, z, 0, d, style); continue; } D.block(f, u - w, z - h, u + w, z, 0, d * .55, style).block(f, u - w, z - h * .45, u + w, z, d * .55, d, style); } }
 
 // The same front as it looks from over 150 m away: flat, with every window in its place.
 const SHOP = st('#4f412c', { r: .5, glow: .14 });
@@ -162,7 +165,7 @@ export function facade(F, D, s, f, u0, u1, { lo, z, top }, L, id, { m0 = 0, m1 =
   } else if (!cor) F.block(f, u0, roof - .1, u1, roof + .03, -.35, .05, trim);
   else {
     const y = L.corAt ? roof - .1 : top + .1, o = cor, trim = st(L.corc || L.t, { r: .8 }); mould(F, f, u0, u1, [[0, y - .75], [.06, y - .7], [.08, y - .34], [o * .45, y - .26], [o * .8, y - .12], [o, y + .02], [o, y + .16], [0, y + .24]], trim, m0, m1); F.block(f, u0, roof - .1, u1, roof + .03, -.35, .06, L.par > .3 ? wall : trim);
-    if (L.br) brackets(D, f, u0, u1, y - .24, L.brh || .5, o * .75, L.br, trim); if (L.dent) brackets(D, f, u0, u1, y - .72, .2, .1, L.dent, L.dentc ? wall : trim);
+    if (L.br) brackets(D, f, u0, u1, y - .24, L.brh || .5, o * .75, L.br, trim); if (L.dent) brackets(D, f, u0, u1, y - .72, .2, .1, Math.max(L.dent, TEETH), L.dentc ? wall : trim);
   }
   if (!plain && L.eave) eaves(F, D, f, u0, u1, roof, L.eave);
   if (!plain && L.ped) gable(F, D, f, u0, u1, roof, L, wall, trim);

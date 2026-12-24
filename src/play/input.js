@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Keyboard, touch and controller (pad.js), reduced to: go (-1..1), turn (-1..1), pitch (-1..1, in an aircraft), look, and a few actions.
 // W A S D ride, Q and E turn sharply, the arrow keys only turn the head, Space jumps.
 // In an aircraft the up and down arrows move the nose, and the thumb stick does too.

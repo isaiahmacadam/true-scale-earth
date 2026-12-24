@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Where the gangways between the quays and the floating docks lie. A guess by rule: neither the map nor the scan names them all.
 
 usage: python pipeline/gangways.py        writes "ways" in cities/<city>/models/gangways.json, which models/gangways.js draws

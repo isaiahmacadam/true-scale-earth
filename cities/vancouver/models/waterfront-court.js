@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sunken court between the office tower and the hotel at Burrard and Canada Place: a floor five metres below the street,
 // stairs at both ends, planted terraces on the street side, white walls with a steel rail along the rim.
 // Outline and heights: federal LiDAR 2016, read every 2 m. Stairs: OpenStreetMap. Finishes: seen in video stills from 2025.

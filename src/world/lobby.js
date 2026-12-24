@@ -1,8 +1,9 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The street level of a hand-made building: a room behind clear glass, with doors, a lit back wall, lamps and a few things in it.
 // Knows nothing about any one building. The caller leaves the opening in the wall free and says where the doors are.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from './site.js';
-import { pick, rnd } from './front.js';
+import { pick, rnd, walls } from './front.js';
 
 const clear = { c: '#a9c4c8' }, steel = { c: '#b9bfc2', r: .28, m: .5 }, grip = { c: '#d9dcdd', r: .2, m: .5 }, black = { c: '#1d2225', r: .45 }, bulb = { c: '#fff1d6', r: .3, glow: 1 }, stone = { c: '#77706a', r: .4 };
 const floors = { lobby: { c: '#b9a994', r: .28, finish: FINISH.slabs }, shop: { c: '#8d7358', r: .5, finish: FINISH.boards } }, warm = { c: '#c39a6b', r: .55, finish: FINISH.slats, glow: .2 }, cream = { c: '#dcc099', r: .8, glow: .16 }, ceiling = { c: '#ead9b8', r: .9, glow: .3 };
@@ -11,7 +12,7 @@ const cloth = ['#7c3f34', '#38586a', '#a08a62', '#5b6b52'].map((c) => ({ c, r: .
 // The glass front alone: panes, uprights, a rail at door height, doors with handles and a mat.
 // doors: where each pair of doors begins, in metres along the wall (2.3 m wide). land(x, y): the height of the sidewalk
 export function glassFront(F, s, w, u0, u1, z0, z1, { doors = [], bay = 1.9, bar = steel, d = 0, land = null, foot = .06, rail = 2.6 } = {}) {
-  const n = Math.max(1, Math.round((u1 - u0) / bay)), door = (u) => doors.some((q) => u > q - .01 && u < q + 2.3); s.panel(w(u0, z0, d), w(u1, z0, d), w(u1, z1, d), w(u0, z1, d), clear, s.glass);
+  const n = Math.max(1, Math.round((u1 - u0) / bay)), door = (u) => doors.some((q) => u > q - .01 && u < q + 2.3); s.panel(w(u0, z0, d), w(u1, z0, d), w(u1, z1, d), w(u0, z1, d), clear, s.glass); s.glass.parts.at(-1).userData.street = true;
   F.rect(w, u0, z0 - 1.2, u1, z0 + foot, d + .05, stone); for (let k = 0; k <= n; k++) { const u = u0 + k / n * (u1 - u0); if (!door(u)) F.bar(w, Math.max(u0, u - .045), z0, Math.min(u1, u + .045), z1, d - .06, d + .07, bar); } if (z1 - z0 > rail + .5) F.bar(w, u0, z0 + rail - .05, u1, z0 + rail + .05, d - .06, d + .08, bar);
   for (const q of doors) {
     for (const u of [q, q + 1.13, q + 2.26]) F.bar(w, u - .06, z0, u + .06, z0 + 2.45, d - .08, d + .1, bar); F.block(w, q - .06, z0 + 2.4, q + 2.32, z0 + rail + .06, d - .08, d + .12, bar).rect(w, q, z0, q + 2.26, z0 + .22, d + .06, steel);
@@ -34,6 +35,17 @@ export function room(F, s, w, u0, u1, z0, z1, { deep = 4, kind = 'lobby', id = 0
     for (let i = 0; i < Math.floor(L / 5); i++) { const u = u0 + 2.4 + i * 5, c = cloth[Math.floor(rnd(id, i) * 4)]; if ((front.doors || []).some((x) => u > x - 1.2 && u < x + 3.4)) continue; put(u, d - 1.5, .16, 2, .8, .28, c); put(u, d - 1.16, .42, 2, .16, .5, c); put(u, d - 2.5, 0, .9, .55, .38, stone); }
   }
   s.sparks(glow, { c: '#ffdca8', size: .7, power: .7 }); return F;
+}
+
+// A lobby with clear glass all round, under a building that stands on columns: floor, ceiling, a warm core, lamps, sofas and a desk.
+// doors[i]: where the doors begin along wall i. core: the outline of the lifts and stairs, `soffit`: false leaves the ceiling out
+export function openLobby(F, s, poly, z0, z1, { doors = [], core, desk = null, seats = [], soffit = true, id = 0, ...front }) {
+  const land = (x, y) => s.height([x, y]), all = walls(poly), inside = ([x, y], p) => walls(p).every((f) => { const [a, b] = f(0, 0, 0), c = f(0, 0, 1); return (x - a) * (c[0] - a) + (y - b) * (c[1] - b) < -.6; }), glow = [];
+  all.forEach((f, i) => { glassFront(F, s, f, 0, f.l, z0, z1, { doors: doors[i] || [], land, ...front }); F.rect(f, 0, Math.min(...[0, .5, 1].map((t) => land(...f(t * f.l, 0, .5).slice(0, 2)))) - .6, f.l, z0 - .1, .04, stone); }); F.flat(poly.map((p) => [...p, z0]), floors.lobby); if (soffit) F.flat(poly.map((p) => [...p, z1 - .01]), ceiling, false);
+  walls(core).forEach((f, i) => { F.rect(f, 0, z0, f.l, z1, 0, i % 2 ? cream : warm); if (f.l > 5) F.block(f, f.l * .3, z0 + 1, f.l * .7, z0 + 3, 0, .08, art[(id + i) % 3], { back: false }); });
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); for (let x = Math.min(...xs) + 1; x < Math.max(...xs); x += 3) for (let y = Math.min(...ys) + 1; y < Math.max(...ys); y += 3) if (inside([x, y], poly) && !inside([x, y], core.map(([a, b]) => { const m = [0, 1].map((k) => core.reduce((n, q) => n + q[k], 0) / core.length); return [m[0] + (a - m[0]) * 1.2, m[1] + (b - m[1]) * 1.2]; }))) { s.kit.rod([x, z1, -y], [x, z1 - 1.1, -y], .012, black, 4); s.kit.ball(.17, bulb, x, z1 - 1.2, -y, 8); glow.push([x, y, z1 - 1.2]); }
+  const put = ([x, y, a], z, l, b, h, st, o = 0) => s.box(x - Math.sin(a) * o, y + Math.cos(a) * o, z0 + z, l, b, h, st, a); if (desk) { put(desk, 0, 4, .7, 1.05, warm); put(desk, 1.05, 4.2, .86, .06, stone); }
+  seats.forEach((q, i) => { const c = cloth[(id + i) % 4]; put(q, .16, 2, .8, .28, c); put(q, .42, 2, .16, .5, c, .34); put(q, 0, .9, .55, .36, stone, -1.1); }); s.sparks(glow, { c: '#ffdca8', size: .7, power: .7 }); return F;
 }
 
 // a flat canopy on slim hangers over a door or a whole front, with lamps on its underside

@@ -1,8 +1,10 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Buildings: map footprints + LiDAR roof heights -> stacked prisms at true scale.
 
 Each footprint is measured against the LiDAR surface. Its roof heights are grouped into
 levels (podium, tower, penthouse) and each level becomes a prism. Houses and garages (houses.py)
-get the gabled, hipped or flat roof that the LiDAR shows. Buildings newer than the LiDAR use the mapped height.
+get the gabled, hipped or flat roof that the LiDAR shows. Buildings newer than the LiDAR use the height that somebody has
+published (heights.json), or the storeys of the building permit or of the map. What the permits say is torn down is left out (permits.py).
 Output: buildings.json (intermediate), one entry per prism.
 """
 import json, math
@@ -13,12 +15,16 @@ from shapely.geometry import Polygon, box, LineString
 from scipy import ndimage as ndi
 from skimage.measure import find_contours
 from common import *
-import houses
+import houses, permits
 
 dsm = np.load(CACHE / "dsm_raw.npy", mmap_mode="r")
 ground = np.load(CACHE / "ground.npy", mmap_mode="r")
+HEIGHTS = ROOT / "cities" / CITY / "heights.json"
 LAND = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
 FH = 3.05
+OFFICE = ("office", "commercial")
+PLAIN = (None, "service", "toilets", "civic", "shelter", "garage", "garages", "shed", "outbuilding", "carport")      # kinds that don't tell what a building in a park is
+PARKS = ("park", "playground", "pitch", "dog_park", "recreation_ground", "nature_reserve", "plaza")
 LOW = {**dict.fromkeys(("house", "detached", "semidetached_house", "terrace", "bungalow"), 14.), "in a park": 12., **dict.fromkeys(("garage", "garages", "carport", "shed", "outbuilding"), 5.5)}      # highest roof, in metres, by class of building
 
 
@@ -113,13 +119,28 @@ def levels(h):
     return [float(np.median(h[np.abs(h - p) < 1.3])) for p in pk]
 
 
+def storeys(n, office):
+    """Metres for so many storeys on the open map. Offices are higher than homes, see permits.tall()."""
+    return n * (4.05 if office else FH)
+
+
 def simple(p, t=.35):
     q = p.simplify(t)
     return q if q.is_valid and not q.is_empty and q.geom_type == "Polygon" else p
 
 
+def scanned(p):
+    """Metres from the ground to what the scan saw as the roof, or 0."""
+    x, y = (np.round(np.array(p.bounds).reshape(2, 2) + [OX - X0, OY - Y0]) / RES).astype(int).T; x, y = np.clip(x, 0, W), np.clip(y, 0, H)
+    gx, gy = np.meshgrid((np.arange(*x) + .5) * RES + X0 - OX, (np.arange(*y) + .5) * RES + Y0 - OY); z = np.asarray(dsm[slice(*y), slice(*x)])
+    ok = shapely.contains_xy(p, gx, gy) & np.isfinite(z)
+    if ok.sum() < 20: return 0.
+    return float(np.percentile(z[ok], 97) - np.median(ground[slice(y[0] // 2, y[1] // 2 + 1), slice(x[0] // 2, x[1] // 2 + 1)]))
+
+
 def build(r):
     p, tag = r["p"], r["tag"]
+    if r["now"] == "gone": return dict(gone=True)
     x0, y0, x1, y1 = p.bounds
     ax0, ay0, ax1, ay1 = X0 - OX, Y0 - OY, X1 - OX, Y1 - OY
     if x0 < ax0 + 5 or y0 < ay0 + 5 or x1 > ax1 - 5 or y1 > ay1 - 5: return None
@@ -137,7 +158,7 @@ def build(r):
     gr = ground[ri]; base = float(np.percentile(gr, 8)); front = float(np.median(gr))
     inside = shapely.contains_xy(pr.buffer(-.4), gx, gy) if p.area > 30 else shapely.contains_xy(pr, gx, gy)
     ok = inside & np.isfinite(z)
-    if r["wood"]: tag = "in a park"
+    if r["wood"] or r["home"] == "park" and tag not in LOW: tag = "in a park"
     elif r["home"]: tag = r["home"]
     # over a house or a shed the scanner also sees the trees that lean over it: what is too high for such a roof is no roof
     if tag in LOW and ok.any() and np.percentile(z[ok] - front, 97) > LOW[tag]:
@@ -151,17 +172,21 @@ def build(r):
     # a small outline that nobody has said anything about, where the scan shows nothing as high as a door: a mistake in the map
     if len(h) >= 20 and p.area < 60 and not r["wood"] and not r["tag"] and not r["parts"] and not r["floors"] and float(np.percentile(h, 90)) < 2: return dict(bare=True)
     if stale and r["found"]: return dict(bare=True)
-    if mh and mh > 12 and top < mh * .72 and mh - top > 7: stale = True
-    if r["parts"] and any(q[1] and q[1] > top + 9 for q in r["parts"]): stale = True
+    least = r["least"]                              # storeys counted at the height of a home: only what is higher than that is surely newer than the scan
+    if least and least > 12 and top < least * .72 and least - top > 7: stale = True
+    if any(q[3] > top + 9 for q in r["parts"]): stale = True
+    know = r["height"] or (permits.tall(*r["now"]) if r["now"] else 0)      # the height of a building that is younger than the scan
+    if know: stale = True
     back = lambda g: affinity.rotate(g, ang, origin=o, use_radians=True)
     if stale:
         src = "map"
         good = [q for q in r["parts"] if q[1]]
         if good:
             # parts give their own min height
-            for g, ht, mn in good: prisms.append([g, base if mn < 2 else front + mn, front + ht])
+            most = max(q[1] for q in good); f = r["height"] / most if r["height"] else max(1, know / most)
+            for g, ht, mn, _ in good: prisms.append([g, base if mn < 2 else front + mn * f, front + ht * f])
         else:
-            ht = mh or {"garage": 3, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
+            ht = know or mh or {"garage": 3, "in a park": 4, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
             if r["home"] == "house" and p.area < 420 and 5 < ht < 14:       # newer than the scan, or hidden under trees
                 q = houses.guess((rx1 - rx0 - 2, ry1 - ry0 - 2), ht, r["year"], r["shape"])
                 if q: return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + (0 if q[2] == "x" else math.pi / 2), q[1]])
@@ -176,7 +201,7 @@ def build(r):
         gz, gxg = np.gradient(ndi.gaussian_filter(np.where(ok, z, np.nanmedian(z[ok])), 1.0), .5)
         sl = np.hypot(gz, gxg)[ndi.binary_erosion(ok, iterations=2)]; sloped = len(sl) > 40 and np.median(sl) > .25; size = rx1 - rx0 - 2, ry1 - ry0 - 2
         if r["home"] or sloped:
-            q = houses.roof(gx[ok] - rx0 - 1, gy[ok] - ry0 - 1, h, size, r["home"] or "house", r["year"], r["shape"], sloped)
+            q = houses.roof(gx[ok] - rx0 - 1, gy[ok] - ry0 - 1, h, size, "house" if r["home"] in (None, "park") else r["home"], r["year"], r["shape"], sloped)
             if q and q[2]:
                 return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + {"x": 0, "y": math.pi / 2, "hip": houses.HIP}[q[2]], q[1]])
             if q and r["home"] and p.area < 330 and (r["home"] in ("garage", "shed") or h[np.abs(h - q[0]) < 1.3].size > .6 * h.size): return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0])
@@ -215,25 +240,35 @@ def build(r):
 
 if __name__ == "__main__":
     B = [r for r in layer("building") if not r["is_underground"]]
-    parts = {}
+    parts = {}; kinds = {r["id"]: r["class"] or r["subtype"] for r in B}
     for q in layer("building_part"):
-        ht = q["height"] or (q["num_floors"] or 0) * FH
+        ht = q["height"] or storeys(q["num_floors"] or 0, kinds.get(q["building_id"]) in OFFICE)
         for g in shapely.get_parts(q["geometry"]):
-            if g.geom_type == "Polygon": parts.setdefault(q["building_id"], []).append((g, ht, q["min_height"] or (q["min_floor"] or 0) * FH))
+            if g.geom_type == "Polygon": parts.setdefault(q["building_id"], []).append((g, ht, q["min_height"] or (q["min_floor"] or 0) * FH, q["height"] or (q["num_floors"] or 0) * FH))
     jobs, meta, lots = [], [], []
     for r in B:
         for g in shapely.get_parts(r["geometry"]):
             if g.geom_type != "Polygon" or g.area < 9: continue
             jobs.append(dict(p=shapely.make_valid(g) if not g.is_valid else g, tag=r["class"] or r["subtype"], parts=parts.get(r["id"], []),
-                             floors=r["num_floors"], shape=r["roof_shape"], mapped=r["height"] or (r["num_floors"] or 0) * FH))
-            meta.append(dict(id=r["id"], name=(r["names"] or {}).get("primary"), sub=r["subtype"], cls=r["class"], floors=r["num_floors"], shape=r["roof_shape"], mapped=r["height"], by=r["sources"][0]["dataset"]))
+                             floors=r["num_floors"], shape=r["roof_shape"], least=r["height"] or (r["num_floors"] or 0) * FH, mapped=r["height"] or storeys(r["num_floors"] or 0, (r["class"] or r["subtype"]) in OFFICE)))
+            meta.append(dict(id=r["id"], name=(r["names"] or {}).get("primary"), sub=r["subtype"], cls=r["class"], floors=r["num_floors"], shape=r["roof_shape"], mapped=r["height"], by=r["sources"][0]["dataset"], seen=r["sources"][0]["update_time"]))
     # a small building in a park, which the map does not call tall, stands under trees that are taller than it
     parks = [q["geometry"] for q in layer("land_use") if q["class"] == "park" and q["geometry"].area > 20000]; near = shapely.STRtree(parks)
     # outlines that a computer found in a satellite picture: on a beach or in a park, where the scan saw nothing, they are awnings, boats or shadows
     open_ = shapely.STRtree(parks + [q["geometry"] for q in layer("land") if q["class"] in ("beach", "sand")])
+    for m in meta: m["osm"] = m["by"].startswith("OpenStreetMap")
     for j, m in zip(jobs, meta): j["found"] = m.pop("by").startswith("Microsoft") and not j["tag"] and len(open_.query(j["p"].centroid, "within")) > 0
     for j in jobs: j["wood"] = (not j["tag"] or j["floors"] in (1, 2)) and (j["mapped"] or 0) < 9 and len(near.query(j["p"].centroid, "within")) > 0
     for j, q in zip(jobs, houses.records([j["p"] for j in jobs], [j["tag"] for j in jobs])): j.update(home=q["home"], year=q["year"]); lots.append((q["lot"], q["street"]))
+    # nobody lives in a park: a small building there is a field house, a kiosk or a pavilion, unless the map itself calls it a house. The year of a park's lot says nothing about it
+    greens = shapely.STRtree([q["geometry"] for q in layer("land_use") if q["class"] in PARKS])
+    for j in jobs:
+        if j["p"].area < 600 and j["tag"] in PLAIN and len(greens.query(j["p"].centroid, "within")): j.update(home="park", year=0)
+    drawn = (ROOT / "cities" / CITY / "landmarks.json").read_text()      # what somebody has built by hand stays until that model is taken out
+    known = {q["id"]: q["height"] for q in json.loads(HEIGHTS.read_text())["list"]} if HEIGHTS.exists() else {}
+    with Pool(4) as pool: seen = pool.map(scanned, [j["p"] for j in jobs], chunksize=200)
+    now = permits.of([j["p"] for j in jobs], [dict(osm=m["osm"], seen=m.pop("seen"), floors=m["floors"] or (m["mapped"] or 0) / FH, top=t) for m, t in zip(meta, seen)], [q["geometry"] for q in layer("land_use") if q["class"] in ("construction", "brownfield")])
+    for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else q; m.pop("osm")
     with Pool(4) as pool: res = pool.map(build, jobs, chunksize=40)
     out = []
     ring = lambda c: [[round(x, 2), round(y, 2)] for x, y in np.asarray(c.coords)[:-1, :2]]
@@ -248,6 +283,7 @@ if __name__ == "__main__":
     for m in out: del m["lot"], m["street"]
     json.dump(out, open(CACHE / "buildings.json", "w"), default=float)
     import collections
+    print("torn down since the scan, left out:", sum(bool(q) and "gone" in q for q in res), "newer than the scan, by permit or by a published height:", sum(bool(j["now"] or j["height"]) and j["now"] != "gone" for j in jobs))
     print("small outlines on bare ground, left out:", sum(bool(q) and "bare" in q for q in res))
     print(len(out), "buildings", sum(len(m["prisms"]) for m in out), "prisms", collections.Counter(m["src"] for m in out))
     print("front doors", sum(bool(m["door"]) for m in own), "of", len(own), collections.Counter(houses.PORCHES[m["door"]["kind"]] for m in own if m["door"]))

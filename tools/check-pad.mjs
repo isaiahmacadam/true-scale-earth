@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Plays the game with nothing but a controller, a simulated one with the layout of an Xbox controller: from the title through
 // riding, walking, flying, every menu and the map. On a phone, on a tablet and on a computer.
 // usage: npm run build, then: node tools/check-pad.mjs [folder for pictures] [phone,tablet,computer]        It needs Playwright, see tools/views.mjs.

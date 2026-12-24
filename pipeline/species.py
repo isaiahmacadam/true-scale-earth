@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """What a tree looks like from its species: a shape the game can draw, a leaf tint, and how wide it grows.
 (Shape 6, an old conifer with a bare lower trunk, comes from its height in a forest: see shore.py.)
 

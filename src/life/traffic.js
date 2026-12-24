@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Traffic. Cars follow lanes and keep a safe gap (the Intelligent Driver Model), obey signals,
 // give way at junctions, and always slow down or stop for people and bikes.
 import { CAR_LENGTH, CAR_AXLES, CAR_SIZE, BUS, drivenKind } from '../world/cars.js';

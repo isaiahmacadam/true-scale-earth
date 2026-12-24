@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Burrard Bridge (1932): the two concrete gateways over the road, on the piers in the water, and the steel truss between them.
 // Measured in the 2016 federal laser scan: place, direction, outline and height of the towers, roof of the galleries, the curve of
 // the truss and its nine frames. From photos of 2012 to 2016: arches, windows, tiles, brackets, prows, colours.

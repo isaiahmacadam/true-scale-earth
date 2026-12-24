@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A footbridge over the water begins on one shore and ends on the other: whoever walks its middle line never stands above open water.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { Network } from '../src/life/network.js';
-import { around } from './world.js';
+import { around, man } from './world.js'; import { Rider } from '../src/play/rider.js';
 
 const file = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url))), net = new Network(parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength)));
 const bridges = [
@@ -23,5 +24,19 @@ test('a footbridge over the water reaches the land at both ends', async () => {
       }
     }
     assert.ok(over > 20, `${name}: ${over / 2} m over the water`);
+  }
+});
+
+test('nothing stands across the ends of a footbridge', async () => {
+  for (const [name, line] of bridges) for (const way of [line, [...line].reverse()]) {
+    const { T, city } = await around({ x: way[0][0], y: way[0][1] }, [], 70), S = man.tile; city.parked = 0;
+    city.near = (x, y, r) => [...city.tiles.values()].filter((t) => x > t.x - r && x < t.x + S + r && y > t.y - r && y < t.y + S + r);
+    const r = new Rider(city, T); r.walk = true; r.place(way[0][0], way[0][1], way[1]); let i = 1, t = 0, stuck = 0; const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+    while (i < way.length && t < 90) {
+      const [gx, gy] = way[i]; if (Math.hypot(gx - r.x, gy - r.y) < 1.2) { i++; continue; }
+      r.a += Math.max(-.1, Math.min(.1, wrap(Math.atan2(gy - r.y, gx - r.x) - r.a))); r.update(1 / 60, { go: 1, turn: 0, sharp: 0 }); t += 1 / 60;
+      stuck = r.v < .4 && t > 3 ? stuck + 1 / 60 : 0; assert.ok(stuck < 1.5 && !r.lost, `${name}: stopped at ${r.x.toFixed(1)}, ${r.y.toFixed(1)}`);
+    }
+    assert.equal(i, way.length, `${name}: did not arrive`);
   }
 });

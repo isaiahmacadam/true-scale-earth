@@ -1,22 +1,25 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The map of the beaches, and what lies and grows on them near the eye: tufts of grass along the lawn, heaps of weed where the last
 // high water ended, and small driftwood. Where each piece lies follows from its place alone, so it is there again when you come back.
 // Source: own design, after photos of English Bay and Kitsilano Beach. How much there is of it is a guess.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
-import { patch } from '../core/shared.js';
+import { U, patch } from '../core/shared.js';
+import { kitMaterial } from './kit.js';
 import { logMaterial, logModels } from './logs.js';
 import { Pool } from './scatter.js';
 import { SHORE } from './shore.js';
+import { chair, flag, graniteMaterial, raft, rowboat, stones } from './shoreside.js';
 import { slim } from './slim.js';
 import { exposed } from './swell.js';
 
 // The beaches as pipeline/18_beaches.py wrote them, ready for the graphics card. open(x, y) tells how open the water is, see
 // exposed() in swell.js: in a narrow basin the waves on the beach stay small. It is asked 160 m around, once for every 32 m.
-export function beaches({ meta: { w, h, cell, x, y }, beach, far, deep, lawn, line }, open = exposed) {
+export function beaches({ meta: { w, h, cell, x, y }, beach, far, deep, lawn, line, wall }, open = exposed) {
   const px = new Uint8Array(w * h * 4), out = [], known = new Map(), free = (i, j) => { const k = (j >> 3) * w + (i >> 3); let v = known.get(k); if (v === undefined) { v = 0; for (let a = 0; a < 8; a++) v = Math.max(v, open(x + ((i >> 3) * 8 + 4) * cell + Math.cos(a * Math.PI / 4) * 160, y + ((j >> 3) * 8 + 4) * cell + Math.sin(a * Math.PI / 4) * 160)); known.set(k, v = .35 + .65 * THREE.MathUtils.smoothstep(v, .14, .3)); } return v; };
   for (let j = 0, k = 0; j < h; j++) for (let i = 0, a = 0, b = 0, c = 0; i < w; i++, k++) { px[k * 4] = beach[k] && beach[k] * free(i, j); px[k * 4 + 1] = a += far[k]; px[k * 4 + 2] = b += deep[k]; px[k * 4 + 3] = c += lawn[k]; }
-  for (let i = 0; i < line.length; i += 3) out.push({ x: line[i], y: line[i + 1], s: line[i + 2] / 100 * free((line[i] - x) / cell | 0, (line[i + 1] - y) / cell | 0) }); return { w, h, cell, x, y, px, line: out };
+  for (let i = 0; i < line.length; i += 3) out.push({ x: line[i], y: line[i + 1], s: line[i + 2] / 100 * free((line[i] - x) / cell | 0, (line[i + 1] - y) / cell | 0) }); return { w, h, cell, x, y, px, line: out, wall };
 }
 
 const ROOTS = new Set([2, 4, 8, 9, 10, 32]);      // lawn, sand, gravel, forest floor and grass, as numbered in core/materials.js
@@ -37,10 +40,10 @@ function blades(list) {
 const many = (n, f) => blades(Array.from({ length: n }, (_, i) => f(i * 2.39996, (k) => chance(i, 3, k))));
 // a tuft of beach grass, about 35 cm high when its size is 1, and strands of eelgrass and rockweed that lie across each other, about 70 cm across
 const tuft = () => many(22, (a, r) => ({ a: a + r(0), len: .10 + r(1) * .20, wide: .005 + r(2) * .004, rise: .28 + r(3) * .26, sag: .05 + r(4) * .24, from: r(5) * .09 }));
-const heap = () => many(34, (a, r) => ({ a: a + r(0) * 2, dir: r(7) * 6.3, len: .14 + r(1) * .26, wide: .006 + r(2) * .013, rise: .025 + r(3) * .05, sag: .025 + r(3) * .05, turn: (r(5) - .5) * 4.4, from: Math.sqrt(r(6)) * .34 }));
+const heap = () => many(26, (a, r) => ({ a: a + r(0) * 2, dir: r(7) * 6.3, len: .16 + r(1) * .30, wide: .004 + r(2) * .009, rise: .018 + r(3) * .03, sag: .018 + r(3) * .03, turn: (r(5) - .5) * 3.4, from: Math.sqrt(r(6)) * .34, segs: 5 }));
 
 export class Beach {
-  constructor(scene, city, terrain, map, scatter) {
+  constructor(scene, city, terrain, map, scatter, set = {}) {
     const wood = logMaterial(), logs = logModels(); for (const k in logs) { slim(logs[k]); scatter.add(k, logs[k], wood, 400); }
     this.city = city; this.t = terrain; this.map = map; this.at = [1e9, 1e9]; this.floors = -1; this.reach = 1; this.far = { value: REACH };
     const leaf = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
@@ -48,7 +51,9 @@ export class Beach {
       vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
       fPars: 'varying float vB; varying vec3 vT;', fColor: 'diffuseColor.rgb = vT * mix(.55, 1.15, vB); rough_ = mix(.85, .45, uWet); occ = mix(.55, 1., vB) * ambient(skyOpen(vW)); occS = occ * .3;', fNormal: 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);',
     });
-    this.pools = [new Pool(scene, tuft(), leaf, 900, { cast: false }), new Pool(scene, heap(), leaf, 420, { cast: false }), new Pool(scene, logs.logShort, wood, 90, { cast: false })];
+    const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i]));
+    this.line = this.walls(map.wall || [], set.walls?.[0] || {}); this.stones = this.line.length && new Pool(scene, slim(stones()), graniteMaterial(), 260);
+    this.pools = [new Pool(scene, tuft(), leaf, 1400, { cast: false }), new Pool(scene, heap(), leaf, 420, { cast: false }), new Pool(scene, logs.logShort, wood, 90, { cast: false })];
   }
   // metres to the lawn, positive on the sand; undefined away from the beaches and where something else than grass borders on the sand
   lawn(x, y) {
@@ -57,8 +62,29 @@ export class Beach {
   }
   // grass takes root in lawn and sand, not in paving; while the exact ground is not there yet, nobody can tell
   soil(x, y) { const m = foot(this.city.tiles, this.city.man, x, y); return m === undefined || ROOTS.has(m); }
-  update(x, y, up = 0) {
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5 && this.floors === this.city.floors) return; this.at = [x, y]; this.up = up; this.floors = this.city.floors;
+  // The stones of the low walls: x, y, direction, length, height. `gaps`: every so many metres an opening
+  walls(at, { top = .55, gaps = 1e9 }) {
+    const out = [], hard = []; let run = 0; for (let i = 0; i + 3 < at.length; i += 2) {
+      if (at[i] === -32768) { run = 0; continue; } if (at[i + 2] === -32768) continue; const [x0, y0, x1, y1] = [at[i] / 5, at[i + 1] / 5, at[i + 2] / 5, at[i + 3] / 5], l = Math.hypot(x1 - x0, y1 - y0); run += l; if (run % gaps < 3) continue;
+      const x = (x0 + x1) / 2, y = (y0 + y1) / 2, z = this.t.ground(x, y) + .1; out.push([x, y, Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, l / 2 + .02, top]); hard.push(x0, y0, x1, y1, z + top, z - 1);
+    }
+    if (hard.length) this.city.addWalls(new Float32Array(hard), 'beach', 2); return out;
+  }
+  // the direction to the water, counter-clockwise from east
+  sea(x, y) { const { w, h, cell, px } = this.map, at = (a, b) => px[(Math.min(h - 1, Math.max(0, Math.round((b - this.map.y) / cell))) * w + Math.min(w - 1, Math.max(0, Math.round((a - this.map.x) / cell)))) * 4 + 1]; return Math.atan2(at(x, y + 8) - at(x, y - 8), at(x + 8, y) - at(x - 8, y)); }
+  // the lifeguards' things, from their first to their last day
+  summer(x, y) {
+    const { rafts = [], posts = [], from = [13, 1], to = [0, 0] } = this.set.summer || {}, days = ([m, d]) => (Date.UTC(2026, m - 1, d) - Date.UTC(2026, 0, 0)) / 864e5, on = this.day >= days(from) && this.day <= days(to), [floats, chairs, boats, flags] = this.things; for (const p of this.things) p.begin();
+    if (on) for (const { at: [u, v], size: [l, w] } of rafts) { const d = Math.hypot(u - x, v - y); if (d < 700) floats.put(u, v, SHORE.uSea.value, this.sea(u, v) + Math.PI / 2, l / 13, 1, w / 6, undefined, 0, d < 90); }
+    if (on) for (const [u, v] of posts) {
+      const d = Math.hypot(u - x, v - y); if (d > 420) continue; const a = this.sea(u, v), c = Math.cos(a), s = Math.sin(a), put = (p, out, side, turn, tilt = 0) => { const m = u + c * out - s * side, n = v + s * out + c * side; p.put(m, n, this.t.surface(m, n, 1e3) - .03, a + turn, 1, 1, 1, undefined, tilt, d < 90); };
+      put(chairs, 0, 0, 0); put(boats, 3.5, 5, .15, -.06); put(flags, 3, -24, 1.4); put(flags, 3, 26, 1.7);
+    }
+    if (this.stones) { this.stones.begin(); for (const [u, v, a, l, high] of this.line) { const d = Math.hypot(u - x, v - y); if (d < 320 * Math.min(1, this.reach)) this.stones.put(u, v, this.t.ground(u, v) + .1, a, 1, high, l, undefined, 0, d < 70); } this.stones.end(); }
+    for (const p of this.things) p.end();
+  }
+  update(x, y, up = 0, day = 1) {
+    const lift = Math.sin(U.uTime.value * .8) * .04; this.things[0].m.position.y = lift; if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5 && this.floors === this.city.floors && day === this.day) return; this.day = day; this.summer(x, y); this.at = [x, y]; this.up = up; this.floors = this.city.floors;
     const R = REACH * Math.min(1, this.reach), { t: T, pools: [tufts, heaps, sticks], map: { w, h, cell, px, x: X, y: Y } } = this, sea = SHORE.uSea.value; this.far.value = R; for (const p of this.pools) p.begin();
     if (up - T.ground(x, y) < R) for (let j = Math.max(0, Math.floor((y - R - Y) / cell)), j1 = Math.min(h, (y + R - Y) / cell); j < j1; j++) for (let i = Math.max(0, Math.floor((x - R - X) / cell)), i1 = Math.min(w, (x + R - X) / cell); i < i1; i++) {
       const k = (j * w + i) * 4, L = px[k + 3], x0 = X + i * cell, y0 = Y + j * cell; if (Math.hypot(x0 - x, y0 - y) > R + 3) continue;
@@ -69,9 +95,13 @@ export class Beach {
       if (px[k] < 20 || L < 200) continue;
       for (let n = 0; n < 7; n++) {
         const u = x0 + chance(i, j, n + 200) * cell, v = y0 + chance(i, j, n + 240) * cell, z = T.surface(u, v, 1e3), H = z - sea; if (H < .6 || H > 2.4) continue; const a = chance(i, j, n + 280), b = chance(i, j, n + 320), line = 1.30 + Math.sin(u * .09 + v * .05) * .14;
-        if (Math.abs(H - line) < .13 && a < .8 || Math.abs(H - .75) < .05 && a < .3) heaps.put(u, v, z - .01, a * 40, .5 + b, .7 + b * .6, .5 + b, b > .35 ? [.040 + a * .03, .030 + a * .02, .012, 0] : [.045, .062, .016, 0], 0, false);
+        if (Math.abs(H - line) < .13 && a < .8 || Math.abs(H - .75) < .05 && a < .3) heaps.put(u, v, z - .01, a * 40, .5 + b, .7 + b * .6, .5 + b, b > .35 ? [.075 + a * .06, .054 + a * .04, .022, 0] : [.070, .088, .026, 0], 0, false);
         else if (n < 2 && a < .16 && H > 1.1) { const l = .12 + b * b * .42, r = .10 + b * .16; sticks.put(u, v, z - .01, a * 97, r, r, l, undefined, 0, false); }
       }
+    }
+    for (const [u0, v0, r0] of this.set.dunes || []) if (Math.hypot(u0 - x, v0 - y) < R + r0 && up - T.ground(x, y) < R) for (let n = 0; n < r0 * r0 * .9; n++) {
+      const a = chance(n, u0, 1) * 6.3, d = Math.sqrt(chance(n, v0, 2)) * r0, u = u0 + Math.cos(a) * d, v = v0 + Math.sin(a) * d, l = this.lawn(u, v), clump = Math.sin(u * .55 + Math.sin(v * .4) * 2) * Math.cos(v * .5 + u * .2); if (l === undefined || l < -1 || l > 5 || clump < .05 || Math.hypot(u - x, v - y) > R || !this.soil(u, v)) continue;
+      const big = 1.5 + clump * 1.1 + chance(n, u0, 3) * .5, dry = chance(n, u0, 4); tufts.put(u, v, T.surface(u, v, 1e3) - .02, n * 1.7, big, big, big, [.115 + dry * .22, .150 + dry * .10, .045 + dry * .05, 1], 0, false);
     }
     for (const p of this.pools) p.end();
   }

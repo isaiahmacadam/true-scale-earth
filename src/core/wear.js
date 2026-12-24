@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What age and craft leave on walls and streets, close to the eye: every brick and block its own tone, the joints between concrete
 // pours, the holes of their ties, streaks where rain runs off a sill, patches and sealed cracks in the asphalt. Everything is
 // worked out in metres from the place itself, so nothing repeats, and each kind of detail fades before it gets smaller than a dot.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Gulls along the shore: they glide on the wind over the water's edge, beat their wings now and then, and come down on logs,
 // railings, lamps and the water itself. Come close and they fly off. Nothing drawn here, see world/gulls.js.
 import { swell } from '../world/swell.js';

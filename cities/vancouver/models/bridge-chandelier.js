@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A huge chandelier under the Granville Bridge at Beach Avenue, with the concrete frames of the bridge round it.
 // The real one is an artwork (Spinning Chandelier, Rodney Graham, 2019). This is our own design at the same place, with the same size
 // (7.6 m high, 4.3 m wide) and timetable: at 12:00, 16:00 and 21:00 it comes down for a minute, turns for two minutes about 20 times

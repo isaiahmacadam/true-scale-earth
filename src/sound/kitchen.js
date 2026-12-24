@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The toolbox that sounds are made with, and the last step that gives each its level and closes its loops. What the sounds are
 // made of is in recipes.js, which only the worker loads.
 export const RATE = 24000;

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict';
 import * as THREE from 'three'; import { Kit, kitMaterial } from '../src/world/kit.js'; import { fold, look, lookCount, pack, REACH, slim, unfold, weld } from '../src/world/slim.js';
 
@@ -25,6 +26,9 @@ test('every direction survives the folding, to a quarter of a degree, and walls 
 
 test('shapes with the same surface share it in the list', () => {
   const box = () => slim(new Kit().box(1, 1, 1, { c: '#123456', r: .77 }).build()), a = box(), n = lookCount(), b = box(); assert.equal(lookCount(), n); assert.equal(a.attributes.look.array[0] & 8191, b.attributes.look.array[0] & 8191);
+});
+test('light that fades along a wall takes few places in the shared list', () => {
+  const n = lookCount(); slim(new Kit().cyl(1, 1, 40, 400, { c: '#654321', r: .71, glow: (x, y, z) => .1 + x * .04 + z * .0013 }).build()); assert.ok(lookCount() - n < 60);
 });
 
 // three.js shades a shape that has no `normal` attribute flat. Every rounded hull, dome and column would show its facets.

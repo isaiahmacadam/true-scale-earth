@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Granville Island: the public market, the theatre beside it and the yellow restaurant on the point. The shape of every roof and wall comes from the federal
 // laser scan of 2016 and outlines from OpenStreetMap, see pipeline/roofs.py. Colours after photos on Wikimedia Commons where a building can be told
 // apart there. Doors and windows are placed by rule and are a guess. The long awning, the two canopies and the board on the roof were

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The size of the built program, compressed: what everybody waits for before the start, and each part that is loaded later, by itself.
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename } from 'node:path';

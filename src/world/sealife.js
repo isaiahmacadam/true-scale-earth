@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Draws the animals along the water: what is above the surface, what shows through it, and what they leave on it. Where they are
 // and what they do is decided in src/life/sealife.js. What is far away or behind the viewer is left out, so that a kind of animal
 // that nobody can see right now costs no drawing at all.

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Listens to where you are. A few times a second it looks at the ground below, the nearest water, the trees, the streets and
 // what is overhead, and turns that into the sounds of the place. It knows no single city: everything comes from the city's data.
 import { foot } from '../city/foot.js';
@@ -8,6 +9,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), TURN = Math.PI *
 const STONE = new Set([13, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30]), BOARDS = new Set([15, 17, 25]), GRASS = new Set([2, 9, 10]), GRAVEL = new Set([3, 8]), SAND = new Set([4, 32]), PIER = 15, BED = 31;
 export const groundSound = (m) => STONE.has(m) ? 'stone' : BOARDS.has(m) ? 'boards' : GRASS.has(m) ? 'grass' : GRAVEL.has(m) ? 'gravel' : SAND.has(m) ? 'sand' : 'asphalt';
 const ROOMS = new Set(['cafe', 'food', 'quick', 'bar', 'sweets']);
+const SHOP = TYPES.indexOf('vacant');      // what comes after it in the list are lobbies and other doors, without a bell
 const CLASS = { motorway: 2.4, trunk: 2.2, primary: 2, secondary: 1.4, tertiary: 1, residential: .3, unclassified: .4, service: .1 };   // how busy a kind of street is, guessed
 
 export class Around {
@@ -49,7 +51,7 @@ export class Around {
       case 4: { let n = 0; for (let k = 0; k < 8; k++) for (const d of [12, 26]) { const c = this.cell(x + Math.cos(k * TURN / 8) * d, y + Math.sin(k * TURN / 8) * d); if (c >= 0 && this.sky.roof[c] > 9) n++; } this.closed = n / 16; const deck = this.sky.deck(x, y); this.over = !!deck && z > deck[0]; this.roof = this.room ? 1 : deck && z < deck[0] ? 1 : !deck && this.covered(x, y, z) ? .75 : 0; break; }
       case 5: { const b = this.man.boats || [], o = this.boats; o.length = 0; for (let i = 0; i < b.length && o.length < 24; i += 6) if (Math.abs(b[i] - x) < 60 && Math.abs(b[i + 1] - y) < 60) o.push(i); break; }
       case 6: {                                          // the open doors nearby: the two nearest rooms with people in them, and any shop for its bell
-        const hit = []; for (const t of this.city.tiles.values()) if (t.shops?.length && Math.abs(t.at[0] + this.man.tile / 2 - x) < this.man.tile && Math.abs(t.at[1] + this.man.tile / 2 - y) < this.man.tile) for (const q of t.shops) { const d = Math.hypot(q.x - x, q.y - y, q.z - z); if (d < 45) hit.push([d, q]); }
+        const hit = []; for (const t of this.city.tiles.values()) if (t.shops?.length && Math.abs(t.at[0] + this.man.tile / 2 - x) < this.man.tile && Math.abs(t.at[1] + this.man.tile / 2 - y) < this.man.tile) for (const q of t.shops) { if (q.type > SHOP) continue; const d = Math.hypot(q.x - x, q.y - y, q.z - z); if (d < 45) hit.push([d, q]); }
         hit.sort((a, b) => a[0] - b[0]); this.doors = hit.filter(([d]) => d < 25).map((h) => h[1]); this.rooms = [...this.halls.filter((h) => { const [X, Y] = this.within(h, x, y); return Math.hypot(X - x, Y - y) < 45 && this.filled(h, w.hour) > .05; }), ...hit.filter(([, q]) => ROOMS.has(TYPES[q.type]) && this.lively(q.type, w.hour) > .05).map((h) => h[1])].slice(0, 2); break;
       }
     }

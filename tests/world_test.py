@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """A new city must lie where it really is, and what helpers note about a front must reach the right building. Run: python tests/world_test.py"""
 import copy, json, sys, tempfile, unittest
 from pathlib import Path

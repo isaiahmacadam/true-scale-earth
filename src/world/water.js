@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sea and lakes: waves, moving ripples, sky and skyline reflections, city lights at night. The waves themselves are in swell.js,
 // the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round mesh that really goes up and down;
 // further out it is flat.

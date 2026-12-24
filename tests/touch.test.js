@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Whatever a key does, a finger can do too, and the thumb stick behaves the same wherever it lands. tools/check-touch.mjs plays it for real.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
 const listeners = {}, W = 735, H = 345; Object.assign(globalThis, { matchMedia: () => ({ matches: true }), innerWidth: W, innerHeight: H, addEventListener(n, f) { listeners[n] ||= f; }, document: { body: { classList: { toggle() {} } }, documentElement: { style: { setProperty() {} } } } });

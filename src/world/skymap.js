@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sky with its clouds, painted into a square map of the upper half of the sky. It is painted a small block at a time, so
 // it costs little per picture however fine the clouds are. Every material then reads the finished map: the sky itself, haze,
 // water, windows. Two finished maps are blended while the next one is painted, so clouds drift without steps.
 import * as THREE from 'three';
 import { U, SKY } from '../core/shared.js';
-import { AIR } from './air.js';
+import { AIR, DUSK } from './air.js';
 
 // the map without its detail, for haze and for everything that mirrors the sky only roughly: one small picture, read once
 const SOFT = /* glsl */`uniform sampler2D uSkyA, uSkyB; uniform float uSkyMix, uSize, uFrom; void main(){ vec2 u = gl_FragCoord.xy / uSize; vec4 c = vec4(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 q = u + vec2(i, j) * 1.2 / uSize; c += mix(textureLod(uSkyA, q, uFrom), textureLod(uSkyB, q, uFrom), uSkyMix) * (i == 0 ? 2. : 1.) * (j == 0 ? 2. : 1.); } gl_FragColor = c / 16.; }`;
@@ -31,9 +32,9 @@ void main(){
   vec3 d = skyDirection(gl_FragCoord.xy / uSize), o = vec3(0., EARTH + .02, 0.), left_; d = normalize(vec3(d.x, max(d.y, .0012), d.z));
   vec3 air = airLight(o, d, uSun, 1e6, left_) * uPower; float open_ = 1.;
   // at night: a faint glow of the air itself, and the city's light on the haze low down
-  vec3 dark = uNight * (vec3(.0016, .0026, .0052) + vec3(.0100, .0082, .0070) * exp(-d.y * 5.)), sky = air + dark, wind = vec3(uWhen * .0105, 0., uWhen * .0042);
+  vec3 dark = uNight * (vec3(.0016, .0026, .0052) + vec3(.0088, .0082, .0079) * exp(-d.y * 5.)), sky = air + dark, wind = vec3(uWhen * .0105, 0., uWhen * .0042);
   float mu = dot(d, uSun); vec3 above = vec3(0., EARTH + 9., 0.), dir = uLamp, sun = sunThrough(vec3(0., EARTH + 2., 0.), uSun) * uPower + uMoonlight, high = sunThrough(above, uSun) * uPower + uMoonlight; mu = dot(d, dir);
-  float zenith = max(uSun.y, 0.); vec3 roof = airLight(o, vec3(0., 1., 0.), uSun, 1e6, left_) * uPower * 2.2 + sun * .035 + uNight * vec3(.0022, .003, .005), glowUp = uNight * vec3(.0215, .0168, .0130) * mix(.5, 1., uCover);
+  float zenith = max(uSun.y, 0.); vec3 roof = airLight(o, vec3(0., 1., 0.), uSun, 1e6, left_) * uPower * 2.2 + sun * .035 + uNight * vec3(.0022, .003, .005), glowUp = uNight * vec3(.0190, .0170, .0152) * mix(.5, 1., uCover);
   { // thin ice clouds, 9 km up
     float L = exitAt(o, d, EARTH + 9.); vec3 p = (o + d * L + wind * 1.6); vec2 q = vec2(p.x * .9 + p.z * .35, p.z - p.x * .3) / vec2(95., 34.); float w = textureLod(uNoise, vec3(q * .5, .6), 0.).a; q += w * .16; float s = textureLod(uNoise, vec3(q, .2), 0.).a * .55 + textureLod(uNoise, vec3(q * 3.1, .7), 0.).a * .28 + textureLod(uNoise, vec3(q * 9.3, .4), 0.).a * .17;
     float k = smoothstep(.53, .86, s + (textureLod(uNoise, vec3(p.xz / 210., .9), 0.).a - .5) * .5) * .55 * (1. - uCover * .5) * exp(-L * .0035); vec3 c = high * (hg(mu, .75) * .8 + .055) + roof * .42 + glowUp * .12; sky = mix(sky, c, k); open_ *= 1. - k * .8;
@@ -71,7 +72,7 @@ export class SkyMap {
   go(mat, target, layer = 0) { this.quad.material = mat; this.r.setRenderTarget(target, layer); this.r.render(this.scene, this.cam); }
 
   // a map is painted over many pictures, so it keeps the sun and the weather it began with
-  begin(t) { const o = this.own, n = this.now; o.uWhen.value = t; o.uSun.value.copy(U.uSun.value); for (const k of ['uCover', 'uRain', 'uNight']) o[k].value = U[k].value; o.uPower.value = n.power; o.uLamp.value.copy(n.lamp); o.uMoonlight.value.copy(n.moonlight); }
+  begin(t) { const o = this.own, n = this.now; o.uWhen.value = t; const s = o.uSun.value.copy(U.uSun.value), y = Math.sin(DUSK); if (s.y < y) { const k = Math.cos(DUSK) / Math.max(Math.hypot(s.x, s.z), 1e-6); s.set(s.x * k, y, s.z * k); } for (const k of ['uCover', 'uRain', 'uNight']) o[k].value = U[k].value; o.uPower.value = n.power; o.uLamp.value.copy(n.lamp); o.uMoonlight.value.copy(n.moonlight); }
 
   // everything at once: at the start, or when the hour or the weather jumps
   whole(t) { this.begin(t); const [a, b] = this.maps; this.quietly(() => { for (const m of [a, b]) { m.scissorTest = false; m.texture.generateMipmaps = true; this.go(this.mat, m); } }); this.at = -1; this.show(1); this.stale = false; return true; }

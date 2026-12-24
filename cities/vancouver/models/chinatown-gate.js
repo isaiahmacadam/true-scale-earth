@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Chinatown Millennium Gate (2002) across Pender Street at Taylor Street: three tiled roofs on four round columns.
 // Measured in the 2016 federal laser scan: place, direction, length, ridges (19.4 and 17.8 m above sea level), eaves and
 // column tops; outline of the roofs from OpenStreetMap. From a photo of 2025: spacing of the columns, depth of the beams, colours.

@@ -1,0 +1,15 @@
+{
+  "_help": "Buildings that stand today and are younger than the laser scan, with a height that somebody has published. height: metres from the street to the roof. Without an entry here the height comes from the storeys in the building permit or on the open map. why: how a guess was made.",
+  "list": [
+    {"id": "e3e2a85f-f204-4a1f-8dfc-4703baebb0bd", "where": "1133 Melville Street", "height": 162.3, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "4bd84599-2cc6-494d-9ecc-6e3da396157b", "where": "1090 West Pender Street", "height": 123.0, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "88851d67-a2f5-4901-a3b8-f39ed23fd2e3", "where": "753 Seymour Street", "height": 122.8, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "e74509a0-b011-4a79-a9f2-88abc8fd98b2", "where": "320 Granville Street", "height": 117.3, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "2f5c6074-a26e-4a82-b49a-c4e79ac59621", "where": "West One, between Beach Crescent and Pacific Boulevard", "height": 117.0, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "586ea364-662f-4bc1-b990-ad75dc26ad2c", "where": "601 West Hastings Street", "height": 108.8, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "3de10bd5-2012-4741-9907-4ab14f8e9690", "where": "1477 West Broadway", "height": 125.0, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "c0a3f465-02d2-453c-aca4-982967578b79", "where": "889 Pacific Street", "height": 118.7, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "5ff0d51a-3aef-4efc-b521-4f8dea1ce39f", "where": "1335 Howe Street", "height": 115.3, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
+    {"id": "e54ba9e7-93a4-4648-9b98-5bbc7d5b1131", "where": "the new hospital on Station Street", "height": 52, "why": "Guess: 11 levels above the ground, 4.7 m each as in the one hospital that the scan has measured.", "source": "City of Vancouver, issued building permits, 14 February 2022", "date": "2026-12-23"}
+  ]
+}

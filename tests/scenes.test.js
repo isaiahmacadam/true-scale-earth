@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The small scenes of the city, played without a screen: they start near you, keep to their hours and weather, and end when you leave.
 import test from 'node:test';
 import assert from 'node:assert/strict';

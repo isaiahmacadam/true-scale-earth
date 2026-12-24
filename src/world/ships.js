@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Bulk carriers in metres: forward is +x, up is +y, and the origin floats at the waterline of a fully loaded ship. Lift one and
 // its red underside comes out of the water, as on an empty ship. Our own plain designs, with no names or company marks.
 // 3D made with: Claude Opus 5.6

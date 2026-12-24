@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Built ground: ramps, steps, plazas, banks and walkways that a landmark model lays down as its own surfaces. The smooth
 // terrain knows nothing about them, so they are kept as triangles and looked up by place.
 const CELL = 4;

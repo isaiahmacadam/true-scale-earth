@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The inside of the public market on Granville Island: the long north hall, about 61 by 26 m, with stalls, posts and hanging lamps.
 // Size, roof and outer walls are the building's own (laser scan of 2016 and OpenStreetMap, see granville-island-market.js). Everything in
 // it is our own design: where the stalls stand, what they sell and what they are called. No real stall, name or picture is copied.
@@ -118,7 +119,7 @@ const across = [[[0, .06], [44.2, .06], 3.7], [[HALL.W, 0], [HALL.W, HALL.D], 7]
 export function outlines(s, b, k, g) {
   const m = new Fit(HALL, { bare: true }), { W, D, z } = HALL; for (const part of PARTS) part(m); for (const [poly, top] of m.solids) s.solid(poly, top);
   for (const [a, c, high] of across) s.walls.push(...at(...a), ...at(...c), z + high); s.floor([[-.3, -.4], [W, -.4], [W, D + .3], [-.3, D + .3]].map((p) => at(...p)), z);
-  s.halls.push({ f: { x: HALL.x, y: HALL.y, t: [Math.cos(HALL.a), Math.sin(HALL.a)] }, W, D, z, open: [9, 18] });      // no rain falls here, and voices are heard while it is open
+  s.halls.push({ f: { x: HALL.x, y: HALL.y, t: [Math.cos(HALL.a), Math.sin(HALL.a)] }, W, D, z, open: [9, 18] });      // voices are heard here while it is open
   for (const [i, list] of Object.entries(b.l.open)) { const w = b.w[i], q = ground(w, b.l, g, [k, +i]), f = frame([w[0], w[1]], [w[2], w[3]]); for (const j of list) {
     const [u0, , u1] = doorway(j * q.c, j * q.c + q.c, q.z, q.top), low = (u) => { const [x, y] = f(u, 0, 1.3); return [x, y, s.terrain.ground(x, y) + .005]; }, high = (u) => f(u, z, .02);
     s.tri(low(u0 - .2), low(u1 + .2), high(u1), MAT); s.tri(low(u0 - .2), high(u1), high(u0), MAT); s.lamp(...f((u0 + u1) / 2, 0, 1.4).slice(0, 2), z + 2.6, 2.6, { reach: 8, power: .9, glow: false }); } }

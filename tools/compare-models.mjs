@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Shows an old and a new model side by side, in the same spot of the game: by day and in the evening, near and far, still and moving,
 // with the settings of a laptop and of a phone, and with the number of triangles. The result is one web page. Never commit it.
 // The models that can be replaced, and what each must be able to do, are in tools/models.json.

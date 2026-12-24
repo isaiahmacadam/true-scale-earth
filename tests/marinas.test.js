@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Docks and moored boats: the right size, on the water, clear of the docks, and never far from where they belong while they move.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { Fleet, readBoats, points, modelOf, ride } from '../src/world/fleet.js'; import { BOATS, littleFerry } from '../src/world/boats.js'; import { Ferries } from '../src/life/ferries.js'; import { dry } from '../src/world/marina.js'; import { around } from './world.js'; import { plan } from '../cities/vancouver/models/false-creek-ferries.js';

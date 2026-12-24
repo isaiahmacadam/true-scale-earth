@@ -1,5 +1,9 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How sunlight travels through the air: the same few numbers for the graphics card, which paints the sky with them, and for
 // the program, which takes the colour of the sun and of the sky from them. Distances in kilometres.
+// How far below the horizon the sun still colours the sky, in radians. Below that only single rays are left in these sums, and those
+// are deep red, while a real late dusk stays blue: the light that reaches it has bounced through the ozone high up.
+export const DUSK = -7.5 * Math.PI / 180;
 const EARTH = 6360, TOP = 6460, RAY = [.005802, .013558, .0331], MIE = .0045, OZONE = [.00065, .001881, .000085], RAY_H = 8, MIE_H = 1.2;
 
 export const AIR = /* glsl */`

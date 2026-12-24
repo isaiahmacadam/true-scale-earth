@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Apartment towers, walk-ups and warehouses: every record finds its building, and balconies hang where the wall shows them and nowhere else.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { BAYS, Homes, bays, canopies, porches, rail, runs } from '../src/city/homes.js'; import { STYLE } from '../src/city/styles.js';

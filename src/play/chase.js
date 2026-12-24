@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The view for a vehicle that is seen from behind: a camera that trails it softly, or the pilot's own seat. The arrow keys, a
 // finger and the right stick turn it by the same rules and to the same limits as the rider's head. It follows a climb or a dive
 // only a little and a moment later, so that you see the nose move against the horizon.

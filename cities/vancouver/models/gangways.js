@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The gangways of the marinas round False Creek and Coal Harbour. Where they lie was set by rule (pipeline/gangways.py) and is a guess;
 // the quays and docks they join are from OpenStreetMap and the federal laser scan of 2016. 3D made with: Claude Opus 5.6
 import { Front } from '../../../src/world/front.js';

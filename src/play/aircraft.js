@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What the player's aircraft share: the simple shape from afar, the lights, the shadow on the water and the pilot's screen.
 import * as THREE from 'three';
 import { U } from '../core/shared.js';

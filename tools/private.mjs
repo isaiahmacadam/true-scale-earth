@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Keys, private details and links to private chats: what must never be in a public project, neither in a file nor in the text of a
 // commit or a pull request. Some tools add a link to the chat to commits and pull requests by themselves: take it out before you push.
 // usage: PR_BODY="..." node tools/private.mjs <base commit> <head commit>     looks at the new commits and the text. check.mjs looks at the files

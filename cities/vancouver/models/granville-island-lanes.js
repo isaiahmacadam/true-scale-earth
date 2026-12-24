@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The lanes of Granville Island: old rails left in the paving, rows of round timber posts tied together with coloured pipes, yellow
 // bollards, barrels of flowers, picnic tables, benches, bike racks, and the gate with the island's name under the bridge. The rails
 // are where OpenStreetMap has them. What stands along the lanes follows photos on Wikimedia Commons (2009 to 2023); its exact places

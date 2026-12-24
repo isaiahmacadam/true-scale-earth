@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A player, 2026-12-23: "In some areas, the waves might be a bit more sheltered [...] In other areas, there are more waves, so then it
 // might be choppy with aircraft or boats." The run of the seaplane is smooth in a basin and bumpy in the wind, and never shakes.
 import test from 'node:test'; import assert from 'node:assert/strict';

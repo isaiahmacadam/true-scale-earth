@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // what lies on the ground of a tile, a letter for every half metre: s street, w sidewalk or path, h house
 export function cover(t, S) {
   const N = S * 2, G = new Uint8Array(N * N), STREET = [0, 27, 28], WAY = [1, 7];

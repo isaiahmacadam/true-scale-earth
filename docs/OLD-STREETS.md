@@ -19,6 +19,7 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `crown` | a roof that curves inward: colour `c`, steps `p` (how far in, how high), dormers `dorm` (height, width, height of the window, round top), `rail`, or `glass` |
 | `low`, `up` | lower parts and roof storeys: outline and heights. A third entry of `low` lists the sides that stand free and get windows and doors |
 | `slope` | `1` where the streets around the building lie at different heights: each gets its own ground floor, and the shop windows step down with the sidewalk |
+| `on` | on a slope, the street from which the floors `n` are counted, by its full name. The script then measures the street level on that side |
 | `big` | one tall window with a round top over several floors: wall, where along it, width, foot, spring of the arch |
 | `tags` | large tags on a wall: wall, along it, height above the street, width, height |
 | `walk` | width of the sidewalk, and how much lies on it from 0 to 1, see below |

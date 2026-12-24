@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Buildings from a kilometre and more away: one box for each part of a building, with the walls, windows and roof colour of the real one
 // (core/materials.js draws both). A box takes 44 bytes, a building some thousands, and from there you can't tell them apart.
 import * as THREE from 'three';

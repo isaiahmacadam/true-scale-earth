@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every automatic check besides the tests and the build, in one go. It needs no internet and changes nothing.
 // usage: node tools/check.mjs     exits with an error when something is wrong. Limits are in tools/limits.json.
 // --as-on-main   for pull requests: a fault that main has too, and that has not become worse, is only listed (tools/known-faults.json)
@@ -104,11 +105,11 @@ for (const city of cities) {
   atMost(`${city} total size`, size(data) / MB, LIMIT.cityMB, ' MB');
   atMost(`${city} largest tile`, tiles[0] / 1e3, LIMIT.tileKB, ' KB');
   // a tile comes with its shops. The nine heaviest pairs count, everything but the tiles further away, and what main.js asks for only after the landmarks have loaded or once the ride has begun
-  atMost(`${city} download before you can ride, at most`, (size(data) - ['sky', 'network', 'gardens', 'beaches', 'porches'].reduce((n, f) => n + (existsSync(`${data}/${f}.bin`) ? size(`${data}/${f}.bin`) : 0), 0) - pairs.reduce((a, b) => a + b, 0) + pairs.slice(0, 9).reduce((a, b) => a + b, 0)) / MB, LIMIT.startMB, ' MB');
+  atMost(`${city} download before you can ride, at most`, (size(data) - ['sky.bin', 'network.bin', 'gardens.bin', 'beaches.bin', 'porches.bin', 'across.bin', 'seawall.bin', 'races.json', 'wires.json', 'parks.json'].reduce((n, f) => n + (existsSync(`${data}/${f}`) ? size(`${data}/${f}`) : 0), 0) - pairs.reduce((a, b) => a + b, 0) + pairs.slice(0, 9).reduce((a, b) => a + b, 0)) / MB, LIMIT.startMB, ' MB');
 
   // every landmark: how heavy it is
-  const heavy = await checkLandmarks(city), over = heavy.filter((l) => ['triangles', 'calls', 'KB'].some((k) => l[k] > LIMIT.landmark[k])), most = (k) => Math.max(...heavy.map((l) => l[k]));
-  report(!over.length, over.length ? `${city} landmarks that are too heavy: ${over.map((l) => `${l.name} (${l.triangles} triangles, ${l.calls} draw calls, ${l.KB.toFixed(1)} KB)`).join('; ')}` : `${city}: ${heavy.length} landmarks, the heaviest with ${most('triangles')} triangles, ${most('calls')} draw calls and ${most('KB').toFixed(1)} KB`);
+  const heavy = await checkLandmarks(city), over = heavy.filter((l) => ['triangles', 'calls', 'KB', 'colours'].some((k) => l[k] > LIMIT.landmark[k])), most = (k) => Math.max(...heavy.map((l) => l[k]));
+  report(!over.length, over.length ? `${city} landmarks that are too heavy: ${over.map((l) => `${l.name} (${l.triangles} triangles, ${l.calls} draw calls, ${l.KB.toFixed(1)} KB, ${l.colours} colours)`).join('; ')}` : `${city}: ${heavy.length} landmarks, the heaviest with ${most('triangles')} triangles, ${most('calls')} draw calls and ${most('KB').toFixed(1)} KB`);
 }
 
 // 5. the open work: complete tasks, and no two people on the same file

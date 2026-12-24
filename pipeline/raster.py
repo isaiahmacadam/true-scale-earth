@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Rasterise polygons to a mask over the city extent (row 0 = south). A cell counts when its middle, or a touch of its rim, is inside."""
 import numpy as np, shapely
 from PIL import Image, ImageDraw

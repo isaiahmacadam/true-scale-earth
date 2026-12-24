@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sen̓áḵw, the three towers beside the Burrard Bridge (first phase, 2025), and the round pavilion between two of them.
 // Outlines on the ground: OpenStreetMap. Heights and floors: 76.5 m with 26, 90.4 m with 31 and 112.8 m with 39 (Council on
 // Vertical Urbanism, skyscrapercenter.com, read 2026-12-23). They are newer than the open laser scans. Estimated from photos

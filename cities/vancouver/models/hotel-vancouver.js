@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Hotel Vancouver, 900 West Georgia Street (1939): the city's railway hotel, like a castle in pale stone. Two wings, a tall middle with
 // a very steep green copper roof, two pointed turrets, stone dormers, thin spikes and an eight-sided chimney.
 // Measured in the 2016 federal laser scan: outline (the City's building map agrees), every ledge, the parapets (67.2, 75.5, 86.2 and

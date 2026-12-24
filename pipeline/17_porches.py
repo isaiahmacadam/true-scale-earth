@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Front doors, porches, dormers and chimneys of houses -> porches.bin, which the game loads after the start.
 
 Where the door is comes from step 04 (houses.py): the wall that looks at the street of the house's address. What the porch looks

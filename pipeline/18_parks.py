@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Step 18: sports courts, fields and playgrounds. Reads the mapped outlines (Overture land use: OpenStreetMap contributors, ODbL)
 and writes parks.json: what is played there, where it lies and how it is turned. src/world/parks.js draws the lines, nets, hoops,
 goals, backstops, fences and play equipment. Outlines and sports are data. Where a diamond's home plate lies is read from its shape,
@@ -76,6 +77,10 @@ def main():
         c, s = math.cos(f["a"]), math.sin(f["a"]); stop = lambda d: LineString([(f["x"] + c * (u + d) - s * v, f["y"] + s * (u + d) + c * v) for u, v in ((-1.5, -7.5), (-5.5, -3), (-5.5, 3), (-1.5, 7.5))]).buffer(.6)
         d = next((d for d in (0, 2, 4, 6, 8, 10) if not ways.intersects(stop(d)) and not len(tree.query(stop(d), "intersects"))), None); f["n"] = int(d is None)
         if d: f.update(x=r1(f["x"] + c * d), y=r1(f["y"] + s * d), l=r1(f["l"] - d))
+    # what a landmark model has put on a playground itself: x, y, radius, and the surface if it is known
+    for x, y, r, *s in json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {}).get("play", []):
+        for f in fields:
+            if f["k"] == "play" and Polygon(list(zip(f["o"][::2], f["o"][1::2]))).contains(Point(x, y)): f["t"] = f.get("t", []) + [x, y, r]; f["s"] = s[0] if s else f["s"]
     fields.sort(key=lambda f: (f["k"], f.get("x", 0), str(f))); file = OUT / "parks.json"; file.write_text(json.dumps({"source": "Outlines and sports: OpenStreetMap contributors through Overture Maps, ODbL. Fences, goals and play equipment are guesses made by rules.", "fields": fields}, separators=(",", ":")))
     print(dict(count), file.stat().st_size, "bytes")
 

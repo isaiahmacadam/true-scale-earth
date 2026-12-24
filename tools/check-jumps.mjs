@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Throws the rider over everything around the landmarks: from many places, in every direction, at three speeds.
 // Reports each place where the bike hangs in the air, or gets stuck on an edge although nothing visible is in the way.
 // It takes minutes, so tools/world-checks.mjs shares the rows of starting places among several programs: share = [which, of how many].
 // usage: node tools/check-jumps.mjs [city] [x,y,radius]        exits with an error when any are found
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { Rider } from '../src/play/rider.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { Rider } from '../src/play/rider.js';
 
 // Is the front wheel against a wall or a railing at least 60 cm high? Then it is right that the bike stops there, also on a slope.
 function facing(world, r, c, s) {
@@ -15,7 +16,7 @@ function facing(world, r, c, s) {
 }
 
 export async function checkJumps(city = 'vancouver', only = null, step = 24, [which, of] = [0, 1]) {
-  const root = new URL('../', import.meta.url), base = new URL(`public/data/${city}/`, root), man = JSON.parse(readFileSync(new URL('city.json', base))), b = gunzipSync(readFileSync(new URL('terrain.bin', base))), terr = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), T = new Terrain(terr, man.extent), world = new Solid(man), spots = [];
+  const root = new URL('../', import.meta.url), base = new URL(`public/data/${city}/`, root), man = JSON.parse(readFileSync(new URL('city.json', base))), b = gunzipSync(readFileSync(new URL('terrain.bin', base))), terr = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), T = landOf(terr, man, base), world = new Solid(man), spots = [];
   T.step = (x, y) => world.step(x, y); world.near = (x, y, r) => [...world.tiles.values()].filter((t) => x > t.x - r && x < t.x + man.tile + r && y > t.y - r && y < t.y + man.tile + r);
   for (const name of man.models) { const { build, at } = await import(new URL(`cities/${city}/models/${name}.js`, root)), s = new Site(T); build(s); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); world.addWalls(new Float32Array(s.walls), 'model', 0); world.addWalls(new Float32Array(s.rails), 'model', 2); world.addRoofs(new Float32Array(s.roofs), 'model'); if (at) spots.push({ name, ...at }); }
   const list = only ? [only] : spots; let got = null; globalThis.postMessage = (o) => { got = o; }; const real = globalThis.fetch; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });

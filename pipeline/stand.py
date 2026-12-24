@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Nothing of a building hangs in the air: a part that touches nothing below it gets a column down to the part beneath."""
 import shapely
 from shapely.geometry import Polygon

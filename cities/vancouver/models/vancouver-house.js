@@ -1,15 +1,19 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver House (2020), 1480 Howe Street: a tower that stands on a triangle beside the ramps of the Granville Bridge and grows into
 // a full rectangle higher up, with three wedge-shaped low buildings between the ramps.
 // Outlines and 49 floors: OpenStreetMap. 497 ft (151.5 m), brushed stainless steel, darker steel in the hollow side: archpaper.com, 2021.
 // Homes stay 30 m away from the bridge, box after box stands out from the long side of the triangle, low buildings of six floors with
 // green roofs tilted towards the traffic, copper-coloured undersides: architecturalrecord.com. All read 2026-12-23. The tower is newer
 // than the open laser scan. From photos of 2020 and 2024: boxes 8.2 m wide, shifted by half from floor to floor, an open top floor, and
-// that the fourth corner is only full about 130 m up. Estimated: the curve in between, heights and fronts of the low buildings.
+// that the fourth corner is only full about 130 m up. Estimated: the curve in between, heights and fronts of the low buildings,
+// the shops, doors and porches at the sidewalk.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, inset, pick, walls } from '../../../src/world/front.js';
+import { porch, row } from '../../../src/world/groundfloor.js';
+import { canopy, openLobby } from '../../../src/world/lobby.js';
 
-const steel = { c: '#b9b8b4', r: .42, m: .35 }, reveal = { c: '#a3a29e', r: .5, m: .3 }, hollow = { c: '#6f7276', r: .38, m: .5 }, hollowSide = { c: '#85888b', r: .42, m: .45 }, copper = { c: '#a8745a', r: .5, m: .3, glow: .05 }, rail = { c: '#8d979b', r: .3, m: .5 }, line = { c: '#4d5256', r: .45, m: .5 }, roofing = { c: '#8b8a86', r: .95 }, lawn = { c: '#5f7444', r: 1 }, slabEdge = { c: '#c4c3bf', r: .5, m: .25 };
+const ink = { c: '#4b4f52', r: .5, m: .3, glow: .02 }, steel = { c: '#b9b8b4', r: .42, m: .35 }, reveal = { c: '#a3a29e', r: .5, m: .3 }, hollow = { c: '#6f7276', r: .38, m: .5 }, hollowSide = { c: '#85888b', r: .42, m: .45 }, copper = { c: '#a8745a', r: .5, m: .3, glow: .05 }, rail = { c: '#8d979b', r: .3, m: .5 }, line = { c: '#4d5256', r: .45, m: .5 }, roofing = { c: '#8b8a86', r: .95 }, lawn = { c: '#5f7444', r: 1 }, slabEdge = { c: '#c4c3bf', r: .5, m: .25 };
 const panes = [{ c: '#5c666b', r: .08, m: .5, glow: .95 }, { c: '#55636c', r: .06, m: .62 }, { c: '#5b6a73', r: .07, m: .6 }, { c: '#4f5d67', r: .06, m: .64 }, { c: '#62707a', r: .08, m: .56 }], blue = [{ c: '#4c6170', r: .06, m: .6, glow: .9 }, { c: '#4a6273', r: .05, m: .68 }, { c: '#54707f', r: .05, m: .66 }, { c: '#425968', r: .05, m: .7 }], shop = [{ c: '#4d4a42', r: .08, m: .35, glow: 1.2 }, { c: '#30383d', r: .07, m: .5 }, { c: '#384146', r: .07, m: .5 }];
 
 // The tower's own grid: a from the western corner along the south-west front, b along Howe Street, in half boxes
@@ -45,8 +49,15 @@ function tower(s, F) {
   }
   const all = [at2(0, 0), at2(NA, 0), at2(NA, NB), at2(0, NB)]; F.flat(inset(all, .85).map((p) => [...p, TOP - H + .3]), roofing); F.prism(inset(all, 9), TOP - H, TOP - .4, hollow, roofing);
   // the tall lobby on the triangle
-  const foot = inset([at2(0, 0), at2(NA, 0), at2(0, NB)], 1.3); for (const f of walls(foot)) F.glazing(f, 0, f.l, 14, FOOT, { bay: 2.6, floor: 5, list: shop, lit: .6, id: 5, line, foot: 5 }); s.solid(foot, FOOT); s.solid(all, TOP);
+  const foot = inset([at2(0, 0), at2(NA, 0), at2(0, NB)], 1.3); const FL = 13.4, sides = walls(foot), where = sides.map((f) => [.25, .35, .45, .55, .65, .75].map((k) => k * f.l).sort((p, q) => Math.abs(s.height(f(p, 0, 1).slice(0, 2)) - FL) - Math.abs(s.height(f(q, 0, 1).slice(0, 2)) - FL))[0]);
+  openLobby(F, s, foot, FL, FOOT, { core: inset(foot, 5.2), doors: sides.map((f, i) => i ? [where[i] - 2.4, where[i] + .1] : []), bay: 2.5, bar: line, rail: 2.8, seats: [1, 2].map((i) => [...sides[i](where[i] + 6, 0, -2.4).slice(0, 2), sides[i].a]) }); for (const i of [1, 2]) canopy(F, s, sides[i], where[i] - 3.4, where[i] + 3.4, FL + 3, 2.4, copper, { thick: .3, hung: false }); s.solid(foot, FOOT); s.solid(all, TOP);
 }
+
+// How far from corner i the rooms of a front have to stop, so that they neither meet nor come out of the next wall
+const corner = (p, i) => { const n = p.length, a = p[(i + n - 1) % n], b = p[i % n], c = p[(i + 1) % n], at = (v) => Math.atan2(v[1] - b[1], v[0] - b[0]), t = Math.abs(at(a) - at(c)), open = Math.min(t, 2 * Math.PI - t); return Math.min(4.2, Math.max(.6, 2.9 / Math.tan(open / 2))); };
+
+// Corner i of the ground floor: its fronts stand half a metre behind the homes above, the wall `closed` doesn't
+const behind = (p, i, closed) => { const n = p.length, e = [(i + n - 1) % n, i % n].map((k) => { const f = frame(p[k], p[(k + 1) % n]), d = k === closed || (closed === 4 && k === 0) ? 0 : -.5; return [f(0, 0, d), f(1, 0, d)]; }), [[a, b], [c, d]] = e, u = [b[0] - a[0], b[1] - a[1]], v = [d[0] - c[0], d[1] - c[1]], t = ((c[0] - a[0]) * v[1] - (c[1] - a[1]) * v[0]) / (u[0] * v[1] - u[1] * v[0]); return [a[0] + u[0] * t, a[1] + u[1] * t]; };
 
 // The wedge with rental homes between tower and ramp: nine floors at Beach Avenue, lower towards Pacific Street
 function homes(s, F) {
@@ -54,7 +65,8 @@ function homes(s, F) {
   for (const [poly, z0, n, back] of [[p, 15.2, 8, 3], [q, 24.35, 3, 4]]) {
     const z1 = z0 + n * E, high = 2.2; poly.forEach((a, i) => {
       const f = frame(a, poly[(i + 1) % poly.length]); if (poly === q && i === 0) return; if (poly === q && i === back) { F.rect(f, 0, 10, f.l, z1, 0, hollow); return; } if (poly === p && i === back) { F.rect(f, 0, 32, f.l, z1, 0, steel).rect(f, 0, 10, f.l, 32, 0, hollow); return; }
-      const m = Math.max(1, Math.round(f.l / 3.1)), w = f.l / m, floors = Math.round((z0 - 10) / 4.4); F.glazing(f, 0, f.l, 10, z0, { bay: 3.1, floor: (z0 - 10) / floors, list: shop, lit: .5, id: i, line, d: -.5, out: -.3 }); F.quad(f(0, z0, -.5), f(f.l, z0, -.5), f(f.l, z0, 0), f(0, z0, 0), slabEdge);
+      const m = Math.max(1, Math.round(f.l / 3.1)), w = f.l / m, floors = Math.round((z0 - 10) / 4.4); const names = poly === p ? [['CLAY', '', 'BREAD'], ['BOATS', 'GATE', 'SURF'], ['', 'PLANTS', 'TILES', 'CANDLES']][i] : [0, ['LAMPS', '', 'RUGS', 'GATE', 'WINE', '', 'PRINTS', 'CHAIRS', 'GATE'], [''], ['PIZZA', 'YARN', '', 'TOYS', 'JAM']][i], w5 = frame(behind(poly, i, back), behind(poly, i + 1, back)), top = (u) => Math.min(z0, s.height(f(u, 0, 1).slice(0, 2)) + 4.6);
+      if (poly === p) row(F, s, w5, z0, names, { wall: steel, bar: line, id: 20 + i * 9, sign: ink, deep: 2.6, high: 3.2, ends: [corner(poly, i), corner(poly, i + 1)] }); else { const n = names.length, e = w5.l / n; for (let k = 0; k < n; k++) { const g = Object.assign((x, y, d) => w5(k * e + x, y, d), { l: e, a: f.a }), t1 = Math.max(top(k * e), top(k * e + e)); row(F, s, g, t1, [names[k]], { wall: steel, bar: line, id: 60 + i * 20 + k, sign: ink, ends: [k ? .45 : corner(poly, i), k < n - 1 ? .45 : corner(poly, i + 1)], deep: 2.6 }); if (z0 - t1 > .4) F.glazing(g, 0, e, t1, z0, { bay: 3.1, floor: (z0 - t1) / Math.max(1, Math.round((z0 - t1) / 3.9)), list: shop, lit: .4, id: i + k, line, d: 0, out: .2 }); } } F.quad(f(0, z0, -.5), f(f.l, z0, -.5), f(f.l, z0, 0), f(0, z0, 0), slabEdge);
       for (let k = 0; k < n; k++) for (let u = 0; u < m;) { const e = Math.min(m, u + ((u + k) % 2 ? 1 : 2)); box(F, f, u * w, z0 + k * E, e * w, z0 + k * E + E, .5, steel, reveal, [i, u, k, z0], false); u = e; }
     });
     F.flat(poly.map((v) => [...v, z1]), slabEdge); const g = inset(poly, 1), out = [.949, -.315], far = g.map(([x, y]) => x * out[0] + y * out[1]), a = Math.min(...far), b = Math.max(...far), r = g.map((v, i) => [...v, z1 + .12 + high * (b - far[i]) / (b - a)]);      // the lawn tilts down towards the ramp
@@ -72,5 +84,6 @@ function prism(s, F, poly, tops) {
         F.quad(f(x, t0, -.3), f(y, t0, out - .3), f(y, Math.max(t0, top(zb)), out - .3), f(x, Math.max(t0, top(za)), -.3), pick(k < 0 ? shop : blue, .3, i, u, k)).quad(f(y, t0, out - .3), f(e, t0, -.3), f(e, Math.max(t0, top(zc)), -.3), f(y, Math.max(t0, top(zb)), out - .3), pick(k < 0 ? shop : blue, .3, i, u, k)); if (k >= 0) F.quad(f(x, z0, -.22), f(y, z0, out - .22), f(y, z0 + .3, out - .22), f(x, z0 + .3, -.22), steel).quad(f(y, z0, out - .22), f(e, z0, -.22), f(e, z0 + .3, -.22), f(y, z0 + .3, out - .22), steel); } }
     F.quad(f(0, z(0) - .1, .55), f(f.l, z(f.l) - .1, .55), f(f.l, z(f.l) + .55, .55), f(0, z(0) + .55, .55), steel).quad(f(0, z(0) + .55, .55), f(f.l, z(f.l) + .55, .55), f(f.l, z(f.l) + .55, 0), f(0, z(0) + .55, 0), steel).quad(f(0, z(0) - .1, -.4), f(f.l, z(f.l) - .1, -.4), f(f.l, z(f.l) - .1, .55), f(0, z(0) - .1, .55), hollowSide);
   });
+  poly.forEach((a, i) => { const f = frame(a, poly[(i + 1) % poly.length]); if (f.l > 15) porch(F, s, f, f.l * .45, { d: .5, wide: 5.6, roof: hollow }); });
   F.flat(poly.map((p, i) => [...p, tops[i] + .4]), lawn); s.solid(poly, low);
 }

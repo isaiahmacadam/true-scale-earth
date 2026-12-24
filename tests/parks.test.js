@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Courts, fields and playgrounds: each can be built, stands free of streets and houses, and can be entered.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { KINDS, place } from '../src/world/parks.js'; import { cover } from './cover.js';
@@ -17,4 +18,8 @@ test('no court, field or playground lies in a street or a house', () => {
 test('a fence around courts always has a gate', () => {
   const o = { k: 'courts', c: [['t', 0, 0, 0, 23.77, 10.97]], f: [-15.5, -7.4, 15.5, -7.4, 15.5, 7.4, -15.5, 7.4] }, s = place(o, () => 5).solid; let long = 0; for (let i = 0; i < s.length; i += 5) if (s[i + 4] > 7.5) long += Math.hypot(s[i + 2] - s[i], s[i + 3] - s[i + 1]);
   assert.ok(Math.abs(long - (2 * (31 + 14.8) - 2 * 1.6)) < .01, `${long} m of fence`);
+});
+
+test('where a landmark model has its own swings, a playground gets no others', () => {
+  const o = { k: 'play', s: 'sand', o: [-5, -4, 5, -4, 5, 4, -5, 4] }, bare = place({ ...o, t: [0, 0, 7] }, () => 5), full = place(o, () => 5); assert.ok(full.solid.length > 0 && full.kit.index.count > bare.kit.index.count * 1.5); assert.equal(bare.solid.length, 0);
 });

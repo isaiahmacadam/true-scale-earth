@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // First Baptist Church at Burrard and Nelson (1911, Burke, Horwood and White): a grey granite church in the Gothic Revival style with
 // a square tower at the corner, and the hall of 1931 with its gable to Burrard Street.
 // Measured in the 2016 federal laser scan: outline (OpenStreetMap agrees), every ridge and eave, the tower's roof (63.5 m above sea
 // level) and battlements (65.2 m). From the Canadian Register of Historic Places (10919): granite, grouped pointed lancet windows, the
 // tower at the corner, a white cross in the stained glass of the middle window to Nelson Street. Seen on a photo of 2025: the
-// battlements. Estimated: number and size of the windows, buttresses, doors, the colours of the glass, which is our own pattern.
+// battlements. Estimated: number and size of the windows, the doors to the yard, buttresses, doors, the colours of the glass, which is our own pattern.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd } from '../../../src/world/front.js';
@@ -59,7 +60,11 @@ function church(s, F) {
   // behind: the gable with its two chimneys, a lower roof, and the flat part
   const n = wall([E, BACK], [W, BACK]), M = E - MID; F.tri(n(0, EAVE, 0), n(E - W, EAVE, 0), n(M, RIDGE + .3, 0), stone).rect(n, 0, 45, E - W, EAVE, 0, stone); gableCap(F, n, 0, E - W, M, EAVE, RIDGE + .3); for (const u of [4.2, 18]) { F.prism(rect(u - .8, BACK - 1.4, u + .8, BACK + .2), 46, 59.2, stone, dressed); }
   const R = 31.4, lo = [5.5, 19.3]; F.quad(pt(lo[0], BACK, 48.4), pt(lo[0], R, 48.4), pt(MID, R, 54.2), pt(MID, BACK, 54.2), slate).quad(pt(lo[1], R, 48.4), pt(lo[1], BACK, 48.4), pt(MID, BACK, 54.2), pt(MID, R, 54.2), slate); const r = wall([lo[1], R], [lo[0], R]); F.rect(r, 0, 46.8, r.l, 48.4, 0, stone).tri(r(0, 48.4), r(r.l, 48.4), r(r.l / 2, 54.2), stone); for (const [a, b] of [[[lo[1], BACK], [lo[1], R]], [[lo[0], R], [lo[0], BACK]]]) F.rect(wall(a, b), 0, 46.8, R - BACK, 48.4, 0, stone);
-  F.flat(rect(W, BACK, E, 38.9).map((p) => [...p, 46.8]), tar); const back = wall([39, 38.6], [W, 38.9]), bays = 9, w = back.l / bays; for (let i = 0; i < bays; i++) group(F, back, i * w, i * w + w, 33, 46.9, 41.9, 44.4, 60 + i, plainGlass, 2);
+  F.flat(rect(W, BACK, E, 38.9).map((p) => [...p, 46.8]), tar); const back = wall([39, 38.6], [W, 38.9]), bays = 9, w = back.l / bays; for (let i = 0; i < bays; i++) {      // on the yard: classrooms above, small windows and two doors at the ground
+    const u = i * w, v = u + w, c = u + w / 2, g = Math.max(...[u, c, v].map((q) => s.terrain.ground(...back(q, 0, .5).slice(0, 2)))) + .08, belt = 41.3; group(F, back, u, v, belt, 46.9, 41.9, 44.4, 60 + i, plainGlass, 2); F.rect(back, u, 33, v, g, 0, stone);
+    if (i === 2 || i === 6) { pointed(F, back, [u, g, v, belt], [c, .95, g, Math.min(g + 1.9, belt - 1.95)], { pane: wood, deep: .4 }); F.rect(back, c - .02, g, c + .02, g + 2.6, -.38, dark); s.lamp(...back(c + 1.6, 0, .4).slice(0, 2), g, 2.6, { reach: 6, power: .4, glow: false }); }
+    else { const y = Math.min(g + 2.7, belt - .35), b = [c - .95, Math.max(g + .5, y - 1.5), c + .95, y]; F.hole(back, u, g, v, belt, b, .28, { wall: stone, side: dressed, pane: pick(plainGlass, .45, i, 7) }); F.bars(back, b, 3, 2, -.28, .06, dressed).block(back, b[0] - .15, b[1] - .16, b[2] + .15, b[1], 0, .1, dressed); }
+  } F.block(back, 0, 41.24, back.l, 41.42, 0, .09, dressed);
   s.solid(rect(0, 0, E, 38.9), 58);
 }
 

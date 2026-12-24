@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Where an animal can be: open water without docks, boats or land, how deep it is, and shallows to stand in. Shared by everything
 // that lives along the shore. Nothing drawn here. Places are city metres, x east, y north.
 const { cos, sin, hypot, min, max, PI } = Math;

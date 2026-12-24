@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The asks that nobody has to write: every gap in the files of a city becomes a small piece of work, with everything needed to do it.
 // Fill the gap and the ask is gone, and the next step up for that place takes its turn. tools/tasks.mjs lists them together with packs/.
 //   tiny   one question for a chat with web search. The answer goes into a form, no code and no copy of the project

@@ -1,15 +1,18 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The street level of the hotel at Canada Place: lobbies behind clear glass, doors, the light under the glass roofs, and what stands in front.
 // Source: the photo of April 2011 named in canada-place-hotel.js. Seen there: glass from the ground to about 4 m, white posts, glass roofs, a sign over the doors. Guessed: how the lobbies are
-// furnished, the planting, and where the flags, bollards and trolleys stand.
+// furnished, the planting, and where the bollards and trolleys stand.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, rnd } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
+import { raise } from '../../../src/world/flags.js';
+import { shrubBody } from '../../../src/world/vines.js';
 import { W } from './canada-place-hotel.js';
 
 const white = { c: '#e6e8e7', r: .42 }, steel = { c: '#b9bfc2', r: .28, m: .5 }, bar = { c: '#cfd5d7', r: .35, m: .3 }, clear = { c: '#a9c4c8' }, grip = { c: '#d9dcdd', r: .2, m: .5 }, black = { c: '#1d2225', r: .45 }, ink = { c: '#23475c', r: .4 };
 const floor = { c: '#b9a994', r: .28, finish: FINISH.slabs }, warm = { c: '#c39a6b', r: .55, finish: FINISH.slats, glow: .2 }, cream = { c: '#dcc099', r: .8, glow: .16 }, ceiling = { c: '#ead9b8', r: .9, glow: .3 }, bulb = { c: '#fff1d6', r: .3, glow: 1 }, stone = { c: '#77706a', r: .4 }, cloth = ['#7c3f34', '#38586a', '#a08a62', '#5b6b52'].map((c) => ({ c, r: .95 })), art = ['#2d6f86', '#c9793f', '#7a9a6b'].map((c) => ({ c, r: .6, glow: .4 }));
-const box = { c: '#a39c90', r: .9, finish: FINISH.concrete }, soil = { c: '#3a2f27', r: 1 }, hedge = { c: '#40602f', r: 1, finish: FINISH.meadow }, leaves = ['#35542f', '#436639', '#54773f'].map((c) => ({ c, r: 1 })), petals = ['#b8324a', '#e2b33c', '#e9e4ea', '#8a4a86'].map((c) => ({ c, r: .9 })), red = { c: '#c81f2d', r: .8 }, sheet = { c: '#f1f1ee', r: .8 }, flags = ['#24528f', '#2f7a4a', '#c89a2c'].map((c) => ({ c, r: .8 })), brass = { c: '#b48a45', r: .25, m: .5 };
+const box = { c: '#a39c90', r: .9, finish: FINISH.concrete }, soil = { c: '#3a2f27', r: 1 }, hedge = { c: '#40602f', r: 1, finish: FINISH.meadow }, leaves = ['#35542f', '#436639', '#54773f'].map((c) => ({ c, r: 1 })), petals = ['#b8324a', '#e2b33c', '#e9e4ea', '#8a4a86'].map((c) => ({ c, r: .9 })), brass = { c: '#b48a45', r: .25, m: .5 };
 
 // the front line of the lobbies, from the plaza corner to the basin
 export const FRONT = [[-27, 65.4], [-27, 37], [-25, 25], [-13.6, 9], [-6.2, 7.5], [-.4, .5]];
@@ -25,8 +28,8 @@ export function entrance(s) {
     for (let k = 0; k <= n; k++) { const u = k / n * w.l; if (!at(u)) f.bar(w, u - .045, FOOT, u + .045, HEAD, -.06, .07, bar); } f.bar(w, 0, FOOT + 2.55, w.l, FOOT + 2.65, -.06, .08, bar);
     for (const d of doors[i]) { for (const u of [d, d + 1.13, d + 2.26]) f.bar(w, u - .06, FOOT, u + .06, FOOT + 2.6, -.08, .1, steel); f.block(w, d - .06, FOOT + 2.5, d + 2.32, FOOT + 2.72, -.08, .12, steel).rect(w, d, FOOT, d + 2.26, FOOT + .22, .06, steel); for (const u of [d + 1, d + 1.26]) s.rod(w(u, FOOT + .8, .16), w(u, FOOT + 1.6, .16), .022, grip, 6); f.flat([w(d - .3, 0, .4), w(d + 2.6, 0, .4), w(d + 2.6, 0, 2), w(d - .3, 0, 2)].map(([x, y]) => [x, y, (s.land.at(x, y) ?? 15.9) + .025]), black); }
   });
-  lobby(f, s, sides); front(f, s, sides); f.done();
-  near(s, W(-30, 30), 150, (d) => { const g = new Front(d); planting(d); bollards(d); poles(d, g); trolleys(d); g.done(); });
+  lobby(f, s, sides); front(f, s, sides); poles(s); f.done();
+  near(s, W(-30, 30), 150, (d) => { const g = new Front(d); planting(d, s); bollards(d); trolleys(d); g.done(); });
 }
 
 // what is behind the glass: a floor, a lit back wall with pictures, lamps, a long desk, sofas and pillars
@@ -50,12 +53,12 @@ function front(f, s, sides) {
 }
 
 // long planters with a clipped hedge and flowers in front of it
-function planting(d) {
+function planting(d, s) {
   const bush = [], dots = [];
   const bed = (x, y, l, w, a, k) => { const z = d.terrain.ground(x, y), c = Math.cos(a), n = Math.sin(a); d.box(x, y, z - .15, l, w, .7, box, a); d.box(x, y, z + .5, l - .24, w - .24, .06, soil, a); d.box(x - .16 * n, y + .16 * c, z + .5, l - .3, .62, .72, hedge, a); d.solid([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + i * l / 2 * c - j * w / 2 * n, y + i * l / 2 * n + j * w / 2 * c]), z + .9);
-    for (let u = -l / 2 + .4; u < l / 2 - .2; u += .3) { const h = rnd(k, u * 9), o = .16 + (rnd(u * 3, k) - .5) * .5; bush.push([x + u * c - o * n, y + u * n + o * c, z + 1.08 + h * .1, .16 + h * .1, leaves[Math.floor(h * 2.99)]]); for (const e of [-.42, -.6]) if (rnd(k, u * 7, e * 5) < .8) dots.push([x + u * c - e * n * -1, y + u * n + e * c, z + .66 + h * .08, .1 + h * .04, petals[(k + Math.floor(rnd(u * 5, k) * 1.6)) % 4]]); } };
+    for (let u = -l / 2 + .4; u < l / 2 - .2; u += .3) { const h = rnd(k, u * 9), o = .16 + (rnd(u * 3, k) - .5) * .2; if (Math.round((u + l / 2 - .4) / .3) % 2 === 0) bush.push([x + u * c - o * n, y + u * n + o * c, z + .86 + h * .06, .36 + h * .08, leaves[Math.floor(h * 2.99)]]); for (const e of [-.42, -.6]) if (rnd(k, u * 7, e * 5) < .8) dots.push([x + u * c - e * n * -1, y + u * n + e * c, z + .62 + h * .06, .055 + h * .025, petals[(k + Math.floor(rnd(u * 5, k) * 1.6)) % 4]]); } };
   [[-37.5, 47], [-37.5, 57], [-16.5, 1], [-9, -7]].forEach(([u, v], k) => bed(...W(u, v), k < 2 ? 5 : 3.6, 1.7, k < 2 ? 2.06 : 2.7, k));
-  for (const [x, y, z, r, st] of bush) { d.kit.ball(r, st, x, z, -y, 7); } for (const [x, y, z, r, st] of dots) d.kit.ball(r, st, x, z, -y, 5);
+  for (const [x, y, z, r, st] of bush) { d.kit.add(shrubBody(.6).scale(r * .8, r * .8, r * .8), st, x, z, -y, 0, x * 7, 0); s.shrub(x, y, z - .02, r * 1.05, r * 1.35); } for (const [x, y, z, r, st] of dots) d.kit.ball(r, st, x, z, -y, 5);
 }
 
 const along = (a, b, step, make) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(l / step); for (let i = 0; i <= n; i++) make(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, i); };
@@ -64,14 +67,11 @@ function bollards(d) {
   along([521.5, 351.4], [553.6, 336.5], 2.4, one); along([557, 335], [577, 325.6], 2.4, one);
 }
 
-// a row of flags at the corner by the plaza: the flag of Canada and plain coloured ones
-function poles(d, g) {
-  along([500, 361], [515.5, 354], 4.1, (x, y, i) => {
-    const z = d.terrain.ground(x, y); d.rod([x, y, z - .1], [x, y, z + 9.6], .06, white, 8); d.kit.ball(.1, brass, x, z + 9.68, -y, 8); d.rod([x, y, z - .1], [x, y, z + .18], .22, steel, 12); d.solid([[x - .1, y], [x + .1, y]], z + 9, false);
-    const N = 9, L = 2.5, H = 1.25, a = .5 + i * .05, at = (t, h) => { const w = Math.sin(t * 7 + i) * .13 * t; return [x + Math.cos(a) * t * L - Math.sin(a) * w, y + Math.sin(a) * t * L + Math.cos(a) * w, z + 8.1 + h * H - t * t * .35]; };
-    for (let k = 0; k < N; k++) { const p = k / N, q = (k + 1) / N, plain = i % 2 ? flags[(i >> 1) % 3] : p < .24 || q > .76 ? red : sheet; g.quad(at(p, 0), at(q, 0), at(q, 1), at(p, 1), plain).quad(at(q, 0), at(p, 0), at(p, 1), at(q, 1), plain); }
-    if (i % 2 === 0) for (const e of [.012, -.012]) { const c = (u, h) => { const v = at(.5 + u, .5 + h); return [v[0] - Math.sin(a) * e, v[1] + Math.cos(a) * e, v[2]]; }, r = [[0, .38], [.05, .16], [.14, .2], [.1, 0], [.05, -.16], [0, -.38]], poly = [...r, ...r.slice(1, -1).reverse().map(([u, h]) => [-u, h])]; for (let k = 1; k < poly.length - 1; k++) e > 0 ? g.tri(c(...poly[0]), c(...poly[k]), c(...poly[k + 1]), red) : g.tri(c(...poly[0]), c(...poly[k + 1]), c(...poly[k]), red); }
-  });
+// Two groups of three flagpoles, the middle one higher: at the corner above the water, and by the street. Places and heights from the
+// federal scan of 2016. Estimated: Canada in the middle, the province on its left and the city on its right as seen by those who arrive.
+// (Photos up to 2008 show a pool here with the flags of all provinces and territories. By 2016 the ground is level.)
+function poles(s) {
+  for (const [x, y, h, design] of [[501.8, 386.6, 11.4, 'vancouver'], [503.9, 387.4, 14.3, 'canada'], [505.7, 388.1, 11.4, 'bc'], [499.1, 342.3, 16, 'bc'], [502.2, 341, 19.3, 'canada'], [505, 339.8, 16, 'vancouver']]) raise(s, design, [x, y, s.land.at(x, y) ?? s.terrain.level(x, y) + .15], h, { long: h > 19 ? 3.6 : h > 14 ? 3 : 2.4 });
 }
 
 // a few luggage trolleys by the hotel doors, and benches

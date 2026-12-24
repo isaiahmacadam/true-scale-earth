@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The inside of a large hall that people can walk or ride through, under the real roof of a building from sheds.js. A hall has its own light:
 // rows of hanging lamps that burn by day too, windows that let the day in, and soft shadows on the floor round whatever stands on it.
 // `H` places it: { x, y (one corner), a (direction of its long side), W long, D wide, z (floor) }, and inside it u runs along, v across.

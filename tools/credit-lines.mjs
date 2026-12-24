@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every source file begins with one line that says who made the project and which licence counts. This adds the line where it is missing.
 // usage: node tools/credit-lines.mjs           adds it
 //        node tools/credit-lines.mjs --check   only names the files without it

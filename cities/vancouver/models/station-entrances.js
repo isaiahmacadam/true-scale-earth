@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The ways down to the SkyTrain and Canada Line stations below the streets of downtown and False Creek: Burrard, Vancouver City
 // Centre, Waterfront at Granville Street, Yaletown-Roundhouse and Olympic Village. 3D made with: Claude Opus 5.6
 // Measured in the federal laser scan (2016): the height and slope of every roof, the sunken floor at Burrard (17.0 m above sea

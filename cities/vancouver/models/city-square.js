@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // City Square: the Model School of 1905 and the Normal School of 1908, joined in 1989 by a glass-roofed mall (architect Paul
 // Merrick), with two stepped office blocks along 12th Avenue and wide stone steps towards Cambie Street.
 // Measured in the federal laser scan (Lower Mainland 2016, tiles marked 2018) to about 20 cm: outlines, every eave, ridge, terrace
@@ -27,7 +28,7 @@ export const at = { x: 336, y: -2636, radius: 98 };
 export const overGround = true;
 
 export function build(s) {
-  const F = new Front(s).glass(glass), fine = []; modelSchool(s, F, fine); normalSchool(s, F, fine); for (const e of [-1, 1]) { offices(s, F, fine, e); lowWing(s, F, fine, e); } roofs(s, F); ends(s, F, fine); hall(s, F, fine); F.done(); forecourt(s); walk(s);
+  const F = new Front(s).glass(glass), fine = []; modelSchool(s, F, fine); normalSchool(s, F, fine); for (const e of [-1, 1]) { offices(s, F, fine, e); lowWing(s, F, fine, e); } roofs(s, F); ends(s, F, fine); hall(s, F, fine); forecourt(s); terrace(s, F); F.done(); walk(s);
   near(s, C, 330, (d) => { const E = new Front(d); for (const f of fine) f(E, d); E.done(); });
 }
 
@@ -158,7 +159,7 @@ function roofs(s, F) {
 function screen(s, F, f, u0, u1, z0, z1, gap) {
   const n = Math.max(1, Math.round((u1 - u0) / 1.5)), m = Math.max(1, Math.round((z1 - z0) / 1.5)), w = (u1 - u0) / n, h = (z1 - z0) / m, solid = (a, b) => s.walls.push(...f(a, 0).slice(0, 2), ...f(b, 0).slice(0, 2), z1);
   if (gap) { const [a, b, t] = gap; F.rect(f, u0, z0, a, z1, 0, glass).rect(f, b, z0, u1, z1, 0, glass).rect(f, a, t, b, z1, 0, glass).block(f, a - .1, t, b + .1, t + .2, -.1, .1, steel); for (const u of [a, b]) F.block(f, u - .06, z0, u + .06, t, -.08, .08, steel); solid(u0, a); solid(b, u1); } else { F.rect(f, u0, z0, u1, z1, 0, glass); solid(u0, u1); }
-  for (let i = 0; i <= n; i++) { const u = u0 + i * w, cut = gap && u > gap[0] && u < gap[1]; s.rod(f(u, cut ? gap[2] : z0), f(u, z1), i % 3 ? .04 : .08, steel, 4); } for (let k = 0; k <= m; k++) { const z = z0 + k * h; if (gap && z < gap[2] - .05) { s.rod(f(u0, z), f(gap[0], z), .04, steel, 4).rod(f(gap[1], z), f(u1, z), .04, steel, 4); } else s.rod(f(u0, z), f(u1, z), .05, steel, 4); }
+  for (const u of [u0, u1 - .08]) F.bar(f, u, z0, u + .08, z1, -.04, .04, steel); for (let i = 1; i < n; i++) { const u = u0 + i * w, cut = gap && u > gap[0] && u < gap[1]; s.rod(f(u, cut ? gap[2] : z0), f(u, z1), i % 3 ? .04 : .08, steel, 4); } for (let k = 0; k <= m; k++) { const z = z0 + k * h; if (gap && z < gap[2] - .05) { s.rod(f(u0, z), f(gap[0], z), .04, steel, 4).rod(f(gap[1], z), f(u1, z), .04, steel, 4); } else s.rod(f(u0, z), f(u1, z), .05, steel, 4); }
 }
 function ends(s, F, fine) {
   const E = wall([61.45, -4.9], [61.45, 5.3]); screen(s, F, E, 0, E.l, LOW, DECK, [2.9, 5.9, 41.6]); screen(s, F, wall([13.5, 24.4], [-12.4, 24.4]), 0, 25.9, LOW, DECK, [11.2, 14.8, 41.8]); screen(s, F, wall([-8.5, -34.7], [8.5, -34.7]), 0, 17, UP, DECK, [6.7, 10.3, 45.8]); screen(s, F, wall([-58.5, 3], [-58.5, -4.3]), 0, 7.3, LOW, DECK, [2.2, 5, 41.6]);
@@ -189,8 +190,24 @@ function forecourt(s) {
   const a = line(6.7, 38.68, 38.3), b = line(5.8, 39.1, 38.95), d = line(3.9, 39.12, 39), e = line(3, 39.6, 39.6), n = a.length, fly = (p, q, k) => { for (let i = 0; i < n - 1; i++) { s.steps(p[i], p[i + 1], q[i], q[i + 1], stair, { rise: (q[i][2] - p[i][2] + q[i + 1][2] - p[i + 1][2]) / 2 / k }); risers(s, p[i], p[i + 1], q[i], q[i + 1], k); } };
   for (let i = 0; i < n - 1; i++) s.ground([b[i], b[i + 1], d[i + 1], d[i]], stair); fly(a, b, 3); fly(d, e, 3);
   s.ground([pt(67.2, -4.9, LOW), pt(75.3, -4.9, LOW), pt(80, -4.9), pt(80, 6), pt(79.2, 10), ...a.slice(0, 6).reverse(), pt(61.5, 3.3, LOW), pt(67.2, 3.3, LOW)], paved); s.ground([a[5], pt(79.2, 10), pt(79, 14), pt(79, 18.5), pt(79, 23), a[10], a[9], a[8], a[7], a[6]], paved);
-  s.ground([...e, pt(70.5, 23.4, 40), pt(66, 21.5, 40), pt(61.5, 19.3, 40)], paved); s.ground([pt(61.5, 19.3, 40), pt(66, 21.5, 40), pt(70.5, 23.4, 40), e[10], pt(73.2, 27), pt(61.5, 27)], paved); s.coping([pt(73, 23.1, 39.6), pt(79, 23.1, 38)], .55, .4, block, { sink: 1.6 });
+  s.ground([...e, pt(70.5, 23.4, 40), pt(66, 21.5, 40), pt(61.5, 19.3, 40)], paved); s.ground([pt(61.5, 19.3, 40), pt(66, 21.5, 40), pt(70.5, 23.4, 40), e[10], pt(73.2, 27, 39.8), pt(61.5, 27, 39.7)], paved); s.coping([pt(73, 23.1, 39.6), pt(79, 23.1, 38)], .55, .4, block, { sink: 1.6 });
   for (const [u, v] of [[63.5, 8.9], [68.5, 9.1], [74.6, 13], [74.6, 20]]) { const [x, y] = pt(u, v); s.kit.cyl(.3, .42, .6, 12, beige, x, 39.42, -y).cyl(.47, .47, .08, 12, beige, x, 39.75, -y).ball(.42, { c: '#3e5730', r: 1 }, x, 39.95, -y, 8); s.solid(out(box(u - .35, v - .35, u + .35, v + .35)), 39.9); }
+}
+// The terrace beside the old school stands on a wall 4 m above the parking lane, with the two garage doors that the mapped
+// driveways lead to and a stair at its corner. Wall and levels are measured, the stair is mapped, doors and parapet are guesses.
+function terrace(s, F) {
+  const X = 409.6, S0 = -2608.4, N = -2592.2, d = [.894, .447], n = [-.447, .894], roller = { c: '#4d5557', r: .7 }, up = [406.4, -2588.4], down = [412.4, -2585.4], side = (p, k, z) => { const q = [p[0] + n[0] * k, p[1] + n[1] * k]; if (z) q.push(z); return q; }, top = 39.9;
+  const west = [-2586.1, -2590, -2594, -2598, -2602].map((y) => [396.4, y]), a = side(up, -1.2, top), b = side(up, 1.2, top), edge = [[X, S0], [X, N], a.slice(0, 2)], north = [b.slice(0, 2), [404.4, -2586.7], [396.2, -2585.9], [396.2, -2583.4]];
+  s.ground([pt(73, 23, 39.6), [X - .52, S0, 39.6], [X - .52, -2604.5, 39.8], pt(73.2, 27, 39.8)], paved);
+  s.ground([pt(61.5, 27, 39.7), pt(73.2, 27, 39.8), [X - .52, -2604.5, 39.8], [X - .52, N, top], a, b, [404.4, -2587, top], ...west], paved);
+  s.steps(side(down, -1.2), side(down, 1.2), a, b, stair, { rise: .15 });
+  const g = frame(edge[0], edge[1]), doors = [8.9, 13.2].map((m) => [m - 1.8, m + 1.8]), foot = 34.8, cut = [0, 11.05, g.l]; doors.forEach(([u0, u1], i) => { F.hole(g, cut[i], foot, cut[i + 1], top, [u0, foot, u1, 38.5], .45, { wall: block, side: beige, pane: roller }); for (let z = 36.4; z < 38.4; z += .4) F.rect(g, u0, z, u1, z + .04, -.42, dark); });
+  for (const line of [edge.slice(1), north]) for (let i = 0; i < line.length - 1; i++) { const f = frame(line[i], line[i + 1]); F.rect(f, 0, foot, f.l, top, 0, block); }
+  // the parapet keeps people from the edge, and two sloping walls hold the stair
+  const inner = [[X - .3, S0 + .1, top], [X - .3, N - .1, top], side(up, -1.38, top)], back = [side(up, 1.38, top), [404.4, -2586.9, top], [396.4, -2586.1, top], [396.4, -2583.5, top]]; s.coping(inner, .9, .58, block, { sink: .6 }).coping(back, .9, .38, block, { sink: 1.8 });
+  for (const k of [-1.38, 1.38]) { const lo = side(down, k); s.coping([side(up, k, top), [...lo, s.height(lo)]], .9, .34, block, { sink: 4.4 }); }
+  // the big old tree of the scan, in a round bed that people can sit on
+  const x = 399.5, y = -2595.3, z = s.height([x, y]), bed = Array.from({ length: 12 }, (_, i) => [x + Math.cos(i * Math.PI / 6) * 2.3, y + Math.sin(i * Math.PI / 6) * 2.3]); s.prism(bed, z - .6, z + .48, block, { solid: true, top: { c: '#4a5a34', r: 1 } }); s.tree(x, y, 18.8, 5.8);
 }
 // The walk in front of the schools: black posts with two bell lamps, green benches; and short links from the doors to the streets
 function walk(s) {

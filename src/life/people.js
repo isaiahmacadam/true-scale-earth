@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The people of the city: they walk along the mapped sidewalks and paths, wait at crossings, stop for a talk, sit on benches, jog on
 // the seawall and walk their dogs. They step aside for you, and nobody can ever be hit. How full a place is comes from
 // cities/<city>/people.json, and the shapes from world/figures.js. Positions are metres: x east, y north, z up.
@@ -21,12 +22,12 @@ const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a,
 export class People {
   // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
   constructor({ net, city, terrain, skyline, streets, place, man, figures, seed = 7 }) {
-    Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.talk = 8; this.frame = 0; this.waiting = 0;
-    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
+    Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.frame = 0; this.waiting = 0;
+    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
   }
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
-  clear() { this.scenes.clear(); this.list.length = 0; this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = null; }
+  clear() { this.scenes.clear(); this.list.length = 0; this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = null; this.chatter?.hush(); }
 
   // --- the walks: is this one really free, where does it cross a road, and how busy is it?
   tileAt(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile; return this.city.tiles.get(`${floor((x - e[0]) / s)}_${floor((y - e[1]) / s)}`); }
@@ -57,8 +58,8 @@ export class People {
 
   // --- who comes, and who has gone
   populate(me) {
-    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share)); this.want = want;
-    for (const p of this.list) { p.d = hypot(p.x - me.x, p.y - me.y); if (!p.with && !p.stay && (p.d > REACH + 25 || (this.list.length > want + 8 && p.d > 60 && !p.seen))) p.gone = true; } for (const p of this.list) if (p.with?.gone) p.gone = true;
+    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share + (this.scenes.events?.extra || 0))); this.want = want;
+    for (const p of this.list) { p.d = hypot(p.x - me.x, p.y - me.y); if (!p.with && !p.stay && (p.d > REACH + 25 || (this.list.length > want + (this.scenes.events?.on ? 0 : 8) && p.d > 60 && !p.seen))) p.gone = true; } for (const p of this.list) if (p.with?.gone) p.gone = true;
     if (this.list.some((p) => p.gone)) { this.list = this.list.filter((p) => !p.gone); this.dogs = this.dogs.filter((d) => !d.with.gone); }
     for (let tries = this.fresh ? want * 6 : 3; tries > 0 && this.list.length < want && this.sum > 0; tries--) {
       let w = null, s = 0, d = 1e9, dx = 0, dy = 0;      // of three places the nearest one, so that most people are where you are
@@ -121,12 +122,12 @@ export class People {
     for (const p of this.list) {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
       if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (p.d < 22 && !me.ghost) this.yield(p, dt, me, ux, uy, fast); else if (p.ox || p.oy) this.ease(p, dt);
-      if (p.d < 24) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
+      if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
       p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
     }
     for (const d of this.dogs) if (!d.free) this.trot(d, dt, me); const V = this.voices; V.near = min(1, mass / 9); V.chatting = chat; if (mass) { V.x = mx / mass; V.y = my / mass; }
-    this.list.sort((a, b) => a.d - b.d); for (const p of this.list) { if (this.steps.length > 3 || p.d > 12) break; if (p.v > .3) this.steps.push(Object.assign(this.spare[this.steps.length], { x: p.x + p.ox, y: p.y + p.oy, z: p.z, v: p.v })); }
-    this.speak(dt, me, fast);
+    this.list.sort((a, b) => a.d - b.d); for (const p of this.list) { if (this.steps.length > 3 || p.d > 12) break; if (p.v > .3 && !p.hush) this.steps.push(Object.assign(this.spare[this.steps.length], { x: p.x + p.ox, y: p.y + p.oy, z: p.z, v: p.v })); }
+    this.chatter?.step(dt, me, { hour, day });             // now and then somebody nearby says something: life/chatter.js, loaded later
   }
   walk(p, dt, me) {
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
@@ -173,12 +174,4 @@ export class People {
     at_[0] = p.x + p.ox; at_[1] = p.z; at_[2] = -(p.y + p.oy); at_[3] = p.a; move[0] = Figures.row(p.clip, p.phase); move[1] = p.blend ? Figures.row(p.was, p.old) : 0; move[2] = p.blend * p.blend * (3 - 2 * p.blend); move[3] = p.grow; look[0] = p.look;
   }
   trot(d, dt, me) { const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), tx = p.x + p.ox + c * out - s * .55, ty = p.y + p.oy + s * out + c * .55, dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
-
-  // --- now and then somebody nearby says something small and kind
-  speak(dt, me, fast) {
-    if (this.says) { this.says.t += dt; if (this.says.t > this.says.long || this.says.p.d > 16 || this.says.p.gone) this.says = null; return; } this.talk -= dt; const aside = this.list.find((p) => p.asked && p.d < 4); if (this.talk > 0 && !(aside && this.talk < 14)) return; if (fast > 7) return;
-    const p = aside || this.list.find((q) => q.d < 7 && q.d > 1.2 && !q.child && q.role !== 'police' && q.spec === undefined && ((q.x - me.x) * cos(me.look) + (q.y - me.y) * sin(me.look)) / q.d > .6); if (!p) return; const month = this.month, sky = this.rain > .4 ? 'rain' : this.sky, h = this.hour;
-    const l = (this.place.lines || []).filter((q) => (q.when === 'aside') === !!aside && (!q.sky || q.sky === sky) && (!q.months || q.months.includes(month)) && (q.from === undefined || (h >= q.from && h < q.to)) && (!q.at || q.at === p.w.place) && q.say !== this.last); if (!l.length) { this.talk = 5; return; } const near = l.filter((q) => q.at), q = near.length && this.rnd() < .6 ? near[floor(this.rnd() * near.length)] : l[floor(this.rnd() * l.length)];
-    for (const o of this.list) o.asked = false; this.last = q.say; this.says = { p, text: q.say, t: 0, long: 2.4 + q.say.length * .05 }; this.talk = 26 + this.rnd() * 34;
-  }
 }

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Do distant trees look like the close ones? Draws the same trees as models and as distance cards, on six days of the year, from the
 // street and from a plane, and compares how much of the picture they cover and how bright they are.
 // usage: npm run build, then: node tools/check-trees.mjs [picture.jpg]        needs Playwright, like tools/views.mjs

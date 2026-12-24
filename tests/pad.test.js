@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A controller made of numbers: dead zones, speed by distance, the throttle, menus that hold it, and a page that refuses it.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 let list = []; Object.defineProperty(globalThis, 'navigator', { value: { getGamepads: () => list }, configurable: true });

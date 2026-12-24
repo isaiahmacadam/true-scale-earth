@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Vancouver Harbour Heliport: a platform on piles off the rail yard, with four pads round a large square in the middle, and two
 // bridges to the shore. Outline, height and bridges: the federal laser scan of 2016 and OpenStreetMap (via Overture, 2025). Sizes
 // of the pads, two of 52 feet, two of 44 and a square of 90: the published data of aerodrome CBC7 at skyvector.com and

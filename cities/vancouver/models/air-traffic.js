@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Airliners to and from Vancouver International Airport, and seaplanes in the harbour. Metres from the middle of downtown.
 // Source of the runways: OurAirports (public domain), read 2026-12-23. Wind and which side is used: "Aircraft flight routings", yvr.ca,
 // read 2026-12-23: landings come over the city in a west wind and over the strait in an east wind, which is commoner in autumn

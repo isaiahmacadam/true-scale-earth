@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Turns a phone and a tablet every way while the game runs, back and forth, and looks after each turn: the start page stands upright, the game fills the screen,
 // it stays as it lay on the glass, a finger lands where it touches, the view and the map have their new size, and nothing stays held.
 // usage: npm run build, then: node tools/check-turn.mjs [folder for pictures] [tablet,phone]        It needs Playwright, see tools/views.mjs.

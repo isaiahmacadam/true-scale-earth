@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Keeps hand-made models small in memory. A corner takes 12 bytes instead of 52, 16 in a shape that is longer than REACH, and flat panels share their corners.
 import * as THREE from 'three';
 

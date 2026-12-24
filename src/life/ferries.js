@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Small passenger ferries that go back and forth between their stops by themselves. Where they go belongs to the city: see
 // models/false-creek-ferries.js there. They ride on the waves, and close to you they push the water aside, so that moored boats rock.
 import * as THREE from 'three';

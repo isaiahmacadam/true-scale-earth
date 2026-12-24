@@ -6,7 +6,9 @@ Ride or walk through a real city, built to true scale, in your web browser. Ther
 
 ## Why
 
-So that anyone can explore a place in detail before going there, plan a visit, or go back to a street they grew up on. It is meant to make real travel better, not to replace it. The game is open source, which means that anyone may read, use and improve the code and the city data.
+So that anyone can explore a place in detail before going there, plan a visit, or go back to a street they grew up on. It is meant to make real travel better, not to replace it.
+
+True Scale Earth was planned as open source from the start. The code, the city data and the checks are built so that anyone can read them, use them, improve them and add a city.
 
 ## How to play
 

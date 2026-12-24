@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Straight edges for things that were built straight but come out ragged from a scan, such as floating docks."""
 import math
 import numpy as np, shapely

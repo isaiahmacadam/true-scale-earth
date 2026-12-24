@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A robot cyclist that goes everywhere by itself, with the real physics: down every street, path, crossing, ramp and dock in the
 // network, and from there off the path in all directions, across plazas and lawns, until something stops it.
 // It pedals, steers and backs up like a player, so what it can't get out of, a player can't either. It logs:
@@ -9,8 +10,8 @@
 //   step      a jolt: the ground jumps by more than a kerb
 // and, for information only: detour (furniture or a car in the way, with room to pass) and ledge (an open drop off the path).
 // usage: node tools/check-roam.mjs [city]        SHOW=30 lists more, KIND=blocked only one kind, NEAR=x,y,r only there, JSON=file writes everything
-import { readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { runsOf, stops } from '../src/world/seawall.js'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
 
 const DT = 1 / 60, CELL = 16, INFO = new Set(['detour', 'ledge']);
 export const WAYS = ['trapped', 'through', 'blocked', 'water', 'drop', 'step', 'detour', 'ledge'];
@@ -22,7 +23,10 @@ class Robot extends Rider { gather() { if (this.boxes && Math.hypot(this.x - thi
 
 // The walls near a point, remembered by 4 m square and only the ones that reach within 2 m of it: the same answers, much faster.
 class Walls extends Solid {
-  addWalls(...a) { this.close = new Map(); return super.addWalls(...a); }
+  addWalls(a, id, kind) {
+    this.close = new Map(); for (let n = kind === 2 ? 6 : 5, i = 0; i < a.length; i += n) if (!(Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]) < 500)) throw new Error(`${id}: a wall of kind ${kind} runs from ${a[i]}, ${a[i + 1]} to ${a[i + 2]}, ${a[i + 3]}`);
+    return super.addWalls(a, id, kind);
+  }
   wallsNear(x, y) {
     const i = Math.floor(x / 4), j = Math.floor(y / 4), k = i * 100000 + j; let l = this.close.get(k); if (l) return l; l = []; const cx = i * 4 + 2, cy = j * 4 + 2;
     for (const w of super.wallsNear(cx, cy)) { const dx = w.bx - w.ax, dy = w.by - w.ay, t = clamp(((cx - w.ax) * dx + (cy - w.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(cx - w.ax - dx * t, cy - w.ay - dy * t) < 4.9) l.push(w); } this.close.set(k, l); return l;
@@ -31,10 +35,11 @@ class Walls extends Solid {
 
 // The city as the physics sees it, with every landmark. Tiles are built when the robot gets near them.
 export async function world(city, look = null) {
-  const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = new Terrain(terr, man.extent), W = new Walls(man), S = man.tile, [X0, Y0] = man.grid;
+  const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), W = new Walls(man), S = man.tile, [X0, Y0] = man.grid;
   let got = null; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   T.step = (x, y) => W.step(x, y); T.pier = (x, y) => W.pier(x, y); T.shore = (x, y) => W.shore(x, y);
   for (const name of man.models) { const s = new Site(T); (await import(`../cities/${city}/models/${name}.js`)).build(s); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
+  if (existsSync(new URL('seawall.bin', base))) W.addWalls(stops(runsOf(raw('seawall.bin')).walls), 'seawall', 2);      // the game loads these a moment after the start
   const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a) => { for (let i = 0; i < a.length; i += 5) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [] }); for (let q = 0; q < 5; q++) c[list].push(a[i + q]); } };
   W.near = (x, y, r) => { const out = [], i = Math.floor((x - r) / CELL), j = Math.floor((y - r) / CELL); for (let b = j; b * CELL <= y + r; b++) for (let a = i; a * CELL <= x + r; a++) { const c = cells.get(`${a},${b}`); if (c) out.push(c); } return out; };
   const need = async (x0, y0, x1, y1) => {

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Notices when the page breaks off, so that the next start can say why. When the graphics card loses its memory, which phones do
 // when they are short of it, the page starts again at the same place: `save` keeps that place. Everything stays on the device.
 export function watch(canvas, store, save) {

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Harbour Centre (1977): a plain concrete office tower with a round lookout on a shaft, the best landmark of the skyline.
 // Measured in the 2016 federal laser scan: tower walls and parapet (126.8 m above sea level), podium roofs, the lookout's
 // centre, radius (19.4 m) and top (150.7 m), its upper drum (158.5 m) and the top ring of the mast (181.6 m). Outlines:
@@ -5,7 +6,6 @@
 // blank top band, the lookout's two dark window bands, three white rings on the mast, the flag. Estimated: the shape under
 // the lookout, the tracks of the glass lifts on the Hastings Street side, and the podium's walls. No signs of any company.
 // 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
@@ -102,10 +102,6 @@ export function build(s) {
   // the lifts take about 40 seconds up and stop a while at both ends
   const cabin = (k) => { k.box(2.3, .16, 2.1, white, 0, 0, 0); k.box(2.3, .16, 2.1, white, 0, 2.7, 0); k.box(2.1, 2.5, 1.9, { c: '#8a7a5e', r: .1, m: .3, glow: .8 }, 0, 1.35, 0); for (const [x, z] of [[-1.1, 1], [1.1, 1], [0, 1.02], [-1.1, -1], [1.1, -1]]) k.box(.09, 2.7, .09, white, x, 1.35, z); };
   const lifts = [-2.25, 2.25].map((b, i) => { const m = s.part(cabin), [x, y] = pt(-A - .1, b); m.position.set(x, 37, -y); m.rotation.y = -Math.PI * .75; m.userData.t = i * 40; return m; });
-  const flag = s.part((k) => { const q = (pos, st) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); k.add(g, st); }, sheet = (u0, u1, st) => { for (let i = 0; i < 4; i++) { const a = u0 + (u1 - u0) * i / 4, b = u0 + (u1 - u0) * (i + 1) / 4, z = (u) => Math.sin(u * 1.5) * .22 * Math.min(1, u); for (const d of [.012, -.012]) { const p = [[a, 0, z(a) + d], [b, 0, z(b) + d], [b, 3, z(b) + d], [a, 0, z(a) + d], [b, 3, z(b) + d], [a, 3, z(a) + d]]; q((d > 0 ? p : p.reverse()).flat(), st); } } };
-    sheet(0, 1.5, red); sheet(1.5, 4.5, white); sheet(4.5, 6, red);
-    const half = [[0, 2.62], [.24, 2.2], [.46, 2.3], [.36, 1.72], [.64, 1.98], [.72, 1.84], [1.02, 1.88], [.92, 1.62], [1.06, 1.52], [.6, 1.12], [.66, .94], [.06, 1.02], [.08, .42]], leaf = [...half, ...half.slice(1).reverse().map(([x, y]) => [-x, y])].map(([x, y]) => new THREE.Vector2(x, y)), t = THREE.ShapeUtils.triangulateShape(leaf, []), z = (u) => Math.sin(u * 1.5) * .22;
-    for (const d of [.05, -.05]) q(t.flatMap((v) => (d > 0 ? v : [...v].reverse()).flatMap((i) => [3 + leaf[i].x, leaf[i].y, z(3 + leaf[i].x) + d])), red); });
-  flag.position.set(C[0], TIP - 3.4, -C[1]); let time = 0;
-  s.moving.push((dt, v) => { const d = Math.hypot(v.x - C[0], v.y - C[1]), show = d < 1500; flag.visible = show; for (const m of lifts) m.visible = d < 900; if (!show) return; time += dt; flag.rotation.y = .5 + Math.sin(time * .5) * .18 + Math.sin(time * 1.7) * .05; for (const m of lifts) { const t = (m.userData.t + time) % 110, up = t < 40 ? t / 40 : t < 55 ? 1 : t < 95 ? 1 - (t - 55) / 40 : 0; m.position.y = 36.5 + (up * up * (3 - 2 * up)) * 95; } });
+  s.flag('canada', C[0], C[1], TIP - .4, 6); let time = 0;
+  s.moving.push((dt, v) => { const d = Math.hypot(v.x - C[0], v.y - C[1]), show = d < 1500; for (const m of lifts) m.visible = d < 900; if (!show) return; time += dt; for (const m of lifts) { const t = (m.userData.t + time) % 110, up = t < 40 ? t / 40 : t < 55 ? 1 : t < 95 ? 1 - (t - 55) / 40 : 0; m.position.y = 36.5 + (up * up * (3 - 2 * up)) * 95; } });
 }

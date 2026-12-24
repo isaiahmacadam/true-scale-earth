@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nothing that needs speed to steer turns on the spot, and what it slides over holds it less the faster it goes.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { plane, fly, mode, SPEC } from './bay.js'; import { stall } from '../src/play/flight.js'; import { KEEL, rudder, swerve } from '../src/play/contact.js';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // TEMPLATE: round river stones, for a surface drawn in code. Add the line at the end of SURFACES in src/core/surfaces.js.
 // Its place in that list is its number. To use it on the ground, add it to `rows` in groundMaterial (src/core/materials.js)
 // with the metres that one tile covers. For landmarks, add a finish in src/world/site.js.

@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Fetches photos from the links that contributors send, and makes safe copies to look at.
 
 usage: python tools/look_at_photos.py LINK [LINK ...]     prints the folder with the safe copies and what was skipped

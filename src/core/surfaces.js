@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Every surface in the city, drawn by the graphics card when the game starts. There are no picture files: a surface is
 // the few lines of code below that say how it is laid, joined and worn. Each one repeats seamlessly.
 // To change or add a surface, edit SURFACES. `c` is the colour, `h` the height that makes the relief, both at `uv` 0..1.
@@ -69,7 +70,7 @@ export const SURFACES = [
   ['forest', .97, 1.3, `vec3 s = stones(uv, 30, 41u); float n = noise(uv, .4, 32., 256., 42u); c = mix(tone(${hex('#4a3b29')}, (s.z - .5) * .7 + n * .16), tone(${hex('#3f5226')}, n * .25), smoothstep(.2, 1.2, noise(uv, 1.3, 1., 32., 43u))); h = (1. - s.x) * .9 + noise(uv, .8, 8., 256., 44u) * .5;`],
   ['brick', .88, 1., `vec2 b = bond(uv, 9., 28., .06, 6u); float n = noise(uv, .7, 16., 256., 45u); c = mix(tone(${hex('#b9b1a6')}, n * .06), tone(${hex('#e6e6e6')}, (b.y - .5) * .5 + n * .10 - .1), b.x); h = b.x * 1.3 + n * .22;`],
   ['plaster', .92, 1., `c = tone(${hex('#e6e6e6')}, noise(uv, 1.7, 1., 32., 46u) * .045 + noise(uv, .3, 64., 256., 47u) * .035); h = noise(uv, .3, 64., 256., 48u) * .5;`],
-  ['granite', .9, 1.2, `vec2 b = bond(uv, 3., 5., .03, 12u); c = mix(${hex('#4d4b46')}, tone(${hex('#8d8a83')}, (b.y - .5) * .35 + noise(uv, 1.2, 4., 64., 49u) * .13), b.x); h = b.x * 2.4 + noise(uv, 1., 4., 256., 50u) * .7;`],
+  ['granite', .9, 1.2, `vec2 b = bond(uv, 3., 5., .03, 12u); c = mix(${hex('#4d4b46')}, tone(${hex('#8d8a83')}, (b.y - .5) * .35 + noise(uv, 1.4, 4., 64., 49u) * .09 + noise(uv, .2, 64., 256., 52u) * .08), b.x); h = b.x * 2.2 + noise(uv, 1.6, 8., 64., 50u) * .24 + noise(uv, .3, 64., 256., 51u) * .13;`],
   ['concrete', .85, 1., `float d = abs(fract(uv.y * 2.) - .5) * 2., l = 1. - smoothstep(0., .012, 1. - d); c = tone(${hex('#d9d9d6')}, noise(uv, 1.8, 1., 32., 51u) * .06 + wave(uv, ivec2(48, 5), 52u) * .025 + wave(uv, ivec2(17, 3), 53u) * .025 - l * .16); h = -l + noise(uv, .5, 32., 256., 54u) * .16;`],
   ['planks', .9, 1., `float v = uv.y * 14., k = unit(cell(ivec2(0, int(v)), ivec2(1, 14), 55u)), e = min(fract(v), 1. - fract(v)), gap = 1. - smoothstep(.02, .06, e), g = (wave(vec2(fract(uv.x + k), uv.y), ivec2(9, 230), 56u) + wave(uv, ivec2(5, 120), 57u)) * .7;
     c = mix(tone(${hex('#8a7d6c')}, (k - .5) * .35 + g * .10), ${hex('#2d2822')}, gap); h = g * .25 - gap * 2.2;`],

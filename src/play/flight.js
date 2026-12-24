@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Flying a seaplane in metres, seconds and newtons. Lift, drag, thrust and water drag are worked out as they really act. The
 // pilot has the nose, the bank and the throttle, and nothing moves the throttle but the pilot. With no key held the plane flies
 // level. Too slow, the wing lets go: the nose drops, and speed brings it back. Only the end of the map turns the plane round.

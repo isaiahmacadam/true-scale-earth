@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { createHash } from 'node:crypto';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { resolve } from 'node:path'; import { corners, SHOWN } from '../tools/corners.mjs'; import { nextSteps } from '../tools/next-steps.mjs'; import { contributePage } from '../tools/contribute-page.mjs';
 const { html: page, svg } = contributePage(), data = JSON.parse(page.match(/<script id="data" type="application\/json">(.*?)<\/script>/s)[1]);
@@ -35,5 +36,5 @@ test('it offers asks of every size, each with all that is needed', () => {
 test('the page has no examples or drafts left in it, and only links to pages that we mean', () => {
   assert.doesNotMatch(page.replace(/<script id="data".*?<\/script>/s, ''), /example|draft|lorem/i);
   for (const a of data.asks) for (const [link] of (a.text || '').matchAll(/https?:\S+/g)) assert.match(link, /^https:/);                   // an ask may quote the source of a guess, as plain text
-  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['github.com', 'x.com', 'www.instagram.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
+  for (const [, host] of page.replace(/"asks":\[.*?\](?=,"models")/s, '').matchAll(/https?:\/\/([\w.-]+)/g)) assert.ok(['truescale.earth', 'github.com', 'x.com', 'www.instagram.com', 'api.github.com', 'www.openstreetmap.org', 'www.w3.org'].includes(host), host);
 });

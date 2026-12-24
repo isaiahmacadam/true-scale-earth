@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What rough ground does to a vehicle, and how softly it is taken. The ground itself is uneven in a fixed place, so whoever
 // stands still stands completely still, and whoever goes faster meets the bumps faster until the springs swallow them.
 // Nothing here, and nothing else in the game, shakes by the clock: tests/calm.test.js measures that.

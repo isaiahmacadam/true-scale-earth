@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Garage } from '../src/play/garage.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { KEEL } from '../src/play/contact.js'; import { Traffic } from '../src/life/traffic.js'; import { KEYS, SHORE, SPEC, terrain, dock, plane, fly, touching, mode } from './bay.js';
 

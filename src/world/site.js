@@ -1,15 +1,16 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Building blocks for hand-made landmarks. Everything is in city coordinates: x east, y north, z up, metres.
 // A model file in cities/<id>/models/ exports build(site) and may add shapes, walls to bump into and floors to stand on.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { U, patch, closer } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
-import { handOver, lighten } from './small.js';
+import { away, handOver, lighten } from './small.js';
 import { compact, pack, slim, weld } from './slim.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, brick: 21, rough: 22, painted: 23 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, brick: 21, rough: 22, painted: 23, hall: 30 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
@@ -36,7 +37,7 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   }
   else if (fin == 15) {                                       // long thin boards of golden wood in uneven depth behind glass, never like bricks; at night little lamps in the ceiling wash down it in pools
     vec2 s = q / vec2(1.7, .085); s.x += h11(floor(s.y)) * 5.; vec2 f = fract(s), w = fwidth(s); float k = h21(floor(s)), far = smoothstep(.35, 1.1, max(w.x, w.y)); vec3 wood = c * mix(vec3(.74, .68, .58), vec3(1.26, 1.24, 1.16), k) * mix(1., .5, smoothstep(.80, 1., f.y)) * mix(.94, 1.06, vnoise(q * vec2(3., 60.)));
-    diffuseColor.rgb = mix(wood, c * .92, far); float up = fract((q.y - 18.05) / 7.35), pool = abs(fract(q.x / 2.6) - .5) * 2.; occ *= .45;
+    diffuseColor.rgb = mix(wood, c * .92, far); float up = fract((q.y - 18.05) / 7.35), pool = abs(fract(q.x / 2.6) - .5) * 2.; occ *= mix(1.5, .45, uNight);
     lit_ = (.34 + 1.5 * exp(-pow(pool * (.7 + 1.1 * up), 2.) * 2.2) * smoothstep(0., .55, up)) * mix(.75, 1.2, h11(floor(q.x / 13.)));
   }
   else if (fin == 8) { diffuseColor.rgb = c * mix(vec3(1.), texture(uSurf, vec3(q / 3., 11.)).rgb / .25, .85); }
@@ -76,7 +77,7 @@ const mix = (a, b, t) => a + (b - a) * t, KERB = .15;          // everything bes
 const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 
 export class Site {
-  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; }
+  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; }
 
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
@@ -172,17 +173,30 @@ export class Site {
   }
 
   // A tree of the city's own kind, h metres tall with a crown r wide each way. kind: 0 broadleaf, 1 conifer.
-  tree(x, y, h, r = h * .32, kind = 0) { this.planted.push([x, y, h, r, kind]); return this; }
+  // `z`: it stands at this height, in a planter or on a roof; otherwise on the ground
+  tree(x, y, h, r = h * .32, kind = 0, z = null) { this.planted.push([x, y, h, r, kind, z]); return this; }
+  // Leaves on a clipped shrub, standing at height z, r wide each way and h high; drawn only close by (undergrowth.js). `tone` in linear colour
+  shrub(x, y, z, r, h, tone) { this.shrubs.push([x, y, z, r, h, tone]); return this; }
+  // the cloths come a moment after the rest: they are not needed for the first picture
+  hoist() { const g = new THREE.Group(), on = []; this.moving.push((dt, w) => { for (const f of on) f(dt, w); }); import('./flags.js').then(({ flags }) => g.add(flags(this.flying, on))).catch((e) => console.warn('flags', e)); return g; }
+  // A flag of flags.js on a mast that stands at x, y: `top` is the height of its upper corner there, `long` its length in metres
+  flag(design, x, y, top, long) { this.flying.push([design, x, y, top, long]); return this; }
   // A place for the seaplane: { x, y, a, gate: [x, y], name }, with the spot beside it where people get in and out.
   // Small bright lamps that belong to a building and are seen from far away at night: points [x, y, z], `size` in metres across the shine.
   // c can be the `now` of a Show, for lamps that change colour.
   sparks(points, { c = '#fff', size = .8, power = 1 } = {}) {
-    const g = new THREE.BufferGeometry(), px = { value: 500 }; g.setAttribute('position', new THREE.Float32BufferAttribute(points.flatMap(([x, y, z]) => [x, z, -y]), 3));
-    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight, uPx: px, uC: { value: c.isColor ? c : new THREE.Color(c).multiplyScalar(power) } },
-      vertexShader: 'uniform float uPx; varying float vF; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float s = uPx * ' + size.toFixed(2) + ' / -p.z; gl_PointSize = clamp(s, 2.6, 90.); vF = clamp(s / 2.6, .3, 1.); }',
-      fragmentShader: 'uniform float uNight; uniform vec3 uC; varying float vF; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.4) * .8 + smoothstep(.42, .1, d); gl_FragColor = vec4(uC * k * vF * uNight, 1.); }' }));
-    m.renderOrder = 5; m.onBeforeRender = (r, _, cam) => { px.value = r.domElement.height / 2 * cam.projectionMatrix.elements[5]; }; m.visible = U.uNight.value > .05; this.moving.push(() => { m.visible = U.uNight.value > .05; }); this.extra.push(m); return this;
+    if (c.isColor) this.extra.push(this.shine([[points, null, size]], c)); else this.sparkling.push([points, new THREE.Color(c).multiplyScalar(power), size]); return this;
   }
+  // all lamps of a model in one drawing, each with its colour and size; `one`: a colour that changes, for all of them
+  shine(lists, one = null) {
+    const g = new THREE.BufferGeometry(), px = { value: 500 }, at = [], look = []; for (const [points, c, size] of lists) for (const [x, y, z] of points) { at.push(x, z, -y); look.push(c ? c.r : 1, c ? c.g : 1, c ? c.b : 1, size); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('look', new THREE.Float32BufferAttribute(look, 4));
+    const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight, uPx: px, uC: { value: one || new THREE.Color(1, 1, 1) } },
+      vertexShader: 'attribute vec4 look; uniform float uPx; varying float vF; varying vec3 vC; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float s = uPx * look.w / -p.z; gl_PointSize = clamp(s, 2.6, 90.); vF = clamp(s / 2.6, .3, 1.); vC = look.rgb; }',
+      fragmentShader: 'uniform float uNight; uniform vec3 uC; varying float vF; varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.4) * .8 + smoothstep(.42, .1, d); gl_FragColor = vec4(uC * vC * k * vF * uNight, 1.); }' }));
+    m.renderOrder = 5; m.onBeforeRender = (r, _, cam) => { px.value = r.domElement.height / 2 * cam.projectionMatrix.elements[5]; }; m.visible = U.uNight.value > .05; this.moving.push(() => { m.visible = U.uNight.value > .05; }); return m;
+  }
+
   // The same for a helicopter on its pad: { x, y, z, a, ground: true, name }, with kind 'helicopter'.
   mooring(berth, kind = 'seaplane') { if (kind === 'seaplane') this.berth = berth; this.berths.push([kind, berth]); return this; }
   // Seaplanes at a dock, as for instances(). Every one can be boarded: `span` is its wingspan. The one marked `spare` lies at the
@@ -255,11 +269,18 @@ export class Site {
     const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); handOver(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
     if (this.kit.parts.length) lighten(add(this.kit.build(), OPAQUE ||= siteMaterial(), true));
     if (this.lace.parts.length) lighten(add(this.lace.build(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
-    if (this.glass.parts.length) add(this.glass.build(), GLASS ||= glassMaterial(), false).renderOrder = 3;
-    if (this.thin.parts.length) add(this.thin.build(), THIN ||= glassMaterial(.3), false).renderOrder = 3;      // shop windows that show the room behind
+    // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
+    if (this.glass.parts.length) {
+      const street = this.glass.parts.every((p) => p.userData.street), m = add(this.glass.build(), GLASS ||= glassMaterial(), false); once(m, 1); m.userData.roofing = true;
+      if (street) { m.geometry.computeBoundingSphere(); const { center: c, radius } = m.geometry.boundingSphere, k = m.scale.x, x = c.x * k + m.position.x, y = -c.z * k - m.position.z; this.moving.push((dt, w) => { m.visible = Math.hypot(w.x - x, w.y - y) < radius * k + STREET; }); }
+    }
+    if (this.thin.parts.length) { const m = add(this.thin.build(), THIN ||= glassMaterial(.3), false); once(m, .3); m.userData.roofing = true; }      // shop windows that show the room behind
+    if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
+    if (this.flying.length) this.extra.push(this.hoist());
     const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
+const STREET = 260;      // metres from which the glass at the sidewalk is drawn
 let OPAQUE, LACE, GLASS, INST, THIN, RIM;
 const smallMaterial = () => kitMaterial({ key: 'small', slim: true });
 const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer('2.')}`); }; return m; };
@@ -267,22 +288,26 @@ const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors
 export const surfaced = (geo) => { const m = pack(new THREE.Mesh(slim(geo), OPAQUE ||= siteMaterial())); m.receiveShadow = true; return m; };
 // Railings of thin upright bars, from afar just a thin veil, have a material of their own. One `discard` in a material keeps
 // graphics chips (Apple's and those of phones above all) from skipping what is hidden behind something else, for all it draws.
-const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : h21(floor(gl_FragCoord.xy) + 3.) > .3) discard; }`;
+const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > .3) discard; }`;
 const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
 
+// Glass is drawn twice, first the panes that turn their back, so that the nearest lies on top. From far away nobody can tell, and once will do.
+const ONCE = {}, once = (m, k) => { m.geometry.computeBoundingBox(); const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };
 export const clearGlass = () => (THIN ||= glassMaterial(.3));
 // Clear glass with a coating, as in front of halls and offices: by day it mirrors the sky with its clouds and the city across
 // the water, each pane bent and tilted a little of its own, and shows little of what is behind. At night it is the other way round.
 function glassMaterial(k = 1) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .04, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), compact({
-    key: 'siteglass' + k, shadowAt: 'vW + N * 3.', fPars: MIRRORED + `
+    key: 'siteglass' + k, shadowAt: 'vW + N * 3.', vPars: 'varying vec2 vHall;', vMain: 'vHall = vec2(step(29.5, kit.w), kit.z);', fPars: MIRRORED + `
+      varying vec2 vHall;                 // x: 1 for the clear glass of a hall that stands back under a roof; y: how far above this point that roof hangs, in units of 25 m
       vec3 behind(vec3 r){                // the light that comes from the way r: sky, buildings, trees, the ground or the sea
         if (uLevel < .5) return roughMirror(vW, r, skyOpen(vW), 0.); vec3 c = cityMirror(vW + r * (r.y < 0. ? clamp(-1.2 / r.y, 3., 24.) : 24.), r, .004, uLevel > 1.5 ? 34 : 24, 0); if (r.y > 0. || hitAt < 9e3) return c;
         // no wall below the horizon: the smooth ground in front of the glass, or the sea
         vec2 all = uExt.zw - uExt.xy, p = vec2(vW.x - uExt.x, -vW.z - uExt.y), d = vec2(r.x, -r.z); float l = max(length(d), 1e-3), land = texture2D(uTone, p / all).a * 255., s = min(max(vW.y - land, .5) * l / max(-r.y, 1e-3), 400.); d /= l; p += d * s;
         vec3 sea = skyBase(vec3(r.x, .12, r.z)) * mix(vec3(.20, .27, .27), vec3(.55, .62, .64), exp(r.y * 14.)); float dry = smoothstep(.4, 1.6, texture2D(uTone, p / all).a * 255.); if (dry < .01) return sea; return mix(sea, citySeen(p, d, land, s, 1., true, false), dry);
       }`, fColor: `vec3 vd_ = normalize(cameraPosition - vW), T_ = abs(N.y) > .9 ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)); float side_ = dot(vd_, N) < 0. ? -1. : 1.; vec2 pane_ = vec2(dot(vW, T_) / 1.5, vW.y / 2.4), id_ = floor(pane_), in_ = fract(pane_) - .5;
-      vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(.30, .13, uNight); mir_ += (1. - mir_) * fr_;
-      float clear_ = (1. - mir_) * mix(.40, .84, uNight); diffuseColor.a = 1. - clear_; emi = behind(reflect(-vd_, n_)) * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;`, vEnd: closer('1.'),        // always in front of a solid part in the same place
+      vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(.30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
+      vec3 r_ = reflect(-vd_, n_), seen_ = behind(r_); if (hall_ > .5) { float out_ = vHall.y * 25. / max(r_.y, .001) * abs(dot(r_, N)); seen_ = mix(vec3(.16, .10, .055) * uHorizon * .5, seen_, r_.y > 0. ? smoothstep(5.5, 7., out_) : 1.) * mix(1., .35, smoothstep(.03, -.05, r_.y)); }      // upwards it mirrors the wooden ceiling of the roof, below the horizon the paving in its shade
+      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), .88, hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;`, vEnd: closer('1.'),        // always in front of a solid part in the same place
   }));
 }

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A helicopter of our own design, with no company marks: seats for six, five blades, a fan in a ring at the tail so that nobody
 // can walk into it, and long floats to stand on land and on water. 9.9 m of body under 10.2 m of rotor, a usual size for its
 // kind. Its colours are those of the belted kingfisher that hunts along the seawall. `near` is the full one with real windows,

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Small waves that run up the beaches: they come in along the shore, break, slide up the sand as a thin sheet and drain back,
 // and leave foam and dark wet sand behind. The water (water.js) draws them up to the edge, the sand (core/materials.js) from
 // there on, both from the same clock, and the sound can follow each wave. Where the beaches are comes from pipeline/18_beaches.py.

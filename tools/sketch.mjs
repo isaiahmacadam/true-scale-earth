@@ -1,7 +1,8 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The drawing that shows while a city loads: its shoreline, streets and larger buildings, taken from the city's own data while
 // the game is built, so it is always up to date and nothing has to be kept by hand. Small enough to be there almost at once.
 import { existsSync, readFileSync, readdirSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Skyline } from '../src/world/skyline.js'; import { Streets } from '../src/play/streets.js'; import { FlyIn } from '../src/play/flyin.js';
+import { pathToFileURL } from 'node:url'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Skyline } from '../src/world/skyline.js'; import { Streets } from '../src/play/streets.js'; import { FlyIn } from '../src/play/flyin.js';
 
 const MOST = 1500, LOW = 14, SIDE = 3000;              // buildings in the drawing, metres below which one is left out, and how far away side streets are still drawn
 const open = (f) => { const b = gunzipSync(readFileSync(f)); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
@@ -14,7 +15,7 @@ export function simpler(p, off) {
 }
 
 export function sketch(dir) {
-  const man = JSON.parse(readFileSync(`${dir}/city.json`)), [x0, y0, x1, y1] = man.extent, edge = (x, y) => x <= x0 + 2 || x >= x1 - 2 || y <= y0 + 2 || y >= y1 - 2, terrain = new Terrain(open(`${dir}/terrain.bin`), man.extent), streets = new Streets(open(`${dir}/streets.bin`));
+  const man = JSON.parse(readFileSync(`${dir}/city.json`)), [x0, y0, x1, y1] = man.extent, edge = (x, y) => x <= x0 + 2 || x >= x1 - 2 || y <= y0 + 2 || y >= y1 - 2, terrain = landOf(open(`${dir}/terrain.bin`), man, pathToFileURL(`${dir}/`)), streets = new Streets(open(`${dir}/streets.bin`));
   // the shore, without the straight cuts along the edge of the map
   const coast = []; for (const p of [...man.water, ...man.land]) { let line = []; const end = () => { if (line.length > 6) coast.push(simpler(line, 4)); line = []; }; for (let i = 0; i <= p.length - 2; i += 2) { const cut = i && edge(p[i], p[i + 1]) && edge(p[i - 2], p[i - 1]); if (cut) end(); line.push(p[i], p[i + 1]); } end(); }
   const big = new Set(['primary', 'secondary', 'trunk', 'motorway']), seen = ({ p }) => Math.hypot(p[0] - man.spawn.xy[0], p[1] - man.spawn.xy[1]) < SIDE, roads = streets.list.filter((s) => big.has(s.cls) || seen(s)).map((s) => [+big.has(s.cls), ...simpler(s.p, 3)]);

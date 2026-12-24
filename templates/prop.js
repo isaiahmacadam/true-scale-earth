@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // TEMPLATE: a notice board, for something that stands in many places. In src/world/props.js:
 // 1. build it once inside propModels(), as below, and add its name with a drawing distance at the end of KINDS;
 // 2. write its places into the tiles with that number (pipeline/06_nature_props.py);

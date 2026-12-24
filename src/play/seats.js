@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sitting down: on foot beside a bench or a beach log you sit, look around, and stand up again with the first step. Taking in
 // the view (quiet.js) starts and ends it, so there is no key of its own. The way down and up is short, soft and level, and with
 // "Steady camera" it is a single step.
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), soft = (t) => t * t * t * (t * (t * 6 - 15) + 10), { cos, sin, hypot, min, max, abs } = Math;
 // object kind -> height of the seat, half its length, and whether it has a back; the others are logs that you sit across, facing the lower side
-export const SEATS = { 0: [.47, .85, true], 29: [.47, .85, true], 31: [.57, 1.5], 32: [.54, 2.3], 33: [.51, 3.2] };
+export const SEATS = { 0: [.47, .85, true], 29: [.47, .85, true], 31: [.63, 1.5], 32: [.60, 2.3], 33: [.56, 3.2] };
 export const REACH = 2.5, EYES = 1.66, SITTING = .77;      // metres: how near a seat must be; the eyes above the ground, and above the seat
 const TIME = 1.1, SIDE = 2.0, ROOM = .75;                  // seconds; how far you can look round, in radians; between two people
 

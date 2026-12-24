@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The small map and the full map share one drawing of the city.
 const NS = { water: '#1d4a60', land: '#24333a', built: '#3b4c53', park: '#2c5340', road: '#8b9da3', major: '#d5dee0', bridge: '#f0f4f4' };
 

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Apple phones and tablets play Web Audio like a ringtone: silent mode mutes it, and inside a frame (as in many apps) the page
 // may not ask for anything else. Once a sound element plays as well, all of the page counts as media, like a video. So a moment
 // of silence runs in a loop beside the real sound. Read in WebKit's source on 2026-12-23: Modules/audiosession/DOMAudioSession.cpp

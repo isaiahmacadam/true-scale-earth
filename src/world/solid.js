@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
 export class Solid {
   constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); }
@@ -12,9 +13,10 @@ export class Solid {
 
   // wall segments in a 16 m hash, for collisions. kind: 0 a wall, 2 a rail with air below it, 3 a doorway, open to who walks
   addWalls(a, id, kind) {
-    const keys = new Set(), n = kind === 2 ? 6 : 5;
+    const keys = new Set(), n = kind === 2 ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
     for (let i = 0; i < a.length; i += n) {
       const s = { id, kind, ax: a[i], ay: a[i + 1], bx: a[i + 2], by: a[i + 3], top: a[i + 4], bot: kind === 2 ? a[i + 5] : -1e9 }, L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
+      if (!(L < 500)) { console.error(`${id}: a wall of ${Math.round(L)} m from ${s.ax}, ${s.ay} is left out`); continue; }      // no real wall is that long: the numbers have slipped
       for (let k = 0; k <= m; k++) { const key = `${Math.floor((s.ax + (s.bx - s.ax) * k / m) / 16)},${Math.floor((s.ay + (s.by - s.ay) * k / m) / 16)}`; if (key === last) continue; last = key; keys.add(key); const l = this.walls.get(key); if (l) { if (l.at(-1) !== s) l.push(s); } else this.walls.set(key, [s]); }
     }
     return keys;

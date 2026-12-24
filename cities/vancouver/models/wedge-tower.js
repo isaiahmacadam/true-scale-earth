@@ -1,9 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The wedge-shaped tower of 2010 between Cordova and Hastings, and the red letter on its mast above the brick block beside it.
 // Outline: OpenStreetMap. Heights: federal laser scan of 2016 (roof 112 m and trellis 117 m above the street, top of the letter 67 m).
 // 37 floors: en.wikipedia.org/wiki/Woodward's_43. Rounded ends, pale balcony slabs like stacked plates, steel lattice in strips before
 // dark glass, two open garden floors, trees on the flared roof: photos from Wikimedia Commons, 2012 to 2016 (read 2026-12-23).
-// Estimated: sizes of strips and slabs, which floors are open. The letter is our own, not the one of the old store. 3D made with: Claude Opus 5.6
+// Estimated: sizes of strips and slabs, which floors are open, the shops. The letter is our own, not the one of the old store. 3D made with: Claude Opus 5.6
 import { Front, frame, pick, rnd } from '../../../src/world/front.js';
+import { row } from '../../../src/world/groundfloor.js';
 import { later } from '../../../src/world/later.js';
 
 const steel = { c: '#8a4333', r: .7 }, slab = { c: '#c6c0b4', r: .8 }, dark = { c: '#2c3134', r: .5 }, green = [{ c: '#4c6a38', r: 1 }, { c: '#637d40', r: 1 }, { c: '#3f5c33', r: 1 }], bark = { c: '#5a4a3a', r: .95 };
@@ -11,6 +13,7 @@ const PANES = [{ c: '#42331f', r: .1, m: .4, glow: .8 }, { c: '#24303a', r: .06,
 const G = 7.6, FIRST = G + 6.5, FLOORS = 36, H = (119.5 - FIRST) / FLOORS, OPEN = [9, 27];
 // corner, how round it is, and whether balconies wrap it
 const CORNERS = [[900.4, -159, 4.5, 1], [956.1, -216.4, 6, 1], [957.2, -175.5, 1.2, 0]];
+const STREET = [['SOUP', '', 'RECORDS', 'BREAD', 'YARN', '', 'BIKES', 'TEA'], ['', 'NOODLES', 'KEYS', 'GATE', 'PLANTS'], ['COFFEE', 'SHOES', '', 'STAMPS', 'GATE', 'BOOKS', '']];
 export const at = { x: 945, y: -200, radius: 75 };
 
 // the outline as points with the way out, whether a balcony is there, and metres along
@@ -38,7 +41,7 @@ function tower(s, close) {
   const F = new Front(s);
   for (let i = 0; i < N; i++) {
     const p = P[i], q = P[(i + 1) % N], f = frame([p.x, p.y], [q.x, q.y]), round = p.wrap, strip = p.side >= 0 && p.side % 3 !== 2 && p.side < p.n;
-    F.rect(f, 0, G - 1.5, f.l, FIRST, -.4, PANES[1]); F.block(f, 0, FIRST - .9, f.l, FIRST, -.4, .1, dark, { ends: false }); if (i % 2 === 0) F.block(f, 0, G - 1.5, .5, FIRST - .9, -.4, .1, steel);
+    F.block(f, 0, FIRST - .9, f.l, FIRST, -.4, .1, dark, { ends: false }); if (p.side < 0) F.rect(f, 0, G - 1.5, f.l, FIRST, -.4, PANES[1]); if (p.side < 0 && i % 2 === 0) F.block(f, 0, G - 1.5, .5, FIRST - .9, -.4, .1, steel);
     if (!close && strip) F.rect(f, .12, FIRST, .4, FIRST + FLOORS * H, .55, steel).rect(f, f.l - .4, FIRST, f.l - .12, FIRST + FLOORS * H, .55, steel);
     const run = !close && p.side >= 0 && p.side % 3 === 0 ? frame([p.x, p.y], [P[(i + Math.min(3, p.n - p.side)) % N].x, P[(i + Math.min(3, p.n - p.side)) % N].y]) : null;      // three bays at once
     for (let k = 0; k < FLOORS; k++) {
@@ -54,6 +57,9 @@ function tower(s, close) {
       }
     }
   }
+  // shops and lobbies in red frames along the three straight sides
+  if (close) STREET.forEach((names, k) => { const a = P.filter((p) => p.side === 0)[k], b = P[(P.indexOf(a) + a.n) % N], d = (p) => [p.x - a.nx * .4, p.y - a.ny * .4]; row(F, s, frame(d(a), d(b)), FIRST - .9, names, { wall: steel, bar: dark, sign: slab, high: 3.8, ends: 2.6, deep: 2.6, id: 40 + k * 20 }); });
+  else P.forEach((p, i) => { if (p.side >= 0) { const q = P[(i + 1) % N], f = frame([p.x, p.y], [q.x, q.y]); F.rect(f, 0, G - 1.5, f.l, FIRST, -.4, PANES[1]); if (p.side % 2 === 0) F.block(f, 0, G - 1.5, .5, FIRST - .9, -.4, .1, steel); } });
   // the roof, and the trellis that leans out over the edge with a row of trees behind it
   const T = FIRST + FLOORS * H; F.flat(P.map((p) => [p.x, p.y, T]), { c: '#8f8d87', r: .95 });
   for (let i = 0; i < N; i++) {

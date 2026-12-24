@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The street lights of the far shore: on dry land, outside the detailed city, in the same places on every visit.
 import test from 'node:test';
 import assert from 'node:assert/strict';

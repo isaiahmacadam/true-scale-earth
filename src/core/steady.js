@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Keeps the frame rate steady by choosing how many dots the picture is drawn with. A screen shows a new frame only at fixed
 // moments, so a frame that is a little too slow costs a whole step (60 a second becomes 30): it pays to stay just inside.
 // Nobody can see from the frame time how much room is left once a frame fits, so after a calm while it tries a little more,

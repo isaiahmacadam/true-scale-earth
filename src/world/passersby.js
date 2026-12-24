@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Brings the people of a city onto the screen: who is in view, how finely each is drawn, their dogs, and the few words somebody says.
 import { Vector3 } from 'three';
 import { People } from '../life/people.js';
@@ -6,13 +7,14 @@ import { Dogs } from './dogs.js';
 import { Play } from './play.js';
 import { area } from '../ui/screen.js';
 
-const v = new Vector3();
+const v = new Vector3(), EVENTS = import.meta.glob('../../cities/*/events.json'), LINES = import.meta.glob('../../cities/*/lines.json'), HEARD = 'tsc.heard';
+const heard = () => { try { return JSON.parse(localStorage.getItem(HEARD)) || []; } catch { return []; } }, keep = (l) => { try { localStorage.setItem(HEARD, JSON.stringify(l)); } catch { /* private mode */ } };
 export class Passersby {
-  constructor(scene, parts) { this.figures = new Figures(scene); this.dogs = new Dogs(scene); this.play = new Play(scene); this.people = new People(parts); this.shown = true; this.me = {}; this.say = Object.assign(document.createElement('div'), { className: 'says off' }); this.say.setAttribute('aria-hidden', 'true'); document.getElementById('ui').prepend(this.say); }
+  constructor(scene, parts) { this.figures = new Figures(scene); this.dogs = new Dogs(scene); this.play = new Play(scene); this.people = new People(parts); const e = EVENTS[`../../cities/${parts.man.id}/events.json`]; if (e) Promise.all([import('../life/events.js'), e()]).then(([{ Events }, { default: list }]) => { this.people.scenes.events = new Events(this.people.scenes, list); }).catch((e) => console.error('events', e)); const l = LINES[`../../cities/${parts.man.id}/lines.json`]; if (l) Promise.all([import('../life/chatter.js'), l()]).then(([{ Chatter }, { default: file }]) => { this.people.chatter = new Chatter(this.people, file, { said: heard(), keep }); }).catch((e) => console.error('lines', e)); this.shown = true; this.me = {}; this.say = Object.assign(document.createElement('div'), { className: 'says off' }); this.say.setAttribute('aria-hidden', 'true'); document.getElementById('ui').prepend(this.say); }
   // most: [near, middle, everybody], from the graphics level
   limit([near, mid, all]) { this.figures.most = [near, mid]; this.people.max = all; }
   update(dt, rider, camera, px, { hour, day, month, rain, sky, level, cars, flying, words }) {
-    const P = this.people, m = this.me, e = camera.matrixWorld.elements; P.set(level); P.month = month; P.sky = sky; m.x = rider.x; m.y = rider.y; m.z = rider.z; m.a = rider.a; m.v = rider.v; m.walk = rider.walk; m.look = Math.atan2(e[10], -e[8]); m.ghost = flying; m.high = flying ? rider.z - P.terrain.ground(rider.x, rider.y) : 0; P.update(dt, m, { hour, day, rain, cars });
+    const P = this.people, m = this.me, e = camera.matrixWorld.elements; P.set(level); P.month = month; P.sky = sky; m.x = rider.x; m.y = rider.y; m.z = rider.z; m.a = rider.a; m.v = rider.v; m.walk = rider.walk; m.look = Math.atan2(e[10], -e[8]); m.ghost = flying; m.air = rider.air; m.mute = !words; m.craft = rider.walk ? null : rider.spec.label?.toLowerCase(); m.high = flying ? rider.z - P.terrain.ground(rider.x, rider.y) : 0; P.update(dt, m, { hour, day, rain, cars });
     const cx = e[12], cy = e[13], cz = e[14], f = -1; for (const p of P.list) {      // in front of the camera and inside its picture, with room for the shoulders
       v.set(p.draw[0][0], p.draw[0][1] + .9, p.draw[0][2]); p.far = Math.hypot(v.x - cx, v.y - cy, v.z - cz); v.applyMatrix4(camera.matrixWorldInverse); const z = f * v.z, half = Math.tan(camera.fov * Math.PI / 360); p.seen = z > -1.5 && Math.abs(v.x) < z * half * camera.aspect + 2 && Math.abs(v.y) < z * half + 2;
     }
@@ -24,7 +26,7 @@ export class Passersby {
   }
   // what there is to hear, for play/sound.js, once a frame: voices and steps, a musician, and what happens in the scenes
   hear(sound) {
-    const P = this.people, on = P.scenes.on; sound.crowd?.(P.voices, P.steps, P.dogs); for (const [kind, at] of P.scenes.heard) sound.play?.(kind, at);
+    const P = this.people, on = P.scenes.on; sound.crowd?.(P.voices, P.steps, P.dogs.filter((d) => !d.hush)); for (const [kind, at] of P.scenes.heard) sound.play?.(kind, at);
     for (const s of on) if (s.player && !s.sound) s.sound = sound.musician?.({ x: s.player.x, y: s.player.y, z: s.player.z }) || null; this.bands = (this.bands || []).filter((s) => on.includes(s) || (s.sound?.stop?.(), false)); for (const s of on) if (s.sound && !this.bands.includes(s)) this.bands.push(s);
   }
   speak(camera, words) {

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The last touch on every picture. The city is drawn into a buffer first; from its depth this file works out what the light
 // in the city can't know by itself: the soft shade where things meet or stand close together, and the shafts of low sun in the
 // air between towers and trees. Then the glow around bright lights and a light grade of the colours. Phones do without this file and draw

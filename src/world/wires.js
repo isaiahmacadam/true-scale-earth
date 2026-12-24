@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Overhead wires for trolley buses. Which streets have them comes from the map data (pipeline/15_wires.py). That a pair hangs
 // over the lane next to the curb, 5.6 m up and held from the lamp posts, is a guess. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

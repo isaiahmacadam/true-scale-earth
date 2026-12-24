@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Estimates how much of the free hosting is used, from the number of visits in the last 30 days. It fails when half of it is gone,
 // so that GitHub sends the maintainer a mail in time. .github/workflows/traffic.yml runs it every six hours.
 // usage: node tools/traffic.mjs     needs internet, and a name for COUNTER in src/settings.js

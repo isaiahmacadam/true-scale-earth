@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The one mix that everything in the city shares. Anyone can play a sound at a place:
 //
 //   sound.play('ship-horn', { x, y, z })                 once. x, y, z are city metres; vx, vy if it moves, wait if it comes later

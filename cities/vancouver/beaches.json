@@ -10,5 +10,15 @@
     { "name": "Sunset Beach", "at": [-1330, -590], "reach": 230, "slope": 0.14, "guess": true },
     { "name": "Second Beach", "at": [-2137, 1050], "reach": 170, "slope": 0.035, "guess": true },
     { "name": "Third Beach", "at": [-2615, 2130], "reach": 220, "slope": 0.04, "guess": true }
-  ]
+  ],
+  "_walls": "Low granite walls between path and sand: middle and radius of the stretch. The line itself follows the edge of the path. top: metres above the path, by eye from a photo of 4 August 2018, https://commons.wikimedia.org/wiki/File:Strand%20im%20Vancouver%20Stanley%20Park%20%2830851962898%29.jpg. gaps: an opening of 3 m every so many metres, a guess.",
+  "walls": [{ "name": "Third Beach", "at": [-2572, 2120], "reach": 205, "top": 0.55, "gaps": 44 }],
+  "_summer": "What stands on the beaches only from the first to the last day with lifeguards, read by src/world/beach.js. Days: City of Vancouver, 16 May to 7 September 2026, https://vancouver.ca/news-calendar/ready-set-splash-outdoor-pool-and-beach-season-begins-may-2026.aspx. rafts: OpenStreetMap, place and size; turned along the shore, the slide after a photo of 4 August 2018, https://commons.wikimedia.org/wiki/File:English%20Bay%20Beach%20Vancouver%20%2842912670420%29.jpg. posts: a lifeguard's chair, a rowboat and two flags. The rowboats are reported by CBC, https://amp.cbc.ca/lite/story/1.4252406. Where the chairs stand and what they look like is a guess, one for each beach.",
+  "summer": {
+    "from": [5, 16], "to": [9, 7],
+    "rafts": [{ "at": [-1684, 222], "size": [13, 6] }, { "at": [-2503, -1118], "size": [12, 5] }],
+    "posts": [[-2478.8, -1182.3], [-2461, -1111], [-1652, 160], [-1322, -600], [-2142.4, 1142], [-2595, 2130]]
+  },
+  "_dunes": "Tall beach grass in wide clumps: middle and radius. Seen in the same photo, the exact place is a guess.",
+  "dunes": [[-1602, 335, 24], [-1622, 396, 20]]
 }

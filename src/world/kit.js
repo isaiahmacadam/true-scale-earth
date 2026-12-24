@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A tiny modelling kit: every prop, vehicle and bike part is built from code, in metres.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -24,7 +25,9 @@ export class Kit {
   constructor() { this.parts = []; }
 
   // surface: { c colour, r roughness, m metalness, glow 0..1 lit at night, paint 1 = takes the instance colour }
-  // `glow` can also be a function of the place (x east, y north, z up), for light that fades along a wall or a mast
+  // `glow` can also be a function of the place (x east, y north, z up), for light that fades along a wall or a mast. It is
+  // rounded to steps too small to see: all looks in the city share one table with 8192 places (slim.js). 182 keeps the steps off
+  // .0175 and .12, where the shaders decide something
   // hand-made landmarks can also name a finish (see FINISH in site.js) and the way it runs, `run`, in radians from east
   add(geo, { c = '#888', r = .6, m = 0, glow = 0, paint = 0, finish = 0, run = 0 } = {}, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) {
     const g = geo.index ? geo : geo.clone(); if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
@@ -34,7 +37,7 @@ export class Kit {
     out.setAttribute('position', g.attributes.position.clone()); out.setAttribute('normal', g.attributes.normal.clone());
     out.setAttribute('color', new THREE.BufferAttribute(a, 3)); out.setAttribute('kit', new THREE.BufferAttribute(b, 4));
     out.applyMatrix4(M4.compose(new THREE.Vector3(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), new THREE.Vector3(1, 1, 1)));
-    if (typeof glow === 'function') { const p = out.attributes.position; for (let i = 0; i < n; i++) b[i * 4 + 2] = glow(p.getX(i), -p.getZ(i), p.getY(i)); }
+    if (typeof glow === 'function') { const p = out.attributes.position; for (let i = 0; i < n; i++) b[i * 4 + 2] = Math.round(glow(p.getX(i), -p.getZ(i), p.getY(i)) * 182) / 182; }
     out.userData = { ...geo.userData }; this.parts.push(out); return this;
   }
   box(w, h, d, s, ...at) { return this.add(thin(new THREE.BoxGeometry(w, h, d), w + h + d - Math.min(w, h, d) - Math.max(w, h, d)), s, ...at); }

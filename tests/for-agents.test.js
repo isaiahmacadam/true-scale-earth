@@ -1,0 +1,30 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { contributePage } from '../tools/contribute-page.mjs';
+import { SITE, forAgents } from '../tools/for-agents.mjs';
+import { LOVE, listed, models } from '../tools/next-steps.mjs';
+import { privateIn } from '../tools/private.mjs';
+
+const files = forAgents(), start = files['llms.txt'], WHO = listed(models(readFileSync('APPROVED_MODELS.md', 'utf8')));
+
+test('an agent that gets only our address finds the page made for it, without running a program', () => {
+  const plain = contributePage().html.replace(/<script[\s\S]*?<\/script>|<style>[\s\S]*?<\/style>/g, '');
+  assert.ok(plain.indexOf(`${SITE}llms.txt`) < 200); assert.match(plain, new RegExp(`<a href="${SITE}llms.txt"`)); assert.match(plain, /id="say">Read https:\/\/truescale\.earth\/contribute\/ and tell me how I can help\.</);
+  assert.match(readFileSync('index.html', 'utf8'), /llms\.txt/); assert.match(readFileSync('AGENTS.md', 'utf8'), /llms\.txt/);
+});
+test('the models come first, from the one list, and another model is sent back before it does anything', () => {
+  assert.ok(start.includes(WHO)); assert.ok(start.indexOf(WHO) < start.indexOf('## 2.')); assert.ok(start.includes(LOVE)); assert.doesNotMatch(start, /\{[A-Z]+\}|undefined/);
+  for (const [name, text] of Object.entries(files)) assert.ok(text.includes(WHO), name);
+});
+test('every list leads to pages that are there, every open ask has one, and nothing in them is private', () => {
+  const linked = new Set(); for (const text of Object.values(files)) for (const [, f] of text.matchAll(/https:\/\/truescale\.earth\/((?:for-agents\/|llms)[\w./-]+\.txt)/g)) { assert.ok(files[f], f); linked.add(f); }
+  assert.deepEqual(Object.keys(files).filter((f) => f !== 'llms.txt' && !linked.has(f)), []); assert.ok(Object.keys(files).length > 100);
+  for (const [name, text] of Object.entries(files)) { assert.deepEqual(privateIn(text), [], name); assert.ok(text.length < 40000, `${name} is too long to read in one go`); }
+});
+test('links to files of the project lead to files that are there', () => {
+  for (const text of Object.values(files)) for (const [, f] of text.matchAll(/raw\.githubusercontent\.com\/[\w-]+\/[\w-]+\/main\/([\w./-]+\w)/g)) assert.ok(readFileSync(f, 'utf8').length, f);
+  for (const [, f] of start.matchAll(/template=([\w-]+\.yml)/g)) assert.ok(readFileSync(`.github/ISSUE_TEMPLATE/${f}`, 'utf8').length);
+  for (const id of ['ask', 'answer', 'link', 'date', 'model']) assert.match(readFileSync('.github/ISSUE_TEMPLATE/answer.yml', 'utf8'), new RegExp(`id: ${id}\\n`));
+});

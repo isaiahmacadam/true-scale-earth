@@ -1,9 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Finds narrow slits in the hand-made models: two upright edges with nothing beside them, 8 to 30 cm apart, where one looks
 // between them into the building or right through it. They come about where a wall that is set back meets one that is not.
 // What is left of them, below the ground or open on purpose, is counted for each model in cities/<city>/open-backs.json.
 // usage: node tools/check-slits.mjs [city] [model...]
 import * as THREE from 'three'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { Terrain } from '../src/city/terrain.js'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js';
 
 const NARROW = .08, WIDE = .3, TALL = 1.2, CELL = 2, TOUCH = .02;        // metres: width of a slit, least height, search grid, how close a surface has to be to close an edge
 const key = (x, y, z) => ((x + 4096) * 8192 + y + 4096) * 512 + z + 64;
@@ -37,7 +38,7 @@ export function slits(site) {
 
 export async function checkSlits(city = 'vancouver', only = []) {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
-  const terrain = new Terrain(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man.extent), may = JSON.parse(readFileSync(new URL(`cities/${city}/open-backs.json`, root)))._slits || {}, out = [];
+  const terrain = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), may = JSON.parse(readFileSync(new URL(`cities/${city}/open-backs.json`, root)))._slits || {}, out = [];
   for (const name of man.models || []) { if (only.length && !only.includes(name)) continue; const site = new Site(terrain); (await import(new URL(`cities/${city}/models/${name}.js`, root).href)).build(site); out.push({ name, spots: slits(whole(site)), may: may[name] || 0 }); }
   return out;
 }

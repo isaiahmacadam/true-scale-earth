@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The planted banks between Jack Poole Plaza and the seawall: two paths that cross them, the level walk half way up, and the
 // stairs between them. Every edge and height is read from the federal LiDAR 2016 in cross-sections 3 to 10 m apart (within
 // about 10 cm; the grass itself stands higher). Outlines also from OpenStreetMap. Finishes: seen in photos of 2010 to 2025.

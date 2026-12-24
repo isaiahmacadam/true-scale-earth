@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A passenger ferry that shuttles between two berths by the clock. Both boats of a line leave at the same moment from opposite
 // sides and pass each other halfway. Where a boat is follows from the time alone. Nothing here draws anything.
 // Distances in metres, times in seconds.

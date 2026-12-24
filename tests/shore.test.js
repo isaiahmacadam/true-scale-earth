@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { Shore, SHORE } from '../src/world/shore.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
@@ -23,4 +24,10 @@ test('every known beach has waves, shallows and sand that runs on below the wate
     for (let j = j0 - 30; j < j0 + 30; j++) for (let i = i0 - 30; i < i0 + 30; i++) { const k = (j * w + i) * 4; if (i < 0 || j < 0 || i >= w || j >= h || px[k] < 128) continue; const far = px[k + 1] / 255 * 80 - 16; if (Math.abs(far) < 2.1) edge++; if (far > 3 && far < 7) { wet++; const s = sand(x + i * cell, y + j * cell); if (s && s[1] && s[0] < man.seaLevel) runs++; } }
     assert.ok(edge > 20, `${name}: waves along ${edge * cell} m`); assert.ok(runs > wet * .6, `${name}: sand below the water at ${runs} of ${wet} places`);
   }
+});
+test('what stands on the beaches in summer stands on dry sand, the rafts swim, and the wall has its length', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
+  const d = read('beaches.bin'), { w, cell, x, y, px } = beaches(d, () => 1), set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))), at = (a, b) => { const k = (Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4; return { far: px[k + 1] / 255 * 80 - 16, deep: px[k + 2] / 51, lawn: px[k + 3] / 255 * 16 - 8 }; };
+  for (const { at: [a, b] } of set.summer.rafts) assert.ok(at(a, b).deep > .8, `raft at ${a}, ${b} in ${at(a, b).deep.toFixed(1)} m of water`);
+  for (const [a, b] of set.summer.posts) { const q = at(a, b); assert.ok(q.far < -3 && q.lawn > 3, `chair at ${a}, ${b}: ${q.far.toFixed(1)} m from the water, ${q.lawn.toFixed(1)} m from the lawn`); }
+  if (d.wall) { let long = 0; for (let i = 0; i + 3 < d.wall.length; i += 2) if (d.wall[i] !== -32768 && d.wall[i + 2] !== -32768) long += Math.hypot(d.wall[i + 2] - d.wall[i], d.wall[i + 3] - d.wall[i + 1]) / 5; assert.ok(long > 300 && long < 460, `${Math.round(long)} m of wall`); }
 });

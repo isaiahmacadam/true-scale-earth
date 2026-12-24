@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Lions Gate Bridge, measured in the federal laser scan of 2018: towers, cables, supports, railings and the two lions all
 // stand where the scan has them. The road itself is mapped ground (see "decks" in landmarks.json); this adds the structure.
 // Sizes that agree with it: main span 473 m, towers 111 m. Colours: photos on Wikimedia Commons, 2006 to 2011.
@@ -91,19 +92,11 @@ export function build(site) {
   const lamp = (s, e) => { const v = edge(s, e) + e * .12, z = deck(s), f = [s, v - e * .35, z + 7.6]; site.rod(on(s, v, z - .6), on(...f), .075, steel, 5).rod(on(...f), on(s, v - e * 2, z + 8.1), .05, steel, 4); site.box(...on(s, v - e * 2.2, z + 7.98), .3, .75, .14, amber, Math.atan2(UY, UX)); site.lamp(...on(s, v - e * 2.2, z + 7.9), 7.9, { reach: 26, power: 1.3 }); };
   for (const e of [1, -1]) { for (let s = 60; s < 880; s += 34.4) if (around(s) < .1) lamp(s, e); for (let s = 887; s < 1530; s += 33.4) lamp(s, e); }
 
-  // --- the park end: pylons, low walls and the two lions ----------------------------------------------------------------
+  // --- the park end: pylons and low walls; the lions are in lions-gate-lions.js ----------------------------------------------------------------
   for (const e of [1, -1]) {
     const z = deck(6), g = (s, v) => ground(s, v) - 1, B = (s0, s1, v0, v1, h, style) => block(s0, s1, ...[e * v0, e * v1].sort((a, b) => a - b), g(s0, e * v0), z + h, style);
-    B(5.2, 9.9, 7.4, 10.4, 6.4); B(5.5, 9.6, 7.7, 10.1, 7.3); B(5.9, 9.2, 8.1, 9.7, 8); B(9.9, 18.6, 9.4, 9.9, 2.9); B(18.6, 21.2, 6, 9.3, 3); B(21.2, 24.6, 6, 7.4, 1.35); B(1, 5.2, 7.5, 9.6, 1.05); lion(site, on(4.6, e * 8.55, z + 1.05));
+    B(5.2, 9.9, 7.4, 10.4, 6.4); B(5.5, 9.6, 7.7, 10.1, 7.3); B(5.9, 9.2, 8.1, 9.7, 8); B(9.9, 18.6, 9.4, 9.9, 2.9); B(18.6, 21.2, 6, 9.3, 3); B(21.2, 24.6, 6, 7.4, 1.35); B(1, 5.2, 7.5, 9.6, .75); B(1.1, 5.2, 7.62, 9.48, .9); B(1.2, 5.2, 7.74, 9.36, 1.05);
+    for (let i = 0; i < 5; i++) { const v = 7.94 + i * .48; B(5.08, 5.3, v - .13, v + .13, 5.9); if (i && i < 4) B(5.38, 5.6, v - .13, v + .13, 6.95); }      // ribs that run up the front
   }
   site.floats(...on(SOUTH, 0).slice(0, 2), 14, 121).floats(...on(NORTH, 0).slice(0, 2), 14, 121);
-}
-
-// A lion lying down with its head up and its paws forward, facing the park; in plain blocks as the real ones are carved.
-function lion(site, [x, y, z]) {
-  const f = [-UX, -UY], n = [-f[1], f[0]], P = (u, w, h) => [x + f[0] * u + n[0] * w, z + h, -(y + f[1] * u + n[1] * w)], ring = (u, w, h0, h1, k = .72) => [[-w, h0], [w, h0], [w, h0 + (h1 - h0) * .6], [w * k, h1], [-w * k, h1], [-w, h0 + (h1 - h0) * .6]].map(([a, h]) => P(u, a, h)), pale = { c: '#b7b3a7', r: .9, finish: FINISH.concrete };
-  const loft = (rows) => site.kit.loft(rows, pale, { closed: true, caps: true });
-  loft([ring(0, .42, 0, .75), ring(.35, .62, 0, 1.12), ring(1.2, .56, 0, 1.05), ring(2, .6, 0, 1.45), ring(2.5, .62, .1, 1.75), ring(2.7, .45, .5, 1.6)]);                 // body and chest
-  loft([ring(2, .42, 1.2, 2.25), ring(2.25, .72, 1, 2.6), ring(2.6, .68, 1.05, 2.62), ring(2.85, .42, 1.3, 2.45)]); loft([ring(2.8, .3, 1.5, 2.3), ring(3.1, .26, 1.5, 2.1), ring(3.25, .2, 1.55, 1.95)]);      // mane, face
-  for (const e of [-1, 1]) { const paw = (u, w, h) => [[-w, 0], [w, 0], [w, h], [-w, h]].map(([a, q]) => P(u, e * .42 + a, q)); loft([paw(1.9, .2, .5), paw(3.3, .19, .36), paw(3.55, .2, .26)]); const hind = (u, h) => [[.3, 0], [.78, 0], [.72, h], [.3, h]].map(([a, q]) => P(u, e * a, q)); loft([hind(.1, .5), hind(.6, .95), hind(1.2, .6), hind(1.5, .25)]); }
 }

@@ -1,8 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ships at anchor. Each lies astern of its anchor and swings round it, slowly, with its bow to the wind, as ships on one roadstead
 // do together. Far off they are drawn with few triangles. They are solid for whatever flies or sails. Which ships lie where belongs
 // to the city: see models/english-bay-ships.js there.
 import * as THREE from 'three';
 import { kitMaterial } from '../world/kit.js';
+import { slim } from '../world/slim.js';
 import { SHIPS, ship, lights, height } from '../world/ships.js';
 import { stand } from '../world/fleet.js';
 
@@ -18,8 +20,8 @@ export class Ships {
   // plan: [{ at: [east, north] of the anchor, kind, up: how far it rides above its loaded waterline in m, tone, lie: turned away from the others by so much }]
   // bows: the direction the bows point to in each wind
   constructor(plan, bows, sea) {
-    this.group = new THREE.Group(); this.bows = bows; this.sea = sea; this.t = 0; const mat = kitMaterial({ key: 'ship', patch: { noCityShadow: true } }); this.draw = {};
-    for (const kind of new Set(plan.map((p) => p.kind))) { const n = plan.filter((p) => p.kind === kind).length; this.draw[kind] = [false, true].map((low) => { const g = ship(kind, low), m = new THREE.InstancedMesh(g, mat, n); g.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); m.count = 0; m.frustumCulled = false; this.group.add(m); return m; }); }
+    this.group = new THREE.Group(); this.bows = bows; this.sea = sea; this.t = 0; const mat = kitMaterial({ key: 'ship', slim: true, patch: { noCityShadow: true } }); this.draw = {};
+    for (const kind of new Set(plan.map((p) => p.kind))) { const n = plan.filter((p) => p.kind === kind).length; this.draw[kind] = [false, true].map((low) => { const g = slim(ship(kind, low)), m = new THREE.InstancedMesh(g, mat, n); g.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4)); m.count = 0; m.frustumCulled = false; this.group.add(m); return m; }); }
     this.ships = plan.map(({ at, kind, up = 0, tone, lie = 0 }, i) => { const c = new THREE.Color(tone), { L } = SHIPS[kind]; return { at, kind, up, lie, L, tone: [c.r, c.g, c.b, 1], lamps: lights(kind), a: null, x: 0, y: 0, c: 1, s: 0, seed: i * 1.618 }; }); this.all = Object.values(this.draw).flat();
   }
   // how high the ships stand above the still sea at a place, 0 beside them

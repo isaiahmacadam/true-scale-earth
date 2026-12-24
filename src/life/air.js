@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Planes in the sky and on the harbour that fly by themselves: airliners on their way to and from the airport, and seaplanes
 // that come and go. Where they fly, and how often, belongs to the city: see models/air-traffic.js there.
 import * as THREE from 'three';

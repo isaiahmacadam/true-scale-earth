@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Paving is level up to its edge. The scan runs on over that edge: down a quay to the water, or down into a sunken court,
 a light well or the ramp of a parkade. A height grid turns such a drop into a slope that bends the paving, so the land gets
 its own height here, and the drop is left to walls."""
@@ -43,12 +44,13 @@ def refill(v, lost):
 
 def brink(v, sea, hard, inside, reach=16, drop=1.):
     """Paving beside the water where the scan already looks down the quay or onto the boulders at its foot. A lower walk is
-    kept: it is flat, and at least 4 m wide."""
+    kept: it is flat, and at least 4 m wide. So is a trail on the shore below a bluff: no quay here stands more than 5 m above the sea."""
     wet = ndi.distance_transform_edt(~sea); land = np.where(sea | ~hard, -99, v); disk = np.hypot(*np.mgrid[-5:6, -5:6]) <= 5
     strip = (wet <= 4) & (ndi.distance_transform_edt(~hard) <= 3)              # a few metres of grass between a walk and the water belong to the walk
     near = ~sea & (hard | strip) & (wet <= reach); high = ndi.grey_dilation(land, footprint=disk); gy, gx = np.gradient(ndi.gaussian_filter(v, .7))
     level = ndi.binary_opening((np.hypot(gx, gy) < .12) & (v > CFG["sea_level"] + 1.6), iterations=2); lost = near & ~inside & (high - v > drop) & ~level
     lost |= near & ~inside & (v < CFG["sea_level"] + 1.2) & (high > CFG["sea_level"] + 1.8)
+    lost &= high < CFG["sea_level"] + 5
     lost = ndi.binary_dilation(ndi.binary_opening(lost, iterations=1), iterations=2) & near; print("paving at the water's edge brought back to its level:", int(lost.sum()), "m2"); return refill(v, lost | sea), lost
 
 

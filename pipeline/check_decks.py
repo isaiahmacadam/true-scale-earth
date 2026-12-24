@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Look at every bridge, raised track and footbridge for shapes that cannot be real. Run after 05_ground.py.
 
 It reports slopes that are too steep, sudden steps, decks that stand far too high, and ends that hang in the air: an end
@@ -9,7 +10,7 @@ from scipy.spatial import cKDTree
 from common import *
 
 KNOWN = 11                                                # small ones left on 23 December 2026; only ever make this lower
-G = pickle.load(open(CACHE / "ground.pkl", "rb")); ground = np.load(CACHE / "ground.npy"); D = G["decks"]; RAIL = ("subway", "standard_gauge", "light_rail"); STREET = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service")
+G = pickle.load(open(CACHE / "ground.pkl", "rb")); ground = firm(); sea = np.load(CACHE / "sea.npy"); D = G["decks"]; RAIL = ("subway", "standard_gauge", "light_rail"); STREET = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street", "service")
 LX, LY = X0 - OX, Y0 - OY
 def floor(c): return ground[np.clip((c[:, 1] + OY - Y0).astype(int), 0, ground.shape[0] - 1), np.clip((c[:, 0] + OX - X0).astype(int), 0, ground.shape[1] - 1)]
 P = np.vstack([d["c"] for d in D]); Z = np.concatenate([d["z"] for d in D]); O = np.concatenate([[i] * len(d["z"]) for i, d in enumerate(D)]); tree = cKDTree(P); bad = []
@@ -28,6 +29,8 @@ for i, d in enumerate(D):
         if h[k] < 1.6 or not (LX + 8 < p[0] < X1 - OX - 8 and LY + 8 < p[1] < Y1 - OY - 8): continue
         near = [j for j in tree.query_ball_point(p, 9) if O[j] != i]
         if any(abs(Z[j] - z[k]) < 1.2 for j in near): continue
+        over = lambda q: sea[int(np.clip(q[1] + OY - Y0, 0, sea.shape[0] - 1)), int(np.clip(q[0] + OX - X0, 0, sea.shape[1] - 1))]
+        if over(p) and not over(c[-1 - k if k else -1]) and h[-1 - k if k else -1] < 1.6: continue      # a lookout: it starts on land and ends over the water
         if roofs.contains(Point(p)): continue             # a walkway or a train that goes into a building
         a, b = streets.query(p, k=6)
         if ((a < 12) & (np.abs(prof["z"][b] - z[k]) < 1.2)).any(): continue

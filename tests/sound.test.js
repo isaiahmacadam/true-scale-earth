@@ -1,9 +1,11 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The sounds are arithmetic, so a test can check them without ears: level, silence at both ends, loops that close, direction and distance.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RECIPES } from '../src/sound/recipes.js';
 import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
+import { spare } from '../src/sound/record.js';
 import { Quietly, SKIES, TUNES, arrange, line } from '../src/sound/music.js';
 import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
 import { silence } from '../src/sound/unlock.js';
@@ -53,8 +55,19 @@ test('whoever stands still hears nothing that goes on without a break, wherever 
   for (const beach of [false, true]) for (const trees of [0, 1]) for (const busy of [0, 1]) { const a = new Around(s, { skyline: { deck: () => null, sea: 0 }, terrain: {}, city: { tiles: new Map() }, streets: {}, man: { tile: 400, grid: [0, 0] } }); a.look = () => {}; Object.assign(a, { water: [{ ...at, beach }], trees, busy }); for (let t = 0; t < 60; t += .1) a.update(.1, { x: 0, y: 0, z: 0, v: 0, dist: 0 }, { hour: 14, day: 160, rain: 0, wet: 0, wind: 6, light: { rise: 5, set: 21 }, traffic: 'heavy', playing: true }); }
   assert.deepEqual([...new Set(asked)], []); for (const n of ['breeze', 'leaves', 'hum', 'lap']) assert.ok(RESTING.has(n));
 });
-test('background music is rare: only by the sea or high up, after a while, never early and never twice in a row', () => {
-  const run = (kind, minutes, seed, on = true) => { const rnd = dice(seed), q = new Quietly({ players: [], bus: { music: {} }, to() {} }, typeof rnd === 'function' ? rnd : () => rnd.rnd()), starts = []; q.on = on; q.p = { notes: null, begin(t) { this.notes = [t]; this.end = 1500; starts.push([q.time, t]); }, step() { if (--this.end > 0) return true; this.notes = null; return false; } }; for (let t = 0; t < minutes * 60; t += .1) q.step(.1, typeof kind === 'function' ? kind(t) : kind); return starts; };
+test('background music is rare: only by the sea or in the air, after a while, and never twice in a row', () => {
+  const run = (kind, minutes, seed, on = true) => { const rnd = dice(seed), q = new Quietly({ players: [], bus: { music: {} }, to() {} }, typeof rnd === 'function' ? rnd : () => rnd.rnd()), starts = []; q.on = on; q.p = q.disc = { ready: true, notes: null, begin(t) { this.notes = [t]; this.end = 1500; starts.push([q.time, t]); }, step() { if (--this.end > 0) return true; this.notes = null; return false; } }; for (let t = 0; t < minutes * 60; t += .1) q.step(.1, typeof kind === 'function' ? kind(t) : kind); return starts; };
   assert.equal(run(null, 120, 1).length, 0); assert.equal(run('sea', 240, 2, false).length, 0); assert.equal(run((t) => t % 40 < 30 ? 'sea' : null, 240, 3).length, 0);
-  for (let seed = 1; seed < 6; seed++) for (const kind of ['sea', 'air']) { const s = run(kind, 240, seed); assert.ok(s.length > 1 && s.length < 16, `${s.length} pieces in four hours`); s.forEach(([t, k], i) => assert.ok(i ? t - s[i - 1][0] > 900 && k !== s[i - 1][1] : t > 300)); }
+  for (let seed = 1; seed < 6; seed++) for (const kind of ['sea', 'air']) { const s = run(kind, 240, seed); assert.ok(s.length > 1 && s.length < 16, `${s.length} pieces in four hours`); s.forEach(([t, k], i) => assert.ok(i ? t - s[i - 1][0] > 900 && (kind === 'air' || k !== s[i - 1][1]) : kind === 'air' ? t > 105 && t < 140 : t > 300)); }
+});
+test('in the air music comes after two minutes, fades in slowly, goes softly on landing, and stops when switched off', () => {
+  const fly = (kind, seconds, off = Infinity) => { let gain = 0; const q = new Quietly({ players: [], bus: { music: {} }, to(_, v) { gain = v; } }, () => .5), out = []; q.p = q.disc = { ready: true, notes: null, begin(t) { this.notes = [t]; }, step: () => true }; for (let i = 0; i < seconds * 10; i++) { if (i / 10 >= off) q.on = false; q.step(.1, kind(i / 10)); if (i % 10 === 9) out.push(gain); } return out; };
+  assert.equal(Math.max(...fly((t) => t % 100 < 90 ? 'air' : null, 1800)), 0);                                            // short hops stay silent
+  const g = fly((t) => t < 200 ? 'air' : null, 230), from = g.findIndex((v) => v > 0); assert.ok(from > 105 && from < 140, `starts after ${from} s`); assert.ok(g[from + 8] < .15 && g[from + 28] === 1); for (let i = 1; i < g.length; i++) assert.ok(Math.abs(g[i] - g[i - 1]) < .3, `a jump at ${i} s`);
+  assert.ok(g[202] > .5 && g[211] === 0); const o = fly(() => 'air', 600, 180); assert.equal(o[179], 1); assert.equal(Math.max(...o.slice(189)), 0);
+});
+test('the recording is fetched only on a longer flight, never on a slow connection, and a flight without it stays silent', () => {
+  const fly = (seconds, on = true) => { let asked = 0; const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5); q.on = on; q.record = () => { asked++; return { ready: false }; }; for (let i = 0; i < seconds * 10; i++) q.step(.1, 'air'); return [asked, q.playing]; };
+  assert.deepEqual(fly(20), [0, false]); assert.deepEqual(fly(900), [1, false]); assert.deepEqual(fly(900, false), [0, false]);
+  assert.ok(spare(undefined)); assert.ok(spare({ effectiveType: '4g' })); for (const c of [{ saveData: true, effectiveType: '4g' }, { effectiveType: '3g' }, { effectiveType: 'slow-2g' }]) assert.ok(!spare(c));
 });

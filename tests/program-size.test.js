@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The size check of the program: what is needed for the start counts together, everything else by itself.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { programSize } from '../tools/program-size.mjs';

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sitting down on a real bench on the seawall, and standing up again.
 import test from 'node:test';
 import assert from 'node:assert/strict';

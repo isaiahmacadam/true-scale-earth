@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Siwash Rock, Lumberman's Arch and plain stand-ins for the artworks along the Stanley Park seawall. Shape and height of the
 // rock, the arch and the boulder: federal laser scan 2018. Positions of the artworks: OpenStreetMap. Looks: photos on
 // Wikimedia Commons. The artworks, above all the poles, belong to their carvers, families and nations: they stay plain

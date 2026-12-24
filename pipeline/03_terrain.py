@@ -1,3 +1,4 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Clean bare-ground model: ignore ground returns inside building pits, fill smoothly,
 smooth along streets. Writes ground.npy (1 m) and the 4 m grid the game loads."""
 import json
@@ -43,11 +44,13 @@ def drowned(g, sea):
 
 def quays(v, dsm, inside, sea, reach=16):
     """Quays and decks stand on piles at the height of the land behind them. The scan files them under "not ground", so the
-    bare-ground model sags to the water there. Where the scanned surface continues the level of the land, take it."""
-    from scipy.ndimage import distance_transform_edt, median_filter as mf, binary_opening
-    top = mf(dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)), 3); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
+    bare-ground model sags to the water there. Where the scanned surface continues the level of the land, take it. A quay is even:
+    below a wooded bank, branches at the height of the bank's top once passed for one and made the seawall path rise by 7 m."""
+    from scipy.ndimage import distance_transform_edt, median_filter as mf, binary_opening, uniform_filter
+    raw = dsm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3)); top = mf(raw, 3); gy, gx = np.gradient(top); even = uniform_filter(((np.abs(raw - top) < .12) & (np.hypot(gx, gy) < .2)).astype(np.float32), 7); wet = distance_transform_edt(~sea); inland = (wet >= reach) & ~inside
     far, (j, i) = distance_transform_edt(~inland, return_indices=True); level = gaussian_filter(v, 2)[j, i]; near = ~sea & (wet < reach) & (far < reach * 2)
-    hit = binary_opening(near & ~inside & (np.abs(top - level) < 1.5) & (top - v > .4)); reachable = near & (distance_transform_edt(~hit) < 7); w = gaussian_filter(hit.astype(np.float32), 2.5); z = gaussian_filter(np.where(hit, top, 0).astype(np.float32), 2.5) / np.maximum(w, 1e-4)
+    hit = binary_opening(near & ~inside & (level < CFG["sea_level"] + 12.5) & (np.abs(top - level) < 1.5) & (top - v > .4)); lab, n = label(hit, np.ones((3, 3))); n_ = np.maximum(np.bincount(lab.ravel()), 1); firm = np.bincount(lab.ravel(), (even > .25).ravel()) / n_ >= .3; firm[0] = False
+    print("treetops at the shore that are no quays:", int(n_[1:][~firm[1:]].sum()), "m2"); hit = firm[lab]; reachable = near & (distance_transform_edt(~hit) < 7); w = gaussian_filter(hit.astype(np.float32), 2.5); z = gaussian_filter(np.where(hit, top, 0).astype(np.float32), 2.5) / np.maximum(w, 1e-4)
     out = np.where(reachable & (w > .02) & (z > v), z, v); fixed = out > v + .2; print("quays lifted to their scanned height:", int(fixed.sum()), "m2")
     return out.astype(np.float32)
 
