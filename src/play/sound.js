@@ -12,7 +12,7 @@ export class Sound extends Mixer {
   music = new Quietly(this);                               // music.on switches it off
   // Best called from inside a tap: without one a phone keeps the sound waiting.
   start() {
-    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs && !this.greeted) this.chime(); if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
+    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
     if (apple() && this.on) (this.media ||= new Unlock()).play(); if (this.c.state !== 'running') this.c.resume()?.catch?.(() => {});
   }
   // the worker makes the sounds; where it can't start, the game makes them itself
@@ -42,8 +42,8 @@ export class Sound extends Mixer {
     if (this.c) { this.looked = performance.now(); if (this.c.currentTime !== this.last) { this.last = this.c.currentTime; this.ticked = this.looked; } } if (this.asleep()) return; Object.assign(this.ear, ear); this.around?.update(dt, me, w); const v = me.fly ? 0 : Math.abs(me.v), s = Math.min(1.8, v / 16) * (1 - .27 * this.cover);
     this.gust = (this.gust || 1) + (Math.random() - .5) * dt * 2.5 + (1 - (this.gust || 1)) * dt; this.to(this.wind.g.gain, Math.min(.12, s * s * .08 / (1 + s * .5) * this.gust), .12); this.to(this.wind.k.frequency, 300 + s * 560, .12);
     const roll = !me.walk && !me.fly && !me.air, scooter = me.kind === 'scooter', hum = roll ? Math.min(1, v / 2) * (me.drive * .8 + .2 * scooter) : 0; this.to(this.motor.m.gain, hum * (scooter ? .011 : .006), .1); for (const [o, r] of this.motor.o) this.to(o.frequency, (scooter ? 70 + v * 30 : 95 + v * 24) * r, .08);
-    if (roll && !scooter && v > 1 && !(me.drive > 0)) {
-      this.bed('freewheel', Math.min(.42, (v - 1) * .09), { slow: .05, cut: 4400 + Math.min(1, v / 10) * 3600, rate: Math.min(2.4, Math.max(.3, v / 5)) });
+    if (roll && !scooter && v > 1 && !(me.drive > 0) && !this.rests('freewheel')) {
+      this.bed('freewheel', Math.min(.42, (v - 1) * .09), { slow: .05, cut: 3200 - Math.min(1, v / 12) * 650, rate: Math.min(2.4, Math.max(.3, v / 5)) });
     } else if (this.beds.has('freewheel')) this.bed('freewheel', 0, { slow: .05 });
     this.mix(dt); for (const m of this.players) m.step(dt); this.music.step(dt, !w.playing ? w.calm ? 'title' : null : me.fly ? me.up ? 'air' : null : v < .6 && this.around?.overSea(ear) ? 'sea' : null, me.fly ? 1.2 : 1);
   }
@@ -80,5 +80,4 @@ export class Sound extends Mixer {
   }
   // two soft notes: something is in the way
   warn() { if (!this.c) return; const c = this.c, t = c.currentTime; for (const d of [0, .16]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 740; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.07, t + d + .015); g.gain.exponentialRampToValueAtTime(.0004, t + d + .14); o.connect(g).connect(this.signs); o.start(t + d); o.stop(t + d + .16); } }
-  chime() { if (!this.c) return; this.greeted = true; const c = this.c, t = c.currentTime; [523.25, 659.25, 783.99].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.09, t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0004, t + i * .09 + 1.2); o.connect(g).connect(this.signs); o.start(t + i * .09); o.stop(t + i * .09 + 1.3); }); }
 }

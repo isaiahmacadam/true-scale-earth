@@ -91,8 +91,17 @@ const wash = (k) => { const s = 15; return mix(k, s, [k.swell(k.filter(k.noise(s
 const tips = (k) => { const s = 3.2, d = k.empty(s), top = k.span(.75, 1.15); k.add(d, k.shape(k.filter(k.noise(s), 'low', k.span(150, 230), .8), [[0, 0], [top * .6, .3], [top, 1], [top + .5, .25], [s, 0]]), 0, 1.4); k.add(d, k.shape(k.filter(k.filter(k.noise(s), 'band', k.span(520, 760), .5), 'low', 1900), [[0, 0], [top * .5, .15], [top + .1, 1], [top + .9, .4], [s, 0]])); return k.add(d, k.shape(k.swell(k.filter(k.noise(s), 'high', 2600, .5), .55, .09), [[0, 0], [top * .5, .03], [top, .2], [top + .35, .42], [top + .9, .16], [s, 0]]), 0, .8); };
 // it runs up the sand: a hiss that opens, spreads and gets thinner
 const runs = (k) => { const s = 3.4, d = k.empty(s), a = k.span(.6, 1), foam = k.swell(k.filter(k.filter(k.noise(s), 'high', 1500, .4), 'low', 7600), .5, .07); k.add(d, k.shape(foam, [[0, 0], [a, .9], [a + .6, 1], [2.3, .4], [s, 0]])); return k.add(d, k.shape(k.swell(k.filter(k.noise(s), 'band', k.span(620, 900), .5), .5, .3), [[0, 0], [a * .8, 1], [1.9, .35], [s, 0]]), 0, 1.1); };
-// it draws back: thousands of small bubbles burst, and pebbles and bits of shell roll along
-const draws = (k) => { const s = 4, d = k.empty(s), fizz = k.grains(k.empty(s), 1500, { f: [2600, 9000], len: [.0005, .0022], noise: .7 }), roll = k.grains(k.empty(s), k.span(60, 120), { f: [900, 3300], len: [.0015, .005], noise: .25 }); k.add(d, k.shape(fizz, [[0, 0], [.7, .8], [1.5, 1], [3, .35], [s, 0]])); k.add(d, k.shape(roll, [[0, 0], [1, .7], [2.1, 1], [s, 0]]), 0, .8); return k.add(d, k.shape(k.filter(k.noise(s), 'band', k.span(1300, 1900), .6), [[0, 0], [1, 1], [2.4, .4], [s, 0]]), 0, .2); };
+// A thin sheet of water drains away. The foam breaks up first, leaving a little grit in the wash.
+const draws = (k) => {
+  const s = 4, peak = k.span(1.1, 1.6);
+  const wash = k.swell(k.filter(k.noise(s), 'band', k.span(670, 930), .65), .48, .19);
+  const foam = k.grains(k.empty(s), 930, { f: [1300, 4600], len: [.0008, .0025], noise: .84 });
+  const grit = k.grains(k.empty(s), k.span(90, 155), { f: [580, 1950], len: [.001, .003], noise: .55 });
+  k.shape(wash, [[0, 0], [peak, 1], [2.5, .62], [s, 0]]);
+  k.add(wash, k.shape(foam, [[0, 0], [.8, 1], [1.7, .48], [3.3, 0], [s, 0]]), 0, .61);
+  k.add(wash, k.shape(grit, [[0, 0], [peak, .55], [2.2, 1], [s, 0]]), 0, .48);
+  return k.filter(wash, 'low', 4150, .6);
+};
 const lap = (k) => { const s = 9, d = k.empty(s); for (let t = .1; t < s - 1; t += k.span(.35, 1.1)) { const l = k.span(.35, .85), f = k.span(380, 950), e = k.shape(k.filter(k.noise(l), 'band', f, .8), [[0, 0], [l * .22, 1], [l * .5, .35], [l, 0]]); k.add(d, e, t, k.span(.35, 1)); for (let b = k.rnd() * 4 | 0; b > 0; b--) { const f0 = k.span(420, 1150), q = k.span(.03, .07); k.add(d, k.shape(k.tone(q, [[0, f0], [q, f0 * 1.5]], [1]), [[0, 0], [q * .2, 1], [q, 0]]), t + k.rnd() * l, k.span(.05, .2)); } } return k.add(d, k.filter(k.noise(s), 'low', 300, .6), 0, .12); };
 
 const voice = (k, s, f0, [a, b], g) => { const parts = []; for (let h = 1; h < 14; h++) { const f = f0 * h; parts.push((Math.exp(-(((f - a) / 160) ** 2)) + .5 * Math.exp(-(((f - b) / 220) ** 2)) + .04) / h ** .4); } const d = k.tone(s, [[0, f0 * k.span(.94, 1.06)], [s * .4, f0 * k.span(.98, 1.14)], [s, f0 * k.span(.82, .96)]], parts, .5); for (let i = 0; i < d.length; i++) d[i] *= g; return k.shape(d, [[0, 0], [s * .25, 1], [s * .7, .8], [s, 0]]); };
@@ -157,8 +166,8 @@ const freewheel = (k) => {
   const d = k.empty(4), interval = 3.75 / (9 * 22);
   for (let t = 0; t < 4; t += interval) {
     const hit = k.shape(k.noise(.004), [[0, 0], [.00025, 1], [.001, .4], [.004, 0]]);
-    const tick = k.filter(k.add(k.empty(.009), hit), 'band', 2950, 5);
-    k.add(tick, k.filter(hit, 'band', 1550, 2), 0, .8);
+    const tick = k.filter(k.add(k.empty(.009), hit), 'band', k.span(1550, 1850), 1.9);
+    k.add(tick, k.filter(hit, 'band', 860, 1.3), 0, 1.25);
     k.add(d, tick, t, k.span(.7, 1.1));
     k.add(d, tick, t + k.span(.001, .002), .4);
   }
@@ -210,11 +219,11 @@ export const RECIPES = {
   'tyre-asphalt': { bus: 'ride', loop: true, level: -27, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 900, .65), 'low', 2400), .65, .09), k.swell(k.filter(k.noise(4), 'band', 185, 1.1), .4, .22), 0, 1.4) },
   'tyre-stone': { bus: 'ride', loop: true, level: -21, make: joints(false) },
   'tyre-boards': { bus: 'ride', loop: true, level: -19, make: joints(true) },
-  'tyre-gravel': { bus: 'ride', loop: true, level: -21, make: (k) => k.add(k.swell(k.grains(k.empty(4), 420, { f: [470, 3700], len: [.001, .004], noise: .55 }), .25, .042), k.filter(k.noise(4), 'band', 420, .6), 0, .55) },
-  'tyre-grass': { bus: 'ride', loop: true, level: -28, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 2300, .4), 'low', 4200), .24, .06), k.swell(k.filter(k.noise(4), 'low', 230), .18, .13)) },
+  'tyre-gravel': { bus: 'ride', loop: true, level: -23, make: (k) => k.add(k.swell(k.grains(k.empty(4), 420, { f: [360, 2300], len: [.001, .004], noise: .48 }), .25, .042), k.filter(k.noise(4), 'band', 330, .6), 0, .82) },
+  'tyre-grass': { bus: 'ride', loop: true, level: -28, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1150, .6), 'low', 2450), .33, .085), k.swell(k.filter(k.noise(4), 'low', 290), .24, .13), 0, 1.45) },
   'tyre-sand': { bus: 'ride', loop: true, level: -26, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1100, .4), 'low', 2600), .45, .07), k.grains(k.empty(4), 700, { f: [1800, 5200], len: [.0005, .0015], noise: .85 }), 0, .12) },
-  'tyre-wet': { bus: 'ride', loop: true, level: -24, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'high', 2000, .5), 'low', 8200), .55, .05), k.swell(k.filter(k.noise(4), 'band', 930, .9), .12, .17), 0, .85) },
-  freewheel: { bus: 'ride', loop: true, level: -39, make: freewheel },
+  'tyre-wet': { bus: 'ride', loop: true, level: -30, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'high', 980, .5), 'low', 4000), .48, .07), k.swell(k.filter(k.noise(4), 'band', 740, .75), .19, .17), 0, 1.25) },
+  freewheel: { bus: 'ride', loop: true, level: -44, make: freewheel },
   'step-asphalt': { bus: 'ride', level: -39, make: step('asphalt') },
   'step-stone': { bus: 'ride', level: -38, make: step('stone') },
   'step-boards': { bus: 'ride', level: -37, make: step('boards') },
@@ -234,13 +243,13 @@ export const RECIPES = {
   // water
   lap: { bus: 'nature', loop: true, level: -27, near: 8, reach: 130, make: lap },
   surf: { bus: 'nature', loop: true, level: -27, near: 25, reach: 700, make: wash },
-  'wave-tips': { bus: 'nature', level: -20, near: 9, reach: 260, keep: 1, make: tips }, 'wave-runs': { bus: 'nature', level: -24, near: 7, reach: 170, keep: 1, make: runs }, 'wave-draws': { bus: 'nature', level: -29, near: 5, reach: 80, keep: 1, make: draws },
+  'wave-tips': { bus: 'nature', level: -20, near: 9, reach: 260, keep: 1, make: tips }, 'wave-runs': { bus: 'nature', level: -24, near: 7, reach: 170, keep: 1, make: runs }, 'wave-draws': { bus: 'nature', level: -33, near: 5, reach: 80, keep: 1, make: draws },
 
   // rain, by what it falls on
-  'rain-air': { bus: 'nature', loop: true, level: -34, make: (k) => k.swell(k.filter(k.filter(k.noise(5), 'high', 530, .5), 'low', 5300), .65, .6) },
-  'rain-street': { bus: 'nature', loop: true, level: -29, make: rain(620, 5900, 520, 3.1) },
+  'rain-air': { bus: 'nature', loop: true, level: -34, make: (k) => k.swell(k.filter(k.filter(k.noise(5), 'high', 400, .5), 'low', 3550), .65, .6) },
+  'rain-street': { bus: 'nature', loop: true, level: -29, make: rain(450, 3700, 520, 2.8) },
   'rain-leaves': { bus: 'nature', loop: true, level: -29, make: rain(320, 3300, 220, 5.4) },
-  'rain-water': { bus: 'nature', loop: true, level: -30, make: rain(1250, 7800, 770, 2.4) },
+  'rain-water': { bus: 'nature', loop: true, level: -30, make: rain(720, 4600, 770, 2.1) },
   'rain-roof': { bus: 'nature', loop: true, level: -27, make: rain(145, 1350, 160, 6) },
   drip: { bus: 'nature', level: -26, near: 3, reach: 30, make: (k) => { const f = k.span(900, 1700); return k.shape(k.tone(.09, [[0, f], [.09, f * 1.7]], [1, .1]), [[0, 0], [.003, 1], [.03, .35], [.09, 0]]); } },
 
