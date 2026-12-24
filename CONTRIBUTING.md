@@ -1,5 +1,7 @@
 # How to help
 
+True Scale Earth was created by [Isaiah Macadam](https://github.com/isaiahmacadam) and grows with everyone who adds to it. Your own work is credited to you.
+
 This guide is for people and for their AI agents. The same rules apply to both. The person who submits is responsible for the result. AI help of any kind must come from a model in [APPROVED_MODELS.md](APPROVED_MODELS.md): Claude Opus 5.6, GPT Astra 6.3, Claude Fable above 5.2, or later. You need no AI to share a detail or a photo.
 
 What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. So pick one ask and stay with it, and go on only when it passes [the comparison below](#world-class-at-its-size). We decline large bulk submissions.

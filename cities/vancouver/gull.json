@@ -1,5 +1,6 @@
 {
-  "_help": "Playing as a gull, read by src/play/seagull.js. spots: where a gull stands that you can be, [east, north, the way it looks in radians], map metres. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. No food and no jokes where people.json says quiet.",
+  "_help": "Playing as a gull, read by src/play/seagull.js. name: what the gull is called; people talk about it in lines.json, but never say that one can be it. spots: where a gull stands that you can be, [east, north, the way it looks in radians], map metres. busy: places where many people have something to eat, reach in metres, share: how many of those who have a hand free, food: what is likely there. foods: points are for how hard it is to get away with. lines: what somebody calls after you, 60 characters at most. Kind and about habits, never about a person: nobody is hurt, all anyone loses is lunch. A line that a stranger wouldn't understand says why. No food and no jokes where people.json says quiet.",
+  "name": "Davie",
   "spots": [
     { "name": "Jack Poole Plaza", "at": [262, 606, 2.4] },
     { "name": "English Bay", "at": [-1606, 112, 3.3] },

@@ -45,10 +45,11 @@ Three more places make sounds of their own. Change only the lines of the sound t
 
 | Sounds | Why |
 |---|---|
-| Wind in leaves and needles, breeze, hum of the city, water at the wall, surf far out, freewheel | Never stopped. If they come back, then as something that swells and goes away again |
+| Wind in leaves and needles, breeze, hum of the city, water at the wall, surf far out | Never stopped. If they come back, then as something that swells and goes away again |
 | Gulls, crow, songbirds, dogs | Slid up and down in pitch, unreal |
 | Every footstep, and the thump after a jump | "Still terrible", said the player about the steps made in code |
 | Drip, creaking dock, ting of a mast, ball, shop bell, crossing signals | Springy or toylike |
+| Wheels on cobblestone, brick and boards (`tyre-stone`, `tyre-boards`), the ticking while coasting and the hum of the motor (`freewheel`, `motor`) | "Really bad", said the player. The other grounds are softer now and stay on |
 | Crowd, café, bar, the guitarist, reversing truck, train over leaves | Switched off with the rest, not heard again since |
 | `gull-flap`, `gull-snatch`, `gull-gulp`, `gull-brag`, `gull-shoo`, `gull-feet` | Not made yet. Playing as a gull asks for them: a soft wing beat close to the ear (0.3 s), a peck with a rustle of paper (0.3 s), a small funny swallow (0.4 s), a proud laughing call (2 s), a swish of a jacket (0.5 s), two soft pats of webbed feet (0.15 s) |
 

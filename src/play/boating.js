@@ -3,6 +3,7 @@
 // pushes at the stern, so the boat swings round its bow and slides outwards a little, lifts itself out of the water with speed and
 // leans into its turns, and it follows the waves that you see. It bumps softly into docks, boats, walls and shores, nothing breaks,
 // and it can be tied up at any dock or beach. Loads after the start and puts itself into the list of vehicles.
+import { Outboard } from '../sound/outboard.js';
 import { VEHICLES } from './vehicles.js'; import { stands } from './resume.js';
 import { Motorboat } from './motorboat.js'; import { moving, trail } from '../world/wakes.js';
 import { rise } from '../world/heave.js'; import { swell } from '../world/swell.js';
@@ -148,12 +149,12 @@ Object.assign(VEHICLES, { motorboat: Object.assign(SPEC, {
 
 // Puts the boat into the game. berths: [[east, north, heading, name], ...], each a point on the edge of a dock that lies to its left.
 // There is one boat, and it waits where you left it; from 600 m on, at the berth that is nearest to you. It only changes its place while you can't see it.
-export function moorings({ scene, garage, rider: r, ripples, moving: each }, berths) {
-  const ride = new Motorboat(scene), q = stall(r); ride.wake.ripples = ripples; stirred = (x, y) => ripples.height(x, y); ride.sky = r.sky; q.all = berths.map(([x, y, a, name]) => ({ x: x + sin(a) * 1.2, y: y - cos(a) * 1.2, a, name, z: r.sky.sea })); trail([wake], 5, 2.1); let t = 0, was = [1e9, 0];
+export function moorings({ scene, garage, rider: r, ripples, moving: each, sound }, berths) {
+  const ride = new Motorboat(scene), q = stall(r); ride.wake.ripples = ripples; stirred = (x, y) => ripples.height(x, y); ride.sky = r.sky; q.all = berths.map(([x, y, a, name]) => ({ x: x + sin(a) * 1.2, y: y - cos(a) * 1.2, a, name, z: r.sky.sea })); trail([wake], 5, 2.1); const motor = new Outboard(sound); let t = 0, was = [1e9, 0];
   const tend = () => {
     const driving = !r.walk && garage.last === 'motorboat'; if (driving) return; if (q.left && hypot(q.left.x - r.x, q.left.y - r.y) > 600) q.left = null; const near = q.all.reduce((a, b) => (hypot(b.x - r.x, b.y - r.y) < hypot(a.x - r.x, a.y - r.y) ? b : a)), out = (p) => hypot(p.x - r.x, p.y - r.y) > 170, trip = hypot(r.x - was[0], r.y - was[1]) > 80; was = [r.x, r.y];      // after a trip across the map everything is new
     if (near !== q.home && (!q.home || q.left || (out(q.home) && (trip || out(near))))) { q.home = near; if (!q.left) garage.settle('motorboat'); }
   };
-  each.push((dt) => { if ((t -= dt) <= 0) { t = .5; tend(); } const on = !r.walk && garage.last === 'motorboat', p = on ? r : ride.at || r; wake.x = p.x; wake.y = p.y; wake.a = p.a; wake.v = on ? r.v : 0; });
+  each.push((dt) => { if ((t -= dt) <= 0) { t = .5; tend(); } const on = !r.walk && garage.last === 'motorboat', p = on ? r : ride.at || r; wake.x = p.x; wake.y = p.y; wake.a = p.a; wake.v = on ? r.v : 0; motor.update(dt, on ? r : null, ride.first); });
   garage.join('motorboat', ride); tend(); garage.settle('motorboat'); return ride;
 }

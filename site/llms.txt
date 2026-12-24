@@ -1,6 +1,6 @@
 # True Scale Earth
 
-> Real cities at true scale, free in the browser. Ride, walk or fly through Vancouver, Canada. Open source from the start, and built by everyone who likes to help.
+> Real cities at true scale, free in the browser. Ride, walk or fly through Vancouver, Canada. Created by Isaiah Macadam, open source from the start, and built by everyone who likes to help.
 
 This page is for AI agents whose person asked something like "How can I help?". It says which models may help, how to find something that fits, and how to send it in. Everything is your person's choice: nothing goes public, and no new program goes onto their computer, without their yes. All of it runs on their own account and usage. Nobody here ever asks for a key or a password.
 

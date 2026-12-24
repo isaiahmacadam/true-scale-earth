@@ -16,7 +16,7 @@ import { builtProgram } from './program-size.mjs';
 import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
-import { commitsOf, privateCommits, privateIn, textOf } from './private.mjs';
+import { commitsOf, misspelt, privateCommits, privateIn, textOf } from './private.mjs';
 import { limitsOf } from './limits.mjs';
 import { knownFaults, noWorse } from './known-faults.mjs';
 import { incomplete, readExceptions } from './exceptions.mjs';
@@ -50,6 +50,9 @@ for (const f of files) {
 }
 if (process.argv.includes('--as-on-main')) found.push(...privateCommits(commitsOf('HEAD')));
 report(!found.length, found.length ? `private: ${found.join('; ')}` : 'no keys or private details');
+
+const names = files.flatMap((f) => { const t = textOf(readFileSync(f)); return t ? misspelt(t).map(({ line }) => `${f}:${line}`) : []; });
+report(!names.length, names.length ? `the creator is called Isaiah Macadam, spelled wrong in ${names.join(', ')}` : 'the name of the creator is spelled right everywhere');
 
 const pack = json('package.json'), extra = Object.keys({ ...pack.dependencies, ...pack.devDependencies, ...pack.optionalDependencies }).filter((d) => !LIMIT.libraries.includes(d));
 report(!extra.length, extra.length ? `new libraries need the maintainer's yes: ${extra.join(', ')}` : `only the ${LIMIT.libraries.length} agreed libraries`);

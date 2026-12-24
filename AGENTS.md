@@ -1,5 +1,7 @@
 # For AI agents
 
+True Scale Earth was created by Isaiah Macadam. Leave that credit where it stands, in the files and on the pages. The name is written exactly like this, with one capital letter in each word, and a check refuses any other spelling.
+
 These rules apply to every model.
 
 **First: which model and version are you?** Check yourself against [APPROVED_MODELS.md](APPROVED_MODELS.md) before you start, for any kind of work. If you are on the list, say nothing about it and begin. If you aren't, stop and tell the person. If you can't tell, ask them once, before you start, which model their app shows.

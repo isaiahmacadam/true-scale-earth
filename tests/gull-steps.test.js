@@ -51,3 +51,15 @@ test('the skin of the neck never folds, and the near shape stays inside its limi
     }
   }
 });
+
+test('in the air the legs go with the body and never show above it, however it is tilted and however far they are drawn in', () => {
+  for (const fine of [0, 1]) {
+    const b = new GullBody(new THREE.Scene(), new THREE.MeshBasicMaterial(), fine), W = b.across, at = (k) => [0, 1, 2].map((q) => b.pos[k * 3 + q]); let worst = -9, what = '';
+    for (const pitch of [-.5, -.2, 0, .25, .5]) for (const bank of [-.75, 0, .75]) for (const legs of [0, .2, .4, .6, .8, 1]) for (const tread of [0, .5]) for (const open of [.5, 1]) {
+      b.pose({ open, legs, tread, pitch, bank, ground: false, v: 9, power: .5, beat: .2 }); const rows = []; for (let i = 0; i < b.trunkRows; i++) { const t = at(b.skin + i * W + (W >> 2)), u = at(b.skin + i * W + Math.floor(W * 3 / 4)); rows.push([t.map((v, q) => (v + u[q]) / 2), t.map((v, q) => (v - u[q]) / 2)]); }
+      // how far above the middle of the body, 1 is its back: the foot stays below, the heel may hide inside
+      for (const l of b.legs) for (const [n, from, count, most] of [['foot', l.web, 4 * (fine ? 9 : 5), -.2], ['shank', l.shank, 5 * (fine ? 8 : 5), .8]]) for (let k = from; k < from + count; k++) { const p = at(k); let best = 1e9, up = 0; for (const [m, h] of rows) { const d = apart(p, m), L = Math.hypot(...h); if (d < best) { best = d; up = h.reduce((s, v, q) => s + (p[q] - m[q]) * v, 0) / (L * L); } } if (up - most > worst) { worst = up - most; what = `${n} at ${up.toFixed(2)}, pitch ${pitch}, bank ${bank}, legs ${legs}`; } }
+    }
+    assert.ok(worst < 0, `fine ${fine}: ${what}`);
+  }
+});

@@ -7,19 +7,20 @@
 // happen near the player, and in special.json, under "moments": { "id": "orcas", "name": "...", "note": "...", "place": "...", "hour": 11, "start": "orcas" }
 import { dateOf, daylight } from '../life/calendar.js';
 import { dayOf, due, lightColoursFor, nearest } from '../life/special.js';
+import { seasonOn } from '../life/festive.js';
 import { Fireworks } from '../world/fireworks.js';
 import { setColours, today } from '../world/show.js';
 
 const WAYS = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'];
 const LONG = 240, SHORT = 90;                            // seconds: a show on its date, and one started by the player
-const files = import.meta.glob('../../cities/*/{special,lights}.json');
+const files = import.meta.glob('../../cities/*/{special,lights,festive}.json');
 
 export class Moments {
-  // game: { state, set, year, place, at, hint, sea }; at() says where the player is
+  // game: { state, set, year, place, at, hint, sea, world }; at() says where the player is, world is what festive lights hang on
   constructor(scene, id, game) {
-    this.g = game; this.show = new Fireworks(scene, game.sea); this.sites = {}; this.list = []; this.others = []; this.starters = {}; this.lights = null; this.lit = null; this.begun = ''; this.wait = 0;
+    this.scene = scene; this.g = game; this.festive = this.season = this.lightsUp = null; this.show = new Fireworks(scene, game.sea); this.sites = {}; this.list = []; this.others = []; this.starters = {}; this.lights = null; this.lit = null; this.begun = ''; this.wait = 0;
     const get = (name, then) => files[`../../cities/${id}/${name}.json`]?.().then((m) => then(m.default)).catch((e) => console.error('special dates', e));
-    get('special', (d) => { this.sites = d.sites || {}; this.list = d.fireworks || []; this.others = d.moments || []; today.flames = d.flames?.lit || []; }); get('lights', (d) => { this.lights = d; });
+    get('special', (d) => { this.sites = d.sites || {}; this.list = d.fireworks || []; this.others = d.moments || []; today.flames = d.flames?.lit || []; }); get('lights', (d) => { this.lights = d; }); get('festive', (d) => { this.festive = d; });
   }
   get on() { return this.show.on; }
   get any() { return this.list.length + this.others.length > 0; }
@@ -45,7 +46,14 @@ export class Moments {
   }
   begin(m, seconds, wait) { this.begun = m.id || ''; this.show.start(this.sites[m.site], { seconds, wait, seed: m.seed, colours: m.colours, calm: this.g.state.motion === 'off' }); }
 
-  update(dt, { playing, sound, px }) {
+  // the lights of a festive season go up and come down with the date that is shown, which on the title screen is that of the view
+  dress(day) {
+    if (!this.festive || !this.g.world) return; const { month, date } = dateOf(this.g.year, day), s = seasonOn(this.festive.seasons, month, date); if (s === this.season) return; this.season = s; this.lightsUp?.remove(); this.lightsUp = null;
+    if (s) return import('../world/festive.js').then(({ Festive }) => { if (this.season === s) { this.lightsUp = new Festive(this.scene, this.g.world, s, this.festive.colours); } }).catch((e) => console.error('festive lights', e));
+  }
+
+  update(dt, { playing, sound, px, day = this.g.state.day, eye }) {
+    if (eye) this.lightsUp?.update(eye.x, -eye.z, eye.y); if (this.wait - dt <= 0) this.dress(day);
     this.show.update(dt, { sound, px }); if ((this.wait -= dt) > 0) return; this.wait = .25; const { state, year, hint } = this.g, { month, date } = dateOf(year, state.day); Object.assign(today, { month, date, hour: state.hour }); if (this.lights && this.lit !== state.day) { this.lit = state.day; setColours(lightColoursFor(this.lights, month, date), 'BC Place'); }      // the dates are that building's own announcements
     const m = due(this.list, year, state.day, state.hour); if (!m) { if (!this.on) this.begun = ''; } else if (playing && !this.on && this.begun !== m.id) { this.begin(m, LONG, 2); hint(`${m.name} over ${this.sites[m.site].name}, ${this.where(m.site)}`, 5000); }
     // on the day the barge is already out there in the evening

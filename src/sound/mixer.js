@@ -34,8 +34,9 @@ class Voice {
 }
 
 // Quiet is the default. Keep continuous ambience and unconvincing calls out until auditioned. Use ?hear=gull,crow or ?hear=all to listen.
-export const RESTING = new Set(['breeze', 'leaves', 'needles', 'hum', 'lap', 'surf', 'freewheel', 'crowd', 'cafe', 'bar', 'cafe-talk', 'guitar', 'cuckoo', 'peep', 'ting', 'gull', 'gull-long', 'crow', 'dog', 'dog-small', 'creak', 'drip', 'song', 'chirp', 'door-bell', 'back-up', 'train-leaves', 'ball-hit',
-  'gull-flap', 'gull-snatch', 'gull-gulp', 'gull-brag', 'gull-shoo', 'gull-feet']);
+export const RESTING = new Set(['breeze', 'leaves', 'needles', 'hum', 'lap', 'surf', 'crowd', 'cafe', 'bar', 'cafe-talk', 'guitar', 'cuckoo', 'peep', 'ting', 'gull', 'gull-long', 'crow', 'dog', 'dog-small', 'creak', 'drip', 'song', 'chirp', 'door-bell', 'back-up', 'train-leaves', 'ball-hit',
+  'gull-flap', 'gull-snatch', 'gull-gulp', 'gull-brag', 'gull-shoo', 'gull-feet',
+  'tyre-stone', 'tyre-boards', 'freewheel', 'motor']);
 
 export class Mixer {
   constructor() {

@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- The ride sounds softer: a low roll on asphalt, gravel, grass and wet streets, nothing that rattles or ticks, and no tones at the start or when you find a place. Rain and the water that runs back down the beach hiss less.
 - Times read 8:33 PM instead of 20:33, everywhere in the game. A city where people write 20:33 can say so in its own data.
 - A few drops of water land on the view when you ride into rain and wind, when a wave breaks beside you or when you fall in. They run down and are dry again within seconds, never under a roof. Settings, More, turns them off. On computers, from Medium graphics up.
 - Spray that leaps up a seawall is made of finer drops.
@@ -12,8 +13,8 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 - The settings are short and clear: what people change most on one page, everything else behind Riding, Sound and More, and nothing to scroll in them on a phone. Time and weather, sound and the page about the city look the same way.
 - When another program needs your graphics card for a while, the game slows down with it, and now finds its way back to 60 pictures a second by itself.
 - Everybody starts smoothly: automatic graphics begin on Low with a soft picture and go up only where your computer has shown, before the first picture or in a pause, that it has plenty of time to spare. Resolution comes in real sizes now: 720p, 1080p, 1440p and 4K where your screen has them, or Native. Edges are rebuilt on Low too.
-- Take a motorboat out: it lies at a public dock in False Creek or Coal Harbour, and V gets you aboard, and out again at any dock or beach. It planes, leans into its turns, throws spray and rides the waves, and the horizon stays level.
-- Be a seagull. One with a fry in its bill stands at Jack Poole Plaza, English Bay or Granville Island: go up to it and press V. Fly over the city, swoop at people's lunches, get away from the other gulls and eat in peace, best of all on a lamp post. The harder the catch, the more points. Nobody is ever touched, and people learn to watch the sky.
+- Take a motorboat out: it lies at a public dock in False Creek or Coal Harbour, and V gets you aboard, and out again at any dock or beach. It planes, leans into its turns, throws spray and rides the waves, and the horizon stays level. Its engine hums softly and follows the speed.
+- Be a seagull. Somewhere by the water there is one that isn't afraid of you: go right up to it. Fly over the city, let go and it glides on by itself, swoop at people's lunches, get away from the other gulls and eat in peace, best of all on a lamp post. The harder the catch, the more points. Nobody is ever touched, and people learn to watch the sky.
 - The little ferries and the SeaBus leave a wake that you can see from far away: white water and a V of waves behind it. The swimming rafts ride on the waves.
 - Sunlight plays in the small ripples when you look down into the water from a dock or a quay.
 - A sharper picture at the same speed: where the city is drawn with fewer dots than your screen has, edges and fine lines are now rebuilt instead of blurred. Fewer short stops when you first see something new.

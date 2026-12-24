@@ -76,6 +76,9 @@ test('a resting sound stays silent until somebody wakes it to listen', () => {
   const m = new Mixer(); m.table = { gull: { reach: 1 }, car: { reach: 1 } }; assert.equal(m.recipe('gull'), undefined); assert.ok(m.recipe('car')); m.woken = new Set(['gull']); assert.ok(m.recipe('gull')); assert.ok(m.rests('crow')); m.woken = new Set(['all']); assert.ok(!m.rests('crow'));
   for (const n of RESTING) assert.ok(new Mixer().rests(n), n);
 });
+test('nothing rattles, ticks or hums under a bike or scooter', () => {
+  const s = new Mixer(); for (const n of ['tyre-stone', 'tyre-boards', 'freewheel', 'motor']) assert.ok(s.rests(n), n);
+});
 test('a recording is small, lies in its folder and is credited as free for everybody', () => {
   const limit = { clipKB: 60, clipsKB: 100, musicKB: 2000, musicsKB: 4000 }, say = (name, credits, KB = 50) => wrongSounds([{ name, KB, sound: true }], credits, limit).length, link = 'https://example.org/a', f = 'public/sounds/crow-1.bin';
   assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`), 0); assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`, 61), 1); assert.equal(say(f, `\`${f}\` by A, ${link}, CC BY 4.0`), 1); assert.equal(say(f, `\`${f}\` by A, CC0`), 1); assert.equal(say(f, ''), 1); assert.equal(say('src/crow.mp3', 'src/crow.mp3 https://a.org CC0'), 1);

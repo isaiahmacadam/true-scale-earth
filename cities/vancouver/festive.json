@@ -1,0 +1,45 @@
+{
+  "_help": "Lights that go up for a season, such as Christmas. A season is up from one [month, day] up to and including the other, every year, also over the new year. Another city writes its own seasons and leaves out what it doesn't have. 'streets': street trees with lights wound round trunk and limbs; 'box' is [west, south, east, north] in metres, 'share' how many of the trees. 'tree': one tall decorated tree, 'height' with its star. 'homes' and 'balconies': 'share' of them that have lights, 'roofs' how many of those homes have them along the roof. 'colours' gives shares of the sets in 'colours' at the top, each a list of [red, green, blue]. Everything carries a 'source' with the day it was looked at, or a 'guess' that says what we don't know. Lights shine steadily: nothing here can blink. Drawn by src/world/festive.js.",
+  "colours": {
+    "warm": [[1, 0.5, 0.18], [1, 0.55, 0.24], [1, 0.45, 0.14]],
+    "white": [[0.8, 0.9, 1]],
+    "blue": [[0.12, 0.3, 1], [0.2, 0.42, 1], [0.5, 0.7, 1]],
+    "mixed": [[1, 0.1, 0.05], [1, 0.5, 0.08], [0.1, 0.8, 0.16], [0.14, 0.32, 1], [1, 0.6, 0.24]],
+    "square": [[0.14, 0.28, 1], [0.38, 0.2, 1], [0.2, 0.4, 1], [1, 0.62, 0.28], [1, 0.62, 0.28], [1, 0.34, 0.05], [1, 0.08, 0.05], [0.1, 0.8, 0.2]]
+  },
+  "seasons": [
+    {
+      "id": "christmas",
+      "name": "Christmas lights",
+      "from": [11, 27],
+      "to": [1, 1],
+      "source": "https://dailyhive.com/vancouver/vancouver-christmas-tree-lighting",
+      "looked": "2026-12-24",
+      "guess": "The tree is lit on 27 November 2026. That everything is up on the same day, and comes down after 1 January, is our choice.",
+      "tree": {
+        "at": [84, -148],
+        "height": 23.2,
+        "star": 1.5,
+        "wide": 11,
+        "lights": "square",
+        "star_light": "white",
+        "garland": "warm",
+        "source": "https://dailyhive.com/vancouver/vancouver-christmas-tree-lighting",
+        "looked": "2026-12-24",
+        "guess": "76 feet high, on the north plaza of the Vancouver Art Gallery. Its exact spot on the plaza, its width, the mix of colours and the fence are read from photos of earlier years."
+      },
+      "streets": [
+        { "street": "Robson Street", "box": [-900, -500, 300, 300], "share": 0.8, "colours": { "warm": 1 }, "source": "https://robsonstreet.ca/2017/12/vancouver-sights-winter-lights/", "looked": "2026-12-24", "guess": "The page is from 2017. Which blocks and which trees is not written there." },
+        { "street": "Water Street", "colours": { "warm": 1 }, "source": "https://gastown.org/gastown-streets-get-greener-this-season/", "looked": "2026-12-24", "guess": "Tiny white bulbs on the street in 2014. That they are in every tree is ours." },
+        { "street": "Johnston Street", "colours": { "warm": 1 }, "source": "https://www.destinationvancouver.com/inspirations/city/winter-shopping-under-holiday-twinkling-lights", "looked": "2026-12-24", "guess": "Granville Island wraps trees in white lights (2024). Which trees is not written there." },
+        { "street": "Cartwright Street", "colours": { "warm": 1 }, "source": "https://www.destinationvancouver.com/inspirations/city/winter-shopping-under-holiday-twinkling-lights", "looked": "2026-12-24", "guess": "As on Johnston Street." },
+        { "street": "West Georgia Street", "box": [-250, -400, 300, 100], "share": 0.7, "colours": { "warm": 1 }, "guess": "Photos of earlier years show wrapped trees in front of the hotels at Howe Street. How far they go is not known." },
+        { "street": "Granville Street", "box": [-700, -900, 500, 150], "share": 0.5, "colours": { "warm": 0.7, "blue": 0.3 }, "guess": "We found no source for this street." },
+        { "street": "Hamilton Street", "box": [-240, -1200, 300, -600], "share": 0.7, "colours": { "warm": 1 }, "guess": "We found no source for Yaletown." },
+        { "street": "Mainland Street", "share": 0.7, "colours": { "warm": 1 }, "guess": "We found no source for Yaletown." }
+      ],
+      "homes": { "share": 0.16, "roofs": 0.45, "colours": { "warm": 0.55, "mixed": 0.35, "blue": 0.1 }, "guess": "About one house in six. Nobody has counted them, and which ones is chance." },
+      "balconies": { "share": 0.09, "colours": { "warm": 0.6, "mixed": 0.28, "blue": 0.12 }, "guess": "About one balcony in eleven, by chance." }
+    }
+  ]
+}

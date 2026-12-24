@@ -21,9 +21,9 @@ export class Seagull {
     this.g = { x: 0, y: 0, z: -99, a: 0, v: 0, vz: 0, size: 1.06, tone: .2, state: 'stand', open: 0, legs: 1, tread: 1, stride: 0, power: 0, beat: 0, bank: 0, pitch: 0, neck: .6, head: 0, peck: 0, mine: true, act: (g, dt) => this.act(g, dt) }; gulls.flock.list.push(this.g);
     const was = head.outside; head.outside = { update: (...a) => (rider.spec.bird ? this.follow : was).update(...a) };
     this.homes = place.spots.map(({ name, at: [x, y, a] }) => ({ name: `A gull at ${name}`, x, y, a, z: rider.t.surface(x, y, rider.t.ground(x, y) + 1.5) }));
-    Object.assign(VEHICLES.gull = { label: 'Seagull', view: 'follow', reverse: 0 }, { bird: { card: () => by(KEYS, THUMB, PAD), start: () => by('You are a gull now. Space to take off.', 'You are a gull now. Hold Flap.', 'You are a gull now. Hold A to take off.'), stay: () => rider.fl?.up ? `Land first: ${by('hold S', 'pull your left thumb back', 'pull the left stick back')}` : 'Come down to open ground first' },
+    Object.assign(VEHICLES.gull = { label: 'Seagull', view: 'follow', reverse: 0 }, { bird: { card: () => by(KEYS, THUMB, PAD), start: () => `You are ${place.name || 'a gull'} now. ${by('Space to take off.', 'Hold Flap to take off.', 'Hold A to take off.')}`, stay: () => rider.fl?.up ? `Land first: ${by('hold S', 'pull your left thumb back', 'pull the left stick back')}` : 'Come down to open ground first' },
       move: (r, dt, inp) => { r.kin = true; soar(r, dt, inp); }, put: (r, x, y, a) => { perch(r, x, y, a, r.fl?.back); }, free: (r) => { free(r); (r.fl ||= {}).back = r.lost.z; }, fits: (r) => this.near(r), board: (r) => this.board(r), leave: (r) => this.leave(r) });
-    garage.rides.gull = { g: { visible: true }, found: { near: 13, title: 'A gull with a plan', text: 'It is not afraid of you at all. Go up to it, and be it.' }, ask: 'Be the seagull', pose() {}, display() {}, beam() {}, moor: (at) => Object.assign(this.g, { x: at.x, y: at.y, z: at.z, a: at.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0 }) }; garage.list.push('gull'); this.home();
+    garage.rides.gull = { g: { visible: true }, found: { secret: true }, ask: 'Be the seagull', pose() {}, display() {}, beam() {}, moor: (at) => Object.assign(this.g, { x: at.x, y: at.y, z: at.z, a: at.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0 }) }; garage.list.push('gull'); this.home();
   }
   get on() { const r = this.rider; return !r.walk && r.spec === VEHICLES.gull; }
   get stall() { return this.rider.stall('gull'); }
@@ -45,7 +45,9 @@ export class Seagull {
   // the entry in the flock: it follows you while you are it, and otherwise waits, looks at whoever comes, and shows what it has
   act(g, dt) {
     if (this.on) { pose(this.rider, g, dt); const l = this.lunch, f = this.rider.fl; this.bite += dt; g.peck = f.up ? 0 : f.pecks > 0 ? min(1, g.peck + dt * 7) : l.eating > 0 ? .5 + .5 * sin(this.bite * 11) : max(0, g.peck - dt * 6); return; }
-    this.clock += dt; const r = this.rider, x = r.x - g.x, y = r.y - g.y, d = hypot(x, y), to = d < 14 ? wrap(Math.atan2(y, x) - g.a) : sin(this.clock * .4) * .8; if (abs(to) > 1.3 && d < 14) g.a = wrap(g.a + Math.sign(to) * dt * 2); g.head += (max(-1.1, min(1.1, to)) - g.head) * min(1, dt * 4); g.neck += ((d < 9 ? .95 : .55) - g.neck) * min(1, dt * 2); g.peck = 0; g.v = 0;
+    this.clock += dt; const r = this.rider, x = r.x - g.x, y = r.y - g.y, d = hypot(x, y), to = d < 14 ? wrap(Math.atan2(y, x) - g.a) : sin(this.clock * .4) * .8; if (abs(to) > 1.3 && d < 14) g.a = wrap(g.a + Math.sign(to) * dt * 2); g.head += (max(-1.1, min(1.1, to)) - g.head) * min(1, dt * 4); g.neck += ((d < 9 ? .95 : .55) - g.neck) * min(1, dt * 2); g.peck = 0; g.v = g.vz = 0;
+    // the ground of a street arrives after the gull: until then its feet would be a hand's breadth down in the grass
+    if (d < 90) { const z = r.t.surface(g.x, g.y, g.z + .8); if (abs(z - g.z) < .8) g.z = z; }
   }
   // where something hangs from the tip of a gull's bill
   tip(g, kind = 'fry') { const up = g.state === 'glide' || g.state === 'rise' || g.state === 'land', a = g.a + (up ? 0 : g.head * .8), [d, h] = up ? [.34, sin(g.pitch) * .3] : g.state === 'swim' ? [.27, .13] : [.26 + g.peck * .07, .25 + g.neck * .06 - g.peck * .28]; return { x: g.x + cos(a) * d * g.size, y: g.y + sin(a) * d * g.size, z: g.z + h * g.size + (GRIP[kind] || 0), a: a + Math.PI / 2 }; }
