@@ -62,7 +62,7 @@ export class View {
       // drawn once out of sight right at the start, so that nothing has to wait when the first one comes close
       const M = n.body.m, g = n.g; M.visible = !!g || first; if (!g) { if (first) { M.position.set(eye.x, eye.z, -eye.y); M.scale.setScalar(1e-5); } continue; }
       M.material.userData.young.value = g.young || 0; const o = poseOf(g, n.pose); let key = ''; for (const k in o) key += typeof o[k] === 'number' ? Math.round(o[k] * 2000) + ',' : ''; if (key !== n.last) { n.last = key; n.body.pose(o); } M.position.set(g.x, middle(g), -g.y); M.rotation.y = g.a; M.scale.setScalar(g.size);
-      const rests = onGround(g) || o.swim, floor = rests ? g.z : this.floor(g.x, g.y, g.z); if (g.z - floor < 1) { for (let q = 0; q < 2; q++) { const e = this.floor(g.x + (q ? 0 : .15), g.y + (q ? .15 : 0), g.z) - this.floor(g.x - (q ? 0 : .15), g.y - (q ? .15 : 0), g.z); this.slope[q] = o.swim || Math.abs(e) > .15 ? 0 : e / .3; } this.footing.under(M, n.body.legs, floor, this.slope, o.swim); }
+      const rests = onGround(g) || o.swim, floor = rests ? g.z : this.floor(g.x, g.y, g.z); if (g.z - floor < 1) { for (let q = 0; q < 2; q++) { const e = this.floor(g.x + (q ? 0 : .15), g.y + (q ? .15 : 0), g.z) - this.floor(g.x - (q ? 0 : .15), g.y - (q ? .15 : 0), g.z); this.slope[q] = o.swim || Math.abs(e) > .15 ? 0 : e / .3; } if (rests && g.tilt) { this.slope[0] = g.tilt[0]; this.slope[1] = g.tilt[1]; } this.footing.under(M, n.body.legs, floor, this.slope, o.swim, rests ? g.firm : 1); }
     }
     for (const g of this.flock.list) {
       const d = g.far, k = g.size, close = d < 38; if (d > 260 || this.near.some((n) => n.g === g)) continue;

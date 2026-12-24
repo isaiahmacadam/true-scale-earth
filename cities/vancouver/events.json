@@ -1,29 +1,36 @@
 {
   "_help": [
     "Community events that people come across by luck, in the background. The game never announces them and never moves the player.",
-    "what: run (a run club that runs past along the paths), dogs (dog walkers who meet), taichi, yoga (a class on the grass), swim (a cold swim from a beach).",
+    "what: run (a run club that runs past along the paths, or with town: true along the streets, where it waits at red lights), dogs (dog walkers who meet), taichi, yoga (a class on the grass), swim (a cold swim from a beach).",
     "name: always an invented name, never a real club, company or person. It isn't shown in the game.",
     "chance: 0 to 1, how often it happens on one of its days. Each place draws its own luck, once a day.",
     "weekdays: 0 is Sunday. season: first and last day as [month, day], it may run over New Year. dates: single days as [month, day]. Leave them out for any day.",
     "hours: pairs of from and to. warm: the least warmth in degrees. rain: true if they don't mind it. people: on small phones and on fast computers.",
-    "places: at [x, y] in metres on the map. run: on a path away from roads. taichi, yoga: the middle of a flat lawn, look is where the teacher stands. dogs: wide is how far the dogs run. swim: the water's edge, a the direction of the water, wide half the width of the beach.",
+    "places: at [x, y] in metres on the map. run: on a path away from roads, or with town on a sidewalk of a street. taichi, yoga: the middle of a flat lawn, look is where the teacher stands. dogs: wide is how far the dogs run. swim: the water's edge, a the direction of the water, wide half the width of the beach.",
     "lines: what one of them may say as you pass. behind: the last runner. lost: the one who is out of step. watching: those who stay dry. Keep them kind.",
     "source: say where it comes from, or that it is a guess."
   ],
   "events": [
     {
-      "what": "run", "name": "Slow and Soggy Run Club", "weekdays": [2, 4], "hours": [[17.5, 20]], "chance": 0.7, "rain": true, "people": [10, 18], "shirt": [0.86, 0.30, 0.10, 1],
+      "what": "run", "name": "Slow and Soggy Run Club", "weekdays": [2, 4], "hours": [[17.5, 20]], "chance": 0.7, "rain": true, "people": [10, 18],
       "places": [{ "name": "Coal Harbour", "at": [141, 583] }, { "name": "Yaletown", "at": [74, -1306] }, { "name": "English Bay", "at": [-1595, 300] }],
       "lines": ["Easy pace, everybody! Easy pace!", "It's only a bit of rain. It's always only a bit of rain.", "Coffee's at the end. That's the whole plan."],
       "behind": ["Go on without me! No, wait, don't!", "I was told this was the slow group.", "Is that the end? That's not the end."],
       "source": "Run clubs on the seawall on weekday evenings are common. The club, its days and its route are invented."
     },
     {
-      "what": "run", "name": "Second Breakfast Runners", "weekdays": [0, 6], "hours": [[8, 10.5]], "chance": 0.7, "rain": true, "people": [10, 18], "shirt": [0.10, 0.42, 0.40, 1],
+      "what": "run", "name": "Second Breakfast Runners", "weekdays": [0, 6], "hours": [[8, 10.5]], "chance": 0.7, "rain": true, "people": [10, 18],
       "places": [{ "name": "Coal Harbour", "at": [141, 583] }, { "name": "Yaletown", "at": [74, -1306] }, { "name": "Sunset Beach", "at": [-1316, -539] }],
       "lines": ["Pancakes in four kilometres!", "Morning! Lovely day for it!", "Nobody gets left behind. Somebody gets waited for."],
       "behind": ["I'm only here for the pancakes.", "Go on without me! No, wait, don't!", "My watch says I'm walking. My watch is rude."],
       "source": "Weekend morning run clubs on the seawall are common. The club, its days and its route are invented."
+    },
+    {
+      "what": "run", "name": "Wrong Turn Run Club", "town": true, "hours": [[7, 9], [11.5, 13.5], [17, 20.5]], "chance": 0.4, "rain": true, "people": [10, 16],
+      "places": [{ "name": "Robson Street", "at": [-208, -53] }, { "name": "Robson Street West", "at": [-605, 314] }, { "name": "Water Street", "at": [1005, -58] }, { "name": "West Hastings Street", "at": [150, 353] }, { "name": "Burrard Street", "at": [34, 42] }, { "name": "Davie Street", "at": [-480, -713] }, { "name": "Denman Street", "at": [-1170, 656] }, { "name": "Mainland Street", "at": [93, -950] }],
+      "lines": ["Left at the bakery. No, the other bakery.", "Knees up, everybody! It's only a red light!", "We're not lost. This is the scenic route.", "Coming through! Sorry! Thank you! Sorry!"],
+      "behind": ["I love red lights. Best part of the run.", "Is it green already? It was red a second ago.", "We've passed four patios. I counted."],
+      "source": "Run clubs do meet downtown. This one, its days and its routes are invented, and it is out more often than a real one would be."
     },
     {
       "what": "dogs", "name": "Dog walkers' meet-up", "hours": [[8, 9.9], [14.5, 17]], "chance": 0.55, "people": [5, 7],

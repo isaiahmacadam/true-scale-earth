@@ -111,4 +111,4 @@ async function screen(title, [width, height, ...safe]) {
   for (const h of await page.evaluate(() => globalThis.said)) if (/\b(Hold|hold|Press|press|with) [A-Z]\b|Arrow keys|arrow key|\bShift\b|\bSpace\b|\b[A-Z] (switches|gets|turns)\b/.test(h)) wrong.push(`${title}: a hint names a key: "${h}"`); await cx.close();
 }
 const all = Object.entries(SCREENS).filter(([k]) => !process.argv[3] || process.argv[3].split(',').includes(k)); for (let i = 0; i < all.length; i += 3) await Promise.all(all.slice(i, i + 3).map((a) => screen(...a).catch((e) => wrong.push(`${a[0]}: ${e.message.split('\n')[0]}`))));
-await browser.close(); server.close(); for (const w of wrong) console.log('WRONG ' + w); console.log(`${all.length} screens with touch only: ${wrong.length} things wrong`); process.exitCode = wrong.length ? 1 : 0;
+if (!all.length) wrong.push(`no screen is called "${process.argv[3]}": ${Object.keys(SCREENS).join(', ')}`); await browser.close(); server.close(); for (const w of wrong) console.log('WRONG ' + w); console.log(`${all.length} screens with touch only: ${wrong.length} things wrong`); process.exitCode = wrong.length ? 1 : 0;

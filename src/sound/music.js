@@ -47,10 +47,11 @@ export class Quietly {
     const enabled = this.on && s.on !== false && s.volume?.all !== 0;
     const want = enabled && (kind || (this.playing && this.lost < 2)) && !s.players.some((m) => m.playing && m.v.d < 150);
     if (!this.playing && (this.disc?.pending || this.disc?.b) && (!want || kind !== 'air')) this.disc.stop();
+    if (!enabled && !this.playing) this.disc?.drop?.();
     // A landing beside the sea still ends the flight. Keep the short grace period for a bounce on the water.
     const carry = want && (this.now !== this.disc || !kind || kind === 'air');
     if (this.playing) { this.level = Math.min(1, Math.max(0, this.level + (carry ? dt / (kind === 'title' ? 4 : IN) : -dt / OUT))); if (!carry && !this.level) { this.now.stop?.(); this.rest(); } else if (!this.now.step(s.bus.music)) this.rest(); }
-    else if (want && kind === 'air') { if (this.time > this.next && this.held > FETCH) { this.disc ||= this.record(); if (this.held > this.patience && this.disc.ready) this.begin(this.disc); } }
+    else if (want && kind === 'air') { if (this.time > this.next && this.held > FETCH) { this.disc ||= this.record(); this.disc.fetch?.(); if (this.held > this.patience && this.disc.ready) this.begin(this.disc); } }
     else if (want && (kind === 'title' ? (this.wait -= dt) < 0 : this.time > Math.max(this.next, this.early) && this.held > this.patience) && score()) { if (kind === 'sea' && this.rnd() < .35) this.next = this.time + 240 + this.rnd() * 240; else this.begin(this.p, tunes.SKIES[this.k++ % tunes.SKIES.length]); }
     if (this.level > HEARD && carry && this.now?.song && !this.told) this.tell(this.now); else if (!carry) this.hush();
     s.to(s.bus.music.gain, this.level ** 2 * loud, .15);
@@ -60,6 +61,6 @@ export class Quietly {
   tell(p) { this.told = true; import('../ui/song.js').then((m) => { if (this.now === p) this.line = m.tell(p.song); }).catch(() => {}); }
   hush() { this.line?.(); this.line = null; }
   rest() { this.hush(); this.p.notes = null; this.now = null; this.level = 0; this.wait = 20 + this.rnd() * 20; this.next = this.time + 900 + this.rnd() * 900; }
-  // The recording and what plays it come over the net only now. Until then, and where that fails, the air stays silent.
+  // The songs and what plays them come over the net only now. Until then, and where that fails, the air stays silent.
   record() { const d = { ready: false }; import('./record.js').then(({ Recording }) => { this.disc = new Recording(this.s); }).catch(() => {}); return d; }
 }

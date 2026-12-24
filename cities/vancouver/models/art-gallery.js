@@ -187,7 +187,7 @@ function terrace(s, F) {
   for (let i = 0; i < 5; i++) { const p = pt(-7.6 + i * 1.75, -28.2); s.kit.cyl(.5, .42, 1.6, 9, hedge, p[0], H + .8, -p[1]); s.kit.cyl(.45, .05, 3.6, 9, hedge, p[0], H + 3.4, -p[1]); }
   for (const [c, a, b] of [[0, 1, 3], [3.94, 2, 0]]) { const w = line([c - .8, -18.5], [c + .8, -18.5]); F.block(w, 0, 36.7, w.l, 42.6, -.02, .02, cloth[a], { back: true }); F.block(w, .25, 37.2, w.l - .25, 39.6, .02, .03, cloth[b], { back: false }); }
   // the glass corner shop between the round wall and the building
-  { const box = rect(25.4, -20, 28, -16.95), top = 34.3; wallsOf(box).slice(0, 2).forEach((w, k) => F.glazing(w, 0, w.l, L, top, { bay: 1.3, floor: 2.8, list: panes, lit: 1, id: 74 + k, line: bar, d: 0 })); F.prism(rect(25.1, -20.3, 28.3, -16.95), top, top + .3, plain); s.solid(box, top); }
+  { const box = rect(25.4, -20, 28, -16.95), top = 34.3; wallsOf([[25.4, -20], [28, -20], [28, -16.95], [25.4, -16.95]]).slice(0, 2).forEach((w, k) => F.glazing(w, 0, w.l, L, top, { bay: 1.3, floor: 2.8, list: panes, lit: 1, id: 74 + k, line: bar, d: 0 })); F.prism(rect(25.1, -20.3, 28.3, -16.95), top, top + .3, plain); s.solid(box, top); }
   court(s);
   s.ledges(slate);
 }

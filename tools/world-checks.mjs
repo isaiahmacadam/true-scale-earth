@@ -9,6 +9,7 @@ import { checkAutopilot } from './check-autopilot.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
 import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
+import { checkHanging, sayHanging } from './check-hanging.mjs';
 import { checkSlits } from './check-slits.mjs';
 import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
@@ -65,6 +66,7 @@ export const JOBS = {
     const rails = await checkRails(city); atMost(`${city} places where trains or their track are on the wrong side of the ground, on ${rails.km.toFixed(1)} km in the open`, rails.spots.length, 0); for (const o of rails.spots.slice(0, 20)) console.log(`      ${sayRail(o)}`);
   },
   async walls(city) {
+    const loose = (await checkHanging(city)).places; atMost(`${city} loose pieces of models that hang in the air`, loose.length, 0); for (const o of loose.slice(0, 20)) console.log(`      ${sayHanging(o)}`);
     const open = (await checkWalls(city)).filter((r) => r.area > r.may); atMost(`${city} landmarks with a missing wall`, open.length, 0); for (const r of open) console.log(`      ${r.name}: ${r.area.toFixed(0)} m2 of wall shows both sides, ${r.may} may; the largest at ${r.spots[0].at.map((q) => q.toFixed(0)).join(', ')}`);
   },
   async slits(city) {

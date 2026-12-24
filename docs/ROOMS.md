@@ -43,7 +43,7 @@ A landmark can be open from the street to its top floor. The Central Library in 
 
 1. **Find out what is known.** Floor lists, tours and accessibility pages that the owner publishes, plans in heritage reports, photos to look at. Write in the head of the file what is known and what is guessed. Only show what the public may enter. A room for staff is a closed door.
 2. **Put the measures that both files need** (outline, floor heights, openings) into `rooms/parts/<file>-plan.js`. What a room is put together from lies in `rooms/parts/`, so that it isn't counted as a room of its own. The landmark and its inside read the same numbers, so they can't drift apart.
-3. **Open the landmark.** In `models/<file>.js`, everything that has to give way goes into a second `Site`: panes, and the walls in the doorway. Add it as `const skin = shut.finish(); skin.name = 'shut <file>'; s.extra.push(skin)`, and add its walls, lamps and `moving` to those of the landmark. Floors below the hillside need `s.clear(outline, height)`. The mapped ground goes at the next build of the map, from step 05.
+3. **Open the landmark.** In `models/<file>.js`, everything that has to give way goes into a second `Site`: panes, and the walls in the doorway. A roof or floor of the landmark must not lie across an opening inside, such as an escalator's: `tests/open-wells.test.js` finds it. Add it as `const skin = shut.finish(); skin.name = 'shut <file>'; s.extra.push(skin)`, and add its walls, lamps and `moving` to those of the landmark. Floors below the hillside need `s.clear(outline, height)`. The mapped ground goes at the next build of the map, from step 05.
 4. **List it** under `buildings` in `cities/<city>/rooms.json`: `file`, `name`, `where`, `at` (the middle) and `r` (how far it reaches from there). If the landmark is part of a larger model, `model` names that one, such as `waterfront`.
 5. **Write the inside** in `rooms/<file>.js`: `export async function build(rest, { bare })` returns an `Inside`, `export const light` may tune its light (see below), `{}` is fine. Call `await rest()` after every larger piece, so that no picture waits for it. With `bare` nothing is drawn, only floors and walls are made. The tests use that. Words on walls and signs go through `b.words(...)` or `b.text({ say, f, u, z, h, wide })`: real letters, one drawing for the whole building, lit by the building's own light.
 6. **Say where to walk:** `b.walk` is a list of `[u, v, storey]` from the street through every floor. `node --test tests/insides.test.js` follows it up and down, sends walkers into every wall and railing, tries a bike at the door, and sits on every seat.
@@ -56,13 +56,15 @@ A landmark can be open from the street to its top floor. The Central Library in 
 |---|---|
 | `b.deck(k, outline, holes, { top, ceiling, edge })` | A floor to walk on, its edges, and the ceiling below it |
 | `b.rail(k, line, { glass, steel, wood })` | A glass railing that also stops you |
-| `b.escalator(k, u0, u1, v0, v1, {...})` | From storey `k` up to the next, or down. It moves and carries you. It returns the opening that the floor above needs |
+| `b.escalator(k, u0, u1, v0, v1, {...})` | From storey `k` up to the next, or down. It moves and carries you. Its handrails and landing go on 1.2 m beyond the steps at both ends: keep the floor free there. It returns the opening that the floor above needs |
+| `b.flight(k, u0, u1, v0, v1)` | Stairs up to the next storey: the slope you walk on and its two sides. You draw the steps, on the heights that it returns |
 | `b.pane`, `b.words` | Clear glass, letters |
 | `b.stop`, `b.solid`, `b.door` | What you bump into. People on foot pass a door, a bike doesn't |
 | `b.put(k, name, make, u, v, turn)` | Things there are many of. One drawing for each kind, however many stand there, and only on the storeys around you |
 | `b.seat`, `b.person` | As in a room. People are only there while you are near enough to see them |
 | `b.lamp(k, u, v, h, power)` | A lamp that you don't see itself, such as a strip behind a cornice |
 | `b.extra.push((material) => mesh)`, `b.life` | A part that moves, such as the hands of a clock, and what moves it |
+| `b.person({ …, out: true })` | Somebody under the open sky, on a terrace or in a roof garden. They stay away in rain and cold |
 | `b.gate`, `b.level(u, v, z)` | The outline within which the landmark's walls give way, and the storey of a place (-1 is outside) |
 
 ## Its light

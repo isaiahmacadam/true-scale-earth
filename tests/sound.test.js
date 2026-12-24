@@ -5,13 +5,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RECIPES } from '../src/sound/recipes.js';
 import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
-import { Recording, SONG, spare } from '../src/sound/record.js'; import { WHEELS, Wheels } from '../src/sound/wheels.js';
+import { Recording, fetched, spare } from '../src/sound/record.js'; import { SONGS } from '../src/sound/songs.js'; import { WHEELS, Wheels } from '../src/sound/wheels.js';
 import { Quietly, loaded } from '../src/sound/music.js'; import { SKIES, TUNES, arrange, line } from '../src/sound/tunes.js';
 import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
 import { silence } from '../src/sound/unlock.js';
 import { TYPES } from '../src/city/shopfronts.js';
 import { Around, groundSound } from '../src/sound/around.js';
-import { isSound, wrongSounds } from '../tools/check-sounds.mjs';
+import { isSound, wrongSongs, wrongSounds } from '../tools/check-sounds.mjs'; import { policy } from '../tools/policy.mjs';
 
 const db = (v) => 20 * Math.log10(v);
 for (const [name, r] of Object.entries(RECIPES)) if (!r.live) test(`the sound "${name}" has its level and no click`, () => {
@@ -68,12 +68,12 @@ test('in the air music comes after two minutes, fades in slowly, goes softly on 
   assert.ok(g[202] > .5 && g[211] === 0); const o = fly(() => 'air', 600, 180); assert.equal(o[179], 1); assert.equal(Math.max(...o.slice(189)), 0);
 });
 
-test('a song tells its name once, when it can be heard, and a piece without a name says nothing', () => {
+test('a song tells its name once, when it can be heard, and a piece without a name says nothing', () => { const SONG = SONGS[0];
   const run = (song, off = Infinity) => { const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5), told = []; let gone = 0; q.p = q.disc = { song, ready: true, step: () => true, begin() {}, stop() {} }; q.tell = (p) => { q.told = true; told.push([q.level, p.song.title]); q.line = () => { gone++; }; }; q.time = 1e4;
     for (let t = 0; t < 300; t++) { if (t > off) q.on = false; q.step(1, 'air'); } return { told, gone }; };
   const a = run(SONG); assert.equal(a.told.length, 1); assert.ok(a.told[0][0] > .3 && a.told[0][0] < .6, `told at ${a.told[0][0]}`); assert.equal(a.gone, 0);
   assert.equal(run(SONG, 200).gone, 1, 'the name stays after the music is switched off'); assert.equal(run(SONG, 1).told.length, 0, 'a name without music'); assert.equal(run(undefined).told.length, 0);
-  for (const k of ['title', 'by']) assert.ok(SONG[k], `the recording has no ${k}`); assert.ok(readFileSync('CREDITS.md', 'utf8').includes(`${SONG.by}, ${SONG.title}`) && readFileSync('CREDITS.md', 'utf8').includes(SONG.played), 'the corner of the screen and CREDITS.md name somebody else');
+  assert.deepEqual(wrongSongs(SONGS, SONGS.filter((q) => q.stored).map((q) => `public/music/${q.file}.bin`), readFileSync('CREDITS.md', 'utf8')), [], 'the corner of the screen and CREDITS.md name somebody else');
 });
 test('the recording is fetched only on a longer flight, never on a slow connection, and a flight without it stays silent', () => {
   const fly = (seconds, on = true) => { let asked = 0; const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5); q.on = on; q.record = () => { asked++; return { ready: false }; }; for (let i = 0; i < seconds * 10; i++) q.step(.1, 'air'); return [asked, q.playing]; };
@@ -162,6 +162,43 @@ test('muted flights skip the recording and landing by the sea still fades it out
   fly('air', 160); s.on = true; s.volume.all = 0; fly('air', 160); assert.equal(fetched, 0);
   s.volume.all = 1; fly('air', 30); assert.equal(fetched, 1); assert.equal(q.level, 1);
   fly('sea', 10); assert.equal(stopped, 1); assert.equal(q.level, 0); assert.equal(q.playing, false);
+});
+
+const settle = () => new Promise((r) => { setTimeout(r); });
+const shelf = (names, { fail = () => false, at = 'https://songs.example/', now = () => 0, longest = 10, rnd = dice(5) } = {}) => {
+  const asked = [], signals = [], songs = names.map((f) => ({ file: f.replace('*', ''), stored: f.endsWith('*'), minutes: 4 }));
+  const read = async (song, signal) => { asked.push(song.file); signals.push(signal); if (fail(song.file)) throw new Error('offline'); return new ArrayBuffer(8); };
+  return { disc: new Recording({ c: { currentTime: 0 } }, null, { songs, at, now, longest, rnd, read }), asked, signals };
+};
+const decoded = (t, make = async () => ({ duration: 1 })) => { const old = globalThis.OfflineAudioContext; t.after(() => { if (old) globalThis.OfflineAudioContext = old; else delete globalThis.OfflineAudioContext; }); globalThis.OfflineAudioContext = class { decodeAudioData(d) { return make(d); } }; };
+
+test('songs come one at a time, whole before they start, and none again before the others were heard', async (t) => { decoded(t);
+  const { disc, asked } = shelf(['a*', 'b', 'c', 'd']), heard = []; assert.equal(disc.ready, false, 'nothing plays before it is here');
+  for (let i = 0; i < 12; i++) { disc.fetch(); disc.fetch(); await settle(); assert.equal(asked.length, i + 1, 'asked for one song only'); assert.equal(disc.ready, false); await settle(); assert.ok(disc.ready); heard.push(disc.song.file); disc.begin(); assert.equal(disc.data, null, 'the file is let go once it plays'); disc.fetch(); assert.equal(asked.length, i + 1, 'no second song beside the one that plays'); disc.stop(); assert.equal(disc.b, null); }
+  for (let i = 0; i < 12; i += 4) assert.deepEqual(heard.slice(i, i + 4).sort(), ['a', 'b', 'c', 'd']); for (let i = 1; i < 12; i++) assert.notEqual(heard[i], heard[i - 1]);
+});
+test('where a song can not be had one that comes with the game steps in, and without that there is silence and a later try', async (t) => { decoded(t);
+  const away = shelf(['a*', 'b', 'c'], { fail: (f) => f !== 'a', rnd: () => .99 }); for (let i = 0; i < 4; i++) { await settle(); away.disc.fetch(); } assert.deepEqual(away.asked, ['c', 'a']); assert.equal(away.disc.ready, false); await settle(); assert.ok(away.disc.ready); assert.equal(away.disc.song.file, 'a');
+  let time = 0; const off = shelf(['a*', 'b'], { fail: () => true, rnd: () => .99, now: () => time }); for (let i = 0; i < 50; i++) { await settle(); off.disc.fetch(); } assert.deepEqual(off.asked, ['b', 'a']); assert.equal(off.disc.ready, false); time = 301e3; off.disc.fetch(); await settle(); assert.equal(off.asked.length, 3);
+  const none = shelf(['a*', 'b'], { at: '' }); for (let i = 0; i < 3; i++) { await settle(); assert.ok(!none.disc.ready); await settle(); assert.ok(none.disc.ready); none.disc.begin(); none.disc.stop(); none.disc.fetch(); } assert.ok(none.asked.every((f) => f === 'a'), 'asked for a song that lies nowhere');
+});
+test('a broken file counts as one that can not be had', async (t) => { let n = 0; decoded(t, async () => { if (!n++) throw new Error('not a song'); return { duration: 1 }; });
+  const { disc, asked } = shelf(['a*', 'b'], { rnd: () => .99 }); await settle(); assert.ok(!disc.ready); await settle(); assert.ok(!disc.ready); disc.fetch(); await settle(); assert.deepEqual(asked, ['b', 'a']); assert.ok(!disc.ready); await settle(); assert.ok(disc.ready);
+});
+test('music switched off stops a download and lets go of what is here, and a light visit or a small phone loads less', async (t) => { decoded(t);
+  const { disc, asked, signals } = shelf(['a*']); disc.drop(); assert.ok(signals[0].aborted); await settle(); assert.equal(disc.data, null); assert.equal(disc.ready, false); disc.fetch(); await settle(); assert.equal(asked.length, 2); disc.drop(); assert.equal(disc.data, null);
+  const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5); let dropped = 0; q.disc = { ready: false, drop() { dropped++; } }; q.on = false; q.step(1, 'air'); assert.equal(dropped, 1);
+  assert.deepEqual(shelf(['a*'], { longest: 3 }).asked, []); const was = globalThis.game; t.after(() => { globalThis.game = was; }); globalThis.game = { spare: 1 }; assert.deepEqual(shelf(['a*']).asked, []);
+});
+test('a song from elsewhere comes from the one address, tells nothing about the visitor, and may not be huge', async (t) => {
+  const old = globalThis.fetch, calls = []; t.after(() => { globalThis.fetch = old; }); let size = 10; globalThis.fetch = async (url, how) => { calls.push([url, how]); return new Response(new Uint8Array(10), { headers: { 'content-length': `${size}` } }); };
+  const song = { file: 'x', minutes: 3 }; assert.equal((await fetched(song, null, 'https://songs.example/v1/')).byteLength, 10); assert.equal(calls[0][0], 'https://songs.example/v1/x.mp3'); assert.equal(calls[0][1].credentials, 'omit'); assert.equal(calls[0][1].referrerPolicy, 'no-referrer');
+  size = 9e6; await assert.rejects(fetched(song, null, 'https://songs.example/v1/'), /too large/); assert.match(policy('', 'https://songs.example/v1/'), /connect-src 'self' https:\/\/songs\.example;/); assert.match(policy('', ''), /connect-src 'self';/);
+});
+test('every song is listed, credited and where it should be', () => {
+  const say = (songs, names, credits, at) => wrongSongs(songs, names, credits, at).length, one = { file: 'a', stored: true, minutes: 3, title: 'T', by: 'B', played: 'P' }, two = { file: 'b', minutes: 3, title: 'U', by: 'C' }, A = '- B, T, played by P, public domain, https://example.org/a `public/music/a.bin`', B = '- C, U, CC0, https://example.org/b `b.mp3`';
+  assert.equal(say([one, two], ['public/music/a.bin'], `${A}\n${B}`, 'https://x.example/'), 0); assert.equal(say([one, two], ['public/music/a.bin'], A, ''), 1); assert.equal(say([one], [], A, ''), 1); assert.equal(say([one], ['public/music/a.bin', 'public/music/z.bin'], A, ''), 1);
+  assert.equal(say([one], ['public/music/a.bin'], A.replace('by P', 'by Q'), ''), 1); assert.equal(say([one], ['public/music/a.bin'], A.replace('public domain', 'CC BY'), ''), 1); assert.equal(say([one], ['public/music/a.bin'], A, 'http://x.example/'), 1); assert.equal(say([two], [], B, 'https://x.example/'), 1);
 });
 
 test('flight music decodes on demand and a late result cannot survive landing', async (t) => {

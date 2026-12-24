@@ -8,9 +8,9 @@ import { parse } from '../src/city/format.js'; import { landOf } from './rock.mj
 const LOW = 1.2, GAP = .6, SEA = -2;        // metres: a base this close to the ground stands on it; two parts this close in height touch; over water the base is set below this
 const HIGH = 8, FREE = .5;                  // a part with nothing for 8 m under half of it hangs, whatever it touches
 
-export function checkFloating(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
-  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base);
-  const parts = [], cells = new Map(), key = (x, y) => (Math.round(x) + 1e5) * 4e5 + Math.round(y) + 1e5;
+// every upright part of the map's buildings: its outline, lower and upper height, and the square metres it stands on
+export function buildingParts(man, raw) {
+  const parts = [];
   for (const [i, j] of man.tiles) {
     const d = raw(`tiles/${i}_${j}.bin`), X = man.grid[0] + i * man.tile, Y = man.grid[1] + j * man.tile; let q = 0, o = 0;
     for (let p = 0; p < d.pb.length; p++) {
@@ -19,6 +19,12 @@ export function checkFloating(city = 'vancouver', base = new URL(`../public/data
       parts.push({ rings, z0, z1, of: `${i}_${j}:${d.pb[p]}`, cells: footprint(rings) });
     }
   }
+  return parts;
+}
+
+export function checkFloating(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
+  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base);
+  const parts = buildingParts(man, raw), cells = new Map(), key = (x, y) => (Math.round(x) + 1e5) * 4e5 + Math.round(y) + 1e5;
   parts.forEach((p, n) => { for (const [x, y] of p.cells) { const k = key(x, y), l = cells.get(k); if (l) l.push(n); else cells.set(k, [n]); } });
   // spread upwards and sideways from everything that stands on the ground
   const held = new Uint8Array(parts.length), next = [];

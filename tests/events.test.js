@@ -10,7 +10,7 @@ import { around, man } from './world.js';
 import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
 import { Footwork } from '../src/life/footwork.js';
-import { Events, KIND, Way, dayFor, happens, luck } from '../src/life/events.js';
+import { Events, KIND, SHIRTS, Way, dayFor, happens, luck } from '../src/life/events.js';
 import { dayOfYear, daysIn } from '../src/life/calendar.js';
 
 const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), read = (name) => { const b = gunzipSync(readFileSync(new URL(`public/data/vancouver/${name}.bin`, root))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
@@ -36,13 +36,34 @@ test('an event comes by luck, but the same for everybody that day, and only on i
 });
 test('the run club runs past in a loose pack, off the roads and round you, with somebody always a bit behind', async () => {
   for (const [most, least] of [[30, 10], [120, 17]]) await each('run', async (e, spot) => {
-    const { P, E, you, step, city, sky, T } = await visit(e, spot, { off: 0, max: most }); step(45); const s = E.on, at = `${e.name}, ${spot.name}`; assert.ok(s, `${at}: nobody runs`); assert.ok(s.cast.length >= least && s.cast.length <= e.people[1], `${at}: ${s.cast.length} runners`); const tail = s.cast.at(-1), last = new Map(); let jump = 0, near = 99, sink = 0, lag = [99, 0], road = 0, n = 0, closest = 99, crowd = 0;
+    if (e.town) return; const { P, E, you, step, city, sky, T } = await visit(e, spot, { off: 0, max: most }); step(45); const s = E.on, at = `${e.name}, ${spot.name}`; assert.ok(s, `${at}: nobody runs`); assert.ok(s.cast.length >= least && s.cast.length <= e.people[1], `${at}: ${s.cast.length} runners`); const tail = s.cast.at(-1), last = new Map(); let jump = 0, near = 99, sink = 0, lag = [99, 0], road = 0, n = 0, closest = 99, crowd = 0;
     for (let i = 0; i < 30 * 150 && E.on === s; i++) {
       step(); if (i % 2) continue; if (i > 90) crowd = max(crowd, P.list.length); if (s.cast[0].gap === 0 && tail.run > 10 && s.cast.length >= least) { const back = s.cast[0].run - tail.run; lag = [min(lag[0], back), max(lag[1], back)]; } closest = min(closest, s.away(you));
       for (const p of s.cast) { const q = last.get(p); if (q) jump = max(jump, hypot(p.x - q[0], p.y - q[1])); last.set(p, [p.x, p.y]); if (p.grow < .5) continue; n++; near = min(near, hypot(p.x + p.ox - you.x, p.y + p.oy - you.y)); if (city.step(p.x, p.y) === 0 || (sky.water(p.x, p.y) !== null && p.z < P.skyline.sea + .3)) road++; sink = max(sink, abs(p.z - T.surface(p.x, p.y, p.z + .7))); }
     }
     assert.ok(E.on !== s, `${at}: they never leave`); assert.ok(closest < 9, `${at}: they don't come past`); assert.ok(near > .9, `${at}: ${near.toFixed(2)} m from you`); assert.ok(lag[0] > 12 && lag[1] < 62, `${at}: the last one is ${lag.map((v) => v.toFixed(0))} m behind`); assert.ok(jump < .45, `${at}: a jump of ${jump.toFixed(2)}`); assert.ok(sink < .25, `${at}: ${sink.toFixed(2)} m off the ground`); assert.ok(road < n * .003, `${at}: ${road} of ${n} on a road or in the water`);
     assert.ok(crowd <= most + 6, `${at}: ${crowd} people, the level allows ${most}`); step(60); assert.ok(!E.on, `${at}: straight back again`); assert.ok(!P.list.some((p) => p.run !== undefined));
+  });
+});
+test('through town the run club keeps to the sidewalk, runs on the spot at a red light and crosses together when it may', async () => {
+  let red = 0, rested = 0, across = 0; await each('run', async (e, spot) => {
+    if (!e.town) return; const { P, E, you, step, city, T } = await visit(e, spot, { off: 1.5, reach: 200, max: 120, rain: spot === e.places[1] ? 1 : 0 }); let bad = 0; const may = P.may.bind(P); P.may = (w, x, y) => { const ok = may(w, x, y); if (ok && w.ctrl >= 0 && P.net.light(w.ctrl, w.phase, P.time)[0]) bad++; return ok; };
+    step(45); const s = E.on, at = `${e.name}, ${spot.name}`; assert.ok(s, `${at}: nobody runs`); assert.ok(s.cast.length >= 14 && s.way.L > 250 && s.way.gates.length, `${at}: ${s.cast.length} runners, ${s.way.L.toFixed(0)} m, ${s.way.gates.length} crossings`); const last = new Map(); let jump = 0, near = 99, sink = 0, road = 0, stood = 0, n = 0, tight = 0, closest = 99, passed = 0;
+    for (let i = 0; i < 30 * 260 && E.on === s; i++) {
+      step(); if (i % 2) continue; closest = min(closest, s.away(you)); if (s.cast[0].run > s.way.L - 2) passed = max(passed, s.cast.length); if (s.cast.every((p) => p.held)) red++; if (s.cast.at(-1).clip === 'winded') rested++;
+      for (const p of s.cast) {
+        const q = last.get(p); if (q) jump = max(jump, hypot(p.x - q[0], p.y - q[1])); last.set(p, [p.x, p.y]); if (p.grow < .5) continue; n++; near = min(near, hypot(p.x + p.ox - you.x, p.y + p.oy - you.y)); sink = max(sink, abs(p.z - T.surface(p.x, p.y, p.z + .7)));
+        if (city.step(p.x, p.y) === 0) { if (p.v < .3) stood++; if (!s.way.gates.some((g) => p.run > g.from - 1.5 && p.run < g.to + 1.5)) road++; else across++; } for (const o of s.cast) if (o.n > p.n && hypot(o.x - p.x, o.y - p.y) < .4) tight++;
+      }
+    }
+    assert.ok(E.on !== s, `${at}: they never leave`); assert.ok(closest < 9 && near > .9, `${at}: ${closest.toFixed(1)} m away, ${near.toFixed(2)} m from you`); assert.ok(jump < .45, `${at}: a jump of ${jump.toFixed(2)}`); assert.ok(sink < .25, `${at}: ${sink.toFixed(2)} m off the ground`); assert.equal(stood, 0, `${at}: somebody stands on the road`); assert.ok(road < n * .006, `${at}: ${road} of ${n} on the road`); assert.ok(tight < n * .01, `${at}: ${tight} of ${n} stand in each other`); assert.equal(bad, 0, `${at}: across at a red light`); assert.ok(passed >= 12, `${at}: only ${passed} arrive`);
+    if (spot === e.places[1]) assert.equal([...last.keys()].filter((p) => p.holds === 'umbrella').length, 1, 'one of them has an umbrella');
+  }); assert.ok(red > 300, 'they never wait together'); assert.ok(rested > 100, 'the last one never gets a rest'); assert.ok(across > 1000);
+});
+test('every runner of a club wears a shirt of another color, in town and by the water', async () => {
+  await each('run', async (e, spot) => {
+    if (spot !== e.places[0]) return; const { E, step } = await visit(e, spot, { off: 0, max: 120 }); step(45); const tops = E.on.cast.map((p) => p.tone[2]), apart = (a, b) => hypot(...[16, 8, 0].map((k) => (a >> k & 255) - (b >> k & 255))); assert.ok(tops.every((c) => SHIRTS.includes(c)), e.name); assert.ok(new Set(tops).size >= min(tops.length, SHIRTS.length), `${e.name}: ${new Set(tops).size} colors for ${tops.length} runners`);
+    tops.forEach((c, i) => { for (let k = 1; k < 5 && i + k < tops.length; k++) assert.ok(apart(c, tops[i + k]) > 60, `${e.name}: runners ${i} and ${i + k} look alike`); });
   });
 });
 for (const [what, name, reach] of [['dogs', 'dog walkers talk while their dogs chase each other around them', 8.6], ['taichi', 'tai chi in the park, slowly', 8], ['yoga', 'yoga on the grass, one of them asleep', 8]]) test(name, async () => {

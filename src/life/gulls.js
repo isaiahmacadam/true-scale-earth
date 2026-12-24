@@ -44,7 +44,7 @@ export class Gulls {
   }
   arrive(me, night) {
     const start = this.fill || this.time < 3, sit = start ? this.rnd() < (night ? .9 : .5) : 0, s = this.pick(this.shore), a = this.rnd() * 2 * PI, g = { x: s[0], y: s[1], z: 0, a, v: CRUISE, vz: 0, bank: 0, flap: 0, beat: this.rnd(), power: 0, state: 'glide', wait: 0, size: .92 + this.rnd() * .16, tone: this.rnd(), head: 0, headTo: 0, open: 1, legs: 0, stride: 0, neck: 0, pitch: 0, peck: 0, tread: 0, d: 99 };
-    if (sit) { const p = this.place(me); if (p) { Object.assign(g, { x: p[0], y: p[1], z: p[2], v: 0, open: 0, legs: 1, tread: 1, neck: .5, state: p[3] === 'water' ? 'swim' : 'stand', spot: p, wait: 5 + this.rnd() * 40 }); this.list.push(g); return; } }
+    if (sit) { const p = this.place(me); if (p) { Object.assign(g, { x: p[0], y: p[1], z: p[2], v: 0, open: 0, legs: 1, tread: 1, neck: .5, state: p[3] === 'water' ? 'swim' : 'stand', firm: p[3] === 'perch' ? 0 : 1, spot: p, wait: 5 + this.rnd() * 40 }); this.list.push(g); return; } }
     if (!start) { g.x = me.x + cos(a) * AROUND; g.y = me.y + sin(a) * AROUND; g.a = a + PI; } g.z = max(8 + this.rnd() * 14, this.sky.top(g.x, g.y) + 5); this.route(g); this.list.push(g);
   }
   // a free place to come down on: [x, y, z, 'land', 'perch' or 'water']. On the ground not too near to anybody
@@ -87,7 +87,7 @@ export class Gulls {
   // from here on it is in the air: `z` is the middle of its body now, which stays where it was
   lift(g, v, vz) { const from = g.state; this.route(g); g.z += (from === 'swim' ? .035 : STAND) * g.size; g.state = 'rise'; g.v = v; g.vz = vz; g.power = 1; g.off = g.stuck = false; g.goal = null; g.head = 0; }
   land(g) {
-    const kind = g.spot[3]; g.z -= (kind === 'water' ? .035 : STAND) * g.size; g.state = kind === 'water' ? 'swim' : 'stand'; g.glide = 0; g.wait = (kind === 'land' ? 25 : 12) + this.rnd() * 45; g.t = 1 + this.rnd() * 2; g.goal = null; g.off = false; if (kind !== 'land') g.v = 0; else g.state = 'walk';
+    const kind = g.spot[3]; g.z -= (kind === 'water' ? .035 : STAND) * g.size; g.state = kind === 'water' ? 'swim' : 'stand'; g.firm = kind === 'perch' ? 0 : 1; g.glide = 0; g.wait = (kind === 'land' ? 25 : 12) + this.rnd() * 45; g.t = 1 + this.rnd() * 2; g.goal = null; g.off = false; if (kind !== 'land') g.v = 0; else g.state = 'walk';
   }
 
   fly(g, dt, me, night, rain) {

@@ -9,15 +9,16 @@
 import * as THREE from 'three';
 import { Kit } from '../../../src/world/kit.js';
 import { FINISH, Site } from '../../../src/world/site.js';
-import { Front, ccw, frame, near, pick, inset, len } from '../../../src/world/front.js';
+import { Front, ccw, frame, near, pick, len } from '../../../src/world/front.js';
 import { glassFront, room as lobby } from '../../../src/world/lobby.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
-import { BAYS, FIRST, FLOOR, FOOT, HUB as O, IN, OUT as R, PORTALS, RING as ring, ROOF, arc as arcAt, bend, oval, rim, SIDE, sill, spot, well } from '../rooms/parts/central-library-plan.js';
+import { BAYS, CROWN, EIGHT, FIRST, FLOOR, FOOT, FRONTS, GARDEN, HUB as O, IN, NINE, OPEN, OUT as R, PORTALS, RING as ring, ROOF, SHELF, SIDE, SKY, WEST, arc as arcAt, bend, openings, oval, rim, sill, spot, TURNED, well } from '../rooms/parts/central-library-plan.js';
+import { crown, garden } from '../rooms/parts/central-library-garden.js';
 import { square } from '../rooms/parts/central-library-square.js';
 import { pylon, terraces } from '../rooms/parts/central-library-terraces.js';
 import { bay as thin, lantern } from '../rooms/parts/central-library-wall.js';
 
-const sand = (c) => ({ c, r: .93, finish: FINISH.sandstone }), stone = sand('#b18d73'), dark = sand('#a3806a'), trim = sand('#b8957b'), cap = sand('#97765f'), roof = { c: '#8f8a82', r: .95, finish: FINISH.slabs }, green = { c: '#5f6b38', r: 1, finish: FINISH.meadow };
+const sand = (c) => ({ c, r: .93, finish: FINISH.sandstone }), stone = sand('#b18d73'), dark = sand('#a3806a'), trim = sand('#b8957b'), cap = sand('#97765f'), roof = { c: '#8f8a82', r: .95, finish: FINISH.slabs, run: TURNED }, green = { c: '#5f6b38', r: 1, finish: FINISH.meadow };
 const lit = { c: '#3a3224', r: .1, m: .45, glow: 1.5 }, panes = [lit, { c: '#26343c', r: .07, m: .5 }, { c: '#2f3f47', r: .1, m: .5 }, { c: '#1f2a31', r: .06, m: .45 }], sky = [{ c: '#56707c', r: .07, m: .6, glow: .4 }, { c: '#3f6480', r: .06, m: .6 }, { c: '#4a7490', r: .05, m: .6 }, { c: '#365a75', r: .07, m: .6 }];
 const hall = [{ c: '#8d9088', r: .12, m: .1, glow: .3 }, { c: '#6f8286', r: .1, m: .15 }, { c: '#7d8f90', r: .1, m: .15 }, { c: '#647a80', r: .08, m: .15 }], steel = { c: '#4f6f66', r: .45, m: .3 }, brick = { c: '#b99a85', r: .85, finish: FINISH.herring }, iron = { c: '#2c2f30', r: .5, m: .5 }, clear = { c: '#8fb0b4' }, roofing = { c: '#c4d6d4', thin: true }, floor = { c: '#b7a08e', r: .8, glow: .12, finish: FINISH.slabs }, lamp = { c: '#ffe2b4', glow: 1.6 };
 
@@ -57,16 +58,19 @@ export function build(s) {
   ring.forEach((p, i) => { const a = oval(p, -1.4), f = frame(a, inner[i]), h = [.35, z3, f.l - .8, 60.7]; for (const d of [0, .55]) F.arch(f, 0, z3, f.l, TOP, h, d ? 0 : -.55, { wall: stone, side: dark, d, n: 7 }); F.flat([f(0, TOP, 0), f(f.l, TOP, 0), f(f.l, TOP, .55), f(0, TOP, .55)], trim); });
   for (let i = 0; i < 28; i++) { const f = frame(inner[i], inner[i + 1]); for (const d of [0, -.7]) F.rect(f, 0, 62.6, f.l, TOP, d, stone); F.flat([[...inner[i], TOP], [...inner[i + 1], TOP], f(f.l, TOP, -.7), f(0, TOP, -.7)], trim).flat([[...inner[i], 62.6], [...inner[i + 1], 62.6], f(f.l, 62.6, -.7), f(0, 62.6, -.7)], dark, false); }
   for (const [i, e] of [[0, -1], [28, 1]]) { const a = outer[i], b = inner[i], f = e < 0 ? frame(b, a) : frame(a, b); F.rect(f, 0, g(a) - 1, f.l, z3, 0, stone); }
-  const over = well().map((q) => spot(...q)); pierced(F, outer, over, ROOF, roof); s.roofs.push(ROOF, 1, outer.length, ...outer.flat(), 0);
-  // the glass roof over the light well inside, on beams like those of the passage
+  // the roof of the galleries, open over the block and the light well. The glass over the well lies on beams like those of the passage
+  const over = well().map((q) => spot(...q)), block = EIGHT.map((q) => spot(...q));
+  pierced(F, outer, [OPEN.map((q) => spot(...q))], ROOF, roof); s.roofs.push(ROOF, 1, outer.length, ...outer.flat(), 0);
   F.flat(over.map((q) => [...q, ROOF + .34]), roofing); V.flat(over.map((q) => [...q, ROOF]), dark); over.forEach((a, i) => { const f = frame(a, over[(i + 1) % over.length]); if (f.l > .1) F.block(f, 0, ROOF - .7, f.l, ROOF + .4, -.1, .1, trim, { back: true }); });
-  for (let u = 6; u < 57; u += 4.2) { s.rod([...spot(u, SIDE), ROOF - .1], [...spot(u, rim(u)), ROOF - .1], .15, steel, 5); } for (const k of [.33, .66]) for (let u = 3; u < 57; u += 4.5) s.rod([...spot(u, SIDE + (rim(u) - SIDE) * k), ROOF + .2], [...spot(u + 4.5, SIDE + (rim(u + 4.5) - SIDE) * k), ROOF + .2], .05, steel, 4);
+  for (let u = 7.4; u < 53; u += 4.15) { s.rod([...spot(u, WEST), ROOF - .1], [...spot(u, rim(u)), ROOF - .1], .15, steel, 5); } for (const k of [.33, .66]) for (let u = 7.4; u < 48; u += 4.15) s.rod([...spot(u, WEST + (rim(u) - WEST) * k), ROOF + .2], [...spot(u + 4.15, WEST + (rim(u + 4.15) - WEST) * k), ROOF + .2], .05, steel, 4);
 
-  // the library itself: a square box that stands above the gallery floor, with a planted roof
-  const box = [[378.3, -575.3], [421.1, -531.8], [399.2, -510.4], [356.5, -553.3]]; F.flat(box.map((q) => [...q, 63.5]), roof).flat(inset(box, 3).map((q) => [...q, 63.62]), green); F.cornice(box, [[0, 62.7], [.5, 62.8], [.5, 63.9], [-.4, 63.9], [-.4, 63.5]], trim);
-  box.forEach((a, i) => { const f = frame(a, box[(i + 1) % 4]), n = Math.round(f.l / 4.2), w = f.l / n; for (let k = 0; k < n; k++) { const door = i % 2 && k === 3, h = [k * w + .45, door ? ROOF + .02 : 55.6, k * w + w - .45, 62.2];      // a door to each terrace
-    F.hole(f, k * w, ROOF, k * w + w, 62.8, h, .4, { wall: stone }); V.rect(f, ...h, -.4, pick(panes, .5, i, k, 9)); fine.push([f, [h[0], door ? 57.9 : h[1], h[2], h[3]], -.4]); } });
-  s.prism(box, 63, 63.4, stone); shut.solid(box, 63.4);
+  // the two top floors of the library itself, a square block, with a garden on the passage side of level 9 and planted roofs
+  F.flat(SHELF.map((q) => [...spot(...q), GARDEN]), roof); pierced(F, NINE.map((q) => spot(...q)), SKY.map(([a, b, c, d]) => [[a, b], [c, b], [c, d], [a, d]].map((q) => spot(...q))), CROWN, roof);
+  FRONTS.forEach((walls, k) => { const z = k ? GARDEN : ROOF + .05, z1 = k ? CROWN : GARDEN, low = k ? [[0, 63], [.12, 63.1], [.12, CROWN + .3], [-.35, CROWN + .3], [-.35, CROWN]] : [[0, 58.8], [.12, 58.9], [.12, GARDEN + .3], [-.35, GARDEN + .3], [-.35, GARDEN]];
+    walls.forEach((w, i) => { const f = frame(spot(...w[0]), spot(...w[1])), l = f.l, b = l / w[2], glazed = w[4];
+      openings(w, l).forEach(([x0, y0, x1, y1, door], j) => { const h = [x0, z + y0, x1, z + y1]; F.hole(f, j * b, z - .05, j * b + b, z1, h, .2, { wall: glazed ? steel : stone, side: glazed ? steel : dark }); V.rect(f, ...h, -.2, pick(panes, .5, i, j, 9 + k)); if (!glazed) fine.push([f, [x0, door ? z + 2.6 : h[1], x1, h[3]], -.2, 3, 2]); }); });
+    F.cornice((k ? NINE : EIGHT).map((q) => spot(...q)), low, trim); });
+  shut.solid(block, GARDEN).solid(NINE.map((q) => spot(...q)), CROWN); crown(s, F, { roof, green, stone, trim, steel, roofing }); garden(s, F, { steel, clear });
 
   // --- the passage ---------------------------------------------------------------------------------------------------
   // library side: a tall glass wall with white floor edges; street side: shops and offices behind the curved wall; glass roof
@@ -124,7 +128,7 @@ function doorway(s, F, f, m, o) {
 function awning(s, F, f, a, b, z) { s.panel(f(a, z + .35, .05), f(a, z, 1.7), f(b, z, 1.7), f(b, z + .35, .05), clear, s.glass); F.block(f, a, z - .06, b, z + .06, 1.66, 1.74, steel, { back: true }); for (const u of [a + .1, b - .1]) s.rod(f(u, z, 1.65), f(u, z + 1.5, 0), .025, steel, 5).rod(f(u, z + .33, .05), f(u, z, 1.68), .035, steel, 5); }
 
 // a level plate with one opening
-function pierced(F, poly, hole, z, st) { const P = ccw(poly), H = ccw(hole).reverse(), all = [...P, ...H]; for (const t of THREE.ShapeUtils.triangulateShape(P.map((q) => new THREE.Vector2(...q)), [H.map((q) => new THREE.Vector2(...q))])) F.tri(...t.map((i) => [...all[i], z]), st); }
+function pierced(F, poly, holes, z, st) { const P = ccw(poly), H = holes.map((h) => ccw(h).reverse()), all = [P, ...H].flat(), V = (l) => l.map((q) => new THREE.Vector2(...q)); for (const t of THREE.ShapeUtils.triangulateShape(V(P), H.map(V))) F.tri(...t.map((i) => [...all[i], z]), st); }
 
 // The office tower: tall windows three to a height, a row of small square ones between them, glass at the ends.
 function tower(s, F, fine) {

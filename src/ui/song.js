@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The name of a piece of music and who made it, in a corner while it begins. Meant to be easy to miss: small, half see-through, without
-// a box, and never read out. music.js loads this together with the first piece. What it says stands beside each piece, see record.js.
+// a box, and never read out. music.js loads this together with the first piece. What it says stands beside each piece, see sound/songs.js.
 const STAY = 11000, STYLE = `
 .song { right: max(92px, calc(var(--sr) + 66px)); bottom: calc(max(20px, var(--sb)) + 176px); text-align: right; font-size: 13.5px; font-weight: 500; line-height: 1.4; opacity: .68; pointer-events: none; transition: opacity 3s; }
 .song b { display: block; font-weight: 600; } .song.off, .busy .song, .photo .song, #ui:has(.map, .paused) .song, .is-touch #ui:has(.tools.open, .panel, .hint:not(.off)) .song { opacity: 0; } .song.gone { transition: opacity .5s; }

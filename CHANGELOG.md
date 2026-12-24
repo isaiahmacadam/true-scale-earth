@@ -4,10 +4,15 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- With a controller on a phone or tablet, the touch buttons stay away, and the way back in the settings can be reached on a tablet too.
+- The soft shade under Davie no longer hangs in the air when he stands on a head, a lamp or a beam. It ends where the roof ends, and on a head he stands right on top.
+- Davie folds his wings once he stands on something, also when he ran over an edge before, and he can come down on the head of somebody who walks on. No roof lets him through: the wall under the ridge of a pitched roof is closed, houses that stand in the harbour have a roof for him too, and he no longer sits half inside a wall where two storeys meet.
 - The city needs about 30 MB less memory on every device: the rocky shore is kept only where there is rock, and small things take room only when there are some.
 - Faster where many well-known buildings are in view, above all on phones: from half a kilometre away they are drawn in simpler shapes that look the same from there. Every corner of them is kept once, not twice where parts meet: 8 MB less on every device.
+- The top of the Central Library is finished: take the escalators to level 8 with its reading room, theatre, exhibition and two terraces, climb the wide wooden stair, where people sit, and step out into the garden on level 9 between maples and flower beds. Escalators in every building have proper ends and landings.
 - People step out of your way with real steps. They look over, walk round you, stop and let you by, take a step or two aside, or hop when you come very fast, each in their own way, and then go on. A foot that stands on the ground stays where it is, also when they start, stop and turn, at the run club and on the volleyball court. On a slow device nobody hangs above a curb any more. Whoever sits on a bench, a step, a blanket or the sand stays there: they lean away and pull their feet in, and you ride round them. If you do bump into somebody, they get a small push, catch themselves with a step and go on, and so do you, a little slower.
 - On warm, sunny days people have picnics on the lawns at English Bay, Sunset Beach, Second and Third Beach, Kits Beach and Vanier Park, more of them on weekends: a blanket, a basket and a melon, a lot of talk, and laughter.
+- Now and then a run club passes right through town. They jog on the spot at red lights.
 - The city no longer gets stuck on loading without a word. It asks again for a file that doesn't come, starts afresh when a new version has just been published, and otherwise says what is wrong and offers to try again or to load a lighter city.
 - The button on the start page says "Start exploring".
 - Cars, trucks, buses and boats keep their look as you ride up to them. From afar they now have the same windows, lamps, wheels and stripes as close by, and a bus says where it is going from the other end of the block.
@@ -20,6 +25,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 - Granville Street glows again: ten neon signs between Robson and Nelson, from the bowling arrow and the arcade to the red handwriting as tall as its house, each where a real one hangs, with names of our own. Come after dark, best in the rain: the wet street shines in their colours.
 - Faster away from the shore: the waves near you are only worked out where there is water in view.
 - A little faster everywhere: the graphics card no longer colours streets and walls that stand hidden behind others.
+- Trees: trunks and limbs are lit from the right side, bark has furrows, cherry blossom stays light in the shade, Norway maples flower in April, and far trees match the close ones.
 - Trees look like trees: leaves grow on the twigs, a crown has sunlit parts and dark hollows, and conifers have feathery boughs. In spring a tree opens leaf by leaf, in fall it thins out the same way, and a few wet leaves lie below it until March. From far away a tree now looks like the one you saw close by.
 - On an iPhone in Safari, with the phone's rotation lock on, the bars of the browser sit at the ends of the city instead of across its top, and the view is taller by a third. A short line tells you once you ride.
 - On a slow or broken connection the ride waits until the ground at the start stands, and a file that got lost is fetched again. Before, you could start in the air over open water, with a hard line across it.

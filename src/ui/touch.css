@@ -43,7 +43,7 @@ body.turned, html:has(body.turned) { background: #10202a; }
   .more button { pointer-events: auto; width: 54px; height: 54px; border-radius: 12px; font-size: 11.5px; font-weight: 600; display: grid; place-items: center; align-content: center; gap: 1px; padding: 0; color: var(--ink); text-shadow: none; background: rgba(244, 247, 246, .08); } .more svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } .more .night { display: none; } .dark .more .night { display: grid; }
   .touch.away, #ui:has(.paused) :is(.touch, .more) { opacity: 0; } .touch.away *, #ui:has(.paused) :is(.touch, .more) * { pointer-events: none; }
   /* what is not used steps back */
-  .calm :is(.touch, .tools, .mini, .pad, .noise:not(.mute)) { opacity: .5; }
+  &:not(.is-pad) .calm :is(.touch, .pad, .noise:not(.mute)), .calm :is(.tools, .mini) { opacity: .5; }          /* with a controller, the touch buttons are gone altogether */
   /* the handlebar already shows the speed; only the plane needs numbers on the screen */
   .speed { display: none; } .flying .speed { display: flex; align-items: baseline; gap: 14px; right: auto; left: 50%; bottom: max(12px, var(--sb)); transform: translateX(-50%); } .speed b { font-size: 34px; min-width: 0; } .speed span { font-size: 15px; margin-left: -9px; } .speed .alt { font-size: 22px; }
   .hint { top: calc(max(12px, var(--st)) + 60px); font-size: 15px; max-width: calc(var(--w) * .46); } :is(.flying, .afloat) .hint { left: calc(max(22px, var(--sl)) + 250px); transform: none; max-width: min(240px, calc(var(--w) - 348px - max(22px, var(--sl)))); } .pilot { top: max(14px, var(--st)); }

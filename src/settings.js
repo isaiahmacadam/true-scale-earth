@@ -19,3 +19,6 @@ export const LINKS = { GitHub: 'https://github.com/isaiahmacadam', X: 'https://x
 export const SOURCE = 'https://github.com/isaiahmacadam/true-scale-earth';   // the licence asks every copy to link to its source
 export const HOME = 'https://truescale.earth/', HELP = `${HOME}contribute/`;   // where the game is online, and its page for people who want to help
 export const COUNTER = 'truescale';                              // the name at goatcounter.com where visits are counted, see core/count.js. Empty: nothing is counted
+// Where the songs lie that don't come with the game, see sound/songs.js: one address with https and a slash at the end, on a host that lets other
+// pages read its files. Move them, and only this line changes: the page may load from there by itself (tools/policy.mjs). Empty: nowhere yet.
+export const MUSIC = '';

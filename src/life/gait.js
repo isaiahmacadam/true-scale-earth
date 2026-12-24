@@ -118,6 +118,14 @@ const TREAD = (t) => { const w = TAU * t, q = { at: [0, -1.40 + .02 * sin(w * 2)
 const SPLASH = (q, t) => { const w = through(t, [[0, 0], [.35, .1], [.55, 1], [1, 0]]); bent(q, .20 * (1 - w) + .02, .55 * (1 - w)); for (const s of ['R', 'L']) arm(q, s, [-.10 - .25 * w, 0, .35 + 2.0 * w], [.1, .25]); q.head = [0, 0, .12 * w]; return q; };
 const HOP = (q, t) => { const up = max(0, sin(clamp((t - .22) / .56, 0, 1) * Math.PI)); bent(q, .11 * (bump(t, 0, .3) + bump(t, .72, 1)) + .01, .12); q.at[1] += up * .16; for (const s of ['R', 'L']) arm(q, s, [-.25 - .5 * up, 0, .2 + .5 * up], [.2, .8]); return q; };
 
+// running on the spot, as runners do at a red light: one foot stands while the other comes up behind
+const SPOT = (t) => {
+  const w = TAU * t, bob = -.045 - .018 * cos(2 * w), q = { at: [0, bob, .012 * sin(w)], pelvis: [0, 0, -.03], spine: [0, -.05 * cos(w), -.03], chest: [0, -.05 * cos(w), -.02], neck: [0, .04 * cos(w), .03], head: [0, .05 * cos(w), .03] };
+  for (const [side, k] of [['R', 0], ['L', .5]]) { const u = (t + k) % 1, up = bump(u, .5, 1), [h, n, a] = reach(-.10 * up, .08 + .17 * up - JOINT[11][1] - bob, -.75 * up, -.03), m = cos(TAU * u + .6); q['thigh' + side] = [0, 0, h]; q['shin' + side] = [0, 0, n]; q['foot' + side] = [0, 0, a]; arm(q, side, [-.12, 0, -.14 + .22 * m], [-.16, 1.42 + .12 * m]); } return q;
+};
+// out of breath: bent over with the hands on the knees
+const WINDED = (q, t) => { const br = sin(TAU * t * 2); bent(q, .15 + .008 * br, .92 + .03 * br); for (const s of ['R', 'L']) arm(q, s, [.02, 0, .90 + .03 * br], [.05, .16]); q.neck = [0, 0, .12]; q.head = [0, .05 * sin(TAU * t), .10 + .05 * br]; return q; };
+
 // Every movement: how long the loop takes standing still (s), or how far it carries (m), and what it looks like at a moment t of 0 to 1.
 const walk = (kind, over) => ({ far: GAIT[kind].far, pose: (t) => over ? over(stride(kind, t), t) : stride(kind, t) }), still = (secs, pose) => ({ secs, pose });
 export const CLIPS = {
@@ -130,7 +138,7 @@ export const CLIPS = {
   strum: still(1.25, (t) => STRUM(stand(t, { shift: .018 }), t)), strumRest: still(6, (t) => { const q = STRUM(stand(t), .1); q.head = [0, .15 * sin(TAU * t), .06 + .05 * sin(TAU * t * 2)]; return q; }), clap: still(.42, (t) => CLAP(stand(0), t)), ready: still(2.2, (t) => READY(stand(t), t)),
   throwDisc: still(1.1, (t) => THROW(stand(0), t)), take: still(1.5, (t) => TAKE(stand(0), t)), bump: still(.8, (t) => BUMP(stand(0), t)), set: still(.8, (t) => SET(stand(0), t)), spike: still(1.0, (t) => SPIKE(stand(0), t)),
   sunbathe: still(9, (t) => BACK(stand(0), t, 0)), sunbatheKnee: still(10, (t) => BACK(stand(0), t, 1)), book: still(11, (t) => FRONT(stand(0), t)), sandSit: still(11, (t) => SAND(stand(0), t, false)), sandKnees: still(9, (t) => SAND(stand(0), t, true)), dig: still(1.5, (t) => DIG(stand(0), t)),
-  crawl: { far: 1.55, pose: CRAWL }, breast: { far: 1.15, pose: BREAST }, tread: still(3.4, TREAD), splash: still(.95, (t) => SPLASH(stand(0), t)), hop: still(.62, (t) => HOP(stand(0), t)),
+  crawl: { far: 1.55, pose: CRAWL }, breast: { far: 1.15, pose: BREAST }, tread: still(3.4, TREAD), splash: still(.95, (t) => SPLASH(stand(0), t)), hop: still(.62, (t) => HOP(stand(0), t)), jogSpot: { ...still(.74, SPOT), spot: true }, jogSpotUmbrella: { ...still(.74, (t) => UMBRELLA(SPOT(t))), spot: true }, trotUmbrella: walk('trot', UMBRELLA), jogUmbrella: walk('jog', UMBRELLA), winded: still(3.2, (t) => WINDED(stand(0), t)),
   picnic: still(9, (t) => CROSS({}, t)), picnicTalk: still(5.2, (t) => TOLD(CROSS({}, t), t)), picnicEat: still(7, (t) => NIBBLE(CROSS({}, t), t)), picnicSip: still(6, (t) => SIP(CROSS({}, t), t)), picnicLaugh: still(1.9, (t) => LAUGH(CROSS({}, t), t)), picnicProp: still(10, (t) => PROP(CROSS({}, t), t)), picnicTake: still(1.8, (t) => { const w = through(t, [[0, 0], [.4, 1], [.55, 1], [1, 0]]); return arm(CROSS({}, 0, w), 'R', [mix(-.40, .03, w), mix(.06, .23, w), mix(.23, 1.69, w)], [mix(.39, 0, w), mix(2.04, .05, w)]); }),
   picnicShoo: still(.9, (t) => SHOO(CROSS({}, t), t)), picnicGuard: still(1.4, (t) => COVER(CROSS({}, t, 1), t)), chase: walk('jog', SHOO),
   floor: still(10, (t) => FLOOR(seated(t, { hip: -.83 }), t)), chair: { far: 1.1, pose: (t) => { const q = seated(t, { hip: -.42, thigh: 1.40, knee: 1.15, recline: .06 }), a = sin(TAU * t); for (const [s, k] of [['R', 1], ['L', -1]]) { q['arm' + s] = [-k * .28, 0, -.25 + .45 * a]; q['fore' + s] = [k * .10, 0, .95 - .3 * a]; } q.head = [0, 0, .04]; return q; } }, chairStill: still(9, (t) => seated(t, { hip: -.42, thigh: 1.40, knee: 1.15, recline: .06 })),

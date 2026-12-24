@@ -13,6 +13,7 @@ const LAMPS = new Set([8, 11, 22, 23]), ARM = [2.1, 8.63];  // object kinds that
 export const LAMP_POST = { 8: .08, 11: .08 };              // object kind -> m, how thick the post of a street lamp is at eye height
 const FREE = new Set(['walk', 'visit', 'gather', 'jog']);
 export const HEAD = 1.74;                                 // m, the top of a head for somebody of height 1
+const CROWN = .06;                                       // m, how far in front of the middle of the body that is: nobody holds their head straight above it
 const SEATED = /^(sit|floor|sand|sun|book|chair)/;
 
 export class Lunch {
@@ -113,7 +114,7 @@ export class Lunch {
       const k = o[i + 4], arm = k === 8 || k === 11, h = arm ? ARM[1] : PERCH[k]; if (!h || abs(o[i] - r.x) > reach || abs(o[i + 1] - r.y) > reach) continue; let x = o[i], y = o[i + 1]; if (arm) { x += cos(o[i + 3]) * ARM[0]; y += sin(o[i + 3]) * ARM[0]; } const wide = LOW[k]?.[1] || 0; if (wide > .5) { const c = -sin(o[i + 3]), s = cos(o[i + 3]), q = max(.15 - wide, min(wide - .15, (r.x - x) * c + (r.y - y) * s)); x += c * q; y += s * q; } l.push({ x, y, z: o[i + 2] + h, lamp: LAMPS.has(k) });
     } return l;
   }
-  heads(r) { const l = []; for (const p of this.people()?.list || []) { if (p.d > 14) break; if (!this.grown(p) || SEATED.test(p.still || '') || p.holds === 'umbrella' || p.hatted || p.guard > 0) continue; const o = { p, at: () => p.gone || p.hatted > 1.7 ? null : { x: p.x + p.ox, y: p.y + p.oy, z: p.z + HEAD * p.height }, get x() { return p.x + p.ox; }, get y() { return p.y + p.oy; }, get z() { return p.z + HEAD * p.height; } }; l.push(o); } return l; }
+  heads(r) { const l = []; for (const p of this.people()?.list || []) { if (p.d > 14) break; if (!this.grown(p) || SEATED.test(p.still || '') || p.holds === 'umbrella' || p.hatted || p.guard > 0) continue; const o = { p, at: () => p.gone || p.hatted > 1.7 ? null : { x: o.x, y: o.y, z: o.z }, get x() { return p.x + p.ox + cos(p.a) * CROWN * p.height; }, get y() { return p.y + p.oy + sin(p.a) * CROWN * p.height; }, get z() { return p.z + HEAD * p.height; } }; l.push(o); } return l; }
   hat(dt, r, f) {
     const p = f.perch?.p; if (!p) { if (this.under) { this.react(this.under, 'shoo', 1.8); this.under = null; } return; } if (!this.under) { this.under = p; p.hatted = 0; this.gain(5, 'Nice hat'); this.tell('head', this.line(this.place.head, this.now)); const keep = p.meal; this.react(p, keep ? 'standCup' : 'stand', 9); p.face = p.a; } p.hatted += dt;
   }

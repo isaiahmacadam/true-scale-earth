@@ -92,7 +92,7 @@ export class Footwork {
     if (leap && !F.leap) { F.leap = true; for (const g of F.legs) this.lift(g, max(.12, leap.long - leap.t)); } else if (!leap) F.leap = false;
     // which foot has to go: in a walk as the walk says, standing when it has been left behind
     const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
-    if (gait) { F.legs.forEach((g, i) => { if (g.on && !g.stand) this.lift(g, 0, K, i, t); }); }
+    if (gait || clip.spot) { F.legs.forEach((g, i) => { if (g.on && !g.stand) this.lift(g, 0, K, i, t); }); }
     else if (!l.stand && !r.stand) F.legs.forEach((g, i) => { if (g.on) this.lift(g, 0, K, i, t); });          // a jump that belongs to the movement
     else if (l.on && r.on && !leap) {
       const off = [l, r].map((g) => { const x = g.wx + F.vx * .22 - g.x, y = g.wy + F.vy * .22 - g.y; return hypot(x, y) / h + abs(wrap(g.wyaw + F.turn * .15 - g.yaw)) * .16; }), side = (F.vx * n - F.vy * c), quiet = clip.secs && K.on.every((o) => o[frame]);
@@ -110,7 +110,7 @@ export class Footwork {
       const o = LEG[i].side, z = ((X1 - other.x) * n - (Y1 - other.y) * c) * o; if (other.on && z < .11 * h) { X1 += n * o * (.11 * h - z); Y1 -= c * o * (.11 * h - z); }
       // shortly before it lands, the place is settled
       const w = 1 - ease(clamp((u - .55) / .35, 0, 1)); g.tx = X1 = (g.tx ?? X1) + (X1 - (g.tx ?? X1)) * w; g.ty = Y1 = (g.ty ?? Y1) + (Y1 - (g.ty ?? Y1)) * w;
-      if (gait && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
+      if ((gait || clip.spot) && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
       else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (leap ? .10 : .035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) + (gait && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
       const yaw = g.wyaw + F.turn * (gait ? K.share * period / 2 : .12); g.yaw = wrap(g.y1 + wrap(yaw - g.y1) * e); if (g.zt === undefined || u > .75 && !g.sure || abs(g.zt - p.z) > .36 * h) { g.zt = this.ground(X1, Y1, p.z); g.sure = u > .75; } g.z = g.z0 + (g.zt - g.z0) * e;
       // it never brushes the ground while it still has a way to go

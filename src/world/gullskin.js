@@ -72,10 +72,12 @@ export class Footing extends Pool {
       vertexShader: `attribute vec4 tone; varying vec3 vP; void main(){ vP = vec3(position.xz * 2., tone.x); vec4 w = instanceMatrix * vec4(position, 1.); gl_Position = projectionMatrix * viewMatrix * w; ${above('.020', 'w.xyz')} }`,
       fragmentShader: 'varying vec3 vP; void main(){ float a = max(0., 1. - dot(vP.xy, vP.xy)); gl_FragColor = vec4(0., 0., 0., a * a * vP.z); }' }), cap * 3, { cast: false }); this.m.receiveShadow = false; this.m.renderOrder = 2; this.dark = [0, 0, 0, 0];
   }
-  // m: the drawn body, legs: its two legs with the place of each foot, floor: height of the ground, slope: how it rises to the east and to the north, swim: no feet to be seen
-  under(m, legs, floor, slope, swim) {
+  // m: the drawn body, legs: its two legs with the place of each foot, floor: height of the ground, slope: how it rises to the east and to the north, swim: no feet to be seen,
+  // firm: 1 on a wide surface, less near an edge, 0 on a head or a lamp, where a flat patch would hang in the air
+  under(m, legs, floor, slope, swim, firm = 1) {
+    if (firm < .2) return;
     const k = m.scale.x, x = m.position.x, y = -m.position.z, a = m.rotation.y, c = Math.cos(a), s = Math.sin(a), h = Math.max(0, m.position.y - floor) / k; if (h > 1) return;
     const along = slope[0] * c + slope[1] * s, across = slope[0] * s - slope[1] * c, spot = (X, Z, l, w, dark) => { if (dark < .01) return; this.dark[0] = dark; this.put(x + (X * c + Z * s) * k, y + (X * s - Z * c) * k, floor + .004 + (X * along + Z * across) * k, a, l * k, 1, w * k, this.dark, Math.atan(along), false, across * w * k); };
-    spot(-.03, 0, .46 + h * .5, .24 + h * .5, .62 * (1 - h) ** 2.5); if (!swim) for (const { at } of legs) spot(at[0] + .028, at[2], .12, .10, .55 * Math.max(0, 1 - Math.max(0, h + at[1]) / .05));
+    spot(-.03 * firm, 0, (.46 + h * .5) * firm, (.24 + h * .5) * firm, .62 * (1 - h) ** 2.5); if (!swim) for (const { at } of legs) spot(at[0] + .028, at[2], .12, .10, .55 * Math.max(0, 1 - Math.max(0, h + at[1]) / .05));
   }
 }

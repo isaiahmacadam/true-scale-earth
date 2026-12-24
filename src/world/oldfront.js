@@ -361,7 +361,7 @@ export function building(F, D, d, b, id) {
   if (b.giant) EXTRA.giant?.(F, D, wall, b);
   if (b.gable) house(F, wall(b.gable[0]), top + (all[0].par ?? .9), b.gable);
   if (b.big) bigWindow(F, D, wall(b.big[0]), b.big, all[0], id);
-  for (const [o, z0, z1] of b.up || []) { const g = st('#8d9292', { r: .8 }); F.prism(o, z0 - .05, z1, g, ROOF); if (z1 - z0 > 2.4) for (let i = 0; i < o.length; i++) { const f = frame(o[i], o[(i + 1) % o.length]); if (f.l > 3) for (let k = 0, n = Math.round(f.l / 3.2); k < n; k++) F.rect(f, f.l * (k + .15) / n, z0 + .9, f.l * (k + .85) / n, z1 - .5, .03, pick(PANES, .3, id, i, k)); } }
+  for (const [o, z0, z1] of b.up || []) { const g = st('#8d9292', { r: .8 }), foot = Math.max(top, ...b.up.map((u) => u[2] < z0 + .3 ? u[2] : 0)); F.prism(o, Math.min(z0, foot) - .05, z1, g, ROOF); if (z1 - z0 > 2.4) for (let i = 0; i < o.length; i++) { const f = frame(o[i], o[(i + 1) % o.length]); if (f.l > 3) for (let k = 0, n = Math.round(f.l / 3.2); k < n; k++) F.rect(f, f.l * (k + .15) / n, z0 + .9, f.l * (k + .85) / n, z1 - .5, .03, pick(PANES, .3, id, i, k)); } }
 }
 
 // A roof that curves or leans inward, with rows of dormers: b.crown = { c: colour, p: [[how far in, how high], ...], dorm: [[height, width, height of the window, round top], ...],

@@ -16,7 +16,7 @@ import { Inlight } from './inlight.js';
 const { hypot, min, max, abs, cos, sin, PI, ceil } = Math, UP = new THREE.Vector3(0, 1, 0), n4 = (x) => (+x).toFixed(4);
 const REACH = 95, GONE = 120;                             // metres from the building's edge where its inside is built and given back
 const FEW = 4500, BELOW = 3, ABOVE = 2;                    // things with fewer triangles than this in all join their storey; storeys below and above the eye whose furniture is drawn
-export const SLAB = .4, RAIL = 1.08, SPEED = .55;         // how thick a floor is; how high a railing; metres a second of an escalator
+export const SLAB = .4, RAIL = 1.08, SPEED = .55, END = 1.2;         // how thick a floor is; how high a railing; metres a second of an escalator, and how far its handrails go on beyond the steps
 
 // surfaces that only an inside has, as finish: OWN.books and so on. `run` of the steps says which way they move
 export const OWN = { books: 40, carpet: 41, ceiling: 42, wood: 43, steps: 44, screen: 45, terrazzo: 46, tiles: 47 };
@@ -91,7 +91,7 @@ class Storey extends Fit { constructor(b, k) { super({ ...b.H, z: b.levels[k] },
 // screen; `bare` leaves out what is only looked at, for tests.
 export class Inside {
   constructor({ x, y, a, levels }, { bare = false } = {}) {
-    Object.assign(this, { H: { x, y, a }, levels, bare, at: place({ x, y, a }), walls: [], doors: [], floors: [], seats: [], people: [], movers: [], texts: [], glass: new Kit(), kinds: new Map(), extra: [], lamps: [], gate: null, life: null });
+    Object.assign(this, { H: { x, y, a }, levels, bare, at: place({ x, y, a }), walls: [], doors: [], floors: [], seats: [], people: [], movers: [], stairs: [], openings: [], texts: [], glass: new Kit(), kinds: new Map(), extra: [], lamps: [], gate: null, life: null });
     this.k = levels.slice(0, -1).map((_, k) => new Storey(this, k)); this.G = new Front({ raw: (pos, st) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); this.glass.add(g, st); } });
   }
   own(x, y) { const { H } = this, c = cos(H.a), s = sin(H.a), a = x - H.x, b = y - H.y; return [a * c + b * s, b * c - a * s]; }
@@ -101,11 +101,12 @@ export class Inside {
   // a doorway: people on foot pass, a bike doesn't
   door(k, u0, v0, u1, v1) { this.doors.push([...this.at(u0, v0), ...this.at(u1, v1), this.levels[k] + 3]); return this; }
 
-  // --- floors. A deck is what you walk on, its edges round every opening, and the ceiling under it. Outlines are lists of [u, v]
-  deck(k, line, holes = [], { top, ceiling, edge }) {
-    const z = this.levels[k], P = line.map((p) => this.at(...p)), O = holes.map((h) => h.map((p) => this.at(...p))); this.floors.push({ poly: P, z, holes: O, up: 0 }); if (this.bare) return this;
-    const V = (l, ccw) => { const v = l.map((p) => new THREE.Vector2(...p)); return THREE.ShapeUtils.isClockWise(v) === ccw ? v.reverse() : v; }, A = V(P, true), B = O.map((o) => V(o, false)), all = [A, ...B].flat(), F = this.k[k].F, D = this.k[max(0, k - 1)].F, tris = THREE.ShapeUtils.triangulateShape(A, B), c = (i, h) => [all[i].x, all[i].y, h];
-    for (const [a, b, d] of tris) { F.tri(c(a, z), c(b, z), c(d, z), top); if (ceiling) D.tri(c(a, z - SLAB), c(d, z - SLAB), c(b, z - SLAB), ceiling); }
+  // --- floors. A deck is what you walk on, its edges round every opening, and the ceiling under it. Outlines are lists of [u, v]. `top` or
+  // `ceiling` left out: something else draws it, such as the landmark on a roof garden. `walk: false`: a ceiling alone, and nobody stands on it
+  deck(k, line, holes = [], { top, ceiling, edge, walk = true } = {}) {
+    const z = this.levels[k], P = line.map((p) => this.at(...p)), O = holes.map((h) => h.map((p) => this.at(...p))); if (walk) { this.floors.push({ poly: P, z, holes: O, up: 0 }); for (const poly of O) this.openings.push({ k, poly }); } if (this.bare) return this;
+    const V = (l, ccw) => { const v = l.map((p) => new THREE.Vector2(...p)); return THREE.ShapeUtils.isClockWise(v) === ccw ? v.reverse() : v; }, A = V(P, true), B = O.map((o) => V(o, false)), all = [A, ...B].flat(), D = this.k[max(0, k - 1)].F, F = this.k[k]?.F ?? D, tris = THREE.ShapeUtils.triangulateShape(A, B), c = (i, h) => [all[i].x, all[i].y, h];
+    for (const [a, b, d] of tris) { if (top) F.tri(c(a, z), c(b, z), c(d, z), top); if (ceiling) D.tri(c(a, z - SLAB), c(d, z - SLAB), c(b, z - SLAB), ceiling); }
     if (edge) for (const o of B) o.forEach((p, i) => { const q = o[(i + 1) % o.length]; F.quad([p.x, p.y, z - SLAB], [q.x, q.y, z - SLAB], [q.x, q.y, z], [p.x, p.y, z], edge); }); return this;
   }
   // a pane between two places on storey k, from h0 to h1
@@ -114,18 +115,36 @@ export class Inside {
   rail(k, line, { glass, steel, wood = steel, posts = 1.6 }) {
     const s = this.k[k]; for (let i = 1; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; this.stop(k, ...a, ...b, RAIL); if (this.bare) continue; this.pane(k, ...a, ...b, .08, RAIL - .1, glass); s.rod([...a, RAIL], [...b, RAIL], .028, wood, 6).rod([...a, .07], [...b, .07], .02, steel, 4); for (let j = 0, n = max(1, ceil(l / posts)); j < n; j++) { const t = j / n, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; s.rod([...p, 0], [...p, RAIL], .017, steel, 4); } } return this;
   }
+  // Stairs from storey k at u0 up to storey k + 1 at u1, between v0 and v1: the slope you walk on, and its two sides. The building file draws
+  // the steps, on z = rise(how far from u0). Returns `rise`
+  flight(k, u0, u1, v0, v1) {
+    const z0 = this.levels[k], H = this.levels[k + 1] - z0, d = Math.sign(u1 - u0), L = abs(u1 - u0), at = (t) => u0 + d * t, rise = (t) => H * min(1, max(0, t / L)), [ax, ay] = this.at(u0, v0), e = this.at(u0 + d, v0), g = [(e[0] - ax) * H / L, (e[1] - ay) * H / L], shut = L * min(1, 2.95 / H);
+    this.floors.push({ poly: [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map((p) => this.at(...p)), z: z0, slope: [...g, z0 - g[0] * ax - g[1] * ay], up: 0 }); this.stairs.push({ k, u0: min(u0, u1), u1: max(u0, u1), v0, v1 });
+    for (const v of [v0, v1]) for (let i = 0; i < 8; i++) { const a = L * i / 8, b = L * (i + 1) / 8; this.stop(k, at(a), v, at(b), v, rise(b) + 1, a < shut ? 0 : rise(a) - 1.2); } this.stop(k, at(shut), v0, at(shut), v1, 3, 0); return rise;
+  }
   // An escalator from storey k at u0 up to storey k + 1 at u1, between v0 and v1. down: it runs the other way. It carries whoever stands on it.
-  // Returns the opening that the floor above needs
+  // Its handrails go on for END beyond the steps at both ends, turn round there and come back into the low sides, over a landing plate of metal:
+  // keep the floor free that far. Returns the opening that the floor above needs
   escalator(k, u0, u1, v0, v1, { down = false, step, side, glass, belt }) {
-    const z0 = this.levels[k], z1 = this.levels[k + 1], d = Math.sign(u1 - u0), L = abs(u1 - u0), at = (t) => u0 + d * t, rise = (t) => (z1 - z0) * min(1, max(0, t / L)), S = this.k[k], P = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map((p) => this.at(...p)), [ax, ay] = this.at(u0, v0), e = this.at(u0 + d, v0), g = [(e[0] - ax) * (z1 - z0) / L, (e[1] - ay) * (z1 - z0) / L], shut = L * 2.95 / (z1 - z0);
-    this.floors.push({ poly: P, z: z0, slope: [...g, z0 - g[0] * ax - g[1] * ay], up: 0 }); this.movers.push({ k, u0: min(u0, u1), u1: max(u0, u1), v0, v1, d: down ? -d : d, h: (u) => z0 + rise((u - u0) * d) });
-    for (const v of [v0, v1]) for (let i = 0; i < 8; i++) { const a = L * i / 8, b = L * (i + 1) / 8; this.stop(k, at(a), v, at(b), v, rise(b) + 1, a < shut ? 0 : rise(a) - 1.2); } this.stop(k, at(shut), v0, at(shut), v1, 3, 0);
+    const z0 = this.levels[k], H = this.levels[k + 1] - z0, d = Math.sign(u1 - u0), L = abs(u1 - u0), at = (t) => u0 + d * t, S = this.k[k], shut = L * 2.95 / H, rise = this.flight(k, u0, u1, v0, v1); this.stairs.pop();
+    this.movers.push({ k, u0: min(u0, u1), u1: max(u0, u1), v0, v1, d: down ? -d : d, h: (u) => z0 + rise((u - u0) * d) }); for (const v of [v0, v1]) this.stop(k, at(-END), v, u0, v, 1, 0).stop(k + 1, u1, v, at(L + END), v, 1, 0);
     if (!this.bare) {
-      const q = (t, v, h) => [...this.at(at(t), v), z0 + h], F = S.F, both = (a, b, c, e, st) => F.quad(a, b, c, e, st); both(q(-.9, v0, .012), q(-.9, v1, .012), q(0, v1, .012), q(0, v0, .012), side); both(q(0, v0, .012), q(0, v1, .012), q(L, v1, z1 - z0 + .012), q(L, v0, z1 - z0 + .012), { ...step, run: (down ? 0 : .8) * PI });
-      for (const v of [v0, v1]) { both(q(-.5, v, 0), q(shut, v, 0), q(shut, v, rise(shut) + .12), q(0, v, .12), side); both(q(shut, v, rise(shut) - .95), q(L, v, z1 - z0 - .95), q(L, v, z1 - z0 + .12), q(shut, v, rise(shut) + .12), side); this.G.quad(q(-.5, v, .12), q(L, v, z1 - z0 + .12), q(L, v, z1 - z0 + .92), q(-.5, v, .92), glass); for (const [a, b, r] of [[[-.7, .5], [-.5, .95], 0], [[-.5, .95], [0, .97], 0], [[0, .97], [L, z1 - z0 + .97], 1], [[L, z1 - z0 + .97], [L + .6, z1 - z0 + .95], 1], [[L + .6, z1 - z0 + .95], [L + .8, z1 - z0 + .5], 1]]) S.rod([at(a[0]), v, a[1]], [at(b[0]), v, b[1]], .035, belt, 6); }
-      both(q(shut, v0, 0), q(shut, v1, 0), q(shut, v1, rise(shut) - .9), q(shut, v0, rise(shut) - .9), side); both(q(shut, v0, rise(shut) - .95), q(L, v0, z1 - z0 - .95), q(L, v1, z1 - z0 - .95), q(shut, v1, rise(shut) - .95), side); both(q(L, v0, z1 - z0 - .95), q(L, v1, z1 - z0 - .95), q(L, v1, z1 - z0), q(L, v0, z1 - z0), side);
+      const q = (t, v, h) => [...this.at(at(t), v), z0 + h], F = S.F, wide = .045, high = .16, top = .97, r = .27, turn = END - r;
+      // the steps, which run level for a moment before they rise and before they end below the comb: so they are in sight from the floor above too
+      const flat = END - .3, steps = { ...step, run: (down ? 0 : .8) * PI }; for (const [a, b, h, g] of [[-flat, 0, .012, .012], [0, L, .012, H + .012], [L, L + flat, H + .012, H + .012]]) F.quad(q(a, v0, h), q(a, v1, h), q(b, v1, g), q(b, v0, g), steps);
+      for (const [a, b, c, h] of [[-END - .5, -flat, -flat - .14, .014], [L + flat, L + END + .5, L + flat, H + .014]]) F.quad(q(a, v0, h), q(a, v1, h), q(b, v1, h), q(b, v0, h), side).quad(q(c, v0, h + .004), q(c, v1, h + .004), q(c + .14, v1, h + .004), q(c + .14, v0, h + .004), belt);
+      for (const v of [v0, v1]) {
+        // the low side: along the steps, and flat on the floor at both ends, closed all round
+        const foot = (t) => (t <= 0 ? 0 : t >= L ? H : t < shut ? 0 : rise(t) - .95), line = [-END, 0, shut, L, L + END]; for (const o of [-wide, wide]) for (let i = 1; i < 5; i++) { const [a, b] = [line[i - 1], line[i]], low = i === 3 ? [rise(a) - .95, H - .95] : [foot(a), i === 4 ? H : foot(b)]; F.quad(q(a, v + o, low[0]), q(b, v + o, low[1]), q(b, v + o, rise(b) + high), q(a, v + o, rise(a) + high), side); }
+        for (const [a, b] of [[-END, 0], [0, L], [L, L + END]]) F.quad(q(a, v - wide, rise(a) + high), q(a, v + wide, rise(a) + high), q(b, v + wide, rise(b) + high), q(b, v - wide, rise(b) + high), side); for (const [t, h] of [[-END, 0], [L + END, H]]) F.quad(q(t, v - wide, h), q(t, v + wide, h), q(t, v + wide, h + high), q(t, v - wide, h + high), side);
+        // the handrail, round at both ends, and the glass below it
+        const bow = (e) => Array.from({ length: 7 }, (_, i) => { const a = PI * i / 6; return [e < 0 ? -turn - sin(a) * r : L + turn + sin(a) * r, (e < 0 ? 0 : H) + top - r + cos(a) * r]; }), ends = [bow(-1), bow(1)]; for (const [e, p] of ends.entries()) { const h = e ? H : 0, x = e ? L + turn : -turn; for (let i = 1; i < 7; i++) { S.rod([at(p[i - 1][0]), v, p[i - 1][1]], [at(p[i][0]), v, p[i][1]], .031, belt, 6); this.G.tri(q(x, v, h + top - r), q(p[i - 1][0], v, p[i - 1][1]), q(p[i][0], v, p[i][1]), glass); } S.rod([at(x), v, h + top - 2 * r], [at(x - (e ? .5 : -.5)), v, h + high - .02], .031, belt, 6); }
+        const run = [[-turn, top], [-.25, top], [.35, rise(.35) + top - .02], [L - .35, rise(L - .35) + top + .02], [L + .25, H + top], [L + turn, H + top]]; for (let i = 1; i < run.length; i++) { const [a, b] = [run[i - 1], run[i]]; S.rod([at(a[0]), v, a[1]], [at(b[0]), v, b[1]], .031, belt, 6); this.G.quad(q(a[0], v, rise(a[0]) + high), q(b[0], v, rise(b[0]) + high), q(b[0], v, b[1]), q(a[0], v, a[1]), glass); }
+      }
+      // what closes it underneath
+      F.quad(q(shut, v0, 0), q(shut, v1, 0), q(shut, v1, rise(shut) - .9), q(shut, v0, rise(shut) - .9), side).quad(q(shut, v0, rise(shut) - .95), q(L, v0, H - .95), q(L, v1, H - .95), q(shut, v1, rise(shut) - .95), side).quad(q(L, v0, H - .95), q(L, v1, H - .95), q(L, v1, H), q(L, v0, H), side);
     }
-    const a = at(L * min(.5, 1.75 / (z1 - z0))); return [[a, v0 - .02], [u1, v0 - .02], [u1, v1 + .02], [a, v1 + .02]];
+    const a = at(L * min(.5, 1.75 / H)); return [[a, v0 - .05], [u1, v0 - .05], [u1, v1 + .05], [a, v1 + .05]];
   }
 
   // --- things there are many of, such as chairs: `make(kit)` builds one, standing at 0, 0 (x along u, y up, z against v). One drawing for each kind
@@ -137,7 +156,7 @@ export class Inside {
   seat(k, u, v, high, way, up) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
   // light from a place where the lamps themselves are hidden or too small to count, such as a cornice. power 1 lights a small room
   lamp(k, u, v, h, power = 1) { this.lamps.push([...this.at(u, v), this.levels[k] + h, power]); return this; }
-  // somebody who belongs here: { k, u, v, way, clip, high (of the seat), seat (its number), hours: [from, to], role }
+  // somebody who belongs here: { k, u, v, way, clip, high (of the seat), seat (its number), hours: [from, to], role, out: true under the open sky, where nobody stays in rain or cold }
   person(p) { this.people.push(p); return this; }
   // letters on a flat place facing `way`, their middle at u, v and their foot at h
   words(k, say, u, v, h, size, way, style) { const c = cos(way + PI / 2), s = sin(way + PI / 2); return this.text({ say, f: this.k[k].frame([u, v], [u + c, v + s]), u: 0, z: this.levels[k] + h, h: size, c: style.c, glow: style.glow }); }
@@ -211,7 +230,7 @@ export class Insides {
   host(r, w) {
     const P = this.crowd()?.people, { b } = r; if (!P || P.level === 'none' || !P.near) { r.folk = []; return; } r.folk = r.folk.filter((p) => P.list.includes(p)); const eye = this.camera.position, hour = w.hour;
     b.people.forEach((s, i) => {
-      const is = r.folk.find((p) => p.spec === i), [x, y] = b.at(s.u, s.v), z = b.levels[s.k], d = hypot(x - eye.x, -y - eye.z, (z + 1.5 - eye.y) * 2.4), on = (!s.hours || (hour >= s.hours[0] && hour < s.hours[1])) && d < (is ? 40 : 34); if (is && !on) is.gone = true;
+      const is = r.folk.find((p) => p.spec === i), [x, y] = b.at(s.u, s.v), z = b.levels[s.k], d = hypot(x - eye.x, -y - eye.z, (z + 1.5 - eye.y) * 2.4), on = (!s.hours || (hour >= s.hours[0] && hour < s.hours[1])) && d < (is ? 40 : 34) && !(s.out && (P.rain > .1 || P.temp < 9)); if (is && !on) is.gone = true;
       if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - .47 : 0), b.H.a + s.way); if (!p) return; p.spec = i; if (s.seat !== undefined) { p.key = b.seats[s.seat].key; p.along = 0; } r.folk.push(p);
     });
   }

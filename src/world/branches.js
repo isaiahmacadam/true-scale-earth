@@ -19,8 +19,8 @@ function pipe(out, line, radius, sides, solid) {
   const first = out.pos.length / 3, side = new THREE.Vector3(), over = new THREE.Vector3(), along = new THREE.Vector3(); side.set(1, 0, .013);
   line.forEach((p, i) => {
     along.subVectors(line[Math.min(i + 1, line.length - 1)], line[Math.max(i - 1, 0)]).normalize(); side.addScaledVector(along, -side.dot(along)); if (side.lengthSq() < 1e-4) side.set(0, 0, 1).addScaledVector(along, -along.z); side.normalize(); over.crossVectors(along, side);
-    for (let j = 0; j < sides; j++) { const a = j / sides * 6.28319, c = Math.cos(a), s = Math.sin(a), r = radius(i / (line.length - 1)), x = side.x * c + over.x * s, y = side.y * c + over.y * s, z = side.z * c + over.z * s; out.pos.push(p.x + x * r, p.y + y * r, p.z + z * r); out.nor.push(x, y, z); if (solid) { out.uv.push(...solid); out.shade.push(.5 + .5 * i / line.length); } }
-    if (i) for (let j = 0; j < sides; j++) { const a = first + (i - 1) * sides + j, b = first + (i - 1) * sides + (j + 1) % sides; out.idx.push(a, a + sides, b, b, a + sides, b + sides); }
+    for (let j = 0; j < sides; j++) { const a = j / sides * 6.28319, c = Math.cos(a), s = Math.sin(a), r = radius(i / (line.length - 1), a), x = side.x * c + over.x * s, y = side.y * c + over.y * s, z = side.z * c + over.z * s; out.pos.push(p.x + x * r, p.y + y * r, p.z + z * r); out.nor.push(x, y, z); if (solid) { out.uv.push(...solid); out.shade.push(.5 + .5 * i / line.length); } }
+    if (i) for (let j = 0; j < sides; j++) { const a = first + (i - 1) * sides + j, b = first + (i - 1) * sides + (j + 1) % sides; out.idx.push(a, b, a + sides, b, b + sides, a + sides); }
   });
 }
 // a line from a to b that sags or arches through c, a little crooked
@@ -33,7 +33,7 @@ const at = (line, t, p, way) => { const f = Math.min(.9999, Math.max(0, t)) * (l
 // grows, which way and how long it is: that is where the leaves go, so that a crown has the same shape in summer as in winter.
 export function branches(kind, S, r, solid, spray) {
   const make = () => ({ pos: [], nor: [], uv: [], shade: [], idx: [] }), wood = make(), fine = make(), tips = [], H = S.tall, yb = S.base * H, span = H - yb, T = HABIT[kind];
-  const top = yb + span * T.leader, trunk = bow(new THREE.Vector3(), new THREE.Vector3((r() - .5) * .12, top * .5, (r() - .5) * .12), new THREE.Vector3((r() - .5) * .16, top, (r() - .5) * .16), 8, r, .05), thick = (t) => T.girth * (t < .02 ? 1.45 : 1) * (1 - .88 * Math.pow(t, 1.25)); pipe(wood, [trunk[0], at(trunk, .05, new THREE.Vector3()), ...trunk.slice(1)], (t) => thick(t), 8);
+  const root = r() * 6, top = yb + span * T.leader, trunk = bow(new THREE.Vector3(), new THREE.Vector3((r() - .5) * .12, top * .5, (r() - .5) * .12), new THREE.Vector3((r() - .5) * .16, top, (r() - .5) * .16), 8, r, .05), thick = (t) => T.girth * (t < .02 ? 1.45 : 1) * (1 - .88 * Math.pow(t, 1.25)); pipe(wood, [trunk[0], at(trunk, .05, new THREE.Vector3()), ...trunk.slice(1)], (t, a) => thick(t) * (1 + .16 * Math.max(0, 1 - t * 9) * Math.sin(a * 3 + root)), 12);      // the foot spreads into roots
   const twigs = (p, way, long, twice) => {               // a picture of a spray, at the end of a branch two of them crossed
     const roll = r() * 3.14; for (const q of twice ? [0, 1.57] : [0]) { tips.push({ p: p.clone(), way: way.clone(), long, roll: roll + q });
       B.crossVectors(way, Math.abs(way.y) > .9 ? D.set(1, 0, 0) : UP).normalize().applyAxisAngle(way, roll + q); const b = fine.pos.length / 3, w = long * .46; C.crossVectors(B, way);

@@ -118,7 +118,7 @@ export class People {
   // --- one moment
   update(dt, me, { hour, day, rain, cars, climate = this.place.climate }) {
     if (this.level === 'none') return; this.frame++; this.time += dt; this.hour = hour; this.rain = rain; this.cars = cars; this.temp = warmth(climate || { coldest: 5, warmest: 20 }, day, hour); this.gather(me); if (!this.near) return; if (this.wet !== rain > .4) { this.wet = rain > .4; for (const p of this.list) if (this.wet ? !p.holds && !p.still && !p.child && p.role !== 'jog' && p.role !== 'dog' && p.n % 5 < 3 : p.holds === 'umbrella') { if (this.wet) this.hold(p, 'umbrella'); else { this.bare(p, ['umbrella']); p.holds = ''; if (p.still) p.still = 'stand'; } } }
-    this.populate(me); this.scenes.step(dt, me, { hour, day, rain, temp: this.temp }); this.crossing.length = 0; this.steps.length = 0;
+    this.populate(me); this.crossing.length = 0; this.steps.length = 0; this.scenes.step(dt, me, { hour, day, rain, temp: this.temp });
     let mx = 0, my = 0, mass = 0, chat = 0;
     for (const p of this.list) {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }

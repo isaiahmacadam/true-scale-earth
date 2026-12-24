@@ -2,7 +2,7 @@
 // How every kind of tree looks on a day of the year: leaves, autumn colour and blossom. The kinds are YEARS in pipeline/species.py.
 // Dates are days of the year for a mild coast at 49 degrees north. A city elsewhere can shift them with `seasonShift` in its city.json.
 // out: leaves open from, all open. turn: colour begins, is full. fall: leaves begin to drop, all down. bloom: opens, full, begins to drop,
-// gone; most: the largest share of the crown in blossom. young: the colour of new leaves where it is not light green: never redder than green, or the low sun makes fall of it.
+// gone; most: the largest share of the crown in blossom; thin: how much of a spray stays free between the flowers. young: the colour of new leaves where it is not light green: never redder than green, or the low sun makes fall of it.
 // bud: what shows on the bare twigs before the leaves, as [colour, begins, at its best, how thick]: swelling buds, catkins, or flowers without
 // petals. It goes when the leaves cover it.
 // Sources: cherries by UBC Botanical Garden (botanicalgarden.ubc.ca, "Cherry Blossoms Through the Season"); maples, katsura, willows and
@@ -13,7 +13,7 @@
 export const KINDS = [
   { name: 'evergreen' },
   { name: 'linden', out: [102, 128], turn: [272, 304], fall: [296, 330], tint: '#c9b04a', bud: ['#93a14c', 72, 88, .6] },
-  { name: 'maple with yellow flowers', out: [100, 126], turn: [276, 302], fall: [300, 330], tint: '#f0bf2c', bud: ['#c3cc4a', 80, 96, 1] },
+  { name: 'maple with yellow flowers', out: [100, 126], turn: [276, 302], fall: [300, 330], tint: '#f0bf2c', bloom: [86, 97, 108, 120], petal: '#c8d448', thin: .55, bud: ['#c3cc4a', 80, 96, 1] },
   { name: 'red maple', out: [98, 124], turn: [270, 296], fall: [301, 330], tint: '#d4452a', bud: ['#916a62', 60, 78, .75], young: '#9eb34e' },
   { name: 'orange', out: [98, 124], turn: [266, 292], fall: [296, 326], tint: '#e5802a', bud: ['#a3a052', 74, 90, .6] },
   { name: 'beech', out: [108, 132], turn: [282, 308], fall: [308, 342], tint: '#b3813c', bud: ['#94794f', 74, 92, .65] },
@@ -69,7 +69,7 @@ export function table(day, shift = 0, out = new Float32Array(KINDS.length * ROWS
   const n = KINDS.length;
   [SPREAD, -SPREAD].forEach((early, half) => KINDS.forEach((_, i) => {
     const s = look(i, day - shift + early), at = (row) => ((half * ROWS + row) * n + i) * 4;
-    out.set([...s.tint, s.turned], at(0)); out.set([...s.petal, s.bloom], at(1)); out.set([s.leaf, s.petals, s.leaves, 0], at(2)); out.set([...s.budding, s.bud], at(3));
+    out.set([...s.tint, s.turned], at(0)); out.set([...s.petal, s.bloom], at(1)); out.set([s.leaf, s.petals, s.leaves, KINDS[i].thin || 0], at(2)); out.set([...s.budding, s.bud], at(3));
   }));
   return out;
 }
