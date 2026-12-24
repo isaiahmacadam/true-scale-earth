@@ -12,7 +12,7 @@ export class Sound extends Mixer {
   music = new Quietly(this);                               // music.on switches it off
   // Best called from inside a tap: without one a phone keeps the sound waiting.
   start() {
-    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs && !this.greeted) this.chime(); if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
+    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
     if (apple() && this.on) (this.media ||= new Unlock()).play(); if (this.c.state !== 'running') this.c.resume()?.catch?.(() => {});
   }
   // the worker makes the sounds; where it can't start, the game makes them itself
@@ -80,5 +80,4 @@ export class Sound extends Mixer {
   }
   // two soft notes: something is in the way
   warn() { if (!this.c) return; const c = this.c, t = c.currentTime; for (const d of [0, .16]) { const o = c.createOscillator(), g = c.createGain(); o.type = 'triangle'; o.frequency.value = 740; g.gain.setValueAtTime(0, t + d); g.gain.linearRampToValueAtTime(.07, t + d + .015); g.gain.exponentialRampToValueAtTime(.0004, t + d + .14); o.connect(g).connect(this.signs); o.start(t + d); o.stop(t + d + .16); } }
-  chime() { if (!this.c) return; this.greeted = true; const c = this.c, t = c.currentTime; [523.25, 659.25, 783.99].forEach((f, i) => { const o = c.createOscillator(), g = c.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t + i * .09); g.gain.linearRampToValueAtTime(.09, t + i * .09 + .02); g.gain.exponentialRampToValueAtTime(.0004, t + i * .09 + 1.2); o.connect(g).connect(this.signs); o.start(t + i * .09); o.stop(t + i * .09 + 1.3); }); }
 }
