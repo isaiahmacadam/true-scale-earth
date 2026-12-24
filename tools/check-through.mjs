@@ -8,16 +8,16 @@ import { parse } from '../src/city/format.js'; import { landOf } from './rock.mj
 const ROCKY = /^(rock|riprap|log)/, DOCK = .95, BELOW = .1, UP = .4;      // UP: this much of a foot may be in the paving, a bench on a slope or a post on a step
 
 // heights of every surface at one place, not only the one that carries you
-const surfaces = (P, x, y) => (P.cells.get(Math.floor(x / 4) * 65536 + Math.floor(y / 4)) || []).flatMap((t) => { const px = x - t.a[0], py = y - t.a[1], u = (px * t.vy - t.vx * py) / t.w, v = (t.ux * py - px * t.uy) / t.w; return u < 0 || v < 0 || u + v > 1 ? [] : [[t.a[2] + t.uz * u + t.vz * v, t.name]]; });
+const surfaces = (all, x, y) => (all.get(Math.floor(x / 4) * 65536 + Math.floor(y / 4)) || []).flatMap(({ q, n, name }) => { const [X, Y, z, ux, uy, uz, vx, vy, vz] = q.subarray(n, n + 9), px = x - X, py = y - Y, w = ux * vy - vx * uy, u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; return u < 0 || v < 0 || u + v > 1 ? [] : [[z + uz * u + vz * v, name]]; });      // the numbers are those of src/city/patches.js
 
 // does something that reaches from z0 to z1 go through a surface at height s?
 export const through = (z0, z1, s, rocky) => s > z0 + (rocky ? 0 : UP) && s < z1 + (rocky ? BELOW : 0);
 
 export async function checkThrough(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
-  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), all = new Patches();
+  const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), all = new Map();
   for (const name of JSON.parse(readFileSync(new URL(`../cities/${city}/landmarks.json`, import.meta.url)))._models.files) {
     const site = new Site(T), one = new Patches(); (await import(`../cities/${city}/models/${name}.js`)).build(site); for (const [a, b, c] of site.tiles) one.add(a, b, c, true); for (const { poly, z } of site.floors) for (let k = 2; k < poly.length; k++) one.add(...[poly[0], poly[k - 1], poly[k]].map(([x, y]) => [x, y, z]), true);
-    for (const [k, l] of one.cells) { for (const t of l) t.name = name; const o = all.cells.get(k); if (o) o.push(...l); else all.cells.set(k, l); }
+    for (const [k, l] of one.cells) { const own = l.map((n) => ({ q: one.all, n, name })), o = all.get(k); if (o) o.push(...own); else all.set(k, own); }
   }
   let got = null; globalThis.postMessage = (o) => { got = o; }; const real = globalThis.fetch; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   const size = Object.fromEntries(Object.entries(propModels()).map(([k, g]) => { g.computeBoundingBox(); const b = g.boundingBox; return [k, [b.max.y, Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2]]; })), wrong = []; let count = 0;

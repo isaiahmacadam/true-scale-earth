@@ -31,6 +31,8 @@ You choose how big your piece is. The line for how good it is stays where it is,
 4. **Does it look at home beside the best thing near it** in the game, and better than what was there before?
 5. **Does it still run smoothly?** `npm run speed` passes.
 
+**People are drawn in a style of their own,** and are not meant to look like a photo: clear faces and hair, clothes with structure, natural proportions ([better-people](packs/game/tasks/better-people.md)). For them, question 1 asks whether somebody would say "well made" at once, and question 2 whether anything looks odd: plastic skin, a dead look, a sliding foot, wrong proportions. A real photo still shows how cloth falls and how a step goes. Questions 3 to 5 stay the same.
+
 Work that isn't a picture has the same line. A fact names its exact place, its date and its source. A sound could be taken for the real one with closed eyes. Code does what it says, has a test, and is as simple as it can be.
 
 **One answer is no? Then make the piece smaller or simpler, and try again:**
@@ -39,7 +41,7 @@ Work that isn't a picture has the same line. A fact names its exact place, its d
 |---|---|
 | A block of ten fronts that are nearly right | One front that is right, down to the door |
 | A front with guessed ornaments | A plain front with the true colour, material and window rhythm |
-| A new model of everything about a person | Better hands, finished |
+| Twenty new people | One person, finished, from the face to the step |
 | Ten sounds that are nearly real | The one that is |
 
 Nobody is turned away for sending something small. If you are stuck, say in the pull request which question you can't answer with yes yet, and somebody helps.

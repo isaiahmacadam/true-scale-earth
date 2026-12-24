@@ -15,7 +15,7 @@
       "tools/people/"
     ],
     "wanted": 1,
-    "must": "One shape for everybody, 1.72 m tall, on the bones and joints in src/life/gait.js. Three versions: near, middle and far. Age, build, skin, hair and clothes still come from src/life/wardrobe.js, and every movement in gait.js still works: walk, run, sit, wave, swim, play.",
+    "must": "Stylized realism, as packs/game/tasks/better-people.md describes it. One skeleton for everybody, 1.72 m tall, with the bones and joints in src/life/gait.js, drawn as copies. Three versions: near, middle and far. Age, build, skin, hair and clothes still come from src/life/wardrobe.js, and every movement in gait.js still works: walk, run, sit, wave, swim, play.",
     "moves": true,
     "most": { "near": 51000, "far": 20000 },
     "near": 5,

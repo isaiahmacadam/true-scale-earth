@@ -20,7 +20,7 @@ They may be new to GitHub and to this project. They came to make something, not 
 
 **When they know what they want,** write something like this, in your own words and about their wish:
 
-> I'll make the people walk more naturally first, and show you before and after. Running clothes and rain jackets come next. Everything stays on your computer until you like it.
+> I'll make the people walk and run more naturally first, and show you before and after. Then I'll make one new person, finished from face to shoes, for you to judge. Everything stays on your computer until you like it.
 >
 > One question: may I leave a short note on GitHub, under your name, that you're working on this? Then nobody else does the same work at the same time.
 >
