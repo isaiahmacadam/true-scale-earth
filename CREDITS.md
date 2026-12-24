@@ -56,12 +56,15 @@ Older works whose copyright has run out, shown after the originals: the lions at
 - The way the picture is enlarged to fill a sharp screen follows [AMD FidelityFX Super Resolution 1](https://gpuopen.com/fidelityfx-superresolution/), MIT licence, © Advanced Micro Devices. The code in `src/world/finish.js` is our own
 - [Figtree](https://github.com/erikdkennedy/figtree) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1, packaged by Fontsource
 - The body of the people in the streets starts from the base human of [MakeHuman](http://www.makehumancommunity.org) and MPFB2, given to the public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). `tools/people/` averages and reshapes it, so it shows nobody real
+- The shape of the runner, a guest who is shown only with `?person=new`, starts from two models generated with Mint Modeler: [Female Athlete Character](https://mint.gg/free-3d-models/female-athlete-character) and [Southeast Asian Woman Head](https://mint.gg/free-3d-models/southeast-asian-woman-head), both given to the public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). Refitted, mirrored and simplified in `tools/people/runner.obj` and `pack-person.mjs`
 
 The full licence texts of the code and fonts that ship with the game are in [public/licences.txt](public/licences.txt).
 
 ## Textures of the people
 
-Each picture in `public/people/` has a record beside it that says who made it, how, and under which licence. Work that came from somebody else also stands here, with the name of the file, the author, the link and the licence. There is none yet.
+Each picture in `public/people/` has a record beside it that says who made it, how, and under which licence. Work that came from somebody else also stands here, with the name of the file, the author, the link and the licence.
+
+- `runner.webp`, face and hair of the runner: made from six views of [Southeast Asian Woman Head](https://mint.gg/free-3d-models/southeast-asian-woman-head), generated with Mint Modeler, [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
 
 ## People
 
