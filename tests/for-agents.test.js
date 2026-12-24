@@ -18,6 +18,10 @@ test('the models come first, from the one list, and another model is sent back b
   assert.ok(start.includes(WHO)); assert.ok(start.indexOf(WHO) < start.indexOf('## 2.')); assert.ok(start.includes(LOVE)); assert.doesNotMatch(start, /\{[A-Z]+\}|undefined/);
   for (const [name, text] of Object.entries(files)) assert.ok(text.includes(WHO), name);
 });
+test('an agent learns to talk in plain words, with options, and not to ask twice', () => {
+  const quotes = [...start.matchAll(/^> (.+)$/gm)].map((m) => m[1]).filter((q) => !q.startsWith('Real cities')); assert.ok(quotes.length > 6); assert.ok(readFileSync('AGENTS.md', 'utf8').includes(quotes[2]));
+  assert.doesNotMatch(quotes.join(' '), /\b(claim|sorter|pull request|repo|repository|lane|pack|session|label|branch|fork)s?\b/i); assert.equal(quotes.filter((q) => /recommended/.test(q)).length, 2);
+});
 test('every list leads to pages that are there, every open ask has one, and nothing in them is private', () => {
   const linked = new Set(); for (const text of Object.values(files)) for (const [, f] of text.matchAll(/https:\/\/truescale\.earth\/((?:for-agents\/|llms)[\w./-]+\.txt)/g)) { assert.ok(files[f], f); linked.add(f); }
   assert.deepEqual(Object.keys(files).filter((f) => f !== 'llms.txt' && !linked.has(f)), []); assert.ok(Object.keys(files).length > 100);

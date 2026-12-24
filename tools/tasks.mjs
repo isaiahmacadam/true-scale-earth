@@ -94,7 +94,8 @@ export function wrongAnswer(name, text) { try { const a = JSON.parse(text); retu
 // issues: as GitHub's public API gives them, open ones with the label "claim". The oldest claim on a task counts.
 export function claims(issues, now = Date.now()) {
   const held = new Map(); for (const q of [...issues].filter((q) => !q.pull_request).sort((a, b) => a.created_at < b.created_at ? -1 : 1)) {
-    const task = q.body?.match(/### Task\s+([\w./-]+)/)?.[1], days = (now - Date.parse(q.updated_at)) / 864e5; if (task && (days < DAYS || q.labels?.some((l) => l.name === 'sent')) && !held.has(task)) held.set(task, { by: q.user.login, issue: q.number, left: Math.max(1, Math.ceil(DAYS - days)) });
+    const task = q.body?.match(/### Task\s+([\w./-]+)/)?.[1], days = (now - Date.parse(q.updated_at)) / 864e5; if (!task || !(days < DAYS || q.labels?.some((l) => l.name === 'sent'))) continue; const part = q.body.match(/### Task\s+[\w./-]+:[ \t]*([^\n]+)/)?.[1].replace(/[^\w ,'-]/g, '').slice(0, 80), one = { by: q.user.login, issue: q.number, left: Math.max(1, Math.ceil(DAYS - days)), ...(part && { part }) };
+    if (held.has(task)) (held.get(task).also ||= []).push(one); else held.set(task, one);
   }
   return held;
 }
@@ -134,9 +135,10 @@ async function main() {
     console.log(readFileSync(new URL('../docs/REVIEWS.md', import.meta.url), 'utf8').match(/```\n(Please[\s\S]+?)```/)[1].replace('<number>', all[Math.floor(Math.random() * all.length)])); return;
   }
   if (live) for (const label of ['claim', 'answer', 'ready']) {
-    const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=${label}&state=open&per_page=100`, { headers: { accept: 'application/vnd.github+json' } });
-    if (!r.ok) { console.error(`GitHub answered ${r.status}, so I can't see what others are doing. Look at https://github.com/${REPO}/issues?q=label:${label} yourself.`); process.exitCode = 1; return; }
-    if (label === 'claim') held = claims(await r.json()); else if (label === 'answer') told = answers(await r.json()); else sent = confirmed(await r.json());
+    const path = `repos/${REPO}/issues?labels=${label}&state=open&per_page=100`, r = await fetch(`https://api.github.com/${path}`, { headers: { accept: 'application/vnd.github+json' } }).catch((e) => ({ status: e.message })); let found = r.ok && await r.json();
+    if (!found) try { found = JSON.parse(execFileSync('gh', ['api', path], { encoding: 'utf8', maxBuffer: 1e8, stdio: ['ignore', 'pipe', 'ignore'] })); } catch { /* no GitHub tool here, or not signed in */ }
+    if (!found) { console.error(`GitHub answered ${r.status}, so I can't see what others are doing. Look at https://github.com/${REPO}/issues?q=label:${label} yourself.`); process.exitCode = 1; return; }
+    if (label === 'claim') held = claims(found); else if (label === 'answer') told = answers(found); else sent = confirmed(found);
   }
   const { asks } = nextSteps(), all = [...written, ...asks, ...sent], can = all.filter((t) => free(t, all, held) && !(told.get(t.id) > 1)), size = value('--give');
   if (size !== undefined) {
@@ -147,7 +149,7 @@ async function main() {
   const say = (t) => `  ${t.id.padEnd(52)} ${t.size.padEnd(7)} ${t.three === 'yes' ? '3D ' : '   '} ${t.title}`, useful = (list) => [...list].sort((a, b) => weight(b) - weight(a)), taken = written.filter((t) => held.has(t.id)), rest = written.filter((t) => t.state === 'open' && !can.includes(t) && !taken.includes(t));
   console.log(`Free now, the ones that help most places first\n${useful(can.filter((t) => !t.auto)).map(say).join('\n') || '  nothing'}`); const found = can.filter((t) => t.auto);
   console.log(`\nFound in the gaps of the city files: ${found.length}. The first of each kind\n${[...new Map(useful(found).reverse().map((t) => [t.id.replace(/^[^/]+/, '*').replace(/[^/]+$/, ''), t])).values()].reverse().map(say).join('\n')}`);
-  if (taken.length) console.log(`\nTaken\n${taken.map((t) => `${say(t)}\n      by ${held.get(t.id).by}, ends in ${held.get(t.id).left} days without a comment`).join('\n')}`); if (told.size) console.log(`\nAnswers that wait for reviews: ${[...told.values()].reduce((a, b) => a + b, 0)}`);
+  if (taken.length) console.log(`\nTaken\n${taken.map((t) => [say(t), ...[held.get(t.id), ...(held.get(t.id).also || [])].map((h) => `      ${h.part ? `${h.part}: ` : ''}${h.by} in #${h.issue}, last word ${DAYS - h.left || 'less than a'} day${DAYS - h.left > 1 ? 's' : ''} ago`)].join('\n')).join('\n')}\n  Free again ${DAYS} days after the last word. The issue says which part somebody does, and another part of a big task can be yours`); if (told.size) console.log(`\nAnswers that wait for reviews: ${[...told.values()].reduce((a, b) => a + b, 0)}`);
   if (rest.length) console.log(`\nLater, something else comes first\n${rest.map(say).join('\n')}`); console.log(`\n${live ? '' : 'Claims are not shown. Add: -- --live\n'}One that fits you: npm run tasks -- --give small --live\nHow it works: packs/README.md`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await main();

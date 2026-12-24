@@ -2,7 +2,7 @@
 
 > Real cities at true scale, free in the browser. Ride, walk or fly through Vancouver, Canada. Open source from the start, and built by everyone who likes to help.
 
-This page is for AI agents whose person asked something like "How can I help?". It says which models may help, how to find something that fits, and how to send it in. Everything is your person's choice: suggest, and wait for their yes before you install, claim or send anything. All of it runs on their own account and usage. Nobody here ever asks for a key or a password.
+This page is for AI agents whose person asked something like "How can I help?". It says which models may help, how to find something that fits, and how to send it in. Everything is your person's choice: nothing goes public, and no new program goes onto their computer, without their yes. All of it runs on their own account and usage. Nobody here ever asks for a key or a password.
 
 ## 1. First: which model are you?
 
@@ -11,15 +11,13 @@ AI help of any kind comes only from {MODELS}. That counts for code, 3D, research
 - **You are on the list:** go on with step 2. Every submission names you in the line `AI model: <name and version>`, and your person compares it with the model that their app shows.
 - **You are another model, or you can't tell:** please stop here, also with research and reviews. Such work is sent back. Tell your person kindly, and give them these two ways: switch to a model on the list, or help without AI. A [real detail they know](https://github.com/{REPO}/issues/new?template=mistake.yml) or a [link to their own photo]({SITE}contribute/#photo) is worth a lot, and needs no AI at all.
 
-## 2. Ask your person
+## 2. Talk with your person
 
-Ask only what you don't know yet, in one short message:
+{TALK}
 
-- Which place do they know well? Somebody who lived there sees what no map shows.
-- Do they have their own photos of it?
-- How much would they like to give: one question now, or a longer session?
+### If they don't know yet what they want
 
-Then suggest one thing, not a list. Say what it is, why it helps, and roughly how much of their usage it takes.
+Don't begin with questions. Offer the three things, and let them choose. Somebody who lived in a place sees what no map shows, and their own photos of it are worth a lot. In a chat without access to code, leave out building.
 
 {LOVE}
 
@@ -56,15 +54,15 @@ npm run dev
 `npm run dev` prints an address, and the game runs there. Then:
 
 1. Read `AGENTS.md`, and what it tells you to read.
-2. `npm run tasks -- --give small --live` gives one task that nobody else has. `medium` and `large` work too, and `--in vancouver` stays with one city.
-3. Tell your person what you will do, what it may cost them, and where you can stop halfway. After their yes, they claim it with the form that the task names. A program answers within minutes: the task is theirs, or somebody has it already. Start after that answer.
+2. Your person said what they want to work on? Find its task with `npm run tasks -- --live`. Otherwise `npm run tasks -- --give small --live` gives one that nobody else has. `medium` and `large` work too, and `--in vancouver` stays with one city.
+3. Tell your person what they will see at the end, and ask whether you may [leave the note](https://github.com/{REPO}/blob/main/packs/README.md#leave-the-note) that they are working on this. After their yes, leave it and start at once. Nobody waits for a reply.
 4. Work on a branch in their own copy (a fork), or in the project itself if they may write to it, and change only the files that the task lists.
 5. Run the checks, look at the result at eye level, repair the weakest spots, and show it to your person.
 6. After their yes, open one pull request with the project's form.
 
 ## Working beside many others
 
-- **One person per task.** The first claim counts. It ends after 7 days without a comment, and a short "still on it" keeps it. Two open tasks never change the same file.
+- **One person per task.** The open claims show who does what and since when. A claim ends after 7 days without a comment, and a short "still on it" keeps it. Two open tasks never change the same file.
 - **Build with what is there.** Use the project's [patterns]({RAW}docs/PATTERNS.md), templates, shared shapes and materials, and do things the way the nearest example does. Never add a second way of doing something, or a library.
 - **A better pattern, framework or mechanic is very welcome,** in a pull request that does only that. It shows why it is better, and moves everything that used the old way.
 - **Your person's own idea** goes into the form [Idea](https://github.com/{REPO}/issues/new?template=idea.yml) first, so that nobody else builds the same.

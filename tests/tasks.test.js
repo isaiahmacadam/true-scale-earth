@@ -21,6 +21,7 @@ test('a claim ends after 7 days, and the first one counts', () => {
   const now = Date.parse('2027-01-20'), q = (number, who, made, last, name = 'town/old/a') => ({ number, user: { login: who }, created_at: made, updated_at: last, body: `### Task\n\n${name}\n\n### Which agent` });
   const held = claims([q(2, 'late', '2027-01-15', '2027-01-19'), q(1, 'first', '2027-01-14', '2027-01-18'), q(3, 'gone', '2027-01-01', '2027-01-10', 'town/old/b')], now);
   assert.equal(held.get('town/old/a').by, 'first'); assert.equal(held.has('town/old/b'), false);
+  assert.deepEqual(claims([q(1, 'ada', '2027-01-14', '2027-01-18'), q(2, 'ben', '2027-01-15', '2027-01-19', 'town/old/a: the lamps')], now).get('town/old/a').also.map((h) => [h.by, h.part]), [['ben', 'the lamps']]);
   const all = [task('a'), task('b'), task('c', { after: 'b' })]; assert.deepEqual(all.filter((t) => free(t, all, held)).map((t) => t.id), ['town/old/b']);
 });
 test('a finished task may change only its own files, by the list from before', () => {

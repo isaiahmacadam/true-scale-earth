@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../tools/next-steps.mjs';
-import { answerFile, candidates, lane, named, opens, plan, print, signed, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
+import { answerFile, candidates, labelled, lane, named, opens, plan, print, signed, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
 import { wrongAnswer } from '../tools/tasks.mjs';
 
 const NOW = Date.parse('2027-03-10T12:00:00Z'), ago = (h) => new Date(NOW - h * 36e5).toISOString(), trust = { owner: 'owner', helpers: ['hana', 'hugo'], code: 'helpers', rules: { accountDays: 90, agree: 2, waitHours: 24, answersPerRun: 10, mergesPerRun: 5, perPerson: 3, openClaims: 2, openPulls: 2, openAnswers: 5, newModels: 3, closeDays: 14 }, helperNeeds: { accepted: 5, reviews: 10, days: 30 } };
@@ -99,11 +99,16 @@ test('a model that is not on the list is turned away kindly everywhere: when it 
 test('one person per task: the first claim counts, everybody hears it at once, and it ends by itself unless the work waits in a pull request', () => {
   const T = 'town/oak/01-facts', q = (number, login, task = T, o = {}) => entry(`### Task\n\n${task}\n\n### Which agent and model will do the work?\n\nby hand`, [], ['claim'], { number, user: { login }, ...o }), all = (issues, more = {}) => plan({ issues, pulls: [], users, trust, asks: asks(), open: new Set([T, 'town/oak/02-lamps', 'town/oak/03-doors']), now: NOW, ...more }).map((t) => `${t.item.number} ${t.state || t.do}`);
   assert.deepEqual(all([q(5, 'ben'), q(3, 'ada')]), ['3 taken', '5 close']); assert.deepEqual(all([q(3, 'ada', T, { updated_at: ago(24 * 8) }), q(5, 'ben')]), ['3 close', '5 taken']); assert.deepEqual(all([q(3, 'ada', 'town/oak/99-nothing')]), ['3 close']);
-  for (const task of ['photos/12', 'issues/8', 'new city Lyon', 'lyon/data-check']) assert.deepEqual(all([q(3, 'ada', task)]), ['3 taken'], task); assert.deepEqual(all([q(3, 'ada'), q(4, 'ada', 'town/oak/02-lamps'), q(5, 'ada', 'town/oak/03-doors')]), ['3 taken', '4 taken', '5 close']);
+  assert.deepEqual(all([q(3, 'ada'), q(4, 'ben', `${T}: the lamps`)]), ['3 taken', '4 taken'], 'another part of the same task'); for (const task of ['photos/12', 'issues/8', 'new city Lyon', 'lyon/data-check']) assert.deepEqual(all([q(3, 'ada', task)]), ['3 taken'], task); assert.deepEqual(all([q(3, 'ada'), q(4, 'ada', 'town/oak/02-lamps'), q(5, 'ada', 'town/oak/03-doors')]), ['3 taken', '4 taken', '5 close']);
   const told = [{ user: { login: 'github-actions[bot]' }, body: '<!-- sorter -->\nIt is yours', created_at: ago(9), updated_at: ago(9) }]; assert.deepEqual(all([q(3, 'ada', 'town/oak/99-nothing', { comments: told })]), ['3 taken'], 'a task that vanished from the list while somebody works on it stays theirs');
   const work = (login, o = {}) => ({ ...pull([{ filename: 'packs/town/oak/tasks/01-facts.md', status: 'modified', patch: '-- State: open\n+- State: done' }, file('src/a.js')], [], o), user: { login }, updated_at: ago(2) });
-  assert.deepEqual(all([q(3, 'ada', T, { updated_at: ago(24 * 20) })], { pulls: [work('ada', { body: 'Closes #3\nAI model: none' })] }), ['3 sent', '9 review']); assert.deepEqual(all([q(3, 'ada')], { pulls: [work('ben')] }), ['3 taken', '9 queued']);
+  assert.deepEqual(all([q(3, 'ada', T, { updated_at: ago(24 * 20) })], { pulls: [work('ada', { body: 'Closes #3\nAI model: none' })] }), ['3 sent', '9 review']); assert.deepEqual(all([q(3, 'ada')], { pulls: [work('ben')] }), ['3 taken', '9 review'], 'finished work is never turned away because of a claim'); assert.match(plan({ issues: [q(3, 'ada')], pulls: [work('ben')], users, trust, asks: asks(), now: NOW }).at(-1).text, /else is on this task too, in #3/);
   const two = plan({ issues: [], pulls: [pull([file('src/a.js')]), { ...pull([file('src/a.js', 'modified')]), number: 12, user: { login: 'ben' } }], users, trust, asks: asks(), now: NOW }); assert.match(two.find((t) => t.item.number === 12).text, /#9 came first and changes `src\/a\.js` too/); assert.doesNotMatch(two.find((t) => t.item.number === 9).text, /came first/);
+});
+test('an entry that an agent wrote without the web form is recognised by its headings', () => {
+  const body = readFileSync(new URL('../packs/README.md', import.meta.url), 'utf8').match(/gh issue create [\s\S]+?--body "([\s\S]+?)"\n```/)[1].replace('<your name and version>', 'GPT Astra 6.3'), names = (b, l = []) => labelled(entry(b, [], l)).labels.map((x) => x.name);
+  assert.deepEqual(names(body), ['claim']); const t = run({ issues: [labelled(entry(body, [], []))] }); assert.equal(t.state, 'taken'); assert.match(t.text, /^Thank you for helping! This is yours now/);
+  assert.deepEqual(names(form()), ['answer']); assert.deepEqual(names('The lamp is wrong'), []); assert.deepEqual(names(body, ['idea']), ['idea']); assert.deepEqual(names(body, ['claim']), ['claim']);
 });
 test('everybody builds with the same patterns: a better pattern comes alone and needs two helpers, with what already uses it', () => {
   const f = (...x) => run({ pulls: [pull(x)] }); for (const n of ['docs/PATTERNS.md', 'templates/prop.js', 'tools/sort.mjs']) assert.equal(lane([file(n, 'modified')]), 'guard', n); assert.equal(lane([file('tools/people/shape.py', 'modified')]), 'work', 'it makes a shape and checks nothing');

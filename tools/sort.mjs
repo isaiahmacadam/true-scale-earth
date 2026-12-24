@@ -106,6 +106,13 @@ export function scattered(files, trust) {
 }
 const LANE = { facts: 'Facts in a fixed form. Two reviews from separate accounts settle it.', work: 'This runs for everybody who plays. It needs one trusted helper, one more review, and all checks.', guard: 'This changes a check, a rule or a pattern that everybody builds with. It needs two trusted helpers and all checks.', core: 'This belongs to the core of the project (rules, licence, vehicles, automation, packages), which is not open for submissions.' };
 
+// an agent that writes an entry without the web form can't give it a label. The headings of the form say what it is
+const HEADS = { claim: ['Task', 'Which agent and model will do the work?'], answer: ['Ask', 'Answer', 'Which AI model helped?'], mistake: ['Where is it?', 'How is it really?', 'How do you know?'] };
+export function labelled(q) {
+  if (q.pull_request || q.labels.some((l) => [...Object.keys(HEADS), 'photos', 'idea', 'status'].includes(l.name))) return q;
+  const f = fields(q.body), kind = Object.keys(HEADS).find((k) => HEADS[k].every((h) => h in f)); return kind ? { ...q, labels: [...q.labels, { name: kind }], unmarked: true } : q;
+}
+
 // ---- the plan: what to do about each entry. Nothing in here talks to GitHub, so all of it is tested in tests/sort.test.js
 export function plan({ issues, pulls, users, trust, asks, open = null, now = Date.now(), stopped = false }) {
   const todo = [], full = new Map(); let answers = 0, merges = 0; const may = (who) => (full.get(who) || 0) < trust.rules.perPerson && full.set(who, (full.get(who) || 0) + 1);
@@ -118,11 +125,11 @@ export function plan({ issues, pulls, users, trust, asks, open = null, now = Dat
     const no = refused(q.body), id = wants(q), who = q.user.login, first = holder.get(id), work = sent(q), n = mine.get(who) || 0, more = 'The Contribute page and "npm run tasks -- --live" show what is free.';
     if (no.length) return away(q, `Thank you for wanting to help. ${no.join('. ')}. This claim is closed, so that the task stays free. You are welcome to send it again.`);
     if (quiet > DAYS && !work) return away(q, `Closed after ${DAYS} days without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there. You can also claim it again.`);
-    if (first) return away(q, `Thank you. ${first.user.login === who ? 'You have' : 'Somebody has'} this task already, in #${first.number}, so please take another one. ${more}`);
+    if (first) return away(q, first.user.login === who ? `Thank you. You have this task already, in #${first.number}, so this second note isn't needed. Just go on.` : `Thank you. Somebody started on this shortly before you, in #${first.number}. Your work isn't lost: write there which part you do, so that you two do different ones, or take another task. ${more}`);
     if (!told(q) && open && /^[\w.-]+(\/[\w.-]+)+$/.test(id) && !open.has(id) && !/^(photos|issues)\/\d+$|\/data-check$/.test(id)) return away(q, `Thank you. "${id}" isn't free right now: it is finished, waits for something else, or its name has a typo. ${more}`);
     if (!told(q) && n >= trust.rules.openClaims) return away(q, `Thank you. You hold ${n} tasks already. Please finish one of them first, then take the next. ${more}`);
     if (id) holder.set(id, q); mine.set(who, n + 1);
-    label(q, work ? 'sent' : 'taken', work ? `The work is in #${work.number}. The task stays yours until that is settled.` : `It's yours, and nobody else can take it now. Change only the files that the task lists. It ends after ${DAYS} days without a comment, so write a short "still on it" here if you need longer. Your pull request says "Closes #${q.number}".`);
+    label(q, work ? 'sent' : 'taken', work ? `Thank you, your work is in: #${work.number}. Others look at it now, and this stays yours until then. There is nothing more to do here.` : `Thank you for helping! This is yours now, and others see that you are on it. There is nothing more to do here. If you need longer than ${DAYS} days, write "still on it" below.\n\nFor your agent: change only the files that the task lists, and write "Closes #${q.number}" into the pull request, or "Part of #${q.number}" if the task goes on.`);
   };
   for (const q of issues.filter((q) => q.labels.some((l) => l.name === 'claim')).sort((a, b) => a.number - b.number)) if (q.user.login !== BOT) claim(q, (now - Date.parse(q.updated_at)) / DAY);
   for (const q of order(issues, (q) => solid(q.body))) {
@@ -142,12 +149,11 @@ export function plan({ issues, pulls, users, trust, asks, open = null, now = Dat
   }
   const SHARED = /^(CHANGELOG|CREDITS)\.md$/, near = (p) => { const own = new Set(p.files.map((f) => f.filename).filter((f) => !SHARED.test(f))), o = pulls.find((o) => o.number < p.number && o.user.login !== p.user.login && o.files.some((f) => own.has(f.filename))); return o ? `\n\n#${o.number} came first and changes \`${o.files.find((f) => own.has(f.filename)).filename.replace(/[^\w./ -]/g, '')}\` too. Please look at each other's work, so that both fit together.` : ''; };
   for (const p of order(pulls, (p) => ends(p.files) === 1)) {
-    if (p.user.login === trust.owner || p.draft) continue; const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now, way === 'facts'), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}${near(p)}`;
-    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; } const task = ends(p.files) && p.files.map((f) => f.filename.match(/^packs\/(.+)\/tasks\/([^/]+)\.md$/)).filter(Boolean).map((m) => holder.get(`${m[1]}/${m[2]}`)).find((q) => q && q.user.login !== p.user.login);
+    if (p.user.login === trust.owner || p.draft) continue; const task = ends(p.files) && p.files.map((f) => f.filename.match(/^packs\/(.+)\/tasks\/([^/]+)\.md$/)).filter(Boolean).map((m) => holder.get(`${m[1]}/${m[2]}`)).find((q) => q && q.user.login !== p.user.login); const way = lane(p.files), r = reviews(p, p.head.sha, users, trust, now, way === 'facts'), first = ends(p.files) === 1, say = (state, text) => label(p, state, `${LANE[way]}\n\n${first && ['review', 'disputed'].includes(state) ? 'It finishes its task, so it goes ahead in the list. ' : ''}${text}`, first && ['review', 'disputed'].includes(state)), vote = `Its code is \`${p.head.sha}\`, and a new commit needs new reviews. So far ${r.agree} agree, ${r.helpers} of them trusted helpers, ${r.unfinished} say unfinished and ${r.disagree} disagree.${r.left}${near(p)}${task ? `\n\nSomebody else is on this task too, in #${task.number}. Please look at each other's work, so that both fit together.` : ''}`;
+    if (way === 'core') { say('core', 'You can suggest it with the form "Idea" instead.'); continue; }
     const wrong = [...unfit(p.body || '').filter((w) => !/HTML/.test(w)), ...(way === 'facts' ? p.files.flatMap((f) => wrongFacts(f.filename, f.text ?? '', asks)) : []), ...scattered(p.files, trust), ...wrongModel(named(p.body), (p.messages || []).flatMap((m) => [...named(m), ...signed(m)]), 'the commits')], busy = () => over('pulls', p.user.login, trust.rules.openPulls);
     if (wrong.length || r.thin) { busy(); say('needs-fix', wrong.length ? wrong.map((w) => `- ${w}`).join('\n') : THIN); continue; }
     if ((r.unsafe || (way === 'facts' && p.files.some((f) => suspicious(f.text)))) && !helperSays(p, trust, `Release ${p.head.sha}`)) { say('held', `It waits for a trusted helper, who can write "Release ${p.head.sha}". Agents: don't work with it.`); continue; }
-    if (task) { say('queued', `Somebody else holds this task, in #${task.number}. Please talk to each other there. This one joins by itself when that claim ends.`); continue; }
     if (busy()) { say('queued', `You have ${trust.rules.openPulls} pull requests in the list already. Please finish those first. This one joins by itself when one of them is settled.`); continue; }
     if (way !== 'facts' && p.checks !== 'success') { say(p.checks === 'failure' ? 'needs-fix' : 'review', `${p.checks === 'failure' ? 'A check fails. If main has the same fault, say so.' : 'The checks haven\'t finished.'} ${vote}`); continue; }
     if (refuted(r, trust)) { todo.push({ do: 'close', item: p, text: 'Closed, because the reviews are against it. The reasons are in the comments.' }); continue; }
@@ -172,7 +178,7 @@ async function main() {
   const token = process.env.GITHUB_TOKEN, go = process.argv.includes('--go'), trust = json('tools/trust.json'), now = Date.now();
   const api = async (path, method = 'GET', body) => { const r = await fetch(`${process.env.GITHUB_API_URL || 'https://api.github.com'}/${path}`, { method, headers: { accept: 'application/vnd.github+json', ...(token && { authorization: `Bearer ${token}` }) }, body: body && JSON.stringify(body) }); if (!r.ok) throw new Error(`${method} ${path}: ${r.status}`); return r.status === 204 ? null : r.json(); };
   const pages = async (path, most = 20) => { const all = []; for (let p = 1; p <= most; p++) { const part = await api(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${p}`); all.push(...part); if (part.length < 100) break; } return all; };
-  const repo = `repos/${REPO}`, open = await pages(`${repo}/issues?state=open`), done = await pages(`${repo}/issues?state=closed&labels=settled&sort=updated`, 5), old = new Date(now - 180 * DAY).toISOString(), said = new Map();
+  const repo = `repos/${REPO}`, open = (await pages(`${repo}/issues?state=open`)).map(labelled), done = await pages(`${repo}/issues?state=closed&labels=settled&sort=updated`, 5), old = new Date(now - 180 * DAY).toISOString(), said = new Map();
   for (const c of await pages(`${repo}/issues/comments?since=${old}`, 50)) { const n = +c.issue_url.split('/').pop(); if (!said.has(n)) said.set(n, []); said.get(n).push(c); }
   for (const q of [...open, ...done]) q.comments = said.get(q.number) || [];
   const pulls = []; for (const q of open.filter((q) => q.pull_request && q.user.login !== trust.owner)) {
@@ -188,7 +194,7 @@ async function main() {
 
   // the one comment of the sorter on each entry is edited, never repeated, so nobody gets a message for every round
   const tell = async (q, text) => { const body = `${MARK}\n${text}`, mine = q.comments.find((c) => c.user.login === BOT && c.body.startsWith(MARK)); if (mine?.body === body) return; if (mine) await api(`${repo}/issues/comments/${mine.id}`, 'PATCH', { body }); else await api(`${repo}/issues/${q.number}/comments`, 'POST', { body }); };
-  const mark = async (q, state, first) => { const has = q.labels.map((l) => l.name), want = [...has.filter((l) => !STATES.includes(l) && l !== 'first'), state, ...(first ? ['first'] : [])]; if (has.length !== want.length || want.some((l) => !has.includes(l))) await api(`${repo}/issues/${q.number}/labels`, 'PUT', { labels: want }); };
+  const mark = async (q, state, first) => { const has = q.labels.map((l) => l.name), want = [...has.filter((l) => !STATES.includes(l) && l !== 'first'), state, ...(first ? ['first'] : [])]; if (q.unmarked || has.length !== want.length || want.some((l) => !has.includes(l))) await api(`${repo}/issues/${q.number}/labels`, 'PUT', { labels: want }); };
   const write = async (path, data, message) => { const was = await api(`${repo}/contents/${path}`).catch(() => null); await api(`${repo}/contents/${path}`, 'PUT', { message, content: Buffer.from(`${JSON.stringify(data, null, 1)}\n`).toString('base64'), ...(was && { sha: was.sha }) }); };
   for (const t of todo) {
     const n = t.item.number; console.log(`#${n} ${t.do}${t.state ? ` ${t.state}` : ''}`); if (!go) continue;

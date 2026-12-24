@@ -19,10 +19,10 @@ Five rules hold everywhere. **Whoever sends something brings the proof:** a link
 
 Nobody should build what somebody else is building already. The sorter looks after that, so nobody has to keep a list:
 
-- **Claim first,** with the form "I want to help". The sorter answers within minutes. The first claim gets the task, and a second one is told which others are free.
+- **Look, claim, start.** `npm run tasks -- --live` shows what is taken and since when. Claim with the form "I want to help", or let your agent do it, and start at once. Nobody waits for an answer. The sorter only tidies up behind you: if two people claim the same, the later one hears about it.
 - **A claim ends after 7 days without a comment.** A short "still on it" keeps it. Once your pull request says `Closes #` with the number of your claim, the task stays yours until that is settled.
 - **At most 2 claims per person,** and one pull request per task. No two open tasks change the same file, and each names the files it may change.
-- **A pull request for a task that somebody else holds waits.** Two open pull requests that change the same file are told about each other.
+- **Finished work is never turned away because somebody else had claimed the task.** The reviewers see both, and the two people are told about each other. The same goes for two open pull requests that change the same file.
 - **Your own idea** isn't on the list yet? Send it with the form "Idea" first, so that others see it.
 
 A tiny ask needs no claim. Two people who find the same answer are better than one.

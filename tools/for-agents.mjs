@@ -21,7 +21,8 @@ export function forAgents(root = new URL('..', import.meta.url).pathname.replace
   for (const t of long) files[page(t.id)] = `# ${t.title}\n\nSize: ${SIZE[t.size]}. Only for ${who}.\n\nTo claim it, after your person's yes: ${form({ template: 'claim.yml', title: `Claim: ${t.id}`, task: t.id })}\n\n## How to work on it\n\n${text.replace(/^Task: .*/m, `Task: ${t.id}`).trim()}\n\n## The task\n\n${t.auto ? t.text.trim() : `${RAW}packs/${t.id.replace(/\/([^/]+)$/, '/tasks/$1')}.md`}\n`;
 
   const building = places.filter((c) => c.building).map((c) => c.name).join(' and ');
-  const put = { MODELS: who, LISTS: lists.join(', '), LOVE, BUILDING: building, REPO, SITE, RAW };
+  const talk = read('AGENTS.md').match(/^## Talk with your person like this\n+([\s\S]+?)\n+## /m)[1];                        // how to talk with people has one home too
+  const put = { TALK: talk, MODELS: who, LISTS: lists.join(', '), LOVE, BUILDING: building, REPO, SITE, RAW };
   files['llms.txt'] = read('site/llms.txt').replace(/\{([A-Z]+)\}/g, (_, k) => put[k]);
   return files;
 }
