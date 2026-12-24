@@ -43,7 +43,7 @@ export class Sound extends Mixer {
     this.gust = (this.gust || 1) + (Math.random() - .5) * dt * 2.5 + (1 - (this.gust || 1)) * dt; this.to(this.wind.g.gain, Math.min(.12, s * s * .08 / (1 + s * .5) * this.gust), .12); this.to(this.wind.k.frequency, 300 + s * 560, .12);
     const roll = !me.walk && !me.fly && !me.air, scooter = me.kind === 'scooter', hum = roll ? Math.min(1, v / 2) * (me.drive * .8 + .2 * scooter) : 0; this.to(this.motor.m.gain, hum * (scooter ? .011 : .006), .1); for (const [o, r] of this.motor.o) this.to(o.frequency, (scooter ? 70 + v * 30 : 95 + v * 24) * r, .08);
     if (roll && !scooter && v > 1 && !(me.drive > 0)) {
-      this.bed('freewheel', Math.min(.42, (v - 1) * .09), { slow: .05, cut: 4400 + Math.min(1, v / 10) * 3600, rate: Math.min(2.4, Math.max(.3, v / 5)) });
+      this.bed('freewheel', Math.min(.42, (v - 1) * .09), { slow: .05, cut: 3200 - Math.min(1, v / 12) * 650, rate: Math.min(2.4, Math.max(.3, v / 5)) });
     } else if (this.beds.has('freewheel')) this.bed('freewheel', 0, { slow: .05 });
     this.mix(dt); for (const m of this.players) m.step(dt); this.music.step(dt, !w.playing ? w.calm ? 'title' : null : me.fly ? me.up ? 'air' : null : v < .6 && this.around?.overSea(ear) ? 'sea' : null, me.fly ? 1.2 : 1);
   }
