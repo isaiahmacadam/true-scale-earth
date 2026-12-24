@@ -150,6 +150,13 @@ jobs:
         timeout-minutes: 3
         env:
           HOME_PAGE: https://truescale.earth/
+      # somebody may have opened the page just before: the program files of the version before stay online until the next one
+      - run: node tools/keep-last.mjs dist "$HOME_PAGE"
+        if: steps.version.outputs.ready && hashFiles('tools/keep-last.mjs')
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          HOME_PAGE: https://truescale.earth/
       - run: echo "$STATE" > dist/version.json
         if: steps.version.outputs.ready
         env:
