@@ -23,7 +23,7 @@ const COMES = 900, GOES = 1200;                           // m, the exact ground
 
 export class City extends Solid {
   constructor(scene, man, base, terrainRaw, trees, shops, gl) {
-    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
+    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 3.5 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.72 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
@@ -61,7 +61,9 @@ export class City extends Solid {
   }
   pump() { for (const w of this.workers) if (w.free && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.free = false; this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, COMES), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
-  done(w, d) {
+  // spent: ms of the page's own time that parts of the city took since the last picture
+  done(w, d) { const t = performance.now(); this.come(w, d); this.spent += performance.now() - t; }
+  come(w, d) {
     w.free = true; this.busy--; const ref = this.index.find((t) => t.id === d.id);
     if (d.error) { console.error('tile', d.id, d.error); ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(d.id) ? 2 : 0 : 3; this.failed += ref.state === 3; this.pump(); return; }
     ref.state = 2; if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();

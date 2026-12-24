@@ -19,6 +19,8 @@ import { exposed } from './swell.js';
 export function beaches({ meta: { w, h, cell, x, y }, beach, far, deep, lawn, line, wall }, open = exposed) {
   const px = new Uint8Array(w * h * 4), out = [], known = new Map(), free = (i, j) => { const k = (j >> 3) * w + (i >> 3); let v = known.get(k); if (v === undefined) { v = 0; for (let a = 0; a < 8; a++) v = Math.max(v, open(x + ((i >> 3) * 8 + 4) * cell + Math.cos(a * Math.PI / 4) * 160, y + ((j >> 3) * 8 + 4) * cell + Math.sin(a * Math.PI / 4) * 160)); known.set(k, v = .35 + .65 * THREE.MathUtils.smoothstep(v, .14, .3)); } return v; };
   for (let j = 0, k = 0; j < h; j++) for (let i = 0, a = 0, b = 0, c = 0; i < w; i++, k++) { px[k * 4] = beach[k] && beach[k] * free(i, j); px[k * 4 + 1] = a += far[k]; px[k * 4 + 2] = b += deep[k]; px[k * 4 + 3] = c += lawn[k]; }
+  // beyond its edge the card repeats the outermost dots without end, so those must say: no beach here
+  const none = (i, j) => px.set([0, 255, 255, 0], (j * w + i) * 4); for (let i = 0; i < w; i++) { none(i, 0); none(i, h - 1); } for (let j = 0; j < h; j++) { none(0, j); none(w - 1, j); }
   for (let i = 0; i < line.length; i += 3) out.push({ x: line[i], y: line[i + 1], s: line[i + 2] / 100 * free((line[i] - x) / cell | 0, (line[i + 1] - y) / cell | 0) }); return { w, h, cell, x, y, px, line: out, wall };
 }
 

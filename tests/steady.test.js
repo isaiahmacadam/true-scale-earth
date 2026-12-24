@@ -47,3 +47,23 @@ test('with a chosen resolution, auto graphics gives way instead, and settles', (
   const weight = { phone: 3, low: 6, medium: 10, high: 18 }, p = new Pace(LEVELS, { first: 'high', store: keep() }), view = [1710, 1023, 2, undefined, 1]; p.use('auto', ...view); const cost = (l, at) => weight[l] + 2 * at * at, run = (s) => { let t = 0, n = 0, moves = 0; while (t < s) { const ms = Math.ceil(cost(p.name, p.steady.at) / (1000 / 60) - 1e-6) * 1000 / 60; t += ms / 1000; n++; if (p.frame(ms) === 'level') { moves++; p.use('auto', ...view); } assert.equal(p.steady.at, 2); } return { fps: n / s, moves }; };
   run(60); const r = run(300); assert.ok(r.fps > 57, `${r.fps}`); assert.ok(r.moves < 3, `${r.moves} changes`); assert.equal(p.name, 'low');
 });
+
+// a MacBook Air without a fan on its first visit: half a minute of loading, in which every eighth picture waits for a part of the city
+const AIR = (l, at, w = 1440, h = 790) => ({ phone: 3, low: 3.5, medium: 4, high: 5 })[l] + 6 * w * h * at * at / 1e6, visit = (p, seconds, cost, load = 0) => { let t = 0, n = 0, late = 0; while (t < seconds) { const work = cost(p.name, p.steady.at), own = load && n % 8 === 0 ? load : 2, ms = Math.ceil(Math.max(work, own + 4) / (50 / 3) - 1e-6) * 50 / 3; t += ms / 1000; n++; if (own < 8 && ms > 17) late++; if (p.frame(ms, own) === 'level') p.use(p.chosen, 1440, 790, 2, p.steady.at); } return { fps: n / seconds, late }; };
+test('a first visit is smooth from the first picture on, as sharp as the computer allows', () => {
+  const p = new Pace(LEVELS, { first: 'high', store: keep() }); p.use('auto', 1440, 790, 2); const at = p.trial((s) => AIR('high', s)); assert.ok(at > 1 && at < 1.31, `${at}`); const r = visit(p, 30, AIR, 45); assert.equal(r.late, 0); assert.equal(p.name, 'high'); assert.ok(p.steady.at >= at, `${p.steady.at} from ${at}`);
+  const quick = new Pace(LEVELS, { first: 'high', store: keep() }); quick.use('auto', 1440, 790, 2); assert.equal(quick.trial(() => 3), 2); const slow = new Pace(LEVELS, { first: 'high', store: keep() }); slow.use('auto', 1440, 790, 2); assert.equal(slow.trial((s) => 60 + 40 * s * s), .9);
+  const fixed = new Pace(LEVELS, { first: 'high' }); fixed.use('auto', 1440, 790, 2, undefined, .6); assert.equal(fixed.trial(() => assert.fail('a chosen resolution needs no trial')), 1.2);
+});
+test('without a trial it is smooth within two seconds, also while the city loads', () => {
+  const p = new Pace(LEVELS, { first: 'high', store: keep() }); p.use('auto', 1440, 790, 2); visit(p, 2.5, AIR, 45); const r = visit(p, 10, AIR, 45); assert.ok(r.late < 6, `${r.late} late pictures`);
+});
+test('parts of the city that arrive do not make the picture coarser, but a page that is always slow does', () => {
+  const s = new Steady(); s.set({ cap: 2, floor: .9, at: 1.5 }); for (let i = 0; i < 2000; i++) { const long = i % 5 === 0; s.frame(long ? 50 : 50 / 3, long ? 40 : 2); } assert.ok(s.at >= 1.5, `${s.at}`); for (let i = 0; i < 600; i++) s.frame(33, 25); assert.ok(s.at < 1.2, `${s.at}`);
+});
+test('a picture missed now and then, all the time, is a judder and costs a little sharpness', () => {
+  const s = new Steady(); s.set({ cap: 2, floor: .9, at: 1.5 }); for (let i = 0; i < 600; i++) s.frame(i % 14 ? 50 / 3 : 100 / 3); assert.ok(s.at < 1.5 && s.at > 1.2, `${s.at}`);
+});
+test('a window that grows draws the same number of dots', () => {
+  const p = new Pace(LEVELS, { first: 'high' }); p.use('high', 720, 790, 2); const at = p.steady.at; assert.ok(Math.abs(p.view(2) - at / Math.SQRT2) < .01); p.use('high', 1440, 790, 2, undefined, .8); assert.equal(p.view(3), 1.6);
+});

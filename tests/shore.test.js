@@ -1,18 +1,24 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { Shore, SHORE } from '../src/world/shore.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
+const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
 const small = { meta: { w: 5, h: 3, cell: 4, x: 100, y: 200 }, beach: all([0, 255, 255, 255, 255]), far: all(row(25, 38, 51, 64, 77)), deep: all(row(0, 0, 0, 14, 28)), lawn: all(row(100, 200, 255, 255, 255)), line: new Int16Array([108, 204, 100]) };
 test('the map of the beaches comes out as it was stored, and closed water makes the waves small', () => {
-  const b = beaches(small, () => 1), c = beaches(small, () => 0); assert.deepEqual([...b.px.subarray(20, 40)], [0, 25, 0, 100, 255, 38, 0, 200, 255, 51, 0, 255, 255, 64, 14, 255, 255, 77, 28, 255]);
+  const b = beaches(small, () => 1), c = beaches(small, () => 0); assert.deepEqual([...b.px.subarray(24, 36)], [255, 38, 0, 200, 255, 51, 0, 255, 255, 64, 14, 255]);
   assert.equal(b.line[0].s, 1); assert.ok(c.line[0].s > .3 && c.line[0].s < .4 && c.px[24] < 95);
+});
+test('beyond the map of the beaches there is no beach: its outermost dots, which the graphics card repeats without end, say so', () => {
+  for (const d of [small, ...existsSync(new URL('beaches.bin', data)) ? [read('beaches.bin')] : []]) {
+    const { w, h, px } = beaches(d, () => 1), at = (i, j) => [...px.subarray((j * w + i) * 4, (j * w + i) * 4 + 4)];
+    for (let i = 0; i < w; i++) for (const j of [0, h - 1]) assert.deepEqual(at(i, j), [0, 255, 255, 0]); for (let j = 0; j < h; j++) for (const i of [0, w - 1]) assert.deepEqual(at(i, j), [0, 255, 255, 0]);
+  }
 });
 test('waves come every few seconds, one after the other, and each is heard once', () => {
   const s = new Shore(0), heard = []; s.chart(beaches(small, () => 1)); for (let t = 0; t < 120; t += .05) { s.heard = (w) => heard.push([t, w]); s.update(t, 100, 204); }
   assert.ok(heard.length > 10 && heard.length < 26, `${heard.length}`); for (let i = 1; i < heard.length; i++) assert.ok(heard[i][0] - heard[i - 1][0] > 4.5);
   for (const [, w] of heard) assert.ok(w.size > 0 && w.size <= 1 && w.up > 0 && w.back > w.up); assert.ok(SHORE.uSwash.value.every((v) => Number.isFinite(v.x)));
 });
-const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a place on the sand of each beach that everybody in Vancouver knows
 const KNOWN = { 'English Bay': [-1634, 195], 'Kitsilano Beach': [-2359, -994], 'Sunset Beach': [-1278, -640], 'Second Beach': [-2121, 1061], 'Third Beach': [-2593, 2128] };
 test('every known beach has waves, shallows and sand that runs on below the water', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {

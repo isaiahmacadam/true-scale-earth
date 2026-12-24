@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - Stone and concrete walls along the water no longer look stretched where they run at an angle, and their courses run on round every bend.
 - The Stanley Park seawall has a level, smooth path, a granite wall of fitted stones with weed at its foot, and real sandstone cliffs beside it. Benches everywhere look at the water or at the path, and nothing lies on the paths any more.
 - The walks along the quays, from Harbour Green Park and Coal Harbour to False Creek, are flat from side to side and no longer rise and dip. Brick, pale strip and bike path meet in even lines.
