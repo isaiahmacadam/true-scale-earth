@@ -108,9 +108,11 @@ vec3 streetMirror(vec3 from, vec3 r, float blur, int most){
 }
 
 // the light version: the sky above a soft, uneven line of roofs, darker the more is built around p
+float patches(vec3 r, float n){ float a = r.x / (abs(r.x) + abs(r.z) + 1e-4); return .5 + .5 * sin(a * n + 2. * sin(a * n * .37 + r.y * 5.)); }      // lights here and there around the horizon
 vec3 roughMirror(vec3 p, vec3 r, float open_, float up){ float lim = mix(.95, .08, open_) * (1. - up); lim *= mix(.7, 1.2, vnoise(vec2(atan(r.z, r.x) * 5., p.y * .02))); vec3 sky = skyBase(vec3(r.x, max(r.y, .01), r.z)); 
   vec3 town = skyBase(normalize(vec3(r.x, .7, r.z))) * mix(.16, .34, vnoise(vec2(atan(r.z, r.x) * 11., p.y * .05 + r.y * 2.5))) * vec3(1.06, 1., .93) * mix(.55, 1., smoothstep(-.25, .05, r.y));      // the houses opposite, in the light of the sky above, and the street
-  return mix(town + uNight * vec3(.09, .055, .028), sky, smoothstep(lim - .12, lim + .12, r.y)); }
+  if (uNight > .02) town += uNight * mix(vec3(.010, .011, .014), vec3(.085, .056, .030), smoothstep(.35, -.5, r.y) * smoothstep(.1, .9, patches(r, 9.)));
+  return mix(town, sky, smoothstep(lim - .12, lim + .12, r.y)); }
 
 // Wet ground. film: how wet the surface is, pud: 1 where water stands. The mirrored picture is blurred on a damp street and sharp in
 // a puddle. The lights near by come on top (world/glints.js), each through the usual formula for a rough mirror, which draws long
@@ -118,7 +120,10 @@ vec3 roughMirror(vec3 p, vec3 r, float open_, float up){ float lim = mix(.95, .0
 vec3 wetSeen(vec3 p, vec3 n, vec3 v, float film, float pud, float open_, out float F){
   float ndv = max(dot(-v, n), .02); F = (.02 + .98 * pow(1. - ndv, 5.)) * mix(film * .62, 1., pud); if (F < .012) return vec3(0.);
   vec3 r = reflect(v, n); r.y = max(r.y, .012); r = normalize(r); vec3 c; hitAt = 1e4;
-  if (uLevel < .5) c = roughMirror(p, r, open_, 0.); else c = streetMirror(p + vec3(0., .12, 0.), r, mix(.055, .005, pud), uLevel > 1.5 ? 34 : 18);
+  if (uLevel < .5) {
+    c = roughMirror(p, r, open_, 0.);
+    if (uNight > .02) { vec2 u = cityUV(p + vec3(r.x, 0., r.z) * clamp(2.2 / r.y, 3., 46.)); if (inCity(u)) c += vec3(1., .66, .34) * uNight * smoothstep(.10, .9, textureLod(uLamps, u, 1.).r) * .42 * smoothstep(.62, .12, r.y) * mix(.25, 1., patches(r, 34.)); }      // the lit fronts across the street
+  } else c = streetMirror(p + vec3(0., .12, 0.), r, mix(.055, .005, pud), uLevel > 1.5 ? 34 : 18);
   if (uGlints > 0) {
     vec3 sum = vec3(0.); float a = mix(.085, .02, pud); a *= a; vec3 tilt = normalize(mix(vec3(0., 1., 0.), n, .5));
     for (int i = 0; i < uGlints; i++) {

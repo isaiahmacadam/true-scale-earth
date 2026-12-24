@@ -5,8 +5,8 @@
 import { dateOf } from './calendar.js';
 
 const { cos, sin, hypot, abs, max, min, floor } = Math, REST = [40, 85], SOON = 12, KEEP = 200, AGAIN = 90, FAR = 13;      // seconds between two lines; the least of them, if something has just happened; how many lines are remembered; how many others must come before the same one again; metres to two people who talk to each other
-export const YOU = ['aside', 'foot', 'bike', 'scooter', 'fast', 'still', 'jump', 'seaplane', 'helicopter'], NEAR = ['run', 'dogs', 'taichi', 'yoga', 'swim', 'music', 'frisbee', 'volleyball', 'beach', 'light'], WHO = ['walk', 'jog', 'dog', 'visit', 'elder', 'gather', 'cup', 'phone', 'umbrella', 'bare'], SKY = ['clear', 'cloudy', 'rain'];
-const EVENT = new Set(['aside', 'jump', 'seaplane', 'helicopter', 'fast']);      // what you have just done, which somebody may remark on at once
+export const YOU = ['aside', 'bumped', 'foot', 'bike', 'scooter', 'fast', 'still', 'jump', 'seaplane', 'helicopter'], NEAR = ['run', 'dogs', 'taichi', 'yoga', 'swim', 'music', 'frisbee', 'volleyball', 'beach', 'light'], WHO = ['walk', 'jog', 'dog', 'visit', 'elder', 'gather', 'cup', 'phone', 'umbrella', 'bare'], SKY = ['clear', 'cloudy', 'rain'];
+const EVENT = new Set(['aside', 'bumped', 'jump', 'seaplane', 'helicopter', 'fast']);      // what you have just done, which somebody may remark on at once
 export const SIGHT = 95;      // metres: this near a sight of the city, a line about it fits
 const inside = ([a, b, c, d], x, y) => x >= a && y >= b && x <= c && y <= d;
 
@@ -17,7 +17,7 @@ export const lasts = (l) => { let t = read(l.say), was = l.say; for (const a of 
 // does a line fit? now: { hour, month, weekday, sky, temp, at: [places], you: Set, near: Set, who, quiet, two, time }: two, there is somebody to answer; time, the seconds you stay near enough to read
 export function fits(l, now) {
   return (!now.quiet || l.tone === 'warm') && (l.from === undefined || (l.from <= l.to ? now.hour >= l.from && now.hour < l.to : now.hour >= l.from || now.hour < l.to)) && (!l.sky || l.sky === now.sky) && (!l.months || l.months.includes(now.month)) && (!l.weekdays || l.weekdays.includes(now.weekday))
-    && (!l.temp || (now.temp >= l.temp[0] && now.temp <= l.temp[1])) && (!l.at || l.at.some((a) => now.at.includes(a))) && (!l.you || l.you.some((y) => now.you.has(y))) && (!l.near || l.near.some((n) => now.near.has(n))) && (!l.who || l.who.some((w) => now.who.includes(w))) && (l.then === undefined || (now.two && lasts(l) <= now.time)) && !(now.you.has('aside') && !l.you?.includes('aside'));
+    && (!l.temp || (now.temp >= l.temp[0] && now.temp <= l.temp[1])) && (!l.at || l.at.some((a) => now.at.includes(a))) && (!l.you || l.you.some((y) => now.you.has(y))) && (!l.near || l.near.some((n) => now.near.has(n))) && (!l.who || l.who.some((w) => now.who.includes(w))) && (l.then === undefined || (now.two && lasts(l) <= now.time)) && ['aside', 'bumped'].every((y) => !now.you.has(y) || l.you?.includes(y));
 }
 // the more a line belongs to this moment, the likelier it is
 export const weight = (l) => 1 + (l.you ? 6 : 0) + (l.near ? 6 : 0) + (l.at ? 4 : 0) + (l.sky === 'rain' ? 2 : 0) + (l.temp || l.weekdays ? 2 : 0) + (l.months ? 1.5 : 0) + (l.from !== undefined ? .5 : 0) + (Array.isArray(l.then) ? 3 : 0);
@@ -51,15 +51,15 @@ export class Chatter {
   // how many seconds somebody stays in front of you and near, if both go on like this
   stay(p, me) { for (let t = 1; t <= 30; t++) { const x = p.x + cos(p.a) * (p.v || 0) * t - me.x - cos(me.a) * me.v * t, y = p.y + sin(p.a) * (p.v || 0) * t - me.y - sin(me.a) * me.v * t, d = hypot(x, y); if (d > 17 || (x * cos(me.look) + y * sin(me.look)) < d * .45) return t - 1; } return 30; }
   moment(p, me, { hour, day, aside, two }) {
-    const P = this.people, d = dateOf(this.year, floor(day)), x = p.x, y = p.y, you = new Set(aside ? ['aside'] : this.you), near = new Set(), at = Object.keys(this.places).filter((k) => inside(this.places[k].box, x, y)); if (p.w?.place) at.push(p.w.place); const { neighbourhoods = [], finds = [] } = P.man || {};
+    const P = this.people, d = dateOf(this.year, floor(day)), x = p.x, y = p.y, you = new Set(aside ? [aside.asked === 'bumped' ? 'bumped' : 'aside'] : this.you), near = new Set(), at = Object.keys(this.places).filter((k) => inside(this.places[k].box, x, y)); if (p.w?.place) at.push(p.w.place); const { neighbourhoods = [], finds = [] } = P.man || {};
     let hood = '', least = 1e9; for (const [n, a, b] of neighbourhoods) { const q = hypot(a - x, b - y); if (q < least) { least = q; hood = n; } } if (hood) at.push(hood); for (const [n, a, b] of finds) if (hypot(a - x, b - y) < SIGHT) at.push(n);
     for (const s of P.scenes.on) { const n = s.event ? (s.away?.(p) ?? hypot(s.site.at[0] - x, s.site.at[1] - y)) : hypot(s.site.at[0] - x, s.site.at[1] - y); if (n < 40) near.add(s.event?.what || s.site.what); } if (p.wait > 0) near.add('light');
     return { hour, month: d.month, weekday: d.weekday, sky: P.rain > .4 ? 'rain' : P.sky, temp: P.temp, at, you, near, who: [p.role, p.holds || '', p.holds === 'umbrella' ? '' : 'bare'], quiet: !!p.w?.area?.quiet, two: !!two, time: this.stay(p, me), own: p.lines };
   }
   // a line that fits and hasn't been heard for the longest time. People in an event have words of their own
   pick(now) {
-    const { said, people: P } = this; let l = now.own && !now.you.has('aside') ? now.own.map((q) => q.say ? q : { say: q }) : this.lines.filter((q) => fits(q, now)); if (!l.length) return null;
-    const fresh = l.filter((q) => !said.includes(q.say)); if (fresh.length) l = fresh; else { if (!now.you.has('aside')) { const old = l.filter((q) => said.indexOf(q.say) < said.length - AGAIN); if (!old.length) return null; l = old; } else l = l.filter((q) => q.say !== said.at(-1)); if (!l.length) return null; const first = min(...l.map((q) => said.indexOf(q.say))); return l.find((q) => said.indexOf(q.say) === first); }
+    const { said, people: P } = this, told = now.you.has('aside') || now.you.has('bumped'); let l = now.own && !told ? now.own.map((q) => q.say ? q : { say: q }) : this.lines.filter((q) => fits(q, now)); if (!l.length) return null;
+    const fresh = l.filter((q) => !said.includes(q.say)); if (fresh.length) l = fresh; else { if (!told) { const old = l.filter((q) => said.indexOf(q.say) < said.length - AGAIN); if (!old.length) return null; l = old; } else l = l.filter((q) => q.say !== said.at(-1)); if (!l.length) return null; const first = min(...l.map((q) => said.indexOf(q.say))); return l.find((q) => said.indexOf(q.say) === first); }
     const hot = l.filter((q) => q.near || q.you?.some((y) => EVENT.has(y))); if (hot.length && P.rnd() < .65) l = hot;            // what is happening right now comes first
     let r = P.rnd() * l.reduce((s, q) => s + weight(q), 0); for (const q of l) if ((r -= weight(q)) <= 0) return q; return l.at(-1);
   }

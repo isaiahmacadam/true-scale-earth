@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A tall decorated tree on a square: a slim cone of drooping boughs, a star of light on top and a low fence with a garland round its foot.
-// The proportions, the star and the fence follow photos of the tree at the Vancouver Art Gallery, see cities/vancouver/festive.json.
+// The proportions, the star and the fence follow photos of the tree at the Vancouver Art Gallery, see cities/vancouver/festive/christmas.json.
 // Read from photos, not measured: its width, the fence, the size of the bows.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';

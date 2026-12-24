@@ -1,0 +1,33 @@
+{
+ "_help": "For tests/main-doors.test.js: tall buildings with shops that have no main door yet, `at` the middle of their shops. This list only gets shorter: find out where the door is, name it in street/ or repair pipeline/19_street.py, and take the building out here.",
+ "buildings": [
+  {"at": [-1126, -2321], "high": 35, "numbers": [1401]},
+  {"at": [-972, -224], "high": 74, "numbers": [1267]},
+  {"at": [-948, 801], "high": 25, "numbers": [1782, 1786]},
+  {"at": [-752, -789], "high": 27, "numbers": [1310, 1312, 1340, 1342, 1344, 1346, 1350, 1352, 1354]},
+  {"at": [-632, -769], "high": 168, "numbers": [929, 939, 1285]},
+  {"at": [-631, -670], "high": 49, "numbers": [1228, 1232, 1236, 1242]},
+  {"at": [-585, -766], "high": 48, "numbers": [1250, 1270]},
+  {"at": [-456, -922], "high": 31, "numbers": [1274, 1284, 1288]},
+  {"at": [-303, -767], "high": 31, "numbers": [1134, 1138, 1146]},
+  {"at": [-275, 140], "high": 96, "numbers": [1136, 1140, 1150]},
+  {"at": [-229, 80], "high": 92, "numbers": [745, 747, 765, 1106, 1108]},
+  {"at": [-96, -2344], "high": 72, "numbers": [805]},
+  {"at": [-66, -8], "high": 77, "numbers": [717, 723, 1012, 1014, 1018, 1033, 1035, 1036, 1037, 1038, 1055, 1070]},
+  {"at": [41, -385], "high": 26, "numbers": [821, 823, 827, 829]},
+  {"at": [155, -402], "high": 65, "numbers": [601, 615, 625, 635, 757, 767]},
+  {"at": [167, -292], "high": 71, "numbers": [734, 738, 742]},
+  {"at": [193, -272], "high": 135, "numbers": [710, 720, 728]},
+  {"at": [312, -148], "high": 97, "numbers": [620, 630, 640, 660, 670, 672, 688]},
+  {"at": [351, 118], "high": 113, "numbers": [811]},
+  {"at": [375, -83], "high": 75, "numbers": [562, 566, 574]},
+  {"at": [380, 50], "high": 67, "numbers": [750]},
+  {"at": [384, -40], "high": 69, "numbers": [541, 545]},
+  {"at": [391, -2977], "high": 27, "numbers": [3025, 3029]},
+  {"at": [416, 17], "high": 67, "numbers": [700]},
+  {"at": [544, -72], "high": 88, "numbers": [468, 539, 543, 549, 559, 565, 569, 575, 579, 585, 589, 595]},
+  {"at": [1424, -2400], "high": 33, "numbers": [151, 177, 183, 189]},
+  {"at": [1461, -1583], "high": 35, "numbers": [1655, 1675]},
+  {"at": [1519, -882], "high": 26, "numbers": [901]}
+ ]
+}

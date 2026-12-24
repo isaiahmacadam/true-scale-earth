@@ -18,6 +18,14 @@ test('a pool goes into the shadow map that shows one of its close items, and int
   assert.deepEqual(put([36, 6, 6, 6]), [1, 1], 'something large near the border');
 });
 
+test('a pool takes little room until it fills, loses nothing as it grows, and gives its old lists back', () => {
+  const pool = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 5000), gone = []; assert.ok(pool.m.instanceMatrix.count < 50); pool.m.addEventListener('dispose', ({ target: m }) => gone.push(m.instanceMatrix, m.instanceColor));
+  pool.begin(); for (let i = 0; i < 700; i++) assert.ok(pool.put(i, -i, 2, 0, 1, 1, 1, [i, 0, 0, 1], 0, i % 7 === 0)); pool.end(); assert.equal(pool.m.count, 700); assert.equal(pool.close, 100); const { instanceMatrix: { array: at, count }, instanceColor } = pool.m, xs = new Set(); assert.ok(count < 1100, `room for ${count}`);
+  for (let i = 0; i < 700; i++) { const x = at[i * 16 + 12]; xs.add(x); assert.equal(at[i * 16 + 14], x); assert.equal(pool.g.attributes.tone.array[i * 4], x); assert.equal(x % 7 === 0, i < 100); } assert.equal(xs.size, 700);
+  assert.equal(instanceColor, null); assert.ok(gone.length > 4 && !gone.includes(null) && !gone.includes(pool.m.instanceMatrix) && !gone.includes(pool.tone) && new Set(gone).size === gone.length, 'every old list once');
+  const few = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 40); few.begin(); for (let i = 0; i < 60; i++) assert.equal(few.put(i, 0, 0, 0), i < 40); assert.equal(few.m.instanceMatrix.count, 40);
+});
+
 test('a part of the bike goes into the near map only', () => {
   const m = shadeSmall(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()), 1.3), g = m.geometry; m.position.set(4, 0, 0); m.updateMatrixWorld();
   const range = (light) => { m.onBeforeShadow(null, m, eye, light, g); const { start, count } = g.drawRange; m.onAfterShadow(); assert.deepEqual({ ...g.drawRange }, { start: 0, count: 36 }); return [start, count]; }; assert.deepEqual(range(near), [0, 36]); assert.deepEqual(range(far), [1, -1]);

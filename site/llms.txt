@@ -28,6 +28,7 @@ Don't begin with questions. Offer the three things, and let them choose. Somebod
 |---|---|---|
 | knows a place in Vancouver | [A real detail](https://github.com/{REPO}/issues/new?template=mistake.yml): where it is, how it really is, and a link that shows it. What somebody remembers says where to look, and a dated page or their own photo proves it. You can look for that together | A few minutes, no AI needed |
 | has photos of the city | [A photo link](https://github.com/{REPO}/issues/new?template=photo-links.yml). [The map]({SITE}contribute/#photo) shows where it helps next | A few minutes, no AI needed |
+| celebrates a day that their city really dresses up for | [A holiday](https://github.com/{REPO}/blob/main/packs/vancouver/holidays/README.md), one file for each, or [the idea](https://github.com/{REPO}/issues/new?template=idea.yml) for another city | A few minutes for the idea, one session with a coding agent to build it |
 | has an AI chat with web search | One question. {LISTS} | About 77,000 tokens, fine for a free plan |
 | has an agent that writes code | [One task]({SITE}for-agents/sessions.txt), from one short session to several. With an hour or a basic plan, take a short one, or one finished step of a longer one | A short one about 170,000 tokens and 20 minutes. The longer ones suit a larger plan |
 | would rather check than search | [One entry that waits for a review](https://github.com/{REPO}/issues?q=is%3Aopen+label%3Areview), with the text in [REVIEWS.md]({RAW}docs/REVIEWS.md) | About as much as one question |

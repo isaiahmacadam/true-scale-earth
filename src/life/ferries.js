@@ -72,8 +72,8 @@ export class Ferries {
       const d = you(b), low = d > CLOSE; if (d > SEEN) continue;
       const c = Math.cos(b.a), s = Math.sin(b.a), { L, B } = b.size, u = L * .42, v = B * .45, f = L / 7.6;
       if (d < 70 && w.ripples && speed > .4) { const k = speed / CRUISE; w.ripples.follow(w.x, w.y); w.ripples.press(b.x + c * 2.4 * f, b.y + s * 2.4 * f, 1.1, .16 * k, dt); w.ripples.press(b.x - c * 1.5 * f, b.y - s * 1.5 * f, 1.3, .12 * k, dt); w.ripples.churn(b.x - c * 3.9 * f, b.y - s * 3.9 * f, .7, dt * 1.6 * k); }
-      ride(b.state, 0, dt, swell(b.x + c * u, b.y + s * u), swell(b.x - c * u, b.y - s * u), wave(b.x - s * v * 2, b.y + c * v * 2), wave(b.x + s * v * 2, b.y - c * v * 2), L, B, this.t, b.seed);
-      const D = this.draw[b.kind], put = (m, name, value) => { const a = m.geometry.attributes[name]; a.array.set(value, m.count * a.itemSize); a.needsUpdate = true; stand(m.instanceMatrix.array, m.count++ * 16, b.x, b.y, this.sea + b.state[0], b.a, b.state[2] + .012 * speed / CRUISE, b.state[4], 1, 1, 1); m.instanceMatrix.needsUpdate = true; };
+      ride(b.state, 0, dt, swell(b.x + c * u, b.y + s * u), swell(b.x - c * u, b.y - s * u), wave(b.x - s * v * 2, b.y + c * v * 2), wave(b.x + s * v * 2, b.y - c * v * 2), L, B, this.t, b.seed); b.z = this.sea + b.state[0]; b.up = b.state[2] + .012 * speed / CRUISE; b.bank = b.state[4];
+      const D = this.draw[b.kind], put = (m, name, value) => { const a = m.geometry.attributes[name]; a.array.set(value, m.count * a.itemSize); a.needsUpdate = true; stand(m.instanceMatrix.array, m.count++ * 16, b.x, b.y, b.z, b.a, b.up, b.bank, 1, 1, 1); m.instanceMatrix.needsUpdate = true; };
       put(low ? D.low : D.full, 'tone', b.tone); if (D.paint && d < READ) put(D.paint, 'slot', [b.slot]);
     }
     for (const k in this.draw) for (const m of Object.values(this.draw[k])) if (m) m.visible = m.count > 0;

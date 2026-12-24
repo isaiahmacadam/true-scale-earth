@@ -37,7 +37,7 @@ export class Musician {
 // fades in so slowly that you notice it only once it is there, and goes softly when you land. With long silence in between, and no piece
 // again before the others were heard. People who play in the city are something else: they are heard where they stand, and `on` does not
 // touch them.
-const IN = 25, OUT = 7, FETCH = 25;                        // seconds from silence to full, and back; and how long a flight must be before the recording is loaded
+const IN = 25, OUT = 7, HEARD = .4, FETCH = 25;                        // seconds from silence to full, and back; how far in its name is told; and how long a flight must be before the recording is loaded
 export class Quietly {
   constructor(sound, rnd = Math.random) { this.s = sound; this.on = true; this.rnd = rnd; this.p = new Player(sound, 'piano', Date.now() & 0xffff); this.disc = null; this.now = null; this.k = rnd() * 12 | 0; this.wait = 0; this.level = 0; this.time = 0; this.held = 0; this.lost = 0; this.next = 0; this.early = 300 + rnd() * 240; this.kind = null; }
   get playing() { return !!this.now; }
@@ -52,10 +52,14 @@ export class Quietly {
     if (this.playing) { this.level = Math.min(1, Math.max(0, this.level + (carry ? dt / (kind === 'title' ? 4 : IN) : -dt / OUT))); if (!carry && !this.level) { this.now.stop?.(); this.rest(); } else if (!this.now.step(s.bus.music)) this.rest(); }
     else if (want && kind === 'air') { if (this.time > this.next && this.held > FETCH) { this.disc ||= this.record(); if (this.held > this.patience && this.disc.ready) this.begin(this.disc); } }
     else if (want && (kind === 'title' ? (this.wait -= dt) < 0 : this.time > Math.max(this.next, this.early) && this.held > this.patience) && score()) { if (kind === 'sea' && this.rnd() < .35) this.next = this.time + 240 + this.rnd() * 240; else this.begin(this.p, tunes.SKIES[this.k++ % tunes.SKIES.length]); }
+    if (this.level > HEARD && carry && this.now?.song && !this.told) this.tell(this.now); else if (!carry) this.hush();
     s.to(s.bus.music.gain, this.level ** 2 * loud, .15);
   }
-  begin(p, tune) { this.level = 0; this.now = p; p.begin(tune); }
-  rest() { this.p.notes = null; this.now = null; this.level = 0; this.wait = 20 + this.rnd() * 20; this.next = this.time + 900 + this.rnd() * 900; }
+  begin(p, tune) { this.level = 0; this.now = p; this.told = false; p.begin(tune); }
+  // its name in the corner of the screen, once it can be heard, and gone as soon as the music goes
+  tell(p) { this.told = true; import('../ui/song.js').then((m) => { if (this.now === p) this.line = m.tell(p.song); }).catch(() => {}); }
+  hush() { this.line?.(); this.line = null; }
+  rest() { this.hush(); this.p.notes = null; this.now = null; this.level = 0; this.wait = 20 + this.rnd() * 20; this.next = this.time + 900 + this.rnd() * 900; }
   // The recording and what plays it come over the net only now. Until then, and where that fails, the air stays silent.
   record() { const d = { ready: false }; import('./record.js').then(({ Recording }) => { this.disc = new Recording(this.s); }).catch(() => {}); return d; }
 }

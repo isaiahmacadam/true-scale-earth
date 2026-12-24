@@ -5,11 +5,13 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { U, patch, closer } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
-import { away, soon, speck, lighten, shadeNear } from './small.js';
+import { away, dwindle, soon, speck, lighten, shadeNear } from './small.js';
+import { LARGE, aside, simple } from './afar.js';
 import { compact, pack, slim, weld } from './slim.js';
 import { split } from './split.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
+import { WILD } from './wild.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
 export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31 };
@@ -18,10 +20,11 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
   vec2 q = abs(N.y) > .7 ? vec2(dot(p, d), dot(p, vec2(-d.y, d.x))) : vec2(dot(vW, t), vW.y); vec3 c = diffuseColor.rgb;
   if (fin == 1) { float s = q.y / .34, f = fract(s), w = fwidth(s), a = smoothstep(0., .04 + w, f) * (1. - smoothstep(.56, .60 + w, f)); vec3 wood = c * mix(.72, 1.22, h11(floor(s) + .5)) * mix(.9, 1.1, vnoise(vec2(q.x * 1.3, floor(s) * 7.))); diffuseColor.rgb = mix(mix(wood * .06, wood, a), c * .6, smoothstep(.35, 1.1, w)); }
-  else if (fin == 2) {      // long grass: dry and green patches, clumps with dark between them, single blades up close; the light sees a soft slope, not flat triangles
-    float g = fbm(p * .06), m = fbm(p * .9 + 7.), clump = vnoise(p * 2.7) * .6 + vnoise(p * 6.1) * .4, blade = vnoise(vec2(p.x * 34. + p.y * 9., p.y * 5. - p.x * 3.)); vec3 tx = texture(uSurf, vec3(p / 2.6, 2.)).rgb; vec3 dry = c * vec3(1.42, 1.18, .84);
-    diffuseColor.rgb = mix(c * vec3(1.02, 1.15, .85), dry, smoothstep(.34, .60, g + (m - .5) * .35)) * mix(.66, 1.28, m) * mix(1., mix(.62, 1.22, smoothstep(.25, .7, clump)), .35 + .65 * near) * mix(1., mix(.72, 1.30, blade), .8 * smoothstep(.55, .95, near)) * mix(vec3(1.), tx / vec3(.08, .13, .035), .35 * near); rough_ = 1.;
-    vec2 e = vec2(.22, 0.); float h0 = vnoise(p * 2.7), hx = vnoise((p + e.xy) * 2.7) - h0, hy = vnoise((p + e.yx) * 2.7) - h0; gRel = vec3(-hx, 0., hy) * .9 * near + vec3(0., .55, 0.); }
+  else if (fin == 2) {      // long grass: patches of straw and green, clumps with dark between them, blades up close; the light sees a soft slope, not flat triangles. Looked at from above and from two sides, blended by the way a place faces, so that nothing is drawn out on a slope
+    vec3 w = max(abs(N) - .3, 0.); w /= w.x + w.y + w.z; float clump = 0., blade = 0., tilt = 0.; vec3 tx = vec3(0.);
+    for (int i = 0; i < 3; i++) { float k = i == 0 ? w.y : i == 1 ? w.z : w.x; if (k < .02) continue; vec2 u = i == 0 ? p : vec2(i == 1 ? vW.x : vW.z + 40., vW.y); float h = vnoise(u * 2.7) * .6 + vnoise(u * 6.1) * .4;
+      clump += k * h; tx += k * texture(uSurf, vec3(u / 2.6, 2.)).rgb; if (near > .5) blade += k * (vnoise(u * (i == 0 ? vec2(23.) : vec2(38., 11.))) * .5 + vnoise(u * 61.) * .5); if (i == 0) { gRel = vec3(vnoise(p * 2.7) - vnoise(p * 2.7 + vec2(.6, 0.)), 0., vnoise(p * 2.7 + vec2(0., .6)) - vnoise(p * 2.7)) * .9 * near; } }
+    diffuseColor.rgb = wild(c, p) * mix(1., mix(.58, 1.24, smoothstep(.25, .7, clump)), .35 + .65 * near) * mix(1., mix(.52, 1.46, blade), smoothstep(.55, .9, near)) * mix(vec3(1.), tx / vec3(.08, .13, .035), .35 * near); rough_ = 1.; gRel += vec3(0., .55, 0.); }
   else if (fin == 3) { vec3 tx = texture(uSurf, vec3(q / 2.4, 6.)).rgb; diffuseColor.rgb = c * mix(vec3(1.), tx / vec3(.27, .21, .175), .8) * mix(.92, 1.06, vnoise(p * .3)); }
 
   else if (fin == 4) { float s = q.x / .3, w = fwidth(s); diffuseColor.rgb = c * mix(1. - .28 * smoothstep(.72, .9, abs(fract(s) - .5) * 2.), .94, smoothstep(.3, 1., w)); }
@@ -113,7 +116,7 @@ const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = 
 const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [(k + 1) % 3, (k + 2) % 3]; return (b[i] - a[i]) * (c[j] - a[j]) - (b[j] - a[j]) * (c[i] - a[i]); }); return Math.abs(n[2]) < .1 ? 0 : Math.abs([0, 1, 2].reduce((s, k) => s + n[k] * (d[k] - a[k]), 0) / n[2]); };
 
 export class Site {
-  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; }
+  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
 
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
@@ -136,7 +139,7 @@ export class Site {
   // Surfaces to ride and walk on that replace the terrain below them: plazas, ramps, banks, steps. Pieces that touch share
   // their corners. A corner without a height takes the height of the street or path that it joins.
   height(p) { return p[2] ?? this.terrain.level(p[0], p[1]) + KERB; }
-  tri(a, b, c, style, under = null) { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-3) return; if (w < 0) [b, c] = [c, b]; if (style) this.pave([a, b, c], style); this.land.add(a, b, c, under !== null); this.tiles.push([a, b, c, under]); }
+  tri(a, b, c, style, under = null) { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-3) return; if (w < 0) [b, c] = [c, b]; if (style) this.pave([a, b, c], style); if (style?.tall) this.wild.push([a, b, c, style.c, style.tall]); this.land.add(a, b, c, under !== null); this.tiles.push([a, b, c, under]); }
   // Takes the mapped ground away without laying new ground, for example where a quay really is open water. The smooth terrain
   // still slopes up through there: a `bed` below the water tells whoever steps off that there is nothing to stand on.
   clear(poly, bed = null) { this.cut.push(poly); if (bed !== null) this.beds.push([poly, bed]); if (bed !== null) for (const t of THREE.ShapeUtils.triangulateShape(poly.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(...t.map((i) => [poly[i][0], poly[i][1], bed]), null); return this; }
@@ -227,6 +230,8 @@ export class Site {
   shrub(x, y, z, r, h, tone) { this.shrubs.push([x, y, z, r, h, tone]); return this; }
   // the cloths come a moment after the rest: they are not needed for the first picture
   hoist() { const g = new THREE.Group(), on = []; this.moving.push((dt, w) => { for (const f of on) f(dt, w); }); import('./flags.js').then(({ flags }) => g.add(flags(this.flying, on))).catch((e) => console.warn('flags', e)); return g; }
+  // long grass on every piece of ground whose surface has `tall`, its height in metres (tall-grass.js)
+  grow() { const g = new THREE.Group(), on = []; this.moving.push(() => { for (const f of on) f(); }); import('./tall-grass.js').then(({ tallGrass }) => g.add(tallGrass(this.wild, on))).catch((e) => console.warn('grass', e)); return g; }
   // A flag of flags.js on a mast that stands at x, y: `top` is the height of its upper corner there, `long` its length in metres
   flag(design, x, y, top, long) { this.flying.push([design, x, y, top, long]); return this; }
   // A place for the seaplane: { x, y, a, gate: [x, y], name }, with the spot beside it where people get in and out.
@@ -312,7 +317,7 @@ export class Site {
   }
   copies(geo, list, finish) {
     const m = new THREE.InstancedMesh(slim(geo), finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial(), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
-    geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(m)); return this;
+    geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(dwindle(m, list))); return this;
   }
 
   // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds
@@ -322,8 +327,9 @@ export class Site {
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
   finish() {
+    for (const end of this.ending || []) end();      // what collected its parts by itself hands them over
     const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); soon(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
-    if (this.kit.parts.length) for (const part of split(this.kit.build())) lighten(add(part, OPAQUE ||= siteMaterial(), true));
+    if (this.kit.parts.length) { const all = this.kit.build(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = split(this.afar ? slim(all) : all).map((part) => lighten(add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (afar) g.userData.afar = { ...afar, meshes }; }
     if (this.lace.parts.length) lighten(add(this.lace.build(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {
@@ -333,6 +339,7 @@ export class Site {
     if (this.thin.parts.length) { const m = add(this.thin.build(), THIN ||= glassMaterial(.3), false); once(m, .3); m.userData.roofing = true; }      // shop windows that show the room behind
     if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
     if (this.flying.length) this.extra.push(this.hoist());
+    if (this.wild.length) this.extra.push(this.grow());
     const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
@@ -345,7 +352,7 @@ export const surfaced = (geo) => { const m = pack(new THREE.Mesh(slim(geo), OPAQ
 // Railings of thin upright bars, from afar just a thin veil, have a material of their own. One `discard` in a material keeps
 // graphics chips (Apple's and those of phones above all) from skipping what is hidden behind something else, for all it draws.
 const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > .3) discard; }`;
-const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
+const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
 
 // Glass is drawn twice, first the panes that turn their back, so that the nearest lies on top. From far away nobody can tell, and once will do.
 const ONCE = {}, once = (m, k) => { m.geometry.computeBoundingBox(); const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };

@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
 import { answers, claims, free, give, read, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
@@ -59,3 +59,16 @@ test('facts about a street are complete, and never from a map that we may not us
   assert.ok(wrongStep('photo.png', '').length); assert.ok(wrongStep(name, 'a,b\n').length);
 });
 test('a city is built only once the maintainer has opened it', () => { const r = (c) => [{ cities: [{ id: 'x', state: 'core-started', at: [0, 0], maintainer: 'a', position: 'b', heights: 'c', ...c }] }]; assert.match(wrongRegions(r({}))[0], /not open for building/); assert.deepEqual(wrongRegions(r({ building: true })), []); });
+
+test('every holiday is a file of its own with a source, and a city that is open for building is asked for its own days', () => {
+  const dir = root.replace(/\/$/, ''), all = readAll(root), days = all.filter((t) => t.id.includes('/holidays/')); assert.ok(days.length > 5);
+  for (const t of days.filter((t) => t.three === 'yes')) { assert.equal(t.files.filter((f) => /^cities\/[\w-]+\/festive\/[\w-]+\.json$/.test(f)).length, 1, t.id); assert.match(t.text, /\]\(https:\/\//, `${t.id} needs a source`); }
+  const asked = nextSteps(dir).asks.filter((a) => a.id.endsWith('/holidays')).map((a) => a.id.split('/')[0]), building = regions(root).flatMap((r) => r.cities).filter((c) => c.building).map((c) => c.id);
+  for (const c of building) assert.ok(asked.includes(c) !== days.some((t) => t.id.startsWith(`${c}/`)), `${c}: a tiny question, or a pack of its own`);
+});
+
+test('a city that is open for building is asked who lives there, until its people are written down', () => {
+  const dir = root.replace(/\/$/, ''), asks = nextSteps(dir).asks.filter((a) => a.id.endsWith('/people')), building = regions(root).flatMap((r) => r.cities).filter((c) => c.building);
+  assert.deepEqual(asks.map((a) => a.id).sort(), building.filter((c) => !existsSync(`${dir}/packs/${c.id}/people.md`) && !existsSync(`${dir}/cities/${c.id}/people.json`)).map((c) => `${c.id}/people`).sort());
+  for (const a of asks) assert.match(a.text, /never say which streets or homes belong to which people/);
+});

@@ -23,7 +23,7 @@ const RECIPES = {
 };
 
 // turns a minute that go with the lever and the speed: the propeller slips a little more the harder it pushes
-export const turns = (gas, v) => 780 + 1500 * smooth(0, 1, abs(gas)) + 165 * abs(v);
+export const turns = (gas, v) => 780 + 1500 * smooth(0, 1, abs(gas)) + 165 * min(abs(v), 22) + 15 * max(abs(v) - 22, 0);
 // how strong each loop is at so many turns; together they are always equally loud
 export function blend(n) { const at = clamp(n <= TURNS[1] ? log2(n / TURNS[0]) / log2(TURNS[1] / TURNS[0]) : 1 + log2(n / TURNS[1]), 0, 2); return TURNS.map((_, i) => { const w = max(0, 1 - abs(at - i)); return w ? sin(w * PI / 2) : 0; }); }
 

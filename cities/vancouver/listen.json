@@ -16,6 +16,8 @@
   {"name": "under-the-bridge", "from": [-1144, -1610], "to": [-1072, -1500], "v": 5, "rain": 1, "seconds": 24},
   {"name": "winter-evening", "from": [-75, -515], "look": 0, "seconds": 12, "hour": 17, "day": 357, "traffic": "heavy"},
   {"name": "scooter", "from": [-75, -515], "to": [60, -640], "v": 12, "kind": "scooter", "seconds": 10},
+  {"name": "path-ride", "ground": "gravel", "from": [-120, 632], "to": [-181.6, 688.4], "v": 7, "seconds": 11},
+  {"name": "gravel-ride", "ground": "gravel", "from": [125, -525], "to": [128, -481], "v": 5, "seconds": 8},
   {"name": "coasting", "from": [-75, -515], "to": [60, -640], "v": 7, "drive": 0, "seconds": 8},
   {"name": "car-from-left", "from": [-75, -515], "look": 1.5708, "seconds": 8, "pass": {"name": "car", "from": [-155, -507], "to": [5, -507]}},
   {"name": "train-passes", "from": [-75, -515], "look": 1.5708, "seconds": 8, "pass": {"name": "skytrain", "from": [-215, -495], "to": [65, -495]}},

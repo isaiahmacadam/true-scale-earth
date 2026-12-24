@@ -60,14 +60,18 @@ void flatRoof(vec2 p, float seed, float px, inout vec3 c, inout float rough){
 
 export const STREET = /* glsl */`
 // asphalt as it is after some years: repaired in patches, cracks sealed with tar, covers of sewers, polished where wheels run
-void road(vec2 p, float ang, float px, float dist, inout vec3 c, inout float r, inout vec2 nx, inout float dip){
+// deck: the roadway of a bridge is laid in one go and has no pipes below it
+void road(vec2 p, float ang, float px, float dist, bool deck, inout vec3 c, inout float r, inout vec2 nx, inout float dip){
   float a = ang, s = sin(a), k = cos(a); vec2 q = vec2(k * p.x + s * p.y, -s * p.x + k * p.y);
   c *= vec3(.60, .61, .63); c *= 1. + (fbm(p * .11 + 40.) - .47) * .5;
+  if (deck) return;
   float f = shows(.5, px); if (f > 0.) {
     float cut = patchwork(q * .62 + 60., .26); if (cut > -.06) { float in_ = smoothstep(-.01, .03, cut), edge = line_(cut, .035, px); vec2 id = floor(q * .62 / vec2(7.5, 4.6)); float dark = mix(.55, 1.22, h21(id + 5.)); c = mix(c, c * dark, in_ * f); c *= 1. - .45 * edge * f; r -= edge * .25; }
-    float where = smoothstep(.50, .62, vnoise(p * .047 + 3.)) * f; if (where > .01) {
-      vec2 w = (p + (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 19.)) - .5) * .7) / 6.5, i = floor(w), g = w - i; float n1 = 9., n2 = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(x, y); float d = length(o + h22(i + o) - g); if (d < n1) { n2 = n1; n1 = d; } else n2 = min(n2, d); }
-      float seal = line_((n2 - n1) * 3.2, .10 + .05 * vnoise(p * 3.), px) * where; c = mix(c, vec3(.022, .022, .024), seal * .8); r = mix(r, .72, seal); nx *= 1. - seal; }      // tar in the cracks
+    // Cracks run along the joint between two lanes or across one lane, wander a little and end. The tar in them is a hand wide.
+    float where = smoothstep(.42, .60, vnoise(p * .023 + 3.)) * f; if (where > .01) {
+      vec2 u = q + (vec2(vnoise(p * .7), vnoise(p * .7 + 19.)) - .5) * .55 + (vec2(vnoise(p * 3.1), vnoise(p * 3.1 + 19.)) - .5) * .16, l = vec2(floor(u.x / 3.4 + .5), floor(u.y / 15.)), x = vec2(floor(u.x / 3.4), floor(u.y / 9.));
+      float t = fract(u.y / 15.), w = .035 + .04 * vnoise(p * 2.3), along = line_(u.x - l.x * 3.4, w, px) * step(h21(l + 71.), .30) * smoothstep(0., .05, t) * (1. - smoothstep(.45, .50, t - .5 * h21(l)));
+      float over = line_(u.y - (x.y + .2 + .6 * h21(vec2(x.y, 5.))) * 9., w, px) * step(h21(x + 37.), .30), seal = max(along, over) * where; c = mix(c, vec3(.026, .026, .028), seal * .62); r = mix(r, .76, seal); nx *= 1. - seal; }
   }
   vec2 g = q / vec2(31., 17.), i = floor(g), o = (h22(i + 13.) - .5) * vec2(20., 8.); if (h21(i + 2.) < .55 && dist < 60.) {        // an iron cover, ribbed, with a ring of newer asphalt around it
     vec2 e = q - (i + .5) * vec2(31., 17.) - o; float l = length(e), R = .34, m = shows(.06, px), ring = smoothstep(.62, .56, l) * smoothstep(-px, px, l - R); c *= 1. - .30 * ring * f; float lid = 1. - smoothstep(R - px * .5, R + px * .5, l);

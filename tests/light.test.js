@@ -1,6 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
 import { grey_, sunLeft, veilOf } from '../src/world/sky.js';
+import { COMMON, U, patch } from '../src/core/shared.js';
+import { Shade } from '../src/world/shade.js';
 import { contrast, FLAT } from '../tools/contrast.mjs';
 
 test('under closing clouds the sun fades away before the light comes from above, so no shadow swings around', () => {
@@ -15,4 +18,15 @@ test('the shader changes over at the same clouds as the lamp', () => {
 test('contrast tells an evenly lit picture from one with light and shade', () => {
   const picture = (...greys) => new Uint8ClampedArray(greys.flatMap((g) => Array(100).fill([g, g, g, 255]).flat())); const even = contrast(picture(150, 160, 170, 180, 190)), shaded = contrast(picture(10, 60, 110, 160, 230));
   assert.ok(even.times < FLAT / 4, `${even.times}`); assert.ok(shaded.times > FLAT * 2, `${shaded.times}`); assert.ok(Math.abs(contrast(picture(255)).bright - 1) < 1e-6 && contrast(picture(0)).times === 0);
+});
+test('shade by day has tones: it opens with height, darkens at a wall, and sunlit walls throw light into it', () => {
+  const flat = COMMON.replace(/\s+/g, ' '), body = (name) => { const i = flat.search(new RegExp(`(float|vec3) ${name}\\(`)); assert.ok(i >= 0, name); return flat.slice(i, flat.indexOf('} ', i)); };
+  assert.match(body('skyOpen'), /deep\(p, u\)/); assert.match(body('wallOpen'), /deep\(p, u\)/); assert.match(body('thrown'), /around\(/); assert.match(body('cityShadow'), /u\.y \* uStrip\.x/);
+  const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; patch(new THREE.MeshStandardMaterial(), { key: 'day' }).onBeforeCompile(s); assert.match(s.fragmentShader.replace(COMMON, ''), /thrown\(/);
+});
+test('the strip with thrown back light sits above the shade of the city and never runs into it', () => {
+  const made = [], r = { getRenderTarget: () => null, setRenderTarget: () => {}, render: (scene) => made.push(scene.children[0].material), autoClear: true }, was = U.uStrip.value.clone(), cm = new Uint16Array(16);
+  const shade = new Shade(r, { w: 4, h: 4, cm }, [0, 0, 9000, 6000]), [low, wide] = U.uStrip.value.toArray();
+  assert.equal(shade.rt.width, 3000); assert.equal(shade.low.w, 2000); assert.equal(shade.top.y, 2000); assert.equal(shade.top.y + shade.top.w, shade.rt.height); assert.ok(Math.abs(low - shade.low.w / shade.rt.height) < 1e-9); assert.ok(Math.abs(wide * 2 - shade.top.z / shade.rt.width) < 1e-9);
+  shade.update(new THREE.Vector3(.4, .6, .2)); assert.deepEqual(made, [shade.mat, shade.around, shade.copy]); shade.update(new THREE.Vector3(.401, .6, .2)); assert.equal(made.length, 3, 'worked out again only when the sun has moved'); U.uStrip.value.copy(was);
 });

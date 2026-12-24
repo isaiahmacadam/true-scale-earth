@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Road vehicles, lofted from side profiles. Forward is +x, origin on the ground.
-import { BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, Vector2 } from 'three';
+import { BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, RingGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Skin, along, outline, tub, lerp } from './carbody.js';
@@ -33,7 +33,10 @@ const N = 4, END = N * 2, SIDE = 9;                     // points along half a n
 
 function wheel(k, r, x, z, d, low, spokes = 5) {        // d: the side it faces
   const lathe = (p, n) => { const g = new LatheGeometry(p.map(([a, b]) => new Vector2(a * r, b)), n); g.rotateX(Math.PI / 2 * d); return g; };
-  if (low) { k.cyl(r, r, .2, 10, tyre, x, r, z, Math.PI / 2).add(new CircleGeometry(r * .68, 8), rim, x, r, z + d * .113, 0, d > 0 ? 0 : Math.PI); return; }
+  if (low) {                                            // the same look with flat spokes
+    const on = [0, d > 0 ? 0 : Math.PI]; k.cyl(r, r, .2, 12, tyre, x, r, z, Math.PI / 2).add(new CircleGeometry(r * .66, 10), { c: '#1b1d1f', r: .6, m: .3 }, x, r, z + d * .11, ...on).add(new RingGeometry(r * .64, r * .735, 12), rim, x, r, z + d * .13, ...on);
+    for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2 + .3, c = Math.cos(a), s = Math.sin(a), at = (q, w) => [-1, 1].map((e) => [x + c * q * r - s * w * e, r + s * q * r + c * w * e, z + d * .13]), p = [at(.06, .03), at(.67, .02)]; k.loft(d > 0 ? p.reverse() : p, rim, { keep: true }); } return;
+  }
   k.add(lathe([[.6, -.105], [.96, -.105], [1, -.05], [1, .04], [.98, .08], [.9, .108], [.7, .1], [.6, .06]], 22), tyre, x, r, z);
   k.add(lathe([[.735, .106], [.715, .114], [.66, .09], [.64, .03]], 22), rim, x, r, z).add(new CircleGeometry(r * .66, 18), { c: '#1b1d1f', r: .6, m: .3 }, x, r, z + d * .03, 0, d > 0 ? 0 : Math.PI).cyl(r * .42, r * .42, .012, 16, { c: '#6d7073', r: .35, m: .8 }, x, r, z + d * .038, Math.PI / 2);
   for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2 + .3, c = Math.cos(a), s = Math.sin(a), at = (q, w, h) => [[x + c * q * r - s * w, r + s * q * r + c * w, z + d * h], [x + c * q * r + s * w, r + s * q * r - c * w, z + d * h]]; const [p, q] = at(.1, .034, .088), [u, v] = at(.68, .024, .098), e = (t) => [t[0], t[1], t[2] - d * .03]; k.loft([[e(p), p, q, e(q)], [e(u), u, v, e(v)]], rim, { flat: true }); }
@@ -53,25 +56,27 @@ function vehicle(c, low) {
   // the glasshouse
   const { foot: [fx, bx, fw], roof: [rx, qx, rw], y: up, crown } = c.cab, ring = (x0, x1, w, bow, r) => { const f = low ? 2 : N, a = outline({ x: x0, w, r, bow }, { x: x1, w, r, bow: bow * .6 }, () => w, [], f), i = f * 2 + 1, s = []; for (let q = 1; q < SIDE; q++) { const t = q / SIDE; s.push([lerp(a[i - 1][0], a[i][0], t), w + Math.sin(t * Math.PI) * .03]); } return [...a.slice(0, i), ...s, ...a.slice(i)]; };
   const F = ring(fx, bx, fw, .2, .12), R = ring(rx, qx, rw, .1, .1), cab = new Skin(F.length - 1, (i, v) => { const [x, z] = F[i], [X, Z] = R[i], y = top(x) - .02, b = Math.sin(v * Math.PI) * .025; return [lerp(x, X, v) + (i < 4 ? b : i > F.length - 5 ? -b : 0), lerp(y, up, v ** .97), lerp(z, Z, v) + (i > 4 && i < F.length - 5 ? b : 0)]; }), m = cab.n, e = low ? 4 : END, solid = c.solid !== undefined ? cab.find(c.solid) : 1e9;
-  cab.around(k, low && !c.solid ? glass : paint, low ? [0, 1] : [0, .3, .65, .95, 1]); cab.lid(k, paint, 1, crown, low ? [1, 0] : [1, .9, .5, 0], low ? .012 : 0);
-  if (!low || c.solid) {
-    const lo = .1, hi = .93, row = low ? 1 : 3, first = e + .35, last = m - e - .3; cab.patch(k, glass, -e + .9, e - .9, .06, .94, .02, row, false); if (!c.solid || !low) cab.patch(k, glass, m - e + .9, m, c.solid ? .3 : .16, .9, .02, row);
-    const cuts = [first, ...c.posts.map((x) => cab.find(x)), last].filter((u) => u <= solid + .01); for (let i = 0; i < cuts.length - 1; i++) cab.patch(k, glass, cuts[i] + (i ? .1 : 0), cuts[i + 1] - (cuts[i + 1] === last ? 0 : .1), lo, hi, .02, row);
-    if (!low) for (const x of c.posts) { const u = cab.find(x); if (u < solid) cab.patch(k, gloss, u - .1, u + .1, lo, hi, .02, 3); }
+  cab.around(k, paint, low ? [0, 1] : [0, .3, .65, .95, 1]); cab.lid(k, paint, 1, crown, low ? [1, 0] : [1, .9, .5, 0], low ? .012 : 0);
+  const big = low ? .5 : 1; {
+    const lo = .1, hi = .93, row = low ? 1 : 3, first = e + .35 * big, last = m - e - .3 * big; cab.patch(k, glass, -e + .9 * big, e - .9 * big, .06, .94, .02, row, false); cab.patch(k, glass, m - e + .9 * big, m, c.solid ? .3 : .16, .9, .02, row);
+    const cuts = [first, ...c.posts.map((x) => cab.find(x)), last].filter((u) => u <= solid + .01); for (let i = 0; i < cuts.length - 1; i++) cab.patch(k, glass, cuts[i] + (i ? .1 * big : 0), cuts[i + 1] - (cuts[i + 1] === last ? 0 : .1 * big), lo, hi, .02, row);
+    for (const x of c.posts) { const u = cab.find(x); if (u < solid) cab.patch(k, gloss, u - .1 * big, u + .1 * big, lo, hi, .02, row); }
   }
   // lamps, grille, plates and bumpers lie on the skin
-  const [y0, y1, reach, t0, t1] = c.lamps, V = (y) => (u) => { const a = body.at(Math.abs(u), 0)[1], b = body.at(Math.abs(u), 1)[1]; return Math.min(.97, Math.max(0, (y - a) / (b - a))); }, big = low ? .5 : 1, tailFrom = n - (c.bar && !low ? n : 0), rear = n - reach * big * .92, slim = (a, b, t) => a + (b - a) * t;
-  const inner = c.grille[2] * big * .9; body.patch(k, low ? lamp : gloss, inner, reach * big, V(low ? slim(y0, y1, .3) : y0 - .02), V(y1), .02, low ? 1 : 2); if (!low) { body.patch(k, lamp, inner + .3, reach - .25, V(slim(y0, y1, .55)), V(slim(y0, y1, .85)), .036); body.patch(k, chrome, inner + .5, Math.min(inner + 1.6, reach - 1.3), V(slim(y0, y1, .1)), V(slim(y0, y1, .42)), .036); body.patch(k, amber, reach - 1.1, reach - .25, V(slim(y0, y1, .12)), V(slim(y0, y1, .42)), .036); }
-  body.patch(k, low ? red : dull, rear, low ? n - .6 : n - 2.2, V(slim(t0, t1, .42)), V(t1), .02, low ? 1 : 2); if (!low) { body.patch(k, red, rear + .2, n - 2.4, V(slim(t0, t1, .72)), V(slim(t0, t1, .92)), .036); if (c.bar) body.patch(k, dull, n - 2.2, n, V(slim(t0, t1, .7)), V(slim(t0, t1, .94)), .02); body.patch(k, amber, rear + .2, rear + 1.1, V(slim(t0, t1, .5)), V(slim(t0, t1, .64)), .036); }
+  const [y0, y1, reach, t0, t1] = c.lamps, V = (y) => (u) => { const a = body.at(Math.abs(u), 0)[1], b = body.at(Math.abs(u), 1)[1]; return Math.min(.97, Math.max(0, (y - a) / (b - a))); }, rear = n - reach * big * .92, slim = (a, b, t) => a + (b - a) * t;
+  const inner = c.grille[2] * big * .9, m2 = low ? 1 : 2; body.patch(k, gloss, inner, reach * big, V(y0 - .02), V(y1), .02, m2); body.patch(k, lamp, inner + .3 * big, (reach - .25) * big, V(slim(y0, y1, .55)), V(slim(y0, y1, .85)), .036); body.patch(k, amber, (reach - 1.1) * big, (reach - .25) * big, V(slim(y0, y1, .12)), V(slim(y0, y1, .42)), .036);
+  if (!low) body.patch(k, chrome, inner + .5, Math.min(inner + 1.6, reach - 1.3), V(slim(y0, y1, .1)), V(slim(y0, y1, .42)), .036);
+  body.patch(k, dull, rear, n - 2.2 * big, V(slim(t0, t1, .42)), V(t1), low ? .03 : .02, m2); body.patch(k, red, rear + .2 * big, n - 2.4 * big, V(slim(t0, t1, .72)), V(slim(t0, t1, .92)), low ? .05 : .036); if (c.bar) body.patch(k, dull, n - 2.2 * big, n, V(slim(t0, t1, .7)), V(slim(t0, t1, .94)), low ? .04 : .02); body.patch(k, amber, rear + .2 * big, rear + 1.1 * big, V(slim(t0, t1, .5)), V(slim(t0, t1, .64)), low ? .05 : .036);
   const [g0, g1, gw] = c.grille; body.patch(k, black, -gw * big, gw * big, V(c.sill + .06), V(Math.min(c.sill + .12 + g0 * .75, y0 - .06)), .02, 2, false); if (g1 > g0 + .1) body.patch(k, gloss, -gw * big * .8, gw * big * .8, V(c.sill + g0 + .14), V(Math.min(c.sill + g1 + .04, y1 - .03)), .02, 4, false);
-  body.patch(k, black, n - 5 * big, n, V(c.sill), V(c.sill + .17), .02); if (c.clad || !low) body.patch(k, black, end + .2, n - end - .2, 0, c.clad ? .12 : .06, .02);
+  body.patch(k, black, n - 5 * big, n, V(c.sill), V(c.sill + .17), .02); body.patch(k, black, end + .2, n - end - .2, 0, c.clad ? .12 : .06, .02);
   k.box(c.L * .8, .4, c.w * 1.2, black, 0, c.sill + .24, 0);
-  if (!low) {
-    const py = c.sill + (c.low ? .1 : .3), [px] = body.out(0, V(py)(0), .02), [qx2] = body.out(n, V(slim(t0, t1, c.solid || open ? -.1 : .1))(n), .02); k.box(.012, .15, .3, plate, px + .012, py, 0).box(.012, .15, .3, plate, qx2 - .012, slim(t0, t1, c.solid || open ? -.1 : .1), 0);
-    for (const x of c.doors) { const u = body.find(x); body.patch(k, black, u - .02, u + .02, .07, .985, .02, 10); } if (c.doors.length > 1) for (const x of c.doors.slice(1)) { const u = body.find(x + .17), p = body.out(u, .87, .018); for (const z of [1, -1]) k.box(.18, .026, .026, paint, p[0], p[1], z * p[2]); }
+  const py = c.sill + (c.low ? .1 : .3), [px] = body.out(0, V(py)(0), .02), [qx2] = body.out(n, V(slim(t0, t1, c.solid || open ? -.1 : .1))(n), .02); k.box(.012, .15, .3, plate, px + .012, py, 0).box(.012, .15, .3, plate, qx2 - .012, slim(t0, t1, c.solid || open ? -.1 : .1), 0);
+  for (const x of c.doors) { const u = body.find(x); body.patch(k, black, u - .02, u + .02, .07, .985, low ? .036 : .02, low ? 4 : 10); }
+  const p = cab.out((END + .7) * big, .12, .1); if (low) for (const z of [1, -1]) k.box(.1, .15, .19, paint, p[0], p[1] + .05, z * (p[2] + .03)); else {      // the mirrors
+    if (c.doors.length > 1) for (const x of c.doors.slice(1)) { const u = body.find(x + .17), p = body.out(u, .87, .018); for (const z of [1, -1]) k.box(.18, .026, .026, paint, p[0], p[1], z * p[2]); }
     if (c.clad) for (const a of c.ax) { const u = body.find(a - arch * .98), w = body.find(a + arch * .98); body.patch(k, black, w, u, 0, .1, .036); }
     for (const a of c.ax) for (const z of [1, -1]) k.loft((z > 0 ? [0, 1] : [1, 0]).map((q) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * Math.PI, x = a + arch * Math.cos(t); return [x, c.r + arch * Math.sin(t), z * (wide(x) * (q ? .6 : .95))]; })), black, { keep: true });
-    const mu = cab.find(cab.at(END + .8, .1)[0]), p = cab.out(END + .7, .12, .1); for (const z of [1, -1]) k.loft([[.07, .02], [.03, .085], [-.05, .09], [-.06, .06]].map(([x, h]) => [[-1, 0], [-.5, h], [.5, h * .95], [1, 0], [.5, -h * .7], [-.5, -h * .7]].map(([a, b]) => [p[0] + x, p[1] + .05 + b, z * (p[2] + .03 + a * .1)])), paint, { closed: true, caps: true }).box(.05, .03, .12, black, p[0], p[1] - .01, z * (p[2] - .06)).box(.012, .1, .16, gloss, p[0] - .074, p[1] + .05, z * (p[2] + .03));
+    for (const z of [1, -1]) k.loft([[.07, .02], [.03, .085], [-.05, .09], [-.06, .06]].map(([x, h]) => [[-1, 0], [-.5, h], [.5, h * .95], [1, 0], [.5, -h * .7], [-.5, -h * .7]].map(([a, b]) => [p[0] + x, p[1] + .05 + b, z * (p[2] + .03 + a * .1)])), paint, { closed: true, caps: true }).box(.05, .03, .12, black, p[0], p[1] - .01, z * (p[2] - .06)).box(.012, .1, .16, gloss, p[0] - .074, p[1] + .05, z * (p[2] + .03));
     if (c.rails) for (const z of [1, -1]) k.tube([[rx - .15, up + .02, z * (rw - .06)], [rx - .4, up + .075, z * (rw - .05)], [qx + .4, up + .075, z * (rw - .05)], [qx + .15, up + .02, z * (rw - .06)]], .014, chrome, 8, 5); else if (!c.solid && !c.low) k.loft([[qx + .3, .012], [qx + .1, .075]].map(([x, h]) => [[x, up + crown, .02], [x, up + crown + h, 0], [x, up + crown, -.02]]), black);
     if (c.low) { k.box(.34, .03, 1.5, gloss, -half + .2, 1.03, 0); for (const z of [.5, -.5]) k.box(.1, .16, .05, gloss, -half + .24, .94, z); for (const z of [1, -1]) k.cyl(.05, .05, .08, 12, chrome, -half + .04, .34, z * .2, 0, 0, Math.PI / 2); const u = body.find(-.62), w = body.find(-.78); body.patch(k, gloss, u, w + .9, .5, .84, .02); }
   }
@@ -89,24 +94,26 @@ function write(k, word, s, x, y, h, d = 1) {
 }
 
 function bus(low) {
-  const white = { c: '#e6e9e8', r: .32, m: .05 }, teal = { c: '#0e5f63', r: .32, m: .05 }, sun = { c: '#e0a63a', r: .35 }, frame = { c: '#6b7073', r: .4, m: .5 }, L = 12.2, half = L / 2, ax = [3.7, -3.05], arch = .58, k = new Kit(), f = low ? 2 : 3, step = low ? 3 : 8, side = low ? [1.2, -1.2, -4.6] : [5.4, 4.9, 2.4, 1.2, 0, -1.2, -1.9, -4.2, -4.8, -5.4];
+  const white = { c: '#e6e9e8', r: .32, m: .05 }, teal = { c: '#0e5f63', r: .32, m: .05 }, sun = { c: '#e0a63a', r: .35 }, frame = { c: '#6b7073', r: .4, m: .5 }, L = 12.2, half = L / 2, ax = [3.7, -3.05], arch = .58, k = new Kit(), f = low ? 2 : 3, step = low ? 3 : 8, side = low ? [1.2, -1.2, -1.9, -4.3, -5.2] : [5.4, 4.9, 2.4, 1.2, 0, -1.2, -1.9, -4.2, -4.8, -5.4];
   for (const a of ax) { for (let i = 0; i <= step; i++) side.push(a + arch * Math.cos(i / step * Math.PI)); side.push(a - arch - .02, a + arch + .02); } side.sort((a, b) => b - a);
   const pts = outline({ x: half, w: 1.27, r: .24, bow: .16 }, { x: -half, w: 1.27, r: .16, bow: .04 }, () => 1.27, side, f), body = tub({ pts, low: () => .34, top: () => 3, side: along([[0, .975], [.12, 1], [.86, 1], [.95, .985], [1, .95]]), nose: along([[.34, .06], [.7, 0], [1.2, .02], [3, .26]]), tail: along([[.34, .06], [.8, 0], [3, .06]]), L, arches: ax.map((x) => [x, arch, .49]) }), n = body.n, u = (x) => body.find(x), c = f * 2;
   const V = (y) => (q) => { const a = body.at(Math.abs(q), 0)[1]; return Math.max(0, ((typeof y === 'function' ? y(q) : y) - a) / (3 - a)); };
   body.around(k, white, low ? [0, .2, .9, 1] : [0, .1, .25, .45, .75, .88, .95, 1]); body.lid(k, white, 1, .09, low ? [1, 0] : [1, .9, .5, 0]); k.box(L * .9, .4, 1.7, black, 0, .62, 0);
   // the colours: a band along the foot that sweeps up at the back
-  const sweep = (q) => lerp(.94, low ? 2.55 : 2.86, Math.min(1, Math.max(0, (-1.9 - body.at(q, .5)[0]) / 2.4)) ** 1.3), wave = [u(-1.9), n]; body.patch(k, teal, 0, wave[0], V(.42), V(.93), .02, 2); body.patch(k, teal, ...wave, V(.42), V(sweep), low ? .03 : .02, low ? 3 : 8); if (!low) body.patch(k, sun, u(5.4), wave[0], V(.95), V(1.01), .036);
+  const sweep = (q) => lerp(.94, 2.86, Math.min(1, Math.max(0, (-1.9 - body.at(q, .5)[0]) / 2.4)) ** 1.3), wave = [u(-1.9), n]; body.patch(k, teal, 0, wave[0], V(.42), V(.93), .02, 2); body.patch(k, teal, ...wave, V(.42), V(sweep), low ? .03 : .02, low ? 4 : 8); body.patch(k, sun, u(5.4), wave[0], V(.95), V(1.01), .036);
   // one dark band of windows, the windshield, the sign above it, and two doors on the right
   const room = { ...glass, glow: LAMP.inside }; body.patch(k, room, u(5.3), u(-5.2), V(1.42), V(2.42), .052, low ? 1 : 2); body.patch(k, glass, -c + .5, c - .5, V(1.02), V(2.4), .052, low ? 1 : 3, false); body.patch(k, gloss, -c + .7, c - .7, V(2.46), V(2.86), .052, 1, false); body.patch(k, room, n - c + 1.2, n, V(1.75), V(2.5), .052);
   const back = body.at(n, .2)[0];
-  for (const [a, b] of [[5.5, 4.4], [.1, -1.3]]) { body.patch(k, { ...gloss, glow: LAMP.inside }, u(a), u(b), V(.42), V(2.5), low ? .09 : .068, low ? 1 : 3, false); if (!low) for (const x of [a - .03, (a + b) / 2, b + .03]) body.patch(k, frame, u(x + .025), u(x - .025), V(.44), V(2.48), .084, 3, false); }
-  if (low) body.patch(k, lamp, c - 1.5, c - .6, V(.62), V(.82), .052); else { body.patch(k, gloss, c - 2.6, c - .3, V(.6), V(.86), .052); body.patch(k, lamp, c - 2.4, c - 1.3, V(.65), V(.81), .068); body.patch(k, amber, c - 1.1, c - .5, V(.65), V(.81), .068); }
+  for (const [a, b] of [[5.5, 4.4], [.1, -1.3]]) { body.patch(k, { ...gloss, glow: LAMP.inside }, u(a), u(b), V(.42), V(2.5), low ? .09 : .068, low ? 1 : 3, false); for (const x of [a - .03, (a + b) / 2, b + .03]) body.patch(k, frame, u(x + .025), u(x - .025), V(.44), V(2.48), low ? .115 : .084, low ? 1 : 3, false); }
+  { const b = low ? 2 / 3 : 1; body.patch(k, gloss, c - 2.6 * b, c - .3 * b, V(.6), V(.86), .052); body.patch(k, lamp, c - 2.4 * b, c - 1.3 * b, V(.65), V(.81), .068); body.patch(k, amber, c - 1.1 * b, c - .5 * b, V(.65), V(.81), .068); }
   for (const z of [1, -1]) k.box(.05, .56, .18, dull, back - .035, 1.15, z * .98).box(.03, .2, .13, red, back - .07, 1.27, z * .98).box(.03, .1, .13, amber, back - .07, 1.0, z * .98);
-  if (low) k.box(.02, .2, 1.3, { c: LED, r: .5, glow: LAMP.sign }, SIGN[0], SIGN[1], 0); else {
-    for (const x of [2.75, 1.45, -2.3, -3.6]) body.patch(k, black, u(x + .035), u(x - .035), V(1.42), V(2.42), .068, 2); body.patch(k, black, u(4.2), u(.3), V(2.1), V(2.135), .068); body.patch(k, black, u(-1.5), u(-5.2), V(2.1), V(2.135), .068);
-    k.box(.03, .6, 1.5, black, back - .025, .95, 0); for (let i = 0; i < 5; i++) k.box(.02, .035, 1.36, frame, back - .055, .75 + i * .1, 0); k.box(.012, .15, .3, plate, back - .035, 1.4, 0);
-    for (const [x, l, w, h] of [[2.6, 1.9, 1.5, .2], [-2.6, 2.6, 1.7, .26]]) k.box(l, h, w, white, x, 3.07 + h / 2, 0).box(l * .7, .02, w * .6, frame, x, 3.08 + h, 0);
-    for (const z of [1, -1]) { k.rod([half - .3, 2.6, z * 1.12], [half + .16, 2.42, z * 1.2], .018, black, 5).box(.07, .42, .2, black, half + .16, 2.2, z * 1.24).box(.012, .36, .16, chrome, half + .118, 2.2, z * 1.24); for (const a of ax) k.loft((z > 0 ? [0, 1] : [1, 0]).map((q) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * Math.PI; return [a + arch * Math.cos(t), .49 + arch * Math.sin(t), z * (q ? .75 : 1.24)]; })), black, { keep: true }); }
+  for (const x of [2.75, 1.45, -2.3, -3.6]) body.patch(k, black, u(x + .035), u(x - .035), V(1.42), V(2.42), .068, low ? 1 : 2);
+  k.box(.03, .6, 1.5, black, back - .025, .95, 0); for (let i = 0; i < 5; i++) k.box(.02, .035, 1.36, frame, back - .055, .75 + i * .1, 0); k.box(.012, .15, .3, plate, back - .035, 1.4, 0);
+  for (const [x, l, w, h] of [[2.6, 1.9, 1.5, .2], [-2.6, 2.6, 1.7, .26]]) k.box(l, h, w, white, x, 3.07 + h / 2, 0).box(l * .7, .02, w * .6, frame, x, 3.08 + h, 0);
+  for (const z of [1, -1]) k.box(.07, .42, .2, black, half + .16, 2.2, z * 1.24);
+  if (!low) {
+    body.patch(k, black, u(4.2), u(.3), V(2.1), V(2.135), .068); body.patch(k, black, u(-1.5), u(-5.2), V(2.1), V(2.135), .068);
+    for (const z of [1, -1]) { k.rod([half - .3, 2.6, z * 1.12], [half + .16, 2.42, z * 1.2], .018, black, 5).box(.012, .36, .16, chrome, half + .118, 2.2, z * 1.24); for (const a of ax) k.loft((z > 0 ? [0, 1] : [1, 0]).map((q) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * Math.PI; return [a + arch * Math.cos(t), .49 + arch * Math.sin(t), z * (q ? .75 : 1.24)]; })), black, { keep: true }); }
     // the rack for two bicycles, folded up
     const steel = { c: '#25282a', r: .5, m: .5 }, X = half + .1; for (const y of [.62, .86]) k.tube([[X - .14, y, -.75], [X + .06, y, -.7], [X + .06, y, .7], [X - .14, y, .75]], .018, steel, 12, 5); for (const z of [-.5, 0, .5]) k.rod([X + .06, .5, z], [X + .06, .98, z], .014, steel, 5);
   }
@@ -129,6 +136,8 @@ export function turningWheel() { const k = new Kit(); wheel(k, 1, 0, 0, 1, false
 
 // The number of a kind is its place in this list. A taxi is a sedan with a sign on its roof.
 export const CAR_KINDS = ['sedan', 'hatch', 'suv', 'van', 'bus', 'pickup', 'sport', 'delivery', 'taxi'], BUS = 4, TAXI = 8;
+// m from the eye: closer than this a car has all its parts. The simple shape has the same colours in the same places, so nobody sees the change
+export const allParts = (reach) => 34 * Math.max(.7, reach);
 export const carShape = (kind) => kind === TAXI ? 0 : kind;
 export const carModels = () => CAR_KINDS.slice(0, TAXI).map((n) => n === 'bus' ? [bus(false), bus(true)] : [vehicle(CARS[n], false), vehicle(CARS[n], true)]);
 // A parked car seen from afar, one metre each way and stretched to size: a body with a dark foot, windows and a roof, 18 triangles.

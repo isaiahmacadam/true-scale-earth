@@ -27,6 +27,9 @@ export function modelOf(i, length, group) {
   for (let k = 0; k < BOATS.length; k++) { const b = BOATS[k]; if (b[3] === group && length >= b[4] && length < b[5] && (at -= b[6]) < 0) return k; } return best;
 }
 
+// how a model is stretched to the length and beam that pipeline/berths.py found room for
+export function stretch(m, length, beam) { const [, L, B] = BOATS[m], sx = length / L, sz = Math.min(1.4 * sx, Math.max(.58 * sx, beam / B)); return [sx, Math.min(1.35, Math.sqrt(sx * sz)), sz]; }
+
 // How one boat moves, as [heave, its speed, pitch, its speed, roll, its speed]. bow, stern, left and right: how high the water stands
 // there. A boat is a weight on a soft spring: it follows long waves, and short ones only make it nod. The wind makes it `lively`,
 // 1 on a usual day, and holds it at an angle, `lean`.
@@ -42,21 +45,39 @@ export function stand(e, o, x, y, z, a, p, q, sx, sy, sz) {
   e[o] = c * cp * sx; e[o + 1] = sp * sx; e[o + 2] = -s * cp * sx; e[o + 4] = (ux * cq + s * sq) * sy; e[o + 5] = cp * cq * sy; e[o + 6] = (uz * cq + c * sq) * sy; e[o + 8] = (s * cq - ux * sq) * sz; e[o + 9] = -cp * sq * sz; e[o + 10] = (c * cq - uz * sq) * sz; e[o + 12] = x; e[o + 13] = z; e[o + 14] = -y;
 }
 
+// What a boat looks like beyond its paint. Behind its glass there is a cabin: on some boats the curtains are drawn, and at night people
+// are at home on a few. Lamps on a dock hang low: they shine up at the sides that face them, less and less with height. By day the sun
+// comes back from the water and plays on the hull. The water leaves a dark line. vHome: a number from 0 to 1 for each boat.
+export const HOME = .14, DRAWN = .32;      // so many are at home, and up to here the curtains are drawn
+export const boatMaterial = () => kitMaterial({
+  key: 'boat', slim: true, vPars: 'varying vec4 vOwn;', vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.w = tone.w;\n#endif',
+  finish: `float up_ = vOwn.y, cell_ = floor(vOwn.x * 1.7), own_ = h21(vec2(cell_, floor(vOwn.w * 977.)));
+    if (vKit.z > .4) {
+      pane_ = 1.; lit_ = 0.; float cloth_ = step(${HOME}, vOwn.w) * step(vOwn.w, ${DRAWN}) * step(.12, own_), fold_ = .93 + .07 * sin(vOwn.x * 40. + vOwn.z * 40.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .33, .28) * fold_, cloth_);
+      if (vOwn.w < ${HOME}) { lit_ = uNight * (.35 + .65 * own_) * fold_; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .40, .19), uNight); }
+    } else diffuseColor.rgb *= mix(vec3(.50, .49, .40), vec3(1.), smoothstep(.02, .20 + .08 * own_, up_));`,
+  patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; varying vec4 vOwn;', fNormal: `if (vOwn.y < 9.) {
+      vec2 at_ = cityUV(vW); if (uNight > .02 && inCity(at_)) { vec4 m_ = texture2D(uLamps, at_); float i_ = max(m_.r, 1e-4), over_ = vW.y - m_.g / i_; vec3 to_ = vec3(m_.b / i_, 0., -m_.a / i_); to_ = normalize(to_ + vec3(0., -.35 * length(to_) - .05, 0.)); emi += diffuseColor.rgb * lampHue(vW.xz) * lampSum(m_.r) * max(dot(N, to_), 0.) * exp(-max(over_, 0.) * .38) * smoothstep(-.4, .9, over_) * uNight; }
+      float play_ = (1. - smoothstep(.1, 1.5, vOwn.y)) * smoothstep(.03, .2, uSun.y) * (1. - uCover); if (play_ > .01) { vec3 s_ = normalize(vec3(uSun.x, 0., uSun.z)); play_ *= max(dot(N, s_), 0.) * cityShadow(vW + N * 3.2); vec2 q_ = vec2(dot(vW.xz, vec2(-s_.z, s_.x)) * 1.6, vW.y * 2.6); float r_ = 1. - abs(vnoise(q_ + vec2(uTime * .35, uTime * .5)) + vnoise(q_ * 1.7 - vec2(uTime * .45, uTime * .3)) - 1.); emi += diffuseColor.rgb * uSunCol * play_ * r_ * r_ * r_ * r_ * .16; } }` },
+});
+
 export class Fleet {
   constructor(scene, man) {
-    const b = this.b = man.boats || [], n = b.length / 6, count = BOATS.map(() => 0), mat = kitMaterial({ key: 'boat', slim: true }); this.loose = man.loose || new Uint8Array(n); this.z = man.seaLevel; this.at = [1e9, 0, 0]; this.reach = 1; this.t = 0; this.live = []; this.state = new Float32Array(n * 6);
+    const b = this.b = man.boats || [], n = b.length / 6, count = BOATS.map(() => 0), mat = boatMaterial(); this.loose = man.loose || new Uint8Array(n); this.z = man.seaLevel; this.at = [1e9, 0, 0]; this.reach = 1; this.t = 0; this.live = []; this.state = new Float32Array(n * 6);
     this.model = Uint8Array.from({ length: n }, (_, i) => { const m = modelOf(i, b[i * 6 + 3], b[i * 6 + 5]); count[m]++; return m; }); this.paint = HULLS.map((h) => { const c = new Color(h); return [c.r, c.g, c.b, 1]; });
     const pool = (geo, k, cast) => new Pool(scene, slim(geo), mat, Math.max(1, k), { cast, share: true }), low = BOATS.map(([make]) => make(true));
     this.near = BOATS.map(([make], k) => pool(make(false), count[k], true)); this.mid = low.map((g, k) => pool(g, count[k], false));
     this.far = [.7, 1.6].map((size) => PLAIN.map((k, group) => k < 0 ? null : pool(without(low[k], size), count.reduce((a, c, m) => a + (BOATS[m][3] === group ? c : 0), 0), false))); this.all = [...this.near, ...this.mid, ...this.far.flat()].filter(Boolean);
   }
+  // colour of the hull, and what vHome says
+  look(i) { const c = this.paint[Math.floor(share(i, 2) * this.paint.length)]; c[3] = share(i, 4); return c; }
   // sorts all boats by how far they are from the eye, nearest first, so that those that move are the first ones in every pool
   update(x, y, up = 0) {
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < 15) return; this.at = [x, y, up]; this.fresh = true; for (const p of this.all) p.begin(); this.live.length = 0; const r = this.reach, b = this.b, near = [], rest = [];
     for (let i = 0; i < b.length; i += 6) { const d = Math.hypot(b[i] - x, b[i + 1] - y, up - this.z); (d < ALIVE ? near : rest).push([d, i]); } near.sort((p, q) => p[0] - q[0]);
     for (const list of [near, rest]) for (const [d, i] of list) {
-      const e = d / r, g = b[i + 5], own = this.model[i / 6], m = e < PLAIN_FROM ? own : PLAIN[g], pool = e < SIMPLE ? this.near[m] : e < PLAIN_FROM ? this.mid[m] : this.far[e < FAR ? 0 : 1][g], [, L, B] = BOATS[m], sx = b[i + 3] / L, sz = Math.min(1.35 * sx, Math.max(.7 * sx, b[i + 4] / B)), sy = Math.min(1.35, Math.sqrt(sx * sz)), slot = pool.n;
-      if (pool.put(b[i], b[i + 1], this.z, b[i + 2], sx, sy, sz, this.paint[Math.floor(share(i, 2) * this.paint.length)], 0, d < SHADE * r) && list === near) this.live.push({ i, pool, o: slot * 16, sx, sy, sz, c: Math.cos(b[i + 2]), s: Math.sin(b[i + 2]), far: d > 110, seed: share(i, 3) });
+      const e = d / r, g = b[i + 5], own = this.model[i / 6], m = e < PLAIN_FROM ? own : PLAIN[g], pool = e < SIMPLE ? this.near[m] : e < PLAIN_FROM ? this.mid[m] : this.far[e < FAR ? 0 : 1][g], [sx, sy, sz] = stretch(m, b[i + 3], b[i + 4]), slot = pool.n;
+      if (pool.put(b[i], b[i + 1], this.z, b[i + 2], sx, sy, sz, this.look(i), 0, d < SHADE * r) && list === near) this.live.push({ i, pool, o: slot * 16, sx, sy, sz, c: Math.cos(b[i + 2]), s: Math.sin(b[i + 2]), far: d > 110, seed: share(i, 3) });
     }
     for (const p of this.all) { p.end(); p.moving = 0; } for (const l of this.live) l.pool.moving = Math.max(l.pool.moving, l.o + 16);
   }

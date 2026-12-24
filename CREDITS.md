@@ -50,7 +50,17 @@ These works stand visibly in public and are shown as part of the city. They belo
 ## Music
 
 - **While you fly:** Erik Satie, Gymnopédie no. 1 (1888), played by Robin Alciatore, about 2008. Piece and recording are in the public domain, the recording was given by [Musopen](https://musopen.org). Taken 2026-12-23 from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) (SHA-1 `96b2343c81047abd9723488d8540b5a2af688233`) and made smaller: `ffmpeg -i in.ogg -ac 1 -ar 24000 -map_metadata -1 -b:a 48k -f mp3 public/music/gymnopedie-1.bin`.
+- **The gulls' voices**, all in the public domain, taken 2026-12-24, single calls cut out, freed of low noise, brought to one loudness, `-ac 1 -ar 24000 -b:a 56k`:
+- `public/sounds/gull-call.bin`: herring gull, recorded by avphillips on Long Island, 1999, public domain, [Gull 1](https://commons.wikimedia.org/wiki/File:Gull_1.ogg) (SHA-1 `028e3f7d5efaf5e24dba4b52da0b406b5f40b755`).
+- `public/sounds/gull-laugh.bin`: herring gull, recorded by avphillips in Maine, 1998, public domain, [Gull 2](https://commons.wikimedia.org/wiki/File:Gull_2.ogg) (SHA-1 `2998f441314257207567acb7a505e31d27c80983`).
+- `public/sounds/gull-answer.bin`: Gull 1 again, and a western gull, U.S. National Park Service, 2008, public domain, [Western Gull, Golden Gate](https://commons.wikimedia.org/wiki/File:Western_Gull_Golden_Gate_National_Recreation_Area.ogg) (SHA-1 `5d07a420a0a4324b8813c966cc8f2414c0c70eb4`).
 - **Everything else** is made in code, in `src/sound/`: our own tunes and very old folk tunes.
+
+## Recorded sounds
+
+- **Wheels of the bike and scooter on asphalt and smooth paths,** recorded on board a bike by Joseph Sardin, [BigSoundBank](https://bigsoundbank.com/licenses.html), CC0 1.0. Taken 2026-12-24, cut, evened out and made smaller to 9.6 s:
+  - `public/sounds/bike-asphalt.bin`: [Bike on a road (MTB)](https://bigsoundbank.com/bike-on-a-road-mtb-s1282.html) by Joseph Sardin, CC0
+- **All other sounds** are made in code, in `src/sound/`.
 Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge, the Harding memorial, the Joe Fortes and the King Edward VII fountain and the bust of David Oppenheimer by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
 
 ## Code and fonts

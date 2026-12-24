@@ -21,6 +21,6 @@
     { "id": "cauldron", "name": "The Olympic Cauldron burns", "note": "It is on Jack Poole Plaza, as on February 6, 2026", "place": "Jack Poole Plaza", "month": 2, "date": 6, "hour": 16.9 },
     { "id": "orcas", "name": "Orcas swim by", "note": "A family swims by, about 120 metres out", "place": "Third Beach", "hour": 11, "start": "orcas" },
     { "id": "crows", "name": "The crows fly to their roost", "note": "Look up: every evening of fall and winter they fly east to Burnaby", "month": 11, "date": 15, "hour": 16.3, "start": "crows" },
-    { "id": "christmas", "name": "Christmas lights", "note": "The big tree stands in front of the Art Gallery on West Georgia Street. The lights are up from November 27 to January 1", "place": "West Georgia Street", "month": 12, "date": 24, "hour": 17.7 }
+    { "id": "christmas", "name": "Christmas lights", "note": "The big tree stands in front of the Art Gallery on West Georgia Street. The lights are up from November 15 to January 1, the tree from November 27", "place": "West Georgia Street", "month": 12, "date": 24, "hour": 17.7 }
   ]
 }

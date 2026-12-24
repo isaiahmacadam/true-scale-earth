@@ -81,19 +81,19 @@ function ship(s, stacks) {
 const g0 = (s, q) => ground(s, at_, q, 4);
 
 // A crane on rails. In the kit, x runs along the quay, z out over the water, and y up. Heights are above the quay.
-function crane(old, down) {
+export function crane(old, down) {
   const k = new Kit(), m = old ? rust : orange, w = old ? 9.5 : 10.6, land = -23.5, sea = 5.2, up = old ? 41 : 46, peak = old ? 72 : 77, back = old ? -53 : -46, beam = (a, b, t, q = m) => { const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d); k.box(t, l, t, q, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, Math.atan2(Math.hypot(d[0], d[2]), d[1]) * (Math.abs(d[2]) > Math.abs(d[0]) ? Math.sign(d[2]) : 0), 0, Math.abs(d[2]) > Math.abs(d[0]) ? 0 : -Math.atan2(d[0], d[1])); };
   for (const x of [-w, w]) {
-    for (const z of [land, sea]) { beam([x, 2.2, z], [x, up + 2, z], 1.5); k.box(5.6, 1.5, 1.5, m, x * .93, 1.65, z); for (const q of [-1.9, 0, 1.9]) k.box(1, .8, .5, black, x * .93 + q, .42, z); }
+    for (const z of [land, sea]) { beam([x, 2.2, z], [x, up + 2, z], 1.5); k.box(5.6, 1.5, 1.5, m, x * .93, 1.65, z); for (const q of [-1.9, 0, 1.9]) k.box(1, .92, .5, black, x * .93 + q, .47, z); }
     k.box(1.3, 1.9, sea - land, m, x, 14, (sea + land) / 2); k.box(1.2, 1.6, sea - land, m, x, up, (sea + land) / 2); beam([x, 15, land], [x, up - 1, sea], .75); beam([x, up + 2, sea], [x * .28, peak, sea - 1.5], 1.1); beam([x * .28, peak, sea - 1.5], [x * .8, up + 1, land], .6);
   }
   for (const z of [land, sea]) { k.box(2 * w, 1.6, 1.2, m, 0, 3.6, z); k.box(2 * w, 1.8, 1.3, m, 0, up, z); } k.box(2 * w * .28 + 1.4, 1, 1.4, m, 0, peak, sea - 1.5);
   // the fixed girder over the quay, the house with the winches, and the arm on its hinge
   const arm = old ? 56 : 68, g = up + 3.4, tilt = down ? 0 : 1.42, tip = [sea + 2 + Math.cos(tilt) * arm, g + Math.sin(tilt) * arm]; for (const x of [-2.7, 2.7]) { k.box(1.1, 2.1, sea + 2 - back, m, x, g, (sea + 2 + back) / 2); k.box(1.1, 2.1, arm, m, x, (g + tip[1]) / 2, (sea + 2 + tip[0]) / 2, -tilt); beam([x * .9, peak, sea - 1.5], [x, g + 1, back + 4], .3); const n = down ? [.45, .86] : [.7]; for (const q of n) beam([x * .9, peak, sea - 1.5], [x, mix(g, tip[1], q) + (down ? 1 : 0), mix(sea + 2, tip[0], q)], .3); }
   for (let q = back + 2; q < sea; q += 9.5) k.box(4.4, .8, .7, m, 0, g, q); for (let q = .08; q < 1.01; q += .153) k.box(4.4, .8, .7, m, 0, mix(g, tip[1], q), mix(sea + 2, tip[0], q)); k.box(old ? 10 : 15, 6, old ? 12 : 19, pale, 0, g + 4.2, old ? land + 6 : land - 7); k.box(old ? 10.4 : 15.4, .4, old ? 12.4 : 19.4, m, 0, g + 7.3, old ? land + 6 : land - 7); k.box(5.5, 2.6, 6, pale, 0, g + 2.4, back + 3.4);
-  const cab = down ? 20 : -6; k.box(2.4, 2.6, 2.8, pane, 3.6, g - 3, cab); k.box(6, 1, 5, black, 0, g - 1.6, cab - 3); for (const x of [-1.6, 1.6]) for (const q of [-4.6, -1.4]) k.box(.09, down ? 13 : 24, .09, black, x, g - 1.6 - (down ? 6.5 : 12), cab + q); k.box(2.4, .8, 12, m, 0, g - (down ? 15 : 26), cab - 3);
+  const cab = down ? 20 : -6; k.box(2.4, 2.6, 2.8, pane, 3.6, g - 3, cab); k.box(6, 1.3, 5, black, 0, g - 1.5, cab - 3); for (const x of [-1.1, 1.1]) for (const q of [-4.6, -1.4]) k.box(.09, down ? 13 : 24, .09, black, x, g - 1.6 - (down ? 6.5 : 12), cab + q); k.box(2.4, .8, 12, m, 0, g - (down ? 15 : 26), cab - 3);
   // stairs up one leg, lamps under the girders, and the red lights at the top
-  for (let y = 3; y < up; y += 4.4) { k.box(.9, .12, 3.4, pale, w + 1.3, y, land + 2.2); beam([w + 1.3, y, land + .8], [w + 1.3, y + 4.4, land + 3.6], .22, pale); } for (const x of [-w, 0, w]) for (const z of [land, sea]) k.box(1.4, .3, .5, lamp, x, up - 1.25, z + (z < 0 ? 1 : -1)); k.box(.5, .5, .5, { c: '#ff3a2c', r: .3, glow: 1 }, 0, Math.max(tip[1], peak) + 1, down ? sea - 1.5 : tip[0]); return k.build();
+  for (let y = 3; y < up; y += 4.4) { k.box(1.15, .12, 3.4, pale, w + 1.2, y, land + 2.2); beam([w + 1.3, y, land + .8], [w + 1.3, y + 4.4, land + 3.6], .22, pale); } for (const x of [-w, 0, w]) for (const z of [land, sea]) k.box(1.4, .3, .5, lamp, x, up - 1, z + (z < 0 ? .8 : -.8)); k.box(.5, .5, .5, { c: '#ff3a2c', r: .3, glow: 1 }, 0, Math.max(tip[1], peak) + .5, down ? sea - 1.5 : tip[0]); return k.build();
 }
 function cranes(s, g) {
   for (const [old, down] of [[1, 0], [0, 0], [0, 1]]) (down ? stamp : (q, g_, l) => q.instances(g_, l))(s, crane(old, down), CRANES.filter((c) => c[1] === old && c[2] === down).map(([S]) => { const [x, y] = at_(S, 5.5, 0); return { x, y, z: g(S, 5.5), a: ANGLE + Math.PI }; }));

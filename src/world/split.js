@@ -26,6 +26,7 @@ export function split(g) {
     for (const t of list) for (let k = 0; k < 3; k++) { const c = index[t + k]; if (to[c] < 0) { from[n] = c; to[c] = n++; } idx[q++] = to[c]; }
     for (const [name, a] of Object.entries(g.attributes)) { const w = a.itemSize, A = new a.array.constructor(corners * w); for (let i = 0; i < corners; i++) for (let k = 0; k < w; k++) A[i * w + k] = a.array[from[i] * w + k]; out.setAttribute(name, new THREE.BufferAttribute(A, w, a.normalized)); }
     out.setIndex(new THREE.BufferAttribute(idx, 1)); out.computeBoundingSphere(); let i = 0; const mine = []; for (const [size, end] of steps) { const was = i; while (i < list.length && list[i] < end) i++; if (i > was) mine.push([size, i * 3]); }      // the triangles are still in the order of their size
-    const o = same ? middle : lo.map((v, a) => middle[a] + Math.round(((v + hi[a]) / 2 - middle[a]) / step) * step); out.userData = { ...g.userData, steps: mine, frame: { o, half } }; return out;
+    const rods = []; let r = 0; const old = g.userData.rods || []; list.forEach((t, i) => { while (r < old.length && old[r][1] <= t) r++; if (r < old.length && old[r][0] <= t) if (rods.at(-1)?.[1] === i * 3) rods.at(-1)[1] += 3; else rods.push([i * 3, i * 3 + 3]); });
+    const o = same ? middle : lo.map((v, a) => middle[a] + Math.round(((v + hi[a]) / 2 - middle[a]) / step) * step); out.userData = { ...g.userData, steps: mine, rods, frame: { o, half } }; return out;
   });
 }

@@ -9,6 +9,8 @@
 // flat bike ferry (8.3 m), both from photos with people beside them, how long a boat waits, and which boat runs on which line.
 // 3D made with: Claude Opus 5.6
 import { Ferries } from '../../../src/life/ferries.js';
+import { hitch } from '../../../src/world/hitch.js';
+import { KINDS } from '../../../src/world/little-ferries.js';
 import { trail } from '../../../src/world/wakes.js';
 
 const stops = {                                            // a place on the edge of the dock, east and north, and the heading with the dock on the left
@@ -36,4 +38,4 @@ export const plan = {
     rainbow: { squares: 'notabus', roof: '', names: [['BIKEABUS I  VANCOUVER', 'plate'], ['BIKEABUS II  VANCOUVER', 'plate']] },
   },
 };
-export function build(s) { const f = new Ferries(plan, .35); trail(f.boats, 3.1, 2.9); s.extra.push(f.group); s.moving.push((dt, w) => f.update(dt, w)); }
+export function build(s) { const f = new Ferries(plan, .35); trail(f.boats, 3.1, 2.9); for (const b of f.boats) { const { wheel, top } = KINDS[b.kind]; if (top) hitch([b], [[wheel[0] * .7 + wheel[1] * .3, 0, top + .12]], 'little ferry'); } s.extra.push(f.group); s.moving.push((dt, w) => f.update(dt, w)); }

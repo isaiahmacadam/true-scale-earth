@@ -21,6 +21,7 @@ function orient(p, idx) {
 // notes how thick a rod, tube or beam is: long thin things disappear from afar before others of the same surface
 const thin = (g, thick) => { g.userData.thick = thick; return g; };
 
+const ROD = 1.6;      // m: a shape for afar (see afar.js) leaves everything thinner than this as it is, or a truss would lose its bars
 export class Kit {
   constructor() { this.parts = []; }
 
@@ -61,7 +62,7 @@ export class Kit {
   // one geometry with the largest parts first, so that a distant model can leave out the small ones (see small.js)
   build() {
     rank(this.parts); const list = this.parts.map((p) => [sizeOf(p), p]).sort((a, b) => b[0] - a[0]), g = mergeGeometries(list.map(([, p]) => p), false); this.parts = []; g.computeBoundingSphere();
-    let n = 0; const steps = g.userData.steps = []; for (const [size, p] of list) { n += p.index.count; if (steps.length && steps.at(-1)[0] <= size * 1.02) steps.at(-1)[1] = n; else steps.push([size, n]); } return g;
+    let n = 0; const steps = g.userData.steps = [], rods = g.userData.rods = []; for (const [size, p] of list) { if (p.userData.thick < ROD) if (rods.at(-1)?.[1] === n) rods.at(-1)[1] += p.index.count; else rods.push([n, n + p.index.count]); n += p.index.count; if (steps.length && steps.at(-1)[0] <= size * 1.02) steps.at(-1)[1] = n; else steps.push([size, n]); } return g;
   }
 }
 
@@ -86,7 +87,7 @@ export function kitMaterial(opts = {}) {
     key: 'kit' + (opts.key || ''), shadowAt: 'vW + vec3(0., 1.2, 0.)',
     vPars: `${opts.slim ? '' : 'attribute vec4 kit;'}\nvarying vec4 vKit; varying vec3 vTone;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${opts.vPars || ''}`,
     vMain: `vKit = vec4(mod(kit.x, 2.), kit.yzw); vTone = vec3(1.);\n#ifdef USE_INSTANCING\nvTone = mix(vec3(1.), tone.rgb, kit.w);\n#endif\n${opts.vMain || ''}`,
-    fColor: `diffuseColor.rgb *= vTone; rough_ = mix(vKit.x, min(vKit.x, .28), uWet * step(.5, N.y + .6)); metal_ = vKit.y; float ao = skyOpen(vW); occ = ambient(ao); occS = mix(.35, 1., ao); float lit_ = 1., pane_ = 0.; ${opts.finish || ''} emi = diffuseColor.rgb * vKit.z * lit_ * ${opts.always ? '1.2' : 'smoothstep(.15, .6, uNight + uCover * .0) * 5.'};${POLISH}`,
+    fColor: `diffuseColor.rgb *= vTone; rough_ = mix(vKit.x, min(vKit.x, .28), uWet * step(.5, N.y + .6)); metal_ = vKit.y; float ao = wallOpen(vW + N * 2.5); occ = ambient(ao); occS = mix(.35, 1., ao); float lit_ = 1., pane_ = 0.; ${opts.finish || ''} emi = diffuseColor.rgb * vKit.z * lit_ * ${opts.always ? '1.2' : 'smoothstep(.15, .6, uNight + uCover * .0) * 5.'};${POLISH}`,
     vEnd: closer('floor(kit.x * .5)'), ...opts.patch, fPars: GLASS + (opts.patch?.fPars || 'varying vec4 vKit; varying vec3 vTone;'),
   };
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0, ...opts.std }), opts.slim ? compact(h) : h);

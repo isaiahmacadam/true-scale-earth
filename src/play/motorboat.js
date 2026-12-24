@@ -18,7 +18,7 @@ const LAMPS = [[2.55, .955, .05, '#20ff80', .55], [2.55, .955, -.05, '#ff2a20', 
 // Everything that is the same on every boat of this kind is made once
 let made = null; const parts = () => made ||= {};
 const once = (k, f) => parts()[k] ||= f();
-let mat = null; const paint = () => mat ||= kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } });
+let mat = null; const paint = () => mat ||= kitMaterial({ key: 'boat', slim: true, std: { side: THREE.DoubleSide } });
 
 // The name on both sides at the back, and across the stern with the home port: strips that follow the hull
 function names() {
@@ -48,7 +48,7 @@ class Foam extends Wake {
     this.mesh.frustumCulled = false; this.mesh.renderOrder = 6; this.mesh.visible = false; scene.add(this.mesh);
   }
   update(p, dt) {
-    const f = p.fl, v = f ? p.v : 0, fast = abs(v), wet = f && !f.free, w = this.ripples, c = cos(p.a), s = sin(p.a), place = (u, o) => [p.x + c * u + s * o, p.y + s * u - c * o]; if (f) this.low = f.wet - .25; this.clock += dt;
+    const f = p.fl, v = f ? p.v : 0, fast = abs(v), wet = f && !f.free && !(f.load > .5), w = this.ripples, c = cos(p.a), s = sin(p.a), place = (u, o) => [p.x + c * u + s * o, p.y + s * u - c * o]; if (f) this.low = f.wet - .25; this.clock += dt;
     if (wet && w && dt > 0) {
       const gone = v * dt, n = clamp(Math.ceil(abs(gone) / .6), 1, 5), deep = .05 + .13 * smooth(.5, 5, fast) - .11 * f.rise; for (let i = 0; i < n; i++) for (const [u, r, k] of fast < 1 ? [[.9, .7, .8], [-.4, .85, 1], [-1.7, .8, 1]] : [[1.3 - .9 * f.rise, .6, .7], [0, .8, 1], [-1.5, .85, 1.1]]) { const [x, y] = place(u - gone * i / n, 0); w.press(x, y, r, deep * k, dt / n); }
       // the arms of the bow wave, and the water behind the propeller
@@ -72,8 +72,8 @@ export class Motorboat extends Craft {
   constructor(scene) {
     super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.t = 0; this.first = false; this.bob = new Float32Array(6); this.sky = null; this.kmh = 0;
     // It is drawn before the sea, and the sheet over its opening right after it: where that lies, no water can be drawn into the boat
-    const mesh = (geo, p = this.near) => { const m = new THREE.Mesh(geo, paint()); m.castShadow = m.receiveShadow = true; m.renderOrder = -2; p.add(m); return m; }; this.mesh = mesh;
-    this.steps = [() => { const [all, glass] = once('body', () => { const k = new Kit(), g = new Kit(); hull(k); deck(k); helm(k, g); return [k.build(), slim(g.build())]; }); mesh(all); const m = new THREE.Mesh(glass, clearGlass()); m.renderOrder = 3; this.near.add(m); }, () => {
+    const mesh = (geo, p = this.near) => { const m = new THREE.Mesh(slim(geo), paint()); m.castShadow = m.receiveShadow = true; m.renderOrder = -2; p.add(m); return m; }; this.mesh = mesh;
+    this.steps = [() => { const [all, glass] = once('body', () => { const k = new Kit(), g = new Kit(); hull(k); deck(k); helm(k, g); return [k.build(), g.build()]; }); mesh(all); const m = new THREE.Mesh(slim(glass), clearGlass()); m.renderOrder = 3; this.near.add(m); }, () => {
       this.motor = mesh(once('engine', () => engine().build())); this.motor.position.set(...ENGINE); const at = (o, p, tilt) => { const h = new THREE.Group(); h.position.set(...p); h.rotation.z = PI / 2 - tilt; h.add(o); this.near.add(h); return o; };
       this.wheel = at(mesh(once('wheel', () => wheel().build())), WHEEL.at, WHEEL.tilt); this.hand = at(mesh(once('needle', () => needle().build())), GAUGE.at, GAUGE.tilt); this.lever = mesh(once('lever', () => throttle().build())); this.lever.position.set(...THROTTLE.at); this.card = mesh(once('card', () => card().build())); this.card.position.set(...COMPASS); for (const o of [this.hand, this.card]) o.castShadow = false; this.near.add(this.sign = once('names', names).clone());
       const m = new THREE.Mesh(once('lid', lid), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })); m.renderOrder = -1; this.near.add(m); }];
@@ -84,11 +84,11 @@ export class Motorboat extends Craft {
     if (this.manned) return; this.manned = true; const [{ body, unpack }, m] = await Promise.all([import('../world/bodies.js'), import('../world/skipper.js')]); if (!made.sitter) { await unpack(); made.sitter = m.sitter(body); }
     this.arms = m; const b = this.mesh(made.sitter, this.outside); this.hip = [SEAT[0] + .012, .755, SEAT[1]]; b.position.set(...this.hip); this.limbs = [1, -1].map((side) => ({ side, top: this.mesh(once('upper', () => m.upper().build()), this.outside), low: this.mesh(once('forearm', () => m.forearm().build()), this.crew), hand: this.mesh(once('hand' + side, () => m.hand(side, side > 0 ? .0148 : .0158).build()), this.crew) }));
   }
-  moor({ x, y, a }, z) { this.at = { x, y, a, z }; this.g.visible = true; this.g.position.set(x, z, -y); this.g.rotation.set(0, a, 0, 'YZX'); }
+  moor({ x, y, a, dry, pitch = 0, lean = 0 }, z) { this.at = { x, y, a, z, dry }; this.g.visible = true; this.g.position.set(x, z, -y); this.g.rotation.set(dry ? lean : 0, a, dry ? pitch : 0, 'YZX'); }
 
   // nobody on board: it lies on its lines and goes with the waves
   rest(dt) {
-    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); this.detail(near < FAR * .6); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
+    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); this.detail(near < FAR * .6); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || q.dry || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
     ride(this.bob, 0, dt, wave(1.9, 0), wave(-2, 0), wave(0, -.9), wave(0, .9), 5.5, 2.1, this.t, .37); this.g.position.y = q.z + this.bob[0]; this.g.rotation.set(this.bob[4], q.a, this.bob[2], 'YZX');
   }
 

@@ -3,7 +3,7 @@
 // oldfront.js; docs/OLD-STREETS.md lists them. It shows a place as it is, with the belongings of people who live there. No person,
 // no drug use and no crime is part of it, and nothing here can be broken, taken or kicked over.
 // 3D made with: Claude Opus 5.6
-import { EXTRA, shopBays, doorAt, st } from './oldfront.js';
+import { EXTRA, shopBays, shopOf, doorAt, st } from './oldfront.js';
 import { rnd } from './front.js';
 
 const one = (list, ...id) => list[Math.floor(rnd(...id) * list.length)], all = (o, ...c) => c.map((q) => st(q, o));
@@ -21,7 +21,7 @@ function tag(D, f, u, z, w, h, d, style, id) {
 EXTRA.shut = (F, D, s, f, u0, u1, lo, z, top, L, id) => {
   const { n, pw, b, sign } = shopBays(L, u0, u1, top), hi = sign - .06, d = .1;
   for (let i = 0; i < n; i++) {
-    const how = L.shut[i % L.shut.length], a = u0 + i * b + pw, c = a + b - pw, q = Math.abs(id) * 16 + i; if (how === 'o') continue;
+    const how = L.shut[i % L.shut.length], a = u0 + i * b + pw, c = a + b - pw, q = Math.abs(id) * 16 + i; if (how === 'o' || L.shops && shopOf(L, i, n, id).is !== 'vacant') continue;
     if (how === 'g') { if (D) { const h = hi - z, w = c - a, m = Math.max(4, Math.round(w / .27)), g = w / m, r = Math.max(3, Math.round(h / .46)), v = h / r; for (let x = 0; x < m; x++) for (let y = 0; y < r; y++) { const t = .012, p = a + x * g, e = z + y * v, up = (x + y) % 2; D.quad(f(p, e + (up ? v : 0) - t * 1.6, d - .02), f(p + g, e + (up ? 0 : v) - t * 1.6, d - .02), f(p + g, e + (up ? 0 : v) + t * 1.6, d - .02), f(p, e + (up ? v : 0) + t * 1.6, d - .02), GRILLE); } for (let x = 0; x <= m; x += 2) D.rect(f, Math.max(a, a + x * g - .015), z + .03, Math.min(c, a + x * g + .015), hi, d, GRILLE); D.block(f, a, hi - .1, c, hi, 0, d + .02, GRILLE); } continue; }
     if (how === 'p') { F.rect(f, a, z + .5, c, sign - .8, D ? -.02 : d, WASH); continue; }
     if (how === 'w') {

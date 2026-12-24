@@ -40,14 +40,15 @@ export function groundMaterial() {
       // break up repetition with a second, larger, rotated copy
       vec2 uv2 = mat2(.8, -.6, .6, .8) * q / (sf.y * (m == 2 || m == 10 || m == 4 ? 1.43 : 3.7));      // blades of grass stay as small as they are
       bool laid = m == 1 || m == 11 || m == 7 || m == 13 || m == 15 || (m >= 18 && m < 31);    // stones in rows must not be blended
-      if (!laid) col = mix(col, texture(uSurf, vec3(uv2, sf.x)).rgb, .45);
-      if (m == 0 || m == 17) { vec3 even = texture(uSurf, vec3(p / 6.3, ${L('path')})).rgb * vec3(.80, .83, .88); col = mix(even, col, .05 + .55 * smoothstep(.68, .86, vnoise(p * .05 + 11.))); }   // mostly sound asphalt, cracked in places
+      bool tar_ = m == 0 || m == 5 || m == 17;      // asphalt: the larger copy comes without cracks, they would be as wide as a foot
+      if (!laid) col = mix(col, tar_ ? texture(uSurf, vec3(uv2, ${L('path')})).rgb * vec3(.80, .83, .88) : texture(uSurf, vec3(uv2, sf.x)).rgb, .45);
+      if (tar_) { vec3 even = texture(uSurf, vec3(p / 6.3, ${L('path')})).rgb * vec3(.80, .83, .88); col = mix(even, col, m == 17 ? 0. : (m == 5 ? .12 : .05) + .55 * smoothstep(.68, .86, vnoise(p * .05 + 11.))); }   // mostly sound asphalt, cracked in places
       bool stones_ = m == 18 || m == 20 || m == 22 || m == 23 || (m >= 26 && m < 31), tar = false; float dip = 0.; vec2 lean = vec2(0.); vec3 hue = HUE[m];
       if (stones_ && vert < .5 && (dist < 40. || m == 27 || m == 28)) lay(m, p, q, vHub * .1, vAng, dist, col, hue, det.b, lean, dip, tar);
       col *= hue * sf.z * mix(.86, 1.12, macro * 1.05) * mix(.96, 1.04, mid);
       float r = det.b;
       vec2 wear_ = vec2(0.);
-      if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
+      if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, m == 17, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
       if (m == 0 || m == 17 || m == 5) {
         float oil = smoothstep(.62, .85, vnoise(p * .9 + 40.)) * smoothstep(.45, .7, vnoise(p * .13));
         col *= 1. - oil * .28; r -= oil * .12;
@@ -263,7 +264,7 @@ const FACADE = /* glsl */`
 int st = int(vS.x + .5); float seed = vS.z, fh = vS.w / 25.; float flags = vS.y; bool shop = mod(flags, 2.) > .5, busy = mod(floor(flags / 2.), 2.) > .5, plain = shop && mod(floor(flags / 32.), 2.) < .5, lane_ = st != 5 && mod(floor(flags / 16.), 2.) > .5;       // plain: made-up shop windows, not beside real fronts
 float dist = length(vW - cameraPosition), rough = .85, metal = 0., nk = exp(-dist * .03); vec3 col = vC.rgb; vec2 nx = vec2(0.); gN = N;
 vec3 T = vec3(N.z, 0., -N.x); if (abs(N.y) > .5) T = vec3(1., 0., 0.); T = normalize(T + 1e-6);
-float open_ = skyOpen(vW + N * 4.); float up = clamp((vF.y) / 60., 0., 1.); occ = mix(ambient(open_), 1., up); occS = mix(open_, 1., up);
+float open_ = wallOpen(vW + N * 3.); float up = clamp((vF.y) / 60., 0., 1.); occ = ambient(open_) * mix(.5, 1., smoothstep(-.2, 1.8, vF.y)); occS = open_;
 if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a house, or a pane or lamp on it, see world/porches.js
   bool pane = mod(floor(flags / 16.), 2.) > .5; col = vC.rgb * (pane ? .3 : mix(.88, 1.04, fbm(vW.xz * 1.7 + vW.y))); rough = pane ? .12 : .62; if (pane) emi = vec3(1., .62, .32) * uNight * mix(.1, 1., step(.4, h11(seed * 3.7))) * .8;
 } else if (vC.a > .5) {                                // roofs
@@ -410,14 +411,14 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   // After dark most floors of an office are empty, some have a few people left, a few are bright from end to end. In a home nobody is in, or some of its rooms are lit.
   float floor_ = h21(vec2(fl * 1.7 + seed, seed + 3.)), home = h21(vec2(floor((ci + fl) * .5) + face * 53., fl * 1.3 + seed)); bool lobby = gf && !front_ && top > 18. && st != 5;
   float share = front_ ? .88 : lobby ? .95 : office ? (floor_ < .66 ? .04 : floor_ < .89 ? .36 : .88) : home > .42 ? .56 : .05, on = step(1. - share, front_ ? id : office ? rs : wid), many = front_ || lobby ? share : mix(share, office ? .21 : .35, office ? smoothstep(.35, .9, fw.y / flh) : 1.);
-  float dim = h11((office ? floor_ + rs * .2 : wid) * 41.); dim = front_ ? mix(.45, 1.1, dim) : lobby ? .62 : office ? mix(.46, 1.1, dim) : mix(.06, 2.7, dim * dim * dim);
-  dim = mix(mix(.012, .055, h11(wid * 13.)) * (office ? .6 : 1.), dim, on);       // light from the corridor and the street reaches the dark rooms too
+  float dim = h11((office ? floor_ + rs * .2 : wid) * 41.); dim = front_ ? mix(.35, 1.9, dim * dim) : lobby ? .62 : office ? mix(.22, 1.15, dim * dim) : mix(.06, 2.7, dim * dim * dim);
+  dim = mix(mix(.002, .034, pow(h11(wid * 13.), 3.)) * (office ? .6 : 1.), dim, on);       // light from the corridor and the street reaches the dark rooms too
   float lit = night * mix(dim, .008 + many * (front_ ? 1.2 : office ? .78 : .70) * (tiny > 0. ? crowd(vec2((ci + face * 64.) * (office ? .3 : 1.), fl), fw / vec2(sz.x * (office ? 3.3 : 1.), flh), seed) : 1.), tiny);
   if (office && !front_) lit = max(lit, (1. - night) * .11 * mix(step(.25, rs), .72, tiny));       // lamps are on by day too, faint behind the mirrored sky
-  float hue = h11((office ? floor_ : wid) * 53.); vec3 bulb = office ? mix(vec3(1., .87, .68), vec3(.93, 1., .94), hue) : hue < .60 ? mix(vec3(1., .49, .17), vec3(1., .62, .29), hue * 1.6) : hue < .92 ? vec3(1., .70, .40) : vec3(1., .84, .66);
-  if (!office && !front_ && h11(wid * 67.) > .95) { bulb = vec3(.66, .80, 1.); lit *= .3 * (1. - tiny); } if (lobby) bulb = vec3(1., .82, .60); if (front_) bulb = mix(vec3(1., .62, .33), vec3(1., .86, .66), h11(id * 19.));       // a television, the way in, a shop
+  float hue = h11((office ? floor_ : wid) * 53.); vec3 bulb = office ? mix(vec3(1., .74, .46), vec3(.90, 1., .97), hue) : hue < .60 ? mix(vec3(1., .49, .17), vec3(1., .62, .29), hue * 1.6) : hue < .92 ? vec3(1., .70, .40) : vec3(1., .84, .66);
+  if (!office && !front_ && h11(wid * 67.) > .95) { bulb = vec3(.66, .80, 1.); lit *= .3 * (1. - tiny); } if (lobby) bulb = vec3(1., .82, .60); if (front_) bulb = mix(vec3(1., .50, .20), h11(id * 19.) > .8 ? vec3(.86, .97, 1.) : vec3(1., .80, .54), h11(id * 19.));       // a television, the way in, a shop
   bulb = mix(bulb, office ? vec3(1., .90, .73) : vec3(1., .62, .32), tiny); bulb = mix(vec3(1., .95, .88), bulb, night);
-  vec3 skyL = mix(uHorizon, uZenith, .4), avg = skyL * .085 * (1. - night) + bulb * lit * mix(.42, .95, smoothstep(250., 900., dist)), inside; if (!office && !front_) { vec2 q = vec2(x - bw * (.25 + .5 * wid), (y - 1.6) * .8); avg = mix(avg, avg * 2. * exp(-dot(q, q) * .55), night * (1. - tiny)); } inside = avg;      // from afar the eye sees the lamps, not the dim walls of the room
+  vec3 skyL = mix(uHorizon, uZenith, .4), avg = skyL * .085 * (1. - night) + bulb * lit * mix(.42, .95, smoothstep(250., 900., dist)), inside; if (!office && !front_) { vec2 q = vec2(x - bw * (.25 + .5 * wid), (y - 1.6) * .8); avg = mix(avg, avg * 2. * exp(-dot(q, q) * .55), night * (1. - tiny)); } if (office && !front_) avg *= mix(1., (mix(.35, .9, smoothstep(.1, .7, y / flh)) + 1.5 * band(y, flh * .72, flh * .80, aa.y)) * mix(.35, 1.15, h21(vec2(ci, fl + seed))), 1. - tiny); inside = avg;      // from afar the eye sees the lamps, not the dim walls of the room
   if (gl > 0. && far_ < 1.) {
   inside = room(normalize(rd), vec2(x + (ci - rb * bays) * bw, y), vec2(sz.x * bays, sz.y), front_ ? 6. : office ? 8.5 : 4.5, (office && !front_ ? rs : wid) * 97. + rb * 3. + fl, lit, front_ ? 1 : office ? 2 : 0, bulb, cur);
   if (!front_) { float bl = h11(wid * 23.); float cover = bl < (office ? .55 : .35) ? 0. : bl < .75 ? smoothstep(-aa.y, aa.y, y - mix(w.w, w.y, h11(wid * 29.) * .75)) : cur * (1. - band(x, w.x + (w.z - w.x) * .28, w.z - (w.z - w.x) * .28, aa.x)); vec3 bc = mix(vec3(.62, .6, .56), vec3(.75), h11(wid * 31.)); inside = mix(inside, bc * (skyL * .34 * (1. - night * .95) + lit * bulb * vec3(.75, .70, .66) * (.35 + .95 * exp(-dot(vec2(x - bw * (.25 + .5 * wid), y - 1.7), vec2(x - bw * (.25 + .5 * wid), y - 1.7)) * .55))), cover * .85 * (st == 1 ? .5 : 1.)); }
@@ -427,7 +428,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   col = mix(wc, fcol, max(fr, win * jamb)); gl *= 1. - jamb; col = mix(col, vec3(.012), gl); emi = inside * mix(gt, vec3(max(dot(gt, vec3(.3, .5, .2)), .45)), night * .6) * gl;
   float back = gl * band(y, -1., pane, aa.y) * step(.01, pane); emi *= 1. - back; col = mix(col, gt * .22 + .02, back);       // coloured glass in front of the floor's edge
   float under = 0.; if (terrace) { under = (1. - clamp(slab, 0., 1.)) * mix(.62, .30, clamp(y / fh, 0., 1.)); float rail = band(y, e_(st), 1.12, aa.y) * smoothstep(150., 270., dist); vec3 rc = st == 2 ? wallc * .85 : gt * .42 + .10; col = mix(col, rc, rail); emi *= 1. - rail; gl *= 1. - rail; under *= 1. - rail; }
-  if (front_) emi = emi * mix(vec3(.72), vec3(.34, .313, .272), night) + gl * night * vec3(.034, .022, .011) * mix(on, share, tiny);      // a shop is bright beside a dark street, but no lamp: more than this turns white
+  if (front_) emi = emi * mix(vec3(.72), vec3(1., .86, .68), night) + gl * night * vec3(.034, .022, .011) * mix(on, share, tiny);      // a shop is bright beside a dark street, but no lamp: more than this turns white
   rough = mix(rough, .45, max(fr, win * jamb)); nx *= 1. - win; if (jamb > .5) gN = jn; occ *= 1. - .35 * jamb * win - .25 * fr * step(.004, D);
   if (bar > 0.) { col = mix(col, barc, bar); emi *= 1. - bar; gl *= 1. - bar; back_ *= 1. - bar; rough = mix(rough, .38, bar); nx *= 1. - bar; gN = normalize(mix(gN, barn, bar) + N * .02); sunny = mix(sunny, smoothstep(0., .15, dot(barn, uSun)), bar); }
   col *= 1. - under; occ *= 1. - under * .5;
@@ -437,7 +438,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
     float whole = 1. - smoothstep(.18, .60, max(fw.x / pw, fw.y / flh)), key = h21(vec2(ci * 5. + px + seed * 1.7, fl * 3. + (back_ > gl ? 1. : 0.) + seed)); vec2 ask = (vec2(h11(key * 57.), h11(key * 91.)) - .5) * 2. * wavy + c_ * bulge * (h11(key * 23.) < .8 ? 1. : -.7) + (vnoise(vec2(u, v) * .11 + seed) - .5) * .008;
     vec3 M = normalize(N + (T * ask.x + vec3(0., ask.y, 0.)) * whole), R = reflect(vd, M); R -= N * min(dot(R, N) - .01, 0.); float face_ = clamp(-dot(vd, M), 0., 1.), F = f0 + (1. - f0) * pow(1. - face_, 5.); F *= (1. - .6 * under) * mix(.76, mix(.56, 1.06, h11(key * 37.)), whole);
     vec3 seen; if (uLevel < .5) seen = roughMirror(vW, R, open_, up); else seen = cityMirror(vW + N * 5., R, mix(.016, .004, whole) + .0008, uLevel > 1.5 ? 32 : dist > 400. ? 10 : 16, uLevel > 1.5 || dist < 25. ? 0 : dist < 160. ? 1 : 2);
-    seen = mix(seen, uHorizon * .5 + vec3(.020, .017, .015), .4 * night);       // at night the haze on the panes veils what they mirror
+    seen = mix(seen, uHorizon * .5 + vec3(.004, .004, .005), .3 * night);       // at night the haze on the panes veils what they mirror
     vec3 tone = mix(vec3(1.), gt * mix(vec3(1.), mix(vec3(.88, .97, 1.), vec3(1.05, 1., .90), h11(key * 71.)), whole) / max(max(gt.r, gt.g), max(gt.b, .05)), .45); emi = emi * (1. - F * .85) + seen * F * tone * mir; col *= 1. - F * mir;
     rough = mix(rough, mix(.16, .07, whole), min(mir, 1.)); occS *= 1. - min(mir, 1.); gloss = mix(1., min(f0 / .04, 5.), min(mir, 1.)); if (gl + back_ > .5) gN = M;
   }

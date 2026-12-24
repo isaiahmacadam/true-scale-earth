@@ -19,8 +19,9 @@ export class Lamps {
     this.pool = new THREE.ShaderMaterial({ blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, transparent: true,
       vertexShader: 'attribute vec4 lamp; varying vec4 vL; void main(){ vL = lamp; gl_Position = projectionMatrix * viewMatrix * vec4(position.xy, 0., 1.); gl_PointSize = lamp.x * 2. / ' + CELL.toFixed(1) + '; }',
       fragmentShader: `varying vec4 vL;      // reach, height above its ground, height above the sea, strength
-        void main(){ vec2 to = vec2(.5 - gl_PointCoord.x, gl_PointCoord.y - .5) * 2. * vL.x; float d = length(to), h = max(vL.y, 4.5), w = max(1. - pow(d / vL.x, 4.), 0.);
-          float e = vL.w * w * w * pow(1. + d * d / (h * h * 1.15), -1.5); gl_FragColor = e * vec4(1., vL.z, to); }` });
+        void main(){ vec2 to = vec2(.5 - gl_PointCoord.x, gl_PointCoord.y - .5) * 2. * vL.x; float d = length(to), h = max(vL.y, 2.8), w = max(1. - pow(d / vL.x, 4.), 0.);
+          float e = vL.w * 1.35 * w * w * pow(1. + d * d / (h * h * .62), -1.5);      // bright below the lamp and dark between two of them
+          gl_FragColor = e * vec4(1., vL.z, to); }` });
     this.glow = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { ...U, uPx: { value: 1 } },
       vertexShader: 'uniform float uPx, uRain; attribute float red; varying float vF, vR; void main(){ vR = red; vec4 p = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, s = uPx * (1.5 + uRain * 1.3) / d; gl_PointSize = clamp(s, 1.6, 120.); vF = smoothstep(3., 14., d) * clamp(s / 1.6, red > .5 ? .75 : .12, 1.); if (red > .5) gl_PointSize = clamp(s * 1.4, 3.2, 22.); }',
       fragmentShader: 'uniform float uNight; varying float vF, vR; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.6); gl_FragColor = vec4(mix(vec3(1., .85, .64) * .75, vec3(1.6, .05, .03), vR) * k * vF * uNight, 1.); }' });

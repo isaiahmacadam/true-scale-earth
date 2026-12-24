@@ -102,11 +102,11 @@ vec3 inside_(vec3 rd, vec2 p, float W, float H, int g, float s, float light, vec
 }
 `;
 const COLOR = /* glsl */`
-int mt = int(vK.x + .5), ty = int(vK.z + .5), room_ = ROOM[ty % ${ALWAYS}]; float seed = vK.y, dist = length(vW - cameraPosition), open_ = isOpen(ty); vec3 col = pow(vC, vec3(2.2)), T = normalize(vec3(N.z, 0., -N.x) + 1e-6); gN = N; float ao = skyOpen(vW + N * 3.); vec2 q = vec2(dot(vW, T), vW.y), w = fwidth(q) + 1e-4;
+int mt = int(vK.x + .5), ty = int(vK.z + .5), room_ = ROOM[ty % ${ALWAYS}]; float seed = vK.y, dist = length(vW - cameraPosition), open_ = isOpen(ty); vec3 col = pow(vC, vec3(2.2)), T = normalize(vec3(N.z, 0., -N.x) + 1e-6); gN = N; float ao = wallOpen(vW + N * 3.); vec2 q = vec2(dot(vW, T), vW.y), w = fwidth(q) + 1e-4;
 occ = ambient(ao); occS = mix(.4, 1., ao); rough_ = .5; float bright = mix(1., .72, uWet * .6) * mix(1., .5, uNight);      // painted colours keep their strength right under a street lamp
 if (mt == 0) { col *= mix(.93, 1.05, vnoise(q * 3.)); rough_ = .42; }
 else if (mt == 1) {
-  vec3 vd = normalize(vW - cameraPosition), rd = vec3(dot(vd, T), vd.y, -dot(vd, N)); float night = uNight, light = open_ > .5 ? mix(.15, .95, night) : mix(.035, .07, night), h = h11(seed * 19.3); vec3 warm = room_ == 10 ? mix(vec3(1., .80, .58), vec3(1., .93, .82), h) * .8 : room_ == 3 || room_ == 6 || room_ == 7 || room_ == 9 ? mix(vec3(1., .74, .46), vec3(1., .90, .74), h) : room_ == 5 || room_ == 8 ? vec3(1., .46, .20) : mix(vec3(1., .62, .32), vec3(1., .74, .48), h); if (room_ == 5 || room_ == 8) light *= .7;
+  vec3 vd = normalize(vW - cameraPosition), rd = vec3(dot(vd, T), vd.y, -dot(vd, N)); float night = uNight, light = open_ > .5 ? mix(.15, mix(1., 2.6, h11(seed * 5.7)), night) : mix(.035, .07, night), h = h11(seed * 19.3); vec3 warm = room_ == 10 ? mix(vec3(1., .80, .58), vec3(1., .93, .82), h) * .8 : room_ == 3 || room_ == 6 || room_ == 7 || room_ == 9 ? mix(vec3(1., .74, .46), vec3(1., .90, .74), h) : room_ == 5 || room_ == 8 ? vec3(1., .46, .20) : mix(vec3(1., .62, .32), vec3(1., .74, .48), h); if (room_ == 5 || room_ == 8) light *= .7;
   ware_ = WARES[ty % ${ALWAYS}]; float far_ = smoothstep(60., 170., dist), W = vL.z, H = vL.w * .86; vec3 avg = warm * light * vec3(.30, .27, .24), in_ = avg; if (far_ < 1.) in_ = mix(inside_(normalize(vec3(rd.xy, max(rd.z, .03))), vL.xy, W, H, room_, seed, light, warm), avg, far_);
   float milk = vC.r < .6 ? 1. : 0.; in_ = mix(in_, avg * 1.3 + .02, milk * .88); emi = in_ * (milk > .5 ? 1. : .92); col = vec3(.12 * milk); rough_ = mix(.05, .35, milk); metal_ = .1 * (1. - milk); vec2 pane = (vec2(h11(seed * 31. + floor(vL.x / 1.6)), h11(seed * 47. + floor(vL.x / 1.6))) - .5) * .014; vec3 M = normalize(N + T * pane.x + vec3(0., pane.y, 0.)), R = reflect(vd, M);
   float F = (.055 + .945 * pow(1. - clamp(-dot(vd, M), 0., 1.), 5.)) * (1. - milk * .7); vec3 seen = uLevel < .5 || dist > 150. ? roughMirror(vW, R, ao, 0.) : cityMirror(vW + N * 5., R, .004 + milk * .05, 20, 0); emi = emi * (1. - F) + seen * F; occS = 0.; gloss = 1. + .6 * (1. - milk); occ = .5;
@@ -120,6 +120,14 @@ else if (mt == 7) { metal_ = .35; rough_ = .35; }
 else if (mt == 10) { vec2 s = q / vec2(1.05, .62), e = abs(fract(s) - .5) * 2.; float a = max(fwidth(s.x), fwidth(s.y)); col *= mix(.90, 1.06, h21(floor(s))) * mix(.86, 1.08, vnoise(q * vec2(2.3, 5.)) * .6 + vnoise(q * 23.) * .4) * (1. - .45 * smoothstep(.985 - a, .995, max(e.x, e.y)) * (1. - smoothstep(.1, .5, a))); rough_ = .38; }      // stone in slabs
 else if (mt == 8) { vec2 s = vL.xy / vec2(.11, .10), id = floor(s), e = fract(s) - .5; float k = h21(id + seed), bin = h21(vec2(floor(vL.x / .5), seed)); bool fl = vC.r > .5; vec3 c = fl ? mix(hue(.42 * bin - .2 + k * .1), vec3(.95, .9, .85), .3 * h11(k * 7.)) * .75 : mix(vec3(.45, .06, .03), mix(vec3(.62, .32, .03), vec3(.16, .32, .05), step(.5, bin)), step(.33, bin)) * mix(.8, 1.2, k); float r = length(e); col = mix(fl ? vec3(.05, .13, .03) : vec3(.05, .04, .03), c, smoothstep(.52, .40, r)); gN = normalize(N + T * e.x * .9 + vec3(0., e.y * .9, 0.)); rough_ = fl ? .8 : .45; }
 if (mt != 1) { col *= bright; rough_ = mix(rough_, .3, uWet * .5 * step(.5, N.y)); if (mt != 4 && mt != 2 && open_ > .5) emi += col * uNight * vec3(1., .78, .5) * .10; }
+// Black paint is not black at night: its smooth coat mirrors a little of the lit street, more of it seen from the side, and the shop's own
+// window lights the ledges, the undersides and, by way of the sidewalk, what stands low. The light of the sign lies on the board around it.
+if (uNight > .02 && mt != 1 && mt != 2 && mt != 4) {
+  vec3 vd = normalize(vW - cameraPosition), r = reflect(vd, N); float up = vL.y / max(vL.w, 1.), patch_ = .45 + .75 * vnoise(vec2(vL.x * .8 + seed * 9., vL.y * .5));
+  vec3 seen = lampHue(vW.xz) * lampSum(textureLod(uLamps, cityUV(vW + vec3(r.x, 0., r.z) * 6.), 2.).r) * mix(.7, .12, smoothstep(-.5, .4, r.y));
+  float own_ = exp(-max(vL.y, 0.) * 1.3) * .8 + .7 * max(-N.y, 0.) + .35 * max(N.y, 0.) * step(up, .7) + .45 * smoothstep(.70, .80, up) * exp(-pow((vL.x / max(vL.z, 1.) - .5) * 3.4, 2.));
+  emi += (col * .5 + .035 + .3 * pow(1. - clamp(-dot(vd, N), 0., 1.), 5.)) * (seen + vec3(1., .74, .47) * own_ * mix(.12, 1., open_)) * patch_ * uNight;
+}
 diffuseColor.rgb = col; rough_ = clamp(rough_, .04, 1.);
 `;
 

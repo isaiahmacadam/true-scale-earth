@@ -135,7 +135,7 @@ export function free(r) { if (!Number.isFinite(r.x + r.y)) { const h = r.stall('
 // After a reload: standing where it stood, or in the air at the same place and speed
 export function again(r, s) {
   if (!s.up) { settle(r, s.x, s.y, s.a, s.z); return r.fl.up || Math.abs(r.z - s.z) > 1.5 ? 'moved' : 'same'; }
-  const e = r.sky.e, far = r.spec.roam + 600; r.x = clamp(s.x, e[0] - far, e[2] + far); r.y = clamp(s.y, e[1] - far, e[3] + far); r.a = wrap(s.a); const f = lift(r); r.z = clamp(s.z, r.sky.sea + .3, r.spec.ceiling); Object.assign(f, { up: true, ground: false, gas: HOVER, power: 1 }); const v = clamp(s.v, -8, r.spec.boost); f.vx = Math.cos(r.a) * v; f.vy = Math.sin(r.a) * v; r.v = v;
+  const e = r.sky.e, far = r.spec.roam + 600; r.x = clamp(s.x, e[0] - far, e[2] + far); r.y = clamp(s.y, e[1] - far, e[3] + far); r.a = wrap(s.a); const f = lift(r); r.z = clamp(s.z, r.sky.sea + .3, r.spec.ceiling); Object.assign(f, { up: true, ground: false, gas: HOVER, power: 1 }); const v = clamp(s.v, -30, 200); f.vx = Math.cos(r.a) * v; f.vy = Math.sin(r.a) * v; r.v = v;
   if (room(r, r.x, r.y, r.z)) { f.hold = r.z; return 'same'; } f.vx = f.vy = r.v = 0; air(r, f, r.z); return 'moved';
 }
 

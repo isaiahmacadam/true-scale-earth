@@ -31,10 +31,10 @@ test('nobody starts across at a red light', () => {
   assert.ok(starts > 5, `only ${starts} crossings`); assert.equal(bad, 0);
 });
 
-test('people make room, on foot and at full speed', () => {
+test('people make room, on foot and at full speed, and children and elders always do', () => {
   for (const [kmh, walk, least] of [[6, true, .55], [40, true, .55], [60, false, .8]]) {
     const P = make(); let close = 9; const w = net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40); P.update(1 / 30, me(), now); const q = {};
-    for (const line of w.filter((v) => v.ok).slice(0, 5)) for (let s = 0; s < line.line.L; s += kmh / 3.6 / 30) { line.line.at(s, 0, q); P.update(1 / 30, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now); for (const p of P.list) { if (Math.abs(p.z - T.ground(q.x, q.y)) > 2) continue; const [x, y] = spot(p); close = Math.min(close, Math.hypot(x - q.x, y - q.y)); } }
+    for (const line of w.filter((v) => v.ok).slice(0, 5)) for (let s = 0; s < line.line.L; s += kmh / 3.6 / 30) { line.line.at(s, 0, q); P.update(1 / 30, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now); for (const p of P.list) { if (Math.abs(p.z - T.ground(q.x, q.y)) > 2 || !P.feet.manners.spared(p)) continue; const [x, y] = spot(p); close = Math.min(close, Math.hypot(x - q.x, y - q.y)); } }
     assert.ok(close >= least, `${close.toFixed(2)} m at ${kmh} km/h`);
   }
 });
@@ -47,4 +47,11 @@ test('people follow the setting, the hour and the rain', () => {
 
 test('every movement is whole', () => {
   const t = table(); assert.equal(t.d.length, t.w * t.h * 4); for (const [name, c] of Object.entries(CLIPS)) for (let i = 0; i < 8; i++) { const m = bones(c.pose(i / 8)); for (const b of m) for (const v of [b.r, b.p].flat(3)) assert.ok(Number.isFinite(v), name); }
+});
+
+test('nobody hangs in the air or sinks into the ground, on a slow device either', () => {
+  for (const fps of [10, 30]) {
+    const P = make(), dt = 1 / fps; let n = 0, off = 0, worst = 0; for (let i = 0; i < fps * 40; i++) { P.update(dt, me(), now); if (i > fps) for (const p of P.list) if (p.d < 45 && !p.moves) { const gap = Math.abs(p.z - T.surface(p.x + p.ox, p.y + p.oy, p.z + .7)); n++; worst = Math.max(worst, gap); if (gap > .05) off++; } }
+    assert.ok(n > 1000, `${n} looks`); assert.ok(off / n < .006, `${(off / n * 100).toFixed(1)}% of the time off the ground at ${fps} pictures a second`); assert.ok(worst < .2, `${worst.toFixed(2)} m off the ground at ${fps} pictures a second`);
+  }
 });

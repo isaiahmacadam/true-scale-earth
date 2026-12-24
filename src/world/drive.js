@@ -6,14 +6,14 @@ import { U, closer } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Contact, Pool } from './scatter.js';
 import { slim } from './slim.js';
-import { BUS, POLE, CAR_AXLES, CAR_SIZE, LAMP, TAXI, carShape, carTone, poles, PLACES, busSigns, taxiSign, turningWheel } from './cars.js';
+import { BUS, POLE, CAR_AXLES, CAR_SIZE, LAMP, TAXI, carShape, carTone, poles, PLACES, busSigns, taxiSign, turningWheel, allParts } from './cars.js';
 import { SIGNAL, BIKE_SIGNAL, KINDS } from './props.js';
 import { HIGH as WIRE, Wires, wire } from './wires.js';
 import { Network } from '../life/network.js';
 import { Traffic } from '../life/traffic.js';
 import { drivingShare } from '../life/day.js';
 
-const NEAR = 34, FULL = 90, FAR = 330, HIGH = 260;      // detailed cars within; cars on High on a full street; how far they are drawn; from this height nobody sees them
+const SIGNS = 90, FULL = 90, FAR = 330, HIGH = 260;      // m: where a bus is going, readable or not; cars on High on a full street; how far they are drawn; from this height nobody sees them
 const COLOUR = [[.05, 1, .42, 1], [1, .55, .04, 1], [1, .07, .04, 1]], WHITE = [1, 1, 1, 1], TONE = [1, 1, 1, 1], PLACE = [1, 1, 1, 0], SIGNALS = KINDS.findIndex(([n]) => n === 'signal'), BIKES = KINDS.findIndex(([n]) => n === 'bikeSignal'), SHELTER = KINDS.findIndex(([n]) => n === 'shelter'), P = {};
 
 // Lamps that work. A driving car has its front lamps on by day too, as in all of Canada; its fourth tone number says what else
@@ -64,14 +64,14 @@ export class Drive {
   }
 
   draw(me, high) {
-    const all = [...this.pools.flat(), this.wheels, this.taxis, this.poles, this.beams, this.places, this.contact], night = U.uNight.value > .05, at = this.dots.attributes.position, tint = this.dots.attributes.tint; let n = 0; for (const p of all) p.begin();
+    const all = [...this.pools.flat(), this.wheels, this.taxis, this.poles, this.beams, this.places, this.contact], night = U.uNight.value > .05, at = this.dots.attributes.position, tint = this.dots.attributes.tint, near = allParts(this.reach); let n = 0; for (const p of all) p.begin();
     const dot = (x, y, z, r, g, b) => { if (n >= 440) return; at.setXYZ(n, x, z, -y); tint.setXYZ(n++, r, g, b); };
     if (!high) for (const v of this.cars) {
-      const d = Math.hypot(v.x - me.x, v.y - me.y), c = Math.cos(v.a), s = Math.sin(v.a), shape = carShape(v.kind), [f, w, hf, r_, wr, hr] = this.lamps[shape], r = -r_, tl = Math.sin(v.tilt), z = v.z + .01; v.fine = d < (v.fine ? NEAR + 3 : NEAR) * this.reach;
+      const d = Math.hypot(v.x - me.x, v.y - me.y), c = Math.cos(v.a), s = Math.sin(v.a), shape = carShape(v.kind), [f, w, hf, r_, wr, hr] = this.lamps[shape], r = -r_, tl = Math.sin(v.tilt), z = v.z + .01; v.fine = d < near + (v.fine ? 3 : 0);
       const tone = carTone(v.kind, v.id * 7); TONE[0] = tone[0]; TONE[1] = tone[1]; TONE[2] = tone[2]; TONE[3] = (v.brake > .3 ? 1 : 0) + ((U.uTime.value + v.id * .37) % .74 < .42 ? v.signal * 2 : 0);
       this.pools[shape][v.fine ? 0 : 1].put(v.x, v.y, z, v.a, 1, 1, 1, TONE, v.tilt, d < 70); this.contact.under(v.x, v.y, z, v.a, v.tilt, CAR_SIZE[v.kind], d); if (v.kind === TAXI && d < 90) this.taxis.put(v.x, v.y, z, v.a, 1, 1, 1, WHITE, v.tilt, d < 40);
       if (v.fine) { const [front, rear, rad] = CAR_AXLES[v.kind], out = CAR_SIZE[v.kind][2] / 2 - .13, wide = v.kind === BUS ? 1.35 : 1; for (const x of [front, rear]) for (const k of [1, -1]) { const turn = x === front ? v.steer : 0; this.wheels.put(v.x + c * x + s * out * k, v.y + s * x - c * out * k, z + rad + x * tl, v.a + turn + (k < 0 ? Math.PI : 0), rad, rad, wide, WHITE, -k * (v.rolled || 0) / rad % (Math.PI * 2), true); } }
-      if (v.kind === BUS && v.fine) { PLACE[3] = v.id % PLACES.length * 8; this.places.put(v.x, v.y, z, v.a, 1, 1, 1, PLACE, v.tilt, false); }
+      if (v.kind === BUS && d < SIGNS) { PLACE[3] = v.id % PLACES.length * 8; this.places.put(v.x, v.y, z, v.a, 1, 1, 1, PLACE, v.tilt, false); }
       if (v.trolley && d < 160) this.pole(v, c, s, z, tl);
       const bx = v.x - c * r, by = v.y - s * r, bz = z + hr - r * tl;
       if (!night) continue; const fx = v.x + c * (f + .05), fy = v.y + s * (f + .05), fz = z + hf + f * tl, to = (me.x - v.x) * c + (me.y - v.y) * s, red = .5 + v.brake * .7;

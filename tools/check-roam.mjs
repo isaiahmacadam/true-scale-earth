@@ -24,7 +24,7 @@ class Robot extends Rider { gather() { if (this.boxes && Math.hypot(this.x - thi
 // The walls near a point, remembered by 4 m square and only the ones that reach within 2 m of it: the same answers, much faster.
 class Walls extends Solid {
   addWalls(a, id, kind) {
-    this.close = new Map(); for (let n = kind === 2 ? 6 : 5, i = 0; i < a.length; i += n) if (!(Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]) < 500)) throw new Error(`${id}: a wall of kind ${kind} runs from ${a[i]}, ${a[i + 1]} to ${a[i + 2]}, ${a[i + 3]}`);
+    this.close = new Map(); for (let n = kind === 2 || kind === 4 ? 6 : 5, i = 0; i < a.length; i += n) if (!(Math.hypot(a[i + 2] - a[i], a[i + 3] - a[i + 1]) < 500)) throw new Error(`${id}: a wall of kind ${kind} runs from ${a[i]}, ${a[i + 1]} to ${a[i + 2]}, ${a[i + 3]}`);
     return super.addWalls(a, id, kind);
   }
   wallsNear(x, y) {
@@ -56,7 +56,7 @@ export async function world(city, look = null) {
   const need = async (x0, y0, x1, y1) => {
     for (let j = Math.floor((y0 - Y0) / S); j <= (y1 - Y0) / S; j++) for (let i = Math.floor((x0 - X0) / S); i <= (x1 - X0) / S; i++) {
       const id = `${i}_${j}`; if (!have.has(id) || done.has(id)) continue; done.add(id); await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href } }); const d = got; if (d.error) throw new Error(d.error);
-      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars);
+      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars);
     }
   };
   const wet = (x, y) => { let c = false; for (const p of [...man.water, ...(man.lakes || []).map((l) => l.p)]) { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; } return c; };

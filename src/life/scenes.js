@@ -16,8 +16,8 @@ export class Scenes {
   clear() { for (const s of this.on) { s.site.on = null; s.leave?.(); } this.on.length = this.nets.length = 0; this.wait = this.seen = 0; this.events?.clear(); }
   // is the place there at this time of the year? needs: a model of the city it belongs to, days: the first and last day of the year
   up(s, day) { return (!s.needs || this.people.man.models.includes(s.needs)) && (!s.days || (day >= s.days[0] && day <= s.days[1])); }
-  // may it happen now? hours: pairs of from and to; warm: the least warmth, in degrees
-  fits(s, { hour, rain, temp, day }) { return (rain < .3 || s.indoors) && s.players !== false && this.up(s, day) && temp >= (s.warm ?? -9) && (s.hours || [[10, 21]]).some(([a, b]) => hour >= a && hour < b); }
+  // may it happen now? hours: pairs of from and to; warm: the least warmth, in degrees; sun: only under a clear sky
+  fits(s, { hour, rain, temp, day }) { return KIND[s.what] && (rain < .3 || s.indoors) && (!s.sun || this.people.sky === 'clear') && s.players !== false && this.up(s, day) && temp >= (s.warm ?? -9) && (s.hours || [[10, 21]]).some(([a, b]) => hour >= a && hour < b); }
   step(dt, me, now) {
     this.heard.length = 0; const P = this.people;
     if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now) && !this.events?.takes(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.loud && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
@@ -29,8 +29,8 @@ export class Scenes {
   say(kind, x, y, z) { this.heard.push([kind, { x, y, z }]); }
 
   // somebody who belongs to a scene, standing at a place and looking at another
-  put(role, x, y, look, clip) {
-    const P = this.people, near = P.near.find((w) => w.ok), p = P.add(role, near, 0, 1), T = P.terrain; P.bare(p, LOOSE); if (['umbrella', 'phone', 'cup'].includes(p.holds)) p.holds = '';
+  put(role, x, y, look, clip, what) {
+    const P = this.people, near = P.near.find((w) => w.ok), p = P.add(role, near, 0, 1, what), T = P.terrain; P.bare(p, LOOSE); if (['umbrella', 'phone', 'cup'].includes(p.holds)) p.holds = '';
     p.stay = true; p.x = x; p.y = y; p.z = T.surface(x, y, T.ground(x, y) + 1); p.a = p.face = atan2(look[1] - y, look[0] - x); p.still = clip; P.clipTo(p, clip, true); P.pose(p, 0); return p;
   }
   // a movement that is played once from its start and then held
@@ -91,7 +91,7 @@ const G = 9.81, NET = 2.43, LONG = 8, WIDE = 4;          // metres: the net, and
 class Volleyball {
   constructor(all, site) {
     this.all = all; this.site = site; this.c = cos(site.a); this.s = sin(site.a); const P = all.people; this.floor = P.terrain.surface(...site.at, P.terrain.ground(...site.at) + 1);
-    this.cast = [[-1, -1.7], [-1, 1.7], [1, -1.7], [1, 1.7]].map(([side, across]) => { const at = this.map(side * 5, across), p = all.put('jog', ...at, site.at, 'ready'); p.side = side; p.home = [side * 5, across]; p.goal = p.home; p.moves = true; p.fast = 0; p.tone2[0] = p.tone[0];           // barefoot in the sand
+    this.cast = [[-1, -1.7], [-1, 1.7], [1, -1.7], [1, 1.7]].map(([side, across]) => { const at = this.map(side * 5, across), p = all.put('jog', ...at, site.at, 'ready', 'volleyball'); p.side = side; p.home = [side * 5, across]; p.goal = p.home; p.moves = true; p.fast = 0; p.tone2[0] = p.tone[0];           // barefoot in the sand
       return p; });
     this.ball = { kind: 'ball', x: 0, y: 0, z: 0, a: 0, tilt: 0 }; this.things = [this.ball]; this.server = this.cast[0]; this.dead(P.rnd() * 2);
   }
@@ -144,9 +144,18 @@ class Volleyball {
 // v metres along it. Swimmers stay within OUT of where it gets deep, inside where the City's lifeguards watch, and come out before a seaplane does.
 const OUT = 24, SWIM = [136, 250], TOWELS = [[.70, .10, .07, 1], [.06, .24, .42, 1], [.88, .60, .10, 1], [.10, .38, .30, 1], [.80, .76, .62, 1], [.45, .10, .30, 1]];      // the days with lifeguards, 16 May to 7 September
 const SHADE = { sunbathe: [1.0, .05, .34], sunbatheKnee: [.95, .0, .34], book: [1.0, .05, .34], sandSit: [.72, .32, .32], sandKnees: [.52, .2, .32], dig: [.42, .02, .28] };          // the shade under each: half length, how far ahead, half width
-export class Coast {
+// Whoever sits or lies on the ground: with the shade below them, and a low wall so that you walk round them
+export class Low {
+  constructor(all, site) { Object.assign(this, { all, site, cast: [], things: [], walls: [] }); }
+  lay(role, x, y, a, clip) { const p = this.all.put(role, x, y, [x + cos(a), y + sin(a)], clip); p.moves = p.firm = true; p.notice = false; p.phase = this.all.people.rnd(); p.v = 0; this.cast.push(p); const long = SHADE[clip]; if (long) { const T = this.all.people.terrain, c = cos(p.a), n = sin(p.a), at = (f) => { const X = x + c * f, Y = y + n * f; return T.surface(X, Y, T.ground(X, Y) + 1); }; this.things.push({ kind: 'under', x: x + c * long[1], y: y + n * long[1], z: at(long[1]) + (clip === 'dig' ? .012 : .035), a: p.a, long: long[0], wide: long[2], tilt: atan2(at(.5) - at(-.5), 1) }); } return p; }
+  // you walk round people who lie on the sand, not over them
+  fence([ax, ay], [bx, by], z) { this.walls.push(...this.all.people.city.addWalls(new Float32Array([ax, ay, bx, by, z + .8]), this, 0)); }
+  leave() { this.all.people.city.dropWalls(this.walls, this); this.walls = []; }
+  turn(p, a, dt, fast = 5) { p.a = wrap(p.a + clamp(wrap(a - p.a), -dt * fast, dt * fast)); }
+}
+export class Coast extends Low {
   constructor(all, site) {
-    this.all = all; this.site = site; const P = all.people, T = P.terrain; this.c = cos(site.a); this.s = sin(site.a); this.sea = P.skyline.sea; const W = this.W = site.wide; this.time = 0; this.cast = []; this.things = []; this.walls = []; this.swimmers = [];
+    super(all, site); const P = all.people, T = P.terrain; this.c = cos(site.a); this.s = sin(site.a); this.sea = P.skyline.sea; const W = this.W = site.wide; this.time = 0; this.swimmers = [];
     // where the water begins, every two metres along the beach, smoothed a little
     const raw = Array.from({ length: W + 5 }, (_, i) => { const v = (i - 2) * 2 - W; for (let u = -12; u < 90; u += .5) { const [x, y] = this.raw(u, v); if ((T.shore?.(x, y) ?? T.ground(x, y)) < this.sea) return u; } return 90; }); this.line = raw.slice(2, -2).map((_, i) => (raw[i] + raw[i + 1] + raw[i + 2] + raw[i + 3] + raw[i + 4]) / 5);
     this.height = (u, v) => { const [x, y] = this.map(u, v); return T.surface(x, y, T.ground(x, y) + 1); };
@@ -154,11 +163,6 @@ export class Coast {
   raw(u, v) { return [this.site.at[0] + this.c * u - this.s * v, this.site.at[1] + this.s * u + this.c * v]; }
   edge(v) { const l = this.line, i = clamp((v + this.W) / 2, 0, l.length - 1.001), k = Math.floor(i); return l[k] + (l[k + 1] - l[k]) * (i - k); }
   map(u, v) { return this.raw(this.edge(v) + u, v); }
-  lay(role, x, y, a, clip) { const p = this.all.put(role, x, y, [x + cos(a), y + sin(a)], clip); p.moves = p.firm = true; p.notice = false; p.phase = this.all.people.rnd(); p.v = 0; this.cast.push(p); const long = SHADE[clip]; if (long) { const T = this.all.people.terrain, c = cos(p.a), n = sin(p.a), at = (f) => { const X = x + c * f, Y = y + n * f; return T.surface(X, Y, T.ground(X, Y) + 1); }; this.things.push({ kind: 'under', x: x + c * long[1], y: y + n * long[1], z: at(long[1]) + (clip === 'dig' ? .012 : .035), a: p.a, long: long[0], wide: long[2], tilt: atan2(at(.5) - at(-.5), 1) }); } return p; }
-  // you walk round people who lie on the sand, not over them
-  fence([ax, ay], [bx, by], z) { this.walls.push(...this.all.people.city.addWalls(new Float32Array([ax, ay, bx, by, z + .8]), this, 0)); }
-  leave() { this.all.people.city.dropWalls(this.walls, this); this.walls = []; }
-  turn(p, a, dt, fast = 5) { p.a = wrap(p.a + clamp(wrap(a - p.a), -dt * fast, dt * fast)); }
 }
 class Beach extends Coast {
   constructor(all, site, me, { day }) {
@@ -206,4 +210,5 @@ class Crew {
   constructor(all, site) { Object.assign(this, { all, site, things: [] }); this.cast = site.who.map(([x, y, a, clip = 'stand']) => { const p = all.put('gather', x, y, [x + cos(a), y + sin(a)], clip); p.phase = all.people.rnd(); p.grow = 1; return p; }); }
   step() {}
 }
-const KIND = { crew: Crew, music: Music, frisbee: Frisbee, volleyball: Volleyball, beach: Beach };
+// what: its class. A later part of the program may add its own, such as life/picnic.js
+export const KIND = { crew: Crew, music: Music, frisbee: Frisbee, volleyball: Volleyball, beach: Beach };

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { around } from './world.js';
 import { Gulls } from '../src/life/gulls.js';
-import { GullBody } from '../src/world/gull.js';
+import { GullBody, billOf } from '../src/world/gull.js';
 import { middle, onGround, poseOf } from '../src/world/gullview.js';
 
 const at = { x: -1612, y: 300 }, { T, city, sky } = await around(at, [], 250); city.near = () => [...city.tiles.values()]; city.version = 1;
@@ -61,5 +61,11 @@ test('in the air the legs go with the body and never show above it, however it i
       for (const l of b.legs) for (const [n, from, count, most] of [['foot', l.web, 4 * (fine ? 9 : 5), -.2], ['shank', l.shank, 5 * (fine ? 8 : 5), .8]]) for (let k = from; k < from + count; k++) { const p = at(k); let best = 1e9, up = 0; for (const [m, h] of rows) { const d = apart(p, m), L = Math.hypot(...h); if (d < best) { best = d; up = h.reduce((s, v, q) => s + (p[q] - m[q]) * v, 0) / (L * L); } } if (up - most > worst) { worst = up - most; what = `${n} at ${up.toFixed(2)}, pitch ${pitch}, bank ${bank}, legs ${legs}`; } }
     }
     assert.ok(worst < 0, `fine ${fine}: ${what}`);
+  }
+});
+
+test('what it carries hangs in its bill, however it stands, bows, turns its head, swims or flies', () => {
+  for (const o of [{ neck: 0 }, { neck: 1 }, { neck: .35, head: .9 }, { peck: 1 }, { peck: .5, neck: .2 }, { v: .42, neck: .35 }, { v: 2.2, neck: .1 }, { swim: 1, head: -.6 }, { open: 1, legs: 0, tread: 0, neck: 0 }, { open: 1, legs: 0, tread: 0, neck: 0, pitch: .4, head: .5 }]) {
+    body.pose(o); const [d, l, h] = billOf(o), near = Math.min(...Array.from({ length: 13 * 6 }, (_, i) => { const k = (body.bill[0] + i) * 3; return Math.hypot(body.pos[k] - d, body.pos[k + 2] + l, body.pos[k + 1] - h); })); assert.ok(near < .02, `${(near * 100).toFixed(1)} cm from its bill: ${JSON.stringify(o)}`);
   }
 });

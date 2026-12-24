@@ -3,7 +3,9 @@
 // that come and go. Where they fly, and how often, belongs to the city: see models/air-traffic.js there.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
+import { hitch } from '../world/hitch.js';
 import { floatplane } from '../world/craft.js';
+import { U } from '../core/shared.js'; import { pixels } from '../play/aircraft.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const GLIDE = Math.tan(3 * Math.PI / 180);              // the usual slope of an approach: 3 degrees
@@ -38,34 +40,42 @@ function jet() {
 const TAILS = ['#2f7f86', '#8a5a83', '#c99a3a', '#4d6b4a', '#6c7a89', '#b0634a'];   // plain colours, no airline
 const LAMPS = [[-5.4, .4, -17.6, 1, .1, .06], [-5.4, .4, 17.6, .1, 1, .25], [-19, 1, 0, 1, 1, 1], [0, -2.2, 0, 1, .12, .08], [6, -1, 0, 1, .96, .86]];   // left red, right green, white at the tail, red below, landing light
 
+// A lamp far away is a small bright point with a faint shine around it, never a disc: `wide` is how wide the shine looks, as a share
+// of the distance (the moon is .018), on every screen alike. Close by it is as large as it is, about a metre and a half.
+const glint = (geo) => { const px = { value: 900 }, p = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: px, uHaze: U.uHaze },
+  vertexShader: `uniform float uPx, uHaze; attribute vec3 color; attribute float wide; varying vec3 vC; varying float vR; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = max(-p.z, 1.), s = uPx * max(wide, min(1.5 / d, .03)); gl_PointSize = max(s, 4.); vR = gl_PointSize; vC = color * exp(-d * uHaze * .35); if (max(color.r, color.g) < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
+  fragmentShader: `varying vec3 vC; varying float vR; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float r = d * vR * .5, c = max(.7, vR * .11), core = exp(-r * r / (c * c)), shine = (1. - d) * (1. - d) * (1. - d); gl_FragColor = vec4(vC * (core * 1.6 + shine * .14), 1.); }` })); p.onBeforeRender = pixels(px); return p; };
+
 export class AirTraffic {
   // plan: { jets: { east, west }: lists of { way, land, share }, hourly: [night, day], harbour: { come, go, wait } }
   constructor(plan, { rnd = Math.random, lights = typeof document !== 'undefined' } = {}) {
     this.plan = plan; this.rnd = rnd; this.jets = []; this.next = 0; this.group = new THREE.Group(); const N = this.max = 12, mesh = (geo, n) => { const m = new THREE.InstancedMesh(geo, kitMaterial(), n); geo.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(n * 4).fill(1), 4)); m.frustumCulled = false; m.count = 0; this.group.add(m); return m; };
     for (const l of Object.values(plan.jets)) for (const r of l) r.path ||= new Way(r.way, 150); this.big = mesh(jet(), N); this.small = mesh(floatplane(), 2); this.small.castShadow = true;
-    if (plan.harbour) { const h = plan.harbour; this.come = new Way(h.come, 4); this.go = new Way(h.go, 4); this.boats = [{ leg: 0, s: this.come.length * .45, rest: 0, v: 40, tone: '#e0b52e' }, { leg: -1, s: 0, rest: h.wait * 3, v: 40, tone: '#1f4f8a' }]; }
-    if (lights) { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), f = g.createRadialGradient(16, 16, 0, 16, 16, 16); f.addColorStop(0, '#fff'); f.addColorStop(.25, '#fffc'); f.addColorStop(1, '#fff0'); g.fillStyle = f; g.fillRect(0, 0, 32, 32); const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 15), 3)); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(N * 15), 3)); this.lamps = new THREE.Points(b, new THREE.PointsMaterial({ size: 7, sizeAttenuation: false, vertexColors: true, map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); this.lamps.frustumCulled = false; this.lamps.renderOrder = 6; this.group.add(this.lamps); }
+    if (plan.harbour) { const h = plan.harbour; this.come = new Way(h.come, 4); this.go = new Way(h.go, 4); this.boats = [{ leg: 0, s: this.come.length * .45, rest: 0, v: 40, tone: '#e0b52e' }, { leg: -1, s: 0, rest: h.wait * 3, v: 40, tone: '#1f4f8a' }]; hitch(this.boats, [[3.2, 1.42, .585], [3.2, -1.42, .585]], 'seaplane'); }
+    if (lights) { const b = new THREE.BufferGeometry(); for (const [n, k] of [['position', 3], ['color', 3], ['wide', 1]]) b.setAttribute(n, new THREE.BufferAttribute(new Float32Array(N * 5 * k), k)); this.lamps = glint(b); this.lamps.frustumCulled = false; this.lamps.renderOrder = 6; this.group.add(this.lamps); }
     this.t = 0; this.launch('west', true);
   }
 
   // one more airliner; `soon` puts it a minute away from the middle of the city
   launch(wind, soon = false) {
     const l = this.plan.jets[wind] || Object.values(this.plan.jets)[0]; let k = this.rnd(), r = soon ? l[0] : l.at(-1); if (!soon) for (const q of l) if ((k -= q.share) <= 0) { r = q; break; } if (this.jets.length >= this.max) return; let s = 0;
+    // nobody follows closer than 9 km to the same runway or away from it: it waits its turn
+    const end = (q) => q.path.at(q.land ? q.path.length : 0), to = end(r), left = (q, s) => q.land ? q.path.length - s : s; if (!soon && this.jets.some((j) => { const e = end(j.r); return !!j.r.land === !!r.land && Math.hypot(e.x - to.x, e.y - to.y) < 100 && Math.abs(left(j.r, j.s) - left(r, 0)) < 9000; })) { this.next = Math.min(this.next, 15); return; }
     if (soon) { let best = 1e9; for (let d = 0; d < r.path.length; d += 200) { const p = r.path.at(d), q = Math.hypot(p.x, p.y); if (q < best) { best = q; s = d; } } s = Math.max(0, s - 7000); } this.jets.push({ r, s, tone: TAILS[this.rnd() * TAILS.length | 0], blink: this.rnd() * 2 });
   }
 
   // w: { x, y, z, hour, night 0..1, wind 'west' or 'east', on, playing, sound }
   update(dt, w) {
     this.group.visible = w.on !== false; if (!this.group.visible) { this.hum(w, []); return; } this.t += dt; this.next -= dt; if (this.next <= 0) { const n = this.plan.hourly[+(w.hour >= 6)], gap = 3600 / n; this.next = gap * (.5 + this.rnd()); if (this.t > 1) this.launch(w.wind || 'west'); }
-    const M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), Q = new THREE.Quaternion(), col = new THREE.Color(), L = this.lamps?.geometry.attributes, night = w.night || 0; if (this.lamps) this.lamps.material.size = 2.6 + 4.4 * Math.min(1, night * 1.5);      // by day a lamp is a glint, not a ball of light
+    const M = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3(), Q = new THREE.Quaternion(), col = new THREE.Color(), L = this.lamps?.geometry.attributes, night = w.night || 0;
     const put = (m, i, p, tone) => { m.setMatrixAt(i, M.compose(at.set(p.x, p.z, -p.y), Q.setFromEuler(E.set(p.bank, p.a, p.up)), one)); col.set(tone); m.geometry.attributes.tone.setXYZ(i, col.r, col.g, col.b); };
     this.jets = this.jets.filter((j) => j.s < j.r.path.length); this.jets.forEach((j, i) => {
       const left = j.r.path.length - j.s, h = j.r.land ? landing(left) : leaving(j.s); j.s += h.v * dt; const p = j.r.path.pose(j.s, 300), k = j.r.land ? landing(left - 50) : leaving(j.s + 50); p.z = h.z; p.up = Math.atan2(k.z - h.z, 50) + (h.z > 5 ? j.r.land ? .07 : .04 : 0); p.bank = clamp(-Math.atan(p.turn * h.v * h.v / 9.81), -.45, .45); j.x = p.x; j.y = p.y; j.z = p.z; put(this.big, i, p, j.tone);
       // the landing light shines ahead: only whoever the plane flies towards is dazzled by it, from the side there is hardly any
       const dx = w.x - p.x, dy = w.y - p.y, ahead = (Math.cos(p.a) * dx + Math.sin(p.a) * dy) / Math.max(1, Math.hypot(dx, dy)), beam = (.12 * night + (1 - .12 * night) * Math.max(0, Math.min(1, (ahead - .6) / .38)) ** 2);
-      if (L) LAMPS.forEach(([x, y, z, r, g, b], n) => { const f = (this.t + j.blink) % 1.3, a = n < 2 ? night : n === 2 ? (f < .06 || (f > .16 && f < .22) ? .25 + night : 0) : n === 3 ? (f > .7 && f < .82 ? night * .8 : 0) : j.r.land && h.z < 1900 ? beam * (.3 + night * .7) : 0; at.set(x, y, z).applyMatrix4(M); L.position.setXYZ(i * 5 + n, at.x, at.y, at.z); L.color.setXYZ(i * 5 + n, r * a, g * a, b * a); });
+      if (L) LAMPS.forEach(([x, y, z, r, g, b], n) => { const f = (this.t + j.blink) % 1.3, a = n < 2 ? night * .5 : n === 2 ? (f < .06 || (f > .16 && f < .22) ? .25 + night : 0) : n === 3 ? (f > .7 && f < .82 ? night * .8 : 0) : j.r.land && h.z < 1900 ? beam * (.3 + night * 1.2) : 0; at.set(x, y, z).applyMatrix4(M); L.position.setXYZ(i * 5 + n, at.x, at.y, at.z); L.color.setXYZ(i * 5 + n, r * a, g * a, b * a); L.wide.setX(i * 5 + n, n < 4 ? .0032 : .004 + .006 * beam * night); });
     });
-    this.big.count = this.jets.length; if (L) { this.lamps.geometry.setDrawRange(0, this.jets.length * 5); L.position.needsUpdate = L.color.needsUpdate = true; }
+    this.big.count = this.jets.length; if (L) { this.lamps.geometry.setDrawRange(0, this.jets.length * 5); L.position.needsUpdate = L.color.needsUpdate = L.wide.needsUpdate = true; }
     let n = 0; const afloat = [...this.jets]; for (const b of this.boats || []) if (this.sail(b, dt, w)) { put(this.small, n++, b, b.tone); afloat.push(b); } this.small.count = n;
     for (const m of [this.big, this.small]) { m.instanceMatrix.needsUpdate = true; m.geometry.attributes.tone.needsUpdate = true; } this.hum(w, afloat);
   }
@@ -74,10 +84,10 @@ export class AirTraffic {
   // whoever flies close by. New ones only come by day, because pilots have to see the water.
   sail(b, dt, w) {
     if (b.leg < 0) { b.rest -= dt; if (b.rest > 0 || (w.night || 0) > .3) return false; b.leg = 0; b.s = 0; b.lift = 0; }
-    const way = b.leg ? this.go : this.come, p = way.pose(b.s, 4), ahead = Math.hypot(w.x - p.x - Math.cos(p.a) * 22, w.y - p.y - Math.sin(p.a) * 22), low = (w.z || 0) < 12, stop = p.z < 1 && p.v < 14 && low && ahead < 26, held = p.z < 1 && p.v < 7 && b.leg && low && b.s > way.length * .02 && this.busy(way, b.s, w);
+    const way = b.leg ? this.go : this.come, p = way.pose(b.s, 4), ahead = Math.hypot(w.x - p.x - Math.cos(p.a) * 22, w.y - p.y - Math.sin(p.a) * 22), low = (w.z || 0) < 12 && !b.guest, stop = p.z < 1 && p.v < 14 && low && ahead < 26, held = p.z < 1 && p.v < 7 && b.leg && low && b.s > way.length * .02 && this.busy(way, b.s, w);
     if (b.rest > 0) b.rest -= dt; else { b.v += ((stop || held ? 0 : Math.max(p.v, .5)) - b.v) * Math.min(1, dt * 1.5); b.s += b.v * dt; } const by = Math.hypot(w.x - p.x, w.y - p.y) < 260 && p.z > 15 && Math.abs((w.z || 0) - p.z) < 70; b.lift = (b.lift || 0) + ((by ? 55 : 0) - (b.lift || 0)) * Math.min(1, dt * .35);
     Object.assign(b, { x: p.x, y: p.y, z: p.z + b.lift * Math.min(1, p.z / 40), a: p.a, up: p.up + (p.z > 1 ? .03 : p.v > 10 ? .05 : 0), bank: p.z > 1 ? clamp(-Math.atan(p.turn * p.v * p.v / 9.81), -.6, .6) : 0 });
-    if (b.s >= way.length - .3) { if (b.leg) { b.leg = -1; b.rest = 20 + this.rnd() * 60; return false; } b.leg = 1; b.s = 0; b.v = 0; b.rest = this.plan.harbour.wait * (.6 + this.rnd() * .8); } return true;
+    if (b.s >= way.length - .3) { if (b.leg) { b.leg = -1; b.z = -90; b.rest = 20 + this.rnd() * 60; return false; } b.leg = 1; b.s = 0; b.v = 0; b.rest = this.plan.harbour.wait * (.6 + this.rnd() * .8); } return true;
   }
   // somebody on or just above the water where it wants to take off
   busy(way, s, w) { const q = way.at(s + 5); if (q.v < 5) return false; for (let d = 40; d < 900; d += 40) { const p = way.at(s + d); if (p.z > 20) return false; if (p.v > 14 && Math.hypot(p.x - w.x, p.y - w.y) < 60) return true; } return false; }

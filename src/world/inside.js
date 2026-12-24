@@ -8,6 +8,7 @@ import { Kit, kitMaterial } from './kit.js';
 import { Fit, place } from './hall.js';
 import { Front } from './front.js';
 import { FINISHES, clearGlass } from './site.js';
+import { WILD } from './wild.js';
 import { slim } from './slim.js';
 import { U } from '../core/shared.js';
 import { Inlight } from './inlight.js';
@@ -59,7 +60,7 @@ export function insideMaterial({ H, levels, shape, lit, warm = [1, .86, .69], da
   const c = cos(H.a), s = sin(H.a);
   return kitMaterial({ key: `inside${H.x}${H.y}`, slim: true, std: { side: THREE.DoubleSide }, finish: `${FINISHES}\nocc = 0.; occS = .06;\n${SURFACE}`, vMain: 'vTone = vec3(1.);', patch: {
     uniforms: lit, shadowAt: `vW + uSun * max(0., (${n4(max(...levels) + 9)} - vW.y) / max(uSun.y, .08))`,
-    fPars: `varying vec4 vKit; varying vec3 vTone; vec3 gRel, gOwn;
+    fPars: `${WILD}varying vec4 vKit; varying vec3 vTone; vec3 gRel, gOwn;
     vec2 at_(vec3 p){ vec2 r = vec2(p.x - ${n4(H.x)}, -p.z - ${n4(H.y)}); return vec2(dot(r, vec2(${n4(c)}, ${n4(s)})), dot(r, vec2(${n4(-s)}, ${n4(c)}))); }
     vec2 storey(float y){ vec2 z = vec2(${n4(levels[0])}, ${n4(levels[1])}); ${levels.slice(1, -1).map((l, i) => `if (y > ${n4(l - .1)}) z = vec2(${n4(l)}, ${n4(levels[i + 2])});`).join(' ')} return z; }
     ${shape.glsl()}

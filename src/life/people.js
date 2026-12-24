@@ -1,9 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The people of the city: they walk along the mapped sidewalks and paths, wait at crossings, stop for a talk, sit on benches, jog on
-// the seawall and walk their dogs. They step aside for you, and nobody can ever be hit. How full a place is comes from
+// the seawall and walk their dogs. They step aside for you, a bump is a small push, and nobody is ever hurt. How full a place is comes from
 // cities/<city>/people.json, and the shapes from world/figures.js. Positions are metres: x east, y north, z up.
 import { CLIPS } from './gait.js';
-import { dress, warmth } from './wardrobe.js';
+import { LIKELY, dress, warmth } from './wardrobe.js';
 import { Figures, WEAR } from '../world/figures.js';
 import { PEOPLE } from '../settings.js';
 import { SEATS, along, seatsNear } from '../play/seats.js';
@@ -76,8 +76,9 @@ export class People {
     if (role === 'dog') { p.lat = .3; this.dogs.push({ with: p, x: p.x + cos(p.a), y: p.y + sin(p.a), z: p.z, a: p.a, v: 0, phase: this.rnd(), size: .5 + this.rnd() * .55, coat: floor(this.rnd() * 6) }); }
     const pair = role === 'police' || role === 'outreach' || role === 'cleaner' ? 1 : role === 'walk' || role === 'visit' || role === 'elder' ? this.rnd() < .34 : 0; if (pair) { const q = this.add(role === 'walk' && this.rnd() < .28 ? 'child' : role, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68; }
   }
-  add(role, w, s, dir) {
-    const o = dress(this.rnd, role, { temp: this.temp, rain: this.rain > .4 }); w.line.at(s, 0, Q);
+  // what: what they take part in, such as run or volleyball. It decides instead of the role how likely each build is
+  add(role, w, s, dir, what = role) {
+    const likely = { ...LIKELY, ...this.place.builds }, o = dress(this.rnd, role, { temp: this.temp, rain: this.rain > .4, likely: likely[what] || likely.anyone }); w.line.at(s, 0, Q);
     const p = { ...o, role, w, s, dir, lat: (this.rnd() - .5) * 1.1, off: 0, x: Q.x, y: Q.y, z: this.height(w, s), a: Q.a + (dir < 0 ? PI : 0), v: 0, ox: 0, oy: 0, clip: '', was: '', phase: this.rnd(), old: 0, blend: 0, grow: this.fresh ? 1 : 0, look: 0, lookTo: 0, notice: this.rnd() < .4, wait: 0, n: this.count = (this.count || 0) + 1, d: 99, seen: false, still: null, draw: null };
     const l = p.lat * dir; p.x += sin(Q.a) * l; p.y -= cos(Q.a) * l; p.draw = [[0, 0, 0, 0], [0, 0, 0, 1], o.body, o.tone, o.tone2, [0, ...o.cut]]; this.pose(p, 0); this.list.push(p); return p;
   }
@@ -123,11 +124,11 @@ export class People {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
       if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 2.8 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
       if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
-      p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
+      if (p.heed > 0) { p.heed -= dt; p.lookTo = clamp(wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a), -1.15, 1.15); } p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
     }
     for (const d of this.dogs) if (!d.free) this.trot(d, dt, me); const V = this.voices; V.near = min(1, mass / 9); V.chatting = chat; if (mass) { V.x = mx / mass; V.y = my / mass; }
     this.list.sort((a, b) => a.d - b.d); for (const p of this.list) { if (this.steps.length > 3 || p.d > 12) break; if (p.v > .3 && !p.hush) this.steps.push(Object.assign(this.spare[this.steps.length], { x: p.x + p.ox, y: p.y + p.oy, z: p.z, v: p.v })); }
-    this.feet?.step(dt, this.list);                       // feet that hold the ground: life/footwork.js, loaded later
+    this.feet?.step(dt, this.list, me);                       // feet that hold the ground: life/footwork.js, loaded later
     this.chatter?.step(dt, me, { hour, day });             // now and then somebody nearby says something: life/chatter.js, loaded later
   }
   walk(p, dt, me) {
@@ -149,13 +150,19 @@ export class People {
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
     const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
-    if (p.d < 45 ? (p.n + this.frame) % 4 === 0 : (p.n + this.frame) % 12 === 0) p.zTo = this.terrain.surface(p.x + p.ox, p.y + p.oy, p.z + .7); if (p.zTo !== undefined) p.z += clamp(p.zTo - p.z, -dt * 1.6, dt * 1.6); this.clipTo(p, p.v > .12 ? this.moving(p) : this.standing(p));
+    this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 ? this.moving(p) : this.standing(p));
+  }
+  // Up and down with the ground, by the clock and not by the picture, so that nobody hangs above a curb on a slow device either. They look a moment
+  // ahead, as feet do. line: how high their way runs here; where the ground has a hole in it, that counts.
+  tread(p, dt, line) {
+    p.felt = (p.felt || 0) + dt; if (p.zTo === undefined || p.felt > (p.d < 45 ? .05 : .25)) { p.felt = 0; const go = p.v * .07; let z = this.terrain.surface(p.x + p.ox + cos(p.a) * go, p.y + p.oy + sin(p.a) * go, p.z + .7); if (abs(z - p.z) > .9 && abs(line - p.z) < abs(z - p.z)) z = line; p.zTo = z; }
+    const gap = p.zTo - p.z, most = max(1.6, p.v * 1.2, abs(gap) * 12) * dt; p.z += clamp(gap, -most, most);
   }
   rest(p, dt) { p.v = 0; if (p.face !== undefined) p.a = wrap(p.a + clamp(wrap(p.face - p.a), -dt * 2, dt * 2)); }
 
   notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
   // --- what the body does
-  moving(p) { if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.body[1] > 1.1 ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
+  moving(p) { if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
   standing(p) { return { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
   clipTo(p, clip, now) { if (p.clip === clip) return; p.once = false; p.was = p.clip || clip; p.old = p.phase; p.clip = clip; if (CLIPS[clip].secs && !CLIPS[p.was].secs) p.phase = (p.n * .37) % 1; p.blend = now || p.was === clip ? 0 : 1; }
   pose(p, dt) {
@@ -164,5 +171,7 @@ export class People {
   }
   // metres forward since the last picture, so that the legs go as fast as the body
   made(p, dt) { const x = p.x + p.ox - (p.px ?? p.x), y = p.y + p.oy - (p.py ?? p.y), a = p.a + (p.veer || 0), d = x * cos(a) + y * sin(a); return p.px === undefined || hypot(x, y) > 2 ? p.v * dt : max(0, d); }
-  trot(d, dt, me) { const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), tx = p.x + p.ox + c * out - s * .55, ty = p.y + p.oy + s * out + c * .55, dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
+  // barks at whoever called out: stands, turns there, and its front feet leave the ground a little
+  bark(d, dt, me) { d.heed -= dt; d.v = 0; d.a = wrap(d.a + clamp(wrap(Math.atan2(me.y - d.y, me.x - d.x) - d.a), -dt * 6, dt * 6)); d.tilt = d.heed > 0 ? .2 * max(0, sin(this.time * 15)) : 0; }
+  trot(d, dt, me) { if (d.heed > 0) return this.bark(d, dt, me); const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), tx = p.x + p.ox + c * out - s * .55, ty = p.y + p.oy + s * out + c * .55, dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
 }

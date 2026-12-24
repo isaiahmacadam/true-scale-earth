@@ -574,14 +574,18 @@
         width: 100%;
         min-height: 46px;
         align-items: center;
+        padding-block: 6px;
+        text-align: left;
         border-bottom: var(--edge);
       }
       #build li span + span {
+        flex: none;
         color: var(--soft);
         white-space: nowrap;
       }
       #new[aria-pressed='true'],
-      #waiting[aria-pressed='true'] {
+      #waiting[aria-pressed='true'],
+      #holidays[aria-pressed='true'] {
         color: var(--red);
         text-decoration-thickness: 3px;
       }
@@ -776,7 +780,7 @@
           <a class="text" id="repo" target="_blank" rel="noopener">The project on GitHub</a>
         </div>
         <div>
-          <div class="acts"><button class="text" id="new">Pick a place</button><button class="text" id="waiting">Use photos that people sent</button></div>
+          <div class="acts"><button class="text" id="new">Pick a place</button><button class="text" id="waiting">Use photos that people sent</button><button class="text" id="holidays">Dress up for a holiday</button></div>
           <div id="build" aria-live="polite"></div>
         </div>
       </section>
@@ -906,6 +910,7 @@
         const add = (...k) => b.append(...k);
         if (way === 'waiting') return waiting(add);
         if (at.task) return form(b);
+        if (way === 'holidays') return holidays(add);
         if (!at.region) return add(el('ul', {}, ...D.regions.map((r) => row(r.name, r.cities.length + (r.cities.length > 1 ? ' cities' : ' city'), () => go({ region: r })))));
         if (!at.city)
           return add(
@@ -930,6 +935,17 @@
         if (p && !list.length) add(el('p', { class: 'soft', text: 'No tasks here yet. Photo links and local knowledge help at any time.' }));
         add(el('ul', {}, ...list.map((t) => row(t.title, ready(t) ? SIZE[t.size] : 'later', () => go({ ...at, task: t })))));
         if (!p && at.city.places?.length) add(el('h3', { text: 'Or a neighbourhood' }), el('ul', {}, ...at.city.places.map((p) => row(p.name, tasksOf(at.city.id, p.id).some(ready) ? 'free now' : '', () => go({ ...at, place: p })))));
+      }
+
+      // lights and decorations that go up by the date, one task for each day that a city celebrates
+      function holidays(add) {
+        const all = D.tasks.filter((t) => t.id.includes('/holidays/') && t.state === 'open'),
+          first = D.tasks.filter((t) => t.state === 'open' && !all.includes(t) && all.some((o) => o.after.includes(t.id)));
+        add(
+          el('p', { text: 'The city dresses up for the days its people celebrate, and everything comes down again by the date. Real days, real places, and nothing that blinks.' }),
+          el('ul', {}, ...[...first, ...all].sort((a, b) => ready(b) - ready(a)).map((t) => row(t.title, ready(t) ? SIZE[t.size] : 'later', () => go({ task: t })))),
+          el('p', {}, 'Does your city celebrate something else? ', el('a', { href: issue({ template: 'idea.yml', title: 'Holiday: ' }), target: '_blank', rel: 'noopener', text: 'Tell us about it' }), '.'),
+        );
       }
 
       // one ask that fits. What others hold comes from GitHub's public list; without it, everything is offered
@@ -1192,7 +1208,7 @@
         at = to;
         build();
       }
-      const press = () => ['new', 'waiting'].forEach((k) => $('#' + k).setAttribute('aria-pressed', k === way));
+      const press = () => ['new', 'waiting', 'holidays'].forEach((k) => $('#' + k).setAttribute('aria-pressed', k === way));
       $('#waiting').onclick = () => {
         way = 'waiting';
         press();
@@ -1201,6 +1217,11 @@
       };
       $('#new').onclick = () => {
         way = 'new';
+        press();
+        go({});
+      };
+      $('#holidays').onclick = () => {
+        way = 'holidays';
         press();
         go({});
       };

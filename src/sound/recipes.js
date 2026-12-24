@@ -237,12 +237,11 @@ export const RECIPES = {
   guitar: { bus: 'city', live: true, level: -20, near: 8, reach: 130, keep: 3 }, ...scale('pluck', 40, 84, 4, pluck, { level: -30 }), ...scale('piano', 36, 96, 6, felt, { level: -37 }), ...scale('cloud', 48, 72, 6, cloud, { level: -43, loop: true, tone: true, blend: 2 }),
 
   // under your wheels and feet; loops are laid down for 5 m/s and played faster or slower
-  'tyre-asphalt': { bus: 'ride', loop: true, level: -27, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 900, .65), 'low', 2400), .65, .09), k.swell(k.filter(k.noise(4), 'band', 185, 1.1), .4, .22), 0, 1.4) },
   'tyre-stone': { bus: 'ride', loop: true, level: -21, make: joints(false) },
   'tyre-boards': { bus: 'ride', loop: true, level: -19, make: joints(true) },
   'tyre-gravel': { bus: 'ride', loop: true, level: -26, make: trail(true) },
   'tyre-grass': { bus: 'ride', loop: true, level: -29, make: trail(false) },
-  'tyre-sand': { bus: 'ride', loop: true, level: -26, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1100, .4), 'low', 2600), .45, .07), k.grains(k.empty(4), 700, { f: [1800, 5200], len: [.0005, .0015], noise: .85 }), 0, .12) },
+  'tyre-sand': { bus: 'ride', loop: true, level: -30, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'band', 1100, .4), 'low', 2600), .45, .07), k.grains(k.empty(4), 700, { f: [1800, 5200], len: [.0005, .0015], noise: .85 }), 0, .12) },
   'tyre-wet': { bus: 'ride', loop: true, level: -30, make: (k) => k.add(k.swell(k.filter(k.filter(k.noise(4), 'high', 980, .5), 'low', 4000), .48, .07), k.swell(k.filter(k.noise(4), 'band', 740, .75), .19, .17), 0, 1.25) },
   freewheel: { bus: 'ride', loop: true, level: -44, make: freewheel },
   'step-asphalt': { bus: 'ride', level: -39, make: step('asphalt') },

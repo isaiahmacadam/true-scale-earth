@@ -24,6 +24,12 @@ test('a flight up to a bridge climbs to the height it is given, not along the gr
   const z = s.land.at(7, 0, 17); assert.ok(z > 15.5 && z < 16.8, `half way up one stands at ${z}`);
 });
 
+test('a flight that another model stands on by the time you come back is left out, and nothing breaks', () => {
+  let built = false; const land = { level: (x, y) => built && x > 6 && x < 9 ? 20 : hill([x, y]) - .15 }, s = new Site(land); assert.equal(stairs(s, [[0, 3, 0, 0, 18, 0]]).length, 1);
+  const makes = s.extra.flatMap((o) => o.userData.makes || []), parts = () => { const d = new Site(land); for (const make of makes) make(d); return d.kit.parts.length; };
+  assert.ok(parts() > 0, 'it is drawn while there is room for it'); built = true; assert.equal(parts(), 0);
+});
+
 test('in the city no ground shows through the steps', () => {
   const base = new URL('../public/data/vancouver/', import.meta.url), man = JSON.parse(readFileSync(new URL('city.json', base))), b = gunzipSync(readFileSync(new URL('terrain.bin', base))), s = new Site(landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, base)), h = ([x, y]) => s.height([x, y]);
   const list = JSON.parse(readFileSync(new URL('../cities/vancouver/models/outdoor-stairs.json', import.meta.url))).flights, made = list.map((r) => flight(h, r)).filter(Boolean); assert.ok(made.length > 200, `${made.length} flights`);

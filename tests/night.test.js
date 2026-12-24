@@ -9,7 +9,7 @@ import { DUSK, airLight } from '../src/world/air.js';
 
 test('every surface gets the glow of the night, held back where lamps shine', () => {
   const m = patch(new THREE.MeshStandardMaterial(), { key: 'night' }), s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(s); const own = s.fragmentShader.replace(COMMON, '');
-  assert.equal(own.split('nightGlow(').length - 1, 1); assert.match(own, /nightGlow\([^;]*\) \* dark_;/); assert.match(own, /sunny \*= mix\(1\., [^;]*dark_, uNight\)/, 'the moon counts for less beside a lamp');
+  assert.equal(own.split('nightGlow(').length - 1, 1); assert.match(own, /nightGlow\([^;]*\) \* mix\(\.4, 1\., dark_\);/); assert.match(own, /sunny \*= mix\(1\., [^;]*dark_, uNight\)/, 'the moon counts for less beside a lamp');
   assert.ok(own.indexOf('lampLight(') < own.indexOf('nightGlow('), 'lampLight() says first how dark the place is');
 });
 test('the sky stays blue after sunset, however far the sun is below the horizon', () => {

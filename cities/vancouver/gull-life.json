@@ -1,0 +1,51 @@
+{
+  "_help": "What people say, write and do about the ways of the gull you can be, read by src/antics/antics.js. Lists of lines are for one occasion each; months, sky and why as in gull.json. At most 70 characters, kind, about habits. Never explain here, or anywhere players can read, what there is to discover. noise: it has been calling for a while. known: somebody knows its face. sheets: what hangs on lamp posts where lunches go missing, drawn by src/world/posters.js; sheet is one of its kinds, from the number of thefts before it is used, title and text short, because they are written by hand. dance, crow, ride, fed: in passing. home: [east, north] of a flat roof that nobody looks down on, at least 9 m up. boards: where a café puts up its board, for a place of gull.json: [east, north, the way it faces in radians].",
+  "noise": [
+    { "say": "Yes. We heard you. Kitsilano heard you.", "why": "Kitsilano is across the bay." },
+    { "say": "I moved here for the quiet, you know." },
+    { "say": "Somebody give him a fry so he stops." },
+    { "say": "It is called an indoor voice, buddy." },
+    { "say": "He has a lot to say for somebody who doesn't pay rent.", "why": "Rents are what everybody here talks about." },
+    { "say": "Same, honestly." }
+  ],
+  "known": [
+    { "say": "That's him. That's the one from the poster." },
+    { "say": "Don't make eye contact. Just hold your lunch." },
+    { "say": "He is shorter than I expected." },
+    { "say": "I took one of the little tabs. It only says Davie." },
+    { "say": "My cousin says he winters in Kits.", "why": "Kits is short for Kitsilano, just across the bay." }
+  ],
+  "dance": [
+    { "say": "Is that gull tap dancing?" },
+    { "say": "Rain on the inside. That's what it sounds like down there." },
+    { "say": "He has better footwork than my whole bachata class." },
+    { "say": "We're in for more rain. Even he's rehearsing." }
+  ],
+  "crow": [
+    { "say": "That's Burnaby. He comes in for work.", "why": "Crows fly to Burnaby every evening to sleep, and back in the morning." },
+    { "say": "Oh no. The one with the white feather." },
+    { "say": "Those two have history." },
+    { "say": "He's on the early shift. Home before dark, every night.", "why": "The crows' evening flight to Burnaby." }
+  ],
+  "ride": [
+    { "say": "That gull didn't tap.", "why": "You tap a card when you get on a bus." },
+    { "say": "Even the gulls are taking transit now." },
+    { "say": "He's got the best seat, and he knows it." },
+    { "say": "Excuse me, is he allowed up there?" }
+  ],
+  "fed": [
+    { "say": "Aw. He's a dad." },
+    { "say": "Okay, now I feel bad about the poster." },
+    { "say": "So that's who the fries were for." }
+  ],
+  "home": [-1464, 216],
+  "sheets": [
+    { "sheet": "seen", "title": ["HAVE YOU SEEN", "THIS GULL?"], "text": ["Answers to Davie.", "Only when there are fries."], "tab": "Davie" },
+    { "sheet": "wanted", "from": 6, "title": "WANTED", "text": ["for one croissant", "It was twice baked."] },
+    { "sheet": "fan", "from": 10, "title": "GO DAVIE!", "text": ["best bird in the hole city"] },
+    { "sheet": "board", "title": "NO DAVIE", "text": ["He knows why.", "(Other gulls: ask inside)"] }
+  ],
+  "boards": [
+    { "place": "English Bay", "at": [-1596, 150, 2.2] }
+  ]
+}

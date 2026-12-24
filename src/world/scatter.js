@@ -6,16 +6,22 @@ import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
 import { without, inMap } from './small.js';
 import { Balconies } from './balconies.js';
 import { slim } from './slim.js';
-import { carModels, carBlock, carKind, carTone, isParked, CAR_SIZE } from './cars.js';
+import { carModels, carBlock, carKind, carTone, isParked, allParts, CAR_SIZE } from './cars.js';
 
 const twin = (g) => { const t = new THREE.BufferGeometry(); t.setIndex(g.index); for (const k in g.attributes) if (k !== 'tone') t.setAttribute(k, g.attributes[k]); t.boundingSphere = g.boundingSphere; return t; };
 
+const FEW = 32;
 export class Pool {
   constructor(scene, geo, mat, cap, { cast = true, share = false } = {}) {      // share: use the numbers of an existing shape instead of copying them
-    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.tone = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4).fill(1), 4); this.tone.setUsage(THREE.DynamicDrawUsage); this.g.setAttribute('tone', this.tone);
-    this.m = new THREE.InstancedMesh(this.g, mat, cap); this.m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m);
+    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.m = new THREE.InstancedMesh(this.g, mat, 0); this.make(Math.min(cap, FEW)); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m);
     // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
     this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
+  }
+  // Room for `room` things. Most pools stand empty most of the time, so each begins small and grows as it fills, up to `cap`
+  make(room) {
+    const { m, tone } = this, list = (k, old) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(room * k).fill(1), k); if (old) a.array.set(old.array); return a.setUsage(THREE.DynamicDrawUsage); }, at = list(16, m.instanceMatrix);
+    if (tone) { m.instanceColor = tone; m.dispose(); m.instanceColor = null; }      // the graphics card gives up both old lists: of a mesh it frees the places and the colours
+    this.room = room; m.instanceMatrix = at; this.g.setAttribute('tone', this.tone = list(4, tone));
   }
   reaches(eye, light) {      // does the shadow of any close item show in the map of `light`?
     if (!this.g.boundingSphere) this.g.computeBoundingSphere(); const { center, radius } = this.g.boundingSphere, size = (center.length() + radius) * 1.2 + .5, e = this.m.instanceMatrix.array;      // a little more, for what sways or walks
@@ -25,7 +31,7 @@ export class Pool {
   begin() { this.n = 0; this.close = 0; }
   // data coordinates: x east, y north, z up, heading a (counter-clockwise from east)
   put(x, y, z, a, sx = 1, sy = 1, sz = 1, tone, tiltZ = 0, close = true, rise = 0) {
-    if (this.n >= this.cap) return false; const e = this.m.instanceMatrix.array, o = this.n * 16, c = Math.cos(a), s = Math.sin(a), ct = Math.cos(tiltZ), st = Math.sin(tiltZ);
+    if (this.n >= this.room) { if (this.n >= this.cap) return false; this.make(Math.min(this.cap, Math.ceil(this.room * 1.5))); } const e = this.m.instanceMatrix.array, o = this.n * 16, c = Math.cos(a), s = Math.sin(a), ct = Math.cos(tiltZ), st = Math.sin(tiltZ);
     e[o] = c * ct * sx; e[o + 1] = st * sx; e[o + 2] = -s * ct * sx; e[o + 3] = 0; e[o + 4] = -c * st * sy; e[o + 5] = ct * sy; e[o + 6] = s * st * sy; e[o + 7] = 0; e[o + 8] = s * sz; e[o + 9] = rise; e[o + 10] = c * sz; e[o + 11] = 0; e[o + 12] = x; e[o + 13] = z; e[o + 14] = -y; e[o + 15] = 1;
     if (tone) this.tone.array.set(tone, this.n * 4); if (close) { if (this.close < this.n) this.swap(this.close, this.n); this.close++; } this.n++; return true;
   }
@@ -94,7 +100,7 @@ export class Scatter {
   update(x, y, up = 0) {
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; if (this.version !== this.city.version) for (const t of this.city.tiles.values()) this.blocks(t); this.version = this.city.version;
     const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
-    const q = this.reach, near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) t.blocks.m.visible = t.blocks.m.count > 0 && this.city.dist(t.ref, x, y) < CARS * q;
+    const q = this.reach, fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) t.blocks.m.visible = t.blocks.m.count > 0 && this.city.dist(t.ref, x, y) < CARS * q;
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next
@@ -102,7 +108,7 @@ export class Scatter {
         this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], 1, grown(d, r * q), 1, undefined, 0, d < 70, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
-        this.cars[k][d < 34 * q ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);
+        this.cars[k][d < fine ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);
       }
     }
     for (const p of all) p.end(); this.contact.end(); for (const c of this.cars) { c[0].end(); c[1].end(); } return true;

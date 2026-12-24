@@ -411,7 +411,7 @@ const LOW = 2.75;                                       // m, a ground floor low
 const TALL = 90;                                        // m, from here on a roof carries red lamps for aircraft
 const FLOOR = 3.4;                                      // m, the wall of a building with a shop in it is at least this high over the sidewalk. The laser scan measures some roofs lower, where a street climbs or the edge of the roof stands above it
 
-function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, inLane) {
+function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, inLane) {
   const P = new Grow(Float32Array, 65536), N = new Grow(Int8Array, 65536), F = new Grow(Uint16Array, 65536), S = new Grow(Uint8Array, 65536), C = new Grow(Uint8Array, 65536), I = new Grow(Uint32Array, 65536);
   const balc = [], units = [];
   // The place on a wall in whole centimetres, in half the room: from its corner, up from the street (or down to BELOW metres under it), and how long and high the wall is. Roofs need none.
@@ -459,9 +459,15 @@ function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, inLane) {
         I.push(k, k + 1, k + 2, k, k + 2, k + 3); faces.push({ unit, own: st.id, k, n: 4, flat: [p[0], p[1]], nx, ny, at: nx * ax + ny * ay, u0: s0 + u, u1: s0 + w, z0: lo, z1: Math.max(hu, hw) });
       };
       // from afar no shop is drawn: then this wall is seen in its opening, a step further in than the deepest door, or behind the room that you can walk into
-      const behind = (f) => { const hall = ROOMS.find(({ at }) => Math.hypot(at[0] - ox - f.a[0] - f.t[0] * f.W / 2, at[1] - oy - f.a[1] - f.t[1] * f.W / 2) < 1), q = hall ? hall.deep + .3 : 1, like = { ...st, flags: own.flags | 1 }, k = P.n / 3; for (const [s, z] of [[f.u, z0], [f.u + f.W, z0], [f.u + f.W, f.top], [f.u, f.top]]) V(ax - ny * s - nx * q, ay + nx * s - ny * q, z, nx, ny, 0, s, z - st.front, L, z1 - st.front, like, st.rgb, por); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
+      // At a corner of the building it begins at the corner itself and runs slantwise to that step: straight on, it would stick out through the window round the corner
+      const behind = (f) => {
+        const hall = ROOMS.find(({ at }) => Math.hypot(at[0] - ox - f.a[0] - f.t[0] * f.W / 2, at[1] - oy - f.a[1] - f.t[1] * f.W / 2) < 1), q = hall ? hall.deep + .3 : 1, like = { ...st, flags: own.flags | 1 }, e = f.u + f.W, line = [[f.u, q], [e, q]];
+        if (!hall && f.W > 2.5) { if (f.u < .1) line.splice(0, 1, [f.u, 0], [f.u + 1, q]); if (e > L - .1) line.splice(-1, 1, [e - 1, q], [e, 0]); }
+        for (let j = 0; j + 1 < line.length; j++) { const k = P.n / 3; for (const [[s, d], z] of [[line[j], z0], [line[j + 1], z0], [line[j + 1], f.top], [line[j], f.top]]) V(ax - ny * s - nx * d, ay + nx * s - ny * d, z, nx, ny, 0, s, z - st.front, L, z1 - st.front, like, st.rgb, por); I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+      };
       if (!cut?.length) piece(0, L, z0); else { let u = 0; for (const f of cut) { if (f.u - u > .01) piece(u, f.u, z0); u = f.u + f.W; piece(f.u, u, f.top); behind(f); } if (L - u > .01) piece(u, L, z0); }
-      if (solid) segs.push(ax + ox, ay + oy, bx + ox, by + oy, z1);
+      // what stands on something else is solid too, from its foot up: nobody on the street gets there, but whoever flies does
+      const top = Math.max(at, bt, ...bends.map((q) => q[1])); if (solid) segs.push(ax + ox, ay + oy, bx + ox, by + oy, top); else if (raised && top - z0 > .5) raised.push(ax + ox, ay + oy, bx + ox, by + oy, top, z0);
       if (solid) canopies(st, r[i], [bx, by], L, z0, (t, z, w) => balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, 2, 78, 80, 80));
       if (por) runs(por, st, L, z0, z1, (t, z, w) => cut?.some((f) => z < f.top + .1 && t + w / 2 > f.u && t - w / 2 < f.u + f.W) || balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, ...rail(st)));
     }
@@ -528,11 +534,11 @@ function buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, inLane) {
 
 function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   const on = (bits) => (x, y) => { if (x < ox || y < oy || x >= ox + 400 || y >= oy + 400) return 0; const k = Math.min(799, (y - oy) * 2 | 0) * 800 + Math.min(799, (x - ox) * 2 | 0); return bits[k >> 3] >> (k & 7) & 1; }, inRoad = on(g.road);
-  const segs = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, roofs, homes, shops, inRoad, on(g.alley)), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
+  const segs = [], raised = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, on(g.alley)), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
   const lift = (x, y) => T.level(x, y) + (inRoad(x, y) ? 0 : KERB);      // a sidewalk is one kerb higher than the roadway
   // Logs and rocks lie on the sand, which below the seawall has its own heights. They stop whoever does not jump: half length, top.
   const shore = (x, y, kind) => { const k = Math.min(400, Math.round(y - oy)) * 401 + Math.min(400, Math.round(x - ox)), h = g.fore?.[k]; return h && !(h & 2048) ? (h & 1023) / 100 - 1 : kind > 33 && T.ground(x, y) < SEA ? Math.min(T.ground(x, y), SEA - .35) : lift(x, y); };
-  const HARD = { 31: [1.6, .6], 32: [2.4, .57], 33: [3.3, .53], 35: [.4, .95], 36: [.9, 1.6], 41: [1.1, .55] };
+  const HARD = { 31: [1.6, .65], 32: [2.4, .6], 33: [3.3, .57], 35: [.4, .95], 36: [.9, 1.6], 41: [1.1, .55] };
   // points: trees x,y,z,height,radius,kind · objects x,y,z,angle,kind · cars x,y,z,angle,seed
   // an object's kind also says what carries it: + 64 a bridge deck, + 128 a dock (pipeline/footing.py)
   const high = new Uint8Array(d.ok.length), trees = new Float32Array(d.th.length * 6), objs = new Float32Array(d.ok.length * 5), cars = new Float32Array(d.cs.length * 5);
@@ -541,7 +547,7 @@ function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   for (let i = 0; i < d.th.length; i++) { const x = d.txy[i * 2] / 50 + ox, y = d.txy[i * 2 + 1] / 50 + oy; trees.set([x, y, d.tk[i] & 32 ? T.deck(x, y) ?? T.level(x, y) : root(x, y, d.th[i] / 10), d.th[i] / 10, d.tr[i] / 20, d.tk[i] + (d.ts?.[i] || 0) * 256], i * 6); }
   for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
   for (let i = 0; i < d.cs.length; i++) { const x = d.cxy[i * 2] / 50 + ox, y = d.cxy[i * 2 + 1] / 50 + oy; cars.set([x, y, T.level(x, y), d.ca[i] / 65535 * Math.PI * 2, d.cs[i]], i * 5); }
-  return { light: flatter(coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
+  return { light: flatter(coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), raised: new Float32Array(raised), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
 }
 
 // the straight stretches of dock edge: [east, north of the middle, direction, length ...], with the water on the right

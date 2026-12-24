@@ -86,6 +86,11 @@ test('walls and roofs of a tile are sorted in when somebody comes near, once, an
   [...city.wallsNear(4410, 10)]; assert.equal(city.walls.size, n); assert.equal(city.asleep.size, 17); city.drop(city.tiles.get('10_0')); city.drop(city.tiles.get('3_0')); assert.equal([...city.wallsNear(4405, 10)].length, 0); assert.equal(city.asleep.size, 16);
 });
 
+test('the walls that begin high up are sorted in only while somebody flies like a gull', () => {
+  const { city, settle } = world(), { wait } = city; city.wait = function (t, d) { const [x, y] = t.at; wait.call(this, t, { walls: d.walls, rails: d.rails, roofs: d.roofs, raised: new Float32Array([x + 390, y + 10, x + 396, y + 10, 40, 20]) }); };
+  const up = () => [...city.wallsNear(4410, 10)].filter((s) => s.kind === 4 && s.id === '10_0'); settle(200); assert.equal(up().length, 0); city.high = true; assert.ok(up().length > 0); assert.equal(up()[0].bot, 20); const n = city.upper.size; up(); assert.equal(city.upper.size, n); city.drop(city.tiles.get('10_0')); assert.equal(up().length, 0);
+});
+
 test('a thread that dies gives its tile back, and another one takes its place', () => {
   const c = Object.create(City.prototype), t = { id: '1_1', state: 1 }, w = { free: false, job: t, terminate() { this.ended = true; } }; let hired = 0; Object.assign(c, { workers: [w], tiles: new Map(), busy: 1, failed: 0, lost: 6, hire: () => hired++ });
   let stale = 0; globalThis.loading = { stale: () => stale++, open() {} }; c.lose(w, 'gone'); delete globalThis.loading; assert.equal(w.ended, true); assert.equal(t.state, 0); assert.equal(c.busy, 0); assert.equal(stale, 1, 'the seventh time the page starts afresh'); c.lose(w, 'again'); assert.equal(stale, 1); assert.equal(t.tries, undefined, 'it never spoke, so the tile is not to blame');

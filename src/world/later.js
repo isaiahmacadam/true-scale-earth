@@ -6,11 +6,15 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Site, surfaced } from './site.js';
 import { pack } from './slim.js';
-import { handOver } from './small.js';
+import { away, handOver, pixel } from './small.js';
+import { aside } from './afar.js';
 import { U } from '../core/shared.js';
 
 const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camera to a group: detailed, with its small parts, and how much further until it is given back
 const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
+
+// gives back what a detailed version holds, the written signs of its shops too
+const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
 
 // a Site that only stands for a while: what is put into it needs no loading of its own
 export const passing = (terrain) => Object.assign(new Site(terrain), { passing: true });
@@ -22,7 +26,7 @@ export function later(s, parts, { size = 8, spread = 38 } = {}) {
   for (const p of parts) { let g = groups.findLast((q) => q.list.length < size && apart(q.at, p.at) < spread); if (!g) groups.push(g = { list: [], made: null, work: null }); g.list.push(p); g.at = [0, 1, 2].map((k) => g.list.reduce((n, q) => n + q.at[k], 0) / g.list.length); }
   const all = new THREE.Group(), shapes = groups.map((g) => { g.r = Math.max(...g.list.map((p) => apart(p.at, g.at) + p.r)); const one = new Site(terrain); for (const p of g.list) p.far(one); return one.kit.build(); });
   let end = 0; shapes.forEach((q, i) => { groups[i].from = end; groups[i].to = end += q.index.count; });
-  const joined = mergeGeometries(shapes, false); joined.computeBoundingSphere(); const mesh = surfaced(joined); all.add(mesh); s.extra.push(all);
+  const joined = mergeGeometries(shapes, false); joined.computeBoundingSphere(); joined.userData.rods = shapes.flatMap((q, i) => q.userData.rods.map((r) => r.map((n) => n + groups[i].from))); const mesh = surfaced(joined); all.add(mesh); s.extra.push(all);
   // the simple shape leaves out the groups that stand there in detail: their corners all lie in one point
   const simple = all.userData.simple = { mesh, own: mesh.geometry.index.array.slice(), start: 0, groups };
   const refresh = (g) => { const to = simple.mesh.geometry.index, { own, start } = simple; if (g.made) to.array.fill(to.array[start + g.from], start + g.from, start + g.to); else to.array.set(own.subarray(g.from, g.to), start + g.from); to.addUpdateRange(start + g.from, g.to - g.from); to.needsUpdate = true; if (simple.mesh === mesh) mesh.visible = groups.some((q) => !q.made); };
@@ -32,7 +36,7 @@ export function later(s, parts, { size = 8, spread = 38 } = {}) {
   }
   // Phones draw no shadows of the small parts: the shadow of a moulding is finer than what a small screen shows, and every part would be drawn twice
   const shade = (g) => { const on = U.uLevel.value > 0; if (g.casts !== on) g.fine.traverse((o) => { if (o.userData.casts ??= o.castShadow) o.castShadow = on; }); g.casts = on; };
-  const drop = (g) => { all.remove(g.made); g.made.traverse((o) => o.geometry?.dispose()); g.made = g.fine = g.casts = null; refresh(g); };
+  const drop = (g) => { all.remove(g.made); clear(g.made); g.made = g.fine = g.casts = null; refresh(g); };
   const was = new THREE.Vector3(1e6, 0, 0);
   const step = all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach(); let next = null;
@@ -53,7 +57,7 @@ export function visited(s, [x, y], reach, makes, { solid = false } = {}) {
   function* build() { const d = passing(terrain); for (const make of makes) { make(d); yield; } all.add(made = d.finish()); ({ moving } = d); work = null; }
   const step = all.userData.settle = (...now) => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = Math.hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach;
-    if (all.visible && !made) { work ||= build(); if (jump) for (const _ of work); else work.next(); } else if (far > reach + 200) { if (made) { all.remove(made); made.traverse((o) => o.geometry?.dispose()); } made = work = null; moving = []; }
+    if (all.visible && !made) { work ||= build(); if (jump) for (const _ of work); else work.next(); } else if (far > reach + 200) { if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
     if (all.visible && made && now.length) for (const move of moving) move(...now);
   };
   s.moving.push(step); (s.later ||= []).push((site) => { for (const make of makes) make(site); }); return all;
@@ -71,7 +75,7 @@ export function whole(s) { for (const make of s.later || []) make(s); s.later = 
 // The simple shapes of all streets of one neighbourhood as a single object, once they are all there: from afar the whole old town is
 // then drawn in one go instead of one for each street, and a phone can only draw some hundred things in time. Streets further apart
 // than TOWN get an object of their own: that keeps the places in 8 bytes, in steps of 2.5 cm at most, and leaves out what is behind you.
-// With fewer than 65,536 corners a corner is counted in 2 bytes instead of 4, which is worth a few objects more (`most`).
+// Far away an even simpler shape stands in for it, see afar.js. With fewer than 65,536 corners a corner is counted in 2 bytes instead of 4, which is worth a few objects more (`most`).
 const TOWN = 1600, NONE = new THREE.BufferGeometry();
 export function together(models, most = Infinity) {
   const towns = []; for (const s of models.flatMap((m) => m.children.map((o) => o.userData.simple).filter(Boolean))) {
@@ -81,12 +85,13 @@ export function together(models, most = Infinity) {
   return towns.filter((t) => t.list.length > 1).map((t) => join(t.list));
 }
 function join(list) {
-  let n = 0, k = 0; for (const { mesh: m, own } of list) { n += m.geometry.attributes.position.count; k += own.length; }
-  const pos = new Float32Array(n * 3), look = new Uint16Array(n * 2), Num = n < 65536 ? Uint16Array : Uint32Array, index = new Num(k), geo = new THREE.BufferGeometry(), all = new THREE.Mesh(geo, list[0].mesh.material), v = new THREE.Vector3(); n = k = 0;
+  const rods = []; let n = 0, k = 0; for (const { mesh: m, own } of list) { n += m.geometry.attributes.position.count; k += own.length; }
+  const pos = new Float32Array(n * 3), look = new Uint16Array(n * 2), Num = n < 65536 ? Uint16Array : Uint32Array, index = new Num(k), whole = new Num(k), geo = new THREE.BufferGeometry(), all = new THREE.Mesh(geo, list[0].mesh.material), v = new THREE.Vector3(); n = k = 0;
   for (const s of list) {
     const { mesh: m } = s, p = m.geometry.attributes.position; m.updateMatrix(); for (let i = 0; i < p.count; i++) v.fromBufferAttribute(p, i).applyMatrix4(m.matrix).toArray(pos, (n + i) * 3);
-    look.set(m.geometry.attributes.look.array, n * 2); s.own = Num.from(s.own, (i) => i + n); s.start = k; index.set(s.own, k); for (const g of s.groups) if (g.made) index.fill(index[k + g.from], k + g.from, k + g.to);
+    look.set(m.geometry.attributes.look.array, n * 2); s.own = Num.from(s.own, (i) => i + n); s.start = k; index.set(s.own, k); whole.set(s.own, k); for (const r of m.geometry.userData.rods) rods.push(r.map((i) => i + k)); for (const g of s.groups) if (g.made) index.fill(index[k + g.from], k + g.from, k + g.to);
     n += p.count; k += s.own.length; m.removeFromParent(); m.geometry.dispose(); m.geometry = NONE; s.mesh = all;      // the streets still know their old object, but nothing in it
   }
-  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('look', new THREE.BufferAttribute(look, 2)); pack(all, TOWN); geo.computeBoundingSphere(); handOver(geo).setIndex(new THREE.BufferAttribute(index, 1)); all.receiveShadow = true; return all;
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('look', new THREE.BufferAttribute(look, 2)); geo.setIndex(new THREE.BufferAttribute(whole, 1)); geo.userData.rods = rods; const { far } = aside(geo).userData, both = geo.index.array; both.set(index); pack(all, TOWN, false); geo.computeBoundingSphere(); handOver(geo).setIndex(new THREE.BufferAttribute(both, 1)); all.receiveShadow = true;
+  if (far) all.onBeforeRender = (r, s, camera, g) => { const on = away(all, camera) * pixel(r, camera) > far.off; g.setDrawRange(on ? far.start : 0, on ? far.count : far.start); }; return all;
 }

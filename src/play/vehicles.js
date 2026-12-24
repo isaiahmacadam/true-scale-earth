@@ -38,10 +38,11 @@ export const VEHICLES = {
     mass: 2900, wing: 29, // kg with people on board, m² of wing
     lift: 4.3,            // most the wing can lift with the flaps right out, as a coefficient: twice a real one, so that it can fly very slowly
     cd0: .05, cdi: .042,  // drag of the body, and drag that comes with lift
-    thrust: 10500, power: 560000,     // N at a standstill, W that the propeller turns into thrust
+    thrust: 10500, power: 560000, bite: 82,     // N at a standstill, W that the propeller turns into thrust, and m/s at which its blades have lost half their grip on the air
     boostThrust: 24000, boostPower: 2.7e6,     // the same with boost held: far more than any real one, just for fun
     off: 30, free: 43,              // m/s, 108 km/h: the wing carries it off the water from here, with the nose up
-    slow: 20.8, cruise: 46, fast: 72, boost: 111,      // m/s: 75, 165, 260 and 400 km/h
+    slow: 20.8, cruise: 46,      // m/s: 75 and 165 km/h
+    fast: 72, boost: 146,           // m/s, 260 and 525 km/h: where the air holds as much as the propeller pulls, in level flight. No limits: a dive goes past them
     skim: 54,             // m/s, up to this speed it can touch down on the water
     nose: 24, dive: 30, nimble: 17,   // degrees the nose goes up and down, and degrees a second while the key is held
     loop: 75, swift: 42,  // the same with Space held

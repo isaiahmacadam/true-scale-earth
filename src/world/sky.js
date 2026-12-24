@@ -30,7 +30,7 @@ export class Sky {
     Object.defineProperty(s, 'autoUpdate', { get: () => this.sun.intensity > 0 || !s.map });
     // tall towers stand well outside the shadow range: raise the caster ceiling
     const up = s.updateMatrices.bind(s), dir = new THREE.Vector3();
-    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; const more = this.veil ? (cam.matrixWorld.elements[13] + LOW - c.position.y) / dir.y : 380; c.position.addScaledVector(dir, more); c.far = Math.max(60, c.far + more); c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
+    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.dot = (c.right - c.left) / s.mapSize.x; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; const more = this.veil ? (cam.matrixWorld.elements[13] + LOW - c.position.y) / dir.y : 380; c.position.addScaledVector(dir, more); c.far = Math.max(60, c.far + more); c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
     scene.add(this.sun);
     // Drawn after everything solid, at the farthest depth, so it only costs where the sky is really in view.
     const dome = (f, env) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: !env, uniforms: U, vertexShader: env ? 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 10., 1.); }' : `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.);
@@ -80,7 +80,7 @@ export class Sky {
     m.power = air.power; m.white.fromArray(white); m.lamp.copy(sd); m.moonlight.copy(C('#8fa8d8')).multiplyScalar(moon && up ? .10 * lune.lit * night : 0);
     // under a low sun most of a city lies in shade, and the eye opens up for it
     const low = THREE.MathUtils.smoothstep(e, -5, 2) * (1 - THREE.MathUtils.smoothstep(e, 8, 26));
-    this.exposure = THREE.MathUtils.lerp(1.22, 1.62, night) * (1 + grey * .34 * (1 - night)) * (1 + .46 * low * (1 - .6 * grey)); this.renderer.toneMappingExposure = this.exposure;
+    this.exposure = THREE.MathUtils.lerp(1.22, 1.48, night) * (1 + grey * .34 * (1 - night)) * (1 + .46 * low * (1 - .6 * grey)); this.renderer.toneMappingExposure = this.exposure;
     // the hour or the weather jumped: paint the whole sky at once, otherwise a small block of the next one
     const jump = force || !(Math.abs(e - this.shownE) < 2.5 && Math.abs(cover - this.shownC) < .3); if (jump) this.map.stale = true;
     if (!this.map.update(this.clock = (this.clock || 0) + dt)) return; this.shownE = e; this.shownC = cover;

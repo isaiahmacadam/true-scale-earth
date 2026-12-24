@@ -2,21 +2,22 @@
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
 import { dip } from '../city/ramps.js';
 export class Solid {
-  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); }
+  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; }
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
-  // may reach over the edge of its tile, so the tiles around are woken too.
-  wait(t, d) { t.segs = []; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); }
+  // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, and only
+  // a gull gets there: they wait until somebody sets `high`
+  wait(t, d) { t.segs = []; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); if (d.raised?.length) this.upper.set(t.id, { t, raised: d.raised }); }
   wake(x, y) {
-    if (!this.asleep?.size) return; const e = this.man.grid || this.man.extent, S = this.man.tile, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S);
-    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const id = `${i + a}_${j + b}`, w = this.asleep.get(id); if (!w) continue; this.asleep.delete(id); w.t.segs = [...this.addWalls(w.walls, id, 0), ...this.addWalls(w.rails, id, 2)]; this.addRoofs(w.roofs, id); }
+    const high = this.high && this.upper.size; if (!this.asleep?.size && !high) return; const e = this.man.grid || this.man.extent, S = this.man.tile, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const id = `${i + a}_${j + b}`, w = this.asleep.get(id), u = high && this.upper.get(id); if (w) { this.asleep.delete(id); w.t.segs = [...this.addWalls(w.walls, id, 0), ...this.addWalls(w.rails, id, 2)]; this.addRoofs(w.roofs, id); } if (u) { this.upper.delete(id); u.t.segs = [...u.t.segs, ...this.addWalls(u.raised, id, 4)]; } }
   }
 
-  // wall segments in a 16 m hash, for collisions. kind: 0 a wall, 2 a rail with air below it, 3 a doorway, open to who walks
+  // wall segments in a 16 m hash, for collisions. kind: 0 a wall, 2 a rail with air below it, 3 a doorway, open to who walks, 4 a wall that begins high up, on top of something else
   addWalls(a, id, kind) {
-    const keys = new Set(), n = kind === 2 ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
+    const keys = new Set(), low = kind === 2 || kind === 4, n = low ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
     for (let i = 0; i < a.length; i += n) {
-      const s = { id, kind, ax: a[i], ay: a[i + 1], bx: a[i + 2], by: a[i + 3], top: a[i + 4], bot: kind === 2 ? a[i + 5] : -1e9 }, L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
+      const s = { id, kind, ax: a[i], ay: a[i + 1], bx: a[i + 2], by: a[i + 3], top: a[i + 4], bot: low ? a[i + 5] : -1e9 }, L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
       if (!(L < 500)) { console.error(`${id}: a wall of ${Math.round(L)} m from ${s.ax}, ${s.ay} is left out`); continue; }      // no real wall is that long: the numbers have slipped
       for (let k = 0; k <= m; k++) { const key = `${Math.floor((s.ax + (s.bx - s.ax) * k / m) / 16)},${Math.floor((s.ay + (s.by - s.ay) * k / m) / 16)}`; if (key === last) continue; last = key; keys.add(key); const l = this.walls.get(key); if (l) { if (l.at(-1) !== s) l.push(s); } else this.walls.set(key, [s]); }
     }
@@ -35,10 +36,10 @@ export class Solid {
   }
   dropRoofs(id) { for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
   roofsAt(x, y) { this.wake(x, y); return this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) || []; }
-  // the highest roof at a point that is no higher than z, or -Infinity
-  roof(x, y, z) {
+  // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
+  roof(x, y, z, not) {
     let best = -Infinity; for (const f of this.roofsAt(x, y)) {
-      if (f.tri ? false : f.top > z || f.top <= best) continue; let c = false;
+      if (not && f.id === not || (f.tri ? false : f.top > z || f.top <= best)) continue; let c = false;
       for (const r of f.rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
       if (!c) continue; let h = f.top;
       for (let i = 0, t = f.tri; t && i < t.length; i += 9) { const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], w = ux * vy - vx * uy; if (Math.abs(w) < 1e-6) continue; const px = x - t[i], py = y - t[i + 1], u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u >= 0 && v >= 0 && u + v <= 1) { h = t[i + 2] + (t[i + 5] - t[i + 2]) * u + (t[i + 8] - t[i + 2]) * v; break; } }
@@ -61,7 +62,9 @@ export class Solid {
   // grass, sand, gravel and earth, which give way under a float
   soft(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.soft) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return +!!(t.soft[k >> 3] >> (k & 7) & 1 && !(t.road[k >> 3] >> (k & 7) & 1) || this.sand(x, y)); }
   // sand, on a beach or below a seawall, where the exact ground is loaded
-  sand(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), m = this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; return m === 4 || m === 32; }
+  sand(x, y) { const m = this.cover(x, y); return m === 4 || m === 32; }
+  lawn(x, y) { return this.cover(x, y) === 2; }
+  cover(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s); return this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; }
   // height of the planks of a mapped dock, or null
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }
   *wallsNear(x, y) { this.wake(x, y); const i = Math.floor(x / 16), j = Math.floor(y / 16); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const l = this.walls.get(`${i + a},${j + b}`); if (l) yield* l; } }

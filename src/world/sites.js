@@ -56,19 +56,24 @@ function house(st, o, f, low) {
 }
 
 // A tower crane: beside the frame where the lot has room for it, or up through a corner of the floors
-function crane(st, o, f, g, luck) {
+export function crane(st, o, f, g, luck) {
   const [, , a, L, W] = o.b, poly = ringOf(o), at = [[L / 2 + 2.4, 0], [-L / 2 - 2.4, 0], [0, W / 2 + 2.4], [0, -W / 2 - 2.4]].find(([u, v]) => within(poly, ...f.at(u, v), 1.7)) || [L / 2 - 4, W / 2 - 4], c = { c: CRANES[Math.floor(luck * CRANES.length)], r: .5, m: .1 };
   const [x, y] = f.at(...at), H = Math.max(28, Math.min(g.up + 4, o.n + 1) * g.high + 13), far = Math.max(...poly.map(([X, Y]) => Math.hypot(X - x, Y - y))), J = clamp(far + 6, 32, 58), m = st.from(x, y, a); m.z = f.z;
   const s = .85, up = (k, u, v, h, w, e, z) => st.rod(k, [u, v, h], [w, e, z], .065, c, 3); st.box(m, 4.6, 1.2, 4.6, concrete, 0, 0, .3);
   for (const u of [-s, s]) for (const v of [-s, s]) st.box(m, .17, H, .17, c, u, v, H / 2 + .5);
   const n = Math.round(H / 2.6), d = H / n; for (let i = 0; i < n; i++) { const p = .5 + i * d, q = p + d, k = i % 2 ? 1 : -1; up(m, -s * k, -s, p, s * k, -s, q); up(m, s * k, s, p, -s * k, s, q); up(m, -s, s * k, p, -s, -s * k, q); up(m, s, -s * k, p, s, s * k, q); }
   // the arm turns with the wind when nobody works, each a little differently
-  const j = st.from(x, y, luck * 6.2832); j.z = f.z; const z = H + 1.4; st.box(j, 2.2, 1.1, 2.2, c, 0, 0, H + .7); st.box(j, 1.5, 1.9, 1.3, { c: '#c9d2d4', r: .12 }, 1.3, 1.6, z + .2);
+  const j = st.from(x, y, luck * 6.2832); j.z = f.z; const z = H + 1.4; st.box(j, 2.2, 1.3, 2.2, c, 0, 0, H + .8); st.box(j, 1.5, 1.9, 1.3, { c: '#c9d2d4', r: .12 }, 1.3, 1.6, z + .2);
   for (const v of [-.7, .7]) st.box(j, J + 1, .16, .16, c, J / 2, v, z); st.box(j, J - 2, .16, .16, c, J / 2 - 1, 0, z + 1.35);
   const k = Math.round(J / 2.4), w = J / k; for (let i = 0; i < k; i++) { const u = i * w; for (const v of [-.7, .7]) up(j, u, v, z, Math.min(J - 2, u + w / 2), 0, z + 1.35); up(j, Math.min(J - 2, u + w / 2), 0, z + 1.35, u + w, i % 2 ? .7 : -.7, z); }
   const B = J * .3; for (const v of [-.6, .6]) st.box(j, B, .2, .2, c, -B / 2, v, z); st.box(j, B, .06, 1.3, frame, -B / 2, 0, z + .12); for (let i = 0; i < 3; i++) st.box(j, .8, 2.6, 1.7, raw, -B + .7 + i, 0, z - .5);
-  st.box(j, .3, 6, .3, c, 0, 0, z + 3); for (const [u, h] of [[J * .62, 1.4], [J * .3, 1.4], [-B + 1, .2]]) st.rod(j, [0, 0, z + 5.9], [u, 0, z + h], .06, frame, 3); st.box(j, .7, .7, .7, red, 0, 0, z + 6.3); st.box(j, .5, .5, .5, red, J + .3, 0, z + .2); st.box(j, .5, .5, .5, red, -B, 0, z + .9);
-  for (const v of [-1, 1]) st.box(j, .35, .8, 1.3, bulb, 0, v * 1.5, z - 2.2);     // the big lamps under the arm
+  st.box(j, .3, 6, .3, c, 0, 0, z + 3); for (const [u, h] of [[J * .62, 1.4], [J * .3, 1.4], [-B + 1, .2]]) st.rod(j, [0, 0, z + 5.9], [u, 0, z + h], .06, frame, 3);
+  // the red lamps for aircraft: at the end of the arm on a beam across its two edges, behind on the deck, and on top. Each on a short post
+  st.box(j, .16, .16, 1.56, c, J + .42, 0, z); for (const v of [-.7, .7]) st.rod(j, [J - 1, 0, z + 1.35], [J + .42, v, z], .065, c, 3);
+  for (const [u, h, l] of [[J + .42, z + .05, .4], [-B + .15, z + .1, .7], [0, z + 5.95, .3]]) { st.rod(j, [u, 0, h], [u, 0, h + l], .05, frame, 5); st.box(j, .3, .07, .3, frame, u, 0, h + l); st.k.cyl(.16, .1, .34, 8, red, ...st.p(j, u, 0, h + l + .2)); }
+  for (const v of [-1, 1]) { st.box(j, .35, .8, 1.3, bulb, 0, v * 1.75, z - 2.2); st.rod(j, [0, v * .9, z - .7], [0, v * 1.75, z - 1.9], .06, frame, 4); }     // the big lamps under the arm, each on its bracket
+  // for a bird: along the top of the arm, along the arm at the back, and the very top of the mast
+  const e = (u, h) => [...j.at(u, 0), f.z + h]; st.lines?.push([e(1.5, z + 1.43), e(J - 2.2, z + 1.43)], [e(-1.5, z + .2), e(-B + .7, z + .2)], [e(0, z + 6.62), e(.01, z + 6.62)], [e(J + .42, z + .82), e(J + .43, z + .82)]);
   const u = J * (.35 + .5 * chance(x, y, 5)), hook = Math.max(g.top + 6, H * .55); st.box(j, 1.6, .3, 1.5, frame, u, 0, z - .25); for (const v of [-.22, .22]) st.rod(j, [u, v, z - .3], [u, v, hook], .035, dark, 3); st.box(j, .5, .8, .6, c, u, 0, hook - .3);
 }
 

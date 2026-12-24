@@ -11,7 +11,7 @@ import { STAND, strideLength } from '../world/gait.js';
 import { swell } from '../world/swell.js';
 const smooth = (t) => { const u = min(1, max(0, t)); return u * u * (3 - 2 * u); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, max, min, abs, PI } = Math;
 // object kind -> where a gull stands on it, metres above its foot: railings, granite, lamps, logs
-export const PERCH = { 16: 1.10, 17: 1.10, 18: 1.10, 19: 1.10, 20: .40, 21: .51, 30: .40, 22: 3.52, 23: 3.62, 31: .61, 32: .59, 33: .54 };
+export const PERCH = { 16: 1.12, 17: 1.11, 18: 1.11, 19: 1.11, 20: .36, 21: .51, 30: .34, 22: 3.96, 23: 4.11, 31: .65, 32: .60, 33: .57 };
 const AROUND = 150, CRUISE = 8.5, SHY = 5.5, TAME = 2.3;     // metres; metres a second; how near you may come to one on a perch or on the water, and to one that walks
 const WALK = .42, RUN = 2.7, LIFT = 2.1;                      // metres a second, guesses: no source found for the steps of a gull
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt)), toward = (v, to, most) => v + clamp(to - v, -most, most);

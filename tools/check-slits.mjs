@@ -4,14 +4,14 @@
 // What is left of them, below the ground or open on purpose, is counted for each model in cities/<city>/open-backs.json.
 // usage: node tools/check-slits.mjs [city] [model...]
 import * as THREE from 'three'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js'; import { panes } from '../src/world/oldshops.js';
 
 const NARROW = .08, WIDE = .3, TALL = 1.2, CELL = 2, TOUCH = .02;        // metres: width of a slit, least height, search grid, how close a surface has to be to close an edge
 const key = (x, y, z) => ((x + 4096) * 8192 + y + 4096) * 512 + z + 64;
 
 // Every triangle of a model, as three corners [x, y, z] in city metres
 function triangles(site) {
-  const out = [];
+  const out = panes(site);
   for (const kit of [site.kit, site.glass, site.thin]) if (kit.parts.length) { const g = kit.build(), a = g.attributes.position, ix = g.index, n = ix ? ix.count : a.count, at = (i) => { const v = ix ? ix.getX(i) : i; return [a.getX(v), -a.getZ(v), a.getY(v)]; }; for (let i = 0; i < n; i += 3) out.push([at(i), at(i + 1), at(i + 2)]); }
   return out;
 }

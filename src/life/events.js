@@ -71,7 +71,7 @@ class Run {
     this.all = all; this.cast = []; this.things = []; this.time = 0; const P = all.people, r = P.rnd, way = this.way = place.way || new Way(P, place.at, 125); if (!place.way) { if (way.L < 110) return; const far = (s) => { way.at(s, 0, Q); return hypot(Q.x - me.x, Q.y - me.y); }; if (far(way.L - 1) > far(1)) way.flip(); } const from = way.at(3, 0, {});        // they come from the farther end if (hypot(from.x - me.x, from.y - me.y) < 45 && !fresh) return;
     const shirt = event.shirt && pack(event.shirt); let gap = 0;
     for (let i = 0; i < n; i++) {      // `gap`: how far behind the first; the pack gets thinner towards its end
-      const last = i === n - 1, mate = i === n - 2, s = (place.start || 1) - gap, o = way.at(max(0, s), 0, {}), p = all.put('jog', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'trot'); Object.assign(p, { moves: true, run: s, gap, home: last ? .45 : mate ? -.45 : [-.75, .1, .9][i % 3] + (r() - .5) * .35, lane: 0, v: 2.6, swing: r() * 6, last, mate, puff: 9 + r() * 5, zTo: o.z, notice: r() < .3 });
+      const last = i === n - 1, mate = i === n - 2, s = (place.start || 1) - gap, o = way.at(max(0, s), 0, {}), p = all.put('jog', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'trot', 'run'); Object.assign(p, { moves: true, run: s, gap, home: last ? .45 : mate ? -.45 : [-.75, .1, .9][i % 3] + (r() - .5) * .35, lane: 0, v: 2.6, swing: r() * 6, last, mate, puff: 9 + r() * 5, zTo: o.z, notice: r() < .3 });
       p.lane = p.home; if (shirt && r() < .55) p.tone[2] = shirt; if (last) p.lines = event.behind; if (s < 0 || !fresh) p.grow = 0; this.cast.push(p); gap += i % 3 === 2 ? 1.5 + r() * 1.1 + i * .10 : .35 + r() * .5; if (i === n - 3) gap += 9;
     } this.pace = 2.55 + r() * .2;
   }
@@ -83,7 +83,7 @@ class Run {
       else if (p === mate) want = tail.v + clamp((tail.run + .5 - p.run) * .8, -.8, .8); else want = this.pace + clamp((head.run - p.gap - .5 * sin(this.time * .13 + p.swing) - p.run) * .35, -.6, .7);
       p.v += clamp(want - p.v, -1.6 * dt, 1.4 * dt); p.run += p.v * dt;
       if ((p.n + P.frame) % 3 === 0) this.dodge(p, me); const s = clamp(p.run, 0, way.L - .01); p.lane += clamp(p.home + (p.off || 0) - p.lane, -.95 * dt, .95 * dt); way.at(s, p.lane, Q); { const X = Q.x - p.x, Y = Q.y - p.y, d = hypot(X, Y), k = d > 0 ? min(1, (p.v * 1.5 + .4) * dt / d) : 0; p.x += X * k; p.y += Y * k; clear(p, me, .95); p.l = Q.l; p.r = Q.r; } way.at(min(way.L - .01, s + 1.4), p.lane, Q); turnTo(p, atan2(Q.y - p.y, Q.x - p.x), dt, 3.4);
-      if (p.d < 45 ? (p.n + P.frame) % 4 === 0 : (p.n + P.frame) % 12 === 0) p.zTo = T.surface(p.x, p.y, Q.z + .7); p.z += clamp((p.zTo ?? Q.z) - p.z, -dt * 2, dt * 2); all.idle(p, p.v > 2.95 ? 'jog' : p.v > 1.9 ? 'trot' : 'brisk'); if (p.run < 0) p.grow = 0;
+      P.tread(p, dt, Q.z); all.idle(p, p.v > 2.95 ? 'jog' : p.v > 1.9 ? 'trot' : 'brisk'); if (p.run < 0) p.grow = 0;
     }
     // at the end of the way they run on, out of sight; close to you they turn round and come back
     if (head.run >= way.L - .5) { if (hypot(head.x - me.x, head.y - me.y) < 70) this.back(); else for (const p of cast) if (p.run >= way.L - .5) p.gone = true; }
@@ -136,7 +136,7 @@ class Lesson {
   constructor(all, place, me, now, event, n) {
     this.all = all; this.cast = []; this.things = []; this.walls = []; this.time = 0; this.kind = event.what; const P = all.people, r = P.rnd, T = P.terrain, [x, y] = place.at, a = this.a = atan2(place.look[1] - y, place.look[0] - x), yoga = this.kind === 'yoga', gap = yoga ? [2.7, 1.7] : [2.1, 2.0], moves = this.moves = MOVES[this.kind]; this.long = moves.reduce((t, m) => t + m[3], 0);
     const z0 = T.surface(x, y, T.ground(x, y) + 1), at = (f, e) => [x + cos(a) * f - sin(a) * e, y + sin(a) * f + cos(a) * e], wide = n > 11 ? 5 : 4, seat = (X, Y, face, role) => {
-      const z = T.surface(X, Y, T.ground(X, Y) + 1); if (!all.free(X, Y) || abs(z - z0) > .6) return null; const p = all.put(role, X, Y, [X + cos(face), Y + sin(face)], 'stand'); p.holds = ''; P.bare(p, ['coat', 'skirt', 'umbrella']); p.turn = face; p.notice = false; p.late = .15 + r() * .8; this.cast.push(p);
+      const z = T.surface(X, Y, T.ground(X, Y) + 1); if (!all.free(X, Y) || abs(z - z0) > .6) return null; const p = all.put(role, X, Y, [X + cos(face), Y + sin(face)], 'stand', this.kind); p.holds = ''; P.bare(p, ['coat', 'skirt', 'umbrella']); p.turn = face; p.notice = false; p.late = .15 + r() * .8; this.cast.push(p);
       if (yoga) {        // the mat follows the slope of the lawn and lies on its highest spot
         const h = (f, e) => { const u = X + cos(face) * f - sin(face) * e, v = Y + sin(face) * f + cos(face) * e; return T.surface(u, v, T.ground(u, v) + 1); }, up = (h(.9, 0) - h(-.9, 0)) / 1.8; let lift = 0; for (const f of [-.9, -.45, 0, .45, .9]) for (const e of [-.44, 0, .44]) lift = max(lift, h(f, e) - z - f * up); lift = min(lift, .08) + .012;
         p.tone2[0] = p.tone[0]; this.things.push({ kind: 'towel', x: X, y: Y, z: z + lift, a: face, tilt: atan2(up, 1), tone: MATS[floor(r() * MATS.length)] }); p.moves = p.firm = true; p.z += lift + .008; const b = (f) => [X + cos(face) * f, Y + sin(face) * f]; this.walls.push(...P.city.addWalls(new Float32Array([...b(-.8), ...b(.8), z + .8]), this, 0));

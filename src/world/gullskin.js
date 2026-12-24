@@ -9,7 +9,7 @@ import { Pool } from './scatter.js';
 
 // vColor: kind of surface and number of the feather, place along it, place across it. vRest: where the point lies on a gull that
 // spreads its wings. Everything finer than a dot of the screen fades out (fine_), so that nothing flickers from further away.
-const SKIN = /* glsl */`varying vec3 vRest; uniform float uWinter, uFold; float fine_, high_;
+const SKIN = /* glsl */`varying vec3 vRest; uniform float uWinter, uFold, uYoung; float fine_, high_;
 // Feathers that lie over each other like tiles, tips towards +x: how far it is to the tip of the one seen here, how far behind the tip of the one above, place across
 vec3 tiles(vec2 q, float wide, float more){ float n = floor(q.x), a = fract(q.y / (wide + more * (n - 1.)) + .5 * mod(n - 1., 2.) + .21 * sin(n * 4.1 - 4.1)) - .5, tip = n + .55 * (1. - 4. * a * a); if (q.x < tip) return vec3(tip - q.x, 1., a); float b = fract(q.y / (wide + more * n) + .5 * mod(n, 2.) + .21 * sin(n * 4.1)) - .5; return vec3(n + 1. + .55 * (1. - 4. * b * b) - q.x, q.x - tip, b); }
 // how well a pattern with this many rows and feathers can be seen: 1 up close, 0 when they get narrower than two dots
@@ -41,6 +41,11 @@ vec4 gull(vec3 k, vec3 o){
     if (zn == 7) c = mix(grey * .97, white, smoothstep(.80, .835, u + a * a * .03)); if (zn == 8) c = mix(grey, white, smoothstep(.80, .86, u + a * a * .05)); if (zn == 9) c = white * .97;
     float dim = zn == 9 ? .6 : 1., see = seen(vec2(v * .5, u * 2.)); c *= mix(1., .965 + .05 * barb, px) * (1. - .26 * dim * shaft * px) * (1. - .42 * dim * edge * see) * mix(1. - .20 * dim * see, 1. + .08 * dim * see, vane) * mix(.74, 1., smoothstep(.0, .5, u)); r = .7; }
   if (zn == 10) { float scale = abs(fract(u * 11.) - .5) * 2., old = vnoise(vec2(u * 9., v * 5. + o.x * 90.)); c = mix(vec3(.47, .215, .20), vec3(.36, .15, .145), smoothstep(.72, .98, scale) * px); c *= .82 + .3 * old; if (u > 1.9) c = vec3(.46, .21, .20) * (.8 + .3 * old); r = .48; high_ = -smoothstep(.8, 1., scale) * .0002; }
+  // in its first year brown and mottled all over, every feather with a pale edge, and the bill dark; before that, from 1.5 on, grey down with spots
+  if (uYoung > 0.) {
+    float lum = dot(c, vec3(.33)), spot = vnoise(vec2(o.x * 95., atan(o.z, o.y) * 9.)) * .6 + vnoise(o.xz * 230. + o.y * 90.) * .4; vec3 b = mix(vec3(.100, .074, .052), vec3(.40, .335, .265), smoothstep(.34, .66, spot)); if (zn == 0) b = mix(b, vec3(.30, .245, .19), smoothstep(.12, .20, o.x) * .5);
+    if (zn >= 5 && zn <= 9) b = mix(vec3(.082, .062, .046), vec3(.40, .34, .27), max(smoothstep(.62, .95, abs(v)) * .55, smoothstep(.30, .72, spot) * (zn == 5 ? .75 : .25))) * (.85 + .5 * lum); if (zn == 6) b *= .55; if (zn == 2) b = mix(vec3(.030, .026, .024), vec3(.30, .19, .15), smoothstep(.35, .0, u) * .7); if (zn == 10) b = vec3(.26, .17, .15) * (.8 + .4 * spot);
+    if (uYoung > 1.5 && zn != 2 && zn != 10) b = mix(vec3(.36, .335, .30), vec3(.055, .048, .042), smoothstep(.60, .70, vnoise(vec2(o.x * 42., atan(o.z, o.y) * 4.)))) * (.85 + .3 * spot); c = b; r = .9; }
   return vec4(c, r); }`;
 
 // The drawn sand lies up to 2 cm above or below its measured height. So feet, and the shade under them, are compared with it as if
@@ -48,12 +53,12 @@ vec4 gull(vec3 k, vec3 o){
 const above = (m, w) => `{ vec3 to_ = cameraPosition - ${w}; float far_ = length(to_); vec4 q_ = projectionMatrix * viewMatrix * vec4(${w} + to_ / far_ * min(${m} / max(.12, to_.y / far_), far_ * .3), 1.); gl_Position.z = q_.z / q_.w * gl_Position.w; }`;
 // winter: 1 while the head is streaked. Every gull needs a material of its own, because its wings are folded or not
 export function gullMaterial(winter) {
-  const fold = { value: 0 }, mat = kitMaterial({
+  const fold = { value: 0 }, young = { value: 0 }, mat = kitMaterial({
     key: 'gullNear', std: { side: THREE.DoubleSide }, vPars: 'attribute vec3 rest; varying vec3 vRest;', vMain: 'vRest = rest;',
     // light in the down along the outline; the sun also comes through open vanes, most where only one lies over another (thin_)
     finish: 'fine_ = 1. - smoothstep(.0010, .0042, length(fwidth(vRest))); vec4 s_ = gull(vColor.xyz, vRest); diffuseColor.rgb = s_.rgb; rough_ = min(s_.a, mix(1., .42, uWet)); if (!gl_FrontFacing) N = -N; if (!gl_FrontFacing && vColor.x > 5.9 && vColor.x < 9.9) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.80, .80, .78), .62); if (vColor.x < 1.) { float rim_ = 1. - abs(dot(normalize(cameraPosition - vW), N)); diffuseColor.rgb = min(diffuseColor.rgb * (1. + .22 * rim_ * rim_), vec3(.86)); }',
-    patch: { uniforms: { uWinter: winter, uFold: fold }, vEnd: `if (color.x > 9.9 && color.y > .95 && position.y < -.10) ${above('.024', 'vW')}`, fPars: `varying vec4 vKit; varying vec3 vTone; ${SKIN}`, fNormal: 'float thin_ = vColor.x > 5.9 && vColor.x < 9.9 ? .15 * mix(1., 1. - uFold, step(vColor.x, 8.9)) : vColor.x > 4.9 && vColor.x < 5.9 ? .07 * (1. - uFold) : 0.; emi += diffuseColor.rgb * uSunCol * thin_ * max(-dot(N, uSun), 0.) * (1. - .8 * uCover); if (fine_ > .01) { vec3 p_ = -vViewPosition, x_ = dFdx(p_), y_ = dFdy(p_), a_ = cross(y_, normal), b_ = cross(normal, x_); float d_ = dot(x_, a_); vec3 g_ = sign(d_) * (dFdx(high_) * a_ + dFdy(high_) * b_); normal = normalize(abs(d_) * normal - g_ * fine_ * .8); }' },
-  }); mat.userData.fold = fold; return mat;
+    patch: { uniforms: { uWinter: winter, uFold: fold, uYoung: young }, vEnd: `if (color.x > 9.9 && color.y > .95 && position.y < -.10) ${above('.024', 'vW')}`, fPars: `varying vec4 vKit; varying vec3 vTone; ${SKIN}`, fNormal: 'float thin_ = vColor.x > 5.9 && vColor.x < 9.9 ? .15 * mix(1., 1. - uFold, step(vColor.x, 8.9)) : vColor.x > 4.9 && vColor.x < 5.9 ? .07 * (1. - uFold) : 0.; emi += diffuseColor.rgb * uSunCol * thin_ * max(-dot(N, uSun), 0.) * (1. - .8 * uCover); if (fine_ > .01) { vec3 p_ = -vViewPosition, x_ = dFdx(p_), y_ = dFdy(p_), a_ = cross(y_, normal), b_ = cross(normal, x_); float d_ = dot(x_, a_); vec3 g_ = sign(d_) * (dFdx(high_) * a_ + dFdy(high_) * b_); normal = normalize(abs(d_) * normal - g_ * fine_ * .8); }' },
+  }); mat.userData.fold = fold; mat.userData.young = young; return mat;
 }
 // The shadow of its legs. The shadow of the sun begins 5 cm above the ground everywhere in the city, too high for a foot, and it
 // swallows thin things: so the legs cast theirs from a little higher and a little thicker

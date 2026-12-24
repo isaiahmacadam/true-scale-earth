@@ -37,6 +37,6 @@
     "scooter": { "length": [0.9, 1.4], "width": [0.35, 0.75], "wheel": [0.05, 0.215], "mass": [70, 120], "speed": [6, 100], "source": "At most 45 kg and wheels of 0.43 m, BC electric kick scooter rules, plus a 75 kg rider. Speed: level 2 decision. Rest: our estimate" },
     "seaplane": { "length": [12, 18], "width": [8, 13], "mass": [1500, 4000], "speed": [100, 270], "source": "Small seaplanes such as the DHC-2 Beaver: the longest side is the wingspan, 14.6 m, then about 10 m from nose to tail, 2,309 kg at most. Speed: 255 km/h at most in the real one, plus the boost" },
     "helicopter": { "length": [10, 14], "width": [9, 11.5], "mass": [1200, 3200], "speed": [100, 270], "source": "Light helicopters for five to seven people: rotor 10.69 m, size 12.94 m, 2,370 kg, cruise 252 km/h (Airbus H125), rotor 10.40 m, 12.26 m, 2,980 kg, 259 km/h (Airbus H135), airbus.com, technical information, read 2026-12-23. The width is the rotor. The boost comes on top" },
-    "motorboat": { "length": [4.8, 6.8], "width": [1.8, 2.5], "mass": [500, 1500], "speed": [30, 80], "source": "Open motorboats of 5 to 6 m with one outboard engine of 60 to 115 hp, engine and handrail included. Speed: about what such an engine does, reached only with boost. Our estimate" }
+    "motorboat": { "length": [4.8, 6.8], "width": [1.8, 2.5], "mass": [500, 1500], "speed": [30, 100], "source": "Open motorboats of 5 to 6 m with one outboard engine of 60 to 150 hp, engine and handrail included. Speed: about what the strongest one does, reached only with boost. Our estimate" }
   }
 }

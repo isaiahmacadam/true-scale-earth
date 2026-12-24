@@ -17,6 +17,7 @@ export function upTo(steps, size) { let a = 0, b = steps.length; while (a < b) {
 // a second geometry on the same corners, without the parts below `size`
 export function without(geo, size) { const g = new THREE.BufferGeometry(); g.attributes = { ...geo.attributes }; g.index = new THREE.BufferAttribute(geo.index.array.slice(0, upTo(geo.userData.steps, size)), 1); g.boundingSphere = geo.boundingSphere; return g; }
 
+export const OFF = .8;      // metres one dot of the screen covers where the simple shapes of afar.js take over
 const eye = new THREE.Vector3(), box = new THREE.Box3(), SPECK = 1.5;
 // metres covered by one pixel at the nearest point of a box, and the way there
 export function away(mesh, camera) { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); return box.distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)); }
@@ -26,7 +27,9 @@ export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements
 // height map takes over. The box is moved along the light, step by step, until it is below the ground it stands on.
 export function shades(mesh, camera, light, reach) { if (mesh.boundingBox) return shadesBox(box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach);      // many copies: all of them together
   if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); return shadesBox(box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld), camera, light, reach); }
-export function shadesBox(box, camera, light, reach = 190) {
+// Metres from the eye in which a shadow can be seen: the map of `light` ends at `to` metres ahead of the eye, and the corners of the picture are further away than its middle
+const within = (camera, light) => { const p = camera.projectionMatrix.elements; return Math.min(190, (light.to ?? 190) * Math.hypot(1, 1 / p[0], 1 / p[5])); };
+export function shadesBox(box, camera, light, reach = within(camera, light)) {
   eye.setFromMatrixPosition(camera.matrixWorld); const e = light.matrixWorld.elements, h = box.max.y - box.min.y, far = Math.min(700, h / Math.max(.05, e[9])), n = Math.ceil(far / 80), d = far / n;
   for (let i = 0; i <= n; i++) { if (box.distanceToPoint(eye) < reach + d / 2) return true; eye.x += e[8] * d; eye.y += e[9] * d; eye.z += e[10] * d; } return false;
 }
@@ -46,9 +49,9 @@ export const first = (g, n) => n ? g.setDrawRange(0, n) : g.setDrawRange(1, -1);
 
 // Lets a large model leave out its small parts by itself, in its shadow as well.
 export function lighten(mesh) {
-  const { steps } = mesh.geometry.userData; if (!steps) return mesh; mesh.geometry.computeBoundingBox(); const all = mesh.geometry.index.count;
-  mesh.onBeforeRender = (r, s, camera, g) => { first(g, upTo(steps, away(mesh, camera) * pixel(r, camera))); };
-  mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
+  const { steps, far } = mesh.geometry.userData; if (!steps) return mesh; mesh.geometry.computeBoundingBox(); const all = far?.start ?? mesh.geometry.index.count;      // far: a simple shape behind the full one, see afar.js
+  mesh.onBeforeRender = (r, s, camera, g) => { const dot = away(mesh, camera) * pixel(r, camera); if (far && dot > far.off) g.setDrawRange(far.start, far.count); else first(g, upTo(steps, dot)); };
+  mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
   mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
 }
 
@@ -98,3 +101,9 @@ export function boatBlock(geo) {
 export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
 // the same for something small that stays near the viewer, such as a part of the bike: it only goes into the map that shows its shadow
 export function shadeSmall(mesh, size) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, eye, light, g) => { const e = mesh.matrixWorld.elements; first(g, inMap(e[12], e[13], e[14], size, eye, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
+
+// Many copies of something small are not drawn from where even the nearest of them would be less than half a dot long.
+export function dwindle(mesh, list) {
+  const g = mesh.geometry, b = (g.computeBoundingBox(), g.boundingBox), long = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z) * Math.max(...list.map(({ s = 1 }) => s.length ? Math.max(...s) : s));
+  mesh.onBeforeRender = (r, s, camera, now) => first(now, box.copy(mesh.boundingBox).applyMatrix4(mesh.matrixWorld).distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)) * pixel(r, camera) * .5 < long ? now.index.count : 0); return mesh;
+}

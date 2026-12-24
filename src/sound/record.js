@@ -6,6 +6,8 @@
 import { EXT, bytes } from '../city/format.js';
 
 const FILE = 'music/gymnopedie-1', SLOW = 40000;    // milliseconds the file may take
+// what the corner of the screen says when it comes on
+export const SONG = { title: 'Gymnopédie no. 1', by: 'Erik Satie', played: 'Robin Alciatore' };
 // Never on a slow or metered connection, as far as the browser says. Safari says nothing, there only the time limit counts.
 export const spare = (c = globalThis.navigator?.connection) => !c?.saveData && !/2g|3g/.test(c?.effectiveType || '');
 
@@ -27,6 +29,7 @@ export class Recording {
     } catch { this.data = null; }
     finally { this.busy = this.pending = false; }
   }
+  song = SONG;
   begin() { this.node = null; }
   step(out) {
     const c = this.s.c;

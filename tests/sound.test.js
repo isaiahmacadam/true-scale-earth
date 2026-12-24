@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { RECIPES } from '../src/sound/recipes.js';
 import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
-import { Recording, spare } from '../src/sound/record.js';
+import { Recording, SONG, spare } from '../src/sound/record.js'; import { WHEELS, Wheels } from '../src/sound/wheels.js';
 import { Quietly, loaded } from '../src/sound/music.js'; import { SKIES, TUNES, arrange, line } from '../src/sound/tunes.js';
 import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
 import { silence } from '../src/sound/unlock.js';
@@ -28,7 +28,7 @@ test('a building in between hides a sound, open space and a low wall do not', ()
 });
 test('under a bridge the traffic above is dull', () => { const sky = { e: [0, 0, 200, 200], w: 100, h: 100, roof: new Uint8Array(1e4), stands: () => 0, deck: (x) => x < 100 ? [10, 16] : null }, a = new Around(new Mixer(), { skyline: sky, terrain: { ground: () => 0 }, city: {}, streets: {}, man: {} }); assert.ok(a.between({ x: 50, y: 50, z: 2 }, { x: 70, y: 50, z: 13 }) >= .6); assert.equal(a.between({ x: 150, y: 50, z: 2 }, { x: 180, y: 50, z: 2 }), 0); });
 test('a tile whose exact ground is not loaded does no harm', () => { for (const ground of [undefined, { light: {} }]) { const a = new Around(new Mixer(), { skyline: { deck: () => null }, terrain: {}, city: { tiles: new Map([['0_0', { group: { userData: { ground } } }]]), rough: () => false, step: () => false }, streets: {}, man: { tile: 400, grid: [0, 0] } }); assert.equal(a.ground(20, 20), 0); } });
-test('every kind of ground has a sound for wheels and for feet', () => { for (let m = 0; m <= 32; m++) { const g = groundSound(m); assert.ok(RECIPES[`tyre-${g}`], g); assert.ok(RECIPES[`step-${g === 'asphalt' ? 'stone' : g}`], g); } assert.equal(groundSound(25), 'boards'); assert.equal(groundSound(26), 'stone'); assert.equal(groundSound(2), 'grass'); assert.equal(groundSound(32), 'sand'); });
+test('every kind of ground has a sound for wheels and for feet', () => { for (let m = 0; m <= 32; m++) { const g = groundSound(m); assert.ok(RECIPES[`tyre-${g}`] || WHEELS[g], g); assert.ok(RECIPES[`step-${g === 'asphalt' ? 'stone' : g}`], g); } assert.equal(groundSound(25), 'boards'); assert.equal(groundSound(26), 'stone'); assert.equal(groundSound(2), 'grass'); assert.equal(groundSound(32), 'sand'); });
 // the pitch of a sound, by the frequency it answers to most
 const heard = (d, about) => { let best = 0, at = 0; for (let c = -60; c <= 60; c += 2) { const w = 2 * Math.PI * about * 2 ** (c / 1200) / RATE; let a = 0, b = 0; for (let j = 0; j < 14000; j++) { const h = Math.sin(Math.PI * j / 14000) ** 2 * d[j + 600]; a += h * Math.cos(w * j); b += h * Math.sin(w * j); } if (a * a + b * b > best) { best = a * a + b * b; at = c; } } return at; };
 test('the instruments are in tune', () => { for (const [name, r] of Object.entries(RECIPES)) { const m = name.match(/^(pluck|piano)-(\d+)$/); if (m) { const off = heard(cook(name, r), 440 * 2 ** ((m[2] - 69) / 12)); assert.ok(Math.abs(off) < 12, `${name} is ${off.toFixed(1)} cents off`); } } });
@@ -67,6 +67,14 @@ test('in the air music comes after two minutes, fades in slowly, goes softly on 
   const g = fly((t) => t < 200 ? 'air' : null, 230), from = g.findIndex((v) => v > 0); assert.ok(from > 105 && from < 140, `starts after ${from} s`); assert.ok(g[from + 8] < .15 && g[from + 28] === 1); for (let i = 1; i < g.length; i++) assert.ok(Math.abs(g[i] - g[i - 1]) < .3, `a jump at ${i} s`);
   assert.ok(g[202] > .5 && g[211] === 0); const o = fly(() => 'air', 600, 180); assert.equal(o[179], 1); assert.equal(Math.max(...o.slice(189)), 0);
 });
+
+test('a song tells its name once, when it can be heard, and a piece without a name says nothing', () => {
+  const run = (song, off = Infinity) => { const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5), told = []; let gone = 0; q.p = q.disc = { song, ready: true, step: () => true, begin() {}, stop() {} }; q.tell = (p) => { q.told = true; told.push([q.level, p.song.title]); q.line = () => { gone++; }; }; q.time = 1e4;
+    for (let t = 0; t < 300; t++) { if (t > off) q.on = false; q.step(1, 'air'); } return { told, gone }; };
+  const a = run(SONG); assert.equal(a.told.length, 1); assert.ok(a.told[0][0] > .3 && a.told[0][0] < .6, `told at ${a.told[0][0]}`); assert.equal(a.gone, 0);
+  assert.equal(run(SONG, 200).gone, 1, 'the name stays after the music is switched off'); assert.equal(run(SONG, 1).told.length, 0, 'a name without music'); assert.equal(run(undefined).told.length, 0);
+  for (const k of ['title', 'by']) assert.ok(SONG[k], `the recording has no ${k}`); assert.ok(readFileSync('CREDITS.md', 'utf8').includes(`${SONG.by}, ${SONG.title}`) && readFileSync('CREDITS.md', 'utf8').includes(SONG.played), 'the corner of the screen and CREDITS.md name somebody else');
+});
 test('the recording is fetched only on a longer flight, never on a slow connection, and a flight without it stays silent', () => {
   const fly = (seconds, on = true) => { let asked = 0; const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5); q.on = on; q.record = () => { asked++; return { ready: false }; }; for (let i = 0; i < seconds * 10; i++) q.step(.1, 'air'); return [asked, q.playing]; };
   assert.deepEqual(fly(20), [0, false]); assert.deepEqual(fly(900), [1, false]); assert.deepEqual(fly(900, false), [0, false]);
@@ -77,7 +85,16 @@ test('a resting sound stays silent until somebody wakes it to listen', () => {
   for (const n of RESTING) assert.ok(new Mixer().rests(n), n);
 });
 test('nothing rattles, ticks or hums under a bike or scooter', () => {
-  const s = new Mixer(); for (const n of ['tyre-stone', 'tyre-boards', 'freewheel', 'motor']) assert.ok(s.rests(n), n);
+  const s = new Mixer(); for (const n of ['tyre-stone', 'tyre-boards', 'freewheel', 'motor']) assert.ok(s.rests(n), n); for (const g in WHEELS) { assert.ok(!s.rests(`tyre-${g}`)); assert.ok(!RECIPES[`tyre-${g}`], 'never the recording and one made in code'); }
+});
+test('the recorded wheel is fetched once, when its ground is first ridden on, and stays silent where it is not to be had', async (t) => {
+  const before = globalThis.OfflineAudioContext, tone = new Float32Array(9 * RATE).map((_, i) => Math.sin(i * .3) * (i > 1e5 ? .4 : .2)); t.after(() => { globalThis.OfflineAudioContext = before; });
+  globalThis.OfflineAudioContext = class { decodeAudioData() { return Promise.resolve({ getChannelData: () => tone }); } };
+  const got = [], beds = {}, s = new Mixer(), w = new Wheels(s, async (g) => { got.push(g); return new ArrayBuffer(8); }); s.bed = (n, gain, o) => { beds[n] = { gain, ...o }; };
+  w.step('stone', 6); w.step('asphalt', .1); w.step(0, 6); assert.deepEqual(got, []); for (let i = 0; i < 5; i++) w.step('asphalt', 6); await new Promise((r) => { setTimeout(r); });
+  assert.deepEqual(got, ['asphalt']); const lost = new Mixer(), q = new Wheels(lost, async () => { throw new Error('offline'); }); await q.fetch('asphalt'); assert.equal(lost.recipe('tyre-asphalt'), undefined); const d = cook('tyre-asphalt', s.recipe('tyre-asphalt')); assert.ok(d.length > 7 * RATE && Math.abs(20 * Math.log10(rms(d)) - WHEELS.asphalt.level) < .5);
+  assert.ok(Math.abs(d[0] - d.at(-1)) < .06, 'the end meets the beginning'); let last = 0; for (const v of [1, 3, 6, 10, 14]) { w.step('asphalt', v); const n = beds['tyre-asphalt'].gain; assert.ok(n > last && n < 1); last = n; }
+  w.step('gravel', 6); assert.equal(beds['tyre-asphalt'].gain, 0);
 });
 test('a recording is small, lies in its folder and is credited as free for everybody', () => {
   const limit = { clipKB: 60, clipsKB: 100, musicKB: 2000, musicsKB: 4000 }, say = (name, credits, KB = 50) => wrongSounds([{ name, KB, sound: true }], credits, limit).length, link = 'https://example.org/a', f = 'public/sounds/crow-1.bin';

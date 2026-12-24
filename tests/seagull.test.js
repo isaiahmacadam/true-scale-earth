@@ -12,8 +12,15 @@ import { People } from '../src/life/people.js';
 import { Gulls } from '../src/life/gulls.js';
 import { Rider } from '../src/play/rider.js';
 import { soar, perch, pose, free } from '../src/play/wings.js';
+import { GREETS, Hangout, PARTS } from '../src/play/hangout.js';
 import { Lunch } from '../src/play/lunch.js';
 import { KINDS } from '../src/world/lunch.js';
+import * as THREE from 'three';
+import { KINDS as THINGS, propModels } from '../src/world/props.js';
+import { edgeModels } from '../src/world/edges.js';
+import { logModels } from '../src/world/logs.js';
+import { PERCH } from '../src/life/gulls.js';
+import { LOW } from '../src/play/rider.js';
 
 const root = new URL('../', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, root))), CITIES = readdirSync(new URL('cities/', root)).filter((c) => existsSync(new URL(`cities/${c}/gull.json`, root)));
 const { hypot, abs } = Math, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), place = json('cities/vancouver/gull.json'), folk = json('cities/vancouver/people.json'), AT = { x: -1606, y: 112 };
@@ -91,4 +98,66 @@ test('two people who stand close together are flown over, never between', () => 
     const r = gull(AT.x, AT.y, 3.1); fly(r, 1.5, { hop: true }); const c = Math.cos(r.a), s = Math.sin(r.a), P = [-1, 1].map((k) => ({ x: r.x + c * 9 - s * k * gap / 2, y: r.y + s * 9 + c * k * gap / 2, z: r.z - z, ox: 0, oy: 0, height })); r.fl.bodies = P; r.fl.vz = 0; let near = 9, far = 0;
     fly(r, 2, { go: 1 }, () => { for (const p of P) { if (r.z < p.z + 1.72 * height + .3) near = Math.min(near, hypot(r.x - p.x, r.y - p.y)); far = Math.max(far, (r.x - P[0].x) * c + (r.y - P[0].y) * s); } }); assert.ok(near > .45, `${near.toFixed(2)} m`); assert.ok(far > 3, 'and it gets past them');
   }
+});
+
+test('a gull stops at what one sees of a building, all the way up, and may stand on top of it', () => {
+  // the towers above a base are walls too: until December 2026 only the base was
+  let flights = 0, inside = 0, tops = 0, down = 0, off = 0;
+  for (let i = 0; i < 520; i++) {
+    const a = i * 2.39996, q = 250 * Math.sqrt(i / 520), x = AT.x + 230 + Math.cos(a) * q, y = AT.y + Math.sin(a) * q, h = city.roof(x, y, 1e4), g = T.ground(x, y); if (!(h > g + 5)) continue; const r = gull(x - Math.cos(a) * 45, y - Math.sin(a) * 45, a);
+    if (city.roof(r.x, r.y, 1e4) > T.ground(r.x, r.y) + 2) continue; flights++; r.z = Math.max(r.z + 2, g + (h - g) * (.35 + .5 * ((i * .618) % 1))); Object.assign(r.fl, { up: true, since: 2, wet: null }); r.v = 11; fly(r, 6, { go: 1 }); if (city.roof(r.x, r.y, 1e4) > r.z + 1.2 && sky.roofed(r.x, r.y) && city.roof(r.x, r.y, r.z) < T.ground(r.x, r.y) + 1) inside++;
+    const s = gull(x, y, a); s.z = h + 4; Object.assign(s.fl, { up: true, since: 2, wet: null }); s.v = 5; for (let k = 0; k < 600 && s.fl.up; k++) fly(s, 1 / 60, { go: -1 }); tops++; if (!s.fl.up) down++; const z = s.z; fly(s, .8, { hop: true }); if (s.fl.up && s.z > z) off++;
+  }
+  assert.ok(flights > 50 && tops > 50, `${flights} flights, ${tops} roofs`); assert.ok(inside <= flights * .03, `${inside} of ${flights} flights ended in a building`); assert.ok(down >= tops * .95, `S comes down on ${down} of ${tops} roofs`); assert.equal(off, tops, 'and Space leaves it again');
+});
+
+test('it swims: it floats, its feet go round below the water, and it takes off from there', () => {
+  const r = gull(AT.x - 120, AT.y, 3.1), g = shape(); assert.ok(r.fl.wet !== null, 'on the water'); const from = r.x; fly(r, 4, { go: 1 }, () => pose(r, g, 1 / 60)); assert.ok(r.fl.wet !== null && !r.fl.up, 'it stays there'); assert.ok(from - r.x > .8, 'W swims'); assert.equal(g.state, 'swim');
+  const a = g.stride; fly(r, .4, { go: 1 }, () => pose(r, g, 1 / 60)); assert.notEqual(g.stride, a, 'its feet paddle'); fly(r, 1.2, { hop: true }); assert.ok(r.fl.up, 'Space takes off');
+});
+
+test('the gull that waits stays on its stretch of sand, never slides, and is easy to catch', () => {
+  const [hx, hy, a] = place.spots[0].at, flock = new Gulls({ terrain: T, city, sky, seed: 3 }), floor = (x, y) => flock.floor(x, y), z = floor(hx, hy); assert.ok(z !== null && z > sky.sea + .4, 'its home is dry'); for (const w of city.wallsNear(hx, hy)) assert.ok(w.kind !== 2 || w.top < z + .1 || hypot((w.ax + w.bx) / 2 - hx, (w.ay + w.by) / 2 - hy) > 7, `no log near its home: ${[w.ax, w.ay, w.bx, w.by, w.top, w.kind]}`); assert.equal(place.spots.length, 1, 'there is one of him');
+  const make = () => { const g = { ...shape(), x: hx, y: hy, z, a, v: 0, vz: 0, state: 'stand' }; return [g, new Hangout({ floor, tip: (g) => ({ x: g.x + Math.cos(g.a) * .3, y: g.y + Math.sin(g.a) * .3 }) })]; }, home = { x: hx, y: hy };
+  { const [g, h] = make(), me = { x: hx + 40, y: hy }, acts = new Set(); let far = 0, way = 0; for (let i = 0; i < 60 * 300; i++) { const { x, y } = g; h.step(g, 1 / 60, me, home, place.reach, false); const d = hypot(g.x - x, g.y - y); way += d; assert.ok(d < 2.8 / 60, 'no jumps'); far = Math.max(far, hypot(g.x - hx, g.y - hy)); acts.add(h.act); } assert.ok(far < place.reach + 5, `${far.toFixed(1)} m from home`); assert.ok(way > 15, 'it moves about'); assert.ok(['stroll', 'dash', 'play', 'look'].every((k) => acts.has(k)), [...acts].join()); }
+  for (const v of [1.4, 4]) { const [g, h] = make(), me = { x: hx + 12, y: hy + 3 }; let t = 0; for (; t < 40; t += 1 / 60) { const dx = g.x - me.x, dy = g.y - me.y, d = hypot(dx, dy); if (d < 1.2) break; me.x += dx / d * v / 60; me.y += dy / d * v / 60; h.step(g, 1 / 60, me, home, place.reach, false); } assert.ok(t < 20, `caught after ${t.toFixed(0)} s at ${v} m/s`); }
+});
+
+// A player saw it hover beside a roof: the outer wall of a house goes on above the roof as a sheet that is only seen from outside
+test('at the edge of a roof its feet are on the roof, never on the bare top of the wall', () => {
+  const walls = new Set([...city.walls.values()].flat()), high = [...walls].filter((s) => (s.kind === 0 || s.kind === 4) && s.top > T.ground(s.ax, s.ay) + 5 && hypot(s.bx - s.ax, s.by - s.ay) > 2 && hypot(s.ax - AT.x, s.ay - AT.y) < 420); let sat = 0;
+  for (let i = 0; i < 240; i++) {
+    const s = high[Math.floor(i * .618034 % 1 * high.length)], x = (s.ax + s.bx) / 2, y = (s.ay + s.by) / 2, a = Math.atan2(s.by - s.ay, s.bx - s.ax) + (i % 2 ? 1 : -1) * Math.PI / 2, r = gull(AT.x, AT.y); Object.assign(r, { x: x - Math.cos(a) * 3.5, y: y - Math.sin(a) * 3.5, z: s.top + 1.2, a, v: 4 }); Object.assign(r.fl, { up: true, since: 2, vz: 0, ground: false }); if (city.roof(r.x, r.y, 1e4) > r.z) continue;
+    for (let k = 0; k < 60 * 4 && r.fl.up; k++) fly(r, 1 / 60, { go: -1 }); fly(r, .5, {}); if (!r.fl.perch) continue; sat++; for (const e of [-.04, .04]) { const X = r.x - Math.sin(r.a) * e, Y = r.y + Math.cos(r.a) * e, on = Math.max(city.roof(X, Y, r.z + .1), T.surface(X, Y, r.z + .1)); assert.ok(abs(r.z - on) < .03 || [...walls].some((w) => w.kind === 2 && abs(w.top - r.z) < .02), `${(r.z - on).toFixed(2)} m of air below a foot at ${X.toFixed(1)}, ${Y.toFixed(1)}`); }
+  }
+  assert.ok(sat > 40, `it sat down on an edge only ${sat} times`);
+});
+
+test('it sits on top of the logs on the beach, not in them', () => {
+  const logs = []; for (const t of city.tiles.values()) for (let i = 0, o = t.objs; i < o.length; i += 5) if (THINGS[o[i + 4]][0].startsWith('log') && hypot(o[i] - AT.x, o[i + 1] - AT.y) < 260) logs.push([...o.slice(i, i + 5)]); let sat = 0;
+  for (const [x, y, z, a, k] of logs.slice(0, 40)) { const r = gull(AT.x, AT.y); Object.assign(r, { x: x - Math.cos(a) * 3, y: y - Math.sin(a) * 3, z: z + 1.8, a, v: 4 }); Object.assign(r.fl, { up: true, since: 2, vz: 0, ground: false }); for (let i = 0; i < 60 * 4 && r.fl.up; i++) fly(r, 1 / 60, { go: -1 }); fly(r, .5, {}); if (hypot(r.x - x, r.y - y) > 1) continue; sat++; assert.ok(abs(r.z - z - PERCH[k]) < .01, `${THINGS[k][0]}: ${(r.z - z).toFixed(2)} m up`); }
+  assert.ok(logs.length > 20 && sat > 20, `on ${sat} of ${logs.length} logs`);
+});
+
+test('what it stands on along the streets and on the sand is as high as it is drawn', () => {
+  const shape = { ...propModels(), ...edgeModels(), ...logModels() }, ray = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), from = new THREE.Vector3();
+  for (const k of new Set([...Object.keys(PERCH), 0, 2, 6, 28, 29])) {
+    const name = THINGS[k][0], m = new THREE.Mesh(shape[name], new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), l = Math.max(0, (LOW[k]?.[1] || 0) - .15), tops = [];
+    for (let i = -4; i <= 4; i++) { let top = -1; for (const x of [-.06, 0, .06]) { ray.set(from.set(x, 9, i / 4 * l), down); top = Math.max(top, ray.intersectObject(m)[0]?.point.y ?? -1); } if (top > 0) tops.push(top); }
+    tops.sort((a, b) => a - b); const drawn = tops[tops.length >> 1]; for (const h of [PERCH[k], LOW[k]?.[2]]) if (h) assert.ok(abs(h - drawn) < .03, `${name}: it stands at ${h} m, the top is drawn at ${drawn.toFixed(2)} m`);
+  }
+});
+
+test('whoever walks up to it is greeted: it stays there, turns round with steps, patters with the fry in its bill, settles, and is never the same twice', () => {
+  const [hx, hy, a] = place.spots[0].at, home = { x: hx, y: hy }, rounds = [];
+  for (const seed of [5, 77, 901]) for (const [from, v] of [[a + Math.PI, 1.4], [a + 1.5, 4], [a, 3]]) {
+    const g = { ...shape(), x: hx, y: hy, z: 3, a, v: 0, vz: 0, peck: 0, state: 'stand' }, h = new Hangout({ floor: () => 3, seed, tip: (g) => ({ x: g.x + Math.cos(g.a) * .3, y: g.y + Math.sin(g.a) * .3 }) }), wrap = (b) => Math.atan2(Math.sin(b), Math.cos(b)), me = { x: hx + Math.cos(from) * 14, y: hy + Math.sin(from) * 14 }; h.fry = { x: hx, y: hy, z: 3 };
+    let at = null, moved = 0, turned = 0, idle = 0, spells = [], left = 0, late = 0, faced = 0; for (let i = 0; i < 60 * 60; i++) {
+      const dx = g.x - me.x, dy = g.y - me.y, d = hypot(dx, dy); if (d > 2) { me.x += dx / d * v / 60; me.y += dy / d * v / 60; } const was = { ...g }; h.step(g, 1 / 60, me, home, place.reach, d < 2.5); const w = abs(wrap(g.a - was.a)); assert.ok(w < 2 / 60 + 1e-9 || g.v > .02, 'no sudden turn');
+      if (h.act !== 'greet' || g.v > .02) continue; at ??= { x: g.x, y: g.y, i }; moved = Math.max(moved, hypot(g.x - at.x, g.y - at.y)); turned += w; if (w > .004 && g.patter < .1) idle++; if (g.patter > .02) assert.notEqual(g.stride, undefined); if (g.patter > .9) left++; else if (left && g.patter < .1) { spells.push(left / 60); left = 0; } if (i > at.i + 60 * 30 && g.patter > .5) late++; if (i > at.i + 60 * 4) faced = Math.max(faced, abs(wrap(Math.atan2(me.y - g.y, me.x - g.x) - g.a)));
+    }
+    assert.ok(at && moved < .15, `stays where it is: ${moved.toFixed(2)} m`); assert.equal(idle, 0, 'turns only while its feet move'); assert.ok(faced < .6, `looks at you: ${faced.toFixed(2)}`); assert.equal(h.act === 'play' || !h.fry, true, 'the fry is back in its bill'); assert.ok(spells.length >= 2, `${spells.length} rounds`); assert.ok(late < 60 * 9, `settles: ${(late / 60).toFixed(0)} s of the last half minute`); rounds.push(spells.map((s) => s.toFixed(2)).join());
+    me.x = g.x + PARTS + 9; me.y = g.y; for (let i = 0; i < 60; i++) h.step(g, 1 / 60, me, home, place.reach, false); assert.equal(h.hello, null, 'the next visit is a new one'); assert.ok(g.patter < .01); assert.ok(GREETS < PARTS);
+  }
+  assert.equal(new Set(rounds).size, rounds.length, 'no two alike');
 });

@@ -8,9 +8,11 @@ You add no lamps for any of this, and it costs you nothing:
 
 - **Sunny days:** the sun, its shadows, and blue shade.
 - **Grey and rainy days:** light comes softly from above. Under a roof, an awning, a tree or a car it is darker, down to about half (`veiled()` in `src/core/shared.js`).
-- **Between tall buildings** it is darker than on open ground (`skyOpen()`).
+- **Shade is never one even tone.** Between tall buildings it is darker than on open ground, it opens up with height, and it is darkest at the foot of a wall (`skyOpen()`, `wallOpen()`).
+- **Sunlit walls light the shade across the street** and make it a little warmer (`thrown()`). The game works out where the sun falls for the whole city each time the sun has moved (`src/world/shade.js`).
+- **The edge of a shadow** is sharp close to what casts it and soft far below a tower (`castFar()`).
 - **Where things touch** there is a narrow soft shade (`src/world/finish.js`), except on phones.
-- **At night** street lamps and shop windows light what is near them, and the rest stays dark.
+- **At night** street lamps and shop windows light what is near them, and the rest stays dark. Lamps make pools on the ground, and the light fades up the walls beside them (`src/world/lamps.js`, `lampLight()`). Unlit rooms are nearly black, and no two lit ones are the same. Dark paint is not a black hole: its smooth coat mirrors a little of the street (`node tools/check-dark-fronts.mjs`).
 
 It works on true shapes only. So build the roof, the ledge and the awning, with their undersides, and don't paint shade onto a surface.
 

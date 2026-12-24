@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Crossing } from '../../../src/life/ferry.js';
 import { Kit } from '../../../src/world/kit.js';
+import { hitch } from '../../../src/world/hitch.js';
 import { swell } from '../../../src/world/swell.js';
 import { trail } from '../../../src/world/wakes.js';
 import { FINISH } from '../../../src/world/site.js';
@@ -100,10 +101,10 @@ function boat() {
 }
 function ferries(s) {
   const geo = boat(), line = (b) => { const [x0, y0] = T(32.3, BERTHS[b], 0), [x1, y1] = T(82, BERTHS[b], 0), [x2, y2] = T(150, BERTHS[b] * .6, 0); return [[x0, y0], [x1, y1], [x2, y2], [1085, 389 + b * 40], [1316, 561 + b * 40], [1685, 971 + b * 40], [2048, 1410 + b * 30], [2590, 2540 + b * 20], [2660, 2690 + b * 20]]; };
-  const boats = [0, 1].map((b) => new Crossing({ line: line(b), top: 5.92, every: 900, from: 6, to: 1 })); s.instances(geo, [0, 1].map(() => ({ x: 0, y: 0, z: -90 }))); const m = s.extra.at(-1), M4 = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), Q = new THREE.Quaternion(), P = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), o = [0, 1].map(() => ({ x: 0, y: 0, a: 0, v: 0 })), voices = [null, null]; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; trail(o, 5.92, 12);
+  const boats = [0, 1].map((b) => new Crossing({ line: line(b), top: 5.92, every: 900, from: 6, to: 1 })); s.instances(geo, [0, 1].map(() => ({ x: 0, y: 0, z: -90 }))); const m = s.extra.at(-1), M4 = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), Q = new THREE.Quaternion(), P = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), o = [0, 1].map(() => ({ x: 0, y: 0, a: 0, v: 0 })), voices = [null, null]; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; trail(o, 5.92, 12); hitch(o, [[2.6, 1.9, 6.48], [-2.6, -1.9, 6.48], [12, -1.4, 5.35], [-12, -1.4, 5.35]], 'ferry');
   s.moving.push((dt, w) => {
     boats.forEach((c, b) => {
-      const q = c.place(b, c.tick(dt, w.hour), o[b]), a = Math.cos(q.a), n = Math.sin(q.a), h = (d, e) => swell(q.x + a * d - n * e, q.y + n * d + a * e), z = (h(12, 0) + h(-12, 0) + h(0, 5) + h(0, -5)) / 4; E.set((h(0, 5) - h(0, -5)) / 30, q.a, (h(12, 0) - h(-12, 0)) / 60); P.set(q.x, SEA + z * .5, -q.y); m.setMatrixAt(b, M4.compose(P, Q.setFromEuler(E), one));
+      const q = c.place(b, c.tick(dt, w.hour), o[b]), a = Math.cos(q.a), n = Math.sin(q.a), h = (d, e) => swell(q.x + a * d - n * e, q.y + n * d + a * e), z = (h(12, 0) + h(-12, 0) + h(0, 5) + h(0, -5)) / 4; q.bank = (h(0, 5) - h(0, -5)) / 30; q.up = (h(12, 0) - h(-12, 0)) / 60; q.z = SEA + z * .5; E.set(q.bank, q.a, q.up); P.set(q.x, q.z, -q.y); m.setMatrixAt(b, M4.compose(P, Q.setFromEuler(E), one));
       const far = Math.hypot(w.x - q.x, w.y - q.y); if (far < 700 && !voices[b]) voices[b] = w.sound?.voice?.('seabus', { x: q.x, y: q.y, z: 2 }) ?? null; if (far > 760 && voices[b]) { voices[b].stop?.(); voices[b] = null; } voices[b]?.set?.(q.x, q.y, 2, { gain: .35 + .65 * Math.min(1, Math.abs(q.v) / 6), rate: .7 + .3 * Math.min(1, Math.abs(q.v) / 6) });
     }); m.visible = o.some((q) => Math.hypot(w.x - q.x, w.y - q.y) < 1800); m.instanceMatrix.needsUpdate = true;
   });

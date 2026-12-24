@@ -24,6 +24,7 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `tags` | large tags on a wall: wall, along it, height above the street, width, height |
 | `walk` | width of the sidewalk, and how much lies on it from 0 to 1, see below |
 | `own` | walls that look different from the rest: the number of the wall and the words of the look that change there |
+| `shops` | the shops along a wall, by the number of the wall, from left to right: see below |
 | `giant` | round columns over several floors in front of a wall: wall, radius, a list of places along it, foot, top, `1` for a beam over all of them. Needs `market.js`, see below |
 | `gable` | an old house behind the shop front, its gable to the street: wall, how far back, how deep, height of the ridge, wall colour, roof colour |
 | `seen` | date of the photo it was checked against |
@@ -37,7 +38,9 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `b` or `bw` | number of window bays, or their width |
 | `w`, `h`, `per`, `cols`, `light` | window: share of the bay, share of the floor, how many to a bay, upright bars, a small pane above |
 | `arch`, `hood`, `surround`, `sill` | round (`1`) or shallow (`seg`) top, what sits above (`lintel`, `cap`, `arch`), a painted frame, `0` for no sill. A wall without sills, or a `smooth` one, counts as modern: its back gets straight windows, an old one gets shallow arches |
-| `rows` | the same words for one floor at a time, from the bottom, also `c` for its wall and `pilc` for its piers |
+| `rows` | the same words for one floor at a time, from the bottom, also `c` for its wall and `pilc` for its piers, `b` for its number of bays, and `arcs` for windows with a round top among straight ones, a list such as `[0, 1]` that counts from the left |
+| `crown` | what stands on a `cap`: `1` for a small round top, `'v'` for a small gable |
+| `dia` | diamonds of brick between the windows: their colour, and from which floor |
 | `pil`, `line` | width of the upright piers between bays, a ledge at every floor |
 | `cor`, `br`, `dent`, `par` | how far the cornice stands out, spacing of its brackets and of its small blocks, height of the wall above the roof |
 | `corc` | colour of the cornice where it is not the trim's |
@@ -57,6 +60,21 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `aw` | awning colours |
 | `tub` | round awnings over the shops, one entry each: colour `c`, words `t` and their colour `ink`, colour of a loose cloth below `s`, colour of a flat board instead `box`, share of the width `p`, and what lies on tables under it, `goods` `1` for fresh and `2` for dried. Needs `market.js`: the model of the street imports `src/world/market.js`, as it does `worn.js` for closed shops |
 | `sign` | invented name, its colour, and a board over the sidewalk: board colour, tube colour, word, how many times larger. Besides Latin letters there are 米 rice, 茶 tea, 玉 jade and 花 flowers |
+
+## Shops
+
+`shops` names every shop of a wall: `{"1": [{"is": "cafe", "t": "SLOW BOAT", "n": 2}, {"is": "vacant"}]}`.
+
+| Word of a shop | Meaning |
+|---|---|
+| `is` | what it sells, one of `TYPES` in `src/city/shopfronts.js`, or `vacant` |
+| `t` | its invented name, or a plain word such as NOODLES. Without it the front stays without a sign |
+| `n` | how much of the wall it takes, compared with its neighbours |
+| `own` | `1` for the shop that the `sign` of the look belongs to: it keeps the board over the sidewalk |
+
+`src/world/oldshops.js` puts the room behind the glass and writes the sign, with the same code as every other shop in the city: goods, opening hours and light at night follow from `is`, and the lettering follows from the name. A vacant shop has paper on its windows or a bare room behind them, and some have a sign for lease. Where a wall has no `shops`, its `kind` and its `sign` decide as before.
+
+In Vancouver the order, the trades and the vacant shops come from the City's Storefronts Inventory of 2026 (open data). Its points are the middle of a lot, so a shop is matched by lot, street and house number: which side of a shared front a shop lies on is certain, its exact width is not. Take the trade from such a list, never the name. An address of a social service gets no sign.
 
 The back of a building (`r`) is drawn down to the ground there, which may lie a storey lower than the street: shallow arches, loading doors, barred windows, drainpipes.
 

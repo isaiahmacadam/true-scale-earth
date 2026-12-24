@@ -10,8 +10,8 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uOldLamps: { value: new THREE.Vector3(0, 0, -1e3) }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 },
-  uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
-  uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
+  uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
+  uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uSoft: { value: .42 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
   uBurst: { value: new THREE.Vector4() }, uBurstCol: { value: new THREE.Vector3() },
 };
 
@@ -23,10 +23,10 @@ vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u
 `;
 
 export const COMMON = /* glsl */`
-uniform float uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
+uniform float uSoft, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
 uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
 uniform vec4 uExt; uniform vec3 uOldLamps;
-uniform sampler2D uMaps, uShade, uLamps;
+uniform sampler2D uMaps, uShade, uLamps; uniform vec4 uStrip;
 uniform vec4 uBeam; uniform vec3 uBeamDir;
 uniform vec4 uBurst; uniform vec3 uBurstCol;
 uniform highp sampler2DArray uSurf, uSurfN;
@@ -43,11 +43,13 @@ vec3 skyBase(vec3 d){ return textureLod(uSkySoft, skyPlace(d), 0.).rgb; }
 vec2 cityUV(vec3 p){ return vec2((p.x - uExt.x) / (uExt.z - uExt.x), (-p.z - uExt.y) / (uExt.w - uExt.y)); }
 bool inCity(vec2 u){ return u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.; }
 // soft building and tree shadows at any distance, from a height map of the city
-float cityShadow(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; float h = texture2D(uShade, u).r; return smoothstep(-1.4, 1.4, p.y - h); }
+float cityShadow(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; float h = texture2D(uShade, vec2(u.x, u.y * uStrip.x)).r; return smoothstep(-1.4, 1.4, p.y - h); }
+// how far away stands what throws a shadow at p: 0 for a person or a lamp post, 1 for a tower more than 25 m away, whose edge is soft
+float castFar(vec3 p){ vec2 u = cityUV(p + uSun * vec3(24., 0., 24.)); return inCity(u) && uSun.y > 0. ? smoothstep(-3., 3., texture2D(uShade, vec2(u.x, u.y * uStrip.x)).r - p.y - uSun.y * 24.) : 0.; }
 // 0 to 1: how much of the daylight comes softly from above, because clouds hide the sun. The same limits as in sky.js
 float veiled(){ return smoothstep(.76, .853, uCover) * smoothstep(-.035, .035, uSun.y); }
-// light that reaches a spot from the open sky plus what the walls around it bounce back
-float ambient(float open_){ return mix(.42, 1., open_); }
+// light that reaches a spot from the open sky. What the sunlit walls and the ground throw back comes on top, see thrown()
+float ambient(float open_){ return .02 + .98 * open_ * mix(1., open_, .72); }
 // The shadow of the clouds. The painted sky knows how much of the sun shines through in every direction. The line from a spot
 // to the sun meets the clouds, about 1.9 km up, a little beside where it does in the middle of the city, so that is where to
 // look. Low sun shines in below the clouds, and under a closed sky the sun is already gone.
@@ -55,32 +57,49 @@ float cloudShade(vec3 p){
   float k = smoothstep(.12, .34, uSun.y) * (1. - smoothstep(.55, .95, uCover)); if (k <= 0.) return 1.;
   float through = textureLod(uSkySoft, skyPlace(uSun + vec3(p.x, 0., p.z) * uSun.y / 1900.), 0.).a; return 1. - k * .9 * smoothstep(.96, .5, through);
 }
-float skyOpen(vec3 p){ vec2 u = cityUV(p); return inCity(u) ? texture2D(uMaps, u).r : 1.; }
+// The coarse half of what shade.js knows: around(u, 0.) is the sunlight that walls and ground there throw back, around(u, 1.) the
+// height at which the roofs around that place end.
+float around(vec2 u, float which){ u = clamp(u, uStrip.zw, 1. - uStrip.zw); return texture2D(uShade, vec2((u.x + which) * uStrip.y, mix(uStrip.x, 1., u.y))).r; }
+// how much one is closed in at p, 0 above the roofs and near 1 deep down in a street
+float deep_ = 1.;      // the last answer, so that thrown() need not ask again
+float deep(vec3 p, vec2 u){ float d = max(around(u, 1.) - p.y, 0.); return deep_ = d / sqrt(d * d + 36.); }
+// how open the sky is at p: known for the ground, and it opens on the way up. Right beside a wall it is darker
+// still, but below a roof light always comes in from the sides
+float skyOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); float d = deep(p, u); return max((1. - (1. - m.r) * d) * (1. - .4 * d * smoothstep(0., .035, m.g)), .36 * smoothstep(.02, .05, m.g)); }
+// The same for a wall, asked a few metres in front of it. Above a lower roof the map only knows the ground below that roof, so there it counts as open.
+float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, m.g))) * deep(p, u); }
+// Sunlight thrown back by the walls and the ground around p, on a face that looks towards n. It is what makes one shade differ from another.
+vec3 thrown(vec3 p, vec3 n){
+  vec3 low = uHorizon * .2 * max(-n.y, 0.) * (1. - uNight); if (uSun.y < -.02) return low; vec3 q = p + vec3(n.x, 0., n.z) * 7.; vec2 u = cityUV(q); if (!inCity(u)) return low;      // the underside of a roof gets what the ground below throws up, on grey days too
+  return low + uSunCol * vec3(1.04, .98, .88) * (1. - veiled()) * around(u, 0.) * (.7 - .45 * n.y) * mix(.3, 1., deep_) * .8;
+}
 // Street lamps and shop windows, from the map in lamps.js: the light on a spot, the height its lamps hang at and the way to
 // them. Lamps shine down, so nothing above them is lit directly. What does reach higher up is the soft light that streets
 // and walls throw back, on faces that look down or sideways, and it fades with height.
 // The eye gets used to a bright street: where many lamps and windows shine on one spot, each one more adds less.
-float lampSum(float i){ return .43 * (1. - exp(-i * 1.3)); }
+float lampSum(float i){ return .72 * (1. - exp(-i * .7)); }
 // The city has changed nearly all of its orange street lamps for warm white ones; here and there a few streets still have the
 // old, and so does the old town: warm_lamps in city.json, east, north and radius
-vec3 lampHue(vec2 p){ return mix(vec3(1.62, .98, .46), vec3(1.33, 1.13, .87), smoothstep(.12, .24, vnoise(p * .0043 + 7.)) * smoothstep(-40., 40., distance(vec2(p.x, -p.y), uOldLamps.xy) - uOldLamps.z)); }
+vec3 lampHue(vec2 p){ return mix(vec3(1.62, .98, .46), vec3(1.36, 1.13, .84), smoothstep(.05, .13, .5 + .25 * (sin(p.x * .0061 + p.y * .0023 + 2.) + sin(p.y * .0079 - p.x * .0017 + 4.))) * smoothstep(-40., 40., distance(vec2(p.x, -p.y), uOldLamps.xy) - uOldLamps.z)); }
 float dark_ = 1.;      // how far this place is from any lamp, for nightGlow()
 vec3 lampLight(vec3 p, vec3 n, vec3 v, float rough, out vec3 shine){
   shine = vec3(0.); if (uNight < .02) return vec3(0.); vec2 u = cityUV(p); vec3 c = vec3(0.);
   if (inCity(u)) {
-    vec4 m = texture2D(uLamps, u), far = textureLod(uLamps, u, 4.); vec3 LAMP = lampHue(p.xz); float i = max(m.r, 1e-4), over = p.y - far.g / max(far.r, 1e-4);
-    vec3 to = vec3(m.b / i, m.g / i - p.y, -m.a / i); m.r = lampSum(m.r); dark_ = (1. - smoothstep(.004, .05, m.r)) * (1. - .9 * smoothstep(.004, .06, far.r)); far.r = min(far.r, .26); float under = smoothstep(-.5, .8, to.y); to = normalize(vec3(to.x, max(to.y, .4), to.z));
-    c = LAMP * m.r * under * min((.14 + .86 * max(dot(n, to), 0.)) / max(to.y, .38), 1.9);
-    float low = smoothstep(4., -4., over); over = max(over, 0.); c += LAMP * far.r * .60 * mix(max(.5 - n.y * (n.y > 0. ? .55 : .2), 0.), .8, low) / (1. + over * over * .0039);
+    vec4 m = texture2D(uLamps, u), far = textureLod(uLamps, u + vec2(n.x, -n.z) * 7. / (uExt.zw - uExt.xy), 3.); float i = max(m.r, 1e-4), over = p.y - far.g / max(far.r, 1e-4);
+    vec3 to = vec3(m.b / i, m.g / i - p.y, -m.a / i); vec3 LAMP = lampHue(p.xz) * mix(vec3(1.18, .98, .72), vec3(1.), n.y > .5 ? smoothstep(2.4, 6., to.y) : 1.);      // light that comes from low down comes out of a shop, and is warmer
+    m.r = lampSum(m.r); dark_ = (1. - smoothstep(.004, .05, m.r)) * (1. - .9 * smoothstep(.004, .06, far.r)); far.r = min(far.r, .26); float under = smoothstep(-.5, .8, to.y); to = normalize(vec3(to.x, max(to.y, .4), to.z));
+    c = LAMP * m.r * under * min((.14 + .86 * max(dot(n, to), 0.)) / max(to.y, .38), 1.9) * mix(.55, 1., abs(n.y));
+    float low = smoothstep(4., -4., over); over = max(over, 0.); c += LAMP * far.r * .60 * mix(max(.5 - n.y * (n.y > 0. ? .55 : .2), 0.), .36, low) / (1. + over * over * .006);
+    c *= 1. + 2.2 * smoothstep(25., 160., uEye.y - p.y);      // from the air the eye is used to the dark, and lit streets stand out
     if (rough < .5) { vec3 h = normalize(to - v); float a = max(rough * rough, .012); shine = LAMP * m.r * under * pow(max(dot(n, h), 0.), 2. / a) * min(.10 / a, 7.) * (.04 + .96 * pow(1. - max(dot(-v, h), 0.), 5.)); }
   }
-  if (uBeam.w > 0.) { vec3 d = p - uBeam.xyz; float l = length(d); d /= max(l, .01); float k = smoothstep(.86, .985, dot(d, uBeamDir)); c += vec3(1., .95, .86) * k * uBeam.w * 9. / (4. + l * l * .16) * (.25 + .75 * max(dot(n, -d), 0.)); }
+  if (uBeam.w > 0.) { vec3 d = p - uBeam.xyz; float l = length(d); d /= max(l, .01); float k = smoothstep(.84, 1., dot(d, uBeamDir)); k *= k; c += vec3(1., .95, .86) * k * uBeam.w * 9. / (4. + l * l * .16) * (.25 + .75 * max(dot(n, -d), 0.)); }
   if (uBurst.w > 0.) { vec3 d = uBurst.xyz - p; float l = length(d); c += uBurstCol * uBurst.w * (.3 + .7 * max(dot(n, d / l), 0.)) * skyOpen(p) / (1. + l * l * 6e-6); }      // fireworks, see world/fireworks.js
   shine *= uNight; return c * uNight;
 }
 // Where no lamp stands a night is not black: the city lights the sky, and the eye gets used to the dark. Beside a lamp it
 // doesn't, so in lit streets this glow and the moon count for little.
-vec3 nightGlow(vec3 c, float open_){ return uNight * (mix(vec3(dot(c, vec3(.3, .5, .2))), c, .5) * .9 + .013) * mix(.6, 1., open_) * vec3(.042, .052, .070); }
+vec3 nightGlow(vec3 c, float open_){ return uNight * (mix(vec3(dot(c, vec3(.3, .5, .2))), c, .5) * .9 + .013) * mix(.6, 1., open_) * vec3(.042, .052, .070) * 1.5; }
 vec3 haze(vec3 c, vec3 w){
   vec3 d = w - cameraPosition; float l = length(d); d /= max(l, 1e-4);
   // haze lies low: its thickness halves every 600 m or so, counted here along the whole way from the eye to the spot
@@ -90,7 +109,8 @@ vec3 haze(vec3 c, vec3 w){
 }
 `;
 
-const FRAG_FOG = '#ifndef NO_HAZE\n outgoingLight = haze(outgoingLight, vW);\n#endif\n#include <opaque_fragment>';
+// In the dark the eye sees little colour, and beside a lamp all the more of it.
+const FRAG_FOG = '#ifndef NO_HAZE\n outgoingLight = haze(outgoingLight, vW);\n#endif\n { float l_ = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = max(mix(vec3(l_), outgoingLight, 1. + uNight * mix(-.4, .32, smoothstep(.004, .06, l_))), 0.); }\n#include <opaque_fragment>';
 
 // Draws something as if it were nearer by a tiny share of its distance, less than a pixel wide, so that of two surfaces in one
 // place the same one always wins. rank: 0 for nearly everything, 1 and up for what lies on top.
@@ -116,12 +136,12 @@ export function patch(mat, h = {}) {
         #include <project_vertex>\n${h.vEnd || ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${COMMON}\n${h.fPars || ''}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1., bounce_ = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
       .replace('#include <roughnessmap_fragment>', `${h.fColor || ''}\nfloat roughnessFactor = rough_;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${h.fNormal || ''}`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec3 shine_, lamp_ = lampLight(vW, inverseTransformDirection(normal, viewMatrix), normalize(vW - cameraPosition), rough_, shine_); totalEmissiveRadiance += emi + diffuseColor.rgb * lamp_ + shine_ * lampy;\n totalEmissiveRadiance += nightGlow(diffuseColor.rgb, occ) * dark_; sunny *= mix(1., .3 + .7 * dark_, uNight);')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occS; reflectedLight.directSpecular *= gloss * sunny * (1. - veiled()); reflectedLight.indirectDiffuse *= under_; reflectedLight.indirectSpecular *= under_; reflectedLight.directDiffuse *= sunny;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec3 shine_, lamp_ = lampLight(vW, inverseTransformDirection(normal, viewMatrix), normalize(vW - cameraPosition), rough_, shine_); totalEmissiveRadiance += emi + diffuseColor.rgb * lamp_ + shine_ * lampy;\n totalEmissiveRadiance += nightGlow(diffuseColor.rgb, occ) * mix(.4, 1., dark_); sunny *= mix(1., .3 + .7 * dark_, uNight);')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= occ; reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb * (1. - metal_)) * thrown(vW, N) * bounce_ * mix(1., occ, .5);reflectedLight.indirectSpecular *= occS; reflectedLight.directSpecular *= gloss * sunny * (1. - veiled()) * mix(1., .1, uNight); reflectedLight.indirectDiffuse *= under_; reflectedLight.indirectSpecular *= under_; reflectedLight.directDiffuse *= sunny;')
       .replace('#include <opaque_fragment>', FRAG_FOG);
     s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', REACH); if (h.noCityShadow) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'sunny *= cloudShade(vW);\n#include <lights_fragment_begin>');
     else s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS.replaceAll('SHADOW_AT', h.shadowAt || 'vW + N * 3.2'));
@@ -135,11 +155,19 @@ export function patch(mat, h = {}) {
 // decides alone, on sides that face away from the sun, or while no sun or moon comes through (see Sky).
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getSunShadow\([^;]*;/,
-  (m) => `if ((veiled() > 0. || dot(geometryNormal, directLight.direction) > 0.) && directLight.color.g > 0.) { float out_ = smoothstep(SHADOW_FAR * .75, SHADOW_FAR * .95, vSunShadowWorldPosition.w), near_ = 1.; if (out_ < 1. && directLight.visible && receiveShadow) near_ = getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ); directLight.color *= out_ > 0. ? mix(near_, cityShadow(SHADOW_AT), out_) : near_; under_ = mix(1., .7 + .3 * near_, veiled()); directLight.color *= cloudShade(vW); }`,
+  (m) => `if ((veiled() > 0. || dot(geometryNormal, directLight.direction) > 0.) && directLight.color.g > 0.) { float out_ = smoothstep(SHADOW_FAR * .75, SHADOW_FAR * .95, vSunShadowWorldPosition.w), near_ = 1.; far_ = veiled() > 0. ? 0. : uSoft > 0. ? uSoft * castFar(vW) : 0.; if (out_ < 1. && directLight.visible && receiveShadow) near_ = getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ); directLight.color *= out_ > 0. ? mix(near_, cityShadow(SHADOW_AT), out_) : near_; under_ = mix(1., .7 + .3 * near_, veiled()); directLight.color *= cloudShade(vW); }`,
 ).replace('IncidentLight directLight;', '#define SHADOW_FAR 170.\nIncidentLight directLight;').replaceAll('RE_Direct(', 'if (directLight.color.g > 0.) RE_Direct(');
 
 // Under a grey sky a wall is as light as the spot one metre in front of it: in shade below an awning, but not below a ledge
 const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * mix(vec3(1.), vec3(5., 1., 5.), veiled()) * sunLightShadow.shadowNormalBias')
-  .replace('vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * texelSize; if (veiled() > 0.) { shadow = 0.; for (int i = 0; i < 12; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 12, 0.) * radius * 1.7, shadowCoord.z)) / 12.; return shadow; }');
+  .replace('float cascadeShadow = getShadow(', 'mat4 M_ = sunShadowMatrix[ cascadeOffset + i ]; wide_ = far_ * length(vec3(M_[0][0], M_[1][0], M_[2][0])); float cascadeShadow = getShadow(')
+  // The stock sampling turns its pattern for every dot, with a sine and a cosine for each of five looks. These stand still: cheaper, and no grain at the edges
+  .replace('float getShadow( sampler2DShadow', `float wide_ = 0., far_ = 0.;
+    float four(sampler2DShadow m, vec3 c, vec2 a){ return texture(m, c + vec3(a, 0.)) + texture(m, c - vec3(a, 0.)) + texture(m, c + vec3(-a.y, a.x, 0.)) + texture(m, c + vec3(a.y, -a.x, 0.)); }
+    float getShadow( sampler2DShadow`)
+  .replace('vec2 radius = shadowRadius * texelSize;', `vec2 radius = shadowRadius * texelSize; vec3 at = shadowCoord.xyz; float r = max(radius.x, wide_);
+    if (veiled() > 0.) { r = radius.x * 1.7; return (four(shadowMap, at, vec2(.35, .88) * r) + four(shadowMap, at, vec2(.62, .12) * r) + four(shadowMap, at, vec2(.2, -.24) * r)) / 12.; }
+    shadow = four(shadowMap, at, vec2(.35, .85) * r); if (uSoft <= 0.) return shadow * .25; shadow += texture(shadowMap, at); if (wide_ <= radius.x || shadow < .001 || shadow > 4.999) return shadow * .2;
+    return (shadow + four(shadowMap, at, vec2(.52, .06) * r) + four(shadowMap, at, vec2(.38, -.66) * r)) / 13.;`);
 
 if (REACH.split('veiled').length < 3 || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');

@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Who somebody is: age, build, colours and clothes for the weather. Everyone is drawn from the same wide mix, wherever they are.
+// Only what somebody does may change how likely a build is: most runners are slender. Never the place, the skin or the clothes.
 import { WEAR, pack } from '../world/figures.js';
 
 const SKINS = ['#dca687', '#d59d7b', '#d0946d', '#c98c62', '#c68b60', '#b67a4f', '#9c6440', '#7d4d30', '#623a24', '#4a2b1b'], HAIRS = ['#15100d', '#1b130f', '#241812', '#3a2618', '#54371f', '#7a5230', '#a87c48', '#5f2f1b'], GREYS = ['#8c8986', '#b5b2ae', '#d6d3ce', '#6d6a68'];
@@ -8,11 +9,18 @@ const COATS = ['#1c2027', '#25303e', '#2f3a34', '#3d3a36', '#54483b', '#7d6d58',
 // how warm it is: from the coldest to the warmest month, a little less at night
 export const warmth = (climate, day, hour) => { const mid = (climate.coldest + climate.warmest) / 2; return mid - (climate.warmest - climate.coldest) / 2 * Math.cos((day - 20) / 365 * Math.PI * 2) - 1.5 * Math.cos((hour - 3) / 24 * Math.PI * 2) - 1.5; };
 
+// The four builds, each with how broad it is drawn. Every model of a person carries one of these words as its `build`, so that p.build finds the ones that fit
+export const BUILDS = { slender: [.90, .95], average: [.95, 1.05], muscular: [1.02, 1.12], heavy: [1.08, 1.32] };
+// how likely each one is, by role or by what somebody takes part in. A city may say otherwise under "builds" in its people.json
+export const LIKELY = { anyone: { slender: .30, average: .40, muscular: .13, heavy: .17 }, jog: { slender: .70, average: .20, muscular: .06, heavy: .04 }, run: { slender: .70, average: .19, muscular: .05, heavy: .06 }, volleyball: { slender: .35, average: .33, muscular: .27, heavy: .05 } };
+export const buildOf = (rnd, likely) => { const l = Object.entries(likely); let r = rnd() * l.reduce((t, [, n]) => t + n, 0); return (l.find(([, n]) => (r -= n) < 0) || l[0])[0]; };
+
 // rnd: a source of random numbers, role: walk, jog, dog, visit, elder, child, outreach, cleaner, police, gather, rest, and on the sand beach, swim or play (a child)
-export function dress(rnd, role, { temp, rain }) {
+// likely: how likely each build is. A child has none: the four words are for grown people
+export function dress(rnd, role, { temp, rain, likely = LIKELY[role] || LIKELY.anyone }) {
   const pick = (l) => l[Math.floor(rnd() * l.length)], odds = (p) => rnd() < p; let wear = 0; const on = (...k) => { for (const n of k) wear |= WEAR[n]; };
   const child = role === 'child' || role === 'play', elder = role === 'elder' || (!child && role !== 'jog' && odds(.13)), slim = odds(.5), sport = role === 'jog', duty = role === 'outreach' || role === 'cleaner' || role === 'police';
-  const height = child ? .56 + rnd() * .22 : (slim ? .905 + rnd() * .10 : .965 + rnd() * .115) * (elder ? .965 : 1), broad = child ? .92 : sport ? .92 + rnd() * .1 : .90 + rnd() * rnd() * .42, shape = slim ? .90 + rnd() * .06 : .98 + rnd() * .06, head = child ? 1.30 - (height - .56) * .7 : 1 / Math.sqrt(height) * (slim ? .985 : 1);
+  const height = child ? .56 + rnd() * .22 : (slim ? .905 + rnd() * .10 : .965 + rnd() * .115) * (elder ? .965 : 1), build = child ? '' : buildOf(rnd, likely), [thin, wide] = BUILDS[build] || [.92, .92], broad = thin + rnd() * (build === 'heavy' ? rnd() : 1) * (wide - thin), shape = slim ? .90 + rnd() * .06 : .98 + rnd() * .06, head = child ? 1.30 - (height - .56) * .7 : 1 / Math.sqrt(height) * (slim ? .985 : 1);
   const s = Math.floor(rnd() * SKINS.length), skin = SKINS[s], hair = elder && odds(.85) ? pick(GREYS) : pick(s > 5 ? HAIRS.slice(0, 3) : HAIRS); let extra = pick(EXTRAS), top = pick(COATS), bottom = pick(TROUSERS), pattern = 0, leg = 0, sleeve = 0;
   if (slim) on(pick(elder ? ['bob', 'bob', 'short', 'bun'] : ['bob', 'long', 'long', 'bun', 'bun', s > 5 ? 'curly' : 'short'])); else { on(s > 6 && odds(.4) ? 'curly' : odds(.06) ? 'long' : 'short'); if (!child && odds(.34)) on('beard'); }
   const cold = temp < 9, warm = temp > 17;
@@ -36,6 +44,6 @@ export function dress(rnd, role, { temp, rain }) {
     if (covered) { leg = sleeve = 0; top = bottom; } else if (!child && slim && odds(.7)) { top = bottom; pattern = 8; sleeve = 2; leg = .86; } else if (!child && !slim && odds(.75)) { pattern = 7; top = skin; sleeve = 2; }
     if (role === 'swim') { if (wear & WEAR.long) wear = wear & ~WEAR.long | WEAR.bun; if (!(wear & (WEAR.turban | WEAR.scarfHead | WEAR.curly)) && odds(.25)) on('beanie'); } else if (!(wear & (WEAR.turban | WEAR.scarfHead)) && odds(.28)) { if (wear & WEAR.curly) wear = wear & ~WEAR.curly | WEAR.short; on('cap'); }
   }
-  return { elder, child, holds, height, pace: sport ? 2.5 + rnd() * .9 : elder ? .82 + rnd() * .22 : 1.18 + rnd() * .36, wear,
+  return { elder, child, build, holds, height, pace: sport ? 2.5 + rnd() * .9 : elder ? .82 + rnd() * .22 : 1.18 + rnd() * .36, wear,
     body: [height, broad, shape, head], tone: [pack(skin), pack(hair), pack(top), pack(bottom)], tone2: [pack(sand ? skin : pick(sport ? RUNNING : SHOES)), pack(extra), wear, rnd()], cut: [leg, sleeve, pattern] };
 }

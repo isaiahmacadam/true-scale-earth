@@ -19,8 +19,8 @@ const CANOPY = [[447, 400.5], [459, 395.5], [469.2, 391.3], [480.2, 386.8]], BED
 
 export function build(s) {
   const rows = ROWS.map(([a, b]) => { const z = s.height(a), at = (t) => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(z, b[2], t)]; return [0, .06, .30, .34, .62, .66, .965, 1].map(at); }), rim = ROWS.map(([, b]) => b), go = (p, u, w, z = 0) => [p[0] + U[0] * u + W[0] * w, p[1] + U[1] * u + W[1] * w, p[2] + z], on = ([x, y]) => [x, y, s.land.at(x, y)];
-  // open water beyond the edge
-  s.clear([[443.2, 407.9], [497, 386], [506, 400], [476, 426], [458, 417], [441.5, 413]], -2);
+  // open water beyond the edge, as far as the quay wall of the convention centre: nothing of the mapped shore is left in front of it
+  s.clear([[441, 407], [443.2, 407.9], [497, 386], [506, 400], [476, 426], [476, 470], [466, 473], [455, 456.3], [444.3, 439.5], [440.3, 430.5], [438.5, 425], [438.5, 419], [440, 412.5]], -2);
   s.ground([[436, 396, N], [446, 402, 14.05], [441, 407, 13.74], ROWS[0][1], ROWS[1][1], ROWS[1][0]], brick); s.run(rows.slice(1), [pale, brick, band, brick, band, brick, pale]); s.ledges(wall);
   // the same rail as along the convention centre, from its last post to the deck of Canada Place
   s.seaRail([[441, 407, 13.74], ...rim], { top: tube, post, bar }, { bars: 7 });

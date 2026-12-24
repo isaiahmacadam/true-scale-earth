@@ -4,6 +4,7 @@
 //   wall   a level look that meets neither a wall nor a second window, where most looks beside it do: a piece of the wall may be missing.
 //          A hint, not a fault: past the end of a glass screen, or through the corner of a hall, such a look is right
 //   foot   a wall below the edge of a walk or a quay that ends above the ground or the water in front of it, so that one looks in under the walk
+//   side   the mapped ground ends where a model has cut it away, and the model lays nothing there and builds no wall: one sees below the ground
 //   post   a lamp or column that stands in a table, a bench or a sunshade. A palm whose foot is up in the soil of a raised bed stands right
 // Edges without a railing are the subject of check-edges.mjs.
 // usage: node tools/check-openings.mjs [city] [model...]        lists the places, by model
@@ -34,9 +35,11 @@ class Mesh {
 // one city with all its models: their triangles, their glass, the ground they lay
 async function gather(city) {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
-  const T = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [];
+  const T = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [], walls = [];
   // the city's own docks, 60 cm above the sea as src/city/tile.worker.js draws them
-  const grid = man.grid || man.extent; for (const [i, j] of man.tiles) { const z = gunzipSync(readFileSync(new URL(`tiles/${i}_${j}.bin`, data))), d = parse(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength)), at = (k) => [grid[0] + i * man.tile + d.pierv[k * 2] / 100, grid[1] + j * man.tile + d.pierv[k * 2 + 1] / 100, man.seaLevel + .6]; for (let k = 0; k < d.pieri.length; k += 3) docks.add(at(d.pieri[k]), at(d.pieri[k + 1]), at(d.pieri[k + 2])); }
+  const grid = man.grid || man.extent; for (const [i, j] of man.tiles) { const z = gunzipSync(readFileSync(new URL(`tiles/${i}_${j}.bin`, data))), d = parse(z.buffer.slice(z.byteOffset, z.byteOffset + z.byteLength)), at = (k) => [grid[0] + i * man.tile + d.pierv[k * 2] / 100, grid[1] + j * man.tile + d.pierv[k * 2 + 1] / 100, man.seaLevel + .6]; for (let k = 0; k < d.pieri.length; k += 3) docks.add(at(d.pieri[k]), at(d.pieri[k + 1]), at(d.pieri[k + 2]));
+    // the walls it draws along the shore and below its own terraces, from the ground down
+    const ox = grid[0] + i * man.tile, oy = grid[1] + j * man.tile; for (const nm of ['shore', 'dedge']) for (let k = 0, v = 0; k < (d[nm + 'n']?.length || 0); v += d[nm + 'n'][k++]) for (let q = v + 1; q < v + d[nm + 'n'][k]; q++) { const [a, b, c, e] = d[nm].subarray(q * 2 - 2, q * 2 + 2), x = ox + a / 50, y = oy + b / 50, X = ox + c / 50, Y = oy + e / 50; walls.push([x, y, X, Y]); } }
   for (const name of man.models) {
     const posts = [], s = new Site(T), { rod, box } = s;
     s.rod = function (a, c, r, ...o) { if (r < .35 && c[2] - a[2] > 3.2 && Math.hypot(c[0] - a[0], c[1] - a[1]) < .4) posts.push(a); return rod.call(this, a, c, r, ...o); };
@@ -51,6 +54,7 @@ async function gather(city) {
     for (const poly of s.cut) { const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]); cuts.push({ poly, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }); }
     sites.push({ name, s, panes, posts });
   }
+  for (const [x, y, X, Y] of walls) { const mx = (x + X) / 2, my = (y + Y) / 2, z = Math.max(...[[x, y], [X, Y]].map((p) => Math.max((T.level ?? T.ground).call(T, ...p), T.deck?.(...p) ?? -9))) + .3; if (cuts.some((c) => inside(c.poly, mx, my))) continue; solid.add([x, y, -4, X, Y, -4, X, Y, z]); solid.add([x, y, -4, X, Y, z, x, y, z]); }
   return { T, solid, land, cuts, floors, docks, sites };
 }
 
@@ -98,6 +102,18 @@ export async function checkOpenings(city = 'vancouver', only = []) {
     }
     for (const o of feet.values()) if (o.long > 1) out.push({ kind: 'foot', name, at: o.at, text: `${o.long.toFixed(0)} m of wall leave up to ${o.gap.toFixed(1)} m open above the ground in front, seen from ${o.from.map((v) => v.toFixed(0)).join(', ')}` });
 
+    // --- the mapped ground beside a cut: where the model lays nothing at that height, a wall must close the side of the ground
+    const sides = new Map(); for (const poly of s.cut) for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.ceil(L); if (L < .3) continue;
+      for (let k = 0; k < m; k++) {
+        const x = p[0] + (q[0] - p[0]) * (k + .5) / m, y = p[1] + (q[1] - p[1]) * (k + .5) / m; let nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L; if (inside(poly, x + nx * .1, y + ny * .1)) { nx = -nx; ny = -ny; }      // n points away from the model
+        const z = level(x + nx * .4, y + ny * .4), X = x - nx, Y = y - ny; if (z < 1.2 || T.ground(x + nx * .8, y + ny * .8) < 1      /* water */ || indoors(x, y, z) || indoors(X, Y, z)) continue;
+        const low = Math.max(0, ...[.2, .5, 1].map((d) => land.at(x - nx * d, y - ny * d) ?? 0)); let gap = 0; for (let h = z - .2; h > low + .2; h -= .3) if (solid.ray([X, Y, h], [nx + 1e-5, ny + 1e-5, 0], 1.8) === Infinity) gap += .3;
+        if (gap > .7) { const id = `${Math.round(x / 12)},${Math.round(y / 12)}`, o = sides.get(id) || { at: [x, y, z], gap: 0, long: 0 }; o.gap = Math.max(o.gap, gap); o.long += L / m; sides.set(id, o); }
+      }
+    }
+    for (const o of sides.values()) if (o.long > 1) out.push({ kind: 'side', name, at: o.at, text: `${o.long.toFixed(0)} m of the mapped ground end here with up to ${o.gap.toFixed(1)} m of open side below` });
+
     // --- posts: between knee and head height nothing but the post itself may be in its place
     for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around), bed = around.length > 2 && g + .5 + Math.max(...around) < z + .15; if (around.length > 2 && !bed) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
   }
@@ -106,4 +122,4 @@ export async function checkOpenings(city = 'vancouver', only = []) {
 
 export const sayOpening = (o) => `${o.kind.padEnd(5)} ${o.name} at ${o.at.slice(0, 2).map((v) => v.toFixed(0)).join(', ')} (z ${o.at[2].toFixed(1)}): ${o.text}`;
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'wall', 'foot', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }
+if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'wall', 'foot', 'side', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }

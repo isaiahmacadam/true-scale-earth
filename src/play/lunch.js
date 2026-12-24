@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What a gull is after: who has something to eat, taking it, getting away with it and eating it in peace, and what everybody else
-// thinks of that. Nobody is ever touched or hurt, all anyone loses is lunch. Children, old people, whoever is at work and everybody
+// thinks of that. A picnic (life/picnic.js) has its food on the blanket. Nobody is ever touched or hurt, all anyone loses is lunch. Children, old people, whoever is at work and everybody
 // in a quiet area (people.json) are left alone. Nothing drawn here. Food, points and lines are in cities/<city>/gull.json.
 import { PERCH } from '../life/gulls.js';
 import { LOW } from './rider.js';
@@ -10,6 +10,7 @@ const SEE = 24, CONE = .95, REACH = .55, STRIKE = .85;     // m, how far a targe
 const EAT = 1.7, PEACE = 2.1, CHAIN = 45, MOST = 5;       // s to eat it, m without anybody near, s until the next one still counts double, and the highest that goes
 const FORGET = .005, NOTE = .15;                          // how fast people calm down, each second, and how much each theft puts them on their guard
 const LAMPS = new Set([8, 11, 22, 23]), ARM = [2.1, 8.63];  // object kinds that are lamps; m, how far out and how high the top of a street lamp is
+export const LAMP_POST = { 8: .08, 11: .08 };              // object kind -> m, how thick the post of a street lamp is at eye height
 const FREE = new Set(['walk', 'visit', 'gather', 'jog']);
 export const HEAD = 1.74;                                 // m, the top of a head for somebody of height 1
 const SEATED = /^(sit|floor|sand|sun|book|chair)/;
@@ -53,22 +54,22 @@ export class Lunch {
     // what lies ahead: the best of it is marked, and a swoop goes for it
     let best = null, most = -1e9; if (!this.carry) for (const m of this.meals(list)) {
       const at = this.where(m), x = at.x - r.x, y = at.y - r.y, d = hypot(x, y); if (d > SEE + (m === this.target ? 3 : 0)) continue; const off = abs(wrap(Math.atan2(y, x) - r.a)), near = this.gap(was, bill, at);
-      if (near < (f.dive?.ref === m ? STRIKE : REACH) && (f.up ? r.v > 2 || f.dive : !m.p)) { if (m.p?.guard > 0) this.shooed(m.p); else if (f.up || (f.pecks = (f.pecks || 0) + dt) > .3) { this.take(m); break; } continue; }
-      if (off > CONE + (m === this.target ? .3 : 0) || d < 1.2 || !f.up) continue; const k = m.points * .25 - d * .16 - off * 5 + (m === this.target ? 2 : 0) - (m.p?.guard > 0 ? 6 : 0); if (k > most) { most = k; best = m; }
+      if (near < (f.dive?.ref === m ? STRIKE : REACH) && (f.up ? r.v > 2 || f.dive : !m.p)) { if ((m.p || m.party)?.guard > 0 && !(m.party && f.dive)) this.shooed(m.p || m.party); else if (f.up || (f.pecks = (f.pecks || 0) + dt) > .3) { this.take(m); break; } continue; }
+      if (off > CONE + (m === this.target ? .3 : 0) || d < 1.2 || !f.up) continue; const k = m.points * .25 - d * .16 - off * 5 + (m === this.target ? 2 : 0) - ((m.p || m.party)?.guard > 0 ? 6 : 0); if (k > most) { most = k; best = m; }
     }
-    if (f.pecks && !this.crumbs.some((q) => hypot(q.x - bill[0], q.y - bill[1]) < REACH)) f.pecks = 0;
+    if (f.pecks && ![...this.meals([])].some((q) => hypot(q.x - bill[0], q.y - bill[1]) < REACH)) f.pecks = 0;
     if (f.dive?.ref && f.dive.ref !== best && !this.carry && this.alive(f.dive.ref)) best = f.dive.ref; this.target = best; f.prey = best && { ref: best, at: () => this.alive(best) ? this.where(best) : null, missed: () => this.tell('missed') };
     this.meal(dt, r, f, list); this.chase(dt, r, f); this.pests(dt, r); this.hat(dt, r, f);
   }
-  *meals(list) { for (const p of list) { if (p.d > SEE + 4) break; if (p.meal) yield p.meal; } yield* this.crumbs; }
-  alive(m) { return m.p ? m.p.meal === m && !m.p.gone : this.crumbs.includes(m); }
+  *meals(list) { for (const p of list) { if (p.d > SEE + 4) break; if (p.meal) yield p.meal; } yield* this.crumbs; for (const s of this.people().scenes?.on || []) if (s.meals && hypot(s.site.at[0] - this.rider.x, s.site.at[1] - this.rider.y) < 90) for (const m of s.meals) { m.points ??= this.place.foods[m.kind]?.points || 1; yield m; } }
+  alive(m) { return m.party ? m.party.meals.includes(m) : m.p ? m.p.meal === m && !m.p.gone : this.crumbs.includes(m); }
   gap(a, b, at) { const x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], l = x * x + y * y + z * z, t = l ? min(1, max(0, ((at.x - a[0]) * x + (at.y - a[1]) * y + (at.z - a[2]) * z) / l)) : 0; return hypot(a[0] + x * t - at.x, a[1] + y * t - at.y, a[2] + z * t - at.z); }
 
   take(m) {
-    const f = this.rider.fl, food = this.place.foods[m.kind]; if (f.dive) f.dive = null; f.pecks = 0; if (m.p) f.flee = 1.1; else if (f.up) f.flee = .5;
+    const f = this.rider.fl, food = this.place.foods[m.kind]; if (f.dive) f.dive = null; f.pecks = 0; if (m.p || m.party) f.flee = 1.1; else if (f.up) f.flee = .5;
     if (m.kind === 'fry') { this.crumbs = this.crumbs.filter((c) => c !== m); this.sound('gull-gulp'); this.gain(food.points, food.name, false); return; }
     const p = m.p; this.carry = { kind: m.kind, points: m.points, t: 0, from: p }; this.eating = 0; this.took = 0; this.sound('gull-snatch'); this.wary = min(1, this.wary + NOTE);
-    const own = this.rnd() < .7 && this.line(food.lines, this.now), say = own || this.line(this.place.lines, this.now); p.meal = null; p.holds = ''; this.react(p, 'shoo', 2.4); this.tell('took', food, say); this.rival = 2.2 + this.rnd() * 2;
+    const own = this.rnd() < .7 && this.line(food.lines, this.now), say = own || this.line(this.place.lines, this.now); if (m.party) m.party.taken(m, this.rider); else { p.meal = null; p.holds = ''; this.react(p, 'shoo', 2.4); } this.tell('took', food, say); this.rival = 2.2 + this.rnd() * 2;
   }
   // somebody turns to the gull and waves both arms, and a moment later goes on with the day
   react(p, clip, t) { if (SEATED.test(p.still || '')) return; let q = this.fuss.find((e) => e.p === p); if (!q) this.fuss.push(q = { p, still: p.still, face: p.face }); q.t = t; q.clip = p.still = clip; p.face = Math.atan2(this.rider.y - p.y, this.rider.x - p.x); this.people().clipTo(p, clip); }
@@ -86,9 +87,9 @@ export class Lunch {
   meal(dt, r, f, list) {
     if (!this.carry) { this.eating = 0; return; } const p = f.perch, wait = f.up ? 'land' : p?.p ? 'head' : f.still < .15 ? 'still' : list.some((q) => { return q.d < 6 && hypot(q.x + q.ox - r.x, q.y + q.oy - r.y) < PEACE && abs(q.z - r.z) < 2; }) ? 'people' : null; this.wait = wait;
     if (wait) { this.eating = max(0, this.eating - dt * .5); return; } this.eating += dt / EAT; if (this.eating < 1) return;
-    const { points, kind } = this.carry, high = p && p.lamp; this.drop(); this.combo = min(MOST, this.combo + 1); this.chain = CHAIN; this.sound('gull-gulp'); this.gain(points * this.combo * (high ? 2 : 1), this.place.foods[kind].name, true, high); for (const e of this.rivals) this.calm(e); this.rivals = [];
+    const { points, kind } = this.carry, high = p && p.lamp; this.drop(); if (!this.alone) this.combo = min(MOST, this.combo + 1); this.chain = CHAIN; this.sound('gull-gulp'); this.gain(points * this.combo * (high ? 2 : 1), this.place.foods[kind].name, true, high); for (const e of this.rivals) this.calm(e); this.rivals = [];
   }
-  gain(n, name, meal, high) { this.score += n; this.tell('points', n, name, meal && this.combo, high); }
+  gain(n, name, meal, high) { if (this.alone) return; this.score += n; this.tell('points', n, name, meal && this.combo, high); }
 
   // --- other gulls want it as well. They are a little slower than you, and give up after a while
   chase(dt, r, f) {
@@ -107,9 +108,9 @@ export class Lunch {
   pests(dt, r) { this.coo = max(0, (this.coo || 0) - dt); for (const f of this.pigeons()) { if (f.kind !== 'pigeon') continue; const n = f.scares, was = f.seen ?? n; f.seen = n; if (n > was && !this.coo && hypot(f.x - r.x, f.y - r.y) < 16 && !this.quiet(f.x, f.y)) { this.coo = 12; this.gain(3, 'Pigeons startled'); } } }
   // places to come down on that walk about: the heads of grown-ups who don't mind
   // what to come down on around here: railings, lamps, stones and logs, and heads
-  perches(r) {
-    const l = this.heads(r); for (const t of r.city.near(r.x, r.y, 10)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) {
-      const k = o[i + 4], arm = k === 8 || k === 11, h = arm ? ARM[1] : PERCH[k]; if (!h || abs(o[i] - r.x) > 11 || abs(o[i + 1] - r.y) > 11) continue; let x = o[i], y = o[i + 1]; if (arm) { x += cos(o[i + 3]) * ARM[0]; y += sin(o[i + 3]) * ARM[0]; } const wide = LOW[k]?.[1] || 0; if (wide > .5) { const c = -sin(o[i + 3]), s = cos(o[i + 3]), q = max(.15 - wide, min(wide - .15, (r.x - x) * c + (r.y - y) * s)); x += c * q; y += s * q; } l.push({ x, y, z: o[i + 2] + h, lamp: LAMPS.has(k) });
+  perches(r, reach = 11) {
+    const l = this.heads(r); for (const t of r.city.near(r.x, r.y, reach)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) {
+      const k = o[i + 4], arm = k === 8 || k === 11, h = arm ? ARM[1] : PERCH[k]; if (!h || abs(o[i] - r.x) > reach || abs(o[i + 1] - r.y) > reach) continue; let x = o[i], y = o[i + 1]; if (arm) { x += cos(o[i + 3]) * ARM[0]; y += sin(o[i + 3]) * ARM[0]; } const wide = LOW[k]?.[1] || 0; if (wide > .5) { const c = -sin(o[i + 3]), s = cos(o[i + 3]), q = max(.15 - wide, min(wide - .15, (r.x - x) * c + (r.y - y) * s)); x += c * q; y += s * q; } l.push({ x, y, z: o[i + 2] + h, lamp: LAMPS.has(k) });
     } return l;
   }
   heads(r) { const l = []; for (const p of this.people()?.list || []) { if (p.d > 14) break; if (!this.grown(p) || SEATED.test(p.still || '') || p.holds === 'umbrella' || p.hatted || p.guard > 0) continue; const o = { p, at: () => p.gone || p.hatted > 1.7 ? null : { x: p.x + p.ox, y: p.y + p.oy, z: p.z + HEAD * p.height }, get x() { return p.x + p.ox; }, get y() { return p.y + p.oy; }, get z() { return p.z + HEAD * p.height; } }; l.push(o); } return l; }

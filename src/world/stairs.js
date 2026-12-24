@@ -70,7 +70,7 @@ export function stairs(s, list, up = []) {
     for (let i = 1; i < way.length; i++) { const [[d, a], [e, b]] = [way[i - 1], way[i]]; if (e - d < .02) continue; const m = max(1, ceil((e - d) / 4)); for (let j = 0; j < m; j++) { const t = [j / m, (j + 1) / m].map((k) => [d + (e - d) * k, a + (b - a) * k]), [p, q, r, o] = [[...at(t[0][0], -w), t[0][1]], [...at(t[1][0], -w), t[1][1]], [...at(t[1][0], w), t[1][1]], [...at(t[0][0], w), t[0][1]]]; s.tri(p, q, r, null); s.tri(p, r, o, null); } }
     const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m, height, foot || height]);
   }
-  // a flight is worked out again when someone comes: kept, all of them together would take half a megabyte
-  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row, , height, foot]) => (d) => draw(d, flight(height, row), foot))); }
+  // a flight is worked out again when someone comes: kept, all of them together would take half a megabyte. By then other models may stand in its way
+  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row, , height, foot]) => (d) => { const f = flight(height, row); if (f) draw(d, f, foot); })); }
   return made;
 }

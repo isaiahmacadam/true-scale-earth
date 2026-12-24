@@ -40,6 +40,11 @@ test('compact shapes are shaded round, like the others', () => {
 
 test('a packed shape stands where it stood, and one too long for that stays as it was', () => {
   const make = (w) => slim(new Kit().box(w, 40, 9, { c: '#888' }, 510.3, 71.2, -340.7).ball(3, { c: '#444' }, 480, 60, -350).build()), at = (m, i) => new THREE.Vector3().fromBufferAttribute(m.geometry.attributes.position, i).applyMatrix4(m.matrix);
-  const g = make(90), was = g.attributes.position, m = pack(new THREE.Mesh(g)); assert.equal(m.geometry.attributes.position.array.BYTES_PER_ELEMENT * 4, 8); for (let i = 0; i < was.count; i++) assert.ok(at(m, i).distanceTo(new THREE.Vector3().fromBufferAttribute(was, i)) < .003);
+  const g = make(90), was = g.attributes.position, named = [...g.index.array], m = pack(new THREE.Mesh(g)); assert.equal(m.geometry.attributes.position.array.BYTES_PER_ELEMENT * 4, 8); named.forEach((i, k) => assert.ok(at(m, m.geometry.index.array[k]).distanceTo(new THREE.Vector3().fromBufferAttribute(was, i)) < .003));
   const long = pack(new THREE.Mesh(make(REACH + 1))); assert.equal(long.geometry.attributes.position.array.constructor, Float32Array); assert.equal(long.scale.x, 1); assert.equal(long.geometry.index.array.constructor, Uint16Array);
+});
+test('corners that are the same in everything are kept once, and every triangle stays as it was', () => {
+  const k = new Kit(); for (let i = 0; i < 40; i++) k.box(1, 1, 1, { c: i % 2 ? '#888' : '#889' }, i >> 1, 0, 0); const g = slim(k.build()), look = g.attributes.look.array, was = [...g.index.array].map((v) => [...g.attributes.position.array.slice(v * 3, v * 3 + 3), look[v * 2], look[v * 2 + 1]]), n = g.attributes.position.count, m = pack(new THREE.Mesh(g)), { position: p, look: l } = g.attributes;
+  assert.ok(p.count < n * .75, `${p.count} of ${n}`); assert.equal(l.count, p.count); assert.equal(new Set(Array.from({ length: p.count }, (_, v) => [...p.array.slice(v * 4, v * 4 + 3), ...l.array.slice(v * 2, v * 2 + 2)].join())).size, p.count);
+  g.index.array.forEach((v, i) => { const q = new THREE.Vector3().fromBufferAttribute(p, v).applyMatrix4(m.matrix); assert.ok(Math.hypot(q.x - was[i][0], q.y - was[i][1], q.z - was[i][2]) < .003); assert.deepEqual([...l.array.slice(v * 2, v * 2 + 2)], was[i].slice(3)); });
 });

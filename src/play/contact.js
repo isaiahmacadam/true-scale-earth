@@ -111,7 +111,7 @@ function move(r, f, B, dt, inp, vs) {
   const vf = dot(B.V, B.F), vu = dot(B.V, B.U), vr = dot(B.V, B.R), v = len(B.V), q = Math.min(9, (Math.max(vf, 0) / vs) ** 2), alpha = vf > 3 ? Math.atan2(-vu, vf) : 0, stick = clamp(inp.pitch || 0, -1, 1), go = clamp(inp.go, -1, 1);
   const clear = smooth(.4, 1, B.free);      // well clear of everything the whole wing pulls again
   const cl = Math.abs(alpha) < .48 ? clamp((alpha + .09 + .13 * Math.max(0, stick)) * (2.5 + .9 * clear), -.8, 1 + .5 * clear) : .45 * Math.sign(alpha), lift = clamp(q * cl, -1.5, 2.8) * G, nose = sky.water(B.C[0] + B.F[0] * 4, B.C[1] + B.F[1] * 4), blade = nose !== null && B.C[2] + B.F[2] * 4 < nose + .3 ? 0 : 1;
-  const T = blade * (go < 0 ? 0 : clamp(((inp.fast ? S.boost : B.want) - vf) * .6 * m, 0, inp.fast ? Math.min(S.boostThrust, S.boostPower / Math.max(vf, 8)) : go > 0 || B.free > .1 ? B.pull(vf)  : 0)) * (B.swing > 0 ? .15 : 1);      // a hard knock makes the engine cough
+  const T = blade * (go < 0 ? 0 : inp.fast || go > 0 || B.free > .1 ? B.pull(vf) : 0) * (B.swing > 0 ? .15 : 1);      // a hard knock makes the engine cough
   f.power += (clamp(T / S.thrust, blade * .1, 1.2) - f.power) * Math.min(1, dt * 4);
   for (let i = 0; i < 3; i++) B.V[i] += (B.U[i] * lift + B.F[i] * T / m - B.V[i] * v * (.0011 + .0022 * Math.min(1, Math.abs(alpha))) - B.R[i] * vr * Math.min(.05 * Math.abs(vf) * .3 + .1, 3) - (i === 2 ? G : 0)) * dt;
   const hold = smooth(5, 27, vf) * (on ? .7 : 1) + (T > 0 ? .06 : 0), bank = Math.atan2(-B.R[2], B.U[2]), pitch = Math.asin(clamp(B.F[2], -1, 1)), right = clamp(inp.turn * (inp.hard ? S.hard : inp.sharp ? S.steep : S.bank) * Math.PI / 180 * (on ? .5 : 1), -1, 1), air = smooth(4, 40, v), vane = smooth(1, 20, v) / Math.max(v, 1);      // the tail turns the nose to where the plane is going, so it drops its nose when it falls,
@@ -148,7 +148,7 @@ function move(r, f, B, dt, inp, vs) {
   if (B.swing > 0) { B.swing -= dt; if (inp.turn) B.side = Math.sign(-inp.turn); const e = (B.side * 1.9 - B.w[2]) * Math.min(1, dt * 4); B.w[2] += e; }
   // slow and leaning on its nose or a wing tip, it settles back onto its floats; flat on its back it can't
   if (B.touch && v < 8 && B.U[2] > -.3) { const t = cross(B.U, [0, 0, (5 + 7 * B.still) * dt * (1 - smooth(4, 8, v))]); for (let i = 0; i < 3; i++) B.w[i] += t[i]; }
-  B.drowned = drowned; const most = len(B.w); if (most > SPIN) for (let i = 0; i < 3; i++) B.w[i] *= SPIN / most; const fast = len(B.V); if (fast > 130) for (let i = 0; i < 3; i++) B.V[i] *= 130 / fast;
+  B.drowned = drowned; const most = len(B.w); if (most > SPIN) for (let i = 0; i < 3; i++) B.w[i] *= SPIN / most;
   // ---- move and turn
   for (let i = 0; i < 3; i++) B.C[i] += B.V[i] * dt; const dF = cross(B.w, B.F), dU = cross(B.w, B.U); for (let i = 0; i < 3; i++) { B.F[i] += dF[i] * dt; B.U[i] += dU[i] * dt; } let l = len(B.F); B.F = B.F.map((e) => e / l); const k = dot(B.F, B.U); B.U = B.U.map((e, i) => e - B.F[i] * k); l = len(B.U); B.U = B.U.map((e) => e / l); B.R = cross(B.F, B.U);
 }

@@ -65,7 +65,7 @@ More textures than fit at once? Then the game has to let go of one before it loa
 4. **Smaller versions for further away.** Graphics levels may choose a smaller one, but a face has the same look on every level.
 5. **Only the code of the people loads them:** `src/world/person.js` with its parts `person-*.js`, `figures.js`, `bodies.js` and `src/life/wardrobe.js`. Loaders that come with three.js are fine, another library is not.
 
-**On phones they wait a little.** The game's own memory on phones is being repaired (2026-12-24). Until that is online, and this paragraph gone, set `"on": ["computer"]`, and phones keep the plain faces.
+**On a phone that ran out of memory they stay away.** `game.spare` is 0 on an ordinary day. After a crash it is 1 or 2, and the game starts lighter. While it is above 0, load no texture and keep the plain faces. A phone gets textures only after somebody has tried them on a real one, see below. Until then the record says `"on": ["computer"]`.
 
 ## Measure before it goes to everybody
 

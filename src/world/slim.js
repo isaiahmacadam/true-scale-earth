@@ -63,12 +63,22 @@ export function slim(g) {
   for (const name of ['normal', 'color', 'kit']) g.deleteAttribute(name); g.setAttribute('look', new THREE.BufferAttribute(out, 2)); return g;
 }
 
+// Parts are made one by one, and where they meet, or where a shape came as loose triangles, the same corner is there several times: same place, same look, same
+// direction. Here all of them become one, almost a fifth of all corners. Nothing in the picture changes.
+export function share(g) {
+  const { position: p, look: l, ...more } = g.attributes, i = g.index; if (!i || !l || !(p.array instanceof Int16Array) || p.itemSize !== 4 || Object.keys(more).length) return g;
+  const n = p.count, A = new Uint32Array(p.array.buffer, p.array.byteOffset, n * 2), B = new Uint32Array(l.array.buffer, l.array.byteOffset, n), size = 4 << 31 - Math.clz32(n | 1), shift = Math.clz32(size) + 1, slot = new Int32Array(size).fill(-1), to = new Uint32Array(n); let m = 0;
+  for (let v = 0; v < n; v++) { const a = A[v * 2], b = A[v * 2 + 1], c = B[v]; for (let h = Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 2654435761) >>> shift; ; h = h + 1 & size - 1) { const q = slot[h]; if (q < 0) { slot[h] = to[v] = m; A[m * 2] = a; A[m * 2 + 1] = b; B[m++] = c; break; } if (A[q * 2] === a && A[q * 2 + 1] === b && B[q] === c) { to[v] = q; break; } } }
+  if (m === n) return g; const I = i.array, J = m < 65536 ? new Uint16Array(I.length) : I; for (let k = 0; k < I.length; k++) J[k] = to[I[k]];
+  g.setAttribute('position', new THREE.BufferAttribute(p.array.slice(0, m * 4), 4, true)); g.setAttribute('look', new THREE.BufferAttribute(l.array.slice(0, m * 2), 2)); g.setIndex(new THREE.BufferAttribute(J, 1)); return g;
+}
+
 // Places in 8 bytes instead of 12: steps of at most 8 mm, counted from the middle of the shape, and the object itself carries them back to
 // metres. Shapes longer than `reach` stay as they are. Corners of up to 65,535 are also counted in 2 bytes instead of 4.
 export const REACH = 500;
-export function pack(mesh, reach = REACH) {
+export function pack(mesh, reach = REACH, once = true) {
   const g = mesh.geometry, p = g.attributes.position, i = g.index; if (i && i.array.BYTES_PER_ELEMENT > 2 && p.count < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(i.array), 1));
   if (p.normalized || p.isInterleavedBufferAttribute) return mesh; g.computeBoundingBox(); const f = g.userData.frame, c = f ? new THREE.Vector3(...f.o) : g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3()), half = f ? f.half : Math.max(s.x, s.y, s.z) / 2; if (!f && !(half > 0 && half * 2 <= reach)) return mesh;      // frame: from split.js
   const P = new Int16Array(p.count * 4), o = [c.x, c.y, c.z]; for (let k = 0; k < p.count; k++) for (let a = 0; a < 3; a++) P[k * 4 + a] = Math.round((p.array[k * 3 + a] - o[a]) / half * 32767);
-  g.setAttribute('position', new THREE.BufferAttribute(P, 4, true)); g.computeBoundingBox(); g.computeBoundingSphere(); mesh.position.copy(c); mesh.scale.setScalar(half); mesh.updateMatrix(); return mesh;
+  g.setAttribute('position', new THREE.BufferAttribute(P, 4, true)); if (once) share(g); g.computeBoundingBox(); g.computeBoundingSphere(); mesh.position.copy(c); mesh.scale.setScalar(half); mesh.updateMatrix(); return mesh;
 }

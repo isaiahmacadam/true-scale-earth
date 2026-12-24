@@ -19,7 +19,7 @@ export const at = { x: X - 1.5, y: Y, radius: 10 };
 export function build(s) {
   const lawn = s.height(pt(0, 6.2)), T = lawn + .45, z = (h) => T + h, sq = (u0, u1, v0, v1, h) => [[u0, v1], [u1, v1], [u1, v0], [u0, v0]].map(([u, v]) => pt(u, v, h));
   // the terrace with three wide steps
-  s.clear(sq(-6.6, 6.6, -2.6, 5.3, 0).map((p) => p.slice(0, 2)));
+  s.clear([[-6.4, -2.4], [-6.4, 4.25], [-5.1, 4.25], [-5.1, 5.3], [5.1, 5.3], [5.1, 4.25], [6.4, 4.25], [6.4, -2.4]].map(([u, v]) => pt(u, v, 0).slice(0, 2)));      // no further than the terrace and its steps lie
   s.steps(pt(-5.1, 5.3, null), pt(5.1, 5.3, null), pt(-5.1, 4.25, T), pt(5.1, 4.25, T), granite, { rise: .15, under: .5 });
   s.ground(sq(-6.4, 6.4, 1.62, 4.25, T), paved, { under: 2.2 }).ground(sq(-6.4, -2.45, -2.4, 1.62, T), paved, { under: 2.2 }).ground(sq(2.45, 6.4, -2.4, 1.62, T), paved, { under: 2.2 }).ground(sq(-2.45, 2.45, -2.4, 0, T), paved, { under: 2.2 });
   // the basin in front of the block, bowed forward, with a low rim

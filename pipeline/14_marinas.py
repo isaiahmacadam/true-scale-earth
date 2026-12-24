@@ -16,7 +16,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon, box
 from common import *
 from raster import burn
-import overhead
+import berths, overhead
 
 PILE, _, POST, CHEST, RING = range(5)       # what stands on or beside a dock, the order in src/world/marina.js, which adds the cleats
 MARKS = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text()).get("_models", {})
@@ -41,14 +41,32 @@ def packed(p, unit=50):
     d = np.diff(np.round(np.asarray(p) * unit).astype(np.int32).reshape(-1, 2).T, axis=1, prepend=0).ravel(); d = ((d << 1) ^ (d >> 31)).astype(np.uint32); return np.stack([d >> k & 255 for k in (0, 8, 16)]).astype(np.uint8).ravel()
 
 
-def docks():
+def unpacked(d):
+    """marinas.bin as lists again: boats, what stands on the docks, and which boats lie at anchor."""
+    def points(b): n = len(b) // 6; b = b.astype(np.int64); v = b[:2 * n] | b[2 * n:4 * n] << 8 | b[4 * n:] << 16; return np.cumsum(((v >> 1) ^ -(v & 1)).reshape(2, n), 1).T / 50
+    way = lambda a: a / 256 * 2 * math.pi; return np.column_stack([points(d["bxy"]), way(d["ba"]), d["bs"].reshape(-1, 2) / 10, d["bk"] & 3]).tolist(), np.column_stack([points(d["fxy"]), way(d["fa"]), d["fk"]]).tolist(), (d["bk"] >> 2).tolist()
+
+
+def save(B, F, A):
+    """Boats rounded down in size: what is drawn is never larger than what was measured to be free."""
+    turned = lambda a: np.round(a % (2 * math.pi) / (2 * math.pi) * 256).astype(np.int32).astype(np.uint8); b, f = np.array(B, float), np.array(F, float)
+    write("marinas.bin", dict(bxy=packed(b[:, :2]), ba=turned(b[:, 2]), bs=np.floor(b[:, 3:5] * 10 + 1e-6).astype(np.uint16).ravel(), bk=(b[:, 5] + 4 * np.array(A)).astype(np.uint8), fxy=packed(f[:, :2]), fa=turned(f[:, 2]), fk=f[:, 3].astype(np.uint8)))
+
+
+def heights():
+    """The ground of the finished map, as a function of arrays of x and y."""
+    m, d = read(OUT / "terrain.bin"); q = d["ground"].reshape(2, m["h"], m["w"]).astype(np.int64); q = q[0] | q[1] << 8; z = np.cumsum(np.cumsum(q >> 1 ^ -(q & 1), 0), 1) % 65536 / 100 - 20; e = json.loads((OUT / "city.json").read_text())["extent"]
+    return lambda x, y: ndi.map_coordinates(z, [(np.asarray(y) - e[1]) / m["cell"] - .5, (np.asarray(x) - e[0]) / m["cell"] - .5], order=1, mode="nearest")
+
+
+def docks(least=12):
     """Outlines of the floating docks, joined from the triangles that the tiles draw, so that nothing ends up beside them."""
     parts = []
     for f in sorted((OUT / "tiles").glob("*.bin")):
         m, d = read(f)
         if len(d["pieri"]): parts.append((d["pierv"].reshape(-1, 2) / 100 + [m["x"], m["y"]])[d["pieri"].reshape(-1, 3)])
     t = shapely.polygons(np.concatenate(parts)); out = shapely.union_all(t[shapely.area(t) > 1e-4], grid_size=.01).buffer(.03, join_style="mitre").buffer(-.03, join_style="mitre")
-    return [p for p in shapely.get_parts(out) if p.geom_type == "Polygon" and p.area > 12 and not FLATS.contains(p.centroid)]
+    return [p for p in shapely.get_parts(out) if p.geom_type == "Polygon" and p.area > least and not FLATS.contains(p.centroid)]
 
 
 def fit(p):
@@ -196,8 +214,7 @@ def sheltered():
 
 
 if __name__ == "__main__":
-    D = docks(); B = overhead.boats(afloat(boats(D), D), CFG.get("sea_level", .35)); F = furnish(D, B); A = loose(D, B); S = sheltered(); B, A = B + S, A + [0] * len(S); count = [sum(f[3] == k for f in F) for k in (PILE, POST, CHEST, RING)]; b, f = np.array(B), np.array(F)
-    turned = lambda a: np.round(a % (2 * math.pi) / (2 * math.pi) * 256).astype(np.int32).astype(np.uint8)
-    write("marinas.bin", dict(bxy=packed(b[:, :2]), ba=turned(b[:, 2]), bs=np.round(b[:, 3:5] * 10).astype(np.uint16).ravel(), bk=(b[:, 5] + 4 * np.array(A)).astype(np.uint8), fxy=packed(f[:, :2]), fa=turned(f[:, 2]), fk=f[:, 3].astype(np.uint8)))
-    print("docks", len(D), round(sum(p.area for p in D)), "m2 | boats", len(B), "motor, sail, yacht", [sum(k[5] == q for k in B) for q in range(3)], "| piles, posts, boxes, rings", count, "| at anchor", sum(A), "| under a roof", len(S), "|", (OUT / "marinas.bin").stat().st_size // 1024, "KB")
+    D, sheds, ground = berths.finished(OUT); ways, guests = berths.around(ROOT, CITY); found = afloat(boats(D), D); B = overhead.boats(berths.berths(found, D, sheds + berths.bridges(ways), ground, (), guests), CFG.get("sea_level", .35)); F = berths.tidy(furnish(D, B), D, B, ways, guests); A = loose(D, B); S = sheltered(); B, A = B + S, A + [0] * len(S); save(B, F, A)
+    print("docks", len(D), round(sum(p.area for p in D)), "m2 | boats", len(B), "motor, sail, yacht", [sum(k[5] == q for k in B) for q in range(3)], "| piles, posts, boxes, rings", [sum(f[3] == k for f in F) for k in (PILE, POST, CHEST, RING)], "| at anchor", sum(A), "| under a roof", len(S), "|", (OUT / "marinas.bin").stat().st_size // 1024, "KB")
+    print("touching: boats, docks, piles, buildings", berths.crowded(B, D, [f[:2] for f in F if f[3] == PILE], sheds), "| docks blocked", len(berths.blocked(D, F)))
     man = json.loads((OUT / "city.json").read_text()); man["boats"] = []; (OUT / "city.json").write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False))

@@ -29,6 +29,15 @@ const ARM = [[.030, .085, -.062], [.080, .080, -.054], [.140, .078, -.046], [.20
 // the foot of a leg that is drawn in: along the body, up, to the side, and how far its toes are turned from pointing forward
 const TUCK = [-.138, -.050, .026, 3.36];
 
+// Where the head is on the body, the way it nods and turns. on: how far it is ahead of a step
+const headOf = ({ o, up, n, pitch, peck, head, lean, on }) => ({ hx: mix(mix(.232, mix(.222, .196, n), up) + on, .262, peck), hy: mix(mix(.020 + .035 * max(0, pitch), mix(.146, .076, n), up), -.062, peck), nod: -lean * .92 - .75 * peck, yaw: head * (1 - o * .7) * (1 - peck) });
+// The end of the bill, for what it carries: [ahead, to the left, above the middle of the body], of a gull of size 1. p: as for pose()
+export function billOf({ open = 0, legs = 1, tread = 1, v = 0, pitch = 0, neck = .35, head = 0, peck = 0, swim = 0 }) {
+  const o = smooth(open), walk = tread * (1 - swim) * min(1, abs(v) / .25), run = tread * smooth((abs(v) - .7) / 1.2), up = 1 - o * (1 - .15 * legs), lean = pitch + (1 - o) * (mix(.30, .19, walk) * (1 - swim) + .02 - .08 * run) - .22 * peck;
+  const { hx, hy, nod, yaw } = headOf({ o, up, n: clamp(neck, 0, 1), pitch, peck, head, lean, on: 0 }), l = .108, bend = (mix(mix(.10, .88 - .14 * neck, up), nod + .30, peck) - nod) / 2, ex = hx - cos(nod + bend) * TURN;      // the head turns about the end of the neck
+  const X = hx + cos(nod) * l + sin(nod) * .012 - ex, x = ex + cos(yaw) * X, y = hy + sin(nod) * l - cos(nod) * .012; return [cos(lean) * x - sin(lean) * y, X * sin(yaw), sin(lean) * x + cos(lean) * y];
+}
+
 const P = new Float64Array(3), Q = new Float64Array(3), T = new Float64Array(5);
 export class GullBody {
   // fine: 1 for the camera of a film and for laptops, 0 for phones
@@ -59,15 +68,15 @@ export class GullBody {
 
   // The pose from the numbers of one gull, into the shape. open: wings 0 folded to 1 spread, legs: 0 drawn in to 1 down, tread: how
   // much the legs take steps, stride: 0 to 1 for two of them at v metres a second. With its legs down it beats its wings only as far
-  // down as the ground allows. The middle of the body is at 0; feet stand at -STAND
-  pose({ open = 0, legs = 1, tread = 1, stride = 0, v = 0, power = 0, beat = 0, bank = 0, pitch = 0, neck = .35, head = 0, peck = 0, swim = 0, ground = true, calm = false }) {
+  // down as the ground allows. patter: 1 when it lifts its feet in turn without getting anywhere. The middle of the body is at 0; feet stand at -STAND
+  pose({ open = 0, legs = 1, tread = 1, stride = 0, v = 0, power = 0, beat = 0, bank = 0, pitch = 0, neck = .35, head = 0, peck = 0, gape = 0, swim = 0, patter = 0, ground = true, calm = false }) {
     if (!ground && tread === 1) tread = 0;
     const o = smooth(open), walk = tread * (1 - swim) * min(1, abs(v) / .25), run = tread * smooth((abs(v) - .7) / 1.2), up = 1 - o * (1 - .15 * legs), low = 1 - .75 * legs, F = this.fine, W = this.across; if (this.fold) this.fold.value = 1 - o;
-    const lean = pitch + (1 - o) * (mix(.30, .19, walk) * (1 - swim) + .02 - .08 * run) - .22 * peck, cb = cos(bank), sb = sin(bank), cp = cos(lean), sp = sin(lean), bob = (1 - o) * (-.004 * walk * abs(sin(stride * PI * 2)) - .010 * run);
+    const lean = pitch + (1 - o) * (mix(.30, .19, walk) * (1 - swim) + .02 - .08 * run) - .22 * peck, cb = cos(bank), sb = sin(bank), cp = cos(lean), sp = sin(lean), feet = max(walk, patter * tread * (1 - swim)), bob = (1 - o) * (-.004 * feet * abs(sin(stride * PI * 2)) - .010 * run);
     const place = (k, x, y, z) => { const y1 = cb * y - sb * z, z1 = sb * y + cb * z; this.put(k, cp * x - sp * y1, sp * x + cp * y1 + bob, z1); };
     // the head stays where it is while the body moves on, then catches up: once for each step
     const two = (stride * 2) % 1, sway = strideLength(v) * .2 * walk * (1 - run), still = sway * (two < .4 ? .5 - two / .4 : smooth((two - .4) / .6) - .5), n = clamp(neck, 0, 1);
-    let hx = mix(.232, mix(.222, .196, n), up), hy = mix(.020 + .035 * max(0, pitch), mix(.146, .076, n), up); hx = mix(hx + still + sway * .3, .262, peck); hy = mix(hy, -.062, peck); const nod = -lean * .92 - .75 * peck, yaw = head * (1 - o * .7) * (1 - peck);
+    const { hx, hy, nod, yaw } = headOf({ o, up, n, pitch, peck, head, lean, on: still + sway * .3 });
     // The skin in one piece: the trunk, a curve through the neck, a bend at the nape, and the head up to its bill. `end` is the direction
     // in which the neck arrives; the bend always has the same length, so that nothing is pinched when the neck stands up
     const end = mix(mix(.10, .88 - .14 * n, up), nod + .30, peck), bend0 = end - nod, C = this.trunkRows, N = this.neckRows, B = this.turnRows, H = this.headRows, cn = cos(nod), sn = sin(nod); let ax = hx + cn * SKULL[0][0], ay = hy + sn * SKULL[0][0];
@@ -84,7 +93,7 @@ export class GullBody {
     for (let i = 0; i < B - 1; i++) { const [x, y, dir, e] = arc[B - 2 - i], q = 1 - e, k = smooth(q), out = sin(q * PI); ring(C + N + i, x, y, dir, mix(.0405, SKULL[0][2], k) + .0006 * out, mix(.0380, SKULL[0][3], k) - .0035 * out * tight, mix(.0435, SKULL[0][4], k), yaw * mix(.30, 1, k), ex); }
     const cy = cos(yaw), sy = sin(yaw), onHead = (k, x, y, z) => { const X = hx + cn * x - sn * y - ex, Y = hy + sn * x + cn * y; place(k, ex + cy * X + sy * z, Y, cy * z - sy * X); };
     for (let i = 0; i <= H; i++) { const x = mix(SKULL[0][0], SKULL.at(-1)[0], (i / H) ** .9); smoothRing(SKULL, x, T); for (let j = 0; j < W; j++) { const a = j / W * PI * 2, s = sin(a), c = cos(a); onHead(this.skin + (C + N + B - 1 + i) * W + j, x, T[1] + s * (s > 0 ? T[3] : T[4]), c * T[2]); } }
-    const loft = (o_, list, m) => list.forEach(([x, y, w, a, b], i) => { for (let j = 0; j < m; j++) { const t = j / m * PI * 2, s = sin(t); onHead(o_ + i * m + j, x + .005, y + s * (s > 0 ? a : b), cos(t) * w); } }); loft(this.bill[0], UPPER, F ? 10 : 6); loft(this.bill[1], LOWER, F ? 10 : 6);
+    const loft = (o_, list, m) => list.forEach(([x, y, w, a, b], i) => { for (let j = 0; j < m; j++) { const t = j / m * PI * 2, s = sin(t); onHead(o_ + i * m + j, x + .005, y + s * (s > 0 ? a : b), cos(t) * w); } }); loft(this.bill[0], UPPER, F ? 10 : 6); loft(this.bill[1], gape > 0 ? LOWER.map(([x, y, w, a, b]) => [x, y - (x - .05) * .62 * gape, w, a, b]) : LOWER, F ? 10 : 6);
     const skin = (x, y) => { smoothRing(SKULL, x, T); return T[2] * sqrt(max(0, 1 - ((y - T[1]) / T[3]) ** 2)); };      // half the width of the head there
     this.eyes.forEach(([ball, rim], q) => {      // a dark eye between two lids, a little longer than high
       const s = SIDES[q], n1 = F ? 9 : 4, m = F ? 14 : 6, m2 = F ? 16 : 6, at = (k, b, u, v, out) => { const x = .0215 + cos(b) * u, y = .0098 + sin(b) * v; onHead(k, x, y, s * (skin(x, y) + out)); };
@@ -95,7 +104,7 @@ export class GullBody {
     const rowsT = F ? 9 : 4, colsT = F ? 5 : 3; this.tail.forEach((g0, k) => {
       const c = (k - 5.5) / 5.5, a = c * (.050 + fan), L = .142 - .014 * c * c, y0 = .012 + .012 * (1 - o) - .0011 * abs(k - 5.5), side = c < 0 ? -1 : 1; for (let i = 0; i < rowsT; i++) for (let j = 0; j < colsT; j++) { const u = 1 - (1 - i / (rowsT - 1)) ** 1.6, v = j / (colsT - 1) * 2 - 1, w = .0150 * min(1, .55 + u * 1.6) * (u > .86 ? sqrt(max(.0, 1 - ((u - .86) / .14) ** 2)) : 1) * v, x = -.200 - cos(a) * L * u + sin(a) * w, z = c * .016 + sin(a) * L * u * 1.12 + cos(a) * w;
         place(g0 + i * colsT + j, x, y0 - .012 * u * u - .0016 * v * side + .0010 * (1 - v * v) - .035 * o * z * z / .05 * u, z); } });
-    SIDES.forEach((s, q) => this.leg(this.legs[q], s, q, { legs, tread, stride, v, walk, run, swim, place, cp, sp, bob, lean })); this.normals();
+    SIDES.forEach((s, q) => this.leg(this.legs[q], s, q, { legs, tread, stride, v, walk: feet, run, patter, swim, place, cp, sp, bob, lean })); this.normals();
   }
 
   // One wing. Each feather knows its place on the open and on the folded wing; in between it swings around its root like a fan
@@ -121,9 +130,10 @@ export class GullBody {
   // One leg. On the ground the foot stands still while the body passes over it, then swings forward. In the air the leg belongs to the
   // body, however that is tilted, and is drawn in along the belly until only the foot shows under the tail. All of it is worked out as
   // the body sees it, where up is the gull's back, and `place` puts it into the world like everything else
-  leg(g, s, q, { legs, tread, stride, v, walk, run, swim, place, cp, sp, bob, lean }) {
-    const F = this.fine, duty = mix(.62, .42, run), D2 = strideLength(v) * duty / 2, w = ((stride + q * .5) % 1 + 1) % 1, on = w < duty, u = on ? w / duty : (w - duty) / (1 - duty), step = on ? 1 - 2 * u : -cos(u * PI), high = on ? 0 : sin(u * PI) * mix(.030, .055, run), e = smooth(legs) * (1 - swim * .75), held = tread * smooth(legs);
-    const X0 = .016 + step * D2 * walk + s * .009 * (1 - walk), Y0 = -STAND + high * walk, c0 = on ? 0 : sin(u * PI) * .9 * walk, Z0 = s * mix(.042, .024, walk), turned = (x, y) => [cp * x + sp * (y - bob), cp * (y - bob) - sp * x], [gx, gy] = turned(X0, Y0 + .006);
+  leg(g, s, q, { legs, tread, stride, v, walk, run, patter, swim, place, cp, sp, bob, lean }) {
+    const F = this.fine, duty = mix(.62, .42, run), D2 = strideLength(v) * duty / 2 * (1 - .9 * patter), w = ((stride + q * .5) % 1 + 1) % 1, on = w < duty, u = on ? w / duty : (w - duty) / (1 - duty), step = on ? 1 - 2 * u : -cos(u * PI), high = on ? 0 : sin(u * PI) * mix(.030, .055, run), e = smooth(legs), held = tread * e * (1 - swim), oar = w * PI * 2;
+    // on the water both feet paddle in turn below it: pushed back spread, brought forward hanging
+    const X0 = mix(.016 + step * D2 * walk + s * .009 * (1 - walk), -.020 + .042 * cos(oar), swim), Y0 = mix(-STAND + high * walk, -.128 + .016 * sin(oar), swim), c0 = on && !swim ? 0 : mix(sin(u * PI) * .9 * walk, .85 + .6 * sin(oar), swim), Z0 = s * mix(.042, .024, walk * (1 - .7 * patter)), turned = (x, y) => [cp * x + sp * (y - bob), cp * (y - bob) - sp * x], [gx, gy] = turned(X0, Y0 + .006);
     const ax0 = mix(TUCK[0], mix(X0, gx, held), e), ay0 = mix(TUCK[1], mix(Y0 + .006, gy, held), e), fz = mix(s * TUCK[2], Z0, e); let curl = mix(TUCK[3], c0 + lean * held, e);
     // hip, knee hidden in the feathers, heel, toes
     const hx = -.004, hy = -.012, hz = s * .036, L1 = .098, L2 = .082; let ax = ax0, ay = ay0, dx = ax - hx, dy = ay - hy, l = hypot(dx, dy, fz - hz); const far = (L1 + L2) * .995; if (l > far) { const w1 = fz - hz, k = sqrt(max(0, far * far - w1 * w1)) / hypot(dx, dy); dx *= k; dy *= k; ax = hx + dx; ay = hy + dy; l = far; if (on && tread > .5) curl = Math.asin(clamp((sp * (ax - ax0) + cp * (ay - ay0)) / .062, 0, 1)) + lean * held; } const c = clamp((L1 * L1 + l * l - L2 * L2) / (2 * L1 * l), -1, 1), a = atan2(dy, dx) - acos(c), kx = hx + cos(a) * L1, ky = hy + sin(a) * L1, kz = mix(hz, fz, .6);

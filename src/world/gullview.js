@@ -8,6 +8,7 @@ import { Footing, gullMaterial, gullShade } from './gullskin.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 
+const BROWN = 'if (tone.w > 1.5) vTone = vec3(.42, .34, .27);';      // a young one, seen from far away
 const WHITE = { c: '#e6e6e3', r: .8 }, GREY = { c: '#70777e', r: .8 }, TIP = { c: '#5f666d', r: .8 }, BILL = { c: '#d9a93a', r: .5 }, FOOT = { c: '#c98f8a', r: .7 }, EYE = { c: '#15120f', r: .3 };
 const ring = (x, y, w, h, n = 7) => Array.from({ length: n }, (_, j) => { const t = j / n * Math.PI * 2; return [x, y + Math.sin(t) * h, Math.cos(t) * w]; }), solid = { closed: true, caps: true };
 const sides = [1, -1], flip = (rows, s) => rows.map((r) => (s > 0 ? r : [...r].reverse()).map(([x, y, z]) => [x, y, z * s]));
@@ -35,7 +36,7 @@ export const onGround = (g) => g.state === 'stand' || g.state === 'walk';
 export const middle = (g) => g.z + (onGround(g) ? STAND : g.state === 'swim' ? FLOAT : 0) * g.size;
 // The numbers its shape is posed with. Whoever moves a gull may leave most of them out
 export function poseOf(g, o = {}) {
-  const ground = onGround(g), swim = g.state === 'swim', rest = ground || swim; o.ground = true; o.open = g.open ?? (rest ? 0 : 1); o.legs = g.legs ?? (rest ? 1 : 0); o.tread = g.tread ?? (ground || (g.vz > 0 && !swim) ? smooth(o.legs * 2 - 1) : 0); o.stride = g.stride || 0; o.v = g.v || 0; o.power = g.power || 0; o.beat = g.beat || 0; o.bank = g.bank || 0; o.neck = g.neck ?? .35; o.head = g.head || 0; o.peck = g.peck || 0; o.swim = swim ? 1 : 0;
+  const ground = onGround(g), swim = g.state === 'swim', rest = ground || swim; o.ground = true; o.open = g.open ?? (rest ? 0 : 1); o.legs = g.legs ?? (rest ? 1 : 0); o.tread = g.tread ?? (ground || (g.vz > 0 && !swim) ? smooth(o.legs * 2 - 1) : 0); o.stride = g.stride || 0; o.v = g.v || 0; o.power = g.power || 0; o.beat = g.beat || 0; o.bank = g.bank || 0; o.neck = g.neck ?? .35; o.head = g.head || 0; o.peck = g.peck || 0; o.gape = g.gape || 0; o.patter = g.patter || 0; o.swim = swim ? 1 : 0;
   o.pitch = g.pitch ?? (rest ? 0 : Math.max(-.35, Math.min(.5, g.vz / Math.max(4, g.v) * .7 + .35 * smooth((5.5 - g.v) / 3))) * (g.vz > 0 ? 1 - o.legs : 1)); return o;
 }
 export class View {
@@ -43,15 +44,15 @@ export class View {
   constructor(scene, parts, low) {
     this.flock = new Flock(parts); this.winter = { value: 0 };
     // tone: lift of the wing, bend of its outer half, bank
-    const wings = 'float w_ = abs(position.z), s_ = sign(position.z), in_ = max(w_ - .05, 0.), out_ = max(w_ - .27, 0.); if (in_ > 0. && abs(position.x) < .2) { transformed.y += in_ * sin(tone.x) + out_ * tone.y; transformed.z = s_ * (.05 + in_ * cos(tone.x)); transformed.x -= out_ * abs(tone.y) * .25; } { float c_ = cos(tone.z), q_ = sin(tone.z); transformed.yz = vec2(c_ * transformed.y - q_ * transformed.z, q_ * transformed.y + c_ * transformed.z); }';
+    const wings = 'float w_ = abs(position.z), s_ = sign(position.z), in_ = max(w_ - .05, 0.), out_ = max(w_ - .27, 0.); if (in_ > 0. && abs(position.x) < .2) { transformed.y += in_ * sin(tone.x) + out_ * tone.y; transformed.z = s_ * (.05 + in_ * cos(tone.x)); transformed.x -= out_ * abs(tone.y) * .25; } { float c_ = cos(tone.z), q_ = sin(tone.z); transformed.yz = vec2(c_ * transformed.y - q_ * transformed.z, q_ * transformed.y + c_ * transformed.z); } ' + BROWN;
     // tone: turn of the head, whether it swims, how far its legs are apart in a step
-    const head = 'float t_ = smoothstep(.235, .30, position.y) * tone.x; { vec2 p_ = transformed.xz - vec2(.16, 0.); transformed.xz = vec2(.16, 0.) + mat2(cos(t_), -sin(t_), sin(t_), cos(t_)) * p_; } if (position.y < .116) transformed.x += sign(position.z) * tone.z * (1. - position.y / .116); if (position.y < .11) transformed.y = mix(transformed.y, .11, tone.y);';
+    const head = 'float t_ = smoothstep(.235, .30, position.y) * tone.x; { vec2 p_ = transformed.xz - vec2(.16, 0.); transformed.xz = vec2(.16, 0.) + mat2(cos(t_), -sin(t_), sin(t_), cos(t_)) * p_; } if (position.y < .116) transformed.x += sign(position.z) * tone.z * (1. - position.y / .116); if (position.y < .11) transformed.y = mix(transformed.y, .11, tone.y); ' + BROWN;
     this.air = new Pool(scene, flying(), kitMaterial({ key: 'gullAir', vMain: wings }), 24); this.rest = new Pool(scene, resting(), kitMaterial({ key: 'gullRest', vMain: head }), 24);
     this.reach = low ? 8 : 16; this.near = Array.from({ length: low ? 1 : 3 }, () => ({ body: new GullBody(scene, gullMaterial(this.winter), low ? 0 : 1), g: null, pose: {}, last: '' })); for (const n of this.near) n.body.m.customDepthMaterial = gullShade; this.footing = new Footing(scene, this.near.length); this.slope = [0, 0]; const { terrain, city } = parts; this.floor = (x, y, z) => Math.max(terrain.surface(x, y, z + .3), city.shore?.(x, y) ?? -1e9);
   }
   // The gulls nearest to the eye get a body with feathers, those that have one keep it a little longer, and the one you are (`mine`) comes first; what is behind the viewer waits
   choose(eye) {
-    const l = []; for (const g of this.flock.list) { const x = g.x - eye.x, y = g.y - eye.y, d = Math.hypot(x, y, g.z - eye.z), has = this.near.some((n) => n.g === g), behind = eye.fx !== undefined && d > 2.5 && x * eye.fx + y * eye.fy < -.1 * d; g.far = d; if (d < this.reach + (has ? 2 : 0)) l.push([g.mine ? 0 : d - (has ? 1.5 : 0) + (behind ? 40 : 0), g]); }
+    const l = []; for (const g of this.flock.list) { const x = g.x - eye.x, y = g.y - eye.y, d = Math.hypot(x, y, g.z - eye.z), has = this.near.some((n) => n.g === g), behind = eye.fx !== undefined && d > 2.5 && x * eye.fx + y * eye.fy < -.1 * d; g.far = d; if (d < this.reach + (has ? 2 : 0)) l.push([g.mine ? 0 : d - (has ? 1.5 : 0) + (behind ? 40 : 0) - (g.young ? 4 : 0), g]); }
     l.sort((a, b) => a[0] - b[0]); const keep = new Set(l.slice(0, this.near.length).map((e) => e[1])); for (const n of this.near) if (n.g && !keep.delete(n.g)) n.g = null; for (const n of this.near) if (!n.g) for (const g of keep) { n.g = g; keep.delete(g); break; }
   }
   // dt 0: nothing lives on, it is only drawn again for a camera that moved, see play/photo.js
@@ -60,13 +61,13 @@ export class View {
     for (const n of this.near) {
       // drawn once out of sight right at the start, so that nothing has to wait when the first one comes close
       const M = n.body.m, g = n.g; M.visible = !!g || first; if (!g) { if (first) { M.position.set(eye.x, eye.z, -eye.y); M.scale.setScalar(1e-5); } continue; }
-      const o = poseOf(g, n.pose); let key = ''; for (const k in o) key += typeof o[k] === 'number' ? Math.round(o[k] * 2000) + ',' : ''; if (key !== n.last) { n.last = key; n.body.pose(o); } M.position.set(g.x, middle(g), -g.y); M.rotation.y = g.a; M.scale.setScalar(g.size);
+      M.material.userData.young.value = g.young || 0; const o = poseOf(g, n.pose); let key = ''; for (const k in o) key += typeof o[k] === 'number' ? Math.round(o[k] * 2000) + ',' : ''; if (key !== n.last) { n.last = key; n.body.pose(o); } M.position.set(g.x, middle(g), -g.y); M.rotation.y = g.a; M.scale.setScalar(g.size);
       const rests = onGround(g) || o.swim, floor = rests ? g.z : this.floor(g.x, g.y, g.z); if (g.z - floor < 1) { for (let q = 0; q < 2; q++) { const e = this.floor(g.x + (q ? 0 : .15), g.y + (q ? .15 : 0), g.z) - this.floor(g.x - (q ? 0 : .15), g.y - (q ? .15 : 0), g.z); this.slope[q] = o.swim || Math.abs(e) > .15 ? 0 : e / .3; } this.footing.under(M, n.body.legs, floor, this.slope, o.swim); }
     }
     for (const g of this.flock.list) {
       const d = g.far, k = g.size, close = d < 38; if (d > 260 || this.near.some((n) => n.g === g)) continue;
-      const o = poseOf(g, this.far ||= {}); if (o.open < .5) { const step = Math.sin(o.stride * Math.PI * 2) * Math.min(1, o.v / .25) * .055; this.rest.put(g.x, g.y, middle(g) - .18 * k, g.a, k, k, k, [g.head || 0, o.swim, step, 1], 0, close); continue; }
-      const p = o.power, b = Math.sin(o.beat * Math.PI * 2), lag = Math.sin(o.beat * Math.PI * 2 - 1.1); this.air.put(g.x, g.y, middle(g), g.a, k, k, k, [.13 * (1 - p) + p * (b * .62 + .12), -.30 * (1 - p) + p * lag * .55 - .06 * p, o.bank, 1], o.pitch, close);
+      const o = poseOf(g, this.far ||= {}); if (o.open < .5) { const step = Math.sin(o.stride * Math.PI * 2) * Math.max(Math.min(1, o.v / .25), o.patter) * .055; this.rest.put(g.x, g.y, middle(g) - .18 * k, g.a, k, k, k, [g.head || 0, o.swim, step, g.young ? 2 : 1], 0, close); continue; }
+      const p = o.power, b = Math.sin(o.beat * Math.PI * 2), lag = Math.sin(o.beat * Math.PI * 2 - 1.1); this.air.put(g.x, g.y, middle(g), g.a, k, k, k, [.13 * (1 - p) + p * (b * .62 + .12), -.30 * (1 - p) + p * lag * .55 - .06 * p, o.bank, g.young ? 2 : 1], o.pitch, close);
     }
     this.air.end(); this.rest.end(); this.footing.end();
   }

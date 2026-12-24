@@ -2,8 +2,11 @@
 // Shop streets with round awnings and goods on the sidewalk, as in Vancouver's Chinatown, and banks with giant columns. Adds its words to
 // oldfront.js; docs/OLD-STREETS.md lists them.
 // 3D made with: Claude Opus 5.6
-import { EXTRA, letters, textWidth, st } from './oldfront.js';
+import { EXTRA, st } from './oldfront.js';
 import { rnd } from './front.js';
+import { hand, write as words } from './oldshops.js';
+
+const HANDS = ['bold', 'heavy', 'black', 'serif', 'narrow'];      // plain lettering that reads from across the street
 
 const cloth = (c) => st(c, { r: .95 }), WOOD = st('#8a6b48', { r: .95 }), RED = st('#8f2a22', { r: .8 }), GREEN = st('#2d5c43', { r: .8 }), STEEL = st('#5f6566', { r: .5, m: .4 }), CRATE = ['#d9d4c6', '#b9a27a', '#3f6f8a', '#c7c2b2'].map((c) => cloth(c));
 const FRESH = ['#4f7032', '#6d8440', '#b8652c', '#9c372c', '#c4a044', '#5f7a48', '#6d4060', '#c4bb98'].map((c) => cloth(c)), DRY = ['#b98d56', '#8a5a34', '#d6bd8a', '#6b4a36', '#c9a26a', '#a8482f', '#cbb79b'].map((c) => cloth(c)), CARD = ['#f4e23c', '#f06aa8', '#8fe05a', '#ffffff', '#ff9a3c'].map((c) => st(c, { r: .8, glow: .05 }));
@@ -15,7 +18,7 @@ EXTRA.tub = (F, D, f, u0, u1, z, g, L, id) => {
   const all = L.tub.reduce((n, q) => n + (q.p || 1), 0); let u = u0 + .06;
   L.tub.forEach((q, i) => {
     const w = (u1 - u0 - .12) * (q.p || 1) / all, a = u + .03, c = u + w - .03, m = (a + c) / 2, top = g + (L.n ? .3 : .05), H = Math.min(1.5, Math.max(.75, top - z - 2.75)), low = top - H, S = D ? SHAPE : [SHAPE[0], SHAPE[1], SHAPE[5]], n = S.length - 1; u += w;
-    const ink = st(q.ink || '#f3e6c8', { r: .6, glow: .25 }), write = (map, y, h, d) => { if (!D || !q.t) return; const size = Math.min(h, h * (c - a - .5) / textWidth(q.t, h)); letters(D, map, q.t, m - textWidth(q.t, size) / 2, y - size / 2, size, d, ink, 1.25); };
+    const write = (map, y, h, d) => { if (D && q.t) words(D, [map(a + .2, y - h / 2, d), map(c - .2, y - h / 2, d), map(c - .2, y + h / 2, d), map(a + .2, y + h / 2, d)], hand(q.t, 'other').say, q.ink || '#f3e6c8', { font: HANDS[Math.floor(rnd(id, i, 91) * HANDS.length)], lit: 1, type: 'grocery' }); };
     if (q.c) {
       const A = cloth(q.c), P = (k) => [low + H * S[k][0], .1 + OUT * S[k][1]], out = (y) => .1 + OUT * (1 - (y - low) / H / SHAPE[1][0] * (1 - SHAPE[1][1]));      // the words stand on the lower part, which is flat
       F.rect(f, a, low - .05, c, low + .12, OUT + .1, A);

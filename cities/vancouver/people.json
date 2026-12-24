@@ -1,6 +1,13 @@
 {
-  "_help": "Who is out on the streets of this city, read by src/life/people.js. busy: how full a street is against an ordinary one, our estimate. peak: day (offices), evening (going out) or all. who: shares of joggers, dogs, visitors and people standing in groups (gather) or sitting along the walls (rest). box: only this part [west, south, east, north]. How full and who: estimates by people who know the city, not counts, unless a source is named. What people say is in lines.json.",
+  "_help": "Who is out on the streets of this city, read by src/life/people.js. busy: how full a street is against an ordinary one, our estimate. peak: day (offices), evening (going out) or all. who: shares of joggers, dogs, visitors and people standing in groups (gather) or sitting along the walls (rest). box: only this part [west, south, east, north]. How full and who: estimates by people who know the city, not counts, unless a source is named. builds: how likely each build is (slender, average, muscular, heavy, shares that make 1), by role or by what people take part in (jog, run for the run club, volleyball, yoga, taichi). Whatever isn't listed is anyone, a full mix. Only what somebody does may change it, never where they are. What people say is in lines.json.",
   "climate": { "coldest": 4, "warmest": 22, "source": "Average January and July temperatures in Vancouver, rounded, Environment Canada climate normals 1991 to 2020" },
+  "builds": {
+    "anyone": { "slender": 0.30, "average": 0.40, "muscular": 0.13, "heavy": 0.17 },
+    "jog": { "slender": 0.70, "average": 0.20, "muscular": 0.06, "heavy": 0.04 },
+    "run": { "slender": 0.70, "average": 0.19, "muscular": 0.05, "heavy": 0.06 },
+    "volleyball": { "slender": 0.35, "average": 0.33, "muscular": 0.27, "heavy": 0.05 }
+  },
+  "builds_source": "Our estimates, not counts",
   "seawall": { "busy": 1.7, "peak": "all", "who": { "jog": 0.24, "dog": 0.14, "gather": 0.04 } },
   "paths": { "busy": 0.6, "peak": "all", "who": { "jog": 0.10, "dog": 0.16, "gather": 0.05 } },
   "streets": {
@@ -21,7 +28,7 @@
     "East Pender Street": { "busy": 1.4, "peak": "day", "who": { "elder": 0.35 } },
     "East Hastings Street": { "busy": 2.4, "peak": "all", "box": [1150, -700, 1950, 0], "who": { "gather": 0.38, "rest": 0.16, "elder": 0.12, "outreach": 0.05, "cleaner": 0.04, "police": 0.04 }, "quiet": true, "source": "Neighbours outside, cleaning crews, outreach and officers on foot: City of Vancouver storefront and cleaning reports 2026, The Tyee, July 2026. Numbers are an estimate. Drawn with the same care as everybody else" }
   },
-  "scenes_note": "Small scenes, see src/life/scenes.js. at and look are map metres, hours pairs of from and to. That somebody plays the guitar at these two spots is a guess: busy walks with benches close by. crew: people who stay in one place, who lists east, north, the way they look and what they do; who works in the market is our own design.",
+  "scenes_note": "Small scenes, see src/life/scenes.js. at and look are map metres, hours pairs of from and to. That somebody plays the guitar at these two spots is a guess: busy walks with benches close by. crew: people who stay in one place, who lists east, north, the way they look and what they do; who works in the market is our own design. picnic: blankets on a lawn. The first one lies exactly at the spot if there is room, the others within reach metres of it, with their open end towards look. blankets: how many on a weekday and on a weekend. sun: only under a clear sky, warm: from this many degrees.",
   "scenes": [
     {"what": "crew", "name": "Public market", "at": [-1043.4, -1319.4], "hours": [[9, 18]], "indoors": true, "who": [[-1058.2, -1336.1, -0.88, "stand"], [-1053.7, -1332.8, 2.26, "stand"], [-1044.5, -1325.0, -0.88, "stand"], [-1035.5, -1317.5, 2.26, "stand"], [-1058.3, -1327.5, 2.26, "stand"], [-1044.6, -1315.9, -0.88, "stand"], [-1035.5, -1308.6, 2.26, "stand"], [-1056.4, -1344.2, 2.26, "stand"], [-1047.3, -1336.7, 2.26, "stand"], [-1038.2, -1329.2, 2.26, "stand"], [-1029.3, -1321.8, 2.26, "stand"], [-1060.6, -1334.7, -0.88, "stand"], [-1057.1, -1329.9, 2.66, "talk"], [-1056.4, -1329.7, -2.75, "listen"], [-1043.5, -1327.8, 2.26, "stand"], [-1034.7, -1322.1, -0.88, "stand"], [-1055.3, -1320.2, -2.99, "talk"], [-1056.1, -1320.3, 0.19, "listen"], [-1029.9, -1309.1, -1.31, "stand"]]},
     { "what": "music", "name": "Harbour Green Park", "at": [19.6, 598.0], "look": [25.3, 606.9], "hours": [[11, 21]] },
@@ -37,6 +44,12 @@
     { "what": "volleyball", "name": "Kits Beach", "at": [-2335.3, -991.8], "a": 1.07, "net": 9.9, "needs": "beach-pools", "days": [121, 273], "players": false },
     { "what": "volleyball", "name": "Kits Beach", "at": [-2312.8, -934.3], "a": 1.04, "net": 11.3, "needs": "beach-pools", "days": [121, 273], "hours": [[10, 21]], "warm": 14 },
     { "what": "volleyball", "name": "Kits Beach", "at": [-2302.8, -940.3], "a": 1.03, "net": 11.4, "needs": "beach-pools", "days": [121, 273], "players": false },
+    { "what": "picnic", "name": "English Bay", "at": [-1607.5, 126], "look": [-1800, 100], "reach": 30, "blankets": [2, 4], "hours": [[11.5, 20.5]], "warm": 16.5, "sun": true },
+    { "what": "picnic", "name": "Sunset Beach", "at": [-1280, -550], "look": [-1500, -640], "reach": 28, "blankets": [2, 4], "hours": [[11.5, 20.5]], "warm": 16.5, "sun": true },
+    { "what": "picnic", "name": "Second Beach", "at": [-2095, 1110], "look": [-2300, 1090], "reach": 28, "blankets": [2, 4], "hours": [[11, 20]], "warm": 16.5, "sun": true },
+    { "what": "picnic", "name": "Third Beach", "at": [-2530, 2095], "look": [-2700, 2120], "reach": 26, "blankets": [1, 3], "hours": [[12, 20.5]], "warm": 16.5, "sun": true },
+    { "what": "picnic", "name": "Kits Beach", "at": [-2250, -850], "look": [-2420, -760], "reach": 28, "blankets": [2, 5], "hours": [[11, 20.5]], "warm": 16.5, "sun": true },
+    { "what": "picnic", "name": "Vanier Park", "at": [-1512, -838], "look": [-1412, -737], "reach": 18, "blankets": [1, 3], "hours": [[11.5, 20]], "warm": 16.5, "sun": true },
     { "what": "beach", "name": "English Bay", "at": [-1622, 300], "a": 3.10, "wide": 30, "deep": 16, "hours": [[11, 20]], "warm": 17.5 },
     { "what": "beach", "name": "English Bay", "at": [-1635, 90], "a": 3.20, "wide": 30, "deep": 24, "hours": [[11, 20]], "warm": 17.5 },
     { "what": "beach", "name": "Sunset Beach", "at": [-1325, -590], "a": 3.14, "wide": 15, "deep": 20, "hours": [[11, 20]], "warm": 17.5 },
@@ -44,6 +57,12 @@
     { "what": "beach", "name": "Kits Beach", "at": [-2262, -838], "a": 2.65, "wide": 24, "deep": 14, "hours": [[11, 20]], "warm": 17.5 }
   ],
   "beach_source": "Beaches with lifeguards from 16 May to 7 September, City of Vancouver, 2026. Swimmers appear between those days, everybody only when it is dry and 17.5 degrees or warmer. The exact spots and who is there are ours.",
+  "picnic_lines": [
+    "Whose turn is it to get up?", "We should do this every week. We won't.", "Sun until nine. Nobody move.", "Did anyone bring a knife? For the melon.", "I said four o'clock. It's six.",
+    "This is why we pay the rent.", "Who brought store-bought? No judgment.", "It rained for this. It was worth it.", "One more and then the seawall. Maybe.", "Best table in the city. No reservation.",
+    "I came for the sunset and the snacks.", "Is that a freighter or an island?", "You said bring something small.", "I'm not getting sand in this. It's in it.", "Nanaimo bars don't count as lunch. Do they?"
+  ],
+  "picnic_source": "That people have picnics on these lawns on warm evenings is well known. The exact spots, the hours, how many come and what they say are ours.",
   "volleyball_source": "The seven courts with fixed posts at Kits Beach: places from the federal scan of 2018. That the nets hang from May to September is on the City's beach pages, the exact days are our guess, and so is who plays where.",
   "frisbee_source": "Dog off leash parks, City of Vancouver open data, Open Government Licence - Vancouver, read 2026-12-23. All four are grass areas in that list, and the scenes keep to its hours. The exact spots are ours."
 }

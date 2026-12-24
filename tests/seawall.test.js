@@ -60,6 +60,13 @@ test('a planted bank keeps its height and says that it is no cliff', () => {
   for (const [x, y] of [[410, 810], [600.5, 900.25], [799, 1199]]) { assert.ok(Math.abs(cliff.at(x, y) - bank.at(x, y)) < 1e-9); assert.ok(Math.abs(bank.at(x, y) - (3 + (x - 400) * .02)) < .011); assert.equal(bank.bank, true); assert.equal(cliff.bank, false); }
 });
 
+test('rock is kept in small patches, with every height as the file has it', () => {
+  const N = 401, h = new Uint16Array(N * N), d = new Uint16Array(N * N), put = (x0, y0, w) => { for (let j = y0; j <= y0 + w; j++) for (let i = x0; i <= x0 + w; i++) h[j * N + i] = 2000 + (i * 37 + j * 91) % 900 + (i % 3 ? 0 : 32768); }; put(0, 0, 5); put(13, 60, 9); put(394, 394, 6); h[200 * N + 200] = 2500;
+  for (let j = 0; j < N; j++) for (let i = 0, a = 0; i < N; i++) { d[j * N + i] = h[j * N + i] - a & 65535; a = h[j * N + i]; } const c = new Crags(); c.add(-800, 400, d); let size = 0; for (const t of c.tiles.values()) size += t.at.byteLength + t.z.byteLength; assert.ok(size < 7000, `${size} bytes`); let n = 0;
+  for (let j = 0; j < 400; j++) for (let i = 0; i < 400; i++) { const k = j * N + i, z = [k, k + 1, k + N, k + N + 1].map((q) => h[q] & 32767), at = c.at(-800 + i + .25, 400 + j + .5); if (!z.every(Boolean)) { assert.equal(at, null); continue; } n++; assert.ok(Math.abs(at - (((z[0] * .75 + z[1] * .25) * .5 + (z[2] * .75 + z[3] * .25) * .5) / 100 - 20)) < 1e-9, `${i}, ${j}`); assert.equal(c.bank, h[k] > 32767); }
+  assert.equal(n, 25 + 81 + 36);
+});
+
 test('where a low wall holds the lawn beside a quay, the walk is level right up to it', () => {
   let n = 0, off = 0; for (let i = 0; i + 1 < P.x.length; i++) {
     if (P.last[i] || (P.f[i] & 192) !== 192 || (P.f[i + 1] & 192) !== 192 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63) continue; n++;

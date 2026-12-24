@@ -15,6 +15,17 @@ This is how Vancouver is built and how every new city starts. Each stage has a c
 | **4. Neighbourhoods** | One pack after another, each touching finished ground | Each pack passes its own list, and you can't see or feel the seam |
 | **5. Outskirts** | Simple shapes from the scan, no detail | The view from the core looks right in every direction |
 
+**Every city has its own holidays.** In stage 3, choose two or three days that its own people celebrate in public, and let the city dress up for them. Begin with one that you'd hardly find anywhere else. The game has the lights and the calendar already, so a holiday is one small file: [Holidays](HOLIDAYS.md).
+
+**Every city has its own people.** Whoever walks past should look like the people who live there, not like a copy of Vancouver. In stage 3:
+
+- **Count, don't guess.** Take the ages, the origins and the usual heights from the newest figures of the city's or the country's own statistics office, for the whole city region, with year and link. Some countries don't ask about origin. Then take the country of birth, and say so.
+- **One mix for the whole city.** Never write down which streets or homes belong to which people. A street may be fuller, or have more joggers or visitors, but not more of one origin.
+- **Everyone is a person of their own.** Every job, age and way to dress occurs among all of them, and nobody stands for a group. Clothes are what people there wear on an ordinary day in that weather. Festive dress belongs to its [holiday](HOLIDAYS.md).
+- **Share what can be shared.** Bodies, hair and everyday clothes serve every city. Only the mix, the faces it still lacks and a few local clothes are new.
+
+The mix belongs in `cities/<city>/people.json`, beside how full each street is. The game doesn't read it yet and still draws one wide mix everywhere, so until then the figures wait in `packs/<city>/people.md`.
+
 **A neighbourhood opens for building** once the core has finished stage 2 and the neighbourhood touches finished ground. Until then its state is "facts": people can collect facts and build single parts on their own computer.
 
 **Every city has a maintainer.** That person decides the borders, defines the packs and joins finished ones to the map. [Who lets what in](REVIEWS.md) is the same in every city. The city's entry in `packs/regions/` names them.

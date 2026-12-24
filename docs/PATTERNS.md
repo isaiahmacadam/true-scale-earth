@@ -24,6 +24,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 | A picture texture for a person's face, hair or clothes | [PEOPLE_TEXTURES.md](PEOPLE_TEXTURES.md) | [src/world/person.js](../src/world/person.js), a guest with `?person=new` |
 | A flag | `s.flag()` or `raise()`, with the design in [src/world/flags.js](../src/world/flags.js) | `cities/vancouver/models/city-hall-grounds.js` |
 | Paving between a sloping street and a level deck | `s.ground()` for an outline, `s.run()` for a path. Both lay it evenly ([src/world/even.js](../src/world/even.js)), so it doesn't look like waves | `cities/vancouver/models/robson-square.js` |
+| A holiday, with lights that go up by the date | [HOLIDAYS.md](HOLIDAYS.md) | `cities/vancouver/festive/christmas.json` |
 | A surface | [templates/surface.js](../templates/surface.js) | `src/core/surfaces.js` |
 | A sound | a line in [src/sound/recipes.js](../src/sound/recipes.js), or `sound.learn()` in a city's model | `cities/vancouver/models/city-sounds.js` |
 | A vehicle to ride, only after the maintainer's yes | [templates/vehicle.js](../templates/vehicle.js) | `src/play/scooter.js` |
@@ -33,7 +34,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 1. **Draw many as one.** The parts of a landmark or object are joined into one shape (`Kit`). Copies of the same thing are drawn together (`Pool` in `src/world/scatter.js`, `instances` in `src/world/site.js`).
 2. **Share materials.** Use `kitMaterial()` or `Site`. Colour, shine and glow belong to the shape, so a new colour never needs a new material.
 3. **Make surfaces in code.** No picture files, except [textures for people](PEOPLE_TEXTURES.md). Work in metres, so that nothing stretches.
-4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change, and one effect fades out exactly as much as the next one comes in: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m.
+4. **Show less from far away.** Give every object a drawing distance. Things seen near and far need two versions: cars switch at 34 m, trees turn into flat cards. Nobody may see the change, and one effect fades out exactly as much as the next one comes in: [how](COMMON_FAULTS.md#things-that-move-and-things-seen-near-and-far). Every moving part costs a draw call of its own, so hide moving parts from far away, as the Steam Clock does at 160 m. Hand-made buildings get their far version by themselves (`src/world/afar.js`): every corner moves into the nearest cube of 1 m, only what `Kit` makes thinner than 1.6 m stays as it is.
 5. **What you see is what you hit.** Use `solid` for walls and roofs and `railing` or `seaRail` for rails, at the same corners as the visible shape. No invisible walls.
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.

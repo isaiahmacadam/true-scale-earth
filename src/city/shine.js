@@ -2,7 +2,7 @@
 // The soft lights that lit shop windows throw on the sidewalk, along the plain shop walls of a tile: [x, y, z of the pavement]
 // for each of them, in metres from the corner of the tile. The worker finds them, so that they are there from any distance.
 import { BELOW } from './styles.js';
-export const SHOP = { every: 5, out: 1.6, height: 2.6, reach: 8, power: .16 };
+export const SHOP = { every: 5, out: 1.6, height: 2.6, reach: 8, power: .34 };
 
 export function shine({ pos, nor, fac, sty }) {
   const o = []; for (let i = 0; i + 4 < fac.length; i += 4) {

@@ -33,9 +33,9 @@ void main(){
   vec3 d = skyDirection(gl_FragCoord.xy / uSize), o = vec3(0., EARTH + .02, 0.), left_; d = normalize(vec3(d.x, max(d.y, .0012), d.z));
   vec3 air = airLight(o, d, uSun, 1e6, left_) * uPower; float open_ = 1.;
   // at night: a faint glow of the air itself, and the city's light on the haze low down
-  vec3 dark = uNight * (vec3(.0016, .0026, .0052) + vec3(.0088, .0082, .0079) * exp(-d.y * 5.)), sky = air + dark, wind = vec3(uWhen * .0105, 0., uWhen * .0042);
+  vec3 dark = uNight * (vec3(.0016, .0026, .0052) + vec3(.0152, .0128, .0108) * exp(-d.y * 5.)), sky = air + dark, wind = vec3(uWhen * .0105, 0., uWhen * .0042);
   float mu = dot(d, uSun); vec3 above = vec3(0., EARTH + 9., 0.), dir = uLamp, sun = used(sunThrough(vec3(0., EARTH + 2., 0.), uSun)) * uPower + uMoonlight, high = used(sunThrough(above, uSun)) * uPower + uMoonlight; mu = dot(d, dir);
-  float zenith = max(uSun.y, 0.); vec3 roof = airLight(o, vec3(0., 1., 0.), uSun, 1e6, left_) * uPower * 2.2 + sun * .035 + uNight * vec3(.0022, .003, .005), glowUp = uNight * vec3(.0190, .0170, .0152) * mix(.5, 1., uCover);
+  float zenith = max(uSun.y, 0.); vec3 roof = airLight(o, vec3(0., 1., 0.), uSun, 1e6, left_) * uPower * 2.2 + sun * .035 + uNight * vec3(.0022, .003, .005), glowUp = uNight * vec3(.0275, .0225, .0180) * mix(.5, 1., uCover);
   { // thin ice clouds, 9 km up
     float L = exitAt(o, d, EARTH + 9.); vec3 p = (o + d * L + wind * 1.6); vec2 q = vec2(p.x * .9 + p.z * .35, p.z - p.x * .3) / vec2(95., 34.); float w = textureLod(uNoise, vec3(q * .5, .6), 0.).a; q += w * .16; float s = textureLod(uNoise, vec3(q, .2), 0.).a * .55 + textureLod(uNoise, vec3(q * 3.1, .7), 0.).a * .28 + textureLod(uNoise, vec3(q * 9.3, .4), 0.).a * .17;
     float k = smoothstep(.53, .86, s + (textureLod(uNoise, vec3(p.xz / 210., .9), 0.).a - .5) * .5) * .55 * (1. - uCover * .5) * exp(-L * .0035); vec3 c = high * (hg(mu, .75) * .8 + .055) + roof * .42 + glowUp * .12; sky = mix(sky, c, k); open_ *= 1. - k * .8;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { Front, frame, pick } from './front.js';
 import { Kit, kitMaterial } from './kit.js';
 import { FINISHES } from './site.js';
+import { WILD } from './wild.js';
 import { slim } from './slim.js';
 import { WALLS, doorway, ground } from './sheds.js';
 
@@ -17,7 +18,7 @@ export const BULB = 2, DAY = 3;
 export function hallMaterial(H, { u0, du, nu, v, h, warm = [1, .80, .56], power = 1 }) {
   const c = Math.cos(H.a), s = Math.sin(H.a), n = (x) => x.toFixed(4), dv = v.length > 1 ? v[1] - v[0] : 9;
   return kitMaterial({ key: `hall${H.x}${H.y}`, slim: true, finish: `${FINISHES}\nocc = .30; occS = .25;`, std: { side: THREE.DoubleSide }, patch: {
-    fPars: `varying vec4 vKit; varying vec3 vTone; vec3 gRel;
+    fPars: `${WILD}varying vec4 vKit; varying vec3 vTone; vec3 gRel;
     vec3 hallLight(vec3 p, vec3 n){
       vec2 r = vec2(p.x - ${n(H.x)}, -p.z - ${n(H.y)}), q = vec2(dot(r, vec2(${n(c)}, ${n(s)})), dot(r, vec2(${n(-s)}, ${n(c)}))), cell = vec2(${n(du)}, ${n(dv)}), g = (q - vec2(${n(u0)}, ${n(v[0])})) / cell, i = floor(g); float up = ${n(H.z + h)} - p.y, sum = 0.;
       vec3 m = vec3(dot(vec2(n.x, -n.z), vec2(${n(c)}, ${n(s)})), n.y, dot(vec2(n.x, -n.z), vec2(${n(-s)}, ${n(c)})));

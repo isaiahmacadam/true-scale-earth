@@ -10,7 +10,7 @@ const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), TURN = Math.PI *
 const STONE = new Set([13, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30]), BOARDS = new Set([15, 17, 25]), GRASS = new Set([2, 9, 10]), GRAVEL = new Set([3, 8]), SAND = new Set([4, 32]), PIER = 15, BED = 31;
 export const groundSound = (m) => STONE.has(m) ? 'stone' : BOARDS.has(m) ? 'boards' : GRASS.has(m) ? 'grass' : GRAVEL.has(m) ? 'gravel' : SAND.has(m) ? 'sand' : 'asphalt';
 // Let the crunch through on loose ground and the lower knocks on a deck.
-const TYRES = { asphalt: 1450, stone: 1200, boards: 1100, gravel: 2100, grass: 2500, sand: 1600 };
+const TYRES = { stone: 1200, boards: 1100, gravel: 2100, grass: 2500, sand: 1600 };     // asphalt and smooth paths are a recording, see wheels.js
 const ROOMS = new Set(['cafe', 'food', 'quick', 'bar', 'sweets']);
 const SHOP = TYPES.indexOf('vacant');      // what comes after it in the list are lobbies and other doors, without a bell
 const CLASS = { motorway: 2.4, trunk: 2.2, primary: 2, secondary: 1.4, tertiary: 1, residential: .3, unclassified: .4, service: .1 };   // how busy a kind of street is, guessed
@@ -124,9 +124,10 @@ export class Around {
     // Keep loose surfaces quiet at walking speed and avoid pitching the gravel up into a hiss.
     for (const g in TYRES) {
       const on = roll && this.under === g, loose = g === 'grass' || g === 'gravel';
-      const gain = loose || g === 'asphalt' ? .02 + k * .3 : .08 + k * .24;
-      s.bed(`tyre-${g}`, on ? gain : 0, { slow: .15, cut: TYRES[g] * (.8 + .32 * k), rate: loose ? .68 + k * .5 : g === 'asphalt' ? .75 + k * .5 : rate });
+      const gain = loose ? .02 + k * .3 : .08 + k * .24;
+      s.bed(`tyre-${g}`, on ? gain : 0, { slow: .15, cut: TYRES[g] * (.8 + .32 * k), rate: loose ? .68 + k * .5 : rate });
     }
+    if (roll && !this.wheels) { this.wheels = { step() {} }; import('./wheels.js').then(({ Wheels }) => { this.wheels = new Wheels(s); }).catch(() => {}); } this.wheels?.step(roll && this.under, v);
     s.bed('tyre-wet', roll && this.under !== 'grass' && this.under !== 'gravel' && this.under !== 'sand' ? clamp(w.wet) * k ** 1.3 * 1.1 * (1 - this.roof * .8) : 0, { slow: .1, rate: .8 + k * .4 });
   }
 

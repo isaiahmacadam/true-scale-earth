@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Feet that hold the ground (life/footwork.js) and how people make room for you (life/manners.js), measured without a screen: whatever somebody
-// does, a foot that stands doesn't slide, the legs stay in one piece, and nobody is ever touched. A new walk in life/gait.js is measured here by itself.
+// does, a foot that stands doesn't slide, the legs stay in one piece, whoever sits stays seated, and a bump is a small push and a step, never a fall. A new walk in life/gait.js is measured here by itself.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
 import { BONES, CLIPS, JOINT } from '../src/life/gait.js';
 import { Footwork, stands } from '../src/life/footwork.js';
+import { low, seated } from '../src/life/manners.js';
 
 const read = (name) => { const b = gunzipSync(readFileSync(new URL(`../public/data/vancouver/${name}.bin`, import.meta.url))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const people = JSON.parse(readFileSync(new URL('../cities/vancouver/people.json', import.meta.url))), DT = 1 / 60, { hypot, cos, sin, abs, max, min } = Math;
@@ -43,15 +44,49 @@ test('what somebody holds is where the hand is, with and without feet that hold'
   const { Scenes } = await import('../src/life/scenes.js'); for (const clip of ['stand', 'walk', 'standCup', 'throwDisc']) { const one = new Alone(clip); for (let i = 0; i < 40; i++) one.step(CLIPS[clip].far ? 1.2 : 0); const { p } = one, a = Scenes.prototype.hand(p), live = p.live; p.live = null; const b = Scenes.prototype.hand(p); p.live = live; assert.ok(hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < .08, `${clip}: ${a} ${b}`); }
 });
 
-test('people see you coming and make room with real steps, each in their own way, and nobody is touched', async () => {
+test('people see you coming and make room with real steps, each in their own way, and children and elders are never touched', async () => {
   const net = new Network(read('network')), robson = [-60, 60], { T, city, streets } = await around({ x: robson[0], y: robson[1] }, [], 200), now = { hour: 13, day: 357, rain: 0 }, me = (o) => ({ x: robson[0], y: robson[1], z: T.ground(...robson), a: 0, look: 0, v: 0, walk: true, high: 0, ...o }), acts = new Set();
   for (const [kmh, walk, least] of [[6, true, .55], [18, true, .55], [40, false, .8], [100, false, .8]]) {
-    for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place: people, man, seed: 7 }), S = new Slides(), q = {}; P.set('heavy'); P.feet = new Footwork(P); for (let i = 0; i < 60; i++) P.update(DT, me(), now); let close = 9, hops = 0, looks = 0, n = 0;
+    for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place: people, man, seed: 7 }), S = new Slides(), q = {}; P.set('heavy'); P.feet = new Footwork(P); for (let i = 0; i < 60; i++) P.update(DT, me(), now); const spared = (p) => P.feet.manners.spared(p); let close = 9, hops = 0, looks = 0, n = 0;
     for (const { line } of net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, kmh < 10 ? 2 : 4)) for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
       line.at(s, 0, q); P.update(DT, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now);
-      for (const p of P.list) { if (p.live) S.see(p, DT, p.mind?.act || ''); else S.last.delete(p); if (p.leap && p.leap.t <= DT) hops++; if (p.mind?.act) { acts.add(p.mind.act); if (p.aside) { n++; if (p.lookTo) looks++; } } if (abs(p.z - T.ground(q.x, q.y)) < 2) close = min(close, hypot(p.x + p.ox - q.x, p.y + p.oy - q.y)); }
+      for (const p of P.list) { if (p.live) S.see(p, DT, p.mind?.act || ''); else S.last.delete(p); if (p.leap && p.leap.t <= DT) hops++; if (p.mind?.act) { acts.add(p.mind.act); if (p.aside) { n++; if (p.lookTo) looks++; } } if (spared(p) && abs(p.z - T.ground(q.x, q.y)) < 2) close = min(close, hypot(p.x + p.ox - q.x, p.y + p.oy - q.y)); }
     }
-    assert.ok(close >= least, `${close.toFixed(2)} m from somebody at ${kmh} km/h`); assert.ok(S.share < .02, `at ${kmh} km/h feet slide ${(S.share * 100).toFixed(1)}% of the time`); assert.ok(S.far[0] < .25, `at ${kmh} km/h a foot slides ${(S.far[0] * 100).toFixed(0)} cm: ${S.far[1]}`); if (kmh > 60) assert.ok(hops > 3, `${hops} hops`); assert.ok(looks > n * .55, `only ${looks} of ${n} look over`);
+    assert.ok(close >= least, `${close.toFixed(2)} m from a child or an elder at ${kmh} km/h`); assert.ok(S.share < .02, `at ${kmh} km/h feet slide ${(S.share * 100).toFixed(1)}% of the time`); assert.ok(S.far[0] < .25, `at ${kmh} km/h a foot slides ${(S.far[0] * 100).toFixed(0)} cm: ${S.far[1]}`); if (kmh > 60) assert.ok(hops > 3, `${hops} hops`); assert.ok(looks > n * .55, `only ${looks} of ${n} look over`);
   }
   assert.ok(acts.size >= 4, `everybody does the same: ${[...acts]}`);
+});
+
+// A place on Robson Street with people around you, and you as you ride: straight on, or after whoever is in front of you
+let place_; const street = async () => place_ ||= around({ x: -60, y: 60 }, [], 200), net_ = () => { const n = new Network(read('network')); return n; };
+const you = (T, o) => ({ x: -60, y: 60, z: T.ground(-60, 60), a: 0, look: 0, v: 0, walk: true, high: 0, ...o }), NOW = { hour: 13, day: 357, rain: 0 };
+
+test('whoever sits or lies stays there, on every kind of seat, however you come: they only lean away', async () => {
+  const net = net_(), { T, city, streets } = await street(), P = new People({ net, city, terrain: T, streets, place: people, man, seed: 3 }), seats = Object.keys(CLIPS).filter((c) => low(c) && !CLIPS[c].far); P.set('heavy'); P.feet = new Footwork(P); P.update(DT, you(T), NOW); assert.ok(seats.length >= 15, `${seats.length} ways to sit or lie`); for (const c of ['sit', 'sitPhone', 'sitTalk', 'floor', 'chairStill', 'sandSit', 'picnic', 'book']) assert.ok(seats.includes(c), c);
+  const w = P.near.find((v) => v.ok && v.line.L > 40), q = w.line.at(20, 0, {}), x = q.x, y = q.y; P.max = 0; let leant = 0;
+  for (const clip of seats) for (const [kmh, walk] of [[5, true], [18, true], [30, false], [100, false]]) for (const from of [0, 1.6, 3.1, 4.7]) for (const wall of [true, false]) {
+    for (const o of P.list) o.gone = true; const p = P.add('walk', w, 20, 1); Object.assign(p, { x, y, z: T.ground(x, y), a: .4, face: .4, still: clip, grow: 1, child: false, gone: false }); P.clipTo(p, clip, true); P.list.splice(0, P.list.length, p); P.scenes.on.length = 0; P.feet.manners.seats.clear(); if (wall) P.feet.manners.seats.set(p, []);
+    const v = kmh / 3.6, far = 2 + v * .5, me = you(T, { x: x - cos(from) * far, y: y - sin(from) * far, z: p.z, a: from, look: from, v, walk }); let least = 9; const chest = () => p.live ? place(p, BONES.indexOf('neck'), JOINT[BONES.indexOf('neck')]) : null; const rest = CLIPS[clip] && place({ ...p, live: null }, BONES.indexOf('neck'), JOINT[BONES.indexOf('neck')]);
+    for (let t = 0; t < (2 * far) / v + .5; t += DT) { me.x += cos(from) * v * DT; me.y += sin(from) * v * DT; me.push = null; p.d = hypot(p.x - me.x, p.y - me.y); P.feet.react(p, DT, me); if (me.push) { me.x += me.push.x; me.y += me.push.y; } P.pose(p, DT); P.feet.step(DT, [p], me); assert.ok(p.ox === 0 && p.oy === 0 && p.x === x && p.y === y, `${clip} at ${kmh} km/h: moved while sitting`); assert.equal(p.clip, clip); least = min(least, hypot(p.x - me.x, p.y - me.y)); if (chest() && hypot(chest()[0] - rest[0], chest()[2] - rest[2]) > .05) leant++; }
+    if (!wall && kmh < 20) assert.ok(least > .55, `${clip}: you stand ${least.toFixed(2)} m from their middle at ${kmh} km/h`);
+  }
+  assert.ok(leant > 1000, 'nobody leans away');
+  // once you are gone they sit as before
+  P.feet.manners.seats.clear(); const p = P.list[0]; P.clipTo(p, 'sit', true); p.still = 'sit'; for (let i = 0; i < 120; i++) { p.d = 1; P.feet.step(DT, [p], you(T, { x: x + 1, y, z: p.z })); } assert.ok(p.live && p.shrink > .7, 'somebody close by changes nothing'); for (let i = 0; i < 120; i++) { p.d = 60; P.feet.step(DT, [p], you(T, { x: x + 60, y, z: p.z })); } assert.ok(!p.live, 'they never sit back');
+});
+
+test('you may bump into people: a small push, a step to catch themselves, never a fall, at any speed', async () => {
+  const net = net_(), { T, city, streets } = await street();
+  for (const [kmh, walk, reach] of [[6, true, 1.5], [18, true, 2], [40, false, 3.6], [100, false, 9]]) {
+    for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place: people, man, seed: 7 }), S = new Slides(), M = (P.feet = new Footwork(P)).manners, q = {}, at = new Map(); P.set('heavy'); for (let i = 0; i < 60; i++) P.update(DT, you(T), NOW); let bumps = 0, far = 0, head = 9, spared = 9, slow = 1, steps = 0;
+    for (const { line } of net.around(net.wgrid, -60, 60, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, 4)) { let off = 0, kx = 0, ky = 0; for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
+      line.at(s, 0, q); const c = cos(q.a), n = sin(q.a), g = P.list.find((p) => { const X = p.x - q.x, Y = p.y - q.y, f = X * c + Y * n; return f > 0 && f < reach && abs(Y * c - X * n) < 1.6; }), want = g ? (g.y + g.oy - q.y) * c - (g.x + g.ox - q.x) * n : 0; off += max(-5 * DT, min(5 * DT, want - off));
+      const me = you(T, { x: q.x - n * off + kx, y: q.y + c * off + ky, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }); P.update(DT, me, NOW); if (me.push) { kx += me.push.x; ky += me.push.y; me.x += me.push.x; me.y += me.push.y; slow = min(slow, me.push.keep); } kx *= 1 - DT; ky *= 1 - DT;
+      for (const p of P.list) {
+        if (p.live && !seated(p)) S.see(p, DT, p.jolt ? 'bumped' : ''); else S.last.delete(p); if (M.spared(p) && abs(p.z - me.z) < 2) { assert.ok(!p.jolt, 'a child or an elder was bumped'); spared = min(spared, hypot(p.x + p.ox - me.x, p.y + p.oy - me.y)); }
+        if (p.jolt) { if (p.jolt.t <= DT) { bumps++; at.set(p, [p.ox, p.oy]); assert.ok(!seated(p)); } const [a, b] = at.get(p); far = max(far, hypot(p.ox - a, p.oy - b)); const i = BONES.indexOf('head'); if (p.live) { head = min(head, place(p, i, JOINT[i])[1]); if (p.feet.legs.some((l) => !l.on)) steps++; } }
+      }
+    } }
+    const what = `at ${kmh} km/h`; assert.ok(bumps >= 5, `${what}: only ${bumps} bumps`); assert.ok(far < 1.25, `${what}: pushed ${far.toFixed(2)} m`); assert.ok(head > 1.25, `${what}: a head as low as ${head.toFixed(2)} m`); assert.ok(steps > bumps * 5, `${what}: nobody takes a step`); assert.ok(spared >= (walk ? .55 : .3), `${what}: ${spared.toFixed(2)} m from a child or an elder`); assert.ok(slow >= .69 && slow < 1, `${what}: you keep ${slow.toFixed(2)} of your speed`); assert.ok(S.share < .02, `${what}: feet slide ${(S.share * 100).toFixed(1)}% of the time`);
+  }
 });

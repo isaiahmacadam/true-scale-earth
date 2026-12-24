@@ -27,11 +27,14 @@ export class Craft {
 // every painted part: its colours, and which of them wear the coat of this colour
 export function coats(g, tone) { const c = new THREE.Color(tone), out = []; g.traverse((o) => { const a = o.geometry?.attributes.color; if (!a) return; const l = []; for (let i = 0; i < a.count; i++) if (Math.abs(a.getX(i) - c.r) + Math.abs(a.getY(i) - c.g) + Math.abs(a.getZ(i) - c.b) < .004) l.push(i); if (l.length) out.push([a, l]); }); return out; }
 
+// How many pixels of the picture one metre covers at a distance of one metre, whatever the screen, the zoom and the quality are
+export const pixels = (u) => (r, scene, cam) => { u.value = (r.tall || r.domElement.height) / 2 * cam.projectionMatrix.elements[5]; };
+
 // Lights as [x, y, z, colour, size in metres]; how bright each one is goes into the attribute `on`
 export function lamps(list) {
   const b = new THREE.BufferGeometry(), c = new THREE.Color(); b.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((l) => l.slice(0, 3)), 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(list.flatMap((l) => c.set(l[3]).toArray()), 3)); b.setAttribute('size', new THREE.Float32BufferAttribute(list.map((l) => l[4]), 1)); b.setAttribute('on', new THREE.Float32BufferAttribute(list.map(() => 0), 1));
-  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertexShader: `attribute vec3 color; attribute float size, on; varying vec3 vC; void main(){ vC = color * on; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = on > .01 ? clamp(size * 900. / -p.z, 5., 90.) : 0.; }`,
-    fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float s = pow(1. - d, 2.5); gl_FragColor = vec4(vC * s + vec3(dot(vC, vec3(.33))) * smoothstep(.22, .05, d), 1.); }` }); const p = new THREE.Points(b, m); p.frustumCulled = false; p.renderOrder = 6; p.visible = false; return p;
+  const px = { value: 900 }, m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: px }, vertexShader: `uniform float uPx; attribute vec3 color; attribute float size, on; varying vec3 vC; void main(){ vC = color * on; vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; gl_PointSize = on > .01 ? clamp(size * uPx / -p.z, 3. + uPx * .0015, uPx * .1) : 0.; }`,
+    fragmentShader: `varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float s = pow(1. - d, 2.5); gl_FragColor = vec4(vC * s + vec3(dot(vC, vec3(.33))) * smoothstep(.22, .05, d), 1.); }` }); const p = new THREE.Points(b, m); p.onBeforeRender = pixels(px); p.frustumCulled = false; p.renderOrder = 6; p.visible = false; return p;
 }
 
 // Its shadow on the water, which is what tells you how high you are: the outline lying flat, from the points of its right half

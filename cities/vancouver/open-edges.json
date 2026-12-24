@@ -5,6 +5,7 @@
     { "name": "Cruise ship berth at Canada Place", "at": [568, 362], "reach": 60, "long": 110, "on": "water", "why": "a working quay, with a low timber kerb" },
     { "name": "Seawall of Stanley Park", "at": [-1350, 2950], "reach": 1450, "long": 300, "on": "water", "why": "the seawall has a low granite edge and no railing" },
     { "name": "Seawall of Stanley Park, from the rowing club to the gun", "at": [-740, 1330], "reach": 330, "long": 560, "on": "water", "why": "a low granite edge and no railing on photos of 2011 and 2012: commons.wikimedia.org/wiki/File:Stanley_Park_%40_Vancouver_%287718461178%29.jpg" },
+    { "name": "Roof of the window box in the green beside the convention centre", "at": [213.5, 576.5], "reach": 8, "long": 40, "why": "a roof that nobody walks on, railings keep people off the green around it" },
     { "name": "Planted bank beside the convention centre", "at": [190, 588], "reach": 30, "long": 28, "why": "steep grass, no drop" },
     { "name": "Sitting walls round the mound at Robson Square", "at": [-57, -256], "reach": 17, "long": 5, "why": "low walls to sit on" },
     { "name": "Rim of Kitsilano Pool", "at": [-2650, -1215], "reach": 90, "long": 300, "on": "built", "why": "a swimming pool is open on all sides, the fence stands behind it" },

@@ -1,3 +1,4 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Water on the view: few drops, mostly at the edges, dry again after some seconds, and none where no rain or splash can reach.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { Drops, pelt, reached, edge } from '../src/world/lens.js'; import { near, splatter } from '../src/world/splash.js';

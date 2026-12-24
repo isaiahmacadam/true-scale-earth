@@ -1,11 +1,23 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The lights a city puts up for a season of the year, such as Christmas: when they are up, and which trees, porches and balconies have
-// some. What and where is in cities/<city>/festive.json, so another city can have other seasons. Nothing here draws anything, see
-// world/festive.js for that.
+// some. What and where is in cities/<city>/festive/<season>.json, one file for each, so another city can have other seasons, see
+// docs/HOLIDAYS.md. Nothing here draws anything, see world/festive.js for that.
 
-// from and to are [month, date], both days included; a season may run over the new year
-export function up({ from, to }, month, date) { const d = month * 100 + date, a = from[0] * 100 + from[1], b = to[0] * 100 + to[1]; return a <= b ? d >= a && d <= b : d >= a || d <= b; }
-export const seasonOn = (seasons, month, date) => seasons?.find((s) => up(s, month, date)) || null;
+// from and to are [month, date], both days included; a season may run over the new year. A holiday that moves has `dates` instead:
+// { "2027": [[2, 6], [2, 20]] }, by the year in which it begins, and is not held in a year that is not there.
+const num = ([m, d]) => m * 100 + d;
+export function up({ from, to, dates }, month, date, year) {
+  const d = num([month, date]); if (!dates) return num(from) <= num(to) ? d >= num(from) && d <= num(to) : d >= num(from) || d <= num(to);
+  const [a, b] = (dates[year] || [[13, 0], [13, 0]]).map(num), last = dates[year - 1]?.map(num); return d >= a && (d <= b || b < a) || !!last && last[1] < last[0] && d <= last[1];
+}
+
+// What is up on this day: the seasons, each without those of its parts that have days of their own and are not up yet, or no longer.
+// `key` tells whether anything of a season is different from another day.
+const ONE = ['tree', 'sails', 'homes', 'balconies'], MANY = ['streets', 'strings'];
+export const upNow = (seasons, month, date, year) => seasons.filter((s) => up(s, month, date, year)).map((s) => {
+  const out = { ...s }, key = [s.id], here = (p) => !(p.from || p.to || p.dates) || up({ from: p.from || s.from, to: p.to || s.to, dates: p.dates }, month, date, year);
+  for (const k of ONE) if (s[k] && !here(s[k])) { delete out[k]; key.push(k); } for (const k of MANY) if (s[k]) out[k] = s[k].filter((p, i) => here(p) || !key.push(k + i)); return Object.assign(out, { key: key.join() });
+});
 
 // a number from 0 to 1 that belongs to a place, always the same one
 export const dice = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
