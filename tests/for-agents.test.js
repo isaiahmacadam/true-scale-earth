@@ -20,7 +20,11 @@ test('the models come first, from the one list, and another model is sent back b
 });
 test('an agent learns to talk in plain words, with options, and not to ask twice', () => {
   const quotes = [...start.matchAll(/^> (.+)$/gm)].map((m) => m[1]).filter((q) => !q.startsWith('Real cities')); assert.ok(quotes.length > 6); assert.ok(readFileSync('AGENTS.md', 'utf8').includes(quotes[2]));
-  assert.doesNotMatch(quotes.join(' '), /\b(claim|sorter|pull request|repo|repository|lane|pack|session|label|branch|fork)s?\b/i); assert.equal(quotes.filter((q) => /recommended/.test(q)).length, 2);
+  assert.doesNotMatch(quotes.join(' '), /\b(claim|sorter|pull request|repo|repository|lane|pack|session|label|branch|fork)s?\b/i); assert.equal(quotes.filter((q) => /recommended/.test(q)).length, 3);
+});
+test('every question that is shown as an example decides one thing, recommends one answer first, and says where to hear or see what it is about', () => {
+  const blocks = [...start.matchAll(/(?:^>.*\n?)+/gm)].map(([b]) => b).filter((b) => /^> 1\. /m.test(b)); assert.equal(blocks.length, 3);
+  for (const b of blocks) { const options = b.match(/^> \d\. .+$/gm); assert.ok(options.length > 1 && options.length < 4, b); assert.match(options[0], /recommended/); assert.equal(options.filter((o) => /recommended/.test(o)).length, 1); assert.equal((b.match(/\?/g) || []).length, 1, b); if (/new sounds|Here is/.test(b)) assert.match(b, /\(link or file\)/, b); assert.doesNotMatch(b, /\b(diff|default|enable|preview|approval)\b/i); }
 });
 test('every list leads to pages that are there, every open ask has one, and nothing in them is private', () => {
   const linked = new Set(); for (const text of Object.values(files)) for (const [, f] of text.matchAll(/https:\/\/truescale\.earth\/((?:for-agents\/|llms)[\w./-]+\.txt)/g)) { assert.ok(files[f], f); linked.add(f); }

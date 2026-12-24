@@ -10,6 +10,14 @@ export const GOAL = 1000 / 60;
 // The sharpness to start with: every dot the screen has, up to a number of dots the level can be expected to manage.
 export const start = (w, h, screen, most) => Math.min(screen, Math.max(.8, Math.sqrt(most * 1e6 / Math.max(1, w * h))));
 
+// The resolutions to choose from in a window of w by h points: 0 leaves it to the frame rate, 1 is every dot of the screen, any other number
+// counts lines along the short side, so that an upright phone and a wide screen mean the same by it. A size is only there if the window has
+// more lines than that. `chosen` is always there, also where the window has become smaller since.
+const SIZES = [[720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']];
+export const resolutions = (w, h, screen, chosen) => [[0, 'Auto'], ...SIZES.filter(([n]) => n === chosen || n < Math.min(w, h) * screen * .97), [1, 'Native']];
+// Until December 2026 it was a part of the sharpest picture, .6 or .8: the size that comes closest
+export const named = (v, w, h, screen, most) => { if (!(v > 0 && v < 1)) return v; const all = Math.min(w, h) * screen, at = Math.min(w, h) * Math.min(screen, most) * v, off = ([n]) => Math.abs(Math.log((n === 1 ? all : n) / at)); return resolutions(w, h, screen).slice(1).sort((a, b) => off(a) - off(b))[0][0]; };
+
 export class Steady {
   // cap: the sharpest that makes sense; floor: below this it looks coarse; goal: the frame time to hold, in ms
   set({ cap, floor, at = cap, goal = GOAL }) { this.cap = cap; this.floor = Math.min(floor, cap); this.goal = goal; this.at = Math.min(cap, Math.max(this.floor, at)); this.was = null; this.rest = CALM; this.fresh(); return this.at; }
@@ -34,34 +42,45 @@ export class Steady {
 }
 
 // Which level to draw with, and how sharp. `levels` lists them from the lightest up, each with `dots`, the millions of dots it
-// starts with, and `dpr`, the most that makes sense. Auto moves between `from` the lightest and `top`; a level somebody chose stays,
-// and only its sharpness moves. A level without `dots` starts as sharp as it can be. A resolution somebody chose stays too: `share` is
-// the part of the sharpest that this screen and device can take, whatever the level, and 0 leaves it to the frame rate.
+// starts with, and `dpr`, the most that makes sense. Most people have no powerful computer, so Auto begins at `first`, a light one, and moves
+// between the lightest and `top`. It goes up only where the next level was tried unseen and holds FINE lines with a quarter of the time to
+// spare: before the first picture, and later in a pause or on the map. Down it goes at once. A level somebody chose stays, and only its
+// sharpness moves. A level without `dots` starts as sharp as it can be. A resolution somebody chose (`lines`, see above) stays too, whatever the level.
+const FINE = 1080, SPARE = .75;
 export class Pace {
-  constructor(levels, { first, floor = .9, most = 9, store }) { this.levels = levels; this.names = Object.keys(levels); this.top = this.first = this.names.indexOf(first); this.floor = floor; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; }
+  // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
+  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, store }) { this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; }
+  size(w, h, screen) { this.short = Math.min(w, h); this.screen = screen; return this.lines === 1 ? screen : Math.min(screen, this.lines / this.short); }
   // chosen: 'auto' or a level. Returns the sharpness to begin with
-  use(chosen, w, h, screen, at, share = 0) {
-    if (share !== this.share) { this.share = share; this.goal = GOAL; this.top = this.first; this.tried = -1; }      // what was too much before may fit now
-    if (chosen !== this.chosen) { this.chosen = chosen; this.goal = GOAL; this.top = this.first; const last = this.names.indexOf(this.store?.get('level', '')); this.i = chosen !== 'auto' ? this.names.indexOf(chosen) : last < 0 ? this.top : Math.min(this.top, last); }
-    this.name = this.names[this.i]; const most = Math.min(screen, this.most); if (share) return this.steady.set({ cap: most * share, floor: most * share, goal: this.goal }); const q = this.levels[this.name], cap = Math.min(most, q.dpr), fits = q.dots ? start(w, h, cap, q.dots) : cap, was = this.store?.get('sharp', {})[this.name];
-    return this.steady.set({ cap, floor: this.floor, at: at ?? (was ? Math.min(was, fits * 1.4) : fits), goal: this.goal });
+  use(chosen, w, h, screen, at, lines = 0) {
+    if (lines !== this.lines) { this.lines = lines; this.goal = GOAL; this.top = this.last; this.tried = -1; }      // what was too much before may fit now
+    if (chosen !== this.chosen) { this.chosen = chosen; this.goal = GOAL; this.top = this.last; const was = this.names.indexOf(this.store?.get('level', '')); this.i = chosen !== 'auto' ? this.names.indexOf(chosen) : was < 0 ? this.first : Math.min(this.top, was); }
+    this.wish = false; this.name = this.names[this.i]; const all = this.size(w, h, screen); if (lines) return this.steady.set({ cap: all, floor: all, goal: this.goal }); const q = this.levels[this.name], cap = Math.min(screen, this.most, q.dpr), fits = q.dots ? start(w, h, cap, q.dots) : cap, was = this.store?.get('sharp', {})[this.name];
+    return this.steady.set({ cap, floor: Math.min(this.floor, Math.max(this.least, 720 / this.short)), at: at ?? (was ? Math.min(was, fits * 1.4) : fits), goal: this.goal });
   }
-  // Before the first picture is shown: `time(sharpness)` draws one that nobody sees and says how many ms it took. Two sizes tell the fixed
-  // part from the part for every dot, and with it how sharp this device can be. A quarter of the time stays free: it gets hot, and other places are heavier.
-  trial(time) {
-    const s = this.steady, was = s.at; if (this.share || s.cap <= s.floor || !this.levels[this.name].dots) return was;
-    const best = (at) => { let t = time(at); if (t < 80) t = Math.min(t, time(at), time(at)); return t; }, small = Math.max(s.floor, was * .7), a = best(was), b = small < was * .95 ? best(small) : a, dot = Math.max((a - b) / (was * was - small * small || 1), a * .2 / (was * was)), fixed = Math.max(0, a - dot * was * was), left = this.goal * .75 - fixed, last = this.store?.get('sharp', {})[this.name];
-    s.at = Math.min(s.cap, last ? last * 1.07 : 9, Math.max(s.floor, left > 0 ? Math.sqrt(left / dot) : 0)); s.fresh(); return s.at;
+  // `time(sharpness)` draws a picture that nobody sees and says how many ms it took. Two sizes tell the fixed part from the part for every
+  // dot, and with it how sharp this device can be. A quarter of the time stays free: it gets hot, and other places are heavier.
+  fits(time) {
+    const s = this.steady, was = s.at, best = (at) => { let t = time(at); if (t < 80) t = Math.min(t, time(at), time(at)); return t; }, small = Math.max(s.floor, was * .7), a = best(was), b = small < was * .95 ? best(small) : a, dot = Math.max((a - b) / (was * was - small * small || 1), a * .2 / (was * was)), left = this.goal * SPARE - Math.max(0, a - dot * was * was);
+    this.slow = a - dot * (was * was - s.floor * s.floor); return left > 0 ? Math.sqrt(left / dot) : 0;      // slow: what the coarsest picture takes
   }
-  // the window has k times as many dots as before: the same number of them is drawn, so the sharpness changes
-  view(k) { const s = this.steady; if (!this.share && this.levels[this.name].dots) { s.at = Math.min(s.cap, Math.max(s.floor, s.at / Math.sqrt(k))); s.fresh(); } return s.at; }
-  // one frame took ms, `own` of them the page's own work: 'level' when another level is to be used, a number for a new sharpness, or nothing
+  trial(time) { const s = this.steady; if (this.lines || s.cap <= s.floor || !this.levels[this.name].dots) return s.at; const last = this.store?.get('sharp', {})[this.name]; s.at = Math.min(s.cap, last ? last * 1.07 : 9, Math.max(s.floor, this.fits(time))); s.fresh(); return s.at; }
+  // While nobody sees it: finds the sharpness, and with Auto the level too. `apply` puts the level of the moment to work.
+  settle(time, apply) {
+    const s = this.steady; this.slow = 0; let at = this.wish ? s.at : this.trial(time); this.wish = false; if (this.chosen !== 'auto') return at; const holds = () => this.lines ? this.fits(time) >= s.cap : at >= Math.min(s.cap, FINE / this.short) - .005, from = this.i;
+    if (this.lines) this.fits(time); while (this.i > 0 && this.slow > this.goal * 1.5) { this.top = --this.i; apply(); at = this.trial(time); if (this.lines) this.fits(time); }
+    while (this.i < this.top && holds()) { const was = at; this.i++; apply(); at = this.trial(time); if (holds()) { this.tried = this.i; continue; } this.top = --this.i; apply(); at = s.at = was; }
+    if (this.i !== from) this.store?.set('level', this.names[this.i]); s.fresh(); return at;
+  }
+  // the window has k times as many dots as before, and is w by h now: the same number of them is drawn, so the sharpness changes. A chosen number of lines stays
+  view(k, w, h) { const s = this.steady, all = this.size(w, h, this.screen); if (this.lines) s.at = s.cap = s.floor = all; else if (this.levels[this.name].dots) { s.at = Math.min(s.cap, Math.max(s.floor, s.at / Math.sqrt(k))); s.fresh(); } return s.at; }
+  // one frame took ms, `own` of them the page's own work: 'level' when a lighter level is to be used, a number for a new sharpness, or nothing.
+  // `wish` says that there may be time for a better level: it waits for a moment in which nobody sees it being tried, see settle()
   frame(ms, own) {
     const r = this.steady.frame(ms, own); if (r === undefined) return;
     if (typeof r === 'number') { this.store?.set('sharp', { ...this.store.get('sharp', {}), [this.name]: +r.toFixed(3) }); return r; }
-    if (this.chosen !== 'auto') return;
-    if (r === 'less') { if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (this.goal < HALF) this.goal = HALF; else return; }      // nothing lighter is left: a calm 30 is better than a restless 40
-    else if (this.goal > GOAL) { return; } else if (this.i < this.top) this.tried = ++this.i; else return;
+    if (this.chosen !== 'auto') return; if (r === 'more') { this.wish = this.goal === GOAL && this.i < this.top; return; }
+    if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (this.goal < HALF) this.goal = HALF; else return;      // nothing lighter is left: a calm 30 is better than a restless 40
     this.store?.set('level', this.names[this.i]); return 'level';
   }
   // the shortest time between two pictures, in ms. Nothing moves in a pause, and nobody looks closely at a window they are not using

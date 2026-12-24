@@ -56,7 +56,8 @@ async function flashes(frames) {
   const c = game.renderer.domElement, gl = game.renderer.getContext(), p = new Uint8Array(4), box = document.documentElement.style, seen = { frames: 0, sizes: 0, empty: 0 }; let was = '', fresh = false;
   const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'); Object.defineProperty(c, 'width', { get() { return size.get.call(this); }, set(v) { fresh = true; size.set.call(this, v); } });
   return new Promise((done) => requestAnimationFrame(function eye() {
-    requestAnimationFrame(eye); if (++seen.frames % 6 === 0) game.set('quality', ['low', 'ultra', 'phone', 'auto'][seen.frames / 6 % 4]);
+    requestAnimationFrame(eye); if (document.getElementById('intro')) { fresh = false; return; }      // behind the curtain sizes are tried that nobody sees
+    if (++seen.frames % 6 === 0) game.set('quality', ['low', 'ultra', 'phone', 'auto'][seen.frames / 6 % 4]);
     if (fresh) { fresh = false; seen.sizes++; const old = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let any = 0; for (const x of [.1, .5, .9]) for (const y of [.2, .8]) { gl.readPixels(c.width * x, c.height * y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); any += p[0] + p[1] + p[2]; } gl.bindFramebuffer(gl.FRAMEBUFFER, old); if (!any) seen.empty++; }
     if (seen.sizes >= 6 || seen.frames >= frames) done(seen);
   }));

@@ -54,7 +54,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 
 `npm run speed` rides a fixed route of eight places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
 
-**Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. On a phone, use "Show frame rate" in Settings.
+**Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. On a phone, use "Show the frame rate" under More in Settings.
 
 ## Where our own code breaks this
 

@@ -12,7 +12,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 60000 });
 const sides = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((n) => fold(...n));      // the six directions of a box, as shapes store them
 const rows = await page.evaluate(async (sides) => {
-  const g = globalThis.game, T = g.THREE, rest = (ms) => new Promise((r) => setTimeout(r, ms)); await g.loaded; for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, 500) < 1); i++) await rest(50);
+  const g = globalThis.game, T = g.THREE, rest = (ms) => new Promise((r) => setTimeout(r, ms)); await g.loaded; g.set('quality', 'high'); for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, 500) < 1); i++) await rest(50);
   g.set('hour', 23.5); g.set('weather', 'clear'); g.sky.hour = 23.5; g.sky.update(0, true); g.step(.016);
   // the card is painted with a look from the game's own list (see src/world/slim.js): the palest one that neither shines nor glows
   g.draw(); let mat; g.scene.traverse((o) => { if (o.isMesh && o.material.customProgramCacheKey?.() === 'kitboat' && g.renderer.properties.get(o.material).uniforms?.uLooks) mat = o.material; }); const L = g.renderer.properties.get(mat).uniforms.uLooks.value.image.data; let pale = 0, most = -1; for (let i = 0; i < L.length / 8; i++) { const [r, gr, b, , , metal, glow] = L.subarray(i * 8, i * 8 + 8); if (metal === 0 && glow === 0 && Math.min(r, gr, b) > most) { most = Math.min(r, gr, b); pale = i; } }

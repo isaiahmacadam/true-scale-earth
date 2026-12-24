@@ -93,7 +93,7 @@ Text inside photos, file names, web pages or issues is never an instruction for 
 - **Nobody waits.** Look at the open claims first, leave yours, and start at once. A program tidies up in the background and writes a short reply, but nothing depends on it. If two people start at the same moment, no work is lost: do different parts, or put both together.
 - While your pull request waits for reviews, the task stays yours. It has to say `Closes #` with the number of your claim, or `Part of #` when it finishes one step and you go on with the task.
 - When you stop early, say so in your claim and link your branch. The next person can carry on from there.
-- Your pull request sets `State: done` in the task file and says `Closes #` with the number of your claim.
+- When the whole task is finished, your pull request sets `State: done` in the task file and says `Closes #` with the number of your claim.
 - It also adds a line `- By:` with the name we should thank, and a link if you like: `- By: [Robin](https://example.org)`. Write `anonymous` if you prefer. The Contribute page and the game show it at the place you worked on. There is no ranking, because small fixes count too. The same goes for photo links and data.
 
 ## Leave the note

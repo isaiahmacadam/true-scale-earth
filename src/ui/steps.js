@@ -10,9 +10,9 @@ export class Steps {
   start() { this.ui.menu(true); this.go(null); }
   go(e) { this.at?.classList.remove('here'); this.at = e; if (!e) return; e.classList.add('here'); if (this.ui.open) e.scrollIntoView({ block: 'nearest' }); }
   all(s) { return [...s.querySelectorAll('button, select, input, a[href]')].filter(seen); }
-  // the nearest one in a direction, seen from where we are. What lies above or below is never to the left or the right
+  // the nearest one in a direction, seen from where we are. What lies above or below is never to the left or the right, and the same line comes first
   next(all, [dx, dy]) {
-    const [l, t, r, b] = box(this.at); let best = null, least = 1e9; for (const e of all) { if (e === this.at) continue; const [L, T, R, D] = box(e), along = dx ? dx * ((L + R) - (l + r)) / 2 : dy * ((T + D) - (t + b)) / 2, side = dx ? Math.max(0, T - b, t - D) : Math.max(0, L - r, l - R), off = dx ? Math.abs((T + D) - (t + b)) / 2 : Math.abs((L + R) - (l + r)) / 2; if (along < 4 || (dx && side && L < r && R > l)) continue; const far = along + side * 4 + off * .3; if (far < least) { least = far; best = e; } }
+    const [l, t, r, b] = box(this.at); let best = null, least = 1e9; for (const e of all) { if (e === this.at) continue; const [L, T, R, D] = box(e), along = dx ? dx * ((L + R) - (l + r)) / 2 : dy * ((T + D) - (t + b)) / 2, side = dx ? Math.max(0, T - b + 4, t - D + 4) : Math.max(0, L - r, l - R), off = dx ? Math.abs((T + D) - (t + b)) / 2 : Math.abs((L + R) - (l + r)) / 2; if (along < 4 || (dx && side && L < r && R > l)) continue; const far = along + side * (dx ? 40 : 4) + off * .3; if (far < least) { least = far; best = e; } }
     return best;
   }
   back() { const ui = this.ui, s = this.scope(); this.go(null); if (s?.matches('.map')) ui.on.map(false); else if (s?.matches('.panel')) ui.panel(null); else if (s?.matches('.leaf')) ui.leaf(null); else if (s?.matches('.paused')) ui.on.pause(false); else ui.shutAll(); }

@@ -4,7 +4,8 @@
 // In an aircraft the up and down arrows move the nose, and the thumb stick does too.
 // The mouse is for menus and the map: it never moves the view.
 import { area, at } from '../ui/screen.js'; import { fingers } from '../ui/fingers.js'; import { FOOT } from '../settings.js';
-const TRAVEL = 56, RIM = 1.28;                         // points from the middle of the thumb stick to full, and how far past that a sharp turn begins
+const TRAVEL = 56;                                     // points from the middle of the thumb stick to full
+export const PAST = 1.28;                               // and how far past that a sharp turn begins
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rest = (v) => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86;
 // Rolling an aircraft with a thumb: small moves make small banks, the steepest bank takes the full way
 export const lean = (x) => x * (.3 + .7 * x * x);
@@ -12,8 +13,8 @@ export const lean = (x) => x * (.3 + .7 * x * x);
 // and past the ring is a sprint. On wheels the ring is the speed of the mode.
 export const RUN = .55;
 const mix = (a, b, t) => a + (b - a) * clamp(t, 0, 1);
-export const stride = (far) => { const f = rest(far); return f <= RUN ? FOOT.walk.go * f / RUN : far <= RIM ? mix(FOOT.walk.go, FOOT.run.go, (f - RUN) / (1 - RUN)) : mix(FOOT.run.go, FOOT.run.boost, (far - RIM) / .35); };
-export const gait = (far) => far > RIM ? FOOT.run.fast : rest(far) > RUN ? FOOT.run.label : FOOT.walk.label;
+export const stride = (far) => { const f = rest(far); return f <= RUN ? FOOT.walk.go * f / RUN : far <= PAST ? mix(FOOT.walk.go, FOOT.run.go, (f - RUN) / (1 - RUN)) : mix(FOOT.run.go, FOOT.run.boost, (far - PAST) / .35); };
+export const gait = (far) => far > PAST ? FOOT.run.fast : rest(far) > RUN ? FOOT.run.label : FOOT.walk.label;
 // near an edge of the screen the stick needs less travel, so that a thumb which lands low can still brake
 const reach = (x, y) => { const fit = (room, k) => clamp((room - 4) / k, 24, TRAVEL); return { l: fit(x, 1.4), r: TRAVEL, u: fit(y, 1.05), d: fit(area.h - y, 1.05) }; };
 
@@ -54,7 +55,7 @@ export class Input {
     this.walk = walk; this.pace = this.want = null; if (this.keys.has('KeyW') || this.keys.has('KeyS')) this.lever = null;
     const k = (...c) => c.some((x) => this.keys.has(x)) ? 1 : 0; let go = k('KeyW') - k('KeyS'), turn = k('KeyD', 'KeyE') - k('KeyA', 'KeyQ'); this.sharp = k('KeyQ', 'KeyE'); this.hard = plane && ((k('KeyQ') && k('KeyA')) || (k('KeyE') && k('KeyD'))); this.rim = false; this.glance[0] = k('ArrowRight') - k('ArrowLeft'); this.glance[1] = k('ArrowUp') - k('ArrowDown'); this.side = k('KeyE') - k('KeyQ'); this.hop = !!k('Space') || !!this.hopping; this.fast = !!k('ShiftLeft', 'ShiftRight') || !!this.boost; let pitch = 0; if (plane) { pitch = this.glance[1]; this.glance[1] = 0; }
     if (this.stick) { const s = this.stick, x = rest(s.dx); if (plane) { pitch -= rest(s.dy); turn += plane.up ? lean(x) : x; this.rim = true; } else if (walk) { if (rest(s.far)) { go -= s.way[1]; turn += s.way[0]; } this.pace = stride(s.far); }
-      else { const up = -s.way[1]; if (up > -.3) { this.want = Math.min(1, Math.max(0, rest(s.far))) * clamp(up / .35, 0, 1); go += this.want ? 1 : 0; } else go -= rest(s.dy); turn += x * (.6 + .4 * x * x); if (Math.abs(s.side) > RIM) this.sharp = 1; } }       // steering is fine near the middle, everything at the edge
+      else { const up = -s.way[1]; if (up > -.3) { this.want = Math.min(1, Math.max(0, rest(s.far))) * clamp(up / .35, 0, 1); go += this.want ? 1 : 0; } else go -= rest(s.dy); turn += x * (.6 + .4 * x * x); if (Math.abs(s.side) > PAST) this.sharp = 1; } }       // steering is fine near the middle, everything at the edge
     if (this.boost && !plane && go > -.1) { go = 1; this.want = null; }       // boost alone is enough to ride
     if (plane && !plane.heli && this.lever !== null) go += push(this.lever, plane); if (this.tilt !== null) turn += this.tilt;
     this.go = go; this.turn = turn; this.pitch = pitch; this.pad?.steer(this, walk, plane); ({ go, turn, pitch } = this);

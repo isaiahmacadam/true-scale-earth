@@ -52,8 +52,9 @@ export class View {
     const l = []; for (const g of this.flock.list) { const x = g.x - eye.x, y = g.y - eye.y, d = Math.hypot(x, y, g.z - eye.z), has = this.near.some((n) => n.g === g), behind = eye.fx !== undefined && d > 2.5 && x * eye.fx + y * eye.fy < -.1 * d; g.far = d; if (d < this.reach + (has ? 2 : 0)) l.push([d - (has ? 1.5 : 0) + (behind ? 40 : 0), g]); }
     l.sort((a, b) => a[0] - b[0]); const keep = new Set(l.slice(0, this.near.length).map((e) => e[1])); for (const n of this.near) if (n.g && !keep.delete(n.g)) n.g = null; for (const n of this.near) if (!n.g) for (const g of keep) { n.g = g; keep.delete(g); break; }
   }
+  // dt 0: nothing lives on, it is only drawn again for a camera that moved, see play/photo.js
   update(dt, me, eye, sky) {
-    this.flock.update(dt, me, sky); const m = sky.month ?? 6; this.winter.value = m > 8 || m < 4 ? 1 : 0; this.choose(eye); this.air.begin(); this.rest.begin(); const first = !this.warm; this.warm = true;
+    if (dt) this.flock.update(dt, me, sky); const m = sky.month ?? 6; this.winter.value = m > 8 || m < 4 ? 1 : 0; this.choose(eye); this.air.begin(); this.rest.begin(); const first = !this.warm; this.warm = true;
     for (const n of this.near) {
       // drawn once out of sight right at the start, so that nothing has to wait when the first one comes close
       const M = n.body.m, g = n.g; M.visible = !!g || first; if (!g) { if (first) { M.position.set(eye.x, eye.z, -eye.y); M.scale.setScalar(1e-5); } continue; }

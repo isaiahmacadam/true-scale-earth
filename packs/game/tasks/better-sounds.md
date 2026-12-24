@@ -26,7 +26,7 @@ Natural, quiet and peaceful, like a calm day by the water. The first player said
 | `npm run build && node tools/listen.mjs ../rides live-park --hear crow,dog` | A scene in the city as you would hear it, with resting sounds woken up. It prints which ones came: birds and dogs come by chance, so run it again if yours didn't come. The scenes are in `cities/vancouver/listen.json`. Needs Chrome |
 | `npm run dev`, then `?hear=crow,song` or `?hear=all` behind the address | The same in the game itself |
 
-Listen to **every** sound before you change one, and before you read how it is made. Write down in a table what you heard in your own words, whether someone who knows the place would take it for real, and what you suggest: keep, repair, replace or leave out. Show your person that table and recommend where to start. Listening needs no claim; leave it before you change the first sound.
+Did your person name some sounds? Then listen to those first, and answer with them. Otherwise listen to **every** sound before you change one, and before you read how it is made. Write down in a table what you heard in your own words, whether someone who knows the place would take it for real, and what you suggest: keep, repair, replace or leave out. Show your person that table and recommend where to start. Listening needs no claim. Ask for the note on GitHub in that same message, before you change the first sound, and not again later.
 
 ## What there is
 
@@ -58,7 +58,8 @@ Still without any sound: crows flying home together on a winter evening, a robin
 
 ## Rules
 
-- **A sound that rests goes on resting in your pull request,** also when you made it new. It is woken up, by taking its name out of `RESTING`, only after the maintainer has heard it and written yes. A sound that plays today may be improved in place: the maintainer hears both versions before merging.
+- **A sound that rests goes on resting in your pull request,** also when you made it new. It is woken up, by taking its name out of `RESTING`, only after the maintainer has heard it and written yes. Some that rest are asked for by nothing any more, such as `lap` and `leaves`: search `src/` for the name, and write when and where the sound plays, or it stays silent. A sound that plays today may be improved in place: the maintainer hears both versions before merging.
+- **Your person listens before you send anything in.** Make a page with only the sounds you touched, for example `node tools/hear.mjs ../sounds "leaves=Wind in the leaves, when you stand under a tree"`. The words behind the `=` stand on the page. Open `some.html` for them. The thump of landing is no file today (`land` in `src/play/sound.js`): make it a sound in `src/sound/recipes.js` like the others, and it appears on the page too. Until then it is heard only in the game, with `?hear=land` and a jump. Then ask as in [A clear question](../../../AGENTS.md#a-clear-question), with "leave them off for now" first. That also holds when your person is the maintainer: a click without having listened wakes no sound.
 - **Made in code is the rule today,** and only background music is recorded ([DECISIONS.md](../../../DECISIONS.md)). This task may ask for an exception: where a real recording is clearly better, offer it beside the one made in code, in a pull request of its own. The maintainer picks by ear, and the decision changes only with that yes.
 - **A recording must be free for everybody and for any use: public domain or CC0,** said on the original page itself, not only in a collection. Not "non-commercial", not "credit needed", nothing from films, games, videos or streams, and nothing from a sound generator unless its terms say the same. It gets a line in `CREDITS.md`: the file, who recorded it, the link, the words "public domain" or "CC0", the date, and the command that made it smaller.
 - Real recordings that a collection lists as CC0, to be checked on their own page and heard: [quiet harbour water](https://freesound.org/people/Falcet/sounds/439365/), [a crow](https://freesound.org/people/UncleSigmund/sounds/138344/), [steps on a street](https://freesound.org/people/hintringer/sounds/249913/), [steps on gravel](https://freesound.org/people/Ryding/sounds/94344/).
@@ -73,5 +74,6 @@ Still without any sound: crows flying home together on a winter evening, a robin
 - [ ] The pull request has the table of what you heard, before and after, for the sounds you touched.
 - [ ] Each of them was heard alone and in its scene, near and far, on a computer and in the scenes that begin with `phone-`.
 - [ ] Nothing goes on without a break while you stand still: `node tools/listen.mjs` passes, with your sounds in `--hear`.
-- [ ] New and reworked sounds that rested still stand in `RESTING`, or the maintainer has written yes.
+- [ ] New and reworked sounds that rested still stand in `RESTING`, or the maintainer has heard them and written which ones may play.
+- [ ] The pull request says in one line per sound what it is, when it plays, whether it is on or off, and how to hear it.
 - [ ] `npm test` and `npm run check -- --as-on-main --no-rides` pass.

@@ -6,11 +6,14 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 - The little ferries and the SeaBus leave a wake that you can see from far away: white water and a V of waves behind it. The swimming rafts ride on the waves.
 - Sunlight plays in the small ripples when you look down into the water from a dock or a quay.
+- The settings are short and clear: what people change most on one page, everything else behind Riding, Sound and More, and nothing to scroll in them on a phone. Time and weather, sound and the page about the city look the same way.
+- Everybody starts smoothly: automatic graphics begin on Low with a soft picture and go up only where your computer has shown, before the first picture or in a pause, that it has plenty of time to spare. Resolution comes in real sizes now: 720p, 1080p, 1440p and 4K where your screen has them, or Native. Edges are rebuilt on Low too.
 - A sharper picture at the same speed: where the city is drawn with fewer dots than your screen has, edges and fine lines are now rebuilt instead of blurred. Fewer short stops when you first see something new.
 - The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - The Yaletown waterfront, from the Plaza of Nations to David Lam Park: an even railing without gaps, paving without stray strips of asphalt, low concrete walls to sit on, blue wire benches, and at Coopers' Park a pale edge, flat granite blocks, tall grass and boulders. The glass shelters, the ring over the pond, the towers of street lights and the spaceship on its legs stand where they belong.
 - The edge of a quay goes on under a bridge: its stones and railings no longer lie up on the roadway above.
 - From the stadium to Science World the shore is a slope of boulders with rough grass above it, and the event grounds behind it are asphalt. The path at Hinge Park no longer ends at a channel.
+- Photo mode, in the settings: everything stands still while you move the camera around you, change the lens and save a picture. It stays close to you and puts you back exactly where you stood.
 - Footbridges over the water have their real shape, with an open railing along a smooth edge: the curved bridge in Yaletown, Canoe Bridge at the Olympic Village and others. No railing stands across a path any more.
 - Two more landmarks at Granville Street: the stone bank tower of 1931 on Hastings Street with its steps, rows of small arches and great round entrance, and the white marble bank of 1958 on black columns at Dunsmuir Street. Look through its glass from across Dunsmuir Street: B. C. Binning's mosaic hangs inside.
 - Phones have less to draw in old streets and beside old buildings.
