@@ -33,6 +33,15 @@ Spend triangles where the outline changes: hair, brows, jaw, collar, cuffs, hem,
 4. **The maintainer decides.** If your person is the maintainer, open that page for them, and `npm run dev` with `?person=new` behind the address. Otherwise open a draft pull request, so that nobody merges it yet. Whoever wants to look checks out your branch and runs the same command.
 5. **Only after the maintainer's yes** does the style go to everybody: more faces, hair, builds and ages, and outfits made of parts that can be swapped. Before that, more people are wasted work.
 
+## Every body says its build
+
+Each body you make carries a field `build`, with one of these four words: `'slender'`, `'average'`, `'muscular'`, `'heavy'`. The first person has it too. Write it beside the shape in `person-form.js`. Without it the game can't choose who appears where.
+
+- **Yours:** the body and its word. Go by what you would say when you see that person across the street. Each build is a real person with a face and good clothes, never a joke, and each comes as women and as men, in all ages of grown people and all skin tones. Children's bodies have `build: ''`.
+- **Not yours:** who appears where. Every person in the game gets a build in `p.build`, chosen in `src/life/wardrobe.js`. That comes with one of the next updates of the game, so if you don't find it there yet, make the bodies and their words first. How likely each one is stands in the city's own file, `cities/<city>/people.json`, under `builds`: runners are mostly slender, volleyball players a sporty mix, everybody else a full mix. So make all four, and don't leave one out because it seems rare.
+- **Draw a person with a body of the same word.** Is there none yet? Then take the nearest: `average` for each of the others.
+- **Don't count the build twice.** Today's one body is made wider or narrower with `iBody.y`. A body that already has its build in its shape is drawn with 1 there. Height still comes from `iBody.x`.
+
 ## What has to fit
 
 | | Close by | Middle | Far |
@@ -43,7 +52,7 @@ Spend triangles where the outline changes: hair, brows, jaw, collar, cuffs, hem,
 
 - **A phone is nearly full.** All things in view together may have 3.5 million triangles and 400 draw calls there (`tools/limits.json`), and the busiest streets come close. So once the style goes to everybody, the new people replace the old ones and get no draw calls on top: everybody of a version is drawn as copies of one shape, and hair, hats and clothes that somebody doesn't wear are folded away in the shader (`WEAR` in `figures.js`). `npm run speed` tells you.
 - **Size:** each part of the program that loads later has at most 30 KB, compressed, and the bodies use 23 of them. `person.js` with `person-form.js` is a second part with 30 KB of its own. `figures.js` belongs to what everybody waits for at the start, and that has only one or two KB left, so new shader code goes into `person.js` too. A head and an outfit fit when they are stored as `form.js` stores the body: right half only where it is symmetrical, whole numbers, packed.
-- **One skeleton for everybody:** the bones and joints in `src/life/gait.js`, 1.72 m tall, looking along +x, the right hand at +z, y up. Age and build come from scaling it. You may add bones at the end of the list, for example for fingers, if every movement still works. The 17 names and the places in `JOINT` stay.
+- **One skeleton for everybody:** the bones and joints in `src/life/gait.js`, 1.72 m tall, looking along +x, the right hand at +z, y up. Height and age come from scaling it, the build from the shape itself. You may add bones at the end of the list, for example for fingers, if every movement still works. The 17 names and the places in `JOINT` stay.
 - **No picture files,** also not inside a model. Skin, cloth and patterns come from shapes, colours at the corners, and code in the shader. The body of today has no colours at its corners, the new shape may.
 - **Clear edges need split corners.** `bodies.js` smooths every corner that faces share. For a jaw, a nose or a lock of hair, store the corner twice or give it its own direction, and leave cheeks smooth.
 
@@ -112,5 +121,6 @@ For the first person:
 For everybody, after that:
 
 - [ ] Across the street and at the size of a phone they look like ordinary people of different ages and builds, and no two beside each other look like twins.
+- [ ] There are bodies with each of the four words in `build`, and a person with `p.build` `'slender'` is drawn with a slender one. A test holds both.
 - [ ] `npm run compare-models -- people` shows it clearly better close by, no worse from afar, and under the limit.
 - [ ] Everything under "must" for `people` still works, tried in the game.
