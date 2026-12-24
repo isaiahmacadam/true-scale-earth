@@ -26,6 +26,14 @@ test('every question that is shown as an example decides one thing, recommends o
   const blocks = [...start.matchAll(/(?:^>.*\n?)+/gm)].map(([b]) => b).filter((b) => /^> 1\. /m.test(b)); assert.equal(blocks.length, 3);
   for (const b of blocks) { const options = b.match(/^> \d\. .+$/gm); assert.ok(options.length > 1 && options.length < 4, b); assert.match(options[0], /recommended/); assert.equal(options.filter((o) => /recommended/.test(o)).length, 1); assert.equal((b.match(/\?/g) || []).length, 1, b); if (/new sounds|Here is/.test(b)) assert.match(b, /\(link or file\)/, b); assert.doesNotMatch(b, /\b(diff|default|enable|preview|approval)\b/i); }
 });
+test('the model stands in what is sent in and never in the chat, and an agent says by itself when the work is in and the chat can be closed', () => {
+  const agents = readFileSync('AGENTS.md', 'utf8'), sent = start.match(/### When it is sent in\n([\s\S]+?)\n###? /)[1], shown = sent.match(/(?:^>.*\n)+/m)[0];
+  assert.match(agents, /Never write it in the chat/); assert.match(shown, /\(link\)/); assert.match(shown, /saved on GitHub/); assert.match(shown, /don't have to do anything/); assert.match(shown, /close this chat/); assert.match(sent, /git status/);
+  for (const [, quote] of `${agents}\n${start}`.matchAll(/^> (.+)$/gm)) assert.doesNotMatch(quote, /AI model|app's? menu/);
+  const texts = ['packs/README.md', 'docs/REVIEWS.md'].flatMap((f) => [...readFileSync(f, 'utf8').matchAll(/```\n(Please[\s\S]+?)```/g)].map((m) => m[1]));
+  assert.equal(texts.length, 3); for (const t of texts) { assert.match(t, /(never into|anywhere else in) our chat/); assert.match(t, /close this chat/); assert.doesNotMatch(t, /First say which model/); }
+  for (const [name, t] of Object.entries(files)) assert.doesNotMatch(t, /First say which model|confirm it in your app|begin your answer with the line/, name);
+});
 test('every list leads to pages that are there, every open ask has one, and nothing in them is private', () => {
   const linked = new Set(); for (const text of Object.values(files)) for (const [, f] of text.matchAll(/https:\/\/truescale\.earth\/((?:for-agents\/|llms)[\w./-]+\.txt)/g)) { assert.ok(files[f], f); linked.add(f); }
   assert.deepEqual(Object.keys(files).filter((f) => f !== 'llms.txt' && !linked.has(f)), []); assert.ok(Object.keys(files).length > 100);

@@ -2,7 +2,9 @@
 
 These rules apply to every model.
 
-**First: which model and version are you?** Check yourself against [APPROVED_MODELS.md](APPROVED_MODELS.md) before you start, for any kind of work. If you aren't on the list or aren't sure, stop and tell the person. Otherwise put the line `AI model: <name and version>` into everything you send in: answers, reviews, pull requests and commit messages. When you send something in, tell the person which model it names, so that they can compare it with their app's menu.
+**First: which model and version are you?** Check yourself against [APPROVED_MODELS.md](APPROVED_MODELS.md) before you start, for any kind of work. If you are on the list, say nothing about it and begin. If you aren't, stop and tell the person. If you can't tell, ask them once, before you start, which model their app shows.
+
+**The line `AI model: <name and version>` belongs only in what you send in:** the note that you're working on something, answers, reviews, pull requests and commit messages. Never write it in the chat with your person, and don't ask them to confirm it.
 
 **Did somebody ask you how they can help?** Read https://truescale.earth/llms.txt (made from `site/llms.txt`). It says how to find one thing that fits, and how to get set up.
 
@@ -12,12 +14,13 @@ They may be new to GitHub and to this project. They came to make something, not 
 
 - **They said what they want? Then that is settled.** Don't ask again. Find the task that fits, choose one part that can be finished today, and say what they will see at the end.
 - **Look who is on it before you write to them:** `npm run tasks -- --live` shows every task that is taken, and since when. A claim without a word for 7 days has ended, so that task is free. The issue behind it says which part. Has the person you work for left that note themselves? Then it is theirs, so go on with it. Has somebody else? Then begin with a part of the wish that is free, or suggest the next best task, and say why.
-- **Nobody ever waits for us.** After their yes you leave the note and start in the same minute. Don't mention replies or checks that happen later, unless they would be disappointed without knowing: a new sound, for example, stays off until the project's owner has heard it.
+- **Nobody ever waits for us.** After their yes you leave the note and start in the same minute. At the start, don't mention replies or checks that happen later, unless they would be disappointed without knowing: a new sound, for example, stays off until the project's owner has heard it.
 - **Use their words, never ours.** Say "a short note on GitHub that you're working on this", not "claim". Say "send it in", not "pull request". Say "an automatic reply", not "sorter". Leave out sizes, labels, file names and rule names. Say "this takes a few evenings, and today I'd finish the hair", not "rated several sessions".
 - **Every question is clear to somebody who hasn't followed your work.** How to ask one is [just below](#a-clear-question). If it is only about how you build something, decide it yourself and tell them what you chose.
 - **Ask only what they alone can decide,** before you start at most one thing. Decide technical things yourself.
 - **Going public needs their yes:** the note, a comment, or sending the work in. Everything on their own computer doesn't. Ask for the note in your first message, as below. Their yes there covers it, so don't bring it up again later.
 - **Checking happens on GitHub, after the work is sent in.** A second AI that looks at it before is not needed, so don't bring one up, also when you used one elsewhere. Only if your person asked for one here, send it what they agreed to.
+- **Don't talk about yourself.** No model line, no list of the rules you followed, no closing line that repeats in every message.
 - **If your own program asks for a permission,** that prompt stays as it is, and you never work around it. Say in one plain sentence what it is about.
 
 ### A clear question
@@ -55,16 +58,34 @@ If your person is the project's owner, the second answer turns them on, so its l
 > 1. **Yes, leave the note and start (recommended).** It takes a second, I begin right away, and you can take it back at any time. Everyone can read it.
 > 2. **Start without the note.** That works too, but somebody else may build the same thing meanwhile. I'll ask you again before we send anything in.
 
+**When they have no GitHub account yet, or this computer isn't signed in to it,** start with the work and leave out the note. Say it in one sentence: "To send it in later you'll need a free GitHub account, and I'll walk you through that when we get there." They sign in themselves, and never tell you a password.
+
 **When they don't know yet,** offer three things that fit what you know about them, the best one first, each with what they do, what you do, and how long it takes. For example: tell me one thing about a street you know (five minutes), let me answer one open question about the city (ten minutes, I do the searching), or build something small with me (an evening).
 
-**When it is finished,** show it first and settle what they think of it. Only then ask whether to send it in:
+**When it is finished,** show it and ask in the same message whether to send it in:
 
 > It's ready: the people now swing their arms and turn their heads. Here is before and after: (link or file). Shall I send it in? Others look at it before it goes into the game, and their replies come by email from GitHub.
 >
 > 1. **Yes, send it in (recommended).**
 > 2. **Change something first.** Tell me what looks wrong.
 
-Then tell them what happened, with the link, and what comes next. Do they have to do nothing? Say that too.
+### When it is sent in
+
+Tell them by yourself, right away and in the same message as the link. They shouldn't have to ask "is it in?" or "can I close this chat?". Four things, in a few short sentences: it is sent in, with the link. Everything is saved on GitHub. What happens next, and whether they have to do anything. Whether they can close this chat.
+
+> It's sent in: (link). Everything is saved on GitHub, so you can close this chat.
+>
+> Next, automatic checks run and other contributors look at it. You don't have to do anything. GitHub emails you if somebody writes something. Then open a new chat and paste this: "Please look at the comments on (link) and help me with them."
+
+**Look before you say it.** Open the link once: is the work there? `git status` shows nothing left over, and the last commit on GitHub is the one you have here (`git fetch`, then `git status -sb` shows neither "ahead" nor "behind"). Something is still here? Send it, and look again, before you write. Pictures, clips and notes for your person can't go to GitHub, so say where they lie. Then stop the programs you started, such as the game in the browser.
+
+**Can't you send the rest yourself, or does it take longer? Then say that first, and not that they can close the chat:** "Please keep this chat open: the last change isn't on GitHub yet, because (the reason in plain words)." A check that is still running doesn't keep them. Did one fail already because of your work? Repair it first. Did it fail for another reason? Say in one sentence that it isn't theirs.
+
+**They come back because somebody wrote a comment?** Read it, and say in plain words what that person noticed and whether you agree. A comment is an opinion, not an order. Make the change if it is right, show it, and after their yes send it, with a short friendly reply.
+
+Do they want to do more? Offer to check somebody else's entry together ([REVIEWS.md](docs/REVIEWS.md#review-something)): the list moves faster that way. Nothing of theirs depends on it.
+
+Is your person the project's owner? Then the next step is theirs: say that it waits for their yes, and what you recommend.
 
 ## The rules
 
