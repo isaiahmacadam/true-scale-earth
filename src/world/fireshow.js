@@ -59,9 +59,9 @@ function barge() {
   k.box(5, 2.5, 2.4, { c: '#d8dad6', r: .6 }, 24, 2.95, -5); for (const x of [-27, 27]) k.cyl(.05, .05, 2.4, 5, steel, x, 2.8, 7).ball(.16, { c: '#ffd9a0', glow: 1 }, x, 4.05, 7, 6); return k.build();
 }
 
-const boom = { bus: 'city', level: -13, near: 170, reach: 6500, keep: 3, make: (k) => { const d = k.empty(1.9); k.add(d, k.shape(k.filter(k.noise(1.3), 'low', 300, .6), [[0, 0], [.012, 1], [.14, .45], [1.3, 0]]), 0, 1.7); k.add(d, k.shape(k.tone(.9, [[0, 70], [.25, 44], [.9, 34]], [1, .35, .1]), [[0, 0], [.014, 1], [.3, .4], [.9, 0]]), 0, .6); k.add(d, k.shape(k.filter(k.noise(1.4), 'low', 210, .6), [[0, 0], [.1, 1], [1.4, 0]]), .45, .45); return d; } };
-const lift = { bus: 'city', level: -24, near: 90, reach: 2200, make: (k) => k.shape(k.filter(k.noise(.5), 'low', 210, .8), [[0, 0], [.012, 1], [.1, .4], [.5, 0]]) };
-const crackle = { bus: 'city', level: -26, near: 110, reach: 2600, keep: 1, make: (k) => k.shape(k.grains(k.empty(1.6), 150, { f: [1600, 5200], len: [.0008, .003], noise: .8 }), [[0, 0], [.2, 1], [.9, .7], [1.6, 0]]) };
+export const boom = { bus: 'city', level: -13, near: 170, reach: 6500, keep: 3, make: (k) => { const d = k.empty(1.9); k.add(d, k.shape(k.filter(k.noise(1.3), 'low', 300, .6), [[0, 0], [.012, 1], [.14, .45], [1.3, 0]]), 0, 1.7); k.add(d, k.shape(k.tone(.9, [[0, 70], [.25, 44], [.9, 34]], [1, .35, .1]), [[0, 0], [.014, 1], [.3, .4], [.9, 0]]), 0, .6); k.add(d, k.shape(k.filter(k.noise(1.4), 'low', 210, .6), [[0, 0], [.1, 1], [1.4, 0]]), .45, .45); return d; } };
+export const lift = { bus: 'city', level: -24, near: 90, reach: 2200, make: (k) => k.shape(k.filter(k.noise(.5), 'low', 210, .8), [[0, 0], [.012, 1], [.1, .4], [.5, 0]]) };
+export const crackle = { bus: 'city', level: -26, near: 110, reach: 2600, keep: 1, make: (k) => k.shape(k.grains(k.empty(1.6), 150, { f: [1600, 5200], len: [.0008, .003], noise: .8 }), [[0, 0], [.2, 1], [.9, .7], [1.6, 0]]) };
 
 export class Show {
   // sea: height of the water, where the barge floats

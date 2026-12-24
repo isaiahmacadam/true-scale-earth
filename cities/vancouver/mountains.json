@@ -1,0 +1,13 @@
+{
+  "_help": "The mountains behind the city, drawn from afar: see pipeline/20_mountains.py and docs/DATA_FORMAT.md. area: west, south, east, north in metres from the city's origin, in steps of 800; where across.json covers the shore it starts at that area's edge. Heights: Terrain Tiles on AWS, zoom 13. Cover: ESA WorldCover 2021. Ski runs, houses, power lines, bare rock, scree and cliffs: OpenStreetMap through Overture Maps.",
+  "area": [-16000, 8000, 20000, 30400],
+  "cover": "https://esa-worldcover.s3.eu-central-1.amazonaws.com/v200/2021/map/ESA_WorldCover_10m_2021_v200_",
+  "snow": {
+    "about": "Height in metres above which snow covers half of the ground, by day of the year: in the open, and between trees. Read from the snow class of 87 clear Sentinel-2 pictures (Copernicus, 2019 to 2025) for the land from Black Mountain to Mount Seymour, then smoothed by hand. A line above 2000 means none. From December to February the low sun leaves slopes in shade where the satellite misses the snow, so those lines are set 80 to 150 m lower than it saw: guess.",
+    "source": "https://registry.opendata.aws/sentinel-2-l2a-cogs/",
+    "read": "2026-12-23",
+    "lines": [[1, 780, 1060], [32, 680, 1000], [60, 620, 1030], [91, 590, 1070], [121, 580, 1090], [140, 740, 1130], [152, 980, 1210], [166, 1080, 1290], [181, 1230, 1500], [191, 1430, 1750], [201, 1620, 2100], [222, 2150, 2600], [290, 2300, 2600], [303, 1500, 1620], [318, 1130, 1380], [335, 900, 1180], [365, 780, 1060]]
+  },
+  "wind": { "about": "The wind turbine on Grouse Mountain. Place: OpenStreetMap. Heights: https://structurae.net/structures/eye-of-the-wind, read 2026-12-23", "at": [3428, 11435], "hub": 65, "blade": 37.4 },
+  "lights": { "about": "When the lamps along the ski runs are on: from the first to the last of these days of the year, after dark, until this hour. Grouse Mountain opened on 19 December 2025 until 22:00 (https://www.grousemountain.com/news/friday-marks-the-start-of-ski-and-ride-season-at-grouse-mountain-resort), and Cypress and Seymour ended on 14 April 2024 (https://dailyhive.com/vancouver/ski-hills-vancouver-closing-dates-2024). Read 2026-12-23. The usual first day is a guess", "days": [340, 104], "until": 22 }
+}

@@ -18,6 +18,7 @@ export class Skyline {
   }
 
   // the height of what stands in cell k: a roof, a treetop or something that was put there with stamp()
+  built(k) { const i = k % this.w, j = (k - i) / this.w; return Math.max(this.roof[k], this.tree[(j / this.step | 0) * this.tw + (i / this.step | 0)] >> 2); }
   stands(k) { const i = k % this.w, j = (k - i) / this.w, a = this.roof[k], b = this.tree[(j / this.step | 0) * this.tw + (i / this.step | 0)] >> 2, c = a > b ? a : b, s = this.stood.size && this.stood.get(k) || 0; return s > c ? s : c; }
   up(x, y) { return this.stands(clamp(Math.floor((y - this.e[1]) / CELL), 0, this.h - 1) * this.w + clamp(Math.floor((x - this.e[0]) / CELL), 0, this.w - 1)); }
 

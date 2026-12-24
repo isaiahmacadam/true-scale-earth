@@ -21,13 +21,23 @@ const DRAW = /* glsl */`
     float moss_ = smoothstep(.56, .74, fbm(s_ * 3.1 + 11.) * .8 + vnoise(s_ * 17.) * .2); c_ = mix(c_, vec3(.115, .118, .098), moss_ * .55); c_ = mix(c_, vec3(.42, .43, .34), smoothstep(.72, .80, vnoise(s_ * 6.3 + 90.)) * .35 * fine_);
     float cut_ = vnoise(vec2(q_.x * 26., vW.y * 5.)); if (abs(N.y) < .6) c_ *= mix(1., .80 + .35 * cut_, fine_); rise_ = (vnoise(s_ * 13.) * .006 + g1_ * .0008 + (abs(N.y) < .6 ? cut_ * .003 : 0.)) * fine_ + fbm(s_ * 2.3) * .012; rough_ = .86; occ *= abs(N.y) < .6 ? smoothstep(-.06, .22, vH) * .45 + .55 : 1.;
   } else if (kind_ < 1.5) {      // the wall: blocks of mixed sizes in uneven rows, pale mortar, weed below
-    vec4 b_ = ashlar_(q_); float edge_ = b_.x, id_ = b_.y, aa_ = max(px_, .003), joint_ = 1. - smoothstep(.010 - aa_, .010 + aa_, edge_), h1_ = h11(id_ * 91.7), h2_ = h11(id_ * 37.3 + 5.);
-    c_ = mix(vec3(.155, .165, .175), vec3(.43, .425, .405), h1_ * h1_ * .6 + h1_ * .4); c_ *= h2_ > .82 ? vec3(1.12, .97, .80) : h2_ < .2 ? vec3(.90, .97, 1.08) : vec3(1.); vec2 s_ = q_ + id_ * 13.;
-    float g1_ = vnoise(s_ * 80.), lump_ = fbm(s_ * 5.); c_ *= 1. + ((g1_ - .5) * .45) * fine_; c_ *= mix(.72, 1.18, lump_); c_ = mix(c_, vec3(.33, .325, .305) * mix(.65, 1.05, vnoise(q_ * 9.)), joint_ * mix(.75, .35, smoothstep(.01, .05, px_)));
-    float run_ = smoothstep(.50, .78, vnoise(vec2(q_.x * 2.1, q_.y * .22)) * .7 + vnoise(vec2(q_.x * 9., q_.y * .6)) * .3); c_ *= mix(1., .58, run_);      // water runs down from the joints of the slabs
-    side_ = -b_.zw * smoothstep(.045, .012, edge_) * (1. - smoothstep(.012, .05, px_)) * -.85; side_ += ((vec2(vnoise(s_ * 7. + 30.), vnoise(s_ * 7. + 60.)) - .5) * .42 + (vec2(vnoise(s_ * 31. + 9.), vnoise(s_ * 31. + 90.)) - .5) * .30) * (1. - smoothstep(.015, .08, px_)); rough_ = .93;
-    float tide_ = q_.y + (fbm(vec2(q_.x * .9, 3.)) - .5) * .5 + (vnoise(q_ * vec2(7., 2.)) - .5) * .22, damp_ = smoothstep(2.05, 1.45, tide_), weed_ = smoothstep(1.32, 1.12, tide_); c_ = mix(c_, c_ * vec3(.44, .43, .40), damp_ * .85);
-    if (weed_ > 0.) { float t1_ = vnoise(vec2(q_.x * 21., q_.y * 6.)), t2_ = vnoise(vec2(q_.x * 47. + t1_ * 2., q_.y * 13.)); vec3 w_ = mix(vec3(.050, .036, .012), vec3(.205, .125, .030), t1_ * .55 + t2_ * .45); w_ = mix(w_, vec3(.060, .095, .020), smoothstep(.60, .8, vnoise(q_ * vec2(.7, 1.6) + 40.)) * .7); w_ = mix(w_, vec3(.36, .35, .32), smoothstep(.66, .8, vnoise(q_ * 34.)) * smoothstep(.55, .1, q_.y) * .5 * fine_); float full_ = weed_ * smoothstep(.16, .34, t1_ * .6 + vnoise(q_ * 2.7) * .5 + weed_ * .2); c_ = mix(c_, w_, full_); side_ = mix(side_, vec2((t1_ - .5) * .5 + (t2_ - .5) * .4, -.1), full_ * (1. - smoothstep(.02, .08, px_))); rough_ = mix(rough_, .55, full_); }
+    // hewn by hand: no edge is quite straight. The face of each block bulges a little and leans its own way, the mortar lies deeper, in its shade
+    vec2 h_ = q_ + ((vec2(vnoise(q_ * 5.), vnoise(q_ * 5. + 40.)) - .5) * .030 + (vec2(vnoise(q_ * 23. + 9.), vnoise(q_ * 23. + 70.)) - .5) * .016) * (1. - smoothstep(.01, .05, px_));
+    vec4 b_ = ashlar_(h_); float edge_ = b_.x, id_ = b_.y, aa_ = max(px_, .004), joint_ = 1. - smoothstep(.009 - aa_, .009 + aa_, edge_), h1_ = h11(id_ * 91.7), h2_ = h11(id_ * 37.3 + 5.), calm_ = smoothstep(.02, .15, px_);
+    c_ = mix(vec3(.235, .240, .245), vec3(.475, .468, .445), h1_ * .75 + .12); c_ *= h2_ > .84 ? vec3(1.08, .98, .86) : h2_ < .16 ? vec3(.80, .85, .92) : vec3(1.); c_ = mix(c_, vec3(.365, .362, .350), calm_ * .30); vec2 s_ = q_ + id_ * 13.;
+    float g1_ = vnoise(s_ * 80.), g2_ = vnoise(s_ * 33.), lump_ = fbm(s_ * 5.); c_ *= 1. + ((g1_ - .5) * .34 + (g2_ - .5) * .30) * fine_; c_ *= mix(.78, 1.14, lump_);
+    c_ *= mix(1., .80, smoothstep(.030, .008, edge_) * (1. - joint_) * (1. - calm_)); c_ = mix(c_, vec3(.27, .265, .245) * mix(.55, 1., vnoise(q_ * 9.)), joint_ * mix(.85, .30, calm_));
+    float run_ = smoothstep(.50, .78, vnoise(vec2(q_.x * 2.1, q_.y * .22)) * .7 + vnoise(vec2(q_.x * 9., q_.y * .6)) * .3); c_ *= mix(1., .62, run_);      // water runs down from the joints of the slabs
+    float own1_ = h11(id_ * 17.9) - .5, own2_ = h11(id_ * 23.1) - .5; side_ = b_.zw * smoothstep(.030, .006, edge_) * .34 * (1. - calm_) + vec2(own1_, own2_) * .20 * (1. - calm_ * .5);
+    side_ += ((vec2(vnoise(s_ * 7. + 30.), vnoise(s_ * 7. + 60.)) - .5) * .40 + (vec2(vnoise(s_ * 31. + 9.), vnoise(s_ * 31. + 90.)) - .5) * .26) * (1. - smoothstep(.015, .08, px_)); rough_ = .93;
+    float tide_ = q_.y + (fbm(vec2(q_.x * .9, 3.)) - .5) * .5 + (vnoise(q_ * vec2(7., 5.)) - .5) * .30, damp_ = smoothstep(2.05, 1.45, tide_), weed_ = smoothstep(1.34, 1.20, tide_); c_ = mix(c_, c_ * vec3(.50, .49, .45), damp_ * .85);
+    // rockweed: tufts as big as a fist that hang over each other, ochre at their tips and nearly black between them; barnacles where it is thin, further down
+    if (weed_ > 0.) {
+      vec2 w0_ = q_ * vec2(13., 9.) + (vec2(vnoise(q_ * 9.), vnoise(q_ * 9. + 30.)) - .5) * 2.2 + (vec2(vnoise(q_ * 34.), vnoise(q_ * 34. + 30.)) - .5) * 1.3, g_ = floor(w0_), to_ = vec2(0.); float d_ = 9., k_ = 0.; for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o_ = g_ + vec2(i, j), t_ = o_ + .15 + h22(o_ + 3.) * .7 - w0_; t_.y *= t_.y > 0. ? .62 : 1.25; float l_ = length(t_); if (l_ < d_) { d_ = l_; to_ = t_; k_ = h21(o_ + 9.); } }
+      float hair_ = vnoise(vec2(q_.x * 95. + vnoise(q_ * 11.) * 14., q_.y * 40. + vnoise(q_ * 13. + 5.) * 9.)), far_ = smoothstep(.02, .10, px_), tuft_ = mix(smoothstep(.95, .25, d_ + (hair_ - .5) * .55), .5, far_);
+      vec3 w_ = mix(vec3(.028, .020, .008), mix(vec3(.150, .092, .022), vec3(.235, .150, .036), k_), tuft_ * (.35 + 1.0 * mix(hair_, .5, far_))); w_ = mix(w_, w_ * vec3(.45, .92, .45) + vec3(0., .018, 0.), smoothstep(.62, .8, vnoise(q_ * vec2(.7, 1.6) + 40.)) * .7);
+      float full_ = weed_ * smoothstep(.36, .40, vnoise(q_ * 2.7) * .45 + ((1. - d_) * .35 + (hair_ - .5) * .30) * (1. - far_) + weed_ * .22 + far_ * .15) * smoothstep(-.35, .55, q_.y + fbm(q_ * 1.3 + 8.) - .3); c_ = mix(c_, mix(c_, vec3(.40, .39, .355), .7), (weed_ - full_) * smoothstep(.52, .70, vnoise(q_ * 38.) * .6 + vnoise(q_ * 7. + 3.) * .4) * fine_);
+      c_ = mix(c_, w_, full_); side_ = mix(side_, (-to_ * .55 + vec2(hair_ - .5, vnoise(q_ * 60.) - .5) * .7) * (1. - far_), full_); rough_ = mix(rough_, .62, full_); }
     occ *= mix(1., .72, smoothstep(-.35, 0., vH));      // below the edge of the slabs
   } else if (kind_ < 2.5) { float w_ = vnoise(vW.xz * 5.) * .5 + vnoise(vW.xz * 31.) * .5; if (w_ < .27 * fine_ + .05) discard; c_ = vec3(.60, .60, .57) * mix(.62, 1.05, w_); rough_ = .75; }      // worn paint
   else { float g_ = vnoise(vW.xz * 60. + vW.y * 40.); c_ = vec3(.335, .33, .315) * (.85 + .3 * g_ * fine_) * mix(.75, 1.1, fbm(vW.xz * 1.3)); if (fract(q_.x / 2.4) * 2.4 < max(.012, px_)) c_ *= .45; rise_ = g_ * .003 * fine_; rough_ = .9; }
@@ -38,9 +48,9 @@ const DRAW = /* glsl */`
 
 const ROWS = /* glsl */`varying vec4 vS; varying float vH; vec3 bump_;
 // the block under a point of the wall: how far its nearest joint is, and a number of its own
-float seam_(float i, float r){ return (i + (h21(vec2(i, r)) - .5) * .62) * .50; }
+float seam_(float i, float r){ return (i + (h21(vec2(i, r)) - .5) * .62) * .42; }
 vec4 ashlar_(vec2 q){
-  float R = .34, y = q.y / R + .12 * sin(q.x * .37) + .06 * sin(q.x * 1.1 + 2.), r = floor(y), v = (y - r) * R, x = q.x + h11(r + 31.) * 17., i = floor(x / .50); if (x < seam_(i, r)) i -= 1.; else if (x > seam_(i + 1., r)) i += 1.;
+  float R = .30, y = q.y / R + .12 * sin(q.x * .37) + .06 * sin(q.x * 1.1 + 2.), r = floor(y), v = (y - r) * R, x = q.x + h11(r + 31.) * 17., i = floor(x / .42); if (x < seam_(i, r)) i -= 1.; else if (x > seam_(i + 1., r)) i += 1.;
   float a = seam_(i, r), b = seam_(i + 1., r), k = h21(vec2(i + 3., r * 1.7 + 9.)), id = h21(vec2(i, r) * 1.31 + 4.); vec2 lo = vec2(a, 0.), hi = vec2(b, R), p = vec2(x, v);
   if (k < .42) { float m = R * mix(.38, .62, h11(id * 53.)); if (p.y < m) { hi.y = m; id += .37; } else lo.y = m; if (k < .2) { float n = mix(a, b, mix(.35, .65, h11(id * 71.))); if (p.x < n) { hi.x = n; id += .11; } else lo.x = n; } }
   vec2 e = min(p - lo, hi - p), c = max(.05 - e, 0.), way = step(p - lo, hi - p) * 2. - 1.; float l_ = length(c); return vec4(min(min(e.x, e.y), .05 - l_), id, way * (l_ > 0. ? c / l_ : vec2(e.x < e.y, e.x >= e.y)));      // z, w: the direction of the nearest edge

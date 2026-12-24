@@ -10,6 +10,15 @@
     {"id": "3de10bd5-2012-4741-9907-4ab14f8e9690", "where": "1477 West Broadway", "height": 125.0, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
     {"id": "c0a3f465-02d2-453c-aca4-982967578b79", "where": "889 Pacific Street", "height": 118.7, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
     {"id": "5ff0d51a-3aef-4efc-b521-4f8dea1ce39f", "where": "1335 Howe Street", "height": 115.3, "source": "Wikipedia, List of tallest buildings in Vancouver, https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Vancouver", "date": "2026-12-23"},
-    {"id": "e54ba9e7-93a4-4648-9b98-5bbc7d5b1131", "where": "the new hospital on Station Street", "height": 52, "why": "Guess: 11 levels above the ground, 4.7 m each as in the one hospital that the scan has measured.", "source": "City of Vancouver, issued building permits, 14 February 2022", "date": "2026-12-23"}
-  ]
+    {"id": "e54ba9e7-93a4-4648-9b98-5bbc7d5b1131", "where": "the new hospital on Station Street", "height": 52, "why": "Guess: 11 levels above the ground, 4.7 m each as in the one hospital that the scan has measured.", "source": "City of Vancouver, issued building permits, 14 February 2022", "date": "2026-12-23"},
+    {"id": "563ef9ce-b7d0-4235-931f-c90168a4b1b8", "where": "402 Dunsmuir Street", "height": 36, "why": "Guess: nine storeys of offices at 4.05 m each, the middle of what the scan measured.", "source": "Daily Hive, https://dailyhive.com/vancouver/402-dunsmuir-street-vancouver-amazon-january-2020", "date": "2026-12-23"},
+    {"id": "9c303a3b-8f7a-4147-b322-536c0ce06187", "where": "837 Beatty Street", "height": 28, "why": "Guess: seven storeys of offices at 4.05 m each. The old brick building got new floors on top.", "source": "CBRE, https://www.cbre.com/insights/articles/vancouver-heritage-office-building-gets-a-new-lease-on-life", "date": "2026-12-23"},
+    {"id": "4b4a2f7a-a53e-4324-8392-56a633744351", "where": "Carrall and West Cordova Streets, the old front that was kept", "height": 13.2, "why": "The 2016 laser scan. The new floors behind the old front are not built in the game yet, and the hand-made front needs the old height.", "source": "City of Vancouver, issued building permits, 23 West Cordova Street", "date": "2026-12-23"},
+    {"id": "ab210e10-cb18-49cd-894b-db1d71e7a2a5", "where": "488 Broughton Street", "height": 43.6, "source": "City of Vancouver, approved plans, https://vancouver.ca/files/cov/480-broughton.pdf", "date": "2026-12-23"},
+    {"id": "16b8637a-c22c-4588-889d-424f21217fac", "where": "1280 Seymour Street", "height": 35.5, "source": "City of Vancouver, Urban Design Panel, minutes of 21 September 2016, https://vancouver.ca/files/cov/committees/minutes-urban-design-panel-20160921.pdf", "date": "2026-12-23"}
+],
+"_topped": "Building sites where somebody has published when the highest floor was reached. address: number and street as the City writes them.",
+"topped": [
+    {"address": ["550", "DRAKE ST"], "date": "2025-12-01", "source": "DA Architects, https://www.da-architects.ca/topping-off-richards-drake/"}
+]
 }

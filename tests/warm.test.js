@@ -1,0 +1,10 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three'; import { kinds, only, warm } from '../src/core/warm.js';
+const world = () => { const scene = new THREE.Scene(), box = new THREE.BoxGeometry(), a = new THREE.MeshBasicMaterial(), b = new THREE.MeshBasicMaterial(), away = new THREE.Group(), lamp = new THREE.DirectionalLight(), off = new THREE.PointLight(), one = new THREE.Mesh(box, a), two = new THREE.Mesh(box, a), hid = new THREE.Mesh(box, b), many = new THREE.InstancedMesh(box, a, 5); many.count = 0; away.visible = false; away.add(hid, off); scene.add(one, two, away, many, lamp); return { scene, one, two, hid, many, away, lamp, off, camera: new THREE.PerspectiveCamera() }; };
+test('one thing of each kind is drawn, those out of sight first', () => { const w = world(), l = kinds(w.scene); assert.equal(l.length, 3); assert.equal(l[0], w.hid); assert.ok(l.includes(w.many)); });
+test('only the chosen things are drawn, with the lights that shine anyway, and everything is as before', () => {
+  const w = world(), look = () => { const l = []; w.scene.traverse((o) => l.push([o.visible, o.frustumCulled, o.layers.mask, o.count])); return JSON.stringify([l, w.camera.layers.mask]); }, was = look(); let seen;
+  only([w.hid, w.many], w.scene, w.camera, () => { seen = []; w.scene.traverseVisible((o) => { if (o.layers.test(w.camera.layers)) seen.push(o); }); assert.equal(w.many.count, 1); }); assert.deepEqual(new Set(seen), new Set([w.hid, w.many, w.lamp])); assert.equal(look(), was);
+  assert.throws(() => only([w.hid], w.scene, w.camera, () => { throw new Error('no'); })); assert.equal(look(), was);
+});
+test('it stops when its time is over', async () => { const w = world(); let n = 0; await warm(w.scene, w.camera, () => n++, -1); assert.equal(n, 0); await warm(w.scene, w.camera, () => n++); assert.equal(n, 1); });

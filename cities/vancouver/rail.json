@@ -1,15 +1,31 @@
 {
-  "_help": "The SkyTrain in city metres. tracks: the pieces of the map that make up a track, in the direction of travel; out: true when it leaves downtown; portal: the tunnel mouth; heights: track height at the start and the end of the part above ground, read from the scan. stations: the middle of the platform.",
-  "source": "Track lines and platforms: OpenStreetMap through Overture Maps 2026-12-16.0. Heights: federal laser scan, Lower Mainland 2016",
+  "_help": "The SkyTrain in city metres. tracks: the pieces of the map that make up a track, in the direction of travel; out: true when it leaves downtown; then: the track on which its trains go back. open: the stretches above ground, from one point to another; without `to` it runs to the edge of the map; heights: track height at both ends, read from the scan; ground: the track lies on the land there. At a tunnel mouth a stretch goes on 20 m inside, longer than a car, so that no train disappears in the daylight. idle: tracks without passenger trains; profile: [metres from its first point, height above the sea] where the scan is older than the track. stations: the middle of the platform. differs: where we follow another source than the tunnel and bridge tags of the map, with the reason, for tools/check-rails.mjs.",
+  "source": "Track lines and platforms: OpenStreetMap through Overture Maps 2026-12-16.0. Heights: federal laser scan, Lower Mainland 2016. Heights of the Broadway guideway, which is newer: worked out from the ground, the retaining walls on the map, the steepest climb of such a train and the paths below, a guess",
   "tracks": {
-    "outbound": { "out": true, "pieces": [[[677, 157], [1112, -761]], [[1112, -761], [8797, -6758]]], "portal": [795, -529], "heights": [10.4, 11.7], "stops": ["Waterfront", "Burrard", "Granville", "Stadium–Chinatown", "Main Street–Science World"] },
-    "inbound": { "out": false, "pieces": [[[8802, -6751], [1146, -762]], [[1146, -762], [741, 111]]], "portal": [812, -534], "heights": [11.7, 10.4], "stops": ["Main Street–Science World", "Stadium–Chinatown", "Granville", "Burrard", "Waterfront"] }
+    "outbound": { "out": true, "pieces": [[[846, 49], [741, 111]], [[741, 111], [677, 157]], [[677, 157], [1112, -761]], [[1112, -761], [8797, -6758]]],
+      "open": [{ "from": [846, 49], "to": [675, 158.5], "heights": [5.4, 5.4], "ground": true }, { "from": [795, -529], "heights": [10.4, 11.7] }],
+      "stops": ["Turning track", "Waterfront", "Burrard", "Granville", "Stadium–Chinatown", "Main Street–Science World"] },
+    "inbound": { "out": false, "then": "outbound", "pieces": [[[8802, -6751], [1146, -762]], [[1146, -762], [741, 111]], [[741, 111], [846, 49]]],
+      "open": [{ "to": [800, -523.5], "heights": [11.7, 10.4] }, { "from": [672, 148.5], "to": [846, 49], "heights": [5.4, 5.4], "ground": true }],
+      "stops": ["Main Street–Science World", "Stadium–Chinatown", "Granville", "Burrard", "Waterfront", "Turning track"] }
+  },
+  "idle": {
+    "Waterfront, second turning track": { "pieces": [[[818, 69], [677, 157]]], "heights": [5.4, 5.4], "ground": true },
+    "Stadium, third platform": { "pieces": [[[802, -536], [941, -675]]], "heights": [10.4, 11.0] },
+    "Broadway, north": { "pieces": [[[-2433, -2290], [2839, -2036]]], "from": [2031.9, -1814], "profile": [[0, 0.9], [22, 1.6], [84, 5.3], [96, 5.7], [196, 11.7], [2000, 11.7]] },
+    "Broadway, south": { "pieces": [[[-2396, -2310], [2119, -1835]], [[2119, -1835], [2837, -2040]]], "from": [2031.9, -1823], "profile": [[0, 0.9], [22, 1.6], [84, 5.3], [96, 5.7], [196, 11.7], [2000, 11.7]] },
+    "Broadway, siding": { "pieces": [[[2311, -1877], [2516, -1939]]], "profile": [[0, 11.7], [300, 11.7]] }
   },
   "stations": {
+    "Turning track": { "at": [793, 80.5] },
     "Waterfront": { "at": [620, 188] },
     "Burrard": { "at": [113, 103] },
     "Granville": { "at": [391, -160] },
     "Stadium–Chinatown": { "at": [858.9, -586.9] },
     "Main Street–Science World": { "at": [1499, -1275] }
-  }
+  },
+  "differs": [
+    { "at": [2000, -1840], "radius": 75, "why": "The map has no tunnel here between the station and its retaining walls. The walls are closed off across the tracks at their west end, so the tunnel begins there" },
+    { "at": [655, 163], "radius": 38, "why": "The platform of Waterfront Station: the map has no tunnel, but the laser scan shows a building over the tracks as far as 691 m east" }
+  ]
 }

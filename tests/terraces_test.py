@@ -32,4 +32,7 @@ area, high, low = terraces.build(land, scan, none, none, [], shapely.Polygon(), 
 far, (j, i) = ndi.distance_transform_edt(mine, return_indices=True); at = np.argwhere((far > 0) & (far < 1.1)); at = [(a, b) for a, b in at if 2 < a < N - 3 and 2 < b < N - 3]; step = {(a, b): abs(high[a, b] - low[j[a, b], i[a, b]]) for a, b in at}
 assert area.area > 300 and max(step.values()) > 4, "no terrace where the wall is high"
 bare = [k for k, s in step.items() if s > .35 and rim.distance(shapely.Point(k[1] + .5 + X0 - OX, k[0] + .5 + Y0 - OY)) > 1.6]; assert not bare, f"steps without a wall beside a terrace: {[(k, round(float(step[k]), 2)) for k in bare[:5]]}"
+# two walls, one 14 m behind the other: there is no room for two terraces, and no cliff in the middle of one
+stairs = np.where(x < 46, 19., np.where(x < 60, 13., 6.)); land, area, high, low = build(stairs)
+assert area.area > 500 and terraces.cliffs(area, high).is_empty, "a terrace has a cliff in it"
 print("terraces ok")

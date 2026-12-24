@@ -2,7 +2,7 @@
 // The sound of the game: you, your vehicle and the signals. Where you are is in sound/around.js, the shared mix in
 // sound/mixer.js, and what everything is made of in sound/recipes.js. It starts with the first tap, because phones allow no sound before.
 import CookWorker from '../sound/cook.worker.js?worker';
-import { Mixer, RESTING, side } from '../sound/mixer.js';
+import { Mixer, side } from '../sound/mixer.js';
 import { cook } from '../sound/kitchen.js';
 import { Musician, Quietly } from '../sound/music.js';
 import { Unlock, apple } from '../sound/unlock.js';
@@ -62,7 +62,7 @@ export class Sound extends Mixer {
     const v = this.talk ||= this.voice('crowd', { x: p.x, y: p.y, gain: 0 }); v.set(p.x, p.y, this.ear.z, { gain: Math.min(1, p.near * (.25 + Math.min(1, (p.chatting || 0) / 6) * .75)) });
   }
 
-  land(v) { if (!this.c || v < .8 || RESTING.has('land')) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), a = Math.min(.5, v * .09); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(48, t + .12); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(this.out); o.start(t); o.stop(t + .22); }
+  land(v) { if (!this.c || v < .8 || this.rests('land')) return; const c = this.c, t = c.currentTime, o = c.createOscillator(), g = c.createGain(), a = Math.min(.5, v * .09); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(48, t + .12); g.gain.setValueAtTime(a, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); o.connect(g).connect(this.out); o.start(t); o.stop(t + .22); }
   splash(hard = 1) {
     if (!this.c) return; const c = this.c, t = c.currentTime, s = c.createBufferSource(), k = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.hiss; k.type = 'lowpass'; k.frequency.setValueAtTime(3800, t); k.frequency.exponentialRampToValueAtTime(260, t + .9);
     g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(.2 + .5 * hard, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + 1.1); s.connect(k).connect(g).connect(this.out); s.start(t); s.stop(t + 1.2);

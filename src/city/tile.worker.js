@@ -143,9 +143,9 @@ function buildGround(d, ox, oy, exact) {
     const c = d[name], n = d[name + 'n'], kind = d[name + 'k'];
     for (let k = 0, o = 0; k < n.length; o += n[k] * 2, k++) { const p = []; for (let q = 0; q < n[k]; q++) p.push([c[o + q * 2] / 50, c[o + q * 2 + 1] / 50]); fn(p, kind[k]); }
   };
-  const split = (p, step) => {                        // add points so long lines follow the ground
+  const split = (p, step, gap = 0) => {                        // add points so long lines follow the ground, and leave out those that lie closer together than `gap`
     const o = [p[0]];
-    for (let i = 1; i < p.length; i++) { const [ax, ay] = p[i - 1], [bx, by] = p[i], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / step)); for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
+    for (let i = 1; i < p.length; i++) { const [ax, ay] = o[o.length - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), n = l > gap ? Math.ceil(l / step) : 0; for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
     return o;
   };
   const wall = (p, lo, hi, mat, both) => {            // vertical strip; faces the left of the line
@@ -210,18 +210,25 @@ function buildGround(d, ox, oy, exact) {
     refine(top0, dz, () => .02, up);
   }
   lines('dedge', (p, kind) => {
-    p = split(p, 6); const rail = kind === 1, th = [1.5, 1.8, 90][kind], own = (x, y) => handmade(x + ox, y + oy);
-    // kind 0: a bridge, 1: a railway bridge, 2: a terrace on its wall
+    if (kind === 3) {      // the abutment: below the end of a bridge the room gets too low for a rider
+      p = split(p, 3).filter(([x, y]) => !handmade(x + ox, y + oy)); if (p.length < 2) return; wall(p, (x, y) => bed(x, y) - .3, (x, y) => dz(x, y) - .3, M.concrete, true);
+      for (let i = 1; i < p.length; i++) railSeg.push(p[i - 1][0] + ox, p[i - 1][1] + oy, p[i][0] + ox, p[i][1] + oy, dz(...p[i]) - .3, bed(...p[i]) - .3); return;
+    }
+    p = split(p, 6, .06); const rail = kind === 1, th = [1.5, 1.8, 90, 0, 1.5][kind], own = (x, y) => handmade(x + ox, y + oy);
+    // kind 0: a bridge, 1: a railway bridge, 2: a terrace on its wall, 3: the abutment below the end of a bridge, 4: a footbridge, which only gets a kerb, for an open railing stands on it
     // a railing stands where the ground, right there or a step outside, lies too low to step down to
     const low = (x, y, ux, uy) => Math.min(bed(x, y), ...[1, -1].map((k) => [x - uy * k, y + ux * k]).filter((q) => !T.rideable(q[0] + ox, q[1] + oy)).map((q) => bed(...q)));
     let run = [];
-    const flush = () => { if (run.length > 1) { wall(run, (x, y) => Math.max(dz(x, y) - th, bed(x, y) - .2), (x, y) => dz(x, y) + .95, M.concrete, true); strip(right(run, -.12), right(run, .12), (x, y) => dz(x, y) + .95, M.concrete, 0); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, dz(...run[i]) + 1, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - .8); } run = []; };      // a terrace is solid down to the ground below
+    const rim = (x, y) => dz(x, y) + (kind === 4 ? .1 : .95), flush = () => { if (run.length > 1) { wall(run, (x, y) => Math.max(dz(x, y) - th, bed(x, y) - .2), rim, M.concrete, true); strip(right(run, -.12), right(run, .12), rim, M.concrete, 0); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, dz(...run[i]) + 1, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - .8); } run = []; };      // a terrace is solid down to the ground below
+    // too low for a railing: a plain side closes the slit between the deck and the ground
+    let side = []; const face = () => { if (side.some((q) => dz(...q) > bed(...q) + .03) && side.length > 1) wall(side, (x, y) => Math.min(bed(x, y), dz(x, y)) - .3, dz, M.concrete, true); side = []; };
     let last = null; for (const [i, q] of p.entries()) {
-      const [ax, ay] = p[Math.max(0, i - 1)], [bx, by] = p[i ? i : 1] || q, l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, high = (x, y) => dz(x, y) - low(x, y, ux, uy) > [.7, .9, .2][kind] && !own(x, y), now = high(...q);
+      const [ax, ay] = p[Math.max(0, i - 1)], [bx, by] = p[i ? i : 1] || q, l = Math.hypot(bx - ax, by - ay) || 1, ux = (bx - ax) / l, uy = (by - ay) / l, high = (x, y) => dz(x, y) - low(x, y, ux, uy) > [.7, .9, .2, 0, .7][kind] && !own(x, y), now = high(...q);
       if (last !== null && now !== last) { let u = 0, v = 1; for (let k = 0; k < 4; k++) { const m = (u + v) / 2; if (high(ax + (bx - ax) * m, ay + (by - ay) * m) === last) u = m; else v = m; } const m = last ? u : v; if (m > 0 && m < 1) run.push([ax + (bx - ax) * m, ay + (by - ay) * m]); }      // to the very end of the drop
       if (now) run.push(q); else flush(); last = now;
+      if (now || own(...q)) { if (side.length && now) side.push(run[0]); face(); } else side.push(q);
     }
-    flush();
+    flush(); face();
   });
   // piers under high decks
   for (let j = 0; j < 12; j++) for (let i = 0; i < 12; i++) {

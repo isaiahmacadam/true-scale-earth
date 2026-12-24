@@ -1,0 +1,33 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// The first player, 2026-12-23: "Will there be occasional wind and waves?" It comes and goes by itself, peaceful most of the time.
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { plane, fly, mode } from './bay.js'; import { COUNT, breeze, phases, sea, swell, veer } from '../src/world/swell.js'; import { Wind } from '../src/world/wind.js'; import { spell } from '../src/world/spells.js'; import { wall } from '../src/world/spray.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { settle } from '../src/play/hover.js';
+
+const luck = (n = 5) => () => (n = (n * 16807) % 2147483647) / 2147483647, home = () => { Object.assign(sea, { t: 0, rough: 1, size: 1, toward: .1, base: .1, veer: [1, 0, 0, 0], shelter: null }); };
+// some days in a row, a step a second: how much of the time it was calm, usual and windy, and how it changed
+function days(weather, day, hour, pick, hours = 60) {
+  home(); const w = new Wind(), rnd = luck(), o = { calm: 0, windy: 0, west: 0, quick: 0, turn: 0, high: 0, blows: 0 }; w.fate = (...a) => spell(...a, rnd); let was = w.mean, way = w.toward, up = false; const n = hours * 3600;
+  for (let i = 0; i < n; i++) { w.blow(1, weather, 0, { day, hour, pick }); if (i > 60) { o.quick = Math.max(o.quick, Math.abs(w.mean - was)); o.turn = Math.max(o.turn, Math.abs(w.toward - way)); } was = w.mean; way = w.toward; o.calm += w.mean < 2 ? 1 / n : 0; o.windy += w.mean > 8 ? 1 / n : 0; o.west += w.from === 'west' ? 1 / n : 0; o.high = Math.max(o.high, w.mean); if (w.mean > 10 && !up) { up = true; o.blows++; } if (w.mean < 6) up = false; } home(); return o;
+}
+test('fair days are peaceful, with calm stretches, and now and then it really blows', () => {
+  const summer = days('clear', 200, 9), winter = days('clear', 15, 9); for (const d of [summer, winter]) { assert.ok(d.windy > .005 && d.windy < .12 && d.calm > .08 && d.calm < .45, JSON.stringify(d)); assert.ok(d.high < 14.5, `${d.high} m/s`); } assert.ok(winter.windy > summer.windy * 1.5 && winter.blows >= 15 && winter.blows < 90, `${winter.blows} blows in 60 hours, ${summer.blows} in summer`);
+});
+test('it comes slowly: nobody sees it jump, neither in strength nor in direction', () => { for (const [w, d, h] of [['clear', 200, 15], ['clear', 15, 9], ['rain', 330, 12]]) { const o = days(w, d, h); assert.ok(o.quick < .35, `${o.quick} m/s within a second`); assert.ok(o.turn < .0055, `${o.turn} rad/s`); } });
+test('from the west on summer afternoons, from the east in the rain', () => { const sea_ = days('clear', 200, 15), rain = days('rain', 330, 12), morning = days('clear', 200, 8); assert.ok(sea_.west > .6 && sea_.west > morning.west + .12 && rain.west < .45, `${sea_.west} ${morning.west} ${rain.west}`); });
+test('asked for, it blows or rests in any weather, and is there within seconds', () => {
+  for (const weather of ['clear', 'cloudy', 'rain']) for (const [pick, ok] of [['windy', (v) => v > 10.5 && v < 15], ['calm', (v) => v < 1.5]]) { home(); const w = new Wind(); for (let i = 0; i < 300; i++) w.blow(.1, weather, 1, { pick }); for (let i = 0; i < 300; i++) { w.blow(1, weather, 1, { pick }); assert.ok(ok(w.mean) || i < 5, `${weather} ${pick}: ${w.mean}`); } } home();
+});
+test('when the wind goes round, the waves where you are do not jump, and what is drawn stays what floats', () => {
+  home(); const out = Array.from({ length: COUNT }, () => ({ set(...v) { this.v = v; } })), drawn = (x, y) => { phases(out); return out.reduce((h, { v: [a, b, p, high] }) => h + high * Math.sin(x * a - y * b + p), 0); };
+  for (const [x, y] of [[-2300, 700], [3000, -1200]]) for (let i = 0; i < 700; i++) { const a = swell(x, y), near = swell(x + 60, y - 40); veer(.0052, x, y); assert.ok(Math.abs(swell(x, y) - a) < 1e-6, `${i}`); assert.ok(Math.abs(swell(x + 60, y - 40) - near) < .02); if (i % 50 === 0) assert.ok(Math.abs(drawn(x, y) - swell(x, y)) < 1e-6 && Math.abs(drawn(x + 300, y) - swell(x + 300, y)) < 1e-6); }
+  home();
+});
+test('the ripples turn with the wind and about the same place', () => { home(); const p = [-2300, -700], at = ([x, z]) => { const [c, s, u, v] = sea.veer; return [c * x - s * z + u, s * x + c * z + v]; }, a = at(p); for (let i = 0; i < 400; i++) veer(.005, p[0], -p[1]); const b = at(p); assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6, `${a} ${b}`); const g = at([p[0] + Math.cos(sea.toward), p[1] - Math.sin(sea.toward)]); assert.ok(Math.abs(g[0] - b[0] - Math.cos(.1)) < 1e-6 && Math.abs(g[1] - b[1] + Math.sin(.1)) < 1e-6, 'downwind in the city is downwind in the picture'); home(); });
+test('an east wind has less water before it, so it raises lower waves, and a calm day is nearly smooth', () => { home(); breeze(9); const west = sea.rough; veer(Math.PI, 0, 0); breeze(9); assert.ok(sea.rough < west * .8 && sea.rough > west * .5, `${west} ${sea.rough}`); home(); breeze(.8); assert.ok(sea.rough < .4); breeze(14); assert.ok(sea.rough <= 2.6); home(); });
+test('in a strong wind the plane and the helicopter still fly themselves, and only drift', () => {
+  for (const kind of ['seaplane', 'helicopter']) { home(); const r = plane(-1900, 700, 0, 300); if (kind === 'helicopter') { r.spec = VEHICLES.helicopter; settle(r, -1900, 700, 0); r.z = 300; Object.assign(r.fl, { up: true, ground: false, gas: .5, power: 1, hold: 300 }); } r.wind = new Wind(r.sky); r.wind.mean = 13; let lean = 0, off = 0; fly(r, 70, {}, () => { r.wind.blow(1 / 60, 'clear', 0, { pick: 'windy' }); lean = Math.max(lean, Math.abs(r.lean)); off = Math.max(off, Math.abs(r.z - 300)); return r.x > 1900; }); if (kind === 'seaplane') assert.equal(mode(r), 'air'); assert.ok(lean < .16 && off < 5, `${kind} leans ${lean * 57.3} degrees, ${off} m off`); if (kind === 'helicopter') assert.ok(Math.hypot(r.x + 1900, r.y - 700) < 6, `${r.x} ${r.y}`); } home();
+});
+test('waves leap up walls and rocks that face the wind over open water, never at a beach or in the lee', () => {
+  home(); const edge = (top, rock) => ({ water: (x) => (x < 0 ? 0 : null), t: { ground: (x) => (x < 0 ? -2 : top), shore: () => (rock ? .3 : null) } }), w = wall(edge(2.5), -6, 0, 0); assert.ok(w && Math.abs(w.x) < 1.8 && Math.abs(Math.sin(w.side)) > .95 && w.high === 1, JSON.stringify(w));
+  assert.equal(wall(edge(.4), -6, 0, 0), null, 'too low'); assert.equal(wall(edge(2.5), -6, 0, Math.PI), null, 'wind off the land'); assert.equal(wall(edge(2.5), -40, 0, 0), null, 'too far'); assert.ok(wall(edge(2.5, true), -6, 0, 0)); assert.equal(wall(edge(2.5, true), -6, 0, 0, () => true), null, 'sand');
+});

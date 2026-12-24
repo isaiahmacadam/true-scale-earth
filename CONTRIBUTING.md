@@ -2,7 +2,7 @@
 
 This guide is for people and for their AI agents. The same rules apply to both. The person who submits is responsible for the result. AI help of any kind must come from a model in [APPROVED_MODELS.md](APPROVED_MODELS.md): Claude Opus 5.6, GPT Astra 6.3, or later. You need no AI to share a detail or a photo.
 
-What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly. So pick one ask and stay with it. Finish one block or object to the standard, look at it at eye level beside a real photo, and only then go on. We decline large bulk submissions.
+What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. So pick one ask and stay with it, and go on only when it passes [the comparison below](#world-class-at-its-size). We decline large bulk submissions.
 
 **This repository stores no images or videos.** Surfaces, signs and icons are made with code, and photos are shared as links. That keeps the project small and quick to download, and photos stay with the people who took them. A check refuses picture files, also ones hidden inside other files.
 
@@ -18,6 +18,31 @@ What we'd love most is **real details**: the right railing, the true colour of a
 **Or tell us a joke only locals get:** `cities/<city>/lines.json` holds what people say in passing. Tease the habits everybody shares: the weather, the rent, the bridge that is always blamed. Never how somebody looks, speaks or lives, and no real people or businesses. `node --test tests/lines.test.js` checks the file.
 
 **How a city grows:** the core first, then its neighbourhoods. A small centre that a local would recognise comes before anything around it. A neighbourhood opens once the core is that far and the neighbourhood touches finished ground. [Build a city](docs/BUILD_A_CITY.md) has all the stages, the mistakes we made, and how to start a new city.
+
+## World class at its size
+
+You choose how big your piece is. The line for how good it is stays where it is, for everybody, the maintainer included. That is good news for a small start: one true door handle passes, and a whole block that is nearly right doesn't.
+
+**Put it beside a real photo.** Stand in the game where the photo was taken, at eye level, with the same view and light, and look at both at the size of a phone. Link the photo and say where you stood, so that a reviewer can do the same. Then ask:
+
+1. **Would somebody who knows the place recognise it at once,** without being told?
+2. **Is anything there wrong?** A detail that is missing is fine. One that is false isn't: a guessed ornament, a wrong colour, windows in the wrong rhythm.
+3. **Does it hold from two metres, from across the street and from far away,** by day, in the evening and in rain? No gaps, nothing that floats, flickers, repeats visibly or blurs.
+4. **Does it look at home beside the best thing near it** in the game, and better than what was there before?
+5. **Does it still run smoothly?** `npm run speed` passes.
+
+Work that isn't a picture has the same line. A fact names its exact place, its date and its source. A sound could be taken for the real one with closed eyes. Code does what it says, has a test, and is as simple as it can be.
+
+**One answer is no? Then make the piece smaller or simpler, and try again:**
+
+| Instead of | Send |
+|---|---|
+| A block of ten fronts that are nearly right | One front that is right, down to the door |
+| A front with guessed ornaments | A plain front with the true colour, material and window rhythm |
+| A new model of everything about a person | Better hands, finished |
+| Ten sounds that are nearly real | The one that is |
+
+Nobody is turned away for sending something small. If you are stuck, say in the pull request which question you can't answer with yes yet, and somebody helps.
 
 ## Fit in, or improve the pattern
 
@@ -105,7 +130,7 @@ All positions are real metres: x east, y north, z up, from the city's origin.
 
 ## How accurate is a building?
 
-Each building climbs these levels one at a time. Say in your pull request which level you bring it to.
+Each building climbs these levels one at a time. Say in your pull request which level you bring it to. The level says how much detail there is, never how good it is: a building at level 1 is simple and exactly right.
 
 1. **Structure:** outline, height and roof shape from a laser scan.
 2. **Appearance:** real colours and materials, checked against a dated photo or record.
@@ -157,6 +182,7 @@ When somebody reports a fault, it is an example. Find the cause, fix it where it
 | Holes and dead ends on the seawall | `python pipeline/check_quays.py` and `node tools/check-quays.mjs` |
 | A jump that gets stuck in a building | `node tools/check-jumps.mjs` |
 | Docks that carried nobody, floors that were not there | `node tools/check-standing.mjs` |
+| Trains, track or tunnel mouths on the wrong side of the ground | `node tools/check-rails.mjs` |
 | Rocks, trees or lamps that come up through a ramp, a dock or a bridge | `node tools/check-through.mjs` |
 | Surfaces that flicker | `node tools/check-flicker.mjs` finds the spots, `node tools/check-overlap.mjs` finds two things built in one place |
 | A missing wall | `node tools/check-walls.mjs` finds landmarks that one can look into. Openings that belong there are named with a reason in `cities/<city>/open-backs.json` |
@@ -202,7 +228,7 @@ People, cars, boats, the seaplane, the helicopter, the bike and scooter, dogs, s
 3. Look at old and new side by side: `npm run compare-models -- people`. It needs [Playwright](https://playwright.dev), which it asks for, and writes `models.html`, which is never committed.
 4. Do the [efficiency pass](#efficiency-pass) and open a pull request. GitHub makes the same page by itself, under "Artifacts" on the summary of the check "Models", so a reviewer can judge it in a minute: close by, from afar, by day and in the evening, on a computer and on a phone.
 
-It goes in when it looks clearly better close by, no worse from afar, and stays under the limit.
+It goes in when it looks clearly better close by, no worse from afar, stays under the limit, and is [world class at its size](#world-class-at-its-size). One part of a model, finished, is a good size.
 
 ## Improve one building
 

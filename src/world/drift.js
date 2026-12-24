@@ -4,16 +4,16 @@
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 
+const BOX = 34, HIGH = 8;                               // leaves fall in a box around you: metres wide, metres above the ground
 U.uWind = { value: new THREE.Vector4(1, 0, 0, 0) };    // the way it goes (world x and z), metres a second, how far it has gone
-export function stir(wind, dt) { const w = U.uWind.value, a = wind.toward; w.set(Math.cos(a), -Math.sin(a), wind.mean, (w.w + wind.mean * dt) % 1e5); }
+U.uBlown = { value: new THREE.Vector2() };              // where it has carried the leaves, counted within their box, because it turns
+export function stir(wind, dt) { const w = U.uWind.value, a = wind.toward, b = U.uBlown.value; w.set(Math.cos(a), -Math.sin(a), wind.mean, (w.w + wind.mean * dt) % 1e5); b.set((b.x + w.x * w.z * dt * .38) % BOX, (b.y + w.y * w.z * dt * .38) % BOX); }
 
 // for the shaders: how strong the gust is at a place just now, 0 to 1
 export const GUST = `uniform vec4 uWind;
 float gust(vec2 p){ float a = dot(p, uWind.xy) - uWind.w, c = dot(p, vec2(-uWind.y, uWind.x)); return .5 + .5 * sin(a * .055 + 1.3 * sin(c * .021 + a * .013)) * sin(a * .017 + c * .011 + 2.); }
 // how far the top of a tree of this height is pushed, in metres
 vec2 lean(vec2 p, float tall){ float g = gust(p), v = uWind.z / 9., s = fract(dot(p, vec2(.137, .291))) * 6.28; return tall * v * (uWind.xy * (.006 + .030 * g + .007 * sin(uTime * (1.1 + 4. / tall) + s)) + vec2(-uWind.y, uWind.x) * .009 * sin(uTime * (.8 + 3. / tall) + s * 2.) * (.4 + g)); }`;
-
-const BOX = 34, HIGH = 8;                               // leaves fall in a box around you: metres wide, metres above the ground
 
 export class Drift {
   // ground heights and what lies under the trees come from the maps that shade.js and litter.js keep
@@ -22,8 +22,8 @@ export class Drift {
     g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(up, 3)); g.setIndex([0, 1, 5, 1, 4, 5, 1, 2, 4, 2, 3, 4]);
     const seed = new Float32Array(n * 4); for (let i = 0; i < seed.length; i++) seed[i] = Math.random(); g.setAttribute('seed', new THREE.InstancedBufferAttribute(seed, 4)); g.instanceCount = n;
     const mat = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'drift', shadowAt: 'vW', vPars: `attribute vec4 seed; uniform float uTime; uniform sampler2D uGround, uLitter; uniform vec4 uExt, uLitterAt; varying vec3 vLeaf; ${GUST}`,
-      vMain: `vec2 box_ = vec2(${BOX}.), go_ = uWind.xy * uWind.w * .38, w_ = seed.xy * box_ + go_; w_ = mod(w_ - cameraPosition.xz + box_ * .5, box_) - box_ * .5 + cameraPosition.xz;
+      key: 'drift', shadowAt: 'vW', vPars: `attribute vec4 seed; uniform vec2 uBlown; uniform float uTime; uniform sampler2D uGround, uLitter; uniform vec4 uExt, uLitterAt; varying vec3 vLeaf; ${GUST}`,
+      vMain: `vec2 box_ = vec2(${BOX}.), go_ = uBlown, w_ = seed.xy * box_ + go_; w_ = mod(w_ - cameraPosition.xz + box_ * .5, box_) - box_ * .5 + cameraPosition.xz;
         float t_ = uTime * (.55 + .5 * seed.z), turn_ = seed.w * 6.283 + t_ * 1.7, h_ = mod(seed.w * 31.7 - t_ / ${HIGH}., 1.) * ${HIGH}.; w_ += vec2(sin(t_ * 2.1 + seed.x * 40.), cos(t_ * 1.7 + seed.y * 40.)) * .35;
         vec2 l_ = (vec2(w_.x, -w_.y) - uLitterAt.xy) * uLitterAt.z + .5; vec4 leaf_ = texture(uLitter, vec2(l_.x, l_.y * .5)), fall_ = texture(uLitter, vec2(l_.x, l_.y * .5 + .5)); bool petal_ = fall_.a > leaf_.a; vec4 of_ = petal_ ? fall_ : leaf_;
         float some_ = uLitterAt.w * step(abs(l_.x - .5), .49) * step(abs(l_.y - .5), .49) * step(fract(seed.z * 91.7), of_.a * (.25 + .55 * gust(w_)) * min(uWind.z / 3.5, 1.6)); some_ *= smoothstep(0., .5, h_) * smoothstep(${HIGH}., ${HIGH - 1}., h_); if (petal_) some_ *= .36;

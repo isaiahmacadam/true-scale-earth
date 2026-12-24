@@ -4,6 +4,9 @@
 // How far below the horizon the sun still colours the sky, in radians. Below that only single rays are left in these sums, and those
 // are deep red, while a real late dusk stays blue: the light that reaches it has bounced through the ozone high up.
 export const DUSK = -7.5 * Math.PI / 180;
+// To what power the colour of sunlight is taken: 1 is what a meter shows. A camera and an eye get used to the warm light of an
+// evening, so that sunlight is gold rather than orange, bark and brick don't glow like embers, and clouds are cream.
+export const USED = .78;
 const EARTH = 6360, TOP = 6460, RAY = [.005802, .013558, .0331], MIE = .0045, OZONE = [.00065, .001881, .000085], RAY_H = 8, MIE_H = 1.2;
 
 export const AIR = /* glsl */`
@@ -24,6 +27,11 @@ vec3 airLight(vec3 o, vec3 d, vec3 s, float far, out vec3 left_){
   left_ = dimmed(a); return c;
 }
 `;
+
+// These sums follow light that bounces once, and a little of what bounces twice. What bounces more often is mostly blue, so without
+// it the low sky turns green, the more so the lower the sun. This makes up for it, [r, g, b] for a sun e degrees high. Compared with
+// photos of the same shores by day and in the evening.
+export function whiteAt(e) { const s = (a, b) => { const t = Math.min(1, Math.max(0, (e - a) / (b - a))); return t * t * (3 - 2 * t); }, k = s(-4, 3), low = k * (1 - s(8, 40)); return [1, 1 + .03 * low, 1 + .08 * k + .13 * low]; }
 
 // the same sunThrough, for the program: [r, g, b] left of the sunlight for a sun `e` radians above the horizon, seen from h km up
 export function sunThrough(e, h = .05, dust = 1) {

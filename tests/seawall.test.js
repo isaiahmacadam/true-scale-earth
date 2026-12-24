@@ -3,6 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { humps } from '../tools/check-humps.mjs'; import { checkWaves, sayWaves, waves } from '../tools/check-waves.mjs'; import { Seawall, runsOf, stops, wallShape, TALL, KERB } from '../src/world/seawall.js'; import { Solid } from '../src/world/solid.js';
+import { checkRailings, sayRailing } from '../tools/check-railings.mjs';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base), P = T.path, { walls, lines } = runsOf(raw('seawall.bin'));
@@ -41,6 +42,11 @@ test('the walks along the quays are flat: they neither wave nor lean, least of a
   const all = checkWaves(), marina = all.find((q) => q.name === 'Coal Harbour marina'), sum = (k) => all.reduce((a, q) => a + q[k].length, 0); assert.ok(all.length > 8, `${all.length} walks`);
   assert.equal(marina.wave.length + marina.lean.length, 0, sayWaves([marina])); assert.ok(marina.high - marina.low < .3, sayWaves([marina])); assert.ok(sum('wave') < 120 && sum('lean') < 150, sayWaves(all));
   const line = Array.from({ length: 80 }, (_, i) => [i, 0]); assert.ok(waves(line, (x) => 3 + .3 * Math.sin(x / 4)).wave.length > 20); assert.equal(waves(line, (x) => 3 + x * .05).wave.length, 0); assert.ok(waves(line, (x, y) => 3 + y * .1).lean.length > 60);
+});
+
+test('no railing stands across a path, and the sides of footbridges have no corners', () => {
+  const { pieces, sides, wrong } = checkRailings('vancouver'); assert.ok(pieces > 3000, `${pieces} pieces of railing`); assert.ok(sides > 300, `${sides} m of footbridge sides`);
+  assert.equal(wrong.length, 0, wrong.map(sayRailing).join('; '));
 });
 
 test('what stops a rider at the granite slabs stays at the slabs, and never runs across the city', () => {

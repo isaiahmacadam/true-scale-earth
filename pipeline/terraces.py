@@ -109,7 +109,9 @@ def build(v, scan, keep, solid, ways, taken, drawn, through):
                 gap = float(land[n] - np.nan_to_num(high[m], nan=land[n]))
                 if abs(gap) > RAMP: bad |= {int(k) for k in pad.query(c, "dwithin", .5)}
                 elif abs(gap) > .06: lift.append((c.x, c.y, gap))
-        print("ways that meet a terrace with a step:", len(bad), "walls that stay a slope,", len(lift), "ramps", flush=True)
+        for c in shapely.get_parts(cliffs(area, high)):      # one terrace close behind another: there is no room for both, the shorter wall stays a slope
+            near = pad.query(c, "dwithin", 8); bad |= {int(near.max())} if len(near) > 1 else set()
+        print("terraces that ways meet with a step, or that run into another:", len(bad), "walls that stay a slope,", len(lift), "ramps", flush=True)
         if not bad: break
         walls = [r for n, r in enumerate(walls) if n not in bad]
     for x, y, gap in lift:
@@ -140,7 +142,7 @@ def lay(walls, v, keep, taken, shown_, x0, y0):
         g = shapely.union_all([p for p in shapely.get_parts(g) if p.geom_type == "Polygon" and p.area > 12 and p.distance(l) < .5]); r["area"] = g; areas.append(g)
     area = shapely.union_all(areas) if areas else Polygon(); shut = area.buffer(GAP / 2, join_style="mitre").buffer(-GAP / 2, join_style="mitre").difference(area)      # corners where the scan lost the edge
     ends = shapely.union_all([shapely.points(r["p"][k]).buffer(GAP) for r in walls if not r["area"].is_empty for k in (0, -1)]); shut = [p for p in shapely.get_parts(shut) if p.geom_type == "Polygon" and p.area > .2 and p.intersects(ends) and p.area < 60]
-    area = shapely.union_all([area, shapely.union_all([p.buffer(.05) for p in shut]).difference(taken)]).buffer(.02).buffer(-.02); area = shapely.union_all([p for p in shapely.get_parts(area) if p.geom_type == "Polygon" and p.area > 12]); shapely.prepare(area)
+    area = shapely.union_all([area, shapely.union_all([p.buffer(.05) for p in shut]).difference(taken)]).buffer(.02).buffer(-.02); area = shapely.union_all([p for p in shapely.get_parts(area) if p.geom_type == "Polygon" and p.area > 12]).simplify(.05); shapely.prepare(area)
     for r in walls:
         g = r["area"]
         if g.is_empty: continue
@@ -152,6 +154,17 @@ def lay(walls, v, keep, taken, shown_, x0, y0):
         z = up + np.clip(old - up, -.15 - .12 * far, .15 + .12 * far) * share; high[j0:j1, i0:i1][near & on] = z[near & on]
         ease = np.clip((FAR - far) / 5, 0, 1); flat = (mine & left | ~left & ~past) & (back > SOFT); L_ = low[j0:j1, i0:i1]; to = np.where(mine & left, down, was + (down - was) * ease); keep_ = keep[j0:j1, i0:i1] & ~left; L_[flat & ~keep_] = np.minimum(L_, to)[flat & ~keep_]
     return area, high, low, areas
+
+
+def cliffs(area, deck):
+    """Where one terrace runs into another at a different height, as lines a little inside the upper one."""
+    x0, y0 = X0 - OX, Y0 - OY; j, i = np.nonzero(np.isfinite(deck)); shapely.prepare(area); k = shapely.contains_xy(area, i + .5 + x0, j + .5 + y0); z = np.full(deck.shape, np.nan, np.float32); z[j[k], i[k]] = deck[j[k], i[k]]; seg = []
+    with np.errstate(invalid="ignore"): e, n = z[:, 1:] - z[:, :-1], z[1:] - z[:-1]; e, n = (np.where(np.abs(q) > RAMP + .1, q, 0) for q in (e, n))
+    for j, i in np.argwhere(e): a, b = ((i + 1, j), (i + 1, j + 1)); seg.append((b, a) if e[j, i] > 0 else (a, b))      # the upper side is on the left
+    for j, i in np.argwhere(n): a, b = ((i, j + 1), (i + 1, j + 1)); seg.append((a, b) if n[j, i] > 0 else (b, a))
+    if not seg: return LineString()
+    line = shapely.line_merge(shapely.multilinestrings(shapely.linestrings(np.array(seg, float) + (x0, y0))), directed=True)
+    out = [q for l in shapely.get_parts(line) if l.length > 2.5 for q in shapely.get_parts(l.simplify(1.).offset_curve(.35)) if q.length > 1.5]; return shapely.union_all(out) if out else LineString()
 
 
 def rim(area, deck, land, through=()):

@@ -2,7 +2,7 @@
 // Fronts of hand-made buildings: walls with real openings, collected by surface and handed to a Site as a few large shapes.
 // A wall is a frame (u, z, d): metres along it, height above sea level, and metres out of it (negative is inwards).
 import * as THREE from 'three';
-import { Site } from './site.js';
+import { visited } from './later.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 export const len = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -89,10 +89,7 @@ export class Front {
   done() { for (const [st, pos] of this.sets) this.s.raw(pos, st, this.clear.has(st) ? st.thin ? this.s.thin : this.s.glass : undefined); this.sets.clear(); return this; }
 }
 
-// Fine parts that are only drawn within `reach` metres of a place. `make` gets a Site of its own.
-export function near(s, [x, y], reach, make) {
-  const d = new Site(s.terrain); make(d); const g = d.finish(); s.walls.push(...d.walls); s.rails.push(...d.rails); s.roofs.push(...d.roofs); s.floors.push(...d.floors); s.lamps.push(...d.lamps); s.moving.push(...d.moving);
-  s.extra.push(g); s.moving.push((dt, w) => { g.visible = Math.hypot(w.x - x, w.y - y) < reach; }); return g;
-}
+// Fine parts that are only there within `reach` metres of a place. `make` gets a Site of its own. Walls to run into and lamps stay.
+export const near = (s, at, reach, make) => s.passing ? make(s) : visited(s, at, reach, [make], { solid: true });
 // One pane style out of a few, so that a wall of glass doesn't look like one sheet. `lit` is the share with the light on at night.
 export const pick = (list, lit, ...k) => { const r = rnd(...k); return r < lit ? list[0] : list[1 + Math.floor((r - lit) / (1 - lit) * (list.length - 1) * .999)]; };

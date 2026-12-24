@@ -32,7 +32,7 @@ def fill(T, cr, woods, canopy, ox, oy, rng):
             if taken[j[n], i[n]] or d[n, 0] < 1.8: continue
             h = float(high[j[n], i[n]]); con = (is_con[k[n]].mean() > .4 or h > 22) and rng.random() > .12; low = rng.random() < YOUNG and h > 14; h *= rng.uniform(.4, .65) if low else rng.uniform(.86, 1)
             kind = 1 if con else 3 if h < 7 else 0; r = min(np.clip(.13 * h + 1, 1.4, 5) if con else np.clip(.24 * h + 1, 1.6, 5.5), d[n, 0] + 1.5)
-            new.append([x[n] + ox, y[n] + oy, h, kind + 256 * species.guess_year(kind, rng.random())]); wide.append(r); disc(shown, x[n], y[n], r); disc(taken, x[n], y[n], r * 1.25 + .5)
+            new.append([x[n] + ox, y[n] + oy, h, kind + 256 * species.guess_year(kind, rng.random(), True)]); wide.append(r); disc(shown, x[n], y[n], r); disc(taken, x[n], y[n], r * 1.25 + .5)
     print("woods: crowns cover", round(float(before), 2), "of the canopy in the scan, with", len(new), "more trees", round(float((shown & open_).sum() / max(1, open_.sum())), 2), flush=True)
     return (np.concatenate([T, new]), np.concatenate([cr, wide])) if new else (T, cr)
 

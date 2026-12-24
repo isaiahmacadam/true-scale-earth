@@ -1,13 +1,14 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The last touch on every picture. The city is drawn into a buffer first; from its depth this file works out what the light
 // in the city can't know by itself: the soft shade where things meet or stand close together, and the shafts of low sun in the
-// air between towers and trees. Then the glow around bright lights and a light grade of the colours. Phones do without this file and draw
-// straight to the screen.
+// air between towers and trees. Then the glow around bright lights and a light grade of the colours. Where the city is drawn with fewer
+// dots than the screen has, the picture is then enlarged along its edges, not across them. Phones do without this file and draw straight
+// to the screen.
 import * as THREE from 'three';
 import { U, COMMON } from '../core/shared.js';
 
-// what each graphics setting gets. shade: samples for the soft shade, air: steps through the air, glow: sizes of glow around lights
-export const TOUCH = { low: { shade: 0, air: 0, glow: 0 }, medium: { shade: 10, air: 0, glow: 2 }, high: { shade: 14, air: 8, glow: 3 }, ultra: { shade: 30, air: 24, glow: 4 } };
+// what each graphics setting gets. shade: samples for the soft shade, air: steps through the air, glow: sizes of glow around lights, grow: fill every dot of the screen
+export const TOUCH = { low: { shade: 0, air: 0, glow: 0 }, medium: { shade: 10, air: 0, glow: 2, grow: true }, high: { shade: 14, air: 8, glow: 3, grow: true }, ultra: { shade: 30, air: 24, glow: 4, grow: true } };
 
 const VERT = 'out vec2 v; void main(){ v = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }';
 const DEPTH = `uniform sampler2D tDepth; uniform vec4 uLens; uniform vec2 uZ;
@@ -58,10 +59,16 @@ void main(){ ivec2 i = ivec2(gl_FragCoord.xy), m = textureSize(tIn, 0) - 1; vec4
 const SMALL = `in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tIn; uniform float uFrom;
 void main(){ vec2 e = 1. / vec2(textureSize(tIn, 0)); vec3 c = vec3(0.); for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec3 q = texture(tIn, v + vec2(x, y) * e * 1.4).rgb; if (uFrom > 0.) { float l = max(q.r, max(q.g, q.b)); q = pow(q, vec3(2.2)) * smoothstep(uFrom, 1., l); } c += q * (x == 0 ? 2. : 1.) * (y == 0 ? 2. : 1.); } o = vec4(c / 16., 1.); }`;
 const LARGE = `in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tIn, tBase; void main(){ vec2 e = 1. / vec2(textureSize(tIn, 0)); vec3 c = vec3(0.); for (int k = 0; k < 4; k++) c += texture(tIn, v + (vec2(k & 1, k >> 1) - .5) * e * 1.5).rgb; o = vec4(texture(tBase, v).rgb + c * .25 * .85, 1.); }`;
-const LAST = `${DEPTH}
-in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tColour, tSoft, tGlow; uniform vec3 uSunCol, uSun; uniform float uNight, uCover, uGlowing, uTime;
+const GRAIN = 'float grain_(){ return (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.; }';      // too fine to see, against steps in the sky
+const LAST = `${DEPTH}${GRAIN}
+in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tColour, tSoft, tGlow; uniform vec3 uSunCol, uSun; uniform float uNight, uCover, uGlowing, uTime, uCrisp;
 void main(){
-  ivec2 i = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(tColour, i, 0).rgb; float l = min(far_(texelFetch(tDepth, i, 0).r), 6e4);
+  ivec2 i = ivec2(gl_FragCoord.xy); vec3 c = texelFetch(tColour, i, 0).rgb;
+  if (uCrisp > 0.) { // before it is enlarged: a little more contrast to the four neighbours, never beyond what they and the dot itself hold
+    ivec2 m = textureSize(tColour, 0) - 1; vec3 a = texelFetch(tColour, min(i + ivec2(1, 0), m), 0).rgb, b = texelFetch(tColour, max(i - ivec2(1, 0), ivec2(0)), 0).rgb, e = texelFetch(tColour, min(i + ivec2(0, 1), m), 0).rgb, f = texelFetch(tColour, max(i - ivec2(0, 1), ivec2(0)), 0).rgb;
+    vec3 lo = min(min(a, b), min(e, f)), hi = max(max(a, b), max(e, f)), k = max(-lo / (4. * hi + 1e-3), (hi - 1.) / (4. - 4. * lo + 1e-3)); float w = max(-.1875, min(max(k.r, max(k.g, k.b)), 0.)) * uCrisp; c = (c + (a + b + e + f) * w) / (1. + 4. * w);
+  }
+  float l = min(far_(texelFetch(tDepth, i, 0).r), 6e4);
   // the soft shade was worked out at half the size: take it from the neighbours that lie equally far away, so that it keeps to edges
   vec2 h = vec2(textureSize(tSoft, 0)), q = v * h - .5, f = fract(q); ivec2 b = ivec2(floor(q)); vec2 s = vec2(0.); float all = 0.;
   for (int k = 0; k < 4; k++) { ivec2 d = ivec2(k & 1, k >> 1); vec3 t = texelFetch(tSoft, clamp(b + d, ivec2(0), ivec2(h) - 1), 0).rgb; float w = (d.x == 1 ? f.x : 1. - f.x) * (d.y == 1 ? f.y : 1. - f.y) + .02; w /= abs(t.b - l) / (l * .01 + .01) + .06; s += t.rg * w; all += w; }
@@ -71,9 +78,22 @@ void main(){
   vec3 sun = uSunCol / max(max(uSunCol.r, uSunCol.g), .2); c = 1. - (1. - c) * (1. - min(sun * s.y, .85));
   if (uGlowing > 0.) c = 1. - (1. - c) * (1. - min(pow(texture(tGlow, v).rgb, vec3(1. / 1.8)) * uGlowing, .9));
   // grade: a little more depth in the dark, more of it and fuller colours on a clear day, warm lights and cool shade when the sun is low
-  float low = smoothstep(.45, .05, uSun.y) * smoothstep(-.06, .03, uSun.y), y = dot(c, vec3(.3, .55, .15)); float rich = max(smoothstep(.12, .5, uSun.y), low) * (1. - smoothstep(.5, .95, uCover)); c = mix(c, c * c * (3. - 2. * c), .16 + .24 * rich); c = max(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1. + .16 * rich), 0.); c *= mix(vec3(1.), mix(vec3(.95, .985, 1.07), vec3(1.045, 1.0, .93), smoothstep(.12, .62, y)), low * .8);
-  vec2 e = v - .5; c *= 1. - dot(e, e) * .16; c += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) / 255.;      // a grain too fine to see, against steps in the sky
+  float low = smoothstep(.45, .05, uSun.y) * smoothstep(-.06, .03, uSun.y), y = dot(c, vec3(.3, .55, .15)); float rich = max(smoothstep(.12, .5, uSun.y), low) * (1. - smoothstep(.5, .95, uCover)); c = mix(c, c * c * (3. - 2. * c), .16 + .36 * rich); c = max(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1. - .02 * rich), 0.); c *= mix(vec3(1.), mix(vec3(.95, .985, 1.07), vec3(1.045, 1.0, .93), smoothstep(.12, .62, y)), low * .35);
+  vec2 e = v - .5; c *= 1. - dot(e, e) * .16; if (uCrisp == 0.) c += grain_();
   o = vec4(c, 1.);
+}`;
+
+// Enlarges the picture. Around each dot the way of the edge there is found from the light and dark next to it, and twelve dots are mixed with
+// weights that reach far along that edge and hardly across it: a roof line stays a line instead of a soft staircase. The way of weighing is
+// that of AMD's FidelityFX Super Resolution 1 (see CREDITS.md), the code is our own.
+const GROW = `${GRAIN}in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tIn;
+void main(){
+  ivec2 m = textureSize(tIn, 0) - 1; vec2 p = v * vec2(m + 1) - .5, f = fract(p), way = vec2(0.); ivec2 b = ivec2(floor(p)); vec3 c[16]; float l[16], edge = 0.;
+  for (int k = 0; k < 16; k++) { if (k == 0 || k == 3 || k == 12 || k == 15) continue; c[k] = texelFetch(tIn, clamp(b + ivec2(k & 3, k >> 2) - 1, ivec2(0), m), 0).rgb; l[k] = dot(c[k], vec3(.5, 1., .5)); }
+  for (int q = 0; q < 4; q++) { int k = 5 + (q & 1) + (q >> 1) * 4; float w = ((q & 1) == 1 ? f.x : 1. - f.x) * (q > 1 ? f.y : 1. - f.y); vec2 d = vec2(l[k + 1] - l[k - 1], l[k + 4] - l[k - 4]), most = vec2(max(abs(l[k + 1] - l[k]), abs(l[k] - l[k - 1])), max(abs(l[k + 4] - l[k]), abs(l[k] - l[k - 4]))), e = min(abs(d) / max(most, 1e-4), 1.); way += d * w; edge += dot(e, e) * w; }
+  way = dot(way, way) < 1e-5 ? vec2(1., 0.) : normalize(way); edge *= .5; edge *= edge; vec2 far = vec2(1. + (1. / max(abs(way.x), abs(way.y)) - 1.) * edge, 1. - .5 * edge); float lobe = .5 - .29 * edge, end = 1. / lobe, all = 0.; vec3 s = vec3(0.);
+  for (int k = 0; k < 16; k++) { if (k == 0 || k == 3 || k == 12 || k == 15) continue; vec2 d = vec2(k & 3, k >> 2) - 1. - f; d = vec2(dot(d, way), dot(d, vec2(-way.y, way.x))) * far; float r = min(dot(d, d), end), a = .4 * r - 1., z = lobe * r - 1., w = (1.5625 * a * a - .5625) * z * z; s += c[k] * w; all += w; }
+  o = vec4(clamp(s / all, min(min(c[5], c[6]), min(c[9], c[10])), max(max(c[5], c[6]), max(c[9], c[10]))) + grain_(), 1.);
 }`;
 
 const COPY = 'layout(location = 0) out vec4 o; uniform sampler2D tColour; void main(){ o = vec4(texelFetch(tColour, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }';
@@ -81,14 +101,14 @@ const COPY = 'layout(location = 0) out vec4 o; uniform sampler2D tColour; void m
 export class Finish {
   constructor(renderer) {
     this.r = renderer; this.level = null; this.size = new THREE.Vector2(); this.cam = new THREE.OrthographicCamera(); this.scene = new THREE.Scene(); this.quad = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3))); this.quad.frustumCulled = false; this.scene.add(this.quad);
-    const own = { tDepth: { value: null }, uLens: { value: new THREE.Vector4() }, uZ: { value: new THREE.Vector2(...(renderer.capabilities.reversedDepthBuffer ? [1, 0] : [2, -1])) }, uSize: { value: new THREE.Vector2() }, uTurn: { value: new THREE.Matrix4() }, tColour: { value: null }, tSoft: { value: null }, tGlow: { value: null }, tIn: { value: null }, tBase: { value: null }, uFrom: { value: 0 }, uGlowing: { value: 0 } }; this.u = own;
+    const own = { tDepth: { value: null }, uLens: { value: new THREE.Vector4() }, uZ: { value: new THREE.Vector2(...(renderer.capabilities.reversedDepthBuffer ? [1, 0] : [2, -1])) }, uSize: { value: new THREE.Vector2() }, uTurn: { value: new THREE.Matrix4() }, tColour: { value: null }, tSoft: { value: null }, tGlow: { value: null }, tIn: { value: null }, tBase: { value: null }, uCrisp: { value: 0 }, uFrom: { value: 0 }, uGlowing: { value: 0 } }; this.u = own;
     this.make = (fragmentShader, defines = {}) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERT, fragmentShader, defines, uniforms: { ...U, ...own }, depthTest: false, depthWrite: false, toneMapped: false, blending: THREE.NoBlending });
-    this.smooth = this.make(SMOOTH); this.small = this.make(SMALL); this.large = this.make(LARGE); this.last = this.make(LAST); this.copy = this.make(COPY);
+    this.smooth = this.make(SMOOTH); this.small = this.make(SMALL); this.large = this.make(LARGE); this.last = this.make(LAST); this.copy = this.make(COPY); this.grow = this.make(GROW); this.share = 1; this.crisp = .3;
   }
 
   // a level of TOUCH
   set(level) { if (level === this.level) return; this.level = level; this.free(); this.shade?.dispose(); this.shade = level.shade ? this.make(SHADE, { SAMPLES: level.shade, STEPS: level.air }) : null; }
-  free() { for (const t of this.all || []) t.dispose(); this.all = null; }
+  free() { for (const t of this.all || []) t.dispose(); this.all = this.whole = null; }
 
   fit(w, h) {
     if (this.all && this.w === w && this.h === h) return; this.free(); this.w = w; this.h = h; this.u.uSize.value.set(w, h);
@@ -98,15 +118,20 @@ export class Finish {
     const W = Math.ceil(w / 2), H = Math.ceil(h / 2); this.a = target(W, H, near); this.b = target(W, H, near); this.down = []; this.up = []; for (let i = 0; i < this.level.glow; i++) { this.down.push(target(w >> (i + 2), h >> (i + 2), { type: THREE.HalfFloatType })); if (i) this.up.push(target(w >> (i + 1), h >> (i + 1), { type: THREE.HalfFloatType })); }
     this.all = [this.main, this.a, this.b, ...this.down, ...this.up];
   }
+  end(less) {
+    this.u.uCrisp.value = less ? this.crisp : 0; if (!less) return this.pass(this.last, null);
+    if (!this.whole) this.all.push(this.whole = new THREE.WebGLRenderTarget(this.w, this.h, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })); this.pass(this.last, this.whole); this.pass(this.grow, null, this.whole);
+  }
   pass(mat, to, from) { this.quad.material = mat; if (from) { this.u.tIn.value = from.texture; mat.uniformsNeedUpdate = true; } this.r.setRenderTarget(to); this.r.render(this.scene, this.cam); }
 
+  // share: how much of the screen's sharpness the city is drawn with, 1 for all of it
   draw(scene, camera) {
-    const r = this.r; r.getDrawingBufferSize(this.size); this.fit(this.size.x, this.size.y); const u = this.u; r.setRenderTarget(this.main); r.render(scene, camera);
+    const r = this.r; r.getDrawingBufferSize(this.size); const less = this.share < .98; if (less) this.size.multiplyScalar(this.share).round(); r.tall = this.size.y; this.fit(this.size.x, this.size.y); const u = this.u; r.setRenderTarget(this.main); r.render(scene, camera);
     const P = camera.projectionMatrix.elements; u.uLens.value.set(1 / P[0], 1 / P[5], P[10], P[14]); u.uTurn.value.copy(camera.matrixWorld); this.cam.position.copy(camera.position); this.cam.updateMatrixWorld(); u.tDepth.value = this.main.depthTexture; u.tColour.value = this.main.texture;
     const auto = r.autoClear, shadow = r.shadowMap.autoUpdate; r.autoClear = false; r.shadowMap.autoUpdate = false;
     if (!this.shade) { this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
     this.pass(this.shade, this.a); this.pass(this.smooth, this.b, this.a); u.tSoft.value = this.b.texture;
     const night = U.uNight.value; u.uGlowing.value = this.down.length ? .16 + .30 * night : 0; u.uFrom.value = .93 - .25 * night; let from = this.main; for (const d of this.down) { this.pass(this.small, d, from); u.uFrom.value = 0; from = d; }
-    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; this.pass(this.last, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
+    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
   }
 }

@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Siwash Rock, Lumberman's Arch and plain stand-ins for the artworks along the Stanley Park seawall. Shape and height of the
-// rock, the arch and the boulder: federal laser scan 2018. Positions of the artworks: OpenStreetMap. Looks: photos on
+// rock and the arch: federal laser scan 2018. Positions of the artworks: OpenStreetMap. Looks: photos on
 // Wikimedia Commons. The artworks, above all the poles, belong to their carvers, families and nations: they stay plain
 // shapes of the right height until those people agree to more, see DECISIONS.md.
 const plain = { c: '#a9acab', r: .8 }, cedar = { c: '#8a6a4c', r: .9 }, stone = { c: '#8b8c88', r: .9 }, log = { c: '#75614c', r: .95 }, cut = { c: '#a58a66', r: .9 };
@@ -41,9 +41,7 @@ const stand = (s, x, y, h, r, style = plain, base = r * 1.6) => { const z = s.he
 
 export function build(s) {
   siwash(s); arch(s);
-  // a life-size seated figure on a boulder just off the wall: plain shape, Elek Imredy, 1972
-  crag(s, [[-1.6, -353.4, 2004.6, 2.6, 2.2], [.5, -353.4, 2004.6, 2, 1.7], [1.6, -353.3, 2004.5, 1.2, 1.1]], 41, [{ c: '#8f8d84', r: .95 }, { c: '#a3a096', r: .95 }, { c: '#77756b', r: .95 }], { n: 11, solid: false }); s.prism(ring(-353.3, 2004.5, .32), 1.6, 2.75, plain);
   // the poles at Brockton Point, by height only
   for (const [x, y, h] of [[20, 1643, 12], [21, 1637, 9.5], [22, 1631, 12.5], [22, 1622, 5], [22, 1616, 9], [15, 1625, 4.5], [12, 1637, 9], [-14, 1611, 9]]) stand(s, x, y, h, .42, cedar);
-  stand(s, 37, 1594, 4.3, .9); stand(s, 144, 1515, 2.7, .5); stand(s, 230.5, 1708.8, 3.4, .7);        // Shore to Shore 2015, Harry Jerome 1986, the figurehead 1960
+  stand(s, 37, 1594, 4.3, .9); stand(s, 230.5, 1708.8, 3.4, .7);        // Shore to Shore 2015, the figurehead 1960
 }

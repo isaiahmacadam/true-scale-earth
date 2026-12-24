@@ -7,6 +7,7 @@
 // Outlines of the block: OpenStreetMap. Materials and planting: The Cultural Landscape Foundation (concrete, pink granite paving,
 // pines, magnolias and maples in boxes). Estimated: the glass fronts below street level, windows under the terraces, the
 // lines of the ramps. The sculptures on the square are artworks and are left out. 3D made with: Claude Opus 5.6
+import { IcosahedronGeometry } from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { Kit } from '../../../src/world/kit.js';
 import { Front, frame, pick, rnd } from '../../../src/world/front.js';
@@ -42,7 +43,7 @@ export function garden(s, F) {
     fall(u0, u1, v, z0, z1) { const f = line([u1, v], [u0, v]); const n = Math.round(f.l / .3); for (let i = 0; i < n; i++) F.rect(f, i / n * f.l, z0, (i + 1) / n * f.l, z1, .1 + rnd(i, z0) * .08, falls[Math.floor(rnd(i, u0, z1) * 4)]); F.rect(f, 0, z1, f.l, z1 + .05, .2, water); return o; },
     // glass between concrete bands on a wall from a to b
     windows(a, b, z0, z1, { list = panes, lit = .35, bay = 2.4, d = .08, id = 0 } = {}) { F.glazing(line(a, b), .4, line(a, b).l - .4, z0, z1, { bay, floor: z1 - z0, list, lit, id, line: bar, w: .05, d }); return o; },
-    done() { const k = new Kit(); k.add(shrubBody(.85), { c: '#fff', r: 1, paint: 1 }); if (shrubs.length) s.instances(k.build(), shrubs); for (const q of shrubs) s.shrub(q.x, q.y, q.low - .06, q.r * 1.1, q.r * 1.15);
+    done() { const k = new Kit(); k.add(shrubBody(.85), { c: '#fff', r: 1, paint: 1 }); if (shrubs.length) s.instances(k.build(), shrubs).simpler(new Kit().add(new IcosahedronGeometry(1.08, 0).scale(1, .85, 1), { c: '#fff', r: 1, paint: 1 }).build(), [at.x, at.y]); for (const q of shrubs) s.shrub(q.x, q.y, q.low - .06, q.r * 1.1, q.r * 1.15);
     },
   }; return o;
 }

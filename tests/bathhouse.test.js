@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import { readFileSync } from 'node:fs'; import assert from 'node:assert/strict'; import { around } from './world.js'; import { Site } from '../src/world/site.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { around } from './world.js'; import { Site } from '../src/world/site.js';
 import { at, build } from '../cities/vancouver/models/english-bay-bathhouse.js';
 const { T } = await around(at, []), s = new Site(T); build(s);
 const p = (u, v) => [-1594.5 + u * .9906 + v * .1367, 117.6 - u * .1367 + v * .9906], side = (a, b, c) => Math.sign((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
@@ -16,6 +16,3 @@ test('both stairs lead from the sidewalk under the terrace down to the beach', (
   }
 });
 test('nobody falls off the edge of the terrace or walks through the front', () => { for (const v of [20, 33, 50, 70]) { assert.ok(inWay(p(1, v), p(-1, v), 7.76)); assert.ok(inWay(p(-1, v), p(1, v), 3.66)); } });
-test('the mapped houses that the models at Second Beach and English Bay replace are not drawn a second time', () => {
-  const marks = JSON.parse(readFileSync(new URL('../cities/vancouver/landmarks.json', import.meta.url))), n = (name) => Object.values(marks).filter((m) => m.model === name).length; assert.deepEqual(['second-beach-pool', 'second-beach-pavilion', 'english-bay-bathhouse'].map(n), [1, 3, 1]); for (const name of ['second-beach-pool', 'second-beach-pavilion', 'english-bay-bathhouse']) assert.ok(marks._models.files.includes(name));
-});

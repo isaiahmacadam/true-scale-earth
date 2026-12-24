@@ -1,0 +1,69 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Outdoor stairs from the map, for any city: every flight gets its steps where the ground really climbs, with landings where it is level.
+// The list comes from pipeline/21_stairs.py, each entry [kind, width, x, y, x, y, …]. Steps are put together only near the camera.
+// 3D made with: Claude Opus 5.6
+import { FINISH, KERB } from './site.js';
+import { visited } from './later.js';
+
+export const KINDS = ['concrete', 'stone', 'wood'];
+const RISE = .165, TREAD = .24, PART = .85, GENTLE = 1.5, SEEN = 170, CELL = 90, { max, min, hypot, round, ceil } = Math;
+const LOOK = [
+  { top: { c: '#a3a19b', r: .92, finish: FINISH.concrete }, front: { c: '#7f7d78', r: .95 }, side: { c: '#96948e', r: .93, finish: FINISH.concrete } },
+  { top: { c: '#8d8a84', r: .9, finish: FINISH.slabs }, front: { c: '#6f6c67', r: .92 }, side: { c: '#7f7c76', r: .9, finish: FINISH.stone } },
+  { top: { c: '#84796a', r: .98, finish: FINISH.concrete }, front: { c: '#5d4a35', r: .92 }, side: { c: '#55442f', r: .92 } }];
+const steel = { c: '#5c6063', r: .45, m: .6 };
+
+// where the risers of one flight stand: { at(d, u): the place d metres along and u metres to the left, risers: [d…], z0, z1, rise, wide, bends }
+export function flight(height, [kind, wide, ...xy]) {
+  let P = []; for (let i = 0; i < xy.length; i += 2) P.push([xy[i], xy[i + 1]]); if (height(P[0]) > height(P.at(-1))) P.reverse();
+  const long = [0]; for (let i = 1; i < P.length; i++) long.push(long[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = long.at(-1); if (L < .6) return null;
+  const at = (d, u = 0) => { let i = 1; while (i < P.length - 1 && long[i] < d) i++; const a = P[i - 1], b = P[i], l = long[i] - long[i - 1], x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, t = d - long[i - 1]; return [a[0] + x * t - y * u, a[1] + y * t + x * u]; };
+  // the highest ground across the flight, never falling on the way up
+  const n = ceil(L / .1), up = [], over = max(4, ceil(wide / .8)), sides = Array.from({ length: over + 1 }, (_, i) => i / over - .5); for (let i = 0; i <= n; i++) up.push(max(up[i - 1] ?? -1e9, ...sides.map((k) => height(at(L * i / n, k * wide)))));
+  const z0 = min(up[0], height(at(0)) + .05), z1 = up[n], count = round((z1 - z0) / RISE), rise = (z1 - z0) / count; if (count < 2 || L / count < .17) return null;
+  const step = L / n, first = max(0, up.findIndex((z) => z > z0 + .04) - 1) * step, last = up.findIndex((z) => z > z1 - .03) * step; let risers = [min(first, L / 2)]; for (let k = 1, i = 0; k < count; k++) { while (i < n && up[i] <= z0 + k * rise + .012) i++; risers.push(max(0, (i - 1) * L / n)); }
+  const need = [...risers]; for (let k = count - 1, next = L; k >= 0; next = risers[k--]) risers[k] = min(risers[k], next - TREAD); if (risers[0] < -.7) { risers = risers.map((_, k) => L * k / count); if (risers.some((d, k) => d > need[k] + .7)) return null; }      // a cliff: the scan has no way up there
+  // steps between two landings, or two changes of the slope, are all equally deep, moved down until no ground shows through them
+  const own = [...risers], even = (a, b) => {
+    const line = (k) => own[a] + (own[b] - own[a]) * (k - a) / (b - a); let far = 0, most = 0, over = 0; for (let k = a + 1; k < b; k++) { const e = line(k) - own[k]; over = max(over, e); if (Math.abs(e) > most) { most = Math.abs(e); far = k; } }
+    if (most > .3 && b - a > 5) { even(a, far); even(far, b); } else for (let k = a; k <= b; k++) risers[k] = min(risers[k], line(k) - over);
+  };
+  for (let a = 0; a < count;) { let b = a; while (b + 1 < count && own[b + 1] - own[b] < PART) b++; if (b > a + 1) even(a, b); a = b + 1; }
+  // the line on the map often begins before the first step and goes on after the last one: there the ground is only a gentle slope
+  let from = 0, to = count, end = max(last, risers[count - 1] + TREAD); while (to - from > 2 && risers[from + 1] - risers[from] > GENTLE) from++; while (to - from > 2 && end - risers[to - 1] > GENTLE) end = risers[--to];
+  if (risers[from + 1] - risers[from] > GENTLE) risers[from] = max(risers[from], risers[from + 1] - TREAD * 1.4);
+  if (end - risers[to - 1] > 2) return null; risers = risers.slice(from, to);
+  if (risers.some((d, k) => [.1, .5, .9].some((t) => { const c = d + ((risers[k + 1] ?? end) - d) * t; return sides.some((u) => height(at(c, u * wide)) > z0 + (from + k + 1) * rise + .1); }))) return null;      // something else stands in the way
+  return { kind, wide, at, risers, z0: z0 + from * rise, z1: z0 + to * rise, rise, L: end, bends: long.slice(1, -1) };
+}
+
+function draw(s, f, height) {
+  const { at, risers, z0, rise, wide, L } = f, look = LOOK[f.kind], w = wide / 2, n = risers.length, log = f.kind === 2 ? .1 : 0, on = (p, z) => [...p, z];
+  risers.forEach((d, k) => {
+    const e = k + 1 < n ? risers[k + 1] : L, z = z0 + (k + 1) * rise, [a, b, p, q] = [at(d, -w), at(d, w), at(e, -w), at(e, w)], low = (c) => min(height(c) - .12, z - rise);
+    s.panel(on(b, z - rise - .02), on(a, z - rise - .02), on(a, z), on(b, z), look.front);
+    if (log) { const [i, j] = [at(d + log, -w), at(d + log, w)]; s.panel(on(a, z), on(i, z), on(j, z), on(b, z), look.front); s.panel(on(i, z), on(p, z), on(q, z), on(j, z), look.top); } else s.panel(on(a, z), on(p, z), on(q, z), on(b, z), look.top);
+    s.panel(on(a, low(a)), on(p, low(p)), on(p, z), on(a, z), look.side); s.panel(on(q, low(q)), on(b, low(b)), on(b, z), on(q, z), look.side);
+  });
+  if (n < 5 || log) return;
+  // handrails along the noses of the steps: one on narrow stairs, both sides on others, and one more in the middle of wide ones
+  const lines = wide < 2 ? [w - .06] : wide < 5 ? [w - .06, .06 - w] : wide < 14 ? [w - .06, 0, .06 - w] : [w - .06, w / 3, -w / 3, .06 - w];
+  const nose = (d) => { let k = 0; while (k < n - 1 && risers[k + 1] <= d) k++; const e = k + 1 < n ? risers[k + 1] : null, base = z0 + (k + 1) * rise; return e !== null && e - risers[k] < PART ? base + rise * (d - risers[k]) / (e - risers[k]) : base; };
+  const stops = [risers[0]]; for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) stops.push(risers[k - 1] + .3, risers[k]); stops.push(risers[n - 1] + .3); const posts = []; for (let i = 1; i < stops.length; i++) { const m = max(1, round((stops[i] - stops[i - 1]) / 1.6)); for (let j = i > 1 ? 1 : 0; j <= m; j++) posts.push(min(L, stops[i - 1] + (stops[i] - stops[i - 1]) * j / m)); }
+  const turns = [...stops, ...f.bends.filter((d) => d > stops[0] && d < stops.at(-1))].sort((a, b) => a - b);
+  for (const u of lines) { const top = (d) => on(at(d, u), nose(d) + .92); for (const d of posts) { const p = top(d); s.rod([p[0], p[1], p[2] - .94], p, .019, steel, 4, true); } for (let i = 1; i < turns.length; i++) if (turns[i] - turns[i - 1] > .02) s.rod(top(turns[i - 1]), top(turns[i]), .021, steel, 5, i > 1 && i < turns.length - 1); }
+}
+
+export function stairs(s, list) {
+  const { terrain } = s, height = (p) => terrain.level(p[0], p[1]) + KERB, cells = new Map(), made = [];
+  for (const row of list) {
+    const f = flight(height, row); if (!f) continue; const { at, risers, wide, z0, z1, rise, L } = f, w = wide / 2 + .1, n = risers.length; made.push(f);
+    // wheels and feet feel a slope through the middle of the steps, level on the landings
+    const way = [[risers[0] - .15, z0], [risers[0], z0 + rise / 2]]; for (let k = 1; k < n; k++) if (risers[k] - risers[k - 1] >= PART) way.push([risers[k - 1] + .3, z0 + k * rise], [risers[k] - .15, z0 + k * rise], [risers[k], z0 + (k + .5) * rise]); way.push([min(L, risers[n - 1] + .15), z1], [L, z1]);
+    for (let i = 1; i < way.length; i++) { const [[d, a], [e, b]] = [way[i - 1], way[i]]; if (e - d < .02) continue; const m = max(1, ceil((e - d) / 4)); for (let j = 0; j < m; j++) { const t = [j / m, (j + 1) / m].map((k) => [d + (e - d) * k, a + (b - a) * k]), [p, q, r, o] = [[...at(t[0][0], -w), t[0][1]], [...at(t[1][0], -w), t[1][1]], [...at(t[1][0], w), t[1][1]], [...at(t[0][0], w), t[0][1]]]; s.tri(p, q, r, null); s.tri(p, r, o, null); } }
+    const m = at(L / 2), key = `${round(m[0] / CELL)},${round(m[1] / CELL)}`; if (!cells.has(key)) cells.set(key, []); cells.get(key).push([row, m]);
+  }
+  // a flight is worked out again when someone comes: kept, all of them together would take half a megabyte
+  for (const c of cells.values()) { const m = [0, 1].map((k) => c.reduce((t, q) => t + q[1][k], 0) / c.length); visited(s, m, SEEN, c.map(([row]) => (d) => draw(d, flight(height, row), height))); }
+  return made;
+}

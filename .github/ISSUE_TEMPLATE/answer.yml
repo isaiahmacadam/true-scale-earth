@@ -5,7 +5,7 @@ labels: [answer]
 body:
   - type: markdown
     attributes:
-      value: "Everyone can read this. What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. Two other people check each answer, so write it in a way that they can follow. An answer with two different sources goes ahead in the list, and a thin one comes back to you."
+      value: "Everyone can read this. What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. Two other people check each answer, so write it in a way that they can follow. An answer with two different sources goes ahead in the list, and a thin one comes back to you."
   - type: input
     id: ask
     attributes:

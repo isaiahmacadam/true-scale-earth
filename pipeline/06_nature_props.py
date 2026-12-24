@@ -10,6 +10,7 @@ from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
 import brims, footing, overhead, promenade, shore, species, woods
+import spans as footbridges
 from ways import Ways
 
 rng = np.random.default_rng(7)
@@ -84,7 +85,7 @@ wild = at(forest, T[:, 0], T[:, 1]); park = at(burn([G["final"]["grass"].buffer(
 con = T[:, 3] == 1; swap = con & ~wild & ~said & ((edge_r < 5) | ~park | (wall < 6)); T[swap, 3] = 0; con &= ~swap; cr[swap] = np.minimum(.24 * T[swap, 2] + 1, 5)
 # shape by size: small ones spread like a cherry, tall slim ones are open; the seed is the place, so it never changes
 dice = np.abs(np.sin(T[:, 0] * 12.99 + T[:, 1] * 78.23) * 43758.5) % 1; T[~con & (T[:, 2] < 7) & (dice < .5), 3] = 3; T[~con & (T[:, 2] > 13) & (dice < .35), 3] = 4
-T[:, 3] += 256 * np.array([species.guess_year(int(k) & 7, d) for k, d in zip(T[:, 3], (dice * 7.31) % 1)])      # how it goes through the year sits above the shape
+T[:, 3] += 256 * np.array([species.guess_year(int(k) & 7, d, w) for k, d, w in zip(T[:, 3], (dice * 7.31) % 1, wild)])      # how it goes through the year sits above the shape
 # The city's own street tree list wins wherever it reaches: true place, species and height class.
 own = [r for r in city_layer("trees") if r["genus_name"] not in ("STUMP", "PLANTING", None) and (r["height_m"] or 0) >= 1.5]
 if own:
@@ -98,7 +99,7 @@ T, cr, edge_r, wall, wild = (a[keep_] for keep_ in [~(~np.isin(T[:, 3].astype(in
 wet = at(np.load(CACHE / "sea.npy"), T[:, 0], T[:, 1]) & at(ndi.binary_erosion(np.load(CACHE / "sea.npy"), iterations=2), T[:, 0], T[:, 1]); T, cr, edge_r, wall, wild = (a[~wet] for a in (T, cr, edge_r, wall, wild))
 kind = T[:, 3].astype(int) & 7; con = np.isin(kind, (1, 5))
 # Crowns over a street keep clear of traffic: they may reach over the parking lane, further only when the tree is tall.
-street = (edge_r < 7) & ~wild; cr = np.where(street & ~con, np.minimum(cr, edge_r + np.where(T[:, 2] > 15, 4.2, np.where(T[:, 2] > 10, 3, 1.6))), cr); cr = np.minimum(cr, wall + .7); cr[con] = np.minimum(cr[con], np.maximum(edge_r[con] - .3, .9)); cr = np.maximum(cr, .7)
+street = (edge_r < 7) & ~wild; cr = np.where(street & ~con, np.minimum(cr, edge_r + np.where(T[:, 2] > 15, 4.2, np.where(T[:, 2] > 10, 3, 1.6))), cr); cr = np.minimum(cr, wall + .7); cr[con] = np.minimum(cr[con], np.maximum(edge_r[con] - .3, .9)); cr = np.minimum(np.maximum(cr, .7), T[:, 2] * np.array([species.STOUT[i] for i in kind]))      # a young tree is slim, or its whole crown would be squeezed into a bush on a stick
 # Where trees crowd a street, some are marked (+64) for the game to leave out unless the player asks for every tree. The
 # data keeps them all. Doubles and guessed trees go first, then at most every fourth tree of the city's own list. Woods stay whole.
 sure = (T[:, 3].astype(int) & 16) > 0; kd_ = cKDTree(T[:, :2]); size_ = np.pi * cr ** 2; hide = np.zeros(len(T), bool); around = kd_.query_ball_point(T[:, :2], 25); cover = np.array([size_[a].sum() for a in around]) / (np.pi * 625); dense = (cover > .13) & ~wild
@@ -190,7 +191,8 @@ P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, 
 P = brims.open_heads(P, G)
 seat = lambda p: int(p[0]) & 63 in (0, 29); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
-P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); G["paving"].trace(P)
+BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
+P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P)
 shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road")], G["paving"].paved])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 

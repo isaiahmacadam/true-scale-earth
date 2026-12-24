@@ -6,6 +6,7 @@
 // since the scan, so the outer 130 m in the west and 200 m in the east repeat the stacks beside them (a guess), and so does the yard
 // north-east of the corner. The cranes' orange is from a photo of 2026; all other colours and the ship's design are our own, and
 // nothing carries the name or mark of a company. Containers come and go every day: this is how one day looked.
+import { BoxGeometry } from 'three';
 import { Kit } from '../../../src/world/kit.js';
 import { M, box, every, frame, ground, mix, nearby, ring, stamp } from '../../../src/world/station.js';
 
@@ -36,12 +37,12 @@ const CRANES = [[195, 1, 0], [229, 0, 0], [262, 0, 0], [410, 0, 0], [516, 0, 1],
 export const at = { x: 1890, y: 350, radius: 560 };
 
 export function build(s) {
-  const g = (S, d) => ground(s, at_, S, d), put = [], tone = (i) => TONES[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * TONES.length)], stand = (S, d, z, i, a = ANGLE) => { const [x, y] = at_(S, d, 0); put.push({ x, y, z: z + HIGH / 2 - .02, a, tone: tone(i) }); };
+  const g = (S, d) => ground(s, at_, S, d), put = [], below = [], tone = (i) => TONES[Math.floor(Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1 * TONES.length)], stand = (S, d, z, i, under = false) => { const [x, y] = at_(S, d, 0); (under ? below : put).push({ x, y, z: z + HIGH / 2 - .02, a: ANGLE, tone: tone(i) }); };
   // a grid of stacks: only the containers that can be seen are drawn, the ones buried inside are left out
   const stacks = (S0, d0, rows, base, pitch, row, skip = () => false) => {
     const n = (r, b) => +(rows[r]?.[b] ?? 0); for (let b = 0; b < rows[0].length; b++) {
       if (skip(S0 + (b + .5) * pitch)) continue; for (let r = 0, from = -1; r <= rows.length; r++) {
-        const h = n(r, b); if (h) for (let k = 1, z = base(S0 + (b + .5) * pitch, d0 + (r + .5) * row); k <= h; k++) if (k === h || n(r - 1, b) < k || n(r + 1, b) < k || n(r, b - 1) < k || n(r, b + 1) < k) stand(S0 + (b + .5) * pitch, d0 + (r + .5) * row, z + (k - 1) * HIGH, b * 97 + r * 31 + k * 7 + d0);
+        const h = n(r, b); if (h) for (let k = 1, z = base(S0 + (b + .5) * pitch, d0 + (r + .5) * row); k <= h; k++) if (k === h || n(r - 1, b) < k || n(r + 1, b) < k || n(r, b - 1) < k || n(r, b + 1) < k) stand(S0 + (b + .5) * pitch, d0 + (r + .5) * row, z + (k - 1) * HIGH, b * 97 + r * 31 + k * 7 + d0, k < h);
         if (h && from < 0) from = r; if (!h && from >= 0) { const top = Math.max(...rows.slice(from, r).map((q) => +q[b])), S = S0 + (b + .5) * pitch, d = d0 + from * row; s.solid(ring(at_, S - LONG / 2, S + LONG / 2, d + .18, d0 + r * row - .18), base(S, d) + top * HIGH); from = -1; }
       }
     }
@@ -49,7 +50,10 @@ export function build(s) {
   for (const [d, S, words] of YARD) stacks(S, d, words.split(' '), g, BAY, ROW);
   stacks(740, -112.5, YARD[1][2].split(' ').map((q) => q.slice(0, 21)), g, BAY, ROW, (S) => S > 834 && S < 872); stacks(740, -66.5, YARD[7][2].split(' ').map((q) => q.slice(20, 34)), g, BAY, ROW);
   ship(s, stacks); cranes(s, g); nearby(s, [1650, 420], 2200, () => { trains(s, g, stand); gantries(s, g); masts(s, g); });
-  const k = new Kit(); k.box(LONG, HIGH - .04, WIDE, painted); s.instances(k.build(), put);
+  // Nobody sees the floor of a container, nor the roof of one that carries another. There are thousands, drawn again for their shadows, so
+  // these faces are left out, and the ones below reach up to the next. The six faces of a box: two ends, roof, floor, two sides.
+  const open = (faces, high = HIGH - .04) => { const q = new BoxGeometry(LONG, high, WIDE).translate(0, (high - HIGH) / 2 + .02, 0), all = [...q.index.array]; q.setIndex(faces.flatMap((i) => all.slice(i * 6, i * 6 + 6))); return new Kit().add(q, painted).build(); };
+  s.instances(open([0, 1, 2, 4, 5]), put); s.instances(open([0, 1, 4, 5], HIGH), below);
 }
 
 // containers on flat wagons, on the four tracks nearest the yard

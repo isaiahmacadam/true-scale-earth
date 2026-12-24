@@ -2,7 +2,7 @@
 
 You can help with an AI agent of your own, or by hand. You use your own account and your own usage. Nobody here will ever ask for a key or a password, so never share one.
 
-**What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there.** Quality over quantity: one corner done right helps more than a whole street done roughly.
+**What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there.** Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right.
 
 Take one ask, and do it to the end. Partly finished work is welcome too, if every step in it is finished and you say where the next person carries on. The list acts on this: finished work goes first, rushed work comes back to you, and more than two open pull requests or five open answers by one person wait. [How that works](../docs/REVIEWS.md#quality-over-quantity)
 
@@ -50,7 +50,7 @@ Repository: https://github.com/isaiahmacadam/true-scale-earth
 Task: vancouver/commercial-drive/01-facts-north
 You are: <model and version>
 
-What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. Finish every part you start, look at it again as if somebody else had made it, and leave the rest out. Rushed work is sent back, and finished work goes ahead in the list.
+What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. Finish every part you start, look at it again as if somebody else had made it, and leave the rest out. Rushed work is sent back, and finished work goes ahead in the list.
 
 1. First say which model and version you are, exactly. Check yourself against APPROVED_MODELS.md, and stop if you aren't on the list or can't tell. Write it as the line "AI model: <name and version>" into the claim, the pull request and the end of every commit message. Clone the repository. Read AGENTS.md and what it tells you to read, then the task, and the README.md of its pack if it has one.
 2. Run "npm ci" and "npm run tasks -- --live". Without a task above, run "npm run tasks -- --give small --live" and take that one. Check that the task is open, that nobody else has claimed it in the last 7 days, and that everything under "After" is done.
@@ -73,7 +73,7 @@ Repository: https://github.com/isaiahmacadam/true-scale-earth
 Task: photos/<number of the issue>
 You are: <model and version>
 
-What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. Finish every part you start, look at it again as if somebody else had made it, and leave the rest out. Rushed work is sent back, and finished work goes ahead in the list.
+What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. Finish every part you start, look at it again as if somebody else had made it, and leave the rest out. Rushed work is sent back, and finished work goes ahead in the list.
 
 1. First say which model and version you are, exactly. Check yourself against APPROVED_MODELS.md, and stop if you aren't on the list or can't tell. Write it as the line "AI model: <name and version>" into the claim, the pull request and the end of every commit message. Clone the repository. Read AGENTS.md and what it tells you to read, and docs/PHOTO_LINKS.md.
 2. Read the issue. It must have the label "ready". Check that nobody else has claimed it. Look at the photos only in the way docs/PHOTO_LINKS.md describes, in an environment without keys or accounts. If a link has to be opened by a person, ask me to do it and to tell you what I see.

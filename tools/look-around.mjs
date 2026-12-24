@@ -24,9 +24,12 @@ const server = createServer((q, r) => { const f = join(root, decodeURIComponent(
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
 let next = 0, bad = 0;
 async function worker() {
-  const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); bad++; });
+  const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); bad++; }); page.on('console', (m) => { if (m.text().startsWith('not in the pictures')) console.error(m.text()); });
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=128&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 90000 });
-  await page.evaluate(async ([hour, weather]) => { const g = globalThis.game; document.getElementById('ui').style.display = 'none'; g.set('hour', hour); g.set('weather', weather); await g.loaded; g.sky.hour = hour; g.sky.rain = weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[weather]; g.sky.update(0, true); g.garage.ride.g.visible = false; }, [hour, weather]);
+  await page.evaluate(async ([hour, weather]) => { const g = globalThis.game; document.getElementById('ui').style.display = 'none'; g.set('hour', hour); g.set('weather', weather); await g.loaded; g.sky.hour = hour; g.sky.rain = weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[weather]; g.sky.update(0, true); g.garage.ride.g.visible = false;
+    // the seawall, gardens, parks, front doors and beaches come after the start: without waiting for them the pictures show less than the game
+    await Promise.all([g.plants?.(), g.fields?.(), g.stones?.()]); for (let n = 0; n < 400 && !(g.porches && g.beach); n++) await new Promise((r) => setTimeout(r, 50));
+    const late = ['seawall', 'gardens', 'parks', 'porches', 'beach', 'undergrowth'].filter((k) => !g[k]); if (late.length) console.warn('not in the pictures: ' + late.join(', ')); }, [hour, weather]);
   while (next < sheets.length) {
     const s = sheets[next++];
     const url = await page.evaluate(async ([shots, W, H, COLS, ROWS]) => {
@@ -36,6 +39,8 @@ async function worker() {
         const z = g.rider.z + 1.65, cam = g.camera; cam.position.set(s.x, z, -s.y); cam.lookAt(s.x + Math.cos(s.a) * 10, z - 1.2, -s.y - Math.sin(s.a) * 10); cam.fov = 66; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); g.U.uEye.value.copy(cam.position); 
         // the game's camera is still up in the air while it is held: what depends on the distance to the eyes is told where they really are
         for (const o of [g.trees, g.scatter, g.shops]) o.update(s.x, s.y, z, g.state.hour); g.fleet.update(s.x, s.y, z); g.marina?.update(s.x, s.y, g.city);
+        g.porches?.all(s.x, s.y, z); g.undergrowth?.update(s.x, s.y, z); g.beach?.update(s.x, s.y, z, g.state.day);
+        for (const o of [g.parks, g.seawall, g.gardens]) if (o) { o.rush = true; o.at = [1e9, 1e9]; o.update(s.x, s.y, z, ...(o === g.gardens ? [g.state.day] : [])); }
         for (let n = 0; n < 250 && [...g.city.tiles.values()].some((t) => t.shell === 'asked' || t.fine === 'asked'); n++) await new Promise((r) => setTimeout(r, 40));          // shop fronts arrive a moment later
         g.scene.traverse((o) => o.userData.settle?.()); g.garage.ride.g.visible = false; g.draw();
         const x = i % COLS * W, y = Math.floor(i / COLS) * H; c.drawImage(g.renderer.domElement, x, y, W, H); c.fillStyle = '#000b'; c.fillRect(x, y, 250, 20); c.fillStyle = '#fff'; c.font = '14px monospace'; c.fillText(`${Math.round(s.x)},${Math.round(s.y)}  ${s.say}`, x + 5, y + 15);

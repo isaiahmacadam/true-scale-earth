@@ -8,16 +8,17 @@ import { Patches } from '../city/patches.js';
 import { away, handOver, lighten } from './small.js';
 import { compact, pack, slim, weld } from './slim.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
+import { even } from './even.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, brick: 21, rough: 22, painted: 23, hall: 30 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, brick: 21, rough: 22, painted: 23, hall: 30 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
   vec2 q = abs(N.y) > .7 ? vec2(dot(p, d), dot(p, vec2(-d.y, d.x))) : vec2(dot(vW, t), vW.y); vec3 c = diffuseColor.rgb;
   if (fin == 1) { float s = q.y / .34, f = fract(s), w = fwidth(s), a = smoothstep(0., .04 + w, f) * (1. - smoothstep(.56, .60 + w, f)); vec3 wood = c * mix(.72, 1.22, h11(floor(s) + .5)) * mix(.9, 1.1, vnoise(vec2(q.x * 1.3, floor(s) * 7.))); diffuseColor.rgb = mix(mix(wood * .06, wood, a), c * .6, smoothstep(.35, 1.1, w)); }
   else if (fin == 2) {      // long grass: dry and green patches, clumps with dark between them, single blades up close; the light sees a soft slope, not flat triangles
-    float g = fbm(p * .06), m = fbm(p * .9 + 7.), clump = vnoise(p * 2.7) * .6 + vnoise(p * 6.1) * .4, blade = vnoise(vec2(p.x * 34. + p.y * 9., p.y * 5. - p.x * 3.)); vec3 tx = texture(uSurf, vec3(p / 2.6, 2.)).rgb; vec3 dry = c * vec3(1.75, 1.42, .82);
+    float g = fbm(p * .06), m = fbm(p * .9 + 7.), clump = vnoise(p * 2.7) * .6 + vnoise(p * 6.1) * .4, blade = vnoise(vec2(p.x * 34. + p.y * 9., p.y * 5. - p.x * 3.)); vec3 tx = texture(uSurf, vec3(p / 2.6, 2.)).rgb; vec3 dry = c * vec3(1.42, 1.18, .84);
     diffuseColor.rgb = mix(c * vec3(1.02, 1.15, .85), dry, smoothstep(.34, .60, g + (m - .5) * .35)) * mix(.66, 1.28, m) * mix(1., mix(.62, 1.22, smoothstep(.25, .7, clump)), .35 + .65 * near) * mix(1., mix(.72, 1.30, blade), .8 * smoothstep(.55, .95, near)) * mix(vec3(1.), tx / vec3(.08, .13, .035), .35 * near); rough_ = 1.;
     vec2 e = vec2(.22, 0.); float h0 = vnoise(p * 2.7), hx = vnoise((p + e.xy) * 2.7) - h0, hy = vnoise((p + e.yx) * 2.7) - h0; gRel = vec3(-hx, 0., hy) * .9 * near + vec3(0., .55, 0.); }
   else if (fin == 3) { vec3 tx = texture(uSurf, vec3(q / 2.4, 6.)).rgb; diffuseColor.rgb = c * mix(vec3(1.), tx / vec3(.27, .21, .175), .8) * mix(.92, 1.06, vnoise(p * .3)); }
@@ -37,7 +38,7 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   }
   else if (fin == 15) {                                       // long thin boards of golden wood in uneven depth behind glass, never like bricks; at night little lamps in the ceiling wash down it in pools
     vec2 s = q / vec2(1.7, .085); s.x += h11(floor(s.y)) * 5.; vec2 f = fract(s), w = fwidth(s); float k = h21(floor(s)), far = smoothstep(.35, 1.1, max(w.x, w.y)); vec3 wood = c * mix(vec3(.74, .68, .58), vec3(1.26, 1.24, 1.16), k) * mix(1., .5, smoothstep(.80, 1., f.y)) * mix(.94, 1.06, vnoise(q * vec2(3., 60.)));
-    diffuseColor.rgb = mix(wood, c * .92, far); float up = fract((q.y - 18.05) / 7.35), pool = abs(fract(q.x / 2.6) - .5) * 2.; occ *= mix(1.5, .45, uNight);
+    diffuseColor.rgb = mix(wood, c * .92, far); float up = fract((q.y - 18.05) / 7.35), pool = abs(fract(q.x / 2.6) - .5) * 2.; diffuseColor.rgb = mix(mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), .22) * .74, diffuseColor.rgb, uNight); occ *= mix(1.15, .45, uNight);
     lit_ = (.34 + 1.5 * exp(-pow(pool * (.7 + 1.1 * up), 2.) * 2.2) * smoothstep(0., .55, up)) * mix(.75, 1.2, h11(floor(q.x / 13.)));
   }
   else if (fin == 8) { diffuseColor.rgb = c * mix(vec3(1.), texture(uSurf, vec3(q / 3., 11.)).rgb / .25, .85); }
@@ -49,6 +50,9 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   else if (fin == 16) {      // pavers of 10 by 20 cm laid in a herringbone, with thin dark joints that fade out with distance
     vec2 u = q / .105, i = floor(u), f = u - i; float k = mod(i.x - i.y, 4.), lies = step(k, 1.5), w = max(fwidth(u.x), fwidth(u.y)), far = smoothstep(.12, .55, w); vec2 at = lies > .5 ? vec2(i.x - k, i.y) : vec2(i.x, i.y - (k < 2.5 ? 1. : 0.)), l = u - at, e = lies > .5 ? min(l, vec2(2., 1.) - l) : min(l, vec2(1., 2.) - l);
     float id = h21(at + .5), joint = (1. - smoothstep(.035, .075 + w, min(e.x, e.y))) * (1. - far); diffuseColor.rgb = c * mix(1., mix(.80, 1.16, id) * mix(.95, 1.05, vnoise(q * 60.)), 1. - far * .8) * mix(.92, 1.06, vnoise(p * .3)) * mix(1., .84, far) * mix(1., mix(.88, 1.1, h21(floor(q / .9))), .5 * smoothstep(.12, .55, w) * (1. - smoothstep(.25, 1., w * .12))) * (1. - .62 * joint); rough_ = mix(.92, .80, h21(at + 7.)); }
+  else if (fin == 17) {      // smooth blocks of stone or glazed clay in even courses, 80 by 40 cm, with fine joints, and the faint runs of many years of rain
+    vec2 s = q / vec2(.8, .4), w = fwidth(s); s.x += mod(floor(s.y), 2.) * .5; vec2 f = abs(fract(s) - .5) * 2., j = smoothstep(1. - vec2(.022, .05) - w * 1.6, vec2(1.) - w * .4, f); float far = smoothstep(.12, .6, max(w.x, w.y));
+    diffuseColor.rgb = c * mix(mix(.93, 1.05, h21(floor(s))) * (1. - .27 * max(j.x, j.y)), .97, far) * mix(.88, 1.05, fbm(vec2(q.x * .55, q.y * .11) + 2.)); }
   else if (fin == 21 || fin == 23) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 23 is the same under paint
     vec2 u = q / 2.; float r = floor(u.y * 28.), x = u.x * 9. + mod(r, 2.) * .5, far = smoothstep(.25, .9, fwidth(u.y * 28.)); vec2 e = vec2(fract(x), fract(u.y * 28.)); e = min(e, 1. - e); float joint = (1. - smoothstep(.05, .13, min(e.x * 3.1, e.y))) * (1. - far), k = h21(vec2(floor(x), r)), old = fin == 11 ? 1. : .22;
     float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 11 ? .62 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
@@ -73,11 +77,14 @@ else if (vKit.x < .135 && vKit.z > .12 && vKit.y < .9 && abs(N.y) < .6) {      /
 }`;
 
 const P = (x, y, z) => [x, z, -y];
-const mix = (a, b, t) => a + (b - a) * t, KERB = .15;          // everything beside a roadway stands this much higher
+const mix = (a, b, t) => a + (b - a) * t; export const KERB = .15;          // everything beside a roadway stands this much higher
 const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; };
 
+// how far the fourth corner of a panel lies above or below the plane through the other three, m
+const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [(k + 1) % 3, (k + 2) % 3]; return (b[i] - a[i]) * (c[j] - a[j]) - (b[j] - a[j]) * (c[i] - a[i]); }); return Math.abs(n[2]) < .1 ? 0 : Math.abs([0, 1, 2].reduce((s, k) => s + n[k] * (d[k] - a[k]), 0) / n[2]); };
+
 export class Site {
-  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; }
+  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; }
 
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
@@ -103,16 +110,19 @@ export class Site {
   tri(a, b, c, style, under = null) { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-3) return; if (w < 0) [b, c] = [c, b]; if (style) this.pave([a, b, c], style); this.land.add(a, b, c, under !== null); this.tiles.push([a, b, c, under]); }
   // Takes the mapped ground away without laying new ground, for example where a quay really is open water. The smooth terrain
   // still slopes up through there: a `bed` below the water tells whoever steps off that there is nothing to stand on.
-  clear(poly, bed = null) { this.cut.push(poly); if (bed !== null) for (const t of THREE.ShapeUtils.triangulateShape(poly.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(...t.map((i) => [poly[i][0], poly[i][1], bed]), null); return this; }
+  clear(poly, bed = null) { this.cut.push(poly); if (bed !== null) this.beds.push([poly, bed]); if (bed !== null) for (const t of THREE.ShapeUtils.triangulateShape(poly.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(...t.map((i) => [poly[i][0], poly[i][1], bed]), null); return this; }
   // one piece of ground from its outline; open edges to the terrain are followed every 3 m
   ground(poly, style, { under = null } = {}) {
     let p = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], n = a[2] == null && b[2] == null ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) : 1; for (let k = 0; k < n; k++) p.push(k ? [mix(a[0], b[0], k / n), mix(a[1], b[1], k / n), null] : a); });
-    p = p.map((q) => [q[0], q[1], this.height(q)]); if (area(p) < 0) p.reverse(); for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(p[a], p[b], p[c], style, under); return this;
+    p = p.map((q) => [q[0], q[1], this.height(q)]); if (area(p) < 0) p.reverse(); const laid = even(p, THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), [])); for (const [a, b, c] of laid.tri) this.tri(laid.p[a], laid.p[b], laid.p[c], style, under); return this;
   }
   // a run of cross-sections, each a list of corners from one side to the other: `styles` has one surface for each strip between them
   run(rows, styles, { step = 3, under = null } = {}) {
-    rows = rows.map((r) => r.map((q) => [q[0], q[1], this.height(q)])); const one = !Array.isArray(styles);
-    for (let i = 0; i < rows.length - 1; i++) { const A = rows[i], B = rows[i + 1], n = Math.max(1, Math.round(Math.max(...A.map((a, k) => Math.hypot(a[0] - B[k][0], a[1] - B[k][1]))) / step)), at = (k, t) => [0, 1, 2].map((d) => mix(A[k][d], B[k][d], t)); for (let j = 0; j < n; j++) for (let k = 0; k < A.length - 1; k++) { const a = at(k, j / n), b = at(k + 1, j / n), c = at(k + 1, (j + 1) / n), d = at(k, (j + 1) / n), st = one ? styles : styles[k]; this.tri(a, b, c, st, under); this.tri(a, c, d, st, under); } }
+    rows = rows.map((r) => r.map((q) => [q[0], q[1], this.height(q)])); if (!Array.isArray(styles)) styles = rows[0].slice(1).map(() => styles);
+    // a wide strip that twists along the way is laid in narrower ones, or the light would show a fold across every piece
+    const cuts = rows[0].slice(1).map((_, k) => { let wide = 0, twist = 0; rows.forEach((r, i) => { wide = Math.max(wide, Math.hypot(r[k + 1][0] - r[k][0], r[k + 1][1] - r[k][1])); const q = rows[i + 1]; if (q) twist = Math.max(twist, bent(r[k], r[k + 1], q[k + 1], q[k])); }); return twist > .02 && wide > 6 ? Math.ceil(wide / 4.5) : 1; });
+    if (cuts.some((n) => n > 1)) { styles = cuts.flatMap((n, k) => Array(n).fill(styles[k])); rows = rows.map((r) => [r[0], ...cuts.flatMap((n, k) => Array.from({ length: n }, (_, m) => [0, 1, 2].map((d) => mix(r[k][d], r[k + 1][d], (m + 1) / n))))]); }
+    for (let i = 0; i < rows.length - 1; i++) { const A = rows[i], B = rows[i + 1], n = Math.max(1, Math.round(Math.max(...A.map((a, k) => Math.hypot(a[0] - B[k][0], a[1] - B[k][1]))) / step)), at = (k, t) => [0, 1, 2].map((d) => mix(A[k][d], B[k][d], t)); for (let j = 0; j < n; j++) for (let k = 0; k < A.length - 1; k++) { const a = at(k, j / n), b = at(k + 1, j / n), c = at(k + 1, (j + 1) / n), d = at(k, (j + 1) / n), st = styles[k]; this.tri(a, b, c, st, under); this.tri(a, c, d, st, under); } }
     return this;
   }
   // a cross-section split at the given fractions, for paths with several strips
@@ -148,13 +158,16 @@ export class Site {
     const side = pts.map((q, i) => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * width / 2, ny = (b[0] - a[0]) / l * width / 2; return [1, -1].map((e) => { const x = q[0] + nx * e, y = q[1] + ny * e; return [x, y, (this.land.at(x, y) ?? this.terrain.level(x, y) + KERB) + lift]; }); });
     for (let i = 0; i < side.length - 1; i++) this.raw([side[i][1], side[i + 1][1], side[i + 1][0], side[i][1], side[i + 1][0], side[i][0]].flatMap((q) => P(...q)), style); return this;
   }
+  // how deep the land was cleared at a place, or null
+  bed(x, y) { let low = null; for (const [p, z] of this.beds) { let odd = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) odd = !odd; if (odd) low = Math.min(low ?? z, z); } return low; }
   // Closes the built ground: where a piece ends above its neighbour, a wall goes down to it. `foot` is how far walls reach where nothing is below.
+  // Where the mapped land was cleared down to a bed within a step of the edge, the wall goes down to that bed: the land measured there is no longer drawn.
   ledges(style, foot = -2) {
     const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(); for (const [a, b, c, u] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, u, n: 1 }); }
     for (const { p, q, u, n } of seen.values()) {
       if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06; let from = null;
       for (let i = 0; i <= m; i++) {
-        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, low = !open ? 1e9 : near ?? (out < 1.6 ? foot : out), wall = open && low < z - .04, base = u !== null && wall ? z - u : Math.max(low - .25, foot);
+        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .04, base = u !== null && wall ? z - u : Math.max(low - .25, foot);
         if (!wall) continue; const a = [0, 1, 2].map((d) => mix(p[d], q[d], i / m)), b = [0, 1, 2].map((d) => mix(p[d], q[d], (i + 1) / m)); this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
       }
     }
@@ -162,7 +175,13 @@ export class Site {
   }
   // a low wall, kerb or bench block standing on the ground along a line
   coping(line, h, w, style, { solid = true, sink = .3 } = {}) {
-    for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]].map((q) => [q[0], q[1], this.height(q)]), l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l * w / 2, ny = (b[0] - a[0]) / l * w / 2, A = [a[0] + nx, a[1] + ny], B = [a[0] - nx, a[1] - ny], C = [b[0] - nx, b[1] - ny], D = [b[0] + nx, b[1] + ny], za = a[2], zb = b[2]; this.panel([...B, za - sink], [...C, zb - sink], [...C, zb + h], [...B, za + h], style).panel([...D, zb - sink], [...A, za - sink], [...A, za + h], [...D, zb + h], style).panel([...A, za + h], [...B, za + h], [...C, zb + h], [...D, zb + h], style).panel([...A, za - sink], [...B, za - sink], [...B, za + h], [...A, za + h], style).panel([...C, zb - sink], [...D, zb - sink], [...D, zb + h], [...C, zb + h], style); if (h > .1 || sink > .5) this.sides.push([A, D, za + h, zb + h, nx, ny], [C, B, zb + h, za + h, -nx, -ny]); if (solid) this.walls.push(a[0], a[1], b[0], b[1], Math.max(za, zb) + h); } return this;
+    // where two stretches meet, both end on the line that halves the corner, so that no notch and no overlap is left
+    const n = line.length - 1, shut = n > 2 && Math.hypot(line[0][0] - line[n][0], line[0][1] - line[n][1]) < .01, side = (i) => { const [a, b] = [line[i], line[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / l * w / 2, (b[0] - a[0]) / l * w / 2]; };
+    const corner = (i, k) => { const o = shut ? (k + n) % n : k; if (o < 0 || o >= n) return null; const [p, q] = [side(i), side(o)], x = p[0] + q[0], y = p[1] + q[1], f = w * w / 2 / (x * x + y * y || 1e-9); return f > 2.5 ? null : [x * f, y * f]; };      // too sharp a corner stays as two square ends
+    for (let i = 0; i < n; i++) { const [a, b] = [line[i], line[i + 1]].map((q) => [q[0], q[1], this.height(q)]), [nx, ny] = side(i), e = corner(i, i - 1), g = corner(i, i + 1), [ex, ey] = e || [nx, ny], [gx, gy] = g || [nx, ny], A = [a[0] + ex, a[1] + ey], B = [a[0] - ex, a[1] - ey], C = [b[0] - gx, b[1] - gy], D = [b[0] + gx, b[1] + gy], za = a[2], zb = b[2];
+      this.panel([...B, za - sink], [...C, zb - sink], [...C, zb + h], [...B, za + h], style).panel([...D, zb - sink], [...A, za - sink], [...A, za + h], [...D, zb + h], style).panel([...A, za + h], [...B, za + h], [...C, zb + h], [...D, zb + h], style);
+      if (!e) this.panel([...A, za - sink], [...B, za - sink], [...B, za + h], [...A, za + h], style); if (!g) this.panel([...C, zb - sink], [...D, zb - sink], [...D, zb + h], [...C, zb + h], style);
+      if (h > .1 || sink > .5) this.sides.push([A, D, za + h, zb + h, nx, ny], [C, B, zb + h, za + h, -nx, -ny]); if (solid) this.walls.push(a[0], a[1], b[0], b[1], Math.max(za, zb) + h); } return this;
   }
   // The seawall rail: a round steel tube on dark flat posts that lean over the water, with thin bars between. Water is on the left of the line.
   seaRail(line, { top, post, bar }, { h = 1.08, bars = 6, lean = .22, every = 1.9 } = {}) {
@@ -194,7 +213,7 @@ export class Site {
     const m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uNight: U.uNight, uPx: px, uC: { value: one || new THREE.Color(1, 1, 1) } },
       vertexShader: 'attribute vec4 look; uniform float uPx; varying float vF; varying vec3 vC; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float s = uPx * look.w / -p.z; gl_PointSize = clamp(s, 2.6, 90.); vF = clamp(s / 2.6, .3, 1.); vC = look.rgb; }',
       fragmentShader: 'uniform float uNight; uniform vec3 uC; varying float vF; varying vec3 vC; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.4) * .8 + smoothstep(.42, .1, d); gl_FragColor = vec4(uC * vC * k * vF * uNight, 1.); }' }));
-    m.renderOrder = 5; m.onBeforeRender = (r, _, cam) => { px.value = r.domElement.height / 2 * cam.projectionMatrix.elements[5]; }; m.visible = U.uNight.value > .05; this.moving.push(() => { m.visible = U.uNight.value > .05; }); return m;
+    m.renderOrder = 5; m.onBeforeRender = (r, _, cam) => { px.value = (r.tall || r.domElement.height) / 2 * cam.projectionMatrix.elements[5]; }; m.visible = U.uNight.value > .05; this.moving.push(() => { m.visible = U.uNight.value > .05; }); return m;
   }
 
   // The same for a helicopter on its pad: { x, y, z, a, ground: true, name }, with kind 'helicopter'.
@@ -262,6 +281,9 @@ export class Site {
     geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); this.extra.push(m); return this;
   }
 
+  // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds
+  simpler(geo, [x, y], far = 350) { const m = this.extra.at(-1), near = m.geometry, plain = slim(geo); plain.setAttribute('tone', near.attributes.tone); this.moving.push((dt, w) => { m.geometry = Math.hypot(w.x - x, w.y - y) < far ? near : plain; }); return this; }
+
   // one separate object that a model wants to move by itself; add what moves it to `moving`, called every frame
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
@@ -308,6 +330,6 @@ function glassMaterial(k = 1) {
       }`, fColor: `vec3 vd_ = normalize(cameraPosition - vW), T_ = abs(N.y) > .9 ? vec3(1., 0., 0.) : normalize(vec3(-N.z, 0., N.x)); float side_ = dot(vd_, N) < 0. ? -1. : 1.; vec2 pane_ = vec2(dot(vW, T_) / 1.5, vW.y / 2.4), id_ = floor(pane_), in_ = fract(pane_) - .5;
       vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(.30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
       vec3 r_ = reflect(-vd_, n_), seen_ = behind(r_); if (hall_ > .5) { float out_ = vHall.y * 25. / max(r_.y, .001) * abs(dot(r_, N)); seen_ = mix(vec3(.16, .10, .055) * uHorizon * .5, seen_, r_.y > 0. ? smoothstep(5.5, 7., out_) : 1.) * mix(1., .35, smoothstep(.03, -.05, r_.y)); }      // upwards it mirrors the wooden ceiling of the roof, below the horizon the paving in its shade
-      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), .88, hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;`, vEnd: closer('1.'),        // always in front of a solid part in the same place
+      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;`, vEnd: closer('1.'),        // always in front of a solid part in the same place
   }));
 }

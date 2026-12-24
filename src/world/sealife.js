@@ -10,7 +10,7 @@ const FAR = { seal: 150, bird: 150, heron: 190, orca: 2600 }, BELOW = 55, FEET =
 
 const SIDE = -.05;                               // how far beside the direction of view something still counts, so that long bodies and shadows don't pop up
 // the breath of a whale: a short, hollow puff, then the air it draws in
-const BLOW = { bus: 'nature', level: -20, near: 25, reach: 900, keep: 4, make: (k) => { const d = k.empty(1.9); k.add(d, k.shape(k.filter(k.filter(k.noise(.9), 'band', 620, .5), 'low', 2600), [[0, 0], [.03, 1], [.22, .55], [.9, 0]]), 0, 1); k.add(d, k.shape(k.filter(k.noise(.7), 'band', 1150, .8), [[0, 0], [.3, 1], [.55, .7], [.7, 0]]), .95, .28); return d; } };
+export const BLOW = { bus: 'nature', level: -20, near: 25, reach: 900, keep: 4, make: (k) => { const d = k.empty(1.9); k.add(d, k.shape(k.filter(k.filter(k.noise(.9), 'band', 620, .5), 'low', 2600), [[0, 0], [.03, 1], [.22, .55], [.9, 0]]), 0, 1); k.add(d, k.shape(k.filter(k.noise(.7), 'band', 1150, .8), [[0, 0], [.3, 1], [.55, .7], [.7, 0]]), .95, .28); return d; } };
 
 export class SeaLife {
   constructor(scene, parts, place) {

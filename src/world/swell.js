@@ -9,13 +9,19 @@ const WAVES = [[38, .075, 0], [23, .055, .5], [14, .04, -.75], [8.7, .024, 1.15]
 export const COUNT = WAVES.length, FINE = 460;               // m, how far from the viewer the water is drawn with its waves
 
 // rough: 1 in the usual light breeze, more in stronger wind; the game sets it with breeze()
-export const sea = { t: 0, rough: 1, size: 1, toward: .1, shelter: null };
+// toward: the way the waves run, base: the usual way of the city, veer: how the ripples of ruffle.js are turned and moved for that
+export const sea = { t: 0, rough: 1, size: 1, toward: .1, base: .1, veer: [1, 0, 0, 0], shelter: null };
 const wrap = (v) => v - Math.floor(v / TAU) * TAU, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 // Height above the still sea in metres. x east, y north, t seconds; left out, the moment that is on the screen.
 export function swell(x, y, t = sea.t) { let h = 0; for (const w of WAVES) { const a = sea.toward + w.off; h += w.high * Math.sin((x * Math.cos(a) + y * Math.sin(a)) * w.k + w.at - w.w * t); } return h * sea.size * sea.rough * exposed(x, y); }
-// mean: strength of the wind in m/s
-export function breeze(mean) { sea.rough = clamp((mean / 3.5) ** .8, .5, 2.1); }
+// mean: strength of the wind in m/s. Against the usual direction it has a shorter way over the water, so it raises less.
+export function breeze(mean) { sea.rough = clamp((mean * (.8 + .2 * Math.cos(sea.toward - sea.base)) / 3.5) ** .8, .3, 2.6); }
+// The wind goes round by `by` radians, and the waves with it. They turn about the place x, y: there none of them jumps.
+export function veer(by, x, y) {
+  for (const w of WAVES) { const at = (a) => (x * Math.cos(a) + y * Math.sin(a)) * w.k, a = sea.toward + w.off; w.at = wrap(w.at + at(a) - at(a + by)); }
+  const v = sea.veer, [c, s] = v, a = (sea.toward += by) - sea.base; v[0] = Math.cos(a); v[1] = Math.sin(a); v[2] += (c - v[0]) * x + (s - v[1]) * y; v[3] += (s - v[1]) * x - (c - v[0]) * y;
+}
 
 // 0.12 in a narrow basin, 1 on open water: read from a coarse map, blended between its cells
 export function exposed(x, y) {
@@ -24,7 +30,7 @@ export function exposed(x, y) {
 }
 // The shelter map: how far the nearest land is, for a sky (see skyline.js) that knows where the water is.
 export function settle(sky, set = {}) {
-  sea.size = set.size ?? 1; sea.toward = set.toward ?? .1; const e = sky.e, x = e[0] - RIM, y = e[1] - RIM, w = Math.ceil((e[2] - e[0] + 2 * RIM) / OPEN), h = Math.ceil((e[3] - e[1] + 2 * RIM) / OPEN), d = new Float32Array(w * h), map = new Uint8Array(w * h);
+  sea.size = set.size ?? 1; sea.toward = sea.base = set.toward ?? .1; sea.veer = [1, 0, 0, 0]; const e = sky.e, x = e[0] - RIM, y = e[1] - RIM, w = Math.ceil((e[2] - e[0] + 2 * RIM) / OPEN), h = Math.ceil((e[3] - e[1] + 2 * RIM) / OPEN), d = new Float32Array(w * h), map = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = sky.water(x + (i + .5) * OPEN, y + (j + .5) * OPEN) === null ? 0 : 1e6;
   const pass = (k, i, j, di, dj, c) => { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < w && b < h) d[k] = Math.min(d[k], d[b * w + a] + c); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; pass(k, i, j, -1, 0, 1); pass(k, i, j, 0, -1, 1); pass(k, i, j, -1, -1, 1.414); pass(k, i, j, 1, -1, 1.414); }

@@ -12,6 +12,7 @@ STEP = .9               # metres between two decks that need a railing
 QUAY = 1.1              # height of a walk above the water from which its edge is marked
 ASIDE, GATE = 3.2, 6.   # how far from the edge a path still counts as running along it, and how wide a way down to a dock may be
 EDGES = (16, 17, 18, 19, 20, 21, 30)        # prop kinds that are railings, granite blocks and timber kerbs
+CHAIN = 27                                  # and a chain between posts, which closes a way just the same
 BLOCKS, PIECE = 20, 2.  # the row of granite blocks in src/world/edges.js, and the length of one piece
 parts = lambda g: [l for l in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if l.geom_type == "LineString" and l.length > 1]
 
@@ -56,6 +57,19 @@ def open_heads(P, G):
     print("railings that stood across the end of a footbridge:", len(gone), [(round(P[k][1]), round(P[k][2])) for k in sorted(gone)][:40]); return [p for k, p in enumerate(P) if k not in gone]
 
 
+def open_ways(P, G, lines):
+    """And wherever else a mapped path leads through such a railing, as long as there is floor on both sides of it. A path that the
+    map draws on into the water, to a dock that isn't there, does not open the edge."""
+    from shapely import STRtree
+    rows = [k for k, p in enumerate(P) if int(p[0]) & 63 in (*EDGES, CHAIN)]; bars = [LineString([(P[k][1] + math.sin(P[k][3]) * .8, P[k][2] - math.cos(P[k][3]) * .8), (P[k][1] - math.sin(P[k][3]) * .8, P[k][2] + math.cos(P[k][3]) * .8)]) for k in rows]; tree = STRtree(bars); gone = set(); wet = shapely.union_all([G["sea"], G["lake"]])
+    floor = [G["road_deck"], G["pier"]]; [shapely.prepare(g) for g in (wet, *floor)]; stands = lambda q: not wet.contains(q) or any(g.contains(q) for g in floor)
+    for l in lines:
+        for i in tree.query(l, "crosses"):
+            t = l.project(shapely.get_parts(l.intersection(bars[i]))[0]); a, b = l.interpolate(max(t - 1.6, 0)), l.interpolate(min(t + 1.6, l.length)); u = np.array([b.x - a.x, b.y - a.y]); h = P[rows[i]][3]
+            if abs(math.cos(h) * u[0] + math.sin(h) * u[1]) > .35 * np.hypot(*u) and stands(a) and stands(b): gone.add(rows[i])
+    print("railings that stood across a path elsewhere:", len(gone), [(round(P[k][1]), round(P[k][2])) for k in sorted(gone)][:40]); return [p for k, p in enumerate(P) if k not in gone]
+
+
 def quay_edges(G, ground, props, taken):
     """Granite blocks where a path, a sidewalk, a plaza or other paving runs along the top of a drop to the sea or to a dock. Nobody has
     looked at these places, so they get the plain edge that most of the harbour has. Left alone: beaches, the loop path that pipeline/shore.py
@@ -64,7 +78,8 @@ def quay_edges(G, ground, props, taken):
     rim = G["sea"].buffer(.35).boundary; there = shapely.union_all([shapely.points(p[1], p[2]).buffer(2.4) for p in props if p[0] in EDGES])
     gates = [l.buffer(.3) for l in parts(rim.intersection(G["pier"].buffer(.6))) if l.length < GATE]          # where a gangway comes ashore, and no wider
     shore_ = np.load(CACHE / "fore.npy", mmap_mode="r"); loop = getattr(G["paving"], "loop", Polygon()).buffer(8)
-    line = rim.intersection(hard).difference(shapely.union_all([of("sand").buffer(5), taken, there, loop, shore.stone().buffer(6), G["road_deck"].buffer(1.), *gates])); out = []
+    line = rim.intersection(hard).difference(shapely.union_all([of("sand").buffer(5), taken, there, loop, shore.stone().buffer(6), *gates])); out = []
+    deck = np.load(CACHE / "deck1.npy", mmap_mode="r"); decks = G["road_deck"].buffer(1.); shapely.prepare(decks)
     for l in parts(line):
         l = l.simplify(.4); n = round(l.length / PIECE)
         if n < 2: continue
@@ -74,6 +89,7 @@ def quay_edges(G, ground, props, taken):
             if G["sea"].contains(Point(x + nx, y + ny)): nx, ny, a_ = -nx, -ny, a_ + math.pi
             j, i = int(y + ny * 2 + OY - Y0), int(x + nx * 2 + OX - X0)
             if not (0 <= j < ground.shape[0] and 0 <= i < ground.shape[1]): continue
+            if decks.contains(Point(x, y)) and not np.nanmin(np.append(deck[max(0, j - 2):j + 3, max(0, i - 2):i + 3], np.inf)) - ground[j, i] > 3: continue      # the bridge itself begins here. A quay below a high one has its edge
             foot = int(shore_[int(y - ny * 2 + OY - Y0), int(x - nx * 2 + OX - X0)]) & 1023; foot = max(foot / 100 - 1, CFG["sea_level"]) if foot else CFG["sea_level"]      # rock or sand below the edge, where the scan saw it
             if ground[j, i] - foot > QUAY: out.append([BLOCKS, x, y, a_ - math.pi / 2])
     print("stone edge along quays that nobody described:", len(out) * PIECE, "m"); return out

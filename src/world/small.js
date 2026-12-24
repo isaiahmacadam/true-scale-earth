@@ -20,7 +20,7 @@ export function without(geo, size) { const g = new THREE.BufferGeometry(); g.att
 const eye = new THREE.Vector3(), box = new THREE.Box3();
 // metres covered by one pixel at the nearest point of a box, and the way there
 export function away(mesh, camera) { box.copy(mesh.geometry.boundingBox).applyMatrix4(mesh.matrixWorld); return box.distanceToPoint(eye.setFromMatrixPosition(camera.matrixWorld)); }
-export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements[5] * renderer.domElement.height);
+export const pixel = (renderer, camera) => 2 / (camera.projectionMatrix.elements[5] * (renderer.tall || renderer.domElement.height));
 
 // Does the shadow of a box fall where the shadow map is used, within `reach` of the viewer? Further off the shadow from the city's
 // height map takes over. The box is moved along the light, step by step, until it is below the ground it stands on.

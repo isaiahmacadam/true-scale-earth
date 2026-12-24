@@ -14,10 +14,10 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 
 async function shoot(views) {
   const page = await browser.newPage({ viewport: { width: W, height: H } }); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; }); page.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) { console.error('ERROR', m.text().slice(0, 300)); process.exitCode = 1; } });
-  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); if (process.env.QUALITY) await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY); await page.addStyleTag({ content: '#ui { display: none }' });
+  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 }); if (process.env.QUALITY) await page.evaluate((q) => globalThis.game.set('quality', q), process.env.QUALITY); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' });
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
-      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.();
+      const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.(); await g.peaks?.();
       for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, v.reach || 600) < 1); i++) await new Promise((r) => setTimeout(r, 50));
       g.sky.hour = g.state.hour; g.sky.rain = g.state.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86, clear: .3 }[g.state.weather]; g.sky.update(0, true); g.step(.016); g.step(.016);
       // a room you can walk into is built once you are near it

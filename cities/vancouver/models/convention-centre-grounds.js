@@ -33,8 +33,9 @@ export const RAMP = [[233.35, 647.24, 3.5], [235.52, 649.86, 3.5]];
 export const at = { x: 250, y: 570, radius: 220 };
 
 export function build(s) {
-  s.clear([[306, 614.2], [308.7, 618.7], [318, 612.9], [322.4, 606.4], [320, 607.2], [315, 609]], -2);                      // below the platform of the seaplane docks, so that the wall behind it reaches down
-  s.clear([[143, 586.5], ...LOW.map(([a]) => a.slice(0, 2)), [318, 612.9], [321.2, 607.4], [328.5, 604.4], [351.5, 594.8], [410, 570.3], [463, 551.3], [508, 536.5], [495, 515.3], [466, 473], [440.3, 430.5], [441, 412.5], [446, 402], [458, 415], [500, 480], [530, 545], [470, 575], [330, 632], [252, 664], [222, 652], [180, 622], [143, 600]], -2);
+  s.clear([[306, 614.2], [308.7, 618.7], [318, 612.9], [322.4, 606.3], [320, 607.2], [315, 609]], -2);                      // below the platform of the seaplane docks, so that the wall behind it reaches down
+  // the harbour in front of the walk, up to the very line of its wall: a strip of old land left between the two would show in front of the concrete
+  s.clear([[143, 586.5], ...LOW.map(([a]) => a.slice(0, 2)), [318, 612.9], [322.4, 606.3], [328.5, 604], [351.5, 594.4], [378, 583.6], [410, 570.3], [431, 561.7], [463, 551.3], [486, 543.8], [508, 536.5], [495, 515.3], [466, 473], [440.3, 430.5], [441, 412.5], [446, 402], [458, 415], [500, 480], [530, 545], [470, 575], [330, 632], [252, 664], [222, 652], [180, 622], [143, 600]], -2);
   const rows = WALK.map(([a, b]) => Site.across(a, b, CUTS));
   // pale bands cross the bricks every nine metres
   const cross = []; for (let i = 3; i < WALK.length - 1; i++) { const [[a, b], [c, d]] = [WALK[i], WALK[i + 1]], n = Math.max(1, Math.round(Math.hypot(c[0] - a[0], c[1] - a[1]) / 9)); for (let k = 0; k < n; k++) { const t = (k + .5) / n, m = (p, q) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; cross.push({ line: [m(a, c), m(b, d)], width: .35, style: edge, on: brick }); } }

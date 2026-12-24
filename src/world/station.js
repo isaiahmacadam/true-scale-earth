@@ -43,6 +43,8 @@ export function well(s, f, { S0, S1, t0, t1, drop = 5.5, lanes = [], lip = .95 }
   s.steps(f(foot, t0, z), f(foot, t1, z), f(S0, t0, null), f(S0, t1, null), floor, { rise: .17 }); s.ground([f(foot, t0, z), f(S1, t0, z), f(S1, t1, z), f(foot, t1, z)], floor);
   for (const [a, b] of [[t0 - W, t0], [t1, t1 + W]]) for (const [A, B] of [[S0, (S0 + S1) / 2], [(S0 + S1) / 2, S1 + W]]) box(s, f, A, B, a, b, z - .3, Math.max(ground(s, f, A, a), ground(s, f, B, a)) + lip, tile);
   box(s, f, S1, S1 + W, t0, t1, z - .3, ground(s, f, S1, (t0 + t1) / 2) + lip, tile); door(s, f, S1, t0 + .5, t1 - .5, z); for (const t of lanes) flight(s, f, foot, z + .1, S0 + .3, top + .1, t, 1.15);
+  for (let i = 1; i < lanes.length; i++) { const a = lanes[i - 1] + .575, b = lanes[i] - .575, e = S0 + .3; if (b - a > .4) continue;        // a narrow gap between two of them has a cover and closed ends
+    s.panel(f(foot, a, z + 1), f(e, a, top + 1), f(e, b, top + 1), f(foot, b, z + 1), steel); for (const [S, h] of [[foot, z], [e, top]]) s.panel(f(S, a, h - .6), f(S, b, h - .6), f(S, b, h + 1), f(S, a, h + 1), steel); }
   s.rod(f(foot, t0 + .1, z + .95), f(S0, t0 + .1, top + .95), .03, steel, 5); s.rod(f(foot, t1 - .1, z + .95), f(S0, t1 - .1, top + .95), .03, steel, 5); return z;
 }
 // a wide lit doorway in a wall that faces the way we came from, with closed glass doors: the station behind it isn't built

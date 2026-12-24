@@ -4,9 +4,20 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- A sharper picture at the same speed: where the city is drawn with fewer dots than your screen has, edges and fine lines are now rebuilt instead of blurred. Fewer short stops when you first see something new.
+- Footbridges over the water have their real shape, with an open railing along a smooth edge: the curved bridge in Yaletown, Canoe Bridge at the Olympic Village and others. No railing stands across a path any more.
+- Phones have less to draw in old streets and beside old buildings.
+- Three grand old buildings at Granville, Hastings and Pender are shaped after the real ones: the temple bank of 1908 with its tall columns and the street clock, whose hands show the time, the stone bank of 1916, and ten storeys of cream terra cotta on granite piers.
+- The great old department store at Granville and Georgia stands there as it is: cream glazed clay, columns four storeys high, a carved cornice, a balustrade and the long glass canopy, empty and dark for now.
+- Outdoor stairs are real stairs now, about 300 of them, with landings and handrails: the Keefer Steps, the way down to Third Beach, the steps round the stadiums and many more. Before, most were bare slopes.
+- Lifetime Membership, the big outdoor store on 2nd Avenue at Quebec Street, is a building of its own: timber behind glass, a long wooden canopy, canoes in the atrium, sloping green roofs and a painted lane.
 - The start page is calmer. Press the name of the city to see the cities, the keys fold out beside it, and it fits every screen without scrolling.
 - The first visit is smooth: the game measures your computer or phone before it shows the first picture, picks the sharpness it can hold, and keeps adapting while the city is still loading.
 - Stone and concrete walls along the water no longer look stretched where they run at an angle, and their courses run on round every bend.
+- More of the city's well-known sculptures: the fourteen laughing men at English Bay, the Girl in a Wetsuit on her rock, Harry Jerome in full stride, and at Sunset Beach the two giant rings, lit at night, and the thirteen arcs of rusted steel. The Joe Fortes fountain stands in Alexandra Park, the King Edward VII fountain beside the Art Gallery.
+- The Angel of Victory lifts her soldier in front of Waterfront Station.
+- The Crab of polished steel stands in its round pool in Vanier Park, with the jets playing between its claws. The Drop on the waterfront is as slim as the real one and leans out to the east.
+- The North Shore mountains have their true ridge lines, with The Lions as two peaks: dark forest, bare rock, snow that comes and goes with the date, ski runs that are lit on winter evenings, and clearer air on fine days.
 - The Stanley Park seawall has a level, smooth path, a granite wall of fitted stones with weed at its foot, and real sandstone cliffs beside it. Benches everywhere look at the water or at the path, and nothing lies on the paths any more.
 - The walks along the quays, from Harbour Green Park and Coal Harbour to False Creek, are flat from side to side and no longer rise and dip. Brick, pale strip and bike path meet in even lines.
 - People in passing have something to say: about 260 dry local lines and short talks about the rent, the rain, the mountains and the geese. They fit the place, the weather, the season, the hour and what you are doing, and rarely come twice.

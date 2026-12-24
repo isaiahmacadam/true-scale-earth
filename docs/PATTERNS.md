@@ -6,13 +6,17 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 |---|---|---|
 | A landmark | [templates/landmark.js](../templates/landmark.js) | `cities/vancouver/models/jack-poole-plaza.js` |
 | A row of old shops, building by building | [OLD-STREETS.md](OLD-STREETS.md) | `cities/vancouver/models/water-street-west.json` |
+| A church or another Gothic building | [CHURCHES.md](CHURCHES.md) | `cities/vancouver/models/christ-church.js` |
+| An old bank, store or other building with columns | [OLD-BUILDINGS.md](OLD-BUILDINGS.md) | `cities/vancouver/models/old-department-store.js` |
 | Doors, lobbies and wall colours of ordinary buildings | [STREET-LEVEL.md](STREET-LEVEL.md) | `cities/vancouver/street/hastings.json` |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
 | Sheds and halls whose roofs come from the laser scan | [SHEDS.md](SHEDS.md) | `cities/vancouver/models/granville-island-market.json` |
 | A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
 | A bench, sign or other street object | [templates/prop.js](../templates/prop.js) | `src/world/props.js` |
+| Building sites with fences, frames and cranes | a list of building permits for the city, then `pipeline/21_sites.py` | `src/world/sites.js` |
 | A flag | `s.flag()` or `raise()`, with the design in [src/world/flags.js](../src/world/flags.js) | `cities/vancouver/models/city-hall-grounds.js` |
+| Paving between a sloping street and a level deck | `s.ground()` for an outline, `s.run()` for a path. Both lay it evenly ([src/world/even.js](../src/world/even.js)), so it doesn't look like waves | `cities/vancouver/models/robson-square.js` |
 | A surface | [templates/surface.js](../templates/surface.js) | `src/core/surfaces.js` |
 | A sound | a line in [src/sound/recipes.js](../src/sound/recipes.js), or `sound.learn()` in a city's model | `cities/vancouver/models/city-sounds.js` |
 | A vehicle to ride, only after the maintainer's yes | [templates/vehicle.js](../templates/vehicle.js) | `src/play/scooter.js` |
@@ -28,7 +32,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.
 8. **Add no library or framework** without the maintainer's yes.
 
-9. **Play sounds through the shared mix.** `sound.play('gull', { x, y, z })` for one, `sound.voice('car', { x, y, z })` for one that goes on. Never create audio nodes yourself. `node tools/listen.mjs` rides through the city and says whether something is too loud or clicks.
+9. **Play sounds through the shared mix.** `sound.play('gull', { x, y, z })` for one, `sound.voice('car', { x, y, z })` for one that goes on. Never create audio nodes yourself. `node tools/hear.mjs <folder>` saves every single sound to listen to, and `node tools/listen.mjs` rides through the city and says whether something is too loud or clicks.
 
 ## Budgets
 

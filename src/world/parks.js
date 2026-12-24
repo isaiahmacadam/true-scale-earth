@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Courts, fields and playgrounds: painted lines, nets, hoops, goals, backstops, fences and play equipment. Where they lie and what is
 // played there comes from parks.json (pipeline/18_parks.py). Everything of one place is joined into two shapes, so a park costs two
-// orders to the graphics chip. Fetched after the start. 3D made with: Claude Opus 5.6.
+// orders to the graphics chip. Fetched after the start, together with the building sites, which are made of the same parts (sites.js). 3D made with: Claude Opus 5.6.
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
@@ -10,8 +10,8 @@ import { slim } from './slim.js';
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
 // what a piece of the flat shape shows; the shader below draws it
-const S = { plain: 0, tennis: 1, pickleball: 2, full: 3, half: 4, soccer: 5, rugby: 6, hockey: 7, ball: 8, cricket: 9, net: 10, chain: 11, sand: 12, bowls: 13, goal: 14 };
-const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
+export const S = { plain: 0, tennis: 1, pickleball: 2, full: 3, half: 4, soccer: 5, rugby: 6, hockey: 7, ball: 8, cricket: 9, net: 10, chain: 11, sand: 12, bowls: 13, goal: 14 };
+export const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 const steel = { c: '#8e9599', r: .45, m: .5 }, black = { c: '#1d2022', r: .6 }, white = { c: '#e9e9e4', r: .45 }, orange = { c: '#d2581f', r: .5 }, timber = { c: '#7a5b3c', r: .9 };
 
 // the part of a shape inside a square
@@ -21,7 +21,7 @@ function clip(poly, x0, y0, x1, y1) {
 }
 
 // Flat pieces that lie on the ground, and upright ones: every corner knows its place on the court, the size of the court, a colour and what is drawn there
-class Sheet {
+export class Sheet {
   constructor(ground, x, y, z) { Object.assign(this, { ground, x, y, z, pos: [], nor: [], at: [], tone: [], idx: [] }); }
   corner(x, y, z, n, u, v, L, W, c, k) { this.pos.push(x - this.x, z - this.z, this.y - y); this.nor.push(...n); this.at.push(u, v, L, W); this.tone.push(...c, k); return this.pos.length / 3 - 1; }
   // a shape in measures of the court (along, across), laid over the ground in squares
@@ -74,7 +74,7 @@ function flat() {
 
 // --- what stands there, each in its own measures: x forward, z to the right, on a kit that is turned afterwards ----------------------
 // Kit pieces are placed by `on`: along and across from a middle, height above the ground there.
-class Stand {
+export class Stand {
   constructor(k, ground, c) { Object.assign(this, { k, ground, c, solid: [] }); }
   from(x, y, a) { const C = Math.cos(a), Q = Math.sin(a), z = this.ground(x, y); return { a, at: (u, v) => [x + C * u - Q * v, y + Q * u + C * v], z }; }
   p(f, u, v, h) { const [x, y] = f.at(u, v); return [x - this.c[0], f.z + h - this.c[2], this.c[1] - y]; }
@@ -115,7 +115,7 @@ const ACRYLIC = [[[.030, .072, .042], [.018, .040, .082]], [[.030, .072, .042], 
 
 // where on a playground there is room: places by how far they are from the rim and from what already stands there. taken: x, y, radius
 // of what a landmark model has put there itself, `_models.play` in landmarks.json
-function places(poly, want, taken = []) {
+export function places(poly, want, taken = []) {
   const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), off = (x, y) => { let d = 1e9, inside = false; for (let i = 0; i < poly.length; i++) { const [ax, ay] = poly[i], [bx, by] = poly[(i + 1) % poly.length], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t)); if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside; } return inside ? d : -d; };
   const spots = [], got = []; for (let i = 0; i < taken.length; i += 3) got.push({ x: taken[i], y: taken[i + 1], r: taken[i + 2] }); const n = got.length; for (let y = Math.min(...Y); y < Math.max(...Y); y += .8) for (let x = Math.min(...X); x < Math.max(...X); x += .8) { const d = off(x, y); if (d > .9) spots.push([x, y, d]); }
   for (const [name, r] of want) { let best = null; for (const s of spots) { if (s[2] < r) continue; let free = 1e9; for (const g of got) free = Math.min(free, Math.hypot(g.x - s[0], g.y - s[1]) - g.r); if (free < r) continue; const v = Math.min(s[2], 6) - Math.min(free, 12) * .4 + chance(s[0], s[1], r) * .8; if (!best || v > best.v) best = { v, x: s[0], y: s[1], r, name }; } if (best) got.push(best); }
@@ -154,15 +154,18 @@ export function place(o, ground) {
 }
 
 export class Parks {
-  constructor(scene, { city, terrain, low = false }) { Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'prop', slim: true }); }
+  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'prop', slim: true }); }
   take(d) { this.list = d.fields.map((o) => { const p = o.k === 'courts' ? o.c[0].slice(1, 3) : o.o ? [o.o[0], o.o[1]] : [o.x, o.y]; return { o, x: p[0], y: p[1], made: null }; }); return this; }
-  async load(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${url}: ${r.status}`); return this.take(await r.json()); }
+  async load(url) { const r = await fetch(url); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
+  // a city with a list of building permits has building sites too, in a file beside this one
+  async more(url) { const r = await fetch(url).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
   update(x, y, up = 0, reach = 1) {
+    if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
     if (Math.hypot(x - this.at[0], y - this.at[1], (up - (this.up || 0)) * .5) < 8 && reach === this.reach) return; this.at = [x, y]; this.up = up; this.reach = reach; let room = 1; const q = Math.min(1.2, reach);
     for (const [i, p] of this.list.entries()) { const d = Math.hypot(p.x - x, p.y - y, up); if (p.made) { if (d > FAR * q) this.drop(p); else { p.made.flat.visible = d < (NEAR + 60) * q; if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90; } } else if (d < NEAR * q) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; return; } this.make(p, i); } }
   }
   make(p, i) {
-    const g = place(p.o, this.ground), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
+    const g = (p.place || place)(p.o, this.ground), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
     p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(slim(g.kit), this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
   }
   drop(p) { for (const m of [p.made.flat, p.made.kit]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.city.dropWalls(p.made.keys, p.made.id); p.made = null; }

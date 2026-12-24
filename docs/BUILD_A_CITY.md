@@ -24,7 +24,7 @@ This is how Vancouver is built and how every new city starts. Each stage has a c
 ## Start a new city
 
 1. Look in `packs/regions/` whether somebody is working on it, then open an issue with the form "I want to help".
-2. Copy `templates/city/` to `cities/<city>/` and fill in every line marked TODO.
+2. Copy `templates/city/` to `cities/<city>/` and fill in every line marked TODO. Make the area in `extent` a multiple of 400 m wide and high, such as 2,000 by 2,000, or pieces of ground are missing. If it grows later, set `grid` to the first corner and grow in steps of 400 m.
 3. Do stage 0, and offer it as your first pull request. It is small, and it shows early if a city can't be done yet. [Which data may go in](DATA_SOURCES.md) lists scans and licences, and `check_place.py` checks position, size and sources. No height scan? Read [Keep it true](../CONTRIBUTING.md#keep-it-true) first.
 4. Stop here unless the city is open for building. If it is, do stage 1 with the steps under "Add a city" in [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-city).
 5. Draw the borders of the neighbourhoods with official ones where they exist, and add them to the region's file.

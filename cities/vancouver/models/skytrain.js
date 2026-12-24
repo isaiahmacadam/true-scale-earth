@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The SkyTrain above ground: the track on its guideway from the tunnel mouth below Beatty Street to the edge of the map, the
-// stations Stadium-Chinatown and Main Street-Science World, and the trains. 3D made with: Claude Opus 5.6
+// The SkyTrain above ground: the track on its guideway from the tunnel mouth below Beatty Street to the edge of the map, the stations
+// Stadium-Chinatown and Main Street-Science World, the turning tracks behind Waterfront Station, and the trains. 3D made with: Claude Opus 5.6
+// Which stretches lie above ground: cities/vancouver/rail.json, compared with the tunnels and bridges of the map by tools/check-rails.mjs.
 // Measured in the federal laser scan (2016): track heights (pipeline/12_rail.py), the outline, height and length of both
 // station roofs, canopies and platforms. Track lines and platforms: OpenStreetMap, 2026-12. Cars 17.03 m long, trains of four
 // and five, 80 km/h: Wikipedia, "SkyTrain (Vancouver) rolling stock", read 2026-12-23. A train every 2 to 3 minutes in the peak,
@@ -11,6 +12,8 @@ import data from './skytrain.json' with { type: 'json' };
 import { FINISH } from '../../../src/world/site.js';
 import { Track, Trains } from '../../../src/life/trains.js';
 import { FLOOR, RailCars, layTrack } from '../../../src/world/railcar.js';
+import { build as broadway } from './broadway-guideway.js';
+import { tower, turning } from './skytrain-mouths.js';
 import { build as entrances } from './station-entrances.js';
 import { M, bench, box, every, flight, frame, ground, house, mix, platform, ring, skin } from '../../../src/world/station.js';
 
@@ -25,12 +28,15 @@ const MAIN = frame([1499, -1275], [1456.8, -1266.9, 1539.8, -1288.5]), STADIUM =
 
 export function build(s) {
   entrances(s);      // the ways down to the stations below the ground, in the same model to save draw calls
-  const rows = Object.values(data.tracks).map((t) => level(s, t)), rail = (f, S, t) => { const [x, y] = f(S, t, 0); let best = 1e9, z = 0; for (const r of rows.flat()) { const d = Math.hypot(r[0] - x, r[1] - y); if (d < best) { best = d; z = r[2]; } } return z; };
-  rows.forEach((r) => layTrack(s, r));
-  mainStreet(s, rail(MAIN, 0, 5)); stadium(s, rail(STADIUM, 0, 5));
-  const tracks = Object.values(data.tracks).map((t, i) => new Track({ p: rows[i].flatMap(([x, y, z]) => [x, y, z]), step: t.step, from: t.seen[0], length: t.hidden[1] > t.seen[1] ? t.hidden[1] : t.seen[1], stops: t.stops, out: t.out }));
-  const cars = new RailCars(s, new Trains(tracks, { every: EVERY, kinds: [4, 5, 4, 4, 5] })); s.moving.push((dt, w) => cars.update(dt, w));
+  const { idle } = data, lines = Object.values(data.tracks).map((t) => t.parts.map((q) => q.kind === 'ground' ? flat(q) : level(s, q))), up = [...lines.flat().filter((r) => !r.ground), level(s, idle['Stadium, third platform'])], rail = (f, S, t) => { const [x, y] = f(S, t, 0); let best = 1e9, z = 0; for (const r of up.flat()) { const d = Math.hypot(r[0] - x, r[1] - y); if (d < best) { best = d; z = r[2]; } } return z; };
+  up.forEach((r) => layTrack(s, r)); turning(s, [...lines.flat().filter((r) => r.ground), flat(idle['Waterfront, second turning track'])]); broadway(s);
+  mainStreet(s, rail(MAIN, 0, 5)); stadium(s, rail(STADIUM, 0, 5)); tower(s, up);
+  const names = Object.keys(data.tracks), tracks = Object.values(data.tracks).map((t, i) => new Track({ parts: t.parts.map((q, k) => ({ from: q.from, step: q.step, p: lines[i][k].flatMap(([x, y, z]) => [x, y, z]) })), length: t.length, stops: t.stops, out: t.out }));
+  const cars = new RailCars(s, new Trains(tracks, { every: EVERY, kinds: [4, 5, 4, 4, 5], then: names.map((n) => names.indexOf(data.tracks[n].then)) })); s.moving.push((dt, w) => cars.update(dt, w));
 }
+
+// a track on the land, with the heights of the scan
+function flat({ p }) { const o = []; for (let i = 0; i < p.length; i += 3) o.push([p[i], p[i + 1], p[i + 2] + .06, false]); o.ground = true; return o; }
 
 // The rail head along a track. The guideway of the game follows the same scan a little more smoothly, so the track takes its
 // height wherever there is one, and the scan's where another deck lies above it or the guideway is missing.
@@ -77,6 +83,9 @@ function stadium(s, rail) {
   const bend = Array.from({ length: 7 }, (_, i) => { const q = i / 6 * Math.PI / 2; return [-35 + 4 * Math.sin(q), P - .4 - (P - .4 - R) * (1 - Math.cos(q))]; }); for (let i = 0; i < 6; i++) s.panel(f(bend[i][0], -14.6, bend[i][1]), f(bend[i][0], 3, bend[i][1]), f(bend[i + 1][0], 3, bend[i + 1][1]), f(bend[i + 1][0], -14.6, bend[i + 1][1]), roof);
   const arch = Array.from({ length: 11 }, (_, i) => [-53.5 - 3.4 * Math.cos(i / 10 * Math.PI), P + 2.7 * Math.sin(i / 10 * Math.PI)]); for (let i = 0; i < 10; i++) s.panel(f(arch[i][0], -8, arch[i][1]), f(arch[i][0], 3, arch[i][1]), f(arch[i + 1][0], 3, arch[i + 1][1]), f(arch[i + 1][0], -8, arch[i + 1][1]), glass, s.glass), s.rod(f(arch[i][0], -8, arch[i][1]), f(arch[i][0], 3, arch[i][1]), .05, steel, 4);
   house(s, f, -87, -65, -7.5, 8.4, P - 1.2, 24); box(s, f, -88, -64, -8.4, 9.2, 24, 24.5, roof); box(s, f, -78, -72, 0, 6, 24.5, 26, light); { const [x, y] = f(-76, 0, 0); s.lamp?.(x, y, P, 4, { reach: 18 }); }
-  // the tunnel mouth: a wall with an opening for each track, dark behind
-  for (const [t0, t1] of [[-14.6, -11.9], [-7.6, -7], [-2.7, 2.6], [7.2, 9.5]]) box(s, f, -66, -64.8, t0, t1, z - 2.4, P - .8, concrete); box(s, f, -66, -64.8, -14.6, 9.5, rail + 4.3, P - .8, concrete); box(s, f, -66.9, -66.3, -14.6, 9.5, z - 2.4, P - .8, concrete); box(s, f, -66.3, -66, -14.6, 9.5, z - 2.4, P - .8, black);
+  // the hill beside the tunnel mouth is cut away for the track towards downtown, between two walls
+  { const land = (S, t) => { const [x, y] = f(S, t, 0); return s.terrain.level(x, y); }, bed = (S, t) => { const [x, y] = f(S, t, 0); return [x, y, Math.min(rail - 1.9, land(S, t))]; }; s.run([-66.2, -61, -57.5, -54].map((S) => [bed(S, 2.4), bed(S, 7.7)]), { c: '#8a8780', r: 1 }, { step: 4 });
+    for (const S of every(-64.8, -54.8, 2.5).slice(0, -1)) for (const [a, b] of [[2.1, 2.4], [7.7, 8.1]]) { const top = Math.max(land(S, b), land(S, a), land(S + 2.5, a), rail - 1.9) + .45; box(s, f, S, S + 2.5, a, b, Math.min(land(S + 2.5, b), rail - 1.9) - .4, Math.min(top, z + 2.2), concrete); } }
+  // the tunnel mouth: a wall with two openings, dark behind. The track of the third platform joins the one from downtown just there
+  for (const [t0, t1] of [[-14.6, -8.7], [-2.7, 2.6], [7.2, 9.5]]) box(s, f, -66, -64.8, t0, t1, z - 2.4, P - .8, concrete); box(s, f, -66, -64.8, -14.6, 9.5, rail + 4.3, P - .8, concrete); box(s, f, -66.9, -66.3, -14.6, 9.5, z - 2.4, P - .8, concrete); box(s, f, -66.3, -66, -14.6, 9.5, z - 2.4, P - .8, black); (s.mouths ||= []).push(...[-6.6, -4.8, 4.9].map((t) => f(-65.4, t, rail)));
 }

@@ -29,5 +29,5 @@ export function hand(q, { turn = 1, curl = .25, spread = .12, thumb = .5 } = {})
 // A shoe or the foot of a boot: the ankle above the heel is the origin, y runs along the foot, the sole lies .085 below. turn: 1 for the right foot, -1 for the left
 export function shoe(q, { turn = 1, wide = 1 } = {}) {
   const T = -turn, sole = [[0, -.045, -.074, .033 * wide], [.004 * T, .03, -.074, .035 * wide], [.012 * T, .11, -.074, .044 * wide], [.004 * T, .17, -.074, .034 * wide]];
-  q.limb([[0, -.03, -.03, .042], [.002 * T, .05, -.035, .043], [.008 * T, .115, -.05, .04], [.005 * T, .165, -.057, .03]], { k: .02 }).limb(sole, { flat: [[0, 0, 1], .28], k: .006, square: true }).part((x, y, z) => -.086 - z, [-.12, -.12, -.2], [.12, .26, -.07], { cut: true, k: .003 });
+  q.limb([[0, -.03, -.03, .042], [.002 * T, .05, -.035, .043], [.008 * T, .115, -.05, .04], [.005 * T, .165, -.057, .03]], { k: .02 }).limb(sole, { flat: [[0, 0, 1], .28], k: .006, square: true }).part((x, y, z) => z + .086, [-.12, -.12, -.2], [.12, .26, -.08], { cut: true, k: .003 });
 }

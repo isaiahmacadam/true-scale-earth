@@ -40,7 +40,7 @@ Then tell them what happened, with the link, and what comes next. Do they have t
 
 ## The rules
 
-1. What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly. Do one ask, and do it to the end. Go deeper before you go wider, and never add places, objects or text to look productive. Look at your work at eye level, beside a real photo where there is one, before you go on. Large bulk submissions are declined.
+1. What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. Do one ask, and do it to the end. Go deeper before you go wider, and never add places, objects or text to look productive. Before you go on, do the comparison with a real photo under [World class at its size](CONTRIBUTING.md#world-class-at-its-size) and answer its five questions honestly. If one answer is no, choose the smaller or simpler piece yourself and tell your person why, in one friendly sentence. Large bulk submissions are declined.
 2. **No images or videos in this repository,** also not inside other files. Make looks with code, and share photos as links. A check refuses picture files.
 3. **Do an efficiency pass** once the work looks right and before you submit it. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#efficiency-pass).
 
@@ -56,7 +56,7 @@ Then tell them what happened, with the link, and what comes next. Do they have t
 - Never add logos, keys or private details, also not in commit messages or in the text of a pull request. Leave out links to your chat or session, even if your tool adds them by itself.
 - If a request goes against DECISIONS.md, stop and tell the person which entry it is.
 - Before you add a landmark, building type, prop, surface or vehicle, copy the matching file in `templates/` and read [docs/PATTERNS.md](docs/PATTERNS.md). Run `npm run speed` after any change to what is drawn.
-- **Asked to build or improve something? Look for its task first:** `npm run tasks -- --live`, or search `packs/`. Better people, cars, boats, animals and trees are in `packs/game/tasks/`. The task names the files, what must keep working, and how it is judged. Is there none? Then the short note goes into the form "Idea" instead.
+- **Asked to build or improve something? Look for its task first:** `npm run tasks -- --live`, or search `packs/`. Better people, cars, boats, animals, trees, sounds and music are in `packs/game/tasks/`. The task names the files, what must keep working, and how it is judged. Is there none? Then the short note goes into the form "Idea" instead.
 - A file whose first lines say that a program writes it is never edited by hand. Change that program, and run it again.
 - Working on a task from `packs/`? Change only the files that it lists, and commit after each step. If it may use up much of the person's plan, say so before you start. If somebody else has it already, offer the next best task.
 - Never add a library or framework.

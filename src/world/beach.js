@@ -21,7 +21,7 @@ export function beaches({ meta: { w, h, cell, x, y }, beach, far, deep, lawn, li
   for (let j = 0, k = 0; j < h; j++) for (let i = 0, a = 0, b = 0, c = 0; i < w; i++, k++) { px[k * 4] = beach[k] && beach[k] * free(i, j); px[k * 4 + 1] = a += far[k]; px[k * 4 + 2] = b += deep[k]; px[k * 4 + 3] = c += lawn[k]; }
   // beyond its edge the card repeats the outermost dots without end, so those must say: no beach here
   const none = (i, j) => px.set([0, 255, 255, 0], (j * w + i) * 4); for (let i = 0; i < w; i++) { none(i, 0); none(i, h - 1); } for (let j = 0; j < h; j++) { none(0, j); none(w - 1, j); }
-  for (let i = 0; i < line.length; i += 3) out.push({ x: line[i], y: line[i + 1], s: line[i + 2] / 100 * free((line[i] - x) / cell | 0, (line[i + 1] - y) / cell | 0) }); return { w, h, cell, x, y, px, line: out, wall };
+  for (let i = 0; i < line.length; i += 3) out.push({ x: line[i], y: line[i + 1], s: line[i + 2] / 100 * free((line[i] - x) / cell | 0, (line[i + 1] - y) / cell | 0) }); return { w, h, cell, x, y, px, line: out, wall: wall?.slice() };      // a copy, or these few numbers keep the whole file of 7 MB in memory
 }
 
 const ROOTS = new Set([2, 4, 8, 9, 10, 32]);      // lawn, sand, gravel, forest floor and grass, as numbered in core/materials.js

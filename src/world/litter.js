@@ -3,7 +3,7 @@
 // step and slope. A small map around the rider says how thickly they lie, and in which colour.
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
-import { look, SPREAD } from '../life/season.js';
+import { KINDS, look, SPREAD } from '../life/season.js';
 
 const N = 256, CELL = 1.5, HALF = N * CELL / 2;            // cells across, metres each
 export const AROUND = HALF, STEP = 24;                    // how far the map reaches, and how far the rider goes before it is drawn anew
@@ -30,7 +30,7 @@ export class Litter {
     this.sum = new Float32Array(N * N * 2 * 4); this.map = new THREE.DataTexture(new Uint8Array(N * N * 2 * 4), N, N * 2, THREE.RGBAFormat); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
     U.uLitter.value = this.map; U.uScatter.value = scatterTexture(); this.kinds = null; this.on(196);
   }
-  on(day) { this.kinds = Array.from({ length: 13 }, (_, k) => [look(k, day + SPREAD), look(k, day - SPREAD)]); this.any = this.kinds.some(([a, b]) => a.leaves + a.petals + b.leaves + b.petals > .01); }
+  on(day) { this.kinds = KINDS.map((_, k) => [look(k, day + SPREAD), look(k, day - SPREAD)]); this.any = this.kinds.some(([a, b]) => a.leaves + a.petals + b.leaves + b.petals > .01); }
   begin(x, y) { this.x = Math.round(x / CELL) * CELL; this.y = Math.round(y / CELL) * CELL; if (this.any || this.full) this.sum.fill(0); this.full = false; }
   // a tree at x, y with crown radius r: kind of year and seed
   tree(x, y, r, kind, seed) {

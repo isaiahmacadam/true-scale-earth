@@ -15,7 +15,7 @@ export { breeze, swell } from './swell.js';
 
 // uSwell and uShelter: the waves, uFine: middle of the fine water and its radius, uRipple: wakes and rings, all read through the
 // functions in SWELL and RIPPLES
-export const SEA = { uSwell: { value: Array.from({ length: COUNT }, () => new THREE.Vector4()) }, uShelter: { value: null }, uShelterAt: { value: new THREE.Vector4() }, uFine: { value: new THREE.Vector3(0, 0, FINE) }, uRipple: { value: null }, uRippleAt: { value: new THREE.Vector4() }, uRuffle: { value: null }, uTall: U.uTall };
+export const SEA = { uSwell: { value: Array.from({ length: COUNT }, () => new THREE.Vector4()) }, uShelter: { value: null }, uShelterAt: { value: new THREE.Vector4() }, uFine: { value: new THREE.Vector3(0, 0, FINE) }, uRipple: { value: null }, uRippleAt: { value: new THREE.Vector4() }, uRuffle: { value: null }, uVeer: { value: sea.veer }, uTall: U.uTall };
 const tex = (data, w, h, format, type, filter) => { const t = new THREE.DataTexture(data, w, h, format, type); t.magFilter = t.minFilter = filter; t.needsUpdate = true; return t; };
 // once the city's height maps are there
 export function fill(sky, ripples, set) { SEA.uTall.value = tall(sky); shore = new Shore(sky.sea); const s = settle(sky, set); SEA.uShelter.value = tex(s.map, s.w, s.h, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter); SEA.uShelter.value.unpackAlignment = 1; SEA.uShelterAt.value.set(s.x, s.y, 1 / (s.w * s.cell), 1 / (s.h * s.cell)); SEA.uRipple.value = tex(ripples.data, N, N, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter); }
@@ -25,7 +25,7 @@ export function listen(tell) { if (shore) shore.heard = tell; }
 // the map of the beaches, once it is loaded
 export const chart = (d) => shore.chart(d);
 // every frame before it is drawn, with the camera's place: x east, y north
-export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(renderer, sea.toward); wind.update(t); SEA.uRuffle.value = wind.rt.texture; shore?.update(t, x, y, sea.rough); sea.t = t; phases(SEA.uSwell.value); SEA.uFine.value.set(x, -y, FINE); fine.position.x = x; fine.position.z = -y; if (seen !== ripples.version) { seen = ripples.version; SEA.uRipple.value.needsUpdate = true; } SEA.uRippleAt.value.set(ripples.x, ripples.y, 1 / CELL, ripples.awake > 0 ? 1 : 0); }
+export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(renderer, sea.base); wind.update(t); SEA.uRuffle.value = wind.rt.texture; shore?.update(t, x, y, sea.rough); sea.t = t; phases(SEA.uSwell.value); SEA.uVeer.value = sea.veer; SEA.uFine.value.set(x, -y, FINE); fine.position.x = x; fine.position.z = -y; if (seen !== ripples.version) { seen = ripples.version; SEA.uRipple.value.needsUpdate = true; } SEA.uRippleAt.value.set(ripples.x, ripples.y, 1 / CELL, ripples.awake > 0 ? 1 : 0); }
 
 // kind: 'fine' for the round mesh near the viewer, 'sea' for the flat sea around it, 'lake'
 export function waterMaterial(kind = 'lake') {
@@ -34,12 +34,23 @@ export function waterMaterial(kind = 'lake') {
     vertexShader: `varying vec3 vW; ${COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '')} ${SWELL} ${RIPPLES} ${SURF} ${COMING}
       void main(){ vec4 w = modelMatrix * vec4(position, 1.);
         #ifdef FINE
-        w.y += swell(w.xz, distance(w.xz, uFine.xy)) + ripples(w.xz).x; vec4 b = beachAt(vec2(w.x, -w.z)); if (b.x > .02 && b.y < 60.) w.y += coming(vec2(w.x, -w.z), b.y, b.x).x;
+        w.y += swell(w.xz, distance(w.xz, uFine.xy)) + ripples(w.xz).x; vec4 b = beachAt(vec2(w.x, -w.z)); if (b.x > .02 && b.y < 60.) w.y += coming(vec2(w.x, -w.z), b.y, b.x, b.z).x;
         #endif
         vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
     fragmentShader: `varying vec3 vW; uniform vec4 uFireAt[3]; uniform vec3 uFireCol[3]; uniform float uFire; ${COMMON} ${SWELL} ${RIPPLES} ${RUFFLE} ${MIRROR} ${SHOWN} ${SURF} ${COMING}
+      const vec3 CLEAR = vec3(.70, .42, .58);      // how fast the water of the harbour swallows red, green and blue, for each metre of the way
       // light from a small round source mirrored by water whose slopes scatter around g with a mean square of s2: a path of glitter
       vec3 glitter(vec3 v, vec3 to, vec2 g, float s2, vec3 light){ if (to.y < -.03) return vec3(0.); vec3 h = normalize(to - v); vec2 d = -h.xz / h.y - g; float f = .02 + .98 * pow(1. - max(dot(-v, h), 0.), 5.); return light * min(f * exp(-dot(d, d) / s2) / (3.1416 * s2 * 4. * h.y * h.y * h.y * h.y * max(-v.y, .07)), 14.) * smoothstep(-.03, .03, to.y); }
+      // Whitecaps: crests that break in the open wind, a few in a gentle breeze, everywhere in a strong one. Each one tears up, trails off
+      // down the wind and is gone after some seconds. Where one is smaller than a dot of the picture it becomes a paler spot instead.
+      float caps(vec2 p, float dist, float down){
+        float much = smoothstep(4.5, 15., uWind.z * exposed(p)) * .6, o = 0.; if (much < .002) return 0.; vec2 w = downwind(p); much *= .35 + 1.3 * smoothstep(.3, .7, vnoise(w * vec2(.021, .009) - uTime * .02)); w.x += (vnoise(w * .23) + vnoise(w * .9) * .3) * 2.6; float dot_ = dist * .0011, tall_ = dot_ / max(down, .10);
+        for (int i = 0; i < 2; i++) {
+          float size = i == 0 ? 13. : 7.3; vec2 q = w / size + vec2(-uTime * .055, float(i) * 3.7), c = floor(q), h = h22(c + float(i) * 17.); float t = uTime * .21 + h.x * 9., n = floor(t); t -= n; vec2 r = h22(c * 1.31 + n * 5.17); if (r.x > much) continue;
+          vec2 d = (fract(q) - .5 - (h - .5) * .36) * size; float long_ = size * (.05 + .13 * r.y * r.y), thin = long_ * (.20 + .55 * t), wide = max(thin, tall_), side = max(long_, dot_); d.x += d.y * d.y * .06; o += exp(-d.x * d.x / (wide * wide) - d.y * d.y / (side * side)) * thin * long_ / (wide * side) * smoothstep(0., .06, t) * (1. - t) * (1. - t);
+        }
+        return min(o * 1.6, .9) * (dist < 200. ? mix(1.5 * smoothstep(.3, .66, vnoise(p * vec2(2.1, 2.9)) * .55 + vnoise(p * 8.7) * .45), 1., smoothstep(70., 200., dist)) : 1.);
+      }
       void main(){
         #ifdef SEA
         if (distance(vW.xz, uFine.xy) < uFine.z - 4.) discard;
@@ -58,13 +69,13 @@ export function waterMaterial(kind = 'lake') {
         #ifdef FINE
         vec4 q = ripples(p); g += swellSlope(p, far) + q.zw; foam = q.y;
         #endif
-        float shallow = 0.; vec4 sh = vec4(0., 99., 9., 0.); vec2 c0 = vec2(p.x, -p.y);
+        float shallow = 0., high = 0., rears = 0., thin = 0.; vec4 sh = vec4(0., 99., 9., 0.); vec2 c0 = vec2(p.x, -p.y);
         #ifndef LAKE
         // near a beach: calmer, the small waves that come in, and the bottom that shows through
         sh = beachAt(c0); shallow = sh.x * (1. - smoothstep(30., 60., sh.y)); if (shallow > .01) { vec2 to = vec2(beachAt(c0 + vec2(3., 0.)).y - beachAt(c0 - vec2(3., 0.)).y, beachAt(c0 + vec2(0., 3.)).y - beachAt(c0 - vec2(0., 3.)).y); to /= max(length(to), .5);
           float calm = mix(1., .4, sh.x * (1. - smoothstep(1., 14., sh.y))); g *= calm; s2 *= calm * calm;
           #ifdef FINE
-          grain = 1. - smoothstep(4., 20., dist); vec3 w = coming(c0, sh.y, sh.x) * (1. - flat_); g += vec2(to.x, -to.y) * clamp(w.y, -.5, .5); surf = w.z;
+          grain = 1. - smoothstep(4., 20., dist); vec3 w = coming(c0, sh.y, sh.x, sh.z) * (1. - flat_); g -= vec2(to.x, -to.y) * clamp(w.y, -.7, .7); surf = w.z; high = w.x; rears = smoothstep(.03, .15, high);
           #endif
         }
         #endif
@@ -73,19 +84,34 @@ export function waterMaterial(kind = 'lake') {
         float sd = sqrt(s2); vec2 lean = normalize(v.xz + 1e-5) * min(s2 / max(-v.y, .05), .16); vec3 n = normalize(vec3(-g.x - lean.x, 1., -g.y - lean.y)), r = reflect(v, n); r.y = abs(r.y) + .01; float f = .02 + .98 * pow(1. - clamp(dot(-v, n), 0., 1.), 5. * exp(-2.69 * sd)) / (1. + 22.7 * s2 / sqrt(sd));
         vec3 sky = skyMap(r, clamp(log2(float(textureSize(uSkyA, 0).x) * sd * .42), 1., 7.)).rgb; float cs = cityShadow(vW + vec3(0., .5, 0.)) * cloudShade(vW);
         // the skyline, see mirror.js
-        vec3 rr = reflect(v, normalize(vec3(-g.x * .45, 1., -g.y * .45))); rr = normalize(vec3(rr.x, max(rr.y, .004), rr.z)); vec2 at; vec3 met = mirrored(vW, rr, .02 + max(sd, .06) * .45, at); float hit = met.x, t = met.y, hy = met.z;
-        if (hit > .02) { vec4 m = texture2D(uMaps, at / (uExt.zw - uExt.xy)); float tree = step(m.g, .01); vec3 c = mix(mix(uHorizon, uZenith, .4) * .55 + uSunCol * .035, vec3(.05, .08, .035) * (uHorizon * .7 + uSunCol * .12), tree);
+        float bent = mix(.55, .4, smoothstep(15., 120., dist)); vec3 rr = reflect(v, normalize(vec3(-g.x * bent, 1., -g.y * bent))); rr = normalize(vec3(rr.x, max(rr.y, .004), rr.z)); vec2 at; bool low_; vec3 met = mirrored(vW, rr, .03 + max(sd, .06) * .7, at, low_); float hit = met.x, t = met.y, hy = met.z;
+        if (hit > .02) { vec2 all_ = uExt.zw - uExt.xy, d_ = normalize(vec2(rr.x, -rr.z) + 1e-5); vec4 m = texture2D(uMaps, at / all_), wall = texture2D(uTone, (at + d_ * 2.) / all_); float tree = low_ ? 0. : step(m.g * 255. + .5, m.b * 52.); vec3 air = mix(uHorizon, uZenith, .4);
+          // walls in their own colour and the sky in their windows, trees green; what is low is stone, or the pale hull of a boat where there is no ground
+          float light_ = wall.r * wall.r, warm_ = wall.g * 2. - 1.; light_ *= light_; vec3 c = mix(light_ * vec3(1. + .42 * warm_, 1., 1. - .55 * warm_), vec3(.25, .33, .38), wall.b * .6); if (low_) c = mix(vec3(.62, .63, .63), vec3(.27, .25, .21), step(.004, wall.a));
+          c = mix(c * (air * .8 + uSunCol * .13), vec3(.05, .08, .035) * (uHorizon * .7 + uSunCol * .12), tree);
           // lit windows and lamps, drawn out into upright streaks by the ripples: narrow across, long down
-          float wide_ = max(3.2, (dist + t) * .007), lit = floor(log2(wide_)), more = fract(log2(wide_)); lit = exp2(lit); vec2 e = vec2(lit, lit * 2.); float win = mix(vnoise(at / e.x + hy / 40.), vnoise(at / e.y + hy / 40.), more) * .62 + vnoise(at / 31. + 7. + hy / 60.) * .38; c = c * (1. - .55 * uNight) + (1. - tree) * uNight * vec3(1., .66, .36) * (.02 + 2.2 * win * win * win * win * mix(1.25, .55, smoothstep(0., 90., hy))) * mix(1., .55, smoothstep(200., 900., t));
+          float wide_ = max(3.2, (dist + t) * .007), lit = floor(log2(wide_)), more = fract(log2(wide_)); lit = exp2(lit); vec2 e = vec2(lit, lit * 2.); float win = mix(vnoise(at / e.x + hy / 40.), vnoise(at / e.y + hy / 40.), more) * .62 + vnoise(at / 31. + 7. + hy / 60.) * .38; c = c * (1. - .55 * uNight) + (1. - tree) * (low_ ? 0. : 1.) * uNight * vec3(1., .66, .36) * (.02 + 2.2 * win * win * win * win * mix(1.25, .55, smoothstep(0., 90., hy))) * mix(1., .55, smoothstep(200., 900., t));
           if (uNight > .02) { vec4 lit_ = shown(vec3(at + uExt.xy, hy)); c = mix(c, lit_.rgb * (.45 + 1.1 * win), min(lit_.a, 1.) * uNight); }      // buildings lit in changing colours
           sky = mix(sky, c, hit * .8 * (1. - smoothstep(300., 3500., t))); }
-        vec3 deep = mix(vec3(.010, .034, .036), vec3(.030, .060, .055), .5 + .5 * g.x) * (uHorizon * .9 + uSunCol * .12 * mix(.55, 1., cs)) * (1. - uNight * .75);      // murky water spreads the light, so shadows on it are soft
+        // What comes out of the water. The bent ray that enters it dives less where the surface leans towards the eye: it stays near the light, so
+        // crests are paler and greener than troughs, most of all against the sun, whose light is spread mainly forwards. Shadows on murky water are soft.
+        vec3 in_ = refract(v, normalize(vec3(-g.x, 1., -g.y)), .75); float dive = max(-in_.y, .05), up_ = vW.y - uSea, on = max(dot(v, uSun), 0.); on *= on; on *= on;
+        float pale = clamp(.5 + 2.2 * (sqrt(1. - .56 * (1. - v.y * v.y)) - dive) + .5 * up_, 0., 1.3); vec3 light = uHorizon * .9 + uSunCol * mix(.55, 1., cs) * (.12 + .22 * on * pale * (1. - uCover));
+        vec3 deep = mix(vec3(.010, .034, .036), vec3(.030, .060, .055), pale) * light * (1. - uNight * .75);
+        #ifndef LAKE
+        // under foam the water is full of bubbles, which throw the light back before the water can swallow it: milky green around whitecaps and behind boats
+        float cap = caps(p, dist, -v.y) * (1. - shallow); surf = max(surf, cap); deep = mix(deep, vec3(.052, .120, .105) * light * (1. - uNight * .75), min(foam * 1.8 + cap * 1.5, 1.) * .75);
+        #endif
         deep += uNight * vec3(.0021, .0026, .0034);      // the glow of the city, from all over the sky
         if (shallow > .01) {
           // the bottom: sand in ripples with dark patches, seen bent through the surface, under a moving net of light; the water over it is murky and green
-          float down = max(sh.z, 0.) + .03, way = down * (1. + 1. / sqrt(1. - .56 * (1. - v.y * v.y))); vec2 b = c0 + vec2(v.x, -v.z) * down * .8 / max(-v.y, .35) + vec2(-g.x, g.y) * down * .6; vec3 sun = uHorizon * .9 + uSunCol * .3 * mix(.35, 1., cs) * max(uSun.y, 0.);
+          float down = max(sh.z + up_, 0.) + .03, way = down * (1. + 1. / sqrt(1. - .56 * (1. - v.y * v.y))); vec2 b = c0 + vec2(v.x, -v.z) * down * .8 / max(-v.y, .35) + vec2(-g.x, g.y) * down * .6; vec3 sun = uHorizon * .9 + uSunCol * .3 * mix(.35, 1., cs) * max(uSun.y, 0.);
           float near = 1. - smoothstep(25., 90., dist), net = near > 0. ? 1. - abs(vnoise(b * 1.5 + uTime * .23) + vnoise(b.yx * 1.9 - uTime * .19) - 1.) * 2.4 : 0.; vec3 bed = vec3(.200, .162, .112) * mix(.62, 1.1, smoothstep(.3, .62, vnoise(b * .16) * .7 + vnoise(b * .9) * .3)) * (1. + near * .13 * smoothstep(.35, .65, vnoise(b * .31 + 4.)) * sin(sh.y * 17. + vnoise(b * .55) * 14. + vnoise(b * 2.1) * 4.));
-          bed *= 1. + near * max(net, 0.) * net * 1.5 * cs * uSun.y * (1. - uCover) * smoothstep(.02, .35, down); deep = mix(deep, vec3(.050, .066, .046) * sun, shallow * exp(-sh.y * .045)); deep = mix(deep, bed * sun * (1. - uNight * .6), exp(-way * vec3(.62, .42, .62)) * shallow); }
+          bed *= 1. + near * max(net, 0.) * net * 1.5 * cs * uSun.y * (1. - uCover) * smoothstep(.02, .35, down); deep = mix(deep, vec3(.050, .066, .046) * sun, shallow * exp(-sh.y * .045)); deep = mix(deep, bed * sun * (1. - uNight * .6), exp(-way * CLEAR) * shallow); }
+        #ifdef FINE
+        // light shines through a wave that rears up, the more the less water is in the way: across it at this height, and longer for a ray that dives below its foot
+        if (rears > 0.) { float l = thick * (1. + 2. * thick * dive / (length(in_.xz) * high)) + .25; vec3 behind = skyMap(normalize(vec3(v.x, abs(v.y) + .12, v.z)), 4.).rgb * .8 + uSunCol * cs * (1. - uCover) * (.04 + .3 * on); deep = mix(deep, behind, exp(-l * CLEAR * 1.6) * rears); thin = exp(-l * 3.) * rears; }
+        #endif
         vec3 c = mix(deep, sky, f);
         c += glitter(v, uSun, g, s2, uSunCol) * cs * (1. - uCover) + glitter(v, uMoon, g, s2, vec3(.62, .74, 1.) * .16 * abs(uMoonLit)) * uNight * (1. - uCover);
         #ifndef LAKE
@@ -95,7 +121,7 @@ export function waterMaterial(kind = 'lake') {
         #ifdef FINE
         if (foam > .003) { float n = vnoise(p * 3.1) * .6 + vnoise(p * 9.3 + 5.) * .4; c = mix(c, (uHorizon * .8 + uSunCol * .3 * cs) * .92 + uNight * .012, smoothstep(.78 - foam * .85, 1.2 - foam * .45, n) * min(.85, foam * 2.2)); }
         #endif
-        if (surf > .003) c = mix(c, (mix(uHorizon, uZenith, .45) * .9 + uSunCol * .3 * cs * max(uSun.y, .1)) + uNight * .010, min(surf, 1.) * .92);
+        if (surf > .003) c = mix(c, (mix(uHorizon, uZenith, .45) * .9 + uSunCol * .3 * cs * max(mix(uSun.y, (dot(n, uSun) + .5) / 1.5, shallow * .8), .1)) * (1. - .25 * uCover) * (1. - shallow * (.35 * vnoise(p * 3.7 + uTime * .8) + rears * (.08 + .22 * vnoise(vec2(p.x + p.y, p.x - p.y) * 5.3 + vnoise(p * 2.9) * 2. - uTime)))) + thin * uSunCol * cs * (1. - uCover) * (.05 + .25 * on) + uNight * .010, min(surf, 1.) * .92);
         gl_FragColor = vec4(haze(c, vW), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

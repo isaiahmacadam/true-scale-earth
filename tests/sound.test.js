@@ -6,11 +6,12 @@ import { readFileSync } from 'node:fs';
 import { RECIPES } from '../src/sound/recipes.js';
 import { RATE, cook, dice, rms } from '../src/sound/kitchen.js';
 import { spare } from '../src/sound/record.js';
-import { Quietly, SKIES, TUNES, arrange, line } from '../src/sound/music.js';
+import { Quietly, loaded } from '../src/sound/music.js'; import { SKIES, TUNES, arrange, line } from '../src/sound/tunes.js';
 import { Mixer, RESTING, fade, side, treble } from '../src/sound/mixer.js';
 import { silence } from '../src/sound/unlock.js';
 import { TYPES } from '../src/city/shopfronts.js';
 import { Around, groundSound } from '../src/sound/around.js';
+import { isSound, wrongSounds } from '../tools/check-sounds.mjs';
 
 const db = (v) => 20 * Math.log10(v);
 for (const [name, r] of Object.entries(RECIPES)) if (!r.live) test(`the sound "${name}" has its level and no click`, () => {
@@ -55,7 +56,7 @@ test('whoever stands still hears nothing that goes on without a break, wherever 
   for (const beach of [false, true]) for (const trees of [0, 1]) for (const busy of [0, 1]) { const a = new Around(s, { skyline: { deck: () => null, sea: 0 }, terrain: {}, city: { tiles: new Map() }, streets: {}, man: { tile: 400, grid: [0, 0] } }); a.look = () => {}; Object.assign(a, { water: [{ ...at, beach }], trees, busy }); for (let t = 0; t < 60; t += .1) a.update(.1, { x: 0, y: 0, z: 0, v: 0, dist: 0 }, { hour: 14, day: 160, rain: 0, wet: 0, wind: 6, light: { rise: 5, set: 21 }, traffic: 'heavy', playing: true }); }
   assert.deepEqual([...new Set(asked)], []); for (const n of ['breeze', 'leaves', 'hum', 'lap']) assert.ok(RESTING.has(n));
 });
-test('background music is rare: only by the sea or in the air, after a while, and never twice in a row', () => {
+test('background music is rare: only by the sea or in the air, after a while, and never twice in a row', async () => { await loaded();
   const run = (kind, minutes, seed, on = true) => { const rnd = dice(seed), q = new Quietly({ players: [], bus: { music: {} }, to() {} }, typeof rnd === 'function' ? rnd : () => rnd.rnd()), starts = []; q.on = on; q.p = q.disc = { ready: true, notes: null, begin(t) { this.notes = [t]; this.end = 1500; starts.push([q.time, t]); }, step() { if (--this.end > 0) return true; this.notes = null; return false; } }; for (let t = 0; t < minutes * 60; t += .1) q.step(.1, typeof kind === 'function' ? kind(t) : kind); return starts; };
   assert.equal(run(null, 120, 1).length, 0); assert.equal(run('sea', 240, 2, false).length, 0); assert.equal(run((t) => t % 40 < 30 ? 'sea' : null, 240, 3).length, 0);
   for (let seed = 1; seed < 6; seed++) for (const kind of ['sea', 'air']) { const s = run(kind, 240, seed); assert.ok(s.length > 1 && s.length < 16, `${s.length} pieces in four hours`); s.forEach(([t, k], i) => assert.ok(i ? t - s[i - 1][0] > 900 && (kind === 'air' || k !== s[i - 1][1]) : kind === 'air' ? t > 105 && t < 140 : t > 300)); }
@@ -70,4 +71,14 @@ test('the recording is fetched only on a longer flight, never on a slow connecti
   const fly = (seconds, on = true) => { let asked = 0; const q = new Quietly({ players: [], bus: { music: {} }, to() {} }, () => .5); q.on = on; q.record = () => { asked++; return { ready: false }; }; for (let i = 0; i < seconds * 10; i++) q.step(.1, 'air'); return [asked, q.playing]; };
   assert.deepEqual(fly(20), [0, false]); assert.deepEqual(fly(900), [1, false]); assert.deepEqual(fly(900, false), [0, false]);
   assert.ok(spare(undefined)); assert.ok(spare({ effectiveType: '4g' })); for (const c of [{ saveData: true, effectiveType: '4g' }, { effectiveType: '3g' }, { effectiveType: 'slow-2g' }]) assert.ok(!spare(c));
+});
+test('a resting sound stays silent until somebody wakes it to listen', () => {
+  const m = new Mixer(); m.table = { gull: { reach: 1 }, car: { reach: 1 } }; assert.equal(m.recipe('gull'), undefined); assert.ok(m.recipe('car')); m.woken = new Set(['gull']); assert.ok(m.recipe('gull')); assert.ok(m.rests('crow')); m.woken = new Set(['all']); assert.ok(!m.rests('crow'));
+  for (const n of RESTING) assert.ok(new Mixer().rests(n), n);
+});
+test('a recording is small, lies in its folder and is credited as free for everybody', () => {
+  const limit = { clipKB: 60, clipsKB: 100, musicKB: 2000, musicsKB: 4000 }, say = (name, credits, KB = 50) => wrongSounds([{ name, KB, sound: true }], credits, limit).length, link = 'https://example.org/a', f = 'public/sounds/crow-1.bin';
+  assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`), 0); assert.equal(say(f, `\`${f}\` by A, ${link}, CC0`, 61), 1); assert.equal(say(f, `\`${f}\` by A, ${link}, CC BY 4.0`), 1); assert.equal(say(f, `\`${f}\` by A, CC0`), 1); assert.equal(say(f, ''), 1); assert.equal(say('src/crow.mp3', 'src/crow.mp3 https://a.org CC0'), 1);
+  assert.equal(wrongSounds([1, 2, 3].map((i) => ({ name: `public/sounds/a${i}.bin`, KB: 50, sound: true })), [1, 2, 3].map((i) => `public/sounds/a${i}.bin ${link} CC0`).join('\n'), limit).length, 1);
+  const b = (...v) => Buffer.from([...v, ...Array(16).fill(0)]); assert.ok(isSound('a.ogg', b(0))); assert.ok(isSound('a.bin', b(0x49, 0x44, 0x33, 4))); assert.ok(isSound('a.bin', b(0xff, 0xfb, 0x90, 0))); assert.ok(!isSound('a.bin', b(0x1f, 0x8b, 8, 0))); assert.ok(!isSound('a.js', b(0x2f, 0x2f)));
 });

@@ -5,7 +5,7 @@ labels: [mistake]
 body:
   - type: markdown
     attributes:
-      value: "What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: one corner done right helps more than a whole street done roughly. One detail per form is just right."
+      value: "What we'd love most is real details: the right railing, the true colour of a door, the lamp that really hangs there. Quality over quantity: everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. One detail per form is just right."
   - type: input
     id: where
     attributes:

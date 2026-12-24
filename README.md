@@ -38,7 +38,7 @@ A game controller works over Bluetooth in Safari and Chrome. Press a button on i
 
 ## Getting started
 
-What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** one corner done right helps more than a whole street done roughly.
+What we'd love most is **real details**: the right railing, the true colour of a door, the lamp that really hangs there. **Quality over quantity:** everything that goes in is world class, without compromise, however small. If a piece doesn't get there at its size, make it smaller, or simpler with less detail, and get that exactly right. [How we judge it](CONTRIBUTING.md#world-class-at-its-size)
 
 - **See the city:** open https://truescale.earth/ on a computer, tablet or phone.
 - **Help without writing code:** the [page for contributors](https://truescale.earth/contribute/) shows where photos are wanted.

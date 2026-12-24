@@ -9,7 +9,7 @@
 import { visited } from '../../../src/world/later.js';
 import { fire } from '../../../src/world/fire.js';
 
-export const PLAIN = [];                              // 'orca', 'cauldron', 'drop'
+export const PLAIN = [];                              // 'orca', 'cauldron', 'drop', 'pioneers'
 
 const frost = { c: '#b4cbc9', r: .18, glow: .07 }, steel = { c: '#8b9295', r: .4, m: .6 }, stone = { c: '#8b8c88', r: .9 };
 
@@ -24,9 +24,9 @@ function stand(s, [x, y], z, h, r, base) {
 }
 
 export function build(s) {
-  if (PLAIN.includes('orca')) stand(s, [308.3, 576.3], 18.1, 7.5, 1, 2); else orca(s, 307.94, 576.3, 18.1);          // Digital Orca, Douglas Coupland, 2009
+  if (PLAIN.includes('orca')) stand(s, [308.3, 576.3], 18.1, 7.5, 1, 2); else visited(s, [308, 576], 1300, [(d) => orca(d, 307.94, 576.3, 18.1)], { solid: true });          // Digital Orca, Douglas Coupland, 2009
   if (PLAIN.includes('cauldron')) stand(s, [243.4, 529.7], 16.35, 10.4, 1.5, 2.6); else cauldron(s);                   // Olympic Cauldron, 2010
-  if (PLAIN.includes('drop')) stand(s, [495, 532], 8.95, 20, 1.5, 1.8); else drop(s, 495, 532);                        // The Drop, Inges Idee, 2009
+  if (PLAIN.includes('drop')) stand(s, [495, 531.6], 8.95, 20, 1.5, 1.8); else drop(s);                                // The Drop, Inges Idee, 2009
 }
 
 const dice = (a, b = 0, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
@@ -109,9 +109,13 @@ function cauldron(s) {
   fire(s, tops);
 }
 
-// --- The Drop: a 20 m raindrop of blue steel that leans over the promenade
-function drop(s, X, Y) {
-  const blue = { c: '#3f8fc4', r: .28 }, base = 8.95, H = 20, tip = [X - 6.2, Y - 3.6], rows = [];
-  for (let i = 0; i <= 40; i++) { const t = i / 40, r = t < .115 ? 2.35 * Math.sqrt(Math.max(0, 1 - ((t - .115) / .115) ** 2)) : 2.35 * (1 - (t - .115) / .885) ** 1.18, cx = X + (tip[0] - X) * t, cy = Y + (tip[1] - Y) * t; rows.push(Array.from({ length: 25 }, (_, k) => [cx + Math.cos(k / 24 * 6.2832) * r, base + .1 + H * t, -(cy + Math.sin(k / 24 * 6.2832) * r)])); }
-  s.kit.loft(rows, blue); s.solid(Array.from({ length: 8 }, (_, k) => [X + Math.cos(k * .785) * 1.2, Y + Math.sin(k * .785) * 1.2]), base + 4);
+// --- The Drop: a 20 m raindrop of painted steel that leans to the east. Place and lean from the laser scan, which has its upper side from 11 to 25 m;
+// how it tapers from photos on Flickr (51667501120, 52702804978), the lamps in the ground round it and their light too (50338641397).
+const TAPER = [[-1.62, 0], [-1.58, .36], [-1.46, .70], [-1.24, 1.04], [-.92, 1.33], [-.5, 1.54], [0, 1.62], [.7, 1.60], [1.5, 1.49], [2.6, 1.28], [4, 1.02], [5.6, .79], [7.5, .59], [9.6, .435], [12, .315], [14.6, .215], [17, .14], [18.55, .10], [18.68, .07], [18.72, 0]];
+function drop(s) {
+  const G = 8.95, foot = [494.95, 531.6, G + 1.64], d = [5.75, -.5, 18.4], L = Math.hypot(...d), [a, b, c] = d.map((v) => v / L), n = 40, side = [c / Math.hypot(a, c), 0, -a / Math.hypot(a, c)], up = [b * side[2] - c * side[1], c * side[0] - a * side[2], a * side[1] - b * side[0]];
+  const blue = { c: '#0f6fc6', r: .16, glow: (x, y, z) => .34 * Math.max(0, 1 - (z - G) / 2.8) ** 2 };
+  s.kit.loft(TAPER.map(([t, r]) => Array.from({ length: n + 1 }, (_, k) => { const w = k / n * 2 * Math.PI, u = Math.cos(w) * r, v = Math.sin(w) * r, p = foot.map((q, j) => q + [a, b, c][j] * t + side[j] * u + up[j] * v); return [p[0], p[2], -p[1]]; })), blue);
+  s.solid(Array.from({ length: 10 }, (_, k) => [foot[0] + Math.cos(k * .6283) * 1.45, foot[1] + Math.sin(k * .6283) * 1.45]), G + 5);
+  for (let k = 0; k < 8; k++) { const w = k * Math.PI / 4 + .3, p = [foot[0] + Math.cos(w) * 2.1, foot[1] + Math.sin(w) * 2.1]; for (const [r, h, style] of [[.17, .04, { c: '#8d9092', r: .4, m: .7 }], [.12, .055, { c: '#dfe8ee', r: .3, glow: .9 }]]) s.face(Array.from({ length: 12 }, (_, i) => [p[0] + Math.cos(i * Math.PI / 6) * r, p[1] + Math.sin(i * Math.PI / 6) * r, Math.max(G, s.height(p)) + h]), style); }
 }

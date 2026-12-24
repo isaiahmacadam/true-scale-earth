@@ -1,19 +1,22 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Rides through the finished build with the sound on and measures what you would hear: how loud, how deep or bright, left and
 // right, and whether anything clicks. Nobody has to listen for that, but it saves the rides as WAV files if you name a folder.
-// usage: npm run build && node tools/listen.mjs [folder outside the project] [one scene]          exits with an error when a limit is passed
+// usage: npm run build && node tools/listen.mjs [folder outside the project] [one scene] [--hear gull,crow]
+// It exits with an error when a limit is passed. --hear plays sounds that rest (RESTING in src/sound/mixer.js), `all` plays every one.
+// For single sounds, without the city around them, see tools/hear.mjs.
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, normalize, resolve } from 'node:path';
 
-const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), [folder, only] = process.argv.slice(2), RATE = 48000;
+const root = new URL('..', import.meta.url).pathname, dist = join(root, 'dist'), args = process.argv.slice(2), at = args.indexOf('--hear'), hear = at < 0 ? '' : args.splice(at, 2)[1] || 'all', [folder, only] = args, RATE = 48000;
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => f && existsSync(f));
 if (!CHROME || !existsSync(join(dist, 'index.html'))) { console.error(CHROME ? 'Run "npm run build" first.' : 'Chrome was not found. Set CHROME to its path.'); process.exit(1); }
 if (folder && resolve(folder).startsWith(resolve(root))) { console.error('Choose a folder outside the project: it holds no sound files.'); process.exit(1); }
 // from: where it starts, to: where it ends (metres), v: m/s; up: flying at that height, with the engine in that state (see src/play/engine.js)
 const SCENES = JSON.parse(readFileSync(join(root, 'cities/vancouver/listen.json')));
+if (only && !SCENES.some((q) => q.name === only)) { console.error(`There is no scene called ${only}. There are: ${SCENES.map((q) => q.name).join(', ')}`); process.exit(1); }
 const LIMIT = { loudest: -14, peak: -.4, click: 0, rest: -45, steady: -55 };       // loudness in LUFS over 0.4 s, highest peak in dB, clicks; and in the living game, while you stand still: how quiet the quietest tenth of the time has to be, and how loud one sound may be that is there nearly all the time
 
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' }, server = createServer((q, r) => { const f = normalize(join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname))), file = f.endsWith('/') ? `${f}index.html` : f; if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[file.split('.').at(-1)] || 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1'); await new Promise((r) => server.once('listening', r));
@@ -51,7 +54,7 @@ function bands(d) { const N = 4096, E = [200, 500, 1200, 3000, 7000, 24000], b =
 const wav = (pcm) => { const h = Buffer.alloc(44); h.write('RIFF', 0); h.writeUInt32LE(36 + pcm.length, 4); h.write('WAVEfmt ', 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(RATE, 24); h.writeUInt32LE(RATE * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40); return Buffer.concat([h, pcm]); };
 
 let wrong = 0; try {
-  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 200, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?hold` }); await run(ready);
+  await send('Emulation.setDeviceMetricsOverride', { width: 320, height: 200, deviceScaleFactor: 1, mobile: false }); await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?hold${hear && `&hear=${encodeURIComponent(hear)}`}` }); await run(ready);
   for (const q of SCENES.filter((x) => !only || x.name === only)) {
     const r = await run(ride, q, RATE), pcm = Buffer.from(r.pcm, 'base64'), i16 = new Int16Array(pcm.buffer.slice(pcm.byteOffset, pcm.byteOffset + pcm.length)), ch = [0, 1].map((k) => Float32Array.from({ length: i16.length / 2 }, (_, i) => i16[i * 2 + k] / 32768)), l = loudness(ch), mean = 10 * Math.log10(l.reduce((s, v) => s + 10 ** (v / 10), 0) / l.length), top = Math.max(...l), low = Math.min(...l.slice(6)), floor = [...l].sort((x, y) => x - y)[l.length / 10 | 0], peak = 20 * Math.log10(r.peak), bad = [...new Set([...clicks(ch[0]), ...clicks(ch[1])])], e = ch.map((d) => d.reduce((s, v) => s + v * v, 0)), side = 10 * Math.log10(e[1] / e[0]), third = (k, a) => ch[k].subarray(a * ch[k].length / 3, (a + 1) * ch[k].length / 3).reduce((s, v) => s + v * v, 0), moved = q.pass ? `, from ${(10 * Math.log10(third(1, 0) / third(0, 0))).toFixed(1)} to ${(10 * Math.log10(third(1, 2) / third(0, 2))).toFixed(1)}` : '';
     const fail = [top > LIMIT.loudest && !q.loud && 'too loud', q.live && !q.v && floor > LIMIT.rest && `never quiet: ${floor.toFixed(1)}`, ...(q.live && !q.v ? r.still.filter(([, n, d]) => n > .9 && d > LIMIT.steady).map(([k, , d]) => `${k} never stops (${d.toFixed(0)})`) : []), peak > LIMIT.peak && 'peak', q.shore && r.water[0]?.[1] !== q.shore && `the water should end at a ${q.shore}`, q.ground && (r.seen[q.ground] || 0) < q.seconds * 15 && `the ground should be ${q.ground}`, bad.length > LIMIT.click && 'clicks at ' + bad.slice(0, 6).join(', ')].filter(Boolean); wrong += fail.length > 0;

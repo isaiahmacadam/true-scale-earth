@@ -9,8 +9,8 @@ const granite = { c: '#4b4a49', r: .35 }, brass = { c: '#b8934f', r: .35, m: .5,
 
 // Fills the wall w from u0 to u1, from below the sidewalk to `top`. Each unit is one room behind one or more openings:
 // { u: [from, to], n: openings, kind: 'shop' | 'lobby' | 'gate' | 'service', door: which openings hold doors, sign, awning: a cloth, sill, head }
-export function groundFloor(F, s, w, u0, u1, top, units, { wall, side = wall, sign = brass, foot = granite, high = .55, pier = .8, bar, deep = 3, id = 0, letter = .34 } = {}) {
-  const land = (x, y) => s.height([x, y]), at = (u) => { const [x, y] = w(u, 0, .7); return land(x, y); }, solid = (a, b, d = 0) => { if (b - a < .02) return; const z = Math.min(at(a), at(b)); F.rect(w, a, z - .8, b, top, d, wall).block(w, a, z - .8, b, Math.max(at(a), at(b)) + high, d, d + .06, foot, { back: false, under: false }); }; let u = u0;
+export function groundFloor(F, s, w, u0, u1, top, units, { wall, side = wall, sign = brass, foot = granite, high = .55, pier = .8, bar, deep = 3, id = 0, letter = .34, floor = null } = {}) {
+  const land = (x, y) => floor ?? s.height([x, y]), at = (u) => { const [x, y] = w(u, 0, .7); return land(x, y); }, solid = (a, b, d = 0) => { if (b - a < .02) return; const z = Math.min(at(a), at(b)); F.rect(w, a, z - .8, b, top, d, wall).block(w, a, z - .8, b, Math.max(at(a), at(b)) + high, d, d + .06, foot, { back: false, under: false }); }; let u = u0;
   units.forEach((q, k) => {
     const [a, b] = q.u, { n = 1, kind = 'shop', door = [], sill = high } = q, m = (a + b) / 2, z = Math.max(at(a), at(b)), head = q.head ?? Math.min(top - 1, z + 3.6), doors = []; solid(u, a); u = b;
     const e = (b - a + pier) / n; for (let i = 0; i < n; i++) {
@@ -50,7 +50,7 @@ export function row(F, s, w, top, names, { ends = .6, gap = .7, high = 3.4, wall
     const u = [a + i * e, a + (i + 1) * e - gap], z = floor ?? Math.max(...u.map((q) => { const [x, y] = w(q, 0, .7); return s.height([x, y]); })), n = Math.max(1, Math.round((u[1] - u[0]) / 3.2)), head = Math.min(top - (name && name !== 'GATE' ? .85 : .5), z + high);
     return { u, n: name === 'GATE' ? 1 : n, head, sill, kind: name === 'GATE' ? 'gate' : name ? 'shop' : 'lobby', door: name ? i % 2 ? 0 : n - 1 : Math.floor(n / 2), sign: name && name !== 'GATE' ? name : null };
   });
-  groundFloor(F, s, w, 0, w.l, top, units, { wall, pier: .3, high: sill, ...o }); for (const q of units) if (q.kind === 'lobby') canopy(F, s, w, q.u[0] - .2, q.u[1] + .2, q.head + .08, 1.8, roof || steel, { thick: .26, hung: false }); return F;
+  groundFloor(F, s, w, 0, w.l, top, units, { wall, pier: .3, high: sill, floor, ...o }); for (const q of units) if (q.kind === 'lobby') canopy(F, s, w, q.u[0] - .2, q.u[1] + .2, q.head + .08, 1.8, roof || steel, { thick: .26, hung: false }); return F;
 }
 
 // A small glass porch that stands out from a closed wall, with doors in front and a warm wall behind them

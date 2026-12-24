@@ -3,7 +3,7 @@
 // and leave foam and dark wet sand behind. The water (water.js) draws them up to the edge, the sand (core/materials.js) from
 // there on, both from the same clock, and the sound can follow each wave. Where the beaches are comes from pipeline/18_beaches.py.
 import * as THREE from 'three';
-const HIGH = .34, PACE = 2.9;                              // m a full wave climbs above the still water; seconds to the shore from one metre away, growing with the root of the distance
+export const HIGH = .34, PACE = 2.9;                              // m a full wave climbs above the still water; seconds to the shore from one metre away, growing with the root of the distance
 const REACH = 64;                                          // m; how far out waves are shaped
 export const WAVES = 6;
 const map = (data, w, h) => { const t = new THREE.DataTexture(data, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
@@ -18,8 +18,8 @@ export class Shore {
   constructor(sea) { SHORE.uSea.value = sea; this.line = []; this.list = []; this.n = 0; this.look = 0; this.here = null; this.heard = null; }
   // the map of the beaches arrives once the ride can begin, see beach.js
   chart({ w, h, cell, x, y, px, line }) { SHORE.uBeach.value.dispose(); SHORE.uBeach.value = map(px, w, h); SHORE.uBeachAt.value.set(x - cell / 2, y - cell / 2, 1 / (w * cell), 1 / (h * cell)); this.line = line; }
-  // a wave every 5 to 9 seconds, in small groups with a calmer pause between
-  next() { const n = this.n++, wind = Math.min(1.3, Math.sqrt(this.rough)), last = this.list.at(-1), size = wind * (.45 + .55 * some(n) * (n % 5 === 3 ? 1 : .8)), up = 1.5 + size * 1.1; this.list.push({ at: last.at + 5 + 4 * some(n + .5) + (n % 5 === 0 ? 3.5 : 0), size, up, back: up * 2.1, id: n % 64, told: false }); if (this.list.length > WAVES) this.list.shift(); }
+  // a wave every 5 to 9 seconds, in small groups with a calmer pause between. In a gale they are half as big again, and there is no pause
+  next() { const n = this.n++, wind = Math.min(1.3, Math.sqrt(this.rough)), gale = Math.min(1, Math.max(0, this.rough - 1.5)), last = this.list.at(-1), size = wind * (1 + .55 * gale) * (.45 + .15 * gale + (.55 - .15 * gale) * some(n) * (n % 5 === 3 ? 1 : .8)), up = Math.min(3.2, 1.5 + size * 1.1); this.list.push({ at: last.at + (5 + 4 * some(n + .5)) * (1 - .15 * gale) + (n % 5 === 0 ? 3.5 * (1 - gale) : 0), size, up, back: up * 2.1, id: n % 64, told: false }); if (this.list.length > WAVES) this.list.shift(); }
   // t: seconds, x, y: where the listener is, rough: 1 in a light breeze, more in stronger wind
   update(t, x, y, rough = 1) {
     this.rough = rough; if (!this.line.length) return; if (!this.list.length || t < this.t || t > this.list.at(-1).at + 60) { this.list = [{ at: t - 24, size: .5, up: 2, back: 4.2, id: 63, told: true }]; for (let i = 0; i < 3; i++) this.next(); } this.t = t;
@@ -70,15 +70,20 @@ export const SANDY = /* glsl */`
           float white = min(s.z, 1.) * (1. - smoothstep(160., 260., dist)); col = mix(col, vec3(.86, .88, .87), white); r = mix(r, .75, white);
         }
       } else if (sea_.w > -5. && m != 2 && m != 10) { float blown = smoothstep(.45, .8, sea_.w * .11 + .35 + fbm(p * .6 + 5.) * .55 + (vnoise(p * 9.) - .5) * .25) * .8; col = mix(col, vec3(.335, .270, .195) * (.85 + .3 * vnoise(p * 41.)), blown); r = mix(r, .97, blown); }      // sand that feet and wind carried onto the path`;
-// the wave on its way in. x: how high the water stands above its rest, y: how steep towards the shore, z: foam. d: metres from the shore
+// the wave on its way in. x: how high the water stands above its rest, y: how much it falls with every metre away from
+// the shore (below 0 on the front), z: foam. d: metres from the shore, deep: metres of water. In a gale the big ones rear up, fall over where the water gets shallow, and come in as walls of white water,
+// row behind row. Nothing of that on a usual day: storm is 0 up to a size of 1.2.
 export const COMING = /* glsl */`
-vec3 coming(vec2 c, float d, float wear){
+float thick = 99.;      // m of water from the front of the wave to its back, at this height
+vec3 coming(vec2 c, float d, float wear, float deep){
   vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d);
   for (int i = 0; i < ${WAVES}; i++) {
-    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * 1.1 * smoothstep(0., 9., d), wide = q < 0. ? .32 + r * .05 : .75 + r * .08, e = exp(-q * q / (wide * wide)), high = w.y * .30 * grow;
-    o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
+    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);
+    float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));
+    if (q < 0. && e * high > .4 * o.x) thick = -q * (1. + (.75 + r * .08) / wide) * 2. * r / ${PACE}; o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
     float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (vnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, vnoise(c * .07 + w.w * 3.) + w.y * .3);
-    if (q > -.5) o.z = max(o.z, broke * wear * max(smoothstep(-.34, -.06, q) * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(c, .8 * exp(-max(q, 0.) / 2.2))));
+    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(c, .8 * exp(-max(q, 0.) / 2.2))));
+      if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(c, .95 * exp(-max(q, 0.) / 4.)))); } }
   }
   return o;
 }`;

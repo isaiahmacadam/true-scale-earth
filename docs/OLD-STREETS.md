@@ -46,7 +46,7 @@ Sizes are metres. A building without `seen` is a guess: its size is measured, it
 | `balc` | balconies: every how many bays, from which bay, from which floor |
 | `can`, `rail` | how far a glass roof over the sidewalk reaches, `1` for flower boxes and a railing on a low roof |
 | `arcade`, `grand` | warehouse arches at street level, one big arch over the door |
-| `kind` | what is in the shop window: `goods`, `food`, `shop`, or `empty` for papered over |
+| `kind` | what is in the shop window: `goods`, `food`, `shop`, or `empty` for papered over. `home` is a ground floor without shops, with windows and a lit entrance: for housing, halls, courts and offices, which must not look like closed shops |
 | `base`, `pier`, `bay` | stone at the foot, shop piers in the wall's material, width of a shop window |
 | `shut` | how the shop windows are closed, one letter each from left to right and then again: `o` open, `r` shutter, `t` shutter with a tag, `h` shutter halfway, `g` folding grille, `w` boards with posters, `p` painted glass |
 | `ply` | share of the upper windows that are boarded up |

@@ -34,17 +34,21 @@ class Voice {
 // Not played for now. A player heard "constant rustling" and "playful boing boing boing" (2026-12-23): sounds that never stop, and water
 // bubbles and plucked strings that slide in pitch. Quiet is the normal state. Each of these comes back only once somebody has listened
 // to it and found it real, and none of them as a loop that goes on all the time. The same player found every footstep unreal, and `land`,
-// the thump after a jump, a stair or a curb, is a tone that slides down.
+// the thump after a jump, a stair or a curb, is a tone that slides down. The last row are sounds the game already asks for and nobody has
+// made yet. To hear resting sounds in the game before that, add ?hear=gull,crow to the address, or ?hear=all.
 export const RESTING = new Set(['breeze', 'leaves', 'needles', 'hum', 'lap', 'surf', 'freewheel', 'crowd', 'cafe', 'bar', 'cafe-talk', 'guitar', 'cuckoo', 'peep', 'ting', 'gull', 'gull-long', 'crow', 'dog', 'dog-small', 'creak', 'drip', 'song', 'chirp', 'door-bell', 'back-up', 'train-leaves', 'ball-hit',
-  'step-stone', 'step-boards', 'step-gravel', 'step-grass', 'step-sand', 'land']);
+  'step-stone', 'step-boards', 'step-gravel', 'step-grass', 'step-sand', 'land',
+  'gull-flap', 'gull-snatch', 'gull-gulp', 'gull-brag', 'gull-shoo', 'gull-feet']);
 
 export class Mixer {
   constructor() {
     this.on = true; this.c = null; this.age = 0; this.volume = { all: 1, ride: 1, city: 1, nature: 1 }; this.voices = []; this.players = []; this.beds = new Map(); this.buffers = new Map(); this.asked = new Set(); this.own = {}; this.table = {}; this.ear = { x: 0, y: 0, z: 0, a: 0 };
+    this.woken = new Set(new URLSearchParams(globalThis.location?.search).get('hear')?.split(','));
     this.phone = !!globalThis.matchMedia?.('(pointer: coarse)').matches; this.slots = this.phone ? SLOTS.phone : SLOTS.laptop; this.tick = 0; this.cover = 0; this.echo = 0;
   }
   asleep() { return !this.c || (this.c.state !== 'running' && !this.c.startRendering); }          // a test records from a context that stands still between steps
-  recipe(name) { return RESTING.has(name) ? undefined : this.own[name] || this.table[name]; }
+  rests(name) { return RESTING.has(name) && !this.woken.has(name) && !this.woken.has('all'); }
+  recipe(name) { return this.rests(name) ? undefined : this.own[name] || this.table[name]; }
   learn(name, recipe) { this.own[name] = recipe; }
 
   // Builds the mix in a context: the browser's own, or one that a test records from.

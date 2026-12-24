@@ -12,7 +12,7 @@ export const Q = (u, v, z) => [226 + .92 * u + .392 * v, 525.5 - .392 * u + .92 
 // The glass wall of the convention centre on the terrace side, t metres from its south end.
 export const DOORS = (t, z) => [256.13 + .719 * t, 492.76 + .695 * t, z];
 // the paved strip in front of the restaurant falls gently to the harbour: [v, u of the restaurant's edge, height]
-const WEST = [[4.3, -7.7, 16.07], [14, -9, 16.33], [24, -10.3, 16.47], [31.6, -11.3, 16.2], [38, -12.1, 16.06], [44, -13.1, 15.86], [50, -13.9, 15.66], [55.5, -14.7, 15.52], [60.3, -15.4, 15.38], [70, -16.2, 15.12], [75.6, -16.8, 15]];
+export const WEST = [[4.3, -7.7, 16.07], [14, -9, 16.33], [24, -10.3, 16.47], [31.6, -11.3, 16.2], [38, -12.1, 16.06], [44, -13.1, 15.86], [50, -13.9, 15.66], [55.5, -14.7, 15.52], [60.3, -15.4, 15.38], [70, -16.2, 15.12], [75.6, -16.8, 15]];
 export const westStrip = (v) => { const i = Math.max(0, Math.min(WEST.length - 2, WEST.findIndex(([w]) => w > v) - 1)), [a, , p] = WEST[i], [b, , q] = WEST[i + 1]; return p + (q - p) * Math.min(1, Math.max(0, (v - a) / (b - a))); };
 const POOL = [[238.3, 541], [245.2, 538.2], [254.8, 535], [252.6, 528.8], [248.2, 519.6], [243.5, 520], [242.3, 527.3], [237.6, 522.4], [233.3, 524.5], [235, 532]];
 const RAMP_UP = [[[270.5, 526.9, 16.63], [277.5, 522.6, 16.68]], [[274.5, 533.2, 17], [283.5, 530.6, 17.07]], [[278.5, 539.4, 17.37], [289.6, 538, 17.47]], [[283.2, 546.7, 17.75], [294, 543.5, 17.9]]];
@@ -56,7 +56,8 @@ function levels(s) {
 
 function pool(s) {
   s.ground(POOL.map((p) => [...p, 16.2]), night); s.face(POOL.map((p) => [...p, 16.62]), water); s.coping([...POOL, POOL[0]].map((p) => [...p, 16.5]), .45, .55, edge, { sink: .4 });
-  for (let i = 0; i < 9; i++) { const x = 246.2 + (i % 3 - 1) * .75 + (i / 3 | 0) * .2, y = 533.2 + ((i / 3 | 0) - 1) * .75, h = .5 + (i * 7 % 5) * .09; s.rod([x, y, 16.6], [x, y, 16.6 + h], .07, foam, 6).rod([x, y, 16.6 + h * .5], [x, y, 16.6 + h + .12], .035, foam, 5); }
+  // nine low foaming jets, close together (photos 2010 and 2013)
+  for (let i = 0; i < 9; i++) { const x = 246.2 + (i % 3 - 1) * .55 + (i / 3 | 0) * .15, y = 533.2 + ((i / 3 | 0) - 1) * .55, h = .3 + (i * 7 % 5) * .045, up = (r0, r1, z, t, n = 7) => s.kit.cyl(r0, r1, t, n, foam, x, z + t / 2, -y); up(.2, .13, 16.6, .06, 9); up(.12, .075, 16.64, h * .6); up(.075, .015, 16.64 + h * .6, h * .4, 6); }
 }
 
 function terrace(s) {

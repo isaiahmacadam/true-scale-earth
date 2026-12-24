@@ -4,7 +4,7 @@
 // water, windows. Two finished maps are blended while the next one is painted, so clouds drift without steps.
 import * as THREE from 'three';
 import { U, SKY } from '../core/shared.js';
-import { AIR, DUSK } from './air.js';
+import { AIR, DUSK, USED } from './air.js';
 
 // the map without its detail, for haze and for everything that mirrors the sky only roughly: one small picture, read once
 const SOFT = /* glsl */`uniform sampler2D uSkyA, uSkyB; uniform float uSkyMix, uSize, uFrom; void main(){ vec2 u = gl_FragCoord.xy / uSize; vec4 c = vec4(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 q = u + vec2(i, j) * 1.2 / uSize; c += mix(textureLod(uSkyA, q, uFrom), textureLod(uSkyB, q, uFrom), uSkyMix) * (i == 0 ? 2. : 1.) * (j == 0 ? 2. : 1.); } gl_FragColor = c / 16.; }`;
@@ -19,7 +19,7 @@ void main(){ vec3 p = vec3(gl_FragCoord.xy / ${CELLS}., uSlice); float n = grad(
 
 const PAINT = /* glsl */`
 precision highp sampler3D;
-uniform sampler3D uNoise; uniform vec3 uSun, uLamp, uMoonlight; uniform float uCover, uRain, uNight, uWhen, uPower, uSize; ${AIR} ${SKY}
+uniform sampler3D uNoise; uniform vec3 uSun, uLamp, uMoonlight, uWhite; uniform float uCover, uRain, uNight, uWhen, uPower, uSize; ${AIR} ${SKY}
 // how thick the cloud is at p (km), 0 to 1: a field of billows cut off by the cover, flat below and round on top
 float cloud(vec3 p, float h, bool fine){
   float field = textureLod(uNoise, vec3(p.xz / 47., .37), 0.).a, cover = mix(uCover * (1.42 - .62 * uCover) + (field - .5) * 1.5 * (1. - uCover * .8), 1.05, uRain * .6);
@@ -27,13 +27,14 @@ float cloud(vec3 p, float h, bool fine){
   if (d <= 0. || !fine) return d; vec4 b = textureLod(uNoise, p / 1.7 + a.g * .10, 0.), c = textureLod(uNoise, p / .47, 0.); float edge = mix(b.g, 1. - b.g, clamp(h * 3., 0., 1.) * .6) * .62 + c.b * .38;
   return clamp((d - edge * .62 * (1. - d * .8)) / (1. - edge * .5 + 1e-3), 0., 1.) * mix(1., .55 + .9 * b.a, uCover);
 }
+vec3 used(vec3 c){ float m = max(max(c.r, c.g), max(c.b, 1e-6)); return pow(c / m, vec3(${USED})) * m; }      // sunlight on a cloud, see USED in air.js
 float hg(float m, float g){ return .0795775 * (1. - g * g) / pow(1. + g * g - 2. * g * m, 1.5); }
 void main(){
   vec3 d = skyDirection(gl_FragCoord.xy / uSize), o = vec3(0., EARTH + .02, 0.), left_; d = normalize(vec3(d.x, max(d.y, .0012), d.z));
   vec3 air = airLight(o, d, uSun, 1e6, left_) * uPower; float open_ = 1.;
   // at night: a faint glow of the air itself, and the city's light on the haze low down
   vec3 dark = uNight * (vec3(.0016, .0026, .0052) + vec3(.0088, .0082, .0079) * exp(-d.y * 5.)), sky = air + dark, wind = vec3(uWhen * .0105, 0., uWhen * .0042);
-  float mu = dot(d, uSun); vec3 above = vec3(0., EARTH + 9., 0.), dir = uLamp, sun = sunThrough(vec3(0., EARTH + 2., 0.), uSun) * uPower + uMoonlight, high = sunThrough(above, uSun) * uPower + uMoonlight; mu = dot(d, dir);
+  float mu = dot(d, uSun); vec3 above = vec3(0., EARTH + 9., 0.), dir = uLamp, sun = used(sunThrough(vec3(0., EARTH + 2., 0.), uSun)) * uPower + uMoonlight, high = used(sunThrough(above, uSun)) * uPower + uMoonlight; mu = dot(d, dir);
   float zenith = max(uSun.y, 0.); vec3 roof = airLight(o, vec3(0., 1., 0.), uSun, 1e6, left_) * uPower * 2.2 + sun * .035 + uNight * vec3(.0022, .003, .005), glowUp = uNight * vec3(.0190, .0170, .0152) * mix(.5, 1., uCover);
   { // thin ice clouds, 9 km up
     float L = exitAt(o, d, EARTH + 9.); vec3 p = (o + d * L + wind * 1.6); vec2 q = vec2(p.x * .9 + p.z * .35, p.z - p.x * .3) / vec2(95., 34.); float w = textureLod(uNoise, vec3(q * .5, .6), 0.).a; q += w * .16; float s = textureLod(uNoise, vec3(q, .2), 0.).a * .55 + textureLod(uNoise, vec3(q * 3.1, .7), 0.).a * .28 + textureLod(uNoise, vec3(q * 9.3, .4), 0.).a * .17;
@@ -50,7 +51,7 @@ void main(){
       c += T * e * light; at += T * e * t; amount += T * e; T *= 1. - e; if (T < .01) break; }
     if (amount > .001) { float far = at / amount, f = exp(-far * mix(.017, .030, uRain)); vec3 mist = air * mix(1., .9, uCover) + dark; float seen = f; sky = sky * mix(1., T, seen) + mix(vec3(0.), c, seen) ; open_ *= mix(1., T, seen); if (uCover > .5) { float l = dot(c / max(amount, .01), vec3(.3, .5, .2)); sky = mix(sky, mix(sky, vec3(.96, .99, 1.03) * l, smoothstep(.5, 1., uCover) * (1. - f)), amount); } }
   }
-  sky *= mix(1., .82, uCover * uCover) * (1. - .28 * uRain); sky = max(mix(vec3(dot(sky, vec3(.3, .5, .2))), sky, mix(1.24, .95, uNight)), 0.);      // the film curve pales strong colours, blue above all
+  sky *= mix(1., .82, uCover * uCover) * (1. - .28 * uRain); sky = max(mix(vec3(dot(sky, vec3(.3, .5, .2))), sky, mix(1.16, .95, uNight)), 0.) * uWhite;      // the film curve pales strong colours, blue above all
   gl_FragColor = vec4(min(sky, vec3(60.)), open_);
 }`;
 
@@ -60,8 +61,8 @@ export class SkyMap {
     const pass = (f, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: f, uniforms, depthTest: false, depthWrite: false });
     this.noise = new THREE.WebGL3DRenderTarget(CELLS, CELLS, CELLS, { depthBuffer: false }); const t = this.noise.texture; t.wrapS = t.wrapT = t.wrapR = THREE.RepeatWrapping; t.minFilter = t.magFilter = THREE.LinearFilter;
     const b = pass(BILLOWS, { uSlice: { value: 0 } }); this.quietly(() => { for (let i = 0; i < CELLS; i++) { b.uniforms.uSlice.value = (i + .5) / CELLS; this.go(b, this.noise, i); } }); b.dispose();
-    this.own = { uNoise: { value: t }, uWhen: { value: 0 }, uPower: { value: 20 }, uSize: { value: size }, uDust: { value: 1 }, uSun: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, 1, 0) }, uMoonlight: { value: new THREE.Color(0) }, uCover: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 } };
-    this.now = { power: 20, lamp: new THREE.Vector3(0, 1, 0), moonlight: new THREE.Color(0) };
+    this.own = { uNoise: { value: t }, uWhen: { value: 0 }, uPower: { value: 20 }, uSize: { value: size }, uDust: { value: 1 }, uSun: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, 1, 0) }, uMoonlight: { value: new THREE.Color(0) }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uCover: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 } };
+    this.now = { power: 20, lamp: new THREE.Vector3(0, 1, 0), moonlight: new THREE.Color(0), white: new THREE.Vector3(1, 1, 1) };
     this.soft = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: false }); this.blur = pass(SOFT, { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix, uSize: { value: 64 }, uFrom: { value: 4 } }); U.uSkySoft.value = this.soft.texture;
     this.mat = pass(PAINT, this.own); this.resize(size);
   }
@@ -72,7 +73,7 @@ export class SkyMap {
   go(mat, target, layer = 0) { this.quad.material = mat; this.r.setRenderTarget(target, layer); this.r.render(this.scene, this.cam); }
 
   // a map is painted over many pictures, so it keeps the sun and the weather it began with
-  begin(t) { const o = this.own, n = this.now; o.uWhen.value = t; const s = o.uSun.value.copy(U.uSun.value), y = Math.sin(DUSK); if (s.y < y) { const k = Math.cos(DUSK) / Math.max(Math.hypot(s.x, s.z), 1e-6); s.set(s.x * k, y, s.z * k); } for (const k of ['uCover', 'uRain', 'uNight']) o[k].value = U[k].value; o.uPower.value = n.power; o.uLamp.value.copy(n.lamp); o.uMoonlight.value.copy(n.moonlight); }
+  begin(t) { const o = this.own, n = this.now; o.uWhen.value = t; const s = o.uSun.value.copy(U.uSun.value), y = Math.sin(DUSK); if (s.y < y) { const k = Math.cos(DUSK) / Math.max(Math.hypot(s.x, s.z), 1e-6); s.set(s.x * k, y, s.z * k); } for (const k of ['uCover', 'uRain', 'uNight']) o[k].value = U[k].value; o.uPower.value = n.power; o.uLamp.value.copy(n.lamp); o.uMoonlight.value.copy(n.moonlight); o.uWhite.value.copy(n.white); }
 
   // everything at once: at the start, or when the hour or the weather jumps
   whole(t) { this.begin(t); const [a, b] = this.maps; this.quietly(() => { for (const m of [a, b]) { m.scissorTest = false; m.texture.generateMipmaps = true; this.go(this.mat, m); } }); this.at = -1; this.show(1); this.stale = false; return true; }

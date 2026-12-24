@@ -18,13 +18,13 @@ const PLY = st('#a88c62', { r: .95 }), DECK = st('#17191a', { r: .95 }), glassOf
 const BLIND = st('#cfc8b8', { r: .9 }), PAPER = st('#b7a88c', { r: .95 }), ROOF = st('#6f6d69', { r: .97 }), TAR = st('#3b3a39', { r: .95 }), IRON = st('#1d1f20', { r: .5, m: .5 }), CLEAR = st('#a9bcbc', { thin: true });
 const INSIDE = ['#b5925f', '#a9855c', '#c2a877', '#8f6c4a', '#a39a80'], GOODS = ['#7c3f35', '#39505f', '#c9b58c', '#51604a', '#d8d2c6', '#8a6a3f', '#2f3338', '#a5583f'];
 
-// Letters as a few strokes on a grid two wide and four high, so that signs need no picture and no font.
+// Letters as a few strokes on a grid two wide and four high, so that signs need no picture and no font. Small letters are drawn as capitals.
 const ABC = { A: '0003142320 0222', B: '000414231202 12211000', C: '231403011021', D: '00041423211000', E: '24040020 0212', F: '240400 0212', G: '2314030110212212', H: '0004 2024 0222', I: '1014', J: '24211001', K: '0004 240220', L: '040020', M: '0004122420', N: '00042024', O: '01031423211001', P: '000414231202', Q: '01031423211001 1120', R: '000414231202 1220', S: '23140312211001', T: '0424 1410', U: '0401102124', V: '041024', W: '0400122024', X: '0024 0420', Y: '041224 1210', Z: '04240020', 0: '0004242000', 1: '031410', 2: '031424230020', 3: '042412212000', 4: '040222 2420', 5: '240402222000', 6: '240400202202', 7: '042400', 8: '0004242000 0222', 9: '2202042420', '-': '0222', '&': '2003142302011022', "'": '1314' };
 // Four plain Chinese words for the kind of shop, on a grid twice as fine: rice, tea, jade, flowers.
 const HAN = { '米': '4840 0585 1736 7756 4501 4581', '茶': '0787 3836 5856 4604 4684 2363 4440 3211 5271', '玉': '1777 1474 0181 4741 5362', '花': '0787 3836 5856 2503 1410 7543 4541 4150 5070 7082' };
 const step = (c) => HAN[c] ? 5 : c === ' ' || c === 'I' || c === "'" ? 1.7 : 3;
-export const textWidth = (t, h) => ([...t].reduce((n, c) => n + step(c), 0) - 1) * h / 4;
-function strokes(t, h, each) { let x = 0; const k = h / 4; for (const c of t) { const thin = c === 'I' || c === "'", m = HAN[c] ? .5 : 1; for (const line of (HAN[c] || ABC[c] || '').split(' ')) for (let i = 0; i + 3 < line.length; i += 2) each((x + line[i] * m - (thin ? 1 : 0)) * k, line[i + 1] * m * k, (x + line[i + 2] * m - (thin ? 1 : 0)) * k, line[i + 3] * m * k); x += step(c); } }
+export const textWidth = (t, h) => ([...t.toUpperCase()].reduce((n, c) => n + step(c), 0) - 1) * h / 4;
+function strokes(t, h, each) { let x = 0; const k = h / 4; for (const c of t.toUpperCase()) { const thin = c === 'I' || c === "'", m = HAN[c] ? .5 : 1; for (const line of (HAN[c] || ABC[c] || '').split(' ')) for (let i = 0; i + 3 < line.length; i += 2) each((x + line[i] * m - (thin ? 1 : 0)) * k, line[i + 1] * m * k, (x + line[i + 2] * m - (thin ? 1 : 0)) * k, line[i + 3] * m * k); x += step(c); } }
 // painted or raised letters on a wall
 export function letters(F, f, t, u, z, h, d, style, bold = 1) { const w = h * .075 * bold; strokes(t, h, (x0, y0, x1, y1) => { const l = Math.hypot(x1 - x0, y1 - y0) || 1, a = (x1 - x0) / l * w, b = (y1 - y0) / l * w; x0 -= a; x1 += a; y0 -= b; y1 += b; F.quad(f(u + x0 + b, z + y0 - a, d), f(u + x1 + b, z + y1 - a, d), f(u + x1 - b, z + y1 + a, d), f(u + x0 - b, z + y0 + a, d), style); }); }
 // bent glass tubes that light up after dark
@@ -100,6 +100,22 @@ function yard(F, D, f, u0, u1, lo, g, L, id) {
   }
 }
 
+// A ground floor without shops, for housing, halls, courts and offices: windows like those above, and here and there an entrance under a
+// small flat roof with its light on.
+const LOBBY = st('#5a4527', { r: .12, m: .3, glow: .5 });
+const homeBays = (L, w) => { const n = Math.max(1, Math.round(w / Math.max(2.6, L.b ? w / L.b : L.bw || 3))); return { n, b: w / n, door: (i) => i % 7 === Math.min(3, n >> 1) }; };
+function homes(F, D, f, u0, u1, lo, zz, g, L, id) {
+  const wall = wallOf(L), trim = st(L.t, { r: .8 }), S = st(L.s || '#22282a', { r: .55 }), foot = st(L.base || '#8b867c', { r: .95, finish: FINISH.rough }), { n, b, door } = homeBays(L, u1 - u0), Q = { ...L, arch: L.arch === 'seg' ? 'seg' : null, light: 0 }, ww = b * Math.min(.62, L.w || .5);
+  for (let i = 0; i < n; i++) {
+    const a = u0 + i * b, c = a + b, m = a + b / 2, z = L.fall ? Math.min(zz, L.fall(m)) : zz;
+    if (door(i)) {
+      const e = Math.min(.95, b * .34), t = z + 2.55; F.hole(f, a, lo - .4, c, g, [m - e, z + .02, m + e, t], .55, { wall, side: trim, pane: LOBBY }); for (const x of [m - e + .04, m, m + e - .04]) F.rect(f, x - .04, z + .02, x + .04, t, -.5, S); F.rect(f, m - e, t - .08, m + e, t, -.5, S).rect(f, m - e, z + .02, m + e, z + .28, -.5, S);
+      F.block(f, m - e - .35, t + .12, m + e + .35, t + .3, 0, 1, trim, { under: true }); F.block(f, a, lo - .4, m - e, z + .5, 0, .07, foot).block(f, m + e, lo - .4, c, z + .5, 0, .07, foot);
+    } else { win(F, D, f, a, lo - .4, c, g, [m - ww / 2, zz + 1.05, m + ww / 2, Math.max(zz + 1.9, g - .85)], Q, [id, 60, i, Math.round(u0 * 10)]); F.block(f, a, lo - .4, c, z + .5, 0, .07, foot); }
+  }
+  mould(F, f, u0, u1, [[0, g - .24], [.1, g - .16], [.15, g - .02], [0, g + .05]], trim);
+}
+
 // Warehouse arches at street level, with glass far back in a thick wall.
 function arcade(F, D, f, u0, u1, lo, z, top, L, id) {
   const wall = wallOf(L), base = st(L.base || L.t, { r: .95, finish: FINISH.rough }), bar = st(L.s || '#1f2425', { r: .5 }), n = Math.max(1, Math.round((u1 - u0) / (L.bay || 4))), b = (u1 - u0) / n, room = st('#43331f', { r: .1, m: .35, glow: .5 }), dark = st('#23282a', { r: .08, m: .4 });
@@ -119,6 +135,7 @@ const SHADE = st('#33312e', { r: .8, glow: .1 });
 function distant(F, f, u0, u1, { lo, z, top }, L, id, { m0, m1, plain, above }) {
   const wall = wallOf(L), trim = st(L.t, { r: .8 }), S = st(L.s || '#22282a', { r: .55 }), n = L.n, g = z + (L.g || 4.6), roof = top + (L.par ?? .9), fh = n ? (top - .35 - g) / n : 0, w = u1 - u0, cor = L.cor ?? .7;
   if (above) ; else if (plain) { F.rect(f, u0, lo - .4, u1, g, 0, wall); const k = Math.max(1, Math.round((g - lo) / 4.6)), h = (g - lo) / k, n = backBays(w), b = w / n; for (let j = 0; j < k; j++) for (let i = 0; i < n; i++) { const q = rnd(id, i, j, 41), m = u0 + (i + .5) * b; if (q > .86) continue; !j && q < .34 ? F.rect(f, m - (q < .2 ? 1.25 : .55), lo, m + (q < .2 ? 1.25 : .55), lo + (q < .2 ? 2.9 : 2.3), .06, DOORS[Math.floor(q * 97) % 4]) : F.rect(f, m - b * .2, lo + j * h + h * .32, m + b * .2, lo + j * h + h * .76, .06, glassOf(L, id, i, j, 42)); } }
+  else if (L.kind === 'home' && !L.arcade) { const { n, b, door } = homeBays(L, w), ww = b * Math.min(.62, L.w || .5), e = Math.min(.95, b * .34); F.rect(f, u0, lo - .4, u1, g, 0, wall); for (let i = 0; i < n; i++) { const m = u0 + (i + .5) * b; door(i) ? F.rect(f, m - e, z, m + e, z + 2.55, .06, LOBBY) : F.rect(f, m - ww / 2, z + 1.05, m + ww / 2, Math.max(z + 1.9, g - .85), .06, glassOf(L, id, 60, i, Math.round(u0 * 10))); } }
   else {
     const c = L.arcade || L.pier ? wall : S, k = Math.max(1, Math.round(w / (L.bay || 3.3))), b = w / k, pw = L.arcade ? b * .14 : .2, hi = L.arcade ? g - 1.1 : g - .8, glass = L.kind === 'empty' ? PAPER : SHOP; F.rect(f, u0, lo - .4, u1, g, 0, c); for (let i = 0; i < k; i++) F.rect(f, u0 + i * b + pw, z + .5, u0 + i * b + b - pw, hi, .06, glass);
     if (L.shut) EXTRA.shut?.(F, null, null, f, u0, u1, lo, z, g, L, id);
@@ -146,7 +163,7 @@ const baysOf = (L, w, plain) => Math.max(1, plain ? backBays(w) : L.b ? Math.rou
 export function facade(F, D, s, f, u0, u1, { lo, z, top }, L, id, { m0 = 0, m1 = 0, plain = false, above = false } = {}) {
   if (F.far) return distant(F, f, u0, u1, { lo, z, top }, L, id, { m0, m1, plain, above });
   const wall = wallOf(L), trim = st(L.t, { r: .8 }), n = L.n, g = z + (L.g || 4.6), par = L.par ?? .9, roof = top + par, fh = n ? (top - .35 - g) / n : 0, w = u1 - u0, cor = L.cor ?? .7;
-  if (above) ; else if (plain) yard(F, D, f, u0, u1, lo, g, L, id); else if (L.arcade) arcade(F, D, f, u0, u1, lo, z, g, L, id); else { shop(F, D, f, u0, u1, lo, z, g - (L.mez || 0), L, id, L.kind); if (L.mez) half(F, f, u0, u1, g - L.mez, g, L, id); if (L.shut) EXTRA.shut?.(F, D, s, f, u0, u1, lo, z, g - (L.mez || 0), L, id); }
+  if (above) ; else if (plain) yard(F, D, f, u0, u1, lo, g, L, id); else if (L.arcade) arcade(F, D, f, u0, u1, lo, z, g, L, id); else if (L.kind === 'home') homes(F, D, f, u0, u1, lo, z, g, L, id); else { shop(F, D, f, u0, u1, lo, z, g - (L.mez || 0), L, id, L.kind); if (L.mez) half(F, f, u0, u1, g - L.mez, g, L, id); if (L.shut) EXTRA.shut?.(F, D, s, f, u0, u1, lo, z, g - (L.mez || 0), L, id); }
   if (L.grand && !plain) { const { at, w: W, c } = L.grand, m = u0 + w * at, r = W * .36, sp = g - .55 - r; F.arch(f, m - W / 2, lo - .4, m + W / 2, g, [m - r, z, m + r, sp], .2, { wall, d: .34, pane: st(c, { r: .6 }), n: 14 }); for (const e of [-1, 1]) F.rect(frame(f(m + e * W / 2, 0, e < 0 ? 0 : .34), f(m + e * W / 2, 0, e < 0 ? .34 : 0)), 0, lo - .4, .34, g, 0, wall); const wood = st('#5d4a34', { r: .7 }); D.rect(f, m - .95, z, m + .95, z + 2.4, .2, wood); for (const e of [-1, 1]) D.rect(f, m + e * .48 - .3, z + .45, m + e * .48 + .3, z + 2.2, .26, PANES[0]); D.rect(f, m - .95, z + 2.6, m + .95, z + 3.1, .2, PANES[1]); }      // a big round arch over the main door
   const pier = plain ? 0 : L.pil || 0, bays = baysOf(L, w, plain), edge = pier ? pier : Math.min(.45, w * .06), b = (w - edge * 2) / bays;
   F.rect(f, u0, g, u0 + edge, roof, 0, wall).rect(f, u1 - edge, g, u1, roof, 0, wall);

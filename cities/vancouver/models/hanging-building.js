@@ -72,7 +72,7 @@ function cables(s) {
 
 // The plaza lies on two levels, with steps on three sides; the ground falls away to the side street and the lane
 function plaza(s, F) {
-  const g = (poly, st) => s.ground(poly.map(([u, v, z]) => pt(u, v, z ?? null)), st), step = (a, b, c, d) => s.steps(pt(...a), pt(...b), pt(...c), pt(...d), stair, { rise: .16 }), P = PLAZA, H = HIGH, W = -18.4, E = 33.5;
+  const g = (poly, st) => s.ground(poly.map(([u, v, z]) => pt(u, v, z ?? null)), st), step = (a, b, c, d) => s.steps(pt(...a), pt(...b), pt(...c), pt(...d), stair, { rise: .16 }), P = PLAZA, H = HIGH, W = -18.36, E = 33.5;
   g([[-23, W], [-13, W], [-13, -13, P], [-23, -13, P]], paving); g([[13.6, W], [16.4, W], [16.4, -13, P], [13.6, -13, P]], paving);
   g([[-13, W], [13.6, W], [13.6, -16.9, 19.62], [-13, -16.9, 19.62]], paving); g([[-13, -16.9, 19.62], [13.6, -16.9, 19.62], [13.6, -13.6, 19.62], [-13, -13.6, 19.62]], soil); g([[-13, -13.6, 19.62], [13.6, -13.6, 19.62], [13.6, -13, P], [-13, -13, P]], paving);
   g([[-23, -13, P], [-13, -13, P], [13.6, -13, P], [16.4, -13, P], [16.4, .4, P], [-16.8, .4, P], [-23, .4, P]], paving);

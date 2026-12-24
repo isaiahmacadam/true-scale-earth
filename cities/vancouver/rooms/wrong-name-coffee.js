@@ -131,7 +131,7 @@ function walls(r) {
 
 // --- its own sounds, written like those in src/sound/recipes.js. They play on the bus of what is close to you, so the walls that dull
 // the street don't dull them
-const SOUNDS = {
+export const SOUNDS = {
   'cafe-talk': { bus: 'ride', loop: true, level: -31, near: 4, reach: 22, make: (k) => { const s = 7, d = k.empty(s), V = [[600, 1100], [480, 1700], [430, 950], [560, 1300]]; for (let p = 0; p < 7; p++) { const f0 = k.rnd() < .5 ? k.span(95, 135) : k.span(165, 225), g = k.span(.3, 1); for (let t = k.rnd() * 2; t < s - .5;) { const l = k.span(.1, .22), [a, b] = V[k.rnd() * 4 | 0], parts = Array.from({ length: 10 }, (_, h) => Math.exp(-(((f0 * (h + 1) - a) / 170) ** 2)) + .4 * Math.exp(-(((f0 * (h + 1) - b) / 220) ** 2)) + .03); k.add(d, k.shape(k.tone(l, [[0, f0 * k.span(.95, 1.1)], [l, f0 * k.span(.85, 1)]], parts, .4), [[0, 0], [l * .25, 1], [l * .7, .8], [l, 0]]), t, g); t += l + (k.rnd() < .14 ? k.span(.4, 1.6) : k.span(.01, .07)); } } return k.filter(d, 'low', 1800, .6); } },
   'cafe-steam': { bus: 'ride', level: -33, near: 2.5, reach: 20, make: (k) => { const s = 2.6, d = k.shape(k.filter(k.filter(k.noise(s), 'high', 2400, .6), 'low', 7500), [[0, 0], [.12, .8], [.9, 1], [2.1, .55], [2.6, 0]]); return k.add(d, k.shape(k.filter(k.noise(s), 'band', 520, 2.5), [[0, 0], [.4, .5], [2.2, .7], [2.6, 0]]), 0, .5); } },
   'cafe-cup': { bus: 'ride', level: -36, near: 2, reach: 16, make: (k) => { const d = k.empty(.5), f = k.span(2100, 3100); for (const [at, g] of [[.01, 1], [k.span(.08, .16), .5]]) for (const [m, h] of [[1, 1], [2.7, .4], [4.1, .15]]) k.add(d, k.shape(k.tone(.3, [[0, f * m], [.3, f * m]], [1]), [[0, 0], [.001, 1], [.05, .2], [.3, 0]]), at, g * h); return d; } },

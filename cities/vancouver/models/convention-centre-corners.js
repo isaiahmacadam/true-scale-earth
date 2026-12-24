@@ -21,10 +21,10 @@ export function thurlow(s) {
   s.run([[[259.8, 483, 16.42], [264.3, 488.2, 16.42]], [[264.5, 478.6, 16.4], [269, 483.5, 16.4]], [[270.6, 472.9, 16.13], [275, 477.5, 16.13]], [[276.2, 467.6, 15.88], [280.6, 471.9, 15.88]], [[281.8, 462.3, 15.58], [286.3, 466.2, 15.55]]], slate); s.ground([[281.8, 462.3, 15.58], [280.5, 460.5, N], [287, 462, N], [288.8, 463.73, 15.36], [286.3, 466.2, 15.55]], brick);
   // long low seats fan out between the pavement and the ramp
   s.steps([251.5, 473, 15.58], [280.5, 460.5, 15.58], [259.8, 483, 17.05], [281.8, 462.3, 16], pale, { rise: .245 }); s.coping([[251.5, 473, 15.6], [280.5, 460.5, 15.6]], 0, .3, edge, { solid: false, sink: .5 });
-  signWall(s, [250.95, 472.45], [260.6, 483.65], 17, 1.8, .12, .85);
+  signWall(s, [260.6, 483.65], [250.95, 472.45], 17, 1.8, .7, 1.1, 'VANCOUVER CONVERSATION CENTRE');
   const rail = { top: tube, post, bar }, ridge = [[259.8, 483, 17.05], [264.5, 478.6, 16.83], [270.6, 472.9, 16.54], [276.2, 467.6, 16.27], [281.8, 462.3, 16]]; s.seaRail(ridge, rail, { h: .95, bars: 3, lean: 0, every: 1.8 }); handrail(s, [.2, .36, .52, .68, .84, .98].map((t) => { const p = mid([255.7, 478, 16.33], [281.1, 461.4, 15.85], t); return [p[0], p[1], p[2] - .05]; }), .8);
   for (const t of [.12, .5]) { handrail(s, [mid([241.3, 483.2, 15.42], [250.3, 472.4, 15.3], t), mid(a, d, t)]); handrail(s, [mid(b, c, t), mid(e, f, t)]); } handrail(s, [[250.3, 473, 15.33], [251.2, 473.7, 15.9]]); handrail(s, [[256.5, 479.9, 15.9], [257.2, 480.7, 16.42]]); handrail(s, [[241.3, 484.5, 15.46], [242.9, 483.9, 15.9]]);
-  bollards(s, [[236.3, 485.8], [239.6, 487.9]]); const g = (x, y) => s.terrain.ground(x, y) + .15; marker(s, [235.2, 481.4, g(235.2, 481.4)], 8.5, [.7, .7]); pylon(s, 230.6, 476.8, g(230.6, 476.8), .8, 2.6);
+  bollards(s, [[236.3, 485.8], [239.6, 487.9]]); const g = (x, y) => s.terrain.ground(x, y) + .15; marker(s, [235.2, 481.4, g(235.2, 481.4)], 8.5, [.7, .7]); pylon(s, 230.6, 476.8, g(230.6, 476.8), .8, 3.1);
 }
 
 // the pavement below the overhanging roof, from the mapped sidewalk to the glass
@@ -60,12 +60,12 @@ export function burrard(s) {
   // the low glass roof itself: a concrete kerb with sloping panes between white bars
   const z = [14.55, 14.47, 14.43, 14.02], lift = low.map((p, i) => [...p, z[i]]); s.coping([...lift, lift[0]].map(([x, y, h]) => [x, y, h - .1]), 0, .28, wall, { sink: 1.6, solid: false }); s.solid(low, 14.3); s.face(lift, frost); for (let i = 0; i <= 8; i++) s.rod(mid(lift[0], mid(lift[1], lift[2], i / 8), i / 8), mid(lift[3], lift[2], i / 8), .035, white, 4);
   s.coping([E(18, 1.05, 14), E(28, 1.05, 13.98)], .12, .22, wall, { solid: false }).coping([E(28, 1.05, 14.02), E(33, 1.95, 14.07), E(38.8, 2.05, 14.07)], 0, .3, wall, { sink: 1.1 }).coping([E(36.5, 3.75, 13.52), E(33.6, 5.35, 13.6), E(29.3, 7.45, 13.57), E(24.6, 9.75, 13.42), E(20.2, 11.75, 13.28)], .1, .3, wall, { solid: false, sink: .6 });
-  signWall(s, E(13.5, 2.9), E(13.5, 10.3), 14.55, 1.6, .12, .72); canopy(s);
+  signWall(s, E(13.5, 2.9), E(13.5, 10.3), 14.55, 1.6, .55, .95, 'VANCOUVER CONVERSATION CENTRE'); canopy(s);
   // rails, bollards, the bent marker and the glass pylon
   for (const e of [.15, .5, .85]) handrail(s, [mid(E(2, 8, 12.95), E(13.2, 8, 13.1), e), mid(E(5.2, 3.2, top), E(13.2, 3.2, top), e)]); for (const o of [.35, .75]) handrail(s, [mid(E(2.1, 8.2, 12.93), E(2.1, -4.6, 13.1), o), mid(E(5.2, 3.3, top), E(5.2, -5.2, top), o)]);
   handrail(s, [E(13.9, 7.9, 13.12), E(13.9, 6.2, 13.93)]);
   s.seaRail([[444.3, 439.5, 12.32], [440.3, 430.5, 12.82], [438.5, 425, 13.07], [438.5, 419, 13.3], [440, 412.5, 13.58], [441, 407, 13.74]], { top: tube, post, bar });
-  bollards(s, [[404, 405.4], [413, 401], [424.5, 397.4], [435.5, 397.4]]); bollards(s, [[423.6, 420], [424.2, 427], [425, 432]], 3.4); marker(s, [427.2, 403.8, 13.2], 15, [.7, .7]); pylon(s, 427.4, 415.9, 13.32, .9);
+  bollards(s, [[404, 405.4], [413, 401], [424.5, 397.4], [435.5, 397.4]]); bollards(s, [[423.6, 420], [424.2, 427], [425, 432]], 3.4); marker(s, [427.2, 403.8, 13.2], 15, [.7, .7]); pylon(s, 427.4, 415.9, 13.32, .9, 3.1);
   // the marker, the canopy and the pylon light the forecourt at night. How strong is a guess.
   for (const [x, y, z, h, reach, power] of [[427, 405, 13.2, 7, 17, .8], [414, 415, 13.6, 4, 9, .7], [428.5, 417.5, 13.3, 4, 10, .6], [433, 431, 13, 6, 14, .6], [437.2, 402.6, 13.5, 4, 9, .5]]) s.lamp(x, y, z + h, h, { reach, power, glow: false });
   s.rod([437.2, 403.6, 13.5], [437.2, 403.6, 17.4], .07, steel, 8); s.box(437.2, 403.6, 14.6, .06, .9, 1.5, frost, .3); s.solid([[437.1, 403.6], [437.3, 403.6]], 17, false);

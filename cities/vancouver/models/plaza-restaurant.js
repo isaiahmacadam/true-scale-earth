@@ -6,7 +6,8 @@
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { R } from './convention-centre-bank.js';
-import { edge, lampglow, meadow, pale, smooth, steel, wall } from './convention-centre-finishes.js';
+import { black, cactus, edge, lampglow, meadow, pale, smooth, steel, wall, words, wordsWidth } from './convention-centre-finishes.js';
+import { Q, WEST } from './convention-centre-plaza.js';
 import { shift } from './convention-centre-harbour.js';
 
 const dark = { c: '#33383b', r: .5, m: .4, finish: FINISH.ribs }, bars = { c: '#2a2e30', r: .5, m: .4 }, timber = { c: '#a3683a', r: .7, glow: .16, finish: FINISH.slats }, glass = { c: '#8fa9a6', r: .05, finish: FINISH.hall, glow: .1 };
@@ -16,16 +17,16 @@ const bottle = ['#4f6b3a', '#8a4b1f', '#c9b27a', '#35505a'].map((c) => ({ c, r: 
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), at = (p, z) => [p[0], p[1], z], far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 // the high edge of the roof, from the corner at the stairs past the plaza to its low end, and the ground in front of it
-const T = [[209.5, 529, 22.6], [217.5, 526, 23.2], [220.6, 532.5, 22.9], [228, 559, 21.9], [235.5, 587, 18.5]], GROUND = [15.6, 16.2, 16.2, 16, 15.2], LIP = 1.5, BACK = 1.6;
+const T = [[209.5, 529, 22.6], [217.5, 526, 23.2], [219.7, 532.5, 22.95], [228, 559, 21.9], [235.5, 587, 18.5]], GROUND = [15.7, 15.85, 16.05, 16, 15.2], LIP = 1.5, BACK = 1.6;
 const M = [[203, 553, 20.4], [206.5, 567.5, 19.7], [221, 582, 17.6]], L = [[190.4, 555.6, 15.1], [203.5, 570, 13.95], [219.5, 584.4, 14.7]], FOOT = [[237.6, 600.7, 15.1], [240, 600.1, 15.1]];
 // The west end: the roof stays high there and ends above an upright wall; W runs along its edge from the bank to the corner at the stairs
 const W = [[191.5, 547.5, 17], [194.2, 545, 20.2], T[0]], CREST = [196.6, 549.6, 20.3];
 
-export function restaurant(s) { roof(s); front(s); room(s); terrace(s); way(s); }
+export function restaurant(s) { roof(s); front(s); room(s); terrace(s); way(s); name(s); }
 
 function roof(s) {
   const [t1, t2, t3, t4, t5] = T, [m1, m2, m3] = M, [l1, l2, l3] = L, g = [R(6.5, -1, 11.92), R(25.5, -1, 12.92), R(41.7, -1, 13.7), R(74, -1, 15.05)], w = [t3, t4, t5].map((p) => [p[0] - 2.6, p[1] + .65, p[2]]), [foot, f1] = FOOT;
-  s.ground([t1, w[0], w[1], m2, m1, W[1]], meadow).ground([W[1], m1, CREST], meadow).ground([CREST, m1, l1], meadow).ground([W[1], CREST, l1, W[0]], meadow).ground([m2, w[1], w[2], m3], meadow).ground([t1, t2, t3, w[0]], smooth).run([[w[0], t3], [w[1], t4], [w[2], t5]], smooth);      // the roof, and the path on its high edge
+  s.ground([t1, w[0], w[1], m2, m1, CREST, W[1]], meadow).ground([CREST, m1, l1], meadow).ground([W[1], CREST, l1, W[0]], meadow).ground([m2, w[1], w[2], m3], meadow).ground([t1, t2, t3, w[0]], smooth).run([[w[0], t3], [w[1], t4], [w[2], t5]], smooth);      // the roof, and the path on its high edge
   s.steps(foot, f1, w[2], t5, smooth); s.ground([l1, m1, m2], meadow).ground([l1, m2, l2], meadow).ground([l1, l2, g[1], g[0]], meadow).ground([l2, l3, g[2], g[1]], meadow).ground([l3, m3, w[2], foot, g[2]], meadow).ground([g[2], foot, g[3]], meadow);
   // the side of those stairs towards the plaza is a wall down to the paving
   s.panel(at(f1, 14.4), at(t5, 14.4), at(t5, t5[2]), at(f1, f1[2] + .05), wall); s.solid([f1, t5], 17, false); s.coping([f1, t5].map((p) => [p[0], p[1], p[2] + .02]), .12, .3, edge, { solid: false, sink: .25 });
@@ -38,6 +39,10 @@ function roof(s) {
 const INNER = shift(T, BACK);
 function front(s) {
   T.slice(1).forEach((b, i) => { const a = T[i], A = INNER[i], B = INNER[i + 1], za = a[2] - LIP, zb = b[2] - LIP; s.panel(at(a, za), at(b, zb), b, a, dark); s.face([at(a, za), at(b, zb), at(B, zb), at(A, za)], timber, false); s.curtain(at(A, GROUND[i]), at(B, GROUND[i + 1]), at(A, za), at(B, zb), { bay: 1.9, row: 2.4, glass, frame: bars }); s.solid([A, B], 22, false); });
+  // a dark plinth below the glass, up to the floor inside, and the paving between it and the plaza
+  const base = INNER.map((p, i) => at(p, [16.24, 16.24, 16.24, 16.04, 15.24][i])), o = shift(T, BACK - .05); for (let i = 0; i < 4; i++) s.panel(at(o[i], 14.9), at(o[i + 1], 14.9), at(o[i + 1], base[i + 1][2]), at(o[i], base[i][2]), dark);
+  const foot_ = (x, y) => { let best = [1e9]; for (let i = 1; i < 4; i++) { const a = INNER[i], b = INNER[i + 1], t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / far(a, b) ** 2)), p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = far(p, [x, y]); if (d < best[0]) best = [d, p]; } return best[1]; };
+  s.run(WEST.map(([v, u, z]) => { const p = Q(u, v, z); return [[...foot_(p[0], p[1]), z], p]; }), smooth);
   const end = T.at(-1), e = INNER.at(-1), p = [end[0] - 4, end[1] + 1.05]; s.panel(at(end, 14.6), at(p, 14.6), at(p, end[2]), end, wall); s.solid([end, e], 18, false);      // the wall at the low end
   // the west end above the stairs: glass between dark posts below the ribbed edge of the roof, and a concrete wall where the bank begins
   const [c, d, a] = W, l1 = L[0], u = shift([a, d], .35), [a2, d2] = u, foot = 15.3; s.panel(at(d, d[2] - 1.1), at(a, a[2] - 1.5), a, d, dark); s.face([at(a, a[2] - 1.5), at(d, d[2] - 1.1), at(d2, d[2] - 1.1), at(a2, a[2] - 1.5)], timber, false);
@@ -67,6 +72,21 @@ function room(s) {
   s.sparks(lamps, { c: '#ffcf8f', size: 1.1, power: .8 }); for (let k = 0; k < 5; k++) { const p = mix(INNER[2], INNER[3], (k + .5) / 5); s.lamp(p[0] + 1.6, p[1] - .4, 18.6, 2.6, { reach: 9, power: .55, glow: false }); }
 }
 
+// Its name, our own joke, on the edge of the roof towards the street and once more along the plaza. The door below it, a line on the
+// glass, and cacti in pots, because the line asks for them. Where the door is, is a guess.
+function name(s) {
+  const ink = { c: '#f4f4f2', r: .5, glow: .55 }, board = { c: '#101011', r: .5 }, leaf = { c: '#4d7044', r: .85 }, bloom = { c: '#d9577f', r: .8, glow: .06 }, pot = { c: '#c9c4b8', r: .8, finish: FINISH.concrete }, soil = { c: '#3b322a', r: 1 };
+  for (const [i, h, u0] of [[0, .62, .7], [2, .5, 6]]) { const a = T[i], b = T[i + 1], L = far(a, b), rise = (b[2] - a[2]) / L, w = wordsWidth('CACTUS CLIQUE', h) + h * 1.75, z = a[2] - LIP / 2 - h / 2 - .03, p = (u, y, o) => [a[0] + (b[0] - a[0]) * u / L + (b[1] - a[1]) / L * o, a[1] + (b[1] - a[1]) * u / L - (b[0] - a[0]) / L * o, y + rise * u], m = h * .42, u1 = u0 + w;
+    s.panel(p(u0 - m, z - m, .03), p(u1 + m, z - m, .03), p(u1 + m, z + h + m, .03), p(u0 - m, z + h + m, .03), board); cactus(s, a, b, u0, z - h * .1, h * 1.2, ink, { rise, out: .045 }); words(s, 'CACTUS CLIQUE', a, b, u0 + h * 1.55, z, h, ink, { rise, out: .045, bold: .125 }); }
+  const [A, B] = INNER, L = far(A, B), on = (u, o, z) => [A[0] + (B[0] - A[0]) * u / L + (B[1] - A[1]) / L * o, A[1] + (B[1] - A[1]) * u / L - (B[0] - A[0]) / L * o, z], g = (u) => 15.6 + .6 * u / L, D = L * .5;
+  for (const u of [D - 1, D, D + 1]) s.rod(on(u, .08, g(u)), on(u, .08, g(u) + 2.35), .05, black, 4); s.rod(on(D - 1.05, .08, g(D) + 2.35), on(D + 1.05, .08, g(D) + 2.35), .05, black, 4); for (const u of [D - .12, D + .12]) s.rod(on(u, .16, g(D) + .8), on(u, .16, g(D) + 1.6), .022, steel, 6);
+  // the line runs across the whole window at the front, above the door and the plants, and once more along the plaza past the bar
+  const line = 'BRING A CACTUS TO THE CLUB', high = (L - .8) / wordsWidth(line, 1); words(s, line, A, B, .4, g(D) + 2.62, high, ink, { out: .07, bold: .13 }); words(s, line, INNER[2], INNER[3], 9, 18.05, .36, ink, { out: .07, bold: .13 });
+  const plant = ([x, y, z], k, two) => { const c = (r0, r1, h, at, n, st, dx = 0, dy = 0) => s.kit.cyl(r0 * k, r1 * k, h * k, n, st, x + dx * k, z + at * k + h * k / 2, -(y + dy * k)), b = (r, at, dx = 0, dy = 0, st = leaf) => s.kit.ball(r * k, st, x + dx * k, z + at * k, -(y + dy * k), 8);
+    c(.2, .27, .42, 0, 12, pot); c(.24, .24, .02, .41, 12, soil); c(.12, .13, .85, .42, 9, leaf); b(.13, 1.27); if (two) for (const [d, e, t] of [[.3, .72, .34], [-.29, .9, .26]]) { s.rod([x, y, z + e * k], [x + d * k, y, z + e * k], .065 * k, leaf, 8); c(.07, .07, t, e, 8, leaf, d); b(.07, e, d); b(.07, e + t, d); } b(.04, 1.42, .03, .02, bloom); s.solid([[x - .15, y], [x + .15, y]], z + .9, false); };
+  for (const [u, o, k, two] of [[D - 1.5, .5, 1, true], [D - 2.1, .55, .7, false], [D + 1.5, .5, 1.15, true], [D + 2.15, .6, .8, true], [D + 2.6, .5, .55, false]]) plant(on(u, o, g(u)), k, two);
+}
+
 // tables outside, each with four chairs and a sunshade, in two rows clear of the tall light posts
 function terrace(s) {
   for (let i = 0; i < 11; i++) for (const o of [2.15, 4.95]) {
@@ -86,7 +106,7 @@ function way(s) {
   s.ground([q(3.4, out, Z), q(3.4, inn, Z), q(16.6, inn, Z), q(16.6, mid, Z), q(9.6, mid, Z), q(9.6, out, Z)], smooth, { under: .35 }); s.ground([q(18.2, out, H), q(18.2, inn - .4, H), T[0], q(21.4, -.4, H), q(21.4, 2.08, H), q(18.45, 3.16, H)], smooth, { under: .35 });
   const side = (o, l) => { for (let i = 0; i < l.length - 1; i++) { const [a, z] = l[i], [b, y] = l[i + 1]; s.panel(q(a, o, 14.9), q(b, o, 14.9), q(b, o, y), q(a, o, z), wall); } s.solid([q(l[0][0], o), q(l.at(-1)[0], o)], l.at(-1)[1] > 20 ? 19 : l.at(-1)[1], false); };
   side(out, [[-2, F], [3.4, Z], [9.6, Z], [18.2, H]]); side(inn, [[-2, F], [3.4, Z], [16.6, Z]]); s.panel(q(9.6, mid, Z), q(18.2, mid, Z), q(18.2, mid, H), q(9.6, mid, Z), wall); s.panel(q(16.6, mid, 14.9), q(16.6, inn - .4, 14.9), q(16.6, inn - .4, Z), q(16.6, mid, Z), wall);
-  s.panel(q(18.2, mid, 14.9), q(18.2, inn - .4, 14.9), q(18.2, inn - .4, H), q(18.2, mid, H), wall).panel(q(21.4, 2.08, 14.9), q(21.4, -.4, 14.9), q(21.4, -.4, H), q(21.4, 2.08, H), wall).panel(q(18.2, out, 14.9), q(18.45, 3.16, 14.9), q(18.45, 3.16, H), q(18.2, out, H), wall);
+  s.panel(q(18.2, mid, 14.9), q(18.2, inn - .4, 14.9), q(18.2, inn - .4, H), q(18.2, mid, H), wall).panel(q(21.4, 2.08, 14.9), q(21.4, -.4, 14.9), q(21.4, -.4, H), q(21.4, 2.08, H), wall).panel(q(21.4, -.4, 14.9), at(T[0], 14.9), T[0], q(21.4, -.4, H), wall).panel(q(18.2, out, 14.9), q(18.45, 3.16, 14.9), q(18.45, 3.16, H), q(18.2, out, H), wall);
   const guard = [q(-2, out - .12, F), q(3.4, out - .12, Z), q(9.6, out - .12, Z), q(18.2, out - .12, H), q(18.4, 3.2, H)]; s.railing(guard, 1.05, steel, 2); s.railing([q(21.3, 2.1, H), q(21.3, -.9, H)], 1.05, steel, 2); s.railing([q(-2, inn + .1, F), q(3.4, inn + .1, Z), q(16.5, inn + .1, Z), q(16.5, mid, Z)], 1.05, steel, 2); s.railing([q(9.6, mid, Z), q(18.2, mid, H), q(18.2, inn, H)], 1.05, steel, 2);
   const lift = [[203.6, 524.6], [207.2, 522.6], [208.9, 526.2], [205.3, 528]]; lift.forEach((p, i) => { const q = lift[(i + 1) % 4]; s.rod([...p, 15.4], [...p, 26.4], .09, bars, 6); s.curtain([...p, 15.4], [...q, 15.4], [...p, 26.3], [...q, 26.3], { bay: 2, row: 2.7, glass, frame: bars }); }); s.slab(lift.map((p) => [...p, 26.6]), .3, { top: dark }); s.solid(lift, 26); s.box(206.2, 525.3, 18.5, 2, 2, 2.4, steel, .5);
 }

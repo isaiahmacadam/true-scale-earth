@@ -3,6 +3,8 @@
 // a railing, a wall, a stone edge or planting. Looks at every square metre of the map that somebody can stand on, finds the
 // nearest drop beside it, and what stands in between. A ramp, a stair or a gangway needs no exception: the ground goes on there.
 // Real edges without a railing are named in cities/<city>/open-edges.json, with the reason and how long they may be.
+// On the way it notes hollow places: squares beside a hand-made model, on land, where neither the map nor the model has laid any
+// ground, although one can stand next to them. There one looks through the ground, below a building or down to the sea.
 // usage: node tools/check-edges.mjs [city]        SHOW=40 lists more, NEAR=x,y,r only there, JSON=file writes everything
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { within } from '../src/play/resume.js'; import { LOW } from '../src/play/rider.js'; import { world } from './check-roam.mjs';
@@ -21,7 +23,7 @@ function laid(d) {
 }
 
 async function walk({ city, part, of }) {
-  const kinds = new Map(), { man, T, W, need, terr } = await world(city, (id, d) => kinds.set(id, laid(d))), S = man.tile, [X0, Y0] = man.grid, [ex0, ey0, ex1, ey1] = man.extent, only = process.env.NEAR?.split(',').map(Number), open = [];
+  const kinds = new Map(), { man, T, W, need, terr } = await world(city, (id, d) => kinds.set(id, laid(d))), S = man.tile, [X0, Y0] = man.grid, [ex0, ey0, ex1, ey1] = man.extent, only = process.env.NEAR?.split(',').map(Number), open = [], hollow = [];
   // the sea by the exact mask of the terrain, from 0.7 m past the shore line on; the outline in city.json is only good enough for the map
   const { rw, rh, rcell } = terr.meta, sheet = terr.water, open_ = (x, y) => {
     if (sheet) { const i = Math.floor((x - ex0) / rcell), j = Math.floor((y - ey0) / rcell), k = j * rw + i; return i >= 0 && j >= 0 && i < rw && j < rh && !!(sheet[k >> 3] & (128 >> (k & 7))); }
@@ -45,16 +47,18 @@ async function walk({ city, part, of }) {
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) sea[j * N + i] = open_(x0 - 2.5 + i, y0 - 2.5 + j);
     for (let j = 2; j < N - 2; j++) for (let i = 2; i < N - 2; i++) { let n = 0; for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) n += sea[(j + b) * N + i + a]; const x = x0 - 2.5 + i, y = y0 - 2.5 + j; if ((n && n < 25) || T.rideable(x, y) || T.land?.cells.has(Math.floor(x / 4) * 65536 + Math.floor(y / 4)) || T.floors.some((f) => x > f.x0 - 1 && x < f.x1 + 1 && y > f.y0 - 1 && y < f.y1 + 1)) some[j * N + i] = 1; }
     for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
-      const x = x0 + i + .5, y = y0 + j + .5; if (!some[(j + 3) * N + i + 3]) { area += !sea[(j + 3) * N + i + 3]; continue; } if (x < ex0 + 20 || x > ex1 - 20 || y < ey0 + 20 || y > ey1 - 20 || (only && Math.hypot(x - only[0], y - only[1]) > only[2])) continue; let last = null;
+      const x = x0 + i + .5, y = y0 + j + .5; if (!some[(j + 3) * N + i + 3]) { area += !sea[(j + 3) * N + i + 3]; continue; } if (x < ex0 + 20 || x > ex1 - 20 || y < ey0 + 20 || y > ey1 - 20 || (only && Math.hypot(x - only[0], y - only[1]) > only[2])) continue; let last = null, dry = true; for (let b = -4; b <= 4 && dry; b += 2) for (let a = -4; a <= 4; a += 2) if (open_(x + a, y + b)) dry = false;      // the bank below a shore line lies under the water
       for (const from of [99, T.ground(x, y) + .5]) {
-        const [z, kind] = stand(x, y, from); if (kind === 'water' || kind === 'shore' || kind === 'none' || z < man.seaLevel + DROP || (last !== null && last - z < 1.8) || rails(x, y, z)) continue; last = z; area++; const falls = [];
+        const [z, kind] = stand(x, y, from);
+        if (kind === 'none' && z > man.seaLevel + 1 && dry && !within(W, x, y, z) && DIRS.some((u) => { const X = x + u[0] * 1.5, Y = y + u[1] * 1.5, [q, on] = stand(X, Y, z + 1.5); return on !== 'none' && on !== 'water' && Math.abs(q - z) < 1.5 && !within(W, X, Y, q) && ![...W.wallsNear(x, y), ...W.wallsNear(X, Y)].some((w) => w.top > z + 1 && w.bot < z + 1 && cross(x, y, X, Y, w)); })) hollow.push({ x, y, z, deep: 0, kind, on: kind });
+        if (kind === 'water' || kind === 'shore' || kind === 'none' || z < man.seaLevel + DROP || (last !== null && last - z < 1.8) || rails(x, y, z)) continue; last = z; area++; const falls = [];
         for (const u of DIRS) for (let d = .25, h = z; d <= REACH + .5; d += .25) { const [q, on] = stand(x + u[0] * d, y + u[1] * d, h + .35); if (h - q > DROP - .1 && z - q > DROP && (d <= REACH || on === 'water')) { falls.push({ d, u, deep: z - q, on }); break; } h = q; }
         // a guard on any of the falling sides will do: at the outermost squares, some directions run along the railing
         if (!falls.length || within(W, x, y, z) || falls.some((f) => within(W, x + f.u[0] * f.d, y + f.u[1] * f.d, z - f.deep) || guarded(x, y, z, f.u, f.d))) continue; const best = falls.reduce((a, b) => (b.d < a.d ? b : a)); open.push({ x, y, z, deep: best.deep, kind, on: best.on });
       }
     }
   }
-  return { open, area };
+  return { open, hollow, area };
 }
 
 // squares that touch, on the same level, are one opening
@@ -71,7 +75,7 @@ export function openings(cells) {
 export async function checkEdges(city = 'vancouver', n = 4) {
   const parts = await Promise.all(Array.from({ length: n }, (_, part) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: { edges: true, city, part, of: n }, resourceLimits: { maxOldGenerationSizeMb: 3000 } }).once('message', ok).once('error', no))));
   const file = new URL(`../cities/${city}/open-edges.json`, import.meta.url), known = existsSync(file) ? JSON.parse(readFileSync(file)).edges : [], all = openings(parts.flatMap((p) => p.open)); for (const o of all) o.known = known.find((k) => Math.hypot(k.at[0] - o.x, k.at[1] - o.y) < k.reach && o.long <= k.long && (!k.on || k.on === o.on))?.name;
-  return { spots: all, area: parts.reduce((s, p) => s + p.area, 0) };
+  return { spots: all, hollow: openings(parts.flatMap((p) => p.hollow)), area: parts.reduce((s, p) => s + p.area, 0) };
 }
 // beside a walk, a plaza, a street or a deck; along lawns, beaches and unmapped land an open shore is what people expect
 export const isHard = (o) => o.kind === 'built' || o.kind === 'paved';
@@ -79,7 +83,8 @@ export const sayEdge = (o) => `${o.x}, ${o.y} (z ${o.z})  ${o.long} m long, ${o.
 
 if (!isMainThread && workerData?.edges) walk(workerData).then((r) => { parentPort.postMessage(r); });
 else if (isMainThread && import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const { spots, area } = await checkEdges(process.argv[2]), hard = spots.filter((o) => !o.known && isHard(o)), soft = spots.filter((o) => !o.known && !isHard(o)), sum = (l) => l.reduce((s, o) => s + o.long, 0).toFixed(0);
+  const { spots, hollow, area } = await checkEdges(process.argv[2]), hard = spots.filter((o) => !o.known && isHard(o)), soft = spots.filter((o) => !o.known && !isHard(o)), sum = (l) => l.reduce((s, o) => s + o.long, 0).toFixed(0);
   console.log(`Looked at ${(area / 1e6).toFixed(1)} km2. Open edges beside paving: ${hard.length}, ${sum(hard)} m. Beside grass, sand and bare land: ${soft.length}, ${sum(soft)} m. Known and right: ${spots.length - hard.length - soft.length}.`); for (const l of [hard, soft]) { for (const o of l.slice(0, +process.env.SHOW || 25)) console.log(sayEdge(o)); console.log(); }
-  if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(spots));
+  console.log(`Hollow places, with no ground at all beside a model: ${hollow.length}.`); for (const o of hollow.slice(0, +process.env.SHOW || 25)) console.log(`${o.x}, ${o.y} (z ${o.z})  ${o.cells.length} m2`);
+  if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify([...spots, ...hollow]));
 }

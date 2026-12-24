@@ -5,13 +5,13 @@ import { SunLight } from 'three/addons/lights/SunLight.js';
 import { U, COMMON } from '../core/shared.js';
 import { instant, moon, sun } from '../life/calendar.js';
 import { SkyMap } from './skymap.js';
-import { DUSK, airLight, sunThrough } from './air.js';
+import { DUSK, USED, airLight, sunThrough, whiteAt } from './air.js';
 
 const D2R = Math.PI / 180, C = (h) => new THREE.Color(h);
 // Sun height in degrees -> how bright the sky is low down, how strong the sun is, how much light comes from all around. The eye
 // (and a camera) opens up as it gets darker, so this falls far more slowly than the real light does. The colours are not chosen:
 // they come from the way sunlight travels through the air (air.js).
-const KEYS = [[-18, .0065, 0, .7], [-12, .012, 0, .7], [-8, .032, 0, .7], [-3, .17, 0, 1.05], [1, .33, 1.6, 1.08], [8, .50, 4.2, 1], [20, .57, 5.7, .98], [60, .56, 6.3, .98]];
+const KEYS = [[-18, .0065, 0, .7], [-12, .012, 0, .7], [-8, .032, 0, .7], [-3, .17, 0, 1.05], [1, .33, 1.6, 1.0], [8, .50, 4.3, .88], [20, .57, 5.9, .88], [60, .56, 6.5, .90]];
 const bright = (c) => c[0] * .3 + c[1] * .5 + c[2] * .2;
 
 export class Sky {
@@ -42,7 +42,7 @@ export class Sky {
       #include <colorspace_fragment>`);
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), this.mat); this.dome.frustumCulled = false; this.dome.renderOrder = 1000; scene.add(this.dome);
     this.envScene = new THREE.Scene(); this.envScene.add(new THREE.Mesh(this.dome.geometry, dome(`vec3 c = d.y > 0. ? skyMap(d, 2.).rgb : mix(uHorizon, vec3(.10, .10, .095) * (uHorizon * .6 + .4 * uSunCol * max(uSun.y, 0.) * .25), smoothstep(0., -.12, d.y));
-      c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(1.05, 1., .94), .45) * 1.3; gl_FragColor = vec4(min(c, vec3(8.)), 1.);`, true)));
+      c = mix(c, vec3(dot(c, vec3(.3, .5, .2))) * vec3(1.02, 1., .97), .45) * 1.3; gl_FragColor = vec4(min(c, vec3(8.)), 1.);`, true)));
     this.pmrem = new THREE.PMREMGenerator(renderer); this.map = new SkyMap(renderer, opts.size); this.last = null;
   }
 
@@ -57,20 +57,20 @@ export class Sky {
     const a = KEYS[i], b = KEYS[i + 1], t = THREE.MathUtils.clamp((e - a[0]) / (b[0] - a[0]), 0, 1), num = (k) => a[k] + (b[k] - a[k]) * t;
     const night = THREE.MathUtils.smoothstep(-e, -4, 7), cover = Math.max(this.cloud, this.rain * .97), grey = THREE.MathUtils.smoothstep(cover, .55, 1), amb = num(3);
     if (!(Math.abs(e - this.airAt) < .1)) {            // the clear sky for this sun: straight up, and low down to the side
-      this.airAt = e; const S = Math.max(E, DUSK), low = airLight(.06, 0, S), power = num(1) / Math.max(bright(low), 1e-7), c = sunThrough(Math.max(E, .012)), top = Math.max(...c);
-      this.air = { power: Math.min(power, 4e3), up: airLight(1, Math.sin(S), S), low, glow: airLight(.03, Math.cos(S), S), sun: c.map((v) => v / top) };
+      this.airAt = e; const S = Math.max(E, DUSK), low = airLight(.06, 0, S), power = num(1) / Math.max(bright(low), 1e-7), c = sunThrough(Math.max(E, .035)), top = Math.max(...c);
+      this.air = { power: Math.min(power, 4e3), up: airLight(1, Math.sin(S), S), low, glow: airLight(.03, Math.cos(S), S), sun: c.map((v) => (v / top) ** USED) };
     }
-    const air = this.air, m = this.map.now, colour = (u, c, k = air.power) => u.value.setRGB(c[0] * k, c[1] * k, c[2] * k), l = bright(air.low) * air.power;
+    const air = this.air, m = this.map.now, white = whiteAt(e), colour = (u, c, k = air.power) => u.value.setRGB(c[0] * k * white[0], c[1] * k * white[1], c[2] * k * white[2]), l = bright(air.low) * air.power;
     colour(U.uZenith, air.up).lerp(new THREE.Color(.62, .66, .70).multiplyScalar(l * .62 * (1 - .28 * this.rain)), grey); colour(U.uHorizon, air.low).lerp(new THREE.Color(.94, .98, 1.02).multiplyScalar(l * .80 * (1 - .28 * this.rain)), grey); colour(U.uGlow, air.glow);
     U.uNight.value = night; U.uCover.value = cover; U.uRain.value = this.rain; U.uHorizon.value.add(new THREE.Color(.0158, .0146, .0140).multiplyScalar(night));
     this.wet += (Math.max(this.rain > .05 ? 1 : 0, 0) - this.wet) * Math.min(1, dt / (this.rain > .05 ? 6 : 25)); if (force) this.wet = this.rain > .05 ? 1 : 0; U.uWet.value = this.wet;
-    U.uHaze.value = THREE.MathUtils.lerp(3.2e-5 + 2.6e-5 * THREE.MathUtils.smoothstep(-e, -24, -4), 4.2e-4, this.rain) + grey * 2.5e-5;
+    U.uHaze.value = THREE.MathUtils.lerp(1.5e-5 + 4.3e-5 * THREE.MathUtils.smoothstep(-e, -16, -4), 4.2e-4, this.rain) + grey * 2.5e-5;
     const moon = e < -2, up = lune.up > .12 && lune.lit > .15; U.uMoon.value.copy(lune.dir); U.uMoonLit.value = lune.waxing ? lune.lit : -lune.lit; const sd = moon ? up ? lune.dir : new THREE.Vector3(-.45, .62, .5).normalize() : dir; U.uSun.value.copy(dir);
     this.sun.position.copy(sd); this.sun.color.copy(moon ? C('#8fa8d8') : new THREE.Color(...air.sun)); this.sun.intensity = moon ? (up ? .05 + .42 * lune.lit : .05) * (1 - grey) * night : num(2) * (1 - grey * .97) * 1.05; if (this.sun.intensity < .002) this.sun.intensity = 0; U.uSunCol.value.copy(this.sun.color).multiplyScalar(moon ? 0 : num(2));
-    m.power = air.power; m.lamp.copy(sd); m.moonlight.copy(C('#8fa8d8')).multiplyScalar(moon && up ? .10 * lune.lit * night : 0);
+    m.power = air.power; m.white.fromArray(white); m.lamp.copy(sd); m.moonlight.copy(C('#8fa8d8')).multiplyScalar(moon && up ? .10 * lune.lit * night : 0);
     // under a low sun most of a city lies in shade, and the eye opens up for it
     const low = THREE.MathUtils.smoothstep(e, -5, 2) * (1 - THREE.MathUtils.smoothstep(e, 8, 26));
-    this.exposure = THREE.MathUtils.lerp(1.42, 1.62, night) * (1 + grey * .16 * (1 - night)) * (1 + .55 * low * (1 - .6 * grey)); this.renderer.toneMappingExposure = this.exposure; this.shadeDir = sd;
+    this.exposure = THREE.MathUtils.lerp(1.22, 1.62, night) * (1 + grey * .34 * (1 - night)) * (1 + .46 * low * (1 - .6 * grey)); this.renderer.toneMappingExposure = this.exposure; this.shadeDir = sd;
     // the hour or the weather jumped: paint the whole sky at once, otherwise a small block of the next one
     const jump = force || !(Math.abs(e - this.shownE) < 2.5 && Math.abs(cover - this.shownC) < .3); if (jump) this.map.stale = true;
     if (!this.map.update(this.clock = (this.clock || 0) + dt)) return; this.shownE = e; this.shownC = cover;

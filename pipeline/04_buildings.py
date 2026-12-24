@@ -130,12 +130,12 @@ def simple(p, t=.35):
 
 
 def scanned(p):
-    """Metres from the ground to what the scan saw as the roof, or 0."""
+    """Metres from the ground to most of the roof that the scan saw, and to its highest part, 3 m or more from the edge: trees lean over the edges of low roofs."""
     x, y = (np.round(np.array(p.bounds).reshape(2, 2) + [OX - X0, OY - Y0]) / RES).astype(int).T; x, y = np.clip(x, 0, W), np.clip(y, 0, H)
     gx, gy = np.meshgrid((np.arange(*x) + .5) * RES + X0 - OX, (np.arange(*y) + .5) * RES + Y0 - OY); z = np.asarray(dsm[slice(*y), slice(*x)])
     ok = shapely.contains_xy(p, gx, gy) & np.isfinite(z)
-    if ok.sum() < 20: return 0.
-    return float(np.percentile(z[ok], 97) - np.median(ground[slice(y[0] // 2, y[1] // 2 + 1), slice(x[0] // 2, x[1] // 2 + 1)]))
+    if ok.sum() < 20: return 0., 0.
+    q = shapely.contains_xy(p.buffer(-3), gx, gy) & ok; low = float(np.median(ground[slice(y[0] // 2, y[1] // 2 + 1), slice(x[0] // 2, x[1] // 2 + 1)])); return float(np.percentile(z[ok], 80)) - low, float(np.percentile(z[q if q.sum() > 20 else ok], 90)) - low
 
 
 def build(r):
@@ -160,6 +160,8 @@ def build(r):
     ok = inside & np.isfinite(z)
     if r["wood"] or r["home"] == "park" and tag not in LOW: tag = "in a park"
     elif r["home"]: tag = r["home"]
+    # no tree is 45 m high and covers 150 m2: a tower over row houses that share its outline
+    if tag in LOW and ok.any() and (z[ok] - front > 45).sum() * .25 > 150: tag = None
     # over a house or a shed the scanner also sees the trees that lean over it: what is too high for such a roof is no roof
     if tag in LOW and ok.any() and np.percentile(z[ok] - front, 97) > LOW[tag]:
         roof = ok & (z - front < LOW[tag] * .85); ok = roof if roof.sum() > .35 * ok.sum() else np.zeros_like(ok); z = np.where(ok, z, np.nan)
@@ -168,7 +170,7 @@ def build(r):
     prisms, src = [], "lidar"
     med = float(np.percentile(h, 70)) if len(h) else 0
     top = float(np.percentile(h, 97)) if len(h) else 0
-    stale = len(h) < 20 or med < 2.2
+    stale = len(h) < 20 or med < 2.2 or p.area < 60 and top > 12 and 0 < (mh or 0) < top / 2       # a tree or a crane over a kiosk
     # a small outline that nobody has said anything about, where the scan shows nothing as high as a door: a mistake in the map
     if len(h) >= 20 and p.area < 60 and not r["wood"] and not r["tag"] and not r["parts"] and not r["floors"] and float(np.percentile(h, 90)) < 2: return dict(bare=True)
     if stale and r["found"]: return dict(bare=True)
@@ -186,7 +188,7 @@ def build(r):
             most = max(q[1] for q in good); f = r["height"] / most if r["height"] else max(1, know / most)
             for g, ht, mn, _ in good: prisms.append([g, base if mn < 2 else front + mn * f, front + ht * f])
         else:
-            ht = know or mh or {"garage": 3, "in a park": 4, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
+            ht = know or (mh if LOW.get(tag, 14) == 14 or (mh or 0) <= LOW[tag] else 0) or {"garage": 3, "in a park": 4, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
             if r["home"] == "house" and p.area < 420 and 5 < ht < 14:       # newer than the scan, or hidden under trees
                 q = houses.guess((rx1 - rx0 - 2, ry1 - ry0 - 2), ht, r["year"], r["shape"])
                 if q: return dict(prisms=[[simple(p), base, front + q[0]]], src=src, base=base, front=front, top=q[0] + q[1], gable=[ang + (0 if q[2] == "x" else math.pi / 2), q[1]])
@@ -238,6 +240,19 @@ def build(r):
     return dict(prisms=prisms, src=src, base=base, front=front, top=prev)
 
 
+def slivers(B):
+    """The scan and the outlines are off by a metre here and there. Then the edge of a tower stands on the low building beside it as a
+    needle: a small part, more than 25 m above the rest, beside something larger of the same height. It is taken off."""
+    parts = [(i, p, Polygon(p["o"]).buffer(0)) for i, m in enumerate(B) for p in m["prisms"]]; tree, cut = shapely.STRtree([q[2] for q in parts]), 0; own = {}
+    for q in parts: own.setdefault(q[0], []).append(q)
+    for i, L in own.items():
+        low = min(p["z"][0] for _, p, _ in L); area = sum(g.area for _, p, g in L if p["z"][0] < low + .1); top = max((p["z"][1] for _, p, g in L if g.area > .25 * area), default=None)
+        if top is None: continue
+        thin = [p for _, p, g in L if g.area < min(70, .2 * area) and p["z"][1] > max(p["z"][0], top) + 25 and any(parts[j][0] != i and parts[j][2].area > 2 * g.area and abs(parts[j][1]["z"][1] - p["z"][1]) < 12 for j in tree.query(g.buffer(3), "intersects"))]
+        if thin: high = max(p["z"][1] for _, p, _ in L); B[i]["prisms"] = [p for p in B[i]["prisms"] if p not in thin]; B[i]["top"] -= high - max(p["z"][1] for p in B[i]["prisms"]); cut += 1
+    return cut
+
+
 if __name__ == "__main__":
     B = [r for r in layer("building") if not r["is_underground"]]
     parts = {}; kinds = {r["id"]: r["class"] or r["subtype"] for r in B}
@@ -267,20 +282,23 @@ if __name__ == "__main__":
     drawn = (ROOT / "cities" / CITY / "landmarks.json").read_text()      # what somebody has built by hand stays until that model is taken out
     known = {q["id"]: q["height"] for q in json.loads(HEIGHTS.read_text())["list"]} if HEIGHTS.exists() else {}
     with Pool(4) as pool: seen = pool.map(scanned, [j["p"] for j in jobs], chunksize=200)
-    now = permits.of([j["p"] for j in jobs], [dict(osm=m["osm"], seen=m.pop("seen"), floors=m["floors"] or (m["mapped"] or 0) / FH, top=t) for m, t in zip(meta, seen)], [q["geometry"] for q in layer("land_use") if q["class"] in ("construction", "brownfield")])
+    now = permits.of([j["p"] for j in jobs], [dict(osm=m["osm"], seen=m.pop("seen"), floors=m["floors"] or (m["mapped"] or 0) / FH, top=t, peak=h, house=j["home"] == "house") for j, m, (t, h) in zip(jobs, meta, seen)], [q["geometry"] for q in layer("land_use") if q["class"] in ("construction", "brownfield")])
     for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else q; m.pop("osm")
+    for j in jobs:
+        if isinstance(j["now"], int): j.update(year=j["now"], now=None)
     with Pool(4) as pool: res = pool.map(build, jobs, chunksize=40)
     out = []
     ring = lambda c: [[round(x, 2), round(y, 2)] for x, y in np.asarray(c.coords)[:-1, :2]]
     for m, q, j, lot in zip(meta, res, jobs, lots):
         if not q or not q.get("prisms"): continue
-        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["home"], m["year"] = j["home"], j["year"]
+        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["home"], m["year"] = None if j["home"] == "house" and q["top"] > 20 else j["home"], j["year"]
         m["c"] = [j["p"].centroid.x, j["p"].centroid.y]
         m["prisms"] = [dict(o=ring(shapely.orient_polygons(g).exterior), i=[ring(h) for h in shapely.orient_polygons(g).interiors], z=[round(float(a), 2), round(float(b), 2)]) for g, a, b in q["prisms"] if g.geom_type == "Polygon"]
         out.append(m); m["lot"], m["street"] = lot
     own = [m for m in out if m["home"] == "house" and m["prisms"] and m["area"] < 420]; roads = [((s["names"] or {}).get("primary"), s["geometry"]) for s in layer("segment") if s["class"] in ("residential", "tertiary", "secondary", "primary", "unclassified", "living_street") and s["geometry"].geom_type == "LineString"]
     for m, d in zip(own, houses.doors([dict(ring=m["prisms"][0]["o"], lot=m["lot"], street=m["street"], year=m["year"], key=int(m["id"][:8], 16), eave=m["prisms"][0]["z"][1] - m["front"]) for m in own], roads)): m["door"] = d
     for m in out: del m["lot"], m["street"]
+    print("edges of the tower next door taken off:", slivers(out))
     json.dump(out, open(CACHE / "buildings.json", "w"), default=float)
     import collections
     print("torn down since the scan, left out:", sum(bool(q) and "gone" in q for q in res), "newer than the scan, by permit or by a published height:", sum(bool(j["now"] or j["height"]) and j["now"] != "gone" for j in jobs))

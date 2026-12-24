@@ -6,16 +6,16 @@
 // of 2019. Guesses: the front south of the middle mirrors the photographed half, the rail and lamps of the terrace, which plants are
 // palms (by their shape in the scan), the rooms behind.
 // 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
+import { bush, palm } from '../../../src/world/planted.js';
 
 export const at = { x: -1586, y: 163, radius: 900 };
 
 // u runs from the front towards the street, v along the front from south to north, both in metres
 const A = [-1594.5, 117.6], N = [.1367, .9906], L = 91.5, W = 9.5, TOP = 7.76, FOOT = 3.66, LAND = 5.2, SKIN = -.02, p = (u, v, z) => [A[0] + u * N[1] + v * N[0], A[1] - u * N[0] + v * N[1], z];
-const plaster = { c: '#e9e7df', r: .82, finish: FINISH.concrete }, band = { c: '#b3b1a9', r: .85 }, teal = { c: '#4f8e93', r: .55 }, drop = { c: '#74b9ab', r: .6 }, stone = { c: '#8f8a80', r: .95, finish: FINISH.rough }, cap = { c: '#a9a59a', r: .9 }, weathered = { c: '#969b9c', r: .9, finish: FINISH.concrete }, rail = { c: '#56727a', r: .5, m: .3 }, pave = { c: '#a7a49c', r: .92, finish: FINISH.slabs }, step = { c: '#75736d', r: .92, finish: FINISH.concrete }, tar = { c: '#5b5b59', r: .95, finish: FINISH.concrete }, soil = { c: '#4a3b2c', r: 1 }, glass = { c: '#2f4a50', r: .1, m: .4, glow: .28 }, dark = { c: '#2c3438', r: .7 }, inside = { c: '#b9b8b0', r: .85 }, globe = { c: '#f4f1e6', r: .35, glow: .9 }, wood = { c: '#7a4a2c', r: .7 }, iron = { c: '#33383a', r: .5, m: .5 }, leaf = [{ c: '#3e5c2f', r: .9 }, { c: '#54703a', r: .9 }, { c: '#6d7a45', r: .9 }], bark = { c: '#6b5a45', r: 1 };
+const plaster = { c: '#e9e7df', r: .82, finish: FINISH.concrete }, band = { c: '#b3b1a9', r: .85 }, teal = { c: '#4f8e93', r: .55 }, drop = { c: '#74b9ab', r: .6 }, stone = { c: '#8f8a80', r: .95, finish: FINISH.rough }, cap = { c: '#a9a59a', r: .9 }, weathered = { c: '#969b9c', r: .9, finish: FINISH.concrete }, rail = { c: '#56727a', r: .5, m: .3 }, pave = { c: '#a7a49c', r: .92, finish: FINISH.slabs }, step = { c: '#75736d', r: .92, finish: FINISH.concrete }, tar = { c: '#5b5b59', r: .95, finish: FINISH.concrete }, soil = { c: '#4a3b2c', r: 1 }, glass = { c: '#2f4a50', r: .1, m: .4, glow: .28 }, dark = { c: '#2c3438', r: .7 }, inside = { c: '#b9b8b0', r: .85 }, globe = { c: '#f4f1e6', r: .35, glow: .9 }, wood = { c: '#7a4a2c', r: .7 }, iron = { c: '#33383a', r: .5, m: .5 };
 // the two stairwells: from and to along the front, how deep the way under the terrace is, and where the outer flights start and end
 const WELLS = [{ a: 8.7, b: 11.7, u: 4.9, out: [4.8, 8.2, 12.2, 15.1] }, { a: 78.6, b: 81.2, u: 5.3, out: [75, 78, 82, 85.8] }], GATE = [43.5, 45.9], ARCH = 1.3, SPRING = 2.62, SILL = 1.94, PITCH = 2.9;
 // what is in the front, from the middle to both ends: bays 4.5 m from the middle and then every 2.9 m, one of them a door
@@ -101,13 +101,6 @@ function sides(s) {
 // the asphalt between the front and the path along the beach; its outer edge follows the mapped ground
 function apron(s) { const rows = [0, 3, 14, 30, 44.7, 60, 76, 88, L].map((v) => { const end = v === 0 || v === L; return [[...p(-6.4, v).slice(0, 2), null], end ? [...p(0, v).slice(0, 2), null] : p(0, v, FOOT)]; }); s.run(rows, tar); }
 
-// a windmill palm: a hairy trunk and a round head of folded fans
-function palm(s, x, y, z, h, id) {
-  const lean = .12 * Math.sin(id * 2.4), c = [x + lean, y - lean, z + h]; s.rod([x, y, z - .1], c, .13, bark, 7); s.walls.push(x - .1, y, x + .1, y, z + h);
-  for (let i = 0; i < 26; i++) { const a = i * 2.39996 + id, t = i / 25, up = 1.15 - t * 1.75, l = .75, d = [Math.cos(a) * Math.cos(up), Math.sin(a) * Math.cos(up), Math.sin(up)], m = [c[0] + d[0] * l, c[1] + d[1] * l, c[2] + d[2] * l], w = [-Math.sin(a), Math.cos(a), 0], g = leaf[i % 3 === 0 ? 1 : 0]; s.rod(c, m, .012, g, 3, true);
-    for (let k = 0; k < 9; k++) { const b = (k - 4) * .3, e = (o, r, y) => [0, 1, 2].map((j) => m[j] + (d[j] * Math.cos(o) + w[j] * Math.sin(o)) * r + (j === 2 ? y : 0)); s.raw([m, e(b - .15, .5, .03), e(b, .78, -.16), m, e(b, .78, -.16), e(b + .15, .5, .03)].flatMap(([x, y, z]) => [x, z, -y]), g); } }
-}
-function bush(s, x, y, z, r, id) { for (let i = 0; i < 4; i++) { const k = Math.abs(Math.sin(id * 7.3 + i * 3.1)), a = i * 1.7 + id, d = i ? r * .5 : 0, q = i ? .5 + k * .2 : .75; s.kit.add(new THREE.IcosahedronGeometry(1, 1).scale(r * q, r * q * (.7 + k * .5), r * q), leaf[(id + i) % 3], x + Math.cos(a) * d, z + r * (.3 + k * .25), -y + Math.sin(a) * d, k, k * 6, 0); } }
 function planting(s) {
   PALMS.forEach(([x, y], i) => palm(s, x, y, TOP + .36, 3 + (i % 3) * .6, i)); SHRUBS.forEach(([x, y], i) => bush(s, x, y, TOP + .36, 1.05 + (i % 3) * .2, i));
 }

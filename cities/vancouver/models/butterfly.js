@@ -90,7 +90,7 @@ function lobby(s, F) {
 }
 
 // the gardens in the gaps, a small tree or two on every floor, all of them drawn in one go
-function gardens(s, plants) { const k = new Kit(); k.add(new THREE.IcosahedronGeometry(.85, 1), { ...leaf, paint: 1 }); s.instances(k.build(), plants); }
+function gardens(s, plants) { const ball = (r, n) => new Kit().add(new THREE.IcosahedronGeometry(r, n), { ...leaf, paint: 1 }).build(); s.instances(ball(.85, 1), plants).simpler(ball(.93, 0), O); }
 
 // one arch at the foot: dark glass folded like organ pipes, in tall triangles, and a thin white edge
 function arch(s, F, { c, cut: [look, tall] }) {

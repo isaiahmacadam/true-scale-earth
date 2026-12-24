@@ -10,7 +10,7 @@
 
 **3D made with:** <!-- Only if 3D changed: "by hand", or the AI model and version, such as Claude Opus 5.6. It must match your commits, see APPROVED_MODELS.md -->
 
-**Before and after:** picture links, if it looks different. Frame rate and device, if you could measure them.
+**Before and after:** picture links, if it looks different, and the link to the real photo that you compared it with and where you stood. Frame rate and device, if you could measure them.
 
 **Efficiency pass**, if it changes what is drawn: paste the table from `npm run speed -- --against before.json`, and say in one line what you removed, merged or simplified.
 
@@ -23,7 +23,7 @@
 
 **Rules**, for the people and agents who review it (docs/REVIEWS.md)
 
-- [ ] Real details, and quality over quantity: one thing done right, not many done roughly
+- [ ] It is [world class at its size](https://github.com/isaiahmacadam/true-scale-earth/blob/main/CONTRIBUTING.md#world-class-at-its-size): I compared it with a real photo at eye level, and all five answers are yes
 - [ ] It is built with the patterns in docs/PATTERNS.md. Or it only improves a pattern, and adds nothing else
 - [ ] My claim is in here as `Closes #` and its number, or `Part of #` if the task goes on, when it is a task from the list
 - [ ] No picture or video files, real business names, logos, private details, private links or keys

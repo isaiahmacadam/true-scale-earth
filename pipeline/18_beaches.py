@@ -11,6 +11,7 @@ from common import CITY, OUT, ROOT
 
 CELL, SEAWARD, INLAND, EDGE = 4, 64, 16, 8                      # m: a cell of the map; how far it tells the distance to the water's edge, out and in; and to the lawn
 LEAST, LONG = 700, 45                                           # m2 of dry sand and m of water's edge that make a beach
+CRUMBS = 12                                                     # m: a crumb of lawn this near a beach is a mistake of the map
 SAND_MAT, GREEN = 4, (2, 9, 10, 8)
 SPEC = ROOT / "cities" / CITY / "beaches.json"; SPEC = json.loads(SPEC.read_text()) if SPEC.exists() else {"beaches": [], "slope": .07}
 MAN = json.loads((OUT / "city.json").read_text()); SEA = MAN["seaLevel"]; E0, N0, E1, N1 = MAN["extent"]; NX, NY = E1 - E0, N1 - N0
@@ -81,7 +82,9 @@ def main():
     for s in SPEC.get("walls", []):                       # sand reaches up to the wall there, whatever the map says about the last metres
         r, x, y = s["reach"], s["at"][0] - X0, s["at"][1] - Y0; jj, ii = np.ogrid[:z.shape[0], :z.shape[1]]; here = np.hypot(ii - x, jj - y) < r; sandy = mat == SAND_MAT; d, at = ndi.distance_transform_edt(~(path & here), return_indices=True)
         strip = green & here & (ndi.distance_transform_edt(~sandy) < 8) & (d < 12) & (far > far[tuple(at)]); green &= ~strip; walls += wall(path & here & ndi.binary_dilation(strip | sandy), far)
-    keep = beach | ((mat == SAND_MAT) | np.isin(mat, GREEN) & ~own & ~green) & (z < SEA + 8); lawn = np.where(keep, ndi.distance_transform_edt(~green), -ndi.distance_transform_edt(~keep)).astype(np.float32)
+    # only beside a beach: a strip of grass along a street is no larger, and it stays grass
+    crumb = np.isin(mat, GREEN) & ~own & ~green & (ndi.distance_transform_edt(~beach) < CRUMBS)
+    keep = beach | ((mat == SAND_MAT) | crumb) & (z < SEA + 8); lawn = np.where(keep, ndi.distance_transform_edt(~green), -ndi.distance_transform_edt(~keep)).astype(np.float32)
     lawn = np.where(keep, lawn - .5, lawn + .5); lawn[sea] = EDGE      # no grass where the sand meets the water
     # sand and beach grass reach into the lawn that touches the sand, not across a path into the one behind it
     lab, _ = ndi.label(np.isin(mat, GREEN) & ~own); touch = np.unique(lab[ndi.binary_dilation(keep, iterations=2)]); lawn[~keep & (lab > 0) & ~np.isin(lab, touch) & (lawn > -4)] = -4

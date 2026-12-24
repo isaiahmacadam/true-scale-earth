@@ -24,20 +24,26 @@ export function build(s) {
   s.ground(sq(-3.45, 3.45, .3, front - 4 * deep, z(4)), worn, { under: .5 }).ground(sq(-3.45, -2.55, -1.3, .3, z(4)), worn, { under: .5 }).ground(sq(2.55, 3.45, -1.3, .3, z(4)), worn, { under: .5 });
   s.steps(pt(-2.55, .3, z(4)), pt(2.55, .3, z(4)), pt(-2.55, .3 - 3 * .3, P), pt(2.55, .3 - 3 * .3, P), granite, { rise: R, under: .5 }); s.ground(sq(-2.55, 2.55, -1.3, -.6, P), granite, { under: .5 });
   for (const [a, b] of [[[-3.45, front, z(0)], [-3.45, front - 4 * deep, z(4)]], [[3.45, front, z(0)], [3.45, front - 4 * deep, z(4)]]]) s.coping([pt(...a), pt(...b)], .02, .12, worn, { solid: false, sink: .7 });
-  hewn(s, pt, 0, -1.02, P - .2, P + 2.6, [1.3, .62], [1.06, .5], rock, { seed: 3 }); for (const e of [-1, 1]) hewn(s, pt, e * 2.9, .02, z(4) - .2, z(4) + 1.72, [.78, .72], [.68, .62], rock, { seed: 5 + e });
+  visited(s, pt(0, 0), 320, [(d) => hewn(d, pt, 0, -1.02, P - .2, P + 2.6, [1.3, .62], [1.06, .5], rock, { seed: 3, cell: .06, deep: .011 }), ...[-1, 1].map((e) => (d) => hewn(d, pt, e * 2.9, .02, z(4) - .2, z(4) + 1.72, [.78, .72], [.68, .62], rock, { seed: 5 + e, cell: .06, deep: .011 }))], { solid: true });
   // the wall behind and the seat along it, turning forward to the end stones
   for (const e of [-1, 1]) {
     const line = [[.6, -1.2], [2.1, -1.2], [2.48, -.98], [2.62, -.35]].map(([u, v]) => [e * u, v]), wall = e > 0 ? line : [...line].reverse();
     s.coping(wall.map(([u, v]) => pt(u, v, P)), 1.02, .2, granite, { sink: 1.2 }); const seat = [[.6, -.93], [2.0, -.93], [2.26, -.78], [2.36, -.35]].map(([u, v]) => [e * u, v]), cut = e > 0 ? seat : [...seat].reverse(); s.coping(cut.map(([u, v]) => pt(u, v, P)), .4, .36, granite, { sink: .4 }); s.coping(cut.map(([u, v]) => pt(u, v + .01, P + .4)), .06, .42, granite, { sink: 0, solid: false });
-    // clipped yews to both sides
-    for (let i = 0; i < 5; i++) { const u = e * (3.75 + i * .62), v = -1.1 - i * .1, g = s.height(pt(u, v)); hewn(s, pt, u, v, g - .2, g + 1.55 - (i % 2) * .12, [.66, .8], [.56, .66], hedge, { seed: 20 + i * 2 + e, deep: .045, cell: .11 }); }
   }
   statues(s, pt(0, 0), [{ parts: relief(), at: pt(0, -.72, P + .52), a: pt.angle, s: 1, style: bronze, tint }], { reach: 160, fine: 30, coarse: 3 });
+  // clipped yews to both sides
+  const yew = clipped(); statues(s, pt(0, 0), [-1, 1].map((e) => { const p = pt(e * 5.0, -1.3); s.solid([[-1.5, -.36], [1.5, -.36], [1.5, .36], [-1.5, .36]].map(([u, v]) => pt(e * 5.0 + u, -1.3 + v)), s.height(p) + 1.45); return { parts: yew, at: [...p, s.height(p) - .15], a: pt.angle + (e > 0 ? 0 : Math.PI), s: 1, style: hedge, tint: aged('#46601c', '#5d7a2a', '#16200a', .9) }; }), { reach: 160, fine: 24, coarse: 3 });
   visited(s, pt(0, 0), 50, [(d) => {
     const F = new Front(d), f = frame(pt(-.5, -.655), pt(.5, -.655)); ['IN MEMORY OF', 'VICTORIA', 'THE GOOD', 'ERECTED BY THE', 'SCHOOL CHILDREN', 'OF VANCOUVER'].forEach((t, i) => letters(F, f, t, (f.l - textWidth(t, .055)) / 2, P + 1.42 - i * .085, .055, 0, gold, .9));
     for (const e of [-1, 1]) { const q = frame(pt(e * 2.9 - .19, .4), pt(e * 2.9 + .19, .4)), g = z(4) + .72; F.block(q, 0, g + .12, .38, g + .5, -.08, .0, bronze); for (let k = 0; k < 4; k++) F.block(q, .03 + k * .045, g + .12 - (k + 1) * .032, .35 - k * .045, g + .12 - k * .032, -.08, 0, bronze); F.rect(q, .17, g + .1, .21, g + .44, .012, gold); F.rect(q, .08, g + .26, .3, g + .3, .012, gold); }
     F.done();
   }]);
+}
+
+// a clipped hedge three metres long, its face all small tufts
+function clipped() {
+  const h = new Sculpt({ k: .02, cell: .036 }), n = (x, y, z) => sin(x * 31 + 2.1 * sin(z * 17 + y * 9)) * sin(z * 29 + 1.7 * sin(y * 23 + x * 11)) * .5 + sin(x * 67 + z * 41 + 2 * sin(y * 53)) * sin(z * 73 - x * 37 + y * 47) * .5;
+  return h.part((x, y, z) => { const a = abs(x) - 1.42, b = abs(y) - .28 + z * .03, c = abs(z - .7) - .78; return (hypot(max(a, 0), max(b, 0), max(c, 0)) + Math.min(0, max(a, b, c)) - .09 + .030 * n(x, y, z) + .03 * sin(x * 3.1) * sin(z * 2.7 + 1)) * .5; }, [-1.6, -.45, -.2], [1.6, .45, 1.65]);
 }
 
 // the bronze on the middle stone: a tablet with a round portrait, a lion's head, and the basin below it. The tablet's back is y = 0

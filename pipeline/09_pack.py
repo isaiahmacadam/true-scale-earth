@@ -11,7 +11,8 @@ from raster import burn
 from stand import stand
 from styles import STYLES
 import looks
-import brims, copies, houses, promenade
+import abutments, brims, copies, houses, promenade
+from spans import edge_of
 from shore import SAND, UNDER
 
 T = 400
@@ -212,7 +213,10 @@ if __name__ == "__main__":
     marks = by_tile([shapely.LineString(c) for _, c in G["marks"]], [k for k, _ in G["marks"]])
     rails = by_tile(G["rails"])
     def edges(poly): return [l for p in shapely.get_parts(poly) if p.geom_type == "Polygon" and not p.is_empty for l in [shapely.LineString(p.exterior.coords)] + [shapely.LineString(h.coords) for h in p.interiors]]
-    road_edge, rail_edge = edges(spans) + brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), edges(G["rail_deck"]); step_edge = [l for l in shapely.get_parts(shapely.line_merge(G["step_rim"])) if l.geom_type == "LineString" and l.length > 1]; dedge = by_tile(road_edge + rail_edge + step_edge, [0] * len(road_edge) + [1] * len(rail_edge) + [2] * len(step_edge))      # 2: a terrace, whose wall goes down to the ground
+    tracks = shapely.union_all([r["g"].buffer(2) for r in G["decks"] if r["cls"] in ("subway", "light_rail", "standard_gauge")])      # no low wall across the track where a guideway passes under a street or into a building
+    over, between, rail_edge = edge_of(spans, G["spans"]), brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), [l for e in edges(G["rail_deck"]) for l in brims.parts(e.difference(tracks))]; step_edge = [l for l in shapely.get_parts(shapely.line_merge(G["step_rim"])) if l.geom_type == "LineString" and l.length > 1]
+    abut = abutments.lines(spans, deck, drawn(water=True, name="ground4_low.npy"), [r["g"] for k in ("streets", "alleys", "paths", "bikes") for r in G[k]])
+    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut, [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + [2] * len(step_edge) + [3] * len(abut))      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own
     pedge = by_tile(edges(G["pier"]))
     def flat(poly, k, cell):
         """Cut a polygon on a grid and triangulate. Returns tile-local cm vertices and indices."""

@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { Shore, SHORE } from '../src/world/shore.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { HIGH, Shore, SHORE } from '../src/world/shore.js'; import { breaking } from '../src/world/spray.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
 const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
@@ -31,9 +31,32 @@ test('every known beach has waves, shallows and sand that runs on below the wate
     assert.ok(edge > 20, `${name}: waves along ${edge * cell} m`); assert.ok(runs > wet * .6, `${name}: sand below the water at ${runs} of ${wet} places`);
   }
 });
+// strips of grass beside a street or a quay, near the sea and far from any sand
+const LAWNS = { 'Beach Avenue': [-1576, 144], 'Coal Harbour quay': [-379, 668], 'Yaletown quay': [401, -1331], 'Plaza of Nations': [609, -1248] };
+test('a strip of grass along a street stays grass, however small it is', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
+  const { w, cell, x, y, px } = beaches(read('beaches.bin'), () => 1); for (const [name, [a, b]] of Object.entries(LAWNS)) { const v = px[(Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4 + 3] / 255 * 16 - 8; assert.ok(v < -5, `${name}: sand ${v.toFixed(1)} m into the grass`); }
+});
 test('what stands on the beaches in summer stands on dry sand, the rafts swim, and the wall has its length', { skip: !existsSync(new URL('beaches.bin', data)) }, () => {
   const d = read('beaches.bin'), { w, cell, x, y, px } = beaches(d, () => 1), set = JSON.parse(readFileSync(new URL('../cities/vancouver/beaches.json', import.meta.url))), at = (a, b) => { const k = (Math.round((b - y) / cell) * w + Math.round((a - x) / cell)) * 4; return { far: px[k + 1] / 255 * 80 - 16, deep: px[k + 2] / 51, lawn: px[k + 3] / 255 * 16 - 8 }; };
   for (const { at: [a, b] } of set.summer.rafts) assert.ok(at(a, b).deep > .8, `raft at ${a}, ${b} in ${at(a, b).deep.toFixed(1)} m of water`);
   for (const [a, b] of set.summer.posts) { const q = at(a, b); assert.ok(q.far < -3 && q.lawn > 3, `chair at ${a}, ${b}: ${q.far.toFixed(1)} m from the water, ${q.lawn.toFixed(1)} m from the lawn`); }
   if (d.wall) { let long = 0; for (let i = 0; i + 3 < d.wall.length; i += 2) if (d.wall[i] !== -32768 && d.wall[i + 2] !== -32768) long += Math.hypot(d.wall[i + 2] - d.wall[i], d.wall[i + 3] - d.wall[i + 1]) / 5; assert.ok(long > 300 && long < 460, `${Math.round(long)} m of wall`); }
+});
+test('in a gale the waves are bigger and break over, but none reaches the logs, and a usual day stays as it was', () => {
+  const run = (rough) => { const s = new Shore(0), out = []; s.chart(beaches(small, () => 1)); s.heard = () => {}; for (let t = 0; t < 900; t += .2) { s.update(t, 100, 204, rough); if (t > 60) for (const w of s.list) if (!out.includes(w)) out.push(w); } return out; }, usual = run(1), gale = run(2.6), most = (l, k) => Math.max(...l.map((w) => w[k]));
+  assert.ok(most(usual, 'size') <= 1.001, `${most(usual, 'size')}`); assert.ok(most(gale, 'size') > 1.6 && gale.filter((w) => w.size > 1.2).length > gale.length * .6, 'most waves break over');
+  assert.ok(most(gale, 'size') * HIGH * 1.34 < 1.05, `runs ${most(gale, 'size') * HIGH * 1.34} m up, the logs lie from 1.1 m`); for (let i = 1; i < gale.length; i++) assert.ok(gale[i].at - gale[i - 1].at > 4, 'one after the other');
+});
+test('drops fly where a crest falls over, towards the shore, and never on a usual day', () => {
+  // a straight shore in the north, the bottom falling 6 cm for each metre
+  const w = 12, h = 20, px = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = (h - 3 - j) * 4; px.set([255, Math.round((Math.max(-16, d) + 16) / 80 * 255), Math.round(Math.max(0, d) * .06 * 51), 255], (j * w + i) * 4); }
+  const s = new Shore(0), seen = (rough) => { let n = 0; s.list = []; s.t = 0; s.chart({ w, h, cell: 4, x: 0, y: 0, px, line: [{ x: 8, y: 68, s: 1 }] }); for (let t = 0; t < 200; t += .1) { s.update(t, 8, 68, rough); if (t > 60) for (let y = 30; y < 68; y += .5) { const way = [0, 0], high = breaking(24, y, way); if (high) { n++; assert.ok(way[1] > .95, `${way}`); assert.ok(high < 2.4 && 68 - y < 31); } } } return n; };
+  assert.equal(seen(1), 0); assert.ok(seen(2.6) > 40);
+});
+test('a wave is lit from the side that faces you: the slope the water is shaded with is the slope of the wave that is drawn', () => {
+  const src = readFileSync(new URL('../src/world/shore.js', import.meta.url), 'utf8'), PACE = +src.match(/PACE = ([\d.]+)/)[1], up = src.match(/o\.x \+= (.+?);/)[1], fall = src.match(/o\.y \+= (.+?);/)[1], js = (t) => new Function('high', 'e', 'q', 'wide', 'r', 'PACE', `return ${t.replaceAll('${PACE}', 'PACE')}`);
+  const at = (t, d, r = Math.sqrt(d + .05), wide = .4) => { const q = -10 + PACE * r; return js(t)(1, Math.exp(-q * q / (wide * wide)), q, wide, r, PACE); };
+  for (const d of [11.2, 11.6, 12, 12.4]) assert.ok(Math.abs((at(up, d + .001) - at(up, d - .001)) / .002 + at(fall, d)) < 1e-3, `${d} m from the shore`);
+  // `to` in water.js points out to sea, so what falls that way is taken off the slope
+  assert.match(readFileSync(new URL('../src/world/water.js', import.meta.url), 'utf8'), /g -= vec2\(to\.x, -to\.y\) \* clamp\(w\.y/);
 });

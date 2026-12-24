@@ -52,6 +52,12 @@ export async function world(city, look = null) {
   return { man, T, W, need, wet, terr, net: new Network(raw('network.bin')) };
 }
 
+// a rock face, not a jolt: the ground goes on falling just as steeply for a metre and a half
+const sheer = (T, r) => [0, 1, 2, 3, 4, 5, 6, 7].some((k) => {
+  const c = Math.cos(k * Math.PI / 8) * .3, s = Math.sin(k * Math.PI / 8) * .3, h = [-3, -2, -1, 0, 1, 2, 3].map((t) => T.surface(r.x + c * t, r.y + s * t, r.z)), d = h.slice(1).map((z, i) => z - h[i]);
+  return Math.max(d.filter((v) => v > .25).length, d.filter((v) => v < -.25).length) >= 5;
+});
+
 // what the robot is touching, in words
 function touching(W, r) {
   let best = null, d = .8; const c = Math.cos(r.a), s = Math.sin(r.a);
@@ -69,7 +75,7 @@ async function ride({ city, part, of }) {
     r.update(DT, { go: r.v > v0 + .5 ? -.4 : r.v > v0 ? 0 : .8, turn: clamp(-da * 2.5, -1, 1), sharp: 0 }); if (!log) return !r.lost;
     if (r.lost) { const sea = r.lost.wet && wet(r.x, r.y); if (!r.lost.wet) say('through', r, 1, 'falls through the ground, and the game puts you back'); else if (!sea) say('through', r, 1, 'land that lies below the sea'); else if (way) say('water', r, 1, `${way} ends in the water`); return false; }
     if (!air && r.air) r.top0 = from; if (air && !r.air && r.top0 !== undefined) { const h = r.top0 - r.z; if (h > (way ? LIMIT.drop : LIMIT.ledge)) say(way ? 'drop' : 'ledge', r, h, way ? `${way} drops` : 'open edge'); r.top0 = undefined; }
-    if (!air && !r.air && !r.on && !r.was && Math.abs(r.base - base) > LIMIT.step) say('step', r, Math.abs(r.base - base), 'the ground jumps'); r.was = r.on; return true;
+    if (!air && !r.air && !r.on && !r.was && Math.abs(r.base - base) > LIMIT.step) { const cliff = sheer(T, r); say(cliff ? 'ledge' : 'step', r, Math.abs(r.base - base), cliff ? 'slides down a cliff' : 'the ground jumps'); } r.was = r.on; return true;
   };
   // Can it get out of here? Backs up while turning, then pedals away, in every direction.
   const away = (r) => { let far = 0; for (let k = 0; k < 16 && far < LIMIT.free; k++) for (const back of [0, .8]) { const t = copy(r), a = r.a + k * Math.PI / 8 * (k % 2 ? 1 : -1); let ok = true; for (let i = 0; i < back * 60 && ok; i++) { t.update(DT, { go: -1, turn: k % 2 ? 1 : -1, sharp: 0 }); ok = !t.lost; } for (let i = 0; i < 240 && ok && far < LIMIT.free; i++) { ok = go(t, a, 4, null, false); far = Math.max(far, Math.hypot(t.x - r.x, t.y - r.y)); } if (!ok) far = LIMIT.free; } return far; };

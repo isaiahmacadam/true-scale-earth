@@ -10,11 +10,11 @@
 const GUN = { x: 253.5, y: 1495, z: 4 }, HORNS = { x: 604, y: 330, z: 78 }, ROADS = [[900, 1150], [1500, 900], [300, 1700], [-1500, 2250]];
 const F = { F3: 174.6, A3: 220, C4: 261.6, F4: 349.2, C3: 130.8 };
 
-const gun = { bus: 'city', level: -9, near: 120, reach: 7000, keep: 4, make: (k) => {
+export const gun = { bus: 'city', level: -9, near: 120, reach: 7000, keep: 4, make: (k) => {
   const s = 3.2, d = k.empty(s); k.add(d, k.shape(k.filter(k.noise(.5), 'low', 900, .6), [[0, 0], [.003, 1], [.05, .35], [.5, 0]]), .01, 2.2); k.add(d, k.shape(k.tone(1.1, [[0, 78], [.3, 46], [1.1, 34]], [1, .4, .15]), [[0, 0], [.008, 1], [.35, .5], [1.1, 0]]), .01, .7);
   for (const [t, g] of [[.55, .5], [.95, .34], [1.4, .22]]) k.add(d, k.shape(k.filter(k.noise(1.5), 'low', 420, .6), [[0, 0], [.05, 1], [.5, .4], [1.5, 0]]), t, g); return d;      // the shot, then the city and the mountains give it back
 } };
-const horns = { bus: 'city', level: -11, near: 90, reach: 6500, keep: 4, make: (k) => {
+export const horns = { bus: 'city', level: -11, near: 90, reach: 6500, keep: 4, make: (k) => {
   const d = k.empty(6.4), parts = [1, .85, .75, .5, .32, .2, .1]; let t = .02;
   for (const [low, len] of [[F.A3, 1.7], [F.C4, 1.25], [F.C4, .5], [F.F3, 2.2]]) { for (const [m, g] of [[1, 1], [.5, .7], [1.26, .5], [1.5, .5]]) k.add(d, k.shape(k.tone(len, [[0, low * m * .975], [.12, low * m], [len, low * m]], parts, .2), [[0, 0], [.07, 1], [len - .16, .92], [len, 0]]), t, g); t += len + .05; } return d;
 } };

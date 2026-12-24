@@ -103,8 +103,22 @@ def foreshore(seg_sand):
     own = ndi.gaussian_filter((burn([g.buffer(3) for g in mapped("beach", "sand")], 1.0) > 0).astype(np.float32), 1.5) > .5; sand = np.pad(np.where(tight, loose & own & ~rock_, loose), ((0, 1), (0, 1)), "edge") & ~ndi.binary_dilation(heap); beach = sand & (np.abs(zz - ndi.maximum_filter(np.where(land, g, -9), 7)) < .8); far, near = ndi.distance_transform_edt(~land, return_indices=True); edge = g[tuple(near)]
     zz = np.where(sand & under & ndi.binary_dilation(beach & fill, iterations=5), g + .11, np.where(sand & fill, zz + np.clip(np.where(np.abs(edge - zz) < .8, edge - zz, 0) + .15, 0, .6) * np.clip(1 - (far - 1) / 8, 0, 1), zz))
     print("shore lowered below ramps and decks:", int((fill & ~sand & (zz > top)).sum()), "m2"); zz = np.where(sand, zz, np.minimum(zz, top))      # what the scan saw there was the ramp itself. A beach may run up to a deck
+    settle(zz, fill & ~sand & ~heap, under, top, g)
     code = np.clip(np.round((zz + 1) * 100), 1, 1000).astype(np.uint16) + SAND * sand.astype(np.uint16) + UNDER * under.astype(np.uint16)
     code[~(fill | rim)] = 0; code = shelve(code, land); np.save(f, code); print("shore below the wall:", int((fill & (zz > .35)).sum()), "m2 above the water,", int(fill.sum()), "in all", flush=True)
+
+
+def settle(z, on, under, top, land, each=512, rim=16):
+    """The shore between its boulders. At low tide the scan's ground runs over single rocks as over small hills; they stand there as rocks
+    of their own already, see rocks(). What stays is the lie of the gravel and the ledges of sandstone, which are wider than 5 m. Below the
+    foot of the wall it runs on evenly. Changes z in place, square by square, because the whole city at once needs 5 GB more."""
+    old = z.copy(); mean = lambda a, w, s: ndi.gaussian_filter(np.where(w, a, 0).astype(np.float32), s) / np.maximum(ndi.gaussian_filter(w.astype(np.float32), s), 1e-3)
+    for j in range(0, z.shape[0], each):
+        for i in range(0, z.shape[1], each):
+            w = (slice(max(j - rim, 0), j + each + rim), slice(max(i - rim, 0), i + each + rim)); m = on[w]; own = (slice(min(j, rim), min(j, rim) + each), slice(min(i, rim), min(i, rim) + each))
+            if not m.any(): continue
+            q = np.nan_to_num(old[w], nan=9).astype(np.float32); low = np.minimum(q, ndi.percentile_filter(q, 35, size=5) + .12); new = np.where(m, np.minimum(mean(low, m, 1.3), top[w]), q)
+            foot = under[w] & (ndi.gaussian_filter(m.astype(np.float32), 2) > .02); new = np.where(foot, np.minimum(mean(new, m, 2), land[w] - .4), new); z[j:j + each, i:i + each] = np.where(m | foot, new, old[w])[own]
 
 
 def shelve(code, land):

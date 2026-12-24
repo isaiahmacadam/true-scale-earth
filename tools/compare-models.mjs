@@ -52,7 +52,7 @@ const SCREENS = { laptop: { viewport: { width: 960, height: 540 }, quality: 'hig
 
 async function shoot(browser, dir, screen) {
   const server = await serve(dir), page = await browser.newPage({ viewport: SCREENS[screen].viewport }), out = {}, errors = []; page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${CITY}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 90000 }); await page.addStyleTag({ content: '#ui { display: none }' }); let was = '';
+  await page.goto(`http://localhost:${server.address().port}/?hold&sky=512&city=${CITY}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 90000 }); await page.addStyleTag({ content: '#ui { display: none } #view { translate: none !important; transition: none !important }' }); let was = '';
   for (const kind of kinds) {
     const m = MODELS[kind], shots = out[kind] = {}, list = [];
     if (m.spots) m.spots.forEach((cam, i) => list.push({ name: `spot ${i + 1}, day`, cam, hour: 15, spot: cam }, ...(screen === 'laptop' ? [{ name: `spot ${i + 1}, evening`, cam, hour: 21.4, spot: cam }] : [])));

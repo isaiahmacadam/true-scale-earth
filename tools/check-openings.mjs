@@ -1,6 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Looks at every hand-made model the way somebody on foot does, for faults that no triangle shows by itself:
 //   glass  a look through a window that ends on water or nothing, because a room behind it has no floor or wall
+//   wall   a level look that meets neither a wall nor a second window, where most looks beside it do: a piece of the wall may be missing.
+//          A hint, not a fault: past the end of a glass screen, or through the corner of a hall, such a look is right
+//   foot   a wall below the edge of a walk or a quay that ends above the ground or the water in front of it, so that one looks in under the walk
 //   post   a lamp or column that stands in a table, a bench or a sunshade
 // Edges without a railing are the subject of check-edges.mjs.
 // usage: node tools/check-openings.mjs [city] [model...]        lists the places, by model
@@ -53,8 +56,11 @@ async function gather(city) {
 
 const inside = (poly, x, y) => { let odd = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) if (poly[i][1] > y !== poly[j][1] > y && x < (poly[j][0] - poly[i][0]) * (y - poly[i][1]) / (poly[j][1] - poly[i][1]) + poly[i][0]) odd = !odd; return odd; };
 
+// the closed parts of all models, from Site.roofs: [top, number of rings, points of each ring, x, y ..., length of a list, the list], the first ring is the outline
+const bodies = (sites) => sites.flatMap(({ s: { roofs: r } }) => { const l = []; for (let k = 0; k < r.length;) { const top = r[k], rings = r[k + 1], n = r.slice(k + 2, k + 2 + rings), poly = []; let q = k + 2 + rings; for (let i = 0; i < n[0]; i++) poly.push([r[q + i * 2], r[q + i * 2 + 1]]); l.push({ top, poly }); q += n.reduce((a, v) => a + v, 0) * 2; k = q + 1 + r[q]; } return l; });
+
 export async function checkOpenings(city = 'vancouver', only = []) {
-  const { T, solid, land, cuts, floors, docks, sites } = await gather(city), out = [], look = sites.filter((l) => !only.length || only.includes(l.name));
+  const { T, solid, land, cuts, floors, docks, sites } = await gather(city), out = [], look = sites.filter((l) => !only.length || only.includes(l.name)), whole = bodies(sites), indoors = (x, y, z) => whole.some((b) => b.top > z + 1 && inside(b.poly, x, y));      // a look out of a building rightly meets no wall
   const gone = (x, y) => cuts.some((c) => x > c.box[0] && x < c.box[2] && y > c.box[1] && y < c.box[3] && inside(c.poly, x, y)), level = (x, y) => gone(x, y) || land.at(x, y) !== null ? -2 : (T.level ?? T.ground).call(T, x, y),      // a model takes the mapped ground away where it lays its own
      // what a model lays, or a floor it gives to walk on (a platform, a pontoon), as Terrain.surface sees them
      laid = (x, y, z) => { let g = land.at(x, y, z); for (const f of floors) if (z > f.z - 1.6 && f.z > (g ?? -9) && inside(f.poly, x, y)) g = f.z; return g; },
@@ -62,20 +68,35 @@ export async function checkOpenings(city = 'vancouver', only = []) {
 
   for (const { name, s, panes, posts } of look) {
     // --- looks through glass that is as tall as a person, from 1.5 m in front of it
-    const bad = new Map(), glass = new Mesh(); for (const p of panes) glass.add(p);
+    const bad = new Map(), level_ = new Map(), glass = new Mesh(); for (const p of panes) glass.add(p);
     for (const p of panes) {
       const n = [(p[4] - p[1]) * (p[8] - p[2]) - (p[5] - p[2]) * (p[7] - p[1]), (p[5] - p[2]) * (p[6] - p[0]) - (p[3] - p[0]) * (p[8] - p[2])], l = Math.hypot(...n), high = Math.max(p[2], p[5], p[8]) - Math.min(p[2], p[5], p[8]); if (l < .4 || high < 2) continue; n[0] /= l; n[1] /= l;
       const steps = Math.min(60, Math.ceil(Math.max(Math.hypot(p[3] - p[0], p[4] - p[1]), Math.hypot(p[6] - p[0], p[7] - p[1])) / 2)); for (let u = .5; u < steps; u++) for (const side of [1, -1]) {
-        const lowest = [0, 1, 2].map((k) => p.slice(k * 3, k * 3 + 3)).sort((a, b) => a[2] - b[2]), t = u / steps, foot = [0, 1].map((k) => lowest[0][k] + ((Math.abs(lowest[1][2] - lowest[0][2]) < 1.5 ? lowest[1] : lowest[2])[k] - lowest[0][k]) * t), x = foot[0] + n[0] * side * 1.5, y = foot[1] + n[1] * side * 1.5, z = ground(x, y, lowest[0][2] + 1.2), eye = [x, y, z + EYE]; if (z < .3 || Math.abs(z - lowest[0][2]) > 3) continue;
+        const lowest = [0, 1, 2].map((k) => p.slice(k * 3, k * 3 + 3)).sort((a, b) => a[2] - b[2]), t = u / steps, foot = [0, 1].map((k) => lowest[0][k] + ((Math.abs(lowest[1][2] - lowest[0][2]) < 1.5 ? lowest[1] : lowest[2])[k] - lowest[0][k]) * t), x = foot[0] + n[0] * side * 1.5, y = foot[1] + n[1] * side * 1.5, z = ground(x, y, lowest[0][2] + 1.2), eye = [x, y, z + EYE]; if (z < .3 || Math.abs(z - lowest[0][2]) > 3) continue; const within = indoors(x, y, z);
         for (const turn of [-.6, 0, .6]) for (const tilt of [-.5, -.25, -.06]) {
-          const c = Math.cos(turn), q = Math.sin(turn), h = Math.cos(tilt), d = [(-n[0] * c + n[1] * q) * side * h, (-n[1] * c - n[0] * q) * side * h, Math.sin(tilt)], first = glass.ray(eye, d, 6); if (first === Infinity || solid.ray(eye, d, SEE) < Infinity) continue;
-          const again = glass.ray(eye.map((v, k) => v + d[k] * (first + .05)), d, SEE); if (again < Infinity) continue;                       // a glass box that one sees right through: a lift, a shelter
-          let end = 'nothing', r = first; for (; r < SEE; r += .5) { const X = eye[0] + d[0] * r, Y = eye[1] + d[1] * r, Z = eye[2] + d[2] * r, g = laid(X, Y, Z + .3) ?? docks.at(X, Y), e = level(X, Y); if (g !== null && g > 0 && Z <= g) { end = null; break; } if (Z <= Math.max(0, e)) { end = e > .3 ? null : 'water'; break; } } if (!end || end === 'nothing' && tilt > -.4) continue;
-          const id = `${Math.round(x / 8)},${Math.round(y / 8)}`, o = bad.get(id) || { n: 0, end, at: [x, y, z] }; o.n++; bad.set(id, o);
+          const c = Math.cos(turn), q = Math.sin(turn), h = Math.cos(tilt), d = [(-n[0] * c + n[1] * q) * side * h, (-n[1] * c - n[0] * q) * side * h, Math.sin(tilt)], first = glass.ray(eye, d, 6); if (first === Infinity) continue;
+          const id = `${Math.round(x / 8)},${Math.round(y / 8)}`, tally = level_.get(id) || { open: 0, shut: 0, at: null, to: null }, wall = solid.ray(eye, d, SEE); if (!within) level_.set(id, tally); if (wall < Infinity) { if (!within && tilt > -.1 && wall < 25) tally.shut++; continue; }
+          const again = glass.ray(eye.map((v, k) => v + d[k] * (first + .05)), d, SEE), back = first + .05 + again;                   // behind a second pane one is outside again: a lift, a shelter, the corner of a hall
+          let end = 'nothing', r = first; for (; r < SEE; r += .5) { if (r > back) { end = null; break; } const X = eye[0] + d[0] * r, Y = eye[1] + d[1] * r, Z = eye[2] + d[2] * r, g = laid(X, Y, Z + .3) ?? docks.at(X, Y), e = level(X, Y); if (g !== null && g > 0 && Z <= g) { end = null; break; } if (Z <= Math.max(0, e)) { end = e > .3 ? null : 'water'; break; } } if (!end) continue; if (end === 'nothing' && tilt > -.4) { if (!within && tilt > -.1) { tally.open++; tally.at ??= [x, y, z]; tally.to ??= [x + d[0] * 20, y + d[1] * 20]; } continue; }
+          const o = bad.get(id) || { n: 0, end, at: [x, y, z] }; o.n++; bad.set(id, o);
         }
       }
     }
+    for (const [id, { open, shut, at, to }] of level_) if (open > 2 && shut > open && !bad.has(id)) out.push({ kind: 'wall', name, at, text: `${open} level looks through the glass meet no wall, ${shut} beside them do. One goes towards ${to.map((v) => v.toFixed(0)).join(', ')}` });
     for (const o of bad.values()) if (o.n > 2) out.push({ kind: 'glass', name, at: o.at, text: `${o.n} looks through the glass end on ${o.end}` });
+
+    // --- walls below the outer edges of what a model lays on solid ground: from 1.5 m in front of them every height down to the ground must meet something
+    const edges = new Map(), k3 = (p) => p.map((v) => Math.round(v * 50)).join(); for (const [a, b, c, under] of s.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [k3(p), k3(q)].sort().join('|'), o = edges.get(k); if (o) o.n++; else edges.set(k, { p, q, under, n: 1 }); }
+    const feet = new Map(); for (const { p, q, under, n } of edges.values()) {
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 1 || under !== null || L < .3) continue; const nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, m = Math.ceil(L / 2);
+      for (let i = 0; i < m; i++) {
+        const [x, y, z] = [0, 1, 2].map((k) => p[k] + (q[k] - p[k]) * (i + .5) / m), X = x + nx * 1.5, Y = y + ny * 1.5; if (land.at(x + nx * .1, y + ny * .1, z + .3, 0) > z - .3) continue;
+        if (land.at(X, Y) === null && gone(X, Y) || indoors(X, Y, z)) continue;      // below a building nobody looks
+        const low = Math.max(0, ...[.5, 1, 1.5].map((d) => ground(x + nx * d, y + ny * d, z + .1))); let gap = 0, wall = 0; for (let h = z - .3; h > low + .3; h -= .3) if (solid.ray([X, Y, h], [-nx + 1e-5, -ny + 1e-5, 0], 2.2) === Infinity) gap += .3; else if (!gap) wall += .3; if (wall < 1) continue;      // less than that is the edge of a deck on columns
+        if (gap > .7) { const id = `${Math.round(x / 12)},${Math.round(y / 12)}`, o = feet.get(id) || { at: [x, y, z], from: [x + nx * 8, y + ny * 8], low, gap: 0, long: 0 }; o.gap = Math.max(o.gap, gap); o.long += L / m; feet.set(id, o); }
+      }
+    }
+    for (const o of feet.values()) if (o.long > 1) out.push({ kind: 'foot', name, at: o.at, text: `${o.long.toFixed(0)} m of wall leave up to ${o.gap.toFixed(1)} m open above the ground in front, seen from ${o.from.map((v) => v.toFixed(0)).join(', ')}` });
 
     // --- posts: between knee and head height nothing but the post itself may be in its place
     for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around); if (around.length > 2) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
@@ -85,4 +106,4 @@ export async function checkOpenings(city = 'vancouver', only = []) {
 
 export const sayOpening = (o) => `${o.kind.padEnd(5)} ${o.name} at ${o.at.slice(0, 2).map((v) => v.toFixed(0)).join(', ')} (z ${o.at[2].toFixed(1)}): ${o.text}`;
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }
+if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'wall', 'foot', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }

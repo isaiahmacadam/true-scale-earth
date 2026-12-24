@@ -14,6 +14,8 @@ import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
+import { checkRails, sayRail } from './check-rails.mjs';
+import { checkRailings, sayRailing } from './check-railings.mjs';
 import { checkRoads } from './check-roads.mjs';
 import { checkRide } from './check-ride.mjs';
 import { checkJumps } from './check-jumps.mjs';
@@ -43,11 +45,17 @@ export const JOBS = {
   async humps(city) {
     const h = checkHumps(city); atMost(`${city} humps along ${h.km.toFixed(0)} km of shore, quays and seawall path`, h.found.length, LIMIT.humps); for (const o of h.found.slice(0, 12)) console.log(`      ${sayHump(o)}`);
   },
+  async railings(city) {
+    const { wrong } = checkRailings(city); atMost(`${city} railings across a path, and corners in the side of a footbridge`, wrong.length, LIMIT.railings); for (const o of wrong.slice(0, 20)) console.log('       ' + sayRailing(o));
+  },
   async waves(city) {
     const all = checkWaves(city), sum = (k) => all.reduce((n, q) => n + q[k].length, 0), bad = all.filter((q) => q.wave.length + q.lean.length); atMost(`${city} metres of quay walk that wave or lean`, sum('wave') + sum('lean'), LIMIT.waves, ' m'); if (bad.length) console.log(sayWaves(bad).replace(/^/gm, '      '));
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
+  },
+  async rails(city) {
+    const rails = await checkRails(city); atMost(`${city} places where trains or their track are on the wrong side of the ground, on ${rails.km.toFixed(1)} km in the open`, rails.spots.length, 0); for (const o of rails.spots.slice(0, 20)) console.log(`      ${sayRail(o)}`);
   },
   async walls(city) {
     const open = (await checkWalls(city)).filter((r) => r.area > r.may); atMost(`${city} landmarks with a missing wall`, open.length, 0); for (const r of open) console.log(`      ${r.name}: ${r.area.toFixed(0)} m2 of wall shows both sides, ${r.may} may; the largest at ${r.spots[0].at.map((q) => q.toFixed(0)).join(', ')}`);

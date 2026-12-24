@@ -1,0 +1,6 @@
+{
+  "_help": "Well-known stairs that the rules of pipeline/21_stairs.py get wrong. at: a point within 6 m of the middle of the flight, east and north in metres. width in metres, line: from the foot to the head, both optional. kind: 0 concrete, 1 stone, 2 wood.",
+  "wide": [
+    { "name": "Keefer Steps", "at": [883.3, -530], "width": 15, "line": [[890.8, -529.4], [874.6, -529.8]], "from": "laser scan of 2016: the ground climbs evenly from -522 to -537" }
+  ]
+}

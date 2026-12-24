@@ -6,7 +6,7 @@
 //   pitch 1 tilt ahead, -1 tilt back    turn  round to that side       side   bank and slide to that side (Q and E)
 // The setting that turns the stick of the plane round (flip) is undone here: forward on the arrows is always forward.
 //   go    1 up, -1 down                 hard  the steepest bank        fast   much faster
-import { afloat, floor, frame, solid } from './contact.js';
+import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js';
 const G = 9.81, DEG = Math.PI / 180, STEP = 1 / 120, HOVER = .5, NOTCH = .08;      // where the throttle holds the height, and how wide that notch is
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -152,3 +152,5 @@ export function climbOut(r) {
     q.left = own ? null : here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
   } return false;
 }
+
+Object.assign(VEHICLES.helicopter, { move: hover, put: settle, fits: beside, board: climbIn, leave: climbOut, again, free });

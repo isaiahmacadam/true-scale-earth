@@ -41,6 +41,6 @@ export class Terrain extends Land {
     const p = this.pier?.(x, y) ?? null; if (p !== null && p > g && z > p - 1.6) g = p;
     if (!this.rideable(x, y)) return g;
     const d = this.deck(x, y);
-    return d !== null && z > d - .8 ? Math.max(d, g) : g;
+    return d !== null && z > d - .3 ? Math.max(d, g) : g;
   }
 }

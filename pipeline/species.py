@@ -6,7 +6,7 @@ Shapes: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading (cherr
 (plane, elm, ash), 5 dense cone (cedar, cypress). Add 8 for dark red leaves, 16 when the species is on record.
 
 `year` says how it goes through the year, by the numbers of YEARS. The game holds the dates and colours: src/life/season.js."""
-YEARS = ("evergreen", "soft yellow", "yellow", "red", "orange", "brown", "plum blossom", "early cherry", "late cherry", "white blossom", "magnolia", "dogwood", "needles that fall")
+YEARS = ("evergreen", "linden", "maple with yellow flowers", "red maple", "orange", "beech", "plum blossom", "early cherry", "late cherry", "white blossom", "magnolia", "dogwood", "needles that fall", "katsura", "hornbeam", "oak", "plane", "horse chestnut", "birch", "ash", "elm", "late into leaf", "willow", "alder and cottonwood", "crabapple", "hawthorn and rowan", "ginkgo and tulip tree", "sweetgum and tupelo", "red oak", "small maple", "redbud", "white in early summer")
 CONE = "THUJA CHAMAECYPARIS CUPRESSUS JUNIPERUS TAXUS CUPRESSOCYPARIS X CUPRESSOCYPARIS CALOCEDRUS CRYPTOMERIA TSUGA".split()
 FIR = "PSEUDOTSUGA ABIES PICEA PINUS CEDRUS LARIX SEQUOIA SEQUOIADENDRON METASEQUOIA ARAUCARIA TAXODIUM SCIADOPITYS".split()
 SMALL = "PRUNUS MALUS MAGNOLIA CORNUS CRATAEGUS STYRAX PARROTIA SYRINGA AMELANCHIER CERCIS SORBUS LABURNUM COTINUS RHUS ILEX ARBUTUS HAMAMELIS STEWARTIA OXYDENDRUM LAGERSTROEMIA".split()
@@ -14,6 +14,7 @@ OPEN = "PLATANUS ULMUS GLEDITSIA LIRIODENDRON FRAXINUS BETULA ROBINIA JUGLANS PT
 SLIM = ("FASTIG", "COLUMN", "BOWHALL", "ARMSTRONG", "PYRAMID", "SPIRE", "DAWYCK", "SENTINEL", "KARPICK", "TOWER", "FRANS", "AMANOGAWA", "GREEN GABLE", "RUBY VASE", "VANESSA", "ERECT", "UPRIGHT", "CHANTICLEER", "ARISTOCRAT")
 RED = ("ATROPUR", "CRIMSON", "NIGRA", "BLOODGOOD", "SCHWEDLER", "PURPUREA", "ROYAL RED", "RED RAGE", "BLIREIANA", "PISSARDII", "THUNDERCLOUD", "RIVERSII", "DAWYCKII PURPLE")
 WIDTH = {0: .30, 1: .15, 2: .14, 3: .42, 4: .31, 5: .16}      # crown radius as a share of the height
+STOUT = {0: .42, 1: .30, 2: .19, 3: .50, 4: .38, 5: .30}      # and no wider than this
 
 
 def look(genus, species, cultivar):
@@ -24,18 +25,35 @@ def look(genus, species, cultivar):
 
 
 YEAR = {
-    1: "TILIA ALNUS CATALPA ROBINIA SALIX JUGLANS PTEROCARYA GYMNOCLADUS AILANTHUS SYRINGA LABURNUM STEWARTIA",
-    2: "GINKGO ULMUS FRAXINUS BETULA LIRIODENDRON POPULUS GLEDITSIA CELTIS KOELREUTERIA",
-    3: "LIQUIDAMBAR NYSSA PARROTIA RHUS COTINUS OXYDENDRUM EUONYMUS",
-    4: "CERCIDIPHYLLUM ZELKOVA SORBUS CERCIS HAMAMELIS LAGERSTROEMIA",
-    5: "FAGUS CARPINUS QUERCUS PLATANUS AESCULUS CASTANEA OSTRYA",
-    9: "PYRUS AMELANCHIER MALUS",
+    1: "TILIA LABURNUM",
+    3: "PARROTIA RHUS COTINUS OXYDENDRUM EUONYMUS",
+    4: "ZELKOVA CELTIS LAGERSTROEMIA HAMAMELIS",
+    5: "FAGUS",
+    9: "PYRUS AMELANCHIER",
     10: "MAGNOLIA",
-    11: "CORNUS CRATAEGUS STYRAX",
+    11: "CORNUS",
     12: "LARIX METASEQUOIA TAXODIUM PSEUDOLARIX",
+    13: "CERCIDIPHYLLUM",
+    14: "CARPINUS OSTRYA",
+    15: "QUERCUS CASTANEA",
+    16: "PLATANUS",
+    17: "AESCULUS",
+    18: "BETULA CORYLUS",
+    19: "FRAXINUS",
+    20: "ULMUS",
+    21: "ROBINIA GLEDITSIA CATALPA GYMNOCLADUS AILANTHUS JUGLANS PTEROCARYA KOELREUTERIA CLADRASTIS PAULOWNIA HIBISCUS ALBIZIA",
+    22: "SALIX",
+    23: "ALNUS POPULUS",
+    24: "MALUS",
+    25: "CRATAEGUS SORBUS",
+    26: "GINKGO LIRIODENDRON",
+    27: "LIQUIDAMBAR NYSSA",
+    30: "CERCIS",
+    31: "STYRAX SYRINGA STEWARTIA DAVIDIA",
 }
 YEAR = {g: k for k, names in YEAR.items() for g in names.split()}
-RED_FALL = "RUBRUM FREEMANII PALMATUM GINNALA GRISEUM COCCINEA PALUSTRIS RUBRA CIRCINATUM TRUNCATUM JAPONICUM".split()      # maples and oaks that turn red
+RED_FALL = "RUBRUM FREEMANII COCCINEA PALUSTRIS RUBRA".split()      # maples and oaks that turn red
+SMALL_MAPLE = "PALMATUM GINNALA GRISEUM CIRCINATUM TRUNCATUM JAPONICUM CAPILLIPES DAVIDII".split()
 
 
 def year(genus, species, cultivar):
@@ -45,14 +63,20 @@ def year(genus, species, cultivar):
         if s == "CERASIFERA" or "BLIREIANA" in s: return 6
         if any(k in s for k in ("YEDOENSIS", "SARGENTII", "SUBHIRTELLA", "INCISA")) or "ACCOLADE" in c: return 7
         return 8 if s == "SERRULATA" and not any(k in c for k in ("UKON", "SHIROTAE")) else 9
-    if g in YEAR and not (g == "QUERCUS" and any(k in s for k in RED_FALL)): return YEAR[g]
+    if g == "QUERCUS" and any(k in s for k in RED_FALL): return 28
+    if g == "CORNUS" and "KOUSA" in s: return 31
+    if g in YEAR: return YEAR[g]
     if g in FIR: return 0
-    if g in ("ACER", "QUERCUS"): return 3 if any(k in s for k in RED_FALL) else 4 if "SACCHARUM" in s else 2
+    if g == "ACER": return 3 if any(k in s for k in RED_FALL) else 29 if any(k in s for k in SMALL_MAPLE) else 4 if "SACCHARUM" in s else 2
     return 1
 
 
-def guess_year(shape, dice):
-    """For a tree nobody has named, in about the mix of the city's own street trees."""
+SMALL_MIX = ((0.177, 6), (0.384, 8), (0.439, 7), (0.515, 9), (0.591, 10), (0.662, 24), (0.758, 25), (0.839, 31), (0.889, 3), (0.917, 11), (1, 29))
+LARGE_MIX = ((0.195, 2), (0.344, 3), (0.414, 14), (0.477, 5), (0.548, 1), (0.629, 19), (0.666, 15), (0.721, 28), (0.758, 20), (0.782, 16), (0.811, 17), (0.838, 13), (0.858, 18), (0.882, 23), (0.928, 21), (0.965, 27), (0.984, 26), (0.989, 22), (1, 4))
+WOODS_MIX = ((.48, 2), (.88, 23), (1, 29))      # bigleaf maple, red alder and vine maple grow by themselves here
+
+
+def guess_year(shape, dice, woods=False):
+    """For a tree nobody has named, in about the mix of the city's own street trees (public-trees, counted December 2026), or of the woods."""
     if shape in (1, 5): return 0
-    mix = ((.22, 6), (.36, 7), (.62, 8), (.74, 9), (.84, 11), (.9, 10), (1, 3)) if shape == 3 else ((.34, 2), (.58, 3), (.66, 4), (.86, 5), (1, 1))
-    return next(k for top, k in mix if dice <= top)
+    return next(k for top, k in (WOODS_MIX if woods else SMALL_MIX if shape == 3 else LARGE_MIX) if dice <= top)

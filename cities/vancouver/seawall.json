@@ -1,11 +1,14 @@
 {
-  "_help": "The seawall loop round Stanley Park. Read by pipeline/shore.py. Coordinates are metres from the city's origin, x east and y north. bike and walk: names the map gives to the two halves of the path; footpaths that run beside them without a name are found by themselves. An entry with `within` (west, south, east, north) counts only inside that box. zone: where the strip of rock and sand below the wall is taken from the laser scan. divider: what separates riders from walkers, by the nearest point; anything else has a painted line. The granite wall and the heights of the path are found by pipeline/promenade.py.",
-  "_sources": "Heights, the wall and the shore below it: federal laser scan flown in August 2018 (dataset Lower Mainland 2016). Line of the path: OpenStreetMap. Widths (walk 2 m, bike 3 m): City of Vancouver waterfront inventory, surveyed 2005. Stone edge, painted line and kerbs: photos from Wikimedia Commons, 2006 to 2024. Which divider stands where today is partly a guess.",
+  "_help": "The seawall loop round Stanley Park. Read by pipeline/shore.py. Coordinates are metres from the city's origin, x east and y north. bike and walk: names the map gives to the two halves of the path; footpaths that run beside them without a name are found by themselves. An entry with `within` (west, south, east, north) counts only inside that box. zone: where the strip of rock and sand below the wall is taken from the laser scan. divider: what separates riders from walkers, by the nearest point; anything else has a painted line. The granite wall and the heights of the path are found by pipeline/promenade.py. footbridges: which railing (a number of `kinds` in src/world/props.js) a small bridge over the water has, anywhere on the map; one without an entry has a plain grey one, which is a guess.",
+  "_sources": "Heights, the wall and the shore below it: federal laser scan flown in August 2018 (dataset Lower Mainland 2016). Line of the path: OpenStreetMap. Widths (walk 2 m, bike 3 m): City of Vancouver waterfront inventory, surveyed 2005. Stone edge, painted line and kerbs: photos from Wikimedia Commons, 2006 to 2024. Which divider stands where today is partly a guess. Canoe Bridge, white tubes: photo of 20 March 2011, Wikimedia Commons, File:Olympic_Village_(5548785417).jpg.",
   "bike": ["Stanley Park Seawall Bike Path"],
   "walk": ["Stanley Park Seawall", { "name": "Seaside - English Bay", "within": [-2200, 470, -1690, 1180] }],
   "zone": [[-3390, -700], [-4590, -700], [-4590, -1600], [-1650, -1600], [-1650, -900], [-900, -900], [-900, -1090], [-560, -1090], [-560, -700], [-1700, 500], [-1700, 1080], [-1060, 1100], [-1060, 1420], [700, 1420], [700, 2300], [-300, 2600], [-900, 3400], [-1100, 3900], [-3390, 3900]],
   "divider": [
     {"name": "Girl in a Wetsuit and the figurehead", "at": [-420, 1990], "reach": 240, "kind": "kerb"},
     {"name": "Third Beach", "at": [-2570, 2080], "reach": 220, "kind": "kerb"}
+  ],
+  "footbridges": [
+    {"name": "Canoe Bridge", "at": [982, -1394], "reach": 20, "rail": 17}
   ]
 }

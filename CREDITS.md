@@ -12,6 +12,8 @@ This project stands on open data and open code. Please keep these credits when y
 - **Street trees, lamps and other city records:** City of Vancouver open data, downloaded 2026-12-23. Contains information licensed under the [Open Government Licence – Vancouver](https://opendata.vancouver.ca/pages/licence/).
 - **Which buildings have shops:** City of Vancouver storefronts inventory, as above, and Overture Maps places ([CDLA Permissive 2.0](https://cdla.dev/permissive-2-0/), with some places from Foursquare, Copyright 2024 Foursquare Labs, Inc., Apache License 2.0).
 - **Heights across the harbour, West Vancouver to Deep Cove:** High Resolution Digital Elevation Model Mosaic, Natural Resources Canada. Contains information licensed under the [Open Government Licence – Canada](https://open.canada.ca/en/open-government-licence-canada).
+- **Forest, rock and water on the mountains:** © ESA WorldCover project, contains modified Copernicus Sentinel data (2021) processed by the ESA WorldCover consortium, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Simplified to a dot every 20 m.
+- **Snow lines through the year:** read off Copernicus Sentinel-2 pictures. Contains modified Copernicus Sentinel data 2019 to 2025.
 - **Mountains outside the detailed area:** Terrain Tiles by Mapzen. Canada terrain data contains information licensed under the Open Government Licence – Canada. United States 3DEP and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
 
 None of these organisations endorses this project.
@@ -23,17 +25,26 @@ These works stand visibly in public and are shown as part of the city. They belo
 - **Digital Orca**, Douglas Coupland, 2009
 - **Olympic Cauldron** at Jack Poole Plaza, made for VANOC, 2010
 - **The Drop**, Inges Idee, 2009
+- **Fountain of the Pioneers**, George Tsutakawa, 1969
+- **Angel of Victory** at Waterfront Station, Coeur de Lion MacCarthy, 1921
+- **The Crab** at the museum in Vanier Park, George A. Norris, 1968
+- **A-maze-ing Laughter** at English Bay, Yue Minjun, 2009
+- **Girl in a Wetsuit** in Stanley Park, Elek Imredy, 1972
+- **Harry Jerome** in Stanley Park, Jack Harman, 1986
+- **Engagement** at Sunset Beach, Dennis Oppenheim, 2005
+- **217.5 Arc x 13** at Sunset Beach, Bernar Venet, 2005
 
 ## Music
 
 - **While you fly:** Erik Satie, Gymnopédie no. 1 (1888), played by Robin Alciatore, about 2008. Piece and recording are in the public domain, the recording was given by [Musopen](https://musopen.org). Taken 2026-12-23 from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) (SHA-1 `96b2343c81047abd9723488d8540b5a2af688233`) and made smaller: `ffmpeg -i in.ogg -ac 1 -ar 24000 -map_metadata -1 -b:a 48k -f mp3 public/music/gymnopedie-1.bin`.
 - **Everything else** is made in code, in `src/sound/`: our own tunes and very old folk tunes.
-Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge and the Harding memorial by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
+Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge, the Harding memorial, the Joe Fortes and the King Edward VII fountain by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
 
 ## Code and fonts
 
 - [three.js](https://threejs.org), MIT licence, © three.js authors
 - [Vite](https://vite.dev), MIT licence, used to build the game
+- The way the picture is enlarged to fill a sharp screen follows [AMD FidelityFX Super Resolution 1](https://gpuopen.com/fidelityfx-superresolution/), MIT licence, © Advanced Micro Devices. The code in `src/world/finish.js` is our own
 - [Figtree](https://github.com/erikdkennedy/figtree) and [Barlow Condensed](https://github.com/jpt/barlow), SIL Open Font License 1.1, packaged by Fontsource
 - The body of the people in the streets starts from the base human of [MakeHuman](http://www.makehumancommunity.org) and MPFB2, given to the public domain ([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). `tools/people/` averages and reshapes it, so it shows nobody real
 

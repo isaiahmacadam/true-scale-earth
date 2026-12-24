@@ -38,7 +38,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           python-version: '3.12'
-      - run: pip install pillow requests numpy scipy shapely pyproj && python tests/world_test.py && python tests/look_at_photos_test.py && python tests/straight_test.py && python tests/overhead_test.py && python tests/terraces_test.py
+      - run: pip install pillow requests numpy scipy shapely pyproj && python tests/world_test.py && python tests/look_at_photos_test.py && python tests/straight_test.py && python tests/overhead_test.py && python tests/terraces_test.py && python tests/abutments_test.py
         if: ${{ !cancelled() }}
   speed:                            # what the graphics card has to draw. Slow here, because these computers have no graphics card
     runs-on: ubuntu-latest

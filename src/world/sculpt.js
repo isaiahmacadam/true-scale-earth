@@ -9,8 +9,9 @@ import { U } from '../core/shared.js';
 const { abs, atan2, cos, hypot, max, min, sin, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v));
 
 export class Sculpt {
-  // k: how softly parts flow into each other, in metres. cell: how fine the skin is
-  constructor({ k = .03, cell = .024 } = {}) { this.k = k; this.cell = cell; this.parts = []; }
+  // k: how softly parts flow into each other, in metres. cell: how fine the skin is.
+  // even: keeps all triangles, for something painted in spots such as a rock
+  constructor({ k = .03, cell = .024, even = false } = {}) { this.k = k; this.cell = cell; this.even = even; this.parts = []; }
 
   // o: { k, cut: takes away instead of adding, both: the same on the other side of the figure }
   part(d, lo, hi, { k = this.k, cut = false, both = false } = {}) {
@@ -59,7 +60,7 @@ export class Sculpt {
 
   // a groove pressed into what is there so far, or with a depth below zero a ridge raised from it: for mouths, whiskers, hair and folds. It never
   // makes a hole, wherever the line runs near the skin
-  press(pts, wide, deep, o = {}) { this.limb(pts.map((p) => [p[0], p[1], p[2], 0]), { k: wide, ...o }); this.parts.at(-1).deep = deep * (this.frame?.s || 1); return this; }
+  press(pts, wide, deep, o = {}) { if (o.on) pts = pts.map((p) => this.onto(p)); this.limb(pts.map((p) => [p[0], p[1], p[2], 0]), { k: wide, ...o }); this.parts.at(-1).deep = deep * (this.frame?.s || 1); return this; }
   // A sheet laid over a form, as thick as `lift`: `form(x, y, z)` says how far a point is from it, `line` is the outline seen from the front, [x, z] on
   // one side of the middle. Sheets on top of each other give the steps of an Art Deco mane or a cloak.
   sheet(form, line, lift, lo, hi, o = {}) {
@@ -69,6 +70,12 @@ export class Sculpt {
     }, lo, hi, { both: true, k: .008, ...o });
   }
 
+  // the nearest spot on the skin made so far, for `press` with `on: true`: then the points only need to be roughly right
+  onto(p) {
+    const F = this.frame, out = F ? [0, 1, 2].map((j) => F.o[j] + F.s * (F.M[j] * p[0] + F.M[j + 3] * p[1] + F.M[j + 6] * p[2])) : [...p], e = .002;
+    for (let i = 0; i < 6; i++) { const d = this.at(...out), g = [0, 1, 2].map((j) => { const q = [...out]; q[j] += e; return (this.at(...q) - d) / e; }), l = g[0] ** 2 + g[1] ** 2 + g[2] ** 2 || 1; for (let j = 0; j < 3; j++) out[j] -= g[j] * d / max(l, .3); }
+    return F ? [0, 1, 2].map((r) => [0, 1, 2].reduce((t, j) => t + F.M[r * 3 + j] * (out[j] - F.o[j]), 0) / F.s) : out;
+  }
   // how far a point is from the skin, below zero inside
   at(x, y, z, parts = this.parts) {
     let d = 1e3; for (const p of parts) { const e = p.d(x, y, z), k = p.k; if (p.deep) { if (e < k) { const t = 1 - e / k; d += p.deep * t * t * (3 - 2 * t); } } else if (p.cut) { const h = max(k - abs(d + e), 0) / k; d = max(d, -e) + h * h * k / 4; } else { const h = max(k - abs(d - e), 0) / k; d = min(d, e) - h * h * k / 4; } } return d;
@@ -104,8 +111,36 @@ export class Sculpt {
       for (const [p, q, r] of [[a, b, c], [b, c, a], [c, a, b]]) if (edge[p]) { for (let d = 0; d < 3; d++) { sum[p * 8 + d] += P(q, d) + P(r, d); sum[p * 8 + 5 + d] += w[d]; } sum[p * 8 + 3] += shade[q] + shade[r]; sum[p * 8 + 4] += 2; }
     }
     for (let i = 0; i < n; i++) if (edge[i] && sum[i * 8 + 4]) { const o = i * 8, m = sum[o + 4], l = hypot(sum[o + 5], sum[o + 6], sum[o + 7]) || 1; for (let d = 0; d < 3; d++) { pos[i * 3 + d] = pos[i * 3 + d] * .6 + sum[o + d] / m * .4; nor[i * 3 + d] = sum[o + 5 + d] / l; } shade[i] = shade[i] * .4 + sum[o + 3] / m * .6; }
-    return { pos, nor, shade, idx };
+    return this.even ? { pos, nor, shade, idx } : yield* spared({ pos, nor, shade, idx });
   }
+}
+
+// The same skin once more in another place, for a head or a hand that many figures share: { o, front, up, s } as in `in`, `mirror` makes a left one of it
+export function placed({ pos, nor, shade, idx }, { o, front, up, s = 1, mirror }) {
+  const Z = unit(up), k = front[0] * Z[0] + front[1] * Z[1] + front[2] * Z[2], Y = unit(front.map((v, i) => v - Z[i] * k)), m = mirror ? -1 : 1, X = [Y[1] * Z[2] - Y[2] * Z[1], Y[2] * Z[0] - Y[0] * Z[2], Y[0] * Z[1] - Y[1] * Z[0]].map((v) => v * m);
+  const turn = (from, q, c) => { const to = []; for (let i = 0; i < from.length; i += 3) { const [x, y, z] = [from[i], -from[i + 2], from[i + 1]], [a, b, d] = [0, 1, 2].map((j) => c[j] + q * (X[j] * x + Y[j] * y + Z[j] * z)); to.push(a, d, -b); } return to; };
+  return { pos: turn(pos, s, o), nor: turn(nor, 1, [0, 0, 0]), shade, idx: mirror ? idx.map((_, i) => idx[i % 3 === 1 ? i + 1 : i % 3 === 2 ? i - 1 : i]) : idx };
+}
+
+// Fewer triangles where the skin is nearly flat: a corner slides into its neighbour when all the skin around it looks the same way and nothing folds over.
+// Folds, faces and fingers keep all of theirs
+function* spared({ pos, nor, shade, idx }, turn = .945) {
+  const n = shade.length, own = Array.from({ length: n }, () => []), T = idx.length / 3, gone = new Uint8Array(T), to = new Int32Array(n).fill(-1); for (let i = 0; i < idx.length; i++) own[idx[i]].push(i / 3 | 0);
+  const dot = (a, b) => nor[a * 3] * nor[b * 3] + nor[a * 3 + 1] * nor[b * 3 + 1] + nor[a * 3 + 2] * nor[b * 3 + 2], held = new Uint8Array(n), way = (a, b, c) => { const P = pos, x = P[b * 3] - P[a * 3], y = P[b * 3 + 1] - P[a * 3 + 1], z = P[b * 3 + 2] - P[a * 3 + 2], u = P[c * 3] - P[a * 3], v = P[c * 3 + 1] - P[a * 3 + 1], w = P[c * 3 + 2] - P[a * 3 + 2], q = [y * w - z * v, z * u - x * w, x * v - y * u], l = hypot(...q); return [q[0] / l || 0, q[1] / l || 0, q[2] / l || 0, l / (x * x + y * y + z * z + u * u + v * v + w * w || 1)]; };
+  for (let pass = 0; pass < 6; pass++) {
+    held.fill(0); for (let v = 0; v < n; v++) {
+      if (v % 80 === 0) yield; if (held[v] || to[v] >= 0 || !own[v].length) continue; const ring = new Set(); for (const t of own[v]) for (let i = 0; i < 3; i++) ring.add(idx[t * 3 + i]); ring.delete(v); if (ring.size !== own[v].length || ring.size > 10) continue;
+      let flat = true; for (const u of ring) if (dot(v, u) < turn || abs(shade[u] - shade[v]) > .2) { flat = false; break; } if (!flat) continue; let best = -1, score = -1;
+      for (const u of ring) {
+        let same = 0; for (const t of own[u]) for (let i = 0; i < 3; i++) { const w = idx[t * 3 + i]; if (w !== v && w !== u && ring.has(w)) same++; } if (same !== 4 || own[u].length + own[v].length > 14) continue; let worst = 1;
+        for (const t of own[v]) { const c = [idx[t * 3], idx[t * 3 + 1], idx[t * 3 + 2]]; if (c.includes(u)) continue; const a = way(...c), b = way(...c.map((w) => w === v ? u : w)), k = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; worst = min(worst, k < .9 || b[3] < .08 ? -1 : b[3]); if (worst < 0) break; }
+        if (worst > score) { score = worst; best = u; }
+      } if (score <= 0) continue;
+      to[v] = best; for (const t of own[v]) { const o = t * 3, c = [idx[o], idx[o + 1], idx[o + 2]]; if (c.includes(best)) { gone[t] = 1; for (const w of c) if (w !== v) own[w] = own[w].filter((q) => q !== t); } else { idx[o + c.indexOf(v)] = best; own[best].push(t); } } own[v] = []; for (const u of ring) held[u] = 1;
+    }
+  }
+  const name = new Int32Array(n).fill(-1), out = { pos: [], nor: [], shade: [], idx: [] }; for (let t = 0; t < T; t++) if (!gone[t]) for (let i = 0; i < 3; i++) { const v = idx[t * 3 + i]; if (name[v] < 0) { name[v] = out.shade.length; out.pos.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); out.nor.push(nor[v * 3], nor[v * 3 + 1], nor[v * 3 + 2]); out.shade.push(shade[v]); } out.idx.push(name[v]); }
+  return out;
 }
 
 const unit = (v) => { const l = hypot(...v) || 1; return v.map((c) => c / l); };
@@ -122,12 +157,12 @@ const A = new THREE.Color(), hash = (x, y, z) => { const v = sin(x * 12.9 + y * 
 // Two ways to age: bronze is darkest in its folds and turns green where rain runs over it, cut stone gathers dirt in its folds and moss on top
 export const aged = (base, high, low, much = 1) => { const [b, h, l] = [base, high, low].map((c) => new THREE.Color(c)); return (s, up, x, y, z) => { const n = cloud(x, y, z), rain = clamp((up * .75 + .3 + (n - .5) * .9) * much, 0, 1) * clamp(s * 1.6 - .3, 0, 1); return A.copy(b).lerp(h, rain).lerp(l, clamp(1.15 - s * 1.35, 0, 1) * .85).multiplyScalar(.95 + hash(x, y, z) * .1); }; };
 
-// Statues at one place, [x, y] on the map. Each: { parts: Sculpt or a list of them, at: [x, y, z], a: which way it looks in radians from east, s: size, style, tint }.
+// Statues at one place, [x, y] on the map. Each: { parts: Sculpt or a list of them, or { part, ...as for `placed` } where figures share a part, at: [x, y, z], a: which way it looks in radians from east, s: size, style, tint }.
 // Beyond `reach` metres nothing is drawn, within `fine` the full skin, between them a skin with `coarse` times wider steps.
 export function statues(s, [x, y], list, { reach = 260, fine = 42, coarse = 3.2 } = {}) {
-  const all = new THREE.Group(), levels = [{ k: coarse }, { k: 1 }], was = new THREE.Vector3(1e6, 0, 0); s.extra.push(all);
-  function* make(k, d) { const known = new Map(); for (const t of list) for (const p of [t.parts].flat()) { let r = known.get(p); if (!r) { const it = p.skin(p.cell * k); r = it.next(); while (!r.done) { yield; r = it.next(); } known.set(p, r); yield; } const g = shaped(r.value, t.tint); if (t.s) g.scale(t.s, t.s, t.s); d.kit.add(g, t.style, t.at[0], t.at[2], -t.at[1], 0, t.a - Math.PI / 2, 0); d.kit.parts.at(-1).attributes.color.array.set(g.userData.tint); yield; } }
-  function* build(l) { const d = new Site(s.terrain); yield* make(l.k, d); all.add(l.made = d.finish()); l.made.visible = false; l.work = null; }
+  const { terrain } = s, all = new THREE.Group(), levels = [{ k: coarse }, { k: 1 }], was = new THREE.Vector3(1e6, 0, 0); s.extra.push(all);
+  function* make(k, d) { const known = new Map(); for (const t of list) for (const w of [t.parts].flat()) { const p = w.o ? w.part : w; let r = known.get(p); if (!r) { const it = p.skin(p.cell * k); r = it.next(); while (!r.done) { yield; r = it.next(); } known.set(p, r); yield; } const g = shaped(w.o ? placed(r.value, w) : r.value, t.tint); if (t.s) g.scale(t.s, t.s, t.s); d.kit.add(g, t.style, t.at[0], t.at[2], -t.at[1], 0, t.a - Math.PI / 2, 0); d.kit.parts.at(-1).attributes.color.array.set(g.userData.tint); yield; } }
+  function* build(l) { const d = new Site(terrain); yield* make(l.k, d); all.add(l.made = d.finish()); l.made.visible = false; l.work = null; }
   const drop = (l) => { if (l.made) { all.remove(l.made); l.made.traverse((o) => o.geometry?.dispose()); } l.made = l.work = null; };
   s.moving.push(all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach; if (!all.visible) { if (far > reach + 150) levels.forEach(drop); return; }

@@ -37,7 +37,7 @@ async function page(address, { width, height, dpr, mobile = false, scale = fps ?
 
 // --- these four run inside the page ---
 async function ready(quality) {
-  const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; await game.across?.(); for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
+  const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; await game.across?.(); await game.peaks?.(); for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
   game.city.update(game.rider.x, game.rider.y); while (game.city.busy || game.city.queue?.length) await rest();
 }
 // all shapes, once each, and here: the detailed ones come and go with the rider

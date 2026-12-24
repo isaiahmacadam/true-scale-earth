@@ -85,6 +85,11 @@ export class Scatter {
     list.forEach((i, n) => { const [x, y, z, a, s] = t.cars.subarray(i, i + 5); m.setMatrixAt(n, M.compose(P.set(x, z, -y), Q.setFromEuler(E.set(0, a, t.tilt[i / 5], 'YXZ')), S.set(...CAR_SIZE[carKind(s)]))); m.setColorAt(n, c.fromArray(carTone(carKind(s), s))); });
     if (list.length) m.computeBoundingSphere(); m.receiveShadow = true; t.group.add(m); t.blocks = { m, share };
   }
+  // how much a piece of railing that stands at z rises over a metre: with the bridge it stands on, just inside its edge, or with the ground
+  slope(x, y, z, s, c) {
+    const T = this.terrain, deck = (k) => { const h = T.deck(x + s * k - c * .4, y - c * k - s * .4); return h !== null && Math.abs(h - z) < .8 ? h : null; };
+    if (deck(0) === null) return (T.level(x + s, y - c) - T.level(x - s, y + c)) / 2; const a = deck(1), b = deck(-1); return a === null || b === null ? 0 : (a - b) / 2;
+  }
   update(x, y, up = 0) {
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; if (this.version !== this.city.version) for (const t of this.city.tiles.values()) this.blocks(t); this.version = this.city.version;
     const all = [...Object.values(this.pools)]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
@@ -92,7 +97,7 @@ export class Scatter {
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next
-        const rise = PIECES.has(o[i + 4]) ? (this.terrain.level(o[i] + Math.sin(o[i + 3]), o[i + 1] - Math.cos(o[i + 3])) - this.terrain.level(o[i] - Math.sin(o[i + 3]), o[i + 1] + Math.cos(o[i + 3]))) / 2 : 0;
+        const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
         this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], 1, grown(d, r * q), 1, undefined, 0, d < 70, rise); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
