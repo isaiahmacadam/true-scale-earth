@@ -9,12 +9,11 @@ on:
     types: [opened, edited]
   issue_comment:
     types: [created, edited]
-  # so that somebody who sends work hears back within a minute. This one runs the file on main, never the one in the pull request, and
-  # nothing of the pull request is checked out here: only its number and its texts are read
-  pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review, closed]
+  # so that somebody who sends work hears back within a minute: "New work" and "Checks" run in the pull request without any rights, and
+  # when they are done this one runs the file on main. GitHub blocks pull_request_target in public repositories, and we don't need it.
+  # Nothing of the pull request is checked out here: only its number and its texts are read
   workflow_run:
-    workflows: [Checks]
+    workflows: [New work, Checks]
     types: [completed]
   workflow_dispatch:
 permissions:

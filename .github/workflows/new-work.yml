@@ -1,0 +1,12 @@
+# Wakes "Sort" as soon as somebody opens, changes or closes a pull request. It has no rights and does nothing else, see sort.yml.
+name: New work
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, closed]
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "The sorter looks at it next."

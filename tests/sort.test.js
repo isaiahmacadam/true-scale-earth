@@ -72,7 +72,8 @@ test('everybody hears once, in plain words, that their work is approved, in, stu
   for (const text of [n.text, NEWS.in(), NEWS.settled(), NEWS.ready(), NEWS.draft(), says(torn)[0].text]) { assert.ok(text.length < 1000); assert.doesNotMatch(text, /\b(sorter|lane|sha|rebase|CI|LGTM)\b/); }
 });
 test('the sorter runs the file on main and never touches what a pull request brings', () => {
-  const y = readFileSync(new URL('../.github/workflows/sort.yml', import.meta.url), 'utf8'), code = y.replace(/^\s*#.*$/gm, ''); assert.match(code, /pull_request_target/); assert.deepEqual([...code.matchAll(/\bref: (.+)/g)].map((m) => m[1]), ['main']); assert.deepEqual([...code.matchAll(/\$\{\{(.+?)\}\}/g)].map((m) => m[1].trim()), ['github.token']); assert.deepEqual([...code.matchAll(/- run: (.+)/g)].map((m) => m[1]), ['node tools/sort.mjs --go']);
+  const y = readFileSync(new URL('../.github/workflows/sort.yml', import.meta.url), 'utf8'), code = y.replace(/^\s*#.*$/gm, ''); assert.doesNotMatch(code, /pull_request_target/, 'GitHub blocks it in public repositories, and then nothing starts'); assert.match(code, /workflows: \[New work, Checks\]/);
+  const wake = readFileSync(new URL('../.github/workflows/new-work.yml', import.meta.url), 'utf8'); assert.match(wake, /^name: New work$/m); assert.match(wake, /^permissions: \{\}$/m); assert.doesNotMatch(wake, /uses:|\$\{\{/); assert.deepEqual([...code.matchAll(/\bref: (.+)/g)].map((m) => m[1]), ['main']); assert.deepEqual([...code.matchAll(/\$\{\{(.+?)\}\}/g)].map((m) => m[1].trim()), ['github.token']); assert.deepEqual([...code.matchAll(/- run: (.+)/g)].map((m) => m[1]), ['node tools/sort.mjs --go']);
 });
 test('one person can\'t flood it', () => {
   const list = Array.from({ length: 6 }, (_, k) => { const id = `town/scan/${k}_1`, body = form({ Ask: id }), c = print(body); return entry(body, [vote('ada', c), vote('ben', c)], ['answer'], { number: k }); });
