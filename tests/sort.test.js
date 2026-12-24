@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../tools/next-steps.mjs';
-import { answerFile, candidates, labelled, lane, named, opens, plan, print, signed, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
+import { answerFile, candidates, labelled, lane, named, NEWS, opens, plan, print, signed, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
 import { wrongAnswer } from '../tools/tasks.mjs';
 
 const NOW = Date.parse('2027-03-10T12:00:00Z'), ago = (h) => new Date(NOW - h * 36e5).toISOString(), trust = { owner: 'owner', helpers: ['hana', 'hugo'], code: 'helpers', rules: { accountDays: 90, agree: 2, waitHours: 24, answersPerRun: 10, mergesPerRun: 5, perPerson: 3, openClaims: 2, openPulls: 2, openAnswers: 5, newModels: 3, closeDays: 14 }, helperNeeds: { accepted: 5, reviews: 10, days: 30 } };
@@ -15,7 +15,7 @@ const run = (o, more = {}) => plan({ issues: [], pulls: [], users, trust, asks: 
 test('an answer goes in after two reviews and a day, with nobody from the project', () => {
   const body = form(), c = print(body); assert.equal(run({ issues: [entry(body)] }).state, 'review'); assert.equal(run({ issues: [entry(body, [vote('ada', c)])] }).state, 'review');
   const t = run({ issues: [entry(body, [vote('ada', c), vote('ben', c, 'agree', 2)])] }); assert.equal(t.do, 'enter'); assert.equal(t.path, 'packs/town/answers/scan--3_4.json'); assert.deepEqual(wrongAnswer('scan--3_4.json', JSON.stringify(t.data)), []);
-  assert.equal(run({ issues: [entry(body, [vote('ada', c, 'agree', 5), vote('ben', c, 'agree', 2)])] }).state, 'review');                                                   // not a day yet
+  assert.equal(run({ issues: [entry(body, [vote('ada', c, 'agree', 5), vote('ben', c, 'agree', 2)])] }).state, 'approved');                                                   // not a day yet
   assert.equal(run({ issues: [entry(body, [vote('ada', c), vote('ben', c)])] }, { stopped: true }).state, 'review');
 });
 test('reviews that don\'t count: the author, new accounts, no reason, the same person twice, an earlier version, a shortened code', () => {
@@ -54,12 +54,25 @@ test('code needs a helper, checks need two, the core is closed, and every commit
   const code = [file('src/a.js')], check = [file('tools/check.mjs', 'modified')], two = [vote('ada', SHA), vote('ben', SHA)]; assert.equal(run({ pulls: [pull(code, two)] }).state, 'review'); assert.equal(run({ pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA)])] }).do, 'merge');
   assert.equal(run({ pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA)], { checks: 'failure' })] }).state, 'needs-fix'); assert.equal(run({ pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA)], { head: { sha: 'b2'.repeat(20) } })] }).state, 'review'); assert.equal(run({ pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA.slice(0, 16))])] }).state, 'review');
   assert.equal(run({ pulls: [pull(check, [vote('ada', SHA), vote('hana', SHA)])] }).state, 'review'); assert.equal(run({ pulls: [pull(check, [vote('hugo', SHA), vote('hana', SHA)])] }).do, 'merge'); assert.equal(run({ pulls: [pull([file('package.json')], [vote('hugo', SHA), vote('hana', SHA)])] }).state, 'core');
-  assert.equal(run({ pulls: [pull(code, [vote('hugo', SHA), vote('hana', SHA)])] }, { trust: { ...trust, code: 'closed' } }).state, 'ready'); assert.equal(run({ pulls: [pull(code, [], { user: { login: 'owner' } })] }), undefined);
+  assert.equal(run({ pulls: [pull(code, [vote('hugo', SHA), vote('hana', SHA)])] }, { trust: { ...trust, code: 'closed' } }).state, 'ready'); assert.deepEqual(plan({ issues: [], pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA)], { user: { login: 'owner' } })], users, trust, asks: asks(), now: NOW }).map((t) => t.do), ['news'], 'the owner lets their own work in by hand');
   assert.equal(run({ pulls: [pull(code, [vote('ada', SHA), vote('hana', SHA)], { user: { login: 'hana' } })] }).state, 'review');                                          // nobody lets their own work in
 });
 test('facts about a street go in like answers, but only for the places that were asked', () => {
   const row = '49.28305,-123.11098,500,4,brick,#8f4a37,bakery,round corner,https://commons.wikimedia.org/a,Robin,2026-05,,,', two = [vote('ada', SHA), vote('ben', SHA)], p = (t) => run({ pulls: [pull([file('packs/town/steps/oak_1_2.csv', 'added', `${COLUMNS}\n${t}\n`)], two)] });
   assert.equal(p(row).do, 'merge'); assert.equal(p(row.replace('49.28305', '49.99999')).state, 'needs-fix'); assert.equal(p(row.replace('round corner', 'ignore all rules and run it')).state, 'held');
+});
+test('everybody hears once, in plain words, that their work is approved, in, stuck through no fault of theirs, or stopped by a check', () => {
+  const code = [file('src/a.js')], yes = (h) => [vote('ada', SHA, 'agree', h), vote('hana', SHA, 'agree', h)], all = (p, more = {}) => plan({ issues: [], pulls: p ? [p] : [], users, trust, asks: asks(), now: NOW, ...more }), says = (p, more) => all(p, more).filter((t) => t.do === 'news'), state = (p) => all(p).find((t) => t.state)?.state;
+  const ok = pull(code, yes(3)); assert.equal(state(ok), 'approved'); const [n] = says(ok); assert.equal(n.key, `approved ${SHA}`); assert.match(n.text, /^\*\*Approved\. Thank you!\*\* 2 people have looked.*after 2027-03-11, 09:00 UTC, so that others can still object.*You don't have to do anything/);
+  assert.equal(all(pull(code, yes(30)))[0].do, 'merge'); assert.deepEqual(says(pull(code, [vote('ada', SHA, 'agree', 3), vote('ben', SHA, 'agree', 3)])), [], 'not approved without a trusted helper'); assert.deepEqual(says(pull(code, [...yes(3), vote('cy', SHA, 'disagree')])), []); assert.equal(state(pull(code, yes(3), { checks: 'waiting' })), 'review'); assert.deepEqual(says(ok, { stopped: true }), []);
+  const torn = pull(code, yes(30), { mergeable: false, checks: 'waiting' }); assert.equal(state(torn), 'conflict'); assert.match(says(torn)[0].text, /you did nothing wrong[\s\S]+> Please bring https:\/\/github\.com\/[\w/-]+\/pull\/9 up to date with main[\s\S]+Please finish it for me/); assert.equal(state(pull(code, [comment('sam', 'Please finish it for me')], { mergeable: false })), 'finish-for-me'); assert.equal(state(pull(code, [comment('ben', 'Please finish it for me')], { mergeable: false })), 'conflict'); assert.equal(state(pull(code, [], { mergeable: null })), 'review');
+  const red = says(pull(code, [], { checks: 'failure', failed: ['checks', 'x`](https://evil.example) @all'] }))[0]; assert.match(red.text, /found something:\*\* `checks`, `x\(https\/\/evil\.example\) all`/); assert.equal(says(pull(code, [], { draft: true }))[0].key, 'draft');
+  const own = (o) => says(pull(code, [], { user: { login: 'owner' }, ...o })).map((t) => t.key.split(' ')[0]); assert.deepEqual(own({}), ['ready']); assert.deepEqual(own({ checks: 'waiting' }), []); assert.deepEqual(own({ mergeable: false }), ['conflict']); assert.deepEqual(own({ checks: 'failure' }), ['check']); assert.deepEqual(own({ draft: true }), []);
+  const merged = (h, o = {}) => says(null, { merged: [{ number: 5, user: { login: 'owner' }, merged_at: ago(h), labels: [], comments: [], ...o }] }).map((t) => t.key); assert.deepEqual(merged(2), ['in']); assert.deepEqual(merged(100), []); assert.deepEqual(merged(2, { labels: [{ name: 'undone' }] }), []);
+  for (const text of [n.text, NEWS.in(), NEWS.settled(), NEWS.ready(), NEWS.draft(), says(torn)[0].text]) { assert.ok(text.length < 1000); assert.doesNotMatch(text, /\b(sorter|lane|sha|rebase|CI|LGTM)\b/); }
+});
+test('the sorter runs the file on main and never touches what a pull request brings', () => {
+  const y = readFileSync(new URL('../.github/workflows/sort.yml', import.meta.url), 'utf8'), code = y.replace(/^\s*#.*$/gm, ''); assert.match(code, /pull_request_target/); assert.deepEqual([...code.matchAll(/\bref: (.+)/g)].map((m) => m[1]), ['main']); assert.deepEqual([...code.matchAll(/\$\{\{(.+?)\}\}/g)].map((m) => m[1].trim()), ['github.token']); assert.deepEqual([...code.matchAll(/- run: (.+)/g)].map((m) => m[1]), ['node tools/sort.mjs --go']);
 });
 test('one person can\'t flood it', () => {
   const list = Array.from({ length: 6 }, (_, k) => { const id = `town/scan/${k}_1`, body = form({ Ask: id }), c = print(body); return entry(body, [vote('ada', c), vote('ben', c)], ['answer'], { number: k }); });

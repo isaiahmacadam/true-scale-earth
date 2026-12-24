@@ -50,7 +50,8 @@ def main():
 
     # the ground, where the scan reached it and nothing is built
     bare = (points[:, 3] == 2) & (owner[at] == 0); off = np.abs(points[bare, 2] - ground[at[bare]]); share = float((off <= GROUND).mean()); wrong = []
-    print(f"ground: {share:.1%} within {GROUND:g} m of the scan, at least 95% needed"); wrong += [] if share >= .95 else ["ground"]
+    print(f"ground: {share:.1%} within {GROUND:g} m of the scan, at least 95% needed")
+    if share < .95: wrong.append("ground"); print(f"WRONG {city} open ground that is off the scan: {(1 - share) * 100:.1f}%, limit 5%")
 
     # every building: the middle one of its differences, so that a tree or a mast doesn't count
     cell = np.flatnonzero((owner > 0) & np.isfinite(scan)); cell = cell[np.argsort(owner[cell], kind="stable")]; edge = np.searchsorted(owner[cell], np.arange(len(about["list"]) + 1)); diff = top[cell] - scan[cell]

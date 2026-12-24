@@ -1,4 +1,5 @@
 # Compares the buildings and the ground with the official laser scan, when a city changes. Free for public projects.
+# What main has too, and what has not become worse, stops nobody (tools/on-main.mjs).
 name: Shapes
 on:
   pull_request:
@@ -26,5 +27,5 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: pip install numpy "laspy[lazrs]" requests
       - run: |
-          for c in cities/*/city.json; do python tools/check_shapes.py "$(basename "$(dirname "$c")")" || bad=1; done
+          for c in cities/*/city.json; do node tools/on-main.mjs python tools/check_shapes.py "$(basename "$(dirname "$c")")" || bad=1; done
           exit ${bad:-0}

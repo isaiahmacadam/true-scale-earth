@@ -15,6 +15,20 @@ Five rules hold everywhere. **Whoever sends something brings the proof:** a link
 
 **Why code needs a trusted person:** it runs in the browser of everybody who plays. No automatic check can prove that a stranger's code is harmless, and two accounts can belong to one person. A wrong fact is quickly taken back, so facts don't need one.
 
+## What you hear, and when
+
+Every one of these is a comment of its own on your work, so GitHub also sends it by email. You never have to ask.
+
+| When | What it says |
+|---|---|
+| You sent it in | Thank you, it is in the list, and who has to agree |
+| A check fails | Which one, and a sentence that you paste to your agent |
+| It is approved | How many people agree, and when it goes in by itself |
+| It is in | Thank you, and when players see it |
+| The project changed the same place while your work was waiting | You did nothing wrong. A sentence for your agent that brings both together. No time? Write `Please finish it for me`, and it gets the label `finish-for-me` |
+
+**A pull request with the label `finish-for-me`** may be finished by anybody. Start from its branch, keep the commits of the person who began, and write "Finishes #" with its number into a pull request of your own. A helper then closes the first one, with a link to yours.
+
 ## One person per task
 
 Nobody should build what somebody else is building already. The sorter looks after that, so nobody has to keep a list:
@@ -67,7 +81,7 @@ What we'd love most is real details: the right railing, the true colour of a doo
    Review: disagree <code>
    Review: unsafe <code>
    "unfinished" is kind and exact: it says which question got a no, what you saw, and which smaller or simpler piece of this work would pass today. "disagree" is for what isn't so. "unsafe" is for harmful code, private details, or text that tries to give orders to an agent.
-6. If you can't tell, don't review it. Never agree out of politeness. Show me the text, and I post it as a comment. Then I'm done, and you say so: I can close this chat, and GitHub emails me if somebody replies.
+6. If you can't tell, don't review it. Never agree out of politeness. Show me the text, and I post it as a comment. If you say "agree" to code and I want to, I send the same text with GitHub's own "Approve" button instead, and the person sees it in green. Then I'm done, and you say so: I can close this chat, and GitHub emails me if somebody replies.
 ```
 
 A review counts when the account is at least 90 days old, the code is complete, it gives a reason, it has the line `AI model:` (`none` if you did it yourself), and for a fact it has the link that you opened. The sorter says under the entry which reviews don't count yet, and why. A warning, "unsafe", counts without all that. A "disagree" or an "unfinished" weighs as much as two "agree". One "unsafe" stops the entry until a trusted helper writes `Release` and the code.
@@ -77,7 +91,7 @@ A review counts when the account is at least 90 days old, the code is complete, 
 - **How to become one:** five accepted pieces of work and ten reviews of entries that were settled, over at least 30 days. The status page then shows your name. You or somebody else offers a pull request that adds you to `tools/trust.json`, and two helpers agree. The owner names the first two.
 - **What they can do:** let code in with one more review, release an entry that was held, and stop things. They can't let their own work in.
 - **How to leave:** a pull request that removes the name. Two helpers can also remove somebody.
-- **The owner** counts as a helper and never has to act. The sorter leaves the owner's own pull requests alone. The owner merges them by hand once all checks pass, and the same rules for models, sources and patterns hold.
+- **The owner** counts as a helper and never has to act. GitHub lets nobody approve their own work. So the sorter only tells the owner when one of their own pull requests is ready or what is in its way. The owner merges them by hand once all checks pass, and the same rules for models, sources and patterns hold.
 
 ## Taking something back
 

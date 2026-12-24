@@ -1,0 +1,47 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Judges a change only by what it makes worse. Runs a check, and when that finds something, runs the same check on the version of main
+// that the change is built on. What main has too, and what has not become worse, is named but doesn't stop anybody.
+// usage: node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides
+//        node tools/on-main.mjs python tools/check_shapes.py vancouver
+// On main itself there is nothing to compare with, so there every fault counts. Limits stay as they are: they are the goal.
+import { execFileSync, spawn } from 'node:child_process';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { knownFaults, noWorse, readFault } from './known-faults.mjs';
+
+export const wrongIn = (text) => text.split('\n').filter((l) => l.startsWith('WRONG ')).map((l) => l.trimEnd());
+// "WRONG building at 120, -45: 2.4 m higher than the scan"
+const readPlace = (line) => { const m = line.match(/^(.* at )(-?[\d.]+), (-?[\d.]+): ([\d.]+)(\D.*)$/); return m && { what: m[1] + m[5], x: +m[2], y: +m[3], by: +m[4] }; };
+// a broken rule, such as a key in a file, and a check that crashed are never excused, also when main has the same
+const NEVER = /^WRONG (private:|new libraries|.*stopped with an error)/;
+export function made(here, main) {
+  const was = new Map(), places = main.map(readPlace).filter(Boolean), same = new Set(main); for (const f of main.map(readFault)) if (f) was.set(f[0], Math.max(f[1], was.get(f[0]) ?? 0)); const before = Object.fromEntries(was);
+  return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || noWorse(l, before) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
+}
+
+const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), tried = (f) => { try { return f(); } catch { return null; } };
+// a check that was killed has no code, and one that broke off halfway has not looked at the rest: neither may pass
+export const crashed = (code, err) => code === null || /^(Node\.js v\d|Traceback \(most recent call last\))/m.test(err);
+const run = ([program, ...args], cwd) => new Promise((done) => { let out = '', err = ''; const p = spawn(program, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }); p.stdout.on('data', (d) => { out += d; process.stdout.write(d); }); p.stderr.on('data', (d) => { err += d; process.stderr.write(d); }); p.on('error', () => done({ code: 1, out, broke: true })); p.on('close', (code) => done({ code: code ?? 1, out, broke: crashed(code, err) })); });
+// the version that this one is built on. GitHub checks a pull request already put together with main, so there it is the first parent
+function base() {
+  const parents = [...git('cat-file', '-p', 'HEAD').split('\n\n')[0].matchAll(/^parent (\w+)$/gm)].map((m) => m[1]); if (process.env.GITHUB_EVENT_NAME === 'pull_request' && parents.length === 2) return parents[0];
+  if (process.env.GITHUB_ACTIONS) return null; tried(() => git('fetch', '-q', 'https://github.com/isaiahmacadam/true-scale-earth', 'main')); const main = ['FETCH_HEAD', 'origin/main', 'main'].map((r) => tried(() => git('rev-parse', '--verify', '-q', `${r}^{commit}`))).find(Boolean), at = main && tried(() => git('merge-base', 'HEAD', main));
+  return at && (at !== git('rev-parse', 'HEAD') || git('status', '--porcelain')) ? at : null;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.chdir(new URL('..', import.meta.url).pathname); const command = process.argv.slice(2), here = await run(command), known = knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code;
+  if (here.broke) { console.log('\nThe check itself broke off, so nobody knows what else is wrong. The message is above.'); process.exitCode = 1; }
+  else if (here.code && wrong.length) {
+    const sha = base(); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
+    else {
+      const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on main, to see which of them are new\n`);
+      if (!tried(() => git('cat-file', '-e', `${sha}^{commit}`))) git('fetch', '-q', '--depth=1', 'origin', sha); mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
+      try {
+        if (existsSync('dist')) await run(['npm', 'run', '-s', 'build'], at); const mine = made(wrong, wrongIn((await run(command, at)).out));
+        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. Main has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
+      } finally { tried(() => git('worktree', 'remove', '--force', at)); }
+    }
+  }
+}

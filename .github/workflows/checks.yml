@@ -1,4 +1,4 @@
-# Runs on every pull request and on every change to main. Free for public projects on the standard machine used here.
+# Runs on every pull request and on every change to main. A pull request is only stopped by what it makes worse (tools/on-main.mjs). Free for public projects on the standard machine used here.
 name: Checks
 on:
   pull_request:
@@ -28,7 +28,7 @@ jobs:
       - run: npm run build
       - run: npm test
         if: ${{ !cancelled() }}
-      - run: npm run check -- --as-on-main --no-rides
+      - run: node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides
         if: ${{ !cancelled() }}
       - run: npm run tasks -- --diff "origin/$BASE"
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -56,7 +56,7 @@ jobs:
       - run: npm run speed
   rides:                            # through the whole city, shared between six computers
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -70,4 +70,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: node tools/rides.mjs --as-on-main --part ${{ matrix.part }}
+      - run: node tools/on-main.mjs node tools/rides.mjs --as-on-main --part ${{ matrix.part }}
