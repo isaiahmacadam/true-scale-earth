@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- Trees in the shade of a building are green and round, no longer black.
 - With a controller on a phone or tablet, the touch buttons stay away, and the way back in the settings can be reached on a tablet too.
 - The soft shade under Davie no longer hangs in the air when he stands on a head, a lamp or a beam. It ends where the roof ends, and on a head he stands right on top.
 - Davie folds his wings once he stands on something, also when he ran over an edge before, and he can come down on the head of somebody who walks on. No roof lets him through: the wall under the ridge of a pitched roof is closed, houses that stand in the harbour have a roof for him too, and he no longer sits half inside a wall where two storeys meet.
