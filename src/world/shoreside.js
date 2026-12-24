@@ -9,7 +9,7 @@ const white = { c: '#e6e6e0', r: .6 }, blue = { c: '#2f7fb8', r: .45 }, planks =
 
 // 13 by 6 m, origin on the still water in the middle, +x along the long side. The slide runs down over the short side at +x
 export function raft() {
-  const k = new Kit(); k.box(12.7, .34, 5.7, dark, 0, .13, 0); for (let i = 0; i < 20; i++) k.box(.6, .07, 6, planks, -6.18 + i * .65, .36, 0); for (const z of [-3, 3]) k.box(13, .16, .1, planks, 0, .3, z);
+  const k = new Kit(); k.box(12.7, .95, 5.7, dark, 0, -.175, 0); for (let i = 0; i < 20; i++) k.box(.6, .07, 6, planks, -6.18 + i * .65, .36, 0); for (const z of [-3, 3]) k.box(13, .16, .1, planks, 0, .3, z);
   const top = 3.1, x0 = -.6; for (const z of [-.75, .75]) { k.rod([-2.9, .4, z * 2.1], [x0, 5, z * .3], .065, white).rod([1.7, .4, z * 2.1], [x0, 5, z * .3], .065, white).rod([-1.9, top + .9, z], [.4, top + .9, z], .03, blue, 6); for (const x of [-1.9, .4]) k.rod([x, top, z], [x, top + .9, z], .03, blue, 6); }
   k.box(2.4, .08, 1.5, blue, -.75, top, 0); for (const z of [-.35, .35]) k.rod([-3.1, .4, z], [-1.85, top + .7, z], .035, steel, 6); for (let i = 1; i < 10; i++) { const t = i / 10; k.rod([-3.1 + t * 1.05, .4 + t * (top - .4), -.35], [-3.1 + t * 1.05, .4 + t * (top - .4), .35], .022, steel, 5); }
   const chute = Array.from({ length: 9 }, (_, i) => { const t = i / 8, x = .4 + t * 6.7, y = top + .04 - (top - .95) * (t * t * (3 - 2 * t)) * 1.02 - .1 * t; return [[x, y + .28, -.42], [x, y, -.34], [x, y, .34], [x, y + .28, .42], [x, y + .22, .46], [x, y - .06, .38], [x, y - .06, -.38], [x, y + .22, -.46]]; });

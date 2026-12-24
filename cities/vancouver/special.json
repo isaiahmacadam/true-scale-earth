@@ -19,6 +19,7 @@
     "source": "https://dailyhive.com/vancouver/vancouver-olympic-cauldron-relighting-milano-cortina-2026-games", "looked": "2026-12-23", "guess": "February 6, 2026, from 3:45 pm for two hours is from the source. Canada Day is from Wikipedia, its hours are our guess." },
   "moments": [
     { "id": "cauldron", "name": "The Olympic Cauldron burns", "note": "It is on Jack Poole Plaza, as on February 6, 2026", "place": "Jack Poole Plaza", "month": 2, "date": 6, "hour": 16.9 },
-    { "id": "orcas", "name": "Orcas swim by", "note": "A family swims by, about 120 metres out", "place": "Third Beach", "hour": 11, "start": "orcas" }
+    { "id": "orcas", "name": "Orcas swim by", "note": "A family swims by, about 120 metres out", "place": "Third Beach", "hour": 11, "start": "orcas" },
+    { "id": "crows", "name": "The crows fly to their roost", "note": "Look up: every evening of fall and winter they fly east to Burnaby", "month": 11, "date": 15, "hour": 16.3, "start": "crows" }
   ]
 }

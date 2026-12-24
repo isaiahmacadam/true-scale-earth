@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The waves that move things are the waves that are drawn, and water that is stirred behaves: it spreads, fades and rests.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { COUNT, exposed, phases, sea, settle, swell } from '../src/world/swell.js'; import { CELL, N, Ripples, SIZE } from '../src/world/ripples.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Rider } from '../src/play/rider.js'; import { float } from '../src/play/flight.js';
+import { COUNT, WAKES, exposed, phases, sea, settle, swell } from '../src/world/swell.js'; import { lay, trail } from '../src/world/wakes.js'; import { CELL, N, Ripples, SIZE } from '../src/world/ripples.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Rider } from '../src/play/rider.js'; import { float } from '../src/play/flight.js';
 
 const lake = { water: () => 0 }, half = { water: (x) => (x < 0 ? null : 0) }, still = () => { Object.assign(sea, { t: 0, size: 1, toward: .1, shelter: null }); };
 // the sum the shader does, from the four numbers of each wave
@@ -27,4 +27,11 @@ test('all lakes of a map are one order, each at its own height and facing up', a
   const { waterMeshes } = await import('../src/world/water.js'), man = { extent: [0, 0, 400, 400], seaLevel: 0, lakes: [] }, none = waterMeshes(man).length, l = waterMeshes({ ...man, lakes: [{ z: 3, p: [0, 0, 10, 0, 10, 10, 0, 10] }, { z: 7, p: [50, 50, 50, 60, 60, 60, 60, 50] }] }); assert.equal(l.length, none + 1);
   const g = l.find((m) => m.geometry.index?.count === 12 && m.geometry.attributes.position.count === 8).geometry, P = g.attributes.position, I = g.index; assert.deepEqual([P.getY(0), P.getY(4)].map((y) => +y.toFixed(2)), [3.22, 7.22]);
   for (let i = 0; i < 12; i += 3) { const [a, b, c] = [0, 1, 2].map((k) => [P.getX(I.getX(i + k)), -P.getZ(I.getX(i + k))]); assert.ok((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]) > 0); }
+});
+test('boats under way leave a wake that points where they go, and the nearest ones are drawn', () => {
+  const out = Array.from({ length: WAKES * 2 }, () => ({ set(...v) { [this.x, this.y, this.z, this.w] = v; } })), fleet = Array.from({ length: 7 }, (_, i) => ({ x: i * 100, y: 0, a: Math.PI / 2, v: i === 2 ? 0 : 3 })); trail(fleet, 3, 2.9); const go = (s, dt = .05) => { for (let t = 0; t < s; t += dt) { for (const b of fleet) b.y += b.v * dt; lay(out, 0, fleet[0].y, dt); } };
+  lay(out, 0, 0, 0); assert.ok(out.every((o, i) => i % 2 === 0 || o.w === 0), 'none at once'); go(20);
+  assert.deepEqual([0, 2, 4].map((i) => Math.round(out[i].x)), [0, 100, 300]); assert.ok(out[1].w > .99 && Math.abs(out[0].z) < 1e-6 && Math.abs(out[0].w + 1) < 1e-6 && Math.abs(out[0].y + fleet[0].y) < 1e-6); assert.ok(out[7].w < out[5].w, 'the last one is about to go');
+  fleet[0].v = -3; go(20); assert.ok(out[0].w > .99, 'backwards'); fleet[0].v = 3; go(20); for (let i = 0; i < 100; i++) { fleet[0].a += .003; lay(out, 0, fleet[0].y, .05); } assert.ok(out[1].z > .005 && out[1].z <= .03, `${out[1].z}`);
+  for (const b of fleet) b.v = 0; go(20); assert.ok(out.every((o, i) => i % 2 === 0 || o.w === 0), 'gone when they lie still');
 });

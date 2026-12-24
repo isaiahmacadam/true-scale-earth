@@ -40,6 +40,9 @@ export function settle(sky, set = {}) {
 // the waves as the shader takes them: direction times wave number (z points south there), where each one is right now, and its height
 export function phases(out) { WAVES.forEach((w, i) => { const a = sea.toward + w.off; out[i].set(Math.cos(a) * w.k, -Math.sin(a) * w.k, wrap(w.at - w.w * sea.t), w.high * sea.size * sea.rough); }); }
 
+// The water draws the wakes of this many boats. `lay` writes where they are, once a boat has been handed to trail() in wakes.js
+export const WAKES = 4, wakes = { lay: null };
+
 // p is a place as (x, z); far is its distance from the middle of the fine water, where short waves fade out first.
 export const SWELL = /* glsl */`
 uniform vec4 uSwell[${COUNT}]; uniform sampler2D uShelter; uniform vec4 uShelterAt; uniform vec3 uFine;
@@ -48,3 +51,16 @@ float waveLeft(vec4 w, float far){ float l = 6.2832 / length(w.xy); return 1. - 
 float swell(vec2 p, float far){ float h = 0.; for (int i = 0; i < ${COUNT}; i++) h += uSwell[i].w * sin(dot(p, uSwell[i].xy) + uSwell[i].z) * waveLeft(uSwell[i], far); return h * exposed(p); }
 vec2 swellSlope(vec2 p, float far){ vec2 g = vec2(0.); for (int i = 0; i < ${COUNT}; i++) g += uSwell[i].xy * uSwell[i].w * cos(dot(p, uSwell[i].xy) + uSwell[i].z) * waveLeft(uSwell[i], far); return g * exposed(p); }
 `;
+// The waves that run along behind a boat, after Kelvin: two arms 19.5 degrees off its course, made of short waves that lie across them,
+// longer ones square to the course in between, and the churned water behind the hull. fine: how small a wave can still be told apart, in m.
+// Returns the slope along x and z, and the foam.
+export const WAKE = /* glsl */`uniform vec4 uBoat[${WAKES * 2}];
+vec3 wake(vec2 p, float fine){
+  vec3 o = vec3(0.);
+  for (int i = 0; i < ${WAKES}; i++) {
+    vec4 a = uBoat[i * 2], b = uBoat[i * 2 + 1]; if (b.w <= 0.) break; vec2 d = p - a.xy, r = vec2(-a.w, a.z); float v = b.x, back = -dot(d, a.zw); if (back < -b.y || back > v * 30.) continue;
+    float k = 9.81 / (v * v), side = dot(d, r) + b.z * back * back * .5, s = abs(side), arm = s - b.y * .4 - max(back, 0.) * .34, wide = (arm > 0. ? 1.3 : 4. + back * k * .06) / k; if (arm > wide * 2.) continue;
+    float seen = b.w * .15 * v * k / (1. + pow(fine * k, 2.)), old = back / v, on = smoothstep(-b.y, b.y, back); o.xy += seen * on * (1.5 * exp(-arm * arm / (wide * wide) - old * .11) * cos(1.5 * k * (s * .577 - back * .816)) * (a.zw * .816 + r * sign(side) * .577) - .5 * exp(-old * .18) * (1. - smoothstep(-1. / k, 0., arm)) * cos(k * back) * a.zw);
+    float edge = b.y * (.5 + back * .012); o.z = max(o.z, b.w * on * exp(-old * .16) * (1. - smoothstep(edge * .3, edge * 1.25, s)) * mix(1., .5 + .5 * smoothstep(0., edge * .7, s), min(old * .4, 1.)));
+  } return o;
+}`;

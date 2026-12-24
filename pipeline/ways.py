@@ -2,7 +2,7 @@
 """Nothing stands in the way: a tree, lamp or bollard that the map puts in a lane or in the middle of a path moves to the
 nearest free spot beside it. Mapped positions are a metre or two off, and so are the middles of the paths."""
 import math
-import numpy as np, shapely
+import numpy as np, shapely, shapely.ops
 from shapely import STRtree
 from shapely.geometry import Point
 
@@ -10,7 +10,7 @@ WALK = 1.15             # metres from the middle of a path or sidewalk to a trun
 KERB, WALL = .45, .5    # metres from the kerb, and from a house
 REACH = 4.5             # further away it would stand somewhere else altogether
 NOT_WALKED = {"is_tunnel", "is_covered", "is_indoor"}
-STAYS = {3, 5, 7, 9, 10, 13, 14, *range(16, 22), 27, 28, 29}      # stands where it belongs, see KINDS in src/world/props.js: shelters, bike docks, bollards, poles, signals, fountains, art, railings and walls
+STAYS = {3, 5, 7, 9, 10, 13, 14, *range(16, 22), 27, 28, 29, 30, 34, 35, 37, 43, 44}      # stands where it belongs, see KINDS in src/world/props.js: shelters, bike docks, bollards, poles, signals, fountains, art, railings and walls
 
 
 def walked(segments):
@@ -42,6 +42,20 @@ class Ways:
             for u, v in self.ring:
                 if (room is None or room(x + u, y + v)) and self.free(Point(x + u, y + v), walk): return x + u, y + v
         return None
+
+    def prune(self, T, wide, needles, quays=()):
+        """Boughs do not hang across a walk: somebody cuts them back. A needle tree right beside a quay (`quays`: its edge, the width of
+        its walk) stands a little further from it, and its crown ends about where the walk begins. Changes the places in T in place, gives back the crowns' new widths."""
+        low = np.flatnonzero(needles & np.isin(T[:, 3].astype(int) & 7, (1, 5))); p = shapely.points(T[low, :2]); far = np.full(len(low), 99.); tree = STRtree(p)
+        for edge, w in quays:
+            for i in tree.query(edge, "dwithin", w + 5):
+                d = edge.distance(p[i]); q = shapely.ops.nearest_points(edge, p[i])[0]; go = min(w + 2.6 - d, 2.)
+                if go > 0 and d > .3:
+                    n = Point(p[i].x + (p[i].x - q.x) / d * go, p[i].y + (p[i].y - q.y) / d * go)
+                    if not self.near_road.contains(n) and not self.wet.contains(n) and not len(self.home.query(n, "dwithin", WALL)): p[i] = n; T[low[i], :2] = n.x, n.y; d += go
+                far[i] = min(far[i], max(d - w, .3))
+        i, d = self.tree.query_nearest(p, max_distance=6, return_distance=True, all_matches=False); far[i[0]] = np.minimum(far[i[0]], np.maximum(d - .9, .3))
+        out = wide.copy(); out[low] = np.minimum(wide[low], np.maximum(far + .35, wide[low] * .5)); print("needle trees cut back beside a walk", int((out < wide - .05).sum()), "of", len(low)); return out
 
     def furniture(self, P):
         """The same for rows of [kind, x, y, angle]. What belongs in the way stays there, and so does whatever stands on a bridge or a dock."""

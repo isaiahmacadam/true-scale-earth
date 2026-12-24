@@ -16,7 +16,8 @@ export function heights(sky) {
   return out;
 }
 export function tall(sky) {
-  const m = heights(sky), t = new THREE.DataTexture(m[0].data, m[0].width, m[0].height, THREE.RedFormat, THREE.UnsignedByteType); t.mipmaps = m; t.generateMipmaps = false; t.minFilter = THREE.NearestMipmapNearestFilter; t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true; return t;
+  const m = heights(sky), t = new THREE.DataTexture(m[0].data, m[0].width, m[0].height, THREE.RedFormat, THREE.UnsignedByteType); t.mipmaps = m; t.generateMipmaps = false; t.minFilter = THREE.NearestMipmapNearestFilter; t.magFilter = THREE.NearestFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  t.onUpdate = () => { t.image = { ...t.image, data: null }; t.mipmaps = m.map((q) => ({ ...q, data: null })); t.onUpdate = null; }; return t;      // from then on only the graphics card holds it: 5 MB
 }
 
 // from: a place on the water, to: the direction of the mirrored ray, soft: how much its end is blurred with the distance.

@@ -10,6 +10,7 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 | An old bank, store or other building with columns | [OLD-BUILDINGS.md](OLD-BUILDINGS.md) | `cities/vancouver/models/old-department-store.js` |
 | Doors, lobbies and wall colours of ordinary buildings | [STREET-LEVEL.md](STREET-LEVEL.md) | `cities/vancouver/street/hastings.json` |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
+| Curb ramps at crossings, tracks and garages | `pipeline/21_ramps.py` | `src/city/ramps.js` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |
 | Sheds and halls whose roofs come from the laser scan | [SHEDS.md](SHEDS.md) | `cities/vancouver/models/granville-island-market.json` |
 | A look for many buildings | [templates/building-type.js](../templates/building-type.js) | `src/city/styles.js` |
@@ -31,8 +32,9 @@ Copy a template and change it. That is faster than reading rules, and it keeps t
 6. **Keep the city out of the game code.** Anything true of one city only belongs in `cities/<city>/`.
 7. **Create nothing on every frame.** Reuse objects in code that runs while you ride.
 8. **Add no library or framework** without the maintainer's yes.
+9. **Light with contrast, never evenly, never overdone.** How, and how to measure it: [LIGHT.md](LIGHT.md).
 
-9. **Play sounds through the shared mix.** `sound.play('gull', { x, y, z })` for one, `sound.voice('car', { x, y, z })` for one that goes on. Never create audio nodes yourself. `node tools/hear.mjs <folder>` saves every single sound to listen to, and `node tools/listen.mjs` rides through the city and says whether something is too loud or clicks.
+10. **Play sounds through the shared mix.** `sound.play('gull', { x, y, z })` for one, `sound.voice('car', { x, y, z })` for one that goes on. Never create audio nodes yourself. `node tools/hear.mjs <folder>` saves every single sound to listen to, and `node tools/listen.mjs` rides through the city and says whether something is too loud or clicks.
 
 ## Budgets
 

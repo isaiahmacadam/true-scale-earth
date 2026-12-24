@@ -5,7 +5,7 @@ Which street has a lane, what kind it is and which way it leads comes from the c
 a track lies that is separate from the road, and whether it leads one way, comes from OpenStreetMap (through Overture). A lane on the road has no mapped
 place: it lies at the curb, or beside the parked cars where there are any, as is usual in the city. So its distance from the curb is a guess, and so is
 the place of every single symbol. Parked cars that the map only guesses give way to a lane that the city lists. Where a street still has no room for one
-beside its mapped car lanes, it gets the symbol of a shared lane instead of a lane that cars drive on. Runs after step 09, on the finished tiles; running it again replaces only its own marks."""
+beside its mapped car lanes, it gets the symbol of a shared lane instead of a lane that cars drive on. Where the city lists a track for both ways that the map lacks, it is painted on the side of the road where the city draws its line. Runs after step 09, on the finished tiles; running it again replaces only its own marks."""
 import collections, math
 import shapely, shapely.ops
 from shapely import STRtree
@@ -118,6 +118,66 @@ def rims():
     return out
 
 
+STAYS = {7, 28, 41, 42}                                       # kinds of things that may stand between two directions of bikes: bollards, stubs, planters, lights for bikes
+PLANTER, LONG, STEP, DEEP = 41, 2.2, 3.7, .56              # number of the planter in KINDS (src/world/props.js), its length, metres from one to the next, how deep it is
+
+LIGHT = 42                                                # number of the light for bikes in KINDS
+
+
+def lights_for_bikes(over_road, lit, body, zebra):
+    """A light where a track for both directions crosses a road at a junction with lights: past the road, on the right of whoever comes, or on the left where cars drive on the right. Against a one-way street no other light
+    faces the bikes. That Hornby has them: https://council.vancouver.ca/20101005/documents/ttra2.pdf. Which junctions have one, and the place of each, is a guess.
+    over_road: (line over the road, width of the track). lit: junctions with lights. -> [x, y, heading]"""
+    at, who = places("oxy"); own = np.array([INDEX[key][1]["ok"][n] in (PLANTER, LIGHT) for key, n in who]); stand = STRtree(shapely.points(np.concatenate([at[~own], places("txy")[0]]))); lt, out, lost = STRtree([Point(p) for p in lit]), [], 0
+    for g, wide in over_road:
+        if not len(lt.query(g, "dwithin", 24)): continue
+        for q in (g, g.reverse()):
+            h = turn(q, q.length); u = np.array([math.cos(h), math.sin(h)]); n = np.array([u[1], -u[0]]); end = np.array(q.coords[-1])[:2]
+            for side, off, past in ((s, o, q) for s in (1, -1) for o in (.45, .8, 1.3) for q in (3, 3.8, 4.8, 2.2, 1.4)):
+                c = end + u * past + n * side * (wide / 2 + off); p = Point(c)
+                if len(body.query(p, "dwithin", .25)) or len(zebra.query(p, "dwithin", .3)) or len(stand.query(p, "dwithin", .7)) or any(math.dist(c, o[:2]) < .7 for o in out): continue
+                out.append((*c, h)); break
+            else: lost += 1
+    return out, lost
+
+
+def planters(rows, lights):
+    """Planters between the cars and a track, on the streets that cities/<city>/separators.json names. rows: (line of the track, its width, row of the city's list). -> [x, y, heading]"""
+    f = ROOT / "cities" / CITY / "separators.json"; told = [e for e in json.loads(f.read_text())["list"] if e["kind"] == "planters"] if f.exists() else []; kerb, stand, out = [], [], []
+    for m, a in INDEX.values():
+        o = 0; at = [m["x"], m["y"]]; stand += [a["oxy"].reshape(-1, 2)[~np.isin(a["ok"], (PLANTER, LIGHT))] / 50 + at, a["txy"].reshape(-1, 2) / 50 + at]
+        for n in a["kerbn"].astype(int): kerb.append(LineString(a["kerb"][o:o + 2 * n].reshape(-1, 2) / 50 + at)) if n > 1 else None; o += 2 * n
+    ways = crosswalks(); zt, kt, st = STRtree(ways), STRtree(kerb), STRtree(shapely.points(np.concatenate([*stand, np.array([q[:2] for q in lights]).reshape(-1, 2)])))
+    for g, wide, r, deck in rows:
+        if deck or r is None or not any(e["street"] == r["street_name"] and ("within" not in e or box(*e["within"]).contains(g.centroid)) for e in told): continue
+        for d in np.arange(4, g.length - 4, STEP):
+            p, h = g.interpolate(d), turn(g, d); u = np.array([math.cos(h), math.sin(h)]); n = np.array([u[1], -u[0]]); c = np.array([p.x, p.y])
+            def edge(s, side):                        # how far the road is from the track's middle, s metres further along
+                ray = LineString([c + u * s, c + u * s + n * side * 3.4]); near = [kerb[k].intersection(ray).distance(Point(c + u * s)) for k in kt.query(ray, "intersects")]; return min(near, default=None)
+            for side in (1, -1):
+                e = [edge(s, side) for s in (-2.6, -LONG / 2, 0, LONG / 2, 2.6)]
+                if None in e or max(e) - min(e) > .25 or e[2] < 1.2: continue      # it ends here, or bends into a side street
+                q = c + n * side * (e[2] - DEEP / 2 - .06); spot = LineString([q - u * LONG / 2, q + u * LONG / 2])
+                if len(st.query(spot, "dwithin", .75)) or len(zt.query(spot, "dwithin", 1.5)): continue
+                out.append((*q, math.atan2(n[1] * side, n[0] * side))); break
+    return out
+
+
+def aside(rows, body):
+    """Lamps, signals and other things that stand on a track step to its edge: the map has them a little off, or the track. rows: as for planters(). -> {tile: {number: (x, y)}}"""
+    at, who = places("oxy"); tree = STRtree(shapely.points(at)); out = collections.defaultdict(dict); moved = []
+    taken = lambda q, i: any(k != i for k in tree.query(q, "dwithin", 1.)) or any(q.distance(o) < 1 for o in moved)
+    for g, wide, *_ in rows:
+        for i in tree.query(g, "dwithin", wide / 2 + .15):
+            (key, n), p = who[i], tree.geometries[i]; d = g.project(p)
+            if INDEX[key][1]["ok"][n] & 63 in STAYS or not .1 < d < g.length - .1: continue      # bollards belong there
+            side = 1 if rightward(g.interpolate(d), turn(g, d), p) > 0 else -1; new = []
+            for along in (0, 1, -1, 2, -2):
+                e = min(max(d + along, 0), g.length); c, h = g.interpolate(e), turn(g, e); new += [Point(c.x + math.sin(h) * k * (wide / 2 + .4), c.y - math.cos(h) * k * (wide / 2 + .4)) for k in (side, -side)]
+            free = [q for q in new if not len(body.query(q, "within"))]; best = min([q for q in free if not taken(q, i)] or free or new, key=p.distance); moved.append(best); out[key][n] = best.coords[0]
+    return out
+
+
 def beside(g, x): return g if abs(x) < .02 else g.offset_curve(-x)      # x metres to the right
 
 
@@ -155,7 +215,7 @@ if __name__ == "__main__":
         return False
 
     # --- tracks beside the road and paths of their own. Where the road covers one, its bikes get a lane on the road, further below
-    seen = []; high = STRtree([r["g"] if r["deck"] else shapely.Point() for r in R])
+    seen, rows, over_road = [], [], []; high = STRtree([r["g"] if r["deck"] else shapely.Point() for r in R])
     for g, one, deck, walk in T:
         r = told(g, 20, False); k = OWN + DECK * deck
         cross = [R[j] for j in road.query(g, "intersects") if R[j]["deck"] == deck and apart(turn(g, g.project(shapely.shortest_line(g, R[j]["g"]).centroid)), turn(R[j]["g"], R[j]["g"].project(shapely.shortest_line(g, R[j]["g"]).centroid))) > .5]
@@ -163,11 +223,11 @@ if __name__ == "__main__":
         if deck: free = [] if one and any(apart(turn(R[j]["g"], R[j]["g"].project(p)), turn(g, g.length / 2)) < .4 for p in [g.interpolate(.5, normalized=True)] for j in high.query(p, "dwithin", 14)) else [(q, 3.) for q in lines(g, 5)]
         else: free = [e for q in lines(g.difference(over.buffer(.6)) if cross else g, 5) for e in centred(q, bed, bt)]
         for q in lines(g.intersection(over), 3.5):          # where cars cross it: green, between two rows of white squares
-            if q.length < 45 and any(q.distance(e) < 5 for e, _ in free): out.line(k + GREEN, q); out.line(k + FEET, q); out.km["over a road"] += q.length / 1000
+            if q.length < 45 and any(q.distance(e) < 5 for e, _ in free): out.line(k + GREEN, q); out.line(k + FEET, q); out.km["over a road"] += q.length / 1000; over_road += [(q, max(e, key=lambda f: f[0])[1])] if (e := [(-q.distance(e), w) for e, w in free if q.distance(e) < 5]) and not one and max(e)[1] > 1.9 and not deck and not walk and r is not None and r["bikeway_type"] == "Protected Bike Lanes" else []
         shared = walk or r is not None and r["subtype"] == "OSS"
         for q, wide in free:
             if q.length < 5: continue
-            seen.append(q)
+            seen.append(q); rows.append((q, wide, r, deck))
             both = not one and wide > 1.9; out.km["track, both ways" if both else "track, one way"] += q.length / 1000
             if both and not shared: out.line(k + MIDDLE, q)
             if both: out.symbols(q, .75, EVERY["track"] * (2 if shared else 1), k + SYMBOL); out.symbols(q, -.75, EVERY["track"] * (2 if shared else 1), k + SYMBOL, back=True)
@@ -192,7 +252,16 @@ if __name__ == "__main__":
                     for q in free: out.symbols(q, side * max(middle, .9), 200, k + SHARED, back=side == -1, first=10)
                 continue
             if any(track(g.interpolate(t, normalized=True), turn(g, g.length * t), side, curb + 9) for t in (.3, .7)): short["has a track"] += g.length; continue
-            if kind == "Protected Bike Lanes" and w["bikeway_direction"] == "Bidirectional": short["track that is not on the map"] += g.length; continue
+            if kind == "Protected Bike Lanes" and w["bikeway_direction"] == "Bidirectional":
+                # both ways on one side of the road: the city draws its line on that side of the middle
+                p = g.interpolate(.5, normalized=True); lean = rightward(p, turn(g, g.length / 2), w["g"].interpolate(w["g"].project(p))) * side; room = curb - .15 - edge; wide = min(room, 2.8)
+                if lean < .4: short["the other side of a track both ways" if lean < -.4 else "track that is not on the map"] += g.length; continue
+                if room < 1.9: short["no room for a track both ways"] += g.length; continue
+                for q in free:
+                    gone |= {c for c in parked.query(q, "dwithin", curb + 1) if 0 < q.project(parked.geometries[c]) < q.length and curb - 3.4 < rightward(q.interpolate(q.project(parked.geometries[c])), turn(q, q.project(parked.geometries[c])), parked.geometries[c]) * side < curb + .6}
+                    a = curb - .15 - wide; mid = a + wide / 2; out.km["track on the road, both ways"] += q.length / 1000; out.line(k + LINE, beside(q, side * a), 3); out.line(k + CURB, beside(q, side * (a - .3)), 6); out.line(k + MIDDLE, beside(q, side * mid))
+                    for e in (-1, 1): out.symbols(q, side * mid + e * (max(.62, wide / 4) if wide > 2.6 else .47), EVERY["track"], k + SYMBOL, back=e == -1, first=7 if e > 0 or wide > 2.6 else 12)
+                continue
             for q in free:
                 near = [c for c in parked.query(q, "dwithin", curb + 1) if c not in gone]; x = []
                 for c in near:
@@ -215,6 +284,10 @@ if __name__ == "__main__":
             on = [(math.dist(p, q), q) for q, h2, c2, *_ in l if not c2 and math.cos(h - h2) > .9 and 6 < math.dist(p, q) < 45 and abs(rightward(Point(p), h, Point(q))) < 3]
             if on: q = min(on, key=lambda e: e[0])[1]; out.line(k + SHORT, LineString([p, q])); out.km["over a road"] += math.dist(p, q) / 1000
 
+    # no curb and no post where bikes cross
+    over = shapely.union_all([LineString(c).buffer(2.2, cap_style="flat") for k, c in out.all if k & 15 in (GREEN, SHORT)]); shapely.prepare(over)
+    out.all = [(k, np.asarray(q.coords)) for k, c in out.all for q in (lines(LineString(c).difference(over), 3) if k & 15 == CURB and over.intersects(LineString(c)) else [LineString(c)])]
+
     # --- into the tiles
     per = collections.defaultdict(list); size = 0; whole = lambda k: k & 15 in (SYMBOL, SHARED)
     boxes = {k: box(m["x"], m["y"], m["x"] + 400, m["y"] + 400) for k, (m, _) in INDEX.items()}; keys = list(boxes); bt = STRtree([boxes[k] for k in keys])
@@ -225,11 +298,18 @@ if __name__ == "__main__":
             if not l.is_empty: [per[keys[t]].append((kind, c)) for t in bt.query(l.centroid, "intersects")[:1]]
             continue
         for t in bt.query(l, "intersects"): per[keys[t]] += [(kind, np.asarray(q.coords)) for q in lines(l.intersection(boxes[keys[t]]), .3)]
+    moved = aside(rows, STRtree([r["body"] if not r["deck"] else Point() for r in R]))
+    for key_, l in moved.items(): m, a_ = INDEX[key_]; a_["oxy"] = a_["oxy"].copy(); [a_["oxy"].__setitem__(slice(2 * n, 2 * n + 2), np.round((np.array(q) - [m["x"], m["y"]]) * 50)) for n, q in l.items()]
+    boxed = collections.defaultdict(list); lit = [r["g"].coords[e] for r in R for e, node in zip((0, -1), r["ends"]) if ctrl[node] >= 0]; lamps, lost = lights_for_bikes(over_road, lit, STRtree([r["body"] for r in R if not r["deck"]]), zt); [boxed[keys[t]].append((*q, kind)) for kind, l in ((PLANTER, planters(rows, lamps)), (LIGHT, lamps)) for q in l for t in bt.query(Point(q[:2]), "intersects")[:1]]
     taken = collections.defaultdict(list); [taken[car_id[c][0]].append(car_id[c][1]) for c in gone]
     for key_, (m, a) in INDEX.items():
         a = dict(a); n, k, xy = a["markn"].astype(int), a["markk"], a["mark"].reshape(-1, 2); road_ = (k & OWN) == 0; new = per[key_]
-        if road_.all() and not new and not taken[key_]: continue
+        old = np.isin(a["ok"], (PLANTER, LIGHT)); more = boxed[key_]
+        if road_.all() and not new and not taken[key_] and not more and not old.any() and key_ not in moved: continue
+        if more or old.any():
+            a["oxy"] = np.concatenate([a["oxy"].reshape(-1, 2)[~old], np.round((np.array([q[:2] for q in more]).reshape(-1, 2) - [m["x"], m["y"]]) * 50)]).astype(a["oxy"].dtype).reshape(-1); a["ok"] = np.concatenate([a["ok"][~old], np.array([q[3] for q in more], np.uint8)])
+            a["oa"] = np.concatenate([a["oa"][~old], [round(q[2] % (2 * math.pi) / (2 * math.pi) * 65535) for q in more]]).astype(np.uint16)
         if taken[key_]: stay = np.ones(len(a["ca"]), bool); stay[taken[key_]] = False; a["cxy"] = a["cxy"][np.repeat(stay, 2)]; a["ca"] = a["ca"][stay]; a["cs"] = a["cs"][stay]
         a["mark"] = np.concatenate([xy[np.repeat(road_, n)], *(np.round((c - [m["x"], m["y"]]) * 50).astype(np.int16) for _, c in new)]).astype(np.int16).reshape(-1); a["markn"] = np.concatenate([n[road_], [len(c) for _, c in new]]).astype(np.uint16); a["markk"] = np.concatenate([k[road_], [q for q, _ in new]]).astype(np.uint8)
         write(f"tiles/{key_[0]}_{key_[1]}.bin", a, m); size += sum(4 * len(c) + 3 for _, c in new)
-    print("km:", {k: round(v, 1) for k, v in out.km.items()}, "|", dict(out.n), "| metres without a lane:", {k: round(v) for k, v in short.items()}, f"| parked cars that gave way: {len(gone)} | {len(out.all)} marks, {size >> 10} KB before packing")
+    print("km:", {k: round(v, 1) for k, v in out.km.items()}, "|", dict(out.n), "| metres without a lane:", {k: round(v) for k, v in short.items()}, f"| parked cars that gave way: {len(gone)} | planters: {sum(q[3] == PLANTER for l in boxed.values() for q in l)}, lights for bikes: {len(lamps)} and {lost} without a place, things that stood on a track: {sum(map(len, moved.values()))} | {len(out.all)} marks, {size >> 10} KB before packing")

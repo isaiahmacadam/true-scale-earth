@@ -2,7 +2,7 @@
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
 import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
-import { propModels, KINDS, PIECES } from './props.js';
+import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
 import { without, inMap } from './small.js';
 import { Balconies } from './balconies.js';
 import { slim } from './slim.js';
@@ -73,6 +73,7 @@ export class Scatter {
     this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = -1; this.reach = 1;
     const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
     this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
+    this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
     const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160), new Pool(scene, slim(lo), paint, 500)]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);
   }
   // things that arrive once the ride has begun, such as the logs on the beaches
@@ -92,13 +93,13 @@ export class Scatter {
   }
   update(x, y, up = 0) {
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; if (this.version !== this.city.version) for (const t of this.city.tiles.values()) this.blocks(t); this.version = this.city.version;
-    const all = [...Object.values(this.pools)]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
+    const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
     const q = this.reach, near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) t.blocks.m.visible = t.blocks.m.count > 0 && this.city.dist(t.ref, x, y) < CARS * q;
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next
         const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
-        this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], 1, grown(d, r * q), 1, undefined, 0, d < 70, rise); }
+        this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], 1, grown(d, r * q), 1, undefined, 0, d < 70, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
         this.cars[k][d < 34 * q ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);

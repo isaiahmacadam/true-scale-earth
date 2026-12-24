@@ -12,6 +12,8 @@ from common import OX, OY, X0, X1, Y0, Y1, built, drawn
 
 DECK, DOCK = 64, 128
 RAILS = (16, 17, 18, 19)      # prop kinds that make one long line
+EDGES = (*RAILS, 20, 21, 27, 30)      # the same with low walls, chains and stone edges
+STEP = 1.2             # metres: no such line climbs as much from one piece to the next
 FLAT = (0, 1, 2, 3, 4, 5, 6)     # benches, hydrants, bins, stops, bicycle racks and stations, post boxes: nobody puts one on a steep bank
 BANK = .4               # rise per metre
 HIGH = {8: 9, 9: 11, 10: 7, 11: 9}     # metres, of what reaches up to a low bridge; other things end below 4
@@ -102,15 +104,36 @@ def free(P, G, deck, at):
     out = [q for q in P if not hit(*q[:3])]; print("no room below a bridge, left out", len(P) - len(out)); return out
 
 
+def grounded(out, home, over, base, count):
+    """The edge of a quay runs on under a high bridge: what stands in line with neighbours on the ground doesn't jump up onto the
+    deck above. A line that goes onto a deck without a step stays there. home: where each thing was mapped, over(x, y) and
+    base(x, y): the height of the deck and of the ground."""
+    line = [k for k, q in enumerate(out) if q[0] & 63 in EDGES]
+    if not line: return
+    tree = STRtree([Point(home[k]) for k in line]); top = {k: over(*home[k]) for k in line if out[k][0] & DECK}; done = {}
+    near = lambda k: [m for i in tree.query(Point(home[k]), "dwithin", 2.6) if (m := line[i]) != k and out[m][0] & 63 == out[k][0] & 63]
+    for k in top:                                  # done: the height at which the line runs on
+        low = [z for m in near(k) if not out[m][0] & 192 and top[k] - (z := base(*home[m])) > STEP]
+        if low: done[k] = min(low)
+    todo = list(done)
+    while todo:
+        k = todo.pop()
+        for m in near(k):
+            if m in top and m not in done and top[m] - done[k] > STEP: done[m] = done[k]; todo.append(m)
+    for k in done: out[k][0] -= DECK; out[k][1:3] = home[k]; count[DECK] -= 1; count[0] += 1
+    if done: print("edges of quays and railings that stay below a bridge", len(done), "pieces", sorted({(round(out[k][1] / 40) * 40, round(out[k][2] / 40) * 40) for k in done})[:30])
+
+
 def stand_all(P, G, deck, ground, at):
     """P: rows of [kind, x, y, angle]. Returns the rows with their level added to the kind; what nothing can carry is left out."""
-    seen = drawn(); f = Footing(G, *[lambda x, y, a=a: float(at(a, x, y)) for a in (deck, ground, seen)]); out, lost, steep, count = [], [], [], {0: 0, DECK: 0, DOCK: 0}
+    seen = drawn(); f = Footing(G, *[lambda x, y, a=a: float(at(a, x, y)) for a in (deck, ground, seen)]); out, home, lost, steep, count = [], [], [], [], {0: 0, DECK: 0, DOCK: 0}
     for kind, x, y, a in P:
         s = f.stand(x, y, HIGH.get(int(kind), 1.5))
         if s is None: lost.append((int(kind), round(x), round(y))); continue
         level, u, v = s
         if level == 0 and kind in FLAT and tilt(lambda x, y: float(at(ground, x, y)), u, v) > BANK: steep.append((int(kind), round(u), round(v))); continue
-        count[level] += 1; out.append([kind + level, u, v, a])
+        count[level] += 1; out.append([kind + level, u, v, a]); home.append((x, y))
+    grounded(out, home, lambda x, y: float(at(deck, x, y)), lambda x, y: float(at(seen, x, y)), count)
     # A railing is one line: a piece at a corner of a quay that reaches out over a dock stays up with its neighbours.
     rails = [k for k, q in enumerate(out) if q[0] & 63 in RAILS]
     if rails:

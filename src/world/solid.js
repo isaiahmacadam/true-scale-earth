@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
+import { dip } from '../city/ramps.js';
 export class Solid {
   constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); }
 
@@ -46,7 +47,7 @@ export class Solid {
     return best;
   }
   // How far the visible ground stands above the bare height field: a kerb, except on the roadway itself.
-  step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15; }
+  step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15 * (1 - dip(t.ramps || [], x - e[0] - i * s, y - e[1] - j * s)); }
   // The strip of rock and sand below a seawall, or null. It ends at the wall: what runs on under the land does not count.
   shore(x, y) {
     const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), h = this.tiles.get(`${i}_${j}`)?.fore; if (!h) return null;

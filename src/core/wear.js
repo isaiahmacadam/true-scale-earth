@@ -24,8 +24,8 @@ void age(int st, vec2 q, vec2 at, vec4 w, float bw, float fh, float v, float top
   float px = max(fw.x, fw.y), wet = 0.;
   if (st == 3) {                                         // brick: laid as in core/surfaces.js, 9 to 28 on two metres
     vec2 p = q / 2.; float r = floor(p.y * 28.), k = floor(p.x * 9. + mod(r, 2.) * .5), a = h21(vec2(k, r) + seed), b = h21(vec2(k, r) * 1.7 + 31.), f = shows(.11, px);
-    vec3 t = vec3(mix(.76, 1.20, a)); t *= b > .92 ? vec3(.50, .46, .52) : b > .80 ? vec3(1.10, 1.02, .92) : b < .10 ? vec3(.80, .72, .70) : vec3(1.); c *= mix(vec3(1.), t, f);
-    c = mix(c, vec3(.60, .58, .54), .30 * smoothstep(.62, .80, fbm(q * vec2(.55, .9) + seed)) * smoothstep(.2, .7, vnoise(q * vec2(3., 11.))));      // salt that the rain washes out
+    vec3 t = vec3(mix(.76, 1.20, a)); t *= b > .92 ? vec3(.50, .46, .52) : b > .80 ? vec3(1.10, 1.02, .92) : b < .10 ? vec3(.80, .72, .70) : vec3(1.); float pale = smoothstep(.16, .42, dot(c, vec3(.3, .6, .1))); c *= mix(vec3(1.), mix(t, vec3(mix(.95, 1.04, a)), pale * .85), f);      // glazed and painted bricks are all alike
+    c = mix(c, vec3(.60, .58, .54), .30 * (1. - pale) * smoothstep(.62, .80, fbm(q * vec2(.55, .9) + seed)) * smoothstep(.2, .7, vnoise(q * vec2(3., 11.))));      // salt that the rain washes out
     float lay_ = line_(gap_(v, fh), .10, px); c *= 1. - .22 * lay_;
   } else if (st == 8) {                                  // stone: smooth blocks, larger and with deep joints on the ground floor
     bool base = v < fh * 1.1; vec2 size = base ? vec2(1.35, .62) : vec2(1.05, .46), id, d; ashlar(vec2(q.x, v), size, id, d); float a = h21(id + seed), b = h21(id * 1.9 + 7.), f = shows(.35, px);
@@ -76,10 +76,12 @@ void road(vec2 p, float ang, float px, float dist, inout vec3 c, inout float r, 
 }
 // sidewalks: concrete poured in stretches of a few panels, each panel brushed inside a smooth border, with joints that collect dirt,
 // a few newer or patched ones, lids of iron and concrete, old gum, cracks
-void walk(vec2 q, vec2 slab, float px, inout vec3 c, inout float r, inout vec2 nx){
+void walk(vec2 q, vec2 slab, bool street, float px, inout vec3 c, inout float r, inout vec2 nx){
   vec2 id = floor(q / slab), e = (fract(q / slab) - .5) * slab, d = slab * .5 - abs(e); float a = h21(id + 3.), b = h21(id * 1.7 + 11.), k = h21(id + 41.), edge = min(d.x, d.y), f = shows(.6, px), n = shows(.05, px); c *= .84;
   c *= mix(1., mix(.88, 1.08, h21(floor(id / vec2(4., 2.)) + 29.)) * mix(.955, 1.045, a) * (b > .96 ? 1.17 : 1.), f); c *= 1. + (fbm(q * .5) - .47) * .34; c *= 1. - .16 * smoothstep(.5, .8, fbm(q * vec2(2.1, 1.7) + b * 9.)) * f; nx += (h22(id) - .5) * .03 * f;
-  if (b < .018) { c = mix(c, vec3(.052, .053, .056) * (.8 + .4 * vnoise(q * 60.)), f * smoothstep(.0, .03, edge - .08 * vnoise(q * 2.))); }      // dug up and filled with asphalt
+  if (street && b < .009) {                               // on the sidewalk of a street, dug up for a pipe and filled with asphalt: smaller than the panel, with an uneven edge
+    vec2 m = abs(e - (h22(id + 23.) - .5) * slab * .3) - slab * mix(vec2(.16), vec2(.32), h22(id + 31.)); float s = -max(m.x, m.y) + (vnoise(q * 7.) - .5) * .09 + (vnoise(q * 26.) - .5) * .03;
+    c = mix(c, vec3(.098, .097, .095) * (.8 + .4 * vnoise(q * 60.)), f * smoothstep(-px, px, s)); c *= 1. - .3 * line_(s, .012, px) * f; }
   float trowel = smoothstep(.085, .07, edge) * n, broom = (vnoise(vec2(q.x * 170., q.y * 3.)) - .5) * (1. - trowel) * shows(.012, px); c *= 1. + broom * .14 + trowel * .075; nx.x += broom * .3; r -= trowel * .14;
   c *= 1. - .30 * smoothstep(.05, .0, edge) * vnoise(q * 1.3 + 7.) * n; c *= 1. - .62 * line_(edge, mod(id.x, 4.) < .5 && d.x < d.y && e.x < 0. ? .022 : .011, px);
   if (k < .055) {                                        // in the middle of a panel: a box for cables, a manhole, or the small lid of a water valve

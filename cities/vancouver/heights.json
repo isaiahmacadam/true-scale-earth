@@ -15,7 +15,8 @@
     {"id": "9c303a3b-8f7a-4147-b322-536c0ce06187", "where": "837 Beatty Street", "height": 28, "why": "Guess: seven storeys of offices at 4.05 m each. The old brick building got new floors on top.", "source": "CBRE, https://www.cbre.com/insights/articles/vancouver-heritage-office-building-gets-a-new-lease-on-life", "date": "2026-12-23"},
     {"id": "4b4a2f7a-a53e-4324-8392-56a633744351", "where": "Carrall and West Cordova Streets, the old front that was kept", "height": 13.2, "why": "The 2016 laser scan. The new floors behind the old front are not built in the game yet, and the hand-made front needs the old height.", "source": "City of Vancouver, issued building permits, 23 West Cordova Street", "date": "2026-12-23"},
     {"id": "ab210e10-cb18-49cd-894b-db1d71e7a2a5", "where": "488 Broughton Street", "height": 43.6, "source": "City of Vancouver, approved plans, https://vancouver.ca/files/cov/480-broughton.pdf", "date": "2026-12-23"},
-    {"id": "16b8637a-c22c-4588-889d-424f21217fac", "where": "1280 Seymour Street", "height": 35.5, "source": "City of Vancouver, Urban Design Panel, minutes of 21 September 2016, https://vancouver.ca/files/cov/committees/minutes-urban-design-panel-20160921.pdf", "date": "2026-12-23"}
+    {"id": "16b8637a-c22c-4588-889d-424f21217fac", "where": "1280 Seymour Street", "height": 35.5, "source": "City of Vancouver, Urban Design Panel, minutes of 21 September 2016, https://vancouver.ca/files/cov/committees/minutes-urban-design-panel-20160921.pdf", "date": "2026-12-23"},
+    {"id": "70c20031-8a37-4a73-b3ac-fce3b4baf88f", "where": "the shop by the totem poles in Stanley Park", "height": 4.6, "source": "Government of Canada, laser scan CanElevation: half of its roof lies at 4.2 to 4.9 m, everything higher is trees", "date": "2026-12-24"}
 ],
 "_topped": "Building sites where somebody has published when the highest floor was reached. address: number and street as the City writes them.",
 "topped": [

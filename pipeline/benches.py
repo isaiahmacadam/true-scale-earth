@@ -30,6 +30,27 @@ def toward(edge, p):
     return math.atan2((q.y + c.y) / 2 - p.y, (q.x + c.x) / 2 - p.x)
 
 
+def slab_at(x, y, a):
+    c, s = math.cos(a), math.sin(a); return Polygon([(x + c * u - s * v, y + s * u + c * v) for u, v in ((-BACK, -HALF), (FRONT, -HALF), (FRONT, HALF), (-BACK, HALF))])
+
+
+def off_roads(seats, wheels, taken):
+    """Nobody sits where others drive or ride: a bench on a roadway or a bike path (`wheels`) steps to the nearest place beside it, at most 6 m away and not in a
+    house, in the water or in `taken`. Without such a place it is left out. The map draws many of them a little off, and road widths are estimates."""
+    only = lambda g: [p for p in shapely.get_parts(g) if p.geom_type == "Polygon"]; parts = only(wheels); tree, no, out, moved, lost = STRtree(parts), STRtree(only(taken)), [], 0, 0
+    stands = STRtree([Point(q[:2]) for q in seats]); free = lambda q, i: not len(tree.query(q, "dwithin", .4)) and not len(no.query(q, "dwithin", .4)) and all(k == i for k in stands.query(q, "dwithin", APART))
+    for i, (x, y, a, slab) in enumerate(seats):
+        p = Point(x, y); on = tree.query(p, "within")
+        if not len(on): out.append((x, y, a, slab)); continue
+        best = None
+        for r in (.75, 1.5, 2.25, 3, 4, 5, 6):
+            near = [q for k in range(24) if free(q := Point(x + r * math.cos(k * math.pi / 12), y + r * math.sin(k * math.pi / 12)), i)]
+            if near: best = min(near, key=lambda q: abs(math.remainder(math.atan2(q.y - y, q.x - x) - a - math.pi, math.tau))); break      # rather back than forward
+        if best is None: lost += 1; continue
+        moved += 1; out.append((best.x, best.y, a, slab_at(best.x, best.y, a)))
+    print("benches that stood on a road or a bike path:", moved, "stepped beside it,", lost, "left out", flush=True); return out
+
+
 def place(water, walks, houses, streets):
     """[(x, y, angle, slab or None)]. water: open water and lakes. walks: everything one walks or rides on. A house hides the water
     from a bench, and so does a street, unless the water is right behind it. On a pier one looks out, away from the land."""
@@ -67,9 +88,9 @@ def place(water, walks, houses, streets):
                 if a is None: a = math.atan2(u[1], u[0])
                 if d < OFF: p = Point(q.x - u[0] * OFF, q.y - u[1] * OFF)
             elif a is None: a = r.get("a", 0.)
-        sea_ += view is not None; c, s = math.cos(a), math.sin(a)
+        sea_ += view is not None
         if any(math.hypot(p.x - x, p.y - y) < APART for i in (-1, 0, 1) for j in (-1, 0, 1) for x, y in taken.get((int(p.x // 3) + i, int(p.y // 3) + j), ())): continue
         taken.setdefault((int(p.x // 3), int(p.y // 3)), []).append((p.x, p.y))
-        slab = Polygon([(p.x + c * u - s * v, p.y + s * u + c * v) for u, v in ((-BACK, -HALF), (FRONT, -HALF), (FRONT, HALF), (-BACK, HALF))]) if slab_ok else None
+        slab = slab_at(p.x, p.y, a) if slab_ok else None
         out.append((p.x, p.y, a, slab))
     print("benches", len(out), "that look at water", sea_, "with a mapped direction", tagged, "moved off the path", moved, flush=True); return out

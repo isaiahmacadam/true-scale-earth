@@ -2,7 +2,7 @@
 """Nobody falls off an open edge. Two places where the map draws none and a railing or a stone edge belongs:
 where one deck lies beside a lower one, and where a path runs right along the top of a quay. What tools/check-edges.mjs finds."""
 import math
-import numpy as np, shapely
+import numpy as np, shapely, shapely.ops
 from shapely import LineString, Point, Polygon, box
 from scipy import ndimage as ndi
 from common import *
@@ -78,7 +78,12 @@ def quay_edges(G, ground, props, taken):
     rim = G["sea"].buffer(.35).boundary; there = shapely.union_all([shapely.points(p[1], p[2]).buffer(2.4) for p in props if p[0] in EDGES])
     gates = [l.buffer(.3) for l in parts(rim.intersection(G["pier"].buffer(.6))) if l.length < GATE]          # where a gangway comes ashore, and no wider
     shore_ = np.load(CACHE / "fore.npy", mmap_mode="r"); loop = getattr(G["paving"], "loop", Polygon()).buffer(8)
-    line = rim.intersection(hard).difference(shapely.union_all([of("sand").buffer(5), taken, there, loop, shore.stone().buffer(6), *gates])); out = []
+    # where the walk swings away from the edge for a few metres, the stones go on behind the lawn: an edge doesn't stop in the middle
+    more = []; shapely.prepare(hard)
+    for l in parts(rim.intersection(hard.buffer(20))):
+        q = np.arange(0, l.length, 1.); on = shapely.contains(hard, shapely.line_interpolate_point(l, q)); gap, n = ndi.label(~on)
+        more += [shapely.ops.substring(l, max(q[o[0].start] - 1.5, 0), q[o[0].stop - 1] + 1.5) for o in ndi.find_objects(gap) if o[0].start > 0 and o[0].stop < len(on) and o[0].stop - o[0].start <= 40]
+    line = shapely.union_all([rim.intersection(hard), *more]).difference(shapely.union_all([of("sand").buffer(5), taken, there, loop, shore.stone().buffer(6), *gates])); out = []
     deck = np.load(CACHE / "deck1.npy", mmap_mode="r"); decks = G["road_deck"].buffer(1.); shapely.prepare(decks)
     for l in parts(line):
         l = l.simplify(.4); n = round(l.length / PIECE)

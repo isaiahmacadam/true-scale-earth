@@ -38,7 +38,9 @@ async function worker() {
         if (!was || Math.hypot(s.x - was.x, s.y - was.y) > .1) { g.rider.place(s.x, s.y, [s.x + Math.cos(s.a), s.y + Math.sin(s.a)], s.high ? g.rider.t.deck(s.x, s.y) ?? undefined : undefined); for (let n = 0; n < 900 && (g.city.update(s.x, s.y), g.city.ready(s.x, s.y, 450) < 1); n++) await new Promise((r) => setTimeout(r, 40)); g.step(.016); was = s; }
         const z = g.rider.z + 1.65, cam = g.camera; cam.position.set(s.x, z, -s.y); cam.lookAt(s.x + Math.cos(s.a) * 10, z - 1.2, -s.y - Math.sin(s.a) * 10); cam.fov = 66; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); g.U.uEye.value.copy(cam.position); 
         // the game's camera is still up in the air while it is held: what depends on the distance to the eyes is told where they really are
-        for (const o of [g.trees, g.scatter, g.shops]) o.update(s.x, s.y, z, g.state.hour); g.fleet.update(s.x, s.y, z); g.marina?.update(s.x, s.y, g.city);
+        for (const o of [g.trees, g.scatter, g.shops]) o.update(s.x, s.y, z, g.state.hour);
+        for (let n = g.trees.lots.size; n > 0; n--) g.trees.arrange(s.x, s.y);      // the game puts one group of far trees in order per frame, a picture needs all of them: else sky shows round every tree
+        g.fleet.update(s.x, s.y, z); g.marina?.update(s.x, s.y, g.city);
         g.porches?.all(s.x, s.y, z); g.undergrowth?.update(s.x, s.y, z); g.beach?.update(s.x, s.y, z, g.state.day);
         for (const o of [g.parks, g.seawall, g.gardens]) if (o) { o.rush = true; o.at = [1e9, 1e9]; o.update(s.x, s.y, z, ...(o === g.gardens ? [g.state.day] : [])); }
         for (let n = 0; n < 250 && [...g.city.tiles.values()].some((t) => t.shell === 'asked' || t.fine === 'asked'); n++) await new Promise((r) => setTimeout(r, 40));          // shop fronts arrive a moment later

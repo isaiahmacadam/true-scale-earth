@@ -106,3 +106,16 @@ def beside(props, rails, spans, close=.9, inside=.32):
             r = min(rails, key=lambda r: math.hypot(r[1] - q.x, r[2] - q.y)); p = [p[0], r[1] - math.cos(r[3]) * inside, r[2] - math.sin(r[3]) * inside, r[3] + math.pi]; moved += 1
         out.append(p)
     print("lamps moved from the middle of a bridge to its railing:", moved); return out
+
+
+def fords(lakes, ways, floor, longest=15):
+    """A path crosses a brook or a pond, the scan shows no floor of its own there, only level ground: then it lies on a short culvert or a
+    bridge as low as its banks, and the water ends on either side of it. Takes these strips out of the `lakes` in place."""
+    tree = shapely.STRtree([w["g"] for w in ways]); found = []
+    for r in lakes:
+        g = shapely.make_valid(r["geometry"]); cut = []
+        for i in tree.query(g, "intersects"):
+            for p in shapely.get_parts(ways[i]["g"].intersection(g)):
+                if p.geom_type == "LineString" and .5 < p.length < longest and p.intersection(floor).length < .5 * p.length: cut.append(p.buffer(max(ways[i]["w"], 1.5) + .7)); found.append((round(p.centroid.x), round(p.centroid.y), round(p.length)))
+        if cut: r["geometry"] = shapely.union_all(polys(g.difference(shapely.union_all(cut).buffer(1.2).buffer(-1.2))))
+    print("paths on a level crossing over still water:", found, flush=True)

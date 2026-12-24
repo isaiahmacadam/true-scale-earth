@@ -3,6 +3,10 @@
 // rock and the arch: federal laser scan 2018. Positions of the artworks: OpenStreetMap. Looks: photos on
 // Wikimedia Commons. The artworks, above all the poles, belong to their carvers, families and nations: they stay plain
 // shapes of the right height until those people agree to more, see DECISIONS.md.
+import * as THREE from 'three';
+import { FINISH } from '../../../src/world/site.js';
+import { visited } from '../../../src/world/later.js';
+
 const plain = { c: '#a9acab', r: .8 }, cedar = { c: '#8a6a4c', r: .9 }, stone = { c: '#8b8c88', r: .9 }, log = { c: '#75614c', r: .95 }, cut = { c: '#a58a66', r: .9 };
 
 export const at = { x: -1300, y: 2100, radius: 1700 };
@@ -17,18 +21,40 @@ function crag(s, rows, seed, colours, { n = 15, rough = .16, solid = true } = {}
   for (let j = 0; j < P.length - 1; j++) for (let k = 0; k < n; k++) { const q = (k + 1) % n, c = colours[Math.floor(rnd(k * 5 + j * 13 + seed) * colours.length)]; s.raw(flat([P[j][k], P[j][q], P[j + 1][q]]), c); s.raw(flat([P[j][k], P[j + 1][q], P[j + 1][k]]), c); }
   const top = P.at(-1), [z, x, y] = rows.at(-1); for (let k = 0; k < n; k++) s.raw(flat([top[k], top[(k + 1) % n], [x, y, z + .3]]), colours[0]); if (solid) s.solid(P[1].map((p) => p.slice(0, 2)), z);
 }
-// a small wind-bent conifer
-function bent(s, x, y, z, h, seed) {
-  const lean = .5 + rnd(seed), a = [x, y, z], b = [x + lean * h * .16, y + h * .05, z + h]; s.rod(a, b, .09, { c: '#4b3d31', r: .95 }, 5);
-  for (let l = 0; l < 7; l++) { const t = .22 + l / 7 * .74, R = h * .30 * (1.12 - t) + .15, c = [0, 1, 2].map((d) => a[d] + (b[d] - a[d]) * t), m = 7; for (let k = 0; k < m; k++) { const u = (k + rnd(seed + l)) / m * 6.283, w = u + .55, r = R * (.7 + rnd(k + l * 9 + seed) * .6); s.raw(flat([[c[0], c[1], c[2] + h * .11], [c[0] + Math.cos(u) * r, c[1] + Math.sin(u) * r, c[2] - .12], [c[0] + Math.cos(w) * r * .8, c[1] + Math.sin(w) * r * .8, c[2] - .05]]), { c: ['#2c4229', '#34502f', '#263a25'][(k + l) % 3], r: .95 }); } }
+// Rough rock for those who come near: one skin over the same outlines, cracked from top to bottom, with ledges between.
+// Its colours, moss and weed come from the finish `crag`.
+const lattice = (i, j, k) => rnd(i * 3.17 + j * 57.31 + k * 131.7), soft = (t) => t * t * (3 - 2 * t), mid = (a, b, t) => a + (b - a) * t;
+function noise(x, y, z) {
+  const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), u = soft(x - i), v = soft(y - j), w = soft(z - k), row = (b, c) => mid(lattice(i, j + b, k + c), lattice(i + 1, j + b, k + c), u);
+  return mid(mid(row(0, 0), row(1, 0), v), mid(row(0, 1), row(1, 1), v), w) * 2 - 1;
+}
+const crack = (v) => 1 - Math.min(1, Math.abs(v) * 5);
+const ROCK = { c: '#7b7467', r: .97, finish: FINISH.crag };
+function skin(s, rows, { around = 84, step = .34, rough = 1 } = {}) {
+  const low = rows[0][0], high = rows.at(-1)[0], up = Math.round((high - low) / step), rings = [];
+  for (let j = 0; j <= up; j++) {
+    const z = low + (high - low) * j / up; let i = 0; while (i < rows.length - 2 && rows[i + 1][0] < z) i++; const A = rows[i], B = rows[i + 1], t = (z - A[0]) / (B[0] - A[0]), [x, y, a, b] = [1, 2, 3, 4].map((k) => mid(A[k], B[k], t)), end = Math.min(1, (high - z) / 1.3), round = Math.sqrt(Math.max(0, 1 - (1 - end) ** 2));
+    rings.push(Array.from({ length: around }, (_, k) => {
+      const u = k / around * 2 * Math.PI, c = Math.cos(u), d = Math.sin(u), px = x + c * a, py = y + d * b, split = noise(px * .55 + noise(px, py, z * .5) * .3, py * .55, z * .10);
+      const out = noise(px * .33, py * .33, z * .24) * .75 - crack(split) * .55 + noise(px * .5, py * .5, z * 1.25) * .28 + noise(px * 1.9, py * 1.9, z * 1.5) * .17; return [x + c * (a * round + out * rough * (.35 + .65 * round)), y + d * (b * round + out * rough * (.35 + .65 * round)), z + noise(px * .8, py * .8, z * .8 + 9) * .16 * round, split];
+    }));
+  }
+  const n = around, at = [...rings.flat(), [rows.at(-1)[1], rows.at(-1)[2], high + .1, 1]], tris = [], normals = at.map(() => [0, 0, 0]);
+  for (let j = 0; j < up; j++) for (let k = 0; k < n; k++) { const q = (k + 1) % n, a = j * n + k, b = j * n + q; tris.push([a, b, b + n], [a, b + n, a + n]); } for (let k = 0; k < n; k++) tris.push([up * n + k, up * n + (k + 1) % n, at.length - 1]);
+  for (const [a, b, c] of tris) { const [p, q, r] = [at[a], at[b], at[c]], u = [0, 1, 2].map((i) => q[i] - p[i]), v = [0, 1, 2].map((i) => r[i] - p[i]), f = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]]; for (const i of [a, b, c]) for (let d = 0; d < 3; d++) normals[i][d] += f[d]; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(at.flatMap(([x, y, z]) => [x, z, -y]), 3)); g.setIndex(tris.flat());
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(normals.flatMap(([x, y, z]) => { const l = Math.hypot(x, y, z) || 1; return [x / l, z / l, -y / l]; }), 3)); s.kit.add(g, ROCK);
 }
 
+const STACK = [[-2, -2541.6, 2691.4, 8.2, 8.4], [.9, -2541.6, 2691.6, 6.2, 6.6], [2, -2541.7, 2691.8, 5.6, 6.1], [4.5, -2541.8, 2692, 5, 5.6], [7.5, -2541.8, 2692.2, 4.8, 5.2], [10.5, -2541.6, 2692.4, 4.6, 4.9], [12, -2541, 2692.8, 3.9, 4.1], [14.2, -2540.8, 2693, 3.3, 3.3], [15.6, -2540.6, 2693.1, 2.5, 2.6]], SHELF = [[-1.2, -2535.5, 2693.2, 6.5, 5.5], [1.2, -2535.8, 2693, 4.6, 4], [2.6, -2536.2, 2693, 2.6, 2.4]];
 function siwash(s) {                                   // a lone stack 15 m high, sheer to the north, stepping down to the south-west
-  const grey = [{ c: '#6d675c', r: .95 }, { c: '#7b7467', r: .95 }, { c: '#5b574e', r: .95 }, { c: '#867d6c', r: .95 }], weed = [{ c: '#3a3521', r: .9 }, { c: '#4a442c', r: .9 }, { c: '#57513a', r: .95 }];
-  crag(s, [[-2, -2541.6, 2691.4, 8.2, 8.4], [.9, -2541.6, 2691.6, 6.2, 6.6], [2, -2541.7, 2691.8, 5.4, 5.9]], 3, weed, { n: 17 });
-  crag(s, [[1.6, -2541.7, 2691.8, 5.5, 6], [4.5, -2541.8, 2692, 5, 5.6], [7.5, -2541.8, 2692.2, 4.8, 5.2], [10.5, -2541.6, 2692.4, 4.6, 4.9], [12, -2541, 2692.8, 3.9, 4.1], [14.2, -2540.8, 2693, 3.3, 3.3], [15.3, -2540.6, 2693.1, 2.1, 2.3]], 11, grey, { n: 17, rough: .2 });
-  crag(s, [[-1.2, -2535.5, 2693.2, 6.5, 5.5], [1.2, -2535.8, 2693, 4.6, 4], [2.6, -2536.2, 2693, 2.6, 2.4]], 29, [...weed, grey[2]], { n: 13, solid: false });
-  for (const [x, y, z, h] of [[-2540.6, 2693.6, 15.2, 3.4], [-2541.8, 2692.2, 14.4, 2.6], [-2539.2, 2692.4, 14.3, 2.9], [-2544.2, 2691.4, 11.4, 1.7], [-2541.6, 2688.8, 11, 1.4]]) bent(s, x, y, z, h, x);
+  // from afar and to run into: a plain shape, small enough to stay inside the rough one
+  const less = (rows) => rows.map(([z, x, y, a, b]) => [z - .25, x, y, a * .84, b * .84]);
+  crag(s, less(STACK), 11, [ROCK], { n: 17, rough: .08 }); crag(s, less(SHELF), 29, [ROCK], { n: 13, rough: .08, solid: false });
+  visited(s, [-2541, 2692], 520, [(d) => skin(d, STACK), (d) => skin(d, SHELF, { around: 60, rough: .8 })]);
+  // the small firs that hold on at the top, and what grows in the cracks
+  for (const [x, y, z, h] of [[-2540.9, 2693.5, 15.1, 4.2], [-2542.2, 2692.3, 14.4, 2.7], [-2539.3, 2692.2, 14.5, 3.1]]) s.tree(x, y, h, h * .42, 1, z);
+  for (const [x, y, z, r] of [[-2543.6, 2691.6, 13.2, .9], [-2538.4, 2694.2, 13.4, .8], [-2541.4, 2690.1, 13.6, .9], [-2545.4, 2690.6, 10.6, .7], [-2540.2, 2695.4, 13.6, .7]]) s.shrub(x, y, z, r, r * .9);
 }
 
 function arch(s) {                                     // one huge log resting on two leaning ones

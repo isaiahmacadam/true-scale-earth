@@ -10,7 +10,7 @@ N = 120; x = np.arange(N * 2) / 2; none = np.zeros((N, N), bool)
 
 def build(line, taken=shapely.Polygon(), ways=()):
     """One 7 m rise across a square of 120 m, scanned every half metre, and the smooth ground that the pipeline makes of it."""
-    scan = np.tile(line.astype(np.float32), (N * 2, 1)); land = ndi.gaussian_filter(scan.reshape(N, 2, N, 2).mean(axis=(1, 3)), 3); return land, *terraces.build(land, scan, none, none, [], taken, lambda low: low, list(ways))
+    scan = np.tile(line.astype(np.float32), (N * 2, 1)); land = ndi.gaussian_filter(scan.reshape(N, 2, N, 2).mean(axis=(1, 3)), 3); return land, *terraces.build(land, scan, none, none, [], taken, lambda low: low, list(ways), none)
 
 
 wall, bank = np.where(x < 60, 13., 6.), np.interp(x, [48, 72], [13, 6])
@@ -28,7 +28,7 @@ assert build(wall, ways=[across(60, 20, 100)])[1].is_empty, "a wall shuts a path
 assert build(wall, ways=[across(60, 20, 55)])[1].area > 1000, "a path that stays on the upper level costs the wall"
 # the wall ends where the lower side has climbed up to the terrace: from there on nobody rides over an edge
 up = np.clip((np.arange(N * 2) / 2 - 45) / 35, 0, 1)[:, None] * 7; scan = np.where(x < 60, 13., 6 + up).astype(np.float32); land = ndi.gaussian_filter(scan.reshape(N, 2, N, 2).mean(axis=(1, 3)), 3)
-area, high, low = terraces.build(land, scan, none, none, [], shapely.Polygon(), lambda low: low, []); rim = terraces.rim(area, high, low); mine = shapely.contains_xy(area, *(g + .5 + o for g, o in zip(np.meshgrid(np.arange(N), np.arange(N)), (X0 - OX, Y0 - OY))))
+area, high, low = terraces.build(land, scan, none, none, [], shapely.Polygon(), lambda low: low, [], none); rim = terraces.rim(area, high, low); mine = shapely.contains_xy(area, *(g + .5 + o for g, o in zip(np.meshgrid(np.arange(N), np.arange(N)), (X0 - OX, Y0 - OY))))
 far, (j, i) = ndi.distance_transform_edt(mine, return_indices=True); at = np.argwhere((far > 0) & (far < 1.1)); at = [(a, b) for a, b in at if 2 < a < N - 3 and 2 < b < N - 3]; step = {(a, b): abs(high[a, b] - low[j[a, b], i[a, b]]) for a, b in at}
 assert area.area > 300 and max(step.values()) > 4, "no terrace where the wall is high"
 bare = [k for k, s in step.items() if s > .35 and rim.distance(shapely.Point(k[1] + .5 + X0 - OX, k[0] + .5 + Y0 - OY)) > 1.6]; assert not bare, f"steps without a wall beside a terrace: {[(k, round(float(step[k]), 2)) for k in bare[:5]]}"

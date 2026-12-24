@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { Crossing } from '../../../src/life/ferry.js';
 import { Kit } from '../../../src/world/kit.js';
 import { swell } from '../../../src/world/swell.js';
+import { trail } from '../../../src/world/wakes.js';
 import { FINISH } from '../../../src/world/site.js';
 import { M, box, every, flight, frame, ground, mix, ring } from '../../../src/world/station.js';
 
@@ -72,23 +73,13 @@ function boat() {
   k.box(6.4, .75, 5, white, 0, 4.85, 0); k.box(6.1, 1.1, 4.7, pane, 0, 5.75, 0); for (const x of [-3.1, -1.05, 1.05, 3.1]) for (const z of [-2.4, 2.4]) k.box(.12, 1.12, .12, white, x, 5.75, z); k.box(7, .2, 5.6, white, 0, 6.38, 0); k.cyl(.07, .1, 2.6, 8, white, 0, 7.7, 0); k.box(.2, .14, 1.7, white, .3, 7.5, 0); k.ball(.1, { c: '#ffffff', r: .2, glow: 1 }, 0, 9.05, 0, 8);
   for (const e of [1, -1]) { k.box(3.4, .7, 2.6, deck, e * 8.6, 4.82, 0); k.box(1.1, .9, 1.1, white, e * 12, 4.9, 1.4); for (const z of [-4.4, 4.4]) k.box(9, .05, .05, white, e * 8.5, 5.4, z); for (const z of [-4.4, 4.4]) for (const x of [4, 7, 10, 13]) k.box(.05, .9, .05, white, e * x, 4.95, z); k.box(.1, .16, .1, { c: e > 0 ? '#2ee07a' : '#ff3b30', r: .2, glow: 1 }, 0, 6.6, e * 2.8); } return k.build();
 }
-// the white water the ferries leave behind: two trails each that widen and fade, laid on the waves, all in one mesh
-function trails(boats) {
-  const n = 26, g = new THREE.BufferGeometry(), pos = new Float32Array(boats * n * 6), uv = new Float32Array(boats * n * 6), idx = []; for (let b = 0; b < boats; b++) for (let i = 0; i < n; i++) { const o = (b * n + i) * 2; uv.set([i / (n - 1), 0, 0, i / (n - 1), 1, 0], o * 3); if (i) idx.push(o - 2, o - 1, o, o, o - 1, o + 1); } g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('trail', new THREE.BufferAttribute(uv, 3)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -400, uniforms: { uC: { value: new THREE.Color() } }, vertexShader: 'attribute vec3 trail; varying vec3 vU; varying vec2 vP; void main(){ vU = trail; vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-    fragmentShader: 'uniform vec3 uC; varying vec3 vU; varying vec2 vP; float h(vec2 p){ return fract(sin(dot(floor(p), vec2(12.99, 78.23))) * 43758.5); } float s(vec2 p){ vec2 f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(p), h(p + vec2(1., 0.)), f.x), mix(h(p + vec2(0., 1.)), h(p + 1.), f.x), f.y); } void main(){ float a = abs(vU.y - .5) * 2., n = s(vP * .9) * .6 + s(vP * 2.7) * .4, two = max(smoothstep(.1, .6, a) * (1. - smoothstep(.75, 1., a)), .8 * (1. - smoothstep(.0, .45, vU.x)) * (1. - smoothstep(.3, .9, a))), k = two * smoothstep(.12, .62, n + .3 * (1. - vU.x)) * (1. - vU.x) * smoothstep(0., .04, vU.x) * vU.z; if (k < .01) discard; gl_FragColor = vec4(uC, min(k * 1.3, .9)); }' }));
-  m.frustumCulled = false; m.renderOrder = 4; m.visible = false; return { m, lay(list, night) {
-    m.visible = list.some((o) => Math.abs(o.v) > .6); if (!m.visible) return; m.material.uniforms.uC.value.setScalar(mix(.88, .08, night)); list.forEach((o, b) => { const v = Math.abs(o.v), k = v > .6 ? Math.min(1, v / 5) : 0, e = o.v < 0 ? -1 : 1, c = Math.cos(o.a) * e, q = Math.sin(o.a) * e; for (let i = 0; i < n; i++) { const d = 12 - i / (n - 1) * 95 * Math.min(1, v / 5), w = 5.6 + Math.max(0, 12 - d) * .07; for (const [j, z] of [[0, -w], [1, w]]) { const x = o.x + c * d - q * z, y = o.y + q * d + c * z, at = ((b * n + i) * 2 + j) * 3; pos.set([x, SEA + swell(x, y) + .2, -y], at); uv[at + 2] = k; } } }); g.attributes.position.needsUpdate = g.attributes.trail.needsUpdate = true;
-  } };
-}
-
 function ferries(s) {
   const geo = boat(), line = (b) => { const [x0, y0] = T(32.3, BERTHS[b], 0), [x1, y1] = T(82, BERTHS[b], 0), [x2, y2] = T(150, BERTHS[b] * .6, 0); return [[x0, y0], [x1, y1], [x2, y2], [1085, 389 + b * 40], [1316, 561 + b * 40], [1685, 971 + b * 40], [2048, 1410 + b * 30], [2590, 2540 + b * 20], [2660, 2690 + b * 20]]; };
-  const boats = [0, 1].map((b) => new Crossing({ line: line(b), top: 5.92, every: 900, from: 6, to: 1 })); s.instances(geo, [0, 1].map(() => ({ x: 0, y: 0, z: -90 }))); const m = s.extra.at(-1), wake = trails(2), M4 = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), Q = new THREE.Quaternion(), P = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), o = [{}, {}], voices = [null, null]; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; s.extra.push(wake.m);
+  const boats = [0, 1].map((b) => new Crossing({ line: line(b), top: 5.92, every: 900, from: 6, to: 1 })); s.instances(geo, [0, 1].map(() => ({ x: 0, y: 0, z: -90 }))); const m = s.extra.at(-1), M4 = new THREE.Matrix4(), E = new THREE.Euler(0, 0, 0, 'YZX'), Q = new THREE.Quaternion(), P = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), o = [0, 1].map(() => ({ x: 0, y: 0, a: 0, v: 0 })), voices = [null, null]; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = false; trail(o, 5.92, 12);
   s.moving.push((dt, w) => {
     boats.forEach((c, b) => {
       const q = c.place(b, c.tick(dt, w.hour), o[b]), a = Math.cos(q.a), n = Math.sin(q.a), h = (d, e) => swell(q.x + a * d - n * e, q.y + n * d + a * e), z = (h(12, 0) + h(-12, 0) + h(0, 5) + h(0, -5)) / 4; E.set((h(0, 5) - h(0, -5)) / 30, q.a, (h(12, 0) - h(-12, 0)) / 60); P.set(q.x, SEA + z * .5, -q.y); m.setMatrixAt(b, M4.compose(P, Q.setFromEuler(E), one));
       const far = Math.hypot(w.x - q.x, w.y - q.y); if (far < 700 && !voices[b]) voices[b] = w.sound?.voice?.('seabus', { x: q.x, y: q.y, z: 2 }) ?? null; if (far > 760 && voices[b]) { voices[b].stop?.(); voices[b] = null; } voices[b]?.set?.(q.x, q.y, 2, { gain: .35 + .65 * Math.min(1, Math.abs(q.v) / 6), rate: .7 + .3 * Math.min(1, Math.abs(q.v) / 6) });
-    }); m.visible = o.some((q) => Math.hypot(w.x - q.x, w.y - q.y) < 1800); wake.lay(o, w.night ?? 0); wake.m.visible &&= m.visible; m.instanceMatrix.needsUpdate = true;
+    }); m.visible = o.some((q) => Math.hypot(w.x - q.x, w.y - q.y) < 1800); m.instanceMatrix.needsUpdate = true;
   });
 }

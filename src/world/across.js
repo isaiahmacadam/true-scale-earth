@@ -153,9 +153,14 @@ function queue(m, { at, dim, look }, least, turn) {
   }; return m;
 }
 
+// The city hides a card where its modelled tree stands, close to the viewer; here there is only the card. In a function of its own: made
+// inside woods(), it would hold on to the file.
+function cards(trees) {
+  const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.vertexShader = unpack(s.vertexShader, NAMES.tree, TREE); }; mat.customProgramCacheKey = () => 'treeacross'; return mat;
+}
+
 function woods({ txy, tz, th, tr, tk }, trees, least) {
-  // the city hides a card where its modelled tree stands, close to the viewer; here there is only the card
-  const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.vertexShader = unpack(s.vertexShader, NAMES.tree, TREE); }; mat.customProgramCacheKey = () => 'treeacross'; const out = [], turn = { frame: -1 };
+  const mat = cards(trees), out = [], turn = { frame: -1 };
   for (const list of squares(tk.length, (i) => txy[i * 2], (i) => txy[i * 2 + 1])) {
     list.sort((a, b) => th[b] - th[a]); const all = new Float32Array(list.length * 6); list.forEach((i, k) => all.set([txy[i * 2], txy[i * 2 + 1], tz[i] / 10, th[i] / 4, tr[i] / 10, tk[i]], k * 6));
     const m = trees.tileMesh(all), g = m.geometry, { array: a } = g.attributes.at, { array: b } = g.attributes.dim, n = a.length / 4, X = middle(list, (i) => txy[i * 2]), Y = middle(list, (i) => txy[i * 2 + 1]), at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), bb = new THREE.Box3(), v = new THREE.Vector3(), look = [];
@@ -220,8 +225,8 @@ export async function across(d, { far, trees, sky, sea, phone, more }) {
   for (const k of ['px', 'py', 'pz', 'tri', 'side', 'nxy', 'ny']) sums(d[k]); const n = d.nk.length, lamps = new Float32Array(n * 4); for (let i = 0; i < n; i++) lamps.set([d.nxy[i], d.ny[i], d.nz[i], d.nk[i]], i * 4);
   const all = new THREE.Group(), least = {}, leaves = {}, picture = await paint(d, lamps, phone); await breath();
   const ground = land(d, picture, sea), lit = lights(lamps); all.add(ground, lit); await breath(); all.add(...houses(d, houseMaterial(), least)); await breath(); all.add(...woods(d, trees, leaves)); await breath(); all.add(works(d, more, sea)); await breath(); ground.onBeforeRender = () => { lit.visible = U.uNight.value > .02; };
-  const { bxy, bz, bs, ba, dock, silo } = d, solid = []; for (let i = 0; i < ba.length; i++) solid.push([bxy[i * 2] / 10, bxy[i * 2 + 1] / 10, bz[i * 2 + 1] / 10, bs[i * 2] / 10, bs[i * 2 + 1] / 10, ba[i] / 65535 * Math.PI, true]); for (let i = 0; i < silo.length; i += 5) solid.push([silo[i], silo[i + 1], silo[i + 3] || 20, silo[i + 4] * 1.6, silo[i + 4] * 1.6, 0, true]); for (let i = 0; i < dock.length; i += 6) solid.push([dock[i], dock[i + 1], dock[i + 2], dock[i + 3], dock[i + 4], dock[i + 5], false]);
+  const { bxy, bz, bs, ba, dock, silo } = d; let solid = []; for (let i = 0; i < ba.length; i++) solid.push([bxy[i * 2] / 10, bxy[i * 2 + 1] / 10, bz[i * 2 + 1] / 10, bs[i * 2] / 10, bs[i * 2 + 1] / 10, ba[i] / 65535 * Math.PI, true]); for (let i = 0; i < silo.length; i += 5) solid.push([silo[i], silo[i + 1], silo[i + 3] || 20, silo[i + 4] * 1.6, silo[i + 4] * 1.6, 0, true]); for (let i = 0; i < dock.length; i += 6) solid.push([dock[i], dock[i + 1], dock[i + 2], dock[i + 3], dock[i + 4], dock[i + 5], false]);
   // the settings that show fewer distant buildings show less here too: how many pixels a thing must be large, and how many of it a square draws at most
   const most = (n) => { const k = n <= 6000 ? 0 : n <= 8000 ? 1 : n <= 17000 ? 2 : 3; Object.assign(least, { value: [2.6, 2.2, 1.6, 1.2][k], most: [3600, 4600, 9000, 1e6][k] }); Object.assign(leaves, { value: [5, 4.5, 3.2, 2.4][k], most: [2200, 2800, 6000, 1e6][k] }); }, before = far.most; most(far.blocks.userData.most ?? 1e6); far.most = (n) => { before(n); most(n); };
-  all.ready = () => { cut(far, d.meta.area); chart(d, sky, solid); }; all.matrixAutoUpdate = false; return all;
+  all.ready = () => { cut(far, d.meta.area); chart(d, sky, solid); d = solid = null; }; all.matrixAutoUpdate = false; return all;
 }

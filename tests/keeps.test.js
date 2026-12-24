@@ -10,3 +10,9 @@ test('the ground does not hold on to the file it was read from', { skip: !exists
   const look = (o, path) => { if (!o || typeof o !== 'object' || seen.has(o)) return; seen.add(o); if (ArrayBuffer.isView(o)) { if (o.buffer.byteLength > o.byteLength * 1.5 + 1024) kept.push(`${path}: ${o.byteLength} of ${o.buffer.byteLength} bytes`); return; } if (o instanceof Map) { for (const v of o.values()) look(v, `${path}[]`); return; } for (const k of Object.keys(o)) look(o[k], `${path}.${k}`); };
   look(t, 'ground'); look(t.parts(), 'for the workers'); assert.deepEqual(kept, []);
 });
+
+const sand = new URL('beaches.bin', dir);
+test('the beaches do not hold on to their file either', { skip: !existsSync(sand) && 'no built beaches' }, async () => {
+  const { beaches } = await import('../src/world/beach.js'), b = gunzipSync(readFileSync(sand)), raw = b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+  for (const [k, v] of Object.entries(beaches(parse(raw), () => 1))) assert.notEqual(v?.buffer, raw, k);
+});

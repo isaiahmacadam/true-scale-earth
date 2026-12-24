@@ -7,14 +7,14 @@ import { Kit, kitMaterial } from './kit.js';
 import { Contact, Pool } from './scatter.js';
 import { slim } from './slim.js';
 import { BUS, POLE, CAR_AXLES, CAR_SIZE, LAMP, TAXI, carShape, carTone, poles, PLACES, busSigns, taxiSign, turningWheel } from './cars.js';
-import { SIGNAL, KINDS } from './props.js';
+import { SIGNAL, BIKE_SIGNAL, KINDS } from './props.js';
 import { HIGH as WIRE, Wires, wire } from './wires.js';
 import { Network } from '../life/network.js';
 import { Traffic } from '../life/traffic.js';
 import { drivingShare } from '../life/day.js';
 
 const NEAR = 34, FULL = 90, FAR = 330, HIGH = 260;      // detailed cars within; cars on High on a full street; how far they are drawn; from this height nobody sees them
-const COLOUR = [[.05, 1, .42, 1], [1, .55, .04, 1], [1, .07, .04, 1]], WHITE = [1, 1, 1, 1], TONE = [1, 1, 1, 1], PLACE = [1, 1, 1, 0], SIGNALS = KINDS.findIndex(([n]) => n === 'signal'), SHELTER = KINDS.findIndex(([n]) => n === 'shelter'), P = {};
+const COLOUR = [[.05, 1, .42, 1], [1, .55, .04, 1], [1, .07, .04, 1]], WHITE = [1, 1, 1, 1], TONE = [1, 1, 1, 1], PLACE = [1, 1, 1, 0], SIGNALS = KINDS.findIndex(([n]) => n === 'signal'), BIKES = KINDS.findIndex(([n]) => n === 'bikeSignal'), SHELTER = KINDS.findIndex(([n]) => n === 'shelter'), P = {};
 
 // Lamps that work. A driving car has its front lamps on by day too, as in all of Canada; its fourth tone number says what else
 // is lit: 1 brakes, 2 left signal, 4 right signal. The lamps themselves are marked in cars.js.
@@ -36,6 +36,8 @@ export class Drive {
     // the lit lenses of a traffic light are thin plates in front of the dark ones
     const glow = new THREE.ShaderMaterial({ vertexShader: 'attribute vec4 tone; varying vec3 vC; void main(){ vC = tone.rgb; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uNight; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * mix(1.5, .85, uNight), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }', uniforms: { uNight: U.uNight } });
     const k = new Kit(); for (const [x, y, z] of SIGNAL.heads) k.cyl(.098, .098, .012, 14, {}, x - SIGNAL.face - .03, y, z, 0, 0, Math.PI / 2); this.lenses = new Pool(scene, k.build(), glow, 500, { cast: false });
+    // the lights for bikes show a bike, drawn by a part that loads later
+    import('./bikelights.js').then((m) => { this.bikes = new Pool(scene, m.symbol(BIKE_SIGNAL), glow, 160, { cast: false }); this.version = -1; }).catch((e) => console.error('lights for bikes', e));
     // headlights and tail lights in the dark: a soft glow from afar, and the light on the road ahead
     const g = this.dots = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(440 * 3), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('tint', new THREE.BufferAttribute(new Float32Array(440 * 3), 3).setUsage(THREE.DynamicDrawUsage));
     this.px = { value: 900 }; const soft = { transparent: true, blending: THREE.AdditiveBlending, depthWrite: false };
@@ -89,9 +91,9 @@ export class Drive {
   signals(x, y) {
     const net = this.net, [, reach] = KINDS[SIGNALS], now = this.t.time; if (Math.hypot(x - this.at[0], y - this.at[1]) > 20 || this.version !== this.city.version) {
       this.at = [x, y]; this.version = this.city.version; this.lit = []; this.phase = '';
-      for (const t of this.city.near(x, y, reach + 20)) for (let i = 0, o = t.objs; i < o.length; i += 5) if (o[i + 4] === SIGNALS && Math.hypot(o[i] - x, o[i + 1] - y) < reach) { const c = net.signalAt(o[i], o[i + 1]); this.lit.push([o[i], o[i + 1], o[i + 2], o[i + 3], c, c < 0 ? 0 : net.phaseOf(c, o[i + 3])]); }
+      for (const t of this.city.near(x, y, reach + 20)) for (let i = 0, o = t.objs; i < o.length; i += 5) if ((o[i + 4] === SIGNALS || o[i + 4] === BIKES) && Math.hypot(o[i] - x, o[i + 1] - y) < reach) { const c = net.signalAt(o[i], o[i + 1]); this.lit.push([o[i], o[i + 1], o[i + 2], o[i + 3], c, c < 0 ? 0 : net.phaseOf(c, o[i + 3]), o[i + 4] === BIKES]); }
     }
-    const state = this.lit.map(([, , , , c, p]) => c < 0 ? 0 : net.light(c, p, now)[0]), key = state.join(''); if (key === this.phase) return; this.phase = key; this.lenses.begin(); const [hx, hz, hy] = SIGNAL.heads[0]; this.shining = this.lit.map(([x, y, z, a], i) => ({ x: x + Math.cos(a) * hx + Math.sin(a) * hy, y: y + Math.sin(a) * hx - Math.cos(a) * hy, z: z + hz, dx: -Math.cos(a), dy: -Math.sin(a), tone: COLOUR[state[i]] }));      // for the wet street, see glints.js
-    this.lit.forEach(([px, py, z, a], i) => this.lenses.put(px, py, z + .3 * (state[i] === 2 ? 1 : state[i] === 1 ? 0 : -1), a, 1, 1, 1, COLOUR[state[i]], 0, false)); this.lenses.end();
+    const state = this.lit.map(([, , , , c, p]) => c < 0 ? 0 : net.light(c, p, now)[0]), key = state.join(''); if (key === this.phase) return; this.phase = key; this.lenses.begin(); this.bikes?.begin(); const [hx, hz, hy] = SIGNAL.heads[0]; this.shining = this.lit.map(([x, y, z, a, , , bike], i) => !bike && ({ x: x + Math.cos(a) * hx + Math.sin(a) * hy, y: y + Math.sin(a) * hx - Math.cos(a) * hy, z: z + hz, dx: -Math.cos(a), dy: -Math.sin(a), tone: COLOUR[state[i]] })).filter(Boolean);      // for the wet street, see glints.js
+    this.lit.forEach(([px, py, z, a, , , bike], i) => (bike ? this.bikes : this.lenses)?.put(px, py, z + (bike ? BIKE_SIGNAL.step : .3) * (state[i] === 2 ? 1 : state[i] === 1 ? 0 : -1), a, 1, 1, 1, COLOUR[state[i]], 0, false)); this.lenses.end(); this.bikes?.end();
   }
 }

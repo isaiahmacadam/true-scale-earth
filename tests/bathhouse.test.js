@@ -16,3 +16,4 @@ test('both stairs lead from the sidewalk under the terrace down to the beach', (
   }
 });
 test('nobody falls off the edge of the terrace or walks through the front', () => { for (const v of [20, 33, 50, 70]) { assert.ok(inWay(p(1, v), p(-1, v), 7.76)); assert.ok(inWay(p(-1, v), p(1, v), 3.66)); } });
+test('the paving in front of the bathhouse reaches the path along the beach, without a strip of lawn between them', () => { for (let v = 1; v < 91; v += 3) { const [x, y] = p(-6.8, v); assert.notEqual(s.land.at(x, y, s.height([x, y]) + .5), null, `${v}`); } });

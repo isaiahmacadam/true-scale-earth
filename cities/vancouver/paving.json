@@ -10,16 +10,16 @@
     { "name": "Granville Island: deck east of the public market", "seen": "federal laser scan 2016: a level deck at 3.6 m", "outline": [[-1006, -1291], [-996, -1286.5], [-987, -1292.5], [-977.5, -1302.5], [-981.5, -1310.3], [-990, -1317], [-1000, -1311]] }
   ],
 
-  "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
+  "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. kerb: a pale edge along the land side. beds: tall grass and boulders beside it. bench: which bench stands there. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
   "quays": [
     { "name": "Harbour Green Park", "from": [143, 586], "to": [-150, 757], "walk": 6, "surface": "seawalk", "bike": 4, "bands": 9, "strip": "grass", "edge": "blocks", "lamp": "lantern", "lamps_every": 14, "bench": "bench_iron" },
     { "name": "Coal Harbour marina", "from": [-168, 764], "to": [-538, 813], "walk": 5, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 16, "bench": "bench_iron" },
     { "name": "Coal Harbour, west basin", "from": [-538, 813], "to": [-690, 918], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
     { "name": "Coal Harbour, Denman Street end", "from": [-690, 918], "to": [-830, 1002], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
     { "name": "False Creek at Granville Bridge", "from": [-500, -1512], "to": [-352, -1510], "walk": 7, "surface": "brickwalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
-    { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22 },
+    { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22, "bench": "bench_steel" },
     { "name": "Yaletown quay", "from": [-100, -1502], "to": [338, -1319], "walk": 6, "surface": "pebble", "bands": 6, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
-    { "name": "Coopers' Park", "from": [353, -1332], "to": [545, -1283], "walk": 5, "surface": "pebble", "edge": "blocks", "lamp": "globe", "lamps_every": 24 },
+    { "name": "Coopers' Park", "from": [353, -1332], "to": [545, -1283], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "coping", "lamp": "globe", "lamps_every": 24 },
     { "name": "Plaza of Nations", "from": [545, -1283], "to": [768, -1160], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, north quay", "from": [1266, -1063.5], "to": [1216, -1213], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, south deck", "from": [1207, -1280], "to": [1276, -1281.5], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 24 },
@@ -40,6 +40,7 @@
     { "name": "Carrall Street, south of the square", "street": "Carrall Street", "from": [1217, -181], "to": [1215, -237], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2026-05" },
     { "name": "Abbott Street", "street": "Abbott Street", "from": [1077, -30], "to": [1035, -190], "walk": "brick", "curb": "granite", "lamp": "gastown", "seen": "2024-06" },
     {"name": "East Hastings, plain concrete to the walls", "street": "East Hastings Street", "from": [1226, -351], "to": [1700, -368], "walk": "sidewalk", "takes": ["path", "paved", "plaza", "grass", "gravel"], "seen": "2024-05"},
+    { "name": "Granville Street, Robson to Drake", "street": "Granville Street", "from": [82, -368], "to": [-440, -905], "lamp": "light_tubes", "seen": "2026" },
     { "name": "Chinatown, West Pender Street at the gate", "street": "West Pender Street", "from": [1125, -432], "to": [1164, -442], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
     { "name": "Chinatown, West Pender Street", "street": "West Pender Street", "from": [1164, -442], "to": [1209, -458], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
     { "name": "Chinatown, East Pender Street", "street": "East Pender Street", "from": [1209, -458], "to": [1690, -474], "walk": "pebble", "lamp": "red_lamp", "seen": "2025" },
@@ -52,7 +53,15 @@
     { "name": "Maple Tree Square", "lines": [[[1219.5, -123.0], [1227.4, -129.1]], [[1230.6, -131.5], [1235.0, -134.5]], [[1250.5, -141.4], [1262, -142.9]], [[1213.5, -132.8], [1221, -138.6]], [[1230, -144.8], [1240.5, -149.2]]], "seen": "2025-05" }
   ],
   "_squares": "Round areas, for junctions that are paved as one. bike: a bike path across it has the same bricks.",
+  "_shores": "A shore without a quay between two points: boulders over the first `rocks` metres of the slope, rough grass up to `grass` metres from the water. lamp, lamps_every: lamp posts along its bike path.",
+  "_grounds": "Land that the map says nothing about and that is not paved. surface: what lies there. verge: metres of rough grass along the paths.",
   "_commons": "Places without kerbs, where everybody shares the lanes. outline: how far it goes. lanes: paving of the streets and walks. yards: all the rest. decks: timber wharves, a step higher.",
+  "shores": [
+    { "name": "False Creek, east of the stadium", "from": [850, -1064], "to": [1272, -1004], "rocks": 7.5, "grass": 15, "lamp": "globe", "lamps_every": 24, "seen": "photos of 2019 and 2022 on Flickr (49168801372 and 51825217847): a slope of boulders, grass, then the bike path and the walk, no railing. Slope: laser scan of 2018. The lamps are a guess, the same as on the walks before and after" }
+  ],
+  "grounds": [
+    { "name": "City land between Cambie Bridge and Hinge Park", "outline": [[498, -1478], [560, -1470], [640, -1440], [716, -1430], [728, -1452], [716, -1530], [620, -1570], [500, -1560]], "surface": "gravel", "verge": 4, "seen": "a guess: undeveloped city land, empty in the laser scan of 2018" }
+  ],
   "commons": [
     { "name": "Granville Island", "lanes": "blockroad", "yards": "road", "no_lawn": [[[-985, -1441], [-977, -1449.5], [-957, -1473], [-800, -1656], [-826, -1656], [-960, -1488], [-990, -1450]]], "seen": "photos on Wikimedia Commons, 2009 to 2023: grey interlocking pavers from wall to wall, no kerbs",
       "outline": [[-1190, -1255], [-930, -1255], [-690, -1560], [-690, -1700], [-800, -1697], [-905, -1666], [-1015, -1639], [-1037, -1626], [-1082, -1600], [-1125, -1583], [-1160, -1550], [-1200, -1500]],

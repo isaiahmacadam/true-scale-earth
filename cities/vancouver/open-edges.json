@@ -8,6 +8,18 @@
     { "name": "Planted bank beside the convention centre", "at": [190, 588], "reach": 30, "long": 28, "why": "steep grass, no drop" },
     { "name": "Sitting walls round the mound at Robson Square", "at": [-57, -256], "reach": 17, "long": 5, "why": "low walls to sit on" },
     { "name": "Rim of Kitsilano Pool", "at": [-2650, -1215], "reach": 90, "long": 300, "on": "built", "why": "a swimming pool is open on all sides, the fence stands behind it" },
-    { "name": "Rim of Second Beach Pool", "at": [-2224, 1200], "reach": 60, "long": 200, "on": "built", "why": "a swimming pool is open on all sides" }
+    { "name": "Rim of Second Beach Pool", "at": [-2224, 1200], "reach": 60, "long": 200, "on": "built", "why": "a swimming pool is open on all sides" },
+    { "name": "Loading docks in Yaletown", "at": [-188, -1135], "reach": 5, "long": 150, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-53, -1080], "reach": 5, "long": 86, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [24, -920], "reach": 5, "long": 60, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-104, -1051], "reach": 5, "long": 54, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [74, -870], "reach": 5, "long": 52, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-28, -975], "reach": 5, "long": 42, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [94, -931], "reach": 5, "long": 35, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [124, -901], "reach": 5, "long": 34, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-76, -1022], "reach": 5, "long": 20, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-52, -998], "reach": 5, "long": 10, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [-4, -950], "reach": 5, "long": 10, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" },
+    { "name": "Loading docks in Yaletown", "at": [52, -893], "reach": 5, "long": 10, "on": "paved", "why": "a loading dock 1.1 to 1.3 m high. Railings stand where the laser scan of 2018 has one, which can miss some, see docks.json" }
   ]
 }

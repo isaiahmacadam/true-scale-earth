@@ -213,10 +213,17 @@ if __name__ == "__main__":
     marks = by_tile([shapely.LineString(c) for _, c in G["marks"]], [k for k, _ in G["marks"]])
     rails = by_tile(G["rails"])
     def edges(poly): return [l for p in shapely.get_parts(poly) if p.geom_type == "Polygon" and not p.is_empty for l in [shapely.LineString(p.exterior.coords)] + [shapely.LineString(h.coords) for h in p.interiors]]
+    green = shapely.union_all([shapely.make_valid(r["geometry"]) for r in layer("land_use") if r["class"] == "park" and r["geometry"].geom_type.endswith("Polygon")]); shapely.prepare(green)
+    # a wall in a park is of stone, and where only lawn or shrubs lie on top of it, it ends there: a parapet belongs beside a walk
+    trod = shapely.union_all([G["final"][k].intersection(green) for k in ("path", "bike", "plaza", "paved", "sidewalk", "road")]).buffer(2.2); step_edge, step_kind = [], []
+    for l in shapely.get_parts(shapely.line_merge(G["step_rim"])):
+        if l.geom_type != "LineString" or l.length <= 1: continue
+        rows = [(l, 2)] if not green.contains(l.interpolate(.5, normalized=True)) else [(q, k) for g, k in ((l.intersection(trod), 6), (l.difference(trod), 7)) for q in shapely.get_parts(shapely.line_merge(g) if g.geom_type == "MultiLineString" else g) if q.geom_type == "LineString" and q.length > .3]
+        step_edge += [q for q, _ in rows]; step_kind += [k for _, k in rows]
     tracks = shapely.union_all([r["g"].buffer(2) for r in G["decks"] if r["cls"] in ("subway", "light_rail", "standard_gauge")])      # no low wall across the track where a guideway passes under a street or into a building
-    over, between, rail_edge = edge_of(spans, G["spans"]), brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), [l for e in edges(G["rail_deck"]) for l in brims.parts(e.difference(tracks))]; step_edge = [l for l in shapely.get_parts(shapely.line_merge(G["step_rim"])) if l.geom_type == "LineString" and l.length > 1]
+    over, between, rail_edge = edge_of(spans, G["spans"]), brims.between_decks(np.where(burn([G["step"].buffer(1)], 1.0)[::2, ::2], 0, d2), G), [l for e in edges(G["rail_deck"]) for l in brims.parts(e.difference(tracks))]
     abut = abutments.lines(spans, deck, drawn(water=True, name="ground4_low.npy"), [r["g"] for k in ("streets", "alleys", "paths", "bikes") for r in G[k]])
-    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut, [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + [2] * len(step_edge) + [3] * len(abut))      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own
+    dedge = by_tile([l for l, _ in over] + between + rail_edge + step_edge + abut + getattr(G["paving"], "walls", []), [4 * foot for _, foot in over] + [0] * len(between) + [1] * len(rail_edge) + step_kind + [3] * len(abut) + [5] * len(getattr(G["paving"], "walls", [])))      # 2: a terrace, whose wall goes down to the ground, 3: the wall below the end of a bridge, 4: a footbridge with a railing of its own, 5: a seat wall behind a quay, 6: a terrace in a park, whose wall is of stone, 7: the same without a parapet
     pedge = by_tile(edges(G["pier"]))
     def flat(poly, k, cell):
         """Cut a polygon on a grid and triangulate. Returns tile-local cm vertices and indices."""

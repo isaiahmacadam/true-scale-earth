@@ -7,7 +7,7 @@
 - After: nothing
 - Files: `src/world/boats.js`
 
-Sailboats, motorboats and the small ferries of the harbour. Look for the right shape of the hull at the waterline, railings, rigging and cabins.
+Sailboats, motorboats and yachts of the harbour. The little ferries have a file of their own, `src/world/little-ferries.js`. Look for the right shape of the hull at the waterline, railings, rigging and cabins.
 
 What has to keep working, and how many triangles there may be, is under `"boats"` in `tools/models.json`. How it is compared and what counts: "Make a better model" in CONTRIBUTING.md. Partly better is welcome too, one part at a time and finished.
 

@@ -138,6 +138,21 @@ def scanned(p):
     q = shapely.contains_xy(p.buffer(-3), gx, gy) & ok; low = float(np.median(ground[slice(y[0] // 2, y[1] // 2 + 1), slice(x[0] // 2, x[1] // 2 + 1)])); return float(np.percentile(z[ok], 80)) - low, float(np.percentile(z[q if q.sum() > 20 else ok], 90)) - low
 
 
+def around(r, good, front, tallest):
+    """What the map leaves out when it draws only some parts of a building: mostly the lower floors around a tower. The outline of the whole goes
+    round all of them. They get the height that the scan saw there, or that of a low building if this one is newer than the scan. -> prisms"""
+    up = [g for g, _, mn, _ in good if mn >= 2]; rest = r["p"].difference(r["others"]).difference(shapely.union_all([g for g, _, mn, _ in good if mn < 2])).buffer(-1.5, join_style="mitre").buffer(1.5, join_style="mitre").intersection(r["p"]); out = []
+    for g in shapely.get_parts(rest):
+        if g.geom_type != "Polygon" or g.area < 60: continue
+        seen = g.difference(shapely.union_all(up)) if up else g; seen = max(shapely.get_parts(seen), key=lambda q: q.area, default=g); seen = seen if seen.geom_type == "Polygon" and seen.area > 60 else g      # a part that begins higher up stands on this one
+        q = build({**r, "p": seen, "parts": [], "least": 0, "mapped": 0, "height": None, "now": None, "found": False, "home": None, "wood": False}) if not r["now"] else None; q = q and q.get("prisms")
+        cap = min([front + tallest] + [front + mn for h, _, mn, _ in good if mn >= 2 and h.intersects(g)]); q = [[a, b, min(c, cap)] for a, b, c in q or [[g, front - .5, front + 9]] if min(c, cap) - b > .6]
+        if seen is not g and q: q.append([g.difference(seen.buffer(-.05)), q[0][1], min(cap, q[0][2])])
+        rim = lambda h, b, c: b > front + 2 and h.area < 150 and any(top + 3 > c - front and h.distance(t) < 1 for t, top, _, _ in good)      # balconies and roof edges of the tower itself
+        out += [[h, b, c] for a, b, c in q for h in shapely.get_parts(a) if h.geom_type == "Polygon" and h.area > 8 and not rim(h, b, c)]
+    return out
+
+
 def build(r):
     p, tag = r["p"], r["tag"]
     if r["now"] == "gone": return dict(gone=True)
@@ -187,6 +202,7 @@ def build(r):
             # parts give their own min height
             most = max(q[1] for q in good); f = r["height"] / most if r["height"] else max(1, know / most)
             for g, ht, mn, _ in good: prisms.append([g, base if mn < 2 else front + mn * f, front + ht * f])
+            prisms += around(r, good, front, most * f)
         else:
             ht = know or (mh if LOW.get(tag, 14) == 14 or (mh or 0) <= LOW[tag] else 0) or {"garage": 3, "in a park": 4, "roof": 4, "outbuilding": 3, "shed": 3, "carport": 3}.get(tag, 0) or (6.5 if p.area < 260 else 9)
             if r["home"] == "house" and p.area < 420 and 5 < ht < 14:       # newer than the scan, or hidden under trees
@@ -286,18 +302,24 @@ if __name__ == "__main__":
     for j, m, q in zip(jobs, meta, now): j["height"] = known.get(m["id"]); j["now"] = None if j["height"] or q == "gone" and m["id"] in drawn else q; m.pop("osm")
     for j in jobs:
         if isinstance(j["now"], int): j.update(year=j["now"], now=None)
+    # one outline can go round several blocks, like that of a mall under the streets: where another building stands inside it, that ground is taken
+    all_ = shapely.STRtree([j["p"] for j in jobs])
+    for i, j in enumerate(jobs): j["others"] = shapely.union_all([jobs[k]["p"] for k in all_.query(j["p"], "intersects") if k != i and jobs[k]["p"].area < j["p"].area and jobs[k]["now"] != "gone"]) if j["parts"] else Polygon()
     with Pool(4) as pool: res = pool.map(build, jobs, chunksize=40)
     out = []
     ring = lambda c: [[round(x, 2), round(y, 2)] for x, y in np.asarray(c.coords)[:-1, :2]]
     for m, q, j, lot in zip(meta, res, jobs, lots):
         if not q or not q.get("prisms"): continue
-        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["home"], m["year"] = None if j["home"] == "house" and q["top"] > 20 else j["home"], j["year"]
+        m.update({k: q[k] for k in ("src", "base", "front", "top")}); m["gable"] = q.get("gable"); m["area"] = j["p"].area; m["free"] = j["p"].difference(j["others"]).area; m["home"], m["year"] = None if j["home"] == "house" and q["top"] > 20 else j["home"], j["year"]
         m["c"] = [j["p"].centroid.x, j["p"].centroid.y]
         m["prisms"] = [dict(o=ring(shapely.orient_polygons(g).exterior), i=[ring(h) for h in shapely.orient_polygons(g).interiors], z=[round(float(a), 2), round(float(b), 2)]) for g, a, b in q["prisms"] if g.geom_type == "Polygon"]
         out.append(m); m["lot"], m["street"] = lot
+    # a building that covers much less than its outline has lost something: a mall once stood as its tower alone
+    whole = lambda m: shapely.union_all([Polygon(q["o"], q["i"]).buffer(0) for q in m["prisms"]]).area; lost = [(round(m["free"] - a), m["id"][:8], m["name"]) for m in out if (a := whole(m)) < min(.88 * m["free"], m["free"] - 60)]
+    if lost: raise SystemExit(f"WRONG {len(lost)} buildings have lost a part of their outline (m2, id, name): {sorted(lost, reverse=True)[:20]}")
     own = [m for m in out if m["home"] == "house" and m["prisms"] and m["area"] < 420]; roads = [((s["names"] or {}).get("primary"), s["geometry"]) for s in layer("segment") if s["class"] in ("residential", "tertiary", "secondary", "primary", "unclassified", "living_street") and s["geometry"].geom_type == "LineString"]
     for m, d in zip(own, houses.doors([dict(ring=m["prisms"][0]["o"], lot=m["lot"], street=m["street"], year=m["year"], key=int(m["id"][:8], 16), eave=m["prisms"][0]["z"][1] - m["front"]) for m in own], roads)): m["door"] = d
-    for m in out: del m["lot"], m["street"]
+    for m in out: del m["lot"], m["street"], m["free"]
     print("edges of the tower next door taken off:", slivers(out))
     json.dump(out, open(CACHE / "buildings.json", "w"), default=float)
     import collections

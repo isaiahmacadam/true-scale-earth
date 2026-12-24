@@ -17,6 +17,7 @@ RANK = dict(motorway=7, trunk=6, primary=5, secondary=4, tertiary=3, unclassifie
 WHITE, DASH, YELLOW, BAR, CROSS, YDASH, STOP, ARROW = 0, 1, 2, 3, 4, 5, 6, 8      # kinds of paint, see buildGround in tile.worker.js; an arrow adds its directions (TURNS)
 TURNS = {"through": 1, "left": 2, "right": 4, "slight_left": 2, "slight_right": 4, "sharp_left": 2, "sharp_right": 4}
 LANE, SIDE = 3.2, 2.2
+TRACK = 1.65                                             # from the middle line of a track for bikes to the road: half its width and the kerb
 _tags = _fixes = None
 
 
@@ -35,6 +36,15 @@ def fixes():
     global _fixes
     if _fixes is None: f = ROOT / "cities" / CITY / "lanes.json"; _fixes = json.loads(f.read_text())["list"] if f.exists() else []
     return _fixes
+
+
+def to_docks():
+    """Roadway up to the old loading docks (cities/<city>/docks.json): there the asphalt ends at the platform, without a curb. It reaches a little under the platform, so that no slit is left."""
+    f = ROOT / "cities" / CITY / "docks.json"; out = []
+    for d in json.loads(f.read_text())["docks"] if f.exists() else []:
+        (ax, ay), (bx, by) = d["line"]; l = math.dist(*d["line"]); u, v = (bx - ax) / l, (by - ay) / l; put = lambda s, c: (ax + u * s + v * c, ay + v * s - u * c)
+        out.append(Polygon([put(d["edge"][0][0], 0), *(put(s, c + .3) for s, c in d["edge"]), put(d["edge"][-1][0], 0)]).buffer(0))
+    return out
 
 
 def num(t, k):
@@ -78,9 +88,23 @@ def extra(r):
     return out
 
 
-def sides(streets, walk):
-    """Give each street its width to the left (`wl`) and right (`w`), and return the pairs of roadways that run side by side."""
-    lines = [r["g"] for r in streets]; tree, wt, pairs = STRtree(lines), STRtree(walk), []
+def beside(r, bikes, tree):
+    """How far to the left and to the right a track for bikes runs along with a street, infinite where there is none. A bend may bring it closer: the near quarter counts."""
+    g = r["g"]; steps = np.arange(min(4, g.length / 2), g.length, max(4, g.length / 30)); out = ([], [])
+    for d in steps:
+        p, h = g.interpolate(d), heading(g, d); nx, ny = -math.sin(h), math.cos(h)
+        for side, s in ((0, 1), (1, -1)):
+            ray = LineString([(p.x + nx * s * .5, p.y + ny * s * .5), (p.x + nx * s * 13, p.y + ny * s * 13)]); near = []
+            for j in tree.query(ray, "intersects"):
+                q = bikes[j].intersection(ray).centroid
+                if between(heading(bikes[j], bikes[j].project(q)), h) < .3: near.append(p.distance(q))
+            if near: out[side].append(min(near))
+    return [float(np.percentile(l, 25)) if l and len(l) >= .4 * len(steps) else math.inf for l in out]
+
+
+def sides(streets, walk, bikes=()):
+    """Give each street its width to the left (`wl`) and right (`w`), and return the pairs of roadways that run side by side. A track for bikes beside it keeps its room."""
+    lines = [r["g"] for r in streets]; tree, wt, bt, pairs = STRtree(lines), STRtree(walk), STRtree(bikes), []
     for r in streets: count(r); r["next"] = [None, None]
     for i, r in enumerate(streets):
         g = r["g"]; steps = np.arange(min(5, g.length / 2), g.length, max(5, g.length / 24)); seen = ({}, {})
@@ -112,6 +136,10 @@ def sides(streets, walk):
                 theirs = o["need"] + o["want"][os_]; own = least if least + theirs <= nb[0] - .1 else nb[0] * least / (least + theirs); pairs.append((i, nb[1], side, nb[0]))
             elif r["told"] and not r["link"]: own = min(max(own, least), least + SIDE + 1.2)      # never far wider than its lanes and parked cars
             out.append(round(own, 2))
+        if len(bikes) and not r["link"]:                  # the road ends where the kerb of the track begins, but keeps its lanes: 2.8 m each
+            n = r["nf"] + r["nb"] + r["nc"]; floor = max(n * 2.8, 3) / 2 + .2
+            for side, d in enumerate(beside(r, bikes, bt)):
+                if d - TRACK < out[side]: out[side] = round(max(d - TRACK, min(floor, out[side])), 2); r["want"][side] = max(0., min(r["want"][side], out[side] - floor)); r["track"] = True
         r["wl"], r["w"] = out
     return pairs
 

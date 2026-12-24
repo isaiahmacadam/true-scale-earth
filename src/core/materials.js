@@ -47,7 +47,7 @@ export function groundMaterial() {
       col *= hue * sf.z * mix(.86, 1.12, macro * 1.05) * mix(.96, 1.04, mid);
       float r = det.b;
       vec2 wear_ = vec2(0.);
-      if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), px, col, r, wear_); }
+      if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
       if (m == 0 || m == 17 || m == 5) {
         float oil = smoothstep(.62, .85, vnoise(p * .9 + 40.)) * smoothstep(.45, .7, vnoise(p * .13));
         col *= 1. - oil * .28; r -= oil * .12;
@@ -167,11 +167,11 @@ export function paintMaterial() {
         q.y *= .5; vec2 k = vec2(-.07, .2), s = vec2(-.16, .47), h = vec2(.22, .47); d = min(d, min(min(bar_(q, vec2(-.36, .2), k), bar_(q, k, s)), min(min(bar_(q, s, h), bar_(q, k, h)), min(bar_(q, vec2(-.36, .2), s), bar_(q, h + vec2(-.03, .08), vec2(.36, .2))))) - .026);
         d = min(d, min(bar_(q, s + vec2(-.08, .05), s + vec2(.07, .05)), bar_(q, h + vec2(-.03, .08), h + vec2(.11, .08))) - .028);
         q.y = u.y; float e = more ? min(abs(q.y - .92 + abs(q.x) * .3), abs(q.y - .77 + abs(q.x) * .3)) - .028 : abs(abs(q.x) * .55 + abs(q.y - .81) - .14) - .032; return min(d, max(e, abs(q.x) - .42)); }`,
-    fColor: `vec2 p = vec2(vW.x, -vW.z); float dist = length(vW - cameraPosition); if (vK.x > 4.5 && vK.x < 6.5) { float d = bike_(vK.zw / 255., vK.x > 5.5); if (d > 0.) discard; }
-      float wear = vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4; bool pebbles = vK.x > 1.5 && vK.x < 2.5, line_ = vK.x < 1.5 || vK.x > 4.5; if (line_ && wear < mix(.2, .0, smoothstep(20., 60., dist))) discard;
-      diffuseColor.rgb = (vK.x > 6.5 ? vec3(.035, .27, .13) : vK.x > .5 && vK.x < 1.5 ? vec3(.72, .47, .06) : vec3(.68, .68, .66)) * mix(.75, 1.05, vnoise(p * 1.3)) * mix(1., .7, uWet);
+    fColor: `vec2 p = vec2(vW.x, -vW.z); float dist = length(vW - cameraPosition), thin = 1.; if (vK.x > 4.5 && vK.x < 6.5) { float d = bike_(vK.zw / 255., vK.x > 5.5), w = fwidth(d) * .5; if (d > min(w, .12)) discard; thin = clamp(.05 / max(w, .001), .3, 1.); }      // far off a stroke is thinner than a pixel: then it is drawn as wide as one, and paler, else it falls apart into dots
+      float wear = vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4; bool pebbles = vK.x > 1.5 && vK.x < 2.5, line_ = vK.x < 1.5 || vK.x > 4.5; if (line_ && wear < mix(.2, .0, smoothstep(8., 24., dist))) discard;
+      diffuseColor.rgb = (vK.x > 6.5 ? vec3(.035, .27, .13) : vK.x > .5 && vK.x < 1.5 ? vec3(.72, .47, .06) : vec3(.68, .68, .66)) * mix(.75, 1.05, vnoise(p * 1.3)) * mix(1., .7, uWet); if (thin < 1.) diffuseColor.rgb = mix(vec3(.11, .11, .115), diffuseColor.rgb, thin);
       if (pebbles) { vec2 q = p / .017, id = floor(q); float k = h21(id), near_ = 1. - smoothstep(5., 16., dist); vec2 e = fract(q) - .5 - (vec2(h21(id + 7.), h21(id + 19.)) - .5) * .3; vec3 stone_ = mix(vec3(.20, .185, .165), vec3(.40, .38, .345), k) * mix(.45, 1., smoothstep(.55, .28, length(e))); diffuseColor.rgb = mix(vec3(.262, .248, .224), stone_, near_) * mix(.82, 1.1, vnoise(p * 1.7)) * mix(1., .7, uWet); }      // washed gravel in concrete
-      if (vK.x > 2.5 && !line_) diffuseColor.rgb = (vK.x < 3.5 ? vec3(.40, .39, .37) * mix(.82, 1.06, fbm(p * 4.)) : mix(vec3(.018, .013, .009), vec3(.075, .050, .031), vnoise(p * vec2(47., 31.)) * mix(.4, 1., vnoise(p * 13.))) + vec3(.010, .022, .004) * smoothstep(.5, .8, vnoise(p * 2.7))) * mix(1., .7, uWet);      // the curb of a tree pit, and bark and moss in it
+      if (vK.x > 2.5 && !line_) diffuseColor.rgb = (vK.x < 3.5 ? vec3(.40, .39, .37) * mix(.82, 1.06, fbm(p * 4.)) * (vK.y > .5 ? 1. - .45 * step(.49, abs(vK.z / 255. - .5)) : 1.) : mix(vec3(.018, .013, .009), vec3(.075, .050, .031), vnoise(p * vec2(47., 31.)) * mix(.4, 1., vnoise(p * 13.))) + vec3(.010, .022, .004) * smoothstep(.5, .8, vnoise(p * 2.7))) * mix(1., .7, uWet);      // the curb of a tree pit or a paved way in panels, and bark and moss
       rough_ = mix(line_ ? .65 : .9, .25, uWet); float ao = skyOpen(vW); occ = ambient(ao);
       if (uWet > .05) { float F; vec3 w_ = wetSeen(vW, N, normalize(vW - cameraPosition), uWet * .8, 0., ao, F); emi += w_ * F; diffuseColor.rgb *= 1. - F; occS = 1. - uWet; lampy = 0.; }`,
   });

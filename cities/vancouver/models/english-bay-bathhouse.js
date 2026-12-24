@@ -98,8 +98,9 @@ function sides(s) {
   const [a, b] = GATE, d = 1.9, H = 3.3, q = (u, v, z) => p(u, v, FOOT + z); s.panel(q(SKIN, a, 0), q(d, a, 0), q(d, a, H), q(SKIN, a, H), band); s.panel(q(d, b, 0), q(SKIN, b, 0), q(SKIN, b, H), q(d, b, H), band); s.panel(q(d, b, 0), q(d, a, 0), q(d, a, H), q(d, b, H), dark); s.panel(q(SKIN, a, H), q(d, a, H), q(d, b, H), q(SKIN, b, H), inside); s.panel(q(SKIN, b, H), q(SKIN, a, H), q(SKIN, a, TOP - FOOT - .3), q(SKIN, b, TOP - FOOT - .3), plaster);
   s.run([a, b].map((v) => [p(0, v, FOOT), p(d, v, FOOT)]), tar); const A0 = p(0, a), A1 = p(d, a), B1 = p(d, b), B0 = p(0, b); for (const [m, n] of [[A0, A1], [A1, B1], [B1, B0]]) s.rails.push(m[0], m[1], n[0], n[1], TOP - .4, FOOT - .3); s.rails.push(A0[0], A0[1], B0[0], B0[1], TOP + 1, TOP - .3); s.lamp(...p(.9, 44.7), FOOT + 3.1, 3, { reach: 7, power: .7, glow: false });
 }
-// the asphalt between the front and the path along the beach; its outer edge follows the mapped ground
-function apron(s) { const rows = [0, 3, 14, 30, 44.7, 60, 76, 88, L].map((v) => { const end = v === 0 || v === L; return [[...p(-6.4, v).slice(0, 2), null], end ? [...p(0, v).slice(0, 2), null] : p(0, v, FOOT)]; }); s.run(rows, tar); }
+// the asphalt between the front and the path along the beach; its outer edge meets the path (metres along the front, metres out) and follows the mapped ground
+const EDGE = [[0, 7.32], [3, 7.28], [14, 7.08], [20, 7.03], [30, 7.33], [38, 7.48], [44.7, 7.38], [60, 7.13], [68, 6.98], [76, 6.86], [82, 6.88], [88, 7.03], [L, 7.33]];
+function apron(s) { const rows = EDGE.map(([v, out]) => { const end = v === 0 || v === L; return [[...p(-out, v).slice(0, 2), null], end ? [...p(0, v).slice(0, 2), null] : p(0, v, FOOT)]; }); s.run(rows, tar); }
 
 function planting(s) {
   PALMS.forEach(([x, y], i) => palm(s, x, y, TOP + .36, 3 + (i % 3) * .6, i)); SHRUBS.forEach(([x, y], i) => bush(s, x, y, TOP + .36, 1.05 + (i % 3) * .2, i));

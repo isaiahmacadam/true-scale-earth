@@ -3,6 +3,7 @@
 // Look at every picture that changed before you publish: a check can pass while a place is visibly broken.
 // usage: npm run build, then: node tools/views.mjs <folder for the pictures> [folder of the earlier set] [names, with commas]
 // It needs Playwright with Chromium, which is not part of this project: npm install --no-save playwright
+import { contrast, FLAT } from './contrast.mjs';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright'), [out, before, only] = process.argv.slice(2), root = resolve(process.env.DIST || 'dist'), city = process.env.CITY || 'vancouver';
@@ -26,10 +27,10 @@ async function shoot(views) {
       const c = g.camera; c.position.set(x, top(x, y) + h, -y); c.lookAt(tx, top(tx, ty) + th, -ty); c.fov = v.fov || 62; c.updateProjectionMatrix(); c.updateMatrixWorld(); g.garage.ride.g.visible = false; g.U.uEye.value.copy(c.position); g.scene.traverse((o) => o.userData.settle?.());
       // trees, furniture, cars and shop signs belong to where the camera is
       for (let i = 0; i < 200 && !g.porches; i++) await new Promise((r) => setTimeout(r, 50)); g.porches?.all(x, y, c.position.y);
-      for (const k of ['trees', 'scatter', 'fleet']) g[k].update(x, y, c.position.y); await g.plants?.(); await g.fields?.(); await g.stones?.(); g.undergrowth?.update(x, y, c.position.y); if (g.parks) { g.parks.rush = true; g.parks.update(x, y, c.position.y); } if (g.seawall) { g.seawall.rush = true; g.seawall.at = [1e9, 1e9]; g.seawall.update(x, y, c.position.y); } if (g.gardens) { g.gardens.rush = true; g.gardens.update(x, y, c.position.y, g.state.day); } g.marina?.update(x, y, g.city); g.shops?.update(x, y, c.position.y, g.state.hour); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await new Promise((r) => setTimeout(r, 50));
-      g.draw(); return { tris: g.renderer.info.render.triangles, url: g.renderer.domElement.toDataURL('image/jpeg', .88) };
+      for (const k of ['trees', 'scatter', 'fleet']) g[k].update(x, y, c.position.y); for (let n = g.trees.lots.size; n > 0; n--) g.trees.arrange(x, y); await g.plants?.(); await g.fields?.(); await g.stones?.(); g.undergrowth?.update(x, y, c.position.y); if (g.parks) { g.parks.rush = true; g.parks.update(x, y, c.position.y); } if (g.seawall) { g.seawall.rush = true; g.seawall.at = [1e9, 1e9]; g.seawall.update(x, y, c.position.y); } if (g.gardens) { g.gardens.rush = true; g.gardens.update(x, y, c.position.y, g.state.day); } g.marina?.update(x, y, g.city); g.shops?.update(x, y, c.position.y, g.state.hour); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await new Promise((r) => setTimeout(r, 50));
+      g.draw(); const small = new OffscreenCanvas(160, 90), s = small.getContext('2d'); s.drawImage(g.renderer.domElement, 0, 0, 160, 90); return { tris: g.renderer.info.render.triangles, url: g.renderer.domElement.toDataURL('image/jpeg', .88), px: [...s.getImageData(0, 0, 160, 90).data], day: g.U.uSun.value.y > .1 };
     }, v);
-    writeFileSync(join(out, v.name + '.jpg'), Buffer.from(n.url.split(',')[1], 'base64')); v.tris = n.tris;
+    writeFileSync(join(out, v.name + '.jpg'), Buffer.from(n.url.split(',')[1], 'base64')); v.tris = n.tris; v.light = contrast(n.px); if (n.day && v.light.times < FLAT) console.log(`FLAT?    ${v.name}  the brightest tenth has only ${v.light.times.toFixed(0)} times the light of the darkest, see docs/LIGHT.md`);
   }
   await page.close();
 }

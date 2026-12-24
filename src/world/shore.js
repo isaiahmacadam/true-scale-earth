@@ -4,7 +4,7 @@
 // there on, both from the same clock, and the sound can follow each wave. Where the beaches are comes from pipeline/18_beaches.py.
 import * as THREE from 'three';
 export const HIGH = .34, PACE = 2.9;                              // m a full wave climbs above the still water; seconds to the shore from one metre away, growing with the root of the distance
-const REACH = 64;                                          // m; how far out waves are shaped
+export const REACH = 64;                                          // m; how far out waves are shaped
 export const WAVES = 6;
 const map = (data, w, h) => { const t = new THREE.DataTexture(data, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 // uBeach, a map of the beaches with a dot every 4 m: how much of a beach it is, metres to the water's edge, depth of the water, metres to the lawn

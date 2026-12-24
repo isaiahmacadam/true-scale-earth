@@ -88,9 +88,9 @@ def foreshore(seg_sand):
     raw, dtm, wet = (np.load(CACHE / n, mmap_mode="r") for n in ("dsm_raw.npy", "dtm.npy", "wet.npy")); sea = np.load(CACHE / "sea.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r")
     heap = burn([stone()], 1.0) > 0; heap2 = np.repeat(np.repeat(heap, 2, 0), 2, 1)
     z = np.asarray(raw); ok = ~np.isnan(z) & ~np.asarray(wet) & ((np.abs(z - np.asarray(dtm)) < .35) | heap2 & (z < 6)); z = np.where(ok, np.where(heap2, z, np.asarray(dtm)), 0)                # only what the scan calls ground, and heaps of stone: no boats, docks or logs afloat
-    heap = np.pad(heap, ((0, 1), (0, 1)))
+    heap = np.pad(heap, ((0, 1), (0, 1))); del heap2, raw, dtm, wet
     pad = lambda a: np.pad(a, 1); s, n = pad(np.where(ok, z, 0).astype(np.float32)), pad(ok.astype(np.uint8)); add = lambda a: a[:-1:2, :-1:2] + a[1::2, :-1:2] + a[:-1:2, 1::2] + a[1::2, 1::2]
-    N = add(n); Zn = np.where(N > 0, add(s) / np.maximum(N, 1), -9); del s, n                        # one node per whole metre
+    N = add(n); Zn = np.where(N > 0, add(s) / np.maximum(N, 1), -9); del s, n, z, ok                 # one node per whole metre
     land = np.pad(~sea, ((0, 1), (0, 1)), "edge"); land |= np.roll(land, 1, 0) | np.roll(land, 1, 1); beaches = [g.buffer(50) for g in shapely.get_parts(seg_sand.buffer(2)) if g.area > 1500 and (burn([g.buffer(4)], 1.0) > 0)[sea].any()]; area = np.pad(burn([zone(), *beaches], 1.0) > 0, ((0, 1), (0, 1)), "edge")      # every beach of the city, but no playground behind a quay
     top = overhead.lowest() - overhead.ROOM; have = (N > 0) & (Zn > -.45) & (Zn < np.where(heap, 6, 3.4)) & (Zn < top) & area & ~land; have &= ndi.distance_transform_edt(~ndi.binary_opening(have & (Zn > .45))) < 14        # the scan also calls calm water ground: keep what lies beside something dry
     fill = (ndi.binary_closing(have, iterations=2) | ndi.binary_closing(have | (land & area), iterations=4)) & area & ~land;      # no slit between the foot of the wall and the shore
@@ -152,13 +152,25 @@ def pave(P, seg, final):
     bike, walk = ways(seg); B, F = bike.buffer(1.5), walk.buffer(1.2); both = B.union(F); near = both.buffer(20); dry = P.dry.intersection(near); P.loop = both
     # All between the wall and the paths is paved, and so is the gap between the ride and the walk: no blades of grass. Beaches keep their sand
     beach = shapely.union_all([p for p in shapely.get_parts(final["sand"].intersection(near)) if p.area > 250]).buffer(.3); GREEN = ("grass", "forest", "gravel", "sand", "paved", "plaza", "turf")
-    wet = P.sea.intersection(both.buffer(12)); fill = both.buffer(1.9).buffer(-1.9).union(both.union(wet).buffer(3.4).buffer(-3.4)).intersection(dry).intersection(both.buffer(7)).difference(both).difference(beach); P.put("path", fill, GREEN)
+    wet = P.sea.intersection(both.buffer(12)); fill = both.buffer(1.9).buffer(-1.9).union(both.union(wet).buffer(3.4).buffer(-3.4)).intersection(dry).intersection(both.buffer(7)).difference(both).difference(beach); P.put("path", fill.union(both.intersection(dry)), GREEN)      # also under both paths: their simplified outlines leave cracks between them
     # What is left beside the path and too narrow for a lawn: the foot of the bank where a wood or a cliff follows, otherwise the path itself
     paved = both.union(fill); left = shapely.union_all([final[k].intersection(both.buffer(12)) for k in ("grass", "gravel", "paved") if k in final]).difference(paved); wood = final["forest"].intersection(both.buffer(16)); thin = left.difference(left.buffer(-1.7).buffer(1.9)).union(left.intersection(wood.buffer(4.6)).difference(left.buffer(-2.6).buffer(2.9)))
     slit = [p for p in shapely.get_parts(thin) if p.geom_type == "Polygon" and p.buffer(-.22).is_empty]; P.put("path", shapely.union_all(slit).intersection(paved.buffer(.6)), GREEN)
     bank = [p for p in shapely.get_parts(thin) if p.geom_type == "Polygon" and not p.buffer(-.22).is_empty and p.distance(wood) < .6 and p.distance(P.sea) > 2]; P.put("forest", shapely.union_all(bank), ("grass", "gravel", "paved"))
     dune = [p for p in shapely.get_parts(thin) if p.geom_type == "Polygon" and not p.buffer(-.22).is_empty and p.distance(wood) >= .6 and p.distance(final["sand"]) < .4]; P.put("sand", shapely.union_all(dune), ("grass", "gravel", "paved"))      # no ribbon of lawn between a path and its beach
-    P.paved = paved; print("seawall: paved between path and wall", round(fill.area), "m2, slits closed", round(sum(p.area for p in slit)), "m2, foot of the bank", round(sum(p.area for p in bank)), "m2", flush=True)
+    P.paved = paved; print("seawall: paved between path and wall", round(fill.area), "m2, slits closed", round(sum(p.area for p in slit)), "m2, foot of the bank", round(sum(p.area for p in bank)), "m2", flush=True); brinks(P, final)
+
+
+def brinks(P, final):
+    """A lookout or a trail at the top of a cliff is mapped a metre or two off, so part of it would hang down the rock face as a strip of
+    asphalt. Paving on ground steeper than any stair goes back to the woods. The seawall itself has heights of its own and stays."""
+    q = final["path"].intersection(Polygon(SPEC["zone"])).difference(P.loop.buffer(4)); found = []; g = np.load(CACHE / "dtm.npy", mmap_mode="r")
+    for p in shapely.get_parts(q):
+        if p.geom_type != "Polygon" or p.area < 4: continue
+        x0, y0, x1, y1 = (int(math.floor(v)) for v in p.bounds); x0 -= 4; y0 -= 4; x1 += 5; y1 += 5; j, i = int(y0 + OY - Y0), int(x0 + OX - X0); a = np.nan_to_num(np.asarray(g[j * 2:(j + y1 - y0) * 2:2, i * 2:(i + x1 - x0) * 2:2])).astype(np.float32)
+        gy, gx = np.gradient(ndi.gaussian_filter(a, .7)); v, u = np.nonzero(np.hypot(gx, gy) > 1.15); steep = shapely.union_all(shapely.box(x0 + u - .5, y0 + v - .5, x0 + u + .5, y0 + v + .5)).buffer(1.3).buffer(-.9).simplify(.3)
+        found += [c for c in shapely.get_parts(steep.intersection(p)) if c.geom_type == "Polygon" and c.area > 6 and c.distance(final["forest"]) < 1]
+    P.put("forest", shapely.union_all(found), ("path",)); print("paths taken off a cliff:", round(sum(c.area for c in found)), "m2 in", len(found), "places", flush=True)
 
 
 def logs(sand, inland, walks):

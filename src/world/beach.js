@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
 import { U, patch } from '../core/shared.js';
+import { Rafts } from './heave.js';
 import { kitMaterial } from './kit.js';
 import { logMaterial, logModels } from './logs.js';
 import { Pool } from './scatter.js';
@@ -53,7 +54,7 @@ export class Beach {
       vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
       fPars: 'varying float vB; varying vec3 vT;', fColor: 'diffuseColor.rgb = vT * mix(.55, 1.15, vB); rough_ = mix(.85, .45, uWet); occ = mix(.55, 1., vB) * ambient(skyOpen(vW)); occS = occ * .3;', fNormal: 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);',
     });
-    const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i]));
+    const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i])); this.rafts = new Rafts(this.things[0], map);
     this.line = this.walls(map.wall || [], set.walls?.[0] || {}); this.stones = this.line.length && new Pool(scene, slim(stones()), graniteMaterial(), 260);
     this.pools = [new Pool(scene, tuft(), leaf, 1400, { cast: false }), new Pool(scene, heap(), leaf, 420, { cast: false }), new Pool(scene, logs.logShort, wood, 90, { cast: false })];
   }
@@ -77,7 +78,7 @@ export class Beach {
   // the lifeguards' things, from their first to their last day
   summer(x, y) {
     const { rafts = [], posts = [], from = [13, 1], to = [0, 0] } = this.set.summer || {}, days = ([m, d]) => (Date.UTC(2026, m - 1, d) - Date.UTC(2026, 0, 0)) / 864e5, on = this.day >= days(from) && this.day <= days(to), [floats, chairs, boats, flags] = this.things; for (const p of this.things) p.begin();
-    if (on) for (const { at: [u, v], size: [l, w] } of rafts) { const d = Math.hypot(u - x, v - y); if (d < 700) floats.put(u, v, SHORE.uSea.value, this.sea(u, v) + Math.PI / 2, l / 13, 1, w / 6, undefined, 0, d < 90); }
+    const out = on ? rafts.map(({ at: [u, v], size: [l, w] }) => ({ x: u, y: v, a: this.sea(u, v) + Math.PI / 2, l, w, d: Math.hypot(u - x, v - y) })).filter((r) => r.d < 700) : []; for (const r of out) floats.put(r.x, r.y, SHORE.uSea.value, r.a, r.l / 13, 1, r.w / 6, undefined, 0, r.d < 90); this.rafts.set(out);
     if (on) for (const [u, v] of posts) {
       const d = Math.hypot(u - x, v - y); if (d > 420) continue; const a = this.sea(u, v), c = Math.cos(a), s = Math.sin(a), put = (p, out, side, turn, tilt = 0) => { const m = u + c * out - s * side, n = v + s * out + c * side; p.put(m, n, this.t.surface(m, n, 1e3) - .03, a + turn, 1, 1, 1, undefined, tilt, d < 90); };
       put(chairs, 0, 0, 0); put(boats, 3.5, 5, .15, -.06); put(flags, 3, -24, 1.4); put(flags, 3, 26, 1.7);
@@ -86,7 +87,7 @@ export class Beach {
     for (const p of this.things) p.end();
   }
   update(x, y, up = 0, day = 1) {
-    const lift = Math.sin(U.uTime.value * .8) * .04; this.things[0].m.position.y = lift; if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5 && this.floors === this.city.floors && day === this.day) return; this.day = day; this.summer(x, y); this.at = [x, y]; this.up = up; this.floors = this.city.floors;
+    this.rafts.update(U.uTime.value); if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5 && this.floors === this.city.floors && day === this.day) return; this.day = day; this.summer(x, y); this.at = [x, y]; this.up = up; this.floors = this.city.floors;
     const R = REACH * Math.min(1, this.reach), { t: T, pools: [tufts, heaps, sticks], map: { w, h, cell, px, x: X, y: Y } } = this, sea = SHORE.uSea.value; this.far.value = R; for (const p of this.pools) p.begin();
     if (up - T.ground(x, y) < R) for (let j = Math.max(0, Math.floor((y - R - Y) / cell)), j1 = Math.min(h, (y + R - Y) / cell); j < j1; j++) for (let i = Math.max(0, Math.floor((x - R - X) / cell)), i1 = Math.min(w, (x + R - X) / cell); i < i1; i++) {
       const k = (j * w + i) * 4, L = px[k + 3], x0 = X + i * cell, y0 = Y + j * cell; if (Math.hypot(x0 - x, y0 - y) > R + 3) continue;

@@ -3,7 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { humps } from '../tools/check-humps.mjs'; import { checkWaves, sayWaves, waves } from '../tools/check-waves.mjs'; import { Seawall, runsOf, stops, wallShape, TALL, KERB } from '../src/world/seawall.js'; import { Solid } from '../src/world/solid.js';
-import { checkRailings, sayRailing } from '../tools/check-railings.mjs';
+import { checkRailings, sayRailing } from '../tools/check-railings.mjs'; import { Crags } from '../src/city/profile.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const man = JSON.parse(readFileSync(new URL('city.json', base))), T = landOf(raw('terrain.bin'), man, base), P = T.path, { walls, lines } = runsOf(raw('seawall.bin'));
@@ -53,4 +53,17 @@ test('what stops a rider at the granite slabs stays at the slabs, and never runs
   const W = new Solid(), all = new Set(); new Seawall({ add() {} }, raw('seawall.bin'), { city: W }); for (const l of W.walls.values()) for (const w of l) all.add(w);
   assert.ok(all.size > 500, `${all.size} pieces`); for (const w of all) { assert.ok(Math.hypot(w.bx - w.ax, w.by - w.ay) < 20, `from ${w.ax}, ${w.ay} to ${w.bx}, ${w.by}`); assert.ok(w.top - w.bot > .3 && w.top - w.bot < 6, `from ${w.bot} up to ${w.top}`); }
   assert.equal(stops(walls).length % 6, 0); assert.throws(() => W.addWalls(new Float32Array(5), 'x', 2)); assert.throws(() => W.addWalls(new Float32Array(6), 'x', 0)); const said = console.error; console.error = () => {}; try { W.addWalls(new Float32Array([0, 0, 900, 0, 3]), 'slipped', 0); } finally { console.error = said; } assert.ok(![...W.walls.values()].flat().some((w) => w.id === 'slipped'));
+});
+
+test('a planted bank keeps its height and says that it is no cliff', () => {
+  const N = 401, make = (bank) => { const c = new Crags(), d = new Uint16Array(N * N); for (let j = 0; j < N; j++) for (let i = 0, a = 0; i < N; i++) { const h = 2300 + i * 2 + (bank ? 32768 : 0); d[j * N + i] = h - a & 65535; a = h; } c.add(400, 800, d); return c; }, cliff = make(false), bank = make(true);
+  for (const [x, y] of [[410, 810], [600.5, 900.25], [799, 1199]]) { assert.ok(Math.abs(cliff.at(x, y) - bank.at(x, y)) < 1e-9); assert.ok(Math.abs(bank.at(x, y) - (3 + (x - 400) * .02)) < .011); assert.equal(bank.bank, true); assert.equal(cliff.bank, false); }
+});
+
+test('where a low wall holds the lawn beside a quay, the walk is level right up to it', () => {
+  let n = 0, off = 0; for (let i = 0; i + 1 < P.x.length; i++) {
+    if (P.last[i] || (P.f[i] & 192) !== 192 || (P.f[i + 1] & 192) !== 192 || (P.f[i] & 63) < 63 || (P.f[i + 1] & 63) < 63) continue; n++;
+    const dx = P.x[i + 1] - P.x[i], dy = P.y[i + 1] - P.y[i], L = Math.hypot(dx, dy) || 1, z = (o) => T.level(P.x[i] + dx / 2 - dy / L * o, P.y[i] + dy / 2 + dx / L * o); if (Math.abs(z(2.4) - z(-2.4)) > .12) off++;
+  }
+  assert.ok(n > 120, `${n} pieces beside a seat wall`); assert.ok(off / n < .06, `${off} of ${n} lean`);
 });

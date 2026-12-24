@@ -28,17 +28,26 @@ These works stand visibly in public and are shown as part of the city. They belo
 - **Fountain of the Pioneers**, George Tsutakawa, 1969
 - **Angel of Victory** at Waterfront Station, Coeur de Lion MacCarthy, 1921
 - **The Crab** at the museum in Vanier Park, George A. Norris, 1968
+- **LightShed** in Coal Harbour, Liz Magor, 2004
+- **Search** in Devonian Harbour Park, J. Seward Johnson Jr., 1975
+- **Japanese Canadian War Memorial** in Stanley Park, James Anderson Benzie, 1920
+- **Shakespeare Monument** in Stanley Park, J. F. Watson, 1935
+- **Pauline Johnson Memorial** in Stanley Park, put up by the Women's Canadian Club, 1922; we don't know who carved it
 - **A-maze-ing Laughter** at English Bay, Yue Minjun, 2009
 - **Girl in a Wetsuit** in Stanley Park, Elek Imredy, 1972
 - **Harry Jerome** in Stanley Park, Jack Harman, 1986
 - **Engagement** at Sunset Beach, Dennis Oppenheim, 2005
 - **217.5 Arc x 13** at Sunset Beach, Bernar Venet, 2005
+- **Glass mosaic at 580 Granville Street**, B. C. Binning, 1958, inside the building and seen from the street through its glass
+- **Waiting for Low Tide**, Don Vaughan, 1996
+- **Street Light**, Bernie Miller and Alan Tregebov, 1997
+- **Time Top**, Jerry Pethick, 2006
 
 ## Music
 
 - **While you fly:** Erik Satie, Gymnopédie no. 1 (1888), played by Robin Alciatore, about 2008. Piece and recording are in the public domain, the recording was given by [Musopen](https://musopen.org). Taken 2026-12-23 from [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Erik_Satie_-_gymnopedies_-_la_1_ere._lent_et_douloureux.ogg) (SHA-1 `96b2343c81047abd9723488d8540b5a2af688233`) and made smaller: `ffmpeg -i in.ogg -ac 1 -ar 24000 -map_metadata -1 -b:a 48k -f mp3 public/music/gymnopedie-1.bin`.
 - **Everything else** is made in code, in `src/sound/`: our own tunes and very old folk tunes.
-Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge, the Harding memorial, the Joe Fortes and the King Edward VII fountain by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
+Older works whose copyright has run out, shown after the originals: the lions at the Lions Gate Bridge, the Harding memorial, the Joe Fortes and the King Edward VII fountain and the bust of David Oppenheimer by Charles Marega, Robert Burns by George Lawson, Lord Stanley by Sydney March, the Queen Victoria fountain by James Blomfield.
 
 ## Code and fonts
 

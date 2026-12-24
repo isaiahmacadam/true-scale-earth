@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { HIGH, Shore, SHORE } from '../src/world/shore.js'; import { breaking } from '../src/world/spray.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { COMING, HIGH, Shore, SHORE, SURF } from '../src/world/shore.js'; import { Rafts, beachAt, rise } from '../src/world/heave.js'; import { sea } from '../src/world/swell.js'; import { COMMON } from '../src/core/shared.js'; import { breaking } from '../src/world/spray.js'; import { beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js';
 const data = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(n, data))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 // a map of five by three cells, the shore in the middle column, the numbers along a row stored as differences like in the file
 const row = (...v) => v.map((a, i) => a - (v[i - 1] ?? 0) & 255), all = (r) => new Uint8Array([...r, ...r, ...r]);
@@ -59,4 +59,19 @@ test('a wave is lit from the side that faces you: the slope the water is shaded 
   for (const d of [11.2, 11.6, 12, 12.4]) assert.ok(Math.abs((at(up, d + .001) - at(up, d - .001)) / .002 + at(fall, d)) < 1e-3, `${d} m from the shore`);
   // `to` in water.js points out to sea, so what falls that way is taken off the slope
   assert.match(readFileSync(new URL('../src/world/water.js', import.meta.url), 'utf8'), /g -= vec2\(to\.x, -to\.y\) \* clamp\(w\.y/);
+});
+test('what floats off a beach goes over the same waves that the water draws', () => {
+  // the sums of the shader that give the height, word for word: whoever changes them changes rise() and beachAt() in heave.js too
+  for (const part of ['grow = wear * (1. - smoothstep(7., 64. * .8, d)) * smoothstep(0., 3.5, d)', 'storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + 2.9 * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);', 'wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));', 'o.x += high * e;']) assert.ok(COMING.includes(part), part);
+  assert.ok(SURF.includes('* vec4(1., 80., 5., 16.) - vec4(0., 16., 0., 8.)')); assert.ok(COMMON.includes('q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z)'));
+  const w = 40, map = { w, h: 3, cell: 4, x: 0, y: 0, px: new Uint8Array(w * 3 * 4) }; for (let j = 0; j < 3; j++) for (let i = 0; i < w; i++) map.px.set([255, Math.min(255, Math.round((i * 4 + 16) / 80 * 255)), 128, 0], (j * w + i) * 4);
+  const [wear, away, deep] = beachAt(map, 20, 4); assert.ok(wear === 1 && Math.abs(away - 20) < .2 && Math.abs(deep - 2.5) < .02);
+  const crest = (age) => { let best = [0, 0]; for (let x = 1; x < 50; x += .1) { const h = rise(map, x, 4, [{ x: age, y: 1, z: 2, w: 5 }]); if (h > best[0]) best = [h, x]; } return best; }, a = crest(-14), b = crest(-9); assert.ok(a[0] > .1 && b[0] > .15 && a[0] < .31 && b[0] < .31 && b[1] < a[1] - 5, `${a} ${b}`);
+  assert.equal(rise(map, 20, 4, [{ x: -9, y: 0, z: 2, w: 5 }]), 0);
+});
+test('a swimming raft lies on the water: it follows every wave, tips a little and never jumps', () => {
+  const map = { w: 40, h: 40, cell: 4, x: -80, y: -80, px: new Uint8Array(6400) }; for (let j = 0; j < 40; j++) for (let i = 0; i < 40; i++) map.px.set([255, Math.min(255, Math.round((i * 4 + 16) / 80 * 255)), 128, 0], (j * 40 + i) * 4);
+  const e = new Float32Array(32), pool = { n: 2, m: { instanceMatrix: { array: e } } }, r = new Rafts(pool, map), s = new Shore(0); s.chart({ ...map, line: [{ x: 0, y: 0, s: 1 }] }); e[16 + 12] = -40; e[16 + 14] = 8; r.set([{ x: -40, y: -8, a: 1.5, l: 13, w: 6 }]); assert.equal(r.list[0].i, 1);
+  let last = null, lo = 9, hi = -9; for (let t = 50; t < 110; t += 1 / 60) { s.update(t, 0, 0); sea.t = t; r.update(t); const h = e[16 + 13]; if (last !== null) assert.ok(Math.abs(h - last) < .02); last = h; lo = Math.min(lo, h); hi = Math.max(hi, h); assert.ok(e[16 + 5] > .97); } assert.ok(hi - lo > .1 && hi - lo < .7, `${lo} ${hi}`); assert.equal(e[5], 0);
+  r.update(500); assert.ok(Math.abs(e[16 + 13]) < .6); SHORE.uSwash.value.forEach((v) => v.set(-99, 0, 1, 0));
 });

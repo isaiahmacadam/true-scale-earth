@@ -4,7 +4,7 @@ import { CAR_LENGTH, CAR_TOP, carKind, isParked } from '../world/cars.js';
 import { VEHICLES, G, drive, maxSteer } from './vehicles.js'; import { Springs, uneven } from './springs.js';
 
 // Low street furniture you can bump into, jump over or land on: object kind -> half depth, half width, height (metres)
-export const LOW = { 0: [.3, .85, .47], 1: [.17, .17, .75], 2: [.3, .3, 1], 6: [.27, .27, 1.35], 12: [.55, .55, .6], 16: [.09, 1.01, 1.1], 17: [.06, 1.01, 1.1], 18: [.05, 1.01, 1.1], 19: [.07, 1.01, 1.1], 20: [.25, 1.01, .42], 21: [.21, 1.01, .51], 22: [.14, .14, 3.5], 23: [.11, .11, 3.6], 24: [.1, .1, 5], 25: [.09, .09, 3.8], 26: [.2, .2, 3], 38: [.2, .2, 7], 27: [.07, 1.12, .62], 28: [.1, .1, .78], 29: [.32, .9, .47], 30: [.28, 1.01, .42] };
+export const LOW = { 0: [.3, .85, .47], 1: [.17, .17, .75], 2: [.3, .3, 1], 6: [.27, .27, 1.35], 12: [.55, .55, .6], 16: [.09, 1.01, 1.1], 17: [.06, 1.01, 1.1], 18: [.05, 1.01, 1.1], 19: [.07, 1.01, 1.1], 20: [.25, 1.01, .42], 21: [.21, 1.01, .51], 22: [.14, .14, 3.5], 23: [.11, .11, 3.6], 24: [.1, .1, 5], 25: [.09, .09, 3.8], 26: [.2, .2, 3], 38: [.2, .2, 7], 27: [.07, 1.12, .62], 28: [.1, .1, .78], 29: [.32, .9, .47], 43: [.32, .9, .47], 30: [.28, 1.01, .42] };
 // Height of the top at a point along the object: a car has a bonnet, a windscreen and a roof.
 const topAt = (b, lx) => { const h = b.h ?? 1.5; if (!b.car) return b.z + h; const t = clamp((.64 - Math.abs(lx) / b.l) / .26, 0, 1); return b.z + h * (.62 + .38 * t); };
 

@@ -6,15 +6,17 @@
 import { Color } from 'three';
 import { Kit } from './kit.js';
 
-const { sin, cos, PI } = Math, SIDES = [1, -1], solid = { closed: true, caps: true };
-const zone = (z, r = .7) => ({ c: new Color(z, 0, 0), r });
+const { sin, cos, PI } = Math;
+// what all animals are made with, also those in birds.js
+export const SIDES = [1, -1], solid = { closed: true, caps: true };
+export const zone = (z, r = .7) => ({ c: new Color(z, 0, 0), r });
 // a ring across the body: x, height of its middle, half width, half height; flat: how much flatter its underside is
-const ring = (x, y, w, h, n = 12, flat = 1) => Array.from({ length: n }, (_, j) => { const t = j / n * PI * 2, s = sin(t); return [x, y + s * h * (s < 0 ? flat : 1), cos(t) * w]; });
-const flip = (rows, s) => rows.map((r) => (s > 0 ? r : [...r].reverse()).map(([x, y, z]) => [x, y, z * s]));
+export const ring = (x, y, w, h, n = 12, flat = 1) => Array.from({ length: n }, (_, j) => { const t = j / n * PI * 2, s = sin(t); return [x, y + s * h * (s < 0 ? flat : 1), cos(t) * w]; });
+export const flip = (rows, s) => rows.map((r) => (s > 0 ? r : [...r].reverse()).map(([x, y, z]) => [x, y, z * s]));
 // a fin or a wing: leaf-shaped cuts from its root to its tip. at: middle of the cut, chord: along what the water or air passes, thick: across it
-const blade = (cuts, chord, thick, n = 8) => cuts.map(([x, y, z, c, t]) => Array.from({ length: n }, (_, j) => { const a = j / n * PI * 2, u = cos(a) * c / 2, v = sin(a) * t / 2 * (1.15 - .5 * cos(a + PI)); return [x + chord[0] * u + thick[0] * v, y + chord[1] * u + thick[1] * v, z + chord[2] * u + thick[2] * v]; }));
-const NOISE = 'float bump_(vec2 p){ return vnoise(p) * .6 + vnoise(p * 2.3 + 9.) * .4; }';
-const TURN = 'mat2 turn_(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }\n';
+export const blade = (cuts, chord, thick, n = 8) => cuts.map(([x, y, z, c, t]) => Array.from({ length: n }, (_, j) => { const a = j / n * PI * 2, u = cos(a) * c / 2, v = sin(a) * t / 2 * (1.15 - .5 * cos(a + PI)); return [x + chord[0] * u + thick[0] * v, y + chord[1] * u + thick[1] * v, z + chord[2] * u + thick[2] * v]; }));
+export const NOISE = 'float bump_(vec2 p){ return vnoise(p) * .6 + vnoise(p * 2.3 + 9.) * .4; }';
+export const TURN = 'mat2 turn_(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }\n';
 // a neck and head: from b along a curve to h; n: direction the neck leaves in, m: direction it arrives in, both with their lengths
 const NECK = `${TURN}void neck_(inout vec3 p, inout vec3 q, vec2 b, vec2 h, vec2 n, vec2 m){ float t = p.x, u = 1. - t; vec2 c1 = b + n, c2 = h - m, c = b * u * u * u + c1 * 3. * u * u * t + c2 * 3. * u * t * t + h * t * t * t, d = normalize((c1 - b) * u * u + (c2 - c1) * 2. * u * t + (h - c2) * t * t), e = vec2(-d.y, d.x); vec2 o = p.yz; p = vec3(c + e * o.x, o.y); q = vec3(d * q.x + e * q.y, q.z); }
 void head_(inout vec3 p, inout vec3 q, vec2 h, float nod, float yaw){ p.xy = turn_(nod) * p.xy; q.xy = turn_(nod) * q.xy; p.xz = turn_(yaw) * p.xz; q.xz = turn_(yaw) * q.xz; p.xy += h; }`;

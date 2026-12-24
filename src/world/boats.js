@@ -111,14 +111,6 @@ function tallYacht(low) {                              // 27 m with three decks
   k.box(10, .12, 4.9, gel, -3.4, 6.7, 0).box(3, .12, 3.4, gel, -3, 8.7, 0); for (const x of [-4.2, -1.8]) for (const s of [1, -1]) k.rod([x, 6.7, s * 1.5], [x, 8.7, s * 1.45], .09, gel, 5); k.rod([-3.4, 8.7, 0], [-4, 10.6, 0], .12, gel, 6); if (low) return k.build();
   k.box(1.6, .1, 5, teak, -13.8, .45, 0).ball(.45, gel, -2.4, 9.2, 0, 10).ball(.45, gel, -3.9, 9.9, 0, 10); for (const s of [1, -1]) { for (const [z, a, b, w] of [[5.55, -12, -6.2, 2.9], [7.75, -8.2, -4.4, 2.35]]) { k.tube([[a, z, s * w], [(a + b) / 2, z, s * w], [b, z, s * w]], .022, alloy, 6, 4); for (let i = 0; i < 5; i++) k.rod([mix(a, b, i / 4), z - .98, s * w], [mix(a, b, i / 4), z, s * w], .016, alloy, 4); } k.rod([-11.6, 1.75, s * 2.7], [-11.6, 4.45, s * 2.7], .08, gel, 6); for (let i = 0; i < 4; i++) { fender(k, -9 + i * 4, 1.2, s * 3.4); k.box(1.1, .3, .03, glass, -1 + i * 2, 1.95 + i * .16, s * (3.2 - Math.max(0, i - 1) * .27)); } } pulpit(k, 4, 13.3, 3, 2.8, 3.9, 10); k.box(4, .6, 1.6, rubber, -9.6, 4.9, 0).box(1, .5, 4, seat, -11.8, 2.1, 0); return k.build();
 }
-// a small round ferry like those that cross the inlet: open sides, a big window all round, an awning
-export function littleFerry(low) {                     // 7.6 m, 12 seats
-  const k = new Kit(); hull(k, [[-3.6, 1.0, .35, .8], [-2.6, 1.3, .45, .78], [0, 1.42, .5, .78], [2.2, 1.2, .42, .84], [3.3, .66, .22, .94], [3.8, .08, 0, 1.0]], { low, side: paint, band: gel, bottom: rust, stripe: [.24, .1] });
-  const R = [[-2.9, .85], [-2.2, 1.18], [0, 1.28], [1.9, 1.1], [2.6, .72]]; k.loft(R.map(([x, w]) => [[x, .82, -w], [x, 1.22, -w], [x, 1.24, -w * .96], [x, .82, -w * .96]]), paint, { closed: true, caps: true }); k.loft(R.map(([x, w]) => [[x, .82, w], [x, 1.22, w], [x, 1.24, w * .96], [x, .82, w * .96]]), paint, { closed: true, caps: true });
-  k.loft([[-3.2, .75], ...R.slice(1, 4), [3.0, .6]].map(([x, w]) => [[x, 2.38, -w - .12], [x, 2.44, -w - .12], [x, 2.58, 0], [x, 2.44, w + .12], [x, 2.38, w + .12]]), gel, { closed: true, caps: true }); for (const s of [1, -1]) for (const [x, w] of R) k.rod([x, 1.2, s * w * .98], [x, 2.42, s * w * .98], .03, gel, 5); k.box(.05, .9, 1.3, glass, 2.62, 1.75, 0); if (low) return k.build();
-  for (const s of [1, -1]) k.box(3.8, .4, .36, teak, -.5, 1.0, s * .92); helm(k, 1.9, .82, 0); k.box(1.8, .02, .5, lit, -.6, 2.36, 0).torus(.27, .055, orange, -2.96, 1.75, 0, 0, Math.PI / 2, Math.PI * 2, 12).rod([1.2, 2.5, 0], [1.2, 3.3, 0], .02, gel, 5).ball(.07, lit, 1.2, 3.34, 0, 6); for (const s of [1, -1]) for (const x of [-1.8, 0, 1.6]) k.torus(.2, .07, black, x, .5, s * 1.5, 0, 0, Math.PI * 2, 10); return k.build();
-}
-const lit = { c: '#ffdca6', r: .5, glow: .8 };
 
 // Every model with its length and beam, its group in the city files (0 motorboat, 1 with a mast, 2 yacht), the shortest and the
 // longest boat that is drawn with it, and how often it is picked among those that fit.

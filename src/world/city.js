@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streams the city in 400 m tiles around the viewer. Trees, boxes for the buildings and a light copy of the ground stay, the real buildings and the exact
 // ground come and go with distance.
+import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
 import { EXT } from '../city/format.js';
 import { Solid } from './solid.js';
@@ -82,7 +83,7 @@ export class City extends Solid {
   raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); if (d.build.idx.length) t.stone = this.facades.add(d.build, d.x, d.y); }
   lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.remove(); t.stone = null; }
   exact(t, d) {
-    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, fore: d.fore }); u.level = 0; this.floors++;
+    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
     if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
     if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, handOver(geo), this.mats.paint, false); }
@@ -90,7 +91,7 @@ export class City extends Solid {
   }
   thin(t) {
     const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
-    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.fore = null;
+    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.fore = t.ramps = null;
   }
   // Trees that landmark models bring along join those of their tile.
   plant(list) { for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)]; if (p[5] != null) this.potted.add(q[0]); (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }

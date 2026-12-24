@@ -10,3 +10,4 @@ cities/*/private/
 cities/area-*/
 public/data/area-*/
 models.html
+public/data/*.new/

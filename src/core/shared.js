@@ -44,6 +44,8 @@ vec2 cityUV(vec3 p){ return vec2((p.x - uExt.x) / (uExt.z - uExt.x), (-p.z - uEx
 bool inCity(vec2 u){ return u.x > 0. && u.y > 0. && u.x < 1. && u.y < 1.; }
 // soft building and tree shadows at any distance, from a height map of the city
 float cityShadow(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; float h = texture2D(uShade, u).r; return smoothstep(-1.4, 1.4, p.y - h); }
+// 0 to 1: how much of the daylight comes softly from above, because clouds hide the sun. The same limits as in sky.js
+float veiled(){ return smoothstep(.76, .853, uCover) * smoothstep(-.035, .035, uSun.y); }
 // light that reaches a spot from the open sky plus what the walls around it bounce back
 float ambient(float open_){ return mix(.42, 1., open_); }
 // The shadow of the clouds. The painted sky knows how much of the sun shines through in every direction. The line from a spot
@@ -114,14 +116,14 @@ export function patch(mat, h = {}) {
         #include <project_vertex>\n${h.vEnd || ''}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${COMMON}\n${h.fPars || ''}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
       .replace('#include <roughnessmap_fragment>', `${h.fColor || ''}\nfloat roughnessFactor = rough_;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${h.fNormal || ''}`)
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec3 shine_, lamp_ = lampLight(vW, inverseTransformDirection(normal, viewMatrix), normalize(vW - cameraPosition), rough_, shine_); totalEmissiveRadiance += emi + diffuseColor.rgb * lamp_ + shine_ * lampy;\n totalEmissiveRadiance += nightGlow(diffuseColor.rgb, occ) * dark_; sunny *= mix(1., .3 + .7 * dark_, uNight);')
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occS; reflectedLight.directSpecular *= gloss * sunny; reflectedLight.directDiffuse *= sunny;')
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= occ; reflectedLight.indirectSpecular *= occS; reflectedLight.directSpecular *= gloss * sunny * (1. - veiled()); reflectedLight.indirectDiffuse *= under_; reflectedLight.indirectSpecular *= under_; reflectedLight.directDiffuse *= sunny;')
       .replace('#include <opaque_fragment>', FRAG_FOG);
-    if (h.noCityShadow) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'sunny *= cloudShade(vW);\n#include <lights_fragment_begin>');
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', REACH); if (h.noCityShadow) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'sunny *= cloudShade(vW);\n#include <lights_fragment_begin>');
     else s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS.replaceAll('SHADOW_AT', h.shadowAt || 'vW + N * 3.2'));
     if (h.after) h.after(s);
   };
@@ -133,7 +135,11 @@ export function patch(mat, h = {}) {
 // decides alone, on sides that face away from the sun, or while no sun or moon comes through (see Sky).
 const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
   /directLight\.color \*= \( directLight\.visible && receiveShadow \) \? getSunShadow\([^;]*;/,
-  (m) => `if (dot(geometryNormal, directLight.direction) > 0. && directLight.color.g > 0.) { float out_ = smoothstep(SHADOW_FAR * .75, SHADOW_FAR * .95, vSunShadowWorldPosition.w), near_ = 1.; if (out_ < 1. && directLight.visible && receiveShadow) near_ = getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ); directLight.color *= out_ > 0. ? mix(near_, cityShadow(SHADOW_AT), out_) : near_; directLight.color *= cloudShade(vW); }`,
+  (m) => `if ((veiled() > 0. || dot(geometryNormal, directLight.direction) > 0.) && directLight.color.g > 0.) { float out_ = smoothstep(SHADOW_FAR * .75, SHADOW_FAR * .95, vSunShadowWorldPosition.w), near_ = 1.; if (out_ < 1. && directLight.visible && receiveShadow) near_ = getSunShadow( sunShadowMap[ i ], sunLightShadow, UNROLLED_LOOP_INDEX ); directLight.color *= out_ > 0. ? mix(near_, cityShadow(SHADOW_AT), out_) : near_; under_ = mix(1., .7 + .3 * near_, veiled()); directLight.color *= cloudShade(vW); }`,
 ).replace('IncidentLight directLight;', '#define SHADOW_FAR 170.\nIncidentLight directLight;').replaceAll('RE_Direct(', 'if (directLight.color.g > 0.) RE_Direct(');
 
-if (!LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');
+// Under a grey sky a wall is as light as the spot one metre in front of it: in shade below an awning, but not below a ledge
+const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * mix(vec3(1.), vec3(5., 1., 5.), veiled()) * sunLightShadow.shadowNormalBias')
+  .replace('vec2 radius = shadowRadius * texelSize;', 'vec2 radius = shadowRadius * texelSize; if (veiled() > 0.) { shadow = 0.; for (int i = 0; i < 12; i++) shadow += texture(shadowMap, vec3(shadowCoord.xy + vogelDiskSample(i, 12, 0.) * radius * 1.7, shadowCoord.z)) / 12.; return shadow; }');
+
+if (REACH.split('veiled').length < 3 || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');

@@ -1,0 +1,9 @@
+{
+  "_help": "What stands between a track for bikes and the cars, where it is more than a curb. street: its name in the city's list of bikeways. kind: planters. within: [west, south, east, north] in metres where only a part of the street has it. seen: where it says so. guessed: what is not in the source. Read by pipeline/20_bikeways.py.",
+  "list": [
+    {"street": "Hornby", "kind": "planters", "seen": "https://vancouver.ca/files/cov/protected-bike-lane-catalogue-part-2-two-way-lanes-and-pathways.pdf", "guessed": "The city's catalogue describes the part from Robson to Smithe: 0.9 m wide, planters. That it goes on like that, and the place of each planter, is a guess."},
+    {"street": "Dunsmuir", "kind": "planters", "seen": "https://vancouver.ca/files/cov/protected-bike-lane-catalogue-part-2-two-way-lanes-and-pathways.pdf", "guessed": "Described from Cambie to Hamilton: 0.9 m wide, planters. The rest and the place of each planter are guesses."},
+    {"street": "Beatty", "kind": "planters", "seen": "https://vancouver.ca/files/cov/protected-bike-lane-catalogue-part-1-one-way-bike-lanes.pdf", "guessed": "Described from Smithe to Robson: planters beside the parked cars, elsewhere a curb with posts. The place of each planter is a guess."},
+    {"street": "Cambie", "kind": "planters", "within": [689, -460, 834, -233], "seen": "https://vancouver.ca/files/cov/protected-bike-lane-catalogue-part-1-one-way-bike-lanes.pdf", "guessed": "Described from West Pender to Dunsmuir: planters and a curb. The place of each planter is a guess."}
+  ]
+}

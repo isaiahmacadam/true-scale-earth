@@ -26,10 +26,12 @@ vec3 deepWater(){ return vec3(.020, .047, .046) * (uHorizon * .9 + uSunCol * .12
 // vec4 skin(vec3 o, float zone, vec4 tone), colour and roughness at a place o of the unposed body; `zone` is the red of the kit colour
 const PASS = 'varying vec3 vO; varying vec4 vT; varying float vZone;', KEEP = 'vO = position; vT = tone; vZone = color.r;';
 
+// the solid, dry part of an animal
+export const bodyMaterial = ({ key, move, skin, pars = '' }) => kitMaterial({ key, vPars: PASS + pars, vMain: `${KEEP}{ ${move} } vNormal = normalize(normalMatrix * (mat3(instanceMatrix) * objectNormal));`, finish: 'vec4 s_ = skin(vO, vZone, vT); diffuseColor.rgb = s_.rgb; rough_ = min(s_.a, mix(1., .3, uWet));', patch: { fPars: `varying vec4 vKit; varying vec3 vTone; ${PASS} ${skin}` } });
+
 export class Diver {
   constructor(scene, geo, { key, move, skin, cap, pars = '', clear = 1, cast = true }) {
-    const mat = kitMaterial({ key, vPars: PASS + pars, vMain: `${KEEP}{ ${move} } vNormal = normalize(normalMatrix * (mat3(instanceMatrix) * objectNormal));`, finish: 'vec4 s_ = skin(vO, vZone, vT); diffuseColor.rgb = s_.rgb; rough_ = min(s_.a, mix(1., .3, uWet));', patch: { fPars: `varying vec4 vKit; varying vec3 vTone; ${PASS} ${skin}` } });
-    this.top = new Pool(scene, geo, mat, cap, { cast }); this.low = new Pool(scene, geo, below(key, move, skin, pars, clear), cap, { cast: false, share: true }); this.low.m.receiveShadow = false; this.low.m.renderOrder = 2;
+    this.top = new Pool(scene, geo, bodyMaterial({ key, move, skin, pars }), cap, { cast }); this.low = new Pool(scene, geo, below(key, move, skin, pars, clear), cap, { cast: false, share: true }); this.low.m.receiveShadow = false; this.low.m.renderOrder = 2;
   }
   begin() { this.top.begin(); this.low.begin(); }
   // z: height of its middle. out: does anything stand above the water, sunk: is there anything to see below it

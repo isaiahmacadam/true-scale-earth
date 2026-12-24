@@ -13,13 +13,13 @@ from shapely.geometry import LineString, Polygon, box, MultiPolygon, Point
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import mapbox_earcut as earcut
-import banks, benches, common, spans, terraces
+import banks, benches, common, promenade, shopfloor, spans, terraces
 from common import *
 from raster import burn
 import lanes
 from open_data import city_layer
 
-from paving import Paving, SURFACE, by_quays
+from paving import Paving, SURFACE, WALKS, by_quays, car_parks, on_paving
 import shore as seawall, woods
 from straight import square
 MAT = dict(road=0, sidewalk=1, grass=2, path=3, sand=4, alley=5, bike=6, plaza=7, gravel=8, forest=9, turf=10, paved=11, **SURFACE)
@@ -347,7 +347,7 @@ if __name__ == "__main__":
     lake = shapely.union_all([shapely.make_valid(r["geometry"]) for r in lakes]).difference(sea)
     buf = lambda rs, x=0: shapely.union_all([r["g"].buffer(r["w"] + x, quad_segs=5) for r in rs]) if rs else Polygon()
     pick = lambda rows, cl: shapely.union_all([shapely.make_valid(r["geometry"]) for r in rows if r["class"] in cl and r["geometry"].geom_type in ("Polygon", "MultiPolygon") and r["geometry"].intersects(EXT)])
-    near_by = lanes.sides(streets, walk)                # each roadway its own lanes and width, and the raised ground between two of them
+    near_by = lanes.sides(streets, walk, [r["g"] for r in bikes])                # each roadway its own lanes and width, and the raised ground between two of them
     for r in decks:
         if r["cls"] in HALF: lanes.count(r); r["next"] = [None, None]; r["want"] = [0, 0]; n = r["nf"] + r["nb"] + r["nc"]; r["told"] = r["told"] or not r["ow"] and lanes.RANK[r["cls"]] < 3; half = n * 3.4 / 2 + .5 if r["told"] else 9; r["wl"], r["wr"] = (min(q, half) for q in r["hw"])
     everyst = streets + [dict(r, deck=True, w=r["wr"], of=r) for r in decks if r["cls"] in HALF]
@@ -357,7 +357,7 @@ if __name__ == "__main__":
     island, inside = lanes.medians(streets, near_by, cross); print("medians", round(island.area), "m2, and left out inside crossings", round(inside.area), "m2")
     road = shapely.union_all([lanes.body(r) for r in streets] + [inside.buffer(.6, join_style="mitre")])
     road = road.buffer(4.5, quad_segs=5).buffer(-4.5, quad_segs=5).union(road)      # kerb returns: rounded corners
-    road = seawall.beside(road, streets, seg).buffer(-1.2).buffer(1.2).simplify(.06).difference(island)
+    road = seawall.beside(road, streets, seg).buffer(-1.2).buffer(1.2).simplify(.06).union(shapely.union_all(lanes.to_docks())).difference(island)
     # under the end of a bridge the land carries the roadway on: at kerb height it would stand out of the deck
     hem = common.drawn(water=True); feet = []; ends = []
     for r in decks:
@@ -377,12 +377,12 @@ if __name__ == "__main__":
     lay["bike"] = buf(bikes).simplify(.05)
     major = [r for r in streets if r["cls"] not in ("residential", "living_street")]
     core = shapely.union_all([pick(use, ("retail", "commercial")), Polygon([(-650, 330), (900, 900), (1500, 200), (1200, -500), (250, -1300), (-250, -1200), (-800, -250)])])
-    # A footway that runs along a downtown street is part of its sidewalk, also where nobody has marked it as one. Paths through grass stay paths.
-    beside, green = buf(streets, 8).intersection(core), shapely.union_all([pick(use, ("grass", "park", "garden", "recreation_ground", "dog_park", "playground")), pick(land, ("grass", "wood", "forest", "scrub"))])
+    # A footway that runs along a street is its sidewalk, of concrete, also where nobody has marked it as one. Paths through grass stay paths.
+    beside, green = buf(streets, 8), shapely.union_all([pick(use, ("grass", "park", "garden", "recreation_ground", "dog_park", "playground")), pick(land, ("grass", "wood", "forest", "scrub"))])
     shapely.prepare(beside); shapely.prepare(green)
     along = [p for p in paths if p["cls"] == "footway" and p.get("surf") in (None, "paved", "concrete", "unknown") and p["g"].length > 4 and p["g"].intersection(beside).length > .85 * p["g"].length and p["g"].intersection(green).length < .3 * p["g"].length]
     gone = {id(p) for p in along}; print("footways that belong to a sidewalk", len(along), round(sum(p["g"].length for p in along)), "m")
-    lay["sidewalk"] = shapely.union_all([shapely.union_all([p["g"].buffer(1.6) for p in along]), shapely.union_all([g.buffer(1.05) for g in sidewalks]), buf(major, 3.6).intersection(core), buf(streets, 3.6).intersection(core), island]).simplify(.05)
+    lay["sidewalk"] = shapely.union_all([shapely.union_all([p["g"].buffer(1.6 if core.intersects(p["g"]) else 1.25) for p in along]), shapely.union_all([g.buffer(1.05) for g in sidewalks]), buf(major, 3.6).intersection(core), buf(streets, 3.6).intersection(core), island]).simplify(.05)
     lay["path"] = buf([p for p in paths if p["cls"] != "pedestrian" and id(p) not in gone]).simplify(.05)
     lay["plaza"] = shapely.union_all([buf([p for p in paths if p["cls"] == "pedestrian"]), pick(use, ("pedestrian", "plaza"))])
     lay["sand"] = pick(land, ("beach", "sand"))
@@ -390,7 +390,8 @@ if __name__ == "__main__":
     lay["forest"] = pick(land, ("wood", "forest", "scrub"))
     lay["grass"] = shapely.union_all([pick(use, ("grass", "park", "garden", "golf_course", "recreation_ground", "dog_park", "village_green", "allotments", "flowerbed")), pick(land, ("grass", "scrub", "wetland"))])
     # the map draws a building site up to the street, but its fence leaves the sidewalk open
-    site = pick(use, ("construction", "brownfield")); kept = site.intersection(buf(streets, 8.5)); lay["sidewalk"] = lay["sidewalk"].union(kept)
+    # and works inside a park are over some day: there the park stays, as everybody knows it
+    site = pick(use, ("construction", "brownfield")); site = site.difference(shapely.union_all([g for g in ALL(pick(use, ("park",))) if g.intersects(site) and g.contains(site.intersection(g.buffer(20)).buffer(-2))])); kept = site.intersection(buf(streets, 8.5)); lay["sidewalk"] = lay["sidewalk"].union(kept)
     own_track = common.built(); rails = [l for g in rails for l in lines(g.difference(own_track))]        # a model that lays its own ground there, such as a cutting, brings the track too
     lay["gravel"] = shapely.union_all([shapely.union_all([g.buffer(2.3) for g in rails]), pick(use, ("railway",)), site.difference(kept)])
     lay["grass_mapped"] = lay["grass"]
@@ -400,22 +401,27 @@ if __name__ == "__main__":
     if CFG.get("verges"): lay["grass"] = lay["grass"].union(shapely.union_all([Polygon(q) for q in CFG["verges"]]).difference(shapely.union_all([bld.buffer(12), pick(use, ("retail", "commercial", "industrial", "quarry", "parking")), pick(infra, ("parking", "parking_space"))])))
     # and at the foot of such land the water has washed the soil off the stones
     if CFG.get("verges"): lay["gravel"] = lay["gravel"].union(shapely.union_all([Polygon(q) for q in CFG["verges"]]).intersection(sea.buffer(14)).difference(shapely.union_all([lay["grass_mapped"], lay["forest"], lay["turf"], lay["sand"], lay["plaza"]])))
-    # The yards of works and terminals out there are old asphalt from hall to hall, not the pale slabs of a plaza.
-    if CFG.get("verges"): lay["alley"] = lay["alley"].union(shapely.union_all([Polygon(q) for q in CFG["verges"]]).intersection(pick(use, ("industrial", "port", "depot"))).difference(shapely.union_all([bld.buffer(3), *[lay[k] for k in ("road", "bike", "sidewalk", "path", "plaza", "sand", "turf", "gravel", "forest", "grass_mapped")]])))
+    # Nobody mows a lawn between a shop window and the street.
+    doorstep = shopfloor.doorsteps(bld, streets).difference(lay["grass_mapped"]); print("paved before shops, not grass", round(lay["grass"].intersection(doorstep).area), "m2"); lay["grass"] = lay["grass"].difference(doorstep)
     # Under closed treetops lies forest floor, also where the map calls the whole park a lawn.
     shade = woods.closed(np.asarray(dsm).reshape(H // 2, 2, W // 2, 2).max(axis=(1, 3)) - ground, X0 - OX, Y0 - OY).intersection(lay["grass"].difference(resi.union(bld.buffer(3)))); print("forest floor under closed treetops", round(shade.area), "m2"); lay["forest"] = lay["forest"].union(shapely.union_all([p for p in polys(shade.buffer(-1).buffer(1)) if p.area > 300]))
     lay.pop("grass_mapped", None)
+    spans.fords(lakes, paths + bikes, shapely.union_all([road_deck, pick(infra, ("pier", "boardwalk"))])); lake = shapely.union_all([shapely.make_valid(r["geometry"]) for r in lakes]).difference(sea)
     wet = shapely.union_all([sea, lake])
     dry = EXT.difference(wet)
     # What is too steep to be paved, and mapped as nothing, is planted. Where it is as steep as a wall, a footpath gives way too, but not a stair, nor the top of a quay, where the sea floor begins.
     # Where the scan has a sharp edge between two levels, the upper one ends at a wall instead.
     g1 = np.load(CACHE / "ground.npy", mmap_mode="r")
+    # Outside the dense city, what is left between the buildings is old asphalt, not the pale slabs of a plaza: car parks, lots of shops, yards of works and terminals. Heaps in such a yard are bare, other slopes are planted. A strip beside the streets stays, so that they keep their kerbs.
+    if CFG.get("yards"):
+        yard = shapely.union_all([Polygon(q) for q in CFG["yards"]]).difference(shapely.union_all([bld.buffer(2), buf(streets, 2), wet, *lay.values()])); slope = banks.steep(g1, X0 - OX, Y0 - OY, burn([yard], 1.0) > 0).intersection(yard); works = pick(use, ("industrial", "port", "depot"))
+        print("yards", round(yard.area), "m2, slopes in them", round(slope.area), "m2, of these heaps in works", round(slope.intersection(works).area)); lay["gravel"] = lay["gravel"].union(slope.intersection(works)); lay["grass"] = lay["grass"].union(slope.difference(works)); lay["alley"] = lay["alley"].union(yard.difference(slope))
     mouths = shapely.union_all([g.boundary.buffer(6) for r in seg if r["subtype"] == "road" for k, g in split(r) if k == "tunnel"])      # a road into a tunnel ends at the wall, it does not climb it
     coarse = lambda low: np.round((np.load(CACHE / "ground4.npy") + (low - g1).reshape(H // 8, 4, W // 8, 4).mean(axis=(1, 3))) * 50) / 50
     ways_ = shapely.union_all([lay["road"], lay["bike"]]); wet_ = wet.buffer(3); hole_ = common.built()
     through = [q for r in seg if r["subtype"] == "road" and r["class"] != "steps" and r["geometry"].intersects(EXT) for k, g in split(r) if k == "ground" for q in shapely.get_parts(g.difference(mouths)) if q.length > 2]      # what people follow
     step, high, cut = terraces.build(np.asarray(g1, np.float32), np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), burn([ways_, wet_, lay["sand"], hole_], 1.0) > 0, burn(polys(bld), 1.0) > 0, [g for g in (r["g"].difference(mouths) for r in alleys + paths + bikes) if not g.is_empty] + stairs,
-                                      shapely.union_all([ways_.buffer(.1), wet_, hole_.buffer(1), road_deck.buffer(.5), rail_deck.buffer(.5), own_area]), lambda low: common.drawn(heights=coarse(low)), through)
+                                      shapely.union_all([ways_.buffer(.1), wet_, hole_.buffer(1), road_deck.buffer(.5), rail_deck.buffer(.5), own_area]), lambda low: common.drawn(heights=coarse(low)), through, burn(polys(wet), 1.0) > 0)
     on_ = np.isfinite(high) & ~(burn([road_deck.buffer(1), rail_deck.buffer(1)], 1.0) > 0); deck = np.where(on_, np.round((high + np.where(burn([lay["alley"]], 1.0) > 0, 0, .13)) * 50) / 50, deck).astype(np.float32); np.save(CACHE / "deck1.npy", deck); del on_, high
     np.save(CACHE / "ground_low.npy", cut); np.save(CACHE / "ground4_low.npy", coarse(cut)); g1 = cut
     at_ = (g1, X0 - OX, Y0 - OY); free_ = burn([*lay.values(), wet, common.built(), step.buffer(1)], 1.0) == 0; bank = banks.steep(*at_, free_); bank = shapely.union_all([bank, banks.steep(*at_, free_ & (burn([by_quays(wet)], 1.0) > 0), banks.LEAN)], grid_size=.01)
@@ -425,6 +431,9 @@ if __name__ == "__main__":
     # A sidewalk that fills the gap between two streets at different heights lies on top of what is mapped there, a wood for example.
     bent = banks.steep(*at_, burn([lay["sidewalk"]], 1.0) & (burn([lay[k] for k in ("road", "alley", "bike")] + [g.buffer(3) for g in stairs] + [wet.buffer(5), common.built(), road_deck, step.buffer(1)], 1.0) == 0), banks.WALK)
     print("sidewalks bent between two streets", round(lay["sidewalk"].intersection(bent).area), "m2", [(round(p.centroid.x), round(p.centroid.y), round(p.area)) for p in polys(bent)]); lay["sidewalk"] = lay["sidewalk"].difference(bent); sheer = sheer.union(bent)
+    # Nor does a plaza bend up to the street above it: only the part that somebody can stand on is paved.
+    bent = banks.steep(*at_, burn([lay["plaza"]], 1.0) & (burn([lay[k] for k in ("road", "alley", "bike", "path", "sidewalk")] + [g.buffer(3) for g in stairs] + [wet.buffer(5), common.built(), road_deck, step.buffer(1)], 1.0) == 0), banks.PLAZA)
+    print("plazas bent up a slope", round(lay["plaza"].intersection(bent).area), "m2", [(round(p.centroid.x), round(p.centroid.y), round(p.area)) for p in polys(bent)]); lay["plaza"] = lay["plaza"].difference(bent); sheer = sheer.union(bent)
     lay["grass"] = shapely.union_all([lay["grass"], bank, sheer])
     order = ["road", "bike", "sidewalk", "alley", "path", "plaza", "sand", "turf", "gravel", "forest", "grass"]
     order += ["paved"]
@@ -443,7 +452,10 @@ if __name__ == "__main__":
     if not hole.is_empty: print("built ground", round(hole.area), "m2"); final = {k: g.difference(hole) for k, g in final.items()}; tiled = [{k: g.difference(hole) for k, g in t.items()} if hole.intersects(box(tx, ty, tx + 400, ty + 400)) else t for (tx, ty), t in zip(tb, tiled)]
     # places where somebody has looked at the paving get their own surfaces; `final` keeps the plain ones, which other steps read
     paving = Paving(sea, dry, hole, bld, streets, bikes, final["road"], cross, final["path"], final["plaza"]); seawall.foreshore(final["sand"]); seawall.pave(paving, seg, final)
-    trod = shapely.union_all([*[final[k] for k in ("path", "bike", "sidewalk", "plaza")], paving.paved], grid_size=.01); seats = benches.place(wet, trod, bld, final["road"]); paving.put("slab", shapely.union_all([s for *_, s in seats if s is not None]).difference(trod).difference(wet), ("grass", "forest", "gravel", "sand", "turf", "paved"))
+    trod = shapely.union_all([*[final[k] for k in ("path", "bike", "sidewalk", "plaza")], paving.paved], grid_size=.01); seats = benches.off_roads(benches.place(wet, trod, bld, final["road"]), shapely.union_all([final["road"], final["bike"], final["alley"], *[q[1] for q in paving.lay if q[0] == "road"]]), shapely.union_all([wet, bld], grid_size=.01)); paving.put("slab", shapely.union_all([s for *_, s in seats if s is not None]).difference(trod).difference(wet), ("grass", "forest", "gravel", "sand", "turf", "paved"))
+    paving.links(paths); paving.held, paving.walls = promenade.seat_walls(paving, through, final["grass"]); paving.lay.insert(0, ("band", shapely.union_all([l.buffer(.23, cap_style="flat") for l in paving.walls]), (*WALKS, "bike", "turf")))
+    paving.shores(final["alley"]); paving.put("alley", car_parks(alleys), ("paved",))
+    bare = on_paving(tiled, paving.lay); paving.put("paved", bare, ("path",)); print("footpaths that only cross paved ground", round(bare.area), "m2", flush=True)
     tiled = [paving.cut(dict(t), box(tx, ty, tx + 400, ty + 400)) for (tx, ty), t in zip(tb, tiled)]
     print("paved places", len(paving.areas), "pieces of edge", len(paving.props), "fans", len(paving.fans), flush=True)
     pier = pick(infra, ("pier", "boardwalk")).intersection(sea.buffer(2))

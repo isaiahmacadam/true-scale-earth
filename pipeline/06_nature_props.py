@@ -57,6 +57,8 @@ T = np.array(T)
 e = np.load(CACHE / "echoes.npz"); every, many = (ndi.uniform_filter(e[k].astype(np.float32), 5) for k in ("every", "many")); leafy = many / np.maximum(every, .04)
 bt_ = STRtree(B); near_b = np.array([len(bt_.query(Point(x, y), "dwithin", 5.0)) > 0 for x, y in T[:, :2]]); L = at(leafy, T[:, 0], T[:, 1]); wood = at(forest, T[:, 0], T[:, 1])
 want = np.where(near_b, .34, .20) + np.clip((T[:, 2] - 18) / 60, 0, .25) * near_b; auto = np.arange(len(T)) >= n_map
+# On the land of works and terminals the tall thin things are mostly masts, conveyors and cranes, whose lattice gives several echoes as well: a tree has to show more leaves there.
+works = at(burn([r["geometry"] for r in layer("land_use") if r["class"] in ("industrial", "port", "depot") and "Polygon" in r["geometry"].geom_type], 1.0), T[:, 0], T[:, 1]) & ~wood; want = np.where(works, np.maximum(want, .5), want); print("on the land of works", int((works & auto).sum()), "of these no trees", int((works & auto & (L < want)).sum()))
 bh = at(ndi.maximum_filter(np.where(burn(B, 1.0) > 0, chm, 0), 13), T[:, 0], T[:, 1]); edge = near_b & (T[:, 2] > 22) & (bh > T[:, 2] - 3)      # glass gives several echoes too
 bad = auto & ((L < want) & ~(wood & ~near_b) | edge); T[near_b & ~wood & auto, 3] = 0; print("not trees:", int(bad.sum()), "of", int(auto.sum()), "| over 25 m near buildings left", int((~bad & near_b & (T[:, 2] > 25)).sum()))
 n_map = int((~bad[:n_map]).sum()); T = T[~bad]; T[(T[:, 3] == 1) & ~at(forest, T[:, 0], T[:, 1]) & (T[:, 2] > 36), 2] = 36
@@ -122,6 +124,7 @@ W_ = Ways(G, layer("segment"), B, [LineString(q["line"]) for q in G["paving"].li
 clear = [W_.aside(x, y, bool(c)) for (x, y), c in zip(T[:, :2], con)]; print("trees moved off roads and paths", sum(c is not None and c != (x, y) for c, (x, y) in zip(clear, T[:, :2])), "no room, left out", sum(c is None for c in clear))
 T, clear = promenade.off_cliffs(T, clear)
 T[:, :2] = [c or (0, 0) for c in clear]; stay = np.array([c is not None for c in clear]); T, cr, con = T[stay], cr[stay], con[stay]
+cr = W_.prune(T, cr, con, [(q[0], q[1]) for q in G["paving"].quays if q[1]])      # boughs that reach over a walk
 D1 = np.load(CACHE / "deck1.npy"); bridge = burn([spans.buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(name="ground4_low.npy"); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y)); T[overhead.walled_in(T, json.load(open(CACHE / "buildings.json")), lambda x, y: at(SEEN, x, y)), 2] = 0; T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
 print("trees", len(T), "mapped", n_map, "conifers", int(con.sum()), "species on record", int(((T[:, 3].astype(int) & 16) > 0).sum()), "tallest", T[:, 2].max())
 
@@ -189,11 +192,11 @@ P += [[0, x, y, a] for x, y, a in G["benches"]]
 P = G["paving"].furnish(P)                            # railings, lamps and benches of the places in paving.json
 P = footing.stand_all(P, G, D1, np.load(CACHE / "ground_low.npy"), lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 P = brims.open_heads(P, G)
-seat = lambda p: int(p[0]) & 63 in (0, 29); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
+seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
 P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P)
-shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road")], G["paving"].paved])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
+shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza")], G["paving"].paved])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
 print("props", len(P))
 
 # --- parked cars (synthetic) ------------------------------------------------------

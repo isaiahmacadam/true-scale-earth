@@ -200,6 +200,7 @@ When somebody reports a fault, it is an example. Find the cause, fix it where it
 | A menu that stays open after a click beside it, or a click that closes it and also does something in the game | `node tools/check-menus.mjs`, which opens every menu with a mouse and with a finger |
 | A tablet or phone that is turned while playing: the picture upside down, cut off, or touches in the wrong place | `node --test tests/turned.test.js`, and `node tools/check-turn.mjs`, which turns the device every way, back and forth |
 | Something that a game controller cannot do, or a hint that names the wrong button | `node --test tests/pad.test.js`, and `node tools/check-pad.mjs`, which plays with a simulated controller only |
+| A place that is lit evenly and looks flat | `node tools/views.mjs <folder>` says `FLAT?`. What to do: [docs/LIGHT.md](docs/LIGHT.md) |
 | Something that looked right yesterday | `node tools/views.mjs <folder> <earlier folder>` photographs fixed viewpoints and names the ones that changed. Look at each of those |
 
 ## Keep the view comfortable

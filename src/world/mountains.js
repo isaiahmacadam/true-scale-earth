@@ -17,28 +17,29 @@ export function snowOn(lines, day) {
 }
 export const lampsOn = (l, day, hour) => !!l && (l.days[0] > l.days[1] ? day >= l.days[0] || day <= l.days[1] : day >= l.days[0] && day <= l.days[1]) && hour > 12 && hour < l.until;
 
-// the heights of the file, and how high the land is anywhere between them
+// the heights of the file in half metres, and how high the land is anywhere between them, in metres
 export function relief({ z, meta: { w, h, step, area: [x0, y0] } }) {
-  const H = new Float32Array(w * h), sum = new Int32Array(w);
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0, a = 0; i < w; i++, k++) { a += z[k]; sum[i] += a; H[k] = sum[i] / 2; }
-  const at = (x, y) => { const a = clamp((x - x0) / step, 0, w - 1.001), b = clamp((y - y0) / step, 0, h - 1.001), i = a | 0, j = b | 0, k = j * w + i, u = a - i, v = b - j; return (H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + w] * (1 - u) + H[k + w + 1] * u) * v; };
+  const H = new Int16Array(w * h), sum = new Int32Array(w);
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0, a = 0; i < w; i++, k++) { a += z[k]; sum[i] += a; H[k] = sum[i]; }
+  const at = (x, y) => { const a = clamp((x - x0) / step, 0, w - 1.001), b = clamp((y - y0) / step, 0, h - 1.001), i = a | 0, j = b | 0, k = j * w + i, u = a - i, v = b - j; return ((H[k] * (1 - u) + H[k + 1] * u) * (1 - v) + (H[k + w] * (1 - u) + H[k + w + 1] * u) * v) / 2; };
   return { H, at };
 }
 
 // What the material looks things up in: slope to the east and north, share of trees, kind of ground. A dot every 20 m, 40 m on a phone.
 function picture(d, H, small) {
-  const { w, h, step } = d.meta, k = small ? 2 : 1, W = Math.floor((w - 1) / k) + 1, L = Math.floor((h - 1) / k) + 1, out = new Uint8Array(W * L * 4), half = (w + 1) >> 1, code = (s) => Math.round(128 + 127 * Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / STEEP)));
+  const { w, h, step } = d.meta, k = small ? 2 : 1, W = Math.floor((w - 1) / k) + 1, L = Math.floor((h - 1) / k) + 1, out = new Uint8Array(W * L * 4), half = (w + 1) >> 1, code = (s2, s = s2 / 2) => Math.round(128 + 127 * Math.sign(s) * Math.sqrt(Math.min(1, Math.abs(s) / STEEP)));
   for (let j = 0, o = 0; j < L; j++) for (let i = 0; i < W; i++, o += 4) {
     const x = i * k, y = j * k, a = Math.max(0, x - 1), b = Math.min(w - 1, x + 1), c = Math.max(0, y - 1), e = Math.min(h - 1, y + 1), n = d.tree[y * half + (x >> 1)];
     out[o] = code((H[y * w + b] - H[y * w + a]) / (b - a) / step); out[o + 1] = code((H[e * w + x] - H[c * w + x]) / (e - c) / step); out[o + 2] = (x & 1 ? n >> 4 : n & 15) * 17; out[o + 3] = d.kind[y * w + x];
   }
-  const t = new THREE.DataTexture(out, W, L, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = small ? 2 : 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataTexture(out, W, L, THREE.RGBAFormat); t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.anisotropy = small ? 2 : 4; t.needsUpdate = true;
+  t.onUpdate = () => { t.image = { width: W, height: L, data: null }; t.onUpdate = null; }; return t;      // from then on only the graphics card holds it
 }
 
 // How open each corner is: a gully gets less light from the sky than a ridge
 function opening(d, relief, wide = 8) {
-  const { w, h } = d.meta, W = Math.ceil(w / wide), L = Math.ceil(h / wide), s = new Float32Array(W * L), n = new Uint16Array(W * L); for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const q = (j / wide | 0) * W + (i / wide | 0); s[q] += relief.H[k]; n[q]++; } for (let i = 0; i < s.length; i++) s[i] /= n[i];
-  return (i, j) => { let a = 0, c = 0; const x = i / wide - .5, y = j / wide - .5; for (let v = Math.floor(y) - 1; v <= Math.floor(y) + 2; v++) for (let u = Math.floor(x) - 1; u <= Math.floor(x) + 2; u++) if (u >= 0 && v >= 0 && u < W && v < L) { const g = Math.exp(-((u - x) ** 2 + (v - y) ** 2) / 1.6); a += g * s[v * W + u]; c += g; } return clamp(.62 + (relief.H[j * w + i] - a / c) / 130, 0, 1); };
+  const { w, h } = d.meta, W = Math.ceil(w / wide), L = Math.ceil(h / wide), s = new Float32Array(W * L), n = new Uint16Array(W * L); for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const q = (j / wide | 0) * W + (i / wide | 0); s[q] += relief.H[k] / 2; n[q]++; } for (let i = 0; i < s.length; i++) s[i] /= n[i];
+  return (i, j) => { let a = 0, c = 0; const x = i / wide - .5, y = j / wide - .5; for (let v = Math.floor(y) - 1; v <= Math.floor(y) + 2; v++) for (let u = Math.floor(x) - 1; u <= Math.floor(x) + 2; u++) if (u >= 0 && v >= 0 && u < W && v < L) { const g = Math.exp(-((u - x) ** 2 + (v - y) ** 2) / 1.6); a += g * s[v * W + u]; c += g; } return clamp(.62 + (relief.H[j * w + i] / 2 - a / c) / 130, 0, 1); };
 }
 
 // Where the sun is hidden behind a mountain, corner by corner. A little at a time while the sun moves on, all at once when it jumps.
@@ -139,7 +140,7 @@ export async function mountains(d, { far, sky, light, phone }) {
       for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!inside((p.getX(a) + p.getX(b) + p.getX(c)) / 3, -(p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3)) keep.push(stay(a), stay(b), stay(c)); }
     }
     const m = old.reduce((s, l) => s + l.size, 0), t0 = m + n, v0 = t0 + trees * 3, all = v0 + white.length, pos = new Float32Array(all * 3), nor = new Int8Array(all * 4), mark = new Uint8Array(all * 4), idx = new Uint32Array(keep.length + d.a.length * 3 + trees * 3 + white.length); all0.forEach(({ geometry: { attributes: { position: p, normal: q } } }, k) => { for (const [i, o] of old[k]) { const v = [q.getX(i), q.getY(i), q.getZ(i)], l = Math.hypot(...v) || 1; pos.set([p.getX(i), p.getY(i), p.getZ(i)], o * 3); nor.set(v.map((e) => e / l * 127), o * 4); mark.set([clamp(l * 2 - 1, 0, 1) * 255, 255, 200, 0], o * 4); } });      // the length of a direction says how built-up a corner is, see reach() in far.js
-    const slope = (i, j, o) => { const a = Math.max(0, i - 1), b = Math.min(w - 1, i + 1), c = Math.max(0, j - 1), e = Math.min(h - 1, j + 1), u = -(H[j * w + b] - H[j * w + a]) / (b - a) / step, v = (H[e * w + i] - H[c * w + i]) / (e - c) / step, l = 127 / Math.hypot(u, v, 1); nor[o * 4] = u * l; nor[o * 4 + 1] = l; nor[o * 4 + 2] = v * l; };
+    const slope = (i, j, o) => { const a = Math.max(0, i - 1), b = Math.min(w - 1, i + 1), c = Math.max(0, j - 1), e = Math.min(h - 1, j + 1), u = -(H[j * w + b] - H[j * w + a]) / 2 / (b - a) / step, v = (H[e * w + i] - H[c * w + i]) / 2 / (e - c) / step, l = 127 / Math.hypot(u, v, 1); nor[o * 4] = u * l; nor[o * 4 + 1] = l; nor[o * 4 + 2] = v * l; };
     for (let i = 0, o = m; i < n; i++, o++) { const X = d.px[i], Y = d.py[i], rim = X === 0 || Y === 0 || X === w - 1 || Y === h - 1, z = d.pz[i] / 2; pos.set([x0 + X * step, z < 1 ? Math.min(z, -14) : Math.max(1, z - (rim ? .6 : 0)), -(y0 + Y * step)], o * 3); slope(X, Y, o); mark.set([0, 255, Math.round(open(X, Y) * 255), 0], o * 4); }
     idx.set(keep); let q = keep.length; for (let i = 0; i < d.a.length; i++) { const a = m + d.a[i], b = a + d.b[i], c = b + d.c[i]; idx[q++] = a; idx[q++] = b; idx[q++] = c; }
     for (let i = 0, o = t0; i < trees; i++) { const X = d.tx[i], Y = d.ty[i], a = (i * 7919 % 997 / 997 - .5) * step, b = (i * 6101 % 991 / 991 - .5) * step, x = x0 + X * step + a, y = y0 + Y * step + b, k = Y * ((w + 1) >> 1) + (X >> 1), s = (X & 1 ? d.tree[k] >> 4 : d.tree[k] & 15) / 15, z = at(x, y) + 22 * clamp(s * 1.4 - .4, 0, 1) - 6, u = Math.round(open(X, Y) * 255); for (let e = 0; e < 3; e++, o++) { pos.set([x, z, -y], o * 3); slope(X, Y, o); mark.set([0, 255, u, TREE[e]], o * 4); idx[q++] = o; } }
@@ -150,7 +151,7 @@ export async function mountains(d, { far, sky, light, phone }) {
 
   // lamps along the runs that have some, as more points of the far street lights
   function lamps() {
-    const p = land.children.find((c) => c.isPoints); if (!p || !lights) return () => {}; const A = p.geometry.attributes.position, L = p.geometry.attributes.lamp, spots = []; for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) if (d.kind[k] === 0 && (i * 7 + j * 3) % 5 === 0) spots.push(x0 + i * step, H[k] + 11, -(y0 + j * step));
+    const p = land.children.find((c) => c.isPoints); if (!p || !lights) return () => {}; const A = p.geometry.attributes.position, L = p.geometry.attributes.lamp, spots = []; for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) if (d.kind[k] === 0 && (i * 7 + j * 3) % 5 === 0) spots.push(x0 + i * step, H[k] / 2 + 11, -(y0 + j * step));
     const c = spots.length / 3, pos = new Float32Array(A.array.length + spots.length), lamp = new Uint8Array(L.array.length + c * 4); pos.set(A.array); pos.set(spots, A.array.length); lamp.set(L.array); for (let i = 0; i < c; i++) lamp.set([255, 240, 214, 0], L.array.length + i * 4);
     // houses and street lights stood on the coarse land
     for (let i = 0; i < A.count; i++) if (inside(pos[i * 3], -pos[i * 3 + 2])) pos[i * 3 + 1] = at(pos[i * 3], -pos[i * 3 + 2]) + 8;

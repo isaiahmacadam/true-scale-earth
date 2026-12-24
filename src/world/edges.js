@@ -46,6 +46,12 @@ export function edgeModels() {
   k = new Kit(); for (const z of [-1, 0]) k.box(.09, 1.0, .02, grey, 0, .5, z).box(.12, .02, .1, grey, 0, .01, z); along(k, 1.07, -.02, .045, teak, 10); for (let i = 0; i < 8; i++) along(k, .13 + i * .11, .02, .005, silver, 4); g.railCable = k.build();
   // one row of rough granite blocks
   k = new Kit(); for (let i = 0; i < 3; i++) { const d = [.72, .56, .7][i]; rock(k, .46 + rnd(i) * .08, .36 + rnd(i + 5) * .08, d, 0, [-.64, .02, .65][i], i * 9 + 1, stone[i]); } g.blocks = k.build();
+  // a bench of thin blue-grey steel wires, bent in one sweep from the back to the front of the seat
+  k = new Kit(); { const wire = { c: '#465061', r: .42, m: .45 }, bend = [[-.33, .84], [-.31, .74], [-.28, .64], [-.25, .55], [-.2, .47], [-.12, .43], [-.03, .42], [.07, .43], [.16, .44], [.24, .425], [.27, .37]]; for (const [x, y] of bend) k.cyl(.009, .009, 1.7, 5, wire, x, y, 0, Math.PI / 2);
+    for (const z of [-.7, 0, .7]) k.tube(bend.map(([x, y]) => [x - .012, y - .016, z]), .014, wire, 12, 5); for (const z of [-.7, .7]) k.cyl(.03, .03, .42, 8, wire, -.03, .2, z).box(.4, .025, .07, wire, -.02, .012, z); } g.benchSteel = k.build();
+  // tall ornamental grass, dry for most of the year: a clump of thin stalks that lean apart, with feathery tops
+  k = new Kit(); for (let i = 0; i < 34; i++) { const a = i * 2.4, r = .05 + rnd(i) * .2, out = r + .1 + rnd(i + 40) * .38, h = 1 + rnd(i + 80) * .55, c = Math.cos(a), t = Math.sin(a), s = { c: ['#b59a68', '#a68a59', '#c2a976', '#96804f'][i % 4], r: .95 }, m = [c * (r + out) * .5, h * .55, t * (r + out) * .5], e = [c * out, h, t * out];
+    k.rod([c * r, 0, t * r], m, .008, s, 3, true).rod(m, e, .006, s, 3, true); if (i % 2) k.add(new THREE.ConeGeometry(.028, .26, 4, 1, true), { c: '#a8876a', r: 1 }, e[0], e[1] + .06, e[2], t * .25, 0, -c * .25); } g.tallGrass = k.build();
   // the top of the old seawall: long granite slabs end to end, about knee high, rough on the water side
   k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#a29d92', '#949087'][i], .84); z += d[i] + .02; } } g.coping = k.build();
   // boulders on the shore: broken granite, cut flat from many sides, in several greys. Weed darkens the foot, where the tide comes
@@ -72,6 +78,16 @@ export function edgeModels() {
   for (const e of [-1, 1]) k.tube([[0, 7.6, 0], [e * .2, 7.85, 0], [e * .26, 8.15, 0], [e * .12, 8.42, 0]], .03, red, 8, 5).ball(.05, gilt, e * .12, 8.46, 0, 6);
   k.rod([0, 4.1, 0], [-.75, 4.1, 0], .03, red, 6); for (const x of [-.3, -.55, -.8]) k.cyl(.085, .085, .26, 8, bulb, x, 3.82, 0).cyl(.03, .1, .07, 8, red, x, 3.98, 0).cyl(.1, .06, .05, 8, red, x, 3.67, 0);
   for (const y of [4.65, 6.05]) k.rod([0, y, 0], [-.72, y, 0], .018, red, 5); k.box(.62, 1.36, .012, { c: '#a8161c', r: .9 }, -.38, 5.35, 0).box(.3, .3, .02, gilt, -.38, 5.35, 0, 0, 0, Math.PI / 4); g.redLamp = k.build();
+  // a long planter of concrete between a bike track and the cars: a foot that stands back, a rim, low evergreen shrubs
+  k = new Kit(); k.box(.44, .07, 2.06, { c: '#3b3b39', r: .95 }, 0, .035, 0).box(.56, .46, 2.2, { c: '#a8a59d', r: .9 }, 0, .3, 0).box(.46, .02, 2.1, { c: '#2b2118', r: 1 }, 0, .535, 0);
+  for (let i = 0; i < 9; i++) {
+    const z = -.92 + i * .23, x = Math.sin(i * 2.2) * .08;
+    if (i % 3 === 1) for (let b = 0; b < 13; b++) { const a = b * 2.4, lean = .1 + b % 4 * .14, h = .5 - b % 3 * .07; k.rod([x, .54, z], [x + Math.cos(a) * lean * h, .54 + h, z + Math.sin(a) * lean * h * 1.3], .008, { c: ['#8f8656', '#7a7a4c', '#a39868'][b % 3], r: 1 }, 3, true); }
+    else for (const [dx, y, dz, r] of [[-.03, .6, 0, .145], [.06, .67, .06, .11]]) k.ball(r, { c: ['#46603c', '#506a3c', '#3b5235'][(i + (dx > 0)) % 3], r: 1 }, x + dx, y, z + dz, 6);
+  }
+  g.trough = k.build();
+  // Granville Street: a slim dark mast that holds two long white tubes of light, one above the other
+  k = new Kit(); k.cyl(.15, .15, .05, 12, black, 0, .03, 0).cyl(.075, .05, 7.9, 10, black, 0, 3.95, 0); for (const y of [2.75, 5.35]) { k.cyl(.085, .085, 2.3, 12, bulb, .27, y + 1.2, 0); for (const h of [.02, 2.38]) k.cyl(.095, .095, .06, 12, black, .27, y + h, 0).rod([0, y + h, 0], [.27, y + h, 0], .025, black, 6); } g.lightTubes = k.build();
   // iron bollard with a cone body and a ball, and one that carries a chain to the next, 2.2 m on
   const stub = (q, z) => q.cyl(.12, .11, .08, 12, iron, 0, .04, z).cyl(.095, .055, .55, 12, iron, 0, .35, z).cyl(.075, .075, .04, 12, iron, 0, .64, z).ball(.07, iron, 0, .72, z, 10);
   g.stub = stub(new Kit(), 0).build(); k = stub(new Kit(), -1.1); { const p = []; for (let i = 0; i <= 8; i++) { const t = i / 8; p.push([0, .6 - Math.sin(t * Math.PI) * .2, -1.1 + t * 2.2]); } k.tube(p, .014, iron, 12, 5); } g.chain = k.build();

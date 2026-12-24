@@ -28,10 +28,12 @@ Each file gives `base(s)` and `part` with `far`, `near` and `fine`. `old-buildin
 | The street clock on its corner | 1906, E. Howard & Co. of Boston, here since 1994 | `temple-bank.js` | height and dials | the works inside, the scrolls on its post. Its hands show the time in the game |
 | The bank at 500 Granville Street, now a school | 1916, architects Somervell and Putnam, widened in the 1920s | `pender-bank.js` | ledges, tall windows, piers, copper roof edge, the two doors | the pattern in the bronze frames, the rooms behind the glass |
 | The ten-storey block at 470 Granville Street | 1912, architects Gould and Champney | `terra-cotta-block.js` | storeys, window grid, bands, shields, granite piers, cornice | which shop stands where, the lobby, the sheds on the roof, the wall to the lane |
+| The bank tower, 675 West Hastings Street | 1929 to 1931, architect S. G. Davenport | `stone-tower.js` | outline and height of every step, windows, small arches, bands, the great arch | the east side, the lane at street level, the hall behind the glass, depth of the carving. Only its western half was ever built |
+| The white marble bank, 580 Granville Street | 1958, architects McCarter & Nairne | `marble-bank.js` | storeys, windows on both streets, roof edge, canopy, two of the columns | the other columns, the shops, the lane side, how high the mosaic hangs |
 
 It has stood empty since 2025: its windows stay dark, the floodlights over the ledge are off and the boards at its corners carry no name.
 
-Dates and architects: [Wikipedia](https://en.wikipedia.org/wiki/Bay_Building_(Vancouver)), [Heritage Site Finder](https://www.heritagesitefinder.ca/location/674-granville-st-vancouver-bc). The banks: [698 West Hastings](https://www.heritagesitefinder.ca/location/686-w-hastings-st-vancouver-bc), [its marker](https://www.hmdb.org/m.asp?m=33025), [500 Granville](https://heritagesitefinder.ca/location/640-w-pender-st-vancouver-bc), [its report to the council](https://council.vancouver.ca/021105/ph2.htm), [470 Granville](https://en.wikipedia.org/wiki/Rogers_Building_(Vancouver)). Heights: the federal laser scan of 2016. Outlines: OpenStreetMap.
+Dates and architects: [Wikipedia](https://en.wikipedia.org/wiki/Bay_Building_(Vancouver)), [Heritage Site Finder](https://www.heritagesitefinder.ca/location/674-granville-st-vancouver-bc). The banks: [698 West Hastings](https://www.heritagesitefinder.ca/location/686-w-hastings-st-vancouver-bc), [its marker](https://www.hmdb.org/m.asp?m=33025), [500 Granville](https://heritagesitefinder.ca/location/640-w-pender-st-vancouver-bc), [its report to the council](https://council.vancouver.ca/021105/ph2.htm), [470 Granville](https://en.wikipedia.org/wiki/Rogers_Building_(Vancouver)), 675 West Hastings ([a report to the council](https://council.vancouver.ca/20200310/documents/rr2.pdf), [Wikipedia](https://en.wikipedia.org/wiki/Royal_Bank_Tower_(Vancouver))), 580 Granville ([Heritage Site Finder](https://heritagesitefinder.ca/location/580-granville-st-vancouver-bc), [its mosaic](https://evelazarus.com/bc-binnings-secret-mural/)). Heights: the federal laser scan of 2016. Outlines: OpenStreetMap.
 
 ## Photos looked at
 
@@ -60,3 +62,10 @@ The banks, from Flickr. None of them is in the game either.
 | [495859972](https://www.flickr.com/photo.gne?id=495859972) | Mike W. | 2007 | CC BY-SA 2.0 | a capital and the granite of the piers |
 | [15871219532](https://www.flickr.com/photo.gne?id=15871219532) | pkdon50 | 1916 and 1926, put together 2014 | CC BY 2.0 | 500 Granville before and after it was widened |
 | [37773541106](https://www.flickr.com/photo.gne?id=37773541106) | Jeff Hitchcock | 2017 | CC BY 2.0 | the windows of 500 Granville from inside |
+| [143709792](https://www.flickr.com/photo.gne?id=143709792) | jmv | 2006 | CC BY 2.0 | 675 West Hastings from the corner: steps, rows of windows, small arches |
+| [7373416096](https://www.flickr.com/photo.gne?id=7373416096) | Can Pac Swire | 2012 | CC BY-NC 2.0 | its front on Hastings, the great arch, lanterns |
+| [24089901025](https://www.flickr.com/photo.gne?id=24089901025), [23463122043](https://www.flickr.com/photo.gne?id=23463122043) | Mike McHolm | not checked | CC BY-ND 2.0 | its lane side, a window |
+| [4287232160](https://www.flickr.com/photo.gne?id=4287232160) | Mike W. | 2010 | CC BY-SA 2.0 | its top |
+| [5659426645](https://www.flickr.com/photo.gne?id=5659426645) | Mike W. | 2011 | CC BY-SA 2.0 | 580 Granville from the corner of Dunsmuir: windows, roof edge, canopy, columns |
+| [53548189062](https://www.flickr.com/photo.gne?id=53548189062) | Ted McGrath | 2023 | CC BY-NC-SA 2.0 | the whole mosaic |
+| [23459153630](https://www.flickr.com/photo.gne?id=23459153630) | Robert B. Moffatt | 2009 | CC BY-SA 2.0 | a part of the mosaic |

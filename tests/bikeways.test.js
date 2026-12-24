@@ -6,9 +6,10 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
 
-const dir = new URL('../public/data/vancouver/tiles/', import.meta.url), marks = [];
+const dir = new URL('../public/data/vancouver/tiles/', import.meta.url), marks = [], things = [];
 for (const f of readdirSync(dir)) {
   const b = gunzipSync(readFileSync(new URL(f, dir))), d = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+  for (let i = 0; i < d.ok.length; i++) things.push({ k: d.ok[i] & 63, x: d.oxy[i * 2] / 50 + d.meta.x, y: d.oxy[i * 2 + 1] / 50 + d.meta.y });
   for (let i = 0, o = 0; i < d.markn.length; o += d.markn[i++] * 2) if (d.markk[i] & 32) marks.push({ k: d.markk[i] & 15, deck: !!(d.markk[i] & 16), p: Array.from({ length: d.markn[i] }, (_, j) => [d.mark[o + j * 2] / 50 + d.meta.x, d.mark[o + j * 2 + 1] / 50 + d.meta.y]) });
 }
 const LINE = 0, MIDDLE = 1, SYMBOL = 2, GREEN = 3, SHARED = 5, CURB = 7, mid = ({ p }) => [(p[0][0] + p.at(-1)[0]) / 2, (p[0][1] + p.at(-1)[1]) / 2], none = !marks.length && 'the map files have no bike lanes yet: run pipeline/20_bikeways.py';
@@ -23,6 +24,19 @@ test('bikes keep right on tracks with two directions', { skip: none }, () => {
 
 test('well-known bike lanes are there, of the right kind', { skip: none }, () => {
   const near = (x, y, r, k, deck = false) => marks.filter((m) => m.k === k && m.deck === deck && beside([x, y], [1, 0], m.p)[0] < r).length;
-  for (const [name, x, y, k, deck] of [['Hornby Street', 6, -155, MIDDLE], ['Dunsmuir Street', 299, -73, MIDDLE], ['Richards Street', 415, -312, MIDDLE], ['Beach Avenue', -1111, -683, MIDDLE], ['Alberni Street', -798, 675, LINE], ['Homer Street', 362, -508, LINE], ['Beatty Street', 698, -592, CURB], ['Burrard Bridge', -1572, -1215, CURB, true]]) assert.ok(near(x, y, 40, k, deck), `${name} has no mark of kind ${k}`);
+  for (const [name, x, y, k, deck] of [['Hornby Street', 6, -155, MIDDLE], ['Dunsmuir Street', 299, -73, MIDDLE], ['Richards Street', 415, -312, MIDDLE], ['Beach Avenue', -1111, -683, MIDDLE], ['Alberni Street', -798, 675, LINE], ['Homer Street', 362, -508, LINE], ['Beatty Street', 698, -592, SYMBOL], ['Burrard Bridge', -1572, -1215, CURB, true]]) assert.ok(near(x, y, 40, k, deck), `${name} has no mark of kind ${k}`);
   assert.ok(marks.some((m) => m.k === GREEN) && marks.some((m) => m.k === SHARED));
+});
+
+test('planters stand beside the tracks that have them, and nothing stands on a track', { skip: none || !things.some((t) => t.k === 41) && 'the map files have no planters yet: run pipeline/20_bikeways.py' }, () => {
+  const lines = marks.filter((m) => m.k === MIDDLE && !m.deck).map((m) => ({ ...m, x: m.p.map((q) => q[0]), y: m.p.map((q) => q[1]) })).map((m) => ({ ...m, box: [Math.min(...m.x) - 3, Math.min(...m.y) - 3, Math.max(...m.x) + 3, Math.max(...m.y) + 3] })), on = [], far = [];
+  for (const t of things) { let d = 9; for (const l of lines) if (t.x > l.box[0] && t.y > l.box[1] && t.x < l.box[2] && t.y < l.box[3]) d = Math.min(d, beside([t.x, t.y], [1, 0], l.p)[0]); if (t.k === 41 ? d < .8 : d < .8 && t.k !== 7 && t.k !== 28) on.push(t); if (t.k === 41 && d > 3) far.push(t); }
+  assert.ok(on.length < 12, `${on.length} things stand on a track, such as ${on.slice(0, 5).map((t) => `${t.k} at ${t.x | 0}, ${t.y | 0}`).join(' | ')}`); assert.ok(things.filter((t) => t.k === 41).length - far.length > 150, 'too few planters beside Hornby and Dunsmuir');      // the others stand on Beatty and Cambie, where each track leads one way
+});
+
+test('lights for bikes stand at traffic lights, beside a track and not on it, a pair at each crossing', { skip: none || !things.some((t) => t.k === 42) && 'the map files have no lights for bikes yet: run pipeline/20_bikeways.py' }, () => {
+  const lights = things.filter((t) => t.k === 42), poles = things.filter((t) => t.k === 10), green = marks.filter((m) => m.k === GREEN && !m.deck), wrong = [];
+  for (const t of lights) { const d = Math.min(...green.map((m) => Math.hypot(m.p[0][0] - t.x, m.p[0][1] - t.y) < 90 ? beside([t.x, t.y], [1, 0], m.p)[0] : 9)); if (d < .9 || d > 6 || !poles.some((p) => Math.hypot(p.x - t.x, p.y - t.y) < 45)) wrong.push(`${t.x | 0}, ${t.y | 0}`); }
+  assert.ok(lights.length > 60, `only ${lights.length} lights for bikes`); assert.ok(wrong.length < lights.length * .06, `${wrong.length} of ${lights.length} in a wrong place, such as ${wrong.slice(0, 5).join(' | ')}`);
+  assert.ok(lights.some((t) => Math.hypot(t.x - 6, t.y + 155) < 160), 'none on Hornby Street');
 });

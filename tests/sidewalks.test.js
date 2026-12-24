@@ -30,3 +30,8 @@ test('ledges stand out from old fronts, on the sides that look at a street and n
   const p = make({}, (x, y) => y < 1); assert.ok(p.length > 0); assert.ok(p.some(([, y]) => y < -.3), 'the cornice stands out'); assert.ok(p.every(([, y]) => y > -.6 && y < .1), 'a wall away from the street has a ledge'); assert.ok(p.every(([, , z]) => z > 5.3 && z < 19.2), 'a ledge floats or lies on the ground');
   assert.equal(make({}, () => false).length, 0); assert.equal(make({ style: STYLE.glass }, () => true).length, 0);
 });
+test('a ledge over the ground floor stops beside a lobby and goes on behind it', () => {
+  const ring = [[0, 0], [20, 0], [20, 12], [0, 12]], st = { style: STYLE.brick, front: 5, seed: 5, fh: 85, flags: 0, rgb: [120, 60, 50] }, faces = []; trimmed(st, ring, 5, 19, (x, y) => y < 1, (look, n, c) => faces.push(c), [{ a: [6, 0], t: [1, 0], W: 7, top: 11.5 }]);
+  const low = faces.filter((c) => c.every(([, , z]) => z < 11)), spans = low.map((c) => [Math.min(...c.map(([x]) => x)), Math.max(...c.map(([x]) => x))]); assert.ok(spans.some(([, b]) => Math.abs(b - 6) < .01) && spans.some(([a]) => Math.abs(a - 13) < .01)); assert.ok(spans.every(([a, b]) => b < 6.01 || a > 12.99), 'a ledge runs across the lobby');
+  assert.ok(faces.some((c) => c.every(([, , z]) => z > 17) && c.some(([x]) => x < 1) && c.some(([x]) => x > 19)), 'the cornice stays whole');
+});

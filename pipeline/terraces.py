@@ -75,12 +75,13 @@ def find(v, top, keep, solid, ways, x0, y0):
     return out
 
 
-def build(v, scan, keep, solid, ways, taken, drawn, through):
+def build(v, scan, keep, solid, ways, taken, drawn, through, wet):
     """-> the terraces as one area, their height, and the ground without the slopes that they replace, both on the grid of 1 m.
     `taken`: what a terrace leaves alone (roadways, water, bridges, the ground of models). `drawn(low)`: the ground
     as the game draws it, with these heights instead of `v`. `through`: the ways that people follow. Each has to get on to a terrace without a
-    step: a small one is ramped, and where that isn't enough, the wall stays a slope."""
-    h, w = v.shape; x0, y0 = X0 - OX, Y0 - OY; top = surface(scan, v.shape); step = 4
+    step: a small one is ramped, and where that isn't enough, the wall stays a slope. `wet`: water and the shore that falls dry. What
+    drops to it is a quay, which has its own wall."""
+    h, w = v.shape; x0, y0 = X0 - OX, Y0 - OY; top = np.where(wet, 1e3, surface(scan, v.shape)).astype(np.float32); step = 4      # a foot in the water is none
     c = v[:h // step * step, :w // step * step].reshape(h // step, step, w // step, step).mean(axis=(1, 3)); zone = ndi.maximum_filter(c, 3) - ndi.minimum_filter(c, 3) > 2; del c      # only here is it worth looking closely
     tree = shapely.STRtree(ways); jobs = []
     for a in range(0, h, 600):

@@ -10,9 +10,9 @@ import { parse } from '../src/city/format.js'; import { landOf } from './rock.mj
 const STEP = 2;                                                                    // m between the points looked at
 const ROADWAY = new Set([0, 26, 27, 28, 29, 30]), SOFT = new Set([2, 4, 8, 9, 10]), EDGE = new Set([12, 13, 16]), DECK = new Set([14, 15, 17]), SHORE = new Set([31, 32]);        // materials: see M in src/city/tile.worker.js
 export const LIMIT = { bend: .22, steep: .24, bank: .5, tilt: .22, afloat: .08, crack: .02, gap: .006 };   // change of slope over 4 m; slope of paving; slope of grass; m under a piece of furniture; m between its foot and the ground; m between two surfaces, up or down; and sideways
-const FEET = { bench: [.3, .85], shelter: [.7, 1.9], dock: [.9, 2.6], planter: [.5, .5], benchIron: [.3, .85] };       // half depth, half width
+const FEET = { bench: [.3, .85], shelter: [.7, 1.9], dock: [.9, 2.6], planter: [.5, .5], benchIron: [.3, .85], benchSteel: [.3, .85] };       // half depth, half width
 const FIRS = { 1: [.1, 6.2], 5: [.03, 6] }, CLEAR = 2.3;                                // needle trees: where the boughs begin and how tall for their width, see SHAPES in src/world/trees.js; m of free height above a path
-const SEATS = new Set(['bench', 'benchIron']), LOOSE = /^(rip|rock|log)/;            // stones and driftwood lie in the beach, not on it
+const SEATS = new Set(['bench', 'benchIron', 'benchSteel']), LOOSE = /^(rip|rock|log)/;            // stones and driftwood lie in the beach, not on it
 
 function open(city) {
   const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin');

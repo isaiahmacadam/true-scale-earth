@@ -24,3 +24,8 @@ export function hewn(s, pt, u, v, z0, z1, [w0, d0], [w1, d1], style, { deep = .0
   for (let i = 0; i < N; i++) for (let k = 0, n = R[0].length; k < n; k++) { const q = (k + 1) % n; if ((i + k) % 2) { flat(R[i][k], R[i][q], R[i + 1][q]); flat(R[i][k], R[i + 1][q], R[i + 1][k]); } else { flat(R[i][k], R[i][q], R[i + 1][k]); flat(R[i][q], R[i + 1][q], R[i + 1][k]); } }
   const c = pt(u, v, z1 + deep * .4); if (solid) s.solid(outline(pt, u, v, w0, d0), z1); R[N].forEach((p, k) => flat(p, R[N][(k + 1) % R[N].length], c)); return s;
 }
+// something turned on a lathe round (u, v): [height, radius] from the ground up. `flute` cuts grooves, `from` and `to` leave a part of the round out
+export function turned(s, pt, u, v, rows, style, { from = 0, to = 2 * Math.PI, m = 24, flute = 0 } = {}) {
+  const R = rows.map(([z, r]) => Array.from({ length: m + 1 }, (_, i) => { const t = from + (to - from) * i / m, q = r * (1 - flute * (i % 2)); return pt(u + Math.cos(t) * q, v + Math.sin(t) * q, z); })), P = ([x, y, z]) => [x, z, -y];
+  for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < m; i++) { const [a, b, c, d] = [R[j][i + 1], R[j][i], R[j + 1][i], R[j + 1][i + 1]].map(P); if (rows[j][1] > 1e-3) s.raw([...a, ...b, ...c], style); if (rows[j + 1][1] > 1e-3) s.raw([...a, ...c, ...d], style); } return s;
+}

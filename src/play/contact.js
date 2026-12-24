@@ -58,7 +58,7 @@ function rim(r, x, y, u) {
   const l = Math.hypot(nx, ny); if (l < .5) return null; nx /= l; ny /= l; return u[0] * nx + u[1] * ny < -Math.abs(u[2]) ? { n: [nx, ny, 0], deep: .6 } : null;
 }
 // Lamp posts and signal poles close by, thinner than anything on the map of heights: kind in the tile data -> height in metres
-const TALL = { 8: 8.6, 9: 9, 10: 6, 11: 8.6, 22: 3.5, 23: 3.9, 24: 4.9, 25: 3.8, 26: 3.8, 38: 7.9 };
+const TALL = { 8: 8.6, 9: 9, 10: 6, 11: 8.6, 22: 3.5, 23: 3.9, 24: 4.9, 25: 3.8, 26: 3.8, 38: 7.9, 40: 7.9 };
 function posts(r) {
   const f = r.fl, l = f.posts ||= []; if (Math.hypot(r.x - (l.x ?? 1e9), r.y - (l.y ?? 1e9)) < 6) return l; l.length = 0; l.x = r.x; l.y = r.y; if (r.z - r.t.surface(r.x, r.y, r.z) > 24) return l;
   for (const t of r.city.near(r.x, r.y, 18)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const h = TALL[o[i + 4]]; if (h && Math.abs(o[i] - r.x) < 18 && Math.abs(o[i + 1] - r.y) < 18) l.push([o[i], o[i + 1], o[i + 2] + h]); } return l;

@@ -7,7 +7,7 @@ of that time a building gets is still a guess. Then every larger building gets t
 carries its number, both from the city's list of addresses; the others are where they usually are. What somebody knows better
 stands in cities/<city>/street/<area>.json and wins, see docs/STREET-LEVEL.md. Runs after step 11 and leaves its shops where they are;
 running it again replaces only its own doors. --near east,north,metres lists the buildings there and writes nothing. It stops when an entry of an area names no building, or one that another entry has too."""
-import collections, re, sys
+import collections, json, re, sys
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
@@ -20,7 +20,7 @@ from tiles import *
 KINDS = dict(lobby=(7, 4.2), hotel=(10, 6), home=(3.4, 2.6), backdoor=(2.6, 2.6), garage=(5.6, 3.6))
 CONDO, GLASS, SLAB, BRICK, STUCCO, HOUSE, RIBBON, SHED, STONE = range(9)
 KINDS_OF = dict(condo=CONDO, glass=GLASS, slab=SLAB, brick=BRICK, stucco=STUCCO, ribbon=RIBBON, shed=SHED, stone=STONE)
-WORDS = {"at", "seen", "guessed", "note", "look", "sides"}
+WORDS = {"at", "seen", "guessed", "note", "look", "sides", "above"}
 FIELDS, SHOP_KINDS = 8, 31
 
 
@@ -35,9 +35,9 @@ def usual(style, high, area, shops, homes):
     return [], ["backdoor"] if shops and area > 120 else []
 
 
-def look(e):
-    """`look` of an entry, checked: kind of building, colour of the wall, height of a floor."""
-    l = e.get("look", {}); return all(k in ("kind", "wall", "floor") for k in l) and l.get("kind", "brick") in KINDS_OF and bool(re.fullmatch("#[0-9a-f]{6}", l.get("wall", "#000000"))) and 2.4 <= l.get("floor", 3) <= 8
+def look(l):
+    """`look` of an entry, or of what stands `above` it, checked: kind of building, colour of the wall, height of a floor."""
+    return all(k in ("kind", "wall", "floor") for k in l) and l.get("kind", "brick") in KINDS_OF and bool(re.fullmatch("#[0-9a-f]{6}", l.get("wall", "#000000"))) and 2.4 <= l.get("floor", 3) <= 8
 
 
 def decades(B):
@@ -109,6 +109,26 @@ def repaint(B, known):
     write("homes.bin", a, m)
 
 
+def over(top, foot):
+    """Whether one building stands on the other."""
+    f = shapely.union_all([Polygon(r[0]).buffer(0) for r, *_ in foot["parts"]]); return sum(Polygon(r[0]).buffer(0).intersection(f).area for r, *_ in top["parts"]) > .6 * sum(Polygon(r[0]).buffer(0).area for r, *_ in top["parts"]) > 0
+
+
+def split(B, known):
+    """An old front with a new tower over it is one building on the map: the parts that begin at `above` become a building of their own, with their own look."""
+    for k, (at, e) in list(known.items()):
+        if "above" not in e: continue
+        b = B[k]; lift = e["above"]["from"] - 3; i, j = b["tile"]; m, a = read(f"tiles/{i}_{j}.bin"); own = np.nonzero(a["pb"] == b["n"])[0]; up = [p for p, (_, z0, _) in zip(own, b["parts"]) if z0 - b["front"] >= lift]
+        if up and len(up) < len(own):
+            n = len(a["bstyle"]); a = {q: v.copy() for q, v in a.items()}; a["pb"][up] = n
+            for q, w in (("bstyle", 1), ("bflag", 1), ("brgb", 6), ("bz", 4)): a[q] = np.concatenate([a[q], a[q][b["n"] * w:(b["n"] + 1) * w]])
+            write(f"tiles/{i}_{j}.bin", a, m); B.append(dict(b, n=n, solid=[], parts=[q for q in b["parts"] if q[1] - b["front"] >= lift])); b["parts"] = [q for q in b["parts"] if q[1] - b["front"] < lift]; top = len(B) - 1
+        else: top = next((q for q, o in enumerate(B) if o["tile"] == b["tile"] and o["n"] != b["n"] and o["parts"] and all(z0 - b["front"] >= lift for _, z0, _ in o["parts"]) and over(o, b)), None)      # split already
+        if top is None: raise SystemExit(f"{at}: no part of it begins {e['above']['from']} m over the sidewalk")
+        known[top] = (at, {"look": {q: v for q, v in e["above"].items() if q != "from"}, "sides": {}})
+
+
+DOOR, SHOP = 5, 2.8                                       # metres that shops leave for the main door of a tower, and the least a shop keeps then
 PLACE = dict(lobby=.5, hotel=.5, home=.5, backdoor=.14, garage=.8)
 
 
@@ -121,7 +141,9 @@ def entries():
             if not (isinstance(e.get("at"), list) and len(e["at"]) == 2): wrong.append(f"{at}: `at` has to be [east, north]"); continue
             if ("seen" in e) == ("guessed" in e): wrong.append(f"{at}: say either `seen` (a link and a date) or `guessed` (why)")
             if set(e) - WORDS: wrong.append(f"{at}: unknown words {sorted(set(e) - WORDS)}")
-            if not look(e): wrong.append(f"{at}: `look` may say kind ({', '.join(KINDS_OF)}), wall (#rrggbb) and floor (2.4 to 8 m)")
+            up = dict(e.get("above", dict(**{"from": 9}))); high = up.pop("from", 0)
+            if not look(up) or not isinstance(high, (int, float)) or high < 6: wrong.append(f"{at}: `above` needs `from`, metres over the sidewalk, and may say kind, wall and floor")
+            if not look(e.get("look", {})): wrong.append(f"{at}: `look` may say kind ({', '.join(KINDS_OF)}), wall (#rrggbb) and floor (2.4 to 8 m)")
             for street, doors in e.get("sides", {}).items():
                 for d in doors:
                     if not 2 <= len(d) <= 3 or d[0] not in KINDS or not 0 <= d[1] <= 1: wrong.append(f"{at}, {street}: {d} is not [kind, place from 0 to 1] or [kind, place, house number], kinds are {', '.join(KINDS)}")
@@ -141,6 +163,47 @@ def addresses(B):
     return out
 
 
+def docks():
+    """Raised loading docks that are the sidewalk today, from cities/<id>/docks.json. -> a function that says how high a dock is at a wall [x, y, x, y], or None where there is none"""
+    f = ROOT / "cities" / CITY / "docks.json"; D = []
+    for d in json.loads(f.read_text())["docks"] if f.exists() else []:
+        a, b = map(np.array, d["line"]); t = (b - a) / np.hypot(*(b - a)); o = np.array([t[1], -t[0]]); D.append((a, t, o, *(np.array(d[k], float).T for k in ("edge", "wall", "top"))))
+    def at(w):
+        p, q = np.reshape(w, (2, 2)); m = (p + q) / 2
+        for a, t, o, edge, wall, top in D:
+            s, c = (m - a) @ t, (m - a) @ o; along = abs((q - p) @ t) / np.hypot(*(q - p))
+            if edge[0][0] - .5 <= s <= edge[0][-1] + .5 and np.interp(s, *edge) + 1 < c < np.interp(s, *wall) + 1 and along > .8: return round(float(np.interp(s, top[0], top[2])), 2)
+    return at
+
+
+def make_room(walls, shops, still, door, doors):
+    """A tower's main door comes before the shops: where they fill the whole front, those on one wall move together and leave `door` metres between two of them, the
+    pair nearest the middle, or at one end of a single shop. `shops` are pieces of wall in centimetres and change in place. `still`: walls that must
+    stay. `doors`: those that have a place already. A wall with one of them stays as it is, else shops would move over it."""
+    best = None
+    for a, d, L, o, _ in walls:
+        if any(all(abs((p - a) @ o) < .3 and -.3 < (p - a) @ d < L + .3 for p in q) for q in doors): continue
+        on = sorted((((w[:2] * .01 - a) @ d, (w[2:] * .01 - a) @ d, k) for k, (w, _) in enumerate(shops) if all(abs((q * .01 - a) @ o) < .15 and -.15 < (q * .01 - a) @ d < L + .15 for q in (w[:2], w[2:]))), key=lambda r: min(r[:2]))
+        if not on or any(abs((shops[k][0][:2] + shops[k][0][2:]) * .005 - h).max() < 1 for *_, k in on for h in still): continue
+        ends = [sorted(r[:2]) for r in on]; wide = np.array([y - x for x, y in ends]); gaps = [ends[0][0], *(y[0] - x[1] for x, y in zip(ends, ends[1:])), L - ends[-1][1]]
+        # not at an end where a shop has windows round the corner
+        mine = {k for *_, k in on}; turns = [any(abs(w[n:n + 2] * .01 - q).max() < .3 for k, (w, _) in enumerate(shops) if k not in mine for n in (0, 2)) for q in (a, a + d * L)]
+        for j, gap in enumerate(gaps):
+            end = j in (0, len(on)); need = door + (.55 if end else .6) - gap
+            if end and (len(on) > 1 or turns[j > 0]) or need <= 0: continue
+            f = 1 - need / max(.1, (wide - SHOP).sum())
+            if f < .15: continue
+            off = abs(ends[0][0] + wide[:j].sum() - L / 2) - 20 * f
+            if best is None or off < best[0]: best = (off, a, d, on, SHOP + (wide - SHOP) * f, gaps, j, gap + need)
+    if not best: return False
+    _, a, d, on, wide, gaps, j, room = best; u = 0
+    for i, (x, y, k) in enumerate(on):
+        u += room if i == j else gaps[i]; l, r = u, u + wide[i]; u = r
+        if x > y: l, r = r, l
+        shops[k][0][:] = np.round(np.concatenate([a + d * l, a + d * r]) * 100)
+    return True
+
+
 def main():
     near = [float(v) for v in sys.argv[sys.argv.index("--near") + 1].split(",")] if "--near" in sys.argv else None; B = buildings(); ways = [(s["name"], LineString(s["line"]), s["w"]) for s in streets() if len(s["line"]) > 1]; wtree = STRtree([w[1] for w in ways]); solid, owner = [], []
     for k, b in enumerate(B):
@@ -153,13 +216,15 @@ def main():
         if k in known: wrong.append(f"{at}: this building is listed twice")
         known[k] = (at, e)
     if wrong: sys.exit("step 19 stopped, nothing was written:\n" + "\n".join(wrong))
+    if not near: split(B, known)
     # the shops of step 11, by building, and what else is in their files
     files = {}
     for f in sorted((OUT / "shops").glob("*.bin")):
         m, a = read(f"shops/{f.name}"); rec, wall = a["rec"].reshape(-1, FIELDS), a["wall"].reshape(-1, 4); own = rec[:, 0] < SHOP_KINDS; files[f.stem] = (m, rec[own], wall[own])
-    at = {(b["tile"], b["n"]): k for k, b in enumerate(B)}; taken = collections.defaultdict(list)
+    at = {(b["tile"], b["n"]): k for k, b in enumerate(B)}; taken, shops = collections.defaultdict(list), collections.defaultdict(list)
     for m, rec, wall in files.values():
-        for r, w in zip(rec, wall): taken[at.get(((int(r[5]), int(r[6])), int(r[7])))].append(w.reshape(2, 2) * m["step"])
+        for r, w in zip(rec, wall): k = at.get(((int(r[5]), int(r[6])), int(r[7]))); taken[k].append(w.reshape(2, 2) * m["step"]); shops[k].append((w, r))
+    f = ROOT / "cities" / CITY / "rooms.json"; halls = [np.array(r["at"]) for r in json.loads(f.read_text())["rooms"]] if f.exists() else []      # a room you can walk into stays where it is
     out, lost, count, say = collections.defaultdict(list), [], collections.Counter(), []
     for k, b in enumerate(B):
         if not b["solid"] or b["style"] == HOUSE and k not in known: continue
@@ -191,31 +256,37 @@ def main():
             l = sides.get(side)
             if not l: lost.append((told[0], side, kind)) if told else None; continue
             # the walls of one side from left to right, seen from the street; the longest direction says which way that is
-            t = max(l, key=lambda w: w[2])[1]; l = sorted((w for w in l if w[1] @ t > .5), key=lambda w: w[0] @ t); lo, hi = l[0][0] @ t, max((w[0] + w[1] * w[2]) @ t for w in l); aim = lo + (hi - lo) * place; want, least = KINDS[kind]; best = None
-            for a, d, L, o, walk in l:
-                used = sorted((min(L - .25, max(0, min((p - a) @ d for p in q) - .3)), min(L, max((p - a) @ d for p in q) + .3)) for q in taken[k] if all(abs((p - a) @ o) < .3 for p in q)); u = .25
-                for x, y in used + [(L - .25, L)]:
-                    if x - u >= least:
-                        W = min(want, x - u); mid = min(max((aim - a @ t) / (d @ t), u + W / 2), x - W / 2); off = abs((a + d * mid) @ t - aim) + (want - W) * 2
-                        if best is None or off < best[0]: best = (off, a + d * (mid - W / 2), a + d * (mid + W / 2), walk)
-                    u = max(u, y)
+            t = max(l, key=lambda w: w[2])[1]; l = sorted((w for w in l if w[1] @ t > .5), key=lambda w: w[0] @ t); lo, hi = l[0][0] @ t, max((w[0] + w[1] * w[2]) @ t for w in l); aim = lo + (hi - lo) * place; want, least = KINDS[kind]
+            for again in (0, 1):
+                best = None
+                for a, d, L, o, walk in l:
+                    used = sorted((min(L - .25, max(0, min((p - a) @ d for p in q) - .3)), min(L, max((p - a) @ d for p in q) + .3)) for q in taken[k] if all(abs((p - a) @ o) < .3 for p in q)); u = .25
+                    for x, y in used + [(L - .25, L)]:
+                        if x - u >= least:
+                            W = min(want, x - u); mid = min(max((aim - a @ t) / (d @ t), u + W / 2), x - W / 2); off = abs((a + d * mid) @ t - aim) + (want - W) * 2
+                            if best is None or off < best[0]: best = (off, a + d * (mid - W / 2), a + d * (mid + W / 2), walk)
+                        u = max(u, y)
+                if best or again or kind not in ("lobby", "hotel", "home") or not side or not told and (high <= 22 or kind == "home") or not make_room(l, shops[k], halls, want if kind == "home" else DOOR, taken[k][len(shops[k]):]): break
+                for n, (w, _) in enumerate(shops[k]): taken[k][n] = w.reshape(2, 2) * .01
+                count["shops moved together for a main door"] += 1
             if not best: lost.append((told[0], side, kind)) if told else None; continue
             p = np.round(np.array([best[1], best[2]]) * 100).astype(np.int32); taken[k].append(p * .01); count[kind] += 1; has.append([side or "back", kind, round(((best[1] + best[2]) / 2 @ t - lo) / (hi - lo), 2)]); i, j = b["tile"]; no = given_no[0] if given_no else min(homes[k].get(words(side), [0])) if side and kind != "backdoor" and kind != "garage" else 0; count["with a number"] += no > 0
             out[f"{i}_{j}"].append(([SHOP_KINDS + list(KINDS).index(kind), 0, 0, int(min(255, max(0, round(best[3] * 10)))), no, i, j, b["n"]], p.reshape(-1)))
         if near and sides:
             c = max(b["solid"], key=lambda p: p.area).representative_point(); far = float(np.hypot(c.x - near[0], c.y - near[1]))
-            if far < near[2]: say.append((far, f"at [{c.x:.0f}, {c.y:.0f}]  {next(n for n, v in KINDS_OF.items() if v == b['style'])}, wall #{bytes(b['rgb']).hex()}, {high:.0f} m high, floors of {b['floor']:.1f} m, {area:.0f} m2 {'  ' + told[0] if told else ''}",
+            if far < near[2]: say.append((far, f"at [{c.x:.0f}, {c.y:.0f}]  {next((n for n, v in KINDS_OF.items() if v == b['style']), 'house')}, wall #{bytes(b['rgb']).hex()}, {high:.0f} m high, floors of {b['floor']:.1f} m, {area:.0f} m2 {'  ' + told[0] if told else ''}",
                 "   address: " + (", ".join(f"{min(n)}{'-' + str(max(n)) if len(set(n)) > 1 else ''} {s}" for s, n in homes[k].items()) or "none"), "   sides: " + ", ".join(f"{s or 'back'} {sum(w[2] for w in l):.0f} m" for s, l in sides.items()), f"   shops: {len(taken[k]) - len(has)}, doors: " + (", ".join(f"{d[1]} on {d[0]} at {d[2]}" for d in has) or "none")))
     if near:                                            # only say what stands there, write nothing
         for r in sorted(say, key=lambda r: r[0]): print("\n".join(r[1:]))
         return
-    repaint(B, known); size = 0
+    repaint(B, known); size = raised = 0; dock = docks()
     for id_ in sorted(set(files) | set(out)):
         m, rec, wall = files.get(id_, (dict(names=[""], step=.01), np.zeros((0, FIELDS), np.int16), np.zeros((0, 4), np.int32))); names = list(m["names"]); none = names.index("") if "" in names else len(names); names += [""] * (none == len(names)); own = out.get(id_, [])
         for r, _ in own: r[1] = r[2] = none
-        size += write(f"shops/{id_}.bin", dict(wall=np.concatenate([wall, np.array([w for _, w in own], np.int32).reshape(-1, 4)]).astype(np.int32).reshape(-1), rec=np.concatenate([rec, np.array([r for r, _ in own], np.int16).reshape(-1, FIELDS)]).astype(np.int16).reshape(-1)), {**m, "names": names})      # and keeps what step 11 says about them, such as the signs of well-known places
+        wall = np.concatenate([wall, np.array([w for _, w in own], np.int32).reshape(-1, 4)]); floors = {k: z for k, w in enumerate(wall) if (z := dock(w * .01)) is not None}; raised += len(floors)
+        size += write(f"shops/{id_}.bin", dict(wall=wall.astype(np.int32).reshape(-1), rec=np.concatenate([rec, np.array([r for r, _ in own], np.int16).reshape(-1, FIELDS)]).astype(np.int16).reshape(-1)), {**{q: v for q, v in m.items() if q != "floors"}, "names": names, "step": .01, **({"floors": floors} if floors else {})})
     m, _ = read("shops.bin"); write("shops.bin", {}, dict(types=m["types"][:SHOP_KINDS] + list(KINDS), tiles=sorted(set(files) | set(out))))
-    print(aged, "office blocks got the look of their decade;", sum(count[k] for k in KINDS), "doors besides shops", dict(count), size >> 10, "KB in", len(set(files) | set(out)), "tiles;", len(known), "buildings that somebody described"); [print("  no room for", *x) for x in lost]
+    print(aged, "office blocks got the look of their decade;", sum(count[k] for k in KINDS), "doors besides shops", dict(count), raised, "fronts on loading docks;", size >> 10, "KB in", len(set(files) | set(out)), "tiles;", len(known), "buildings that somebody described"); [print("  no room for", *x) for x in lost]
 
 
 if __name__ == "__main__": main()
