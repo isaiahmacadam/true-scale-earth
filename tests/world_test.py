@@ -5,7 +5,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).parents[1]
 sys.path.insert(0, str(ROOT / "pipeline"))
-import shapely
 import looks
 from check_place import wrong_place, wrong_sources
 
@@ -44,8 +43,8 @@ class Notes(unittest.TestCase):
     HEAD = "lat,lon,number,storeys,wall,colour,ground_floor,recognise,link,photographer,date,link_2,photographer_2,date_2\n"
     B = {"id": "27b09a59-ce53", "sub": None, "cls": "office", "top": 12, "front": 0, "area": 300, "name": None}
 
-    def setUp(self): looks._rows = {}, {}; looks._yards = shapely.STRtree([])        # no downloaded land use is needed here
-    def tearDown(self): looks._rows = None
+    def setUp(self): looks._rows = {}, {}; self.land, looks.on_land = looks.on_land, lambda *_: False        # no downloaded land use is needed here
+    def tearDown(self): looks._rows = None; looks.on_land = self.land
 
     def test_a_note_finds_its_building_or_none(self):
         with tempfile.TemporaryDirectory() as d:
