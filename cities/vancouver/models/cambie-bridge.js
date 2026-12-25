@@ -6,8 +6,8 @@
 // post-tensioned concrete without a break: https://en.wikipedia.org/wiki/Cambie_Bridge, read December 2026. The bands: the City's register of
 // public art. Guessed: how the girders grow deeper and by how much, the square pairs of piers, the piers on land (where no road or path is mapped), each boulder. 3D made with: Claude Opus 5.6
 // The artwork belongs to its artists and stays outside the open licence, see CREDITS.md. PLAIN leaves the piers bare.
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
+import { shoreRocks } from '../../../src/world/shorerocks.js';
 import { visited } from '../../../src/world/later.js';
 
 export const PLAIN = { bands: false };
@@ -17,7 +17,7 @@ export const at = { x: AXIS(1412), y: -1412, radius: 215 };
 
 const concrete = { c: '#a59d8d', r: .92, finish: FINISH.concrete }, soffit = { c: '#8f897c', r: .95, finish: FINISH.concrete }, pier = { c: '#a89e8b', r: .92, finish: FINISH.concrete }, core = { c: '#77746a', r: .97, finish: FINISH.crag };
 const BANDS = [[5, '#c4d4de'], [4.35, '#8fbfdd'], [3.7, '#4fa3d3'], [3.05, '#2a8bc8'], [2.4, '#1b79b8']];      // from the top down, metres above the sea
-const ROCKS = ['#a5a198', '#b3ada0', '#95938c', '#b8ad97', '#9d9582'], PIERS = [...LAND, ...SHORE, ...WATER].sort((a, b) => a - b), MID = 2.7;
+const PIERS = [...LAND, ...SHORE, ...WATER].sort((a, b) => a - b), MID = 2.7;
 const chance = (n) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); }, P = (y, o, z) => [AXIS(y) + o, -y, z];
 const deep = (y) => (WATER.includes(y) ? 5.3 : SHORE.includes(y) ? 3.9 : MID);      // of a girder at a pier, from the road down
 
@@ -60,19 +60,10 @@ export function build(s) {
     for (let k = 0; k < N; k++) for (let j = 1; j < R.length; j++) { const a = (k + .5) / N * 2 * Math.PI; face(s, spot(R[j - 1], k), spot(R[j - 1], k + 1), spot(R[j], k + 1), spot(R[j], k), [Math.cos(a), -Math.sin(a), .8], core); }
     s.raw(Array.from({ length: N }, (_, k) => [P(y, 0, 2.1), spot(R[3], k + 1), spot(R[3], k)]).flat().flatMap(([a, b, c]) => [a, c, -b]), core);
     s.solid(Array.from({ length: N }, (_, k) => spot(R[1], k).slice(0, 2)), 1.6);
-    const row = (d, j) => { for (let k = 0; k < [34, 30, 24, 17, 9][j]; k++) {
-      const n = y * 7 + j * 100 + k, z = [-.55, .15, .85, 1.5, 1.85][j], u = [13.6, 12.2, 10.7, 8.6, 5][j], v = [7.6, 6.4, 4.9, 3.1, 1.3][j], a = (k + chance(n) * .7) / [34, 30, 24, 17, 9][j] * 2 * Math.PI; rock(d, P(y + Math.sin(a) * v, Math.cos(a) * u, z + chance(n + .3) * .25), 1.05 + chance(n + .5) * .95, n);
-    } };
-    visited(s, [AXIS(y), -y], 330, [0, 1, 2, 3, 4].map((j) => (d) => row(d, j)));
+    const list = []; for (let j = 0; j < 5; j++) for (let k = 0; k < [34, 30, 24, 17, 9][j]; k++) {
+      const n = y * 7 + j * 100 + k, z = [-.55, .15, .85, 1.5, 1.85][j], u = [13.6, 12.2, 10.7, 8.6, 5][j], v = [7.6, 6.4, 4.9, 3.1, 1.3][j], a = (k + chance(n) * .7) / [34, 30, 24, 17, 9][j] * 2 * Math.PI; list.push([...P(y + Math.sin(a) * v, Math.cos(a) * u, z + chance(n + .3) * .25), 1.5 + chance(n + .5) * 1.4]);
+    }
+    visited(s, [AXIS(y), -y], 330, [(d) => shoreRocks(d, list, 1.25)]);
   }
 }
 
-// a split stone with flat sides and sharp edges
-function rock(s, [x, y, z], size, n) {
-  const g = new THREE.IcosahedronGeometry(1, 0).attributes.position, a = chance(n + .1) * 6.28, tip = (chance(n + .2) - .5) * .9, long = 1 + chance(n + .4) * .6, Q = [], moved = new Map();
-  for (let i = 0; i < g.count; i++) {
-    const v = [g.getX(i), g.getY(i), g.getZ(i)], key = v.map((q) => q.toFixed(2)).join(); if (!moved.has(key)) moved.set(key, .72 + .5 * chance(n + moved.size * 1.7));
-    const f = moved.get(key) * size * .62, u = v[0] * f * long, w = v[1] * f, h = v[2] * f * .75, t = u * Math.cos(tip) - h * Math.sin(tip), up = u * Math.sin(tip) + h * Math.cos(tip); Q.push(x + t * Math.cos(a) - w * Math.sin(a), z + up, -(y + t * Math.sin(a) + w * Math.cos(a)));
-  }
-  s.raw(Q, { c: ROCKS[Math.floor(chance(n + .6) * ROCKS.length)], r: .96, finish: FINISH.crag });
-}

@@ -11,7 +11,7 @@ import { FINISH } from '../../../src/world/site.js';
 
 export const PLAIN = [];                              // 'crab' puts a plain block in its place
 export const at = { x: -1713.5, y: -947.5, radius: 24 };
-const { PI, cos, sin, atan2, hypot } = Math, WATER = 10.36, BED = 9.9, RIM = 10.62, F = [-.304, -.953], pt = ([x, y, z]) => [at.x - F[1] * x + F[0] * y, at.y + F[0] * x + F[1] * y, WATER + z];
+const { PI, cos, sin, atan2, hypot } = Math, WATER = 10.36, BED = 9.9, RIM = 10.62, UP = 11.02, F = [-.304, -.953], pt = ([x, y, z]) => [at.x - F[1] * x + F[0] * y, at.y + F[0] * x + F[1] * y, WATER + z];
 const steel = { c: '#7f7a6c', r: .30, m: .8 }, bright = { c: '#a09a8a', r: .26, m: .82 }, brown = { c: '#665c49', r: .36, m: .75 }, deep = { c: '#2c2a26', r: .6, m: .5 };
 const white = { c: '#d6d2c8', r: .84, finish: FINISH.concrete }, curb = { c: '#9d988e', r: .9, finish: FINISH.concrete }, floor = { c: '#9fbfc4', r: .8 }, wood = { c: '#7d6248', r: .85 }, soil = { c: '#3b2f25', r: 1 };
 
@@ -57,10 +57,11 @@ export function build(s) {
   const c = [-1707.3, -930.8], R = 22.37, D = [-1706, -924], W = 19.5, ring = ([x, y], r, a, b, n) => Array.from({ length: n + 1 }, (_, i) => { const t = a + (b - a) * i / n; return [x + cos(t) * r, y + sin(t) * r]; });
   const a0 = atan2(-6, -21.7) + 2 * PI, a1 = atan2(-20.4, 9.2) + 2 * PI, rim = ring(c, R, a0, a1, 34), wall = ring(D, W, atan2(-20.6, 8.0) + 2 * PI, atan2(-9.6, -20.0) + 2 * PI, 26), pool = [...rim, ...wall], S = c.map((v, k) => v), lift = (p, z) => [p[0], p[1], z];
   s.clear(pool, BED); s.ground(pool.map((p) => lift(p, BED)), floor); s.extra.push(poolWater(pool, WATER, () => WATER - BED));
-  const strip = (line, dz, style) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k + 1 < dz.length; k++) { const p = (j, [r, z]) => { const [x, y, o] = line[j], l = hypot(x - o[0], y - o[1]); return [o[0] + (x - o[0]) * (l + r) / l, o[1] + (y - o[1]) * (l + r) / l, z]; }; s.panel(p(i, dz[k]), p(i + 1, dz[k]), p(i + 1, dz[k + 1]), p(i, dz[k + 1]), style); } };
-  strip(rim.map(([x, y]) => [x, y, S]).reverse(), [[0, BED - .1], [0, RIM - .02], [.02, RIM], [.36, RIM], [.38, RIM - .02], [.38, RIM - .6]], curb);
-  strip(wall.map(([x, y]) => [x, y, D]), [[0, BED - .1], [0, RIM]], curb);
-  for (const e of [[rim.at(-1), wall[0]], [wall.at(-1), rim[0]]]) { const [p, q] = e, l = hypot(q[0] - p[0], q[1] - p[1]), o = [(q[1] - p[1]) / l * .3, -(q[0] - p[0]) / l * .3], out = (v, z) => [v[0] + o[0], v[1] + o[1], z]; s.panel(lift(q, BED - .1), lift(p, BED - .1), lift(p, RIM), lift(q, RIM), curb).panel(lift(p, RIM), out(p, RIM), out(q, RIM), lift(q, RIM), curb).panel(out(p, RIM - .6), out(q, RIM - .6), out(q, RIM), out(p, RIM), curb); }
+  const strip = (line, dz, style) => { for (let i = 0; i + 1 < line.length; i++) for (let k = 0; k + 1 < dz.length; k++) { const p = (j, [r, z]) => { const [x, y, o, up = 0] = line[j], l = hypot(x - o[0], y - o[1]); return [o[0] + (x - o[0]) * (l + r) / l, o[1] + (y - o[1]) * (l + r) / l, z < WATER ? z : z + up]; }; s.panel(p(i, dz[k]), p(i + 1, dz[k]), p(i + 1, dz[k + 1]), p(i, dz[k + 1]), style); } };
+  const rise = ([x, y]) => { const l = hypot(x - c[0], y - c[1]); return Math.max(0, ...[0, .38].map((d) => s.height([c[0] + (x - c[0]) * (l + d) / l, c[1] + (y - c[1]) * (l + d) / l]) + .06 - RIM)); };      // the plaza is not level, and the rim stands out of it all the way
+  strip(rim.map((q) => [...q, S, rise(q)]).reverse(), [[0, BED - .1], [0, RIM - .02], [.02, RIM], [.36, RIM], [.38, RIM - .02], [.38, RIM - .6]], curb);
+  strip(wall.map(([x, y]) => [x, y, D]), [[0, BED - .1], [0, UP]], curb);      // up to the ramp: below its edge one looks at this wall
+  for (const e of [[rim.at(-1), wall[0]], [wall.at(-1), rim[0]]]) { const [p, q] = e, l = hypot(q[0] - p[0], q[1] - p[1]), [hp, hq] = [p, q].map((v) => RIM + (rim.includes(v) ? rise(v) : 0)), o = [(q[1] - p[1]) / l * .3, -(q[0] - p[0]) / l * .3], out = (v, z) => [v[0] + o[0], v[1] + o[1], z]; s.panel(lift(q, BED - .1), lift(p, BED - .1), lift(p, hp), lift(q, hq), curb).panel(lift(p, hp), out(p, hp), out(q, hq), lift(q, hq), curb).panel(out(p, RIM - .6), out(q, RIM - .6), out(q, hq), out(p, hp), curb); }
   // benches and round tubs of flowers along the rim
   const spot = (t, r) => [c[0] + cos(t) * r, c[1] + sin(t) * r];
   visited(s, [at.x, at.y], 130, [(d) => {

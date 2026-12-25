@@ -6,8 +6,8 @@
 // and the roof (within about half a metre). Looks: photos of 2012 and 2022 from Wikimedia Commons, video stills of 2025.
 // Guesses: what stands inside the shops, the doors and vents under the promenade, the stones on the north side.
 // 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
+import { shoreRocks } from '../../../src/world/shorerocks.js';
 import { black, bollards, edge, lampglow, post, steel, tube, white } from './convention-centre-finishes.js';
 
 const metal = { c: '#5d6265', r: .5, m: .4, finish: FINISH.ribs }, slats = { c: '#4b443f', r: .75, finish: FINISH.slats, run: .55 }, floor = { c: '#6d6a65', r: .8, finish: FINISH.slabs }, column = { c: '#868d91', r: .38, m: .55 };
@@ -30,7 +30,10 @@ export const A = 18.05, B = 25.3, C = 33.5;            // the terrace at the wes
 export const RIM_A = [[343.5, 583.3], [349.8, 590.2], [408.5, 566.6], [429.8, 557.9], EAST(-7.5, .5), EAST(97, .5)], RIM_B = [[430.2, 558.9], EAST(-9.5, .5)], RIM_C = [[430.8, 560.1], EAST(-11, .5)];
 const SHOPS = [[343.5, 583.3, 9.46], [375, 570.4, 9.42], [407, 557.5, 9.42], [428, 549, 9.42], [457, 537, 9.42], [475.5, 529.3, 9.42], EAST(6, -2.7, 9.6), EAST(16.8, -2.7, 9.6), EAST(33.4, -2.7, 9.55), EAST(51.3, -2.7, 10.4), EAST(72.7, -2.7, 11.35), EAST(96, -2.7, 12.5)];
 
-export function harbour(s, under) { ceilings(s); shops(s); terraces(s, under); columns(s, under); patio(s); }
+export function harbour(s, under) { ceilings(s); shops(s); terraces(s, under); columns(s, under); patio(s); ends(s); }
+
+// at both ends the side wall of the service level goes on to the wall of the quay beside it: through the opening one saw the open water behind
+function ends(s) { for (const [a, b, top] of [[[350.33, 591.53], [351.5, 594.4], 9.2], [[443.29, 440.14], [444.3, 439.5], 12.28]]) s.panel(up(a, -2), up(b, -2), up(b, top), up(a, top), rough).panel(up(b, -2), up(a, -2), up(a, top), up(b, top), rough); }
 
 function plate(s, rim, inner, z, thick, look) { s.face([...rim, ...inner].map((p) => up(p, z)), floor); s.face([...rim, ...inner].map((p) => up(p, z - thick)), look, false); }
 // the metal edge of a terrace with a glass rail behind it
@@ -110,7 +113,7 @@ export function below(s, rim) {
   for (const [x, y, , ux, uy] of along(line_(1.9, 0), 3.1)) s.rod([x, y, -3], [x, y, 1.9], .17, beam, 6);
   // stones at its foot on the north side, and round the corner
   const a = at(.45, 2), b = at(1.7, .9).map((p, i) => up(p, .9 + .25 * Math.sin(i * 5))), c = at(4.2, -1.2); for (let i = 0; i < e; i++) { s.panel(a[i], b[i], b[i + 1], a[i + 1], stones); s.panel(b[i], c[i], c[i + 1], b[i + 1], stones); }
-  for (const [x, y, , ux, uy] of along(at(1.9, 0).slice(0, e + 2), 1.15)) { const k = Math.abs(Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1, r = .4 + k * .5, o = (k * 7 % 1 - .5) * 2.4; s.kit.add(rock(r, k), stones, x - uy * o, .75 - o * .55, -(y + ux * o), k * 6, k * 9, 0); }
+  shoreRocks(s, along(at(1.9, 0).slice(0, e + 2), .8).map(([x, y, , ux, uy]) => { const k = Math.abs(Math.sin(x * 12.9 + y * 78.2) * 43758.5) % 1, o = (k * 7 % 1 - .5) * 2.4; return [x - uy * o, y + ux * o, .75 - o * .55, .5 + k * .9]; }));
   // the service level: floor, wall at the back with doors, vents and lamps
   const f0 = at(-1.2, FLOOR), f1 = at(-11.5, FLOOR); for (let i = 0; i < n - 1; i++) { s.face([f0[i], f0[i + 1], f1[i + 1], f1[i]], bay); const h = (j) => rim[j][2] - 1.1; s.panel(f1[i], f1[i + 1], up(f1[i + 1], h(i + 1)), up(f1[i], h(i)), back); }
   along(f1, 7.5).forEach(([x, y, z, ux, uy], i) => { const q = Math.atan2(uy, ux), p = [x - uy * .12, y + ux * .12], put = (d, h, l, k, look, o = 0) => s.box(p[0] + ux * d - uy * o, p[1] + uy * d + ux * o, z + h, l, .12, k, look, q);
@@ -123,8 +126,6 @@ export function below(s, rim) {
   const k = shift(rim, -.7); s.panel(up(k[n - 3], 8.6), up(k[n - 2], 8.6), up(k[n - 2], rim[n - 2][2] - 1), up(k[n - 3], rim[n - 3][2] - 1), { c: '#a7a9a7', r: .7, finish: FINISH.panels }); s.panel(up(k[n - 2], 8.6), up(k[n - 1], 8.6), up(k[n - 1], rim[n - 1][2] - 1), up(k[n - 2], rim[n - 2][2] - 1), { c: '#39474b', r: .1, m: .3 }); s.coping([k[n - 3], k[n - 2], k[n - 1]].map((p) => up(p, 8.2)), .42, .5, line, { solid: false, sink: 0 });
   for (const [x, y] of along([k[n - 2], k[n - 1]].map((p) => [...p.slice(0, 2), 0]), 1.6)) s.rod([x, y, 8.6], [x, y, 10.4], .05, line, 4);
 }
-// a stone with flat faces
-function rock(r, k) { const g = new THREE.IcosahedronGeometry(r, 0), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (.55 + .3 * k)); g.computeVertexNormals(); return g; }
 
 // --- on the walk --------------------------------------------------------------------------------------------------------
 // The low concrete wall between the bike path and the walk under the ceiling, in pieces that end in square blocks, with black
