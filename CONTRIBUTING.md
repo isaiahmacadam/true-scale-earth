@@ -123,6 +123,15 @@ Accuracy comes first, so whoever builds a place tests it like somebody who doubt
 
 A reviewer repeats one of the five, and the two checks run again on GitHub.
 
+## Version numbers
+
+Nobody writes a version number. When the website is built, `tools/number.mjs` counts them from the project's history:
+
+- **The game**, such as `Version 1.51`: every change that is taken in raises the last number by one. The maintainer raises the first one for a great step, in `package.json`. The last one never starts over.
+- **Every city** counts only the changes in `cities/<city>/` and `public/data/<city>/`, and keeps its own date, because every city grows at its own pace. A new city counts from its first day.
+
+So put what belongs to one city into that city's folders. Then it counts for the right place. Your line in [CHANGELOG.md](CHANGELOG.md) is what players read under "What's new". A build on your own computer says `Test` and the short name of its last commit instead of a number.
+
 ## Efficiency pass
 
 Every AI model does this as a step of its own, once the work looks right and before it is submitted. People are welcome to do it too. It is only needed when you changed what is drawn or what gets downloaded.

@@ -72,8 +72,9 @@ ${FLOOR}
       float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
       if (crag > 0.) {
         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
-        #define SIDES(f) (side < .001 ? f(a_) : side > .999 ? f(b_) : mix(f(a_), f(b_), side))
-        #define BULGE(v) (fbm(v * vec2(.16, .22)) * 1.5 + fbm(v * vec2(.7, .5) + 5.) * .25 + near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, CRACK(v)))))
+        side = side < .001 ? 0. : side > .999 ? 1. : side;
+        #define SIDES(f) (side <= 0. ? f(a_) : side >= 1. ? f(b_) : mix(f(a_), f(b_), side))
+        #define BULGE(v) (fbm(v * vec2(.16, .22)) * 1.5 + fbm(v * vec2(.7, .5) + 5.) * .25)
         // cracks along the beds of the rock and a few across them
         #define CRACK(v) min(abs(vnoise(v * vec2(.05, .55) + fbm(v * vec2(.5, 1.3)) * .22) - .5) * 1.4 + step(vnoise(v * .17 + 3.), .56), abs(vnoise(v * vec2(.42, .035) + fbm(v * vec2(1.3, .5) + 7.) * .20 + 60.) - .5) * 1.4 + step(vnoise(v * vec2(.21, .1) + 80.), .60))
         // blocks that broke away leave edges and corners, not only soft bulges
@@ -84,12 +85,18 @@ ${FLOOR}
         #define WASH(v) fbm(v * vec2(.10, .13) + 47.)
         #define GRIT(v) (vnoise(v * 7.) * .35 + vnoise(v * 23.) * .35 + vnoise(v * 71.) * .3)
         #define SPECK(v) (texture(uSurf, vec3(v / 2.3, ${L('path')})).rgb * texture(uSurf, vec3(v.yx / 7.9 + .37, ${L('path')})).rgb)
-        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH), dot_ = length(dFdx(vW)) + length(dFdy(vW)), crease_ = SIDES(CREASE) * (1. - smoothstep(.12, .45, dot_)), fine_ = 1. - smoothstep(.03, .11, dot_), chip_ = fine_ > 0. ? SIDES(CHIP) * fine_ : 0.; high -= crease_ * .42 + chip_ * .10;
+        float dot_ = length(dFdx(vW)) + length(dFdy(vW)), fine_ = 1. - smoothstep(.03, .11, dot_), high = 0., stain = 0., wash = 0., crease_ = 0., chip_ = 0., lichen_ = 0., grain_ = 0., split_ = 0.;
+        // Seen from two sides, and mixed where the rock turns. As a loop, because all this noise written out four times took Windows two minutes to translate, and nobody gets into the city before
+        for (int k = side < 1. ? 0 : 1, end_ = side > 0. ? 2 : 1; k < end_; k++) {
+          vec2 v = k == 0 ? a_ : b_; float w = k == 0 ? 1. - side : side; high += BULGE(v) * w; stain += STAIN(v) * w; wash += WASH(v) * w; crease_ += CREASE(v) * w; lichen_ += LICHEN(v) * w; if (fine_ > 0.) chip_ += CHIP(v) * w;
+          if (near_c > 0.) { float crack = CRACK(v); high += near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, crack))) * w; split_ += crack * w; grain_ += GRIT(v) * w; }
+        }
+        crease_ *= 1. - smoothstep(.12, .45, dot_); chip_ *= fine_; high -= crease_ * .42 + chip_ * .10;
         // it broke along its beds: a groove in the shade under each ledge, and ferns and grass where soil lies on it
         float along_ = vW.x - vW.z, bed_ = vW.y * .46 + (vW.x + vW.z) * .03 + vnoise(vec2(vW.y * .33, 3.)) * 1.3 + fbm(vec2(along_ * .055, vW.y * .04)) * 3.4 + fbm(vec2(along_ * .42, vW.y * .3) + 9.) * .75, step_ = floor(bed_), up_ = bed_ - step_, ledge_ = smoothstep(.44, .66, vnoise(vec2(along_ * .15 + step_ * 7.3, step_ * 3.1))) * (1. - smoothstep(.12, .4, length(vec2(dFdx(vW.y), dFdy(vW.y))))), lip_ = smoothstep(.0, .16, up_) * (1. - smoothstep(.80, 1., up_)), tuft_ = ledge_ * (1. - smoothstep(.05, .34, min(up_, (1. - up_) * 1.5))) * smoothstep(.50, .64, vnoise(vec2(along_ * .7 + step_ * 5., vW.y * .5)) * .55 + vnoise(vec2(along_ * 3.1, vW.y * 4.)) * .45);
         high += ledge_ * lip_ * .6;
         vec3 stone_ = mix(vec3(.235, .185, .138), vec3(.455, .375, .275), smoothstep(.3, .72, stain)); stone_ = mix(stone_, vec3(.235, .24, .25), smoothstep(.52, .70, wash) * .65);
-        stone_ *= SIDES(SPECK) / vec3(.0250, .0228, .0192) * mix(1.10, .66, smoothstep(.70, 1., crease_)) * mix(1.06, .78, smoothstep(.72, 1., chip_)) * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
+        stone_ *= SIDES(SPECK) / vec3(.0250, .0228, .0192) * mix(1.10, .66, smoothstep(.70, 1., crease_)) * mix(1.06, .78, smoothstep(.72, 1., chip_)) * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, lichen_) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
         vec3 dx_ = dFdx(vW), dy_ = dFdy(vW), r1 = cross(dy_, N), r2 = cross(N, dx_); float dt_ = dot(dx_, r1); bump_ = normalize(abs(dt_) * N - clamp(sign(dt_) * (dFdx(high) * r1 + dFdy(high) * r2), -abs(dt_), abs(dt_)) * .8);
         bump_ = normalize(mix(N, bump_, mix(.35, 1., smoothstep(.02, .30, dot(N, uSun)))));      // where the sun only grazes the rock, a bump would shine alone
         col = mix(col, stone_, crag); r = mix(r, .92, crag);

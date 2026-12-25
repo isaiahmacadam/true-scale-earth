@@ -1,9 +1,11 @@
 # What changed
 
-Newest first. Add one line under "Next" when players will notice your change. The maintainer gives out the version numbers: the last number for fixes, the middle one for new places and features.
+Newest first. Add one line under "Next" when players will notice your change. Keep the first sentence under 120 letters and let it say everything a player needs: the game shows it by itself under "What's new" on the start page. Version numbers count by themselves, so never write one: see [Version numbers](CONTRIBUTING.md#version-numbers).
 
 ## Next
 
+- The start page says which version you are playing and from which day. Press it to see what is new.
+- The city opens much sooner on Windows, in Firefox, Chrome and Edge. On some computers the page used to freeze for minutes or never got there. Everything looks the same, and the start needs less memory.
 - Left to himself, Davie climbs over the ridge of a pitched roof in time. He used to pass some of them by half a metre.
 - Much smoother where many trees stand, as in Stanley Park and around Lost Lagoon: a tree that is hidden behind others no longer gets its light and shade worked out. The picture is the same.
 - Smoother on phones and computers: the shadows of buildings, lamp posts and parked cars are kept from picture to picture, and only what moves is drawn anew.

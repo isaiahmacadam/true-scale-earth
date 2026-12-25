@@ -33,8 +33,14 @@ uniform highp sampler2DArray uSurf, uSurfN;
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
-float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }
+// The noise is in every surface, over two hundred times in the ground alone. So the four corners are worked out together, and in fbm() the four sizes too: the same numbers from a third
+// of the steps. Windows translates each of these steps by itself, and needed minutes for the ground.
+vec4 h21x4(vec4 x, vec4 y){ x = fract(x * .1031); y = fract(y * .1031); vec4 d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33); return fract((x + d + (y + d)) * (x + d)); }
+float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = h21x4(i.x + vec4(0., 1., 0., 1.), i.y + vec4(0., 0., 1., 1.)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+float fbm(vec2 p){
+  vec4 x = p.x * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), y = p.y * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), i = floor(x), j = floor(y); x -= i; y -= j; x = x * x * (3. - 2. * x); y = y * y * (3. - 2. * y);
+  return dot(mix(mix(h21x4(i, j), h21x4(i + 1., j), x), mix(h21x4(i, j + 1.), h21x4(i + 1., j + 1.), x), y), vec4(.5, .25, .125, .0625));
+}
 ${SKY}uniform sampler2D uSkyA, uSkyB, uSkySoft; uniform float uSkyMix;
 // rgb: the light of the sky with its clouds, a: how much of the sun, moon and stars shows through
 vec4 skyMap(vec3 d, float soft){ vec2 u = skyPlace(d); return mix(textureLod(uSkyA, u, soft), textureLod(uSkyB, u, soft), uSkyMix); }

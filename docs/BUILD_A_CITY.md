@@ -32,6 +32,8 @@ The mix belongs in `cities/<city>/people.json`, beside how full each street is. 
 
 **Every city has a maintainer.** That person decides the borders, defines the packs and joins finished ones to the map. [Who lets what in](REVIEWS.md) is the same in every city. The city's entry in `packs/regions/` names them.
 
+**Every city counts its own updates.** Whatever changes in `cities/<city>/` or `public/data/<city>/` raises its number by itself, so nobody writes one: [Version numbers](../CONTRIBUTING.md#version-numbers).
+
 **Every city can be joined to the others later.** Write its true position on Earth (`crs` and `origin` in `city.json`) and what its heights are measured from. Never move, turn or stretch a city to make something fit. The land between two cities can then be filled with coarse height data, and nobody has to rebuild anything.
 
 ## Start a new city

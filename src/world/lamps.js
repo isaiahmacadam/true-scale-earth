@@ -13,8 +13,7 @@ export const SHORE = 42;      // how close to the water a lamp must be to mirror
 export class Lamps {
   constructor(renderer, scene, man, terrain, CELL = 3) {      // metres, the size of a map cell
     this.r = renderer; this.scene = scene; this.terrain = terrain; this.sea = man.seaLevel; this.list = []; this.bulbs = []; const [x0, y0, x1, y1] = man.extent;
-    // For each spot: the light that falls on it, and weighted by that light the height of its lamps and the way to them.
-    this.rt = new THREE.WebGLRenderTarget(Math.round((x1 - x0) / CELL), Math.round((y1 - y0) / CELL), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uLamps.value = this.rt.texture;
+    this.map = [Math.round((x1 - x0) / CELL), Math.round((y1 - y0) / CELL)]; this.rt = null; this.waits = [];      // the map of light is made at the first dusk, see pour()
     this.cam = new THREE.OrthographicCamera(x0, x1, y1, y0, -1, 1); this.sc = new THREE.Scene();
     this.pool = new THREE.ShaderMaterial({ blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, transparent: true,
       vertexShader: 'attribute vec4 lamp; varying vec4 vL; void main(){ vL = lamp; gl_Position = projectionMatrix * viewMatrix * vec4(position.xy, 0., 1.); gl_PointSize = lamp.x * 2. / ' + CELL.toFixed(1) + '; }',
@@ -26,7 +25,6 @@ export class Lamps {
       vertexShader: 'uniform float uPx, uRain; attribute float red; varying float vF, vR; void main(){ vR = red; vec4 p = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, s = uPx * (1.5 + uRain * 1.3) / d; gl_PointSize = clamp(s, 1.6, 120.); vF = smoothstep(3., 14., d) * clamp(s / 1.6, red > .5 ? .75 : .12, 1.); if (red > .5) gl_PointSize = clamp(s * 1.4, 3.2, 22.); }',
       fragmentShader: 'uniform float uNight; varying float vF, vR; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.6); gl_FragColor = vec4(mix(vec3(1., .85, .64) * .75, vec3(1.6, .05, .03), vR) * k * vF * uNight, 1.); }' });
     this.paths = import('./lamp-paths.js').then(({ Paths }) => new Paths(this)).catch((e) => { console.error('lamp paths', e); return { add() {}, show() {} }; });      // the paths of light on the water, not needed for the start
-    renderer.setRenderTarget(this.rt); const was = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.clear(); renderer.setClearColor(was, al); renderer.setRenderTarget(null);
   }
 
   wet(x, y) { return this.terrain.ground(x, y) < this.sea + .25; }
@@ -45,11 +43,22 @@ export class Lamps {
   // lights of a tile or a landmark: { x, y, z: height of the light, h: that height above its ground, reach, power, glow: seen from afar }
   add(list, group, red = []) {
     if (!list.length && !red.length) return; const seen = list.filter((l) => l.glow), at = (l) => l.flatMap(({ x, y, z }) => [x, z, -y]), shore = seen.filter((l) => this.byWater(l.x, l.y));
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.x, l.y, 0]), 3)); g.setAttribute('lamp', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.reach, l.h, l.z, l.power]), 4)); this.sc.clear(); const p = new THREE.Points(g, this.pool); p.frustumCulled = false; this.sc.add(p);
-    const old = this.r.getRenderTarget(), ac = this.r.autoClear; this.r.autoClear = false; this.r.setRenderTarget(this.rt); this.r.render(this.sc, this.cam); this.r.setRenderTarget(old); this.r.autoClear = ac; g.dispose();
+    if (list.length) this.waits.push(new Float32Array(list.flatMap((l) => [l.x, l.y, l.reach, l.h, l.z, l.power])));
     if (seen.length) this.bulbs.push([group, at(seen)]);
     if (seen.length || red.length) { const h = new THREE.BufferGeometry(), p = [...at(seen), ...red]; h.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); h.setAttribute('red', new THREE.Float32BufferAttribute(Array.from({ length: p.length / 3 }, (_, i) => +(i >= seen.length)), 1)); this.show(group, new THREE.Points(h, this.glow)); }
     if (shore.length) this.paths.then((p) => p.add(shore, group));
+  }
+  // Before each picture. By day nothing reads the map of light, and it takes 54 MB of the graphics card: nearly every visit begins by day. So the lamps wait in a list until dusk
+  // and then go onto it all at once, later ones as they come.
+  pour() {
+    if (!(U.uNight.value > 0) || !this.waits.length) return; const r = this.r, old = r.getRenderTarget(), ac = r.autoClear;
+    if (!this.rt) {      // For each spot: the light that falls on it, and weighted by that light the height of its lamps and the way to them.
+      this.rt = new THREE.WebGLRenderTarget(...this.map, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uLamps.value = this.rt.texture;
+      const was = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setClearColor(0, 0); r.setRenderTarget(this.rt); r.clear(); r.setClearColor(was, al);
+    }
+    const all = this.waits.splice(0), n = all.reduce((a, l) => a + l.length, 0) / 6, at = new Float32Array(n * 3), lamp = new Float32Array(n * 4); let k = 0; for (const l of all) for (let i = 0; i < l.length; i += 6, k++) { at.set([l[i], l[i + 1]], k * 3); lamp.set(l.subarray(i + 2, i + 6), k * 4); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('lamp', new THREE.BufferAttribute(lamp, 4)); this.sc.clear(); const p = new THREE.Points(g, this.pool); p.frustumCulled = false; this.sc.add(p);
+    r.autoClear = false; r.setRenderTarget(this.rt); r.render(this.sc, this.cam); r.setRenderTarget(old); r.autoClear = ac; this.sc.clear(); g.dispose();
   }
   show(group, m, order = 5) { m.renderOrder = order; m.visible = U.uNight.value > .05; group.add(m); this.list.push(m); }
 

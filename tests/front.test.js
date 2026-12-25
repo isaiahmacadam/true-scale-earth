@@ -5,7 +5,7 @@ import { HELP } from '../src/settings.js'; import { CREDIT, PLEDGE } from '../sr
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), sheet = (t) => t.match(/<section class="start">[\s\S]*?<\/section>/)[0], drawn = sheet(read('src/ui/ui.js'));
 
 test('the page shown first is the page the game draws, without the keys', () => {
-  const same = drawn.replace(/<button class="how"[\s\S]*?<\/button>/, '').replace(/ style="[^"]*"/, '').replace('class="pick" aria-expanded="false"', 'class="pick" disabled').replace('${esc(man.name)}', 'Vancouver').replace('${HELP}', HELP).replace('${CREDIT}', CREDIT).replace('${PLEDGE}', PLEDGE).replace(/>\s+</g, '><');
+  const same = drawn.replace(/<button class="how"[\s\S]*?<\/button>/, '').replace(/ style="[^"]*"/, '').replace('class="pick" aria-expanded="false"', 'class="pick" disabled').replace('class="news" aria-expanded="false"', 'class="news" disabled').replace("${root.querySelector('.news')?.innerHTML || ''}", '<!--version-->').replace('${esc(man.name)}', 'Vancouver').replace('${HELP}', HELP).replace('${CREDIT}', CREDIT).replace('${PLEDGE}', PLEDGE).replace(/>\s+</g, '><');
   assert.equal(sheet(read('index.html')).replace('<!--credit-->', CREDIT), same);
 });
 
