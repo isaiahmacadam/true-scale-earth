@@ -42,7 +42,7 @@ export function build(s) {
   s.run(foot.slice(0, 3), paving); s.run(foot.slice(3), paving); s.run([0, 1, 2].map((i) => [wall[i], back[i]]), paving); s.run(wall.slice(3).map((w, i) => [w, back[i + 3]]), paving);
   const up = [[531.4, -914, TERRACE], [531.4, -906, TERRACE]]; s.steps(WEST[3][0], WEST[2][0], up[0], up[1], pale); s.run([[up[1], back[2]], [up[0], back[3]]], paving);
   s.run(fine(LANE, 4).map(([a, b], i) => [a, mid(a, b, .5), b].map((p, k) => [p[0], p[1], i ? h(a) + k * .05 : null])), paving);
-  s.ledges(conc);
+  s.ledges(conc).hem();
 
   for (const line of [wall.slice(0, 3), wall.slice(3)]) { s.coping(line, .45, .35, pale); s.railing(line.map((p) => { const z = h(p); return [p[0], p[1], z + .4]; }), .75, rail); }
   for (const y of [-907.4, -910, -912.6]) { const a = [523.2, y], z = h(a); s.railing([[a[0], a[1], z + .1], [531.4, y, TERRACE]], 1, rail, 2); }

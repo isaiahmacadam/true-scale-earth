@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streets of hand-made buildings in two versions. A simple shape of every building is always there. The detailed ones are put
-// together only when the camera comes near, one building on every frame (or all at once after a jump to another place), and given back when it is far away again. So another
+// together only when the camera comes near, a few milliseconds on every frame (or all at once after a jump to another place), and given back when it is far away again. So another
 // street costs memory and drawing time only for those who are in it.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -9,6 +9,7 @@ import { pack } from './slim.js';
 import { away, handOver, onPhone, pixel, simplest } from './small.js';
 import { aside } from './afar.js';
 import { U } from '../core/shared.js';
+import { little } from '../core/bits.js';
 
 const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camera to a group: detailed, with its small parts, and how much further until it is given back
 const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
@@ -34,7 +35,7 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
   const refresh = (g) => { const to = simple.mesh.geometry.index, { own, start } = simple; if (g.made) to.array.fill(to.array[start + g.from], start + g.from, start + g.to); else to.array.set(own.subarray(g.from, g.to), start + g.from); to.addUpdateRange(start + g.from, g.to - g.from); to.needsUpdate = true; if (simple.mesh === mesh) mesh.visible = groups.some((q) => !q.made); };
   function* build(g) {
     const near = passing(terrain), fine = passing(terrain); for (const p of g.list) { p.near(near); yield; p.fine(fine); yield; }
-    const a = near.finish(); yield; const b = fine.finish(); yield; g.made = new THREE.Group().add(a, b); g.fine = b; g.work = null; shade(g); all.add(g.made); refresh(g);
+    const a = yield* near.finishing(); yield; const b = yield* fine.finishing(); yield; g.made = new THREE.Group().add(a, b); g.fine = b; g.work = null; shade(g); all.add(g.made); refresh(g);
   }
   // Phones draw no shadows of the small parts: the shadow of a moulding is finer than what a small screen shows, and every part would be drawn twice
   const shade = (g) => { const want = phones < 1 && onPhone() ? 0 : U.uLevel.value ? 2 : 1; if (g.casts === want) return; g.casts = want; [g.made.children[0], g.fine].forEach((half, i) => half.traverse((o) => { if (o.userData.casts ??= o.castShadow) o.castShadow = want > i; })); };
@@ -42,24 +43,24 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
   const was = new THREE.Vector3(1e6, 0, 0);
   const step = all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach() * (phones < 1 && onPhone() ? phones : 1); let next = null;
-    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > NEAR * k + GONE) drop(g); } else if (g.d < NEAR * k) { if (jump) { for (const _ of g.work || build(g)); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > NEAR * k + GONE) g.work = null; }
-    if (next) (next.work ||= build(next)).next();
+    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > NEAR * k + GONE) drop(g); } else if (g.d < NEAR * k) { if (jump) { little(g.work || build(g), true); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > NEAR * k + GONE) g.work = null; }
+    if (next) little(next.work ||= build(next));
   };
   s.moving.push(step);
   s.afterwards(function* (site) { for (const p of parts) { p.near(site); yield; p.fine(site); yield; } }); return groups;
 }
 
-// Small parts round one place that are put together when the camera comes within `reach` metres, one of `makes` on every frame (or all
+// Small parts round one place that are put together when the camera comes within `reach` metres, a few milliseconds on every frame (or all
 // at once after a jump), and given back further away. What has to be there from the start, walls to run into and lamps, goes
 // to `s` straight away with `solid`.
 export function visited(s, [x, y], reach, makes, { solid = false } = {}) {
   const { terrain } = s;
   if (solid) { const d = passing(terrain); for (const make of makes) make(d); for (const k of ['walls', 'rails', 'roofs', 'floors', 'lamps']) s[k].push(...d[k]); }
   const all = new THREE.Group(), was = new THREE.Vector3(1e6, 0, 0); all.userData.makes = makes; let work = null, made = null, moving = []; s.extra.push(all);
-  function* build() { const d = passing(terrain); for (const make of makes) { make(d); yield; } all.add(made = d.finish()); ({ moving } = d); work = null; }
+  function* build() { const d = passing(terrain); for (const make of makes) { make(d); yield; } made = yield* d.finishing(); all.add(made); ({ moving } = d); work = null; }
   const step = all.userData.settle = (...now) => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = Math.hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach;
-    if (all.visible && !made) { work ||= build(); if (jump) for (const _ of work); else work.next(); } else if (far > reach + 200) { if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
+    if (all.visible && !made) little(work ||= build(), jump); else if (far > reach + 200) { if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
     if (all.visible && made && now.length) for (const move of moving) move(...now);
   };
   s.moving.push(step); s.afterwards(function* (site) { for (const make of makes) { make(site); yield; } }); return all;

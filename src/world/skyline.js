@@ -4,6 +4,7 @@
 import { Blocks, gather } from '../city/blocks.js';
 
 const CELL = 2, FAR_CELL = 40, MARGIN = 2400;          // metres
+export const LOW = -1e9;
 const BIG = 5;                                         // cells of the fine map in one of the coarse map: 10 m, so that no thin tower slips between two looks
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
@@ -48,6 +49,12 @@ export class Skyline {
   chop() { return 1; }
   // metres from the ground to the roof there, 0 in the open
   roofAt(x, y) { return this.roof.get(clamp(Math.floor((x - this.e[0]) / CELL), 0, this.w - 1), clamp(Math.floor((y - this.e[1]) / CELL), 0, this.h - 1)); }
+  // no roof within the square of 16 m around a point reaches higher than this, roughly: worked out for 64 m at once when it is first asked for. LOW: there is none, nor in the whole 64 m
+  lid(x, y) {
+    const { roof, e } = this, i = clamp(Math.floor((x - e[0]) / CELL), 0, this.w - 1), j = clamp(Math.floor((y - e[1]) / CELL), 0, this.h - 1), n = roof.at[(j >> 5) * roof.bw + (i >> 5)]; if (!n) return LOW;
+    const l = this.lids ||= new Float32Array(roof.data.length / 64), k = n * 16; if (!l[k]) { const X = e[0] + (i >> 5) * 64, Y = e[1] + (j >> 5) * 64; let g = LOW; for (let v = 0; v <= 64; v += 16) for (let u = 0; u <= 64; u += 16) g = Math.max(g, this.t.ground(X + u, Y + v)); l.fill(g + 2, k, k + 16); for (let q = 0; q < 1024; q++) { const h = roof.data[n * 1024 + q], a = k + (q >> 8) * 4 + (q >> 3 & 3); if (g + 2 + h > l[a]) l[a] = g + 2 + h; } }
+    return l[k + (j >> 3 & 3) * 4 + (i >> 3 & 3)];
+  }
   roofOf(k) { return this.roof.get(k % this.w, k / this.w | 0); }      // of cell k
   // under a building, by the 2 m roof map
   roofed(x, y) { return this.roofAt(x, y) > 2; }

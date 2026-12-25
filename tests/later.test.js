@@ -40,7 +40,7 @@ test('small parts round a place come and go with the visitor, their walls and la
   const s = new Site({ ground: () => 0 }), post = (x) => (d) => { wall(d, x, 3); d.wall?.([x, 0], [x + 1, 0], 0, 2); d.lamp?.(x, 0, 3); }; visited(s, [1000, 0], 100, [post(1000), post(1010), post(1020)], { solid: true });
   assert.ok(s.lamps.length === 3 && s.kit.parts.length === 0, 'lamps at once, no shapes yet'); const g = s.finish(), count = () => { let n = 0; g.traverse((o) => { for (let p = o; p; p = p.parent) if (!p.visible) return; if (o.isMesh) n += o.geometry.index.count / 3; }); return n; };
   go(s, 2000, 2); assert.equal(count(), 0); go(s, 1010, 1); assert.equal(count(), 18, 'at once after a jump'); go(s, 1950, 1); assert.equal(count(), 0);
-  for (let x = 1130; x > 1090; x -= 10) go(s, x, 1); assert.equal(count(), 0, 'one at a time on the way'); go(s, 1090, 4); assert.equal(count(), 18);
+  for (let x = 1130; x > 1090; x -= 10) go(s, x, 1); assert.equal(count(), 0, 'a little at a time on the way'); go(s, 1090, 40); assert.equal(count(), 18);
 });
 test('phones draw no shadows of the small parts, and get them back with a better picture', () => {
   const { s } = street(), was = U.uLevel.value, small = () => { let on = 0, off = 0; s.extra[0].traverse((o) => { if (o.isMesh && o.receiveShadow && o !== s.extra[0].userData.simple.mesh) o.castShadow ? on++ : off++; }); return [on, off]; };

@@ -107,6 +107,7 @@ export function build(s) {
   const shaft = new THREE.CylinderGeometry(.5, .56, 1, 12, 1, true).translate(0, .5, 0), k = new Kit(); k.add(shaft, sand('#ad8a71')); s.instances(k.build(), posts, { finish: true });
   near(s, [405, -540], 230, (d) => { const E = new Front(d); for (const [f, h, e, cols = 4, rows = 4] of fine) E.bars(f, h, cols, rows, e, .07, iron); ring.concat(ang).forEach((_, i) => { const p = i <= 28 ? outer : arc, j = i <= 28 ? i : i - 29, a = p[Math.max(0, j - 1)], b = p[Math.min(p.length - 1, j + 1)], l = len(a, b), x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, f = frame([p[j][0] - x, p[j][1] - y], [p[j][0] + x, p[j][1] + y]); for (let t = 1; t <= (i <= 28 ? 4 : 3); t++) { const z = T0 + t * TIER - 1.75; F2(E, f, z); } }); E.done(); });
   function F2(E, f, z) { E.hole(f, .4, z - .1, 1.6, z + 1.1, [.55, z + .05, 1.45, z + .95], .08, { wall: stone, side: cap, pane: dark, d: .1 }); }
+  s.hem();
 }
 
 // ---- street level: shops along the passage, the library's own entrance, the glass ends of the passage ----

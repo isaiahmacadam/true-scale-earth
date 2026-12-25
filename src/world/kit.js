@@ -4,9 +4,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patch, closer, together, ALIKE } from '../core/shared.js';
 import { GLASS } from '../core/glass.js';
-import { rank } from './rank.js';
+import { whole } from '../core/bits.js';
+import { ranking } from './rank.js';
 import { sizeOf } from './small.js';
-import { compact } from './slim.js';
+import { bounds, compact } from './slim.js';
 
 const known = new Map(), col = (c) => { if (typeof c !== 'string') return new THREE.Color(c); let k = known.get(c); if (!k) known.set(c, k = new THREE.Color(c)); return k; };      // models name the same few colours again and again
 const M4 = new THREE.Matrix4(), N3 = new THREE.Matrix3(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
@@ -24,12 +25,12 @@ const thin = (g, thick) => { g.userData.thick = thick; return g; };
 const ROD = 1.6;      // m: a shape for afar (see afar.js) leaves everything thinner than this as it is, or a truss would lose its bars
 
 // All parts as one shape. mergeGeometries does the same for any kind of shape, by way of long lists of numbers
-const FORM = ['position', 'normal', 'color', 'kit'];
-function join(parts) {
+const FORM = ['position', 'normal', 'color', 'kit'], MANY = 60000;      // corner numbers written before there may be a pause, see bits.js
+function* join(parts) {
   if (parts.some((p) => Object.keys(p.attributes).length !== FORM.length || FORM.some((k) => !(p.attributes[k]?.array instanceof Float32Array)))) return mergeGeometries(parts, false);
   let n = 0, m = 0; for (const p of parts) { n += p.attributes.position.count; m += p.index.count; } const g = new THREE.BufferGeometry(), idx = new (n > 65535 ? Uint32Array : Uint16Array)(m);
-  for (const k of FORM) { const w = parts[0].attributes[k].itemSize, a = new Float32Array(n * w); let o = 0; for (const p of parts) { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); }
-  let v = 0, i = 0; for (const p of parts) { const q = p.index.array; for (let k = 0; k < q.length; k++) idx[i++] = q[k] + v; v += p.attributes.position.count; } g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
+  for (const k of FORM) { const w = parts[0].attributes[k].itemSize, a = new Float32Array(n * w); let o = 0; for (const p of parts) { a.set(p.attributes[k].array, o); o += p.attributes[k].array.length; } g.setAttribute(k, new THREE.BufferAttribute(a, w)); yield; }
+  let v = 0, i = 0, rest = MANY; for (const p of parts) { const q = p.index.array; for (let k = 0; k < q.length; k++) idx[i++] = q[k] + v; v += p.attributes.position.count; if (i > rest) { rest = i + MANY; yield; } } g.setIndex(new THREE.BufferAttribute(idx, 1)); return g;
 }
 
 export class Kit {
@@ -73,8 +74,10 @@ export class Kit {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(keep ? idx : orient(pos, idx)); const h = flat ? g.toNonIndexed() : g; h.computeVertexNormals(); return this.take(h, s);
   }
   // one geometry with the largest parts first, so that a distant model can leave out the small ones (see small.js)
-  build() {
-    rank(this.parts); const list = this.parts.map((p) => [sizeOf(p), p]).sort((a, b) => b[0] - a[0]), g = join(list.map(([, p]) => p)); this.parts = []; g.computeBoundingSphere();
+  build() { return whole(this.building()); }
+  // the same with pauses, for a model that is put together while somebody rides
+  *building() {
+    yield* ranking(this.parts); const list = []; let seen = 0; for (const p of this.parts) { list.push([sizeOf(p), p]); if ((seen += p.index.count) > MANY / 4) { seen = 0; yield; } } list.sort((a, b) => b[0] - a[0]); yield; const g = yield* join(list.map(([, p]) => p)); this.parts = []; yield* bounds(g);
     let n = 0; const steps = g.userData.steps = [], rods = g.userData.rods = []; for (const [size, p] of list) { if (p.userData.thick < ROD) if (rods.at(-1)?.[1] === n) rods.at(-1)[1] += p.index.count; else rods.push([n, n + p.index.count]); n += p.index.count; if (steps.length && steps.at(-1)[0] <= size * 1.02) steps.at(-1)[1] = n; else steps.push([size, n]); } return g;
   }
 }
