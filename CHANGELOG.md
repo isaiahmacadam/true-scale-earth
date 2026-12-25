@@ -12,6 +12,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Plazas are one floor from edge to edge. Strips of asphalt no longer cut through the paving where a bike path or a footpath crosses, unless the scan shows such a strip.
 - Shrubs in parks look grown, not clipped into balls, and keep off paths, steps and water.
 - People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
+- Smoother near the water and in parks, most of all on phones: finding out which buildings stand hidden behind others takes about a tenth of the time.
 - Walk round the Harding memorial, the Queen Victoria fountain and The Crab's pool: they now have walls at the back too, where the sea used to show through.
 - Forests and parks run faster: what stands behind close trees is left out, and the shadows of far trees are kept. A picture beside Stanley Park on High at 1080p takes 13 instead of 19 ms on an M5.
 - A report from Safari brings its picture along on every Mac.
