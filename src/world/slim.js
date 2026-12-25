@@ -1,11 +1,12 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Keeps hand-made models small in memory. A corner takes 12 bytes instead of 52, 16 in a shape that is longer than REACH, and flat panels share their corners.
 import * as THREE from 'three';
+import { whole } from '../core/bits.js';
 
 // Loose triangles (nine numbers each) to a shape. Triangles that follow each other in one plane share corners; an edge between two planes stays sharp.
-const MUCH = 2000, p = [], n = [], idx = [];                         // room to work in, used again for every shape; what a very large one needed is given back
+const MUCH = 90000, room = (most) => [new Float64Array(most), new Float64Array(most), new Uint32Array(most / 3)], ours = room(MUCH);      // room to work in, used again for every shape; a very large one gets its own
 export function weld(pos) {
-  let from = 0, X = 0, Y = 0, Z = 0, end = 0, m = 0;
+  const [p, n, idx] = pos.length > MUCH ? room(pos.length) : ours; let from = 0, X = 0, Y = 0, Z = 0, end = 0, m = 0;
   for (let i = 0; i < pos.length; i += 9) {
     const ux = pos[i + 3] - pos[i], uy = pos[i + 4] - pos[i + 1], uz = pos[i + 5] - pos[i + 2], vx = pos[i + 6] - pos[i], vy = pos[i + 7] - pos[i + 1], vz = pos[i + 8] - pos[i + 2];
     let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const l = Math.hypot(x, y, z) || 1; x /= l; y /= l; z /= l;
@@ -15,7 +16,7 @@ export function weld(pos) {
       if (j === end) { const o = end++ * 3; p[o] = pos[k]; p[o + 1] = pos[k + 1]; p[o + 2] = pos[k + 2]; n[o] = X; n[o + 1] = Y; n[o + 2] = Z; } idx[m++] = j;
     }
   }
-  const g = new THREE.BufferGeometry(), whole = (A, from, size) => { const a = new A(size); for (let i = 0; i < size; i++) a[i] = from[i]; return a; }; g.setAttribute('position', new THREE.BufferAttribute(whole(Float32Array, p, end * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(whole(Float32Array, n, end * 3), 3)); g.setIndex(new THREE.BufferAttribute(whole(end > 65535 ? Uint32Array : Uint16Array, idx, m), 1)); if (end > MUCH) p.length = n.length = idx.length = 0; return g;
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p.subarray(0, end * 3)), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n.subarray(0, end * 3)), 3)); g.setIndex(new THREE.BufferAttribute(new (end > 65535 ? Uint32Array : Uint16Array)(idx.subarray(0, m)), 1)); return g;
 }
 
 // Colour and surface (roughness, metal, glow, finish, see Kit.add) stand once in a list that all shapes share, for the whole city
@@ -54,11 +55,14 @@ vec3 unfold(){ int d = int(look.x) >> 13 | int(look.y) << 3; vec3 n = vec3(vec2(
 `;
 export const compact = (h) => ({ ...h, vPars: LOOK + (h.vPars || ''), fPars: h.fPars?.startsWith(ROUND) ? h.fPars : ROUND + (h.fPars || ''), uniforms: { ...h.uniforms, ...LOOKS } });      // what patch() needs for a material that draws slim shapes
 
-export function slim(g) {
+// The next three also come with pauses, for a model that is put together while somebody rides (see bits.js): so many corners at a time
+const BIT = 8192;
+export const slim = (g) => whole(slimming(g));
+export function* slimming(g) {
   const { normal: n, color: c, kit: k } = g.attributes; if (!c || !k) return g; const out = new Uint16Array(n.count * 2), N = n.array, C = c.array, K = k.array; let was = -1, i = 0, d = 0;
   const same = (a, b) => C[a * 3] === C[b * 3] && C[a * 3 + 1] === C[b * 3 + 1] && C[a * 3 + 2] === C[b * 3 + 2] && K[a * 4] === K[b * 4] && K[a * 4 + 1] === K[b * 4 + 1] && K[a * 4 + 2] === K[b * 4 + 2] && K[a * 4 + 3] === K[b * 4 + 3];
   for (let v = 0; v < n.count; v++) {
-    if (was < 0 || !same(v, was)) i = number(C.subarray(v * 3, v * 3 + 3), K.subarray(v * 4, v * 4 + 4)); if (was < 0 || N[v * 3] !== N[was * 3] || N[v * 3 + 1] !== N[was * 3 + 1] || N[v * 3 + 2] !== N[was * 3 + 2]) d = fold(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
+    if (v % BIT === BIT - 1) yield; if (was < 0 || !same(v, was)) i = number(C.subarray(v * 3, v * 3 + 3), K.subarray(v * 4, v * 4 + 4)); if (was < 0 || N[v * 3] !== N[was * 3] || N[v * 3 + 1] !== N[was * 3 + 1] || N[v * 3 + 2] !== N[was * 3 + 2]) d = fold(N[v * 3], N[v * 3 + 1], N[v * 3 + 2]);
     was = v; out[v * 2] = i | (d & 7) << 13; out[v * 2 + 1] = d >> 3;
   }
   for (const name of ['normal', 'color', 'kit']) g.deleteAttribute(name); g.setAttribute('look', new THREE.BufferAttribute(out, 2)); return g;
@@ -66,20 +70,30 @@ export function slim(g) {
 
 // Parts are made one by one, and where they meet, or where a shape came as loose triangles, the same corner is there several times: same place, same look, same
 // direction. Here all of them become one, almost a fifth of all corners. Nothing in the picture changes.
-export function share(g) {
+export const share = (g) => whole(sharing(g));
+export function* sharing(g) {
   const { position: p, look: l, ...more } = g.attributes, i = g.index; if (!i || !l || !(p.array instanceof Int16Array) || p.itemSize !== 4 || Object.keys(more).length) return g;
   const n = p.count, A = new Uint32Array(p.array.buffer, p.array.byteOffset, n * 2), B = new Uint32Array(l.array.buffer, l.array.byteOffset, n), size = 4 << 31 - Math.clz32(n | 1), shift = Math.clz32(size) + 1, slot = new Int32Array(size).fill(-1), to = new Uint32Array(n); let m = 0;
-  for (let v = 0; v < n; v++) { const a = A[v * 2], b = A[v * 2 + 1], c = B[v]; for (let h = Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 2654435761) >>> shift; ; h = h + 1 & size - 1) { const q = slot[h]; if (q < 0) { slot[h] = to[v] = m; A[m * 2] = a; A[m * 2 + 1] = b; B[m++] = c; break; } if (A[q * 2] === a && A[q * 2 + 1] === b && B[q] === c) { to[v] = q; break; } } }
-  if (m === n) return g; const I = i.array, J = m < 65536 ? new Uint16Array(I.length) : I; for (let k = 0; k < I.length; k++) J[k] = to[I[k]];
+  for (let v = 0; v < n; v++) { if (v % BIT === BIT - 1) yield; const a = A[v * 2], b = A[v * 2 + 1], c = B[v]; for (let h = Math.imul(Math.imul(a, 73856093) ^ Math.imul(b, 19349663) ^ Math.imul(c, 83492791), 2654435761) >>> shift; ; h = h + 1 & size - 1) { const q = slot[h]; if (q < 0) { slot[h] = to[v] = m; A[m * 2] = a; A[m * 2 + 1] = b; B[m++] = c; break; } if (A[q * 2] === a && A[q * 2 + 1] === b && B[q] === c) { to[v] = q; break; } } }
+  if (m === n) return g; yield; const I = i.array, J = m < 65536 ? new Uint16Array(I.length) : I; for (let k = 0; k < I.length; k++) J[k] = to[I[k]];
   g.setAttribute('position', new THREE.BufferAttribute(p.array.slice(0, m * 4), 4, true)); g.setAttribute('look', new THREE.BufferAttribute(l.array.slice(0, m * 2), 2)); g.setIndex(new THREE.BufferAttribute(J, 1)); return g;
 }
 
 // Places in 8 bytes instead of 12: steps of at most 8 mm, counted from the middle of the shape, and the object itself carries them back to
 // metres. Shapes longer than `reach` stay as they are. Corners of up to 65,535 are also counted in 2 bytes instead of 4.
 export const REACH = 500;
-export function pack(mesh, reach = REACH, once = true) {
+export const pack = (mesh, reach, once) => whole(packing(mesh, reach, once));
+export function* packing(mesh, reach = REACH, once = true) {
   const g = mesh.geometry, p = g.attributes.position, i = g.index; if (i && i.array.BYTES_PER_ELEMENT > 2 && p.count < 65536) g.setIndex(new THREE.BufferAttribute(new Uint16Array(i.array), 1));
-  if (p.normalized || p.isInterleavedBufferAttribute) return mesh; g.computeBoundingBox(); const f = g.userData.frame, c = f ? new THREE.Vector3(...f.o) : g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3()), half = f ? f.half : Math.max(s.x, s.y, s.z) / 2; if (!f && !(half > 0 && half * 2 <= reach)) return mesh;      // frame: from split.js
-  const P = new Int16Array(p.count * 4), o = [c.x, c.y, c.z]; for (let k = 0; k < p.count; k++) for (let a = 0; a < 3; a++) P[k * 4 + a] = Math.round((p.array[k * 3 + a] - o[a]) / half * 32767);
-  g.setAttribute('position', new THREE.BufferAttribute(P, 4, true)); if (once) share(g); g.computeBoundingBox(); g.computeBoundingSphere(); mesh.position.copy(c); mesh.scale.setScalar(half); mesh.updateMatrix(); return mesh;
+  if (p.normalized || p.isInterleavedBufferAttribute) return mesh; if (!g.boundingBox) yield* bounds(g); const f = g.userData.frame, c = f ? new THREE.Vector3(...f.o) : g.boundingBox.getCenter(new THREE.Vector3()), s = g.boundingBox.getSize(new THREE.Vector3()), half = f ? f.half : Math.max(s.x, s.y, s.z) / 2; if (!f && !(half > 0 && half * 2 <= reach)) return mesh;      // frame: from split.js
+  const P = new Int16Array(p.count * 4), o = [c.x, c.y, c.z]; for (let k = 0; k < p.count; k++) { if (k % BIT === BIT - 1) yield; for (let a = 0; a < 3; a++) P[k * 4 + a] = Math.round((p.array[k * 3 + a] - o[a]) / half * 32767); }
+  g.setAttribute('position', new THREE.BufferAttribute(P, 4, true)); if (once) yield* sharing(g); yield* bounds(g); mesh.position.copy(c); mesh.scale.setScalar(half); mesh.updateMatrix(); return mesh;
+}
+
+// The box around a shape and the ball around that box, the same that three.js finds, but read straight from the numbers and not corner by corner
+export function* bounds(g) {
+  const p = g.attributes.position, { array: P, itemSize: w, count: n } = p; if (!n || p.isInterleavedBufferAttribute || g.morphAttributes.position) { g.computeBoundingBox(); return g.computeBoundingSphere(); }
+  const one = p.normalized ? 32767 : 1; let a = Infinity, b = a, c = a, A = -a, B = A, C = A; for (let i = 0; i < n * w; i += w) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < a) a = x; if (x > A) A = x; if (y < b) b = y; if (y > B) B = y; if (z < c) c = z; if (z > C) C = z; }
+  yield; const box = g.boundingBox ||= new THREE.Box3(), ball = g.boundingSphere ||= new THREE.Sphere(); box.min.set(a / one, b / one, c / one); box.max.set(A / one, B / one, C / one); const { x: X, y: Y, z: Z } = box.getCenter(ball.center);
+  let far = 0; for (let i = 0; i < n * w; i += w) { const x = P[i] / one - X, y = P[i + 1] / one - Y, z = P[i + 2] / one - Z, d = x * x + y * y + z * z; if (d > far) far = d; } ball.radius = Math.sqrt(far);
 }

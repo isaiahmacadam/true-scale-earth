@@ -2,7 +2,7 @@
 // Overhead wires for trolley buses. Which streets have them comes from the map data (pipeline/15_wires.py). That a pair hangs
 // over the lane next to the curb, 5.6 m up and held from the lamp posts, is a guess. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { U } from '../core/shared.js';
+import { U } from '../core/shared.js'; import { little } from '../core/bits.js';
 
 export const HIGH = 5.6, APART = .3;                    // metres over the road, and from the middle of the pair to each wire
 const REACH = 280, STEP = 9, POSTS = { 8: 6.9, 9: 7.2, 11: 6.9 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));      // kinds of objects that hold wires, and at which height
@@ -29,19 +29,22 @@ export class Wires {
   }
   height(x, y, deck) { return this.terrain.surface(x, y, deck ? 999 : this.terrain.ground(x, y) + .5) + HIGH; }
   update(x, y) {
-    if (Math.hypot(x - this.at[0], y - this.at[1]) < 50 && this.version === this.city.version) return; this.at = [x, y]; this.version = this.city.version;
+    const far = Math.hypot(x - this.at[0], y - this.at[1]); if (!this.work) { if (far < 50 && this.version === this.city.version) return; this.at = [x, y]; this.version = this.city.version; this.work = this.hang(x, y); }
+    if (little(this.work, far > 200)) this.work = null;      // the old ones stay until the new ones hang
+  }
+  *hang(x, y) {
     const P = [], A = {}, net = this.net, run = (line, right, from, to, road) => {              // a pair of wires along a line, from a street at this height on; gives back the height at its end
       let last = null; const n = Math.max(1, Math.ceil((to - from) / STEP)); for (let i = 0; i <= n; i++) { line.at(from + (to - from) * i / n, right, A); const f = this.terrain.surface(A.x, A.y, road + 2); if (f > road - 2) road = f;      // a street never falls that much from step to step: this is the edge of a bridge
         const z = road + HIGH, c = Math.cos(A.a) * APART, s = Math.sin(A.a) * APART, now = [A.x + s, A.y - c, A.x - s, A.y + c, z]; if (last) for (const k of [0, 2]) P.push(last[k], last[4], -last[k + 1], now[k], z, -now[k + 1]); last = now; } return road;
     };
-    const edges = net.around(net.grid, x, y, REACH).filter((e) => e.wired && !e.inner); this.m.visible = edges.length > 0; if (!edges.length) return;
-    for (const e of edges) { const k = e.lanes - 1; e.line.at(e.t0, 0, A); const road = run(e.line, net.lane(e, k), e.t0, e.L - e.t1, this.height(A.x, A.y, e.deck) - HIGH); for (const t of onward(e)) { const c = net.turn(e, k, t.e, t.e.lanes - 1); run(c.line, 0, 0, c.L, road); } }
+    const edges = net.around(net.grid, x, y, REACH).filter((e) => e.wired && !e.inner); if (!edges.length) { this.m.visible = false; return; }
+    for (const e of edges) { const k = e.lanes - 1; e.line.at(e.t0, 0, A); const road = run(e.line, net.lane(e, k), e.t0, e.L - e.t1, this.height(A.x, A.y, e.deck) - HIGH); for (const t of onward(e)) { const c = net.turn(e, k, t.e, t.e.lanes - 1); run(c.line, 0, 0, c.L, road); } yield; }
     // a cable from each lamp post, unless it stands below the bridge or on the one above, over the pair on its side, on to the pair of the other direction, and to a post across the street
     const posts = []; for (const t of this.city.near(x, y, REACH)) for (let i = 0, o = t.objs; i < o.length; i += 5) if (POSTS[o[i + 4]]) posts.push([o[i], o[i + 1], o[i + 2] + POSTS[o[i + 4]]]);
-    for (const p of posts) { let best = null, d = 5.5; for (const e of edges) { const s = along(e.line, p); if (s < e.t0 || s > e.L - e.t1) continue; e.line.at(s, 0, A); const r = (p[0] - A.x) * Math.sin(A.a) - (p[1] - A.y) * Math.cos(A.a); if (r > 0 && r - e.w > -1 && r - e.w < d) { d = r - e.w; best = [e, s]; } }
+    for (const [n, p] of posts.entries()) { if (n % 4 === 3) yield; let best = null, d = 5.5; for (const e of edges) { const s = along(e.line, p); if (s < e.t0 || s > e.L - e.t1) continue; e.line.at(s, 0, A); const r = (p[0] - A.x) * Math.sin(A.a) - (p[1] - A.y) * Math.cos(A.a); if (r > 0 && r - e.w > -1 && r - e.w < d) { d = r - e.w; best = [e, s]; } }
       if (!best) continue; const [e, s] = best, hung = (f, at) => { f.line.at(at, 0, A); const mid = this.height(A.x, A.y, f.deck); f.line.at(at, net.lane(f, f.lanes - 1), A); const h = this.height(A.x, A.y, f.deck); return [A.x, A.y, (h < mid - 2 ? mid : h) + .12]; }, C = [p, hung(e, s)]; if (Math.abs(C[1][2] - p[2]) > 3) continue; if (e.rev?.wired) { C.push(hung(e.rev, e.L - s)); } const a = C.at(-1), over = posts.find((q) => q !== p && Math.abs(q[2] - a[2]) < 3 && Math.hypot(q[0] - a[0], q[1] - a[1]) < 13 && ((q[0] - p[0]) * (a[0] - p[0]) + (q[1] - p[1]) * (a[1] - p[1])) / Math.hypot(a[0] - p[0], a[1] - p[1]) > Math.hypot(a[0] - p[0], a[1] - p[1]) + 1.5); if (over) C.push(over);
       for (let i = 0; i < C.length - 1; i++) P.push(C[i][0], C[i][2], -C[i][1], C[i + 1][0], C[i + 1][2], -C[i + 1][1]); }
-    this.geo.dispose(); this.geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    yield; this.geo.dispose(); this.geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); this.m.visible = true;
   }
 }
 // how far along a line the nearest point to p lies

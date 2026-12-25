@@ -47,7 +47,18 @@ test('one that is missing, broken or made for another version is left alone: the
 test('a host that serves only text gets them in the bundles of the shops, so there are no more files than before', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'distant-')); try {
     for (const f of ['tiles', 'shops', 'distant']) mkdirSync(join(dir, 'data/x', f), { recursive: true }); for (const id of ['-1_17', '8_5']) { writeFileSync(join(dir, `data/x/distant/${id}.bin`), files[id]); writeFileSync(join(dir, `data/x/tiles/${id}.bin`), 'whole'); } writeFileSync(join(dir, 'data/x/shops/8_5.bin'), 'shops');
-    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/text-data.mjs', import.meta.url)), dir]); assert.deepEqual(readdirSync(join(dir, 'data/x'), { recursive: true }).sort(), ['shops', 'shops/c-1.json', 'shops/c8.json', 'tiles', 'tiles/c-1.json', 'tiles/c8.json']);
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/text-data.mjs', import.meta.url)), dir]); assert.deepEqual(readdirSync(join(dir, 'data/x'), { recursive: true }).sort(), ['shops', 'shops/c-2.json', 'shops/c8.json', 'tiles', 'tiles/c-1.json', 'tiles/c8.json']);
     const c = JSON.parse(readFileSync(join(dir, 'data/x/shops/c8.json'))); assert.deepEqual(Object.keys(c).sort(), ['8_5', '~8_5']); assert.ok(Buffer.from(c['~8_5'], 'base64').equals(files['8_5']));
   } finally { rmSync(dir, { recursive: true }); }
+});
+
+test('the game asks for shops and tiles for afar in the bundle that tools/text-data.mjs puts them in', async () => {
+  const { load } = await import('../src/city/format.js'), dir = mkdtempSync(join(tmpdir(), 'bundles-')), was = globalThis.fetch, asked = [];
+  try {
+    for (const f of ['tiles', 'shops', 'distant']) { mkdirSync(join(dir, 'x', f), { recursive: true }); for (const id of ['-5_1', '-4_1', '0_2', '1_2', '12_3']) writeFileSync(join(dir, `x/${f}/${id}.bin`), files['8_5']); }
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/text-data.mjs', import.meta.url)), dir]);
+    globalThis.fetch = async (url) => { const p = new URL(url).pathname.slice(1); asked.push(p); return new Response(readFileSync(join(dir, p))); };
+    for (const f of ['tiles', 'shops', 'distant']) for (const id of ['-5_1', '-4_1', '0_2', '1_2', '12_3']) assert.ok(await load(`http://host/x/${f}/${id}.json`), `${f} ${id}`);
+    assert.deepEqual(readdirSync(join(dir, 'x/shops')).sort(), ['c-4.json', 'c-6.json', 'c0.json', 'c12.json']); assert.ok(asked.length <= 9, 'a bundle is asked for more than once');
+  } finally { globalThis.fetch = was; rmSync(dir, { recursive: true }); }
 });

@@ -11,7 +11,7 @@
 // - A change of the way in which distances are compared (depthFunc). All that was collected before it is coloured at once. So everything solid keeps three.js's own way.
 // The beginning of a loop from `from` to below `many`, which is never more than `most`. Only Apple's devices get the fixed end: Windows writes a loop with one
 // out round by round, and may need minutes to translate that.
-const APPLE = /Mac OS X/.test(globalThis.navigator?.userAgent);
+export const APPLE = /Mac OS X/.test(globalThis.navigator?.userAgent);
 export const count = (i, many, most, from = 0) => APPLE ? `for (int ${i} = ${from}; ${i} < ${most}; ${i}++) { if (${i} >= ${many}) break;` : `for (int ${i} = ${from}; ${i} < ${many}; ${i}++) {`;
 
 export const holes = (mat) => mat.userData.holes ??= mat.alphaTest > 0 || /\bdiscard\b/.test(mat.fragmentShader || '');
