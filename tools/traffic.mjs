@@ -11,6 +11,8 @@ import { STEPS, words } from '../src/core/smooth.js';
 const LIMIT = 100, WARN = .5, RIDE = .025, LOOK = .009;           // GB a month on GitHub Pages, the share at which to act, and GB for a visit with a ride and for one that ends at the start page, measured. The whole city is .034
 export const verdict = (visits, starts = visits) => { const gb = +(starts * RIDE + Math.max(0, visits - starts) * LOOK).toFixed(1); return { gb, ok: gb < LIMIT * WARN, text: `${visits.toLocaleString('en-CA')} visits in 30 days, about ${gb} of ${LIMIT} GB` }; };
 
+export const month = (now = Date.now()) => 30 + Math.floor(now / 36e5) % 5;      // days back
+
 // sums: { word: rides }. One line for each step of each thing, in percent, and the words themselves, the most frequent first
 export function rides(sums) {
   const list = Object.entries(sums).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]), all = list.reduce((s, [, n]) => s + n, 0), keys = Object.keys(STEPS); if (!all) return ['no rides yet'];
@@ -21,10 +23,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (!COUNTER) console.log('Visits are not counted yet.');
   else {
     const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10), sum = async (path, since = day(30)) => { const r = await fetch(`https://${COUNTER}.goatcounter.com/counter/${path}.json?start=${since}`); if (!r.ok && r.status !== 404) throw new Error(`The counter answers ${r.status}`); return r.ok ? +(await r.json()).count.replace(/\D/g, '') : 0; };
-    // the counter remembers each answer for four hours, each for itself, so the sum of 30 days can be older and smaller than the one of a week: the largest counts
-    const since = [['30 days', 30], ['a week', 7], ['yesterday', 1], ['today', 0]], sums = []; for (const [name, ago] of since) sums.push([name, day(ago), await sum(PATHS.visit, day(ago)), await sum(PATHS.start, day(ago))]);
+    // the counter remembers each answer for four hours, so the sum that decides begins on another day in each of five hours, 30 to 34 days back: then nobody has asked for it lately
+    const since = [['30 days', month()], ['a week', 7], ['yesterday', 1], ['today', 0]], sums = []; for (const [name, ago] of since) sums.push([name, day(ago), await sum(PATHS.visit, day(ago)), await sum(PATHS.start, day(ago))]);
     const visits = Math.max(...sums.map((s) => s[2])), starts = Math.max(...sums.map((s) => s[3])), v = verdict(visits, starts); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
-    for (const [name, from, n, m] of sums.slice(1)) console.log(`      since ${name}, ${from} 00:00 UTC: ${n} visits, ${m} starts`);
+    for (const [name, from, n, m] of sums.slice(1)) console.log(`      since ${name}, ${from} 00:00 UTC: ${n} visits, ${m} starts (up to four hours old)`);
     if (!v.ok) { console.log('Move the website to a host without this limit now.'); process.exitCode = 1; }
     if (process.argv[2] === 'rides') { const sums = {}; for (const w of words()) { sums[w] = await sum(PATHS.ride + w); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
   }

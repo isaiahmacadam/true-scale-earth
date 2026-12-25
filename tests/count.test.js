@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play, visit } from '../src/core/count.js';
-import { verdict } from '../tools/traffic.mjs';
+import { month, verdict } from '../tools/traffic.mjs';
 import { policy, tags } from '../tools/policy.mjs';
 
 const home = 'https://truescale.earth/', ask = (o) => { const sent = []; visit({ code: 'x', home, at: home, nav: {}, get: (u) => sent.push(u), ...o }); return sent; };
@@ -23,3 +23,4 @@ test('the page may load only from its own address, and the counter only when the
 test('a shared link shows a large picture, named for X and for all others by one full address', () => {
   const of = (k) => tags().find((t) => t.attrs?.name === k || t.attrs?.property === k)?.attrs.content; assert.equal(of('twitter:card'), 'summary_large_image'); assert.match(of('twitter:image'), /^https:\/\/truescale\.earth\/preview\.jpg(\?v=\w{7})?$/); assert.equal(of('og:image'), of('twitter:image')); assert.deepEqual([of('og:image:width'), of('og:image:height')], ['1200', '630']);
 });
+test('asks for another day in each hour, because the counter gives an old answer for four hours', () => { const h = 36e5, at = [0, 1, 2, 3, 4].map((i) => month(1e12 + i * h)); assert.equal(new Set(at).size, 5); for (const d of at) assert.ok(d >= 30 && d < 35); });
