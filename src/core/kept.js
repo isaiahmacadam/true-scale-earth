@@ -50,11 +50,11 @@ export class Kept {
         if (!due[i]) { this.back(i); continue; }
         this.widen(i); const all = this.casters(), l = this.still[i] = all.filter((o) => this.calm(o)), set = new Set(l); hide(all.filter((o) => !set.has(o)));
         const t = s.map = this.store; t.scissorTest = true; t.scissor.set(i * s.mapSize.x, 0, s.mapSize.x, s.mapSize.y); s.getViewportCount = () => 1; s.getCamera = () => s._cameras[i]; s.getFrustum = () => s._frustums[i]; s.getViewport = () => s._viewports[i];
-        raw(lights, this.scene, camera); show(); this.drawn[i] = now;
+        s.needsUpdate = true; raw(lights, this.scene, camera); show(); this.drawn[i] = now;      // also with no sun or moon in the sky: a map that was never drawn stops every material that reads it
       }
       s.map = live; s.getViewportCount = plain.getViewportCount; s.getFrustum = plain.getFrustum;
       s.getCamera = (i) => { show(); hide(this.still[i]); return s._cameras[i]; }; s.getViewport = (i) => { if (!i) this.copy(live); return s._viewports[i]; };      // asked for right after the map was emptied
-      raw(lights, this.scene, camera);
+      s.needsUpdate = true; raw(lights, this.scene, camera);
     } finally { show(); s.map = live; Object.assign(s, plain); }
   }
   copy(to) {

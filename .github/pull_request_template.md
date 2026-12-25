@@ -32,5 +32,6 @@
 - [ ] My claim is in here as `Closes #` and its number, or `Part of #` if the task goes on, when it is a task from the list
 - [ ] No picture or video files except textures for people with their records (`docs/PEOPLE_TEXTURES.md`), real business names, logos, private details, private links or keys
 - [ ] Nothing from Google Street View, Google Earth or another source that doesn't allow it
+- [ ] I agree to the [licence terms](https://github.com/isaiahmacadam/true-scale-earth/blob/main/CONTRIBUTING.md#licence-of-what-you-submit)
 - [ ] It fits DECISIONS.md. Or I asked for [a change of the standard](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=standard.yml), and here is the link:
 - [ ] New exceptions have a real reason and a source, and `places.json` says what I added

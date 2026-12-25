@@ -22,7 +22,7 @@ test('a kept map holds while the view stays inside it, and not once the view, it
 // the maps are drawn by a stand-in that writes down which things would throw a shadow
 function city(...things) {
   const sun = { shadow: { mapSize: { x: 64, y: 64 }, camera: {}, autoUpdate: true, map: null, _cameras: [light(20), light(100)], _matrices: [0, 0], _frustums: [0, 0], _viewports: [0, 0], _updateMatrix() {}, updateMatrices() {}, getViewportCount: () => 2, getCamera: () => 0, getFrustum: () => 0, getViewport: () => 0 } }, scene = new THREE.Scene(); scene.add(...things); scene.updateMatrixWorld(true);
-  const log = [], s = sun.shadow, r = { state: { buffers: { depth: { getReversed: () => false } }, bindFramebuffer() {} }, properties: { get: () => ({}) }, getContext: () => ({ blitFramebuffer() {} }), shadowMap: { enabled: true, autoUpdate: true, render() { for (let i = 0; i < s.getViewportCount(); i++) { s.getCamera(i); s.getViewport(i); log.push([s.map.depthTexture.name === 'sun' ? 'live' : 'kept', ...things.filter((o) => o.castShadow).map((o) => things.indexOf(o))].join(' ')); } } } };
+  const log = [], s = sun.shadow, r = { state: { buffers: { depth: { getReversed: () => false } }, bindFramebuffer() {} }, properties: { get: () => ({}) }, getContext: () => ({ blitFramebuffer() {} }), shadowMap: { enabled: true, autoUpdate: true, render() { if (!s.autoUpdate && !s.needsUpdate) return; s.needsUpdate = false; for (let i = 0; i < s.getViewportCount(); i++) { s.getCamera(i); s.getViewport(i); log.push([s.map.depthTexture.name === 'sun' ? 'live' : 'kept', ...things.filter((o) => o.castShadow).map((o) => things.indexOf(o))].join(' ')); } } } };
   const kept = new Kept(r, scene, sun), eye = new THREE.PerspectiveCamera(); return { kept, s, log, picture() { log.length = 0; scene.updateMatrixWorld(true); s._cameras[0].from = 0; const was = s._cameras.map((c) => c.clone()); r.shadowMap.render([sun], scene, eye); s._cameras.forEach((c, i) => { c.copy(was[i]); c.updateMatrixWorld(); }); return log.join(', '); } };
 }
 test('what stands still goes into the kept map, what moves is drawn in every picture, and both together are always all', () => {
@@ -31,3 +31,8 @@ test('what stands still goes into the kept map, what moves is drawn in every pic
   a.position.y = 2; assert.equal(c.picture(), 'kept, kept, live 0 1, live 0 1', 'it moved: its old shadow is gone in the same picture');
 });
 test('no picture draws both maps anew only because they are old', () => { const c = city(box(), box()); for (let i = 0; i < 60; i++) c.picture(); for (let i = 0; i < 100; i++) assert.ok((c.picture().match(/kept/g) || []).length < 2); });
+// three.js passes over a shadow map that asks for no picture. With neither sun nor moon in the sky ours only asks while there is no map at all.
+test('a new map is drawn once on a rainy night too: one that never was drawn stops every material that reads it', () => {
+  const c = city(box()), { s } = c; let lit = false; Object.defineProperty(s, 'autoUpdate', { get: () => lit || !s.map }); assert.equal(c.picture(), 'kept, kept, live 0, live 0'); assert.ok(s.map); assert.equal(c.picture(), '', 'nothing to draw for a shadow that nobody sees');
+  lit = true; c.picture(); lit = false; s.mapSize.x = 32; s.map = null; assert.match(c.picture(), /live/, 'the map gets another size at dusk');
+});

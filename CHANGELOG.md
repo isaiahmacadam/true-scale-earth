@@ -4,6 +4,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Rain at dusk or at night no longer turns parts of the city black.
+- The game opens in Safari on Macs where loading used to stop before the city showed.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
 - In Safari the buttons at the top no longer blur what is behind them, as in every other browser. That was work for the graphics card in every single picture.
 - Choose your frame rate in the settings: Auto, 30, 60, 120 or Unlocked, with a counter one switch below. A number you pick holds an even rhythm, and the counter also tells what takes the time.

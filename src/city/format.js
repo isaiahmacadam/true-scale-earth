@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Reads the binary container written by pipeline/09_pack.py. See docs/DATA_FORMAT.md.
-import { again } from '../core/patient.js';
+import { again } from '../core/patient.js'; import { HOME, MIRROR } from '../settings.js';
 
 const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, int32: Int32Array, float32: Float32Array };
 
@@ -24,6 +24,15 @@ export const news = { date: 0, missed: 0 };
 export let mark = EXT === 'bin' && globalThis.document?.querySelector?.('meta[name="map"]')?.content || ''; export const marked = (m) => { mark = m; };
 export const fileOf = (url) => mark && /(^|\/)data\/[^?]*$/.test(url) ? `${url}?${mark}` : url;
 
+// The same files at a second address (MIRROR in src/settings.js), which takes the load off the website. There they lie in a folder named after their map, so a file of another map can't
+// come from there. What doesn't come is asked for at home, and after two such misses in this thread everything is. Only the real website uses it, never a copy of it.
+export const mirror = { at: globalThis.location?.host === new URL(HOME).host ? MIRROR : '', missed: 0 };
+export const mirrored = (url) => { const f = mirror.at && mark && mirror.missed < 2 && url.match(/(?:^|\/)data\/([^?]*)$/); return f ? `${mirror.at}m/${mark}/${f[1]}` : ''; };
+async function ask(url, how) {
+  const far = mirrored(url); if (far) { try { const r = await fetch(far, how); if (r.ok) return r; } catch (e) { if (how.signal.aborted) { mirror.missed++; throw e; } } mirror.missed++; }
+  const r = await fetch(fileOf(url), how); if (fileOf(url) !== url) news.date = Math.max(news.date, Date.parse(r.headers.get('last-modified')) || 0); return r;
+}
+
 const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 const columns = new Map();                             // bundles of tiles and shops that this thread read last
 
@@ -31,7 +40,7 @@ const columns = new Map();                             // bundles of tiles and s
 const STILL = 40000;
 export async function get(url, signal, how, still = STILL) {
   const stop = new AbortController(); let t; const on = () => { clearTimeout(t); t = setTimeout(() => stop.abort(new Error(`${url}: no answer`)), still); }; signal?.addEventListener('abort', () => stop.abort(signal.reason)); on();
-  try { const r = await fetch(fileOf(url), { ...how, signal: stop.signal }); if (fileOf(url) !== url) news.date = Math.max(news.date, Date.parse(r.headers.get('last-modified')) || 0); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
+  try { const r = await ask(url, { ...how, signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
 }
 export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 

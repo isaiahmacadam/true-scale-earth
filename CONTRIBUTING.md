@@ -303,6 +303,6 @@ Go ahead. It is free, also for paid work, and you don't have to ask.
 
 ## Licence of what you submit
 
-By submitting, you agree that your code is shared under the GNU Affero General Public License with our extra permission for game engines, and your city data under the Open Database License, a texture for people under the licence that its record names, and that you have the right to share it.
+By submitting, you agree that your code is shared under the GNU Affero General Public License with our extra permission for game engines, and your city data under the Open Database License, a texture for people under the licence that its record names, and that you have the right to share it. You keep the rights to your work, and you also allow Isaiah Macadam to release it as part of True Scale Earth under other terms, including in paid versions.
 
 We thank everyone whose work goes in by name in [CREDITS.md](CREDITS.md). Add yourself in your pull request, or leave it out if you prefer. Please follow our [code of conduct](.github/CODE_OF_CONDUCT.md).

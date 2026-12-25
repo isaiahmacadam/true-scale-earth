@@ -4,6 +4,7 @@
 import DrawingWorker from './drawing.worker.js?worker';
 import { measure } from '../ui/screen.js';
 import { isLight } from '../ui/theme.js';
+import { onPage } from './where.js';
 
 const ask = new URLSearchParams(location.search), CITY = ask.get('city')?.replace(/[^a-z0-9-]/g, '') || 'vancouver', SOFT = 1100;
 export const intro = {
@@ -11,7 +12,8 @@ export const intro = {
   start() {
     if (this.on || (ask.has('hold') && !ask.has('intro'))) return; const c = this.canvas = document.createElement('canvas'); c.id = 'intro'; c.setAttribute('aria-hidden', 'true'); document.getElementById('view').after(c); this.on = true;
     const size = () => { const k = Math.min(2, devicePixelRatio || 1); const { w, h } = measure(); return [Math.round(w * k), Math.round(h * k)]; }, still = matchMedia('(prefers-reduced-motion: reduce)').matches, first = { url: new URL(`./data/${CITY}/sketch.json`, location.href).href, size: size(), still, light: isLight() }, failed = (m) => { if (m.error) { console.warn('loading picture', m.error); this.reveal(0); } };
-    try { const off = c.transferControlToOffscreen(), w = new DrawingWorker(); w.onmessage = ({ data }) => failed(data); w.onerror = () => failed({ error: 'worker' }); w.postMessage({ ...first, canvas: off }, [off]); this.say = (m) => w.postMessage(m); this.stop = () => w.terminate(); } catch (e) { if (c.transferControlToOffscreen) return failed({ error: String(e) }); import('./drawing.js').then(({ run }) => { this.say = run(failed); this.say({ ...first, canvas: c }); }).catch((e) => failed({ error: String(e) })); }
+    const here = () => import('./drawing.js').then(({ run }) => { if (!this.on) return; this.say = run(failed); this.say({ ...first, canvas: c }); }).catch((e) => failed({ error: String(e) }));
+    if (!c.transferControlToOffscreen || onPage(navigator)) here(); else try { const off = c.transferControlToOffscreen(), w = new DrawingWorker(); w.onmessage = ({ data }) => failed(data); w.onerror = () => failed({ error: 'worker' }); w.postMessage({ ...first, canvas: off }, [off]); this.say = (m) => w.postMessage(m); this.stop = () => w.terminate(); } catch (e) { failed({ error: String(e) }); }
     this.sized = () => this.say?.({ size: size() }); addEventListener('resize', this.sized);
   },
   light(light) { if (this.on) this.say?.({ light }); },

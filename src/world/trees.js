@@ -35,7 +35,8 @@ function spray(g, o, r, S, top, count, put) {
 // Four pictures in a square. Above: a spray of leaves and one of needles. Below: a spray of blossom and one of bare twigs.
 // A card moves down for blossom and down on the right for twigs.
 function leafTexture() {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d'), r = rnd(5);
+  // Both are read back below. So the page draws them itself: when Safari can't hand a picture back from the graphics card, the whole start stops here
+  const S = 512, c = document.createElement('canvas'); c.width = c.height = S * 2; const g = c.getContext('2d', { willReadFrequently: true }), r = rnd(5);
   const k = document.createElement('canvas'); k.width = S; k.height = S * 2; const o = k.getContext('2d', { willReadFrequently: true });
   spray(g, o, r, S, 0, 430, (x, y, a, v, i) => {
     const l = 12 + r() * 8, w = l * (.52 + r() * .14), h = 78 + r() * 24, q = 26 + r() * 16, t = 13 + v * 15 + r() * 9, x1 = x + Math.cos(a) * l * 2, y1 = y + Math.sin(a) * l * 2, nx = -Math.sin(a) * w, ny = Math.cos(a) * w, cx = x + Math.cos(a) * l * .7, cy = y + Math.sin(a) * l * .7;
