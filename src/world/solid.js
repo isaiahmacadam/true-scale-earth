@@ -2,6 +2,19 @@
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
 import { dip } from '../city/ramps.js';
 import * as decks from './decks.js';
+// One wall and one roof read their numbers from the list they came in. There are a hundred thousand walls around a rider, and numbers kept in each of them took four times as much
+class Wall {
+  constructor(id, kind, of, i, low) { this.id = id; this.kind = kind; this.of = of; this.i = i; this.low = low; }
+  get ax() { return this.of[this.i]; } get ay() { return this.of[this.i + 1]; } get bot() { return this.low ? this.of[this.i + 5] : -1e9; }
+  get bx() { return this.of[this.i + 2]; } set bx(v) { this.of[this.i + 2] = v; } get by() { return this.of[this.i + 3]; } set by(v) { this.of[this.i + 3] = v; }      // a room behind a shop front shortens the wall at its door
+  get top() { return this.of[this.i + 4]; } set top(v) { this.of[this.i + 4] = v; }      // and a building that one walks into lowers those inside
+}
+class Roof {
+  constructor(id, of, i, shaped) { this.id = id; this.of = of; this.i = i; this.shaped = shaped; }      // i: where its height stands in the list. shaped: where its triangles begin, 0 for a flat one
+  get top() { return this.of[this.i]; }
+  get rings() { const { of } = this, out = []; let i = this.i + 1; for (let n = of[i++]; n > 0; n--) { const m = of[i++] * 2; out.push(of.subarray(i, i += m)); } return out; }
+  get tri() { const { of, shaped: i } = this; return i ? of.subarray(i, i + of[i - 1] * 9) : null; }
+}
 export class Solid {
   constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
 
@@ -19,7 +32,7 @@ export class Solid {
     const keys = new Set(), low = kind === 2 || kind === 4, n = low ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
     if (id === 'model' && a.length) { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < a.length; i += n) for (const k of [i, i + 2]) { b[0] = Math.min(b[0], a[k]); b[1] = Math.min(b[1], a[k + 1]); b[2] = Math.max(b[2], a[k]); b[3] = Math.max(b[3], a[k + 1]); } this.built.push(b); }
     for (let i = 0; i < a.length; i += n) {
-      const s = { id, kind, ax: a[i], ay: a[i + 1], bx: a[i + 2], by: a[i + 3], top: a[i + 4], bot: low ? a[i + 5] : -1e9 }, L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
+      const s = new Wall(id, kind, a, i, low), L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
       if (!(L < 500)) { console.error(`${id}: a wall of ${Math.round(L)} m from ${s.ax}, ${s.ay} is left out`); continue; }      // no real wall is that long: the numbers have slipped
       for (let k = 0; k <= m; k++) { const key = `${Math.floor((s.ax + (s.bx - s.ax) * k / m) / 16)},${Math.floor((s.ay + (s.by - s.ay) * k / m) / 16)}`; if (key === last) continue; last = key; keys.add(key); const l = this.walls.get(key); if (l) { if (l.at(-1) !== s) l.push(s); } else this.walls.set(key, [s]); }
     }
@@ -30,9 +43,9 @@ export class Solid {
   // shaped roof and their corners. Only someone in the air or already up there asks for them.
   addRoofs(a, id) {
     for (let i = 0; i < a.length;) {
-      const f = { id, top: a[i++], rings: [], tri: null }; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-      for (let n = a[i++]; n > 0; n--) { const m = a[i++] * 2, r = a.subarray(i, i += m); f.rings.push(r); for (let k = 0; k < m; k += 2) { x0 = Math.min(x0, r[k]); x1 = Math.max(x1, r[k]); y0 = Math.min(y0, r[k + 1]); y1 = Math.max(y1, r[k + 1]); } }
-      const t = a[i++] * 9; if (t) f.tri = a.subarray(i, i += t);
+      const from = i++; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let n = a[i++]; n > 0; n--) for (let m = a[i++]; m > 0; m--) { const x = a[i++], y = a[i++]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const t = a[i++] * 9, f = new Roof(id, a, from, t && i); i += t;
       for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) { const k = `${u},${v}`, l = this.roofs.get(k); if (l) l.push(f); else this.roofs.set(k, [f]); }
     }
   }
@@ -41,7 +54,7 @@ export class Solid {
   // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
   roof(x, y, z, not) {
     let best = -Infinity; for (const f of this.roofsAt(x, y)) {
-      if (not && f.id === not || (f.tri ? false : f.top > z || f.top <= best)) continue; let c = false;
+      if (not && f.id === not || (f.shaped ? false : f.top > z || f.top <= best)) continue; let c = false;
       for (const r of f.rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
       if (!c) continue; let h = f.top;
       for (let i = 0, t = f.tri; t && i < t.length; i += 9) { const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], w = ux * vy - vx * uy; if (Math.abs(w) < 1e-6) continue; const px = x - t[i], py = y - t[i + 1], u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u >= 0 && v >= 0 && u + v <= 1) { h = t[i + 2] + (t[i + 5] - t[i + 2]) * u + (t[i + 8] - t[i + 2]) * v; break; } }

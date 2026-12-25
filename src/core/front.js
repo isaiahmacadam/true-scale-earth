@@ -24,8 +24,8 @@ export class Front extends THREE.Mesh {
     for (const b of this.batches) for (const s of b.shelves) { if (!s.visible || !s.layers.test(camera.layers)) continue; s.pick(camera, this.close); if (s._multiDrawCount) lay(r, scene, camera, s, this.material); }
     for (const m of this.models) {
       if (!m.visible || !m.parent?.visible || !m.parent.parent || !m.layers.test(camera.layers)) continue; const g = m.geometry; ball.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (ball.distanceToPoint(eye) > this.near || !frustum.intersectsSphere(ball)) continue;
-      if (m.userData.hid || away(m, camera) * dot > OFF) continue;      // it may be hidden behind houses (behind.js), or stand there in its simpler shape, which lies up to a cube further back (afar.js)
-      const n = upTo(g.userData.steps, this.big); if (!n) continue; first(g, n); lay(r, scene, camera, m, m.material.side === THREE.DoubleSide ? this.both : this.material);
+      if (m.userData.hid || away(m, camera) * dot > OFF) continue;      // it may be hidden behind houses (behind.js), or stand there in its simpler shape, which lies up to a cube further back (afar.js). Right after a jump to another place it may even have nothing else yet, and no steps: packed.js is bringing the full one
+      const { steps } = g.userData, n = steps ? upTo(steps, this.big) : 0; if (!n) continue; first(g, n); lay(r, scene, camera, m, m.material.side === THREE.DoubleSide ? this.both : this.material);
     }
   }
 }

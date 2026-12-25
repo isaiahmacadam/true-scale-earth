@@ -7,14 +7,16 @@ const GRID = 60, STAND = 5;
 // One full signal cycle in seconds. The lit lenses in src/world/drive.js, the people and the cars all ask light().
 export const CYCLE = 64, HALF = 32, GREEN = 26, YELLOW = 3.6;
 
-// A polyline that can be read at any distance.
+// A polyline that can be read at any distance. The thousands of a city share one list: n corners from corner o on, and in `far` how many metres into the line each lies
 export class Line {
-  constructor(p) { this.p = p; const n = this.n = p.length / 2, c = this.c = new Float32Array(n); for (let i = 1; i < n; i++) c[i] = c[i - 1] + Math.hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1]); this.L = c[n - 1]; }
+  constructor(all, o = 0, n = all.length / 2, far = new Float32Array(n)) { this.all = all; this.o = o; this.n = n; this.far = far; far[o] = 0; for (let i = o + 1; i < o + n; i++) far[i] = far[i - 1] + Math.hypot(all[i * 2] - all[i * 2 - 2], all[i * 2 + 1] - all[i * 2 - 1]); this.L = far[o + n - 1]; }
+  get p() { const { all, o, n } = this; return all.length === n * 2 ? all : all.subarray(o * 2, (o + n) * 2); }
+  get c() { const { far, o, n } = this; return far.length === n ? far : far.subarray(o, o + n); }
   // writes x, y and the heading at distance s, moved `right` metres to the right of travel
   at(s, right, out) {
-    const { p, c, n } = this; let i = 0, j = n - 2; while (i < j) { const m = (i + j + 1) >> 1; if (c[m] <= s) i = m; else j = m - 1; }
+    const { all: p, far: c, n, o } = this; let i = o, j = o + n - 2; while (i < j) { const m = (i + j + 1) >> 1; if (c[m] <= s) i = m; else j = m - 1; }
     const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dy) || 1, t = s - c[i]; out.x = p[i * 2] + dx * t / l; out.y = p[i * 2 + 1] + dy * t / l; out.a = Math.atan2(dy, dx); if (!right) return out;
-    const m = this.sides || this.side(), k = Math.max(0, Math.min(1, t / l)), h = 1 - k; out.x += (m[i * 2] * h + m[i * 2 + 2] * k) * right; out.y += (m[i * 2 + 1] * h + m[i * 2 + 3] * k) * right; return out;
+    i -= o; const m = this.sides || this.side(), k = Math.max(0, Math.min(1, t / l)), h = 1 - k; out.x += (m[i * 2] * h + m[i * 2 + 2] * k) * right; out.y += (m[i * 2 + 1] * h + m[i * 2 + 3] * k) * right; return out;
   }
   // which way right is at every point: at a corner between its two sides, so that a lane beside the line has no gap there
   side() {
@@ -29,17 +31,16 @@ export class Network {
   constructor(d) {
     const u = d.meta.unit, F = (a) => Float32Array.from(a, (v) => v * u); this.nodes = F(d.nodes); this.edges = []; this.grid = new Map(); this.signals = [];
     for (let i = 0; i < d.signals.length; i += 3) this.signals.push({ x: d.signals[i], y: d.signals[i + 1], axis: d.signals[i + 2], shift: (i / 3 * 23.7) % CYCLE });
-    this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl; const at = this.meet(d.rec);
+    this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl; const at = this.meet(d.rec), there = F(d.pts), N = there.length / 2, back = new Float32Array(N * 2), far = new Float32Array(N), rear = new Float32Array(N); for (let i = 0, j = N - 1; i < N; i++, j--) { back[j * 2] = there[i * 2]; back[j * 2 + 1] = there[i * 2 + 1]; }
     for (let i = 0, o = 0; i < d.rec.length; i += 12) {   // widths, lanes and the first lane's place for each direction, in centimetres
-      const [a_, b_, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), a = at[a_], b = at[b_], p = F(d.pts.subarray(o, o + n * 2)); o += n * 2;
-      const back = new Float32Array(p.length); for (let k = 0; k < n; k++) { back[k * 2] = p[(n - 1 - k) * 2]; back[k * 2 + 1] = p[(n - 1 - k) * 2 + 1]; }
-      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(p) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back) }); f.rev = r; r.rev = f; }
+      const [a_, b_, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), a = at[a_], b = at[b_], from = o; o += n;
+      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(there, from, n, far) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back, N - o, n, rear) }); f.rev = r; r.rev = f; }
     }
     this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e); this.ends();
     this.poles = this.placeSignals(); this.turns = new Map();
     // walking
-    this.wnodes = F(d.wnodes); this.walks = []; this.wout = Array.from({ length: d.wnodes.length / 2 }, () => []); this.wgrid = new Map();
-    for (let i = 0, o = 0; i < d.wrec.length; i += 6) { const [a, b, kind, c, ph, n] = d.wrec.subarray(i, i + 6), w = { id: this.walks.length, a, b, kind, ctrl: c, phase: ph, line: new Line(F(d.wpts.subarray(o, o + n * 2))) }; o += n * 2; this.walks.push(w); this.wout[a].push(w); this.wout[b].push(w); this.cell(this.wgrid, w.line, w); }
+    this.wnodes = F(d.wnodes); this.walks = []; this.wout = Array.from({ length: d.wnodes.length / 2 }, () => []); this.wgrid = new Map(); const paths = F(d.wpts), along = new Float32Array(paths.length / 2);
+    for (let i = 0, o = 0; i < d.wrec.length; i += 6) { const [a, b, kind, c, ph, n] = d.wrec.subarray(i, i + 6), w = { id: this.walks.length, a, b, kind, ctrl: c, phase: ph, line: new Line(paths, o, n, along) }; o += n; this.walks.push(w); this.wout[a].push(w); this.wout[b].push(w); this.cell(this.wgrid, w.line, w); }
   }
   add(e) { e.id = this.edges.length; e.L = e.line.L; const q = {}; e.line.at(0, 0, q); const s = {}; e.line.at(Math.min(7, e.L / 2), 0, s); e.h0 = Math.atan2(s.y - q.y, s.x - q.x); e.line.at(e.L, 0, q); e.line.at(Math.max(e.L - 7, e.L / 2), 0, s); e.h1 = Math.atan2(q.y - s.y, q.x - s.x); this.edges.push(e); this.out[e.a].push(e); this.cell(this.grid, e.line, e); return e; }
   cell(grid, line, v) { const q = {}, seen = new Set(); for (let s = 0; s <= line.L; s += 20) { line.at(s, 0, q); const k = `${Math.floor(q.x / GRID)},${Math.floor(q.y / GRID)}`; if (seen.has(k)) continue; seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(v); } }

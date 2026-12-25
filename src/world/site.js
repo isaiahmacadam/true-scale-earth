@@ -286,7 +286,7 @@ export class Site {
   // the cloths come a moment after the rest: they are not needed for the first picture
   hoist() { const g = new THREE.Group(), on = []; this.moving.push((dt, w) => { for (const f of on) f(dt, w); }); import('./flags.js').then(({ flags }) => g.add(flags(this.flying, on))).catch((e) => console.warn('flags', e)); return g; }
   // long grass on every piece of ground whose surface has `tall`, its height in metres (tall-grass.js)
-  grow() { const g = new THREE.Group(), on = []; this.moving.push(() => { for (const f of on) f(); }); import('./tall-grass.js').then(({ tallGrass }) => g.add(tallGrass(this.wild, on))).catch((e) => console.warn('grass', e)); return g; }
+  grow() { const { wild } = this, g = new THREE.Group(), on = []; this.moving.push(() => { for (const f of on) f(); }); import('./tall-grass.js').then(({ tallGrass }) => g.add(tallGrass(wild, on))).catch((e) => console.warn('grass', e)); return g; }
   // A flag of flags.js on a mast that stands at x, y: `top` is the height of its upper corner there, `long` its length in metres
   flag(design, x, y, top, long) { this.flying.push([design, x, y, top, long]); return this; }
   // A place for the seaplane: { x, y, a, gate: [x, y], name }, with the spot beside it where people get in and out.
@@ -383,12 +383,15 @@ export class Site {
   // one separate object that a model wants to move by itself; add what moves it to `moving`, called every frame
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
+  // The city has walls, roofs and ground of its own by now. What a model leaves behind for later, a door that opens or a street that is made when somebody comes, holds on to its whole site, so the lists that nobody reads again are let go
+  over() { for (const k of ['tiles', 'feet', 'sides', 'wild', 'walls', 'rails', 'roofs']) this[k] = []; this.land = this.terrain.land || this.land; }
+
   finish() { return whole(this.finishing()); }
   // the same with pauses, for what is put together while somebody rides up to it, see bits.js
   *finishing() {
     for (const end of this.ending || []) end();      // what collected its parts by itself hands them over
     const g = new THREE.Group(), add = function* (geo, mat, cast) { const m = yield* packing(new THREE.Mesh(yield* slimming(geo), mat)); m.castShadow = cast; m.receiveShadow = true; g.add(m); yield; return m; };
-    if (this.kit.parts.length) { const all = yield* this.kit.building(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = []; for (const part of yield* splitting(this.afar ? yield* slimming(all) : all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (afar) g.userData.afar = { ...afar, meshes }; }
+    if (this.kit.parts.length) { const all = yield* this.kit.building(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = []; for (const part of yield* splitting(this.afar ? yield* slimming(all) : all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (this.afar && large) for (const m of meshes) this.packed?.add(m); if (afar) g.userData.afar = { ...afar, meshes }; }
     if (this.lace.parts.length) lighten(yield* add(yield* this.lace.building(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {
