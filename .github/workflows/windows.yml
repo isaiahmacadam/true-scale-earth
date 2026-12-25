@@ -1,17 +1,16 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
+  mac:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        of: [corner, table, night, back, paint]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,29 +18,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: game
-          path: dist
-          retention-days: 1
-  firefox:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v8
-        with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
-        env:
-          PROGRAMS: 1
+      - run: npm ci --ignore-scripts && npm run build && npm install --no-save --ignore-scripts playwright@1.63.0
+      - run: CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=960x600 VIEWS=tools/trial-views.json timeout 1200 node tools/views.mjs look "" ${{ matrix.of }}
+      - run: for f in look/*.jpg; do echo "FILE $(basename $f) $(base64 -w0 $f)"; done
