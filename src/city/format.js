@@ -33,7 +33,7 @@ async function ask(url, how) {
   const r = await fetch(fileOf(url), how); if (fileOf(url) !== url) news.date = Math.max(news.date, Date.parse(r.headers.get('last-modified')) || 0); return r;
 }
 
-const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
+export const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 const columns = new Map();                             // bundles of tiles and shops that this thread read last
 
 // A request that no byte comes for is given up, so that it can be sent again: some connections break off without a word.

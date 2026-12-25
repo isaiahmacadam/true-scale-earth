@@ -26,7 +26,7 @@ const groups=Map.groupBy(roster,row=>row.identity);
 const catalog=[];
 for(const [identity,people] of groups){
  const look=people[0], name=identity.toLowerCase().replaceAll('_','-');
- const entry={name,build:look.build,speed:Math.round(look.speed*1e5)/1e5,run:look.role==='run',looks:people.map(p=>[Number(p.id.slice(4)),p.role])};
+ const entry={name,build:look.build,speed:Math.round(look.speed*1e5)/1e5,run:look.role==='run',woman:look.source.includes('Female'),looks:people.map(p=>[Number(p.id.slice(4)),p.role])};
  for(const level of ['near','mid','far']){
   const g=json(look[level]),b=g.buffers.map(r=>read(r.uri));
   function get(i){

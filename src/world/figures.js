@@ -130,6 +130,9 @@ class Crowd {
   end() { this.g.instanceCount = this.n; this.m.visible = this.n > 0; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
 }
 
+// The 55 people of person-harbour.js are new. Until the maintainer has seen them, only builds with VITE_PEOPLE=new and the server of
+// `npm run dev` show them. All others keep the crowd from before. ?person=old shows it there too.
+const CAST = import.meta.env?.VITE_PEOPLE === 'new' || !!import.meta.env?.DEV;
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
   // most: how many people may be drawn in the near and the middle version
@@ -144,14 +147,14 @@ export class Figures {
   draw(list, px, people) {
     const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
     // Keep the old guest and the mobile and recovery paths independent of the desktop cast.
-    if (people && this.city === 'vancouver' && !this.requested && globalThis.game?.playing) {
+    if (CAST && people && this.city === 'vancouver' && !this.requested && globalThis.game?.playing) {
       this.requested = true;
       const option = new URLSearchParams(location.search).get('person');
       if (!option && !game.spare && game.renderer?.isWebGLRenderer && !matchMedia('(pointer: coarse)').matches)
         import('./person-harbour.js').then(m => m.harbour(near.m.parent)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
-    const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
+    const replaced = people && this.harbour?.draw(list, people, small, this.most, NEAR);
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;

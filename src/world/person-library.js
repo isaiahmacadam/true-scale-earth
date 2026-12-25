@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
 import * as THREE from 'three';
-import { bytes, get } from '../city/format.js';
+import { bytes, json, unpack } from '../city/format.js';
 
 // A movement is an array of 35 rotations and translations per sample.
 // Offsets are in 1/16000 metres. Quaternion components are signed unit shorts.
@@ -33,17 +33,30 @@ export function decode(buffer, motion) {
   return result;
 }
 
-async function mesh(file) {
-  const buf = await bytes('./characters/' + file + '.bin');
+// Some hosts take few files. For them tools/text-data.mjs joins the people into a few packs, and the catalog says which one holds whom.
+const packs = new Map();
+async function file(path, pack) {
+  if (pack === undefined) return bytes('./' + path);
+  if (!packs.has(pack)) {
+    const p = json(`./characters/pack-${pack}.json`);
+    packs.set(pack, p); p.catch(() => packs.delete(pack));
+  }
+  return unpack((await packs.get(pack))[path]);
+}
+
+async function mesh(name, pack) {
+  const buf = await file('characters/' + name + '.bin', pack);
   const data = new Uint8Array(buf);
   const raw = data[0] === 31 ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
-  return decode(raw, file.endsWith('-motion'));
+  return decode(raw, name.endsWith('-motion'));
 }
 
 // A frame supplies the queue in priority order again. Cancel obsolete work before it starts.
 // At most three files and one picture in flight. Decoded meshes are shared across outfits.
 export class Library {
-  constructor(layers) {
+  constructor(layers, catalog = []) {
+    this.pack = new Map();
+    for (const p of catalog) if (p.pack !== undefined) for (const k of [p.name, ...p.looks.map(l => l[0])]) this.pack.set(k, p.pack);
     this.files = new Map();
     this.layers = layers;
     this.resident = new Map();
@@ -64,7 +77,7 @@ export class Library {
       if (this.files.has(key) || this.retry(key)) continue;
       this.files.set(key, null);
       this.busy++;
-      mesh(key).then(m => { this.files.set(key, m); this.failed.delete(key); }).catch(() => {
+      mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(m => { this.files.set(key, m); this.failed.delete(key); }).catch(() => {
         this.files.delete(key); this.failed.set(key, performance.now() + 30000);
       }).finally(() => this.busy--);
     }
@@ -78,8 +91,8 @@ export class Library {
   }
   retry(k) { return this.failed.get(k) > performance.now(); }
   async texture(id) {
-    const response = await get('./people/van-' + String(id).padStart(3, '0') + '.webp');
-    const image = await createImageBitmap(await response.blob(), { premultiplyAlpha:'none', colorSpaceConversion:'none' });
+    const picture = await file('people/van-' + String(id).padStart(3, '0') + '.webp', this.pack.get(id));
+    const image = await createImageBitmap(new Blob([picture], { type: 'image/webp' }), { premultiplyAlpha:'none', colorSpaceConversion:'none' });
     try {
       if (!this.pictures.has(id)) return;
       if (image.width !== 512 || image.height !== 512) throw Error('Unexpected outfit size');

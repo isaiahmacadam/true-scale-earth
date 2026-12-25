@@ -19,9 +19,12 @@ export function fits(p){
 export function choose(catalog,p,cold,neighbors) {
   const running=p.role==='jog',seed=Math.imul(p.n+17,2654435761)>>>0;
   const target=running?'run':cold?'outerwear':seed%20===0?'work':seed%4===1?'office':'street';
+  // A woman stays a woman and a man a man, or the figure gets the height of the other: women here are up to 1.73 m, men up to 1.86 m.
+  // Where no runner has both, the build gives way. In the wardrobe a woman has narrower shoulders for her height than any man.
+  const shoulders=p.body?.[2],woman=shoulders===undefined?undefined:shoulders<.97;
+  const same=catalog.filter(c=>c.run===running && (woman===undefined || c.woman===woman)),built=same.filter(c=>c.build===p.build);
   let best=-Infinity,choice;
-  for(const person of catalog){
-    if(person.run!==running || person.build!==p.build)continue;
+  for(const person of built.length||!running?built:same){
     if(!running && person.looks[0][1]==='work' && target!=='work')continue;
     const options=person.looks.filter(l=>l[1]===target);
     const pool=options.length?options:person.looks;
@@ -40,7 +43,7 @@ export function choose(catalog,p,cold,neighbors) {
 }
 export async function harbour(scene){
   const [catalog,budget]=await Promise.all([json('./characters/catalog.json'),json('./people/load.json')]);
-  const maps=layers(budget.atOnce.computer),lib=new Library(maps);
+  const maps=layers(budget.atOnce.computer),lib=new Library(maps,catalog);
   const batch=new Batch(scene,maps),states=new WeakMap(),shown=new Set();
   return {batch,lib,states,draw(list,people,small,most,near){
     batch.begin();lib.begin();shown.clear();

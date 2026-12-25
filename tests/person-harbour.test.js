@@ -1,11 +1,16 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Scene } from 'three';
+import { dress } from '../src/life/wardrobe.js';
+import { Batch, slim } from '../src/world/person-batch.js';
 import { choose, fits, harbour } from '../src/world/person-harbour.js';
-import { decode } from '../src/world/person-library.js';
+import { decode, Library } from '../src/world/person-library.js';
 import { pose } from '../src/world/person-motion.js';
 
 const catalog = JSON.parse(readFileSync('public/characters/catalog.json'));
@@ -119,4 +124,52 @@ test('the same club runner moves between levels and yields the slot when invisib
   assert.equal(draw(),false);
   assert.equal(h.lib.pictures.size,0);
   assert.ok(pump.mock.callCount()>0);
+});
+
+test('a woman is drawn as a woman and a man as a man, so that nobody gets the height of the other',()=>{
+  const both={true:.93,false:1.01}, tall=[];
+  for(const role of ['jog','walk'])for(const build of ['slender','average','muscular'])for(const woman of [true,false])for(let n=0;n<60;n++){
+    const got=choose(catalog,{role,build,n,body:[1,1,both[woman],1]},n%2>0,new Map());
+    if(!got){assert.ok(role==='walk',`${role} ${build}: nobody`);continue}
+    assert.equal(got.person.woman,woman,`${role} ${build} ${got.person.name}`);
+    if(role==='walk')assert.equal(got.person.build,build);
+  }
+  const rnd=(s=>()=>(s=Math.imul(s^s>>>15,2246822519)+3266489917>>>0)/4294967296)(5);
+  for(let i=0;i<4000;i++){const o=dress(rnd,'walk',{temp:18,rain:false});if(!o.child&&o.body[2]<.97)tall.push(o.height*1.72)}
+  assert.ok(tall.length>1000 && Math.max(...tall)<1.74,`${Math.max(...tall)} m`);
+});
+
+test('a host that takes few files gets everybody in three packs, byte for byte',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'cast-')), before=k=>readFileSync('public/'+k);
+  t.after(()=>rmSync(dir,{recursive:true}));
+  for(const d of ['characters','people'])cpSync('public/'+d,join(dir,d),{recursive:true});
+  execFileSync('node',['tools/text-data.mjs',dir]);
+  const list=JSON.parse(readFileSync(join(dir,'characters/catalog.json'))), all={};
+  for(const i of [0,1,2])Object.assign(all,JSON.parse(readFileSync(join(dir,`characters/pack-${i}.json`))));
+  assert.equal(Object.keys(all).length,55*4+120);
+  for(const k in all){assert.ok(Buffer.from(all[k],'base64').equals(before(k)),k);assert.ok(!existsSync(join(dir,k)),k)}
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(dir,url))));
+  const lib=new Library(null,list), key=list[6].name+'-mid';
+  lib.need(key);lib.pump();
+  for(let i=0;i<200&&!lib.files.get(key);i++)await new Promise(r=>setTimeout(r,20));
+  assert.deepEqual(lib.files.get(key),file(list[6],'mid'));
+});
+
+test('only a build made for it shows the new people',()=>{
+  const code=readFileSync('src/world/figures.js','utf8');
+  assert.match(code,/const CAST = import\.meta\.env\?\.VITE_PEOPLE === 'new'/);
+  assert.match(code,/if \(CAST && people && /);
+});
+
+test('smaller numbers on the graphics card keep the pose and the colours, and nobody outgrows a slot',()=>{
+  const {slots}=new Batch(new Scene(),null), room=l=>slots.find(s=>s.level===l).vertices;
+  for(const person of catalog)for(const level of ['near','mid','far']){
+    const m=file(person,level), last=person.looks.length-1, s=slim(m,last), what=person.name+' '+level;
+    assert.ok(m.n<=room(level),what);
+    for(let i=0;i<m.weight.length;i+=4){
+      assert.equal(s.weight[i]+s.weight[i+1]+s.weight[i+2]+s.weight[i+3],255,what);
+      for(let j=0;j<4;j++)assert.ok(Math.abs(s.weight[i+j]/255-m.weight[i+j]/65535)<.007,what);
+    }
+    if(m.color)for(let i=0;i<m.n;i++)for(let c=0;c<3;c++)assert.equal(s.blink[3*i+c]+128,m.color[4*(last*m.n+i)+c],what);
+  }
 });

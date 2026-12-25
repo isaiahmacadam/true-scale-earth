@@ -6,7 +6,7 @@ import { patch } from '../core/shared.js';
 // Near, mid and coloured silhouettes share one indexed draw. Each slot owns a row of
 // matrices. Only a replacement or a change of detail uploads the shape again.
 const pose = /* glsl */`
-attribute vec4 joint, weight, tint;
+attribute vec4 joint, weight;
 attribute vec3 blink;
 attribute float row;
 uniform highp sampler2D uPose;
@@ -16,7 +16,9 @@ void person(out vec3 result, out vec3 norm) {
   int y = int(row);
   vec4 place = texelFetch(uPose, ivec2(105,y),0);
   vec4 look = texelFetch(uPose, ivec2(106,y),0);
-  vec4 pt = vec4((position + blink * look.w) / 16000., 1.);
+  // far away nobody blinks: there the same three numbers are the colour
+  bool plain = look.z<0.;
+  vec4 pt = vec4((position + (plain ? vec3(0.) : blink * look.w)) / 16000., 1.);
   vec4 a=vec4(0.), b=vec4(0.), c=vec4(0.);
   for(int i=0;i<4;i++) {
     if(weight[i]==0.) break;
@@ -32,7 +34,7 @@ void person(out vec3 result, out vec3 norm) {
   result=place.xyz+face*(p*vec3(look.y,1.,look.y)*look.x);
   norm=normalize(face*n);
   vOutfit=vec3(uv/64000.,look.z);
-  vTint=tint.rgb;
+  vTint=plain ? (blink+128.)/255. : vec3(0.);
 }
 `;
 const sample = /* glsl */`
@@ -65,12 +67,28 @@ function materials(table, layers) {
   depth.customProgramCacheKey=()=> 'harbour-shadow';
   return {mat,depth};
 }
+// Weights in one byte each, with the rest given to the largest, which comes first. They still add up to one.
+// The colour of a silhouette goes where others keep their eyelids. Both save graphics memory, of which the city leaves little.
+export function slim(model, variant) {
+  if (!model.light) {
+    const w=model.weight, l=model.light=new Uint8Array(w.length);
+    for(let i=0;i<w.length;i+=4) {
+      let rest=255;
+      for(let j=1;j<4;j++) rest-=l[i+j]=Math.round(w[i+j]/257);
+      l[i]=rest;
+    }
+  }
+  if(!model.color) return {weight:model.light};
+  const blink=new Int8Array(model.n*3), from=variant*model.n*4;
+  for(let i=0;i<model.n;i++) for(let c=0;c<3;c++) blink[3*i+c]=model.color[from+4*i+c]-128;
+  return {weight:model.light,blink};
+}
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
     this.slots=[];
     let n=0,indices=0;
-    for(const [level,cap,vertices,tris] of [['near',5,4096,5350],['mid',16,1600,1420],['far',48,272,310]]) {
+    for(const [level,cap,vertices,tris] of [['near',5,4016,5350],['mid',16,1584,1420],['far',48,264,310]]) {
       for(let i=0;i<cap;i++){
         this.slots.push({level,start:n,row:this.slots.length,vertices});
         n+=vertices; indices+=tris*3;
@@ -80,8 +98,8 @@ export class Batch {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
     attr('position',Int16Array,3); attr('normal',Int8Array,3,true); attr('uv',Uint16Array,2);
-    attr('joint',Uint8Array,4); attr('weight',Uint16Array,4,true); attr('blink',Int8Array,3);
-    attr('tint',Uint8Array,4,true); attr('row',Uint8Array,1);
+    attr('joint',Uint8Array,4); attr('weight',Uint8Array,4,true); attr('blink',Int8Array,3);
+    attr('row',Uint8Array,1);
     for(const s of this.slots)geo.attributes.row.array.fill(s.row,s.start,s.start+s.vertices);
     geo.setIndex(new THREE.BufferAttribute(new Uint16Array(indices),1).setUsage(THREE.DynamicDrawUsage));
     this.table=new THREE.DataTexture(new Float32Array(this.slots.length*107*4),107,this.slots.length,THREE.RGBAFormat,THREE.FloatType);
@@ -99,9 +117,9 @@ export class Batch {
     s.used=true; s.owner=p;
     if(s.model!==model || s.variant!==variant) {
       s.model=model; s.variant=variant; this.changed=true;
-      for(const key of ['position','normal','joint','weight',...(model.color?['tint']:['uv','blink'])]) {
-        const a=this.geo.attributes[key], offset=s.start*a.itemSize;
-        const data=key==='tint'?model.color.subarray(variant*model.n*4,(variant+1)*model.n*4):model[key];
+      const small=slim(model,variant);
+      for(const key of ['position','normal','joint','weight','blink',...(model.color?[]:['uv'])]) {
+        const a=this.geo.attributes[key], offset=s.start*a.itemSize, data=small[key]||model[key];
         a.array.set(data,offset); a.addUpdateRange(offset,data.length); a.needsUpdate=true;
       }
     }

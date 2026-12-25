@@ -4,13 +4,13 @@ This is a desktop WebGL integration of Microsoft's Rocketbox characters. See CRE
 
 ## See the change
 
-Run `npm ci` and `npm run dev`. Start a Vancouver ride in a desktop browser with people enabled. The regular URL enables the new cast. Append `?person=old` to compare the original crowd. The existing `?person=new` single-person experiment still runs on its own.
+Run `npm ci` and `npm run dev`. Start a Vancouver ride in a desktop browser with people enabled. The development server shows the new cast. A normal build keeps the original crowd until the maintainer has seen the new one: build with `VITE_PEOPLE=new` to turn it on. Append `?person=old` to compare the original crowd. The existing `?person=new` single-person experiment still runs on its own.
 
 There are 55 people and 120 outfits, including 24 looks on seven runners. The others comprise 48 street, 18 office, 22 outerwear and eight work looks. Keys 116–120 have ordinary clothing. Their five fictional circumstances are authoring notes only. The game does not infer housing status or assign people to neighbourhoods from appearance.
 
 ## What changes
 
-- The simulation still decides who spawns, their build, route, speed and run club membership. Figures switches eligible adults after play begins. The first eligible frame assigns an identity and outfit, using the weather at that time. Repeated faces and colours are penalized among visible neighbours with the same build. The choice persists while the actor exists.
+- The simulation still decides who spawns, their build, route, speed and run club membership. Figures switches eligible adults after play begins. The first eligible frame assigns an identity and outfit, using the weather at that time. A woman is drawn as a woman and a man as a man (`woman` in catalog.json), because heights differ. A runner whose build is missing gets another build. Repeated faces and colours are penalized among visible neighbours with the same build. The choice persists while the actor exists.
 - Keep the original figures for touch, recovery, other cities, unsupported renderers, missing data, children, elders, unmatched builds, props and special interactions such as sitting. The new meshes cover three builds. Heavy adults still use the existing renderer. A transition to a special action can change the visible model. More than three slender runners together will repeat a face.
 - The new performer uses 35 joints and up to four weights per vertex. The original 17-joint gait table is unchanged. Movement advances by actual forward travel, scaled by stature. Club members have a second clip for walking. Idle and blink timing are offset per actor. These are body animations with eyelid motion, without speech or independent eye tracking.
 - The batch shares one material, one matrix texture and one 16-layer 512 px sRGB texture array. The latter takes 21.33 MiB including mipmaps. At most three mesh or motion requests and one picture decode run concurrently. GPU slots are reused. Decoded geometry and motion stay in a finite cache for the session. The original figures remain available during streaming. The batch adds a visible draw and can also cast shadows.
@@ -32,6 +32,8 @@ node compact.mjs Vancouver compact
 ```
 
 fetch.py retrieves the pinned Microsoft files and checks their sizes and Git blob IDs. sample.py caches each import as JSON, so start clean when changing the importer. cast.py selects models, actions and palettes from plan.csv. The row numbers there are planning references. Generated looks.json is authoritative for outfit numbers. make.mjs prepares full-weight poses and three levels, paint.mjs packs the colour atlases and far.mjs samples distant colours. compact.mjs reads the intermediate glTF, looks.json and Blender samples.
+
+A host that takes few files gets the cast in three packs (tools/text-data.mjs).
 
 Compare compact/ with public/characters/ and Vancouver/people/*.webp with public/people/van-*.webp. For a new source, update sources.json, plan.csv, cast.py, the texture records, CREDITS.md and any outfit-specific colour masks. Review the runner shirt preference in person-harbour.js if renumbering. Keep the original copyright line in public/licences.txt. Make sure every character has a build and the same identity across levels.
 
