@@ -1,13 +1,9 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
+# On this branch only, never for main: the first repair and the next one, one after the other on the same Windows computer
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,16 +17,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      - run: mkdir both && git apply lab/0001-*.patch && npm run build && mv dist both/one && git apply lab/next.diff && npm run build && mv dist both/next
       - uses: actions/upload-artifact@v7
         with:
-          name: game
-          path: dist
+          name: both
+          path: both
           retention-days: 1
-  firefox:
+  chrome:
     needs: build
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [firefox, chrome, msedge]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,8 +40,10 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
-        env:
-          PROGRAMS: 1
+          name: both
+          path: both
+      - run: npm install --no-save --ignore-scripts playwright-core
+      - shell: bash
+        run: |
+          for v in one next one next; do echo "== $v"
+            if [ "${{ matrix.run }}" = firefox ]; then DIST=both/$v PROGRAMS=1 node tools/check-firefox.mjs || true; else node lab/chrome.mjs both/$v ${{ matrix.run }} 400 --use-angle=d3d11 --ignore-gpu-blocklist || true; fi; done
