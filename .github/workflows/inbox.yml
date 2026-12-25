@@ -33,8 +33,10 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           KEY: ${{ secrets.INBOX_KEY }}
           WRANGLER_SEND_METRICS: false
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/told.json
         run: |
           npm install --prefix "$RUNNER_TEMP/tool" --no-save --ignore-scripts wrangler@4.177.0
           jq -n '{KEY: env.KEY}' > "$RUNNER_TEMP/key.json"
           "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" deploy --config inbox/wrangler.json --secrets-file "$RUNNER_TEMP/key.json"
           rm "$RUNNER_TEMP/key.json"
+          node inbox/check.mjs "$(jq -r 'select(.type == "deploy") | .targets[]? | select(endswith(".workers.dev"))' "$RUNNER_TEMP/told.json" | head -1)"
