@@ -3,7 +3,7 @@ import { solidFirst } from './core/order.js';
 import { onlySeen } from './core/seen.js';
 import { Front } from './core/front.js';
 import { Pace, begin as defaults, named, rates, resolutions } from './core/steady.js';
-import { watch, cut, ending, lighter, startLight } from './core/watch.js';
+import { watch, cut, ending, lighter, startLight, riding } from './core/watch.js';
 import * as THREE from 'three';
 import { U, firm, together } from './core/shared.js';
 import { onto, piece } from './core/piece.js';
@@ -16,7 +16,7 @@ import { Terrain } from './city/terrain.js';
 import { City } from './world/city.js';
 import { FlyIn } from './play/flyin.js';
 import { intro } from './intro/intro.js';
-import { counts, play as counted, ride } from './core/count.js';
+import { counts, opened, play as counted, ride } from './core/count.js';
 import { Tour } from './intro/tour.js';
 import { area, measure, landscape } from './ui/screen.js';
 import { raceDay } from './life/races.js';
@@ -100,6 +100,7 @@ async function main() {
   const canvas = document.getElementById('view'), phone = matchMedia('(pointer: coarse)').matches, small = phone && Math.min(screen.width, screen.height) < 500; if (phone) document.body.classList.add('is-touch');
   // What a phone holds in memory decides whether its browser lets the page live. After a crash the next visit is a lighter one: coarser maps and surfaces, only the city around you with plain land beyond it, the lightest level, and after a second one without smooth edges.
   let note = () => {}; const was = watch(canvas, store, () => note()), spare = Math.max(phone ? lighter(store, was) : 0, +!!globalThis.loading?.light); if (globalThis.loading) loading.last = ending(was);      // or when somebody asked for a lighter city, see public/guard.js
+  if (counts() && !navigator.webdriver) import('./core/stops.js').then((m) => opened(m.word(was))).catch(() => {});      // one anonymous word on how the visit before ended
   const place = await take('places').then((all) => all[CITY]).catch(() => null);
   if (place?.show === 'hidden') throw Object.assign(new Error('hidden'), { say: 'This place is being corrected. Please come back later.' });
   const man = await new Response(await take('city.json')).json(), mine = again(() => ownOf(man.id));      // the list of what only this city has comes while the map does
@@ -242,7 +243,7 @@ async function main() {
     painted.catch(() => {}).then(() => import('./core/warm.js')).then((m) => { prepared = game.prepared = m.preparing({ renderer, scene, camera, draw, bare }); return prepared.first(enough, over, (k) => { share = k; shine(); }, () => wanted && together.on ? 1 + coming : 0); }).catch((e) => console.error('surfaces', e))
       .then(() => { draw(); return seen(); }).then(() => { suit(); way.set('light', 1); requestAnimationFrame(() => { intro.reveal(); ui.root.classList.remove('waits'); if (wanted) start(); else visit(); prepared?.rest(() => game.stop, () => !photo && (!playing || paused || mapOpen)); }); });
   }
-  function begin() { fly = null; if (game.newer?.came) setTimeout(() => ui.hint('This is the new version of the city', 3000), 2500); if (city.failed) setTimeout(() => ui.hint('Part of the city did not arrive. Reload to get it.', 4500), 2500); if (spare && cut(was)) setTimeout(() => ui.hint('Running lighter after the last stop. Settings changes that.', 4500), 2500); if (state.sound && apple() && !store.get('silent', false)) { store.set('silent', true); setTimeout(() => { if (playing && !paused) ui.hint(HUSHED, 3500); }, 15000); } store.set('been', true); playing = true; if (moved) setTimeout(() => ui.hint('Back on dry land', 3000)); ui.playing(true); document.activeElement?.blur?.(); if (state.sound) { sound.set(true); sound.start(); } canvas.focus?.(); if (flying()) { ui.card(cardOf()); return ui.hint(rider.fl.up ? 'Flying on from where you were' : `Back in the ${garage.label(garage.now).toLowerCase()}`, 3000); } if (input.touch && !pad.using) return learned ? undefined : ui.thumbs(); ui.hint(by(`Hold W to pedal, A and D to steer. ${eyes(state, 'look').replace(/.$/, '$& around, ')}Space jumps.`, '', 'Left stick goes and steers, right stick looks around, A jumps, Menu for the rest.'), 7000); if (pad.using && state.sound) setTimeout(() => { if (playing && ui.on.deaf()) ui.hint('For sound, tap the screen or press a key once', 6000); }, 7500); }
+  function begin() { fly = null; riding(); if (game.newer?.came) setTimeout(() => ui.hint('This is the new version of the city', 3000), 2500); if (city.failed) setTimeout(() => ui.hint('Part of the city did not arrive. Reload to get it.', 4500), 2500); if (spare && cut(was)) setTimeout(() => ui.hint('Running lighter after the last stop. Settings changes that.', 4500), 2500); if (state.sound && apple() && !store.get('silent', false)) { store.set('silent', true); setTimeout(() => { if (playing && !paused) ui.hint(HUSHED, 3500); }, 15000); } store.set('been', true); playing = true; if (moved) setTimeout(() => ui.hint('Back on dry land', 3000)); ui.playing(true); document.activeElement?.blur?.(); if (state.sound) { sound.set(true); sound.start(); } canvas.focus?.(); if (flying()) { ui.card(cardOf()); return ui.hint(rider.fl.up ? 'Flying on from where you were' : `Back in the ${garage.label(garage.now).toLowerCase()}`, 3000); } if (input.touch && !pad.using) return learned ? undefined : ui.thumbs(); ui.hint(by(`Hold W to pedal, A and D to steer. ${eyes(state, 'look').replace(/.$/, '$& around, ')}Space jumps.`, '', 'Left stick goes and steers, right stick looks around, A jumps, Menu for the rest.'), 7000); if (pad.using && state.sound) setTimeout(() => { if (playing && ui.on.deaf()) ui.hint('For sound, tap the screen or press a key once', 6000); }, 7500); }
   // Everything stands still, in the air too, and only your head turns. The line of numbers says exactly where a picture was taken.
   let ran = 0; const facts = () => ({ street: streets.where(rider.x, rider.y)[0], hood: hood(rider.x, rider.y), time: clock(state.hour), weather: state.weather, by: garage.label(garage.now), kmh: rider.v * 3.6, fps: ran, level: quality, gull: game.seagull?.on && game.seagull, spot: `x ${rider.x.toFixed(1)}  y ${rider.y.toFixed(1)} · ${rider.z.toFixed(1)} m high · heading ${Math.round(((90 - rider.a * 57.29578) % 360 + 360) % 360)}° · ${quality}` });      // what the sheet of the pause says, and what goes along with a report
   function pause(on, bare) { if (!playing || on === paused || !on && photo?.home()) return; quiet.end(); photo = photo?.end(); if (game.drone) { game.drone = null; garage.up = false; ui.card(null); ui.ways(garage); } paused = head.still = on; frozen = null; if (on) ran = game.fps; cursor(on); ui.panel(null); if (on) { if (mapOpen) showMap(false); note(); sound.c?.suspend(); } else if (state.sound) sound.c?.resume(); ui.pause(on && !bare && facts()); }
