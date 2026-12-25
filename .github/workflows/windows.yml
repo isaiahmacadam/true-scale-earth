@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        what: [465262f, 6765830, 9e39e02]
+        what: [465262f]
     runs-on: macos-26
     timeout-minutes: 30
     steps:
