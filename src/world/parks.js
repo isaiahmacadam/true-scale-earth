@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
-import { slim } from './slim.js'; import { fileOf } from '../city/format.js';
+import { slimming } from './slim.js'; import { little, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
 
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
@@ -68,7 +68,7 @@ const DRAW = /* glsl */`
   diffuseColor.rgb *= g_; diffuseColor.a = a_; if (a_ < .02) discard; gloss = .3; occ = ambient(skyOpen(vW)); occS = occ * .4;`;
 
 const PARS = 'varying vec4 vC, vK; float line_(float d, float w, float px){ return (1. - smoothstep(w * .5, w * .5 + px, abs(d))) * min(1., .25 + w / max(px, 1e-4)); } float edge_(vec2 d, float w, float px){ return line_(max(d.x, d.y), w, px); }';
-function flat() {
+export function flat() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court; vK = tone;', fPars: PARS, fColor: DRAW });
 }
 
@@ -123,10 +123,8 @@ export function places(poly, want, taken = []) {
 }
 
 // A playground or a building site takes a phone longer to make than one picture may last. So whatever makes one says `yield` where it can stop for a while.
-// whole(): makes it at once. Bit: makes a few milliseconds of it at a time, and says when it is done
-export const whole = (work) => { for (;;) { const r = work.next(); if (r.done) return r.value; } };
-const LONG = 3;      // ms of one picture
-export class Bit { constructor(work) { this.work = work; } go(all, now = () => performance.now()) { const t = now(); do if (this.work.next().done) return true; while (all || now() - t < LONG); return false; } }
+// Bit: makes a few milliseconds of it at a time (see core/bits.js), and says when it is done
+export class Bit { constructor(work) { this.work = work; } go(all, now) { return little(this.work, all, now); } }
 
 // one place of parks.json as its flat shape, what stands on it, and the walls to run into
 export const place = (o, ground) => whole(placing(o, ground));
@@ -157,7 +155,7 @@ export function* placing(o, ground) {
     const want = [['tower', 4.3], ['swings', 2.9], ['dome', 2.3], ['spinner', 1.7], ['rider', 1], ['seesaw', 1.9], ['rider', 1]]; if (area > 420) want.push(['tower', 4.3], ['swings', 2.9], ['rider', 1], ['spinner', 1.7]); if (area > 900) want.push(['swings', 2.9], ['seesaw', 1.9], ['dome', 2.3]); const c = PAINT[Math.floor(luck * 997) % PAINT.length];
     for (const g of places(poly, want.map((w) => w[0] === 'tower' && area < 130 ? ['rider', 1] : w), o.t)) { yield; st[g.name](st.from(g.x, g.y, Math.floor(chance(g.x, g.y, 2) * 8) * Math.PI / 4), c); }
   }
-  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.parts.length ? kit.build() : null, solid: st.solid };
+  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.parts.length ? yield* kit.building() : null, solid: st.solid };
 }
 
 export class Parks {
@@ -173,7 +171,7 @@ export class Parks {
     for (const [i, p] of this.list.entries()) { const d = Math.hypot(p.x - x, p.y - y, up); if (p.made) { if (d > FAR * q) this.drop(p); else { p.made.flat.visible = d < (NEAR + 60) * q; if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90; } } else if (d < NEAR * q) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; return; } const job = new Bit(this.make(p, i)); if (!job.go(this.rush)) { this.job = job; return; } } }
   }
   *make(p, i) {
-    const g = yield* (p.placing || placing)(p.o, this.ground); yield; if (g.kit) { slim(g.kit); yield; } const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
+    const g = yield* (p.placing || placing)(p.o, this.ground); yield; if (g.kit) { yield* slimming(g.kit); yield; } const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
     p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(g.kit, this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
   }
   drop(p) { for (const m of [p.made.flat, p.made.kit]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.city.dropWalls(p.made.keys, p.made.id); p.made = null; }

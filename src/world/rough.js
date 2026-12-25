@@ -7,9 +7,10 @@
 import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
 import { AROUND } from './litter.js';
-import { slim } from './slim.js';
+import { slimming } from './slim.js'; import { little } from '../core/bits.js';
 import { lighten } from './small.js';
 import { spray } from './graffiti.js';
+export { sprayMaterial } from './graffiti.js';      // for soon.js
 
 export const THINGS = ['dumpsters', 'wheeled bins', 'heaps of bags', 'cardboard', 'pallets', 'mattresses', 'armchairs', 'carts', 'torn bags'];
 const PIECE = 48, FAR = 130;      // m: the things of an alley are built and drawn in pieces this long, and from how far away on they are left out
@@ -70,18 +71,19 @@ export class Rough {
     const seen = new Set(); for (const list of this.city.walls.values()) for (const s of list) { if (seen.has(s) || s.kind !== 0 || Math.max(s.ax, s.bx) < l.x - AROUND || Math.min(s.ax, s.bx) > l.x + AROUND || Math.max(s.ay, s.by) < l.y - AROUND || Math.min(s.ay, s.by) > l.y + AROUND) continue; seen.add(s); if (s.top - s.bot > 1.5) l.foot(s.ax, s.ay, s.bx, s.by); }
     return true;
   }
-  build(p) {
+  // with pauses, for somebody rides by meanwhile (see core/bits.js)
+  *build(p) {
     const k = new Kit(), T = this.t, on = (x, y) => T.surface(x, y, T.ground(x, y) + 1); for (const [x, y, a, kind, seed] of p.things) {
-      const t = a * Math.PI / 180, own = new Kit(); DRAW[kind](own, at(kind, seed)); for (const g of own.parts) { g.rotateY(t + Math.PI / 2); g.translate(x, on(x, y), -y); k.parts.push(g); }
+      const t = a * Math.PI / 180, own = new Kit(); DRAW[kind](own, at(kind, seed)); for (const g of own.parts) { g.rotateY(t + Math.PI / 2); g.translate(x, on(x, y), -y); k.parts.push(g); } yield;
     }
-    p.mesh = lighten(new THREE.Mesh(slim(k.build()), this.material)); p.mesh.castShadow = !this.phone; p.mesh.receiveShadow = true; p.mesh.matrixAutoUpdate = false; this.scene.add(p.mesh); p.keys = this.city.addWalls(Float32Array.from(sidesOf(p.things, on)), p.id, 0);
+    const g = yield* slimming(yield* k.building()); yield; p.mesh = lighten(new THREE.Mesh(g, this.material)); p.mesh.castShadow = !this.phone; p.mesh.receiveShadow = true; p.mesh.matrixAutoUpdate = false; this.scene.add(p.mesh); p.keys = this.city.addWalls(Float32Array.from(sidesOf(p.things, on)), p.id, 0);
   }
   drop(p) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); this.city.dropWalls(p.keys, p.id); p.mesh = p.keys = null; }
   // Can somebody at x, y see into the alley at this piece? Along it, or right beside it, or from above the roofs
   seen(p, x, y, high) { const [a, b, c, e] = p.box, dx = Math.max(a - x, 0, x - c), dy = Math.max(b - y, 0, y - e), d = Math.hypot(dx, dy); return d < FAR && (d < 34 || high || Math.min(dx, dy) < 9); }
   update(x, y, up) {
-    const [a, b, c, e] = this.all, near = x > a - 200 && x < c + 200 && y > b - 200 && y < e + 200; if (!near && !this.here) return; this.here = near; const high = up - this.t.ground(x, y) > 9; let one = this.rush ? 99 : 1;
+    const [a, b, c, e] = this.all, near = x > a - 200 && x < c + 200 && y > b - 200 && y < e + 200; if (!near && !this.here) return; this.here = near; const high = up - this.t.ground(x, y) > 9; let one = this.rush ? 99 : 1; if (this.job && little(this.job, this.rush)) this.job = null;
     if (near) this.fill(); if (near && !this.paint && this.d.paint?.length) this.paint = spray(this.scene, this.d.paint); if (this.paint) this.paint.visible = near;
-    for (const p of this.pieces.values()) { const see = near && this.seen(p, x, y, high); if (see && !p.mesh && one-- > 0) this.build(p); else if (p.mesh && !see && !this.seen(p, x + 25, y, high) && !this.seen(p, x - 25, y, high) && Math.hypot(p.box[0] - x, p.box[1] - y) > FAR + 70) this.drop(p); if (p.mesh) p.mesh.visible = see; }
+    for (const p of this.pieces.values()) { const see = near && this.seen(p, x, y, high); if (see && !p.mesh && !this.job && one-- > 0) { const job = this.build(p); if (!little(job, this.rush)) this.job = job; } else if (p.mesh && !see && !this.seen(p, x + 25, y, high) && !this.seen(p, x - 25, y, high) && Math.hypot(p.box[0] - x, p.box[1] - y) > FAR + 70) this.drop(p); if (p.mesh) p.mesh.visible = see; }
   }
 }

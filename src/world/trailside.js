@@ -105,6 +105,8 @@ export function lay({ things, walks }, { terrain, city, water }) {
   return all;
 }
 
+export const plateMaterial = () => patch(new THREE.MeshStandardMaterial({ roughness: .55 }), { key: 'plates', fColor: 'rough_ = .5; occ = ambient(skyOpen(vW)); occS = occ * .6;' });
+
 export class Trailside {
   // crowd(shape, material, list): copies of one shape, see marsh.js
   constructor(scene, d, { terrain, city, leaf, wood, crowd, water, shrubs }) {
@@ -115,7 +117,7 @@ export class Trailside {
     if (Math.hypot(x - this.at[0], y - this.at[1]) < 12) return; this.at = [x, y]; let made = 0;
     for (const q of this.squares.values()) {
       const d = Math.hypot(Math.max(0, Math.abs(q.x - x) - CELL / 2), Math.max(0, Math.abs(q.y - y) - CELL / 2)); if (d < NEAR * Math.min(1, reach) && !q.mesh) { if (made++ && !this.rush) { this.at = [1e9, 1e9]; break; }
-        const s = square(q, this.own), g = q.mesh = new THREE.Group(); if (s.k.parts.length) { const m = new THREE.Mesh(slim(s.k.build()), this.wood); m.castShadow = m.receiveShadow = true; g.add(m); } if (s.faces.length) { const m = s.written(() => patch(new THREE.MeshStandardMaterial({ roughness: .55 }), { key: 'plates', fColor: 'rough_ = .5; occ = ambient(skyOpen(vW)); occS = occ * .6;' })); m.receiveShadow = true; g.add(m); } g.position.set(q.x, 0, -q.y); g.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this.scene.add(g);
+        const s = square(q, this.own), g = q.mesh = new THREE.Group(); if (s.k.parts.length) { const m = new THREE.Mesh(slim(s.k.build()), this.wood); m.castShadow = m.receiveShadow = true; g.add(m); } if (s.faces.length) { const m = s.written(plateMaterial); m.receiveShadow = true; g.add(m); } g.position.set(q.x, 0, -q.y); g.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this.scene.add(g);
       } else if (d > FAR && q.mesh) { this.scene.remove(q.mesh); q.mesh.traverse((o) => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); q.mesh = null; }
     }
   }

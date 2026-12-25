@@ -12,7 +12,7 @@ Sizes are metres. A building without `seen` and `known` is a guess: its size is 
 | `o` | outline, counter-clockwise |
 | `z` | lowest ground, street level, roof |
 | `e` | one entry per wall: `f` street front, `u` street front above a lower part that stands before it, `r` plain back wall with windows, `q` blind wall, a number for a blind wall that starts at that height because a neighbour hides the rest |
-| `bare` | written by `node tools/side-walls.mjs --write`, never by hand: the strips of such a wall that the neighbour does not hide after all, because it stands a step back or is lower at one end. Run it after every change to an outline, a height or `e`; a test fails otherwise |
+| `bare` | written by `node tools/side-walls.mjs --write`, never by hand: the strips of such a wall that the neighbour does not hide after all, because it stands a step back or is lower at one end. `src/world/oldfront.js` lets each strip go on a little behind the neighbour's corner and turns it out there, so that the gap between two houses is closed. Run it after every change to an outline, a height or `e`; a test fails otherwise |
 | `l` | the look, below. A list when several fronts share one building, with `p` as the share of the width |
 | `end`, `main` | which look the other street walls take, and which wall is the main one |
 | `esc` | fire escape: wall, distance along it |

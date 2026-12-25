@@ -10,6 +10,7 @@ import { Shape, float } from './decks.js';
 import { Rafts } from './heave.js';
 import { kitMaterial } from './kit.js';
 import { logMaterial, logModels } from './logs.js';
+export { logMaterial };      // for soon.js
 import { Pool } from './scatter.js';
 import { SHORE } from './shore.js';
 import { chair, flag, graniteMaterial, raft, rowboat, stones } from './shoreside.js';
@@ -46,15 +47,17 @@ const many = (n, f) => blades(Array.from({ length: n }, (_, i) => f(i * 2.39996,
 const tuft = () => many(22, (a, r) => ({ a: a + r(0), len: .10 + r(1) * .20, wide: .005 + r(2) * .004, rise: .28 + r(3) * .26, sag: .05 + r(4) * .24, from: r(5) * .09 }));
 const heap = () => many(26, (a, r) => ({ a: a + r(0) * 2, dir: r(7) * 6.3, len: .16 + r(1) * .30, wide: .004 + r(2) * .009, rise: .018 + r(3) * .03, sag: .018 + r(3) * .03, turn: (r(5) - .5) * 3.4, from: Math.sqrt(r(6)) * .34, segs: 5 }));
 
+export const strandMaterial = (far) => patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
+  key: 'beach', uniforms: { uFar: far }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute vec4 tone; uniform float uTime, uFar; varying float vB; varying vec3 vT;',
+  vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
+  fPars: 'varying float vB; varying vec3 vT;', fColor: 'diffuseColor.rgb = vT * mix(.55, 1.15, vB); rough_ = mix(.85, .45, uWet); occ = mix(.55, 1., vB) * ambient(skyOpen(vW)); occS = occ * .3;', fNormal: 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);',
+});
+
 export class Beach {
   constructor(scene, city, terrain, map, scatter, set = {}) {
     const wood = logMaterial(), logs = logModels(); for (const k in logs) { slim(logs[k]); scatter.add(k, logs[k], wood, 400); }
     this.city = city; this.t = terrain; this.map = map; this.at = [1e9, 1e9]; this.floors = -1; this.reach = this.more = 1; this.far = { value: REACH };
-    const leaf = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'beach', uniforms: { uFar: this.far }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute vec4 tone; uniform float uTime, uFar; varying float vB; varying vec3 vT;',
-      vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
-      fPars: 'varying float vB; varying vec3 vT;', fColor: 'diffuseColor.rgb = vT * mix(.55, 1.15, vB); rough_ = mix(.85, .45, uWet); occ = mix(.55, 1., vB) * ambient(skyOpen(vW)); occS = occ * .3;', fNormal: 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);',
-    });
+    const leaf = strandMaterial(this.far);
     const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i])); this.rafts = new Rafts(this.things[0], map); let planks; float({ near: (x, y, reach, see) => { for (const r of this.rafts.list) if (Math.hypot(r.x - x, r.y - y) < reach + r.l) see(r.solid, planks ||= new Shape(raft), `raft ${r.x}`); } });      // whoever swims out can climb onto a raft
     this.line = this.walls(map.wall || [], set.walls?.[0] || {}); this.stones = this.line.length && new Pool(scene, slim(stones()), graniteMaterial(), 260);
     this.pools = [new Pool(scene, tuft(), leaf, 1400, { cast: false }), new Pool(scene, heap(), leaf, 420, { cast: false }), new Pool(scene, logs.logShort, wood, 90, { cast: false })];

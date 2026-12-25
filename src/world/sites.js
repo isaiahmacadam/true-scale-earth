@@ -6,9 +6,9 @@
 // of one site are two shapes that are only there when you are near. Fetched after the start. 3D made with: Claude Opus 5.6.
 import * as THREE from 'three';
 import { Kit } from './kit.js';
-import { slim } from './slim.js';
+import { slimming } from './slim.js';
 import { shadeNear } from './small.js';
-import { Bit, Parks, S, Sheet, Stand, chance, places, whole } from './parks.js';
+import { Bit, Parks, S, Sheet, Stand, chance, places } from './parks.js'; import { whole } from '../core/bits.js';
 
 const FAR = 2600, PHONE = 1200, SQUARE = 700;                         // metres: from where on frames and cranes stand, the same on phones, and the side of a square whose frames are one shape
 const HOARD = 2.44, FENCE = 1.85, GATE = 6;             // heights of the two kinds of fence, width of the gate
@@ -22,13 +22,14 @@ const within = (poly, x, y, room) => { let d = 1e9, inside = false; for (let i =
 export function stage({ n, t, w = 0 }) { const high = w ? 4.05 : 2.95, up = Math.floor(clamp((t - .26) / .56) * n + .001), closed = Math.min(up, Math.floor(clamp((t - .5) / .45) * n)); return { high, up, closed, top: up ? up * high + 1.5 : 0 }; }
 
 // The frame of a larger building and its crane. st places parts, o is one entry of sites.json
-export function tall(st, o, ground) {
+export const tall = (st, o, ground) => whole(rising(st, o, ground));
+export function* rising(st, o, ground) {
   const [x, y, a, L, W] = o.b, f = st.from(x, y, a), g = stage(o), base = o.p && st.from(o.p[0], o.p[1], o.p[2]), corners = [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]].map(([u, v]) => ground(...f.at(u * L / 2, v * W / 2))), low = Math.min(...corners); f.z = Math.max(...corners); if (base) base.z = f.z;
   const level = (i) => i ? i * g.high + 1.5 : 0, luck = chance(x, y, 3);
   if (o.n <= 3) return house(st, o, f, low), f;
   if (g.up) for (let i = 0; i <= g.up; i++) {
     const wide = base && i <= Math.min(4, g.up) ? base : f, [l, w] = wide === f ? [L, W] : [o.p[3], o.p[4]], h = level(i), next = level(i + 1);
-    st.box(wide, l, i ? .24 : .3 + f.z - low + 1, w, i > g.closed ? raw : concrete, 0, 0, i ? h : -(f.z - low + 1) / 2 + .1); if (i === g.up) break;
+    st.box(wide, l, i ? .24 : .3 + f.z - low + 1, w, i > g.closed ? raw : concrete, 0, 0, i ? h : -(f.z - low + 1) / 2 + .1); if (i === g.up) break; if (i % 4 === 3) yield;
     const nextWide = base && i + 1 <= Math.min(4, g.up) ? base : f, [q, r] = nextWide === f ? [L, W] : [o.p[3], o.p[4]];
     if (i < g.closed) { st.box(nextWide, q - .3, next - h - .24, r - .3, pane, 0, 0, (h + next) / 2); continue; }
     const nu = Math.max(1, Math.round((q - 1.4) / 7.5)), nv = Math.max(1, Math.round((r - 1.4) / 7.5));
@@ -37,13 +38,13 @@ export function tall(st, o, ground) {
   }
   // the finished walls: uprights over all floors at once, every few of them a solid panel, and balconies on homes
   const skin = (at, q, r, from, to) => { const h = to - from; if (h < 1) return; for (const [turn, len, off] of [[0, q, r], [1, r, q]]) for (const s of [-1, 1]) { const n = Math.max(2, Math.round(len / 1.9)), d = len / n; for (let k = 0; k <= n; k++) { const along = -len / 2 + k * d, out = s * (off / 2 - .1), solid = k < n && (k * 7 + turn * 3 + (s > 0 ? 2 : 0)) % 5 < (o.w ? 1 : 2); st.box(at, ...(turn ? [.12, h, .07] : [.07, h, .12]), frame, ...(turn ? [out, along] : [along, out]), from + h / 2); if (solid) st.box(at, ...(turn ? [.1, h, d] : [d, h, .1]), panel, ...(turn ? [out, along + d / 2] : [along + d / 2, out]), from + h / 2); } } };
-  const step = base ? Math.min(4, g.closed) : 0; if (base) skin(base, o.p[3], o.p[4], .3, level(step)); skin(f, L, W, step ? level(step) : .3, level(g.closed));
+  const step = base ? Math.min(4, g.closed) : 0; if (base) skin(base, o.p[3], o.p[4], .3, level(step)); yield; skin(f, L, W, step ? level(step) : .3, level(g.closed));
   if (!o.w) for (let i = Math.max(1, step); i < g.closed; i++) for (const s of [-1, 1]) for (const u of [-.32, .32]) { st.box(f, L * .2, .2, 1.7, concrete, u * L, s * (W / 2 + .8), level(i)); st.box(f, L * .2, 1.0, .04, rail, u * L, s * (W / 2 + 1.62), level(i) + .62); }
-  const top = level(g.up); if (g.up) {
+  yield; const top = level(g.up); if (g.up) {
     if (g.closed < o.n) { st.box(f, L * .3, top + 2.6, W * .36, raw, 0, 0, (top + 2.6) / 2); for (const i of [g.up, g.up - 1]) if (i > g.closed) for (const s of [-1, 1]) { st.box(f, L, 1.05, .05, net, 0, s * W / 2, level(i) + .62); st.box(f, .05, 1.05, W, net, s * L / 2, 0, level(i) + .62); } } else st.box(f, L * .45, 3, W * .45, concrete, 0, 0, top + 1.5);
     if (g.up < o.n) for (let i = 0; i < 6; i++) st.box(f, 2.4, .9, 1.2, i % 2 ? ply : steel, (chance(x, i, 1) - .5) * L * .8, (chance(y, i, 2) < .5 ? -1 : 1) * W * .32, top + .5);
   } else for (let i = 0; i < 14; i++) { const m = st.from(...f.at((i % 7 / 6 - .5) * (L - 2), (i < 7 ? -1 : 1) * W * .38), a); st.box(m, 1.5, .3, 1.5, raw, 0, 0, .12); if (o.t > .12) { st.box(m, .5, .9, .5, raw, 0, 0, .5); for (const e of [-.15, .15]) st.rod(m, [e, 0, .8], [e, 0, 2], .03, steel, 4); } }
-  if (o.c) crane(st, o, f, g, luck); return f;
+  if (o.c) { yield; yield* lifting(st, o, f, g, luck); } return f;
 }
 
 // A house: the bare studs, then sheathing with holes for the windows and a roof
@@ -56,16 +57,17 @@ function house(st, o, f, low) {
 }
 
 // A tower crane: beside the frame where the lot has room for it, or up through a corner of the floors
-export function crane(st, o, f, g, luck) {
+export const crane = (...a) => whole(lifting(...a));
+function* lifting(st, o, f, g, luck) {
   const [, , a, L, W] = o.b, poly = ringOf(o), at = [[L / 2 + 2.4, 0], [-L / 2 - 2.4, 0], [0, W / 2 + 2.4], [0, -W / 2 - 2.4]].find(([u, v]) => within(poly, ...f.at(u, v), 1.7)) || [L / 2 - 4, W / 2 - 4], c = { c: CRANES[Math.floor(luck * CRANES.length)], r: .5, m: .1 };
   const [x, y] = f.at(...at), H = Math.max(28, Math.min(g.up + 4, o.n + 1) * g.high + 13), far = Math.max(...poly.map(([X, Y]) => Math.hypot(X - x, Y - y))), J = clamp(far + 6, 32, 58), m = st.from(x, y, a); m.z = f.z;
   const s = .85, up = (k, u, v, h, w, e, z) => st.rod(k, [u, v, h], [w, e, z], .065, c, 3); st.box(m, 4.6, 1.2, 4.6, concrete, 0, 0, .3);
   for (const u of [-s, s]) for (const v of [-s, s]) st.box(m, .17, H, .17, c, u, v, H / 2 + .5);
-  const n = Math.round(H / 2.6), d = H / n; for (let i = 0; i < n; i++) { const p = .5 + i * d, q = p + d, k = i % 2 ? 1 : -1; up(m, -s * k, -s, p, s * k, -s, q); up(m, s * k, s, p, -s * k, s, q); up(m, -s, s * k, p, -s, -s * k, q); up(m, s, -s * k, p, s, s * k, q); }
+  const n = Math.round(H / 2.6), d = H / n; for (let i = 0; i < n; i++) { const p = .5 + i * d, q = p + d, k = i % 2 ? 1 : -1; up(m, -s * k, -s, p, s * k, -s, q); up(m, s * k, s, p, -s * k, s, q); up(m, -s, s * k, p, -s, -s * k, q); up(m, s, -s * k, p, s, s * k, q); if (i % 8 === 7) yield; }
   // the arm turns with the wind when nobody works, each a little differently
   const j = st.from(x, y, luck * 6.2832); j.z = f.z; const z = H + 1.4; st.box(j, 2.2, 1.3, 2.2, c, 0, 0, H + .8); st.box(j, 1.5, 1.9, 1.3, { c: '#c9d2d4', r: .12 }, 1.3, 1.6, z + .2);
   for (const v of [-.7, .7]) st.box(j, J + 1, .16, .16, c, J / 2, v, z); st.box(j, J - 2, .16, .16, c, J / 2 - 1, 0, z + 1.35);
-  const k = Math.round(J / 2.4), w = J / k; for (let i = 0; i < k; i++) { const u = i * w; for (const v of [-.7, .7]) up(j, u, v, z, Math.min(J - 2, u + w / 2), 0, z + 1.35); up(j, Math.min(J - 2, u + w / 2), 0, z + 1.35, u + w, i % 2 ? .7 : -.7, z); }
+  const k = Math.round(J / 2.4), w = J / k; for (let i = 0; i < k; i++) { const u = i * w; for (const v of [-.7, .7]) up(j, u, v, z, Math.min(J - 2, u + w / 2), 0, z + 1.35); up(j, Math.min(J - 2, u + w / 2), 0, z + 1.35, u + w, i % 2 ? .7 : -.7, z); if (i % 8 === 7) yield; }
   const B = J * .3; for (const v of [-.6, .6]) st.box(j, B, .2, .2, c, -B / 2, v, z); st.box(j, B, .06, 1.3, frame, -B / 2, 0, z + .12); for (let i = 0; i < 3; i++) st.box(j, .8, 2.6, 1.7, raw, -B + .7 + i, 0, z - .5);
   st.box(j, .3, 6, .3, c, 0, 0, z + 3); for (const [u, h] of [[J * .62, 1.4], [J * .3, 1.4], [-B + 1, .2]]) st.rod(j, [0, 0, z + 5.9], [u, 0, z + h], .06, frame, 3);
   // the red lamps for aircraft: at the end of the arm on a beam across its two edges, behind on the deck, and on top. Each on a short post
@@ -114,7 +116,7 @@ export function* yarding(o, ground) {
   if (o.g) taken.push(o.g[0], o.g[1], 3.5); const early = o.t < .3, free = early && big ? [] : taken, want = big ? [...early ? [['digger', 4], ['heap', 2.6], ['digger', 4], ['heap', 2.6]] : [], ['hut', 3.4], ['skip', 3], ['toilet', 1], ['bars', 3.1], ['timber', 2], ['toilet', 1], ['hut', 3.4]] : [['toilet', 1], ['timber', 2], ...early ? [['heap', 2.6]] : [], ['skip', 3]];
   if (o.t < .95) for (const g of places(poly, want, early && big ? [bx, by, Math.min(L, W) * .3] : free)) { yield; THINGS[g.name](st, st.from(g.x, g.y, a + (chance(g.x, g.y, 2) < .5 ? 0 : Math.PI / 2))); }
   const g = stage(o); if (g.up || !big) { const f = st.from(x, y, o.b[2]); st.block(f, 0, 0, o.b[3], o.b[4], big ? g.top : o.t < .5 ? 3 : o.n * 2.85 + 1); }
-  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.build(), solid: st.solid };
+  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: yield* kit.building(), solid: st.solid };
 }
 
 export class Sites extends Parks {
@@ -132,7 +134,7 @@ export class Sites extends Parks {
   // frame and crane of each larger site as a model of its own, for world/skin.js: { name: { at: [x, y, radius], build(site) } }
   models() { return Object.fromEntries(this.list.flatMap(({ o }, i) => o.n > 3 ? [[`site ${i}`, { at: [o.b[0], o.b[1], o.c ? 60 : Math.hypot(o.b[3], o.b[4]) / 2 + 3], build: (s) => { const st = new Stand(s.kit, this.ground, [0, 0, 0]); st.lines = s.lines = []; tall(st, o, this.ground); } }]] : [])); }
   *raise(c) {
-    const z = this.ground(c.x, c.y), kit = new Kit(), st = new Stand(kit, this.ground, [c.x, c.y, z]); for (const o of c.own) { tall(st, o, this.ground); yield; }
-    const all = kit.build(); yield; slim(all); yield; const m = c.made = shadeNear(new THREE.Mesh(all, this.solid)); m.position.set(c.x, z, -c.y); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !this.low; this.scene.add(m);
+    const z = this.ground(c.x, c.y), kit = new Kit(), st = new Stand(kit, this.ground, [c.x, c.y, z]); for (const o of c.own) { yield* rising(st, o, this.ground); yield; }
+    const all = yield* kit.building(); yield; yield* slimming(all); yield; const m = c.made = shadeNear(new THREE.Mesh(all, this.solid)); m.position.set(c.x, z, -c.y); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !this.low; this.scene.add(m);
   }
 }

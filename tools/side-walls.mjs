@@ -2,10 +2,11 @@
 // Closes the side walls of the described buildings of old streets (docs/OLD-STREETS.md). Where two houses touch, `e` gives a wall one
 // height above which it shows, because the neighbour hides the rest. But a neighbour rarely covers all of a wall: it stands a step further
 // back, or it is lower at one end, and there one looked past the last strip into an empty house. This goes along every such wall, compares
-// it with the outlines and roofs of all described buildings, and writes the strips that nobody covers into `bare`: [wall, from, to, foot], in
-// metres along the wall, and the height at which the strip begins if something lower stands before it. Run it again after any change to o, z, e or low.
+// it with the outlines and roofs of all described buildings, and writes the strips that nobody covers into `bare`: [wall, from, to, foot, gap], in
+// metres along the wall, and the height at which the strip begins if something lower stands before it, or null. `gap` only where the neighbour is too thin at
+// the end of a strip to hide the piece that oldfront.js turns out there: how far out it hides one, 0 for not at all. Run it again after any change to o, z, e or low.
 // usage: node tools/side-walls.mjs [city] [--write]        without --write it only says where the file and the outlines disagree
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { isDeepStrictEqual } from 'node:util';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import { isDeepStrictEqual } from 'node:util'; import { BEHIND, REACH } from '../src/world/oldfront.js';
 
 const STEP = .1, OUT = [.06, .3], LEAST = .1, OVER = .15;      // m along the wall between two looks; how far before it the neighbour may begin; the narrowest strip; how much lower than the neighbour's roof the drawn part may begin
 const inside = (l, x, y) => { let odd = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) if (l[i][1] > y !== l[j][1] > y && x < (l[j][0] - l[i][0]) * (y - l[i][1]) / (l[j][1] - l[i][1]) + l[i][0]) odd = !odd; return odd; };
@@ -19,7 +20,9 @@ export function bare(b, stands) {
   b.e.forEach((e, i) => {
     if (typeof e !== 'number') return; const p = b.o[i], q = b.o[(i + 1) % b.o.length], L = Math.hypot(q[0] - p[0], q[1] - p[1]), t = [(q[0] - p[0]) / L, (q[1] - p[1]) / L], top = Math.min(e, roof), n = Math.max(1, Math.round(L / STEP)), foot = [];
     for (let k = 0; k < n; k++) { const u = (k + .5) * L / n; let z = -Infinity; for (const d of OUT) { const x = p[0] + t[0] * u + t[1] * d, y = p[1] + t[1] * u - t[0] * d; for (const s of near) if (s.top > z && x > s.box[0] && x < s.box[1] && y > s.box[2] && y < s.box[3] && inside(s.o, x, y)) z = s.top; } foot.push(z > top - OVER ? null : z === -Infinity ? lo : z); }
-    for (let k = 0; k < n;) { let j = k + 1; while (j < n && foot[j] === foot[k]) j++; const [u, v] = [k * L / n, j * L / n]; if (foot[k] !== null && v - u > LEAST) out.push([i, +u.toFixed(2), +v.toFixed(2), ...(foot[k] === lo ? [] : [+(foot[k] - OVER).toFixed(2)])]); k = j; }
+    // how far before the wall the neighbour still hides something behind its corner
+    const hides = (at) => { const u = Math.min(L, Math.max(0, at)); let far = 0; for (let d = .05; d < REACH + .01; d += .05) { const x = p[0] + t[0] * u + t[1] * d, y = p[1] + t[1] * u - t[0] * d; if (near.some((s) => s.top > top - OVER && inside(s.o, x, y))) far = d; } return +far.toFixed(2); };
+    for (let k = 0; k < n;) { let j = k + 1; while (j < n && foot[j] === foot[k]) j++; const [u, v] = [k * L / n, j * L / n]; if (foot[k] !== null && v - u > LEAST) { const z = foot[k] === lo ? undefined : +(foot[k] - OVER).toFixed(2), gap = Math.min(...[[u, -1, k - 1], [v, 1, j]].map(([at, way, m]) => foot[m] === null ? hides(at + way * BEHIND) : REACH)); out.push([i, +u.toFixed(2), +v.toFixed(2), ...(gap < REACH ? [z ?? null, gap] : z === undefined ? [] : [z])]); } k = j; }
   });
   return out;
 }

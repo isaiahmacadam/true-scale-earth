@@ -30,7 +30,7 @@ export function covers(k, c) {
 export class Kept {
   // sun: the SunLight, whose shadow has its last word on the cameras in `updateMatrices`; dots(): how many dots a map has across
   constructor(renderer, scene, sun) {
-    this.r = renderer; this.scene = scene; this.sun = sun; this.on = true; this.now = 0; this.drawn = [0, 0]; this.known = new WeakMap(); this.maps = [null, null]; this.still = [[], []]; this.store = null; const s = this.s = sun.shadow, m = renderer.shadowMap, raw = m.render.bind(m);
+    this.r = renderer; this.scene = scene; this.sun = sun; this.on = true; this.now = 0; this.drawn = [0, 0]; this.known = new WeakMap(); this.maps = [null, null]; this.still = [[], []]; this.store = null; this.short = new THREE.Object3D(); this.short.layers.mask = 0; const s = this.s = sun.shadow, m = renderer.shadowMap, raw = m.render.bind(m);
     this.fresh = s.updateMatrices.bind(s); this.plain = { getViewportCount: s.getViewportCount, getCamera: s.getCamera, getFrustum: s.getFrustum, getViewport: s.getViewport, updateMatrices: s.updateMatrices };
     m.render = (lights, what, camera) => { if (this.on && lights.length === 1 && lights[0] === sun && what === scene && camera.isPerspectiveCamera && camera.layers.mask === 1 && m.enabled && m.autoUpdate && s.autoUpdate) this.draw(raw, lights, camera); else raw(lights, what, camera); };
   }
@@ -46,23 +46,27 @@ export class Kept {
     // renewed at once where the view has left a map or something in it changed; for its age only one in a picture, so that no picture has all the work
     const moved = this.moved(), due = this.maps.map((k, i) => !covers(k, s._cameras[i]) || this.still[i].some((o) => moved.has(o) && !(i && o.userData.still)));      // the pictures of trees change with each few steps, but only close by: the wide map can wait until it is old
     if (!due[0] && !due[1]) { const i = now - this.drawn[0] > now - this.drawn[1] ? 0 : 1; if (now - this.drawn[i] > OLD) due[i] = true; }
-    s.updateMatrices = () => {}; const live = s.map;
+    s.updateMatrices = () => {}; const live = s.map, [all, tops] = this.casters(), what = this.kind === r.shadowMap.type ? this.short : this.scene; this.kind = r.shadowMap.type;      // another kind of shadow is news for every surface, so that once three.js goes through all of them
     try {
       for (let i = 0; i < 2; i++) {
         if (!due[i]) { this.back(i); continue; }
-        this.widen(i); const all = this.casters(), l = this.still[i] = all.filter((o) => this.calm(o)), set = new Set(l); hide(all.filter((o) => !set.has(o)));
+        this.widen(i); const l = this.still[i] = all.filter((o) => this.calm(o)), set = new Set(l); hide(all.filter((o) => !set.has(o))); this.only(tops);
         const t = s.map = this.store; t.scissorTest = true; t.scissor.set(i * s.mapSize.x, 0, s.mapSize.x, s.mapSize.y); s.getViewportCount = () => 1; s.getCamera = () => s._cameras[i]; s.getFrustum = () => s._frustums[i]; s.getViewport = () => s._viewports[i];
-        s.needsUpdate = true; raw(lights, this.scene, camera); show(); this.drawn[i] = now;      // also with no sun or moon in the sky: a map that was never drawn stops every material that reads it
+        s.needsUpdate = true; raw(lights, what, camera); show(); this.drawn[i] = now;      // also with no sun or moon in the sky: a map that was never drawn stops every material that reads it
       }
       s.map = live; s.getViewportCount = plain.getViewportCount; s.getFrustum = plain.getFrustum;
-      s.getCamera = (i) => { show(); hide(this.still[i]); return s._cameras[i]; }; s.getViewport = (i) => { if (!i) this.copy(live); return s._viewports[i]; };      // asked for right after the map was emptied
-      s.needsUpdate = true; raw(lights, this.scene, camera);
+      s.getCamera = (i) => { show(); hide(this.still[i]); this.only(tops); return s._cameras[i]; }; s.getViewport = (i) => { if (!i) this.copy(live); return s._viewports[i]; };      // asked for right after the map was emptied
+      s.needsUpdate = true; raw(lights, what, camera);
     } finally { show(); s.map = live; Object.assign(s, plain); }
   }
   copy(to) {
     const { r, store } = this, gl = r.getContext(), of = (t) => r.properties.get(t).__webglFramebuffer; r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, of(store)); gl.blitFramebuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, of(to));
   }
-  casters() { const l = []; this.scene.traverseVisible((o) => { if (o.castShadow && o.isMesh) l.push(o); }); return l; }
+  // Whatever throws a shadow now, and of it what doesn't hang on something else that does. three.js would go through all the thousands of things in the city for each map
+  // and each picture: it gets only these (`short`), and what hangs on them comes along by itself. First the single things, then those with many copies:
+  // both share one material, and with each change from one to the other three.js looks for its program again
+  casters() { const all = [], tops = [], go = (o, below) => { if (!o.visible) return; const c = o.castShadow && (o.isMesh || o.isLine || o.isPoints); if (c) { if (o.isMesh) all.push(o); if (!below) tops.push(o); } for (const k of o.children) go(k, below || c); }; go(this.scene, false); return [all, [...tops.filter((o) => !o.isInstancedMesh), ...tops.filter((o) => o.isInstancedMesh)]]; }
+  only(tops) { this.short.children = tops.filter((o) => o.castShadow || o.children.length); }
   // people, flags and leaves move inside their shape, which can't be seen from here: they have a shadow material of their own. Who tells its changes needn't be watched for a while first
   calm(o) { const told = !!o.userData.still; if (o.customDepthMaterial && !told) return false; const k = this.known.get(o); if (!k) { this.known.set(o, new Still(o, this.now)); return told; } if (!k.same(o)) { k.look(o, this.now); return told; } return told || this.now - k.since >= QUIET; }
   moved() { const l = new Set(); for (const o of new Set([...this.still[0], ...this.still[1]])) { const k = this.known.get(o); if (!o.castShadow || !k.same(o)) { k.look(o, this.now); l.add(o); } } return l; }
