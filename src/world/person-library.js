@@ -1,0 +1,112 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
+import * as THREE from 'three';
+import { bytes, get } from '../city/format.js';
+
+// A movement is an array of 35 rotations and translations per sample.
+// Offsets are in 1/16000 metres. Quaternion components are signed unit shorts.
+export function decode(buffer, motion) {
+  let at = 0;
+  function take(Type, n) {
+    const a = new Type(buffer, at, n);
+    at += a.byteLength;
+    return a;
+  }
+  const [bones, n, count, variants] = take(Uint16Array, 4);
+  if (bones !== 35 || !n) throw Error('Unexpected character data');
+  let result;
+  if (motion) {
+    const move = take(Int16Array, n * 245);
+    function clip() {
+      const [frames, ticks, rate] = take(Uint16Array, 4);
+      return { data: take(Int16Array, frames * 245), frames, ticks, speed: rate / 1000 };
+    }
+    result = { move: { data: move, frames: n, ticks: n }, blink: variants / 1000, idle: clip() };
+    if (at < buffer.byteLength) result.walk = clip();
+  } else {
+    if (n > 4096 || count > 24000) throw Error('Character too large');
+    result = { n, index: take(Uint16Array, count), position: take(Int16Array, 3*n), weight: take(Uint16Array, 4*n),
+      uv: variants ? null : take(Uint16Array, 2*n), joint: take(Uint8Array, 4*n), normal: take(Int8Array, 3*n),
+      blink: variants ? null : take(Int8Array, 3*n), color: variants ? take(Uint8Array, 4*n*variants) : null };
+  }
+  if (at !== buffer.byteLength) throw Error('Unexpected character length');
+  return result;
+}
+
+async function mesh(file) {
+  const buf = await bytes('./characters/' + file + '.bin');
+  const data = new Uint8Array(buf);
+  const raw = data[0] === 31 ? await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : buf;
+  return decode(raw, file.endsWith('-motion'));
+}
+
+// A frame supplies the queue in priority order again. Cancel obsolete work before it starts.
+// At most three files and one picture in flight. Decoded meshes are shared across outfits.
+export class Library {
+  constructor(layers) {
+    this.files = new Map();
+    this.layers = layers;
+    this.resident = new Map();
+    this.failed = new Map();
+    this.busy = 0;
+    this.queue = new Set();
+    this.pictures = new Set();
+  }
+  begin() { this.queue.clear(); this.pictures.clear(); }
+  need(name) {
+    const file = this.files.get(name);
+    if (!file && file !== null) this.queue.add(name);
+    return file;
+  }
+  pump() {
+    for (const key of this.queue) {
+      if (this.busy >= 3) break;
+      if (this.files.has(key) || this.retry(key)) continue;
+      this.files.set(key, null);
+      this.busy++;
+      mesh(key).then(m => { this.files.set(key, m); this.failed.delete(key); }).catch(() => {
+        this.files.delete(key); this.failed.set(key, performance.now() + 30000);
+      }).finally(() => this.busy--);
+    }
+    if (this.loading) return;
+    for (const id of this.pictures) {
+      if (this.resident.has(id) || this.retry(id)) continue;
+      this.loading = true;
+      this.texture(id).catch(() => this.failed.set(id, performance.now() + 30000)).finally(() => { this.loading = false; });
+      break;
+    }
+  }
+  retry(k) { return this.failed.get(k) > performance.now(); }
+  async texture(id) {
+    const response = await get('./people/van-' + String(id).padStart(3, '0') + '.webp');
+    const image = await createImageBitmap(await response.blob(), { premultiplyAlpha:'none', colorSpaceConversion:'none' });
+    try {
+      if (!this.pictures.has(id)) return;
+      if (image.width !== 512 || image.height !== 512) throw Error('Unexpected outfit size');
+      const map = this.layers, held = this.resident;
+      let slot = held.size;
+      if (slot === map.image.depth) {
+        const drop = [...held.keys()].find(k => !this.pictures.has(k));
+        if (drop === undefined) return;
+        slot = held.get(drop); held.delete(drop);
+      }
+      if (!this.ctx) {
+        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
+        this.ctx = canvas.getContext('2d', { willReadFrequently: true });
+      }
+      this.ctx.globalCompositeOperation = 'copy';
+      this.ctx.drawImage(image, 0, 0);
+      map.image.data.set(this.ctx.getImageData(0, 0, 512, 512).data, slot * 512 * 512 * 4);
+      map.addLayerUpdate(slot); map.needsUpdate = true;
+      held.set(id, slot); this.failed.delete(id);
+    } finally { image.close(); }
+  }
+}
+
+export function layers(n) {
+  const t = new THREE.DataArrayTexture(new Uint8Array(n*512*512*4), 512, 512, n);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true; t.needsUpdate = true;
+  return t;
+}

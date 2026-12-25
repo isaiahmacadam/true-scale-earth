@@ -1,0 +1,81 @@
+look,identity,role,build,build_status,rocketbox_source_folder,palette_target,state,housing_context,scene,avoid_nearby_duplicates_group
+1,pacer,run,muscular,prototype,Professions/Sports_Male_03,teal/navy,Harbour prototype,,,pacer
+2,pacer,run,muscular,prototype,Professions/Sports_Male_03,bone/pine,proposed colour variant,,,pacer
+3,pacer,run,muscular,prototype,Professions/Sports_Male_03,slate/black,proposed colour variant,,,pacer
+4,kiln,run,average,prototype,Professions/Sports_Male_02,coral/slate,Harbour prototype,,,kiln
+5,kiln,run,average,prototype,Professions/Sports_Male_02,ice/navy,proposed colour variant,,,kiln
+6,kiln,run,average,prototype,Professions/Sports_Male_02,black/graphite,proposed colour variant,,,kiln
+7,Sports_Female_02,run,slender,provisional,Professions/Sports_Female_02,mist/charcoal,proposed stock conversion,,,Sports_Female_02
+8,Sports_Female_02,run,slender,provisional,Professions/Sports_Female_02,plum/black,proposed colour variant,,,Sports_Female_02
+9,Sports_Female_02,run,slender,provisional,Professions/Sports_Female_02,spruce/ink,proposed colour variant,,,Sports_Female_02
+10,Sports_Male_04,run,average,provisional,Professions/Sports_Male_04,midnight/grey,proposed stock conversion,,,Sports_Male_04
+11,Female_Adult_12,run,slender,provisional,Adults/Female_Adult_12,pine/black,proposed stock conversion,,,Female_Adult_12
+12,Female_Adult_12,run,slender,provisional,Adults/Female_Adult_12,berry/navy,proposed colour variant,,,Female_Adult_12
+13,Male_Adult_10,run,slender,provisional,Adults/Male_Adult_10,oxide/slate,proposed stock conversion,,,Male_Adult_10
+14,Male_Adult_10,run,slender,provisional,Adults/Male_Adult_10,fog/charcoal,proposed colour variant,,,Male_Adult_10
+15,Male_Adult_17,run,slender,provisional,Adults/Male_Adult_17,navy/grey,proposed stock conversion,,,Male_Adult_17
+16,Male_Adult_17,run,slender,provisional,Adults/Male_Adult_17,moss/black,proposed colour variant,,,Male_Adult_17
+17,cedar,street,average,prototype,Adults/Female_Adult_07,brown,Harbour prototype,,,cedar
+18,cedar,street,average,prototype,Adults/Female_Adult_07,dark-olive,proposed colour variant,,,cedar
+19,west,street,average,prototype,Adults/Male_Adult_18,rust,Harbour prototype,,,west
+20,west,street,average,prototype,Adults/Male_Adult_18,slate,proposed colour variant,,,west
+21,alder,street,slender,prototype,Adults/Female_Adult_14,oatmeal,Harbour prototype,,,alder
+22,alder,street,slender,prototype,Adults/Female_Adult_14,burgundy,proposed colour variant,,,alder
+23,Female_Adult_01,street,average,provisional,Adults/Female_Adult_01,rose,proposed stock conversion,,,Female_Adult_01
+24,Female_Adult_01,street,average,provisional,Adults/Female_Adult_01,fog,proposed colour variant,,,Female_Adult_01
+25,Female_Adult_03,street,slender,provisional,Adults/Female_Adult_03,lilac,proposed stock conversion,,,Female_Adult_03
+26,Female_Adult_03,street,slender,provisional,Adults/Female_Adult_03,spruce,proposed colour variant,,,Female_Adult_03
+27,Female_Adult_05,street,average,provisional,Adults/Female_Adult_05,peach,proposed stock conversion,,,Female_Adult_05
+28,Female_Adult_05,street,average,provisional,Adults/Female_Adult_05,mist,proposed colour variant,,,Female_Adult_05
+29,Female_Adult_06,street,average,provisional,Adults/Female_Adult_06,olive,proposed stock conversion,,,Female_Adult_06
+30,Female_Adult_08,street,slender,provisional,Adults/Female_Adult_08,grey,proposed stock conversion,,,Female_Adult_08
+31,Female_Adult_08,street,slender,provisional,Adults/Female_Adult_08,navy,proposed colour variant,,,Female_Adult_08
+32,Female_Adult_10,street,average,provisional,Adults/Female_Adult_10,ink,proposed stock conversion,,,Female_Adult_10
+33,Female_Adult_13,street,slender,provisional,Adults/Female_Adult_13,charcoal,proposed stock conversion,,,Female_Adult_13
+34,Female_Adult_17,street,slender,provisional,Adults/Female_Adult_17,jade,proposed stock conversion,,,Female_Adult_17
+35,Female_Adult_17,street,slender,provisional,Adults/Female_Adult_17,plum,proposed colour variant,,,Female_Adult_17
+36,Male_Adult_01,street,average,provisional,Adults/Male_Adult_01,cream,proposed stock conversion,,,Male_Adult_01
+37,Male_Adult_02,street,average,provisional,Adults/Male_Adult_02,oatmeal,proposed stock conversion,,,Male_Adult_02
+38,Male_Adult_03,street,average,provisional,Adults/Male_Adult_03,graphite,proposed stock conversion,experiencing homelessness,Reading on the library steps,Male_Adult_03
+39,Male_Adult_06,street,average,provisional,Adults/Male_Adult_06,redwood,proposed stock conversion,,,Male_Adult_06
+40,Male_Adult_09,street,slender,provisional,Adults/Male_Adult_09,ink,proposed stock conversion,experiencing homelessness,Waiting for a bus on Granville,Male_Adult_09
+41,Male_Adult_11,street,average,provisional,Adults/Male_Adult_11,black,proposed stock conversion,,,Male_Adult_11
+42,Male_Adult_12,street,average,provisional,Adults/Male_Adult_12,indigo,proposed stock conversion,,,Male_Adult_12
+43,Male_Adult_13,street,average,provisional,Adults/Male_Adult_13,smoke,proposed stock conversion,,,Male_Adult_13
+44,Male_Adult_15,street,average,provisional,Adults/Male_Adult_15,ivory,proposed stock conversion,,,Male_Adult_15
+45,Male_Adult_16,street,slender,provisional,Adults/Male_Adult_16,slate,proposed stock conversion,,,Male_Adult_16
+46,Male_Adult_19,street,average,provisional,Adults/Male_Adult_19,sand,proposed stock conversion,,,Male_Adult_19
+47,Male_Adult_20,street,average,provisional,Adults/Male_Adult_20,walnut,proposed stock conversion,,,Male_Adult_20
+48,Female_Adult_11,street,average,provisional,Adults/Female_Adult_11,espresso,proposed stock conversion,experiencing homelessness,Talking with a friend at a plaza table,Female_Adult_11
+49,Female_Adult_04,outerwear,slender,provisional,Adults/Female_Adult_04,cocoa,proposed stock conversion,experiencing homelessness,Walking a dog along False Creek,Female_Adult_04
+50,Female_Adult_04,outerwear,slender,provisional,Adults/Female_Adult_04,olive,proposed colour variant,experiencing homelessness,Walking a dog along False Creek,Female_Adult_04
+51,Female_Adult_09,outerwear,average,provisional,Adults/Female_Adult_09,taupe,proposed stock conversion,,,Female_Adult_09
+52,Female_Adult_09,outerwear,average,provisional,Adults/Female_Adult_09,slate,proposed colour variant,,,Female_Adult_09
+53,Female_Adult_15,outerwear,average,provisional,Adults/Female_Adult_15,marine,proposed stock conversion,,,Female_Adult_15
+54,Female_Adult_15,outerwear,average,provisional,Adults/Female_Adult_15,pine,proposed colour variant,,,Female_Adult_15
+55,Male_Adult_04,outerwear,average,provisional,Adults/Male_Adult_04,black,proposed stock conversion,experiencing homelessness,Heading to an early shift near Waterfront,Male_Adult_04
+56,Male_Adult_04,outerwear,average,provisional,Adults/Male_Adult_04,moss,proposed colour variant,experiencing homelessness,Heading to an early shift near Waterfront,Male_Adult_04
+57,Male_Adult_05,outerwear,average,provisional,Adults/Male_Adult_05,sand,proposed stock conversion,,,Male_Adult_05
+58,Male_Adult_05,outerwear,average,provisional,Adults/Male_Adult_05,ochre,proposed colour variant,,,Male_Adult_05
+59,Business_Female_01,office,average,provisional,Professions/Business_Female_01,ink,proposed stock conversion,,,Business_Female_01
+60,Business_Female_01,office,average,provisional,Professions/Business_Female_01,stone,proposed colour variant,,,Business_Female_01
+61,Business_Female_02,office,average,provisional,Professions/Business_Female_02,slate,proposed stock conversion,,,Business_Female_02
+62,Business_Female_03,office,average,provisional,Professions/Business_Female_03,pine,proposed stock conversion,,,Business_Female_03
+63,harbour,office,slender,prototype,Professions/Business_Female_04,black-pinstripe,Harbour prototype,,,harbour
+64,harbour,office,slender,prototype,Professions/Business_Female_04,charcoal,proposed colour variant,,,harbour
+65,Business_Male_01,office,average,provisional,Professions/Business_Male_01,navy,proposed stock conversion,,,Business_Male_01
+66,Business_Male_02,office,average,provisional,Professions/Business_Male_02,smoke,proposed stock conversion,,,Business_Male_02
+67,coal,office,average,prototype,Professions/Business_Male_03,charcoal/green,Harbour prototype,,,coal
+68,coal,office,average,prototype,Professions/Business_Male_03,navy/rust,proposed colour variant,,,coal
+69,Business_Male_04,office,average,provisional,Professions/Business_Male_04,graphite,proposed stock conversion,,,Business_Male_04
+70,Business_Male_05,office,average,provisional,Professions/Business_Male_05,steel,proposed stock conversion,,,Business_Male_05
+71,Business_Male_06,office,average,provisional,Professions/Business_Male_06,walnut,proposed stock conversion,,,Business_Male_06
+72,ferry,office,average,prototype,Adults/Male_Adult_07,grey/rust,Harbour prototype,,,ferry
+73,Chef_Female_01,work,average,provisional,Professions/Chef_Female_01,source,proposed stock conversion,,,Chef_Female_01
+74,Construction_Female_01,work,average,provisional,Professions/Construction_Female_01,source,proposed stock conversion,,,Construction_Female_01
+75,Construction_Male_01,work,average,provisional,Professions/Construction_Male_01,source,proposed stock conversion,,,Construction_Male_01
+76,Delivery_Male_01,work,average,provisional,Professions/Delivery_Male_01,source,proposed stock conversion,,,Delivery_Male_01
+77,Gardener_Male_01,work,average,provisional,Professions/Gardener_Male_01,source,proposed stock conversion,,,Gardener_Male_01
+78,Medical_Female_01,work,average,provisional,Professions/Medical_Female_01,source,proposed stock conversion,,,Medical_Female_01
+79,Medical_Male_01,work,average,provisional,Professions/Medical_Male_01,source,proposed stock conversion,,,Medical_Male_01
+80,Security_Female_01,work,average,provisional,Professions/Security_Female_01,source,proposed stock conversion,,,Security_Female_01

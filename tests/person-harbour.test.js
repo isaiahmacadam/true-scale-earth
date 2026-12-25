@@ -1,0 +1,122 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { Scene } from 'three';
+import { choose, fits, harbour } from '../src/world/person-harbour.js';
+import { decode } from '../src/world/person-library.js';
+import { pose } from '../src/world/person-motion.js';
+
+const catalog = JSON.parse(readFileSync('public/characters/catalog.json'));
+function file(person, level) {
+  const b = gunzipSync(readFileSync('public/characters/' + person.name + '-' + level + '.bin'));
+  return decode(b.buffer.slice(b.byteOffset,b.byteOffset+b.length),level==='motion');
+}
+
+test('each Vancouver look has a texture, a build and three compatible weighted shapes', () => {
+  assert.equal(catalog.length,55);
+  const ids = new Set();
+  for(const person of catalog){
+    assert.ok(['slender','average','muscular','heavy'].includes(person.build));
+    for(const [id,role] of person.looks){
+      assert.equal(role==='run',person.run);
+      assert.ok(!ids.has(id)); ids.add(id);
+      const tex = readFileSync('public/people/van-'+String(id).padStart(3,'0')+'.webp');
+      assert.equal(tex.toString('ascii',8,12),'WEBP');
+    }
+    for(const [level,vertices,min,max] of [['near',4096,1,5350],['mid',1600,900,1420],['far',272,250,310]]){
+      const {n, index, weight, joint, color} = file(person,level);
+      const what=person.name+' '+level;
+      assert.ok(n<=vertices && index.length%3===0 && index.length/3>=min && index.length/3<=max, what);
+      assert.ok(index.every(v=>v<n) && joint.every(j=>j<35),what);
+      if(level==='far') assert.equal(color.length,n*person.looks.length*4);
+      for(let i=0;i<weight.length;i+=4){
+        let sum=0;
+        for(let j=0;j<4;j++){
+          if(j && weight[i+j]) assert.ok(weight[i+j-1],what);
+          sum+=weight[i+j];
+        }
+        assert.equal(sum,65535,what);
+      }
+    }
+  }
+  assert.equal(ids.size,120);
+});
+
+test('every actor can stop and restart, and club runners can drop to a walk', () => {
+  for(const person of catalog){
+    const motion = file(person,'motion'), state={person}, out = new Float32Array(428);
+    if(person.run) assert.ok(motion.walk.speed>0);
+    const p = {n:9,phase:.7,height:1,grow:1,draw:[[0,0,0,0]]};
+    let now=0;
+    for(const [clip,v] of [['stand',0],[person.run?'jog':'walk',2.5],['brisk',1.5],['stand',0]]){
+      p.clip=clip; p.v=v;
+      for(let i=0;i<9;i++){
+        p.draw[0][0]+=v*.05; now+=.05; out.fill(NaN);
+        pose(out,0,state,p,now,motion,1);
+        assert.ok(out.every(Number.isFinite),person.name);
+      }
+      assert.equal(state.mix,v?1:0);
+    }
+  }
+});
+
+test('run clubs prefer different people, while children, props and seated poses keep their rig',()=>{
+  const seen = new Map(), p={role:'jog',clip:'trot',run:0,still:'trot',build:'slender'};
+  assert.ok(fits(p));
+  for(const changes of [{child:true},{holds:'umbrella'},{clip:'sit'},{build:'heavy'}]) assert.ok(!fits({...p,...changes}));
+  for(let i=0;i<6;i++){
+    const build=i<3?'slender':'average';
+    const {person} = choose(catalog,{...p,n:i,build},false,seen);
+    assert.equal(person.build,build);
+    assert.ok(person.run && person.build!=='muscular' && !seen.has(person.name));
+    seen.set(person.name,1);
+  }
+  assert.equal(choose(catalog,{...p,n:7,build:'muscular'},false,seen).person.build,'muscular');
+});
+
+test('the full roster can be selected in the right weather without changing a build',()=>{
+  const ids=new Set();
+  for(let n=0;n<2400;n++){
+    for(const [role,build] of [['jog','slender'],['jog','average'],['jog','muscular'],['walk','slender'],['walk','average']]){
+      for(const cold of [true,false]){
+        const {person,id}=choose(catalog,{role,build,n},cold,new Map());
+        assert.equal(person.build,build);
+        ids.add(id);
+      }
+    }
+  }
+  assert.equal(ids.size,120);
+});
+
+test('the same club runner moves between levels and yields the slot when invisible or carrying a prop',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene());
+  const p={role:'jog',clip:'jog',run:2,still:'trot',build:'slender',draw:[[0,0,0,0]],n:10,
+    phase:.26,v:2.5,height:1,grow:1,d:4,seen:true};
+  const draw=()=>h.draw([p],{time:.1,temp:18},60,[4,10],11).has(p);
+  const pump=t.mock.method(h.lib,'pump',()=>{});
+  assert.equal(draw(),false);
+  const state=h.states.get(p), key=state.person.name+'-';
+  for(const k of ['motion','near','mid','far'])h.lib.files.set(key+k,file(state.person,k));
+  h.lib.resident.set(state.id,0);
+  for(const [d,level] of [[4,'near'],[15,'mid'],[42,'far'],[6,'near']]){
+    p.d=d;
+    assert.ok(draw());
+    assert.equal(h.states.get(p),state);
+    assert.equal(h.batch.slots.find(s=>s.used).level,level);
+    assert.equal(h.batch.geo.drawRange.count,h.lib.files.get(key+level).index.length);
+  }
+  h.lib.resident.clear();
+  h.lib.failed.set(state.id,Infinity);
+  assert.ok(draw());
+  assert.equal(h.batch.slots.find(s=>s.used).level,'far');
+  p.holds='umbrella';
+  assert.equal(draw(),false);
+  assert.equal(h.batch.mesh.visible,false);
+  p.holds='';p.seen=false;
+  assert.equal(draw(),false);
+  assert.equal(h.lib.pictures.size,0);
+  assert.ok(pump.mock.callCount()>0);
+});
