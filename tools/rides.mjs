@@ -11,9 +11,11 @@ import { JOBS } from './world-checks.mjs';
 
 // every ride belongs to exactly one part. They are listed slowest first, so dealing them out in turn keeps the parts about equal
 export const share = (all, part) => { const [k, n] = part.split('/').map(Number); if (!(k >= 1 && k <= n)) throw new Error(`--part must look like 2/6, not ${part}`); return all.filter((_, i) => i % n === k - 1); };
+// Each city is dealt out on its own: another city must not move a ride to another part, or tools/on-main.mjs compares it with rides that main did elsewhere
+export const dealt = (cities, jobs, part) => cities.flatMap((city) => share(jobs.map((job) => [job, city]), part));
 
 export async function ride(tell, part = '1/1') {
-  const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), queue = share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part), said = queue.map(() => ''); let next = 0, over = 0;
+  const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), queue = dealt(cities, Object.keys(JOBS), part), said = queue.map(() => ''); let next = 0, over = 0;
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), queue.length) }, async () => {
     while (next < queue.length) {
       const k = next++, t0 = Date.now();

@@ -10,7 +10,7 @@ import { BAY, STYLE, TRIM } from './styles.js';
 
 let homes = null;
 // the records for the city that a tile belongs to, or null where a city has none
-export function homesOf(url) { return homes ||= load(url.replace(/tiles\/[^/]+$/, `homes.${EXT}`)).then((d) => new Homes(d)).catch(() => null); }
+export function homesOf(url) { return homes ||= load(url.replace(/tiles\/[^/]+$/, `homes.${EXT}`), null, true).then((d) => new Homes(d)).catch(() => null); }
 
 const key = (x, y, seed) => `${x},${y},${seed}`;
 export class Homes {

@@ -53,8 +53,8 @@ async function column(url, i) {
 const plain = (buf) => new Uint8Array(buf, 0, 1)[0] === 0x22 ? unpack(JSON.parse(new TextDecoder().decode(buf))) : buf;
 export const bytes = async (url, signal) => plain(await (await get(url, signal)).arrayBuffer());                       // a file as it is, such as the recording in public/music
 
-// given: the bytes, where somebody has asked for them already (core/ahead.js)
-export const load = (url, given) => (given ? read(url, given) : again(() => read(url))).catch((e) => { news.missed++; throw e; });
+// given: the bytes, where somebody has asked for them already (core/ahead.js). optional: a city may do without this file, so it isn't missed when it doesn't come
+export const load = (url, given, optional) => (given ? read(url, given) : again(() => read(url))).catch((e) => { if (!optional) news.missed++; throw e; });
 async function read(url, given) {
   const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = given ? await given : tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
