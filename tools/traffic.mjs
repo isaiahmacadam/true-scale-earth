@@ -20,9 +20,9 @@ export function rides(sums) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   if (!COUNTER) console.log('Visits are not counted yet.');
   else {
-    const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10), sum = async (path, since = day(30)) => { const r = await fetch(`https://${COUNTER}.goatcounter.com/counter/${path}.json?start=${since}`); if (!r.ok && r.status !== 404) throw new Error(`The counter answers ${r.status}`); return r.ok ? +(await r.json()).count.replace(/\D/g, '') : 0; };
+    const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10), sum = async (path, since = day(31)) => { const r = await fetch(`https://${COUNTER}.goatcounter.com/counter/${path}.json?start=${since}`); if (!r.ok && r.status !== 404) throw new Error(`The counter answers ${r.status}`); return r.ok ? +(await r.json()).count.replace(/\D/g, '') : 0; };
     const v = verdict(await sum(PATHS.visit)), starts = await sum(PATHS.start); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
-    for (const [name, ago] of [['a week', 7], ['yesterday', 1], ['today', 0]]) console.log(`      since ${name}, ${day(ago)} 00:00 UTC: ${await sum(PATHS.visit, day(ago))} visits, ${await sum(PATHS.start, day(ago))} starts`);      // the counter remembers each answer for four hours
+    for (const [name, ago] of [['two weeks', 14]]) console.log(`      since ${name}, ${day(ago)} 00:00 UTC: ${await sum(PATHS.visit, day(ago))} visits, ${await sum(PATHS.start, day(ago))} starts`);      // the counter remembers each answer for four hours
     if (!v.ok) { console.log('Move the website to a host without this limit now.'); process.exitCode = 1; }
     if (process.argv[2] === 'rides') { const sums = {}; for (const w of words()) { sums[w] = await sum(PATHS.ride + w); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
   }
