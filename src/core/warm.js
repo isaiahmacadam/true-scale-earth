@@ -41,13 +41,13 @@ export function only(list, scene, camera, draw) {
 // rest(): what was hidden, which shows as soon as it is ready, then all the others. It goes on for as long as the game does, because pieces of city come in all the time.
 // One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody.
 const FEW = 3, REST = 100;                              // so many are translated at the same time once the city is open, and ms between two
-const AHEAD = 12;                                       // before it
+const AHEAD = 12;                                       // before it, where the browser translates in the background. Firefox doesn't: there each one holds the page, so one at a time, or what may come later would be waited for too
 // What may come a moment after the city has opened, by the name its material gives to its program: things people look at from close by. Everything
 // else is waited for, also what nobody has thought of yet: a city without houses is no city.
 const LATER = /^(kit|kitboat|kitbike|kitmoving|kitprop|kitcopies|kitship|kitlace|kitdog|kitblock|cloth|flag|mast|wire|people|kitsmall|paint|shops|siteglass0\.3)$/;
 export const later = (o) => [o.material].flat().every((m) => LATER.test(m.customProgramCacheKey?.() ?? ''));
 export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
-  const done = new Set(), gl = renderer.getContext?.(), hidden = new Map(); let count = 0;
+  const done = new Set(), gl = renderer.getContext?.(), hidden = new Map(), aside = renderer.extensions?.has?.('KHR_parallel_shader_compile') !== false, ahead = aside ? AHEAD : 1; let count = 0;
   const translate = (list) => within(renderer.compileAsync({ traverse: (f) => list.forEach(f), traverseVisible() {} }, camera, scene), patience).catch((e) => console.error('surfaces', e));
   // the card works on its own time: has it really drawn what it was given?
   const through = async () => { if (!gl?.fenceSync) return; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + patience; gl.flush(); if (!f) return; do await pause(4); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < end && !gl.isContextLost()); gl.deleteSync(f); };
@@ -61,7 +61,7 @@ export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
       for (;;) {
         const seen = inView(scene, camera, done), small = seen.filter(later), open = [...seen.filter((o) => !small.includes(o)), ...small], left = open.length + coming.size + ready.length; if (!left) { said(1); if (enough()) return; await pause(50); continue; }
         if (over() && [...open, ...coming, ...ready].every(later)) return hide(new Set([...open, ...coming, ...ready].flatMap(names)));
-        for (const o of open.slice(0, Math.max(0, AHEAD - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
+        for (const o of open.slice(0, Math.max(0, ahead - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
         if (!ready.length) { await Promise.race([new Promise((go) => { wake = go; }), pause(250)]); continue; }
         const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, draw); await through(); count += lot.length; said(count / (count + left - lot.length));
         const ms = performance.now() - t; few = ms > LONG ? Math.max(1, few >> 1) : ms < SHORT ? Math.min(MOST, few * 2) : few;
@@ -78,7 +78,7 @@ export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
       const one = async (o) => { const t = performance.now(); mark(o); await translate([o]); count++; await pause(Math.max(REST, (performance.now() - t) * 3)); };
       for (const o of inView(scene, camera, done)) mark(o); arrive(scene);      // what has been drawn already stays
       for (let idle = 0; !stop();) {
-        const o = work.size < FEW ? next() : null; if (o) { idle = 0; const p = put(o).finally(() => work.delete(p)); work.add(p); continue; }
+        const o = work.size < (aside ? FEW : 1) ? next() : null; if (o) { idle = 0; const p = put(o).finally(() => work.delete(p)); work.add(p); continue; }
         if (work.size) { await Promise.race([...work, woken()]); continue; }
         const open = idle < 20 ? kinds(scene, done).reverse() : []; if (open.length) { idle = 0; for (const o of open) { if (stop() || hidden.size) break; await one(o); } continue; }      // something that was there before has got another surface
         idle++; await Promise.race([woken(), pause(3000)]);
