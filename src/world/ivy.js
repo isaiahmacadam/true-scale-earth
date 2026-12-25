@@ -39,7 +39,7 @@ const LOOK = /* glsl */`
   diffuseColor = vec4(col, on); rough_ = .8; float ao = skyOpen(vW); occ = ambient(ao) * mix(.85, 1., shell); occS = .3 * ao;`;
 
 let MAT; const year = { uIvy: { value: new THREE.Vector3(1, 0, 0) }, uFoot: { value: 0 } };
-const material = () => MAT ||= patch(new THREE.MeshStandardMaterial({ roughness: .8, transparent: true, depthWrite: false }), {
+export const material = () => MAT ||= patch(new THREE.MeshStandardMaterial({ roughness: .8, transparent: true, depthWrite: false }), {
   key: 'ivy', uniforms: year, shadowAt: 'vW + N * 1.2', vPars: 'attribute vec4 ivy; varying vec4 vIvy;', vMain: 'vIvy = ivy;', fPars: 'varying vec4 vIvy; uniform vec3 uIvy; uniform float uFoot; vec3 gLeaf;', fColor: LOOK,
   fNormal: 'normal = normalize(normal + (viewMatrix * vec4(normalize(vec3(N.z, 0., -N.x)) * gLeaf.x + vec3(0., gLeaf.y, 0.), 0.)).xyz * .6);',
 });

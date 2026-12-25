@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { solidFirst } from './core/order.js';
+import { onlySeen } from './core/seen.js';
 import { Front } from './core/front.js';
 import { Pace, begin as defaults, named, rates, resolutions } from './core/steady.js';
 import { watch, cut, ending, lighter, startLight } from './core/watch.js';
@@ -119,7 +120,7 @@ async function main() {
   const asked = { antialias: phone && spare < 2, powerPreference: 'high-performance' }, renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { ...asked, alpha: false, stencil: false }) || undefined, ...asked, reversedDepthBuffer: true }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; onto(renderer); renderer.setOpaqueSort(solidFirst); renderer.debug.checkShaderErrors = HOLD;      // asking for errors makes the page wait for the graphics card, one material after the other
   const soft = !HOLD && ((gl, x) => /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))(renderer.getContext(), renderer.getContext().getExtension('WEBGL_debug_renderer_info')); if (soft) globalThis.loading?.slow();      // it draws without a graphics card: every dot costs time
   const finish = phone ? null : new Finish(renderer), past = new Past(renderer, finish);
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(66, 1, .06, 90000);
+  const scene = onlySeen(new THREE.Scene()), camera = new THREE.PerspectiveCamera(66, 1, .06, 90000);
   const painted = seen().then(() => drawSurfaces(renderer, soft || spare ? 256 : 512)).then((s) => { U.uSurf.value = s.color; U.uSurfN.value = s.relief; }); painted.catch(() => {}); if (HOLD) await painted;      // nothing else waits for them until the first picture
   const file = (n) => load(`${BASE}${n}.${EXT}`, take(n)), [terr, maps, st, far, fronts, docks, { at: places }, own] = await Promise.all([file('terrain'), file('maps'), file('streets'), file('far'), file('shops').catch(() => null), file('marinas').catch(() => null), take('ahead').catch(() => ({ at: {} })), mine]); man.own = own; man.rooms = own.inside.rooms || []; man.insides = own.inside.buildings || [];      // rooms to walk into, see world/rooms.js
   if (docks) Object.assign(man, readBoats(docks));

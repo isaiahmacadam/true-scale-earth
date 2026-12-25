@@ -34,8 +34,7 @@ test('roofs rise in the shader as it is written, and as the finished build short
   const s = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }; houseMaterial().onBeforeCompile(s); assert.match(s.vertexShader, /attribute vec3 slope;[^]*rise_[^]*vec4 wp_/);
   const spot = 'vec3 a;\n#include <common>\nvec4 wp_ = vec4(transformed, 1.); vec3 b;'; for (const text of [spot, tight(spot)]) assert.match(roofs(text), /slope[^]*rise_[^]*vec4 wp_/);
 });
-test('the shared materials still hold the words that the compact houses and trees of the far shore replace', async () => {
-  const text = await readFile(new URL('../src/world/trees.js', import.meta.url), 'utf8'); for (const t of [text, tight(text)]) assert.match(t, NAMES.tree);
+test('the shared material still holds the words that the compact houses of the far shore replace', () => {
   const h = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }; houseMaterial().onBeforeCompile(h); assert.match(h.vertexShader, /#define at vec4\(at_/); assert.match(h.vertexShader, /transformed -= modelMatrix\[3\]\.xyz;/);
   const s = unpack('attribute vec4 at, dim, lid, sty, tint;\nvec4 wp_ = vec4(transformed, 1.);', NAMES.house, 'NEW'); assert.match(s, /^NEW\ntransformed -= modelMatrix\[3\]\.xyz;/);
 });

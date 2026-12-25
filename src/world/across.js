@@ -90,24 +90,20 @@ function house() {
 }
 const RISE = 24;                                         // m, the highest ridge above the eaves; `lid.a` holds it in 127 steps
 
-// A house or a tree takes 16 to 24 bytes instead of 28 to 44: places in dm from the middle of its square, where the mesh lies. The shared shaders read them in
+// A house takes 24 bytes instead of 44: places in dm from the middle of its square, where the mesh lies (trees do the same, see UNPACK in trees.js). The shared shaders read them in
 // metres from the middle of the city, so the names they use stand for the unpacked numbers here, and the way back to the square is taken off at the end.
 // The finished build leaves spare spaces out of shader text, so everything is found with or without them.
-const TURN = .00015, CARD = [.01, 1, 1 / 8192], HOUSE = `
+const TURN = .00015, HOUSE = `
 attribute vec4 at_, dim_, lid, tint;
 #define at vec4(at_.xyz * .1 + modelMatrix[3].xyz, at_.w * ${TURN})
 #define dim vec4(dim_.xyz * .1, 0.)
 #define sty vec4(floor(dim_.w / 256.), 0., mod(dim_.w, 256.), 76.)
-`, TREE = `
-attribute vec4 at_; attribute vec3 dim_;
-#define at vec4(at_.xyz * .1 + modelMatrix[3].xyz, at_.w * .1)
-#define dim (dim_ * vec3(${CARD[0]}, ${CARD[1]}., ${CARD[2]}))
 `;
 export function unpack(text, names, to) {
   if (!names.test(text) || !SPOT.test(text)) { console.error('across.js: the shared material changed, the far shore cannot be drawn'); return text; }
   return text.replace(names, () => to).replace(SPOT, (spot) => `transformed -= modelMatrix[3].xyz;\n${spot}`);
 }
-export const NAMES = { house: /attribute vec4 at, ?dim, ?lid, ?sty, ?tint;/, tree: /attribute vec4 at; ?attribute vec3 dim;/ };
+export const NAMES = { house: /attribute vec4 at, ?dim, ?lid, ?sty, ?tint;/ };
 const SPOT = /vec4 wp_ ?= ?vec4\(transformed, ?1\.\);/;
 export function roofs(text) {
   if (!SPOT.test(text)) { console.error('across.js: the shared material changed, roofs stay flat'); return text; }
@@ -143,6 +139,7 @@ function houses(d, mat, least) {
   return out;
 }
 
+const COARSE = .1;                                       // m: the steps in which these trees keep their places
 // Trees are see-through at their edges and have to be drawn from the furthest to the nearest. Those large enough to be seen are put in that order again once the
 // viewer has moved by a tenth of the way to them, or once a tenth more or fewer of them are large enough. One square at a time, shown with the next picture.
 // The smaller ones follow by size, so that none is missing until then when you turn up somewhere else.
@@ -151,7 +148,7 @@ function queue(m, { at, dim, look }, least, turn) {
   m.onBeforeRender = (r, s, camera) => {
     const a = count(m, look, least, r, camera), frame = r.info.render.frame; g.instanceCount = Math.max(a, n); eye.setFromMatrixPosition(camera.matrixWorld);
     if (turn.frame === frame || n >= 0 && Math.abs(a - n) <= n * .1 + 20 && eye.distanceTo(from) < Math.max(20, away(m, camera) * .1)) return; turn.frame = frame; from.copy(eye); n = a;
-    const x = (eye.x - m.position.x) * 10, z = (eye.z - m.position.z) * 10, far = new Float32Array(look.length), ids = new Uint16Array(look.length); for (let i = 0; i < ids.length; i++) { ids[i] = i; far[i] = (at[i * 4] - x) ** 2 + (at[i * 4 + 2] - z) ** 2; } ids.subarray(0, a).sort((i, j) => far[j] - far[i]);
+    const x = (eye.x - m.position.x) / COARSE, z = (eye.z - m.position.z) / COARSE, far = new Float32Array(look.length), ids = new Uint16Array(look.length); for (let i = 0; i < ids.length; i++) { ids[i] = i; far[i] = (at[i * 4] - x) ** 2 + (at[i * 4 + 2] - z) ** 2; } ids.subarray(0, a).sort((i, j) => far[j] - far[i]);
     ids.forEach((i, k) => { for (let e = 0; e < 4; e++) { A.array[k * 4 + e] = at[i * 4 + e]; D.array[k * 4 + e] = dim[i * 4 + e]; } }); A.needsUpdate = D.needsUpdate = true; m.renderOrder = first + .8 / (1 + Math.hypot(x, z) / 4000);
   }; return m;
 }
@@ -159,17 +156,16 @@ function queue(m, { at, dim, look }, least, turn) {
 // The city hides a card where its modelled tree stands, close to the viewer; here there is only the card. Called from across(), which lets go
 // of the file at the end: called from woods(), it becomes a part of it in the finished build, and holds on to 10 MB.
 function cards(trees) {
-  const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.vertexShader = unpack(s.vertexShader, NAMES.tree, TREE); }; mat.customProgramCacheKey = () => 'treeacross'; return mat;
+  const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.uniforms.uTreeStep = { value: COARSE }; }; mat.customProgramCacheKey = () => trees.farMat.customProgramCacheKey(); return mat;      // the same program, with other numbers
 }
 
 function woods({ txy, tz, th, tr, tk }, trees, mat, least) {
   const out = [], turn = { frame: -1 };
   for (const list of squares(tk.length, (i) => txy[i * 2], (i) => txy[i * 2 + 1])) {
     list.sort((a, b) => th[b] - th[a]); const all = new Float32Array(list.length * 6); list.forEach((i, k) => all.set([txy[i * 2], txy[i * 2 + 1], tz[i] / 10, th[i] / 4, tr[i] / 10, tk[i]], k * 6));
-    const m = trees.tileMesh(all), g = m.geometry, { array: a } = g.attributes.at, { array: b } = g.attributes.dim, n = a.length / 4, X = middle(list, (i) => txy[i * 2]), Y = middle(list, (i) => txy[i * 2 + 1]), at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), bb = new THREE.Box3(), v = new THREE.Vector3(), look = [];
-    for (const l of trees.lots) if (l.m === m) trees.lots.delete(l);      // the city puts its own trees in order; these are done below
-    for (let i = 0; i < n; i++) { const [x, z, y, h] = a.subarray(i * 4, i * 4 + 4); at.set([(x - X) * 10, z * 10, (y + Y) * 10, h * 10].map(Math.round), i * 4); for (let e = 0; e < 3; e++) dim[i * 4 + e] = Math.round(b[i * 3 + e] / CARD[e]); look.push(h); bb.expandByPoint(v.set(x, z, y)).expandByPoint(v.set(x, z + h, y)); }
-    g.deleteAttribute('at'); g.deleteAttribute('dim'); g.setAttribute('at_', new THREE.InstancedBufferAttribute(at.slice(), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim.slice(), 4)); m.material = mat; out.push(queue(settle(m, X, Y, bb.expandByScalar(8)), { at, dim, look }, least, turn));
+    const m = trees.tileMesh(all, COARSE), g = m.geometry, at = g.attributes.at_.array.slice(), dim = g.attributes.dim_.array.slice(), look = Array.from({ length: at.length / 4 }, (_, i) => at[i * 4 + 3] * COARSE); let bb;
+    for (const l of trees.lots) if (l.m === m) { bb = l.box; trees.lots.delete(l); }      // the city puts its own trees in order; these are done below
+    m.material = mat; out.push(queue(settle(m, m.position.x, -m.position.z, bb.expandByScalar(8)), { at, dim, look }, least, turn));
   }
   return out;
 }

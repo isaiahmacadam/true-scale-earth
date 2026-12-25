@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Courts, fields and playgrounds: each can be built, stands free of streets and houses, and can be entered.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import * as THREE from 'three'; import { KINDS, place, Bit, Parks } from '../src/world/parks.js'; import { cover } from './cover.js';
+import { parse } from '../src/city/format.js'; import * as THREE from 'three'; import { KINDS, place, Bit, Parks } from '../src/world/parks.js'; import { U } from '../src/core/shared.js'; import { cover } from './cover.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const man = JSON.parse(readFileSync(new URL('city.json', base))), { fields } = JSON.parse(readFileSync(new URL('parks.json', base))), S = man.tile, hill = (x, y) => 5 + x * .02 - y * .015;
@@ -24,7 +24,7 @@ test('where a landmark model has its own swings, a playground gets no others', (
   const o = { k: 'play', s: 'sand', o: [-5, -4, 5, -4, 5, 4, -5, 4] }, bare = place({ ...o, t: [0, 0, 7] }, () => 5), full = place(o, () => 5); assert.ok(full.solid.length > 0 && full.kit.index.count > bare.kit.index.count * 1.5); assert.equal(bare.solid.length, 0);
 });
 test('a playground is made over several pictures when it takes long, and at once where the start waits for it', () => {
-  let clock = 0; const job = new Bit((function* () { for (let i = 0; i < 9; i++) { clock += 2; yield; } })()); let n = 1; while (!job.go(false, () => clock)) n++; assert.equal(n, 5, 'two steps of 2 ms fill a picture'); assert.ok(new Bit((function* () { yield; yield; })()).go(true, () => clock));
+  let clock = 0; const job = new Bit((function* () { for (let i = 0; i < 9; i++) { clock += 2; yield; } })()); let n = 1; while (!job.go(false, () => clock)) { n++; U.uTime.value++; } assert.equal(n, 5, 'two steps of 2 ms fill a picture'); assert.ok(new Bit((function* () { yield; yield; })()).go(true, () => clock));
   const city = { addWalls: () => [], dropWalls() {} }, play = fields.find((o) => o.k === 'play' && !o.n), make = () => new Parks(new THREE.Scene(), { city, terrain: { ground: () => 5 } }).take({ fields: [play] }), at = [play.o[0], play.o[1]], count = (p) => p.scene.children.map((m) => m.geometry.attributes.position.count).join();
   const one = make(); one.rush = true; one.update(...at); const bits = make(); for (let i = 0; i < 200 && !bits.list[0].made; i++) bits.update(...at); assert.ok(one.list[0].made); assert.equal(count(bits), count(one)); bits.update(9e5, 0); assert.equal(bits.scene.children.length, 0);
 });

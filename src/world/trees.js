@@ -151,6 +151,9 @@ export function model(kind, seed, leafy = LEAFY) {
 
 // One number carries what is special about a tree: its fraction is a seed, 2 stands for dark red leaves, and every 4 for the next
 // kind of year (src/life/season.js). A seed near 0 runs early in the season, near 1 late.
+// The picture of a tree takes 16 bytes instead of 28. Places and heights go in steps of 4 cm from the middle of their group, where the mesh lies: far less than a dot
+// on the screen, as a picture is never nearer than the models reach. Widths go in steps of 5 mm; then the shape, with 16 more for each kind and colour; then what makes one tree different from the next.
+const FINE = .04, ACROSS = .005, UNPACK = `vec4 at = vec4(at_.xyz * uTreeStep + modelMatrix[3].xyz, at_.w * uTreeStep); vec3 dim = vec3(dim_.x * ${ACROSS}, mod(dim_.y, 16.), dim_.z / 65535. + floor(dim_.y / 16.) * 2.);`;
 const YEAR = `uniform sampler2D uSeason; float seed_(float s){ return fract(s); }
 vec4 season(float s, int row){ int k = int((s + .005) / 4.); return mix(texelFetch(uSeason, ivec2(k, row), 0), texelFetch(uSeason, ivec2(k, row + ${ROWS}), 0), fract(s)); }`;
 // Buds, catkins and small flowers on bare twigs. q: place on the picture of a spray, much: how thickly they sit. Small ones melt into a
@@ -251,14 +254,14 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); this.card.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2)); this.card.setIndex([0, 1, 2, 0, 2, 3]);
     // `cover` has already written down how far away its closed dots are. The faint ones must not do so too: two groups that meet have no right order, and a faint edge would leave a black hole.
     this.farMat = patch(new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, depthWrite: false, roughness: .85 }), {
-      key: 'treecard', uniforms: { ...year, uTreeN: { value: this.atlasN }, uTreeNear: this.reachU }, shadowAt: 'mix(vec3(vRoot.x, vRoot.y + vTall * 1.05, vRoot.z), vW + vec3(0., 9., 0.), trunk_)',
-      vPars: `attribute vec4 at; attribute vec3 dim; varying vec3 vRoot; varying float vTall, vSeed, vFade, vAbove, vFlip; varying vec2 vC; varying vec3 vRt, vTo; varying vec4 vBark; ${uni}uniform float uTreeNear; ${YEAR} varying vec4 vTurn; varying vec2 vNow; varying vec3 vPetal;`,
+      key: 'treecard', uniforms: { ...year, uTreeN: { value: this.atlasN }, uTreeNear: this.reachU, uTreeStep: { value: FINE } }, shadowAt: 'mix(vec3(vRoot.x, vRoot.y + vTall * 1.05, vRoot.z), vW + vec3(0., 9., 0.), trunk_)',
+      vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; varying vec3 vRoot; varying float vTall, vSeed, vFade, vAbove, vFlip; varying vec2 vC; varying vec3 vRt, vTo; varying vec4 vBark; ${uni}uniform float uTreeNear; ${YEAR} varying vec4 vTurn; varying vec2 vNow; varying vec3 vPetal;`,
       // the card faces the viewer from above as well, as tall as the tree looks from there. Seen from below it stands upright, or a tall tree close by would lift its foot off the ground; clusters lie behind each other, so half of them fill more than half the crown
-      vMain: `vRoot = at.xyz; vTall = at.w; vSeed = dim.z; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vRt = rt_; vTo = to_; vC = vec2(uv.x, uv.y * ${FRAME} - ${BELOW});
+      vMain: `${UNPACK} vRoot = at.xyz; vTall = at.w; vSeed = dim.z; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vRt = rt_; vTo = to_; vC = vec2(uv.x, uv.y * ${FRAME} - ${BELOW});
         dn_ = distance(cameraPosition, at.xyz); vFade = smoothstep(uTreeNear - ${SWAP}., uTreeNear - ${SWAP * .5}., dn_); float show_ = step(uTreeNear - ${SWAP}., dn_), tall_ = at.w * length(vec2(length(to_.xz), to_.y * min(1., (${ANY(OPEN, 'dim.y')} > .5 ? 3. : 1.5) * dim.x / at.w)));
         transformed = mid_ + (rt_ * position.x * dim.x + ut_ * (position.y - .5) * ${FRAME} * tall_ + to_ * dim.x * .18) * show_; transformed.xz += lean(at.xz, at.w) * position.y * position.y * show_; objectNormal = to_;
         vFlip = step(.5, fract(vSeed * 17.3)); vMapUv = vec2((floor(dim.y + .5) + mix(uv.x, 1. - uv.x, vFlip)) / ${VARIANTS.length}., uv.y); vTurn = season(vSeed, 0); vec4 bl_ = season(vSeed, 1); vPetal = bl_.w > .005 ? bl_.rgb : season(vSeed, 4).rgb; vNow = (1. - pow(1. - vec2(season(vSeed, 2).x, bl_.w), vec2(mix(1.18, .65, ${ANY(NEEDLE, 'floor(dim.y + .5)')}), 1.6))) * vec2(1., .9 * (1. - season(vSeed, 2).w)); vAbove = smoothstep(.2, .55, abs(to_.y));
-        float r_ = dim.x * (${ONE(VARIANTS.map(([k]) => 1 / WIDE[k]), 'dim.y')}); vBark = vec4(r_ * vec2(${ONE(VARIANTS.map(([k]) => STEM[k] * LAID[0]), 'dim.y')}, ${ONE(VARIANTS.map(([k]) => SHAPES[k].tall * LAID[1]), 'dim.y')}), smoothstep(uTreeNear - ${SWAP * .4}, uTreeNear, dn_), r_);`,
+        float r_ = dim.x * (${ONE(VARIANTS.map(([k]) => 1 / WIDE[k]), 'dim.y')}); vBark = vec4(r_ * vec2(${ONE(VARIANTS.map(([k]) => STEM[k] * LAID[0]), 'dim.y')}, ${ONE(VARIANTS.map(([k]) => SHAPES[k].tall * LAID[1]), 'dim.y')}), smoothstep(uTreeNear - ${SWAP * .4}, uTreeNear, dn_), r_); transformed -= modelMatrix[3].xyz;`,
       fPars: 'varying vec3 vRoot, vRt, vTo; varying vec4 vBark; varying float vTall, vSeed, vFade, vAbove, vFlip; varying vec2 vC, vNow; varying vec4 vTurn; varying vec3 vPetal; uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
       // The pictures hold colour times cover, so that every size of them has the right average. Leaves, bare branches and blossom lie above each other;
       // the second picture says when each cluster of leaves turns, as on the model close by. Far off, where a cluster is smaller than a pixel, the three are mixed.
@@ -301,8 +304,8 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     });
     this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
     // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
-    const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(FIRST * 4), 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(new Float32Array(FIRST * 3), 3)); g.instanceCount = 0;
-    const m = new THREE.Mesh(g, cover(this.farMat)); m.name = 'cover'; m.frustumCulled = false; m.renderOrder = EARLY - AFTER - 1; Object.defineProperty(m, 'visible', { get: () => { for (const l of this.lots) return g.instanceCount > 0 && l.m.layers.mask !== 0; return false; }, set() {} }); scene.add(m);      // never without the pictures themselves, or there would be holes
+    const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at_', new THREE.InstancedBufferAttribute(new Int16Array(FIRST * 4), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(new Uint16Array(FIRST * 4), 4)); g.instanceCount = 0;
+    const m = new THREE.Mesh(g, cover(this.farMat)); m.name = 'cover'; m.frustumCulled = false; m.renderOrder = EARLY - AFTER - 1; this.middle = m.position; Object.defineProperty(m, 'visible', { get: () => { for (const l of this.lots) return g.instanceCount > 0 && l.m.layers.mask !== 0; return false; }, set() {} }); scene.add(m);      // never without the pictures themselves, or there would be holes
     this.scene = scene; this.lots = new Set(); this.litter = new Litter();
   }
 
@@ -338,14 +341,15 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * WIDE[VARIANTS[v][0]]; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
   }
 
-  tileMesh(all) {                                      // distance cards for one tile; `every` also shows the ones left out
-    const trees = this.shown(all), n = trees.length / 6, at = new Float32Array(n * 4), dim = new Float32Array(n * 3), g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
-    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; for (let i = 0, o = 0, q = 0, e = 0; i < n; i++, o += 6, q += 4, e += 3) {
-      this.entry(trees, o, at, dim, i); const x = at[q], z = at[q + 1], y = -at[q + 2], h = at[q + 3];
-      if (x < low[0]) low[0] = x; if (x > high[0]) high[0] = x; if (z < low[1]) low[1] = z; if (z + h > high[1]) high[1] = z + h; if (-y < low[2]) low[2] = -y; if (-y > high[2]) high[2] = -y;
-    } const bb = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
-    g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere());      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
-    const m = covered(new THREE.Mesh(g, this.farMat)); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
+  tileMesh(all, step = FINE) {                         // distance cards for one tile, places in steps of so many metres; `every` also shows the ones left out
+    const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
+    const bb = new THREE.Box3(), { min, max } = bb; for (let o = 0; o < trees.length; o += 6) { const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3]; if (x < min.x) min.x = x; if (x > max.x) max.x = x; if (z < min.y) min.y = z; if (z + h > max.y) max.y = z + h; if (-y < min.z) min.z = -y; if (-y > max.z) max.z = -y; }
+    const X = Math.round((min.x + max.x) / 2) || 0, Z = Math.round((min.z + max.z) / 2) || 0; for (let i = 0, o = 0, q = 0; i < n; i++, o += 6, q += 4) {
+      this.entry(trees, o, one, as, 0); at[q] = Math.round((one[0] - X) / step); at[q + 1] = Math.round(one[1] / step); at[q + 2] = Math.round((one[2] - Z) / step); at[q + 3] = Math.round(one[3] / step);
+      const v = as[1], s = as[2] % 2; dim[q] = Math.round(as[0] / ACROSS); dim[q + 1] = Math.round(v + (as[2] - s) * 8); dim[q + 2] = Math.round(s * 65535);
+    }
+    g.setAttribute('at_', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim, 4)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); const c = g.boundingSphere.center.clone(); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far
@@ -361,14 +365,17 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
 
   sort(lot, x, y) {
     // Thousands of them, in one go: how far away and which one go into one number each, and numbers are sorted fast
-    const { n, at, dim, m } = lot, a = at.slice(), b = dim.slice(), keys = new Float64Array(n), away = new Float32Array(1), bits = new Uint32Array(away.buffer); for (let i = 0; i < n; i++) { away[0] = (a[i * 4] - x) ** 2 + (a[i * 4 + 2] + y) ** 2; keys[i] = bits[0] * MANY + n - 1 - i; } keys.sort(); lot.from = [x, y];
-    for (let k = 0; k < n; k++) { const i = n - 1 - keys[n - 1 - k] % MANY; for (let q = 0; q < 4; q++) at[k * 4 + q] = a[i * 4 + q]; for (let q = 0; q < 3; q++) dim[k * 3 + q] = b[i * 3 + q]; } m.geometry.attributes.at.needsUpdate = m.geometry.attributes.dim.needsUpdate = true;
+    const { n, at, dim, m, step, X, Z } = lot, u = (x - X) / step, w = (-y - Z) / step, a = at.slice(), b = dim.slice(), keys = new Float64Array(n), away = new Float32Array(1), bits = new Uint32Array(away.buffer); for (let i = 0; i < n; i++) { away[0] = (a[i * 4] - u) ** 2 + (a[i * 4 + 2] - w) ** 2; keys[i] = bits[0] * MANY + n - 1 - i; } keys.sort(); lot.from = [x, y];
+    for (let k = 0; k < n; k++) { const i = n - 1 - keys[n - 1 - k] % MANY; for (let q = 0; q < 4; q++) { at[k * 4 + q] = a[i * 4 + q]; dim[k * 4 + q] = b[i * 4 + q]; } } m.geometry.attributes.at_.needsUpdate = m.geometry.attributes.dim_.needsUpdate = true;
   }
 
   // the nearest trees of the groups, those that are pictures. A group is in order from where it was put in order, so its end is enough
   nearest(x, y, up, R) {
-    const l = [], { at: A, dim: D } = this.first.attributes; for (const { n, at, dim, from } of this.lots) { if (!from) continue; const far = WOODS + Math.hypot(x - from[0], y - from[1]); for (let i = n - 1; i >= 0 && Math.hypot(at[i * 4] - from[0], at[i * 4 + 2] + from[1]) < far; i--) { const d = Math.hypot(at[i * 4] - x, at[i * 4 + 2] + y, at[i * 4 + 1] - up); if (d > R - SWAP && d < WOODS) l.push([d, i, at, dim]); } }
-    l.sort((a, b) => a[0] - b[0]); if (l.length > FIRST) l.length = FIRST; l.forEach(([, i, at, dim], k) => { for (let q = 0; q < 4; q++) A.array[k * 4 + q] = at[i * 4 + q]; for (let q = 0; q < 3; q++) D.array[k * 3 + q] = dim[i * 3 + q]; }); this.first.instanceCount = l.length; for (const a of [A, D]) { a.clearUpdateRanges(); a.addUpdateRange(0, l.length * a.itemSize); a.needsUpdate = true; }
+    const l = [], { at_: A, dim_: D } = this.first.attributes, mx = Math.round(x), mz = Math.round(-y); for (const lot of this.lots) {
+      const { n, at, from, step, X, Z } = lot; if (!from) continue; const far = WOODS + Math.hypot(x - from[0], y - from[1]); for (let i = n - 1; i >= 0; i--) { const u = at[i * 4] * step + X, w = at[i * 4 + 2] * step + Z; if (Math.hypot(u - from[0], w + from[1]) >= far) break; const d = Math.hypot(u - x, w + y, at[i * 4 + 1] * step - up); if (d > R - SWAP && d < WOODS) l.push([d, i, lot]); }
+    }
+    l.sort((a, b) => a[0] - b[0]); if (l.length > FIRST) l.length = FIRST; this.middle.set(mx, 0, mz); l.forEach(([, i, { at, dim, step, X, Z }], k) => { for (let q = 0; q < 4; q++) { A.array[k * 4 + q] = at[i * 4 + q]; D.array[k * 4 + q] = dim[i * 4 + q]; } A.array[k * 4] += Math.round((X - mx) / step); A.array[k * 4 + 2] += Math.round((Z - mz) / step); });
+    this.first.instanceCount = l.length; for (const a of [A, D]) { a.clearUpdateRanges(); a.addUpdateRange(0, l.length * a.itemSize); a.needsUpdate = true; }
   }
 
   // Puts one tree among the models. How bare it is today decides what is drawn of it: leaves, twigs or both.

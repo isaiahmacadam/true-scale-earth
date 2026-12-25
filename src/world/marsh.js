@@ -53,10 +53,12 @@ export function crowd(geo, mat, list) {
   list.forEach(([x, y, z, a, s, , long = s, tilt = 0], i) => m.setMatrixAt(i, M.compose(P.set(x, z, -y), Q.setFromEuler(E.set(0, a, tilt, 'YXZ')), S.set(long, s, s)))); m.userData.list = list; if (list.length) m.computeBoundingSphere(); m.receiveShadow = true; m.visible = list.length > 0; return m;
 }
 
+export const padMaterial = (season) => patch(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { key: 'lilies', uniforms: { uSummer: season }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute float cover; varying float vCover;', vMain: 'vCover = cover;', fPars: 'varying float vCover; uniform float uSummer; vec3 lily_;', fColor: PADS, fNormal: 'normal = normalize((viewMatrix * vec4(lily_, 0.)).xyz);' });
+
 export class Marsh {
   constructor(scene, { marsh, things, lakes }, terrain) {
     this.at = [1e9, 1e9]; this.day = -1; this.season = { value: 1 }; this.far = { value: SEEN }; this.lakes = []; const leaf = this.leaf = leafMaterial(this.far), kit = kitMaterial({ key: 'prop', slim: true });
-    const pads = patch(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { key: 'lilies', uniforms: { uSummer: this.season }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute float cover; varying float vCover;', vMain: 'vCover = cover;', fPars: 'varying float vCover; uniform float uSummer; vec3 lily_;', fColor: PADS, fNormal: 'normal = normalize((viewMatrix * vec4(lily_, 0.)).xyz);' });
+    const pads = padMaterial(this.season);
     const shapes = { reeds: reeds(), brush: thicket(), heads: slim(heads()) };
     for (const m of marsh) {
       const X = m.p.filter((_, i) => !(i % 2)), Y = m.p.filter((_, i) => i % 2), x0 = Math.min(...X), y0 = Math.min(...Y), x1 = Math.max(...X), y1 = Math.max(...Y), lake = lakes.find((l) => l.b[0] < (x0 + x1) / 2 && l.b[2] > (x0 + x1) / 2 && l.b[1] < (y0 + y1) / 2 && l.b[3] > (y0 + y1) / 2 && Math.abs(l.b[0] - x0) < 40 && Math.abs(l.b[3] - y1) < 40); if (!lake) { console.warn('marsh', m.lake, 'has no water'); continue; }
