@@ -44,8 +44,9 @@ export async function get(url, signal, how, still = STILL) {
 }
 export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 
-async function column(url, i) {
-  const u = url.replace(/[^/]+$/, `c${i}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
+// tiles come a column at a time, shops two: tools/text-data.mjs bundles them so
+async function column(url, i, shops) {
+  const u = url.replace(/[^/]+$/, `c${shops ? i & ~1 : i}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
   if (columns.size > 6) columns.delete(columns.keys().next().value); return c;
 }
 
@@ -56,7 +57,7 @@ export const bytes = async (url, signal) => plain(await (await get(url, signal))
 // given: the bytes, where somebody has asked for them already (core/ahead.js)
 export const load = (url, given) => (given ? read(url, given) : again(() => read(url))).catch((e) => { news.missed++; throw e; });
 async function read(url, given) {
-  const tile = url.match(/\/(tiles|shops|distant)\/((-?\d+)_-?\d+)\.json$/), afar = tile?.[1] === 'distant'; let buf = given ? await given : tile ? unpack((await column(afar ? url.replace(/distant(\/[^/]*)$/, 'shops$1') : url, tile[3]))[(afar ? '~' : '') + tile[2]]) : await (await get(url)).arrayBuffer();
+  const tile = url.match(/\/(tiles|shops|distant)\/((-?\d+)_-?\d+)\.json$/), afar = tile?.[1] === 'distant'; let buf = given ? await given : tile ? unpack((await column(afar ? url.replace(/distant(\/[^/]*)$/, 'shops$1') : url, tile[3], tile[1] !== 'tiles'))[(afar ? '~' : '') + tile[2]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
   // some hosts unpack gzip for us, some do not
   if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

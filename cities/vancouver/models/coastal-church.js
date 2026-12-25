@@ -9,4 +9,4 @@ import { later } from '../../../src/world/later.js';
 import * as body from './parts/coastal-body.js';
 import * as fronts from './parts/coastal-fronts.js';
 export const at = { x: -279.5, y: 199.9, radius: 32 };
-export function build(s) { const list = [fronts, body]; for (const c of list) c.base(s); later(s, list.flatMap((c) => c.parts), { size: 1 }); }
+export function build(s) { const list = [fronts, body]; for (const c of list) c.base(s); s.hem(); later(s, list.flatMap((c) => c.parts), { size: 1 }); }

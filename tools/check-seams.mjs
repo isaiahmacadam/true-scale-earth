@@ -5,7 +5,7 @@
 //   open   the ground beside it lies lower and nothing closes the step
 //   thin   a floor without thickness: one looks in under its edge
 //   foot   the wall below the edge stops short of the ground in front of it
-//   roof   a narrow hole between two roofs, with nothing at all below it
+//   roof   a narrow hole between two roofs, with nothing at all below it. The port is left out: cranes and ships are frames
 // Only what somebody who stands nearby can see counts. Holes in the mapped ground itself are the subject of check-paving.mjs.
 // usage: node tools/check-seams.mjs [city] [model...]        SHOW=30 lists more of each kind, TILES=7_6,6_6 only these, JSON=file writes everything
 import { readFileSync, writeFileSync } from 'node:fs'; import { cpus } from 'node:os'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -35,7 +35,8 @@ function seamFrom(mesh, x, y, z, nx, ny, E) {
   // a gap: the ground goes on at about the same height on the other side of it. A face counts only if it stands at the edge itself
   if (d > 0) for (let r = E + .015; r <= 1.2; r += r < .12 ? .015 : .06) { const q = down(x + nx * r, y + ny * r, z + .35, .7); if (q === null || Math.abs(q - z) >= .3 || down(x + nx * (r + .05), y + ny * (r + .05), z + .35, .7) === null) continue; const w = r, face = mesh.ray([x + nx * w * .9, y + ny * w * .9, m], [-nx + 1e-5, -ny + 1e-5, 0], w * .9 + .1) < Infinity; return face && d < 1.5 ? null : w < SLIT ? null : { kind: 'gap', d, wide: w }; }
   const shut = mesh.ray([X, Y, m], [nx * e + 1e-5, ny * e + 1e-5, 0], .75) < Infinity;
-  if (d < 0) return shut ? null : { kind: 'over', d: -d };
+  // the rod of a railing lies higher too, but ground goes on
+  if (d < 0) { const on = down(x + nx * (E + .2), y + ny * (E + .2), z + .5, 1.95); return shut || on === null || Math.abs(on - o) > .1 ? null : { kind: 'over', d: -d }; }
   // a floor has a thickness: right below a free edge stands a face, or one looks in under it
   if (d > .5 && mesh.ray([x + nx * .4, y + ny * .4, z - .06], [-nx + 1e-5, -ny + 1e-5, 0], .75) === Infinity) return { kind: 'thin', d };
   return shut || d > 1.5 ? null : { kind: 'open', d };
@@ -56,13 +57,17 @@ export function seen(mesh, x, y, z, nx, ny, o) {
   return false;
 }
 // Narrow holes in the roofs of models, seen from above: nothing at all is drawn below a point, so the sea shows, and a roof lies on both sides of it.
-export function roofGaps(shapes, ground, x0, y0, size, C = .5) {
-  const n = Math.round(size / C), top = new Float32Array(n * n).fill(-99), own = new Uint8Array(n * n), put = (t, model) => {
+const FRAMES = new Set(['port']);      // cranes and ships are frames that one looks through
+// shapes: [number of the model, its triangles], and named tells the name for a number
+export function roofGaps(shapes, ground, x0, y0, size, C = .5, named = () => 'roof') {
+  const n = Math.round(size / C), top = new Float32Array(n * n).fill(-99), own = new Uint16Array(n * n), put = (t, model) => {
     const w = (t[3] - t[0]) * (t[7] - t[1]) - (t[6] - t[0]) * (t[4] - t[1]); if (Math.abs(w) < 1e-4) return; const u0 = Math.max(0, Math.ceil((Math.min(t[0], t[3], t[6]) - x0) / C - .5)), u1 = Math.min(n - 1, (Math.max(t[0], t[3], t[6]) - x0) / C - .5), v0 = Math.max(0, Math.ceil((Math.min(t[1], t[4], t[7]) - y0) / C - .5)), v1 = Math.min(n - 1, (Math.max(t[1], t[4], t[7]) - y0) / C - .5);
     for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) { const x = x0 + (u + .5) * C - t[0], y = y0 + (v + .5) * C - t[1], a = (x * (t[7] - t[1]) - (t[6] - t[0]) * y) / w, b = ((t[3] - t[0]) * y - x * (t[4] - t[1])) / w; if (a < -.001 || b < -.001 || a + b > 1.001) continue; const z = t[2] + (t[5] - t[2]) * a + (t[8] - t[2]) * b; if (z > top[v * n + u]) { top[v * n + u] = z; own[v * n + u] = model; } } };
-  for (const t of shapes) put(t, 1); for (const t of ground) put(t, 0);
+  for (const [k, l] of shapes) for (const t of l) put(t, k + 1); for (const t of ground) put(t, 0);
+  // whose roof it is: the model of the nearest one
+  const beside = (u, v) => { for (let k = 1; k <= 6 / C; k++) for (const [d, e] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) { const a = u + d * k, b = v + e * k; if (a >= 0 && b >= 0 && a < n && b < n && own[b * n + a]) return own[b * n + a]; } return 0; };
   const out = [], R = 6 / C, D = [[1, 0], [0, 1], [1, 1], [1, -1]]; for (let v = 0; v < n; v++) for (let u = 0; u < n; u++) { if (top[v * n + u] > -1) continue; const side = (d, e) => { for (let k = 1; k <= R; k++) { const a = u + d * k, b = v + e * k; if (a < 0 || b < 0 || a >= n || b >= n) return -99; const z = top[b * n + a]; if (z > -1) return own[b * n + a] ? z : -99; } return -99; };
-    const hit = D.map(([d, e]) => Math.min(side(d, e), side(-d, -e))); if (hit.some((z) => z > 8) && hit.filter((z) => z > 8).length > 1) out.push({ kind: 'roof', x: x0 + (u + .5) * C, y: y0 + (v + .5) * C, z: Math.max(...hit), d: 9, long: C * C, name: 'roof' }); }
+    const hit = D.map(([d, e]) => Math.min(side(d, e), side(-d, -e))); if (hit.some((z) => z > 8) && hit.filter((z) => z > 8).length > 1) out.push({ kind: 'roof', x: x0 + (u + .5) * C, y: y0 + (v + .5) * C, z: Math.max(...hit), d: 9, long: C * C, name: named(beside(u, v) - 1) }); }
   return out;
 }
 async function look({ city, part, of, only, models }) {
@@ -71,22 +76,22 @@ async function look({ city, part, of, only, models }) {
   for (const name of man.models) {
     const s = new Site(T); try { (await import(`../cities/${city}/models/${name}.js`)).build(s); } catch { continue; }      // one that fails vanishes from the game too: check-landmarks names it
     if (s.tiles.length) T.addLand(s.tiles); if (!models.length || models.includes(name)) rims.push(...rimsOf(s.tiles, name));
-    for (const kit of [s.kit, s.lace, s.glass, s.thin]) if (kit.parts.length) shapes.push(triangles(kit.build()));
+    for (const kit of [s.kit, s.lace, s.glass, s.thin]) if (kit.parts.length) shapes.push(Object.assign(triangles(kit.build()), { of: man.models.indexOf(name) }));
   }
   let got = null; globalThis.postMessage = (o) => { if (o.ground || o.error) got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u)));
   await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   // the mapped ground of one tile as the game draws it. The neighbours are needed too, for what lies at the border
-  const kept = new Map(), ids = new Set(man.tiles.map((t) => t.join('_'))), S = man.tile, ground = async (id) => {
+  const kept = new Map(), ids = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), S = man.tile, ground = async (id) => {
     if (!kept.has(id)) { await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href } }); if (got.error) throw new Error(got.error); kept.set(id, { x: got.x, y: got.y, land: triangles(null, got.ground, got.x, got.y) }); if (kept.size > 6) kept.delete(kept.keys().next().value); }
     return kept.get(id);
   };
   const [X0, Y0] = man.grid || man.extent, tiles = man.tiles.toSorted((a, b) => a[0] - b[0] || a[1] - b[1]);
   // each worker takes neighbours, and about as much edge to follow as the others
   const load = new Map(); for (const { p, q } of rims) { const k = `${Math.floor(((p[0] + q[0]) / 2 - X0) / S)}_${Math.floor(((p[1] + q[1]) / 2 - Y0) / S)}`; load.set(k, (load.get(k) || 0) + Math.hypot(q[0] - p[0], q[1] - p[1])); }
-  const cost = tiles.map((t) => 60 + (load.get(t.join('_')) || 0)), all = cost.reduce((a, b) => a + b, 0); let done = 0; const own = tiles.filter((_, k) => { const mid = (done + cost[k] / 2) / all; done += cost[k]; return Math.floor(mid * of) === part; });
+  const cost = tiles.map((t) => 60 + (load.get(`${t[0]}_${t[1]}`) || 0)), all = cost.reduce((a, b) => a + b, 0); let done = 0; const own = tiles.filter((_, k) => { const mid = (done + cost[k] / 2) / all; done += cost[k]; return Math.floor(mid * of) === part; });
   for (const [i, j] of own) {
-    const id = `${i}_${j}`, x0 = X0 + i * S, y0 = Y0 + j * S; if (only && !only.includes(id)) continue; const around = (t, m) => t[0] > x0 - m && t[0] < x0 + S + m && t[1] > y0 - m && t[1] < y0 + S + m, near = shapes.flatMap((l) => some(l, (t) => around(t, 60))); if (!near.length) continue;
-    const { land } = await ground(id); if (!models.length) found.push(...roofGaps(near, some(land), x0, y0, S));
+    const id = `${i}_${j}`, x0 = X0 + i * S, y0 = Y0 + j * S; if (only && !only.includes(id)) continue; const around = (t, m) => t[0] > x0 - m && t[0] < x0 + S + m && t[1] > y0 - m && t[1] < y0 + S + m, by = shapes.map((l) => [l.of, some(l, (t) => around(t, 60))]).filter(([, l]) => l.length), near = by.flatMap(([, l]) => l); if (!near.length) continue;
+    const { land } = await ground(id); if (!models.length) found.push(...roofGaps(by.filter(([k]) => !FRAMES.has(man.models[k])), some(land), x0, y0, S, .5, (k) => man.models[k]));
     const mine = rims.filter((r) => { const x = (r.p[0] + r.q[0]) / 2 - x0, y = (r.p[1] + r.q[1]) / 2 - y0; return x >= 0 && y >= 0 && x < S && y < S; }); if (!mine.length) continue;
     const want = new Set(); for (const { p, q } of mine) { const L = Math.hypot(q[0] - p[0], q[1] - p[1]); for (let t = 0; t <= L; t += 2) for (let a = -12; a <= 12; a += 4) for (let b = -12; b <= 12; b += 4) want.add(Math.floor((p[0] + (q[0] - p[0]) * t / (L || 1) + a) / 4) * 65536 + Math.floor((p[1] + (q[1] - p[1]) * t / (L || 1) + b) / 4)); }
     const has = (t) => { const i0 = Math.floor(Math.min(t[0], t[3], t[6]) / 4), i1 = Math.floor(Math.max(t[0], t[3], t[6]) / 4), j0 = Math.floor(Math.min(t[1], t[4], t[7]) / 4), j1 = Math.floor(Math.max(t[1], t[4], t[7]) / 4); if ((i1 - i0) * (j1 - j0) > 400) return true; for (let a = i0; a <= i1; a++) for (let b = j0; b <= j1; b++) if (want.has(a * 65536 + b)) return true; return false; };

@@ -59,8 +59,9 @@ export function build(s) {
   s.run(rows(top, edge, lawn, end), [pale, pebble, pale]);
   for (const e of [0, 1]) {
     const { out, wall: low } = ramp(e), n = foot.length - 1, i = e ? n : 0, last = [top, edge, lawn, end].map((l) => l[i]), before = e ? top[n - 1] : top[1], far = toward(before, last[0], 1), by = [far[0] - before[0], far[1] - before[1]].map((v) => v * .5);
-    s.run([last, last.map(([x, y]) => [x + by[0], y + by[1], null])], [pale, pebble, pale]); s.raw([foot[i], last[0], [...foot[i].slice(0, 2), HIGH]].flatMap(([x, y, z]) => [x, z, -y]), step).raw([foot[i], [...foot[i].slice(0, 2), HIGH], last[0]].flatMap(([x, y, z]) => [x, z, -y]), step);      // the plaza goes on, and a cheek closes the steps
-    const cut = out.map((o, k) => { const w = low[k], m = toward(o, w, k === 1 ? .8 : .55); return [[...o, RISE[k]], [...m, RISE[k]], [...w, k ? RISE[k] : LOW]]; }), on = cut[2].map(([x, y], k) => { const [a, b] = [cut[1][k], cut[2][k]], q = toward(a, b, 1); return [x + (q[0] - a[0]) * .5, y + (q[1] - a[1]) * .5, null]; });
+    s.run([last, last.map(([x, y]) => [x + by[0], y + by[1], null])], [pale, pebble, pale]); const cheek = [foot[i], last[0], [last[0][0] + by[0], last[0][1] + by[1]]].map(([x, y], k) => [x, y, k < 2 ? HIGH : s.height([x, y])]);
+    for (let k = 0; k < 2; k++) { const [a, b] = [cheek[k], cheek[k + 1]], [c, d] = [b, a].map(([x, y]) => [x, y, LOW - .2]); s.panel(d, c, b, a, step).panel(c, d, a, b, step); }      // the plaza goes on, and a cheek closes the steps and its end, down into the land
+    const cut = out.map((o, k) => { const w = low[k], m = k ? toward(o, w, k === 1 ? .8 : .55) : polar(RIM, ENDS[e]); return [[...o, RISE[k]], [...m, RISE[k]], [...w, k ? RISE[k] : LOW + .06]]; }), on = cut[2].map(([x, y], k) => { const [a, b] = [cut[1][k], cut[2][k]], q = toward(a, b, 1); return [x + (q[0] - a[0]) * .5, y + (q[1] - a[1]) * .5, null]; });
     s.run([...cut, on], [pale, pebble], { step: 4, under: .5 });
     for (let k = 0; k < 2; k++) { const a = cut[k][0], b = cut[k + 1][0]; s.panel(...(e ? [[a[0], a[1], -2.4], [b[0], b[1], -2.4], b, a] : [[b[0], b[1], -2.4], [a[0], a[1], -2.4], a, b]), wall); }
     // the low wall, a hand higher than a seat, and the railing that climbs along the water
@@ -74,6 +75,9 @@ export function build(s) {
     }
   }
   // the quay below, and open water in front of it
+  // The map has the quay up to half a metre further out than the scan shows it, and higher: that strip is taken away
+  const off = (line, d) => { const n = line.slice(1).map((b, i) => { const a = line[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / l * d, -(b[0] - a[0]) / l * d]; }); return line.map((p, i) => { const u = n[Math.max(0, i - 1)], v = n[Math.min(n.length - 1, i)], k = 1 / Math.max(.3, 1 + (u[0] * v[0] + u[1] * v[1]) / d / d); return [p[0] + (u[0] + v[0]) * k, p[1] + (u[1] + v[1]) * k]; }); };
+  const [west, east] = [0, 1].map((e) => ramp(e).out), shore = [toward(west[2], west[1], .3), west[1], ...quay(QUAY, 0), toward(east[0], east[1], 6)].map(([x, y]) => [x, y]); s.clear([...shore, ...off(shore, 1.2).reverse()], -2);
   const q = quay(QUAY, LOW); for (let i = 0; i + 1 < q.length; i++) s.panel([q[i][0], q[i][1], -2.4], [q[i + 1][0], q[i + 1][1], -2.4], q[i + 1], q[i], wall);
   // a low crescent of concrete to sit on, with one step on the side of the plaza
   const horn = (r, bulge, a = -56, b = -33, n = 12) => Array.from({ length: n + 1 }, (_, i) => polar(r - bulge * Math.sin(Math.PI * i / n), (a + (b - a) * i / n) * Math.PI / 180)), back = horn(37.4, 0);
@@ -82,7 +86,8 @@ export function build(s) {
   const steps = Math.round((ENDS[1] - ENDS[0]) * RAIL / 2), rail = Array.from({ length: steps }, (_, i) => mix(ENDS[0], ENDS[1], (i + .5) / steps)), post = [[AXIS - .36, 33.4], [AXIS + .36, 33.4], [AXIS - 1.075, 38.2], [AXIS + 1.075, 38.2]];
   s.instances(mistRail(), rail.map((a) => { const [x, y] = polar(RAIL, a); return { x, y, z: LOW, a }; }));
   for (let i = 0; i < 24; i++) { const [a, b] = [i, i + 1].map((k) => polar(RAIL, mix(ENDS[0], ENDS[1], k / 24))); s.rails.push(...a, ...b, LOW + 1.05, LOW - .4); }
-  for (const [a, r] of post) { const [x, y] = polar(r, a); s.rod([x, y, HIGH - .1], [x, y, HIGH + .3], .12, dark, 10).rod([x, y, HIGH + .3], [x, y, HIGH + 3.65], .05, dark, 8).foot([[x - .1, y - .1], [x + .1, y - .1], [x + .1, y + .1], [x - .1, y + .1]], HIGH); s.lamp(x, y, HIGH + 3.9, 3.9); }
+  // the lamps stand on the steps, not at the height of the plaza above them
+  for (const [a, r] of post) { const [x, y] = polar(r, a), z = s.land.at(x, y, HIGH + .3) ?? HIGH; s.rod([x, y, z - .2], [x, y, z + .45], .12, dark, 10).rod([x, y, z + .45], [x, y, HIGH + 3.65], .05, dark, 8).foot([[x - .1, y - .1], [x + .1, y - .1], [x + .1, y + .1], [x - .1, y + .1]], z); s.lamp(x, y, HIGH + 3.9, 3.9); }
   visited(s, [at.x, at.y], 160, [(d) => {
     for (const [a, r] of post) { const [x, y] = polar(r, a); for (let i = 0; i < 6; i++) for (let k = 0; k < 10; k++) { const f = (i, k) => { const u = -Math.PI / 2 + Math.PI * i / 6, v = k / 5 * Math.PI; return [x + .21 * Math.cos(u) * Math.cos(v), y + .21 * Math.cos(u) * Math.sin(v), HIGH + 3.86 + .21 * Math.sin(u)]; }; d.panel(f(i, k), f(i, k + 1), f(i + 1, k + 1), f(i + 1, k), globe); } }
     if (PLAIN) return;

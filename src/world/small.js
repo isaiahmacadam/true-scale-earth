@@ -51,7 +51,7 @@ export const first = (g, n) => n ? g.setDrawRange(0, n) : g.setDrawRange(1, -1);
 
 // Lets a large model leave out its small parts by itself, in its shadow as well.
 export function lighten(mesh) {
-  const { steps, far } = mesh.geometry.userData; if (!steps) return mesh; mesh.geometry.computeBoundingBox(); const all = far?.start ?? mesh.geometry.index.count;      // far: a simple shape behind the full one, see afar.js
+  const { steps, far } = mesh.geometry.userData; if (!steps) return mesh; if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); const all = far?.start ?? mesh.geometry.index.count;      // far: a simple shape behind the full one, see afar.js
   mesh.onBeforeRender = (r, s, camera, g) => { const dot = away(mesh, camera) * pixel(r, camera); const less = simplest(far, dot); if (less) g.setDrawRange(less.start, less.count); else first(g, upTo(steps, dot)); };
   mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
   mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
