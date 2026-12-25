@@ -13,6 +13,7 @@ import { split } from './split.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
 import { WILD } from './wild.js';
+import './grain.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
 export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33, granite: 34, shingle: 35 };
@@ -167,13 +168,21 @@ export class Site {
     let p = []; poly.forEach((a, i) => { const b = poly[(i + 1) % poly.length], n = a[2] == null && b[2] == null ? Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3) : 1; for (let k = 0; k < n; k++) p.push(k ? [mix(a[0], b[0], k / n), mix(a[1], b[1], k / n), null] : a); });
     p = p.map((q) => [q[0], q[1], this.height(q)]); if (area(p) < 0) p.reverse(); const laid = even(p, THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), [])); for (const [a, b, c] of laid.tri) this.tri(laid.p[a], laid.p[b], laid.p[c], style, under); return this;
   }
-  // a run of cross-sections, each a list of corners from one side to the other: `styles` has one surface for each strip between them
+  // a run of cross-sections, each a list of corners from one side to the other: `styles` has one surface for each strip between them.
+  // Between two corners without a height the edge follows the land too, or a slit opens where the land outside is higher than a straight line
   run(rows, styles, { step = 3, under = null } = {}) {
-    rows = rows.map((r) => r.map((q) => [q[0], q[1], this.height(q)])); if (!Array.isArray(styles)) styles = rows[0].slice(1).map(() => styles);
+    let open = rows.map((r) => r.map((q) => q[2] == null)); rows = rows.map((r) => r.map((q) => [q[0], q[1], this.height(q)])); const land = (p) => [p[0], p[1], this.height([p[0], p[1]])]; if (!Array.isArray(styles)) styles = rows[0].slice(1).map(() => styles);
     // a wide strip that twists along the way is laid in narrower ones, or the light would show a fold across every piece
     const cuts = rows[0].slice(1).map((_, k) => { let wide = 0, twist = 0; rows.forEach((r, i) => { wide = Math.max(wide, Math.hypot(r[k + 1][0] - r[k][0], r[k + 1][1] - r[k][1])); const q = rows[i + 1]; if (q) twist = Math.max(twist, bent(r[k], r[k + 1], q[k + 1], q[k])); }); return twist > .02 && wide > 6 ? Math.ceil(wide / 4.5) : 1; });
-    if (cuts.some((n) => n > 1)) { styles = cuts.flatMap((n, k) => Array(n).fill(styles[k])); rows = rows.map((r) => [r[0], ...cuts.flatMap((n, k) => Array.from({ length: n }, (_, m) => [0, 1, 2].map((d) => mix(r[k][d], r[k + 1][d], (m + 1) / n))))]); }
-    for (let i = 0; i < rows.length - 1; i++) { const A = rows[i], B = rows[i + 1], n = Math.max(1, Math.round(Math.max(...A.map((a, k) => Math.hypot(a[0] - B[k][0], a[1] - B[k][1]))) / step)), at = (k, t) => [0, 1, 2].map((d) => mix(A[k][d], B[k][d], t)); for (let j = 0; j < n; j++) for (let k = 0; k < A.length - 1; k++) { const a = at(k, j / n), b = at(k + 1, j / n), c = at(k + 1, (j + 1) / n), d = at(k, (j + 1) / n), st = styles[k]; this.tri(a, b, c, st, under); this.tri(a, c, d, st, under); } }
+    if (cuts.some((n) => n > 1)) { styles = cuts.flatMap((n, k) => Array(n).fill(styles[k])); const was = open, on = (i, k, m, n) => was[i][k + 1] && (m === n || was[i][k]); open = rows.map((r, i) => [was[i][0], ...cuts.flatMap((n, k) => Array.from({ length: n }, (_, m) => on(i, k, m + 1, n)))]); rows = rows.map((r, i) => [r[0], ...cuts.flatMap((n, k) => Array.from({ length: n }, (_, m) => { const p = [0, 1, 2].map((d) => mix(r[k][d], r[k + 1][d], (m + 1) / n)); return m + 1 < n && on(i, k, m + 1, n) ? land(p) : p; }))]); }
+    const side = (a, b, on) => { const n = on ? Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / step)) : 1; return Array.from({ length: n + 1 }, (_, m) => (m === 0 ? a : m === n ? b : land([mix(a[0], b[0], m / n), mix(a[1], b[1], m / n)]))); };
+    for (let i = 0; i < rows.length - 1; i++) {
+      const A = rows[i], B = rows[i + 1], n = Math.max(1, Math.round(Math.max(...A.map((a, k) => Math.hypot(a[0] - B[k][0], a[1] - B[k][1]))) / step)), free = (k, j) => (j === n || open[i][k]) && (j === 0 || open[i + 1][k]), at = (k, j) => { const p = [0, 1, 2].map((d) => mix(A[k][d], B[k][d], j / n)); return j > 0 && j < n && free(k, j) ? land(p) : p; };
+      for (let j = 0; j < n; j++) for (let k = 0; k < A.length - 1; k++) {
+        const [p, q] = [j, j + 1].map((l) => side(at(k, l), at(k + 1, l), free(k, l) && free(k + 1, l))), P1 = p.length - 1, Q1 = q.length - 1, st = styles[k]; if (P1 === Q1) { for (let m = 0; m < P1; m++) { this.tri(p[m], p[m + 1], q[m + 1], st, under); this.tri(p[m], q[m + 1], q[m], st, under); } continue; }
+        for (let u = 0, v = 0; u < P1 || v < Q1;) if (v === Q1 || u < P1 && (u + 1) * Q1 <= (v + 1) * P1) { this.tri(p[u], p[u + 1], q[v], st, under); u++; } else { this.tri(p[u], q[v + 1], q[v], st, under); v++; }      // one side has more corners than the other
+      }
+    }
     return this;
   }
   // a cross-section split at the given fractions, for paths with several strips
@@ -182,7 +191,8 @@ export class Site {
   steps(a0, a1, b0, b1, style, { rise = .165, under = null } = {}) {
     if ((a1[0] - a0[0]) * (b0[1] - a0[1]) - (a1[1] - a0[1]) * (b0[0] - a0[0]) > 0) [a0, a1, b0, b1] = [a1, a0, b1, b0];      // so that every riser faces whoever comes up
     [a0, a1, b0, b1] = [a0, a1, b0, b1].map((q) => [q[0], q[1], this.height(q)]); const n = Math.max(1, Math.round((b0[2] - a0[2]) / rise)), at = (p, q, t, z) => [mix(p[0], q[0], t), mix(p[1], q[1], t), z], z = (t) => [mix(a0[2], b0[2], t), mix(a1[2], b1[2], t)];
-    for (let i = 0; i < n; i++) { const [l0, l1] = z(i / n), [h0, h1] = z((i + 1) / n); this.panel(at(a1, b1, i / n, l1), at(a0, b0, i / n, l0), at(a0, b0, i / n, h0), at(a1, b1, i / n, h1), style); this.raw([at(a1, b1, i / n, h1), at(a0, b0, i / n, h0), at(a1, b1, (i + 1) / n, h1), at(a1, b1, (i + 1) / n, h1), at(a0, b0, i / n, h0), at(a0, b0, (i + 1) / n, h0)].flatMap((q) => P(...q)), style);
+    const face = style?.finish === FINISH.concrete ? { c: '#' + new THREE.Color(style.c).multiplyScalar(.8).getHexString(), r: style.r } : style;      // the runs of rain on a wall would make a flight look like one, and the front of a step is never as bright as its top
+    for (let i = 0; i < n; i++) { const [l0, l1] = z(i / n), [h0, h1] = z((i + 1) / n); this.panel(at(a1, b1, i / n, l1), at(a0, b0, i / n, l0), at(a0, b0, i / n, h0), at(a1, b1, i / n, h1), face); this.raw([at(a1, b1, i / n, h1), at(a0, b0, i / n, h0), at(a1, b1, (i + 1) / n, h1), at(a1, b1, (i + 1) / n, h1), at(a0, b0, i / n, h0), at(a0, b0, (i + 1) / n, h0)].flatMap((q) => P(...q)), style);
       this.raw([at(a0, b0, i / n, h0), at(a0, b0, i / n, l0), at(a0, b0, (i + 1) / n, h0), at(a1, b1, i / n, l1), at(a1, b1, i / n, h1), at(a1, b1, (i + 1) / n, h1)].flatMap((q) => P(...q)), style); }      // the small triangles at both ends of a step
     this.tri(a0, a1, b1, null, under); this.tri(a0, b1, b0, null, under); return this;
   }
@@ -218,7 +228,9 @@ export class Site {
     for (const { p, q, u, n } of seen.values()) {
       if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06; let from = null;
       for (let i = 0; i <= m; i++) {
-        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .012, base = u !== null && wall ? z - u : Math.max(low - .25, foot);
+        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .012, base = u !== null && wall ? z - u : Math.max((out && low === out ? Math.min(...[0, 1, 2.5, 4].map((d) => this.terrain.ground(x + nx / .06 * d, y + ny / .06 * d) + KERB)) : low) - .25, foot);      // beside a drop the land's own height, known every 4 m, lies too high right at the wall: its foot follows the ground a little further out
+        const up = open && near === null && dug === null && !wall ? [0, 1].map((e) => (this.terrain.level ?? this.terrain.ground).call(this.terrain, mix(p[0], q[0], (i + e) / m), mix(p[1], q[1], (i + e) / m)) + KERB) : null;
+        if (up && Math.min(...up) > 1.6) { const [a, b] = up.map((h, e) => [0, 1, 2].map((d) => mix(p[d], q[d], (i + e) / m))), [ha, hb] = up.map((h, e) => Math.min(Math.max(h, (e ? b : a)[2]), (e ? b : a)[2] + .6)); if (Math.max(ha - a[2], hb - b[2]) > .03) this.panel(b, a, [a[0], a[1], ha], [b[0], b[1], hb], style); }      // the mapped ground beside it stands higher: its side is closed, or one looks in under the lawn
         if (!wall) continue; const a = [0, 1, 2].map((d) => mix(p[d], q[d], i / m)), b = [0, 1, 2].map((d) => mix(p[d], q[d], (i + 1) / m)); this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
       }
     }
@@ -330,12 +342,13 @@ export class Site {
 
   // many copies of one shape, in up to four stretches where there are thousands, so that those out of sight cost nothing: [{ x, y, z, a: heading, s: scale or [along, up, across], tone: colour of its painted parts }]
   // finish: the shape has one of the finishes above, such as columns of stone
-  instances(geo, list, { finish = false } = {}) {
-    if (list.length < 1500) return this.copies(geo, list, finish); const span = (k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return [a, b - a]; }, x = span('x'), y = span('y'), k = x[1] > y[1] ? 'x' : 'y', [from, long] = k === 'x' ? x : y, n = Math.min(4, Math.ceil(long / 250) || 1);
+  // stone: boulders of the shore, see shorerocks.js
+  instances(geo, list, { finish = false, stone = false } = {}) {
+    if (stone) return this.copies(geo, list, false, PEBBLE ||= kitMaterial({ key: 'prop', slim: true })); if (list.length < 1500) return this.copies(geo, list, finish); const span = (k) => { let a = Infinity, b = -Infinity; for (const p of list) { a = Math.min(a, p[k]); b = Math.max(b, p[k]); } return [a, b - a]; }, x = span('x'), y = span('y'), k = x[1] > y[1] ? 'x' : 'y', [from, long] = k === 'x' ? x : y, n = Math.min(4, Math.ceil(long / 250) || 1);
     for (let i = 0; i < n; i++) { const l = list.filter((p) => Math.min(n - 1, Math.floor((p[k] - from) / (long || 1) * n)) === i); if (l.length) this.copies(i ? geo.clone() : geo, l, finish); } return this;
   }
-  copies(geo, list, finish) {
-    const m = new THREE.InstancedMesh(slim(geo), finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial(), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
+  copies(geo, list, finish, mat) {
+    const m = new THREE.InstancedMesh(slim(geo), mat || (finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial()), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
     geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(dwindle(m, list))); return this;
   }
 
@@ -364,7 +377,7 @@ export class Site {
   }
 }
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn
-let OPAQUE, LACE, GLASS, INST, COPIES, THIN, RIM;
+let OPAQUE, LACE, GLASS, INST, COPIES, PEBBLE, THIN, RIM;
 const smallMaterial = () => kitMaterial({ key: 'small', slim: true });
 const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer('2.')}`); }; return m; };
 // one ready shape with the surface of a landmark, for those who join shapes themselves (see later.js)

@@ -5,7 +5,7 @@
 // is dry in the photo, so no water runs here. 3D made with: Claude Opus 5.6
 import { Sculpt, aged, statues } from '../../../src/world/sculpt.js';
 import { FINISH } from '../../../src/world/site.js';
-import { hewn, place, stack } from '../../../src/world/plinth.js';
+import { footing, hewn, place, stack } from '../../../src/world/plinth.js';
 import { face } from '../../../src/world/figure.js';
 import { Front, frame } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
@@ -18,12 +18,15 @@ export const at = { x: X, y: Y, radius: 9 };
 
 export function build(s) {
   // from the kerb four worn steps go up to the end stones, and three of granite between them to the seat
-  const foot = s.height(pt(0, 2.25)), R = .152, z = (n) => foot + n * R, P = z(7), deep = .33, front = 1.98, sq = (u0, u1, v0, v1, h) => [[u0, v1], [u1, v1], [u1, v0], [u0, v0]].map(([u, v]) => pt(u, v, h));
+  const foot = s.height(pt(0, 2.25)), R = .152, z = (n) => foot + n * R, P = z(7), deep = .33, front = 1.98, top = front - 4 * deep, sq = (u0, u1, v0, v1, h) => [[u0, v1], [u1, v1], [u1, v0], [u0, v0]].map(([u, v]) => pt(u, v, h));
   s.clear(sq(-3.6, 3.6, -1.45, front, 0).map((p) => p.slice(0, 2)));
-  s.steps(pt(-3.45, front, z(0)), pt(3.45, front, z(0)), pt(-3.45, front - 4 * deep, z(4)), pt(3.45, front - 4 * deep, z(4)), worn, { rise: R, under: .5 });
-  s.ground(sq(-3.45, 3.45, .3, front - 4 * deep, z(4)), worn, { under: .5 }).ground(sq(-3.45, -2.55, -1.3, .3, z(4)), worn, { under: .5 }).ground(sq(2.55, 3.45, -1.3, .3, z(4)), worn, { under: .5 });
-  s.steps(pt(-2.55, .3, z(4)), pt(2.55, .3, z(4)), pt(-2.55, .3 - 3 * .3, P), pt(2.55, .3 - 3 * .3, P), granite, { rise: R, under: .5 }); s.ground(sq(-2.55, 2.55, -1.3, -.6, P), granite, { under: .5 });
-  for (const [a, b] of [[[-3.45, front, z(0)], [-3.45, front - 4 * deep, z(4)]], [[3.45, front, z(0)], [3.45, front - 4 * deep, z(4)]]]) s.coping([pt(...a), pt(...b)], .02, .12, worn, { solid: false, sink: .7 });
+  s.steps(pt(-3.45, front, z(0)), pt(3.45, front, z(0)), pt(-3.45, top, z(4)), pt(3.45, top, z(4)), worn, { rise: R, under: .5 });
+  s.ground(sq(-3.45, 3.45, .3, top, z(4)), worn, { under: .5 });
+  for (const e of [-1, 1]) s.ground([[2.55, .3], [3.6, .3], [3.6, -1.45], [2, -1.45], [2, -1.2], [2.55, -1]].map(([u, v]) => pt(e * u, v, z(4))), worn, { under: .5 }).ground([[3.45, .3], [3.6, .3], [3.6, top], [3.45, top]].map(([u, v]) => pt(e * u, v, z(4))), worn).ground([pt(e * 3.45, top, z(4)), pt(e * 3.6, top, z(4)), pt(e * 3.6, front, z(0)), pt(e * 3.45, front, z(0))], worn);
+  s.ground(sq(-2, 2, -1.45, -1.2, z(4)), worn, { under: .5 }); footing(s, [[3.6, front, z(0)], [3.6, top, z(4)], [3.6, -1.45, z(4)], [-3.6, -1.45, z(4)], [-3.6, top, z(4)], [-3.6, front, z(0)]].map((q) => pt(...q)), worn, { solid: false });      // the lawn behind lies lower
+  s.steps(pt(-2.55, .3, z(4)), pt(2.55, .3, z(4)), pt(-2.55, .3 - 3 * .3, P), pt(2.55, .3 - 3 * .3, P), granite, { rise: R, under: .5 }); s.ground([[-2.55, -.6], [2.55, -.6], [2.5, -1], [2.1, -1.2], [-2.1, -1.2], [-2.5, -1]].map(([u, v]) => pt(u, v, P)), granite, { under: .5 });
+  for (const [a, b] of [-1, 1].map((e) => [[e * 3.525, front, z(0)], [e * 3.525, top, z(4)]])) s.coping([pt(...a), pt(...b)], .02, .15, worn, { solid: false, sink: .7 });
+  stack(s, pt, 0, -1.02, [[z(3), 1.34, .66], [P - .1, 1.34, .66]], granite);      // below the tall stone
   visited(s, pt(0, 0), 320, [(d) => hewn(d, pt, 0, -1.02, P - .2, P + 2.6, [1.3, .62], [1.06, .5], rock, { seed: 3, cell: .06, deep: .011 }), ...[-1, 1].map((e) => (d) => hewn(d, pt, e * 2.9, .02, z(4) - .2, z(4) + 1.72, [.78, .72], [.68, .62], rock, { seed: 5 + e, cell: .06, deep: .011 }))], { solid: true });
   // the wall behind and the seat along it, turning forward to the end stones
   for (const e of [-1, 1]) {

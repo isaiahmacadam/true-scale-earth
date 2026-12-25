@@ -1,6 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Looks at every hand-made model the way somebody on foot does, for faults that no triangle shows by itself:
 //   glass  a look through a window that ends on water or nothing, because a room behind it has no floor or wall
+//   air    a look down through glass, from the height of a drone or a tower, that ends on water inside the building, because a floor is missing
+//          (a look that comes out again through a second pane goes past a corner, and sees the sea rightly)
 //   wall   a level look that meets neither a wall nor a second window, where most looks beside it do: a piece of the wall may be missing.
 //          A hint, not a fault: past the end of a glass screen, or through the corner of a hall, such a look is right
 //   foot   a wall below the edge of a walk or a quay that ends above the ground or the water in front of it, so that one looks in under the walk
@@ -15,7 +17,7 @@ const EYE = 1.7, SEE = 60;        // metres: eye height, how far a look goes
 const CELL = 2, key = (i, j) => i * 65536 + j;
 
 // triangles by place, for rays
-class Mesh {
+export class Mesh {
   constructor() { this.cells = new Map(); this.t = []; }
   add(p) { const n = this.t.length / 9; this.t.push(...p); const lo = (k) => Math.floor(Math.min(p[k], p[k + 3], p[k + 6]) / CELL), hi = (k) => Math.floor(Math.max(p[k], p[k + 3], p[k + 6]) / CELL); for (let i = lo(0); i <= hi(0); i++) for (let j = lo(1); j <= hi(1); j++) { const k = key(i, j), l = this.cells.get(k); if (l) l.push(n); else this.cells.set(k, [n]); } }
   // the nearest hit from o in direction d (length 1) up to `far`: how far away it is, or Infinity
@@ -33,7 +35,7 @@ class Mesh {
 }
 
 // one city with all its models: their triangles, their glass, the ground they lay
-async function gather(city) {
+export async function gather(city) {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
   const T = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), solid = new Mesh(), land = new Patches(), cuts = [], floors = [], docks = new Patches(), sites = [], walls = [];
   // the city's own docks, 60 cm above the sea as src/city/tile.worker.js draws them
@@ -90,6 +92,21 @@ export async function checkOpenings(city = 'vancouver', only = []) {
     for (const [id, { open, shut, at, to }] of level_) if (open > 2 && shut > open && !bad.has(id)) out.push({ kind: 'wall', name, at, text: `${open} level looks through the glass meet no wall, ${shut} beside them do. One goes towards ${to.map((v) => v.toFixed(0)).join(', ')}` });
     for (const o of bad.values()) if (o.n > 2) out.push({ kind: 'glass', name, at: o.at, text: `${o.n} looks through the glass end on ${o.end}` });
 
+    // --- looks from the air: through glass, past everything, on to the water, while a roof lies above that very place
+    const holes = new Map(), tried = new Map(); for (const p of panes) {
+      const e = [p[3] - p[0], p[4] - p[1], p[5] - p[2]], f = [p[6] - p[0], p[7] - p[1], p[8] - p[2]], n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n); if (l < .6) continue;
+      const m = Math.min(12, Math.ceil(Math.sqrt(l / 2) / 2)); for (let i = 0; i < m; i++) for (let j = 0; j < m - i; j++) {
+        const u = (i + .33) / m, v = (j + .33) / m, at = [0, 1, 2].map((k) => p[k] + e[k] * u + f[k] * v), cell = at.map((q) => Math.round(q / 2)).join(), k = tried.get(cell) || 0; if (k > 1 || at[2] < 2) continue; tried.set(cell, k + 1);
+        for (const side of [1, -1]) for (const turn of [-.7, 0, .7]) for (const tilt of [.35, .8, 1.25]) {
+          const way = Math.hypot(n[0], n[1]) > l * .1 ? Math.atan2(n[1], n[0]) + (side > 0 ? 0 : Math.PI) + turn : turn * 3 + (side > 0 ? 0 : 1), d = [-Math.cos(way) * Math.cos(tilt), -Math.sin(way) * Math.cos(tilt), -Math.sin(tilt)], back = Math.min(20, solid.ray(at, d.map((q) => -q), 20)); if (back < 20) continue;      // the drone would hang in a wall
+          const far = at[2] / -d[2], X = at[0] + d[0] * far, Y = at[1] + d[1] * far; if (solid.ray(at, d, far) < Infinity || glass.ray(at.map((q, c) => q + d[c] * .1), d, far) < Infinity || solid.ray([X, Y, .1], [1e-5, 1e-5, 1], 90) === Infinity) continue;
+          let dry = false; for (let r = .1; r < far && !dry; r += .5) { const Q = [0, 1, 2].map((c) => at[c] + d[c] * r); dry = Math.max(laid(Q[0], Q[1], Q[2] + .4) ?? -9, docks.at(Q[0], Q[1]) ?? -9, level(Q[0], Q[1])) >= Q[2]; } if (dry || level(X, Y) > .3) continue;
+          const id = at.map((q) => Math.round(q / 10)).join(), o = holes.get(id) || { at, n: 0, to: [X, Y] }; o.n++; holes.set(id, o);
+        }
+      }
+    }
+    for (const o of holes.values()) if (o.n > 1) out.push({ kind: 'air', name, at: o.at, text: `${o.n} looks down through the glass end on water below the roof, one at ${o.to.map((v) => v.toFixed(0)).join(', ')}` });
+
     // --- walls below the outer edges of what a model lays on solid ground: from 1.5 m in front of them every height down to the ground must meet something
     const edges = new Map(), k3 = (p) => p.map((v) => Math.round(v * 50)).join(); for (const [a, b, c, under] of s.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [k3(p), k3(q)].sort().join('|'), o = edges.get(k); if (o) o.n++; else edges.set(k, { p, q, under, n: 1 }); }
     const feet = new Map(); for (const { p, q, under, n } of edges.values()) {
@@ -123,4 +140,4 @@ export async function checkOpenings(city = 'vancouver', only = []) {
 
 export const sayOpening = (o) => `${o.kind.padEnd(5)} ${o.name} at ${o.at.slice(0, 2).map((v) => v.toFixed(0)).join(', ')} (z ${o.at[2].toFixed(1)}): ${o.text}`;
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'wall', 'foot', 'side', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }
+if (import.meta.url === pathToFileURL(process.argv[1]).href) { const l = await checkOpenings(process.argv[2], process.argv.slice(3)); for (const o of l) console.log(sayOpening(o)); console.log(['glass', 'air', 'wall', 'foot', 'side', 'post'].map((k) => `${k}: ${l.filter((o) => o.kind === k).length}`).join(', ')); }

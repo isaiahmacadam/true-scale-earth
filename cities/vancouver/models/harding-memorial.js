@@ -2,16 +2,16 @@
 // Harding Memorial in Stanley Park, granite and bronze, unveiled in 1925 where the president of the United States had spoken in 1923.
 // Charles Marega (1871 to 1939); his copyright has ended in Canada. Shapes: photos on Wikimedia Commons (an autochrome of 1926, a print of
 // 1927 and a photo of 2007). Place, direction, length and height: federal laser scan; the position in the city's list is 220 m away.
-// Guessed: the depth of the basin, the curve of the seat, the backs. 3D made with: Claude Opus 5.6
+// Guessed: the depth of the basin, the curve of the seat, the backs, the terrace wall towards the slope. 3D made with: Claude Opus 5.6
 import { Sculpt, aged, statues } from '../../../src/world/sculpt.js';
 import { FINISH } from '../../../src/world/site.js';
-import { place, stack } from '../../../src/world/plinth.js';
+import { footing, place, stack } from '../../../src/world/plinth.js';
 import { face, hand, shoe } from '../../../src/world/figure.js';
 import { Front, frame } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 import { visited } from '../../../src/world/later.js';
 
-const granite = { c: '#9d9b95', r: .86, finish: FINISH.concrete }, joint = { c: '#85837d', r: .9 }, paved = { c: '#8f877b', r: .92, finish: FINISH.slabs }, water = { c: '#2c3a36', r: .08 }, dark = { c: '#41392c', r: .45, m: .5 }, bronze = { c: '#3a3d38', r: .45, m: .5 }, tint = aged('#33332d', '#6d9486', '#141512', 1), hedge = { c: '#26381a', r: .95 };
+const granite = { c: '#9d9b95', r: .86, finish: FINISH.concrete }, footed = { c: '#8b8881', r: .92, finish: FINISH.ashlar }, joint = { c: '#85837d', r: .9 }, paved = { c: '#8f877b', r: .92, finish: FINISH.slabs }, water = { c: '#2c3a36', r: .08 }, dark = { c: '#41392c', r: .45, m: .5 }, bronze = { c: '#3a3d38', r: .45, m: .5 }, tint = aged('#33332d', '#6d9486', '#141512', 1), hedge = { c: '#26381a', r: .95 };
 const X = -888.1, Y = 1609.7, pt = place(X, Y, -1, 0), B = { both: true }, { sin, cos, abs } = Math;      // the front of the main block; it looks west over the lawn
 
 export const at = { x: X - 1.5, y: Y, radius: 10 };
@@ -22,6 +22,7 @@ export function build(s) {
   s.clear([[-6.4, -2.4], [-6.4, 4.25], [-5.1, 4.25], [-5.1, 5.3], [5.1, 5.3], [5.1, 4.25], [6.4, 4.25], [6.4, -2.4]].map(([u, v]) => pt(u, v, 0).slice(0, 2)));      // no further than the terrace and its steps lie
   s.steps(pt(-5.1, 5.3, null), pt(5.1, 5.3, null), pt(-5.1, 4.25, T), pt(5.1, 4.25, T), granite, { rise: .15, under: .5 });
   s.ground(sq(-6.4, 6.4, 1.62, 4.25, T), paved, { under: 2.2 }).ground(sq(-6.4, -2.45, -2.4, 1.62, T), paved, { under: 2.2 }).ground(sq(2.45, 6.4, -2.4, 1.62, T), paved, { under: 2.2 }).ground(sq(-2.45, 2.45, -2.4, 0, T), paved, { under: 2.2 });
+  footing(s, [[5.1, 4.25], [6.4, 4.25], [6.4, -2.4], [-6.4, -2.4], [-6.4, 4.25], [-5.1, 4.25]].map(([u, v]) => pt(u, v, T)), footed, { lip: .05 }); for (const e of [-1, 1]) { const q = [pt(e * 5.1, 5.3, s.height(pt(e * 5.1, 5.3))), pt(e * 5.1, 4.25, T)]; footing(s, e > 0 ? q : q.reverse(), granite, { solid: false }); }      // the slope behind lies up to 2 m lower
   // the basin in front of the block, bowed forward, with a low rim
   const bow = Array.from({ length: 13 }, (_, i) => { const u = (i / 12 - .5) * 3.7; return [u, 1.0 + cos(u / 1.85 * 1.15) * .62]; }), rim = [[-2.45, .14], [-2.45, .78], [-1.95, .78], ...bow.slice(1, -1), [1.95, .78], [2.45, .78], [2.45, .14]];
   s.ground([...rim, [2.45, 0], [-2.45, 0]].map(([u, v]) => pt(u, v, T - .12)), water); for (const e of [-1, 1]) s.ground([[e * 2.45, .78], [e * 2.45, 1.62], [0, 1.62], ...(e > 0 ? bow.slice(6, -1) : bow.slice(1, 7).reverse()), [e * 1.95, .78]].map(([u, v]) => pt(u, v, T)), paved, { under: .4 });
@@ -32,9 +33,10 @@ export function build(s) {
   // seat and wall bend forward to the end piers, where the eagles sit
   for (const e of [-1, 1]) {
     const arc = (r0, r1, v0) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * 1.5; return [e * (2.9 + sin(t) * r0), v0 + (1 - cos(t)) * r1]; }), order = (l) => (e > 0 ? l : [...l].reverse()).map(([u, v]) => pt(u, v, T)), back = [[e * 2.25, -1.15], ...arc(2.75, 4.1, -1.15)], seat = [[e * 2.25, -.8], ...arc(2.4, 3.75, -.8)];
-    s.coping(order(back), .98, .26, granite, { sink: .9 }).coping(order(seat), .38, .34, granite, { sink: .1 }).coping(order(seat).map((p) => [p[0], p[1], p[2] + .38]), .07, .46, granite, { sink: 0, solid: false }); s.coping(order([[e * 2.4, -1.62], ...arc(3.25, 4.4, -1.62).slice(0, 7)]), 1.25, .5, hedge, { sink: 1 });
-    stack(s, pt, e * 5.72, 3.55, [[z(-.7), 1.15, 1.75], [z(.16), 1.15, 1.75], [z(.16), .95, 1.0], [z(1.18), .95, 1.0]].map(([h, w, d]) => [h, w, d]), granite);
+    s.coping(order(back), .98, .26, granite, { sink: .9 }).coping(order(seat), .38, .34, granite, { sink: .1 }).coping(order(seat).map((p) => [p[0], p[1], p[2] + .38]), .07, .46, granite, { sink: 0, solid: false }); s.solid(order([[e * 2.4, -1.62], ...arc(3.25, 4.4, -1.62).slice(0, 7)]), z(1.25), false);
+    stack(s, pt, e * 5.72, 3.55, [[z(-1.5), 1.15, 1.75], [z(.16), 1.15, 1.75], [z(.16), .95, 1.0], [z(1.18), .95, 1.0]].map(([h, w, d]) => [h, w, d]), granite);
   }
+  const green = [1, -1].map(clipped); statues(s, pt(0, 0), green.map((parts) => ({ parts, at: pt(0, 0, T), a: pt.angle, s: 1, style: hedge, tint: aged('#38521f', '#4c6a28', '#141d0a', .9) })), { reach: 160, fine: 26, coarse: 3 });
   const L = [1, -1].map((m) => ({ parts: woman(m), at: pt(-m * .83, -.28, z(.80)), a: pt.angle, s: 1.265, style: bronze, tint })); L.push({ parts: garland(), at: pt(0, -.12, z(.80)), a: pt.angle, s: 1.265, style: bronze, tint });
   const bird = eagle(); for (const e of [-1, 1]) L.push({ parts: bird, at: pt(e * 5.05, 3.9, z(.0)), a: pt.angle + e * -.5, s: 1, style: bronze, tint });
   statues(s, pt(0, 0), L, { reach: 200, fine: 34, coarse: 2.8 });
@@ -65,6 +67,13 @@ export function woman(m) {
     q.limb([[-.092, -.02, -.03, .024], [-.088, .035, .03, .024], [-.05, .072, .075, .023], [0, .085, .088, .021], [.05, .072, .075, .023], [.088, .035, .03, .024], [.092, -.02, -.03, .024]], { k: .014, cloth: [30, .009, 1.8, .8] }).ball([0, -.125, -.005], [.055, .05, .055], { k: .015 }).limb([[-.085, -.03, -.03, .025], [0, -.09, -.055, .034], [.085, -.03, -.03, .025]], { k: .02, cloth: [30, .008, 1] });
   });
   return [s, h];
+}
+
+// a clipped hedge behind the bent wall, on the side e of the block; x is minus u
+function clipped(e) {
+  const line = [[-e * 2.4, -1.62], ...Array.from({ length: 7 }, (_, i) => { const t = i / 8 * 1.5; return [-e * (2.9 + sin(t) * 3.25), -1.62 + (1 - cos(t)) * 4.4]; })], { max, min, hypot } = Math, xs = line.map((p) => p[0]), n = (x, y, z) => sin(x * 23 + 2.1 * sin(z * 13 + y * 9)) * sin(z * 21 + 1.7 * sin(y * 19 + x * 11)) * .5 + sin(x * 47 + z * 31 + 2 * sin(y * 41)) * sin(z * 53 - x * 29 + y * 37) * .5;
+  const off = (x, y) => { let d = 9; for (let i = 0; i < line.length - 1; i++) { const [a, b] = [line[i], line[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = max(0, min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); d = min(d, hypot(x - a[0] - dx * t, y - a[1] - dy * t)); } return d; };
+  return new Sculpt({ k: .02, cell: .06 }).part((x, y, z) => { const b = off(x, y) - .17 + z * .03, c = abs(z - .55) - .63; return (hypot(max(b, 0), max(c, 0)) + min(0, max(b, c)) - .08 + .035 * n(x, y, z) + .025 * sin(x * 3.1 + y * 2) * sin(z * 2.7 + 1)) * .5; }, [min(...xs) - .35, -1.95, -.2], [max(...xs) + .35, 1.6, 1.4]);
 }
 
 // laurel leaves on a cord between their hands, hanging over the panel, and the president's profile on it

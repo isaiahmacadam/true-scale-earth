@@ -87,6 +87,11 @@ export function build(s) {
   s.run(rows, paving, { under: .7 }); const rim = rows.map((r) => r[1]), free = (p) => lowered(...p) || s.terrain.ground(p[0], p[1]) < p[2] - 1.2;
   for (let i = 0; i < rim.length - 1; i++) { const [a, b] = [rim[i], rim[i + 1]], f = frame(a, b), z = (u, h) => a[2] + (b[2] - a[2]) * u / f.l + h; if (!free(a) || !free(b)) continue; const q = (u, h, d) => f(u, z(u, h), d), l = f.l; F.quad(q(0, -.9, .12), q(l, -.9, .12), q(l, .75, .12), q(0, .75, .12), pale).quad(q(l, 0, -.1), q(0, 0, -.1), q(0, .75, -.1), q(l, .75, -.1), pale).quad(q(0, .75, .12), q(l, .75, .12), q(l, .75, -.1), q(0, .75, -.1), pale); s.railing([q(0, 0, 0), q(l, 0, 0)], 1.15, green);
     if (i % 3 === 1) { const t = (256 + i * 2 - 1) * RAD, [x, y] = P(t, Math.hypot(a[0] - C[0], a[1] - C[1]) - 1.4), g = lowered(x, y) ? 4 : s.terrain.ground(x, y); s.box(x, y, g - .3, 1, .8, a[2] - g - .3, pale, t); const m = P(t, foot(t) + 1.5), w = Math.hypot(x - m[0], y - m[1]) + 1; s.box((x + m[0]) / 2, (y + m[1]) / 2, a[2] - 1.7, w, .7, 1, pale, t); s.solid([[-.5, -.4], [.5, -.4], [.5, .4], [-.5, .4]].map(([p, q]) => [x + Math.cos(t) * p - Math.sin(t) * q, y + Math.sin(t) * p + Math.cos(t) * q]), a[2] - .8); } }
+  // where it runs just above the street the mapped ground is cut away below it: a floor there, so that nobody looks under its edge into nothing
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < 8; k++) {
+    const at_ = (j, q) => { const [a, b] = rows[j], x = a[0] + (b[0] - a[0]) * q / 8, y = a[1] + (b[1] - a[1]) * q / 8, g = lowered(x, y) ? -9 : s.terrain.ground(x, y); return [x, y, Math.min(g - .08, a[2] - .74), a[2] - g]; }, c = [at_(i, k), at_(i, k + 1), at_(i + 1, k + 1), at_(i + 1, k)];
+    if (c.every((p) => p[3] < 4) && c.some((p) => p[3] > .6)) F.quad(...c.map((p) => p.slice(0, 3)), conc);
+  }
   // doors and shutters at street level below it
   for (let a = 258; a < 466; a += 4) { const t = a * RAD, f = frame(P(t, foot(t) + 1.62), P(t + 2.6 * RAD, foot(t + 2.6 * RAD) + 1.62)), g = standing(s, ...P(t, foot(t) + 2.5).slice(0, 2)), kind = rnd(8, a); if (g + 4.4 > along(DECK, a)) continue; F.block(f, 0, g - .5, f.l, g + 3.6, -.3, .06, kind < .4 ? shutter : ink); if (kind > .7) F.glazing(f, .2, f.l - .2, g, g + 3.3, { bay: 1.4, floor: 3.3, list: hall, lit: .7, id: a, line: green, d: .08, out: .14 }); }
 

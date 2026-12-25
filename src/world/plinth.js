@@ -9,6 +9,18 @@ export function place(x, y, fx, fy) {
 }
 const outline = (pt, u, v, w, d) => [[-1, 1], [1, 1], [1, -1], [-1, -1]].map(([i, j]) => pt(u + i * w / 2, v + j * d / 2));
 
+// The side wall of a terrace along its open edges, from the heights of `line` down into the slope outside, which lies to the right of the line.
+// Every terrace that lays its own ground needs one: the mapped ground ends there, and whoever stands lower would see the sea below it.
+// lip: how far the top course stands out, m
+export function footing(s, line, style, { sink = .5, lip = 0, course = .12, solid = true } = {}) {
+  for (let i = 0; i < line.length - 1; i++) {
+    const [a, b] = [line[i], line[i + 1]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / 1.5)), ox = (b[1] - a[1]) / l, oy = (a[0] - b[0]) / l, at = (k) => { const t = k / n, x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t, z = a[2] + (b[2] - a[2]) * t; return [x, y, z, Math.min(z - course, s.height([x, y]) - sink, s.height([x + ox * .6, y + oy * .6]) - sink)]; };
+    for (let k = 0; k < n; k++) { const [ax, ay, az, a0] = at(k), [bx, by, bz, b0] = at(k + 1); s.panel([ax, ay, a0], [bx, by, b0], [bx, by, bz], [ax, ay, az], style); }
+    if (lip) { const c = [a, b].map(([x, y, z], e) => { const k = (e ? 1 : -1) * lip; return [x - oy * k, y + ox * k, z]; }), out = ([x, y, z], h) => [x + ox * lip, y + oy * lip, z - h], [p, q] = c; s.panel(out(p, course), out(q, course), out(q, 0), out(p, 0), style).panel(p, out(p, 0), out(q, 0), q, style).panel([p[0], p[1], p[2] - course], [q[0], q[1], q[2] - course], out(q, course), out(p, course), style); }
+    if (solid) s.walls.push(a[0], a[1], b[0], b[1], Math.max(a[2], b[2]));
+  } return s;
+}
+
 // a stack of cut blocks round (u, v): [height, width, depth] from the ground up; two rows at the same height give a ledge
 export function stack(s, pt, u, v, rows, style, { solid = true, top = true } = {}) {
   const R = rows.map(([z, w, d = w]) => outline(pt, u, v, w, d).map((p) => [...p, z]));
