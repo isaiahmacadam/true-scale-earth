@@ -21,7 +21,7 @@ const RECIPES = Object.fromEntries(NAMES.map((n, i) => [n, { bus: 'ride', loop: 
 RECIPES[AIR] = { bus: 'ride', loop: true, level: -31, make: (k) => k.swell(k.filter(k.filter(k.noise(5), 'band', 420, .4), 'low', 1700), .55, .6) };
 
 // How fast the motors turn, against hovering at 1. up: m/s it climbs, v: m/s it goes, push: m/s² with which it gathers speed or brakes
-export const effort = (up, v, push) => clamp(1 + .028 * clamp(up, -6, 14) + .0045 * min(v, 60) + .012 * min(push, 14), .84, 1.62);
+export const effort = (up, v, push) => clamp(1 + .028 * clamp(up, -6, 14) + .0075 * min(v, 36) + .012 * min(push, 14), .84, 1.62);
 
 const OWN = [[.011, .7, 1], [-.012, .43, -1], [.004, .91, -1], [-.005, .57, 1]];      // each motor's own pace, how its own wandering goes, and which way it helps to turn
 export class Rotors {
@@ -31,7 +31,7 @@ export class Rotors {
     const s = this.s, to = hypot(v[0], v[1]), was = this.was, felt = dt > 0 ? hypot(v[0] - was[0], v[1] - was[1]) / dt : 0; this.was = [v[0], v[1]]; if (s.asleep()) return; this.t += dt; this.push += (felt - this.push) * (1 - exp(-dt / .25)); const want = effort(v[2], to, this.push);
     this.n += (want - this.n) * (1 - exp(-dt / (want > this.n ? .22 : .38))); const n = this.n, work = clamp((n - .9) / .6, 0, 1), sink = clamp(-v[2] / 5, 0, 1), g = LOUD * min(1, n * 1.2 - .2) * (.34 + .62 * work), bright = 1700 + 5200 * work;      // sinking through its own wash it flutters a little
     NAMES.forEach((name, i) => { const [own, w, side] = OWN[i], wander = .0035 * sin(this.t * TAU * w * .5 + i * 2) + (.003 + .012 * sink) * sin(this.t * TAU * w * 2.3 + i); s.bed(name, g, { rate: n * (1 + own + wander + side * clamp(turn, -2, 2) * .02), slow: .09, cut: bright, pan: [-.35, .35, -.2, .2][i] }); });
-    s.bed(AIR, LOUD * .8 * clamp((to - 7) / 48, 0, 1) ** 1.3, { rate: .8 + to * .008, slow: .3, cut: 700 + 45 * to });
+    s.bed(AIR, LOUD * .8 * clamp((to - 5) / 28, 0, 1) ** 1.3, { rate: .8 + to * .013, slow: .3, cut: 700 + 72 * to });
   }
   end() { const off = () => { for (const n of SOUNDS) if (this.s.beds.has(n)) this.s.bed(n, 0, { slow: .2 }); }; off(); this.last = setTimeout(off, 3000); }      // the second time takes them away
   // it takes off again before they are gone

@@ -8,6 +8,7 @@ import { Figures, WEAR } from '../world/figures.js';
 import { PEOPLE } from '../settings.js';
 import { SEATS, along, seatsNear } from '../play/seats.js';
 import { Scenes } from './scenes.js';
+import { Remeasure } from './remeasure.js';
 
 //             0    1    2    3    4    5    6    7    8    9   10   11   12   13   14   15   16   17   18   19   20   21   22   23
 const HOURS = {   // guesses in the usual shape of a day, not counts
@@ -23,7 +24,7 @@ export class People {
   // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
   constructor({ net, city, terrain, skyline, streets, place, man, figures, seed = 7 }) {
     Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.frame = 0; this.waiting = 0;
-    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = this.around = this.director = this.geese = this.birds = this.gulls = this.scare = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
+    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = this.around = this.director = this.geese = this.birds = this.gulls = this.scare = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes); this.again = new Remeasure(this);
   }
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
@@ -38,7 +39,7 @@ export class People {
     // a bridge is tried from above when the way below leads into the water
     for (const from of [3, 1e3]) {
       let z = null, good = true, road = null, on = 0; w.roads = []; w.z = new Float32Array(n + 1); w.room = new Float32Array(n * 2 + 2);
-      for (let i = 0; i <= n && good; i++) { const s = L * i / n; w.line.at(s, 0, Q); const h = T.surface(Q.x, Q.y, z === null ? T.ground(Q.x, Q.y) + from : z + 1); if (h < sea + .3 || (z !== null && abs(h - z) > 1.0) || !this.free(Q.x, Q.y, h)) good = false; z = w.z[i] = h; const X = Q.x, Y = Q.y, nx = sin(Q.a), ny = -cos(Q.a); for (const side of [0, 1]) { let k = 0; while (k < 1.5 && this.free(X + (side ? 1 : -1) * nx * (k + .3), Y + (side ? 1 : -1) * ny * (k + .3), h, .3)) k += .3; w.room[i * 2 + side] = k; } const r = this.city.step(Q.x, Q.y) === 0; if (r) { on++; road ? road[1] = s : w.roads.push(road = [s, s]); } else if (road && s - road[1] > 1.6) road = null; }
+      for (let i = 0; i <= n && good; i++) { const s = L * i / n; w.line.at(s, 0, Q); const h = T.surface(Q.x, Q.y, z === null ? T.ground(Q.x, Q.y) + from : z + 1); if (h < sea + .3 || (z !== null && abs(h - z) > 1.0) || !this.free(Q.x, Q.y, h)) good = false; z = w.z[i] = h; const X = Q.x, Y = Q.y, nx = sin(Q.a), ny = -cos(Q.a); for (const side of [0, 1]) { const u = (side ? 1 : -1) * nx, v = (side ? 1 : -1) * ny; let k = 0; while (k < 1.5 && this.free(X + u * (k + .3), Y + v * (k + .3), h, .3) && T.surface(X + u * (k + .5), Y + v * (k + .5), h + .7) > h - .6) k += .3; w.room[i * 2 + side] = k; } const r = this.city.step(Q.x, Q.y) === 0; if (r) { on++; road ? road[1] = s : w.roads.push(road = [s, s]); } else if (road && s - road[1] > 1.6) road = null; }
       if (!good) continue; if (w.kind !== 1 && on / (n + 1) > .45) w.roads = [[0, L]]; w.ok = true; break;
     }
     if (w.kind === 1) w.roads = [[min(.4, L * .1), L - min(.4, L * .1)]]; w.roads = w.roads.filter((r) => r[1] - r[0] > 1.5); w.along = w.kind !== 1 && w.roads.some((r) => r[1] - r[0] > 26); if (w.along) w.ok = false;       // that is no crossing but a walk in the road
@@ -49,9 +50,9 @@ export class People {
   // whoever they gathered around is somewhere else now: a new crowd is there at once
   leave() { this.at = [1e9, 0]; }
   gather(me) {
-    const moved = hypot(me.x - this.at[0], me.y - this.at[1]), v = this.city.version; if (moved > 400) { this.clear(); this.fresh = true; }
-    if (moved > 30 || (this.version !== v && this.frame % 30 === 0)) { this.at = [me.x, me.y]; this.version = v; this.near = this.net.around(this.net.wgrid, me.x, me.y, REACH + 20); this.todo = this.near.filter((w) => !w.done); this.furnish(me); this.sum = -1; }
-    for (let i = this.fresh ? 400 : 5; i > 0 && this.todo.length; i--) { this.survey(this.todo.pop()); this.sum = -1; }
+    const moved = hypot(me.x - this.at[0], me.y - this.at[1]), v = (this.city.version || 0) + this.again.count; if (moved > 400) { this.clear(); this.fresh = true; }
+    if (moved > 30 || (this.version !== v && this.frame % 30 === 0)) { this.at = [me.x, me.y]; this.version = v; this.near = this.net.around(this.net.wgrid, me.x, me.y, REACH + 20); this.todo = this.near.filter((w) => !w.done || this.again.late(w)); this.again.stand(); this.furnish(me); this.sum = -1; }
+    for (let i = this.fresh ? 400 : 5; i > 0 && this.todo.length; i--) { this.again.walk(this.todo.pop()); this.sum = -1; }
     if (this.sum < 0 || this.frame % 240 === 0) { this.walks = this.near.filter((w) => w.ok); this.sum = this.walks.reduce((s, w) => s + this.weight(w), 0); }
   }
   furnish(me) {                                        // benches, and things to walk around, by squares of 6 m
@@ -151,20 +152,21 @@ export class People {
     p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
     this.steer(p, dt, (p.lat + p.off), s0); if (p.tuck) this.around.keep(p, dt);
   }
-  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const t = p.tucked = clamp((p.tucked || 0) + clamp((o.tuck || 0) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other
+  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const yet = p.tucked && this.geese?.list.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.7) ? 1 : 0, t = p.tucked = clamp((p.tucked || 0) + clamp(Math.max(o.tuck || 0, yet) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); if (yet && Math.hypot(o.x - p.x, o.y - p.y) > 2) o.v = min(o.v, .3); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other until both are past the goose, and whoever is ahead waits
   // walks towards a point a little further along, so that corners become curves
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
-    const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
+    const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4 && !p.tucked) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
     this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 ? this.moving(p) : p.does || this.standing(p));
   }
   // Up and down with the ground, by the clock and not by the picture, so that nobody hangs above a curb on a slow device either. They look a moment
-  // ahead, as feet do. line: how high their way runs here; where the ground has a hole in it, that counts.
+  // ahead, as feet do. line: how high their way runs here; where the ground has a hole in it, that counts, if there is ground at that height beside it.
   tread(p, dt, line) {
-    p.felt = (p.felt || 0) + dt; if (p.zTo === undefined || p.felt > (p.d < 45 ? .05 : .25)) { p.felt = 0; const go = p.v * .07; let z = this.terrain.surface(p.x + p.ox + cos(p.a) * go, p.y + p.oy + sin(p.a) * go, p.z + .7); if (abs(z - p.z) > .9 && abs(line - p.z) < abs(z - p.z)) z = line; p.zTo = z; }
+    p.foot = undefined; p.felt = (p.felt || 0) + dt; if (p.zTo === undefined || p.felt > (p.d < 45 ? .05 : .25)) { p.felt = 0; const go = p.v * .07; let z = this.terrain.surface(p.x + p.ox + cos(p.a) * go, p.y + p.oy + sin(p.a) * go, p.z + .7); if (abs(z - p.z) > .9 && abs(line - p.z) < abs(z - p.z) && this.firm(p.x + p.ox, p.y + p.oy, line)) z = line; p.zTo = z; }
     const gap = p.zTo - p.z, most = max(1.6, p.v * 1.2, abs(gap) * 12) * dt; p.z += clamp(gap, -most, most);
   }
-  rest(p, dt) { p.v = 0; if (p.face !== undefined) p.a = wrap(p.a + clamp(wrap(p.face - p.a), -dt * 2, dt * 2)); }
+  firm(x, y, z) { let n = 0; for (let k = 0; k < 8; k++) if (abs(this.terrain.surface(x + cos(k * PI / 4) * 2, y + sin(k * PI / 4) * 2, z + .5) - z) < .6) n++; return n > 2; }
+  rest(p, dt) { p.v = 0; p.foot ??= this.terrain.surface(p.x, p.y, p.z + .7); if (p.face !== undefined) p.a = wrap(p.a + clamp(wrap(p.face - p.a), -dt * 2, dt * 2)); }
 
   notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
   // --- what the body does

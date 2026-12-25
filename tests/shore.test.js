@@ -48,6 +48,11 @@ test('in a gale the waves are bigger and break over, but none reaches the logs, 
   assert.ok(most(usual, 'size') <= 1.001, `${most(usual, 'size')}`); assert.ok(most(gale, 'size') > 1.6 && gale.filter((w) => w.size > 1.2).length > gale.length * .6, 'most waves break over');
   assert.ok(most(gale, 'size') * HIGH * 1.34 < 1.05, `runs ${most(gale, 'size') * HIGH * 1.34} m up, the logs lie from 1.1 m`); for (let i = 1; i < gale.length; i++) assert.ok(gale[i].at - gale[i - 1].at > 4, 'one after the other');
 });
+test('no wave is there or gone from one picture to the next, neither far out nor as a sheet on the sand, on a calm day and in a gale', () => {
+  const w = 300, h = 24, px = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = (h - 5 - j) * 4; px.set([255, Math.round((Math.min(64, d) + 16) / 80 * 255), Math.round(Math.min(5, Math.max(0, d) * .06) * 51), 255], (j * w + i) * 4); }
+  const map = { w, h, cell: 4, x: 0, y: 0, px, line: [{ x: 8, y: 76, s: 1 }] }, high = (v) => { let m = 0; for (let x = 10; x < 1190; x += 60) for (let y = 4; y < 76; y += 1) m = Math.max(m, rise(map, x, y, [v])); return m; }, plain = (v) => ({ x: v.x, y: v.y, w: v.w }), waves = SHORE.uSwash.value;
+  for (const rough of [.6, 1, 2.6]) { const s = new Shore(0); s.chart(map); let n = 0; for (let t = 0; t < 500; t += 1 / 60) { const first = plain(waves[0]), had = s.n; s.update(t, 8, 76, rough); if (t < 1 || s.n === had) continue; n++; assert.ok(high(waves.at(-1)) < .001 && high(first) < .001, `${rough}: ${high(waves.at(-1))} and ${high(first)} m at ${t} s`); assert.ok(first.y * HIGH < .001, `${first.y * HIGH} m on the sand`); } assert.ok(n > 40); assert.ok(Math.max(...s.list.slice(1, 4).map((w, i) => Math.abs(w.size - waves[i + 1].y))) < 1e-6, 'full size on the way in'); }
+});
 test('drops fly where a crest falls over, towards the shore, and never on a usual day', () => {
   // a straight shore in the north, the bottom falling 6 cm for each metre
   const w = 12, h = 20, px = new Uint8Array(w * h * 4); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const d = (h - 3 - j) * 4; px.set([255, Math.round((Math.max(-16, d) + 16) / 80 * 255), Math.round(Math.max(0, d) * .06 * 51), 255], (j * w + i) * 4); }
