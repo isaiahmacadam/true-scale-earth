@@ -4,6 +4,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The ride is even: everybody begins with 30 pictures a second, one as long as the next, instead of up to 60 that came in jerks. 60, 120, Auto and Unlocked are in the settings under Frame rate.
+- 900p is a new resolution, and computers begin with it and with Medium graphics. Only where a try before the first picture shows that this is too much, it is 720p or Low. What you picked yourself stays.
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.

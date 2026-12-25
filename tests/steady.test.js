@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import assert from 'node:assert/strict'; import { Pace, Steady, named, resolutions, start } from '../src/core/steady.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Pace, Steady, begin, named, resolutions, start } from '../src/core/steady.js';
 // a computer: a fixed part and a part for every dot, shown at the next moment the screen allows
 const play = (s, seconds, cost, hz = 60) => { let t = 0, slow = 0, changes = 0, n = 0; while (t < seconds) { const step = 1000 / hz, ms = Math.max(1, Math.ceil(cost(s.at, t) / step - 1e-6)) * step; t += ms / 1000; n++; if (ms > 17) slow++; const r = s.frame(ms); if (typeof r === 'number') changes++; if (r === 'less') return { less: t }; } return { fps: n / seconds, slow: slow / n, changes }; };
 
@@ -22,7 +22,7 @@ test('it asks for a lower level only when the lowest sharpness is far too slow',
 });
 
 const LEVELS = { phone: { dots: 1, dpr: 2 }, low: { dots: 1.3, dpr: 2 }, medium: { dots: 2.2, dpr: 1.5 }, high: { dots: 3.2, dpr: 2 }, ultra: { dpr: 4 } }, keep = () => { const m = {}; return { get: (k, d) => m[k] ?? d, set: (k, v) => { m[k] = v; }, m }; };
-const live = (p, seconds, cost, view = [1710, 1023, 2]) => { let t = 0, n = 0, seen = new Set(); while (t < seconds) { const step = 1000 / 60, gap = p.gap(false, false), ms = Math.max(gap, Math.ceil(cost(p.name, p.steady.at) / step - 1e-6) * step); t += ms / 1000; n++; if (p.frame(ms) === 'level') p.use(p.chosen, ...view, p.steady.at); seen.add(p.name); } return { fps: n / seconds, seen: [...seen] }; };
+const live = (p, seconds, cost, view = [1710, 1023, 2]) => { let t = 0, n = 0, seen = new Set(); while (t < seconds) { const step = 1000 / 60, gap = p.gap(false, false), ms = Math.max(gap, Math.ceil(cost(p.name, p.steady.at) / step - 1e-6) * step); t += ms / 1000; n++; if (p.frame(ms) === 'level') p.use(p.chosen, ...view, p.steady.at, p.lines); seen.add(p.name); } return { fps: n / seconds, seen: [...seen] }; };
 
 test('auto goes down to the level that holds, remembers it, and never picks ultra', () => {
   const store = keep(), p = new Pace(LEVELS, { first: 'high', store }); p.use('auto', 1710, 1023, 2); assert.equal(p.name, 'high'); const weight = { phone: 4, low: 6, medium: 9, high: 14 }, cost = (l, at) => weight[l] + 7 * at * at;
@@ -46,7 +46,7 @@ test('a calm 30 ends after ten seconds where the card proves that it has room, a
 });
 test('a chosen level stays, ultra starts as sharp as the screen, and a pause draws half as often', () => {
   const p = new Pace(LEVELS, { first: 'high' }); p.use('high', 1710, 1023, 2); live(p, 60, () => 40); assert.equal(p.name, 'high'); assert.equal(p.use('ultra', 1710, 1023, 2), 2); live(p, 60, () => 10); assert.equal(p.steady.at, 2); live(p, 60, () => 60); assert.equal(p.name, 'ultra'); assert.ok(p.steady.at < 1);
-  assert.equal(p.gap(false, false), 0); assert.ok(p.gap(true, false) > 30 && p.gap(false, true) > 30);
+  const q = new Pace(LEVELS, { first: 'high' }); q.use('high', 1710, 1023, 2); assert.equal(q.gap(false, false), 0); assert.ok(q.gap(true, false) > 30 && q.gap(false, true) > 30);
 });
 test('a chosen resolution stays, on every level and at any speed, and neither setting changes the other', () => {
   for (const [view, o] of [[[1710, 1023, 2], { first: 'high' }], [[1920, 1080, 1], { first: 'high' }], [[390, 844, 3], { first: 'low', floor: 1.2, most: 2 }]]) for (const lines of [720, 1080, 1440, 2160, 1]) for (const level of Object.keys(LEVELS)) {
@@ -103,8 +103,8 @@ test('with a chosen resolution Auto finds the level that holds it, and a chosen 
   for (const l of Object.keys(MAC)) { const v = visitor(WEAK, keep(), [1710, 990, 2], 0, l); assert.equal(v.p.name, l); assert.deepEqual(v.tried, []); }
 });
 test('the resolutions to choose from are those the window has lines for', () => {
-  const names = (...a) => resolutions(...a).map(([, n]) => n).join(' '); assert.equal(names(1710, 990, 2), 'Auto 720p 1080p 1440p Native'); assert.equal(names(1920, 950, 1), 'Auto 720p Native'); assert.equal(names(3840, 2000, 1), 'Auto 720p 1080p 1440p Native'); assert.equal(names(2560, 1300, 2), 'Auto 720p 1080p 1440p 4K Native');
-  assert.equal(names(390, 844, 3), names(844, 390, 3)); assert.equal(names(390, 844, 3), 'Auto 720p 1080p Native'); assert.equal(names(1000, 600, 1), 'Auto Native'); assert.equal(names(1000, 600, 1, 1080), 'Auto 1080p Native');      // what somebody chose stays in the list
+  const names = (...a) => resolutions(...a).map(([, n]) => n).join(' '); assert.equal(names(1710, 990, 2), 'Auto 720p 900p 1080p 1440p Native'); assert.equal(names(1920, 950, 1), 'Auto 720p 900p Native'); assert.equal(names(3840, 2000, 1), 'Auto 720p 900p 1080p 1440p Native'); assert.equal(names(2560, 1300, 2), 'Auto 720p 900p 1080p 1440p 4K Native');
+  assert.equal(names(390, 844, 3), names(844, 390, 3)); assert.equal(names(390, 844, 3), 'Auto 720p 900p 1080p Native'); assert.equal(names(1000, 600, 1), 'Auto Native'); assert.equal(names(1000, 600, 1, 1080), 'Auto 1080p Native');      // what somebody chose stays in the list
   assert.equal(new Pace(LEVELS, { first: 'low' }).use('low', 1000, 600, 1, undefined, 1080), 1);
 });
 test('what people chose before becomes the size that comes closest', () => {
@@ -114,9 +114,35 @@ test('without a graphics card nobody waits for trial pictures: one says enough, 
   const run = (o, cost) => { const p = new Pace(LEVELS, { first: 'low', top: 'high', least: .66, store: keep(), ...o }); p.use('auto', 1280, 720, 1); let n = 0; const at = p.settle((at) => { n++; return cost(at, n); }, () => p.use('auto', 1280, 720, 1)); return [p.name, +at.toFixed(2), n]; };
   assert.deepEqual(run({ weak: true, first: 'phone', top: 'phone' }, () => 3000).slice(1), [.9, 1]); const [, at, n] = run({}, () => 3000); assert.ok(at <= 1 && n <= 2, `${at} after ${n}`); const quick = run({}, (at, n) => n === 1 ? 900 : 2 + at); assert.equal(quick[0], 'high');
 });
-test('a chosen frame rate: 30 and 60 are even on any screen, nothing is held back or slowed down by itself, and Auto is as before', () => {
+test('a chosen frame rate: 30 and 60 are even on any screen, nothing is held back or slowed down by itself, and Auto alone decides', () => {
   const rhythm = (rate, hz) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('auto', 1710, 1023, 2); let last = 0; const gaps = new Set(); for (let i = 1; i < 600; i++) { const now = i * 1000 / hz; if (now - last < p.gap(false, false) - 4) continue; gaps.add(Math.round((now - last) * hz / 1000)); last = now; } return [...gaps]; };
   assert.deepEqual([rhythm(30, 60), rhythm(60, 60), rhythm(120, 60), rhythm('max', 60)], [[2], [1], [1], [1]]); assert.deepEqual([rhythm(30, 120), rhythm(60, 120), rhythm(120, 120), rhythm('max', 120), rhythm('auto', 120)], [[4], [2], [1], [1], [1]]);
   const slow = (rate) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('auto', 390, 844, 3); live(p, 60, () => 24, [390, 844, 3]); return p; };
   assert.ok(slow('auto').calm); for (const r of [30, 60, 120, 'max']) assert.ok(!slow(r).calm, `${r}`); assert.ok(slow('max').gap(true, false) > 30); assert.equal(slow('max').gap(false, true), 0); assert.ok(slow('auto').gap(false, true) > 30);
+});
+test('everybody begins with an even 30, a computer with 900 lines, and what somebody picked stays', () => {
+  const none = { rate: false, sharp: false }; assert.deepEqual(begin({}, {}, false), { picked: none, rate: 30, sharp: 900 }); assert.deepEqual(begin({}, {}, true), { picked: none, rate: 30, sharp: 0 });
+  assert.deepEqual(begin({ rate: 'auto', sharp: 0, quality: 'high' }, {}), { picked: none, rate: 30, sharp: 900 });      // kept from before, when both began as Auto: nobody picked that
+  for (const phone of [false, true]) for (const own of [{ rate: 60, sharp: 1080 }, { rate: 'max', sharp: 1 }, { rate: 120, sharp: .6 }]) assert.deepEqual(begin(own, {}, phone), { picked: { rate: true, sharp: true }, ...own });
+  assert.deepEqual(begin({ rate: 'auto', sharp: 0 }, { rate: true, sharp: true }), { picked: { rate: true, sharp: true }, rate: 'auto', sharp: 0 }); assert.equal(begin({ rate: 'auto' }, { sharp: true }).rate, 30);
+});
+test('the 900 lines nobody picked give way before the first picture, and only where even the picture that is tried is too slow', () => {
+  const start_ = (kind, picked, o = { first: 'medium', top: 'medium', least: .66 }) => { const view = [1710, 990, 2], p = new Pace(LEVELS, { ...o, store: keep() }), cost = (l, at) => kind[l][0] + kind[l][1] * view[0] * view[1] * at * at / 1e6; let lines = 900, n = 0; const use = () => p.use('auto', ...view, undefined, lines);
+    p.choose(30); use(); p.settle((s) => { n++; return cost(p.name, s); }, use, picked ? null : (v) => { lines = v; use(); }); const r = live(p, 60, cost, view); return { lines, name: p.name, fps: Math.round(r.fps), n }; };
+  for (const kind of [MAC, STRONG]) assert.deepEqual({ ...start_(kind), n: 0 }, { lines: 900, name: 'medium', fps: 30, n: 0 });      // nothing goes up by itself
+  assert.deepEqual({ ...start_(WEAK), n: 0 }, { lines: 720, name: 'medium', fps: 30, n: 0 }); assert.equal(start_(WEAK, true).lines, 900);
+  const OLD = { ...WEAK, medium: [14, 26], low: [8, 14], phone: [7, 12] }; assert.deepEqual({ ...start_(OLD), n: 0 }, { lines: 720, name: 'low', fps: 30, n: 0 }); assert.equal(start_({ ...OLD, low: [12, 30] }).name, 'phone');
+  const none = start_(Object.fromEntries(Object.keys(MAC).map((l) => [l, [2500, 400]]))); assert.equal(none.lines, 720); assert.equal(none.name, 'phone'); assert.ok(none.n < 3, `${none.n} pictures of three seconds each`);
+});
+test('at 30 the ride goes down a level when every third picture comes late, tries again in a pause, and a level somebody picked stays', () => {
+  const view = [1710, 990, 2], ride = (chosen) => { const store = keep(), p = new Pace(LEVELS, { first: 'medium', top: 'medium', least: .66, store }); p.choose(30); p.use(chosen, ...view, undefined, 900); let n = 0; live(p, 20, (l) => l === 'medium' && ++n % 3 === 0 ? 40 : 20, view); return [p.name, store.m.level30, p, view]; };
+  assert.deepEqual(ride('medium').slice(0, 2), ['medium', undefined]); const [name, kept, p] = ride('auto'); assert.equal(name, 'low'); assert.equal(kept, 'low'); live(p, 90, () => 15, view); assert.ok(p.wish); p.settle(() => 15, () => p.use('auto', ...view, undefined, 900)); assert.equal(p.name, 'medium');
+});
+test('at 30 the picture gets more than 1080 lines only while half of the time is free, so that a computer without a fan stays cool', () => {
+  const ride = (ms) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(30); p.use('high', 1710, 990, 2, .8); for (let i = 0; i < 18000; i++) { p.between(ms(p.steady.at) < 50 / 3); p.frame(Math.max(100 / 3, Math.ceil(ms(p.steady.at) * .06 - 1e-6) * 50 / 3)); } return p.steady.at * 990; };
+  const warm = ride((at) => 6 + 12 * at * at); assert.ok(warm >= 1080 && warm < 1200, `${warm}`); assert.equal(ride((at) => 3 + 2 * at * at), 1980);
+});
+test('with Auto a level that somebody picked is held at an even 30 too, instead of an uneven 45, and is left again once there is room', () => {
+  const view = [1710, 990, 2], ride = (rate) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('ultra', ...view, undefined, 1080); live(p, 5, () => 22, view); return p; };
+  const p = ride('auto'); assert.ok(p.calm); assert.equal(p.name, 'ultra'); assert.equal(p.steady.at, 1080 / 990); for (let i = 0; i < 330 && p.calm; i++) { p.between(true); if (p.frame(100 / 3) === 'level') p.use('ultra', ...view, p.steady.at, 1080); } assert.ok(!p.calm); assert.ok(!ride(60).calm);
 });

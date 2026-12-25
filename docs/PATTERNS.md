@@ -65,7 +65,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 
 `npm run speed` rides a fixed route of ten places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
 
-**Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. On a phone, use "Show the frame rate" under More in Settings.
+**Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. In the game itself, pick Unlocked under Frame rate first: everybody begins with an even 30, and that hides a difference. On a phone, use "Show the frame rate" under More in Settings, which also says how many ms the graphics take.
 
 ## Where our own code breaks this
 
