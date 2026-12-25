@@ -59,7 +59,7 @@ export class Drive {
   update(dt, me, { level, hour, aloft = false, px = 900 }) {
     const t = this.t; if (!t) return; this.px.value = px; if (t.level !== level) t.set(level); t.share = drivingShare(level, hour); t.people = this.people; t.max = Math.round(FULL * this.reach); t.reach = FAR * (.4 + .6 * this.reach);
     const high = this.high = aloft && me.z - this.terrain.ground(me.x, me.y) > HIGH; me.ghost = aloft; if (high) { me.obstacles = []; t.moved(); } else t.update(dt, me, U.uTime.value); if (aloft) me.obstacles = [];
-    if (this.stops !== this.city.version) { this.stops = this.city.version; for (const t of this.city.tiles.values()) if (!t.stops_) { t.stops_ = true; for (let i = 0, o = t.objs || []; i < o.length; i += 5) if (o[i + 4] === SHELTER) this.net.shelter(o[i], o[i + 1]); } }
+    if (this.stops !== this.city.came) { this.stops = this.city.came; for (const t of this.city.tiles.values()) if (!t.stops_) { t.stops_ = true; for (let i = 0, o = t.objs || []; i < o.length; i += 5) if (o[i + 4] === SHELTER) this.net.shelter(o[i], o[i + 1]); } }
     this.wires?.update(me.x, me.y); this.draw(me, high); this.signals(me.x, me.y);
   }
 

@@ -83,7 +83,7 @@ export const GRAIN = `if (abs(vKit.x - .97) < .008) {
 
 export class Scatter {
   constructor(scene, city, terrain) {
-    this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = -1; this.reach = 1;
+    this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = this.came = -1; this.reach = 1;
     const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
     this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
     this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
@@ -92,6 +92,7 @@ export class Scatter {
   // things that arrive once the ride has begun, such as the logs on the beaches
   add(name, geo, mat, cap) { this.pools[name] = new Levels(this.scene, geo, mat, cap, [[0, 0]]); this.version = -1; }
   // every parked car of a tile as one simple block, for looking at from afar; close by the blocks make room for the models
+  seen(t, x, y) { t.blocks.m.visible = t.blocks.m.count > 0 && this.city.dist(t.ref, x, y) < CARS * this.reach; }
   blocks(t) {
     const share = this.city.parked ?? 1; if (t.blocks?.share === share && t.tilt) return; const T = this.terrain, list = []; for (let i = 0, o = t.cars; i < o.length; i += 5) if (isParked(o[i + 4], share)) list.push(i);
     t.tilt ||= Float32Array.from({ length: t.cars.length / 5 }, (_, i) => { const [x, y, , a] = t.cars.subarray(i * 5, i * 5 + 5), dx = Math.cos(a) * 1.4, dy = Math.sin(a) * 1.4; return Math.atan2(T.level(x + dx, y + dy) - T.level(x - dx, y - dy), 2.8); });
@@ -105,9 +106,10 @@ export class Scatter {
     if (deck(0) === null) return (T.level(x + s, y - c) - T.level(x - s, y + c)) / 2; const a = deck(1), b = deck(-1); return a === null || b === null ? 0 : (a - b) / 2;
   }
   update(x, y, up = 0) {
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; if (this.version !== this.city.version) for (const t of this.city.tiles.values()) this.blocks(t); this.version = this.city.version;
+    if (this.came !== this.city.came) { this.came = this.city.came; for (const t of this.city.tiles.values()) { this.blocks(t); this.seen(t, x, y); } }      // the plain cars of a tile come with it, however far away
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; this.version = this.city.version;
     const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
-    const q = this.reach, fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) t.blocks.m.visible = t.blocks.m.count > 0 && this.city.dist(t.ref, x, y) < CARS * q;
+    const q = this.reach, fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) this.seen(t, x, y);
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next

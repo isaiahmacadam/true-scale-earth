@@ -20,9 +20,9 @@ export function kinds(scene, done = new Set()) {
 // only the kinds that this camera sees from where it stands, the one that fills most of the picture first
 const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), ball = new THREE.Sphere();
 const large = (o, eye) => { const b = o.boundingSphere || o.geometry.boundingSphere; if (!o.frustumCulled || !b || b.radius < 0) return 1; ball.copy(b).applyMatrix4(o.matrixWorld); return Math.min(1, ball.radius / Math.max(ball.radius, ball.center.distanceTo(eye))); };
+const eye = new THREE.Vector3(), lookFrom = (camera) => { camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); eye.setFromMatrixPosition(camera.matrixWorld); };
 export function inView(scene, camera, done = new Set()) {
-  scene.updateMatrixWorld(); camera.updateMatrixWorld(); frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth);
-  const met = new Map(), eye = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld);
+  scene.updateMatrixWorld(); lookFrom(camera); const met = new Map();
   scene.traverseVisible((o) => { if (!drawn(o) || !o.layers.test(camera.layers)) return; const open = names(o).filter((k) => !done.has(k)); if (!open.length || (o.frustumCulled && !frustum.intersectsObject(o))) return; const size = large(o, eye); for (const k of open) if (!(met.get(k)?.[1] >= size)) met.set(k, [o, size]); });
   const best = new Map(); for (const [o, size] of met.values()) best.set(o, size); return [...best].sort((x, y) => y[1] - x[1]).map((e) => e[0]);
 }
@@ -38,7 +38,7 @@ export function only(list, scene, camera, draw) {
 // Prepares the city in lots. draw() is the game's own, so that the whole way to the screen is prepared with it.
 // first(enough, over, said): what the camera sees, also what comes to stand there meanwhile, until enough() says that nothing more is waited for.
 // Once over() says that the time is up, the small things that aren't ready stay hidden and the city opens without them. said(share) hears how far it is.
-// rest(): what was hidden, which shows as soon as it is ready, then all the others, each followed by a pause several times as long as it took.
+// rest(): what was hidden, which shows as soon as it is ready, then all the others. It goes on for as long as the game does, because pieces of city come in all the time.
 // One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody.
 const FEW = 3, REST = 100;                              // so many are translated at the same time once the city is open, and ms between two
 const AHEAD = 12;                                       // before it
@@ -68,11 +68,21 @@ export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
       }
     },
     async rest(stop = () => false) {
+      const busy = new Set(), work = new Set(), there = (o) => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; }; let wake = () => {}; const woken = () => new Promise((go) => { wake = go; });
+      // Whatever comes from now on is looked at as it arrives: if its program isn't ready yet, it stays hidden until it is
+      const heard = (e) => arrive(e.child), arrive = (top) => { top.traverse((o) => { if (!o.material) return o.addEventListener('childadded', heard); if (!o.geometry || hidden.has(o)) return; const l = names(o).filter((k) => !done.has(k)); if (l.length) { hidden.set(o, [new Set(l), o.layers.mask || 1]); o.layers.mask = 0; } }); wake(); };
+      // what is in view goes first, and of that what fills most of the picture
+      const next = () => { if (!hidden.size) return null; lookFrom(camera); let best = null, most = -Infinity; for (const [o, [l]] of hidden) { if (![...l].some((k) => !busy.has(k))) continue; const rank = large(o, eye) + (there(o) ? 4 : 0) + (!o.frustumCulled || frustum.intersectsObject(o) ? 2 : 0); if (rank > most) { most = rank; best = o; } } return best; };
       // several are translated at the same time, but only one a time is put up, because its first picture may take a moment
-      const missing = [...new Map([...hidden].flatMap(([o, [l]]) => [...l].map((k) => [k, o])))], work = []; let n = 0;
-      for (const [k, o] of missing) { if (n >= FEW) await work[n - FEW]; if (stop()) return; done.add(k); work.push(translate([o]).then(() => { show([k]); count++; return pause(REST); })); n++; } await Promise.all(work);
+      const put = async (o) => { const l = [...hidden.get(o)[0]].filter((k) => !busy.has(k)); for (const k of l) busy.add(k); await translate([o]); for (const k of l) { done.add(k); busy.delete(k); } show(l); count++; await pause(REST); };
       const one = async (o) => { const t = performance.now(); mark(o); await translate([o]); count++; await pause(Math.max(REST, (performance.now() - t) * 3)); };
-      for (let idle = 0; idle < 20 && !stop();) { const open = kinds(scene, done).reverse(); if (!open.length) { idle++; await pause(3000); continue; } idle = 0; for (const o of open) { if (stop()) return; await one(o); } }
+      for (const o of inView(scene, camera, done)) mark(o); arrive(scene);      // what has been drawn already stays
+      for (let idle = 0; !stop();) {
+        const o = work.size < FEW ? next() : null; if (o) { idle = 0; const p = put(o).finally(() => work.delete(p)); work.add(p); continue; }
+        if (work.size) { await Promise.race([...work, woken()]); continue; }
+        const open = idle < 20 ? kinds(scene, done).reverse() : []; if (open.length) { idle = 0; for (const o of open) { if (stop() || hidden.size) break; await one(o); } continue; }      // something that was there before has got another surface
+        idle++; await Promise.race([woken(), pause(3000)]);
+      }
     },
   };
 }

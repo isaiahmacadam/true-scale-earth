@@ -24,6 +24,10 @@ test('blades stand on every lawn in view, at its height, and only near the eye',
 });
 test('fewer blades are left further away, so that a lawn costs little', () => { assert.equal(share(1), 1); assert.ok(share(6.5) < .4 && share(14) < .13); });
 test('a phone draws half as many blades', () => { const n = (low) => new Lawn(new THREE.Scene(), city, T, low).rings[0].g.drawRange.count; assert.ok(n(true) < n(false) * .55); });
+test('the map of worn lawns is drawn again when something in it changed, not for a tile that came somewhere else', () => {
+  const w = new Lawn(new THREE.Scene(), city, T).wear, was = [city.version, city.near], wait = () => { let n = 0; for (let i = 0; i < 90; i++) n += w.update(X, Y); return n; }, here = [...city.tiles.values()]; city.near = () => here; assert.equal(w.update(X, Y), true);
+  assert.equal(wait(), 0); city.version = (was[0] || 0) + 1; assert.equal(wait(), 0, 'a tile far away'); const t = here[0], trees = t.trees; t.trees = trees.slice(); city.version++; assert.equal(wait(), 1, 'new trees'); t.trees = trees; [city.version, city.near] = was; assert.equal(w.update(X + 40, Y), true, 'after a ride of 40 m');
+});
 test('the edge of the paving is known to a quarter of a metre', () => {
   // what the map says about the square metre around a point: how much of it is paved
   const l = new Lawn(new THREE.Scene(), city, T); l.wear.update(X, Y); const N = Math.sqrt(U.uLitter.value.image.data.length / 16), d = U.uLitter.value.image.data, at = (x, y) => d[(N * N * 3 + Math.floor(y - TURF_AT.uTurfAt.value.y + N / 2) * N + Math.floor(x - TURF_AT.uTurfAt.value.x + N / 2)) * 4] / 255;

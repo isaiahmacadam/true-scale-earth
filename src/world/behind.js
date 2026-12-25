@@ -8,7 +8,7 @@ import { first } from './small.js';
 
 const CELL = 2, WIDE = 2.5, MOST = 96, CLOSE = 25;       // metres: a step along a line, how far apart they end; how many at most; nearer than this everything is drawn
 const UNDER = 2, THICK = 2;                              // a line has to pass this many metres below the roof, in so many steps one after another: a ledge or a chimney hides nothing
-const LIFE = 6, AHEAD = 12, JUMP = 3;                    // pictures for which an answer holds, and how many the eye is thought ahead; metres in one picture that make every answer void
+const LIFE = 6, SEEN = 12, AHEAD = 12, JUMP = 3;         // pictures for which an answer holds: hidden, and in view, where a late change shows nothing wrong; how many the eye is thought ahead; metres in one picture that make every answer void
 const eye = new THREE.Vector3(1e6, 0, 0), next = new THREE.Vector3(), was = new THREE.Vector3(), box = new THREE.Box3(); let sky = null, solid = null, cam = null, frame = 0, since = 0, free = true, turn = 0;
 
 // once before every picture. skyline: null to draw everything; city: who knows the walls
@@ -18,10 +18,14 @@ export function lookOut(camera, skyline, city) {
   free = [eye, next].every((e) => sky.inCity(e.x, -e.z) && !sky.roofed(e.x, -e.z));      // under a roof one may look out through any opening
 }
 
+// The walls of a square of 16 m. Lines side by side ask for the same few squares again and again, and a name for a map is dear: the last ones are kept for one picture
+const KEPT = 256, kept = Array.from({ length: KEPT }, () => ({ i: 0, j: 0, n: -1, of: null, list: null })), NONE = [];
+function square(city, i, j) { const k = kept[(i * 31 + j) & KEPT - 1]; if (k.i !== i || k.j !== j || k.n !== frame || k.of !== city) { k.i = i; k.j = j; k.n = frame; k.of = city; k.list = city.walls.get(`${i},${j}`) || NONE; } return k.list; }
+
 // Does the line from e cross a wall between t0 and t1 metres that is higher than the line there?
 function wall(city, e, c, s, up, t0, t1) {
-  const x0 = e.x + c * t0, y0 = -e.z + s * t0, x1 = e.x + c * t1, y1 = -e.z + s * t1, a = `${Math.floor(x0 / 16)},${Math.floor(y0 / 16)}`, b = `${Math.floor(x1 / 16)},${Math.floor(y1 / 16)}`;
-  for (const k of a === b ? [a] : [a, b]) for (const w of city.walls.get(k) || []) {
+  const x0 = e.x + c * t0, y0 = -e.z + s * t0, x1 = e.x + c * t1, y1 = -e.z + s * t1, i0 = Math.floor(x0 / 16), j0 = Math.floor(y0 / 16), i1 = Math.floor(x1 / 16), j1 = Math.floor(y1 / 16), n = i0 === i1 && j0 === j1 ? 1 : 2;
+  for (let k = 0; k < n; k++) for (const w of square(city, k ? i1 : i0, k ? j1 : j0)) {
     if (w.kind !== 0) continue; const dx = w.bx - w.ax, dy = w.by - w.ay, q = c * dy - s * dx; if (Math.abs(q) < 1e-6) continue;
     const u = w.ax - e.x, v = w.ay + e.z, t = (u * dy - v * dx) / q, p = (u * s - v * c) / q; if (t >= t0 && t <= t1 && p >= 0 && p <= 1 && w.top > e.y + up * t + 1) return true;
   }
@@ -47,7 +51,7 @@ export function hide(mesh) {
   const draw = mesh.onBeforeRender, done = mesh.onAfterRender, range = {}; let hid = false, at = -1e9, life = LIFE; turn = (turn + 1) % LIFE; const own = turn;
   mesh.onBeforeRender = function (r, scene, camera, g, m, group) {
     draw.call(this, r, scene, camera, g, m, group); range.g = null; if (camera !== cam || !sky || !free) return;
-    if (at < since || frame - at >= life) { life = at < since ? LIFE + own : LIFE; at = frame; if (!g.boundingBox) g.computeBoundingBox(); box.copy(this.boundingBox || g.boundingBox).applyMatrix4(this.matrixWorld); hid = this.userData.hid = covered(box, eye, sky, solid) && covered(box, next, sky, solid); }      // a few on every picture, not all on one
+    if (at < since || frame - at >= life) { const late = at < since; at = frame; if (!g.boundingBox) g.computeBoundingBox(); box.copy(this.boundingBox || g.boundingBox).applyMatrix4(this.matrixWorld); hid = this.userData.hid = covered(box, eye, sky, solid) && covered(box, next, sky, solid); life = (hid ? LIFE : SEEN) + (late ? own : 0); }      // a few on every picture, not all on one
     if (hid) { range.g = g; range.start = g.drawRange.start; range.count = g.drawRange.count; first(g, 0); }
   };
   mesh.onAfterRender = function (...a) { if (range.g) range.g.setDrawRange(range.start, range.count); range.g = null; done.apply(this, a); }; return mesh;

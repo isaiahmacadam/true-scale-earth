@@ -105,3 +105,8 @@ test('a thread that dies gives its tile back, and another one takes its place', 
   const c = Object.create(City.prototype), t = { id: '1_1', state: 1 }, w = { has: 1, jobs: [t], terminate() { this.ended = true; } }; let hired = 0; Object.assign(c, { workers: [w], tiles: new Map(), busy: 1, failed: 0, lost: 6, hire: () => hired++ });
   let stale = 0; globalThis.loading = { stale: () => stale++, open() {} }; c.lose(w, 'gone'); delete globalThis.loading; assert.equal(w.ended, true); assert.equal(t.state, 0); assert.equal(c.busy, 0); assert.equal(stale, 1, 'the seventh time the page starts afresh'); c.lose(w, 'again'); assert.equal(stale, 1); assert.equal(t.tries, undefined, 'it never spoke, so the tile is not to blame');
 });
+test('only what changes near the eye, or near the place the title screen shows, is news for what stands around it', () => {
+  const { city, settle } = world(); settle(200); const all = city.came, near = city.version; assert.equal(all, 20, 'each tile once'); assert.equal(near, 4, 'of tiles 400 m wide in a row, these begin within 1100 m');
+  const at = (i) => city.tiles.get(`${i}_0`); city.news(at(12)); assert.deepEqual([city.came, city.version], [all + 1, near]); city.news(at(2)); assert.equal(city.version, near + 1);
+  city.watch = [5000, 200, 60]; city.news(at(12)); assert.equal(city.version, near + 2); city.news(); assert.deepEqual([city.came, city.version], [all + 4, near + 3], 'what counts for the whole city counts everywhere');
+});

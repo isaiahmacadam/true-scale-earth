@@ -5,6 +5,7 @@
 // table in life/gait.js. 3D made with: Claude Opus 5.6.
 import * as THREE from 'three';
 import { patch, U } from '../core/shared.js';
+import { piece } from '../core/piece.js';
 import { JOINT, ROW, FRAMES, table } from '../life/gait.js';
 
 // what a person can wear or hold, as bits; shapes without a bit belong to everyone
@@ -48,9 +49,10 @@ void figure(){
   p *= iBody.x; p.xz *= iMove.w; float co = cos(iPos.w), si = sin(iPos.w); fP = iPos.xyz + vec3(co * p.x + si * p.z, p.y, -si * p.x + co * p.z); fN = normalize(vec3(co * n.x + si * n.z, n.y, -si * n.x + co * n.z));
 }`;
 const uBones = { value: null }, half = THREE.DataUtils.toHalfFloat;
-function tex() { const h = new Uint16Array(T.d.length + LIVE * T.w * 4); for (let i = 0; i < T.d.length; i++) h[i] = half(T.d[i]); const t = new THREE.DataTexture(h, T.w, T.h + LIVE, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.onUpdate = () => { t.there = true; }; t.needsUpdate = true; return t; }
-// a pose of its own for somebody, in row n below the table
-function own(p, n) { const t = uBones.value, w = T.w * 4, o = (T.h + n) * w; for (let i = 0; i < w; i++) t.image.data[o + i] = half(p.live[i]); if (t.there) t.addUpdateRange(o, w); t.needsUpdate = true; p.draw[1][0] = T.h + n; p.draw[1][2] = 0; }
+function tex() { const h = new Uint16Array(T.d.length + LIVE * T.w * 4); for (let i = 0; i < T.d.length; i++) h[i] = half(T.d[i]); const t = new THREE.DataTexture(h, T.w, T.h + LIVE, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.onUpdate = () => { t.image = { data: null, width: T.w, height: T.h + LIVE }; t.onUpdate = null; }; t.needsUpdate = true; return t; }
+// a pose of its own for somebody, in row n below the table. These rows are worked out anew for each picture
+const rows = new Uint16Array(LIVE * T.w * 4);
+function own(p, n) { const w = T.w * 4, o = n * w; for (let i = 0; i < w; i++) rows[o + i] = half(p.live[i]); p.draw[1][0] = T.h + n; p.draw[1][2] = 0; }
 
 function material() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .8, side: THREE.DoubleSide, shadowSide: THREE.BackSide }), {
@@ -139,7 +141,7 @@ export class Figures {
   }); }
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px) {
-    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++);
+    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n < this.most[0]) near.put(p); else if (p.d < small && mid.n < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;

@@ -85,15 +85,22 @@ void main(){
 
 // Enlarges the picture. Around each dot the way of the edge there is found from the light and dark next to it, and twelve dots are mixed with
 // weights that reach far along that edge and hardly across it: a roof line stays a line instead of a soft staircase. The way of weighing is
-// that of AMD's FidelityFX Super Resolution 1 (see CREDITS.md), the code is our own.
+// that of AMD's FidelityFX Super Resolution 1 (see CREDITS.md), the code is our own. It runs for every dot of the screen, millions of them, so it is written out
+// without lists and loops, which a graphics card is slow with: a fifth of the time. Where the four nearest dots are the same, the answer is known without the other eight.
+const AROUND = [[0, -1], [1, -1], [-1, 0], [0, 0], [1, 0], [2, 0], [-1, 1], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2]], dot_ = ([x, y]) => `c${(y + 1) * 4 + x + 1}`, near_ = ([x, y]) => x >= 0 && x < 2 && y >= 0 && y < 2;
+const fetch_ = (list) => list.map((d) => `vec3 ${dot_(d)} = at(b + ivec2(${d}), m);`).join(' ');
 const GROW = `${GRAIN}in vec2 v; layout(location = 0) out vec4 o; uniform sampler2D tIn;
+vec3 at(ivec2 i, ivec2 m){ return texelFetch(tIn, clamp(i, ivec2(0), m), 0).rgb; }
+void lean(float w, vec3 above, vec3 left, vec3 c, vec3 right, vec3 below, inout vec2 way, inout float edge){ vec3 k = vec3(.5, 1., .5); float u = dot(above, k), l = dot(left, k), h = dot(c, k), r = dot(right, k), d = dot(below, k); vec2 g = vec2(r - l, d - u), e = min(abs(g) / max(vec2(max(abs(r - h), abs(h - l)), max(abs(d - h), abs(h - u))), 1e-4), 1.); way += g * w; edge += dot(e, e) * w; }
+void mix_(vec2 d, vec3 c, vec2 way, vec2 far, float lobe, inout vec3 s, inout float all){ d = vec2(dot(d, way), dot(d, vec2(-way.y, way.x))) * far; float r = min(dot(d, d), 1. / lobe), a = .4 * r - 1., z = lobe * r - 1., w = (1.5625 * a * a - .5625) * z * z; s += c * w; all += w; }
 void main(){
-  ivec2 m = textureSize(tIn, 0) - 1; vec2 p = v * vec2(m + 1) - .5, f = fract(p), way = vec2(0.); ivec2 b = ivec2(floor(p)); vec3 c[16]; float l[16], edge = 0.;
-  for (int k = 0; k < 16; k++) { if (k == 0 || k == 3 || k == 12 || k == 15) continue; c[k] = texelFetch(tIn, clamp(b + ivec2(k & 3, k >> 2) - 1, ivec2(0), m), 0).rgb; l[k] = dot(c[k], vec3(.5, 1., .5)); }
-  for (int q = 0; q < 4; q++) { int k = 5 + (q & 1) + (q >> 1) * 4; float w = ((q & 1) == 1 ? f.x : 1. - f.x) * (q > 1 ? f.y : 1. - f.y); vec2 d = vec2(l[k + 1] - l[k - 1], l[k + 4] - l[k - 4]), most = vec2(max(abs(l[k + 1] - l[k]), abs(l[k] - l[k - 1])), max(abs(l[k + 4] - l[k]), abs(l[k] - l[k - 4]))), e = min(abs(d) / max(most, 1e-4), 1.); way += d * w; edge += dot(e, e) * w; }
-  way = dot(way, way) < 1e-5 ? vec2(1., 0.) : normalize(way); edge *= .5; edge *= edge; vec2 far = vec2(1. + (1. / max(abs(way.x), abs(way.y)) - 1.) * edge, 1. - .5 * edge); float lobe = .5 - .29 * edge, end = 1. / lobe, all = 0.; vec3 s = vec3(0.);
-  for (int k = 0; k < 16; k++) { if (k == 0 || k == 3 || k == 12 || k == 15) continue; vec2 d = vec2(k & 3, k >> 2) - 1. - f; d = vec2(dot(d, way), dot(d, vec2(-way.y, way.x))) * far; float r = min(dot(d, d), end), a = .4 * r - 1., z = lobe * r - 1., w = (1.5625 * a * a - .5625) * z * z; s += c[k] * w; all += w; }
-  o = vec4(clamp(s / all, min(min(c[5], c[6]), min(c[9], c[10])), max(max(c[5], c[6]), max(c[9], c[10]))) + grain_(), 1.);
+  ivec2 m = textureSize(tIn, 0) - 1; vec2 p = v * vec2(m + 1) - .5, f = fract(p), way = vec2(0.); ivec2 b = ivec2(floor(p)); float edge = 0., sum = 0.; vec3 s = vec3(0.);
+  ${fetch_(AROUND.filter(near_))} vec3 lo = min(min(c5, c6), min(c9, c10)), hi = max(max(c5, c6), max(c9, c10)); if (all(lessThan(hi - lo, vec3(.003)))) { o = vec4(c5 + grain_(), 1.); return; }
+  ${fetch_(AROUND.filter((d) => !near_(d)))}
+  lean((1. - f.x) * (1. - f.y), c1, c4, c5, c6, c9, way, edge); lean(f.x * (1. - f.y), c2, c5, c6, c7, c10, way, edge); lean((1. - f.x) * f.y, c5, c8, c9, c10, c13, way, edge); lean(f.x * f.y, c6, c9, c10, c11, c14, way, edge);
+  way = dot(way, way) < 1e-5 ? vec2(1., 0.) : normalize(way); edge *= .5; edge *= edge; vec2 far = vec2(1. + (1. / max(abs(way.x), abs(way.y)) - 1.) * edge, 1. - .5 * edge); float lobe = .5 - .29 * edge;
+  ${AROUND.map((d) => `mix_(vec2(${d}) - f, ${dot_(d)}, way, far, lobe, s, sum);`).join(' ')}
+  o = vec4(clamp(s / sum, lo, hi) + grain_(), 1.);
 }`;
 
 const COPY = 'layout(location = 0) out vec4 o; uniform sampler2D tColour; void main(){ o = vec4(texelFetch(tColour, ivec2(gl_FragCoord.xy), 0).rgb, 1.); }';

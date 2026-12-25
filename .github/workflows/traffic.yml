@@ -4,13 +4,18 @@ on:
   schedule:
     - cron: '40 */6 * * *'
   workflow_dispatch:
+    inputs:
+      rides:
+        description: Also list how smoothly the game ran on which devices (about five minutes)
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
   traffic:
     if: ${{ !github.event.repository.fork }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
@@ -18,4 +23,4 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node tools/traffic.mjs
+      - run: node tools/traffic.mjs ${{ inputs.rides && 'rides' || '' }}

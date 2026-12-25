@@ -12,7 +12,7 @@ export class CityMap {
     this.streets = streets; this.found = new Set();
   }
   // piers, plazas and walks that a landmark model lays itself
-  ground(tiles) { const g = this.c.getContext('2d'); g.fillStyle = g.strokeStyle = NS.built; g.lineWidth = .4; for (const t of tiles) { g.beginPath(); for (let i = 0; i < 3; i++) g[i ? 'lineTo' : 'moveTo']((t[i][0] - this.x0) * this.k, (this.y1 - t[i][1]) * this.k); g.closePath(); g.fill(); g.stroke(); } }
+  ground(tiles) { this.last = null; const g = this.c.getContext('2d'); g.fillStyle = g.strokeStyle = NS.built; g.lineWidth = .4; for (const t of tiles) { g.beginPath(); for (let i = 0; i < 3; i++) g[i ? 'lineTo' : 'moveTo']((t[i][0] - this.x0) * this.k, (this.y1 - t[i][1]) * this.k); g.closePath(); g.fill(); g.stroke(); } }
   dot(g, x, y, r, col) { g.fillStyle = 'rgba(8,18,24,.75)'; g.beginPath(); g.arc(x, y, r + 1.8, 0, 7); g.fill(); g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
   arrow(g, x, y, a, s) { g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#fff'; g.strokeStyle = 'rgba(8,18,24,.85)'; g.lineWidth = s * .22; g.beginPath(); g.moveTo(0, -s); g.lineTo(s * .72, s * .8); g.lineTo(0, s * .42); g.lineTo(-s * .72, s * .8); g.closePath(); g.stroke(); g.fill(); g.restore(); }
   // where the seaplane, the helicopter and the motorboat wait
@@ -21,7 +21,10 @@ export class CityMap {
   get drawn() { return [...this.courses || [], ...this.walk ? [this.walk] : []]; }
   // rider-up view for the corner of the screen
   mini(cv, x, y, a, range = 190) {
-    const g = cv.getContext('2d'), S = cv.width, s = S / (range * 2); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = NS.water; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .6); g.rotate(a - Math.PI / 2); g.scale(s / this.k, s / this.k); g.drawImage(this.c, -(x - this.x0) * this.k, -(this.y1 - y) * this.k);
+    // drawn again once something has shifted by a quarter of a dot, at the middle or at the rim. The browser hands the whole map to the graphics card each time
+    const S = cv.width, s = S / (range * 2), l = this.last, now = [cv, S, range, this.found.size, this.walk, ...(this.berths || []).flatMap((b) => [b.kind, Math.round(b.x * s * 4), Math.round(b.y * s * 4)])];
+    if (l && Math.hypot(x - l.x, y - l.y) * s < .25 && Math.abs(a - l.a) * S / 2 < .25 && l.now.length === now.length && now.every((v, i) => v === l.now[i])) return; this.last = { x, y, a, now };
+    const g = cv.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = NS.water; g.fillRect(0, 0, S, S); g.translate(S / 2, S * .6); g.rotate(a - Math.PI / 2); g.scale(s / this.k, s / this.k); g.drawImage(this.c, -(x - this.x0) * this.k, -(this.y1 - y) * this.k);
     g.setTransform(1, 0, 0, 1, 0, 0); const c = Math.cos(a - Math.PI / 2), q = Math.sin(a - Math.PI / 2); if (this.walk) { g.strokeStyle = this.walk.colour; g.lineWidth = S * .016; g.lineJoin = 'round'; g.beginPath(); for (const [i, [u, v]] of this.walk.p.entries()) { const dx = (u - x) * s, dy = -(v - y) * s; g[i ? 'lineTo' : 'moveTo'](S / 2 + c * dx - q * dy, S * .6 + q * dx + c * dy); } g.stroke(); } this.man.finds.forEach((f, i) => { const dx = (f[1] - x) * s, dy = -(f[2] - y) * s, X = S / 2 + c * dx - q * dy, Y = S * .6 + q * dx + c * dy; if (Math.hypot(X - S / 2, Y - S / 2) < S / 2 - 8) this.dot(g, X, Y, S * .022, this.found.has(i) ? '#7ad465' : '#ffc94d'); }); for (const b of this.berths || []) { const dx = (b.x - x) * s, dy = -(b.y - y) * s, X = S / 2 + c * dx - q * dy, Y = S * .6 + q * dx + c * dy; if (Math.hypot(X - S / 2, Y - S / 2) < S / 2 - 10) this.wings(g, X, Y, S * .042, b.kind); } this.arrow(g, S / 2, S * .6, 0, S * .055);
   }
   full(cv, v, me) {

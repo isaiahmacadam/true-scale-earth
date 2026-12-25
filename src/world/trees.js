@@ -89,7 +89,7 @@ const NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(
 const ANY = (list, v) => list.map((n, i) => n ? `step(${i - .5}, ${v}) * step(${v}, ${i + .5})` : '').filter(Boolean).join(' + ');      // 1 where v is one of the marked columns
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
-const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, FRAME = 1.22, SWAP = 14, AFTER = 3;      // over the last SWAP metres a tree is both, and one fades into the other. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
+const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
 export function model(kind, seed, leafy = LEAFY) {
@@ -296,7 +296,10 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
 
   tileMesh(all) {                                      // distance cards for one tile; `every` also shows the ones left out
     const trees = this.shown(all), n = trees.length / 6, at = new Float32Array(n * 4), dim = new Float32Array(n * 3), g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
-    const bb = new THREE.Box3(); for (let i = 0; i < n; i++) { const [x, y, z, h, r, k] = trees.subarray(i * 6, i * 6 + 6); const v = this.variant(x, y, k, h / r); at.set([x, z, -y, h], i * 4); dim.set([r * WIDE[VARIANTS[v][0]], v, this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4], i * 3); bb.expandByPoint(new THREE.Vector3(x, z, -y)).expandByPoint(new THREE.Vector3(x, z + h, -y)); }
+    const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; for (let i = 0, o = 0, q = 0, e = 0; i < n; i++, o += 6, q += 4, e += 3) {
+      const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[q] = x; at[q + 1] = z; at[q + 2] = -y; at[q + 3] = h; dim[e] = r * WIDE[VARIANTS[v][0]]; dim[e + 1] = v; dim[e + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
+      if (x < low[0]) low[0] = x; if (x > high[0]) high[0] = x; if (z < low[1]) low[1] = z; if (z + h > high[1]) high[1] = z + h; if (-y < low[2]) low[2] = -y; if (-y > high[2]) high[2] = -y;
+    } const bb = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3)); g.instanceCount = n; g.boundingSphere = bb.expandByScalar(8).getBoundingSphere(new THREE.Sphere());
     const m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); g.addEventListener('dispose', () => this.lots.delete(lot)); return m;
   }
@@ -305,8 +308,9 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
   // off they begin, so the one you stand in comes last; inside a group the trees are put in order again once the viewer has moved by a tenth of the way to them.
   arrange(x, y) {
     let worst = null, most = 1; for (const l of this.lots) { const { min, max } = l.box, d = Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z + y, 0, -y - max.z)), late = !l.from ? 1e9 - d : d > 900 ? 0 : Math.hypot(x - l.from[0], y - l.from[1]) / Math.max(5, d * .1); l.m.renderOrder = AFTER + .8 / (1 + (d + Math.hypot(l.c.x - x, l.c.z + y) / 1000) / 400); if (late > most) { most = late; worst = l; } }
-    if (!worst) return; const { n, at, dim, m } = worst, away = new Float32Array(n), a = at.slice(), b = dim.slice(), ids = Array.from({ length: n }, (_, i) => { away[i] = (a[i * 4] - x) ** 2 + (a[i * 4 + 2] + y) ** 2; return i; }).sort((i, j) => away[j] - away[i]); worst.from = [x, y];
-    ids.forEach((i, k) => { for (let q = 0; q < 4; q++) at[k * 4 + q] = a[i * 4 + q]; for (let q = 0; q < 3; q++) dim[k * 3 + q] = b[i * 3 + q]; }); m.geometry.attributes.at.needsUpdate = m.geometry.attributes.dim.needsUpdate = true;
+    // Thousands of them, in one go: how far away and which one go into one number each, and numbers are sorted fast
+    if (!worst) return; const { n, at, dim, m } = worst, a = at.slice(), b = dim.slice(), keys = new Float64Array(n), away = new Float32Array(1), bits = new Uint32Array(away.buffer); for (let i = 0; i < n; i++) { away[0] = (a[i * 4] - x) ** 2 + (a[i * 4 + 2] + y) ** 2; keys[i] = bits[0] * MANY + n - 1 - i; } keys.sort(); worst.from = [x, y];
+    for (let k = 0; k < n; k++) { const i = n - 1 - keys[n - 1 - k] % MANY; for (let q = 0; q < 4; q++) at[k * 4 + q] = a[i * 4 + q]; for (let q = 0; q < 3; q++) dim[k * 3 + q] = b[i * 3 + q]; } m.geometry.attributes.at.needsUpdate = m.geometry.attributes.dim.needsUpdate = true;
   }
 
   // Puts one tree among the models. How bare it is today decides what is drawn of it: leaves, twigs or both.
