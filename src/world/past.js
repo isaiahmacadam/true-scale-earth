@@ -92,7 +92,9 @@ export class Past {
   }
   // on a phone: right after the city was drawn to the screen
   copy(camera) {
-    if (!whole(camera)) return; const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = new THREE.FramebufferTexture(w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t; }
+    if (!whole(camera)) return; const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = new THREE.FramebufferTexture(w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t;
+      // A screen without see-through dots can only be copied into a picture without them. Into any other the card copies nothing, and all trees and houses are black in the water
+      if (this.r.getContext().getContextAttributes?.()?.alpha === false) { this.t.format = THREE.RGBFormat; this.t.internalFormat = 'RGB8'; } }
     this.r.copyFramebufferToTexture(this.t); const gl = this.r.getContext(); this.r.state.bindTexture(gl.TEXTURE_2D, this.r.properties.get(this.t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); U.uPastLight.value = this.r.toneMappingExposure; U.uPastIs.value = 2; this.aim(camera);
   }
 }

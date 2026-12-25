@@ -32,3 +32,7 @@ test('the water never mirrors a picture that shows only a few things, drawn alon
   let copied = 0; const phone = new Past({ toneMappingExposure: 1, domElement: { width: 8, height: 8 }, copyFramebufferToTexture: () => { copied++; }, getContext: () => ({ generateMipmap() {} }), state: { bindTexture() {} }, properties: { get: () => ({}) } }, null);
   only([one], scene, camera, () => phone.copy(camera)); assert.equal(copied, 0); phone.copy(camera); assert.equal(copied, 1);
 });
+test('a phone copies its screen into a picture of the same kind, or the card copies nothing and the water mirrors black trees', () => {
+  const made = (alpha) => { const p = new Past({ toneMappingExposure: 1, domElement: { width: 8, height: 8 }, copyFramebufferToTexture() {}, getContext: () => ({ generateMipmap() {}, getContextAttributes: () => ({ alpha }) }), state: { bindTexture() {} }, properties: { get: () => ({}) } }, null); p.copy(new THREE.PerspectiveCamera()); return p.t; };
+  assert.deepEqual([made(false).format, made(false).internalFormat], [THREE.RGBFormat, 'RGB8']); assert.equal(made(true).format, THREE.RGBAFormat);
+});
