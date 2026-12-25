@@ -9,7 +9,7 @@ import { gunzipSync } from 'node:zlib';
 import { Scene } from 'three';
 import { dress } from '../src/life/wardrobe.js';
 import { WEAR, pack } from '../src/world/figures.js';
-import { choose, fits, harbour } from '../src/world/person-harbour.js';
+import { choose, face, harbour } from '../src/world/person-harbour.js';
 import { decode, Library } from '../src/world/person-library.js';
 import { pose } from '../src/world/person-motion.js';
 
@@ -20,12 +20,13 @@ function file(person, level) {
 }
 
 test('each Vancouver look has a texture, a build and three compatible weighted shapes', () => {
-  assert.equal(catalog.length,55);
+  assert.equal(catalog.length,69);
   const ids = new Set();
   for(const person of catalog){
-    assert.ok(['slender','average','muscular','heavy'].includes(person.build));
-    for(const [id,role] of person.looks){
+    assert.ok(['slender','average','muscular','heavy','child'].includes(person.build));
+    for(const [id,role,far] of person.looks){
       assert.equal(role==='run',person.run);
+      assert.ok(far.length===10 && far.every(Number.isFinite),'what an outfit looks like from far away: node tools/people/harbour/tones.mjs');
       assert.ok(!ids.has(id)); ids.add(id);
       const tex = readFileSync('public/people/van-'+String(id).padStart(3,'0')+'.webp');
       assert.equal(tex.toString('ascii',8,12),'WEBP');
@@ -46,7 +47,7 @@ test('each Vancouver look has a texture, a build and three compatible weighted s
       }
     }
   }
-  assert.equal(ids.size,120);
+  assert.equal(ids.size,179);
 });
 
 test('every actor can stop and restart, and club runners can drop to a walk', () => {
@@ -65,6 +66,55 @@ test('every actor can stop and restart, and club runners can drop to a walk', ()
       assert.equal(state.mix,v?1:0);
     }
   }
+});
+
+test('children, swimmers, police and workers with a vest wear what belongs to them, and nobody else does',()=>{
+  const role=(p,cold=false,seen=new Map())=>{const c=choose(catalog,{n:1,build:'average',...p},cold,seen);return c.person.looks[c.variant][1]}, usual=['street','outerwear','office','community','work'];
+  for(let n=0;n<300;n++)for(const cold of [true,false])for(const s of [.93,1.01]){
+    const body=[1,1,s,1], is=(want,p)=>assert.equal(role({n,body,...p},cold),want);
+    is('child',{child:true,build:''});is('child',{child:true,build:'',role:'play',cut:[.5,1.17,5]});
+    is('police',{role:'police',elder:true});is('duty',{role:'cleaner'});is('duty',{role:'outreach',build:'slender',elder:true});
+    is('beach',{role:'swim',build:'heavy',elder:n%2>0});is('beach',{role:'beach',cut:[.6,2,7]});is('run',{role:'jog',build:'slender'});
+    for(const p of [{role:'walk'},{role:'gather',build:'heavy'},{role:'dog',build:'slender'},{role:'rest',spared:true}])assert.ok(usual.includes(role({n,body,...p},cold)),JSON.stringify(p));
+    assert.ok(['run','street'].includes(role({n,body,role:'beach',cut:[.5,1.17,5]},cold)));
+    assert.ok(!['office','work'].includes(role({n,body,role:'rest',spared:true},true)));
+  }
+  const pair=new Map(),her=n=>choose(catalog,{n,role:'police',body:[1,1,.93,1]},false,pair).person;const one=her(1);pair.set(face(one),1);assert.ok(one.woman && her(2)!==one);
+  // on a beach nobody meets the same face twice before all have been seen
+  const seen=new Map();
+  for(let n=0;n<8;n++){const {person,id}=choose(catalog,{n,role:'swim',build:'average',body:[1,1,n%2?.93:1.01,1]},false,seen);assert.ok(!seen.has(face(person)));seen.set(face(person),1);seen.set(id,1)}
+});
+
+test('older people have grey hair of their own, and nobody sits in the grass in a suit or a skirt',()=>{
+  const grey=new Set(catalog.flatMap(c=>c.looks.filter(l=>l[1]==='elder').map(l=>l[0]))),own=/^(male-adult-0[35]|business-female-02)$/,seen=new Set();
+  assert.equal(grey.size,15);
+  for(let n=0;n<400;n++)for(const woman of [0,1])for(const cold of [false,true]){
+    const body=[1,1,woman?.93:1.02,1],old=choose(catalog,{n,role:'walk',build:'average',elder:true,body},cold,new Map()),young=choose(catalog,{n,role:'walk',build:'average',body},cold,new Map());
+    assert.ok(grey.has(old.id)||own.test(old.person.name),old.person.name);assert.equal(old.person.woman,!!woman);assert.ok(!grey.has(young.id));seen.add(old.id);
+    for(const more of [{easy:true},{scene:{}},{clip:'picnic'}])for(const elder of [false,true])assert.doesNotMatch(choose(catalog,{n,role:'walk',build:'average',body,elder,...more},cold,new Map()).person.name,/business|harbour|coal|ferry|female-adult-(06|1[015])|male-adult-1[59]/);
+  }
+  assert.ok(seen.size>=18,`${seen.size} outfits`);
+});
+
+test('from far away everybody keeps the colours of what they wear from close by, and what they carry',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene());t.mock.method(h.lib,'pump',()=>{});
+  const make=(n,o={})=>({role:'walk',clip:'walk',build:'average',n,phase:.2,v:1.4,height:1,grow:1,d:120,seen:true,body:[1,1,1.01,1],draw:[[0,0,0,0],[0,0,0,1],[1,1,1.01,1],[1,2,3,4],[5,6,WEAR.tote|WEAR.coat|WEAR.hood|WEAR.beard,.5],[.2,.1,.2,3]],...o});
+  const p=make(1),q=make(2,{d:200});
+  assert.ok(!h.draw([p,q],{time:1,temp:18},60,[4,10],11).has(p));
+  const s=h.states.get(p),far=s.person.looks[s.variant][2];
+  assert.deepEqual(p.draw[3],[far[0],far[1],far[2],far[3]]);
+  assert.deepEqual(p.draw[4],[far[4],6,far[6]|WEAR.tote,.5]);
+  assert.deepEqual(p.draw[5],[.2,...far.slice(7)]);
+  assert.equal(h.states.get(q),undefined);assert.equal(q.draw[3][0],1);
+  p.d=40;h.draw([p],{time:2,temp:18},60,[4,10],11);
+  assert.equal(h.states.get(p),s);
+});
+
+test('small children have a larger head for their height, and it stays on their neck',()=>{
+  const person=catalog.find(c=>c.name==='male-child-01'),motion=file(person,'motion'),head=k=>{const out=new Float32Array(428),p={n:3,phase:.3,height:.6,grow:1,child:true,clip:'stand',v:0,body:[.6,.92,.95,k],draw:[[0,0,0,0]]};pose(out,0,{person},p,1,motion,1);return out};
+  const a=head(1),b=head(1.25),size=(o,j)=>Math.cbrt(Math.abs(det(o,j*12))),det=(o,i)=>o[i]*(o[i+5]*o[i+10]-o[i+6]*o[i+9])-o[i+1]*(o[i+4]*o[i+10]-o[i+6]*o[i+8])+o[i+2]*(o[i+4]*o[i+9]-o[i+5]*o[i+8]);
+  for(let j=0;j<35;j++)assert.ok(Math.abs(size(b,j)/size(a,j)-(j===5||j===6?1.25:1))<1e-3,`joint ${j}`);
 });
 
 // Somebody who is drawn as one of the new people stays that one person, whatever they do next
@@ -89,12 +139,11 @@ test('children never have a beard, grey hair, or anything else that belongs to g
     assert.ok(c.child&&!c.elder&&c.build===''&&!(c.wear&(WEAR.beard|WEAR.coat|WEAR.umbrella|WEAR.phone|WEAR.cup)),`wear ${c.wear}`);assert.ok(!greys.has(c.tone[1]));
   }
   assert.ok(n>0);
+  for(const c of catalog)assert.equal(c.build==='child',c.looks.every(l=>l[1]==='child'),c.name);
 });
 
-test('run clubs prefer different people, while children, props and seated poses keep their rig',()=>{
+test('run clubs prefer different people',()=>{
   const seen = new Map(), p={role:'jog',clip:'trot',run:0,still:'trot',build:'slender'};
-  assert.ok(fits(p));
-  for(const changes of [{child:true},{holds:'umbrella'},{clip:'sit'},{build:'heavy'}]) assert.ok(!fits({...p,...changes}));
   for(let i=0;i<6;i++){
     const build=i<3?'slender':'average';
     const {person} = choose(catalog,{...p,n:i,build},false,seen);
@@ -111,7 +160,7 @@ function crowds(n,{temp=15,offices=false,city=LOCAL.outfits}={}){
   const rnd=(s=>()=>(s=Math.imul(s^s>>>15,2246822519)+3266489917>>>0)/4294967296)(11),out=[];
   for(let i=0,near;i<n;i++){
     if(i%30===0)near=new Map();
-    const p={...dress(rnd,'walk',{temp,rain:false,likely:LOCAL.builds.anyone}),role:'walk',clip:'walk',n:i};if(!fits(p))continue;const s=choose(catalog,p,temp<10,near,{city,offices,hot:temp>21});if(!s)continue;const f=s.person.name;
+    const p={...dress(rnd,i%12?'walk':'child',{temp,rain:false,likely:LOCAL.builds.anyone}),role:'walk',clip:'walk',n:i},s=choose(catalog,p,temp<10,near,{city,offices,hot:temp>21}),f=face(s.person);
     out.push({p,name:s.person.name,woman:s.person.woman,kind:s.person.looks[s.variant][1],again:near.get(f)||0});near.set(f,(near.get(f)||0)+1);near.set(s.id,1);
   }
   return out;
@@ -119,7 +168,7 @@ function crowds(n,{temp=15,offices=false,city=LOCAL.outfits}={}){
 const share=(list,f)=>list.filter(f).length/list.length;
 
 test('rare clothes stay rare in a crowd',()=>{
-  const all=crowds(180000),women=all.filter(o=>o.woman),is=name=>o=>o.name===name;
+  const all=crowds(180000),adults=all.filter(o=>!o.p.child),women=adults.filter(o=>o.woman),men=adults.filter(o=>!o.woman),is=name=>o=>o.name===name;
   // of everybody who is out, about one in 10,000
   for(const name of ['female-adult-10','male-adult-15','male-adult-19']){const s=share(all,is(name));assert.ok(s>1/40000&&s<1/5000,`${name} ${s}`)}
   const robes=[...new Set(Array.from({length:9},(_,i)=>i+1).map(visit=>{for(let n=0;;n++)if(choose(catalog,{n,role:'walk',build:'average',body:[1,1,.93,1]},false,new Map(),{city:LOCAL.outfits,visit:visit*999983}).person.name==='female-adult-10')return n}))];
@@ -127,11 +176,11 @@ test('rare clothes stay rare in a crowd',()=>{
   const scarf=share(women,is('female-adult-06'));assert.ok(scarf>.0005&&scarf<.005,`headscarf ${scarf}`);
   // and the others still take turns: hardly anybody is met a fourth time among 30, and nobody is everywhere
   assert.ok(share(all,o=>o.again>2)<.05,`${share(all,o=>o.again>2)} four times`);
-  assert.ok(Math.max(...[...new Set(all.map(o=>o.name))].map(n=>share(all,is(n))))<.09);
+  assert.ok(Math.max(...[...new Set(adults.map(o=>o.name))].map(n=>share(adults,is(n))))<.09);
 });
 
 test('suits belong to the offices, coats to the cold, and a city can say otherwise',()=>{
-  const suit=o=>o.kind==='office',street=crowds(12000),day=crowds(12000,{offices:true});
+  const suit=o=>o.kind==='office'&&o.name!=='business-female-02',street=crowds(12000),day=crowds(12000,{offices:true});
   assert.ok(share(street,suit)<.03,`${share(street,suit)}`);assert.ok(share(day,suit)>.08&&share(day,suit)<.2,`${share(day,suit)}`);
   const coat=t=>share(crowds(12000,{temp:t}),o=>o.kind==='outerwear');assert.ok(coat(4)>2*coat(24)&&coat(15)>coat(24));
   assert.equal(share(crowds(6000,{city:{often:{cedar:0,'female-adult-10':1},suits:{offices:0,elsewhere:0}}}),o=>o.name==='cedar'||suit(o)),0);
@@ -152,8 +201,9 @@ test('the full roster can be selected in the right weather without changing a bu
         ids.add(id);
       }
     }
+    for(const p of [{child:true},{role:'swim'},{role:'cleaner'},{role:'police'},{role:'walk',elder:true}])ids.add(choose(catalog,{n,build:'average',...p},n%2>0,new Map()).id);
   }
-  assert.equal(ids.size,120);
+  assert.equal(ids.size,179);
 });
 
 test('the same club runner moves between levels and yields the slot when invisible or carrying a prop',async t=>{
@@ -178,10 +228,10 @@ test('the same club runner moves between levels and yields the slot when invisib
   h.lib.failed.set(state.id,Infinity);
   assert.ok(draw());
   assert.equal(h.batch.slots.find(s=>s.used).level,'far');
-  p.holds='umbrella';
-  assert.equal(draw(),false);
-  assert.equal(h.batch.mesh.visible,false);
-  p.holds='';p.seen=false;
+  Object.assign(p,{holds:'umbrella',wear:WEAR.umbrella,clip:'jogUmbrella'});
+  assert.ok(draw());
+  assert.equal(h.batch.slots.filter(s=>s.used).length,2);
+  p.wear=0;p.seen=false;
   assert.equal(draw(),false);
   assert.equal(h.lib.pictures.size,0);
   assert.ok(pump.mock.callCount()>0);
@@ -274,7 +324,7 @@ test('a woman is drawn as a woman and a man as a man, so that nobody gets the he
     const got=choose(catalog,{role,build,n,body:[1,1,both[woman],1]},n%2>0,new Map());
     if(!got){assert.ok(role==='walk',`${role} ${build}: nobody`);continue}
     assert.equal(got.person.woman,woman,`${role} ${build} ${got.person.name}`);
-    if(role==='walk')assert.equal(got.person.build,build);
+    if(role==='walk')assert.equal(got.person.build,build==='slender'?build:'average');
   }
   const rnd=(s=>()=>(s=Math.imul(s^s>>>15,2246822519)+3266489917>>>0)/4294967296)(5);
   for(let i=0;i<4000;i++){const o=dress(rnd,'walk',{temp:18,rain:false});if(!o.child&&o.body[2]<.97)tall.push(o.height*1.72)}
@@ -288,7 +338,7 @@ test('a host that takes few files gets everybody in three packs, byte for byte',
   execFileSync('node',['tools/text-data.mjs',dir]);
   const list=JSON.parse(readFileSync(join(dir,'characters/catalog.json'))), all={};
   for(const i of [0,1,2])Object.assign(all,JSON.parse(readFileSync(join(dir,`characters/pack-${i}.json`))));
-  assert.equal(Object.keys(all).length,55*4+120);
+  assert.equal(Object.keys(all).length,69*4+179);
   for(const k in all){assert.ok(Buffer.from(all[k],'base64').equals(before(k)),k);assert.ok(!existsSync(join(dir,k)),k)}
   t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(dir,url))));
   const lib=new Library(null,null,list), key=list[6].name+'-mid';
@@ -301,4 +351,9 @@ test('every build shows the new people, except one made without them',()=>{
   const code=readFileSync('src/world/figures.js','utf8');
   assert.match(code,/const CAST = import\.meta\.env\?\.VITE_PEOPLE !== 'old'/);
   assert.match(code,/if \(CAST && people && /);
+});
+
+test('a lock of hair seen from behind takes its light from the side you look at',()=>{
+  // three.js already turns the normal of a side seen from behind. Turned a second time, hair got hard black patches.
+  assert.doesNotMatch(readFileSync('src/world/person-batch.js','utf8'),/gl_FrontFacing/);
 });

@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import {MeshoptSimplifier as S} from 'meshoptimizer';
 import {Quaternion as Q,Vector3 as V,Matrix4 as M} from 'three';
-import {slots} from './atlas.mjs';
+import {shrink,slots} from './atlas.mjs';
 await S.ready;
 const keys=JSON.parse(fs.readFileSync('keys.json'));
 const looks=JSON.parse(fs.readFileSync('looks.json'));
@@ -10,10 +10,14 @@ const vec=a=>new V(...a),quat=a=>new Q(a[4],a[5],a[6],a[3]).normalize(),dif=(x,y
 const read=p=>JSON.parse(fs.readFileSync(p+'.fbx.json'));
 const report=[];
 for(const [key,name,motion,height,build] of keys){
+ if(process.argv.length>2&&!process.argv.includes(key))continue;
  console.log('start',name);
  const {bind,materials,verts,faces:all}=read(name+'_facial'),frames=read(motion+'.max'),n=frames.length-1;
+ // A child has the skeleton of an adult in a smaller size, so the movement of an adult is made smaller to match.
+ if(name.includes('Child'))shrink(bind,frames);
  const layout=slots(materials);
- const faces=all.filter(tri=>!materials[verts[tri[0]][3]].includes('pistol'));
+ // Without weapons, and without the visor of fine mesh, which at this size is a black plate before the face
+ const faces=all.filter(tri=>!/pistol|m111_opacity/.test(materials[verts[tri[0]][3]]));
  const bones=['Pelvis','Spine','Spine1','Spine2','Neck','Head','MJaw'];
  for(const s of ['L ','R '])for(const k of ['Clavicle','UpperArm','Forearm','Hand','Finger0','Finger01','Finger1','Finger11','Finger2','Finger21','Thigh','Calf','Foot','Toe0'])bones.push(s+k);
  const get=k=>{

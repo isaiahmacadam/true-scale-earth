@@ -8,6 +8,7 @@ function open(id,l){
  return {g,p:get('POSITION'),uv:l==='near'?get('TEXCOORD_0'):null,norm:get('NORMAL')};
 }
 for(const [key] of JSON.parse(fs.readFileSync('keys.json'))){
+ if(process.argv.length>2&&!process.argv.includes(key))continue;
  const group=looks.filter(l=>l.identity===key);
  const {p,uv,norm}=open(group[0].id,'near'),lo=open(group[0].id,'far');
  const count=lo.p.length/3;

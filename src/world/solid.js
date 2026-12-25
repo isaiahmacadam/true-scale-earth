@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
+import { rise } from '../city/foot.js';
 import { dip } from '../city/ramps.js';
 import * as decks from './decks.js';
 // One wall and one roof read their numbers from the list they came in. There are a hundred thousand walls around a rider, and numbers kept in each of them took four times as much
@@ -81,6 +82,12 @@ export class Solid {
   // sand, on a beach or below a seawall, where the exact ground is loaded
   sand(x, y) { const m = this.cover(x, y); return m === 4 || m === 32; }
   lawn(x, y) { return this.cover(x, y) === 2; }
+  // How far the grass is drawn above the height one stands on, by a few centimetres where its triangles cut a corner. Nobody sees that below a shoe,
+  // but a mat or a blanket would vanish in it. 0 where no grass is
+  sward(x, y) {
+    const u = x - .5, v = y - .5, i = Math.floor(u), j = Math.floor(v); let sum = 0, all = 0; for (const [a, b] of [[0, 0], [1, 0], [0, 1], [1, 1]]) { const h = rise(this.tiles, this.man, i + a, j + b), w = (a ? u - i : 1 - u + i) * (b ? v - j : 1 - v + j); if (h !== null) { sum += h * w; all += w; } }
+    return all > 0 && this.terrain?.land?.at(x, y) == null ? sum / all : 0;
+  }
   cover(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s); return this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; }
   // height of the planks of a mapped dock, or null
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }

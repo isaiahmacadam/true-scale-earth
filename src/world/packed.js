@@ -11,9 +11,9 @@ export const AWAY = 1.25, BACK = 1.1;      // a shape goes from this many times 
 const ROOM = [90, 45], IDLE = 40;            // metres that a shadow stays out of sight for the same two; rounds without work until the worker goes, about ten seconds
 
 // Which shape a building needs: 0 the full one, 1 the simple one, 2 only the simplest, for two kilometres and more. `now` is the one it has.
-// dot: metres that a dot of the picture covers at the nearest point of the building; next: from how many metres on the simplest is drawn, if there is one; shaded(room): does its shadow fall within `room` metres of where it could be seen?
-export function level(now, dot, next, shaded) {
-  if (dot < OFF * (now ? BACK : AWAY) || shaded(ROOM[now ? 1 : 0])) return 0; return next && dot > next * (now === 2 ? BACK : AWAY) ? 2 : 1;
+// dot: metres that a dot of the picture covers at the nearest point of the building; next: from how many metres on the simplest is drawn, if there is one; off: the same for the first simple one, which is the simplest already for some towers; shaded(room): does its shadow fall within `room` metres of where it could be seen?
+export function level(now, dot, next, shaded, off = OFF) {
+  if (dot < off * (now ? BACK : AWAY) || shaded(ROOM[now ? 1 : 0])) return 0; return next && dot > next * (now === 2 ? BACK : AWAY) ? 2 : 1;
 }
 
 export class Packed {
@@ -45,7 +45,7 @@ export class Packed {
   }
   settle(lot, eyes, dot) {
     if (!lot.parcel || lot.on) return; const { mesh, whole, far, now, parcel } = lot; lot.box ||= (mesh.updateWorldMatrix(true, false), whole.boundingBox.clone().applyMatrix4(mesh.matrixWorld));
-    const to = Math.min(...eyes.map((e) => level(now, lot.box.distanceToPoint(e) * dot, far.next?.off, (room) => shaded(lot.box, e, room)))); if (to === now) return; lot.on = true; this.busy(1);
+    const to = Math.min(...eyes.map((e) => level(now, lot.box.distanceToPoint(e) * dot, far.next?.off, (room) => shaded(lot.box, e, room), far.off))); if (to === now) return; lot.on = true; this.busy(1);
     this.ask({ parcel, far: [null, far, far.next][to] }).then((d) => this.swap(lot, to, d)).catch(() => {}).then(() => { lot.on = false; this.busy(-1); });
   }
   swap(lot, to, { lists: [p, l, i], far }) {

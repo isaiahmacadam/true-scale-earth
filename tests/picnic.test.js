@@ -26,7 +26,7 @@ const step = (g, secs, each = () => {}) => { for (let i = 0; i < secs * 30; i++)
 test('every picnic place has blankets on level grass, clear of trees and paths, and more of them on weekends', async () => {
   assert.ok(sites.length); for (const s of sites) {
     const few = await start(s, { d: WEEK }), many = await start(s); assert.ok(few.scene && many.scene, `${s.name}: no picnic`); const n = [few, many].map((g) => g.scene.parties.length); assert.ok(n[0] >= 1 && n[1] > n[0], `${s.name}: ${n} blankets on a weekday and on a Sunday`);
-    for (const q of many.scene.parties) { const { T, city } = many; for (const f of [-1.3, -.7, 0, .7, 1.3]) for (const e of [-1.1, -.5, 0, .5, 1.1]) { const [x, y] = q.at(f, e), z = q.level(f, e) - T.surface(x, y, T.ground(x, y) + 1); assert.ok(city.lawn(x, y), `${s.name}: no grass at ${x.toFixed(1)}, ${y.toFixed(1)}`); assert.ok(z > -.002 && z < .07, `${s.name}: the blanket is ${(z * 100).toFixed(0)} cm above the grass`); } }
+    for (const q of many.scene.parties) { const { T, city } = many; for (const f of [-1.3, -.7, 0, .7, 1.3]) for (const e of [-1.1, -.5, 0, .5, 1.1]) { const [x, y] = q.at(f, e), z = q.level(f, e) - T.surface(x, y, T.ground(x, y) + 1) - city.sward(x, y); assert.ok(city.lawn(x, y), `${s.name}: no grass at ${x.toFixed(1)}, ${y.toFixed(1)}`); assert.ok(z > -.002 && z < .07, `${s.name}: the blanket is ${(z * 100).toFixed(0)} cm above the grass`); } }
   }
 });
 

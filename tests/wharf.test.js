@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { joined, open } from '../src/world/wharf.js';
+import { DRY, SUNK, ashore, joined, open } from '../src/world/wharf.js';
 
 const water = () => -3, walk = [[0, 0], [4, 0], [4, 20], [0, 20]], place = [[-5, 20], [12, 20], [12, 34], [-5, 34]], list = [[3.5, walk], [3.4, place]];
 const long = (edges) => edges.reduce((n, [a, b]) => n + Math.hypot(b[0] - a[0], b[1] - a[1]), 0);
@@ -18,4 +18,7 @@ test('two piers at the same height never share a piece of deck', () => {
   for (const [i, [z, P]] of wharves.entries()) for (const [h, Q] of wharves.slice(i + 1)) { if (Math.abs(z - h) >= .35) continue; const [a, b, c, d] = [Math.max, Math.min].flatMap((far, k) => [0, 1].map((n) => far(...[P, Q].map((R) => (k ? Math.max : Math.min)(...R.map((p) => p[n]))))));
     let n = 0; for (let x = a + .25; x < c; x += .5) for (let y = b + .25; y < d; y += .5) if (on(P, x, y) && on(Q, x, y)) n++; if (n > 4) twice.push(`${Math.round((a + c) / 2)},${Math.round((b + d) / 2)}: ${n / 4} m2`); }
   assert.ok(wharves.length > 40); assert.deepEqual(twice, []);
+});
+test('a pier that is the boardwalk of a quay on the map lies below the paving there, one over the water does not', () => {
+  const quay = () => 3.35, half = (x) => (x < 2 ? 3.35 : -3); assert.equal(ashore(walk, quay, 3.52), 1); assert.equal(ashore(walk, water, 3.5), 0); assert.ok(Math.abs(ashore(walk, half, 3.52) - .5) < .1 && .5 < DRY); assert.ok(SUNK > .1);
 });

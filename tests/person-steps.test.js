@@ -8,7 +8,6 @@ import { decode } from '../src/world/person-library.js';
 import { BONES, LEGS, borrow, rig } from '../src/world/person-rig.js';
 import { pose } from '../src/world/person-motion.js';
 import { WEAR } from '../src/world/figures.js';
-import { fits } from '../src/world/person-harbour.js';
 import { People } from '../src/life/people.js';
 import { Manners } from '../src/life/manners.js';
 import { Slides, place } from './person-feet.js';
@@ -66,8 +65,6 @@ test('people hurry as much as they have to: some walk quicker, some jog a few st
   const M = new Manners({ list: [] }), at = (p, need, left) => p.pace * M.haste(p, need, left, p.pace); let jogs = 0, walks = 0;
   for (let k = 0; k < 60; k++) { const p = { pace: 1.05 + k % 6 * .09, height: 1, clip: 'walk' }, v = at(p, .3 + k % 10 * .12, .6 + k % 7 * .3); assert.ok(v > p.pace * 1.1 && v < 2.75); if (runs({ ...p, v })) jogs++; else walks++; for (const q of [{ holds: 'cup' }, { holds: 'phone' }, { wear: WEAR.tote }, { role: 'dog' }]) assert.ok(!runs({ ...p, ...q, v: at({ ...p, ...q }, 1.5, .5) })); }
   assert.ok(jogs > 8 && walks > 8, `${jogs} jog, ${walks} walk`);
-  // whoever is one of the new people stays one, whatever their pace, and so does everybody else
-  for (const wear of [0, WEAR.tote, WEAR.pack]) for (const holds of ['', 'pockets', 'cup', 'umbrella']) { const p = { role: 'walk', build: 'average', pace: 1.35, height: 1, n: 3, wear, holds }, kinds = [0, 1.35, 1.9, 2.6].map((v) => { p.v = v; p.clip = v ? People.prototype.moving.call(People.prototype, p) : People.prototype.standing(p); return fits(p); }); assert.equal(new Set(kinds).size, 1, `${holds} ${wear}: ${kinds}`); }
   // and nobody flickers between a walk and a run
   const p = { pace: 1.3, height: 1, clip: 'walk' }; let turns = 0; for (let i = 0; i < 300; i++) { p.v = 1.9 + .12 * sin(i / 5); const c = clip(p); if (c !== p.clip) turns++; p.clip = c; } assert.ok(turns < 2);
 });

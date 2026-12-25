@@ -3,7 +3,7 @@
   "neighbourhoods": [
     ["Coal Harbour", -250, 620], ["West End", -900, 150], ["English Bay", -1560, 200], ["Downtown", 200, -150], ["Gastown", 1130, -130],
     ["Chinatown", 1480, -480], ["Yaletown", 0, -1000], ["Crosstown", 800, -500], ["Granville Island", -1050, -1500], ["Olympic Village", 900, -1650],
-    ["Kitsilano", -2000, -1500], ["Fairview", -400, -2050], ["Strathcona", 2150, -500], ["Railtown", 1750, 100], ["Stanley Park", -1100, 1800],
+    ["Kitsilano", -2000, -1500], ["Fairview", -400, -2050], ["Strathcona", 2150, -500], ["Railtown", 1750, 100], ["Stanley Park", -1100, 1800], ["Lost Lagoon", -1560, 1390], ["Second Beach", -2150, 950],
     ["False Creek Flats", 2000, -1400], ["Mount Pleasant", 1500, -2050], ["Vanier Park", -1650, -850], ["Northeast False Creek", 1000, -950]
   ],
   "finds": [

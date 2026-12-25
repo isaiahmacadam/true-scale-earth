@@ -12,11 +12,14 @@ attribute float row;
 uniform highp sampler2D uPose;
 varying vec3 vOutfit;
 varying vec3 vTint;
+varying float vIndoors;
 void person(out vec3 result, out vec3 norm) {
   int y = int(row);
   vec4 place = texelFetch(uPose, ivec2(105,y),0);
   vec4 look = texelFetch(uPose, ivec2(106,y),0);
-  vec4 pt = vec4((position + blink * (look.z<0.?0.:look.w)) / 16000., 1.);
+  // look.w: how far the eyes are shut, and 2 more for whoever is indoors
+  vIndoors=step(2.,look.w);
+  vec4 pt = vec4((position + blink * (look.z<0.?0.:look.w-2.*vIndoors)) / 16000., 1.);
   vec4 a=vec4(0.), b=vec4(0.), c=vec4(0.);
   for(int i=0;i<4;i++) {
     if(weight[i]==0.) break;
@@ -40,6 +43,7 @@ const sample = /* glsl */`
 uniform highp sampler2DArray uClothes;
 varying vec3 vOutfit;
 varying vec3 vTint;
+varying float vIndoors;
 vec3 cloth() {
   if(vOutfit.z<0.) return vTint;
   vec4 pixel=texture(uClothes,vOutfit);
@@ -51,8 +55,8 @@ function materials(table, layers) {
   const uniforms = {uPose:{value:table},uClothes:{value:layers}};
   const mat = patch(new THREE.MeshStandardMaterial({side:THREE.DoubleSide, roughness:.88}), {
     key:'harbour', uniforms, vPars:pose, vMain:'transformed=posed;',
-    fPars:sample, fColor:'diffuseColor.rgb=cloth(); float ao=skyOpen(vW); occ=ambient(ao)*mix(.78,1.,smoothstep(-.9,.5,N.y)); occS=mix(.3,.9,ao); rough_-=.14*uWet;',
-    fNormal:'if(!gl_FrontFacing) normal=-normal;',
+    fPars:sample, fColor:'diffuseColor.rgb=cloth(); float ao=skyOpen(vW); occ=ambient(ao)*mix(.78,1.,smoothstep(-.9,.5,N.y)); occS=mix(.3,.9,ao); rough_-=.14*uWet;\n'
+      + '// indoors, where the lamps of the ground do not reach: lamps and daylight of the building, as in figures.js\nif(vIndoors>.5){ float up=mix(.62,1.,smoothstep(-.6,.9,N.y)); occ=max(occ,.9*up); emi+=diffuseColor.rgb*vec3(1.,.88,.70)*.20*up; }',
     after(s) { s.vertexShader=s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 posed,objectNormal; person(posed,objectNormal);'); },
   });
   const depth = new THREE.MeshDepthMaterial({side:THREE.DoubleSide});
@@ -69,10 +73,11 @@ function materials(table, layers) {
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
-    // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away.
+    // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away,
+    // and what they carry.
     // Everybody keeps their place in it for as long as they are drawn, so walking past a crowd sends nothing to the graphics card again.
     const n=42000,indices=172000;
-    this.slots=Array.from({length:69},(_,row)=>({row,start:0,offset:0}));
+    this.slots=Array.from({length:104},(_,row)=>({row,start:0,offset:0}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
