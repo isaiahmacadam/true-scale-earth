@@ -28,9 +28,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     const visits = Math.max(...sums.map((s) => s[2])), starts = Math.max(...sums.map((s) => s[3])), v = verdict(visits, starts); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
     for (const [name, from, n, m] of sums.slice(1)) console.log(`      since ${name}, ${from} 00:00 UTC: ${n} visits, ${m} starts (up to four hours old)`);
     if (!v.ok) { console.log('Move the website to a host without this limit now.'); process.exitCode = 1; }
-    if (process.argv[2] === 'never') { const sums = {}; for (const w of words()) { sums[w] = await sum(PATHS.ride + w, day(month())); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
+    if (process.argv[2] === 'rides') { const sums = {}, from = day(30 + Math.floor(Date.now() / 36e5) % 24);      // another day in each hour, for the same reason
+      for (const w of words()) { sums[w] = await sum(PATHS.ride + w, from); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
   }
-}
-if (process.argv[2] === 'rides') for (const p of ['/ride/iphone_held-30_light_many-stalls_graphics', '/ride/windows-chrome_held-30_light_few-stalls_graphics', '/start']) for (const q of ['', '?start=2026-11-10', '?start=2026-12-25', '?start=2026-12-24&end=2026-12-25', '?start=2026-10-0' + (1 + new Date().getMinutes() % 9)]) {
-  const r = await fetch(`https://${COUNTER}.goatcounter.com/counter/${p}.json${q}`); console.log('ASK', p, q, r.status, (await r.text()).slice(0, 90), r.headers.get('cache-control'), r.headers.get('age'), r.headers.get('date'), r.headers.get('expires')); await new Promise((d) => setTimeout(d, 600));
 }
