@@ -190,9 +190,10 @@ export function patch(mat, h = {}) {
         #endif
         wp_ = modelMatrix * wp_; vW = wp_.xyz; vWN = mat3(modelMatrix) * wn_;
         #include <project_vertex>\n${h.vEnd || ''}`);
+    if (h.light) s.fragmentShader = s.fragmentShader.replace(/#include <roughnessmap_fragment>[^]*(?=#include <opaque_fragment>)/, () => `${h.fColor || ''}\n${h.light}\n#define NO_HAZE\n`);      // its own light instead of all of this, haze and all, see plain.js
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${same ? COMMON : LOOKED}\n${h.fPars || ''}`)
-      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1., bounce_ = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1., bounce_ = 1.; vec3 N = ${h.light ? 'vec3(0., 1., 0.)' : 'normalize(vWN)'}; vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
       .replace('#include <roughnessmap_fragment>', `${h.fColor || ''}\nfloat roughnessFactor = rough_;`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal_;')
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${h.fNormal || ''}`)
