@@ -9,7 +9,7 @@ import { BAY, BELOW, STYLE, paintOf } from './styles.js';
 import { shine } from './shine.js';
 import { blockOf, tipsOf } from './box.js';
 import { EAVES, pitched, shingles } from './pitched.js';
-import { BOX, canopies, homesOf, porches, rail, runs } from './homes.js';
+import { BOX, backed, canopies, homesOf, porches, rail, runs, unblocked, wholeWall } from './homes.js';
 import { trimmed } from './ledges.js';
 import * as COLUMNS from './columns.js';
 import { bends, dip, fold, ramps } from './ramps.js';
@@ -488,7 +488,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
       const nx = (by - ay) / L, ny = -(bx - ax) / L, s0 = nx * ay - ny * ax, line = [[0, at], ...bends, [L, bt]];
       const h = (u) => { let j = 1; while (j < line.length - 1 && u > line[j][0]) j++; const [a, za] = line[j - 1], [b, zb] = line[j]; return za + (zb - za) * (u - a) / (b - a || 1); };
       // plain shop windows: not between real fronts and not on a side that looks at no street, such as a lane or a yard. The other sides of the building keep them
-      const cut = solid ? openings(own, ax, ay, nx, ny, L, z0, h) : null, back = solid && backs((ax + bx) / 2, (ay + by) / 2, nx, ny), st = back || own.real && cut && (cut.length || L < 3) ? { ...own, flags: own.flags | REAL | (back > 1 ? LANE : 0) } : own, por = st.box ? BOX : porches(st, r, i, L, z1 - Math.max(z0, st.front)), dye = st.style !== STYLE.house ? por : st.paint < 96 ? st.paint : door && nx * door.nx + ny * door.ny > .999 && Math.abs(nx * ax + ny * ay - door.at) < .1 ? 97 : 96;
+      const cut = solid ? openings(own, ax, ay, nx, ny, L, z0, h) : null, back = solid && backs((ax + bx) / 2, (ay + by) / 2, nx, ny), st = back || own.real && cut && (cut.length || L < 3) ? { ...own, flags: own.flags | REAL | (back > 1 ? LANE : 0) } : own, wall = wholeWall(r, i, z1), por = st.box ? BOX : porches(st, wall.ring, wall.i, wall.L, z1 - Math.max(z0, st.front)), dye = st.style !== STYLE.house ? por : st.paint < 96 ? st.paint : door && nx * door.nx + ny * door.ny > .999 && Math.abs(nx * ax + ny * ay - door.at) < .1 ? 97 : 96;
       const high = st.style === STYLE.house && (at !== bt || bends.length) ? Math.min(at, bt) + .35 : z1, piece = (u, w, lo) => { // the wall from u to w along it, from lo up to its edge
         const bend = bends.find((q) => u < q[0] - .01 && w > q[0] + .01); if (bend) { piece(u, bend[0], lo); piece(bend[0], w, lo); return; }
         const hu = h(u), hw = h(w), p = [[u, lo], [w, lo], [w, hw], [u, hu]].map(([s, z]) => [ax + (bx - ax) * s / L, ay + (by - ay) * s / L, z, s]), k = P.n / 3; for (const [x, y, z, s] of p) V(x, y, z, nx, ny, 0, along + s, z - st.front, st.blind ? 1.5 : whole || L, high - st.front, st, st.rgb, dye);
@@ -505,7 +505,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
       // what stands on something else is solid too, from its foot up: nobody on the street gets there, but whoever flies does
       const top = Math.max(at, bt, ...bends.map((q) => q[1])); if (solid) segs.push(ax + ox, ay + oy, bx + ox, by + oy, top); else if (raised && top - z0 > .5) raised.push(ax + ox, ay + oy, bx + ox, by + oy, top, z0);
       if (solid) canopies(st, r[i], [bx, by], L, z0, (t, z, w) => balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, 2, 78, 80, 80));
-      if (por) runs(por, st, L, z0, z1, (t, z, w) => cut?.some((f) => z < f.top + .1 && t + w / 2 > f.u && t - w / 2 < f.u + f.W) || balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, ...rail(st)));
+      if (por) runs(por, st, wall.L, z0, z1, (m, z, w) => { const t = m - wall.from; if (t < 0 || t >= L || !backed(wall, m, z, w) || cut?.some((f) => z < f.top + .1 && t + w / 2 > f.u && t - w / 2 < f.u + f.W)) return; balc.push(ax + (bx - ax) / L * t + ox, ay + (by - ay) / L * t + oy, z, Math.atan2(ny, nx), w, ...rail(st)); });
     }
   };
   // The edge of a flat roof on a house or a garage: a board that stands out over the walls, or since the nineties a thin dark cap
@@ -586,7 +586,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
     mv += nv * 3; mi += ni; mr += nr * 3;
   }
   const moved = apart(faces, P.a); for (const f of shops) if (f.done) { const m = moved(f.unit); f.a = [f.a[0] - f.o[0] * m, f.a[1] - f.o[1] * m]; }
-  return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(balc), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
+  return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(unblocked(balc, faces, ox, oy)), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
 }
 
 function buildBody(d, homes, signs, ox, oy, g, id, shells) {

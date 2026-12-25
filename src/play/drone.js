@@ -12,7 +12,6 @@ const START = 24, TILT = -.2, HURRY = 5,                    // m, radians and se
   FIRST = 45000, AGAIN = 12000,                           // ms: how long the list of keys stays, on the first flight and later
   AHEAD = 90, SWING = 60;                                 // m and m/s: from high up you see what lies ahead, so the city lives around a place that far in front, and that place moves no faster
 
-const HUMS = import.meta.env?.VITE_NEW_SOUNDS === '1';      // a sound that never stops is only heard in trial builds until the maintainer has listened to it and likes it
 let rotors = null;                                        // its sound, one for all flights
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -49,7 +48,7 @@ export class Drone extends Photo {
   step(dt) {
     if (this.back) return this.wait(dt); const w = this.wish(), { f } = this; w.up = clamp(w.up + this.held('Space') - this.held('KeyC'), -1, 1);
     if (this.rises > 0) { this.rises = w.ahead || w.side || w.up || f.high() >= START - .3 ? 0 : this.rises - dt; if (this.rises) { w.up = clamp((START - f.high()) / 8, .2, 1); if (!w.tip) f.tip += (TILT - f.tip) * (1 - Math.exp(-dt / 1.1)); } }
-    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); if (HUMS) rotors.update(dt, f.v, f.spin[0]); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
+    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); rotors.update(dt, f.v, f.spin[0]); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
   }
   end() { this.woods.off(); rotors.end(); return super.end(); }
   // how fast, how high and where

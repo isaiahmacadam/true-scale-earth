@@ -4,7 +4,7 @@ This is a desktop WebGL integration of Microsoft's Rocketbox characters. See CRE
 
 ## See the change
 
-Run `npm ci` and `npm run dev`. Start a Vancouver ride in a desktop browser with people enabled. The development server shows the new cast. A normal build keeps the original crowd until the maintainer has seen the new one: build with `VITE_PEOPLE=new` to turn it on. Append `?person=old` to compare the original crowd. The existing `?person=new` single-person experiment still runs on its own.
+Run `npm ci` and `npm run dev`. Start a Vancouver ride in a desktop browser with people enabled. Every build shows the new cast. To compare the original crowd, append `?person=old` or build with `VITE_PEOPLE=old`. The existing `?person=new` single-person experiment still runs on its own.
 
 There are 55 people and 120 outfits, including 24 looks on seven runners. The others comprise 48 street, 18 office, 22 outerwear and eight work looks. Keys 116–120 have ordinary clothing. Their five fictional circumstances are authoring notes only. The game does not infer housing status or assign people to neighbourhoods from appearance.
 

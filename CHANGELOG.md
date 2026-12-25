@@ -4,8 +4,11 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Balconies hang on a wall, or not at all: about 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
+- 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
+- A slight motion blur for turns, if you like one: switch it on in the settings under More. It is off unless you do, and phones do without it.
 - Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
 - Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
@@ -30,7 +33,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.
-- Take off with a small drone, from wherever you stand: it comes after the scooter when you press V, and G or the new button at the top starts it at once. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, fastest on its way down, rocks a little in the wind high up and on windy days, stops at walls, and the city goes on below. On a phone it is in the row of vehicles and in the menu: the left thumb flies, the right one looks.
+- Take off with a small drone, from wherever you stand: it comes after the scooter when you press V, and G or the new button at the top starts it at once. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, fastest on its way down, rocks a little in the wind high up and on windy days, stops at walls, and the city goes on below. Its motors sound higher and louder the harder they work. On a phone it is in the row of vehicles and in the menu: the left thumb flies, the right one looks.
 - Seen from above, far trees no longer lay their trunks flat over the street.
 - On iPhones and Macs the first minute of a first ride no longer stops for a moment again and again. What used to be prepared during the ride is now ready before it.
 - Streets, sidewalks and lawns are coloured with less work, and not one dot of them looks different.
