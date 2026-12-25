@@ -1,17 +1,13 @@
-# On this branch only, never for main: which part of a drawing program is slow to translate on Windows
+# On this branch only, never for main: two versions of the start, one after the other on the same Windows computer, because GitHub's computers differ up to double
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  firefox:
-    runs-on: windows-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        part: ['1/10', '2/10', '3/10', '4/10', '5/10', '6/10', '7/10', '8/10', '9/10', '10/10']
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,4 +15,32 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      - run: node lab/time.mjs ${{ matrix.part }}
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: git apply lab/0001-*.patch && npm run build && mv dist one && git apply lab/0002-*.patch && npm run build && mv dist two && mkdir both && mv one two both/
+      - uses: actions/upload-artifact@v7
+        with:
+          name: both
+          path: both
+          retention-days: 1
+  firefox:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        order: ['one two', 'two one', 'one two one']
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: both
+          path: both
+      - shell: bash
+        run: for v in ${{ matrix.order }}; do echo "== $v"; DIST=both/$v PROGRAMS=1 node tools/check-firefox.mjs || true; done
