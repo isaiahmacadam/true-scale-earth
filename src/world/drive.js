@@ -8,7 +8,6 @@ import { Contact, Pool } from './scatter.js';
 import { slim } from './slim.js';
 import { BUS, POLE, CAR_AXLES, CAR_SIZE, LAMP, TAXI, carShape, carTone, poles, PLACES, busSigns, taxiSign, turningWheel, allParts } from './cars.js';
 import { SIGNAL, BIKE_SIGNAL, KINDS } from './props.js';
-import { HIGH as WIRE, Wires, wire } from './wires.js';
 import { Network } from '../life/network.js';
 import { Traffic } from '../life/traffic.js';
 import { drivingShare } from '../life/day.js';
@@ -54,8 +53,8 @@ export class Drive {
     this.halo.frustumCulled = false; this.halo.renderOrder = 5; this.beams.m.renderOrder = 4; this.beams.m.receiveShadow = false; scene.add(this.halo);
   }
   start(data) { this.net = new Network(data); this.t = new Traffic(this.net, this.terrain); this.version = -1; }
-  // the streets with trolley wires, once their file is there
-  hang(data) { if (!this.net || !data?.lines) return; wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); }
+  // the streets with trolley wires, once their file and wires.js are there. pair: how high a pair of wires hangs
+  hang(data, { HIGH, Wires, wire }) { if (!this.net || !data?.lines) return; wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); this.pair = HIGH; }
   set(level) { this.t?.set(level); }
   get cars() { return this.t?.cars || []; }
 
@@ -88,7 +87,7 @@ export class Drive {
   // the poles of a trolley bus follow the wire behind it, and come down where the wires end
   pole(v, c, s, z, tl) {
     const x = v.x + c * POLE.x, y = v.y + s * POLE.x, h = z + POLE.y + POLE.x * tl, T = this.terrain; this.t.behind(v, CAR_AXLES[BUS][0] - POLE.x + POLE.L * .93, P); v.up = (v.up ?? 1) + ((v.wire ? 1 : 0) - (v.up ?? 1)) * .04;
-    const a = Math.atan2(y - P.y, x - P.x), up = T.surface(P.x, P.y, v.z + 1) + WIRE - h; this.poles.put(x, y, h, v.a + Math.atan2(Math.sin(a - v.a), Math.cos(a - v.a)) * v.up, 1, 1, 1, WHITE, -Math.asin(Math.max(0, Math.min(.7, up * v.up / POLE.L))) + v.tilt * (1 - v.up), true);
+    const a = Math.atan2(y - P.y, x - P.x), up = T.surface(P.x, P.y, v.z + 1) + this.pair - h; this.poles.put(x, y, h, v.a + Math.atan2(Math.sin(a - v.a), Math.cos(a - v.a)) * v.up, 1, 1, 1, WHITE, -Math.asin(Math.max(0, Math.min(.7, up * v.up / POLE.L))) + v.tilt * (1 - v.up), true);
   }
 
   // every traffic light within sight shows what the cars go by

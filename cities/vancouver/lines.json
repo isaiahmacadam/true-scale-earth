@@ -13,7 +13,9 @@
     "Limits: about habits and the city, never about how somebody looks, speaks or lives. No real people, businesses or brands. No crime, no drugs, nothing that needs an insult to work.",
     "Lines without why are plain greetings that need no explanation."
   ],
-  "places": {},
+  "places": {
+    "the corner of Hastings and Homer": {"box": [712, -125, 765, -85]}
+  },
   "lines": [
     {"say": "Morning!", "from": 6, "to": 11},
     {"say": "Hi there."},
@@ -40,6 +42,12 @@
     {"say": "It's only a drizzle.", "sky": "rain", "why": "Any rain you can see through counts as a drizzle here."},
     {"say": "Umbrella? For this?", "sky": "rain", "who": ["bare"], "source": "https://dailyhive.com/vancouver/unwritten-rain-rules-vancouver", "why": "Locals wear a hood and are a little proud of it."},
     {"say": "I own four umbrellas. All of them are at work.", "sky": "rain", "who": ["bare"], "why": "Umbrellas are always in the other place."},
+    {"say": "They gave me a free stress test.", "then": ["What did it say?", "Rent."], "at": ["the corner of Hastings and Homer"], "why": "Stress tests are offered at a table on this sidewalk, and rent is what everybody here worries about."},
+    {"say": "I took the personality test.", "then": ["What did you get?", "A brochure."], "at": ["the corner of Hastings and Homer"], "why": "Free personality tests have been offered at this corner for decades."},
+    {"say": "I only went in to get out of the rain.", "then": ["When was that?", "Level three."], "at": ["the corner of Hastings and Homer"], "sky": "rain", "why": "Whoever steps in is offered the next course."},
+    {"say": "They said the first one's free.", "then": "So did the ski hill.", "at": ["the corner of Hastings and Homer"], "why": "The first lesson is free, the season pass is not."},
+    {"say": "Clipboard. Look at your phone.", "then": "It's off.", "at": ["the corner of Hastings and Homer"], "why": "How people here walk past anybody with a clipboard."},
+    {"say": "No running, eh?", "at": ["the corner of Hastings and Homer"], "you": ["foot", "still"], "why": "People like to race through anything with doors."},
     {"say": "Eleven days of rain in a row...", "then": ["And you're complaining?", "I know. I'm too spoiled."], "sky": "rain", "why": "Long rainy stretches are normal here, and people complain about them in a city they would never leave."},
     {"say": "Is it raining?", "then": "It's been raining since Tuesday.", "sky": "rain", "why": "People have stopped noticing it."},
     {"say": "We needed the rain.", "then": "We've needed it since October.", "sky": "rain", "months": [11, 12, 1, 2, 3], "source": "https://dailyhive.com/vancouver/unwritten-rain-rules-vancouver", "why": "What people say after complaining about it."},

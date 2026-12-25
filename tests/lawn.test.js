@@ -27,7 +27,10 @@ test('fewer blades are left further away, so that a lawn costs little', () => { 
 test('a phone draws half as many blades', () => { const n = (low) => new Lawn(new THREE.Scene(), city, T, low).rings[0].g.drawRange.count; assert.ok(n(true) < n(false) * .55); });
 test('the map of worn lawns is drawn again when something in it changed, not for a tile that came somewhere else', () => {
   const w = new Lawn(new THREE.Scene(), city, T).wear, was = [city.version, city.near], wait = () => { let n = 0; for (let i = 0; i < 90; i++) n += w.update(X, Y); return n; }, here = [...city.tiles.values()]; city.near = () => here; assert.equal(w.update(X, Y), true);
-  assert.equal(wait(), 0); city.version = (was[0] || 0) + 1; assert.equal(wait(), 0, 'a tile far away'); const t = here[0], trees = t.trees; t.trees = trees.slice(); city.version++; assert.equal(wait(), 1, 'new trees'); t.trees = trees; [city.version, city.near] = was; assert.equal(w.update(X + 40, Y), true, 'after a ride of 40 m');
+  assert.equal(wait(), 0); city.version = (was[0] || 0) + 1; assert.equal(wait(), 0, 'a tile far away'); const t = here[0], trees = t.trees; t.trees = trees.slice(); city.version++; assert.equal(wait(), 1, 'new trees'); t.trees = trees; [city.version, city.near] = was;
+  // after a ride of 40 m, in small steps: until it is done the last map stays where it was, and then it is the same as one made at once
+  const N = U.uLitter.value.image.width, map = () => U.uLitter.value.image.data.slice(N * N * 12), at = () => TURF_AT.uTurfAt.value.toArray().join(), before = map(), place = at(); let n = 1; while (!w.update(X + 40, Y)) { n++; assert.equal(at(), place); assert.ok(n < 100); } assert.ok(n > 5, `${n} steps`); assert.notEqual(at(), place); const steps = map(); assert.notDeepEqual(steps, before);
+  const one = new Lawn(new THREE.Scene(), city, T).wear; assert.equal(one.update(X + 40, Y), true, 'the first one, and one after a jump, at once'); assert.deepEqual(map(), steps);
 });
 test('the edge of the paving is known to a quarter of a metre', () => {
   // what the map says about the square metre around a point: how much of it is paved
@@ -54,7 +57,7 @@ test('blades stand on the lawn as it is drawn, and a curb counts as paving', asy
 });
 test('the map of the paths is drawn again when the exact ground comes after its tile', () => {
   const l = new Lawn(new THREE.Scene(), city, T), feet = [...city.tiles.values()].map((t) => [t, t.foot]), was = city.floors, paved = () => l.wear.hard.reduce((n, v) => n + (v > .5), 0); for (const [t] of feet) t.foot = undefined; l.wear.update(X, Y); assert.equal(paved(), 0);
-  for (const [t, f] of feet) t.foot = f; city.floors = (was || 0) + 1; for (let n = 0; n < 12; n++) l.wear.update(X, Y); assert.ok(paved() > 500, `${paved()} square metres are known to be paved: grass would grow on the paths`); city.floors = was;
+  for (const [t, f] of feet) t.foot = f; city.floors = (was || 0) + 1; for (let n = 0; n < 60; n++) l.wear.update(X, Y); assert.ok(paved() > 500, `${paved()} square metres are known to be paved: grass would grow on the paths`); city.floors = was;
 });
 test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.ok(dryness(196) < .15, 'still green in the middle of July, when most visitors begin'); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {

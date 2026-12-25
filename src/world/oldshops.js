@@ -35,8 +35,9 @@ export function lunette(F, f, m, r, sp, d, { x, z, W, H, type, seed }, n = 12) {
 
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 // Words inside a frame of four corners (left, right, then up), in one of FONTS; they keep their proportions and use as much of it as fits.
-// lit: 0 painted, 1 with a light on them after dark, 2 a sign that shines by itself while the shop is open.
-export function write(F, corners, say, ink, { font = 'bold', lit = 0, space = 0, type = 'cafe' } = {}) { if (real(F) && say) of(F.s).words.push({ at: corners.flatMap(([x, y, z]) => [x, z, -y]), say, col: rgb(ink), glow: lit, font: FONTS.indexOf(font), space, type: TYPES.indexOf(type) }); }
+// lit: 0 painted, 1 with a light on them after dark, 2 a sign that shines by itself while the shop is open. art: a drawing in its own colours
+// in place of the words, as the emblems of shops.json: { wide, parts: [{ d, ink, line }] } in a frame 100 high.
+export function write(F, corners, say, ink, { font = 'bold', lit = 0, space = 0, type = 'cafe', art } = {}) { if (real(F) && say) of(F.s).words.push({ at: corners.flatMap(([x, y, z]) => [x, z, -y]), say, col: rgb(ink), glow: lit + (art ? 3 : 0), font: FONTS.indexOf(font), space, type: TYPES.indexOf(type), ...(art && { art }) }); }
 export const onWall = (f, u0, z0, u1, z1, d) => [f(u0, z0, d), f(u1, z0, d), f(u1, z1, d), f(u0, z1, d)];
 
 // What kind of shop it is, where its description only says roughly.

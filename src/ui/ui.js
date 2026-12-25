@@ -6,7 +6,7 @@ import './touch.css';
 import { HELP, SOURCE } from '../settings.js'; import { CREDIT, PLEDGE } from './credit.js';
 import { way as loading } from '../intro/way.js';
 import { area, at, box, measure, own, title, barred } from './screen.js';
-import { slides } from './slide.js'; import { fingers, taps } from './fingers.js'; import { Steps } from './steps.js'; import { show } from './theme.js';
+import { slides } from './slide.js'; import { fingers, taps } from './fingers.js'; import { show } from './theme.js';
 import { apple } from '../sound/unlock.js';
 const icon = { drone: '<circle cx="5.500" cy="6" r="3"/><circle cx="18.500" cy="6" r="3"/><circle cx="5.500" cy="18" r="3"/><circle cx="18.500" cy="18" r="3"/><path d="M7.700 8.200 10 10.500M16.300 8.200 14 10.500M7.700 15.800 10 13.500M16.300 15.800 14 13.500"/><rect x="9.500" y="9.500" width="5" height="5" rx="1.500"/>', map: '<path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>', sky: '<circle cx="9" cy="9" r="3.500"/><path d="M9 2v1.500M2 9h1.500M4 4l1 1M14 4l-1 1M8 20h9a3.500 3.500 0 0 0 0-7 5 5 0 0 0-9.500 1.500A2.800 2.800 0 0 0 8 20z"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', pause: '<path d="M8.500 5v14M15.500 5v14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', sound: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>', rest: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', home: '<path d="M12 21c4-5 6-8 6-11a6 6 0 0 0-12 0c0 3 2 6 6 11z"/><circle cx="12" cy="10" r="2"/>', info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.01"/>', flag: '<path d="M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>' };
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
@@ -50,7 +50,8 @@ export class UI {
     this.q('.offer').onclick = () => on.rest(); this.q('.aboard').onclick = () => on.go(this.boards);
     root.querySelectorAll('[data-p]').forEach((b) => b.onclick = () => b.dataset.p === 'map' ? on.map(true) : b.dataset.p === 'rest' ? on.rest() : b.dataset.p === 'drone' ? on.drone(b.blur()) : b.dataset.p === 'pause' ? on.pause(!this.paused) : this.panel(b.dataset.p)); this.mode(`Mode ${on.state.mode}`); root.querySelectorAll('[data-a]').forEach((b) => b.onclick = (e) => { if (!b.dataset.held || !e.detail) on[b.dataset.a](); });
     root.addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur?.(); });   // so that Space jumps instead of pressing the last button again
-    this.steps = new Steps(this); this.speedEl = this.q('.speed b'); this.miniCv = this.q('.mini canvas');
+    this.steps = { open: () => true, read() {}, go() {}, start() {} };      // see learn()
+    this.speedEl = this.q('.speed b'); this.miniCv = this.q('.mini canvas');
   }
   // the buttons that only a finger needs: the menu, the vehicle button and its row
   fingers() {
@@ -105,6 +106,8 @@ export class UI {
   // the camera is locked to the mouse: for as long as the cursor is gone, a line says how to get it back
   gone(is) { this.q('.gone').classList.toggle('off', !is); }
   pilot(on) { this.q('.pilot').classList.toggle('off', !on); }
+  // What steps through the menus with a controller comes a moment after the start, which waits for enough. Until it is there no button of one does anything, so that nothing is pressed by accident
+  learn() { import('./steps.js').then(({ Steps }) => { this.steps = new Steps(this); }).catch(() => { this.steps.open = () => false; }); }
   // the sheet beside the city while the game is paused, see pause.js. d: where you are and what it is like there, or false to take it away
   pause(d) { this.halted = d; if (this.paused) this.paused.leave(); this.paused = null; if (d) import('./pause.js').then((m) => { if (this.halted !== d) return; const e = m.halt(this, d, { el, esc }); this.paused = { leave: () => m.leave(e), renew: (d) => m.renew(this, e, d, { esc }) }; }); }
   again(text) { for (const e of this.go.querySelectorAll('span')) e.textContent = text; }      // what the start button says to someone who carries on

@@ -69,6 +69,9 @@ export function leafMaterial(far) {
   });
 }
 
+// bark with moss on its upper side
+export const mossy = () => patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { key: 'mossylog', shadowAt: 'vW + vec3(0., 7., 0.)', vPars: 'attribute vec4 kit;', fColor: 'float moss_ = smoothstep(.1, .75, N.y + fbm(vW.xz * 2.7 + vW.y) - .35); vec3 bk_ = texture(uSurf, vec3(vW.x * .9 + vW.z * .9, vW.y * .5, 14.)).rgb; diffuseColor.rgb *= mix(vec3(dot(bk_, vec3(.4))), bk_, .35) * 4.5; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .085, .018) * (.7 + .8 * vnoise(vW.xz * 23.)), moss_ * .9); occ = ambient(skyOpen(vW)) * .8; occS = .2;' });
+
 // whether a fallen trunk lies on forest floor along its whole length, and does not reach out over a path
 export function clear(city, x, y, a, l) { const c = Math.cos(a), s = Math.sin(a); for (let t = -l / 2 - .5; t < l / 2 + 1; t += .7) for (const o of [-.7, .7]) if (!city.wood(x + c * t - s * o, y + s * t + c * o)) return false; return true; }
 
@@ -76,7 +79,7 @@ export class Undergrowth {
   constructor(scene, city, terrain) {
     this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.floors = -1; this.beds = []; this.reach = this.more = 1; this.far = { value: REACH }; this.beside = null;      // beside(x, y): metres inside a trail, see trails.js
     const leaf = leafMaterial(this.far);
-    const wood = this.wood = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { key: 'mossylog', shadowAt: 'vW + vec3(0., 7., 0.)', vPars: 'attribute vec4 kit;', fColor: 'float moss_ = smoothstep(.1, .75, N.y + fbm(vW.xz * 2.7 + vW.y) - .35); vec3 bk_ = texture(uSurf, vec3(vW.x * .9 + vW.z * .9, vW.y * .5, 14.)).rgb; diffuseColor.rgb *= mix(vec3(dot(bk_, vec3(.4))), bk_, .35) * 4.5; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.05, .085, .018) * (.7 + .8 * vnoise(vW.xz * 23.)), moss_ * .9); occ = ambient(skyOpen(vW)) * .8; occS = .2;' });
+    const wood = this.wood = mossy();
     this.leaf = leaf; this.pools = [new Pool(scene, fern(), leaf, 2400, { cast: false }), new Pool(scene, bush(), leaf, 900, { cast: false }), new Pool(scene, log(), wood, 60, { cast: false }), new Pool(scene, thicket(), leaf, 620, { cast: false }), new Pool(scene, tuft(), leaf, 1500, { cast: false })];
   }
   // shrubs that a model planted in its beds, see shrub() in site.js
