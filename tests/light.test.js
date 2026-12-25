@@ -24,9 +24,15 @@ test('shade by day has tones: it opens with height, darkens at a wall, and sunli
   assert.match(body('skyOpen'), /deep\(p, u\)/); assert.match(body('wallOpen'), /deep\(p, u\)/); assert.match(body('thrown'), /around\(/); assert.match(body('cityShadow'), /u\.y \* uStrip\.x/);
   const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; patch(new THREE.MeshStandardMaterial(), { key: 'day' }).onBeforeCompile(s); assert.match(s.fragmentShader.replace(COMMON, ''), /thrown\(/);
 });
+test('the shade is worked out in bands that cover every row of the city once, each with two rows of its neighbours on either side', () => {
+  let to = null; const rows = new Set(), r = { getRenderTarget: () => null, setRenderTarget: (t) => { to = t; }, autoClear: true, render: (scene) => { const { material } = scene.children[0], { uAt } = shade.uniforms;
+    if (material === shade.mat) assert.ok(to === shade.band && Math.abs(uAt.value.y * shade.rows - to.height) < 1e-6 && Math.abs(uAt.value.x * shade.rows - rows.size + 2) < 1e-6); if (material !== shade.even) return;
+    const { x, y, z, w } = to.viewport; assert.ok(to === shade.rt && x === 0 && z === to.width && uAt.value.x === y && w + 4 <= shade.band.height); for (let i = 0; i < w; i++) { assert.ok(!rows.has(y + i)); rows.add(y + i); } } }, was = U.uStrip.value.clone();
+  const shade = new Shade(r, { w: 4, h: 4, cm: new Uint16Array(16) }, [0, 0, 900, 6100]); shade.update(new THREE.Vector3(.4, .6, .2)); assert.equal(rows.size, shade.low.w); assert.equal(Math.max(...rows), shade.low.w - 1); U.uStrip.value.copy(was);
+});
 test('the strip with thrown back light sits above the shade of the city and never runs into it', () => {
   const made = [], r = { getRenderTarget: () => null, setRenderTarget: () => {}, render: (scene) => made.push(scene.children[0].material), autoClear: true }, was = U.uStrip.value.clone(), cm = new Uint16Array(16);
   const shade = new Shade(r, { w: 4, h: 4, cm }, [0, 0, 9000, 6000]), [low, wide] = U.uStrip.value.toArray();
   assert.equal(shade.rt.width, 3000); assert.equal(shade.low.w, 2000); assert.equal(shade.top.y, 2000); assert.equal(shade.top.y + shade.top.w, shade.rt.height); assert.ok(Math.abs(low - shade.low.w / shade.rt.height) < 1e-9); assert.ok(Math.abs(wide * 2 - shade.top.z / shade.rt.width) < 1e-9);
-  shade.update(new THREE.Vector3(.4, .6, .2)); assert.deepEqual(made, [shade.mat, shade.around, shade.copy]); shade.update(new THREE.Vector3(.401, .6, .2)); assert.equal(made.length, 3, 'worked out again only when the sun has moved'); U.uStrip.value.copy(was);
+  shade.update(new THREE.Vector3(.4, .6, .2)); assert.deepEqual(made, [...Array(8).fill([shade.mat, shade.even]).flat(), shade.around, shade.copy]); shade.update(new THREE.Vector3(.401, .6, .2)); assert.equal(made.length, 18, 'worked out again only when the sun has moved'); U.uStrip.value.copy(was);
 });
