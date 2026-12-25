@@ -136,6 +136,9 @@ const area = (p) => { let a = 0; for (let i = 0; i < p.length; i++) { const q = 
 // how far the fourth corner of a panel lies above or below the plane through the other three, m
 const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [(k + 1) % 3, (k + 2) % 3]; return (b[i] - a[i]) * (c[j] - a[j]) - (b[j] - a[j]) * (c[i] - a[i]); }); return Math.abs(n[2]) < .1 ? 0 : Math.abs([0, 1, 2].reduce((s, k) => s + n[k] * (d[k] - a[k]), 0) / n[2]); };
 
+// does all of a piece lie on the outer side of one edge of the quad? Then there is nothing to cut, and most pieces are nowhere near
+const beside = (poly, quad) => { for (let e = 0; e < 4; e++) { const a = quad[e], b = quad[(e + 1) % 4]; let out = true; for (let i = 0; i < poly.length && out; i++) out = (b[0] - a[0]) * (poly[i][1] - a[1]) - (b[1] - a[1]) * (poly[i][0] - a[0]) < 0; if (out) return true; } return false; };
+
 export class Site {
   constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
 
@@ -212,7 +215,7 @@ export class Site {
   }
   pave(poly, style, from = 0) {
     for (let i = from; i < this.bands.length; i++) {
-      const { quad, style: other, on } = this.bands[i]; if (on && on !== style) continue; let rest = poly; const off = [];
+      const { quad, style: other, on } = this.bands[i]; if ((on && on !== style) || beside(poly, quad)) continue; let rest = poly; const off = [];
       for (let e = 0; e < 4 && rest; e++) { const a = quad[e], b = quad[(e + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, far = rest.map((p) => ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / l), part = (s) => { const o = []; rest.forEach((p, j) => { const k = (j + 1) % rest.length, q = rest[k], x = far[j] * s, y = far[k] * s; if (x >= 0) o.push(p); if (x * y < 0) { const t = x / (x - y); o.push([0, 1, 2].map((d) => mix(p[d], q[d], t))); } }); return o.length > 2 && area(o) > 1e-4 ? o : null; }; const out = part(-1); if (out) off.push(out); rest = part(1); }
       if (rest) { for (const o of off) this.pave(o, style, i + 1); poly = rest; style = other; break; }
     }

@@ -9,10 +9,10 @@ const REACH = 280, STEP = 9, POSTS = { 8: 6.9, 9: 7.2, 11: 6.9 }, wrap = (a) => 
 
 // Marks the streets of the network that have wires: `wired` on every edge that runs along one of the lines.
 export function wire(net, { lines, unit }) {
-  const G = new Map(), key = (x, y) => `${Math.round(x / 8)},${Math.round(y / 8)}`;
+  const G = new Map(), cell = (i, j) => (i + 32768) * 65536 + j + 32768, key = (x, y) => cell(Math.round(x / 8), Math.round(y / 8));      // squares of 8 m, as numbers
   for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) { const [x, y, u, v] = [l[i], l[i + 1], l[i + 2], l[i + 3]].map((q) => q * unit), L = Math.hypot(u - x, v - y), a = Math.atan2(v - y, u - x); for (let s = 0; s <= L; s += 3) { const p = [x + (u - x) * s / L, y + (v - y) * s / L, a], k = key(p[0], p[1]); (G.get(k) || G.set(k, []).get(k)).push(p); } }
   // the points of the lines that a street runs along; where a bridge and a street below it both do, the wires are on the bridge
-  const q = {}, near = (deck) => { const i = Math.round(q.x / 8), j = Math.round(q.y / 8); let hit = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of G.get(`${i + a},${j + b}`) || []) if ((deck || !p.deck) && Math.hypot(p[0] - q.x, p[1] - q.y) < 6.5 && Math.abs(Math.sin(p[2] - q.a)) < .35) { hit = true; if (deck) p.deck = true; } return hit; };
+  const q = {}, near = (deck) => { const i = Math.round(q.x / 8), j = Math.round(q.y / 8); let hit = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of G.get(cell(i + a, j + b)) || []) if ((deck || !p.deck) && Math.hypot(p[0] - q.x, p[1] - q.y) < 6.5 && Math.abs(Math.sin(p[2] - q.a)) < .35) { hit = true; if (deck) p.deck = true; } return hit; };
   for (const deck of [true, false]) for (const e of net.edges) if (!!e.deck === deck) { let n = 0, on = 0; for (let s = Math.min(4, e.L / 2); s <= e.L; s += deck ? 3 : 8) { e.line.at(s, 0, q); n++; if (near(deck)) on++; } e.wired = on > n * .6; }
 }
 // the ways on under wires from the end of a street: straight on if there is one, or else around the corner

@@ -22,7 +22,7 @@ export function raising(names, places, { code, raise, you, reach = () => Infinit
   const ask = (n) => { if (asked.has(n)) return; asked.add(n); get(() => code(n)).then((c) => came.set(n, c), (e) => { failed(n, e); if (must.has(n)) lost.push(n); drop(n); }).then(() => wake(true)); };
   const all = new Promise((go) => { settle = go; });
   (async () => {
-    await null; const from = you(); must = new Set(order(left.filter((n) => away(places[n], from.x, from.y) < NEAR), places, from.x, from.y)); near = must.size; known = true; if (!near) stands(lost);
+    await null; const from = you(); must = new Set(order(left.filter((n) => away(places[n], from.x, from.y) < Math.min(NEAR, reach())), places, from.x, from.y)); near = must.size; known = true; if (!near) stands(lost);
     let idle = 0, began = performance.now();
     while (left.length) {
       const { x, y, rides } = you(), here = left.filter((n) => must.has(n) || away(places[n], x, y) < reach()); due = here.length; if (!due) { settle(); await pause(step * 4); continue; }
