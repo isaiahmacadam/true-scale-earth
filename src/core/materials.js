@@ -54,7 +54,7 @@ ${WAYS}
       vec2 wear_ = vec2(0.);
       if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, m == 17, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
       if (m == 0 || m == 17 || m == 5) {
-        float oil = smoothstep(.62, .85, vnoise(p * .9 + 40.)) * smoothstep(.45, .7, vnoise(p * .13));
+        float oil = smoothstep(.45, .7, vnoise(p * .13)); if (oil > 0.) oil *= smoothstep(.62, .85, vnoise(p * .9 + 40.));
         col *= 1. - oil * .28; r -= oil * .12;
 // stones in the surface, visible close to the wheel
         if (dist < 22.) { float near_ = 1. - smoothstep(5., 22., dist), g1 = vnoise(p * 62.), g2 = vnoise(p * 140. + 9.); col *= 1. + ((g1 - .5) * .22 + (g2 - .5) * .26) * near_; col += vec3(.10, .10, .095) * smoothstep(.80, 1., g2) * near_ * .28; r -= smoothstep(.8, .95, g2) * near_ * .15; }
@@ -66,11 +66,11 @@ ${WAYS}
 ${TRAIL}
       if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p * .021 + 5.));      // hnoise, hfbm: the blades of grass follow the same pattern
       // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
-      if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45, k_ = mix(g_.x, smoothstep(n_ - .20, n_ + .20, g_.x), 1. - smoothstep(12., 30., dist)); vec3 f_ = colonies(p, g_); col = mix(soil(p, near_), turfHue(col, p, g_) * mix(.68, 1., smoothstep(3., 16., dist)), k_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * smoothstep(uMist.x, uMist.y, dist)); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * smoothstep(uMist.x, uMist.y, dist)); r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * (1. - g_.x) * near_; }
+      if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), k_ = g_.x, mist_ = smoothstep(uMist.x, uMist.y, dist); if (dist < 30.) { float n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45; k_ = mix(k_, smoothstep(n_ - .20, n_ + .20, k_), 1. - smoothstep(12., 30., dist)); } col = turfHue(col, p, g_) * mix(.68, 1., smoothstep(3., 16., dist)); if (k_ < 1.) col = mix(soil(p, near_), col, k_); if (mist_ > 0.) { vec3 f_ = colonies(p, g_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * mist_); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * mist_); } r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20; near_ *= 1. - k_; if (near_ > 0.) wear_ += (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * near_; }
       else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
 ${FLOOR}
       // sandstone: the smooth pale cliffs above the seawall, streaked and stained (a lawn holds on a steeper bank); and the dark cobbles on the shore below it
-      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
+      float crag = m == 9 && N.y < .88 || m == 2 && N.y < .75 ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
       if (crag > 0.) {
         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
         side = side < .001 ? 0. : side > .999 ? 1. : side;
@@ -135,7 +135,7 @@ ${GRIME}
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;
       float pud = uWet > .25 ? smoothstep(.56, .66, fbm(p * .22 + 3.) + (det.b - .85) * .5 * exp(-dist * .05) + dip) * flat_ * hard * uWet * smoothstep(.25, .8, uWet) : 0.;
-      bool road_ = m == 0 || m == 5 || m == 17; float film = uWet * flat_ * smoothstep(.5, 1., hard) * (road_ ? 1. : .8) * mix(.55, 1., smoothstep(.3, .62, fbm(p * .5 + 60.)));
+      bool road_ = m == 0 || m == 5 || m == 17; float film = uWet > 0. ? uWet * flat_ * smoothstep(.5, 1., hard) * (road_ ? 1. : .8) * mix(.55, 1., smoothstep(.3, .62, fbm(p * .5 + 60.))) : 0.;
       col *= mix(1., road_ ? .21 : .40, uWet * (.4 + .6 * hard)) * mix(1., .72, pud); r = mix(r, .30, uWet * hard * .85); r = mix(r, .04, pud); nx *= 1. - pud * .97;
       if (uRain > 0. && pud > .1 && dist < 20.) { vec2 g = p * 3.; vec2 ic = floor(g), o = h22(ic); float t = fract(uTime * 1.4 + o.x * 7.); vec2 dd = fract(g) - .3 - o * .4; float rd = length(dd); float ring = sin((rd - t * .5) * 42.) * exp(-abs(rd - t * .5) * 24.) * (1. - t); nx += normalize(dd + 1e-4) * ring * .5 * uRain * (1. - smoothstep(6., 20., dist)); }
 ${SANDY}

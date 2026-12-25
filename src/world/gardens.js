@@ -73,6 +73,8 @@ function solid() {
   });
 }
 
+export const surfaces = () => [leafy(), solid()];
+
 export class Gardens {
   constructor(scene, { city, terrain, man, low = false }) {
     this.city = city; this.terrain = terrain; this.man = man; this.at = [1e9, 1e9]; this.up = 0; this.reach = 1; this.rush = false; this.tiles = []; this.day = 196; const cast = !low, much = low ? .5 : 1, far = this.leafFar = { value: LEAVES };

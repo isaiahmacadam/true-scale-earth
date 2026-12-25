@@ -108,7 +108,7 @@ export function lay({ things, walks }, { terrain, city, water }) {
 export class Trailside {
   // crowd(shape, material, list): copies of one shape, see marsh.js
   constructor(scene, d, { terrain, city, leaf, wood, crowd, water, shrubs }) {
-    const all = lay(d, { terrain, city, water }); this.scene = scene; this.floors = all.floors; this.at = [1e9, 1e9]; this.squares = all.squares; this.wood = kitMaterial({ key: 'prop', slim: true }); shrubs(all.shrubs);
+    const all = lay(d, { terrain, city, water }); this.scene = scene; this.floors = all.floors; this.at = [1e9, 1e9]; this.squares = all.squares; this.wood = kitMaterial({ key: 'small', slim: true }); shrubs(all.shrubs);
     const old = crowd(stump(), wood, all.stumps), young = crowd(sapling(), leaf, all.grow), down = crowd(trunk(), wood, all.trunks); old.castShadow = down.castShadow = true; this.stumps = all.stumps; young.geometry.attributes.tone.array.forEach((_, i, a) => { if (i % 4 === 0) a.set([.030, .075, .020, 1], i); }); scene.add(old, young, down); this.own = { terrain, water };
   }
   update(x, y, up = 0, reach = 1) {

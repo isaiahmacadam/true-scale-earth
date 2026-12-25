@@ -34,7 +34,7 @@ const DRY = [[.23, .12, .05, 1], [.30, .17, .07, 1], [.17, .10, .055, 1], [.33, 
 
 export class Crumbs {
   constructor(scene, city, terrain, trees, sea) {
-    this.scene = scene; this.city = city; this.t = terrain; this.trees = trees; this.sea = sea; this.cells = new Map(); this.at = [1e9, 1e9, 0]; const mat = this.mat = kitMaterial({ key: 'prop', slim: true, std: { side: THREE.DoubleSide } });
+    this.scene = scene; this.city = city; this.t = terrain; this.trees = trees; this.sea = sea; this.cells = new Map(); this.at = [1e9, 1e9, 0]; const mat = this.mat = kitMaterial({ key: 'small', slim: true, std: { side: THREE.DoubleSide } });
     this.pools = [[leaf, 2600], [twig, 900], [pebble, 3600], [shell, 500], [weed, 700]].map(([make, cap]) => new Pool(scene, make(), mat, cap, { cast: false }));
   }
   // everything in the square i, j: [which pool, x, y, z, turn, size, height, tone, tilt]

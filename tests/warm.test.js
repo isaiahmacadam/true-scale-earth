@@ -1,11 +1,15 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three'; import { inView, kinds, later, only, preparing } from '../src/core/warm.js';
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three'; import { inView, kinds, later, only, preparing } from '../src/core/warm.js'; import { Pool } from '../src/world/scatter.js';
 const world = () => { const scene = new THREE.Scene(), box = new THREE.BoxGeometry(), a = new THREE.MeshBasicMaterial(), b = new THREE.MeshBasicMaterial(), away = new THREE.Group(), lamp = new THREE.DirectionalLight(), off = new THREE.PointLight(), one = new THREE.Mesh(box, a), two = new THREE.Mesh(box, a), hid = new THREE.Mesh(box, b), many = new THREE.InstancedMesh(box, a, 5); many.count = 0; away.visible = false; away.add(hid, off); scene.add(one, two, away, many, lamp); return { scene, one, two, hid, many, away, lamp, off, camera: new THREE.PerspectiveCamera() }; };
 test('one thing of each kind is drawn, those out of sight first', () => { const w = world(), l = kinds(w.scene); assert.equal(l.length, 3); assert.equal(l[0], w.hid); assert.ok(l.includes(w.many)); });
 test('only the chosen things are drawn, with the lights that shine anyway, and everything is as before', () => {
   const w = world(), look = () => { const l = []; w.scene.traverse((o) => l.push([o.visible, o.frustumCulled, o.layers.mask, o.count])); return JSON.stringify([l, w.camera.layers.mask]); }, was = look(); let seen;
   only([w.hid, w.many], w.scene, w.camera, () => { seen = []; w.scene.traverseVisible((o) => { if (o.layers.test(w.camera.layers)) seen.push(o); }); assert.equal(w.many.count, 1); }); assert.deepEqual(new Set(seen), new Set([w.hid, w.many, w.lamp])); assert.equal(look(), was);
   assert.throws(() => only([w.hid], w.scene, w.camera, () => { throw new Error('no'); })); assert.equal(look(), was);
+});
+test('an empty pool is drawn once although it counts itself anew after its shadow, and so is the cover that lies on it', () => {
+  const w = world(), scene = new THREE.Scene(), pool = new Pool(scene, new THREE.BoxGeometry(), new THREE.MeshStandardMaterial(), 9, { covers: true }), [on] = pool.m.children; assert.equal(on.count, 0);
+  for (const one of [pool.m, on]) { only([one], scene, w.camera, () => { pool.m.onBeforeShadow(null, null, null, null); pool.m.onAfterShadow(); assert.equal(one.count, 1); }); assert.equal(one.count, 0); } pool.m.count = 5; pool.m.onAfterShadow(); assert.equal(pool.m.count, 0);
 });
 const named = (name) => Object.assign(new THREE.MeshBasicMaterial(), { customProgramCacheKey: () => name });
 // a camera that looks along -z at houses, the ground, a flag and a boat; one more house stands behind it
@@ -39,4 +43,9 @@ test('while nobody rides, one of each kind is drawn unseen, and none of them dur
   const w = street(), c = card(w), wait = (ms) => new Promise((go) => setTimeout(go, ms)), alone = [], bare = () => { const l = seen(w); if (l.length === 1) alone.push(l[0]); }, p = preparing({ ...w, ...c, bare }); await p.first(() => true, () => false);
   let stop = false, quiet = false; const rest = p.rest(() => stop, () => quiet), add = (name, z) => { const m = new THREE.Mesh(w.house.geometry, named(name)); m.position.z = z; m.name = name; w.scene.add(m); return m; }, gone = add('kitgone', 60); await wait(300); add('kitnew', 50); await wait(300);
   assert.deepEqual(alone, []); gone.removeFromParent(); quiet = true; await wait(900); assert.deepEqual(alone.sort(), ['kitnew', 'kitsite'], 'each once, and not what has left the city'); assert.equal(c.drawn.at(-1) !== undefined && seen(w).length, 6, 'everything is there again'); stop = true; await rest;
+});
+test('whoever has already tapped gets what stands out of view before the city opens too, but never waits long for it', async () => {
+  const w = street(), c = card(w), p = preparing({ ...w, ...c }); await p.first(() => true, () => false, undefined, () => true); assert.ok(c.asked.includes('kitsite')); assert.equal(c.asked.length, 5, 'nothing twice');
+  const v = street(), d = card(v, (n) => n === 'kitsite' ? 4000 : 1), t = performance.now(), q = preparing({ ...v, ...d }); await q.first(() => true, () => true, undefined, () => true); assert.ok(performance.now() < t + 3200);
+  let stop = false; const rest = q.rest(() => stop); assert.ok(!seen(v).includes('kitsite'), 'it stays hidden until it is ready'); await new Promise((go) => setTimeout(go, 4600)); assert.ok(seen(v).includes('kitsite')); stop = true; await rest;
 });

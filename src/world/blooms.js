@@ -17,39 +17,42 @@ import { TURF, TURF_AT } from './turf.js';
 const rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 const chance = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 
+export function flowerMaterial(far, EACH = 64) {
+  const few = EACH > 64 ? ` * ${(84 / EACH).toFixed(3)}` : '';
+  return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8, alphaToCoverage: true }), {
+    key: 'lawnflowers' + EACH, uniforms: { ...SHORE, ...TURF_AT, uFar: far }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
+    vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform vec4 uLitterAt; uniform float uFar; flat varying vec3 vKind, vHue; varying vec2 vAt;\n${SURF}\n${TURF}`,
+    vMain: `float turn_ = cell.w; vec2 o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * position.xz; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = cameraPosition - root_; float dist_ = length(to_);
+      vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_), sea_ = beachAt(p_); vec3 many_ = colonies(p_, g_); float which_ = h21(floor(p_ * 53.)), s_ = 0., kind_ = 0.;
+      // vKind and vHue are the same at all four corners of a flower: they come only from the middle of it and its dice, see tests/corner.test.js
+      // the first part of the dice goes to daisies, then come dandelions and clover
+      if (which_ < many_.x * .80${few}) kind_ = 1.; else if (which_ > 1. - many_.y * .16${few}) kind_ = 2.; else if (which_ > .84 - many_.z * .36${few} && which_ < .84) kind_ = 3.;
+      vHue = vec3(1.); if (kind_ < .5 && mod(uLitterAt.w, 2.) > .5) { vec2 at_ = (p_ - uLitterAt.xy) * uLitterAt.z + .5; float dice_ = fract(which_ * 71.3); if (max(abs(at_.x - .5), abs(at_.y - .5)) < .48) {
+        vec4 l_ = textureLod(uLitter, vec2(at_.x, at_.y / ${BANDS}.), 0.), f_ = textureLod(uLitter, vec2(at_.x, (at_.y + 1.) / ${BANDS}.), 0.); if (dice_ < l_.a * .85) { kind_ = 4.; vHue = l_.rgb / max(l_.a, .05); } else if (dice_ > 1. - f_.a * .9) { kind_ = 5.; vHue = f_.rgb / max(f_.a, .05); } } }
+      ${EACH > 64 ? `if (float(gl_VertexID / 4) > ${EACH}. * pow(9. / max(dist_, 9.), 1.3)) kind_ = 0.;` : ''}      // far away fewer of them, each a little larger
+      if (kind_ > .5) s_ = (kind_ > 4.5 ? .0095 : kind_ > 3.5 ? .042 : kind_ < 1.5 ? .0105 : kind_ < 2.5 ? .0155 : .0095) * (.70 + .5 * of.w) * (1. - smoothstep(uFar * .75, uFar, dist_)) * step(path_.x, -.08) * (sea_.w > -3. ? step(sea_.w, -1.5) : 1.);
+      s_ = s_ > 0. ? max(s_, min(dist_ * .00052, ${EACH > 64 ? '.028' : '.013'})) : 0.; float up_ = kind_ > 3.5 ? ${few ? '.050 + .036' : '.030 + .026'} * of.z : (kind_ < 1.5 ? .050 : kind_ < 2.5 ? .062 : .056) * (.8 + .5 * of.z);
+      // it looks up at the light, and a little towards you, or you would only see its edge
+      vec3 n_ = normalize(vec3(cos(of.z * 6.283) * .35, 1., sin(of.z * 6.283) * .35) + to_ / dist_ * (kind_ > 3.5 ? .12 : .75)), a_ = normalize(cross(n_, vec3(.3, .1, 1.))), b_ = cross(n_, a_); vAt = of.xy * 2. - 1.; vKind = vec3(kind_, of.z, dist_);
+      transformed = s_ > 0. ? root_ + vec3(0., up_, 0.) + (a_ * vAt.x + b_ * vAt.y) * s_ : vec3(0., -1e4, 0.); objectNormal = normalize(n_ + vec3(0., 1., 0.));`,
+    fPars: 'flat varying vec3 vKind, vHue; varying vec2 vAt;',
+    fColor: `float r_ = length(vAt), t_ = atan(vAt.y, vAt.x), px_ = max(fwidth(r_), .001), near_ = 1. - smoothstep(.10, .45, px_); vec3 col;
+      if (vKind.x < 1.5) { float ray_ = abs(sin(t_ * 8.5 + vKind.y * 6.)), end_ = mix(.92, mix(.66, 1., sqrt(ray_)), near_); diffuseColor.a = clamp((end_ - r_) / px_ + .5, 0., 1.); col = mix(vec3(.80, .79, .75) * mix(1., .72 + .28 * ray_, near_), vec3(.74, .47, .03), 1. - smoothstep(.30, .36 + px_, r_)); col = mix(col, vec3(.78, .55, .60), step(.75, vKind.y) * smoothstep(.75, 1., r_) * .5 * near_); }      // some have pink tips
+      else if (vKind.x < 2.5) { float ray_ = abs(sin(t_ * 14. + r_ * 9.)); diffuseColor.a = clamp((mix(.95, .86 + .14 * ray_, near_) - r_) / px_ + .5, 0., 1.); col = mix(vec3(.72, .42, .012), vec3(.84, .58, .03), r_ * .7 + ray_ * .3 * near_); }
+      else if (vKind.x > 3.5) {      // a leaf with five points or a plain one, still bright or already brown; or one petal
+        float a_ = vKind.y * 40., k_ = vKind.x > 4.5 ? .62 : fract(vKind.y * 17.) < .5 ? .55 + .42 * pow(abs(cos(t_ * 2.5 + 1.57)), 1.6) : .98; vec2 q_ = vec2(vAt.x, vAt.y * (k_ > .97 ? 2. : 1.)); float l_ = length(q_); diffuseColor.a = clamp((k_ - l_) / px_ + .5, 0., 1.);
+        col = vHue; if (vKind.x < 4.5) { col = mix(col * mix(vec3(.80, .62, .60), vec3(1.15, 1.2, 1.1), fract(vKind.y * 7.3)), vec3(.16, .085, .035), smoothstep(.60, .95, fract(a_)) * .8) * mix(1., .78, step(abs(vAt.y), .05) * near_); } else col *= .92; }
+      else { float ray_ = abs(sin(t_ * 7.)) * abs(sin(r_ * 11.)); diffuseColor.a = clamp((.95 - r_) / px_ + .5, 0., 1.); col = mix(vec3(.66, .62, .55), vec3(.42, .40, .27), smoothstep(.8, .1, ray_ + (1. - r_) * .3) * near_); }
+      if (diffuseColor.a < .08) discard; diffuseColor.rgb = col; rough_ = .8; gloss = .2; occ = ambient(skyOpen(vW)); occS = occ * .25;`,
+    fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.)), 0.)).xyz);',
+  });
+}
 // The small ones: one flat piece each, cut into its flower by the shader. They stand on the same square metres as the blades of lawn.js.
 export class LawnFlowers {
   constructor(scene, rings, far, EACH = 64) {      // EACH: places for a flower or a fallen leaf on a square metre. With more of them there are as many flowers as before, and more leaves, which lie higher on the longer grass
-    const few = EACH > 64 ? ` * ${(84 / EACH).toFixed(3)}` : '';
     const r = rnd(77), at = new Float32Array(EACH * 12), of = new Uint8Array(EACH * 16), idx = new Uint16Array(EACH * 6);
     for (let i = 0; i < EACH; i++) { const x = r() - .5, y = r() - .5, a = r(), h = r(); [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, v], k) => { at.set([x, u + v * 4, y], (i * 4 + k) * 3); of.set([u * 127 + 128, v * 127 + 128, a * 255, h * 255], (i * 4 + k) * 4); }); idx.set([0, 1, 2, 0, 2, 3].map((q) => q + i * 4), i * 6); }
-    const mat = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8, alphaToCoverage: true }), {
-      key: 'lawnflowers' + EACH, uniforms: { ...SHORE, ...TURF_AT, uFar: far }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
-      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform vec4 uLitterAt; uniform float uFar; flat varying vec3 vKind, vHue; varying vec2 vAt;\n${SURF}\n${TURF}`,
-      vMain: `float turn_ = cell.w; vec2 o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * position.xz; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = cameraPosition - root_; float dist_ = length(to_);
-        vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_), sea_ = beachAt(p_); vec3 many_ = colonies(p_, g_); float which_ = h21(floor(p_ * 53.)), s_ = 0., kind_ = 0.;
-        // vKind and vHue are the same at all four corners of a flower: they come only from the middle of it and its dice, see tests/corner.test.js
-        // the first part of the dice goes to daisies, then come dandelions and clover
-        if (which_ < many_.x * .80${few}) kind_ = 1.; else if (which_ > 1. - many_.y * .16${few}) kind_ = 2.; else if (which_ > .84 - many_.z * .36${few} && which_ < .84) kind_ = 3.;
-        vHue = vec3(1.); if (kind_ < .5 && mod(uLitterAt.w, 2.) > .5) { vec2 at_ = (p_ - uLitterAt.xy) * uLitterAt.z + .5; float dice_ = fract(which_ * 71.3); if (max(abs(at_.x - .5), abs(at_.y - .5)) < .48) {
-          vec4 l_ = textureLod(uLitter, vec2(at_.x, at_.y / ${BANDS}.), 0.), f_ = textureLod(uLitter, vec2(at_.x, (at_.y + 1.) / ${BANDS}.), 0.); if (dice_ < l_.a * .85) { kind_ = 4.; vHue = l_.rgb / max(l_.a, .05); } else if (dice_ > 1. - f_.a * .9) { kind_ = 5.; vHue = f_.rgb / max(f_.a, .05); } } }
-        ${EACH > 64 ? `if (float(gl_VertexID / 4) > ${EACH}. * pow(9. / max(dist_, 9.), 1.3)) kind_ = 0.;` : ''}      // far away fewer of them, each a little larger
-        if (kind_ > .5) s_ = (kind_ > 4.5 ? .0095 : kind_ > 3.5 ? .042 : kind_ < 1.5 ? .0105 : kind_ < 2.5 ? .0155 : .0095) * (.70 + .5 * of.w) * (1. - smoothstep(uFar * .75, uFar, dist_)) * step(path_.x, -.08) * (sea_.w > -3. ? step(sea_.w, -1.5) : 1.);
-        s_ = s_ > 0. ? max(s_, min(dist_ * .00052, ${EACH > 64 ? '.028' : '.013'})) : 0.; float up_ = kind_ > 3.5 ? ${few ? '.050 + .036' : '.030 + .026'} * of.z : (kind_ < 1.5 ? .050 : kind_ < 2.5 ? .062 : .056) * (.8 + .5 * of.z);
-        // it looks up at the light, and a little towards you, or you would only see its edge
-        vec3 n_ = normalize(vec3(cos(of.z * 6.283) * .35, 1., sin(of.z * 6.283) * .35) + to_ / dist_ * (kind_ > 3.5 ? .12 : .75)), a_ = normalize(cross(n_, vec3(.3, .1, 1.))), b_ = cross(n_, a_); vAt = of.xy * 2. - 1.; vKind = vec3(kind_, of.z, dist_);
-        transformed = s_ > 0. ? root_ + vec3(0., up_, 0.) + (a_ * vAt.x + b_ * vAt.y) * s_ : vec3(0., -1e4, 0.); objectNormal = normalize(n_ + vec3(0., 1., 0.));`,
-      fPars: 'flat varying vec3 vKind, vHue; varying vec2 vAt;',
-      fColor: `float r_ = length(vAt), t_ = atan(vAt.y, vAt.x), px_ = max(fwidth(r_), .001), near_ = 1. - smoothstep(.10, .45, px_); vec3 col;
-        if (vKind.x < 1.5) { float ray_ = abs(sin(t_ * 8.5 + vKind.y * 6.)), end_ = mix(.92, mix(.66, 1., sqrt(ray_)), near_); diffuseColor.a = clamp((end_ - r_) / px_ + .5, 0., 1.); col = mix(vec3(.80, .79, .75) * mix(1., .72 + .28 * ray_, near_), vec3(.74, .47, .03), 1. - smoothstep(.30, .36 + px_, r_)); col = mix(col, vec3(.78, .55, .60), step(.75, vKind.y) * smoothstep(.75, 1., r_) * .5 * near_); }      // some have pink tips
-        else if (vKind.x < 2.5) { float ray_ = abs(sin(t_ * 14. + r_ * 9.)); diffuseColor.a = clamp((mix(.95, .86 + .14 * ray_, near_) - r_) / px_ + .5, 0., 1.); col = mix(vec3(.72, .42, .012), vec3(.84, .58, .03), r_ * .7 + ray_ * .3 * near_); }
-        else if (vKind.x > 3.5) {      // a leaf with five points or a plain one, still bright or already brown; or one petal
-          float a_ = vKind.y * 40., k_ = vKind.x > 4.5 ? .62 : fract(vKind.y * 17.) < .5 ? .55 + .42 * pow(abs(cos(t_ * 2.5 + 1.57)), 1.6) : .98; vec2 q_ = vec2(vAt.x, vAt.y * (k_ > .97 ? 2. : 1.)); float l_ = length(q_); diffuseColor.a = clamp((k_ - l_) / px_ + .5, 0., 1.);
-          col = vHue; if (vKind.x < 4.5) { col = mix(col * mix(vec3(.80, .62, .60), vec3(1.15, 1.2, 1.1), fract(vKind.y * 7.3)), vec3(.16, .085, .035), smoothstep(.60, .95, fract(a_)) * .8) * mix(1., .78, step(abs(vAt.y), .05) * near_); } else col *= .92; }
-        else { float ray_ = abs(sin(t_ * 7.)) * abs(sin(r_ * 11.)); diffuseColor.a = clamp((.95 - r_) / px_ + .5, 0., 1.); col = mix(vec3(.66, .62, .55), vec3(.42, .40, .27), smoothstep(.8, .1, ray_ + (1. - r_) * .3) * near_); }
-        if (diffuseColor.a < .08) discard; diffuseColor.rgb = col; rough_ = .8; gloss = .2; occ = ambient(skyOpen(vW)); occS = occ * .25;`,
-      fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.)), 0.)).xyz);',
-    });
+    const mat = flowerMaterial(far, EACH);
     const pos = new THREE.BufferAttribute(at, 3), un = new THREE.BufferAttribute(new Int8Array(EACH * 12).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true), o = new THREE.BufferAttribute(of, 4, true), index = new THREE.BufferAttribute(idx, 1);
     this.rings = rings.map((ring) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', pos); g.setAttribute('normal', un); g.setAttribute('of', o); g.setAttribute('cell', ring.cell); g.setAttribute('lie', ring.lie); g.setIndex(index); if (EACH > 64 && ring.from) g.setDrawRange(0, Math.ceil(EACH * Math.min(1, (9 / ring.from) ** 1.3)) * 6); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.matrixAutoUpdate = false; m.receiveShadow = true; m.visible = false; scene.add(m); return { ring, g, m }; });
   }

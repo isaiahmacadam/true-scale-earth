@@ -7,7 +7,7 @@ import { foot } from '../city/foot.js';
 import { ballOf } from './edges.js';
 import { kitMaterial, Kit } from './kit.js';
 import { KINDS } from './props.js';
-import { GRAIN, Pool, TONES } from './scatter.js';
+import { Pool, TONES } from './scatter.js';
 import { slim } from './slim.js';
 import { TURF_AT } from './turf.js';
 import { leafMaterial, tuft } from './undergrowth.js';
@@ -22,7 +22,7 @@ function stone(seed) {
 }
 
 export class Rubble {
-  constructor(scene, city, terrain) { this.city = city; this.terrain = terrain; this.at = [1e9, 1e9, 0]; this.more = 1; const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }); this.pools = [3, 8].map((seed) => new Pool(scene, stone(seed), mat, 900, { cast: false })); this.far = { value: REACH }; this.tufts = new Pool(scene, tuft(), leafMaterial(this.far), 900, { cast: false }); }
+  constructor(scene, city, terrain) { this.city = city; this.terrain = terrain; this.at = [1e9, 1e9, 0]; this.more = 1; const mat = kitMaterial({ key: 'prop', slim: true }); this.pools = [3, 8].map((seed) => new Pool(scene, stone(seed), mat, 900, { cast: false })); this.far = { value: REACH }; this.tufts = new Pool(scene, tuft(), leafMaterial(this.far), 900, { cast: false }); }
   // the stones around one boulder, r metres wide: [x, y, size, turn, which]
   static around(x, y, r) { const n = 8 + Math.floor(chance(x, y, 1) * 7), out = []; for (let i = 0; i < n; i++) { const a = chance(x, y, i + 10) * 6.283, d = r * (1 + chance(x, y, i + 30) * 1.4), q = chance(x, y, i + 50); out.push([x + Math.cos(a) * d, y + Math.sin(a) * d, r * (.16 + q * q * .62), chance(x, y, i + 70) * 6.283, i & 1]); } return out; }
   update(x, y, up, reach = 1) {

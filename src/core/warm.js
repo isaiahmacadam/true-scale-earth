@@ -34,13 +34,16 @@ export function inView(scene, camera, done = new Set()) {
 export function only(list, scene, camera, draw) {
   const back = [], put = (o, k, v) => { const was = o[k]; back.push(() => { o[k] = was; }); o[k] = v; }, layer = (o, f) => { const was = o.layers.mask; back.push(() => { o.layers.mask = was; }); f(o.layers); };
   scene.traverseVisible((o) => { if (o.isLight) layer(o, (l) => l.enable(LAYER)); }); layer(camera, (l) => l.set(LAYER));
-  for (const o of list) { layer(o, (l) => l.enable(LAYER)); put(o, 'frustumCulled', false); for (let q = o; q; q = q.parent) if (!q.visible) put(q, 'visible', true); if (o.isInstancedMesh && !o.count) put(o, 'count', 1); if (o.geometry.isInstancedBufferGeometry && !o.geometry.instanceCount) put(o.geometry, 'instanceCount', 1); }
+  for (const o of list) { layer(o, (l) => l.enable(LAYER)); put(o, 'frustumCulled', false); for (let q = o; q; q = q.parent) if (!q.visible) put(q, 'visible', true); for (let q = o; q; q = q.parent) if (q.isInstancedMesh && !q.count) { put(q, 'count', 1); for (const k of ['onBeforeShadow', 'onAfterShadow']) put(q, k, () => {}); }      // an empty pool of scatter.js would count itself down to none again, and a cover (cover.js) counts what it lies on
+    if (o.geometry.isInstancedBufferGeometry && !o.geometry.instanceCount) put(o.geometry, 'instanceCount', 1); }
   try { draw(); } finally { for (const f of back.reverse()) f(); }
 }
 
 // Prepares the city in lots. draw() is the game's own, so that the whole way to the screen is prepared with it.
 // first(enough, over, said): what the camera sees, also what comes to stand there meanwhile, until enough() says that nothing more is waited for.
 // Once over() says that the time is up, the small things that aren't ready stay hidden and the city opens without them. said(share) hears how far it is.
+// eager(): 1 once somebody has already tapped, 2 while there is more to come for that. They ride off the moment the city opens, and
+// from then on nothing can be drawn unseen. So what is out of view comes before that as well, for EAGER ms at most.
 // rest(stop, quiet): what was hidden, which shows as soon as it is ready, then all the others. It goes on for as long as the game does, because pieces of city come in all the time.
 // On Apple's cards a translated program is not enough: the first thing drawn with it still holds the picture, for 50 to 400 ms on a fast Mac and longer on a phone.
 // So one of each kind is drawn unseen while quiet() says that nobody rides: on the start page, in a pause, under the map.
@@ -48,6 +51,7 @@ export function only(list, scene, camera, draw) {
 // One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody. Where the browser translates in the background it says so, and gets
 // longer: whoever draws with a program that isn't ready stops the whole page until it is, and on Windows a large one can take half a minute.
 const SOON = 8000, SAYS = 60000;
+const EAGER = globalThis.eager || 2500;                 // ms. tools/check-stalls.mjs gives more: without a graphics card each one takes ten times as long there
 const FEW = 3, REST = 100, BRIEF = 20;                  // so many are translated at the same time once the city is open, and ms between two, or while nobody rides
 const AHEAD = 12;                                       // before it
 // What may come a moment after the city has opened, by the name its material gives to its program: things people look at from close by. Everything
@@ -64,14 +68,16 @@ export function preparing({ renderer, scene, camera, draw, bare = draw, patience
   const show = (kinds) => { for (const [o, [l, mask]] of hidden) { for (const k of kinds) l.delete(k); if (!l.size) { o.layers.mask = mask; hidden.delete(o); } } };
   return {
     get count() { return count; }, get hidden() { return hidden.size; },
-    async first(enough, over, said = () => {}) {
-      const coming = new Set(); let ready = [], wake = () => {}, few = 2;
+    async first(enough, over, said = () => {}, eager = () => false) {
+      const coming = new Set(); let ready = [], wake = () => {}, few = 2, all = 0; const others = () => { const l = new Set(); scene.traverse((o) => { if (drawn(o) && (all || later(o))) for (const k of names(o)) if (!done.has(k)) l.add(k); }); return l; };
       for (;;) {
-        const seen = inView(scene, camera, done), small = seen.filter(later), open = [...seen.filter((o) => !small.includes(o)), ...small], left = open.length + coming.size + ready.length; if (!left) { said(1); if (enough()) return; await pause(50); continue; }
-        if (over() && [...open, ...coming, ...ready].every(later)) { const wait = new Set([...open, ...coming, ...ready].flatMap(names)); scene.traverse((o) => { if (drawn(o) && later(o)) for (const k of names(o)) if (!done.has(k)) wait.add(k); }); return hide(wait); }      // also what stands beside the picture: the first look around would have to wait for it
+        const near = inView(scene, camera, done), seen = all ? [...new Set([...near, ...kinds(scene, done)])] : near, small = seen.filter(later), open = [...seen.filter((o) => !small.includes(o)), ...small], left = open.length + coming.size + ready.length;
+        if (all && (!left && !(eager() > 1) || performance.now() > all)) { for (const o of [...coming, ...ready]) for (const k of names(o)) done.delete(k); return hide(others()); }
+        if (!left) { said(1); if (enough()) { if (!all && !eager()) return; all ||= performance.now() + EAGER; } await pause(50); continue; }
+        if (!all && over() && [...open, ...coming, ...ready].every(later)) { if (eager()) all = performance.now() + EAGER; else return hide(new Set([...[...open, ...coming, ...ready].flatMap(names), ...others()])); }      // also what stands beside the picture: the first look around would have to wait for it
         for (const o of open.slice(0, Math.max(0, AHEAD - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
         if (!ready.length) { await Promise.race([new Promise((go) => { wake = go; }), pause(250)]); continue; }
-        const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, draw); for (const o of lot) used.add(alike(o)); await through(); count += lot.length; said(count / (count + left - lot.length));
+        const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, all ? bare : draw); for (const o of lot) used.add(alike(o)); await through(); count += lot.length; if (!all) said(count / (count + left - lot.length));
         const ms = performance.now() - t; few = ms > LONG ? Math.max(1, few >> 1) : ms < SHORT ? Math.min(MOST, few * 2) : few;
       }
     },

@@ -57,6 +57,16 @@ async function paint({ use, meta: { w, h, cell, area } }, lamps, small) {
   t.onUpdate = () => { t.image = { width: W, height: H, data: null }; t.onUpdate = null; }; return t;      // from then on only the graphics card holds it
 }
 
+export function landMaterial(picture, area) {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
+    key: 'across', noCityShadow: true, vMain: 'transformed.y *= .1;', uniforms: { uGroundPic: { value: picture }, uArea: { value: new THREE.Vector4(area[0], area[1], area[2] - area[0], area[3] - area[1]) } }, fPars: 'uniform sampler2D uGroundPic; uniform vec4 uArea;', fColor: `
+      vec2 p = vW.xz; vec4 c = texture(uGroundPic, (vec2(p.x, -p.y) - uArea.xy) / uArea.zw); float far_ = length(vW - cameraPosition), near_ = exp(-far_ * .0012), n1 = fbm(p * .012), n2 = mix(.47, fbm(p * .16), near_), n3 = mix(.5, vnoise(p * 1.1), exp(-far_ * .006));
+      c.rgb *= mix(.80, 1.20, n1) * mix(.68, 1.36, n2) * mix(.8, 1.2, n3);
+      if (N.y < .02) { float wet_ = smoothstep(1.7, .5, vW.y + n2); c.rgb = mix(vec3(.20, .19, .175), vec3(.10, .095, .085), n2) * mix(1., .45, wet_); }      // stones and quays along the water, dark where the tide reaches
+      diffuseColor.rgb = c.rgb * mix(1., .70, uWet); rough_ = mix(1., .55, uWet); occ = .92; occS = .5; emi = c.rgb * c.a * uNight * vec3(1.62, 1.12, .66) * 1.1;`,
+  });
+}
+
 function land({ px, py, pz, tri, side, meta: { area } }, picture, sea) {
   const n = px.length, e = side.length / 2, pos = new Float32Array((n + e * 4) * 3), idx = new Uint32Array(tri.length + e * 6); idx.set(tri);
   for (let i = 0; i < n; i++) pos.set([px[i], pz[i] / 10, -py[i]], i * 3);
@@ -67,14 +77,7 @@ function land({ px, py, pz, tri, side, meta: { area } }, picture, sea) {
   }
   g.computeBoundingBox(); g.computeBoundingSphere(); const v = pos.length / 3, P = new Int16Array(v * 4), D = new Int8Array(v * 4); for (let i = 0; i < v; i++) { P.set([pos[i * 3], Math.round(pos[i * 3 + 1] * 10), pos[i * 3 + 2]], i * 4); D.set([0, 1, 2].map((e) => Math.round(nor[i * 3 + e] * 127)), i * 4); }      // whole metres, and the height in dm
   g.setAttribute('position', new THREE.BufferAttribute(P, 4)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setIndex(new THREE.BufferAttribute(v > 65535 ? idx : Uint16Array.from(idx), 1));
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
-    key: 'across', noCityShadow: true, vMain: 'transformed.y *= .1;', uniforms: { uGroundPic: { value: picture }, uArea: { value: new THREE.Vector4(area[0], area[1], area[2] - area[0], area[3] - area[1]) } }, fPars: 'uniform sampler2D uGroundPic; uniform vec4 uArea;', fColor: `
-      vec2 p = vW.xz; vec4 c = texture(uGroundPic, (vec2(p.x, -p.y) - uArea.xy) / uArea.zw); float far_ = length(vW - cameraPosition), near_ = exp(-far_ * .0012), n1 = fbm(p * .012), n2 = mix(.47, fbm(p * .16), near_), n3 = mix(.5, vnoise(p * 1.1), exp(-far_ * .006));
-      c.rgb *= mix(.80, 1.20, n1) * mix(.68, 1.36, n2) * mix(.8, 1.2, n3);
-      if (N.y < .02) { float wet_ = smoothstep(1.7, .5, vW.y + n2); c.rgb = mix(vec3(.20, .19, .175), vec3(.10, .095, .085), n2) * mix(1., .45, wet_); }      // stones and quays along the water, dark where the tide reaches
-      diffuseColor.rgb = c.rgb * mix(1., .70, uWet); rough_ = mix(1., .55, uWet); occ = .92; occS = .5; emi = c.rgb * c.a * uNight * vec3(1.62, 1.12, .66) * 1.1;`,
-  });
-  return new THREE.Mesh(g, mat);
+  return new THREE.Mesh(g, landMaterial(picture, area));
 }
 
 // A box with a roof that may rise to a ridge along its longer side: four slopes, flat where it doesn't rise

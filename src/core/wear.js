@@ -82,16 +82,16 @@ void road(vec2 p, float ang, float px, float dist, bool deck, inout vec3 c, inou
 // a few newer or patched ones, lids of iron and concrete, old gum, cracks
 void walk(vec2 q, vec2 slab, bool street, float px, inout vec3 c, inout float r, inout vec2 nx){
   vec2 id = floor(q / slab), e = (fract(q / slab) - .5) * slab, d = slab * .5 - abs(e); float a = h21(id + 3.), b = h21(id * 1.7 + 11.), k = h21(id + 41.), edge = min(d.x, d.y), f = shows(.6, px), n = shows(.05, px); c *= .84;
-  c *= mix(1., mix(.88, 1.08, h21(floor(id / vec2(4., 2.)) + 29.)) * mix(.955, 1.045, a) * (b > .96 ? 1.17 : 1.), f); c *= 1. + (fbm(q * .5) - .47) * .34; c *= 1. - .16 * smoothstep(.5, .8, fbm(q * vec2(2.1, 1.7) + b * 9.)) * f; nx += (h22(id) - .5) * .03 * f;
+  c *= mix(1., mix(.88, 1.08, h21(floor(id / vec2(4., 2.)) + 29.)) * mix(.955, 1.045, a) * (b > .96 ? 1.17 : 1.), f); c *= 1. + (fbm(q * .5) - .47) * .34; if (f > 0.) { c *= 1. - .16 * smoothstep(.5, .8, fbm(q * vec2(2.1, 1.7) + b * 9.)) * f; nx += (h22(id) - .5) * .03 * f; }
   if (street && b < .009) {                               // on the sidewalk of a street, dug up for a pipe and filled with asphalt: smaller than the panel, with an uneven edge
     vec2 m = abs(e - (h22(id + 23.) - .5) * slab * .3) - slab * mix(vec2(.16), vec2(.32), h22(id + 31.)); float s = -max(m.x, m.y) + (vnoise(q * 7.) - .5) * .09 + (vnoise(q * 26.) - .5) * .03;
     c = mix(c, vec3(.098, .097, .095) * (.8 + .4 * vnoise(q * 60.)), f * smoothstep(-px, px, s)); c *= 1. - .3 * line_(s, .012, px) * f; }
-  float trowel = smoothstep(.085, .07, edge) * n, broom = (vnoise(vec2(q.x * 170., q.y * 3.)) - .5) * (1. - trowel) * shows(.012, px); c *= 1. + broom * .14 + trowel * .075; nx.x += broom * .3; r -= trowel * .14;
-  c *= 1. - .30 * smoothstep(.05, .0, edge) * vnoise(q * 1.3 + 7.) * n; c *= 1. - .62 * line_(edge, mod(id.x, 4.) < .5 && d.x < d.y && e.x < 0. ? .022 : .011, px);
+  float trowel = smoothstep(.085, .07, edge) * n, broom = shows(.012, px); if (broom > 0.) broom *= (vnoise(vec2(q.x * 170., q.y * 3.)) - .5) * (1. - trowel); c *= 1. + broom * .14 + trowel * .075; nx.x += broom * .3; r -= trowel * .14;
+  if (n > 0. && edge < .05) c *= 1. - .30 * smoothstep(.05, .0, edge) * vnoise(q * 1.3 + 7.) * n; c *= 1. - .62 * line_(edge, mod(id.x, 4.) < .5 && d.x < d.y && e.x < 0. ? .022 : .011, px);
   if (k < .055) {                                        // in the middle of a panel: a box for cables, a manhole, or the small lid of a water valve
     bool box = k < .018, big = k < .030; float l = length(e), s = box ? min(.30 - abs(e.x), .43 - abs(e.y)) : (big ? .34 : .085) - l, lid = smoothstep(-px * .5, px * .5, s), m = shows(.05, px); vec2 t = abs(fract(e / .06) - .5);
     vec3 iron = box && k < .010 ? c * .80 : mix(vec3(.060, .055, .052), vec3(.13, .12, .11), mix(.5, smoothstep(.16, .26, max(t.x, t.y)), m)); c = mix(c, iron, lid); r = mix(r, .5, lid); nx = mix(nx, (step(.2, t) - .5) * .2 * m, lid); c *= 1. - .6 * line_(s, .016, px); }
-  vec2 g = q * 2.2, i = floor(g), o = h22(i + 5.); if (h21(i + 9.) < .16) { float s = length(fract(g) - .2 - o * .6), z = .018 + .03 * h21(i); c *= 1. - .42 * (1. - smoothstep(z, z + .02 + px * 2., s)) * shows(.03, px); }       // old gum
-  float crack = vnoise(q * vec2(1.9, 1.3) + b * 60.); c *= 1. - .5 * line_(abs(crack - .5) * .45, .006, px) * step(.86, a) * shows(.02, px);
+  vec2 g = q * 2.2, i = floor(g); if (h21(i + 9.) < .16) { vec2 o = h22(i + 5.); float s = length(fract(g) - .2 - o * .6), z = .018 + .03 * h21(i); c *= 1. - .42 * (1. - smoothstep(z, z + .02 + px * 2., s)) * shows(.03, px); }       // old gum
+  float crack = shows(.02, px); if (a >= .86 && crack > 0.) c *= 1. - .5 * line_(abs(vnoise(q * vec2(1.9, 1.3) + b * 60.) - .5) * .45, .006, px) * crack;
 }
 `;

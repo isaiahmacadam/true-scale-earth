@@ -165,6 +165,12 @@ export const closer = (rank) => `gl_Position.z += projectionMatrix[3][2] * (${ra
 // something that may change, all that hangs on them drops out when the card translates a surface, which then takes about half as long. Whoever
 // sets `firm.on` back has to have every surface translated again.
 export const firm = { on: false };
+// On Apple's cards the first thing drawn with a new text for its dots holds the picture, for 70 ms on a fast Mac and longer on a phone. A second surface with the very same
+// text costs nothing, whatever its corners do. So there surfaces that differ little share one text, and a number says which is meant. On other cards every surface is
+// translated by itself, and a longer text only takes longer. ALIKE goes in front: what three.js would tell apart, though it makes no difference to these dots. The sides
+// that are seen always count as the front, also where back and front are drawn one after the other.
+export const together = { on: typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) };
+export const ALIKE = '#undef FLAT_SHADED\n#undef OPAQUE\n#undef FLIP_SIDED\n#undef DOUBLE_SIDED\n#define DOUBLE_SIDED\n';
 export const fix = (text) => ['uLevel', 'uSoft'].reduce((s, n) => { let had = false; return s.replaceAll(`uniform float ${n};`, () => had ? '' : (had = true, `const float ${n} = 0.;`)); }, text);
 
 export function patch(mat, h = {}) {

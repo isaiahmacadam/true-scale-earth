@@ -12,20 +12,26 @@ const frame = { c: '#5d6669', r: .5, m: .4 }, band = { c: '#aab0b0', r: .5 }, gl
 
 // roof planes: corners as [east, north, height]
 const ROOF = [
-  [[252, 496, 26.4], [287, 462, 33.3], [297, 487, 33.2], [344, 586, 33.7]],
+  [[252, 496, 26.4], [287, 462, 33.3], [298, 487, 33.2], [312, 518, 33.35], [327, 549, 33.5], [344, 587, 33.7]],
   [[327, 549, 36.2], [396, 533, 35.7], [410, 570, 33.7], [344, 587, 34.0]],
   [[312, 518, 39.6], [386, 506, 38.9], [396, 533, 35.8], [327, 549, 36.3]],
   [[298, 487, 41.0], [370, 464, 41.0], [386, 506, 39.0], [312, 518, 39.6]],
   [[287, 462, 34.3], [298, 450, 34.7], [317, 443, 35.4], [323, 457, 35.4], [330, 477, 35.4], [298, 487, 34.7]],
   [[323, 457, 35.2], [386, 433, 33.7], [390, 455, 33.8], [370, 464, 34.3], [330, 477, 35.2]],
   [[386, 433, 33.6], [380, 416, 33.6], [400, 408, 33.1], [419, 437, 33.4], [390, 455, 33.8]],
-  [[317, 443, 32.6], [340, 434, 27.8], [345, 448, 27.9], [323, 457, 32.6]],
-  [[340, 434, 27.0], [380, 416, 25.4], [386, 433, 25.2], [345, 448, 26.6]],
+  [[317, 443, 32.6], [340, 434, 27.8], [345, 448.6, 27.9], [323, 457, 32.6]],
+  [[340, 434, 27.0], [380, 416, 25.4], [386, 433, 25.2], [345, 448.6, 26.6]],
   [[400, 534, 32.6], [420, 528, 32.5], [428, 549, 31.3], [408, 556, 31.3]],
   [[377, 475, 33.6], [394, 469, 33.2], [420, 528, 32.8], [400, 534, 33.2]],
   [[420, 520, 38.9], [470, 505, 41.5], [504, 549.5, 43.8], [433, 562, 40.0]],
   [[400, 480, 34.6], [440, 466, 36.8], [470, 505, 41.4], [420, 520, 38.6]],
   [[390, 455, 33.4], [419, 437, 33.6], [440, 466, 36.8], [400, 480, 34.5]],
+  // the strips on both sides of the roof between the two halls, up to the halls' walls, and the recess south of it, which rises to it like a ramp
+  [[370, 464, 33.5], [377, 475, 33.6], [400, 534, 33.2], [396, 533, 33.2], [386, 506, 33.4]],
+  [[396, 533, 32.7], [400, 534, 32.6], [408, 556, 31.3], [404.8, 556.2, 31.4]],
+  [[394, 469, 33.2], [400, 480, 33.1], [420, 520, 32.85], [420, 528, 32.8]],
+  [[420, 528, 32.5], [420, 520, 32.6], [429, 549, 31.3], [428, 549, 31.3]],
+  [[370, 464, 24.85], [390, 455, 24.6], [394, 469, 31.2], [377, 475, 30.8]], [[390, 455, 24.6], [400, 480, 32.8], [394, 469, 31.2]],
 ];
 // The glass stands well back under the roof. Going round from the north corner: [east, north, floor]. Read in the LiDAR, which
 // looks in under the roof from the side, and in the city's plans; `floor` is the ground in front of it.
@@ -63,9 +69,12 @@ export function build(s) {
   for (const p of ROOF) s.slab(p, THICK, { top: meadow, edge: metal, under: timber });
   eaves(s);
   // where one roof plane stands above the next, the step is glazed
-  const step = (a, b, low, set = .15) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[1] - b[1]) / l * set, y = (b[0] - a[0]) / l * set, at = (p, z) => [p[0] + x, p[1] + y, z]; s.curtain(at(a, low), at(b, low), at(a, a[2] - THICK - .01), at(b, b[2] - THICK - .01), { bay: 3, row: 1.6, glass, frame, band }); };
+  const step = (a, b, low, set = .15, to = low) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[1] - b[1]) / l * set, y = (b[0] - a[0]) / l * set, at = (p, z) => [p[0] + x, p[1] + y, z]; s.curtain(at(a, low), at(b, to), at(a, a[2] - THICK - .01), at(b, b[2] - THICK - .01), { bay: 3, row: 1.6, glass, frame, band }); };
   step([297.6, 487, 41], [370, 463.8, 41], 34, .6); step([370, 464, 41], [386, 506, 39], 33); step([386, 506, 39], [396, 533, 35.8], 32.6); step([396, 533, 35.8], [410, 570, 33.7], 24.2); step([344, 586.5, 34.1], [327, 549, 36.3], 33); step([327, 549, 36.3], [312, 518, 39.6], 33); step([312, 518, 39.6], [298, 487, 41], 33);
   step([433, 562, 40], [420, 520, 38.7], 24.2); step([420, 520, 38.6], [400, 480, 34.6], 32.6);
+  // round the recess, above the low roof over the harbour side of the gap, and above the two lower roofs along the street
+  step([390, 455, 33.8], [370, 464, 34.3], 24.2); step([370, 464, 33.5], [377, 475, 33.6], 24.2, .15, 30.3); step([377, 475, 33.6], [394, 469, 33.2], 30.3); step([400, 480, 34.5], [390, 455, 33.4], 32, .15, 24.2); step([428, 549, 31.3], [408, 556, 31.3], 24.2);
+  step([317, 443, 35.4], [323, 457, 35.4], 31.2); step([323, 457, 35.2], [345, 448.6, 34.68], 31.2, .15, 26.4); step([345, 448.6, 34.68], [386, 433, 33.7], 25, .15, 24); step([386, 433, 33.6], [380, 416, 33.6], 24);
   // glass from the floor to the ceiling, with a pale rail at every third row and a darker one at the floors behind it
   const ring = [...GLASS, GLASS[0]];
   for (let i = 0; i < ring.length - 1; i++) tall(ring[i], ring[i + 1], (a, b, za, zb) => {
@@ -82,7 +91,7 @@ export function build(s) {
   for (const [a, b] of [[[401.6, 409.6], [398.4, 412.6]], [[399.4, 409.6], [341, 435.4]], [[341, 435.4], [298.6, 451.4]], [[298.6, 451.4], [254.6, 496]], [[254.6, 496], [343, 581.4]]]) { const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 9)); for (let k = 0; k < n; k++) { const x = a[0] + (b[0] - a[0]) * (k + .5) / n, y = a[1] + (b[1] - a[1]) * (k + .5) / n, top = under(x, y); if (top > 90) continue; s.rod([x, y, 12.6], [x, y, top], .45, steel, 20); const z = pavement(x, y), at = (r) => Array.from({ length: 12 }, (_, j) => [x + r * Math.cos(j * Math.PI / 6), y + r * Math.sin(j * Math.PI / 6)]); s.rod([x, y, z - .5], [x, y, z + .14], .5, dark, 20); s.foot(at(.5), z); s.solid([[x - .4, y], [x + .4, y]], 19, false); } }
   harbour(s, under);
   // low canopy over the gap between the two halls
-  s.slab([[409, 563, CANOPY], [430, 555, CANOPY], [427.7, 548.2, CANOPY], [406.7, 556.2, CANOPY]], .7, { top: metal, under: timber });
+  s.slab([[407.4, 563, CANOPY], [431, 555, CANOPY], [429, 548.2, CANOPY], [404.8, 556.2, CANOPY]], .7, { top: metal, under: timber });
 
   // at night the light of the halls falls through the glass onto the paving and the water
   for (let i = 0; i < ring.length - 1; i++) { const [a, b] = [ring[i], ring[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / 8)), nx = -(b[1] - a[1]) / L * 2.5, ny = (b[0] - a[0]) / L * 2.5; for (let k = 0; k < n; k++) { const t = (k + .5) / n, z = a[2] + (b[2] - a[2]) * t; s.lamp(a[0] + (b[0] - a[0]) * t + nx, a[1] + (b[1] - a[1]) * t + ny, (i ? z : 9.6 + Math.max(0, t * 100 - 34) * .05) + 5, 5, { reach: 12, power: .26, glow: false }); } }
@@ -102,10 +111,12 @@ function inside(s) {
   const ring = GLASS.map(([x, y]) => [x, y]), wall = move([...ring, ring[0], ring[1]], 9).slice(0, ring.length); wall[0] = move([ring.at(-1), ring[0], ring[1]], 9)[1];      // to the right of the way round: inwards
   for (let i = 0; i < wall.length; i++) { const low = street(i) ? 12.5 : 16.5, a = [...wall[i], low], b = [...wall[(i + 1) % wall.length], low]; tall(a, b, (p, q, z0, z1) => { s.panel(p, q, [q[0], q[1], z1], [p[0], p[1], z0], wood); });
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(L / 11), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), ox = (b[1] - a[1]) / L, oy = -(b[0] - a[0]) / L; for (let k = 0; k < n; k++) for (const z of [...(street(i) ? [foot(i, (k + .5) / n)] : []), ...(gallery(i) ? [18.05] : []), 25.4]) { const t = (k + .5) / n, x = a[0] + (b[0] - a[0]) * t - ox * .12, y = a[1] + (b[1] - a[1]) * t - oy * .12; if (under(x, y) < z + 3.2 || gallery(i) && z < 18 && 17.35 < z + 2.9) continue; s.box(x, y, z, 2.6, .2, 2.7, k % 3 ? dark : lit, ang); s.box(x - ox * 5.5, y - oy * 5.5, z, 2.4, .9, .45, sofa, ang); s.box(x - ox * 5.9, y - oy * 5.9, z + .45, 2.4, .2, .4, sofa, ang); } }
+  s.face(wall.map(([x, y]) => [x, y, 22.6]), floor);      // the halls behind the glass between the roofs: without a floor one looked through that glass down to the sea. Their real height is not known, this is just below the lowest ceiling
   const points = [], slab = move([...ring, ring[0], ring[1]], .14).slice(0, ring.length); slab[0] = move([ring.at(-1), ring[0], ring[1]], .14)[1];
   // the lobby at Burrard Street also has a piece of the east side, as far as the last shop
   const e0 = [...EAST(95.8, -1.2)].slice(0, 2), e1 = GLASS[1], e2 = [...EAST(95.8, -8.9)].slice(0, 2), up = (p, z) => [p[0], p[1], z]; s.panel(up(e0, 12.55), up(e1, 12.65), up(e1, 17), up(e0, 17), glass, s.glass); s.face([up(e0, 12.6), up(e1, 12.72), up(slab[1], 12.72), up(wall[1], 12.72), up(e2, 12.6)], floor); s.panel(up(wall[1], 12.3), up(e2, 12.3), up(e2, 17.4), up(wall[1], 17.4), wood); s.panel(up(e0, 12.4), up(e2, 12.4), up(e2, 17.4), up(e0, 17.4), dark); for (const t of [0, .33, .67]) { const p = [0, 1].map((k) => e0[k] + (e1[k] - e0[k]) * t); s.rod(up(p, 12.5), up(p, 17), .05, frame, 4); }
   for (let i = 1; i < 14; i++) s.face([[...ring[i], foot(i, 0) + .01], [...ring[i + 1], foot(i, 1) + .01], [...slab[i + 1], foot(i, 1) + .01], [...slab[i], foot(i, 0) + .01]], dark);      // the sill between glass and floor
+  for (let i = 1; i < 14; i++) s.panel([...ring[i], foot(i, 0) - .12], [...ring[i + 1], foot(i, 1) - .12], [...ring[i + 1], foot(i, 1) + .01], [...ring[i], foot(i, 0) + .01], dark);      // its face, where the terrace outside lies a few centimetres lower
   for (let i = 1; i < 14; i++) s.face([[...slab[i], foot(i, 0) + .02], [...slab[i + 1], foot(i, 1) + .02], [...wall[i + 1], foot(i, 1) + .02], [...wall[i], foot(i, 0) + .02]], floor);
   s.panel([...slab[8], 17.35], [...wall[8], 17.35], [...wall[8], 18.05], [...slab[8], 18.05], band); s.panel([...slab[8], 18.05], [...wall[8], 18.05], [...wall[8], 19.1], [...slab[8], 19.1], glass, s.glass);
   for (const z of [18.05, 25.4]) { const p = [...slab, slab[0]], q = [...wall, wall[0]]; for (let i = 0; i < p.length - 1; i++) { const f = [p[i], p[i + 1], q[i + 1], q[i]], open = z < 20 && !gallery(i); if (f.some(([x, y]) => under(x, y) < z + 2.4)) continue; if (!open) s.face(f.map(([x, y]) => [x, y, z]), floor); if (!open) s.face(f.map(([x, y]) => [x, y, z - .7]), timber, false); if (!open) s.panel([...p[i], z - .7], [...p[i + 1], z - .7], [...p[i + 1], z], [...p[i], z], band);

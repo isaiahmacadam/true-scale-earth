@@ -2,7 +2,7 @@
 // A tiny modelling kit: every prop, vehicle and bike part is built from code, in metres.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { patch, closer } from '../core/shared.js';
+import { patch, closer, together, ALIKE } from '../core/shared.js';
 import { GLASS } from '../core/glass.js';
 import { rank } from './rank.js';
 import { sizeOf } from './small.js';
@@ -95,13 +95,23 @@ if (coat > .001) {
   emi += seen_ * F_; diffuseColor.rgb *= 1. - F_; occS *= 1. - coat;
 }`;
 
+// What is special about the colouring of one kind of thing: finish and normal are pieces of its text, and vOwn is what its corners hand on to them.
+// Where texts are shared (see `together` in shared.js), all plain things have one, with the pieces of every kind named here before the first is made.
+const SPECIAL = new Map(); let shared = null;
+export const special = (key, piece) => { SPECIAL.set(key, { n: SPECIAL.size + 1, finish: '', normal: '', ...piece }); };
+function pieces({ key, finish, patch: p, indoors, always }) {
+  const own = SPECIAL.get(key); if (finish || indoors || always || p?.fPars || p?.fNormal || p?.noCityShadow) return { finish };
+  if (together.on) shared ||= [...SPECIAL.values()]; if (!together.on || own && !shared.includes(own)) return { ...own, pars: own ? 'varying vec4 vOwn;' : '' };
+  const each = (what) => shared.filter((s) => s[what]).map((s) => `if (uKind == ${s.n}) { ${s[what]} }`).join('\n'); return { finish: each('finish'), normal: each('normal'), pars: 'varying vec4 vOwn;', fPars: `${ALIKE}uniform int uKind;`, uniforms: { uKind: { value: own?.n || 0 } } };
+}
+
 export function kitMaterial(opts = {}) {
-  const h = {
+  const own = pieces(opts), h = {
     key: 'kit' + (opts.key || ''), indoors: opts.indoors, shadowAt: 'vW + vec3(0., 1.2, 0.)',
-    vPars: `${opts.slim ? '' : 'attribute vec4 kit;'}\nvarying vec4 vKit; varying vec3 vTone;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${opts.vPars || ''}`,
-    vMain: `vKit = vec4(mod(kit.x, 2.), kit.yzw); vTone = vec3(1.);\n#ifdef USE_INSTANCING\nvTone = mix(vec3(1.), tone.rgb, kit.w);\n#endif\n${opts.vMain || ''}`,
-    fColor: `diffuseColor.rgb *= vTone; rough_ = mix(vKit.x, min(vKit.x, .28), uWet * step(.5, N.y + .6)); metal_ = vKit.y; float ao = wallOpen(vW + N * 2.5); occ = ambient(ao); occS = mix(.35, 1., ao); float lit_ = 1., pane_ = 0.; ${opts.finish || ''} emi = diffuseColor.rgb * vKit.z * lit_ * ${opts.always ? '1.2' : 'smoothstep(.15, .6, uNight + uCover * .0) * 5.'};${POLISH}`,
-    vEnd: closer('floor(kit.x * .5)'), ...opts.patch, fPars: GLASS + (opts.patch?.fPars || 'varying vec4 vKit; varying vec3 vTone;'),
+    vPars: `${opts.slim ? '' : 'attribute vec4 kit;'}\nvarying vec4 vKit; varying vec3 vTone;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${own.pars || ''}${opts.vPars || ''}`,
+    vMain: `vKit = vec4(mod(kit.x, 2.), kit.yzw); vTone = vec3(1.);\n#ifdef USE_INSTANCING\nvTone = mix(vec3(1.), tone.rgb, kit.w);\n#endif\n${own.pars ? 'vOwn = vec4(0.);' : ''}${opts.vMain || ''}`,
+    fColor: `diffuseColor.rgb *= vTone; rough_ = mix(vKit.x, min(vKit.x, .28), uWet * step(.5, N.y + .6)); metal_ = vKit.y; float ao = wallOpen(vW + N * 2.5); occ = ambient(ao); occS = mix(.35, 1., ao); float lit_ = 1., pane_ = 0.; ${own.finish || ''} emi = diffuseColor.rgb * vKit.z * lit_ * ${opts.always ? '1.2' : 'smoothstep(.15, .6, uNight + uCover * .0) * 5.'};${POLISH}`,
+    vEnd: closer('floor(kit.x * .5)'), fNormal: own.normal, ...opts.patch, uniforms: { ...own.uniforms, ...opts.patch?.uniforms }, fPars: `${own.fPars || ''}${GLASS}${opts.patch?.fPars || `varying vec4 vKit; varying vec3 vTone; ${own.pars || ''}`}`,
   };
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .6, metalness: 0, ...opts.std }), opts.slim ? compact(h) : h);
 }
