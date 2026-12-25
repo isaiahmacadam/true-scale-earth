@@ -16,12 +16,13 @@ const HABIT = {
   7: { limbs: 15, climb: .95, open: .8, leader: .62, girth: .085 },
 };
 
-// a bent, thinning pipe through the points of a line
-function pipe(out, line, radius, sides, solid) {
-  const first = out.pos.length / 3, side = new THREE.Vector3(), over = new THREE.Vector3(), along = new THREE.Vector3(); side.set(1, 0, .013);
-  line.forEach((p, i) => {
+// a bent, thinning pipe through the points of a line. `grain` is where a point lies on the bark: the angle around the branch as cosine and sine,
+// how far along it, and how thick the branch is, one number for all of it, so that its furrows run together where it thins instead of ending
+export function pipe(out, line, radius, sides, solid) {
+  const size = radius(.35, 0), first = out.pos.length / 3, side = new THREE.Vector3(), over = new THREE.Vector3(), along = new THREE.Vector3(); side.set(1, 0, .013); let run = first * .37;      // no two branches begin at the same piece of bark
+  line.forEach((p, i) => { if (i) run += p.distanceTo(line[i - 1]);
     along.subVectors(line[Math.min(i + 1, line.length - 1)], line[Math.max(i - 1, 0)]).normalize(); side.addScaledVector(along, -side.dot(along)); if (side.lengthSq() < 1e-4) side.set(0, 0, 1).addScaledVector(along, -along.z); side.normalize(); over.crossVectors(along, side);
-    for (let j = 0; j < sides; j++) { const a = j / sides * 6.28319, c = Math.cos(a), s = Math.sin(a), r = radius(i / (line.length - 1), a), x = side.x * c + over.x * s, y = side.y * c + over.y * s, z = side.z * c + over.z * s; out.pos.push(p.x + x * r, p.y + y * r, p.z + z * r); out.nor.push(x, y, z); if (solid) { out.uv.push(...solid); out.shade.push(.5 + .5 * i / line.length); } }
+    for (let j = 0; j < sides; j++) { const a = j / sides * 6.28319, c = Math.cos(a), s = Math.sin(a), r = radius(i / (line.length - 1), a), x = side.x * c + over.x * s, y = side.y * c + over.y * s, z = side.z * c + over.z * s; out.pos.push(p.x + x * r, p.y + y * r, p.z + z * r); out.nor.push(x, y, z); out.grain?.push(c, s, run, size); if (solid) { out.uv.push(...solid); out.shade.push(.5 + .5 * i / line.length); } }
     if (i) for (let j = 0; j < sides; j++) { const a = first + (i - 1) * sides + j, b = first + (i - 1) * sides + (j + 1) % sides; out.idx.push(a, b, a + sides, b, b + sides, a + sides); }
   });
 }
@@ -34,7 +35,7 @@ const at = (line, t, p, way) => { const f = Math.min(.9999, Math.max(0, t)) * (l
 // `wood` is the trunk with its limbs, `fine` the branches and twigs that leaves would hide. `tips` says where every spray of twigs
 // grows, which way and how long it is: that is where the leaves go, so that a crown has the same shape in summer as in winter.
 export function branches(kind, S, r, solid, spray) {
-  const make = () => ({ pos: [], nor: [], uv: [], shade: [], idx: [] }), wood = make(), fine = make(), tips = [], H = S.tall, yb = S.base * H, span = H - yb, T = HABIT[kind];
+  const make = () => ({ pos: [], nor: [], uv: [], shade: [], idx: [] }), wood = { ...make(), grain: [] }, fine = make(), tips = [], H = S.tall, yb = S.base * H, span = H - yb, T = HABIT[kind];
   const root = r() * 6, top = yb + span * T.leader, trunk = bow(new THREE.Vector3(), new THREE.Vector3((r() - .5) * .12, top * .5, (r() - .5) * .12), new THREE.Vector3((r() - .5) * .16, top, (r() - .5) * .16), 8, r, .05), thick = (t) => T.girth * (t < .02 ? 1.45 : 1) * (1 - .88 * Math.pow(t, 1.25)); pipe(wood, [trunk[0], at(trunk, .05, new THREE.Vector3()), ...trunk.slice(1)], (t, a) => thick(t) * (1 + .16 * Math.max(0, 1 - t * 9) * Math.sin(a * 3 + root)), 12);      // the foot spreads into roots
   const twigs = S.skirt ? curtain({ fine, tips, r, spray, S }) : (p, way, long, twice) => {               // a picture of a spray, at the end of a branch two of them crossed
     const roll = r() * 3.14; for (const q of twice ? [0, 1.57] : [0]) { tips.push({ p: p.clone(), way: way.clone(), long, roll: roll + q });
@@ -51,11 +52,11 @@ export function branches(kind, S, r, solid, spray) {
   };
   for (let i = 0; i < T.limbs; i++) {
     const t = Math.pow((i + .6) / T.limbs, .85), a = i * TURN + r() * .7, w = Math.max(.1, S.wide(t)) * (.8 + r() * .18), y1 = yb + t * span * .95, y0 = Math.min(top * .96, Math.max(yb * (.82 + r() * .2), y1 - w * T.climb * (.8 + r() * .4))), from = at(trunk, y0 / top, new THREE.Vector3()), end = new THREE.Vector3(Math.cos(a) * w, y1, Math.sin(a) * w), long = from.distanceTo(end);
-    const mid = new THREE.Vector3(Math.cos(a) * w * .52, y0 + (y1 - y0) * (kind === 4 ? .62 : .42), Math.sin(a) * w * .52), line = bow(from, mid, end, 5, r, long * .07), girth = Math.min(thick(y0 / top) * .72, .012 + long * .022); pipe(wood, line, (t) => girth * (1 - .88 * t) + .002, 5);
+    const mid = new THREE.Vector3(Math.cos(a) * w * .52, y0 + (y1 - y0) * (kind === 4 ? .62 : .42), Math.sin(a) * w * .52), line = bow(from, mid, end, 5, r, long * .07), girth = Math.min(thick(y0 / top) * .72, .012 + long * .022); const swell = Math.min(girth * 1.3, thick((y0 / top * 8 + 1) / 9) * .9 - .002); pipe(wood, line, (t) => (t ? girth * (1 - .88 * t) : swell) + .002, 5);      // it swells where it leaves the trunk, but its end stays inside
     const n = Math.max(3, Math.round(long / .2)); for (let k = 0; k < n; k++) { const f = .22 + .74 * (k + r() * .5) / n; at(line, f, A, D); const from = A.clone(), way = new THREE.Vector3().copy(D).applyAxisAngle(UP, (k % 2 ? 1 : -1) * T.open * (.7 + r() * .6)); way.y += (r() - .3) * .5; bough(from, way.normalize(), long * (.42 - .2 * f) * (.75 + r() * .5) + .1, girth * (1 - .8 * f) * .55); }
     at(line, .96, A, D); bough(A.clone(), D.clone(), .22, girth * .2);
   }
   for (let i = 0; i < 5; i++) { at(trunk, .72 + i * .068, A, D); const a = i * TURN + 1; bough(A.clone(), new THREE.Vector3(Math.cos(a) * .7, 1, Math.sin(a) * .7).normalize(), .3, .007); }
   return { wood: shape(wood), fine: shape(fine, true), tips };
 }
-function shape({ pos, nor, uv, shade, idx }, pictured) { const g = new THREE.BufferGeometry(), set = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); set('position', pos, 3); set('normal', nor, 3); if (pictured) { set('uv', uv, 2); set('shade', shade, 1); } g.setIndex(idx); return g; }
+export function shape({ pos, nor, uv, shade, idx, grain }, pictured) { const g = new THREE.BufferGeometry(), set = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); set('position', pos, 3); set('normal', nor, 3); if (grain) set('grain', grain, 4); if (pictured) { set('uv', uv, 2); set('shade', shade, 1); } g.setIndex(idx); return g; }

@@ -74,7 +74,9 @@ export const SURFACES = [
   ['concrete', .85, 1., `float d = abs(fract(uv.y * 2.) - .5) * 2., l = 1. - smoothstep(0., .012, 1. - d); c = tone(${hex('#d9d9d6')}, noise(uv, 1.8, 1., 32., 51u) * .06 + wave(uv, ivec2(48, 5), 52u) * .025 + wave(uv, ivec2(17, 3), 53u) * .025 - l * .16); h = -l + noise(uv, .5, 32., 256., 54u) * .16;`],
   ['planks', .9, 1., `float v = uv.y * 14., k = unit(cell(ivec2(0, int(v)), ivec2(1, 14), 55u)), e = min(fract(v), 1. - fract(v)), gap = 1. - smoothstep(.02, .06, e), g = (wave(vec2(fract(uv.x + k), uv.y), ivec2(9, 230), 56u) + wave(uv, ivec2(5, 120), 57u)) * .7;
     c = mix(tone(${hex('#8a7d6c')}, (k - .5) * .35 + g * .10), ${hex('#2d2822')}, gap); h = g * .25 - gap * 2.2;`],
-  ['bark', .97, 1.3, `float g = (wave(uv + vec2(noise(uv, 1.5, 2., 8., 58u) * .012, 0.), ivec2(46, 7), 59u) + wave(uv, ivec2(90, 14), 60u) * .6) * .85; c = tone(${hex('#6b5a4a')}, g * .22 + noise(uv, .8, 8., 256., 61u) * .08); h = g * 1.6;`],
+  // long plates that lean against each other, with furrows between them and finer ones along them
+  ['bark', .97, 1.3, `vec2 w = uv + vec2(noise(uv, 1.5, 2., 16., 58u) * .010, 0.); float g = (wave(w, ivec2(46, 9), 59u) + wave(uv, ivec2(90, 20), 60u) * .6) * .85, n = noise(uv, .7, 16., 256., 61u);
+    float f = 1. - smoothstep(0., .30, stones(vec2(w.x * 4., uv.y + wave(uv, ivec2(24, 6), 62u) * .03), 8, 64u).y); c = tone(${hex('#6b5a4a')}, .06 + g * .11 - f * .26 + n * .07); h = g * .9 - f * 1.9 + n * .25;`],
   ['siding', .8, 1., `float v = fract(uv.y * 13.), s = smoothstep(.90, 1., v); c = tone(${hex('#e6e6e6')}, -s * .38 + noise(uv, 1.6, 1., 32., 62u) * .03); h = (1. - v) * 1.6 - s;`],
   ['metal', .5, 1., `float r = smoothstep(.72, .86, abs(fract(uv.x * 10.) - .5) * 2.); c = tone(${hex('#dcdcdc')}, r * .05 + noise(uv, 1.7, 1., 32., 63u) * .03); h = r * 1.6;`],
   // pale on purpose: the ground material gives each place its own colour

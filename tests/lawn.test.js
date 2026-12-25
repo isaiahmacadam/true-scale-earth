@@ -30,10 +30,15 @@ test('the map of worn lawns is drawn again when something in it changed, not for
 });
 test('the edge of the paving is known to a quarter of a metre', () => {
   // what the map says about the square metre around a point: how much of it is paved
-  const l = new Lawn(new THREE.Scene(), city, T); l.wear.update(X, Y); const N = Math.sqrt(U.uLitter.value.image.data.length / 16), d = U.uLitter.value.image.data, at = (x, y) => d[(N * N * 3 + Math.floor(y - TURF_AT.uTurfAt.value.y + N / 2) * N + Math.floor(x - TURF_AT.uTurfAt.value.x + N / 2)) * 4] / 255;
+  const l = new Lawn(new THREE.Scene(), city, T); l.wear.update(X, Y); const N = U.uLitter.value.image.width, d = U.uLitter.value.image.data, at = (x, y) => d[(N * N * 3 + Math.floor(y - TURF_AT.uTurfAt.value.y + N / 2) * N + Math.floor(x - TURF_AT.uTurfAt.value.x + N / 2)) * 4] / 255;
   let lawn = 0, paved = 0, between = 0; for (let x = X - 60; x < X + 60; x++) for (let y = Y - 60; y < Y + 60; y++) { const ks = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([a, b]) => kind(x + a, y + b)), v = at(x, y); if (ks.every((k) => GRASS.includes(k))) { lawn++; assert.ok(v < .2, `lawn at ${x}, ${y} counts as paved: ${v}`); } else if (ks.every((k) => HARD.includes(k))) { paved++; assert.ok(v > .8, `paving at ${x}, ${y}: ${v}`); } else if (v > .2 && v < .8) between++; }
   assert.ok(lawn > 1000 && paved > 500 && between > 200, `${lawn} ${paved} ${between}`);
   for (const t of city.tiles.values()) for (const r of t.rim || []) assert.ok((r & 31) <= 16);
+});
+test('a lawn ends at water and at a house as it does at paving', () => {
+  const n = (i, j, k) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => k.includes(kind(i + a, j + b))).length, l = new Lawn(new THREE.Scene(), city, T); l.wear.update(X, Y); const hard = l.wear.hard, N = Math.sqrt(hard.length), u = TURF_AT.uTurfAt.value; let over = 0, sum = 0;
+  for (let i = X - 90; i < X + 90; i++) for (let j = Y - 90; j < Y + 90; j++) if (kind(i, j) === 255 && n(i, j, GRASS) && n(i, j, [255]) + n(i, j, GRASS) === 5) { const v = hard[Math.floor(j - u.y + N / 2) * N + Math.floor(i - u.x + N / 2)]; over++; sum += v; assert.ok(v > .2, `grass grows on nothing at ${i}, ${j}: ${v}`); }
+  assert.ok(over > 20 && sum / over > .7, `${over} ${sum / over}`);
 });
 test('the map of the paths is drawn again when the exact ground comes after its tile', () => {
   const l = new Lawn(new THREE.Scene(), city, T), feet = [...city.tiles.values()].map((t) => [t, t.foot]), was = city.floors, paved = () => l.wear.hard.reduce((n, v) => n + (v > .5), 0); for (const [t] of feet) t.foot = undefined; l.wear.update(X, Y); assert.equal(paved(), 0);

@@ -16,8 +16,10 @@ export function read(d) {
   o = 0; const walks = d.meta.walks.map((w) => ({ ...w, p: pull(d.walks, w.n) })); return { lines, walks, things: d.meta.things, marsh: d.meta.marsh, ends: Array.from({ length: d.ends.length / 2 }, (_, i) => [d.ends[i * 2] * u, d.ends[i * 2 + 1] * u]), paved };
 }
 
+// an outline with its inside on the left
+const facing = (p) => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; if (a >= 0) return p; const o = []; for (let i = p.length - 2; i >= 0; i -= 2) o.push(p[i], p[i + 1]); return o; };
 // the lakes of a city, as high as their water is drawn, and whether a place lies in one
-export function lakesOf(man) { const span = (p, k) => { const v = p.filter((_, i) => i % 2 === k); return [Math.min(...v), Math.max(...v)]; }; return (man.lakes || []).map(({ z, p }) => { const [x0, x1] = span(p, 0), [y0, y1] = span(p, 1); return { z: z + .22, p, b: [x0, y0, x1, y1] }; }); }
+export function lakesOf(man) { const span = (p, k) => { const v = p.filter((_, i) => i % 2 === k); return [Math.min(...v), Math.max(...v)]; }; return (man.lakes || []).map(({ z, p: own }) => { const p = facing(own); const [x0, x1] = span(p, 0), [y0, y1] = span(p, 1); return { z: z + .22, p, b: [x0, y0, x1, y1] }; }); }
 export const afloat = (lakes) => (x, y) => lakes.some(({ p, b }) => x > b[0] && x < b[2] && y > b[1] && y < b[3] && shore(p, x, y) > 0);
 
 export class Trails {
@@ -32,7 +34,7 @@ export class Trails {
   trace(L) {
     const R = AROUND + 6; for (const t of this.lines) if (t.x1 > L.x - R && t.x0 < L.x + R && t.y1 > L.y - R && t.y0 < L.y + R) for (let i = 1; i < t.p.length; i++) { const [a, b] = t.p[i - 1], [c, e] = t.p[i]; if (Math.abs(a - L.x) < R && Math.abs(b - L.y) < R) L.way(a, b, c, e, t.half, t.earth); }
     const near = ([x, y]) => Math.abs(x - L.x) < R && Math.abs(y - L.y) < R; if (this.paved) { for (const { p, half } of this.paved) for (let i = 1; i < p.length; i++) if (near(p[i - 1]) || near(p[i])) L.keep(...p[i - 1], ...p[i], half); } else for (const e of this.ends) if (near(e)) L.keep(...e, ...e, KEEP);
-    for (const { p, b } of this.lakes) if (b[2] > L.x - R && b[0] < L.x + R && b[3] > L.y - R && b[1] < L.y + R) for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.abs(p[i] - L.x) < R && Math.abs(p[i + 1] - L.y) < R) L.bank(p[j], p[j + 1], p[i], p[i + 1]);
+    for (const { p, b } of this.lakes) if (b[2] > L.x - R && b[0] < L.x + R && b[3] > L.y - R && b[1] < L.y + R) for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.max(p[i], p[j]) > L.x - R && Math.min(p[i], p[j]) < L.x + R && Math.max(p[i + 1], p[j + 1]) > L.y - R && Math.min(p[i + 1], p[j + 1]) < L.y + R) L.bank(p[j], p[j + 1], p[i], p[i + 1]);
   }
   update(x, y, up = 0, reach = 1, day = 165) { this.marsh.update(x, y, up, reach, day); if (this.rush) { this.side.rush = true; this.side.at = [1e9, 1e9]; } this.side.update(x, y, up, reach); }
 }

@@ -32,11 +32,11 @@ Other cities open once these two show that it works. A finished data check decid
 
 These were measured on 2026-12-23 with copies of the game. The tasks are in [packs/game](../packs/game/README.md).
 
-- The program at the start grows with every city, because it lists every city's models: 445 KB with one, 448 with two, 468 with ten. The limit is 450.
+- Done: the program at the start no longer grows with every city. Each city has a list of its own models, rooms, people and dates, made by `tools/own.mjs`, and only the city that you visit loads its list. It is 432 KB with one city and with ten (before: 445 and 468). The limit is 450.
 - The website grows by about 30 MB for each city. GitHub Pages allows [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits).
 - `public/places.json` can hide a city, but not one place in it.
 
-The plan, not built yet: each city gets a project of its own with its own helpers and its own checks, and the game loads only the city that you visit. Then no city can slow down or break another.
+The game loads only the city that you visit. The rest of the plan is not built yet: each city gets a project of its own with its own helpers and its own checks. Then no city can slow down or break another.
 
 ## Names and borders
 

@@ -2,31 +2,33 @@
 // A light copy of a tile's ground for looking at from afar: streets, parks and squares keep their shapes, and kerbs and the
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.
-export { FAR, pieces, tuck } from './tuck.js';      // what packs all shapes comes along, so that the worker itself stays a small file
+export { dabs } from './dabs.js'; export { fill } from './fill.js'; export { FAR, pieces, tuck } from './tuck.js';      // what packs all shapes comes along, so that the worker itself stays a small file
 // every triangle just once: what lies across a border of two squares is listed in both, see squares() in tile.worker.js
 export const single = (idx, n) => { const seen = new Set(), out = []; for (let t = 0; t < idx.length; t += 3) { const k = (idx[t] * n + idx[t + 1]) * n + idx[t + 2]; if (!seen.has(k)) { seen.add(k); out.push(idx[t], idx[t + 1], idx[t + 2]); } } return new Uint32Array(out); };
 const KERB = 12, ROAD = 0;                               // as in tile.worker.js: seen from afar a kerb belongs to its street
+// A place to within 5 cm as one whole number, which a list finds many times faster than words. 17 bits each way: 3 km to either side of the corner of the tile
+const HALF = 65536, WIDE = 131072, spotOf = (p, k) => ((Math.round(p[k] * 20) + HALF) * WIDE + Math.round(p[k + 1] * 20) + HALF) * WIDE + Math.round(p[k + 2] * 20) + HALF;
 export function coarse({ pos, nor, mat, idx: listed }, cell = 8, inside = 32) {
   const idx = single(listed, pos.length / 3), n = pos.length / 3, kind = (i) => mat[i * 4] === KERB ? ROAD : mat[i * 4];
   // corners at one place are one point, whatever lies on either side of them
   const spots = new Map(), spot = new Int32Array(n), from = []; let m = 0;
-  for (let i = 0; i < n; i++) { const k = `${Math.round(pos[i * 3] * 20)},${Math.round(pos[i * 3 + 1] * 20)},${Math.round(pos[i * 3 + 2] * 20)}`; let s = spots.get(k); if (s === undefined) { spots.set(k, s = m++); from.push(i); } spot[i] = s; }
+  for (let i = 0; i < n; i++) { const k = spotOf(pos, i * 3); let s = spots.get(k); if (s === undefined) { spots.set(k, s = m++); from.push(i); } spot[i] = s; }
   // where a surface ends, or meets another kind, there is an edge
-  const edge = new Uint8Array(m), meets = new Uint8Array(m), sides = new Map(), tri = idx.length / 3;
+  const edge = new Uint8Array(m), meets = new Uint8Array(m), sides = new Map(), tri = idx.length / 3, at = new Float64Array(m * 3); for (let s = 0; s < m; s++) for (let e = 0; e < 3; e++) at[s * 3 + e] = pos[from[s] * 3 + e];
   for (let t = 0; t < tri; t++) for (let e = 0; e < 3; e++) { const i = idx[t * 3 + e], a = spot[i], b = spot[idx[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * m + b : b * m + a, c = kind(i) + 1, had = sides.get(k); sides.set(k, had === undefined ? c : had === c ? 0 : -1); }
-  for (const [k, c] of sides) if (c) { const a = k % m, b = Math.floor(k / m); edge[a] = edge[b] = 1; if (c < 0) meets[a] = meets[b] = 1; }
-  const X = (s) => pos[from[s] * 3], Y = (s) => pos[from[s] * 3 + 1], Z = (s) => pos[from[s] * 3 + 2], flat = (a, b, c) => (X(b) - X(a)) * (Z(c) - Z(a)) - (Z(b) - Z(a)) * (X(c) - X(a));
+  const side = new Int32Array(sides.size * 3); { let o = 0; for (const [k, c] of sides) { const a = k % m, b = Math.floor(k / m); side[o++] = a; side[o++] = b; side[o++] = c; if (c) { edge[a] = edge[b] = 1; if (c < 0) meets[a] = meets[b] = 1; } } }
+  const X = (s) => at[s * 3], Y = (s) => at[s * 3 + 1], Z = (s) => at[s * 3 + 2], flat = (a, b, c) => (X(b) - X(a)) * (Z(c) - Z(a)) - (Z(b) - Z(a)) * (X(c) - X(a));
   // at the rim of the tile the next one goes on: what lies there stays there, and both choose the same corner
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = 0; s < m; s++) { x0 = Math.min(x0, X(s)); x1 = Math.max(x1, X(s)); z0 = Math.min(z0, Z(s)); z1 = Math.max(z1, Z(s)); }
   const rim = (s) => (X(s) < x0 + .02 || X(s) > x1 - .02) + (Z(s) < z0 + .02 || Z(s) > z1 - .02), mid = (v, c) => Math.abs(v / c - Math.floor(v / c) - .5) * c;
-  const fine = new Uint8Array(m), root = new Int32Array(m), rep = new Int32Array(m), find = (s) => { while (root[s] !== s) s = root[s] = root[root[s]]; return s; };
+  const fine = new Uint8Array(m), root = new Int32Array(m), rep = new Int32Array(m), homes = new Float64Array(m), sum = new Float64Array(m * 3), best = new Float64Array(m), find = (s) => { while (root[s] !== s) s = root[s] = root[root[s]]; return s; };
   const size = (s) => fine[s] ? cell : edge[s] ? cell : inside, home = (s) => { const c = size(s); return Math.floor(X(s) / c) * 4096 + Math.floor(Z(s) / c); };
   // A large cell can fold the land over a street beside it. Such cells are tried again with small ones, and in the end with none.
   for (let round = 0; ; round++) {
-    for (let s = 0; s < m; s++) root[s] = s;             // corners of an edge join along it, never across, so that a narrow path keeps its width
-    for (const [k, c] of sides) { if (!c && edge[k % m]) continue; const a = k % m, b = Math.floor(k / m); if (fine[a] > 1 || fine[b] > 1 || edge[a] !== edge[b] || fine[a] !== fine[b] || home(a) !== home(b) || Math.abs(Y(a) - Y(b)) > 3 || c > 0 && (meets[a] || meets[b])) continue; const p = find(a), q = find(b); if (p !== q) root[p] = q; }
+    for (let s = 0; s < m; s++) { root[s] = s; homes[s] = home(s); }             // corners of an edge join along it, never across, so that a narrow path keeps its width
+    for (let e = 0; e < side.length; e += 3) { const a = side[e], b = side[e + 1], c = side[e + 2]; if (!c && edge[a]) continue; if (fine[a] > 1 || fine[b] > 1 || edge[a] !== edge[b] || fine[a] !== fine[b] || homes[a] !== homes[b] || Math.abs(Y(a) - Y(b)) > 3 || c > 0 && (meets[a] || meets[b])) continue; const p = find(a), q = find(b); if (p !== q) root[p] = q; }
     // each group is drawn at its middle corner, or at one on the rim
-    const sum = new Float64Array(m * 3), best = new Float64Array(m).fill(1e9); for (let s = 0; s < m; s++) { const r = find(s); sum[r * 3] += X(s); sum[r * 3 + 1] += Z(s); sum[r * 3 + 2]++; }
+    sum.fill(0); best.fill(1e9); for (let s = 0; s < m; s++) { const r = find(s); sum[r * 3] += X(s); sum[r * 3 + 1] += Z(s); sum[r * 3 + 2]++; }
     for (let s = 0; s < m; s++) { const r = find(s), e = rim(s), d = e ? mid(X(s), cell) + mid(Z(s), cell) - e * 1e4 : Math.hypot(X(s) - sum[r * 3] / sum[r * 3 + 2], Z(s) - sum[r * 3 + 1] / sum[r * 3 + 2]); if (d < best[r]) { best[r] = d; rep[r] = s; } }
     if (round === 3) break; let folds = 0;
     for (let t = 0; t < tri; t++) {
@@ -51,8 +53,8 @@ export function coarse({ pos, nor, mat, idx: listed }, cell = 8, inside = 32) {
 // The light copy once more, for the ground kilometres away that is seen flat along the land: its triangles are named in `mid`, from the
 // same corners. The few that are missing there are added.
 export function flatter(d) {
-  const { pos, nor, mat } = d, far = coarse(d, 24, 96), key = (g, i) => `${g.pos[i * 3]},${g.pos[i * 3 + 1]},${g.pos[i * 3 + 2]},${g.mat[i * 4]}`, at = new Map(), n = pos.length / 3, more = []; for (let i = 0; i < n; i++) at.set(key(d, i), i);
-  const own = Array.from({ length: far.pos.length / 3 }, (_, i) => at.get(key(far, i)) ?? n + more.push(i) - 1), join = (a, b, k) => { const o = new a.constructor(a.length + more.length * k); o.set(a); more.forEach((i, q) => o.set(b.subarray(i * k, i * k + k), a.length + q * k)); return o; };
+  const { pos, nor, mat } = d, far = coarse(d, 24, 96), kinds = [], of = (g, i) => kinds[g.mat[i * 4]] ||= new Map(), n = pos.length / 3, more = []; for (let i = 0; i < n; i++) of(d, i).set(spotOf(pos, i * 3), i);      // for each kind of surface, which corner lies where
+  const own = Array.from({ length: far.pos.length / 3 }, (_, i) => of(far, i).get(spotOf(far.pos, i * 3)) ?? n + more.push(i) - 1), join = (a, b, k) => { const o = new a.constructor(a.length + more.length * k); o.set(a); more.forEach((i, q) => o.set(b.subarray(i * k, i * k + k), a.length + q * k)); return o; };
   return { ...d, pos: join(pos, far.pos, 3), nor: join(nor, far.nor, 4), mat: join(mat, far.mat, 4), mid: far.idx.map((i) => own[i]) };
 }
 

@@ -4,7 +4,7 @@
 // work when the program doesn't, because the browser is too old for it or because a new version has just taken the place of the files this page asks for.
 (function () {
   var SAY = 20, OFFER = 45, SLOW = 40, AGAIN = 3 * 60000;      // seconds without a beat until it speaks, and until it offers a way on; seconds until a computer without a graphics card is told so; ms in which the page opens itself afresh only once
-  var idle = 0, total = 0, open = 0, over = false, last = false, alive = false, soft = false, offered = false, card = null, text, row, kept = {};
+  var idle = 0, total = 0, open = 0, over = false, last = false, alive = false, soft = false, offered = false, final = false, card = null, text, row, kept = {};
   // Apps such as Instagram put scripts of their own into every page they show. The page refuses them, and that says nothing about the game: only files that come from where this one comes from count.
   var HOME = (document.currentScript && document.currentScript.src || '').replace(/[?#].*/, '').replace(/[^\/]*$/, '');
   function ours(address) { return !HOME || String(address || '').indexOf(HOME) === 0; }
@@ -32,7 +32,8 @@
     // opens the page afresh, once: true if it does
     afresh: function () { if (over || !me.once('fresh')) return false; last = true; reload(); return true; },
     stale: function () { if (!over && !last && !me.afresh()) me.fail('Part of the game did not arrive. Check your connection and try again.'); },
-    fail: function (words, ways) { if (over && ways !== 2) return; say(words, ways === undefined ? 1 : ways); last = me.failed = true; var all = document.querySelectorAll('.doing'), i; for (i = 0; i < all.length; i++) all[i].textContent = 'Loading stopped'; },
+    // ways 0: nothing helps on this device. That stays, whatever fails after it
+    fail: function (words, ways) { if (final || over && ways !== 2) return; final = ways === 0; say(words, ways === undefined ? 1 : ways); last = me.failed = true; var all = document.querySelectorAll('.doing'), i; for (i = 0; i < all.length; i++) all[i].textContent = 'Loading stopped'; },
     done: function () { if (over) return; over = true; hide(); }
   };
   if (/[?&](hold|film)\b/.test(location.search)) { over = true; return; }      // for the tools, which take their time

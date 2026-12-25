@@ -27,6 +27,20 @@ test('trunks and limbs show their outside, or the sun lights them from the wrong
 
 test('the group of far trees you stand in is drawn last, also at its edge, and near groups are put in order first', () => {
   const lot = (x0, x1) => ({ m: { geometry: { attributes: { at: {}, dim: {} } } }, n: 2, at: new Float32Array([x0, 0, 0, 9, x1, 0, 0, 9]), dim: new Float32Array(6), c: { x: (x0 + x1) / 2, z: 0 }, box: { min: { x: x0, z: -1000 }, max: { x: x1, z: 1000 } }, from: null });
-  const here = lot(-2000, 10), next = lot(20, 900), far = lot(3000, 5000), all = { lots: new Set([far, next, here]) }; for (let k = 0; k < 3; k++) Trees.prototype.arrange.call(all, 0, 0);      // the middle of the next group is nearer than that of one's own
+  const here = lot(-2000, 10), next = lot(20, 900), far = lot(3000, 5000), all = Object.assign(Object.create(Trees.prototype), { lots: new Set([far, next, here]) }); for (let k = 0; k < 3; k++) all.arrange(0, 0);      // the middle of the next group is nearer than that of one's own
   assert.ok(here.m.renderOrder > next.m.renderOrder && next.m.renderOrder > far.m.renderOrder); assert.ok([here, next, far].every((l) => l.from)); assert.equal(here.at[0], -2000, 'the furthest tree first'); assert.equal(far.at[0], 5000);
+  const fresh = [lot(20, 100), lot(200, 300), lot(500, 800)]; for (const l of fresh) all.lots.add(l); all.arrange(0, 0); assert.ok(fresh.every((l) => l.from && l.at[0] > l.at[4]), 'groups that arrive together nearby are all in order before the next picture, or black holes show in the trees behind');
+});
+
+test('bark runs along every branch, and no limb sticks out of the other side of its trunk', () => {
+  for (const [kind, S] of SHAPES.entries()) {
+    if (S.needles || S.dense) continue; let seed = 7; const { position: { array: P }, grain: { array: G } } = branches(kind, S, () => (seed = seed * 16807 % 2147483647) / 2147483647, [0, 0], [0, 0, .1]).wood.attributes;
+    const ring = (at, sides) => { const c = [0, 1, 2].map((k) => { let s = 0; for (let j = 0; j < sides; j++) s += P[(at + j) * 3 + k] / sides; return s; }); return [...c, Math.hypot(P[at * 3] - c[0], P[at * 3 + 1] - c[1], P[at * 3 + 2] - c[2])]; };
+    const trunk = Array.from({ length: 10 }, (_, i) => ring(i * 12, 12));      // ten rings of twelve corners, then every limb has six rings of five
+    for (let v = 120; v < P.length / 3; v += 30) {
+      for (let j = 0; j < 5; j++) { const [x, y, z] = P.subarray((v + j) * 3), i = trunk.findIndex((r) => r[1] > y), [a, b] = [trunk[i - 1], trunk[i]], t = (y - a[1]) / (b[1] - a[1]), m = (k) => a[k] + (b[k] - a[k]) * t; assert.ok(Math.hypot(x - m(0), z - m(2)) < m(3), `shape ${kind}: the end of a limb shows`); }
+      const long = Math.hypot(...[0, 1, 2].map((k) => ring(v, 5)[k] - ring(v + 5, 5)[k]));
+      for (let j = 0; j < 5; j++) { const g = (v + j) * 4, h = g + 20; assert.ok(Math.abs(G[g] - G[h]) + Math.abs(G[g + 1] - G[h + 1]) < 1e-6 && Math.abs(G[h + 2] - G[g + 2] - long) < 1e-4 && G[g + 3] === G[h + 3], `shape ${kind}: the bark doesn't follow the limb`); }
+    }
+  }
 });

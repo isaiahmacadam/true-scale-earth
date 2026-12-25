@@ -96,7 +96,7 @@ export function open(city, room, id) {
 }
 
 export class Rooms {
-  // on: what the room works with: { scene, camera, renderer, city, terrain, lamps, seats, sound, hint, crowd(), rider, man (its rooms are the list in rooms.json), files: how to load the room files }
+  // on: what the room works with: { scene, camera, renderer, city, terrain, lamps, seats, sound, hint, crowd(), rider, man (its rooms are the list in rooms.json, man.own loads their files) }
   constructor(on) {
     Object.assign(this, on); this.wait = 0; this.inside = null;
     this.list = this.man.rooms.map((spec) => ({ spec, state: 'away' })); if (this.man.insides?.length) import('./inside.js').then(({ Insides }) => { this.whole = new Insides(on); }).catch((e) => console.error('inside', e));
@@ -107,7 +107,7 @@ export class Rooms {
   async build(r) {
     r.state = 'comes'; const [t, s] = this.find(r.spec) || []; if (!s) { r.state = 'away'; return; }
     try {
-      const { build } = await this.files[`../cities/${this.man.id}/rooms/${r.spec.file}.js`](), z = this.shell(t, s); if (!z) { r.state = 'away'; return; } const room = new Room({ x: s.x - s.t[0] * s.W / 2, y: s.y - s.t[1] * s.W / 2, t: s.t, o: s.o, W: s.W, z: s.z, top: z }, r.spec), rest = () => new Promise((go) => setTimeout(go));
+      const { build } = await this.man.own(`rooms/${r.spec.file}.js`)(), z = this.shell(t, s); if (!z) { r.state = 'away'; return; } const room = new Room({ x: s.x - s.t[0] * s.W / 2, y: s.y - s.t[1] * s.W / 2, t: s.t, o: s.o, W: s.W, z: s.z, top: z }, r.spec), rest = () => new Promise((go) => setTimeout(go));
       build(room); await rest(); for (const _ of room.shades()) await rest(); const { floor, f } = room, own = this.uniforms(room), geo = room.kit.build(); await rest(); const [words, map] = writing(room.texts), g = new THREE.Group();
       own.uFloor.value = Object.assign(new THREE.DataTexture(floor.data, floor.w, floor.h), { magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter, needsUpdate: true });
       g.add(new THREE.Mesh(geo, roomMaterial(own)), new THREE.Mesh(words, roomMaterial(own, map)), new THREE.Mesh(panes(room.glass), paneMaterial(own))); g.children[2].renderOrder = 6; g.matrix.makeBasis(new THREE.Vector3(f.t[0], 0, -f.t[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(f.o[0], 0, -f.o[1])).setPosition(f.x, f.z, -f.y); g.matrixAutoUpdate = false; g.updateMatrixWorld(true); for (const m of g.children) m.matrixAutoUpdate = false;

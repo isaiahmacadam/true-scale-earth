@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
 import { U, patch } from '../core/shared.js';
+import { BANDS } from './grime.js';
 import { SHORE, SURF } from './shore.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Levels } from './scatter.js';
@@ -31,7 +32,7 @@ export class LawnFlowers {
         // the first part of the dice goes to daisies, then come dandelions and clover
         if (which_ < many_.x * .80${few}) kind_ = 1.; else if (which_ > 1. - many_.y * .16${few}) kind_ = 2.; else if (which_ > .84 - many_.z * .36${few} && which_ < .84) kind_ = 3.;
         vHue = vec3(1.); if (kind_ < .5 && mod(uLitterAt.w, 2.) > .5) { vec2 at_ = (p_ - uLitterAt.xy) * uLitterAt.z + .5; float dice_ = fract(which_ * 71.3); if (max(abs(at_.x - .5), abs(at_.y - .5)) < .48) {
-          vec4 l_ = textureLod(uLitter, vec2(at_.x, at_.y / 4.), 0.), f_ = textureLod(uLitter, vec2(at_.x, (at_.y + 1.) / 4.), 0.); if (dice_ < l_.a * .85) { kind_ = 4.; vHue = l_.rgb / max(l_.a, .05); } else if (dice_ > 1. - f_.a * .9) { kind_ = 5.; vHue = f_.rgb / max(f_.a, .05); } } }
+          vec4 l_ = textureLod(uLitter, vec2(at_.x, at_.y / ${BANDS}.), 0.), f_ = textureLod(uLitter, vec2(at_.x, (at_.y + 1.) / ${BANDS}.), 0.); if (dice_ < l_.a * .85) { kind_ = 4.; vHue = l_.rgb / max(l_.a, .05); } else if (dice_ > 1. - f_.a * .9) { kind_ = 5.; vHue = f_.rgb / max(f_.a, .05); } } }
         ${EACH > 64 ? `if (float(gl_VertexID / 4) > ${EACH}. * pow(9. / max(dist_, 9.), 1.3)) kind_ = 0.;` : ''}      // far away fewer of them, each a little larger
         if (kind_ > .5) s_ = (kind_ > 4.5 ? .0095 : kind_ > 3.5 ? .042 : kind_ < 1.5 ? .0105 : kind_ < 2.5 ? .0155 : .0095) * (.70 + .5 * of.w) * (1. - smoothstep(uFar * .75, uFar, dist_)) * step(path_.x, -.08) * (sea_.w > -3. ? step(sea_.w, -1.5) : 1.);
         s_ = s_ > 0. ? max(s_, min(dist_ * .00052, ${EACH > 64 ? '.028' : '.013'})) : 0.; float up_ = kind_ > 3.5 ? ${few ? '.050 + .036' : '.030 + .026'} * of.z : (kind_ < 1.5 ? .050 : kind_ < 2.5 ? .062 : .056) * (.8 + .5 * of.z);

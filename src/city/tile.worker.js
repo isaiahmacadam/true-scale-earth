@@ -11,7 +11,6 @@ import { blockOf, tipsOf } from './box.js';
 import { EAVES, pitched, shingles } from './pitched.js';
 import { BOX, canopies, homesOf, porches, rail, runs } from './homes.js';
 import { trimmed } from './ledges.js';
-import { dabs } from './dabs.js';
 import { bends, dip, fold, ramps } from './ramps.js';
 
 const fetchParts = async () => { [FRONT, LESS, SEAMS] = await Promise.all([FRONT || import('./shopfronts.js'), LESS || import('./coarse.js'), SEAMS || import('./seams.js')]); }; let FRONT = null, LESS = null, SEAMS = null;      // the shop fronts, what makes the ground simpler and all shapes small, and the edges of lawns: parts of the program of their own
@@ -29,6 +28,8 @@ const hash = (a, b = 0) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Mat
 class Grow {                                          // growable typed array
   constructor(T, n = 4096) { this.a = new T(n); this.n = 0; }
   push(...v) { this.need(v.length); for (const x of v) this.a[this.n++] = x; }
+  three(a, b, c) { if (this.n + 3 > this.a.length) this.need(3); const o = this.a, n = this.n; o[n] = a; o[n + 1] = b; o[n + 2] = c; this.n = n + 3; }      // the same without a list in between: a tile has a hundred thousand corners
+  four(a, b, c, d) { if (this.n + 4 > this.a.length) this.need(4); const o = this.a, n = this.n; o[n] = a; o[n + 1] = b; o[n + 2] = c; o[n + 3] = d; this.n = n + 4; }
   need(k) { if (this.n + k > this.a.length) { const b = new this.a.constructor(Math.max(this.a.length * 2, this.n + k)); b.set(this.a); this.a = b; } }
   done() { return this.a.slice(0, this.n); }
 }
@@ -40,8 +41,8 @@ class Grow {                                          // growable typed array
 export function squares(pos, ...lists) {
   const part = new Uint32Array(16 * 4), box = new Float32Array(16 * 6), sorted = [], c = (v) => Math.min(3, Math.max(0, v / 100 | 0)); for (let k = 0; k < 96; k++) box[k] = k % 6 < 3 ? 1e9 : -1e9; let n = 0;
   lists.forEach((a, l) => {
-    const size = new Uint32Array(17), each = (f) => { for (let t = 0; t < a.length; t += 3) { const p = a[t] * 3, q = a[t + 1] * 3, r = a[t + 2] * 3, X = [pos[p], pos[q], pos[r]], Y = [-pos[p + 2], -pos[q + 2], -pos[r + 2]], x1 = c(Math.max(...X) - .01), y1 = c(Math.max(...Y) - .01); for (let y = c(Math.min(...Y) + .01); y <= y1; y++) for (let x = c(Math.min(...X) + .01); x <= x1; x++) f(y * 4 + x, t, p, q, r); } };
-    each((k, t, ...at) => { size[k + 1]++; for (const v of at) for (let e = 0; e < 3; e++) { const u = pos[v + e], b = k * 6 + e; if (u < box[b]) box[b] = u; if (u > box[b + 3]) box[b + 3] = u; } });
+    const size = new Uint32Array(17), each = (f) => { for (let t = 0; t < a.length; t += 3) { const p = a[t] * 3, q = a[t + 1] * 3, r = a[t + 2] * 3, X = pos[p], Y = pos[q], Z = pos[r], U = -pos[p + 2], V = -pos[q + 2], W = -pos[r + 2], x0 = c(Math.min(X, Y, Z) + .01), x1 = c(Math.max(X, Y, Z) - .01), y1 = c(Math.max(U, V, W) - .01); for (let y = c(Math.min(U, V, W) + .01); y <= y1; y++) for (let x = x0; x <= x1; x++) f(y * 4 + x, t, p, q, r); } };
+    const wide = (k, v) => { for (let e = 0; e < 3; e++) { const u = pos[v + e], b = k * 6 + e; if (u < box[b]) box[b] = u; if (u > box[b + 3]) box[b + 3] = u; } }; each((k, t, p, q, r) => { size[k + 1]++; wide(k, p); wide(k, q); wide(k, r); });
     for (let k = 0; k < 16; k++) { size[k + 1] += size[k]; part[k * 4 + l * 2] = n + size[k] * 3; part[k * 4 + l * 2 + 1] = n + size[k + 1] * 3; }
     const o = new Uint32Array(size[16] * 3); each((k, t) => { const i = size[k]++ * 3; o[i] = a[t]; o[i + 1] = a[t + 1]; o[i + 2] = a[t + 2]; }); sorted.push(o); n += o.length;
   });
@@ -60,7 +61,7 @@ function underfoot(P, A, I) {
   } return o;
 }
 
-// Where the edge of a lawn runs through a square metre: its number times 32, plus how many of its 16 parts are paved. For the worn
+// Where the edge of a lawn runs through a square metre: its number times 32, plus how many of its 16 parts are paved, or water or a house. For the worn
 // edges of paths, see lawn.js. Only squares on a border are listed, a few thousand in a tile.
 function rims(o, P, A, I) {
   const lawn = (m) => m === M.grass || m === M.turf, on = new Map(); for (let k = 0; k < 160000; k++) { const g = lawn(o[k]); if (k % 400 < 399 && lawn(o[k + 1]) !== g) { on.set(k, 0); on.set(k + 1, 0); } if (k < 159600 && lawn(o[k + 400]) !== g) { on.set(k, 0); on.set(k + 400, 0); } }
@@ -72,7 +73,7 @@ function rims(o, P, A, I) {
       for (let s = 0; s < 16; s++) { if (v >>> s & 1) continue; const x = i + ((s & 3) + .5) / 4, y = j + ((s >> 2) + .5) / 4, e = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / w, f = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / w; if (e >= 0 && f >= 0 && e + f <= 1) v |= (hard ? 65537 : 1) << s; }
       on.set(j * 400 + i, v);
     }
-  } return Uint32Array.from(on, ([k, v]) => { let n = 0; for (v >>>= 16; v; v &= v - 1) n++; return k * 32 + n; });
+  } return Uint32Array.from(on, ([k, v]) => { let n = 0; for (v = v >>> 16 | ~v & 65535; v; v &= v - 1) n++; return k * 32 + n; });
 }
 
 // Which way the panels of the sidewalk lie, for every 8 m: along the nearest straight curb. Curbs that differ by a few degrees count as
@@ -92,7 +93,7 @@ function buildGround(d, ox, oy, exact) {
   const gz = (x, y) => T.level(ox + x, oy + y), bed = (x, y) => T.ground(ox + x, oy + y);      // the land, and what lies below a bridge: land or seabed
   // a brick fan carries its centre, in steps of 10 cm that start again every 25.6 m
   const hub = (x, y) => { let b = [0, 0], n = 1e9; for (const [fx, fy] of d.meta.fans || []) { const q = (fx - x) ** 2 + (fy - y) ** 2; if (q < n) { n = q; b = [Math.round((fx + ox) * 10) & 255, Math.round((fy + oy) * 10) & 255]; } } return b; };
-  const vert = (x, y, z, nx, ny, nz, mat, ang) => { P.push(x, z, -y); N.push(nx * 127, nz * 127, -ny * 127, 0); if (mat === M.fan) A.push(mat, ang, ...hub(x, y)); else A.push(mat, ang, 0, 0); };
+  const vert = (x, y, z, nx, ny, nz, mat, ang) => { P.three(x, z, -y); N.four(nx * 127, nz * 127, -ny * 127, 0); if (mat === M.fan) A.push(mat, ang, ...hub(x, y)); else A.four(mat, ang, 0, 0); };
   const own = (x, y) => T.crags.at(ox + x, oy + y) !== null || T.path?.near(ox + x, oy + y);
   // The ground's shader shows bare rock where it is steep. A bank with grass and trees on it never leans that far for the light
   const slope = (x, y) => {
@@ -146,11 +147,11 @@ function buildGround(d, ox, oy, exact) {
     const m = d.gmat[k], b = nv(), l = lift(m), n = d.gnv[k];
     const cx = new Int16Array(n).fill(-1);
     for (let q = 0; q < d.gni[k]; q += 3) {           // paving angle comes from the triangle's cell
-      const t = [0, 1, 2].map((r) => d.gi[i0 + q + r]), mx = (d.gv[v0 + t[0] * 2] + d.gv[v0 + t[1] * 2] + d.gv[v0 + t[2] * 2]) / 300, my = (d.gv[v0 + t[0] * 2 + 1] + d.gv[v0 + t[1] * 2 + 1] + d.gv[v0 + t[2] * 2 + 1]) / 300;
-      const a = way(m, mx, my); for (const r of t) if (cx[r] < 0) cx[r] = a;
+      const e = d.gi[i0 + q], f = d.gi[i0 + q + 1], g = d.gi[i0 + q + 2], V = d.gv, mx = (V[v0 + e * 2] + V[v0 + f * 2] + V[v0 + g * 2]) / 300, my = (V[v0 + e * 2 + 1] + V[v0 + f * 2 + 1] + V[v0 + g * 2 + 1]) / 300;
+      const a = way(m, mx, my); if (cx[e] < 0) cx[e] = a; if (cx[f] < 0) cx[f] = a; if (cx[g] < 0) cx[g] = a;
     }
     for (let q = 0; q < n; q++) { const x = d.gv[v0 + q * 2] / 100, y = d.gv[v0 + q * 2 + 1] / 100; vert(x, y, gz(x, y) + l, ...slope(x, y), m, Math.max(0, cx[q])); }
-    for (let q = 0; q < d.gni[k]; q++) I.push(b + d.gi[i0 + q]);
+    I.need(d.gni[k]); for (let q = 0; q < d.gni[k]; q++) I.a[I.n++] = b + d.gi[i0 + q];
     v0 += n * 2; i0 += d.gni[k];
   }
   refine(0, gz, lift);
@@ -172,10 +173,8 @@ function buildGround(d, ox, oy, exact) {
   // where the ground is roadway, half a metre to a bit: everything else stands a kerb higher
   const road = new Uint8Array(80000), rough = new Uint8Array(80000), soft = new Uint8Array(80000), paved = new Uint8Array(80000), alley = new Uint8Array(80000), pier = d.pieri.length ? new Uint8Array(80000) : null; let wood = null;       // rough: brick, stone and boards, which you feel through the wheels; wood: the floor of a forest
   for (let q = 0; q < I.n; q += 3) {
-    const t = [I.a[q], I.a[q + 1], I.a[q + 2]]; const isRoad = ROAD.has(A.a[t[0] * 4]), isRough = ROUGH.has(A.a[t[0] * 4]), isSoft = GIVES.has(A.a[t[0] * 4]), isWood = A.a[t[0] * 4] === M.forest; if (isWood) wood ||= new Uint8Array(80000); const isWalk = PITS.has(A.a[t[0] * 4]), isAlley = A.a[t[0] * 4] === M.alley; if (!isRoad && !isRough && !isSoft && !isWalk && !isAlley) continue; const X = t.map((v) => P.a[v * 3] * 2), Y = t.map((v) => -P.a[v * 3 + 2] * 2), w = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(w) < 1e-6) continue;
-    for (let j = Math.max(0, Math.floor(Math.min(...Y))); j <= Math.min(799, Math.max(...Y)); j++) for (let i = Math.max(0, Math.floor(Math.min(...X))); i <= Math.min(799, Math.max(...X)); i++) {
-      const x = i + .5, y = j + .5, u = ((X[1] - x) * (Y[2] - y) - (X[2] - x) * (Y[1] - y)) / w, v = ((X[2] - x) * (Y[0] - y) - (X[0] - x) * (Y[2] - y)) / w; if (u >= 0 && v >= 0 && u + v <= 1) { const k = j * 800 + i; if (isRoad) road[k >> 3] |= 1 << (k & 7); if (isWalk) paved[k >> 3] |= 1 << (k & 7); if (isAlley) alley[k >> 3] |= 1 << (k & 7); if (isRough) rough[k >> 3] |= 1 << (k & 7); if (isSoft) soft[k >> 3] |= 1 << (k & 7); if (isWood) wood[k >> 3] |= 1 << (k & 7); }
-    }
+    const a = I.a[q], m = A.a[a * 4], to = []; if (ROAD.has(m)) to.push(road); if (ROUGH.has(m)) to.push(rough); if (GIVES.has(m)) to.push(soft); if (m === M.forest) to.push(wood ||= new Uint8Array(80000)); if (PITS.has(m)) to.push(paved); if (m === M.alley) to.push(alley);
+    if (to.length) LESS.fill(to, P.a, a * 3, I.a[q + 1] * 3, I.a[q + 2] * 3);
   }
 
   const walks = (x, y) => { const i = Math.floor(x * 2), j = Math.floor(y * 2), k = j * 800 + i; return i >= 0 && j >= 0 && i < 800 && j < 800 && paved[k >> 3] >> (k & 7) & 1; };
@@ -423,7 +422,7 @@ function buildGround(d, ox, oy, exact) {
     } else { const q = split(p, 4); for (let i = 1; i < q.length; i++) quad(q[i - 1], q[i], w, z, col, 90); }
   });
   same(I.n);
-  const foot = exact ? underfoot(P, A, I) : null; if (exact) SEAMS.seams(P, N, A, I, GIVES); return { foot, rim: foot && rims(foot, P, A, I), under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...squares(P.a, I.done(), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
+  const foot = exact ? underfoot(P, A, I) : null; if (exact) SEAMS.seams(P, N, A, I, GIVES); return { foot, rim: foot && rims(foot, P, A, I), under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 
 // Some buildings are mapped twice, or share a wall or a roof with their neighbour. Two surfaces in the same place flicker, so the
@@ -466,8 +465,8 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
   const P = new Grow(Float32Array, 65536), N = new Grow(Int8Array, 65536), F = new Grow(Uint16Array, 65536), S = new Grow(Uint8Array, 65536), C = new Grow(Uint8Array, 65536), I = new Grow(Uint32Array, 65536);
   const balc = [], units = [];
   // The place on a wall in whole centimetres, in half the room: from its corner, up from the street (or down to BELOW metres under it), and how long and high the wall is. Roofs need none.
-  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), NOWHERE = [0, 0, 0, 0], boxes = { at: [], dim: [], sty: [], tint: [], lid: [], tips: [] }, far = (st, ring, z0, z1) => { const b = blockOf(ring, z0, z1, st.front); if (z1 - st.front > TALL) boxes.tips.push(tipsOf(ring), z1); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
-  const V = (x, y, z, nx, ny, nz, u, v, len, top, st, col, a) => { P.push(x, z, -y); N.push(nx * 127, nz * 127, -ny * 127, 0); F.push(...(a === 255 ? NOWHERE : [cm(u), cm(v + BELOW), cm(len), cm(top)])); S.push(st.style, st.flags, st.seed, st.fh); C.push(col[0], col[1], col[2], a); return P.n / 3 - 1; };
+  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), boxes = { at: [], dim: [], sty: [], tint: [], lid: [], tips: [] }, far = (st, ring, z0, z1) => { const b = blockOf(ring, z0, z1, st.front); if (z1 - st.front > TALL) boxes.tips.push(tipsOf(ring), z1); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
+  const V = (x, y, z, nx, ny, nz, u, v, len, top, st, col, a) => { P.three(x, z, -y); N.four(nx * 127, nz * 127, -ny * 127, 0); if (a === 255) F.four(0, 0, 0, 0); else F.four(cm(u), cm(v + BELOW), cm(len), cm(top)); S.four(st.style, st.flags, st.seed, st.fh); C.four(col[0], col[1], col[2], a); return P.n / 3 - 1; };
   const zz = (v) => v / 100 - 20;
   const B = [];                                        // bits 3 to 5 of the flags in the file say where a colour comes from, for the pipeline only
   for (let b = 0; b < d.bstyle.length; b++) {
@@ -654,7 +653,7 @@ globalThis.onmessage = async ({ data }) => {
     T.crags = new Crags(); T.crags.add(ox, oy, d.crag); const g = buildGround(d, ox, oy, near), out = { crag: d.crag?.length ? d.crag.slice() : null, id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = LESS.once(g.ground), under: g.under, paint: g.paint, bars: g.bars, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, rim: g.rim, fore: g.fore, ramp: d.ramp?.slice() });
     if (body) Object.assign(out, buildBody(d, homes, signs, ox, oy, g, id, shells)); if (!full) delete out.build;
     if (walls) out.build = buildBody(d, homes, signs, ox, oy, g, id, false).build;      // back within sight: only the buildings, all else is still there
-    if (TUCK) { const { FAR, pieces, tuck } = LESS; if (out.build) { out.dabs = dabs(out.build); out.build = pieces(out.build).map((p) => tuck(p)); } if (out.ground) out.ground = tuck(out.ground); if (out.light) out.light = tuck(out.light, FAR); }
+    if (TUCK) { const { FAR, dabs, pieces, tuck } = LESS; if (out.build) { out.dabs = dabs(out.build); out.build = pieces(out.build).map((p) => tuck(p)); } if (out.ground) out.ground = tuck(out.ground); if (out.light) out.light = tuck(out.light, FAR); }
     if (TURN) for (const g of [out.ground, out.light]) if (g) { turned(g.idx); if (g.mid) turned(g.mid); }      // the first corner says which ground it is, see core/corner.js. Walls and shops say the same at all three
     const move = new Set(); const walk = (o) => { for (const v of Object.values(o)) if (ArrayBuffer.isView(v)) move.add(v.buffer); else if (v && typeof v === 'object' && !Array.isArray(v)) walk(v); }; walk(out); if (TUCK) out.build?.forEach(walk);
     postMessage(out, [...move]);

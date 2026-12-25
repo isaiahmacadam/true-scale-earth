@@ -10,5 +10,7 @@ export function gather(a, w, h) {
 }
 export class Blocks {
   constructor(d) { Object.assign(this, d); }      // d: what gather() found, in this thread or in another
+  // whether there is nothing at all from i, j to u, v, which lie no further apart than one square is wide
+  bare(i, j, u, v) { const a = Math.max(0, i) >> 5, b = Math.min(this.w - 1, u) >> 5, c = (Math.max(0, j) >> 5) * this.bw, d = (Math.min(this.h - 1, v) >> 5) * this.bw, { at } = this; return !(at[c + a] || at[c + b] || at[d + a] || at[d + b]); }
   get(i, j) { return this.data[(this.at[(j >> 5) * this.bw + (i >> 5)] * B + (j & 31)) * B + (i & 31)]; }
 }

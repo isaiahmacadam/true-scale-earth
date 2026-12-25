@@ -10,10 +10,10 @@ const START = 135, END = 185, LOOSE = ['umbrella', 'phone', 'cup', 'tote', 'pack
 const HAND = { R: BONES.indexOf('handR'), L: BONES.indexOf('handL') };
 
 export class Scenes {
-  constructor(people, sites = []) { this.people = people; this.events = null; this.on = []; this.heard = []; this.nets = []; this.wait = 0; this.seen = 0; this.sites = sites.map((s) => ({ ...s, on: null })); }
+  constructor(people, sites = []) { this.people = people; this.events = this.neighbours = null; this.on = []; this.heard = []; this.nets = []; this.wait = 0; this.seen = 0; this.sites = sites.map((s) => ({ ...s, on: null })); }
   // the things people hold or play with, by kind: { x, y, z, a, tilt, size }
-  get things() { return [...this.nets, ...this.on.flatMap((s) => s.things)]; }
-  clear() { for (const s of this.on) { s.site.on = null; s.leave?.(); } this.on.length = this.nets.length = 0; this.wait = this.seen = 0; this.events?.clear(); }
+  get things() { return [...this.nets, ...this.neighbours?.things || [], ...this.on.flatMap((s) => s.things)]; }
+  clear() { for (const s of this.on) { s.site.on = null; s.leave?.(); } this.on.length = this.nets.length = 0; this.wait = this.seen = 0; this.events?.clear(); this.neighbours?.clear(); }
   // is the place there at this time of the year? needs: a model of the city it belongs to, days: the first and last day of the year
   up(s, day) { return (!s.needs || this.people.man.models.includes(s.needs)) && (!s.days || (day >= s.days[0] && day <= s.days[1])); }
   // may it happen now? hours: pairs of from and to; warm: the least warmth, in degrees; sun: only under a clear sky
@@ -21,7 +21,7 @@ export class Scenes {
   step(dt, me, now) {
     this.heard.length = 0; const P = this.people;
     if ((this.wait -= dt) < 0) { this.wait = .7; for (const s of this.sites) { const d = hypot(s.at[0] - me.x, s.at[1] - me.y), fits = this.fits(s, now) && !this.events?.takes(s, now); if (!s.on && fits && d < START && (d > 45 || this.seen < 4) && !me.loud && P.tileAt(...s.at) && P.near?.some((w) => w.ok)) { s.on = new KIND[s.what](this, s, me, now); this.on.push(s.on); } else if (s.on && (d > END || (!fits && d > 50))) this.end(s.on); } if (P.near?.some((w) => w.ok)) this.seen++; this.hang(me, now); }
-    this.events?.step(dt, me, now); for (const s of this.on) s.step(dt, me);          // life/events.js
+    this.events?.step(dt, me, now); this.neighbours?.step(dt, me, now); for (const s of this.on) s.step(dt, me);          // life/events.js, life/neighbours.js
   }
   // the volleyball nets hang all summer, whether somebody plays or not
   hang(me, { day }) { const T = this.people.terrain; this.nets = this.sites.filter((s) => s.net && hypot(s.at[0] - me.x, s.at[1] - me.y) < 300 && this.up(s, day) && this.people.tileAt(...s.at)).map((s) => ({ kind: 'net', x: s.at[0], y: s.at[1], z: T.surface(...s.at, T.ground(...s.at) + 1), a: s.a + Math.PI / 2, long: s.net })); }

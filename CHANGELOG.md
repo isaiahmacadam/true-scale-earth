@@ -7,6 +7,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The cursor stays out of sight when you hold a mouse button to look around on a ride or walk.
 - Rain at dusk or at night no longer turns parts of the city black.
 - The game opens in Safari on Macs where loading used to stop before the city showed.
+- No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
 - In Safari the buttons at the top no longer blur what is behind them, as in every other browser. That was work for the graphics card in every single picture.
 - Choose your frame rate in the settings: Auto, 30, 60, 120 or Unlocked, with a counter one switch below. A number you pick holds an even rhythm, and the counter also tells what takes the time.
@@ -14,6 +15,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - A phone that was slow for a moment is back at 60 pictures a second after ten seconds instead of a minute, if its graphics card has room for it.
 - Phones and tablets get their surfaces ready faster: what only heavier levels show is left out on Low. The picture is the same.
 - Fewer stalls on a first visit, most of all on phones, Macs and iPads: each kind of surface is made ready while the start page, a pause or the map is open, not in the middle of the ride.
+- East Hastings, Chinatown and the alleys behind them look as rough as they are: full dumpsters, torn bags, dumped furniture, graffiti over walls, doors, shutters and shop windows, dirty walls, posters, stained and mended concrete, gum and cigarette butts. Where and how much follows the City's own records. Belongings on the sidewalk leave room for the people they belong to.
+- East Hastings is lived in: people sit beside their things along the walls, stand and talk in small groups, somebody goes along with a packed cart, and a dog dozes with its head on its paws. Whoever sits by a wall, anywhere in the city, has their feet on the ground.
 - Paved paths stay whole where a gravel trail crosses them or runs beside them, as at the lagoon end of Devonian Harbour Park. The trail used to lay gravel over the paving, and grass on both sides of it.
 - Look around with the mouse too: hold a button and drag. The arrow keys work as before. "Lock camera to mouse" in the settings makes the view follow the mouse without a button, and Esc pauses, goes on again and brings the cursor back. The cursor is out of sight while you move through the city.
 - Fog is a weather you can choose. It lies low over the harbour and False Creek, with the towers above it, it is thinner in the streets, lifts towards noon, and at night the lamps have a soft halo.

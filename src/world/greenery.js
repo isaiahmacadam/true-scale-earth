@@ -36,6 +36,6 @@ export const planted = (list, height) => [
 ];
 // the list of this city, if it has one, planted once its gardens are there
 export async function green(gardens) {
-  const { city, terrain, man } = gardens, own = import.meta.glob('../../cities/*/greenery.json')[`../../cities/${man.id}/greenery.json`]; if (!own) return; const { default: list } = await own();
+  const { city, terrain, man } = gardens, file = man.own('greenery.json'); if (!file) return; const { default: list } = await file();
   gardens.own(grown(list)); city.plant(planted(list, (x, y) => terrain.ground(x, y))); city.redrawTrees();
 }

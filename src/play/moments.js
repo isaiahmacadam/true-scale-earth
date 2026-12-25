@@ -13,14 +13,13 @@ import { setColours, today } from '../world/show.js';
 
 const WAYS = ['east', 'northeast', 'north', 'northwest', 'west', 'southwest', 'south', 'southeast'];
 const LONG = 240, SHORT = 90;                            // seconds: a show on its date, and one started by the player
-const files = import.meta.glob('../../cities/*/{special,lights,festive/*}.json');
 
 export class Moments {
-  // game: { state, set, year, place, at, hint, sea, world }; at() says where the player is, world is what festive lights hang on
-  constructor(scene, id, game) {
+  // own: how to load what only this city has, see city/own.js. game: { state, set, year, place, at, hint, sea, world }; at() says where the player is, world is what festive lights hang on
+  constructor(scene, own, game) {
     this.scene = scene; this.g = game; this.festive = []; this.lightsUp = []; this.dressed = new Map(); this.show = new Fireworks(scene, game.sea); this.sites = {}; this.list = []; this.others = []; this.starters = {}; this.lights = null; this.lit = null; this.begun = ''; this.wait = 0;
-    const get = (name, then) => files[`../../cities/${id}/${name}.json`]?.().then((m) => then(m.default)).catch((e) => console.error('special dates', e));
-    get('special', (d) => { this.sites = d.sites || {}; this.list = d.fireworks || []; this.others = d.moments || []; today.flames = d.flames?.lit || []; }); get('lights', (d) => { this.lights = d; }); for (const f in files) if (f.startsWith(`../../cities/${id}/festive/`)) files[f]().then((m) => this.festive.push(m.default)).catch((e) => console.error('festive season', e));
+    const get = (name, then) => own(`${name}.json`)?.().then((m) => then(m.default)).catch((e) => console.error('special dates', e));
+    get('special', (d) => { this.sites = d.sites || {}; this.list = d.fireworks || []; this.others = d.moments || []; today.flames = d.flames?.lit || []; }); get('lights', (d) => { this.lights = d; }); for (const f of own.all('festive/')) f().then((m) => this.festive.push(m.default)).catch((e) => console.error('festive season', e));
   }
   get on() { return this.show.on; }
   get any() { return this.list.length + this.others.length > 0; }

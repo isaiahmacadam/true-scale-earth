@@ -88,9 +88,36 @@ The back of a building (`r`) is drawn down to the ground there, which may lie a 
 - `walk` belongs on every front: .95 from Carrall to Main, .65 to Gore, .5 to Dunlevy, .6 from Abbott to Carrall, .3 west of that and on the streets beside it. The order of the blocks follows the City's requests for cleaning in 2026, the numbers are our estimate.
 - Walls, shutters and fences carry tags, some painted over. The concrete is stained.
 - Leave out what the street doesn't have: flower boxes, café tables on the sidewalk, strings of lights, fresh paint, joke names about poverty, drugs or illness. Something nice that is really there, such as a mural, a neon sign or a garden, is welcome with its source.
-- Not worse than it is, either: no needles, no scenes of misery, nobody lying injured. The people there are neighbours, drawn with the same care as everybody else.
+- Not worse than it is, either: no needles, no scenes of misery, nobody lying injured. The people there are neighbours, drawn with the same care as everybody else. `src/life/neighbours.js` puts them beside the things that `walk` lays along the walls, on streets that `people.json` calls `quiet`: they sit, stand and talk, sort a bag, look after a dog. No begging pose, no sad one, and nobody jokes about them.
 
 `tests/old-streets.test.js` checks the first two points.
+
+## Rough streets and alleys
+
+The maintainer, 25 December 2026: the rough places get more real, respectfully, and aren't made to look like a clean part of town. Real before clean. `cities/<city>/rough.json` says where, and how much, from 0 to 1. Only name a place there that is like that, with a source.
+
+| In the file | What it does | Drawn by |
+|---|---|---|
+| `streets`, `alleys` | stains, gum, butts, scraps and mended slabs on the ground, and in alleys patches, tar seams and a wet middle | `src/world/grime.js`, as part of the ground |
+| `walls`, `fronts` | single walls and hoardings, and the streets of shops, where paint goes: `much`, and `paint` for how thick it lies on top of that | see the next line |
+
+`cities/<city>/rough-walls.json` is written by a tool and is fetched once somebody comes near:
+
+| In the file | What it does | Drawn by |
+|---|---|---|
+| `paint` | tags, large quick letters, painted-over patches, posters, and the dirt of the wall itself, splashed up from the ground or run down from above | `src/world/graffiti.js`, all of them in one order |
+| `things` | dumpsters, wheeled bins, bags whole and torn, cardboard, pallets, and dumped mattresses, armchairs and carts | `src/world/rough.js`, only near an alley that one can see into |
+
+- `paint` and `things` aren't placed by hand: `node tools/blank-walls.mjs --write` (a minute) looks for flat, empty walls in the models of the buildings and puts them there. Run it again when a building on these streets changes. Its picks are a guess, how much of it is not.
+- The letters are our own and spell nothing. Never copy a real tag, and never a mural: those are somebody's work.
+- Paint stays off windows, except shop windows on the streets in `fronts`, and off buildings that aren't made by hand yet. Where `walk` is above .9, this paint takes the place of the simple tags of `src/world/worn.js` at street level.
+- At most 16,384 pieces of paint, or they no longer fit into one order.
+- An alley stays open: 3 m free for whoever rides through.
+- Belongings on the sidewalk come from `belongings()` in `src/world/worn.js`. They leave room for somebody to sit beside them. They are somebody's home: neat or not, never a joke, never in the way.
+- Tents only on East Hastings between Abbott and Gore, and few: that is where the City's reports name them, and the long rows of 2022 are gone. In Chinatown the record shows graffiti, litter and dumped things, so that is what stands there, with a few belongings and no tents.
+- Needles are in the City's record and are left out on purpose.
+
+`tests/rough.test.js` checks this. The numbers come from the City's 3-1-1 requests and its count of street litter, both in [CREDITS.md](../CREDITS.md).
 
 Every building has two versions, made from the same description by `src/world/later.js`. The simple one, about 80 triangles, is always there. The detailed one is put together when the camera is within 150 m, its small parts within 80 m, and given back beyond 210 m. So a street may be long, but keep an eye on how much stands within 150 m of one spot.
 

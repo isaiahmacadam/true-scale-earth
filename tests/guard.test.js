@@ -37,6 +37,7 @@ test('while the page itself is held up a line shows by itself: every second it i
   move.currentTime = 900; p.wait(1); assert.equal(move.currentTime, 0); assert.equal(made.length, 1); p.w.loading.done(); p.wait(1); assert.equal(line.parentNode.kids.includes(line), false); p.wait(5); assert.equal(made.length, 1);
 });
 
+test('when nothing helps on this device, no later message says otherwise', () => { const p = page({ without: ['DecompressionStream'] }); p.w.loading.fail('The city could not load.', 2); assert.match(p.says, /too old/); const q = page(); q.w.loading.fail('Try again.'); q.w.loading.fail('The city could not load.', 2); assert.match(q.says, /could not load/); });
 test('a browser that is too old is told so, and the tools are left alone', () => { for (const k of ['DecompressionStream', 'TransformStream', 'Worker']) assert.match(page({ without: [k] }).says, /too old/); const p = page({ search: '?hold' }); p.w.loading.fail('no'); assert.equal(p.says, undefined); });
 
 test('a request that nothing answers is given up and sent again, and a file that is not there is not asked for twice', async () => {

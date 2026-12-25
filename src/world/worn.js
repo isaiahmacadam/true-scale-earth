@@ -5,6 +5,7 @@
 // 3D made with: Claude Opus 5.6
 import { EXTRA, WAYS, shopBays, shopOf, doorAt, st } from './oldfront.js';
 import { rnd } from './front.js';
+import { LEFT } from './left.js';
 
 const one = (list, ...id) => list[Math.floor(rnd(...id) * list.length)], all = (o, ...c) => c.map((q) => st(q, o));
 const STEEL = all({ r: .6, m: .25 }, '#8b8f90', '#7d8283', '#9a9a94', '#6f777b'), RIB = st('#5f6566', { r: .6, m: .3 }), GRILLE = st('#3a3f41', { r: .5, m: .5 }), WOOD = all({ r: .95 }, '#a08c69', '#8f7b5b', '#ab9a7a', '#847055', '#66757c', '#77746c'), WASH = st('#c9cbc4', { r: .8 });
@@ -28,23 +29,25 @@ EXTRA.shut = (F, D, s, f, u0, u1, lo, z, top, L, id) => {
     if (how === 'w') {
       const m = Math.max(1, Math.round((c - a) / 1.22)), w = (c - a) / m; F.block(f, a, lo - .3, c, hi, 0, d, one(WOOD, q, 1)); if (!D) continue;
       for (let k = 0; k < m; k++) { D.rect(f, a + k * w + .015, z + .03, a + (k + 1) * w - .015, z + 2.42, d + .05, one(WOOD, q, k, 2)); for (let j = 0; j < 3; j++) { const x = a + k * w + .08 + rnd(q, k, j, 3) * (w - .62), y = z + .75 + j * .5 + rnd(q, k, j, 4) * .2, e = .3 + rnd(q, k, j, 5) * .18; if (rnd(q, k, j, 6) < .75) D.rect(f, x, y, x + e, y + e * 1.35, d + .1 + j * .015, one(POSTER, q, k, j)); } }
-      if (rnd(q, 8) < .5) tag(D, f, a + .3, z + 1.2, (c - a) * .7, .9, d + .16, one(INK, q, 9), q); continue;
+      if (!L.sprayed && rnd(q, 8) < .5) tag(D, f, a + .3, z + 1.2, (c - a) * .7, .9, d + .16, one(INK, q, 9), q); continue;
     }
     const from = how === 'h' ? z + 1.5 + rnd(q, 7) * .5 : lo - .3, skin = one(STEEL, q); F.block(f, a, from, c, hi, 0, d, skin); F.block(f, a, hi - .36, c, hi, d, d + .16, skin); if (!D) continue;
     for (let y = Math.max(from, z) + .1; y < hi - .4; y += .3) D.rect(f, a, y, c, y + .03, d + .015, RIB); if (how === 'h') D.block(f, a, from - .05, c, from + .03, d - .06, d + .04, RIB);
-    if (how === 't' || rnd(q, 14) < .4) { tag(D, f, a + .25, z + .5, (c - a) * .75, 1.3, d + .05, one(INK, q, 10), q); if (rnd(q, 11) < .6) tag(D, f, a + (c - a) * .3, z + 1.7, (c - a) * .5, .7, d + .07, one(INK, q, 12), q + 7); }
+    if (!L.sprayed && (how === 't' || rnd(q, 14) < .4)) { tag(D, f, a + .25, z + .5, (c - a) * .75, 1.3, d + .05, one(INK, q, 10), q); if (rnd(q, 11) < .6) tag(D, f, a + (c - a) * .3, z + 1.7, (c - a) * .5, .7, d + .07, one(INK, q, 12), q + 7); }
   }
 };
 
 // b.tags: large ones on a wall: [wall, along it, height above the street, width, height], ... Where b.walk says that much lies on the
 // sidewalk, small ones also stand on the piers between the shop windows, and blank walls have a few, some of them painted over.
+// On the hardest blocks the paint at street level comes from rough-walls.json instead, see graffiti.js: finer, and much more of it.
+const sprayed = EXTRA.sprayed = (b) => !!b.walk && Math.max(...sides(b).map((w) => w[1])) > .9;
 EXTRA.tags = (F, D, f, i, b, id, L) => {
-  b.tags?.forEach(([w, u, z, l, h], k) => { if (w === i) tag(F, f, u, b.z[1] + z, l, h, .06, one(INK, id, k, 13), id * 7 + k); }); if (!b.walk || b.s) return;
+  b.tags?.forEach(([w, u, z, l, h], k) => { if (w === i && !(sprayed(b) && z < 4)) tag(F, f, u, b.z[1] + z, l, h, .06, one(INK, id, k, 13), id * 7 + k); }); if (!b.walk || b.s) return;
   const z = b.z[1], much = Math.max(...sides(b).map((w) => w[1])), wall = b.e[i], q = Math.abs(id) * 64 + i * 8;
   // the bare side wall above a lower neighbour: large ones just below the roof, seen from the whole street
   if (typeof wall === 'number' && b.z[2] - wall > 3.2 && f.l > 9) for (let k = 0; k < 2; k++) if (rnd(q, k, 15) < much * .55) { const w = 3.2 + rnd(q, k, 16) * 2.6; tag(F, f, (k ? f.l * .55 : 1) + rnd(q, k, 17) * Math.max(0, f.l * .45 - w - 1), b.z[2] - 2.1 - rnd(q, k, 18) * .5, w, 1.6, .06, one(INK, q, k, 19), q + k + 20); }
-  if (wall === 'q') for (let u = 1.2, k = 0; u < f.l - 3; u += 2.4 + rnd(q, k, 1) * 5, k++) { if (rnd(q, k, 2) > much) continue; const w = 1.1 + rnd(q, k, 3) * 1.3, h = .7 + rnd(q, k, 4) * .5; if (rnd(q, k, 5) < .4) D.rect(f, u, z + .7, u + w, z + 1 + h, .03, one(WOOD, q, k, 6)); else tag(D, f, u, z + .7, w, h, .05, one(INK, q, k, 7), q + k); }
-  if (wall !== 'f' || Array.isArray(b.l) || L.kind === 'home' || L.arcade || L.fall) return; const { n, pw, b: w } = shopBays(L, 0, f.l, z + (L.g || 4.6));
+  if (wall === 'q') for (let u = 1.2, k = 0; u < f.l - 3; u += 2.4 + rnd(q, k, 1) * 5, k++) { if (rnd(q, k, 2) > much) continue; const w = 1.1 + rnd(q, k, 3) * 1.3, h = .7 + rnd(q, k, 4) * .5; if (rnd(q, k, 5) < .4) D.rect(f, u, z + .7, u + w, z + 1 + h, .03, one(WOOD, q, k, 6)); else if (!sprayed(b)) tag(D, f, u, z + .7, w, h, .05, one(INK, q, k, 7), q + k); }
+  if (sprayed(b) || wall !== 'f' || Array.isArray(b.l) || L.kind === 'home' || L.arcade || L.fall) return; const { n, pw, b: w } = shopBays(L, 0, f.l, z + (L.g || 4.6));
   for (let k = 0; k <= n; k++) if (rnd(q, k, 8) < much * .5) tag(D, f, k * w + .07, z + .9 + rnd(q, k, 9) * .8, pw - .12, .22 + rnd(q, k, 10) * .16, .14, one(INK, q, k, 11), q + k + 40);
 };
 
@@ -58,9 +61,8 @@ const boxy = (D, q, x0, y0, z0, x1, y1, z1, s) => { const P = (x, y, z) => q(x, 
 // a soft heap: rings that shrink towards the top, none of them even
 const heap = (D, q, rx, ry, h, s, id, rings = [[1, 0], [1.04, .35], [.72, .8], [0, 1]], x = 0, y = 0) => { const n = 8, R = rings.map(([r, t], j) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2, e = r * (.82 + .36 * rnd(id, i, j)); return q(x + Math.cos(a) * rx * e, y + Math.sin(a) * ry * e, h * t * (j > 1 && r ? .85 + .3 * rnd(id, i, j, 1) : 1)); })); for (let j = 0; j + 1 < R.length; j++) for (let i = 0; i < n; i++) { const k = (i + 1) % n; rings[j + 1][0] ? D.quad(R[j][i], R[j][k], R[j + 1][k], R[j + 1][i], s) : D.tri(R[j][i], R[j][k], R[j + 1][0], s); } };
 const wheel = (s, q, x, z, r, y = 0) => { for (let i = 0; i < 10; i++) { const a = i / 10 * 6.283, b = (i + 1) / 10 * 6.283; s.rod(q(x + Math.cos(a) * r, y, z + Math.sin(a) * r), q(x + Math.cos(b) * r, y, z + Math.sin(b) * r), .018, TYRE, 4); } };
-const SPOT = all({ r: .95 }, '#77756f', '#6d6b66', '#807e77');
 const THINGS = {
-  bags(D, s, q, id) { const n = 1 + Math.floor(rnd(id, 1) * 3); for (let k = 0; k < n; k++) { const x = (k - n / 2) * .5, y = rnd(id, k, 2) * .25; heap(D, q, .27, .25, .42 + rnd(id, k, 3) * .14, one(BAG, id, k), id + k, [[.8, 0], [1.1, .35], [.7, .75], [.16, .92], [.3, 1.05], [0, 1.02]], x, y); } },
+  bags(D, s, q, id, much = 0) { const n = 1 + Math.floor(rnd(id, 1) * 3) + (much > .9 ? 1 : 0); for (let k = 0; k < n; k++) { const x = (k - n / 2) * .5, y = rnd(id, k, 2) * .25; heap(D, q, .27, .25, .42 + rnd(id, k, 3) * .14, one(BAG, id, k), id + k, [[.8, 0], [1.1, .35], [.7, .75], [.16, .92], [.3, 1.05], [0, 1.02]], x, y); } },
   blanket(D, s, q, id) { heap(D, q, .85, .42, .24, one(CLOTH, id, 1), id); heap(D, q, .3, .24, .3, one(CLOTH, id, 2), id + 3, undefined, .75, .05); },
   boxes(D, s, q, id) { const c = one(CARD, id), w = .5 + rnd(id, 1) * .2; boxy(D, q, -w, -.22, 0, 0, .22, .34, c); boxy(D, q, .06, -.2, 0, .5, .2, .26, one(CARD, id, 2)); D.quad(q(-.9, .3, .02), q(.2, .36, .02), q(.25, .95, .02), q(-.85, .9, .02), one(CARD, id, 3)); },
   tarp(D, s, q, id) { heap(D, q, 1.05, .5, .75, one(TARP, id), id, [[1.05, 0], [.98, .3], [.7, .8], [.3, .97], [0, 1]]); heap(D, q, .25, .22, .4, one(BAG, id, 2), id + 5, undefined, 1.35, .05); },
@@ -80,23 +82,40 @@ const THINGS = {
 };
 // half the width of the wide ones, and the ones that fit beside a door
 const WIDE = { blanket: 1, tarp: 1.4, cart: .75, mattress: 1, bike: .85, tent: 1.1, boxes: .85, suitcase: .75 }, SMALL = ['bags', 'crates', 'chair', 'bags'];
+// Tents only where the City reports them, on East Hastings from Abbott to Gore, and few: the long rows of 2022 are gone. Nowhere in Chinatown.
+const TENTS = .6;
 const OFTEN = ['bags', 'bags', 'blanket', 'boxes', 'cart', 'bags', 'tarp', 'crates', 'blanket', 'suitcase', 'chair', 'boxes', 'bike', 'bags', 'mattress', 'cart', 'tent'];
+// and on the hardest blocks, where more of it is somebody's whole household
+const MOST = ['bags', 'tarp', 'blanket', 'cart', 'bags', 'mattress', 'boxes', 'blanket', 'cart', 'bags', 'tarp', 'crates', 'suitcase', 'bags', 'bike', 'boxes', 'tent'];
 
-// Things stand along the wall in groups with gaps between them, never before a door, and within 1.6 m of the wall, on a narrow sidewalk
-// 1.1 m, so that people have room. Paper and cups drift along the wall and the kerb. The concrete has dark spots that no rain takes away.
-EXTRA.left = (D, s, b, id) => sides(b).forEach(([walk, much, on], k) => {
-  const side = (i) => Math.hypot(b.o[i][0] - b.o[(i + 1) % b.o.length][0], b.o[i][1] - b.o[(i + 1) % b.o.length][1]), main = on ?? b.e.reduce((m, e, i) => e === 'f' && Math.abs(b.o[i][0] - b.o[(i + 1) % b.o.length][0]) > .85 * side(i) && (m < 0 || side(i) > side(m)) ? i : m, -1); if (main < 0) return;
-  const [p, q] = [b.o[main], b.o[(main + 1) % b.o.length]], l = side(main), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], at = (u, d) => [p[0] + t[0] * u + t[1] * d, p[1] + t[1] * u - t[0] * d], seed = Math.abs(id) * 8 + k;
-  const spot = (u, d, a = 0) => { const c = Math.cos(a), k = Math.sin(a), g = s.height(at(u, d)); return (x, y, h) => [...at(u + x * c - y * k, d + x * k + y * c), g + h]; };
-  const doors = WAYS.map((o) => [(o[0] - p[0]) * t[0] + (o[1] - p[1]) * t[1], (o[0] - p[0]) * t[1] - (o[1] - p[1]) * t[0]]).filter((o) => Math.abs(o[1]) < 1), free = (u, w) => u > w && u < l - w && doors.every((o) => Math.abs(o[0] - u) > w + .65);
-  for (let u = .5 + rnd(seed, 1), i = 0; u < l - .5; i++) {
-    const group = .35 + 1.3 * rnd(seed, Math.floor(u / 7), 2), r = seed * 64 + i; let what = one(OFTEN, r, 4); if (!free(u, WIDE[what] || .6)) what = one(SMALL, r, 11);
-    if (rnd(r, 3) < much * group && free(u, WIDE[what] || .6)) { THINGS[what](D, s, spot(u, .62, (rnd(r, 5) - .5) * .25), r); if (walk > 4.7 && rnd(r, 6) < much * .4) THINGS[one(SMALL, r, 7)](D, s, spot(u + .3 * rnd(r, 8), 1.4, rnd(r, 9) * .5), r + 1); }
-    u += (WIDE[what] || .6) + .55 + rnd(r, 10) * .9;
-  }
-  for (let i = 0, n = Math.round(l * 4 * much); i < n; i++) { const edge = rnd(seed, i, 1), d = edge < .45 ? .12 + rnd(seed, i, 2) ** 2 * 1.4 : edge < .85 ? walk - .25 - rnd(seed, i, 2) ** 2 * 1.2 : .5 + rnd(seed, i, 2) * (walk - 1), a = rnd(seed, i, 3) * 6.3, e = spot(rnd(seed, i, 4) * l, d, a), w = .04 + rnd(seed, i, 5) * .07, c = one(PAPER, seed, i); if (i % 9 === 0) { boxy(D, e, -.055, -.035, 0, .055, .035, .06, c); continue; } D.quad(e(-w, -w * .7, .02), e(w, -w * .7, .02), e(w, w * .7, .025 + (i % 3) * .015), e(-w, w * .7, .02), c); }
-  for (let i = 0, n = Math.round(l * walk * .16 * much); i < n; i++) {
-    const u = rnd(seed, i, 21) * l, d = .4 + rnd(seed, i, 22) ** 1.6 * (walk - 1.2), r = .07 + rnd(seed, i, 23) ** 3 * .5, P = Array.from({ length: 8 }, (_, k) => { const a = k / 8 * 6.283, e = r * (.7 + .5 * rnd(seed, i, k, 24)), g = at(u + Math.cos(a) * e * 1.3, d + Math.sin(a) * e); return [...g, s.height(g) + .012]; }), c = at(u, d), m = [...c, s.height(c) + .012];
-    for (let k = 0; k < 8; k++) D.tri(m, P[k], P[(k + 1) % 8], one(SPOT, seed, i, 25));
-  }
-});
+// Where things stand along the walls of a building: in groups with gaps between them, never before a door, and within 1.6 m of the wall, on a narrow sidewalk 1.1 m, so that
+// people have room. After every third group, or every second one on the hardest blocks, a place stays free where somebody can sit beside their things (`what`: seat). doors: points in front of which nothing may stand.
+// Returns [{ x, y, a: the way that looks away from the wall, half: metres it needs to both sides along the wall, what, u, d, turn, seed, wall, walk: how wide the sidewalk is there }, ...]
+export function belongings(b, id, doors = []) {
+  return sides(b).flatMap(([walk, much, on], k) => {
+    const w = along(b, on); if (!w) return []; const { l, at, t, p } = w, seed = Math.abs(id) * 8 + k, a = Math.atan2(-t[0], t[1]), out = [], put = (what, u, d, turn, r, half) => { const [x, y] = at(u, d); out.push({ x, y, a, half, what, u, d, turn, seed: r, wall: k, walk }); };
+    const near = doors.map((o) => [(o[0] - p[0]) * t[0] + (o[1] - p[1]) * t[1], (o[0] - p[0]) * t[1] - (o[1] - p[1]) * t[0]]).filter((o) => Math.abs(o[1]) < 1), free = (u, w) => u > w && u < l - w && near.every((o) => Math.abs(o[0] - u) > w + .65);
+    let edge = 0; for (let u = .5 + rnd(seed, 1), i = 0; u < l - .5; i++) {
+      const group = (much > .9 ? .75 : .35) + 1.3 * rnd(seed, Math.floor(u / 7), 2), r = seed * 64 + i; let what = one(much > .9 ? MOST : OFTEN, r, 4), here = false; if (what === 'tent' && much < TENTS) what = 'blanket'; if (!free(u, WIDE[what] || .6)) what = one(SMALL, r, 11); const half = WIDE[what] || .6; u = Math.max(u, edge + half);
+      if (rnd(r, 3) < much * group && free(u, half)) { here = true; edge = u + half; put(what, u, .62, (rnd(r, 5) - .5) * .25, r, half); if (walk > (much > .9 ? 4 : 4.7) && rnd(r, 6) < much * (much > .9 ? .6 : .4)) put(one(SMALL, r, 7), u + .3 * rnd(r, 8), 1.4, rnd(r, 9) * .5, r + 1, .6); }
+      u += half + (much > .9 ? .35 + rnd(r, 10) * .6 : .55 + rnd(r, 10) * .9); if (here && rnd(r, 12) < (much > .9 ? .5 : .34)) { if (free(u + .15, .6)) { put('seat', u + .15, .45, 0, r, .6); edge = u + .75; } u += 1.3; }
+    }
+    return out;
+  });
+}
+// the wall with number `on`, or the longest front that looks north or south: its length, where it begins, its direction, and a point u along it and d in front of it
+function along(b, on) {
+  const side = (i) => Math.hypot(b.o[i][0] - b.o[(i + 1) % b.o.length][0], b.o[i][1] - b.o[(i + 1) % b.o.length][1]), main = on ?? b.e.reduce((m, e, i) => e === 'f' && Math.abs(b.o[i][0] - b.o[(i + 1) % b.o.length][0]) > .85 * side(i) && (m < 0 || side(i) > side(m)) ? i : m, -1); if (main < 0) return null;
+  const [p, q] = [b.o[main], b.o[(main + 1) % b.o.length]], l = side(main), t = [(q[0] - p[0]) / l, (q[1] - p[1]) / l]; return { l, p, t, at: (u, d) => [p[0] + t[0] * u + t[1] * d, p[1] + t[1] * u - t[0] * d] };
+}
+// Cups drift along the wall and the kerb. Paper, butts and dark spots are not drawn here: the ground does that by itself, see grime.js.
+EXTRA.left = (D, s, b, id) => {
+  const list = belongings(b, id, WAYS); LEFT.set(`${id} ${b.o[0]}`, list);
+  sides(b).forEach(([walk, much, on], k) => {
+    const w = along(b, on); if (!w) return; const { l, at } = w, seed = Math.abs(id) * 8 + k, spot = (u, d, a = 0) => { const c = Math.cos(a), k = Math.sin(a), g = s.height(at(u, d)); return (x, y, h) => [...at(u + x * c - y * k, d + x * k + y * c), g + h]; };
+    for (const e of list) if (e.wall === k && e.what !== 'seat') THINGS[e.what](D, s, spot(e.u, e.d, e.turn), e.seed, much);
+    // and around them what falls out of a bag: papers, wrappers, flat cartons
+    for (const e of list) if (e.wall === k) for (let i = 0, n = 2 + Math.floor(rnd(e.seed, 31) * (much > .9 ? 10 : 6) * much); i < n; i++) { const q = .07 + rnd(e.seed, i, 32) ** 2 * .11, f = spot(e.u + (rnd(e.seed, i, 33) - .5) * 2.6, .12 + rnd(e.seed, i, 34) ** 1.4 * 1.7, rnd(e.seed, i, 35) * 6.3), z = .018 + i * .003; D.quad(f(-q, -q * .7, z), f(q, -q * .7, z), f(q, q * .7, z + .012), f(-q, q * .7, z), one(PAPER, e.seed, i, 36)); }
+    for (let i = 0, n = Math.round(l * .45 * much); i < n; i++) { const d = rnd(seed, i, 1) < .5 ? .12 + rnd(seed, i, 2) ** 2 * 1.4 : walk - .25 - rnd(seed, i, 2) ** 2 * 1.2; boxy(D, spot(rnd(seed, i, 4) * l, d, rnd(seed, i, 3) * 6.3), -.055, -.035, 0, .055, .035, .06, one(PAPER, seed, i)); }
+  });
+};

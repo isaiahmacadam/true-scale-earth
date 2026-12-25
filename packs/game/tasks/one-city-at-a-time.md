@@ -7,7 +7,7 @@
 - After: nothing
 - Files: `src/main.js`, `src/city/models.js`
 
-Today the program lists the hand-made models of every city, so it grows for everybody with each new one. It must be the same size with one city or with a hundred. This has to be done before a second city goes online.
+The program listed the hand-made models of every city, so it grew for everybody with each new one. Now each city has a list of its own, and only the city that you visit loads its list: 432 KB at the start with one city and with ten. `tools/own.mjs` makes the lists, and `tests/own.test.js` keeps it so.
 
 ## Done when
 

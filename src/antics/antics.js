@@ -12,11 +12,10 @@ import { Lessons } from './lessons.js';
 import { Rides, riding } from './rides.js';
 import { Voice } from './voice.js';
 
-const LIFE = import.meta.glob('../../cities/*/gull-life.json');
 
 export class Antics {
   constructor(seagull) {
-    const { game, lunch, rider } = seagull; Object.assign(this, { s: seagull, game, lunch, rider, life: {} }); LIFE[`../../cities/${game.city.man?.id}/gull-life.json`]?.().then((m) => { this.life = m.default; this.remember(); this.settle(); }).catch(() => { /* nobody comments */ });
+    const { game, lunch, rider } = seagull; Object.assign(this, { s: seagull, game, lunch, rider, life: {} }); game.city.man?.own?.('gull-life.json')?.().then((m) => { this.life = m.default; this.remember(); this.settle(); }).catch(() => { /* nobody comments */ });
     this.calls = new Calls(game.sound); const flocks = () => game.sealife?.birds?.life; this.rides = new Rides({ cars: () => game.drive?.cars || [] }); const soft = (x, y) => game.city.soft?.(x, y) && !game.city.sand?.(x, y); this.mind = new Mind({ lunch, more: { ride: riding(this.rides), home: homing(() => this.home), dance: pattering(soft, () => game.sky.wet) }, pigeons: () => flocks()?.flocks || [], seed: 1 + Math.floor(Math.random() * 1e6) });
     this.voice = new Voice({ lunch, people: () => game.crowd?.people, flocks, gulls: () => game.gulls?.flock?.list || lunch.flock()?.list || [], play: (name, at) => this.calls.play(name, at), say: (k) => this.say(k) });
     this.dance = new Dance({ soft, got: () => { lunch.gain(2, 'Worm'); this.home?.note('worm'); if (this.home?.did.worm % 4 === 1) this.say('dance'); } });

@@ -1,11 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Special moments happen in the world and leave the player alone: on foot, riding or flying, the view, the vehicle, the place and the controls stay theirs.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { registerHooks } from 'node:module';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { listed } from '../src/city/own.js';
 const read = (f) => readFileSync(new URL(f, import.meta.url), 'utf8'), json = (f) => JSON.parse(read(f)), CITIES = readdirSync(new URL('../cities/', import.meta.url)).filter((c) => { try { return !!json(`../cities/${c}/special.json`); } catch { return false; } });
-globalThis.cityFiles = Object.fromEntries(CITIES.map((c) => [`../../cities/${c}/special.json`, async () => ({ default: json(`../cities/${c}/special.json`) })]));
-registerHooks({ load: (u, c, next) => u.endsWith('/play/moments.js') ? { format: 'module', shortCircuit: true, source: read('../src/play/moments.js').replace(/import\.meta\.glob\([^)]*\)/, 'globalThis.cityFiles') } : next(u, c) });
+const own = (c) => listed(c, { files: { [`/cities/${c}/special.json`]: async () => ({ default: json(`../cities/${c}/special.json`) }) } });
 const { Moments } = await import('../src/play/moments.js');
-const make = async (city, at) => { const said = [], state = { hour: 12, day: 100, motion: 'gentle' }, m = new Moments({ add() {} }, city, { state, set: (k, v) => { state[k] = v; }, year: 2026, place: { lat: 49.28, lon: -123.12, zone: 'America/Vancouver' }, at: () => at, sea: 0, hint: (t) => said.push(t) }); await new Promise((r) => setTimeout(r, 20)); m.show.start = () => { m.show.on = true; }; return { m, state, said }; };
+const make = async (city, at) => { const said = [], state = { hour: 12, day: 100, motion: 'gentle' }, m = new Moments({ add() {} }, own(city), { state, set: (k, v) => { state[k] = v; }, year: 2026, place: { lat: 49.28, lon: -123.12, zone: 'America/Vancouver' }, at: () => at, sea: 0, hint: (t) => said.push(t) }); await new Promise((r) => setTimeout(r, 20)); m.show.start = () => { m.show.on = true; }; return { m, state, said }; };
 
 test('picking any special moment changes the time and the weather at most, and says where to look', async () => {
   for (const city of CITIES) { const { m, state, said } = await make(city, [250, 600]); m.starters.orcas = () => true; assert.ok(m.rows().length); for (const { id } of m.rows()) { said.length = 0; m.show.on = false; m.visit(id); assert.equal(said.length, 1); if (m.list.some((f) => f.id === id)) { assert.ok(m.on, id); assert.match(said[0], /\d (k?m) (north|south|east|west)\w* of you$/); } }

@@ -6,6 +6,7 @@ import { patch } from './shared.js'; import { SOLID } from './order.js';
 import { SURFACES } from './surfaces.js';
 import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
 import { LITTER, WAYS } from '../world/litter.js';
+import { GRIME } from '../world/grime.js';
 import { TRODDEN, TURF, TURF_AT } from '../world/turf.js';
 import { GLASS } from './glass.js';
 import { STREET, WALLS, WEAR } from './wear.js';
@@ -23,7 +24,7 @@ export function groundMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
     key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
-    fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter, uScatter; uniform vec4 uLitterAt;
+    fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
       const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
@@ -128,6 +129,7 @@ ${FLOOR}
       if (m == 1 || m == 11) { float gum = step(.985, h21(floor(q * 5.))); col *= 1. - gum * .12; }
       if (crag < .35) {
 ${LITTER}
+${GRIME}
       }
       vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ || m == 24 ? .16 : m == 9 ? .28 : 1.) + wear_;
       // rain: darker, shinier, with puddles in the low spots

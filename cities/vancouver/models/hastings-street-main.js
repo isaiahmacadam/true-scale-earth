@@ -7,7 +7,6 @@
 // 3D made with: Claude Opus 5.6
 import { EXTRA, WAYS, rows } from '../../../src/world/oldfront.js';
 import '../../../src/world/market.js';
-import { tag } from '../../../src/world/worn.js';
 import { Front, frame, rnd } from '../../../src/world/front.js';
 import { visited } from '../../../src/world/later.js';
 import data from './hastings-street-main.json' with { type: 'json' };
@@ -21,8 +20,8 @@ function lot(s) {
   for (let u = 0; u < 12.1; u += 1.22) { const g = z(u + .6, 0); F.block(f, u, g - .3, Math.min(12.2, u + 1.2), g + 2.42, -.06, 0, { ...blue, c: rnd(Math.round(u * 9)) < .25 ? '#4a7ba5' : blue.c }, { back: true, ends: true }); }
   // what lies along the fence, clear of the gate
   WAYS.length = 0; WAYS.push(f(21, 0, 0), f(23, 0, 0)); EXTRA.left(F, s, { o: [A, B], e: ['f', 'r'], walk: [5.5, .8] }, 977);
-  // tags on the hoarding, and two that somebody has painted over
-  for (const [u, w, h, c] of [[.5, 1.5, .8, '#17181a'], [3.1, 2, 1.2, '#d8dcdc'], [6.4, 1.2, .7, '#7a2130'], [8.9, 2.4, 1.1, '#17181a']]) tag(F, f, u, z(u, 0) + .8, w, h, .03, { c, r: .7 }, Math.round(u * 10)); for (const [u, w] of [[5.2, 1], [7.7, 1.1]]) F.rect(f, u, z(u, 0) + .6, u + w, z(u, 0) + 1.7, .02, { ...blue, c: '#66757c' });
+  // two patches on the hoarding where somebody has painted over tags. The tags themselves are in rough-walls.json
+  for (const [u, w] of [[5.2, 1], [7.7, 1.1]]) F.rect(f, u, z(u, 0) + .6, u + w, z(u, 0) + 1.7, .02, { ...blue, c: '#66757c' });
   for (let u = 12.4; u < L; u += 2.4) { const e = Math.min(L, u + 2.4), g = z(u, 0); s.rod(f(u, g - .2, -.05), f(u, g + 2, -.05), .03, post, 6); if (u + .1 > gate[0] - 2.4 && u < gate[1] - .1) { if (u > gate[0] - .2) continue; } for (const h of [.08, 1.96]) s.rod(f(u, g + h, -.05), f(e, g + h, -.05), .02, post, 5); for (let k = 0; k < 12; k++) for (const t of [0, 1]) s.rod(f(u + (e - u) * k / 12, g + (t ? .08 : 1.96), -.05), f(Math.min(e, u + (e - u) * (k + 4) / 12), g + (t ? 1.96 : .08), -.05), .004, wire, 3); }
   // two containers with ribs, their doors to the street
   [[15, -13, 0], [18.2, -13.2, 1]].forEach(([u, d, k]) => { const g = z(u, d) - .02, w = 2.44, l = 6.06, h = 2.59; F.block(f, u, g, u + w, g + h, d - l, d, BOX[k], { back: true }); for (let i = 0; i < 20; i++) { const y = d - l + .2 + i * .29; F.block((a, b, c) => f(u + w + c, b, a), y, g + .15, y + .12, g + h - .15, 0, .035, BOX[k], { ends: true }); F.block((a, b, c) => f(u - c, b, -a), -y - .12, g + .15, -y, g + h - .15, 0, .035, BOX[k], { ends: true }); } for (const x of [.5, .95, 1.45, 1.9]) F.block(f, u + x, g + .1, u + x + .035, g + h - .1, d, d + .05, post); });

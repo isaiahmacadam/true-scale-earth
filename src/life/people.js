@@ -58,7 +58,7 @@ export class People {
 
   // --- who comes, and who has gone
   populate(me) {
-    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share * (this.feast || 1) + (this.scenes.events?.extra || 0))); this.want = want;
+    const share = PEOPLE[this.level] * (1 - .42 * this.rain), want = me.high > 90 ? 0 : Math.round(min(this.max, this.sum / 38 * share * (this.feast || 1) + (this.scenes.events?.extra || 0) + (this.scenes.neighbours?.extra || 0))); this.want = want;
     for (const p of this.list) { p.d = hypot(p.x - me.x, p.y - me.y); if (!p.with && !p.stay && (p.d > REACH + 25 || (this.list.length > want + (this.scenes.events?.on ? 0 : 8) && p.d > 60 && !p.seen))) p.gone = true; } for (const p of this.list) if (p.with?.gone) p.gone = true;
     if (this.list.some((p) => p.gone)) { this.list = this.list.filter((p) => !p.gone); this.dogs = this.dogs.filter((d) => !d.with.gone); }
     for (let tries = this.fresh ? want * 6 : 3; tries > 0 && this.list.length < want && this.sum > 0; tries--) {
@@ -94,6 +94,7 @@ export class People {
   hold(p, what) { p.holds = what; p.wear |= WEAR[what]; p.tone2[2] = p.wear; }
   settle(role, w, s) {                                 // a few people standing together, or somebody sitting by a wall
     if (w.roads.some((r) => s > r[0] - 3 && s < r[1] + 3)) return; const L = w.line, side = this.rnd() < .5 ? 1 : -1; L.at(s, 0, Q); const z = this.height(w, s), nx = sin(Q.a) * side, ny = -cos(Q.a) * side, base = { x: Q.x, y: Q.y }; let gap = 0; while (gap < 5 && this.free(base.x + nx * (gap + .3), base.y + ny * (gap + .3), z, .3)) gap += .3; const wall = gap < 5;
+    if (w.area.quiet && wall && this.scenes.neighbours) return this.add('walk', w, s, side);      // along the wall, life/neighbours.js says who is there
     if (this.city.step(base.x + nx * min(gap, 1.4), base.y + ny * min(gap, 1.4)) === 0) return;
     if (role === 'rest') { if (!wall) return; const p = this.add('rest', w, s, 1); this.bare(p, ['umbrella', 'cup', 'phone', 'coat', 'skirt', 'tote', 'pack']); p.x = base.x + nx * (gap - .12); p.y = base.y + ny * (gap - .12); p.z = z; p.a = p.face = Math.atan2(-ny, -nx); p.still = 'floor'; this.clipTo(p, 'floor', true); return; }
     const n = w.area.quiet ? 2 + floor(this.rnd() * 4) : this.rnd() < .3 ? 1 : 2 + floor(this.rnd() * 2.4), o = wall ? max(.35, gap - .75) : .9, cx = base.x + nx * o, cy = base.y + ny * o, turn = this.rnd() * 6.3;
@@ -165,8 +166,8 @@ export class People {
 
   notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
   // --- what the body does
-  moving(p) { if (p.flee > 0 && p.v > 1.9) return p.holds === 'umbrella' ? 'jogUmbrella' : 'jog'; if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
-  standing(p) { return { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
+  moving(p) { if (p.cart) return 'slowPush'; if (p.flee > 0 && p.v > 1.9) return p.holds === 'umbrella' ? 'jogUmbrella' : 'jog'; if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
+  standing(p) { return p.cart ? 'standPush' : { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
   clipTo(p, clip, now) { if (p.clip === clip) return; p.once = false; p.was = p.clip || clip; p.old = p.phase; p.clip = clip; if (CLIPS[clip].secs && !CLIPS[p.was].secs) p.phase = (p.n * .37) % 1; p.blend = now || p.was === clip ? 0 : 1; }
   pose(p, dt) {
     if (!p.clip) this.clipTo(p, this.standing(p), true); const c = CLIPS[p.clip], [at_, move, , , , look] = p.draw; p.phase += p.once ? min(dt / c.secs, .999 - p.phase) : c.secs ? dt / c.secs * (p.stay ? 1 : .8 + (p.n % 5) * .1) : this.made(p, dt) / (c.far * p.height * (p.stride || 1)); if (p.phase > 1) p.phase -= floor(p.phase); p.blend = max(0, p.blend - dt * 3.2);

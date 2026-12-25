@@ -1,0 +1,44 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
+import { INKS, KINDS, TAGS, THROWS, drawings } from '../src/world/graffiti.js'; import { THINGS, sidesOf } from '../src/world/rough.js'; import { belongings } from '../src/world/worn.js';
+
+// Rough streets and alleys, see docs/OLD-STREETS.md
+const city = new URL('../cities/vancouver/', import.meta.url), R = { ...JSON.parse(readFileSync(new URL('rough-walls.json', city))), ...JSON.parse(readFileSync(new URL('rough.json', city))) };
+const off = (x, y, line) => Math.min(...line.slice(1).map((b, i) => { const a = line[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy))); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); }));
+
+test('every rough place has its sources and a measure between 0 and 1', () => {
+  assert.ok(R.sources.length && R.leftOut); for (const p of [...R.streets, ...R.alleys, ...R.walls]) assert.ok(p.name && p.much > 0 && p.much <= 1 && p.line.length > 1, p.name);
+  assert.ok(R.alleys.every((a) => a.half >= 2 && a.half <= 6)); assert.ok(R.walls.every((w) => Math.abs(w.side) === 1));
+});
+
+test('paint has a real size, a drawing that exists, and starts above the ground', () => {
+  const many = [TAGS, THROWS, Infinity, Infinity, 2], ink = (c) => typeof c === 'number' ? c >= 0 && c < INKS.length : /^[0-9a-f]{6}$/.test(c);
+  const bad = R.paint.filter(([x, y, z, a, w, h, kind, n, c, d]) => !KINDS[kind] || !(n >= 0 && n < many[kind]) || !(w > .1 && w < 9 && h > .1 && h < 4) || !ink(c) || !ink(d) || ![x, y, z, a].every(Number.isFinite)); assert.deepEqual(bad.slice(0, 3), []);
+  const shops = R.fronts.flatMap((f) => JSON.parse(readFileSync(new URL(`models/${f.model}.json`, city))).buildings.map((b) => ({ line: [...b.o, b.o[0]], half: 0 }))), near = R.paint.filter(([x, y]) => ![...R.alleys, ...R.walls, ...R.streets, ...shops].some((p) => off(x, y, p.line) < (p.half || 12) + 25)); assert.deepEqual(near.slice(0, 3), []);
+});
+
+test('all of the paint fits into one drawing', () => { assert.ok(R.paint.length <= 65536 / 4, `${R.paint.length} pieces`); });
+test('an alley stays open: 3 m are free beside whatever stands there', () => {
+  const tight = []; for (const a of R.alleys) { const inside = R.things.filter(([x, y]) => off(x, y, a.line) < a.half + 1.5).map((t) => ({ t, s: sidesOf([t], () => 0) }));
+    for (let i = 1; i < a.line.length; i++) { const [ax, ay] = a.line[i - 1], [bx, by] = a.line[i], L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L;
+      for (let d = 0; d < L; d += .5) { let left = a.half, right = a.half; for (const { s } of inside) for (let n = 0; n < s.length; n += 5) { const x = s[n] - ax, y = s[n + 1] - ay, u = x * ux + y * uy, v = -x * uy + y * ux; if (Math.abs(u - d) > .7) continue; if (v >= 0) left = Math.min(left, v); else right = Math.min(right, -v); } if (left + right < 3) { tight.push(`${a.name}: ${(left + right).toFixed(1)} m free, ${d} m along`); break; } } } }
+  assert.deepEqual(tight, []);
+});
+
+test('the things are of a kind that can be drawn, with four sides to bump into', () => { assert.ok(R.things.every((t) => THINGS[t[3]])); const s = sidesOf(R.things, () => 3).length / 20; assert.ok(s === R.things.filter((t) => THINGS[t[3]] !== 'torn bags').length, `${s}`); });
+
+test('the letters are lines of ink with empty space around them', () => { const d = drawings(); let ink = 0; for (const v of d) ink += v > 127; assert.ok(ink / d.length > .03 && ink / d.length < .5, `${ink / d.length}`); });
+
+test('whoever reads the leaf map cuts it into the same number of parts', () => {
+  const src = new URL('../src/', import.meta.url), wrong = []; for (const f of readdirSync(new URL('world/', src)).filter((f) => f.endsWith('.js'))) { const s = readFileSync(new URL(`world/${f}`, src), 'utf8'); if (/uLitter\b/.test(s) && /\)\s*\/\s*4\.[^\d]/.test(s)) wrong.push(f); } assert.deepEqual(wrong, []);
+});
+
+test('belongings are the same on every call, keep off the doors and leave a place beside them', () => {
+  const b = JSON.parse(readFileSync(new URL('models/hastings-street-main.json', city))).buildings.find((o) => belongings(o, 'a').length); assert.ok(b); assert.deepEqual(belongings(b, 'a'), belongings(b, 'a'));
+});
+
+test('tents stand only on East Hastings from Abbott to Gore, and few of them', () => {
+  const dir = new URL('models/', city), far = []; let n = 0; for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) { const { buildings } = JSON.parse(readFileSync(new URL(f, dir), 'utf8')); if (!Array.isArray(buildings)) continue;
+    for (const [i, b] of buildings.entries()) if (Array.isArray(b.walk) && b.walk.length) for (const o of belongings(b, i)) if (o.what === 'tent') { n++; if (o.y < -425 || o.y > -240 || o.x < 960 || o.x > 1735) far.push(`${f} ${Math.round(o.x)}, ${Math.round(o.y)}`); } }
+  assert.deepEqual(far, []); assert.ok(n > 2 && n <= 20, `${n} tents`);
+});

@@ -61,12 +61,12 @@ export class Land {
 
   deckAt(x, y) {
     const { dw, dh, dcell, decks, extent } = this;
-    const fx = (x - extent[0]) / dcell, fy = (y - extent[1]) / dcell, i0 = Math.floor(fx), j0 = Math.floor(fy);
+    const fx = (x - extent[0]) / dcell, fy = (y - extent[1]) / dcell, i0 = Math.floor(fx), j0 = Math.floor(fy); if (decks.bare(i0 - 1, j0 - 1, i0 + 2, j0 + 2)) return null;      // no bridge far and wide, as almost everywhere
     const own = decks.get(Math.min(Math.max(Math.round(fx - .25), 0), dw - 1), Math.min(Math.max(Math.round(fy - .25), 0), dh - 1)); let s = 0, n = 0;
     for (let j = j0 - 1; j <= j0 + 2; j++) for (let i = i0 - 1; i <= i0 + 2; i++) {                    // every point the weight reaches on all sides: one left out is a small step
-      if (i < 0 || j < 0 || i >= dw || j >= dh || Math.hypot(fx - i, fy - j) >= 1.6) continue;
+      if (i < 0 || j < 0 || i >= dw || j >= dh) continue; const off = Math.hypot(fx - i, fy - j); if (off >= 1.6) continue;
       const r = decks.get(i, j); if (!r || (own && Math.abs(r - own) > 80)) continue;      // another deck beside this one does not count
-      const g = 1.6 - Math.hypot(fx - i, fy - j); s += (r / 100 - 20) * g; n += g;
+      const g = 1.6 - off; s += (r / 100 - 20) * g; n += g;
     }
     return n ? s / n : null;
   }

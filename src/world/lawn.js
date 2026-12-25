@@ -13,8 +13,8 @@ import { TURF, TURF_AT, dryness, lawnFlowers } from './turf.js';
 
 const N = 256, HALF = N / 2, STEP = 28;                    // the map: squares of one metre across, and how far one goes before it is drawn anew
 const GRASS = new Set([2, 10]), PATH = new Set([3, 6, 7, 24]), SITS = new Set([0, 29, 43]);      // numbers as in core/materials.js, and the benches in props.js
-// the same as lists, by the number of the surface: grass, paths, and all that is paved
-const list = (is) => Uint8Array.from({ length: 256 }, (_, m) => is(m)), LAWN = list((m) => GRASS.has(m)), WALK = list((m) => PATH.has(m)), BARE = list((m) => !GRASS.has(m) && ![4, 9, 32, 255].includes(m));
+// the same as lists, by the number of the surface: grass, paths, and all that is paved, or no ground at all (255): a lawn ends at water and houses as it does at paving
+const list = (is) => Uint8Array.from({ length: 256 }, (_, m) => is(m)), LAWN = list((m) => GRASS.has(m)), WALK = list((m) => PATH.has(m)), BARE = list((m) => !GRASS.has(m) && ![4, 9, 32].includes(m));
 export const BLADES = 1100, FULL = 3.2, REACH = 27;        // blades on a square metre, up to how far all of them are drawn, and where the last ones end
 export const share = (d, full = FULL) => Math.min(1, (full / Math.max(d, full)) ** 1.45);      // how many of them are left at a distance
 // How the grass is drawn. rings: from how many metres on fewer blades of each square metre are drawn; caps: the most squares in each. On Ultra it is twice as thick, a little longer
@@ -48,7 +48,7 @@ export class Wear {
     this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; this.of = this.parts(this.x, this.y); const { hard, park, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
     // a tile at a time, as foot() in city/foot.js looks up one place
     const S = man.tile, [e0, e1] = man.grid || man.extent, line = (from, e) => Array.from({ length: N }, (_, i) => { const p = from - HALF + i + .5, k = Math.floor((p - e) / S); return [k, Math.min(399, p - e - k * S | 0)]; }), across = line(this.x, e0), up = line(this.y, e1);
-    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 255; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; } }
+    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; } }
     if (any) { this.edges(); this.blur(hard, 1, 6); this.blur(park, 6); for (const t of city.near(x, y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } }
     this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
     TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); piece(map, d, N, N, 0, N * 3); return true;

@@ -39,7 +39,7 @@ function emptied(kind) {
 async function settle(spot, quality) {
   const g = globalThis.game, rest = () => new Promise((r) => setTimeout(r, 40)), [x, y] = spot; await g.loaded; g.begin(); for (let i = 0; i < 500 && !(g.crowd?.figures.near && g.sealife && g.porches && g.parks); i++) { g.step(.02); await rest(); } await g.crowd.figures.ready; g.set('quality', quality); g.rider.place(x + 60, y, [x, y]);
   for (let i = 0; i < 900 && (g.city.update(x, y), g.city.ready(x, y, 300) < 1); i++) await rest(); for (let i = 0; i < 300 && !g.crowd.people.walks.length; i++) { g.step(.05); await rest(); }
-  await g.fields?.(); await g.plants?.(); await g.boat;
+  await g.fields?.(); await g.plants?.(); await g.dirt?.(); await g.rough?.fill(); await g.boat;
 }
 function look({ cam, hour }) {
   const g = globalThis.game, c = g.camera, [x, y, h, tx, ty, th] = cam; g.set('hour', hour); g.set('day', 165); g.sky.day = 165; g.set('weather', 'clear'); Object.assign(g.sky, { hour, rain: 0, cloud: .3 }); g.sky.update(0, true); g.step(.001);

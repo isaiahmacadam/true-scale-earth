@@ -15,9 +15,10 @@ export function table(S) {      // S: square -> the points whose piece of path c
 export class Profile {
   // d: what waysOf() in terrain.js found in the file
   constructor(d) { Object.assign(this, d); }
+  #square = NaN; #list = 0;
 
-  // Which of the lists of points belongs to the square around a place, 0 for none
-  near(x, y) { const b = this.box; return x > b[0] && x < b[2] && y > b[1] && y < b[3] ? find(this.keys, Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)) : 0; }
+  // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square
+  near(x, y) { const b = this.box; if (!(x > b[0] && x < b[2] && y > b[1] && y < b[3])) return 0; const key = Math.floor(x / CELL) * 65536 + Math.floor(y / CELL); if (key !== this.#square) { this.#list = find(this.keys, key); this.#square = key; } return this.#list; }
 
   // Any other path that would lean on a hillside (pipeline/camber.py): level as far as it is wide, then the slope begins. All of them that
   // are near have a say, so where two meet the ground goes over from one into the other.
