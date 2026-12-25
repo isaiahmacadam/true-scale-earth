@@ -6,6 +6,7 @@
 const TURN = .0024,                                     // radians a point: from straight ahead to the side in a third of a laptop's screen
   JUMP = 160,                                          // some browsers report a leap of hundreds of points while they hold the pointer: never turn further at once
   ESCAPE = 400,                                        // ms: a browser that lets go of the pointer for Escape may or may not tell the page about the key
+  FADE = 150,                                          // ms: after this long, about a third of a movement still counts, see Reach
   TRIES = 8;                                           // refused this often in a row, the pointer can't be had here: inside another page, for example
 const most = (v) => Math.min(JUMP, Math.max(-JUMP, v || 0));
 
@@ -42,6 +43,15 @@ export class Mouse {
   // the Escape key, if the page hears it: the pointer comes back, and the key does what it always does. True if that has been done already, see changed()
   escape() { const done = performance.now() - this.left < ESCAPE; this.left = -1e9; if (!done) this.give(); return done; }
 }
+
+// Does a hand reach for the mouse, or does it only rest on it? How far the pointer got lately, in points: older movements fade, trembling cancels out.
+// While you ride, a hand that lies on the mouse or the trackpad always moves it a little, and that is no wish to see the pointer.
+export class Reach {
+  constructor() { this.x = this.y = null; this.dx = this.dy = 0; this.t = 0; }
+  move(x, y, t) { const k = Math.exp(-Math.max(0, t - this.t) / FADE); if (this.x !== null) { this.dx = this.dx * k + x - this.x; this.dy = this.dy * k + y - this.y; } this.x = x; this.y = y; this.t = t; return Math.hypot(this.dx, this.dy); }
+  still() { this.dx = this.dy = 0; }
+}
+export const MEANT = { riding: 24, standing: 6 };       // points: from here on somebody reaches for the mouse
 
 // What looks around, in words: the mouse always does, the arrow keys if they are switched on
 export const eyes = ({ lock, arrows }, verb) => { const m = lock ? 'the mouse' : 'dragging with the mouse'; return arrows ? `Arrow keys or ${m} ${verb}` : `${m[0].toUpperCase()}${m.slice(1)} ${verb}s`; };

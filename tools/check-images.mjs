@@ -10,7 +10,7 @@ const START = [[0x89, 0x50, 0x4e, 0x47], [0xff, 0xd8, 0xff], [0x47, 0x49, 0x46, 
 export const isPicture = (name, b) => NAME.test(name) || START.some((s) => s.every((v, i) => b[i] === v)) || (b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP') || b.toString('latin1', 4, 8) === 'ftyp' || (!/check-images\.mjs$/.test(name) && b.length < 5e7 && !b.subarray(0, 4000).includes(0) && INSIDE.test(b.toString('latin1'))) || (/\.glb$/i.test(name) && b.includes('image/'));
 
 // ---- textures for the people, and for nothing else
-const PLACE = /^public\/people\/[a-z0-9-]+\.(webp|ktx2)$/, FOR = ['face', 'hair', 'skin', 'clothing', 'footwear', 'accessory', 'atlas'], FREE = ['CC0-1.0', 'public domain', 'CC-BY-4.0', 'AGPL-3.0-or-later'], DEVICES = ['phone', 'computer'];
+const PLACE = /^public\/people\/[a-z0-9-]+\.(webp|ktx2)$/, FOR = ['face', 'hair', 'skin', 'clothing', 'footwear', 'accessory', 'atlas'], FREE = ['CC0-1.0', 'public domain', 'CC-BY-4.0', 'MIT', 'AGPL-3.0-or-later'], DEVICES = ['phone', 'computer'];
 const CODE = /^(src|cities)\/.*\.js$/, PEOPLE = /^src\/(world\/(person(-[a-z0-9-]+)?|figures|bodies)|life\/wardrobe)\.js$/, LOADS = /\b(\w*TextureLoader|\w*ImageLoader|ImageBitmapLoader|KTX2Loader|DDSLoader|EXRLoader|HDRLoader|RGBELoader|createImageBitmap)\b|\.(webp|ktx2)\b/;
 
 // what a file really holds: { wide, high, bytes: on the graphics card for each dot, hidden: notes inside the file }, or null
@@ -29,7 +29,7 @@ export const onCard = (m) => m.wide * m.high * m.layers * m.bytes * 4 / 3 / 1e6;
 
 // files: [{ name, KB, picture, size: measure() }] of pictures and of everything in public/people. read(name): a file as text, or null. Gives back what is wrong, as sentences
 export function wrongPictures(files, read, limit) {
-  const wrong = [], held = { phone: [], computer: [] }, credits = read('CREDITS.md') || '';
+  const wrong = [], held = { phone: [], computer: [] }, credits = read('CREDITS.md') || '', texts = read('public/licences.txt') || '';
   for (const { name, KB, picture, size: m } of files) {
     const say = (what) => wrong.push(`${name}: ${what}`);
     if (!PLACE.test(name)) { if (picture) say('no pictures here. Make looks with code, and share photos as links: see CONTRIBUTING.md'); else if (!/^public\/people\/([a-z0-9-]+|load)\.json$/.test(name) || (!name.endsWith('/load.json') && !['webp', 'ktx2'].some((e) => files.some((f) => f.name === name.replace(/json$/, e))))) say('public/people holds textures (.webp or .ktx2), a record of the same name beside each, and load.json'); continue; }
@@ -42,6 +42,7 @@ export function wrongPictures(files, read, limit) {
     if (!FOR.includes(r.for)) say(`"for" must be one of ${FOR.join(', ')}`); if (!text('by', 2)) say('"by" says who made it'); if (!text('made', 20)) say('"made" says how, and with which program or model');
     if (!own && !/^https:\/\/\S+$/.test(r.source || '')) say('"source" is a link, or "own work"'); if (!own && !/^\d{4}-\d\d-\d\d$/.test(r.looked || '')) say('"looked" is the day on which you read the licence at the source'); if (!FREE.includes(r.licence)) say(`"licence" must be one of ${FREE.join(', ')}`);
     if (!own && !credits.includes(name.split('/').pop())) say('made by somebody else, so CREDITS.md needs a line with its name, the author, the link and the licence');
+    if (r.licence === 'MIT' && (!/^Copyright .{6,}/.test(r.copyright || '') || !texts.includes(r.copyright) || !/Permission is hereby granted, free of charge/.test(texts))) say('MIT asks that its text comes along: "copyright" is the line from the original, such as "Copyright (c) 2020 Someone", and public/licences.txt holds that line with the whole licence');
     if (r.shows !== 'nobody real' && !(r.shows === 'made from photos of a person who agreed' && text('consent', 20))) say('"shows" is "nobody real". With "made from photos of a person who agreed", "consent" says when and how they agreed, without their name');
     if (KB > limit.goalKB && !text('why', 40)) say(`${Math.ceil(KB)} KB. Above ${limit.goalKB} KB, "why" says what it adds that you can see, and what you measured`);
     const on = r.on ?? DEVICES; if (!Array.isArray(on) || !on.length || on.some((d) => !DEVICES.includes(d))) say('"on" is a list of "phone" and "computer"'); else for (const d of on) held[d].push(onCard(m));

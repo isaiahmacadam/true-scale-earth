@@ -20,6 +20,11 @@ test('a small texture for a person with a full record goes in', () => {
   const theirs = { ...RECORD, source: 'https://example.org/skin', looked: '2026-12-24', licence: 'CC-BY-4.0', by: 'Someone Else' }, at = 'public/people/skin-01.webp';
   assert.equal(check([[at, webp(256, 256), theirs]]).length, 1, 'work of others is credited'); assert.deepEqual(check([[at, webp(256, 256), theirs]], { 'CREDITS.md': '- skin-01.webp: Someone Else, https://example.org/skin, CC BY 4.0' }), []);
 });
+test('work under the MIT licence brings its copyright line and the whole licence text along', () => {
+  const at = 'public/people/coat-01.webp', line = 'Copyright (c) 2020 Someone', theirs = { ...RECORD, source: 'https://example.org/coat', looked: '2026-12-25', licence: 'MIT', by: 'Someone' }, credit = { 'CREDITS.md': '- coat-01.webp: Someone, https://example.org/coat, MIT' }, text = `MIT License\n\n${line}\n\nPermission is hereby granted, free of charge, to any person`;
+  const wrong = (record, more) => check([[at, webp(256, 256), record]], { ...credit, ...more }).length;
+  assert.equal(wrong(theirs), 1); assert.equal(wrong({ ...theirs, copyright: line }), 1); assert.equal(wrong(theirs, { 'public/licences.txt': text }), 1); assert.equal(wrong({ ...theirs, copyright: line }, { 'public/licences.txt': line }), 1); assert.equal(wrong({ ...theirs, copyright: line }, { 'public/licences.txt': text }), 0);
+});
 test('the same picture is refused everywhere else, in other formats, and inside other files', () => {
   const b = webp(512, 512); for (const f of ['public/face-01.webp', 'public/people/more/face-01.webp', 'cities/vancouver/models/wall.webp', 'src/world/face.webp', 'packs/game/face.webp', 'public/data/vancouver/face.bin', 'public/people/Face 01.webp']) assert.equal(check([[f, b, null]]).length, 1, f);
   const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(200)]), png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(200)]);

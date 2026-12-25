@@ -47,7 +47,8 @@ More textures than fit at once? Then the game has to let go of one before it loa
 | `by` | Who made it: a name, or a name on GitHub |
 | `made` | How, and with which program or AI model and version |
 | `source` | `own work`, or the link where you found it. With a link also `looked`, the day on which you read the licence there, and a line in `CREDITS.md` with the file's name |
-| `licence` | `CC0-1.0`, `public domain`, `CC-BY-4.0`, or for your own work also `AGPL-3.0-or-later`, the licence of the code. Everybody may copy and sell this project, so "royalty free", "no business" and "no changes" don't fit |
+| `licence` | `CC0-1.0`, `public domain`, `CC-BY-4.0`, `MIT`, or for your own work also `AGPL-3.0-or-later`, the licence of the code. Everybody may copy and sell this project, so "royalty free", "no business" and "no changes" don't fit |
+| `copyright` | Only with `MIT`: the copyright line of the original, word for word, such as `Copyright (c) 2020 Someone`. The same line and the whole licence text also go into `public/licences.txt`, which comes with the game. That holds for a shape under that licence too |
 | `shows` | `nobody real`. If you used photos of a person: `made from photos of a person who agreed`, and `consent` says when and how they agreed and who keeps it. Leave out their name |
 | `on` | For which devices. Without it, both |
 | `why` | Only above 64 KB: what it adds that you can see, and what you measured |

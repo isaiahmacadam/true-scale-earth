@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The cursor stays out of sight when you hold a mouse button to look around on a ride or walk.
 - Rain at dusk or at night no longer turns parts of the city black.
 - The game opens in Safari on Macs where loading used to stop before the city showed.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.

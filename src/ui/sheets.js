@@ -19,7 +19,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
 
   if (k === 'set') {
     pick('Graphics', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]); pick('Resolution', 'sharp', on.resolutions()); if (!touch) rate();
-    const mouse = !touch || matchMedia('(any-pointer: fine)').matches; pick('Traffic', 'traffic', MANY); if (s.people !== undefined) pick('People', 'people', MANY); volume(); if (mouse) { let p; turn('Lock camera to mouse', 'lock', { set: (v) => { on.set('lock', v); p.hidden = !v; } }); p = words('The view follows the mouse, without holding a button. Esc pauses and brings the cursor back.'); p.hidden = !s.lock; }
+    const mouse = !touch || matchMedia('(any-pointer: fine)').matches; pick('Traffic', 'traffic', MANY); if (s.people !== undefined) pick('People', 'people', MANY); volume(); if (mouse) { let p; turn('Lock camera to mouse', 'lock', { set: (v) => { on.set('lock', v); p.hidden = !v; } }); p = words('Esc pauses and brings the cursor back.'); p.hidden = !s.lock; }
     turn('Steady camera', 'motion', { at: s.motion === 'off', set: (v) => on.set('motion', v ? 'off' : 'gentle') });
     if (on.photo) add('<div class="one"><span>Photo mode</span><button data-do="photo">Open</button></div>').lastElementChild.onclick = () => { ui.panel(null); on.photo(); };
     if (matchMedia('(pointer: coarse)').matches) { const p = words('This level lasts until you close the game. Next time it starts on Low again.'); (ui.tick = () => { p.hidden = s.quality === 'auto' || s.quality === 'low'; })(); }      // see startLight in core/watch.js

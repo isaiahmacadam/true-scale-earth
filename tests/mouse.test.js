@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 const heard = {}, tell = (n, e = {}) => (heard[n] || []).forEach((f) => f(e)); let locked = null, clock = 0, here = true;
 globalThis.matchMedia = () => ({ matches: false }); Object.defineProperty(globalThis, 'performance', { value: { now: () => clock }, configurable: true });
 globalThis.document = { addEventListener: (n, f) => (heard[n] ||= []).push(f), get pointerLockElement() { return locked; }, hasFocus: () => here, exitPointerLock() { locked = null; tell('pointerlockchange'); } };
-const { Mouse, eyes } = await import('../src/play/mouse.js'), { Head } = await import('../src/play/camera.js');
+const { Mouse, eyes, Reach, MEANT } = await import('../src/play/mouse.js'), { Head } = await import('../src/play/camera.js');
 // the city, and a game that a key can pause. gesture: this browser gives the pointer away only after a click or a key
 function rig({ refuses = false, plain = false, gesture = false } = {}) {
   for (const n in heard) delete heard[n]; locked = null; clock = 1000; here = true; const seen = [], took = [], o = { asks: 0, paused: false, keys: 0, fresh: false }, el = plain ? {} : { requestPointerLock() { o.asks++; if (refuses || gesture && !o.fresh) { tell('pointerlockerror'); return Promise.reject(new Error('no')); } locked = el; tell('pointerlockchange'); return Promise.resolve(); } };
@@ -31,6 +31,11 @@ test('one Escape brings the pointer back and pauses, whether the browser tells a
 test('another window in front takes the pointer without a pause, and a click brings it back', () => { const { m, o, let_go, frame, click } = rig(); m.allow(true); frame(); here = false; let_go(); frame(); assert.ok(!m.caught && !o.paused); assert.equal(o.asks, 1); here = true; click(); assert.ok(m.caught); });
 test('a browser that waits for a click or a key gets asked again at the next one, and until then the view follows all the same', async () => { const { m, o, frame, moved, seen, click } = rig({ gesture: true }); m.allow(true); frame(); await null; await null; assert.ok(!m.caught); for (let i = 0; i < 9; i++) frame(); assert.equal(o.asks, 1, 'not in every picture'); moved(40); assert.equal(seen.length, 1); moved(40, 0, {}); assert.equal(seen.length, 1, 'not over a button'); click(); assert.ok(m.caught); });
 test('where the pointer cannot be taken, the view follows without it and nobody asks for ever', async () => { for (const how of [{ refuses: true }, { plain: true }]) { const { m, o, moved, seen, click } = rig(how); m.allow(true); for (let i = 0; i < 30; i++) { click(); await null; await null; } assert.ok(o.asks <= 8 && !m.caught, `${o.asks}`); moved(80); assert.ok(seen.length); } });
+test('a hand that rests on the mouse is told from one that reaches for it', () => {
+  const far = (n, step) => { const r = new Reach(); let x = 700, y = 400, most = 0; r.move(x, y, 0); for (let i = 1; i <= n; i++) { const [dx, dy] = step(i); x += dx; y += dy; most = Math.max(most, r.move(x, y, i * 16)); } return most; };
+  assert.ok(far(600, () => [1, .5]) < MEANT.riding, 'a slow drift, however far it goes'); assert.ok(far(600, (i) => [i % 2 ? 4 : -4, i % 3 ? 2 : -4]) < MEANT.riding, 'trembling'); assert.ok(far(6, () => [12, 0]) > MEANT.riding, 'a tenth of a second of reaching for it'); assert.ok(far(4, () => [2, 1]) > MEANT.standing, 'who stands sees it at once');
+  const r = new Reach(); r.move(0, 0, 0); assert.equal(r.move(500, 0, 60000), 500, 'a pointer that comes in from elsewhere');
+});
 test('hints name only what works', () => { assert.equal(eyes({ lock: true, arrows: true }, 'look'), 'Arrow keys or the mouse look'); assert.equal(eyes({ arrows: true }, 'turn'), 'Arrow keys or dragging with the mouse turn'); assert.equal(eyes({ lock: true }, 'look'), 'The mouse looks'); assert.equal(eyes({}, 'look'), 'Dragging with the mouse looks'); });
 
 const cam = () => ({ fov: 64, position: { set() {} }, rotation: { set(x, y) { this.x = x; this.y = y; } }, updateProjectionMatrix() {} }), DEG = 180 / Math.PI;
