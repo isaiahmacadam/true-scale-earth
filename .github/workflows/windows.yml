@@ -1,13 +1,9 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
+# On this branch only, never for main: the start in real Safari and in Chrome on a Mac, the version on the website and the next one in turn. It keeps the name of the file "windows", because GitHub only starts by hand what main knows
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,16 +17,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      - run: mkdir both && npm run build && mv dist both/one && git apply lab/next.diff && npm run build && mv dist both/next
       - uses: actions/upload-artifact@v7
         with:
-          name: game
-          path: dist
+          name: both
+          path: both
           retention-days: 1
-  firefox:
+  mac:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,8 +40,9 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
-        env:
-          PROGRAMS: 1
+          name: both
+          path: both
+      - run: sudo safaridriver --enable; sw_vers; system_profiler SPDisplaysDataType | head -20; sysctl -n hw.memsize hw.ncpu
+      - run: |
+          for v in one next; do echo "== $v, alone"; DIST=both/$v MOST=400 node lab/safari.mjs || true; done
+          echo "== one, looked at from outside"; bash lab/look.sh 14 & DIST=both/one MOST=240 node lab/safari.mjs || true; wait
