@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { play, visit } from '../src/core/count.js';
-import { month, verdict } from '../tools/traffic.mjs';
+import { month, unlimited, verdict } from '../tools/traffic.mjs';
 import { policy, tags } from '../tools/policy.mjs';
 
 const home = 'https://truescale.earth/', ask = (o) => { const sent = []; visit({ code: 'x', home, at: home, nav: {}, get: (u) => sent.push(u), ...o }); return sent; };
@@ -16,6 +16,7 @@ test('a press on start is not counted when the browser asks for privacy', async 
 test('counts nothing on a copy, without a counter, or when the browser asks for privacy', () => {
   for (const o of [{ at: 'http://localhost:5173/' }, { code: '' }, { nav: { globalPrivacyControl: true } }, { nav: { doNotTrack: '1' } }]) assert.deepEqual(ask(o), []);
 });
+test('the limit counts only while GitHub hands out the website', async () => { const from = (server) => async () => new Response('', { headers: server ? { server } : {} }); assert.equal(await unlimited(from('cloudflare')), true); assert.equal(await unlimited(from('GitHub.com')), false); assert.equal(await unlimited(from()), false); assert.equal(await unlimited(async () => { throw new TypeError('no way there'); }), false); });
 test('warns long before the limit of the free hosting', () => { assert.equal(verdict(1000).ok, true); assert.equal(verdict(2500).ok, false); assert.equal(verdict(2500).gb, 62.5); assert.equal(verdict(1000, 400).gb, 15.4); assert.equal(verdict(1000, 400, [600, 200]).gb, 8); });
 test('the page may load only from its own address, and the counter only when there is one', () => {
   assert.match(policy(''), /default-src 'self'/); assert.doesNotMatch(policy('', '', '', ''), /https:/); assert.match(policy('x'), /img-src [^;]*https:\/\/x\.goatcounter\.com/); assert.doesNotMatch(policy('x'), /script-src[^;]*unsafe-(inline|eval)/);

@@ -3,6 +3,7 @@
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Kit } from '../world/kit.js';
 
 export const RUBBER = { c: '#121314', r: .88 }, SHELL = { c: '#1b1d20', r: .46 }, STEEL = { c: '#aeb4b8', r: .28, m: .88 }, DARK = { c: '#2a2d30', r: .38, m: .6 }, CLEAR = { c: '#fff6e0', r: .12, glow: 1.4 }, REAR = { c: '#d01515', r: .25, glow: .9 }, WHITE = { c: '#e9edee', r: .4 }, AMBER = { c: '#e08a1e', r: .25 };
 
@@ -27,6 +28,8 @@ export function grip(k, a, b, r = .0175) {
 export function lever(k, at, s, x, y, z) {
   pod(k, .034, .024, .036, .007, SHELL, ...at(x + .008, y - .006, s * z)); k.tube([at(x + .02, y - .006, s * (z + .005)), at(x + .026, y - .01, s * (z + .045)), at(x - .02, y - .018, s * (z + .1)), at(x - .085, y - .022, s * (z + .145))], .0052, STEEL, 12, 7).ball(.0085, STEEL, ...at(x - .085, y - .022, s * (z + .145)), 8);
 }
+// the kickstand, on the left, the side that a parked ride leans to: only there while it stands, folded away it can't be seen
+export const stand = (x, y, z, foot) => { const k = new Kit(); turned(k, [x, y, z + .012], [x, y, z - .02], [[0, .012], [.1, .017], [.9, .017], [1, .012]], DARK, 12); return k.tube([[x, y, z - .01], [x + foot[0] * .25, y - y * .2, z - .012], [x + foot[0], .034, foot[1]]], .0085, STEEL, 8, 8).rod([x + foot[0], .036, foot[1]], [x + foot[0] + .006, .01 - foot[1] * .1, foot[1] - .008], .012, RUBBER, 8).build(); };
 // a bell with a dome, a rim and a small thumb lever
 export const bell = (k, x, y, z) => turned(k, [x, y, z], [x - .012, y + .026, z], [[-.5, .012], [0, .024], [.1, .0265], [.2, .0255], [.55, .021], [.85, .011], [1, 0]], { c: '#c9ced2', r: .16, m: .95 }, 20).box(.012, .006, .026, SHELL, x - .02, y - .004, z + .016);
 

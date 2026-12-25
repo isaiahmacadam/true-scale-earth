@@ -2,7 +2,7 @@
 // Carrying on after a reload: exactly where you were, in the air as well, and never in the water, in a building or under the ground.
 import { KEEL, loosen } from '../src/play/contact.js'; import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Garage } from '../src/play/garage.js'; import { capture, dry, latest, refuge, resume, stands, within } from '../src/play/resume.js'; import { around, man } from './world.js';
+import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Garage } from '../src/play/garage.js'; import { capture, deckAt, dry, latest, refuge, resume, stands, within } from '../src/play/resume.js'; import { around, man } from './world.js';
 
 const W = await around({ x: 270, y: 670 }, ['convention-centre-grounds', 'harbour-flight-centre', 'convention-centre-west']), { T, city, berth, sky, streets } = W, sea = man.seaLevel, KINDS = ['walk', 'bike', 'scooter', 'seaplane'];
 const NONE = { go: 0, turn: 0, sharp: 0, fast: false, pitch: 0 }, model = (o) => ({ g: { visible: false }, pose() {}, moor() {}, ...o });
@@ -47,4 +47,14 @@ test('only a recent, whole note counts, and the newest one wins', () => {
   const now = Date.now(), a = save({ x: 1, when: now - 5000 }), b = save({ x: 2, when: now - 1000 }); assert.equal(latest([a, null, b], now), b); assert.equal(latest([save({ when: now - 3 * 3600e3 }), save({ x: null }), { x: 3, y: 4, a: 0, playing: true }, undefined], now), null);
   const { r, garage } = fresh(); r.walk = false; r.spec = VEHICLES.seaplane; resume(r, garage, streets, save({ kind: 'seaplane', up: true, x: 300, y: 1100, z: 140, v: 60 })); loosen(r, r.fl); const s = capture(r, garage); assert.ok(s.up && s.v > 40, 'knocked about in the air counts as flying');
   r.place(300, 1100); r.fl.ground = true; r.z = T.ground(-500, -300) + KEEL; r.x = -500; r.y = -300; r.v = 0; const g = fresh(); assert.equal(resume(g.r, g.garage, streets, capture(r, garage)), 'same'); assert.ok(g.r.fl.ground && Math.abs(g.r.z - r.z) < .5, 'and on land it stays on land');
+});
+test('a tap on a bridge on the map puts you on its deck, beside the traffic, and a tap beside it does not', () => {
+  const { r } = fresh(), high = {}; for (const s of streets.list) for (let i = 0; s.deck && s.name && i < s.n - 1; i++) {
+    const [ax, ay, bx, by] = s.p.subarray(i * 2, i * 2 + 4), L = Math.hypot(bx - ax, by - ay); for (let d = 10; d < L; d += 40) {
+      const x = ax + (bx - ax) * d / L, y = ay + (by - ay) * d / L, up = T.surface(x, y, 1e3) - T.ground(x, y); if (up < 6 || streets.near(x, y, 60).some((e) => !e.s.deck && e.d < 14)) continue;
+      for (const side of [-4, 4]) { const q = deckAt(r, streets, x + (by - ay) / L * side, y - (bx - ax) / L * side), o = high[s.name] ||= { n: 0, path: 0 }; assert.ok(q, `${s.name}: no place on the bridge at ${x.toFixed()} ${y.toFixed()}`);
+        assert.ok(q.z > T.ground(q.x, q.y) + 2 && Math.hypot(q.x - x, q.y - y) < 60, `${s.name}: a tap at ${x.toFixed()} ${y.toFixed()} ends at ${q.x.toFixed()} ${q.y.toFixed()} ${q.z.toFixed(1)}`); for (const walk of [true, false]) { r.walk = walk; r.place(q.x, q.y, null, q.z); assert.ok(Math.abs(r.z - q.z) < .3, `${s.name}: put at ${r.z}, not at ${q.z}`); }
+        o.n++; const e = streets.near(q.x, q.y, 30).find((e) => e.s === s); if (e && e.d > s.half) o.path++; } } }
+  for (const n of ['Lions Gate Bridge', 'Burrard Street Bridge', 'Granville Bridge', 'Cambie Street Bridge', 'Georgia Viaduct', 'Dunsmuir Viaduct']) assert.ok(high[n]?.n > 9 && high[n].path > high[n].n * .6, `${n}: ${JSON.stringify(high[n])}`);
+  assert.equal(deckAt(r, streets, 180, 250), null); assert.equal(deckAt(r, streets, NaN, 0), null);
 });

@@ -16,13 +16,27 @@ const IDLE = 6, PER = 3,             // seconds until the buttons fade, and hour
   STILL = .4, AT_REST = { go: 0, turn: 0, pitch: 0, sharp: 0, fast: false, hop: false, lever: null, glance: [0, 0] },      // m/s: slower than this is standing still; and hands off for a boat that only rides the waves
   cap = (key, button) => `<kbd class="kb">${key}</kbd><kbd class="pb">${button}</kbd>`, el = (h) => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild; };
 
+export { cap, el };
 export class Photo {
   constructor(g) {
-    this.g = g; const c = g.camera, r = g.rider, d = c.getWorldDirection(new g.THREE.Vector3()), ui = g.ui, touch = g.input.touch, pad = g.input.pad.using;
-    this.f = new Float({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.inn = !!(g.rooms?.inside || g.rooms?.whole?.here); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
-    ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.root.classList.add('photo');
-    const bar = this.bar = el(`<div class="photobar"><label class="lens">Lens ${cap('Z', 'LB')}<input type="range" min="0" max="1" step=".005" aria-label="Lens">${cap('X', 'RB')}<output></output></label><button data-f="best" hidden aria-pressed="false">Best quality${cap('G', '▼')}</button><button data-f="copy">Copy framing</button><button data-f="save" hidden>Save picture</button><button data-f="done">Done</button></div>`), rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}</button><button aria-label="Down">${cap('Q', 'LT')}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button data-f="swift" aria-pressed="false" aria-label="Fly fast"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>${cap('Shift', 'LS')}</button></div>`), day = this.day = el(`<div class="photobar day"><button data-f="play"><svg viewBox="0 0 24 24"><path/></svg><span></span>${cap('Space', 'Y')}</button><button data-f="season"><span></span>${cap('N', '▲')}</button><label><i>Time</i> ${cap('C', '◀')}<input type="range" min="0" max="23.98" step=".02" aria-label="Time of day">${cap('V', '▶')}<output></output></label></div>`), q = (k) => bar.querySelector(`[data-f=${k}]`);
-    const bars = this.bars = el('<div class="photobars"></div>'); bars.append(day, bar); ui.root.append(bars, rise); for (const e of [bars, rise]) e.addEventListener('click', (c) => { if (c.detail) document.activeElement?.blur(); });      // a button that was clicked must not take the keys
+    this.g = g; const c = g.camera, r = g.rider, d = c.getWorldDirection(new g.THREE.Vector3()), ui = g.ui;
+    this.f = this.camera({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.inn = !!(g.rooms?.inside || g.rooms?.whole?.here); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
+    g.swim?.hide(); ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.root.classList.add('photo'); this.swift = false; this.build(ui);
+    this.move = () => this.awake(); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, this.move, { capture: true, passive: true });
+    ui.hint(this.hello(g.input.touch, g.input.pad.using), 9000);
+  }
+  camera(...from) { return new Float(...from); }
+  // up, down and fast, in sight on every device
+  riser() {
+    const rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}</button><button aria-label="Down">${cap('Q', 'LT')}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button data-f="swift" aria-pressed="false" aria-label="Fly fast"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>${cap('Shift', 'LS')}</button></div>`);
+    this.dash = rise.lastChild; this.dash.hidden = !!this.f.space.indoors; this.dash.onclick = () => this.hurry(!this.swift); [...rise.children].slice(0, 2).forEach((b, k) => { const set = (v) => { this.lift = v; b.classList.toggle('held', !!v); this.awake(); }; b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(k ? -1 : 1); }; b.onlostpointercapture = b.onpointercancel = () => set(0); });
+    return rise;
+  }
+  // a button that was clicked must not take the keys
+  show(...parts) { for (const e of parts) e.addEventListener('click', (c) => { if (c.detail) document.activeElement?.blur(); }); this.g.ui.root.append(...parts); }
+  build(ui) {
+    const { g } = this, bar = this.bar = el(`<div class="photobar"><label class="lens">Lens ${cap('Z', 'LB')}<input type="range" min="0" max="1" step=".005" aria-label="Lens">${cap('X', 'RB')}<output></output></label><button data-f="best" hidden aria-pressed="false">Best quality${cap('G', '▼')}</button><button data-f="copy">Copy framing</button><button data-f="save" hidden>Save picture</button><button data-f="done">Done</button></div>`), rise = this.riser(), day = this.day = el(`<div class="photobar day"><button data-f="play"><svg viewBox="0 0 24 24"><path/></svg><span></span>${cap('Space', 'Y')}</button><button data-f="season"><span></span>${cap('N', '▲')}</button><label><i>Time</i> ${cap('C', '◀')}<input type="range" min="0" max="23.98" step=".02" aria-label="Time of day">${cap('V', '▶')}<output></output></label></div>`), q = (k) => bar.querySelector(`[data-f=${k}]`);
+    const bars = this.bars = el('<div class="photobars"></div>'); bars.append(day, bar); this.show(bars, rise);
     const i = this.slide = bar.querySelector('input'); i.oninput = () => { this.f.zoomTo(lens.at(+i.value)); this.awake(); }; i.onpointerup = () => i.blur();      // so that the keys fly again
     const t = this.dial = day.querySelector('input'); t.oninput = () => { this.hour = +t.value; this.awake(); }; t.onpointerup = () => t.blur();
     this.live = false; this.knob = day.querySelector('button'); this.knob.onclick = () => this.play(!this.live); this.play(false);
@@ -30,11 +44,11 @@ export class Photo {
     // on a phone or a tablet the finest level could take more memory than the browser gives a page
     this.fine = q('best'); this.fine.hidden = !!g.spare || matchMedia('(pointer: coarse)').matches; this.fine.onclick = () => this.finest(!this.best); this.best = false; this.rest = this.slow = 0;
     q('copy').onclick = () => this.copy(); q('save').onclick = () => this.save(); q('done').onclick = () => g.pause(false);
-    this.swift = false; this.dash = rise.lastChild; this.dash.hidden = !!this.f.space.indoors; this.dash.onclick = () => this.hurry(!this.swift); [...rise.children].slice(0, 2).forEach((b, k) => { const set = (v) => { this.lift = v; b.classList.toggle('held', !!v); this.awake(); }; b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(k ? -1 : 1); }; b.onlostpointercapture = b.onpointercancel = () => set(0); });
     // a page inside another page may have to ask that one to save a file, and is not always allowed to
     if (self === top) q('save').hidden = false; else globalThis.claude?.use?.('downloads').then((d) => { this.files = d; q('save').hidden = !d; }).catch(() => {});
-    this.move = () => this.awake(); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, this.move, { capture: true, passive: true });
-    ui.hint(pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right thumb looks. The double arrow flies fast.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`, 9000);
+  }
+  hello(touch, pad) {
+    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right thumb looks. The double arrow flies fast.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
   }
   // what the camera meets on its way
   space() {
@@ -56,14 +70,24 @@ export class Photo {
   look(dx, dy) { this.f.look(dx, dy); this.awake(); }
   key(c) { const pad = this.g.input.pad.using; if (this.back) return; if (['Enter', 'Space'].includes(c) && this.bars.contains(document.activeElement)) return; if (c === 'Space' || c === 'KeyP' || pad && c === 'KeyV') this.play(!this.live); else if (c === 'KeyN' && !pad || pad && c === 'KeyL') this.turn(1); else if ((c === 'KeyG' || pad && c === 'KeyT') && !this.fine.hidden) this.finest(!this.best); else if (['Escape', 'Enter'].includes(c) || pad && c === 'KeyB') this.g.pause(false); else if (pad && c === 'Pad' && !this.bar.querySelector('[data-f=save]').hidden) this.save(); else if (pad && c === 'KeyR') this.copy(); }
 
+  // is one of these keys down
+  held = (...c) => +c.some((x) => this.g.input.keys.has(x));
+  get pads() { const p = this.g.input.pad; return p.using && p.g && p.left && !p.stale; }
+  // where keys, thumbs or sticks want the camera to go, as float.js reads it
+  wish() {
+    const { stick: s, pad: p } = this.g.input, k = this.held, w = { ahead: k('KeyW') - k('KeyS'), side: k('KeyD') - k('KeyA'), up: k('KeyE') - k('KeyQ') + this.lift, turn: k('ArrowRight') - k('ArrowLeft'), tip: k('ArrowUp') - k('ArrowDown'), zoom: 0, fast: 0, swift: +this.swift || k('ShiftLeft', 'ShiftRight') };
+    if (s) { w.ahead -= s.dy; w.side += s.dx; if (s.far > PAST) w.fast = 1; }
+    if (this.pads) { const [x, y, far] = p.left; w.side += x * far; w.ahead -= y * far; w.up += p.down[1] - p.down[0]; w.fast = Math.max(w.fast, (far - .7) / .3); if (p.hit[B.LS]) this.hurry(!this.swift); }
+    this.dash.classList.toggle('held', !!w.swift); return w;
+  }
+  // the camera of the game goes where this one is
+  place() { const { f } = this, c = this.g.camera; c.position.set(f.x, f.z, -f.y); c.rotation.set(f.tip, f.a - Math.PI / 2, 0, 'YXZ'); if (Math.abs(c.fov - f.fov) > .001) { c.fov = f.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); }
+
   // once a picture, instead of the player's head
   step(dt) {
-    if (this.back) return this.wait(dt); const g = this.g, i = g.input, k = (...c) => +c.some((x) => i.keys.has(x)), s = i.stick, p = i.pad, w = { ahead: k('KeyW') - k('KeyS'), side: k('KeyD') - k('KeyA'), up: k('KeyE') - k('KeyQ') + this.lift, turn: k('ArrowRight') - k('ArrowLeft'), tip: k('ArrowUp') - k('ArrowDown'), zoom: k('KeyX') - k('KeyZ'), fast: 0, swift: +this.swift || k('ShiftLeft', 'ShiftRight') }; let later = k('KeyV') - k('KeyC');
-    if (s) { w.ahead -= s.dy; w.side += s.dx; if (s.far > PAST) w.fast = 1; }
-    if (p.using && p.g && p.left && !p.stale) { const [x, y, far] = p.left; w.side += x * far; w.ahead -= y * far; w.up += p.down[1] - p.down[0]; w.zoom += p.held[B.RB] - p.held[B.LB]; later += p.held[B.RIGHT] - p.held[B.LEFT]; w.fast = Math.max(w.fast, (far - .7) / .3); if (p.hit[B.LS]) this.hurry(!this.swift); }
-    this.dash.classList.toggle('held', !!w.swift); if (later || Object.entries(w).some(([n, v]) => v && n !== 'swift')) this.awake(); this.pass += (later * PER - this.pass) * (1 - Math.exp(-dt / .4)); if (later || Math.abs(this.pass) > .05) this.hour = (this.hour + this.pass * dt + 24) % 24; const f = this.f, c = g.camera; f.step(dt, w); this.sharpen(dt);
-    c.position.set(f.x, f.z, -f.y); c.rotation.set(f.tip, f.a - Math.PI / 2, 0, 'YXZ'); 
-    if (Math.abs(c.fov - f.fov) > .001) { c.fov = f.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
+    if (this.back) return this.wait(dt); const g = this.g, w = this.wish(), k = this.held, p = g.input.pad; let later = k('KeyV') - k('KeyC'); w.zoom = k('KeyX') - k('KeyZ');
+    if (this.pads) { w.zoom += p.held[B.RB] - p.held[B.LB]; later += p.held[B.RIGHT] - p.held[B.LEFT]; }
+    if (later || Object.entries(w).some(([n, v]) => v && n !== 'swift')) this.awake(); this.pass += (later * PER - this.pass) * (1 - Math.exp(-dt / .4)); if (later || Math.abs(this.pass) > .05) this.hour = (this.hour + this.pass * dt + 24) % 24; const f = this.f; f.step(dt, w); this.sharpen(dt); this.place();
     if (this.live) this.run(dt); else this.as(() => { const { me, at } = this; this.frozen.light(dt, false, false, at); this.frozen.scene(dt, me, f.v, at); }); const v = lens.of(f.fov); if (document.activeElement !== this.dial) this.dial.value = this.hour; const now = clock(this.hour); if (now !== this.now) this.day.querySelector('output').textContent = this.now = now; if (document.activeElement !== this.slide) this.slide.value = v; const mm = `${Math.round(lens.mm(f.fov))} mm`; if (mm !== this.mm) this.bar.querySelector('output').textContent = this.mm = mm;
     this.still += dt; g.ui.root.classList.toggle('resting', this.still > IDLE);
   }
@@ -94,9 +118,10 @@ export class Photo {
   run(dt) {
     const g = this.g, r = g.rider, { x, y, a, good } = r, ship = this.boat; g.ui.hush = true;
     try { this.as(() => { if (!r.walk && r.fl?.wet != null && !r.spec.bird) { r.update(dt, AT_REST); if (r.fl.sprays) r.fl.sprays.length = 0; } g.live(dt); this.frozen.light(dt, true); }); } finally { g.ui.hush = false; r.x = x; r.y = y; r.a = a; r.v = 0; r.good = good; r.lost = null; }
-    if ((this.frozen.wait -= dt) <= 0) { this.frozen.wait = .25; g.city.update(this.f.x, this.f.y, ...this.frozen.lead(this.f.v), Math.max(0, this.f.z - 60)); g.lamps.update(this.frozen.dots()); }
+    if ((this.frozen.wait -= dt) <= 0) { this.frozen.wait = .25; g.city.update(this.f.x, this.f.y, ...this.lead(), Math.max(0, this.f.z - 60)); g.lamps.update(this.frozen.dots()); }
     if (ship && Math.hypot(ship.b.x - ship.x, ship.b.y - ship.y) > .3) { this.play(false); this.say('This boat moves on, so everything stands still'); }
   }
+  lead() { return this.frozen.lead(this.f.v); }
   // the hour and the date of the photo, only as long as f runs: the game keeps its own
   as(f) { const s = this.g.state, { hour, day } = s; s.hour = this.hour; s.day = this.date; try { return f(); } finally { this.hour = s.hour; this.date = s.day; s.hour = hour; s.day = day; } }
 
@@ -113,10 +138,12 @@ export class Photo {
     const g = this.g, R = g.renderer; const [w, h] = R.domElement.shape.split(',').slice(1), k = Math.min(devicePixelRatio || 1, 3), wide = this.best && !this.eased ? Math.min(Math.max(k, 3840 / w), Math.sqrt(MOST / (w * h))) : k; R.setPixelRatio(Math.max(R.getPixelRatio(), wide)); if (g.finish) g.finish.share = 1; g.lamps.update(this.frozen.dots()); g.draw(); const made = new Promise((go) => R.domElement.toBlob(go, 'image/jpeg', .94)); R.domElement.shape = ''; g.resize(); g.camera.fov = this.f.fov; g.camera.updateProjectionMatrix(); g.draw();
     const data = await made, filename = `${this.name().replace(/[^\p{L}\d]+/gu, '-')}.jpg`; if (!data) return this.say('The picture could not be saved'); try { if (this.files) await this.files.save({ filename, data }); else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } this.say('Picture saved'); } catch { this.say('The picture was not saved'); }
   }
+  // so near the player that everything around the player is still there
+  get close() { return this.me === this.g.rider; }
   // Closing far away from the player: a short dark moment first, until the streets there are back. True while that lasts
   home() {
-    if (this.back) return this.back > 0; const r = this.g.rider; if (this.me === r) return false; this.play(false); this.back = PATIENCE; this.asked = DIM; this.g.ui.fade(true); this.g.crowd?.people.leave(); return true;
+    if (this.back) return this.back > 0; if (this.close) return false; this.play(false); this.back = PATIENCE; this.asked = DIM; this.g.ui.fade(true); this.g.crowd?.people.leave(); return true;
   }
   wait(dt) { const { city, rider: r } = this.g; this.back -= dt; if ((this.asked -= dt) <= 0) { this.asked = .25; city.update(r.x, r.y, 0, 0, r.fl?.up ? r.z : 0); } if (this.back > 0 && !(this.back < PATIENCE - DIM && city.ready(r.x, r.y, HOME) === 1 && city.near(r.x, r.y, HOME).every((t) => t.ref.full || !city.close(t.ref, FULL)))) return; this.back = -1; this.g.pause(false); }
-  end() { this.live = false; this.over = true; this.g.finest(false); for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.frozen.light(0, false, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.q('.hint').classList.add('off'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
+  end() { this.live = false; this.over = true; if (this.best) this.g.finest(false); for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.frozen.light(0, false, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.q('.hint').classList.add('off'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
 }

@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Counts one visit when the page opens, so that the project notices when the free hosting gets too small, once when somebody presses start,
+// Counts one visit when the page opens, so that the project knows how many people come, once when somebody presses start,
 // so that it knows how many visitors play, and once how smoothly the ride ran, in one coarse word, see smooth.js. It sends the address of
 // this page's counter and that word, nothing else: no cookie, no name, no place in the city, nothing kept on the device. Only on the
 // project's own address, and never when the browser asks not to be tracked. tools/traffic.mjs reads the sums.

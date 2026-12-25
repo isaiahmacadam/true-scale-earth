@@ -23,3 +23,8 @@ test('trees that are left out of a street throw no shadow, and nothing is drawn 
   U.uSun.value.set(0, 1, 0); const s = new TreeShade({ add() {} }, FORMS); s.update(trees, 0, 0, 0, 38); assert.ok(!shades(s).includes(40) && s.m.visible); s.update({ ...trees, city: { version: 2, near: () => [] } }, 0, 0, 0, 38); assert.ok(!s.m.visible);
   s.m.onBeforeRender(); assert.ok(s.g.drawRange.count < 0); s.m.onBeforeShadow(); assert.equal(s.g.drawRange.count, 18);
 });
+
+test('the trunk is not drawn into the lowest corners of the crown, which a high sun moves aside', () => {
+  const { g } = new TreeShade({ add() {} }, FORMS), row = (i) => g.attributes.position.getY(i), { array } = g.index;
+  for (let i = 0; i < array.length; i += 3) { const l = [...array.slice(i, i + 3)].map(row); assert.ok(Math.max(...l) - Math.min(...l) === 1 && !(l.includes(1) && l.includes(2)), `a triangle between the rows ${l}`); }
+});

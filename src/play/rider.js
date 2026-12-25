@@ -19,9 +19,9 @@ export class Rider {
   get moored() { return this.stall('seaplane').left; } set moored(m) { this.stall('seaplane').left = m; }
 
   // z: the height you were at, for a bridge, a dock or a floor above the ground
-  place(x, y, look, z) { if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
+  place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
 
-  jump() { if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
+  jump() { if (this.swim?.on) return this.swim.climb(); if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 
   collide(px, py, r) {                                 // returns the push needed to clear every wall near a circle
     let nx = 0, ny = 0; const own = this.feet(), z = Math.max(own, this.t.surface(px, py, own + .6));   // each wheel goes by what is under it, so rolling off a low wall never catches the other one
@@ -62,9 +62,10 @@ export class Rider {
   // The physics runs at a fixed 120 steps a second, so it behaves the same at any frame rate.
   update(dt, inp) {
     this.city.decks?.tide(); if (!this.walk && this.spec.move) { this.sail(); this.raft = null; this.spec.move(this, dt, inp); return this.aboard(); }              // a vehicle that doesn't roll on the street
+    if (this.swim?.on) return this.swim.step(dt, inp);
     this.rattle += ((!this.air && !this.on && !this.walk && this.city.rough?.(this.x, this.y) ? 1 : 0) - this.rattle) * Math.min(1, dt * 4); this.springs(dt);
     this.sail(); this.gather(); this.left = Math.min(this.left + dt, .1); while (this.left >= STEP) { this.raft = null; if (this.want > 0) { this.want -= STEP; if (!this.air) this.leap(); } this.walk ? this.stepWalk(STEP, inp) : this.stepRide(STEP, inp); this.left -= STEP; }
-    this.aboard(this.air);
+    this.aboard(this.air); if (this.swim?.enter(dt)) { this.lost = null; return; }
     // Remember the last good spot, a few metres clear of any edge. Whoever ends up in the water, or under the ground, goes back to it.
     this.lost = null; const sea = this.city.man.seaLevel ?? -1e9, at = (dx, dy) => this.t.surface(this.x + dx, this.y + dy, this.floor + .6), low = at(0, 0);
     this.under = this.z < low - .6 ? (this.under || 0) + dt : 0;      // a high step takes the wheels a moment: only who stays under the ground is lost

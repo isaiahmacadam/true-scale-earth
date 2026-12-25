@@ -21,7 +21,7 @@
   "railings": 0,
   "unexplained": 212,
   "looksWithoutPhotos": 22,
-  "ground": { "gap": 2906, "seam": 236, "crack": 122, "steep": 751, "bend": 812, "bank": 192, "dive": 61, "poke": 4, "tilted": 110, "doubled": 94, "housed": 192, "roadway": 623, "inpath": 1489, "boughs": 274, "turned": 197, "afloat": 1 },
+  "ground": { "gap": 2906, "seam": 236, "groove": 1416, "crack": 122, "steep": 751, "bend": 812, "bank": 192, "dive": 61, "poke": 4, "tilted": 110, "doubled": 94, "housed": 192, "roadway": 623, "inpath": 1489, "boughs": 274, "turned": 197, "afloat": 1 },
   "inside": 0,
   "openEdges": { "high": 2000, "low": 900 },
   "doors": { "below": 43, "above": 60, "nothing": 14 },

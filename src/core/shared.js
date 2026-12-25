@@ -82,6 +82,11 @@ float skyOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = t
 // The same for a wall, asked a few metres in front of it. Above a lower roof the map only knows the ground below that roof, so there it counts as open.
 float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, m.g))) * deep(p, u); }
 // Sunlight thrown back by the walls and the ground around p, on a face that looks towards n. It is what makes one shade differ from another.
+// In the shade the light comes from the whole sky, but never evenly: the side towards the sun is many times brighter than the one behind you.
+// So grain, joints and folds show there too, only softer. n: the surface with its relief, plain: without it. For the light from the sky alone (occ)
+float relief(vec3 n, vec3 plain){ vec2 s = uSun.xz / max(length(uSun.xz), .15); return clamp(1. + dot(n - plain, vec3(s.x, .5, s.y)) * mix(1.05, .5, uCover) * (1. - .7 * uNight), .4, 1.7); }
+// Grass lets a low sun through: looking towards the sun a lawn shines yellow green, with the sun behind you it is deeper and cooler. For the sun's own light
+vec3 through(vec3 w){ vec3 v = normalize(w - cameraPosition); float low = smoothstep(-.02, .10, uSun.y) * smoothstep(.95, .35, uSun.y) * (1. - uCover) , a = dot(v.xz, uSun.xz) / max(length(uSun.xz), .15); return mix(vec3(1.), a > 0. ? vec3(1.85, 1.72, .85) : vec3(.90, .97, .98), a * a * low); }
 vec3 thrown(vec3 p, vec3 n){
   vec3 low = uHorizon * .2 * max(-n.y, 0.) * (1. - uNight); if (uSun.y < -.02) return low; vec3 q = p + vec3(n.x, 0., n.z) * 7.; vec2 u = cityUV(q); if (!inCity(u)) return low;      // the underside of a roof gets what the ground below throws up, on grey days too
   return low + uSunCol * vec3(1.04, .98, .88) * (1. - veiled()) * around(u, 0.) * (.7 - .45 * n.y) * mix(.3, 1., deep_) * .8;
@@ -119,7 +124,8 @@ vec3 fogged(vec3 c, vec3 from, vec3 to){
   float t = fogOn(from, to); if (t < .003) return c; float l = distance(from, to); vec3 d = (to - from) / l; t *= 1. - smoothstep(24000., 42000., l) * smoothstep(500., 1800., from.y); 
   float s = min(max(from.y - 40., 0.) / max(-d.y, .001), l); vec2 m = from.xz + d.xz * (s + min((l - s) * .6, 260.));      // where one looks into it: from above that is far away
   t *= mix(1., .6 + hnoise(m * .007 + uTime * vec2(.011, .006)) * .5 + hnoise(m * .023 - uTime * .013) * .3, smoothstep(6000., 1500., s));      // it drifts in slow banks, the same for every material: hnoise
-  float f = exp(-t), mu = max(dot(d, uSun), 0.); vec3 air = skyBase(normalize(vec3(d.x, .24, d.z))); if (from.y > 200.) air = mix(air, mix(uHorizon, uZenith, .35), smoothstep(200., 1200., from.y));      // from high up the clouds in that sky would draw stripes air = mix(air, vec3(dot(air, vec3(.3, .5, .2))) * vec3(.98, 1., 1.03), .4) * .78 + uSunCol * (.010 + .055 * pow(mu, 5.) + .13 * pow(mu, 40.));
+  float f = exp(-t), mu = max(dot(d, uSun), 0.); vec3 air = skyBase(normalize(vec3(d.x, .24, d.z))); if (from.y > 200.) air = mix(air, mix(uHorizon, uZenith, .35), smoothstep(200., 1200., from.y));      // from high up the clouds in that sky would draw stripes
+  air = mix(air, vec3(dot(air, vec3(.3, .5, .2))) * vec3(.98, 1., 1.03), .4) * .78 + uSunCol * (.010 + .055 * pow(mu, 5.) + .13 * pow(mu, 40.));
   if (uNight > .02) { vec3 q = from + d * min(l * .7, 90.); vec2 u = cityUV(q); air += uNight * (vec3(.0065, .0085, .012) + (inCity(u) ? lampHue(q.xz) * lampSum(textureLod(uLamps, u, 4.).r) * .75 * exp(-max(q.y - 14., 0.) * .04) : vec3(0.))); u = cityUV(to); if (l < 3000. && inCity(u)) air += uNight * lampHue(to.xz) * lampSum(textureLod(uLamps, u, 5.).r) * .5 * exp(-max(to.y, 0.) * .02) * smoothstep(60., 400., l); }
   return c * f + air * (1. - f);
 }

@@ -96,7 +96,7 @@ Read level 3 of [DECISIONS.md](DECISIONS.md) and the rows of level 2 about your 
 |---|---|---|
 | `npm ci` | installs what the project needs | 10 seconds |
 | `npm test` | tests the rules of the game | 3 minutes |
-| `npm run build` | makes the finished website, which the next two look at | 5 seconds |
+| `npm run build` | makes the finished website, which the next two look at | about a minute, or 5 seconds when neither the map nor the code for tiles has changed |
 | `npm run check -- --as-on-main` | checks pictures, sources, names and sizes, then rides through the whole city | 20 minutes |
 | `npm run speed` | counts what the graphics card has to draw | 5 minutes |
 
@@ -216,7 +216,7 @@ Nobody should feel queasy. This holds for every way of getting around:
 - Bobbing and shaking stay so small that you notice them only when they are gone.
 - The camera makes no sudden move that the player did not cause. Every move starts and stops softly.
 - Nothing shakes, neither the camera nor a vehicle. Rough ground is a place, not a clock: use `uneven()` and `Springs` in `src/play/springs.js`, so that a vehicle rolls softly over bumps that lie there, and stands still when it stands. Danger is told by heavy controls, a sinking nose and a change of sound.
-- Anything beyond what the player steers is optional. The setting "Steady camera" switches all of it off: bobbing, the bumps of rough ground, leaning into corners, the wider view at speed, the look up and down stairs, the opening flight and the autopilot. It is on from the start for people whose device asks for reduced motion. A new effect of this kind must follow that setting too.
+- Anything beyond what the player steers is optional. The setting "Steady camera" switches all of it off: bobbing, the bumps of rough ground, leaning into corners, the wider view at speed, the look up and down stairs, the one deep breath while taking in the view, the opening flight and the autopilot. It is on from the start for people whose device asks for reduced motion. A new effect of this kind must follow that setting too.
 
 ## Look at a place before it goes in
 A check only finds what somebody thought of. So every new area, and every place whose ground, paths or shore changed, is also looked at, at a rider's eye height:

@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // 3D made with: Claude Opus 5.6. Loaded by the tile worker as a part of its own.
+export { rims, underfoot } from './treads.js';
 //
 // The outlines of a lawn and of the path beside it were rounded to centimetres each on its own, so that hair-thin cracks are left
 // between them, with the sea or the sky shining through. A strip of 5 cm runs on from the lawn to just below its neighbour and closes

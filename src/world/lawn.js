@@ -15,18 +15,18 @@ const N = 256, HALF = N / 2, STEP = 28;                    // the map: squares o
 const GRASS = new Set([2, 10]), PATH = new Set([3, 6, 7, 24]), SITS = new Set([0, 29, 43]);      // numbers as in core/materials.js, and the benches in props.js
 // the same as lists, by the number of the surface: grass, paths, and all that is paved, or no ground at all (255): a lawn ends at water and houses as it does at paving
 const list = (is) => Uint8Array.from({ length: 256 }, (_, m) => is(m)), LAWN = list((m) => GRASS.has(m)), WALK = list((m) => PATH.has(m)), BARE = list((m) => !GRASS.has(m) && ![4, 9, 32].includes(m));
-export const BLADES = 1100, FULL = 3.2, REACH = 27;        // blades on a square metre, up to how far all of them are drawn, and where the last ones end
+export const BLADES = 1800, FULL = 3.2, REACH = 27;        // blades on a square metre, up to how far all of them are drawn, and where the last ones end
 export const share = (d, full = FULL) => Math.min(1, (full / Math.max(d, full)) ** 1.45);      // how many of them are left at a distance
 // How the grass is drawn. rings: from how many metres on fewer blades of each square metre are drawn; caps: the most squares in each. On Ultra it is twice as thick, a little longer
-// and goes on as far as one can tell blades from a green floor; from `thin` metres on a blade is one triangle there. flowers: how many places for one on a square metre
-const MOWN = { blades: BLADES, full: FULL, reach: REACH, rings: [0, 6.5, 14], caps: [260, 700, 2600], thin: 1e9, tall: 1, flowers: 64, slack: 0 };
+// and goes on as far as one can tell blades from a green floor; from `thin` metres on a blade is one triangle. flowers: how many places for one on a square metre
+const MOWN = { blades: BLADES, full: FULL, reach: REACH, rings: [0, 5, 12], caps: [260, 700, 2600], thin: 5, tall: 1.12, flowers: 64, slack: 0 };
 export const LUSH = { blades: 2400, full: 5, reach: 72, rings: [0, 7, 11, 17, 27, 44], caps: [300, 420, 700, 1200, 2600, 5200], thin: 11, tall: 1.3, flowers: 170, slack: .4 };
 const rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
 // The fourth part of the leaf map. near: how much of the square metres around a point is paved, blurred, so that its middle value runs
-// along the edge; park: how much of the paving a few metres around is a path; worn: places that feet and roots keep bare.
+// along the edge; park: how much of the paving a few metres around is a path, and nothing where a street or a square is as near: only in a park does grass creep over an edge; worn: places that feet and roots keep bare.
 export class Wear {
-  constructor(city) { this.city = city; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); }
+  constructor(city) { this.city = city; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.road = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); }
   edges() {      // the squares through which an edge runs count for the part of them that is paved
     const { hard, city: { tiles, man } } = this, e = man.grid || man.extent, S = man.tile; for (const [id, t] of tiles) { if (!t.rim) continue; const [i, j] = id.split('_').map(Number), u = e[0] + i * S - this.x + HALF, v = e[1] + j * S - this.y + HALF; if (u > N || v > N || u < -S || v < -S) continue;
       for (const r of t.rim) { const k = r >>> 5, a = u + k % 400, b = v + (k / 400 | 0); if (a >= 0 && b >= 0 && a < N && b < N) hard[Math.floor(b) * N + Math.floor(a)] = (r & 31) / 16; } }
@@ -45,12 +45,12 @@ export class Wear {
       if (this.version === city.version && this.floors === city.floors || ++this.wait <= (this.any ? 30 : 8)) return false; this.version = city.version; this.floors = city.floors; this.wait = 0;
       const now = this.parts(this.x, this.y); if (now.length === this.of.length && now.every((p, i) => p === this.of[i])) return false;
     }
-    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; this.of = this.parts(this.x, this.y); const { hard, park, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
+    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; this.of = this.parts(this.x, this.y); const { hard, park, road, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
     // a tile at a time, as foot() in city/foot.js looks up one place
     const S = man.tile, [e0, e1] = man.grid || man.extent, line = (from, e) => Array.from({ length: N }, (_, i) => { const p = from - HALF + i + .5, k = Math.floor((p - e) / S); return [k, Math.min(399, p - e - k * S | 0)]; }), across = line(this.x, e0), up = line(this.y, e1);
-    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; } }
-    if (any) { this.edges(); this.blur(hard, 1, 6); this.blur(park, 6); for (const t of city.near(x, y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } }
-    this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
+    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; road[k] = m === 255 ? 0 : BARE[m] & ~WALK[m]; } }
+    if (any) { this.edges(); this.blur(hard, 1, 6); this.blur(park, 6); this.blur(road, 2); for (const t of city.near(x, y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } }
+    this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900) * Math.max(0, 1 - road[k] * 6); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
     TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); piece(map, d, N, N, 0, N * 3); return true;
   }
 }
@@ -68,28 +68,30 @@ function patchOf(count) {
 
 export class Lawn {
   constructor(scene, city, terrain, low = false) {
-    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .5 | 0 } : MOWN);
+    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
   }
   // makes the blades for one way of drawing the grass and gives up those of another
   sow(how) {
     if (this.rings) { for (const { m, g } of [...this.rings, ...this.flowers.rings]) { this.scene.remove(m); g.dispose(); } this.rings[0].m.material.dispose(); this.flowers.rings[0].m.material.dispose(); } else this.mown = how; this.how = how; TURF_AT.uMist.value.set(12, 26).multiplyScalar(how.reach / REACH); const { scene } = this, { blades, full } = how, fine = how === LUSH, parts = patchOf(blades), up = new THREE.BufferAttribute(new Int8Array(blades * 15).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true), mat = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
       key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: this.far, uPress: this.press }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
-      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec4 vTurf; varying vec3 vBlade;\n${SURF}\n${TURF}`,
+      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec3 vBlade, vHue; varying vec4 vOpen;\n${SURF}\n${TURF}`,
       // a blade turns its flat side to the eye and is never thinner than a dot of the picture, so that it doesn't flicker
       vMain: `float turn_ = cell.w; vec2 o_ = position.xz; o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * o_; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = root_ - cameraPosition; float dist_ = length(to_);
         vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_); vec4 sea_ = beachAt(p_); float rank_ = of.w, left_ = pow(${full.toFixed(1)} / max(dist_, ${full.toFixed(1)}), 1.45), h_ = of.z, own_ = h21(floor(p_ * 41.));
-        float grow_ = smoothstep(0., .25, left_ * 1.02 - rank_ + .02) * (1. - smoothstep(uFar * .55, uFar, dist_)) * smoothstep(own_ * .7, own_ * .7 + .3, path_.x > 0. ? .9 : g_.x) * smoothstep(.02, -.06, mix(path_.x, tongue(p_, path_), path_.y));
+        float grow_ = smoothstep(0., .25, left_ * 1.02 - rank_ + .02) * (1. - smoothstep(uFar * .55, uFar, dist_)) * smoothstep(own_ * .7, own_ * .7 + .3, path_.x > 0. ? .9 : g_.x) * smoothstep(.02, -.06, mix(path_.x + .05, tongue(p_, path_), path_.y));
         if (sea_.w > -3.) grow_ *= smoothstep(.1, -.6, sea_.w + (fbm(p_ * .45) - .5) * 3.4 + (vnoise(p_ * 2.7) - .5) * 1.5 + (vnoise(p_ * 19.) - .5) * 1.1);
         // mown to some 5 cm, with clumps that grow faster; clover lies lower and is broader
-        float clump_ = vnoise(p_ * 3.7 + 11.), tall_ = ${how.tall.toFixed(2)} * (.030 + .038 * h_) * (.7 + .9 * clump_ * clump_ + .35 * step(.94, own_)) * mix(1., .62, g_.w) * mix(1., .78, g_.z) * mix(1.28, .92, smoothstep(.0, .55, -path_.x)) * mix(.62, 1., g_.x) * grow_, a_ = of.y * 6.2832 + own_ * 3., t_ = position.y; vec2 lean_ = vec2(cos(a_), sin(a_)) * tall_ * (.35 + .75 * fract(h_ * 7.3));
+        float clump_ = vnoise(p_ * 3.7 + 11.), tall_ = ${how.tall.toFixed(2)} * (.030 + .038 * h_) * (.7 + .9 * clump_ * clump_ + .35 * step(.94, own_)) * mix(1., .62, g_.w) * mix(1., .78, g_.z) * mix(1.28, .92, smoothstep(.0, .55, -path_.x)) * mix(.62, 1., g_.x) * grow_, a_ = of.y * 6.2832 + own_ * 3., t_ = position.y; vec2 lean_ = vec2(cos(a_), sin(a_)) * tall_ * (.10 + .62 * fract(h_ * 7.3));
         ${fine ? 'tall_ *= 1. - uPress.z * .72 * (1. - smoothstep(.18, .75, distance(p_, uPress.xy)));' : ''}      // the thick grass of Ultra lies flat around the gull, or nobody would see its feet
-        lean_ += vec2(1., .4) * sin(uTime * 1.7 + p_.x * 1.3 + p_.y * .9) * .10 * tall_; vec3 side_ = normalize(vec3(-to_.z, 0., to_.x)); float wide_ = max(.0021 + .0013 * h_, dist_ * .00062) * (1. + g_.w * 1.6) * smoothstep(0., .3, grow_) * (1. + 1.1 * smoothstep(4., 16., dist_));
+        lean_ += vec2(1., .4) * sin(uTime * 1.7 + p_.x * 1.3 + p_.y * .9) * .10 * tall_; vec3 side_ = normalize(vec3(-to_.z, 0., to_.x)); float wide_ = max(.0015 + .0011 * h_, dist_ * .00062) * (1. + g_.w * .5) * smoothstep(0., .3, grow_) * (1. + .45 * smoothstep(5., 18., dist_));
         transformed = root_ + vec3(lean_.x * t_ * t_, tall_ * t_ * (1. - .12 * t_), lean_.y * t_ * t_) + side_ * (of.x * 2. - 1.) * wide_ * (1. - t_ * t_ * .35) - vec3(0., .006, 0.); if (grow_ < .02) transformed = vec3(0., -1e4, 0.);
-        objectNormal = normalize(vec3(lean_.x * 5., .55 + t_ * .5, lean_.y * 5.) + vec3(0., .5, 0.)); vTurf = g_; vBlade = vec3(t_, h_ * .6 + own_ * .4, dist_);`,
-      fPars: `varying vec4 vTurf; varying vec3 vBlade; uniform sampler2D uLitter;\n${TURF}`,
-      fColor: `vec2 p = vec2(vW.x, -vW.z); vec3 col = turfHue(vec3(.075, .120, .032) * mix(${fine ? '.74, 1.95' : '.72, 1.34'}, vBlade.y), p, vTurf); col = mix(col, vec3(.235, .195, .098), step(.93, vBlade.y) * .65);
-        col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.)) * mix(.86, 1.12, fbm(p * .045) * 1.05) * mix(mix(${fine ? '.50, 1.48' : '.60, 1.24'}, vBlade.x), 1.02, smoothstep(5., 13., vBlade.z) * .9) * mix(1., .55, uWet); diffuseColor.rgb = mix(col * .92, col, smoothstep(2., 12., vBlade.z)); rough_ = mix(.8, .45, uWet); gloss = .2; float ao = skyOpen(vW); occ = ambient(ao) * mix(mix(.78, 1.08, vBlade.x), 1., smoothstep(5., 13., vBlade.z)); occS = occ * .25;${fine ? ' emi = diffuseColor.rgb * uSunCol * vec3(1., .95, .45) * pow(max(dot(normalize(vW - cameraPosition), uSun), 0.), 2.) * .16 * vBlade.x * cityShadow(vW + vec3(0., .5, 0.));' : ''}`,      // blades let the low sun through
-      fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.) + vec3(uSun.x, 0., uSun.z) * .34 * smoothstep(-.02, .12, uSun.y)), 0.)).xyz);',
+        objectNormal = normalize(vec3(lean_.x * 16., .55 + t_ * .5, lean_.y * 16.) + vec3(0., .5, 0.)); vBlade = vec3(t_, h_ * .6 + own_ * .4, dist_);
+        vec3 hue_ = turfHue(vec3(.062, .130, .021) * mix(${fine ? '.74, 1.95' : '.62, 1.62'}, vBlade.y), p_, g_); hue_ = mix(hue_, vec3(.235, .195, .098), step(.95, vBlade.y) * .55);
+        hue_ *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p_ * .021 + 5.)) * mix(.86, 1.12, hfbm(p_ * .045) * 1.05) * mix(mix(${fine ? '.46, 1.52' : '.50, 1.56'}, t_), 1.04, smoothstep(9., 24., dist_) * .7) * mix(1., .55, uWet); vec3 thr_ = through(root_); vHue = mix(hue_ * .92, hue_, smoothstep(2., 12., dist_)) * thr_;
+        float low_ = max(dot(to_ / dist_, uSun), 0.) * t_; vOpen = vec4(skyOpen(root_), ${fine ? 'low_ * low_ * .16 * cityShadow(root_ + vec3(0., .5, 0.))' : '0.'}, .34 + .5 * low_, 1.2 / thr_.g);      // on Ultra blades let the low sun through`,
+      fPars: 'varying vec3 vBlade, vHue; varying vec4 vOpen;',      // the colour is worked out at the corners: a blade is a few dots wide, and as many as cover the picture would each ask for the whole lawn
+      fColor: `diffuseColor.rgb = vHue; rough_ = mix(.8, .45, uWet); gloss = .2; occ = ambient(vOpen.x) * mix(mix(.74, 1.12, vBlade.x), 1., smoothstep(9., 24., vBlade.z)) * vOpen.w; occS = occ * .25;${fine ? ' emi = vHue * uSunCol * vec3(1., .95, .45) * vOpen.y;' : ''}`,
+      fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.) + vec3(uSun.x, 0., uSun.z) * vOpen.z * smoothstep(-.02, .12, uSun.y)), 0.)).xyz);',
     });
     this.rings = how.rings.map((from, i) => {
       const cap = how.caps[i], plain = from >= how.thin, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', parts.position); g.setAttribute('normal', up); g.setAttribute('of', parts.of); g.setIndex(plain ? parts.plain : parts.index); g.setDrawRange(0, Math.ceil(blades * share(from, full)) * (plain ? 3 : 9));
@@ -100,9 +102,11 @@ export class Lawn {
   // the bulbs that gardeners set here, see cities/<city>/flowers.json
   plant(places) { this.bulbs = new Daffodils(this.scene, this.city, this.terrain, places); }
   // the square metre i, j: how high its middle lies and how it slopes, or 0 where no grass grows
+  // how far the drawn lawn lies above the land's own height in a square metre, 0 where there is none
+  rise(i, j) { const { man, tiles } = this.city, S = man.tile, e = man.grid || man.extent, a = Math.floor((i - e[0]) / S), b = Math.floor((j - e[1]) / S), v = tiles.get(`${a}_${b}`)?.rise?.[(j - e[1] - b * S) * 400 + i - e[0] - a * S] ?? -128; return v === -128 ? null : v / 500; }
   square(i, j) {
     const k = i * 65536 + j; let s = this.known.get(k); if (s !== undefined) return s; const { city, terrain: T } = this, x = i + .5, y = j + .5; let grass = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = foot(city.tiles, city.man, x + a, y + b); if (m === undefined) return 0; if (GRASS.has(m)) grass++; }
-    s = 0; if (grass && T.land?.at(x, y) == null) { const h = (a, b) => T.ground(x + a, y + b), l = h(-.5, 0), r = h(.5, 0), d = h(0, -.5), u = h(0, .5); if (Math.max(Math.abs(r - l), Math.abs(u - d)) < 1.1) s = [(l + r + d + u) / 4 + .15, r - l, u - d]; }
+    s = 0; if (grass && T.land?.at(x, y) == null) { const h = (a, b) => T.ground(x + a, y + b), l = h(-.5, 0), r = h(.5, 0), d = h(0, -.5), u = h(0, .5); if (Math.max(Math.abs(r - l), Math.abs(u - d)) < 1.1) { const up = this.rise(i, j) ?? 0, k = (a, b) => this.rise(i + a, j + b) ?? up; s = [(l + r + d + u) / 4 + .15 + up, r - l + (k(1, 0) - k(-1, 0)) / 2, u - d + (k(0, 1) - k(0, -1)) / 2]; } }
     this.known.set(k, s); return s;
   }
   update(camera, day, reach = 1) {

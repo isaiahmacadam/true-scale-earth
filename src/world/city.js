@@ -31,7 +31,7 @@ export class City extends Solid {
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), railing: railingMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 4.9, reach: 1500 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.64 }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
     const n = Math.min(most, Math.max(1, (navigator.hardwareConcurrency || 4) - 2)); this.workers = [];
-    this.lost = 0; const init = { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true, first: firstCorner(gl), mark };
+    this.lost = 0; const init = { terrain: terrainRaw, extent: man.extent, sea: man.seaLevel, own: man.ownDecks, shops, rooms: man.rooms, tuck: true, first: firstCorner(gl), mark, distant: globalThis.document?.querySelector?.('meta[name="distant"]')?.content || '' };
     this.hire = () => { const w = new TileWorker(); w.has = 0; w.jobs = []; w.quiet = 0; w.postMessage({ init }); w.onmessage = ({ data }) => { w.quiet = 0; w.spoke = true; if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; } if (data.news) { news.date = Math.max(news.date, data.news.date); news.missed += data.news.missed; return; } if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data); }; w.onerror = (e) => this.lose(w, e.message || 'its file did not come'); this.workers.push(w); }; for (let k = 0; k < n; k++) this.hire();
   }
 
@@ -111,7 +111,7 @@ export class City extends Solid {
   raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => this.facades.add(p, d.x, d.y)); }
   lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.forEach((p) => p.remove()); t.stone = null; }
   exact(t, d) {
-    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rim: d.rim, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
+    const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rise: d.rise, rim: d.rim, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
     if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
     if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, soon(geo), this.mats.paint, false); }
@@ -120,7 +120,7 @@ export class City extends Solid {
   }
   thin(t) {
     const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under, u.bars]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
-    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = u.bars = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.rim = t.fore = t.ramps = null;
+    if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = u.bars = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.rise = t.rim = t.fore = t.ramps = null;
   }
   // Trees that landmark models bring along join those of their tile. One with a seventh number takes the place of the mapped trees within that many metres.
   swap(trees) { const l = this.swaps, out = []; for (let i = 0; i < trees.length; i += 6) if (!l.some(([x, y, r]) => Math.hypot(x - trees[i], y - trees[i + 1]) < r)) out.push(...trees.subarray(i, i + 6)); return out.length === trees.length ? trees : new Float32Array(out); }

@@ -57,8 +57,8 @@ export const SURFACES = [
     c = tone(${hex('#54555a')}, .05 * noise(uv, 1.6, 1., 16., 3u) + (s.z - .5) * .3 * step(s.x, .55) + noise(uv, .2, 64., 256., 4u) * .07); c = mix(c, ${hex('#2b2b2d')}, k * .55); h -= k * 1.4;`],
   ['sidewalk', .89, 1., `vec2 q = fract(uv * 2.); q = min(q, 1. - q); float j = 1. - smoothstep(.004, .011, min(q.x, q.y)), slab = unit(cell(ivec2(uv * 2.), ivec2(2), 4u)) - .5;
     c = mix(tone(${hex('#a9a69e')}, slab * .10 + noise(uv, 1.5, 1., 64., 5u) * .045 + noise(uv, .2, 64., 256., 6u) * .035), ${hex('#6e6b65')}, j * .8); h = noise(uv, .4, 64., 256., 7u) * .10 - j * 2.4;`],
-  ['grass', .93, .3, `vec2 b = blades(uv, 80u); float m = noise(uv, 1.4, 1., 16., 11u), n = noise(uv, .7, 24., 200., 12u);
-    c = mix(tone(${hex('#47602c')}, (b.x - .5) * .8 + m * .08 + n * .07), tone(${hex('#8b8a4b')}, (b.x - .5) * .5), clamp(smoothstep(1.1, 2.6, m) * .45 + step(.94, b.x) * .5, 0., 1.)); c = mix(c, ${hex('#2a3218')}, (1. - b.y) * .7); h = b.y * .75 + m * .12;`],
+  ['grass', .93, .3, `vec2 b = blades(uv, 80u); float m = noise(uv, 1.4, 1., 16., 11u), n = noise(uv, .7, 24., 200., 12u), t = noise(uv, .5, 14., 56., 13u);      // t: tufts, so that the lawn has a grain where single blades are too small to see
+    c = mix(tone(${hex('#47602c')}, (b.x - .5) * .8 + m * .08 + n * .07 + t * .24), tone(${hex('#8b8a4b')}, (b.x - .5) * .5), clamp(smoothstep(1.1, 2.6, m) * .45 + step(.94, b.x) * .5, 0., 1.)); c = mix(c, ${hex('#2a3218')}, (1. - b.y) * .7); h = b.y * .75 + m * .12 + t * .22;`],
   ['path', .9, 1., `c = tone(${hex('#6f6c67')}, noise(uv, 1.5, 1., 32., 12u) * .06 + noise(uv, .2, 64., 256., 13u) * .08); h = noise(uv, .5, 32., 256., 14u) * .22;`],
   // dry sand that people walked over: soft pits with a low rim, big ones and small ones over each other
   ['sand', .97, 1., `float a = pits(uv, 9, 15u), b = pits(uv, 13, 18u), d = pits(uv, 25, 19u), n = noise(uv, 1., 4., 256., 16u); h = a * 3.4 + b * 2.4 + d * .8 + n * .25;

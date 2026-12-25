@@ -2,7 +2,7 @@
 // Reports from players: what is in one, how it reads as text, where it waits on the device, and how it is sent. The sheet itself is ui/report.js.
 // A report is { id, kind, note, facts, picture }. facts is the whole list of what goes along, as pairs of a name and its value: the sheet shows exactly
 // this list, and nothing else ever leaves the device. `picture` is what the game showed, as bytes of a JPEG, or null.
-import { INBOX, SOURCE } from '../settings.js';
+import { HOME, INBOX, SOURCE } from '../settings.js';
 import { inside } from '../ui/inapp.js';
 
 export const KINDS = { bug: 'Bug', wrong: 'Not accurate', idea: 'Idea', other: 'Other' }, STUCK = 'loading';      // a report from the loading screen is about the loading
@@ -29,8 +29,10 @@ export function github(r) {
   let cut = LETTERS * 2; while (at(cut).length > LONG && cut > 50) cut = Math.floor(cut * .8); return at(cut);
 }
 
+// The inbox takes reports from the website only (FROM in inbox/wrangler.json), so a copy anywhere else has none. An inbox on this computer is for trying it out
+export const inbox = (from = globalThis.location?.origin, to = INBOX, home = new URL(HOME)) => to && ([home.origin, `https://www.${home.host}`].includes(from) || new URL(to).hostname === 'localhost') ? to : '';
 // One after the other, so that whatever has arrived is gone from the device even when the connection breaks off. Gives back how many arrived
-export async function send(all, shelf, { to = INBOX, get = fetch } = {}) {
+export async function send(all, shelf, { to = inbox(), get = fetch } = {}) {
   let n = 0; if (to) for (const r of all) { const { id, kind, note, facts, picture } = r, ok = await get(`${to}report`, { method: 'POST', body: JSON.stringify({ id, kind, note, facts, picture: picture && base64(picture) }) }).then((a) => a.ok, () => false); if (!ok) break; await shelf.drop(id); n++; } return n;
 }
 export function base64(bytes) { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode(...bytes.subarray(i, i + 8192)); return btoa(s); }

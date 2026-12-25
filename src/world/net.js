@@ -12,7 +12,8 @@ const WAVE = 6;                                        // m, no wave, splash or 
 // Rings that grow with the distance, so that every wave is drawn with enough corners wherever it can be told apart. The triangles stand
 // slice by slice and twice over: any run of slices, also one across the start of the circle, is one piece of the list.
 export function disc() {
-  const pos = [0, 0, 0], idx = [], grow = 1 + TAU / ROUND; let rings = 0; for (let r = FIRST; ; r = Math.min(FINE, r * grow)) { for (let k = 0; k < ROUND; k++) { const a = (k + rings % 2 / 2) / ROUND * TAU; pos.push(Math.cos(a) * r, 0, -Math.sin(a) * r); } rings++; if (r >= FINE) break; }
+  // the middle stands a hand beside the eyes: a corner exactly below a level view has no distance at all, and the triangles around it lose everything they carry
+  const pos = [.05, 0, .03], idx = [], grow = 1 + TAU / ROUND; let rings = 0; for (let r = FIRST; ; r = Math.min(FINE, r * grow)) { for (let k = 0; k < ROUND; k++) { const a = (k + rings % 2 / 2) / ROUND * TAU; pos.push(Math.cos(a) * r, 0, -Math.sin(a) * r); } rings++; if (r >= FINE) break; }
   for (let q = 0; q < SLICES * 2; q++) for (let j = -1; j < rings - 1; j++) for (let i = 0; i < WIDE; i++) { const k = (q * WIDE + i) % ROUND, n = (k + 1) % ROUND, a = 1 + j * ROUND, b = a + ROUND; if (j < 0) idx.push(0, 1 + k, 1 + n); else if (j % 2) idx.push(a + k, b + n, a + n, a + k, b + k, b + n); else idx.push(a + k, b + k, a + n, a + n, b + k, b + n); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
 }

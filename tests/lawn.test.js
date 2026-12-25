@@ -3,7 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { foot } from '../src/city/foot.js';
+import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { foot } from '../src/city/foot.js'; import { parse } from '../src/city/format.js';
 import { U } from '../src/core/shared.js';
 import { Litter } from '../src/world/litter.js';
 import { Lawn, REACH, share } from '../src/world/lawn.js';
@@ -40,11 +41,22 @@ test('a lawn ends at water and at a house as it does at paving', () => {
   for (let i = X - 90; i < X + 90; i++) for (let j = Y - 90; j < Y + 90; j++) if (kind(i, j) === 255 && n(i, j, GRASS) && n(i, j, [255]) + n(i, j, GRASS) === 5) { const v = hard[Math.floor(j - u.y + N / 2) * N + Math.floor(i - u.x + N / 2)]; over++; sum += v; assert.ok(v > .2, `grass grows on nothing at ${i}, ${j}: ${v}`); }
   assert.ok(over > 20 && sum / over > .7, `${over} ${sum / over}`);
 });
+test('blades stand on the lawn as it is drawn, and a curb counts as paving', async () => {      // beside Stanley Park Causeway, where Isaiah saw grass on the curb and bare patches (25 December 2026)
+  const base = new URL('../public/data/vancouver/', import.meta.url), send = globalThis.postMessage, get = globalThis.fetch; let d; globalThis.postMessage = (o) => { d = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); const raw = gunzipSync(readFileSync(new URL('terrain.bin', base)));
+  await globalThis.onmessage({ data: { init: { terrain: parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)), extent: city.man.extent, sea: city.man.seaLevel } } }); await globalThis.onmessage({ data: { id: '3_8', url: new URL('tiles/3_8.bin', base).href } }); globalThis.postMessage = send; globalThis.fetch = get; assert.equal(d.error, undefined);
+  const l = new Lawn(new THREE.Scene(), { man: city.man, tiles: new Map([['3_8', d]]) }, T), { pos, nor, mat, idx } = d.ground, rim = new Map(Array.from(d.rim, (r) => [r >>> 5, r & 31])); let n = 0, off = 0, curbs = 0, known = 0;
+  for (let q = 0; q < idx.length; q += 3) { const v = [idx[q], idx[q + 1], idx[q + 2]], m = mat[v[0] * 4]; if (nor[v[0] * 4 + 1] < 20) continue; const [x, h, z] = [0, 1, 2].map((e) => v.reduce((s, k) => s + pos[k * 3 + e], 0) / 3), y = -z, i = Math.floor(x), j = Math.floor(y); if (i < 2 || j < 2 || i > 397 || j > 397) continue;
+    if (m === 12) { const c = rim.get(j * 400 + i); if (c !== undefined) { curbs++; known += c > 0; } } else if (m === 2) { const s = l.square(i + d.x, j + d.y); if (s) { const e = (k) => [pos[k * 3], pos[k * 3 + 2]], [A, B, C] = v.map(e), area = Math.abs((B[0] - A[0]) * (C[1] - A[1]) - (C[0] - A[0]) * (B[1] - A[1])) / 2; n += area; if (Math.abs(s[0] + s[1] * (x - i - .5) + s[2] * (y - j - .5) - h) > .025) off += area; } } }
+  // the groove that Isaiah saw there: no long edge of the lawn runs too low
+  for (let q = 0; q < idx.length; q += 3) for (const [a, b] of [[0, 1], [1, 2], [2, 0]]) { const [i, j] = [idx[q + a], idx[q + b]], [ax, ay, bx, by] = [pos[i * 3] + d.x, d.y - pos[i * 3 + 2], pos[j * 3] + d.x, d.y - pos[j * 3 + 2]], L = Math.hypot(bx - ax, by - ay), mx = (ax + bx) / 2, my = (ay + by) / 2; if (mat[i * 4] !== 2 || L < 3 || Math.hypot(mx + 1086.5, my - 1296.5) > 12) continue;
+    for (const t of [.25, .5, .75]) { const sag = T.level(ax + (bx - ax) * t, ay + (by - ay) * t) - T.level(ax, ay) * (1 - t) - T.level(bx, by) * t; assert.ok(sag < Math.max(.025, .28 / L), `a groove ${(sag * 100).toFixed(1)} cm deep and ${L.toFixed(1)} m long at ${mx.toFixed(1)}, ${my.toFixed(1)}`); } }
+  assert.ok(n > 5000 && off / n < .03, `on ${off.toFixed(0)} of ${n.toFixed(0)} m² blades stand more than 2.5 cm too deep or too high`); assert.ok(curbs > 300 && known / curbs > .98, `${known} of ${curbs} pieces of curb are known: grass would grow on the others`);
+});
 test('the map of the paths is drawn again when the exact ground comes after its tile', () => {
   const l = new Lawn(new THREE.Scene(), city, T), feet = [...city.tiles.values()].map((t) => [t, t.foot]), was = city.floors, paved = () => l.wear.hard.reduce((n, v) => n + (v > .5), 0); for (const [t] of feet) t.foot = undefined; l.wear.update(X, Y); assert.equal(paved(), 0);
   for (const [t, f] of feet) t.foot = f; city.floors = (was || 0) + 1; for (let n = 0; n < 12; n++) l.wear.update(X, Y); assert.ok(paved() > 500, `${paved()} square metres are known to be paved: grass would grow on the paths`); city.floors = was;
 });
-test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
+test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.ok(dryness(196) < .15, 'still green in the middle of July, when most visitors begin'); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {
   const r = new Rubble(new THREE.Scene(), city, T), x = -1645, y = 440, put = []; for (const p of r.pools) { const was = p.put.bind(p); p.put = (...a) => { put.push(a); return was(...a); }; } r.update(x, y, 3); assert.ok(put.length > 60, `${put.length} stones`);
   for (const [u, v, z, , s] of put) { const g = city.shore(u, v) ?? T.ground(u, v); assert.ok(!HARD.includes(kind(u, v)) && !GRASS.includes(kind(u, v)), `a stone on ${kind(u, v)}`); assert.ok(z - g < s * .4 && z > g - .01, `a stone ${(z - g).toFixed(2)} m up at ${u}, ${v}`); }

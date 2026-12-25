@@ -29,6 +29,22 @@ export function within(city, x, y, z) {
   for (const f of city.roofsAt?.(x, y) || []) { if (f.id === 'model' || f.top < z + .5) continue; let c = false; for (const p of f.rings) for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; if (c) return true; }
   return false;
 }
+// A tap on a bridge on the map means the bridge, not the shore below it: the middle of the path at its side, or of a lane where it has none.
+// The bridge has to be what lies closest to the tap, so a street that runs below it can still be picked beside it. null: no bridge here
+export function deckAt(r, streets, x, y) {
+  if (!real(x, y)) return null; const off = (e) => Math.max(0, e.d - e.s.half), e = streets.near(x, y, 60).sort((a, b) => off(a) - off(b) || b.s.deck - a.s.deck)[0]; if (!e?.s.deck) return null;
+  for (const go of [0, 12, -12, 25, -25, 45, -45]) {      // where a ramp is too narrow, a little further along
+    const u = e.x + Math.cos(e.a) * go, v = e.y + Math.sin(e.a) * go, n = go ? streets.near(u, v, 6).find((q) => q.s.deck) : e, spot = n && across(r, n, (x - n.x) * Math.sin(n.a) - (y - n.y) * Math.cos(n.a) < 0 ? -1 : 1); if (spot) return spot;
+  }
+  return null;
+}
+// the best place to stand across a deck at one point of its street, on the side of the tap if there is one
+function across(r, { s, x, y, a }, side) {
+  const { t } = r, at = (o) => { const u = x + Math.sin(a) * o, v = y - Math.cos(a) * o; return [u, v, t.surface(u, v, 1e3)]; }, mid = at(0)[2], good = (o) => { const q = at(o); return Math.abs(q[2] - mid) < .7 && stands(r, ...q) ? { x: q[0], y: q[1], z: q[2], a } : null; };
+  if (mid < t.ground(x, y) + 1) return null;             // the bridge has already reached the ground here
+  for (const k of [side, -side]) { const l = []; for (let o = s.half + .4; o < s.half + 7; o += .3) { if (good(k * o)) l.push(k * o); else if (l.length) break; } if (l.length > 1) return good(l[l.length >> 1]); }
+  return good(side * s.half * .5) || good(-side * s.half * .5) || good(0);
+}
 // The nearest street or path under the open sky, on the right-hand side of it. It reads the maps that are there from the first
 // second, so it also works where the city has not loaded yet.
 export function dry(r, streets, x, y) {

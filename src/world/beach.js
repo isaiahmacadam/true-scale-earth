@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
 import { U, patch } from '../core/shared.js';
+import { Shape, float } from './decks.js';
 import { Rafts } from './heave.js';
 import { kitMaterial } from './kit.js';
 import { logMaterial, logModels } from './logs.js';
@@ -54,7 +55,7 @@ export class Beach {
       vMain: 'vB = uv.x; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; transformed *= 1. - smoothstep(uFar * .7, uFar, distance(ip_, cameraPosition)); transformed.x += sin(uTime * 1.9 + ip_.x + ip_.z * .7) * .05 * position.y * uv.x * tone.w;',      // towards the end of their range they sink into the sand
       fPars: 'varying float vB; varying vec3 vT;', fColor: 'diffuseColor.rgb = vT * mix(.55, 1.15, vB); rough_ = mix(.85, .45, uWet); occ = mix(.55, 1., vB) * ambient(skyOpen(vW)); occS = occ * .3;', fNormal: 'normal = normalize((viewMatrix * vec4(0., 1., 0., 0.)).xyz);',
     });
-    const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i])); this.rafts = new Rafts(this.things[0], map);
+    const mat = kitMaterial({ key: 'prop', slim: true }); this.set = set; this.day = -1; this.things = [raft(), chair(), rowboat(), flag()].map((g, i) => new Pool(scene, slim(g), mat, [8, 24, 24, 48][i])); this.rafts = new Rafts(this.things[0], map); let planks; float({ near: (x, y, reach, see) => { for (const r of this.rafts.list) if (Math.hypot(r.x - x, r.y - y) < reach + r.l) see(r.solid, planks ||= new Shape(raft), `raft ${r.x}`); } });      // whoever swims out can climb onto a raft
     this.line = this.walls(map.wall || [], set.walls?.[0] || {}); this.stones = this.line.length && new Pool(scene, slim(stones()), graniteMaterial(), 260);
     this.pools = [new Pool(scene, tuft(), leaf, 1400, { cast: false }), new Pool(scene, heap(), leaf, 420, { cast: false }), new Pool(scene, logs.logShort, wood, 90, { cast: false })];
   }
