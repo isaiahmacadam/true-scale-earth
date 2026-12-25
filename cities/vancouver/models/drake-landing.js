@@ -7,8 +7,8 @@
 // in a cable in the walk below them: the City's register of public art, https://opendata.vancouver.ca/explore/dataset/public-art. Colours of the light: the
 // artist's page, henrytsang.ca. Only two lines of the text are quoted. The light spells its first word in Morse code, as the artist describes
 // it. Guessed: the railing's shape and colour, the paving, the stones on the bank, the material of the steps and of the crescent, where along the railing each line stands. 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
+import { shoreRocks } from '../../../src/world/shorerocks.js';
 import { visited } from '../../../src/world/later.js';
 import { mistRail } from '../../../src/world/edges.js';
 import { letters } from '../../../src/world/oldfront.js';
@@ -19,7 +19,7 @@ export const at = { x: 50, y: -1484, radius: 50 };
 const C = [33, -1467.7], IN = [66, -1500], AXIS = Math.atan2(IN[1] - C[1], IN[0] - C[0]), FAR = Math.hypot(IN[0] - C[0], IN[1] - C[1]);      // the two circles, and the line through their centres
 const LOW = 2.16, HIGH = 3.1, QUAY = 40.65, RIM = 40.1, RAIL = 40.32, ENDS = [-102.3, 12.3].map((a) => a * Math.PI / 180);
 const pebble = { c: '#77736b', r: .95, finish: FINISH.pebble }, pale = { c: '#a5a096', r: .9, finish: FINISH.concrete }, step = { c: '#a09b91', r: .9, finish: FINISH.concrete }, wall = { c: '#8f8b82', r: .95, finish: FINISH.formwork };
-const gravel = { c: '#7d776c', r: .97, finish: FINISH.pebble }, rocks = ['#8f8b82', '#7c7b76', '#9a9184'].map((c) => ({ c, r: .97, finish: FINISH.crag }));
+const gravel = { c: '#7d776c', r: .97, finish: FINISH.pebble };
 const steel = { c: '#b9bcba', r: .42, m: .55 }, gold = { c: '#a57f33', r: .5, m: .5 }, MIST = { c: '#8fa3b4', r: .42, m: .35 }, dark = { c: '#1b1e20', r: .45, m: .35 }, globe = { c: '#fff1d8', r: .4, glow: 1 };
 const polar = (r, a) => [C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)], mix = (a, b, t) => a + (b - a) * t;
 
@@ -45,12 +45,10 @@ const BANK = [[[76.4, -1450.4], [77.6, -1456]], [[77, -1447.6], [84, -1456.8]], 
 function bank(s) {
   const at = (i, t) => { const [a, b] = BANK[i], z = t < .5 ? 1.12 - t * .5 : .87 - (t - .5) * 2.6; return [mix(a[0], b[0], t), mix(a[1], b[1], t), z]; }, cuts = [0, .25, .5, .65, .8, 1], hash = (n) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
   for (let i = 0; i + 1 < BANK.length; i++) for (let k = 0; k + 1 < cuts.length; k++) s.panel(at(i, cuts[k]), at(i, cuts[k + 1]), at(i + 1, cuts[k + 1]), at(i + 1, cuts[k]), gravel);
-  const ball = new THREE.IcosahedronGeometry(1, 1).attributes.position;
-  for (let n = 0; n < 46; n++) {
-    const place = hash(n) * (BANK.length - 1.02), i = Math.floor(place), t = .3 + .62 * hash(n + 50) ** .7, [a, b] = [at(i, t), at(i + 1, t)], [x, y, z] = [0, 1, 2].map((d) => mix(a[d], b[d], place - i)), size = .28 + .5 * hash(n + 99) ** 2, turn = hash(n + 7) * 6.28, P = [];
-    for (let j = 0; j < ball.count; j++) { const v = [ball.getX(j), ball.getZ(j), ball.getY(j)], f = .86 + .16 * Math.sin(v[0] * 2.7 + n) * Math.cos(v[1] * 3.1 + n * 2) + .08 * Math.sin(v[2] * 5 + n), u = v[0] * size * f * 1.2, w = v[1] * size * f * .9; P.push(x + u * Math.cos(turn) - w * Math.sin(turn), z + size * (.22 + v[2] * f * .62), -(y + u * Math.sin(turn) + w * Math.cos(turn))); }
-    s.raw(P, rocks[n % 3]);
+  const list = []; for (let n = 0; n < 46; n++) {
+    const place = hash(n) * (BANK.length - 1.02), i = Math.floor(place), t = .3 + .62 * hash(n + 50) ** .7, [a, b] = [at(i, t), at(i + 1, t)]; list.push([...[0, 1, 2].map((d) => mix(a[d], b[d], place - i)), .65 + 1.15 * hash(n + 99) ** 2]);
   }
+  shoreRocks(s, list);
 }
 
 export function build(s) {

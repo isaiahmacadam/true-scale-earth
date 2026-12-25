@@ -3,31 +3,30 @@
 // of dark broken rock below the wall. Then the long seats between the seawall and its bike path. Outlines and heights: federal
 // LiDAR 2016. Rock, wood and concrete of the seats: photos of 2022 to 2026. Guess: single stones, what grows behind the seats.
 // 3D made with: Claude Opus 5.6
-import * as THREE from 'three';
-import { FINISH } from '../../../src/world/site.js';
+import { shoreRocks, shoreSlope } from '../../../src/world/shorerocks.js';
 import { R } from './convention-centre-bank.js';
 import { edge, lowgrass, wall } from './convention-centre-finishes.js';
 
-const rock = { c: '#514f4c', r: .97, finish: FINISH.crag }, N = null;
+const N = null;
 // the corner of the platform on the water side, and where it meets the wall of the seawall
 export const CORNER = [151, 595.6, 3.42], MEETS = [150.3, 588.85, N];
 // foot of the wall, 1.1 m above the water, and the line where the rock ends below it, from west to east
-const FOOT = [[112, 590.2], [120, 588.8], [126, 587.7], [132, 587], [143, 586.7], [150.2, 588.6], [150.9, 595.7], [155, 595.5], [164.5, 597], [172, 600.2]];
-const REACH = [[111, 597.5], [120, 597.5], [128, 596.8], [135, 596], [143, 596], [146.5, 598.5], [149, 601.5], [156, 602.5], [165, 602.8], [172, 602.5]], HIGH = [.9, 1.1, 1.1, 1.1, 1.05, .8, .5, .5, .45, .1], LOW = -.9;
+const FOOT = [[107.4, 591], [112, 590.2], [120, 588.8], [126, 587.7], [132, 587], [143, 586.7], [150.2, 588.6], [150.9, 595.7], [155, 595.5], [164.5, 597], [172, 600.2]];
+const REACH = [[107, 596.5], [111, 597.5], [120, 597.5], [128, 596.8], [135, 596], [143, 596], [146.5, 598.5], [149, 601.5], [156, 602.5], [165, 602.8], [172, 602.5]], HIGH = [.55, .9, 1.1, 1.1, 1.1, 1.05, .8, .5, .5, .45, .1], LOW = -.9;
 const mix = (a, b, t) => a + (b - a) * t, some = (i, k) => { const v = Math.sin(i * 12.9898 + k * 78.233) * 43758.5453; return v - Math.floor(v); };
 
 export function shore(s, slab) {
   s.ground([MEETS, [157, 591, 3.42], [155, 595.3, 3.42], CORNER], slab);
-  // the wall of the seawall with its parapet runs on to the platform: its mapped part ends 11 m short of it
+  // the wall of the seawall with its parapet runs on to the platform, plain concrete without a break, see a photo of 2018 from the
+  // convention centre. The map's own wall ended 42 m short of it, and the foot of the concrete stands 5 cm in front of where that would be
   s.coping([[139.8, 586.5, N], [143, 586.6, N], [150.35, 588.95, N]], .6, .5, wall, { sink: 5.6 });
+  s.coping([[108.7, 591.13, N], [115.96, 589.99, N], [124.46, 588.65, N], [132.96, 587.31, N], [140.36, 586.14, N]], .45, .5, wall, { sink: 5.6 });
+  s.coping([[108.6, 590.54, N], [115.87, 589.39, N], [124.37, 588.05, N], [132.87, 586.71, N], [140.27, 585.54, N]], .16, .7, wall, { solid: false });      // the map's paving ends up to 1 m behind that line
   const row = (i, t) => { const a = FOOT[i], b = REACH[i]; return [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(HIGH[i], LOW, t ** .85)]; }, at = (u, t) => { const i = Math.min(FOOT.length - 2, Math.floor(u)), a = row(i, t), b = row(i + 1, t); return a.map((v, k) => mix(v, b[k], u - i)); };
-  s.run(FOOT.map((_, i) => [0, .35, .7, 1].map((t) => row(i, t))), rock);
-  // broken stones of 40 to 110 cm, no two alike, sunk a third into the slope
-  let id = 0; for (let i = 0; i < FOOT.length - 1; i++) { const L = Math.hypot(FOOT[i + 1][0] - FOOT[i][0], FOOT[i + 1][1] - FOOT[i][1]) / 2 + Math.hypot(REACH[i + 1][0] - REACH[i][0], REACH[i + 1][1] - REACH[i][1]) / 2, W = Math.hypot(REACH[i][0] - FOOT[i][0], REACH[i][1] - FOOT[i][1]), n = Math.round(L * W * 1.9);
-    for (let k = 0; k < n; k++) {
-      id++; const [x, y, z] = at(i + (k + some(id, 1)) / n, .04 + .86 * some(id, 2)), r = .24 + .34 * some(id, 3) ** 2, g = new THREE.IcosahedronGeometry(1, 0), p = g.attributes.position; for (let v = 0; v < p.count; v++) { const q = 1 + .5 * (some(Math.round(p.getX(v) * 9) + Math.round(p.getY(v) * 9) * 7 + Math.round(p.getZ(v) * 9) * 49, id) - .5); p.setXYZ(v, p.getX(v) * q, p.getY(v) * q, p.getZ(v) * q); }
-      g.scale(r * (1 + .5 * some(id, 4)), r * (.6 + .3 * some(id, 5)), r); g.computeVertexNormals(); s.kit.add(g, rock, x, z + r * .18, -y, (some(id, 6) - .5) * .9, some(id, 7) * 6.28, (some(id, 8) - .5) * .9);
-    } }
+  const L = FOOT.length - 1; shoreSlope(s, (u, t) => at(u * L * .9999, t * .8), 60, 6);
+  // boulders of 40 to 110 cm, no two alike, sunk a quarter into the slope, and smaller stones between them
+  const list = []; let id = 0; for (let i = 0; i < L; i++) for (let k = 0, n = Math.round(Math.hypot(FOOT[i + 1][0] - FOOT[i][0], FOOT[i + 1][1] - FOOT[i][1]) * 11); k < n; k++) { id++; list.push([...at(i + (k + some(id, 1)) / n, .02 + .46 * some(id, 2)), id % 5 ? .28 + .34 * some(id, 3) : .6 + .55 * some(id, 3) ** 2]); }
+  shoreRocks(s, list);
 }
 
 // Seats of cast concrete with dark wood, facing the harbour: from p, v to p, v (see R), and how deep the block is. The deep ones

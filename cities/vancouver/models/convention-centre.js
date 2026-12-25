@@ -69,7 +69,8 @@ export function build(s) {
   for (const p of ROOF) s.slab(p, THICK, { top: meadow, edge: metal, under: timber });
   eaves(s);
   // where one roof plane stands above the next, the step is glazed
-  const step = (a, b, low, set = .15, to = low) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[1] - b[1]) / l * set, y = (b[0] - a[0]) / l * set, at = (p, z) => [p[0] + x, p[1] + y, z]; s.curtain(at(a, low), at(b, to), at(a, a[2] - THICK - .01), at(b, b[2] - THICK - .01), { bay: 3, row: 1.6, glass, frame, band }); };
+  // set back from the roof's edge, and as much longer at both ends, so that two of them meet at a corner
+  const step = (a, b, low, set = .15, to = low) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (a[1] - b[1]) / l * set, y = (b[0] - a[0]) / l * set, at = (p, z, e = p === a ? -1 : 1) => [p[0] + x + y * e, p[1] + y - x * e, z]; s.curtain(at(a, low), at(b, to), at(a, a[2] - THICK - .01), at(b, b[2] - THICK - .01), { bay: 3, row: 1.6, glass, frame, band }); };
   step([297.6, 487, 41], [370, 463.8, 41], 34, .6); step([370, 464, 41], [386, 506, 39], 33); step([386, 506, 39], [396, 533, 35.8], 32.6); step([396, 533, 35.8], [410, 570, 33.7], 24.2); step([344, 586.5, 34.1], [327, 549, 36.3], 33); step([327, 549, 36.3], [312, 518, 39.6], 33); step([312, 518, 39.6], [298, 487, 41], 33);
   step([433, 562, 40], [420, 520, 38.7], 24.2); step([420, 520, 38.6], [400, 480, 34.6], 32.6);
   // round the recess, above the low roof over the harbour side of the gap, and above the two lower roofs along the street

@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Walk round the Harding memorial, the Queen Victoria fountain and The Crab's pool: they now have walls at the back too, where the sea used to show through.
 - Forests and parks run faster: what stands behind close trees is left out, and the shadows of far trees are kept. A picture beside Stanley Park on High at 1080p takes 13 instead of 19 ms on an M5.
 - A report from Safari brings its picture along on every Mac.
 - Faster on Macs, iPhones and iPads: they no longer work out the light on what stands hidden behind houses. On an M5 a picture on High at 1080p takes half as long at the convention centre and about a quarter less in the streets.

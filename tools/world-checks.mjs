@@ -19,6 +19,7 @@ import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
 import { checkShore, sayShore } from './check-shore.mjs';
+import { LIMIT as OPEN, checkWaterside, sayWaterside } from './check-waterside.mjs';
 import { checkPaths, sayPath } from './check-paths.mjs';
 import { checkRails, sayRail } from './check-rails.mjs';
 import { checkRailings, sayRailing } from './check-railings.mjs';
@@ -71,6 +72,7 @@ export const JOBS = {
   },
   async shore(city) {
     for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);
+    const { metres, places } = await checkWaterside(city); atMost(`${city} looks from the water in below the land, along ${(metres / 1000).toFixed(0)} km of shore`, Math.round(places.reduce((n, o) => n + o.long, 0)), OPEN, ' m'); for (const o of places.slice(0, 6)) console.log(`      ${sayWaterside(o)}`);
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);
