@@ -52,7 +52,7 @@ body.turned, html:has(body.turned) { background: #10202a; }
   &:not(.is-pad) .calm :is(.touch, .pad, .noise:not(.mute)), .calm :is(.tools, .mini) { opacity: .5; }          /* with a controller, the touch buttons are gone altogether */
   /* the handlebar already shows the speed; only the plane needs numbers on the screen */
   .speed { display: none; } .flying .speed { display: flex; align-items: baseline; gap: 14px; right: auto; left: 50%; bottom: max(12px, var(--sb)); transform: translateX(-50%); } .speed b { font-size: 34px; min-width: 0; } .speed span { font-size: 15px; margin-left: -9px; } .speed .alt { font-size: 22px; }
-  .hint { top: calc(max(12px, var(--st)) + 60px); font-size: 15px; max-width: calc(var(--w) * .46); } :is(.flying, .afloat) .hint { left: calc(max(22px, var(--sl)) + 250px); transform: none; max-width: min(240px, calc(var(--w) - 348px - max(22px, var(--sl)))); } .pilot { top: max(14px, var(--st)); }
+  .hint { top: calc(max(12px, var(--st)) + 60px); font-size: 14px; padding: 6px 12px; border-radius: 10px; max-width: calc(var(--w) * .46); } :is(.flying, .afloat) .hint { left: calc(max(22px, var(--sl)) + 250px); transform: none; max-width: min(240px, calc(var(--w) - 348px - max(22px, var(--sl)))); } .pilot { top: max(14px, var(--st)); }
   .note { left: 42%; bottom: max(12px, var(--sb)); width: min(330px, calc(var(--w) * .42)); padding: 12px 16px; } .note b { font-size: 16px; } .note p { font-size: 14px; }
   .card { top: calc(max(12px, var(--st)) + 124px); transform: none; font-size: 13px; padding: 10px 12px; max-width: 260px; } .card b { font-weight: 650; }
   /* sheets use the full height, with a way out that is always in the same corner */
