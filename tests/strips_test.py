@@ -16,6 +16,12 @@ t = street(.5, 1.6); o, moves = strips.closed(t, STRtree([Point(20, 8.2)])); sam
 t = dict(road=shapely.union(box(0, 0, 60, 8), box(0, 8.5, 60, 16)), grass=box(0, 8, 60, 8.5)); o, moves = strips.closed(t); assert not moves, "the island between two roadways is gone"
 t = street(.5); final = dict(t); o, moves = strips.closed(dict(road=t["road"], brickwalk=t["sidewalk"], grass=t["grass"])); f = strips.everywhere(final, moves); same_ground(final, f); assert f["sidewalk"].distance(f["road"]) < .02, "the plain surfaces don't follow"
 t = dict(road=box(0, 0, 60, 8), paved=box(0, 8, 60, 10), grass=box(0, 10, 60, 10.5), sidewalk=box(0, 10.5, 60, 12.6)); o, moves = strips.closed(t); same_ground(t, o); assert o["grass"].area < .5, "lawn is left between a walk and the bare paving at the curb"
+def split(lawn, bare): w = 8 + bare + lawn; return dict(road=box(0, 0, 60, 8), paved=box(0, 8, 60, 8 + bare), sidewalk=box(0, w, 60, w + 2.1), grass=shapely.union(box(0, 8 + bare, 60, w), box(0, w + 2.1, 60, 20)))
+t = split(1.2, 1.3); o, moves = strips.closed(t); same_ground(t, o); assert o["paved"].area < .5 and o["grass"].contains(Point(30, 8.5)), "the strip along the street is half lawn and half paving"
+t = split(1.2, 3); o, moves = strips.closed(t); same_ground(t, o); assert o["grass"].distance(o["road"]) > 5 and o["paved"].contains(Point(30, 11.5)), "a ribbon of lawn splits the paving between walk and curb"
+t = split(2.5, 1.3); o, moves = strips.closed(t); assert not moves, "paving beside a real lawn is not a strip"
+t = split(1.2, 9); o, moves = strips.closed(t); assert not moves, "a planted strip in front of a car park is gone"
+t = dict(road=box(0, 0, 60, 8), paved=box(0, 8, 60, 9.3), grass=box(0, 9.3, 60, 20)); o, moves = strips.closed(t); assert not moves, "the unmapped walk between a street and a park is gone"
 t = dict(sidewalk=box(0, 0, 60, 2), path=box(0, 2, 60, 2.4), sand=box(0, 2.4, 60, 9)); o, moves = strips.closed(t); same_ground(t, o); assert o["path"].area < .5, "a sliver of path is left beside the sidewalk that lies over it"
 t = dict(path=box(0, 2, 60, 2.7), grass=shapely.union(box(0, 0, 60, 2), box(0, 2.7, 60, 9))); o, moves = strips.closed(t); assert not moves, "a narrow trail through a lawn is gone"
 print("strips ok")
