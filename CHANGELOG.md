@@ -18,6 +18,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
 - People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
 - The drone no longer flies through cars, buses, trains, people, trunks and lamps. It slides along what stands there and gets over it, rises in time when something drives towards it, lands on boats and roofs of cars, and leaves slow it down.
+- Grass, fences and railings hold still as you ride by. On Medium, High and Ultra the soft shade between blades and boards jumped from picture to picture.
+- Killarney Manor on Point Grey Road stands as it is: white, X-shaped, four tall columns under a round canopy. After dark the long lantern lights its court, and the stair hall glows behind the tall window.
 - Children, swimmers, police officers and street cleaners are new people too, with real faces. Nobody on a computer meets the old figures up close any more.
 - People far down the street wear the same colours as when they come close, where they used to change clothes on the way.
 - The new people do everything the old ones did: they sit on benches, picnic, play volleyball, make music, and hold phones, cups, umbrellas and bags. Older, heavier and muscular people are among them now.

@@ -29,6 +29,8 @@ function sort(list) {
   return { loose, rest };
 }
 export const grown = (list) => sort(list).rest.map((o) => o.k || o.h <= TALL ? o : { ...o, h: TALL * (.8 + o.h * .12) });      // low between them, a tall one alone would be a green ball
+// Single shrubs, each measured or placed by hand: [east, north, width, height, 1 for a clipped one]
+export const single = ({ places }) => places.flatMap((p) => (p.shrubs || []).flatMap((b) => b.at.map(([x, y, w, h, clipped]) => ({ x, y, w, h, k: clipped ? 2 : 0 }))));
 // for city.plant: a tree listed here takes the place of what the map has within `swap` metres. height: the ground at a place
 export const planted = (list, height) => [
   ...list.places.flatMap((p) => (p.trees || []).map(({ at, high, wide, kind, swap }) => [...at, high, wide, kind, null, swap])),
@@ -37,5 +39,5 @@ export const planted = (list, height) => [
 // the list of this city, if it has one, planted once its gardens are there
 export async function green(gardens) {
   const { city, terrain, man } = gardens, file = man.own('greenery.json'); if (!file) return; const { default: list } = await file();
-  gardens.own(grown(list)); city.plant(planted(list, (x, y) => terrain.ground(x, y))); city.redrawTrees();
+  for (const p of list.places) gardens.own([...grown({ places: [p] }), ...single({ places: [p] })]); city.plant(planted(list, (x, y) => terrain.ground(x, y))); city.redrawTrees();
 }
