@@ -2,6 +2,7 @@
 // 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
 import * as THREE from 'three';
 import { bytes, json, unpack } from '../city/format.js';
+import { layer } from '../core/piece.js';
 
 // A movement is an array of 35 rotations and translations per sample.
 // Offsets are in 1/16000 metres. Quaternion components are signed unit shorts.
@@ -103,21 +104,15 @@ export class Library {
         if (drop === undefined) return;
         slot = held.get(drop); held.delete(drop);
       }
-      if (!this.ctx) {
-        const canvas = document.createElement('canvas'); canvas.width = canvas.height = 512;
-        this.ctx = canvas.getContext('2d', { willReadFrequently: true });
-      }
-      this.ctx.globalCompositeOperation = 'copy';
-      this.ctx.drawImage(image, 0, 0);
-      map.image.data.set(this.ctx.getImageData(0, 0, 512, 512).data, slot * 512 * 512 * 4);
-      map.addLayerUpdate(slot); map.needsUpdate = true;
+      layer(map, image, slot);
       held.set(id, slot); this.failed.delete(id);
     } finally { image.close(); }
   }
 }
 
 export function layers(n) {
-  const t = new THREE.DataArrayTexture(new Uint8Array(n*512*512*4), 512, 512, n);
+  const t = new THREE.DataArrayTexture(null, 512, 512, n);
+  t.source.dataReady = false;                            // only the room for them, each picture comes by itself
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.needsUpdate = true;

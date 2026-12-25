@@ -7,3 +7,5 @@ export const onto = (renderer) => { card = renderer; };      // once, at the sta
 // data: w × h dots without a gap, for the place x, y of `map`, which has no smaller copies of itself. A picture that was never sent goes as a whole, so `data` has to be
 // in it already then. Without a graphics card, in a test, nothing is sent.
 export function piece(map, data, w, h, x, y) { if (!card || !h) return; if (!map.version) { map.needsUpdate = true; return; } const p = new THREE.DataTexture(data, w, h, map.format, map.type); card.copyTextureToTexture(p, map, null, lot.set(x, y)); }
+// One layer of an array of pictures, straight from the unpacked picture: no copy of the array stays in the program's memory.
+export const layer = (map, image, n) => { card?.copyTextureToTexture(new THREE.Texture(image), map, null, new THREE.Vector3(0, 0, n)); };
