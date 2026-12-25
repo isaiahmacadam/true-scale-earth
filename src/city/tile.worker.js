@@ -656,7 +656,7 @@ globalThis.onmessage = async ({ data }) => {
   // `near` asks for what only counts close by: exact ground, paint, kerbs. `body` asks for all the rest.
   const { id, url, near = true, body = true, shells = true, full = true, walls = false } = data;
   try {
-    await fetchParts(); const some = body || walls, [d, homes, signs] = await Promise.all([load(url), some && homesOf(url), some && SHOPS?.meta.tiles.includes(id) && load(new URL(`../shops/${id}.${EXT}`, url).href)]), { x: ox, y: oy } = d.meta;
+    await fetchParts().catch((e) => { throw Object.assign(e, { lame: true }); }); const some = body || walls, [d, homes, signs] = await Promise.all([load(url), some && homesOf(url), some && SHOPS?.meta.tiles.includes(id) && load(new URL(`../shops/${id}.${EXT}`, url).href)]), { x: ox, y: oy } = d.meta;
     T.crags = new Crags(); T.crags.add(ox, oy, d.crag); const g = buildGround(d, ox, oy, near), out = { crag: d.crag?.length ? d.crag.slice() : null, id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = LESS.once(g.ground), under: g.under, paint: g.paint, bars: g.bars, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, rim: g.rim, fore: g.fore, ramp: d.ramp?.slice() });
     if (body) Object.assign(out, buildBody(d, homes, signs, ox, oy, g, id, shells)); if (!full) delete out.build;
     if (walls) out.build = buildBody(d, homes, signs, ox, oy, g, id, false).build;      // back within sight: only the buildings, all else is still there
@@ -664,6 +664,6 @@ globalThis.onmessage = async ({ data }) => {
     if (TURN) for (const g of [out.ground, out.light]) if (g) { turned(g.idx); if (g.mid) turned(g.mid); }      // the first corner says which ground it is, see core/corner.js. Walls and shops say the same at all three
     const move = new Set(); const walk = (o) => { for (const v of Object.values(o)) if (ArrayBuffer.isView(v)) move.add(v.buffer); else if (v && typeof v === 'object' && !Array.isArray(v)) walk(v); }; walk(out); if (TUCK) out.build?.forEach(walk);
     postMessage(out, [...move]);
-  } catch (e) { postMessage({ id, error: String(e && e.stack || e) }); }
+  } catch (e) { postMessage({ id, error: String(e && e.stack || e), lame: !!e?.lame }); }      // lame: a part of the program did not come. Safari never asks for it again in the same thread, so this thread can build nothing any more
   if (news.missed || news.date > dated) { dated = Math.max(dated, news.date); postMessage({ news: { ...news } }); news.missed = 0; }
 };

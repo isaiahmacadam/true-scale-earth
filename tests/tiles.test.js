@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module';
 const asked = [];
 registerHooks({
   resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'fake:worker', shortCircuit: true } : s.endsWith('materials.js') ? { url: 'fake:materials', shortCircuit: true } : next(s, c),
-  load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, railingMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
+  load: (u, c, next) => !u.startsWith('fake:') ? next(u, c) : { format: 'module', shortCircuit: true, source: u === 'fake:worker' ? 'export default class { postMessage(m) { if (!m.init) globalThis.asked.push([this, m]); } terminate() {} }' : 'export const groundMaterial = () => ({}), paintMaterial = groundMaterial, railingMaterial = groundMaterial, facadeMaterial = groundMaterial;' },
 });
 globalThis.asked = asked; globalThis.location = { href: 'http://localhost/' };
 const { City } = await import('../src/world/city.js'), { tuck } = await import('../src/city/tuck.js'), { blockOf, tipsOf } = await import('../src/city/box.js');
@@ -44,6 +44,21 @@ test('whoever flies on while walls and ground of a tile are being built loses ne
   const { city, settle, exact } = world(); city.radius = 1500; settle(200); city.update(1400, 200); const late = asked.splice(0); assert.ok(late.some(([, m]) => !m.body), 'walls or ground of a tile that is there');
   city.update(7800, 200); for (const [w, m] of late) w.onmessage({ data: answer(m) }); settle(7800); settle(7800); assert.equal(city.busy, 0); assert.deepEqual([...city.tiles.keys()].map((id) => parseInt(id)).sort((a, b) => a - b), [15, 16, 17, 18, 19]);
   settle(200); settle(200); assert.deepEqual(exact(), [0, 1, 2]); assert.equal(city.ready(200, 200, 1200), 1); assert.ok(city.index.every((t) => (t.state === 2) === city.tiles.has(t.id)));
+});
+
+test('a thread that lacks a part of its program is replaced, and its tiles come from the next one without counting as tried', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] }); const say = console.error; console.error = () => {}; try {
+    const { city, settle } = world(); city.update(200, 200); const first = [...asked.splice(0)]; for (const [w, m] of first) w.onmessage?.({ data: { id: m.id, error: 'no part', lame: true } });
+    assert.equal(city.workers.length, 0); assert.equal(city.failed, 0); assert.equal(city.busy, 0); t.mock.timers.tick(5000); assert.ok(city.workers.length); settle(200); settle(200); assert.equal(city.tiles.size, 20); assert.ok(city.index.every((q) => !q.tries));
+  } finally { console.error = say; }
+});
+
+test('a tile that failed three times holds nobody up, and comes when the connection is back', (t) => {
+  let now = 1000; t.mock.method(performance, 'now', () => now); const say = console.error; console.error = () => {}; try {
+    const { city, settle } = world(), bad = () => { city.update(200, 200); while (asked.length) { const [w, m] = asked.shift(); w.onmessage({ data: m.id === '1_0' ? { id: m.id, error: 'none' } : answer(m) }); } }; for (let i = 0; i < 4; i++) bad();
+    assert.equal(city.failed, 1); assert.ok(city.bare(200, 200, 300)); assert.ok(city.there(600, 200)); assert.equal(city.ready(200, 200, 600), 1); settle(200); assert.ok(!city.tiles.has('1_0'), 'not at once'); now += 61000; city.update(200, 200); assert.ok(city.there(600, 200), 'nobody waits for the next try'); settle(200); settle(200);
+    assert.ok(city.tiles.has('1_0')); assert.equal(city.failed, 0); assert.ok(!city.bare(200, 200, 300));
+  } finally { console.error = say; }
 });
 
 test('a small step back and forth fetches nothing again', () => { const { log, settle } = world(); settle(2000); log.length = 0; for (let k = 0; k < 6; k++) settle(2000 + 150 * (k % 2)); assert.ok(log.length <= 1); });

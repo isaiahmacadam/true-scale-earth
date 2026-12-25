@@ -10,7 +10,7 @@ import { fileOf, load, news, EXT } from './city/format.js';
 import { take, BASE, CITY } from './core/ahead.js'; import { ownOf } from './city/own.js';
 import { way } from './intro/way.js';
 import { raising } from './world/raising.js';
-import { again } from './core/patient.js';
+import { again, lost } from './core/patient.js';
 import { Terrain } from './city/terrain.js';
 import { City } from './world/city.js';
 import { FlyIn } from './play/flyin.js';
@@ -248,7 +248,7 @@ async function main() {
   function report() { const was = paused; if (!was) pause(true, true); const back = () => { if (!was) pause(false); }; import('./ui/report.js').then((m) => m.report(game, back)).catch(back); }
   // A new map has gone online under the running game: core/newer.js. A pause waits until it is over, and in the air it waits for the landing, unless the ground is empty.
   if (!FILM && !/[?&]hold\b/.test(location.search)) import('./core/newer.js').then(({ Newer, renew }) => {
-    const newer = game.newer = new Newer({ ...renew(note), news, tell: (t, ms) => ui.hint(t, ms), now: () => [!arrived || document.hidden || !playing ? 'open' : paused || under > 0 ? 'never' : craft() && rider.fl?.up ? 'air' : Math.abs(rider.v) < 1 ? 'calm' : 'busy', city.bare(rider.x, rider.y, 300)] });
+    const newer = game.newer = new Newer({ ...renew(note), news, lost, tell: (t, ms) => ui.hint(t, ms), now: () => [!arrived || document.hidden || !playing ? 'open' : paused || under > 0 ? 'never' : craft() && rider.fl?.up ? 'air' : Math.abs(rider.v) < 1 ? 'calm' : 'busy', city.bare(rider.x, rider.y, 300)] });
     setInterval(() => newer.step(1), 1000);
   }).catch((e) => console.error('newer', e));
   // what goes by the date, for a picture of another one
