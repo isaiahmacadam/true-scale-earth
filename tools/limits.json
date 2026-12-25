@@ -13,7 +13,7 @@
   "floating": 0,
   "openings": { "glass": 1, "air": 2, "post": 4 },
   "seams": { "gap": 46, "over": 32, "open": 19, "thin": 17, "foot": 10, "roof": 44 },
-  "stairs": { "crossed": 2, "bare": 1, "wavy": 14, "free": 4 },
+  "stairs": { "crossed": 2, "bare": 1, "wavy": 7, "free": 4 },
   "flicker": 45,
   "roofs": 2,
   "overlaps": 82,

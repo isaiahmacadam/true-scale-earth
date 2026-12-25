@@ -3,9 +3,9 @@
 // Lines, walks and things come from trails.bin (pipeline/23_trails.py, written from cities/<city>/walks.json). Fetched after the start.
 import { inside } from '../city/terrain.js';
 import { AROUND } from './litter.js';
-import { crowd, Marsh, shore } from './marsh.js';
+import { crowd, Marsh, shore } from './marsh.js'; import { reach } from './banks.js';
 import { Trailside } from './trailside.js';
-export { padMaterial } from './marsh.js'; export { plateMaterial } from './trailside.js';      // for soon.js
+export { imageMaterial, padMaterial } from './marsh.js'; export { plateMaterial } from './trailside.js';      // for soon.js
 
 const EARTH = [0, .62, 1], KEEP = 4.6;                 // how earthy grey gravel, forest gravel and bare earth look; m of paving kept where a trail meets it, on a map that doesn't say where the paved ways run
 
@@ -25,7 +25,7 @@ export const afloat = (lakes) => (x, y) => lakes.some(({ p, b }) => x > b[0] && 
 
 export class Trails {
   constructor(scene, d, { trees, terrain, man, city, undergrowth }) {
-    Object.assign(this, read(d)); this.lakes = lakesOf(man); this.marsh = new Marsh(scene, this, terrain);
+    Object.assign(this, read(d)); this.lakes = lakesOf(man); this.marsh = new Marsh(scene, this, terrain, reach(man, (x, y) => terrain.ground(x, y)));
     this.side = new Trailside(scene, this, { terrain, city, leaf: this.marsh.leaf, wood: undergrowth.wood, crowd, water: afloat(this.lakes), shrubs: (l) => undergrowth.add(l) }); const L = this.litter = trees.litter; L.trace = () => this.trace(L); trees.fell = null; // nothing grows in the middle of a trail or through the boards of a lookout
     const on = this.side.floors, clear = [...this.side.stumps.map(([x, y, , , s]) => [x, y, s * 1.9]), ...this.things.filter((t) => t.kind === 'panel').map((t) => [t.at[0] - Math.cos(t.a) * .5, t.at[1] - Math.sin(t.a) * .5, 1.1])];
     undergrowth.beside = (x, y) => clear.some(([a, b, r]) => Math.abs(x - a) < r && Math.abs(y - b) < r) || on.some((f) => x > f.x0 - .1 && x < f.x1 + .1 && y > f.y0 - .1 && y < f.y1 + .1 && inside(f.poly, x, y)) ? 1 : L.inside(x, y); undergrowth.floors = -1;

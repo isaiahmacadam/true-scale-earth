@@ -28,10 +28,10 @@ export class Scenes {
   end(s) { s.leave?.(); for (const p of s.cast) p.gone = true; for (const d of s.dogs || []) d.gone = true; s.site.on = null; this.on = this.on.filter((o) => o !== s); }
   say(kind, x, y, z) { this.heard.push([kind, { x, y, z }]); }
 
-  // somebody who belongs to a scene, standing at a place and looking at another
+  // somebody who belongs to a scene, standing at a place and looking at another. easy: not in office clothes or a skirt, as people dress for a park
   put(role, x, y, look, clip, what) {
     const P = this.people, near = P.near.find((w) => w.ok), p = P.add(role, near, 0, 1, what), T = P.terrain; P.bare(p, LOOSE); if (['umbrella', 'phone', 'cup'].includes(p.holds)) p.holds = '';
-    p.stay = true; p.x = x; p.y = y; p.z = p.foot = T.surface(x, y, T.ground(x, y) + 1); p.a = p.face = atan2(look[1] - y, look[0] - x); p.still = clip; P.clipTo(p, clip, true); P.pose(p, 0); return p;
+    p.stay = p.easy = true; p.x = x; p.y = y; p.z = p.foot = T.surface(x, y, T.ground(x, y) + 1); p.a = p.face = atan2(look[1] - y, look[0] - x); p.still = clip; P.clipTo(p, clip, true); P.pose(p, 0); return p;
   }
   // a movement that is played once from its start and then held
   act(p, clip) { this.people.clipTo(p, clip); p.still = clip; p.phase = 0; p.once = true; }
@@ -40,7 +40,8 @@ export class Scenes {
     const n = HAND[side], h = p.height, a = p.a + (p.veer || 0), c = cos(a), s = sin(a), J = JOINT[n], m = p.live, b = m ? null : bones(CLIPS[p.clip].pose(p.phase % 1))[n];      // m: the pose with feet that hold, life/footwork.js
     const [x, y, z] = [0, 1, 2].map((k) => m ? m[n * 12 + k * 4] * J[0] + m[n * 12 + k * 4 + 1] * (J[1] - .08) + m[n * 12 + k * 4 + 2] * J[2] + m[n * 12 + k * 4 + 3] : b.p[k] + b.r[k * 3 + 1] * -.08); return [p.x + p.ox + (c * x + s * z) * h, p.y + p.oy + (s * x - c * z) * h, p.z + y * h];
   }
-  free(x, y) { const P = this.people, z = P.terrain.surface(x, y, P.terrain.ground(x, y) + 1); return P.free(x, y, z, .35) && P.city.step(x, y) !== 0; }
+  // room for one person, off the road and never in a building: a class once stood on the lawn that the land has below a hall
+  free(x, y) { const P = this.people, z = P.terrain.surface(x, y, P.terrain.ground(x, y) + 1); return P.free(x, y, z, .35) && P.city.step(x, y) !== 0 && !P.skyline?.roofed(x, y); }
 }
 
 // A guitar player and a few people who stopped to listen. Between two songs they clap.
@@ -145,6 +146,12 @@ class Volleyball {
 const OUT = 24, SWIM = [136, 250], TOWELS = [[.70, .10, .07, 1], [.06, .24, .42, 1], [.88, .60, .10, 1], [.10, .38, .30, 1], [.80, .76, .62, 1], [.45, .10, .30, 1]];      // the days with lifeguards, 16 May to 7 September
 const SHADE = { sunbathe: [1.0, .05, .34], sunbatheKnee: [.95, .0, .34], book: [1.0, .05, .34], sandSit: [.72, .32, .32], sandKnees: [.52, .2, .32], dig: [.42, .02, .28] };          // the shade under each: half length, how far ahead, half width
 // Whoever sits or lies on the ground: with the shade below them, and a low wall so that you walk round them
+// How a towel or a mat lies on ground that slopes: its height in the middle and how far it rises per metre, forward and to the left. It touches
+// the highest spot below it, as cloth on a hump does. Whoever lies on it slopes with it (p.tip, life/footwork.js).
+export function bed(T, x, y, a, city) {
+  const c = cos(a), s = sin(a), h = (f, e) => { const X = x + c * f - s * e, Y = y + s * f + c * e; return T.surface(X, Y, T.ground(X, Y) + 1) + (city?.sward?.(X, Y) ?? 0); }, F = [-.9, -.45, 0, .45, .9], E = [-.44, 0, .44]; let sum = 0, up = 0, side = 0, ff = 0, ee = 0; for (const f of F) for (const e of E) { const z = h(f, e); sum += z; up += f * z; side += e * z; ff += f * f; ee += e * e; }
+  up /= ff; side /= ee; let z = sum / 15, lift = 0; for (const f of F) for (const e of E) lift = max(lift, h(f, e) - z - up * f - side * e); z += min(lift, .08) + .012; return { z, up, side, at: (f, e = 0) => ({ x: x + c * f - s * e, y: y + s * f + c * e, z: z + up * f + side * e }), lie: { x, y, z, a, tilt: atan2(up, 1), rise: side } };
+}
 export class Low {
   constructor(all, site) { Object.assign(this, { all, site, cast: [], things: [], walls: [] }); }
   lay(role, x, y, a, clip) { const p = this.all.put(role, x, y, [x + cos(a), y + sin(a)], clip); p.moves = p.firm = true; p.notice = false; p.phase = this.all.people.rnd(); p.v = 0; this.cast.push(p); const long = SHADE[clip]; if (long) { const T = this.all.people.terrain, c = cos(p.a), n = sin(p.a), at = (f) => { const X = x + c * f, Y = y + n * f; return T.surface(X, Y, T.ground(X, Y) + 1); }; this.things.push({ kind: 'under', x: x + c * long[1], y: y + n * long[1], z: at(long[1]) + (clip === 'dig' ? .012 : .035), a: p.a, long: long[0], wide: long[2], tilt: atan2(at(.5) - at(-.5), 1) }); } return p; }
@@ -173,8 +180,9 @@ class Beach extends Coast {
       if (!far(x, y) || groups.some((g) => hypot(g.x - x, g.y - y) < 4.6) || [-1.2, 0, 1.2].some((f) => Array.from({ length: n }, (_, k) => at(f, (k - (n - 1) / 2) * 1.25)).some(([X, Y]) => !all.free(X, Y) || abs(T.surface(X, Y, T.ground(X, Y) + 1) - height(u, v)) > .13))) continue;
       groups.push({ x, y }); const tone = TOWELS[Math.floor(r() * TOWELS.length)];
       for (let k = 0; k < n; k++) {
-        const e = (k - (n - 1) / 2) * 1.25, clip = ['sandSit', 'sunbathe', 'sandKnees', 'book', 'sunbatheKnee', 'sandSit'][Math.floor(r() * 6)], sits = clip.startsWith('sand'), [X, Y] = at(sits ? -.35 : 0, e), [tx, ty] = at(0, e), p = this.lay('beach', X, Y, clip === 'book' ? a + PI : a, clip); p.z += .02;
-        this.things.push({ kind: 'towel', x: tx, y: ty, z: T.surface(tx, ty, T.ground(tx, ty) + 1) + .012, a: a + (r() - .5) * .08, tone: k ? TOWELS[Math.floor(r() * TOWELS.length)] : tone }); this.fence(at(-.8, e), at(.8, e), p.z);
+        const e = (k - (n - 1) / 2) * 1.25, clip = ['sandSit', 'sunbathe', 'sandKnees', 'book', 'sunbatheKnee', 'sandSit'][Math.floor(r() * 6)], sits = clip.startsWith('sand'), from = sits ? -.35 : 0, [X, Y] = at(from, e), towel = bed(T, ...at(0, e), a), turned = clip === 'book' ? -1 : 1, p = this.lay('beach', X, Y, turned < 0 ? a + PI : a, clip); p.z = towel.at(from).z + .008; p.tip = [towel.up * turned, towel.side * turned]; Object.assign(this.things.at(-1), { z: towel.at(from + SHADE[clip][1] * turned).z + .022, tilt: atan2(p.tip[0], 1), rise: p.tip[1] });
+        this.things.push({ kind: 'towel', ...towel.lie, tone: k ? TOWELS[Math.floor(r() * TOWELS.length)] : tone }); this.fence(at(-.8, e), at(.8, e), p.z);
+        if (clip === 'book') this.things.push({ kind: 'book', ...towel.lie, ...towel.at(-.86), z: towel.at(-.86).z + .009, tone: TOWELS[(p.n + k) % TOWELS.length] });
       }
       if (r() < .45) { const [px, py] = at(-.75, (n / 2) * 1.25 + .1); this.things.push({ kind: 'parasol', x: px, y: py, z: height(u, v), a: a + PI / 2, tilt: .16, tone: TOWELS[Math.floor(r() * TOWELS.length)] }); this.fence([px, py], [px + .05, py], height(u, v)); }
     }
@@ -207,7 +215,7 @@ class Beach extends Coast {
 }
 // People who belong to a place and stay there, such as behind the counters of a market. who: [x, y, the way they look, what they do] for each
 class Crew {
-  constructor(all, site) { Object.assign(this, { all, site, things: [] }); this.cast = site.who.map(([x, y, a, clip = 'stand']) => { const p = all.put('gather', x, y, [x + cos(a), y + sin(a)], clip); p.phase = all.people.rnd(); p.grow = 1; return p; }); }
+  constructor(all, site) { Object.assign(this, { all, site, things: [] }); this.cast = site.who.map(([x, y, a, clip = 'stand']) => { const p = all.put('gather', x, y, [x + cos(a), y + sin(a)], clip); p.phase = all.people.rnd(); p.grow = 1; p.easy = false; if (site.indoors) p.tone2[3] += 4; return p; }); }      // indoors: lit by the lamps of the building, see world/figures.js
   step() {}
 }
 // what: its class. A later part of the program may add its own, such as life/picnic.js

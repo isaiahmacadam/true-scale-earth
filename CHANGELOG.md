@@ -4,11 +4,20 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Trees no longer change their colour as you come closer. From a distance they were too bright and a flat green, above all against the sun and at sunset; now they have the light of the trees beside you.
+- Yoga and tai chi at David Lam Park are on its big lawn. They used to stand in the dark inside the Roundhouse. Mats, towels and picnic blankets lie whole on the grass and the sand, people lie along the slope, and guitarists and readers hold what they play and read.
+- Names on the map stay in place while you zoom and move. They used to hop along their street or blink. Now a closer look only adds names, and they fade in.
+- Hair looks like hair up close: no more hard black patches in it.
+- People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
+- People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
+- The drone no longer flies through cars, buses, trains, people, trunks and lamps. It slides along what stands there and gets over it, rises in time when something drives towards it, lands on boats and roofs of cars, and leaves slow it down.
+- Children, swimmers, police officers and street cleaners are new people too, with real faces. Nobody on a computer meets the old figures up close any more.
+- People far down the street wear the same colours as when they come close, where they used to change clothes on the way.
+- The new people do everything the old ones did: they sit on benches, picnic, play volleyball, make music, and hold phones, cups, umbrellas and bags. Older, heavier and muscular people are among them now.
+- People in the public market stand in the light of its lamps, where they were nearly black.
 - Rabbits live on a few park lawns: come slowly and they watch you, come fast and they are gone. Look for them in Vanier Park, at Brockton Point and by Second Beach.
 - The drone's camera leans with it: down a little as it sets off, up as it brakes, and to the side as well. It also leans against the wind, and on windy days gusts push it off its way for a moment. Its motors work harder then, and ease off once it stands level. The setting "Steady camera" switches all of it off. The keys for up, down and faster stay on screen.
 - The frame rate counter stays on the picture while you fly the drone.
-- People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
-- People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
 - Balconies hang on a wall, or not at all. About 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
 - 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
 - The game needs less memory, most of all while it loads on a phone. After a crash a phone starts with the city close around you, and the rest follows on the ride.
@@ -19,6 +28,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - People in a hurry take longer strides or jog a few steps, and their feet no longer slide over the ground. Before, a hurrying walker looked like a film on fast forward.
 - A new run club is out on Monday evenings. It is called Tuesdays Run Club.
 - People with a shopping bag stay the same person when they stop at a curb or have to hurry.
+- Lost Lagoon lies calm, its reflections no longer flicker as you ride, and reeds stand in the water with a mirror image. They used to float half a metre above it, and some grew on the lawn. The lagoon and Second Beach have their names in the corner.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
 - A slight motion blur for turns, if you like one: switch it on in the settings under More. It is off unless you do, and phones do without it.

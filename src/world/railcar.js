@@ -35,19 +35,20 @@ export function car({ front = 0 } = {}) {               // front: 1 drives ahead
 }
 
 // Draws the trains of `trains` (src/life/trains.js) as three kinds of car, each kind in one go.
+export const running = new Map();                        // every train car that is drawn just now, for whoever flies: { x, y, z, a, v }, by the line it runs on
 export class RailCars {
   constructor(site, trains, most = 90) {
     this.trains = trains; this.kinds = [1, 0, -1].map((front) => { site.instances(car({ front }), Array.from({ length: most }, () => ({ x: 0, y: 0, z: -90 }))); const m = site.extra.at(-1); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.count = 0; return m; });
     this.voices = new Map(); this.a = [0, 0, 0]; this.b = [0, 0, 0]; this.M = new THREE.Matrix4(); this.E = new THREE.Euler(0, 0, 0, 'YZX'); this.Q = new THREE.Quaternion(); this.P = new THREE.Vector3(); this.one = new THREE.Vector3(1, 1, 1);
   }
   update(dt, w) {
-    this.trains.update(dt, w.hour); for (const m of this.kinds) m.count = 0;
+    this.trains.update(dt, w.hour); for (const m of this.kinds) m.count = 0; const on = []; running.set(this, on);
     for (const q of this.trains.list) {
       const { track, cars } = q; let near = 1e9;
       for (let i = 0; i < cars; i++) {
         const s = q.s + ((cars - 1) / 2 - i) * PITCH; if (!track.shows(s - LONG / 2) || !track.shows(s + LONG / 2)) continue; const f = track.at(s + AXLES, this.a), r = track.at(s - AXLES, this.b), dx = f[0] - r[0], dy = f[1] - r[1], dz = f[2] - r[2];
         this.P.set((f[0] + r[0]) / 2, (f[2] + r[2]) / 2, -(f[1] + r[1]) / 2); this.E.set(0, Math.atan2(dy, dx), Math.atan2(dz, Math.hypot(dx, dy))); const m = this.kinds[i ? i === cars - 1 ? 2 : 1 : 0], back = i === cars - 1 && cars > 1;
-        if (back) { this.E.y += Math.PI; this.E.z *= -1; } if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M.compose(this.P, this.Q.setFromEuler(this.E), this.one));
+        on.push({ x: this.P.x, y: -this.P.z, z: this.P.y, a: this.E.y, v: q.v }); if (back) { this.E.y += Math.PI; this.E.z *= -1; } if (m.count < m.instanceMatrix.count) m.setMatrixAt(m.count++, this.M.compose(this.P, this.Q.setFromEuler(this.E), this.one));
         near = Math.min(near, Math.hypot(this.P.x - w.x, -this.P.z - w.y, this.P.y - w.z));
       }
       this.hum(q, near, w);

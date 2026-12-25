@@ -17,3 +17,6 @@ test('a wall with a real step keeps it, and none gets much lower than it should 
 test('the check sees a dip and leaves an even slope alone', () => {
   assert.equal(waves(line(40).map(([x]) => x * .1), long(line(40))).length, 0); const [o] = waves(line(40).map(([x]) => (x > 17 && x < 23 ? -.5 : 0)), long(line(40))); assert.ok(o.i > 17 && o.i < 23 && o.h === .5);
 });
+test('a parapet stands above the ground behind, so its top may run straight across a hump of half a metre', () => {
+  const p = line(60), z = p.map(([x]) => 10 + (x > 25 && x < 31 ? .5 : 0)); assert.equal(waves(tops(p, z), long(p), .2).length, 1); assert.equal(waves(tops(p, z, .6), long(p), .2).length, 0);
+});

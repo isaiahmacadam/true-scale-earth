@@ -53,7 +53,7 @@ export async function checkStairs(city = 'vancouver', base = new URL(`../public/
     const l = along(w.p), long = [0]; for (let i = 1; i < l.length; i++) long.push(long[i - 1] + hypot(l[i][0] - l[i - 1][0], l[i][1] - l[i - 1][1])); km += (long.at(-1) || 0) / 1000;
     const top = l.map(([x, y, u, v]) => { const h = [0, .3, -.3, .7, -.7].map((k) => deck(x - v * k, y + u * k)).filter((z) => z !== null); return h.length ? h[0] : null; });
     // waves, on every stretch with a height
-    for (let a = 0; a < l.length;) { if (top[a] === null) { a++; continue; } let b = a; while (b < l.length && top[b] !== null) b++; const z = top.slice(a, b), way = long.slice(a, b), p = l.slice(a, b); for (const [kind, h] of [['wavy', tops(p, z)], ['dips', z]]) for (const o of waves(h, way)) say(kind, p[o.i][0], p[o.i][1], o.h); a = b; }
+    for (let a = 0; a < l.length;) { if (top[a] === null) { a++; continue; } let b = a; while (b < l.length && top[b] !== null) b++; const z = top.slice(a, b), way = long.slice(a, b), p = l.slice(a, b); for (const [kind, h] of [['wavy', tops(p, z, w.kind === 7 ? .25 : .6)], ['dips', z]]) for (const o of waves(h, way)) say(kind, p[o.i][0], p[o.i][1], o.h); a = b; }
     // steps that it cuts through: the wall passes between both sides and both ends of a flight
     for (const f of flights) {
       const m = f.at(f.L / 2); if (l.every(([x, y]) => hypot(x - m[0], y - m[1]) > f.L / 2 + f.wide)) continue; let n = 0, at = null;

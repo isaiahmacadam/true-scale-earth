@@ -63,7 +63,7 @@ They may be new to GitHub and to this project. They came to make something, not 
 | How exact a model has to be, photogrammetry, how regions fit together | [docs/ONE_WORLD.md](docs/ONE_WORLD.md) |
 | Which photos and data may be used | [docs/REAL_BUILDINGS.md](docs/REAL_BUILDINGS.md), [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md) |
 | What it costs | Nothing. Their own AI plan does the work, and nobody here asks for a key or a password |
-| Who owns the work | It stays theirs, and nothing asks them to sign it over. Sending it in shares it with everyone under the [open licences](CONTRIBUTING.md#licence-of-what-you-submit), for good, and they are credited by the name they choose. Isaiah Macadam may also release it as part of True Scale Earth under other terms, including in paid versions |
+| Who owns the work | It stays theirs, and nothing asks them to sign it over. Sending it in shares it with everyone under the [open licences](CONTRIBUTING.md#licence-of-what-you-submit), for good, and they are credited by the name they choose, on the page for contributors and in the game under "About this city", never on a building or a sign. Isaiah Macadam may also release it as part of True Scale Earth under other terms, including in paid versions |
 
 You can't find the answer? Say so, and never make one up.
 

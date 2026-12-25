@@ -7,7 +7,7 @@ import { WEAR, pack } from '../world/figures.js';
 import { CLIPS } from './gait.js';
 import { dateOf } from './calendar.js';
 import { swell } from '../world/swell.js';
-import { Coast } from './scenes.js';
+import { bed, Coast } from './scenes.js';
 
 const { cos, sin, hypot, atan2, min, max, abs, floor, sqrt, sign, PI } = Math, wrap = (a) => atan2(sin(a), cos(a)), clamp = (v, a, b) => min(b, max(a, v)), Q = {};
 const START = 135, END = 190, REST = 480;               // metres from you where an event begins and ends, and seconds until the same one can come again
@@ -173,15 +173,15 @@ const MOVES = {
   taichi: [['ready', 0, .5, 5], ['set', .02, .5, 6.5], ['set', .5, .98, 5.5], ['bump', .3, .5, 5], ['bump', .5, .98, 5], ['throwDisc', 0, .4, 6], ['throwDisc', .4, .62, 5], ['throwDisc', .62, .98, 5], ['ready', .5, .98, 5], ['stand', 0, .3, 4]],
   yoga: [['stand', 0, .6, 7], ['set', .1, .53, 6], ['set', .53, .56, 7], ['take', .05, .45, 5], ['take', .45, .55, 7], ['sandKnees', 0, .7, 8], ['book', 0, .02, 13], ['sandKnees', .1, .9, 8], ['sandSit', 0, .8, 11], ['sunbatheKnee', 0, .8, 11], ['sunbathe', 0, 1, 20], ['sandSit', 0, .6, 8]],
 };
+const MAT = [-.95, 0, .95].flatMap((f) => [-.46, 0, .46].map((e) => [f, e]));       // corners, edges and middle: the whole mat lies on the grass, not half on a path
 const MATS = [[.16, .30, .34, 1], [.34, .16, .30, 1], [.12, .12, .13, 1], [.42, .22, .16, 1], [.20, .28, .18, 1], [.30, .32, .42, 1]];
 class Lesson {
   constructor(all, place, me, now, event, n) {
     this.all = all; this.cast = []; this.things = []; this.walls = []; this.time = 0; this.kind = event.what; const P = all.people, r = P.rnd, T = P.terrain, [x, y] = place.at, a = this.a = atan2(place.look[1] - y, place.look[0] - x), yoga = this.kind === 'yoga', gap = yoga ? [2.7, 1.7] : [2.1, 2.0], moves = this.moves = MOVES[this.kind]; this.long = moves.reduce((t, m) => t + m[3], 0);
     const z0 = T.surface(x, y, T.ground(x, y) + 1), at = (f, e) => [x + cos(a) * f - sin(a) * e, y + sin(a) * f + cos(a) * e], wide = n > 11 ? 5 : 4, seat = (X, Y, face, role) => {
-      const z = T.surface(X, Y, T.ground(X, Y) + 1); if (!all.free(X, Y) || abs(z - z0) > .6) return null; const p = all.put(role, X, Y, [X + cos(face), Y + sin(face)], 'stand', this.kind); p.holds = ''; P.bare(p, ['coat', 'skirt', 'umbrella']); p.turn = face; p.notice = false; p.late = .15 + r() * .8; this.cast.push(p);
+      const z = T.surface(X, Y, T.ground(X, Y) + 1); if (!all.free(X, Y) || abs(z - z0) > .6 || !(yoga ? MAT : [[0, 0]]).every(([f, e]) => P.city.lawn(X + cos(face) * f - sin(face) * e, Y + sin(face) * f + cos(face) * e))) return null; const p = all.put(role, X, Y, [X + cos(face), Y + sin(face)], 'stand', this.kind); p.holds = ''; P.bare(p, ['coat', 'skirt', 'umbrella']); p.turn = face; p.notice = false; p.late = .15 + r() * .8; this.cast.push(p);
       if (yoga) {        // the mat follows the slope of the lawn and lies on its highest spot
-        const h = (f, e) => { const u = X + cos(face) * f - sin(face) * e, v = Y + sin(face) * f + cos(face) * e; return T.surface(u, v, T.ground(u, v) + 1); }, up = (h(.9, 0) - h(-.9, 0)) / 1.8; let lift = 0; for (const f of [-.9, -.45, 0, .45, .9]) for (const e of [-.44, 0, .44]) lift = max(lift, h(f, e) - z - f * up); lift = min(lift, .08) + .012;
-        p.tone2[0] = p.tone[0]; this.things.push({ kind: 'towel', x: X, y: Y, z: z + lift, a: face, tilt: atan2(up, 1), tone: MATS[floor(r() * MATS.length)] }); p.moves = p.firm = true; p.z += lift + .008; const b = (f) => [X + cos(face) * f, Y + sin(face) * f]; this.walls.push(...P.city.addWalls(new Float32Array([...b(-.8), ...b(.8), z + .8]), this, 0));
+        const mat = bed(T, X, Y, face, P.city); p.tone2[0] = p.tone[0]; this.things.push({ kind: 'towel', ...mat.lie, tone: MATS[floor(r() * MATS.length)] }); p.moves = p.firm = true; p.z = mat.z + .008; p.tip = [mat.up, mat.side]; const b = (f) => [X + cos(face) * f, Y + sin(face) * f]; this.walls.push(...P.city.addWalls(new Float32Array([...b(-.8), ...b(.8), z + .8]), this, 0));
       } return p; };
     const lead = seat(...at(yoga ? 3.4 : 2.6, 0), yoga ? a + PI : a, yoga ? 'jog' : 'elder'); if (lead) lead.late = 0; for (let row = 0; row < 6 && this.cast.length < n; row++) for (let k = 0; k < wide && this.cast.length < n; k++) seat(...at(-row * gap[0] + (r() - .5) * .25, (k - (wide - 1) / 2 + (row % 2 ? .25 : -.25)) * gap[1] + (r() - .5) * .2), a + (yoga ? 0 : (r() - .5) * .12), yoga ? 'jog' : r() < .6 ? 'elder' : 'gather');
     const k = this.cast; if (k.length > 4) { const p = k[2 + floor(r() * (k.length - 2))]; p.lost = true; p.late = yoga ? 3 : 4.2; const q = k.at(-1); if (yoga && q !== p) q.sleeps = true; if (event.lost) p.lines = event.lost; } this.time = r() * this.long;

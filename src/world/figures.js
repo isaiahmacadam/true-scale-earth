@@ -130,7 +130,7 @@ class Crowd {
   end() { this.g.instanceCount = this.n; this.m.visible = this.n > 0; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
 }
 
-// On computers the 55 people of person-harbour.js take over whatever they have a movement for. A build with VITE_PEOPLE=old and the
+// On computers the people of person-harbour.js take over up to 70 m away, and these figures wear their colours beyond. A build with VITE_PEOPLE=old and the
 // address with ?person=old keep the crowd from before, to compare.
 const CAST = import.meta.env?.VITE_PEOPLE !== 'old';
 const NEAR = 11, SHADOW = 38;                            // metres
