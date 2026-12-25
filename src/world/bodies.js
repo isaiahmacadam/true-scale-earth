@@ -55,10 +55,12 @@ export async function unpack() {
 const CU = 32, CV = 24;
 function scalp() {
   const { p, slot, bone, lods: [f] } = form, R = new Float32Array((CU + 1) * (CV + 1)), T = []; for (let i = 0; i < f.length; i += 3) if (slot[f[i]] === SKIN && [0, 1, 2].every((k) => bone[f[i + k] * 3] === 4 || bone[f[i + k] * 3 + 1] === 4)) T.push([0, 1, 2].map((k) => [0, 1, 2].map((e) => p[f[i + k] * 3 + e] - HEAD[e])));
-  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   for (let i = 0; i <= CU; i++) for (let j = 0; j <= CV; j++) {
     const a = min(i, CU - i) / CU * 2 * PI, t = max(.02, min(.98, j / CV)) * PI, d = [-cos(a) * sin(t), cos(t), sin(a) * sin(t) + 1e-4], round = 1 / Math.hypot(d[0] / (d[0] > 0 ? .098 : .108), d[1] / .110, d[2] / .079); let far = 0;
-    for (const [A, B, C] of T) { const e = sub(B, A), g = sub(C, A), h = cross(d, g), q = dot(e, h); if (abs(q) < 1e-12) continue; const s = [-A[0], -A[1], -A[2]], u = dot(s, h) / q; if (u < -1e-4 || u > 1.0001) continue; const k = cross(s, e), v = dot(d, k) / q; if (v < -1e-4 || u + v > 1.0001) continue; far = max(far, dot(g, k) / q); }
+    for (const [A, B, C] of T) {      // where the ray d meets the triangle. Written out, number by number: there are some hundred thousand of them
+      const ex = B[0] - A[0], ey = B[1] - A[1], ez = B[2] - A[2], gx = C[0] - A[0], gy = C[1] - A[1], gz = C[2] - A[2], hx = d[1] * gz - d[2] * gy, hy = d[2] * gx - d[0] * gz, hz = d[0] * gy - d[1] * gx, q = ex * hx + ey * hy + ez * hz; if (abs(q) < 1e-12) continue;
+      const sx = -A[0], sy = -A[1], sz = -A[2], u = (sx * hx + sy * hy + sz * hz) / q; if (u < -1e-4 || u > 1.0001) continue; const kx = sy * ez - sz * ey, ky = sz * ex - sx * ez, kz = sx * ey - sy * ex, v = (d[0] * kx + d[1] * ky + d[2] * kz) / q; if (v < -1e-4 || u + v > 1.0001) continue; far = max(far, (gx * kx + gy * ky + gz * kz) / q);
+    }
     R[j * (CU + 1) + i] = far ? (abs(d[2]) > .55 && abs(d[1]) < .6 ? min(far, round) : far) : round;
   }
   return R;

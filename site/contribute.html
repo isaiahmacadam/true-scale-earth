@@ -1226,8 +1226,7 @@
         press();
         go({});
       };
-      const helped = [...new Set(D.helpers.map((h) => h.who))].filter((w) => w !== D.repo.split('/')[0]);
-      if (helped.length) $('#who').textContent = ` · With help from ${helped.join(', ')}`;
+      if (D.helped.length) $('#who').textContent = ` · With help from ${D.helped.join(', ')}`;
       $('#best').addEventListener('error', () => ($('#best').hidden = true));
       if ($('#best').complete && !$('#best').naturalWidth) $('#best').hidden = true;
 
