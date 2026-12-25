@@ -1,0 +1,262 @@
+From 1b4230005a2645529861dfa46b5e31d8a6d25324 Mon Sep 17 00:00:00 2001
+From: Isaiah Macadam <74814545+isaiahmacadam@users.noreply.github.com>
+Date: Fri, 25 Dec 2026 02:28:32 +0000
+Subject: [PATCH] The city opens much sooner in Firefox on Windows, and takes
+ 130 MB less memory
+
+Windows translates every drawing program in its own, slower way, and Firefox holds the page meanwhile. The program of streets and ground took 134 s of a start
+of 261 s there, because the noise in the rock of the cliffs and in the foam on the beach was written out up to twelve times. The formulas are the same,
+in far fewer steps: noise works out its four corners and four octaves at once, the two sides of a cliff and the six waves are loops, and the net of foam is made
+once. On Windows the ground now takes 39 s. The surfaces (brick, asphalt, bark) get one small program each: 2.3 s instead of 8.5 s in all, the same to the last dot.
+
+In memory: the map of the street lights (54 MB) is made at the first dusk, and the map of roofs goes to the graphics card in strips instead of being held twice.
+
+AI model: Claude Opus 5.6
+Co-Authored-By: Claude <noreply@anthropic.com>
+---
+ src/core/materials.js | 15 +++++++++++----
+ src/core/shared.js    | 10 ++++++++--
+ src/core/surfaces.js  |  9 +++++----
+ src/main.js           | 24 +++++++++++++-----------
+ src/world/lamps.js    | 19 ++++++++++++++-----
+ src/world/shore.js    | 19 +++++++++++--------
+ 6 files changed, 62 insertions(+), 34 deletions(-)
+
+diff --git a/src/core/materials.js b/src/core/materials.js
+index 585160e..0f1cfdf 100644
+--- a/src/core/materials.js
++++ b/src/core/materials.js
+@@ -72,8 +72,9 @@ ${FLOOR}
+       float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
+       if (crag > 0.) {
+         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
+-        #define SIDES(f) (side < .001 ? f(a_) : side > .999 ? f(b_) : mix(f(a_), f(b_), side))
+-        #define BULGE(v) (fbm(v * vec2(.16, .22)) * 1.5 + fbm(v * vec2(.7, .5) + 5.) * .25 + near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, CRACK(v)))))
++        side = side < .001 ? 0. : side > .999 ? 1. : side;
++        #define SIDES(f) (side <= 0. ? f(a_) : side >= 1. ? f(b_) : mix(f(a_), f(b_), side))
++        #define BULGE(v) (fbm(v * vec2(.16, .22)) * 1.5 + fbm(v * vec2(.7, .5) + 5.) * .25)
+         // cracks along the beds of the rock and a few across them
+         #define CRACK(v) min(abs(vnoise(v * vec2(.05, .55) + fbm(v * vec2(.5, 1.3)) * .22) - .5) * 1.4 + step(vnoise(v * .17 + 3.), .56), abs(vnoise(v * vec2(.42, .035) + fbm(v * vec2(1.3, .5) + 7.) * .20 + 60.) - .5) * 1.4 + step(vnoise(v * vec2(.21, .1) + 80.), .60))
+         // blocks that broke away leave edges and corners, not only soft bulges
+@@ -84,12 +85,18 @@ ${FLOOR}
+         #define WASH(v) fbm(v * vec2(.10, .13) + 47.)
+         #define GRIT(v) (vnoise(v * 7.) * .35 + vnoise(v * 23.) * .35 + vnoise(v * 71.) * .3)
+         #define SPECK(v) (texture(uSurf, vec3(v / 2.3, ${L('path')})).rgb * texture(uSurf, vec3(v.yx / 7.9 + .37, ${L('path')})).rgb)
+-        float high = SIDES(BULGE), stain = SIDES(STAIN), wash = SIDES(WASH), dot_ = length(dFdx(vW)) + length(dFdy(vW)), crease_ = SIDES(CREASE) * (1. - smoothstep(.12, .45, dot_)), fine_ = 1. - smoothstep(.03, .11, dot_), chip_ = fine_ > 0. ? SIDES(CHIP) * fine_ : 0.; high -= crease_ * .42 + chip_ * .10;
++        float dot_ = length(dFdx(vW)) + length(dFdy(vW)), fine_ = 1. - smoothstep(.03, .11, dot_), high = 0., stain = 0., wash = 0., crease_ = 0., chip_ = 0., lichen_ = 0., grain_ = 0., split_ = 0.;
++        // Seen from two sides, and mixed where the rock turns. As a loop, because all this noise written out four times took Windows two minutes to translate, and nobody gets into the city before
++        for (int k = side < 1. ? 0 : 1, end_ = side > 0. ? 2 : 1; k < end_; k++) {
++          vec2 v = k == 0 ? a_ : b_; float w = k == 0 ? 1. - side : side; high += BULGE(v) * w; stain += STAIN(v) * w; wash += WASH(v) * w; crease_ += CREASE(v) * w; lichen_ += LICHEN(v) * w; if (fine_ > 0.) chip_ += CHIP(v) * w;
++          if (near_c > 0.) { float crack = CRACK(v); high += near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, crack))) * w; split_ += crack * w; grain_ += GRIT(v) * w; }
++        }
++        crease_ *= 1. - smoothstep(.12, .45, dot_); chip_ *= fine_; high -= crease_ * .42 + chip_ * .10;
+         // it broke along its beds: a groove in the shade under each ledge, and ferns and grass where soil lies on it
+         float along_ = vW.x - vW.z, bed_ = vW.y * .46 + (vW.x + vW.z) * .03 + vnoise(vec2(vW.y * .33, 3.)) * 1.3 + fbm(vec2(along_ * .055, vW.y * .04)) * 3.4 + fbm(vec2(along_ * .42, vW.y * .3) + 9.) * .75, step_ = floor(bed_), up_ = bed_ - step_, ledge_ = smoothstep(.44, .66, vnoise(vec2(along_ * .15 + step_ * 7.3, step_ * 3.1))) * (1. - smoothstep(.12, .4, length(vec2(dFdx(vW.y), dFdy(vW.y))))), lip_ = smoothstep(.0, .16, up_) * (1. - smoothstep(.80, 1., up_)), tuft_ = ledge_ * (1. - smoothstep(.05, .34, min(up_, (1. - up_) * 1.5))) * smoothstep(.50, .64, vnoise(vec2(along_ * .7 + step_ * 5., vW.y * .5)) * .55 + vnoise(vec2(along_ * 3.1, vW.y * 4.)) * .45);
+         high += ledge_ * lip_ * .6;
+         vec3 stone_ = mix(vec3(.235, .185, .138), vec3(.455, .375, .275), smoothstep(.3, .72, stain)); stone_ = mix(stone_, vec3(.235, .24, .25), smoothstep(.52, .70, wash) * .65);
+-        stone_ *= SIDES(SPECK) / vec3(.0250, .0228, .0192) * mix(1.10, .66, smoothstep(.70, 1., crease_)) * mix(1.06, .78, smoothstep(.72, 1., chip_)) * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, SIDES(LICHEN)) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { float grain_ = SIDES(GRIT), split_ = SIDES(CRACK); stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
++        stone_ *= SIDES(SPECK) / vec3(.0250, .0228, .0192) * mix(1.10, .66, smoothstep(.70, 1., crease_)) * mix(1.06, .78, smoothstep(.72, 1., chip_)) * mix(.85, 1.1, fract(high * 3.) * .15 + high * .5); stone_ = mix(stone_, vec3(.088, .080, .070), smoothstep(.50, .66, lichen_) * .72); stone_ = mix(stone_, vec3(.07, .10, .035), smoothstep(.62, .5, stain) * smoothstep(.5, .7, wash) * .5); stone_ *= mix(1., mix(.42, 1.08, smoothstep(.0, .22, up_) * (1. - .6 * smoothstep(.93, 1., up_))), ledge_ * .8); stone_ = mix(stone_, mix(vec3(.040, .070, .018), vec3(.10, .125, .038), vnoise(vW.xz * 5. + vW.y * 7.)), tuft_ * .9); if (near_c > 0.) { stone_ *= mix(1., mix(.70, 1.24, grain_), near_c) * mix(1., .45, (1. - smoothstep(.0, .022, split_)) * near_c); }
+         vec3 dx_ = dFdx(vW), dy_ = dFdy(vW), r1 = cross(dy_, N), r2 = cross(N, dx_); float dt_ = dot(dx_, r1); bump_ = normalize(abs(dt_) * N - clamp(sign(dt_) * (dFdx(high) * r1 + dFdy(high) * r2), -abs(dt_), abs(dt_)) * .8);
+         bump_ = normalize(mix(N, bump_, mix(.35, 1., smoothstep(.02, .30, dot(N, uSun)))));      // where the sun only grazes the rock, a bump would shine alone
+         col = mix(col, stone_, crag); r = mix(r, .92, crag);
+diff --git a/src/core/shared.js b/src/core/shared.js
+index d24f43a..7e69cd0 100644
+--- a/src/core/shared.js
++++ b/src/core/shared.js
+@@ -33,8 +33,14 @@ uniform highp sampler2DArray uSurf, uSurfN;
+ float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
+ float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+ vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
+-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + 1.), f.x), f.y); }
+-float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }
++// The noise is in every surface, over two hundred times in the ground alone. So the four corners are worked out together, and in fbm() the four sizes too: the same numbers from a third
++// of the steps. Windows translates each of these steps by itself, and needed minutes for the ground.
++vec4 h21x4(vec4 x, vec4 y){ x = fract(x * .1031); y = fract(y * .1031); vec4 d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33); return fract((x + d + (y + d)) * (x + d)); }
++float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = h21x4(i.x + vec4(0., 1., 0., 1.), i.y + vec4(0., 0., 1., 1.)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
++float fbm(vec2 p){
++  vec4 x = p.x * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), y = p.y * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), i = floor(x), j = floor(y); x -= i; y -= j; x = x * x * (3. - 2. * x); y = y * y * (3. - 2. * y);
++  return dot(mix(mix(h21x4(i, j), h21x4(i + 1., j), x), mix(h21x4(i, j + 1.), h21x4(i + 1., j + 1.), x), y), vec4(.5, .25, .125, .0625));
++}
+ ${SKY}uniform sampler2D uSkyA, uSkyB, uSkySoft; uniform float uSkyMix;
+ // rgb: the light of the sky with its clouds, a: how much of the sun, moon and stars shows through
+ vec4 skyMap(vec3 d, float soft){ vec2 u = skyPlace(d); return mix(textureLod(uSkyA, u, soft), textureLod(uSkyB, u, soft), uSkyMix); }
+diff --git a/src/core/surfaces.js b/src/core/surfaces.js
+index 56ca5e0..8cb256b 100644
+--- a/src/core/surfaces.js
++++ b/src/core/surfaces.js
+@@ -92,16 +92,17 @@ export async function drawSurfaces(renderer, size = 512) {
+   const n = SURFACES.length, layered = (colorSpace) => { const t = new THREE.WebGLArrayRenderTarget(size, size, n, { depthBuffer: false, colorSpace, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping }); t.texture.anisotropy = 8; return t; };
+   const color = layered(THREE.SRGBColorSpace), relief = layered(THREE.NoColorSpace), work = new THREE.WebGLRenderTarget(size, size, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+   const pass = (body, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, depthTest: false, depthWrite: false, uniforms, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `precision highp float; precision highp int; out vec4 o;\n${body}` });
+-  const draw = pass(`uniform int uLayer; uniform float uSize;\n${NOISE}\nvoid main(){ vec2 uv = gl_FragCoord.xy / uSize; vec3 c = vec3(0.); float h = 0.;\n${SURFACES.map(([, , , code], i) => `${i ? 'else ' : ''}if (uLayer == ${i}) { ${code} }`).join('\n')}\no = vec4(clamp(c, 0., 1.), h); }`, { uLayer: { value: 0 }, uSize: { value: size } });
++  // one small program for each surface: all of them in one took Windows 8.5 s to translate, one by one it is 2.3 s, with the page free in between
++  const draws = SURFACES.map(([, , , code]) => pass(`uniform float uSize;\n${NOISE}\nvoid main(){ vec2 uv = gl_FragCoord.xy / uSize; vec3 c = vec3(0.); float h = 0.;\n${code}\no = vec4(clamp(c, 0., 1.), h); }`, { uSize: { value: size } }));
+   const paint = pass('uniform sampler2D uWork; void main(){ vec3 c = texelFetch(uWork, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }', { uWork: { value: work.texture } });
+   const carve = pass(`uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
+     void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, 1.); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
+   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), pause = () => new Promise((go) => setTimeout(go)); quad.frustumCulled = false; scene.add(quad);
+   // whatever else is drawn in between finds the renderer as it was
+   const own = (f) => { const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; try { return f(); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; } };
+-  await Promise.all([[draw, work], [paint, color], [carve, relief]].map(([mat, target]) => own(() => { quad.material = mat; renderer.setRenderTarget(target, 0); return renderer.compileAsync(scene, eye); }))).catch(() => {});
++  await Promise.all([...draws.map((m) => [m, work]), [paint, color], [carve, relief]].map(([mat, target]) => own(() => { quad.material = mat; renderer.setRenderTarget(target, 0); return renderer.compileAsync(scene, eye); }))).catch(() => {});
+   const go = (mat, target, layer) => { quad.material = mat; renderer.setRenderTarget(target, layer); renderer.render(scene, eye); };
+-  for (const [i, [, rough, strength]] of SURFACES.entries()) { color.texture.generateMipmaps = relief.texture.generateMipmaps = i === n - 1; own(() => { draw.uniforms.uLayer.value = i; carve.uniforms.uLook.value.set(rough, strength); go(draw, work, 0); go(paint, color, i); go(carve, relief, i); }); if (i % 4 === 3) await pause(); }
+-  quad.geometry.dispose(); work.dispose(); for (const m of [draw, paint, carve]) m.dispose();
++  for (const [i, [, rough, strength]] of SURFACES.entries()) { color.texture.generateMipmaps = relief.texture.generateMipmaps = i === n - 1; own(() => { carve.uniforms.uLook.value.set(rough, strength); go(draws[i], work, 0); go(paint, color, i); go(carve, relief, i); }); await pause(); }
++  quad.geometry.dispose(); work.dispose(); for (const m of [...draws, paint, carve]) m.dispose();
+   return { color: color.texture, relief: relief.texture };
+ }
+diff --git a/src/main.js b/src/main.js
+index f243da6..48375e1 100644
+--- a/src/main.js
++++ b/src/main.js
+@@ -5,7 +5,7 @@ import { Pace, named, resolutions } from './core/steady.js';
+ import { watch, cut, ending, lighter, startLight } from './core/watch.js';
+ import * as THREE from 'three';
+ import { U } from './core/shared.js';
+-import { onto } from './core/piece.js';
++import { onto, piece } from './core/piece.js';
+ import { fileOf, load, news, EXT } from './city/format.js';
+ import { take, BASE, CITY } from './core/ahead.js';
+ import { way } from './intro/way.js';
+@@ -78,17 +78,19 @@ const MIRROR = { phone: 0, low: 0, medium: 1, high: 1, ultra: 2 };      // how w
+ 
+ // How open the sky is, roof heights and tree heights, 2 m a cell. Sky and treetops come twice: at 4 m for the start, and at 2 m once the ride can begin.
+ // Small: 4 m a cell for a phone, which saves 32 MB of its graphics memory; the highest of four roofs counts, so that none gets lost.
++// The whole map is 60 MB, so it is never put together here: it goes to the graphics card in strips, and of all this only the roofs stay until the finer maps are there.
+ function cityMaps({ sky, roof: roofs, tree, meta: { w: W, h: H, open: coarse, treecell = 2 } }, small) {
+-  const fine = small ? 2 : 1, side = 2 * fine, w = W / fine | 0, h = H / fine | 0, roof = small ? new Uint8Array(w * h) : roofs;
+-  if (small) for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const o = 2 * (j * W + i); roof[k] = Math.max(roofs[o], roofs[o + 1], roofs[o + W], roofs[o + W + 1]); }
+-  const d = new Uint8Array(w * h * 4), t = new THREE.DataTexture(d, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; for (let k = 0; k < w * h; k++) d[k * 4 + 1] = roof[k];
+-  t.leaves = (v, cell) => { const s = cell / side, n = w / s | 0; for (let j = 0, k = 0; j < h; j++) for (let i = 0, o = (j / s | 0) * n; i < w; i++, k++) d[k * 4 + 2] = v[o + (i / s | 0)]; };
+-  t.open = (v, { w: n, full, cell }) => {               // each number is the change against its neighbours to the left and below
+-    for (let j = 0, k = 0; k < v.length; j++) for (let i = 0, run = 0; i < n; i++, k++) { run += v[k]; v[k] = run + (j ? v[k - n] : 0); }
+-    const s = cell / side; for (let j = 0, k = 0; j < h; j++) for (let i = 0, o = (j / s | 0) * n; i < w; i++, k++) d[k * 4] = v[o + (i / s | 0)] * 255 / full; t.needsUpdate = true;
++  const fine = small ? 2 : 1, side = 2 * fine, w = W / fine | 0, h = H / fine | 0, ROWS = 128, t = new THREE.DataTexture(null, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.source.dataReady = false; t.needsUpdate = true;
++  const roof = (i, j) => { if (!small) return roofs[j * W + i]; const o = 2 * (j * W + i); return Math.max(roofs[o], roofs[o + 1], roofs[o + W], roofs[o + W + 1]); };
++  const lay = (v, { w: n, full, cell }, leaves, treecell) => {
++    for (let j = 0, k = 0; k < v.length; j++) for (let i = 0, run = 0; i < n; i++, k++) { run += v[k]; v[k] = run + (j ? v[k - n] : 0); }      // each number is the change against its neighbours to the left and below
++    const d = new Uint8Array(w * ROWS * 4), s = cell / side, l = treecell / side, m = w / l | 0;
++    for (let from = 0; from < h; from += ROWS) {
++      const rows = Math.min(ROWS, h - from); for (let j = from, k = 0; j < from + rows; j++) for (let i = 0, o = (j / s | 0) * n, q = (j / l | 0) * m; i < w; i++, k += 4) { d[k] = v[o + (i / s | 0)] * 255 / full; d[k + 1] = roof(i, j); d[k + 2] = leaves[q + (i / l | 0)]; }
++      piece(t, rows < ROWS ? d.subarray(0, w * rows * 4) : d, w, rows, 0, from);
++    }
+   };
+-  const release = () => { t.onUpdate = () => { t.image = { data: null, width: w, height: h }; t.onUpdate = t.leaves = t.open = t.last = null; }; };
+-  t.leaves(tree, treecell); t.open(sky, coarse); if (small) release(); else t.last = (v, leaves, m) => { t.leaves(leaves, m.cell); t.open(v, m); release(); }; return t;      // from then on only the graphics card holds it
++  lay(sky, coarse, tree, treecell); t.last = small ? null : (v, leaves, m) => { t.last = null; lay(v, m, leaves, m.cell); roofs = null; }; return t;
+ }
+ 
+ // once the page has been seen as it is now, or soon after where nobody looks
+@@ -350,7 +352,7 @@ async function main() {
+   const FULL = 6.5e6;
+   // A canvas that gets a new size is empty until something is drawn on it. So it gets its size here, right before the drawing, and nowhere else.
+   const inSight = new Views(scene);
+-  function draw() { if (!fits) { fits = true; const full = finish && TOUCH[quality]?.grow ? Math.max(dpr, Math.min(screenDots, QUALITY[quality].dpr, Math.sqrt(FULL / (size[0] * size[1])))) : dpr; if (finish) finish.share = dpr / full; const now = [full, ...size].join(); if (now !== canvas.shape) { canvas.shape = now; renderer.setPixelRatio(full); renderer.setSize(...size, false); } } renderer.info.reset(); inSight.update(camera); lookOut(camera, game.whole ? null : skyline, city); if (finish) finish.draw(scene, camera); else { renderer.render(scene, camera); if (!spare) past.copy(camera); } if (lens) lens.draw(); }
++  function draw() { if (!fits) { fits = true; const full = finish && TOUCH[quality]?.grow ? Math.max(dpr, Math.min(screenDots, QUALITY[quality].dpr, Math.sqrt(FULL / (size[0] * size[1])))) : dpr; if (finish) finish.share = dpr / full; const now = [full, ...size].join(); if (now !== canvas.shape) { canvas.shape = now; renderer.setPixelRatio(full); renderer.setSize(...size, false); } } lamps.pour(); renderer.info.reset(); inSight.update(camera); lookOut(camera, game.whole ? null : skyline, city); if (finish) finish.draw(scene, camera); else { renderer.render(scene, camera); if (!spare) past.copy(camera); } if (lens) lens.draw(); }
+ 
+   // how long one picture takes at this sharpness: asking for one of its dots waits until the graphics card is done with all of them
+   const dot = new Uint8Array(4); function probe(at) { if (dpr !== at || !fits) { dpr = at; resize(); draw(); } const gl = renderer.getContext(), t = performance.now(); draw(); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); return performance.now() - t; }
+diff --git a/src/world/lamps.js b/src/world/lamps.js
+index 4dbdb94..85129d7 100644
+--- a/src/world/lamps.js
++++ b/src/world/lamps.js
+@@ -13,8 +13,7 @@ export const SHORE = 42;      // how close to the water a lamp must be to mirror
+ export class Lamps {
+   constructor(renderer, scene, man, terrain, CELL = 3) {      // metres, the size of a map cell
+     this.r = renderer; this.scene = scene; this.terrain = terrain; this.sea = man.seaLevel; this.list = []; this.bulbs = []; const [x0, y0, x1, y1] = man.extent;
+-    // For each spot: the light that falls on it, and weighted by that light the height of its lamps and the way to them.
+-    this.rt = new THREE.WebGLRenderTarget(Math.round((x1 - x0) / CELL), Math.round((y1 - y0) / CELL), { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uLamps.value = this.rt.texture;
++    this.map = [Math.round((x1 - x0) / CELL), Math.round((y1 - y0) / CELL)]; this.rt = null; this.waits = [];      // the map of light is made at the first dusk, see pour()
+     this.cam = new THREE.OrthographicCamera(x0, x1, y1, y0, -1, 1); this.sc = new THREE.Scene();
+     this.pool = new THREE.ShaderMaterial({ blending: THREE.CustomBlending, blendEquation: THREE.AddEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, depthTest: false, transparent: true,
+       vertexShader: 'attribute vec4 lamp; varying vec4 vL; void main(){ vL = lamp; gl_Position = projectionMatrix * viewMatrix * vec4(position.xy, 0., 1.); gl_PointSize = lamp.x * 2. / ' + CELL.toFixed(1) + '; }',
+@@ -26,7 +25,6 @@ export class Lamps {
+       vertexShader: 'uniform float uPx, uRain; attribute float red; varying float vF, vR; void main(){ vR = red; vec4 p = viewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = -p.z, s = uPx * (1.5 + uRain * 1.3) / d; gl_PointSize = clamp(s, 1.6, 120.); vF = smoothstep(3., 14., d) * clamp(s / 1.6, red > .5 ? .75 : .12, 1.); if (red > .5) gl_PointSize = clamp(s * 1.4, 3.2, 22.); }',
+       fragmentShader: 'uniform float uNight; varying float vF, vR; void main(){ float d = length(gl_PointCoord - .5) * 2., k = pow(max(1. - d, 0.), 2.6); gl_FragColor = vec4(mix(vec3(1., .85, .64) * .75, vec3(1.6, .05, .03), vR) * k * vF * uNight, 1.); }' });
+     this.paths = import('./lamp-paths.js').then(({ Paths }) => new Paths(this)).catch((e) => { console.error('lamp paths', e); return { add() {}, show() {} }; });      // the paths of light on the water, not needed for the start
+-    renderer.setRenderTarget(this.rt); const was = renderer.getClearColor(new THREE.Color()), al = renderer.getClearAlpha(); renderer.setClearColor(0, 0); renderer.clear(); renderer.setClearColor(was, al); renderer.setRenderTarget(null);
+   }
+ 
+   wet(x, y) { return this.terrain.ground(x, y) < this.sea + .25; }
+@@ -45,12 +43,23 @@ export class Lamps {
+   // lights of a tile or a landmark: { x, y, z: height of the light, h: that height above its ground, reach, power, glow: seen from afar }
+   add(list, group, red = []) {
+     if (!list.length && !red.length) return; const seen = list.filter((l) => l.glow), at = (l) => l.flatMap(({ x, y, z }) => [x, z, -y]), shore = seen.filter((l) => this.byWater(l.x, l.y));
+-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.x, l.y, 0]), 3)); g.setAttribute('lamp', new THREE.Float32BufferAttribute(list.flatMap((l) => [l.reach, l.h, l.z, l.power]), 4)); this.sc.clear(); const p = new THREE.Points(g, this.pool); p.frustumCulled = false; this.sc.add(p);
+-    const old = this.r.getRenderTarget(), ac = this.r.autoClear; this.r.autoClear = false; this.r.setRenderTarget(this.rt); this.r.render(this.sc, this.cam); this.r.setRenderTarget(old); this.r.autoClear = ac; g.dispose();
++    if (list.length) this.waits.push(new Float32Array(list.flatMap((l) => [l.x, l.y, l.reach, l.h, l.z, l.power])));
+     if (seen.length) this.bulbs.push([group, at(seen)]);
+     if (seen.length || red.length) { const h = new THREE.BufferGeometry(), p = [...at(seen), ...red]; h.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); h.setAttribute('red', new THREE.Float32BufferAttribute(Array.from({ length: p.length / 3 }, (_, i) => +(i >= seen.length)), 1)); this.show(group, new THREE.Points(h, this.glow)); }
+     if (shore.length) this.paths.then((p) => p.add(shore, group));
+   }
++  // Before each picture. By day nothing reads the map of light, and it takes 54 MB of the graphics card: nearly every visit begins by day. So the lamps wait in a list until dusk
++  // and then go onto it all at once, later ones as they come.
++  pour() {
++    if (!(U.uNight.value > 0) || !this.waits.length) return; const r = this.r, old = r.getRenderTarget(), ac = r.autoClear;
++    if (!this.rt) {      // For each spot: the light that falls on it, and weighted by that light the height of its lamps and the way to them.
++      this.rt = new THREE.WebGLRenderTarget(...this.map, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }); U.uLamps.value = this.rt.texture;
++      const was = r.getClearColor(new THREE.Color()), al = r.getClearAlpha(); r.setClearColor(0, 0); r.setRenderTarget(this.rt); r.clear(); r.setClearColor(was, al);
++    }
++    const all = this.waits.splice(0), n = all.reduce((a, l) => a + l.length, 0) / 6, at = new Float32Array(n * 3), lamp = new Float32Array(n * 4); let k = 0; for (const l of all) for (let i = 0; i < l.length; i += 6, k++) { at.set([l[i], l[i + 1]], k * 3); lamp.set(l.subarray(i + 2, i + 6), k * 4); }
++    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(at, 3)); g.setAttribute('lamp', new THREE.BufferAttribute(lamp, 4)); this.sc.clear(); const p = new THREE.Points(g, this.pool); p.frustumCulled = false; this.sc.add(p);
++    r.autoClear = false; r.setRenderTarget(this.rt); r.render(this.sc, this.cam); r.setRenderTarget(old); r.autoClear = ac; this.sc.clear(); g.dispose();
++  }
+   show(group, m, order = 5) { m.renderOrder = order; m.visible = U.uNight.value > .05; group.add(m); this.list.push(m); }
+ 
+   // lit shop windows shine on the sidewalk: a few soft lights along every shop front
+diff --git a/src/world/shore.js b/src/world/shore.js
+index 32aa664..d652967 100644
+--- a/src/world/shore.js
++++ b/src/world/shore.js
+@@ -36,21 +36,24 @@ vec4 beachAt(vec2 c){ return texture2D(uBeach, (c - uBeachAt.xy) * uBeachAt.zw)
+ float later(vec2 c){ return 1.1 * sin(c.x * .021 + c.y * .013) + .7 * sin(c.y * .037 - c.x * .011 + 2.); }
+ // threads of foam around open holes, torn apart as it gets less, and made of bubbles close by (grain: 1 at one's feet, 0 further off)
+ float grain = 0.;
+-float lace(vec2 c, float much){ if (much < .02) return 0.; vec2 q = c + vec2(vnoise(c * 1.7), vnoise(c * 1.7 + 9.)) * .5 + vec2(vnoise(c * 7.), vnoise(c * 7. + 4.)) * .10; float a = abs(vnoise(q * 3.7) - .5) * 2., b = abs(vnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * vnoise(c * 4.3 + 2.);
+-  if (grain > 0.) net -= grain * (.34 * vnoise(c * 31.) + .22 * vnoise(c * 74.) - .22);
+-  return smoothstep(1. - much, 1.22 - much * .6, net) * smoothstep(0., .4, much); }`;
++float lacy(vec2 c){ vec2 q = c + vec2(vnoise(c * 1.7), vnoise(c * 1.7 + 9.)) * .5 + vec2(vnoise(c * 7.), vnoise(c * 7. + 4.)) * .10; float a = abs(vnoise(q * 3.7) - .5) * 2., b = abs(vnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * vnoise(c * 4.3 + 2.);
++  if (grain > 0.) net -= grain * (.34 * vnoise(c * 31.) + .22 * vnoise(c * 74.) - .22); return net; }
++// how much foam lies there, of a net that lacy() gave. The net is the same for all waves, so it is made once and not in their loop: written out for each wave it held up Windows for a minute
++float lace(float net, float much){ return much < .02 ? 0. : smoothstep(1. - much, 1.22 - much * .6, net) * smoothstep(0., .4, much); }`;
+ // what happens to the sand at c, h metres above the still water. x: depth of the water over it, y: how wet it is, z: foam
+ export const SAND = /* glsl */`
+ vec3 swash(vec2 c, float h, float wear){
+-  vec3 o = vec3(0.); float off = later(c);
++  vec3 o = vec3(0.); float off = later(c), lips = 0., much = 0., lines = 0.;
+   for (int i = 0; i < ${WAVES}; i++) {
+     vec4 w = uSwash[i]; float a = w.x - off; if (a < 0. || w.y <= 0.) continue; float top = w.y * ${HIGH} * wear * (.62 + .5 * vnoise(c * .19 + w.w * 7.) + .22 * vnoise(c * .83 + w.w * 3.)); if (h > top + .03) continue;
+     float up = w.z, back = up * 2.1, reach = a < up ? sin(1.5708 * a / up) : max(0., cos(1.5708 * (a - up) / back)), deep = top * reach - h, met = up * .6366 * asin(clamp(h / top, 0., 1.)), since = a - met, gone = a - up - back * .6366 * acos(clamp(h / top, 0., 1.));
+     o.x = max(o.x, deep * .55); if (since < 0.) continue;
+     o.y = max(o.y, exp(-max(gone, 0.) / 14.) * (1. - smoothstep(top - .01, top + .015, h)));
+     float lip = (1. - smoothstep(.004, .045, deep)) * step(-.004, deep) * (a < up ? 1. : .45), left = exp(-since / 2.8) * .68, line = (1. - smoothstep(.004, .022, abs(h - top + .01))) * smoothstep(up * .8, up, a) * exp(-(a - up) / 5.) * .8;
+-    o.z = max(o.z, max(lip * (.6 + .4 * vnoise(c * 9.)) * (1. - grain * .45 * vnoise(c * 43.)), max(lace(c, left * (deep > 0. ? 1. : .75)), line * lace(c * 1.6, .85))));
++    lips = max(lips, lip); much = max(much, left * (deep > 0. ? 1. : .75)); lines = max(lines, line);
+   }
++  if (lips > 0.) o.z = lips * (.6 + .4 * vnoise(c * 9.)) * (1. - grain * .45 * vnoise(c * 43.));
++  if (much >= .02) o.z = max(o.z, lace(lacy(c), much)); if (lines > 0.) o.z = max(o.z, lines * lace(lacy(c * 1.6), .85));
+   return o;
+ }`;
+ // How sand looks from the lawn down to the water, inside the ground's shader: trodden and dry above, smoother and firmer on the
+@@ -82,14 +85,14 @@ export const SANDY = /* glsl */`
+ export const COMING = /* glsl */`
+ float thick = 99., bulk = 0.;      // m of water from the front of the wave to its back, at this height. bulk, m2: how broad the top of a low wave is, where light dives into the water instead of coming out at the back
+ vec3 coming(vec2 c, float d, float wear, float deep){
+-  vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d);
++  vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d), net = lacy(c);
+   for (int i = 0; i < ${WAVES}; i++) {
+     vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);
+     float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));
+     if (e * high > .4 * o.x) { float back = .75 + r * .08, m = 2. * r / ${PACE}; if (q < 0.) thick = -q * (1. + back / wide) * m; else if (storm < 1.) thick = mix(q * (1. + (.32 + r * .05) / back) * m, 99., storm); bulk = (1. - storm) * back * back * m * m; } o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
+     float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (vnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, vnoise(c * .07 + w.w * 3.) + w.y * .3);
+-    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(c, .8 * exp(-max(q, 0.) / 2.2))));
+-      if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(c, .95 * exp(-max(q, 0.) / 4.)))); } }
++    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(net, .8 * exp(-max(q, 0.) / 2.2))));
++      if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(net, .95 * exp(-max(q, 0.) / 4.)))); } }
+   }
+   return o;
+ }`;
+-- 
+2.43.0
+
