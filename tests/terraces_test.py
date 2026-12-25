@@ -26,6 +26,10 @@ road = shapely.box(X0 - OX + 40, Y0 - OY, X0 - OX + 80, Y0 - OY + 60); assert bu
 across = lambda y, x0, x1: shapely.LineString([(X0 - OX + x0, Y0 - OY + y), (X0 - OX + x1, Y0 - OY + y)])
 assert build(wall, ways=[across(60, 20, 100)])[1].is_empty, "a wall shuts a path that goes straight over the edge"
 assert build(wall, ways=[across(60, 20, 55)])[1].area > 1000, "a path that stays on the upper level costs the wall"
+# broad steps go through the wall: the gap is as wide as they are, and the wall goes on to both sides
+rise = [(across(60, 50, 70), 5.)]; edge = [p for r in terraces.find(ndi.gaussian_filter(np.tile(wall.reshape(N, 2).mean(axis=1), (N, 1)), 3), np.tile(wall.reshape(N, 2).mean(axis=1), (N, 1)), none, none, [], X0 - OX, Y0 - OY, rise) for p in r["p"]]; away = [abs(p[1] - (Y0 - OY + 60)) for p in edge if abs(p[0] - (X0 - OX + 60)) < 3]
+assert away and 5 < min(away) < 8, "a wall runs across broad steps, or stops too early"
+stub = [(across(60, 59.5, 60.5), 2.)]; assert min(abs(p[1] - (Y0 - OY + 60)) for r in terraces.find(ndi.gaussian_filter(np.tile(wall.reshape(N, 2).mean(axis=1), (N, 1)), 3), np.tile(wall.reshape(N, 2).mean(axis=1), (N, 1)), none, none, [], X0 - OX, Y0 - OY, stub) for p in r["p"]) < 1, "a stub of steps, 1 m long on the map, takes a high wall away"
 # the wall ends where the lower side has climbed up to the terrace: from there on nobody rides over an edge
 up = np.clip((np.arange(N * 2) / 2 - 45) / 35, 0, 1)[:, None] * 7; scan = np.where(x < 60, 13., 6 + up).astype(np.float32); land = ndi.gaussian_filter(scan.reshape(N, 2, N, 2).mean(axis=(1, 3)), 3)
 area, high, low = terraces.build(land, scan, none, none, [], shapely.Polygon(), lambda low: low, [], none); rim = terraces.rim(area, high, low); mine = shapely.contains_xy(area, *(g + .5 + o for g, o in zip(np.meshgrid(np.arange(N), np.arange(N)), (X0 - OX, Y0 - OY))))
@@ -42,9 +46,14 @@ assert len(terraces.join([half(10, 40), half(50, 90)], [shapely.Point(63, 45)]))
 import spans
 x0, y0 = X0 - OX, Y0 - OY; ground, bridge = shapely.box(x0 + 40, y0 + 40, x0 + 80, y0 + 60), shapely.box(x0 + 40, y0 + 61, x0 + 80, y0 + 75); deck = np.full((H // 2, W // 2), np.nan, np.float32); deck[38:59, 38:82] = 6; deck[59:77, 38:82] = 37
 new = terraces.margin(deck, ground, bridge); assert (new[40:61, 40:80] == 6).all() and (new[62:75, 40:80] == 37).all(), "each keeps its own height"
+grazed = shapely.box(x0 + 40, y0 + 60.9, x0 + 80, y0 + 75); assert (terraces.margin(deck, ground, grazed)[40:61, 40:80] == 6).all(), "a cell that the bridge only just touches is still the terrace's"
 flat = np.where(np.isfinite(deck), 6, np.nan); assert np.array_equal(terraces.margin(flat, ground, bridge), flat, equal_nan=True) and spans.ledges(bridge, ground, flat[::2, ::2]) == [], "at one height nothing changes"
 slit = shapely.union_all(spans.ledges(bridge, ground, new[::2, ::2])); line = shapely.LineString([(x0 + 41, y0 + 60.75), (x0 + 79, y0 + 60.75)]); assert line.within(slit.buffer(.05)) and slit.length < 48 and slit.intersection(bridge).length < .1, "the slit runs between the two, beside the bridge and a little way round its corners"
 turned = ground.difference(shapely.box(x0 + 60, y0 + 57.5, x0 + 81, y0 + 61)); slit = shapely.union_all(spans.ledges(bridge, turned, new[::2, ::2])); assert 61 < slit.bounds[2] - x0 < 81, "and on past the corner where the terrace turns away, as long as its heights reach the bridge"
 # a belt of shrubs has a flat top and a sharp edge too, but it is leaves
 line = np.column_stack([np.full(30, 60.), np.arange(30, 60)]).astype(float); belt = np.zeros((N, N), bool); belt[:, 52:60] = True; assert terraces.hedge(line, belt, 0, 0) and not terraces.hedge(line[::-1], belt, 0, 0) and not terraces.hedge(line, none, 0, 0), "leaves behind the edge are a hedge, leaves at its foot are not"
 print("terraces ok")
+# the scan is confused for a few metres at a corner or under a tree: the terrace stays level there, and one that slopes keeps its slope
+z = np.full(60, 13.); z[20:29] -= .8; z[40:46] += .5; assert np.ptp(terraces.level(z)) < 1e-9, "a terrace dips where the scan is confused"
+z = np.linspace(10, 16, 60); assert np.abs(terraces.level(z) - z)[8:-8].max() < 1e-9, "a sloping terrace lost its slope"
+z = np.where(np.arange(60) < 30, 10., 11.); assert np.array_equal(terraces.level(z), z), "a step in the wall is gone"

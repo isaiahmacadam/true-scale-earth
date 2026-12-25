@@ -18,6 +18,7 @@ RANK = dict(motorway=7, trunk=6, primary=5, secondary=4, tertiary=3, unclassifie
 WHITE, DASH, YELLOW, BAR, CROSS, YDASH, STOP, ARROW = 0, 1, 2, 3, 4, 5, 6, 8      # kinds of paint, see buildGround in tile.worker.js; an arrow adds its directions (TURNS)
 TURNS = {"through": 1, "left": 2, "right": 4, "slight_left": 2, "slight_right": 4, "sharp_left": 2, "sharp_right": 4}
 LANE, SIDE = 3.2, 2.2
+FULL, LEAST, NARROW, PARK = 3.45, 2.8, 2.2, 1.97        # a lane with room to spare, the narrowest one of a larger street and of a small one, and the least room for a parked car: step 06 asks for 1.95
 TRACK = 1.65                                             # from the middle line of a track for bikes to the road: half its width and the kerb
 _tags = _fixes = None
 
@@ -150,15 +151,26 @@ def sides(streets, walk, bikes=()):
     return pairs
 
 
+def first(r):
+    """Where cars stand on one side only: on the left of the mapped line? The tags say it, or it is the northern or eastern side, a guess that at least stays the same from block to block."""
+    a, b = r["want"]; (x, y), *_, (u, v) = [c[:2] for c in r["g"].coords]; return a > b if abs(a - b) > 1 else (u - x) - (v - y) > 0
+
+
 def layout(r):
     """Where the lanes run: x0 the left edge of the first lane, lw the lane width, and the line between directions."""
     left, right = r["wl"], r["w"]; n = r["nf"] + r["nb"] + r["nc"]; room = left + right; a, b = r["want"]
-    small = not r["told"] and RANK[r["cls"]] < 3 and not r["ow"]
-    if small: park = SIDE if room > 8.4 else 0; lw = min(LANE, max(2.2, (room - 2 * park) / 2)); a = b = (room - 2 * lw) / 2
+    small = RANK[r["cls"]] < 3 and not r["ow"] and (not r["told"] or n == 2 and not r.get("deck") and not (any(r["cyc"]) or any(r["next"]) or r["tf"] or r["tb"]))      # two lanes that somebody counted are two narrow ones as well
+    if small:                                         # the lanes give way before the parked cars do: on a narrow street cars stand on one side, on a wider one on both, on a bridge on none
+        cars = 0 if r.get("deck") else 2 if room >= 2 * (PARK + NARROW) else 1 if room >= PARK + 2 * NARROW else 0; lw = min(LANE, max(NARROW, (room - (cars * SIDE if room > 8.4 or cars < 2 else 2 * PARK)) / 2)); a = b = (room - 2 * lw) / 2
+        if cars == 1: a, b = (room - 2 * lw, 0) if first(r) else (0, room - 2 * lw)
     else:
-        lw = min(3.45, max(2.75, (room - a - b - .4) / n)); rest = room - n * lw - a - b
-        if r["next"][0] and not r["next"][1]: b += rest - min(.25, rest / 2); a += min(.25, rest / 2)
-        elif r["next"][1] and not r["next"][0]: a += rest - min(.25, rest / 2); b += min(.25, rest / 2)
+        lw = min(FULL, max(2.75, (room - a - b - .4) / n)); beside = [not q for q in r["next"]]; keep = 0      # beside: the sides that have a sidewalk and no other roadway
+        if r.get("was") and any(beside) and not (a or b) and (r["was"] - n * FULL) / sum(beside) >= PARK:      # a curb moved in where cars stood (kerbs.follow): narrower lanes first, then cars on one side only
+            keep = next((k for k in range(sum(beside), 0, -1) if room - k * PARK >= n * LEAST), 0); lw = min(lw, (room - keep * PARK) / n) if keep else lw
+        rest = room - n * lw - a - b
+        if keep == 1: a, b = (rest, 0) if beside == [True, False] or all(beside) and first(r) else (0, rest)
+        elif beside == [False, True]: b += rest - min(.25, rest / 2); a += min(.25, rest / 2)
+        elif beside == [True, False]: a += rest - min(.25, rest / 2); b += min(.25, rest / 2)
         else: a += rest / 2; b += rest / 2
     x0 = -left + a
     if q := fix(r): x0, lw = q.get("x0", x0), q.get("lane", lw)      # what somebody checked for one place wins

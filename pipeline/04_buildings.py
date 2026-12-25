@@ -16,9 +16,12 @@ from scipy import ndimage as ndi
 from skimage.measure import find_contours
 from common import *
 import houses, permits
+from screens import screens
+from pieces import apart, excess, leaves
 
 dsm = np.load(CACHE / "dsm_raw.npy", mmap_mode="r")
 ground = np.load(CACHE / "ground.npy", mmap_mode="r")
+echo = [np.load(CACHE / "echoes.npz")[k] for k in ("every", "many")]      # per metre
 HEIGHTS = ROOT / "cities" / CITY / "heights.json"
 LAND = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
 FH = 3.05
@@ -251,11 +254,15 @@ def build(r):
         cut = (L[k - 1] + lv) / 2
         m = inside & (sm > cut)
         m = ndi.binary_opening(m, iterations=2); m = ndi.binary_closing(m, iterations=2) & inside
-        a = m.sum() * .25
+        around_, m = screens(inside & (zz > cut) & (zz < lv + 4), m, lambda q: trace(q, rx0, ry0, .5)) if p.area > 300 and lv > 12 else ([], m)
+        a = m.sum() * .25 + sum(q.area for q in around_)
         if a < max(16, .02 * p.area): continue
-        if a > .84 * acc: prev = lv; continue         # nearly everything is this tall
+        if a > .84 * acc:                             # nearly everything is this tall
+            up, low = apart(region, m | shapely.contains_xy(back(shapely.union_all(around_)), wx, wy) if around_ else m, wx, wy)
+            for q in low: prisms.append([q, zlo, front + prev])
+            region, prev, acc = up, lv, sum(q.area for q in up); continue
         polys = trace(m, rx0, ry0, .5)
-        polys = [back(q) for q in polys]
+        polys = [back(q) for q in polys + around_]
         cl = []
         for q in polys:
             for u in shapely.get_parts(q.intersection(shapely.union_all(region).buffer(.05))):
@@ -266,19 +273,30 @@ def build(r):
         acc = sum(q.area for q in cl)
     for q in region: prisms.append([q, zlo, front + prev])
     prisms = [q for q in prisms if q[2] - q[1] > .6]
+    # trees in a roof garden are no rooms: a part that nothing stands on, rough and full of holes. Taken off from the top, for crowns lie in layers
+    while True:
+        bare = lambda q: q[1] > base + 1 and not any(o is not q and o[1] >= q[2] - .1 and o[0].intersection(q[0]).area > 4 for o in prisms)
+        keep = [q for q in prisms if not (bare(q) and leaves(q[0], heights_in, holes_in, q[1] - front, q[2] - q[1]))]
+        if len(keep) == len(prisms): break
+        prisms = keep
     if tag not in LOW and prisms:
         whole = shapely.union_all([q[0] for q in prisms])
-        prisms += rooms(prisms, zz, inside, wx, wy, front, lambda m: [simple(u, .3) for q in trace(m, rx0, ry0, .5) for u in shapely.get_parts(back(q).intersection(whole)) if u.geom_type == "Polygon" and u.area > 7])
+        fit = lambda q: [simple(u, .3) for u in shapely.get_parts(back(q).intersection(whole)) if u.geom_type == "Polygon" and u.area > 7]
+        prisms += rooms(prisms, zz, inside, wx, wy, front, lambda m: [u for q in trace(m, rx0, ry0, .5) for u in fit(q)], lambda high, solid: (lambda w, m: ([u for q in w for u in fit(q)], m))(*screens(high, solid, lambda q: trace(q, rx0, ry0, .5))))
     return dict(prisms=prisms, src=src, base=base, front=front, top=prev)
 
 
-def rooms(prisms, zz, inside, wx, wy, front, make):
+def rooms(prisms, zz, inside, wx, wy, front, make, walls):
     """What stands on a flat roof: the room of the elevator, stairs, plant behind a screen. The steps of levels() are for storeys and lose it when it is
     small or stands on a lower part, and then a skyline of towers looks cut off. Only what is level counts: a tree that leans over a roof never is. -> prisms"""
     roof = np.full(zz.shape, -1.)
     for g, _, hi in prisms: roof = np.where(shapely.contains_xy(g, wx, wy), np.maximum(roof, hi - front), roof)
-    up = ndi.median_filter(np.where(np.isfinite(zz), zz, -99), 3); over = ndi.binary_opening(inside & (roof > 8) & (up > roof + 1.8) & (up < roof + 9), iterations=2)
+    up = ndi.median_filter(np.where(np.isfinite(zz), zz, -99), 3); high = inside & (roof > 8) & (up > roof + 1.8) & (up < roof + 9); rings, over = walls(high, ndi.binary_opening(high, iterations=2))
     out, (L, n) = [], ndi.label(over)
+    rim = shapely.union_all([g for g, _, _ in prisms]).boundary.buffer(1.5)
+    for g in rings:                                  # a wall round the machines, as high as most of it
+        on = high & shapely.contains_xy(g, wx, wy)
+        if on.sum() > 80: at = float(np.median(roof[on])); out.append([g, front + at, front + float(np.median(up[on]))])
     for k in sorted(range(1, n + 1), key=lambda k: -(L == k).sum())[:8]:
         rest = L == k
         for _ in range(3):                           # a high room often has a lower one beside it
@@ -286,8 +304,27 @@ def rooms(prisms, zz, inside, wx, wy, front, make):
             v = np.sort(up[rest]); i = int(np.argmax(np.searchsorted(v, v + .6, "right") - np.arange(len(v)))); hi = float(np.median(v[(v >= v[i]) & (v <= v[i] + .6)])); one = rest & (np.abs(up - hi) < .9); rest = ndi.binary_opening(rest & ~one)
             flat = ndi.binary_opening(one); on = float(np.median(roof[one]))
             if flat.sum() < 36 or (np.abs(up[flat] - hi) < .45).mean() < .7 or hi < on + 1.8: continue
-            for g in make(ndi.binary_closing(flat, iterations=2) & inside & (np.abs(roof - on) < 1)): out.append([g, front + on, front + hi])
+            for g in make(ndi.binary_closing(flat, iterations=2) & inside & (np.abs(roof - on) < 1)):
+                # a strip along the edge of the building is what is left of its parapet, not a room
+                if not (g.buffer(-1.6).is_empty and g.exterior.intersection(rim).length > .3 * g.exterior.length): out.append([g, front + on, front + hi])
     return out
+
+
+def heights_in(p):
+    """What the scan saw inside an outline."""
+    x, y = (np.array(p.bounds).reshape(2, 2) + [OX - X0, OY - Y0]).T / RES; x, y = np.clip([int(x[0]), int(x[1]) + 1], 0, W), np.clip([int(y[0]), int(y[1]) + 1], 0, H)
+    gx, gy = np.meshgrid((np.arange(*x) + .5) * RES + X0 - OX, (np.arange(*y) + .5) * RES + Y0 - OY); z = np.asarray(dsm[slice(*y), slice(*x)])[shapely.contains_xy(p, gx, gy)]
+    return z[np.isfinite(z)]
+
+
+def holes_in(p):
+    """How much of what the scan saw inside an outline came from pulses with several echoes."""
+    x, y = (np.array(p.bounds).reshape(2, 2) + [OX - X0, OY - Y0]).T; x, y = np.clip([int(x[0]), int(x[1]) + 1], 0, W // 2), np.clip([int(y[0]), int(y[1]) + 1], 0, H // 2)
+    gx, gy = np.meshgrid(np.arange(*x) + .5 + X0 - OX, np.arange(*y) + .5 + Y0 - OY); on = shapely.contains_xy(p, gx, gy); every, many = (g[slice(*y), slice(*x)][on].sum() for g in echo)
+    return float(many / max(every, 1))
+
+
+def too_high(a): return excess(*a, heights_in)
 
 
 def slivers(B):
@@ -358,6 +395,11 @@ if __name__ == "__main__":
     for m, d in zip(own, houses.doors([dict(ring=m["prisms"][0]["o"], lot=m["lot"], street=m["street"], year=m["year"], key=int(m["id"][:8], 16), eave=m["prisms"][0]["z"][1] - m["front"]) for m in own], roads)): m["door"] = d
     for m in out: del m["lot"], m["street"], m["free"]
     print("edges of the tower next door taken off:", slivers(out))
+    # no piece may stand far above everything that the scan saw there: 69 once did, trees that had been taken for a part of the tower beside them
+    bits = [(m, q) for m in out if m["src"] == "lidar" for q in m["prisms"]]
+    with Pool(4) as pool: high = pool.map(too_high, [(q["o"], q["i"], q["z"][1], m["front"]) for m, q in bits], chunksize=400)
+    worst = sorted(((round(d, 1), m["id"][:8], m["name"], [round(c) for c in m["c"]]) for d, (m, _) in zip(high, bits) if d > 6), key=lambda q: -q[0]); print("pieces more than 6 m above the scan (m, id, name, place):", len(worst), worst[:20])
+    if worst and worst[0][0] > 10: raise SystemExit("WRONG: a part of a building stands more than 10 m above everything that the scan saw there")
     json.dump(out, open(CACHE / "buildings.json", "w"), default=float)
     import collections
     print("torn down since the scan, left out:", sum(bool(q) and "gone" in q for q in res), "newer than the scan, by permit or by a published height:", sum(bool(j["now"] or j["height"]) and j["now"] != "gone" for j in jobs))

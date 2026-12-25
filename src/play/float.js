@@ -15,7 +15,7 @@ export const lens = { mm: (fov) => 12 / Math.tan(fov * RAD / 2), fov: (mm) => 2 
 export class Float {
   // from: { x, y, z, a, tip, fov }, a and tip in radians. home: the player's eyes. calm: the steady camera of the settings
   constructor(from, home, space, calm = false) {
-    Object.assign(this, from); this.home = home; this.space = space; this.calm = calm; this.room = ROOM; this.v = [0, 0, 0]; this.spin = [0, 0]; this.zoom = this.zoomTo_ = lens.of(this.fov);
+    Object.assign(this, from); this.home = home; this.space = space; this.calm = calm; this.room = ROOM; this.v = [0, 0, 0]; this.spin = [0, 0]; this.lean = this.bank = 0; this.zoom = this.zoomTo_ = lens.of(this.fov);
     this.reach = space.indoors ? INDOORS : Infinity;
     this.floor = Math.max(...this.levels(this.x, this.y, this.z).filter((v) => v <= this.z + .1), -1e9); this.free = this.fits(this.x, this.y, this.z, this.z) !== null;
   }

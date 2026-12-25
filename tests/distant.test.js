@@ -47,7 +47,7 @@ test('one that is missing, broken or made for another version is left alone: the
 test('a host that serves only text gets them in the bundles of the shops, so there are no more files than before', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'distant-')); try {
     for (const f of ['tiles', 'shops', 'distant']) mkdirSync(join(dir, 'data/x', f), { recursive: true }); for (const id of ['-1_17', '8_5']) { writeFileSync(join(dir, `data/x/distant/${id}.bin`), files[id]); writeFileSync(join(dir, `data/x/tiles/${id}.bin`), 'whole'); } writeFileSync(join(dir, 'data/x/shops/8_5.bin'), 'shops');
-    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/text-data.mjs', import.meta.url)), dir]); assert.deepEqual(readdirSync(join(dir, 'data/x'), { recursive: true }).sort(), ['shops', 'shops/c-2.json', 'shops/c8.json', 'tiles', 'tiles/c-1.json', 'tiles/c8.json']);
+    execFileSync(process.execPath, [fileURLToPath(new URL('../tools/text-data.mjs', import.meta.url)), dir]); assert.deepEqual(readdirSync(join(dir, 'data/x'), { recursive: true }).sort(), ['shops', 'shops/c-2.json', 'shops/c8.json', 'tiles', 'tiles/c-2.json', 'tiles/c8.json']);
     const c = JSON.parse(readFileSync(join(dir, 'data/x/shops/c8.json'))); assert.deepEqual(Object.keys(c).sort(), ['8_5', '~8_5']); assert.ok(Buffer.from(c['~8_5'], 'base64').equals(files['8_5']));
   } finally { rmSync(dir, { recursive: true }); }
 });

@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs';
 
 export const FIRST = 'vancouver';
-const FAULTS = ['roughRoads', 'roughRides', 'oddSizes', 'openings', 'flicker', 'roofs', 'overlaps', 'bent', 'humps', 'waves', 'unexplained', 'looksWithoutPhotos', 'ground', 'openEdges', 'roam', 'doors'];
+const FAULTS = ['roughRoads', 'roughRides', 'oddSizes', 'openings', 'seams', 'stairs', 'flicker', 'roofs', 'overlaps', 'bent', 'humps', 'waves', 'unexplained', 'looksWithoutPhotos', 'ground', 'openEdges', 'roam', 'doors'];
 const NEVER = { ground: ['poke', 'housed', 'roadway', 'afloat'], openEdges: ['high'], roam: ['trapped', 'through', 'water', 'drop'], openings: ['glass'] };      // they come from a map or a model that was not looked at
 const all = JSON.parse(readFileSync(new URL('limits.json', import.meta.url))), tilesOf = (city) => JSON.parse(readFileSync(new URL(`../public/data/${city}/city.json`, import.meta.url))).tiles.length;
 

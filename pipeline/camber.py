@@ -13,6 +13,7 @@ import numpy as np
 import shapely
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
+from common import CFG
 
 EACH, STEP, FINE = 1., 4, 2                              # m between two looks, m between two heights in the file, squares to a metre in the map of surfaces
 BUILT = (3, 6)                                           # path and bike in MAT, 05_ground.py
@@ -152,6 +153,26 @@ def known(d, e, n):
     if "wayn" not in d: return np.zeros((0, 2))
     N = d["wayn"].astype(int); T = N.sum(); a = np.concatenate([[0], np.cumsum(N)[:-1]]); s = np.column_stack([d["wayd"][:T], d["wayd"][T:]]).astype(np.int64); s[a] = d["way0"].reshape(-1, 2); q = np.cumsum(s, 0); q -= np.repeat(q[a] - d["way0"].reshape(-1, 2), N, 0)
     return (q / 20 + [e, n])[(np.repeat(d["wayk"], N) != 2) & (d["wayf"] & 63 > 0)]
+
+
+def walked(low, d, e, n):
+    """The land once more with the seawall and the quays, which have heights of their own: the same sum as Profile.at() in
+    src/city/profile.js, for the middle of each square metre. The bed of the sea stays."""
+    if "wayn" not in d or not (d["wayk"] < 2).any(): return low
+    flat, wet, hard, held = 2.6, 8.8, .35, 192; far = wet + SOFT; N = d["wayn"].astype(int); T = N.sum(); a = np.concatenate([[0], np.cumsum(N)[:-1]]); s = np.column_stack([d["wayd"][:T], d["wayd"][T:]]).astype(np.int64); s[a] = d["way0"].reshape(-1, 2); q = np.cumsum(s, 0); q -= np.repeat(q[a] - d["way0"].reshape(-1, 2), N, 0); q = q / 20; z = d["wayz"][:T] / 100. - 20; bits = d["wayf"][:T].astype(int); up, all_, hold = (np.zeros(low.shape, np.float32) for _ in range(3))
+    mix = lambda u, v, t: u + (v - u) * t
+    def look(i, kind):
+        """The piece from point i to the next, every 20 cm: x, y, direction, height, weight, how far it is widened to the left and right, and how soft its rim is."""
+        v = q[i + 1] - q[i]; L = np.hypot(*v)
+        if not L: return np.zeros((0, 9))
+        t = np.linspace(0, 1, int(L * 5) + 2)[:, None]; f = bits[i:i + 2]; tied = (f & held) == held; left, right = (((f & w) > 0) & ~tied for w in (64, 128)); one = np.ones_like(t)
+        return np.hstack([q[i] + v * t, one * v / L, mix(z[i], z[i + 1], t), mix(f[0] & 63, f[1] & 63, t) / 63, *(mix(float(o[0]), float(o[1]), t) for o in (left, right)), one * (hard if kind == 0 and tied.all() else SOFT)])
+    for kind in (0, 1):
+        P = [look(i, kind) for k in np.flatnonzero(d["wayk"] == kind) for i in range(a[k], a[k] + N[k] - 1)]
+        if not P: continue
+        P = np.vstack(P); tree = cKDTree(P[:, :2]); near = np.zeros(low.shape, bool); c = P[:, :2].astype(int); ok = (c >= 0).all(1) & (c[:, 0] < low.shape[1]) & (c[:, 1] < low.shape[0]); near[c[ok, 1], c[ok, 0]] = True; r = int(far) + 2; j, i = np.nonzero(ndi.uniform_filter(near.astype(np.float32), 2 * r + 1) > 1e-7)
+        g = np.column_stack([i, j]) + .5; dist, m = tree.query(g, distance_upper_bound=far); on = np.isfinite(dist); j, i, g, dist, p = j[on], i[on], g[on], dist[on], P[m[on]]; o = g - p[:, :2]; side = np.where(p[:, 2] * o[:, 1] - p[:, 3] * o[:, 0] > 0, p[:, 6], p[:, 7]); k = np.clip((dist - flat - (wet - flat) * side) / p[:, 8], 0, 1); w = ((far - dist) / (dist + .4)) ** 2 * p[:, 5]; all_[j, i] += w; up[j, i] += w * p[:, 4]; hold[j, i] = np.maximum(hold[j, i], p[:, 5] * (1 - k * k * (3 - 2 * k)))
+    return np.where((all_ > 1e-6) & (low > CFG["sea_level"] - 1), low + (up / np.maximum(all_, 1e-6) + .15 - low) * hold, low).astype(np.float32)
 
 
 def lay(out, man, read, low, write):

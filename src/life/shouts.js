@@ -27,8 +27,8 @@ export class Shouts {
     if (this.alone) { const p = this.voice('last', me); if (p) { this.alone = false; const l = this.pick(p, 'last', me, when); if (l) return this.shout(p, l); } } return false;
   }
   say(p, text, long = read(text)) { const { chat } = this; this.before = p; this.says = chat.people.says = { p, text, t: 0, long }; chat.wait = max(chat.wait, 15); return true; }
-  // a line, and what is answered: the last answer comes from the last runner, any before it from the pack
-  shout(p, l) { const a = answers(l); this.left -= a.length + 1; if (a.length) this.alone = false; a.forEach((text, i) => this.queue.push(i < a.length - 1 ? { text, by: 'pack', wait: .4, left: 7 } : { text, by: 'last', wait: 1.1, left: 28 })); this.chat.heard(l.say); return this.say(p, l.say); }
+  // a line, and what is answered: the last answer comes from the last runner, any before it from the pack. beside: all of them from the pack
+  shout(p, l) { const a = answers(l); this.left -= a.length + 1; if (a.length) this.alone = false; a.forEach((text, i) => this.queue.push(i < a.length - 1 || l.beside ? { text, by: 'pack', wait: .4, left: 7 } : { text, by: 'last', wait: 1.1, left: 28 })); this.chat.heard(l.say); return this.say(p, l.say); }
   // a call that goes down the line. It is a warning and not a joke, so it may come again each time; its answer doesn't
   pass(p, l, by, late, times = DOWN) { this.left--; for (let i = 1; i < times; i++) this.queue.push({ text: l.say, by, wait: .12, left: 4, long: 1 }); const a = late || answers(l)[0]; if (a && !this.chat.said.includes(a)) { this.left--; this.alone = false; this.chat.heard(a); this.queue.push({ text: a, by: 'last', wait: 1.1, left: 28 }); } return this.say(p, l.say, 1.1); }
   // who of them calls next: you must be able to see and read them
@@ -48,7 +48,9 @@ export class Shouts {
   late(side, me, when) { const p = this.on.cast.at(-1), n = this.now(p, 'last', me, when); n.near.add(side); return this.chat.choose(this.chat.lines.filter((q) => q.who?.includes('last') && q.near?.includes(side) && fits(q, n)))?.say; }
   call(what, p, me, when) { const side = what === 'left' || what === 'right', n = this.now(p, side ? 'jog' : 'pack', me, when); n.near.add(what); const l = this.chat.lines.filter((q) => (side ? q.say.length < 18 && q.who?.includes('jog') : q.pass) && q.near?.includes(what) && fits(q, n)); return l[Math.floor(this.chat.people.rnd() * l.length)]; }
   pick(p, who, me, when) {
-    const n = this.now(p, who, me, when), { event } = this.on, own = n.quiet ? [] : (who === 'last' ? event.behind : event.lines) || [], all = this.chat.lines.filter((q) => q.who?.includes(who) && !q.pass && fits(q, n)), long = (q) => answers(q).length > 1;
-    if (this.chant && who === 'pack' && abs(me.v) < 3.5) { this.chant = false; const l = this.chat.choose(all.filter(long)); if (l) return l; } return this.chat.choose([...all.filter((q) => !long(q)), ...own.map((say) => ({ say }))]);
+    const n = this.now(p, who, me, when), { event } = this.on, own = (n.quiet ? [] : (who === 'last' ? event.behind : event.lines) || []).map((q) => q.say ? q : { say: q }), all = this.chat.lines.filter((q) => q.who?.includes(who) && !q.pass && fits(q, n)), long = (q) => answers(q).length > 1;
+    if (this.chant && who === 'pack' && abs(me.v) < 3.5) { this.chant = false; const l = this.chat.choose(all.filter(long)); if (l) return l; }
+    if (own.some((q) => q.then) && this.chat.people.rnd() < .6) { const l = this.chat.choose(own); if (l) return l; }      // what only this club says
+    return this.chat.choose([...all.filter((q) => !long(q)), ...own]);
   }
 }

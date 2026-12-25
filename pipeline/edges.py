@@ -132,25 +132,58 @@ def let_by(v, land, led, wide=2., side=2.):
     d = ndi.distance_transform_edt(~(burn([g.buffer(wide) for g in led], 1.0) > 0)); return (v - np.maximum(v - land, 0) * np.clip((v - land - .4) / .4, 0, 1) * np.clip(1 - d / side, 0, 1)).astype(np.float32)
 
 
-def hollows(v, hard, seg, sea, deep=.6, most=6000, led=()):
-    """Closed hollows in paving: sunken courts, light wells, ramps of parkades, holes of building sites. Nobody can roll out of
-    one without a wall or a gate, so none of them is ground. The same goes for trenches up to 26 m wide beside a street: ramps and
-    light wells that open into a building. Hollows with a street or a railway in them are real, and so are those that a path leads through
-    on its way below a bridge (`led`, see passages): such a path once ended in front of an underpass that was filled with earth."""
-    low = v[::2, ::2]; full = ndi.grey_closing(low, 61)                       # up to 120 m wide, then sink onto the land until only what is closed all round stays full
+def open_ended(trench, up, v, house, over=None, least=2., near=4, wide=8):
+    """Which of the trenches go on, at their lowest, into land that is just as low. A ramp comes out at the top, where it is no trench any more,
+    and a light well nowhere. But below a high street, between its wall and a house, lies the lower street: it was filled with earth up to 7 m high.
+    `up`: how far each place lies below the land on both sides, `wide`: m2 of that lower land within `near` metres.
+    `over`: where the scan sees a level floor above the ground. A plaza on pillars, as beside the stadium, is what people walk on, not the ground below it. -> the trenches that are none."""
+    part, n = ndi.label(trench); real = np.zeros(n + 1, bool); on = (np.abs(up) < 1) & ~trench & ~house
+    for k, at in enumerate(ndi.find_objects(part), 1):
+        at = tuple(slice(max(0, q.start - near), q.stop + near) for q in at); mine = part[at] == k; deep = mine & (up[at] > least) & ~house[at]
+        if deep.sum() < wide or over is not None and over[at][deep].mean() > .3: continue
+        floor = np.percentile(v[at][deep], 20); real[k] = (on[at] & (v[at] < floor + .5) & ndi.binary_dilation(mine, iterations=near)).sum() >= wide
+    return real[part]
+
+
+def broad(over, least=80):
+    """Only the areas of `least` m2 or more. The scan is full of specks: the rim of a bridge deck, a van, a canopy. None of them is a floor to walk on."""
+    part, n = ndi.label(over); size = np.bincount(part.ravel(), minlength=n + 1); size[0] = 0; return (size >= least)[part]
+
+
+def basins(low):
+    """How far each place lies below the land that closes it in on all sides."""
+    full = ndi.grey_closing(low, 61)                       # up to 120 m wide, then sink onto the land until only what is closed all round stays full
     for _ in range(90):
         new = np.maximum(low, ndi.grey_erosion(full, 3))
         if not (full - new > .01).any(): break
         full = new
+    return full - low
+
+
+def hollows(v, hard, seg, sea, deep=.6, most=6000, led=(), house=None, over=None):
+    """Closed hollows in paving: sunken courts, light wells, ramps of parkades, holes of building sites. Nobody can roll out of
+    one without a wall or a gate, so none of them is ground. The same goes for trenches up to 26 m wide beside a street: ramps and
+    light wells that open into a building. Hollows with a street or a railway in them are real, and so are those that a path leads through
+    on its way below a bridge (`led`, see passages): such a path once ended in front of an underpass that was filled with earth.
+    A low street between a house and the wall of a high one is no trench either (see `open_ended`). `house`: where buildings stand, `over`: where a floor lies above the ground.
+    The land under them, which nobody has seen, counts as an even slope: laid level behind its walls (beneath.py) it made half as many trenches again. A trench or a hollow is one with both."""
+    real = v; v = refill(v, house) if house is not None else v; low = v[::2, ::2]; each = [basins(low)] + ([basins(real[::2, ::2])] if house is not None else []); sunk = np.minimum.reduce(each)
+    vast = np.zeros(sunk.shape, bool)      # a low quarter of a town is no hollow, not even where the houses in it divide it into small ones
+    for s in each: part, n = ndi.label((s > .25) & ~sea[::2, ::2]); size = np.bincount(part.ravel(), minlength=n + 1); size[0] = 0; vast |= (size * 4 >= most)[part]
     keep = burn([g.buffer(4) for r in seg for k, g in split(r) if k == "ground" and (r["subtype"] == "rail" or r["class"] in ("trunk", "primary", "secondary", "tertiary", "residential", "unclassified"))], 1.0)
-    pit = np.repeat(np.repeat(full - low > .25, 2, 0), 2, 1); depth = np.repeat(np.repeat(full - low, 2, 0), 2, 1); lab, n = ndi.label(pit & ~sea); k = np.arange(1, n + 1)
-    size = np.bincount(lab.ravel(), minlength=n + 1); most_ = np.concatenate([[0], ndi.maximum(depth, lab, k)]); paved = np.bincount(lab.ravel(), hard.ravel(), n + 1); street = np.bincount(lab.ravel(), keep.ravel(), n + 1)
+    pit = np.repeat(np.repeat(sunk > .25, 2, 0), 2, 1); depth = np.repeat(np.repeat(sunk, 2, 0), 2, 1); lab, n = ndi.label(pit & ~sea); k = np.arange(1, n + 1)
+    size = np.bincount(lab.ravel(), minlength=n + 1); most_ = np.concatenate([[0], ndi.maximum(depth, lab, k)]); paved = np.bincount(lab.ravel(), hard.ravel(), n + 1); street = np.bincount(lab.ravel(), keep.ravel(), n + 1); wide = np.bincount(lab.ravel(), np.repeat(np.repeat(vast, 2, 0), 2, 1).ravel(), n + 1)
     rail = burn([g.buffer(14) for r in seg if r["subtype"] == "rail" for k, g in split(r) if k == "ground"], 1.0); town = burn([r["geometry"].buffer(45) for r in seg if r["subtype"] == "road" and r["class"] in ("primary", "secondary", "tertiary", "residential", "unclassified")], 1.0)
-    trench = (np.repeat(np.repeat(ndi.grey_closing(low, 13), 2, 0), 2, 1) - v > 1) & town & hard & ~rail & ~sea
-    fill = (most_ > deep) & (size < most) & (size > 12) & (paved > .6 * size) & (street < 12); fill[0] = False; lost = fill[lab] | trench
+    trench = town & hard & ~rail & ~sea; walls = np.zeros(v.shape, bool) if house is None else house; under = [np.repeat(np.repeat(ndi.grey_closing(low, 13), 2, 0), 2, 1) - v]
+    if house is not None: under.append(np.repeat(np.repeat(ndi.grey_closing(real[::2, ::2], 13), 2, 0), 2, 1) - real)
+    each = [(up > 1) & trench for up in under]; trench = np.logical_and.reduce(each); whole = int(trench.sum())
+    over = broad(over) if over is not None else None
+    for one, up, g in zip(each, under, (v, real)): trench &= ~open_ended(one, up, g, walls, over)
+    fill = (most_ > deep) & (size < most) & (size > 12) & (wide == 0) & (paved > .6 * size) & (street < 12); fill[0] = False; lost = fill[lab] | trench
     if len(led): way = burn([g.buffer(1.5) for g in led], 1.0) > 0; part, n = ndi.label(lost | way); lost &= ~np.isin(part, np.setdiff1d(np.unique(part[way]), 0)); keep |= ndi.binary_dilation(way, iterations=5)
     lost = ndi.binary_dilation(lost, iterations=4) & ~keep & ~sea
-    print("closed hollows in paving:", int(fill.sum()), "covering", int(size[fill].sum()), "m2, trenches beside streets", int(trench.sum()), "m2"); return refill(v, lost), lost
+    print("closed hollows in paving:", int(fill.sum()), "covering", int(size[fill].sum()), "m2, trenches beside streets", int(trench.sum()), "m2, and low streets below high ones that stay", whole - int(trench.sum()), "m2")
+    return np.where(walls & ~lost, real, refill(real, lost)).astype(np.float32), lost      # as high as the ground around it, not as the land hidden under the house beside it
 
 
 def beyond(v, sea, bed):

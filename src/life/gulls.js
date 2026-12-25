@@ -66,7 +66,7 @@ export class Gulls {
     g.legs = toward(g.legs, 1, dt * 6); g.tread = toward(g.tread, 1, dt * 7); g.bank = ease(g.bank, 0, 10, dt); g.pitch = ease(g.pitch, 0, 7, dt); g.open = toward(g.open, g.off ? 1 : 0, dt * (g.off ? land ? 1.9 : 4.5 : 1.7)); g.neck = ease(g.neck, g.off || wary ? 0 : g.v > .05 ? .3 : g.tone > .5 || night ? .95 : .55, 3, dt);
     if (this.rnd() < dt * .5) g.headTo = (this.rnd() - .5) * 2.2; g.head += clamp((g.v > .1 || g.peck > .1 ? 0 : g.headTo) - g.head, -dt * 5, dt * 5);
     if (swim) { const w = this.sky.water(g.x, g.y); g.v = 0; g.z = (w ?? g.z) + swell(g.x, g.y) - .02; g.a += sin(this.time * .23 + g.tone * 9) * dt * .12; }
-    if (!g.off && (near < shy || g.wait < 0)) { const to = near < shy ? Math.atan2(g.y - me.y, g.x - me.x) + (this.rnd() - .5) * .8 : g.a; g.off = true; g.scared = near < shy; g.aim = this.open({ ...g, a: wrap(to) }); g.peck = 0; }
+    if (!g.off && (near < shy || g.wait < 0)) { const to = near < shy ? Math.atan2(g.y - me.y, g.x - me.x) + (this.rnd() - .5) * .8 : g.a; g.off = true; g.scared = near < shy; g.aim = this.open({ ...g, a: wrap(to) }); }
     if (land) this.walk(g, dt, me, near, wary); else if (g.off) { g.a = wrap(g.a + clamp(wrap(g.aim - g.a), -9 * dt, 9 * dt)); if (g.open >= .98) this.lift(g, 1.4, 1.5); }
   }
   // on sand or grass. To fly off it runs into the open and spreads its wings on the way
@@ -80,7 +80,7 @@ export class Gulls {
     const off = go ? wrap(g.aim - g.a) : 0; g.a = wrap(g.a + clamp(off * 4, -turn, turn) * dt); go *= max(0, cos(off)); g.v = toward(g.v, go, dt * (g.off ? 3.1 : g.v > .8 ? 2.6 : 1.4));
     if (g.v > .001) {
       const c = cos(g.a), s = sin(g.a), x = g.x + c * g.v * dt, y = g.y + s * g.v * dt, ahead = g.off ? .5 : .15, z = this.floor(x + c * ahead, y + s * ahead) === null ? null : this.floor(x, y), taken = !g.off && this.list.some((o) => o !== g && hypot(o.x - x, o.y - y) < .5 && abs(o.z - g.z) < 1 && hypot(o.x - x, o.y - y) < hypot(o.x - g.x, o.y - g.y));
-      if (z !== null && abs(z - g.z) < .4 && !taken) { g.x = x; g.y = y; g.z = ease(g.z, z, 18, dt); g.stride = (g.stride + g.v * dt / strideLength(g.v) / g.size) % 1; } else { g.v = 0; g.goal = null; if (g.off) g.stuck = true; else g.t = min(g.t, .5); }
+      if (z !== null && abs(z - g.z) < .06 && !taken) { g.x = x; g.y = y; g.z = ease(g.z, z, 18, dt); g.stride = (g.stride + g.v * dt / strideLength(g.v) / g.size) % 1; } else { g.v = 0; g.goal = null; if (g.off) g.stuck = true; else g.t = min(g.t, .5); }
     }
     g.state = g.v > .02 ? 'walk' : 'stand'; if (g.off && g.open >= .98 && (g.v > LIFT || g.stuck)) this.lift(g, max(g.v, 1.4), 1.1);
   }

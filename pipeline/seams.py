@@ -5,16 +5,18 @@ began, and the beach stayed low because the mound beside it was high. One saw a 
 
 Reads and changes only what 09_pack.py wrote. 18_beaches.py calls close_all() first of all. Run by itself it lists the open edges:
 python pipeline/seams.py vancouver"""
-import json
+import json, pickle
 import numpy as np
-import camber, container, overhead
-from common import OX, OY, X0, Y0
+import camber, container, overhead, planks, promenade
+from common import CACHE, OX, OY, X0, Y0
 from scipy import ndimage as ndi
 
 SAND, UNDER, KERB = 1024, 2048, .15                             # as in shore.py and src/city/tile.worker.js
 FINE = 2                                                        # squares to a metre, for the outline of the land
 DROP, WALL = .3, .8                                             # m: a lower edge is no fault, and a wall this near closes it
-STEEP, HIGH, GRANITE = .5, 2.6, 9                                           # a bank of sand or rock falls half a metre for each metre; from higher up than HIGH m nothing but a wall helps. This near to the seawall path 20_seawall.py builds the wall
+SHUT = 99                                                       # m: stands for land whose edge a wall closes already
+BANK = 2.                                                      # m: so high a bank of dry sand may be, however high the land lies
+STEEP, HIGH, GRANITE = .5, 2.6, 2                                           # a bank of sand or rock falls half a metre for each metre; from higher up than HIGH m nothing but a wall helps. This near to the granite wall of 20_seawall.py nothing is open
 
 
 def lines(d, name):
@@ -54,15 +56,20 @@ def edges(L, W, h, g):
     return e, np.where(e & (low < 90), np.repeat(np.repeat(g, FINE, 0), FINE, 1) - low, 0), ndi.maximum_filter(np.isfinite(s) & ~L, 5)
 
 
+def slopes(h, g, drop):
+    """Where a bank can close the edge: low land, or higher land behind a beach that lies above the water already and less than BANK m below it."""
+    sand = ndi.maximum_filter((h[:-1, :-1] & SAND > 0) & (h[:-1, :-1] & UNDER == 0), 3); g, sand = (np.repeat(np.repeat(a, FINE, 0), FINE, 1) for a in (g, sand)); return (g < HIGH) | sand & (drop < BANK) & (g - drop > overhead.WATER)
+
+
 def close(L, W, h, g, top=99):
     """Lets the strip h come up to the land wherever its edge is open. g: height of the land as drawn, one per metre. top: how high rock may
     reach below a walkway or a bridge; a beach may run up to a deck."""
-    e, drop, strip = edges(L, W, h, g); bad = (drop > DROP - .1) & strip & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)
+    e, drop, strip = edges(L, W, h, g); bad = (drop > DROP - .15) & strip & slopes(h, g, drop)
     if not bad.any(): return h
-    # all of the open edge around a fault, not only where it is deep: so the bank runs out evenly to both sides
-    e &= ndi.distance_transform_edt(~bad) / FINE < 4; far, (j, i) = ndi.distance_transform_edt(~e, return_indices=True); at = lambda a: np.pad(a, ((0, 1), (0, 1)), "edge")[::FINE, ::FINE]
-    G = np.pad(g, ((0, 1), (0, 1)), "edge"); edge = at(np.repeat(np.repeat(g, FINE, 0), FINE, 1)[j, i]); d = at(far) / FINE; inside = at(L); z = np.where(h > 0, (h & 1023) / 100 - 1, -1.); near = d < 14
-    up = np.where(inside, np.where(d < 3, G - .15, -1), edge - .04 - np.maximum(d - .4, 0) * STEEP)
+    # all of the open edge around a fault, not only where it is deep: so the bank runs out evenly to both sides. A half metre that has the height of the sea bed, or that a wall closes, is no edge to come up to
+    e &= (ndi.distance_transform_edt(~bad) / FINE < 4) & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) > overhead.WATER - 1) & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < SHUT); far, (j, i) = ndi.distance_transform_edt(~e, return_indices=True); at = lambda a: np.pad(a, ((0, 1), (0, 1)), "edge")[::FINE, ::FINE]
+    G = np.pad(g, ((0, 1), (0, 1)), "edge"); edge = at(np.repeat(np.repeat(g, FINE, 0), FINE, 1)[j, i]); d = at(far) / FINE; inside = at(L); G = np.where((G < overhead.WATER - 1) | (G >= SHUT), edge, G); z = np.where(h > 0, (h & 1023) / 100 - 1, -1.); near = d < 14
+    up = np.where(inside, np.where(d < 3, G - .15, -1), edge - .04 - np.maximum(d - 1, 0) * STEEP)
     own = (h > 0) & (h & UNDER == 0); share = ndi.gaussian_filter((own & (h & SAND > 0)).astype(np.float32), 2) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 2), 1e-4); up = np.where(share > .4, up, np.minimum(up, top)); new = (up > z + .005) & near & ((h > 0) | (up > -.7) & ~inside | inside & (d < 1.5))
     # sand where most of the strip around it is sand
     code = np.clip(np.round((up + 1) * 100), 1, 1000).astype(h.dtype) + np.where(share > .4, SAND, 0).astype(h.dtype) + np.where(inside, UNDER, 0).astype(h.dtype); return np.where(new, code, h)
@@ -83,18 +90,31 @@ def sink(h, g):
     return np.where(under, np.minimum(h & 1023, z) | (h & ~np.uint16(1023)), h)
 
 
+def granite():
+    """Points along the granite wall that 20_seawall.py builds, half a metre apart. It doesn't stand everywhere along the path: where a beach
+    or a gate interrupts it, the shore has to come up to the land. All of the path was left out here once, and at Third Beach one looked
+    below the lawn."""
+    f = CACHE / "ground.pkl"
+    if not f.exists(): return np.zeros((0, 2))
+    G = pickle.load(open(f, "rb")); runs = promenade.wall(G, promenade.profile(sea=G["sea"], roads=G["final"]["road"]), planks.gates()); out = [np.zeros((0, 2))]
+    for q, *_ in runs:
+        for a, b in zip(q[:-1, :2], q[1:, :2]): out.append(a + (b - a) * np.linspace(0, 1, int(np.hypot(*(b - a)) * 2) + 2)[:, None])
+    return np.vstack(out)
+
+
 class City:
     """All tiles by the water, side by side."""
     def __init__(self, out, man, read, low):
         self.out, self.T, self.tiles = out, man["tile"], man["tiles"]; T = self.T; self.E0, self.N0, E1, N1 = man["extent"]; H, W = N1 - self.N0, E1 - self.E0; self.low = low; self.at = {}; self.L = np.zeros((H * FINE, W * FINE), bool); self.W = np.zeros_like(self.L); self.h = np.zeros((H + 1, W + 1), np.uint16); self.data = {}; self.high = np.zeros((H, W), bool)
-        for x, y in (camber.known(read(out / "terrain.bin")[1], self.E0, self.N0) - [self.E0, self.N0] if (out / "terrain.bin").exists() else []): j, i, r = int(y), int(x), GRANITE; self.high[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1] = True
+        if (out / "terrain.bin").exists(): self.low = camber.walked(low, read(out / "terrain.bin")[1], self.E0, self.N0)      # `low` doesn't know the heights of the seawall, up to 1 m above the ground
+        for x, y in granite() - [self.E0, self.N0]: j, i, r = int(y), int(x), GRANITE; self.high[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1] = True
         for t in man["tiles"]:
             m, d = read(out / f"tiles/{t[0]}_{t[1]}.bin"); x, y = man["grid"][0] + t[0] * T - self.E0, man["grid"][1] + t[1] * T - self.N0; w = (slice(y * FINE, (y + T) * FINE), slice(x * FINE, (x + T) * FINE)); self.L[w] = land(d, T); self.W[w] = walls(d, T)
             if d["fore"].size: q = np.cumsum(d["fore"].reshape(T + 1, T + 1).astype(np.int32), axis=1) & 65535; o = self.h[y:y + T + 1, x:x + T + 1]; o[:] = np.maximum(o, q); self.data[t[0], t[1]] = (x, y)
 
         t = overhead.caps(); j, i = self.N0 - (Y0 - OY), self.E0 - (X0 - OX); self.top = t[int(j):int(j) + H + 1, int(i):int(i) + W + 1]
 
-    def settled(self): self.low = np.where(self.high, 99, self.low)      # nothing to close there
+    def settled(self): self.low = np.where(self.high, SHUT, self.low)      # nothing to close there
 
     def windows(self):
         """Where the edge of the land meets the strip, in squares of 100 m with a rim."""
@@ -105,16 +125,16 @@ class City:
                 if h.any(): yield (a, b, c, d), self.top[a:b + 1, c:d + 1], (slice(y - a, y - a + S), slice(x - c, x - c + S)), self.L[a * FINE:b * FINE, c * FINE:d * FINE], self.W[a * FINE:b * FINE, c * FINE:d * FINE], h, self.low[a:b, c:d]
 
     def faults(self):
-        """[x, y, drop] for every half metre of open edge above the strip. Higher land than HIGH m ends at the granite wall of the seawall (seawall.bin) or at a landing, which this doesn't know."""
+        """[x, y, drop] for every half metre of open edge above the strip. Higher land that no bank can reach ends at a wall or at a landing, which this doesn't know."""
         out = []
         for (a, b, c, d), _, (v, u), L, W, h, g in self.windows():
-            e, drop, strip = edges(L, W, h, g); k = np.zeros_like(e); k[v.start * FINE:v.stop * FINE, u.start * FINE:u.stop * FINE] = True; j, i = np.nonzero((drop > DROP + .05) & strip & k & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)); out += [(c + (q + .5) / FINE + self.E0, a + (p + .5) / FINE + self.N0, float(drop[p, q])) for p, q in zip(j, i)]
+            e, drop, strip = edges(L, W, h, g); k = np.zeros_like(e); k[v.start * FINE:v.stop * FINE, u.start * FINE:u.stop * FINE] = True; j, i = np.nonzero((drop > DROP + .05) & strip & k & slopes(h, g, drop)); out += [(c + (q + .5) / FINE + self.E0, a + (p + .5) / FINE + self.N0, float(drop[p, q])) for p, q in zip(j, i)]
         return out
 
 
 def close_all(out, man, read, low, write):
     """Closes the shore of the whole city and writes the tiles that changed. Returns how many metres were open, and still are."""
-    c = City(out, man, read, low); c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = sink(even(c.h, man["seaLevel"]), low)
+    c = City(out, man, read, low); low = c.low; c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = sink(even(c.h, man["seaLevel"]), low)
     for _ in range(2):                                   # what closes one gap can leave a small one at its own end
         new = c.h.copy()
         for (a, b, x, d), top, (v, u), L, W, h, g in c.windows():

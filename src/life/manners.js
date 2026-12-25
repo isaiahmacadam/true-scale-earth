@@ -4,6 +4,7 @@
 // for that is bumped: a small push to the side, a step to catch themselves, a look, and on they go. Nobody falls and nobody is hurt, at
 // any speed. Children, elders and a few others (spared) are always out of the way in time. Whoever sits or lies stays where they are, you
 // go round them. Nobody glides: here is only where the body goes, and life/footwork.js sets the feet for it. Loaded after the start.
+import { WEAR } from '../world/figures.js';
 import { CLIPS } from './gait.js';
 const { sin, cos, min, max, hypot, abs, atan2, sign } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
 const ROOM = 1.0;      // metres kept free on each side of your way
@@ -30,7 +31,7 @@ export class Manners {
       if (!M.act) this.choose(p, M, { t, e, now, drift, room, ux, uy, own });
       p.aside = true; if (p.asked !== 'bumped') p.asked = speed < 6 && D < 5; M.calm = .35 + M.late * 1.6;
       // sideways to your way, as fast as it takes to be out of it in time
-      const need = room + .14 - M.way * e, left = max(.12, t - .22), go = need / left; p.halt = M.act === 'wait' || (M.act === 'let' && M.way * now > room - .15); p.hurry = M.act === 'on' ? 1.45 : 1;
+      const need = room + .14 - M.way * e, left = max(.12, t - .22), go = need / left; p.halt = M.act === 'wait' || (M.act === 'let' && M.way * now > room - .15); if (M.act === 'on') p.hurry = max(p.hurry || 1, this.haste(p, need, left, abs(drift))); else p.hurry = 1;
       if (M.act !== 'wait' || t < .7) { const v = (go > (own > .3 ? 1.25 : 1.5) || need > .5 && t < .42) && !lost ? this.hop(p, M, need, left, mild ? 9 : 3.4) : clamp(go, own > .3 ? .45 : .7, own > .3 ? 1.1 : 1.4); ax = -uy * M.way * v; ay = ux * M.way * v; if (p.leap && !p.leap.vx && !p.leap.vy) { p.leap.vx = ax; p.leap.vy = ay; } }
     } else {
       // you are past, or were never coming: wait a moment, then back to where they were going
@@ -79,6 +80,9 @@ export class Manners {
     if (cross) { M.act = 'on'; M.way = sign(drift); if (free(M.way) > .7) return; }                                      // in the middle of it: quickly on
     M.way = abs(e) > .12 ? sign(e) : p.n % 2 ? 1 : -1; const a = free(M.way), b = free(-M.way); if (b > a + .3 + abs(e) * .3) M.way *= -1; M.act = own > .3 ? (p.n % 3 === 0 && t > 1.2 ? 'let' : 'veer') : 'step';
   }
+  // How much quicker somebody goes to be across in time: as much as it takes, so that one walks a little faster and another jogs a few steps.
+  // Nobody runs with a cup in their hand, a phone at their nose, a shopping bag or a dog on a leash.
+  haste(p, need, left, drift) { const pace = max(.6, p.pace || 1.3), top = (/cup|phone/.test(p.holds) || p.wear & WEAR.tote || p.role === 'dog' ? 1.8 : 2.7) / pace; return clamp(1 + need / left / max(.5, drift) * .6, 1.12, max(1.12, min(2, top))); }
   // Several people beside each other go to the same side in order, so that nobody walks into the next one
   crowd(p, M, ux, uy) { if (!M.act || p.d > 30) return 0; let n = 0; for (const q of this.people.list) { if (q === p || !q.mind?.act || q.mind.way !== M.way) continue; const x = q.x + q.ox - p.x - p.ox, y = q.y + q.oy - p.y - p.oy; if (abs(x) + abs(y) < 1.9 && (y * ux - x * uy) * M.way < -.05 && abs(x * ux + y * uy) < .8) n++; } return min(2, n) * .55; }
   // both feet off the ground, once. most: no faster than this, in metres a second

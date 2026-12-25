@@ -51,10 +51,16 @@ def runs(m, x0, y0):
     return shapely.union_all(shapely.box(x0 + a + 1, y0 + j - .01, x0 + b + 1, y0 + j + 1.01)) if len(j) else Polygon()
 
 
-def find(v, top, keep, solid, ways, x0, y0):
+def level(z):
+    """A terrace is level or slopes evenly along its wall. Where the scan is confused, at corners, trees and parked cars, its height dipped by up to
+    a metre and came back: whatever goes down and up again, or up and down, within 15 m is left out. `z`: one height for every metre."""
+    return ndi.grey_opening(ndi.grey_closing(z, 15, mode="nearest"), 15, mode="nearest")
+
+
+def find(v, top, keep, solid, ways, x0, y0, flights=()):
     """Edges between two levels in one window of the map, each with the upper side on its left. `v` is the ground so far, `top` the
     scanned surface, `keep` where no wall may stand (roadways, water), `solid` where a building does, `ways` the paths that go up and
-    down between the levels."""
+    down between the levels, `flights` [line, metres to either side] the broad steps: no wall stands on them, also where their middle line stops short of it."""
     z = ndi.gaussian_filter(v, 1); dy, dx = np.gradient(z); steep = ndi.binary_dilation((np.hypot(dx, dy) > STEEP) & ~keep, iterations=5)
     up, down = ndi.maximum_filter(z, 13), ndi.minimum_filter(z, 13); mid = (up + down) / 2; zone = steep & (up - down > LEAST); flat = ndi.median_filter(top, 3)
     seen = ~solid & (flat < up + .8) & (flat > down - 1.5); calm = ndi.maximum_filter(flat, 5) - ndi.minimum_filter(flat, 5) < .7      # level ground, not the slope or the shrubs between
@@ -78,6 +84,8 @@ def find(v, top, keep, solid, ways, x0, y0):
             for k in paths.query(loop, "intersects"):
                 for c in shapely.get_parts(paths.geometries[k].intersection(loop)):
                     if not c.is_empty: clear &= np.hypot(*(P - np.array(c.centroid.coords[0])).T) > 2.2      # a path goes through here: leave it its ramp
+            for line, half in flights:
+                steps = line.buffer(half + .6, cap_style="flat"); clear &= ~shapely.contains_xy(steps, P) | (step > 2 * line.length + 2)      # a stub of 2 m on the map leads down no wall of 11 m: beside Canada Place one took the wall away, and the sidewalk sank
             good = clear & at(zone) & sharp & (step > LEAST); w = ndi.binary_closing(np.tile(good, 3), np.ones(9))[n:2 * n] & clear
             if not w.any(): continue
             s = 0 if w.all() else int(np.argmin(w)); q = (np.arange(n) + s) % n; d = np.diff(np.pad(w[q].astype(int), 1))
@@ -85,7 +93,7 @@ def find(v, top, keep, solid, ways, x0, y0):
                 k = q[i:j]; ok = good[k]
                 if len(k) < LONG or ok.sum() < LONG * .6: continue
                 if w.all(): k = np.append(k, k[0]); ok = good[k]
-                t = np.arange(len(k)); u, l = (ndi.gaussian_filter1d(ndi.median_filter(np.interp(t, t[ok], c[k][ok]), 9, mode="nearest"), 5, mode="nearest") for c in (a, b)); g = ndi.gaussian_filter1d(P[k], 1.2, axis=0, mode="nearest"); g[[0, -1]] = P[k][[0, -1]]
+                t = np.arange(len(k)); u, l = (ndi.median_filter(np.interp(t, t[ok], c[k][ok]), 9, mode="nearest") for c in (a, b)); u, l = (ndi.gaussian_filter1d(c, 5, mode="nearest") for c in (level(u), l)); g = ndi.gaussian_filter1d(P[k], 1.2, axis=0, mode="nearest"); g[[0, -1]] = P[k][[0, -1]]
                 for end in (0, -1) if not w.all() else ():              # on to the house that it runs up to, and a little into it, so that the corner behind is covered too
                     e = g[end] - g[3 if end == 0 else -4]; e /= max(np.hypot(*e), 1e-6); q_ = g[end] + e * np.arange(1, GAP + 6)[:, None]; h_ = cell(solid, *q_[:int(GAP)].T)
                     if h_.any() and not cell(keep, *q_[:h_.argmax() + 1].T).any():
@@ -94,12 +102,12 @@ def find(v, top, keep, solid, ways, x0, y0):
     return out
 
 
-def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), decks=None):
+def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), decks=None, floor=None, flights=()):
     """-> the terraces as one area, their height, and the ground without the slopes that they replace, both on the grid of 1 m.
     `taken`: what a terrace leaves alone (roadways, water, bridges, the ground of models). `drawn(low)`: the ground
     as the game draws it, with these heights instead of `v`. `through`: the ways that people follow. Each has to get on to a terrace without a
     step: a small one is ramped, and where that isn't enough, the wall stays a slope. `wet`: water and the shore that falls dry. What
-    drops to it is a quay, which has its own wall. `decks`: the outline of the bridges."""
+    drops to it is a quay, which has its own wall. `decks`: the outline of the bridges, `floor`: their height, see `beside`. `flights`: see find()."""
     h, w = v.shape; x0, y0 = X0 - OX, Y0 - OY; top = np.where(wet, 1e3, surface(scan, v.shape)).astype(np.float32); step = 4      # a foot in the water is none
     c = v[:h // step * step, :w // step * step].reshape(h // step, step, w // step, step).mean(axis=(1, 3)); zone = ndi.maximum_filter(c, 3) - ndi.minimum_filter(c, 3) > 2; del c      # only here is it worth looking closely
     tree = shapely.STRtree(ways); jobs = []
@@ -107,7 +115,7 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
         for b in range(0, w, 600):                      # one window after the other, a little larger than its share
             if not zone[a // step:(a + 600) // step, b // step:(b + 600) // step].any(): continue
             q = slice(max(0, a - 40), min(h, a + 640)), slice(max(0, b - 40), min(w, b + 640)); near = [ways[i] for i in tree.query(shapely.box(x0 + q[1].start, y0 + q[0].start, x0 + q[1].stop, y0 + q[0].stop))]
-            jobs.append((v[q], top[q], keep[q], solid[q], near, x0 + q[1].start, y0 + q[0].start))
+            here = shapely.box(x0 + q[1].start, y0 + q[0].start, x0 + q[1].stop, y0 + q[0].stop); jobs.append((v[q], top[q], keep[q], solid[q], near, x0 + q[1].start, y0 + q[0].start, [f for f in flights if f[0].distance(here) < f[1]]))
     with Pool(4) as pool: walls = [r for l in pool.starmap(find, jobs, chunksize=1) for r in l]
     del jobs; print("edges in the scan", len(walls), flush=True)
     walls.sort(key=lambda r: -len(r["p"])); each = [LineString(r["p"]) for r in walls]; tree = shapely.STRtree(each); drop = set()
@@ -116,10 +124,10 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
     walls = [r for n, r in enumerate(walls) if n not in drop]; print("one line each", len(walls), round(sum(shapely.length(each))), "m", flush=True)
     leaves = leafy(v.shape); n = len(walls); walls = [r for r in walls if not hedge(r["p"], leaves, x0, y0)]; print("hedges that looked like a wall:", n - len(walls), flush=True)
     n = len(walls); walls = join(walls, list(mouths)); print("walls that go on above a road into a tunnel:", n - len(walls), [tuple(int(c) for c in shapely.get_coordinates(q.centroid)[0]) for r in walls for q in r.get("portals", [])], flush=True)
-    shown_, tree = drawn(v), shapely.STRtree(through)
+    shown_, tree = drawn(v), shapely.STRtree(through); sag = sagging(shown_, top)
     model = built(); shapely.prepare(model); solid = ndi.binary_dilation(solid)
     for go in range(6):
-        area, high, low, areas = lay(walls, v, keep, taken, shown_, x0, y0); land = drawn(low); lift, bad = [], set(); pad = shapely.STRtree(areas)
+        area, high, low, areas = lay(walls, v, keep, taken, shown_, x0, y0, sag, solid); land = beside(drawn(low), high, floor); lift, bad = [], set(); pad = shapely.STRtree(areas)
         for i in np.unique(tree.query(area.boundary, "intersects")):
             g = through[i]
             if g.intersection(area).length < 2.5: continue                       # mapped along the foot of the wall, a little too close to it
@@ -141,10 +149,16 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
         walls = [r for n, r in enumerate(walls) if n not in bad]
     for x, y, gap in lift:
         R = 2 + abs(gap) * 10; j0, j1, i0, i1 = max(0, int(y - R - y0)), min(h, int(y + R - y0) + 2), max(0, int(x - R - x0)), min(w, int(x + R - x0) + 2); Y, X = np.mgrid[j0:j1, i0:i1]; t = np.clip((R - np.hypot(X + .5 + x0 - x, Y + .5 + y0 - y)) / (R - 1.5), 0, 1); high[j0:j1, i0:i1] += gap * t * t * (3 - 2 * t)
-    meet(area, high, drawn(low), x0, y0)
+    meet(area, high, beside(drawn(low), high, floor), x0, y0)
     show = [(round(LineString(r["p"]).length), round(float(np.median(r["up"] - r["down"])), 1), tuple(int(k) for k in r["p"][len(r["p"]) // 2])) for r, a in zip(walls, areas) if not a.is_empty]
     print("terraces on a wall:", len(show), "of", len(each) - len(drop), "edges,", sum(s[0] for s in show), "m,", round(area.area), "m2", sorted(show, reverse=True)[:40], flush=True)
     return area, high, low
+
+
+def beside(land, high, floor):
+    """What a terrace meets at its edge: the ground, or the deck of a bridge that begins there. A sidewalk went down by a metre in front of its bridge,
+    towards the ground below the deck. `floor`: the height of the decks and of the first metre beside them, nothing elsewhere. Whichever is closer to the terrace counts."""
+    return land if floor is None else np.where(np.abs(floor - high) < np.abs(land - high), floor, land).astype(np.float32)
 
 
 def meet(area, high, land, x0, y0, exact=False):
@@ -171,7 +185,8 @@ def margin(deck, area, bridges, least=.8):
     grow = lambda m: ndi.binary_dilation(m, np.ones((3, 3)), iterations=2); has = np.isfinite(deck); mine = burn([area], 1.0) > 0; over = burn([bridges], 1.0) > 0 if not bridges.is_empty else np.zeros_like(mine)
     core = ndi.binary_erosion(mine, np.ones((3, 3))); firm = (core | mine & ~grow(core)) & has & ~grow(over)      # a narrow strip has no inside
     if not firm.any(): return deck
-    j, i = np.nonzero(grow(mine) & has & ~ndi.binary_opening(over, np.ones((2, 2))) & ~firm); v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=5)      # a sliver of a bridge is none
+    j, i = np.nonzero(grow(mine) & has & ~firm); on = bridges.buffer(.25, join_style="mitre"); shapely.prepare(on)      # up to the slit that spans.ledges() lays: a cell is the terrace's if its middle lies on that side, though the bridge may touch it
+    free = ~ndi.binary_opening(over, np.ones((2, 2)))[j, i] | ~shapely.contains_xy(on, i + X0 - OX + .5, j + Y0 - OY + .5); j, i = j[free], i[free]; v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=5)      # a sliver of a bridge is none
     ok = np.isfinite(far); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
     new = deck.copy(); new[j[off], i[off]] = z[off]; print("cells at the edge of terraces that held another height:", int(off.sum()), flush=True); return new
 
@@ -199,8 +214,17 @@ def join(walls, mouths):
     return walls
 
 
-def lay(walls, v, keep, taken, shown_, x0, y0):
-    """The terraces behind these walls: their area, their height, the ground without the slopes, and the share of each wall."""
+def sagging(shown, top):
+    """How far the ground as the game draws it (`shown`) lies below the pavement that the scan sees (`top`, once per metre): a terrace followed it down, by up to
+    a metre, some steps before its wall. Pavement is where most of nine square metres lie in one plane. Below a car or a shrub it goes on from beside."""
+    mid = ndi.median_filter(np.nan_to_num(top, nan=1e3), 3); even = ndi.uniform_filter((np.abs(top - mid) < .15).astype(np.float32), 3) > .6
+    if not even.any(): return np.zeros_like(shown)
+    far, (j, i) = ndi.distance_transform_edt(~even, return_indices=True); return np.where(far < 4, np.maximum(mid[j, i] - shown, 0), 0).astype(np.float32)
+
+
+def lay(walls, v, keep, taken, shown_, x0, y0, sag=None, solid=None):
+    """The terraces behind these walls: their area, their height, the ground without the slopes, and the share of each wall. `sag`: see above.
+    `solid`: buildings. The ground under one is no ground that a terrace has to meet."""
     h, w = v.shape; high = np.full(v.shape, np.nan, np.float32); low = v.copy(); best = np.full(v.shape, 99., np.float32); areas = []
     for r in walls:
         l = LineString(r["p"]); left = l.buffer(DEPTH, single_sided=True); mine = shapely.clip_by_rect(taken, *left.buffer(1).bounds); mine = mine.difference(shapely.union_all(r["portals"])) if r.get("portals") else mine
@@ -216,7 +240,8 @@ def lay(walls, v, keep, taken, shown_, x0, y0):
         X, Y = np.meshgrid(np.arange(i0, i1) + .5 + x0, np.arange(j0, j1) + .5 + y0); pt = shapely.points(X, Y); far = shapely.distance(pt, l); t = shapely.line_locate_point(l, pt); m = np.linspace(0, l.length, len(r["p"])); up, down = np.interp(t, m, r["up"]), np.interp(t, m, r["down"])
         mine = shapely.intersects_xy(area, X, Y); on = ndi.binary_dilation(mine) & (far < DEPTH + 3); q = shapely.get_coordinates(shapely.line_interpolate_point(l, np.clip(t, .5, l.length - .5) - .5)).reshape(*X.shape, 2); e = shapely.get_coordinates(shapely.line_interpolate_point(l, np.clip(t, .5, l.length - .5) + .5)).reshape(*X.shape, 2)
         left = (e[..., 0] - q[..., 0]) * (Y - q[..., 1]) - (e[..., 1] - q[..., 1]) * (X - q[..., 0]) > 0; past = (t <= 0) | (t >= l.length); was, old = v[j0:j1, i0:i1], shown_[j0:j1, i0:i1]; near = far < best[j0:j1, i0:i1]; best[j0:j1, i0:i1][near & on] = far[near & on]
-        shown = ~mine & (left | past) & (np.abs(old - up) < .15 + .12 * far); back = ndi.distance_transform_edt(~shown); share = far / np.maximum(far + back, .1); share = share * share * (3 - 2 * share)      # the ground beside it that must stay as it is
+        shown = ~mine & (left | past) & (np.abs(old - up) < .15 + .12 * far); shown &= ~solid[j0:j1, i0:i1] if solid is not None else True; back = ndi.distance_transform_edt(~shown); share = far / np.maximum(far + back, .1); share = share * share * (3 - 2 * share)      # the ground beside it that must stay as it is
+        if sag is not None: s_ = sag[j0:j1, i0:i1]; old = old + ndi.gaussian_filter(np.where(np.abs(old + s_ - up) < .15 + .12 * far, s_, 0), 1) * np.clip((back - 1) / 3, 0, 1)      # beside ground that it has to meet it goes by that ground
         z = up + np.clip(old - up, -.15 - .12 * far, .15 + .12 * far) * share; high[j0:j1, i0:i1][near & on] = z[near & on]
         ease = np.clip((FAR - far) / 5, 0, 1); flat = (mine & left | ~left & ~past) & (back > SOFT); L_ = low[j0:j1, i0:i1]; to = np.where(mine & left, down, was + (down - was) * ease); keep_ = keep[j0:j1, i0:i1] & ~left; L_[flat & ~keep_] = np.minimum(L_, to)[flat & ~keep_]
     return area, high, low, areas

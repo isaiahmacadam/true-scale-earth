@@ -21,6 +21,26 @@ r = street(left=3.5, right=3.5); kerbs.follow([r], row(2.)); assert r["wl"] + r[
 a, b = street(), street(((100, 0), (115, 0))); kerbs.follow([a, b], row(4.5)); assert b["wl"] == a["wl"], "a short piece follows its neighbour"
 a, b = street(), street(((115, 0), (100, 0)), ow=False); a["ow"] = False; kerbs.follow([a, b], row(4.5)); assert b["w"] == a["wl"] and b["wl"] == 6, "also when it is drawn the other way round"
 
+# what one curb gives up the other one gets back, as far as the sidewalk there leaves room: the street keeps its width and its parked cars
+beside = lambda y: [shapely.LineString([(0, y), (100, y)])]
+r = street(); kerbs.follow([r], row(4.5), beside(-10)); assert (r["wl"], r["w"]) == (3.8, 8.2), r
+r = street(); kerbs.follow([r], row(4.5), beside(-8)); assert (r["wl"], r["w"]) == (3.8, 6.8), "not into the sidewalk"
+r = street(); kerbs.follow([r], np.vstack([row(4.5), row(-7.2)]), beside(-10)); assert (r["wl"], r["w"]) == (3.8, 6.5), "not past the trees on that side"
+r = street(next=[None, (14., 1)]); kerbs.follow([r], row(4.5), beside(-10)); assert r["w"] == 6, "not into the other half of a divided street"
+
+import lanes
+def small(room, told=False, **more): r = street(left=room / 2, right=room / 2, **dict(dict(want=[0, 0], nf=1, nb=1, ow=False, cls="residential", told=told, next=[None, None], cyc=[0, 0], tf=None, tb=None), **more)); return r, lanes.layout(r)
+parked = lambda r: sum(q >= 1.95 for q in (r["w"] - r["lay"]["x1"], r["wl"] + r["lay"]["x0"]))
+for room, sides in ((6, 0), (6.4, 1), (7.6, 1), (8.3, 1), (8.35, 2), (8.8, 2), (10, 2)):
+    for told in (False, True): r, l = small(room, told); assert parked(r) == sides and l["lw"] >= 2.2 and l["x1"] - l["x0"] <= room, (room, told, l)
+r, l = small(7.6, g=shapely.LineString([(0, 0), (100, 0)])); q, m = small(7.6, g=shapely.LineString([(100, 0), (0, 0)])); assert abs(l["x0"] + m["x1"]) < .02, "cars stay on the same side of a street, whichever way round its next piece is drawn"
+for told in (False, True):      # a bridge has no tags of its own that anybody read
+    r = street(left=5, right=5, want=[0, 0], nf=1, nb=1, nc=0, ow=False, cls="residential", told=told, next=[None, None], deck=True); lanes.layout(r); assert r["lay"]["lw"] >= 3, "nobody parks on a bridge"
+wide = lambda room, **more: small(room, True, cls="secondary", **more)
+r, _ = wide(9.6); assert parked(r) == 0; r, l = wide(9.6, was=11.4); assert parked(r) == 2 and l["lw"] >= 2.8, "cars stood here before the curb moved in: the lanes give way first"
+r, l = wide(8.6, was=11.4); assert parked(r) == 1, l
+r, l = wide(8.6, was=8.8); assert parked(r) == 0, "nobody parked here before"
+
 track = lambda: [dict(g=shapely.LineString([(0, 0), (100, 0)]), w=1.5)]
 t = track(); kerbs.clear(t, row(1.)); out = shapely.points(row(1.)); assert not shapely.contains(t[0]["g"].buffer(1.5), out).any() and t[0]["g"].hausdorff_distance(track()[0]["g"]) < kerbs.SHIFT + .1, "a track makes room for a row of trees"
 assert t[0]["g"].coords[0] == (0, 0) and t[0]["g"].coords[-1] == (100, 0), "and its ends stay"

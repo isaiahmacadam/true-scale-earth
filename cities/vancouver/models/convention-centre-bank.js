@@ -5,6 +5,7 @@
 // the grass: seen in photos of 2010 to 2025. The slope above the upper path is in plaza-restaurant-roof.js.
 // 3D made with: Claude Opus 5.6
 import { bar, edge, flight, handrail, lawn, lowgrass, pale, post, smooth, steel, tallgrass, tube, wall } from './convention-centre-finishes.js';
+import { FOOT, LAST, parkSteps } from './convention-centre-park-steps.js';
 import { Q } from './convention-centre-plaza.js';
 
 // The upper path runs straight up the bank: p metres along it, v metres from it towards the harbour. The south-west end of the
@@ -53,8 +54,8 @@ export function bank(s, walk) {
   const at = (u, v, z) => Q(u, v, z), L = [[81.3, 15.05], [84.4, 13.7], [86.1, 13.7], [89, 12.32], [90.7, 12.32], [93.5, 10.94], [95.3, 10.94], [98.2, 9.56]];
   for (let i = 0; i < 7; i++) { const [v, z] = L[i], [w, y] = L[i + 1]; if (i % 2) s.ground([at(-17.4, v, z), at(-10.5, v, z), at(-10.5, w, y), at(-17.4, w, y)], pale); else flight(s, at(-17.4, w, y), at(-10.5, w, y), at(-17.4, v, z), at(-10.5, v, z), { rise: .172, lights: 0 }); }
   for (const u of [-17.2, -14, -10.8]) handrail(s, L.map(([v, z]) => at(u, v, z))); for (let i = 0; i < 7; i++) s.coping([at(-17.6, ...L[i]), at(-17.6, ...L[i + 1])], .12, .35, wall, { sink: 1.3, solid: false });
-  southWest(s);
-  const guard = [{ top: tube, post, bar }, { h: 1.05, bars: 5, lean: 0, every: 1.6 }]; s.seaRail([[163.5, 536.4, 11.05], S(-3.5, 9, 11.2), S(-4.7, 12, 11.33), S(-6.8, 18, 11.5), S(-8.3, 24, 11.67), R(3, 6.3, 11.77), R(3, 16.5, 10.1), start], ...guard);
+  southWest(s); parkSteps(s, walk);
+  const guard = [{ top: tube, post, bar }, { h: 1.05, bars: 5, lean: 0, every: 1.6 }]; s.seaRail([LAST, S(-3.5, 9, 11.2), S(-4.7, 12, 11.33), S(-6.8, 18, 11.5), S(-8.3, 24, 11.67), R(3, 6.3, 11.77), R(3, 16.5, 10.1), start], ...guard);
   s.seaRail([[245, 631, 9.4], [247.6, 630.3, 9.5], [250.7, 629.4, 9.5], [257, 626.5, 9.45]], ...guard);      // the lower path where it still lies a metre above the seawall
 }
 
@@ -71,8 +72,7 @@ function dressing(s) {
 }
 
 function southWest(s) {
-  s.seaRail([[171.4, 552, 11.4], [169, 550.1, 11.3], [157.8, 558.6, 9.3], [156, 550.5, 8.3]], { top: tube, post, bar }, { h: 1.05, bars: 5, lean: 0, every: 1.6 });      // the high wall at the end of the park
-  const first = [[163.5, 536.4, 11.05], [164.6, 538.4, 11.1], [167.15, 535.4, 11.12], [169.85, 533.2, FLAT], [171.95, 531.5, FLAT], RIM[0]], last = [R(3, 6.3, 11.77), S(-6, 27, 11.75), S(-2.4, 27, 11.73), S(.3, 27, FLAT), S(3.5, 27, FLAT), S(8.6, 27, 15.2)];
+  const first = [LAST, [164.6, 538.4, 11.1], [167.15, 535.4, 11.12], [169.85, 533.2, FLAT], [171.95, 531.5, FLAT], RIM[0]], last = [R(3, 6.3, 11.77), S(-6, 27, 11.75), S(-2.4, 27, 11.73), S(.3, 27, FLAT), S(3.5, 27, FLAT), S(8.6, 27, 15.2)];
   s.run([first, ...ENDS.map(([d, o, a, z, b, c, e]) => [S(o, d, z), S(Math.max(o + .4, a - 3.6), d, z), S(a, d, z), S(b, d, FLAT), S(c, d, FLAT), S(e, d, 15.2)]), last], [lawn, smooth, lowgrass, smooth, lowgrass]);
   const g = R(6.5, CURB, 11.92), end = [S(-2.7, 29.6, 11.8), S(-.2, 29.6, FLAT), S(2.9, 29.6, FLAT), S(7.8, 29.6, 15.2)];
   s.ground([last[2], end[0], g, R(6.5, 2.5, 11.92), R(6.5, 3.2, 11.75), R(6.5, 6.5, 11.72), last[0], last[1]], smooth);
@@ -80,8 +80,7 @@ function southWest(s) {
   flight(s, last[2], end[0], last[3], end[1], { rise: .17, lights: 0 }); s.ground([last[3], end[1], end[2], last[4]], smooth); flight(s, last[4], end[2], last[5], end[3], { rise: .165, lights: 0 });
   flight(s, [165.25, 533, 11.1], [167.15, 535.4, 11.12], [167.95, 530.8, FLAT], [169.85, 533.2, FLAT], { rise: .165, lights: 0 }); s.ground([[167.95, 530.8, FLAT], [169.85, 533.2, FLAT], [171.95, 531.5, FLAT], [170.05, 529.1, FLAT]], smooth); flight(s, [170.05, 529.1, FLAT], [171.95, 531.5, FLAT], [173.65, 526.2, 15.2], RIM[0], { rise: .165, lights: 0 });
   for (const [a, b, c, d] of [[last[2], last[3], last[4], last[5]], [end[0], end[1], end[2], end[3]], [[167.15, 535.4, 11.12], [169.85, 533.2, FLAT], [171.95, 531.5, FLAT], RIM[0]], [[165.25, 533, 11.1], [167.95, 530.8, FLAT], [170.05, 529.1, FLAT], [173.65, 526.2, 15.2]]]) handrail(s, [a, b, c, d]);
-  s.ground([[161, 540, N], [170, 521, N], [173.65, 526.2, 15.2], [170.05, 529.1, FLAT], [167.95, 530.8, FLAT], [165.25, 533, 11.1], [167.15, 535.4, 11.12], [164.6, 538.4, 11.1], [163.5, 536.4, 11.05]], lawn);
-  // the terrace of lawn above the yard, and the yard at the level of the seawall
-  s.ground([[163.5, 536.4, 11.05], [161, 540, N], [156, 550.5, N], [157.8, 558.6, 9.3], S(-4.7, 12, 11.33), S(-3.5, 9, 11.27)], lawn);
-  s.ground([[143, 575.5, N], [150, 562, N], [157.8, 558.6, 3.6], S(-4.7, 12, 3.6), S(-5.2, 15, 3.6), S(-6.8, 18, 3.6), S(-7.5, 21, 3.5), S(-8.3, 24, 3.45), R(3, 6.3, 3.3), R(3, 16.5, 3.3), [166.25, 578.75, 3.65], [161, 577.5, 3.45]], lawn).ground([[156, 550.5, N], [150, 562, N], [157.8, 558.6, 3.6]], lawn);
+  s.ground([[164, 530, N], [170, 521, N], [173.65, 526.2, 15.2], [170.05, 529.1, FLAT], [167.95, 530.8, FLAT], [165.25, 533, 11.1]], lawn);
+  // the end of the park's lawn, below the bank
+  s.ground([...FOOT, S(-4.7, 12, 3.6), S(-5.2, 15, 3.6), S(-6.8, 18, 3.6), S(-7.5, 21, 3.5), S(-8.3, 24, 3.45), R(3, 6.3, 3.3), R(3, 16.5, 3.3), [166.25, 578.75, 3.65], [161, 577.5, 3.45], [159, 568, 3.62]], lawn);
 }

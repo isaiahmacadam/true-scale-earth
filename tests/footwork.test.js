@@ -79,7 +79,7 @@ test('you may bump into people: a small push, a step to catch themselves, never 
   const net = net_(), { T, city, streets } = await street();
   for (const [kmh, walk, reach] of [[6, true, 1.5], [18, true, 2], [40, false, 3.6], [100, false, 9]]) {
     for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place: people, man, seed: 7 }), S = new Slides(), M = (P.feet = new Footwork(P)).manners, q = {}, at = new Map(); P.set('heavy'); for (let i = 0; i < 60; i++) P.update(DT, you(T), NOW); let bumps = 0, far = 0, head = 9, spared = 9, slow = 1, steps = 0;
-    for (const { line } of net.around(net.wgrid, -60, 60, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, 4)) { let off = 0, kx = 0, ky = 0; for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
+    for (const { line } of net.around(net.wgrid, -60, 60, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, kmh > 60 ? 8 : 4)) { let off = 0, kx = 0, ky = 0; for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
       line.at(s, 0, q); const c = cos(q.a), n = sin(q.a), g = P.list.find((p) => { const X = p.x - q.x, Y = p.y - q.y, f = X * c + Y * n; return f > 0 && f < reach && abs(Y * c - X * n) < 1.6; }), want = g ? (g.y + g.oy - q.y) * c - (g.x + g.ox - q.x) * n : 0; off += max(-5 * DT, min(5 * DT, want - off));
       const me = you(T, { x: q.x - n * off + kx, y: q.y + c * off + ky, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }); P.update(DT, me, NOW); if (me.push) { kx += me.push.x; ky += me.push.y; me.x += me.push.x; me.y += me.push.y; slow = min(slow, me.push.keep); } kx *= 1 - DT; ky *= 1 - DT;
       for (const p of P.list) {

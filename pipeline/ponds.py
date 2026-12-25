@@ -26,6 +26,7 @@ CURB, EDGE = .15, .12             # m: the wall that every lake has in the tiles
 BESIDE = np.array([.4, .8, 1.4])  # m from the water at which the land is looked at
 EVERY, TIMES, MOST = .75, 40, 2.5  # m between two points of a bank, how often each gives way to its neighbours, m it moves at most
 NEEDLE, ROUND = 60, .8            # degrees: a sharper tip than this becomes round, with a radius of so many metres
+BENT = 145                        # degrees: the same for a corner in a bank of earth
 NEAR = .04                        # m, water this close below the top of the tiles' own wall needs an edge too
 
 
@@ -226,11 +227,15 @@ def hold(lakes, open_, short=4.):
 
 def tips(lakes):
     """The needle-sharp tips of ponds: an angle of less than 60 degrees between two sides of a few metres, on dry land and not where the next pool begins. Nobody digs one.
+    Where earth is on both sides, every corner that sticks out into the land: water wears a bank of earth round.
     -> (pool, corner, the round end that takes its place, from side to side)"""
     out = []; pools = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]
     for k, l in enumerate(lakes):
         c = np.array(l["p"]).reshape(-1, 2); u, v = np.roll(c, 1, 0) - c, np.roll(c, -1, 0) - c; a, b = np.maximum(np.hypot(*u.T), 1e-9), np.maximum(np.hypot(*v.T), 1e-9); angle = np.arccos(np.clip((u * v).sum(1) / (a * b), -1, 1)); convex = (u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]) * _area(c) < 0
-        for i in np.where((angle < np.radians(NEEDLE)) & convex & (np.minimum(a, b) > 2.5))[0]:
+        earth = np.zeros(len(c), bool); w = l.get("bank", [])
+        for i, j in zip(w[1::3], w[2::3]): earth[np.arange(i, j) % len(c)] = True
+        soft = earth & np.roll(earth, 1) & (angle < np.radians(BENT)) & (np.minimum(a, b) > .8)
+        for i in np.where(((angle < np.radians(NEEDLE)) & (np.minimum(a, b) > 2.5) | soft) & convex)[0]:
             if any(j != k and p.distance(shapely.Point(c[i])) < 1 for j, p in enumerate(pools)): continue
             back = min(ROUND / np.tan(angle[i] / 2), .45 * a[i], .45 * b[i]); r = back * np.tan(angle[i] / 2); d, e = u[i] / a[i], v[i] / b[i]; mid = c[i] + (d + e) / np.hypot(*(d + e)) * np.hypot(back, r)
             s, t = c[i] + d * back - mid, c[i] + e * back - mid; f = np.arctan2(s[1], s[0]); g = (np.arctan2(t[1], t[0]) - f + np.pi) % (2 * np.pi) - np.pi; m = int(np.ceil(abs(g) / np.radians(20))); w = f + g * np.arange(m + 1) / m
@@ -290,7 +295,7 @@ def finish():
     if not man.get("lakes"): return
     file = lambda k: OUT / f"tiles/{k[0]}_{k[1]}.bin"; new, places = round_tips(man["lakes"], man["grid"][:2], man["tile"], lambda k: container.unpack(file(k).read_bytes())[1])
     for k, d in new.items(): file(k).write_bytes(container.pack(container.unpack(file(k).read_bytes())[0], d, container.STEPS))
-    if new: f.write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False)); print("needle-sharp tips of ponds made round:", places)
+    if new: f.write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False)); print("corners of ponds made round:", len(places), [(round(x), round(y)) for x, y in places])
     with tempfile.TemporaryDirectory() as t:
         subprocess.run(["node", str(ROOT / "tools/check-ponds.mjs"), CITY], env={**os.environ, "MEND": f"{t}/open.json"}, check=True, capture_output=True); long = hold(man["lakes"], json.load(open(f"{t}/open.json")))
     if long: f.write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False))

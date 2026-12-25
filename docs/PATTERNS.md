@@ -10,6 +10,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 | A row of old shops, building by building | [OLD-STREETS.md](OLD-STREETS.md) | `cities/vancouver/models/water-street-west.json` |
 | A church or another Gothic building | [CHURCHES.md](CHURCHES.md) | `cities/vancouver/models/christ-church.js` |
 | An old bank, store or other building with columns | [OLD-BUILDINGS.md](OLD-BUILDINGS.md) | `cities/vancouver/models/old-department-store.js` |
+| A hospital, a mall or another stack of flat-roofed blocks | [HOSPITALS-AND-MALLS.md](HOSPITALS-AND-MALLS.md) | `cities/vancouver/models/mount-saint-joseph.js` |
 | Doors, lobbies and wall colours of ordinary buildings | [STREET-LEVEL.md](STREET-LEVEL.md) | `cities/vancouver/street/hastings.json` |
 | The real colours of a block, from open photos | [REAL_BUILDINGS.md](REAL_BUILDINGS.md) | the rows that `packs/<city>/steps/` collects |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |

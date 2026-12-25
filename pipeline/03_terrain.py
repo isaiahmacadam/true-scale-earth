@@ -7,7 +7,7 @@ from scipy.ndimage import binary_dilation, binary_erosion, label, gaussian_filte
 from shapely.geometry import box
 from common import *
 from raster import burn
-import common, roads, edges, shore
+import beneath, common, roads, edges, shore
 from edges import push_pull
 
 
@@ -72,19 +72,25 @@ if __name__ == "__main__":
                                  if r["class"] in ("ocean",) or r["class"] in ("lagoon",)])
     sea = burn([water], 1.0)
     g = dtm.reshape(H // 2, 2, W // 2, 2).min(axis=(1, 3))
+    seg = layer("segment"); ends = burn([r["geometry"].buffer(beneath.SIDE) for r in seg if r["subtype"] == "road" and r["class"] in roads.HALFW and r["class"] != "service"], 1.0) & ~burn([r["geometry"].buffer(beneath.TRACK) for r in seg if r["subtype"] == "rail"], 1.0)
+    way = burn([q.buffer(3) for r in seg if r["subtype"] == "rail" for k, q in split(r) if k == "ground"], 1.0) > 0      # tracks below a station
+    was = g; g = beneath.rim(g, dsm, ends & ~inside & ~sea); print("ground that goes on beside streets, where the scan sees a bridge:", int((g > was + .3).sum()), "m2"); del was
     # keep only cells that are plausible ground
     med = median_filter(g[::4, ::4], 15)
     med = zoom(med, 4, order=1, grid_mode=True, mode="nearest")
     lost = drowned(g, sea); ok = ~inside & ~sea & (np.abs(g - med) < 9) & ~lost
+    was = ok; ok = beneath.reached(g, ok, ~inside & ~sea & ~lost); print("ground at the foot of high walls that is real after all:", int((ok & ~was).sum()), "m2"); del was
     # The filling halves the grid again and again. Counted from one fixed corner, known ground stays as it is when the map grows.
     px, py = [int(-(c - e)) % 2048 for c, e in zip(CFG.get("fill_from", [X0 - OX, Y0 - OY]), (X0 - OX, Y0 - OY))]; from_ = lambda a: np.pad(np.where(ok, a, 0).astype(np.float32), ((py, 0), (px, 0)))
     v = push_pull(from_(g), from_(1))[py:, px:]
-    v = gaussian_filter(v, 1.6)
+    v = gaussian_filter(beneath.land(v, inside, ok, way), 1.6)      # smoothed only after the land under the houses is level at their walls, or the slope there would sag into the street
     # everything that reads the scan from here on, streets above all, sees the filled land instead of the water
     fill, over = np.repeat(np.repeat(v, 2, 0), 2, 1), np.repeat(np.repeat(lost, 2, 0), 2, 1); dtm, dsm = np.where(over, fill, dtm).astype(np.float32), np.where(over, np.maximum(dsm, fill), dsm).astype(np.float32); g = np.where(lost, v, g)
-    seg = layer("segment"); hard = edges.hard_ground(seg)
+    hard = edges.hard_ground(seg)
     v = terraces(v, dsm, burn(b, 1.0) > 0, seg).astype(np.float32)
-    v = quays(v, dsm, inside, sea); v, _ = edges.brink(v, sea, hard, inside); floors, led, along = edges.passages(seg, dtm, dsm); v, _ = edges.hollows(v, hard, seg, sea, led=led); v = edges.floored(v, floors)
+    v = quays(v, dsm, inside, sea); v, _ = edges.brink(v, sea, hard, inside)
+    v = beneath.land(v, inside, ~inside & ~sea, way)      # again, now that plazas and quays lie at their real height
+    floors, led, along = edges.passages(seg, dtm, dsm); top, even = beneath.paved(dsm); over = even & (top - v > 1.5) & ~inside; del top, even; v, _ = edges.hollows(v, hard, seg, sea, led=led, house=inside, over=over); v = edges.floored(v, floors)
     shut = common.closed(seg, [p for f in [*floors, *along] for p in f])
     for r in seg: r["open"] = [] if r["id"] in shut else r.get("open")
     (CACHE / "passages.json").write_text(json.dumps(dict(floor=[[round(float(q), 2) for q in p[:3]] for f in floors for p in f[::4]], ends=[[round(float(q), 2) for q in f[k, :2]] for f in floors for k in (0, -1) if f[k, 3]], closed=shut)))      # step 05 ends a deck there, and step 09 tells the game where a bridge must be thin
@@ -101,7 +107,8 @@ if __name__ == "__main__":
     learn(roads.walkways(seg, v, dsm))
     chains += roads.touch(flat, xy, z, chains); pick = lambda f: np.concatenate([c["n"] for c in chains if f(c)] or [[]]).astype(int)
     np.savez(CACHE / "profile.npz", xy=xy, z=z, bridge=pick(lambda c: c["kind"] == "bridge"), flat=np.setdiff1d(pick(lambda c: c.get("flat")), pick(lambda c: c["kind"] == "bridge" and not c.get("flat"))))
-    land = v; v = edges.let_by(roads.flatten(v, xy, z, chains), land, led); v = np.where(sea, land, trenches(v, dsm, inside))
+    land = v; v = edges.floored(edges.let_by(roads.flatten(v, xy, z, chains), land, led), floors);      # and the floors once more: the street above lifted them too
+    v = np.where(sea, land, trenches(v, dsm, inside))
     # below the water the seabed slopes away from the shore
     from scipy.ndimage import distance_transform_edt
     off = distance_transform_edt(sea).astype(np.float32); v = edges.beyond(v, sea, CFG["sea_level"] - .4 - np.clip((off - 5) * .3, 0, 7))
