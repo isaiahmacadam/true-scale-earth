@@ -14,9 +14,11 @@ const CELL = 110, APART = 90, MOST = 80, BUSY = new Set(['primary', 'secondary',
 const at = (root, f) => new URL(f, pathToFileURL(`${root}/`)), json = (root, f) => JSON.parse(readFileSync(at(root, f), 'utf8'));
 const bin = (root, f) => { const b = gunzipSync(readFileSync(at(root, f))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
+// the zones of Canada's own UTM grids, NAD83(CSRS)
+const CANADA = { 2955: 11, 2956: 12, 2957: 13, 2958: 17, 2959: 18, 2960: 19, 2961: 20, 2962: 21, 3154: 7, 3155: 8, 3156: 9, 3157: 10, 3158: 14, 3159: 15, 3160: 16, 3761: 22 };
 // metres in the city to [longitude, latitude]. For cities on a UTM grid: the usual series, good to a centimetre
 export function lonLat(conf, x, y) {
-  const code = +conf.crs.split(':')[1], zone = code >= 3154 && code <= 3160 ? code - 3147 : /^(326|269)\d\d$/.test(code) ? code % 100 : 0; if (!zone) throw new Error(`${conf.crs} is not a UTM grid that this tool knows`);
+  const code = +conf.crs.split(':')[1], zone = CANADA[code] || (/^(326|269)\d\d$/.test(code) ? code % 100 : 0); if (!zone) throw new Error(`${conf.crs} is not a UTM grid that this tool knows`);
   const a = 6378137, f = 1 / 298.257222101, e = f * (2 - f), q = e / (1 - e), M = (conf.origin[1] + y) / .9996, mu = M / (a * (1 - e / 4 - 3 * e * e / 64 - 5 * e ** 3 / 256)), k = (1 - Math.sqrt(1 - e)) / (1 + Math.sqrt(1 - e));
   const p = mu + (1.5 * k - 27 * k ** 3 / 32) * Math.sin(2 * mu) + (21 * k * k / 16 - 55 * k ** 4 / 32) * Math.sin(4 * mu) + 151 * k ** 3 / 96 * Math.sin(6 * mu), s = Math.sin(p), c = Math.cos(p), t = Math.tan(p) ** 2, C = q * c * c;
   const N = a / Math.sqrt(1 - e * s * s), R = a * (1 - e) / (1 - e * s * s) ** 1.5, D = (conf.origin[0] + x - 5e5) / (N * .9996), deg = 180 / Math.PI;

@@ -322,7 +322,8 @@ if __name__ == "__main__":
     # outlines that a computer found in a satellite picture: on a beach or in a park, where the scan saw nothing, they are awnings, boats or shadows
     open_ = shapely.STRtree(parks + [q["geometry"] for q in layer("land") if q["class"] in ("beach", "sand")])
     for m in meta: m["osm"] = m["by"].startswith("OpenStreetMap")
-    for j, m in zip(jobs, meta): j["found"] = m.pop("by").startswith("Microsoft") and not j["tag"] and len(open_.query(j["p"].centroid, "within")) > 0
+    # `gone_since_picture` in city.json: the scan is newer than those pictures, so what it doesn't show is gone, also in the streets (after a wildfire, for example)
+    for j, m in zip(jobs, meta): j["found"] = m.pop("by").startswith("Microsoft") and not j["tag"] and (CFG.get("gone_since_picture", False) or len(open_.query(j["p"].centroid, "within")) > 0)
     for j in jobs: j["wood"] = (not j["tag"] or j["floors"] in (1, 2)) and (j["mapped"] or 0) < 9 and len(near.query(j["p"].centroid, "within")) > 0
     for j, q in zip(jobs, houses.records([j["p"] for j in jobs], [j["tag"] for j in jobs])): j.update(home=q["home"], year=q["year"]); lots.append((q["lot"], q["street"]))
     # nobody lives in a park: a small building there is a field house, a kiosk or a pavilion, unless the map itself calls it a house. The year of a park's lot says nothing about it

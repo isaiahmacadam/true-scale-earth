@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- A press on the city's name on the start page opens a list of places, and each one loads as a page of its own.
 - The cursor stays out of sight when you hold a mouse button to look around on a ride or walk.
 - Photo mode: hold Shift to fly fast, as far over the map as you like, and up and down too. The higher you are, the faster it goes. On a phone the double arrow does it, on a controller a press on the left stick. Streets, cars and people are there wherever the camera goes, and closing brings you back to where you stood.
 - No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.

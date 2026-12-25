@@ -1,0 +1,5 @@
+{
+  "spawn": { "xy": [105, 372], "look": [150, 262], "label": "Jasper Park Information Centre, Connaught Drive" },
+  "neighbourhoods": [["Downtown", 40, 330], ["Railway station", 141, 242], ["Pyramid Lake Road", -110, 880], ["Connaught Drive North", 200, 1300], ["Cabin Creek", -950, -350]],
+  "finds": []
+}

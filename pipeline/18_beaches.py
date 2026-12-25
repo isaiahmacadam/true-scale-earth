@@ -69,6 +69,7 @@ def main():
     wet = (z < SEA) & (fore & 2048 == 0) & ((mat == 255) | own | (mat == SAND_MAT)); sea = np.zeros_like(wet); lab, _ = ndi.label(wet); size = np.bincount(lab.ravel()); size[0] = 0; sea = (size > 20000)[lab]      # the sea, not a pit in the ground
     shore = ~sea & ndi.binary_dilation(sea); high = sand & ~sea & (z < SEA + 6); lab, n = ndi.label(ndi.binary_closing(high, iterations=2) & ~sea, np.ones((3, 3)))
     area, edge = np.bincount(lab.ravel(), minlength=n + 1), np.bincount(lab[shore & high], minlength=n + 1); good = (area >= LEAST) & (edge >= LONG); good[0] = False; beach = good[lab] & high; print("\n".join(f"  {int(E0 + c[1])}, {int(N0 + c[0])}: {int(area[k])} m2 of dry sand, {int(edge[k])} m of edge" for k, c in zip(np.flatnonzero(good), ndi.center_of_mass(beach, lab, np.flatnonzero(good))))); print("beaches", int(good.sum()), "with", int((shore & beach).sum()), "m of water's edge")
+    if not beach.any(): return      # a town without a sea
     (j0, i0), (j1, i1) = (f(np.argwhere(beach), 0) for f in (np.min, np.max)); cut = (slice(max(j0 - 120, 0), j1 + 120), slice(max(i0 - 120, 0), i1 + 120)); X0, Y0 = E0 + cut[1].start, N0 + cut[0].start; mat, own, z, sand, sea, shore, high, beach = (a[cut] for a in (mat, own, z, sand, sea, shore, high, beach))
     # a beach ends little by little where rock takes over
     a, b = shore.astype(np.float32), (shore & beach).astype(np.float32); much = ndi.gaussian_filter(b, 7) / np.maximum(ndi.gaussian_filter(a, 7), 1e-4); t = np.clip((much - .25) / .5, 0, 1); much = t * t * (3 - 2 * t)

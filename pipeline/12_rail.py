@@ -39,7 +39,7 @@ def cloud(job):
         if h.maxs[0] - OX < x0 or h.mins[0] - OX > x1 or h.maxs[1] - OY < y0 or h.mins[1] - OY > y1: return out[0]
         for p in f.chunk_iterator(4_000_000):
             x, y, c = np.asarray(p.x) - OX, np.asarray(p.y) - OY, np.asarray(p.classification)
-            k = (x > x0) & (x < x1) & (y > y0) & (y < y1) & (c != 7) & (c != 18); x, y, c = x[k], y[k], c[k]; z = np.asarray(p.z)[k]
+            k = (x > x0) & (x < x1) & (y > y0) & (y < y1) & (c != 7) & (c != 18); x, y, c = x[k], y[k], c[k]; z = np.asarray(p.z)[k] - BASE
             m = shapely.contains_xy(zone, x, y); out.append(np.column_stack([x[m], y[m], z[m], c[m] == 2]).astype(np.float32))
     return np.vstack(out)
 

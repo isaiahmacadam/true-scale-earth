@@ -278,9 +278,9 @@ Open an issue with the form "I want to help" first, so that two people don't bui
 
 1. Copy `templates/city/` to `cities/<city>/`. In `city.json`, set the origin, the area and a coordinate system in metres.
 2. List every data source in `sources.json` with its owner, survey date, licence and link. Its licence must allow anyone to reuse and share the data.
-3. Install the Python packages with `pip install -r pipeline/requirements.txt`, then run the steps in number order with `CITY=<city>`.
+3. Install the Python packages with `pip install -r pipeline/requirements.txt`, then run `python pipeline/build_city.py <city>`. It runs every step in the right order and leaves out those that your city has nothing for.
 4. Add local character, as described above.
-5. Add the city to `public/places.json` with an honest label, and its tallest building to `city.json` as `tallest`.
+5. Add the city to `public/places.json` with its name, `"show": "building"` and an honest label, and its tallest building to `city.json` as `tallest`.
 6. Run all checks. Six more look at the shapes in the rebuilt data. The first five need the files that the Python steps leave on your computer, so `npm run check` can't include them:
    - `python pipeline/check_decks.py`: bridges, raised tracks and footbridges with impossible shapes
    - `python pipeline/check_bridges.py`: the places where bridges, ramps and raised walkways meet the ground, houses and each other

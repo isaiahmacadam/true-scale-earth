@@ -28,6 +28,7 @@
     49.34
   ],
   "where": { "lat": 49.2827, "lon": -123.1207, "tz": "America/Vancouver", "clock": 12 },
+  "far_bbox": [-123.27, 49.215, -122.96, 49.375],
   "warm_lamps": [980, -75, 330],
   "seasons": { "Blossom": 95, "Summer": 196, "Autumn": 299, "Winter": 15 },
   "overture_release": "2026-12-16.0",
