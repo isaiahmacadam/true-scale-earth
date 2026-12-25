@@ -11,7 +11,8 @@ import own from './tools/own.mjs';
 import distant from './tools/distant.mjs';
 import tight from './tools/tight.mjs';
 import again from './tools/again.mjs';
+import helpers from './tools/helpers.mjs';
 import alone from './tools/alone.mjs';
 // Relative paths, so a build runs from any folder or host. PLAIN_NAMES=1 drops the hashes from file names.
 const plain = process.env.PLAIN_NAMES ? { entryFileNames: 'assets/[name].js', chunkFileNames: 'assets/[name].js', assetFileNames: 'assets/[name][extname]' } : {};
-export default defineConfig({ base: './',  plugins: [own(), tight(), icons(), comments(), page(), sketch(), ahead(), mark(), distant(), number(), policy(), again()], build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900, rollupOptions: { output: plain } }, worker: { format: 'es', plugins: () => [alone(), notes()], rollupOptions: { output: plain } } });
+export default defineConfig({ base: './',  plugins: [own(), tight(), icons(), comments(), page(), sketch(), ahead(), mark(), distant(), number(), policy(), again(), helpers()], build: { target: 'es2022', assetsInlineLimit: 0, chunkSizeWarningLimit: 900, rollupOptions: { output: plain } }, worker: { format: 'es', plugins: () => [alone(), notes()], rollupOptions: { output: plain } } });
