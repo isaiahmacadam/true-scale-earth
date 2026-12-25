@@ -104,3 +104,7 @@ test('the resolutions to choose from are those the window has lines for', () => 
 test('what people chose before becomes the size that comes closest', () => {
   assert.equal(named(.6, 1710, 990, 2, 4), 1080); assert.equal(named(.8, 1710, 990, 2, 4), 1440); assert.equal(named(.6, 1920, 950, 1, 4), 720); assert.equal(named(.8, 1000, 600, 1, 4), 1); assert.equal(named(.8, 390, 844, 3, 2), 720); for (const v of [0, 1, 720, 2160]) assert.equal(named(v, 1710, 990, 2, 4), v);
 });
+test('without a graphics card nobody waits for trial pictures: one says enough, two where a card should be, and one slow picture alone decides nothing', () => {
+  const run = (o, cost) => { const p = new Pace(LEVELS, { first: 'low', top: 'high', least: .66, store: keep(), ...o }); p.use('auto', 1280, 720, 1); let n = 0; const at = p.settle((at) => { n++; return cost(at, n); }, () => p.use('auto', 1280, 720, 1)); return [p.name, +at.toFixed(2), n]; };
+  assert.deepEqual(run({ weak: true, first: 'phone', top: 'phone' }, () => 3000).slice(1), [.9, 1]); const [, at, n] = run({}, () => 3000); assert.ok(at <= 1 && n <= 2, `${at} after ${n}`); const quick = run({}, (at, n) => n === 1 ? 900 : 2 + at); assert.equal(quick[0], 'high');
+});

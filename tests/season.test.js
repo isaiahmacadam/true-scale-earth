@@ -20,8 +20,11 @@ test('at blossom time every broadleaf tree shows something: blossom, young leave
   for (const early of [-SPREAD, 0, SPREAD]) KINDS.forEach((k, i) => { if (!i || !k.bud) return; const s = look(i, day + early); assert.ok(s.bloom > .25 || s.leaf > .2 || s.bud > .3, `${k.name} looks dead on day ${day + early}`); if (!early) seen.add(s.bloom > .5 ? 'blossom' : s.leaf > .3 ? 'leaves' : 'buds'); });
   assert.equal(seen.size, 3, 'some in blossom, some in leaf, some still in bud'); KINDS.forEach((k, i) => assert.ok(!i || k.bud || k.name === 'needles that fall', `${k.name} has no buds`));
 });
+test('from the middle of June to the end of August every tree is in full leaf and none has its fall colour', () => {
+  KINDS.forEach((k, i) => { for (let d = 166; d <= 243; d++) for (const early of [-SPREAD, SPREAD]) { const s = look(i, d + early); assert.equal(s.leaf, 1, `${k.name} on day ${d}`); assert.ok(!s.turned || d < 184 && s.turned < .3 && s.tint[1] > s.tint[0], `${k.name} on day ${d}: ${s.turned}`); } });
+});
 test('new leaves are greener than they are red, or a low sun makes them look like fall', () => {
-  KINDS.forEach((k, i) => { if (!k.out) return; for (let d = k.out[0] + 1; d <= 170; d++) { const { tint, turned } = look(i, d); assert.ok(!turned || tint[1] > tint[0] * 1.2, `${k.name} is brown on day ${d}`); } });
+  KINDS.forEach((k, i) => { if (!k.out || k.red) return; for (let d = k.out[0] + 1; d <= 170; d++) { const { tint, turned } = look(i, d); assert.ok(!turned || tint[1] > tint[0] * 1.2, `${k.name} is brown on day ${d}`); } });
 });
 test('no gap in spring: buds, blossom and leaves follow each other without a day when the tree is bare again', () => {
   KINDS.forEach((k, i) => { if (!k.bud) return; for (let d = k.bud[2]; d <= 200; d++) { const s = look(i, d); assert.ok(s.bud + s.bloom * 1.5 + s.leaf > .3, `${k.name} bare again on day ${d}`); } });

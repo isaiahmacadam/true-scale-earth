@@ -11,6 +11,8 @@ import { Views, drop } from './views.js';
 
 const FAR = 165, MOST = 850, LEAVES = 900, CAST = 42, SHADOWS = 250;      // m up to which trees are models, how many of them at most, sprays of leaves on one, up to where it casts its own shadow (further off that of a simpler tree, a little smaller, so that its own leaves stay in the light), and how far shadows reach
 const MORE = 1.9;      // how much further ferns, bushes and beach grass go on
+// how flat the grass lies under a gull: fully once it stands, not at all while it is a quarter of a metre up
+export const pressed = ({ x, y, z }, terrain) => Math.min(1, Math.max(0, 1.3 - (z - terrain.surface(x, y, z + .3)) * 5));
 const none = { put() {}, begin() {}, end() {} };
 
 // The trees of Ultra take the place of the usual models, which stay as the shape of the shadows of trees further off.
@@ -42,6 +44,7 @@ export class Ultra {
   update() {
     const { game: { camera, sky, pace } } = this; if (pace.name !== 'ultra') return this.off(); this.reach(MORE); sky.wide = SHADOWS;
     this.crumbs.update(camera.position.x, -camera.position.z, camera.position.y, sky.day);
+    const { lawn, seagull, terrain } = this.game, g = seagull?.g; if (lawn && g) lawn.press.value.set(g.x, g.y, pressed(g, terrain));      // the gull that you can be, once it stands
     if (!this.game.shown) this.shown.update(camera);
   }
 }

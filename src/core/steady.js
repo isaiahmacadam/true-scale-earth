@@ -46,10 +46,10 @@ export class Steady {
 // between the lightest and `top`. It goes up only where the next level was tried unseen and holds FINE lines with a quarter of the time to
 // spare: before the first picture, and later in a pause or on the map. Down it goes at once. A level somebody chose stays, and only its
 // sharpness moves. A level without `dots` starts as sharp as it can be. A resolution somebody chose (`lines`, see above) stays too, whatever the level.
-const FINE = 1080, SPARE = .75;
+const FINE = 1080, SPARE = .75, HOPELESS = 400;          // ms
 export class Pace {
   // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
-  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, store }) { this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; this.wait = AGAIN; this.held = 0; }
+  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, weak = false, store }) { this.weak = weak; this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; this.wait = AGAIN; this.held = 0; }
   size(w, h, screen) { this.short = Math.min(w, h); this.screen = screen; return this.lines === 1 ? screen : Math.min(screen, this.lines / this.short); }
   // chosen: 'auto' or a level. Returns the sharpness to begin with
   use(chosen, w, h, screen, at, lines = 0) {
@@ -61,8 +61,11 @@ export class Pace {
   }
   // `time(sharpness)` draws a picture that nobody sees and says how many ms it took. Two sizes tell the fixed part from the part for every
   // dot, and with it how sharp this device can be. A quarter of the time stays free: it gets hot, and other places are heavier.
+  // A picture that takes far too long, as without a graphics card, says enough: nobody waits for more of them. `weak`: it is
+  // known to have none, otherwise a second one makes sure that nothing else was in the way.
   fits(time) {
-    const s = this.steady, was = s.at, best = (at) => { let t = time(at); if (t < 80) t = Math.min(t, time(at), time(at)); return t; }, small = Math.max(s.floor, was * .7), a = best(was), b = small < was * .95 ? best(small) : a, dot = Math.max((a - b) / (was * was - small * small || 1), a * .2 / (was * was)), left = this.goal * SPARE - Math.max(0, a - dot * was * was);
+    const s = this.steady, was = s.at, best = (at) => { let t = time(at); if (t < 80) t = Math.min(t, time(at), time(at)); return t; }, small = Math.max(s.floor, was * .7); let a = best(was); if (a > HOPELESS && !this.weak) a = Math.min(a, time(was)); if (a > HOPELESS) { this.slow = a; return 0; }
+    const b = small < was * .95 ? best(small) : a, dot = Math.max((a - b) / (was * was - small * small || 1), a * .2 / (was * was)), left = this.goal * SPARE - Math.max(0, a - dot * was * was);
     this.slow = a - dot * (was * was - s.floor * s.floor); return left > 0 ? Math.sqrt(left / dot) : 0;      // slow: what the coarsest picture takes
   }
   trial(time) { const s = this.steady; if (this.lines || s.cap <= s.floor || !this.levels[this.name].dots) return s.at; const last = this.store?.get('sharp', {})[this.name]; s.at = Math.min(s.cap, last ? last * 1.07 : 9, Math.max(s.floor, this.fits(time))); s.fresh(); return s.at; }
@@ -70,7 +73,8 @@ export class Pace {
   // chosen resolution there is no better level and nothing to try.
   settle(time, apply) {
     const s = this.steady; if (this.lines && this.i >= this.top) return s.at; this.slow = 0; let at = this.wish ? s.at : this.trial(time); this.wish = false; if (this.chosen !== 'auto') return at; const holds = () => this.lines ? this.fits(time) >= s.cap : at >= Math.min(s.cap, FINE / this.short) - .005, from = this.i;
-    if (this.lines) this.fits(time); while (this.i > 0 && this.slow > this.goal * 1.5) { this.top = --this.i; apply(); at = this.trial(time); if (this.lines) this.fits(time); }
+    if (this.lines) this.fits(time); if (this.i > 0 && this.slow > HOPELESS) { this.top = this.i = 0; apply(); this.store?.set('level', this.names[0]); s.fresh(); return s.at = s.floor; }
+    while (this.i > 0 && this.slow > this.goal * 1.5) { this.top = --this.i; apply(); at = this.trial(time); if (this.lines) this.fits(time); }
     while (this.i < this.top && holds()) { const was = at; this.i++; apply(); at = this.trial(time); if (holds()) { this.tried = this.i; continue; } this.top = --this.i; apply(); at = s.at = was; }
     if (this.i !== from) this.store?.set('level', this.names[this.i]); s.fresh(); return at;
   }

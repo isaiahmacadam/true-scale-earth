@@ -2,7 +2,7 @@
 // A browser that gives a page no full screen (an iPhone's) lays its bars across the top of a phone lying on its side, and the city gets
 // what is left. With the phone's own rotation lock on, the page stays upright, the game turns itself (screen.js) and stays as it lay on
 // the glass, and the bars sit at its two ends. A page cannot switch the lock, so it is said as soon as somebody starts, while the city
-// loads, and in the right order: first the lock, then turn the phone. On a phone that lies on its side already, one line says it.
+// loads, and in the right order: first the lock, then turn the phone. After nine seconds the card lies like the game, level on a turned phone. On a phone that lies on its side already, one line says it.
 // A few visits long, until it is closed or followed. Nothing waits for it, see .sideways and .room in touch.css.
 import { area, crossed } from './screen.js';
 const VISITS = 3, STAY = 20000, KEY = 'tsc.lock';                         // milliseconds

@@ -12,7 +12,7 @@ function box() {
   return unit = { position: new THREE.Float32BufferAttribute(p, 3), normal: new THREE.Float32BufferAttribute(n, 3), index: new THREE.BufferAttribute(new Uint16Array(idx), 1) };
 }
 
-const PARTS = [['at', Float32Array], ['dim', Float32Array], ['sty', Uint8Array], ['tint', Uint8Array], ['lid', Uint8Array]], WIDE = 6;      // tiles along one side of a square
+const PARTS = [['at', Float32Array], ['dim', Float32Array], ['sty', Uint8Array], ['tint', Uint8Array], ['lid', Uint8Array]], WIDE = 9;      // tiles along one side of a square
 
 // The boxes of the tiles that show them, drawn in squares of WIDE by WIDE tiles.
 export class Boxes {

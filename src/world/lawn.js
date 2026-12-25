@@ -53,13 +53,13 @@ function patchOf(count) {
 
 export class Lawn {
   constructor(scene, city, terrain, low = false) {
-    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .5 | 0 } : MOWN);
+    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .5 | 0 } : MOWN);
   }
   // makes the blades for one way of drawing the grass and gives up those of another
   sow(how) {
     if (this.rings) { for (const { m, g } of [...this.rings, ...this.flowers.rings]) { this.scene.remove(m); g.dispose(); } this.rings[0].m.material.dispose(); this.flowers.rings[0].m.material.dispose(); } else this.mown = how; this.how = how; TURF_AT.uMist.value.set(12, 26).multiplyScalar(how.reach / REACH); const { scene } = this, { blades, full } = how, fine = how === LUSH, parts = patchOf(blades), up = new THREE.BufferAttribute(new Int8Array(blades * 15).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true), mat = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: this.far }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
-      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; varying vec4 vTurf; varying vec3 vBlade;\n${SURF}\n${TURF}`,
+      key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: this.far, uPress: this.press }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
+      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec4 vTurf; varying vec3 vBlade;\n${SURF}\n${TURF}`,
       // a blade turns its flat side to the eye and is never thinner than a dot of the picture, so that it doesn't flicker
       vMain: `float turn_ = cell.w; vec2 o_ = position.xz; o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * o_; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = root_ - cameraPosition; float dist_ = length(to_);
         vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_); vec4 sea_ = beachAt(p_); float rank_ = of.w, left_ = pow(${full.toFixed(1)} / max(dist_, ${full.toFixed(1)}), 1.45), h_ = of.z, own_ = h21(floor(p_ * 41.));
@@ -67,6 +67,7 @@ export class Lawn {
         if (sea_.w > -3.) grow_ *= smoothstep(.1, -.6, sea_.w + (fbm(p_ * .45) - .5) * 3.4 + (vnoise(p_ * 2.7) - .5) * 1.5 + (vnoise(p_ * 19.) - .5) * 1.1);
         // mown to some 5 cm, with clumps that grow faster; clover lies lower and is broader
         float clump_ = vnoise(p_ * 3.7 + 11.), tall_ = ${how.tall.toFixed(2)} * (.030 + .038 * h_) * (.7 + .9 * clump_ * clump_ + .35 * step(.94, own_)) * mix(1., .62, g_.w) * mix(1., .78, g_.z) * mix(1.28, .92, smoothstep(.0, .55, -path_.x)) * mix(.62, 1., g_.x) * grow_, a_ = of.y * 6.2832 + own_ * 3., t_ = position.y; vec2 lean_ = vec2(cos(a_), sin(a_)) * tall_ * (.35 + .75 * fract(h_ * 7.3));
+        ${fine ? 'tall_ *= 1. - uPress.z * .72 * (1. - smoothstep(.18, .75, distance(p_, uPress.xy)));' : ''}      // the thick grass of Ultra lies flat around the gull, or nobody would see its feet
         lean_ += vec2(1., .4) * sin(uTime * 1.7 + p_.x * 1.3 + p_.y * .9) * .10 * tall_; vec3 side_ = normalize(vec3(-to_.z, 0., to_.x)); float wide_ = max(.0021 + .0013 * h_, dist_ * .00062) * (1. + g_.w * 1.6) * smoothstep(0., .3, grow_) * (1. + 1.1 * smoothstep(4., 16., dist_));
         transformed = root_ + vec3(lean_.x * t_ * t_, tall_ * t_ * (1. - .12 * t_), lean_.y * t_ * t_) + side_ * (of.x * 2. - 1.) * wide_ * (1. - t_ * t_ * .35) - vec3(0., .006, 0.); if (grow_ < .02) transformed = vec3(0., -1e4, 0.);
         objectNormal = normalize(vec3(lean_.x * 5., .55 + t_ * .5, lean_.y * 5.) + vec3(0., .5, 0.)); vTurf = g_; vBlade = vec3(t_, h_ * .6 + own_ * .4, dist_);`,

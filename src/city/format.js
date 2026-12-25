@@ -18,6 +18,12 @@ export function parse(buffer) {
 
 export const EXT = import.meta.env?.VITE_DATA_EXT || 'bin';
 
+// What is heard about the files of the city, for core/newer.js: ms, when the newest one was made, and how many did not come or could not be read.
+export const news = { date: 0, missed: 0 };
+// The map this page belongs to (tools/mark.mjs). Its files are asked for by it: a browser keeps files for a while, and a page of the new map must not get some of the old one.
+export let mark = EXT === 'bin' && globalThis.document?.querySelector?.('meta[name="map"]')?.content || ''; export const marked = (m) => { mark = m; };
+export const fileOf = (url) => mark && /(^|\/)data\/[^?]*$/.test(url) ? `${url}?${mark}` : url;
+
 const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
 const columns = new Map();                             // bundles of tiles and shops that this thread read last
 
@@ -25,7 +31,7 @@ const columns = new Map();                             // bundles of tiles and s
 const STILL = 40000;
 export async function get(url, signal, how, still = STILL) {
   const stop = new AbortController(); let t; const on = () => { clearTimeout(t); t = setTimeout(() => stop.abort(new Error(`${url}: no answer`)), still); }; signal?.addEventListener('abort', () => stop.abort(signal.reason)); on();
-  try { const r = await fetch(url, { ...how, signal: stop.signal }); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
+  try { const r = await fetch(fileOf(url), { ...how, signal: stop.signal }); if (fileOf(url) !== url) news.date = Math.max(news.date, Date.parse(r.headers.get('last-modified')) || 0); if (!r.ok) throw Object.assign(new Error(`${url}: ${r.status}`), { gone: r.status === 404 || r.status === 410 }); if (!r.body) { clearTimeout(t); return r; } on(); return new Response(r.body.pipeThrough(new TransformStream({ transform(part, to) { on(); globalThis.loading?.beat(); to.enqueue(part); }, flush() { clearTimeout(t); } })), { headers: r.headers }); } catch (e) { clearTimeout(t); throw e; }
 }
 export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 
@@ -39,7 +45,7 @@ const plain = (buf) => new Uint8Array(buf, 0, 1)[0] === 0x22 ? unpack(JSON.parse
 export const bytes = async (url, signal) => plain(await (await get(url, signal)).arrayBuffer());                       // a file as it is, such as the recording in public/music
 
 // given: the bytes, where somebody has asked for them already (core/ahead.js)
-export const load = (url, given) => given ? read(url, given) : again(() => read(url));
+export const load = (url, given) => (given ? read(url, given) : again(() => read(url))).catch((e) => { news.missed++; throw e; });
 async function read(url, given) {
   const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = given ? await given : tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);

@@ -8,7 +8,7 @@ import { LUSH, Lawn } from '../src/world/lawn.js';
 import { Crumbs } from '../src/world/crumbs.js';
 import { Pool } from '../src/world/scatter.js';
 import { VARIANTS, model } from '../src/world/trees.js';
-import { Ultra } from '../src/world/ultra.js';
+import { Ultra, pressed } from '../src/world/ultra.js';
 import { foot } from '../src/city/foot.js';
 import { around } from './world.js';
 
@@ -21,6 +21,9 @@ test('the grass of Ultra is thicker and goes on further, and on High it is what 
   l.update(c, 165, 1.5); assert.equal(l.how, LUSH); const lush = blades(l); assert.ok(lush > usual * 2 && lush < 2.6e6, `${usual} and ${lush} triangles`); assert.ok(l.rings.every((r) => r.n < r.cap), 'no part of a lawn is left out');
   l.update(c, 165, 1); assert.deepEqual(l.rings.map((r) => [r.n, r.g.drawRange.count]), rings); assert.equal(scene.children.length, things);
   const small = new Lawn(new THREE.Scene(), city, T, true); small.update(c, 165, 1.5); assert.notEqual(small.how, LUSH, 'a phone keeps its lawn');
+});
+test('the grass lies flat under the gull once it stands there, and gets up again when it flies', () => {
+  const z = T.surface(X, Y, 1e3); assert.equal(pressed({ x: X, y: Y, z }, T), 1); assert.equal(pressed({ x: X, y: Y, z: z + .29 }, T), 0); assert.equal(pressed({ x: X, y: Y, z: z + 20 }, T), 0);
 });
 test('a lawn that comes into view holds nothing up: its far squares follow one by one', () => { const l = new Lawn(new THREE.Scene(), city, T), c = eye(X, Y, 1.7, X + 7, Y + 34); l.update(c, 165, 1.5); const first = l.known.size; for (let i = 0; i < 14; i++) l.update(c, 165, 1.5); assert.ok(first < 4500 && l.known.size > first * 1.5, `${first} squares, then ${l.known.size}`); });
 test('a leafy tree has three times as many sprays of leaves, in the same crown', () => {
