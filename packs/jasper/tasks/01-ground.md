@@ -21,6 +21,6 @@ Make the true ground of the town and the valley floor beside it. Everything else
 
 - [ ] 95% of the ground lies within 1 m of the scan, and the rest is explained.
 - [ ] You can ride from the station to the lodge and to Old Fort Point without a gap, a step or a wall in the road.
-- [ ] `python pipeline/check_place.py jasper` finds nothing wrong.
+- [ ] `python pipeline/check_place.py jasper` finds nothing wrong, and `python tools/check_shapes.py jasper` finds nothing in the ground.
 - [ ] `npm run check -- --no-rides` passes for Jasper, or the pull request lists what doesn't and why.
 - [ ] The new map in `public/data/jasper/` is in the commit, once, at the end.

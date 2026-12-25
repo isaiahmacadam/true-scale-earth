@@ -1,4 +1,4 @@
-# Opens the game in real Safari on Macs of GitHub, three times each, and says whether the city shows. They are virtual Macs without Apple's own graphics card: a fault there can be theirs, so look on a real Mac too.
+# Opens the game in real Safari on Macs of GitHub, three times each, and says whether the city shows and everything near comes. They are virtual Macs without Apple's own graphics card: a fault there can be theirs, so look on a real Mac too.
 # By hand: Actions, Safari, Run workflow. Free for public projects.
 name: Safari
 on:
@@ -34,7 +34,7 @@ jobs:
       matrix:
         system: [macos-15, macos-26]
     runs-on: ${{ matrix.system }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -50,4 +50,5 @@ jobs:
       - run: |
           bad=0; for i in 1 2 3; do node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
         env:
-          MOST: 120
+          MOST: 240
+          PHONE: 1

@@ -28,7 +28,7 @@ const corners = (pos, idx, dx = 0, dy = 0) => Array.from({ length: idx.length / 
 let got = null; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u)));
 await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
 for (const [i, j] of man.tiles) {
-  const url = new URL(`tiles/${i}_${j}.bin`, base); await globalThis.onmessage({ data: { id: `${i}_${j}`, url: url.href } }); if (got.error) throw new Error(got.error);
+  const url = new URL(`tiles/${i}_${j}.bin`, base); await globalThis.onmessage({ data: { id: `${i}_${j}`, url: url.href } }); if (got.error) throw new Error(got.error); if (!got.trees) continue;      // a square without anything on it
   for (let k = 0; k < got.trees.length; k += 6) trees.push([+got.trees[k].toFixed(1), +got.trees[k + 1].toFixed(1), +got.trees[k + 4].toFixed(1)]);
   // building outlines, so that every roof cell knows its building
   const d = raw(`tiles/${i}_${j}.bin`), first = list.length, box = Array.from(d.bstyle, () => [1e9, 1e9, -1e9, -1e9]); let q = 0, o = 0;

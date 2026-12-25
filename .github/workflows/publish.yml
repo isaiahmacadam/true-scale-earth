@@ -184,9 +184,26 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts
       - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+  safari:                         # every iPhone runs Safari, whatever the browser is called there. Version 1.58 had no streets, trees and people in it, and no other check saw that
+    needs: what
+    if: needs.what.outputs.new
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build && sudo safaridriver --enable
+      - run: node tools/check-safari.mjs || { killall Safari; sleep 3; node tools/check-safari.mjs; }      # once more, because these Macs are now and then too slow
+        env:
+          PHONE: 1
+          MOST: 240
   deploy:
-    needs: [build, tests, rides]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
+    needs: [build, tests, rides, safari]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) && (needs.safari.result == 'success' || (needs.safari.result == 'skipped' && !needs.build.outputs.new)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -199,8 +216,8 @@ jobs:
       - id: pages
         uses: actions/deploy-pages@v5
   cloudflare:                     # the same files, side by side with GitHub Pages: whichever of the two the address leads to has the newest version
-    needs: [build, tests, rides]
-    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
+    needs: [build, tests, rides, safari]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) && (needs.safari.result == 'success' || (needs.safari.result == 'skipped' && !needs.build.outputs.new)) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -255,8 +272,25 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
+  look-safari:                    # the same in Safari, on the website itself
+    needs: [build, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && !inputs.back }}
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sudo safaridriver --enable && sleep 60      # until the new version is there everywhere
+      - run: node tools/check-safari.mjs || { killall Safari; sleep 30; node tools/check-safari.mjs; }
+        env:
+          AT: https://truescale.earth/
+          MOST: 240
   note:                           # nobody has to watch this. A failure becomes one entry that anybody's agent can work on, and it closes itself
-    needs: [what, tests, build, rides, deploy, cloudflare, look]
+    needs: [what, tests, build, rides, safari, deploy, cloudflare, look, look-safari]
     if: ${{ !cancelled() && needs.what.outputs.new }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

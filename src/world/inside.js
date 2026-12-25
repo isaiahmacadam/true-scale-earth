@@ -209,7 +209,7 @@ export class Insides {
   async build(r) {
     r.state = 'comes'; const rest = () => new Promise((go) => setTimeout(go)); let g = null;
     try {
-      const { build, light } = await this.files[`../cities/${this.man.id}/rooms/${r.spec.file}.js`](), b = await build(rest); await rest(); g = await b.finish({ ...light, Worker: (await import('./inlight.worker.js?worker')).default }, rest); const { material } = b; this.scene.add(g); g.visible = false; g.updateMatrixWorld(true);
+      const { build, light } = await this.man.own(`rooms/${r.spec.file}.js`)(), b = await build(rest); await rest(); g = await b.finish({ ...light, Worker: (await import('./inlight.worker.js?worker')).default }, rest); const { material } = b; this.scene.add(g); g.visible = false; g.updateMatrixWorld(true);
       g.visible = true; const p = this.renderer.compileAsync(g, this.camera, this.scene).catch(() => {}); g.visible = false; await p; if (r.state !== 'comes') return this.free(g, material);
       Object.assign(r, { state: 'here', b, g, material, folk: [], shut: enter(this.city, this.terrain, b, `inside ${r.spec.file}`) }); b.around(this.camera.position.y); g.visible = true; r.pane = this.scene.getObjectByName(`shut ${r.spec.file}`); if (r.pane) r.pane.visible = false; r.life = b.life?.({ sound: this.sound, at: (k, u, v, h = 1.2) => { const [x, y] = b.at(u, v); return { x, y, z: b.levels[k] + h }; } });
     } catch (e) { console.error('inside', r.spec.file, e); if (g) this.free(g); r.state = 'broken'; }
