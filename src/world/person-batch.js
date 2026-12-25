@@ -84,7 +84,7 @@ export function slim(model, variant) {
   return {weight:model.light,blink};
 }
 // how many are drawn at once in each version. A place costs 132, 48 and 8 KB, whether somebody is there or not
-export const MOST={near:4,mid:14,far:40};
+export const MOST = { near: 4, mid: 14, far: 40 };
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
