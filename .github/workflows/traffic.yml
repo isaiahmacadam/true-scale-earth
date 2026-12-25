@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       rides:
-        description: Also list how smoothly the game ran on which devices (about five minutes)
+        description: Also list how smoothly the game ran on which devices, and how often it broke off (about six minutes)
         type: boolean
         default: false
 permissions:
