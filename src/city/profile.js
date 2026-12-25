@@ -33,6 +33,9 @@ export class Profile {
     done(); return all ? g + (sum / all - g) * hold : g;
   }
 
+  // Whether such a path changes the ground at a place where the grid says `g`: there it was dug or banked up, and is earth
+  dug(x, y, g) { const n = this.others ? this.near(x, y) : 0; return n > 0 && Math.abs(this.side(this.from[n - 1], this.from[n], x, y, g) - g) > .01; }
+
   // The height at a place, where the grid says `g`. The nearest point of the ride and of the walk count, the closer one more.
   at(x, y, g) {
     const n = this.near(x, y); if (!n) return g; const { list } = this, to = this.from[n]; let k = this.from[n - 1]; if (this.others) g = this.side(k, to, x, y, g); let da = 1e9, za = 0, fa = 0, ea = 1e9, sa = SOFT, db = 1e9, zb = 0, fb = 0, eb = 1e9;

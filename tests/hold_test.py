@@ -30,6 +30,11 @@ for turn in (0, .3, 1):                             # along the grid and across 
 # a road at the foot of the wall is not buried
 road = (Y > 70) & (Y < 80); ground = np.where(Y > 80, 12., 7.).astype(np.float32); q = coarse(ground); new, _ = hold.streets(q, ground, drawn(q), road, no_deck, none); assert sag(new, ground, rim(road)) < .5 * sag(q, ground, rim(road))
 
+# ways right above and right below a wall that both want to be level do not swing the land beside them into mounds and pits
+for turn in (0, .3, .6, 1):
+    side = (Y - 80 - (X - 80) * turn) / np.hypot(1, turn); ground = np.where(side > 0, 5.5, 1.5).astype(np.float32); q = coarse(ground); new, done = hold.streets(q, ground, drawn(q), none, no_deck, none, walk=np.abs(side) < 3)
+    mid = np.hypot(X - 80, Y - 80) < 45; assert done and drawn(new)[mid & (side < -6)].max() < 2 and drawn(new)[mid & (side > 6)].min() > 5, "a mound at the foot, or a pit at the top"
+
 # where a bridge goes on from the road, the ground stays below it
 deck = np.where(Y < 78, 12., np.nan).astype(np.float32); road = (Y > 78) & (Y < 86); ground = np.where(Y > 77, 12., 5.).astype(np.float32); q = coarse(ground); new, _ = hold.streets(q, ground, drawn(q), road, deck, none)
 assert sag(new, ground, rim(road)) < .2 and (drawn(new) - deck)[rim(Y < 74)].max() < -.2, "no hill comes through the bridge"

@@ -17,6 +17,9 @@ test('no long folds are left', () => {
   const raw = THREE.ShapeUtils.triangulateShape(wavy.map(([x, y]) => new THREE.Vector2(x, y)), []).map((t) => t.map((v) => wavy[v])); assert.ok(folds(raw).length > 2, `the example has folds to begin with: ${folds(raw).length}`);
   assert.deepEqual(folds(tiles(lay(wavy))), []);
 });
+test('a piece with only four corners folds along its middle too', () => {
+  const p = [[0, 0, 0], [14, 0, .05], [14, 4, .16], [0, 4, .04]], raw = [[0, 1, 2], [0, 2, 3]]; assert.ok(folds(raw.map((t) => t.map((v) => p[v]))).length); assert.deepEqual(folds(tiles(even(p, raw))), []);
+});
 test('none of the hand-made places has paving that looks like waves', async () => {
   const data = new URL('../public/data/vancouver/', import.meta.url), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data))), terrain = new Terrain(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man.extent), bad = {};
   for (const name of man.models) { const s = new Site(terrain); (await import(`../cities/vancouver/models/${name}.js`)).build(s); const f = folds(s.tiles.map((t) => t.slice(0, 3).map((p) => p.slice(0, 3)))); if (f.length) bad[name] = `${f.length} near ${f[0]}`; }

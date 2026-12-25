@@ -9,7 +9,7 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, floors, footing, overhead, promenade, shore, species, woods
+import brims, crowns, floors, footing, overhead, promenade, shore, species, woods
 import spans as footbridges
 from ways import Ways
 
@@ -46,6 +46,9 @@ n_map = len(T)
 win = np.where(smooth > 18, 0, 0)
 pk5 = (smooth == ndi.maximum_filter(smooth, 5)); pk9 = (smooth == ndi.maximum_filter(smooth, 9))
 peak = np.where(smooth > 14, pk9, pk5) & (smooth > 3.2) & (cover > .55) & ~taken & ~roads
+# On the open grass of a park a small tree is a peak as well: nothing else stands there that is so low, so round and full of leaves.
+echo = np.load(CACHE / "echoes.npz"); loose = ndi.uniform_filter(echo["many"].astype(np.float32), 5) / np.maximum(ndi.uniform_filter(echo["every"].astype(np.float32), 5), .04); del echo
+lawn = burn([shapely.make_valid(r["geometry"]) for r in layer("land_use") if r["class"] in ("park", "garden", "recreation_ground") and "Polygon" in r["geometry"].geom_type], 1.0) > 0; young = lawn & pk5 & ~peak & ~taken & ~roads & ~(forest > 0) & (smooth > 1.6) & (ndi.maximum_filter(tree_only, 3) > 2.4) & (loose > .3); print("small trees in parks", int(young.sum())); peak |= young
 sharp = smooth - ndi.uniform_filter(smooth, 9)
 for j, i in np.argwhere(peak):
     h = float(tree_only[max(0, j - 1):j + 2, max(0, i - 1):i + 2].max())
@@ -94,7 +97,9 @@ if own:
     C = np.array([(r["g"].x, r["g"].y) for r in own]); k = np.array([species.look(r["genus_name"], r["species_name"], r["cultivar_name"]) + 256 * species.year(r["genus_name"], r["species_name"], r["cultivar_name"]) for r in own]); shape_ = k & 7; j = np.abs(np.sin(C[:, 0] * 39.3 + C[:, 1] * 11.1) * 24634.6) % 1
     size = np.array([r["height_m"] for r in own]); scan = at(ndi.maximum_filter(tree_only, 5), C[:, 0], C[:, 1]); size = np.maximum(np.where((np.abs(scan - size) < 2.5) & (scan > 1.8), scan, size + (j - .5) * 2), 1.8)      # heights come in 3 m classes; the scan refines them when both agree
     trunk = np.array([r["diameter_cm"] or 10 for r in own]); wide = np.clip(size * np.array([species.WIDTH[i] for i in shape_]) * (.75 + np.clip(trunk / 90, .1, .55)), .7, 8)
-    near, _ = cKDTree(C).query(T[:, :2]); right_of_way = (edge_r < 3.6) & ~wild & ~park; gone = (near < np.maximum(3.2, cr * .8)) | right_of_way; print("city street trees", len(own), "replace", int((near < 3.2).sum()), "others", int(gone.sum()))
+    # and where it stands free, the scan shows how wide it really is
+    wide, seen_ = crowns.measured(C, size, wide, dsm, ground, nob, X0 - OX, Y0 - OY); print("crowns measured in the scan", int(seen_.sum()), "of", len(own))
+    near, _ = cKDTree(C).query(T[:, :2]); right_of_way = (edge_r < 3.6) & ~wild & ~park & ~at(lawn, T[:, 0], T[:, 1]); gone = (near < np.maximum(3.2, cr * .8)) | right_of_way; print("city street trees", len(own), "replace", int((near < 3.2).sum()), "others", int(gone.sum()))
     T = np.concatenate([T[~gone], np.column_stack([C, size, k])]); cr = np.concatenate([cr[~gone], wide])
     edge_r = R5_far(T); wall = np.array([min((B[i].distance(Point(x, y)) for i in bt_.query(Point(x, y), "dwithin", 8.0)), default=9.) for x, y in T[:, :2]]); wild = at(forest, T[:, 0], T[:, 1])
 T, cr, edge_r, wall, wild = (a[keep_] for keep_ in [~(~np.isin(T[:, 3].astype(int) & 7, (1, 5)) & (T[:, 2] > 42))] for a in (T, cr, edge_r, wall, wild))      # no broadleaf here is that tall: a piece of a building
@@ -120,13 +125,13 @@ T[hide, 3] += 64
 # (the street, wall and park rules above are for trees that stand by themselves; what fills the woods comes after them)
 T, cr = woods.fill(T, cr, burn([G["final"]["forest"].buffer(-1)], 1.0) & ~roads & ~nob, tree_only, X0 - OX, Y0 - OY, rng); wild = at(forest, T[:, 0], T[:, 1])
 T, cr = shore.forest(T, cr, G, wild); con = np.isin(T[:, 3].astype(int) & 7, (1, 5, shore.TALL))
-away = [G["paving"].aside(x, y, .5, tree=True) for x, y in T[:, :2]]; T[:, :2] = [a or (0, 0) for a in away]; stay = np.array([a is not None for a in away]); T, cr, con = T[stay], cr[stay], con[stay]      # nobody plants a tree in the middle of the seawall
+away = [(x, y) if int(k) & 16 else G["paving"].aside(x, y, .5, tree=True) for x, y, k in T[:, [0, 1, 3]]]; T[:, :2] = [a or (0, 0) for a in away]; stay = np.array([a is not None for a in away]); T, cr, con = T[stay], cr[stay], con[stay]      # nobody plants a tree in the middle of the seawall; the listed ones step aside below, once
 W_ = Ways(G, layer("segment"), B, [LineString(q["line"]) for q in G["paving"].lines])
-clear = [W_.aside(x, y, bool(c)) for (x, y), c in zip(T[:, :2], con)]; print("trees moved off roads and paths", sum(c is not None and c != (x, y) for c, (x, y) in zip(clear, T[:, :2])), "no room, left out", sum(c is None for c in clear))
+clear = [W_.aside(x, y, bool(c), listed=int(k) & 16 > 0) for (x, y), c, k in zip(T[:, :2], con, T[:, 3])]; print("trees moved off roads and paths", sum(c is not None and c != (x, y) for c, (x, y) in zip(clear, T[:, :2])), "no room, left out", sum(c is None for c in clear))
 T, clear = promenade.off_cliffs(T, clear)
 T[:, :2] = [c or (0, 0) for c in clear]; stay = np.array([c is not None for c in clear]); T, cr, con = T[stay], cr[stay], con[stay]
 cr = W_.prune(T, cr, con, [(q[0], q[1]) for q in G["paving"].quays if q[1]])      # boughs that reach over a walk
-D1 = np.load(CACHE / "deck1.npy"); bridge = burn([spans.buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(name="ground4_low.npy"); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y)); T[overhead.walled_in(T, json.load(open(CACHE / "buildings.json")), lambda x, y: at(SEEN, x, y)), 2] = 0; T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
+D1 = np.load(CACHE / "deck1.npy"); bridge = burn([spans.buffer(1), G["rail_deck"].buffer(1)], 1.0) > 0; SEEN = drawn(name="ground4_low.npy"); T[:, 2] = overhead.trees(T, lambda x, y: np.where(at(bridge, x, y), at(D1, x, y), np.nan), lambda x, y: at(SEEN, x, y), own=(T[:, 3].astype(int) & 16) > 0); shut = overhead.walled_in(T, json.load(open(CACHE / "buildings.json")), lambda x, y: at(SEEN, x, y)); T, shut = overhead.outside(T, shut & ((T[:, 3].astype(int) & 16) > 0), shut, B, W_); T[shut, 2] = 0; T, cr, con = (a[T[:, 2] > 0] for a in (T, cr, con))
 one = woods.singles(T, at(forest, T[:, 0], T[:, 1])); T, cr, con = T[one], cr[one], con[one]      # once more, because some were moved off roads and paths
 print("trees", len(T), "mapped", n_map, "conifers", int(con.sum()), "species on record", int(((T[:, 3].astype(int) & 16) > 0).sum()), "tallest", T[:, 2].max())
 
@@ -177,17 +182,19 @@ def small(rows, close=6, apart=8):
 
 def listed(name, kind, apart):
     global P
-    rows = city_layer(name); low = small(rows) if name == "lamps" else set(); have = [p for p in P if p[0] == kind]; kd = cKDTree([(p[1], p[2]) for p in have]) if have else None; n = 0
+    rows = city_layer(name); low = small(rows) if name == "lamps" else set(); n = 0
+    if rows:                                               # the city has measured its own: what volunteers mapped of the same kind stays only where the list has none
+        kd = cKDTree([r["g"].centroid.coords[0] for r in rows]); P = [p for p in P if p[0] != kind or kd.query((p[1], p[2]))[0] >= apart]
     for j, r in enumerate(rows):
         x, y = r["g"].centroid.coords[0]; i, q, a = face(x, y); d = q.distance(Point(x, y)); w = half(i, x, y)
-        if kd is not None and kd.query((x, y))[0] < apart: continue
         if j in low:                                       # in a road they hang under a bridge or a roof
             if not (road.contains(Point(x, y)) or at(bridge, np.array([x]), np.array([y]))[0] or len(bt.query(Point(x, y), "intersects")) or G["sea"].contains(Point(x, y)) and G["pier"].distance(Point(x, y)) > 1): P.append([46, x, y, math.atan2(q.y - y, q.x - x)]); n += 1
             continue
         if road.contains(Point(x, y)):
             if d < .5 or w - d > 2.5: continue
             x, y = q.x + (x - q.x) / d * (w + .7), q.y + (y - q.y) / d * (w + .7)
-        if len(bt.query(Point(x, y), "intersects")): continue
+        x, y = overhead.out_of(B, bt, x, y)               # a post in front of a wall that is drawn a little too wide
+        if len(bt.query(Point(x, y), "intersects")) or road.contains(Point(x, y)): continue
         P.append([kind, x, y, math.atan2(q.y - y, q.x - x)]); n += 1
     print("city list", name, len(rows), "added", n); return len(rows)
 real_lamps = listed("lamps", 8, 5); listed("hydrants", 1, 6); listed("fountains", 13, 5)

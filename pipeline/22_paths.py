@@ -19,7 +19,7 @@ def lawns(tiles, kinds=SOFT):
     """All ground that is soft, or of other kinds, as triangles in city metres."""
     out = []
     for m, a in tiles.values():
-        j, i = np.divmod(np.flatnonzero(np.isin(a["cells"], SOFT)), 50); x, y = i * 8. + m["x"], j * 8. + m["y"]      # squares of 8 m that are lawn all over
+        j, i = np.divmod(np.flatnonzero(np.isin(a["cells"], kinds)), 50); x, y = i * 8. + m["x"], j * 8. + m["y"]      # squares of 8 m that are of these kinds all over
         out.append(np.stack([np.column_stack(c) for c in ((x, y), (x + 8, y), (x + 8, y + 8))], 1)); out.append(np.stack([np.column_stack(c) for c in ((x, y), (x + 8, y + 8), (x, y + 8))], 1))
         v0 = t0 = 0
         for mat, nv, ni in zip(a["gmat"], a["gnv"].astype(int), a["gni"].astype(int)):

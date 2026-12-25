@@ -23,10 +23,10 @@ def as_one(bike, path, walk, road, gap=GAP):
 
 
 def straight_ends(rows, every):
-    """The area of the ways in `rows` (g: the line, w: half its width). `every`: all lines of the map. An end that no other line touches is cut straight."""
+    """The area of the ways in `rows` (g: the line, w: half its width, or what the scan shows of it: its area, and half of its greatest width, see widths.py). `every`: all lines of the map. An end that no other line touches is cut straight."""
     tree = STRtree(every); out = []
     for r in rows:
-        g, w = r["g"], r["w"]; area = g.buffer(w, quad_segs=5)
+        g, w = r["g"], r.get("half", r["w"]); area = r.get("area") or g.buffer(w, quad_segs=5)
         for line in shapely.get_parts(g):
             c = shapely.get_coordinates(line)
             if line.geom_type != "LineString" or line.length < w: continue

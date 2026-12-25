@@ -5,11 +5,10 @@ The ground is a smooth surface through heights 4 m apart, so a path along a hill
 have heights of their own (promenade.py). This gives the same to every other path and bike path in a park or by the shore that leans:
 a middle line with a height every few metres, at the mean height of the ground across the path, so it is cut into the hill on one side and
 banked up on the other. The rows go into terrain.bin as kind 2 and win over the grid, but not over kinds 0 and 1 (src/city/profile.js).
-Forest trails, stairs, lawns, sidewalks and streets stay as they are.
+Stairs, paving stones, lawns, sidewalks beside a street and streets stay as they are.
 
 18_beaches.py calls lay() first of all, it reads only what 09_pack.py wrote and the lines of the map (Overture). Step 05 uses round_off()
 for the outlines of the same paths: the map's lines have a corner every 10 or 20 m, a path that somebody walks or built has bends."""
-import json
 import numpy as np
 import shapely
 from scipy import ndimage as ndi
@@ -36,15 +35,11 @@ def round_off(line, soft=2.4, most=.7):
 
 
 def lines():
-    """The middle lines of all paths that lie on the ground, without the trails through a forest (23_trails.py): those follow the hill as feet found them. A gravel path in a park was built, and lies level."""
-    from common import CITY, ROOT, layer, split
-    f = ROOT / "cities" / CITY / "walks.json"; earth = json.loads(f.read_text())["trails"]["surfaces"] if f.exists() else []; woods = shapely.union_all([shapely.make_valid(r["geometry"]) for r in layer("land") if r["class"] in ("wood", "forest") and r["geometry"].geom_type in ("Polygon", "MultiPolygon")]); shapely.prepare(woods); out = []
+    """The middle lines of all paths that lie on the ground, trails through a forest too: a trail along a slope is dug into it, or nobody could walk there."""
+    from common import layer, split
+    out = []
     for s in layer("segment"):
         if s["subtype"] != "road" or s["class"] not in CLASSES or s["subclass"] in ("sidewalk", "crosswalk"): continue
-        g = s["geometry"]; parts = {}
-        for r in s["road_surface"] or []: a, b = r["between"] or (0, 1); parts[r["value"]] = parts.get(r["value"], 0) + b - a
-        kind = max(parts, key=parts.get) if parts else None
-        if (kind in earth or kind in (None, "unknown") and s["class"] == "path") and woods.intersection(g).length > .6 * g.length: continue
         out += [round_off(l) for k, l in split(s) if k == "ground" and l.geom_type == "LineString" and l.length > 4]
     return out
 
@@ -128,14 +123,15 @@ def pack(d, rows, e, n):
     J = lambda a, b, t: np.concatenate([a, *b]).astype(t); return dict(wayn=J(old["wayn"], [new["wayn"]], np.uint16), wayk=J(old["wayk"], [new["wayk"]], np.uint8), way0=np.vstack([old["way0"], *[q[None] for q in new["way0"]]]).astype(np.int32).ravel(), wayd=np.concatenate([J(old["wayd"][0], new["x"], np.int16), J(old["wayd"][1], new["y"], np.int16)]), wayz=J(old["wayz"], new["wayz"], np.uint16), wayf=J(old["wayf"], new["wayf"], np.uint8))
 
 
-def drawn(low, rows, e, n):
-    """The land once more with these rows, the same sum as side() in src/city/profile.js."""
+def drawn(low, rows, e, n, bed=-99):
+    """The land once more with these rows, the same sum as side() in src/city/profile.js. The `bed` of the sea stays where it is, as in the
+    game (Land.ground in src/city/land.js): lifted a little beside a path it passed for land, and the rock at the shore was sunk below it."""
     A = np.zeros(low.shape, np.float32); S, H = A.copy(), A.copy(); R = int(HALF[-1] + SOFT + 2)
     for c, z, f, half in rows:
         x0, y0, x1, y1 = (int(v) for v in (c[:, 0].min() - e - R, c[:, 1].min() - n - R, c[:, 0].max() - e + R + 1, c[:, 1].max() - n + R + 1)); x0, y0 = max(x0, 0), max(y0, 0); X, Y = np.meshgrid(np.arange(x0, min(x1, low.shape[1])) + .5, np.arange(y0, min(y1, low.shape[0])) + .5); flat = HALF[half]
         d, i = cKDTree(c).query(np.column_stack([X.ravel() + e, Y.ravel() + n]), distance_upper_bound=flat + SOFT); on = np.isfinite(d); j = Y.ravel()[on].astype(int), X.ravel()[on].astype(int); d, i = d[on], i[on]
         p = ((flat + SOFT - d) / (d + .4)) ** 2 * f[i]; A[j] += p; S[j] += p * z[i]; q = np.clip((d - flat) / SOFT, 0, 1); H[j] = np.maximum(H[j], f[i] * (1 - q * q * (3 - 2 * q)))
-    return np.where(A > 1e-6, low + (S / np.maximum(A, 1e-6) - low) * H, low).astype(np.float32)
+    return np.where((A > 1e-6) & (low > bed), low + (S / np.maximum(A, 1e-6) - low) * H, low).astype(np.float32)
 
 
 def surfaces(out, man, read):
@@ -164,4 +160,4 @@ def lay(out, man, read, low, write):
     if "wayn" not in d: d = dict(d, wayn=np.zeros(0, np.uint16), wayk=np.zeros(0, np.uint8), way0=np.zeros(0, np.int32), wayd=np.zeros(0, np.int16), wayz=np.zeros(0, np.uint16), wayf=np.zeros(0, np.uint8))
     area = shapely.box(*(np.array(man["extent"]) + [8, 8, -8, -8])); rows, metres, leaning = pieces([q for l in lines() for q in shapely.get_parts(l.intersection(area)) if q.geom_type == "LineString" and q.length > 4], low, surfaces(out, man, read), e, n, held, landings()); d = {**d, **pack(d, rows, e, n)}
     if len(d["wayz"]) > 65535: raise SystemExit("more points of paths than src/city/profile.js can count")
-    write(p, m, d); print(f"paths: {metres / 1000:.0f} km, {leaning / 1000:.1f} km leaned by more than 6 in 100. {len(rows)} pieces, {sum(len(r[0]) for r in rows) / 1000:.0f} km, are level across now, {len(d['wayz'])} points", flush=True); return drawn(low, rows, e, n)
+    write(p, m, d); print(f"paths: {metres / 1000:.0f} km, {leaning / 1000:.1f} km leaned by more than 6 in 100. {len(rows)} pieces, {sum(len(r[0]) for r in rows) / 1000:.0f} km, are level across now, {len(d['wayz'])} points", flush=True); return drawn(low, rows, e, n, man["seaLevel"] - 1.15)

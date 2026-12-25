@@ -114,7 +114,7 @@ if __name__ == "__main__":
     walk, kind, cliffs = [], [], 0; raised = {key(p) for s in layer("segment") if s["subtype"] == "road" and s["class"] in ("footway", "path", "pedestrian") for a, b in flagged(s, "is_bridge") for p in shapely.ops.substring(s["geometry"], a, b, normalized=True).coords}
     for s in layer("segment"):
         if s["subtype"] != "road" or s["class"] not in ("footway", "path", "pedestrian", "steps") or s["class"] == "steps": continue
-        if any((f.get("values") and set(f["values"]) & {"is_tunnel", "is_covered", "is_indoor"}) for f in s["road_flags"] or []): continue
+        if any((f.get("values") and set(f["values"]) & {"is_covered", "is_indoor"}) for f in s["road_flags"] or []) or tunnels(s): continue
         for q in [a for b in parts(s["geometry"].intersection(box)) for a in ashore(b)]:
             if climbs(q): cliffs += 1; continue
             if len(wide) and s["subclass"] != "crosswalk": q = beside(q, s)

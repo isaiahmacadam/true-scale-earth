@@ -15,7 +15,7 @@ from tiles import *
 
 # kinds of marks, must match `bikes` in src/city/tile.worker.js. OWN tells them from the marks of the road, DECK is as for those
 OWN, DECK = 32, 16
-LINE, MIDDLE, SYMBOL, GREEN, FEET, SHARED, SHORT, CURB = range(8)
+LINE, MIDDLE, SYMBOL, GREEN, FEET, SHARED, SHORT, CURB, LOW = range(9)
 EVERY = dict(lane=60, track=45, shared=80)                # metres from one symbol to the next
 
 
@@ -55,7 +55,7 @@ def tracks():
     for s in layer("segment"):
         if s["class"] != "cycleway": continue
         flag = lambda name: [f["between"] or [0, 1] for f in s["road_flags"] or [] if name in f["values"]]; no = [q for q in s["access_restrictions"] or [] if q["access_type"] == "denied" and not (q["when"] or {}).get("mode")]; way = {(q["when"] or {}).get("heading") for q in no}
-        if flag("is_tunnel") or flag("is_under_construction") or any(q in way for q in (None,)): continue
+        if tunnels(s) or flag("is_under_construction") or any(q in way for q in (None,)): continue
         g = s["geometry"].reverse() if "forward" in way else s["geometry"]; walk = any("foot" in ((q["when"] or {}).get("mode") or []) and q["access_type"] != "denied" for q in s["access_restrictions"] or [])
         cuts = sorted({0., 1., *(v if "forward" not in way else 1 - v for f in flag("is_bridge") for v in f)})
         for a, b in zip(cuts, cuts[1:]):
@@ -107,6 +107,81 @@ def crosswalks():
             if k & 15 in (3, 4) and not k & OWN: out.append(LineString(a["mark"][o:o + 2 * n].reshape(-1, 2) / 50 + [m["x"], m["y"]]).buffer(.5 if k & 15 == 4 else 1.6))
             o += 2 * int(n)
     return out
+
+
+GROUND = {"road": (0, 5, 27, 28), "soft": (2, 9, 10)}      # numbers of materials, see MAT in 05_ground.py: what cars drive on, and what nobody paves
+HALF, FAR = 1.35, 6.                                      # half the width of the green, and how far a mapped line may stop short of the curb, metres
+
+
+def chained(pieces):
+    """Pieces of tracks that lead on into each other become one line. Where more than two meet, those that lead straight on belong together."""
+    pieces = [np.asarray(q.coords)[:, :2] for q in pieces]; at = collections.defaultdict(list); to = {}
+    for i, c in enumerate(pieces):
+        for e in (0, 1): p = c[-e]; u = c[1] - c[0] if e == 0 else c[-2] - c[-1]; at[tuple(np.round(p * 5).astype(int))].append((i, e, math.atan2(u[1], u[0])))
+    for l in at.values():
+        for bend, a, b in sorted((abs(math.remainder(a[2] - b[2] + math.pi, math.tau)), a[:2], b[:2]) for n, a in enumerate(l) for b in l[n + 1:] if a[0] != b[0]):
+            if bend < .8 and a not in to and b not in to: to[a] = b; to[b] = a
+    done, out = set(), []
+    for first in [(i, e) for i in range(len(pieces)) for e in (0, 1) if (i, e) not in to] + [(i, 0) for i in range(len(pieces))]:
+        run, now = [], first
+        while now and now[0] not in done: i, e = now; done.add(i); run.append(pieces[i][::-1] if e else pieces[i]); now = to.get((i, 1 - e))
+        if run: c = np.concatenate(run); c = c[np.r_[True, np.hypot(*np.diff(c, axis=0).T) > .05]]; out += [LineString(c)] if len(c) > 1 else []
+    return out
+
+
+def crossings(pieces):
+    """The green for bikes: from one curb to the other, with paving to ride on behind both. A track that comes off a lane or ends in one crosses nothing and gets none.
+    The mapped lines only say where a track crosses. Where the crossing begins and ends comes from the ground as it is drawn. -> lines, and why others were left out"""
+    tri, mat = [], []
+    for m, a in INDEX.values():
+        v0 = t0 = 0; j, i = np.divmod(np.arange(2500), 50); x, y = i * 8 + m["x"], j * 8 + m["y"]; whole = np.stack([np.stack([x, y], 1), np.stack([x + 8, y], 1), np.stack([x + 8, y + 8], 1), np.stack([x, y + 8], 1)], 1); own = a["cells"] != 255      # squares of 8 m that are one material all over
+        for n in ((0, 1, 2), (0, 2, 3)): tri.append(whole[own][:, n]); mat.append(a["cells"][own])
+        for k, nv, ni in zip(a["gmat"], a["gnv"].astype(int), a["gni"].astype(int)):
+            if ni: v = a["gv"][v0 * 2:(v0 + nv) * 2].reshape(-1, 2) / 100 + [m["x"], m["y"]]; q = v[a["gi"][t0:t0 + ni].astype(int).reshape(-1, 3)]; tri.append(q); mat.append(np.full(len(q), k))
+            v0 += nv; t0 += ni
+    tri, mat = shapely.polygons(np.concatenate(tri)), np.concatenate(mat); tree = STRtree(tri); drive = np.isin(mat, GROUND["road"]); soft = np.isin(mat, GROUND["soft"]); found, why = [], collections.Counter()
+    def lands(p, u):                                       # paving behind the curb, at the latest where the curb ramp of step 21 ends
+        for d in (.5, .9, 1.4, 1.8):
+            k = tree.query(Point(p + u * d), "intersects")
+            if len(k) and drive[k].any(): return False
+            if len(k) and not soft[k].all(): return True
+        return False
+    for q in chained(pieces):
+        c = np.asarray(q.coords); near = tree.query(q.buffer(FAR + 2), "intersects"); asphalt = shapely.union_all(tri[near[drive[near]]], grid_size=.01).buffer(.03).buffer(-.03); shapely.prepare(asphalt); ends = []
+        for e, back in ((c[0], min(2, q.length)), (c[-1], max(0, q.length - 2))):      # on straight ahead to the curb. A track that has come to a curb at an angle ends there
+            w = e - np.array(q.interpolate(back).coords[0]); w = w / math.hypot(*w); on = e + w * FAR
+            if asphalt.covers(LineString([e, on])) and (d := asphalt.boundary.distance(Point(e))) < 1.5: r = asphalt.boundary.interpolate(asphalt.boundary.project(Point(e))); w = (np.array(r.coords[0]) - e) / max(d, .01); on = e + w * (d + .4)
+            ends.append(on)
+        long = LineString([ends[0], *c, ends[1]]); reach = [Point(e) for e in ends]
+        for g in lines(long.intersection(asphalt), 2.5):
+            if g.intersection(q.buffer(.1)).length < 1.5: continue
+            if g.distance(reach[0]) < .1 or g.distance(reach[1]) < .1: why["begins or ends in the road"] += 1; continue
+            a, b = (np.array(g.coords[e])[:2] for e in (0, -1)); chord = LineString([a, b]); n = max(2, round(g.length / 1.6)); bent = max(chord.distance(Point(x)) for x in g.coords) > 1.2 or chord.difference(asphalt).length > .3
+            if bent:                                       # an even curve in place of the corners of the map
+                p = np.array([g.interpolate(t, normalized=True).coords[0][:2] for t in np.linspace(0, 1, n + 1)])
+                for _ in range(8): p[1:-1] = (p[:-2] + p[1:-1] * 2 + p[2:]) / 4
+                g = LineString(p)
+            else: g = chord
+            if chord.length < g.length * .85: why["turns back"] += 1; continue
+            p = np.asarray(g.coords); u, v = p[0] - p[1], p[-1] - p[-2]; u, v = u / math.hypot(*u), v / math.hypot(*v)
+            if not lands(a, u) or not lands(b, v): why["no paving behind the curb"] += 1; continue
+            cut = []                                       # the paint stops where its first corner meets the curb
+            for e, w in ((a, u), (b, v)):
+                k = [0.]
+                for side in (-HALF, HALF):
+                    o = e + np.array([w[1], -w[0]]) * side; ray = lines(LineString([o + w * .5, o - w * min(4, g.length / 2)]).intersection(asphalt), .2); k += [min((float((e - np.array(x)) @ w) for l in ray for x in l.coords), default=0.)]
+                cut.append(min(max(k), 1.6) + .05)
+                on_ = g if e is a else shapely.reverse(g)       # in a bend it stops nearer, where straight ahead still leads to the curb and not along it
+                while cut[-1] > .05 and asphalt.covers(LineString([(s := np.asarray(shapely.ops.substring(on_, cut[-1], g.length).coords))[0], s[0] + (s[0] - s[1]) / math.dist(s[0], s[1]) * 1.6])): cut[-1] = max(cut[-1] - .2, .05)
+            if g.length - sum(cut) < 2.5: why["too short"] += 1; continue
+            if g.length > 45: why["too long"] += 1; continue
+            found.append((bent, shapely.ops.substring(g, cut[0], g.length - cut[1])))
+    out, tree = [], []
+    for bent, g in sorted(found, key=lambda e: (e[0], -e[1].length)):      # two on top of each other: the straight one stays
+        area = g.buffer(HALF + .2, cap_style="flat")
+        if any(area.intersection(o).area > .5 for o in tree): why["on top of another"] += 1; continue
+        out.append(g); tree.append(area)
+    return out, why
 
 
 def rims():
@@ -215,26 +290,30 @@ if __name__ == "__main__":
         return False
 
     # --- tracks beside the road and paths of their own. Where the road covers one, its bikes get a lane on the road, further below
-    seen, rows, over_road = [], [], []
+    seen, rows, paired, under, above = [], [], [], [], []
     for g, one, deck, walk in T:
         r = told(g, 20, False); k = OWN + DECK * deck
         cross = [R[j] for j in road.query(g, "intersects") if R[j]["deck"] == deck and apart(turn(g, g.project(shapely.shortest_line(g, R[j]["g"]).centroid)), turn(R[j]["g"], R[j]["g"].project(shapely.shortest_line(g, R[j]["g"]).centroid))) > .5]
         over = shapely.union_all([o["body"] for o in cross]) if cross else shapely.Point()
         if deck: free = [(q, 2.3 if one else 3.7) for q in lines(g, 5)]      # a bridge has a surface of its own for it, see decking.py
         else: free = [e for q in lines(g.difference(over.buffer(.6)) if cross else g, 5) for e in centred(q, bed, bt)]
-        for q in lines(g.intersection(over), 3.5):          # where cars cross it: green, between two rows of white squares
-            if q.length < 45 and any(q.distance(e) < 5 for e, _ in free): out.line(k + GREEN, q); out.line(k + FEET, q); out.km["over a road"] += q.length / 1000; over_road += [(q, max(e, key=lambda f: f[0])[1])] if (e := [(-q.distance(e), w) for e, w in free if q.distance(e) < 5]) and not one and max(e)[1] > 1.9 and not deck and not walk and r is not None and r["bikeway_type"] == "Protected Bike Lanes" else []
+        if cross: (above if deck else under).extend(lines(g.intersection(over), .3))
         shared = walk or r is not None and r["subtype"] == "OSS"
         for q, wide in free:
             if q.length < 5: continue
-            seen.append(q); rows.append((q, wide, r, deck))
-            both = not one and wide > 1.9; out.km["track, both ways" if both else "track, one way"] += q.length / 1000
+            seen.append(q); rows.append((q, wide, r, deck)); both = not one and wide > 1.9; paired.append(both and not deck and not walk and r is not None and r["bikeway_type"] == "Protected Bike Lanes"); out.km["track, both ways" if both else "track, one way"] += q.length / 1000
             if both and not shared: out.line(k + MIDDLE, q)
-            if both: out.symbols(q, .75, EVERY["track"] * (2 if shared else 1), k + SYMBOL); out.symbols(q, -.75, EVERY["track"] * (2 if shared else 1), k + SYMBOL, back=True)
+            if both: at = min(.75, max(wide / 2 - .72, .5)); out.symbols(q, at, EVERY["track"] * (2 if shared else 1), k + SYMBOL); out.symbols(q, -at, EVERY["track"] * (2 if shared else 1), k + SYMBOL, back=True)      # a symbol is 1.2 m wide and stays on the track
             else: out.symbols(q, 0, EVERY["track"], k + SYMBOL)
 
+    # --- where cars cross a track: green, between two rows of white squares
+    tt = STRtree(seen); green, left_out = crossings(under); over_road = []
+    for deck, q in [(0, q) for q in green] + [(DECK, LineString([q.coords[0], q.coords[-1]])) for q in above if 3.5 < q.length < 45 and len(tt.query(q, "dwithin", 5))]:
+        out.line(OWN + deck + GREEN, q); out.line(OWN + deck + FEET, q); out.km["over a road"] += q.length / 1000; near = min(tt.query(q, "dwithin", 5), key=lambda j: q.distance(seen[j]), default=None)
+        if near is not None and paired[near]: over_road.append((q, rows[near][1]))
+
     # --- lanes on the road
-    tt = STRtree(seen); rim = STRtree(edges := rims()); short = collections.Counter(); ends = collections.defaultdict(list)
+    rim = STRtree(edges := rims()); short = collections.Counter(); ends = collections.defaultdict(list)
     for r in R:
         g = r["g"]
         if r["link"] or g.length < 12: continue
@@ -290,6 +369,10 @@ if __name__ == "__main__":
     over = shapely.union_all([LineString(c).buffer(2.2, cap_style="flat") for k, c in out.all if k & 15 in (GREEN, SHORT)]); shapely.prepare(over)
     out.all = [(k, np.asarray(q.coords)) for k, c in out.all for q in (lines(LineString(c).difference(over), 3) if k & 15 == CURB and over.intersects(LineString(c)) else [LineString(c)])]
 
+    # the low curb between a walk and a bike path, where the laser scan shows one: see widths.py
+    f = CACHE / "curbs.json"; low = shapely.union_all([LineString(c) for c in (json.loads(f.read_text()) if f.exists() else [])]); low = low.difference(shapely.union_all([over, *[r["body"] for r in R if not r["deck"]]])) if not low.is_empty else low
+    for q in lines(low, 3): out.all.append((OWN + LOW, np.asarray(q.coords)[:, :2])); out.km["low curbs beside a walk"] += q.length / 1000
+
     # --- into the tiles
     per = collections.defaultdict(list); size = 0; whole = lambda k: k & 15 in (SYMBOL, SHARED)
     boxes = {k: box(m["x"], m["y"], m["x"] + 400, m["y"] + 400) for k, (m, _) in INDEX.items()}; keys = list(boxes); bt = STRtree([boxes[k] for k in keys])
@@ -314,4 +397,4 @@ if __name__ == "__main__":
         if taken[key_]: stay = np.ones(len(a["ca"]), bool); stay[taken[key_]] = False; a["cxy"] = a["cxy"][np.repeat(stay, 2)]; a["ca"] = a["ca"][stay]; a["cs"] = a["cs"][stay]
         a["mark"] = np.concatenate([xy[np.repeat(road_, n)], *(np.round((c - [m["x"], m["y"]]) * 50).astype(np.int16) for _, c in new)]).astype(np.int16).reshape(-1); a["markn"] = np.concatenate([n[road_], [len(c) for _, c in new]]).astype(np.uint16); a["markk"] = np.concatenate([k[road_], [q for q, _ in new]]).astype(np.uint8)
         write(f"tiles/{key_[0]}_{key_[1]}.bin", a, m); size += sum(4 * len(c) + 3 for _, c in new)
-    print("km:", {k: round(v, 1) for k, v in out.km.items()}, "|", dict(out.n), "| metres without a lane:", {k: round(v) for k, v in short.items()}, f"| parked cars that gave way: {len(gone)} | planters: {sum(q[3] == PLANTER for l in boxed.values() for q in l)}, lights for bikes: {len(lamps)} and {lost} without a place, things that stood on a track: {sum(map(len, moved.values()))} | {len(out.all)} marks, {size >> 10} KB before packing")
+    print("km:", {k: round(v, 1) for k, v in out.km.items()}, "|", dict(out.n), "| metres without a lane:", {k: round(v) for k, v in short.items()}, f"| parked cars that gave way: {len(gone)} | planters: {sum(q[3] == PLANTER for l in boxed.values() for q in l)}, lights for bikes: {len(lamps)} and {lost} without a place, things that stood on a track: {sum(map(len, moved.values()))} | green left out: {dict(left_out)} | {len(out.all)} marks, {size >> 10} KB before packing")

@@ -5,10 +5,11 @@ import json
 import math
 import numpy as np, shapely
 from scipy import ndimage as ndi
-from common import CACHE, OX, OY, W, H, X0, Y0
+from common import CACHE, CFG, OX, OY, W, H, X0, Y0
 
 ROOM, SIDE = .8, 2          # metres that rock stays below what people walk on, and how far to the sides of it
-NONE = 99
+NONE, SEA = 99, CFG["sea_level"]
+WATER = SEA + .35      # where the game draws the water, seaLevel in 09_pack.py; SEA alone is the zero of the heights
 RAILS, BOULDERS = range(16, 22), {34: .7, 35: 1.15, 36: 2., 37: 1.15}      # kinds of railings, and of boulders with their heights, see src/world/edges.js
 
 
@@ -29,11 +30,12 @@ def lowest(side=SIDE):
 def at(grid, x, y): return grid[np.clip(np.round(np.asarray(y) + OY - Y0).astype(int), 0, grid.shape[0] - 1), np.clip(np.round(np.asarray(x) + OX - X0).astype(int), 0, grid.shape[1] - 1)]
 
 
-def trees(T, deck, ground, room=1.0, least=3.5):
+def trees(T, deck, ground, room=1.0, least=3.5, own=False, step=1.5):
     """Trees below a bridge or a walkway end `room` metres under it. Returns the heights, 0 for those that have no room at all.
-    `deck` and `ground` give the height of the bridge (not a number where there is none) and of the ground at arrays of x, y."""
+    `deck` and `ground` give the height of the bridge (not a number where there is none) and of the ground at arrays of x, y.
+    `own`: trees of the city's list. Where the deck is no higher than `step`, they grow through a terrace and not below a bridge."""
     x, y, h = T[:, 0], T[:, 1], T[:, 2].copy(); g = ground(x, y); over = np.fmin(deck(x, y), at(lowest(1), x, y)); over = np.where(np.isnan(over) | (over >= NONE), np.inf, over)
-    gap = over - g; hit = (gap > .3) & (h > gap - room); h[hit] = np.where(gap[hit] - room < least, 0, gap[hit] - room); print("trees below bridges and walkways: cut back", int((hit & (h > 0)).sum()), "left out", int((h == 0).sum())); return h
+    gap = over - g; hit = (gap > .3) & (h > gap - room) & ~(own & (gap < step)); h[hit] = np.where(gap[hit] - room < least, 0, gap[hit] - room); print("trees below bridges and walkways: cut back", int((hit & (h > 0)).sum()), "left out", int((h == 0).sum())); return h
 
 
 def caps(room=.32):
@@ -48,6 +50,14 @@ def rock(fore, sand, under):
     the land is not drawn. Where not even the deepest rock has room, there is none."""
     h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]; hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
     h[hit] = np.where(top[hit] < -.98, 0, np.round((top[hit] + 1) * 100)); print("rock below walkways and bridges, cut down", int(hit.sum()), "m2", flush=True); return h
+
+
+def lone(h, low, most=12, sunk=0.):
+    """A few metres of rock alone in the water: the rest of a slope that a wall or a step took away, or a pile the laser met. Drawn as ground they are
+    a flat splinter that sticks out of the sea, so they stay below it. `low` is the drawn ground: what touches land belongs to it."""
+    z = np.where(h > 0, (h & 1023) / 100 - 1, -1.); own = z > WATER; dry = own.copy(); v, u = min(h.shape[0], low.shape[0]), min(h.shape[1], low.shape[1]); dry[:v, :u] |= low[:v, :u] > WATER
+    lab, n = ndi.label(dry, np.ones((3, 3))); size = np.bincount(lab.ravel()); size[0] = most + 1; hit = own & (size[lab] <= most); out = np.where(hit, (h & ~np.uint16(1023)) | np.uint16(round((sunk + 1) * 100)), h).astype(h.dtype)
+    print("rock alone in the water, sunk", int(hit.sum()), "m2 in", len(np.unique(lab[hit])), "places", flush=True); return out
 
 
 class Decks:
@@ -86,3 +96,21 @@ def walled_in(T, buildings, ground):
     allows. What is taller than the roof grows on it. ground: function (x, y) -> height."""
     parts = [(shapely.Polygon(q["o"], [h for h in q.get("i") or [] if len(h) > 3]).buffer(0), q["z"]) for b in buildings for q in b["prisms"] if len(q["o"]) > 3]; tree = shapely.STRtree([p for p, _ in parts]); t, k = tree.query(shapely.points(T[:, 0], T[:, 1]), "within"); z = np.array([p[1] for p in parts]); g = ground(T[:, 0], T[:, 1]); out = np.zeros(len(T), bool)
     hit = (z[k, 0] < g[t] + 2.5) & (z[k, 1] > g[t] + T[t, 2] - 1.5); out[t[hit]] = True; print("trees inside a building, left out", int(out.sum())); return out
+
+
+def out_of(houses, tree, x, y, reach=2.3, gap=.55):
+    """The nearest place in front of the wall for something that was measured outside, but stands just inside the outline of a house. Unchanged where the wall is further than `reach`."""
+    p = shapely.Point(x, y)
+    for k in tree.query(p, "intersects"):
+        e = houses[k].boundary; q = e.interpolate(e.project(p)); d = q.distance(p)
+        if .01 < d < reach: n = shapely.Point(q.x + (q.x - x) / d * gap, q.y + (q.y - y) / d * gap); return (n.x, n.y) if not len(tree.query(n, "intersects")) else (x, y)
+    return x, y
+
+
+def outside(T, listed, shut, houses, ways):
+    """Trees of the city's list that walled_in() found step out of the house, if the wall is near and no lane lies before it. Returns the trees and which still stand inside."""
+    tree = shapely.STRtree(houses); shut = shut.copy(); n = 0
+    for k in np.flatnonzero(listed):
+        x, y = out_of(houses, tree, *T[k, :2])
+        if (x, y) != tuple(T[k, :2]) and not ways.road.contains(shapely.Point(x, y)): T[k, :2] = x, y; shut[k] = False; n += 1
+    print("listed trees that stepped out of a house", n, "of", int(listed.sum())); return T, shut

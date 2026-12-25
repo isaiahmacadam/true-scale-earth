@@ -48,7 +48,7 @@ test('people see you coming and make room with real steps, each in their own way
   const net = new Network(read('network')), robson = [-60, 60], { T, city, streets } = await around({ x: robson[0], y: robson[1] }, [], 200), now = { hour: 13, day: 357, rain: 0 }, me = (o) => ({ x: robson[0], y: robson[1], z: T.ground(...robson), a: 0, look: 0, v: 0, walk: true, high: 0, ...o }), acts = new Set();
   for (const [kmh, walk, least] of [[6, true, .55], [18, true, .55], [40, false, .8], [100, false, .8]]) {
     for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place: people, man, seed: 7 }), S = new Slides(), q = {}; P.set('heavy'); P.feet = new Footwork(P); for (let i = 0; i < 60; i++) P.update(DT, me(), now); const spared = (p) => P.feet.manners.spared(p); let close = 9, hops = 0, looks = 0, n = 0;
-    for (const { line } of net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, kmh < 10 ? 2 : 4)) for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
+    for (const { line } of net.around(net.wgrid, ...robson, 80).filter((v) => v.kind !== 1 && v.line.L > 40 && v.ok).slice(0, kmh < 10 ? 3 : 6)) for (let s = 0; s < line.L; s += kmh / 3.6 * DT) {
       line.at(s, 0, q); P.update(DT, me({ x: q.x, y: q.y, z: T.ground(q.x, q.y), a: q.a, look: q.a, v: kmh / 3.6, walk }), now);
       for (const p of P.list) { if (p.live) S.see(p, DT, p.mind?.act || ''); else S.last.delete(p); if (p.leap && p.leap.t <= DT) hops++; if (p.mind?.act) { acts.add(p.mind.act); if (p.aside) { n++; if (p.lookTo) looks++; } } if (spared(p) && abs(p.z - T.ground(q.x, q.y)) < 2) close = min(close, hypot(p.x + p.ox - q.x, p.y + p.oy - q.y)); }
     }

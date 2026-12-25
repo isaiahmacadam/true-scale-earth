@@ -16,7 +16,7 @@ export function frame({ line: [a, b] }) { const l = Math.hypot(b[0] - a[0], b[1]
 
 // The ground of a dock on `site`: slabs, stairs, steps and ramps, with walls below their edges. Without `look` it only carries.
 export function lay(site, d, look) {
-  const at = frame(d), run = Math.atan2(d.line[1][1] - d.line[0][1], d.line[1][0] - d.line[0][0]), [top, rim, face, flight] = look ? [{ ...TOP, run }, { ...BRICK, run }, FACE, STAIR] : [], from = d.edge[0][0], to = d.edge.at(-1)[0], wall = (s) => along(d.wall, s);
+  const at = frame(d), run = Math.atan2(d.line[1][1] - d.line[0][1], d.line[1][0] - d.line[0][0]), [top, rim, face, flight] = look ? [{ ...TOP, run }, { ...BRICK, run }, FACE, STAIR] : [null, null, null, null], from = d.edge[0][0], to = d.edge.at(-1)[0], wall = (s) => along(d.wall, s);
   const height = (s, c) => { const e = along(d.edge, s), t = Math.min(1, Math.max(0, (c - e) / (wall(s) - e))), z = along(d.top, s); return z + (along(d.top, s, 2) - z) * t; };
   const stair = (s) => d.stairs.find(([m, w]) => Math.abs(s - m) < w / 2), cuts = [...d.edge, ...d.wall, ...d.top].map((q) => q[0]).concat(d.stairs.flatMap(([m, w]) => [m - w / 2, m + w / 2])); for (let s = from; s < to; s += 4) cuts.push(s);
   const list = [...new Set(cuts.filter((s) => s >= from && s <= to).map((s) => Math.round(s * 100) / 100))].sort((a, b) => a - b);

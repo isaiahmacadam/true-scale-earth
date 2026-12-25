@@ -1,12 +1,13 @@
 {
  "_help": "For tools/check-walls.mjs: upright surfaces that show both their sides, in square metres, because they are meant to be open. A model that is not named here may have 25. More than that is usually a missing wall: close it, or name the model here with the reason.",
  "_slits_help": "For tools/check-slits.mjs: narrow slits between two walls that are left in a model. A model that is not named here may have none. Granville Bridge: beams of two channels with plates between them, and two letters of its sign.",
- "_slits": { "robson-square": 4, "science-world": 4, "the-post": 4, "victory-square": 3, "canada-place": 2, "cruise-ship": 1, "bridge-chandelier": 1, "scooped-tower": 1, "granville-bridge": 12 },
+ "_slits": { "robson-square": 4, "science-world": 4, "the-post": 4, "victory-square": 3, "canada-place": 2, "cruise-ship": 1, "scooped-tower": 1, "granville-bridge": 12 },
+ "_below_help": "For tools/check-below.mjs, which looks for beams that come out from under a bridge: models that stand beside a raised street or cross it, and carry nothing of it.",
+ "_below": ["canada-place", "hockey-arena", "bc-place", "skytrain"],
  "models": {
   "park-side-roofs": { "area": 870, "why": "a cone and two storeys of glass laid round the tops of towers that the map draws, solid behind them" },
   "lions-gate-bridge": { "area": 9430, "why": "girders, trusses and railings of a bridge, open to all sides" },
   "skytrain": { "area": 5585, "why": "edges of the guideway and platform screens" },
-  "bridge-chandelier": { "area": 4770, "why": "ribs and frames under a bridge, open to all sides" },
   "boathouses-coal-harbour": { "area": 850, "why": "gable boards of open roofs on posts, seen from both sides" },
   "boathouses-mosquito-creek": { "area": 930, "why": "gable boards of open roofs on posts, seen from both sides" },
   "burrard-bridge": { "area": 90, "why": "arches and screens on the bridge" },
