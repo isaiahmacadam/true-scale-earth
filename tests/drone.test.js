@@ -1,15 +1,23 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The drone, in a made-up city: calm, level, and nothing lets it through.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { Quad, BOOST, CEILING, MOST, ROOM, SPEED } from '../src/play/quad.js';
+import { Quad, CEILING, ROOM } from '../src/play/quad.js';
 
 const NONE = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0, swift: 0 }, FLAT = { walls: () => [], roof: () => -Infinity, surface: () => 0, deck: () => null, water: () => null, extent: [-9000, -9000, 9000, 9000] };
 const quad = (space = {}, from = {}, calm = false) => new Quad({ x: 0, y: 0, z: 24, a: 0, tip: -.2, fov: 60, ...from }, [0, 0, 1.6], { ...FLAT, ...space }, calm), fly = (q, w, s, each, dt = 1 / 60) => { for (let t = 0; t < s; t += dt) { q.step(dt, { ...NONE, ...w }); each?.(q); } return q; }, pace = (q) => Math.hypot(...q.v);
 const tower = (top) => ({ walls: (x) => Math.abs(x - 200) < 32 ? [{ ax: 200, ay: -900, bx: 200, by: 900, bot: 0, top, kind: 0 }] : [] });
 
-test('it is calm between the houses, quicker high up, and Shift is no rocket', () => {
-  const at = (z, w = {}) => pace(fly(quad({}, { z }), { ahead: 1, ...w }, 6)); assert.ok(Math.abs(at(2) - SPEED) < .4); assert.ok(Math.abs(at(200) - MOST) < .1); assert.ok(Math.abs(at(200, { swift: 1 }) - MOST * BOOST) < .3);
-  assert.ok(MOST * BOOST * 3.6 <= 200, 'at most 200 km/h'); assert.ok(pace(fly(quad({}, { z: 100 }, true), { ahead: 1 }, 6)) < at(100) * .7, 'the steady camera is slower');
+test('with Shift about 90 km/h climbing, 100 level and 115 descending, all along the way it goes, high and low', () => {
+  const at = (w, z = 100, calm) => pace(fly(quad({}, { z }, calm), { ahead: 1, ...w }, 3)) * 3.6, near = (a, b) => assert.ok(Math.abs(a - b) < 1.5, `${a}, not ${b}`), fast = { swift: 1 };
+  for (const z of [100, 160]) { near(at(fast, z), 100); near(at({ ...fast, up: 1 }, z), 90); near(at({ ...fast, up: -1 }, z), 115); near(at({}, z), 45); near(at({ up: 1 }, z), 40.5); near(at({ up: -1 }, z), 51.75); }
+  near(at(fast, 2), 100); let was = 1e9; for (let up = -1; up <= 1; up += .25) { const v = quad().speed({ ...NONE, ahead: 1, up, swift: 1 }); assert.ok(v <= was && was - v < 2.6 || was === 1e9, 'little by little'); was = v; }
+  near(at({ ...fast, ahead: 0, up: -1 }), 100); assert.ok(at({}, 100, true) < at({}) * .7, 'the steady camera is slower');
+});
+test('the wind carries it along high up and on windy days, and it holds its place while it hovers', async () => {
+  const { Wind } = await import('../src/world/wind.js'), blowing = (mean) => { const w = new Wind(); w.mean = mean; return w; }, go = (mean, z, w, s = 60, calm) => { const wind = blowing(mean), q = quad({ wind }, { z }, calm), x = [q.x, q.y, q.z]; let most = 0, fast = 0, turn = 0; fly(q, w, s, () => { wind.t += 1 / 60; most = Math.max(most, Math.hypot(q.x - x[0], q.y - x[1], q.z - x[2])); fast = Math.max(fast, pace(q)); turn = Math.max(turn, Math.abs(q.a)); }); return { q, most, fast, turn }; };
+  const still = (mean, z) => go(mean, z, {}, 180); assert.equal(still(12, 10).most, 0, 'none of it between the houses'); assert.ok(still(3.5, 200).most < 1.2 && still(3.5, 200).most > .1); const gale = still(12, 200); assert.ok(gale.most < 5 && gale.most > .6, `${gale.most} m`); assert.ok(gale.fast < 2.2 && gale.turn < .012, `${gale.fast} m/s, ${gale.turn}`);
+  const way = (mean) => { const w = blowing(mean), a = w.toward, one = (a) => pace(go(mean, 200, { ahead: 1 }, 10).q) && Math.hypot(...((q) => [q.x, q.y])(fly(quad({ wind: blowing(mean) }, { z: 200, a }), { ahead: 1 }, 10))); return one(a) - one(a + Math.PI); }; assert.ok(way(12) > 30 && way(12) < 80, `${way(12)}`); assert.ok(way(3.5) < 25 && way(.8) < 6);
+  assert.equal(go(12, 200, {}, 60, true).most, 0, 'none with the steady camera');
 });
 test('it flies level, also while the camera looks down or up', () => { for (const tip of [-1.3, .8]) { const q = fly(quad({}, { tip }), { ahead: 1 }, 6, (q) => assert.ok(Math.abs(q.z - 24) < 1e-6)); assert.ok(q.x > 40); } });
 test('it gathers speed and glides to a stop, without a jerk', () => {

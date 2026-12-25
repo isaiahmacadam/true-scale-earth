@@ -1,3 +1,5 @@
 /* True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md */
 /* The drone: one slim bar with speed, height and place, and the buttons of the photo mode beside it */
 .drone .photobar { gap: 16px; font-variant-numeric: tabular-nums; } .drone b { min-width: 74px; } .drone span { min-width: 78px; color: var(--soft); } .drone [data-d=at] { min-width: 0; }
+/* On the way up the row of vehicles shows for a moment above the bar, and the list of keys stays at the side for a while */
+#ui.photo.photo:has(.drone) > :is(.ways, .card):not(.off) { opacity: 1 !important; } #ui:has(.drone) .ways { bottom: calc(max(20px, var(--sb)) + 76px); }

@@ -3,7 +3,7 @@
 import { dip } from '../city/ramps.js';
 import * as decks from './decks.js';
 export class Solid {
-  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; }
+  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
   // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, and only
@@ -17,6 +17,7 @@ export class Solid {
   // wall segments in a 16 m hash, for collisions. kind: 0 a wall, 2 a rail with air below it, 3 a doorway, open to who walks, 4 a wall that begins high up, on top of something else
   addWalls(a, id, kind) {
     const keys = new Set(), low = kind === 2 || kind === 4, n = low ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
+    if (id === 'model' && a.length) { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < a.length; i += n) for (const k of [i, i + 2]) { b[0] = Math.min(b[0], a[k]); b[1] = Math.min(b[1], a[k + 1]); b[2] = Math.max(b[2], a[k]); b[3] = Math.max(b[3], a[k + 1]); } this.built.push(b); }
     for (let i = 0; i < a.length; i += n) {
       const s = { id, kind, ax: a[i], ay: a[i + 1], bx: a[i + 2], by: a[i + 3], top: a[i + 4], bot: low ? a[i + 5] : -1e9 }, L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
       if (!(L < 500)) { console.error(`${id}: a wall of ${Math.round(L)} m from ${s.ax}, ${s.ay} is left out`); continue; }      // no real wall is that long: the numbers have slipped

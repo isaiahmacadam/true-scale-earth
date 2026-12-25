@@ -112,7 +112,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 .dip { position: absolute; inset: 0; background: #0b2a35; opacity: 0; transition: opacity .3s; pointer-events: none; } .dip.on { opacity: 1; } #ui.title .dip { z-index: -1; }
 
 .ways { left: 50%; bottom: calc(max(20px, var(--sb)) + 34px); transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; border-radius: 16px; background: rgba(12, 24, 31, .78); transition: opacity .25s; } .ways.off { opacity: 0; }
-.ways span { display: grid; justify-items: center; gap: 2px; width: 74px; padding: 7px 0 6px; border-radius: 11px; font-size: 13px; font-weight: 600; color: var(--soft); } .ways .on { background: var(--go); color: #0c1f0a; } .ways svg { width: 32px; height: 32px; }
+.ways span { display: grid; justify-items: center; gap: 2px; width: 74px; padding: 7px 0 6px; border-radius: 11px; font-size: 13px; font-weight: 600; color: var(--soft); } .ways .on { background: var(--go); color: #0c1f0a; } .ways svg { width: 32px; height: 32px; } .ways span { position: relative; } .ways kbd { position: absolute; top: 5px; right: 5px; font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .8; }
 .ways svg, [data-a=go] svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; } [data-a=go] { display: inline-flex; align-items: center; gap: 6px; } [data-a=go] svg { width: 18px; height: 18px; }
 .speed [data-a=go] span { font: inherit; color: inherit; }
 

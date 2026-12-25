@@ -26,14 +26,17 @@ Land.unpack = (d, extent) => {
 
 export class Terrain extends Land {
   floors = []; land = null;
+  built = [];        // [x0, y0, x1, y1] of all built ground and floors, in the order they came: whoever measured heights before measures again
   parts() { const { w, h, cell, dw, dh, dcell, rcell, rw, rh, cm, decks, ride, wet, bed, path, rifts } = this; return { rifts: rifts && { n: rifts.n, p: rifts.p }, path: path && { ...path }, meta: { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea: bed + 1 }, cm, wet: wet && { ...wet }, decks: { ...decks }, ride: { ...ride } }; }
 
   // A floor that belongs to a hand-made model or a room. slope: [a, b, c] for a ramp or a stair, where the height is a * x + b * y + c.
   // holes: outlines left open. up: how far above you a floor may be to lift you onto it; less inside a building with many floors
-  addFloor({ poly, z, slope = null, holes = null, up = 1.6 }) { const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]); this.floors.push({ poly, z, slope, holes, up, x0: Math.min(...X), x1: Math.max(...X), y0: Math.min(...Y), y1: Math.max(...Y) }); }
+  addFloor({ poly, z, slope = null, holes = null, up = 1.6 }) { const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y); this.floors.push({ poly, z, slope, holes, up, x0, x1, y0, y1 }); this.built.push([x0, y0, x1, y1]); }
 
   // built ground from a landmark model: triangles of [corner, corner, corner, under]
-  addLand(tiles) { this.land ||= new Patches(); for (const [a, b, c, under] of tiles) this.land.add(a, b, c, under !== null); }
+  addLand(tiles) {
+    this.land ||= new Patches(); const n = [1e9, 1e9, -1e9, -1e9]; for (const [a, b, c, under] of tiles) { this.land.add(a, b, c, under !== null); for (const [x, y] of [a, b, c]) { n[0] = Math.min(n[0], x); n[1] = Math.min(n[1], y); n[2] = Math.max(n[2], x); n[3] = Math.max(n[3], y); } } this.built.push(n);
+  }
 
   // The surface a traveller at height z would stand on.
   surface(x, y, z) {

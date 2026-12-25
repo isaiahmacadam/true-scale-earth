@@ -4,38 +4,36 @@
 // carries on from there. All of it loads with the first flight. It shares its flight and its way home with the photo mode.
 import { Quad } from './quad.js';
 import { Photo, cap, el } from './photo.js';
-import { eyes } from './mouse.js';
 import { Aloft } from './aloft.js';
 import { Rotors } from '../sound/rotors.js';
 import './drone.css';
 
 const START = 24, TILT = -.2, HURRY = 5,                    // m, radians and seconds: how high it goes by itself at the start, how far the camera then looks down, and how long that may take
+  FIRST = 45000, AGAIN = 12000,                           // ms: how long the list of keys stays, on the first flight and later
   AHEAD = 90, SWING = 60;                                 // m and m/s: from high up you see what lies ahead, so the city lives around a place that far in front, and that place moves no faster
 
 let rotors = null;                                        // its sound, one for all flights
-const HUMS = import.meta.env?.VITE_NEW_SOUNDS === '1';      // a sound that never stops is only heard in trial builds until the maintainer has listened to it and likes it
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
-// Why it can't take off here, in a few words, or nothing
-export function grounded({ rider: r, rooms, garage }) {
-  if (rooms?.inside || rooms?.whole?.here) return 'Go outside first, then the drone can take off';
-  if (!r.walk && r.spec.move) return `Leave the ${garage.label(garage.last).toLowerCase()} first, then the drone can take off`;
-  if (r.swims) return 'Get out of the water first, then the drone can take off';
-  return r.lift?.b ? 'Go ashore first, then the drone can take off' : '';
-}
-
 export class Drone extends Photo {
-  camera(from, home, space, calm) { return new Quad(from, home, space, calm); }
+  camera(from, home, space, calm) { return new Quad(from, home, Object.assign(space, { wind: this.g.rider.wind }), calm); }
   build() {
     const bar = this.bars = el(`<div class="photobars drone"><div class="photobar"><b data-d="v"></b><span data-d="h"></span><span data-d="at"></span><button data-f="done">Come back${cap('V', 'B')}</button></div></div>`), of = (k) => bar.querySelector(`[data-d=${k}]`);
     this.signs = { v: of('v'), h: of('h'), at: of('at') }; bar.querySelector('button').onclick = () => this.g.pause(false); this.show(bar, this.riser());
     this.flies = true; this.small = matchMedia('(pointer: coarse)').matches; this.rises = HURRY; this.told = 0; this.play(true); this.soul = Object.assign(Object.create(this.g.rider), { nobody: true, kin: true, sees: true, walk: false, air: false, v: 0, spec: { wide: 0 }, fl: null, a: this.f.a }); this.front = [0, 0]; this.follow(0); const { trees } = this.g; this.woods = new Aloft(trees, trees.reachU.value); rotors ||= new Rotors(this.g.sound); rotors.begin();
   }
-  hello(touch, pad) { return pad ? 'Left stick flies, right stick looks. RT goes up, LT down. Press the left stick for faster, B comes back.' : touch ? 'Left thumb flies, right thumb looks. The arrows on the right go up, down and faster.' : `W A S D flies. ${eyes({ arrows: true }, 'look')}. E or Space goes up, Q or C down, Shift is faster. V comes back.`; }
+  hello(touch, pad) { return `${pad ? 'B' : touch ? 'The green button' : 'V'} brings you back to where you are now`; }
+  // What the keys, the thumbs or the controller do, on a list at the side as in an aircraft. It stays longer on the first flight
+  tell(by, first) {
+    this.g.ui.card(by(
+      [[['W', 'A', 'S', 'D'], 'fly'], [['←', '→', 'Mouse'], 'look around'], [['E', 'Space'], 'go up'], [['Q', 'C'], 'go down'], [['Shift'], 'faster'], [['V'], 'come back']],
+      [[['Left thumb'], 'fly'], [['Right thumb'], 'look around'], [['Arrows'], 'up, down and faster']],
+      [[['Left stick'], 'fly'], [['Right stick'], 'look around'], [['RT', 'LT'], 'go up and down'], [['press left stick'], 'faster'], [['B'], 'come back']]), first ? FIRST : AGAIN);
+  }
   // everything goes on all the time
   play(on) { const { sound, state } = this.g; this.live = on; if (state.sound) on ? sound.c?.resume() : sound.c?.suspend(); }
   as(f) { return f(); }
-  key(c) { if (!this.back && ['KeyV', 'KeyG', 'KeyB', 'Escape'].includes(c)) this.g.pause(false); }
+  key(c) { if (!this.back && ['KeyV', 'KeyF', 'KeyG', 'KeyB', 'Escape'].includes(c)) this.g.pause(false); }
 
   // The city lives around a place below, further ahead the higher it flies
   follow(dt) {
@@ -50,12 +48,13 @@ export class Drone extends Photo {
   step(dt) {
     if (this.back) return this.wait(dt); const w = this.wish(), { f } = this; w.up = clamp(w.up + this.held('Space') - this.held('KeyC'), -1, 1);
     if (this.rises > 0) { this.rises = w.ahead || w.side || w.up || f.high() >= START - .3 ? 0 : this.rises - dt; if (this.rises) { w.up = clamp((START - f.high()) / 8, .2, 1); if (!w.tip) f.tip += (TILT - f.tip) * (1 - Math.exp(-dt / 1.1)); } }
-    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); if (HUMS) rotors.update(dt, f.v, f.spin[0]); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
+    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); rotors.update(dt, f.v, f.spin[0]); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
   }
   end() { this.woods.off(); rotors.end(); return super.end(); }
   // how fast, how high and where
   read(dt) {
     if ((this.told -= dt) > 0) return; this.told = .2; const { f, signs: s, g } = this, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };
-    set(s.v, `${Math.round(Math.hypot(...f.v) * 3.6)} km/h`); set(s.h, `${Math.round(f.high())} m high`); set(s.at, g.hood(f.x, f.y));
+    const v = Math.hypot(...f.v) * 3.6; set(s.v, `${v < 3 ? 0 : Math.round(v)} km/h`);      // rocking in the wind is not flying
+    set(s.h, `${Math.round(f.high())} m high`); set(s.at, g.hood(f.x, f.y));
   }
 }
