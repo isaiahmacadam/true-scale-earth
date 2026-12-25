@@ -216,6 +216,7 @@ const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
 
 // Under a grey sky a wall is as light as the spot one metre in front of it: in shade below an awning, but not below a ledge
 const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * mix(vec3(1.), vec3(5., 1., 5.), veiled()) * sunLightShadow.shadowNormalBias')
+  .replace(/for \( int i = SUN_LIGHT_CASCADES - 1; i >= 0; i -- \) \{/, 'for (int n = 0; n < SUN_LIGHT_CASCADES; n++) { int i = SUN_LIGHT_CASCADES - 1 - n;')      // counted up, see core/order.js
   .replace('float cascadeShadow = getShadow(', 'mat4 M_ = sunShadowMatrix[ cascadeOffset + i ]; wide_ = far_ * length(vec3(M_[0][0], M_[1][0], M_[2][0])); float cascadeShadow = getShadow(')
   // The stock sampling turns its pattern for every dot, with a sine and a cosine for each of five looks. These stand still: cheaper, and no grain at the edges
   .replace('float getShadow( sampler2DShadow', `float wide_ = 0., far_ = 0.;
@@ -226,4 +227,4 @@ const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorld
     shadow = four(shadowMap, at, vec2(.35, .85) * r); if (uSoft <= 0.) return shadow * .25; shadow += texture(shadowMap, at); if (wide_ <= radius.x || shadow < .001 || shadow > 4.999) return shadow * .2;
     return (shadow + four(shadowMap, at, vec2(.52, .06) * r) + four(shadowMap, at, vec2(.38, -.66) * r)) / 13.;`);
 
-if (REACH.split('veiled').length < 3 || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');
+if (REACH.split('veiled').length < 3 || !REACH.includes('n < SUN_LIGHT_CASCADES') || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');

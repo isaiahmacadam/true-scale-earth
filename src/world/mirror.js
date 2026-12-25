@@ -2,7 +2,7 @@
 // What still water mirrors: a map of how high everything stands, and a search through it along a ray. The map holds the highest
 // point of every 4 m, and of every 8, 16, 32 m and so on above that. The search crosses open water in big strides and looks
 // closely only where something is high enough to be met, so it is quick and never strides over a tower.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { count } from '../core/order.js';
 export const CELL = 4, LEVELS = 7; const LOW = 1.8;          // m; how many sizes of squares, the largest is 256 m; what is lower than this is no more than shore
 
 // sky: see skyline.js. Returns the squares of each size, whole metres above zero.
@@ -37,7 +37,7 @@ vec3 mirrored(vec3 from, vec3 to, float soft, float s, out vec2 at, out bool low
     float c = float(${CELL} << level); ivec2 cell = ivec2(a / c); vec2 e = ((vec2(cell) + step(0., d)) * c - a) / d; float top = texelFetch(uTall, cell, level).r * 255., run = max(min(e.x, e.y), 0.) + .02, w = .35 + s * soft;
     if (top + w * .6 <= y) { s += run; level = min(level + 1, ${LEVELS - 1}); } else if (level > 0) level--;
     else {
-      for (int k = 0; k < parts; k++) { float sk = s + run * (float(k) + .5) / float(parts), yk = from.y + up * sk; bool lo; vec2 p = q + d * sk; float h = stands(p, all, lo), n = smoothstep(-w, w, h - yk - w * .4) * smoothstep(.1, .7, h - own); if (n > best.x) { best = vec3(n, sk, yk); at = p; low = lo; } }
+      ${count('k', 'parts', 3)} float sk = s + run * (float(k) + .5) / float(parts), yk = from.y + up * sk; bool lo; vec2 p = q + d * sk; float h = stands(p, all, lo), n = smoothstep(-w, w, h - yk - w * .4) * smoothstep(.1, .7, h - own); if (n > best.x) { best = vec3(n, sk, yk); at = p; low = lo; } }
       if (best.x > .95) break; s += run;
     }
   }
