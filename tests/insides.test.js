@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs'; import * as THREE from 'three';
-import { around } from './world.js'; import { Rider } from '../src/play/rider.js'; import { Seats } from '../src/play/seats.js'; import { enter } from '../src/world/inside.js'; import { CLIPS } from '../src/life/gait.js';
+import { around } from './world.js'; import { Rider } from '../src/play/rider.js'; import { Seats } from '../src/play/seats.js'; import { enter, Insides } from '../src/world/inside.js'; import { listed } from '../src/city/own.js'; import { CLIPS } from '../src/life/gait.js';
 
 const { buildings = [] } = JSON.parse(readFileSync(new URL('../cities/vancouver/rooms.json', import.meta.url))), idle = { go: 0, turn: 0 };
 
@@ -31,3 +31,8 @@ for (const spec of buildings) {
     const { data } = full.shape, n = data.length / 8; assert.ok(data.every(Number.isFinite)); let day = 0, lamp = 0; for (let i = 0; i < n; i++) { day = Math.max(day, data[i * 4 + 1]); lamp = Math.max(lamp, data[i * 4 + 3]); } assert.ok(day > .15 && day < 1.2, `daylight ${day}`); assert.ok(lamp > .1, `lamps ${lamp}`);
   });
 }
+
+// In version 1.58 the list of files was asked for in the old way, and no building opened any more
+test('the file of every building is found the way the game asks for it', async () => {
+  for (const spec of buildings) { let asked = 0; const own = listed('vancouver', { files: { [`/cities/vancouver/rooms/${spec.file}.js`]: async () => { asked++; throw new Error('far enough'); } } }), on = new Insides({ man: { id: 'vancouver', insides: [spec], own } }), say = console.error; console.error = () => {}; try { await on.build(on.list[0]); } finally { console.error = say; } assert.equal(asked, 1, spec.file); }
+});
