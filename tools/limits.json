@@ -25,7 +25,7 @@
   "careful": { "vehicle": 1, "thing": 0, "person": 4, "red": 1, "hard": 10, "stuck": 1 },
   "ponds": 0,
   "banks": 32,
-  "spikes": { "spike": 4, "pit": 2, "wall": 24, "splinter": 0 },
+  "spikes": { "spike": 4, "pit": 2, "wall": 13, "splinter": 0 },
   "waves": 156,
   "railings": 0,
   "unexplained": 212,

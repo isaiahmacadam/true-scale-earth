@@ -180,14 +180,17 @@ def meet(area, high, land, x0, y0, exact=False):
 def margin(deck, area, bridges, least=.8):
     """The heights along the edge of the terraces belong to the terraces. The cells there, up to a metre outside, held the height of a bridge
     close by or of the ground above the next wall, and the game, which asks for heights around each corner, drew the corner up there: raised
-    ground beside Granville Bridge stood up as a spike 31 m high. Such cells take the height of the nearest one that lies well inside."""
+    ground beside Granville Bridge stood up as a spike 31 m high. Such cells take the height of the nearest one that lies well inside. Where a
+    terrace runs out in a point beside a bridge that is more than 5 m away, so a cell farther out does too if it holds the height of the bridge."""
     if area.is_empty: return deck
     grow = lambda m: ndi.binary_dilation(m, np.ones((3, 3)), iterations=2); has = np.isfinite(deck); mine = burn([area], 1.0) > 0; over = burn([bridges], 1.0) > 0 if not bridges.is_empty else np.zeros_like(mine)
     core = ndi.binary_erosion(mine, np.ones((3, 3))); firm = (core | mine & ~grow(core)) & has & ~grow(over)      # a narrow strip has no inside
     if not firm.any(): return deck
     j, i = np.nonzero(grow(mine) & has & ~firm); on = bridges.buffer(.25, join_style="mitre"); shapely.prepare(on)      # up to the slit that spans.ledges() lays: a cell is the terrace's if its middle lies on that side, though the bridge may touch it
-    free = ~ndi.binary_opening(over, np.ones((2, 2)))[j, i] | ~shapely.contains_xy(on, i + X0 - OX + .5, j + Y0 - OY + .5); j, i = j[free], i[free]; v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=5)      # a sliver of a bridge is none
-    ok = np.isfinite(far); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
+    free = ~ndi.binary_opening(over, np.ones((2, 2)))[j, i] | ~shapely.contains_xy(on, i + X0 - OX + .5, j + Y0 - OY + .5); j, i = j[free], i[free]; v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=12)      # a sliver of a bridge is none
+    held = np.zeros(len(j), bool); span = over & has
+    if span.any(): q = ndi.distance_transform_edt(~span, return_distances=False, return_indices=True)[:, j, i]; held = (np.abs(deck[j, i] - deck[tuple(q)]) < .5) & ~shapely.contains_xy(bridges, i + X0 - OX + .5, j + Y0 - OY + .5)
+    ok = np.isfinite(far) & ((far < 5) | held); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
     new = deck.copy(); new[j[off], i[off]] = z[off]; print("cells at the edge of terraces that held another height:", int(off.sum()), flush=True); return new
 
 
