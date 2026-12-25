@@ -19,6 +19,7 @@ const HOURS = {   // guesses in the usual shape of a day, not counts
 const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
+const blocks = (s, x, y, z, r) => { if (s.top < z + .35 || s.bot > z + 1.6) return false; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r; };      // is this wall that close, at the height of a body?
 
 export class People {
   // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
@@ -32,15 +33,15 @@ export class People {
 
   // --- the walks: is this one really free, where does it cross a road, and how busy is it?
   tileAt(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile; return this.city.tiles.get(`${floor((x - e[0]) / s)}_${floor((y - e[1]) / s)}`); }
-  *blocks(x, y, z, r, walls = this.city.wallsNear(x, y)) { for (const s of walls) { if (s.top < z + .35 || s.bot > z + 1.6) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r) yield s; } }
-  free(x, y, z, r = .28, walls) { return this.blocks(x, y, z, r, walls).next().done; }
+  free(x, y, z, r = .28, walls = this.city.wallsNear(x, y)) { for (const s of walls) if (blocks(s, x, y, z, r)) return false; return true; }
+  close(x, y, z, r) { const l = []; for (const s of this.city.wallsNear(x, y)) if (blocks(s, x, y, z, r)) l.push(s); return l; }
   survey(w) {
     const L = w.line.L, n = max(2, Math.ceil(L / 1.5)), T = this.terrain, sea = this.man.seaLevel ?? -1e9; w.done = true; w.ok = false; w.roads = [];
     for (let i = 0; i <= 1; i++) { w.line.at(L * i, 0, Q); if (!this.tileAt(Q.x, Q.y)) { w.done = false; return; } }
     // a bridge is tried from above when the way below leads into the water
     for (const from of [3, 1e3]) {
       let z = null, good = true, road = null, on = 0; w.roads = []; w.z = new Float32Array(n + 1); w.room = new Float32Array(n * 2 + 2);
-      for (let i = 0; i <= n && good; i++) { const s = L * i / n; w.line.at(s, 0, Q); const h = T.surface(Q.x, Q.y, z === null ? T.ground(Q.x, Q.y) + from : z + 1); if (h < sea + .3 || (z !== null && abs(h - z) > 1.0) || !this.free(Q.x, Q.y, h)) good = false; z = w.z[i] = h; const X = Q.x, Y = Q.y, beside = [...this.blocks(X, Y, h, 2.2)], nx = sin(Q.a), ny = -cos(Q.a); for (const side of [0, 1]) { const u = (side ? 1 : -1) * nx, v = (side ? 1 : -1) * ny; let k = 0; while (k < 1.5 && this.free(X + u * (k + .3), Y + v * (k + .3), h, .3, beside) && T.surface(X + u * (k + .5), Y + v * (k + .5), h + .7) > h - .6) k += .3; w.room[i * 2 + side] = k; } const r = this.city.step(Q.x, Q.y) === 0; if (r) { on++; road ? road[1] = s : w.roads.push(road = [s, s]); } else if (road && s - road[1] > 1.6) road = null; }
+      for (let i = 0; i <= n && good; i++) { const s = L * i / n; w.line.at(s, 0, Q); const h = T.surface(Q.x, Q.y, z === null ? T.ground(Q.x, Q.y) + from : z + 1); const X = Q.x, Y = Q.y, beside = this.close(X, Y, h, 2.2); if (h < sea + .3 || (z !== null && abs(h - z) > 1.0) || !this.free(X, Y, h, .28, beside)) { good = false; break; } z = w.z[i] = h; const nx = sin(Q.a), ny = -cos(Q.a); for (const side of [0, 1]) { const u = (side ? 1 : -1) * nx, v = (side ? 1 : -1) * ny; let k = 0; while (k < 1.5 && this.free(X + u * (k + .3), Y + v * (k + .3), h, .3, beside) && T.surface(X + u * (k + .5), Y + v * (k + .5), h + .7) > h - .6) k += .3; w.room[i * 2 + side] = k; } const r = this.city.step(Q.x, Q.y) === 0; if (r) { on++; road ? road[1] = s : w.roads.push(road = [s, s]); } else if (road && s - road[1] > 1.6) road = null; }
       if (!good) continue; if (w.kind !== 1 && on / (n + 1) > .45) w.roads = [[0, L]]; w.ok = true; break;
     }
     if (w.kind === 1) w.roads = [[min(.4, L * .1), L - min(.4, L * .1)]]; w.roads = w.roads.filter((r) => r[1] - r[0] > 1.5); w.along = w.kind !== 1 && w.roads.some((r) => r[1] - r[0] > 26); if (w.along) w.ok = false;       // that is no crossing but a walk in the road

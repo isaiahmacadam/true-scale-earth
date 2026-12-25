@@ -51,7 +51,7 @@ export function aside(g, cell = CELL) {
 export function distant(models) {
   const towns = [], size = new THREE.Vector3();
   for (const { userData: u } of models) {
-    if (!u.afar) continue; const box = new THREE.Box3(); for (const m of u.afar.meshes) { m.updateMatrixWorld(); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+    if (!u.afar) continue; const box = new THREE.Box3(); for (const m of u.afar.meshes) { m.updateWorldMatrix(true, false); if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
     if (box.getSize(size).x > 2 * TOWN || size.z > 2 * TOWN) continue;      // spread over the whole city, never far away
     let t = towns.find((q) => { box.clone().union(q.box).getSize(size); return Math.max(size.x, size.z) <= TOWN; }); if (t) t.box.union(box); else towns.push(t = { box: box.clone(), list: [] }); t.list.push(u.afar); u.afar = null;
   }

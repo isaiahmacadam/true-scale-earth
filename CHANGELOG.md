@@ -4,6 +4,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
+- Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
 - Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
 - Sidewalks reach the curb: no more strips of grass two hands wide between them, and where trees stand the strip is as wide as they need.
@@ -12,6 +14,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Plazas are one floor from edge to edge. Strips of asphalt no longer cut through the paving where a bike path or a footpath crosses, unless the scan shows such a strip.
 - Shrubs in parks look grown, not clipped into balls, and keep off paths, steps and water.
 - People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
+- The first forest, beach or alley of a ride no longer holds the picture for a moment on Macs and iPhones: what grows and lies there is prepared on the start page.
 - Rides are smoother: a hand-made building you ride up to is put together in small steps, where it used to hold up a single picture.
 - Smoother near the water and in parks, most of all on phones: finding out which buildings stand hidden behind others takes about a tenth of the time.
 - Riding takes less work: the smallest ripples of the sea are only worked out while there is water in sight. A picture of a ride on High at 1080p takes 1 to 2 ms less on an M5.
@@ -21,7 +24,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Faster on Macs, iPhones and iPads: they no longer work out the light on what stands hidden behind houses. On an M5 a picture on High at 1080p takes half as long at the convention centre and about a quarter less in the streets.
 - The ride is even: everybody begins with 30 pictures a second, one as long as the next, instead of up to 60 that came in jerks. 60, 120, Auto and Unlocked are in the settings under Frame rate.
 - 900p is a new resolution, and computers begin with it and with Medium graphics. Only where a try before the first picture shows that this is too much, it is 720p or Low. What you picked yourself stays.
-- Old houses are closed on every side: no more looking into them through the nook beside a neighbour that stands further back.
+- Old houses are closed on every side: no more looking into them through the nook beside a neighbour that stands further back. The bright slits between two houses that stand a hand apart are gone too.
+- A church that would love two minutes of your time opens at Hastings and Homer. The stress test is free, and people walking by have opinions. The name, the emblem and every sign are made up.
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.

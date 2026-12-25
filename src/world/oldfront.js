@@ -345,9 +345,21 @@ function bigWindow(F, D, f, [, m, w, y0, y1], L, id) {
   for (let i = 1, c = Math.round(w / 1.5); i < c; i++) { const u = m - r + w * i / c, h = Math.sqrt(Math.max(0, r * r - (u - m) ** 2)); D.block(f, u - .04, y0, u + .04, y1 + h, d, d + .07, bar); } for (let j = 1, n = Math.round((y1 - y0) / 1.6); j <= n; j++) D.block(f, m - r, y0 + (y1 - y0) * j / n - .04, m + r, y0 + (y1 - y0) * j / n + .04, d, d + .07, bar);
 }
 
+// The strips of a shared wall that the neighbour doesn't cover after all: [wall, from, to, foot, how far the neighbour reaches before it if that is less than REACH]. The neighbour stands up to 30 cm away, so a strip that ended
+// level with its corner left a slit into the gap between the two. Each strip goes on behind that corner and turns out there, up to the neighbour's wall.
+export const BEHIND = .35, REACH = .3;
+function nooks(F, D, f, strips, lo, top, skin) {
+  for (const [, u, v, foot_, gap = REACH] of strips) {
+    const foot = foot_ ?? lo;
+    const ends = [[u, -1], [v, 1]].map(([at, way]) => { const to = Math.min(f.l, Math.max(0, at + way * (gap ? BEHIND : 0))), next = strips.find((q) => Math.abs(q[way > 0 ? 1 : 2] - at) < .02); return { at, way, to, high: next ? next[3] ?? lo : top }; });      // beside another strip only as high as that one's foot
+    const [a, c] = ends.map((e) => e.high === top ? e.to : e.at); F.rect(f, a, foot, c, top, 0, skin);
+    for (const { at, way, to, high } of ends) { if (!gap || Math.abs(to - at) < .05 || high - foot < .05) continue; if (high !== top) F.rect(f, Math.min(at, to), foot, Math.max(at, to), high, 0, skin); const [d, g] = way > 0 ? [0, gap] : [gap, 0]; D.quad(f(to, foot, d), f(to, foot, g), f(to, high, g), f(to, high, d), skin); }
+  }
+}
+
 // A whole building. b.o: outline, counter-clockwise. b.z: lowest ground, street level, roof. b.e: one entry per wall:
 // 'f' front on a street, 'u' the same above a lower part, 'r' free wall with plain windows, 'q' free blank wall, or the height above which a shared wall shows.
-// b.bare: [wall, from, to, foot], the strips of a shared wall that show below that height too, from tools/side-walls.mjs
+// b.bare: [wall, from, to, foot, gap], the strips of a shared wall that show below that height too, from tools/side-walls.mjs
 // b.l: the look, or a list of looks that share the main front, each with its part `p` of the width, from left to right.
 export function building(F, D, d, b, id) {
   WAYS.length = 0; const [lo, z, top] = b.z, N = b.o.length, wall = (i) => frame(b.o[i], b.o[(i + 1) % N]), all = EXTRA.sprayed?.(b) ? [].concat(b.l).map((l) => ({ ...l, sprayed: true })) : [].concat(b.l), main = all.length > 1 ? b.main ?? b.e.reduce((m, e, i) => e === 'f' && (m < 0 || len(b.o[i], b.o[(i + 1) % N]) > len(b.o[m], b.o[(m + 1) % N])) ? i : m, -1) : -1, bend = (i, j) => { const p = b.o[i], q = b.o[j], r = b.o[(j + 1) % N], x = (q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]); return x / (len(p, q) * len(q, r)); };
@@ -357,7 +369,7 @@ export function building(F, D, d, b, id) {
     if (open(i) && f.l > .8) { const m0 = open(prev) ? turn(prev, i) : 0, m1 = open(next) ? turn(i, next) : 0; if (i === main && all.length > 1) { let u = 0; all.forEach((K, k) => { const v = k === all.length - 1 ? f.l : u + K.p * f.l; facade(F, D, d, f, u, v, { lo, z, top: top + (K.up || 0) }, open_(K, between(shops, u / f.l, v / f.l)), id * 10 + k, { m0: k ? 0 : m0, m1: k === all.length - 1 ? m1 : 0 }); if (K.up) F.rect(f, u, top, v, top + K.up, -6, wallOf(K)); u = v; }); } else { const y = b.s?.[i] ?? z; facade(F, D, d, f, 0, f.l, { lo, z: y, top }, y === z ? L : { ...L, fall: b.fall?.[i], n: Math.max(1, L.n + Math.round((z - y) / ((top - z - (L.g || 4.6)) / Math.max(1, L.n)))) }, id * 10 + 5 + i, { m0, m1, above: e === 'u' }); } }
     else if (e === 'r' && f.l > 3) facade(F, D, d, f, 0, f.l, { lo, z, top }, { ...L, c: L.back || L.c, fin: L.fin === 'stone' ? 'brick' : L.fin }, id * 10 + 5 + i, { plain: true });
     else { const from = typeof e === 'number' ? e : lo - .4, roof = top + (L.par ?? .9); if (roof > from) { F.rect(f, 0, from, f.l, roof, 0, st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] })); F.block(f, 0, roof - .1, f.l, roof + .03, -.35, .03, TAR); } }
-    for (const [w, u, v, foot = lo - .4] of b.bare || []) if (w === i) F.rect(f, u, foot, v, Math.min(e, top), 0, st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] }));      // where the neighbour doesn't cover this wall after all
+    if (b.bare) nooks(F, D, f, b.bare.filter((q) => q[0] === i), lo - .4, Math.min(e, top), st(L.back || L.c, { r: .9, finish: WALL[L.fin === 'stone' || !L.fin ? 'brick' : L.fin] }));
     if (b.tags || b.walk) EXTRA.tags?.(F, D, f, i, b, id, L);
     if (d && b.patio?.[0] === i) patio(D, d, f, 0, f.l, z, b.patio);
     if (d && b.esc?.[0] === i) escape(d, f, b.esc[1], z + (L.g || 4.6), (top - .35 - z - (L.g || 4.6)) / L.n, L.n);
