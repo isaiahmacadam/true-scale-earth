@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
-import { Newer, markOf, renew } from '../src/core/newer.js'; import { mark } from '../tools/mark.mjs'; import { fileOf, load, marked, news } from '../src/city/format.js';
+import { Newer, markOf, renew } from '../src/core/newer.js'; import { again, losing, lost } from '../src/core/patient.js'; import { mark } from '../tools/mark.mjs'; import { fileOf, load, marked, news } from '../src/city/format.js';
 
 const page = (m) => `<head><meta name="map" content="${m}"></head>`;
 const make = (online, now, more) => { const n = { asked: 0, said: [], opened: [], how: now }; n.it = new Newer({ news: { date: 0, missed: 0 }, mark: 'old', born: 1e6, look: async () => { n.asked++; return online; }, now: () => n.how, tell: (t) => n.said.push(t), go: (m) => { n.opened.push(m); }, ...more }); return n; };
@@ -25,6 +25,14 @@ test('each map is opened once: if it is not there afterwards it says so, and a b
   const a = renew(() => notes++, env); assert.equal(a.came, false); assert.equal(markOf(await a.look()), 'new'); assert.notEqual(a.go('new'), false); assert.deepEqual([loads, notes], [1, 1]); const b = renew(() => {}, env); assert.equal(b.came, true); assert.equal(b.go('new'), false); assert.equal(renew(() => {}, env).came, false); assert.equal(loads, 1);
   const n = make(page('new'), ['calm', true], { go: () => false }); n.it.news.missed = 1; await run(n, 20); assert.match(n.said[1], /did not arrive/); await run(n, 500); assert.equal(n.said.length, 2);
   assert.equal(renew(() => {}, { ...env, keep: { getItem() { throw 1; }, setItem() { throw 1; } } }).go('x'), false); assert.equal(loads, 1);
+});
+test('a part of the program that never came: the page opens once at a calm moment, and if it lacks one again the game goes on', async () => {
+  const n = make(page('old'), ['busy', false], { lost: new Set([1]) }); await run(n, 20); assert.equal(n.opened.length, 0); n.how = ['calm', false]; await run(n, 10); assert.deepEqual(n.opened, ['old once more']); assert.doesNotMatch(n.said[0], /new version/); assert.equal(n.asked, 0);
+  const m = make(page('new'), ['calm', false], { lost: new Set([1]), go: (to) => to === 'new' && m.opened.push(to) }); await run(m, 20); assert.equal(m.opened.length, 0); m.it.news.missed = 1; await run(m, 20); assert.deepEqual(m.opened, ['new'], 'a new map is still noticed');
+});
+test('a part that comes at the second try is not lost, one that never comes is, and a fault inside a part is something else', async () => {
+  lost.clear(); let n = 0; const part = (times) => async () => { if (n++ < times) { const e = new TypeError('Importing a module script failed.'); losing(e); throw e; } return 1; };
+  assert.equal(await again(part(2), [1, 1, 1]), 1); assert.equal(lost.size, 0); n = 0; await assert.rejects(again(part(9), [1, 1])); assert.equal(lost.size, 1); lost.clear(); losing(new ReferenceError('x is not defined')); assert.equal(lost.size, 0);
 });
 test('the mark changes with one byte of the map, and files of the city are asked for by it', async () => {
   const d = mkdtempSync(join(tmpdir(), 'mark-')); mkdirSync(join(d, 'a/tiles'), { recursive: true }); writeFileSync(join(d, 'a/tiles/0_0.bin'), 'one'); const m = mark(d); assert.match(m, /^[0-9a-f]{10}$/); assert.equal(mark(d), m); writeFileSync(join(d, 'a/tiles/0_0.bin'), 'two'); assert.notEqual(mark(d), m); assert.equal(mark(join(d, 'none')), '');

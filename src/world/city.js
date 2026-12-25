@@ -35,14 +35,16 @@ export class City extends Solid {
     this.hire = () => { const w = new TileWorker(); w.has = 0; w.jobs = []; w.quiet = 0; w.postMessage({ init }); w.onmessage = ({ data }) => { w.quiet = 0; w.spoke = true; if (data.alive) { globalThis.loading?.beat(); if (data.open) globalThis.loading?.open(data.open); w.open = (w.open || 0) + (data.open || 0); return; } if (data.news) { news.date = Math.max(news.date, data.news.date); news.missed += data.news.missed; return; } if (data.detail) this.onDetail?.(data.detail, data.mesh, data.what); else this.done(w, data); }; w.onerror = (e) => this.lose(w, e.message || 'its file did not come'); this.workers.push(w); }; for (let k = 0; k < n; k++) this.hire();
   }
 
-  // A thread that died (one that never spoke is not the tile's fault), or that has said nothing for two minutes: another one takes its place and its tile. When none can be had, the page is opened afresh.
-  lose(w, why) {
-    if (!this.workers.includes(w)) return; console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = null; this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open); for (const t of w.jobs) { this.busy--; if (w.spoke) this.miss(t); else t.state = this.tiles.has(t.id) ? 2 : 0; }
+  // A thread that died (one that never spoke, or that lacks a part of its program, is not the tile's fault), or that has said nothing for two minutes: another one takes its place and its tile. When none can be had, the page is opened afresh.
+  lose(w, why, lame = false) {
+    if (!this.workers.includes(w)) return; console.error('tile worker', why); w.terminate(); w.onmessage = w.onerror = null; this.workers.splice(this.workers.indexOf(w), 1); if (w.open) globalThis.loading?.open(-w.open); for (const t of w.jobs) { this.busy--; if (w.spoke && !lame) this.miss(t); else t.state = this.tiles.has(t.id) ? 2 : 0; }
     if (++this.lost <= 6) setTimeout(() => { this.hire(); this.pump(); }, 500 * this.lost); else if (!this.workers.length) globalThis.loading?.stale();
   }
-  miss(ref) { ref.tries = (ref.tries || 0) + 1; ref.state = ref.tries < 3 ? this.tiles.has(ref.id) ? 2 : 0 : 3; this.failed += ref.state === 3; news.missed++; }
-  // whether ground is missing for good within r metres
-  bare(x, y, r) { return this.index.some((t) => t.state === 3 && this.dist(t, x, y) < r); }
+  // Three times in a row, then it is lost, and nobody waits for it. It is still asked for now and then, after one minute, two, and then every four: a visit can last an hour, and a connection comes back
+  miss(ref) { ref.tries = (ref.tries || 0) + 1; const lost = ref.tries >= 3; ref.state = lost ? 3 : this.tiles.has(ref.id) ? 2 : 0; if (lost) { ref.next = performance.now() + 60000 * Math.min(4, 2 ** (ref.tries - 3)); this.failed += !ref.lost; ref.lost = true; } news.missed++; }
+  found(ref) { ref.tries = 0; if (ref.lost) { ref.lost = false; this.failed--; } }
+  // whether ground is missing within r metres that did not come after three tries
+  bare(x, y, r) { return this.index.some((t) => t.lost && this.dist(t, x, y) < r); }
   listen() { const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now; for (const w of [...this.workers]) if (!w.has) w.quiet = 0; else if ((w.quiet += gap) > SILENT) this.lose(w, 'no answer'); }
 
   // Something has changed: at one tile, or everywhere. `version` is for all that looks around the eye, and nothing of that looks further than NEWS metres: for a tile that comes or
@@ -62,6 +64,7 @@ export class City extends Solid {
   // ask for tiles nearest first, with a lead in the direction of travel so 60 km/h never outruns loading
   update(x, y, vx = 0, vy = 0, up = 0) {
     this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
+    if (this.failed) for (const t of this.index) if (t.state === 3 && performance.now() > t.next) t.state = this.tiles.has(t.id) ? 2 : 0;
     this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, FULL))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
     // one that a worker is still building walls or ground for waits for them, and goes the next time: what comes for a tile that is gone finds nothing to join
     if (this.radius < 1e8) for (const t of this.tiles.values()) if (t.ref.state !== 1 && this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
@@ -89,9 +92,10 @@ export class City extends Solid {
   // spent: ms of the page's own time that parts of the city took since the last picture
   done(w, d) { const t = performance.now(); this.come(w, d); this.spent += performance.now() - t; }
   come(w, d) {
+    if (d.lame) return this.lose(w, d.error, true);
     w.has--; w.jobs = w.jobs.filter((t) => t.id !== d.id); this.busy--; const ref = this.index.find((t) => t.id === d.id);
     if (d.error) { console.error('tile', d.id, d.error); this.miss(ref); this.pump(); return; }
-    ref.state = 2; if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
+    ref.state = 2; this.found(ref); if (d.light) this.body(ref, d, w); else if (d.build) this.raise(this.tiles.get(d.id), d); if (d.ground) this.exact(this.tiles.get(d.id), d); this.pump();
   }
   mesh(g, d, geo, mat, cast) { return this.put(g, d, new THREE.Mesh(geo, mat), cast); }
   put(g, d, m, cast) { m.position.set(d.x, 0, -d.y); m.receiveShadow = true; m.castShadow = cast; m.matrixAutoUpdate = false; m.updateMatrix(); g.add(m); return m; }
@@ -130,9 +134,9 @@ export class City extends Solid {
 
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }
   // ready to start when everything within r metres is in place
-  ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.state === 3 || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
+  ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.lost || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
   // whether the houses at a place are there, or none will come
-  there(x, y) { const g = this.man.grid || this.man.extent, s = this.man.tile; if (this.tiles.has(`${Math.floor((x - g[0]) / s)}_${Math.floor((y - g[1]) / s)}`)) return true; const t = this.index.find((t) => t.i === Math.floor((x - g[0]) / s) && t.j === Math.floor((y - g[1]) / s)); return !t || t.state === 3; }
+  there(x, y) { const g = this.man.grid || this.man.extent, s = this.man.tile; if (this.tiles.has(`${Math.floor((x - g[0]) / s)}_${Math.floor((y - g[1]) / s)}`)) return true; const t = this.index.find((t) => t.i === Math.floor((x - g[0]) / s) && t.j === Math.floor((y - g[1]) / s)); return !t || !!t.lost; }
   // whether the ground right here has arrived: after a jump across the map nobody moves before it has
   here(x, y, up) { if (!this.eye || Math.hypot(x - this.eye[0], y - this.eye[1]) > 60) this.update(x, y, 0, 0, up); return this.ready(x, y, 20) === 1; }
 }
