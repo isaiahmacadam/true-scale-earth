@@ -4,14 +4,14 @@
 // no person, no exact device and no place in the city. Nothing of it can be seen, and nothing waits for it.
 export const STEPS = {
   machine: ['iphone', 'android', 'tablet', 'mac-safari', 'mac-chrome', 'windows-chrome', 'firefox', 'other'],
-  speed: ['under-20', '20-35', '35-50', '50-60', 'over-60', 'held-30'],      // usual pictures a second. held-30: the game holds a calm 30 on purpose, see steady.js
+  speed: ['under-20', '20-35', '35-50', '50-60', 'over-60', 'held-30'],      // usual pictures a second. held-30: 30 are shown on purpose, as everybody begins, and the device keeps up, see steady.js
   level: ['light', 'middle', 'ultra'],
   stalls: ['few-stalls', 'many-stalls'],
   busy: ['graphics', 'program'],                                             // program: its own work takes more than half of the time for a picture
 };
 const LEVELS = { phone: 'light', low: 'light', medium: 'middle', high: 'middle', ultra: 'ultra' };
-// every word there can be: the counter only answers for words that it is asked for. Only the lightest level ever holds 30
-export const words = () => STEPS.machine.flatMap((m) => STEPS.speed.flatMap((s) => STEPS.level.filter((l) => s !== 'held-30' || l === 'light').flatMap((l) => STEPS.stalls.flatMap((h) => STEPS.busy.map((b) => [m, s, l, h, b].join('_'))))));
+// every word there can be: the counter only answers for words that it is asked for
+export const words = () => STEPS.machine.flatMap((m) => STEPS.speed.flatMap((s) => STEPS.level.flatMap((l) => STEPS.stalls.flatMap((h) => STEPS.busy.map((b) => [m, s, l, h, b].join('_'))))));
 
 export function machine({ userAgent: ua = '', maxTouchPoints: touch = 0 } = {}) {
   if (/iPhone|iPod/.test(ua)) return 'iphone'; if (/iPad/.test(ua) || /Macintosh/.test(ua) && touch > 1 || /Android/.test(ua) && !/Mobile/.test(ua)) return 'tablet'; if (/Android/.test(ua)) return 'android';
@@ -30,7 +30,7 @@ export class Smooth {
   }
   word() {
     let i = 0, k = this.table[0]; while (k * 2 < this.n) k += this.table[++i]; const usual = (i + .5) * CELL; let late = 0; for (let j = Math.ceil((usual + STALL) / CELL); j < this.table.length; j++) late += this.table[j];
-    const speed = this.how === 'held-30' ? this.how : STEPS.speed[usual > 48 ? 0 : usual > 28 ? 1 : usual > 20 ? 2 : usual > 16 ? 3 : 4];
+    const speed = this.how === 'held-30' && usual < 38 ? this.how : STEPS.speed[usual > 48 ? 0 : usual > 28 ? 1 : usual > 20 ? 2 : usual > 16 ? 3 : 4];
     return [this.on, speed, this.level, STEPS.stalls[+(late > MANY * this.time / 60000)], STEPS.busy[+(this.own / this.n > usual / 2)]].join('_');
   }
   // once for each opened page, also when somebody leaves

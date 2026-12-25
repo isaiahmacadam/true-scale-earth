@@ -1,12 +1,12 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
+# Opens the game in real Safari on Macs of GitHub, three times each, and says whether the city shows and everything near comes. They are virtual Macs without Apple's own graphics card: a fault there can be theirs, so look on a real Mac too.
+# By hand: Actions, Safari, Run workflow. Free for public projects.
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: windows-${{ github.ref }}
+  group: safari-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   build:
@@ -27,10 +27,14 @@ jobs:
           name: game
           path: dist
           retention-days: 1
-  firefox:
+  mac:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -42,6 +46,8 @@ jobs:
         with:
           name: game
           path: dist
-      - run: node tools/check-firefox.mjs
+      - run: sudo safaridriver --enable
+      - run: |
+          bad=0; for i in 1 2; do PHONE=1 node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
         env:
-          PROGRAMS: 1
+          MOST: 240
