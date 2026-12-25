@@ -69,10 +69,10 @@ function materials(table, layers) {
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
-    // One contiguous arena shared between tiers. Let a sidewalk use the
-    // space for a handful of close walkers or dozens of distant figures.
-    const n=19600,indices=90000;
-    this.slots=Array.from({length:69},(_,row)=>({row}));
+    // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away.
+    // Everybody keeps their place in it for as long as they are drawn, so walking past a crowd sends nothing to the graphics card again.
+    const n=42000,indices=172000;
+    this.slots=Array.from({length:69},(_,row)=>({row,start:0,offset:0}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
@@ -97,32 +97,66 @@ export class Batch {
   }
   put(level,p,model,variant){
     if(!this.fits(model))return;
-    const s=this.slots[this.next++], g=this.geo;
-    s.used=true; s.owner=p; s.level=level;
-    if(s.model!==model || s.variant!==variant || s.start!==this.vertices || s.offset!==this.indices) {
-      s.model=model; s.variant=variant; s.start=this.vertices; s.offset=this.indices;
-      for(const key of ['position','normal','joint','weight','row','uv','blink']) {
-        const a=g.attributes[key], offset=s.start*a.itemSize, n=model.n*a.itemSize;
-        if(key==='row') a.array.fill(s.row,offset,offset+n);
-        else if(model.color && key==='blink') continue;
-        else if(model.color && key==='uv'){
-          for(let i=0,j=variant*model.n*4;i<n;i+=2,j+=4){
-            a.array[offset+i]=model.color[j]+256*model.color[j+1];
-            a.array[offset+i+1]=model.color[j+2];
-          }
-        }else a.array.set(model[key],offset);
-        a.addUpdateRange(offset,n); a.needsUpdate=true;
-      }
-      for(let i=0;i<model.index.length;i++)g.index.array[s.offset+i]=s.start+model.index[i];
-      g.index.addUpdateRange(s.offset,model.index.length); g.index.needsUpdate=true;
-    }
-    this.vertices+=model.n; this.indices+=model.index.length;
+    const free=this.slots.filter(s=>!s.used), s=free.find(s=>s.owner===p)||free.find(s=>!s.owner)||free[0];
+    this.next++; this.vertices+=model.n; this.indices+=model.index.length;
+    Object.assign(s,{used:true,owner:p,level,model,variant});
     return s.row;
   }
+  // A gap of n corners between those who have a place, or nothing
+  gap(n){
+    let at=0;
+    for(const s of this.slots.filter(s=>s.held).sort((a,b)=>a.start-b.start)){
+      if(s.start-at>=n)return at;
+      at=s.start+s.held.n;
+    }
+    return this.geo.attributes.position.count-at>=n ? at : undefined;
+  }
   end(){
-    for(const s of this.slots)if(!s.used)s.owner=s.model=null;
-    this.geo.setDrawRange(0,this.indices);
-    this.mesh.visible=this.indices>0;
+    const g=this.geo;
+    let fresh=[];
+    for(const s of this.slots){
+      if(!s.used)s.owner=s.model=s.held=null;
+      else if(s.held!==s.model||s.shown!==s.variant){s.held=null;fresh.push(s)}
+    }
+    for(const s of fresh.sort((a,b)=>b.model.n-a.model.n)){
+      const at=this.gap(s.model.n);
+      if(at===undefined){      // enough room, but in pieces: everybody moves up
+        fresh=this.slots.filter(s=>s.used); let next=0;
+        for(const s of fresh){s.start=next;next+=s.model.n}
+        break;
+      }
+      s.start=at;s.held=s.model;
+    }
+    for(const s of fresh)this.write(s);
+    let offset=0;
+    for(const s of this.slots){
+      if(!s.used)continue;
+      const {index}=s.model;
+      if(s.offset!==offset||fresh.includes(s)){
+        s.offset=offset;
+        for(let i=0;i<index.length;i++)g.index.array[offset+i]=s.start+index[i];
+        g.index.addUpdateRange(offset,index.length);g.index.needsUpdate=true;
+      }
+      offset+=index.length;
+    }
+    g.setDrawRange(0,offset);
+    this.mesh.visible=offset>0;
     if(this.mesh.visible)this.table.needsUpdate=true;
+  }
+  write(s){
+    const {model,variant}=s;
+    s.held=model;s.shown=variant;
+    for(const key of ['position','normal','joint','weight','row','uv','blink']) {
+      const a=this.geo.attributes[key], offset=s.start*a.itemSize, n=model.n*a.itemSize;
+      if(key==='row') a.array.fill(s.row,offset,offset+n);
+      else if(model.color && key==='blink') continue;
+      else if(model.color && key==='uv'){
+        for(let i=0,j=variant*model.n*4;i<n;i+=2,j+=4){
+          a.array[offset+i]=model.color[j]+256*model.color[j+1];
+          a.array[offset+i+1]=model.color[j+2];
+        }
+      }else a.array.set(model[key],offset);
+      a.addUpdateRange(offset,n); a.needsUpdate=true;
+    }
   }
 }
