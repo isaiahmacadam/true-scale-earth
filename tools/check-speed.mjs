@@ -61,14 +61,16 @@ async function look(x, y, turn, frames, spot) {      // spot: stand exactly ther
 // Plays while the window, the level and the sharpness change, and looks at every picture just before it is shown. A canvas is
 // empty from the moment it gets a new size until something is drawn on it, which shows as a black flash.
 async function flashes(frames) {
-  await new Promise((r) => { const t = setInterval(() => { if (globalThis.game?.loaded) { clearInterval(t); r(); } }, 50); }); await game.loaded; const ui = document.getElementById('ui'), t0 = performance.now(); while (performance.now() - t0 < 40000 && (!game.city.ready(game.rider.x, game.rider.y, 200) || document.querySelector('.intro'))) await new Promise((r) => setTimeout(r, 100)); game.begin(); game.set('sound', false);
-  const c = game.renderer.domElement, gl = game.renderer.getContext(), p = new Uint8Array(4), box = document.documentElement.style, seen = { frames: 0, sizes: 0, empty: 0 }; let was = '', fresh = false;
+  await new Promise((r) => { const t = setInterval(() => { if (globalThis.game?.loaded) { clearInterval(t); r(); } }, 50); });
+  game.set('rate', 'auto'); game.set('sharp', 0);      // the resolution that computers begin with is the same on every level. Here the size has to change, and without a graphics card so many dots take minutes
+  await game.loaded; const ui = document.getElementById('ui'), t0 = performance.now(); while (performance.now() - t0 < 40000 && (!game.city.ready(game.rider.x, game.rider.y, 200) || document.querySelector('.intro'))) await new Promise((r) => setTimeout(r, 100)); game.begin(); game.set('sound', false);
+  const from = performance.now(), c = game.renderer.domElement, gl = game.renderer.getContext(), p = new Uint8Array(4), box = document.documentElement.style, seen = { frames: 0, sizes: 0, empty: 0 }; let was = '', fresh = false;
   const size = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width'); Object.defineProperty(c, 'width', { get() { return size.get.call(this); }, set(v) { fresh = true; size.set.call(this, v); } });
   return new Promise((done) => requestAnimationFrame(function eye() {
     requestAnimationFrame(eye); if (document.getElementById('intro')) { fresh = false; return; }      // behind the curtain sizes are tried that nobody sees
-    if (++seen.frames % 6 === 0) game.set('quality', ['low', 'ultra', 'phone', 'auto'][seen.frames / 6 % 4]);
+    if (++seen.frames % 3 === 0) game.set('quality', ['low', 'ultra', 'phone', 'auto'][seen.frames / 3 % 4]);
     if (fresh) { fresh = false; seen.sizes++; const old = gl.getParameter(gl.FRAMEBUFFER_BINDING); gl.bindFramebuffer(gl.FRAMEBUFFER, null); let any = 0; for (const x of [.1, .5, .9]) for (const y of [.2, .8]) { gl.readPixels(c.width * x, c.height * y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, p); any += p[0] + p[1] + p[2]; } gl.bindFramebuffer(gl.FRAMEBUFFER, old); if (!any) seen.empty++; }
-    if (seen.sizes >= 6 || seen.frames >= frames) done(seen);
+    if (seen.sizes >= 6 || seen.frames >= frames || performance.now() - from > 6e5) done(seen);      // ten minutes at most, for without a graphics card a picture can take many seconds
   }));
 }
 const heap = () => performance.memory.usedJSHeapSize / 1e6, painted = () => globalThis.card.bytes / 1e6, threads = () => game.city.workers.length;
