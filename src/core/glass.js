@@ -5,9 +5,10 @@
 // something mirrors, and stops at the first thing it meets.
 //
 // uLevel is the quality: 0 phones and Low (soft sky and a guessed skyline, no search), 1 Medium and High, 2 Ultra.
-import { LEVELS } from '../world/mirror.js';
+import { LEVELS } from '../world/mirror.js'; import { count } from './order.js';
 
 export const GLINTS = 24;      // lights that wet ground mirrors at once
+const STEPS = 34;      // the most that a mirrored ray may take
 
 export const GLASS = /* glsl */`
 uniform sampler2D uTall, uTone; uniform float uLevel; uniform int uGlints; uniform vec4 uGlint[${GLINTS}]; uniform vec3 uGlintCol[${GLINTS}];
@@ -56,16 +57,16 @@ float overAt(vec2 u, float y, float low){ vec4 m = texture2D(uMaps, u); float g 
 vec3 cityMirror(vec3 from, vec3 r, float blur, int most, int coarse){
   hitAt = 1e4; vec3 sky = skySeen(r, blur); vec2 all = uExt.zw - uExt.xy, q = vec2(from.x - uExt.x, -from.z - uExt.y), d = vec2(r.x, -r.z); float l = max(length(d), 2e-2), up = r.y / l; d /= l; d += vec2(lessThan(abs(d), vec2(1e-4))) * 2e-4;
   float s = .4, S = -1., thin = 0., thinS = 0., g = 0., low = up > -.002 ? 2.6 : 0.; vec2 at = q; int level = coarse; bool spent = true;
-  for (int i = 0; i < most; i++) {
+  ${count('i', 'most', STEPS)}
     vec2 a = q + d * s; float y = from.y + up * s; if (y > 232. || a.x < 0. || a.y < 0. || a.x >= all.x || a.y >= all.y) { spent = false; break; }
     int fine = min(coarse + (s > 260. ? 1 : 0) + (i * 5 > most * 2 ? 1 : 0) + (i * 10 > most * 7 ? 1 : 0), 3);      // far along, the search takes larger squares, so that it gets to an end
     level = max(level, fine); float c = float(4 << level); ivec2 cell = ivec2(a / c); vec2 e = ((vec2(cell) + step(0., d)) * c - a) / d; float run = max(min(e.x, e.y), 0.) + .03, top = texelFetch(uTall, cell, level).r * 255.;
     if (top + 1. <= y + min(up * run, 0.)) { s += run; level = min(level + 1, ${LEVELS - 1}); continue; }
     if (level > fine) { level = max(level - 2, fine); continue; }
     // Something in this square is high enough. Where exactly the ray meets it says the finer map of roofs, whose edges are smooth: the squares themselves never show
-    float was = s; int parts = low > 0. ? 4 : 2 + level; for (int k = 1; k <= parts; k++) {
+    float was = s; int parts = low > 0. ? 4 : 2 + level; ${count('k', 'parts + 1', 9, 1)}
       float sk = s + run * float(k) / float(parts); float over = overAt((q + d * sk) / all, from.y + up * sk, low), soft = .3 + min(sk * blur, .7);
-      if (over > soft) { float lo = was; S = sk; for (int n = 0; n < 3 + coarse; n++) { float mid = (lo + S) * .5; if (overAt((q + d * mid) / all, from.y + up * mid, low) > 0.) S = mid; else lo = mid; } break; }
+      if (over > soft) { float lo = was; S = sk; ${count('n', '3 + coarse', 5)} float mid = (lo + S) * .5; if (overAt((q + d * mid) / all, from.y + up * mid, low) > 0.) S = mid; else lo = mid; } break; }
       if (over > -soft) { float w = over / soft * .5 + .5; if (w > thin) { thin = w; thinS = sk; } } was = sk;
     }
     if (S >= 0.) break; s += run;
@@ -89,7 +90,7 @@ vec3 cityMirror(vec3 from, vec3 r, float blur, int most, int coarse){
 vec3 streetMirror(vec3 from, vec3 r, float blur, int most){
   hitAt = 1e4; vec3 sky = skySeen(r, blur); vec2 all = uExt.zw - uExt.xy, q = vec2(from.x - uExt.x, -from.z - uExt.y), d = vec2(r.x, -r.z); float l = max(length(d), 2e-2), up = r.y / l; d /= l; d += vec2(lessThan(abs(d), vec2(1e-4))) * 2e-4;
   float s = .4, seen = 0., S = 0., gap = 0., edge = 0.; bool tree = false; int level = 0;
-  for (int i = 0; i < most; i++) {
+  ${count('i', 'most', STEPS)}
     vec2 a = q + d * s; float y = from.y + up * s; if (y > 232. || a.x < 0. || a.y < 0. || a.x >= all.x || a.y >= all.y) break;
     int fine = (i * 2 > most ? 1 : 0) + (i * 4 > most * 3 ? 1 : 0); level = max(level, fine); float c = float(4 << level); ivec2 cell = ivec2(a / c); vec2 e = ((vec2(cell) + step(0., d)) * c - a) / d; float run = max(min(e.x, e.y), 0.) + .03, top = texelFetch(uTall, cell, level).r * 255.;
     if (top <= y) { s += run; level = min(level + 1, ${LEVELS - 1}); continue; }
@@ -126,9 +127,9 @@ vec3 wetSeen(vec3 p, vec3 n, vec3 v, float film, float pud, float open_, out flo
   } else c = streetMirror(p + vec3(0., .12, 0.), r, mix(.055, .005, pud), uLevel > 1.5 ? 34 : 18);
   if (uGlints > 0) {
     vec3 sum = vec3(0.); float a = mix(.085, .02, pud); a *= a; vec3 tilt = normalize(mix(vec3(0., 1., 0.), n, .5));
-    for (int i = 0; i < uGlints; i++) {
-      vec3 to = uGlint[i].xyz - p; float d = length(to); to /= d; if (to.y < .004) continue; float k = max(dot(normalize(to - v), tilt), 0.), t = 1. - k * k * (1. - a), D = a / (t * t) / (d * d + 60.) / max(ndv, .12);
-      sum += uGlintCol[i] * D / (1. + D * mix(2.6, 1., pud)) * smoothstep(.6, 1.05, hitAt / d);
+    ${count('i', 'uGlints', GLINTS)}
+      vec3 to = uGlint[i].xyz - p; float d = length(to); to /= d; if (to.y >= .004) { float k = max(dot(normalize(to - v), tilt), 0.), t = 1. - k * k * (1. - a), D = a / (t * t) / (d * d + 60.) / max(ndv, .12);
+      sum += uGlintCol[i] * D / (1. + D * mix(2.6, 1., pud)) * smoothstep(.6, 1.05, hitAt / d); }
     }
     c += sum * uNight;
   }

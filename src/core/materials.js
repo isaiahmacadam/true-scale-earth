@@ -2,7 +2,7 @@
 // Ground, facade and paint materials. All detail is computed in metres, so nothing stretches.
 import { SAND, SANDY, SHORE, SURF } from '../world/shore.js';
 import * as THREE from 'three';
-import { patch } from './shared.js'; import { SOLID } from './order.js';
+import { patch } from './shared.js'; import { count } from './order.js';
 import { SURFACES } from './surfaces.js';
 import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
 import { LITTER, WAYS } from '../world/litter.js';
@@ -21,7 +21,7 @@ export function groundMaterial() {
   const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 2.1, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 1.9, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
     ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['path', 2.3, 2.05], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1], ['gravel', 1.9, 1]];
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
     fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
@@ -88,7 +88,7 @@ ${FLOOR}
         #define SPECK(v) (texture(uSurf, vec3(v / 2.3, ${L('path')})).rgb * texture(uSurf, vec3(v.yx / 7.9 + .37, ${L('path')})).rgb)
         float dot_ = length(dFdx(vW)) + length(dFdy(vW)), fine_ = 1. - smoothstep(.03, .11, dot_), high = 0., stain = 0., wash = 0., crease_ = 0., chip_ = 0., lichen_ = 0., grain_ = 0., split_ = 0.;
         // Seen from two sides, and mixed where the rock turns. As a loop, because all this noise written out four times took Windows two minutes to translate, and nobody gets into the city before
-        for (int k = side < 1. ? 0 : 1, end_ = side > 0. ? 2 : 1; k < end_; k++) {
+        int end_ = side > 0. ? 2 : 1; ${count('k', 'end_', 2, 'side < 1. ? 0 : 1')}
           vec2 v = k == 0 ? a_ : b_; float w = k == 0 ? 1. - side : side; high += BULGE(v) * w; stain += STAIN(v) * w; wash += WASH(v) * w; crease_ += CREASE(v) * w; lichen_ += LICHEN(v) * w; if (fine_ > 0.) chip_ += CHIP(v) * w;
           if (near_c > 0.) { float crack = CRACK(v); high += near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, crack))) * w; split_ += crack * w; grain_ += GRIT(v) * w; }
         }
@@ -224,7 +224,7 @@ export function paintMaterial() {
 
 // boxes: for one box a building part, see world/blocks.js
 export function facadeMaterial(boxes = false) {
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: boxes ? 'facadebox' : 'facade', shadowAt: 'vW + (N.y > .5 ? vec3(0., .9, 0.) : N * 3.4)',
     vPars: `attribute vec4 ${boxes ? 'at, dim, lid' : 'fac'}, sty, tint; varying vec4 vF; flat varying vec4 vS; varying vec4 vC;`,
     vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5; vec3 q_ = position * dim.xyz; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, ca_ * normal.z - sa_ * normal.x);
@@ -283,7 +283,7 @@ vec3 room(vec3 rd, vec2 p, vec2 size, float depth, float seed, float lit, int ki
   }
   if (kind > 0 && tm == t.y && rd.y > 0.) { vec2 cell = office ? vec2(2.4, 2.9) : vec2(1.8, 2.4), l = abs(fract(h.xz / cell) - .5); float w = .01 + tm * .0015; glow = office ? (1. - smoothstep(.125 - w, .125 + w, l.x)) * (1. - smoothstep(.21 - w, .21 + w, l.y)) : (1. - smoothstep(.04, .07, l.x)) * step(l.y, .36); }      // lamps in the ceiling
   if (office && min(p.y, p.y + rd.y * tm) < 1.65) {        // desks with screens, chairs and plants, in two rows across the room
-    for (int row = 1; row >= 0; row--) {
+    for (int back = 0; back < 2; back++) { int row = 1 - back;
       float z = row == 0 ? 1.5 : 4.4, to = z * abs(inv.z); if (to > tm) continue; vec2 q = p + rd.xy * to; float x = q.x / 1.9 + h11(seed + float(row)) * 3., i = floor(x), f = (x - i) * 1.9, k = h21(vec2(i, seed * 7. + float(row))), w = .008 + to * .002; vec4 o = vec4(0.);
       if (k < .70) { vec3 desk = mix(vec3(.55, .54, .51), vec3(.38, .27, .18), step(.45, k)); o = vec4(desk, max(rect(vec2(f, q.y), vec2(.12, .70), vec2(1.62, .75), vec2(w)), max(rect(vec2(f, q.y), vec2(.14, 0.), vec2(.19, .72), vec2(w)), rect(vec2(f, q.y), vec2(1.55, 0.), vec2(1.60, .72), vec2(w)))));
         float s_ = rect(vec2(f, q.y), vec2(.55, .86), vec2(1.12, 1.20), vec2(w)); o = mix(o, vec4(vec3(.05, .055, .065), 1.), s_); o = mix(o, vec4(vec3(.06, .065, .07) + .05 * k, 1.), max(rect(vec2(f, q.y), vec2(.62, .42), vec2(1.08, .98), vec2(w * 2.)), rect(vec2(f, q.y), vec2(.83, 0.), vec2(.87, .45), vec2(w))) * step(.22, k)); }

@@ -5,7 +5,7 @@
 // Computers keep it at half the size together with how far away each dot is (see finish.js). Phones draw straight to the screen and
 // can't know how far away things are: there the map finds the place and the picture only says what it looks like.
 import * as THREE from 'three';
-import { U } from '../core/shared.js';
+import { U } from '../core/shared.js'; import { count } from '../core/order.js';
 
 Object.assign(U, { uPast: { value: null }, uPastFrom: { value: new THREE.Matrix4() }, uPastIs: { value: 0 }, uPastLight: { value: 1 } });      // uPastIs: 0 nothing yet, 1 with distances, 2 only colours
 
@@ -49,7 +49,7 @@ vec4 pictured(vec3 from, vec3 to, float soft, out float far){
   float end = 3000.; bool sky = true; vec4 out_ = vec4(a.w - a.x, a.w + a.x, a.w - a.y, a.w + a.y), go = vec4(d.x - d.w, -d.x - d.w, d.y - d.w, -d.y - d.w); for (int i = 0; i < 4; i++) if (go[i] > 1e-6) { float s = max(out_[i], 0.) / go[i]; if (s < end) { end = s; sky = false; } } if (d.w < 0. && (a.w - .3) / -d.w < end) { end = max((a.w - .3) / -d.w, 0.); sky = false; }
   if (end < .3) return vec4(0.); float zEnd = a.w + d.w * end; int n = uLevel > 1.5 ? 48 : uLevel > .5 ? 36 : 24; ivec2 size = textureSize(uPast, 0), last = size - 1;
   float was = 0., near = a.w, lost = -1., behind = 0., dot_ = 2.4 / (length(vec3(uPastFrom[0].y, uPastFrom[1].y, uPastFrom[2].y)) * float(size.y)); vec2 beside = vec2(-1.);
-  for (int i = 0; i < n; i++) {
+  ${count('i', 'n', 48)}
     // steps that grow in the picture: a low wall right behind the water must not be skipped
     float t = (float(i) + 1.) / float(n); t *= .15 + .85 * t; float s = t * end * a.w / max((1. - t) * zEnd + t * a.w, 1e-4); vec4 b = a + d * s; float z = texelFetch(uPast, clamp(ivec2(inPast(b) * vec2(size)), ivec2(0), last), 0).a;
     // the water itself can't be met: how high the spot lies that is seen there, on the line from the eye through this place on the ray. A dot of the picture (dot_) covers metres far away

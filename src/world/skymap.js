@@ -45,9 +45,9 @@ void main(){
   }
   float lo = mix(1.35, .75, uRain), hi = lo + mix(1.15, 1.9, uCover), a = exitAt(o, d, EARTH + lo), b = exitAt(o, d, EARTH + hi); b = min(b, a + 14.);
   if (a < 160.) {
-    const int N = 44; float dt = (b - a) / float(N), T = 1., t = a + dt * (.25 + .5 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))), amount = 0., at = 0.; vec3 c = vec3(0.); float thick = mix(26., 15., uCover);
+    const int N = 44; float dt = (b - a) / float(N), T = 1., from = a + dt * (.25 + .5 * fract(52.98 * fract(dot(gl_FragCoord.xy, vec2(.0671, .00584))))), amount = 0., at = 0.; vec3 c = vec3(0.); float thick = mix(26., 15., uCover);
     float ph = mix(hg(mu, .8) * .55 + hg(mu, -.25) * .6, .09, uCover * .5);
-    for (int i = 0; i < N; i++, t += dt) { vec3 p = o + d * t; float h = (length(p) - EARTH - lo) / (hi - lo); p += wind; float k = cloud(p, h, true); if (k < .004) continue;
+    for (int i = 0; i < N; i++) { float t = from + dt * float(i); vec3 p = o + d * t; float h = (length(p) - EARTH - lo) / (hi - lo); p += wind; float k = cloud(p, h, true); if (k < .004) continue;
       float s = 0., st = .09; vec3 q = p; for (int j = 0; j < 5; j++) { q += dir * st; s += cloud(q, h + dir.y * st * float(j + 1) / (hi - lo), j < 2) * st; st *= 1.75; }
       float tau = s * thick, beer = exp(-tau) * .86 + exp(-tau * .22) * .22 + exp(-tau * .05) * .05, powder = 1. - exp(-k * 9. - s * 14.) * .55, under = exp(-(1. - h) * k * mix(2.2, 3.4, uCover)); float e = 1. - exp(-k * thick * dt);
       vec3 light = sun * (ph * 3.4 * beer * powder + .020 * exp(-tau * .06)) + roof * mix(.22, 1., under) * mix(1., .72, uCover) + sun * .05 * zenith * (1. - h) * (1. - uCover) + glowUp * (1. - h * .8);

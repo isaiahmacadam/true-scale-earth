@@ -15,7 +15,7 @@ float wave(vec2 uv, ivec2 k, uint seed){
   return mix(mix(v[0], v[1], u.x), mix(v[2], v[3], u.x), u.y) * 4.2;
 }
 // layers of noise from lo to hi cells; a high beta is cloudy, a low one is grainy
-float noise(vec2 uv, float beta, float lo, float hi, uint seed){ float s = 0., n = 0.; for (float k = lo; k <= hi; k *= 2.) { float a = pow(k, 1. - beta); s += a * wave(uv, ivec2(int(k)), seed + uint(k) * 17u); n += a * a; } return s / sqrt(n); }
+float noise(vec2 uv, float beta, float lo, float hi, uint seed){ float s = 0., n = 0., k = lo; for (int i = 0; i < 16; i++) { if (k > hi) break; float a = pow(k, 1. - beta); s += a * wave(uv, ivec2(int(k)), seed + uint(k) * 17u); n += a * a; k *= 2.; } return s / sqrt(n); }
 // stones: distance to the nearest centre, distance to the edge, a number that is the same all over one stone
 vec3 stones(vec2 uv, int n, uint seed){
   vec2 p = uv * float(n), f = fract(p); ivec2 i = ivec2(floor(p)); float a = 9., b = 9., id = 0.;
