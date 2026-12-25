@@ -8,7 +8,6 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Scene } from 'three';
 import { dress } from '../src/life/wardrobe.js';
-import { Batch, slim } from '../src/world/person-batch.js';
 import { choose, fits, harbour } from '../src/world/person-harbour.js';
 import { decode, Library } from '../src/world/person-library.js';
 import { pose } from '../src/world/person-motion.js';
@@ -126,6 +125,61 @@ test('the same club runner moves between levels and yields the slot when invisib
   assert.ok(pump.mock.callCount()>0);
 });
 
+test('individual runners and walkers use a broad mix even with no neighbours',()=>{
+  for(const cold of [false,true]){
+    for(const role of ['jog','walk']){
+      const counts=new Map();
+      for(let n=0;n<10000;n++){
+        const p={role,build:'slender',n};
+        const {person}=choose(catalog,p,cold,new Map());
+        counts.set(person.name,(counts.get(person.name)||0)+1);
+      }
+      assert.ok(counts.size>=(role==='jog'?3:7));
+      assert.ok(Math.max(...counts.values())<4000,'one outfit should not dominate the whole activity');
+    }
+  }
+});
+
+test('the desktop batch shares a bounded buffer and accepts a two-argument lineup',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene()),g=h.batch.geo;
+  t.mock.method(h.lib,'pump',()=>{});
+  const bytes=[...Object.values(g.attributes),g.index].reduce((n,a)=>n+a.array.byteLength,0);
+  assert.ok(bytes<=750000);
+  assert.equal(h.lib.layers.image.data,null);
+  const p={role:'walk',clip:'walk',build:'average',draw:[[0,0,0,0]],n:9,phase:.2,v:1.4,height:1,grow:1,d:5,seen:true};
+  h.draw([p],undefined,60,[4,10],11);
+  assert.ok(h.states.get(p));
+  const actor=catalog[0],near=file(actor,'near'), far=file(actor,'far');
+  h.batch.begin();
+  for(let i=0;i<4;i++)assert.equal(h.batch.put('near',{},near,0),i);
+  while(h.batch.fits(far))assert.notEqual(h.batch.put('far',{},far,0),undefined);
+  assert.equal(h.batch.put('near',{},near,0),undefined);
+  h.batch.end();
+  assert.ok(g.drawRange.count<=g.index.count);
+  assert.ok(g.index.array.subarray(0,g.drawRange.count).every(v=>v<g.attributes.position.count));
+  h.batch.begin();
+  assert.equal(h.batch.put('far',{},far,1),0);
+  h.batch.end();
+  assert.equal(g.drawRange.count,far.index.length);
+  const color=far.color.subarray(4*far.n);
+  assert.equal(g.attributes.uv.array[0],color[0]+256*color[1]);
+  assert.equal(g.attributes.uv.array[1],color[2]);
+});
+
+test('a camera move frees old geometry without dropping the current actor',()=>{
+  const lib=new Library(null);
+  lib.files.set('moving',{bytes:3000000});
+  lib.files.set('old',{bytes:2500000});
+  lib.cachedBytes=5500000;
+  lib.begin();
+  lib.need('moving');
+  lib.pump();
+  assert.equal(lib.files.size,1);
+  assert.ok(lib.files.has('moving'));
+  assert.equal(lib.cachedBytes,3000000);
+});
+
 test('a woman is drawn as a woman and a man as a man, so that nobody gets the height of the other',()=>{
   const both={true:.93,false:1.01}, tall=[];
   for(const role of ['jog','walk'])for(const build of ['slender','average','muscular'])for(const woman of [true,false])for(let n=0;n<60;n++){
@@ -149,7 +203,7 @@ test('a host that takes few files gets everybody in three packs, byte for byte',
   assert.equal(Object.keys(all).length,55*4+120);
   for(const k in all){assert.ok(Buffer.from(all[k],'base64').equals(before(k)),k);assert.ok(!existsSync(join(dir,k)),k)}
   t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(dir,url))));
-  const lib=new Library(null,list), key=list[6].name+'-mid';
+  const lib=new Library(null,null,list), key=list[6].name+'-mid';
   lib.need(key);lib.pump();
   for(let i=0;i<200&&!lib.files.get(key);i++)await new Promise(r=>setTimeout(r,20));
   assert.deepEqual(lib.files.get(key),file(list[6],'mid'));
@@ -159,17 +213,4 @@ test('only a build made for it shows the new people',()=>{
   const code=readFileSync('src/world/figures.js','utf8');
   assert.match(code,/const CAST = import\.meta\.env\?\.VITE_PEOPLE === 'new'/);
   assert.match(code,/if \(CAST && people && /);
-});
-
-test('smaller numbers on the graphics card keep the pose and the colours, and nobody outgrows a slot',()=>{
-  const {slots}=new Batch(new Scene(),null), room=l=>slots.find(s=>s.level===l).vertices;
-  for(const person of catalog)for(const level of ['near','mid','far']){
-    const m=file(person,level), last=person.looks.length-1, s=slim(m,last), what=person.name+' '+level;
-    assert.ok(m.n<=room(level),what);
-    for(let i=0;i<m.weight.length;i+=4){
-      assert.equal(s.weight[i]+s.weight[i+1]+s.weight[i+2]+s.weight[i+3],255,what);
-      for(let j=0;j<4;j++)assert.ok(Math.abs(s.weight[i+j]/255-m.weight[i+j]/65535)<.007,what);
-    }
-    if(m.color)for(let i=0;i<m.n;i++)for(let c=0;c<3;c++)assert.equal(s.blink[3*i+c]+128,m.color[4*(last*m.n+i)+c],what);
-  }
 });

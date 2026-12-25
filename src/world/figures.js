@@ -136,7 +136,7 @@ const CAST = import.meta.env?.VITE_PEOPLE === 'new' || !!import.meta.env?.DEV;
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene, city) { this.city = city; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
     if (new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
@@ -144,17 +144,17 @@ export class Figures {
     this.closeup = () => { if (this.close === Infinity) return; this.close = Infinity; scene.remove(this.near.m); this.near = new Crowd(scene, body(0), mat, 180); };
   }); this.close = NEAR; }        // closeup, for films: everybody in the best version, so that nobody changes during a shot
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
-  draw(list, px, people) {
+  draw(list, px, people = this.people) {
     const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
     // Keep the old guest and the mobile and recovery paths independent of the desktop cast.
-    if (CAST && people && this.city === 'vancouver' && !this.requested && globalThis.game?.playing) {
+    if (CAST && people && this.city === 'vancouver' && !this.requested && this.canStream?.()) {
       this.requested = true;
       const option = new URLSearchParams(location.search).get('person');
-      if (!option && !game.spare && game.renderer?.isWebGLRenderer && !matchMedia('(pointer: coarse)').matches)
-        import('./person-harbour.js').then(m => m.harbour(near.m.parent)).then(h => { this.harbour = h; })
+      if (!option)
+        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
-    const replaced = people && this.harbour?.draw(list, people, small, this.most, NEAR);
+    const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;

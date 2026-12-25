@@ -2,7 +2,6 @@
 // 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
 import * as THREE from 'three';
 import { bytes, json, unpack } from '../city/format.js';
-import { layer } from '../core/piece.js';
 
 // A movement is an array of 35 rotations and translations per sample.
 // Offsets are in 1/16000 metres. Quaternion components are signed unit shorts.
@@ -31,6 +30,7 @@ export function decode(buffer, motion) {
       blink: variants ? null : take(Int8Array, 3*n), color: variants ? take(Uint8Array, 4*n*variants) : null };
   }
   if (at !== buffer.byteLength) throw Error('Unexpected character length');
+  result.bytes = buffer.byteLength;
   return result;
 }
 
@@ -55,10 +55,14 @@ async function mesh(name, pack) {
 // A frame supplies the queue in priority order again. Cancel obsolete work before it starts.
 // At most three files and one picture in flight. Decoded meshes are shared across outfits.
 export class Library {
-  constructor(layers, catalog = []) {
+  constructor(layers,renderer,catalog = []) {
     this.pack = new Map();
     for (const p of catalog) if (p.pack !== undefined) for (const k of [p.name, ...p.looks.map(l => l[0])]) this.pack.set(k, p.pack);
+    this.renderer = renderer;
+    renderer?.domElement.addEventListener("webglcontextrestored", () => this.resident.clear());
     this.files = new Map();
+    this.cachedBytes = 0;
+    this.wanted = new Set();
     this.layers = layers;
     this.resident = new Map();
     this.failed = new Map();
@@ -66,19 +70,35 @@ export class Library {
     this.queue = new Set();
     this.pictures = new Set();
   }
-  begin() { this.queue.clear(); this.pictures.clear(); }
+  begin() { this.wanted.clear(); this.queue.clear(); this.pictures.clear(); }
   need(name) {
+    this.wanted.add(name);
     const file = this.files.get(name);
     if (!file && file !== null) this.queue.add(name);
     return file;
   }
+  // Retain active files and at most 5 MB total when the camera moves on.
+  // Large crowds may temporarily require more until they leave the frame.
+  trim() {
+    for (const [key,file] of this.files) {
+      if (this.cachedBytes <= 5000000) break;
+      if (!file || this.wanted.has(key)) continue;
+      this.cachedBytes -= file.bytes;
+      this.files.delete(key);
+    }
+  }
   pump() {
+    if (this.cachedBytes > 5000000) this.trim();
     for (const key of this.queue) {
       if (this.busy >= 3) break;
       if (this.files.has(key) || this.retry(key)) continue;
       this.files.set(key, null);
       this.busy++;
-      mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(m => { this.files.set(key, m); this.failed.delete(key); }).catch(() => {
+      mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(m => {
+        this.cachedBytes += m.bytes;
+        this.files.set(key, m);
+        this.failed.delete(key);
+      }).catch(() => {
         this.files.delete(key); this.failed.set(key, performance.now() + 30000);
       }).finally(() => this.busy--);
     }
@@ -104,7 +124,11 @@ export class Library {
         if (drop === undefined) return;
         slot = held.get(drop); held.delete(drop);
       }
-      layer(map, image, slot);
+      // Copy directly from the decoded bitmap. Retaining sixteen CPU layers
+      // would duplicate the entire GPU array in the browser heap.
+      const source = new THREE.Texture(image);
+      this.renderer.copyTextureToTexture(source,map,null,new THREE.Vector3(0,0,slot));
+      source.dispose();
       held.set(id, slot); this.failed.delete(id);
     } finally { image.close(); }
   }
@@ -112,7 +136,7 @@ export class Library {
 
 export function layers(n) {
   const t = new THREE.DataArrayTexture(null, 512, 512, n);
-  t.source.dataReady = false;                            // only the room for them, each picture comes by itself
+  t.source.dataReady = false;
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;
   t.generateMipmaps = true; t.needsUpdate = true;
