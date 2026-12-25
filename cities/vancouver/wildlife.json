@@ -24,6 +24,13 @@
     "source": "Bigg's killer whales, three to six at a time, a mother with her young: from English Bay and Howe Sound below the Lions Gate Bridge into the harbour, in every season (April, May and June 2025 and 2026, https://stanleyparkecology.ca/2026/05/29/meet-the-whales/; December 2026, https://www.castanet.net/news/BC/641310/Cool-to-see-the-backlit-blows-Orcas-make-epic-appearances-in-Vancouver). Length up to 9.0 m for males and 7.7 m for females, calves 2.2 to 2.6 m at birth, back fin up to 1.8 m and 0.9 m: https://www.canada.ca/en/environment-climate-change/services/species-risk-public-registry/recovery-strategies/killer-whales/chapter-1.html",
     "guess": "The line they swim, how long they stay down, and the chance: once in about 50 times ten minutes by the bay"
   },
+  "rabbits": {
+    "_help": "Rabbits on a few lawns, read by src/life/rabbits.js. at: places of their own, metres east and north, how far round, and a name. group: how many live in one place in an ordinary month. Keep the list short: they are something to come across, not in every park. A place needs open lawn, and lies away from busy paths.",
+    "at": [[-1575, -735, 55, "Vanier Park"], [-205, 1565, 60, "Brockton Point, Stanley Park"], [-2015, 1095, 45, "the lawns by Second Beach, Stanley Park"]],
+    "group": [5, 8], "months": [0.7, 0.7, 0.8, 1, 1.1, 1.2, 1.2, 1.2, 1, 0.9, 0.8, 0.7],
+    "source": "Vancouver's feral rabbits are European rabbits, the offspring of abandoned pets, in some parks and most of all at Jericho Beach, which lies just west of this map: https://vancouver.ca/parks-recreation-culture/rabbits.aspx. About 250 there in summer: https://vanmag.com/?p=11117. 38 to 50 cm long, grey-brown with a tail that is white below, six to ten grown ones in a colony, out from evening until morning, and they thump the ground to warn each other: https://animaldiversity.org/accounts/Oryctolagus_cuniculus/",
+    "guess": "That they live on these three lawns, a bit of fun on top of the true place: no source names them. Also how many, their colours, and the share of each month"
+  },
   "land": {
     "_help": "Birds of the streets and parks, read by src/life/landbirds.js and roost.js. where: lawn, square (open pavement), lamp or water. at: places of their own, metres east and north and how far round. often: how many flocks near you in an ordinary month. commute and dances: minutes are counted from sunset or sunrise. Counts are from the Christmas Bird Count of 14 December 2024: 16,838 crows, 2,197 starlings, 1,610 rock pigeons, 1,315 juncos, 320 robins (655 the year before), https://naturevancouver.ca/2024-vancouver-christmas-bird-count/",
     "birds": [

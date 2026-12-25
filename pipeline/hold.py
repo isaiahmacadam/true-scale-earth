@@ -50,10 +50,12 @@ def within(A, b, least, most, calm):
     return d
 
 
-def streets(q, ground, seen, road, deck, sea, walk=None):
+def streets(q, ground, seen, road, deck, sea, walk=None, below=None):
     """`q`: the heights 4 m apart. `ground`: the land as measured, once per metre, `seen`: as the game draws it from `q`, `road`: the roadways, `walk`: other ways, which count less,
-    `deck`: the heights of the bridges, else nan, `sea`. -> the heights with every roadway in its place, and what was done: (m2, east, north in cells, worst before, worst after)."""
-    q, seen = q.astype(np.float32).copy(), seen.copy(); bridge = np.isfinite(deck); way = (road if walk is None else road | walk) & ~bridge & ~sea & level(ground); off = np.where(way, ground - seen, 0); inner = ndi.binary_erosion(bridge, iterations=FAR); beside = ndi.binary_dilation(way, iterations=4)
+    `deck`: the heights of the bridges, else nan, `sea`, `below`: the floor of the passages below bridges, which counts like a roadway: between two banks it once came out 1.2 m too high, and nobody could pass. -> the heights with every roadway in its place, and what was done: (m2, east, north in cells, worst before, worst after)."""
+    q, seen = q.astype(np.float32).copy(), seen.copy(); bridge = np.isfinite(deck)
+    if below is not None: road, bridge = road | below, bridge & ~below
+    way = (road if walk is None else road | walk) & ~bridge & ~sea & level(ground); off = np.where(way, ground - seen, 0); inner = ndi.binary_erosion(bridge, iterations=FAR); beside = ndi.binary_dilation(way, iterations=4)
     off[:4] = off[-4:] = 0; off[:, :4] = off[:, -4:] = 0      # at the edge of the map the surface has no heights to lean on
     spot, n = ndi.label(ndi.binary_dilation(np.abs(off) > SAG, iterations=6)); done = []
     for k, (sj, si) in enumerate(ndi.find_objects(spot), 1):

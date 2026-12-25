@@ -19,7 +19,7 @@ export class Drone extends Photo {
   camera(from, home, space, calm) { return new Quad(from, home, Object.assign(space, { wind: this.g.rider.wind }), calm); }
   build() {
     const bar = this.bars = el(`<div class="photobars drone"><div class="photobar"><b data-d="v"></b><span data-d="h"></span><span data-d="at"></span><button data-f="done">Come back${cap('V', 'B')}</button></div></div>`), of = (k) => bar.querySelector(`[data-d=${k}]`);
-    this.signs = { v: of('v'), h: of('h'), at: of('at') }; bar.querySelector('button').onclick = () => this.g.pause(false); this.show(bar, this.riser());
+    this.signs = { v: of('v'), h: of('h'), at: of('at') }; bar.querySelector('button').onclick = () => this.g.pause(false); this.show(bar, this.riser(['Space', 'C']));
     this.flies = true; this.small = matchMedia('(pointer: coarse)').matches; this.rises = HURRY; this.told = 0; this.play(true); this.soul = Object.assign(Object.create(this.g.rider), { nobody: true, kin: true, sees: true, walk: false, air: false, v: 0, spec: { wide: 0 }, fl: null, a: this.f.a }); this.front = [0, 0]; this.follow(0); const { trees } = this.g; this.woods = new Aloft(trees, trees.reachU.value); rotors ||= new Rotors(this.g.sound); rotors.begin();
   }
   hello(touch, pad) { return `${pad ? 'B' : touch ? 'The green button' : 'V'} brings you back to where you are now`; }
@@ -46,10 +46,12 @@ export class Drone extends Photo {
   lead() { return [this.f.v[0], this.f.v[1]]; }      // as an aircraft: what lies on the way is asked for in time
 
   step(dt) {
-    if (this.back) return this.wait(dt); const w = this.wish(), { f } = this; w.up = clamp(w.up + this.held('Space') - this.held('KeyC'), -1, 1);
+    if (this.back) return this.wait(dt); const w = this.wish(), { f } = this; w.up = clamp(w.up + this.held('Space') - this.held('KeyC'), -1, 1); this.lights(w.up);
     if (this.rises > 0) { this.rises = w.ahead || w.side || w.up || f.high() >= START - .3 ? 0 : this.rises - dt; if (this.rises) { w.up = clamp((START - f.high()) / 8, .2, 1); if (!w.tip) f.tip += (TILT - f.tip) * (1 - Math.exp(-dt / 1.1)); } }
-    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); rotors.update(dt, f.v, f.spin[0]); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
+    if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); rotors.update(dt, f.v, f.spin[0], f.breeze, Math.abs(f.shove)); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
   }
+  // the buttons on screen show which keys are held
+  lights(up) { const [rise, sink] = this.rise.children; rise.classList.toggle('held', up > 0); sink.classList.toggle('held', up < 0); }
   end() { this.woods.off(); rotors.end(); return super.end(); }
   // how fast, how high and where
   read(dt) {

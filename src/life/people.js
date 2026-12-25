@@ -172,7 +172,9 @@ export class People {
 
   notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
   // --- what the body does
-  moving(p) { if (p.cart) return 'slowPush'; if (p.flee > 0 && p.v > 1.9) return p.holds === 'umbrella' ? 'jogUmbrella' : 'jog'; if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
+  // From about 7 km/h on, people run, whatever the reason, and they only drop back to a walk well below that. A walk played faster is no hurry.
+  runs(p) { const v = p.v / Math.sqrt(p.height || 1); return p.role !== 'jog' && !p.elder && p.role !== 'dog' && v > (/^jog/.test(p.clip) ? 1.72 : 2.02); }
+  moving(p) { if (p.cart) return 'slowPush'; if (this.runs(p)) return p.holds === 'umbrella' ? 'jogUmbrella' : 'jog'; if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
   standing(p) { return p.cart ? 'standPush' : { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
   clipTo(p, clip, now) { if (p.clip === clip) return; p.once = false; p.was = p.clip || clip; p.old = p.phase; p.clip = clip; if (CLIPS[clip].secs && !CLIPS[p.was].secs) p.phase = (p.n * .37) % 1; p.blend = now || p.was === clip ? 0 : 1; }
   pose(p, dt) {

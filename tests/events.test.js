@@ -27,7 +27,7 @@ test('every city lists its events in a way that the game can read', () => {
   for (const c of readdirSync(new URL('cities/', root))) { if (!existsSync(new URL(`cities/${c}/events.json`, root))) continue;
     for (const e of json(`cities/${c}/events.json`).events) {
       assert.ok(KIND[e.what], `${c}: unknown kind ${e.what}`); assert.ok(e.name && e.source, `${c}: ${e.name} needs a name and a source`); for (const p of e.places) for (const [a, b] of p.hours || e.hours) assert.ok(a >= 0 && a < b && b <= 24, e.name); assert.ok((e.chance ?? 1) > 0 && (e.chance ?? 1) <= 1); assert.ok(e.people[0] >= 3 && e.people[0] <= e.people[1] && e.people[1] <= 24, `${e.name}: 3 to 24 people`);
-      assert.ok(!e.weekdays || e.weekdays.every((d) => d >= 0 && d < 7)); assert.ok(e.places.length && e.places.every((p) => p.name && p.at.length === 2 && p.at.every(Number.isFinite)), e.name); for (const l of [e.lines, e.behind, e.lost, e.watching].flat()) if (l) assert.ok(l.length < 70, `too long to read in passing: ${l}`);
+      assert.ok(!e.weekdays || e.weekdays.every((d) => d >= 0 && d < 7)); assert.ok(e.places.length && e.places.every((p) => p.name && p.at.length === 2 && p.at.every(Number.isFinite)), e.name); for (const l of [e.lines, e.behind, e.lost, e.watching].flat().flatMap((q) => q?.say ? [q.say, ...answers(q)] : [q])) if (l) assert.ok(l.length < 70, `too long to read in passing: ${l}`);
     } }
 });
 test('an event comes by luck, but the same for everybody that day, and only on its days', () => {
@@ -78,9 +78,13 @@ const listen = async (e, spot, how, { rain = 0, chant = false, said = [], turn =
   } return { out, room, w };
 };
 test('a run club calls out as it passes: one or two lines, the last one late, and nothing twice', async () => {
-  const say = (t) => LINES.lines.find((l) => l.say === t), club = list.filter((e) => e.what === 'run'); let talked = 0, late = 0, said = []; const heard = [];
-  for (const e of club) for (const spot of e.places.slice(0, 3)) { const { out } = await listen(e, spot, 'foot', { said, rain: spot === e.places[1] ? 1 : 0 }), at = `${e.name}, ${spot.name}`; said = out.kept || said; assert.ok(out.length <= 2, `${at}: ${out.map((s) => s.text).join(' / ')}`); if (out.length) talked++; heard.push(...out.map((s) => s.text)); const [a, b] = out; if (b) { late++; assert.ok(!a.p.last && b.p.last && b.at - a.at > 4, `${at}: the last one answers late`); if (say(a.text)?.then) assert.equal(b.text, say(a.text).then); } }
-  assert.ok(talked >= 8, `they call out ${talked} times of 9`); assert.ok(late >= 4); assert.equal(new Set(heard).size, heard.length, `twice: ${heard.join(' / ')}`);
+  const club = list.filter((e) => e.what === 'run'), say = (t) => [...LINES.lines, ...club.flatMap((e) => e.lines)].find((l) => l.say === t); let talked = 0, late = 0, said = []; const heard = [];
+  for (const e of club) for (const spot of e.places.slice(0, 3)) { const { out } = await listen(e, spot, 'foot', { said, rain: spot === e.places[1] ? 1 : 0 }), at = `${e.name}, ${spot.name}`; said = out.kept || said; assert.ok(out.length <= 2, `${at}: ${out.map((s) => s.text).join(' / ')}`); if (out.length) talked++; heard.push(...out.map((s) => s.text)); const [a, b] = out; if (b) { late++; if (say(a.text)?.beside) assert.ok(!a.p.last && !b.p.last && a.p !== b.p && b.at - a.at < 6, `${at}: somebody next to them answers`); else assert.ok(!a.p.last && b.p.last && b.at - a.at > 4, `${at}: the last one answers late`); if (say(a.text)?.then) assert.equal(b.text, say(a.text).then); } }
+  assert.ok(talked >= 8, `they call out ${talked} times of 12`); assert.ok(late >= 4); assert.equal(new Set(heard).size, heard.length, `twice: ${heard.join(' / ')}`);
+});
+test('Tuesdays Run Club meets on Mondays, and says so', async () => {
+  const e = list.find((q) => q.name === 'Tuesdays Run Club'), days = Array.from({ length: 365 }, (_, i) => i + 1).filter((d) => dayFor(e, YEAR, d)); assert.ok(days.length > 50 && days.every((d) => new Date(Date.UTC(YEAR, 0, d)).getUTCDay() === 1));
+  const own = new Map(e.lines.map((l) => [l.say, l.then])); let mine = 0, said = []; for (let turn = 0; turn < 6; turn++) { const { out } = await listen(e, e.places[turn % 3], 'foot', { said, turn }), k = out.findIndex((s) => own.has(s.text)); said = out.kept || said; if (k < 0) continue; mine++; if (out[k + 1]) assert.equal(out[k + 1].text, own.get(out[k].text)); } assert.ok(mine >= 2, `${mine} of 6 times`);
 });
 test('now and then one of them calls, the pack answers, and the last one too late', async () => {
   const e = list[0], { out } = await listen(e, e.places[2], 'foot', { chant: true }), l = LINES.lines.find((q) => q.say === out[0].text); assert.ok(answers(l).length > 1); assert.deepEqual(out.map((s) => s.text), [l.say, ...answers(l)]); assert.notEqual(out[0].p, out[1].p); assert.ok(!out[1].p.last && out[2].p.last && out[2].at - out[1].at > 4);

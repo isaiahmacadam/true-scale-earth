@@ -27,8 +27,8 @@ export class Photo {
   }
   camera(...from) { return new Float(...from); }
   // up, down and fast, in sight on every device
-  riser() {
-    const rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}</button><button aria-label="Down">${cap('Q', 'LT')}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button data-f="swift" aria-pressed="false" aria-label="Fly fast"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>${cap('Shift', 'LS')}</button></div>`);
+  riser(also = ['', '']) {      // also: a second key for up and for down
+    const [up, down] = also.map((k) => k && `<kbd class="kb">${k}</kbd>`), rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}${up}</button><button aria-label="Down">${cap('Q', 'LT')}${down}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button><button data-f="swift" aria-pressed="false" aria-label="Fly fast"><svg viewBox="0 0 24 24"><path d="M5 6l6 6-6 6M13 6l6 6-6 6"/></svg>${cap('Shift', 'LS')}</button></div>`);
     this.dash = rise.lastChild; this.dash.hidden = !!this.f.space.indoors; this.dash.onclick = () => this.hurry(!this.swift); [...rise.children].slice(0, 2).forEach((b, k) => { const set = (v) => { this.lift = v; b.classList.toggle('held', !!v); this.awake(); }; b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(k ? -1 : 1); }; b.onlostpointercapture = b.onpointercancel = () => set(0); });
     return rise;
   }
@@ -81,7 +81,7 @@ export class Photo {
     this.dash.classList.toggle('held', !!w.swift); return w;
   }
   // the camera of the game goes where this one is
-  place() { const { f } = this, c = this.g.camera; c.position.set(f.x, f.z, -f.y); c.rotation.set(f.tip, f.a - Math.PI / 2, 0, 'YXZ'); if (Math.abs(c.fov - f.fov) > .001) { c.fov = f.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); }
+  place() { const { f } = this, c = this.g.camera; c.position.set(f.x, f.z, -f.y); c.rotation.set(f.tip + f.lean, f.a - Math.PI / 2, -f.bank, 'YXZ'); if (Math.abs(c.fov - f.fov) > .001) { c.fov = f.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld(); }
 
   // once a picture, instead of the player's head
   step(dt) {

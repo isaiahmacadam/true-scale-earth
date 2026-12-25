@@ -74,7 +74,9 @@ def whole(g, edge=None):
 
 def lawn(job):
     """The lawns of one block. The rim around it belongs to its neighbours and only tells how it goes on."""
-    mask, j, i, free, core = job; edge = shapely.box(*free.bounds).boundary; out = whole(polygons(mask, j, i).intersection(free), edge); rest = free.difference(out)
+    mask, j, i, free, core = job; edge = shapely.box(*free.bounds).boundary; out = whole(polygons(mask, j, i).intersection(free), edge)
+    if out.is_empty: return out      # nothing to widen, and cutting with an empty area may stop
+    rest = free.difference(out)
     thin = rest.difference(grow(grow(rest, -SLIVER / 2), SLIVER / 2 + .05)).intersection(grow(out, SLIVER)); return whole(grow(shapely.union_all([out, thin]), .05).intersection(free), edge).intersection(core)
 
 
@@ -87,13 +89,21 @@ def shaded(m):
     return out
 
 
+def within(g, x0, y0, x1, y1):
+    """The areas of `g` in a rectangle. The quick way stops where a corner of `g` only just touches the rectangle, then the thorough one does it. Both may
+    leave a line along the edge, and areas and lines mixed stop whatever cuts them next."""
+    try: out = shapely.make_valid(shapely.clip_by_rect(g, x0, y0, x1, y1))
+    except shapely.errors.GEOSException: out = shapely.make_valid(g).intersection(shapely.box(x0, y0, x1, y1))
+    return shapely.union_all([p for p in shapely.get_parts(shapely.get_parts(out)) if p.geom_type == "Polygon"])
+
+
 def blocks(mask, free):
     """The city in squares of BLOCK cells, each with a rim: one outline around all lawns of the city took more than 17 GB and half an hour."""
     for j in range(0, len(mask), BLOCK):
-        a = max(j - RIM, 0); y = [Y0 - OY + v * RES for v in (a, j + BLOCK + RIM, j, j + BLOCK)]; row = shapely.clip_by_rect(free, -1e6, y[0], 1e6, y[1]) if mask[a:j + BLOCK + RIM].any() else None
+        a = max(j - RIM, 0); y = [Y0 - OY + v * RES for v in (a, j + BLOCK + RIM, j, j + BLOCK)]; row = within(free, -1e6, y[0], 1e6, y[1]) if mask[a:j + BLOCK + RIM].any() else None
         for i in range(0, mask.shape[1] if row is not None else 0, BLOCK):
             b = max(i - RIM, 0); q = mask[a:j + BLOCK + RIM, b:i + BLOCK + RIM]; x = [X0 - OX + v * RES for v in (b, i + BLOCK + RIM, i, i + BLOCK)]
-            if q.any() and not (land := shapely.make_valid(shapely.clip_by_rect(row, x[0], y[0], x[1], y[1]))).is_empty: yield q, a, b, land, shapely.box(x[2], y[2], x[3], y[3])
+            if q.any() and not (land := within(row, x[0], y[0], x[1], y[1])).is_empty: yield q, a, b, land, shapely.box(x[2], y[2], x[3], y[3])
 
 
 def found(streets, free):

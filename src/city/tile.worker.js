@@ -202,10 +202,10 @@ function buildGround(d, ox, oy, exact) {
       c.forEach((k, e) => { if (Math.abs(P.a[k * 3 + 1] - z) < .8) return; g.a[q + e] = nv(); vert(P.a[k * 3], -P.a[k * 3 + 2], z, 0, 0, Math.sign(N.a[k * 4 + 1]), A.a[k * 4], turn(k)); });
     }
   };
-  // A bridge is drawn 1.5 m thick. Where people pass below, it leaves them their height, as real ones do: HEAD over the floor there, as far as SLIM allows
-  const HEAD = 2.95, SLIM = .65, under = d.meta.below || [], girder = (x, y, thick) => {
+  // A bridge is drawn 1.5 m thick. Where people pass below, it leaves them their height, as real ones do: HEAD over the floor there, as far as SLIM allows. A low one is as thin as THIN, so that there is ROOM for a person
+  const HEAD = 2.95, SLIM = .65, THIN = .45, ROOM = 2.3, under = d.meta.below || [], girder = (x, y, thick) => {
     let m = 196, floor = 0; for (const [u, v, z] of under) { const e = (u - x) ** 2 + (v - y) ** 2; if (e < m) { m = e; floor = z; } } if (m === 196) return thick;
-    const thin = Math.min(thick, Math.max(SLIM, dz(x, y) - floor - HEAD)), t = Math.min(1, Math.max(0, (Math.sqrt(m) - 9) / 5)); return thin + (thick - thin) * t * t * (3 - 2 * t);
+    const high = dz(x, y) - floor, thin = Math.min(thick, Math.max(Math.min(SLIM, Math.max(THIN, high - ROOM)), high - HEAD)), t = Math.min(1, Math.max(0, (Math.sqrt(m) - 9) / 5)); return thin + (thick - thin) * t * t * (3 - 2 * t);
   };
   const railSeg = [], up = new Grow(Float32Array), ui = new Grow(Uint32Array);      // the underside once more, as what casts the bridge's shadow: the ground casts none
   const decks = [[d.deckv, d.decki, M.deck, 1.5], [d.rdeckv, d.rdecki, M.gravel, 1.8]];
@@ -271,7 +271,7 @@ function buildGround(d, ox, oy, exact) {
     let run = [];
     const flush = () => { if (run.length > 1) {
       const want = run.map(([x, y]) => dz(x, y) + up), top = kind === 2 ? tops(run, want) : want, rim = (x, y) => { let n = 0, m = 9e9; for (let i = 0; i < run.length; i++) { const e = Math.hypot(run[i][0] - x, run[i][1] - y); if (e < m) { m = e; n = i; } } return top[n]; };      // a terrace has a straight top
-      wall(run, (x, y) => Math.max(dz(x, y) - (kind === 2 ? th : girder(x, y, th)), bed(x, y) - .2), rim, stone, true); strip(right(run, -.12), right(run, .12), rim, stone, 0); if (open) bars(run, (x, y) => dz(x, y) + up); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, open ? dz(...run[i]) + RAILING : top[i] + .05, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - .8); } run = []; };      // a terrace is solid down to the ground below
+      wall(run, (x, y) => Math.max(dz(x, y) - (kind === 2 ? th : girder(x, y, th)), bed(x, y) - .2), rim, stone, true); strip(right(run, -.12), right(run, .12), rim, stone, 0); if (open) bars(run, (x, y) => dz(x, y) + up); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, open ? dz(...run[i]) + RAILING : top[i] + .05, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - Math.min(.8, girder(...run[i], th))); } run = []; };      // a terrace is solid down to the ground below
     // too low for a railing: a plain side closes the slit between the deck and the ground
     // and along the way, not across it, a curb goes on from where the railing ends
     let side = [], from = null, to = null; const way = (r, i) => { const a = r[i], b = r[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; }, curb = (q, u) => {
@@ -436,6 +436,8 @@ function shopsOf(file, ox, oy) {
   return out;
 }
 const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see facade() in materials.js
+const SCREEN = 5.5;                                     // m, the wall round the machines on a roof is thinner than this all in all, thick corners and rooms in it included
+const areaOf = (ring) => Math.abs(ring.reduce((n, v, i) => { const w = ring[(i + 1) % ring.length]; return n + v[0] * w[1] - w[0] * v[1]; }, 0)) / 2;
 const LOW = 2.75;                                       // m, a ground floor lower than this has no room for a shop front
 const TALL = 90;                                        // m, from here on a roof carries red lamps for aircraft
 const FLOOR = 3.4;                                      // m, the wall of a building with a shop in it is at least this high over the sidewalk. The laser scan measures some roofs lower, where a street climbs or the edge of the roof stands above it
@@ -537,8 +539,10 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
     const solid = z0 < st.front + 1.5, side = (k) => Math.max(...rings[0].map((v) => v[k])) - Math.min(...rings[0].map((v) => v[k]));
     if (st.style === STYLE.slab && z0 > st.front + 12 && z1 - z0 < 11 && side(0) < 14 && side(1) < 14) st = { ...st, box: true };
     // The room of the elevator has no windows. It covers a small part of the roof it stands on, a storey that is set back covers more.
-    const size = Math.abs(rings[0].reduce((n, v, i, r) => { const w = r[(i + 1) % r.length]; return n + v[0] * w[1] - w[0] * v[1]; }, 0)) / 2, room = d.pb[p - 1] === d.pb[p] && !pitchy.has(d.pb[p]) && z0 > st.front + 8 && z1 - z0 < 7 && size < .3 * roofed;
-    if (!room) roofed = size; else if (![STYLE.slab, STYLE.house, STYLE.shed].includes(st.style)) st = { ...st, style: STYLE.shed, flags: 0, front: z0 };
+    const net = areaOf(rings[0]) - rings.slice(1).reduce((n, r) => n + areaOf(r), 0), size = areaOf(rings[0]), room = d.pb[p - 1] === d.pb[p] && !pitchy.has(d.pb[p]) && z0 > st.front + 8 && z1 - z0 < 7 && size < .3 * roofed;
+    // A wall round the machines, open to the sky, has none either: pipeline/screens.py. A storey round a court is thicker.
+    const long = (r) => r.reduce((n, v, i) => { const w = r[(i + 1) % r.length]; return n + Math.hypot(w[0] - v[0], w[1] - v[1]); }, 0), screen = rings.length > 1 && z0 > st.front + 8 && z1 - z0 < 7 && 2 * net / rings.reduce((n, r) => n + long(r), 0) < SCREEN;
+    if (!room && !screen) roofed = size; else if (![STYLE.slab, STYLE.house, STYLE.shed].includes(st.style)) st = { ...st, style: STYLE.shed, flags: 0, front: z0 };
     if (g && rings.length === 1) {
       const roof_ = pitched(rings[0], g[0], g[1], z1, side(0) > 6 && side(1) > 6 ? EAVES : 0, g[2]), slopes = [], paint = { ...st, style: STYLE.house, flags: 8 }, board = st.paint < 96 && paintOf(st.paint & 7) || TRIM, quad = (c, n) => { const k = P.n / 3; for (const [x, y, z] of c) V(x, y, z, ...n, 0, 0, 0, 0, paint, board, 0); I.push(k, k + 1, k + 2, k, k + 2, k + 3); };
       // a shop needs its whole wall, so under real fronts the wall is not split at the ridge: its corner keeps the bends, [how far along, how high]

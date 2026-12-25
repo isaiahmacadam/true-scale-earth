@@ -23,6 +23,7 @@ CONDO, GLASS, SLAB, BRICK, STUCCO, HOUSE, RIBBON, SHED, STONE = range(9)
 KINDS_OF = dict(condo=CONDO, glass=GLASS, slab=SLAB, brick=BRICK, stucco=STUCCO, ribbon=RIBBON, shed=SHED, stone=STONE, piers=CONDO)      # piers: an apartment house with piers from the street to the roof between bays of glass
 WORDS = {"at", "seen", "guessed", "note", "look", "sides", "above"}
 FIELDS, SHOP_KINDS = 8, 31
+DEEP = 2                         # m that the ground at a door may lie below the foot of the wall: further down, on a bluff behind the building, the door would hang in the air or be missing
 
 
 def usual(style, high, area, shops, homes, address):
@@ -248,6 +249,7 @@ def main():
     for m, rec, wall in files.values():
         for r, w in zip(rec, wall): k = at.get(((int(r[5]), int(r[6])), int(r[7]))); taken[k].append(w.reshape(2, 2) * m["step"]); shops[k].append((w, r))
     f = ROOT / "cities" / CITY / "rooms.json"; halls = [np.array(r["at"]) for r in json.loads(f.read_text())["rooms"]] if f.exists() else []      # a room you can walk into stays where it is
+    G4 = drawn(name="ground4_low.npy"); land = lambda p: float(G4[int(np.clip(p[1] + OY - Y0, 0, G4.shape[0] - 1)), int(np.clip(p[0] + OX - X0, 0, G4.shape[1] - 1))]); steep = 0      # as the game draws it
     out, lost, count, say = collections.defaultdict(list), [], collections.Counter(), []
     for k, b in enumerate(B):
         if not b["solid"] or b["style"] == HOUSE and k not in known: continue
@@ -288,6 +290,7 @@ def main():
                     for x, y in used + [(L - .25, L)]:
                         if x - u >= least:
                             W = min(want, x - u); mid = min(max((aim - a @ t) / (d @ t), u + W / 2), x - W / 2); off = abs((a + d * mid) @ t - aim) + (want - W) * 2
+                            if b["base"] - land(a + d * mid + o * .6) > DEEP: u = max(u, y); steep += 1; continue
                             if best is None or off < best[0]: best = (off, a + d * (mid - W / 2), a + d * (mid + W / 2), walk)
                         u = max(u, y)
                 if best or again or kind not in ("lobby", "hotel", "home") or not side or not told and (high <= 22 or kind == "home") or not make_room(l, shops[k], halls, want if kind == "home" else DOOR, taken[k][len(shops[k]):]): break
@@ -310,7 +313,7 @@ def main():
         wall = np.concatenate([wall, np.array([w for _, w in own], np.int32).reshape(-1, 4)]); floors = {k: z for k, w in enumerate(wall) if (z := dock(w * .01)) is not None}; raised += len(floors)
         size += write(f"shops/{id_}.bin", dict(wall=wall.astype(np.int32).reshape(-1), rec=np.concatenate([rec, np.array([r for r, _ in own], np.int16).reshape(-1, FIELDS)]).astype(np.int16).reshape(-1)), {**{q: v for q, v in m.items() if q != "floors"}, "names": names, "step": .01, **({"floors": floors} if floors else {})})
     m, _ = read("shops.bin"); write("shops.bin", {}, dict(types=m["types"][:SHOP_KINDS] + list(KINDS), tiles=sorted(set(files) | set(out))))
-    print(aged, "office blocks got the look of their decade;", sum(count[k] for k in KINDS), "doors besides shops", dict(count), raised, "fronts on loading docks;", size >> 10, "KB in", len(set(files) | set(out)), "tiles;", len(known), "buildings that somebody described"); [print("  no room for", *x) for x in lost]
+    print(aged, "office blocks got the look of their decade;", sum(count[k] for k in KINDS), "doors besides shops", dict(count), raised, "fronts on loading docks;", steep, "places above a bluff left out;", size >> 10, "KB in", len(set(files) | set(out)), "tiles;", len(known), "buildings that somebody described"); [print("  no room for", *x) for x in lost]
 
 
 if __name__ == "__main__": main()

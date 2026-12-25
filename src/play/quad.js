@@ -1,26 +1,45 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // How the drone flies, see drone.js: as fast between the houses as high above them, a little slower on its way up and fastest on its way down,
-// and it glides to a stop. High up the wind of the city takes hold of it. It knows the city only through `space`, as float.js does.
+// and it glides to a stop. High up the wind of the city takes hold of it, and on windy days gusts push it off its way for a moment. The view leans
+// with all of that. It knows the city only through `space`, as float.js does.
 import { Float } from './float.js';
 
 export const SPEED = 12.5, BOOST = 100 / 45, UP = .1, DOWN = .15,      // m/s straight ahead, 45 km/h, how many times faster with Shift, 100 km/h, and what a climb takes off that and a descent adds to it
   FOLLOW = .55, SETTLE = .42, CLIMB = .55,                // seconds until it follows a wish and until it hovers again, and how fast it goes up a wall that is in the way, as a share of its speed
   ROOM = 1.2, CEILING = 250;                              // m: how far it stays off the walls, and how high it goes above the ground. From 260 up no cars are drawn
-const LOW = 12, HIGH = 160, CARRY = .15, SWAY = .11, NOD = .0005;      // m: from where on the wind is felt, and from where on fully; the shares of the wind that carry it along and rock it to and fro; and radians that the view swings with every m/s
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const LOW = 12, HIGH = 160, FULL = 90, CARRY = .2, SWAY = .11, NOD = .0005,       // m: from where on the wind is felt, from where on fully, and from where on gusts are; the shares of the wind that carry it along and rock it to and fro; and radians that the view swings with every m/s
+  FRESH = [6, 11], SHOVE = .55, PUSH = 1.3, BACK = 3, REST = [4, 9];    // gusts: from which wind on, in m/s, and from which on fully; the share of the wind they push with; seconds of a push, of the way back, and until the next one
+const LEAN = .008, FIGHT = .005, HOLD = .0013, SIDE = .8, MOST = .09, PAST = .9, BEAT = 3;      // radians the view leans for every m/s it is faster than a moment ago, for every m/s the wind pushes it, and for every m/s it flies through the air; how much of that sideways; at most, 5 degrees; how long the moment is, in seconds; and how quick the lean follows, in radians a second
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wave = (t) => Math.sin(Math.PI * t) ** 2, any = (n) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
 
 export class Quad extends Float {
-  constructor(...from) { super(...from); this.room = ROOM; this.t = this.nod = 0; }
+  constructor(...from) { super(...from); this.room = ROOM; this.t = this.nod = this.gusts = 0; this.since = PUSH + BACK; this.pushed = [0, 0]; this.breeze = [0, 0]; this.shove = 0; this.was = [0, 0]; this.rate = [0, 0]; }
   // All of it along the way it goes, so that climbing and flying ahead never add up. At 45 degrees both count in full, straight down is as fast as straight ahead
   speed(w) { const all = Math.hypot(w.ahead, w.side, w.up), s = all ? w.up / all : 0, k = s > 0 ? 1 - UP * Math.min(1, s * Math.SQRT2) : 1 - 2 * DOWN * s * Math.sqrt(1 - s * s); return SPEED * (w.swift ? BOOST : 1) * k * (this.calm ? .6 : 1); }
   soft(w, faster) { return (faster ? FOLLOW : SETTLE) * (this.calm ? 1.5 : 1); }
-  climbs() { return CLIMB; }
+  climbs(w) { return w.ahead || w.side ? CLIMB : 0; }      // not when only the wind presses it against a wall
   // Real ones hold their place in the wind and only rock a little; on the way it pushes them. to: m/s towards east, north and up, as wished.
   // With the steady camera there is none of it
   air(to, dt) {
-    const { wind } = this.space, h = clamp((this.high() - LOW) / (HIGH - LOW), 0, 1); if (!wind || this.calm || !h) return; this.t += dt; const { t } = this, q = wind.at(this.x, this.y, this.z, this.blown ||= {}), k = h * h * (3 - 2 * h) * q.v, c = Math.cos(wind.toward), s = Math.sin(wind.toward);
-    const go = CARRY * k * Math.min(1, Math.hypot(...to) / SPEED), side = SWAY * k * (q.side + .3 * Math.sin(t * .67)), along = go + SWAY * k * .25 * Math.sin(t * .43 + 1); to[0] += along * c - side * s; to[1] += along * s + side * c; to[2] += SWAY * k * .5 * (q.up + .3 * Math.sin(t * .53 + 2));
-    const nod = NOD * k * Math.sin(t * .59 + 3); this.a += nod - this.nod; this.nod = nod;
+    if (this.calm) return; const { wind } = this.space, x = to[0], y = to[1], h = smooth(LOW, HIGH, this.high()), soft = 1 - Math.exp(-dt / FOLLOW); this.breeze.fill(0); this.shove = 0;
+    if (wind && h) {
+      this.t += dt; const { t } = this, q = wind.at(this.x, this.y, this.z, this.blown ||= {}), k = h * q.v, c = Math.cos(wind.toward), s = Math.sin(wind.toward), blast = q.v * smooth(...FRESH, q.v) * smooth(LOW, FULL, this.high());
+      const go = CARRY * k * Math.min(1, Math.hypot(...to) / SPEED), side = SWAY * k * (q.side + .3 * Math.sin(t * .67)), along = go + SWAY * k * .25 * Math.sin(t * .43 + 1); to[0] += along * c - side * s; to[1] += along * s + side * c; to[2] += SWAY * k * .5 * (q.up + .3 * Math.sin(t * .53 + 2));
+      const nod = NOD * k * Math.sin(t * .59 + 3); this.a += nod - this.nod; this.nod = nod;
+      const g = this.shove = SHOVE * blast * this.gust(dt), way = wind.toward + 1.6 * (any(this.gusts) - .5); to[0] += g * Math.cos(way); to[1] += g * Math.sin(way); to[2] += g * .8 * (any(this.gusts + .5) - .5); this.breeze[0] = blast * c; this.breeze[1] = blast * s;
+    }
+    this.pushed[0] += (to[0] - x - this.pushed[0]) * soft; this.pushed[1] += (to[1] - y - this.pushed[1]) * soft;
   }
-  step(dt, w) { this.space.top = this.z - this.high() + CEILING; super.step(dt, w); }
+  // One gust after the other, each from a little elsewhere and as strong as it likes: 0 to 1 while it wins, then below 0 until the drone is back where it was
+  gust(dt) { this.since += dt; const { since: t, gusts: n } = this; if (t > PUSH + BACK + REST[0] + (REST[1] - REST[0]) * any(n + .25)) { this.since = 0; this.gusts++; } return t < PUSH ? this.force() * wave(t / PUSH) : t < PUSH + BACK ? -this.force() * PUSH / BACK * wave((t - PUSH) / BACK) : 0; }
+  force() { return .45 + .55 * any(this.gusts + .75); }
+  step(dt, w) { this.space.top = this.z - this.high() + CEILING; super.step(dt, w); if (!this.calm) this.tilt(dt); }
+  // A real one leans to where its motors pull it: the view tips down a little as it sets off, less at an even speed, up as it brakes, and the other way round
+  // backwards. To the side it does the same, in turns too, and it leans against the wind. All of it lies on top of where the player looks, and nearly nothing is
+  // left straight down. Nothing swings: the lean follows softly and comes to rest
+  tilt(dt) {
+    const { v, was, pushed, breeze, rate } = this, c = Math.cos(this.a), s = Math.sin(this.a), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, past = 1 - Math.exp(-dt / PAST), pull = [0, 1].map((i) => { const own = v[i] - pushed[i]; was[i] += (own - was[i]) * past; return LEAN * (own - was[i]) - FIGHT * pushed[i] + HOLD * (own - breeze[i]); });
+    const near = (l) => MOST * Math.tanh(l / MOST) * Math.cos(this.tip), lean = -near(pull[0] * c + pull[1] * s), bank = SIDE * near(pull[0] * s - pull[1] * c);
+    for (let i = 0; i < n; i++) { rate[0] += BEAT * (BEAT * (lean - this.lean) - 2 * rate[0]) * h; rate[1] += BEAT * (BEAT * (bank - this.bank) - 2 * rate[1]) * h; this.lean += rate[0] * h; this.bank += rate[1] * h; }
+  }
 }

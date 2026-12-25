@@ -3,3 +3,5 @@
 .drone .photobar { gap: 16px; font-variant-numeric: tabular-nums; } .drone b { min-width: 74px; } .drone span { min-width: 78px; color: var(--soft); } .drone [data-d=at] { min-width: 0; }
 /* On the way up the row of vehicles shows for a moment above the bar, and the list of keys stays at the side for a while */
 #ui.photo.photo:has(.drone) > :is(.ways, .card):not(.off) { opacity: 1 !important; } #ui:has(.drone) .ways { bottom: calc(max(20px, var(--sb)) + 76px); }
+/* Up, down and faster with every key that does it. With a keyboard they stay in sight while everything else fades */
+body:not(.is-touch, .is-pad) .drone ~ .rise { opacity: 1; gap: 8px; } body:not(.is-touch, .is-pad) .drone ~ .rise button { display: flex; justify-content: flex-start; gap: 6px; width: 132px; height: 46px; padding: 0 12px; border-radius: 14px; } body:not(.is-touch, .is-pad) .drone ~ .rise svg { order: -1; width: 24px; height: 24px; margin-right: 2px; } .drone ~ .rise kbd { font-size: 13px; padding: 1px 6px; }

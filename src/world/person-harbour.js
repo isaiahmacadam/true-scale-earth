@@ -4,11 +4,14 @@ import { json } from '../city/format.js';
 import { Library, layers } from './person-library.js';
 import { Batch } from './person-batch.js';
 import { pose } from './person-motion.js';
+import { borrow, rig } from './person-rig.js';
+import { WEAR } from './figures.js';
 
 const supported=new Set(['stand','standPockets','walk','easy','brisk','neat','walkPockets','easyPockets','jog','trot','jogSpot','winded']);
 export function fits(p){
   if(p.child || p.elder || p.key || p.cart || p.build==='heavy' || !supported.has(p.clip))return false;
   if(p.holds && p.holds!=='pockets')return false;
+  if(p.wear & WEAR.tote)return false;      // also while they stand or jog, or they would turn into somebody else
   if(p.run!==undefined)return true;
   if(p.moves || p.scene)return false;
   return !p.still && !p.stay && (p.role==='walk'||p.role==='visit'||p.role==='jog');
@@ -61,8 +64,11 @@ export async function harbour(scene,renderer){
   const [catalog,budget]=await Promise.all([json('./characters/catalog.json'),json('./people/load.json')]);
   const maps=layers(budget.atOnce.computer),lib=new Library(maps,renderer,catalog);
   const batch=new Batch(scene,maps),states=new WeakMap(),shown=new Set();
+  // Whoever has to hurry runs like one of our runners. Their movement comes along as soon as somebody near walks.
+  const runner=[false,true].map(woman=>catalog.find(c=>c.run&&c.woman===woman&&c.build==='slender')||catalog.find(c=>c.run&&c.woman===woman));
   return {batch,lib,states,draw(list,people={time:0},small,most,near){
     batch.begin();lib.begin();shown.clear();
+    const T=people.terrain,ground=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return Math.abs(g-z)<.32?g:z}:undefined;
     this.near=this.mid=0;
     const want=list.filter(p=>p.seen&&p.d<70&&fits(p)).sort((a,b)=>a.d-b.d);
     const used=new Map();
@@ -102,7 +108,8 @@ export async function harbour(scene,renderer){
       const row=batch.put(level,p,shape,variant);
       if(row===undefined)continue;
       if(level!=='far')this[level]++;
-      pose(batch.table.image.data,row,s,p,people.time,motion,slot);
+      const lend=R=>{const r=runner[+person.woman],m=r&&lib.need(r.name+'-motion');if(m)borrow(R,rig(m,r))};
+      pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend});
       shown.add(p);
     }
     batch.end();lib.pump();

@@ -2,6 +2,7 @@
 """Run: python3 tests/shore_test.py. A slope of rock below a quay wall goes under the water before it ends, and nothing changes elsewhere."""
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
 import numpy as np
+import shore
 from shore import bare, even, notches, runout, slopes
 
 SEA = .35; n = 40; x = np.arange(n); land = np.zeros((n, n), bool); land[:, :10] = True
@@ -21,3 +22,17 @@ raw[3, 25] = 5; assert bare(raw, dtm, heap)[3, 25] == 5 and np.isnan(bare(raw, d
 land = np.zeros((20, 20), bool); land[:, 12:] = True; fill = np.zeros_like(land); fill[:, 3:12] = True; fill[8:10, 11] = False; fill[12, 7] = False; z = np.where(fill, 2., -1.).astype(np.float32); fill, z = notches(fill, z, land); assert fill[:, 3:12].all() and not fill[:, :3].any() and np.allclose(z[8:10, 11], 2) and z[12, 7] == 2
 z[4, 6] = 5; z[14, 6] = -.8; z[:, 3:5] = 3.4; new = even(z, fill); assert new[4, 6] == 2 and new[14, 6] == 2 and np.allclose(new[:, 3:5], 3.4) and np.array_equal(new[~fill], z[~fill]), "single spikes and pits"
 print("shore ok")
+
+# a beach that ends high above the water still runs into it, and doesn't break off in the air
+for high in (.6, 1.2, 1.8, 2.4):
+    land = np.zeros((60, 60), bool); land[:20] = True; code = np.zeros((60, 60), np.uint16); code[20:28] = round((high + 1) * 100) + shore.SAND
+    z = (shore.shelve(code, land) & 1023) / 100 - 1; edge = z[20:, 30]; end = edge[edge > -.99][-1]; assert end < SEA, f"sand at {high} m ends {end:.2f} m high"
+print("beaches of every height run into the water")
+
+# a model takes the map's wall away only where it lies on the land and reaches the water. Rock that it lays into the water leaves the wall alone
+from shapely.geometry import LineString, box
+edge, wet = LineString([(0, 0), (100, 0)]), box(-10, -50, 110, 0)
+assert abs(shore.kept(edge, box(30, -4, 60, -.0), wet).length - 100) < .1, "rock in the water took the wall behind it away"
+left = shore.kept(edge, box(30, -4, 60, 8), wet); assert 100 - 30 - 1 < left.length < 100 - 30, f"{left.length:.1f} m of wall are left beside a model of 30 m"
+assert abs(shore.kept(edge, box(30, 3, 60, 8), wet).length - 100) < .1, "a model 3 m from the water took the wall away"
+print("walls end where a model begins")

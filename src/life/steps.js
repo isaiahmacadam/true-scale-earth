@@ -1,0 +1,57 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Where the two feet of somebody go. A foot that stands stays where it is. When the body goes somewhere else, for whatever reason, a foot is
+// lifted and set down again where it will be needed. This knows nothing of bones: life/footwork.js uses it for the drawn figures of life/gait.js,
+// world/person-motion.js for the people with a skeleton of their own. Map: x east, y north; a foot's own x is forward, its z to the right.
+const { sin, cos, min, max, hypot, abs, atan2, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a)); export const ease = (t) => t * t * (3 - 2 * t);
+const SIDE = [-1, 1];      // left, right
+
+// how the body goes, a little smoothed. F: what is remembered of somebody. vx, vy metres a second, turn radians a second, ax, ay how that changes
+export const body = (X, Y, z, a, vx = 0, vy = 0) => ({ x: X, y: Y, z, a, vx, vy, turn: 0, ax: 0, ay: 0, drop: 0, rest: 9, last: 0, legs: null });
+export function follow(F, X, Y, z, a, dt) {
+  const q = min(1, dt * 16), vx = (X - F.x) / dt, vy = (Y - F.y) / dt, w = wrap(a - F.a) / dt, bx = F.vx, by = F.vy; F.vx += (vx - F.vx) * q; F.vy += (vy - F.vy) * q; F.turn += (w - F.turn) * q; const s = min(1, dt * 7); F.ax += ((F.vx - bx) / dt - F.ax) * s; F.ay += ((F.vy - by) / dt - F.ay) * s; F.x = X; F.y = Y; F.a = a; F.z = z;
+}
+// long: seconds, for a step of its own; otherwise it lasts as long as the walk says. t: where in the walk it begins
+export function lift(g, long, t) { g.up0 = g.on ? 0 : g.up; g.p0 = g.p; g.on = false; g.since = 0; g.long = long; g.t = 0; g.x0 = g.x; g.y0 = g.y; g.z0 = g.z; g.y1 = g.yaw; g.zt = g.tx = g.ty = g.dp = g.du = undefined; g.sure = false; if (!long) g.from = t; g.ox = g.x - g.wx; g.oy = g.y - g.wy; }
+
+// The next moment of both feet, F.legs: on, x, y, z, yaw, up (above the ground), p (toes up). o says what the movement wants:
+// h: height. t: where in the movement they are, 0 to 1. gait: do they walk? period: seconds for two steps, k: how long the strides are, 1 as in the movement.
+// soles: per foot x, z, up, p, yaw and `stand`. land, down, share: when and where each foot comes down, and how much of the time it stands. secs, spot, quiet, leap: see footwork.js. path: a foot in the air goes the way it goes in the movement
+export function plan(F, o, dt, ground) {
+  const { h, t, gait, period, k, leap, soles, land, down, share, secs, spot, quiet, path } = o, { x: X, y: Y, z: Z, a } = F, c = cos(a), n = sin(a), go = F.vx * c + F.vy * n, fresh = !F.legs; F.legs ||= SIDE.map(() => ({ on: false, x: 0, y: 0, z: Z, yaw: 0, t: 1, long: 0, wx: 0, wy: 0, up: 0, p: 0, since: 0 })); F.rest += dt;
+  const dx = gait ? F.vx - c * go : 0, dy = gait ? F.vy - n * go : 0;
+  F.legs.forEach((g, i) => {
+    const s = soles[i], x = s.x * (gait ? k : 1); g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; g.cp = s.p; g.cup = max(0, s.up); g.stand = s.stand; g.since += dt;
+    if (fresh) { g.x = g.wx; g.y = g.wy; g.z = ground(g.x, g.y, Z); g.yaw = g.wyaw; g.on = g.stand; if (!g.on) lift(g, 0, t); }
+  });
+  if (leap && !F.leap) { F.leap = true; for (const g of F.legs) lift(g, max(.12, leap.long - leap.t)); } else if (!leap) F.leap = false;
+  // which foot has to go: in a walk as the walk says, standing when it has been left behind
+  const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
+  if (gait || spot) { F.legs.forEach((g) => { if (g.on && !g.stand) lift(g, 0, t); }); }
+  else if (!l.stand && !r.stand) F.legs.forEach((g) => { if (g.on) lift(g, 0, t); });          // a jump that belongs to the movement
+  else if (l.on && r.on && !leap) {
+    const off = [l, r].map((g) => { const x = g.wx + F.vx * .22 - g.x, y = g.wy + F.vy * .22 - g.y; return hypot(x, y) / h + abs(wrap(g.wyaw + F.turn * .15 - g.yaw)) * .16; }), side = (F.vx * n - F.vy * c);
+    if (max(...off) > (speed > .15 || abs(F.turn) > .4 ? .10 : .055) && (quiet || speed > .15)) { let i = abs(off[0] - off[1]) > .05 ? +(off[1] > off[0]) : abs(side) > .1 ? +(side > 0) : 1 - F.last; if (off[i] < .05) i = 1 - i; lift([l, r][i], clamp(.30 - speed * .055 - min(.06, abs(F.turn) * .02), .17, .30)); }
+  }
+  for (const g of F.legs) if (g.on && abs(g.z - Z) > .36 * h) lift(g, .16);          // the body went down or up a step
+  // it should stand by now, but is still on its way, as when somebody drops from a run to a walk: down with it, but not at once
+  if (gait && path) F.legs.forEach((g) => { if (!g.on && !g.long && g.stand && g.since > .06 && (t - g.from + 1) % 1 < ((land[+(g === r)] - g.from + 1) % 1) - .06) lift(g, .14); });
+  F.legs.forEach((g, i) => {
+    if (g.on) { g.up = 0; g.p = gait ? g.cp : g.p * max(0, 1 - dt * 10); return; }
+    // in the air: from where it stood to where it will be needed, a little ahead of a body that moves sideways or turns
+    let u; let left; if (g.long) { g.t += dt / g.long; u = g.t; } else { const all = ((land[i] - g.from + 1) % 1) || 1, done = (t - g.from + 1) % 1; u = done > all + .2 && all < .8 ? (done > .9 ? 0 : 1) : done / all; if (g.stand && g.since > .06) u = 1; left = (1 - min(1, u)) * all * (period || secs); }
+    u = clamp(u, 0, 1); const e = ease(min(1, u / .9)), other = F.legs[1 - i]; let X1 = g.wx, Y1 = g.wy, X0 = X1, Y0 = Y1;
+    if (gait) { const T = share * period / 2, d = down[i], b = left ?? (1 - u) * g.long, C = cos(a + F.turn * b), S = sin(a + F.turn * b), bz = d.z * h, late = g.long && path ? (t + b / period - land[i] + 2) % 1 : 0, bx = d.x * k * h - (late < share * .8 ? late * period * go : 0); if (!g.long || path || g.stand === false) { X1 = X + F.vx * b + C * bx + S * bz; Y1 = Y + F.vy * b + S * bx - C * bz; } X0 = X1; Y0 = Y1; X1 += clamp(dx * T, -.34, .34); Y1 += clamp(dy * T, -.34, .34); }
+    else { const T = leap ? 0 : (1 - u) * g.long + .20; X1 += clamp(F.vx * T, -.42, .42); Y1 += clamp(F.vy * T, -.42, .42); }
+    // never across the other leg
+    const s = SIDE[i], z = ((X1 - other.x) * n - (Y1 - other.y) * c) * s; if (other.on && z < .11 * h) { X1 += n * s * (.11 * h - z); Y1 -= c * s * (.11 * h - z); }
+    // shortly before it lands, the place is settled
+    const w = 1 - ease(clamp((u - .55) / .35, 0, 1)); g.tx = X1 = (g.tx ?? X1) + (X1 - (g.tx ?? X1)) * w; g.ty = Y1 = (g.ty ?? Y1) + (Y1 - (g.ty ?? Y1)) * w;
+    if (path && gait && !g.long) { g.x = g.wx + g.ox * (1 - e) + (X1 - X0) * e; g.y = g.wy + g.oy * (1 - e) + (Y1 - Y0) * e; g.dp ??= g.p - g.cp; g.du ??= g.up - g.cup; const f = 1 - ease(min(1, u / (.18 + .27 * min(1, abs(g.dp) * 2)))); g.p = g.cp + g.dp * f; g.up = max(0, g.cup + g.du * f); }
+    else if ((gait || spot) && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
+    else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (leap ? .10 : .035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) * (1 - min(1, abs(g.p0))) + (gait && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
+    const yaw = g.wyaw + F.turn * (gait ? share * period / 2 : .12); g.yaw = wrap(g.y1 + wrap(yaw - g.y1) * e); if (g.zt === undefined || u > .75 && !g.sure || abs(g.zt - Z) > .36 * h) { g.zt = ground(X1, Y1, Z); g.sure = u > .75; } g.z = g.z0 + (g.zt - g.z0) * e;
+    // it never brushes the ground while it still has a way to go
+    g.up = max(g.up, min(path && gait && !g.long ? .026 : .05, hypot(X1 - g.x, Y1 - g.y) * .5) * ease(min(1, u / .12)));
+    if (u >= 1 && (!gait || g.stand || g.long)) { g.on = true; g.since = 0; g.z = ground(g.x, g.y, Z); F.last = i; F.rest = 0; if (gait && !g.stand) lift(g, 0, t); }
+  });
+}

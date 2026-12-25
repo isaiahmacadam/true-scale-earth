@@ -50,7 +50,25 @@ def reaches(lines, short, rim=5., most=9.):
 def hidden(seen, ground, streets):
     """Does a tree hide the end of a walkway beside a raised street? `seen`: what the scan has around it, `ground`: the bare ground there, `streets`: heights of
     the streets nearby. Then its height is not known, and the bare ground, which may be the foot of the wall, must not stand in for it."""
-    return bool((np.asarray(seen) > ground + 3).mean() > .8 and (np.asarray(streets) > ground + 1.2).any())
+    return bool((np.asarray(seen) < ground + 1).mean() < .2 and (np.asarray(seen) > ground + 3).any() and (np.asarray(streets) > ground + 1.2).any())      # what shows between the leaves is mostly not that ground. The street itself may show there too
+
+
+def landing(line, end, scan, ground, up=1.2, near=.6, most=18.):
+    """How many metres a footbridge goes on past the end that the map gives it. The map often ends it at the foot of a mound or a bank, the scan shows it floating on over that
+    slope, until it lies on the top. With its end pinned to the foot, the whole bridge was laid metres too low. `end`: 0 or -1, `scan`, `ground`: heights at places x, y.
+    -> 0 where it lies on the ground already, or where the scan loses it: at a house, below trees."""
+    c = shapely.get_coordinates(line); p = c[end]; a = shapely.get_coordinates(line.interpolate(min(3, line.length) if end == 0 else -min(3, line.length)))[0]; u = (p - a) / max(np.hypot(*(p - a)), 1e-6)
+    s = np.arange(0, most, .5); o = np.arange(-1.25, 1.3, .5); x, y = p[0] + u[0] * s, p[1] + u[1] * s; v = np.percentile(scan(x[:, None] - u[1] * o, y[:, None] + u[0] * o), 25, axis=1); room = v - ground(x, y)
+    if not room[0] > up: return 0.
+    level, lost = v[0], 0
+    for k in range(1, len(s)):
+        if not abs(v[k] - level) < .5:          # a railing's post, a low branch or somebody who stood there
+            lost += 1
+            if lost > 2: return 0.
+            continue
+        level, lost = v[k], 0
+        if room[k] < near: return float(s[k])
+    return 0.
 
 
 def alongside(hit, after):

@@ -7,3 +7,4 @@ laspy[lazrs]
 mapbox_earcut
 scikit-image
 requests
+deflate
