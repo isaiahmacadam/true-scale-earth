@@ -2,7 +2,7 @@
 // 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
 import { json } from '../city/format.js';
 import { Library, layers } from './person-library.js';
-import { Batch } from './person-batch.js';
+import { Batch, MOST } from './person-batch.js';
 import { pose } from './person-motion.js';
 
 const supported=new Set(['stand','standPockets','walk','easy','brisk','neat','walkPockets','easyPockets','jog','trot','jogSpot','winded']);
@@ -62,8 +62,8 @@ export async function harbour(scene){
         states.set(p,s);used.set(s.id,1);used.set(s.person.name,(used.get(s.person.name)||0)+1);
       }
       const {person,id,variant}=s,key=person.name+'-';
-      const close=p.d<near && this.near<Math.min(most[0],5);
-      const textured=(close || (p.d<Math.min(small,33)&&this.mid<Math.min(most[1],16))) &&
+      const close=p.d<near && this.near<Math.min(most[0],MOST.near);
+      const textured=(close || (p.d<Math.min(small,33)&&this.mid<Math.min(most[1],MOST.mid))) &&
         (lib.pictures.size<maps.image.depth || lib.pictures.has(id));
       const motion=lib.need(key+'motion');
       let level='far',shape,slot=-1;
@@ -72,7 +72,7 @@ export async function harbour(scene){
         slot=lib.resident.get(id)??-1;
         level=close?'near':'mid';
         shape=lib.need(key+level);
-        if(!shape && close && this.mid<Math.min(most[1],16) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
+        if(!shape && close && this.mid<Math.min(most[1],MOST.mid) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
       }
       if(!shape||slot<0){
         if(textured&&!lib.retry(id)&&!lib.retry(key+level)&&!lib.files.has(key+'far'))continue;

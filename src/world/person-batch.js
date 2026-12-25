@@ -83,12 +83,14 @@ export function slim(model, variant) {
   for(let i=0;i<model.n;i++) for(let c=0;c<3;c++) blink[3*i+c]=model.color[from+4*i+c]-128;
   return {weight:model.light,blink};
 }
+// how many are drawn at once in each version. A place costs 132, 48 and 8 KB, whether somebody is there or not
+export const MOST={near:4,mid:14,far:40};
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
     this.slots=[];
     let n=0,indices=0;
-    for(const [level,cap,vertices,tris] of [['near',5,4016,5350],['mid',16,1584,1420],['far',48,264,310]]) {
+    for(const [level,cap,vertices,tris] of [['near',MOST.near,4016,5350],['mid',MOST.mid,1584,1420],['far',MOST.far,264,310]]) {
       for(let i=0;i<cap;i++){
         this.slots.push({level,start:n,row:this.slots.length,vertices});
         n+=vertices; indices+=tris*3;
