@@ -17,5 +17,6 @@ export class Unlock {
   rest() { this.el?.pause(); }
 }
 
-// what to tell a player there, once and beside the volumes, in case the way above fails
+// what to tell a player there, in case the way above fails: a few words once on a ride, and all of it beside the volumes
+export const HUSHED = 'No sound? Check silent mode.';
 export const MUTED = 'No sound? Switch off silent mode in Control Center, and turn the volume up.';
