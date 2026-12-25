@@ -2,6 +2,7 @@
 node_modules/
 dist/
 before.json
+.invite.json
 __pycache__/
 *.pyc
 .DS_Store

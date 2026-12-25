@@ -17,7 +17,8 @@
     "speed": "node tools/check-speed.mjs",
     "tasks": "node tools/tasks.mjs",
     "compare-models": "node tools/compare-models.mjs",
-    "photos": "node tools/photo-spots.mjs"
+    "photos": "node tools/photo-spots.mjs",
+    "invite": "node tools/invite.mjs"
   },
   "dependencies": {
     "@fontsource-variable/figtree": "^5.3.1",

@@ -23,7 +23,8 @@ function scatterTexture() {
     }
   };
   // maple leaves with five points and a stalk, plain pointed leaves, both about 8 cm long, and petals of 2 cm
-  const maple = (u, v) => { const d = Math.hypot(u, v), a = Math.atan2(v, u); let e = .3; for (const [at, l, w] of [[0, 1, .5], [.95, .84, .42], [-.95, .84, .42], [1.95, .5, .4], [-1.95, .5, .4]]) e = Math.max(e, l * (1 - .72 * Math.min(1, Math.abs(a - at) / w))); return d < e || (u < 0 && u > -1 && Math.abs(v) < .05); };
+  const POINTS = [0, 1, .5, .95, .84, .42, -.95, .84, .42, 1.95, .5, .4, -1.95, .5, .4];      // of each: its direction, how long and how wide it is. One plain list, because this is asked a million times
+  const maple = (u, v) => { const d = Math.hypot(u, v), a = Math.atan2(v, u); let e = .3; for (let k = 0; k < 15; k += 3) e = Math.max(e, POINTS[k + 1] * (1 - .72 * Math.min(1, Math.abs(a - POINTS[k]) / POINTS[k + 2]))); return d < e || (u < 0 && u > -1 && Math.abs(v) < .05); };
   const plain = (u, v) => Math.abs(u) < 1 && Math.abs(v) < .4 * Math.pow(Math.cos(u * 1.5708), .8);
   draw(0, 1900, 10.5, (u, v, i) => i % 5 < 2 ? maple(u, v) : plain(u, v)); draw(2, 2300, 3, (u, v) => u * u + v * v * 1.9 < 1);
   const both = new Uint8Array(data.length * 2); both.set(data); both.set(scraps(S, r), data.length);      // the second layer: what people drop

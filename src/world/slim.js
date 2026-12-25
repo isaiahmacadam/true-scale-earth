@@ -36,10 +36,10 @@ function number(c, k) {
 }
 
 export function unfold(d) { const a = d % SIDE / HALF - 1, b = Math.floor(d / SIDE) / HALF - 1, z = 1 - Math.abs(a) - Math.abs(b), t = Math.max(-z, 0), x = a - (a < 0 ? -t : t), y = b - (b < 0 ? -t : t), l = Math.hypot(x, y, z); return [x / l, y / l, z / l]; }
-// a direction to its number: of the four points around it, the one that is nearest
+// a direction to its number: of the four points around it, the one that is nearest. The same sums as in unfold(), without a list for each: this runs for every corner of every building
 export function fold(x, y, z) {
-  const l = HALF / (Math.abs(x) + Math.abs(y) + Math.abs(z) || 1); let a = x * l, b = y * l, best = -2, d = 0; if (z < 0) [a, b] = [(HALF - Math.abs(b)) * (a < 0 ? -1 : 1), (HALF - Math.abs(a)) * (b < 0 ? -1 : 1)];
-  a = Math.floor(a + HALF); b = Math.floor(b + HALF); for (let k = 0; k < 4; k++) { const e = Math.min(a + (k & 1), SIDE - 1) + Math.min(b + (k >> 1), SIDE - 1) * SIDE, u = unfold(e), near = u[0] * x + u[1] * y + u[2] * z; if (near > best) { best = near; d = e; } } return d;
+  const l = HALF / (Math.abs(x) + Math.abs(y) + Math.abs(z) || 1); let a = x * l, b = y * l, best = -2, d = 0; if (z < 0) { const was = a; a = (HALF - Math.abs(b)) * (a < 0 ? -1 : 1); b = (HALF - Math.abs(was)) * (b < 0 ? -1 : 1); }
+  a = Math.floor(a + HALF); b = Math.floor(b + HALF); for (let k = 0; k < 4; k++) { const e = Math.min(a + (k & 1), SIDE - 1) + Math.min(b + (k >> 1), SIDE - 1) * SIDE, p = e % SIDE / HALF - 1, q = Math.floor(e / SIDE) / HALF - 1, w = 1 - Math.abs(p) - Math.abs(q), t = Math.max(-w, 0), u = p - (p < 0 ? -t : t), v = q - (q < 0 ? -t : t), long = Math.hypot(u, v, w), near = u / long * x + v / long * y + w / long * z; if (near > best) { best = near; d = e; } } return d;
 }
 // The same for the material: `color`, `kit` and `normal` read what the corner's number stands for. three.js shades a shape without
 // a `normal` attribute flat, facet by facet, unless both halves of the shader are told that there is one.

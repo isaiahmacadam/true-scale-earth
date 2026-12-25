@@ -53,12 +53,12 @@ export function only(list, scene, camera, draw) {
 const SOON = 8000, SAYS = 60000;
 const EAGER = globalThis.eager || 2500;                 // ms. tools/check-stalls.mjs gives more: without a graphics card each one takes ten times as long there
 const FEW = 3, REST = 100, BRIEF = 20;                  // so many are translated at the same time once the city is open, and ms between two, or while nobody rides
-const AHEAD = 12;                                       // before it
+const AHEAD = 12;                                       // before it. A phone that ran out of memory gets fewer, see `ahead`
 // What may come a moment after the city has opened, by the name its material gives to its program: things people look at from close by. Everything
 // else is waited for, also what nobody has thought of yet: a city without houses is no city.
 const LATER = /^(kit|kitboat|kitbike|kitmoving|kitprop|kitcopies|kitship|kitlace|kitdog|kitblock|cloth|flag|mast|wire|people|kitsmall|paint|shops|siteglass0\.3)$/;
 export const later = (o) => [o.material].flat().every((m) => LATER.test((m.customProgramCacheKey?.() ?? '').replace(/ firm$/, '')));
-export function preparing({ renderer, scene, camera, draw, bare = draw, patience = renderer.extensions?.has?.('KHR_parallel_shader_compile') ? SAYS : SOON }) {
+export function preparing({ renderer, scene, camera, draw, bare = draw, patience = renderer.extensions?.has?.('KHR_parallel_shader_compile') ? SAYS : SOON, ahead = AHEAD }) {
   const done = new Set(), used = new Set(), gl = renderer.getContext?.(), hidden = new Map(); let count = 0;
   const translate = (list) => within(renderer.compileAsync({ traverse: (f) => list.forEach(f), traverseVisible() {} }, camera, scene), patience).catch((e) => console.error('surfaces', e));
   // the card works on its own time: has it really drawn what it was given?
@@ -75,7 +75,7 @@ export function preparing({ renderer, scene, camera, draw, bare = draw, patience
         if (all && (!left && !(eager() > 1) || performance.now() > all)) { for (const o of [...coming, ...ready]) for (const k of names(o)) done.delete(k); return hide(others()); }
         if (!left) { said(1); if (enough()) { if (!all && !eager()) return; all ||= performance.now() + EAGER; } await pause(50); continue; }
         if (!all && over() && [...open, ...coming, ...ready].every(later)) { if (eager()) all = performance.now() + EAGER; else return hide(new Set([...[...open, ...coming, ...ready].flatMap(names), ...others()])); }      // also what stands beside the picture: the first look around would have to wait for it
-        for (const o of open.slice(0, Math.max(0, AHEAD - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
+        for (const o of open.slice(0, Math.max(0, ahead - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
         if (!ready.length) { await Promise.race([new Promise((go) => { wake = go; }), pause(250)]); continue; }
         const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, all ? bare : draw); for (const o of lot) used.add(alike(o)); await through(); count += lot.length; if (!all) said(count / (count + left - lot.length));
         const ms = performance.now() - t; few = ms > LONG ? Math.max(1, few >> 1) : ms < SHORT ? Math.min(MOST, few * 2) : few;
