@@ -3,12 +3,12 @@
 // a deck, a flight of steps or a bridge. Rocks also stay a hand's breadth below, so that nobody sees them touch.
 // Looks at every tile as the game builds it, and at every surface of the landmark models. usage: node tools/check-through.mjs [city]
 import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
-import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { KINDS, propModels } from '../src/world/props.js'; import { Site } from '../src/world/site.js'; import { Patches } from '../src/city/patches.js'; import { readBoats } from '../src/world/fleet.js';
+import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { KINDS, propModels } from '../src/world/props.js'; import { Site } from '../src/world/site.js'; import { Patches, levels } from '../src/city/patches.js'; import { readBoats } from '../src/world/fleet.js';
 
 const ROCKY = /^(rock|riprap|log)/, DOCK = .95, BELOW = .1, UP = .4;      // UP: this much of a foot may be in the paving, a bench on a slope or a post on a step
 
 // heights of every surface at one place, not only the one that carries you
-const surfaces = (all, x, y) => (all.get(Math.floor(x / 4) * 65536 + Math.floor(y / 4)) || []).flatMap(({ one, name }) => one.levels(x, y).map((h) => [h, name]));      // the squares are those of src/city/patches.js
+const surfaces = (all, x, y) => (all.get(Math.floor(x / 4) * 65536 + Math.floor(y / 4)) || []).flatMap(({ one, name }) => levels(one, x, y).map((h) => [h, name]));      // the squares are those of src/city/patches.js
 
 // does something that reaches from z0 to z1 go through a surface at height s?
 export const through = (z0, z1, s, rocky) => s > z0 + (rocky ? 0 : UP) && s < z1 + (rocky ? BELOW : 0);

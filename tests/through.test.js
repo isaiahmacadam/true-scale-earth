@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Nothing comes up through what people walk on, and boulders on the shore look like broken stone, not like balls.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { through } from '../tools/check-through.mjs'; import { propModels } from '../src/world/props.js'; import { Patches } from '../src/city/patches.js';
+import { through } from '../tools/check-through.mjs'; import { propModels } from '../src/world/props.js'; import { Patches, levels } from '../src/city/patches.js';
 
 test('a rock may not touch a deck, a post may stand on one and a tree may end below it', () => {
   assert.ok(through(0, 1.2, .9, true), 'a rock through the deck'); assert.ok(through(0, .85, .9, true), 'a rock that touches from below'); assert.ok(!through(0, .7, .9, true), 'a rock well below');
@@ -10,7 +10,7 @@ test('a rock may not touch a deck, a post may stand on one and a tree may end be
 
 test('two decks over one place are both found, in metres', () => {
   const p = new Patches(); for (const z of [3, 7.5]) p.add([-9, -9, z], [9, -9, z], [-9, 9, z + 1], true);
-  assert.deepEqual(p.levels(-9, 0).map((h) => +h.toFixed(3)).sort(), [3.5, 8]); assert.deepEqual(p.levels(8, 8), [], 'beside the triangle, in a square that it touches'); assert.deepEqual(p.levels(99, 99), []);
+  assert.deepEqual(levels(p, -9, 0).map((h) => +h.toFixed(3)).sort(), [3.5, 8]); assert.deepEqual(levels(p, 8, 8), [], 'beside the triangle, in a square that it touches'); assert.deepEqual(levels(p, 99, 99), []);
 });
 
 test('boulders have flat faces of several greys, a dark foot, no hole above the ground and few triangles', () => {
