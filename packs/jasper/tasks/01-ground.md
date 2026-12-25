@@ -14,7 +14,7 @@ Make the true ground of the town and the valley floor beside it. Everything else
 3. Add the scan tiles for the new area. `lidar_tiles.txt` holds the scan of 2024 (`PC/Jasper_2024`), `lidar_fill.txt` the one of 2019 (`NRCAN/Jasper_Park_2019_2`), which only fills squares that 2024 doesn't reach. Choose by the corners in each file's header, never by its name alone. `PC/Jasper_2025` was flown on 16 October 2025 and doesn't reach the town centre: use it where it is newer.
 4. Compare the ground with both scans, and look at every place that differs by more than 1 m.
 5. Look at the streets: names, widths, sidewalks, crossings, the underpass and bridges. Mistakes in the map itself are repaired in OpenStreetMap by somebody who knows, not here.
-6. Repair what the robot's rides find: `node tools/world-checks.mjs <job> jasper`, each a minute or less. In the first map of 25 December 2026 these were above their limit, which stays as it is:
+6. Repair what the robot's rides find: `node tools/world-checks.mjs <job> jasper`, each a minute or less. In the first, smaller map of 25 December 2026 (2.4 by 2.8 km) these were above their limit, which stays as it is:
 
 | Job | What it found | Limit |
 |---|---|---|
