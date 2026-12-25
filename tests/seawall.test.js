@@ -59,6 +59,12 @@ test('no railing stands across a path, and the sides of footbridges have no corn
   assert.equal(wrong.length, 0, wrong.map(sayRailing).join('; '));
 });
 
+test('the granite wall is open where a pier begins', () => {
+  const { wharves } = JSON.parse(readFileSync(new URL('../cities/vancouver/models/wharves.json', import.meta.url))), within = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < (p[j][0] - p[i][0]) * (y - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; }; let open = 0;
+  for (const w of walls) for (let i = 1; i < w.length; i++) { const [ax, ay, path, , cap] = w[i - 1], [bx, by] = w[i], x = (ax + bx) / 2, y = (ay + by) / 2; if (!wharves.some(([, p]) => within(p, x, y))) continue; open++; assert.ok(cap + TALL < path + .12, `a slab across the pier at ${x.toFixed(1)}, ${y.toFixed(1)}`); }
+  assert.ok(open > 2, `${open} slabs at a pier`);
+});
+
 test('what stops a rider at the granite slabs stays at the slabs, and never runs across the city', () => {
   const W = new Solid(), all = new Set(); new Seawall({ add() {} }, raw('seawall.bin'), { city: W }); for (const l of W.walls.values()) for (const w of l) all.add(w);
   assert.ok(all.size > 500, `${all.size} pieces`); for (const w of all) { assert.ok(Math.hypot(w.bx - w.ax, w.by - w.ay) < 20, `from ${w.ax}, ${w.ay} to ${w.bx}, ${w.by}`); assert.ok(w.top - w.bot > .3 && w.top - w.bot < 6, `from ${w.bot} up to ${w.top}`); }

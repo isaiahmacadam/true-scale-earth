@@ -7,7 +7,8 @@ Reads and changes only what 09_pack.py wrote. 18_beaches.py calls close_all() fi
 python pipeline/seams.py vancouver"""
 import json
 import numpy as np
-import camber, container
+import camber, container, overhead
+from common import OX, OY, X0, Y0
 from scipy import ndimage as ndi
 
 SAND, UNDER, KERB = 1024, 2048, .15                             # as in shore.py and src/city/tile.worker.js
@@ -53,16 +54,17 @@ def edges(L, W, h, g):
     return e, np.where(e & (low < 90), np.repeat(np.repeat(g, FINE, 0), FINE, 1) - low, 0), ndi.maximum_filter(np.isfinite(s) & ~L, 5)
 
 
-def close(L, W, h, g):
-    """Lets the strip h come up to the land wherever its edge is open. g: height of the land as drawn, one per metre."""
-    e, drop, strip = edges(L, W, h, g); bad = (drop > DROP) & strip & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)
+def close(L, W, h, g, top=99):
+    """Lets the strip h come up to the land wherever its edge is open. g: height of the land as drawn, one per metre. top: how high rock may
+    reach below a walkway or a bridge; a beach may run up to a deck."""
+    e, drop, strip = edges(L, W, h, g); bad = (drop > DROP - .1) & strip & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)
     if not bad.any(): return h
     # all of the open edge around a fault, not only where it is deep: so the bank runs out evenly to both sides
     e &= ndi.distance_transform_edt(~bad) / FINE < 4; far, (j, i) = ndi.distance_transform_edt(~e, return_indices=True); at = lambda a: np.pad(a, ((0, 1), (0, 1)), "edge")[::FINE, ::FINE]
     G = np.pad(g, ((0, 1), (0, 1)), "edge"); edge = at(np.repeat(np.repeat(g, FINE, 0), FINE, 1)[j, i]); d = at(far) / FINE; inside = at(L); z = np.where(h > 0, (h & 1023) / 100 - 1, -1.); near = d < 14
-    up = np.where(inside, np.where(d < 3, G - .04, -1), edge - .04 - np.maximum(d - .4, 0) * STEEP); new = (up > z + .005) & near & ((h > 0) | (up > -.7) & ~inside | inside & (d < 1.5))
+    up = np.where(inside, np.where(d < 3, G - .15, -1), edge - .04 - np.maximum(d - .4, 0) * STEEP)
+    own = (h > 0) & (h & UNDER == 0); share = ndi.gaussian_filter((own & (h & SAND > 0)).astype(np.float32), 2) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 2), 1e-4); up = np.where(share > .4, up, np.minimum(up, top)); new = (up > z + .005) & near & ((h > 0) | (up > -.7) & ~inside | inside & (d < 1.5))
     # sand where most of the strip around it is sand
-    own = (h > 0) & (h & UNDER == 0); share = ndi.gaussian_filter((own & (h & SAND > 0)).astype(np.float32), 2) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 2), 1e-4)
     code = np.clip(np.round((up + 1) * 100), 1, 1000).astype(h.dtype) + np.where(share > .4, SAND, 0).astype(h.dtype) + np.where(inside, UNDER, 0).astype(h.dtype); return np.where(new, code, h)
 
 
@@ -82,6 +84,8 @@ class City:
             m, d = read(out / f"tiles/{t[0]}_{t[1]}.bin"); x, y = man["grid"][0] + t[0] * T - self.E0, man["grid"][1] + t[1] * T - self.N0; w = (slice(y * FINE, (y + T) * FINE), slice(x * FINE, (x + T) * FINE)); self.L[w] = land(d, T); self.W[w] = walls(d, T)
             if d["fore"].size: q = np.cumsum(d["fore"].reshape(T + 1, T + 1).astype(np.int32), axis=1) & 65535; o = self.h[y:y + T + 1, x:x + T + 1]; o[:] = np.maximum(o, q); self.data[t[0], t[1]] = (x, y)
 
+        t = overhead.caps(); j, i = self.N0 - (Y0 - OY), self.E0 - (X0 - OX); self.top = t[int(j):int(j) + H + 1, int(i):int(i) + W + 1]
+
     def settled(self): self.low = np.where(self.high, 99, self.low)      # nothing to close there
 
     def windows(self):
@@ -90,12 +94,12 @@ class City:
         for y in range(0, H, S):
             for x in range(0, W, S):
                 a, b, c, d = max(y - R, 0), min(y + S + R, H), max(x - R, 0), min(x + S + R, W); h = self.h[a:b + 1, c:d + 1]
-                if h.any(): yield (a, b, c, d), (slice(y - a, y - a + S), slice(x - c, x - c + S)), self.L[a * FINE:b * FINE, c * FINE:d * FINE], self.W[a * FINE:b * FINE, c * FINE:d * FINE], h, self.low[a:b, c:d]
+                if h.any(): yield (a, b, c, d), self.top[a:b + 1, c:d + 1], (slice(y - a, y - a + S), slice(x - c, x - c + S)), self.L[a * FINE:b * FINE, c * FINE:d * FINE], self.W[a * FINE:b * FINE, c * FINE:d * FINE], h, self.low[a:b, c:d]
 
     def faults(self):
         """[x, y, drop] for every half metre of open edge above the strip. Higher land than HIGH m ends at the granite wall of the seawall (seawall.bin) or at a landing, which this doesn't know."""
         out = []
-        for (a, b, c, d), (v, u), L, W, h, g in self.windows():
+        for (a, b, c, d), _, (v, u), L, W, h, g in self.windows():
             e, drop, strip = edges(L, W, h, g); k = np.zeros_like(e); k[v.start * FINE:v.stop * FINE, u.start * FINE:u.stop * FINE] = True; j, i = np.nonzero((drop > DROP + .05) & strip & k & (np.repeat(np.repeat(g, FINE, 0), FINE, 1) < HIGH)); out += [(c + (q + .5) / FINE + self.E0, a + (p + .5) / FINE + self.N0, float(drop[p, q])) for p, q in zip(j, i)]
         return out
 
@@ -105,8 +109,8 @@ def close_all(out, man, read, low, write):
     c = City(out, man, read, low); c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = even(c.h, man["seaLevel"])
     for _ in range(2):                                   # what closes one gap can leave a small one at its own end
         new = c.h.copy()
-        for (a, b, x, d), (v, u), L, W, h, g in c.windows():
-            q = close(L, W, h, g); v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1); new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
+        for (a, b, x, d), top, (v, u), L, W, h, g in c.windows():
+            q = close(L, W, h, g, top); v, u = slice(v.start, min(v.stop, b - a) + 1), slice(u.start, min(u.stop, d - x) + 1); new[a + v.start:a + v.stop, x + u.start:x + u.stop] = q[v, u]
         c.h = new
     for (i, j), (x, y) in c.data.items():
         w = (slice(y, y + T + 1), slice(x, x + T + 1))

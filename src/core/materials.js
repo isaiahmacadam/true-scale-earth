@@ -358,6 +358,9 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
     fc = era == 1. ? vec3(.52, .55, .54) : kind < .3 ? vec3(.30, .33, .35) : vec3(.10, .12, .14); if (!punched && !terrace && kind > .35) pane = .72;
     gt = era == 1. ? mix(vec3(.36, .66, .60), vec3(.44, .66, .68), kind) : era == 3. ? mix(vec3(.40, .58, .72), vec3(.50, .60, .66), kind) : mix(vec3(.34, .62, .66), vec3(.34, .54, .74), kind);
     f0 = era == 1. ? .09 : mix(.10, .19, h11(seed * 4.3)); wavy = .006; bulge = .008;
+    if (int(vC.a * 255. + .5) > 11) {                     // piers of brick or stone from the street to the roof between bays of greenish glass, seen on a photo
+      bool pier = !terrace && n > 2. && mod(ci, 3.) == 1.; punched = pier; w = pier ? vec4(.75, .7, bw - .75, 2.3) : vec4(.03, .13, bw - .03, fh - .12); mull = pier ? 0. : bw / 3.; frame = .05; if (pier) slab = 0.; else if (int(vC.a * 255. + .5) % 12 != 9) wallc = vec3(.30, .30, .29); pane = 0.; f0 = .07; fc = vec3(.09, .10, .10); gt = mix(vec3(.42, .64, .56), vec3(.46, .64, .60), kind);
+    }
   }
   else if (st == 1) {
     bool bands = make >= .34 && make <= .58; w = vec4(.0, bands ? .95 : make > .80 ? .55 : .80, bw, fh - (bands ? .25 : .10)); frame = bands ? .05 : .028; mull = 0.; gt = clamp(vC.rgb * 1.6, vec3(.10), vec3(.9)); wallc = vC.rgb * .5 + .03; lay = ${L('plaster')}; fc = barc; blank = crown;

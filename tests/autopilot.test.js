@@ -27,12 +27,12 @@ test('an automatic walk or ride never swings the view, with even pictures and wi
     let fast = 0, jumps = 0, minutes = 0, looks = 0, gone = 0;
     for (let k = 7; k < rows.length; k += Math.ceil(rows.length / 16)) {
       const { line } = rows[k]; line.at(line.L / 2, 0, at); const r = new Rider({ near: () => [], wallsNear: () => [], man: { extent: [-1e5, -1e5, 1e5, 1e5] } }, { ground: () => 0, surface: () => 0 }); r.walk = walk; r.place(at.x, at.y); r.a = at.a;
-      const p = new Autopilot(r, w.man, net), c = new PerspectiveCamera(64), h = new Head(c), inp = controls(); p.on = true; p.start(); h.reset(r.a); let yaw = null, rate = 0;
+      const p = new Autopilot(r, w.man, net), c = new PerspectiveCamera(64), h = new Head(c), inp = controls(); p.on = true; p.start(); h.reset(r.a); let yaw = null, rate = 0, far = 0;
       for (let t = 0, i = 0; t < 60; i++) {
         const dt = gaps[i % gaps.length]; t += dt; p.drive(dt, inp); r.update(dt, inp); h.update(dt, r, { base: 64, glance: inp.glance, alone: true }); c.rotation.setFromQuaternion(c.quaternion, 'YXZ'); looks = Math.max(looks, Math.abs(turn(c.rotation.y + Math.PI / 2 - r.a)));
-        const now = yaw === null ? 0 : turn(c.rotation.y - yaw) / dt; if (t > 2) { fast = Math.max(fast, Math.abs(now) * 57.3); if (Math.abs(now - rate) > .3) jumps++; } rate = now; yaw = c.rotation.y;
+        const now = yaw === null ? 0 : turn(c.rotation.y - yaw) / dt; if (t > 2) { fast = Math.max(fast, Math.abs(now) * 57.3); if (Math.abs(now - rate) > .3) jumps++; } rate = now; yaw = c.rotation.y; far = Math.max(far, Math.hypot(r.x - at.x, r.y - at.y));
       }
-      minutes++; gone += Math.hypot(r.x - at.x, r.y - at.y) > 15;
+      minutes++; gone += far > 25;      // at any time, so farther than the 15 m asked for at the end before: a walk may lead back to where it began
     }
     const said = `${walk ? 'on foot' : 'on wheels'}, ${gaps.length} lengths of picture: ${fast.toFixed(0)}° a second at most, ${jumps} jolts in ${minutes} minutes, looked aside by ${looks.toFixed(2)}, ${gone} of ${minutes} got away`; if (process.env.SAY) console.log(said);
     assert.ok(fast < most, said); assert.ok(jumps <= minutes, said); assert.ok(looks > .3, said); assert.ok(gone > minutes * .8, said);

@@ -46,6 +46,8 @@ export class People {
     if (q?.box && (Q.x < q.box[0] || Q.y < q.box[1] || Q.x > q.box[2] || Q.y > q.box[3])) q = null; w.area = sea_ ? P.seawall : q || (name ? { busy: 1, peak: 'all' } : P.paths) || { busy: 1, peak: 'all' }; w.place = sea_ ? 'seawall' : name;
   }
   weight(w) { return w.ok && w.kind !== 1 && w.line.L > 5 ? w.line.L * w.area.busy * at(HOURS[w.area.peak] || HOURS.all, this.hour) : 0; }
+  // whoever they gathered around is somewhere else now: a new crowd is there at once
+  leave() { this.at = [1e9, 0]; }
   gather(me) {
     const moved = hypot(me.x - this.at[0], me.y - this.at[1]), v = this.city.version; if (moved > 400) { this.clear(); this.fresh = true; }
     if (moved > 30 || (this.version !== v && this.frame % 30 === 0)) { this.at = [me.x, me.y]; this.version = v; this.near = this.net.around(this.net.wgrid, me.x, me.y, REACH + 20); this.todo = this.near.filter((w) => !w.done); this.furnish(me); this.sum = -1; }

@@ -19,7 +19,7 @@ float surfaceAt(vec2 p){ return uSeaY + swell(p, distance(p, uFine.xy)) + ripple
 vec4 onWater(vec3 q){ vec4 m = viewMatrix * vec4(q, 1.); float l = length(m.xyz), low = max((cameraPosition.y - q.y) / l, .02); m.xyz *= 1. - min(.02 + .035 / low, l * .3) / l; return projectionMatrix * m; }`;
 // How the water at p looks from the eye: how much of it is mirror, and the colour below the mirror. The same sums as in water.js.
 export const GLANCE = /* glsl */`
-float mirrorAt(vec2 p, vec3 v, vec2 more, out vec3 n){ float far = distance(p, uFine.xy); vec3 q3 = ruffle(p, smoothstep(uFine.z * .45, uFine.z * .95, far), exposed(p)); vec2 g = q3.xy + swellSlope(p, far) + more; float s2 = q3.z + .0005, sd = sqrt(s2); vec2 lean = normalize(v.xz + 1e-5) * min(s2 / max(-v.y, .05), .16); n = normalize(vec3(-g.x - lean.x, 1., -g.y - lean.y)); return .02 + .98 * pow(1. - clamp(dot(-v, n), 0., 1.), 5. * exp(-2.69 * sd)) / (1. + 22.7 * s2 / sqrt(sd)); }
+float mirrorAt(vec2 p, vec3 v, vec2 more, out vec3 n){ float far = distance(p, uFine.xy); vec3 q3 = ruffle(p, smoothstep(uFine.z * .45, uFine.z * .95, far), exposed(p), sheltered(p).y); vec2 g = q3.xy + swellSlope(p, far) + more; float s2 = q3.z + .0005, sd = sqrt(s2); vec2 lean = normalize(v.xz + 1e-5) * min(s2 / max(-v.y, .05), .16); n = normalize(vec3(-g.x - lean.x, 1., -g.y - lean.y)); return .02 + .98 * pow(1. - clamp(dot(-v, n), 0., 1.), 5. * exp(-2.69 * sd)) / (1. + 22.7 * s2 / sqrt(sd)); }
 vec3 deepWater(){ return vec3(.020, .047, .046) * (uHorizon * .9 + uSunCol * .12) * (1. - uNight * .75) + uNight * vec3(.0021, .0026, .0034); }`;
 
 // move: GLSL that poses `transformed` and `objectNormal` by the four numbers of `tone`; skin: GLSL with a function

@@ -17,6 +17,6 @@ export class SeaLife {
   call(who = 'orcas', me = this.me) { return who === 'orcas' && !!me && !!this.orcas?.call(me.x, me.y); }
   // boats: everything else that moves on the water, each [x, y, height, speed]
   update(dt, me, when, boats = []) {
-    this.me = me; const t = this.waters.threats; t.length = 0; t.push([me.x, me.y, me.z, Math.abs(me.v || 0), !me.walk && me.spec?.move && !me.spec.bird ? 1 : 0]); t.push(...boats); this.waters.around(me.x, me.y, dt); for (const a of this.all) a.update(dt, me, when);
+    this.me = me; const t = this.waters.threats; t.length = 0; if (!me.nobody) t.push([me.x, me.y, me.z, Math.abs(me.v || 0), !me.walk && me.spec?.move && !me.spec.bird ? 1 : 0]); t.push(...boats); this.waters.around(me.x, me.y, dt); for (const a of this.all) a.update(dt, me, when);
   }
 }

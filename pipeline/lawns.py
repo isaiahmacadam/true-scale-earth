@@ -22,6 +22,7 @@ SMALL = 30                   # m2
 SHADE = 7                    # m: how far the open ground beside a tree speaks for the ground below it
 SLIVER = 1.6                 # m: no strip of paving narrower than this along a lawn
 BLOCK, RIM = 400, 40        # cells: the lawns are outlined in squares of this size, with this much around them
+SEAM = .12                   # m: how far the outline of a lawn may be off
 PART = 2000                  # rows of cells that are worked on at a time
 CARS = .5                    # m: what stands higher above the lowest point beside it is not ground
 
@@ -105,6 +106,7 @@ def found(streets, free):
     mask = good[lab]; del lab; mask &= ndi.binary_dilation(burn([free], RES) > 0, iterations=RIM // 2)      # the lawns that a map knows are most of them, and nobody asks for those
     with Pool(4) as pool: out = [g for g in pool.imap(lawn, blocks(mask, free)) if not g.is_empty]
     out = whole(shapely.union_all(out, grid_size=.001))
+    out = out.simplify(SEAM).buffer(SEAM, join_style="mitre")      # twelve times fewer corners. It reaches a little way under what lies beside it, so that no slit opens; step 05 cuts that off
     print("lawns that no map knows:", round(out.area), "m2, echo of asphalt", round(road * 256), "biggest", sorted([(round(p.area), round(p.centroid.x), round(p.centroid.y)) for p in shapely.get_parts(out)], reverse=True)[:12]); return out
 
 

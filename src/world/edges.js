@@ -79,8 +79,8 @@ export function edgeModels() {
   k = new Kit(); { const d = [1.18, .8]; let z = -1.0; for (let i = 0; i < 2; i++) { rock(k, .56 + rnd(i + 90) * .03, .34 + rnd(i + 95) * .03, d[i] + .02, 0, z + d[i] / 2 + .01, i * 9 + 91, ['#9a9994', '#8b8a87'][i], .84); z += d[i] + .02; } } g.coping = k.build();
   // boulders on the shore: broken granite, cut flat from many sides, in several greys. The sea darkens their foot, see GRAIN in scatter.js
   for (const [name, w, h, s, sink] of [['rockSmall', 1.15, .7, 3, .2], ['rock', 2, 1.15, 12, .25], ['rockBig', 3.1, 2.0, 21, .25], ['riprap', 1.85, 1.15, 33, .4]]) { k = new Kit(); boulder(k, w, h, sink * h, s); g[name] = k.build(); g[name].userData.near = () => { const q = new Kit(); worn(q, w, h, sink * h, s); return q.build(); }; g[name].userData.mid = () => { const q = new Kit(); worn(q, w, h, sink * h, s, 2); return q.build(); }; }
-  // knee-high concrete wall with a pale cap, boulders on the water side
-  k = new Kit(); k.box(.34, .44, 2.02, { c: '#9b9890', r: .93 }, 0, .22, 0).box(.42, .07, 2.02, { c: '#b5b1a8', r: .85 }, 0, .475, 0); for (let i = 0; i < 3; i++) rock(k, .8 + rnd(i + 60) * .4, .5 + rnd(i + 70) * .25, .72, .85 + rnd(i + 80) * .3, -.66 + i * .66, i * 11 + 50, ['#77756f', '#83817a', '#6c6a65'][i]); g.lowWall = k.build();
+  // knee-high concrete wall with a pale cap. The boulders below it are those of the slope, see pipeline/shore.py
+  k = new Kit(); k.box(.34, .44, 2.02, { c: '#9b9890', r: .93 }, 0, .22, 0).box(.42, .07, 2.02, { c: '#b5b1a8', r: .85 }, 0, .475, 0); g.lowWall = k.build();
 
   // fluted black post on a wide base, one frosted lantern under a black cap
   const post = (h, r = .055) => { const q = new Kit(); q.cyl(.21, .19, .12, 12, black, 0, .06, 0).cyl(.17, .1, .5, 12, black, 0, .37, 0).cyl(.115, .115, .05, 12, black, 0, .64, 0); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; q.cyl(.022, .016, h - .75, 5, black, Math.cos(a) * r, .66 + (h - .75) / 2, Math.sin(a) * r); } q.cyl(r, r * .8, h - .75, 8, black, 0, .66 + (h - .75) / 2, 0).cyl(.05, .11, .12, 12, black, 0, h - .04, 0); return q; };

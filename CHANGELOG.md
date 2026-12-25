@@ -5,10 +5,12 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 ## Next
 
 - The cursor stays out of sight when you hold a mouse button to look around on a ride or walk.
+- Photo mode: hold Shift to fly fast, as far over the map as you like, and up and down too. The higher you are, the faster it goes. On a phone the double arrow does it, on a controller a press on the left stick. Streets, cars and people are there wherever the camera goes, and closing brings you back to where you stood.
+- No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Rain at dusk or at night no longer turns parts of the city black.
 - The game opens in Safari on Macs where loading used to stop before the city showed.
-- No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
+- No more thin dark or bright lines around trees that stand in front of other trees, seen now and then on fast rides and flights.
 - In Safari the buttons at the top no longer blur what is behind them, as in every other browser. That was work for the graphics card in every single picture.
 - Choose your frame rate in the settings: Auto, 30, 60, 120 or Unlocked, with a counter one switch below. A number you pick holds an even rhythm, and the counter also tells what takes the time.
 - Playgrounds and building sites that come into view no longer hold the ride for a moment: they are made a little at a time.
@@ -17,6 +19,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Fewer stalls on a first visit, most of all on phones, Macs and iPads: each kind of surface is made ready while the start page, a pause or the map is open, not in the middle of the ride.
 - East Hastings, Chinatown and the alleys behind them look as rough as they are: full dumpsters, torn bags, dumped furniture, graffiti over walls, doors, shutters and shop windows, dirty walls, posters, stained and mended concrete, gum and cigarette butts. Where and how much follows the City's own records. Belongings on the sidewalk leave room for the people they belong to.
 - East Hastings is lived in: people sit beside their things along the walls, stand and talk in small groups, somebody goes along with a packed cart, and a dog dozes with its head on its paws. Whoever sits by a wall, anywhere in the city, has their feet on the ground.
+- Report something from the pause or the settings: a picture of the view, what kind of thing it is, and your note. Where you are and what you play on fill themselves in, you see everything that goes along, and notes wait on your device until you pass them on. If the city doesn't finish loading, "Trouble loading?" does the same.
 - Paved paths stay whole where a gravel trail crosses them or runs beside them, as at the lagoon end of Devonian Harbour Park. The trail used to lay gravel over the paving, and grass on both sides of it.
 - Look around with the mouse too: hold a button and drag. The arrow keys work as before. "Lock camera to mouse" in the settings makes the view follow the mouse without a button, and Esc pauses, goes on again and brings the cursor back. The cursor is out of sight while you move through the city.
 - Fog is a weather you can choose. It lies low over the harbour and False Creek, with the towers above it, it is thinner in the streets, lifts towards noon, and at night the lamps have a soft halo.
@@ -25,6 +28,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The start page says which version you are playing and from which day. Press it to see what is new.
 - The city opens much sooner on Windows, in Firefox, Chrome and Edge. On some computers the page used to freeze for minutes or never got there. Everything looks the same, and the start needs less memory.
 - Left to himself, Davie climbs over the ridge of a pitched roof in time. He used to pass some of them by half a metre.
+- Paths through parks and along the water no longer jolt: they rise and fall evenly, also beside walls and at bends, and still meet each other and every bridge at one height.
 - Ultra is much smoother in the forest, for its thicker trees too get no light where others hide them.
 - Much smoother where many trees stand, as in Stanley Park and around Lost Lagoon: a tree that is hidden behind others no longer gets its light and shade worked out. The picture is the same.
 - Shadows of trees stay where they are while you ride by. Before, they appeared about 30 m ahead of you and vanished behind you. Lamp posts and signals throw theirs further too, and bare trees in winter throw the shadow of their branches, no longer that of a full crown.
@@ -41,6 +45,12 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Now and then something small happens near you: two friends stop for a word, two strangers step aside the same way three times, a dog won't go on, a crow follows somebody and looks away when they turn round. One thing at a time, with long pauses, and first what you haven't seen yet.
 - The great steps of Olympic Village are rough grey granite, speckled, split by hand and dark between the blocks, and the boardwalk round the basin stands on its piles. Boulders and granite edges along the whole shore are greyer too.
 - The Canoe Bridge has its real shape: thick white tubes that turn down at both ends, dark planks and a railing of galvanized steel.
+- No rock, boulder or railing comes up any more through the steps and timber walks at the water, and granite blocks close the gap beside the great steps of Olympic Village.
+- Traffic lights, lamps and bus stops no longer stand in the middle of a bike path: about 160 of them moved to its side.
+- On the shore of North Vancouver, from Kings Mill Walk to Waterfront Park, the land ends at the top of its slope of stones, up to 16 metres behind the line of the map, and at the wall of concrete blocks east of Fell Avenue.
+- Beside the Spirit Trail in North Vancouver lie lawns where the laser scan sees grass, no longer bare asphalt, and stones lie between a yard and the water.
+- On the south shore of False Creek, at Coopers' Park and around Science World the seawall stands where it really is, at the top of a slope of boulders, two to seven metres behind the line of the map.
+- Two paths that run a step apart are one paved surface now, without ribbons of lawn or pointed wedges between them, and a path that leads nowhere ends straight across.
 - No more brown trees in summer: purple plums, copper beeches and other trees with dark red leaves are purple. The maple beside the steam clock, and others of its kind, are red in spring and green in summer.
 - Opened from a link in an app such as Instagram or X, the game offers the way to your normal browser, where it runs best. You can also stay where you are.
 - The game opens in the browsers inside apps such as Instagram too. The scripts those apps add to a page no longer stop the start.
@@ -49,6 +59,9 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - When a new version of the city goes online while you play, the game notices, says so and opens it by itself at a calm moment, right where you are. Before, the ground stayed empty until you opened the page again.
 - A first visit begins on a summer day, whatever the date is. Pick another season, or today's date with everything that belongs to it, under time and weather: the game remembers it for the next visit.
 - The walks and the yearly races are behind the flag on the map now, so the map lies free, also on a phone. Pick one from the list to see its course and go to its start.
+- The way onto piers and gangways is open: no granite wall or railing runs across it any more, at the rowing club, the restaurant in Coal Harbour and about 30 other places.
+- Small basins and marinas lie calm: dark, grey-green water that mirrors the quays and boats, like beside Canoe Bridge at Olympic Village. The bay and the harbour keep their waves.
+- Piers have the width and the place that the laser scan shows. Many were drawn as a line of an assumed width or a few metres off, one stood in the water without a way to the land.
 - Restaurants and club houses on piers stand on their decks, with doors and windows that begin there, no longer sunk into the water. Two more floating offices have a raft.
 - The cliffs above the seawall look like the broken sandstone they are, with edges, ledges and stains, no longer like smooth concrete with streaks.
 - Where boulders and shingle meet the sea, all around Stanley Park and on every other rocky shore, they get dark and wet and slide under the water, no longer pale sharp pieces sticking out of it.
@@ -87,6 +100,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The ballroom of 1930 stands on Granville Street as it is: a long front of bricks in many colours with white stepped tops, arched windows and bands of coloured tiles, a curved canopy at each end, glass canopies over tiled shop fronts, and the ticket windows. Come after dark, when the neon over the doors is on. The bowling sign beside it now has its real size.
 - The waterfront of the Olympic Village looks like itself: the white Canoe Bridge between its curved tubes, broad granite steps into the water, a boardwalk with white chairs and a lounger, boulders on a natural slope, waist-high lights along plaza and boardwalk.
 - In Hinge Park you can ride through the rusty pipe over the brook, reeds grow on its banks, and Habitat Island lies in the water without a wall, with gravel, stones and logs.
+- Where rock or gravel lies at the foot of a quay wall, in Coal Harbour, along False Creek and in North Vancouver, it is there now, 172 places from the laser scan.
 - The landing at the foot of Drake Street in Yaletown is round, as in reality: six curved steps down to a walk by the water with a crescent to sit on, a ramp at each end to ride down, and two lines of Henry Tsang's Welcome to the Land of Light on its railing.
 - The walk round the marina in Yaletown is paved in red brick, with a row of granite blocks along the water, slim blue lamps that lean over the walk, and its trees between the walk and the bike path. Rows of trees stand where they grow on all wide quays, and benches by the water leave room for your knees.
 - Granville Bridge is a steel bridge now, like the real one: seven spans of trusses, an arch over False Creek, rivets, great concrete piers, ivy on the island, tall lamps with banners, and the wide path for walking and cycling of 2025. The red neon name of Granville Island hangs over Anderson Street, where it belongs. Pass below in a boat, or ride in under the sign after dark.

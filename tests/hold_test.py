@@ -1,0 +1,41 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+"""A street beside a wall is drawn level up to its edge, though the land has only one height every 4 m. Run: python tests/hold_test.py"""
+import os, sys
+from pathlib import Path
+os.environ.setdefault("CITY", "vancouver"); sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "pipeline"))
+import numpy as np
+import hold
+
+N = 160; Y, X = np.mgrid[:N, :N] + .5; none = np.zeros((N, N), bool); no_deck = np.full((N, N), np.nan, np.float32)
+
+
+def drawn(q):
+    """What common.drawn does, for a map of this size."""
+    j, w = hold.parts(0, q.shape[0] * 4, q.shape[0]); i, u = hold.parts(0, q.shape[1] * 4, q.shape[1])
+    return np.einsum("ya,xb,yaxb->yx", w, u, q[j][:, :, i])
+
+
+def sag(q, ground, way): return float(np.abs(drawn(q) - ground)[way].max())
+
+
+coarse = lambda g: g.reshape(N // 4, 4, N // 4, 4).mean(axis=(1, 3)).astype(np.float32); rim = lambda m: m & (X > 30) & (X < 130)
+
+for turn in (0, .3, 1):                             # along the grid and across it
+    side = (Y - 80 - (X - 80) * turn) / np.hypot(1, turn); road = (side > 0) & (side < 9); ground = np.where(side > 0, 12., 7.).astype(np.float32); q = coarse(ground); mid = road & (np.hypot(X - 80, Y - 80) < 45)
+    was = sag(q, ground, mid); new, done = hold.streets(q, ground, drawn(q), road, no_deck, none); now = np.abs(drawn(new) - ground)[mid]
+    assert was > 1.5 and len(done) >= 1, "without help the edge of the road sinks"
+    assert now.mean() < .12 and np.quantile(now, .95) < .4, "the road keeps its height"
+    far = np.abs(side) > 30; assert np.abs(drawn(new) - drawn(q))[far].max() < .03, "land further off stays as it is"
+
+# a road at the foot of the wall is not buried
+road = (Y > 70) & (Y < 80); ground = np.where(Y > 80, 12., 7.).astype(np.float32); q = coarse(ground); new, _ = hold.streets(q, ground, drawn(q), road, no_deck, none); assert sag(new, ground, rim(road)) < .5 * sag(q, ground, rim(road))
+
+# where a bridge goes on from the road, the ground stays below it
+deck = np.where(Y < 78, 12., np.nan).astype(np.float32); road = (Y > 78) & (Y < 86); ground = np.where(Y > 77, 12., 5.).astype(np.float32); q = coarse(ground); new, _ = hold.streets(q, ground, drawn(q), road, deck, none)
+assert sag(new, ground, rim(road)) < .2 and (drawn(new) - deck)[rim(Y < 74)].max() < -.2, "no hill comes through the bridge"
+
+# level ground, an even slope and the sea stay exactly as they were
+for ground in (np.full((N, N), 5., np.float32), (Y * .08).astype(np.float32)):
+    q = coarse(ground); new, done = hold.streets(q, ground, drawn(q), Y > 60, no_deck, none); assert not done and np.abs(new - q).max() < .011, (done, np.abs(new - q).max())
+ground = np.where(Y > 80, 3., -5.).astype(np.float32); q = coarse(ground); new, done = hold.streets(q, ground, drawn(q), Y < 80, no_deck, Y < 80); assert not done, "nobody drives on the sea"
+print("ok: streets keep their height beside a wall")

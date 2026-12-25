@@ -1,10 +1,11 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// How the camera of the photo mode floats: gently, within REACH of the player, through no wall, floor or roof. It knows the city only
-// through `space`, see photo.js, so tests can give it a made-up one.
-export const REACH = 40;                               // metres from the player's eyes. Enough for a framing, not enough to get anywhere
-const INDOORS = 3, SOFT = 8, SLOW = 4, FAST = 12;      // metres, and metres a second
+// How the camera of the photo mode floats: gently for a framing, or swiftly over the whole map, through no wall, floor or roof. It knows the
+// city only through `space`, see photo.js, so tests can give it a made-up one.
+const INDOORS = 3, SOFT = 8, SLOW = 4, FAST = 12;      // metres from the player's eyes in a room, and metres a second: gentle, and with a stick pushed all the way
+export const SWIFT = 45, MOST = 240; const RISE = .4, LIFT = .06, TOP = 3500;       // m/s with Shift near the ground and at most, how much each metre of height adds to it and to the gentle speed, and m above the sea, as high as the plane goes
 const ROOM = .35, FEET = .3, SLAB = .4, STEP = .35;    // how close the camera comes to a wall and to a floor, how thick a floor above is, and the highest step it climbs by itself
-const TIP = 1.48, TURN = .8, EASE = .28;   // radians and seconds
+const OPEN = 2, STRIDE = 2;                            // m: this far above all that is around, bigger steps are safe
+const TIP = 1.48, TURN = .8, EASE = .28, GATHER = .6, LIFTED = .6;  // radians and seconds: how soon it follows, how soon it gathers speed with Shift, and how fast it then climbs a wall that is in the way
 const RAD = Math.PI / 180, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), round = (v, n) => +v.toFixed(n);
 
 // Lenses as photographers name them, for a picture 24 mm high; the slider goes from wide at 0 to long at 1
@@ -15,7 +16,7 @@ export class Float {
   // from: { x, y, z, a, tip, fov }, a and tip in radians. home: the player's eyes. calm: the steady camera of the settings
   constructor(from, home, space, calm = false) {
     Object.assign(this, from); this.home = home; this.space = space; this.calm = calm; this.v = [0, 0, 0]; this.spin = [0, 0]; this.zoom = this.zoomTo_ = lens.of(this.fov);
-    const far = this.far(); this.reach = space.indoors ? INDOORS : Math.max(REACH, far + SOFT);      // a plane is seen from further away to begin with
+    this.reach = space.indoors ? INDOORS : Infinity;
     this.floor = Math.max(...this.levels(this.x, this.y, this.z).filter((v) => v <= this.z + .1), -1e9); this.free = this.fits(this.x, this.y, this.z, this.z) !== null;
   }
   far(x = this.x, y = this.y, z = this.z) { const h = this.home; return Math.hypot(x - h[0], y - h[1], z - h[2]); }
@@ -23,18 +24,25 @@ export class Float {
   look(dx, dy) { const k = Math.min(1.2, this.fov / 64); this.a -= dx * k; this.tip = clamp(this.tip - dy * k, -TIP, TIP); }
   zoomTo(fov) { this.zoomTo_ = lens.of(fov); }
 
-  // w: what is wanted, each -1 to 1: ahead, side (right), up, turn (right), tip (up), zoom (longer), and fast 0 to 1
+  // w: what is wanted, each -1 to 1: ahead, side (right), up, turn (right), tip (up), zoom (longer), fast 0 to 1, and swift: over the map
   step(dt, w) {
-    const ease = 1 - Math.exp(-dt / (this.calm ? EASE * 1.6 : EASE)), near = Math.min(1.2, this.fov / 64), turn = TURN * near * (this.calm ? .6 : 1), n = Math.max(1, Math.hypot(w.ahead, w.side, w.up)), go = (SLOW + (FAST - SLOW) * clamp(w.fast, 0, 1)) * (this.space.indoors ? .3 : 1) / n;
+    const ease = 1 - Math.exp(-dt / (this.calm ? EASE * 1.6 : EASE)), near = Math.min(1.2, this.fov / 64), turn = TURN * near * (this.calm ? .6 : 1), n = Math.max(1, Math.hypot(w.ahead, w.side, w.up)), { space } = this, e = space.extent; let go = SLOW + (FAST - SLOW) * clamp(w.fast, 0, 1); if (space.indoors) go *= .3; else { const high = this.high(); go = w.swift ? this.pace(high) : go * (1 + high * LIFT / SLOW); } go /= n;
     this.zoomTo_ = clamp(this.zoomTo_ + w.zoom * dt * .35, 0, 1); this.zoom += (this.zoomTo_ - this.zoom) * (1 - Math.exp(-dt / .15)); if (Math.abs(this.zoom - this.zoomTo_) > 1e-5 || w.zoom) this.fov = lens.at(this.zoom);
     this.spin[0] += (w.turn * turn - this.spin[0]) * ease; this.spin[1] += (w.tip * turn - this.spin[1]) * ease; this.a -= this.spin[0] * dt; this.tip = clamp(this.tip + this.spin[1] * dt, -TIP, TIP);
-    const c = Math.cos(this.a), s = Math.sin(this.a), to = [(w.ahead * c + w.side * s) * go, (w.ahead * s - w.side * c) * go, w.up * go], v = this.v; for (let i = 0; i < 3; i++) v[i] += (to[i] - v[i]) * ease;
-    // the further out, the slower outward: it comes to rest at the end of its reach instead of hitting something
-    const h = this.home, o = [this.x - h[0], this.y - h[1], this.z - h[2]], r = Math.hypot(...o), out = r > 1e-6 ? (v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) / r : 0; if (out > 0) { const less = out * (1 - clamp((this.reach - r) / Math.min(SOFT, this.reach / 2), 0, 1)) / r; for (let i = 0; i < 3; i++) v[i] -= o[i] * less; }
-    const all = Math.hypot(...v) * dt; if (all < 1e-6) return; const m = Math.ceil(all / .2); for (let i = 0; i < m; i++) this.go(v[0] * dt / m, v[1] * dt / m, v[2] * dt / m);
+    const c = Math.cos(this.a), s = Math.sin(this.a), to = [(w.ahead * c + w.side * s) * go, (w.ahead * s - w.side * c) * go, w.swift && this.stuck && !w.up ? go * LIFTED : w.up * go], v = this.v, was = Math.hypot(...v), gather = w.swift && Math.hypot(...to) > was ? 1 - Math.exp(-dt / GATHER) : ease; for (let i = 0; i < 3; i++) v[i] += (to[i] - v[i]) * gather;
+    // the nearer to the end, the slower towards it: in a room the end is a few metres from the player, outdoors it is that of the map
+    if (isFinite(this.reach)) { const h = this.home, o = [this.x - h[0], this.y - h[1], this.z - h[2]], r = Math.hypot(...o), out = r > 1e-6 ? (v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) / r : 0; if (out > 0) { const less = out * (1 - clamp((this.reach - r) / Math.min(SOFT, this.reach / 2), 0, 1)) / r; for (let i = 0; i < 3; i++) v[i] -= o[i] * less; } }
+    else { const end = (k, at, a, b) => { v[k] = clamp(v[k], Math.min(0, (a - at) / GATHER), Math.max(0, (b - at) / GATHER)); }; if (e) { end(0, this.x, e[0], e[2]); end(1, this.y, e[1], e[3]); } end(2, this.z, -1e9, space.top ?? TOP); }
+    let left = Math.hypot(...v) * dt; this.stuck = false; if (left < 1e-6) return; const { x, y } = this, far = Math.hypot(v[0], v[1]) * dt;      // stuck: against a wall. With Shift it then goes up along it and over the roof
+    while (left > 1e-6) { const wide = left > .4 && this.open(), one = wide ? STRIDE : .2; for (let i = wide ? 1 : 5; i > 0 && left > 1e-6; i--) { const all = Math.hypot(...v), k = Math.min(one, left) / all; if (!(all > 1e-6)) return; this.go(v[0] * k, v[1] * k, v[2] * k); left -= one; } } this.stuck = !space.indoors && far > 1e-4 && Math.hypot(this.x - x, this.y - y) < far * .35;
   }
+  high() { const { x, y, z, space: s } = this; return Math.max(0, z - Math.max(s.surface(x, y, -1e3), s.water(x, y) ?? -1e9)); }
+  // With Shift: the higher, the faster, so that the streets below never seem to stand still
+  pace(high = this.high()) { return Math.min(MOST, SWIFT + high * RISE) * (this.calm ? .6 : 1); }
+  // nothing around stands as high as this
+  open() { const { x, y, z, space: s } = this, low = z - OPEN; if (Math.max(s.surface(x, y, 1e4), s.roof(x, y, 1e4)) > low) return false; for (const w of s.walls(x, y)) if (w.top > low) return false; return true; }
   go(dx, dy, dz) {
-    const { x, y, z } = this, e = this.space.extent; let q = this.clear(x + dx, y + dy, z), u = null;
+    const { x, y, z } = this, e = this.space.extent; let q = this.space.there?.(x + dx, y + dy) === false ? null : this.clear(x + dx, y + dy, z), u = null;      // a part of the city that is still on its way is waited for
     if (q && e) q = [clamp(q[0], e[0], e[2]), clamp(q[1], e[1], e[3])]; if (q) u = this.fits(q[0], q[1], z, z + dz);
     if (!u && this.free) { q = [x, y]; u = this.fits(x, y, z, z + dz); if (dx || dy) this.v[0] = this.v[1] = 0; } if (!u) { if (this.free) return; q = [x + dx, y + dy]; u = [z + dz, this.floor]; } else this.free = true;
     const r = this.far(q[0], q[1], u[0]); if (r > this.reach && r > this.far()) { this.v.fill(0); return; }

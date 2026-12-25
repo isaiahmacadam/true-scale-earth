@@ -40,9 +40,10 @@ export function even(p, tri) {
   // long straight sides get points too, on the line itself, the same for the neighbour on the other side of it
   p.forEach((a, i) => { const j = (i + 1) % p.length, b = p[j], n = Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP); let from = i; for (let m = 1; m < n; m++) { const k = side.get(key(from, j))?.[0]; if (k === undefined) return; const c = T[k].find((v) => v !== from && v !== j); from = split(k, [0, 1, 2].map((d) => a[d] + (b[d] - a[d]) * m / n), [[from, null, c], [null, j, c]]); } });
   let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of p) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
-  for (let j = 0, y = y0 + STEP * .6; y < y1; y += STEP * .87, j++) for (let x = x0 + STEP * (j % 2 ? .35 : .85); x < x1; x += STEP) {
+  // where a fold is left after that, 1 cm was enough to see along a long side: then every point counts
+  for (const enough of [ENOUGH, .001]) if (enough === ENOUGH || folded(all, T)) for (let j = 0, y = y0 + STEP * .6; y < y1; y += STEP * .87, j++) for (let x = x0 + STEP * (j % 2 ? .35 : .85); x < x1; x += STEP) {
     if (!inside(x, y, p) || off(x, y, p) < CLEAR) continue; const q = [x, y, level(x, y, p)], k = T.findIndex((t) => t.every((_, i) => cross(all[t[i]], all[t[(i + 1) % 3]], q) > 1e-4)); if (k < 0) continue; const [a, b, c] = T[k], [A, B, C] = [a, b, c].map((v) => all[v]), w = cross(A, B, C);
-    if (Math.abs((cross(B, C, q) * A[2] + cross(C, A, q) * B[2] + cross(A, B, q) * C[2]) / w - q[2]) > ENOUGH) split(k, q, [[a, b, null], [b, c, null], [c, a, null]]);
+    if (Math.abs((cross(B, C, q) * A[2] + cross(C, A, q) * B[2] + cross(A, B, q) * C[2]) / w - q[2]) > enough) split(k, q, [[a, b, null], [b, c, null], [c, a, null]]);
   }
   return { p: all, tri: T };
 }

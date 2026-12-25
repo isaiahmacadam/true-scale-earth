@@ -18,6 +18,13 @@ export function top(level, z, poly) {
 // The deck under a point, null where there is none.
 export const on = (list, level, x, y) => { const w = list.find(([, poly]) => inside(poly, x, y)); return w ? top(level, ...w) : null; };
 
+// The ground, or the deck of another pier where one goes on from `poly`: no railing runs between the two.
+export function joined(level, list, poly) {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), box = [Math.min(...xs) - 2, Math.max(...xs) + 2, Math.min(...ys) - 2, Math.max(...ys) + 2];
+  const next = list.filter(([, p]) => p !== poly && p.some((a, i) => { const b = p[(i + 1) % p.length]; return Math.max(a[0], b[0]) > box[0] && Math.min(a[0], b[0]) < box[1] && Math.max(a[1], b[1]) > box[2] && Math.min(a[1], b[1]) < box[3]; }));
+  return (x, y) => next.reduce((h, [z, p]) => inside(p, x, y) ? Math.max(h, z) : h, level(x, y));
+}
+
 // The stretches of an outline that have water beside them: [a, b, direction out]. `level(x, y)` is the height of the ground.
 export function open(poly, level, z, { gates = [], wide = 1.3 } = {}) {
   const out = []; poly.forEach((a, i) => {

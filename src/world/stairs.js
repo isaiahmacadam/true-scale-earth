@@ -19,8 +19,8 @@ export function flight(height, [kind, wide, ...xy]) {
   let P = []; for (let i = 0; i < xy.length; i += 2) P.push([xy[i], xy[i + 1]]); if (height(P[0]) > height(P.at(-1))) P.reverse();
   const long = [0]; for (let i = 1; i < P.length; i++) long.push(long[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const L = long.at(-1); if (L < .6) return null;
   const at = (d, u = 0) => { let i = 1; while (i < P.length - 1 && long[i] < d) i++; const a = P[i - 1], b = P[i], l = long[i] - long[i - 1], x = (b[0] - a[0]) / l, y = (b[1] - a[1]) / l, t = d - long[i - 1]; return [a[0] + x * t - y * u, a[1] + y * t + x * u]; };
-  // the highest ground across the flight, never falling on the way up
-  const n = ceil(L / .1), up = [], over = max(4, ceil(wide / .8)), sides = Array.from({ length: over + 1 }, (_, i) => i / over - .5); for (let i = 0; i <= n; i++) up.push(max(up[i - 1] ?? -1e9, ...sides.map((k) => height(at(L * i / n, k * wide)))));
+  // the highest ground across the flight, never falling on the way up. Looked at every 25 cm: the edge of a terrace may cross a flight at a slant
+  const n = ceil(L / .1), up = [], over = max(4, ceil(wide / .25)), sides = Array.from({ length: over + 1 }, (_, i) => i / over - .5); for (let i = 0; i <= n; i++) up.push(max(up[i - 1] ?? -1e9, ...sides.map((k) => height(at(L * i / n, k * wide)))));
   const z0 = min(up[0], height(at(0)) + .05), z1 = up[n], count = round((z1 - z0) / RISE), rise = (z1 - z0) / count; if (count < 2 || L / count < .17) return null;
   const step = L / n, first = max(0, up.findIndex((z) => z > z0 + .04) - 1) * step, last = up.findIndex((z) => z > z1 - .03) * step; let risers = [min(first, L / 2)]; for (let k = 1, i = 0; k < count; k++) { while (i < n && up[i] <= z0 + k * rise + .012) i++; risers.push(max(0, (i - 1) * L / n)); }
   const need = [...risers]; for (let k = count - 1, next = L; k >= 0; next = risers[k--]) risers[k] = min(risers[k], next - TREAD); if (risers[0] < -.7) { risers = risers.map((_, k) => L * k / count); if (risers.some((d, k) => d > need[k] + .7)) return null; }      // a cliff: the scan has no way up there

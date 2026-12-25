@@ -46,3 +46,13 @@ sand = box(0, 2, 100, 20); P.natural(free, sand); g = shapely.union_all([a for k
 print(json.dumps([sand.difference(g).area, g.area, len(P.props), min(P.path.distance(shapely.Point(p[1], p[2])) for p in P.props)]))`);
   assert.equal(gravel, 70 * 18); assert.equal(left, 30 * 18); assert.ok(stones > 40, `${stones}`); assert.ok(close > .85, `${close}`);
 });
+
+test('rock at the foot of a quay wall is shore, single stones and a model\'s own ground are not, and without a wall the land falls to it evenly', needs, () => {
+  const [strip, stone, model, top, foot, steepest] = run(`
+import shore, numpy as np
+land = np.zeros((60, 60), bool); land[:, :20] = True; have = np.zeros_like(land); have[5:50, 20:24] = True; have[55:57, 20:22] = True; z = np.full(land.shape, .9, np.float32); own = np.zeros_like(land); own[30:, :] = True
+on = shore.slopes(have, z, land, own)
+fill, new = shore.bank(on, np.where(on, z, -9).astype(np.float32), land, np.ones_like(land), np.full(land.shape, 3.)); row = new[15, 20:27]
+print(json.dumps([int(on[:30].sum()), int(shore.slopes(have, z, land, np.zeros_like(land))[54:].sum()), int(on[30:].sum()), float(row[0]), float(row[4]), float(np.abs(np.diff(row)).max())]))`);
+  assert.equal(strip, 100); assert.equal(stone, 0); assert.equal(model, 0); assert.ok(top > 2.9, `${top}`); assert.ok(foot < 1, `${foot}`); assert.ok(steepest < .6, `${steepest}`);
+});

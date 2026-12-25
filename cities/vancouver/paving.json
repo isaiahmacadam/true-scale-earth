@@ -15,6 +15,13 @@
   ],
 
   "_quays": "A walk along the water between two points on the shore. walk: its width. bike: width of the separate bike path beside it. bands: metres between the pale strips across the walk. strip: what fills the ground between the walk and the bike path. edge: what stands at the water. reach: for a shore of boulders and timber decks, how far inland they go; the walk then follows the mapped path. kerb: a pale edge along the land side. rim: width of a pale edge at the water, on which the railing stands. stones: a row of granite blocks at the foot of the railing. beds: tall grass and boulders beside it. bench: which bench stands there. lamp, lamps_every: its lamp posts, filled in at this spacing where the city's list has none.",
+  "_banks": "Shores without a walk of their own. By hand, pipeline/setback.py looks there for the upper edge of the slope in the laser scan, up to `reach` metres behind the mapped shoreline, and writes it to slopes.json. Sources: Kings Mill Walk Park Master Plan, City of North Vancouver, 2022: stones, cobble, sand and gravel west of Fell Avenue, a wall of concrete blocks east of it.",
+  "banks": [
+    { "name": "North Vancouver, Kings Mill Walk", "from": [1390, 3240], "to": [1905, 3172], "reach": 20 },
+    { "name": "North Vancouver, east of Fell Avenue", "from": [1905, 3172], "to": [2075, 3186], "reach": 8 },
+    { "name": "North Vancouver, Mosquito Creek marina", "from": [2240, 3390], "to": [2478, 3040], "reach": 8 },
+    { "name": "North Vancouver, Waterfront Park", "from": [2478, 3040], "to": [2590, 2905], "reach": 8 }
+  ],
   "quays": [
     { "name": "Harbour Green Park", "from": [143, 586], "to": [-150, 757], "walk": 6, "surface": "seawalk", "bike": 4, "bands": 9, "strip": "grass", "edge": "blocks", "lamp": "lantern", "lamps_every": 14, "bench": "bench_iron" },
     { "name": "Coal Harbour marina", "from": [-168, 764], "to": [-538, 813], "walk": 5, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 16, "bench": "bench_iron" },
@@ -22,13 +29,14 @@
     { "name": "Coal Harbour, Denman Street end", "from": [-690, 918], "to": [-830, 1002], "walk": 4, "surface": "seawalk", "bike": 4, "bands": 9, "edge": "rail_black", "lamp": "lantern", "lamps_every": 18, "bench": "bench_iron" },
     { "name": "False Creek at Granville Bridge", "from": [-500, -1512], "to": [-352, -1510], "walk": 7, "surface": "brickwalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "David Lam Park", "from": [-352, -1510], "to": [-100, -1502], "walk": 7, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 22, "bench": "bench_steel" },
-    { "name": "Yaletown, foot of Drake Street", "from": [-100, -1502], "to": [78.6, -1453.4], "walk": 6, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Yaletown, west of the cove at Drake Street", "from": [-100, -1502], "to": [-52, -1509], "walk": 6, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Yaletown, foot of Drake Street", "from": [1, -1509], "to": [78.6, -1453.4], "walk": 6, "surface": "pebble", "bands": 6, "rim": 0.55, "edge": "rail_grey", "lamp": "globe", "lamps_every": 20 },
     { "name": "Yaletown, beside the trees at Drake Street", "from": [78.6, -1453.4], "to": [88.9, -1427], "walk": 4.5, "surface": "brickwalk", "edge": "blocks", "lamp": "hook", "lamps_every": 24 },
     { "name": "Yaletown, granite edge", "from": [88.9, -1427], "to": [89.5, -1331], "walk": 7, "surface": "brickwalk", "edge": "blocks", "lamp": "hook", "lamps_every": 24, "bench": "bench_steel" },
     { "name": "Yaletown quay", "from": [89.5, -1331], "to": [338, -1319], "walk": 7, "surface": "brickwalk", "edge": "rail_grey", "stones": true, "lamp": "hook", "lamps_every": 24, "bench": "bench_steel" },
     { "name": "Coopers' Park", "from": [353, -1332], "to": [463, -1327], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "coping", "lamp": "globe", "lamps_every": 24 },
     { "name": "Coopers' Park, east", "from": [463, -1327], "to": [545, -1283], "walk": 5, "surface": "pebble", "kerb": true, "beds": true, "edge": "rail_grey", "lamp": "globe", "lamps_every": 24 },
-    { "name": "Plaza of Nations", "from": [545, -1283], "to": [768, -1160], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
+    { "name": "Plaza of Nations", "from": [545, -1283], "to": [705, -1176], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, north quay", "from": [1266, -1063.5], "to": [1216, -1213], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },
     { "name": "Science World, south deck", "from": [1207, -1280], "to": [1276, -1281.5], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 24 },
     { "name": "Boat basin", "from": [1276, -1281.5], "to": [1208, -1368], "walk": 6, "surface": "seawalk", "edge": "rail_white", "lamp": "globe", "lamps_every": 20 },

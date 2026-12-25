@@ -9,7 +9,7 @@ export function slides(root) {
   const put = (i, x) => { const [l, , r] = box(i), f = Math.min(1, Math.max(0, (x - l - 8) / (r - l - 16))), v = i.value; i.value = +i.min + f * (i.max - i.min); if (i.value !== v) i.dispatchEvent(new Event('input', { bubbles: true })); };
   own(root, (e) => area.turned && (e.type === 'touchmove' ? !!g : !!range(e)));
   root.addEventListener('pointerdown', (e) => {
-    const roll = e.target.closest?.('.panel, .photobar'); if (e.pointerType === 'mouse' || !roll) return; cancelAnimationFrame(glide); const [x, y] = at(e), slider = range(e);
+    const roll = e.target.closest?.('.panel:not(.tell), .photobar'); if (e.pointerType === 'mouse' || !roll) return; cancelAnimationFrame(glide); const [x, y] = at(e), slider = range(e);
     g = { id: e.pointerId, x, y, roll, slider, was: slider?.value, top: roll.scrollTop, last: y, t: e.timeStamp, v: 0, way: null };
   });
   root.addEventListener('pointermove', (e) => {

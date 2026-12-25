@@ -92,6 +92,6 @@ export class Picnic extends Low {
     Object.defineProperty(this, 'things', { get: () => [...still, ...this.parties.flatMap((q) => [...q.meals.map((m) => ({ kind: 'food', what: m.kind, x: m.x, y: m.y, z: m.z, a: m.a, size: 1.15 })), ...q.held()])] });
   }
   get meals() { return this.parties.flatMap((q) => q.meals); }
-  step(dt, me) { const bird = me.ghost && !me.loud && hypot(me.x - this.site.at[0], me.y - this.site.at[1]) < 90 ? me : null; if (!bird !== !this.open) { this.open = !!bird; if (bird) this.leave(); else for (const q of this.parties) q.close(); } for (const q of this.parties) q.step(dt, bird && hypot(bird.x - q.x, bird.y - q.y) < NEAR && me.high < 9 ? bird : null); }
+  step(dt, me) { const bird = me.ghost && !me.loud && !me.nobody && hypot(me.x - this.site.at[0], me.y - this.site.at[1]) < 90 ? me : null; if (!bird !== !this.open) { this.open = !!bird; if (bird) this.leave(); else for (const q of this.parties) q.close(); } for (const q of this.parties) q.step(dt, bird && hypot(bird.x - q.x, bird.y - q.y) < NEAR && me.high < 9 ? bird : null); }
 }
 KIND.picnic = Picnic;

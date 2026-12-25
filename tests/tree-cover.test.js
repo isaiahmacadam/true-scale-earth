@@ -15,6 +15,10 @@ test('it only asks whether a dot is closed: no light, no colour, and a little fu
   assert.equal(cover(m), c); assert.ok(!c.colorWrite && c.depthWrite); assert.match(s.fragmentShader, new RegExp(`diffuseColor\\.a <= ${CLOSED}\\) discard`)); assert.match(s.fragmentShader, /alphatest_fragment/); assert.doesNotMatch(s.fragmentShader, /lights_fragment_begin|fogDensity \*|opaque_fragment/);
   for (const t of [s.vertexShader, s.fragmentShader]) assert.equal(t.split('{').length, t.split('}').length); assert.match(s.vertexShader, /gl_Position\.z -= projectionMatrix\[3\]\[2\] \* 1e-3; \}$/); assert.notEqual(c.customProgramCacheKey(), m.customProgramCacheKey());
 });
+test('the soft edge of a blended tree never keeps out a tree behind it that is drawn later: how far away it is, its cover alone writes down', () => {
+  const card = patch(new THREE.MeshStandardMaterial({ transparent: true }), { key: 'treecard' }), c = cover(card), copy = card.clone(); copy.depthWrite = true; cover(copy);
+  assert.ok(!card.depthWrite && !copy.depthWrite && c.depthWrite); const solid = leaf(); cover(solid); assert.ok(solid.depthWrite);
+});
 test('it is there when the tree is, in the same number and at the same places, also after the list has grown', () => {
   const scene = new THREE.Scene(), p = new Pool(scene, new THREE.BoxGeometry(), leaf(), 200, { covers: true }), c = p.m.children[0]; for (let i = 0; i < 90; i++) p.put(i, 0, 0, 0); p.end();
   assert.equal(c.count, 90); assert.equal(c.instanceMatrix, p.m.instanceMatrix); assert.equal(c.geometry, p.m.geometry); assert.ok(c.visible && !c.castShadow); p.m.layers.mask = 0; assert.ok(!c.visible); p.m.layers.mask = 1; p.m.count = 0; assert.equal(c.count, 0);

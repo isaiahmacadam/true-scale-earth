@@ -11,6 +11,7 @@ export const way = {
   took: {},                                            // seconds after the page was opened at which a part was done, shown with the frame rate
   tell: null,                                          // hears every new number, for the drawing of the city
   get p() { let p = 0; for (const k in PARTS) p += PARTS[k][0] * (done[k] || 0); return p; },
+  share: (k) => done[k] || 0,
   get now() { return Object.keys(PARTS).find((k) => !(done[k] >= 1)) || null; },
   get ready() { return !this.now; },
   set(k, v) { if (!(v > (done[k] || 0))) return; done[k] = Math.min(1, v); if (v >= 1) this.took[k] = +(performance.now() / 1000).toFixed(1); globalThis.loading?.beat(); this.show(); },

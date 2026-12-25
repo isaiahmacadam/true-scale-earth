@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync } from 'node:fs';
-import { along, from, moments } from '../src/intro/film.js';
+import { glide, along, from, moments } from '../src/intro/film.js';
 import { Shot } from '../src/intro/shots.js';
 
 test('the shutter is open for its share of a picture, in even steps', () => {
@@ -31,4 +31,10 @@ test('what a shot asks for exists, and an upright picture has a path of its own 
       for (const [a, b] of [o.gaze, o.go].filter(Boolean)) assert.ok(a < b && b < o.seconds, o.name);
     }
   }
+});
+
+test('eased keys move softly and never jump', () => {
+  const keys = [[0, { turn: 0 }], [2, { turn: .5, pitch: .2 }], [3, { turn: .5 }]]; let last = glide(keys, 0).turn, most = 0;
+  for (let t = 0; t <= 4; t += .02) { const v = glide(keys, t).turn; most = Math.max(most, Math.abs(v - last)); last = v; }
+  assert.equal(glide(keys, -1).turn, 0); assert.equal(glide(keys, 9).turn, .5); assert.equal(glide(keys, 2).pitch, .2); assert.ok(most < .01, `one step of ${most.toFixed(3)}`);
 });

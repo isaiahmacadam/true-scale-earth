@@ -12,5 +12,5 @@ import { way } from './intro/way.js';
 
 console.info(`True Scale Earth. Created by ${AUTHOR}. ${SOURCE}`);
 if (/Instagram|Barcelona|FBA[NV]|FB_IAB|Twitter for|BytedanceWebview|musical_ly|trill_|LinkedInApp|Snapchat|Pinterest\//.test(navigator.userAgent)) import('./ui/inapp.js').then((m) => m.offer()).catch(() => {});      // a link opened inside an app
-settle(); start((light) => intro.light(light)); intro.start(); globalThis.loading?.awake(); way.tell = (p) => intro.progress(p); visit();
+settle(); start((light) => intro.light(light)); intro.start(); globalThis.loading?.awake(); way.tell = (p) => intro.progress(p); visit(); if (globalThis.loading) loading.tell = () => import('./ui/report.js').then((m) => m.report()).catch(() => {});
 const program = again(() => import('./main.js'), [1500]); ahead(program); program.catch((e) => { console.error('program', e); globalThis.loading?.stale(); });      // see public/guard.js

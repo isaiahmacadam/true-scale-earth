@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The waves that move things are the waves that are drawn, and water that is stirred behaves: it spreads, fades and rests.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { COUNT, WAKES, exposed, phases, sea, settle, swell } from '../src/world/swell.js'; import { lay, trail } from '../src/world/wakes.js'; import { CELL, N, Ripples, SIZE } from '../src/world/ripples.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Rider } from '../src/play/rider.js'; import { float } from '../src/play/flight.js';
+import { readFileSync, readdirSync } from 'node:fs'; import { COUNT, WAKES, exposed, phases, sea, settle, swell } from '../src/world/swell.js'; import { lay, trail } from '../src/world/wakes.js'; import { CELL, N, Ripples, SIZE } from '../src/world/ripples.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Rider } from '../src/play/rider.js'; import { float } from '../src/play/flight.js';
 
 const lake = { water: () => 0 }, half = { water: (x) => (x < 0 ? null : 0) }, still = () => { Object.assign(sea, { t: 0, size: 1, toward: .1, shelter: null }); };
 // the sum the shader does, from the four numbers of each wave
@@ -11,6 +11,15 @@ test('the shader and the game see the same wave, at any time and with any settin
 test('harbour waves: a few hands high, moving, and calmer near land', () => {
   let high = 0; for (let i = 0; i < 4000; i++) high = Math.max(high, Math.abs(swell(i * 7.3, i * 3.1, i * .7))); assert.ok(high > .12 && high < .3, `${high} m`); assert.ok(Math.abs(swell(10, 10, 0) - swell(10, 10, 1.5)) > .003);
   settle({ e: [-2000, -2000, 2000, 2000], water: half.water }); assert.ok(exposed(30, 0) < .3 && exposed(1500, 0) > .95 && exposed(300, 0) > exposed(100, 0), `${exposed(30, 0)} ${exposed(1500, 0)}`); still();
+});
+test('a small basin and a marina are calm, a wide bay is not, up to its shore', () => {
+  // land with a harbour 1.2 km wide in the west, a basin 60 m wide that opens to it, and a marina in the south of the harbour; four boats at anchor in the middle
+  const water = (x, y) => (x < 0 || (x < 180 && Math.abs(y) < 30) ? 0 : null), boats = []; for (let x = -400; x < -100; x += 9) for (let y = -900; y < -700; y += 14) boats.push(x, y, 0, 8, 3, 0); for (let i = 0; i < 4; i++) boats.push(-600 + i * 45, 300, 0, 12, 4, 0);
+  const s = settle({ e: [-1200, -1200, 1200, 1200], water, man: { boats } }), room = (x, y) => s.room[Math.floor((y - s.y) / s.cell) * s.w + Math.floor((x - s.x) / s.cell)] / 255; still();
+  assert.ok(room(140, 0) < .2, `basin ${room(140, 0)}`); assert.ok(room(-250, -800) < .2, `marina ${room(-250, -800)}`); assert.equal(room(-550, 300), 1, 'boats at anchor'); assert.ok(room(-20, 600) > .8, `straight shore ${room(-20, 600)}`); assert.equal(room(-3000, 0), 1, 'outside of the city');
+});
+test('whatever draws ripples knows how wide the water is', () => {
+  const dir = new URL('../src/world/', import.meta.url); for (const f of readdirSync(dir)) for (const [, args] of readFileSync(new URL(f, dir), 'utf8').matchAll(/= ruffle\(((?:[^()]|\([^()]*\))*)\)/g)) assert.equal(args.replace(/\([^()]*\)/g, '').split(',').length, 4, `${f}: ${args}`);
 });
 test('a knock sends out a ring that spreads, fades and comes to rest', () => {
   const r = new Ripples(lake); r.follow(0, 0); r.knock(0, 0, 1, -4); let far = 0, high = 0; for (let t = 0; t < 4; t += 1 / 60) { r.update(1 / 60); far = Math.max(far, Math.abs(r.height(10, 0))); high = Math.max(high, Math.abs(r.height(0, 0))); } assert.ok(high > .1 && high < 2, `${high} m`); assert.ok(far > .005 && far < high, `${far} m`);

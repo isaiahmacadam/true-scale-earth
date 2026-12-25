@@ -5,7 +5,7 @@
 // OpenStreetMap. Finishes: seen in photos of 2010 to 2025. Guesses: the shape of the two slim shelters on the viewing deck.
 // 3D made with: Claude Opus 5.6
 import { R, RIM } from './convention-centre-bank.js';
-import { bar, black, brick, edge, flight, foam, frost, handrail, meadow, night, pale, post, seat, slab, slate, smooth, steel, tube, wall, water } from './convention-centre-finishes.js';
+import { bar, black, brick, edge, flight, foam, frost, handrail, meadow, night, pale, paving, post, seat, slab, slate, smooth, steel, tube, wall, water } from './convention-centre-finishes.js';
 
 // The plaza has its own square grid: u metres along the street side, v metres towards the harbour.
 export const Q = (u, v, z) => [226 + .92 * u + .392 * v, 525.5 - .392 * u + .92 * v, z];
@@ -18,8 +18,11 @@ const POOL = [[238.3, 541], [245.2, 538.2], [254.8, 535], [252.6, 528.8], [248.2
 const RAMP_UP = [[[270.5, 526.9, 16.63], [277.5, 522.6, 16.68]], [[274.5, 533.2, 17], [283.5, 530.6, 17.07]], [[278.5, 539.4, 17.37], [289.6, 538, 17.47]], [[283.2, 546.7, 17.75], [294, 543.5, 17.9]]];
 const W = 28.6, N = null;
 
+// brick-coloured paving below the restaurant's patio: a band along its front and one round the corner towards the street
+const PATIO = [{ line: [[222.3, 527.1], [236.2, 578.3]], width: 6.6 }, { line: [[208.6, 522.6], [222, 517.6]], width: 5.6 }];
+
 export function plaza(s) {
-  const bands = [], line = (u0, v0, u1, v1, width, style) => bands.push({ line: [Q(u0, v0), Q(u1, v1)], width, style, on: brick });
+  const bands = PATIO.map((b) => ({ ...b, style: paving, on: brick })), line = (u0, v0, u1, v1, width, style) => bands.push({ line: [Q(u0, v0), Q(u1, v1)], width, style, on: brick });
   for (const u of [.55, W - .55]) line(u, 1, u, 74, 1.1, edge); for (const v of [9, 17.5, 26, 34.5, 42, 49, 61, 68]) line(-18, v, 44, v, .9, night);
   bands.push({ line: [[221.4, 488], [213, 503], [200, 524], [190, 541]], width: 3, style: smooth, on: brick }, { line: [[232, 487], [245, 512], [262, 519], [270, 533]], width: .35, style: edge, on: brick });
   s.inlay(bands, () => { approach(s); levels(s); }); terrace(s); pool(s); deck(s); furniture(s);

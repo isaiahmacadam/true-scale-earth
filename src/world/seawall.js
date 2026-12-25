@@ -65,9 +65,9 @@ function runs(n, at, d, ...rows) {
 
 export const runsOf = (d) => ({ walls: runs(d.n, d.at, d.d, d.path, d.foot, d.cap), lines: runs(d.ln, d.lat, d.ld, d.lz).map((points, i) => ({ points, kind: d.lk[i] })) });
 
-// what stops a rider at the slabs: from corner to corner, the top, and the bottom just below the path (six numbers each, see addWalls in solid.js)
+// what stops a rider at the slabs: from corner to corner, the top (each has the height of its first corner, and lies flush where a pier begins), and the bottom just below the path (six numbers each, see addWalls in solid.js)
 export function stops(walls) {
-  const out = []; for (const w of walls) for (let i = 1; i < w.length; i++) out.push(w[i - 1][0], w[i - 1][1], w[i][0], w[i][1], Math.max(w[i - 1][4], w[i][4]) + KERB + TALL, Math.min(w[i - 1][2], w[i][2]) - .5); return new Float32Array(out);
+  const out = []; for (const w of walls) for (let i = 1; i < w.length; i++) out.push(w[i - 1][0], w[i - 1][1], w[i][0], w[i][1], w[i - 1][4] + KERB + TALL, Math.min(w[i - 1][2], w[i][2]) - .5); return new Float32Array(out);
 }
 
 class Shape {

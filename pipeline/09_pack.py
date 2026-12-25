@@ -13,7 +13,7 @@ from stand import stand
 from thin import thin
 from styles import STYLES
 import looks
-import abutments, brims, canopies, container, copies, halls, houses, planks, promenade, terraces
+import abutments, brims, canopies, container, copies, halls, houses, overhead, planks, promenade, terraces
 from spans import edge_of
 from shore import SAND, UNDER
 
@@ -29,7 +29,7 @@ if (ROOT / "packs" / CITY / "steps").exists():
     row = looks.noted(found, [shapely.total_bounds([Polygon(p["o"]) for p in b["prisms"]]) for b in B]); SEEN = {B[i]["id"]: r for i, r in row.items()}
     print(f"{len(SEEN)} of {len(found)} notes from photos found their building")
 B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is filed into tiles: a copy may lie across the border
-ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = np.load(CACHE / "fore.npy", mmap_mode="r")
+ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER)
 ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
 stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
 print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
@@ -280,13 +280,17 @@ if __name__ == "__main__":
     laid_ = G["paving"].angles(cx, cy); dirs = np.where(np.isnan(laid_), dirs // 2, np.round(np.nan_to_num(laid_) % math.pi / math.pi * 255)).astype(np.uint8)      # stored as 0..255 = 0..180 degrees; along a quay the paving follows the water
 
     rows = lambda a, k: a[(a[:, 0] >= GX + k[0] * T) & (a[:, 0] < GX + k[0] * T + T) & (a[:, 1] >= GY + k[1] * T) & (a[:, 1] < GY + k[1] * T + T)]
-    ways = ROOT / "cities" / CITY / "models/gangways.json"          # the railing of a quay is open where a gangway goes down to the docks
+    ways = ROOT / "cities" / CITY / "models/gangways.json"          # the railing of a quay is open where a gangway goes down to the docks, and where a pier begins
     if ways.exists():
-        for x, y, *_ in json.loads(ways.read_text())["ways"]: P["props"] = P["props"][(np.hypot(P["props"][:, 1] - x, P["props"][:, 2] - y) > 1.15) | (P["props"][:, 0] < 16) | (P["props"][:, 0] > 21)]
+        q = np.flatnonzero((P["props"][:, 0] >= 16) & (P["props"][:, 0] <= 21)); piers = ways.with_name("wharves.json"); piers = json.loads(piers.read_text())["wharves"] if piers.exists() else []; dry = lambda x, y: np.nan if sea.contains(Point(x, y)) else level(x, y)
+        go = planks.in_the_way(P["props"][q][:, 1:4], json.loads(ways.read_text())["ways"], piers, dry); print("railings across a pier or a gangway, moved aside", int((np.abs(go) > 0).sum()), "left out", int(np.isnan(go).sum()))
+        P["props"][q, 1] -= np.sin(P["props"][q, 3]) * np.nan_to_num(go); P["props"][q, 2] += np.cos(P["props"][q, 3]) * np.nan_to_num(go); P["props"] = np.delete(P["props"], q[np.isnan(go)], 0)
     for x, y, r in LM.get("_models", {}).get("clear", []): P["props"] = P["props"][np.hypot(P["props"][:, 1] - x, P["props"][:, 2] - y) > r]
     hide = [shapely.Polygon(q) for q in LM.get("_models", {}).get("no_trees", [])]
     laid = CACHE / "built.json"                          # ground that a model lays itself comes with its own trees and furniture
     if laid.exists(): own = shapely.union_all([shapely.Polygon(q) for q in json.loads(laid.read_text())], grid_size=.01).buffer(.3); hide.append(own); shapely.prepare(own); P["props"] = P["props"][~shapely.contains_xy(own, P["props"][:, 1], P["props"][:, 2])]
+    land = lambda x, y: ground[np.clip((y - LY).astype(int), 0, H // 2 - 1), np.clip((x - LX).astype(int), 0, W // 2 - 1)]; strip = lambda x, y: overhead.at(fore, x, y).astype(int)
+    P["props"], tops = overhead.things(P["props"], land, lambda x, y: np.where((strip(x, y) > 0) & (strip(x, y) & UNDER == 0), (strip(x, y) & 1023) / 100 - 1, land(x, y)), G["sea"])
     stay = shapely.union_all([shapely.Polygon(q) for q in LM.get("_models", {}).get("keep_trees", [])])
     if hide: P["trees"] = P["trees"][[stay.contains(Point(t[0], t[1])) or not any(h.contains(Point(t[0], t[1])) for h in hide) for t in P["trees"]]]
     shapely.prepare(G["step"]); on = lambda a: shapely.contains_xy(G["step"], a[:, 0], a[:, 1])      # the ground lies lower under a terrace:
@@ -330,6 +334,8 @@ if __name__ == "__main__":
         A["mr"] = np.concatenate([(b["mesh"]["ring"] - [x0, y0, 0]).astype(np.float32).reshape(-1) for _, b in ms]) if ms else np.zeros(0, np.float32)
         tr = natural(rows(P["trees"], k)); A["txy"] = loc(tr[:, :2]).reshape(-1); A["th"] = np.round(tr[:, 2] * 10).astype(np.uint16); A["tr"] = np.round(tr[:, 4] * 20).astype(np.uint8); kinds = tr[:, 3].astype(int); A["tk"] = (kinds & 255).astype(np.uint8); A["ts"] = (kinds >> 8).astype(np.uint8)
         pp = rows(ptile, k); A["oxy"] = loc(pp[:, :2]).reshape(-1); A["ok"] = pp[:, 2].astype(np.uint8); A["oa"] = np.round((pp[:, 3] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16)
+        up = tops[(tops[:, 0] >= x0) & (tops[:, 0] < x0 + T) & (tops[:, 1] >= y0) & (tops[:, 1] < y0 + T)]
+        if len(up): meta["tops"] = [[int(a), int(b), round(float(z), 2)] for (a, b), z in zip(loc(up[:, :2]), up[:, 2])]      # railings that stand on a walkway: place as in oxy, height
         cc = rows(P["cars"], k); A["cxy"] = loc(cc[:, :2]).reshape(-1); A["ca"] = np.round((cc[:, 2] % (2 * math.pi)) / (2 * math.pi) * 65535).astype(np.uint16); A["cs"] = (cc[:, 3].astype(np.int64) % 65536).astype(np.uint16)
         f_ = np.asarray(fore[int(y0 - LY):int(y0 - LY) + T + 1, int(x0 - LX):int(x0 - LX) + T + 1]); A["fore"] = np.diff(f_.astype(np.int32), axis=1, prepend=0).astype(np.int16) if f_.any() else np.zeros(0, np.int16)
         f_ = np.asarray(crag[int(y0 - LY):int(y0 - LY) + T + 1, int(x0 - LX):int(x0 - LX) + T + 1]); A["crag"] = np.diff(f_.astype(np.int32), axis=1, prepend=0).astype(np.int32).astype(np.uint16).astype(np.int16) if f_.any() else np.zeros(0, np.int16)

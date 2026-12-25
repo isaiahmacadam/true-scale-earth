@@ -28,14 +28,34 @@ export function exposed(x, y) {
   const s = sea.shelter; if (!s) return 1; const u = clamp((x - s.x) / OPEN - .5, 0, s.w - 1.001), v = clamp((y - s.y) / OPEN - .5, 0, s.h - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * s.w + i, q = s.map;
   return ((q[k] * (1 - a) + q[k + 1] * a) * (1 - b) + (q[k + s.w] * (1 - a) + q[k + s.w + 1] * a) * b) / 255;
 }
-// The shelter map: how far the nearest land is, for a sky (see skyline.js) that knows where the water is.
+// How wide the water is at every place: the radius in metres of the widest circle of open water that holds it. A basin of 50 m has 25 all over, while the
+// edge of a wide harbour has what the harbour has. The rows of boats in a marina break the waves
+// like a shore does, so it counts as many small basins; a few boats at anchor in the bay change nothing.
+const CELL = 20;
+export function widths(sky) {
+  const x0 = sky.e[0] - CELL, y0 = sky.e[1] - CELL, w = Math.ceil((sky.e[2] - x0) / CELL) + 1, h = Math.ceil((sky.e[3] - y0) / CELL) + 1, d = new Float32Array(w * h), left = new Float32Array(w * h), moored = new Uint8Array(w * h), b = sky.man?.boats || [];
+  d.fill(1e6); for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) d[j * w + i] = sky.water(x0 + (i + .5) * CELL, y0 + (j + .5) * CELL) === null ? 0 : 1e6;
+  for (let i = 0; i < b.length; i += 6) { const u = Math.floor((b[i] - x0) / CELL), v = Math.floor((b[i + 1] - y0) / CELL); if (u > 0 && v > 0 && u < w - 1 && v < h - 1) for (let c = -1; c < 2; c++) for (let a = -1; a < 2; a++) if (moored[(v + c) * w + u + a] < 9) moored[(v + c) * w + u + a]++; }
+  for (let k = 0; k < d.length; k++) if (moored[k] > 5 && d[k]) d[k] = .5;
+  // twice over the map, once forth and once back, each time looking at the four cells that were done before. Around it lies a rim of one cell
+  const by = [-1, -w, -w - 1, -w + 1], long_ = [1, 1, 1.414, 1.414];
+  const sweep = (see) => { for (let j = 1; j < h - 1; j++) for (let k = j * w + 1, e = k + w - 2; k < e; k++) if (d[k] > 0) see(k, 1); for (let j = h - 2; j > 0; j--) for (let k = j * w + w - 2, e = k - w + 2; k > e; k--) if (d[k] > 0) see(k, -1); };
+  sweep((k, way) => { let m = d[k]; for (let q = 0; q < 4; q++) { const v = d[k + by[q] * way] + long_[q]; if (v < m) m = v; } d[k] = m; }); for (let k = 0; k < d.length; k++) if (d[k] > 9e5) d[k] = 0; else left[k] = d[k] + Math.min(d[k] * .25, 3);
+  // each circle is handed on from cell to cell until its radius is used up, the wider one wins. A little further than that, or a straight open shore would lie outside of all circles
+  for (let i = 0; i < 2; i++) sweep((k, way) => { for (let q = 0; q < 4; q++) { const n = k + by[q] * way; if (d[n] > d[k] && left[n] > long_[q]) { d[k] = d[n]; left[k] = left[n] - long_[q]; } } });
+  return { x: x0, y: y0, w, h, cell: CELL, d };
+}
+// The shelter map: how far the nearest land is, for a sky (see skyline.js) that knows where the water is. room: the same cells, 0 in a small basin, 1 where the water is wide.
 export function settle(sky, set = {}) {
   sea.size = set.size ?? 1; sea.toward = sea.base = set.toward ?? .1; sea.veer = [1, 0, 0, 0]; const e = sky.e, x = e[0] - RIM, y = e[1] - RIM, w = Math.ceil((e[2] - e[0] + 2 * RIM) / OPEN), h = Math.ceil((e[3] - e[1] + 2 * RIM) / OPEN), d = new Float32Array(w * h), map = new Uint8Array(w * h);
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) d[j * w + i] = sky.water(x + (i + .5) * OPEN, y + (j + .5) * OPEN) === null ? 0 : 1e6;
   const pass = (k, i, j, di, dj, c) => { const a = i + di, b = j + dj; if (a >= 0 && b >= 0 && a < w && b < h) d[k] = Math.min(d[k], d[b * w + a] + c); };
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const k = j * w + i; pass(k, i, j, -1, 0, 1); pass(k, i, j, 0, -1, 1); pass(k, i, j, -1, -1, 1.414); pass(k, i, j, 1, -1, 1.414); }
   for (let j = h - 1; j >= 0; j--) for (let i = w - 1; i >= 0; i--) { const k = j * w + i; pass(k, i, j, 1, 0, 1); pass(k, i, j, 0, 1, 1); pass(k, i, j, 1, 1, 1.414); pass(k, i, j, -1, 1, 1.414); map[k] = Math.round(255 * (.12 + .88 * Math.min(1, d[k] * OPEN / 700))); }
-  sea.shelter = { x, y, w, h, map, cell: OPEN }; return sea.shelter;
+  const room = new Uint8Array(w * h).fill(255), n = widths(sky); for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const u = Math.round((x + i * OPEN - n.x) / CELL), v = Math.round((y + j * OPEN - n.y) / CELL); let sum = 0, all = 0; if (u < 1 || v < 1 || u + 3 > n.w || v + 3 > n.h) continue;
+    for (let b = -1; b < 3; b++) for (let a = -1; a < 3; a++) { const r = n.d[(v + b) * n.w + u + a]; if (r > 0) { const k = clamp((r * CELL - 30) / 80, 0, 1), much = (a < 0 || a > 1 ? .4 : 1) * (b < 0 || b > 1 ? .4 : 1); sum += k * much; all += much; } } if (all) room[j * w + i] = Math.round(255 * sum / all); }
+  sea.shelter = { x, y, w, h, map, room, cell: OPEN }; return sea.shelter;
 }
 // the waves as the shader takes them: direction times wave number (z points south there), where each one is right now, and its height
 export function phases(out) { WAVES.forEach((w, i) => { const a = sea.toward + w.off; out[i].set(Math.cos(a) * w.k, -Math.sin(a) * w.k, wrap(w.at - w.w * sea.t), w.high * sea.size * sea.rough); }); }
@@ -44,9 +64,12 @@ export function phases(out) { WAVES.forEach((w, i) => { const a = sea.toward + w
 export const WAKES = 4, wakes = { lay: null };
 
 // p is a place as (x, z); far is its distance from the middle of the fine water, where short waves fade out first.
-export const SWELL = /* glsl */`
-uniform vec4 uSwell[${COUNT}]; uniform sampler2D uShelter; uniform vec4 uShelterAt; uniform vec3 uFine;
-float exposed(vec2 p){ return texture2D(uShelter, (vec2(p.x, -p.y) - uShelterAt.xy) * uShelterAt.zw).r; }
+export const SHELTERED = /* glsl */`uniform sampler2D uShelter; uniform vec4 uShelterAt;
+vec2 sheltered(vec2 p){ return texture2D(uShelter, (vec2(p.x, -p.y) - uShelterAt.xy) * uShelterAt.zw).rg; }      // how open the water is here, and how wide
+`;
+export const SWELL = /* glsl */`${SHELTERED}
+uniform vec4 uSwell[${COUNT}]; uniform vec3 uFine;
+float exposed(vec2 p){ return sheltered(p).x; }
 float waveLeft(vec4 w, float far){ float l = 6.2832 / length(w.xy); return 1. - smoothstep(l * 6., min(l * 12., ${FINE}. * .97), far); }
 float swell(vec2 p, float far){ float h = 0.; for (int i = 0; i < ${COUNT}; i++) h += uSwell[i].w * sin(dot(p, uSwell[i].xy) + uSwell[i].z) * waveLeft(uSwell[i], far); return h * exposed(p); }
 vec2 swellSlope(vec2 p, float far){ vec2 g = vec2(0.); for (int i = 0; i < ${COUNT}; i++) g += uSwell[i].xy * uSwell[i].w * cos(dot(p, uSwell[i].xy) + uSwell[i].z) * waveLeft(uSwell[i], far); return g * exposed(p); }

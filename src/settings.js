@@ -21,6 +21,8 @@ export const HOME = 'https://truescale.earth/', HELP = `${HOME}contribute/`;   /
 export const COUNTER = 'truescale';                              // the name at goatcounter.com where visits are counted, see core/count.js. Empty: nothing is counted
 // A second address for the files of the city, such as 'https://name.account.workers.dev/', where tools/cloudflare.mjs puts them. Empty: they come from the website itself
 export const MIRROR = '';
+// Where reports from players go, see ui/report.js: the address of the private inbox in inbox/, with https and a slash at the end. Empty: there is none yet, so people share, copy or post them themselves.
+export const INBOX = '';
 // Where the songs lie that don't come with the game, see sound/songs.js: one address with https and a slash at the end, on a host that lets other
 // pages read its files. Move them, and only this line changes: the page may load from there by itself (tools/policy.mjs). Empty: nowhere yet.
 export const MUSIC = '';

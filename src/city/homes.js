@@ -34,8 +34,8 @@ export const BOX = 9, END = 10, MURAL = 11, HUES = 12;             // walls with
 export const bays = (style, L) => Math.max(1, Math.floor(Math.round(L * 100) / 100 / BAY[style] + .5));      // in whole centimetres, as the walls are drawn
 
 const roll = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
-// the pattern for wall i of ring r, or 0; for a concrete tower also the number of its second colour, times HUES. A slab that is no home (`plain`) has none. Beside an inner corner a balcony would run into the next wall.
-export function porches(st, r, i, L, high) { return pattern(st, r, i, L, high) + (st.style === STYLE.slab ? (st.trim ?? 0) * HUES : 0); }
+// the pattern for wall i of ring r, or 0; for a concrete tower also the number of its second colour, times HUES, and for an apartment tower 1 where piers stand between its glass bays (PIERS in pipeline/styles.py). A slab that is no home (`plain`) has none. Beside an inner corner a balcony would run into the next wall.
+export function porches(st, r, i, L, high) { return pattern(st, r, i, L, high) + (st.style === STYLE.slab || st.style === STYLE.condo ? (st.trim ?? 0) * HUES : 0); }
 function pattern(st, r, i, L, high) {
   const walkup = st.style === STYLE.stucco && st.flags >> 6; if ((st.style !== STYLE.condo && st.style !== STYLE.slab && !walkup) || (st.plain && st.style === STYLE.slab) || high < (walkup ? 5.5 : 7) || L < 2.6) return 0;
   const n = r.length, p = (k) => r[(i + k + n) % n], bend = (a, b, c) => (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -.4, k = bays(st.style, L), t = roll(st.id, i), side = t * 97 % 1 < .5 ? 4 : 5;

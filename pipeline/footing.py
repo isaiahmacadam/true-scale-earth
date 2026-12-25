@@ -4,6 +4,7 @@ ground below the bridge that it belongs to.
 
 A prop's kind carries the answer to the game: + DECK stands on the bridge above that spot, + DOCK on a floating dock."""
 import math
+import numpy as np
 import shapely
 import shapely.ops
 from shapely import STRtree
@@ -11,6 +12,7 @@ from shapely.geometry import Point, Polygon
 from common import OX, OY, X0, X1, Y0, Y1, built, drawn
 
 DECK, DOCK = 64, 128
+POSTS = (3, 8, 9, 10, 11, 15)      # stops, lamps, poles, signals and signs: nobody puts one in the middle of a bike path
 RAILS = (16, 17, 18, 19)      # prop kinds that make one long line
 EDGES = (*RAILS, 20, 21, 27, 30)      # the same with low walls, chains and stone edges
 STEP = 1.2             # metres: no such line climbs as much from one piece to the next
@@ -109,6 +111,21 @@ def free(P, G, deck, at):
     over = shapely.union_all([G["road_deck"], G["rail_deck"]]); shapely.prepare(over); seen = drawn()
     hit = lambda k, x, y: k < DECK and over.dwithin(Point(x, y), 1) and .3 < float(at(deck, x, y)) - float(at(seen, x, y)) < HIGH.get(int(k), 1.5)
     out = [q for q in P if not hit(*q[:3])]; print("no room below a bridge, left out", len(P) - len(out)); return out
+
+
+def aside(P, G, houses):
+    """A post in the middle of a bike path goes to its nearest side. Signals are mapped at the crossing and moved to the kerb, where a
+    track beside the road may run. Bollards stay: they stand in a path on purpose. houses: a tree of the buildings."""
+    bike = shapely.STRtree(shapely.get_parts(G["final"]["bike"])); road = shapely.STRtree(shapely.get_parts(G["final"]["road"])); at = [k for k, q in enumerate(P) if q[0] in POSTS]; n, stuck = 0, []
+    if not at or not len(bike.geometries): return P
+    within = np.unique(bike.query(shapely.points([P[k][1:3] for k in at]), "within")[0]); turn = np.linspace(0, 2 * np.pi, 24, endpoint=False); ring = np.column_stack([np.cos(turn), np.sin(turn)])
+    for k in (at[i] for i in within):
+        for r in np.arange(.3, 4.6, .3):
+            c = shapely.points(np.asarray(P[k][1:3], float) + ring * r); bad = np.zeros(len(c), bool)
+            for tree, gap in ((bike, .3), (road, .3), (houses, .2)): bad[tree.query(c, "dwithin", gap)[0]] = True
+            if not bad.all(): i = int(np.argmin(bad)); P[k][1:3] = [float(c[i].x), float(c[i].y)]; n += 1; break
+        else: stuck.append((round(P[k][1]), round(P[k][2])))
+    print("posts moved out of bike paths", n, "no room", stuck[:20]); return P
 
 
 def grounded(out, home, over, base, count):

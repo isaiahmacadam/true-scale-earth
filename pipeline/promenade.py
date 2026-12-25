@@ -16,6 +16,7 @@ STEP = 3                # m between two heights of the profile
 SEA = shore.SEA
 BANK, SHEER, BARE = 32768, 1.28, 100      # the mark of a bank in crag.npy, and what makes a cliff instead: so many m² steeper than 52 degrees
 SEAT, STAGE = .32, 1.7           # m: a lower step behind a quay stays a slope, a higher one is a terrace (terraces.py)
+SILL, WIDE = .36, 12.            # m: how much lower a slab of the granite wall lies where a pier begins, and the widest pier that does
 ways_ = None
 
 
@@ -193,7 +194,20 @@ def cliffs(sea):
     np.save(CACHE / "crag.npy", out); print("rock and banks beside the seawall, by the metre:", int(hold.sum()), "m2, highest", round(float(q[hold].max()), 1) if hold.any() else 0, "steeper than 55 degrees", int((steep & (np.hypot(gx, gy) > 1.4)).sum()), flush=True)
 
 
-def wall(G, rows):
+def opened(run, gates):
+    """The slabs of one run lie flush with the paving where a pier or a gangway begins, with a joint at both sides of it. gates: outlines."""
+    q, t, u, cap = run; l = shapely.LineString(q); s = np.r_[0, np.cumsum(np.hypot(*np.diff(q, axis=0).T))]; cuts = []
+    for g in gates:
+        x = l.intersection(g)
+        if .3 < x.length < WIDE: v = [l.project(shapely.Point(c)) for c in shapely.get_coordinates(x)]; cuts.append((min(v), max(v)))
+    if not cuts: return run
+    new = [v for a, b in cuts for v in (a, b) if .5 < v < s[-1] - .5]; at = np.unique(np.round([v for v in s if v in (s[0], s[-1]) or all(abs(v - n) > .5 for n in new)] + new, 2)); mid = np.append((at[1:] + at[:-1]) / 2, at[-1]); old = np.clip(np.searchsorted(s, mid, "right") - 1, 0, len(cap) - 1)
+    q, t, u = np.column_stack([np.interp(at, s, q[:, k]) for k in (0, 1)]), np.interp(at, s, t), np.interp(at, s, u); cap = cap[old].copy()
+    for a, b in cuts: k = np.flatnonzero((mid > a) & (mid < b)); cap[k] = (t[k] + t[np.minimum(k + 1, len(t) - 1)]) / 2 - SILL
+    return q, t, u, cap
+
+
+def wall(G, rows, gates=()):
     """Where the granite wall stands, as runs of points that are the joints between the slabs on top: place, height of the path there,
     height of the ground at its foot, and the number of the level length that the slab belongs to. The water is on the right."""
     if not rows: return []                                    # a map without a seawall path
@@ -229,7 +243,7 @@ def wall(G, rows):
             for j, v in enumerate(mid):
                 if abs(v - hold) > .10: hold = v + math.copysign(.05, v - hold)
                 cap[j] = hold
-            runs.append((q, t, u, np.append(cap, cap[-1]))); total += at[-1] - at[0]
+            runs.append(opened((q, t, u, np.append(cap, cap[-1])), gates)); total += at[-1] - at[0]
     print("granite wall", len(runs), "runs", round(total), "m, slabs", sum(len(r[0]) - 1 for r in runs), flush=True); return runs
 
 

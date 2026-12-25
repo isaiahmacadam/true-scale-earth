@@ -10,7 +10,7 @@ import { edge, lampglow, lowgrass, smooth, steel, wall } from './convention-cent
 import { FINISH } from '../../../src/world/site.js';
 
 // Along the high edge: d metres from its corner towards the harbour, o metres in from the paving's edge; the roof ends 1.2 m outside of it
-const G = (d, o, z) => R(13.6 + .814 * d - .58 * o, -42.8 + .58 * d + .814 * o, z), OUT = -1.2, INN = 2.6;
+export const G = (d, o, z) => R(13.6 + .814 * d - .58 * o, -42.8 + .58 * d + .814 * o, z), OUT = -1.2, INN = 2.6;
 export const T = [[209.5, 529, 22.6], [217.5, 526, 23.2], [219.7, 532.5, 22.95], G(49, OUT, 20.65), G(57.5, OUT, 18.05)], LIP = 1.5;
 // the west end stands upright above the stairs beside it: from the upper path to the corner at the upper stairs
 export const W = [R(1.4, -13.2, 18.5), R(1.55, -17, 20.5), T[0]];

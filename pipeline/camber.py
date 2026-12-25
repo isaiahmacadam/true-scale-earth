@@ -19,6 +19,9 @@ EACH, STEP, FINE = 1., 4, 2                              # m between two looks, 
 BUILT = (3, 6)                                           # path and bike in MAT, 05_ground.py
 LEANS, REST = .03, 10                                    # a path that leans more than this gets heights of its own, and that many m of it before and after
 HALF = (1.2, 1.6, 2.2, 3.)                               # m: half the width that is level, two bits in the file
+JOLT = .22                                               # m: how much a path may bend up or down between three heights in the file, 4 m apart
+LAND = 6                                                 # m around the end of a bridge where a path keeps its height
+CUT = 1.5                                                # m: deeper than this no path is cut into the ground or banked up to take a jolt out
 SOFT, NEAR = 3.4, 2.5                                     # m: how far the slope beside it takes, as in profile.js. This near to the line of a seawall or quay that one is enough
 CLASSES = ("footway", "path", "pedestrian", "track", "cycleway", "bridleway")
 
@@ -46,6 +49,12 @@ def lines():
     return out
 
 
+def landings():
+    """Where bridges come to land: the paths keep the height there that they had, or they would no longer meet the deck."""
+    from common import layer, split
+    return np.array([p for s in layer("segment") if s["subtype"] == "road" for k, l in split(s) if k == "bridge" and l.geom_type == "LineString" and l.length > 0 for p in (l.coords[0][:2], l.coords[-1][:2])]).reshape(-1, 2)
+
+
 def frame(c): t = np.gradient(c, axis=0); t /= np.maximum(np.hypot(*t.T), 1e-6)[:, None]; return t, np.column_stack([-t[:, 1], t[:, 0]])
 
 
@@ -57,7 +66,30 @@ def height(a, x, y, e, n):
     u, v = np.asarray(x) - e - .5, np.asarray(y) - n - .5; return ndi.map_coordinates(a, [v.ravel(), u.ravel()], order=1, mode="nearest").reshape(np.shape(u))
 
 
-def pieces(P, low, mat, e, n, held):
+def meet(Z, i, j, who, first, size):
+    """Brings the heights of paths to one height where they meet: points i and j lie at the same place."""
+    for _ in range(40):
+        s, c = np.zeros(len(Z)), np.zeros(len(Z)); d = Z[j] - Z[i]; np.add.at(s, i, d / 2); np.add.at(s, j, -d / 2); np.add.at(c, i, 1); np.add.at(c, j, 1); s = s / np.maximum(c, 1)
+        if np.abs(s).max(initial=0) < .005: break
+        for q in np.unique(who[np.abs(s) > .003]): w = slice(first[q], first[q] + size[q]); u, v = (ndi.gaussian_filter1d(a, 3.5, mode="constant") for a in (s[w], (c[w] > 0) * 1.)); Z[w] += u / np.maximum(v, .02) * np.clip(v / .1, 0, 1)
+
+
+def calm(Z, first, size):
+    """Takes the jolts out of the heights along each path, one per metre: nobody builds a path that rises half a metre and drops again within a few steps.
+    Such places come from the ground: a street held level beside a wall, or a bush that the laser took for land. -> how many paths changed."""
+    n = 0
+    for a, m in zip(first, size):
+        z = Z[a:a + m]; moved = False
+        for _ in range(12):
+            if m < 2 * STEP + 1: break
+            bend = np.zeros(m); bend[STEP:-STEP] = np.abs(z[:-2 * STEP] - 2 * z[STEP:-STEP] + z[2 * STEP:]); bad = bend > JOLT
+            if not bad.any(): break
+            w = np.clip(ndi.gaussian_filter1d(ndi.binary_dilation(bad, iterations=8).astype(float), 4, mode="nearest") * 1.2, 0, 1); line = np.linspace(z[0], z[-1], m); z += w * (line + ndi.gaussian_filter1d(np.pad(z - line, m - 1, "reflect", reflect_type="odd"), 5)[m - 1:2 * m - 1] - z); moved = True
+        n += moved
+    return n
+
+
+def pieces(P, low, mat, e, n, held, ends=()):
     """[(points, heights, how much each counts, level half width)] once per metre, and how much each point leaned."""
     street = ndi.distance_transform_edt(~np.isin(mat[::FINE, ::FINE], (0, 5))).astype(np.float32); tree = cKDTree(held) if len(held) else None; own = []
     for l in P:
@@ -70,13 +102,15 @@ def pieces(P, low, mat, e, n, held):
     # where two paths meet both have one height, and each gets there over some metres
     if not own: return [], 0, 0
     allc = np.vstack([q[0] for q in own]); size = np.array([len(q[0]) for q in own]); who = np.repeat(np.arange(len(own)), size); first = np.cumsum(size) - size; i, j = cKDTree(allc).query_pairs(1.1, output_type="ndarray").T; k = who[i] != who[j]; i, j = i[k], j[k]; Z = np.concatenate([q[1] for q in own])
-    for _ in range(40):
-        s, c = np.zeros(len(Z)), np.zeros(len(Z)); d = Z[j] - Z[i]; np.add.at(s, i, d / 2); np.add.at(s, j, -d / 2); np.add.at(c, i, 1); np.add.at(c, j, 1); s = s / np.maximum(c, 1)
-        if np.abs(s).max(initial=0) < .005: break
-        for q in np.unique(who[np.abs(s) > .003]): w = slice(first[q], first[q] + size[q]); u, v = (ndi.gaussian_filter1d(a, 3.5, mode="constant") for a in (s[w], (c[w] > 0) * 1.)); Z[w] += u / np.maximum(v, .02) * np.clip(v / .1, 0, 1)
+    was = Z.copy(); meet(Z, i, j, who, first, size); met = Z.copy()
+    for _ in range(4):                                   # a jolt smoothed away may part two paths that meet, and bringing them together again may make a new one
+        if not calm(Z, first, size): break
+        meet(Z, i, j, who, first, size)
+    if len(ends): Z = met + (Z - met) * np.clip((cKDTree(ends).query(allc, distance_upper_bound=LAND + REST)[0] - LAND) / REST, 0, 1)
+    wild = np.abs(Z - was) > CUT                       # the line in the map runs over a wall or a cliff here, such as a way along the beach that strays into a garden above it: nobody dug that deep
     out = []; metres = leaning = 0
     for q, a in zip(own, first):
-        c, _, lean, free, wide, count = q; z = Z[a:a + len(c)]; metres += int(free.sum()); leaning += int((free & (lean > .06)).sum()); need = ndi.binary_dilation(ndi.binary_opening(free & (lean > LEANS), np.ones(3)), iterations=REST) & free; need = ndi.binary_closing(np.pad(need, 12), np.ones(21))[12:-12] & free; lab, m = ndi.label(need)
+        c, _, lean, free, wide, count = q; z = Z[a:a + len(c)]; free = free & ~ndi.binary_dilation(wild[a:a + len(c)], iterations=REST); metres += int(free.sum()); leaning += int((free & (lean > .06)).sum()); need = ndi.binary_dilation(ndi.binary_opening(free & (lean > LEANS), np.ones(3)), iterations=REST) & free; need = ndi.binary_closing(np.pad(need, 12), np.ones(21))[12:-12] & free; lab, m = ndi.label(need)
         for r in ndi.find_objects(lab):
             r = r[0]; k = r.stop - r.start
             if k < 7: continue
@@ -128,6 +162,6 @@ def lay(out, man, read, low, write):
     """Levels the paths of the whole city, writes them into terrain.bin and returns the land as it is then. low: a height per square metre."""
     p = out / "terrain.bin"; m, d = read(p); e, n = man["extent"][:2]; held = known(d, e, n)
     if "wayn" not in d: d = dict(d, wayn=np.zeros(0, np.uint16), wayk=np.zeros(0, np.uint8), way0=np.zeros(0, np.int32), wayd=np.zeros(0, np.int16), wayz=np.zeros(0, np.uint16), wayf=np.zeros(0, np.uint8))
-    area = shapely.box(*(np.array(man["extent"]) + [8, 8, -8, -8])); rows, metres, leaning = pieces([q for l in lines() for q in shapely.get_parts(l.intersection(area)) if q.geom_type == "LineString" and q.length > 4], low, surfaces(out, man, read), e, n, held); d = {**d, **pack(d, rows, e, n)}
+    area = shapely.box(*(np.array(man["extent"]) + [8, 8, -8, -8])); rows, metres, leaning = pieces([q for l in lines() for q in shapely.get_parts(l.intersection(area)) if q.geom_type == "LineString" and q.length > 4], low, surfaces(out, man, read), e, n, held, landings()); d = {**d, **pack(d, rows, e, n)}
     if len(d["wayz"]) > 65535: raise SystemExit("more points of paths than src/city/profile.js can count")
     write(p, m, d); print(f"paths: {metres / 1000:.0f} km, {leaning / 1000:.1f} km leaned by more than 6 in 100. {len(rows)} pieces, {sum(len(r[0]) for r in rows) / 1000:.0f} km, are level across now, {len(d['wayz'])} points", flush=True); return drawn(low, rows, e, n)

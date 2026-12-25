@@ -29,15 +29,20 @@ def push_pull(v, w, n=11):
     return v * a + up * (1 - a)
 
 
-def banks():
-    """The slopes of boulders and grass that paving.json names under `shores`: natural ground, whatever the map leaves out about them."""
+def slopes():
+    """The slopes of boulders and grass that paving.json names under `shores`, and the shores under `natural` in seawall.json."""
     from paving import SPEC, along; import shore
-    named = SPEC.get("shores", []); free = shore.natural()
-    if not named: return burn([free], 1.0) > 0 if not free.is_empty else np.zeros((H // 2, W // 2), bool)
-    sea = shapely.union_all([r["geometry"] for r in layer("water") if r["class"] == "ocean"]).intersection(shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY)); rings = [shapely.LineString(r) for p in shapely.get_parts(sea) if p.geom_type == "Polygon" for r in (p.exterior, *p.interiors)]; out = []
+    named = SPEC.get("shores", []); out = [shore.natural()]
+    if named:
+        sea = shapely.union_all([r["geometry"] for r in layer("water") if r["class"] == "ocean"]).intersection(shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY)); rings = [shapely.LineString(r) for p in shapely.get_parts(sea) if p.geom_type == "Polygon" for r in (p.exterior, *p.interiors)]
     for s in named:
         a, b = shapely.points(s["from"]), shapely.points(s["to"]); ring = min(rings, key=lambda r: r.distance(a) + r.distance(b)); out.append(along(ring, s["from"], s["to"]).buffer(s["grass"], cap_style="flat"))
-    return burn([*out, free], 1.0) > 0
+    return shapely.union_all(out)
+
+
+def banks():
+    """The same by the metre: natural ground, whatever the map leaves out about it."""
+    g = slopes(); return burn([g], 1.0) > 0 if not g.is_empty else np.zeros((H // 2, W // 2), bool)
 
 
 def hard_ground(seg):

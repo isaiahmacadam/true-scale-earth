@@ -2,7 +2,7 @@
 // The piers that stand on piles. Outlines are from OpenStreetMap, heights from the federal laser scan (pipeline/gangways.py writes both).
 // Planks, beams and railings are a guess, and so is concrete on the large ones. 3D made with: Claude Opus 5.6
 import { visited } from '../../../src/world/later.js';
-import { deck, legs, open, plate, top } from '../../../src/world/wharf.js';
+import { deck, joined, legs, open, plate, top } from '../../../src/world/wharf.js';
 import data from './wharves.json' with { type: 'json' };
 import ways from './gangways.json' with { type: 'json' };
 
@@ -10,7 +10,7 @@ export const at = { x: -760, y: -1300, radius: 60 }, overGround = true, overQuay
 export function build(s) {
   const level = (x, y) => s.terrain.level(x, y);
   for (const [z, poly] of data.wharves) {
-    const h = top(level, z, poly), edges = open(poly, level, h, { gates: ways.ways });
+    const h = top(level, z, poly), edges = open(poly, joined(level, data.wharves, poly), h, { gates: ways.ways });
     deck(s, poly, h, edges); plate(s, poly, h); const n = poly.length, m = [0, 1].map((k) => poly.reduce((q, p) => q + p[k], 0) / n); visited(s, m, 260, [(d) => legs(d, poly, h, edges)]);
   }
 }

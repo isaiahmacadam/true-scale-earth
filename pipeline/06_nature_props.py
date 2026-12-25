@@ -182,7 +182,7 @@ def listed(name, kind, apart):
         x, y = r["g"].centroid.coords[0]; i, q, a = face(x, y); d = q.distance(Point(x, y)); w = half(i, x, y)
         if kd is not None and kd.query((x, y))[0] < apart: continue
         if j in low:                                       # in a road they hang under a bridge or a roof
-            if not (road.contains(Point(x, y)) or at(bridge, np.array([x]), np.array([y]))[0] or len(bt.query(Point(x, y), "intersects"))): P.append([46, x, y, math.atan2(q.y - y, q.x - x)]); n += 1
+            if not (road.contains(Point(x, y)) or at(bridge, np.array([x]), np.array([y]))[0] or len(bt.query(Point(x, y), "intersects")) or G["sea"].contains(Point(x, y)) and G["pier"].distance(Point(x, y)) > 1): P.append([46, x, y, math.atan2(q.y - y, q.x - x)]); n += 1
             continue
         if road.contains(Point(x, y)):
             if d < .5 or w - d > 2.5: continue
@@ -208,6 +208,7 @@ if (CACHE / "ramps.json").exists():      # a folded ramp is a structure of its o
     over = shapely.union_all([shapely.make_valid(Polygon([c[:2] for c in p])) for r in json.loads((CACHE / "ramps.json").read_text()) for p in r["plates"]]); few = [q for q in P if int(q[0]) & 63 > 7 or not over.contains(Point(q[1], q[2]))]; print("furniture left out below folded ramps:", len(P) - len(few)); P = few
 P = brims.open_heads(P, G)
 seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
+P = footing.aside(P, G, bt)
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
 P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P, T[:, :2])

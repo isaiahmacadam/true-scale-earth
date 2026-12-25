@@ -4,6 +4,7 @@ import hashlib, random
 from houses import age
 STYLES = dict(condo=0, glassoffice=1, slab=2, brick=3, stucco=4, house=5, ribbon=6, shed=7, stone=8)
 TRIM = [None, "white", "cream", "pale blue", "blue", "pink", "green", "brown", "ochre", "dark"]      # a second colour for concrete towers, in the order of TRIM in src/city/styles.js
+PIERS = 1                                           # the same number for an apartment house: piers between bays of greenish glass, see st == 0 in src/core/materials.js
 PALETTE = {
     "condo": ["#c8cbc8", "#d8d7d0", "#b9bfc0", "#cfcabd", "#aeb6b9", "#e2e0da"],
     "glassoffice": ["#7f98a3", "#6f8a90", "#8fa5a8", "#5d7079", "#9aa9ad", "#a7a89c"],

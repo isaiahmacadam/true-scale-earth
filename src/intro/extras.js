@@ -12,10 +12,10 @@ function wayOf(line, T) {
   const w = Object.create(Way.prototype); w.p = p; w.leg = p.length; w.measure(); return w;
 }
 
-// who: one entry for each person: { start: metres along the line, side, pace, holds, role }
+// who: one entry for each person: { start: metres along the line, side, pace, holds, role, go: how they move, star: true for the guest of ?person=new }
 class Walk {
   constructor(all, place) {
-    this.all = all; this.things = []; this.way = place.way; this.cast = place.who.map((q) => { const o = this.way.at(q.start || 0, q.side || 0, {}), p = all.put(q.role || 'walk', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'stand'), P = all.people; if (q.holds) P.hold(p, q.holds); return Object.assign(p, { moves: true, run: q.start || 0, lane: q.side || 0, v: q.pace || 1.35, notice: false, firm: true, go: q.holds === 'umbrella' ? 'walkUmbrella' : q.holds === 'phone' ? 'walkPhone' : 'walk' }); });
+    this.all = all; this.things = []; this.way = place.way; this.cast = place.who.map((q) => { const o = this.way.at(q.start || 0, q.side || 0, {}), p = all.put(q.role || 'walk', o.x, o.y, [o.x + cos(o.a), o.y + sin(o.a)], 'stand'), P = all.people; if (q.holds) P.hold(p, q.holds); return Object.assign(p, { moves: true, run: q.start || 0, lane: q.side || 0, v: q.pace || 1.35, notice: false, firm: true, star: !!q.star, go: q.go ? q.go : q.holds === 'umbrella' ? 'walkUmbrella' : q.holds === 'phone' ? 'walkPhone' : 'walk' }); });
   }
   step(dt) { const { way, all } = this, T = all.people.terrain, Q = {}; for (const p of this.cast) { p.run = min(way.L - .01, p.run + p.v * dt); way.at(p.run, p.lane, Q); p.x = Q.x; p.y = Q.y; p.z = T.surface(Q.x, Q.y, Q.z + .7); p.a = p.face = Q.a; all.idle(p, p.go); } }
 }
@@ -28,7 +28,7 @@ export function pass(people, { what = 'walk', line, start = 0, people: n = 14, w
 // A gull that acts. Its wings follow one clock alone, so that it looks the same at the end of one shot and at the start of the next when the clock goes on.
 //   do: 'walk'    line: [[x, y], ...], pace (m/s), start (s before it sets off), then it stands and looks around
 //   do: 'start'   from: [x, y], a: heading; walks with `pace` (stands without one), runs a few steps from second `run` on, is in the air from second `up` on, and climbs by `high` metres until second `end`
-//   do: 'fly'     from: [x, y, z], a, v, clock: seconds since the take-off shot began; over: true if z counts from the ground there
+//   do: 'fly'     from: [x, y, z], a, v, clock: seconds since the take-off shot began; over: true if z counts from the ground there; rise: [from, to, m]: climbs by m metres between these seconds of the shot
 // In the air it sways gently: wide turns to one side and the other, down while it glides and up while its wings beat. That too follows the clock
 // alone, and so do `view` and `seen`, the heading and the height for a camera that comes after it a little late: the next shot begins as the last one ended.
 //   do: 'land'    to: [x, y], a, down: the second in which its feet touch the ground
@@ -48,7 +48,7 @@ export function bird(s, ground) {
     },
     fly(dt) {
       const c = (s.clock || 0) + t; if (!g.placed) { [g.x, g.y] = s.from; g.floor = s.from[2] + (s.over ? ground(g.x, g.y) : 0); for (let k = 0; k < c; k += 1 / 60) ahead(k, 1 / 60); g.placed = true; }
-      const vz = wing(c, dt); g.v = (s.v || CRUISE) - vz * .5; g.x += cos(g.a) * g.v * dt; g.y += sin(g.a) * g.v * dt; g.beat = 2.7 * c; g.power = wings(c); g.legs = 0; g.floor += vz * dt; air(g.floor, g.floor, dt); g.vz = vz; g.seen = g.mid - LIFT * vz;
+      const up = (at) => s.rise ? s.rise[2] * soft((at - s.rise[0]) / (s.rise[1] - s.rise[0])) : 0, calm = wing(c, dt), more = dt ? (up(t) - up(t - dt)) / dt : 0, vz = calm + more; g.v = (s.v || CRUISE) - vz * .5; g.x += cos(g.a) * g.v * dt; g.y += sin(g.a) * g.v * dt; g.beat = 2.7 * c; g.power = wings(c); g.legs = 0; g.floor += vz * dt; air(g.floor, g.floor, dt); g.vz = vz; g.seen = g.mid - LIFT * (calm + more * .3);
     },
     land(dt) {
       const u = s.down - t, far = u > 2 ? 8.6 + 8.3 * (u - 2) : 2 * u * u + .3 * u; if (u > 0) { g.x = s.to[0] - cos(g.a) * far; g.y = s.to[1] - sin(g.a) * far; g.v = max(.6, u > 2 ? 8.3 : 4 * u + .3); g.legs = 1 - soft((u - .8) / 1); g.beat += dt * (u < 2 ? 3.4 : 2.7); g.power = 1 - soft((u - 2) / .8); const legs = g.legs; air(ground(...s.to) + STAND * g.size + far * .15 + .05 * u, g.mid || ground(...s.to) + 9, dt); g.legs = legs; }

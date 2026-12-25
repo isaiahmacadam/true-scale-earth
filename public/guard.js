@@ -16,13 +16,19 @@
     var dark = document.documentElement.getAttribute('data-theme') === 'dark';
     if (!card) { card = document.createElement('div'); card.id = 'guard'; card.setAttribute('role', 'status'); card.appendChild(text = document.createElement('p')); card.appendChild(row = document.createElement('div')); document.body.appendChild(card); }
     card.style.cssText = 'position:fixed;z-index:99;top:16px;right:16px;box-sizing:border-box;width:380px;max-width:calc(100vw - 32px);padding:16px 18px;font:500 17px/1.4 Figtree,system-ui,sans-serif;box-shadow:0 2px 18px rgba(0,0,0,.18);background:' + (dark ? '#14181b;color:#fff' : '#fff;color:#14181b');
-    text.style.cssText = 'margin:0'; text.textContent = words; row.textContent = ''; row.style.marginTop = ways ? '14px' : 0; if (ways) { button('Try again', true, reload); if (ways === 2 && !me.light) button('Load a lighter city', false, function () { set('light', 1); reload(); }); }
+    text.style.cssText = 'margin:0'; text.textContent = words; row.textContent = ''; row.style.marginTop = ways ? '14px' : 0; if (ways) { button('Try again', true, reload); if (ways === 2 && !me.light) button('Load a lighter city', false, function () { set('light', 1); reload(); }); if (me.tell) tell(); }
+  }
+  // Not one of the ways out of here, so it is a quiet link below them and not a third button.
+  function tell() {
+    var a = document.createElement('a'); a.href = '#'; a.textContent = 'Tell us what happens'; a.style.cssText = 'display:table;padding:12px 0 8px;color:inherit;text-underline-offset:4px';
+    a.onclick = function (e) { e.preventDefault(); me.tell(); }; row.appendChild(a);
   }
   function hide() { if (card && !last) { card.parentNode.removeChild(card); card = null; } }
   function why() { return navigator.onLine === false ? 'You seem to be offline. The city goes on loading as soon as the connection is back.' : !alive || open > 0 ? 'Still waiting for the connection. It tries again by itself.' : soft ? SOFT : 'Still loading. This device is busy: closing other tabs and programs makes it faster.'; }
   var SOFT = 'This browser draws without the graphics card, so loading takes long. Closing other tabs and restarting the browser often helps, or switching on hardware acceleration in its settings.', OLD = 'This browser is too old for the game. It needs a current version of Chrome, Safari, Edge or Firefox.';
   var me = window.loading = {
     light: get('light') === '1',
+    tell: null,                                              // opens the sheet for a report, from src/start.js
     beat: function () { idle = 0; if (!offered) hide(); },
     open: function (n) { open += n; },                       // how many files are on their way
     awake: function () { alive = true; me.beat(); },         // the program runs

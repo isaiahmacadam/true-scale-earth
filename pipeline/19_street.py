@@ -14,13 +14,13 @@ from shapely.geometry import LineString, Point, Polygon
 from houses import words
 from modelled import without
 from open_data import DIR, city_layer
-from styles import PALETTE, QUIET
+from styles import PALETTE, PIERS, QUIET
 from tiles import *
 
 # must match ENTRIES in src/city/entries.js; metres of wall each one takes, and the least it can live with
 KINDS = dict(lobby=(7, 4.2), hotel=(10, 6), home=(3.4, 2.6), backdoor=(2.6, 2.6), garage=(5.6, 3.6))
 CONDO, GLASS, SLAB, BRICK, STUCCO, HOUSE, RIBBON, SHED, STONE = range(9)
-KINDS_OF = dict(condo=CONDO, glass=GLASS, slab=SLAB, brick=BRICK, stucco=STUCCO, ribbon=RIBBON, shed=SHED, stone=STONE)
+KINDS_OF = dict(condo=CONDO, glass=GLASS, slab=SLAB, brick=BRICK, stucco=STUCCO, ribbon=RIBBON, shed=SHED, stone=STONE, piers=CONDO)      # piers: an apartment house with piers from the street to the roof between bays of glass
 WORDS = {"at", "seen", "guessed", "note", "look", "sides", "above"}
 FIELDS, SHOP_KINDS = 8, 31
 
@@ -105,7 +105,8 @@ def repaint(B, known):
         if i is None:
             i = len(at); at[key] = i
             for n, v in dict(key=key, style=[b["style"]], era=[0], year=[0], rgb=b["rgb"], front=[0], fh=[round(b["floor"] * 25)], seen=[0]).items(): a[n] = np.concatenate([a[n], np.array(v, a[n].dtype)])
-        if "kind" in l: a["style"][i] = KINDS_OF[l["kind"]]
+        if "kind" in l:
+            a["style"][i] = KINDS_OF[l["kind"]]; a["trim"] = np.concatenate([a["trim"], np.zeros(len(a["style"]) - len(a["trim"]), a["trim"].dtype)]); a["trim"][i] = PIERS if l["kind"] == "piers" else a["trim"][i]
         if "wall" in l: a["rgb"][i * 3:i * 3 + 3] = [int(l["wall"][n:n + 2], 16) for n in (1, 3, 5)]
         if "floor" in l: a["fh"][i] = round(l["floor"] * 25)
     write("homes.bin", a, m)

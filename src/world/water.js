@@ -18,8 +18,9 @@ export { breeze, swell } from './swell.js';
 // functions in SWELL and RIPPLES
 export const SEA = { uSwell: { value: Array.from({ length: COUNT }, () => new THREE.Vector4()) }, uShelter: { value: null }, uShelterAt: { value: new THREE.Vector4() }, uFine: { value: new THREE.Vector3(0, 0, FINE) }, uNet: { value: 0 }, uRipple: { value: null }, uRippleAt: { value: new THREE.Vector4() }, uRuffle: { value: null }, uVeer: { value: sea.veer }, uBoat: { value: Array.from({ length: WAKES * 2 }, () => new THREE.Vector4()) }, uTall: U.uTall };
 const tex = (data, w, h, format, type, filter) => { const t = new THREE.DataTexture(data, w, h, format, type); t.magFilter = t.minFilter = filter; t.needsUpdate = true; return t; };
+const both = ({ map, room }) => { const o = new Uint8Array(map.length * 2); for (let i = 0; i < map.length; i++) { o[i * 2] = map[i]; o[i * 2 + 1] = room[i]; } return o; };
 // once the city's height maps are there
-export function fill(sky, ripples, set) { SEA.uTall.value = tall(sky); shore = new Shore(sky.sea); land = new Shores(sky); const s = settle(sky, set); SEA.uShelter.value = tex(s.map, s.w, s.h, THREE.RedFormat, THREE.UnsignedByteType, THREE.LinearFilter); SEA.uShelter.value.unpackAlignment = 1; SEA.uShelterAt.value.set(s.x, s.y, 1 / (s.w * s.cell), 1 / (s.h * s.cell)); SEA.uRipple.value = tex(ripples.data, N, N, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter); }
+export function fill(sky, ripples, set) { SEA.uTall.value = tall(sky); shore = new Shore(sky.sea); land = new Shores(sky); const s = settle(sky, set); SEA.uShelter.value = tex(both(s), s.w, s.h, THREE.RGFormat, THREE.UnsignedByteType, THREE.LinearFilter); SEA.uShelter.value.unpackAlignment = 1; SEA.uShelterAt.value.set(s.x, s.y, 1 / (s.w * s.cell), 1 / (s.h * s.cell)); SEA.uRipple.value = tex(ripples.data, N, N, THREE.RGBAFormat, THREE.FloatType, THREE.NearestFilter); }
 let seen = 0, wind = null, shore = null, land = null;
 // tell(wave) is called whenever a small wave breaks on the beach near the viewer
 export function listen(tell) { if (shore) shore.heard = tell; }
@@ -73,11 +74,11 @@ export function waterMaterial(kind = 'lake') {
         float far = distance(p, uFine.xy); flat_ = smoothstep(uFine.z * .45, uFine.z * .95, far);
         #endif
         #ifdef LAKE
-        float wide = .38 * vOpen;
+        float wide = .38 * vOpen, room = 1.;
         #else
-        float wide = exposed(p);
+        vec2 at_ = sheltered(p); float wide = at_.x, room = at_.y;
         #endif
-        vec3 q3 = ruffle(p, flat_, wide); if (dist < 45.) q3 += ruffleLayer(p, 2.31, 2.2, 2., .6) * (1. - smoothstep(12., 45., dist));
+        vec3 q3 = ruffle(p, flat_, wide, room); if (dist < 45.) q3 += ruffleLayer(p, 2.31, 2.2, 2., .6 * mix(.55, 1., room)) * (1. - smoothstep(12., 45., dist));
         #ifdef LAKE
         q3 *= vec3(vec2(mix(.30, 1., vOpen)), mix(.10, 1., vOpen));
         #endif
@@ -127,6 +128,7 @@ export function waterMaterial(kind = 'lake') {
         float pale = clamp(.5 + 2.2 * (sqrt(1. - .56 * (1. - v.y * v.y)) - dive) + .5 * up_, 0., 1.3); float into = clamp(1. - 4. * dot(g, uSun.xz) / max(uSun.y, .4), .2, 2.8); vec3 light = uHorizon * .9 + uSunCol * mix(.55, 1., cs) * (.12 * into + .22 * on * pale * (1. - uCover));
         vec3 deep = mix(vec3(.010, .034, .036), vec3(.030, .060, .055), pale) * light * (1. - uNight * .75);
         #ifndef LAKE
+        deep *= mix(vec3(1.35, .80, .68), vec3(1.), room);      // a small basin is murky: less of the clear green of the open sea
         // under foam the water is full of bubbles, which throw the light back before the water can swallow it: milky green around whitecaps and behind boats
         float cap = caps(p, dist, -v.y) * (1. - shallow); surf = max(surf, cap); deep = mix(deep, vec3(.052, .120, .105) * light * (1. - uNight * .75), min(foam * 1.8 + cap * 1.5, 1.) * .75);
         #endif

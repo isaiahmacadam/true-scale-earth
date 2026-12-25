@@ -1,20 +1,37 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The camera of the photo mode, in a made-up city: it stays near the player, and nothing lets it through.
+// The camera of the photo mode, in a made-up city: it flies as far as the map goes, and nothing lets it through.
 import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { Float, REACH, lens, framing } from '../src/play/float.js'; import { seasonsOf } from '../src/play/seasons.js'; import { Shot } from '../src/intro/shots.js';
+import { Float, SWIFT, MOST, lens, framing } from '../src/play/float.js'; import { seasonsOf } from '../src/play/seasons.js'; import { Shot } from '../src/intro/shots.js';
 
-const NONE = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0 }, FLAT = { walls: () => [], roof: () => -Infinity, surface: () => 0, deck: () => null, water: () => null, extent: [-500, -500, 500, 500] };
+const NONE = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0, swift: 0 }, FLAT = { walls: () => [], roof: () => -Infinity, surface: () => 0, deck: () => null, water: () => null, extent: [-500, -500, 500, 500] };
 const float = (space = {}, from = {}, home = [0, 0, 1.6], calm = false) => new Float({ x: 0, y: 0, z: 1.6, a: 0, tip: 0, fov: 60, ...from }, home, { ...FLAT, ...space }, calm), fly = (f, w, s = 30, each) => { for (let i = 0; i < s * 60; i++) { f.step(1 / 60, { ...NONE, ...w }); each?.(f); } return f; };
 const wall = (ax, ay, bx, by, bot = 0, top = 9, kind = 0) => ({ ax, ay, bx, by, bot, top, kind });
 
-test('it goes no further than its reach, in any direction, and comes back from there', () => {
-  for (const w of [{ ahead: 1 }, { side: -1 }, { up: 1 }, { ahead: 1, side: 1, up: 1 }]) { const f = fly(float(), { ...w, fast: 1 }, 40, (f) => assert.ok(f.far() <= REACH + .01, `${f.far()}`)); assert.ok(f.far() > REACH - 6, `only ${f.far()}`); }
-  const f = fly(float(), { ahead: 1, fast: 1 }); fly(f, { ahead: -1 }, 3); assert.ok(f.far() < REACH - 5); fly(f, { side: 1 }, 60, (f) => assert.ok(f.far() <= REACH + .01));
+test('it flies to every end of the map and not past it, and comes back from there', () => {
+  const [a, b, c, d] = FLAT.extent; for (const [w, at] of [[{ ahead: 1 }, (f) => c - f.x], [{ ahead: -1 }, (f) => f.x - a], [{ side: -1 }, (f) => d - f.y], [{ side: 1 }, (f) => f.y - b]]) { const f = fly(float(), { ...w, swift: 1 }, 30, (f) => assert.ok(at(f) >= 0, `${at(f)}`)); assert.ok(at(f) < 3, `only ${at(f)}`); }
+  const f = fly(float(), { ahead: 1, swift: 1 }, 30); fly(f, { ahead: -1, swift: 1 }, 5); assert.ok(f.x < 400); const up = fly(float({ top: 900 }), { up: 1, swift: 1 }, 40, (f) => assert.ok(f.z <= 900)); assert.ok(up.z > 890);
 });
-test('it slows down before the end of its reach and never jerks', () => { const f = float(); let x = 0, v = 0; fly(f, { ahead: 1, fast: 1 }, 20, () => { const n = (f.x - x) * 60; assert.ok(Math.abs(n - v) < 1.2, `${n - v}`); v = n; x = f.x; }); });
-test('it stays in the reach that it began with when the view of a plane is further out', () => { const f = fly(float({}, { x: -60, z: 80 }, [0, 0, 60]), { ahead: -1, fast: 1 }); assert.ok(f.far() > 60 && f.far() < 80); });
+test('Shift goes with every direction, and looking, lens and stick go on beside it', () => {
+  const far = (w, s = 4) => { const f = fly(float({ extent: [-5000, -5000, 5000, 5000] }, { z: 40 }), w, s); return f.far(0 + f.x, f.y, f.z - 40 + 1.6); };
+  for (const w of [{ ahead: 1 }, { ahead: -1 }, { side: 1 }, { side: -1 }, { up: 1 }, { ahead: 1, side: 1 }, { ahead: -1, side: -1, up: 1 }, { ahead: 1, up: 1 }]) assert.ok(far({ ...w, swift: 1 }) > 6 * far(w), JSON.stringify(w)); assert.ok(fly(float({}, { z: 90 }), { up: -1, swift: 1 }, 3).z < 20);
+  const f = fly(float({}, { z: 40 }), { ahead: 1, swift: 1, turn: 1, tip: -1, zoom: 1 }, 2); assert.ok(f.a < -.6 && f.tip < -.4 && f.fov < 60 && f.far() > 30);
+  const swift = far({ ahead: 1, fast: 1 }); assert.ok(swift > 2 * far({ ahead: 1 }) && swift < far({ ahead: 1, swift: 1 }) / 2, 'a stick pushed all the way is quicker, but no flight over the map');
+});
+test('the higher, the faster, and never so fast that the cars below would vanish and come again', () => {
+  const at = (z) => float({}, { z }).pace(); assert.equal(at(0), SWIFT); assert.ok(at(100) > at(20) && at(2000) === MOST); assert.ok(at(260) * .1 < 15, 'see `moved` in life/traffic.js');
+  const calm = float({}, { z: 100 }, [0, 0, 1.6], true); assert.ok(calm.pace() < at(100) * .7);
+});
+test('it gathers speed and slows down smoothly', () => { for (const [w, most] of [[{ fast: 1 }, 1.2], [{ swift: 1 }, 2.2]]) { const f = float(); let x = 0, v = 0; const go = (w, s) => fly(f, w, s, () => { const n = (f.x - x) * 60; assert.ok(Math.abs(n - v) < most, `${n - v}`); v = n; x = f.x; }); go({ ahead: 1, ...w }, 20); go({}, 2); assert.ok(v < .1); } });
+test('with Shift a wall in the way is climbed and flown over, without it the camera waits there', () => {
+  const w = { walls: (x) => Math.abs(x - 200) < 32 ? [wall(200, -900, 200, 900, 0, 100)] : [] }; assert.ok(fly(float(w), { ahead: 1, swift: 1 }, 15).x > 300); const f = fly(float(w, { x: 190 }), { ahead: 1 }, 15); assert.ok(f.x < 200 && Math.abs(f.z - 1.6) < .01); assert.ok(fly(float({ ...w, deck: () => 20 }), { ahead: 1, swift: 1 }, 15, (f) => assert.ok(f.z < 20)).x < 200);
+});
+test('a part of the city that is still on its way is waited for', () => { let here = false; const f = float({ there: (x) => here || x < 50 }); fly(f, { ahead: 1, swift: 1 }, 5); assert.ok(f.x > 45 && f.x < 50); here = true; fly(f, { ahead: 1, swift: 1 }, 5); assert.ok(f.x > 100); });
+test('fast as it is, it passes through no wall and no hill, also with few pictures a second', () => {
+  for (const dt of [1 / 60, .1]) for (const z of [1.6, 40, 95]) for (let a = -.6; a <= .6; a += .3) { const f = float({ walls: (x) => Math.abs(x - 200) < 32 ? [wall(200, -900, 200, 900, 0, 100)] : [] }, { a, z }); for (let t = 0; t < 12; t += dt) { f.step(dt, { ...NONE, ahead: 1, swift: 1 }); assert.ok(f.x < 200 || f.z > 100, `${f.x} at ${f.z}`); } assert.ok(f.x > 190); }
+  const hill = (x) => Math.max(0, (x - 100) * .4), f = float({ surface: hill }, { z: 30 }); fly(f, { ahead: 1, swift: 1 }, 10, (f) => assert.ok(f.z >= hill(f.x) + .29)); assert.ok(fly(float({ walls: (x) => Math.abs(x - 200) < 32 ? [wall(200, -900, 200, 900, 0, 100)] : [] }, { z: 120 }), { ahead: 1, swift: 1 }, 8).x > 400);
+});
 test('it goes through no wall, corner or closed yard, whatever the angle', () => {
-  for (let a = -1.4; a <= 1.4; a += .2) { const f = float({ walls: () => [wall(6, -80, 6, 80)] }, { a }); fly(f, { ahead: 1, fast: 1 }, 20, (f) => assert.ok(f.x < 6 - .2, `${f.x}`)); }
+  for (let a = -1.4; a <= 1.4; a += .2) { const f = float({ walls: () => [wall(6, -800, 6, 800)] }, { a }); fly(f, { ahead: 1, fast: 1 }, 20, (f) => assert.ok(f.x < 6 - .2, `${f.x}`)); }
   const yard = [wall(4, -3, 4, 3), wall(-4, 3, 4, 3), wall(-4, -3, -4, 3), wall(-4, -3, 4, -3)]; for (let a = 0; a < 6.3; a += .37) fly(float({ walls: () => yard }, { a }), { ahead: 1, side: .4, fast: 1 }, 10, (f) => assert.ok(Math.abs(f.x) < 4 && Math.abs(f.y) < 3));
 });
 test('it slides along a wall, flies over a low one and passes under a high one', () => {
@@ -31,7 +48,7 @@ test('it does not come up through a floor, a roof or a bridge, nor climb a cliff
   assert.ok(fly(float({ deck: () => 7 }), { up: 1, fast: 1 }, 8).z < 7); assert.ok(fly(float({ roof: (x, y, z) => z >= 8 ? 8 : -Infinity }), { up: 1, fast: 1 }, 8).z < 8); assert.ok(fly(float({ roof: (x, y, z) => z >= 8 ? 8 : -Infinity }, { z: 12 }), { up: -1, fast: 1 }, 8).z > 8.2);
   const cliff = float({ surface: (x) => x > 5 ? 9 : 0 }); fly(cliff, { ahead: 1 }, 8); assert.ok(cliff.x <= 5 && cliff.z < 2); fly(cliff, { up: 1 }, 5); fly(cliff, { ahead: 1 }, 3); assert.ok(cliff.x > 5 && cliff.z > 9);
 });
-test('indoors it stays in the room', () => { const f = float({ indoors: true, ceiling: 2.6 }); fly(f, { ahead: 1, up: 1, fast: 1 }, 10, (f) => assert.ok(f.far() <= 3.01 && f.z <= 2.31)); });
+test('indoors it stays in the room', () => { const f = float({ indoors: true, ceiling: 2.6 }); fly(f, { ahead: 1, up: 1, fast: 1, swift: 1 }, 10, (f) => assert.ok(f.far() <= 3.01 && f.z <= 2.31)); });
 test('the view turns level, less with a long lens, and never over the top', () => {
   const f = fly(float(), { tip: 1 }, 10); assert.ok(f.tip > 1.4 && f.tip < Math.PI / 2); const wide = float({}, { fov: 64 }), long = float({}, { fov: 16 }); wide.look(.4, 0); long.look(.4, 0); assert.ok(wide.a < 0 && Math.abs(wide.a / long.a - 4) < .01); const calm = fly(float({}, {}, [0, 0, 1.6], true), { turn: 1 }, 2); assert.ok(Math.abs(calm.a) < Math.abs(fly(float(), { turn: 1 }, 2).a));
 });
@@ -45,7 +62,7 @@ test('a copied framing is a shot that the camera moves can read', () => {
 });
 test('gulls stand still in a photo and keep the feathers of the month', () => {
   const g = readFileSync(new URL('../src/world/gullview.js', import.meta.url), 'utf8'), p = readFileSync(new URL('../src/play/still.js', import.meta.url), 'utf8');
-  assert.match(g, /if \(dt\) this\.flock\.update\(/, 'dt 0 must not move the gulls'); assert.match(p, /gulls\.update\(0, g\.rider, e, when\)/); assert.match(p, /when = \{ hour: s\.hour, month: /);
+  assert.match(g, /if \(dt\) this\.flock\.update\(/, 'dt 0 must not move the gulls'); assert.match(p, /gulls\.update\(T, me, e, when\)/); assert.match(p, /T = go \? 1e-4 : 0/); assert.match(p, /go = away && /); assert.match(p, /when = \{ hour: s\.hour, month: /);
 });
 test('going through the seasons once comes back to the date where it began', () => {
   const named = { Blossom: 95, Summer: 196, Autumn: 299, Winter: 15 }, at = (d) => { const { all, now } = seasonsOf(named, d); return [all[now], all.length]; };

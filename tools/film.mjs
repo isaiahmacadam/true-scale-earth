@@ -2,6 +2,7 @@
 // Makes films of the game: takes the shots of a city (cities/<city>/shots.json) picture by picture in the film mode (src/intro/film.js).
 // usage: npm run build, then: node tools/film.mjs <folder> [--shots a,b] [--list file] [--size 1920x1080] [--fps 30] [--samples 8]
 //        (an upright size films the shots that have a `tall`, with what is different there) [--shutter .5] [--quality high] [--workers 1]        --at 0,.5,1 takes only single pictures at those shares of each shot
+//        An empty file <folder>/<shot>.done says that a shot is finished, although its pictures were moved elsewhere.
 //        --use file: { "shot-name": [from, to], ... } takes only these seconds of each shot, and only these shots: what the cut of a film really shows
 // Every shot gets a folder of numbered pictures, and what is already there is kept, so a stopped run carries on. ffmpeg makes the film:
 //   ffmpeg -framerate 30 -i <folder>/<shot>/%04d.jpg -crf 16 -pix_fmt yuv420p shot.mp4
@@ -22,9 +23,9 @@ const launch = () => chromium.launch({ executablePath: process.env.CHROME, args:
 const queue = [...shots].sort((a, b) => b.seconds - a.seconds);
 async function worker() {
   const browser = await launch(), page = await browser.newPage({ viewport: { width: W, height: H } }); page.setDefaultTimeout(0); page.on('pageerror', (e) => { console.error('ERROR', e.message); process.exitCode = 1; }); page.on('console', (m) => { if (m.type() === 'error') console.error(m.text().slice(0, 200)); });
-  await page.goto(`http://localhost:${server.address().port}/?film&hold&sky=${opt('sky', 1024)}&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game?.film, null, { timeout: 240000 }); await page.evaluate((q) => globalThis.game.set('quality', q), opt('quality', 'high'));
+  await page.goto(`http://localhost:${server.address().port}/?film&hold&person=new&sky=${opt('sky', 1024)}&city=${city}`, { timeout: 0 }); await page.waitForFunction(() => globalThis.game?.film, null, { timeout: 240000 }); await page.evaluate((q) => globalThis.game.set('quality', q), opt('quality', 'high'));
   while (queue.length) {
-    const s = queue.shift(), dir = join(out, id(s)), N = Math.round(s.seconds * fps), file = (n) => join(dir, `${at ? 'look-' : ''}${String(n).padStart(4, '0')}.jpg`), want = new Set(at ? at.map((k) => Math.round(k * (N - 1))) : Array.from({ length: N }, (_, n) => n).filter((n) => !existsSync(file(n)) && (!use?.[id(s)] || n >= Math.floor(use[id(s)][0] * fps) && n <= Math.ceil(use[id(s)][1] * fps)))); if (!want.size) continue;
+    const s = queue.shift(), dir = join(out, id(s)), N = Math.round(s.seconds * fps), file = (n) => join(dir, `${at ? 'look-' : ''}${String(n).padStart(4, '0')}.jpg`), want = new Set(at ? at.map((k) => Math.round(k * (N - 1))) : Array.from({ length: N }, (_, n) => n).filter((n) => !existsSync(`${dir}.done`) && !existsSync(file(n)) && (!use?.[id(s)] || n >= Math.floor(use[id(s)][0] * fps) && n <= Math.ceil(use[id(s)][1] * fps)))); if (!want.size) continue;
     mkdirSync(dir, { recursive: true }); let t0 = Date.now(); await page.evaluate((s) => globalThis.game.film.open(s), at ? { ...s, before: s.before ?? 3 } : s); const opened = (Date.now() - t0) / 1000; t0 = Date.now();
     // for single pictures along a path nothing has to happen in between; a ride is ridden in bigger steps
     for (let n = 0; n <= Math.max(...want); n++) { const draw = want.has(n); if (at && !draw && (!(s.ride || s.follow || s.live) || n % 3)) continue; const url = await page.evaluate(([n, o]) => globalThis.game.film.take(n, o), at && !draw ? [n / 3, { ...how, fps: fps / 3, draw }] : [n, { ...how, draw, sure: !!at }]); if (url) writeFileSync(file(n), Buffer.from(url.split(',')[1], 'base64')); }

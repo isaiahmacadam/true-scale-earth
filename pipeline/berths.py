@@ -15,6 +15,7 @@ from shapely import STRtree
 from shapely.geometry import LineString, Point
 
 DOCK, SIDE, POST, SHED, GUEST = .32, .55, .3, .6, 5.       # m of water to a dock, to another boat, a pile, a building, and the boats that anyone can take out
+SLIDE = 1.2                                                 # how far a boat may be moved along its berth under a roof
 REACH, SIZES = 3.6, (1, .93, .86, .78, .7)                 # how far a boat may be moved, and how much smaller it may get
 FULL, EMPTY = 1.5, .3                                      # neighbours on both sides nearer than this: a packed row, and so many of its berths fall empty
 SHAPE = np.array([(-.5, .5), (.12, .5), (.3, .45), (.42, .29), (.5, .04), (.5, -.04), (.42, -.29), (.3, -.45), (.12, -.5), (-.5, -.5)])      # the outline of a hull, stern to bow, in lengths and beams
@@ -159,11 +160,16 @@ def crowded(fleet, docks, posts=(), sheds=()):
 
 
 def roofed(boats, docks, posts=()):
-    """Boats under the roof of a boathouse stay where they are, but not where the City mapped a dock or a pile right through the berth."""
+    """Boats under the roof of a boathouse stay where they are, or lie up to SLIDE metres further forward or back where a walk crosses the end of
+    their berth. Where a dock, a gangway or a pile goes right through it there is none."""
     if not boats: return []
-    H = [h.buffer(.3) for h in hulls(boats)]; D = STRtree(docks); P = STRtree([Point(p) for p in posts] or [Point(1e9, 1e9)]); keep = []
-    for b, h in zip(boats, H):
-        if not len(D.query(h, "intersects")) and not len(P.query(h, "intersects")): keep.append(b)
+    D = STRtree(docks); P = STRtree([Point(p) for p in posts] or [Point(1e9, 1e9)]); lying = hulls(boats); keep = []
+    for n, b in enumerate(boats):
+        for u in sorted((round(float(v), 1) for v in np.arange(-SLIDE, SLIDE + .01, .3)), key=abs):
+            c = [b[0] + math.cos(b[2]) * u, b[1] + math.sin(b[2]) * u, *b[2:]]; h = hulls(c)[0]; wide = h.buffer(.3)
+            if len(D.query(wide, "intersects")) or len(P.query(wide, "intersects")): continue
+            if u and any(k != n for k in STRtree(lying).query(h, "dwithin", .4)): continue
+            lying[n] = h; keep.append(c); break
     return keep
 
 
@@ -201,7 +207,7 @@ if __name__ == "__main__":
     import importlib, sys, overhead
     from common import CFG, CITY, OUT, ROOT
     m14 = importlib.import_module("14_marinas"); d = m14.read(OUT / "marinas.bin")[1]; docks, sheds, ground = finished(OUT); fleet, stuff, loose = m14.unpacked(d); posts = [f[:2] for f in stuff if f[3] == 0]; ways, guests = around(ROOT, CITY)
-    housed = m14.sheltered(); own = {tuple(np.round(b[:2])) for b in housed}; loose = [l for b, l in zip(fleet, loose) if tuple(np.round(b[:2])) not in own]; fleet = [b for b in fleet if tuple(np.round(b[:2])) not in own]; housed = roofed(housed, docks, posts)      # under the roof of a boathouse, where they belong
+    housed = m14.sheltered(); own = STRtree([Point(b[:2]) for b in housed]); mine = [len(own.query(Point(b[:2]), "dwithin", SLIDE + .1)) > 0 for b in fleet]; loose = [l for l, m in zip(loose, mine) if not m]; fleet = [b for b, m in zip(fleet, mine) if not m]; housed = roofed(housed, docks + bridges(ROOT, CITY), posts)      # under the roof of a boathouse, where they belong
     sheds += [h.buffer(.3) for h in hulls(housed)] if housed else []      # and nobody else is moored where they lie
     print("touching before: boats, docks, piles, buildings", crowded(fleet, docks, posts, sheds), "| docks blocked", len(blocked(docks, stuff))); anchored = {tuple(np.round(b[:2], 1)) for b, l in zip(fleet, loose) if l}
     new = overhead.boats(berths(fleet, docks, sheds + bridges(ROOT, CITY), ground, posts, guests), CFG.get("sea_level", .35)); things = tidy(apart(stuff, new + housed), docks, new, ways, guests, ferries(ROOT, CITY))

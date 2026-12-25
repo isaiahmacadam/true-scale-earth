@@ -9,6 +9,7 @@ from common import CACHE, OX, OY, W, H, X0, Y0
 
 ROOM, SIDE = .8, 2          # metres that rock stays below what people walk on, and how far to the sides of it
 NONE = 99
+RAILS, BOULDERS = range(16, 22), {34: .7, 35: 1.15, 36: 2., 37: 1.15}      # kinds of railings, and of boulders with their heights, see src/world/edges.js
 
 
 def lowest(side=SIDE):
@@ -33,6 +34,44 @@ def trees(T, deck, ground, room=1.0, least=3.5):
     `deck` and `ground` give the height of the bridge (not a number where there is none) and of the ground at arrays of x, y."""
     x, y, h = T[:, 0], T[:, 1], T[:, 2].copy(); g = ground(x, y); over = np.fmin(deck(x, y), at(lowest(1), x, y)); over = np.where(np.isnan(over) | (over >= NONE), np.inf, over)
     gap = over - g; hit = (gap > .3) & (h > gap - room); h[hit] = np.where(gap[hit] - room < least, 0, gap[hit] - room); print("trees below bridges and walkways: cut back", int((hit & (h > 0)).sum()), "left out", int((h == 0).sum())); return h
+
+
+def caps(room=.32):
+    """How high the rock of the shore may reach at each whole metre: below the walkways of the models and below the bridges."""
+    z = lowest(0); f = CACHE / "deck1.npy"
+    if f.exists(): d = ndi.minimum_filter(np.nan_to_num(np.load(f, mmap_mode="r"), nan=NONE), 3); z[:d.shape[0], :d.shape[1]] = np.minimum(z[:d.shape[0], :d.shape[1]], d)
+    return z - room
+
+
+def rock(fore, sand, under):
+    """The strip of the shore as shore.py wrote it, with its rock cut down to caps(). A beach may run up to a deck, and what lies `under`
+    the land is not drawn. Where not even the deepest rock has room, there is none."""
+    h = np.array(fore); top = caps()[:h.shape[0], :h.shape[1]]; hit = (h > 0) & (h & (sand | under) == 0) & ((h & 1023) / 100 - 1 > top)
+    h[hit] = np.where(top[hit] < -.98, 0, np.round((top[hit] + 1) * 100)); print("rock below walkways and bridges, cut down", int(hit.sum()), "m2", flush=True); return h
+
+
+class Decks:
+    """The walkways of the models as they are, not on a grid."""
+    def __init__(self):
+        f = CACHE / "walks.json"; t = np.array(json.loads(f.read_text()), float).reshape(-1, 3, 3) if f.exists() else np.zeros((0, 3, 3)); g = shapely.polygons(t[:, :, :2]) if len(t) else np.zeros(0, object); ok = shapely.area(g) > 1e-3
+        self.t, self.tree = t[ok], shapely.STRtree(g[ok])
+
+    def height(self, x, y):
+        """The lowest walkway right above each place (or a hand beside it), not a number where there is none."""
+        out = np.full(len(x), np.inf); p, k = self.tree.query(shapely.points(x, y), "dwithin", distance=.1) if len(x) else (np.zeros(0, int),) * 2; a, u, v = self.t[k, 0], self.t[k, 1] - self.t[k, 0], self.t[k, 2] - self.t[k, 0]; q = np.column_stack([x[p], y[p]]) - a[:, :2]
+        w = u[:, 0] * v[:, 1] - v[:, 0] * u[:, 1]; np.minimum.at(out, p, a[:, 2] + ((q[:, 0] * v[:, 1] - v[:, 0] * q[:, 1]) * u[:, 2] + (u[:, 0] * q[:, 1] - q[:, 0] * u[:, 1]) * v[:, 2]) / w); return np.where(np.isfinite(out), out, np.nan)
+
+
+def things(P, land, shore, sea):
+    """Street furniture [kind, x, y ...] without the railings and boulders that would come up through a walkway: where a pier begins, the
+    railing of the quay is open. A railing on the outer edge of a walkway, with water behind it and no way on, stays and stands on it: the
+    second list has [x, y, height] of those. `land` and `shore` give the height of the ground and of the rock below the wall at arrays of
+    x, y, `sea` is the outline of the water."""
+    x, y, k = P[:, 1], P[:, 2], P[:, 0].astype(int); up = at(lowest(0), x, y) - land(x, y); over = at(lowest(1), x, y) - shore(x, y); rail = np.isin(k, RAILS) & (up > .1) & (up < 1.6)
+    tall = np.array([BOULDERS.get(int(q), 0) * 1.34 for q in k]); hit = (tall > 0) & (over > 0) & (over < tall + .1); D = Decks(); a = np.arange(8) * math.pi / 4; b = np.flatnonzero((tall > 0) & (at(lowest(2), x, y) < NONE)); X, Y = x[b, None] + np.cos(a) * tall[b, None] * .5, y[b, None] + np.sin(a) * tall[b, None] * .5
+    o = D.height(X.ravel(), Y.ravel()).reshape(X.shape) - shore(x[b], y[b])[:, None]; hit[b[((o > 0) & (o < tall[b, None] + .1)).any(1)]] = True; r = np.flatnonzero(rail); X, Y = x[r, None] + np.cos(a) * 1.2, y[r, None] + np.sin(a) * 1.2
+    wet, way = shapely.contains_xy(sea, X, Y), np.isfinite(D.height(X.ravel(), Y.ravel())).reshape(X.shape); edge = ((wet & ~way).sum(1) >= 3) & ~(wet & way).any(1); on = D.height(x[r], y[r]); hit[r[~edge & (up[r] > .3)]] = True
+    lift = edge & np.isfinite(on); print("railings and boulders in a walkway, left out", int(hit.sum()), "| railings that stand on the edge of one", int(lift.sum()), flush=True); return P[~hit], np.column_stack([x[r], y[r], on])[lift]
 
 
 def boats(B, sea):

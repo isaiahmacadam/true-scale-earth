@@ -11,6 +11,7 @@ house    a deck reaches into a house that is higher than it, and no way leads th
 hole     neither ground nor deck nor house: the sea shows, far from any shore
 across   the land dips just before a deck that a street drives on to: a parapet closes the street there
 step     a street crosses the end of a deck and jumps by 10 cm or more there: a kerb across the road (first number: cm)
+sunk     beside a wall or a steep drop the roadway is drawn 30 cm or more off its measured height: a dent, or a mound across it
 post     a lamp, sign or tree on a bridge stands in a wall, on a lane or on the track for bikes (needs step 06)"""
 import pickle, sys
 import numpy as np, shapely
@@ -20,7 +21,7 @@ from common import *
 from raster import burn
 import common, decking, lanes, terraces
 
-LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
+LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, sunk=3, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
 
 
 def main():
@@ -69,6 +70,7 @@ def main():
     for r in [*G["streets"], *(r for r in G["decks"] if "lay" in r)]:
         for p in shapely.get_parts(r["g"].intersection(rim)):
             if p.geom_type == "Point" and inner.contains(p) and LIMITS["step"] <= abs(up := (at(deck, p) - at(seen, p)) * 100) < 120: found["step"].append((round(up), round(p.x), round(p.y)))      # more than that is a street under a bridge
+    places("sunk", (burn([lanes.body(r) for r in G["streets"]], 1.0) > 0) & ~np.isfinite(deck) & ~np.load(CACHE / "sea.npy") & (np.abs(land - drawn) > .3))
     for k, l in found.items(): print(f"{'WRONG' if l else 'ok':6}{k:9}{len(l):4} places, [(m2, east, north)]", l[:25])
     return any(found.values())
 

@@ -1,0 +1,40 @@
+# Puts the inbox for reports from players online at Cloudflare: inbox/README.md. By hand the first time, afterwards whenever something in inbox/ changes.
+# It needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else), CLOUDFLARE_ACCOUNT_ID and INBOX_KEY. Without them it does nothing.
+name: Inbox
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['inbox/**']
+permissions:
+  contents: read
+concurrency: inbox
+jobs:
+  inbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - id: key
+        env:
+          TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          KEY: ${{ secrets.INBOX_KEY }}
+        run: if [ -n "$TOKEN" ] && [ "${#KEY}" -ge 16 ]; then echo there=true >> "$GITHUB_OUTPUT"; else echo "No keys for the inbox yet, or INBOX_KEY is shorter than 16 characters. Nothing was done."; fi
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.there
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.key.outputs.there
+        with:
+          node-version: 22
+      - if: steps.key.outputs.there
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KEY: ${{ secrets.INBOX_KEY }}
+          WRANGLER_SEND_METRICS: false
+        run: |
+          npm install --prefix "$RUNNER_TEMP/tool" --no-save --ignore-scripts wrangler@4.177.0
+          jq -n '{KEY: env.KEY}' > "$RUNNER_TEMP/key.json"
+          "$RUNNER_TEMP/tool/node_modules/.bin/wrangler" deploy --config inbox/wrangler.json --secrets-file "$RUNNER_TEMP/key.json"
+          rm "$RUNNER_TEMP/key.json"

@@ -116,7 +116,7 @@ export async function checkOpenings(city = 'vancouver', only = []) {
     for (const o of sides.values()) if (o.long > 1) out.push({ kind: 'side', name, at: o.at, text: `${o.long.toFixed(0)} m of the mapped ground end here with up to ${o.gap.toFixed(1)} m of open side below` });
 
     // --- posts: between knee and head height nothing but the post itself may be in its place
-    for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, g + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around), bed = around.length > 2 && g + .5 + Math.max(...around) < z + .15; if (around.length > 2 && !bed) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
+    for (const [x, y, z] of posts) { const g = ground(x, y, z + .5); if (Math.abs(g - z) > .6 || g < .3) continue; const foot = Math.max(g, z), around = [[.3, .02], [-.3, .03], [.02, .3], [.03, -.3]].map(([dx, dy]) => solid.ray([x + dx, y + dy, foot + .5], [1e-4, 1e-4, 1], 2.3)).filter((u) => u < 2.3), up = Math.min(...around); if (around.length > 2) out.push({ kind: 'post', name, at: [x, y, g], text: `something ${(up + .5).toFixed(1)} m up is in the place of a post` }); }
   }
   return out;
 }

@@ -4,7 +4,7 @@
 // That there is one at every dock that people can walk onto is checked by tools/find-berths.mjs.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { Scene } from 'three';
 import { Garage } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { moorings, room, settle } from '../src/play/boating.js'; import { parse } from '../src/city/format.js'; import { readBoats } from '../src/world/fleet.js';
-import { around, man } from './world.js'; import { wayOut } from '../tools/find-berths.mjs';
+import { around, man } from './world.js'; import { covered, wayOut } from '../tools/find-berths.mjs';
 
 const { berths } = JSON.parse(readFileSync(new URL('../cities/vancouver/boats.json', import.meta.url))), S = VEHICLES.motorboat, KEYS = { go: 0, turn: 0, sharp: 0, fast: false }, { abs, cos, hypot, max, sin } = Math, raw = gunzipSync(readFileSync(new URL('../public/data/vancouver/marinas.bin', import.meta.url)));
 Object.assign(man, readBoats(parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)))); const W = await around((x, y, s) => (x + s > -770 && x < 950 && y + s > -2000 && y < -700) || berths.some(([X, Y]) => X > x - 70 && X < x + s + 70 && Y > y - 70 && Y < y + s + 70), man.models), sea = W.sky.sea;
@@ -13,7 +13,7 @@ const place = ([x, y, a]) => ({ x: x + sin(a) * 1.2, y: y - cos(a) * 1.2, a, z: 
 
 test('at every dock: aboard, out to open water, back again and ashore', () => {
   const wrong = []; for (const b of berths) {
-    const r = visit(W), home = place(b), g = garage(r, { motorboat: model({ stays: true }) }), say = (ok, text) => ok || wrong.push(`${label(b)}: ${text}`); r.stall('motorboat').home = home; g.use('walk'); say(room(r, home.x, home.y, home.a), 'no room for it');
+    const r = visit(W), home = place(b), g = garage(r, { motorboat: model({ stays: true }) }), say = (ok, text) => ok || wrong.push(`${label(b)}: ${text}`); r.stall('motorboat').home = home; g.use('walk'); say(room(r, home.x, home.y, home.a), 'no room for it'); say(!covered(W.T, sea, b[0], b[1], b[2]), 'below a pier');
     const dock = on(b, .7), up = W.T.surface(...dock, sea + 3); r.place(...dock, [home.x, home.y], up); say(up > sea + .3 && up < sea + 2, `the dock is ${up} m high`); say(g.offer() === 'motorboat' && g.next() === 'motorboat' && hypot(r.x - home.x, r.y - home.y) < .1, 'not aboard');
     const far = wayOut({ t: W.T, city: W.city, sky: W.sky }, { x: b[0], y: b[1], a: b[2] }); say(far >= 25, `only ${far.toFixed(1)} m away from the dock`);
     settle(r, home.x, home.y, home.a); say(g.use('walk') === 'walk' && hypot(r.x - home.x, r.y - home.y) < 6 && abs(r.z - up) < .5, `ashore at ${r.z}`); for (let t = 0; t < 1; t += 1 / 60) r.update(1 / 60, KEYS); say(!r.lost && r.stall('motorboat').left === null, 'fell in');

@@ -11,6 +11,9 @@ const EACH = 90, WALK = 900;                              // m: nobody on a dock
 const PAST = 8;                                           // m past the ramp: the first boat of a dock lies early on it, so that people on the shore see it
 const LEFT = 1.2;                                         // m from the edge of the dock to the middle of the boat
 
+// Does a boat with its side at x, y on the edge of a dock lie below something to walk on, a pier on piles or a gangway? There nobody can stand up on board, and getting out would lead up through the planks
+export const covered = (t, sea, x, y, a) => [-2.6, -1.3, 0, 1.3, 2.6].some((p) => [.5, 1.2, 2.1].some((o) => t.surface(x + cos(a) * p + sin(a) * o, y + sin(a) * p - cos(a) * o, sea + 5) > sea + .9));
+
 export async function survey() {
   const raw = gunzipSync(readFileSync(new URL('../public/data/vancouver/marinas.bin', import.meta.url))), d = parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)); Object.assign(man, readBoats(d)); const f = points(d.fxy), piles = [], lots = new Map(), S = man.tile, sea = man.seaLevel, key = (x, y) => `${floor((x - man.grid[0]) / S)},${floor((y - man.grid[1]) / S)}`;
   for (let i = 0; i < d.fk.length; i++) { const x = f[i * 2] / 50, y = f[i * 2 + 1] / 50; if (d.fk[i] === 0) piles.push([x, y]); for (const u of [-120, 0, 120]) for (const v of [-120, 0, 120]) lots.set(key(x + u, y + v), 1); }
@@ -35,7 +38,7 @@ export async function survey() {
   for (const dock of docks) {
     dock.spots = []; dock.long = dock.edges.reduce((s, e) => s + e[3], 0); if (!dock.exit) continue;
     for (const e of dock.edges) for (let [x, y, , L] = e, k = -L / 2 + 2.6; k <= L / 2 - 2.6 + .01; k += 1.5) {
-      const a = +(((e[2] % 6.2832) + 6.2832) % 6.2832).toFixed(2), c = cos(a), s = sin(a), X = +(x + cos(e[2]) * k + s * .05).toFixed(1), Y = +(y + sin(e[2]) * k - c * .05).toFixed(1), bx = X + s * LEFT, by = Y - c * LEFT, at = (p, o) => [bx + c * p + s * o, by + s * p - c * o], walk = dock.far.get(id(X - s * .9, Y + c * .9)); if (walk === undefined || !room(r, bx, by, a) || [[-3.8, 0], [4.2, 0], [0, 2.4], [3, 2.2], [-3, 2.2]].some(([p, o]) => { const q = at(p, o); return shut(r, ...q) || taken(...q, 1); })) continue;
+      const a = +(((e[2] % 6.2832) + 6.2832) % 6.2832).toFixed(2), c = cos(a), s = sin(a), X = +(x + cos(e[2]) * k + s * .05).toFixed(1), Y = +(y + sin(e[2]) * k - c * .05).toFixed(1), bx = X + s * LEFT, by = Y - c * LEFT, at = (p, o) => [bx + c * p + s * o, by + s * p - c * o], walk = dock.far.get(id(X - s * .9, Y + c * .9)); if (walk === undefined || covered(T, sea, X, Y, a) || !room(r, bx, by, a) || [[-3.8, 0], [4.2, 0], [0, 2.4], [3, 2.2], [-3, 2.2]].some(([p, o]) => { const q = at(p, o); return shut(r, ...q) || taken(...q, 1); })) continue;
       if (piles.some(([u, v]) => { const p = c * (u - bx) + s * (v - by), o = s * (u - bx) - c * (v - by); return abs(p) < 3.3 && o < 3 && o > -1.05; }) || tracks.some((p) => hypot(p[0] - bx, p[1] - by) < 9)) continue; const free = [[7, 0], [9, 1], [6, 4], [0, 5], [-6, 3]].filter(([p, o]) => piece(...at(p, o)) > OPEN).length; if (free < 2) continue;
       dock.spots.push({ x: X, y: Y, a, walk: round(walk), free });
     }

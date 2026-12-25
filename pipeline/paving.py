@@ -15,7 +15,7 @@ from common import *
 # surface name -> number in the tile data; the same order is used in src/city/tile.worker.js and src/core/materials.js
 SURFACE = dict(seawalk=18, band=19, brickwalk=20, pebble=21, brick=22, fan=23, slab=24, boards=25, setts=26, blockroad=27, brickroad=28, stripe=29, crossbrick=30)
 # things that stand on the ground -> number in the tile data, see KINDS in src/world/props.js
-PROP = dict(rail_black=16, rail_white=17, rail_grey=18, rail_cable=19, blocks=20, low_wall=21, lantern=22, globe=23, disc=24, boxlamp=25, gastown=26, chain=27, post=28, bench_iron=29, coping=30, rock_small=34, rock=35, riprap=37, red_lamp=38, light_tubes=40, bench_steel=43, tall_grass=44, hook=45, light_post=46)
+PROP = dict(rail_black=16, rail_white=17, rail_grey=18, rail_cable=19, blocks=20, low_wall=21, lantern=22, globe=23, disc=24, boxlamp=25, gastown=26, chain=27, post=28, bench_iron=29, coping=30, log_short=31, log=32, rock_small=34, rock=35, riprap=37, red_lamp=38, light_tubes=40, bench_steel=43, tall_grass=44, hook=45, light_post=46)
 PANEL = {16: 2., 17: 2., 18: 2., 19: 2., 20: 2., 21: 2., 27: 2.2, 30: 2.}      # metres that one piece covers
 LONG = {**{k: .9 for k in PANEL}, 0: .75, 29: .8, 43: .8}      # half the length of railings, walls and benches
 
@@ -205,14 +205,17 @@ class Paving:
                 if kind: self.props.append((PROP[kind], float(x), float(y), float(t)))
 
     def reeds(self, still):
-        """Tall grass and stones on both banks of a brook or a pond that paving.json names under `reeds`, but not where a path comes to the water."""
+        """Tall grass, stones and old logs on both banks of a brook or a pond that paving.json names under `reeds`, but not where a path comes to the water."""
         for s in SPEC.get("reeds", []):
             R = np.random.default_rng(11); near = Point(s["at"]).buffer(s["radius"]); no = shapely.union_all([g.intersection(near).buffer(.8) for g in (self.path, self.road, self.b, self.hole)] + [b["g"].buffer(b["w"] + .8) for b in self.bikes if b["g"].intersects(near)]); shapely.prepare(no); n = len(self.props)
             for l in lines_of(shapely.line_merge(still.boundary.intersection(near))):
                 for d in np.arange(.4, l.length, .75):
                     if R.random() > s["share"]: continue
                     p, q = l.interpolate(d), l.interpolate(d + .2); a = math.atan2(q.y - p.y, q.x - p.x); o = R.normal(0, .4); x, y = p.x - math.sin(a) * o, p.y + math.cos(a) * o
-                    if not no.contains(Point(x, y)): self.props.append((PROP["rock_small" if R.random() < .12 else "tall_grass"], x, y, R.random() * 6.28))
+                    if no.contains(Point(x, y)): continue
+                    k = R.random(); kind, long = ("log_short", 3.2) if k < .018 else ("log", 4.8) if k < .028 else ("rock_small" if k < .14 else "tall_grass", 0); a = a + R.normal(0, .15) if long else R.random() * 6.28; u = long / 2 + .4
+                    if long and no.intersects(LineString([(x - math.cos(a) * u, y - math.sin(a) * u), (x + math.cos(a) * u, y + math.sin(a) * u)])): continue      # old logs lie along the bank, and never across a path
+                    self.props.append((PROP[kind], x, y, a))
             print(f"{s['name']}: {len(self.props) - n} reeds and stones", flush=True)
 
     def links(self, paths):
@@ -288,12 +291,18 @@ class Paving:
 
     def square(self, s): self.cover(s, Point(s["at"]).buffer(s["radius"]).difference(self.b.buffer(-.1)))
 
+    def pieces(self, where):
+        """What of each surface lies in a tile. The city's surfaces are rounded once: doing that again for each tile took minutes."""
+        if len(getattr(self, "rounded", [])) != len(self.lay): self.rounded = [(n, STRtree(shapely.get_parts(shapely.set_precision(polys(g), .01))), takes) for n, g, takes in self.lay]
+        for name, tree, takes in self.rounded:
+            hit = np.sort(tree.query(where, predicate="intersects"))
+            if len(hit): yield name, shapely.multipolygons(tree.geometries[hit]), takes
+
     def cut(self, tile, where):
         """Swap the surfaces of one tile. Earlier entries win over later ones."""
         done = Polygon()
-        for name, area, takes in self.lay:
-            if not area.intersects(where): continue
-            area = polys(polys(shapely.set_precision(polys(area), .01).intersection(where, grid_size=.01)).difference(done, grid_size=.01)); got = [polys(tile[k].intersection(area, grid_size=.01)) for k in takes if k in tile and k != name]
+        for name, area, takes in self.pieces(where):
+            area = polys(polys(area.intersection(where, grid_size=.01)).difference(done, grid_size=.01)); got = [polys(tile[k].intersection(area, grid_size=.01)) for k in takes if k in tile and k != name]
             got = polys(shapely.union_all(got, grid_size=.01))
             if got.is_empty: continue
             for k in takes:

@@ -110,6 +110,9 @@ function buildGround(d, ox, oy, exact) {
   const add = (g, a) => { g.need(a.length); g.a.set(a, g.n); g.n += a.length; }, same = (to) => { add(mid, I.a.subarray(kept, to)); kept = to; };
   // Inside grass, woods and gravel a bit more is allowed (SOFT), but not at their borders (`hard`), where other surfaces join.
   const key = (a, b) => (a < b ? a * 4194304 + b : b * 4194304 + a), hard = new Set();
+  // Under the paved ways from the doors neither: they are painted 2 cm above the ground, and the lawn would stand through them.
+  const ways = []; if (exact && d.path) for (let i = 0; i < d.path.length; i += 5) { const [ax, ay, bx, by, w] = d.path.subarray(i, i + 5), r = w / 2; ways.push([Math.min(ax, bx) - r, Math.min(ay, by) - r, Math.max(ax, bx) + r, Math.max(ay, by) + r].map((v) => v / 50)); }
+  const laid = (ax, ay, bx, by) => ways.some(([u0, v0, u1, v1]) => Math.max(ax, bx) > u0 && Math.min(ax, bx) < u1 && Math.max(ay, by) > v0 && Math.min(ay, by) < v1);
   const refine = (from, z, lift, normal = slope) => {
     for (let q = from; q < I.n; q += 3) if (SOFT.has(A.a[I.a[q] * 4])) for (let e = 0; e < 3; e++) { const k = key(I.a[q + e], I.a[q + (e + 1) % 3]); if (!hard.delete(k)) hard.add(k); }
     same(from); const flat = [], loose = [], fine = []; cut(I.a.slice(from, I.n), FAR, flat, loose, z, lift, normal); add(mid, flat); add(mid, loose);
@@ -122,7 +125,7 @@ function buildGround(d, ox, oy, exact) {
         const k = key(a, b); let r = half.get(k); if (r !== undefined) return r; r = -1; const ax = P.a[a * 3], ay = -P.a[a * 3 + 2], bx = P.a[b * 3], by = -P.a[b * 3 + 2];
         if ((ax - bx) ** 2 + (ay - by) ** 2 > 1) { const x = (ax + bx) / 2, y = (ay + by) / 2, l = lift(A.a[a * 4]), h = z(x, y) + l, za = P.a[a * 3 + 1], zb = P.a[b * 3 + 1], at = (t) => Math.abs(z(ax + (bx - ax) * t, ay + (by - ay) * t) + l - za - (zb - za) * t);
           let off = Math.abs(h - (za + zb) / 2); if ((ax - bx) ** 2 + (ay - by) ** 2 > 4) off = Math.max(off, .4 * at(.25), .4 * at(.75));      // a cliff can cross the middle of an edge at just the right height, so its quarters are looked at too
-          const edge = hard.has(k), fine = edge ? FINE : SOFT.get(A.a[a * 4]) || FINE; if (off > Math.max(most, fine) && level < 4) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], A.a[a * 4 + 1]); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine) r = -2; } half.set(k, r); return r;
+          const edge = hard.has(k), fine = edge || off > FINE && laid(ax, ay, bx, by) ? FINE : SOFT.get(A.a[a * 4]) || FINE; if (off > Math.max(most, fine) && level < 4) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], A.a[a * 4 + 1]); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine) r = -2; } half.set(k, r); return r;
       };
       for (let q = 0; q < todo.length; q += 3) {
         const a = todo[q], b = todo[q + 1], c = todo[q + 2], ab = m(a, b), bc = m(b, c), ca = m(c, a), n = (ab >= 0) + (bc >= 0) + (ca >= 0);
@@ -388,7 +391,10 @@ function buildGround(d, ox, oy, exact) {
     for (const [x, y] of [[a[0] - nx, a[1] - ny], [b[0] - nx, b[1] - ny], [b[0] + nx, b[1] + ny], [a[0] + nx, a[1] + ny]]) { pp.push(x, z(x, y), -y); pc.push(col, wear, 0, 0); }
     pi.push(k, k + 1, k + 2, k, k + 2, k + 3);
   };
-  for (const o of bands) { const k = pp.n / 3; o.slice(0, 4).forEach(([x, y], i) => { pp.push(x, gz(x, y) + KERB + (o[5] ? .022 : o[4] > 2 ? .016 : .008), -y); pc.push(o[4], o[5] || 0, i % 3 ? 255 : 0, i > 1 ? 255 : 0); }); pi.push(k, k + 1, k + 2, k, k + 2, k + 3); }
+  for (const o of bands) {      // a panel of a way over the lawn is laid in quarters where the lawn bends, or it would stand through
+    const [A, B, C, D, kind, way = 0] = o, at = (u, v) => [0, 1].map((e) => (A[e] * (1 - u) + B[e] * u) * (1 - v) + (D[e] * (1 - u) + C[e] * u) * v), h = (u, v) => gz(...at(u, v)), n = way && Math.max(Math.abs(2 * h(.5, .5) - h(0, 0) - h(1, 1)), Math.abs(2 * h(.5, .5) - h(0, 1) - h(1, 0))) > .02 ? 2 : 1, k = pp.n / 3;
+    for (let v = 0; v <= n; v++) for (let u = 0; u <= n; u++) { const [x, y] = at(u / n, v / n); pp.push(x, gz(x, y) + KERB + (way ? .022 : kind > 2 ? .016 : .008), -y); pc.push(kind, way, u / n * 255, v / n * 255); if (u < n && v < n) { const a = k + v * (n + 1) + u, c = a + n + 2; pi.push(a, a + 1, c, a, c, c - 1); } }
+  }
   // a turn arrow from its foot to its tip; bits: 1 straight on, 2 left, 4 right
   const arrow = (a, b, bits, z) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return; const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, at = (s, l) => [a[0] + ux * s - uy * l, a[1] + uy * s + ux * l];
@@ -627,7 +633,8 @@ function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   // On a slope a trunk goes into the ground on the uphill side and must not hang in the air on the other: it stands on the lowest ground around it
   const root = (x, y, h) => { const e = Math.min(1.1, .25 + h * .022), z = T.level(x, y), low = Math.min(T.level(x + e, y), T.level(x - e, y), T.level(x, y + e), T.level(x, y - e)); return z - low > .06 ? Math.max(low, z - 1.6) : z; };
   for (let i = 0; i < d.th.length; i++) { const x = d.txy[i * 2] / 50 + ox, y = d.txy[i * 2 + 1] / 50 + oy; trees.set([x, y, d.tk[i] & 32 ? T.deck(x, y) ?? T.level(x, y) : root(x, y, d.th[i] / 10), d.th[i] / 10, d.tr[i] / 20, d.tk[i] + (d.ts?.[i] || 0) * 256], i * 6); }
-  for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 33 && k < 38 ? stands(x, y, k) : k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
+  const tops = new Map((d.meta.tops || []).map(([x, y, z]) => [x * 65536 + y, z]));      // railings on the edge of a walkway, see pipeline/overhead.py
+  for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 33 && k < 38 ? stands(x, y, k) : k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : tops.get(d.oxy[i * 2] * 65536 + d.oxy[i * 2 + 1]) ?? lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
   for (let i = 0; i < d.cs.length; i++) { const x = d.cxy[i * 2] / 50 + ox, y = d.cxy[i * 2 + 1] / 50 + oy; cars.set([x, y, T.level(x, y), d.ca[i] / 65535 * Math.PI * 2, d.cs[i]], i * 5); }
   return { light: LESS.flatter(LESS.coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type, back: f.back })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), raised: new Float32Array(raised), pier: g.pier, docks: g.pier && dockEdges(d, ox, oy, g.pier) };
 }

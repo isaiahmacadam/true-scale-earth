@@ -5,6 +5,7 @@ import { FOG, U, COMMON } from '../core/shared.js';
 import { RUFFLE } from './ruffle.js';
 import { GLITTER } from './glitter.js';
 import { SEA } from './water.js';
+import { SHELTERED } from './swell.js';
 import { SHORE } from './lamps.js';
 import { first } from './small.js';
 
@@ -24,7 +25,7 @@ export class Paths {
     // lamp, as far as ripples lean, so the shore, boats and quays in front cover it by themselves. Whether that water can see the lamp at all is asked at
     // each of the SEEN steps along the path: over the edge of the quay or slope the lamp stands on (`near`, see over()), and past the buildings of the last 60 m.
     this.quad = new THREE.PlaneGeometry(1, 1, 1, SEEN);
-    this.look = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { ...U, uRuffle: SEA.uRuffle, uVeer: SEA.uVeer, uSea: { value: lamps.sea + .04 }, uPx: lamps.glow.uniforms.uPx },
+    this.look = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { ...U, uRuffle: SEA.uRuffle, uVeer: SEA.uVeer, uShelter: SEA.uShelter, uShelterAt: SEA.uShelterAt, uSea: { value: lamps.sea + .04 }, uPx: lamps.glow.uniforms.uPx },
       vertexShader: `attribute vec3 at; attribute vec4 near0, near1, near2; varying vec3 vP, vAt; varying float vF; uniform float uSea, uPx, uNight; uniform vec4 uExt; uniform sampler2D uMaps, uTone; ${FOG}
         float house(vec2 p){ vec2 u = (vec2(p.x, -p.y) - uExt.xy) / (uExt.zw - uExt.xy); float h = texture2D(uMaps, u).g * 255.; return h < 2.5 ? 0. : h + texture2D(uTone, u).a * 255.; }
         float nearest(vec2 d){ float a = fract(atan(-d.y, d.x) / 6.2831853 + 1.) * 12.; int i = int(a) % 12, j = (i + 1) % 12; vec4 q[3] = vec4[3](near0, near1, near2); float m = max(q[i / 4][i % 4], 6.) / 8., n = max(q[j / 4][j % 4], 6.) / 8.; return 1. / mix(1. / (m * m), 1. / (n * n), fract(a)); }
@@ -35,8 +36,8 @@ export class Paths {
           vec2 p = e.xz + f * x + vec2(-f.y, f.x) * position.x * wide; vP = vec3(p.x, uSea, p.y);
           vec2 q = e.xz + f * x; float l = max(D - x, .1), part = min(.98, 60. / l), away = nearest((q - at.xz) / l); vF *= smoothstep(away * .94 - .3, away * 1.06 + .3, l); for (int i = 0; i < 12; i++) { float s = 1. - part * (float(i) + 1.) / 12.; vF *= 1. - smoothstep(-.3, .5, house(mix(q, at.xz, s)) - uSea - b * s); }
           gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`,
-      fragmentShader: `varying vec3 vP, vAt; varying float vF; ${COMMON} ${RUFFLE} ${GLITTER}
-        void main(){ if (vF < .004) discard; vec3 v = normalize(vP - cameraPosition), to = vAt - vP; float l = length(to), dist = length(vP - cameraPosition), w = .22 / l; vec2 p = vP.xz; vec3 q = ruffle(p, 0., .5); if (dist < 45.) q += ruffleLayer(p, 2.31, 2.2, 2., .6) * (1. - smoothstep(12., 45., dist));
+      fragmentShader: `varying vec3 vP, vAt; varying float vF; ${COMMON} ${SHELTERED} ${RUFFLE} ${GLITTER}
+        void main(){ if (vF < .004) discard; vec3 v = normalize(vP - cameraPosition), to = vAt - vP; float l = length(to), dist = length(vP - cameraPosition), w = .22 / l; vec2 p = vP.xz; float room = sheltered(p).y; vec3 q = ruffle(p, 0., .5, room); if (dist < 45.) q += ruffleLayer(p, 2.31, 2.2, 2., .6 * mix(.55, 1., room)) * (1. - smoothstep(12., 45., dist));
           gl_FragColor = vec4(min(glitter(v, to / l, q.xy, q.z + .0005 + w * w, vec3(1., .83, .62) * (8. / l + .75) / l), 1.3) * vF, 1.); }` });
   }
   // the paths of some street lamps

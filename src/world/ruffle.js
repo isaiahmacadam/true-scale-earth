@@ -39,13 +39,13 @@ export class Ruffle {
 // xy: slope of the water at p, z: how much of it is too fine to see from here (mean square). `long_` fades the longest layer out
 // where real waves are drawn, `open_` is 0 to 1 for sheltered to open water. The steepness of the ripples grows with the wind as
 // measured from the glitter of the sun (Cox and Munk 1954: mean square slope .003 + .00512 for each m/s), and below 3 m/s the water goes smooth. The pictures are turned
-// with the wind, see veer() in swell.js.
+// with the wind, see veer() in swell.js. room is 0 in a small basin and 1 on wide water: waves need a long way over the water to grow, so in a basin only the smallest are left.
 export const RUFFLE = /* glsl */`uniform mediump sampler2DArray uRuffle; uniform vec4 uVeer, uWind;
 vec3 ruffleLayer(vec2 p, float tile, float turn, float i, float amount){ mat2 m = mat2(cos(turn), -sin(turn), sin(turn), cos(turn)); vec3 a = texture(uRuffle, vec3(m * p / tile, i)).xyz; return vec3(a.xy * m * amount, max(a.z - dot(a.xy, a.xy), 0.) * amount * amount); }
 vec2 downwind(vec2 p){ return vec2(uVeer.x * p.x - uVeer.y * p.y, uVeer.y * p.x + uVeer.x * p.y) + uVeer.zw; }
-vec3 ruffle(vec2 p, float long_, float open_){
+vec3 ruffle(vec2 p, float long_, float open_, float room){
   float puff = vnoise(p * .0043 + uTime * .012) * .65 + vnoise(p * .017 - uTime * .02) * .35, wind = mix(.45, 1.35, smoothstep(.2, .8, puff)) * mix(.55, 1., open_), still = sqrt((.003 + .00512 * uWind.z) / .0209) * mix(.4, 1., smoothstep(.3, 3., uWind.z)); p = downwind(p);      // gusts darken the water in patches
-  wind *= still; float big = long_ * mix(.3, 1.2, open_) * .72 * still;      // the longest twice, at two sizes: alone, its repetition shows from high up
-  vec3 q = ruffleLayer(p, ${LAYERS[0][0]}., ${LAYERS[0][4].toFixed(2)}, 0., big) + ruffleLayer(p, 587., .93, 0., big) + ruffleLayer(p, ${LAYERS[1][0]}, ${LAYERS[1][4]}, 1., wind) + ruffleLayer(p, ${LAYERS[2][0]}, ${LAYERS[2][4]}, 2., wind); return vec3(uVeer.x * q.x + uVeer.y * q.y, uVeer.x * q.y - uVeer.y * q.x, q.z);
+  wind *= still; float big = long_ * mix(.3, 1.2, open_) * mix(.15, 1., room) * .72 * still;      // the longest twice, at two sizes: alone, its repetition shows from high up
+  vec3 q = ruffleLayer(p, ${LAYERS[0][0]}., ${LAYERS[0][4].toFixed(2)}, 0., big) + ruffleLayer(p, 587., .93, 0., big) + ruffleLayer(p, ${LAYERS[1][0]}, ${LAYERS[1][4]}, 1., wind * mix(.18, 1., room)) + ruffleLayer(p, ${LAYERS[2][0]}, ${LAYERS[2][4]}, 2., wind * mix(.5, 1., room)); return vec3(uVeer.x * q.x + uVeer.y * q.y, uVeer.x * q.y - uVeer.y * q.x, q.z);
 }
 `;

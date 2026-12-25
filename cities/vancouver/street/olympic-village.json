@@ -1,0 +1,6 @@
+{
+"_help": "Olympic Village, the row south of the basin with the granite steps. Written by hand, see docs/STREET-LEVEL.md. Photos are linked, never stored.",
+"buildings": [
+{"at": [997, -1488], "seen": "https://commons.wikimedia.org/wiki/File:Waterfront_steps_near_Canoe_Bridge_in_Vancouver_Olympic_Village_2024.JPG, 2024", "look": {"kind": "piers", "wall": "#6a4a40"}, "note": "Red-brown brick piers over several floors, wide bays of pale greenish glass between them, dark window frames, terraces with planting on the top floors. How far apart the piers stand is roughly as in the photo, the side away from the water is a guess. The planting on the roof is not in the game."}
+]
+}

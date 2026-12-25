@@ -131,6 +131,8 @@ export class City extends Solid {
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }
   // ready to start when everything within r metres is in place
   ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.state === 3 || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
+  // whether the houses at a place are there, or none will come
+  there(x, y) { const g = this.man.grid || this.man.extent, s = this.man.tile; if (this.tiles.has(`${Math.floor((x - g[0]) / s)}_${Math.floor((y - g[1]) / s)}`)) return true; const t = this.index.find((t) => t.i === Math.floor((x - g[0]) / s) && t.j === Math.floor((y - g[1]) / s)); return !t || t.state === 3; }
   // whether the ground right here has arrived: after a jump across the map nobody moves before it has
   here(x, y, up) { if (!this.eye || Math.hypot(x - this.eye[0], y - this.eye[1]) > 60) this.update(x, y, 0, 0, up); return this.ready(x, y, 20) === 1; }
 }

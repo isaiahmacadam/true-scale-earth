@@ -42,8 +42,10 @@ def layer(name):
         extra = shapely.union_all([Polygon(q["outline"]) for q in json.loads(file.read_text()).get("land", [])]) if file.exists() else Polygon()
         from shore import land                             # the mapped shoreline cuts across the seawall path in places: the path is on land
         extra = extra.union(land(layer("segment")))
+        file = ROOT / "cities" / CITY / "slopes.json"      # and where the walk ends at the top of a slope of stones, the slope belongs to the shore (setback.py)
+        slope = shapely.union_all([shapely.make_valid(Polygon(q["outline"])) for q in json.loads(file.read_text())["slopes"]]) if file.exists() else Polygon()
         for r in rows:
-            if r["class"] == "ocean" and not extra.is_empty: r["geometry"] = shapely.make_valid(r["geometry"]).difference(extra)
+            if r["class"] == "ocean" and not (extra.is_empty and slope.is_empty): r["geometry"] = shapely.make_valid(r["geometry"]).union(slope).difference(extra)
     return rows
 
 

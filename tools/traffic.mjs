@@ -28,6 +28,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     const visits = Math.max(...sums.map((s) => s[2])), starts = Math.max(...sums.map((s) => s[3])), v = verdict(visits, starts); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
     for (const [name, from, n, m] of sums.slice(1)) console.log(`      since ${name}, ${from} 00:00 UTC: ${n} visits, ${m} starts (up to four hours old)`);
     if (!v.ok) { console.log('Move the website to a host without this limit now.'); process.exitCode = 1; }
-    if (process.argv[2] === 'rides') { const sums = {}; for (const w of words()) { sums[w] = await sum(PATHS.ride + w); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
+    if (process.argv[2] === 'rides') { const sums = {}, from = day(30 + Math.floor(Date.now() / 36e5) % 24);      // another day in each hour, for the same reason
+      for (const w of words()) { sums[w] = await sum(PATHS.ride + w, from); await new Promise((r) => setTimeout(r, 500)); } for (const l of rides(sums)) console.log(l); }
   }
 }

@@ -11,7 +11,8 @@ const BACK = '1e-3', MARK = '#include <alphahash_fragment>', known = new WeakMap
 
 // the same material up to where its cover is known. Light, shade and colour after that are left out
 export function cover(mat) {
-  let c = known.get(mat); if (c) return c; known.set(mat, c = new THREE.MeshStandardMaterial({ map: mat.map, alphaTest: mat.alphaTest, side: mat.side, colorWrite: false, fog: false, toneMapped: false }));
+  let c = known.get(mat); if (c) return c; if (mat.transparent) mat.depthWrite = false;      // its soft edge is mixed with what is behind it. If the edge wrote down its distance too, a tree behind it that is drawn later would be missing there: a thin black line
+  known.set(mat, c = new THREE.MeshStandardMaterial({ map: mat.map, alphaTest: mat.alphaTest, side: mat.side, colorWrite: false, fog: false, toneMapped: false }));
   c.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); const f = s.fragmentShader, v = s.vertexShader; s.vertexShader = `${v.slice(0, v.lastIndexOf('}'))} gl_Position.z -= projectionMatrix[3][2] * ${BACK}; }`; s.fragmentShader = `${f.slice(0, f.indexOf(MARK))} if (diffuseColor.a <= ${CLOSED}) discard; gl_FragColor = vec4(1.); }`; };
   c.customProgramCacheKey = () => mat.customProgramCacheKey() + 'cover'; c.userData.holes = true; return c;
 }

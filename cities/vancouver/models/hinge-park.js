@@ -3,12 +3,17 @@
 // chimney and a bent stub on top, and legs in the water.
 // Place, direction and height: federal laser scan 2016 (top at 5.45 m) and OpenStreetMap, where it is a footbridge of 8.5 m. That it is a
 // big rusty sewer pipe: https://en.wikipedia.org/wiki/Hinge_Park, read December 2026. Guessed: the holes in its sides, the chimney, the bent
-// stub, the wire and the legs. 3D made with: Claude Opus 5.6
+// stub, the wire and the legs.
+// Further north an old aluminum ramp of a dock is the bridge over the wetland: the landscape architects,
+// https://pwlpartnership.com/case-studies/southeast-false-creek, read December 2026. Its place, 13 m, height and railings: the same scan. Its lattice is a guess. 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
+import { Front } from '../../../src/world/front.js';
+import { gangway, slope } from '../../../src/world/gangway.js';
 
 export const at = { x: 796.6, y: -1557.5, radius: 9 };
 
+const RAMP = [[753.6, -1511.55, 3.72], [767.2, -1512.0, 3.72]];
 const NORTH = [795.3, -1553.4], SOUTH = [797.75, -1561.5], L = Math.hypot(SOUTH[0] - NORTH[0], SOUTH[1] - NORTH[1]), D = [(SOUTH[0] - NORTH[0]) / L, (SOUTH[1] - NORTH[1]) / L], R = 1.15, AXIS = 4.3, FLOOR = 3.32, IN = R - .02;
 const rust = { c: '#8f4a2c', r: .94 }, inside = { c: '#7c4128', r: .96 }, dark = { c: '#5f3323', r: .95 }, wire = { c: '#4a3a32', r: .7, m: .3 };
 // [share of the length, height above the axis, radius], as seen from the west with the north end on the left
@@ -50,5 +55,6 @@ export function build(s) {
   s.rod(mid(.556 * L, 1.6), mid(.556 * L, AXIS - R + .05), .24, rust, 18).rod(mid(.42 * L, AXIS - R - .33), mid(.42 * L, AXIS - R + .2), .72, rust, 28);
   // on top: the chimney and the bent stub
   const top = AXIS + R; stub(s, mid(.32 * L, top - .3), mid(.32 * L, top + 1.08), .62); const e = .872 * L; s.rod(mid(e, top - .25), mid(e, top + .5), .47, rust, 24, true); stub(s, mid(e, top + .38), mid(e + .62, top + 1.12), .47);
+  slope(s, ...RAMP, 1.8); visited(s, [760, -1512], 260, [(d) => { const F = new Front(d); gangway(F, d, ...RAMP, 1.8); F.done(); }]);
   visited(s, [at.x, at.y], 220, [shell]);
 }
