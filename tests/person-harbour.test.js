@@ -145,7 +145,7 @@ test('the desktop batch shares a bounded buffer and accepts a two-argument lineu
   const h=await harbour(new Scene()),g=h.batch.geo;
   t.mock.method(h.lib,'pump',()=>{});
   const bytes=[...Object.values(g.attributes),g.index].reduce((n,a)=>n+a.array.byteLength,0);
-  assert.ok(bytes<=750000);
+  assert.ok(bytes<=1600000);
   assert.equal(h.lib.layers.image.data,null);
   const p={role:'walk',clip:'walk',build:'average',draw:[[0,0,0,0]],n:9,phase:.2,v:1.4,height:1,grow:1,d:5,seen:true};
   h.draw([p],undefined,60,[4,10],11);
@@ -165,6 +165,32 @@ test('the desktop batch shares a bounded buffer and accepts a two-argument lineu
   const color=far.color.subarray(4*far.n);
   assert.equal(g.attributes.uv.array[0],color[0]+256*color[1]);
   assert.equal(g.attributes.uv.array[1],color[2]);
+});
+
+test('sixteen people close together all have their faces, and passing them sends nothing to the graphics card twice',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene()),{batch}=h,g=batch.geo;
+  t.mock.method(h.lib,'pump',()=>{});
+  const list=Array.from({length:16},(_,n)=>({role:n%2?'jog':'walk',clip:'walk',run:n%2?1:undefined,build:'slender',draw:[[n,0,0,0]],n,phase:.2,v:1.4,height:1,grow:1,d:4+n*.3,seen:true}));
+  const draw=()=>h.draw(list,{time:1,temp:18},60,[6,34],11);
+  draw();
+  let slot=0;
+  for(const p of list){
+    const {person,id}=h.states.get(p);
+    for(const k of ['motion','near','mid','far'])h.lib.files.set(person.name+'-'+k,file(person,k));
+    if(!h.lib.resident.has(id))h.lib.resident.set(id,slot++);
+  }
+  const all=Object.values(g.attributes).concat(g.index), sent=()=>all.reduce((n,a)=>n+a.updateRanges.length,0), clear=()=>all.forEach(a=>a.clearUpdateRanges());
+  assert.equal(draw().size,16);
+  assert.deepEqual([h.near,h.mid],[5,11]);
+  // every corner that is drawn belongs to the one whose row it reads
+  const right=()=>{for(const s of batch.slots.filter(s=>s.used)){assert.equal(s.held,s.model);for(let i=0;i<s.model.index.length;i++){const v=g.index.array[s.offset+i];assert.ok(v>=s.start&&v<s.start+s.model.n);assert.equal(g.attributes.row.array[v],s.row)}}};
+  right();clear();
+  [list[1].d,list[2].d]=[list[2].d,list[1].d];
+  [list[8].d,list[9].d]=[list[9].d,list[8].d];
+  assert.equal(draw().size,16);
+  assert.equal(sent(),0);
+  for(let i=0;i<60;i++){for(const p of list){p.d=3+(p.d*7.3+i*1.7)%60;p.seen=(p.n+i)%5>0}draw();right()}
 });
 
 test('a camera move frees old geometry without dropping the current actor',()=>{

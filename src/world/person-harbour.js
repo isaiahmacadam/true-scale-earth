@@ -90,6 +90,7 @@ export async function harbour(scene,renderer){
         shape=lib.need(key+level);
         if(!shape && close && this.mid<Math.min(most[1],16) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
       }
+      if(shape && level==='near' && !batch.fits(shape)){level='mid';shape=lib.need(key+'mid')}
       if(shape && !batch.fits(shape)){
         level='far';slot=-1;shape=lib.need(key+'far');
       }
