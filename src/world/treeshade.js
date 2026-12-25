@@ -45,12 +45,12 @@ export class TreeShade {
           if (a * vThick < .5) discard; gl_FragColor = vec4(1.);
         }` });
     const m = this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })); m.name = 'shadow'; m.castShadow = true; m.frustumCulled = false; m.visible = false; m.customDepthMaterial = this.dark;
-    m.onBeforeRender = () => first(g, 0); m.onAfterRender = m.onBeforeShadow = () => first(g, all); scene.add(m); this.at = [1e9, 1e9]; this.version = -1; this.sun = [0, 0, 1];
+    m.onBeforeRender = () => first(g, 0); m.onAfterRender = m.onBeforeShadow = () => first(g, all); m.userData.still = () => this.times; this.times = 0; scene.add(m); this.at = [1e9, 1e9]; this.version = -1; this.sun = [0, 0, 1];
   }
   make(room) { const list = (k) => new THREE.InstancedBufferAttribute(new Float32Array(room * k), k).setUsage(THREE.DynamicDrawUsage); if (this.room) this.g.dispose(); this.room = room; this.g.setAttribute('at', list(4)); this.g.setAttribute('dim', list(3)); }
 
   // up to R from x, y, up the models of `trees` throw their own shadows
-  update(trees, x, y, up, R) { this.inner.value.set(x, up, -y, R); this.look(trees, x, y); }
+  update(trees, x, y, up, R) { this.inner.value.set(x, up, -y, R); this.times++; this.look(trees, x, y); }      // also with a new day, when leaves have come or gone
   // which trees throw a shadow that can be seen from x, y. Made anew after a few steps, or when the sun has moved
   look(trees, x, y) {
     const { city } = trees, l = U.uSun.value.y > .02 ? U.uSun.value : U.uMoon.value, sun = l.y > .02 ? [l.x, -l.z, l.y] : [0, 0, 1], far = U.uSunFar.value * END + STEP;
@@ -58,6 +58,6 @@ export class TreeShade {
     const long = Math.min(LONG, 60 * Math.hypot(sun[0], sun[1]) / sun[2]), list = [];
     for (const t of city.near(x, y, far + long)) for (let i = 0, o = t.trees; i < o.length; i += 6) { if (!trees.every && o[i + 5] & 64) continue; const d = shadowAway(o[i] - x, o[i + 1] - y, o[i + 3], sun); if (d < far) list.push([d, o, i]); }
     if (list.length > MOST) { list.sort((a, b) => a[0] - b[0]); list.length = MOST; } const n = list.length; if (n > this.room) this.make(Math.min(MOST, Math.ceil(n * 1.3)));
-    const { at, dim } = this.g.attributes; list.forEach(([, o, i], k) => trees.entry(o, i, at.array, dim.array, k)); for (const a of [at, dim]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.g.instanceCount = n; this.m.visible = n > 0;
+    const { at, dim } = this.g.attributes; list.forEach(([, o, i], k) => trees.entry(o, i, at.array, dim.array, k)); for (const a of [at, dim]) { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; } this.g.instanceCount = n; this.m.visible = n > 0; this.times++;
   }
 }

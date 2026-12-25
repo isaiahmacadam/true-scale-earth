@@ -9,10 +9,11 @@ import * as THREE from 'three';
 export const SPARE = 1 / 16;      // how much wider a kept map is on each side, as a part of itself. It gets as many dots more, so a dot stays as large as it was
 const QUIET = 20, OLD = 30, DEEP = 40, TURNED = 2e-5;      // pictures without a change before something counts as still, pictures a map is kept at most; metres along the light to spare; how far the sun may move
 
-// Everything a shadow depends on that can change: place, copies, shape, and whether it is there at all. A list of things that never move is filled anew
+// Everything a shadow depends on that can change: place, copies, shape, and whether it is there at all. What has a shadow material of its own but doesn't move inside
+// its shape says so with `userData.still`, a number that changes with it (world/treeshade.js). A list of things that never move is filled anew
 // as you ride, but what comes and goes in it is at its far end: that waits for the next time (`stays`, see Pool in world/scatter.js).
 const seen = (o) => { for (let k = o; k; k = k.parent) if (!k.visible) return false; return true; };
-const stamp = (o) => { const p = o.geometry.attributes.position; return [o.geometry, ...(o.userData.stays ? [] : [o.instanceMatrix, o.instanceMatrix?.version]), p?.data?.version ?? p?.version, seen(o)]; };
+const stamp = (o) => { const p = o.geometry.attributes.position; return [o.geometry, ...(o.userData.stays ? [] : [o.instanceMatrix, o.instanceMatrix?.version]), p?.data?.version ?? p?.version, seen(o), o.userData.still?.()]; };
 export class Still {
   constructor(o, now) { this.look(o, now); }
   look(o, now) { this.at = Float32Array.from(o.matrixWorld.elements); this.of = stamp(o); this.since = now; }
@@ -43,7 +44,8 @@ export class Kept {
     if (!s.map || s.map !== this.live || s.map.width !== s.mapSize.x * 2) { s.map?.dispose(); this.store?.dispose(); this.live = s.map = this.make('sun'); this.store = this.make('sun, what stands still'); this.maps = [null, null]; }
     this.fresh(this.sun, camera); const { plain } = this, off = [], hide = (l) => { for (const o of l) if (o.castShadow) { o.castShadow = false; off.push(o); } }, show = () => { for (const o of off) o.castShadow = true; off.length = 0; };
     // renewed at once where the view has left a map or something in it changed; for its age only one in a picture, so that no picture has all the work
-    const moved = this.moved(), due = this.maps.map((k, i) => !covers(k, s._cameras[i]) || this.still[i].some((o) => moved.has(o))); if (!due[0] && !due[1]) { const i = now - this.drawn[0] > now - this.drawn[1] ? 0 : 1; if (now - this.drawn[i] > OLD) due[i] = true; }
+    const moved = this.moved(), due = this.maps.map((k, i) => !covers(k, s._cameras[i]) || this.still[i].some((o) => moved.has(o) && !(i && o.userData.still)));      // the pictures of trees change with each few steps, but only close by: the wide map can wait until it is old
+    if (!due[0] && !due[1]) { const i = now - this.drawn[0] > now - this.drawn[1] ? 0 : 1; if (now - this.drawn[i] > OLD) due[i] = true; }
     s.updateMatrices = () => {}; const live = s.map;
     try {
       for (let i = 0; i < 2; i++) {
@@ -61,8 +63,8 @@ export class Kept {
     const { r, store } = this, gl = r.getContext(), of = (t) => r.properties.get(t).__webglFramebuffer; r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, of(store)); gl.blitFramebuffer(0, 0, to.width, to.height, 0, 0, to.width, to.height, gl.DEPTH_BUFFER_BIT, gl.NEAREST); r.state.bindFramebuffer(gl.READ_FRAMEBUFFER, of(to));
   }
   casters() { const l = []; this.scene.traverseVisible((o) => { if (o.castShadow && o.isMesh) l.push(o); }); return l; }
-  // people, flags and leaves move inside their shape, which can't be seen from here: they have a shadow material of their own
-  calm(o) { if (o.customDepthMaterial) return false; const k = this.known.get(o); if (!k) { this.known.set(o, new Still(o, this.now)); return false; } if (!k.same(o)) { k.look(o, this.now); return false; } return this.now - k.since >= QUIET; }
+  // people, flags and leaves move inside their shape, which can't be seen from here: they have a shadow material of their own. Who tells its changes needn't be watched for a while first
+  calm(o) { const told = !!o.userData.still; if (o.customDepthMaterial && !told) return false; const k = this.known.get(o); if (!k) { this.known.set(o, new Still(o, this.now)); return told; } if (!k.same(o)) { k.look(o, this.now); return told; } return told || this.now - k.since >= QUIET; }
   moved() { const l = new Set(); for (const o of new Set([...this.still[0], ...this.still[1]])) { const k = this.known.get(o); if (!o.castShadow || !k.same(o)) { k.look(o, this.now); l.add(o); } } return l; }
   // the map of this picture, a little wider and on the raster of its own dots, is the one that is kept
   widen(i) {

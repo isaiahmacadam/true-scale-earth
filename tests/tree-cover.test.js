@@ -24,8 +24,8 @@ test('it is there when the tree is, in the same number and at the same places, a
   assert.equal(c.count, 90); assert.equal(c.instanceMatrix, p.m.instanceMatrix); assert.equal(c.geometry, p.m.geometry); assert.ok(c.visible && !c.castShadow); p.m.layers.mask = 0; assert.ok(!c.visible); p.m.layers.mask = 1; p.m.count = 0; assert.equal(c.count, 0);
   const other = leaf(); p.m.material = other; assert.equal(c.material, cover(other));
 });
-test('after what is solid, before all that has holes, and the nearest group first', () => {
+test('after the big walls, before all that has a colour, and the nearest group first', () => {
   const at = (o) => ({ groupOrder: 0, renderOrder: o.renderOrder, material: o.material, materialVariant: 0, z: 0, id: o.id }), mesh = (mat, order) => Object.assign(new THREE.Mesh(new THREE.BufferGeometry(), mat), { renderOrder: order });
-  const wall = mesh(new THREE.MeshBasicMaterial(), 5), sky = mesh(new THREE.MeshBasicMaterial(), 1000), far = covered(mesh(leaf(), 3.1)), near = covered(mesh(leaf(), 3.7)), list = [sky, far, near, near.children[0], far.children[0], wall].map(at).sort(solidFirst);
-  assert.deepEqual(list.map((i) => i.id), [wall, near.children[0], far.children[0], far, near, sky].map((o) => o.id));
+  const wall = mesh(new THREE.MeshBasicMaterial(), 5), front = mesh(new THREE.MeshBasicMaterial(), -1000), sky = mesh(new THREE.MeshBasicMaterial(), 1000), far = covered(mesh(leaf(), 3.1)), near = covered(mesh(leaf(), 3.7)), list = [sky, far, near, near.children[0], far.children[0], wall, front].map(at).sort(solidFirst);
+  assert.deepEqual(list.map((i) => i.id), [front, near.children[0], far.children[0], wall, far, near, sky].map((o) => o.id));
 });
