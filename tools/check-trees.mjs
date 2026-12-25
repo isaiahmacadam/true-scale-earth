@@ -6,15 +6,15 @@
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright'), root = resolve(process.env.DIST || 'dist'), city = process.env.CITY || 'vancouver', MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
-const COVER = [.5, 1.35], LIGHT = [.8, 1.2], COLOUR = [.75, 1.33], SHADE = .27;      // the picture against the model. Colour: green to red. Brightness and colour run from 0 to 255 with 10 added, because next to black no eye tells them apart
-const TREES = [[0, 3, 13, 'maple'], [11, 6, 9, 'purple plum'], [2, 1, 16, 'narrow tree'], [3, 7, 9, 'early cherry'], [3, 8, 9, 'late cherry'], [4, 2, 18, 'tall open tree'], [4, 5, 18, 'plane tree'], [1, 12, 24, 'larch'], [1, 0, 24, 'conifer'], [5, 0, 14, 'dense conifer'], [6, 0, 30, 'old conifer'], [7, 22, 13, 'weeping willow']], TALL = [3.3, 6.2, 7, 2.3, 3.5, 6, 8, 2.7];      // shape (+ 8 for dark red leaves), kind, height; how tall each shape is drawn
+const COVER = [.5, 1.35], LIGHT = [.8, 1.2], COLOUR = [.75, 1.33], SHADE = .27, BARK = [.72, 1.3];      // the picture against the model. Colour: green to red. Brightness and colour run from 0 to 255 with 10 added, because next to black no eye tells them apart
+const TREES = [[0, 3, 13, 'maple'], [11, 6, 9, 'purple plum'], [2, 1, 16, 'narrow tree'], [3, 7, 9, 'early cherry'], [3, 8, 9, 'late cherry'], [4, 2, 18, 'tall open tree'], [4, 5, 18, 'plane tree'], [1, 12, 24, 'larch'], [1, 0, 24, 'conifer'], [5, 0, 14, 'dense conifer'], [6, 0, 30, 'old conifer'], [7, 22, 13, 'weeping willow']], TALL = [3.3, 6.2, 7, 2.3, 3.5, 6, 8, 2.7], FREE = [.27, 0, .2, .3, .33, 0, .42, 0];      // shape (+ 8 for dark red leaves), kind, height; how tall each shape is drawn; how much of its height is bare trunk
 const LIGHTS = { 'sun beside': [14, .3, 90], 'sun ahead': [9, .3, 0], 'sun behind you': [9, .3, 180], clouds: [14, .86, 90], shade: [14, .3, 90, 1] };      // hour, clouds, where you look, from the sun, and whether it stands in the shade between towers
 const CASES = [['low', [103, 205]], ['high', [15, 290]]].flatMap(([level, days]) => days.flatMap((day) => Object.keys(LIGHTS).map((light) => [level, day, light, 'street']))).concat([15, 103, 205, 290].map((day) => ['high', day, 'sun beside', 'plane']));
 const server = createServer((q, r) => { const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); }).listen(0);
 async function measure(cases) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] }), page = await browser.newPage({ viewport: { width: 640, height: 360 } });
   await page.goto(`http://localhost:${server.address().port}/?hold&sky=128&city=${city}`); await page.waitForFunction(() => globalThis.game, null, { timeout: 240000 });
-  const result = await page.evaluate(async ([TREES, TALL, LIGHTS, CASES]) => {
+  const result = await page.evaluate(async ([TREES, TALL, LIGHTS, CASES, FREE]) => {
     const g = globalThis.game, T = g.trees, { THREE, scene, sky, renderer: gl, camera: cam } = g, W = 180, H = 300, { x: X, y: Y } = g.rider, Z = 300, rows = [];
     await g.loaded; await new Promise((r) => setTimeout(r, 9000)); g.stop = true;      // what still loads would put things into the view, and the game's own clock would move the sun
     // four samples to a dot, as in the game: without them the soft edges of leaves let the picture before shine through
@@ -28,15 +28,18 @@ async function measure(cases) {
     let level; for (const [line, [quality, day, light, from]] of CASES.entries()) {
       if (quality !== level) { g.set('quality', level = quality); for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); } }
       const [hour, cloud, off, shade] = LIGHTS[light], far = from === 'plane' ? 200 : 62 * T.reach - 7, tilt = from === 'plane' ? .7 : 0; between(open); Object.assign(sky, { hour, day, cloud, rain: 0 }); sky.rt = null; sky.update(0, true); if (shade) { sky.sun.intensity = 0; uSunCol.value.setScalar(0); between(closed); } T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
-      TREES.forEach(([, , h, name], i) => {
-        const sun = g.U.uSun.value, a = Math.atan2(sun.z, sun.x) + off * Math.PI / 180, flat = far * Math.cos(tilt); cam.aspect = W / H; cam.fov = 2 * Math.atan(h * .64 / far) * 57.3; cam.updateProjectionMatrix(); cam.position.set(X - flat * Math.cos(a), Z + 1.7 + far * Math.sin(tilt), -Y - flat * Math.sin(a)); cam.lookAt(X, Z + h * .55, -Y); cam.updateMatrixWorld(true); g.U.uEye.value.copy(cam.position);
-        const near = [0, 0, 0, 0]; T.reachU.value = 1e9; for (const turn of [0, Math.PI]) { for (const p of pools) p.begin(); T.plant(lots[i][0], turn); for (const p of pools) { p.end(); p.m.visible = p.m.count > 0; } if (!i && !turn) shoot(0); seen(i, line * 2).forEach((v, k) => { near[k] += v / 2; }); }      // the same tree, turned half round
-        for (const p of pools) p.m.visible = false; T.reachU.value = 0; lots[i][1].visible = true; if (!i) shoot(0); const card = seen(i, line * 2 + 1); lots[i][1].visible = false;
-        const [r, b] = [near, card].map(([r, g, b, n]) => [(r * .3 + g * .59 + b * .11) / n + 10, (g / n + 10) / (r / n + 10)]); rows.push([name, day, light, from, level, card[3] / near[3], b[0] / r[0], b[1] / r[1], r[0] - 10, b[0] - 10, ...[near, card].map(([r, g, b]) => r > g * 1.1 && b < g * .95)]);
+      TREES.forEach(([s, , h, name], i) => {
+        const sun = g.U.uSun.value, a = Math.atan2(sun.z, sun.x) + off * Math.PI / 180, flat = far * Math.cos(tilt); cam.position.set(X - flat * Math.cos(a), Z + 1.7 + far * Math.sin(tilt), -Y - flat * Math.sin(a)); g.U.uEye.value.copy(cam.position);
+        const aim = (mid, half) => { cam.aspect = W / H; cam.fov = 2 * Math.atan(h * half / far) * 57.3; cam.updateProjectionMatrix(); cam.lookAt(X, Z + h * mid, -Y); cam.updateMatrixWorld(true); }, low = from === 'street' && level === 'low' && FREE[s & 7];
+        // the trunk alone, from just above the ground to just below the crown
+        const trunk = () => { if (!low) return null; aim(low * .5, low * .36); const c = seen(i, line * 2); aim(.55, .64); return c; }; aim(.55, .64); let bark = null;
+        const near = [0, 0, 0, 0]; T.reachU.value = 1e9; for (const turn of [0, Math.PI]) { for (const p of pools) p.begin(); T.plant(lots[i][0], turn); for (const p of pools) { p.end(); p.m.visible = p.m.count > 0; } if (!i && !turn) shoot(0); bark ||= trunk(); seen(i, line * 2).forEach((v, k) => { near[k] += v / 2; }); }      // the same tree, turned half round
+        for (const p of pools) p.m.visible = false; T.reachU.value = 0; lots[i][1].visible = true; if (!i) shoot(0); const far_ = trunk(), card = seen(i, line * 2 + 1); lots[i][1].visible = false;
+        const [r, b] = [near, card].map(([r, g, b, n]) => [(r * .3 + g * .59 + b * .11) / n + 10, (g / n + 10) / (r / n + 10)]); rows.push([name, day, light, from, level, card[3] / near[3], b[0] / r[0], b[1] / r[1], r[0] - 10, b[0] - 10, ...[near, card].map(([r, g, b]) => r > g * 1.1 && b < g * .95), bark && [bark, far_].map(([r, g, b, n]) => (r * .3 + g * .59 + b * .11) / n + 10)]);
       });
     }
     return { rows, picture: sheet.toDataURL('image/jpeg', .85) };
-  }, [TREES, TALL, LIGHTS, cases]);
+  }, [TREES, TALL, LIGHTS, cases, FREE]);
   await browser.close(); return result;
 }
 const half = CASES.findIndex(([level]) => level === 'high'), parts = await Promise.all([measure(CASES.slice(0, half)), measure(CASES.slice(half))]), rows = parts.flatMap((p) => p.rows); server.close();      // two browsers at once
@@ -50,4 +53,7 @@ console.log(`${black.length ? 'WRONG' : 'ok   '} crowns in the shade: ${Math.min
 for (const [n, d, q, w, v] of black) console.log(`      ${w} ${n} on day ${d}, ${q}: ${v.toFixed(2)}`);
 // In summer leaves are green, or a purple with more blue than green in it. A brown tree looks dead.
 const brown = rows.filter((r) => r[1] === 205 && r[2] !== 'shade' && (r[10] || r[11])); console.log(`${brown.length ? 'WRONG' : 'ok   '} ${brown.length} views of a tree that is brown in July`);
-for (const [n, , l, f, q, , , , , , near] of brown) console.log(`      ${near ? 'close' : 'distant'} ${n}, ${l}, from the ${f}, ${q}`); process.exitCode = bad.length || black.length || brown.length ? 1 : 0;
+for (const [n, , l, f, q, , , , , , near] of brown) console.log(`      ${near ? 'close' : 'distant'} ${n}, ${l}, from the ${f}, ${q}`); 
+// The trunk stands at eye level, so it is compared by itself: it was a pale, flat post once, up to twice as bright as the bark close by.
+const wood = rows.filter((r) => r[12]).map((r) => [...r.slice(0, 5), r[12][1] / r[12][0]]), pale = wood.filter((r) => out(r[5], BARK)); console.log(`${pale.length ? 'WRONG' : 'ok   '} distant trunks against close ones, ${wood.length} cases: ${Math.min(...wood.map((r) => r[5])).toFixed(2)} to ${Math.max(...wood.map((r) => r[5])).toFixed(2)} of the brightness`);
+for (const [n, d, l, , , v] of pale) console.log(`      ${n} on day ${d}, ${l}: ${v.toFixed(2)}`); process.exitCode = bad.length || black.length || brown.length || pale.length ? 1 : 0;

@@ -25,7 +25,8 @@
     "name": "Cars, vans and buses",
     "files": [
       "src/world/cars.js",
-      "src/world/carbody.js"
+      "src/world/carbody.js",
+      "src/world/carkinds.js"
     ],
     "wanted": 2,
     "must": "The kinds and their order in CAR_KINDS stay. Sizes: \"traffic\" in tools/classes.json. Wheels stand where CAR_AXLES says, so that they can turn, and lamps keep their marks from LAMP, so that brakes and signals light up. A detailed and a plain version each.",

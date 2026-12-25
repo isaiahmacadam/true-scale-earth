@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { shadeSmall } from '../world/small.js';
-import { AMBER, CLEAR, DARK, REAR, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, sweep, turned } from './parts.js';
+import { AMBER, CLEAR, DARK, REAR, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, stand, sweep, turned } from './parts.js';
 
 const G = { c: '#3fa04a', r: .24, m: .18 }, SOFT = { c: '#26292c', r: .72 }, R = .345, lerp = (a, b, t) => a + (b - a) * t;
 
@@ -40,7 +40,7 @@ export class Bike {
     turned(k, [-.1, .33, 0], [-.205, .84, 0], [[0, .034], [.1, .03], [.75, .0245], [.93, .0245], [.94, .029], [1, .029], [1, .016]], G, 16); k.rod([-.2, .82, 0], [-.236, .985, 0], .0135, STEEL, 14); pod(k, .03, .018, .055, .006, DARK, -.215, .835, .02); saddle(k, -.24, 1.03);
     for (const z of [1, -1]) { k.tube([[-.1, .335, z * .03], [-.25, .335, z * .056], [-.52, .345, z * .064]], .0125, G, 10, 8).tube([[-.165, .67, z * .022], [-.3, .56, z * .05], [-.52, .345, z * .064]], .0095, G, 10, 8); pod(k, .05, .045, .008, .003, DARK, -.52, .345, z * .068); k.rod([-.52, .345, z * .06], [-.835, .545, z * .036], .0028, STEEL, 5); }
     turned(k, [-.1, .33, -.05], [-.1, .33, .05], [[0, .03], [.1, .042], [.9, .042], [1, .03]], DARK, 18); turned(k, [-.1, .33, .052], [-.1, .33, .064], [[0, .098], [.5, .1], [.9, .094], [1, .02]], SHELL, 28); sweep(k, [[-.14, .355], [-.32, .362], [-.51, .372]], (t) => [.007, lerp(.055, .034, t), 3], SHELL, 10, .062);
-    fender(k, -.52, .5, 2.55); pod(k, .028, .062, .05, .01, SHELL, -.905, .487, 0, 0, 0, -.35); pod(k, .012, .046, .038, .005, REAR, -.922, .482, 0, 0, 0, -.35); k.rod([-.17, .31, -.07], [-.03, .3, -.1], .008, DARK, 6); mesh(k.build());
+    fender(k, -.52, .5, 2.55); pod(k, .028, .062, .05, .01, SHELL, -.905, .487, 0, 0, 0, -.35); pod(k, .012, .046, .038, .005, REAR, -.922, .482, 0, 0, 0, -.35); mesh(k.build()); this.stand = mesh(stand(-.36, .325, -.066, [.04, -.21]));
     this.rear = mesh(wheel(true)); this.rear.position.set(-.52, R, 0);
     this.crank = new THREE.Group(); this.crank.position.set(-.1, .33, 0); this.g.add(this.crank); k = new Kit(); for (const s of [1, -1]) { k.loft([[0, .015], [.5, .011], [1, .013]].map(([t, w]) => oval(w, .006, 4, 10).map(([a, b]) => [a, s * t * .17, s * (.074 + t * .008) + b])), STEEL, { closed: true, caps: true }); pod(k, .088, .018, .085, .006, SHELL, 0, s * .168, s * .132); for (const x of [.035, -.035]) k.box(.008, .021, .07, SOFT, x, s * .168, s * .132); for (const x of [.0445, -.0445]) k.box(.002, .01, .05, AMBER, x, s * .168, s * .132); } mesh(k.build(), this.crank);
     // everything that turns with the bars: the fork, the stem, the bars with all that is on them, the tray and the front lamp
@@ -59,6 +59,6 @@ export class Bike {
   }
   display(...a) { this.screen.show(...a); }
   pose(p, dt) {
-    const g = this.g; g.position.set(p.x, p.z + (p.sway?.up || 0), -p.y); g.rotation.set(p.lean, p.a - (p.slide || 0), p.pitch + (p.sway?.nod || 0), 'YZX'); this.fork.rotation.y = p.steer + (p.slide || 0) * 1.3 + (p.spin || 0) * .22; this.roll -= p.v * dt / .345; this.rear.rotation.z = this.front.rotation.z = this.roll; this.crank.rotation.z -= (p.drive > 0 ? Math.min(p.v, 7) * .9 : 0) * dt;
+    const g = this.g; this.stand.visible = !!p.parked; g.position.set(p.x, p.z + (p.sway?.up || 0), -p.y); g.rotation.set(p.lean, p.a - (p.slide || 0), p.pitch + (p.sway?.nod || 0), 'YZX'); this.fork.rotation.y = p.steer + (p.slide || 0) * 1.3 + (p.spin || 0) * .22; this.roll -= p.v * dt / .345; this.rear.rotation.z = this.front.rotation.z = this.roll; this.crank.rotation.z -= (p.drive > 0 ? Math.min(p.v, 7) * .9 : 0) * dt;
   }
 }

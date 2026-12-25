@@ -1,10 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Estimates how much of the free hosting is used, from the number of visits in the last 30 days. It fails when half of it is gone,
-// so that GitHub sends the maintainer a mail in time. .github/workflows/traffic.yml runs it every two hours.
+// Counts the visits of the last 30 days. The website comes from Cloudflare, which sets no limit for files. If it ever has to come from GitHub Pages again,
+// this fails when half of the free 100 GB is gone, so that GitHub sends the maintainer a mail in time. .github/workflows/traffic.yml runs it every two hours.
 // usage: node tools/traffic.mjs [rides]     needs internet, and a name for COUNTER in src/settings.js. With `rides` it also lists how smoothly
 // the game ran on which devices, which takes about five minutes: the counter answers for one word at a time, and it is asked gently
 import { pathToFileURL } from 'node:url';
-import { COUNTER, MIRROR } from '../src/settings.js';
+import { COUNTER, HOME, MIRROR } from '../src/settings.js';
 import { PATHS } from '../src/core/count.js';
 import { STEPS, words } from '../src/core/smooth.js';
 
@@ -13,6 +13,9 @@ const LIMIT = 100, WARN = .5, RIDE = .025, LOOK = .009;           // GB a month 
 const APART = '2026-12-26', LIGHT = .002;
 // light: how many of the visits, and of the starts, were on that day or later
 export const verdict = (visits, starts = visits, light = [0, 0]) => { const [v, s] = [visits - light[0], starts - light[1]], gb = +(s * RIDE + Math.max(0, v - s) * LOOK + light[0] * LIGHT).toFixed(1); return { gb, ok: gb < LIMIT * WARN, text: `${visits.toLocaleString('en-CA')} visits in 30 days, about ${gb} of ${LIMIT} GB` }; };
+
+// Which of the two hosts answers at the address of the website right now?
+export const unlimited = async (ask = fetch) => { try { return /cloudflare/i.test((await ask(HOME, { method: 'HEAD', signal: AbortSignal.timeout(20000) })).headers.get('server') || ''); } catch { return false; } };
 
 export const month = (now = Date.now()) => 30 + Math.floor(now / 36e5) % 5;      // days back
 
@@ -28,7 +31,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
     const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10), sum = async (path, since = day(30)) => { const r = await fetch(`https://${COUNTER}.goatcounter.com/counter/${path}.json?start=${since}`); if (!r.ok && r.status !== 404) throw new Error(`The counter answers ${r.status}`); return r.ok ? +(await r.json()).count.replace(/\D/g, '') : 0; };
     // the counter remembers each answer for four hours, so the sum that decides begins on another day in each of five hours, 30 to 34 days back: then nobody has asked for it lately
     const since = [['30 days', month()], ['a week', 7], ['yesterday', 1], ['today', 0]], sums = []; for (const [name, ago] of since) sums.push([name, day(ago), await sum(PATHS.visit, day(ago)), await sum(PATHS.start, day(ago))]);
-    const visits = Math.max(...sums.map((s) => s[2])), starts = Math.max(...sums.map((s) => s[3])), later = !MIRROR || day(0) < APART ? [0, 0] : await Promise.all([PATHS.visit, PATHS.start].map((p) => sum(p, APART))), v = verdict(visits, starts, later); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
+    const visits = Math.max(...sums.map((s) => s[2])), starts = Math.max(...sums.map((s) => s[3])), later = !MIRROR || day(0) < APART ? [0, 0] : await Promise.all([PATHS.visit, PATHS.start].map((p) => sum(p, APART))), v = await unlimited() ? { ok: true, text: `${visits.toLocaleString('en-CA')} visits in 30 days, from Cloudflare, which sets no limit` } : verdict(visits, starts, later); console.log(`${v.ok ? 'ok   ' : 'WRONG'} ${v.text}`); console.log(`      start was pressed on ${starts.toLocaleString('en-CA')} of them`);
     for (const [name, from, n, m] of sums.slice(1)) console.log(`      since ${name}, ${from} 00:00 UTC: ${n} visits, ${m} starts (up to four hours old)`);
     if (!v.ok) { console.log('Move the website to a host without this limit now.'); process.exitCode = 1; }
     if (process.argv[2] === 'rides') { const sums = {}, from = day(30 + Math.floor(Date.now() / 36e5) % 24);      // another day in each hour, for the same reason

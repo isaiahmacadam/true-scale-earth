@@ -8,8 +8,8 @@ import { Vector2, Vector3, Vector4 } from 'three';
 import { BANDS } from './grime.js';
 
 export const TURF_AT = { uTurfAt: { value: new Vector4(0, 0, 1, 0) }, uDry: { value: 0 }, uBloom: { value: new Vector3() }, uMist: { value: new Vector2(12, 26) } };      // uMist: from where to where flowers turn into a tint of the ground, because further off none are drawn one by one
-// how dry the lawns are on a day of the year: they stay green all winter and turn to straw in a dry August
-export const dryness = (day) => Math.max(0, 1 - Math.abs(day - 226) / 48) ** .8 * .62;
+// how dry the lawns are on a day of the year: green all winter and into July, straw in a dry August, green again with the rain of September
+export const dryness = (day) => Math.max(0, 1 - Math.abs(day - 228) / 42) ** 1.2 * .58;
 
 // what blooms in the lawns themselves on a day of the year: daisies, dandelions, white clover, each from 0 to 1. Daisies stand all over
 // the lawns of English Bay in early May (photos in the forum of the UBC Botanical Garden, thread 90763). When each kind begins and
@@ -29,11 +29,11 @@ vec4 turf(vec2 p, vec3 t){
   float a = hfbm(p * .21 + 40.), b = hnoise(p * 1.35 + 3.), c = hnoise(p * 6.1 + 8.), d = hnoise(p * .052 + 5.), rag = (b - .5) * .62 + (c - .5) * .34, off = max(-t.x, 0.);
   // feet keep to the side of a path, more in some places than in others, and a line of soil shows along every edge
   float beside = t.y * (.92 - off * 1.15) * smoothstep(.40, .82, a + (d - .5) * .6), line = .40 - off * 2.6, bald = max(max(beside, line), max(t.z * .92, smoothstep(.66, .80, a) * .70)) + rag;
-  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .42 + smoothstep(.40, .72, a * .7 + (1. - d) * .35 + rag * .25) * .45 + uDry * (.75 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, hnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
+  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .36 + smoothstep(.44, .76, a * .7 + (1. - d) * .35 + rag * .25) * (.14 + uDry * .8) + uDry * (.6 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, hnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
 // the colour of the grass at p: c is what its texture or a blade says, which is about vec3(.075, .120, .032) on average
 vec3 turfHue(vec3 c, vec2 p, vec4 g){
-  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.075, .104, .038), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), hfbm(p * .33 + 21.) * .7 + hnoise(p * 2.3) * .3);
-  c = mix(c, vec3(.215, .182, .088) * mix(.6, l, .7), g.y * .62); c = mix(c, vec3(.066, .084, .020) * mix(.7, l, .55), g.z * .55); return mix(c, vec3(.052, .108, .036) * mix(.65, l, .6), g.w * .6); }
+  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.059, .113, .021), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), hfbm(p * .33 + 21.) * .7 + hnoise(p * 2.3) * .3);
+  c = mix(c, vec3(.215, .182, .088) * mix(.6, l, .7), g.y * .62); c = mix(c, vec3(.066, .084, .020) * mix(.7, l, .55), g.z * .55); return mix(c, vec3(.046, .108, .024) * mix(.65, l, .75), g.w * .55); }
 // little things that lie about at p, longer than wide: x how much of the ground, y which one. each: how many of ten squares hold one, size: squares to a metre
 vec2 bits(vec2 p, float size, float each, float slim){ vec2 q = p * size, i = floor(q); vec2 h = h22(i + 17.); float s = h21(i + 5.); if (s > each) return vec2(0.); float a = h.x * 6.283; vec2 o = fract(q) - .32 - .36 * h.yx; o = vec2(o.x * cos(a) + o.y * sin(a), o.y * cos(a) - o.x * sin(a)); return vec2(1. - smoothstep(.75, 1., length(o * vec2(3.2, 3.2 * slim))), fract(s * 91.7)); }
 // bare, trodden soil: dark and damp in its hollows, paler where it is packed, with small stones, dry stalks and bits of old leaves

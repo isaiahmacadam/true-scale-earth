@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Reports from players: they say what is needed to find the place again, show everything that is sent, and are never lost on the way. And the inbox takes nothing else.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import { KINDS, STUCK, base64, device, github, list, send, shelf, text, title } from '../src/core/reports.js'; import { MOST, clean } from '../inbox/rules.js'; import { PAGE } from '../inbox/page.js'; import { HOME, SOURCE } from '../src/settings.js'; import { policy } from '../tools/policy.mjs';
+import { KINDS, STUCK, base64, device, github, inbox, list, send, shelf, text, title } from '../src/core/reports.js'; import { MOST, clean } from '../inbox/rules.js'; import { PAGE } from '../inbox/page.js'; import { HOME, INBOX, SOURCE } from '../src/settings.js'; import { policy } from '../tools/policy.mjs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8'), facts = [['Place', 'Denman Street, English Bay, Vancouver'], ['Spot', 'x 1.0  y 2.0'], ['Device', 'Mac, Safari 26.1']], one = { id: 5, kind: 'wrong', note: 'The railing is green.', facts, picture: new Uint8Array([255, 216, 255, 224]) };
 
 test('the device is named in plain words, and nothing in it points to one person', () => {
@@ -22,6 +22,11 @@ test('what has arrived is gone from the device, and what has not stays', async (
   assert.deepEqual(Object.keys(seen[0][1]).sort(), ['facts', 'id', 'kind', 'note', 'picture'], 'nothing is sent that the sheet does not show'); assert.equal(await send(await s.all(), s, { to: 'https://in.example/', get: () => Promise.reject(new Error('offline')) }), 0); assert.equal(await send([one], s, { to: '' }), 0);
 });
 test('a browser that keeps nothing holds the reports until the page closes, and says so', async () => { const s = shelf({ open() { throw new Error('not allowed'); } }); await s.keep(one); assert.equal(s.kept, false); assert.equal((await s.all()).length, 1); await s.drop(one.id); assert.equal((await s.all()).length, 0); });
+test('only the website has an inbox, and it is the one that takes its reports', () => {
+  const box = 'https://in.example/', from = JSON.parse(read('inbox/wrangler.json')).vars.FROM.split(' '); assert.ok(from.length); for (const o of from) assert.equal(inbox(o, box), box, o);
+  for (const o of ['https://claude.ai', 'http://localhost:5173', 'https://truescale.earth.example', 'null', undefined]) assert.equal(inbox(o, box), '', String(o)); assert.equal(inbox(from[0], ''), ''); assert.equal(inbox('http://localhost:5173', 'http://localhost:8787/'), 'http://localhost:8787/');
+  if (INBOX) assert.match(INBOX, new RegExp(`^https://${JSON.parse(read('inbox/wrangler.json')).name}\\.[a-z0-9-]+\\.workers\\.dev/$`));
+});
 test('the page may only talk to the inbox when there is one', () => { assert.match(policy('', '', '', ''), /connect-src 'self';/); assert.match(policy('', '', '', 'https://in.example/'), /connect-src 'self' https:\/\/in\.example;/); });
 test('the inbox takes what the game sends, tidied, and nothing else', () => {
   const sent = JSON.stringify({ ...one, picture: base64(one.picture) }), r = clean(sent); assert.equal(r.note, one.note); assert.deepEqual(r.facts, facts); assert.equal(new Uint8Array(r.picture)[1], 216);

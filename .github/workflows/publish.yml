@@ -1,5 +1,5 @@
-# Puts the game online with GitHub Pages, and the same files on Cloudflare, where traffic has no limit, so that the address can be moved there at any time.
-# The copy needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else) and CLOUDFLARE_ACCOUNT_ID. Without them that job does nothing.
+# Puts the game online at Cloudflare, where truescale.earth leads and traffic has no limit, and the same files on GitHub Pages, so that the address can be moved back there at any time.
+# Cloudflare needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else) and CLOUDFLARE_ACCOUNT_ID. Without them that job does nothing.
 # Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
 # check passes. A fault that is in tools/known-faults.json and has not become worse doesn't stop it, any other does: then the version
 # that is online stays, and a note in the list says that something needs repair. After "back" this pauses until somebody publishes again.
@@ -215,7 +215,7 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
-  cloudflare:                     # the same files, side by side with GitHub Pages: whichever of the two the address leads to has the newest version
+  cloudflare:                     # what visitors of truescale.earth get. The same files as on GitHub Pages
     needs: [build, tests, rides, safari]
     if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) && (needs.safari.result == 'success' || (needs.safari.result == 'skipped' && !needs.build.outputs.new)) }}
     runs-on: ubuntu-latest

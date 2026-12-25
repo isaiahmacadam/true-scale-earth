@@ -43,10 +43,10 @@ void main(){
   }
   float air_ = 0.;
   #if STEPS > 0
-  if (uSun.y > -.03 && uSun.y < .55 && uCover < .97) { // a low sun lights the air too, except where a tower or a tree keeps it off
+  if (uSun.y > -.03 && uSun.y < .36 && uCover < .97) { // a low sun lights the air too, except where a tower or a tree keeps it off
     vec3 d = mat3(uTurn) * spot(u, 1.); float s = length(d); d /= s; float end = min(l * s, 1100.), to = max(dot(d, uSun), 0.), was = 0.;
     for (int k = 0; k < STEPS; k++) { float f = (float(k) + turn) / float(STEPS), t = end * f * f, w = exp(-t * .0016); air_ += cityShadow(cameraPosition + d * t) * w * (end * 2. * f / float(STEPS)); }
-    air_ *= .0016 * (.05 + .30 * pow(to, 6.) + .65 * pow(to, 40.)) * (1. - smoothstep(.12, .55, uSun.y)) * (1. - uCover);
+    air_ *= .0016 * (.05 + .30 * pow(to, 6.) + .65 * pow(to, 40.)) * (1. - smoothstep(.06, .36, uSun.y)) * (1. - uCover);
   }
   #endif
   o = vec4(open_, air_, min(l, 6e4), 1.);
@@ -78,7 +78,7 @@ void main(){
   vec3 sun = uSunCol / max(max(uSunCol.r, uSunCol.g), .2); c = 1. - (1. - c) * (1. - min(sun * s.y, .85));
   if (uGlowing > 0.) c = 1. - (1. - c) * (1. - min(pow(texture(tGlow, v).rgb, vec3(1. / 1.8)) * uGlowing, .9));
   // grade: a little more depth in the dark, more of it and fuller colours on a clear day, warm lights and cool shade when the sun is low
-  float low = smoothstep(.45, .05, uSun.y) * smoothstep(-.06, .03, uSun.y), y = dot(c, vec3(.3, .55, .15)); float rich = max(smoothstep(.12, .5, uSun.y), low) * (1. - smoothstep(.5, .95, uCover)); c = mix(c, c * c * (3. - 2. * c), .16 + .36 * rich); c = max(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1. - .02 * rich), 0.); c *= mix(vec3(1.), mix(vec3(.95, .985, 1.07), vec3(1.045, 1.0, .93), smoothstep(.12, .62, y)), low * .35);
+  float low = smoothstep(.45, .05, uSun.y) * smoothstep(-.06, .03, uSun.y), y = dot(c, vec3(.3, .55, .15)); float rich = smoothstep(-.06, .06, uSun.y) * (1. - smoothstep(.5, .95, uCover)); c = mix(c, c * c * (3. - 2. * c), .16 + .36 * rich); c = max(mix(vec3(dot(c, vec3(.3, .55, .15))), c, 1. + .10 * rich), 0.); c *= mix(vec3(1.), mix(vec3(.95, .985, 1.07), vec3(1.045, 1.0, .93), smoothstep(.12, .62, y)), low * .35);
   vec2 e = v - .5; c *= 1. - dot(e, e) * .16; if (uCrisp == 0.) c += grain_();
   o = vec4(c, 1.);
 }`;

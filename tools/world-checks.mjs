@@ -14,6 +14,7 @@ import { checkHanging, sayHanging } from './check-hanging.mjs';
 import { checkSlits } from './check-slits.mjs';
 import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
+import { checkMachines, sayMachine } from './check-machines.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
@@ -86,6 +87,9 @@ export const JOBS = {
   },
   async roofs(city) {
     const LIMIT = limitsOf(city); const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);
+  },
+  async machines(city) {
+    const { count, spots } = await checkMachines(city); atMost(`${city} machines on roofs that stand across an edge, in a wall, crooked or in the air, of ${count}`, spots.length, 0); for (const m of spots.slice(0, 20)) console.log(`      ${sayMachine(m)}`);
   },
   async flicker(city) {
     const LIMIT = limitsOf(city); const flicker = await checkFlicker(city); atMost(`${city} surfaces that flicker, ${flicker[0] ? `the largest at ${flicker[0].where} ${flicker[0].x}, ${flicker[0].y}` : 'none'}`, flicker.reduce((n, p) => n + p.area, 0), LIMIT.flicker, ' m²');

@@ -1,4 +1,4 @@
-# Every two hours: is the free hosting still big enough? When it fails, GitHub sends a mail to the maintainer.
+# Every two hours: how many people come? It fails, and GitHub sends a mail to the maintainer, only if the website comes from GitHub Pages again and half of its free traffic is gone.
 name: Traffic
 on:
   schedule:

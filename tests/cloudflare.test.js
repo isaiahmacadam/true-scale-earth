@@ -25,4 +25,4 @@ test('the second address is asked first, what it lacks comes from home, and afte
     mirror.at = ''; mirror.missed = 0; asked.length = 0; await text('./data/x/a.bin'); assert.deepEqual(asked, ['./data/x/a.bin?abc']);
   } finally { globalThis.fetch = was; mirror.at = ''; mirror.missed = 0; marked(''); news.date = 0; }
 });
-test('the page may load from the second address only when there is one', () => { assert.match(policy('', '', 'https://m.test/'), /connect-src 'self' https:\/\/m\.test;/); assert.match(policy('', '', ''), /connect-src 'self';/); });
+test('the page may load from the second address only when there is one', () => { assert.match(policy('', '', 'https://m.test/', ''), /connect-src 'self' https:\/\/m\.test;/); assert.match(policy('', '', '', ''), /connect-src 'self';/); });

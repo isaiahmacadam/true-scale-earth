@@ -96,6 +96,9 @@ export class Waterbirds {
   fly(b, f, dt) {
     const W = this.w, S = W.sky, dx = b.goal[0] - b.x, dy = b.goal[1] - b.y, d = hypot(dx, dy), sea = (S.water(b.x, b.y) ?? -1e9), fast = FLY[f.kind], land = d < 26; b.aloft += dt; b.v += clamp((land ? clamp(d * .42, 2.2, fast) : fast) - b.v, -9 * dt, 5.5 * dt); b.a = wrap(b.a + clamp(wrap(atan2(dy, dx) - b.a) * 1.7, land ? -3.2 : -1.3, land ? 3.2 : 1.3) * dt);
     const c = cos(b.a), q = sin(b.a), floor_ = land ? -1e9 : max(S.top(b.x, b.y), S.broad(b.x + c * 10, b.y + q * 10), S.broad(b.x + c * 22, b.y + q * 22)) + 1.8, goal = max(floor_, land ? W.sea + d * .16 : W.sea + 4.5 + b.tone * 2.5), vz = clamp((goal - b.z) * 1.5, -2.6, floor_ > b.z ? 7 : 3); b.vz += clamp(vz - b.vz, -8 * dt, 9 * dt); b.x += c * b.v * dt; b.y += q * b.v * dt; b.z += b.vz * dt; b.flap += dt * (f.kind === 'goose' ? 27 : 44) * (land && b.v < fast * .8 ? .85 : 1); b.pitch = ease(b.pitch, land ? .32 : clamp(b.vz / max(b.v, 3), -.3, .5), 4, dt); b.neck = ease(b.neck, 0, 4, dt);
-    if (d < 2.4 && sea > -1e8 && b.z < sea + .45 || (b.aloft > 25 && sea > -1e8 && b.z < sea + 1)) { b.state = 'idle'; b.flap = null; b.t = W.rnd(2, 6); b.z = sea; b.v = 1.1; f.on = 'water'; f.x = f.to?.[0] ?? b.x; f.y = f.to?.[1] ?? b.y; f.goal = null; f.rest = W.rnd(20, 60); b.ox = b.x - f.x; b.oy = b.y - f.y; this.mark('ring', b, 2.2); }
+    // just above the water it glides down the last bit, and only then it swims
+    if (sea < -1e8) b.down = false; else if (d < 2.4 && b.z < sea + .45 || b.aloft > 25 && b.z < sea + 1) b.down = true;
+    if (b.down) { b.vz = -1.3; b.v = max(1.1, b.v - 4 * dt); }
+    if (b.down && b.z < sea + .06) { b.down = false; b.vz = 0; b.state = 'idle'; b.flap = null; b.t = W.rnd(2, 6); b.z = sea; b.v = 1.1; f.on = 'water'; f.x = f.to?.[0] ?? b.x; f.y = f.to?.[1] ?? b.y; f.goal = null; f.rest = W.rnd(20, 60); b.ox = b.x - f.x; b.oy = b.y - f.y; this.mark('ring', b, 2.2); }
   }
 }

@@ -7,6 +7,8 @@ import { Site } from './site.js';
 import { waterMaterial } from './water.js';
 
 let MAT;
+// every pool that was filled: outline, height of its water, the box around it. For whoever wants to swim
+export const pools = [];
 // `pool` of a corner: metres of water below it, metres along the lanes, metres across them, metres to the pool's edge
 function material() {
   if (MAT) return MAT; const m = waterMaterial('lake'), put = (key, a, b) => { if (!(typeof a === 'string' ? m[key].includes(a) : a.test(m[key]))) throw new Error(`pool.js: water.js has changed, ${a} is gone`); m[key] = m[key].replace(a, b); };      // the build takes spaces out of shaders
@@ -30,7 +32,7 @@ function material() {
 // The water of a pool: outline [x, y], height z of the surface, depth(x, y) in metres. lanes: { from: [x, y], to: [x, y], width, n } runs
 // along the first lane's edge, with the other lanes to the left of it. Cut into squares so that the bottom can slope.
 export function poolWater(poly, z, depth, lanes = null, cell = 3) {
-  const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), x0 = Math.min(...X), y0 = Math.min(...Y), pos = [], data = [], idx = [], known = new Map(), L = lanes ? Math.hypot(lanes.to[0] - lanes.from[0], lanes.to[1] - lanes.from[1]) : 1, u = lanes ? [(lanes.to[0] - lanes.from[0]) / L, (lanes.to[1] - lanes.from[1]) / L] : [1, 0];
+  const X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]); pools.push({ poly, z, b: [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] }); const x0 = Math.min(...X), y0 = Math.min(...Y), pos = [], data = [], idx = [], known = new Map(), L = lanes ? Math.hypot(lanes.to[0] - lanes.from[0], lanes.to[1] - lanes.from[1]) : 1, u = lanes ? [(lanes.to[0] - lanes.from[0]) / L, (lanes.to[1] - lanes.from[1]) / L] : [1, 0];
   const edge = (x, y) => { let d = 1e9; poly.forEach(([ax, ay], i) => { const [bx, by] = poly[(i + 1) % poly.length], dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))); d = Math.min(d, Math.hypot(x - ax - dx * t, y - ay - dy * t)); }); return d; };
   const dot = ([x, y]) => { const k = `${Math.round(x * 500)},${Math.round(y * 500)}`; let i = known.get(k); if (i === undefined) { known.set(k, i = pos.length / 3); pos.push(x, z, -y); const a = lanes ? x - lanes.from[0] : 0, b = lanes ? y - lanes.from[1] : 0; data.push(depth(x, y), a * u[0] + b * u[1], b * u[0] - a * u[1], edge(x, y)); } return i; };
   const cut = (p, k, v, s) => { const o = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length], da = (a[k] - v) * s, db = (b[k] - v) * s; if (da >= 0) o.push(a); if (da * db < 0) { const t = da / (da - db); o.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } }); return o; };

@@ -1,0 +1,52 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Tiles as they are seen from afar, ready-made while the game is built, so that nobody's phone has to work out the exact ground of a whole city to
+// show a light copy of it. tools/distant.mjs writes them: what a tile holds apart from its ground, and the light ground that coarse() makes of it, packed
+// by tools/distant-pack.mjs. Here it is unpacked. The heights come from the land itself, so a spot is stored as a place on a grid of 12.5 cm and as the
+// little that it lies above the land. Triangles are named one after the other along their shared edges, and a new spot is stored as its distance from
+// where the next one would be expected. Several kinds of surface can meet at a spot, and each of them has its own corner there.
+
+export const GRID = 8, STEP = 128;                       // parts of a metre: places on the map, heights
+export const EDGES = 15, NEWS = 14, KEEP = 64;           // how many edges and spots back a triangle can name, and how many edges are kept in mind
+export const kept = (edges) => { if (edges.length > KEEP) edges.splice(0, KEEP / 2); };
+export const seen = (list, k) => list.splice(k - 1, 1)[0];
+export const fresh = (list, s, k) => { list.unshift(s); if (list.length > NEWS) list.pop(); };
+export const zig = (v) => v < 0 ? -2 * v - 1 : 2 * v, zag = (v) => v & 1 ? -(v + 1) / 2 : v / 2;
+
+// The way the land leans at a place, as the light needs it. The shader of the ground shows bare rock where it is steep: a bank with grass and trees on it never leans that far
+const LEAN = .48;
+export const bankOf = (T, ox, oy) => (x, y) => {
+  const X = ox + x, Y = oy + y, crag = T.crags.at(X, Y) !== null, e = crag || T.path?.near(X, Y) ? .6 : 3; let a = (T.level(X - e, Y) - T.level(X + e, Y)) / (2 * e), b = (T.level(X, Y - e) - T.level(X, Y + e)) / (2 * e);
+  const h = Math.hypot(a, b), k = crag && T.crags.bank && h > LEAN ? LEAN / h : 1, l = 1 / Math.hypot(a * k, b * k, 1); return [a * k * l, b * k * l, l];
+};
+export const leans = ([a, b, c]) => [a * 127 | 0, c * 127 | 0, -b * 127 | 0];
+
+// The tile for afar, or the whole tile when this build has none, or when the one that came was made for another version of the city
+// load: from format.js. It is handed over, because this file may import nothing that the worker itself uses: see tools/alone.mjs
+export const distant = async (load, url, stamp) => { if (stamp) { const d = await load(url.replace(/tiles(\/[^/]*)$/, 'distant$1')).catch(() => null); if (d?.meta.distant === stamp) return d; } return load(url); };
+
+export const foreOf = (steps) => { const n = 401, h = new Uint16Array(n * n); for (let j = 0, k = 0; j < n; j++) for (let i = 0, a = 0; i < n; i++, k++) h[k] = a = (a + steps[k]) & 65535; return h; };      // rock and sand below the seawall, one height per metre
+// Yes or no for every half metre: stored as what changes from one row to the next
+export const ROW = 100; const rows = (b) => { const o = b.slice(); for (let i = ROW; i < o.length; i++) o[i] ^= o[i - ROW]; return o; };
+export const AWAY = 100, CM = 100;                       // railings: m that they can lie outside the tile, or below the sea, and parts of a metre
+
+const two = (d, name, i) => d[`${name}0`][i] | d[`${name}1`][i] << 8;
+export function unpack(d, T, ox, oy) {
+  const slope = bankOf(T, ox, oy), n = d.fx0.length, m = d.fc.length, pos = new Float32Array(m * 3), nor = new Int8Array(m * 4), mat = new Uint8Array(m * 4), idx = new Uint32Array(d.fk.length * 3);
+  const X = new Int32Array(n), Y = new Int32Array(n), Z = new Float32Array(n), own = Array(n), corner = new Map(), last = new Uint8Array(256), wall = [0, 0, 0], edges = [], list = []; let spots = 0, corners = 0, far = 0, raw = 0, hub = 0, t = 0, kind = 0;
+  const spot = (code, x, y) => {
+    let s = code === 0 ? spots++ : code <= NEWS ? seen(list, code) : spots - two(d, 'ff', far++); fresh(list, s); if (code) return s;
+    X[s] = x + zag(two(d, 'fx', s)); Y[s] = y + zag(two(d, 'fy', s)); Z[s] = T.level(ox + X[s] / GRID, oy + Y[s] / GRID) + zag(two(d, 'fz', s)) / STEP; return s;
+  };
+  const at = (s) => {
+    const k = s * 256 + kind; let c = corner.get(k); if (c !== undefined) return c; corner.set(k, c = corners++); const how = d.fc[c]; let v;
+    if (how === 0) v = own[s] || leans(slope(X[s] / GRID, Y[s] / GRID)); else if (how === 1) v = [0, 127, 0]; else if (how === 2) v = leans(slope(X[s] / GRID, Y[s] / GRID)); else { if (how === 4) for (let e = 0; e < 3; e++) wall[e] = d.fn[raw++]; v = wall.slice(); }
+    own[s] ||= v; pos[c * 3] = X[s] / GRID; pos[c * 3 + 1] = Z[s]; pos[c * 3 + 2] = -Y[s] / GRID; nor.set(v, c * 4); last[kind] += d.fa[c]; mat[c * 4] = kind; mat[c * 4 + 1] = last[kind]; if (d.meta.hubs.includes(kind)) { mat[c * 4 + 2] = d.fh[hub++]; mat[c * 4 + 3] = d.fh[hub++]; } return c;
+  };
+  for (let q = 0; t < d.fk.length; t++) {
+    const code = d.ft[q++], e = code >> 4; let a, b, c; const k = d.fk[t] & 63, r = d.fk[t] >> 6; if (k) kind = k - 1;
+    if (e === EDGES) { const s = list[0] ?? 0, more = d.ft[q++]; a = spot(code & 15, X[s], Y[s]); b = spot(more >> 4, X[a], Y[a]); c = spot(more & 15, X[b], Y[b]); edges.push([a, b, c]); }
+    else { let o; [b, a, o] = edges.splice(edges.length - 1 - e, 1)[0]; c = spot(code & 15, X[a] + X[b] - X[o], Y[a] + Y[b] - Y[o]); }
+    edges.push([b, c, a], [c, a, b]); kept(edges); idx[t * 3 + (3 - r) % 3] = at(a); idx[t * 3 + (4 - r) % 3] = at(b); idx[t * 3 + (5 - r) % 3] = at(c);
+  }
+  return { light: { pos, nor, mat, idx }, road: rows(d.froad), alley: rows(d.falley), pier: d.fpier.length ? rows(d.fpier) : null, fore: d.fore?.length ? foreOf(d.fore) : null, railSeg: Array.from(d.frail, (v, i) => v / CM - AWAY + (i % 6 > 3 ? 0 : i % 6 % 2 ? oy : ox)) };
+}

@@ -4,12 +4,28 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Morning fog is pale and warm towards the sun again, not blue.
+- Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
+- You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.
+- Take off with a small drone, from wherever you stand: the new button at the top, or G. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, stops at walls, and the city goes on below. On a phone it is in the menu: the left thumb flies, the right one looks.
+- Seen from above, far trees no longer lay their trunks flat over the street.
+- Parks have depth: lawns shine towards a low sun, every kind of tree has a green of its own, and mornings are no longer flat.
+- Concrete, asphalt and walls show their grain in the shade too, and the light specks on asphalt are calmer.
+- Lawns are fresh and green in July, with upright blades and dark roots instead of a brown, painted floor, on every level.
+- Grass no longer grows on concrete curbs, stands out of the ground or sinks into it, and dark straight grooves in lawns are gone.
+- A parked bike or scooter leans on its stand. Before, the bike had none and the scooter's was on the wrong side and stayed down while you rode.
+- Taking in the view shows only the view: the breathing ring and its words are gone. The camera rises and sinks once, softly.
+- Send a report from the game straight to the makers, without an account. Under "Report something", "Send" passes on your note, the picture and what the sheet lists, and nothing else.
 - The cursor stays out of sight when you hold a mouse button to look around on a ride or walk.
 - Photo mode: hold Shift to fly fast, as far over the map as you like, and up and down too. The higher you are, the faster it goes. On a phone the double arrow does it, on a controller a press on the left stick. Streets, cars and people are there wherever the camera goes, and closing brings you back to where you stood.
 - No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Rain at dusk or at night no longer turns parts of the city black.
 - The game opens in Safari on Macs where loading used to stop before the city showed.
+- Photo mode: hold Shift to fly fast, as far over the map as you like, and up and down too. The higher you are, the faster it goes. On a phone the double arrow does it, on a controller a press on the left stick. Streets, cars and people are there wherever the camera goes, and closing brings you back to where you stood.
+- The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
+- No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
+- Shadows of trees in a forest no longer fill in only as you come close: far off they now have the same shape and size.
 - No more thin dark or bright lines around trees that stand in front of other trees, seen now and then on fast rides and flights.
 - In Safari the buttons at the top no longer blur what is behind them, as in every other browser. That was work for the graphics card in every single picture.
 - Choose your frame rate in the settings: Auto, 30, 60, 120 or Unlocked, with a counter one switch below. A number you pick holds an even rhythm, and the counter also tells what takes the time.
