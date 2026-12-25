@@ -1,8 +1,13 @@
 # Sends a report from the website in real Safari and in Chrome, on a Mac of GitHub, and looks whether it reached the inbox complete: tools/check-send.mjs. The report is marked as a test and deleted again.
-# By hand: Actions, Send, Run workflow. Free for public projects.
+# "build" looks at the picture in a build of the branch instead, before it goes online, and sends nothing. By hand: Actions, Send, Run workflow. Free for public projects.
 name: Send
 on:
   workflow_dispatch:
+    inputs:
+      what:
+        type: choice
+        options: [website, build]
+        default: website
   push:
     branches: [claude/project-thread-619oqs]
 permissions:
@@ -10,11 +15,7 @@ permissions:
 concurrency: send
 jobs:
   send:
-    strategy:
-      fail-fast: false
-      matrix:
-        system: ['macos-15', 'macos-26']
-    runs-on: ${{ matrix.system }}
+    runs-on: macos-26
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +25,9 @@ jobs:
         with:
           node-version: 22
       - run: sudo safaridriver --enable
-      - run: node tools/check-send.mjs
+      - if: inputs.what != 'website'
+        run: npm ci --ignore-scripts && npm run build && DIST=dist node tools/check-send.mjs
+      - if: inputs.what == 'website'
+        run: node tools/check-send.mjs
         env:
           KEY: ${{ secrets.INBOX_KEY }}

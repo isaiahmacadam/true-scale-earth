@@ -25,12 +25,15 @@ const X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 
 const store = shelf(); let now = null;                  // the sheet that is open
 const draft = { get() { try { return JSON.parse(localStorage.getItem('tsc.draft')) || {}; } catch { return {}; } }, set(d) { try { d ? localStorage.setItem('tsc.draft', JSON.stringify(d)) : localStorage.removeItem('tsc.draft'); } catch { /* private mode */ } } };
 
-// the view as it is, without anything on it, small enough to send
+// The view as it is, without anything on it, small enough to send. The dots are read from the graphics card and go through canvases that don't lie on it, because Safari
+// on some Macs can't read a canvas back from the card: it waits 15 seconds and then has nothing. The card counts its lines from below
 async function picture(g) {
   try {
-    g.draw(); const from = g.renderer.domElement, k = Math.min(1, WIDE / from.width), c = Object.assign(document.createElement('canvas'), { width: Math.round(from.width * k), height: Math.round(from.height * k) }); c.getContext('2d').drawImage(from, 0, 0, c.width, c.height);
+    const gl = g.renderer.getContext(), { width: W, height: H } = g.renderer.domElement, k = Math.min(1, WIDE / W), plain = (width, height) => { const c = Object.assign(document.createElement('canvas'), { width, height }); return [c, c.getContext('2d', { willReadFrequently: true })]; };
+    g.draw(); const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), dots = new Uint8ClampedArray(W * H * 4); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(dots.buffer)); gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was);
+    const [all, a] = plain(W, H), [c, x] = plain(Math.round(W * k), Math.round(H * k)); a.putImageData(new ImageData(dots, W, H), 0, 0); x.imageSmoothingQuality = 'high'; x.setTransform(1, 0, 0, -1, 0, c.height); x.drawImage(all, 0, 0, c.width, c.height); all.width = all.height = 0;
     const b = await new Promise((go) => c.toBlob(go, 'image/jpeg', GOOD)); return b && new Uint8Array(await b.arrayBuffer());
-  } catch { return null; }
+  } catch (e) { console.warn('report', e); return null; }
 }
 const blob = (r) => new Blob([r.picture], { type: 'image/jpeg' });
 
