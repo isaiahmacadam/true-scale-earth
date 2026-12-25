@@ -37,6 +37,7 @@
   "drives": "right",
   "sea_level": 0.0,
   "route": [[489, 260], [487, 193], [-301, 179], [-1203, 764], [1524, 70], [1996, -987], [-1154, -1612], [-439, -1456], [1100, -250], [1500, -400]],
+  "pressed": [["the pond in Devonian Harbour Park", -1093.7, 1119.6, 62], ["the causeway in the forest", -1703, 1964, -24]],
   "tallest": {
     "metres": 200.9,
     "name": "Living Shangri-La",

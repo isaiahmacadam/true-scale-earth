@@ -84,7 +84,7 @@ export class Around {
   }
 }
 
-function material(tex, { w, h, step, area: [x0, y0] }) {
+export function material(tex, { w, h, step, area: [x0, y0] }) {
   const uniforms = { uPeaks: { value: tex }, uPeaksAt: { value: new THREE.Vector4(x0 - step / 2, y0 - step / 2, w * step, h * step) }, uSnow: { value: new THREE.Vector3(2500, 2600, 0) }, uRuns: { value: 0 } };
   const m = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
     key: 'peaks', noCityShadow: true, uniforms,

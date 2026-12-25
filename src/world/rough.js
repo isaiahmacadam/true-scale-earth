@@ -56,7 +56,7 @@ const SOLID = [[.95, .52, 1.3], [.32, .4, 1], [.55, .4, .6], [.55, .35, .6], [.6
 export class Rough {
   constructor(scene, { city, terrain, trees, phone }, d, walls) {
     this.scene = scene; this.city = city; this.more = walls; this.t = terrain; this.phone = phone; this.d = d; this.ways = [...d.streets, ...d.alleys.map((a) => ({ ...a, alley: true }))].map((w) => ({ ...w, box: reach(w.line, w.half) })); trees.litter.rough = (l) => this.ground(l); trees.fell = null;
-    this.material = kitMaterial({ key: 'prop', slim: true }); this.pieces = new Map(); this.all = reach(this.ways.flatMap((w) => w.line), 60);
+    this.material = kitMaterial({ key: 'small', slim: true }); this.pieces = new Map(); this.all = reach(this.ways.flatMap((w) => w.line), 60);
   }
   // what is painted and what stands there, about 100 KB: a file of its own, only fetched for somebody who comes near
   fill() {

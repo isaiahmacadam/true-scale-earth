@@ -5,7 +5,7 @@
 // Their places come from pipeline/14_marinas.py, which puts them by rule on the docks that the tiles draw.
 // 3D made with: Claude Opus 5.6
 import { Color } from 'three';
-import { Kit, kitMaterial } from './kit.js';
+import { Kit, kitMaterial, special } from './kit.js';
 import { Pool } from './scatter.js';
 import { points } from './fleet.js';
 
@@ -33,13 +33,13 @@ const any = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.
 // each marina has its own ways: [timber piles, rails] for a place
 export const style = (x, y) => { const a = Math.floor(x / 190), b = Math.floor(y / 190); return [any(a, b, 1) < .7, any(a, b, 2) < .6]; };
 // Timber: the grain runs along it, dry cracks, joints between long boards, silver where the sun gets to it, dark and green where the water does
-const GRAIN = `if (abs(vKit.x - .94) < .015) {
+special('marina', { finish: `if (abs(vKit.x - .94) < .015) {
   bool up_ = vKit.x > .94; vec2 g_ = up_ ? vec2(vOwn.y, atan(vOwn.z, vOwn.x) * .17) : vec2(vOwn.x, vOwn.y + vOwn.z); g_ += vOwn.w * vec2(37., 11.); float a_ = exp(-length(vW - cameraPosition) * .07), wet_ = vOwn.y + .6;
   float s_ = vnoise(g_ * vec2(1.6, 58.)) * .6 + vnoise(g_ * vec2(.7, 21.)) * .4, k_ = smoothstep(.70, .84, vnoise(g_ * vec2(2.3, 83.))); diffuseColor.rgb *= mix(.8, 1.2, h11(floor(g_.x / 3.6) + vOwn.w * 91.)) * mix(1., mix(.62, 1.34, s_) * (1. - .6 * k_), a_);
   if (!up_) diffuseColor.rgb *= 1. - .7 * a_ * (1. - smoothstep(.004, .012, abs(fract(g_.x / 3.6) - .5) * 3.6)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.27, .25, .225) * mix(.75, 1.2, s_), up_ ? smoothstep(1.3, 2.4, vOwn.y + (vnoise(g_ * vec2(.8, 9.)) - .5)) * .65 : .35 * smoothstep(.3, .9, N.y));
   if (up_) { float m_ = wet_ + (vnoise(g_ * vec2(2., 14.)) - .5) * .35; diffuseColor.rgb *= mix(.28, 1., smoothstep(.15, 1.1, m_)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.045, .06, .018), .6 * smoothstep(.45, .1, m_)); rough_ = mix(.5, rough_, smoothstep(.1, .6, m_)); }
-}`;
-const stuff = () => kitMaterial({ key: 'marina', finish: GRAIN, vPars: 'varying vec4 vOwn;', vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.x *= length(instanceMatrix[0].xyz); vOwn.w = fract(dot(instanceMatrix[3].xz, vec2(.317, .713)));\n#endif', patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; varying vec4 vOwn;' } });
+}` });
+const stuff = () => kitMaterial({ key: 'marina', vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.x *= length(instanceMatrix[0].xyz); vOwn.w = fract(dot(instanceMatrix[3].xz, vec2(.317, .713)));\n#endif' });
 const KINDS = [[pile, 420, 60, 900], [cleat, 48, 0, 700], [post, 170, 45, 420], [box, 170, 45, 420], [ring, 150, 40, 160], [timber, 420, 60, 900]];       // model, how far it is drawn, how far it casts a shadow, the most at once
 const EDGE = 150, PITCH = 4, RAILS = 95, TIED = 55, OLD = 5;      // m: edges, how far cleats are apart, rails, ropes; and the kind of a timber pile
 

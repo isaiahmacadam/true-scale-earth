@@ -52,7 +52,7 @@ vec3 unfold(){ int d = int(look.x) >> 13 | int(look.y) << 3; vec3 n = vec3(vec2(
 #define kit look_(1)
 #define normal unfold()
 `;
-export const compact = (h) => ({ ...h, vPars: LOOK + (h.vPars || ''), fPars: ROUND + (h.fPars || ''), uniforms: { ...h.uniforms, ...LOOKS } });      // what patch() needs for a material that draws slim shapes
+export const compact = (h) => ({ ...h, vPars: LOOK + (h.vPars || ''), fPars: h.fPars?.startsWith(ROUND) ? h.fPars : ROUND + (h.fPars || ''), uniforms: { ...h.uniforms, ...LOOKS } });      // what patch() needs for a material that draws slim shapes
 
 export function slim(g) {
   const { normal: n, color: c, kit: k } = g.attributes; if (!c || !k) return g; const out = new Uint16Array(n.count * 2), N = n.array, C = c.array, K = k.array; let was = -1, i = 0, d = 0;

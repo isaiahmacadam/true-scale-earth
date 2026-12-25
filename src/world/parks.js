@@ -161,7 +161,7 @@ export function* placing(o, ground) {
 }
 
 export class Parks {
-  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'prop', slim: true }); }
+  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'small', slim: true }); }
   take(d) { this.list = d.fields.map((o) => { const p = o.k === 'courts' ? o.c[0].slice(1, 3) : o.o ? [o.o[0], o.o[1]] : [o.x, o.y]; return { o, x: p[0], y: p[1], made: null }; }); return this; }
   async load(url) { const r = await fetch(fileOf(url)); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
   // a city with a list of building permits has building sites too, in a file beside this one

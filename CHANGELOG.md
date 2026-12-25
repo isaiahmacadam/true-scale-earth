@@ -11,6 +11,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.
 - Take off with a small drone, from wherever you stand: the new button at the top, or G. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, stops at walls, and the city goes on below. On a phone it is in the menu: the left thumb flies, the right one looks.
 - Seen from above, far trees no longer lay their trunks flat over the street.
+- On iPhones and Macs the first minute of a first ride no longer stops for a moment again and again. What used to be prepared during the ride is now ready before it.
+- Streets, sidewalks and lawns are coloured with less work, and not one dot of them looks different.
 - Parks have depth: lawns shine towards a low sun, every kind of tree has a green of its own, and mornings are no longer flat.
 - Concrete, asphalt and walls show their grain in the shade too, and the light specks on asphalt are calmer.
 - Lawns are fresh and green in July, with upright blades and dark roots instead of a brown, painted floor, on every level.

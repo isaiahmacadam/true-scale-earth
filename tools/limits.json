@@ -6,6 +6,7 @@
   "startKB": 450,
   "partKB": 30,
   "rideTriangles": 6000000,
+  "stalls": 1,
   "roughRoads": 3,
   "roughRides": 24,
   "oddSizes": 9,
@@ -31,8 +32,8 @@
   "libraries": ["@fontsource-variable/figtree", "@fontsource/barlow-condensed", "three", "vite"],
   "landmark": { "triangles": 160000, "calls": 16, "KB": 15, "colours": 400 },
   "speed": {
-    "laptop": { "triangles": 6000000, "calls": 600, "geometryMB": 220, "programMB": 350 },
-    "phone": { "triangles": 3500000, "calls": 400, "geometryMB": 220, "programMB": 350 },
+    "laptop": { "triangles": 6000000, "calls": 600, "geometryMB": 220, "programMB": 350, "pressed": { "the pond in Devonian Harbour Park": [2.75, 345], "the causeway in the forest": [1.7, 215] } },
+    "phone": { "triangles": 3500000, "calls": 400, "geometryMB": 220, "programMB": 350, "pressed": { "the pond in Devonian Harbour Park": [2.4, 300], "the causeway in the forest": [1.4, 185] } },
     "memory": { "pictureMB": 165, "allMB": 690, "threads": 1 }
   }
 }
