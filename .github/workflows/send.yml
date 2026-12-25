@@ -8,8 +8,6 @@ on:
         type: choice
         options: [website, build]
         default: website
-  push:
-    branches: [claude/project-thread-619oqs]
 permissions:
   contents: read
 concurrency: send

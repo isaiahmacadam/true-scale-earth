@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- A report from Safari brings its picture along on every Mac.
 - The ride is even: everybody begins with 30 pictures a second, one as long as the next, instead of up to 60 that came in jerks. 60, 120, Auto and Unlocked are in the settings under Frame rate.
 - 900p is a new resolution, and computers begin with it and with Medium graphics. Only where a try before the first picture shows that this is too much, it is 720p or Low. What you picked yourself stays.
 - Morning fog is pale and warm towards the sun again, not blue.
