@@ -3,7 +3,7 @@
 // the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round net that really goes up and down (net.js);
 // further out it is flat.
 import * as THREE from 'three';
-import { U, COMMON } from '../core/shared.js'; import { SOLID } from '../core/order.js';
+import { U, COMMON } from '../core/shared.js';
 import { COUNT, FINE, SWELL, WAKE, WAKES, phases, sea, settle, wakes } from './swell.js';
 import { CELL, N, RIPPLES } from './ripples.js';
 import { SLICES, Shores, net } from './net.js';
@@ -32,7 +32,6 @@ export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(ren
 // kind: 'fine' for the round mesh near the viewer, 'sea' for the flat sea around it, 'lake'
 export function waterMaterial(kind = 'lake') {
   return new THREE.ShaderMaterial({
-    ...(kind === 'fine' && SOLID),      // where a lake lies above it, it is hidden behind other water, see order.js
     defines: { [kind.toUpperCase()]: 1 }, uniforms: Object.assign(Object.create(null), U, SEA, SHORE, SHOW, FIRE),
     vertexShader: `varying vec3 vW;
       #ifdef LAKE
