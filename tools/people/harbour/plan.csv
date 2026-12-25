@@ -79,3 +79,17 @@ look,identity,role,build,build_status,rocketbox_source_folder,palette_target,sta
 78,Medical_Female_01,work,average,provisional,Professions/Medical_Female_01,source,proposed stock conversion,,,Medical_Female_01
 79,Medical_Male_01,work,average,provisional,Professions/Medical_Male_01,source,proposed stock conversion,,,Medical_Male_01
 80,Security_Female_01,work,average,provisional,Professions/Security_Female_01,source,proposed stock conversion,,,Security_Female_01
+81,Female_Child_01,child,child,provisional,Children/Female_Child_01,source,stock conversion,,,Female_Child_01
+82,Female_Child_02,child,child,provisional,Children/Female_Child_02,source,stock conversion,,,Female_Child_02
+83,Male_Child_01,child,child,provisional,Children/Male_Child_01,source,stock conversion,,,Male_Child_01
+84,Male_Child_02,child,child,provisional,Children/Male_Child_02,source,stock conversion,,,Male_Child_02
+85,Sports_Female_01,beach,average,provisional,Professions/Sports_Female_01,source,stock conversion,,,Sports_Female_01
+86,Sports_Male_01,beach,average,provisional,Professions/Sports_Male_01,source,stock conversion,,,Sports_Male_01
+87,Police_Male_06,police,average,provisional,Professions/Police_Male_06,source,stock conversion,,,Police_Male_06
+88,Police_Male_07,police,average,provisional,Professions/Police_Male_07,source,stock conversion,,,Police_Male_07
+89,swim-rose,beach,average,provisional,Professions/Sports_Female_01+Adults/Female_Adult_03,source,body and head of two,,,swim-rose
+90,swim-ivy,beach,average,provisional,Professions/Sports_Female_01+Adults/Female_Adult_08,source,body and head of two,,,swim-ivy
+91,swim-iris,beach,average,provisional,Professions/Sports_Female_01+Professions/Business_Female_01,source,body and head of two,,,swim-iris
+92,swim-ash,beach,average,provisional,Professions/Sports_Male_01+Adults/Male_Adult_05,source,body and head of two,,,swim-ash
+93,swim-oak,beach,average,provisional,Professions/Sports_Male_01+Adults/Male_Adult_10,source,body and head of two,,,swim-oak
+94,swim-elm,beach,average,provisional,Professions/Sports_Male_01+Adults/Male_Adult_12,source,body and head of two,,,swim-elm

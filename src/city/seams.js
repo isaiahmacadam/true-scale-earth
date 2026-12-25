@@ -4,10 +4,12 @@
 // The outlines of a lawn and of the path beside it were rounded to centimetres each on its own, so that hair-thin cracks are left
 // between them, with the sea or the sky shining through. A strip of 5 cm runs on from the lawn to just below its neighbour and closes
 // them, up or down a small step too. Paving slabs laid beside a path get one as well. Where there is no crack, no neighbour, or a wall between the two, there is no strip.
+// Two edges that touch from above can still lie one over the other, where only one of them has a corner: seen from low down that is a crack as well. Higher
+// steps are left to the risers below, which know where a curb stands: a strip there would hang over the road in front of the curb.
 //
 // Where two pieces meet at different heights and no curb or wall stands between them, the same view opens below the upper one: a riser
 // closes it there. Ground ought to meet level, see tools/check-paving.mjs, but nobody may ever look through it.
-const HEM = .05, TUCKED = .008, STEPS = .15, CRACK = .0015;      // m: how wide the strip is, how far below the neighbour it ends, over which step it goes, and from which width on a crack counts
+const HEM = .05, SLIM = .02, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
 const RISE = [.045, 1.5], ASIDE = .02, CURB = 12, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
   const end = I.n, pos = P.a, own = new Map(), rest = new Map(), faces = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
@@ -39,9 +41,9 @@ export function seams(P, N, A, I, lawns) {
   let hems = []; for (const h of own.values()) if (h) {      // the triangle lies to the left of a to b, seen from above
     const a = h[0] * 3, b = h[1] * 3, ax = pos[a], ay = pos[a + 1], az = pos[a + 2], dx = pos[b] - ax, dy = pos[b + 1] - ay, dz = pos[b + 2] - az, l = Math.hypot(dx, dz), n = Math.ceil(l / .9) * 2;
     if (l < .02 || [2 * ax + dx, -2 * az - dz].some((v) => v < .1 || v > 799.9)) continue;      // not along the border of the tile
-    const spot = (t, off) => ({ x: inTile(ax + dx * t - dz / l * off), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * off), d: null }), row = (off) => Array.from({ length: n + 1 }, (_, i) => spot(off === HEM ? i / n : (i + .5) / (n + 1), off)); hems.push({ h, row, beside: row(CRACK) });
+    const spot = (t, off) => ({ x: inTile(ax + dx * t - dz / l * off), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * off), d: null }), row = (off) => Array.from({ length: n + 1 }, (_, i) => spot(off === CRACK ? (i + .5) / (n + 1) : i / n, off)); hems.push({ h, row, beside: row(CRACK) });
   }
-  look(hems.flatMap((o) => o.beside)); hems = hems.filter((o) => o.beside.some((s) => s.d === null)); for (const o of hems) o.all = o.row(HEM); look(hems.flatMap((o) => o.all));
+  look(hems.flatMap((o) => o.beside)); const low = (l) => l.every((s) => Math.abs(s.d) < RISE[0]); hems = hems.filter((o) => (o.open = o.beside.some((s) => s.d === null)) || (o.beside.some((s) => Math.abs(s.d) > LIP) && low(o.beside))); for (const o of hems) o.all = o.row(o.open ? HEM : SLIM); look(hems.flatMap((o) => o.all)); hems = hems.filter((o) => o.open || low(o.all));
   for (const { h: [a, b], all } of hems) {      // the strip bends every 90 cm where the neighbour doesn't run as straight as the lawn
     const n = all.length - 1, p = all[0].d, r = all[n].d, step = all.every((s, i) => s.d !== null && Math.abs(s.d - p - (r - p) * i / n) < .008) ? n : 2; let last = 0;
     for (let i = 0; i < n; i += step) {
