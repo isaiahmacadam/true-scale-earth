@@ -6,6 +6,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 - Balconies hang on a wall, or not at all. About 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
 - 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
+- A forest seen from the air is drawn a third faster, and looks the same: a far tree gets its light in one go. From the drone over Stanley Park a picture on High at 1080p takes 20 instead of 28 ms on an M5.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
 - A slight motion blur for turns, if you like one: switch it on in the settings under More. It is off unless you do, and phones do without it.
