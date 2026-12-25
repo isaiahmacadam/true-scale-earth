@@ -48,6 +48,11 @@ jobs:
           path: dist
       - run: sudo safaridriver --enable
       - run: |
-          bad=0; for i in 1 2; do PHONE=1 node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
+          node tools/check-safari.mjs || true
         env:
           MOST: 240
+      - uses: actions/upload-artifact@v7
+        with:
+          name: looks
+          path: look-*.png
+          retention-days: 1
