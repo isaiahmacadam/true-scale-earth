@@ -39,6 +39,10 @@ for turn in (0, .3, .6, 1):
 deck = np.where(Y < 78, 12., np.nan).astype(np.float32); road = (Y > 78) & (Y < 86); ground = np.where(Y > 77, 12., 5.).astype(np.float32); q = coarse(ground); new, _ = hold.streets(q, ground, drawn(q), road, deck, none)
 assert sag(new, ground, rim(road)) < .2 and (drawn(new) - deck)[rim(Y < 74)].max() < -.2, "no hill comes through the bridge"
 
+# a path below a bridge keeps its floor between two banks, though the bridge lies above it
+gap = np.abs(X - 80) < 2.5; over = np.where(np.abs(Y - 80) < 8, 14., np.nan).astype(np.float32); ground = np.where(gap, 9., 12.).astype(np.float32); q = coarse(ground); mid = (np.abs(X - 80) < 1.5) & (np.abs(Y - 80) < 12)
+new, _ = hold.streets(q, ground, drawn(q), none, over, none, below=(np.abs(X - 80) < 1.6) & (np.abs(Y - 80) < 20)); assert sag(q, ground, mid) > .4 and sag(new, ground, mid) < .25, (sag(q, ground, mid), sag(new, ground, mid))
+
 # level ground, an even slope and the sea stay exactly as they were
 for ground in (np.full((N, N), 5., np.float32), (Y * .08).astype(np.float32)):
     q = coarse(ground); new, done = hold.streets(q, ground, drawn(q), Y > 60, no_deck, none); assert not done and np.abs(new - q).max() < .011, (done, np.abs(new - q).max())

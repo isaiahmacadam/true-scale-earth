@@ -66,3 +66,10 @@ test('from every place in the water there is dry land to go back to', () => { co
 test('the strokes run round without a jump, and within an arm\'s length', () => { for (const l of ['BREAST', 'CRAWL', 'REST']) { let was = stroke.along(stroke[l], .999, []).slice(); for (let t = 0; t < 1; t += .001) { const p = stroke.along(stroke[l], t, []).slice(); p.forEach((v, i) => assert.ok(abs(v - was[i]) < .03, `${l} ${t} ${i}`)); assert.ok(hypot(p[0] - .07, p[1] - .185, p[2]) < .72, `${l} ${t}`); was = p; } } });
 
 test('put somewhere else, you stand still, whatever pace you had', () => { const r = rider(-1650, 250); run(r, 1, { go: 1 }); assert.ok(hypot(r.wx, r.wy) > .5); r.place(-1650, 250); assert.equal(hypot(r.v, r.wx, r.wy), 0); });
+
+test('no slit opens between a beach and the land behind it', () => {
+  const slits = []; for (const [name, [x, y]] of Object.entries(SPOTS)) for (let v = y - 230; v < y + 230; v += .7) for (let u = x - 230; u < x + 230; u += .7) {
+    if (W.sky.water(u, v) === null || W.city.shore(u, v) !== null) continue; const h = (a, b) => W.sky.water(u + a, v + b) === null ? W.T.surface(u + a, v + b, 9) : -9;
+    if ((Math.min(h(.9, 0), h(-.9, 0)) > W.sky.sea + 1 || Math.min(h(0, .9), h(0, -.9)) > W.sky.sea + 1)) slits.push(`${name} ${u.toFixed(0)}, ${v.toFixed(0)}`);
+  } assert.deepEqual(slits.slice(0, 20), [], `${slits.length} spots of water between sand and land`);
+});

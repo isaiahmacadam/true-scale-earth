@@ -176,6 +176,7 @@ def small(rows, close=6, apart=8):
     """The city's list counts every light it looks after. Where three stand within a few steps of each other they are no street lamps, but
     the waist-high posts of a plaza or a boardwalk, or lights under a ceiling. Away from the streets their row may be wider spaced, or run out
     in a last pair; beside a street two double lamps are as close as that (Granville Street has them every 8 m)."""
+    if len(rows) < 3: return set()
     c = np.array([r["g"].centroid.coords[0] for r in rows]); tree = cKDTree(c); third = tree.query(c, 3)[0][:, 2]; off = shapely.distance(shapely.points(c), road) > apart
     core = (third < close) | (off & (third < apart)); return {i for i, q in enumerate(tree.query_ball_point(c, 6.5)) if core[i] or (off[i] and core[q].any())}
 
@@ -235,7 +236,7 @@ for r in G["streets"]:
         d = 6 + rng.uniform(0, 3)
         while d < l.length - 6:
             p, q = l.interpolate(d - .5), l.interpolate(d + .5); a = math.atan2(q.y - p.y, q.x - p.x); L = 5.9 + rng.uniform(0, .5); d += L
-            if rng.random() > (.62 if r["cls"] in ("residential", "unclassified") else .42): continue
+            if rng.random() > (.55 if r["cls"] in ("residential", "unclassified") else .42): continue
             x, y = (p.x + q.x) / 2 + math.sin(a) * o * side, (p.y + q.y) / 2 - math.cos(a) * o * side; pt = Point(x, y)
             if junction.contains(pt) or alley.contains(pt): continue
             if any(G["streets"][k]["name"] != r["name"] for k in bst.query(pt, "intersects")): continue

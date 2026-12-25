@@ -64,11 +64,13 @@ export class Solid {
   }
   // How far the visible ground stands above the bare height field: a kerb, except on the roadway itself.
   step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15 * (1 - dip(t.ramps || [], x - e[0] - i * s, y - e[1] - j * s)); }
-  // The strip of rock and sand below a seawall, or null. It ends at the wall: what runs on under the land does not count.
+  // The strip of rock and sand below a seawall, or null. It ends at the wall: what runs on under the land does not count,
+  // except where the land itself begins a little further on, or a slit of water would open between the two.
   shore(x, y) {
     const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), h = this.tiles.get(`${i}_${j}`)?.fore; if (!h) return null;
-    const u = x - e[0] - i * s, v = y - e[1] - j * s, a = Math.min(399, u | 0), b = Math.min(399, v | 0), k = b * 401 + a, p = h[k], q = h[k + 1], r = h[k + 401], t = h[k + 402]; if (!p || !q || !r || !t || (p | q | r | t) & 2048) return null;
-    const f = u - a, g = v - b, z = (c) => (c & 1023) / 100 - 1; return (z(p) * (1 - f) + z(q) * f) * (1 - g) + (z(r) * (1 - f) + z(t) * f) * g;
+    const u = x - e[0] - i * s, v = y - e[1] - j * s, a = Math.min(399, u | 0), b = Math.min(399, v | 0), k = b * 401 + a, p = h[k], q = h[k + 1], r = h[k + 401], t = h[k + 402]; if (!p || !q || !r || !t) return null;
+    const f = u - a, g = v - b, z = (c) => (c & 1023) / 100 - 1, at = (z(p) * (1 - f) + z(q) * f) * (1 - g) + (z(r) * (1 - f) + z(t) * f) * g;
+    return (p | q | r | t) & 2048 && (!this.terrain || this.terrain.ground(x, y) > this.man.seaLevel - .25) ? null : at;
   }
   // brick, stone setts and boards, which shake the handlebar a little
   rough(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.rough) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.rough[k >> 3] >> (k & 7) & 1; }

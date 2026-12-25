@@ -25,8 +25,8 @@ export function fits(l, now) {
 export const weight = (l) => 1 + (l.you ? 6 : 0) + (l.near ? 6 : 0) + (l.at ? 4 : 0) + (l.sky === 'rain' ? 2 : 0) + (l.temp || l.weekdays ? 2 : 0) + (l.months ? 1.5 : 0) + (l.from !== undefined ? .5 : 0) + (Array.isArray(l.then) ? 3 : 0);
 
 export class Chatter {
-  // said: the lines heard before, the newest last, so that they don't come again soon, not even tomorrow
-  constructor(people, { places = {}, lines = [] }, { said = [], keep = () => {}, year = new Date().getFullYear() } = {}) { Object.assign(this, { people, places, lines, keep, year, talk: null, you: new Set(), wait: 8, did: new Map(), was: {}, shouts: new Shouts(this), calls: new Calls(this) }); const known = new Set(lines.flatMap((l) => [l.say, ...answers(l)])); this.said = said.filter((s) => known.has(s)); }
+  // said: the lines heard before, the newest last, so that they don't come again soon, not even tomorrow. Some belong to one event and are not in lines
+  constructor(people, { places = {}, lines = [] }, { said = [], keep = () => {}, year = new Date().getFullYear() } = {}) { Object.assign(this, { people, places, lines, keep, year, talk: null, you: new Set(), wait: 8, did: new Map(), was: {}, shouts: new Shouts(this), calls: new Calls(this) }); this.said = said.slice(-KEEP); }
   // what you are doing and have just done
   watch(dt, me) {
     const { you, did, was } = this, v = abs(me.v); you.clear(); for (const [k, t] of did) t > dt ? did.set(k, t - dt) : did.delete(k);

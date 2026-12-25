@@ -4,7 +4,8 @@
 The map gives a street as a line in about its middle, and its width is worked out from the sidewalks and the lanes. That puts the curb up to 4 m too
 far out on streets that are not even on both sides. The city's lists of trees, lamps and parking meters come from different people, and along
 a street they agree with each other to about half a metre. So where a row of them stands inside the drawn roadway, the curb moves in front of the row,
-on that side alone. The lanes keep their least width: what one side loses beyond that, the other side gives, if its own row leaves room.
+and the curb across the street moves out by as much, up to its own row and its sidewalk: the width was measured between the sidewalks, only the
+mapped line is not the middle. What is still missing the lanes give first and the parked cars last, see lanes.layout.
 
 Measured: where the row stands. A rule: that the curb runs GAP in front of it."""
 import math
@@ -15,6 +16,7 @@ from shapely import STRtree
 GAP = .7                 # metres from the curb to the middle of a trunk or a post
 ENDS = 6                 # so close to a corner things stand at the curb of the other street, or on a bulge
 FEW, SHARE = 3, .3       # a row has at least so many things, spread over this part of the street
+WALK = 1.2                # metres from the curb to the middle of a sidewalk, at least
 LANE = 2.8               # the narrowest lane, as in lanes.sides
 FREE, SHIFT = .3, 1.8    # metres from the edge of a track for bikes to a trunk or a post, and how far the track moves at most
 NEXT = 45                # a piece without a row of its own follows the next pieces of the same street within this distance
@@ -33,21 +35,27 @@ def things():
     trees = [r["g"] for r in city_layer("trees") if r["genus_name"] not in ("STUMP", "PLANTING", None)]; return shapely.get_coordinates(shapely.centroid(np.array(trees + [r["g"] for n in ("lamps", "parking_meters") for r in city_layer(n)], object))) if trees else np.zeros((0, 2))
 
 
-def rows(streets, points):
-    """For each street the curb that a row of things shows, on the left and on the right, None where there is no row."""
+def steps(lines, every=4):
+    """Points along lines."""
+    return np.concatenate([shapely.get_coordinates(shapely.line_interpolate_point(l, np.arange(every / 2, l.length, every))) for l in lines]) if len(lines) else np.zeros((0, 2))
+
+
+def rows(streets, points, gap=GAP, reach=1.5):
+    """For each street the curb that a row of things shows, on the left and on the right, None where there is no row. The curb runs `gap` in front of it; what stands further than `reach` behind the drawn one is no street tree."""
     out = [[None, None] for _ in streets]
     if not len(points): return out
     _, j, d, x = beside([r["g"] for r in streets], points); L = np.array([r["g"].length for r in streets])[j]; ends = np.minimum(ENDS, L / 6); ok = (d > ends) & (d < L - ends) & (np.abs(x) > 1.5); found = {}
     for i, at, off in zip(j[ok], d[ok], x[ok]): found.setdefault((int(i), int(off > 0)), []).append((abs(off), at))
     for (i, side), v in found.items():
-        v = np.array(v); own = streets[i]["w" if side else "wl"]; v = v[v[:, 0] < own + GAP + 1.5]      # what stands further back is behind the sidewalk
-        if len(v) >= FEW and np.ptp(v[:, 1]) > SHARE * streets[i]["g"].length: out[i][side] = float(np.percentile(v[:, 0], 25)) - GAP
+        v = np.array(v); own = streets[i]["w" if side else "wl"]; v = v[v[:, 0] < own + gap + reach]      # what stands further back is behind the sidewalk
+        if len(v) >= FEW and np.ptp(v[:, 1]) > SHARE * streets[i]["g"].length: out[i][side] = float(np.percentile(v[:, 0], 25)) - gap
     return out
 
 
-def follow(streets, points):
-    """Moves the curbs of `streets` (after lanes.sides) in front of the rows of `points`. Changes w, wl and want, returns how many sides moved and by how much."""
-    row = rows(streets, points); tree = STRtree([r["g"] for r in streets]); full = [list(q) for q in row]; gain = []
+def follow(streets, points, walk=()):
+    """Moves the curbs of `streets` (after lanes.sides) in front of the rows of `points`, and the curb across the street as far out, up to its own row and the sidewalks `walk`.
+    Changes w, wl and want, notes the width before in `was`, returns how many sides moved and by how much."""
+    row = rows(streets, points); behind = rows(streets, steps(walk), WALK, 4); tree = STRtree([r["g"] for r in streets]); full = [list(q) for q in row]; gain = []
     way = lambda r: math.atan2(r["g"].coords[-1][1] - r["g"].coords[0][1], r["g"].coords[-1][0] - r["g"].coords[0][0])
     for i, r in enumerate(streets):                     # short pieces between two crosswalks have no row of their own
         if not r["name"]: continue
@@ -60,15 +68,19 @@ def follow(streets, points):
                 s = side if turn > 0 else 1 - side; q = row[j][s]
                 if q is not None and q < o["w" if s else "wl"]: near.append((r["g"].distance(o["g"]), q))
             if near: full[i][side] = min(near)[1]
-    for r, edge in zip(streets, full):
+    for r, edge, back in zip(streets, full, behind):
         if r["link"]: continue
         own = [r["wl"], r["w"]]; n = r["nf"] + r["nb"] + r["nc"]; need = max(n * LANE, 3) + .4; room = [min(o, e) if e is not None else o for o, e in zip(own, edge)]
         if room == own: continue
-        new = list(room); lack = need - sum(new)
+        new = list(room)
+        for s in (0, 1):                                  # the width was measured between the sidewalks, only its middle was not: the other curb moves out as far as this one moved in
+            if new[s] < own[s] and new[1 - s] == own[1 - s] and not (r.get("track") or r.get("next", (None, None))[1 - s]): new[1 - s] = max(own[1 - s], min([own[1 - s] + own[s] - new[s]] + ([e[1 - s] for e in (edge, back) if e[1 - s] is not None] or [own[1 - s]])))
+        lack = need - sum(new)
         if lack > 0:                                      # the mapped line is not the middle: the side with room gives it
             for s in (0, 1):
                 give = max(0., min(lack, (edge[s] if edge[s] is not None else own[s] + 1) - new[s])); new[s] += give; lack -= give
             if lack > 0: new = [min(max(o, v), v + lack * max(o - v, 0) / max(sum(max(p - q, 0) for p, q in zip(own, new)), 1e-6)) for o, v in zip(own, new)]
+        r["was"] = sum(own)
         for s in (0, 1): r["want"][s] = max(0., min(r["want"][s], new[s] - n * LANE / 2 - .2)) if new[s] < own[s] else r["want"][s]
         gain += [o - v for o, v in zip(own, new) if o - v > .1]; r["wl"], r["w"] = round(new[0], 2), round(new[1], 2)
     print("curbs moved in front of the city's trees, lamps and meters:", len(gain), "sides, by", np.percentile(gain, [50, 90, 100]).round(2).tolist() if gain else 0, "m"); return gain

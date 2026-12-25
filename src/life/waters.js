@@ -20,7 +20,11 @@ export class Waters {
   // height of the water here, or null. A lake counts from the size of a duck pond; its bed is a guess, the scan does not see it
   surface(x, y) { for (const l of this.sky.ponds || this.sky.lakes) if (l.a > POND && x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3]) { const z = this.sky.lake(x, y, this.sky.ponds); if (z !== null) return z; } const w = this.sky.water(x, y); return w === this.sea && this.bed(x, y) > w - .15 ? null : w; }
   // the ground below the water, with the rock and sand that runs on into it from the shore
-  bed(x, y) { const g = this.terrain.ground(x, y), s = this.city.shore?.(x, y); return s != null && s > g ? s : g; }
+  // Right at the edge of the land the strip has no height of its own, because it runs on underneath; there the metre beside it counts, or a seal takes a hole in the sand for deep water
+  bed(x, y) {
+    const g = this.terrain.ground(x, y), c = this.city; if (!c.shore) return g; let s = c.shore(x, y); if (s === null && g < this.sea && g > this.sea - 2) for (let k = 0; k < 4; k++) { const n = c.shore(x + (k & 1 ? 0 : k - 1), y + (k & 1 ? k - 2 : 0)); if (n !== null && (s === null || n > s)) s = n; }
+    return s != null && s > g ? s : g;
+  }
   // free surface here: its height, or null on land, below a dock, or where a boat or a quay is
   level(x, y) { const s = this.sky, w = this.surface(x, y); return w === null || s.dock(x, y) || s.top(x, y) - w > .5 || this.stone(x, y) ? null : w; }
   open(x, y, r = 0) { if (this.level(x, y) === null) return false; for (let k = 0; r && k < 6; k++) if (this.level(x + cos(k * TAU / 6) * r, y + sin(k * TAU / 6) * r) === null) return false; return true; }

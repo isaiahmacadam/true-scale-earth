@@ -37,11 +37,21 @@ import { checkGround, countGround } from './check-ground.mjs';
 import { checkEdges, isHard, sayEdge } from './check-edges.mjs';
 import { checkRoam, countRoam } from './check-roam.mjs';
 import { checkInside, sayInside } from './check-inside.mjs';
+import { checkSeams, countSeams, saySeam } from './check-seams.mjs';
+import { checkStairs, countStairs, sayStairs } from './check-stairs.mjs';
 
 const report = (ok, text) => console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`);
 const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}`);
 
 export const JOBS = {
+  async seams(city) {
+    const LIMIT = limitsOf(city), all = await checkSeams(city), n = countSeams(all), what = { gap: 'slits in the ground beside hand-made places', over: 'lawns and paths that stand open where they are higher than a hand-made place', open: 'edges of hand-made ground without a side', thin: 'floors that one looks in under', foot: 'walls that stop above the ground', roof: 'narrow holes in a roof, down to the sea' };
+    for (const [k, text] of Object.entries(what)) { atMost(`${city} ${text}`, n[k], LIMIT.seams[k] ?? 0); if (n[k] > (LIMIT.seams[k] ?? 0)) for (const o of all.filter((o) => o.kind === k).slice(0, 10)) console.log(`      ${saySeam(o)}`); }
+  },
+  async stairs(city) {
+    const LIMIT = limitsOf(city), { spots, walls } = await checkStairs(city), n = countStairs(spots), what = { crossed: 'terrace walls that cut through a flight of steps', bare: 'terrace walls that end as a bare block', wavy: 'terrace walls with a wavy top', free: 'flights of steps whose side stands free' };
+    for (const [k, text] of Object.entries(what)) { atMost(`${city} ${text}, of ${walls} walls`, n[k], LIMIT.stairs[k] ?? 0); if (n[k] > (LIMIT.stairs[k] ?? 0)) for (const o of spots.filter((o) => o.kind === k).slice(0, 10)) console.log(`      ${sayStairs(o)}`); }
+  },
   // the slowest first, so that nothing long is left for the end
   ...Object.fromEntries([0, 1, 2, 3].map((k) => [`jumps-${k + 1}`, async (city) => {
     const jumps = await checkJumps(city, null, 24, [k, 4]); atMost(`${city} places that hold the bike, part ${k + 1} of 4, in ${jumps.flights} jumps around the landmarks`, jumps.places.length, 0); for (const p of jumps.places.slice(0, 10)) console.log(`      ${p.k} at ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.kmh} km/h`);

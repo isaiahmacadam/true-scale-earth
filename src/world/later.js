@@ -22,8 +22,9 @@ export const passing = (terrain) => Object.assign(new Site(terrain), { passing: 
 
 // parts: [{ at: [x, y, z], r, far(site), near(site), fine(site) }], one for each building; r is how far it reaches from its middle.
 // phones: the part of the usual distance from which a phone puts the details together, 0 for never. Below 1 they cast no shadow there: see shadowOnly.
+// from: metres from which on the simple shape stands in, more than NEAR for a building that rises above its neighbours
 // alone: the simple shape stays an object of its own instead of joining its neighbourhood (see together): as one object that is drawn whole as soon as any of it is in view
-export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = false } = {}) {
+export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = false, from = NEAR } = {}) {
   const { terrain } = s;                               // the functions below live on: they must not hold on to the whole site with its walls and tiles
   const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), groups = [];
   for (const p of parts) { let g = groups.findLast((q) => q.list.length < size && apart(q.at, p.at) < spread); if (!g) groups.push(g = { list: [], made: null, work: null }); g.list.push(p); g.at = [0, 1, 2].map((k) => g.list.reduce((n, q) => n + q.at[k], 0) / g.list.length); }
@@ -43,7 +44,7 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
   const was = new THREE.Vector3(1e6, 0, 0);
   const step = all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach() * (phones < 1 && onPhone() ? phones : 1); let next = null;
-    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > NEAR * k + GONE) drop(g); } else if (g.d < NEAR * k) { if (jump) { little(g.work || build(g), true); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > NEAR * k + GONE) g.work = null; }
+    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > from * k + GONE) drop(g); } else if (g.d < from * k) { if (jump) { little(g.work || build(g), true); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > from * k + GONE) g.work = null; }
     if (next) little(next.work ||= build(next));
   };
   s.moving.push(step);

@@ -20,4 +20,9 @@ with tempfile.TemporaryDirectory() as d:
     assert out.contains(shapely.Point(22, 62)), "the lawn goes on below the tree"
     strip = lawns.found(street, free.difference(shapely.box(0, 57, 100, 58.8))); assert strip.contains(shapely.Point(30, 59.4)), "no strip of paving along the edge"
     assert not out.intersects(shapely.box(0, 40, 100, 55)), "the street and what lies beside it stay"
+# the quick way to cut a block out of the map stops at some corners (three small test areas did): then the thorough one gives the same
+ring = shapely.box(0, 0, 100, 100).difference(shapely.box(20, 20, 40, 60)); quick = lawns.within(ring, 10, 10, 50, 50); clip = shapely.clip_by_rect
+def stops(*_): raise shapely.errors.GEOSException("Invalid number of points in LinearRing")
+shapely.clip_by_rect = stops; slow = lawns.within(shapely.union_all([ring, shapely.box(50, 0, 60, 5)]), 10, 10, 50, 50); touch = lawns.within(ring, 100, 0, 120, 50); shapely.clip_by_rect = clip
+assert abs(quick.area - 1000) < 1e-6 and quick.symmetric_difference(slow).area < 1e-6 and touch.is_empty, "only areas, no lines where it just touches"
 print("lawns ok")
