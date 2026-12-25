@@ -31,7 +31,7 @@ export class Scenes {
   // somebody who belongs to a scene, standing at a place and looking at another
   put(role, x, y, look, clip, what) {
     const P = this.people, near = P.near.find((w) => w.ok), p = P.add(role, near, 0, 1, what), T = P.terrain; P.bare(p, LOOSE); if (['umbrella', 'phone', 'cup'].includes(p.holds)) p.holds = '';
-    p.stay = true; p.x = x; p.y = y; p.z = T.surface(x, y, T.ground(x, y) + 1); p.a = p.face = atan2(look[1] - y, look[0] - x); p.still = clip; P.clipTo(p, clip, true); P.pose(p, 0); return p;
+    p.stay = true; p.x = x; p.y = y; p.z = p.foot = T.surface(x, y, T.ground(x, y) + 1); p.a = p.face = atan2(look[1] - y, look[0] - x); p.still = clip; P.clipTo(p, clip, true); P.pose(p, 0); return p;
   }
   // a movement that is played once from its start and then held
   act(p, clip) { this.people.clipTo(p, clip); p.still = clip; p.phase = 0; p.once = true; }

@@ -19,6 +19,7 @@ const way = {
   bike: '<circle cx="7.500" cy="21" r="5"/><circle cx="24.500" cy="21" r="5"/><path d="M7.500 21l5-9h8.500l3.500 9M12.500 12l4 9h-9M16.500 21l4.500-9-1-3.500h3.500M10.500 10.500h4"/>',
   seaplane: '<path d="M3 12.500h26M5.500 17.500c6 2.500 14 2.500 20-.5l3-5M9 12.500l3 6M23 12.500l-3 6M6 25.500h17c2 0 3.500-1 4-2.500M11 20v5.500M20 20v5.500M5.500 17.500 3.500 9"/>',
   helicopter: '<path d="M3 6.500h24M15 6.500v4.500M8.500 17.500c0-4 3-6.500 6.500-6.500h2.500l3.500 4.500 8 .5v2.500l-8 1-2 2.500H12c-2.200 0-3.500-1.500-3.500-4zM27.500 12.500l2.500 8M8 25.500h12.500M12 22v3.500M17.500 22v3.500"/>',
+  drone: `<g transform="scale(1.330)">${icon.drone}</g>`,
   gull: '<path d="M2.500 15c4-6 10-5.500 13.500 1 3.500-6.500 9.500-7 13.500-1M13.500 18.500c1.500 2 3.500 2 5 0"/>',
   motorboat: '<path d="M2.500 17.500 5 24h17.500c3.500-1 6-3.500 7-7.500zM11 17l2.500-5.500h5L21 16.800M7.500 17v-3.500h-3M2 28.500c2.500-1.500 4.500-1.500 7 0s4.500 1.500 7 0 4.500-1.500 7 0 4.500 1.500 7 0"/>',
   scooter: '<circle cx="7" cy="25" r="2.800"/><circle cx="25" cy="25" r="2.800"/><path d="M9.800 25h10.700c0-3 1.500-4.500 3.500-5L21.500 6H17"/>',
@@ -127,7 +128,7 @@ export class UI {
   // a short row of the ways to get around, with the current one lit
   ways(garage, quiet) {
     this.garage = garage; const now = garage.now, row = this.q('.ways'), draw = (k) => `<svg viewBox="0 0 32 32">${way[k] || way.walk}</svg>`; this.root.querySelectorAll('[data-a=go]').forEach((b) => { b.innerHTML = `${draw(now)}<span>${garage.label(now)}</span>`; }); this.q('.kind').innerHTML = draw(now); this.root.classList.toggle('afoot', now === 'walk'); const heli = now === 'helicopter', bold = heli || now === 'seaplane'; this.root.classList.toggle('heli', heli); this.root.classList.toggle('bold', bold); this.root.classList.toggle('afloat', now === 'motorboat'); this.q('.touch [data-a=jump]').textContent = bold ? 'Bold' : now === 'gull' ? 'Flap' : 'Jump'; this.row();
-    if (quiet) return; row.innerHTML = garage.fitting().map((k) => `<span class="${k === now ? 'on' : ''}">${draw(k)}${garage.label(k)}</span>`).join(''); row.classList.remove('off'); clearTimeout(this.wt); this.wt = setTimeout(() => row.classList.add('off'), 1800);
+    if (quiet) return; row.innerHTML = garage.fitting().map((k) => `<span class="${k === (garage.up ? 'drone' : now) ? 'on' : ''}">${draw(k)}${garage.label(k)}${k === 'drone' ? '<kbd class="kb">G</kbd>' : ''}</span>`).join(''); row.classList.remove('off'); clearTimeout(this.wt); this.wt = setTimeout(() => row.classList.add('off'), 1800);
   }
   stick(s) { const e = this.q('.stick'); e.hidden = !s; this.q('.pad').classList.toggle('off', !!s); if (s) { e.dataset.gait = s.gait || ''; e.classList.toggle('rim', s.far > 1.28); e.style.left = s.x + 'px'; e.style.top = s.y + 'px'; const k = 36 / Math.max(1, Math.hypot(s.dx, s.dy)); e.lastElementChild.style.transform = `translate(${s.dx * k}px,${s.dy * k}px)`; } }
   hint(t, ms = 5000) { if (this.hush) return; const h = this.q('.hint'); h.textContent = t; h.classList.remove('off'); clearTimeout(this.ht); this.ht = setTimeout(() => h.classList.add('off'), ms); }

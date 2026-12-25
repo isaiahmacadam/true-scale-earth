@@ -6,6 +6,8 @@ import * as THREE from 'three';
 export const HIGH = .34, PACE = 2.9;                              // m a full wave climbs above the still water; seconds to the shore from one metre away, growing with the root of the distance
 export const REACH = 64;                                          // m; how far out waves are shaped
 export const WAVES = 6;
+const AHEAD = 15, GROW = 3, FADE = 2.5;                           // s: how early the next wave is ready, how long it takes to rise far out, and how long the oldest takes to leave its place to the next
+const soft = (v) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
 const map = (data, w, h) => { const t = new THREE.DataTexture(data, w, h); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; };
 // uBeach, a map of the beaches with a dot every 4 m: how much of a beach it is, metres to the water's edge, depth of the water, metres to the lawn
 export const SHORE = { uBeach: { value: map(new Uint8Array([0, 255, 255, 0]), 1, 1) }, uBeachAt: { value: new THREE.Vector4(0, 0, 1, 1) }, uSwash: { value: Array.from({ length: WAVES }, () => new THREE.Vector4(-99, 0, 1, 0)) }, uSea: { value: 0 } };
@@ -19,12 +21,13 @@ export class Shore {
   // the map of the beaches arrives once the ride can begin, see beach.js
   chart({ w, h, cell, x, y, px, line }) { SHORE.uBeach.value.dispose(); SHORE.uBeach.value = map(px, w, h); SHORE.uBeachAt.value.set(x - cell / 2, y - cell / 2, 1 / (w * cell), 1 / (h * cell)); this.line = line; }
   // a wave every 5 to 9 seconds, in small groups with a calmer pause between. In a gale they are half as big again, and there is no pause
-  next() { const n = this.n++, wind = Math.min(1.3, Math.sqrt(this.rough)), gale = Math.min(1, Math.max(0, this.rough - 1.5)), last = this.list.at(-1), size = wind * (1 + .55 * gale) * (.45 + .15 * gale + (.55 - .15 * gale) * some(n) * (n % 5 === 3 ? 1 : .8)), up = Math.min(3.2, 1.5 + size * 1.1); this.list.push({ at: last.at + (5 + 4 * some(n + .5)) * (1 - .15 * gale) + (n % 5 === 0 ? 3.5 * (1 - gale) : 0), size, up, back: up * 2.1, id: n % 64, told: false }); if (this.list.length > WAVES) this.list.shift(); }
+  next() { const n = this.n++, wind = Math.min(1.3, Math.sqrt(this.rough)), gale = Math.min(1, Math.max(0, this.rough - 1.5)), last = this.list.at(-1), size = wind * (1 + .55 * gale) * (.45 + .15 * gale + (.55 - .15 * gale) * some(n) * (n % 5 === 3 ? 1 : .8)), up = Math.min(3.2, 1.5 + size * 1.1); this.list.push({ at: last.at + (5 + 4 * some(n + .5)) * (1 - .15 * gale) + (n % 5 === 0 ? 3.5 * (1 - gale) : 0), size, up, back: up * 2.1, id: n % 64, told: false, born: this.t }); if (this.list.length > WAVES) this.list.shift(); }
   // t: seconds, x, y: where the listener is, rough: 1 in a light breeze, more in stronger wind
+  // No wave is there from one picture to the next: it rises where it is made, some 40 m out, and the last thin sheet on the sand is gone before its place is needed
   update(t, x, y, rough = 1) {
-    this.rough = rough; if (!this.line.length) return; if (!this.list.length || t < this.t || t > this.list.at(-1).at + 60) { this.list = [{ at: t - 24, size: .5, up: 2, back: 4.2, id: 63, told: true }]; for (let i = 0; i < 3; i++) this.next(); } this.t = t;
-    while (this.list.at(-1).at < t + 15) this.next();
-    this.list.forEach((w, i) => SHORE.uSwash.value[i].set(t - w.at, w.size, w.up, w.id));
+    this.rough = rough; if (!this.line.length) return; if (!this.list.length || t < this.t || t > this.list.at(-1).at + 60) { this.t = -1e9; this.list = [{ at: t - 24, size: .5, up: 2, back: 4.2, id: 63, told: true, born: this.t }]; while (this.list.at(-1).at < t + AHEAD) this.next(); } this.t = t;
+    while (this.list.at(-1).at < t + AHEAD) this.next(); const left = this.list.length < WAVES ? 1 : soft((this.list.at(-1).at - t - AHEAD) / FADE);
+    this.list.forEach((w, i) => SHORE.uSwash.value[i].set(t - w.at, w.size * soft((t - w.born) / GROW) * (i ? 1 : left), w.up, w.id));
     if (!this.heard) return; if (t > this.look) { this.look = t + .7; let best = 90 * 90; this.here = null; for (const o of this.line) { const d = (o.x - x) ** 2 + (o.y - y) ** 2; if (d < best) { best = d; this.here = o; } } }
     if (this.here) for (const w of this.list) { const age = t - w.at - later(this.here.x, this.here.y); if (!w.told && age > -.5) { w.told = true; if (age < 1) this.heard({ x: this.here.x, y: this.here.y, size: Math.min(1, w.size * this.here.s), up: w.up + .5, back: w.back }); } }
   }
