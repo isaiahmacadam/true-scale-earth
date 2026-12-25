@@ -36,8 +36,8 @@ vec4 beachAt(vec2 c){ return texture2D(uBeach, (c - uBeachAt.xy) * uBeachAt.zw) 
 float later(vec2 c){ return 1.1 * sin(c.x * .021 + c.y * .013) + .7 * sin(c.y * .037 - c.x * .011 + 2.); }
 // threads of foam around open holes, torn apart as it gets less, and made of bubbles close by (grain: 1 at one's feet, 0 further off)
 float grain = 0.;
-float lacy(vec2 c){ vec2 q = c + vec2(vnoise(c * 1.7), vnoise(c * 1.7 + 9.)) * .5 + vec2(vnoise(c * 7.), vnoise(c * 7. + 4.)) * .10; float a = abs(vnoise(q * 3.7) - .5) * 2., b = abs(vnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * vnoise(c * 4.3 + 2.);
-  if (grain > 0.) net -= grain * (.34 * vnoise(c * 31.) + .22 * vnoise(c * 74.) - .22); return net; }
+float lacy(vec2 c){ vec2 q = c + vec2(hnoise(c * 1.7), hnoise(c * 1.7 + 9.)) * .5 + vec2(hnoise(c * 7.), hnoise(c * 7. + 4.)) * .10; float a = abs(hnoise(q * 3.7) - .5) * 2., b = abs(hnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * hnoise(c * 4.3 + 2.);
+  if (grain > 0.) net -= grain * (.34 * hnoise(c * 31.) + .22 * hnoise(c * 74.) - .22); return net; }
 // how much foam lies there, of a net that lacy() gave. The net is the same for all waves, so it is made once and not in their loop: written out for each wave it held up Windows for a minute
 float lace(float net, float much){ return much < .02 ? 0. : smoothstep(1. - much, 1.22 - much * .6, net) * smoothstep(0., .4, much); }`;
 // what happens to the sand at c, h metres above the still water. x: depth of the water over it, y: how wet it is, z: foam
@@ -45,14 +45,14 @@ export const SAND = /* glsl */`
 vec3 swash(vec2 c, float h, float wear){
   vec3 o = vec3(0.); float off = later(c), lips = 0., much = 0., lines = 0.;
   for (int i = 0; i < ${WAVES}; i++) {
-    vec4 w = uSwash[i]; float a = w.x - off; if (a < 0. || w.y <= 0.) continue; float top = w.y * ${HIGH} * wear * (.62 + .5 * vnoise(c * .19 + w.w * 7.) + .22 * vnoise(c * .83 + w.w * 3.)); if (h > top + .03) continue;
+    vec4 w = uSwash[i]; float a = w.x - off; if (a < 0. || w.y <= 0.) continue; float top = w.y * ${HIGH} * wear * (.62 + .5 * hnoise(c * .19 + w.w * 7.) + .22 * hnoise(c * .83 + w.w * 3.)); if (h > top + .03) continue;
     float up = w.z, back = up * 2.1, reach = a < up ? sin(1.5708 * a / up) : max(0., cos(1.5708 * (a - up) / back)), deep = top * reach - h, met = up * .6366 * asin(clamp(h / top, 0., 1.)), since = a - met, gone = a - up - back * .6366 * acos(clamp(h / top, 0., 1.));
     o.x = max(o.x, deep * .55); if (since < 0.) continue;
     o.y = max(o.y, exp(-max(gone, 0.) / 14.) * (1. - smoothstep(top - .01, top + .015, h)));
     float lip = (1. - smoothstep(.004, .045, deep)) * step(-.004, deep) * (a < up ? 1. : .45), left = exp(-since / 2.8) * .68, line = (1. - smoothstep(.004, .022, abs(h - top + .01))) * smoothstep(up * .8, up, a) * exp(-(a - up) / 5.) * .8;
     lips = max(lips, lip); much = max(much, left * (deep > 0. ? 1. : .75)); lines = max(lines, line);
   }
-  if (lips > 0.) o.z = lips * (.6 + .4 * vnoise(c * 9.)) * (1. - grain * .45 * vnoise(c * 43.));
+  if (lips > 0.) o.z = lips * (.6 + .4 * hnoise(c * 9.)) * (1. - grain * .45 * hnoise(c * 43.));
   if (much >= .02) o.z = max(o.z, lace(lacy(c), much)); if (lines > 0.) o.z = max(o.z, lines * lace(lacy(c * 1.6), .85));
   return o;
 }`;
@@ -87,12 +87,12 @@ float thick = 99., bulk = 0.;      // m of water from the front of the wave to i
 vec3 coming(vec2 c, float d, float wear, float deep){
   vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d), net = lacy(c);
   for (int i = 0; i < ${WAVES}; i++) {
-    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);
-    float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));
+    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (hnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (hnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (hnoise(c * .31 + w.w) - .5) * .5);
+    float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * hnoise(c * .8 + vec2(w.w, w.x * .7)));
     if (e * high > .4 * o.x) { float back = .75 + r * .08, m = 2. * r / ${PACE}; if (q < 0.) thick = -q * (1. + back / wide) * m; else if (storm < 1.) thick = mix(q * (1. + (.32 + r * .05) / back) * m, 99., storm); bulk = (1. - storm) * back * back * m * m; } o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
-    float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (vnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, vnoise(c * .07 + w.w * 3.) + w.y * .3);
-    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(net, .8 * exp(-max(q, 0.) / 2.2))));
-      if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(net, .95 * exp(-max(q, 0.) / 4.)))); } }
+    float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (hnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, hnoise(c * .07 + w.w * 3.) + w.y * .3);
+    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * hnoise(c * 2.3 + q)), .6 * lace(net, .8 * exp(-max(q, 0.) / 2.2))));
+      if (storm > 0.) { float n = hnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + hnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(net, .95 * exp(-max(q, 0.) / 4.)))); } }
   }
   return o;
 }`;

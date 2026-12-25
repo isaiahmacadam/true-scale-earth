@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What makes each vehicle move, in SI units. The rider code reads only these numbers, so a scooter
 // or a boat is a new entry here plus a model, not a rewrite.
-import { fly, float, aloft, docked, board, ashore } from './flight.js';
+import { fly, float, aloft, docked, board, ashore } from './flight.js'; import { CEILING } from './height.js';
 export const G = 9.81, AIR = 1.2;
 
 export const VEHICLES = {
@@ -47,7 +47,7 @@ export const VEHICLES = {
     nose: 24, dive: 30, nimble: 17,   // degrees the nose goes up and down, and degrees a second while the key is held
     loop: 75, swift: 42,  // the same with Space held
     bank: 32, steep: 52, hard: 72,    // degrees in a turn, in a sharp turn, and with both keys of a side
-    ceiling: 900,         // m above the sea, where the last of the climb fades out
+    ceiling: CEILING,     // m above the sea, where the last of the climb fades out, see `thin`
     roam: 250,            // m past the edge of the map, where it turns back
     hull: [[3.4, 0, 1.6], [0, 0, 1.6], [.4, 5, 2.6], [.4, -5, 2.6], [-4.4, 0, 1.8]],      // m ahead, m to the right, m across: the room it takes up on a street
     seat: [1.05, 2.56, -.36],         // m, the pilot's eyes: ahead of the wing, above the water, to the right
@@ -65,7 +65,7 @@ export const VEHICLES = {
     yaw: 84,                          // degrees a second it turns on the spot
     halt: .9, kick: 1.5,              // m/s² it slows down with by itself when nothing is pressed; how much harder boost pushes
     fast: 56, boost: 90,              // m/s, about the fastest it gets without and with boost held
-    ceiling: 700, roam: 200,          // m above the sea, and m past the edge of the map
+    ceiling: 2000, roam: 200,         // m above the sea, and m past the edge of the map
     hull: [[1.6, 0, 1.6], [-1.2, 0, 1.6], [-5, 0, 1]],
     seat: [1.42, 2.0, .38], gaze: .25, // m, the pilot's eyes: on the right, as in most helicopters; how far they look down, in radians
   },

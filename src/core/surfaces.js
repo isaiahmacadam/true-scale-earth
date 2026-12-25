@@ -95,8 +95,9 @@ export async function drawSurfaces(renderer, size = 512) {
   // one small program for each surface: all of them in one took Windows 8.5 s to translate, one by one it is 2.3 s, with the page free in between
   const draws = SURFACES.map(([, , , code]) => pass(`uniform float uSize;\n${NOISE}\nvoid main(){ vec2 uv = gl_FragCoord.xy / uSize; vec3 c = vec3(0.); float h = 0.;\n${code}\no = vec4(clamp(c, 0., 1.), h); }`, { uSize: { value: size } }));
   const paint = pass('uniform sampler2D uWork; void main(){ vec3 c = texelFetch(uWork, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }', { uWork: { value: work.texture } });
-  const carve = pass(`uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
-    void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, 1.); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
+  const carve = pass(`${NOISE}
+uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
+    void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, unit(cell(ivec2(gl_FragCoord.xy), ivec2(uSize), 99u))); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), pause = () => new Promise((go) => setTimeout(go)); quad.frustumCulled = false; scene.add(quad);
   // whatever else is drawn in between finds the renderer as it was
   const own = (f) => { const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; try { return f(); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; } };

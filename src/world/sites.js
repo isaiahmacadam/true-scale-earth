@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { slim } from './slim.js';
 import { shadeNear } from './small.js';
-import { Parks, S, Sheet, Stand, chance, places } from './parks.js';
+import { Bit, Parks, S, Sheet, Stand, chance, places, whole } from './parks.js';
 
 const FAR = 2600, PHONE = 1200, SQUARE = 700;                         // metres: from where on frames and cranes stand, the same on phones, and the side of a square whose frames are one shape
 const HOARD = 2.44, FENCE = 1.85, GATE = 6;             // heights of the two kinds of fence, width of the gate
@@ -88,12 +88,13 @@ const THINGS = {
 };
 
 // Everything that is only there when you are near: soil, fence, gate, boards, huts and machines
-export function yard(o, ground) {
+export const yard = (o, ground) => whole(yarding(o, ground));
+export function* yarding(o, ground) {
   const poly = ringOf(o), x = o.b[0], y = o.b[1], z = ground(x, y), kit = new Kit(), st = new Stand(kit, ground, [x, y, z]), sheet = new Sheet(ground, x, y, z), big = o.n > 3, luck = chance(x, y), high = big ? HOARD : FENCE;
   sheet.lay({ x, y, a: 0 }, poly.map(([u, v]) => [u - x, v - y]), o.t < .9 ? [.17, .125, .082] : [.2, .19, .17], S.sand, { L: 1, W: 1, up: .04 });
   const c = { c: PAINT[Math.floor(luck * 997) % PAINT.length], r: .6 }, pale = { c: new THREE.Color(c.c).lerp(new THREE.Color('#f2efe6'), .28).getStyle(), r: .6 }, white = { c: '#ecebe4', r: .5 };
   let nth = 0; for (let i = 0; i < poly.length; i++) {
-    const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), way = Math.atan2(b[1] - a[1], b[0] - a[0]), q = (s) => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]; if (L < .3) continue;
+    const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), way = Math.atan2(b[1] - a[1], b[0] - a[0]), q = (s) => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L]; if (L < .3) continue; yield;
     const g = o.g && Math.hypot(...[0, 1].map((k) => (a[k] + b[k]) / 2 - o.g[k])) < .1 ? Math.min(GATE, L * .6) / 2 : 0;
     for (const [s, e] of g ? [[0, L / 2 - g], [L / 2 + g, L]] : [[0, L]]) {
       const n = Math.max(1, Math.round((e - s) / (big ? 3.66 : 3))), d = (e - s) / n;
@@ -111,26 +112,27 @@ export function yard(o, ground) {
   // things lie where the new building leaves room
   const [bx, by, a, L, W] = o.p || o.b, r = W / 2 + .3, m = Math.max(1, Math.ceil(L / W)), taken = []; for (let k = 0; k < m; k++) { const u = m > 1 ? (k / (m - 1) - .5) * (L - W) : 0; taken.push(bx + Math.cos(a) * u, by + Math.sin(a) * u, r); }
   if (o.g) taken.push(o.g[0], o.g[1], 3.5); const early = o.t < .3, free = early && big ? [] : taken, want = big ? [...early ? [['digger', 4], ['heap', 2.6], ['digger', 4], ['heap', 2.6]] : [], ['hut', 3.4], ['skip', 3], ['toilet', 1], ['bars', 3.1], ['timber', 2], ['toilet', 1], ['hut', 3.4]] : [['toilet', 1], ['timber', 2], ...early ? [['heap', 2.6]] : [], ['skip', 3]];
-  if (o.t < .95) for (const g of places(poly, want, early && big ? [bx, by, Math.min(L, W) * .3] : free)) THINGS[g.name](st, st.from(g.x, g.y, a + (chance(g.x, g.y, 2) < .5 ? 0 : Math.PI / 2)));
+  if (o.t < .95) for (const g of places(poly, want, early && big ? [bx, by, Math.min(L, W) * .3] : free)) { yield; THINGS[g.name](st, st.from(g.x, g.y, a + (chance(g.x, g.y, 2) < .5 ? 0 : Math.PI / 2))); }
   const g = stage(o); if (g.up || !big) { const f = st.from(x, y, o.b[2]); st.block(f, 0, 0, o.b[3], o.b[4], big ? g.top : o.t < .5 ? 3 : o.n * 2.85 + 1); }
-  return { x, y, z, sheet: sheet.build(), kit: kit.build(), solid: st.solid };
+  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.build(), solid: st.solid };
 }
 
 export class Sites extends Parks {
   take(d) {
-    this.list = d.sites.map((o) => ({ o, x: o.b[0], y: o.b[1], made: null, place: yard })); const cells = new Map();
+    this.list = d.sites.map((o) => ({ o, x: o.b[0], y: o.b[1], made: null, placing: yarding })); const cells = new Map();
     for (const o of d.sites) { const k = `${Math.floor(o.b[0] / SQUARE)},${Math.floor(o.b[1] / SQUARE)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); }
     this.cells = [...cells.values()].map((own) => ({ own, x: own.reduce((s, o) => s + o.b[0], 0) / own.length, y: own.reduce((s, o) => s + o.b[1], 0) / own.length })); return this;
   }
   update(x, y, up = 0, reach = 1) {
     const far = this.low ? PHONE : FAR * Math.min(1, reach);
-    for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { this.raise(c); if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
+    if (this.rising && this.rising.go(this.rush)) this.rising = null;
+    if (!this.rising) for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { const job = new Bit(this.raise(c)); if (!job.go(this.rush)) this.rising = job; if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
     super.update(x, y, up, reach);
   }
   // frame and crane of each larger site as a model of its own, for world/skin.js: { name: { at: [x, y, radius], build(site) } }
   models() { return Object.fromEntries(this.list.flatMap(({ o }, i) => o.n > 3 ? [[`site ${i}`, { at: [o.b[0], o.b[1], o.c ? 60 : Math.hypot(o.b[3], o.b[4]) / 2 + 3], build: (s) => { const st = new Stand(s.kit, this.ground, [0, 0, 0]); st.lines = s.lines = []; tall(st, o, this.ground); } }]] : [])); }
-  raise(c) {
-    const z = this.ground(c.x, c.y), kit = new Kit(), st = new Stand(kit, this.ground, [c.x, c.y, z]); for (const o of c.own) tall(st, o, this.ground);
-    const m = c.made = shadeNear(new THREE.Mesh(slim(kit.build()), this.solid)); m.position.set(c.x, z, -c.y); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !this.low; this.scene.add(m);
+  *raise(c) {
+    const z = this.ground(c.x, c.y), kit = new Kit(), st = new Stand(kit, this.ground, [c.x, c.y, z]); for (const o of c.own) { tall(st, o, this.ground); yield; }
+    const all = kit.build(); yield; slim(all); yield; const m = c.made = shadeNear(new THREE.Mesh(all, this.solid)); m.position.set(c.x, z, -c.y); m.updateMatrixWorld(); m.matrixAutoUpdate = false; m.receiveShadow = true; m.castShadow = !this.low; this.scene.add(m);
   }
 }

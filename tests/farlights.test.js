@@ -2,7 +2,7 @@
 // The street lights of the far shore: on dry land, outside the detailed city, in the same places on every visit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { farScene, lampsFar } from '../src/world/far.js';
+import { farScene, lampsFar, wild } from '../src/world/far.js';
 
 const N = 400, d = { h: new Uint8Array(N), xy: Float32Array.from({ length: N * 2 }, (_, i) => ((i * 7919) % 12000) - 6000) }, sea = (x, y) => (y > 3000 ? -5 : 20), city = (x, y, m) => Math.abs(x) < 1500 - m && Math.abs(y) < 1500 - m;
 test('far lamps stand on land outside the detailed city, 8 m up', () => {
@@ -21,4 +21,9 @@ test('the far land reaches the edge of the city without sinking, and no part of 
     for (const d of [1, 60, 150, 260]) { const z = up(x + dx * d, y + dy * d); assert.ok(z !== null && z > 8 && z < 12, `${d} m outside ${x.toFixed()}, ${y.toFixed()}: ${z}`); }
     const z = up(x - dx * 5, y - dy * 5); assert.ok(z === null, `inside at ${x.toFixed()}, ${y.toFixed()}: ${z}`);
   }
+});
+test('an island without a single mapped building is forest, one with a house on it and the mainland are not', () => {
+  const n = 12, z = new Float32Array(n * n).fill(-5), near = new Float32Array(n * n), at = (i, j) => j * n + i; for (let j = 0; j < n; j++) for (const i of [0, 1, 2]) z[at(i, j)] = 20; near[at(1, 4)] = 90;
+  for (const [i, j] of [[5, 5], [6, 5], [6, 6], [11, 0], [0, 0]]) z[at(i, j)] = 30; z[at(9, 9)] = z[at(9, 10)] = 12; near[at(9, 10)] = 60;
+  assert.deepEqual([...wild(z, near, n)].sort((a, b) => a - b), [at(11, 0), at(5, 5), at(6, 5), at(6, 6)].sort((a, b) => a - b));
 });

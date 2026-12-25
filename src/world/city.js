@@ -63,7 +63,8 @@ export class City extends Solid {
   update(x, y, vx = 0, vy = 0, up = 0) {
     this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
     this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, FULL))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
-    if (this.radius < 1e8) for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
+    // one that a worker is still building walls or ground for waits for them, and goes the next time: what comes for a tile that is gone finds nothing to join
+    if (this.radius < 1e8) for (const t of this.tiles.values()) if (t.ref.state !== 1 && this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
   }
   // the title screen looks at other places near the start: the exact ground is fetched and shown there, while the start stays loaded
   look(at) { this.watch = at; for (const t of this.tiles.values()) this.detail(t); }

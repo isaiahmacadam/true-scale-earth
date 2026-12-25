@@ -2,7 +2,7 @@
 // Ground, facade and paint materials. All detail is computed in metres, so nothing stretches.
 import { SAND, SANDY, SHORE, SURF } from '../world/shore.js';
 import * as THREE from 'three';
-import { patch } from './shared.js';
+import { patch } from './shared.js'; import { SOLID } from './order.js';
 import { SURFACES } from './surfaces.js';
 import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
 import { LITTER, WAYS } from '../world/litter.js';
@@ -20,7 +20,7 @@ export function groundMaterial() {
   const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 2.1, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 1.9, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
     ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['path', 2.3, 2.05], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1], ['gravel', 1.9, 1]];
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
     key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
     fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter, uScatter; uniform vec4 uLitterAt;
@@ -29,7 +29,7 @@ export function groundMaterial() {
     fColor: `
       int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; bool bar_ = m == 32; if (bar_) m = 4;
       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
-      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (fbm(p * .45) - .5) * 3.4 + (vnoise(p * 2.7) - .5) * 1.5 + (vnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
+      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (hfbm(p * .45) - .5) * 3.4 + (hnoise(p * 2.7) - .5) * 1.5 + (hnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
 ${WAYS}
       vec3 sf = SURF[m];
       if (vert > .5) q = vec2(dot(p, vec2(-N.z, -N.x)) + (m > 11 && m < 15 ? vAng / 3.1415927 * (m == 13 ? 2.4 : 4.) : 0.), vW.y);      // along the wall; built walls say where their stones begin
@@ -37,7 +37,7 @@ ${WAYS}
       else { float c = cos(vAng), s = sin(vAng); q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y); }
       if (m == 25) q = q.yx;                                          // boards lie across the walk
       vec2 uv = q / sf.y;
-      float dist = length(vW - cameraPosition), macro = fbm(p * .045), mid = vnoise(p * .37);
+      float dist = length(vW - cameraPosition), macro = hfbm(p * .045), mid = vnoise(p * .37);
       vec3 col = texture(uSurf, vec3(uv, sf.x)).rgb;
       vec3 det = texture(uSurfN, vec3(uv, sf.x)).rgb;
       // break up repetition with a second, larger, rotated copy
@@ -63,7 +63,7 @@ ${WAYS}
       if (trail_ && vert < .5) {
         trodden(p, dist, path_.x, col, r, wear_); }
 ${TRAIL}
-      if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.));
+      if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p * .021 + 5.));      // hnoise, hfbm: the blades of grass follow the same pattern
       // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
       if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45, k_ = mix(g_.x, smoothstep(n_ - .20, n_ + .20, g_.x), 1. - smoothstep(12., 30., dist)); vec3 f_ = colonies(p, g_); col = mix(soil(p, near_), turfHue(col, p, g_), k_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * smoothstep(uMist.x, uMist.y, dist)); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * smoothstep(uMist.x, uMist.y, dist)); r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * (1. - g_.x) * near_; }
       else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
@@ -221,13 +221,13 @@ export function paintMaterial() {
 
 // boxes: for one box a building part, see world/blocks.js
 export function facadeMaterial(boxes = false) {
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
     key: boxes ? 'facadebox' : 'facade', shadowAt: 'vW + (N.y > .5 ? vec3(0., .9, 0.) : N * 3.4)',
     vPars: `attribute vec4 ${boxes ? 'at, dim, lid' : 'fac'}, sty, tint; varying vec4 vF; flat varying vec4 vS; varying vec4 vC;`,
     vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5; vec3 q_ = position * dim.xyz; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, ca_ * normal.z - sa_ * normal.x);
       vec4 fac = top_ ? vec4(0.) : vec4((dot(position, vec3(normal.z, 0., -normal.x)) + .5) * wide_, q_.y - dim.w, wide_, dim.y - dim.w), hue_ = top_ ? lid : tint;` : 'vec4 hue_ = tint;'}
       vF = ${boxes ? 'fac' : `fac * .01 - vec4(0., ${f(BELOW)}, 0., 0.)`}; vS = sty; vC = vec4(max(pow(hue_.rgb / 255., vec3(2.2)), vec3(.02)), hue_.a / 255.);`,
-    fPars: FACADE_PARS, fColor: FACADE,
+    fPars: FACADE_PARS, fColor: facade(boxes ? '' : ROOMS),
     fNormal: 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);',
   });
 }
@@ -300,7 +300,17 @@ vec3 room(vec3 rd, vec2 p, vec2 size, float depth, float seed, float lit, int ki
 }
 `;
 
-const FACADE = /* glsl */`
+// The rooms behind the windows, up to 260 m away. The boxes that stand for buildings from a kilometre on do without this part: nobody can see it there,
+// and Windows needs seconds to translate it.
+const ROOMS = /* glsl */`
+  if (gl > 0. && far_ < 1.) {
+  inside = room(normalize(rd), vec2(x + (ci - rb * bays) * bw, y), vec2(sz.x * bays, sz.y), front_ ? 6. : office ? 8.5 : 4.5, (office && !front_ ? rs : wid) * 97. + rb * 3. + fl, lit, front_ ? 1 : office ? 2 : 0, bulb, cur);
+  if (!front_) { float bl = h11(wid * 23.); float cover = bl < (office ? .55 : .35) ? 0. : bl < .75 ? smoothstep(-aa.y, aa.y, y - mix(w.w, w.y, h11(wid * 29.) * .75)) : cur * (1. - band(x, w.x + (w.z - w.x) * .28, w.z - (w.z - w.x) * .28, aa.x)); vec3 bc = mix(vec3(.62, .6, .56), vec3(.75), h11(wid * 31.)); inside = mix(inside, bc * (skyL * .34 * (1. - night * .95) + lit * bulb * vec3(.75, .70, .66) * (.35 + .95 * exp(-dot(vec2(x - bw * (.25 + .5 * wid), y - 1.7), vec2(x - bw * (.25 + .5 * wid), y - 1.7)) * .55))), cover * .85 * (st == 1 ? .5 : 1.)); }
+  inside = mix(inside, avg, far_);
+  }
+`;
+
+const facade = (rooms) => /* glsl */`
 int st = int(vS.x + .5); float seed = vS.z, fh = vS.w / 25.; float flags = vS.y; bool shop = mod(flags, 2.) > .5, busy = mod(floor(flags / 2.), 2.) > .5, plain = shop && mod(floor(flags / 32.), 2.) < .5, lane_ = st != 5 && mod(floor(flags / 16.), 2.) > .5;       // plain: made-up shop windows, not beside real fronts
 float dist = length(vW - cameraPosition), rough = .85, metal = 0., nk = exp(-dist * .03); vec3 col = vC.rgb; vec2 nx = vec2(0.); gN = N;
 vec3 T = vec3(N.z, 0., -N.x); if (abs(N.y) > .5) T = vec3(1., 0., 0.); T = normalize(T + 1e-6);
@@ -486,12 +496,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   if (!office && !front_ && h11(wid * 67.) > .95) { bulb = vec3(.66, .80, 1.); lit *= .3 * (1. - tiny); } if (lobby) bulb = vec3(1., .82, .60); if (front_) bulb = mix(vec3(1., .50, .20), h11(id * 19.) > .8 ? vec3(.86, .97, 1.) : vec3(1., .80, .54), h11(id * 19.));       // a television, the way in, a shop
   bulb = mix(bulb, office ? vec3(1., .90, .73) : vec3(1., .62, .32), tiny); bulb = mix(vec3(1., .95, .88), bulb, night);
   vec3 skyL = mix(uHorizon, uZenith, .4), avg = skyL * .085 * (1. - night) + bulb * lit * mix(.42, .95, smoothstep(250., 900., dist)), inside; if (!office && !front_) { vec2 q = vec2(x - bw * (.25 + .5 * wid), (y - 1.6) * .8); avg = mix(avg, avg * 2. * exp(-dot(q, q) * .55), night * (1. - tiny)); } if (office && !front_) avg *= mix(1., (mix(.35, .9, smoothstep(.1, .7, y / flh)) + 1.5 * band(y, flh * .72, flh * .80, aa.y)) * mix(.35, 1.15, h21(vec2(ci, fl + seed))), 1. - tiny); inside = avg;      // from afar the eye sees the lamps, not the dim walls of the room
-  if (gl > 0. && far_ < 1.) {
-  inside = room(normalize(rd), vec2(x + (ci - rb * bays) * bw, y), vec2(sz.x * bays, sz.y), front_ ? 6. : office ? 8.5 : 4.5, (office && !front_ ? rs : wid) * 97. + rb * 3. + fl, lit, front_ ? 1 : office ? 2 : 0, bulb, cur);
-  if (!front_) { float bl = h11(wid * 23.); float cover = bl < (office ? .55 : .35) ? 0. : bl < .75 ? smoothstep(-aa.y, aa.y, y - mix(w.w, w.y, h11(wid * 29.) * .75)) : cur * (1. - band(x, w.x + (w.z - w.x) * .28, w.z - (w.z - w.x) * .28, aa.x)); vec3 bc = mix(vec3(.62, .6, .56), vec3(.75), h11(wid * 31.)); inside = mix(inside, bc * (skyL * .34 * (1. - night * .95) + lit * bulb * vec3(.75, .70, .66) * (.35 + .95 * exp(-dot(vec2(x - bw * (.25 + .5 * wid), y - 1.7), vec2(x - bw * (.25 + .5 * wid), y - 1.7)) * .55))), cover * .85 * (st == 1 ? .5 : 1.)); }
-  inside = mix(inside, avg, far_);
-  }
-  vec3 fcol = fc; if (jamb > 0.) fcol = mix(fc, (st == 0 && !punched) || front_ ? fc * .8 : wc, jamb);
+${rooms}  vec3 fcol = fc; if (jamb > 0.) fcol = mix(fc, (st == 0 && !punched) || front_ ? fc * .8 : wc, jamb);
   col = mix(wc, fcol, max(fr, win * jamb)); gl *= 1. - jamb; col = mix(col, vec3(.012), gl); emi = inside * mix(gt, vec3(max(dot(gt, vec3(.3, .5, .2)), .45)), night * .6) * gl;
   float back = gl * band(y, -1., pane, aa.y) * step(.01, pane); emi *= 1. - back; col = mix(col, gt * .22 + .02, back);       // coloured glass in front of the floor's edge
   float under = 0.; if (terrace) { under = (1. - clamp(slab, 0., 1.)) * mix(.62, .30, clamp(y / fh, 0., 1.)); float rail = band(y, e_(st), 1.12, aa.y) * smoothstep(150., 270., dist); vec3 rc = st == 2 ? wallc * .85 : gt * .42 + .10; col = mix(col, rc, rail); emi *= 1. - rail; gl *= 1. - rail; under *= 1. - rail; }

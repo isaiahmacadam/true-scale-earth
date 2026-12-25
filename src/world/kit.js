@@ -97,7 +97,7 @@ if (coat > .001) {
 
 export function kitMaterial(opts = {}) {
   const h = {
-    key: 'kit' + (opts.key || ''), shadowAt: 'vW + vec3(0., 1.2, 0.)',
+    key: 'kit' + (opts.key || ''), indoors: opts.indoors, shadowAt: 'vW + vec3(0., 1.2, 0.)',
     vPars: `${opts.slim ? '' : 'attribute vec4 kit;'}\nvarying vec4 vKit; varying vec3 vTone;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${opts.vPars || ''}`,
     vMain: `vKit = vec4(mod(kit.x, 2.), kit.yzw); vTone = vec3(1.);\n#ifdef USE_INSTANCING\nvTone = mix(vec3(1.), tone.rgb, kit.w);\n#endif\n${opts.vMain || ''}`,
     fColor: `diffuseColor.rgb *= vTone; rough_ = mix(vKit.x, min(vKit.x, .28), uWet * step(.5, N.y + .6)); metal_ = vKit.y; float ao = wallOpen(vW + N * 2.5); occ = ambient(ao); occS = mix(.35, 1., ao); float lit_ = 1., pane_ = 0.; ${opts.finish || ''} emi = diffuseColor.rgb * vKit.z * lit_ * ${opts.always ? '1.2' : 'smoothstep(.15, .6, uNight + uCover * .0) * 5.'};${POLISH}`,

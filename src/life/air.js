@@ -6,7 +6,7 @@ import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { hitch } from '../world/hitch.js';
 import { floatplane } from '../world/craft.js';
-import { U } from '../core/shared.js'; import { pixels } from '../play/aircraft.js';
+import { FOG, U } from '../core/shared.js'; import { pixels } from '../play/aircraft.js';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), mix = (a, b, t) => a + (b - a) * t;
 const GLIDE = Math.tan(3 * Math.PI / 180);              // the usual slope of an approach: 3 degrees
@@ -43,8 +43,8 @@ const LAMPS = [[-5.4, .4, -17.6, 1, .1, .06], [-5.4, .4, 17.6, .1, 1, .25], [-19
 
 // A lamp far away is a small bright point with a faint shine around it, never a disc: `wide` is how wide the shine looks, as a share
 // of the distance (the moon is .018), on every screen alike. Close by it is as large as it is, about a metre and a half.
-const glint = (geo) => { const px = { value: 900 }, p = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: px, uHaze: U.uHaze },
-  vertexShader: `uniform float uPx, uHaze; attribute vec3 color; attribute float wide; varying vec3 vC; varying float vR; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = max(-p.z, 1.), s = uPx * max(wide, min(1.5 / d, .03)); gl_PointSize = max(s, 4.); vR = gl_PointSize; vC = color * exp(-d * uHaze * .35); if (max(color.r, color.g) < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
+const glint = (geo) => { const px = { value: 900 }, p = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uPx: px, uHaze: U.uHaze, uFog: U.uFog },
+  vertexShader: `${FOG} uniform float uPx, uHaze; attribute vec3 color; attribute float wide; varying vec3 vC; varying float vR; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * p; float d = max(-p.z, 1.), s = uPx * max(wide, min(1.5 / d, .03)); gl_PointSize = max(s, 4.); vR = gl_PointSize; vC = color * exp(-d * uHaze * .35 - fogOn(cameraPosition, (modelMatrix * vec4(position, 1.)).xyz)); if (max(color.r, color.g) < .004) gl_Position = vec4(2., 2., 2., 1.); }`,
   fragmentShader: `varying vec3 vC; varying float vR; void main(){ float d = length(gl_PointCoord - .5) * 2.; if (d > 1.) discard; float r = d * vR * .5, c = max(.7, vR * .11), core = exp(-r * r / (c * c)), shine = (1. - d) * (1. - d) * (1. - d); gl_FragColor = vec4(vC * (core * 1.6 + shine * .14), 1.); }` })); p.onBeforeRender = pixels(px); return p; };
 
 export class AirTraffic {

@@ -34,9 +34,10 @@ export class Waters {
   // The shortest way out of shallow water: the direction in which it first gets `need` deep, or null when that is nowhere near
   out(x, y, need, far = 30) { for (let r = 1; r <= far; r *= 1.35) { let best = null, most = need; for (let k = 0; k < 16; k++) { const a = k * TAU / 16, d = this.room(x + cos(a) * r, y + sin(a) * r); if (d > most) { most = d; best = a; } } if (best !== null) return best; } return null; }
 
-  // Whoever moves nearby: [x, y, height, speed]. How alarmed something at x, y is, 0 not at all, 1 when it has to go. shy: how
-  // close a slow walker may come, in metres; quick ones and aircraft count from further away.
-  alarm(x, y, z, shy) { let a = 0, by = null; for (const t of this.threats) { const d = hypot(t[0] - x, t[1] - y, (t[2] - z) * .8), q = (shy + t[3] * 2) / max(d, .1); if (q > a) { a = q; by = t; } } this.by = by; return a; }
+  // Whoever moves nearby: [x, y, height, speed, and 0 for whoever comes on foot, on wheels or as a gull]. How alarmed something at x, y is, 0 not at all, 1 when it has to go. shy: how
+  // close a slow walker may come, in metres; quick ones and aircraft count from further away. quick: how much their speed counts.
+  // bold: only machines count, a boat or an aircraft, and nobody on foot or on wheels
+  alarm(x, y, z, shy, quick = 2, bold = false) { let a = 0, by = null; for (const t of this.threats) { if (bold && t[4] === 0) continue; const d = hypot(t[0] - x, t[1] - y, (t[2] - z) * .8), q = (shy + t[3] * quick) / max(d, .1); if (q > a) { a = q; by = t; } } this.by = by; return a; }
   // a place between r0 and r1 from x, y that `good` accepts, as far from any alarm as it can be found in a few tries
   find(x, y, r0, r1, good, tries = 10, away = null) {
     let best = null, most = -1e9; for (let i = 0; i < tries; i++) { const a = away === null ? this.rnd(TAU) : away + this.rnd(-1.1, 1.1), r = this.rnd(r0, r1), u = x + cos(a) * r, v = y + sin(a) * r; if (!good(u, v)) continue; let s = this.rnd(6); for (const t of this.threats) s += min(50, hypot(t[0] - u, t[1] - v)); if (s > most) { most = s; best = [u, v]; } } return best;

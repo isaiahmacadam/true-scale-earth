@@ -18,20 +18,20 @@ export const lawnFlowers = (day) => [Math.max(span(day, 48, 92, 165, 205), .22 *
 
 export const TURF = /* glsl */`uniform vec4 uTurfAt; uniform float uDry; uniform vec3 uBloom; uniform vec2 uMist;
 // how thickly daisies, dandelions and clover stand at p: they grow in colonies
-vec3 colonies(vec2 p, vec4 g){ float a = vnoise(p * .19 + 70.) * .62 + vnoise(p * .83 + 17.) * .38, b = vnoise(p * .31 + 33.) * .6 + vnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
+vec3 colonies(vec2 p, vec4 g){ float a = hnoise(p * .19 + 70.) * .62 + hnoise(p * .83 + 17.) * .38, b = hnoise(p * .31 + 33.) * .6 + hnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
 // x: metres onto the paving (below 0 on the grass; true near its edge, about 1.5 further away), y: how much of the paving near here is a park's path, z: worn by feet or roots
 vec3 paths(vec2 p){ vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * smoothstep(.5, .4, max(abs(a.x - .5), abs(a.y - .5))); if (on_ <= 0.) return vec3(-1.5, 0., 0.); vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / 4.), 0.); return mix(vec3(-1.5, 0., 0.), vec3(clamp((t.r - .5) * 1.8, -1.5, 1.5), t.g, t.b), on_); }
 // metres from where grass that creeps over the edge of a path ends; less than 0 on the grass
-float tongue(vec2 p, vec3 t){ return t.x - .035 + (vnoise(p * 1.35 + 3.) - .5) * .36 + (vnoise(p * 6.1 + 8.) - .5) * .26 + (vnoise(p * 15.) - .5) * .10; }
+float tongue(vec2 p, vec3 t){ return t.x - .035 + (hnoise(p * 1.35 + 3.) - .5) * .36 + (hnoise(p * 6.1 + 8.) - .5) * .26 + (hnoise(p * 15.) - .5) * .10; }
 // x: grass left, 0 on bare soil, y: how dry, z: how mossy, w: clover
 vec4 turf(vec2 p, vec3 t){
-  float a = fbm(p * .21 + 40.), b = vnoise(p * 1.35 + 3.), c = vnoise(p * 6.1 + 8.), d = vnoise(p * .052 + 5.), rag = (b - .5) * .62 + (c - .5) * .34, off = max(-t.x, 0.);
+  float a = hfbm(p * .21 + 40.), b = hnoise(p * 1.35 + 3.), c = hnoise(p * 6.1 + 8.), d = hnoise(p * .052 + 5.), rag = (b - .5) * .62 + (c - .5) * .34, off = max(-t.x, 0.);
   // feet keep to the side of a path, more in some places than in others, and a line of soil shows along every edge
   float beside = t.y * (.92 - off * 1.15) * smoothstep(.40, .82, a + (d - .5) * .6), line = .40 - off * 2.6, bald = max(max(beside, line), max(t.z * .92, smoothstep(.66, .80, a) * .70)) + rag;
-  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .42 + smoothstep(.40, .72, a * .7 + (1. - d) * .35 + rag * .25) * .45 + uDry * (.75 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, vnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
+  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .42 + smoothstep(.40, .72, a * .7 + (1. - d) * .35 + rag * .25) * .45 + uDry * (.75 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, hnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
 // the colour of the grass at p: c is what its texture or a blade says, which is about vec3(.075, .120, .032) on average
 vec3 turfHue(vec3 c, vec2 p, vec4 g){
-  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.075, .104, .038), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), fbm(p * .33 + 21.) * .7 + vnoise(p * 2.3) * .3);
+  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.075, .104, .038), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), hfbm(p * .33 + 21.) * .7 + hnoise(p * 2.3) * .3);
   c = mix(c, vec3(.215, .182, .088) * mix(.6, l, .7), g.y * .62); c = mix(c, vec3(.066, .084, .020) * mix(.7, l, .55), g.z * .55); return mix(c, vec3(.052, .108, .036) * mix(.65, l, .6), g.w * .6); }
 // little things that lie about at p, longer than wide: x how much of the ground, y which one. each: how many of ten squares hold one, size: squares to a metre
 vec2 bits(vec2 p, float size, float each, float slim){ vec2 q = p * size, i = floor(q); vec2 h = h22(i + 17.); float s = h21(i + 5.); if (s > each) return vec2(0.); float a = h.x * 6.283; vec2 o = fract(q) - .32 - .36 * h.yx; o = vec2(o.x * cos(a) + o.y * sin(a), o.y * cos(a) - o.x * sin(a)); return vec2(1. - smoothstep(.75, 1., length(o * vec2(3.2, 3.2 * slim))), fract(s * 91.7)); }

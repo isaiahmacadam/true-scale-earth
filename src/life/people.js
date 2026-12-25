@@ -23,11 +23,11 @@ export class People {
   // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
   constructor({ net, city, terrain, skyline, streets, place, man, figures, seed = 7 }) {
     Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.frame = 0; this.waiting = 0;
-    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
+    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = this.around = this.director = this.geese = this.birds = this.gulls = this.scare = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes);
   }
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
-  clear() { this.scenes.clear(); this.list.length = 0; this.feet?.manners.sit([]); this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = null; this.chatter?.hush(); }
+  clear() { this.scenes.clear(); this.list.length = 0; this.feet?.manners.sit([]); this.dogs.length = 0; this.crossing.length = 0; this.steps.length = 0; this.voices.near = this.voices.chatting = 0; this.says = this.scare = null; this.chatter?.hush(); this.geese?.clear(); this.director?.clear(); }
 
   // --- the walks: is this one really free, where does it cross a road, and how busy is it?
   tileAt(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile; return this.city.tiles.get(`${floor((x - e[0]) / s)}_${floor((y - e[1]) / s)}`); }
@@ -118,7 +118,7 @@ export class People {
   // --- one moment
   update(dt, me, { hour, day, rain, cars, climate = this.place.climate }) {
     if (this.level === 'none') return; this.frame++; this.time += dt; this.hour = hour; this.rain = rain; this.cars = cars; this.temp = warmth(climate || { coldest: 5, warmest: 20 }, day, hour); this.gather(me); if (!this.near) return; if (this.wet !== rain > .4) { this.wet = rain > .4; for (const p of this.list) if (this.wet ? !p.holds && !p.still && !p.child && p.role !== 'jog' && p.role !== 'dog' && p.n % 5 < 3 : p.holds === 'umbrella') { if (this.wet) this.hold(p, 'umbrella'); else { this.bare(p, ['umbrella']); p.holds = ''; if (p.still) p.still = 'stand'; } } }
-    this.populate(me); this.crossing.length = 0; this.steps.length = 0; this.scenes.step(dt, me, { hour, day, rain, temp: this.temp });
+    this.populate(me); this.crossing.length = 0; this.steps.length = 0; this.scenes.step(dt, me, { hour, day, rain, temp: this.temp }); this.geese?.step(dt, this, me, { hour }); this.director?.step(dt, { me, hour, day, month: this.month, rain, P: this });
     let mx = 0, my = 0, mass = 0, chat = 0;
     for (const p of this.list) {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
@@ -136,21 +136,24 @@ export class People {
     // the kerb: stop short of the road until it is clear
     for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
-    if (p.d < 60 && (p.n + this.frame) % 4 === 0) {
+    if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
+    else if (p.d < (this.geese?.list.length ? 110 : 60) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later
+      p.quick = .9;
       const c = cos(p.a), s = sin(p.a); let push = 0; const round = (x, y, r) => { const dx = x - p.x - p.ox, dy = y - p.y - p.oy, f = dx * c + dy * s, e = dx * s - dy * c, w = r + .5 - abs(e); if (f > -.3 && f < 3 && w > -.3) push = p.off - sign(e || 1) * max(0, w); }; p.drag = 9; for (const q of this.list) { if (q === p || q.with === p) continue; const dx = q.x - p.x, dy = q.y - p.y, f = dx * c + dy * s, e = dx * s - dy * c; if (f < -.2 || f > 2.6 || abs(e) > .72) continue; const meet = cos(q.a - p.a) < 0 || q.still; push = meet ? -.55 : e > 0 ? -.45 : .45; if (!meet && q.v < p.v && f < 1.1) p.drag = max(.35, q.v * .95); if (q.still) push = e > 0 ? -.8 : .8; } if (!me.ghost && abs(me.v) < .9 && abs(me.z - p.z) < 2) round(me.x, me.y, .45);
       const I = floor(p.x / 6), J = floor(p.y / 6); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.things.get(`${I + i},${J + j}`) || []) round(b.x, b.y, b.r);
       p.want = push; if (push && !this.free(p.x + c * .6 + s * push * .7, p.y + s * .6 - c * push * .7, p.z, .3)) p.want = -push;
     }
-    p.off += clamp((p.want || 0) - p.off, -dt * .9, dt * .9); go = p.halt ? 0 : min(go, p.drag || 9) * (p.hurry || 1); p.v += clamp(go - p.v, -dt * 3, dt * 2.2); p.wait = held && p.v < .1 ? p.wait + dt : 0;
+    const quick = p.quick || .9; p.off += clamp((p.want || 0) - p.off, -dt * quick, dt * quick); go = p.halt ? 0 : min(go, p.drag ?? 9) * (p.hurry || 1) * (p.slow ?? 1); let push = 2.2; if (p.flee > 0) { p.flee -= dt; if (!held && !p.halt) { go = min(p.rush, p.drag ?? 9); push = 5; } } if (p.freeze > 0) { p.freeze -= dt; go = 0; push = 6; }      // away from a goose, or not one step more: life/geese.js
+    p.v += clamp(go - p.v, -dt * max(3, push), dt * push); p.wait = held && p.v < .1 ? p.wait + dt : 0;
     p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
-    this.steer(p, dt, (p.lat + p.off), s0);
+    this.steer(p, dt, (p.lat + p.off), s0); if (p.tuck) this.around.keep(p, dt);
   }
-  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * 2.4); this.steer(p, dt, o.lat + o.off + p.beside); }
+  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const t = p.tucked = clamp((p.tucked || 0) + clamp((o.tuck || 0) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other
   // walks towards a point a little further along, so that corners become curves
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
     const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
-    this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 ? this.moving(p) : this.standing(p));
+    this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 ? this.moving(p) : p.does || this.standing(p));
   }
   // Up and down with the ground, by the clock and not by the picture, so that nobody hangs above a curb on a slow device either. They look a moment
   // ahead, as feet do. line: how high their way runs here; where the ground has a hole in it, that counts.
@@ -162,7 +165,7 @@ export class People {
 
   notice(p, me) { const t = wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a); p.lookTo = p.notice && p.d < 4 && abs(t) < 1.5 ? clamp(t, -.9, .9) : 0; }
   // --- what the body does
-  moving(p) { if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
+  moving(p) { if (p.flee > 0 && p.v > 1.9) return p.holds === 'umbrella' ? 'jogUmbrella' : 'jog'; if (p.role === 'jog') return p.pace < 2.95 ? 'trot' : 'jog'; if (p.elder) return p.holds === 'umbrella' ? 'slowUmbrella' : 'slow'; if (p.role === 'dog') return 'walkLead'; return { umbrella: 'walkUmbrella', phone: 'walkPhone', cup: 'walkCup', pockets: p.n % 2 ? 'walkPockets' : 'easyPockets' }[p.holds] || (p.wear & WEAR.tote ? 'walkCarry' : p.pace > 1.42 ? 'brisk' : p.build === 'heavy' ? 'broad' : ['walk', 'easy', 'neat'][p.n % 3]); }      // everybody has a walk of their own
   standing(p) { return { umbrella: 'standUmbrella', phone: 'standPhone', cup: 'standCup', pockets: 'standPockets' }[p.holds] || (p.role === 'dog' ? 'standLead' : 'stand'); }
   clipTo(p, clip, now) { if (p.clip === clip) return; p.once = false; p.was = p.clip || clip; p.old = p.phase; p.clip = clip; if (CLIPS[clip].secs && !CLIPS[p.was].secs) p.phase = (p.n * .37) % 1; p.blend = now || p.was === clip ? 0 : 1; }
   pose(p, dt) {
@@ -173,5 +176,5 @@ export class People {
   made(p, dt) { const x = p.x + p.ox - (p.px ?? p.x), y = p.y + p.oy - (p.py ?? p.y), a = p.a + (p.veer || 0), d = x * cos(a) + y * sin(a); return p.px === undefined || hypot(x, y) > 2 ? p.v * dt : max(0, d); }
   // barks at whoever called out: stands, turns there, and its front feet leave the ground a little
   bark(d, dt, me) { d.heed -= dt; d.v = 0; d.a = wrap(d.a + clamp(wrap(Math.atan2(me.y - d.y, me.x - d.x) - d.a), -dt * 6, dt * 6)); d.tilt = d.heed > 0 ? .2 * max(0, sin(this.time * 15)) : 0; }
-  trot(d, dt, me) { if (d.heed > 0) return this.bark(d, dt, me); const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), tx = p.x + p.ox + c * out - s * .55, ty = p.y + p.oy + s * out + c * .55, dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
+  trot(d, dt, me) { if (d.heed > 0) return this.bark(d, dt, me); const p = d.with, c = cos(p.a), s = sin(p.a), out = .75 + .25 * sin(this.time * .31 + p.n), [tx, ty] = d.goal || [p.x + p.ox + c * out - s * .55, p.y + p.oy + s * out + c * .55], dx = tx - d.x, dy = ty - d.y, l = hypot(dx, dy); d.v += (min(3.2, l * 2.2) * (l > .12 ? 1 : 0) - d.v) * min(1, dt * 6); if (l > .12) d.a = wrap(d.a + clamp(wrap(Math.atan2(dy, dx) - d.a), -dt * 5, dt * 5)); else if (d.goal) d.a = wrap(d.a + clamp(wrap(d.goal[2] - d.a), -dt * 4, dt * 4)); if (l > 6) { d.x = tx; d.y = ty; } d.x += dx / (l || 1) * d.v * dt; d.y += dy / (l || 1) * d.v * dt; const X = d.x - me.x, Y = d.y - me.y, D = hypot(X, Y) || .01; if (D < .8 && !me.ghost) { d.x += X / D * (.8 - D); d.y += Y / D * (.8 - D); } d.z += (this.terrain.surface(d.x, d.y, d.z + .7) - d.z) * min(1, dt * 8); d.phase += d.v * dt / (.62 * d.size + .2); }
 }

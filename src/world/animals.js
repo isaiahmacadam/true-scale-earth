@@ -74,7 +74,7 @@ export const ORCA = {
 
 // --- ducks and geese, one shape for all: a mallard drake of 57 cm, others at their own size. The water stands at y = 0.
 // tone: which kind (KINDS), neck 1 down, 0 up, -1 asleep in the back feathers, and 4 more when it stands on land, turn of the head,
-// wings: 0 and up is the beat of open wings, below 0 is folded, -1 less the step of the legs
+// wings: 0 and up is the beat of open wings (on land it runs with them, half up), below 0 is folded, -1 less the step of the legs
 export const KINDS = { mallardDrake: 0, mallardHen: 1, goldeneyeDrake: 2, goldeneyeHen: 3, scoterDrake: 4, scoterHen: 5, goose: 6 };
 export const SIZE = [1, .94, .82, .74, .95, .88, 1.68], LEGS = [.085, .085, .075, .075, .08, .08, .145];      // times the shape; hip to sole in metres of the shape
 export function fowl() {
@@ -100,9 +100,9 @@ export const FOWL = {
       if (zn_ == 1) { neck_(transformed, objectNormal, b_, h_ - vec2(.012, .006), mix(vec2(.030, l_ * .42), vec2(l_ * .4, .012), max(open_, down_ * .8)), mix(mix(vec2(.012, l_ * .40), vec2(.02, -l_ * .35), down_), vec2(l_ * .35, 0.), open_)); }
       else { vec3 p_ = position * k_.y; if (zn_ == 3) p_.x = .034 * k_.y + (position.x - .034) * k_.z; transformed = p_; head_(transformed, objectNormal, h_, nod_, yaw_); }
     } else if (zn_ == 6) {
-      float ph_ = -tone.w - 1. + (side_ > 0. ? 3.1416 : 0.), swing_ = mix(sin(ph_) * .55, -1.45, open_); vec2 c_ = vec2(-.015, -.004); transformed.y *= L_[sp_] / .085; mat2 m_ = turn_(swing_ * step(.001, abs(tone.w + 1.) + open_)); transformed.xy = c_ + m_ * (transformed.xy - c_); objectNormal.xy = m_ * objectNormal.xy;
+      float ph_ = -tone.w - 1. + (side_ > 0. ? 3.1416 : 0.), swing_ = open_ < .5 ? sin(ph_) * .55 : land_ > .5 ? sin(tone.w + (side_ > 0. ? 3.1416 : 0.)) * .8 : -1.45; vec2 c_ = vec2(-.015, -.004); transformed.y *= L_[sp_] / .085; mat2 m_ = turn_(swing_ * step(.001, abs(tone.w + 1.) + open_)); transformed.xy = c_ + m_ * (transformed.xy - c_); objectNormal.xy = m_ * objectNormal.xy;
     } else if (zn_ == 7) {
-      if (open_ < .5) transformed = vec3(0., .04, 0.); else { float w_ = abs(position.z) - .05, a_ = sin(tone.w) * .72 + .16, o_ = max(w_ - .19, 0.), f_ = sin(tone.w - 1.0) * .9; transformed.y += w_ * sin(a_) + o_ * f_; transformed.z = side_ * (.05 + w_ * cos(a_) - o_ * abs(f_) * .3); objectNormal = normalize(vec3(objectNormal.x, objectNormal.y, objectNormal.z - side_ * sin(a_ + f_ * .5) * objectNormal.y)); }
+      if (open_ < .5) transformed = vec3(0., .04, 0.); else { float w_ = abs(position.z) - .05, a_ = sin(tone.w) * .72 + .16 + .5 * land_, o_ = max(w_ - .19, 0.), f_ = sin(tone.w - 1.0) * .9; transformed.y += w_ * sin(a_) + o_ * f_; transformed.z = side_ * (.05 + w_ * cos(a_) - o_ * abs(f_) * .3); objectNormal = normalize(vec3(objectNormal.x, objectNormal.y, objectNormal.z - side_ * sin(a_ + f_ * .5) * objectNormal.y)); }
     } else if (zn_ == 5 && open_ > .5) transformed = vec3(0., .04, 0.);`,
   skin: `${NOISE} vec4 skin(vec3 o, float zone, vec4 t){ int sp = int(t.x + .1), zn = int(zone + .5); float hen = sp == 1 || sp == 3 || sp == 5 ? 1. : 0., z = abs(o.z), m = bump_(vec2(o.x * 95., atan(o.z, o.y) * 9.)), edge = smoothstep(.35, .65, sin(o.x * 230. + sin(z * 120.) * .55) * .5 + .5); vec3 c = vec3(.1); float r = .75;
     if (zn == 4) return vec4(sp == 2 || sp == 3 ? vec3(.62, .45, .04) : sp == 4 ? vec3(.55, .55, .5) : vec3(.010), .1);

@@ -6,7 +6,7 @@ import { sea, exposed, veer } from './swell.js';
 
 // Mean wind 10 m above open water. Fair days are measured: 2.9 to 3.6 m/s over the year at the bridge over First Narrows, 1969 to
 // 1974. The strength under clouds, in rain, on a calm and on a windy day are guesses within the Beaufort scale.
-const MEAN = { clear: 3.5, cloudy: 5.5, rain: 9 }, NIGHT = .6, CALM = .8, WINDY = 12, CELL = 40;
+const MEAN = { clear: 3.5, cloudy: 5.5, fog: 1.6, rain: 9 }, NIGHT = .6, CALM = .8, WINDY = 12, CELL = 40;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Wind {

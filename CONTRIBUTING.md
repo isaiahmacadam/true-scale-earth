@@ -21,6 +21,8 @@ What we'd love most is **real details**: the right railing, the true colour of a
 
 **Or tell us a joke only locals get:** `cities/<city>/lines.json` holds what people say in passing. Tease the habits everybody shares: the weather, the rent, the bridge that is always blamed. Never how somebody looks, speaks or lives, and no real people or businesses. `node --test tests/lines.test.js` checks the file.
 
+**Or something that happens to you there:** `cities/<city>/encounters.json` lists small encounters between animals and people. They come one at a time with long pauses, so every new one makes the city less predictable and never busier. `node --test tests/director.test.js` checks the file.
+
 **Or dress it up for a day your people celebrate:** lights and decorations go up and come down by the date, one file for each holiday, `cities/<city>/festive/<id>.json`. Choose the days that belong to your city, not only the ones everybody knows. [docs/HOLIDAYS.md](docs/HOLIDAYS.md) shows how, and [Vancouver's list](packs/vancouver/holidays/README.md) is open, from Lunar New Year to Halloween.
 
 **How a city grows:** the core first, then its neighbourhoods. A small centre that a local would recognise comes before anything around it. A neighbourhood opens once the core is that far and the neighbourhood touches finished ground. [Build a city](docs/BUILD_A_CITY.md) has all the stages, the mistakes we made, and how to start a new city.

@@ -2,7 +2,7 @@
 // The road and sidewalk network: directed lanes, junction turns, signal timing and crossings.
 // Distances are metres along a line, headings are radians counter-clockwise from east.
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const GRID = 60;
+const GRID = 60, STAND = 5;
 
 // One full signal cycle in seconds. The lit lenses in src/world/drive.js, the people and the cars all ask light().
 export const CYCLE = 64, HALF = 32, GREEN = 26, YELLOW = 3.6;
@@ -13,7 +13,15 @@ export class Line {
   // writes x, y and the heading at distance s, moved `right` metres to the right of travel
   at(s, right, out) {
     const { p, c, n } = this; let i = 0, j = n - 2; while (i < j) { const m = (i + j + 1) >> 1; if (c[m] <= s) i = m; else j = m - 1; }
-    const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dy) || 1, t = s - c[i]; out.x = p[i * 2] + (dx * t + dy * right) / l; out.y = p[i * 2 + 1] + (dy * t - dx * right) / l; out.a = Math.atan2(dy, dx); return out;
+    const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dy) || 1, t = s - c[i]; out.x = p[i * 2] + dx * t / l; out.y = p[i * 2 + 1] + dy * t / l; out.a = Math.atan2(dy, dx); if (!right) return out;
+    const m = this.sides || this.side(), k = Math.max(0, Math.min(1, t / l)), h = 1 - k; out.x += (m[i * 2] * h + m[i * 2 + 2] * k) * right; out.y += (m[i * 2 + 1] * h + m[i * 2 + 3] * k) * right; return out;
+  }
+  // which way right is at every point: at a corner between its two sides, so that a lane beside the line has no gap there
+  side() {
+    const { p, n } = this, m = this.sides = new Float32Array(n * 2); let px = 0, py = 0; for (let i = 0; i < n; i++) {
+      let x = px, y = py; if (i < n - 1) { const dx = p[i * 2 + 2] - p[i * 2], dy = p[i * 2 + 3] - p[i * 2 + 1], l = Math.hypot(dx, dy); if (l) { x = dy / l; y = -dx / l; } }
+      if (!px && !py) { px = x; py = y; } const u = px + x, v = py + y, q = Math.max(.8, (u * u + v * v) / 2); m[i * 2] = u / q; m[i * 2 + 1] = v / q; px = x; py = y;
+    } return m;
   }
 }
 
@@ -21,13 +29,13 @@ export class Network {
   constructor(d) {
     const u = d.meta.unit, F = (a) => Float32Array.from(a, (v) => v * u); this.nodes = F(d.nodes); this.edges = []; this.grid = new Map(); this.signals = [];
     for (let i = 0; i < d.signals.length; i += 3) this.signals.push({ x: d.signals[i], y: d.signals[i + 1], axis: d.signals[i + 2], shift: (i / 3 * 23.7) % CYCLE });
-    this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl;
+    this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl; const at = this.meet(d.rec);
     for (let i = 0, o = 0; i < d.rec.length; i += 12) {   // widths, lanes and the first lane's place for each direction, in centimetres
-      const [a, b, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), p = F(d.pts.subarray(o, o + n * 2)); o += n * 2;
+      const [a_, b_, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), a = at[a_], b = at[b_], p = F(d.pts.subarray(o, o + n * 2)); o += n * 2;
       const back = new Float32Array(p.length); for (let k = 0; k < n; k++) { back[k * 2] = p[(n - 1 - k) * 2]; back[k * 2 + 1] = p[(n - 1 - k) * 2 + 1]; }
       const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(p) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back) }); f.rev = r; r.rev = f; }
     }
-    this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e);
+    this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e); this.ends();
     this.poles = this.placeSignals(); this.turns = new Map();
     // walking
     this.wnodes = F(d.wnodes); this.walks = []; this.wout = Array.from({ length: d.wnodes.length / 2 }, () => []); this.wgrid = new Map();
@@ -37,10 +45,25 @@ export class Network {
   cell(grid, line, v) { const q = {}, seen = new Set(); for (let s = 0; s <= line.L; s += 20) { line.at(s, 0, q); const k = `${Math.floor(q.x / GRID)},${Math.floor(q.y / GRID)}`; if (seen.has(k)) continue; seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(v); } }
   around(grid, x, y, r) { const s = new Set(), q = Math.ceil(r / GRID), I = Math.floor(x / GRID), J = Math.floor(y / GRID); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) for (const v of grid.get(`${I + i},${J + j}`) || []) s.add(v); return [...s]; }
 
-  // Wide roads meet in several close nodes. Treat such a group as one junction, so nobody stops in the middle of it.
+  // The map sometimes cuts a road in two, with one end on top of the other but not joined. There the road goes on.
+  meet(rec) {
+    const N = this.nodes, at = Int32Array.from({ length: N.length / 2 }, (_, i) => i), roads = new Uint8Array(at.length); for (let i = 0; i < rec.length; i += 12) for (const n of [rec[i], rec[i + 1]]) if (roads[n] < 9) roads[n]++;
+    const ends = [...at].filter((n) => roads[n] === 1).sort((a, b) => N[a * 2] - N[b * 2]); ends.forEach((a, i) => { for (let j = i + 1; j < ends.length && N[ends[j] * 2] - N[a * 2] < .5; j++) { const b = ends[j]; if (at[a] === a && at[b] === b && Math.abs(N[b * 2 + 1] - N[a * 2 + 1]) < .5) { at[b] = a; break; } } }); return at;
+  }
+  // e.alone: the road just goes on, and nobody comes in from the side.
+  // e.dead: a street that leads nowhere but to its own end. e.on: where a car goes from here, never into such a street.
+  ends() {
+    const into = new Map(); for (const e of this.edges) if (!e.inner) (into.get(e.z) || into.set(e.z, []).get(e.z)).push(e); for (const e of this.edges) e.alone = e.arms.length < 2 && !(into.get(e.z) || []).some((f) => f !== e && f !== e.arms[0]?.rev);
+    const from = new Map(), left = new Map(), todo = []; for (const e of this.edges) { if (e.inner) continue; e.dead = false; left.set(e, e.next.length); for (const t of e.next) (from.get(t.e) || from.set(t.e, []).get(t.e)).push(e); if (!e.next.length) todo.push(e); }
+    while (todo.length) { const e = todo.pop(); e.dead = true; for (const f of from.get(e) || []) { const n = left.get(f) - 1; left.set(f, n); if (!n) todo.push(f); } }
+    for (const e of this.edges) e.on = e.next.some((t) => t.e.dead) ? e.next.filter((t) => !t.e.dead) : e.next;
+  }
+
+  // Wide roads meet in several close nodes. Treat such a group as one junction, so nobody stops in the middle of it. The same goes for a
+  // street between two junctions on which no car has room to stand.
   join() {
     const own = this.zone = Int32Array.from(this.out, (_, i) => i), root = (i) => { while (own[i] !== i) i = own[i]; return i; }, size = new Map();
-    for (const e of [...this.edges].sort((a, b) => a.L - b.L)) { const same = this.ctrl[e.a] >= 0 && this.ctrl[e.a] === this.ctrl[e.b]; if (e.L > (same ? 34 : 17)) continue; const a = root(e.a), b = root(e.b); if (a === b) continue; if ((size.get(a) || 0) + (size.get(b) || 0) + e.L > 95) continue; own[b] = a; size.set(a, (size.get(a) || 0) + (size.get(b) || 0) + e.L); }
+    for (const e of [...this.edges].sort((a, b) => a.L - b.L)) { const same = this.ctrl[e.a] >= 0 && this.ctrl[e.a] === this.ctrl[e.b]; if (e.L > (same ? 34 : 17) && (e.L >= 35 || e.L - this.reach(e.a, e.h0) - this.reach(e.b, e.h1) - (this.ctrl[e.b] < 0 ? 1.6 : 4.6) > STAND)) continue; const a = root(e.a), b = root(e.b); if (a === b) continue; if ((size.get(a) || 0) + (size.get(b) || 0) + e.L > 95) continue; own[b] = a; size.set(a, (size.get(a) || 0) + (size.get(b) || 0) + e.L); }
     this.inside = new Map(); for (let i = 0; i < own.length; i++) { own[i] = root(i); (this.inside.get(own[i]) || this.inside.set(own[i], []).get(own[i])).push(i); }
     for (const e of this.edges) e.inner = own[e.a] === own[e.b] && e.L < 35;
   }
@@ -49,9 +72,10 @@ export class Network {
     return out.filter((t) => Math.abs(t.turn) < 2.5);
   }
 
+  // how far from a node its junction goes, for somebody who comes with heading h
+  reach(n, h) { let r = 1.5; for (const f of this.out[n]) { const d = Math.abs(Math.sin(f.h0 - h)); if (d > .42) r = Math.max(r, f.half / d + .8); } return Math.min(r, 14); }
   prepare(e) {                                         // where turns begin and end, who has priority, where to stop
-    const reach = (n, h) => { let r = 1.5; for (const f of this.out[n]) { const d = Math.abs(Math.sin(f.h0 - h)); if (d > .42) r = Math.max(r, f.half / d + .8); } return Math.min(r, 14); };
-    e.t0 = reach(e.a, e.h0); e.t1 = reach(e.b, e.h1); const room = e.L - 1; if (e.t0 + e.t1 > room) { const k = Math.max(room, .4) / (e.t0 + e.t1); e.t0 *= k; e.t1 *= k; }
+    e.t0 = this.reach(e.a, e.h0); e.t1 = this.reach(e.b, e.h1); const room = e.L - 1; if (e.t0 + e.t1 > room) { const k = Math.max(room, .4) / (e.t0 + e.t1); e.t0 *= k; e.t1 *= k; }
     const c = e.sig = Math.max(...this.inside.get(this.zone[e.b]).map((n) => this.ctrl[n])); e.z = this.zone[e.b]; e.arms = this.inside.get(e.z).flatMap((n) => this.out[n]).filter((f) => !f.inner && f !== e.rev);
     e.phase = c < 0 ? 0 : this.phaseOf(c, e.h1); e.stop = Math.max(.5, e.L - e.t1 - (c >= 0 ? 4.6 : 1.6));
   }
@@ -77,9 +101,11 @@ export class Network {
     for (let i = 0; i < n; i++) { const u = i / (n - 1), v = 1 - u, a = v * v * v, b = 3 * v * v * u, c = 3 * v * u * u, q = u * u * u; p[i * 2] = a * A.x + b * ax + c * bx + q * B.x; p[i * 2 + 1] = a * A.y + b * ay + c * by + q * B.y; }
     const line = new Line(p), angle = wrap(B.a - A.a); t = { id, from: e, to: f, lane: k, into: m, line, L: line.L, angle, v: Math.abs(angle) < .25 ? 99 : Math.max(2.6, Math.sqrt(2.3 * line.L / Math.abs(angle))), hits: new Map() }; this.turns.set(id, t); return t;
   }
-  conflict(a, b) {                                     // do two turns cross or merge?
-    if (a === b || (a.from === b.from && a.lane === b.lane)) return false; let v = a.hits.get(b.id); if (v !== undefined) return v; v = a.to === b.to && a.into === b.into; const P = a.line.p, Q = b.line.p;
-    for (let i = 0; i < P.length && !v; i += 2) for (let j = 0; j < Q.length; j += 2) if ((P[i] - Q[j]) ** 2 + (P[i + 1] - Q[j + 1]) ** 2 < 5.8) { v = true; break; } a.hits.set(b.id, v); b.hits.set(a.id, v); return v;
+  // Do two turns cross or merge? 0 when they don't, otherwise how far along b the last place is that a needs too:
+  // a car on b that has its tail beyond it is out of the way.
+  conflict(a, b) {
+    if (a === b || (a.from === b.from && a.lane === b.lane)) return 0; let v = a.hits.get(b.id); if (v !== undefined) return v; v = a.to === b.to && a.into === b.into ? b.L : 0; const P = a.line.p, Q = b.line.p;
+    for (let j = Q.length - 2; j >= 0 && !v; j -= 2) for (let i = 0; i < P.length; i += 2) if ((P[i] - Q[j]) ** 2 + (P[i + 1] - Q[j + 1]) ** 2 < 5.8) { v = Math.min(b.L, b.line.c[j / 2] + 1.5); break; } a.hits.set(b.id, v); return v;
   }
 
   placeSignals() {                                     // a pole at the far right corner of every approach, facing the drivers

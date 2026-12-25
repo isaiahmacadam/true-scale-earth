@@ -108,7 +108,7 @@ function material(tex, { w, h, step, area: [x0, y0] }) {
       vec3 c = mix(mix(heath, rock, rocky), forest, wood);
       // houses, streets and gardens, as on the rest of the far land
       float old_ = 1. - map_, sl = 1. - N.y, urban = max(homes * (1. - wood * .6), smoothstep(300., 160., h + n1 * 120.) * smoothstep(.16, .05, sl) * smoothstep(.12, .55, vMark.x + (n2 - .5) * .25) * old_), lane = 0.;
-      if (urban > .01) { vec2 blk = p / vec2(95., 62.); lane = max(smoothstep(.43, .49, abs(fract(blk.x) - .5)), smoothstep(.41, .485, abs(fract(blk.y) - .5))) * exp(-far_ * .00022); vec3 t = mix(vec3(.040, .060, .028), vec3(.135, .13, .12), smoothstep(.30, .85, h21(floor(p / vec2(13., 17.))) * .55 + n3 * .5)); c = mix(c, mix(t, vec3(.10, .10, .102), lane * .7), urban); }
+      if (urban > .01) { vec2 blk = p / vec2(95., 62.); lane = max(smoothstep(.43, .49, abs(fract(blk.x) - .5)), smoothstep(.41, .485, abs(fract(blk.y) - .5))) * exp(-far_ * .00022); vec3 t = mix(vec3(.040, .060, .028), vec3(.135, .13, .12), smoothstep(.30, .85, mix(h21(floor(p / vec2(13., 17.))), (n2 - .5) * 1.6 + .5, smoothstep(5., 14., far_ * .0011)) * .55 + n3 * .5)); c = mix(c, mix(t, vec3(.10, .10, .102), lane * .7), urban); }
       // Snow: more on the north side, less where it is steep, and between trees much of it is hidden by their crowns
       float over = h - mix(uSnow.x, uSnow.y, wood) - N.z * 260. + (n1 - .5) * 260. + (n2 - .5) * 130. + run * 60., snow = smoothstep(-190., 190., over); snow *= 1. - .9 * smoothstep(.85, 1.55, steep + (n2 - .5) * .7 + (grain - .5) * .5); snow *= mix(1., .10 + .52 * smoothstep(.28, .72, n3 * .55 + n2 * .45), wood);
       c = mix(c, vec3(.74, .78, .84), snow * (1. - lake * .4)); c = mix(c, vec3(.010, .020, .024), lake * (1. - snow));

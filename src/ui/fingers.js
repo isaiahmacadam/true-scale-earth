@@ -11,7 +11,7 @@ export function fingers(el, on) {
   const mine = new Set(), point = (t) => ({ id: t.identifier, clientX: t.clientX, clientY: t.clientY, type: 'touch' }), end = (id) => { if (mine.delete(id)) { down.delete(id); on.up?.({ id }); } };
   const each = (n, f) => el.addEventListener(n, (e) => { if (e.cancelable) e.preventDefault(); for (const t of e.changedTouches) f(point(t)); }, { passive: false });
   each('touchstart', (p) => { end(p.id); mine.add(p.id); down.set(p.id, end); on.down?.(p); }); each('touchmove', (p) => { if (mine.has(p.id)) on.move?.(p); }); each('touchend', (p) => end(p.id)); each('touchcancel', (p) => end(p.id));
-  const other = (n, f) => el.addEventListener(n, (e) => { if (e.pointerType !== 'touch') f({ id: `p${e.pointerId}`, clientX: e.clientX, clientY: e.clientY, type: e.pointerType }, e); });
+  const other = (n, f) => el.addEventListener(n, (e) => { if (e.pointerType !== 'touch') f({ id: `p${e.pointerId}`, clientX: e.clientX, clientY: e.clientY, type: e.pointerType, button: e.button, buttons: e.buttons }, e); });
   other('pointerdown', (p, e) => { try { el.setPointerCapture(e.pointerId); } catch { /* already gone */ } mine.add(p.id); on.down?.(p); }); other('pointermove', (p) => { if (mine.has(p.id)) on.move?.(p); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) other(n, (p) => end(p.id));
 }
 

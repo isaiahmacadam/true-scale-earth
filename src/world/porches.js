@@ -8,7 +8,7 @@ import { tuck } from '../city/tuck.js';
 
 export const FINE = 110, FAR = 420, CELL = 100;
 export const KINDS = ['steps', 'porch', 'half', 'balcony'];     // as PORCHES in pipeline/houses.py
-const PAINT = 8, LAMP = 16;                              // flags of a painted part and of a pane, see FACADE in core/materials.js
+const PAINT = 8, LAMP = 16;                              // flags of a painted part and of a pane, see facade() in core/materials.js
 const TRIM = { 0: [[214, 211, 202]], 1: [[222, 217, 202], [230, 227, 218], [206, 196, 170], [74, 84, 72], [226, 222, 212]], 2: [[222, 220, 212], [206, 203, 196]], 3: [[232, 231, 227], [226, 225, 220], [62, 66, 69]] };
 const DOORS = [[110, 42, 36], [44, 62, 78], [52, 74, 58], [92, 66, 44], [38, 40, 42], [142, 104, 54], [186, 182, 170], [70, 50, 40]], WOOD = [128, 120, 108], SKIRT = [92, 88, 80], CONCRETE = [158, 155, 148], BRICK = [[122, 86, 74], [134, 100, 84], [108, 82, 74]], DARK = [66, 64, 60];
 

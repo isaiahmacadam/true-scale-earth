@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The camera of the photo mode, in a made-up city: it stays near the player, and nothing lets it through.
 import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
-import { Float, REACH, lens, framing } from '../src/play/float.js'; import { Shot } from '../src/intro/shots.js';
+import { Float, REACH, lens, framing } from '../src/play/float.js'; import { seasonsOf } from '../src/play/seasons.js'; import { Shot } from '../src/intro/shots.js';
 
 const NONE = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0 }, FLAT = { walls: () => [], roof: () => -Infinity, surface: () => 0, deck: () => null, water: () => null, extent: [-500, -500, 500, 500] };
 const float = (space = {}, from = {}, home = [0, 0, 1.6], calm = false) => new Float({ x: 0, y: 0, z: 1.6, a: 0, tip: 0, fov: 60, ...from }, home, { ...FLAT, ...space }, calm), fly = (f, w, s = 30, each) => { for (let i = 0; i < s * 60; i++) { f.step(1 / 60, { ...NONE, ...w }); each?.(f); } return f; };
@@ -44,6 +44,10 @@ test('a copied framing is a shot that the camera moves can read', () => {
   const v = new Shot({ ...s, seconds: 5, path: [s.path[0], { ...s.path[0], at: [101, -50, 7] }] }).view(0); assert.ok(Math.abs(v.at[0] - 100.12) < 1e-6 && v.fov === 42);
 });
 test('gulls stand still in a photo and keep the feathers of the month', () => {
-  const g = readFileSync(new URL('../src/world/gullview.js', import.meta.url), 'utf8'), p = readFileSync(new URL('../src/play/photo.js', import.meta.url), 'utf8');
-  assert.match(g, /if \(dt\) this\.flock\.update\(/, 'dt 0 must not move the gulls'); assert.match(p, /gulls\.update\(0, g\.rider, eye, when\)/); assert.match(p, /when = \{ hour, month: /);
+  const g = readFileSync(new URL('../src/world/gullview.js', import.meta.url), 'utf8'), p = readFileSync(new URL('../src/play/still.js', import.meta.url), 'utf8');
+  assert.match(g, /if \(dt\) this\.flock\.update\(/, 'dt 0 must not move the gulls'); assert.match(p, /gulls\.update\(0, g\.rider, e, when\)/); assert.match(p, /when = \{ hour: s\.hour, month: /);
+});
+test('going through the seasons once comes back to the date where it began', () => {
+  const named = { Blossom: 95, Summer: 196, Autumn: 299, Winter: 15 }, at = (d) => { const { all, now } = seasonsOf(named, d); return [all[now], all.length]; };
+  assert.deepEqual(at(358), [['Winter', 358], 4]); assert.deepEqual(at(20), [['Winter', 20], 4]); assert.deepEqual(at(210), [['Summer', 210], 4]); assert.deepEqual(seasonsOf(named, 358).all.map((s) => s[0]), ['Winter', 'Blossom', 'Summer', 'Autumn']); assert.deepEqual(seasonsOf(undefined, 5), { all: [], now: 0 });
 });

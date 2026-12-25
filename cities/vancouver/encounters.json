@@ -1,0 +1,36 @@
+{
+  "_help": [
+    "Small encounters that people come across now and then, read by src/life/director.js. Near a player there is one at a time and then a pause, and what somebody has seen lately doesn't come again, so a longer list means more variety and never more bustle.",
+    "name: a name of its own, never shown. The game remembers it to know what somebody has seen. what: the kind, which has to exist in the game. how: which way it goes.",
+    "goose: a Canada goose on a path has had enough. bluff (a few quick steps and that's it), chase (somebody turns back and runs), pair (two at once), glare (open wings, and nobody dares to move), club (a whole run club runs faster), you (this time it is the player). It needs geese with where: path in wildlife.json.",
+    "people: friends (a wave, a few words), mistaken (a wave for the wrong person), dance (two step aside to the same side, three times), ask (somebody wants to know something), cheer (for a runner who didn't ask), photo (of a goose, which turns its back), forgot (somebody stops, thinks, and turns back), neighbour (somebody waves at the player, more or less by mistake). dogs: dogs (two of them meet, so their people have to talk), hello (somebody greets a dog), stubborn (this far and no further), brave (a dog barks at a goose, until the goose has a look at it). birds: crow and gull (one walks behind somebody, and looks away when they turn round), ahead (a pigeon walks in front and is in no hurry), mob (crows chase a gull through the air).",
+    "They take whoever is there anyway: a place without dogs or gulls simply doesn't get theirs.",
+    "months: 1 to 12. hours: pairs of from and to, may run past midnight. rain: true or false, left out for any weather. often: 1 is usual, 0.5 half as likely to be next.",
+    "What people say about it is in lines.json: near charged (the one it is after), glare, watching (somebody who saw it), friends, mistaken, dance, ask, cheer, photo, forgot, neighbour, dogs meet, hello, stubborn, brave, followed (crow and gull), ahead and mob.",
+    "Nobody is ever hurt, animals neither. Encounters are kind, and nothing in the game announces them. source: where it comes from, or that it is a guess."
+  ],
+  "encounters": [
+    { "name": "goose bluff", "what": "goose", "how": "bluff", "source": "Canada geese lower the head, hiss and run at people who come too close: https://globalnews.ca/news/5177997/when-a-canada-goose-attacks-you-watch-for-bobbing-heads-and-listen-for-the-hissin. How often here is a guess" },
+    { "name": "goose chase", "what": "goose", "how": "chase", "source": "as above" },
+    { "name": "two geese", "what": "goose", "how": "pair", "source": "as above" },
+    { "name": "goose glare", "what": "goose", "how": "glare", "source": "as above" },
+    { "name": "goose and run club", "what": "goose", "how": "club", "source": "as above" },
+    { "name": "goose and you", "what": "goose", "how": "you", "source": "as above" },
+    { "name": "two friends", "what": "people", "how": "friends", "source": "A guess: nobody has counted it" },
+    { "name": "not Dave", "what": "people", "how": "mistaken", "source": "A guess: nobody has counted it" },
+    { "name": "sidewalk dance", "what": "people", "how": "dance", "source": "A guess: nobody has counted it" },
+    { "name": "asking the way", "what": "people", "how": "ask", "source": "A guess: nobody has counted it" },
+    { "name": "a cheer", "what": "people", "how": "cheer", "source": "A guess: nobody has counted it" },
+    { "name": "goose portrait", "what": "people", "how": "photo", "source": "A guess: nobody has counted it" },
+    { "name": "two dogs", "what": "dogs", "how": "dogs", "source": "A guess: nobody has counted it" },
+    { "name": "hello dog", "what": "dogs", "how": "hello", "source": "A guess: nobody has counted it" },
+    { "name": "stubborn dog", "what": "dogs", "how": "stubborn", "source": "A guess: nobody has counted it" },
+    { "name": "brave dog", "what": "dogs", "how": "brave", "source": "Geese stand their ground, see goose bluff. How often is a guess" },
+    { "name": "crow behind", "what": "birds", "how": "crow", "source": "Crows know and remember people: https://www.washington.edu/news/2012/09/10/crows-react-to-threats-in-human-like-way/. How often is a guess" },
+    { "name": "gull behind", "what": "birds", "how": "gull", "source": "A guess: nobody has counted it" },
+    { "name": "pigeon ahead", "what": "birds", "how": "ahead", "source": "A guess: nobody has counted it" },
+    { "name": "crows and a gull", "what": "birds", "how": "mob", "source": "Crows drive larger birds away together, which is called mobbing. How often here is a guess" },
+    { "name": "back home", "what": "people", "how": "forgot", "source": "A guess: nobody has counted it" },
+    { "name": "a wave for you", "what": "people", "how": "neighbour", "source": "A guess: nobody has counted it" }
+  ]
+}

@@ -4,7 +4,7 @@
 // together anew when you have moved on: all lights close by, and further away fewer that stand for several each. They shine steadily:
 // nothing here blinks, see the rule on flashes in life/special.js.
 import * as THREE from 'three';
-import { U } from '../core/shared.js';
+import { FOG, U } from '../core/shared.js';
 import { dice, pick, porchLines, roofLines, shown } from '../life/festive.js';
 import { read } from './porches.js';
 import { GUST } from './drift.js';
@@ -18,11 +18,11 @@ const FINE = 260;                                        // metres up to which t
 let under = null;                                        // the season that colours the sails
 
 const material = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, uniforms: { ...U, uPx: { value: 500 } },
-  vertexShader: `attribute vec4 look, root; uniform float uPx, uTime, uNight, uHaze; varying vec3 vC; varying float vPx; ${GUST}
+  vertexShader: `attribute vec4 look, root; uniform float uPx, uTime, uNight, uHaze; ${FOG} varying vec3 vC; varying float vPx; ${GUST}
     void main(){ vec3 w = position; if (root.w > 0.) w.xz += lean(root.xy, root.z) * root.w;      // they move with their tree
       float to = root.w < 0. ? smoothstep(-.1, .75, dot(normalize(cameraPosition.xz - w.xz), root.xy)) : 1.;      // on the tall tree a bough hides the lights that sit on its other side
       vec4 p = viewMatrix * vec4(w, 1.); gl_Position = projectionMatrix * p; float d = max(-p.z, .1), px = uPx * look.a * .5 * 3.4 / d; vPx = clamp(px, 1.7, 46.); gl_PointSize = vPx;      // a bulb with the shine around it
-      vC = look.rgb * look.rgb * min(1., pow(px / 1.7, 1.25)) * to * mix(.05, 1., uNight) * exp(-d * uHaze * 1.3) * smoothstep(.15, .6, d); }`,
+      vC = look.rgb * look.rgb * min(1., pow(px / 1.7, 1.25)) * to * mix(.05, 1., uNight) * exp(-d * uHaze * 1.3 - fogOn(cameraPosition, w)) * smoothstep(.15, .6, d); }`,
   fragmentShader: `varying vec3 vC; varying float vPx; void main(){ float d = length(gl_PointCoord - .5) * 2., far = smoothstep(7., 2.5, vPx), k = pow(max(1. - d, 0.), 2.2) * .55, core = smoothstep(.36, .16, d); vec3 c = vC * mix(k + core * 2.2, max(1. - d * d, 0.) * 1.5, far) + dot(vC, vec3(.33)) * core * (1. - far) * .45; gl_FragColor = vec4(c, 1.);
     #include <colorspace_fragment>
   }` });

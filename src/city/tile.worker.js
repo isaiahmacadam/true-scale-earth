@@ -457,7 +457,7 @@ function shopsOf(file, ox, oy) {
   for (let k = 0, o = 0; k < rec.length; k += FRONT.FIELDS, o += 4) { const [ax, ay, bx, by] = [0, 1, 2, 3].map((i) => wall[o + i] * meta.step - (i & 1 ? oy : ox)), W = Math.hypot(bx - ax, by - ay), t = [(bx - ax) / W, (by - ay) / W]; out.push({ a: [ax, ay], t, o: [t[1], -t[0]], W, type: rec[k], name: meta.names[rec[k + 1]], line: meta.names[rec[k + 2]], walk: rec[k + 3] / 10, no: Math.abs(rec[k + 4]), side: rec[k + 4] < 0, b: rec[k + 7], own: meta.fronts?.[meta.names[rec[k + 1]]], floor: meta.floors?.[o / 4] }); }
   return out;
 }
-const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see FACADE in materials.js
+const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see facade() in materials.js
 const LOW = 2.75;                                       // m, a ground floor lower than this has no room for a shop front
 const TALL = 90;                                        // m, from here on a roof carries red lamps for aircraft
 const FLOOR = 3.4;                                      // m, the wall of a building with a shop in it is at least this high over the sidewalk. The laser scan measures some roofs lower, where a street climbs or the edge of the roof stands above it

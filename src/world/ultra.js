@@ -19,7 +19,7 @@ const none = { put() {}, begin() {}, end() {} };
 class Forest {
   constructor(scene, trees) {
     this.scene = scene; this.trees = trees; this.old = trees.near; this.far = FAR; this.at = [1e9, 1e9]; this.R = FAR; this.inner = new Float32Array(6); this.dark = this.old.map(([leaf, wood, fine]) => [leaf, wood, fine && none]);
-    this.near = this.old.map((row, i) => row.map((p, j) => { const q = new Pool(scene, j ? p.g : model(...VARIANTS[i], LEAVES).leaf, p.m.material, 700, { share: true }); q.m.customDepthMaterial = p.m.customDepthMaterial; q.m.renderOrder = p.m.renderOrder; return q; }));
+    this.near = this.old.map((row, i) => row.map((p, j) => { const q = new Pool(scene, j ? p.g : model(...VARIANTS[i], LEAVES).leaf, p.m.material, 700, { share: true, covers: p.covers }); q.m.customDepthMaterial = p.m.customDepthMaterial; q.m.renderOrder = p.m.renderOrder; return q; }));
   }
   on() { this.trees.full = this; this.trees.near = this.near; for (const p of this.old.flat()) { p.begin(); p.end(); p.shadow = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; }; p.cap *= 3; } this.trees.version = -1; }
   off(shown) {

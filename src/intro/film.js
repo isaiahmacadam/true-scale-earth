@@ -64,7 +64,7 @@ export function film(g) {
   const r = g.rider, own = { rider: r.update, head: g.head.update, read: g.input.read }, base = 64; let s, path, rig = null, t = 0, wetter = null, blur = null, aim = 0, prey = null, going = false, heavy = [], lens = null;
   const light = (force) => {
     const day = s.days ? from(s.days, t) : s.day ?? 170, hour = s.days?.findLast(([at]) => t >= at)?.[2] ?? (s.hours ? along(s.hours, t / s.seconds) : s.hour ?? 14); if (day !== g.state.day) { g.set('day', day); force = true; } g.sky.day = day; g.state.hour = g.sky.hour = hour;
-    if (force) { g.sky.rain = s.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86 }[s.weather] ?? .3; } if (force) g.sky.update(0, true);        // an hour that glides is painted bit by bit, as in the game
+    if (force) { g.sky.rain = s.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86 }[s.weather] ?? .3; g.sky.fog = s.weather === 'fog' ? 1 : 0; } if (force) g.sky.update(0, true);        // an hour that glides is painted bit by bit, as in the game
   };
   const look = () => path.view(s.hold && !path.keys ? clamp((t - s.hold[0]) / (s.hold[1] - s.hold[0]), 0, 1) * s.seconds : t, s.soft ?? .5);        // hold: the camera moves only between these two seconds
   const eye = () => { const { at } = going ? { at: [g.camera.position.x, -g.camera.position.z, g.camera.position.y] } : path ? look() : { at: [r.x, r.y, r.z] }; return [at[0], at[1], Math.max(0, at[2] - 60)]; };

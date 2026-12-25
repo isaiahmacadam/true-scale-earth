@@ -20,7 +20,7 @@ True Scale Earth was planned as open source from the start. The code, the city d
 | Pedal, brake, steer | `W`, `S`, `A` and `D` | Left thumb, the further the faster | Left stick, the further the faster. Or `RT` and `LT` |
 | Walk, run, sprint | `R` switches walk and run, `Shift` goes faster | How far the left thumb is pushed | How far the left stick is pushed, `RB` sprints |
 | Sharp turn | `Q` and `E` | Left thumb past the edge of the ring | `LB` |
-| Look around | Arrow keys | Drag on the right | Right stick |
+| Look around | Arrow keys, or hold a mouse button and drag. With "Lock camera to mouse" in the Settings, just move the mouse | Drag on the right | Right stick |
 | Jump | `Space` | Jump button | `A` |
 | 30 or 45 km/h | `R` | Vehicle button, then the speed | `X` |
 | Boost | Hold `Shift` | Boost button | `RB` |
@@ -33,12 +33,12 @@ True Scale Earth was planned as open source from the start. The code, the city d
 | Flashlight or lamp, after dark | `L` | Vehicle button, then the light | D-pad up |
 | Take in the view: everything on the screen steps aside until you move | `T` | Menu, then View | D-pad down |
 | Sit down, beside a bench or a beach log | `T` | Tap Sit down | D-pad down |
-| Pause, look around, and read where you are for a picture | `P` | Menu, then Pause | `Menu` button, then Pause |
+| Pause, look around, and read where you are for a picture | `Esc` or `P` | Menu, then Pause | `Menu` button, then Pause |
 | Back to the street | `Backspace` | Menu, then To street | `Menu` button, then To street |
 
 Time of day, rain, graphics quality and resolution are in the menus at the top, on a phone behind the menu button. A phone always plays sideways: if its screen doesn't turn, the game does. On a phone, add the page to your home screen to play full screen.
 
-A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Riding in the Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
+A game controller works over Bluetooth in Safari and Chrome. Press a button on it and the game names its buttons. If nothing happens, Controls in the Settings says what is wrong: some apps that show a page inside their own window keep controllers away from it.
 
 ## Getting started
 
@@ -86,7 +86,7 @@ The game says where its data comes from under "About and sources".
 
 No accounts, no ads, and nobody is tracked. Your settings stay on your own device. The website's host, GitHub, sees visits as any host does. We count visits with [GoatCounter](https://www.goatcounter.com), so that we notice in time when the free hosting gets too small, and we count how often start is pressed. Once for each visit, after a minute or so of riding, we also count how smoothly the game ran, in coarse steps: pictures a second, stalls, graphics level, and the kind of device and browser. It sets no cookie and keeps no address, only sums: how many visits, starts and rides of each kind, from which countries and with which kinds of browser. It learns nothing else about what you do in the game, nor where in the city you are. If your browser asks for privacy (Global Privacy Control or Do Not Track), your visit isn't counted.
 
-The view never moves with the mouse, and you can turn motion effects down. Keys can't be changed yet, but that is planned.
+Dragging with the mouse and the arrow keys both look around. "Lock camera to mouse" in the Settings makes the view follow the mouse without holding a button, and it is off at first. The arrow keys can be switched off under Controls, and you can turn motion effects down. Keys can't be changed yet, but that is planned.
 
 ## Other commands
 

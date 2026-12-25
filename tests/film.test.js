@@ -16,7 +16,7 @@ test('days jump and hours glide', () => {
 test('every shot of every city can be filmed', () => {
   for (const city of readdirSync(new URL('../cities/', import.meta.url))) {
     const file = new URL(`../cities/${city}/shots.json`, import.meta.url); if (!existsSync(file)) continue; const { shots } = JSON.parse(readFileSync(file)), names = new Set();
-    for (const s of shots) { assert.ok(!names.has(s.name), s.name); names.add(s.name); assert.ok(s.seconds > 0, s.name); assert.ok(!s.weather || ['clear', 'cloudy', 'rain'].includes(s.weather), s.name); if (s.ride) assert.ok(s.line || s.from, s.name); else if (s.path) for (const v of [...new Shot(s).view(0).at, ...new Shot(s).view(s.seconds).to]) assert.ok(Number.isFinite(v), s.name); if (s.title) assert.ok(s.path, `${s.name}: the title screen needs a path`); }
+    for (const s of shots) { assert.ok(!names.has(s.name), s.name); names.add(s.name); assert.ok(s.seconds > 0, s.name); assert.ok(!s.weather || ['clear', 'cloudy', 'fog', 'rain'].includes(s.weather), s.name); if (s.ride) assert.ok(s.line || s.from, s.name); else if (s.path) for (const v of [...new Shot(s).view(0).at, ...new Shot(s).view(s.seconds).to]) assert.ok(Number.isFinite(v), s.name); if (s.title) assert.ok(s.path, `${s.name}: the title screen needs a path`); }
   }
 });
 test('what a shot asks for exists, and an upright picture has a path of its own where the shot has one', () => {

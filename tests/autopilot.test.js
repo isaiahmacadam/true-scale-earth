@@ -18,3 +18,23 @@ test('the opening flight clears every roof and ends at the rider', () => {
     const eye = { x, y: z + 1.6, z: -y }, cam = { position: new (f.v.constructor)(), quaternion: f.q.clone() }; f.go(); for (let done = false; !done; t += .05) { cam.position.set(eye.x, eye.y, eye.z); done = f.update(.05, cam); assert.ok(t < SECONDS + 1); } assert.ok(cam.position.distanceTo(eye) < .01);
   }
 });
+// Isaiah, 2026-12-25: on automatic walks the view swung left and right, by hand it was smooth. A glance aside had turned the whole
+// walker, and the autopilot turned them back in the same picture. It showed most where pictures take unequal times, so both are tried.
+test('an automatic walk or ride never swings the view, with even pictures and with uneven ones', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false }); const [{ PerspectiveCamera }, { parse }, { Network }, { Rider }, { Head }, { gunzipSync }, { readFileSync }] = await Promise.all(['three', '../src/city/format.js', '../src/life/network.js', '../src/play/rider.js', '../src/play/camera.js', 'node:zlib', 'node:fs'].map((m) => import(m)));
+  const b = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url))), net = new Network(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))), turn = (a) => Math.atan2(Math.sin(a), Math.cos(a)), at = {};
+  for (const [walk, rows, most] of [[true, net.walks, 80], [false, net.edges.filter((e) => !e.inner), 110]]) for (const gaps of [[1 / 60], [4 / 60, 5 / 60, 4 / 60, 3 / 60]]) {
+    let fast = 0, jumps = 0, minutes = 0, looks = 0, gone = 0;
+    for (let k = 7; k < rows.length; k += Math.ceil(rows.length / 16)) {
+      const { line } = rows[k]; line.at(line.L / 2, 0, at); const r = new Rider({ near: () => [], wallsNear: () => [], man: { extent: [-1e5, -1e5, 1e5, 1e5] } }, { ground: () => 0, surface: () => 0 }); r.walk = walk; r.place(at.x, at.y); r.a = at.a;
+      const p = new Autopilot(r, w.man, net), c = new PerspectiveCamera(64), h = new Head(c), inp = controls(); p.on = true; p.start(); h.reset(r.a); let yaw = null, rate = 0;
+      for (let t = 0, i = 0; t < 60; i++) {
+        const dt = gaps[i % gaps.length]; t += dt; p.drive(dt, inp); r.update(dt, inp); h.update(dt, r, { base: 64, glance: inp.glance, alone: true }); c.rotation.setFromQuaternion(c.quaternion, 'YXZ'); looks = Math.max(looks, Math.abs(turn(c.rotation.y + Math.PI / 2 - r.a)));
+        const now = yaw === null ? 0 : turn(c.rotation.y - yaw) / dt; if (t > 2) { fast = Math.max(fast, Math.abs(now) * 57.3); if (Math.abs(now - rate) > .3) jumps++; } rate = now; yaw = c.rotation.y;
+      }
+      minutes++; gone += Math.hypot(r.x - at.x, r.y - at.y) > 15;
+    }
+    const said = `${walk ? 'on foot' : 'on wheels'}, ${gaps.length} lengths of picture: ${fast.toFixed(0)}° a second at most, ${jumps} jolts in ${minutes} minutes, looked aside by ${looks.toFixed(2)}, ${gone} of ${minutes} got away`; if (process.env.SAY) console.log(said);
+    assert.ok(fast < most, said); assert.ok(jumps <= minutes, said); assert.ok(looks > .3, said); assert.ok(gone > minutes * .8, said);
+  }
+});

@@ -16,7 +16,7 @@
     "vehicles": [".more [data-k=walk]", ".more [data-k=bike]", ".more [data-k=scooter]", ".more [data-b=mode]", ".more [data-b=bell]", ".more [data-b=light]"],
     "plane vehicles": [".more [data-k=walk]", ".more [data-b=view]"],
     "paused": [".paused button"],
-    "photo": [".photobar .lens input", ".photobar [data-f=copy]", ".photobar [data-f=save]", ".photobar [data-f=done]", ".rise button", ".day input"],
+    "photo": [".photobar .lens input", ".photobar [data-f=copy]", ".photobar [data-f=save]", ".photobar [data-f=done]", ".rise button", ".day input", ".day [data-f=play]", ".day [data-f=season]"],
     "map": [".map > button", ".map .flag"],
     "races": [".shut", "[data-w]", "[data-r]"],
     "a race on the map": [".map > button", ".map .flag", ".map .line", ".map .hide"],
@@ -41,7 +41,7 @@
     "ArrowDown": ["a drag on the right", "the left thumb, in the plane"],
     "ArrowLeft": ["a drag on the right"],
     "ArrowRight": ["a drag on the right"],
-    "Space": [".touch [data-a=jump]"],
+    "Space": [".touch [data-a=jump]", ".day [data-f=play]"],
     "ShiftLeft": [".touch .boost", "on foot, the left thumb past the ring"],
     "ShiftRight": [".touch .boost", "on foot, the left thumb past the ring"],
     "KeyR": [".more [data-b=mode]", "on foot, how far the left thumb is pushed"],
@@ -55,11 +55,12 @@
     "KeyM": [".mini button", "[data-p=map]"],
     "KeyP": ["[data-p=pause]"],
     "KeyT": ["[data-p=rest]"],
-    "KeyN": ["[data-p=sky]"],
+    "KeyN": ["[data-p=sky]", ".day [data-f=season]"],
     "KeyZ": [".photobar .lens input"],
     "KeyX": [".photobar .lens input"],
+    "KeyG": ["not on phones and tablets: the best quality of the photo mode takes too much memory there"],
     "Backspace": [".home"],
-    "Escape": [".shut", ".map > button"],
+    "Escape": [".shut", ".map > button", "[data-p=pause]"],
     "Enter": [".go", ".paused button"]
   },
   "buttons": {
@@ -82,6 +83,7 @@
     "KeyV": "Y",
     "KeyZ": "LB, in the photo mode",
     "KeyX": "RB, in the photo mode",
+    "KeyG": "down, in the photo mode",
     "KeyF": "left",
     "KeyC": "right stick",
     "KeyB": "B",
@@ -91,7 +93,7 @@
     "KeyT": "down",
     "KeyN": "right",
     "Backspace": "Menu, then To street",
-    "Escape": "B",
+    "Escape": "B closes, Menu and then Pause pauses",
     "Enter": "A"
   }
 }

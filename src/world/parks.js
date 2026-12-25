@@ -122,15 +122,22 @@ export function places(poly, want, taken = []) {
   return got.slice(n);
 }
 
+// A playground or a building site takes a phone longer to make than one picture may last. So whatever makes one says `yield` where it can stop for a while.
+// whole(): makes it at once. Bit: makes a few milliseconds of it at a time, and says when it is done
+export const whole = (work) => { for (;;) { const r = work.next(); if (r.done) return r.value; } };
+const LONG = 3;      // ms of one picture
+export class Bit { constructor(work) { this.work = work; } go(all, now = () => performance.now()) { const t = now(); do if (this.work.next().done) return true; while (all || now() - t < LONG); return false; } }
+
 // one place of parks.json as its flat shape, what stands on it, and the walls to run into
-export function place(o, ground) {
+export const place = (o, ground) => whole(placing(o, ground));
+export function* placing(o, ground) {
   const poly = o.o && Array.from({ length: o.o.length / 2 }, (_, i) => [o.o[i * 2], o.o[i * 2 + 1]]), first = o.k === 'courts' ? { x: o.c[0][1], y: o.c[0][2] } : poly ? { x: poly.reduce((s, p) => s + p[0], 0) / poly.length, y: poly.reduce((s, p) => s + p[1], 0) / poly.length } : o;
   const { x, y } = first, z = ground(x, y), sheet = new Sheet(ground, x, y, z), kit = new Kit(), st = new Stand(kit, ground, [x, y, z]), luck = chance(x, y);
   if (o.k === 'courts') {
     const [out, court] = ACRYLIC[Math.floor(luck * ACRYLIC.length)], list = o.c.map(([k, x, y, a, l, w]) => ({ k, x, y, a, l, w })), side = (c) => c.k === 't' ? [3.6, 1.9] : [1.6, .8];
     if (o.f.length) { const q = [0, 2, 4, 6].map((i) => [o.f[i], o.f[i + 1]]), a = Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), m = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2], L = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), W = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]); sheet.rect({ x: m[0], y: m[1], a, l: L, w: W }, L / 2, W / 2, out, S.plain); } else for (const c of list) { const [e, s] = side(c); sheet.rect(c, c.l / 2 + e, c.w / 2 + s, out, S.plain); }
     for (const c of list) sheet.rect(c, c.l / 2, c.w / 2, court, S.plain, { up: .025 }); for (const c of list) sheet.rect(c, c.l / 2 + .1, c.w / 2 + .1, CHALK, c.k === 't' ? S.tennis : S.pickleball, { up: .03 });
-    for (const c of list) { const f = st.from(c.x, c.y, c.a), w = c.w / 2 + (c.k === 't' ? .91 : .3), h = c.k === 't' ? 1.0 : .9; for (const v of [-w, w]) st.rod(f, [0, v, -.05], [0, v, h + .06], .045, black, 7); sheet.wall(f.at(0, -w), f.at(0, w), h, [.03, .03, .032], S.net, .06); st.solid.push(...f.at(0, -w), ...f.at(0, w), f.z + h); }
+    yield; for (const c of list) { const f = st.from(c.x, c.y, c.a), w = c.w / 2 + (c.k === 't' ? .91 : .3), h = c.k === 't' ? 1.0 : .9; for (const v of [-w, w]) st.rod(f, [0, v, -.05], [0, v, h + .06], .045, black, 7); sheet.wall(f.at(0, -w), f.at(0, w), h, [.03, .03, .032], S.net, .06); st.solid.push(...f.at(0, -w), ...f.at(0, w), f.z + h); }
     if (o.f.length) for (let i = 0; i < 4; i++) { const a = [o.f[i * 2], o.f[i * 2 + 1]], j = (i + 1) % 4, b = [o.f[j * 2], o.f[j * 2 + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), q = (s) => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L], gate = i % 2 ? L * .3 : 0; for (const [s, e] of gate ? [[0, gate - .8], [gate + .8, L]] : [[0, L]]) { st.fence(q(s), q(e), 3); sheet.wall(q(s), q(e), 3, [.24, .25, .26], S.chain, .04); } }
   } else if (o.k === 'basketball') {
     const full = o.l > 19 && o.w < o.l * .85, f = st.from(o.x, o.y, o.a); sheet.rect(o, o.l / 2 + .6, o.w / 2 + .6, luck < .7 ? TAR : ACRYLIC[1][1], S.plain); sheet.rect(o, o.l / 2, o.w / 2, luck < .3 ? [.45, .34, .05] : CHALK, full ? S.full : S.half, { up: .03 }); for (const s of full ? [-1, 1] : [-1]) st.hoop(f, s * (o.l / 2 + .15), s);
@@ -146,11 +153,11 @@ export function place(o, ground) {
     const X = poly.map((p) => p[0] - x), Y = poly.map((p) => p[1] - y), area = Math.abs(X.reduce((s, v, i) => { const j = (i + 1) % X.length; return s + v * Y[j] - X[j] * Y[i]; }, 0)) / 2, sand = o.s === 'sand', rubber = !sand && luck > .6, own = X.map((v, i) => [v, Y[i]]);
     sheet.lay({ x, y, a: 0 }, own, sand ? [.27, .215, .14] : rubber ? [[.022, .045, .078], [.085, .034, .024], [.026, .052, .032]][Math.floor(luck * 30) % 3] : [.29, .195, .118], S.sand, { L: 1, W: 1 });
     // a rim of timber around it, and things as long as there is room
-    for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 3); for (let j = 0; j < n; j++) { const m = (j + .5) / n, f = st.from(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, Math.atan2(b[1] - a[1], b[0] - a[0])); st.box(f, L / n + .02, .2, .14, sand || rubber ? { c: '#a5a39c', r: .85 } : timber, 0, 0, .04); } }
+    for (let i = 0; i < poly.length; i++) { yield; const a = poly[i], b = poly[(i + 1) % poly.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 3); for (let j = 0; j < n; j++) { const m = (j + .5) / n, f = st.from(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, Math.atan2(b[1] - a[1], b[0] - a[0])); st.box(f, L / n + .02, .2, .14, sand || rubber ? { c: '#a5a39c', r: .85 } : timber, 0, 0, .04); } }
     const want = [['tower', 4.3], ['swings', 2.9], ['dome', 2.3], ['spinner', 1.7], ['rider', 1], ['seesaw', 1.9], ['rider', 1]]; if (area > 420) want.push(['tower', 4.3], ['swings', 2.9], ['rider', 1], ['spinner', 1.7]); if (area > 900) want.push(['swings', 2.9], ['seesaw', 1.9], ['dome', 2.3]); const c = PAINT[Math.floor(luck * 997) % PAINT.length];
-    for (const g of places(poly, want.map((w) => w[0] === 'tower' && area < 130 ? ['rider', 1] : w), o.t)) st[g.name](st.from(g.x, g.y, Math.floor(chance(g.x, g.y, 2) * 8) * Math.PI / 4), c);
+    for (const g of places(poly, want.map((w) => w[0] === 'tower' && area < 130 ? ['rider', 1] : w), o.t)) { yield; st[g.name](st.from(g.x, g.y, Math.floor(chance(g.x, g.y, 2) * 8) * Math.PI / 4), c); }
   }
-  return { x, y, z, sheet: sheet.build(), kit: kit.parts.length ? kit.build() : null, solid: st.solid };
+  yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.parts.length ? kit.build() : null, solid: st.solid };
 }
 
 export class Parks {
@@ -161,12 +168,13 @@ export class Parks {
   async more(url) { const r = await fetch(fileOf(url)).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
   update(x, y, up = 0, reach = 1) {
     if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
+    if (this.job) { if (!this.job.go(this.rush)) return; this.job = null; this.at = [1e9, 1e9]; }
     if (Math.hypot(x - this.at[0], y - this.at[1], (up - (this.up || 0)) * .5) < 8 && reach === this.reach) return; this.at = [x, y]; this.up = up; this.reach = reach; let room = 1; const q = Math.min(1.2, reach);
-    for (const [i, p] of this.list.entries()) { const d = Math.hypot(p.x - x, p.y - y, up); if (p.made) { if (d > FAR * q) this.drop(p); else { p.made.flat.visible = d < (NEAR + 60) * q; if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90; } } else if (d < NEAR * q) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; return; } this.make(p, i); } }
+    for (const [i, p] of this.list.entries()) { const d = Math.hypot(p.x - x, p.y - y, up); if (p.made) { if (d > FAR * q) this.drop(p); else { p.made.flat.visible = d < (NEAR + 60) * q; if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90; } } else if (d < NEAR * q) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; return; } const job = new Bit(this.make(p, i)); if (!job.go(this.rush)) { this.job = job; return; } } }
   }
-  make(p, i) {
-    const g = (p.place || place)(p.o, this.ground), add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
-    p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(slim(g.kit), this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
+  *make(p, i) {
+    const g = yield* (p.placing || placing)(p.o, this.ground); yield; if (g.kit) { slim(g.kit); yield; } const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
+    p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(g.kit, this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
   }
   drop(p) { for (const m of [p.made.flat, p.made.kit]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.city.dropWalls(p.made.keys, p.made.id); p.made = null; }
 }

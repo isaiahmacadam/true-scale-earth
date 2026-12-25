@@ -4,14 +4,35 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
+- In Safari the buttons at the top no longer blur what is behind them, as in every other browser. That was work for the graphics card in every single picture.
+- Choose your frame rate in the settings: Auto, 30, 60, 120 or Unlocked, with a counter one switch below. A number you pick holds an even rhythm, and the counter also tells what takes the time.
+- Playgrounds and building sites that come into view no longer hold the ride for a moment: they are made a little at a time.
+- A phone that was slow for a moment is back at 60 pictures a second after ten seconds instead of a minute, if its graphics card has room for it.
+- Phones and tablets get their surfaces ready faster: what only heavier levels show is left out on Low. The picture is the same.
+- Fewer stalls on a first visit, most of all on phones, Macs and iPads: each kind of surface is made ready while the start page, a pause or the map is open, not in the middle of the ride.
+- Paved paths stay whole where a gravel trail crosses them or runs beside them, as at the lagoon end of Devonian Harbour Park. The trail used to lay gravel over the paving, and grass on both sides of it.
+- Look around with the mouse too: hold a button and drag. The arrow keys work as before. "Lock camera to mouse" in the settings makes the view follow the mouse without a button, and Esc pauses, goes on again and brings the cursor back. The cursor is out of sight while you move through the city.
+- Fog is a weather you can choose. It lies low over the harbour and False Creek, with the towers above it, it is thinner in the streets, lifts towards noon, and at night the lamps have a soft halo.
+- No two sunrises are alike: every date has a clear sky of its own, with thin high clouds that catch the first light, a warm glow at the horizon before the sun is up, and on some mornings a light mist on the water.
+- Much smoother on Macs, and likely on iPhones and iPads: the graphics card no longer colours streets, sea and walls that are hidden behind houses. On a MacBook Air, High at 1080p rises from 37 to about 90 pictures a second on Robson Street, together with "walls first". The picture is the same.
 - The start page says which version you are playing and from which day. Press it to see what is new.
 - The city opens much sooner on Windows, in Firefox, Chrome and Edge. On some computers the page used to freeze for minutes or never got there. Everything looks the same, and the start needs less memory.
 - Left to himself, Davie climbs over the ridge of a pitched roof in time. He used to pass some of them by half a metre.
+- Ultra is much smoother in the forest, for its thicker trees too get no light where others hide them.
 - Much smoother where many trees stand, as in Stanley Park and around Lost Lagoon: a tree that is hidden behind others no longer gets its light and shade worked out. The picture is the same.
+- Shadows of trees stay where they are while you ride by. Before, they appeared about 30 m ahead of you and vanished behind you. Lamp posts and signals throw theirs further too, and bare trees in winter throw the shadow of their branches, no longer that of a full crown.
 - Smoother on phones and computers: the shadows of buildings, lamp posts and parked cars are kept from picture to picture, and only what moves is drawn anew.
+- Photo mode: Play lets people, cars, birds and water go on while you fly the camera, and Pause holds the right moment (Space, or Y on a controller). It works while you stand still, and you stay where you are. One more button goes through the seasons, and "Best quality" on computers draws the picture on Ultra and saves it at least as wide as a 4K screen. Closing brings everything back as it was.
+- Time, date, season and weather can be changed during a pause, and the still picture shows them at once.
+- When you let the game walk by itself, the view goes round corners calmly and no longer jerks from side to side. On a glance aside only the head turns, and on a bike it slows down before a corner. When you take over, the view glides back.
+- Canada geese stand on the paths by the water and don't move for anybody. Walkers, runners and whole run clubs go round them, and so do you. However fast you come, on a path or a lawn, they stay, and your bike swings round them. They fly off when they feel like it. Now and then one has had enough and comes running with open wings. Nobody gets hurt.
+- Runners call out "On your left!" when they pass somebody, you included, and people have a thing or two to say about the geese.
 - On Ultra the thick grass lies flat around the seagull that you can be, so that you see its feet, also when it dances for worms.
+- Cars no longer roll to and fro at the end of a street: they stay out of streets that lead nowhere. Traffic flows over the Burrard Bridge again, where the road was cut in two, junctions no longer block for minutes, and cars go round bends without a hop.
 - On a phone, the word about turning it sideways, and the drawn phone in it, lie level once you have turned the phone. Before, both stayed as they were for a phone held upright.
 - No more black shards across buildings on Macs. The big walls were drawn once ahead of everything else, and some of them stood in the wrong place.
+- Now and then something small happens near you: two friends stop for a word, two strangers step aside the same way three times, a dog won't go on, a crow follows somebody and looks away when they turn round. One thing at a time, with long pauses, and first what you haven't seen yet.
 - The great steps of Olympic Village are rough grey granite, speckled, split by hand and dark between the blocks, and the boardwalk round the basin stands on its piles. Boulders and granite edges along the whole shore are greyer too.
 - The Canoe Bridge has its real shape: thick white tubes that turn down at both ends, dark planks and a railing of galvanized steel.
 - No more brown trees in summer: purple plums, copper beeches and other trees with dark red leaves are purple. The maple beside the steam clock, and others of its kind, are red in spring and green in summer.

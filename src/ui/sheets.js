@@ -3,7 +3,7 @@
 // The first page of the settings holds what people change most and fits every phone without scrolling, the rest waits behind the quiet links at its foot.
 import { FOOT } from '../settings.js'; import { clock, stillLight } from '../life/calendar.js'; import { MUTED, apple } from '../sound/unlock.js';
 
-const MANY = [['none', 'None'], ['light', 'Light'], ['heavy', 'Busy']], PAGES = { ride: 'Riding', sound: 'Sound', more: 'More' }, TITLE = { set: 'Settings', sky: 'Time and weather', races: 'Walks and races', ...PAGES };
+const MANY = [['none', 'None'], ['light', 'Light'], ['heavy', 'Busy']], PAGES = { ride: 'Controls', sound: 'Sound', more: 'More' }, TITLE = { set: 'Settings', sky: 'Time and weather', races: 'Walks and races', ...PAGES };
 
 // k: the sheet, or a page of the settings with `from`, the sheet that it goes back to
 export function sheet(p, ui, k, { el, esc, MONTH }, from) {
@@ -15,23 +15,28 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   const slide = (label, key, { at = s[key] ?? .8, min = 0, max = 1, step = .05, set = (v) => on.set(key, v) } = {}) => { const w = add(`<label class="one"><span>${label}<b></b></span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${at}"></label>`), i = w.lastElementChild; i.oninput = () => { set(+i.value); ui.tick?.(); }; return [i, w.querySelector('b')]; };
   const words = (t) => add(`<p>${t}</p>`), volume = () => slide('Volume', 'volAll', { at: s.sound ? s.volAll ?? .8 : 0, set: (v) => { if (v) on.set('volAll', v); if (s.sound !== v > 0) on.set('sound', v > 0); } });      // at nothing the sound is off
 
+  const rate = () => { pick('Frame rate', 'rate', on.rates()); const p = words('Your screen sets the limit, on most it is 60.'), before = ui.tick; (ui.tick = () => { before?.(); p.hidden = s.rate !== 120 && s.rate !== 'max'; })(); turn('Show the frame rate', 'fps'); };
+
   if (k === 'set') {
-    pick('Graphics', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]); pick('Resolution', 'sharp', on.resolutions());
-    pick('Traffic', 'traffic', MANY); if (s.people !== undefined) pick('People', 'people', MANY); volume(); turn('Steady camera', 'motion', { at: s.motion === 'off', set: (v) => on.set('motion', v ? 'off' : 'gentle') });
+    pick('Graphics', 'quality', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]); pick('Resolution', 'sharp', on.resolutions()); if (!touch) rate();
+    const mouse = !touch || matchMedia('(any-pointer: fine)').matches; pick('Traffic', 'traffic', MANY); if (s.people !== undefined) pick('People', 'people', MANY); volume(); if (mouse) { let p; turn('Lock camera to mouse', 'lock', { set: (v) => { on.set('lock', v); p.hidden = !v; } }); p = words('The view follows the mouse, without holding a button. Esc pauses and brings the cursor back.'); p.hidden = !s.lock; }
+    turn('Steady camera', 'motion', { at: s.motion === 'off', set: (v) => on.set('motion', v ? 'off' : 'gentle') });
     if (on.photo) add('<div class="one"><span>Photo mode</span><button data-do="photo">Open</button></div>').lastElementChild.onclick = () => { ui.panel(null); on.photo(); };
     if (matchMedia('(pointer: coarse)').matches) { const p = words('This level lasts until you close the game. Next time it starts on Low again.'); (ui.tick = () => { p.hidden = s.quality === 'auto' || s.quality === 'low'; })(); }      // see startLight in core/watch.js
   }
   if (k === 'ride') {
-    pick('Top speed', 'mode', [[30, '30 km/h'], [45, '45 km/h']]); pick('On foot', 'foot', Object.entries(FOOT).map(([id, f]) => [id, f.label])); pick('In a plane, up is', 'stick', [['up', 'Nose up'], ['down', 'Nose down']]);
+    pick('Top speed', 'mode', [[30, '30 km/h'], [45, '45 km/h']]); pick('On foot', 'foot', Object.entries(FOOT).map(([id, f]) => [id, f.label]));
+    if (!touch || matchMedia('(any-pointer: fine)').matches) turn('Look with the arrow keys', 'arrows');
+    turn('Invert flight controls', 'stick', { at: s.stick === 'down', set: (v) => on.set('stick', v ? 'down' : 'up') }); words('When on, down climbs and up dives, as in a real plane.');
     turn('Ride on alone after a while', 'auto'); if (touch) { turn('Look around with the right thumb', 'thumb'); turn('Steer by tilting', 'tilt'); }
     if (on.pad) { const c = words(''); ui.status = () => { const t = `Controller: ${on.pad()}`; if (c.textContent !== t) c.textContent = t; }; ui.status(); }
   }
   if (k === 'sound') { volume(); for (const [key, label] of [['volRide', 'Your ride and steps'], ['volCity', 'City and people'], ['volNature', 'Water and weather']]) slide(label, key); turn('Music now and then', 'music'); turn('Show what people say', 'words'); if (apple()) words(MUTED); }
-  if (k === 'more') { turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) }); turn('Show the frame rate', 'fps'); }
+  if (k === 'more') { if (touch) rate(); turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) }); }
   if (k === 'sky') {
     const D = on.date, day = (d) => { const { month, date } = D.of(d); return `${MONTH[month - 1]} ${date}`; };
     const [hour, now] = slide('Time', 'hour', { at: s.hour, max: 23.9, step: .1 }), [date, that] = slide('Date', 'day', { at: s.day, min: 1, max: D.days, step: 1, set: (v) => on.set('when', v) }), days = pick('Season', 'day', [...Object.entries(ui.man.seasons || {}), ['Today', D.today]].map(([t, d]) => [d, t]), (v) => { const h = stillLight(s.hour, D.light(s.day), D.light(v)); on.set('when', v); if (h !== s.hour) on.set('hour', h); }), sun = words('');
-    pick('Weather', 'weather', [['clear', 'Clear'], ['cloudy', 'Cloudy'], ['rain', 'Rain']]); pick('Wind', 'wind', [['auto', 'Auto'], ['calm', 'Calm'], ['windy', 'Windy']]); turn('Let time pass', 'cycle');
+    pick('Weather', 'weather', [['clear', 'Clear'], ['cloudy', 'Cloudy'], ['fog', 'Fog'], ['rain', 'Rain']]); pick('Wind', 'wind', [['auto', 'Auto'], ['calm', 'Calm'], ['windy', 'Windy']]); turn('Let time pass', 'cycle');
     ui.tick = () => { if (document.activeElement !== hour || s.cycle) hour.value = s.hour; if (+date.value !== s.day) date.value = s.day; const { rise, set } = D.light(s.day), t = rise === null || set === null ? '' : `Sunrise ${clock(rise)}, sunset ${clock(set)}`; if (now.textContent !== clock(s.hour)) now.textContent = clock(s.hour); if (that.textContent !== day(s.day)) { that.textContent = day(s.day); sun.textContent = t; days(); } }; ui.tick();
     // the evenings with fireworks, to go there at once, and fireworks on any night
     const m = on.moments?.(); if (m?.any) {
@@ -47,7 +52,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   }
 
   // two columns on a phone
-  const n = list.children.length; list.style.setProperty('--rows', k === 'sky' ? `repeat(${n - !!list.querySelector('.moments')}, auto) 1fr` : `repeat(${k === 'set' ? 4 : Math.ceil(n / 2)}, auto)`); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
+  const n = list.children.length; list.style.setProperty('--rows', k === 'sky' ? `repeat(${n - !!list.querySelector('.moments')}, auto) 1fr` : `repeat(${k === 'set' ? Math.max(4, Math.ceil(n / 2)) : Math.ceil(n / 2)}, auto)`); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
   for (const e of p.querySelectorAll('h2, .lines, .links')) e.remove(); if (k !== 'ride') ui.status = null; const go = (to, back) => { sheet(p, ui, to, { el, esc, MONTH }, back); ui.steps.go(null); p.scrollTop = 0; p.querySelector(back ? '.back' : `[data-page=${k}]`)?.focus({ preventScroll: true }); };
   p.append(el(from ? `<h2><button class="back" aria-label="Back to the settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.500 3.500 6 8 10.500"/></svg>${TITLE[k]}</button></h2>` : `<h2>${TITLE[k]}</h2>`), list); if (from) p.querySelector('.back').onclick = () => go(from);
   if (k === 'set') { const w = el(`<div class="links">${Object.entries(PAGES).map(([id, t]) => `<button data-page="${id}">${t}</button>`).join('')}</div>`); w.querySelectorAll('button').forEach((b) => { b.onclick = () => go(b.dataset.page, k); }); p.append(w); }

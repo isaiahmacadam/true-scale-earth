@@ -38,7 +38,7 @@ void main(){
         float f = (float(k) + .5 + turn * .8) / float(SAMPLES), r = f * f * px + 1., g = (float(k) * 2.399963 + turn * 6.2831853); ivec2 j = i + ivec2(vec2(cos(g), sin(g)) * r); vec3 q = spot((vec2(j) + .5) / uSize, at(j)) - p;
         float w = dot(q, q), in_ = max(1. - w / (R * R), 0.); sum += in_ * max(dot(q, n) - .012 - l * .0015, 0.) / (w + .004 * R) * sqrt(max(w, 1e-6)) ;
       }
-      open_ = 1. - sum / float(SAMPLES) * 2.3; open_ = mix(max(open_, 0.), 1., 1. - exp(-l * uHaze * 14.)); open_ = mix(1., open_, smoothstep(2., 5., px));
+      open_ = 1. - sum / float(SAMPLES) * 2.3; open_ = mix(max(open_, 0.), 1., 1. - exp(-l * (uHaze * 14. + fogAt(cameraPosition.y) * 1.6))); open_ = mix(1., open_, smoothstep(2., 5., px));
     }
   }
   float air_ = 0.;

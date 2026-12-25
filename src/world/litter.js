@@ -44,10 +44,12 @@ export class Litter {
     for (let j = Math.max(1, Math.floor(v - R)); j <= Math.min(N - 2, v + R); j++) for (let i = Math.max(1, Math.floor(u - R)); i <= Math.min(N - 2, u + R); i++) { const d = 1 - Math.hypot(i + .5 - u, j + .5 - v) / R; if (d <= 0) continue; const w = much * Math.min(1, d * 1.8), o = ((half * N + j) * N + i) * 4, s = this.sum; s[o] += cr * w; s[o + 1] += cg * w; s[o + 2] += cb * w; s[o + 3] += w; }
   }
   // a trail from a to b: half its width, how earthy it is (0 grey gravel, 1 forest earth). Red: metres inside its edge
-  way(ax, ay, bx, by, half, earth) {
+  way(ax, ay, bx, by, half, earth) { this.band(ax, ay, bx, by, half, (d, o, v) => { if (v > d[o]) { d[o] = v; d[o + 1] = earth * 255; } }); }
+  // calls put for each cell around the way from a to b, with how far inside its edge that lies, as the map says it: 255 for EDGE metres inside, 0 for as many outside
+  band(ax, ay, bx, by, half, put) {
     const d = this.map.image.data, R = half + EDGE, ux = bx - ax, uy = by - ay, ll = ux * ux + uy * uy || 1, X = this.x - HALF, Y = this.y - HALF, on = (v) => Math.min(N - 1, Math.max(0, Math.round(v / CELL - .5)));
     for (let j = on(Math.min(ay, by) - R - Y), j1 = on(Math.max(ay, by) + R - Y); j <= j1; j++) for (let i = on(Math.min(ax, bx) - R - X), i1 = on(Math.max(ax, bx) + R - X); i <= i1; i++) {
-      const x = X + (i + .5) * CELL - ax, y = Y + (j + .5) * CELL - ay, t = Math.min(1, Math.max(0, (x * ux + y * uy) / ll)), v = (half - Math.hypot(x - ux * t, y - uy * t) + EDGE) / (2 * EDGE) * 255, o = ((2 * N + j) * N + i) * 4; if (v > d[o]) { d[o] = Math.min(255, v); d[o + 1] = earth * 255; }
+      const x = X + (i + .5) * CELL - ax, y = Y + (j + .5) * CELL - ay, t = Math.min(1, Math.max(0, (x * ux + y * uy) / ll)); put(d, ((2 * N + j) * N + i) * 4, Math.min(255, (half - Math.hypot(x - ux * t, y - uy * t) + EDGE) / (2 * EDGE) * 255));
     }
   }
   // the bank of a lake from a to b. Blue: how close to the water, 1 at its edge, 0 from 4 m on
@@ -55,8 +57,8 @@ export class Litter {
     const d = this.map.image.data, ux = bx - ax, uy = by - ay, ll = ux * ux + uy * uy || 1, X = this.x - HALF, Y = this.y - HALF, on = (v) => Math.min(N - 1, Math.max(0, Math.round(v / CELL - .5)));
     for (let j = on(Math.min(ay, by) - 6 - Y), j1 = on(Math.max(ay, by) + 6 - Y); j <= j1; j++) for (let i = on(Math.min(ax, bx) - 6 - X), i1 = on(Math.max(ax, bx) + 6 - X); i <= i1; i++) { const x = X + (i + .5) * CELL - ax, y = Y + (j + .5) * CELL - ay, t = Math.min(1, Math.max(0, (x * ux + y * uy) / ll)), o = ((2 * N + j) * N + i) * 4 + 2; d[o] = Math.max(d[o], Math.min(255, (1.6 - Math.hypot(x - ux * t, y - uy * t) / 3.6) * 255)); }
   }
-  // paving within r metres of a place stays paving, although a trail meets it there
-  keep(x, y, r) { const d = this.map.image.data, u = (x - this.x + HALF) / CELL - .5, v = (y - this.y + HALF) / CELL - .5, R = r / CELL; for (let j = Math.max(0, Math.ceil(v - R)); j <= Math.min(N - 1, v + R); j++) for (let i = Math.max(0, Math.ceil(u - R)); i <= Math.min(N - 1, u + R); i++) if (Math.hypot(i - u, j - v) < R) d[((2 * N + j) * N + i) * 4 + 3] = 255; }
+  // a paved way from a to b stays paved, whatever trail crosses it or runs beside it. Alpha: metres inside its edge
+  keep(ax, ay, bx, by, half) { this.band(ax, ay, bx, by, half, (d, o, v) => { if (v > d[o + 3]) d[o + 3] = v; }); }
   // metres inside a trail, less than 0 beside it, -4 for further away
   inside(x, y) {
     const u = (x - this.x + HALF) / CELL - .5, v = (y - this.y + HALF) / CELL - .5, i = Math.floor(u), j = Math.floor(v); if (!this.trace || i < 0 || j < 0 || i > N - 2 || j > N - 2) return -EDGE; const d = this.map.image.data, o = ((2 * N + j) * N + i) * 4, f = u - i, g = v - j, w = N * 4;
@@ -74,8 +76,8 @@ export class Litter {
 export const WAYS = `
   vec3 way_ = vec3(-4., 0., 0.); if (uLitterAt.w > 1.5 && vert < .5 && (m == 2 || m == 3 || m == 6 || m == 8 || m == 9)) {
     vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; if (at_.x > .01 && at_.x < .99 && at_.y > .01 && at_.y < .99) {
-      vec4 w_ = texture(uLitter, vec2(at_.x, (at_.y + 2.) / 4.)); way_ = vec3(w_.r * 8. - 4., w_.g, w_.b);
-      if (way_.x > -2.5) { way_.x += (fbm(p * .55) - .5) * .8 + (vnoise(p * 2.9) - .5) * .4 + (vnoise(p * 11.) - .5) * .18; if (way_.x > 0.) m = 33; else if (w_.a < .5 && (m == 3 || m == 6 || m == 8)) m = way_.y > .3 ? 9 : 2; else if (m == 9 && way_.y < .3 && way_.x > -1.2 - 1.5 * vnoise(p * 1.7)) m = 2; }
+      vec4 w_ = texture(uLitter, vec2(at_.x, (at_.y + 2.) / 4.)); way_ = vec3(w_.r * 8. - 4., w_.g, w_.b); if (w_.a > .5 && (m == 3 || m == 6)) way_.x = -4.;      // paving stays
+      if (way_.x > -2.5) { way_.x += (fbm(p * .55) - .5) * .8 + (vnoise(p * 2.9) - .5) * .4 + (vnoise(p * 11.) - .5) * .18; if (way_.x > 0.) m = 33; else if (m == 3 || m == 6 || m == 8) m = way_.y > .3 ? 9 : 2; else if (m == 9 && way_.y < .3 && way_.x > -1.2 - 1.5 * vnoise(p * 1.7)) m = 2; }
     }
   }`;
 

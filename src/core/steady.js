@@ -6,6 +6,10 @@
 // and, once it has cooled, up again.
 const SMOOTH = .03, LOOK = 45, SOON = 18, CALM = 20, LONGEST = 600, HALF = 1000 / 30, AGAIN = 60;
 export const GOAL = 1000 / 60;
+// Pictures a second to choose from. `gap` is the least time from one to the next, a little short, so that a tick that comes early still counts: a screen
+// shows a picture only at its own ticks, so 60 are every second one of a screen with 120. More than the screen shows nobody can see.
+const RATES = { 30: { goal: HALF, gap: HALF }, 60: { goal: GOAL, gap: 14 }, 120: { goal: 1000 / 120, gap: 10 }, max: { goal: GOAL, gap: 0 } };
+export const rates = () => [['auto', 'Auto'], [30, '30'], [60, '60'], [120, '120'], ['max', 'Unlocked']];
 
 // The sharpness to start with: every dot the screen has, up to a number of dots the level can be expected to manage.
 export const start = (w, h, screen, most) => Math.min(screen, Math.max(.8, Math.sqrt(most * 1e6 / Math.max(1, w * h))));
@@ -47,15 +51,20 @@ export class Steady {
 // spare: before the first picture, and later in a pause or on the map. Down it goes at once. A level somebody chose stays, and only its
 // sharpness moves. A level without `dots` starts as sharp as it can be. A resolution somebody chose (`lines`, see above) stays too, whatever the level.
 const FINE = 1080, SPARE = .75, HOPELESS = 400;          // ms
+const PROOF = 10, SURE = .85, TICKS = 40;                // seconds of a calm 30 before room for 60 is believed, how many of the pictures have to show it, and how many are looked at
 export class Pace {
   // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
-  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, weak = false, store }) { this.weak = weak; this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = GOAL; this.wish = false; this.wait = AGAIN; this.held = 0; }
+  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, weak = false, store }) { this.weak = weak; this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = this.best = GOAL; this.wish = false; this.wait = AGAIN; this.held = 0; this.proof = PROOF; this.look(); }
+  look() { this.seen = this.quick = this.ticks = this.shown = 0; }
+  // rate: 'auto', or one of RATES. Only Auto holds a calm 30 by itself or saves power in a window that nobody uses: a number somebody chose stays
+  choose(rate) { this.rate = RATES[rate]; this.goal = this.best = this.rate?.goal ?? GOAL; this.back = this.held = 0; this.wait = AGAIN; this.top = this.last; this.tried = -1; }
+  get calm() { return this.goal > this.best; }
   size(w, h, screen) { this.short = Math.min(w, h); this.screen = screen; return this.lines === 1 ? screen : Math.min(screen, this.lines / this.short); }
   // chosen: 'auto' or a level. Returns the sharpness to begin with
   use(chosen, w, h, screen, at, lines = 0) {
-    if (lines !== this.lines) { this.lines = lines; this.goal = GOAL; this.top = this.last; this.tried = -1; }      // what was too much before may fit now
-    if (chosen !== this.chosen) { this.chosen = chosen; this.goal = GOAL; this.top = this.last; const was = this.names.indexOf(this.store?.get('level', '')); this.i = chosen !== 'auto' ? this.names.indexOf(chosen) : was < 0 ? this.first : Math.min(this.top, was); }
-    if (this.back && this.goal > GOAL) { at = this.back; this.back = 0; }
+    if (lines !== this.lines) { this.lines = lines; this.goal = this.best; this.top = this.last; this.tried = -1; }      // what was too much before may fit now
+    if (chosen !== this.chosen) { this.chosen = chosen; this.goal = this.best; this.top = this.last; const was = this.names.indexOf(this.store?.get('level', '')); this.i = chosen !== 'auto' ? this.names.indexOf(chosen) : was < 0 ? this.first : Math.min(this.top, was); }
+    if (this.back && this.calm) { at = this.back; this.back = 0; }
     this.wish = false; this.name = this.names[this.i]; const all = this.size(w, h, screen); if (lines) return this.steady.set({ cap: all, floor: all, goal: this.goal }); const q = this.levels[this.name], cap = Math.min(screen, this.most, q.dpr), fits = q.dots ? start(w, h, cap, q.dots) : cap, was = this.store?.get('sharp', {})[this.name];
     return this.steady.set({ cap, floor: Math.min(this.floor, Math.max(this.least, 720 / this.short)), at: at ?? (was ? Math.min(was, fits * 1.4) : fits), goal: this.goal });
   }
@@ -85,13 +94,22 @@ export class Pace {
   // Slow pictures may be the fault of another program that needs the graphics card for a while. So a calm 30 is left again after a minute, and
   // if that was too early it waits twice as long before the next try. In the same way a level that was too much may be tried again after ten calm minutes.
   frame(ms, own) {
-    if (this.goal > GOAL && ms < 1500 && (this.held += ms / 1000) > this.wait) { this.held = 0; this.wait = Math.min(LONGEST, this.wait * 2); this.goal = GOAL; this.back = this.steady.at; return 'level'; }
+    if (this.calm && ms < 1500) {
+      this.held += ms / 1000; const { room } = this;
+      if (room || this.held > this.wait && !this.slowScreen) { this.held = 0; if (room) this.proof = Math.min(LONGEST, this.proof * 3); else this.wait = Math.min(LONGEST, this.wait * 2); this.goal = this.best; this.back = this.steady.at; this.look(); return 'level'; }
+    }
     const r = this.steady.frame(ms, own); if (r === undefined) return;
     if (typeof r === 'number') { this.store?.set('sharp', { ...this.store.get('sharp', {}), [this.name]: +r.toFixed(3) }); return r; }
-    if (this.chosen !== 'auto') return; if (r === 'more') { if (this.goal > GOAL) return; this.wait = AGAIN; if (this.i >= this.top && this.top < this.last && (this.held += AGAIN) >= LONGEST) { this.held = 0; this.top++; } this.wish = this.i < this.top; return; }
-    if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (this.goal < HALF) { this.goal = HALF; this.held = 0; } else return;      // nothing lighter is left: a calm 30 is better than a restless 40
+    if (this.chosen !== 'auto') return; if (r === 'more') { if (this.calm) return; this.wait = AGAIN; this.proof = PROOF; if (this.i >= this.top && this.top < this.last && (this.held += AGAIN) >= LONGEST) { this.held = 0; this.top++; } this.wish = this.i < this.top; return; }
+    if (this.i > 0) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (!this.rate && this.goal < HALF) { this.goal = HALF; this.held = 0; this.look(); } else return;      // nothing lighter is left: a calm 30 is better than a restless 40
     this.store?.set('level', this.names[this.i]); return 'level';
   }
+  // While 30 are held on purpose the screen still ticks 60 times a second, and at the tick between two pictures the card says whether it has already drawn
+  // the last one. ready: true or false. If it nearly always has, there is room for 60, and nobody waits a minute for it. null: there was no tick between them,
+  // the device itself shows no more than 30, as an iPhone does to save its battery, and trying 60 would only be a stutter.
+  between(ready) { if (!this.calm) return; this.shown++; if (ready !== null) { this.ticks++; this.seen++; this.quick += ready; } if (this.shown > TICKS) { this.shown /= 2; this.ticks /= 2; } if (this.seen > TICKS) { this.seen /= 2; this.quick /= 2; } }
+  get room() { return this.held > this.proof && this.seen >= TICKS / 2 && this.quick > this.seen * SURE; }
+  get slowScreen() { return this.shown >= TICKS / 2 && this.ticks < this.shown * .2; }
   // the shortest time between two pictures, in ms. Nothing moves in a pause, and nobody looks closely at a window they are not using
-  gap(paused, away) { return paused || away || this.goal > GOAL ? HALF : 0; }
+  gap(paused, away) { return paused || this.calm || away && !this.rate ? HALF : this.rate?.gap ?? 0; }
 }

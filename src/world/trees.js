@@ -9,6 +9,7 @@ import { Litter, AROUND, STEP } from './litter.js';
 import { GUST } from './drift.js';
 import { KINDS, ROWS, table } from '../life/season.js';
 import { branches } from './branches.js';
+import { TreeShade } from './treeshade.js';
 
 const NEAR = 62, rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; let t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
@@ -90,7 +91,7 @@ const NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(
 const ANY = (list, v) => list.map((n, i) => n ? `step(${i - .5}, ${v}) * step(${v}, ${i + .5})` : '').filter(Boolean).join(' + ');      // 1 where v is one of the marked columns
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
-const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
+const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
 export function model(kind, seed, leafy = LEAFY) {
@@ -218,8 +219,9 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     this.near = models.map((m) => [new Pool(scene, m.leaf, leafMat, 260, { covers: true }), new Pool(scene, m.wood, woodMat, 260, { stays: true }), ...(m.fine ? [new Pool(scene, m.fine, fineMat, 260)] : [])]);
     // the shadow follows the season too
     const dark = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .42, side: THREE.DoubleSide }); dark.customProgramCacheKey = () => 'leafshade';
-    dark.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;').replace('#include <alphatest_fragment>', `if (diffuseColor.a < (vMapUv.x > .5 ? alphaTest : ${THERE})) discard;`); Object.assign(q.uniforms, year, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}\n${YEAR}\nattribute float pick; attribute vec4 tone; varying float vFill;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', 'sd_ = tone.x;')} ${CARD} vFill = fill_;`); }; const thin = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .3, side: THREE.DoubleSide }); thin.customProgramCacheKey = () => 'twigshade';
-    thin.onBeforeCompile = (q) => { Object.assign(q.uniforms, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', '')}`); };
+    dark.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;').replace('#include <alphatest_fragment>', `if (diffuseColor.a < (vMapUv.x > .5 ? alphaTest : ${THERE})) discard;`); Object.assign(q.uniforms, year, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}\n${YEAR}\nattribute float pick; attribute vec4 tone; varying float vFill;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', 'sd_ = tone.x;')} ${CARD} vFill = fill_;`); }; const thin = new THREE.MeshDepthMaterial({ map: this.map, side: THREE.DoubleSide }); thin.customProgramCacheKey = () => 'twigshade';
+    thin.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', 'if (diffuseColor.a < .4) discard;');      // said here, because three.js gives a shadow the alphaTest of the material that is seen, and twigs are blended
+      Object.assign(q.uniforms, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', '')}`); };
     for (const [l, , f] of this.near) { l.m.customDepthMaterial = dark; if (f) { f.m.customDepthMaterial = thin; f.m.renderOrder = AFTER + .9; } }
     this.bake(renderer, models);
     // one card per tree, turned to the viewer in the vertex shader
@@ -265,6 +267,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
       float crown_ = ${CROWN('vRoot + vec3(0., vTall * .6 + 4., 0.)')}; occ = mix(mix(.9, mix(.66, 1., con), full_), 1., up_) * mix(mix(.44, .85, con), 1., in_) * mix(.92, mix(2.8, mix(2.78, 3.1, high_) * (1. + .66 * veiled()), con), full_) * mix(crown_, pow(crown_, 1.35) * ${VEILED}, full_); bounce_ = mix(1., .65, full_); occS = mix(.3, .08, con) * mix(1., crown_, full_); rough_ = .8; gloss = .3 * (1. - con) * full_; ${DARK('full_ * (1. - petal_) * (1. - wood_)')} ${GLOW('(1. - .5 * red_) * mix(1., kinds_.x * (.5 + .5 * full_), con) * mix(.5, .85, up_) * mix(.4, 1., in_) * full_ * (1. - wood_)', 'vec3(vRoot.x, vRoot.y + vTall * 1.05, vRoot.z)', 'con', 'petal_')}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(fN, 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .25);',
     });
+    this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
     this.scene = scene; this.lots = new Set(); this.litter = new Litter();
   }
 
@@ -295,10 +298,15 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
   shown(all) { if (this.every) return all; const o = []; for (let i = 0; i < all.length; i += 6) if (!(all[i + 5] & 64)) o.push(...all.subarray(i, i + 6)); return new Float32Array(o); }
   seed(x, y) { return Math.abs(Math.sin(x * 39.346 + y * 11.135) * 24634.6345) % 1 * .98; }
 
+  // what a picture of a tree needs to know: tree o of the list `trees` as number i of the lists `at` and `dim`
+  entry(trees, o, at, dim, i) {
+    const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * WIDE[VARIANTS[v][0]]; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
+  }
+
   tileMesh(all) {                                      // distance cards for one tile; `every` also shows the ones left out
     const trees = this.shown(all), n = trees.length / 6, at = new Float32Array(n * 4), dim = new Float32Array(n * 3), g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
     const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity]; for (let i = 0, o = 0, q = 0, e = 0; i < n; i++, o += 6, q += 4, e += 3) {
-      const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[q] = x; at[q + 1] = z; at[q + 2] = -y; at[q + 3] = h; dim[e] = r * WIDE[VARIANTS[v][0]]; dim[e + 1] = v; dim[e + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
+      this.entry(trees, o, at, dim, i); const x = at[q], z = at[q + 1], y = -at[q + 2], h = at[q + 3];
       if (x < low[0]) low[0] = x; if (x > high[0]) high[0] = x; if (z < low[1]) low[1] = z; if (z + h > high[1]) high[1] = z + h; if (-y < low[2]) low[2] = -y; if (-y > high[2]) high[2] = -y;
     } const bb = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3)); g.instanceCount = n; g.boundingSphere = bb.expandByScalar(8).getBoundingSphere(new THREE.Sphere());
@@ -331,13 +339,13 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
 
   update(x, y, up = 0) {
     this.fall(x, y); this.arrange(x, y);
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) return; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) return this.shade.look(this, x, y); this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js
     VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
     for (const p of this.near.flat()) p.begin();
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
       const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    list.sort((a, b) => a[0] - b[0]); const R = this.reachU.value = full ? full.fit(list, x, y) : most; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < 48);      // the nearest first: what they hide is not worked out
-    for (const p of this.near.flat()) p.end();
+    list.sort((a, b) => a[0] - b[0]); const R = this.reachU.value = full ? full.fit(list, x, y) : most; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
+    for (const p of this.near.flat()) p.end(); this.shade.update(this, x, y, up, full ? R + 5 : Math.min(CAST, most + 5));
   }
 }

@@ -38,6 +38,12 @@ test('after another program took the graphics card for a while, 60 comes back by
     run(60, 60); assert.equal(p.goal, 1000 / 30); assert.ok(run(30, 60) < 21); run(900, 6); assert.ok(run(20, 6) > 59); assert.equal(p.name, 'phone'); assert.equal(p.wish, true); }
   const view = [390, 844, 3], cost = (l, at) => 20 + 3 * at * at, p = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2 }); p.use('auto', ...view); live(p, 600, cost, view); const at = p.steady.at; let less = 0, n = 0; for (let t = 0; t < 1800;) { const ms = Math.max(p.gap(), Math.ceil(cost(p.name, p.steady.at) * .06) * 50 / 3); t += ms / 1000; n++; if (p.steady.at < at * .9) less++; if (p.frame(ms) === 'level') p.use('auto', ...view, p.steady.at); } assert.ok(less / n < .01, `${less} of ${n} pictures coarser`);
 });
+test('a calm 30 ends after ten seconds where the card proves that it has room, and a device that shows only 30 is never bothered', () => {
+  const view = [390, 844, 3], held = () => { const p = new Pace(LEVELS, { first: 'low', floor: 1.2, most: 2 }); p.use('auto', ...view); for (let i = 0; i < 900 && p.goal < 20; i++) if (p.frame(60) === 'level') p.use('auto', ...view, p.steady.at); assert.equal(p.goal, 1000 / 30); return p; };
+  const wait = (p, ready, most = 3000) => { let t = 0; while (p.goal > 20 && t < most) { p.between(ready); t += 1 / 30; if (p.frame(1000 / 30) === 'level') p.use('auto', ...view, p.steady.at); } return t; };
+  const room = held(); assert.ok(wait(room, true) < 11); for (let i = 0; i < 900 && room.goal < 20; i++) if (room.frame(60) === 'level') room.use('auto', ...view, room.steady.at); const again = wait(room, true); assert.ok(again > 29 && again < 31, `it was wrong once, so the proof has to last longer: ${again}`);
+  assert.ok(wait(held(), false) > 59, 'no room: only the try after a minute'); assert.ok(wait(held(), null) >= 3000, 'no tick between two pictures: the screen itself shows 30');
+});
 test('a chosen level stays, ultra starts as sharp as the screen, and a pause draws half as often', () => {
   const p = new Pace(LEVELS, { first: 'high' }); p.use('high', 1710, 1023, 2); live(p, 60, () => 40); assert.equal(p.name, 'high'); assert.equal(p.use('ultra', 1710, 1023, 2), 2); live(p, 60, () => 10); assert.equal(p.steady.at, 2); live(p, 60, () => 60); assert.equal(p.name, 'ultra'); assert.ok(p.steady.at < 1);
   assert.equal(p.gap(false, false), 0); assert.ok(p.gap(true, false) > 30 && p.gap(false, true) > 30);
@@ -107,4 +113,10 @@ test('what people chose before becomes the size that comes closest', () => {
 test('without a graphics card nobody waits for trial pictures: one says enough, two where a card should be, and one slow picture alone decides nothing', () => {
   const run = (o, cost) => { const p = new Pace(LEVELS, { first: 'low', top: 'high', least: .66, store: keep(), ...o }); p.use('auto', 1280, 720, 1); let n = 0; const at = p.settle((at) => { n++; return cost(at, n); }, () => p.use('auto', 1280, 720, 1)); return [p.name, +at.toFixed(2), n]; };
   assert.deepEqual(run({ weak: true, first: 'phone', top: 'phone' }, () => 3000).slice(1), [.9, 1]); const [, at, n] = run({}, () => 3000); assert.ok(at <= 1 && n <= 2, `${at} after ${n}`); const quick = run({}, (at, n) => n === 1 ? 900 : 2 + at); assert.equal(quick[0], 'high');
+});
+test('a chosen frame rate: 30 and 60 are even on any screen, nothing is held back or slowed down by itself, and Auto is as before', () => {
+  const rhythm = (rate, hz) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('auto', 1710, 1023, 2); let last = 0; const gaps = new Set(); for (let i = 1; i < 600; i++) { const now = i * 1000 / hz; if (now - last < p.gap(false, false) - 4) continue; gaps.add(Math.round((now - last) * hz / 1000)); last = now; } return [...gaps]; };
+  assert.deepEqual([rhythm(30, 60), rhythm(60, 60), rhythm(120, 60), rhythm('max', 60)], [[2], [1], [1], [1]]); assert.deepEqual([rhythm(30, 120), rhythm(60, 120), rhythm(120, 120), rhythm('max', 120), rhythm('auto', 120)], [[4], [2], [1], [1], [1]]);
+  const slow = (rate) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('auto', 390, 844, 3); live(p, 60, () => 24, [390, 844, 3]); return p; };
+  assert.ok(slow('auto').calm); for (const r of [30, 60, 120, 'max']) assert.ok(!slow(r).calm, `${r}`); assert.ok(slow('max').gap(true, false) > 30); assert.equal(slow('max').gap(false, true), 0); assert.ok(slow('auto').gap(false, true) > 30);
 });

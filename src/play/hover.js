@@ -6,7 +6,7 @@
 //   pitch 1 tilt ahead, -1 tilt back    turn  round to that side       side   bank and slide to that side (Q and E)
 // The setting that turns the stick of the plane round (flip) is undone here: forward on the arrows is always forward.
 //   go    1 up, -1 down                 hard  the steepest bank        fast   much faster
-import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js';
+import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
 const G = 9.81, DEG = Math.PI / 180, STEP = 1 / 120, HOVER = .5, NOTCH = .08;      // where the throttle holds the height, and how wide that notch is
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -64,7 +64,7 @@ function step(r, f, dt, inp) {
 
   // ---- up and down: slow, with a soft cushion of air near the ground
   // the throttle alone decides over up and down, whatever the tilt does. With speed it sinks faster, more so nose down, or S would only make a flat glide of it
-  let up; const more = .15 * f.bold; if (g && !f.home) { f.hold = null; up = g > 0 ? g * S.climb * ((boost ? 1.8 : 1) + more) * (1 - smooth(S.ceiling - 120, S.ceiling, r.z)) : g * S.sink * (1 + more + smooth(8, 56, vF) * (.8 + .5 * Math.max(0, lead))); }
+  let up; const more = .15 * f.bold; if (g && !f.home) { f.hold = null; up = g > 0 ? g * S.climb * ((boost ? 1.8 : 1) + more) * thin(r) : g * S.sink * (1 + more + smooth(8, 56, vF) * (.8 + .5 * Math.max(0, lead))); }
   else if (f.hold === null && !f.home && Math.abs(f.vz) > 2.5) up = 0;      // let go: first it stops, and then it keeps the height where it stopped, so that it never swings back
   else { f.hold ??= r.z + f.vz * .52; up = clamp((f.hold - r.z) * 1.7, -2.5, f.home ? 12 : 2.5); }
   if (up < 0) up = Math.max(up, -(.5 + Math.max(0, h) * .42));
@@ -135,7 +135,7 @@ export function free(r) { if (!Number.isFinite(r.x + r.y)) { const h = r.stall('
 // After a reload: standing where it stood, or in the air at the same place and speed
 export function again(r, s) {
   if (!s.up) { settle(r, s.x, s.y, s.a, s.z); return r.fl.up || Math.abs(r.z - s.z) > 1.5 ? 'moved' : 'same'; }
-  const e = r.sky.e, far = r.spec.roam + 600; r.x = clamp(s.x, e[0] - far, e[2] + far); r.y = clamp(s.y, e[1] - far, e[3] + far); r.a = wrap(s.a); const f = lift(r); r.z = clamp(s.z, r.sky.sea + .3, r.spec.ceiling); Object.assign(f, { up: true, ground: false, gas: HOVER, power: 1 }); const v = clamp(s.v, -30, 200); f.vx = Math.cos(r.a) * v; f.vy = Math.sin(r.a) * v; r.v = v;
+  const e = r.sky.e, far = r.spec.roam + 600; r.x = clamp(s.x, e[0] - far, e[2] + far); r.y = clamp(s.y, e[1] - far, e[3] + far); r.a = wrap(s.a); const f = lift(r); r.z = clamp(s.z, r.sky.sea + .3, summit(r)); Object.assign(f, { up: true, ground: false, gas: HOVER, power: 1 }); const v = clamp(s.v, -30, 200); f.vx = Math.cos(r.a) * v; f.vy = Math.sin(r.a) * v; r.v = v;
   if (room(r, r.x, r.y, r.z)) { f.hold = r.z; return 'same'; } f.vx = f.vy = r.v = 0; air(r, f, r.z); return 'moved';
 }
 

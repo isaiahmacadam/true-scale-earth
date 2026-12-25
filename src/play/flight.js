@@ -7,7 +7,7 @@
 //   pitch 1 nose up, -1 nose down or stay down   turn  bank to that side           sharp a steeper bank
 //   go    1 faster, take off    -1 slower, brake on the water, settle             fast  much faster
 //   hop   Space: as long as it is held, the nose goes on to almost straight up or down
-import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js';
+import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js'; import { summit, thin } from './height.js';
 const G = 9.81, AIR = 1.2, DEG = Math.PI / 180, STEP = 1 / 120;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -40,7 +40,7 @@ function settled(r, s) { const z = r.t && floor(r, s.x, s.y, s.z); if (afloat(r,
 export function aloft(r, s) {
   const S = r.spec, { sky } = r, e = sky.e; if (s.ground && settled(r, s)) return 'same'; if (!s.up) { const w = sky.water(s.x, s.y); if (w !== null && sky.top(s.x, s.y) < w + .5) { float(r, s.x, s.y, s.a); return 'same'; } const o = sky.open(s.x, s.y); if (!o) return null; float(r, o.x, o.y, o.a); return 'moved'; }
   const f = launch(r), far = S.roam + 1500; r.x = clamp(s.x, e[0] - far, e[2] + far); r.y = clamp(s.y, e[1] - far, e[3] + far); r.a = wrap(s.a); r.v = clamp(s.v, S.slow, 300); f.gas = s.gas ?? throttle(S, r.v); r.pitch = r.lean = 0; r.left = 0; r.drive = 0; f.up = true; f.power = .5; f.wet = sky.water(r.x, r.y);
-  const roof = sky.top(r.x, r.y), low = roof + (f.wet === null || roof > f.wet + .5 ? 4 : 1); r.z = clamp(s.z, low, Math.max(low, S.ceiling)); const z = r.z;
+  const roof = sky.top(r.x, r.y), low = roof + (f.wet === null || roof > f.wet + .5 ? 4 : 1); r.z = clamp(s.z, low, Math.max(low, summit(r))); const z = r.z;
   for (let up = 0; up <= 400; up += 20) for (let k = 0; k < 24; k++) { r.z = z + up; r.a = wrap(s.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12); if (!free(sky, r.x, r.y, r.z, r.a, r.v * 5)) continue; f.hold = r.z; return up || k || Math.abs(z - s.z) > 1 ? 'moved' : 'same'; }
   return null;
 }
@@ -82,9 +82,9 @@ function wing(r, f, dt, inp) {
   const slowly = landing ? 0 : 1, load = 1 / Math.max(.25, Math.cos(f.bank)); if (r.v < vs * Math.sqrt(Math.min(load, 2.6)) * .99 && slowly) { if (!f.stall) { f.fell = 1; f.side = f.bank > .02 ? 1 : -1; } f.stall = 1; f.hold = null; } else if (r.v > vs * 1.16 || !slowly) f.stall = 0; f.fell = Math.max(0, f.fell - dt * .4); f.shake += (slowly * Math.max(f.stall, 1 - smooth(vs * 1.02, vs * 1.13, r.v)) - f.shake) * Math.min(1, dt * 7); f.drop += (f.stall * f.side - f.drop) * Math.min(1, dt * 1.6); if (f.shake > .3) r.note = 'slow';
   // The nose: it moves as long as the key is held, up to a limit, and comes back to level by itself. The limit is the climb the
   // engine can keep up, and more as long as there is speed to spend, so a long climb settles at a gentle one.
-  const keen = mix(.6, 1, smooth(S.slow, S.cruise, r.v)) + .4 * smooth(S.cruise, 92, r.v), turnRate = Math.min(S.nimble * DEG * keen, 32 / Math.max(r.v, 30)), high = S.nose * DEG * (1 - .4 * smooth(S.fast, S.boost, r.v)) * (1 - smooth(S.ceiling - 260, S.ceiling, r.z)) * steepest(S, r.v, f.gas, Math.max(0, go), inp.fast && !back), p = Math.abs(f.stick) < .02 ? 0 : f.stick;
+  const keen = mix(.6, 1, smooth(S.slow, S.cruise, r.v)) + .4 * smooth(S.cruise, 92, r.v), turnRate = Math.min(S.nimble * DEG * keen, 32 / Math.max(r.v, 30)), air = thin(r), high = S.nose * DEG * (1 - .4 * smooth(S.fast, S.boost, r.v)) * air * steepest(S, r.v, f.gas, Math.max(0, go), inp.fast && !back), p = Math.abs(f.stick) < .02 ? 0 : f.stick;
   // Space: the nose goes on, almost straight up or down, and sooner. Nothing pays for it but the speed there is
-  const bold = f.bold = clamp(f.bold + (inp.hop && !back ? dt * 4 : -dt * 1.6), 0, 1), up = mix(high, S.loop * DEG * (1 - smooth(S.ceiling - 260, S.ceiling, r.z)), bold), down = -mix(S.dive, S.loop, bold) * DEG, share = Math.min(1, Math.abs(p) * 1.15), rate = mix(turnRate, Math.min(S.swift * DEG, 44 / Math.max(r.v, 30)), bold);
+  const bold = f.bold = clamp(f.bold + (inp.hop && !back ? dt * 4 : -dt * 1.6), 0, 1), up = mix(high, S.loop * DEG * air, bold), down = -mix(S.dive, S.loop, bold) * DEG, share = Math.min(1, Math.abs(p) * 1.15), rate = mix(turnRate, Math.min(S.swift * DEG, 44 / Math.max(r.v, 30)), bold);
   if (p < 0) f.least = -1e9; const reach = p > 0 ? up * share : down * share; if (p && (p > 0 ? f.ask < reach : f.ask > reach)) { f.ask += p * rate * (p * f.ask < 0 ? mix(2.2, 1.2, bold) : 1) * (p > 0 ? 1 - .5 * f.shake : 1) * dt; f.ask = p > 0 ? Math.min(f.ask, reach) : Math.max(f.ask, reach); } else f.ask *= 1 - Math.min(1, dt * 1.9); if (p) f.hold = null; f.ask = clamp(f.ask, down, up);
   if (r.z > f.least) f.least = -1e9; let vz = r.v * Math.sin(f.ask); if (!p && !f.steep && Math.abs(f.ask) < 1.4 * DEG) { f.hold ??= Math.max(r.z + f.vz * .55, go < 0 ? -1e9 : f.least); vz = clamp((f.hold - r.z) * .6, -2.5, 4); }
   // low over open water with the throttle back it settles softly by itself. The nose, held up or down, always has the last word

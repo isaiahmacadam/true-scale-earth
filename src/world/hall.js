@@ -17,7 +17,7 @@ export const BULB = 2, DAY = 3;
 // lamps: { u0, du, nu, v: [rows], h (above the floor), warm: colour, power }. The rows have to be the same distance apart.
 export function hallMaterial(H, { u0, du, nu, v, h, warm = [1, .80, .56], power = 1 }) {
   const c = Math.cos(H.a), s = Math.sin(H.a), n = (x) => x.toFixed(4), dv = v.length > 1 ? v[1] - v[0] : 9;
-  return kitMaterial({ key: `hall${H.x}${H.y}`, slim: true, finish: `${FINISHES}\nocc = .30; occS = .25;`, std: { side: THREE.DoubleSide }, patch: {
+  return kitMaterial({ key: `hall${H.x}${H.y}`, slim: true, indoors: true, finish: `${FINISHES}\nocc = .30; occS = .25;`, std: { side: THREE.DoubleSide }, patch: {
     fPars: `${WILD}varying vec4 vKit; varying vec3 vTone; vec3 gRel;
     vec3 hallLight(vec3 p, vec3 n){
       vec2 r = vec2(p.x - ${n(H.x)}, -p.z - ${n(H.y)}), q = vec2(dot(r, vec2(${n(c)}, ${n(s)})), dot(r, vec2(${n(-s)}, ${n(c)}))), cell = vec2(${n(du)}, ${n(dv)}), g = (q - vec2(${n(u0)}, ${n(v[0])})) / cell, i = floor(g); float up = ${n(H.z + h)} - p.y, sum = 0.;

@@ -78,17 +78,21 @@ vec4 picturedAt(vec3 spot, float water, float soft, float way, float sure){
 
 const COPY = `${UNDO} layout(location = 0) out vec4 o; void main(){ ivec2 i = ivec2(gl_FragCoord.xy) * 2, m = textureSize(tColour, 0) - 1; vec3 c = texture(tColour, (vec2(i) + 1.) / vec2(m + 1)).rgb; o = vec4(undo(c), min(far_(texelFetch(tDepth, min(i, m), 0).r), 6e4)); }`;
 
+// While the start or a pause gets surfaces ready, a few things are drawn alone, by a camera on a layer of their own (only() in core/warm.js). The water would
+// mirror that nearly empty picture in the next one: boats and trees gone from it for a moment. So only a picture of the whole city is kept, as in core/kept.js.
+const whole = (camera) => camera.layers.mask === 1;
+
 export class Past {
   constructor(renderer, finish) { this.r = renderer; this.f = finish; this.size = new THREE.Vector2(); if (finish) { this.mat = finish.make(finish.reads + COPY); finish.after = (c) => this.keep(c); } }
   aim(camera) { U.uPastFrom.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
   // right after the city was drawn into the buffer of finish.js
   keep(camera) {
-    const f = this.f, w = Math.ceil(f.w / 2), h = Math.ceil(f.h / 2); if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }); U.uPast.value = this.rt.texture; }
+    if (!whole(camera)) return; const f = this.f, w = Math.ceil(f.w / 2), h = Math.ceil(f.h / 2); if (!this.rt || this.rt.width !== w || this.rt.height !== h) { this.rt?.dispose(); this.rt = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter }); U.uPast.value = this.rt.texture; }
     U.uPastLight.value = this.r.toneMappingExposure; f.pass(this.mat, this.rt); U.uPastIs.value = 1; this.aim(camera);
   }
   // on a phone: right after the city was drawn to the screen
   copy(camera) {
-    const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = new THREE.FramebufferTexture(w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t; }
+    if (!whole(camera)) return; const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = new THREE.FramebufferTexture(w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t; }
     this.r.copyFramebufferToTexture(this.t); const gl = this.r.getContext(); this.r.state.bindTexture(gl.TEXTURE_2D, this.r.properties.get(this.t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); U.uPastLight.value = this.r.toneMappingExposure; U.uPastIs.value = 2; this.aim(camera);
   }
 }

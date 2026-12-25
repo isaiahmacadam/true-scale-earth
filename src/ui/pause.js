@@ -21,7 +21,7 @@ body:has(.halt) #view { transition: translate .32s ease; } body:has(.paused) #vi
 const SHEET = import.meta.env?.VITE_PAUSE === 'sheet', LINE = `
 .halt-line { position: absolute; left: 50%; bottom: calc(max(20px, var(--sb)) + 6px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 14px; max-width: calc(var(--w) * .56); padding: 9px 16px; border-radius: 12px; background: rgba(12, 24, 31, .82); font-size: 13.5px; font-variant-numeric: tabular-nums; pointer-events: auto; }
 .halt-line:not(.paused) { display: none; } .halt-line button { background: var(--go); color: #0c1f0a; font-weight: 700; padding: 7px 14px; border-radius: 9px; } .is-touch .halt-line { bottom: max(14px, var(--sb)); } .is-touch .halt-line button { min-height: 44px; padding: 0 18px; }`;
-const LAST = 400, SKY = { clear: 'Clear', cloudy: 'Cloudy', rain: 'Rain' };       // ms until the sheet has slid away
+const LAST = 400, SKY = { clear: 'Clear', cloudy: 'Cloudy', fog: 'Fog', rain: 'Rain' };       // ms until the sheet has slid away
 // the print of a webbed foot, its toes pointing up: the skin between the toes, then toes and heel. And a walk of eight across the paper
 const FOOT = '<path class="web" d="M-12-9Q-5-8 0-15 5-8 12-9L0 7z"/><path d="M0 10V-17M0 7-13-10M0 7 13-10"/>';
 const WALK = Array.from({ length: 8 }, (_, i) => { const t = i / 7, a = Math.atan2(200 * (.55 + .9 * t), 370), s = i % 2 ? 13 : -13; return [38 + 370 * t + Math.sin(a) * s, 252 - 200 * (.55 * t + .45 * t * t) + Math.cos(a) * s, 90 - a * 57.3]; });
@@ -33,11 +33,15 @@ export function words(city, d, gull) {
   const { name = 'The seagull', pause: p = {} } = gull.place, n = gull.lunch.score, best = Math.max(n, gull.best || 0); return { game: p.game || 'Seagull Simulator', title: p.title || `${name}’s World`, what: p.what || 'A true-scale simulation of being a gull.', go: p.go || 'Keep going', here: [d.hood || city, [d.hood && city, d.time].filter(Boolean).join(', ')], now: [`${n} ${n === 1 ? 'point' : 'points'}`, best ? `Best: ${best}` : sky], spot: d.spot, prints: true };
 }
 
+const line = (d, esc) => [d.street, d.hood, d.time, d.weather, d.spot].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join(''), pair = (w, esc) => [w.here, w.now].map(([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`).join('');
+// the hour or the weather was changed during the pause: the sheet stays and says so
+export function renew(ui, e, d, { esc }) { const s = e.querySelector('.spot'); if (s) return void (s.innerHTML = pair(words(ui.man.name, d, d.gull), esc)); for (const o of e.querySelectorAll('span')) o.remove(); e.querySelector('b').insertAdjacentHTML('afterend', ` ${line(d, esc)}`); }
+
 export function halt(ui, d, { el, esc }) {
   if (!document.getElementById('halt')) document.head.append(Object.assign(document.createElement('style'), { id: 'halt', textContent: SHEET ? STYLE : LINE }));
-  if (!SHEET) { const e = el(`<div class="halt-line paused" role="dialog" aria-label="Paused"><b>Paused</b> ${[d.street, d.hood, d.time, d.weather, d.spot].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('')}<button class="go">Keep going</button></div>`); e.querySelector('.go').onclick = () => ui.on.pause(false); ui.root.append(e); return e; }
-  const w = words(ui.man.name, d, d.gull), two = ([a, b]) => `<div><b>${esc(a)}</b><span>${esc(b)}</span></div>`, prints = w.prints ? `<svg viewBox="0 0 450 290" aria-hidden="true">${WALK.map(([x, y, a]) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(1.25)">${FOOT}</g>`).join('')}</svg>` : '';
-  const e = el(`<section class="halt paused" role="dialog" aria-label="Paused"><p class="name">${esc(w.game)}<span>Paused</span></p><div class="way">${prints}</div><h1><span>${esc(w.title)}</span></h1><p class="what">${esc(w.what)}</p><button class="go">${esc(w.go)}</button><div class="spot">${two(w.here)}${two(w.now)}</div><p class="foot">${esc(w.spot)}</p></section>`);
+  if (!SHEET) { const e = el(`<div class="halt-line paused" role="dialog" aria-label="Paused"><b>Paused</b> ${line(d, esc)}<button class="go">Keep going</button></div>`); e.querySelector('.go').onclick = () => ui.on.pause(false); ui.root.append(e); return e; }
+  const w = words(ui.man.name, d, d.gull), prints = w.prints ? `<svg viewBox="0 0 450 290" aria-hidden="true">${WALK.map(([x, y, a]) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${a.toFixed(1)}) scale(1.25)">${FOOT}</g>`).join('')}</svg>` : '';
+  const e = el(`<section class="halt paused" role="dialog" aria-label="Paused"><p class="name">${esc(w.game)}<span>Paused</span></p><div class="way">${prints}</div><h1><span>${esc(w.title)}</span></h1><p class="what">${esc(w.what)}</p><button class="go">${esc(w.go)}</button><div class="spot">${pair(w, esc)}</div><p class="foot">${esc(w.spot)}</p></section>`);
   e.querySelector('.go').onclick = () => ui.on.pause(false); ui.root.append(e);
   // the name is as wide as the button, whatever the city is called: its width for each point of its size
   const h = e.querySelector('h1'); h.style.fontSize = '100px'; h.style.setProperty('--wide', Math.max(1, h.firstElementChild.getClientRects().length ? h.firstElementChild.offsetWidth / 100 : 4)); h.style.fontSize = ''; return e;

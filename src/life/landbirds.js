@@ -68,9 +68,9 @@ export class LandBirds {
   looks(kind, month) { const r = this.w.rnd(); return kind === 'starling' ? +(month > 2 && month < 9) : kind === 'pigeon' ? r < .55 ? 0 : r < .84 ? 1 : r < .93 ? 2 : 3 : kind === 'robin' || kind === 'junco' ? +(r < .45) : 0; }
 
   flock(f, dt, me) {
-    const W = this.w; f.rest -= dt; let near = 0, by = null; for (const t of W.threats) for (const b of f.birds) { if (b.path) continue; const q = (f.K.shy + t[3] * .85) / max(.1, hypot(t[0] - b.x, t[1] - b.y, (t[2] - b.z) * .8)); if (q > near) { near = q; by = t; } }
+    const W = this.w; f.rest -= dt; let near = 0, by = null; for (const t of W.threats) for (const b of f.birds) { if (b.path || b.z > t[2] + 9) continue; const q = (f.K.shy + t[3] * .85) / max(.1, hypot(t[0] - b.x, t[1] - b.y, (t[2] - b.z) * .8)); if (q > near) { near = q; by = t; } }
     if (near > 1 && !f.birds.some((b) => b.path)) { if ((f.tried = (f.tried ?? 0) - dt) < 0) { f.tried = .4; f.scares++; this.leave(f, by, f.scares > 3); } } else if ((f.rest < 0 || !f.up) && f.birds.every((b) => !b.path)) { f.rest = W.rnd(35, 110); this.leave(f, null, !f.up || W.rnd() < .25); }
-    for (const b of f.birds) b.path ? this.fly(b, f, dt) : f.on === 'lamp' ? this.sit(b, dt) : this.walk(b, f, dt, by, near);
+    for (const b of f.birds) b.path ? this.fly(b, f, dt) : b.act ? b.act(dt) : f.on === 'lamp' ? this.sit(b, dt) : this.walk(b, f, dt, by, near);
   }
   // Up together, and down again at another place, or away over the roofs. A flock that finds no way stays where it is.
   leave(f, by, away) {

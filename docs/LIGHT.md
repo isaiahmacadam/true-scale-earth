@@ -11,6 +11,8 @@ You add no lamps for any of this, and it costs you nothing:
 - **Shade is never one even tone.** Between tall buildings it is darker than on open ground, it opens up with height, and it is darkest at the foot of a wall (`skyOpen()`, `wallOpen()`).
 - **Sunlit walls light the shade across the street** and make it a little warmer (`thrown()`). The game works out where the sun falls for the whole city each time the sun has moved (`src/world/shade.js`).
 - **The edge of a shadow** is sharp close to what casts it and soft far below a tower (`castFar()`).
+- **Every date has its own clear sky** (`src/life/skies.js`): where the clouds are, how golden a sunrise is, and on some mornings a little mist on the water. The same date always looks the same.
+- **Fog** is a weather that people choose. It lies low, so towers and bridges stand out of it, it is thinner in the streets, and it lifts towards noon (`fogged()` in `src/core/shared.js`). Everything that uses `patch()` is in it by itself. A shader of your own calls `haze()` last, and one that only draws a light multiplies it by `exp(-fogOn(cameraPosition, place))`.
 - **Where things touch** there is a narrow soft shade (`src/world/finish.js`), except on phones.
 - **At night** street lamps and shop windows light what is near them, and the rest stays dark. Lamps make pools on the ground, and the light fades up the walls beside them (`src/world/lamps.js`, `lampLight()`). Unlit rooms are nearly black, and no two lit ones are the same. Dark paint is not a black hole: its smooth coat mirrors a little of the street (`node tools/check-dark-fronts.mjs`).
 

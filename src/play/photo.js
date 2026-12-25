@@ -1,32 +1,39 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Photo mode, from the settings: everything stands still, and the camera floats a little way off to find a picture. It is no way to
+// Photo mode, from the settings: everything stands still until somebody lets it play, and the camera floats a little way off to find a picture. It is no way to
 // get around: it stays within REACH of the player, goes through no wall, floor or roof, and closing it carries on from where the player
 // stands. The player is never touched. The light can be that of any other hour, only for the picture. Loaded when somebody opens it.
 import { Float, lens, framing } from './float.js';
 import { PAST } from './input.js';
-import { B } from './pad.js';
-import { U } from '../core/shared.js';
-import { clock, dateOf } from '../life/calendar.js';
+import { B } from './pad.js'; import { eyes } from './mouse.js';
+import { Still } from './still.js';
+import { seasonsOf } from './seasons.js';
+import { clock, daylight, stillLight } from '../life/calendar.js';
 import './photo.css';
 
-const RAD = Math.PI / 180, IDLE = 6, PER = 3,             // seconds until the buttons fade, and hours of the day that pass in a second of holding a key
+const IDLE = 6, PER = 3,             // seconds until the buttons fade, and hours of the day that pass in a second of holding a key
+  MOST = 9.5e6,                                          // dots of a saved picture: more would not fit into the memory of many a graphics card
+  STILL = .4, AT_REST = { go: 0, turn: 0, pitch: 0, sharp: 0, fast: false, hop: false, lever: null, glance: [0, 0] },      // m/s: slower than this is standing still; and hands off for a boat that only rides the waves
   cap = (key, button) => `<kbd class="kb">${key}</kbd><kbd class="pb">${button}</kbd>`, el = (h) => { const t = document.createElement('template'); t.innerHTML = h; return t.content.firstElementChild; };
 
 export class Photo {
   constructor(g) {
     this.g = g; const c = g.camera, r = g.rider, d = c.getWorldDirection(new g.THREE.Vector3()), ui = g.ui, touch = g.input.touch, pad = g.input.pad.using;
-    this.f = new Float({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.lift = 0; this.wait = 0; this.still = 0; this.hour = g.state.hour; this.pass = 0; this.lit = this.hour; this.paint = this.beat = 0; this.torch = U.uBeam.value.w;
+    this.f = new Float({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
     ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.root.classList.add('photo');
-    const bar = this.bar = el(`<div class="photobar"><label class="lens">Lens ${cap('Z', 'LB')}<input type="range" min="0" max="1" step=".005" aria-label="Lens">${cap('X', 'RB')}<output></output></label><button data-f="copy">Copy framing</button><button data-f="save" hidden>Save picture</button><button data-f="done">Done</button></div>`), rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}</button><button aria-label="Down">${cap('Q', 'LT')}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>`), day = this.day = el(`<div class="photobar day"><label>Time ${cap('C', '◀')}<input type="range" min="0" max="23.98" step=".02" aria-label="Time of day">${cap('V', '▶')}<output></output></label></div>`), q = (k) => bar.querySelector(`[data-f=${k}]`);
+    const bar = this.bar = el(`<div class="photobar"><label class="lens">Lens ${cap('Z', 'LB')}<input type="range" min="0" max="1" step=".005" aria-label="Lens">${cap('X', 'RB')}<output></output></label><button data-f="best" hidden aria-pressed="false">Best quality${cap('G', '▼')}</button><button data-f="copy">Copy framing</button><button data-f="save" hidden>Save picture</button><button data-f="done">Done</button></div>`), rise = this.rise = el(`<div class="rise"><button aria-label="Up"><svg viewBox="0 0 24 24"><path d="M6 14l6-6 6 6"/></svg>${cap('E', 'RT')}</button><button aria-label="Down">${cap('Q', 'LT')}<svg viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></svg></button></div>`), day = this.day = el(`<div class="photobar day"><button data-f="play"><svg viewBox="0 0 24 24"><path/></svg><span></span>${cap('Space', 'Y')}</button><button data-f="season"><span></span>${cap('N', '▲')}</button><label><i>Time</i> ${cap('C', '◀')}<input type="range" min="0" max="23.98" step=".02" aria-label="Time of day">${cap('V', '▶')}<output></output></label></div>`), q = (k) => bar.querySelector(`[data-f=${k}]`);
     const bars = this.bars = el('<div class="photobars"></div>'); bars.append(day, bar); ui.root.append(bars, rise); for (const e of [bars, rise]) e.addEventListener('click', (c) => { if (c.detail) document.activeElement?.blur(); });      // a button that was clicked must not take the keys
     const i = this.slide = bar.querySelector('input'); i.oninput = () => { this.f.zoomTo(lens.at(+i.value)); this.awake(); }; i.onpointerup = () => i.blur();      // so that the keys fly again
-    const t = this.dial = day.querySelector('input'); t.oninput = () => { this.hour = +t.value; this.awake(); }; t.onpointerup = () => t.blur(); bars.onkeydown = (e) => { if (e.code === 'Escape' && e.target.matches('input')) g.pause(false); };      // the keys of the game rest while a slider was reached by Tab, but Escape always closes
+    const t = this.dial = day.querySelector('input'); t.oninput = () => { this.hour = +t.value; this.awake(); }; t.onpointerup = () => t.blur();
+    this.live = false; this.knob = day.querySelector('button'); this.knob.onclick = () => this.play(!this.live); this.play(false);
+    const S = this.seasons = seasonsOf(g.city.man.seasons, this.date); this.part = S.now; this.leaf = day.querySelector('[data-f=season]'); this.leaf.hidden = S.all.length < 2; this.leaf.onclick = () => this.turn(1); this.turn(0); this.since = [this.hour, this.date];
+    // on a phone or a tablet the finest level could take more memory than the browser gives a page
+    this.fine = q('best'); this.fine.hidden = !!g.spare || matchMedia('(pointer: coarse)').matches; this.fine.onclick = () => this.finest(!this.best); this.best = false; this.rest = this.slow = 0;
     q('copy').onclick = () => this.copy(); q('save').onclick = () => this.save(); q('done').onclick = () => g.pause(false);
     [...rise.children].forEach((b, k) => { const set = (v) => { this.lift = v; b.classList.toggle('held', !!v); this.awake(); }; b.onpointerdown = (e) => { b.setPointerCapture(e.pointerId); set(k ? -1 : 1); }; b.onlostpointercapture = b.onpointercancel = () => set(0); });
     // a page inside another page may have to ask that one to save a file, and is not always allowed to
     if (self === top) q('save').hidden = false; else globalThis.claude?.use?.('downloads').then((d) => { this.files = d; q('save').hidden = !d; }).catch(() => {});
     this.move = () => this.awake(); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, this.move, { capture: true, passive: true });
-    ui.hint(pad ? 'Left stick moves, right stick looks, RT and LT go up and down, D-pad left and right change the time, B closes' : touch ? 'Left thumb moves, right thumb looks' : 'W A S D moves, arrow keys look, E and Q go up and down, C and V change the time', 9000);
+    ui.hint(pad ? 'Left stick moves, right stick looks, B closes. The rest stands on the buttons.' : touch ? 'Left thumb moves, right thumb looks' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. The other keys stand on the buttons.`, 9000);
   }
   // what the camera meets on its way
   space() {
@@ -37,50 +44,64 @@ export class Photo {
   }
   awake() { this.still = 0; }
   look(dx, dy) { this.f.look(dx, dy); this.awake(); }
-  key(c) { const pad = this.g.input.pad.using; if (c === 'Enter' && this.bars.contains(document.activeElement)) return; if (['Escape', 'KeyP', 'Enter'].includes(c) || pad && c === 'KeyB') this.g.pause(false); else if (pad && c === 'Pad' && !this.bar.querySelector('[data-f=save]').hidden) this.save(); else if (pad && c === 'KeyR') this.copy(); }
+  key(c) { const pad = this.g.input.pad.using; if (['Enter', 'Space'].includes(c) && this.bars.contains(document.activeElement)) return; if (c === 'Space' || c === 'KeyP' || pad && c === 'KeyV') this.play(!this.live); else if (c === 'KeyN' && !pad || pad && c === 'KeyL') this.turn(1); else if ((c === 'KeyG' || pad && c === 'KeyT') && !this.fine.hidden) this.finest(!this.best); else if (['Escape', 'Enter'].includes(c) || pad && c === 'KeyB') this.g.pause(false); else if (pad && c === 'Pad' && !this.bar.querySelector('[data-f=save]').hidden) this.save(); else if (pad && c === 'KeyR') this.copy(); }
 
   // once a picture, instead of the player's head
   step(dt) {
-    const g = this.g, i = g.input, k = (...c) => +c.some((x) => i.keys.has(x)), s = i.stick, p = i.pad, w = { ahead: k('KeyW') - k('KeyS'), side: k('KeyD') - k('KeyA'), up: k('KeyE', 'Space') - k('KeyQ') + this.lift, turn: k('ArrowRight') - k('ArrowLeft'), tip: k('ArrowUp') - k('ArrowDown'), zoom: k('KeyX') - k('KeyZ'), fast: k('ShiftLeft', 'ShiftRight') }; let later = k('KeyV') - k('KeyC');
+    const g = this.g, i = g.input, k = (...c) => +c.some((x) => i.keys.has(x)), s = i.stick, p = i.pad, w = { ahead: k('KeyW') - k('KeyS'), side: k('KeyD') - k('KeyA'), up: k('KeyE') - k('KeyQ') + this.lift, turn: k('ArrowRight') - k('ArrowLeft'), tip: k('ArrowUp') - k('ArrowDown'), zoom: k('KeyX') - k('KeyZ'), fast: k('ShiftLeft', 'ShiftRight') }; let later = k('KeyV') - k('KeyC');
     if (s) { w.ahead -= s.dy; w.side += s.dx; if (s.far > PAST) w.fast = 1; }
     if (p.using && p.g && p.left && !p.stale) { const [x, y, far] = p.left; w.side += x * far; w.ahead -= y * far; w.up += p.down[1] - p.down[0]; w.zoom += p.held[B.RB] - p.held[B.LB]; later += p.held[B.RIGHT] - p.held[B.LEFT]; w.fast = Math.max(w.fast, (far - .7) / .3); }
-    if (later || Object.values(w).some(Boolean)) this.awake(); this.pass += (later * PER - this.pass) * (1 - Math.exp(-dt / .4)); if (later || Math.abs(this.pass) > .05) this.hour = (this.hour + this.pass * dt + 24) % 24; const f = this.f, c = g.camera; f.step(dt, w);
+    if (later || Object.values(w).some(Boolean)) this.awake(); this.pass += (later * PER - this.pass) * (1 - Math.exp(-dt / .4)); if (later || Math.abs(this.pass) > .05) this.hour = (this.hour + this.pass * dt + 24) % 24; const f = this.f, c = g.camera; f.step(dt, w); this.sharpen(dt);
     c.position.set(f.x, f.z, -f.y); c.rotation.set(f.tip, f.a - Math.PI / 2, 0, 'YXZ'); 
     if (Math.abs(c.fov - f.fov) > .001) { c.fov = f.fov; c.updateProjectionMatrix(); } c.updateMatrixWorld();
-    this.light(); this.scene(dt, this.dots()); const v = lens.of(f.fov); if (document.activeElement !== this.dial) this.dial.value = this.hour; const now = clock(this.hour); if (now !== this.now) this.day.querySelector('output').textContent = this.now = now; if (document.activeElement !== this.slide) this.slide.value = v; const mm = `${Math.round(lens.mm(f.fov))} mm`; if (mm !== this.mm) this.bar.querySelector('output').textContent = this.mm = mm;
+    if (this.live) this.run(dt); else this.as(() => { this.frozen.light(dt); this.frozen.scene(dt); }); const v = lens.of(f.fov); if (document.activeElement !== this.dial) this.dial.value = this.hour; const now = clock(this.hour); if (now !== this.now) this.day.querySelector('output').textContent = this.now = now; if (document.activeElement !== this.slide) this.slide.value = v; const mm = `${Math.round(lens.mm(f.fov))} mm`; if (mm !== this.mm) this.bar.querySelector('output').textContent = this.mm = mm;
     this.still += dt; g.ui.root.classList.toggle('resting', this.still > IDLE);
   }
-  // sun, sky, windows and lamps of the hour that was picked. The game keeps its own hour, so nothing has to be put back but the light
-  light(hour = this.hour, now = false) {
-    const g = this.g, { sky, rider: r } = g, turned = hour !== this.lit; if (turned) this.paint = 40; if (!(this.paint-- > 0)) return;      // the sky is painted in small blocks, so it goes on for some pictures
-    this.lit = hour; sky.hour = hour; sky.update(0); if (now || !(this.beat = (this.beat + 1) % 8)) g.shade.update(sky.shadeDir);      // the long shadows over the whole city cost the most, so they follow a few pictures later
-    if (!turned) return;
-    const night = U.uNight.value, beam = U.uBeam.value, ride = g.garage.ride, dark = night > .2; g.lamps.update(this.dots());
-    if (r.walk) beam.w = dark ? this.torch : 0; else { ride.shine?.(r); ride.display?.(r.v * 3.6, r.limit, night > .4, r); if (!dark) beam.w = 0; else if (r.spec.move) ride.beam?.(r, beam, U.uBeamDir.value); else beam.w = +!!g.state.lamp; }
-    // clocks on towers, coloured lights and whatever else goes by the hour, in next to no time
-    for (const f of g.moving) f(1e-6, { day: sky.day, hour, night, x: r.x, y: r.y, z: r.z, afloat: g.sealife?.boats, wind: r.wind.from, on: g.state.planes, playing: true, sound: g.sound, ripples: g.ripples, lamps: g.lamps, sky: g.skyline, px: this.dots() });
+  // The Ultra level only for the photo. It takes a moment to build, so that is said first
+  finest(on) {
+    this.awake(); this.best = on; this.fine.setAttribute('aria-pressed', on); this.fine.classList.toggle('on', on); this.eased = false; this.rest = 0; if (!on) return this.g.finest(false); this.say('A moment, for the best picture'); setTimeout(() => { if (this.best && !this.over) this.g.finest(true); }, 120);
   }
-  // nothing lives on, but everything is drawn for where the camera is now
-  scene(dt, px) {
-    const g = this.g, { x, y, z, a } = this.f, eye = { x, y, z, fx: Math.cos(a), fy: Math.sin(a) }, { day } = g.state, hour = this.hour, when = { hour, month: dateOf(new Date().getFullYear(), day).month }, P = g.crowd?.people;
-    g.around(); for (const l of g.moments?.lightsUp || []) l.update(x, y, z); if ((this.wait -= dt) <= 0) { this.wait = .25; g.city.update(x, y, 0, 0, Math.max(0, z - 60)); g.lamps.update(px); }
-    if (g.drive.t) g.drive.draw(eye, g.drive.high); g.gulls.update(0, g.rider, eye, when); g.sealife?.update(0, g.rider, eye, when);
-    if (P) g.crowd.update(0, g.rider, g.camera, px, { hour, day: g.state.day, month: P.month, sky: P.sky, level: g.state.people, cars: g.drive.cars, flying: !g.rider.walk && !!g.rider.spec.move, words: false }); g.glints.update(0, g.camera);
+  // As sharp as the screen can show once the camera rests, and quick while it moves. If everything plays and that is too much, the usual level comes back until the next pause
+  sharpen(dt) {
+    if (!this.best) return; const { f } = this, now = [f.x, f.y, f.z].map((v) => v.toFixed(2)).join() + [f.a, f.tip].map((v) => v.toFixed(3)).join() + f.fov.toFixed(1) + this.hour.toFixed(2) + this.date; this.rest = now !== this.seen || this.live || this.frozen.busy ? 0 : this.rest + dt; this.seen = now;
+    if (!this.live) { this.slow = 0; if (this.eased) { this.eased = false; this.g.finest(true); } } else if (!this.eased && (this.slow = Math.max(0, this.slow + (dt > .045 ? dt : -dt))) > 2.5) { this.eased = true; this.g.finest(false); return this.say('Usual quality while everything moves'); }
+    if (this.g.pace.name === 'ultra' && !this.eased) this.g.finest(true, this.rest > .4);
   }
+  // The next season, or the one before. A picture by day stays one by day, though the sun sets early in winter; the first season comes back with its own date.
+  turn(by) {
+    const { all } = this.seasons, n = all.length; if (!n) return; this.awake(); if (by) {
+      if (this.hour !== this.set) this.since = [this.hour, this.date];      // the hour that somebody chose, and on which day
+      this.part = (this.part + by + n) % n; const [hour, day] = this.since, { sky } = this.g, light = (d) => daylight(sky.year, d, sky.on); this.date = all[this.part][1]; this.hour = this.set = this.date === day ? hour : stillLight(hour, light(day), light(this.date)); this.pass = 0; }
+    this.leaf.querySelector('span').textContent = all[this.part][0]; this.leaf.setAttribute('aria-label', `Season: ${all[this.part][0]}`);
+  }
+  // Why nothing can move just now, in a few words, or nothing: whoever rides or flies would have to go on too
+  why() { const r = this.g.rider; return r.fl?.up ? 'Land first, then the city can move' : r.air || Math.abs(r.v) > STILL ? 'Stand still first, then the city can move' : ''; }
+  play(on) {
+    const no = on && this.why(), g = this.g, r = g.rider; this.awake(); if (no) return this.say(no); const was = this.live; this.live = on; if (on) { const b = r.lift?.b; this.boat = b && { b, x: b.x, y: b.y }; r.v = r.wx = r.wy = 0; if (g.state.sound) g.sound.c?.resume(); } else if (was) g.sound.c?.suspend();
+    const b = this.knob; b.querySelector('path').setAttribute('d', on ? 'M8.5 5v14M15.5 5v14' : 'M8 5l11 7-11 7z'); b.querySelector('span').textContent = on ? 'Pause' : 'Play'; b.setAttribute('aria-label', on ? 'Pause' : 'Play'); b.classList.toggle('shut', !on && !!this.why()); b.classList.toggle('on', on);
+  }
+  // One moment in which everything lives on but the player, who stays on the spot. The hour is that of the photo, and the game gets its own back.
+  run(dt) {
+    const g = this.g, r = g.rider, { x, y, a, good } = r, ship = this.boat; g.ui.hush = true;
+    try { this.as(() => { if (!r.walk && r.fl?.wet != null && !r.spec.bird) { r.update(dt, AT_REST); if (r.fl.sprays) r.fl.sprays.length = 0; } g.live(dt); this.frozen.light(dt, true); }); } finally { g.ui.hush = false; r.x = x; r.y = y; r.a = a; r.v = 0; r.good = good; r.lost = null; }
+    if ((this.frozen.wait -= dt) <= 0) { this.frozen.wait = .25; g.city.update(this.f.x, this.f.y, 0, 0, Math.max(0, this.f.z - 60)); g.lamps.update(this.frozen.dots()); }
+    if (ship && Math.hypot(ship.b.x - ship.x, ship.b.y - ship.y) > .3) { this.play(false); this.say('This boat moves on, so everything stands still'); }
+  }
+  // the hour and the date of the photo, only as long as f runs: the game keeps its own
+  as(f) { const s = this.g.state, { hour, day } = s; s.hour = this.hour; s.day = this.date; try { return f(); } finally { this.hour = s.hour; this.date = s.day; s.hour = hour; s.day = day; } }
 
-  dots() { return this.g.renderer.domElement.height / (2 * Math.tan(this.f.fov * RAD / 2)); }      // dots a metre, one metre away
   say(t) { this.g.ui.hint(t, 2600); }
   name() { const g = this.g; return `${g.streets.where(this.f.x, this.f.y)[0] || g.city.man.name}, ${clock(this.hour)}`; }
   // the place, direction and lens of the camera as one line of text: a shot as intro/shots.js reads them, with one point
   async copy() {
-    const t = framing(this.f, { name: this.name(), day: this.g.state.day, hour: this.hour, weather: this.g.state.weather, wide: this.g.camera.aspect }); this.text = t;
+    const t = framing(this.f, { name: this.name(), day: this.date, hour: this.hour, weather: this.g.state.weather, wide: this.g.camera.aspect }); this.text = t;
     try { await navigator.clipboard.writeText(t); return this.say('Framing copied'); } catch { /* not allowed here, so the old way */ }
     const e = Object.assign(document.createElement('textarea'), { value: t, readOnly: true, className: 'framing' }); this.g.ui.root.append(e); e.select(); let ok = false; try { ok = document.execCommand('copy'); } catch { /* nor that */ } if (ok) { e.remove(); return this.say('Framing copied'); }
     this.left?.remove(); this.left = e; e.onblur = () => e.remove(); this.say('Copy this line'); }      // it stays on the screen, to be copied by hand
-  // the picture without anything on it, with every dot that the screen has
+  // The picture without anything on it, with every dot that the screen has. In the best quality it is at least as wide as a 4K screen, whatever the window
   async save() {
-    const g = this.g, R = g.renderer; R.setPixelRatio(Math.max(R.getPixelRatio(), Math.min(devicePixelRatio || 1, 3))); g.lamps.update(this.dots()); g.draw(); const made = new Promise((go) => R.domElement.toBlob(go, 'image/jpeg', .94)); g.resize(); g.draw();
+    const g = this.g, R = g.renderer; const [w, h] = R.domElement.shape.split(',').slice(1), k = Math.min(devicePixelRatio || 1, 3), wide = this.best && !this.eased ? Math.min(Math.max(k, 3840 / w), Math.sqrt(MOST / (w * h))) : k; R.setPixelRatio(Math.max(R.getPixelRatio(), wide)); if (g.finish) g.finish.share = 1; g.lamps.update(this.frozen.dots()); g.draw(); const made = new Promise((go) => R.domElement.toBlob(go, 'image/jpeg', .94)); R.domElement.shape = ''; g.resize(); g.camera.fov = this.f.fov; g.camera.updateProjectionMatrix(); g.draw();
     const data = await made, filename = `${this.name().replace(/[^\p{L}\d]+/gu, '-')}.jpg`; if (!data) return this.say('The picture could not be saved'); try { if (this.files) await this.files.save({ filename, data }); else { const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(data), download: filename }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); } this.say('Picture saved'); } catch { this.say('The picture was not saved'); }
   }
-  end() { for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.light(this.g.state.hour, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
+  end() { this.live = false; this.over = true; this.g.finest(false); for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.frozen.light(0, false, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
 }

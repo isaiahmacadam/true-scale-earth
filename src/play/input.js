@@ -2,8 +2,8 @@
 // Keyboard, touch and controller (pad.js), reduced to: go (-1..1), turn (-1..1), pitch (-1..1, in an aircraft), look, and a few actions.
 // W A S D ride, Q and E turn sharply, the arrow keys only turn the head, Space jumps.
 // In an aircraft the up and down arrows move the nose, and the thumb stick does too.
-// The mouse is for menus and the map: it never moves the view.
-import { area, at } from '../ui/screen.js'; import { fingers } from '../ui/fingers.js'; import { FOOT } from '../settings.js';
+// The mouse looks around as well: mouse.js.
+import { area, at } from '../ui/screen.js'; import { fingers } from '../ui/fingers.js'; import { FOOT } from '../settings.js'; import { Mouse } from './mouse.js';
 const TRAVEL = 56;                                     // points from the middle of the thumb stick to full
 export const PAST = 1.28;                               // and how far past that a sharp turn begins
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), rest = (v) => Math.abs(v) < .14 ? 0 : (v - Math.sign(v) * .14) / .86;
@@ -24,24 +24,27 @@ export class Input {
     this.lever = null;                                  // the throttle under the thumb, 0 to 1, also after letting go; null while a keyboard or a controller flies
     this.pace = null;                                   // on foot, km/h asked for by the thumb; on wheels `want`, the share of the top speed; null without a thumb
     this.want = null;
+    this.mouse = new Mouse(el, { look: (dx, dy) => this.on.look?.(dx, dy, true), took: (is) => this.on.took?.(is), escape: () => this.on.key?.('Escape') });
     const block = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
-    addEventListener('keydown', (e) => { if (e.target.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return; if (block.has(e.code) && !e.target.matches?.('button')) e.preventDefault(); if (!e.repeat) this.on.key?.(e.code); this.keys.add(e.code); });
+    addEventListener('keydown', (e) => { if (e.code !== 'Escape' && e.target.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return; if (block.has(e.code) && !e.target.matches?.('button')) e.preventDefault(); if (!e.repeat) this.on.key?.(e.code); this.keys.add(e.code); });
     addEventListener('keyup', (e) => /^Meta/.test(e.code) ? this.keys.clear() : this.keys.delete(e.code)); for (const n of ['blur', 'pagehide']) addEventListener(n, () => this.keys.clear());       // a Mac never tells that a key was let go while Command is down
-    // the left thumb gets the stick, wherever it lands on the left; every other finger looks around
+    // the left thumb gets the stick, wherever it lands on the left; every other finger looks around, and the mouse does it in its own way
     fingers(el, {
       down: (f) => {
-        const [x, y] = at(f); if (f.type === 'touch') { this.touch = true; this.on.touch?.(); if (!this.stick && x < area.w * .45) { this.stick = { id: f.id, x, y, dx: 0, dy: 0, far: 0, side: 0, way: [0, 0], ...reach(x, y) }; this.on.stick?.(this.stick); return; } }
-        if (f.type !== 'mouse' && (this.thumb || this.walk)) this.drag = { id: f.id, x, y };
+        if (f.type === 'mouse') return this.mouse.down(f); const [x, y] = at(f); if (f.type === 'touch') { this.touch = true; this.on.touch?.(); if (!this.stick && x < area.w * .45) { this.stick = { id: f.id, x, y, dx: 0, dy: 0, far: 0, side: 0, way: [0, 0], ...reach(x, y) }; this.on.stick?.(this.stick); return; } }
+        if (this.thumb || this.walk) this.drag = { id: f.id, x, y };
       },
       move: (f) => {
-        const s = this.stick, d = this.drag, [X, Y] = at(f); if (s?.id === f.id) {
+        if (f.type === 'mouse') return this.mouse.move(f); const s = this.stick, d = this.drag, [X, Y] = at(f); if (s?.id === f.id) {
           const most = TRAVEL * 1.7; s.x = clamp(s.x, X - most, X + most); s.y = clamp(s.y, Y - most, Y + most);       // the stick comes along with a thumb that wanders off
           const x = (X - s.x) / (X < s.x ? s.l : s.r), y = (Y - s.y) / (Y < s.y ? s.u : s.d), l = Math.hypot(x, y); s.far = l; s.side = x; s.way = l ? [x / l, y / l] : [0, 0]; s.dx = clamp(x, -1, 1); s.dy = clamp(y, -1, 1); s.gait = this.walk ? gait(l) : ''; this.on.stick?.(s);
         } else if (d?.id === f.id) { const mx = X - d.x, my = Y - d.y; d.x = X; d.y = Y; this.on.look?.(mx * .0054, my * .0054); }
       },
-      up: (f) => { if (this.stick?.id === f.id) { this.stick = null; this.on.stick?.(null); } if (this.drag?.id === f.id) this.drag = null; },
+      up: (f) => { if (this.stick?.id === f.id) { this.stick = null; this.on.stick?.(null); } if (this.drag?.id === f.id) this.drag = null; if (this.mouse.held && f.id === this.mouse.id) this.mouse.up(); },
     });
   }
+  // a finger or the mouse holds the view right now
+  get holds() { return !!(this.drag || this.mouse.held); }
   rumble(k) { this.pad?.rumble(k); }
 
   // optional tilt steering; iOS asks for permission, which must follow a tap

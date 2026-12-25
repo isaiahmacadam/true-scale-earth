@@ -46,7 +46,7 @@ vec3 metAt(vec2 q, vec2 d, float y0, float up, float S, float blur, bool ground,
   if (!tree && !flat_) hitAt = min(hitAt, S); if (ground) Y = g; vec3 c;
   if (flat_ && Y < 1.5 && texelFetch(uTall, ivec2(at / 4.), 0).r < .002) c = mix(vec3(.02, .045, .05) * mix(uHorizon, uZenith, .4), skyBase(normalize(vec3(r.x, .16 - r.y, r.z))), .05 + .6 * pow(1. - clamp(-r.y, 0., 1.), 5.));       // the sea
   else c = citySeen(at, d, Y, S, S * (blur * 1.2 + .0012) + length(vW - cameraPosition) * .0016, flat_, tree);
-  return mix(c, skyBase(vec3(r.x, max(r.y, .02), r.z)), 1. - exp(-S * uHaze * 1.3));
+  return mix(c, skyBase(vec3(r.x, max(r.y, .02), r.z)), 1. - exp(-S * (uHaze * 1.3 + fogAt(Y) * .6)));
 }
 
 // how far the roof or the crown at u stands above a ray at height y. For a mirror in the street (low > 0) the road itself is no wall, and below a crown one sees through
@@ -104,7 +104,7 @@ vec3 streetMirror(vec3 from, vec3 r, float blur, int most){
   if (seen < .02) return sky;
   if (gap > .15 && !tree) { float a = max(S - gap, .1); for (int i = 0; i < 4; i++) { float m = (a + S) * .5; if (texture2D(uMaps, (q + d * m) / all).g > edge) S = m; else a = m; } }      // exactly where the wall begins, so that its picture glides instead of stepping
   if (!tree && seen > .5) hitAt = S;
-  return mix(sky, mix(citySeen(q + d * S, d, from.y + up * S, S, S * (blur * 1.2 + .0012) + length(from - cameraPosition) * .0016, false, tree), skyBase(vec3(r.x, max(r.y, .02), r.z)), 1. - exp(-S * uHaze * 1.3)), seen);
+  return mix(sky, mix(citySeen(q + d * S, d, from.y + up * S, S, S * (blur * 1.2 + .0012) + length(from - cameraPosition) * .0016, false, tree), skyBase(vec3(r.x, max(r.y, .02), r.z)), 1. - exp(-S * (uHaze * 1.3 + fogAt(from.y + up * S * .5) * .7))), seen);
 }
 
 // the light version: the sky above a soft, uneven line of roofs, darker the more is built around p

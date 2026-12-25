@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { UNDO, PAST } from '../src/world/past.js'; import { waterMaterial } from '../src/world/water.js'; import { poolWater } from '../src/world/pool.js';
+import { UNDO, PAST, Past } from '../src/world/past.js'; import { only } from '../src/core/warm.js'; import { U } from '../src/core/shared.js'; import { waterMaterial } from '../src/world/water.js'; import { poolWater } from '../src/world/pool.js';
 
 // The shader's text, read as numbers: a mat3 lists its columns, as THREE.Matrix3.fromArray does
 const mats = (t) => [...t.matchAll(/mat3\(([-\d.,\s]+)\)/g)].map((m) => new THREE.Matrix3().fromArray(m[1].split(',').map(Number))), V = (c, m) => new THREE.Vector3(...c).applyMatrix3(m).toArray();
@@ -21,4 +21,14 @@ test('what is small and far away is mirrored faintly, and the horizon is not tak
   // one dot is 2 of this measure high. Its distance is that of one corner, up to .75 dots off, and the smoothing of edges shifts it by .25 more
   assert.ok(+PAST.match(/dot_ = ([\d.]+) \/ \(length/)[1] >= 2 * (.75 + .25), 'or single rows of far water stand up as thin dark lines');
   let all = 0; for (let i = 0; i < 6; i++) all += (2 * i + 1) / 36; assert.ok(Math.abs(all - 1) < 1e-9, 'something as tall as the ripples lean is mirrored in full');
+});
+test('the water never mirrors a picture that shows only a few things, drawn alone to get them ready', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(), one = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); scene.add(one); let kept = 0;
+  const finish = { w: 8, h: 8, reads: '', make: () => ({}), pass: () => { kept++; }, after: null }; new Past({ toneMappingExposure: 1 }, finish);
+  finish.after(camera); assert.equal(kept, 1, 'the whole city is kept'); const from = U.uPastFrom.value.clone(); camera.position.x = 5; camera.updateMatrixWorld();
+  only([one], scene, camera, () => finish.after(camera)); assert.equal(kept, 1, 'a thing alone is not'); assert.ok(U.uPastFrom.value.equals(from), 'nor from where it was seen');
+  finish.after(camera); assert.equal(kept, 2, 'and the next whole picture is kept again'); assert.ok(!U.uPastFrom.value.equals(from));
+  // on phones it is copied from the screen
+  let copied = 0; const phone = new Past({ toneMappingExposure: 1, domElement: { width: 8, height: 8 }, copyFramebufferToTexture: () => { copied++; }, getContext: () => ({ generateMipmap() {} }), state: { bindTexture() {} }, properties: { get: () => ({}) } }, null);
+  only([one], scene, camera, () => phone.copy(camera)); assert.equal(copied, 0); phone.copy(camera); assert.equal(copied, 1);
 });

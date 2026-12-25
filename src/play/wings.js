@@ -9,13 +9,13 @@
 import { STAND, strideLength } from '../world/gait.js';
 import { swell } from '../world/swell.js';
 import { afloat } from './contact.js'; import { BOAT } from '../world/decks.js';
-import { topAt } from './rider.js';
+import { topAt } from './rider.js'; import { thin } from './height.js';
 
 const { cos, sin, hypot, min, max, abs, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => Math.atan2(sin(a), cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const ease = (v, to, rate, dt) => v + (to - v) * (1 - Math.exp(-rate * dt)), toward = (v, to, most) => v + clamp(to - v, -most, most);
 // metres a second. Gliding and beating are those of a real gull, the waddle is a hurried one, and the swoop is for fun
 export const PACE = { waddle: 1.5, run: 3.1, back: .5, swim: .8, slow: 3.6, glide: 8.6, beat: 13, swoop: 17 };
-const CLIMB = 3.8, DIVE = 7, CEILING = 220, EDGE = 60;      // m/s up with the wings beating, down on purpose; m above the sea; m from the end of the map where it turns back
+const CLIMB = 3.8, DIVE = 7, CEILING = 500, EDGE = 60;      // m/s up with the wings beating, down on purpose; m above the sea, as high as it gets; m from the end of the map where it turns back
 const DRIFT = .55, CLEAR = 4.5, OVER_TOP = 2.5, STEEP = 3;      // left to itself: m/s it sinks between two rounds of wing beats; m it keeps from what is below, and from a roof or a treetop; m/s it climbs at most before it rather turns aside
 const WIDE = .3, SLIM = .15, HOME = 9;                 // m, the room it needs in the air and on its feet, and from how far it finds a perch
 const IN = .14;                                                   // m from the edge or the corner of a roof to where its feet are
@@ -146,7 +146,7 @@ function air(r, f, dt, inp) {
   else if (go > 0) { v = mix(PACE.glide, PACE.beat, inp.want ?? go); vz = low < 1.1 ? (1.1 - low) * 3 : 0; power = .8; }
   else if (go < 0) { const edge = h < 7 && below(r, r.x + cos(r.a) * (.6 + r.v * .5), r.y + sin(r.a) * (.6 + r.v * .5)) < f.under - 2.5; v = edge ? .5 : mix(PACE.glide, PACE.slow, -go); vz = -clamp(h * (edge ? 2 : .8), edge ? 1.2 : .7, edge ? 3.2 : mix(1.2, 3.2, -go)); power = 1; }      // before the edge of a roof it comes straight down
   else { v = PACE.glide; [vz, power] = drift(r, f, dt); if (!turn) rate = f.veer * .8; }
-  if (f.over && vz < 4) { vz = 4; power = 1; } if (f.away) rate = f.away * 1.7; if (f.home) { rate = clamp(f.home * 1.5, -1.3, 1.3); f.dive = null; r.note = 'edge'; } if (vz > 0) vz *= 1 - smooth(CEILING - 40, CEILING, r.z - r.sky.sea);
+  if (f.over && vz < 4) { vz = 4; power = 1; } if (f.away) rate = f.away * 1.7; if (f.home) { rate = clamp(f.home * 1.5, -1.3, 1.3); f.dive = null; r.note = 'edge'; } if (vz > 0) vz *= thin(r, CEILING);
   f.turn = ease(f.turn, rate, quick, dt); r.a = wrap(r.a + f.turn * dt); r.v = toward(r.v, v, dt * (r.v > v ? 7 : f.dive ? 14 : 8)); f.vz = ease(f.vz, vz, f.dive ? 7 : f.since < .5 ? 1.5 : 3.2, dt); f.work = power;
   const was = r.z, D = r.sky.deck(r.x, r.y); r.x += cos(r.a) * r.v * dt; r.y += sin(r.a) * r.v * dt; r.z += f.vz * dt; r.dist += r.v * dt;
   if (D && r.z > D[0] - .6 && was < D[0] + .8) { r.z = max(min(was, D[0] - .6), min(r.z, D[0] - .6)); f.vz = min(0, f.vz); f.roof = .5; } else f.roof = max(0, (f.roof || 0) - dt);      // under a bridge its girders are the ceiling

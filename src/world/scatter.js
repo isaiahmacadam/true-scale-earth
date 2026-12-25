@@ -59,7 +59,8 @@ export class Contact extends Pool {
 
 // One kind of thing at several distances: levels are [from this many metres, leave out parts below this many metres]
 export class Levels {
-  constructor(scene, geo, mat, cap, levels) { this.levels = levels; this.pools = levels.map(([from, size]) => new Pool(scene, size.call ? size(geo) : size ? without(geo, size) : geo, mat, cap, { cast: !from, share: true, stays: true })); }
+  // shade: m up to which it throws a shadow. That of a lamp post is long under a low sun and would be seen to come and go
+  constructor(scene, geo, mat, cap, levels) { if (!geo.boundingBox) geo.computeBoundingBox(); this.shade = geo.boundingBox.max.y > 4 ? 120 : 70; this.levels = levels; this.pools = levels.map(([from, size]) => new Pool(scene, size.call ? size(geo) : size ? without(geo, size) : geo, mat, cap, { cast: !from, share: true, stays: true })); }
   put(d, ...what) { let l = this.levels.length - 1; while (l && d < this.levels[l][0]) l--; return this.pools[l].put(...what); }
   begin() { for (const p of this.pools) p.begin(); }
   end() { for (const p of this.pools) p.end(); }
@@ -115,7 +116,7 @@ export class Scatter {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const [name, r] = KINDS[o[i + 4]] || []; if (!name) continue; const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > r * q) continue;
         // railings and low walls lean with the ground along their length, so that each piece meets the next
         const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
-        const wide = STONE.has(name) ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, r * q) * wide * (STONE.has(name) ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < 70, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
+        const wide = STONE.has(name) ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, r * q) * wide * (STONE.has(name) ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < this.pools[name]?.shade, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
         this.cars[k][d < fine ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);

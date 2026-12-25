@@ -40,6 +40,12 @@ test('exact ground follows the rider and is given back behind', () => {
   const old = city.tiles.get('0_0'); assert.equal(old.road, null); assert.equal(old.foot, null); assert.ok(old.group.userData.ground.light.visible); assert.ok(!old.group.userData.ground.near);
 });
 
+test('whoever flies on while walls and ground of a tile are being built loses neither the tile nor the ones behind it', () => {
+  const { city, settle, exact } = world(); city.radius = 1500; settle(200); city.update(1400, 200); const late = asked.splice(0); assert.ok(late.some(([, m]) => !m.body), 'walls or ground of a tile that is there');
+  city.update(7800, 200); for (const [w, m] of late) w.onmessage({ data: answer(m) }); settle(7800); settle(7800); assert.equal(city.busy, 0); assert.deepEqual([...city.tiles.keys()].map((id) => parseInt(id)).sort((a, b) => a - b), [15, 16, 17, 18, 19]);
+  settle(200); settle(200); assert.deepEqual(exact(), [0, 1, 2]); assert.equal(city.ready(200, 200, 1200), 1); assert.ok(city.index.every((t) => (t.state === 2) === city.tiles.has(t.id)));
+});
+
 test('a small step back and forth fetches nothing again', () => { const { log, settle } = world(); settle(2000); log.length = 0; for (let k = 0; k < 6; k++) settle(2000 + 150 * (k % 2)); assert.ok(log.length <= 1); });
 
 test('from a plane exact ground, and with it the lines on the road, comes from further away than on the street', () => { const low = world(), high = world(); low.settle(1240); high.settle(1240, 200); assert.deepEqual(low.exact(), [1, 2, 3, 4]); assert.deepEqual(high.exact(), [0, 1, 2, 3, 4, 5]); });

@@ -3,7 +3,7 @@
 // the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round net that really goes up and down (net.js);
 // further out it is flat.
 import * as THREE from 'three';
-import { U, COMMON } from '../core/shared.js';
+import { U, COMMON } from '../core/shared.js'; import { SOLID } from '../core/order.js';
 import { COUNT, FINE, SWELL, WAKE, WAKES, phases, sea, settle, wakes } from './swell.js';
 import { CELL, N, RIPPLES } from './ripples.js';
 import { SLICES, Shores, net } from './net.js';
@@ -31,6 +31,7 @@ export function flow(renderer, t, ripples, x, y, fine) { wind ||= new Ruffle(ren
 // kind: 'fine' for the round mesh near the viewer, 'sea' for the flat sea around it, 'lake'
 export function waterMaterial(kind = 'lake') {
   return new THREE.ShaderMaterial({
+    ...(kind === 'fine' && SOLID),      // where a lake lies above it, it is hidden behind other water, see order.js
     defines: { [kind.toUpperCase()]: 1 }, uniforms: Object.assign(Object.create(null), U, SEA, SHORE, SHOW, FIRE),
     vertexShader: `varying vec3 vW;
       #ifdef LAKE
@@ -98,7 +99,7 @@ export function waterMaterial(kind = 'lake') {
         if (uRain > 0. && dist < 60.) { vec2 q = p * 2., ic = floor(q), o = h22(ic); float t = fract(uTime * 1.3 + o.x * 9.); vec2 dd = fract(q) - .3 - o * .4; float r = length(dd); g += normalize(dd + 1e-4) * sin((r - t * .5) * 40.) * exp(-abs(r - t * .5) * 22.) * (1. - t) * .35 * uRain; }
         // of rough water one sees mostly the slopes that lean towards the eye, the more so the flatter one looks across it
         float sd = sqrt(s2); vec2 lean = normalize(v.xz + 1e-5) * min(s2 / max(-v.y, .05), .16); vec3 n = normalize(vec3(-g.x - lean.x, 1., -g.y - lean.y)), r = reflect(v, n); r.y = abs(r.y) + .01; float f = .02 + .98 * pow(1. - clamp(dot(-v, n), 0., 1.), 5. * exp(-2.69 * sd)) / (1. + 22.7 * s2 / sqrt(sd));
-        vec3 sky = skyMap(r, clamp(log2(float(textureSize(uSkyA, 0).x) * sd * .42), 1., 7.)).rgb; float cs = cityShadow(vW + vec3(0., .5, 0.)) * cloudShade(vW);
+        vec3 sky = skyMap(r, clamp(log2(float(textureSize(uSkyA, 0).x) * sd * .42), 1., 7.)).rgb; if (uFog.x > 0.) sky = fogged(sky, vW, vW + r * 5000.); float cs = cityShadow(vW + vec3(0., .5, 0.)) * cloudShade(vW);
         // what stands around: from the picture itself, see past.js, and what lies outside of it from the map of the city, see mirror.js
         // From high up the picture tells too little about the mirror's view from below: there the map alone answers.
         float bent = mix(.55, .4, smoothstep(15., 120., dist)), veil_ = smoothstep(20., 90., dist), seen_ = 1. - smoothstep(9., 24., cameraPosition.y - vW.y); vec3 rr = reflect(v, normalize(vec3(-g.x * bent, 1., -g.y * bent))); rr = normalize(vec3(rr.x, max(rr.y, .004), rr.z)); vec2 at; bool low_; float soft = .03 + max(sd, .06) * .7, far_ = .6; vec4 pic = vec4(0.);

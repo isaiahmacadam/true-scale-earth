@@ -2,7 +2,7 @@
 // Forest trails and named walks: true lengths, stops that lie on the way, words that come once, and things one can stand on.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay } from '../src/world/trailside.js'; import { Litter } from '../src/world/litter.js'; import { km, label, Walks } from '../src/play/walks.js';
+import { parse } from '../src/city/format.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay } from '../src/world/trailside.js'; import { Litter, WAYS } from '../src/world/litter.js'; import { km, label, Walks } from '../src/play/walks.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), there = existsSync(new URL('trails.bin', base)), skip = !there && 'the map has no trails yet', plan = JSON.parse(readFileSync(new URL('../cities/vancouver/walks.json', import.meta.url)));
 const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
@@ -44,4 +44,14 @@ test('a lookout has a floor to stand on, with rails, and the way on to it is ope
 test('the ground knows a trail to within a hand', () => {
   const l = new Litter(); l.trace = () => l.way(80, -60, 140, -20, 1.5, 1); l.begin(100, -50); l.end(); const u = 60 / Math.hypot(60, 40), v = 40 / Math.hypot(60, 40);
   for (const off of [-2.5, -1.5, 0, 1.5, 2.5]) assert.ok(Math.abs(l.inside(110 - v * off, -40 + u * off) - (1.5 - Math.abs(off))) < .55, `${off} m from the middle: ${l.inside(110 - v * off, -40 + u * off)}`); assert.equal(l.inside(100, 20), -4);
+});
+test('a paved path stays paved where a gravel trail crosses it or runs beside it', () => {
+  // a trail towards the north, a paved way of 3 m towards the east; what the map says at a point, read as the graphics card reads it
+  const l = new Litter(); l.trace = () => { l.way(100, -90, 100, -10, 1.5, 0); l.keep(60, -50, 140, -50, 1.5); }; l.begin(100, -50); l.end();
+  const at = (x, y, k) => { const u = (x - l.x + 192) / 1.5 - .5, v = (y - l.y + 192) / 1.5 - .5, i = Math.floor(u), j = Math.floor(v), d = l.map.image.data, c = (a, b) => d[((512 + b) * 256 + a) * 4 + k], f = u - i, g = v - j; return ((c(i, j) * (1 - f) + c(i + 1, j) * f) * (1 - g) + (c(i, j + 1) * (1 - f) + c(i + 1, j + 1) * f) * g) / 255; };
+  for (let x = 90; x <= 110; x += .5) { for (const y of [-51, -50, -49]) assert.ok(at(x, y, 3) > .5, `the paving is gone at ${x}, ${y}`); for (const y of [-53, -47]) assert.ok(at(x, y, 3) < .5, `paving beside the way at ${x}, ${y}`); }
+  assert.ok(at(100, -40, 0) > .5); const keeps = WAYS.indexOf('w_.a > .5'), gravel = WAYS.indexOf('m = 33'); assert.ok(keeps > 0 && keeps < gravel, 'the ground asks for paving before it lays gravel');
+});
+test('the map says where paved ways lie beside trails', { skip: skip || (!d.paved && 'this map was made before the paved ways were written down') }, () => {
+  assert.ok(d.paved.length > 100); for (const { p, half } of d.paved) { assert.ok(half > .5 && half < 5, `${half} m`); assert.ok(p.length > 1 && p.every((q) => q.every(Number.isFinite))); }
 });

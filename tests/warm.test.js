@@ -35,3 +35,8 @@ test('of all that waits, what the camera sees comes first', async () => {
   const w = street(), c = card(w, () => 20), p = preparing({ ...w, ...c }); await p.first(() => true, () => false); let stop = false; const rest = p.rest(() => stop); await new Promise((go) => setTimeout(go, 300)); const from = c.asked.length, put = (name, z) => { const m = new THREE.Mesh(w.house.geometry, named(name)); m.position.z = z; m.name = name; m.updateMatrixWorld(); return m; }, g = new THREE.Group();
   g.add(...['a', 'b', 'c', 'd'].map((n, i) => put(n, 50 + i)), put('ahead', -20)); w.scene.add(g); await new Promise((go) => setTimeout(go, 60)); assert.equal(c.asked[from], 'ahead'); stop = true; await rest;
 });
+test('while nobody rides, one of each kind is drawn unseen, and none of them during the ride', async () => {
+  const w = street(), c = card(w), wait = (ms) => new Promise((go) => setTimeout(go, ms)), alone = [], bare = () => { const l = seen(w); if (l.length === 1) alone.push(l[0]); }, p = preparing({ ...w, ...c, bare }); await p.first(() => true, () => false);
+  let stop = false, quiet = false; const rest = p.rest(() => stop, () => quiet), add = (name, z) => { const m = new THREE.Mesh(w.house.geometry, named(name)); m.position.z = z; m.name = name; w.scene.add(m); return m; }, gone = add('kitgone', 60); await wait(300); add('kitnew', 50); await wait(300);
+  assert.deepEqual(alone, []); gone.removeFromParent(); quiet = true; await wait(900); assert.deepEqual(alone.sort(), ['kitnew', 'kitsite'], 'each once, and not what has left the city'); assert.equal(c.drawn.at(-1) !== undefined && seen(w).length, 6, 'everything is there again'); stop = true; await rest;
+});

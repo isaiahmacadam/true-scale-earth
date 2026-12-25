@@ -36,6 +36,8 @@ The mix belongs in `cities/<city>/people.json`, beside how full each street is. 
 
 **Every city can be joined to the others later.** Write its true position on Earth (`crs` and `origin` in `city.json`) and what its heights are measured from. Never move, turn or stretch a city to make something fit. The land between two cities can then be filled with coarse height data, and nobody has to rebuild anything.
 
+**Mountains near by higher than 2,500 m?** Set `"ceiling"` in `city.json` to about 1,000 m more than the highest, so that planes can clear them. Without it they climb to 3,500 m.
+
 ## Start a new city
 
 1. `npm run tasks -- --about <city> --live` shows whether somebody is working on it. Then open an issue with the form "I want to help".

@@ -5,7 +5,7 @@ A trail is every mapped way of gravel, dirt or earth, and every way without a kn
 sharp corners; here it is rounded, because the ground draws its soft edges from it (src/world/trails.js). The walks of cities/<city>/walks.json
 are laid along the mapped ways, and each one is measured. In the tiles it takes paint and trees off the trails and turns the edge of lakes into banks. Signs stand by themselves where two trails with different names meet. Reads only map data
 and that file, so it may run alone, any time after steps 09 and 20_bikeways, and twice as well as once."""
-import collections, heapq
+import collections, heapq, math
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
@@ -14,6 +14,7 @@ from tiles import *
 FILE = ROOT / "cities" / CITY / "walks.json"
 WAYS = ("footway", "path", "cycleway", "bridleway", "track")
 STEP, ROUND, SNAP = 2.5, 2, .12                          # metres between points, times that corners are cut, how close two ends count as one
+GRID = np.array(CFG.get("grid", CFG["extent"])[:2]) - [OX, OY]                  # the corner from which the tiles are counted
 GREY, BROWN, EARTH = 0, 1, 2                             # gravel that wears grey; gravel under needles; bare earth
 name_of = lambda s: (s["names"] or {}).get("primary") or ""
 key = lambda p: (round(p[0] / SNAP), round(p[1] / SNAP))
@@ -75,13 +76,40 @@ def signs(rows):
     return out
 
 
-KEEP = 3.2                                               # m of paving left round a place where a trail meets it, as in src/world/trails.js
+NEXT, SIDE = 6., .35                                     # m from a trail up to which it matters where paving lies, and how much wider than drawn a paved way is taken
 
 
-def tidy(cut, met, lakes):
+def paving(cut, seg):
+    """The paved ways that a trail crosses or runs beside, with half the width they are drawn at: the ground keeps the paving there. The map has
+    only lines, so the width is measured in the tiles, where no trail is near, on the side where no other way runs along."""
+    mine = {id(r["line"]) for r in cut}; lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); out, tiles = [], {}
+    def drawn(p):
+        k = f"{math.floor((p[0] - GRID[0]) / 400)}_{math.floor((p[1] - GRID[1]) / 400)}"
+        if k not in tiles:
+            f = OUT / "tiles" / f"{k}.bin"; tiles[k] = Polygon()
+            if f.exists(): m, a = read(f"tiles/{k}.bin"); tiles[k] = shapely.union_all(ground(a, np.array([m["x"], m["y"]]), (3, 6)))
+            shapely.prepare(tiles[k])
+        return tiles[k]
+    for s in seg:
+        g = s["geometry"]
+        if s["subtype"] != "road" or s["class"] not in ("pedestrian", *WAYS) or id(g) in mine or s["subclass"] in ("sidewalk", "crosswalk") or not len(near := tree.query(g, predicate="dwithin", distance=NEXT)): continue
+        free, wide = shapely.line_interpolate_point(g, np.arange(.5, g.length, 1)), []
+        for q in shapely.get_coordinates(free[shapely.distance(free, shapely.union_all([lines[k] for k in near])) > 4.5])[:60]:
+            t = g.project(Point(q)); a, b = (np.array(g.interpolate(max(0, t + e)).coords[0]) for e in (-.3, .3)); d = (b - a) / (np.hypot(*(b - a)) or 1); n = np.array([-d[1], d[0]])
+            if drawn(q).contains(Point(q)): wide.append(min(next((r for r in np.arange(.5, 4, .1) if not drawn(q).contains(Point(q + n * r * e))), 4.) for e in (1, -1)))
+        w = (float(np.median(wide)) if len(wide) > 2 else HALF.get(s["class"], 1.5)) + SIDE
+        for l in shapely.get_parts(shapely.line_merge(g.intersection(shapely.union_all([lines[k].buffer(half[k] + NEXT) for k in near])))):
+            if l.geom_type == "LineString" and l.length > .5: out.append((shapely.get_coordinates(l.simplify(.1)), w))
+    return out
+
+
+HALF = dict(footway=1.5, path=1.2, cycleway=1.6, pedestrian=2.5)      # m, where a paved way is too short to measure
+
+
+def tidy(cut, paved, lakes):
     """What the tiles say about the ground under the trails and beside lakes: no paint on gravel, no tree in the middle of the way, and a bank of
     earth instead of a granite edge where forest or grass runs down to a lake."""
-    lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); paved = STRtree([Point(p) for p in met]); rims = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]; n = collections.Counter()
+    lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); paved = shapely.union_all([LineString(p).buffer(w) for p, w in paved]); shapely.prepare(paved); rims = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]; n = collections.Counter()
     def out_of(p, room):                                 # how far inside the edge of a trail, and the way out of it
         best = None
         for k in tree.query(Point(p).buffer(3 + room)):
@@ -93,7 +121,7 @@ def tidy(cut, met, lakes):
         if not len(tree.query(box)) and not lake: continue
         a = dict(a); change = False
         if len(a["markn"]):
-            p = np.split(a["mark"].reshape(-1, 2) / 50 + o, np.cumsum(a["markn"])[:-1]); keep = [not (all(out_of(q, .3) for q in c) and paved.query_nearest(LineString(c) if len(c) > 1 else Point(c[0]), return_distance=True)[1].min() > KEEP) for c in p]
+            p = np.split(a["mark"].reshape(-1, 2) / 50 + o, np.cumsum(a["markn"])[:-1]); keep = [not (all(out_of(q, .3) for q in c) and not paved.intersects(LineString(c) if len(c) > 1 else Point(c[0]))) for c in p]
             if not all(keep): n["marks"] += len(keep) - sum(keep); q = [np.round((c - o) * 50).astype(np.int16) for c, k in zip(p, keep) if k]; a.update(markn=a["markn"][keep], markk=a["markk"][keep], mark=np.concatenate(q).reshape(-1) if q else a["mark"][:0]); change = True
         t = a["txy"].reshape(-1, 2) / 50 + o; new = t.copy()
         for k, p in enumerate(t):
@@ -185,8 +213,8 @@ def main():
         if box.contains(Point(s["at"])): things.append(dict(kind="sign", at=s["at"].round(2).tolist(), a=round(s["face"], 3), plates=[[n, round(a, 3)] for n, a in s["plates"]]))
     water = {name_of(r): r["geometry"] for r in layer("water") if name_of(r) and r["geometry"].geom_type == "Polygon"}; marsh = []
     for m in conf["marsh"]: marsh.append(dict({k: v for k, v in m.items() if k != "source"}, p=np.round(shapely.get_coordinates(water[m["lake"]].simplify(.4))[:-1], 1).reshape(-1).tolist()))
-    met = ends(cut, seg); print("in the tiles:", tidy(cut, met, json.loads((OUT / "city.json").read_text())["lakes"]))
-    names = sorted({r["name"] for r in cut if r["name"]}); pts = np.concatenate([r["p"] for r in cut]); size = write("trails.bin", dict(n=np.array([len(r["p"]) for r in cut], np.uint16), half=np.array([round(r["half"] * 100) for r in cut], np.uint8), kind=np.array([r["kind"] for r in cut], np.uint8), name=np.array([names.index(r["name"]) + 1 if r["name"] else 0 for r in cut], np.uint8), pts=np.round(pts * 10).astype(np.int32).reshape(-1), ends=np.round(met * 10).astype(np.int32).reshape(-1), walks=np.round(np.concatenate([shapely.get_coordinates(lines[w["id"]]) for w in walks]) * 10).astype(np.int32).reshape(-1)), dict(unit=.1, names=names, walks=walks, things=things, marsh=marsh))
+    met = ends(cut, seg); paved = paving(cut, seg); print("in the tiles:", len(paved), "pieces of paved ways beside trails,", tidy(cut, paved, json.loads((OUT / "city.json").read_text())["lakes"]))
+    names = sorted({r["name"] for r in cut if r["name"]}); pts = np.concatenate([r["p"] for r in cut]); size = write("trails.bin", dict(n=np.array([len(r["p"]) for r in cut], np.uint16), half=np.array([round(r["half"] * 100) for r in cut], np.uint8), kind=np.array([r["kind"] for r in cut], np.uint8), name=np.array([names.index(r["name"]) + 1 if r["name"] else 0 for r in cut], np.uint8), pts=np.round(pts * 10).astype(np.int32).reshape(-1), ends=np.round(met * 10).astype(np.int32).reshape(-1), pavedn=np.array([len(p) for p, _ in paved], np.uint16), pavedh=np.array([round(w * 50) for _, w in paved], np.uint8), paved=np.round(np.concatenate([p for p, _ in paved] or [np.zeros((0, 2))]) * 10).astype(np.int32).reshape(-1), walks=np.round(np.concatenate([shapely.get_coordinates(lines[w["id"]]) for w in walks]) * 10).astype(np.int32).reshape(-1)), dict(unit=.1, names=names, walks=walks, things=things, marsh=marsh))
     print(len(cut), "pieces of trail,", round(sum(LineString(r["p"]).length for r in cut) / 1000, 1), "km;", collections.Counter(t["kind"] for t in things), round(size / 1000), "KB")
 
 

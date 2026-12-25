@@ -1,12 +1,17 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ducks and geese: small flocks that drift, feed, dive and doze on the water near the shore, and geese that graze on the lawns
-// beside it. A slow walker may come close, then they swim or walk away; whoever is fast makes them fly. Nothing drawn here, see world/sealife.js.
+// beside it. For ducks a slow walker may come close, then they swim away; whoever is fast makes them fly. Geese stay
+// for everybody and fly when they feel like it. Nothing drawn here, see world/sealife.js.
 import { exposed, swell } from '../world/swell.js';
 import { TAU, clamp, ease, wrap } from './waters.js';
 const { cos, sin, hypot, atan2, max, min, abs, floor } = Math;
 // species of world/animals.js: he and she; swim: m/s at leisure, dives: goes right under for its food, tips: feeds head down, shy: metres for a slow walker
-const KIND = { mallard: { as: [0, 1], swim: .34, shy: 3.2, tips: 1, apart: 1.5 }, goldeneye: { as: [2, 3], swim: .45, shy: 11, dives: 1, apart: 1.6 }, scoter: { as: [4, 5], swim: .4, shy: 13, dives: 1, apart: 1.3 }, goose: { as: [6, 6], swim: .32, shy: 3.6, tips: .5, apart: 1.9 } };
+export const KIND = { mallard: { as: [0, 1], swim: .34, shy: 3.2, tips: 1, apart: 1.5 }, goldeneye: { as: [2, 3], swim: .45, shy: 11, dives: 1, apart: 1.6 }, scoter: { as: [4, 5], swim: .4, shy: 13, dives: 1, apart: 1.3 }, goose: { as: [6, 6], swim: .32, shy: 3.6, tips: .5, apart: 1.9, bold: 1 } };
 const SPOTS = 150, FAR = 160, FLY = { mallard: 14, goldeneye: 16, scoter: 15, goose: 13 };
+
+// Geese don't move for anybody, on land or on the water: you go round them (life/geese.js). Only what could really run them over counts, a boat, or an
+// aircraft right above them. Seconds until a flock feels like leaving, a guess, and how far away you are then, in metres, so that it can't be because of you
+const STAY = [180, 600], ALONE = 22, QUICK = (K, land) => K.bold && land ? .3 : 2;
 
 export class Waterbirds {
   constructor(waters, places, max = 34) { this.w = waters; this.places = places; this.flocks = []; this.max = max; this.at = [1e9, 0]; this.spots = {}; this.look = null; this.events = []; this.t = 0; }
@@ -38,7 +43,8 @@ export class Waterbirds {
   }
   fits(b, x, y) { return b.on === 'land' ? this.lawn(x, y) : this.w.level(x, y) !== null && (b.state !== 'under' || this.w.depth(x, y) > .65); }
   flock(f, dt, me, hour) {
-    const W = this.w, land = f.on === 'land', K = f.K, night = hour < 6 || hour > 21; f.rest -= dt; const z = land ? W.terrain.ground(f.x, f.y) : W.sea, alarm = W.alarm(f.x, f.y, z, K.shy + 3), by = W.by;
+    const W = this.w, land = f.on === 'land', K = f.K, night = hour < 6 || hour > 21; f.rest -= dt; const z = land ? W.terrain.ground(f.x, f.y) : W.sea, alarm = W.alarm(f.x, f.y, z, K.shy + 3, QUICK(K, land), K.bold), by = W.by;
+    if (K.bold && (f.stay = (f.stay ?? W.rnd(...STAY)) - dt) < 0 && !night) { if (hypot(f.x - me.x, f.y - me.y) < ALONE || f.birds.some((b) => b.state === 'fly')) f.stay = 5; else { f.stay = W.rnd(...STAY); this.part(f); } }
     if (alarm > 1 && (f.scare = (f.scare || 0) - dt) < 0) { f.scare = 1.2; const away = atan2(f.y - by[1], f.x - by[0]); f.goal = this.spot(f, 8, 30, away) || f.goal; f.hurry = 3; } else if (f.rest < 0) { f.rest = W.rnd(14, 60) * (night ? 4 : 1); f.goal = this.spot(f, 5, 26); }
     f.hurry = max(0, (f.hurry || 0) - dt); if (f.goal) { const dx = f.goal[0] - f.x, dy = f.goal[1] - f.y, d = hypot(dx, dy), v = (land ? .3 : K.swim) * (f.hurry ? 2.6 : 1); if (d < .6) f.goal = null; else { f.x += dx / d * min(d, v * dt); f.y += dy / d * min(d, v * dt); } }
     for (const b of f.birds) this.bird(b, f, dt, me, night);
@@ -47,7 +53,7 @@ export class Waterbirds {
   mark(kind, b, k = 1) { if (b.d < 90) this.events.push([kind, b.x, b.y, b.size * .5 * k]); }
 
   bird(b, f, dt, me, night) {
-    const W = this.w, K = f.K, land = b.on === 'land', water = W.surface(b.x, b.y), sea = (water ?? W.sea) + (water === W.sea ? swell(b.x, b.y) : 0), alarm = W.alarm(b.x, b.y, b.z, K.shy), by = W.by; b.t -= dt; b.step += dt * (b.v > .04 ? 2.5 + b.v * (land ? 16 : 7) : 0);
+    const W = this.w, K = f.K, land = b.on === 'land', water = W.surface(b.x, b.y), sea = (water ?? W.sea) + (water === W.sea ? swell(b.x, b.y) : 0), alarm = W.alarm(b.x, b.y, b.z, K.shy, QUICK(K, land), K.bold), by = W.by; b.t -= dt; b.step += dt * (b.v > .04 ? 2.5 + b.v * (land ? 16 : 7) : 0);
     if (b.state === 'fly') return this.fly(b, f, dt, me);
     // its water is gone, for instance when a beach was loaded after the bird: off to open water
     if (!land && W.level(b.x, b.y) === null && !W.stone(b.x, b.y) && !W.sky.dock(b.x, b.y)) { if ((b.lost = (b.lost || 0) + dt) > 1 && this.off(b, f, [b.x - cos(b.a), b.y - sin(b.a), 0, 0])) { b.lost = 0; return; } } else b.lost = 0;
@@ -55,8 +61,9 @@ export class Waterbirds {
       b.deep += clamp((b.t > 2.2 ? b.floor : 0) - b.deep, -1.5 * dt, 1.1 * dt) * min(1, .15 + b.gone * 1.5); b.gone += dt; const most = max(.3, min(W.depth(b.x, b.y), W.depth(b.x + cos(b.a) * 1.5, b.y + sin(b.a) * 1.5)) - .3); if (b.deep > most) b.deep = max(most, b.deep - 2.5 * dt); b.floor = min(b.floor, most);
       b.pitch = ease(b.pitch, b.t > 2.2 ? (b.deep < b.floor - .5 ? -1.0 : -.15) : .55, 2.4, dt); b.v = ease(b.v, .7, 2, dt); this.move(b, dt); b.z = sea - b.deep; if (b.t < 0 && b.deep < .06) { b.state = 'idle'; b.t = W.rnd(6, 22); b.deep = 0; b.neck = .2; this.mark('ring', b); } return;
     }
-    // who comes quickly, or too close: up and away
-    if (alarm > 1.9 || (by && by[3] > 6 && alarm > 1)) { if ((b.hold = (b.hold ?? b.tone * .5) - dt) < 0 && this.off(b, f, by)) return; } else b.hold = b.tone * .5;
+    if (b.due !== undefined && (b.due -= dt) < 0) { b.due = undefined; if (this.off(b, f, b.from)) return; }          // it feels like leaving
+    // who comes quickly, or too close: up and away. A goose lets a slow boat pass and only swims aside
+    if ((alarm > 1.9 && !(K.bold && !land && by[3] < 4)) || (by && by[3] > 6 && alarm > 1)) { if ((b.hold = (b.hold ?? b.tone * .5) - dt) < 0 && this.off(b, f, by)) return; } else b.hold = b.tone * .5;
     const hurry = f.hurry > 0 || alarm > 1; if (alarm > 1 && by) { const a = atan2(b.y - by[1], b.x - by[0]); b.ox += cos(a) * dt * .9; b.oy += sin(a) * dt * .9; }
     const dx = f.x + b.ox - b.x, dy = f.y + b.oy - b.y, d = hypot(dx, dy), feeding = b.state === 'feed' || b.state === 'tip' || b.state === 'nap', top = (land ? .34 : K.swim) * (hurry ? land ? 2.8 : 2.4 : 1), go = feeding && !hurry && d < 4 ? 0 : clamp((d - .35) * .8, 0, 1) * top;
     if (hurry && feeding) { b.state = 'idle'; b.t = 2; } b.v = ease(b.v, go, 1.6, dt); if (d > .35 && go > .02) b.a = wrap(b.a + clamp(wrap(atan2(dy, dx) - b.a) * 1.8, -1.8, 1.8) * dt); else if (!land) b.a = wrap(b.a + sin(this.t * .21 + b.tone * 20) * dt * .10);
@@ -74,6 +81,11 @@ export class Waterbirds {
   move(b, dt) {
     if (b.v < .005) return; const x = b.x + cos(b.a) * b.v * dt, y = b.y + sin(b.a) * b.v * dt; if (this.fits(b, x, y) || this.w.stone(b.x, b.y)) { b.x = x; b.y = y; return; }
     b.v = 0; b.ox *= .7; b.oy *= .7; for (let k = 1; k < 9; k++) for (const s of [1, -1]) { const a = b.a + s * k * Math.PI / 8; if (this.fits(b, b.x + cos(a) * .5, b.y + sin(a) * .5) && this.fits(b, b.x + cos(a) * 1.2, b.y + sin(a) * 1.2)) { b.a = wrap(b.a + s * min(k * Math.PI / 8, 1.8 * dt)); return; } }
+  }
+
+  // A flock leaves because it wants to: one goes first, and the others follow within two seconds. False where there is no water to go to
+  part(f) {
+    const W = this.w, b = f.birds[0]; if (!b) return false; const p = W.find(b.x, b.y, 55, 130, (x, y) => W.open(x, y, 8), 24) || W.find(b.x, b.y, 45, 140, (x, y) => W.open(x, y, 5), 24); if (!p) return false; f.to = [...p, this.t]; f.birds.forEach((o, i) => { o.due = i ? W.rnd(.3, 2.2) : 0; o.from = [o.x * 2 - p[0], o.y * 2 - p[1], 0, 0]; }); return true;
   }
 
   // The whole flock looks for the same stretch of water, away from what scared it
