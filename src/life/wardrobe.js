@@ -29,7 +29,7 @@ export function dress(rnd, role, { temp, rain, likely = LIKELY[role] || LIKELY.a
   else if (warm) { top = pick(LIGHT); pattern = pick([5, 5, 5, 2, 3]); sleeve = 1.13 + rnd() * .08; if (odds(.5)) leg = .44 + rnd() * .1; if (odds(.2)) on('cap'); }
   else { pattern = pick([5, 5, 2, 3, 0]); if (odds(.5)) top = pick(LIGHT); }
   if (slim && !sport && !duty && odds(warm ? .4 : .16)) { on('skirt'); leg = warm && odds(.75) ? .6 : 0; }
-  if (!sport && !duty && !(wear & (WEAR.beanie | WEAR.cap))) { if (!slim && odds(.035)) { on('turban', 'beard'); wear &= ~(WEAR.short | WEAR.curly | WEAR.long); } else if (slim && odds(.05)) { on('scarfHead'); wear &= ~(WEAR.bob | WEAR.long | WEAR.bun | WEAR.curly | WEAR.scarf); } }
+  if (!sport && !duty && !(wear & (WEAR.beanie | WEAR.cap))) { if (!slim && odds(.035)) { on('turban'); if (!child) on('beard'); wear &= ~(WEAR.short | WEAR.curly | WEAR.long); } else if (slim && odds(.05)) { on('scarfHead'); wear &= ~(WEAR.bob | WEAR.long | WEAR.bun | WEAR.curly | WEAR.scarf); } }
   if (wear & (WEAR.beanie | WEAR.cap)) if (wear & WEAR.curly) wear = wear & ~WEAR.curly | WEAR.short;
   if (role === 'visit' ? odds(.45) : role === 'outreach' || (!sport && !elder && odds(.22))) on('pack'); else if (!sport && !duty && role !== 'dog' && odds(.22)) on('tote');
   if (role === 'outreach' || role === 'cleaner') { on('vest'); pattern = 6; sleeve = 0; }
