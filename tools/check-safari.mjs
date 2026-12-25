@@ -17,7 +17,7 @@ const WATCH = `${phone ? TOUCH : ''}{ const old = JSON.parse(sessionStorage.getI
   const G = WebGL2RenderingContext.prototype; for (const n of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, n); if (typeof d.value !== 'function') continue; const f = d.value; G[n] = function (...a) { const t = now(), r = f.apply(this, a), ms = now() - t; if (n === 'linkProgram') s.links++; if (ms > 400 && s.calls.length < 80) s.calls.push([Math.round(t / 1000), Math.round(ms), n]); return r; }; } }`;
 const server = createServer((q, r) => {
   if (q.url === '/watch.js') { r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(WATCH); return; }
-  const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end(); return; } let b = readFileSync(f);
+  if (/\/data\//.test(q.url)) (globalThis.asked ||= []).push(q.url); const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end(); return; } let b = readFileSync(f);
   if (f === join(root, 'index.html')) b = String(b).replace('<head>', '<head><script src="/watch.js"></script>'); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(b);
 }).listen(0);
 const wait = (ms) => new Promise((go) => setTimeout(go, ms)), port = 5400 + Math.floor(Math.random() * 500), driver = spawn(mac ? 'safaridriver' : 'WebKitWebDriver', mac ? ['-p', String(port)] : [`--port=${port}`], { stdio: 'ignore', env: process.env }); driver.on('error', () => { console.log('WRONG there is no driver for Safari here'); process.exit(1); });
@@ -44,4 +44,4 @@ if (s.ready) { await run("document.querySelector('.go').click()"); await wait(30
   }
   for (const e of await run('return window.watched?.errors || []').catch(() => []) || []) if (!wrong.includes(e)) wrong.push(e);
 }
-await ask('DELETE', at, null, 10000).catch(() => {}); driver.kill(); server.close(); console.log(wrong.length ? wrong.map((w) => `WRONG ${w}`).join('\n') : 'the city opens in Safari, and everything near comes'); process.exit(wrong.length ? 1 : 0);
+console.log('BRIDGE data files asked for at home:', globalThis.asked?.length || 0, (globalThis.asked || []).slice(0, 12).join(' ')); console.log('BRIDGE from the copy:', JSON.stringify(await run("return performance.getEntriesByType('resource').filter((e) => e.name.includes('workers.dev')).map((e) => [e.name.split('/').slice(-2).join('/'), Math.round(e.duration)]).slice(0, 40)").catch((e) => e.message))); await ask('DELETE', at, null, 10000).catch(() => {}); driver.kill(); server.close(); console.log(wrong.length ? wrong.map((w) => `WRONG ${w}`).join('\n') : 'the city opens in Safari, and everything near comes'); process.exit(wrong.length ? 1 : 0);

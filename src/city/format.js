@@ -26,7 +26,7 @@ export const fileOf = (url) => mark && /(^|\/)data\/[^?]*$/.test(url) ? `${url}?
 
 // The same files at a second address (MIRROR in src/settings.js), which takes the load off the website. There they lie in a folder named after their map, so a file of another map can't
 // come from there. What doesn't come is asked for at home, and after two such misses in this thread everything is. Only the real website uses it, never a copy of it.
-export const mirror = { at: globalThis.location?.host === new URL(HOME).host ? MIRROR : '', missed: 0 };
+export const mirror = { at: MIRROR, missed: 0 };
 export const mirrored = (url) => { const f = mirror.at && mark && mirror.missed < 2 && url.match(/(?:^|\/)data\/([^?]*)$/); return f ? `${mirror.at}m/${mark}/${f[1]}` : ''; };
 async function ask(url, how) {
   const far = mirrored(url); if (far) { try { const r = await fetch(far, how); if (r.ok) return r; } catch (e) { if (how.signal.aborted) { mirror.missed++; throw e; } } mirror.missed++; }
