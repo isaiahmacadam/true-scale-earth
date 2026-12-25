@@ -3,7 +3,7 @@
 
 The land in the game is a smooth surface through heights 4 m apart. It can draw such a bank only as a pale slope or, where it is steepest, as a wall of concrete.
 This reads the real one from the laser scan: a skin of one height for every metre, the ground with the thicket on it, and the places of the taller shrubs.
-src/world/bluffs.js lays it over whatever the map draws there. Steps 05 and 06 read that file too: no terrace gets a wall on a bluff, and the land below the leaves has a height
+src/world/bluffs.js lays it over the land there and leaves out where a wall still stands. Steps 03, 05 and 06 read that file too: no quay lies on its treetops, no terrace gets a wall on it, and the land below the leaves has a height
 for every metre, so that the bank is as steep as in truth and the lawn above it stays level up to the brink. Where to look is written by hand: `areas` in cities/<city>/bluffs.json. No building, road or path
 is covered, and no bank without plants: what stands there bare is a wall that somebody built. Needs steps 01, 02 and 05, takes half a minute, writes the rest of that file."""
 import json

@@ -13,7 +13,7 @@ from shapely.geometry import LineString, Polygon, box, MultiPolygon, Point
 from scipy import ndimage as ndi
 from scipy.spatial import cKDTree
 import mapbox_earcut as earcut
-import abutments, banks, benches, brims, camber, common, decking, hold, kerbs, lawns, planks, plazas, ponds, promenade, ribbons, shopfloor, spans, strips, terraces, widths, zigzag
+import abutments, banks, benches, bluffs, brims, camber, common, decking, hold, kerbs, lawns, planks, plazas, ponds, promenade, ribbons, shopfloor, spans, strips, terraces, widths, zigzag
 from common import *
 from raster import burn
 import lanes
@@ -526,7 +526,7 @@ if __name__ == "__main__":
     through = [q for r in seg if r["subtype"] == "road" and r["class"] != "steps" and r["geometry"].intersects(EXT) for k, g in split(r) if k == "ground" for q in shapely.get_parts(g.difference(mouths)) if q.length > 2]      # what people follow
     over_ = burn([road_deck], 1.0) > 0; floor_ = np.where(ndi.binary_dilation(over_, np.ones((3, 3))), deck - .13, np.nan).astype(np.float32)      # the bridges, as high as the land would be there: a sidewalk lies a curb above it
     f_ = ROOT / "cities" / CITY / "models" / "outdoor-stairs.json"; broad = [(LineString(np.reshape(r[2:], (-1, 2))), r[1] / 2) for r in json.loads(f_.read_text())["flights"] if r[1] > 3.2] if f_.exists() else []      # as wide as step 21 measured them last time
-    step, high, cut = terraces.build(np.asarray(g1, np.float32), np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), burn([ways_, wet_, lay["sand"], hole_], 1.0) > 0, burn(polys(bld), 1.0) > 0, [g for g in (r["g"].difference(mouths) for r in alleys + paths + bikes) if not g.is_empty] + stairs,
+    step, high, cut = terraces.build(np.asarray(g1, np.float32), np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), (burn([ways_, wet_, lay["sand"], hole_], 1.0) > 0) | ndi.binary_dilation(bluffs.cells(), iterations=3), burn(polys(bld), 1.0) > 0, [g for g in (r["g"].difference(mouths) for r in alleys + paths + bikes) if not g.is_empty] + stairs,
                                       shapely.union_all([shapely.make_valid(q) for q in (ways_.buffer(.1), wet_, hole_.buffer(1), road_deck.buffer(.5), rail_deck.buffer(.5), own_area)], grid_size=.01), lambda low: common.drawn(heights=coarse(low)), through, burn(polys(wet), 1.0) > 0,
                                       [shapely.Point(p) for r in seg if r["subtype"] == "road" for k, g in split(r) if k == "tunnel" for q in shapely.get_parts(g) if q.geom_type == "LineString" for p in (q.coords[0], q.coords[-1])], decks=road_deck, floor=floor_, flights=broad)
     next_ = deck[tuple(ndi.distance_transform_edt(~over_, return_distances=False, return_indices=True))] if over_.any() else deck      # the height of the deck next to each place

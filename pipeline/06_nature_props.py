@@ -9,13 +9,13 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, crowns, floors, footing, overhead, promenade, shore, species, woods
+import bluffs, brims, crowns, floors, footing, overhead, promenade, shore, species, woods
 import spans as footbridges
 from ways import Ways
 
 rng = np.random.default_rng(7)
 G = pickle.load(open(CACHE / "ground.pkl", "rb"))
-promenade.cliffs(np.load(CACHE / "sea.npy")); floors.lay(G)
+promenade.cliffs(np.load(CACHE / "sea.npy")); bluffs.by_the_metre(); floors.lay(G)
 spans = G["road_deck"].difference(G["step"].buffer(.01))        # bridges and walkways, without the terraces, which stand on the ground
 dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
 B = [r["geometry"] for r in layer("building")]
