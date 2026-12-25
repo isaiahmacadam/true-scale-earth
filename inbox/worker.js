@@ -29,11 +29,13 @@ export default {
 export class Inbox extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.sql = ctx.storage.sql; this.sql.exec('CREATE TABLE IF NOT EXISTS reports (n INTEGER PRIMARY KEY, id TEXT UNIQUE, at INTEGER, kind TEXT, note TEXT, facts TEXT, picture BLOB)'); this.lately = new Map(); this.hour = 0; }
   // One device can't fill it up: `lately` counts by the address of the sender for an hour, only in memory, and forgets it. The same report twice is kept once
-  leave(r, who, now = Date.now()) {
+  async leave(r, who, now = Date.now()) {
     const hour = Math.floor(now / 36e5); if (hour !== this.hour) { this.hour = hour; this.lately.clear(); } const n = (this.lately.get(who) || 0) + 1; this.lately.set(who, n); if (n > MOST.hour) return false;
-    this.sql.exec('DELETE FROM reports WHERE at < ?', now - DAYS * 864e5); if (this.sql.exec('SELECT COUNT(*) AS n FROM reports').one().n >= MOST.all || this.sql.exec('SELECT COUNT(*) AS n FROM reports WHERE at > ?', now - 864e5).one().n >= MOST.day) return false;
-    this.sql.exec('INSERT OR IGNORE INTO reports (id, at, kind, note, facts, picture) VALUES (?, ?, ?, ?, ?, ?)', r.id, now, r.kind, r.note, JSON.stringify(r.facts), r.picture); return true;
+    if (this.sql.exec('SELECT COUNT(*) AS n FROM reports').one().n >= MOST.all || this.sql.exec('SELECT COUNT(*) AS n FROM reports WHERE at > ?', now - 864e5).one().n >= MOST.day) return false;
+    this.sql.exec('INSERT OR IGNORE INTO reports (id, at, kind, note, facts, picture) VALUES (?, ?, ?, ?, ?, ?)', r.id, now, r.kind, r.note, JSON.stringify(r.facts), r.picture); if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + 864e5); return true;
   }
+  // once a day while something lies here: what is too old goes, also when nobody writes or reads any more
+  async alarm() { const now = Date.now(); this.sql.exec('DELETE FROM reports WHERE at < ?', now - DAYS * 864e5); if (this.sql.exec('SELECT COUNT(*) AS n FROM reports').one().n) await this.ctx.storage.setAlarm(now + 864e5); }
   list() { return this.sql.exec('SELECT n, at, kind, note, facts, picture IS NOT NULL AS pictured FROM reports ORDER BY n DESC LIMIT 500').toArray().map((r) => ({ ...r, facts: JSON.parse(r.facts) })); }
   picture(n) { return this.sql.exec('SELECT picture FROM reports WHERE n = ?', n).toArray()[0]?.picture || null; }
   done(n) { this.sql.exec('DELETE FROM reports WHERE n = ?', n); }

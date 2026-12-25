@@ -29,8 +29,8 @@ export class Traffic {
   }
 
   weight(e) { return (e.L - 14) * e.lanes * (e.kmh > 45 ? 2.2 : e.kmh > 35 ? 1 : .45); }
-  // from how far away a car may come or go without anybody noticing: ahead of you much farther than behind you
-  unseen(me, x, y, d) { return ((x - me.x) * Math.cos(me.a) + (y - me.y) * Math.sin(me.a)) / (d || 1) > .25 ? this.reach * .85 : 90; }
+  // from how far away a car may come or go without anybody noticing: ahead of you much farther than behind you, and from the air (sees) as far on every side
+  unseen(me, x, y, d) { return me.sees || ((x - me.x) * Math.cos(me.a) + (y - me.y) * Math.sin(me.a)) / (d || 1) > .25 ? this.reach * .85 : 90; }
   populate(me) {
     const R = this.reach; for (const v of this.cars) { const d = Math.hypot(v.x - me.x, v.y - me.y); if (d > R + 70 || (v.lost && d > 60) || (v.wait > JAM && d > this.unseen(me, v.x, v.y, d))) v.gone = true; } this.cars = this.cars.filter((v) => !v.gone);
     const want = Math.round(Math.min(this.max, (this.sum || 0) / 62) * (this.share ?? drivingShare(this.level, 17))); let tries = this.fresh ? want * 8 : 4; const by = this.queue; if (!this.near.length) return; this.sort();

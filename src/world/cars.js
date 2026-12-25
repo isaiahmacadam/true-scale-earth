@@ -1,87 +1,87 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Road vehicles, lofted from side profiles. Forward is +x, origin on the ground.
-import { BufferGeometry, CircleGeometry, Color, Float32BufferAttribute, LatheGeometry, RingGeometry, Vector2 } from 'three';
+// Road vehicles. The measures of each kind of car are in carkinds.js, the bus has its own here. Forward is +x, origin on the ground.
+import { BufferGeometry, CircleGeometry, Color, CylinderGeometry, Float32BufferAttribute, LatheGeometry, RingGeometry, Vector2 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Kit, kitMaterial } from './kit.js';
-import { Skin, along, outline, tub, lerp } from './carbody.js';
+import { Skin, along, arc, outline, tub, lerp } from './carbody.js';
+import { KINDS } from './carkinds.js';
 
 // Lamps carry a glow too faint to see. A parked car stays dark; drive.js knows the lamps of a moving car by these numbers.
 export const LAMP = { front: .004, rear: .008, turn: .012, inside: .016, sign: .02 };
 const paint = { c: '#ffffff', r: .28, m: .25, paint: 1 }, glass = { c: '#0c1114', r: .05, m: .3 }, black = { c: '#131416', r: .7 }, tyre = { c: '#161617', r: .92 }, rim = { c: '#a4a9ad', r: .3, m: .85 }, chrome = { c: '#c9cdd0', r: .2, m: .9 };
 const gloss = { c: '#0b0d0f', r: .12, m: .2 }, lamp = { c: '#eef3ff', r: .1, glow: LAMP.front }, red = { c: '#c01212', r: .2, glow: LAMP.rear }, dull = { c: '#4a0c0e', r: .12 }, plate = { c: '#dfe3e6', r: .5 }, amber = { c: '#d8791a', r: .25, glow: LAMP.turn };
-const flank = [[0, .93], [.12, .972], [.42, 1], [.6, .984], [.72, .982], [.86, 1], [.95, .975], [1, .93]];      // bottom to shoulder: how far the side stands out
 
-// Every car is a list of measures. top: the line of hood, shoulder and trunk. nose, tail: how far the skin leans in at a height.
-// cab: the glasshouse, at its foot and at the roof, each from x to x with a half width; posts: x of the pillars between the doors.
-const CARS = {
-  sedan: { L: 4.7, w: .92, r: .335, ax: [1.44, -1.38], sill: .2, front: { w: .8, r: .26, bow: .2 }, back: { w: .8, r: .2, bow: .1 }, top: [[-2.36, .97], [-1.9, 1.0], [-1.1, .96], [.2, .94], [.95, .9], [1.7, .8], [2.2, .7], [2.36, .66]],
-    nose: [[.2, .1], [.36, 0], [.5, 0], [.62, .05], [.75, .16]], tail: [[.2, .1], [.4, .02], [.6, 0], [.84, .04], [1, .02]], cab: { foot: [1.02, -1.98, .8], roof: [.12, -1.12, .62], y: 1.44, crown: .035 }, posts: [-.42], doors: [.86, -.42, -1.32], lamps: [.5, .655, 6.6, .56, .86], grille: [.2, .5, 3.2], bar: 1 },
-  hatch: { L: 4.06, w: .9, r: .32, ax: [1.26, -1.25], sill: .2, front: { w: .76, r: .27, bow: .17 }, back: { w: .8, r: .2, bow: .08 }, top: [[-2.03, .98], [-1.2, 1.0], [.2, .97], [.95, .94], [1.5, .84], [2.03, .7]],
-    nose: [[.2, .1], [.36, 0], [.5, 0], [.64, .06], [.8, .17]], tail: [[.2, .09], [.4, .01], [.6, 0], [.98, .07]], cab: { foot: [1.12, -1.9, .78], roof: [.3, -1.62, .61], y: 1.49, crown: .03 }, posts: [-.36, -1.3], doors: [.9, -.36, -1.2], lamps: [.52, .69, 6.6, .54, .9], grille: [.16, .4, 3], bar: 0 },
-  suv: { L: 4.7, w: .96, r: .37, ax: [1.44, -1.4], sill: .27, front: { w: .84, r: .24, bow: .14 }, back: { w: .86, r: .2, bow: .07 }, top: [[-2.35, 1.1], [-1.2, 1.12], [.3, 1.1], [1.05, 1.07], [1.8, .98], [2.35, .86]],
-    nose: [[.27, .1], [.45, 0], [.7, 0], [.84, .04], [1, .12]], tail: [[.27, .1], [.5, .01], [.7, 0], [1.1, .06]], cab: { foot: [1.2, -2.2, .84], roof: [.48, -1.95, .68], y: 1.7, crown: .03 }, posts: [-.34, -1.42], doors: [.96, -.34, -1.34], lamps: [.64, .84, 6, .56, .92], grille: [.28, .78, 3.8], clad: 1, rails: 1, bar: 1 },
-  van: { L: 5.5, w: 1, r: .35, ax: [1.78, -1.74], sill: .27, front: { w: .86, r: .25, bow: .16 }, back: { w: .96, r: .08, bow: .02 }, top: [[-2.75, 1.22], [1, 1.22], [1.75, 1.18], [2.3, 1.06], [2.75, .92]],
-    nose: [[.27, .08], [.45, 0], [.7, 0], [.9, .06], [1.1, .16]], tail: [[.27, .03], [.5, 0], [1.2, 0]], cab: { foot: [2.26, -2.72, .95], roof: [1.42, -2.66, .84], y: 2.12, crown: .04 }, posts: [.62], doors: [1.62, .62, -.62], lamps: [.6, .84, 6, .4, .97], grille: [.3, .7, 3], clad: 1, solid: .55, bar: 0 },
-  pickup: { L: 5.5, w: .99, r: .4, ax: [1.78, -1.62], sill: .36, front: { w: .9, r: .16, bow: .1 }, back: { w: .93, r: .07, bow: .02 }, top: [[-2.75, 1.16], [-.9, 1.16], [.5, 1.16], [1.2, 1.15], [2.2, 1.09], [2.75, 1.0]],
-    nose: [[.36, .08], [.5, 0], [.85, 0], [1.05, .03], [1.16, .09]], tail: [[.36, 0], [1.2, 0]], cab: { foot: [1.32, -1.32, .87], roof: [.62, -1.16, .71], y: 1.84, crown: .03 }, posts: [-.12], doors: [1.16, -.12, -1.12], lamps: [.7, .95, 6, .6, 1.02], grille: [.4, .84, 4.4], clad: 1, bed: [-1.42, -2.62], bar: 0 },
-  delivery: { L: 7, w: 1.1, r: .4, ax: [2.45, -1.95], sill: .36, front: { w: .95, r: .16, bow: .1 }, back: { w: 1.08, r: .05, bow: 0 }, top: [[-3.5, 1.2], [1.8, 1.2], [2.75, 1.2], [3.2, 1.14], [3.5, 1.06]],
-    nose: [[.36, .06], [.5, 0], [.9, 0], [1.05, .04], [1.2, .1]], tail: [[.36, 0], [1.2, 0]], cab: { foot: [3.02, -3.49, 1.06], roof: [2.5, -3.49, 1.03], y: 2.86, crown: .05 }, posts: [1.5], doors: [2.6, 1.5], lamps: [.66, .92, 6, .5, 1.05], grille: [.34, .66, 3.6], clad: 1, solid: 1.4, bar: 0 },
-  sport: { L: 4.5, w: .98, r: .35, ax: [1.36, -1.3], sill: .13, front: { w: .8, r: .3, bow: .3 }, back: { w: .92, r: .16, bow: .06 }, top: [[-2.25, .86], [-1.5, .9], [-1.05, .86], [-.2, .76], [.7, .76], [1.36, .74], [1.9, .56], [2.25, .44]],
-    nose: [[.13, .04], [.22, 0], [.34, .06], [.48, .22]], tail: [[.13, .16], [.34, .03], [.6, .02], [.88, 0]], cab: { foot: [1.26, -1.9, .76], roof: [.1, -.72, .5], y: 1.16, crown: .02 }, posts: [], doors: [.86, -.46], lamps: [.33, .43, 6, .66, .82], grille: [.0, .42, 4], bar: 1, low: 1 },
-};
-const N = 4, END = N * 2, SIDE = 9;                     // points along half a nose, up to the end of the corner, and along the side of the glasshouse
+const N = 4, SIDE = 9;                                  // points along half a nose, and along the side of the glasshouse
+const seam = { c: '#0a0b0c', r: .8 }, mesh = { c: '#08090a', r: .75 }, slat = { c: '#2b2f33', r: .3, m: .6 }, spoke = { c: '#8d9296', r: .32, m: .8 }, barrel = { c: '#141516', r: .7 }, frame = { c: '#0b0c0d', r: .42 }, shutter = { c: '#b9bdbf', r: .45, m: .2 }, groove = { c: '#7b8082', r: .6 }, ink = { c: '#26406f', r: .5 }, lens = { c: '#737c83', r: .12, m: .7 }, handle = { c: '#ffffff', r: .28, m: .25, paint: 1 }, GAP = .009;      // m: how wide a gap between two panels looks, its shade included
+
+// what stands on a number plate, in strokes: from x, y to x, y. Too small to read as a real number
+const STROKES = { L: [[0, 0, 0, 1], [0, 0, 1, 0]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, .5, 1, .5]], 4: [[0, .5, 0, 1], [1, 0, 1, 1], [0, .4, 1, .4]], E: [[0, 0, 0, 1], [0, 0, 1, 0], [0, 1, 1, 1]], 7: [[0, 1, 1, 1], [1, 0, 1, 1]], F: [[0, 0, 0, 1], [0, 1, 1, 1], [0, .5, 1, .5]] };
 
 function wheel(k, r, x, z, d, low, spokes = 5) {        // d: the side it faces
   const lathe = (p, n) => { const g = new LatheGeometry(p.map(([a, b]) => new Vector2(a * r, b)), n); g.rotateX(Math.PI / 2 * d); return g; };
   if (low) {                                            // the same look with flat spokes
-    const on = [0, d > 0 ? 0 : Math.PI]; k.cyl(r, r, .2, 12, tyre, x, r, z, Math.PI / 2).add(new CircleGeometry(r * .66, 10), { c: '#1b1d1f', r: .6, m: .3 }, x, r, z + d * .11, ...on).add(new RingGeometry(r * .64, r * .735, 12), rim, x, r, z + d * .13, ...on);
-    for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2 + .3, c = Math.cos(a), s = Math.sin(a), at = (q, w) => [-1, 1].map((e) => [x + c * q * r - s * w * e, r + s * q * r + c * w * e, z + d * .13]), p = [at(.06, .03), at(.67, .02)]; k.loft(d > 0 ? p.reverse() : p, rim, { keep: true }); } return;
+    const on = [0, d > 0 ? 0 : Math.PI], tread = new CylinderGeometry(r, r, .2, 12), list = [...tread.index.array]; list.splice(d > 0 ? 108 : 72, 36); tread.setIndex(list);      // the side toward the axle is never seen
+    k.add(tread, tyre, x, r, z, Math.PI / 2).add(new CircleGeometry(r * .68, 10), barrel, x, r, z + d * .11, ...on).add(new RingGeometry(r * .66, r * .725, 12), spoke, x, r, z + d * .13, ...on);
+    for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2 + .3, c = Math.cos(a), s = Math.sin(a), at = (q, w) => [-1, 1].map((e) => [x + c * q * r - s * w * r * e, r + s * q * r + c * w * r * e, z + d * .13]), p = [at(.06, .1), at(.69, .13)]; k.loft(d > 0 ? p.reverse() : p, spoke, { keep: true }); } return;
   }
-  k.add(lathe([[.6, -.105], [.96, -.105], [1, -.05], [1, .04], [.98, .08], [.9, .108], [.7, .1], [.6, .06]], 22), tyre, x, r, z);
-  k.add(lathe([[.735, .106], [.715, .114], [.66, .09], [.64, .03]], 22), rim, x, r, z).add(new CircleGeometry(r * .66, 18), { c: '#1b1d1f', r: .6, m: .3 }, x, r, z + d * .03, 0, d > 0 ? 0 : Math.PI).cyl(r * .42, r * .42, .012, 16, { c: '#6d7073', r: .35, m: .8 }, x, r, z + d * .038, Math.PI / 2);
-  for (let i = 0; i < spokes; i++) { const a = i / spokes * Math.PI * 2 + .3, c = Math.cos(a), s = Math.sin(a), at = (q, w, h) => [[x + c * q * r - s * w, r + s * q * r + c * w, z + d * h], [x + c * q * r + s * w, r + s * q * r - c * w, z + d * h]]; const [p, q] = at(.1, .034, .088), [u, v] = at(.68, .024, .098), e = (t) => [t[0], t[1], t[2] - d * .03]; k.loft([[e(p), p, q, e(q)], [e(u), u, v, e(v)]], rim, { flat: true }); }
-  k.cyl(r * .13, r * .15, .03, 10, rim, x, r, z + d * .088, Math.PI / 2 * d);
+  // a tyre with a round shoulder and a flat side, the edge of the rim, the dark inside with the brake disc, and spokes that fork toward the rim
+  k.add(lathe([[.6, -.1], [1, -.07], [1, .055], [.97, .095], [.74, .102]], 24), tyre, x, r, z);
+  k.add(lathe([[.745, .1], [.725, .11], [.67, .02]], 24), spoke, x, r, z).add(new CircleGeometry(r * .68, 14), barrel, x, r, z + d * .015, 0, d > 0 ? 0 : Math.PI).add(new RingGeometry(r * .2, r * .46, 16), { c: '#7c8083', r: .32, m: .85 }, x, r, z + d * .03, 0, d > 0 ? 0 : Math.PI);
+  for (let i = 0; i < spokes; i++) for (const e of [-1, 1]) {
+    const a = i / spokes * Math.PI * 2 + .3, at = (q, off, w, h) => { const b = a + e * off, c = Math.cos(b), s = Math.sin(b); return [-1, 1].map((o) => [x + c * q * r - s * w * r * o, r + s * q * r + c * w * r * o, z + d * h]); }, [p, q] = at(.12, .28, .045, .078), [u, v] = at(.7, .17, .036, .1), deep = (t) => [t[0], t[1], t[2] - d * .035]; k.loft([[deep(p), p, q, deep(q)], [deep(u), u, v, deep(v)]], spoke, { flat: true });
+  }
+  k.cyl(r * .13, r * .17, .03, 10, spoke, x, r, z + d * .075, Math.PI / 2 * d);
 }
 
 // One shape with the wheels at its end, so that a moving car can leave them out and turn its own: `body` counts the numbers before them.
 function joined(k, wheels) { const body = k.build(), w = new Kit(); wheels(w); const g = mergeGeometries([body, w.build()], false); g.userData.steps = []; g.userData.body = body.index.count; g.userData.lamps = [LAMP.front, LAMP.rear].map((l) => lampAt(g, l)); g.computeBoundingSphere(); return g; }
 function lampAt(g, glow) { const p = g.attributes.position, q = g.attributes.kit; let x = 0, y = 0, z = 0, n = 0; for (let i = 0; i < p.count; i++) if (Math.abs(q.getZ(i) - glow) < 2e-4) { x = Math.abs(p.getX(i)) > Math.abs(x) ? p.getX(i) : x; y += p.getY(i); z += Math.abs(p.getZ(i)); n++; } return [x, z / n, y / n]; }      // how far to the front or back, to the side, and up
 
-function vehicle(c, low) {
-  const k = new Kit(), wide = along([[-c.L / 2, c.w * .97], [c.ax[1], c.w], [0, c.w * .985], [c.ax[0], c.w], [c.L / 2, c.w * .9]]), arch = c.r + .05, half = c.L / 2, step = low ? 3 : 8;
-  const side = [.98, .5, 0, -.5].filter((x) => Math.abs(x - c.ax[0]) > arch + .1 && Math.abs(x - c.ax[1]) > arch + .1); for (const a of c.ax) for (let i = 0; i <= step; i++) side.push(a + arch * Math.cos(i / step * Math.PI)); for (const a of c.ax) side.push(a - arch - .02, a + arch + .02); side.sort((a, b) => b - a);
-  const pts = outline({ x: half, ...c.front }, { x: -half, ...c.back }, wide, side, low ? 2 : N), end = low ? 4 : END, top = along(c.top), body = tub({ pts, low: along([[-half, c.sill + .06], [-half + .5, c.sill], [half - .5, c.sill], [half, c.sill + .02]]), top, side: along(flank), nose: along(c.nose), tail: along(c.tail), L: c.L, arches: c.ax.map((x) => [x, arch, c.r]) }), n = body.n;
-  body.around(k, paint, low ? [0, .4, .9, 1] : [0, .12, .3, .42, .6, .72, .86, .95, 1]);
-  const open = c.bed, u0 = open ? body.find(open[0]) : 0; body.lid(k, paint, 1, c.low ? .05 : .03, low ? [1, .6, 0] : [1, .93, .6, 0]);
-  // the glasshouse
-  const { foot: [fx, bx, fw], roof: [rx, qx, rw], y: up, crown } = c.cab, ring = (x0, x1, w, bow, r) => { const f = low ? 2 : N, a = outline({ x: x0, w, r, bow }, { x: x1, w, r, bow: bow * .6 }, () => w, [], f), i = f * 2 + 1, s = []; for (let q = 1; q < SIDE; q++) { const t = q / SIDE; s.push([lerp(a[i - 1][0], a[i][0], t), w + Math.sin(t * Math.PI) * .03]); } return [...a.slice(0, i), ...s, ...a.slice(i)]; };
-  const F = ring(fx, bx, fw, .2, .12), R = ring(rx, qx, rw, .1, .1), cab = new Skin(F.length - 1, (i, v) => { const [x, z] = F[i], [X, Z] = R[i], y = top(x) - .02, b = Math.sin(v * Math.PI) * .025; return [lerp(x, X, v) + (i < 4 ? b : i > F.length - 5 ? -b : 0), lerp(y, up, v ** .97), lerp(z, Z, v) + (i > 4 && i < F.length - 5 ? b : 0)]; }), m = cab.n, e = low ? 4 : END, solid = c.solid !== undefined ? cab.find(c.solid) : 1e9;
-  cab.around(k, paint, low ? [0, 1] : [0, .3, .65, .95, 1]); cab.lid(k, paint, 1, crown, low ? [1, 0] : [1, .9, .5, 0], low ? .012 : 0);
-  const big = low ? .5 : 1; {
-    const lo = .1, hi = .93, row = low ? 1 : 3, first = e + .35 * big, last = m - e - .3 * big; cab.patch(k, glass, -e + .9 * big, e - .9 * big, .06, .94, .02, row, false); cab.patch(k, glass, m - e + .9 * big, m, c.solid ? .3 : .16, .9, .02, row);
-    const cuts = [first, ...c.posts.map((x) => cab.find(x)), last].filter((u) => u <= solid + .01); for (let i = 0; i < cuts.length - 1; i++) cab.patch(k, glass, cuts[i] + (i ? .1 * big : 0), cuts[i + 1] - (cuts[i + 1] === last ? 0 : .1 * big), lo, hi, .02, row);
-    for (const x of c.posts) { const u = cab.find(x); if (u < solid) cab.patch(k, gloss, u - .1 * big, u + .1 * big, lo, hi, .02, row); }
+// an invented number on a plate that looks along +x, or along -x with d = -1
+function letters(k, c, x, y, d) {
+  [...'LH4E7F'].forEach((_, i, l) => { for (const [a, b, e, f] of STROKES[l[(i * 5 + Math.round(c.L * 10 + c.r * 100)) % 6]]) { const m = (i - 2.5) * .041 + (i > 2 ? .011 : -.011); k.loft([y - .032 + b * .058, y - .032 + b * .058 + (f - b) * .058 + .009].map((q) => [m + a * .02 - .012, m + e * .02 - .003].map((o) => [x, q, -d * o])), ink, { keep: true }); } });
+}
+
+// The surfaces that the list of kinds names
+const FACE = { housing: gloss, lamp, lens, amber, red, dull, mesh, slat, line: seam, foot: black, trim: { c: '#8f9498', r: .35, m: .7 } }, OVER = { lamp: 2, amber: 2, lens: 2, red: 2, slat: 2, trim: 2 };
+function car(c, low) {
+  const k = new Kit(), rim = !low, half = c.L / 2, [fa, ra] = c.ax, arch = c.r + .055, p = c.square || 2, N1 = low ? 2 : N, wide = along(c.wide || [[-half, c.w * .97], [ra, c.w], [0, c.w * .982], [fa, c.w], [half, c.w * .9]]), [g0, g1] = c.glass || [.1, .91];
+  const side = [.9, .3, -.4].filter((x) => c.ax.every((a) => Math.abs(x - a) > arch + .15)), turn = p > 2 ? [1, .97, .8, .45, 0, -.45, -.8, -.97, -1] : Array.from({ length: 9 }, (_, i) => Math.cos(i / 8 * Math.PI)), bend = low ? [1, .7, -.7, -1] : turn; for (const a of c.ax) side.push(...bend.map((t) => a + arch * t), a - arch - .02, a + arch + .02); side.sort((a, b) => b - a);
+  const pts = outline({ x: half, ...c.front }, { x: -half, ...c.back }, wide, side, N1), top = along(c.top), body = tub({ pts, low: along([[-half, c.sill + .05], [-half + .5, c.sill], [half - .5, c.sill], [half, c.sill + .02]]), top, side: along(c.flank), nose: along(c.nose), tail: along(c.tail), L: c.L, arches: c.ax.map((x) => [x, arch, c.r, p]) }), n = body.n;
+  body.around(k, paint, low ? [0, .4, .78, 1] : [0, .1, .4, .74, .92, 1]); body.lid(k, paint, 1, .035, low ? [1, .6, 0] : [1, .93, .6, 0]);
+  // the glasshouse: a straight foot, and a roof whose line falls towards both ends
+  const { foot: [fx, bx, fw], roof: [rx, qx, rw], line, crown, bow, wall } = c.cab, roof = along(line), ring = (x0, x1, w, b, r) => { const a = outline({ x: x0, w, r, bow: b }, { x: x1, w, r, bow: b * .6 }, () => w, [], N1), i = N1 * 2 + 1, l = []; for (let q = 1; q < SIDE; q++) { const t = q / SIDE; l.push([wall ? lerp(wall, qx + .15, (q - 1) / (SIDE - 2)) : lerp(a[i - 1][0], a[i][0], t), w + Math.sin(t * Math.PI) * .03]); } return [...a.slice(0, i), ...l, ...a.slice(i)]; };
+  const F = ring(fx, bx, fw, bow, .12), R = ring(rx, qx, rw, bow / 2, .1), cab = new Skin(F.length - 1, (i, v) => { const [x, z] = F[i], [X, Z] = R[i], b = Math.sin(v * Math.PI) * .025; return [lerp(x, X, v) + (i < 4 ? b : i > F.length - 5 ? -b : 0), lerp(top(x) - .02, roof(X), v ** .97), lerp(z, Z, v) + (i > 4 && i < F.length - 5 ? b : 0)]; }), m = cab.n, big = low ? .5 : 1, e = N1 * 2;
+  cab.around(k, paint, low ? [0, 1] : [0, .5, 1]); cab.lid(k, c.cab.dark ? glass : paint, 1, crown, low ? [1, 0] : [1, .9, .5, 0]);
+  cab.patch(k, gloss, -e + .8 * big, e - .8 * big, Math.max(.01, g0 - .07), g1 + .04, .016, low ? 1 : 2, false, rim); cab.patch(k, glass, -e + 1.1 * big, e - 1.1 * big, g0, g1, .031, low ? 1 : 2, false);
+  if (c.gate === 'roll') { cab.back(k, shutter, m - 3.2 * big, .02, .84, .016, low ? 1 : 2, rim); if (!low) for (let i = 1; i < 7; i++) cab.back(k, groove, m - 3.2, .02 + i * .117, .029 + i * .117, .03, 1); }
+  else if (c.gate === 'doors') { const [a, b] = [m - 3.3 * big, m - .5 * big]; for (const [s, d, x, l, h, f] of [[gloss, .016, 0, .16, .84, rim], [glass, .031, .25 * big, .21, .79, false]]) cab.patch(k, s, a + x, b - x, l, h, d, 1, true, f); for (const q of [cab, body]) q.back(k, seam, q.n - .02, q === cab ? .02 : .3, .97, .016, 1); }
+  else { cab.back(k, gloss, m - e + .85 * big, .1, .93, .018, low ? 1 : 2, rim); cab.back(k, glass, m - e + 1.1 * big, .16, .88, low ? .036 : .033, low ? 1 : 2); }
+  // the side windows: glass in one dark frame, and the posts between the doors
+  const pane = c.pane.map(([x, a, b]) => [cab.find(x), a, b]), grown = pane.map(([u, a, b], i) => [u + (i ? i === pane.length - 1 ? .12 : 0 : -.12) * big, Math.max(.01, a - .06), b + .035]); cab.shape(k, gloss, grown, .016, low ? 1 : 3, rim); cab.shape(k, glass, pane, .031, low ? 1 : 2); for (const x of c.posts) cab.post(k, seam, x + .03, x - .02, .085, .07, .91, low ? .056 : .047, low ? 1 : 2);
+  // both faces
+  const V = (y, u) => { const a = body.at(u, 0)[1], b = body.at(u, 1)[1]; return Math.min(.985, Math.max(0, (y - a) / (b - a))); };
+  for (const [list, tail] of [[c.face, false], [c.rear, true]]) for (const [what, places, { fine } = {}] of list) {
+    if (low && (fine || what === 'line')) continue; const line = what === 'line', over = OVER[what] || 1; body.shape(k, FACE[what], places.map(([s, a, b = a + GAP]) => { const u = body.along(s, tail); return [u, V(a, u), V(b, u)]; }), line ? .014 : over === 2 ? .034 : .018, !low && what === 'foot' ? 2 : 1, rim && !line && over === 1);
   }
-  // lamps, grille, plates and bumpers lie on the skin
-  const [y0, y1, reach, t0, t1] = c.lamps, V = (y) => (u) => { const a = body.at(Math.abs(u), 0)[1], b = body.at(Math.abs(u), 1)[1]; return Math.min(.97, Math.max(0, (y - a) / (b - a))); }, rear = n - reach * big * .92, slim = (a, b, t) => a + (b - a) * t;
-  const inner = c.grille[2] * big * .9, m2 = low ? 1 : 2; body.patch(k, gloss, inner, reach * big, V(y0 - .02), V(y1), .02, m2); body.patch(k, lamp, inner + .3 * big, (reach - .25) * big, V(slim(y0, y1, .55)), V(slim(y0, y1, .85)), .036); body.patch(k, amber, (reach - 1.1) * big, (reach - .25) * big, V(slim(y0, y1, .12)), V(slim(y0, y1, .42)), .036);
-  if (!low) body.patch(k, chrome, inner + .5, Math.min(inner + 1.6, reach - 1.3), V(slim(y0, y1, .1)), V(slim(y0, y1, .42)), .036);
-  body.patch(k, dull, rear, n - 2.2 * big, V(slim(t0, t1, .42)), V(t1), low ? .03 : .02, m2); body.patch(k, red, rear + .2 * big, n - 2.4 * big, V(slim(t0, t1, .72)), V(slim(t0, t1, .92)), low ? .05 : .036); if (c.bar) body.patch(k, dull, n - 2.2 * big, n, V(slim(t0, t1, .7)), V(slim(t0, t1, .94)), low ? .04 : .02); body.patch(k, amber, rear + .2 * big, rear + 1.1 * big, V(slim(t0, t1, .5)), V(slim(t0, t1, .64)), low ? .05 : .036);
-  const [g0, g1, gw] = c.grille; body.patch(k, black, -gw * big, gw * big, V(c.sill + .06), V(Math.min(c.sill + .12 + g0 * .75, y0 - .06)), .02, 2, false); if (g1 > g0 + .1) body.patch(k, gloss, -gw * big * .8, gw * big * .8, V(c.sill + g0 + .14), V(Math.min(c.sill + g1 + .04, y1 - .03)), .02, 4, false);
-  body.patch(k, black, n - 5 * big, n, V(c.sill), V(c.sill + .17), .02); body.patch(k, black, end + .2, n - end - .2, 0, c.clad ? .12 : .06, .02);
-  k.box(c.L * .8, .4, c.w * 1.2, black, 0, c.sill + .24, 0);
-  const py = c.sill + (c.low ? .1 : .3), [px] = body.out(0, V(py)(0), .02), [qx2] = body.out(n, V(slim(t0, t1, c.solid || open ? -.1 : .1))(n), .02); k.box(.012, .15, .3, plate, px + .012, py, 0).box(.012, .15, .3, plate, qx2 - .012, slim(t0, t1, c.solid || open ? -.1 : .1), 0);
-  for (const x of c.doors) { const u = body.find(x); body.patch(k, black, u - .02, u + .02, .07, .985, low ? .036 : .02, low ? 4 : 10); }
-  const p = cab.out((END + .7) * big, .12, .1); if (low) for (const z of [1, -1]) k.box(.1, .15, .19, paint, p[0], p[1] + .05, z * (p[2] + .03)); else {      // the mirrors
-    if (c.doors.length > 1) for (const x of c.doors.slice(1)) { const u = body.find(x + .17), p = body.out(u, .87, .018); for (const z of [1, -1]) k.box(.18, .026, .026, paint, p[0], p[1], z * p[2]); }
-    if (c.clad) for (const a of c.ax) { const u = body.find(a - arch * .98), w = body.find(a + arch * .98); body.patch(k, black, w, u, 0, .1, .036); }
-    for (const a of c.ax) for (const z of [1, -1]) k.loft((z > 0 ? [0, 1] : [1, 0]).map((q) => Array.from({ length: 9 }, (_, i) => { const t = i / 8 * Math.PI, x = a + arch * Math.cos(t); return [x, c.r + arch * Math.sin(t), z * (wide(x) * (q ? .6 : .95))]; })), black, { keep: true });
-    for (const z of [1, -1]) k.loft([[.07, .02], [.03, .085], [-.05, .09], [-.06, .06]].map(([x, h]) => [[-1, 0], [-.5, h], [.5, h * .95], [1, 0], [.5, -h * .7], [-.5, -h * .7]].map(([a, b]) => [p[0] + x, p[1] + .05 + b, z * (p[2] + .03 + a * .1)])), paint, { closed: true, caps: true }).box(.05, .03, .12, black, p[0], p[1] - .01, z * (p[2] - .06)).box(.012, .1, .16, gloss, p[0] - .074, p[1] + .05, z * (p[2] + .03));
-    if (c.rails) for (const z of [1, -1]) k.tube([[rx - .15, up + .02, z * (rw - .06)], [rx - .4, up + .075, z * (rw - .05)], [qx + .4, up + .075, z * (rw - .05)], [qx + .15, up + .02, z * (rw - .06)]], .014, chrome, 8, 5); else if (!c.solid && !c.low) k.loft([[qx + .3, .012], [qx + .1, .075]].map(([x, h]) => [[x, up + crown, .02], [x, up + crown + h, 0], [x, up + crown, -.02]]), black);
-    if (c.low) { k.box(.34, .03, 1.5, gloss, -half + .2, 1.03, 0); for (const z of [.5, -.5]) k.box(.1, .16, .05, gloss, -half + .24, .94, z); for (const z of [1, -1]) k.cyl(.05, .05, .08, 12, chrome, -half + .04, .34, z * .2, 0, 0, Math.PI / 2); const u = body.find(-.62), w = body.find(-.78); body.patch(k, gloss, u, w + .9, .5, .84, .02); }
+  const plates = [c.plate[0], c.plate2?.[0] ?? c.plate[1]].map((y, i) => body.out(i ? n : 0, V(y, i ? n : 0), .042)); plates.forEach(([x, y], i) => { const d = i ? -1 : 1; k.box(.012, .15, .3, plate, x + d * .004, y, 0); if (!low) letters(k, c, x + d * .0105, y, d); });
+  // the foot: dark sills, and dark cladding around the wheels where a kind has it
+  const skirt = c.sill + (c.clad || .045), wrap = (list, tail) => { const f = list.find(([what]) => what === 'foot'); return body.along(f ? f[1].at(-1)[0] : 0, tail); }; for (const [u0, u1] of [[wrap(c.face, false), body.find(fa + arch + .03)], [body.find(fa - arch - .02), body.find(ra + arch + .02)], [body.find(ra - arch - .03), wrap(c.rear, true)]]) { if (u1 - u0 < .1) continue; body.shape(k, black, [[u0, 0, V(skirt, u0)], ...(low ? [] : [u0 * .5 + u1 * .5].map((u) => [u, 0, V(skirt, u)])), [u1, 0, V(skirt, u1)]], .022, 1); } k.box(c.L * .8, .4, c.w * 1.2, black, 0, c.sill + .24, 0);
+  // the gaps between the doors, the hood and the bed
+  for (const x of c.doors) body.patch(k, seam, body.find(x + GAP / 2), body.find(x - GAP / 2), low ? .08 : .06, .985, .016, low ? 3 : 9);
+  const q = cab.out((e + .7 * big), .12, .1), M = c.big || 1; if (low) for (const z of [1, -1]) k.box(.1, .15 * M, .19, paint, q[0], q[1] + .05 * M, z * (q[2] + .03)).loft([-.005, .105 * M].map((h) => [-.085, .085].map((w) => [q[0] - .065, q[1] + h, z * (q[2] + .03) + w])), gloss, { keep: true }); else {
+    for (const x of c.doors.slice(1, 3)) body.shape(k, handle, [x + .26, x + .07].map((q) => [body.find(q), .862, .884]), .024, 1, true);
+    { const [z0, x1] = c.hood; for (const s of [1, -1]) k.loft(Array.from({ length: 6 }, (_, i) => { const x = lerp(x1, half - .2, i / 5), w = s * lerp(z0, z0 - .1, (i / 5) ** 2), y = top(x) + .035 * (1 - (Math.abs(w) / (wide(x) * .93)) ** 4) + .012; return [[x, y, w - GAP / 2], [x, y, w + GAP / 2]]; }), seam); }
+    for (const z of [1, -1]) k.loft([[.07, .02], [.03, .085], [-.05, .09], [-.06, .06]].map(([x, h]) => [[-1, -h * .3], [-.94, h * .55], [-.62, h], [.6, h * .92], [.95, h * .5], [1, -h * .35], [.7, -h * .75], [-.75, -h * .75]].map(([a, b]) => [q[0] + x, q[1] + (.05 + b) * M, z * (q[2] + .03 + a * .1)])), paint, { closed: true, caps: true }).box(.05, .03, .12, black, q[0], q[1] - .01, z * (q[2] - .06)).box(.012, .1 * M, .16, gloss, q[0] - .074, q[1] + .05 * M, z * (q[2] + .03));
+    if (c.rails) for (const z of [1, -1]) k.tube([[rx - .15, roof(rx - .15) + .01, z * (rw - .05)], [rx - .4, roof(rx - .4) + .06, z * (rw - .045)], [qx + .4, roof(qx + .4) + .06, z * (rw - .045)], [qx + .1, roof(qx + .1) + .01, z * (rw - .05)]], .016, seam, 7, 4);
   }
-  if (open) { const [a, b] = open, y = top(a) + .045, w = c.w - .14; k.box(a - b, .02, w * 2, black, (a + b) / 2, y, 0); }
-  return joined(k, (w) => { for (const x of c.ax) for (const z of [1, -1]) wheel(w, c.r, x, z * (wide(x) - .125), z, low, c.low ? 10 : c.r > .36 ? 6 : 5); });
+  // the lip around each wheel, down to the sill where it is cladding, and the dark behind it
+  if (!low || c.clad > .06) for (const a of c.ax) for (const z of [1, -1]) {
+    const lip = c.lip || .022, foot = c.clad ? [c.sill + .004] : [], L = (o, r, f) => [...foot.map((y) => [bend[0], y]), ...bend.map((t) => [t]), ...foot.map((y) => [bend.at(-1), y])].map(([t, h]) => { const x = a + r * t, y = h || c.r + r * arc(t, p), u = body.find(x); return [x, y, z * (body.at(u, V(y, u))[2] * f + o)]; }), put = (a, b, s) => k.loft(z > 0 ? [a, b] : [b, a], s, { keep: true });
+    put(L(c.clad ? .03 : .022, arch + lip, 1), L(c.clad ? .03 : .022, arch - .004, 1), c.clad ? black : paint); if (!low) put(L(.022, arch - .002, 1), L(0, arch - .002, .6), black);
+  }
+  if (c.bed) { const [a, b] = c.bed; k.box(a - b, .02, (c.w - .13) * 2, black, (a + b) / 2, top(a) + .045, 0); }
+  return joined(k, (w) => { for (const x of c.ax) for (const z of [1, -1]) wheel(w, c.r, x, z * (wide(x) - (low ? .145 : .13)), z, low, c.spokes); });
 }
 
 // Letters of the sign above the driver, seven rows of five dots, each row a number.
@@ -100,12 +100,13 @@ function bus(low) {
   const V = (y) => (q) => { const a = body.at(Math.abs(q), 0)[1]; return Math.max(0, ((typeof y === 'function' ? y(q) : y) - a) / (3 - a)); };
   body.around(k, white, low ? [0, .2, .9, 1] : [0, .1, .25, .45, .75, .88, .95, 1]); body.lid(k, white, 1, .09, low ? [1, 0] : [1, .9, .5, 0]); k.box(L * .9, .4, 1.7, black, 0, .62, 0);
   // the colours: a band along the foot that sweeps up at the back
-  const sweep = (q) => lerp(.94, 2.86, Math.min(1, Math.max(0, (-1.9 - body.at(q, .5)[0]) / 2.4)) ** 1.3), wave = [u(-1.9), n]; body.patch(k, teal, 0, wave[0], V(.42), V(.93), .02, 2); body.patch(k, teal, ...wave, V(.42), V(sweep), low ? .03 : .02, low ? 4 : 8); body.patch(k, sun, u(5.4), wave[0], V(.95), V(1.01), .036);
+  const sweep = (q) => lerp(.94, 2.86, Math.min(1, Math.max(0, (-1.9 - body.at(q, .5)[0]) / 2.4)) ** 1.3), wave = [u(-1.9), n]; body.patch(k, teal, 0, wave[0], V(.42), V(.93), .02, 2); body.patch(k, teal, ...wave, V(.42), V(sweep), low ? .03 : .026, low ? 4 : 8); body.patch(k, sun, u(5.4), wave[0], V(.95), V(1.01), .036);
   // one dark band of windows, the windshield, the sign above it, and two doors on the right
   const room = { ...glass, glow: LAMP.inside }; body.patch(k, room, u(5.3), u(-5.2), V(1.42), V(2.42), .052, low ? 1 : 2); body.patch(k, glass, -c + .5, c - .5, V(1.02), V(2.4), .052, low ? 1 : 3, false); body.patch(k, gloss, -c + .7, c - .7, V(2.46), V(2.86), .052, 1, false); body.patch(k, room, n - c + 1.2, n, V(1.75), V(2.5), .052);
   const back = body.at(n, .2)[0];
   for (const [a, b] of [[5.5, 4.4], [.1, -1.3]]) { body.patch(k, { ...gloss, glow: LAMP.inside }, u(a), u(b), V(.42), V(2.5), low ? .09 : .068, low ? 1 : 3, false); for (const x of [a - .03, (a + b) / 2, b + .03]) body.patch(k, frame, u(x + .025), u(x - .025), V(.44), V(2.48), low ? .115 : .084, low ? 1 : 3, false); }
-  { const b = low ? 2 / 3 : 1; body.patch(k, gloss, c - 2.6 * b, c - .3 * b, V(.6), V(.86), .052); body.patch(k, lamp, c - 2.4 * b, c - 1.3 * b, V(.65), V(.81), .068); body.patch(k, amber, c - 1.1 * b, c - .5 * b, V(.65), V(.81), .068); }
+  { const b = low ? 2 / 3 : 1; body.patch(k, gloss, c - 3.1 * b, c - .2 * b, V((u) => .64 + .05 * (c - u) / b / 3), V((u) => .84 + .05 * Math.max(0, 1 - (c - u) / b / 3)), .052); body.patch(k, lamp, c - 2.9 * b, c - .4 * b, V((u) => .8 + .05 * Math.max(0, 1 - (c - u) / b / 3)), V((u) => .825 + .05 * Math.max(0, 1 - (c - u) / b / 3)), .068);
+    for (const [a, b2] of [[2.7, 2.1], [1.95, 1.35]]) body.patch(k, lens, c - a * b, c - b2 * b, V(.7), V(.785), .068); body.patch(k, amber, c - 1.15 * b, c - .45 * b, V(.69), V(.79), .068); body.patch(k, black, -c, c, 0, V(.41), .024, 1, false); const [px] = body.out(0, V(.56)(0), .04); k.box(.012, .15, .3, plate, px, .56, 0); }
   for (const z of [1, -1]) k.box(.05, .56, .18, dull, back - .035, 1.15, z * .98).box(.03, .2, .13, red, back - .07, 1.27, z * .98).box(.03, .1, .13, amber, back - .07, 1.0, z * .98);
   for (const x of [2.75, 1.45, -2.3, -3.6]) body.patch(k, black, u(x + .035), u(x - .035), V(1.42), V(2.42), .068, low ? 1 : 2);
   k.box(.03, .6, 1.5, black, back - .025, .95, 0); for (let i = 0; i < 5; i++) k.box(.02, .035, 1.36, frame, back - .055, .75 + i * .1, 0); k.box(.012, .15, .3, plate, back - .035, 1.4, 0);
@@ -125,7 +126,7 @@ function bus(low) {
 // metal number, and the material in drive.js shows the one that belongs to the bus.
 export const PLACES = ['DOWNTOWN', 'STANLEY PARK', 'UBC', 'HASTINGS', 'GRANVILLE'], LED = '#ffb52e', SIGN = [5.9263, 2.66];       // the middle of the plate above the windshield
 export function busSigns() { const k = new Kit(); PLACES.forEach((w, i) => write(k, w, { c: LED, r: .5, m: (i + 1) / 10, glow: LAMP.sign }, SIGN[0], SIGN[1], w.length > 9 ? .15 : .2)); return k.build(); }
-export function taxiSign() { const k = new Kit(), at = [-.5, 1.465]; k.box(.2, .05, .72, black, at[0], at[1] + .025, 0).loft([[.11, .05], [.09, .2], [-.09, .2], [-.11, .05]].map(([x, h]) => [[at[0] + x, at[1] + h, -.33], [at[0] + x, at[1] + h, .33]]), { c: '#f4e6b8', r: .4, glow: LAMP.sign }); for (const d of [1, -1]) write(k, 'TAXI', { c: '#15130c', r: .6 }, at[0] + d * .122, at[1] + .125, .11, d); return k.build(); }
+export function taxiSign() { const k = new Kit(), at = [-.5, 1.415]; k.box(.2, .05, .72, black, at[0], at[1] + .025, 0).loft([[.11, .05], [.09, .2], [-.09, .2], [-.11, .05]].map(([x, h]) => [[at[0] + x, at[1] + h, -.33], [at[0] + x, at[1] + h, .33]]), { c: '#f4e6b8', r: .4, glow: LAMP.sign }); for (const d of [1, -1]) write(k, 'TAXI', { c: '#15130c', r: .6 }, at[0] + d * .122, at[1] + .125, .11, d); return k.build(); }
 
 // The two poles of a trolley bus: they start at the pivot on the roof and lie backward, 6.2 m long, a shoe on each end.
 export const POLE = { x: -.9, y: 3.42, L: 6.2 };
@@ -139,7 +140,7 @@ export const CAR_KINDS = ['sedan', 'hatch', 'suv', 'van', 'bus', 'pickup', 'spor
 // m from the eye: closer than this a car has all its parts. The simple shape has the same colours in the same places, so nobody sees the change
 export const allParts = (reach) => 34 * Math.max(.7, reach);
 export const carShape = (kind) => kind === TAXI ? 0 : kind;
-export const carModels = () => CAR_KINDS.slice(0, TAXI).map((n) => n === 'bus' ? [bus(false), bus(true)] : [vehicle(CARS[n], false), vehicle(CARS[n], true)]);
+export const carModels = () => CAR_KINDS.slice(0, TAXI).map((n) => n === 'bus' ? [bus(false), bus(true)] : [car(KINDS[n], false), car(KINDS[n], true)]);
 // A parked car seen from afar, one metre each way and stretched to size: a body with a dark foot, windows and a roof, 18 triangles.
 // It makes room for the model closer than `near` and sinks into the ground at the end of its reach.
 export function carBlock(near, reach) {
@@ -148,8 +149,8 @@ export function carBlock(near, reach) {
   const g = new BufferGeometry(); g.setAttribute('position', new Float32BufferAttribute(pos, 3)); g.setAttribute('color', new Float32BufferAttribute(col, 3)); g.setAttribute('kit', new Float32BufferAttribute(kit, 4)); g.computeVertexNormals(); const at = { value: near }, end = { value: reach };
   const mat = kitMaterial({ key: 'block', vPars: 'uniform float uNear, uEnd;', vMain: 'float far_ = distance(cameraPosition, instanceMatrix[3].xyz); transformed *= step(uNear, far_) * smoothstep(uEnd, uEnd * .8, far_);', patch: { uniforms: { uNear: at, uEnd: end } } }); return { geo: g, mat, near: at, end };
 }
-const each = (f) => CAR_KINDS.map((n) => f(CARS[n === 'taxi' ? 'sedan' : n]));
-export const CAR_SIZE = each((c) => c ? [c.L, c.cab.y + c.cab.crown, c.w * 2] : [12.2, 3.1, 2.54]);               // length, height, width in metres
+const each = (f) => CAR_KINDS.map((n) => { const k = n === 'taxi' ? 'sedan' : n; return f(KINDS[k]); });
+export const CAR_SIZE = each((c) => c ? [c.L, c.H, c.w * 2] : [12.2, 3.1, 2.54]);               // length, height, width in metres
 export const CAR_LENGTH = CAR_SIZE.map((s) => s[0]), CAR_TOP = CAR_SIZE.map((s) => s[1]);
 export const CAR_AXLES = each((c) => c ? [...c.ax, c.r] : [3.7, -3.05, .49]);                                      // front, rear, and the radius of a wheel
 // common Canadian car colours, most frequent first

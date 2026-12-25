@@ -2,7 +2,7 @@
 // A light copy of a tile's ground for looking at from afar: streets, parks and squares keep their shapes, and kerbs and the
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.
-export { dabs } from './dabs.js'; export { fill } from './fill.js'; export { FAR, pieces, tuck } from './tuck.js';      // what packs all shapes comes along, so that the worker itself stays a small file
+export { dabs } from './dabs.js'; export { fill } from './fill.js'; export { MACHINE, standing, topOf } from './machines.js'; export { FAR, pieces, tuck } from './tuck.js'; export { bankOf, distant, foreOf, unpack } from './distant.js';      // what packs all shapes comes along, so that the worker itself stays a small file
 // every triangle just once: what lies across a border of two squares is listed in both, see squares() in tile.worker.js
 export const single = (idx, n) => { const seen = new Set(), out = []; for (let t = 0; t < idx.length; t += 3) { const k = (idx[t] * n + idx[t + 1]) * n + idx[t + 2]; if (!seen.has(k)) { seen.add(k); out.push(idx[t], idx[t + 1], idx[t + 2]); } } return new Uint32Array(out); };
 const KERB = 12, ROAD = 0;                               // as in tile.worker.js: seen from afar a kerb belongs to its street

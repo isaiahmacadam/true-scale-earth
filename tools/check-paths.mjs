@@ -32,7 +32,7 @@ export async function checkPaths(city = 'vancouver', base = new URL(`../public/d
     const id = `${ti}_${tj}`; if (only && !only.includes(id)) continue; await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href, near: true } }); const g = got; if (!g.foot) continue;
     const top = topmost(g.ground, S), lawn = Uint8Array.from(top, (m) => +GRASS.has(m)); if (!lawn.includes(1)) continue; const r = SOFT * q, spots = new Map();
     for (const [cx, cy] of [[.25, .25], [.75, .25], [.25, .75], [.75, .75]]) {
-      const t = { trees: g.trees || [], objs: [] }, town = { tiles: new Map([[id, t]]), man, version: 1, floors: 0, near: () => [] }, wear = new Wear(town), x = g.x + cx * S, y = g.y + cy * S; wear.update(x, y);
+      const t = { trees: g.trees || [], objs: [] }, town = { tiles: new Map([[id, t]]), man, version: 1, floors: 0, near: () => [t] }, wear = new Wear(town), x = g.x + cx * S, y = g.y + cy * S; wear.update(x, y);
       t.foot = g.foot; t.rim = g.rim; town.floors++; for (let k = 0; k < 40; k++) wear.update(x, y);        // the exact ground comes later than the tile
       for (let j = Math.round((cy - .25) * n) + r; j < Math.round((cy + .25) * n) - r; j++) for (let i = Math.round((cx - .25) * n) + r; i < Math.round((cx + .25) * n) - r; i++) {
         const k = j * n + i, m = lawn[k]; if (top[k] === 255) continue; let same = true; for (let b = -r; b <= r && same; b++) for (let a = -r; a <= r; a++) if (lawn[k + b * n + a] !== m || top[k + b * n + a] === 255) { same = false; break; } if (!same) continue;

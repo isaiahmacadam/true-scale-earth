@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { shadeSmall } from '../world/small.js';
-import { AMBER, CLEAR, DARK, REAR as RED, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, sweep, turned } from './parts.js';
+import { AMBER, CLEAR, DARK, REAR as RED, RUBBER, SHELL, STEEL, WHITE, Screen, bell, console_, grip, lever, oval, pod, stand, sweep, turned } from './parts.js';
 
 const T = { c: '#188f8b', r: .24, m: .18 }, MAT = { c: '#232629', r: .95 }, D = .127, REAR = -.46, FRONT = .52, lerp = (a, b, t) => a + (b - a) * t;
 
@@ -23,7 +23,7 @@ export class Scooter {
     // the deck: a flat hull with round edges that narrows to both ends and runs up into the neck
     let k = new Kit(); sweep(k, [[-.4, .152], [-.33, .15], [-.05, .147], [.18, .147], [.29, .158], [.365, .2], [.405, .28], [.42, .375]], (t) => { const u = Math.min(1, t * 1.55); return [t < .64 ? .055 + .038 * Math.sin(Math.min(1, u * 1.6 + .12) * Math.PI / 2) * (t > .52 ? 1 - (t - .52) * 2.2 : 1) : lerp(.067, .034, Math.min(1, (t - .64) / .3)), lerp(.031, .034, t), 4.2 - t * 1.6]; }, T, 34);
     for (let i = 0; i < 9; i++) pod(k, .5 - Math.abs(i - 4) ** 2 * .006, .016, .0125, .0024, MAT, -.08, .184, -.062 + i * .0155); for (const s of [1, -1]) { pod(k, .34, .012, .006, .002, SHELL, -.07, .145, s * .0945); pod(k, .05, .012, .004, .0015, AMBER, .08, .146, s * .0985); k.loft([[-.31, .16, .012], [-.4, .15, .011], [REAR, D, .012]].map(([x, y, h]) => oval(.006, h, 4, 10).map(([a, b]) => [x, y + b, s * .056 + a])), DARK, { closed: true, caps: true }); turned(k, [REAR, D, s * .058], [REAR, D, s * .072], [[0, .014], [.8, .012], [1, .001]], STEEL, 10); }
-    guard(k, REAR, .35, 2.35, SHELL); pod(k, .024, .034, .06, .008, SHELL, -.607, .2, 0, 0, 0, .5); pod(k, .012, .024, .048, .004, RED, -.619, .205, 0, 0, 0, .5); k.rod([-.03, .13, .08], [.03, .02, .15], .0075, DARK, 8).ball(.011, RUBBER, .03, .02, .15, 8); mesh(k.build()); this.rear = mesh(wheel(false)); this.rear.position.set(REAR, D, 0);
+    guard(k, REAR, .35, 2.35, SHELL); pod(k, .024, .034, .06, .008, SHELL, -.607, .2, 0, 0, 0, .5); pod(k, .012, .024, .048, .004, RED, -.619, .205, 0, 0, 0, .5); mesh(k.build()); this.stand = mesh(stand(-.12, .135, -.085, [.05, -.165])); this.rear = mesh(wheel(false)); this.rear.position.set(REAR, D, 0);
     // the stem, bars and front wheel turn together
     this.fork = new THREE.Group(); this.fork.position.set(.43, .4, 0); this.g.add(this.fork); k = new Kit(); const at = (x, y, z) => [x - .43, y - .4, z];
     k.loft([[.44, .36, .034, .036], [.432, .43, .03, .034], [.415, .56, .026, .032], [.39, .75, .0245, .03], [.358, 1.0, .024, .028], [.341, 1.125, .029, .03], [.337, 1.155, .028, .028]].map(([x, y, w, h]) => oval(w, h, 2.7).map(([a, b]) => at(x + b, y + b * .14, a))), T, { closed: true, caps: true });
@@ -37,5 +37,5 @@ export class Scooter {
     this.front = mesh(wheel(true), this.fork); this.front.position.set(...at(FRONT, D, 0)); this.screen = new Screen(); this.screen.mesh.position.set(...on(0, .0012, 0)); this.fork.add(this.screen.mesh); this.roll = 0; scene.add(this.g);
   }
   display(...a) { this.screen.show(...a); }
-  pose(p, dt) { const g = this.g; g.position.set(p.x, p.z + (p.sway?.up || 0), -p.y); g.rotation.set(p.lean, p.a - (p.slide || 0), p.pitch + (p.sway?.nod || 0), 'YZX'); this.fork.rotation.y = p.steer + (p.slide || 0) * 1.3 + (p.spin || 0) * .22; this.roll -= p.v * dt / D; this.rear.rotation.z = this.front.rotation.z = this.roll; }
+  pose(p, dt) { const g = this.g; this.stand.visible = !!p.parked; g.position.set(p.x, p.z + (p.sway?.up || 0), -p.y); g.rotation.set(p.lean, p.a - (p.slide || 0), p.pitch + (p.sway?.nod || 0), 'YZX'); this.fork.rotation.y = p.steer + (p.slide || 0) * 1.3 + (p.spin || 0) * .22; this.roll -= p.v * dt / D; this.rear.rotation.z = this.front.rotation.z = this.roll; }
 }

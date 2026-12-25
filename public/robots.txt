@@ -1,0 +1,3 @@
+# Everybody is welcome here, people's agents too. What the game is and how to help: https://truescale.earth/llms.txt
+User-agent: *
+Allow: /

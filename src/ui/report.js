@@ -3,10 +3,10 @@
 // Where and on what device fills itself in, and all of it can be read before anything leaves the device (core/reports.js). Reports wait on the device, so that somebody can
 // collect several on a ride. It works without the game, for people whose city never finishes loading, and is loaded when somebody opens it.
 // It always stands upright as the device is held, also while the game lies on its side, because a phone's keyboard comes up that way too. So on an upright phone it is turned back.
-import { INBOX } from '../settings.js'; import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js';
-import { base64, KINDS, LETTERS, MOST, STUCK, device, github, list, send, shelf, text, title } from '../core/reports.js';
+import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js';
+import { base64, KINDS, LETTERS, MOST, STUCK, device, github, inbox, list, send, shelf, text, title } from '../core/reports.js';
 
-const WIDE = 1280, GOOD = .82;                         // the picture: dots across, and how good the JPEG is. About 200 KB
+const INBOX = inbox(), WIDE = 1280, GOOD = .82;                         // the picture: dots across, and how good the JPEG is. About 200 KB
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; }, esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17"/></svg>', STYLE = `
 .panel.tell { --edge: clamp(20px, 3vw, 36px); --gap: 16px; position: absolute; z-index: 99; inset: 0 auto auto 0; width: clamp(340px, 40vw, 560px); height: var(--tall, 100%); max-height: none; padding: max(var(--edge), env(safe-area-inset-top, 0px)) var(--edge) max(var(--edge), env(safe-area-inset-bottom, 0px)) max(var(--edge), env(safe-area-inset-left, 0px)); border-width: 0 1px 0 0; display: flex; flex-direction: column; gap: var(--gap); overscroll-behavior: contain; -webkit-user-select: none; user-select: none; }

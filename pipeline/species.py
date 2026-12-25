@@ -6,7 +6,7 @@ Shapes: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading (cherr
 (plane, elm, ash), 5 dense cone (cedar, cypress). Add 8 for dark red leaves, 16 when the species is on record.
 
 `year` says how it goes through the year, by the numbers of YEARS. The game holds the dates and colours: src/life/season.js."""
-YEARS = ("evergreen", "linden", "maple with yellow flowers", "red maple", "orange", "beech", "plum blossom", "early cherry", "late cherry", "white blossom", "magnolia", "dogwood", "needles that fall", "katsura", "hornbeam", "oak", "plane", "horse chestnut", "birch", "ash", "elm", "late into leaf", "willow", "alder and cottonwood", "crabapple", "hawthorn and rowan", "ginkgo and tulip tree", "sweetgum and tupelo", "red oak", "small maple", "redbud", "white in early summer", "maple red in spring")
+YEARS = ("evergreen", "linden", "maple with yellow flowers", "red maple", "orange", "beech", "plum blossom", "early cherry", "late cherry", "white blossom", "magnolia", "dogwood", "needles that fall", "katsura", "hornbeam", "oak", "plane", "horse chestnut", "birch", "ash", "elm", "late into leaf", "willow", "alder and cottonwood", "crabapple", "hawthorn and rowan", "ginkgo and tulip tree", "sweetgum and tupelo", "red oak", "small maple", "redbud", "white in early summer", "maple red in spring", "cedar", "pine", "blue needles", "yew")
 CONE = "THUJA CHAMAECYPARIS CUPRESSUS JUNIPERUS TAXUS CUPRESSOCYPARIS X CUPRESSOCYPARIS CALOCEDRUS CRYPTOMERIA TSUGA".split()
 FIR = "PSEUDOTSUGA ABIES PICEA PINUS CEDRUS LARIX SEQUOIA SEQUOIADENDRON METASEQUOIA ARAUCARIA TAXODIUM SCIADOPITYS".split()
 SMALL = "PRUNUS MALUS MAGNOLIA CORNUS CRATAEGUS STYRAX PARROTIA SYRINGA AMELANCHIER CERCIS SORBUS LABURNUM COTINUS RHUS ILEX ARBUTUS HAMAMELIS STEWARTIA OXYDENDRUM LAGERSTROEMIA".split()
@@ -65,9 +65,13 @@ RED_FALL = "RUBRUM FREEMANII COCCINEA PALUSTRIS RUBRA".split()      # maples and
 SMALL_MAPLE = "PALMATUM GINNALA GRISEUM CIRCINATUM TRUNCATUM JAPONICUM CAPILLIPES DAVIDII".split()
 
 
+BLUE = ("PUNGENS", "CONCOLOR", "ATLANTICA", "GLAUCA", "BLUE", "KOSTER", "HOOPSII", "PROCERA")      # conifers with blue-grey needles, by species or cultivar
+
+
 def year(genus, species, cultivar):
     g, s, c = ((v or "").upper().strip() for v in (genus, species, cultivar))
-    if g in CONE or g in ("ILEX", "ARBUTUS", "LAURUS", "PHOTINIA") or s in ("LUSITANICA", "LAUROCERASUS") or g == "MAGNOLIA" and s == "GRANDIFLORA": return 0
+    if g in CONE + FIR and g not in YEAR: return 35 if any(k in s or k in c for k in BLUE) else 36 if g == "TAXUS" else 34 if g in ("PINUS", "SCIADOPITYS") else 0 if g in ("PSEUDOTSUGA", "ABIES", "PICEA", "CEDRUS", "ARAUCARIA") else 33
+    if g in ("ILEX", "ARBUTUS", "LAURUS", "PHOTINIA") or s in ("LUSITANICA", "LAUROCERASUS") or g == "MAGNOLIA" and s == "GRANDIFLORA": return 0
     if g == "PRUNUS":
         if s == "CERASIFERA" or "BLIRE" in s: return 6
         if any(k in s for k in ("YEDOENSIS", "SARGENTII", "SUBHIRTELLA", "INCISA")) or "ACCOLADE" in c: return 7
@@ -75,7 +79,6 @@ def year(genus, species, cultivar):
     if g == "QUERCUS" and any(k in s for k in RED_FALL): return 28
     if g == "CORNUS" and "KOUSA" in s: return 31
     if g in YEAR: return YEAR[g]
-    if g in FIR: return 0
     if g == "ACER": return 32 if "SCHWEDLER" in c else 3 if any(k in s for k in RED_FALL) else 29 if any(k in s for k in SMALL_MAPLE) else 4 if "SACCHARUM" in s else 2
     return 1
 

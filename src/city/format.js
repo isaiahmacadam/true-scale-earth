@@ -34,7 +34,7 @@ async function ask(url, how) {
 }
 
 export const unpack = (s64) => { const s = atob(s64), u = new Uint8Array(s.length); for (let i = 0; i < u.length; i++) u[i] = s.charCodeAt(i); return u.buffer; };
-const columns = new Map();                             // bundles of tiles and shops that this thread read last
+const columns = new Map();                             // bundles of tiles and shops that this thread read last. The tiles for afar lie with the shops, which whoever sees a tile needs as well
 
 // A request that no byte comes for is given up, so that it can be sent again: some connections break off without a word.
 const STILL = 40000;
@@ -56,7 +56,7 @@ export const bytes = async (url, signal) => plain(await (await get(url, signal))
 // given: the bytes, where somebody has asked for them already (core/ahead.js)
 export const load = (url, given) => (given ? read(url, given) : again(() => read(url))).catch((e) => { news.missed++; throw e; });
 async function read(url, given) {
-  const tile = url.match(/\/(?:tiles|shops)\/((-?\d+)_-?\d+)\.json$/); let buf = given ? await given : tile ? unpack((await column(url, tile[2]))[tile[1]]) : await (await get(url)).arrayBuffer();
+  const tile = url.match(/\/(tiles|shops|distant)\/((-?\d+)_-?\d+)\.json$/), afar = tile?.[1] === 'distant'; let buf = given ? await given : tile ? unpack((await column(afar ? url.replace(/distant(\/[^/]*)$/, 'shops$1') : url, tile[3]))[(afar ? '~' : '') + tile[2]]) : await (await get(url)).arrayBuffer();
   const size = buf.byteLength; buf = plain(buf); const b = new Uint8Array(buf, 0, 2);
   // some hosts unpack gzip for us, some do not
   if (b[0] === 0x1f && b[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

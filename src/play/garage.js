@@ -55,7 +55,7 @@ export class Garage {
   // on its kickstand, leaning a little, on whatever slope is there
   park() {
     const { x, y, a, t, floor } = this.rider, c = Math.cos(a) * .5, s = Math.sin(a) * .5, up = (k) => t.surface(x + c * k, y + s * k, floor + .6);
-    this.ride.pose({ x, y, z: up(0), a, lean: -.1, pitch: Math.atan2(up(1) - up(-1), 1), steer: .35, v: 0 }, 0);
+    this.ride.pose({ x, y, z: up(0), a, lean: -.1, pitch: Math.atan2(up(1) - up(-1), 1), steer: .35, v: 0, parked: true }, 0);
   }
   // the walker stands to the left of the ride, or to its right if something is in the way there
   aside() {

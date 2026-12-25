@@ -29,6 +29,7 @@ test('the group of far trees you stand in is drawn last, also at its edge, and n
   const lot = (x0, x1) => ({ m: { geometry: { attributes: { at: {}, dim: {} } } }, n: 2, at: new Float32Array([x0, 0, 0, 9, x1, 0, 0, 9]), dim: new Float32Array(6), c: { x: (x0 + x1) / 2, z: 0 }, box: { min: { x: x0, z: -1000 }, max: { x: x1, z: 1000 } }, from: null });
   const here = lot(-2000, 10), next = lot(20, 900), far = lot(3000, 5000), all = Object.assign(Object.create(Trees.prototype), { lots: new Set([far, next, here]) }); for (let k = 0; k < 3; k++) all.arrange(0, 0);      // the middle of the next group is nearer than that of one's own
   assert.ok(here.m.renderOrder > next.m.renderOrder && next.m.renderOrder > far.m.renderOrder); assert.ok([here, next, far].every((l) => l.from)); assert.equal(here.at[0], -2000, 'the furthest tree first'); assert.equal(far.at[0], 5000);
+  const own = lot(-3000, 1), beside = lot(1.5, 900); Object.assign(all, { lots: new Set([own, beside]) }).arrange(.9, 0); assert.ok(own.m.renderOrder > beside.m.renderOrder, 'half a metre from the edge it is still your own group');
   const fresh = [lot(20, 100), lot(200, 300), lot(500, 800)]; for (const l of fresh) all.lots.add(l); all.arrange(0, 0); assert.ok(fresh.every((l) => l.from && l.at[0] > l.at[4]), 'groups that arrive together nearby are all in order before the next picture, or black holes show in the trees behind');
 });
 
