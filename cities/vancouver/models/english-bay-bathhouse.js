@@ -112,6 +112,6 @@ const OUT = [[-.35, 49.8], [-.35, 51.6], [-.35, 37.7], [-.35, 27], [-.35, 64], [
 
 export function build(site) {
   const s = site; apron(s); terrace(s); sides(s); parapet(s); trims(s); planting(s); const bays = [...BAYS].sort((a, b) => a.v - b.v), between = (a, b) => front(s, a, b, bays.filter((k) => k.v > a && k.v < b)); between(0, WELLS[0].a); between(WELLS[0].b, GATE[0]); between(GATE[1], WELLS[1].a); between(WELLS[1].b, L);
-  for (const [u, v] of OUT) bench(s, u, v, FOOT, -1); for (const [u, v] of UP) bench(s, u, v, TOP, -1); s.ledges(band, 2.5);
+  for (const [u, v] of OUT) bench(s, u, v, FOOT, -1); for (const [u, v] of UP) bench(s, u, v, TOP, -1); s.ledges(band, 2.5).hem();
   visited(s, p(-2, 45), 120, [details, lowPlants]);
 }

@@ -9,4 +9,4 @@ import * as church from './jervis-church.js';
 import * as hall from './jervis-hall.js';
 import * as yard from './jervis-yard.js';
 export const at = { x: -930, y: -157, radius: 44 };
-export function build(s) { const list = [church, hall, yard]; for (const c of list) c.base(s); later(s, list.flatMap((c) => c.parts), { size: 1 }); }
+export function build(s) { const list = [church, hall, yard]; for (const c of list) c.base(s); s.hem({ step: 1.6 }); later(s, list.flatMap((c) => c.parts), { size: 1 }); }
