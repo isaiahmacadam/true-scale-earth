@@ -2,6 +2,7 @@
 // Opens the finished game in Safari, or on Linux in WebKitGTK, which shares most of its engine, and says when the city shows and when the page gave no answer.
 // Then it begins, goes to three places in turn, and looks whether everything near comes: the squares of the map with their streets, trees, people, and the inside of the library.
 // usage: npm run build, then on a Mac: sudo safaridriver --enable, once, and node tools/check-safari.mjs        DIST=folder checks another build, AT=https://truescale.earth/ the website itself, PHONE=1 as a phone is given it
+// ONCE=coarse,passersby,tiles/ refuses the first request for each file whose name holds one of these words, as a busy host does: Safari never asks for a refused part of the program again by itself
 // On Linux: xvfb-run -s "-screen 0 1440x900x24" node tools/check-safari.mjs, with Ubuntu's packages webkit2gtk-driver and libwebkit2gtk-4.1-0. Its graphics are not Apple's: only a real Mac shows what Apple's graphics card does.
 // Seconds only compare builds on one computer.
 import { spawn } from 'node:child_process'; import { createServer } from 'node:http'; import { existsSync, readFileSync, statSync } from 'node:fs'; import { extname, join, resolve } from 'node:path';
@@ -15,7 +16,9 @@ const WATCH = `${phone ? TOUCH : ''}{ const old = JSON.parse(sessionStorage.getI
   addEventListener('error', (e) => { if (e.message) s.errors.push(e.message); }); addEventListener('unhandledrejection', (e) => s.errors.push(String(e.reason?.message || e.reason))); addEventListener('webglcontextlost', () => s.errors.push('the graphics card was taken away after ' + Math.round(now() / 1000) + ' s'), true);
   const say = console.error; console.error = (...a) => { s.errors.push(a.map((x) => x?.message || String(x)).join(' ').slice(0, 300)); say.apply(console, a); };
   const G = WebGL2RenderingContext.prototype; for (const n of Object.getOwnPropertyNames(G)) { const d = Object.getOwnPropertyDescriptor(G, n); if (typeof d.value !== 'function') continue; const f = d.value; G[n] = function (...a) { const t = now(), r = f.apply(this, a), ms = now() - t; if (n === 'linkProgram') s.links++; if (ms > 400 && s.calls.length < 80) s.calls.push([Math.round(t / 1000), Math.round(ms), n]); return r; }; } }`;
+const once = (process.env.ONCE || '').split(',').filter(Boolean), seen = new Set();
 const server = createServer((q, r) => {
+  const name = q.url.split('?')[0]; if (once.some((w) => name.includes(w)) && !seen.has(name)) { seen.add(name); r.writeHead(503); r.end(); return; }
   if (q.url === '/watch.js') { r.writeHead(200, { 'content-type': 'text/javascript' }); r.end(WATCH); return; }
   const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f) || !statSync(f).isFile()) { r.writeHead(404); r.end(); return; } let b = readFileSync(f);
   if (f === join(root, 'index.html')) b = String(b).replace('<head>', '<head><script src="/watch.js"></script>'); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(b);
@@ -31,7 +34,7 @@ while (sec() < MOST && !s.ready) { const n = await run("const g = window.game, w
   if (!n.gone) s = n; if (sec() - said >= 10) { said = sec(); console.log(`${String(said).padStart(4)} s  ${n.gone ? `no answer (${n.gone.slice(0, 100)})` : `${n.bar} ${n.says}, ${n.links} programs, opened ${n.opened} times`}`); } await wait(500); }
 if (process.env.PICTURE) await ask('GET', `${at}/screenshot`).then(async (b) => (await import('node:fs')).writeFileSync(process.env.PICTURE, Buffer.from(b, 'base64')), () => {});
 console.log(`${s.ready ? 'the city shows' : 'nothing'} after ${sec()} s, the page held up for ${((s.held || 0) / 1000).toFixed(1)} s at most\nno answer [visit, at s, for s]: ${JSON.stringify(s.holds)}\nlong calls [at s, ms, what]: ${JSON.stringify(s.calls)}`);
-if (!s.ready) wrong.push(`after ${sec()} s the city doesn't show yet, the bar is at ${s.bar} and says "${s.says}"`); if (s.held > HELD * 1000) wrong.push(`the page gave no answer for ${Math.round(s.held / 1000)} s`); if (s.opened > 1) wrong.push(`the page was opened ${s.opened} times`); for (const e of new Set(s.errors)) wrong.push(e);
+if (!s.ready) wrong.push(`after ${sec()} s the city doesn't show yet, the bar is at ${s.bar} and says "${s.says}"`); if (s.held > HELD * 1000) wrong.push(`the page gave no answer for ${Math.round(s.held / 1000)} s`); if (s.opened > 1 + !!once.length) wrong.push(`the page was opened ${s.opened} times`); if (!once.length) for (const e of new Set(s.errors)) wrong.push(e); else console.log(`${seen.size} files were refused once`);
 
 // Here in the city everything near has to come. Where a square of the map fails there is nothing but a plain far ground, and the start doesn't wait for it
 const PLACES = [['the start', null], ['West Hastings Street', [800, -270]], ['the library', [385, -505], 'central-library'], ['English Bay', [-900, -150]]], COMES = +process.env.COMES || 240;
@@ -42,6 +45,6 @@ if (s.ready) { await run("document.querySelector('.go').click()"); await wait(30
     while (!all() && Date.now() - t < COMES * 1000) { await wait(1000); n = await run(LOOK, 90000).catch(() => n) || n; if (n.failed) break; }
     const words = `${name}: ${n.came} of ${n.squares} squares of the map, ${n.trees} trees, ${n.people} people${inside ? `, ${n.inside?.map((q) => q.join(' ')).join(', ')}` : ''}, after ${Math.round((Date.now() - t) / 1000)} s`; console.log(words); if (!all()) wrong.push(`something stays away at ${words}${n.failed ? `, ${n.failed} squares failed` : ''}`);
   }
-  for (const e of await run('return window.watched?.errors || []').catch(() => []) || []) if (!wrong.includes(e)) wrong.push(e);
+  if (once.length) console.log(`said meanwhile: ${JSON.stringify(await run('return window.watched?.errors || []').catch(() => []))}`); else for (const e of await run('return window.watched?.errors || []').catch(() => []) || []) if (!wrong.includes(e)) wrong.push(e);
 }
 await ask('DELETE', at, null, 10000).catch(() => {}); driver.kill(); server.close(); console.log(wrong.length ? wrong.map((w) => `WRONG ${w}`).join('\n') : 'the city opens in Safari, and everything near comes'); process.exit(wrong.length ? 1 : 0);
