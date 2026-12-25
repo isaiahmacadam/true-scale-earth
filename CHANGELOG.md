@@ -7,6 +7,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Rabbits live on a few park lawns: come slowly and they watch you, come fast and they are gone. Look for them in Vanier Park, at Brockton Point and by Second Beach.
 - The drone's camera leans with it: down a little as it sets off, up as it brakes, and to the side as well. It also leans against the wind, and on windy days gusts push it off its way for a moment. Its motors work harder then, and ease off once it stands level. The setting "Steady camera" switches all of it off. The keys for up, down and faster stay on screen.
 - The frame rate counter stays on the picture while you fly the drone.
+- People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
+- People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
 - Balconies hang on a wall, or not at all. About 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
 - 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
 - The game needs less memory, most of all while it loads on a phone. After a crash a phone starts with the city close around you, and the rest follows on the ride.
