@@ -1,13 +1,14 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { Scene } from 'three';
 import { dress } from '../src/life/wardrobe.js';
+import { WEAR, pack } from '../src/world/figures.js';
 import { choose, fits, harbour } from '../src/world/person-harbour.js';
 import { decode, Library } from '../src/world/person-library.js';
 import { pose } from '../src/world/person-motion.js';
@@ -66,6 +67,30 @@ test('every actor can stop and restart, and club runners can drop to a walk', ()
   }
 });
 
+// Somebody who is drawn as one of the new people stays that one person, whatever they do next
+test('nobody changes into somebody else at a stop, with a bag either',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene());t.mock.method(h.lib,'pump',()=>{});
+  const base={role:'walk',build:'average',phase:.2,height:1,grow:1,seen:true,body:[1,1,1.01,1]},one=(n,o={})=>({...base,n,clip:'walk',v:1.4,wear:0,holds:'',d:20+n,draw:[[0,0,0,0],[0,0,0,1],[1,1,1.01,1],[1,2,3,4],[5,6,o.wear||0,.5],[.2,.1,.2,3]],...o});
+  const list=[one(1),one(2,{wear:WEAR.tote}),one(3,{holds:'pockets'}),one(4,{build:'slender'}),one(5,{wear:WEAR.tote,build:'slender'}),one(6,{child:true,build:'',wear:WEAR.cap})];
+  const draw=()=>{const s=h.draw(list,{time:1,temp:15,hour:14,day:170},60,[6,34],11);return list.map(p=>s.has(p)?h.states.get(p):'old')};
+  draw();for(const p of list){const s=h.states.get(p);if(s)for(const k of ['motion','near','mid','far'])h.lib.files.set(s.person.name+'-'+k,file(s.person,k))}
+  const first=draw();assert.ok(first.filter(s=>s!=='old').length>=3);
+  for(const [clip,v] of [['stand',0],['walkCarry',1.3],['stand',0],['wave',0],['brisk',1.6],['standPockets',0],['walk',1.2]])for(const d of [0,-14,9]){
+    for(const p of list)Object.assign(p,{clip,v,d:20+p.n+d});assert.deepEqual(draw(),first,clip);
+  }
+});
+
+test('children never have a beard, grey hair, or anything else that belongs to grown people',()=>{
+  const greys=new Set(['#8c8986','#b5b2ae','#d6d3ce','#6d6a68'].map(pack));let n=0;
+  const rnd=(s=>()=>(s=Math.imul(s^s>>>15,2246822519)+3266489917>>>0)/4294967296)(3);
+  for(let i=0;i<40000;i++){
+    const c=dress(rnd,i%2?'child':'play',{temp:i%30,rain:i%7===0});n+=!!(c.wear&WEAR.turban);
+    assert.ok(c.child&&!c.elder&&c.build===''&&!(c.wear&(WEAR.beard|WEAR.coat|WEAR.umbrella|WEAR.phone|WEAR.cup)),`wear ${c.wear}`);assert.ok(!greys.has(c.tone[1]));
+  }
+  assert.ok(n>0);
+});
+
 test('run clubs prefer different people, while children, props and seated poses keep their rig',()=>{
   const seen = new Map(), p={role:'jog',clip:'trot',run:0,still:'trot',build:'slender'};
   assert.ok(fits(p));
@@ -80,12 +105,49 @@ test('run clubs prefer different people, while children, props and seated poses 
   assert.equal(choose(catalog,{...p,n:7,build:'muscular'},false,seen).person.build,'muscular');
 });
 
+// Counts people in crowds of 30, where nobody likes to meet the same face twice
+const LOCAL=JSON.parse(readFileSync('cities/vancouver/people.json'));
+function crowds(n,{temp=15,offices=false,city=LOCAL.outfits}={}){
+  const rnd=(s=>()=>(s=Math.imul(s^s>>>15,2246822519)+3266489917>>>0)/4294967296)(11),out=[];
+  for(let i=0,near;i<n;i++){
+    if(i%30===0)near=new Map();
+    const p={...dress(rnd,'walk',{temp,rain:false,likely:LOCAL.builds.anyone}),role:'walk',clip:'walk',n:i};if(!fits(p))continue;const s=choose(catalog,p,temp<10,near,{city,offices,hot:temp>21});if(!s)continue;const f=s.person.name;
+    out.push({p,name:s.person.name,woman:s.person.woman,kind:s.person.looks[s.variant][1],again:near.get(f)||0});near.set(f,(near.get(f)||0)+1);near.set(s.id,1);
+  }
+  return out;
+}
+const share=(list,f)=>list.filter(f).length/list.length;
+
+test('rare clothes stay rare in a crowd',()=>{
+  const all=crowds(180000),women=all.filter(o=>o.woman),is=name=>o=>o.name===name;
+  // of everybody who is out, about one in 10,000
+  for(const name of ['female-adult-10','male-adult-15','male-adult-19']){const s=share(all,is(name));assert.ok(s>1/40000&&s<1/5000,`${name} ${s}`)}
+  const robes=[...new Set(Array.from({length:9},(_,i)=>i+1).map(visit=>{for(let n=0;;n++)if(choose(catalog,{n,role:'walk',build:'average',body:[1,1,.93,1]},false,new Map(),{city:LOCAL.outfits,visit:visit*999983}).person.name==='female-adult-10')return n}))];
+  assert.ok(robes.length>5,'each visit has its own');
+  const scarf=share(women,is('female-adult-06'));assert.ok(scarf>.0005&&scarf<.005,`headscarf ${scarf}`);
+  // and the others still take turns: hardly anybody is met a fourth time among 30, and nobody is everywhere
+  assert.ok(share(all,o=>o.again>2)<.05,`${share(all,o=>o.again>2)} four times`);
+  assert.ok(Math.max(...[...new Set(all.map(o=>o.name))].map(n=>share(all,is(n))))<.09);
+});
+
+test('suits belong to the offices, coats to the cold, and a city can say otherwise',()=>{
+  const suit=o=>o.kind==='office',street=crowds(12000),day=crowds(12000,{offices:true});
+  assert.ok(share(street,suit)<.03,`${share(street,suit)}`);assert.ok(share(day,suit)>.08&&share(day,suit)<.2,`${share(day,suit)}`);
+  const coat=t=>share(crowds(12000,{temp:t}),o=>o.kind==='outerwear');assert.ok(coat(4)>2*coat(24)&&coat(15)>coat(24));
+  assert.equal(share(crowds(6000,{city:{often:{cedar:0,'female-adult-10':1},suits:{offices:0,elsewhere:0}}}),o=>o.name==='cedar'||suit(o)),0);
+  assert.ok(share(crowds(6000,{city:{often:{'female-adult-10':1}}}),o=>o.name==='female-adult-10')>.03);
+  // without a list of its own a city still has them rare, and every name in a list is somebody
+  assert.ok(share(crowds(30000,{city:undefined}),o=>o.name==='female-adult-10')<.001);
+  const names=new Set(catalog.map(c=>c.name));
+  for(const c of readdirSync('cities',{withFileTypes:true}))if(c.isDirectory()&&existsSync(`cities/${c.name}/people.json`)){const o=JSON.parse(readFileSync(`cities/${c.name}/people.json`)).outfits;for(const [k,v] of Object.entries(o?.often||{}))assert.ok(names.has(k)&&v>=0,`${c.name}: ${k}`);if(o?.suits)assert.ok(o.suits.offices>=0&&o.suits.elsewhere>=0)}
+});
+
 test('the full roster can be selected in the right weather without changing a build',()=>{
-  const ids=new Set();
+  const ids=new Set(),EVEN=Object.fromEntries(catalog.map(c=>[c.name,1]));       // a city where nobody is rare
   for(let n=0;n<2400;n++){
     for(const [role,build] of [['jog','slender'],['jog','average'],['jog','muscular'],['walk','slender'],['walk','average']]){
       for(const cold of [true,false]){
-        const {person,id}=choose(catalog,{role,build,n},cold,new Map());
+        const {person,id}=choose(catalog,{role,build,n},cold,new Map(),{city:{often:EVEN},offices:n%2>0,hot:n%3>1});
         assert.equal(person.build,build);
         ids.add(id);
       }
