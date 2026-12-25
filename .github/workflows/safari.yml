@@ -1,0 +1,53 @@
+# Opens the game in real Safari on Macs of GitHub, three times each, and says whether the city shows. They are virtual Macs without Apple's own graphics card: a fault there can be theirs, so look on a real Mac too.
+# By hand: Actions, Safari, Run workflow. Free for public projects.
+name: Safari
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: safari-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: game
+          path: dist
+          retention-days: 1
+  mac:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          name: game
+          path: dist
+      - run: sudo safaridriver --enable
+      - run: |
+          bad=0; for i in 1 2 3; do node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
+        env:
+          MOST: 120
