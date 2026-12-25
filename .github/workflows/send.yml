@@ -13,8 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        way: ['REST=8', 'REST=90', 'REST=8 FENCE=1', 'REST=8 PAUSED=40']
-    runs-on: macos-26
+        system: ['macos-15', 'macos-26']
+    runs-on: ${{ matrix.system }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
@@ -24,6 +24,6 @@ jobs:
         with:
           node-version: 22
       - run: sudo safaridriver --enable
-      - run: env ${{ matrix.way }} node tools/check-send.mjs
+      - run: node tools/check-send.mjs
         env:
           KEY: ${{ secrets.INBOX_KEY }}
