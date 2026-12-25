@@ -24,4 +24,10 @@ export class Patches {
     for (; e; e = this.next[e]) { const k = this.of[e], px = X - q[k], py = Y - q[k + 1], ux = q[k + 3], uy = q[k + 4], vx = q[k + 6], vy = q[k + 7], w = ux * vy - vx * uy, u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u < -1e-4 || v < -1e-4 || u + v > 1.0002) continue; const h = (q[k + 2] + q[k + 5] * u + q[k + 8] * v) / STEPS; if (h <= z + step && (best === null || h > best)) best = h; if (!q[k + 9] && (any === null || h > any)) any = h; }
     return best ?? any;                                // under solid ground there is nowhere to be: come out on top of it
   }
+  // the height of every surface at one place, one above the other, for the checks in tools/
+  levels(x, y) {
+    const out = [], q = this.all, X = x * STEPS, Y = y * STEPS;
+    for (let e = this.cells.get(Math.floor(x / CELL) * 65536 + Math.floor(y / CELL)) || 0; e; e = this.next[e]) { const [a, b, z, ux, uy, uz, vx, vy, vz] = q.subarray(this.of[e], this.of[e] + 9), px = X - a, py = Y - b, w = ux * vy - vx * uy, u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u >= 0 && v >= 0 && u + v <= 1) out.push((z + uz * u + vz * v) / STEPS); }
+    return out;
+  }
 }
