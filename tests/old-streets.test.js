@@ -12,6 +12,18 @@ test('every corner of every old street is a real place, in all of its detail', a
   assert.deepEqual(bad, []);
 });
 
+// Some words of a description are known by a file of their own, worn.js or market.js. A street that uses one without loading that file looked right only where another
+// street had loaded it before, and stopped with an error where none had.
+test('every old street loads the files that know its words', () => {
+  const src = (f) => readFileSync(new URL(`../src/world/${f}.js`, import.meta.url), 'utf8'), knows = {}, data = { shut: 'shut', tub: 'tub', giant: 'giant', tags: 'tags', walk: 'left' }, bad = [];
+  for (const f of ['worn', 'market']) for (const [, w] of src(f).matchAll(/EXTRA\.(\w+) = /g)) knows[w] = f; for (const w of Object.values(data)) assert.ok(knows[w], `nobody knows ${w}`);
+  for (const f of streets) {
+    const js = readFileSync(new URL(f, dir), 'utf8'), name = js.match(/import data from '\.\/([\w-]+\.json)'/)?.[1], json = name ? readFileSync(new URL(name, dir), 'utf8') : '', words = new Set([...js.matchAll(/EXTRA\.(\w+)/g)].map((m) => m[1])); for (const [k, w] of Object.entries(data)) if (json.includes(`"${k}":`)) words.add(w);
+    for (const w of words) if (!js.includes(`/${knows[w]}.js'`)) bad.push(`${f} needs ${knows[w]}.js for ${w}`);
+  }
+  assert.deepEqual(bad, []);
+});
+
 // East Hastings Street, Abbott to Dunlevy, looks as worn as it is, see "Not prettier than it is" in docs/OLD-STREETS.md
 test('no front on East Hastings Street is prettier than the street is', () => {
   const swept = [], bright = [], narrow = []; let windows = 0, covered = 0;

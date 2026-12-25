@@ -6,6 +6,7 @@
 // is the order of things on the lot. Shop and hotel names are invented. The descriptions are in the .json beside this file.
 // 3D made with: Claude Opus 5.6
 import { EXTRA, WAYS, rows } from '../../../src/world/oldfront.js';
+import '../../../src/world/worn.js';
 import '../../../src/world/market.js';
 import { Front, frame, rnd } from '../../../src/world/front.js';
 import { visited } from '../../../src/world/later.js';
