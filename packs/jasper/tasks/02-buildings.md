@@ -10,6 +10,7 @@
 Which buildings stand in Jasper today, and what they look like. Read "The town as it is today" in the [README](../README.md) first.
 
 1. **What is new since the scan.** Go through the outlines from OpenStreetMap that lie flat in the scan of October 2024, first those drawn in 2025 and 2026. For each: finished, being built, or an empty lot, with source and date. They go into `facts/rebuilding.csv`: longitude, latitude, state, storeys, height if known, source, date, sure or guess. Never a name or a story of the people who live there.
+   Then run `python tools/check_shapes.py jasper` (20 seconds). In the first map 898 of 916 buildings lie within 2 m of the scan, and it names 18 that don't. Most of them come from the map alone: the scan shows no house there, so they may be gone. Those go under `gone` in `heights.json`, with source and date.
 2. **What the others look like,** street by street, from Connaught Drive outward: storeys, material and colour of the walls, kind and colour of the roof, one thing you would recognise it by, source, date. They go into `facts/buildings.csv`.
 3. **Rules for the whole town.** What do the Architectural Motif Guidelines ask for: stone at the base, logs, roof pitch, colours? Ten lines at the top of `facts/buildings.csv`, starting with `#`, with links.
 4. Once 01 is done: heights of finished new buildings go into `heights.json`, in the form that `docs/DATA_FORMAT.md` describes.

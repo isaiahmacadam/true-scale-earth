@@ -35,15 +35,22 @@ def scanned(name):
         if (hi <= lo).any(): return np.zeros((0, 4), np.float32)
         p = f.query(bounds=Bounds(mins=lo, maxs=hi), resolution=2)
         p = p[~np.isin(np.asarray(p.classification), NOISE)]
-        return np.column_stack([p.x - ox, p.y - oy, p.z, p.classification]).astype(np.float32)
+        return np.column_stack([p.x - ox, p.y - oy, p.z - conf.get("base", 0), p.classification]).astype(np.float32)
+
+
+def filled(points, older, cell=10):
+    """With an older scan's points where the newer one saw nothing within `cell` metres, as pipeline/01_download.py joins them."""
+    x0, y0, x1, y1 = conf["extent"]; w = (x1 - x0) // cell; seen = np.zeros(w * ((y1 - y0) // cell), bool)
+    at = lambda p: np.floor((p[:, 1] - y0 + conf["origin"][1]) / cell).astype(int).clip(0, (y1 - y0) // cell - 1) * w + np.floor((p[:, 0] - x0 + conf["origin"][0]) / cell).astype(int).clip(0, w - 1)
+    seen[at(points)] = True; return np.concatenate([points, older[~seen[at(older)]]])
 
 
 def main():
     if not conf.get("lidar_base"): print(f"{city} has no laser scan, so its areas can be called \"mapped\" at most."); return 0
     if not conf["lidar_base"].startswith(OFFICIAL): print("WRONG the laser scan is not from a known official host:", conf["lidar_base"]); return 1
-    names = (ROOT / f"cities/{city}" / conf["lidar_tiles"]).read_text().split()
+    listed = lambda key: (ROOT / f"cities/{city}" / conf[key]).read_text().split() if key in conf else []; names, fill = listed("lidar_tiles"), listed("lidar_fill")
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(5) as pool:
-        game = pool.submit(drawn, folder); points = np.concatenate(list(pool.map(scanned, names))); about, top, ground, owner = game.result()
+        game = pool.submit(drawn, folder); points = np.concatenate(list(pool.map(scanned, names))); points = filled(points, np.concatenate(list(pool.map(scanned, fill)))) if fill else points; about, top, ground, owner = game.result()
     h, w = top.shape; i, j = np.floor(points[:, 0] - about["extent"][0]).astype(int), np.floor(points[:, 1] - about["extent"][1]).astype(int)
     keep = (i >= 0) & (j >= 0) & (i < w) & (j < h) & (points[:, 2] > -8) & (points[:, 2] < conf.get("z_max", 260)); points, at = points[keep], (j * w + i)[keep]
     scan = np.full(w * h, -np.inf, np.float32); np.maximum.at(scan, at, points[:, 2]); owner, top, ground = owner.ravel(), top.ravel(), ground.ravel()
