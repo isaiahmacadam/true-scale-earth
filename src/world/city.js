@@ -114,7 +114,7 @@ export class City extends Solid {
     const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rise: d.rise, rim: d.rim, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
     if (d.ground.idx.length) this.floor(t, d);
     if (d.under?.idx.length) u.under = this.mesh(t.group, d, geometry(d.under, [['position', 'pos', 3]]), UNSEEN, true);      // all bridges of the tile as one, so that it is dim below them
-    if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); const nn = new Int8Array(d.paint.pos.length / 3 * 4); for (let i = 1; i < nn.length; i += 4) nn[i] = 127; geo.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); u.paint = this.mesh(t.group, d, soon(geo), this.mats.paint, false); }
+    if (d.paint.idx.length) { const geo = geometry(d.paint, [['position', 'pos', 3], ['mat', 'mat', 4]]); u.paint = this.mesh(t.group, d, soon(geo), this.mats.paint, false); }
     if (d.bars?.idx.length) u.bars = this.mesh(t.group, d, geometry(d.bars, [['position', 'pos', 3], ['normal', 'nor', 4, true], ['at', 'at', 2]]), this.mats.railing, false);
     this.detail(t);
   }

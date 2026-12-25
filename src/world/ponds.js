@@ -67,7 +67,7 @@ const FALL = /* glsl */`
     float down_ = vS.y, thin_ = vnoise(vec2(vS.x * 1.3, 4.)), a_ = vnoise(vec2(vS.x * 9. + down_ * .6, down_ * 2.2 - t_ * 3.1)), b_ = vnoise(vec2(vS.x * 31., down_ * 3.1 - t_ * 4.3)), s_ = mix(a_ * .55 + b_ * .45, .5, far_);
     float white_ = smoothstep(.12, .45, down_) * smoothstep(.34, .72, s_ + (thin_ - .5) * .35 + .10); c_ = mix(vec3(.150, .160, .155), vec3(.58, .62, .62), white_ * .8); rough_ = mix(.10, .55, white_); bump_ = normalize(N + vec3(N.z, 0., -N.x) * (a_ - .5) * .5 * (1. - far_)); }
   diffuseColor.rgb = c_; float o_ = ambient(skyOpen(vW)); occ *= o_; occS = occ;`;
-let WATER; const fallMaterial = () => WATER ||= patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'pondfall', vPars: 'attribute vec4 stone; varying vec4 vS;', vMain: 'vS = stone;', fPars: 'varying vec4 vS;', fColor: 'vec3 bump_ = N;' + FALL, fNormal: 'normal = normalize((viewMatrix * vec4(bump_, 0.)).xyz);' });
+let WATER; export const fallMaterial = () => WATER ||= patch(new THREE.MeshStandardMaterial({ roughness: 1 }), { key: 'pondfall', vPars: 'attribute vec4 stone; varying vec4 vS;', vMain: 'vS = stone;', fPars: 'varying vec4 vS;', fColor: 'vec3 bump_ = N;' + FALL, fNormal: 'normal = normalize((viewMatrix * vec4(bump_, 0.)).xyz);' });
 
 // what stops a rider: the stone edges, low enough to jump (six numbers each, see addWalls in solid.js)
 export function stops(ponds, land) {

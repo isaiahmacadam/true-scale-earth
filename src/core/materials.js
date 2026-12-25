@@ -203,9 +203,11 @@ export function railingMaterial() {
   });
 }
 
+// Paint always faces up, so its shapes don't say so corner by corner: that was 4 of the 20 bytes of each. Without this three.js would shade such a shape facet by facet
+const LEVEL = '#undef FLAT_SHADED\n#undef HAS_NORMAL\n';
 export function paintMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, transparent: false }), {
-    key: 'paint', shadowAt: 'vW + vec3(0., .6, 0.)', vPars: 'attribute vec4 mat; varying vec4 vK;', vMain: 'vK = mat;', fPars: `varying vec4 vK;${GLASS}
+    key: 'paint', shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}
       float bar_(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
       // the bike on a bike lane: 1.2 m wide, drawn long, because one sees it from low down. Above it a diamond, or two chevrons (more)
       float bike_(vec2 u, bool more){
