@@ -1,47 +1,29 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
+# On this branch only, never for main: three versions in real Safari, under a name that GitHub can start by hand
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+  mac:
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [465262f, 6765830, 9e39e02]
+    runs-on: macos-26
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 8
+          ref: main
+      - run: git fetch -q --depth 1 origin safari-squares && git show FETCH_HEAD:tools/check-safari.mjs > /tmp/check.mjs && git checkout -q ${{ matrix.what }} && cp /tmp/check.mjs tools/check-safari.mjs
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
-        with:
-          name: game
-          path: dist
-          retention-days: 1
-  firefox:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v8
-        with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
+      - run: npm ci --ignore-scripts && npm run build
+      - run: sudo safaridriver --enable
+      - run: bad=0; for i in 1 2; do node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
         env:
-          PROGRAMS: 1
+          MOST: 150
