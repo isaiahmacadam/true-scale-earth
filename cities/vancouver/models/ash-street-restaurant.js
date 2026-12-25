@@ -55,6 +55,7 @@ function patio(s) {
     for (let i = 0; i <= n; i++) s.box(...f(f.l * i / n, Z), .12, .12, EAVE - Z, black, f.a); s.box(...f(f.l / 2, Z + 1.06), f.l, .1, .07, black, f.a); s.box(...f(f.l / 2, Z + .06), f.l, .06, .05, black, f.a);
     for (let i = 0; i < n; i++) s.panel(f(f.l * i / n + .1, Z + 1.13, -.06), f(f.l * (i + 1) / n - .1, Z + 1.13, -.06), f(f.l * (i + 1) / n - .1, EAVE - .15, -.06), f(f.l * i / n + .1, EAVE - .15, -.06), clear, s.thin); s.walls.push(...f(0, 0).slice(0, 2), ...f(f.l, 0).slice(0, 2), Z + 1.13);
   }
+  for (const q of [[[SHOP, 0], [SHOP, -.14]], [[SHOP, -.14], [SHOP, 0]]]) flat(s, F(...q), 0, .14, Z, EAVE, black);      // between the last post and the wall of the shop next door
   for (const x of [18, 21, 24]) s.rod(p(x - 1, IN - .05, EAVE - .1), p(x - 1, -.2, EAVE - .1), .05, black, 4);
   // boxes with a hedge along the sidewalk, in front of the windows and in front of the screen
   const q = (u) => s.height(xy(u, -.6)); D.planter(s, 5.3, -.75, 8.1, -.15, q(6), .5, black, .4); D.planter(s, 8.5, -.75, 11.3, -.15, q(9), .5, black, .4); D.planter(s, 15, -.85, SHOP - .1, -.35, q(20), .42, plinth, .42); s.rails.push(...xy(5.3, -.75), ...xy(11.3, -.75), Z + .6, Z - .4, ...xy(15, -.85), ...xy(SHOP, -.85), Z + .6, Z - .4);

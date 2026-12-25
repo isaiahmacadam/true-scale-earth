@@ -121,6 +121,7 @@ for (const city of cities) {
   // every landmark: how heavy it is
   const heavy = await checkLandmarks(city), over = heavy.filter((l) => ['triangles', 'calls', 'KB', 'colours'].some((k) => l[k] > LIMIT.landmark[k])), most = (k) => Math.max(...heavy.map((l) => l[k]));
   report(!over.length, over.length ? `${city} landmarks that are too heavy: ${over.map((l) => `${l.name} (${l.triangles} triangles, ${l.calls} draw calls, ${l.KB.toFixed(1)} KB, ${l.colours} colours)`).join('; ')}` : `${city}: ${heavy.length} landmarks, the heaviest with ${most('triangles')} triangles, ${most('calls')} draw calls and ${most('KB').toFixed(1)} KB`);
+  const unmade = heavy.filter((l) => l.bare); report(!unmade.length, unmade.length ? `${city} landmarks with a surface that has no material, so it is not drawn: ${unmade.map((l) => `${l.name} (${l.bare} triangles)`).join('; ')}` : `${city}: every surface of the landmarks says what it is made of`);
 }
 
 // 5. the open work: complete tasks, and no two people on the same file

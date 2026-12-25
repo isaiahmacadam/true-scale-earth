@@ -94,7 +94,7 @@ function redHorizontal(s) {
   for (const [i, d] of [19.1, 26.6, 34.5, 43, 51.1, 59].entries()) {      // between the trees
     const m = [-333.5 + t[0] * d + n[0] * 4.7, -1478.7 + t[1] * d + n[1] * 4.7], z = s.height(m), p = (u, o, h) => [m[0] + t[0] * u + n[0] * o, m[1] + t[1] * u + n[1] * o, z + h], L = 2.7;
     s.prism([p(-L, -.27, 0), p(L, -.27, 0), p(L, .27, 0), p(-L, .27, 0)].map((q) => q.slice(0, 2)), z - .3, z + .46, concrete, { solid: true, top: pale });
-    for (const e of [-1, 1]) for (let k = 0; k < 9; k++) { const a = -L + .06 + k * .588, b = a + .58, q = [p(a, .275 * e, .27), p(b, .275 * e, .27), p(b, .275 * e, .39), p(a, .275 * e, .39)]; s.panel(...(e < 0 ? q : [q[1], q[0], q[3], q[2]]), PLAIN.red ? concrete : reds[(i * 5 + k * 3 + e) % 4]); }
+    for (const e of [-1, 1]) for (let k = 0; k < 9; k++) { const a = -L + .06 + k * .588, b = a + .58, q = [p(a, .275 * e, .27), p(b, .275 * e, .27), p(b, .275 * e, .39), p(a, .275 * e, .39)]; s.panel(...(e < 0 ? q : [q[1], q[0], q[3], q[2]]), PLAIN.red ? concrete : reds[(i * 5 + k * 3 + e + 4) % 4]); }
   }
 }
 
