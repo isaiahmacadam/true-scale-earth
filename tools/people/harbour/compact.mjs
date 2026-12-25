@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import {gzipSync} from 'node:zlib';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-const [src='Vancouver',dest='compact']=process.argv.slice(2);
+import {shrink} from './atlas.mjs';
+const [src='Vancouver',dest='compact',...only]=process.argv.slice(2);
 const read=f=>fs.readFileSync(path.join(src,f)), json=f=>JSON.parse(read(f));
 fs.mkdirSync(dest,{recursive:true});
 let total=0;
@@ -18,7 +19,7 @@ function quant(array,Type,k){
  const out=Type.from(array,x=>Math.round(x*k));
  out.forEach((x,i)=>assert(Math.abs(array[i]-x/k)<.50001/k));return out
 }
-const roster=json('../looks.json').map(look=>{
+const roster=json('../looks.json').filter(l=>!only.length||only.includes(l.identity)).map(look=>{
  const near=look.id+'-near.gltf';
  return {...look,near,mid:look.id+'-mid.gltf',far:look.id+'-far.gltf',speed:json(near).extras.speed};
 });
@@ -74,6 +75,7 @@ function extra(g,look,get,run){
  const v=b=>new Vector3(...b).multiplyScalar(scale),q=b=>new Quaternion(b[4],b[5],b[6],b[3]).normalize();
  function take(clip,step){
   const frames=JSON.parse(fs.readFileSync(path.join(src,'..',clip+'.max.fbx.json')));
+  if(look.source.includes('Child'))shrink(j.bind,frames);
   const n=frames.length-1,d=v(frames[n].Pelvis).sub(v(frames[0].Pelvis)),rows=[];
   for(let i=0;i<n;i+=step){
    const frame=frames[i],bones=names.map(k=>{

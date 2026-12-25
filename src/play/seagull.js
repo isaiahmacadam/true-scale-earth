@@ -6,8 +6,7 @@ import { GullScreen } from '../ui/gull.js';
 import { billOf } from '../world/gull.js';
 import { middle, poseOf } from '../world/gullview.js';
 import { GRIP, Food } from '../world/lunch.js';
-import { Shelves } from '../world/shelves.js';
-import { Skins, reaches } from '../world/skin.js';
+import { feel } from '../world/feel.js';
 import { Follow } from './follow.js';
 import { Hangout } from './hangout.js';
 import { Lunch } from './lunch.js';
@@ -41,8 +40,7 @@ export class Seagull {
   home() { const r = this.rider, q = this.stall, at = this.homes.reduce((a, b) => hypot(b.x - r.x, b.y - r.y) < hypot(a.x - r.x, a.y - r.y) ? b : a); if (q.home === at && !q.left) return; q.home = at; if (!this.on) { q.left = null; this.game.garage.settle('gull'); } }
 
   board(r) {
-    const { g } = this; this.game.ui.cut(); r.walk = false; r.city.high = true; this.stall.left = null; perch(r, g.x, g.y, g.a, g.z); r.fl.spots = (r) => this.antics?.spots(r) ?? this.lunch.perches(r); this.follow.reset(); this.game.head.reset(r.a); this.lunch.start(); this.antics?.begin(); this.screen.show(true); const M = this.game.landmarks; if (!r.skins) { r.skins = new Skins({ places: reaches(M.models), load: (n) => this.frames?.[n] || M.load(n), gone: M.gone, terrain: r.t }); r.skins.shelves = new Shelves(r.city); }
-    if (!this.frames && this.game.parks?.sites) { this.frames = this.game.parks.sites.models(); for (const n in this.frames) r.skins.places[n] = this.frames[n].at; }
+    const { g } = this; this.game.ui.cut(); r.walk = false; r.city.high = true; this.stall.left = null; perch(r, g.x, g.y, g.a, g.z); r.fl.spots = (r) => this.antics?.spots(r) ?? this.lunch.perches(r); this.follow.reset(); this.game.head.reset(r.a); this.lunch.start(); this.antics?.begin(); this.screen.show(true); feel(this.game);
   }
   // back on your own feet beside the gull, if a person can stand there
   leave(r) {

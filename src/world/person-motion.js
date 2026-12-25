@@ -5,6 +5,7 @@
 // (life/steps.js): going aside, turning, stopping and starting are steps, never a slide. person-rig.js has the skeleton.
 import { ARMS, BONES, CHEST, HEAD, LEGS, NECK, PARENT, PELVIS, SPINE, over, rig, sole, times, turn } from './person-rig.js';
 import { body, ease, follow, lift, plan } from '../life/steps.js';
+import { base, body as seat, part, parts, whole, wrist } from './person-table.js';
 const { sin, cos, min, max, hypot, abs, acos, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
 const HOLD = 46;      // metres: farther away nobody sees whether a foot holds
 
@@ -41,7 +42,7 @@ export function advance(state, p, now, R) {
   const [x, z, y_, a] = p.draw[0], y = -y_, dt = clamp(now - (state.last ?? now), 0, .25), s = state; let F = s.feet;
   if (F && (now - s.last > .6 || hypot(x - F.x, y - F.y) > .5 + 9 * dt)) F = null; s.last = now;
   if (!F) { F = s.feet = body(x, y, z, a, cos(a) * p.v, sin(a) * p.v); F.last = p.n % 2; } else if (dt) follow(F, x, y, z, a, dt);
-  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), goes = !spot && !/^(stand|winded)/.test(p.clip) && (go > .12 || p.v > .12), active = spot || goes, wants = +(!!R.run && /^(jog|trot)/.test(p.clip)), h = p.height;
+  const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
   s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.mix === undefined;
   // off from standing: with the foot that is farther behind
   if (goes && !s.goes && F.legs) { const [l, r] = F.legs.map((g) => (g.x - x) * cos(a) + (g.y - y) * sin(a)), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
@@ -58,8 +59,8 @@ function reel(p, c, n) {
 }
 
 // out: the table of person-batch.js. help: { ground(x, y, z), lend(rig) gives whoever has no run of their own that of a runner }
-export function pose(out, row, state, p, now, motion, layer, help) {
-  const R = rig(motion, state.person); if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
+function own(R, state, p, now, help) {
+  if (!R.run) help?.lend?.(R); const { F, dt, goes, spot, active } = advance(state, p, now, R), s = state, h = p.height, c = cos(F.a), n = sin(F.a), run = ease(s.run), holds = !(p.d > HOLD), { walk } = R, r = R.run;
   // the movement itself. Longer strides move the arms and the shoulders more, too
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
@@ -72,25 +73,86 @@ export function pose(out, row, state, p, now, motion, layer, help) {
   } else F.legs = null;
   if (s.mix < 1) sample(R.idle, (now + p.n * .31) * R.idle.frames / R.idle.secs, 1 - ease(s.mix));
   // what the body adds: it leans into going faster and into a turn, the shoulders turn towards what they look at, the head all the way
-  const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1), quick = goes ? clamp((far - 1) * .16 * (1 - run * .5), -.02, .07) : 0, f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13) + quick, e = clamp((F.ay * c - F.ax * n) * .034, -.13, .13); let sink = 0;
+  const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1), quick = goes ? clamp((far - 1) * .16 * (1 - run * .5), -.02, .07) : 0, f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13) + quick + (p.elder ? .07 : 0), e = clamp((F.ay * c - F.ax * n) * .034, -.13, .13); let sink = 0;
   if (abs(f) + abs(e) > .004) { about(f, 0, -e, hypot(f, e), w_); for (const j of TRUNK) spin(w_, j); about(f, 0, -e, hypot(f, e) * .5, w_); spin(w_, PELVIS); }
   if (abs(look) > .01) { const wake = 1 - s.mix * .3; about(0, 1, 0, look * .22 * wake, w_); for (const j of TRUNK) if (j > SPINE) spin(w_, j); about(0, 1, 0, look * .25, w_); spin(w_, NECK); about(0, 1, 0, look * .6, w_); spin(w_, HEAD); spin(w_, HEAD + 1); }
   if (p.jolt) sink = reel(p, c, n);
   hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
   if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
-  hang(R, TRUNK_); let o = row * 428;
+}
+// What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
+const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
+export function pose(out, row, state, p, now, motion, layer, help) {
+  const R = rig(motion, state.person), s = state, h = p.height, dt = clamp(now - (s.then ?? now), 0, .25), fresh = s.then === undefined || now - s.then > .6, to = whole(p.clip), k = s.whole = fresh ? +to : clamp((s.whole || 0) + (to ? 4 : -4) * dt, 0, 1), own_ = parts(p.clip), S = s.parts ||= { L: 0, R: 0, H: 0 }; s.then = now;
+  if (k < 1) own(R, s, p, now, help); else { s.feet = null; s.mix = 0; }
+  const m = base(p); for (const w in S) { S[w] = fresh ? +own_.includes(w) : clamp(S[w] + (own_.includes(w) ? 4 : -4) * dt, 0, 1); if (S[w] > 0 && k < 1) { if (own_.includes(w)) keep(s, w, m); part(R, own_.includes(w) ? m : s.held[w], Q, w, ease(S[w])); } }
+  if (k > 0) {
+    const e = ease(k); seat(R, m, Q2, at2, FEET); const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1);
+    if (abs(look) > .01) for (const [j, by] of [[NECK, .35], [HEAD, 1], [HEAD + 1, 1]]) { times(about(0, 1, 0, look * by, w_), 0, Q2, j * 4, b_); for (let n = 0; n < 4; n++) Q2[j * 4 + n] = b_[n]; }
+    for (let j = 0; j < BONES * 4; j += 4) { const f = Q[j] * Q2[j] + Q[j + 1] * Q2[j + 1] + Q[j + 2] * Q2[j + 2] + Q[j + 3] * Q2[j + 3] < 0 ? -e : e; for (let n = 0; n < 4; n++) Q[j + n] = e < 1 ? Q[j + n] * (1 - e) + Q2[j + n] * f : Q2[j + n]; const l = 1 / hypot(Q[j], Q[j + 1], Q[j + 2], Q[j + 3]); for (let n = 0; n < 4; n++) Q[j + n] *= l; }
+    for (let n = 0; n < 3; n++) { P[PELVIS][n] = mix(P[PELVIS][n], at2[n], e); P[SPINE][n] = mix(P[SPINE][n], at2[n] + at2[n + 3], e); } hang(R, REST);
+    LEGS.forEach((g, i) => { const f = FEET[i], a = P[g + 2], [U, L] = R.long[i], w = e * f[3]; if (w < .01) return; for (let n = 0; n < 3; n++) A[n] = mix(a[n], f[n], w); const D = hypot(A[0] - P[g][0], A[1] - P[g][1], A[2] - P[g][2]); bend(R, g, U, L, clamp(D, .2, (U + L) * .998), D, 0); hang(R, [g + 1, g + 2, g + 3]); });
+  }
+  const what = help?.thing; if (what) grip(R, ARMS[what.side], what.grip); hang(R, TRUNK_);
+  ARMS.forEach((g, i) => { const n = i ? 'R' : 'L', a = ease(S[n]) * (1 - ease(k)), e = ease(k), from = own_.includes(n) || k > 0 ? m : s.held?.[n]; if (a + e < .01) return; if (e > 0) wrist(R, m, i, true, Q, P, A); if (a > 0) wrist(R, from, i, false, Q, P, H); for (let c = 0; c < 3; c++) G[c] = P[g + 3][c] * (1 - a - e) + (e > 0 ? A[c] * e : 0) + (a > 0 ? H[c] * a : 0); arm(R, g, G); });
+  const B = built(R, s, p); let o = row * 428;
+  if (B && !B.head) ARMS.forEach((g) => { turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g][0], 0, 0], a_); const [x, y, z] = a_; turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g + 1][0], 0, 0], a_); for (let j = g; j < g + 10; j++) { const d = j > g ? a_ : [x, y, z]; for (let k = 0; k < 3; k++) P[j][k] += d[k]; } });
+  if (B?.head) for (let k = 0; k < 3; k++) P[HEAD + 1][k] = P[HEAD][k] + (P[HEAD + 1][k] - P[HEAD][k]) * B.head;
   for (let j = 0; j < BONES; j++) {
-    const i = j * 4, x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3], J = R.joint[j], p_ = P[j], m0 = 1 - 2 * (y * y + z * z), m1 = 2 * (x * y - z * w), m2 = 2 * (x * z + y * w), m4 = 2 * (x * y + z * w), m5 = 1 - 2 * (x * x + z * z), m6 = 2 * (y * z - x * w), m8 = 2 * (x * z - y * w), m9 = 2 * (y * z + x * w), m10 = 1 - 2 * (x * x + y * y);
+    const i = j * 4, x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3], J = R.joint[j], p_ = P[j], m0 = 1 - 2 * (y * y + z * z), m1 = 2 * (x * y - z * w), m2 = 2 * (x * z + y * w), m4 = 2 * (x * y + z * w), m5 = 1 - 2 * (x * x + z * z), m6 = 2 * (y * z - x * w), m8 = 2 * (x * z - y * w), m9 = 2 * (y * z + x * w), m10 = 1 - 2 * (x * x + y * y); if (B) { o = broad(out, o, B[j], m0, m1, m2, m4, m5, m6, m8, m9, m10, J, p_); continue; }
     out[o++] = m0; out[o++] = m1; out[o++] = m2; out[o++] = p_[0] - m0 * J[0] - m1 * J[1] - m2 * J[2]; out[o++] = m4; out[o++] = m5; out[o++] = m6; out[o++] = p_[1] - m4 * J[0] - m5 * J[1] - m6 * J[2]; out[o++] = m8; out[o++] = m9; out[o++] = m10; out[o++] = p_[2] - m8 * J[0] - m9 * J[1] - m10 * J[2];
   }
-  out.set(p.draw[0], o); const blink = (now + p.n * .47) % (3.1 + motion.blink); out[o + 4] = h; out[o + 5] = p.grow; out[o + 6] = layer; out[o + 7] = clamp(min(blink / .061, (.192 - blink) / .087), 0, 1);
+  out.set(p.draw[0], o); const blink = (now + p.n * .47) % (3.1 + motion.blink); out[o + 4] = h; out[o + 5] = p.grow; out[o + 6] = layer; out[o + 7] = clamp(min(blink / .061, (.192 - blink) / .087), 0, 1) + (p.tone2?.[3] > 2 ? 2 : 0);
 }
+// bends an arm until the wrist is at `to`. The hand keeps the way it points
+function arm(R, g, to) {
+  const a = g + 1, b = g + 2, J = R.joint, S = P[a], U = hypot(...J[b].map((v, k) => v - J[a][k])), L = hypot(...J[g + 3].map((v, k) => v - J[b][k])), E = P[b], W = P[g + 3], ux = E[0] - S[0], uy = E[1] - S[1], uz = E[2] - S[2], lx = W[0] - E[0], ly = W[1] - E[1], lz = W[2] - E[2], x = uy * lz - uz * ly, y = uz * lx - ux * lz, z = ux * ly - uy * lx, flex = hypot(x, y, z) / (U * L), D = hypot(to[0] - S[0], to[1] - S[1], to[2] - S[2]) || 1, reach = clamp(D, .16, (U + L) * .998);
+  if (flex > .02) { spin(about(x, y, z, acos(clamp((reach * reach - U * U - L * L) / (2 * U * L), -1, 1)) - atan2(flex, (ux * lx + uy * ly + uz * lz) / (U * L))), b); hang(R, [b, g + 3]); }
+  const ax = W[0] - S[0], ay = W[1] - S[1], az = W[2] - S[2], bx = to[0] - S[0], by = to[1] - S[1], bz = to[2] - S[2], sx = ay * bz - az * by, sy = az * bx - ax * bz, sz = ax * by - ay * bx, w = atan2(hypot(sx, sy, sz), ax * bx + ay * by + az * bz); if (w > 1e-5) { about(sx, sy, sz, w); spin(a_, a); spin(a_, b); } hang(R, FINGERS[g === ARMS[0] ? 0 : 1]);
+}
+const FINGERS = ARMS.map((g) => Array.from({ length: 9 }, (_, k) => g + 1 + k));
+// Whoever is heavy or muscular gets the body of somebody average, made broader: a limb across its length, the trunk to the sides and to the
+// front. Feet, hands and the height stay. p.body[1] is how broad life/wardrobe.js wants them.
+function built(R, s, p) {
+  if (s.built !== undefined) return s.built; if (p.child) return s.built = young(p.body?.[3] ?? 1); const b = (p.body?.[1] ?? 1) - 1, fat = p.build === 'heavy'; if (!fat && p.build !== 'muscular' || s.person.build === 'muscular') return s.built = null;
+  const W = Array.from({ length: BONES }, () => [1, 0, 0, 0, 1, 0, 0, 0, 1]), trunk = (j, x, z) => { W[j] = [1 + x, 0, 0, 0, 1, 0, 0, 0, 1 + z]; }, limb = (j, k, e) => { const a = R.joint[k].map((v, n) => v - R.joint[j][n]), l = hypot(...a); W[j] = W[j].map((v, n) => (n % 4 ? 0 : 1 + e) - e * a[n % 3] * a[Math.floor(n / 3)] / l / l); };
+  const [side, front, belly] = fat ? [.05 + b * .85, .06 + b * 1.1, .10 + b * 1.7] : [.02 + b * .9, .02 + b * .6, 0]; trunk(PELVIS, fat ? side * .9 : 0, fat ? belly * .8 : 0); trunk(SPINE, fat ? side : side * .3, belly); trunk(2, fat ? side : side * .5, belly); trunk(CHEST, side, front); trunk(NECK, side * .7, front * .7); if (fat) for (const j of [HEAD, HEAD + 1]) trunk(j, side * .35, side * .2);
+  const arm = fat ? side * .9 : .05 + b * 1.3; for (const g of ARMS) { trunk(g, side, front); limb(g + 1, g + 2, arm); limb(g + 2, g + 3, arm * .6); } for (const g of LEGS) { limb(g, g + 1, fat ? side * .9 : b * .7); limb(g + 1, g + 2, fat ? side * .7 : b * .5); } W.out = 1 + side; return s.built = W;
+}
+// The children are modelled at about eleven. Smaller ones get a larger head for their height, as life/wardrobe.js has it.
+function young(k) { const W = Array.from({ length: BONES }, () => ONE); W[HEAD] = W[HEAD + 1] = [k, 0, 0, 0, k, 0, 0, 0, k]; W.out = 1; W.head = k; return W; }
+const ONE = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+function broad(out, o, w, a, b, c, d, e, f, g, h, i, J, at) {
+  for (const [k, x, y, z] of [[0, a, b, c], [1, d, e, f], [2, g, h, i]]) { const u = x * w[0] + y * w[3] + z * w[6], v = x * w[1] + y * w[4] + z * w[7], t = x * w[2] + y * w[5] + z * w[8]; out[o++] = u; out[o++] = v; out[o++] = t; out[o++] = at[k] - u * J[0] - v * J[1] - t * J[2]; } return o;
+}
+// Fingers close around what they hold: towards the palm, which lies where the thumb is not
+function grip(R, g, [a, b]) {
+  const J = R.joint, h = g + 3, d = J[h + 3].map((v, k) => v - J[h][k]), t = J[h + 1].map((v, k) => v - J[h][k]), k = g === ARMS[0] ? 1 : -1, px = k * (d[1] * t[2] - d[2] * t[1]), py = k * (d[2] * t[0] - d[0] * t[2]), pz = k * (d[0] * t[1] - d[1] * t[0]);
+  for (const [j, by] of [[3, a], [4, b], [5, a], [6, b]]) { about(d[1] * pz - d[2] * py, d[2] * px - d[0] * pz, d[0] * py - d[1] * px, by, w_); times(Q, h * 4, w_, 0, b_); for (let n = 0; n < 4; n++) Q[(h + j) * 4 + n] = b_[n]; }
+}
+// Straight after pose(): what they hold, at their wrist, turned with the chest or hanging straight down
+export function carry(out, row, from, what) {
+  const o = row * 428, p = P[ARMS[what.side] + 3], q = CHEST * 4, x = Q[q], y = Q[q + 1], z = Q[q + 2], w = Q[q + 3]; out.set(what.free ? [1, 0, 0, p[0], 0, 1, 0, p[1], 0, 0, 1, p[2]] : [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), p[0], 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), p[1], 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y), p[2]], o);
+  for (let i = 420; i < 428; i++) out[o + i] = out[from * 428 + i]; out[o + 426] = -1;
+}
+// what an arm did last, for as long as it takes to let go
+function keep(s, w, m) { const l = s.held ||= {}; (l[w] ||= new Float32Array(m.length)).set(m); }
 const TRUNK_ = TRUNK.filter((j) => j !== SPINE);
 
 // Bends the legs so that the feet are where they belong. Feet as they are in the movement change nothing.
 const T = [{ q: [], was: {} }, { q: [], was: {} }], A = [], H = [], G = [], E = [];
 // the foot of a step, turned as it has to be: its own roll stays
 const set = (t, tilt) => { times(about(1, 0, 0, t.tilt - tilt, E), 0, t.q, 0, G); return times(about(0, 1, 0, t.d, E), 0, G, 0, G); };
+// bends a leg until its ankle is at A. U, L: how long thigh and calf are, D: how far away A is, reach: how far the leg goes
+function bend(R, j, U, L, reach, D, twist) {
+  const hip = P[j]; for (let k = 0; k < 3; k++) A[k] = hip[k] + (A[k] - hip[k]) * reach / D;
+  // the knee: a hinge, bent as the movement bends it
+  const knee = P[j + 1], foot = P[j + 2], ux = knee[0] - hip[0], uy = knee[1] - hip[1], uz = knee[2] - hip[2], lx = foot[0] - knee[0], ly = foot[1] - knee[1], lz = foot[2] - knee[2]; turn(Q, j * 4, [1, 0, 0], H); let x = uy * lz - uz * ly, y = uz * lx - ux * lz, z = ux * ly - uy * lx; const flex = hypot(x, y, z) / (U * L), way = x * H[0] + y * H[1] + z * H[2] < 0 ? -1 : 1, bent = atan2(flex * way, (ux * lx + uy * ly + uz * lz) / (U * L)); if (flex > .06) { x *= way; y *= way; z *= way; } else [x, y, z] = H;
+  const wish = acos(clamp((reach * reach - U * U - L * L) / (2 * U * L), -1, 1)); spin(about(x, y, z, wish - bent), j + 1); hang(R, [j + 1, j + 2]);
+  // the whole leg turns until the ankle is there, and the knee follows the toes
+  const ax = foot[0] - hip[0], ay = foot[1] - hip[1], az = foot[2] - hip[2], bx = A[0] - hip[0], by = A[1] - hip[1], bz = A[2] - hip[2], sx = ay * bz - az * by, sy = az * bx - ax * bz, sz = ax * by - ay * bx, by_ = atan2(hypot(sx, sy, sz), ax * bx + ay * by + az * bz); if (by_ > 1e-5) { about(sx, sy, sz, by_); spin(a_, j); spin(a_, j + 1); }
+  if (abs(twist) > .002) { about(-bx, -by, -bz, twist); spin(a_, j); spin(a_, j + 1); }
+}
 function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
   let need = 0;
   F.legs.forEach((g, i) => {
@@ -103,13 +165,7 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
     const t = T[i], j = LEGS[i], hip = P[j], [U, L] = R.long[i], most = (U + L) * .996; let tilt = t.p; const dist = () => { over(R, i, t.x, t.z, t.y, tilt, t.d, set(t, tilt), A); return hypot(A[0] - hip[0], A[1] - hip[1], A[2] - hip[2]); }; let D = dist();
     // too far for the leg: the heel comes up, and if that is not enough, the foot has to go
     if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
-    const reach = clamp(D, .3, most); for (let k = 0; k < 3; k++) A[k] = hip[k] + (A[k] - hip[k]) * reach / D;
-    // the knee: a hinge, bent as the movement bends it
-    const knee = P[j + 1], foot = P[j + 2], ux = knee[0] - hip[0], uy = knee[1] - hip[1], uz = knee[2] - hip[2], lx = foot[0] - knee[0], ly = foot[1] - knee[1], lz = foot[2] - knee[2]; turn(Q, j * 4, [1, 0, 0], H); let x = uy * lz - uz * ly, y = uz * lx - ux * lz, z = ux * ly - uy * lx; const flex = hypot(x, y, z) / (U * L), way = x * H[0] + y * H[1] + z * H[2] < 0 ? -1 : 1, bent = atan2(flex * way, (ux * lx + uy * ly + uz * lz) / (U * L)); if (flex > .06) { x *= way; y *= way; z *= way; } else [x, y, z] = H;
-    const wish = acos(clamp((reach * reach - U * U - L * L) / (2 * U * L), -1, 1)); spin(about(x, y, z, wish - bent), j + 1); hang(R, [j + 1, j + 2]);
-    // the whole leg turns until the ankle is there, and the knee follows the toes
-    const ax = foot[0] - hip[0], ay = foot[1] - hip[1], az = foot[2] - hip[2], bx = A[0] - hip[0], by = A[1] - hip[1], bz = A[2] - hip[2], sx = ay * bz - az * by, sy = az * bx - ax * bz, sz = ax * by - ay * bx, by_ = atan2(hypot(sx, sy, sz), ax * bx + ay * by + az * bz); if (by_ > 1e-5) { about(sx, sy, sz, by_); spin(a_, j); spin(a_, j + 1); }
-    const twist = clamp(t.d - t.yaw, -.9, .9) * .8; if (abs(twist) > .002) { about(-bx, -by, -bz, twist); spin(a_, j); spin(a_, j + 1); }
+    bend(R, j, U, L, clamp(D, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .8);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
     for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, REST.filter((k) => k > j && k < j + 4));
   });

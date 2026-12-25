@@ -32,7 +32,7 @@ export class Party {
   // you walk round the blanket. A gull may land on it
   close() { for (const e of [.8, -.8]) this.scene.fence(this.at(-1.2, e), this.at(1.2, e), this.z - .25); }
   at(f, e) { return [this.x + this.c * f - this.s * e, this.y + this.s * f + this.c * e]; }
-  high(x, y) { const T = this.scene.all.people.terrain; return T.surface(x, y, T.ground(x, y) + 1); }
+  high(x, y) { const T = this.scene.all.people.terrain; return T.surface(x, y, T.ground(x, y) + 1) + (this.scene.all.people.city.sward?.(x, y) ?? 0); }      // on the grass as it is drawn
   level(f, e) { return this.z + this.up * f + this.side * e; }
   // what they hold while they eat, for world/picnic.js to draw
   *held() { for (const p of this.folk) if (p.food && p.clip === 'picnicEat') { const [x, y, z] = this.scene.all.hand(p); yield { kind: 'food', what: p.food, x: x + cos(p.a) * .03, y: y + sin(p.a) * .03, z: z + .02, a: p.a, size: .9 }; } }

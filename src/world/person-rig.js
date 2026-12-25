@@ -7,6 +7,9 @@ const { hypot, asin, atan2, sin, cos, min, max, abs, round } = Math;
 export const BONES = 35, PELVIS = 0, SPINE = 1, CHEST = 3, NECK = 4, HEAD = 5, ARMS = [7, 21], LEGS = [17, 31];      // left, right. A leg is thigh, calf, foot, toes; an arm collarbone, upper arm, forearm, hand, fingers
 export const PARENT = [-1, -1, 1, 2, 3, 4, 5, 3, 7, 8, 9, 10, 11, 10, 13, 10, 15, 0, 17, 18, 19, 3, 21, 22, 23, 24, 25, 24, 27, 24, 29, 0, 31, 32, 33];
 const HINGE = { 9: [8, 10], 23: [22, 24], 18: [17, 19], 32: [31, 33] };      // a hinge says nothing about where along its axis it sits: halfway between its neighbours
+// Where the left thumb, first finger and the other three begin and bend, seen from the wrist, on all bodies alike. Some movements hardly move the
+// fingers and say too little about that, so a joint that comes out further than 2.5 cm from here is not believed: two of the children had some 30 cm away.
+const HAND = [[.001, -.018, .037], [-.001, -.038, .054], [.047, -.062, .051], [.060, -.088, .060], [.055, -.066, .029], [.068, -.099, .039]];
 const HEELBONE = -.05, AHEAD = [0, 0, 1];
 
 export function turn(q, i, [x, y, z], out = []) {      // a point, turned by the i-th quaternion
@@ -18,14 +21,21 @@ function matrix(d, o) {
   return [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w), 2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w), 2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)];
 }
 // The point that bones j and k share in every picture of these movements, or as near as it gets to `near` where they don't say
-function shared(tracks, j, k, near, pull) {
-  const A = [pull, 0, 0, 0, pull, 0, 0, 0, pull], b = near.map((v) => v * pull); let n = 0; for (const t of tracks) n += t.frames;
+function shared(tracks, j, k, near, pull, next = near) {
+  const { at, gap } = meet(tracks, j, k, near, pull); return gap < .005 ? at : meet(tracks, j, k, next, 1e-5, true).at;
+}
+// next: the joint of the bone it hangs on, for the files below
+// loose: the file holds the two bones a little apart, always by the same way, as those of the girls do. Then only their turning says where they meet
+function meet(tracks, j, k, near, pull, loose) {
+  const A = [pull, 0, 0, 0, pull, 0, 0, 0, pull], b = near.map((v) => v * pull), M = new Array(9).fill(0), m = [0, 0, 0], rows = []; let n = 0; for (const t of tracks) n += t.frames;
   for (const { data, frames } of tracks) for (let f = 0; f < frames; f++) {
-    const o = f * 245, J = matrix(data, o + 7 * j + 3), K = matrix(data, o + 7 * k + 3);
-    for (let r = 0; r < 9; r += 3) { const v = [J[r] - K[r], J[r + 1] - K[r + 1], J[r + 2] - K[r + 2]], e = (data[o + 7 * j + r / 3] - data[o + 7 * k + r / 3]) / 16000; for (let x = 0; x < 3; x++) { b[x] -= v[x] * e / n; for (let y = 0; y < 3; y++) A[3 * x + y] += v[x] * v[y] / n; } }
+    // seen from the bone k: how j is turned, and how far it lies away
+    const o = f * 245, J = matrix(data, o + 7 * j + 3), K = matrix(data, o + 7 * k + 3), d = [0, 1, 2].map((x) => (data[o + 7 * j + x] - data[o + 7 * k + x]) / 16000);
+    for (let r = 0; r < 3; r++) { const v = [0, 1, 2].map((x) => K[r] * J[x] + K[3 + r] * J[3 + x] + K[6 + r] * J[6 + x] - (x === r)), e = K[r] * d[0] + K[3 + r] * d[1] + K[6 + r] * d[2]; rows.push([v, e, r]); m[r] += e / n; for (let x = 0; x < 3; x++) M[3 * r + x] += v[x] / n; }
   }
+  for (const [u, w, r] of rows) { const v = loose ? u.map((q, x) => q - M[3 * r + x]) : u, e = loose ? w - m[r] : w; for (let x = 0; x < 3; x++) { b[x] -= v[x] * e / n; for (let y = 0; y < 3; y++) A[3 * x + y] += v[x] * v[y] / n; } }
   const det = (a, p, q) => a[0] * (p[1] * q[2] - p[2] * q[1]) - a[1] * (p[0] * q[2] - p[2] * q[0]) + a[2] * (p[0] * q[1] - p[1] * q[0]), [X, Y, Z] = [0, 1, 2].map((i) => [A[i], A[3 + i], A[6 + i]]), D = det(X, Y, Z);
-  return [det(b, Y, Z) / D, det(X, b, Z) / D, det(X, Y, b) / D];
+  const at = [det(b, Y, Z) / D, det(X, b, Z) / D, det(X, Y, b) / D]; let gap = 0; for (const [v, e] of rows) gap += (v[0] * at[0] + v[1] * at[1] + v[2] * at[2] + e) ** 2 / n; return { at, gap: Math.sqrt(gap) };
 }
 
 // One movement: the turns of all bones as unit quaternions, and where the hips and the lower back are. `rounds`: how often the same two steps repeat in it.
@@ -73,9 +83,9 @@ const known = new WeakMap();
 // motion: a decoded file of person-library.js. person: their line in catalog.json
 export function rig(motion, person) {
   let R = known.get(motion); if (R) return R; const all = [motion.move, motion.idle, motion.walk].filter(Boolean), joint = Array.from({ length: BONES }, () => [0, 0, 0]);
-  for (let j = 0; j < BONES; j++) if (PARENT[j] >= 0 && !HINGE[j]) joint[j] = shared(all, j, PARENT[j], j === 6 ? joint[5] : [0, 0, 0], j === 6 ? 1e-3 : 1e-8);
+  for (let j = 0; j < BONES; j++) if (PARENT[j] >= 0 && !HINGE[j]) joint[j] = shared(all, j, PARENT[j], j === 6 ? joint[5] : [0, 0, 0], j === 6 ? 1e-3 : 1e-8, joint[PARENT[j]]);
   for (const j in HINGE) { const [a, b] = HINGE[j].map((k) => joint[k]); joint[j] = shared(all, +j, PARENT[j], a.map((v, k) => (v + b[k]) / 2), 1e-5); }
-  for (const j of [12, 14, 16, 26, 28, 30]) joint[j] = shared(all, j, PARENT[j], joint[PARENT[j]], 1e-5);
+  ARMS.forEach((g, i) => HAND.forEach((o, n) => { const j = g + 4 + n, near = o.map((v, k) => joint[g + 3][k] + (i && !k ? -v : v)), at = shared(all, j, PARENT[j], near, 1e-5); joint[j] = far(at, near) < .025 ? at : near; }));
   joint[PELVIS] = joint[17].map((v, k) => (v + joint[31][k]) / 2); joint[SPINE] = joint[2].slice();
   R = { joint, low: LEGS.map((g) => joint[g + 2][1]), foot: LEGS.map((g) => [[0, -joint[g + 2][1], HEELBONE], joint[g + 3].map((v, k) => v - joint[g + 2][k])]), long: LEGS.map((g) => [far(joint[g], joint[g + 1]), far(joint[g + 1], joint[g + 2])]) };
   const main = gait(R, track(motion.move, joint, person.run ? 5 : 3), person.speed), idle = track(motion.idle, joint, 1); idle.stand = LEGS.map((g, side) => sole(R, side, ankle(R, idle, 0, side), idle.q, (g + 2) * 4, {}));

@@ -270,7 +270,7 @@ function buildGround(d, ox, oy, exact) {
     const low = (x, y, ux, uy) => Math.min(bed(x, y), ...[1, -1].map((k) => [x - uy * k, y + ux * k]).filter((q) => !T.rideable(q[0] + ox, q[1] + oy)).map((q) => bed(...q)));
     let run = [];
     const flush = () => { if (run.length > 1) {
-      const want = run.map(([x, y]) => dz(x, y) + up), top = kind === 2 ? tops(run, want) : want, rim = (x, y) => { let n = 0, m = 9e9; for (let i = 0; i < run.length; i++) { const e = Math.hypot(run[i][0] - x, run[i][1] - y); if (e < m) { m = e; n = i; } } return top[n]; };      // a terrace has a straight top
+      const want = run.map(([x, y]) => dz(x, y) + up), top = kind === 2 ? tops(run, want, up > .9 ? .6 : .25) : want, rim = (x, y) => { let n = 0, m = 9e9; for (let i = 0; i < run.length; i++) { const e = Math.hypot(run[i][0] - x, run[i][1] - y); if (e < m) { m = e; n = i; } } return top[n]; };      // a terrace has a straight top
       wall(run, (x, y) => Math.max(dz(x, y) - (kind === 2 ? th : girder(x, y, th)), bed(x, y) - .2), rim, stone, true); strip(right(run, -.12), right(run, .12), rim, stone, 0); if (open) bars(run, (x, y) => dz(x, y) + up); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, open ? dz(...run[i]) + RAILING : top[i] + .05, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - Math.min(.8, girder(...run[i], th))); } run = []; };      // a terrace is solid down to the ground below
     // too low for a railing: a plain side closes the slit between the deck and the ground
     // and along the way, not across it, a curb goes on from where the railing ends

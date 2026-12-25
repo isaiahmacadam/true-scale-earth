@@ -29,6 +29,13 @@ export function slope({ z, p, ends, long }, [x, y, nx, ny, u], top) {
   for (let k = 0; k < 4 && shore(p, x + nx * (out + UNDER), y + ny * (out + UNDER)) < (out + UNDER) * .6; k++) out *= .55; return { down, out };      // a brook has a bank on either side
 }
 
+// How far out from the outline of a lake the land goes on above the water, near a place: as far as its bank reaches, 0 where it has none.
+// land(x, y): height of the ground there. Whatever stands in the water has to keep off that much
+export function reach(man, land) {
+  const G = 4, near = new Map(); for (const w of banksOf(man)) for (const s of w.q) { const k = `${Math.floor(s[0] / G)},${Math.floor(s[1] / G)}`; if (!near.has(k)) near.set(k, []); near.get(k).push([s[0], s[1], slope(w, s, land(s[0], s[1]) + KERB).out]); }
+  return (x, y) => { let out = 0, d = G * G; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const [a, b, o] of near.get(`${Math.floor(x / G) + i},${Math.floor(y / G) + j}`) || []) { const e = (a - x) ** 2 + (b - y) ** 2; if (e < d) { d = e; out = o; } } return out; };
+}
+
 // rows across the bank: part of the way to the water, part of the way down. The first lies under the lawn, whose edge is only as exact as the map (IN, SINK)
 const ROWS = [[0, 0], [.42, .24], [1, 1]], IN = .25, SINK = .02;
 export function bankShape(list, land, o) {

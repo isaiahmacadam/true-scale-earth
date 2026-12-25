@@ -37,6 +37,14 @@ export function open(poly, level, z, { gates = [], wide = 1.3 } = {}) {
 // What carries you, and what stops you at the edge.
 export function deck(s, poly, z, edges) { s.ground(poly.map(([x, y]) => [x, y, z]), null, { under: THICK }); if (cargo(poly)) return; for (const [a, b] of edges) { const k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 90), at = (t) => [a[0] + (b[0] - a[0]) * t / k, a[1] + (b[1] - a[1]) * t / k]; for (let i = 0; i < k; i++) s.rails.push(...at(i), ...at(i + 1), z + 1.1, z - .4); } }
 
+// How much of a pier lies on dry land that is about as high as its deck. The boardwalk of a quay is a pier on the map too, and there the map's own paving is drawn already:
+// two floors at nearly the same height showed through each other in ragged patches. From DRY on the plate lies a hand's width lower, `SUNK`, and only closes what the land leaves open.
+export const DRY = .8, SUNK = .15;
+export function ashore(poly, level, z) {
+  const xs = poly.map((p) => p[0]), ys = poly.map((p) => p[1]), step = Math.max(.7, Math.sqrt((Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) / 900)); let all = 0, dry = 0;
+  for (let x = Math.min(...xs) + step / 2; x < Math.max(...xs); x += step) for (let y = Math.min(...ys) + step / 2; y < Math.max(...ys); y += step) if (inside(poly, x, y)) { all++; if (level(x, y) > z - .55) dry++; }
+  return all ? dry / all : 0;
+}
 // Always drawn: the deck as a plate.
 export function plate(d, poly, z) { d.slab(poly.map(([x, y]) => [x, y, z]), THICK, cargo(poly) ? { top: CONCRETE, edge: CONCRETE, under: UNDER } : { top: PLANKS, edge: BEAM, under: UNDER }); }
 

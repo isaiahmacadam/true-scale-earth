@@ -1752,6 +1752,198 @@
    "sha": "735b406c2f19cf233f042bfe0424c2a15c053c95",
    "size": 1397280,
    "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/735b406c2f19cf233f042bfe0424c2a15c053c95"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_01/Export/Female_Child_01_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "bf41529c7b030639c2db20353eb3451669c253f1",
+   "size": 1832640,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/bf41529c7b030639c2db20353eb3451669c253f1"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_01/Textures/cf001_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "ef91edfdcbc95ef6a26e5b3fa4b4f4f8388b0348",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/ef91edfdcbc95ef6a26e5b3fa4b4f4f8388b0348"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_01/Textures/cf001_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "611ce1b19a1a12207b3ee1dc0a467e95af0e59c3",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/611ce1b19a1a12207b3ee1dc0a467e95af0e59c3"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_02/Export/Female_Child_02_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "17b03dc8e9906f3c9fb92fa49acb8ba2e43941f8",
+   "size": 1784976,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/17b03dc8e9906f3c9fb92fa49acb8ba2e43941f8"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_02/Textures/cf011_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "8764e6f4749f9c526c909f1130fd2e54b0fef888",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/8764e6f4749f9c526c909f1130fd2e54b0fef888"
+  },
+  {
+   "path": "Assets/Avatars/Children/Female_Child_02/Textures/cf011_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "72953e211787f725ed047efafc8d195ae7f62dbd",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/72953e211787f725ed047efafc8d195ae7f62dbd"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_01/Export/Male_Child_01_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "d9f79aaf4cd610f14f6cea4c53b709614835fa8c",
+   "size": 1807104,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/d9f79aaf4cd610f14f6cea4c53b709614835fa8c"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_01/Textures/cm001_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "afee29cc2289eb1403cbe6e6a68c26b8d7618c31",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/afee29cc2289eb1403cbe6e6a68c26b8d7618c31"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_01/Textures/cm001_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "aa7d4cb1931eab13a6227562038b1ecb34110dbb",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/aa7d4cb1931eab13a6227562038b1ecb34110dbb"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_02/Export/Male_Child_02_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "fba813068626d76c1440b313836b80c83ad55d3b",
+   "size": 1873456,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/fba813068626d76c1440b313836b80c83ad55d3b"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_02/Textures/cm012_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "11e5406d5270364089ed7489f1497c994ad7cf81",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/11e5406d5270364089ed7489f1497c994ad7cf81"
+  },
+  {
+   "path": "Assets/Avatars/Children/Male_Child_02/Textures/cm012_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "899fac07d89cf85696beb33ee0b782a6056420f3",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/899fac07d89cf85696beb33ee0b782a6056420f3"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_06/Export/Police_Male_06_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "e9252df497a002034603f9d4c8e55247f9bda9aa",
+   "size": 1825168,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/e9252df497a002034603f9d4c8e55247f9bda9aa"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_06/Textures/m175_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "fd98bccd5f4108c115edb99bac6a326a220f7a6b",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/fd98bccd5f4108c115edb99bac6a326a220f7a6b"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_06/Textures/m175_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "c3fbe4583740095e031c9e148749cb74703b655c",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/c3fbe4583740095e031c9e148749cb74703b655c"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_07/Export/Police_Male_07_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "680750ac4bdf0a82c3729dafec344166f6af9d52",
+   "size": 1821344,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/680750ac4bdf0a82c3729dafec344166f6af9d52"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_07/Textures/m176_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "a9223e6b8ef5c5573c9b4641a4400d9be9a497ea",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/a9223e6b8ef5c5573c9b4641a4400d9be9a497ea"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Police_Male_07/Textures/m176_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "3296dd95e172fe14a070da43438d422b71d3284e",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/3296dd95e172fe14a070da43438d422b71d3284e"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Female_01/Export/Sports_Female_01_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "c2ceeab032c9604c52d1637b3ae4b98dffbf9c40",
+   "size": 1991328,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/c2ceeab032c9604c52d1637b3ae4b98dffbf9c40"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Female_01/Textures/f021_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "e22068125d9d35388f48ccbc493af021c55fecd0",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/e22068125d9d35388f48ccbc493af021c55fecd0"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Female_01/Textures/f021_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "cb4258da46d21ef5ae2b3017cefba6b5bf5d3acc",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/cb4258da46d21ef5ae2b3017cefba6b5bf5d3acc"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Male_01/Export/Sports_Male_01_facial.fbx",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "ae916f143ef26c0fa4fb7a50df6e95b037a9aeaf",
+   "size": 1822128,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/ae916f143ef26c0fa4fb7a50df6e95b037a9aeaf"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Male_01/Textures/m021_body_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "fc031787b8c19d93ff8e06bc814456f5646e7c85",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/fc031787b8c19d93ff8e06bc814456f5646e7c85"
+  },
+  {
+   "path": "Assets/Avatars/Professions/Sports_Male_01/Textures/m021_head_color.tga",
+   "mode": "100644",
+   "type": "blob",
+   "sha": "67d497afd907ff3a5dceded82dbed8bef5c8636e",
+   "size": 12582956,
+   "url": "https://api.github.com/repos/microsoft/Microsoft-Rocketbox/git/blobs/67d497afd907ff3a5dceded82dbed8bef5c8636e"
   }
  ]
 }
