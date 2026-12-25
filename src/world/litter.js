@@ -27,7 +27,8 @@ function scatterTexture() {
   const plain = (u, v) => Math.abs(u) < 1 && Math.abs(v) < .4 * Math.pow(Math.cos(u * 1.5708), .8);
   draw(0, 1900, 10.5, (u, v, i) => i % 5 < 2 ? maple(u, v) : plain(u, v)); draw(2, 2300, 3, (u, v) => u * u + v * v * 1.9 < 1);
   const both = new Uint8Array(data.length * 2); both.set(data); both.set(scraps(S, r), data.length);      // the second layer: what people drop
-  const t = new THREE.DataArrayTexture(both, S, S, 2); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  const t = new THREE.DataArrayTexture(both, S, S, 2); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
+  t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: 2 }; t.onUpdate = null; }; return t;      // from then on only the graphics card holds it
 }
 
 export class Litter {

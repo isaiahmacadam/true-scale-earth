@@ -63,7 +63,7 @@ export class City extends Solid {
 
   // ask for tiles nearest first, with a lead in the direction of travel so 60 km/h never outruns loading
   update(x, y, vx = 0, vy = 0, up = 0) {
-    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update();
+    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update(); this.beside?.(x, y, up);
     if (this.failed) for (const t of this.index) if (t.state === 3 && performance.now() > t.next) t.state = this.tiles.has(t.id) ? 2 : 0;
     this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, FULL))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
     // one that a worker is still building walls or ground for waits for them, and goes the next time: what comes for a tile that is gone finds nothing to join
@@ -134,7 +134,7 @@ export class City extends Solid {
 
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }
   // ready to start when everything within r metres is in place
-  ready(x, y, r) { const need = this.index.filter((t) => this.dist(t, x, y) < r); return need.length ? need.filter((t) => t.lost || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
+  ready(x, y, r) { const far = Math.min(r, this.radius), need = this.index.filter((t) => this.dist(t, x, y) < far); return need.length ? need.filter((t) => t.lost || t.state === 2 && (t.near || !this.close(t, this.comes()))).length / need.length : 1; }
   // whether the houses at a place are there, or none will come
   there(x, y) { const g = this.man.grid || this.man.extent, s = this.man.tile; if (this.tiles.has(`${Math.floor((x - g[0]) / s)}_${Math.floor((y - g[1]) / s)}`)) return true; const t = this.index.find((t) => t.i === Math.floor((x - g[0]) / s) && t.j === Math.floor((y - g[1]) / s)); return !t || !!t.lost; }
   // whether the ground right here has arrived: after a jump across the map nobody moves before it has

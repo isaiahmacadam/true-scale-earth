@@ -299,7 +299,7 @@ Go ahead. It is free, also for paid work, and you don't have to ask.
 
 **What the licences ask for:** the credit "Created by Isaiah Macadam" stays where people can see it, with its link, and your version says that it is a changed one. If you publish something with our code in it, also as a website, its whole source code is open to its users under the same licence, not only the part that came from here. So whoever buys it may pass it on. A game engine such as Unreal or Unity is excepted. City data that you changed and publish is shared under its own licence. What you use only for yourself asks for nothing. The exact words count: [code](LICENSE), [two additional terms](LICENSE-EXCEPTION.md), [city data](LICENSE-DATA.md). Models of public artworks, and what others made, are listed in [CREDITS.md](CREDITS.md).
 
-**What we'd love, and nobody has to do:** did you make something better, such as a smoother wave or a truer tree? Send it back here, so that everyone who builds on it gets it too. Your agent may offer that once, after you used a large part. It is a friendly question and no more, and it isn't meant for people who have already given something.
+**What we'd love, and nobody has to do:** did you make something better, such as a smoother wave or a truer tree? Send it back here, so that everyone who builds on it gets it too. And did you build something that belongs on our map, such as the houses of your own street? We'd love to have it, and you'd be credited by name. Your agent may offer that once, and prepare it for you. It is a friendly question and no more, and it isn't meant for people who have already given something.
 
 ## Licence of what you submit
 

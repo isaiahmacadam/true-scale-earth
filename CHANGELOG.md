@@ -6,6 +6,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 - Balconies hang on a wall, or not at all. About 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
 - 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
+- The game needs less memory, most of all while it loads on a phone. After a crash a phone starts with the city close around you, and the rest follows on the ride.
 - On phones the water shows trees, boats and houses in their own colours again. They had turned black in it.
 - A forest seen from the air is drawn a third faster, and looks the same: a far tree gets its light in one go. From the drone over Stanley Park a picture on High at 1080p takes 20 instead of 29 ms on an M5.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.

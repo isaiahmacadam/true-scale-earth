@@ -51,10 +51,10 @@ export const first = (g, n) => n ? g.setDrawRange(0, n) : g.setDrawRange(1, -1);
 
 // Lets a large model leave out its small parts by itself, in its shadow as well.
 export function lighten(mesh) {
-  const { steps, far } = mesh.geometry.userData; if (!steps) return mesh; if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox(); const all = far?.start ?? mesh.geometry.index.count;      // far: a simple shape behind the full one, see afar.js
-  mesh.onBeforeRender = (r, s, camera, g) => { const dot = away(mesh, camera) * pixel(r, camera); const less = simplest(far, dot); if (less) g.setDrawRange(less.start, less.count); else first(g, upTo(steps, dot)); };
-  mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
-  mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh;
+  if (!mesh.geometry.userData.steps) return mesh; if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();      // far: a simple shape behind the full one, see afar.js. Without steps it stands alone, see packed.js
+  mesh.onBeforeRender = (r, s, camera, g) => { const { steps, far } = g.userData, dot = away(mesh, camera) * pixel(r, camera), less = simplest(far, dot) || !steps && far; if (less) g.setDrawRange(less.start, less.count); else first(g, upTo(steps, dot)); };
+  mesh.onBeforeShadow = (r, o, camera, light, g) => { const { steps, far } = g.userData; first(g, shades(mesh, camera, light) ? !steps ? far.count : upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
+  mesh.onAfterShadow = () => { const g = mesh.geometry; g.setDrawRange(0, g.userData.far?.start || g.index.count); }; return mesh;
 }
 
 // A phone on the lowest level. There the simple shape of a building does close by as well, and it is the phone that has the least to spare. No computer has so small a screen.
@@ -79,7 +79,7 @@ const span = new THREE.Vector3();
 export function speck(mesh) {
   const g = mesh.geometry, before = mesh.onBeforeRender, after = mesh.onAfterRender; if (!g.boundingBox) g.computeBoundingBox(); let was = null;
   mesh.onBeforeRender = function (r, s, camera, geo, ...more) { before.call(this, r, s, camera, geo, ...more); const px = away(mesh, camera) * pixel(r, camera); if (box.getSize(span).length() >= px * SPECK) return; was = { ...geo.drawRange }; first(geo, 0); };
-  mesh.onAfterRender = function (...a) { if (was) g.setDrawRange(was.start, was.count); was = null; after.apply(this, a); }; return mesh;
+  mesh.onAfterRender = function (...a) { if (was) mesh.geometry.setDrawRange(was.start, was.count); was = null; after.apply(this, a); }; return mesh;
 }
 
 // The graphics card keeps its own copy of a shape. For shapes that never change, ours is given up once it is there: that halves
@@ -87,7 +87,7 @@ export function speck(mesh) {
 export function handOver(geo) { for (const a of [...Object.values(geo.attributes), geo.index]) a?.onUpload(function () { this.array = new this.array.constructor(0); }); return geo; }
 
 // That only happens once a shape is first drawn, and most hand-made buildings stand where a visitor never looks: until then they were kept
-// twice. So when everything has loaded, the waiting shapes go to the graphics card one by one, by drawing none of their corners. `soon` hands
+// twice. So from the first picture on the waiting shapes go to the graphics card one by one, by drawing none of their corners. `soon` hands
 // a shape over and puts it on that list; call `stow` on every frame, at most `room` bytes and at least one shape each time.
 const waiting = new Set(); let nothing = null;
 export function soon(geo) { const done = () => { waiting.delete(geo); geo.removeEventListener('dispose', done); }; waiting.add(geo); geo.addEventListener('dispose', done); return handOver(geo); }
