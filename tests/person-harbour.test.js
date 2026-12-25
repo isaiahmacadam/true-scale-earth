@@ -209,8 +209,8 @@ test('a host that takes few files gets everybody in three packs, byte for byte',
   assert.deepEqual(lib.files.get(key),file(list[6],'mid'));
 });
 
-test('only a build made for it shows the new people',()=>{
+test('every build shows the new people, except one made without them',()=>{
   const code=readFileSync('src/world/figures.js','utf8');
-  assert.match(code,/const CAST = import\.meta\.env\?\.VITE_PEOPLE === 'new'/);
+  assert.match(code,/const CAST = import\.meta\.env\?\.VITE_PEOPLE !== 'old'/);
   assert.match(code,/if \(CAST && people && /);
 });

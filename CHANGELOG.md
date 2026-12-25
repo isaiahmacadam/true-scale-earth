@@ -4,8 +4,10 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
+- A slight motion blur for turns, if you like one: switch it on in the settings under More. It is off unless you do, and phones do without it.
 - Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
 - Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
