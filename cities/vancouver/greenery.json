@@ -19,6 +19,24 @@
     { "note": "under the third willow, thick towards the slope as the scan shows", "edge": [[-1152.21, -1621.48], [-1160.87, -1630.64]], "deep": 8.5, "side": "left", "low": 0.8, "high": 1.7, "share": 0.85, "clipped": true },
     { "note": "beside the path up from the seawall", "edge": [[-1167.81, -1638.97], [-1178.36, -1650.34]], "deep": 3.4, "side": "left", "low": 0.6, "high": 1.5, "share": 0.7, "clipped": true }
    ]
+  },
+  {
+   "name": "Olympic Village, court behind the granite steps and the point beside the Canoe Bridge",
+   "date": "2026-12-25",
+   "source": "Where trees and shrubs stand, how high and how wide they are: federal laser scan of 2016. Shrubs behind the steps: photo of 2024 by Canmenwalker, https://commons.wikimedia.org/wiki/File:Waterfront_steps_near_Canoe_Bridge_in_Vancouver_Olympic_Village_2024.JPG",
+   "guess": "The kinds: willows and shrubs that grow by the water here. Where a single shrub stands is drawn by lot.",
+   "trees": [
+    { "at": [1016.7, -1417.0], "high": 6.8, "wide": 2.9, "kind": 5636, "swap": 5, "guess": true },
+    { "at": [1020.4, -1399.6], "high": 7.3, "wide": 2.7, "kind": 5636, "swap": 3, "guess": true },
+    { "at": [1018.1, -1405.0], "high": 5.5, "wide": 2.1, "kind": 5636, "swap": 2, "guess": true }
+   ],
+   "beds": [
+    { "note": "behind the upper steps, beside the boardwalk", "edge": [[1011.7, -1424.3], [1007.0, -1425.4]], "deep": 2.4, "side": "left", "low": 0.6, "high": 1.9 },
+    { "note": "under the single tree", "edge": [[1018.6, -1419.3], [1018.9, -1414.4]], "deep": 4, "side": "left", "low": 0.6, "high": 1.3, "share": 0.9 },
+    { "note": "under the two trees by the boardwalk", "edge": [[1019.6, -1404.6], [1021.7, -1398.0]], "deep": 4.4, "side": "left", "low": 0.6, "high": 1.5, "share": 0.95 },
+    { "note": "west of the way over the point", "edge": [[1010.6, -1389.6], [1020.2, -1379.4]], "deep": 5.5, "side": "left", "low": 0.7, "high": 1.9, "share": 0.85 },
+    { "note": "east of it, thick up to the boulders", "edge": [[1029.5, -1383.6], [1049.0, -1382.6]], "deep": 6.5, "side": "left", "low": 0.8, "high": 2.2, "share": 0.88 }
+   ]
   }
  ]
 }

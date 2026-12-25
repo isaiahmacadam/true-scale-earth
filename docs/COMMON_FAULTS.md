@@ -171,6 +171,7 @@ These need `npm run build` first, and those that open the game also [Playwright]
 
 | What a player saw | What finds it |
 |---|---|
+| Names on the map that hop or blink while you zoom. Each name gets one place and one zoom from which it shows (`src/ui/names.js`), and what lies in the window never decides which are chosen | `node --test tests/map-names.test.js` |
 | A car that rolls to and fro at the end of a street, waits for ever at a junction or hops in a bend | `node --test tests/traffic.test.js` drives a full street through the places that used to jam |
 | A jump that gets stuck in a building | `node tools/check-jumps.mjs` |
 | An autopilot that rides into a wall | `node tools/check-autopilot.mjs` |

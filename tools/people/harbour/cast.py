@@ -70,23 +70,46 @@ m03 source
 m09 indigo
 f11 source
 f04 source
-m04 source"""
+m04 source
+child
+Female_Child_01 rose sky butter jade
+Female_Child_02 source steel plum
+Male_Child_01 source red forest mustard
+Male_Child_02 source teal sky
+beach
+Sports_Female_01 source teal navy onepiece
+Sports_Male_01 source oxide teal olive
+swim-rose berry onepiece
+swim-ivy pine navy
+swim-iris butter onepiece
+swim-ash charcoal lake
+swim-oak coral navy
+swim-elm mustard steel
+duty
+m12 yellow orange
+f17 yellow orange
+m05 yellow orange
+f09 yellow orange
+police
+Police_Male_06 navy
+Police_Male_07 navy"""
 looks=[];keys={}
 for line in W.splitlines():
  k,*colors=line.split()
  if not colors: role=k;continue
  if len(k)==3 and k[1:].isdigit(): k=('Female' if k[0]=='f' else 'Male')+'_Adult_'+k[1:]
- p=people[k];src=p['rocketbox_source_folder'].split('/')[-1];f='Female' in src
+ p=people[k];src='+'.join(s.split('/')[-1] for s in p['rocketbox_source_folder'].split('+'));f='Female' in src
  i=list(people).index(k)
  clip={'pacer':'m_run_neutral_01','kiln':'m_run_slow_01','cedar':'f_walk_self-assured','west':'m_walk_neutral_02','alder':'f_walk_self-assured','ferry':'m_walk_cool_01','coal':'m_walk_neutral_02','harbour':'f_walk_neutral_03'}.get(k)
+ if 'Child' in k:clip='f_walk_neutral_03' if f else 'm_walk_neutral_02'
  if not clip:
   if role=='run':clip=('f' if f else 'm')+('_run_neutral_01' if i%2 else '_run_slow_01')
   else:clip=(['f_walk_neutral_03','f_walk_self-assured'] if f else ['m_walk_neutral_02','m_walk_cool_01'])[i%2]
  build=p['build']
  keys[k]=[k,src,clip,1.72,build]
  for color in colors:
-  looks.append(dict(id='van-%03d'%(len(looks)+1),identity=k,role=p['role'] if role=='community' else role,build=build,palette=color,source=src,source_folder=p['rocketbox_source_folder'],context=p['housing_context'],scene=p['scene']))
+  looks.append(dict(id='van-%03d'%(len(looks)+1),identity=k,role='police' if k=='Security_Female_01' else p['role'] if role=='community' else role,build=build,palette=color,source=src,source_folder=p['rocketbox_source_folder'],context=p['housing_context'],scene=p['scene']))
 print(Counter(p['role'] for p in looks),len(looks),len(keys))
-assert len(keys)==55 and len(looks)==len(set((p['identity'],p['palette']) for p in looks))==120
+assert len(keys)==69 and len(looks)==len(set((p['identity'],p['palette']) for p in looks))==164
 json.dump(looks,open('looks.json','w'),indent=2)
 json.dump(list(keys.values()),open('keys.json','w'),indent=2)

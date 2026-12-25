@@ -28,6 +28,7 @@ test('the simple shapes alone draw the same corners as among all others', () => 
 test('the full shape is back before the simple one would no longer do, and nothing goes to and fro at one place', () => {
   const none = () => false; for (let now = 0; now < 3; now++) for (let dot = .1; dot < 4; dot += .01) { const to = level(now, dot, 2, none); if (dot < OFF * BACK) assert.equal(to, 0); if (dot < 2 * BACK) assert.ok(to < 2); assert.equal(level(to, dot, 2, none), to); }
   assert.ok(AWAY > BACK && BACK > 1); assert.equal(level(1, 5, undefined, none), 1, 'no simplest shape'); assert.equal(level(1, 5, 2, () => true), 0, 'its shadow can be seen');
+  for (let now = 0; now < 2; now++) for (let dot = .1; dot < 2 * BACK; dot += .01) assert.equal(level(now, dot, undefined, none, 2), 0, 'a tower that has only the simplest shape keeps the full one until that is drawn');
 });
 test('a building gives its full shape back to the card, and gets it again as it was', async () => {
   const bench = () => { const w = { async postMessage({ id, lists, parcel, far }) { let d = { id }; if (lists) d.parcel = await pack(lists); else { const all = await unpack(parcel), less = far && farther(all.map((a, i) => [a, parcel[i].w]), far); d = { id, lists: less ? less.lists.map(([a]) => a) : all, far: less?.far }; } w.onmessage({ data: d }); }, terminate() {} }; return w; };

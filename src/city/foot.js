@@ -2,3 +2,5 @@
 // What lies underfoot at a place, to the square metre: a number as in core/materials.js, 255 for nothing, undefined while the exact
 // ground of its tile is not loaded. tiles: those of the city by name, each with the `foot` that tile.worker.js made; man: city.json
 export function foot(tiles, man, x, y) { const S = man.tile, e = man.grid || man.extent, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S); return tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * S | 0) * 400 + Math.min(399, x - e[0] - i * S | 0)]; }
+// How far the lawn is drawn above the land's own height in the square metre i, j, in metres, and null where no grass is: its triangles cut corners
+export function rise(tiles, man, i, j) { const S = man.tile, e = man.grid || man.extent, a = Math.floor((i - e[0]) / S), b = Math.floor((j - e[1]) / S), v = tiles.get(`${a}_${b}`)?.rise?.[(j - e[1] - b * S) * 400 + i - e[0] - a * S] ?? -128; return v === -128 ? null : v / 500; }

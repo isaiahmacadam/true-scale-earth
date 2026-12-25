@@ -37,7 +37,7 @@ const A = new Float32Array(N), B = new Float32Array(N), SOLES = [{}, {}], mix = 
 function swing(m, bones, r, [px, py, pz]) { for (const b of bones) { const o = b * 12; for (let k = 0; k < 4; k++) { const e = k === 3, x = m[o + k] - (e ? px : 0), y = m[o + 4 + k] - (e ? py : 0), z = m[o + 8 + k] - (e ? pz : 0); m[o + k] = r[0] * x + r[1] * y + r[2] * z + (e ? px : 0); m[o + 4 + k] = r[3] * x + r[4] * y + r[5] * z + (e ? py : 0); m[o + 8 + k] = r[6] * x + r[7] * y + r[8] * z + (e ? pz : 0); } } }
 // a turn that tips what is upright towards (f, e), f forward and e to the right, by an angle
 const tip = (f, e, by) => { const l = hypot(f, e) || 1, X = f / l, Z = e / l, s = sin(by), c = cos(by), k = 1 - c; return [1 - k * X * X, s * X, -k * X * Z, -s * X, c, -s * Z, -k * X * Z, s * Z, 1 - k * Z * Z]; };
-const ALL = BONES.map((_, i) => i).filter((i) => !LEGS.has(i) || i === 11 || i === 14), TRUNK = ALL.filter((i) => i > 0 && !LEGS.has(i));
+const ALL = BONES.map((_, i) => i).filter((i) => !LEGS.has(i) || i === 11 || i === 14), EVERY = BONES.map((_, i) => i), TRUNK = ALL.filter((i) => i > 0 && !LEGS.has(i));
 // a bone from joint J at P, pointing along (dx, dy, dz), with the hinge (hx, hy, hz) across it; `rest` is its direction when the figure stands straight
 function aim(m, o, J, [px, py, pz], dx, dy, dz, hx, hy, hz, rx, ry) {
   // rest frame: along (rx, ry, 0), hinge (0, 0, 1), third (ry, -rx, 0). Now: along d, hinge h, third d x h
@@ -49,18 +49,20 @@ export class Footwork {
   constructor(people) { this.people = people; this.manners = new Manners(people); this.spare = []; }
   react(p, dt, me) { this.manners.react(p, dt, me); }
   // the nearest people get feet that hold; list is sorted by distance
-  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (p.live) this.rest(p); } }
+  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); } }
   rest(p) { this.spare.push(p.live); p.live = p.feet = null; p.stride = 1; }
   // Whoever sits and has you close by leans away and pulls their feet in, softly, and sits as before once you are gone. Nobody leaves their seat.
   shy(p, dt, me) {
     if (!me || p.d > 9 && !p.shrink || !low(p.clip) || CLIPS[p.clip].far || (p.blend > 0 && !low(p.was))) { p.shrink = 0; return false; }
     let x = p.x + p.ox - me.x, y = p.y + p.oy - me.y; const u = cos(me.a), v = sin(me.a), s = me.walk ? 0 : clamp(x * u + y * v, -BUMP.back, BUMP.front), d = hypot(x -= u * s, y -= v * s) || .01, go = max(0, (u * x + v * y) / d * me.v), want = me.ghost || abs(me.z - p.z) > 1.6 ? 0 : clamp((1.7 + min(1.5, go * .35) - d) / .9, 0, 1); p.shrink = (p.shrink || 0) + clamp(want - (p.shrink || 0), -dt * 1.3, dt * 3.2); if (p.shrink < .01 && !want) { p.shrink = 0; return false; }
-    const m = p.live ||= this.spare.pop() || new Float32Array(N), k = ease(p.shrink), c = cos(p.a), n = sin(p.a); p.feet = null; this.base(p, m); const at_ = (J, o) => [0, 4, 8].map((r) => m[o + r] * J[0] + m[o + r + 1] * J[1] + m[o + r + 2] * J[2] + m[o + r + 3]), hip = at_(SPINE, 12), neck = at_(joint('neck'), at('neck')); if (neck[1] - hip[1] < .28) return true;          // lying down: they only look
+    const m = p.live ||= this.spare.pop() || new Float32Array(N), k = ease(p.shrink), c = cos(p.a), n = sin(p.a); p.feet = null; this.base(p, m); this.slope(p, m); const at_ = (J, o) => [0, 4, 8].map((r) => m[o + r] * J[0] + m[o + r + 1] * J[1] + m[o + r + 2] * J[2] + m[o + r + 3]), hip = at_(SPINE, 12), neck = at_(joint('neck'), at('neck')); if (neck[1] - hip[1] < .28) return true;          // lying down: they only look
     const f = (x * c + y * n) / d, e = (x * n - y * c) / d; swing(m, TRUNK, tip(f * (f < 0 ? .5 : 1), e, .24 * k), hip);
     // feet on the ground in front of a seat go back under it
     for (const L of LEG) { const knee = at_(L.knee, L.shin), foot = at_(L.ankle, L.foot); if (knee[1] - foot[1] < .3 || foot[0] < hip[0] + .3) continue; const w = .60 * k, s = [L.shin / 12, L.foot / 12]; swing(m, s, tip(1, 0, w), knee); swing(m, [s[1]], tip(-1, 0, w * .75), at_(L.ankle, L.foot)); }
     return true;
   }
+  // Whoever lies on a towel lies along the slope of the beach, head, hands and feet on the cloth. Getting down and up it comes and goes.
+  slope(p, m) { if (!p.tip) return; const [f, e] = p.tip, k = p.blend > 0 && !low(p.was) ? 1 - p.blend * p.blend * (3 - 2 * p.blend) : 1; swing(m, EVERY, tip(f, -e, -atan2(hypot(f, e), 1) * k), [0, 0, 0]); }
   // the movement as the table has it, the last one still fading out
   base(p, m) { mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
