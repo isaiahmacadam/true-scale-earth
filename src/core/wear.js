@@ -78,6 +78,11 @@ void road(vec2 p, float ang, float px, float dist, bool deck, inout vec3 c, inou
     if (lid > 0.) { vec2 t = abs(fract(e / .075) - .5); float rib = smoothstep(.16, .24, max(t.x, t.y)) * step(l, R - .035); vec3 iron = mix(vec3(.050, .046, .044), vec3(.115, .105, .098), mix(.5, rib, m)); c = mix(c, iron, lid); r = mix(r, .42, lid); nx = mix(nx, (step(.2, t) - .5) * .25 * m, lid); c *= 1. - .5 * line_(l - R, .02, px); dip += .03 * lid; }
   }
 }
+// slabs on a slow bend lie round its centre, which pipeline/21_slabs.py finds. Rows are 1.5 m, and each row has as many slabs as make them about as long
+void bend(vec2 p, inout float way, out vec2 q){
+  float b = floor(way * 81.169 + .5), high = floor(b / 16.); vec2 d = (vHub + 256. * vec2(b - 16. * high, high)) * .5; d = p - d - 2048. * floor((p - d) / 2048. + .5);
+  float R = length(d), n = floor(exp2(floor(log2(floor(R / 1.5) + .5) * 2. + .5) * .5) * 6.2832 + .5); way = atan(d.y, d.x); q = vec2(way * n * .23873, -R); way += 1.5708;
+}
 // sidewalks: concrete poured in stretches of a few panels, each panel brushed inside a smooth border, with joints that collect dirt,
 // a few newer or patched ones, lids of iron and concrete, old gum, cracks
 void walk(vec2 q, vec2 slab, bool street, float px, inout vec3 c, inout float r, inout vec2 nx){

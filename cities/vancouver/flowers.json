@@ -3,8 +3,7 @@
   "daffodils": [
     { "name": "Lawn by the Inukshuk", "line": [[-1645, -20], [-1634, -34]], "wide": 7, "clumps": 150, "source": "https://dailyhive.com/vancouver/daffodils-blooms-english-bay-january (in full bloom on 29 January 2021 on the lawn near the Inukshuk; the Park Board plants the bulbs). The exact spot on the lawn is a guess." },
     { "name": "Slope below the greenway, from the Inukshuk to Nicola Street", "line": [[-1601, -45], [-1585, -100], [-1567, -135], [-1553, -160]], "wide": 6, "clumps": 420, "source": "https://viewpointvancouver.ca/2018/03/12/hosts/ (photos of March 2018). How many there are is a guess." },
-    { "name": "Under the trees by the path at the north end of the beach", "line": [[-1651.8, 492.6], [-1656.5, 497]], "wide": 2.6, "clumps": 46, "guess": true },
-    { "name": "Between the two paths there", "line": [[-1640.6, 481.8], [-1643.4, 484.6]], "wide": 1.3, "clumps": 13, "guess": true },
-    { "name": "In the lawn behind", "line": [[-1661, 498], [-1668, 507]], "wide": 4, "clumps": 60, "guess": true }
+    { "name": "Under the trees by the path at the north end of the beach", "line": [[-1659, 489.5], [-1663.7, 494]], "wide": 2.6, "clumps": 46, "guess": true },
+    { "name": "In the lawn behind", "line": [[-1666.5, 496.5], [-1673.5, 505]], "wide": 4, "clumps": 60, "guess": true }
   ]
 }

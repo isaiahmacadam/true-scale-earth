@@ -12,12 +12,15 @@ import { blades, leafMaterial } from './undergrowth.js';
 import { slim } from './slim.js';
 import { green } from './greenery.js';
 
-export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers'];
+export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers', 'thicket', 'flowering'];
 const FAR = 270, PLANTS = 130, LEAVES = 20, WIRES = 210, POLE = 10.4, PIECE = 4;      // metres: how far things are drawn, the length of a piece that follows the ground, and how high a pole is
 const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 const WIDE = [.62, .8, .05, .05, .3, .2, 0, 0];
 // colours: clipped laurel and box, cedar, weathered or stained boards, painted pickets, granite, concrete, sidewalk
 const TONES = [[[.045, .085, .022], [.06, .11, .028], [.035, .07, .024]], [[.032, .062, .03], [.04, .075, .03]], [[.23, .19, .15], [.17, .115, .075], [.27, .25, .22], [.12, .085, .06]], [[.78, .78, .74], [.72, .70, .64], [.3, .33, .3]], [[.24, .235, .225], [.2, .19, .18]], [[.4, .39, .37], [.34, .335, .325]], [[.42, .41, .385], [.36, .35, .335]], [[.075, .05, .034], [.095, .062, .04]]];
+
+// shrubs that nobody clips: salal, Oregon grape, red-osier dogwood, spirea, snowberry
+const GROWN = [[.036, .074, .022], [.052, .088, .024], [.07, .11, .03], [.082, .112, .04], [.058, .098, .036]];
 
 // a clipped hedge: 1 m long, high and wide, with round shoulders and enough points to look grown
 function hedge() {
@@ -48,13 +51,14 @@ const LEAFY = /* glsl */`
   vec2 c_ = floor(q_), f_ = fract(q_); float best_ = 9.; vec2 way_ = vec2(0.); float who_ = 0.;
   for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 o_ = vec2(i, j), h_ = h22(c_ + o_), d_ = o_ + h_ - f_; float a_ = h_.x * 6.28; d_ = vec2(d_.x * cos(a_) + d_.y * sin(a_), (d_.y * cos(a_) - d_.x * sin(a_)) * 1.9); float l_ = dot(d_, d_) + h_.y * .16; if (l_ < best_) { best_ = l_; way_ = h_ - .5; who_ = h_.y; } }
   float gap_ = smoothstep(.2, .75, best_), big_ = vnoise(vW.xz * 1.7 + vW.y * 1.3); diffuseColor.rgb = vT * mix(1., mix(1.45 - who_ * .7, .3, gap_), sharp_) * (.72 + .56 * big_); vLeaf_ = way_ * sharp_;
-  if (vF.x + vF.y + vF.z > 0.) { float s_ = smoothstep(.45, .62, vnoise(q_ * .22 + 9.)) * smoothstep(.1, .5, N.y + .35); diffuseColor.rgb = mix(diffuseColor.rgb, vF * (.6 + .7 * who_) * mix(1., 1. - gap_ * .6, sharp_), s_); }
+  if (vF.x + vF.y + vF.z > 0.) { float s_ = (vG > .5 ? smoothstep(.62, .7, vnoise(q_ * .62 + 9.)) : smoothstep(.45, .62, vnoise(q_ * .22 + 9.))) * smoothstep(.1, .5, N.y + .35); diffuseColor.rgb = mix(diffuseColor.rgb, vF * (.6 + .7 * who_) * mix(1., 1. - gap_ * .6, sharp_), s_); }
+  if (vG > .5) diffuseColor.rgb *= mix(.45, 1.25, smoothstep(-1.4, 1.4, vD));      // darker in the hollows between its branches
   rough_ = mix(.78, .4, uWet); gloss = .4; occ = mix(.42, 1., smoothstep(0., .75, vH)) * ambient(skyOpen(vW)); occS = occ * .35;`;
 function leafy() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
-    key: 'gardenleaf', shadowAt: 'vW + vec3(0., 1.6, 0.)', vBegin: true, vPars: 'attribute vec4 tone; varying vec3 vT, vF; varying float vH;', fPars: 'varying vec3 vT, vF; varying float vH; vec2 vLeaf_ = vec2(0.);',
-    // it bulges a little where its place says so; what blooms has its flower in the fourth number
-    vMain: 'vH = position.y; vT = tone.rgb; float f_ = floor(tone.a); vF = f_ < 1. ? vec3(0.) : f_ < 2. ? vec3(.16, .2, .52) : f_ < 3. ? vec3(.45, .17, .36) : f_ < 4. ? vec3(.62, .6, .55) : f_ < 5. ? vec3(.5, .07, .13) : vec3(.7, .42, .03); vec3 o_ = (instanceMatrix * vec4(position, 1.)).xyz; float b_ = vnoise(o_.xz * 2.3 + o_.y * 1.9) + .5 * vnoise(o_.xz * 6.1 - o_.y * 4.) - .75; transformed += normalize(vec3(position.x * step(.25, fract(tone.a)), position.y - .45, position.z)) * b_ * .13 * smoothstep(0., .3, position.y) / vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));',
+    key: 'gardenleaf', shadowAt: 'vW + vec3(0., 1.6, 0.)', vBegin: true, vPars: 'attribute vec4 tone; varying vec3 vT, vF; varying float vH, vG, vD;', fPars: 'varying vec3 vT, vF; varying float vH, vG, vD; vec2 vLeaf_ = vec2(0.);',
+    // it bulges a little where its place says so, and a shrub that nobody clips (its fourth number ends in .75) bulges and hollows by the length of an arm, and its lowest branches lie on the ground instead of leaving it on a ball; what blooms has its flower in the fourth number
+    vMain: 'vH = position.y; vT = tone.rgb; float f_ = floor(tone.a); vF = f_ < 1. ? vec3(0.) : f_ < 2. ? vec3(.16, .2, .52) : f_ < 3. ? vec3(.45, .17, .36) : f_ < 4. ? vec3(.62, .6, .55) : f_ < 5. ? vec3(.5, .07, .13) : vec3(.7, .42, .03); vec3 o_ = (instanceMatrix * vec4(position, 1.)).xyz; vG = step(.7, fract(tone.a)); float b_ = vG > .5 ? (vnoise(o_.xz * .95 + o_.y * .8) + .55 * vnoise(o_.xz * 2.1 - o_.y * 1.7) - .85) * 4.6 : vnoise(o_.xz * 2.3 + o_.y * 1.9) + .5 * vnoise(o_.xz * 6.1 - o_.y * 4.) - .75; vD = b_; if (vG > .5) transformed.xz *= mix(1., .9 / sqrt(max(.18, 1. - pow((.46 - position.y) / .52, 2.))), step(position.y, .3)); transformed += normalize(vec3(position.x * step(.25, fract(tone.a)), position.y - .45, position.z)) * b_ * .13 * smoothstep(0., .3, position.y) / vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));',
     fColor: LEAFY, fNormal: 'normal = normalize(normal + (viewMatrix * vec4(vLeaf_.x, abs(vLeaf_.y) * .6, vLeaf_.y, 0.)).xyz * .75);',
   });
 }
@@ -123,6 +127,11 @@ export class Gardens {
         if (o.k === 4) { P.box.put(o.x, o.y, o.z, o.a, .7, 1.05, .58, [...(o.s < .005 ? [.03, .12, .05] : [.03, .032, .035]), 4], 0, d < 40); continue; }
         if (o.k === 3) { if (d < 50 * q) P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false); continue; }
         if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false); continue; }
+        if (o.k > 5) {      // a shrub in a park that grows as it likes: broader than high, lumpy, in the green of its own kind
+          const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0; P.shrub.put(o.x, o.y, o.z - .08, o.a, w, s, w * (.8 + chance(o.x, o.y, 7) * .25), [...c, f + .75], 0, false);
+          if (d < LEAVES * q + 4 && P.tuft) for (let i = 0, n = Math.min(6, Math.ceil(w * w * .9)); i < n; i++) { const a = o.a + i * 2.4, r = Math.sqrt(i / n) * .5 * w, up = s * (.46 + .5 * Math.sqrt(Math.max(0, 1 - (r / (w * .54)) ** 2))), b = Math.min(1.15, w); P.tuft.put(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, o.z + up - b * .95, a, b, b, b, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false); }
+          continue;
+        }
         const tall = o.k === 2 && !o.w ? .85 : 1, wide = o.w ? o.w / o.h : 1.25, c = o.k === 2 ? [.045, .09, .02] : [.04 + g * .025, .078 + g * .035, .022 + g * .01], f = o.k === 1 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0;
         P.shrub.put(o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96, [...c, f + .5], 0, false); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * wide * 1.04, s * 1.02, s * wide, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
       }

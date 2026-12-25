@@ -73,7 +73,7 @@ export function crane(st, o, f, g, luck) {
   for (const [u, h, l] of [[J + .42, z + .05, .4], [-B + .15, z + .1, .7], [0, z + 5.95, .3]]) { st.rod(j, [u, 0, h], [u, 0, h + l], .05, frame, 5); st.box(j, .3, .07, .3, frame, u, 0, h + l); st.k.cyl(.16, .1, .34, 8, red, ...st.p(j, u, 0, h + l + .2)); }
   for (const v of [-1, 1]) { st.box(j, .35, .8, 1.3, bulb, 0, v * 1.75, z - 2.2); st.rod(j, [0, v * .9, z - .7], [0, v * 1.75, z - 1.9], .06, frame, 4); }     // the big lamps under the arm, each on its bracket
   // for a bird: along the top of the arm, along the arm at the back, and the very top of the mast
-  const e = (u, h) => [...j.at(u, 0), f.z + h]; st.lines?.push([e(1.5, z + 1.43), e(J - 2.2, z + 1.43)], [e(-1.5, z + .15), e(-B + .7, z + .15)], [e(0, z + 6.62), e(.01, z + 6.62)], [e(J + .42, z + .82), e(J + .43, z + .82)]);
+  const e = (u, h) => [...j.at(u, 0), f.z + h]; st.lines?.push([e(1.5, z + 1.44), e(J - 2.2, z + 1.44)], [e(-1.5, z + .15), e(-B + .7, z + .15)], [e(0, z + 6.62), e(.01, z + 6.62)], [e(J + .42, z + .82), e(J + .43, z + .82)]);
   const u = J * (.35 + .5 * chance(x, y, 5)), hook = Math.max(g.top + 6, H * .55); st.box(j, 1.6, .3, 1.5, frame, u, 0, z - .25); for (const v of [-.22, .22]) st.rod(j, [u, v, z - .3], [u, v, hook], .035, dark, 3); st.box(j, .5, .8, .6, c, u, 0, hook - .3);
 }
 

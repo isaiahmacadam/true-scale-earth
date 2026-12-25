@@ -75,6 +75,14 @@ def even(h, sea):
     k = np.clip((1.2 - np.abs(z - sea)) / .6, 0, 1) * (np.abs(soft - z) < .3); new = np.clip(np.round((z + (soft - z) * k + 1) * 100), 1, 1000).astype(h.dtype) | (h & ~np.uint16(1023)); return np.where(own, new, h)
 
 
+def sink(h, g):
+    """The strip that runs on below the land stays under it, also where a path was laid lower than the ground it had been measured against:
+    rock and sand came up through paths and the edges of quays. g: the land as drawn, one height per metre, for the middle of each. The bed of
+    the sea right beside the land doesn't count: the strip has to come up to the land's edge."""
+    G = ndi.minimum_filter(np.pad(np.where(g < overhead.WATER - 1, 99, g), ((1, 1), (1, 1)), "edge"), 2)[1:, 1:]; under = (h & UNDER > 0) & (G < 90); z = np.where(under, np.clip(np.floor((G - .15 + 1) * 100), 1, 1000), 1000).astype(h.dtype)
+    return np.where(under, np.minimum(h & 1023, z) | (h & ~np.uint16(1023)), h)
+
+
 class City:
     """All tiles by the water, side by side."""
     def __init__(self, out, man, read, low):
@@ -106,7 +114,7 @@ class City:
 
 def close_all(out, man, read, low, write):
     """Closes the shore of the whole city and writes the tiles that changed. Returns how many metres were open, and still are."""
-    c = City(out, man, read, low); c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = even(c.h, man["seaLevel"])
+    c = City(out, man, read, low); c.settled(); was = len(c.faults()); first = c.h.copy(); n = 0; T = c.T; c.h = sink(even(c.h, man["seaLevel"]), low)
     for _ in range(2):                                   # what closes one gap can leave a small one at its own end
         new = c.h.copy()
         for (a, b, x, d), top, (v, u), L, W, h, g in c.windows():

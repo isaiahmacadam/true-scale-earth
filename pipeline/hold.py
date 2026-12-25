@@ -13,6 +13,9 @@ WALK = .4           # how much a sidewalk or a path counts, against 1 for the ro
 LAND = .12          # how much the other land counts, against 1 for the roadway
 BESIDE = .04        # and within a grid's width of the roadway, where the slope has to go
 UNDER = .3          # metres that the ground stays below a bridge
+OVER = .3           # of the height of the wall: how far a height may go beyond the land around it, to draw the edge sharper. More makes pits and mounds in the next path
+CALM = .15          # how much each height counts that stays where it was
+MEET = .03          # the same where a street goes on to a bridge, within 8 m: there the ground has to meet the deck
 FAR = 4             # metres from the edge of a bridge where that begins: at its end both have to meet
 
 
@@ -22,12 +25,29 @@ def parts(n0, n1, size):
     return np.stack([i - 1, i, np.minimum(i + 1, size - 1)], 1), np.stack([(1 - u) ** 2 / 2, 1 - (1 - u) ** 2 / 2 - u * u / 2, u * u / 2], 1)
 
 
+def span(ground, a0, a1, b0, b1):
+    """The lowest and the highest that the heights a0 to a1, b0 to b1 may be: what the land has within 8 m of each, and `OVER` of the difference more. Whole metres of the sea bed count too."""
+    near = np.pad(ground[a0 * 4:a1 * 4, b0 * 4:b1 * 4], 8, mode="edge"); blocks = near.reshape(a1 - a0 + 4, 4, b1 - b0 + 4, 4)
+    low, high = ndi.minimum_filter(blocks.min(axis=(1, 3)), 3)[2:-2, 2:-2], ndi.maximum_filter(blocks.max(axis=(1, 3)), 3)[2:-2, 2:-2]; more = (high - low) * OVER + SAG
+    return low - more, high + more
+
+
 def level(ground):
     """Where somebody can ride or walk: at least on one side, along each axis, the ground goes on without a drop. What the map calls a path on the side of a wall is none."""
     out = np.ones(ground.shape, bool)
     for axis in (0, 1):
         d = np.abs(np.diff(ground, axis=axis)); far = np.full_like(np.take(d, [0], axis), np.inf); out &= np.minimum(np.concatenate([far, d], axis), np.concatenate([d, far], axis)) < STEEP
     return out
+
+
+def within(A, b, least, most, calm):
+    """The changes that bring A times them nearest to b, none beyond its limits, each held back by `calm`: what wants to go farther stays at its limit, and the rest is solved again around it."""
+    d, free = np.zeros(A.shape[1]), np.ones(A.shape[1], bool); A = A.tocsc()
+    for _ in range(6):
+        d[free] = lsqr(vstack([A[:, free], diags(calm[free])]).tocsr(), np.concatenate([b - A[:, ~free] @ d[~free], np.zeros(free.sum())]), iter_lim=200)[0]; out = free & ((d < least - .02) | (d > most + .02)); d = np.clip(d, least, most)
+        if not out.any() or not (free & ~out).any(): break
+        free &= ~out
+    return d
 
 
 def streets(q, ground, seen, road, deck, sea, walk=None):
@@ -45,9 +65,11 @@ def streets(q, ground, seen, road, deck, sea, walk=None):
         row = np.broadcast_to(np.arange(h * w).reshape(h, w, 1, 1), (h, w, 3, 3)); node_j, node_i = np.broadcast_to(jy[:, None, :, None], row.shape), np.broadcast_to(jx[None, :, None, :], row.shape)
         share = wy[:, None, :, None] * wx[None, :, None, :]; mine = (node_j >= a0) & (node_j < a1) & (node_i >= b0) & (node_i < b1)
         A = coo_matrix((share[mine], (row[mine], ((node_j - a0) * (b1 - b0) + node_i - b0)[mine])), (h * w, (a1 - a0) * (b1 - b0))).tocsr()
-        now, roof = seen[box], np.where(bridge[box], deck[box] - np.where(inner[box], UNDER, .05), np.inf); want, much = np.where(way[box], ground[box] - now, 0), np.where(way[box], np.where(road[box], 1., WALK), np.where(bridge[box] | sea[box], .02, np.where(beside[box], BESIDE, LAND)))
-        for _ in range(4):          # under a bridge the ground may lie anywhere, as long as it does not come through
-            d = lsqr(vstack([diags(much.ravel()) @ A, diags(np.full(A.shape[1], .03))]).tocsr(), np.concatenate([(much * want).ravel(), np.zeros(A.shape[1])]), iter_lim=200)[0]; after = now + (A @ d).reshape(h, w); high = after > roof
+        now = seen[box]; roof = np.where(bridge[box], np.maximum(deck[box] - np.where(inner[box], UNDER, .05), now), np.inf); want, much = np.where(way[box], ground[box] - now, 0), np.where(way[box], np.where(road[box], 1., WALK), np.where(bridge[box] | sea[box], .02, np.where(beside[box], BESIDE, LAND)))
+        least, most = (v.ravel() - q[a0:a1, b0:b1].ravel() for v in span(ground, a0, a1, b0, b1)); least, most = np.minimum(least, 0), np.maximum(most, 0)
+        ends = (road[a0 * 4:a1 * 4, b0 * 4:b1 * 4] & ndi.binary_dilation(bridge[a0 * 4:a1 * 4, b0 * 4:b1 * 4], iterations=2)).reshape(a1 - a0, 4, b1 - b0, 4).any(axis=(1, 3)); calm = np.where(ndi.binary_dilation(ends, np.ones((3, 3)), 2), MEET, CALM).ravel()
+        for _ in range(4):          # under a bridge the ground may lie anywhere, as long as it does not come through. Where it carries the roadway already, at the bridge's end, it stays: pushed down there, it left a step across the road
+            d = within(diags(much.ravel()) @ A, (much * want).ravel(), least, most, calm); after = now + (A @ d).reshape(h, w); high = after > roof
             if not (after > roof + .05).any(): break
             want = np.where(high, roof - now, want); much = np.where(high, 1., much)
         rest, was = (np.where(way[box], np.abs(ground[box] - z), 0) for z in (after, now)); main = road[box]

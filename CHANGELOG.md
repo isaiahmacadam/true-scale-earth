@@ -4,13 +4,20 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
+- Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
+- Sidewalks reach the curb: no more strips of grass two hands wide between them, and where trees stand the strip is as wide as they need.
+- Walk and ride below the Stanley Park Causeway at Lost Lagoon, as you can in real life. The walk, the bike path and the raised strip lie side by side between stone walls, with light under the ceiling after dark. Before, the way ended in earth, and the sea showed through the ground beside the bridge.
+- The entrance to Stanley Park by the lagoon looks as it does in the laser scan: a round paved plaza with broad seat steps to the pond.
+- Plazas are one floor from edge to edge. Strips of asphalt no longer cut through the paving where a bike path or a footpath crosses, unless the scan shows such a strip.
+- Shrubs in parks look grown, not clipped into balls, and keep off paths, steps and water.
+- People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
 - Walk round the Harding memorial, the Queen Victoria fountain and The Crab's pool: they now have walls at the back too, where the sea used to show through.
 - Forests and parks run faster: what stands behind close trees is left out, and the shadows of far trees are kept. A picture beside Stanley Park on High at 1080p takes 13 instead of 19 ms on an M5.
 - A report from Safari brings its picture along on every Mac.
 - Faster on Macs, iPhones and iPads: they no longer work out the light on what stands hidden behind houses. On an M5 a picture on High at 1080p takes half as long at the convention centre and about a quarter less in the streets.
 - The ride is even: everybody begins with 30 pictures a second, one as long as the next, instead of up to 60 that came in jerks. 60, 120, Auto and Unlocked are in the settings under Frame rate.
 - 900p is a new resolution, and computers begin with it and with Medium graphics. Only where a try before the first picture shows that this is too much, it is 720p or Low. What you picked yourself stays.
-- People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
 - Old houses are closed on every side: no more looking into them through the nook beside a neighbour that stands further back.
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
@@ -31,9 +38,6 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Rain at dusk or at night no longer turns parts of the city black.
 - The game opens in Safari on Macs where loading used to stop before the city showed.
-- Photo mode: hold Shift to fly fast, as far over the map as you like, and up and down too. The higher you are, the faster it goes. On a phone the double arrow does it, on a controller a press on the left stick. Streets, cars and people are there wherever the camera goes, and closing brings you back to where you stood.
-- The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
-- No grass hangs over the water of ponds and of the harbour any more, and the dark bare patches in the lawns round ponds are gone.
 - Water no longer flashes on the start page or in a pause: for single pictures the boats and trees were gone from its mirror.
 - Shadows of trees in a forest no longer fill in only as you come close: far off they now have the same shape and size.
 - No more thin dark or bright lines around trees that stand in front of other trees, seen now and then on fast rides and flights.
@@ -46,6 +50,13 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - East Hastings, Chinatown and the alleys behind them look as rough as they are: full dumpsters, torn bags, dumped furniture, graffiti over walls, doors, shutters and shop windows, dirty walls, posters, stained and mended concrete, gum and cigarette butts. Where and how much follows the City's own records. Belongings on the sidewalk leave room for the people they belong to.
 - East Hastings is lived in: people sit beside their things along the walls, stand and talk in small groups, somebody goes along with a packed cart, and a dog dozes with its head on its paws. Whoever sits by a wall, anywhere in the city, has their feet on the ground.
 - Report something from the pause or the settings: a picture of the view, what kind of thing it is, and your note. Where you are and what you play on fill themselves in, you see everything that goes along, and notes wait on your device until you pass them on. If the city doesn't finish loading, "Trouble loading?" does the same.
+- Beside walls the ground no longer has mounds and pits that lift the next path or drop it.
+- The beaches below the bluffs of Kitsilano and Point Grey run flat to the foot of the slope, without mounds.
+- Rock and sand no longer come up through paths and quay edges at the water.
+- No flat splinters of rock or sand stick out of the sea any more.
+- Ponds have a natural bank: the lawn runs down into the water in one smooth curve instead of ending at a wall. Their outlines were a few straight lines with sharp corners. Repaired round every pond and lake, first seen at the pond in Devonian Harbour Park.
+- Ponds hold their water: a stone edge stands where the land beside them is lower, and pools step down over small falls. The pond between the towers on Bayshore Drive in Coal Harbour stood up to 70 cm above the bike path, and one could look under it down to the sea. The water of all ponds and lakes now stands about as high as in the laser scan.
+- No more spikes of rock on the shore, as beside the marina in Coal Harbour. Trees and poles on the breakwaters had been drawn as stone. The curtain of concrete that hung down from the Granville Bridge is gone too, and so are holes at the foot of sea walls.
 - Paved paths stay whole where a gravel trail crosses them or runs beside them, as at the lagoon end of Devonian Harbour Park. The trail used to lay gravel over the paving, and grass on both sides of it.
 - Look around with the mouse too: hold a button and drag. The arrow keys work as before. "Lock camera to mouse" in the settings makes the view follow the mouse without a button, and Esc pauses, goes on again and brings the cursor back. The cursor is out of sight while you move through the city.
 - Fog is a weather you can choose. It lies low over the harbour and False Creek, with the towers above it, it is thinner in the streets, lifts towards noon, and at night the lamps have a soft halo.
@@ -53,7 +64,10 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Much smoother on Macs, and likely on iPhones and iPads: the graphics card no longer colours streets, sea and walls that are hidden behind houses. On a MacBook Air, High at 1080p rises from 37 to about 90 pictures a second on Robson Street, together with "walls first". The picture is the same.
 - The start page says which version you are playing and from which day. Press it to see what is new.
 - The city opens much sooner on Windows, in Firefox, Chrome and Edge. On some computers the page used to freeze for minutes or never got there. Everything looks the same, and the start needs less memory.
+- Paths through parks are as wide as the laser scan shows them, instead of all the same. Where a walk and a bike path are one strip of asphalt, as beside the marina in Devonian Harbour Park, they are one strip here too, with the low curb between them.
+- Trees that stand free have crowns as wide as in the laser scan, and Nootka cypresses and some rarer conifers are no longer drawn as leafy trees.
 - Left to himself, Davie climbs over the ridge of a pitched roof in time. He used to pass some of them by half a metre.
+- Sidewalks above a wall, lanes and the ends of bridges meet the ground beside them without a step, for example on Robson Street near Lagoon Drive and at the bridge over the lagoon. No more loose bits of wall lie across paths on a slope.
 - Paths through parks and along the water no longer jolt: they rise and fall evenly, also beside walls and at bends, and still meet each other and every bridge at one height.
 - Ultra is much smoother in the forest, for its thicker trees too get no light where others hide them.
 - Much smoother where many trees stand, as in Stanley Park and around Lost Lagoon: a tree that is hidden behind others no longer gets its light and shade worked out. The picture is the same.
@@ -66,6 +80,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Runners call out "On your left!" when they pass somebody, you included, and people have a thing or two to say about the geese.
 - On Ultra the thick grass lies flat around the seagull that you can be, so that you see its feet, also when it dances for worms.
 - Cars no longer roll to and fro at the end of a street: they stay out of streets that lead nowhere. Traffic flows over the Burrard Bridge again, where the road was cut in two, junctions no longer block for minutes, and cars go round bends without a hop.
+- The road to Granville Island is level under the Granville Bridge, where its left side sank by up to two metres, and it has its real width: four lanes with a yellow line between the directions.
 - On a phone, the word about turning it sideways, and the drawn phone in it, lie level once you have turned the phone. Before, both stayed as they were for a phone held upright.
 - No more black shards across buildings on Macs. The big walls were drawn once ahead of everything else, and some of them stood in the wrong place.
 - Now and then something small happens near you: two friends stop for a word, two strangers step aside the same way three times, a dog won't go on, a crow follows somebody and looks away when they turn round. One thing at a time, with long pauses, and first what you haven't seen yet.

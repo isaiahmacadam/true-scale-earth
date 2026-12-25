@@ -3,7 +3,7 @@
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
 import numpy as np, scipy.ndimage as ndi, shapely
 import terraces
-from common import OX, OY, X0, Y0
+from common import H, OX, OY, W, X0, Y0
 
 N = 120; x = np.arange(N * 2) / 2; none = np.zeros((N, N), bool)
 
@@ -38,4 +38,13 @@ assert area.area > 500 and terraces.cliffs(area, high).is_empty, "a terrace has 
 # a road runs through the wall into a tunnel: above it the wall goes on, elsewhere a gap stays a gap
 half = lambda a, b: dict(p=np.column_stack([np.full(b - a, 60.), np.arange(a, b)]).astype(float), up=np.full(b - a, 13.), down=np.full(b - a, 6.))
 assert len(terraces.join([half(10, 40), half(50, 90)], [shapely.Point(63, 45)])) == 1 and len(terraces.join([half(10, 40), half(50, 90)], [])) == 2, "walls beside a tunnel"
+# a terrace 6 m high beside a bridge 37 m high: the cells between them hold the bridge's height, and the terrace takes its own back
+import spans
+x0, y0 = X0 - OX, Y0 - OY; ground, bridge = shapely.box(x0 + 40, y0 + 40, x0 + 80, y0 + 60), shapely.box(x0 + 40, y0 + 61, x0 + 80, y0 + 75); deck = np.full((H // 2, W // 2), np.nan, np.float32); deck[38:59, 38:82] = 6; deck[59:77, 38:82] = 37
+new = terraces.margin(deck, ground, bridge); assert (new[40:61, 40:80] == 6).all() and (new[62:75, 40:80] == 37).all(), "each keeps its own height"
+flat = np.where(np.isfinite(deck), 6, np.nan); assert np.array_equal(terraces.margin(flat, ground, bridge), flat, equal_nan=True) and spans.ledges(bridge, ground, flat[::2, ::2]) == [], "at one height nothing changes"
+slit = shapely.union_all(spans.ledges(bridge, ground, new[::2, ::2])); line = shapely.LineString([(x0 + 41, y0 + 60.75), (x0 + 79, y0 + 60.75)]); assert line.within(slit.buffer(.05)) and slit.length < 48 and slit.intersection(bridge).length < .1, "the slit runs between the two, beside the bridge and a little way round its corners"
+turned = ground.difference(shapely.box(x0 + 60, y0 + 57.5, x0 + 81, y0 + 61)); slit = shapely.union_all(spans.ledges(bridge, turned, new[::2, ::2])); assert 61 < slit.bounds[2] - x0 < 81, "and on past the corner where the terrace turns away, as long as its heights reach the bridge"
+# a belt of shrubs has a flat top and a sharp edge too, but it is leaves
+line = np.column_stack([np.full(30, 60.), np.arange(30, 60)]).astype(float); belt = np.zeros((N, N), bool); belt[:, 52:60] = True; assert terraces.hedge(line, belt, 0, 0) and not terraces.hedge(line[::-1], belt, 0, 0) and not terraces.hedge(line, none, 0, 0), "leaves behind the edge are a hedge, leaves at its foot are not"
 print("terraces ok")

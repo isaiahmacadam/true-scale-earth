@@ -14,6 +14,7 @@ This page says how things are built. What went wrong before, and how to avoid it
 | The real colours of a block, from open photos | [REAL_BUILDINGS.md](REAL_BUILDINGS.md) | the rows that `packs/<city>/steps/` collects |
 | Bike lanes, their symbols, green crossings and curbs | `pipeline/20_bikeways.py`, kinds in [DATA_FORMAT.md](DATA_FORMAT.md) | `bikes` in `src/city/tile.worker.js` |
 | Forest trails, named walks with stops, lookouts and what grows by a lake | `cities/<city>/walks.json`, then `python3 pipeline/23_trails.py` | `cities/vancouver/walks.json` |
+| Which way the slabs of sidewalks and plazas lie | `pipeline/21_slabs.py` | `way` in `src/city/tile.worker.js`, `bend` in `src/core/wear.js` |
 | Curb ramps at crossings, tracks and garages | `pipeline/21_ramps.py` | `src/city/ramps.js` |
 | Trees and street furniture that keep out of buildings | `pipeline/23_inside.py`, always the last step | `tools/check-inside.mjs` |
 | A shop to walk into | [templates/room.js](../templates/room.js), explained in [ROOMS.md](ROOMS.md) | `cities/vancouver/rooms/wrong-name-coffee.js` |

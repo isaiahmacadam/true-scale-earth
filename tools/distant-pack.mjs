@@ -8,10 +8,10 @@ export function pack({ pos, nor, mat, idx }, T, ox, oy) {
   const slope = bankOf(T, ox, oy), n = pos.length / 3, spots = new Map(), spot = new Int32Array(n), X = [], Y = [], up = []; for (let i = 0; i < n; i++) {
     const x = Math.round(pos[i * 3] * GRID), y = Math.round(-pos[i * 3 + 2] * GRID), z = Math.round((pos[i * 3 + 1] - T.level(ox + x / GRID, oy + y / GRID)) * STEP), k = `${x},${y},${z}`; let s = spots.get(k); if (s === undefined) { spots.set(k, s = X.length); X.push(x); Y.push(y); up.push(z); } spot[i] = s;
   }
-  const hubs = new Set(); for (let i = 0; i < n; i++) if (mat[i * 4 + 2] || mat[i * 4 + 3]) hubs.add(mat[i * 4]);      // only the brick fans say more than the way they lie
+  const hubs = new Set(); for (let i = 0; i < n; i++) if (mat[i * 4 + 2] || mat[i * 4 + 3]) hubs.add(mat[i * 4]);      // brick fans, and slabs in a bend, say more than the way they lie: the centre they turn about
   const tri = []; for (let t = 0; t < idx.length; t += 3) { const [a, b, c] = [spot[idx[t]], spot[idx[t + 1]], spot[idx[t + 2]]]; if (a !== b && b !== c && a !== c) tri.push([a, b, c, t]); }
   const at = new Map(), key = (a, b) => a * X.length + b; tri.forEach(([a, b, c], t) => { for (const k of [key(a, b), key(b, c), key(c, a)]) { const l = at.get(k); if (l) l.push(t); else at.set(k, [t]); } });
-  const name = new Int32Array(X.length).fill(-1), order = [], edges = [], list = [], done = new Uint8Array(tri.length), ft = [], fk = [], ff = [], fx = [], fy = [], fz = [], fc = [], fn = [], fa = [], fh = [], own = [], corner = new Set(), last = new Uint8Array(256), wall = [0, 0, 0]; let kind = 0, next = 0;
+  const name = new Int32Array(X.length).fill(-1), order = [], edges = [], list = [], done = new Uint8Array(tri.length), ft = [], fk = [], ff = [], fx = [], fy = [], fz = [], fc = [], fn = [], fa = [], fh = [], own = [], corner = new Set(), last = new Uint8Array(1024), wall = [0, 0, 0]; let kind = 0, next = 0;
   const code = (s, x, y) => {
     if (name[s] < 0) { name[s] = order.push(s) - 1; fx.push(zig(X[s] - x)); fy.push(zig(Y[s] - y)); fz.push(zig(up[s])); fresh(list, s); return 0; }
     const r = list.indexOf(s) + 1; if (r) seen(list, r); else ff.push(order.length - name[s]); fresh(list, s); return r || NEWS + 1;
@@ -20,7 +20,7 @@ export function pack({ pos, nor, mat, idx }, T, ox, oy) {
   const put = (i) => {
     const s = spot[i], k = s * 256 + kind; if (corner.has(k)) return; corner.add(k); const v = [nor[i * 4], nor[i * 4 + 1], nor[i * 4 + 2]], lies = leans(slope(X[s] / GRID, Y[s] / GRID)), was = own[s] || lies;
     let is; if (same(v, was)) { fc.push(0); is = was; } else if (same(v, [0, 127, 0])) { fc.push(1); is = [0, 127, 0]; } else if (same(v, lies)) { fc.push(2); is = lies; } else if (same(v, wall)) { fc.push(3); is = wall.slice(); } else { fc.push(4); fn.push(...v); wall.splice(0, 3, ...v); is = v; }
-    own[s] ||= is; fa.push(mat[i * 4 + 1] - last[kind] & 255); last[kind] = mat[i * 4 + 1]; if (hubs.has(kind)) fh.push(mat[i * 4 + 2], mat[i * 4 + 3]);
+    own[s] ||= is; const ways = [1, 2, 3].map((e) => mat[i * 4 + e] - last[kind * 4 + e] & 255); fa.push(ways[0]); if (hubs.has(kind)) fh.push(ways[1], ways[2]); last.set(mat.subarray(i * 4, i * 4 + 4), kind * 4);
   };
   for (let left = tri.length; left; left--) {
     let t = -1, e = 0, turn = 0; for (; e < EDGES && e < edges.length; e++) { const [a, b] = edges[edges.length - 1 - e]; t = at.get(key(b, a))?.find((q) => !done[q]) ?? -1; if (t >= 0) { turn = tri[t].indexOf(b); break; } }

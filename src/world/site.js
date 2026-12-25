@@ -16,7 +16,7 @@ import { WILD } from './wild.js';
 import './grain.js';
 
 // Finishes for landmark surfaces, worked out in metres so that they never stretch. Use as { c, finish: FINISH.slats, run }.
-export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33, granite: 34, shingle: 35 };
+export const FINISH = { slats: 1, meadow: 2, pavers: 3, ribs: 4, panels: 5, strips: 6, concrete: 7, stone: 8, slabs: 9, tiles: 10, bars: 11, formwork: 12, boards: 13, shingles: 14, blocks: 15, herring: 16, ashlar: 17, pebble: 32, brick: 21, rough: 22, painted: 23, clinker: 26, crag: 28, shakes: 29, hall: 30, courses: 24, cladding: 25, ridges: 18, steel: 19, sheets: 20, stained: 27, sandstone: 31, tapestry: 33, granite: 34, shingle: 35, rubble: 36 };
 export const FINISHES = /* glsl */`
 gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   float run = (fract(vKit.w) - .05) / .9 * 3.14159265, near = exp(-length(vW - cameraPosition) * .012); vec2 p = vec2(vW.x, -vW.z), d = vec2(cos(run), sin(run)); vec3 t = abs(N.y) > .7 ? vec3(1., 0., 0.) : normalize(vec3(N.z, 0., -N.x));
@@ -107,6 +107,11 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
     vec2 u = q / 1.3, w = q.yx / 2.3 + .37; vec3 a = texture(uSurf, vec3(u, 7.)).rgb, b = texture(uSurf, vec3(w, 7.)).rgb; float drift = fbm(p * .55 + 7.), wet = smoothstep(1.05, .6, vW.y + (vnoise(p * .6) - .5) * .4), weed = smoothstep(.10, .03, abs(vW.y - 1.02 + (fbm(p * .8) - .5) * .35)) * step(vW.y, 2.) * smoothstep(.45, .6, vnoise(p * 7.));
     diffuseColor.rgb = c * mix(a, b, smoothstep(.4, .6, drift)) / vec3(.258, .235, .198) * mix(.72, 1.16, drift) * mix(1., .5, wet); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .026, .014), weed * .7); rough_ = mix(.95, .55, wet);
     vec2 n = (texture(uSurfN, vec3(u, 7.)).xy * 2. - 1.) * near; gRel = vec3(n.x, 0., -n.y); }
+  else if (fin == 36) {      // a wall of natural stones: grey, dark and tan blocks of many sizes, none quite straight, in deep joints. Every field of 95 by 62 cm is split into two to four stones
+    vec2 u = q + (vec2(vnoise(q * 2.6), vnoise(q * 2.6 + 31.)) - .5) * .13, F = vec2(.95, .62), s = u / F; s.x += h11(floor(s.y) + 7.); vec2 i = floor(s), f = s - i; float a = mix(.34, .66, h21(i + 3.)), left = step(f.x, a), k = h21(i + vec2(left * 17., 5.)), b = mix(.36, .64, h21(i + vec2(left * 9., 11.))), two = step(.30, k), low = two * step(f.y, b);
+    vec2 lo = vec2(left > .5 ? 0. : a, two * (1. - low) * b), hi = vec2(left > .5 ? a : 1., two * low > .5 ? b : 1.), e = min(f - lo, hi - f) * F; float near_ = min(e.x, e.y), w = max(fwidth(q.x), fwidth(q.y)), far = smoothstep(.12, .40, w), id = h21(i * 1.7 + vec2(left * 3.1, low * 7.3)), tone = h21(i + vec2(low * 5.7, left * 13.3)), joint = (1. - smoothstep(.006, .018 + w, near_)) * (1. - smoothstep(.02, .12, w)), face = vnoise(q * 9. + id * 40.) * .6 + vnoise(q * 27.) * .4;
+    vec3 rock = tone < .5 ? vec3(.92, .95, .98) : tone < .72 ? vec3(.52, .53, .55) : tone < .9 ? vec3(1.22, 1.04, .80) : vec3(1.28, 1.24, 1.16); diffuseColor.rgb = c * mix(rock * mix(.80, 1.16, id), vec3(.93, .90, .87), far) * mix(1., mix(.72, 1.22, face), 1. - far * .7) * (1. - .66 * joint) * mix(.86, 1.05, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .96;
+    vec2 n = (vec2(f.x - (lo.x + hi.x) * .5, f.y - (lo.y + hi.y) * .5) * 1.2 + (face - .5) * .7) * (1. - far); gRel = t * n.x + vec3(0., n.y, 0.); }
   // what feet, rain and years leave on paving: broad stains, slabs relaid at another time, small dark spots
   if (N.y > .8 && (fin == 3 || fin == 16 || fin == 7 || fin == 9 || fin == 12 || fin == 32)) {
     float old = fbm(p * .13 + 3.), slab = h21(floor(p / 2.44)); diffuseColor.rgb *= mix(.80, 1.08, smoothstep(.28, .66, old)) * mix(.955, 1.035, slab) * mix(1., .86, smoothstep(.60, .74, vnoise(p * .55 + 40.)));

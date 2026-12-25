@@ -42,7 +42,7 @@ async function worker() {
         for (let n = g.trees.lots.size; n > 0; n--) g.trees.arrange(s.x, s.y);      // the game puts one group of far trees in order per frame, a picture needs all of them: else sky shows round every tree
         g.fleet.update(s.x, s.y, z); g.marina?.update(s.x, s.y, g.city);
         g.porches?.all(s.x, s.y, z); g.undergrowth?.update(s.x, s.y, z); g.beach?.update(s.x, s.y, z, g.state.day);
-        for (const o of [g.parks, g.seawall, g.gardens]) if (o) { o.rush = true; o.at = [1e9, 1e9]; o.update(s.x, s.y, z, ...(o === g.gardens ? [g.state.day] : [])); }
+        for (const o of [g.parks, g.seawall, g.ponds, g.gardens]) if (o) { o.rush = true; o.at = [1e9, 1e9]; o.update(s.x, s.y, z, ...(o === g.gardens ? [g.state.day] : [])); }
         for (let n = 0; n < 250 && [...g.city.tiles.values()].some((t) => t.shell === 'asked' || t.fine === 'asked'); n++) await new Promise((r) => setTimeout(r, 40));          // shop fronts arrive a moment later
         g.scene.traverse((o) => o.userData.settle?.()); g.garage.ride.g.visible = false; g.draw();
         const x = i % COLS * W, y = Math.floor(i / COLS) * H; c.drawImage(g.renderer.domElement, x, y, W, H); c.fillStyle = '#000b'; c.fillRect(x, y, 250, 20); c.fillStyle = '#fff'; c.font = '14px monospace'; c.fillText(`${Math.round(s.x)},${Math.round(s.y)}  ${s.say}`, x + 5, y + 15);

@@ -18,6 +18,11 @@ test('a path along a hillside is level across, and the slope begins beside it', 
   for (const o of [-1, 1]) assert.ok(Math.abs(at(50 + o * (HALF[1] + SOFT + .1)) - hill(50 + o * (HALF[1] + SOFT + .1))) < 1e-6, 'further off the hill is as it was');
   for (let x = 42, z = at(42); x < 58; x += .1) { const q = at(x); assert.ok(Math.abs(q - z) < .09, `no step at ${x}: ${q - z}`); z = q; }
 });
+test('the bank beside a path counts as dug, and the hill further off does not', () => {
+  const P = profile([[2, 1, line([50, 20], [50, 100], 20)]]), S = profile([[1, 0, line([50, 20], [50, 100], 20, 12)]]), dug = (Q, x) => Q.dug(x, 60, hill(x));
+  for (const o of [-3, -1, 1, 3]) assert.equal(dug(P, 50 + o), true, `${o} m from the middle`); for (const o of [-6, 6, 80]) assert.equal(dug(P, 50 + o), false, `${o} m from the middle`);
+  assert.equal(dug(S, 51), false, 'rock beside a seawall stays rock');
+});
 test('where two paths meet nothing breaks off, and a seawall path keeps the last word', () => {
   const P = profile([[2, 1, line([20, 60], [50, 60], 8)], [2, 1, line([50, 20], [50, 100], 20)]]), at = (x, y) => P.at(x, y, hill(x));
   for (let a = 0; a < 6.28; a += .1) for (let r = .2, z = at(50, 60); r < 9; r += .1) { const q = at(50 + Math.cos(a) * r, 60 + Math.sin(a) * r); assert.ok(Math.abs(q - z) < .16, `no step ${r.toFixed(1)} m off: ${(q - z).toFixed(2)}`); z = q; }

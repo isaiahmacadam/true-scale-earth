@@ -20,7 +20,7 @@ RES, SEEK = .5, 14                                              # m of a cell, m
 FREE, LAWN, YARD, WALK, LANE, ROAD, HOUSE = range(7)            # what covers a cell: something else, grass, paving, a way for people, a lane, a street, a building
 COVER = dict(grass=LAWN, turf=FREE, paved=YARD, gravel=YARD, plaza=WALK, sidewalk=WALK, path=WALK, bike=WALK, alley=LANE, road=ROAD)
 HEDGE, CEDAR, BOARDS, PICKETS, STONE, CONCRETE, SLAB, BED = range(8)  # kinds of lines, see KINDS in src/world/gardens.js
-BUSH, BLOOM, BALL, GRASSES, BIN, LOWS = range(6)                # kinds of single things
+BUSH, BLOOM, BALL, GRASSES, BIN, LOWS, THICKET, FLOWERING = range(8)      # kinds of single things
 BY_WATER = 75                                                   # m from the edge of a quay: homes there look at the water
 LOW, SHARE = 15, .45                                            # m: houses up to this height have gardens; a front yard has at least this much lawn
 

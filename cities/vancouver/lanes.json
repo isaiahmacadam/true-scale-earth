@@ -1,6 +1,7 @@
 {
-  "_help": "Lanes that differ from what the map tags give. street: its name. at: [east, north] a point on its line. reach: how close the line must pass, in metres. x0: left edge of the first lane, in metres to the right of the mapped line. lane: lane width. why, source and date: how we know.",
+  "_help": "Lanes that differ from what the map tags give. street: its name. at: [east, north] a point on its line. reach: how close the line must pass, in metres. x0: left edge of the first lane, in metres to the right of the mapped line. lane: lane width. wide: how far the roadway reaches to the left and to the right of the mapped line, each: how many lanes run along the line and against it. why, source and date: how we know.",
   "list": [
-    {"street": "West Pender Street", "oneway": true, "at": [1141.8, -438], "reach": 3, "x0": -3.45, "lane": 3.45, "why": "Both eastbound lanes pass between the two inner columns of the Chinatown gate.", "source": "Column positions from federal LiDAR 2016", "date": "2026-12-23"}
+    {"street": "West Pender Street", "oneway": true, "at": [1141.8, -438], "reach": 3, "x0": -3.45, "lane": 3.45, "why": "Both eastbound lanes pass between the two inner columns of the Chinatown gate.", "source": "Column positions from federal LiDAR 2016", "date": "2026-12-23"},
+    {"street": "Anderson Street", "oneway": false, "at": [-1152, -1608], "reach": 3, "wide": [7.9, 4.85], "each": [2, 2], "why": "Four lanes, two each way, between the left column of the gateway and the sidewalk on the right. The scan sees no road under the bridge, so the width is read from the photo between the columns, whose places are measured: a guess to about half a metre.", "source": "Photo of 2010 by Geoff Peters, https://commons.wikimedia.org/wiki/File:Granville_Island_Sign_(4720461608).jpg, columns from federal LiDAR 2016", "date": "2026-12-25"}
   ]
 }

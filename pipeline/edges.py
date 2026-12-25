@@ -58,10 +58,19 @@ def refill(v, lost):
     return np.where(seam, ndi.gaussian_filter(v, 1.5), v).astype(np.float32)
 
 
+BANK = .25                                               # m per m: ground this steep is a natural slope, no quay
+
+
+def steep(v):
+    """How steep the ground is, m per m."""
+    return np.hypot(*np.gradient(ndi.gaussian_filter(v, 1.)))
+
+
 def brink(v, sea, hard, inside, reach=16, drop=1.):
     """Paving beside the water where the scan already looks down the quay or onto the boulders at its foot. A lower walk is
-    kept: it is flat, and at least 4 m wide. So is a trail on the shore below a bluff: no quay here stands more than 5 m above the sea."""
-    wet = ndi.distance_transform_edt(~sea); land = np.where(sea | ~hard, -99, v); disk = np.hypot(*np.mgrid[-5:6, -5:6]) <= 5
+    kept: it is flat, and at least 4 m wide. So is a trail on the shore below a bluff: no quay here stands more than 5 m above the sea.
+    The foot of a natural slope is no lost paving either: only level ground within 5 m says how high a quay is."""
+    wet = ndi.distance_transform_edt(~sea); land = np.where(sea | ~hard | (ndi.minimum_filter(steep(v), 3) > BANK), -99, v); disk = np.hypot(*np.mgrid[-5:6, -5:6]) <= 5
     strip = (wet <= 4) & (ndi.distance_transform_edt(~hard) <= 3)              # a few metres of grass between a walk and the water belong to the walk
     near = ~sea & (hard | strip) & (wet <= reach); high = ndi.grey_dilation(land, footprint=disk); gy, gx = np.gradient(ndi.gaussian_filter(v, .7))
     level = ndi.binary_opening((np.hypot(gx, gy) < .12) & (v > CFG["sea_level"] + 1.6), iterations=2); lost = near & ~inside & (high - v > drop) & ~level
@@ -70,10 +79,64 @@ def brink(v, sea, hard, inside, reach=16, drop=1.):
     lost = ndi.binary_dilation(ndi.binary_opening(lost, iterations=1), iterations=2) & near; print("paving at the water's edge brought back to its level:", int(lost.sum()), "m2"); return refill(v, lost | sea), lost
 
 
-def hollows(v, hard, seg, sea, deep=.6, most=6000):
+TREES, BESIDE = 5., 9.          # m above a bridge: no truck is as high. m from the middle of a street to a walk along it
+
+
+def passages(seg, dtm, dsm, room=2.2, reach=45, beyond=25.):
+    """Where people walk or ride through below a street's bridge. The laser sees no floor there, only the ground in front of both ends. -> (floors: places along
+    each passage with the height of its floor, from end to end, and 1 at an end where the scan shows the bridge's edge, led: the lines of those ways, on for `beyond` metres past each end,
+    along: places of ways that go through beside a street)"""
+    at = lambda a, x, y: a[np.clip(((y + OY - Y0) / RES).astype(int), 0, H - 1), np.clip(((x + OX - X0) / RES).astype(int), 0, W - 1)]
+    over = [g for r in seg if r["subtype"] == "road" and r["class"] in HEADED for a, b in flagged(r, "is_bridge") for g in [substring(r["geometry"], a, b, normalized=True)] if g.length > 1]; tree = shapely.STRtree(over)
+    ways = [g for r in seg if r["subtype"] == "road" and r["class"] in ON_FOOT and r["class"] != "steps" and r["subclass"] not in ("sidewalk", "crosswalk") for k, g in split(r) if k == "ground" and g.length > 4]
+    lower = shapely.union_all([g for r in seg if r["subtype"] == "road" and r["class"] in HEADED for k, g in split(r) if k == "ground" and len(tree.query(g, "crosses"))]); shapely.prepare(lower)      # streets that go through below as well
+    ways = [g for g in shapely.get_parts(shapely.line_merge(shapely.union_all(ways))) if g.geom_type == "LineString"] if ways else []; floors, led, along = [], [], []
+    for g in ways:
+        if g.length < 6 or not len(tree.query(g, "crosses")): continue
+        s = np.arange(0, g.length, RES); c = shapely.get_coordinates(shapely.line_interpolate_point(g, s)); d = np.gradient(c, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]; n = np.column_stack([-d[:, 1], d[:, 0]]); top = low = None; spans_ = []
+        for i in tree.query(g, "crosses"):
+            for X in shapely.get_parts(g.intersection(over[i])):
+                m = int(g.project(X.centroid) / RES); t = over[i].project(X.centroid); q = shapely.get_coordinates(shapely.line_interpolate_point(over[i], np.clip(np.arange(t - 2, t + 2.1, RES), 0, over[i].length))); z = float(np.percentile(at(dsm, *q.T), 35))
+                if top is None: top = at(dsm, *c.T); low = np.median([at(dtm, *(c + n * o).T) for o in (-1, -.5, 0, .5, 1)], axis=0)
+                ends, seen = [], []
+                for way in (-1, 1):         # out to where the scan no longer shows the bridge above, for 2 m at least. The crowns of trees in front of it are none
+                    k = m; free = 0
+                    while 0 <= k < len(s) and abs(k - m) < reach / RES and free < 5: free = free + 1 if top[k] < z - 1.4 or top[k] > z + TREES else 0; k += way
+                    ends.append(k - way * free if free >= 5 else None); seen.append(free >= 5 and bool((top[np.clip(np.arange(k - way * 5, k, way), 0, len(s) - 1)] < z - 1.4).all()))
+                if None in ends or ends[1] - ends[0] > 2 * reach / RES: continue
+                f = [low[max(ends[0] - 6, 0):ends[0]], low[ends[1] + 1:ends[1] + 7]]
+                if min(map(len, f)) < 2: continue
+                f = [float(np.median(q)) for q in f]
+                if np.median(shapely.distance(shapely.points(c[ends[0]:ends[1] + 1]), lower)) < BESIDE and np.ptp(c[ends[0]:ends[1] + 1], axis=0).max() > 2: along.append(c[ends[0]:ends[1] + 1]); continue      # beside a street that runs through below as well, and roads.py lays that one with its sidewalks
+                if z - max(f) > room: spans_.append((ends[0], ends[1], *f, *seen))      # else the two meet at one height
+        spans_.sort(); join = []
+        for a, b, fa, fb, sa, sb in spans_:         # two bridges side by side are one passage
+            if join and a - join[-1][1] < 8 / RES: q = join[-1]; join[-1] = [q[0], max(b, q[1]), q[2], fb if b >= q[1] else q[3], q[4], sb if b >= q[1] else q[5]]
+            else: join.append([a, b, fa, fb, sa, sb])
+        for a, b, fa, fb, sa, sb in join: k = np.arange(max(a, 0), min(b + 1, len(s))); clear = np.zeros(len(k)); clear[[0, -1]] = sa, sb; floors.append(np.column_stack([c[k], np.interp(k, [a, b], [fa, fb]), clear])); led.append(substring(g, max(s[k[0]] - beyond, 0), min(s[k[-1]] + beyond, g.length)))
+    return floors, led, along
+
+
+def floored(v, floors, wide=2.5, side=2.5):
+    """The floor of every passage, as wide as a path and level from side to side. Passages next to each other share one floor. Beside it the land rises again to what the scan has there."""
+    if not floors: return v
+    from scipy.spatial import cKDTree
+    area = burn([shapely.LineString(f[:, :2]).buffer(wide, cap_style="flat") for f in floors if len(f) > 1], 1.0) > 0; area = ndi.binary_closing(np.pad(area, 6), np.ones((3, 3)), iterations=3)[6:-6, 6:-6] | area      # strips up to 6 m apart
+    d = ndi.distance_transform_edt(~area); j, i = np.nonzero(d < side); p = np.vstack(floors); q, k = cKDTree(p[:, :2]).query(np.column_stack([i + .5 + X0 - OX, j + .5 + Y0 - OY]), k=min(4, len(p))); w = 1 / np.maximum(q, .3) ** 2; z = (p[k, 2] * w).sum(1) / w.sum(1)
+    t = np.clip(d[j, i] / side, 0, 1); v = v.copy(); v[j, i] = z + (np.maximum(v[j, i], z) - z) * t * t * (3 - 2 * t); print("passages below bridges:", len(floors), [(round(f[:, 0].mean()), round(f[:, 1].mean()), round(float(f[0, 2]), 1), round(float(f[-1, 2]), 1)) for f in floors]); return v.astype(np.float32)
+
+
+def let_by(v, land, led, wide=2., side=2.):
+    """A street that comes down from its bridge lifts the land beside it, but not the path that comes out from below right there. `land`: the heights before the streets were laid."""
+    if not led: return v
+    d = ndi.distance_transform_edt(~(burn([g.buffer(wide) for g in led], 1.0) > 0)); return (v - np.maximum(v - land, 0) * np.clip((v - land - .4) / .4, 0, 1) * np.clip(1 - d / side, 0, 1)).astype(np.float32)
+
+
+def hollows(v, hard, seg, sea, deep=.6, most=6000, led=()):
     """Closed hollows in paving: sunken courts, light wells, ramps of parkades, holes of building sites. Nobody can roll out of
     one without a wall or a gate, so none of them is ground. The same goes for trenches up to 26 m wide beside a street: ramps and
-    light wells that open into a building. Hollows with a street or a railway in them are real."""
+    light wells that open into a building. Hollows with a street or a railway in them are real, and so are those that a path leads through
+    on its way below a bridge (`led`, see passages): such a path once ended in front of an underpass that was filled with earth."""
     low = v[::2, ::2]; full = ndi.grey_closing(low, 61)                       # up to 120 m wide, then sink onto the land until only what is closed all round stays full
     for _ in range(90):
         new = np.maximum(low, ndi.grey_erosion(full, 3))
@@ -84,7 +147,9 @@ def hollows(v, hard, seg, sea, deep=.6, most=6000):
     size = np.bincount(lab.ravel(), minlength=n + 1); most_ = np.concatenate([[0], ndi.maximum(depth, lab, k)]); paved = np.bincount(lab.ravel(), hard.ravel(), n + 1); street = np.bincount(lab.ravel(), keep.ravel(), n + 1)
     rail = burn([g.buffer(14) for r in seg if r["subtype"] == "rail" for k, g in split(r) if k == "ground"], 1.0); town = burn([r["geometry"].buffer(45) for r in seg if r["subtype"] == "road" and r["class"] in ("primary", "secondary", "tertiary", "residential", "unclassified")], 1.0)
     trench = (np.repeat(np.repeat(ndi.grey_closing(low, 13), 2, 0), 2, 1) - v > 1) & town & hard & ~rail & ~sea
-    fill = (most_ > deep) & (size < most) & (size > 12) & (paved > .6 * size) & (street < 12); fill[0] = False; lost = ndi.binary_dilation(fill[lab] | trench, iterations=4) & ~keep & ~sea
+    fill = (most_ > deep) & (size < most) & (size > 12) & (paved > .6 * size) & (street < 12); fill[0] = False; lost = fill[lab] | trench
+    if len(led): way = burn([g.buffer(1.5) for g in led], 1.0) > 0; part, n = ndi.label(lost | way); lost &= ~np.isin(part, np.setdiff1d(np.unique(part[way]), 0)); keep |= ndi.binary_dilation(way, iterations=5)
+    lost = ndi.binary_dilation(lost, iterations=4) & ~keep & ~sea
     print("closed hollows in paving:", int(fill.sum()), "covering", int(size[fill].sum()), "m2, trenches beside streets", int(trench.sum()), "m2"); return refill(v, lost), lost
 
 

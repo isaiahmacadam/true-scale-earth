@@ -46,6 +46,7 @@ def layer(name):
         slope = shapely.union_all([shapely.make_valid(Polygon(q["outline"])) for q in json.loads(file.read_text())["slopes"]]) if file.exists() else Polygon()
         for r in rows:
             if r["class"] == "ocean" and not (extra.is_empty and slope.is_empty): r["geometry"] = shapely.make_valid(r["geometry"]).union(slope).difference(extra)
+    if name == "segment": underpasses(rows)
     return rows
 
 
@@ -124,6 +125,31 @@ def beside_stairs(x, y, room=.35):
 
 
 _raised = None
+ON_FOOT = ("footway", "path", "cycleway", "pedestrian", "track", "bridleway")
+HEADED = ("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street")
+
+
+def underpasses(seg):
+    """Maps call it a tunnel where a walk or a bike path leads below a street, also where that street stands on a bridge of its own. Such a place is
+    open at both ends, and people go through: it is ground like the path in front of it. Notes those stretches, from 0 to 1, in `open` of each way.
+    Where the scan shows no way down in front of it, step 03 says so (`closed` in passages.json), and it stays a tunnel: better none than one across the street."""
+    import shapely
+    file = CACHE / "passages.json"; closed = json.loads(file.read_text()).get("closed", []) if file.exists() else []
+    over = [substring(s["geometry"], a, b, normalized=True) for s in seg if s["subtype"] == "road" and s["class"] in HEADED for a, b in flagged(s, "is_bridge")]; tree = shapely.STRtree(over)
+    for s in seg:
+        if s["subtype"] != "road" or s["class"] not in ON_FOOT: continue
+        s["open"] = [[a, b] for a, b in flagged(s, "is_tunnel") if s["id"] not in closed and len(tree.query(substring(s["geometry"], a, b, normalized=True), "crosses"))]
+
+
+def closed(seg, floors, near=3, short=6):
+    """The ways whose stretch below a bridge has no floor. `floors`: places along every passage that the scan shows (edges.passages)."""
+    import shapely
+    known = shapely.multipoints(np.array([p[:2] for p in floors]).reshape(-1, 2)).buffer(near); return [s["id"] for s in seg for a, b in s.get("open") or [] if substring(s["geometry"], a, b, normalized=True).difference(known).length > short]
+
+
+def tunnels(s):
+    """The stretches of a way that run through a real tunnel, not through an open underpass."""
+    return [t for t in flagged(s, "is_tunnel") if list(t) not in (s.get("open") or [])]
 
 
 def split(s, measured=True):
@@ -132,11 +158,12 @@ def split(s, measured=True):
     global _raised
     if _raised is None: f = CACHE / "raised.json"; _raised = json.loads(f.read_text()) if f.exists() else {}
     ln = s["geometry"]; key = "rail_flags" if s["subtype"] == "rail" else "road_flags"
-    cuts = [("tunnel", a) for a in flagged(s, "is_tunnel", key) + flagged(s, "is_covered", key)] + [("bridge", a) for a in flagged(s, "is_bridge", key)]
+    open_ = s.get("open") or []
+    cuts = [("tunnel", a) for a in flagged(s, "is_tunnel", key) + flagged(s, "is_covered", key) if list(a) not in open_] + [("bridge", a) for a in flagged(s, "is_bridge", key)]
     if measured: cuts = [(a[2] if len(a) > 2 else "bridge", a[:2]) for a in _raised.get(s["id"], [])] + cuts
     for lv in s["level_rules"] or []:
         # a railway below the street runs in a tunnel, also where its other end is a bridge
-        if lv["value"] < 0 and (not cuts or s["subtype"] == "rail"): cuts.append(("tunnel", lv["between"] or [0, 1]))
+        if lv["value"] < 0 and not open_ and (not cuts or s["subtype"] == "rail"): cuts.append(("tunnel", lv["between"] or [0, 1]))
     up = [lv for lv in s["level_rules"] or [] if lv["value"] > 0] if s["class"] == "service" else []
     if up and (not flagged(s, "is_bridge", key) or max(lv["value"] for lv in up) > 1): cuts = [("tunnel", lv["between"] or [0, 1]) for lv in up] + cuts      # inside or on top of a car park: not modelled
     if not cuts: return [("ground", ln)]

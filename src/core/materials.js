@@ -28,13 +28,14 @@ export function groundMaterial() {
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
       const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
-      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; bool bar_ = m == 32; if (bar_) m = 4;
+      int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; float lay_ = vAng; bool bar_ = m == 32; if (bar_) m = 4;
       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
       vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (hfbm(p * .45) - .5) * 3.4 + (hnoise(p * 2.7) - .5) * 1.5 + (hnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
 ${WAYS}
       vec3 sf = SURF[m];
       if (vert > .5) q = vec2(dot(p, vec2(-N.z, -N.x)) + (m > 11 && m < 15 ? vAng / 3.1415927 * (m == 13 ? 2.4 : 4.) : 0.), vW.y);      // along the wall; built walls say where their stones begin
       else if (m == 0 || m == 2 || m == 4 || m == 5 || m == 10 || m == 17) q = p;                   // asphalt, grass and sand have no direction
+      else if (m == 1 && vHub.x > 0.) bend(p, lay_, q);
       else { float c = cos(vAng), s = sin(vAng); q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y); }
       if (m == 25) q = q.yx;                                          // boards lie across the walk
       vec2 uv = q / sf.y;
@@ -52,7 +53,7 @@ ${WAYS}
       col *= hue * sf.z * mix(.86, 1.12, macro * 1.05) * mix(.96, 1.04, mid);
       float r = det.b;
       vec2 wear_ = vec2(0.);
-      if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, m == 17, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
+      if (vert < .5) { vec2 dx = dFdx(p), dy = dFdy(p); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, m == 17, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
       if (m == 0 || m == 17 || m == 5) {
         float oil = smoothstep(.45, .7, vnoise(p * .13)); if (oil > 0.) oil *= smoothstep(.62, .85, vnoise(p * .9 + 40.));
         col *= 1. - oil * .28; r -= oil * .12;
@@ -141,7 +142,7 @@ ${GRIME}
 ${SANDY}
       col = mix(col, vec3(.235, .195, .095) * (.6 + .8 * vnoise(p * 23.)), dry_ * .6);
       diffuseColor.rgb = col; rough_ = clamp(r, .03, 1.); float ao = skyOpen(vW); occ = ambient(ao); occS = mix(ao, 1., .2) * mix(1., .75, pud);
-      float ang_ = (m == 0 || m == 5 || m == 17) ? 0. : vAng, ca = cos(ang_), sa = sin(ang_); gN = vert > .5 ? normalize(N + vec3(-N.z, 0., N.x) * nx.x + vec3(0., nx.y, 0.)) : normalize(N + vec3(ca * nx.x - sa * nx.y, 0., -(sa * nx.x + ca * nx.y))); if (crag > 0.) gN = normalize(mix(gN, bump_, crag));
+      float ang_ = (m == 0 || m == 5 || m == 17) ? 0. : lay_, ca = cos(ang_), sa = sin(ang_); gN = vert > .5 ? normalize(N + vec3(-N.z, 0., N.x) * nx.x + vec3(0., nx.y, 0.)) : normalize(N + vec3(ca * nx.x - sa * nx.y, 0., -(sa * nx.x + ca * nx.y))); if (crag > 0.) gN = normalize(mix(gN, bump_, crag));
       if (m == 31) gN = normalize(gN + vec3(tip_.x, 0., tip_.y)); if (film_ > 0.) gN = normalize(mix(gN, vec3(0., 1., 0.), film_ * .85));
       occ *= relief(gN, N);
       if (film > .02 || pud > .02) { float F; vec3 v_ = normalize(vW - cameraPosition), w_ = wetSeen(vW, normalize(mix(N, gN, mix(.09, .5, pud) * exp(-dist * .05))), v_, film, pud, ao, F); emi += w_ * F; col *= 1. - F; diffuseColor.rgb = col; occS *= 1. - min(film + pud, 1.); lampy = 1. - min(film + pud, 1.); }
