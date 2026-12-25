@@ -5,6 +5,7 @@
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
+import { little } from '../core/bits.js';
 import { piece } from '../core/piece.js';
 import { U, patch } from '../core/shared.js';
 import { SHORE, SURF } from './shore.js';
@@ -26,32 +27,39 @@ const rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b
 // The fourth part of the leaf map. near: how much of the square metres around a point is paved, blurred, so that its middle value runs
 // along the edge; park: how much of the paving a few metres around is a path, and nothing where a street or a square is as near: only in a park does grass creep over an edge; worn: places that feet and roots keep bare.
 export class Wear {
-  constructor(city) { this.city = city; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.road = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); }
+  constructor(city) { this.city = city; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.road = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); this.work = null; }
   edges() {      // the squares through which an edge runs count for the part of them that is paved
     const { hard, city: { tiles, man } } = this, e = man.grid || man.extent, S = man.tile; for (const [id, t] of tiles) { if (!t.rim) continue; const [i, j] = id.split('_').map(Number), u = e[0] + i * S - this.x + HALF, v = e[1] + j * S - this.y + HALF; if (u > N || v > N || u < -S || v < -S) continue;
       for (const r of t.rim) { const k = r >>> 5, a = u + k % 400, b = v + (k / 400 | 0); if (a >= 0 && b >= 0 && a < N && b < N) hard[Math.floor(b) * N + Math.floor(a)] = (r & 31) / 16; } }
   }
-  blur(a, times, mid = 2) {
+  *blur(a, times, mid = 2) {
     const b = this.tmp, all = mid + 2; for (let n = 0; n < times; n++) {
       for (let k = 0; k < N * N; k += N) { const z = k + N - 1; b[k] = (a[k] + a[k] * mid + a[k + 1]) / all; for (let i = k + 1; i < z; i++) b[i] = (a[i - 1] + a[i] * mid + a[i + 1]) / all; b[z] = (a[z - 1] + a[z] * mid + a[z]) / all; }
-      for (let j = 0; j < N; j++) { const k = j * N, e = k + N, l = j ? -N : 0, r = j < N - 1 ? N : 0; for (let i = k; i < e; i++) a[i] = (b[i + l] + b[i] * mid + b[i + r]) / all; }
+      for (let j = 0; j < N; j++) { const k = j * N, e = k + N, l = j ? -N : 0, r = j < N - 1 ? N : 0; for (let i = k; i < e; i++) a[i] = (b[i + l] + b[i] * mid + b[i + r]) / all; } yield;
     }
   }
   spot(x, y, r, much) { const u = x - this.x + HALF, v = y - this.y + HALF; for (let j = Math.max(0, Math.floor(v - r)); j <= Math.min(N - 1, v + r); j++) for (let i = Math.max(0, Math.floor(u - r)); i <= Math.min(N - 1, u + r); i++) { const w = much * Math.min(1, 1.6 * (1 - Math.hypot(i + .5 - u, j + .5 - v) / r)); if (w > this.worn[j * N + i]) this.worn[j * N + i] = w; } }
   // all that the map is made of, tile by tile: is it still the same after a tile has come or gone somewhere?
   parts(x, y) { return this.city.near(x, y, HALF * 1.5).flatMap((t) => [t.foot, t.rim, t.trees, t.objs]); }
+  // Says when there is a new map. All of it at once took 6 ms on a fast Mac and 30 on a phone, every 28 m, so it comes in small steps, and until it is done the last one stays
   update(x, y) {
-    const { city } = this; if (this.at && Math.hypot(x - this.x, y - this.y) < STEP) {      // the exact ground of a tile comes after the tile itself
+    const { city } = this, far = this.at ? Math.hypot(x - this.x, y - this.y) : 1e9; if (this.work && far < HALF) return this.go();
+    if (far < STEP) {      // the exact ground of a tile comes after the tile itself
       if (this.version === city.version && this.floors === city.floors || ++this.wait <= (this.any ? 30 : 8)) return false; this.version = city.version; this.floors = city.floors; this.wait = 0;
       const now = this.parts(this.x, this.y); if (now.length === this.of.length && now.every((p, i) => p === this.of[i])) return false;
     }
-    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; this.of = this.parts(this.x, this.y); const { hard, park, road, worn } = this, { man, tiles } = city; worn.fill(0); let any = 0;
+    this.x = Math.round(x); this.y = Math.round(y); this.at = true; this.version = city.version; this.floors = city.floors; this.wait = 0; this.of = this.parts(this.x, this.y); this.work = this.making(); return this.go(far >= HALF);
+  }
+  go(all) { if (!little(this.work, all)) return false; this.work = null; return true; }
+  *making() {
+    const { hard, park, road, worn, city, city: { man, tiles } } = this; worn.fill(0); let any = 0;
     // a tile at a time, as foot() in city/foot.js looks up one place
     const S = man.tile, [e0, e1] = man.grid || man.extent, line = (from, e) => Array.from({ length: N }, (_, i) => { const p = from - HALF + i + .5, k = Math.floor((p - e) / S); return [k, Math.min(399, p - e - k * S | 0)]; }), across = line(this.x, e0), up = line(this.y, e1);
-    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; road[k] = m === 255 ? 0 : BARE[m] & ~WALK[m]; } }
-    if (any) { this.edges(); this.blur(hard, 1, 6); this.blur(park, 6); this.blur(road, 2); for (const t of city.near(x, y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } }
+    for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; road[k] = m === 255 ? 0 : BARE[m] & ~WALK[m]; } if (j % 32 === 31) yield; }
+    if (any) { this.edges(); yield* this.blur(hard, 1, 6); yield* this.blur(park, 6); yield* this.blur(road, 2); for (const t of city.near(this.x, this.y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } yield; }
+    // the picture and its place change in one go
     this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900) * Math.max(0, 1 - road[k] * 6); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
-    TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); piece(map, d, N, N, 0, N * 3); return true;
+    TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); piece(map, d, N, N, 0, N * 3);
   }
 }
 

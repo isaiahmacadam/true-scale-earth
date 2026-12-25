@@ -5,6 +5,7 @@ import { inside } from '../city/terrain.js';
 import { AROUND } from './litter.js';
 import { crowd, Marsh, shore } from './marsh.js';
 import { Trailside } from './trailside.js';
+export { padMaterial } from './marsh.js'; export { plateMaterial } from './trailside.js';      // for soon.js
 
 const EARTH = [0, .62, 1], KEEP = 4.6;                 // how earthy grey gravel, forest gravel and bare earth look; m of paving kept where a trail meets it, on a map that doesn't say where the paved ways run
 

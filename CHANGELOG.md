@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
 - Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
 - Sidewalks reach the curb: no more strips of grass two hands wide between them, and where trees stand the strip is as wide as they need.
@@ -12,6 +13,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Plazas are one floor from edge to edge. Strips of asphalt no longer cut through the paving where a bike path or a footpath crosses, unless the scan shows such a strip.
 - Shrubs in parks look grown, not clipped into balls, and keep off paths, steps and water.
 - People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
+- The first forest, beach or alley of a ride no longer holds the picture for a moment on Macs and iPhones: what grows and lies there is prepared on the start page.
 - Rides are smoother: a hand-made building you ride up to is put together in small steps, where it used to hold up a single picture.
 - Smoother near the water and in parks, most of all on phones: finding out which buildings stand hidden behind others takes about a tenth of the time.
 - Riding takes less work: the smallest ripples of the sea are only worked out while there is water in sight. A picture of a ride on High at 1080p takes 1 to 2 ms less on an M5.

@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { INKS, KINDS, TAGS, THROWS, drawings } from '../src/world/graffiti.js'; import { THINGS, sidesOf } from '../src/world/rough.js'; import { belongings } from '../src/world/worn.js';
+import { INKS, KINDS, TAGS, THROWS, drawings, spray } from '../src/world/graffiti.js'; import { THINGS, sidesOf } from '../src/world/rough.js'; import { belongings } from '../src/world/worn.js';
 
 // Rough streets and alleys, see docs/OLD-STREETS.md
 const city = new URL('../cities/vancouver/', import.meta.url), R = { ...JSON.parse(readFileSync(new URL('rough-walls.json', city))), ...JSON.parse(readFileSync(new URL('rough.json', city))) };
@@ -27,6 +27,14 @@ test('an alley stays open: 3 m are free beside whatever stands there', () => {
 
 test('the things are of a kind that can be drawn, with four sides to bump into', () => { assert.ok(R.things.every((t) => THINGS[t[3]])); const s = sidesOf(R.things, () => 3).length / 20; assert.ok(s === R.things.filter((t) => THINGS[t[3]] !== 'torn bags').length, `${s}`); });
 
+test('a piece of paint takes 32 bytes, and size, kind, drawing and colour come out of them as they went in', () => {
+  const list = [[1488.4, -419.84, 9.74, 88.6, .88, .44, 0, 24, 0, 0], [-5.2, 7.9, 3, 271.3, 5.34, 2.88, 1, 15, 3, 11], [12, 13, 4, 0, 3.4, .5, 4, 1, '8c8378', 0]], added = [], g = spray({ add: (m) => added.push(m) }, list).geometry, A = (k) => g.attributes[k].array;
+  assert.equal(added.length, 1); assert.equal(g.instanceCount, 3); assert.equal(['at', 'what', 'one', 'two'].reduce((n, k) => n + A(k).byteLength, 0), 3 * 32);
+  list.forEach(([x, y, z, a, w, h, kind, k, one], i) => {
+    [x, z, -y, a * Math.PI / 180].forEach((v, j) => assert.equal(A('at')[i * 4 + j], Math.fround(v))); assert.deepEqual([...A('what').subarray(i * 4, i * 4 + 4)], [Math.round(w * 1000), Math.round(h * 1000), kind + k * 8, i * 3 + i]);
+    assert.equal(Buffer.from(A('one').subarray(i * 4, i * 4 + 3)).toString('hex'), (typeof one === 'number' ? INKS[one] : `#${one}`).slice(1)); const s = g.boundingSphere; assert.ok(Math.hypot(x - s.center.x, z - s.center.y, -y - s.center.z) + Math.hypot(w, h) / 2 < s.radius);
+  });
+});
 test('the letters are lines of ink with empty space around them', () => { const d = drawings(); let ink = 0; for (const v of d) ink += v > 127; assert.ok(ink / d.length > .03 && ink / d.length < .5, `${ink / d.length}`); });
 
 test('whoever reads the leaf map cuts it into the same number of parts', () => {
