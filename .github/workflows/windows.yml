@@ -51,5 +51,3 @@ jobs:
           node tools/check-safari.mjs || true
         env:
           MOST: 240
-      - run: |
-          for f in look-*.png; do sips -z 40 64 -s format bmp "$f" --out s.bmp > /dev/null; echo "colours $f $(node -e 'const b=require("fs").readFileSync("s.bmp"),o=b.readUInt32LE(10),w=b.readInt32LE(18),H=b.readInt32LE(22),h=Math.abs(H),n=b.readUInt16LE(28)/8,s=Math.ceil(w*n/4)*4;let t="";for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=o+(H>0?h-1-y:y)*s+x*n;t+=[b[p+2],b[p+1],b[p]].map((v)=>(v>>4).toString(16)).join("")}console.log(w,h,t)')"; done
