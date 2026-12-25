@@ -1,0 +1,25 @@
+# Sends a report from the website in real Safari and in Chrome, on a Mac of GitHub, and looks whether it reached the inbox complete: tools/check-send.mjs. The report is marked as a test and deleted again.
+# By hand: Actions, Send, Run workflow. Free for public projects.
+name: Send
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/project-thread-619oqs]
+permissions:
+  contents: read
+concurrency: send
+jobs:
+  send:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: sudo safaridriver --enable
+      - run: node tools/check-send.mjs
+        env:
+          KEY: ${{ secrets.INBOX_KEY }}

@@ -1,0 +1,34 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Sends a report from the website the way a player does, in Safari or Chrome on a Mac, and looks in the inbox whether it came complete: the note, the kind, every line of the sheet and the picture.
+// It is marked as a test and deleted again. It looks for its own report only and says nothing about any other.
+// usage, on a Mac: sudo safaridriver --enable, once, then KEY=... node tools/check-send.mjs [safari,chrome]        AT=https://truescale.earth/ is where it plays
+import { spawn } from 'node:child_process'; import { join } from 'node:path'; import { INBOX } from '../src/settings.js';
+
+const AT = process.env.AT || 'https://truescale.earth/', KEY = { Authorization: `Bearer ${process.env.KEY}` }, MOST = 300, wrong = [], wait = (ms) => new Promise((go) => setTimeout(go, ms)); if (!INBOX || !process.env.KEY) { console.log('WRONG there is no inbox, or no key for it'); process.exit(1); }
+const BROWSERS = { safari: { start: ['safaridriver', '-p'], wish: { browserName: 'safari' } }, chrome: { start: [join(process.env.CHROMEWEBDRIVER || '', 'chromedriver'), '--port='], wish: { browserName: 'chrome', 'goog:chromeOptions': { args: ['--window-size=1440,900', '--enable-unsafe-swiftshader'] } } } };
+const ELEMENT = 'element-6066-11e4-a52e-4f735466cecf';
+
+async function send(name, port) {
+  const { start: [program, flag], wish } = BROWSERS[name], bad = (t) => wrong.push(`${name}: ${t}`), driver = spawn(program, flag.endsWith('=') ? [flag + port] : [flag, String(port)], { stdio: 'ignore' }); let at; driver.on('error', () => bad('there is no driver for it here'));
+  const ask = async (how, path, body, ms = 90000) => { const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: how, body: body && JSON.stringify(body), headers: { 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms) }), { value } = await r.json(); if (value?.error) throw new Error(`${value.error}: ${value.message}`.slice(0, 300)); return value; };
+  const run = (script) => ask('POST', `${at}/execute/sync`, { script, args: [] }), until = async (what, script, s) => { for (const t = Date.now(); Date.now() - t < s * 1000; await wait(500)) { const v = await run(script).catch(() => null); if (v) return v; } throw new Error(`it waited ${s} s for ${what}`); };
+  const find = async (css) => (await ask('POST', `${at}/element`, { using: 'css selector', value: css }))[ELEMENT], press = async (css) => ask('POST', `${at}/element/${await find(css)}/click`, {});
+  try {
+    for (let i = 0; i < 60; i++) if (await ask('GET', '/status').then((v) => v.ready !== false, () => false)) break; else await wait(250);
+    const s = await ask('POST', '/session', { capabilities: { alwaysMatch: { ...wish, pageLoadStrategy: 'none' } } }); at = `/session/${s.sessionId}`; await ask('POST', `${at}/window/rect`, { width: 1440, height: 900 }).catch(() => {}); await ask('POST', `${at}/url`, { url: AT });
+    const t = Date.now(); await until('the city', 'return !!window.game?.way?.ready', MOST); console.log(`${s.capabilities.browserName} ${s.capabilities.browserVersion}: the city shows after ${Math.round((Date.now() - t) / 1000)} s`); await press('.go'); await wait(8000);
+    await run('window.game.pause(true)'); await until('the pause', "return !!document.querySelector('.paused .report')", 30); await press('.paused .report'); await until('the sheet', "return !!document.querySelector('.tell.form textarea')", 30); await press('.tell [data-kind=other]');
+    const note = `TEST ${Date.now()} from ${name}, deletes itself. Ça va? "Yes" & <b>`; await ask('POST', `${at}/element/${await find('.tell textarea')}/value`, { text: note });
+    const sheet = await run("const i = document.querySelector('.tell .shot img'), c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 64; c.height = 36; let far = 0; if (i) { x.drawImage(i, 0, 0, 64, 36); const d = x.getImageData(0, 0, 64, 36).data, l = []; for (let k = 0; k < d.length; k += 4) l.push(d[k] + d[k + 1] + d[k + 2]); far = (Math.max(...l) - Math.min(...l)) / 3; } return { yes: document.querySelector('.tell .yes').textContent, wide: i?.naturalWidth, high: i?.naturalHeight, far, facts: [...document.querySelectorAll('.tell dt')].map((e) => [e.textContent, e.nextElementSibling.textContent]) }");
+    if (sheet.yes !== 'Send') bad(`the button says "${sheet.yes}"`); if (!sheet.wide) bad('the sheet has no picture'); else if (sheet.far < 40) bad(`the picture shows next to nothing: light and dark differ by ${Math.round(sheet.far)} of 255`);
+    await press('.tell .yes'); await until('the answer', "return document.querySelector('.tell.sent, .tell.saved')?.className", 60).then(async (c) => { if (!c.includes('sent')) bad(`it was not sent: ${await run("return document.querySelector('.tell').innerText")}`); });
+    // the inbox has it, whole
+    const list = await fetch(`${INBOX}list`, { headers: KEY }).then((a) => { if (!a.ok) throw new Error(`the inbox answers ${a.status}`); return a.json(); }), mine = list.filter((r) => r.note === note); if (mine.length !== 1) return bad(`the inbox holds it ${mine.length} times`); const [r] = mine;
+    if (r.kind !== 'other') bad(`its kind is ${r.kind}`); for (const [k, v] of sheet.facts) if (r.facts.find(([n]) => n === k)?.[1] !== v) bad(`"${k}" did not come as the sheet showed it`); for (const k of ['Place', 'Spot', 'In the game', 'Version', 'Device', 'Screen']) if (!r.facts.some(([n]) => n === k)) bad(`"${k}" is missing`);
+    const b = r.pictured ? new Uint8Array(await fetch(`${INBOX}picture/${r.n}`, { headers: KEY }).then((a) => a.arrayBuffer())) : new Uint8Array(0); let size = null; for (let i = 2; i + 9 < b.length && b[i] === 255; i += 2 + b[i + 2] * 256 + b[i + 3]) if (b[i + 1] >= 0xc0 && b[i + 1] <= 0xc2) { size = [b[i + 7] * 256 + b[i + 8], b[i + 5] * 256 + b[i + 6]]; break; }
+    if (String(size) !== `${sheet.wide},${sheet.high}` || b.at(-2) !== 255 || b.at(-1) !== 0xd9) bad(`the picture came as ${size}, ${b.length} bytes, the sheet had ${sheet.wide},${sheet.high}`);
+    console.log(`${name}: arrived with a picture of ${size?.join(' by ')}, ${Math.round(b.length / 1000)} KB, and\n${r.facts.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`); const gone = await fetch(`${INBOX}done/${r.n}`, { method: 'POST', headers: KEY }); if (gone.status !== 204) bad(`the test was not deleted: ${gone.status}`);
+  } catch (e) { bad(e.message); } finally { if (at) await ask('DELETE', at, null, 10000).catch(() => {}); driver.kill(); }
+}
+let port = 5400 + Math.floor(Math.random() * 500); for (const name of (process.argv[2] || 'safari,chrome').split(',')) await send(name, port++);
+console.log(wrong.length ? wrong.map((w) => `WRONG ${w}`).join('\n') : 'a report from the website arrives complete'); process.exit(wrong.length ? 1 : 0);
