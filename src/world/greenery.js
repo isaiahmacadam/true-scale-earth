@@ -2,6 +2,7 @@
 // Greenery that the map does not know: thick shrubs, clipped ones, single trees. A city lists it in cities/<city>/greenery.json,
 // every place with its source. A bed is a line along its front, how deep it goes back from there, and how high its shrubs grow in front
 // and at the back; where each one stands follows from the place, so it is there again when you come back. 3D made with: Claude Opus 5.6
+import { bluffs } from './bluffs.js';
 const chance = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 
 // The shrubs of a bed: [{ x, y, w, h, k }], w and h in metres, k as THINGS in gardens.js. `share`: how much of the bed they fill
@@ -38,6 +39,7 @@ export const planted = (list, height) => [
 ];
 // the list of this city, if it has one, planted once its gardens are there
 export async function green(gardens) {
+  gardens.bluffs = bluffs(gardens).catch((e) => console.warn('bluffs', e));
   const { city, terrain, man } = gardens, file = man.own('greenery.json'); if (!file) return; const { default: list } = await file();
   for (const p of list.places) gardens.own([...grown({ places: [p] }), ...single({ places: [p] })]); city.plant(planted(list, (x, y) => terrain.ground(x, y))); city.redrawTrees();
 }
