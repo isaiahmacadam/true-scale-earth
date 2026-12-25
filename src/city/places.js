@@ -21,7 +21,8 @@ export const areaAt = (place, x, y) => place.areas.findLast((a) => a.outline ===
 // everything wrong with one entry of places.json, in plain words
 export function problems(id, place, { scan = false, sources = [] } = {}) {
   const bad = [], day = /^20\d\d-\d\d-\d\d$/, link = /^https:\/\//, say = (text) => bad.push(`${id}: ${text}`);
-  if (!/^(latest|hidden|[0-9a-f]{40})$/.test(place.show)) say('"show" must be latest, hidden, or the full id of the last checked commit');
+  if (!/^(latest|hidden|building|[0-9a-f]{40})$/.test(place.show)) say('"show" must be latest, building, hidden, or the full id of the last checked commit');
+  if (!place.name) say('needs the name that the start page shows');
   if (place.checked !== null && !/^[0-9a-f]{40}$/.test(place.checked)) say('"checked" must be null or the full id of a commit');
   if (place.areas?.[0]?.outline !== 'all') { say('the first area must have the outline "all"'); return bad; }
   for (const a of place.areas) {

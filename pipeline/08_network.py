@@ -91,7 +91,7 @@ if __name__ == "__main__":
         """A path straight up or down a cliff: the map marks lookouts and old stairs there, but nobody can walk or ride on it."""
         t = shapely.get_coordinates(shapely.line_interpolate_point(q, np.arange(0, q.length, 1.))); j, i = np.clip((t[:, 1] + OY - Y0).astype(int), 0, land.shape[0] - 1), np.clip((t[:, 0] + OX - X0).astype(int), 0, land.shape[1] - 1); z = land[j, i]
         return len(z) > 3 and np.abs(z[3:] - z[:-3]).max() > 3.9 and not over.intersects(q)
-    rim = G["sea"].boundary; shapely.prepare(rim); jumps = []
+    rim = LineString() if G["sea"].is_empty else G["sea"].boundary; shapely.prepare(rim); jumps = []      # a town in the mountains has no sea, and nothing has no boundary
     def ashore(q):
         """A path that the map leads off a high quay, onto a dock or into the water, without a ramp: it ends at the quay."""
         if not rim.intersects(q): return [q]

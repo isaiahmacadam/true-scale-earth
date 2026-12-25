@@ -15,6 +15,7 @@ OUT.mkdir(parents=True, exist_ok=True)
 
 X0, Y0, X1, Y1 = CFG["extent"]
 OX, OY = CFG["origin"]
+BASE = CFG.get("base", 0)                    # m above the sea that count as zero here. A mountain town needs it: the files keep heights up to 635 m above it
 _off = [(v - CFG.get("grid", CFG["extent"])[i % 2]) % 400 for i, v in enumerate(CFG["extent"])]
 if any(_off): raise SystemExit(f"cities/{CITY}/city.json: every side of `extent` has to lie on the tile lines, 400 m apart, counted from `grid`. They are off by {_off} m, and the ground would be missing in places.")
 RES = 0.5                                   # raster cell size

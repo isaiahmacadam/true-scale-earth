@@ -15,7 +15,7 @@ def tile(path):
     wet = np.zeros(W * H, bool)
     with laspy.open(path) as f:
         for p in f.chunk_iterator(4_000_000):
-            x, y, z = np.asarray(p.x), np.asarray(p.y), np.asarray(p.z, np.float32)
+            x, y, z = np.asarray(p.x), np.asarray(p.y), np.asarray(p.z, np.float32) - BASE
             c = np.asarray(p.classification)
             ok = (x >= X0) & (x < X1) & (y >= Y0) & (y < Y1) & (c != 7) & (c != 18) & (z < ZMAX) & (z > -8)
             x, y, z, c = x[ok], y[ok], z[ok], c[ok]
@@ -44,7 +44,7 @@ def echoes(path):
     every, many = np.zeros(n, np.int32), np.zeros(n, np.int32)
     with laspy.open(path) as f:
         for p in f.chunk_iterator(4_000_000):
-            x, y, z, c = np.asarray(p.x), np.asarray(p.y), np.asarray(p.z, np.float32), np.asarray(p.classification)
+            x, y, z, c = np.asarray(p.x), np.asarray(p.y), np.asarray(p.z, np.float32) - BASE, np.asarray(p.classification)
             ok = (x >= X0) & (x < X1) & (y >= Y0) & (y < Y1) & (c != 7) & (c != 18) & (z < ZMAX) & (c != 2)
             x, y, z, r = x[ok], y[ok], z[ok], np.asarray(p.number_of_returns)[ok]; j, i = ((y - Y0) / RES).astype(int), ((x - X0) / RES).astype(int)
             up = z - dtm[j, i] > 2.2; k = (j[up] // 2) * w + i[up] // 2; every += np.bincount(k, minlength=n).astype(np.int32); many += np.bincount(k[r[up] > 1], minlength=n).astype(np.int32)

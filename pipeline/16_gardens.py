@@ -287,7 +287,7 @@ class Gardens:
 
 def write(g, S=400, name="gardens.bin", source="property lines: parcels, City of Vancouver open data. Hedges, fences, walks, plants, poles and bins are guesses made by rules."):
     """Grouped by the tiles of the map. Places in centimetres / 5 from the corner of the tile."""
-    x0, y0 = CFG["grid"][0] - OX, CFG["grid"][1] - OY; key = lambda x, y: (math.floor(x / S - x0 / S), math.floor(y / S - y0 / S)); tiles = collections.defaultdict(lambda: ([], [], []))
+    x0, y0 = (CFG.get("grid", CFG["extent"])[k] - o for k, o in enumerate((OX, OY))); key = lambda x, y: (math.floor(x / S - x0 / S), math.floor(y / S - y0 / S)); tiles = collections.defaultdict(lambda: ([], [], []))
     for l in g.lines: tiles[key(*l[:2])][0].append(l)
     for t in g.things: tiles[key(*t[:2])][1].append(t)
     for p in g.poles: tiles[key(*p[:2])][2].append(p)

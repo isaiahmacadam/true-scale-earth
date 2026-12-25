@@ -1,0 +1,56 @@
+{
+  "id": "jasper",
+  "name": "Jasper",
+  "greeting": "A mountain town, at true scale. Ride or walk.",
+  "crs": "EPSG:2955",
+  "origin": [
+    427200,
+    5858800
+  ],
+  "base": 900,
+  "heights": "CGVD2013, named in the files of the 2024 scan. Its ground and that of the 2019 scan, which names no system, lie 0.04 to 0.15 m apart (middle value of two squares of 1 km, compared 2026-12-25)",
+  "grid": [
+    425600,
+    5858000
+  ],
+  "extent": [
+    425600,
+    5858000,
+    428000,
+    5860800
+  ],
+  "bbox": [
+    -118.1085,
+    52.8655,
+    -118.0685,
+    52.8925
+  ],
+  "where": {
+    "lat": 52.8773,
+    "lon": -118.0807,
+    "tz": "America/Edmonton",
+    "clock": 12
+  },
+  "seasons": {
+    "Blossom": 140,
+    "Summer": 196,
+    "Autumn": 266,
+    "Winter": 15
+  },
+  "drives": "right",
+  "overture_release": "2026-12-16.0",
+  "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/",
+  "lidar_tiles": "lidar_tiles.txt",
+  "sea": false,
+  "sea_level": 0.0,
+  "z_max": 700,
+  "ceiling": 4500,
+  "lidar_fill": "lidar_fill.txt",
+  "gone_since_picture": true,
+  "tallest": {
+    "metres": 14.5,
+    "name": "The highest roof in the scan of 2024, 14.3 m above the lowest ground beside it, at 306, 1727. Its name is not looked up yet",
+    "source": "https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947",
+    "date": "2024-10"
+  }
+}

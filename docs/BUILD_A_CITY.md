@@ -2,7 +2,7 @@
 
 This is how Vancouver is built and how every new city starts. Each stage has a clear end. Don't start the next one before the last one is done, because a mistake in the ground comes back in everything that stands on it.
 
-**Open for building now:** Vancouver and Victoria. For every other city, stage 0 is welcome, and it decides which city is next. [How the world grows](WORLD.md)
+**Open for building now:** Vancouver, Victoria and Jasper. For every other city, stage 0 is welcome, and it decides which city is next. [How the world grows](WORLD.md)
 
 **Before you start,** read the one page on [what lets all regions fit together](ONE_WORLD.md).
 
@@ -38,12 +38,16 @@ The mix belongs in `cities/<city>/people.json`, beside how full each street is. 
 
 **Mountains near by higher than 2,500 m?** Set `"ceiling"` in `city.json` to about 1,000 m more than the highest, so that planes can clear them. Without it they climb to 3,500 m.
 
+**A town high above the sea?** The files keep heights from 20 m below zero to 635 m above it. Set `"base"` in `city.json` to a round height below the lowest ground in sight, such as 900, and it counts as zero. **No sea near by?** Set `"sea": false`.
+
+**Two scans of different years?** `lidar_tiles` lists the newer one. `lidar_fill` lists the older one, which then only fills ground that the newer one doesn't reach, so nothing that is gone comes back. If much was torn down or lost since the map was drawn, set `"gone_since_picture": true`: outlines read from older pictures are left out where the scan shows bare ground.
+
 ## Start a new city
 
 1. `npm run tasks -- --about <city> --live` shows whether somebody is working on it. Then open an issue with the form "I want to help".
 2. Copy `templates/city/` to `cities/<city>/` and fill in every line marked TODO. Make the area in `extent` a multiple of 400 m wide and high, such as 2,000 by 2,000, or pieces of ground are missing. If it grows later, set `grid` to the first corner and grow in steps of 400 m.
 3. Do stage 0, and offer it as your first pull request. It is small, and it shows early if a city can't be done yet. [Which data may go in](DATA_SOURCES.md) lists scans and licences, and `check_place.py` checks position, size and sources. No height scan? Read [Keep it true](../CONTRIBUTING.md#keep-it-true) first.
-4. Stop here unless the city is open for building. If it is, do stage 1 with the steps under "Add a city" in [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-city).
+4. Stop here unless the city is open for building. If it is, do stage 1 with the steps under "Add a city" in [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-city). `python pipeline/build_city.py <city>` runs all of them in the right order.
 5. Draw the borders of the neighbourhoods with official ones where they exist, and add them to the region's file.
 
 ## Mistakes we made, so that you don't have to

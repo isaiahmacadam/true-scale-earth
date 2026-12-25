@@ -1,0 +1,19 @@
+{
+ "name": "Canadian Rockies",
+ "cities": [
+  {
+   "id": "jasper",
+   "name": "Jasper",
+   "at": [-118.0807, 52.8773],
+   "building": true,
+   "state": "core-started",
+   "maintainer": "isaiahmacadam",
+   "position": "EPSG:2955",
+   "heights": "CGVD2013, named in the files of the scan of 2024. The scan of 2019 names none: its ground lies 0.04 to 0.15 m lower (middle value of two squares of 1 km).",
+   "places": [
+    { "id": "town", "name": "The town", "state": "under-way", "order": 1 },
+    { "id": "valley", "name": "Lodge, lakes and river", "state": "later", "order": 2 }
+   ]
+  }
+ ]
+}

@@ -1,5 +1,6 @@
 {
   "vancouver": {
+    "name": "Vancouver",
     "show": "latest",
     "checked": null,
     "areas": [
@@ -10,6 +11,23 @@
         "source": "CanElevation LiDAR Point Clouds, Lower Mainland 2016",
         "date": "2016",
         "by": [{ "who": "isaiahmacadam", "what": "First version", "date": "2026-12-23" }],
+        "confirmed": null,
+        "reports": []
+      }
+    ]
+  },
+  "jasper": {
+    "name": "Jasper",
+    "show": "building",
+    "checked": null,
+    "areas": [
+      {
+        "name": "The town of Jasper",
+        "outline": "all",
+        "label": "measured",
+        "source": "CanElevation LiDAR Point Clouds, Jasper 2024",
+        "date": "2024",
+        "by": [{ "who": "isaiahmacadam", "what": "First rough map", "date": "2026-12-25" }],
         "confirmed": null,
         "reports": []
       }

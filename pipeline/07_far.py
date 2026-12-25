@@ -9,7 +9,7 @@ from scipy.ndimage import map_coordinates
 from common import *
 
 Z, HALF, STEP = 10, 48000, 200
-FAR_BBOX = [-123.27, 49.215, -122.96, 49.375]
+FAR_BBOX = CFG.get("far_bbox") or [CFG["bbox"][0] - .08, CFG["bbox"][1] - .05, CFG["bbox"][2] + .08, CFG["bbox"][3] + .05]      # where simple buildings are drawn, about 5 km around the map
 
 
 def terrain():
@@ -26,7 +26,7 @@ def terrain():
     with ThreadPoolExecutor(8) as ex:
         for (x, y), im in ex.map(get, [(x, y) for x in range(tx0, tx1 + 1) for y in range(ty0, ty1 + 1)]):
             M[(y - ty0) * 256:(y - ty0 + 1) * 256, (x - tx0) * 256:(x - tx0 + 1) * 256] = im
-    z = map_coordinates(M, [py - ty0 * 256, px - tx0 * 256], order=1)
+    z = map_coordinates(M, [py - ty0 * 256, px - tx0 * 256], order=1) - BASE
     np.savez(CACHE / "far.npz", z=z.astype(np.float32), step=STEP, half=HALF); print("far terrain", z.shape, z.min(), z.max())
     return z
 

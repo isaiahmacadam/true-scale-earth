@@ -4,7 +4,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { areaAt, problems, status } from '../src/city/places.js'; import { CLASSES, checkModels, checkRideable, outside } from '../tools/check-sizes.mjs'; import { covers, incomplete } from '../tools/exceptions.mjs'; import { VEHICLES } from '../src/play/vehicles.js';
 
 const by = [{ who: 'ana', what: 'streets', date: '2027-01-02' }], area = (o) => ({ name: 'Harbour', outline: 'all', label: 'mapped', source: 'Town map', date: '2026', by, confirmed: null, reports: [], ...o });
-const place = (...areas) => ({ show: 'latest', checked: null, areas }), look = (o, facts = { sources: ['Town map'] }) => problems('tofino', place(area(o)), facts);
+const place = (...areas) => ({ name: 'Tofino', show: 'latest', checked: null, areas }), look = (o, facts = { sources: ['Town map'] }) => problems('tofino', place(area(o)), facts);
 const report = { what: 'wrong pier', link: 'https://example.org/1', date: '2027-01-03' }, seen = { who: 'ben', date: '2027-01-04', link: 'https://example.org/2' };
 
 test('an honest place without a scan is welcome', () => assert.deepEqual(look({}), []));
@@ -14,7 +14,7 @@ test('nobody confirms their own work', () => { assert.equal(look({ confirmed: { 
 test('a place is checked only after someone else confirmed it, and a report takes that away', () => { assert.equal(status(area()).checked, false); assert.equal(status(area({ confirmed: seen })).checked, true); assert.equal(status(area({ confirmed: seen, reports: [report] })).checked, false); });
 test('a confirmed report lowers the label one step', () => { assert.equal(status(area({ label: 'measured', reports: [report] })).label, 'mapped'); assert.equal(status(area({ label: 'estimated', reports: [report] })).label, 'doubted'); });
 test('the smaller area wins', () => { const p = place(area(), area({ name: 'Pier', outline: [[0, 0], [10, 0], [10, 10], [0, 10]] })); assert.equal(areaAt(p, 5, 5).name, 'Pier'); assert.equal(areaAt(p, 50, 5).name, 'Harbour'); });
-test('show is latest, hidden or a full commit id', () => { for (const [show, n] of [['hidden', 0], ['a'.repeat(40), 0], ['HEAD', 1], ['--force', 1]]) assert.equal(problems('x', { ...place(area()), show }, { sources: ['Town map'] }).length, n); });
+test('show is latest, building, hidden or a full commit id', () => { for (const [show, n] of [['hidden', 0], ['building', 0], ['a'.repeat(40), 0], ['HEAD', 1], ['--force', 1]]) assert.equal(problems('x', { ...place(area()), show }, { sources: ['Town map'] }).length, n); });
 
 test('a house the size of a car is stopped, and so is a car the size of a house', () => { assert.ok(outside(CLASSES.buildings.house, 'house', { height: 1.5, length: 4.6, area: 8 }).length === 3); assert.ok(outside(CLASSES.traffic.car, 'car', { length: 12, width: 9, height: 7 }).length === 3); });
 test('an unknown class is stopped', () => assert.equal(outside(undefined, 'ufo', { height: 3 }).length, 1));

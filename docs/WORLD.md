@@ -24,11 +24,13 @@ One of these finished to the end helps more than ten that are half done. Don't s
 | | Where |
 |---|---|
 | Facts, photo links, reviews, data checks | Everywhere, except where making maps is against the law ([why](DATA_SOURCES.md#where-we-dont-work)) |
-| Building | Vancouver and Victoria. `"building": true` in `packs/regions/` says so, and a check looks at it |
+| Building | Vancouver, Victoria and Jasper. `"building": true` in `packs/regions/` says so, and a check looks at it |
 
-Other cities open once these two show that it works. A finished data check decides which is next.
+Other cities open once these show that it works. A finished data check decides which is next.
 
 ## Before a second city goes online
+
+The start page has a list of places: a press on the big name opens it. Each place loads as a page of its own, so only one is in memory. A place with `"show": "building"` in `public/places.json` is offered on your own computer and in test versions, and publishing leaves it out. `latest` puts it online.
 
 These were measured on 2026-12-23 with copies of the game. The tasks are in [packs/game](../packs/game/README.md).
 

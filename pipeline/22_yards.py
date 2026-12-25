@@ -25,9 +25,9 @@ class Yards:
         self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter()
         tiles = {(i, j): read(f"tiles/{i}_{j}.bin") for i, j, *_ in json.loads((OUT / "city.json").read_text())["tiles"]}; self.soft = lawns(tiles); self.lawn = STRtree(self.soft); hard = shapely.buffer(lawns(tiles, HARD), .25)      # some sidewalks and paths lie on top of a lawn
         ways = [LineString([(a + m["x"], b + m["y"]), (c + m["x"], d + m["y"])]).buffer(w / 2 + .45, cap_style="square") for m, t in tiles.values() if "path" in t for a, b, c, d, w in t["path"].reshape(-1, 5) / 50]
-        self.all = [b for b in buildings()]; homes = read("homes.bin")[1]; self.known = {tuple(k) for k in homes["key"].reshape(-1, 3)[homes["style"] != STYLES["brick"]].tolist()}
+        self.all = [b for b in buildings()]; homes = read("homes.bin")[1] if (OUT / "homes.bin").exists() else None; self.known = {tuple(k) for k in homes["key"].reshape(-1, 3)[homes["style"] != STYLES["brick"]].tolist()} if homes else set()
         for b in self.all: b["solid"] = shapely.union_all([Polygon(r[0]).buffer(0) for r, z0, _ in b["parts"] if z0 < b["front"] + 1.5])
-        m, a = read("gardens.bin"); done, first = [], 0; x0, y0 = CFG["grid"][0] - OX, CFG["grid"][1] - OY      # what the houses' gardens have already
+        m, a = read("gardens.bin"); done, first = [], 0; x0, y0 = (CFG.get("grid", CFG["extent"])[k] - o for k, o in enumerate((OX, OY)))      # what the houses' gardens have already
         for i, j, last, *_ in a["tiles"].reshape(-1, 5): done += [LineString([(p, q), (p + u + .01, q + v)]).buffer(1) for p, q, u, v in zip(a["lx"][first:last] * m["unit"] + x0 + i * 400, a["ly"][first:last] * m["unit"] + y0 + j * 400, a["lu"][first:last] * m["unit"], a["lv"][first:last] * m["unit"])]; first = last
         self.shut = STRtree(kept := ways + done + list(hard) + [b["solid"].buffer(.3) for b in self.all if not b["solid"].is_empty]); self.kept = kept
         self.roads = [LineString(s["line"]) for s in streets() if len(s["line"]) > 1 and s["cls"] not in ("alley", "service")]; self.road = STRtree(self.roads); lots = [r["g"] for r in city_layer("parcels")]; self.lots, self.lot = lots, STRtree(lots)
