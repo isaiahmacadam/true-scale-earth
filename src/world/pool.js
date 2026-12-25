@@ -4,7 +4,7 @@
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { Site } from './site.js';
-import { waterMaterial } from './water.js';
+import { sight, waterMaterial } from './water.js';
 
 let MAT;
 // every pool that was filled: outline, height of its water, the box around it. For whoever wants to swim
@@ -39,7 +39,7 @@ export function poolWater(poly, z, depth, lanes = null, cell = 3) {
   for (let x = x0; x < Math.max(...X); x += cell) { const row = cut(cut(poly, 0, x, 1), 0, x + cell, -1); for (let y = y0; y < Math.max(...Y); y += cell) {
     const p = cut(cut(row, 1, y, 1), 1, y + cell, -1); if (p.length < 3) continue; for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(...q)), [])) { const w = (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]); if (Math.abs(w) > 1e-5) idx.push(...(w > 0 ? [a, b, c] : [a, c, b]).map((i) => dot(p[i]))); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('pool', new THREE.Float32BufferAttribute(data, 4)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, material()); m.userData.pool = true; const k = new THREE.Vector3(lanes?.width || 0, lanes?.n || 0, L); m.onBeforeRender = () => { const q = MAT.uniforms.uLanes.value; if (!q.equals(k)) { q.copy(k); MAT.uniformsNeedUpdate = true; } }; return m;
+  const m = new THREE.Mesh(g, material()); m.userData.pool = true; const k = new THREE.Vector3(lanes?.width || 0, lanes?.n || 0, L); m.onBeforeRender = () => { const q = MAT.uniforms.uLanes.value; if (!q.equals(k)) { q.copy(k); MAT.uniformsNeedUpdate = true; } }; return sight.ask(m);
 }
 
 // What stands there only from the first to the last day of a season, [month, day], and what takes its place for the rest of the year.

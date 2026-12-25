@@ -31,6 +31,7 @@ const face = (F, a, b, c, d, from, st) => { const u = [0, 1, 2].map((k) => c[k] 
 export function build(s) {
   const F = new Front(s).glass(clear), fine = []; front(s, F, fine); brickHall(s, F, fine); longHall(s, F, fine); gym(s, F, fine); pavilion(s, F, fine); plaza(s, F); shelter(s, F); arcade(s, F); F.done();
   near(s, [-22, -1240], 150, (d) => { const E = new Front(d); for (const make of fine) make(E, d); E.done(); });
+  s.hem();
 }
 
 // the frames of a window's panes, only drawn near by

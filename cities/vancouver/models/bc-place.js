@@ -150,6 +150,7 @@ export function build(s) {
       const e = i % 2 ? 1 : -1; limb(J(0, 0, .92), J(.1, 0, 1.45), .17); const hd = J(.16, 0, 1.68); d.kit.ball(.135 * h, bronze, hd[0], hd[2], -hd[1], 10); limb(J(0, e * .09, .92), J(.3, e * .09, .52), .085); limb(J(.3, e * .09, .52), J(.16, e * .09, .06), .06); limb(J(.16, e * .09, .06), J(.34, e * .09, .05), .05); limb(J(0, -e * .09, .92), J(-.12, -e * .09, .5), .08); limb(J(-.12, -e * .09, .5), J(-.42, -e * .09, .22), .055); limb(J(-.42, -e * .09, .22), J(-.36, -e * .09, .05), .05);
       for (const a of [1, -1]) { limb(J(.1, a * .19, 1.4), J(.1 - a * e * .2, a * .24, 1.12), .055); limb(J(.1 - a * e * .2, a * .24, 1.12), J(.3 - a * e * .14, a * .18, 1.12 + .08), .045); } d.solid([[-.4, -.4], [.4, -.4], [.4, .4], [-.4, .4]].map(([p, v]) => q(i * 6.2 + p, v)), z + 2 * h); });
   });
+  s.hem();
 }
 
 // ---- street level of the gate blocks (doors, letters and pictures are guesses; the real ones carry other names and posters) ----

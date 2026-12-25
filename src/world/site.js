@@ -8,8 +8,8 @@ import { Patches } from '../city/patches.js';
 import { hide } from './behind.js';
 import { away, dwindle, plainer, soon, speck, lighten, shadeNear } from './small.js';
 import { LARGE, aside, simple } from './afar.js';
-import { compact, pack, slim, weld } from './slim.js';
-import { split } from './split.js';
+import { compact, pack, packing, slim, slimming, weld } from './slim.js';
+import { splitting } from './split.js'; import { whole } from '../core/bits.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
 import { WILD } from './wild.js';
@@ -164,7 +164,7 @@ export class Site {
   // Surfaces to ride and walk on that replace the terrain below them: plazas, ramps, banks, steps. Pieces that touch share
   // their corners. A corner without a height takes the height of the street or path that it joins.
   height(p) { return p[2] ?? this.terrain.level(p[0], p[1]) + KERB; }
-  tri(a, b, c, style, under = null) { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-3) return; if (w < 0) [b, c] = [c, b]; if (style) this.pave([a, b, c], style); if (style?.tall) this.wild.push([a, b, c, style.c, style.tall]); this.land.add(a, b, c, under !== null); this.tiles.push([a, b, c, under]); }
+  tri(a, b, c, style, under = null) { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-3) return; if (w < 0) [b, c] = [c, b]; if (style) this.pave([a, b, c], style); if (style?.tall) this.wild.push([a, b, c, style.c, style.tall]); this.land.add(a, b, c, under !== null); this.tiles.push([a, b, c, under, style]); }
   // Takes the mapped ground away without laying new ground, for example where a quay really is open water. The smooth terrain
   // still slopes up through there: a `bed` below the water tells whoever steps off that there is nothing to stand on.
   clear(poly, bed = null) { this.cut.push(poly); if (bed !== null) this.beds.push([poly, bed]); if (bed !== null) for (const t of THREE.ShapeUtils.triangulateShape(poly.map(([x, y]) => new THREE.Vector2(x, y)), [])) this.tri(...t.map((i) => [poly[i][0], poly[i][1], bed]), null); return this; }
@@ -237,6 +237,25 @@ export class Site {
         const up = open && near === null && dug === null && !wall ? [0, 1].map((e) => (this.terrain.level ?? this.terrain.ground).call(this.terrain, mix(p[0], q[0], (i + e) / m), mix(p[1], q[1], (i + e) / m)) + KERB) : null;
         if (up && Math.min(...up) > 1.6) { const [a, b] = up.map((h, e) => [0, 1, 2].map((d) => mix(p[d], q[d], (i + e) / m))), [ha, hb] = up.map((h, e) => Math.min(Math.max(h, (e ? b : a)[2]), (e ? b : a)[2] + .6)); if (Math.max(ha - a[2], hb - b[2]) > .03) this.panel(b, a, [a[0], a[1], ha], [b[0], b[1], hb], style); }      // the mapped ground beside it stands higher: its side is closed, or one looks in under the lawn
         if (!wall) continue; const a = [0, 1, 2].map((d) => mix(p[d], q[d], i / m)), b = [0, 1, 2].map((d) => mix(p[d], q[d], (i + 1) / m)); this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
+      }
+    }
+    return this;
+  }
+  // Where built ground meets the mapped ground: the mapped ground was cut out along the same outline, but its edge never fits to the centimetre, and through the slit one sees the sea.
+  // Every free edge gets a strip of its own surface that runs on `wide` metres below its neighbour, and a face up or down to it where the two differ by a step.
+  // Edges over water, and those `step` or more above or below the land, stay as they are: they need a real wall (`ledges`, `coping`). Not for floors beside a pond or a quay: the land there is not known to the decimetre.
+  hem({ wide = .5, step = .7 } = {}) {
+    const seen = new Map(), key = (p) => p.map((v) => Math.round(v * 50)).join(), T = this.terrain, low = .05; for (const [a, b, c, , style] of this.tiles) for (const [p, q] of [[a, b], [b, c], [c, a]]) { const k = [key(p), key(q)].sort().join('|'), o = seen.get(k); if (o) o.n++; else seen.set(k, { p, q, style, n: 1 }); }
+    for (const { p, q, style, n } of seen.values()) {
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (n > 1 || !style || L < .05) continue; const m = Math.ceil(L / 2.5), nx = (q[1] - p[1]) / L, ny = -(q[0] - p[0]) / L, at = (t, d, z) => [mix(p[0], q[0], t) + nx * d, mix(p[1], q[1], t) + ny * d, z], skin = { ...style, tall: 0 };
+      for (let i = 0; i < m; i++) {
+        const ends = [i / m, (i + 1) / m].map((t) => { const [x, y] = at(t, .06), z = mix(p[2], q[2], t); return { t, z, h: T.level(x, y) + KERB, wet: T.ground(x, y) < T.level(x, y) - .01 }; }), [x, y] = at((i + .5) / m, .06), z = (ends[0].z + ends[1].z) / 2, near = this.land.at(x, y, z + step, 0);
+        if (near !== null && near > z - step) { if (near < z - .02) this.panel(at(ends[0].t, 0, near - .1), at(ends[1].t, 0, near - .1), at(ends[1].t, 0, ends[1].z), at(ends[0].t, 0, ends[0].z), skin); continue; }      // another piece of built ground, lower down
+        if (ends.some((e) => e.wet || Math.abs(e.h - e.z) > step)) continue;
+        const free = (d) => [0, .5, 1].every((t) => { const [u, v] = at((i + t) / m, d); return T.ground(u, v) > T.level(u, v) - .01 && this.land.at(u, v) === null; }), reach = [1, .7, .4, .2].map((k) => k * wide).find((d) => free(d + .1) && free(d / 2)) || 0;      // over water, or where a stair goes down beside it, the strip would stand in the open
+        const [a, b] = ends.map(({ t, z, h }) => { const top = h - low; return [at(t, 0, z), at(t, 0, top), at(t, Math.min(reach, wide * .4), top - KERB), at(t, reach, top - KERB)]; });      // it falls by a kerb at once, so that it stays below a street too
+        if (ends.some((e) => Math.abs(e.z - e.h) > .02)) { if (z > ends[0].h - low) this.panel(a[1], b[1], b[0], a[0], skin); else this.panel(b[0], a[0], a[1], b[1], skin); }
+        for (const k of [1, 2]) if (reach > (k - 1) * wide * .4) this.panel(a[k], a[k + 1], b[k + 1], b[k], skin);
       }
     }
     return this;
@@ -364,21 +383,23 @@ export class Site {
   // one separate object that a model wants to move by itself; add what moves it to `moving`, called every frame
   part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
-  finish() {
+  finish() { return whole(this.finishing()); }
+  // the same with pauses, for what is put together while somebody rides up to it, see bits.js
+  *finishing() {
     for (const end of this.ending || []) end();      // what collected its parts by itself hands them over
-    const g = new THREE.Group(), add = (geo, mat, cast) => { const m = pack(new THREE.Mesh(slim(geo), mat)); soon(m.geometry); m.castShadow = cast; m.receiveShadow = true; g.add(m); return m; };
-    if (this.kit.parts.length) { const all = this.kit.build(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = split(this.afar ? slim(all) : all).map((part) => lighten(add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (afar) g.userData.afar = { ...afar, meshes }; }
-    if (this.lace.parts.length) lighten(add(this.lace.build(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
+    const g = new THREE.Group(), add = function* (geo, mat, cast) { const m = yield* packing(new THREE.Mesh(yield* slimming(geo), mat)); m.castShadow = cast; m.receiveShadow = true; g.add(m); yield; return m; };
+    if (this.kit.parts.length) { const all = yield* this.kit.building(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = []; for (const part of yield* splitting(this.afar ? yield* slimming(all) : all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (afar) g.userData.afar = { ...afar, meshes }; }
+    if (this.lace.parts.length) lighten(yield* add(yield* this.lace.building(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {
-      const street = this.glass.parts.every((p) => p.userData.street), m = add(this.glass.build(), GLASS ||= glassMaterial(), false); once(m, 1); m.userData.roofing = true;
-      if (street) { m.geometry.computeBoundingSphere(); const { center: c, radius } = m.geometry.boundingSphere, k = m.scale.x, x = c.x * k + m.position.x, y = -c.z * k - m.position.z; this.moving.push((dt, w) => { m.visible = Math.hypot(w.x - x, w.y - y) < radius * k + STREET; }); }
+      const street = this.glass.parts.every((p) => p.userData.street), m = yield* add(yield* this.glass.building(), GLASS ||= glassMaterial(), false); once(m, 1); m.userData.roofing = true;
+      if (street) { const { center: c, radius } = m.geometry.boundingSphere, k = m.scale.x, x = c.x * k + m.position.x, y = -c.z * k - m.position.z; this.moving.push((dt, w) => { m.visible = Math.hypot(w.x - x, w.y - y) < radius * k + STREET; }); }
     }
-    if (this.thin.parts.length) { const m = add(this.thin.build(), THIN ||= glassMaterial(.3), false); once(m, .3); m.userData.roofing = true; }      // shop windows that show the room behind
+    if (this.thin.parts.length) { const m = yield* add(yield* this.thin.building(), THIN ||= glassMaterial(.3), false); once(m, .3); m.userData.roofing = true; }      // shop windows that show the room behind
     if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
     if (this.flying.length) this.extra.push(this.hoist());
     if (this.wild.length) this.extra.push(this.grow());
-    const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); for (const o of g.children) if (o.isMesh && o.frustumCulled && (!o.isInstancedMesh || o.boundingBox) && !o.geometry.isInstancedBufferGeometry) hide(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
+    for (const m of g.children) soon(m.geometry); const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); for (const o of g.children) if (o.isMesh && o.frustumCulled && (!o.isInstancedMesh || o.boundingBox) && !o.geometry.isInstancedBufferGeometry) hide(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn
@@ -393,7 +414,7 @@ const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(
 const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
 
 // Glass is drawn twice, first the panes that turn their back, so that the nearest lies on top. From far away nobody can tell, and once will do.
-const ONCE = {}, once = (m, k) => { m.geometry.computeBoundingBox(); const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };
+const ONCE = {}, once = (m, k) => { const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };
 export const clearGlass = () => (THIN ||= glassMaterial(.3));
 // Clear glass with a coating, as in front of halls and offices: by day it mirrors the sky with its clouds and the city across
 // the water, each pane bent and tilted a little of its own, and shows little of what is behind. At night it is the other way round.

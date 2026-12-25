@@ -25,7 +25,7 @@ const BASE = 42.2, ROOF = 112, N = 20, H = (ROOF - BASE) / N, SLAB = [112.85, 11
 
 export const at = { x: -297, y: -378, radius: 70 };
 
-export function build(s) { const F = new Front(s); tower(s, F); crown(F); foot(s, F); wings(s, F); substation(s, F); F.done(); }
+export function build(s) { const F = new Front(s); tower(s, F); crown(F); foot(s, F); wings(s, F); substation(s, F); F.done(); s.hem(); }
 
 function tower(s, F) {
   walls(T).forEach((f, i) => {

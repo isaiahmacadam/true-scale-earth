@@ -25,7 +25,7 @@ export class Paths {
     // lamp, as far as ripples lean, so the shore, boats and quays in front cover it by themselves. Whether that water can see the lamp at all is asked at
     // each of the SEEN steps along the path: over the edge of the quay or slope the lamp stands on (`near`, see over()), and past the buildings of the last 60 m.
     this.quad = new THREE.PlaneGeometry(1, 1, 1, SEEN);
-    this.look = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { ...U, uRuffle: SEA.uRuffle, uVeer: SEA.uVeer, uShelter: SEA.uShelter, uShelterAt: SEA.uShelterAt, uSea: { value: lamps.sea + .04 }, uPx: lamps.glow.uniforms.uPx },
+    this.look = new THREE.ShaderMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, uniforms: { ...U, uRuffle: SEA.uRuffle, uGone: SEA.uGone, uVeer: SEA.uVeer, uShelter: SEA.uShelter, uShelterAt: SEA.uShelterAt, uSea: { value: lamps.sea + .04 }, uPx: lamps.glow.uniforms.uPx },
       vertexShader: `attribute vec3 at; attribute vec4 near0, near1, near2; varying vec3 vP, vAt; varying float vF; uniform float uSea, uPx, uNight; uniform vec4 uExt; uniform sampler2D uMaps, uTone; ${FOG}
         float house(vec2 p){ vec2 u = (vec2(p.x, -p.y) - uExt.xy) / (uExt.zw - uExt.xy); float h = texture2D(uMaps, u).g * 255.; return h < 2.5 ? 0. : h + texture2D(uTone, u).a * 255.; }
         float nearest(vec2 d){ float a = fract(atan(-d.y, d.x) / 6.2831853 + 1.) * 12.; int i = int(a) % 12, j = (i + 1) % 12; vec4 q[3] = vec4[3](near0, near1, near2); float m = max(q[i / 4][i % 4], 6.) / 8., n = max(q[j / 4][j % 4], 6.) / 8.; return 1. / mix(1. / (m * m), 1. / (n * n), fract(a)); }
