@@ -16,9 +16,9 @@ test('a press on start is not counted when the browser asks for privacy', async 
 test('counts nothing on a copy, without a counter, or when the browser asks for privacy', () => {
   for (const o of [{ at: 'http://localhost:5173/' }, { code: '' }, { nav: { globalPrivacyControl: true } }, { nav: { doNotTrack: '1' } }]) assert.deepEqual(ask(o), []);
 });
-test('warns long before the limit of the free hosting', () => { assert.equal(verdict(1000).ok, true); assert.equal(verdict(2500).ok, false); assert.equal(verdict(2500).gb, 62.5); assert.equal(verdict(1000, 400).gb, 15.4); });
+test('warns long before the limit of the free hosting', () => { assert.equal(verdict(1000).ok, true); assert.equal(verdict(2500).ok, false); assert.equal(verdict(2500).gb, 62.5); assert.equal(verdict(1000, 400).gb, 15.4); assert.equal(verdict(1000, 400, [600, 200]).gb, 8); });
 test('the page may load only from its own address, and the counter only when there is one', () => {
-  assert.match(policy(''), /default-src 'self'/); assert.doesNotMatch(policy(''), /https:/); assert.match(policy('x'), /img-src [^;]*https:\/\/x\.goatcounter\.com/); assert.doesNotMatch(policy('x'), /script-src[^;]*unsafe-(inline|eval)/);
+  assert.match(policy(''), /default-src 'self'/); assert.doesNotMatch(policy('', '', '', ''), /https:/); assert.match(policy('x'), /img-src [^;]*https:\/\/x\.goatcounter\.com/); assert.doesNotMatch(policy('x'), /script-src[^;]*unsafe-(inline|eval)/);
 });
 test('a shared link shows a large picture, named for X and for all others by one full address', () => {
   const of = (k) => tags().find((t) => t.attrs?.name === k || t.attrs?.property === k)?.attrs.content; assert.equal(of('twitter:card'), 'summary_large_image'); assert.match(of('twitter:image'), /^https:\/\/truescale\.earth\/preview\.jpg(\?v=\w{7})?$/); assert.equal(of('og:image'), of('twitter:image')); assert.deepEqual([of('og:image:width'), of('og:image:height')], ['1200', '630']);

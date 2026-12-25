@@ -193,7 +193,7 @@ test('music switched off stops a download and lets go of what is here, and a lig
 test('a song from elsewhere comes from the one address, tells nothing about the visitor, and may not be huge', async (t) => {
   const old = globalThis.fetch, calls = []; t.after(() => { globalThis.fetch = old; }); let size = 10; globalThis.fetch = async (url, how) => { calls.push([url, how]); return new Response(new Uint8Array(10), { headers: { 'content-length': `${size}` } }); };
   const song = { file: 'x', minutes: 3 }; assert.equal((await fetched(song, null, 'https://songs.example/v1/')).byteLength, 10); assert.equal(calls[0][0], 'https://songs.example/v1/x.mp3'); assert.equal(calls[0][1].credentials, 'omit'); assert.equal(calls[0][1].referrerPolicy, 'no-referrer');
-  size = 9e6; await assert.rejects(fetched(song, null, 'https://songs.example/v1/'), /too large/); assert.match(policy('', 'https://songs.example/v1/'), /connect-src 'self' https:\/\/songs\.example;/); assert.match(policy('', ''), /connect-src 'self';/);
+  size = 9e6; await assert.rejects(fetched(song, null, 'https://songs.example/v1/'), /too large/); assert.match(policy('', 'https://songs.example/v1/', '', ''), /connect-src 'self' https:\/\/songs\.example;/); assert.match(policy('', '', '', ''), /connect-src 'self';/);
 });
 test('every song is listed, credited and where it should be', () => {
   const say = (songs, names, credits, at) => wrongSongs(songs, names, credits, at).length, one = { file: 'a', stored: true, minutes: 3, title: 'T', by: 'B', played: 'P' }, two = { file: 'b', minutes: 3, title: 'U', by: 'C' }, A = '- B, T, played by P, public domain, https://example.org/a `public/music/a.bin`', B = '- C, U, CC0, https://example.org/b `b.mp3`';
