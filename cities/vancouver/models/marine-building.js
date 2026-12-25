@@ -88,7 +88,7 @@ const cut = ([a, b, c, d], k) => [[a + k, b], [c - k, b], [c, b + k], [c, d - k]
 // everything above the main roof: three more steps, the drum, the pyramid and its lantern
 function top(F) {
   const even = (l, w = 2.7) => { const n = Math.floor((l - 1.2) / w), g = n > 0 ? l / n : 0; return Array.from({ length: Math.max(0, n) }, (_, i) => (i + .5) * g); };
-  const step = (poly, z0, roof, z1, rows, o = {}) => { const p = plan(poly); walls(p).forEach((f, i) => { const c = rows.length ? even(f.l, o.every) : []; grid(F, f, 0, f.l, z0, z1, c, rows, { id: 20 + i, w: o.w, wall: o.wall }); crown(F, f, 0, f.l, z1, c, rows[0]?.[0] ?? z1 - 2, { band: o.band, w: o.w, motif: f.l > 3 && 1.3, edge: .7 }); }); F.flat(p.map((q) => [...q, roof]), tar); parapet(F, p, roof, z1); };
+  const step = (poly, z0, roof, z1, rows, o = {}) => { const p = plan(poly); walls(p).forEach((f, i) => { const c = rows.length ? even(f.l, o.every) : []; grid(F, f, 0, f.l, z0, z1, c, rows, { id: 20 + i, w: o.w }); crown(F, f, 0, f.l, z1, c, rows[0]?.[0] ?? z1 - 2, { band: o.band, w: o.w, motif: f.l > 3 && 1.3, edge: .7 }); }); F.flat(p.map((q) => [...q, roof]), tar); parapet(F, p, roof, z1); };
   step([[1.3, 1.6], [24.9, 1.6], [24.9, 16.2], [17.6, 16.2], [17.6, 28.3], [1.3, 28.3]], 83.5, 87.7, 88.8, [[84.9, 86.9]], { band: 1.5 });
   step([[17.4, 8.3], [24.7, 8.3], [24.7, 16], [17.4, 16]], 87.7, 91.2, 92, [[88.7, 90.2]], { band: 1.2 });
   step([[6.4, 6], [18.8, 6], [20, 7.2], [20, 15.8], [17.4, 15.8], [17.4, 22.8], [16.2, 24], [6.4, 24], [5.2, 22.8], [5.2, 7.2]], 87.7, 93, 94.3, [[89.6, 91.7]], { band: 2 });

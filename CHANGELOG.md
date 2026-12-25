@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
 - Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
@@ -17,7 +18,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The first forest, beach or alley of a ride no longer holds the picture for a moment on Macs and iPhones: what grows and lies there is prepared on the start page.
 - Rides are smoother: a hand-made building you ride up to is put together in small steps, where it used to hold up a single picture.
 - Smoother near the water and in parks, most of all on phones: finding out which buildings stand hidden behind others takes about a tenth of the time.
-- Riding takes less work: the smallest ripples of the sea are only worked out while there is water in sight. A picture of a ride on High at 1080p takes 1 to 2 ms less on an M5.
+- Riding takes a little less work: the smallest ripples of the sea are worked out 40 times a second instead of for every picture, and 4 times while no water is in sight.
 - Walk round the Harding memorial, the Queen Victoria fountain and The Crab's pool: they now have walls at the back too, where the sea used to show through.
 - Forests and parks run faster: what stands behind close trees is left out, and the shadows of far trees are kept. A picture beside Stanley Park on High at 1080p takes 13 instead of 19 ms on an M5.
 - A report from Safari brings its picture along on every Mac.

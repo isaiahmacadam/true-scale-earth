@@ -24,7 +24,7 @@ function wave(s) {
     // its two ends stand back under the edge: slats under the crest, glass further out
     if (b[0] > 36.2) continue; const foot = (u) => u < 14.5 ? 10 : 8.4, fill = b[0] < 16.5 ? slats : pane; for (const [v, k] of [[V1 - .45, 1], [V0 + .45, -1]]) { const z0 = k > 0 ? foot((a[0] + b[0]) / 2) : 7.5, q = [f(c[0], v, z0), f(d[0], v, z0), f(d[0], v, d[1] + .02), f(c[0], v, c[1] + .02)]; if (k > 0) q.reverse(); s.panel(...q, fill, fill === pane ? s.glass : undefined); if (fill === pane) s.rod(f(c[0], v, z0), f(c[0], v, c[1]), .05, trim, 4); }
   }
-  const e = WAVE[n - 1], g = deep[n - 1], z = 10.1; s.panel(f(e[0], V0, e[1]), f(g[0], V0, g[1]), f(g[0], V1, g[1]), f(e[0], V1, e[1]), trim); s.windows(f(35.9, V0 + .45, 6.8), f(35.9, V1 - .45, 6.8), f(35.9, V1 - .45, z), f(35.9, V0 + .45, z), pane, { lit: room, share: .5, bay: 1.5 });
+  const e = WAVE[n - 1], g = deep[n - 1], z = 10.1, u = deep[n - 2][0]; s.panel(f(e[0], V0, e[1]), f(g[0], V0, g[1]), f(g[0], V1, g[1]), f(e[0], V1, e[1]), trim); s.windows(f(u, V0 + .45, 6.8), f(u, V1 - .45, 6.8), f(u, V1 - .45, z), f(u, V0 + .45, z), pane, { lit: room, share: .5, bay: 1.5 });
 }
 
 // posts of wood and glass between them, from a to b

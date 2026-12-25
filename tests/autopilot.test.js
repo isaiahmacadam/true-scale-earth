@@ -18,7 +18,7 @@ test('the opening flight clears every roof and ends at the rider', () => {
     const eye = { x, y: z + 1.6, z: -y }, cam = { position: new (f.v.constructor)(), quaternion: f.q.clone() }; f.go(); for (let done = false; !done; t += .05) { cam.position.set(eye.x, eye.y, eye.z); done = f.update(.05, cam); assert.ok(t < SECONDS + 1); } assert.ok(cam.position.distanceTo(eye) < .01);
   }
 });
-// Isaiah, 2026-12-25: on automatic walks the view swung left and right, by hand it was smooth. A glance aside had turned the whole
+// A player, 2026-12-25: on automatic walks the view swung left and right, by hand it was smooth. A glance aside had turned the whole
 // walker, and the autopilot turned them back in the same picture. It showed most where pictures take unequal times, so both are tried.
 test('an automatic walk or ride never swings the view, with even pictures and with uneven ones', async () => {
   globalThis.matchMedia ??= () => ({ matches: false }); const [{ PerspectiveCamera }, { parse }, { Network }, { Rider }, { Head }, { gunzipSync }, { readFileSync }] = await Promise.all(['three', '../src/city/format.js', '../src/life/network.js', '../src/play/rider.js', '../src/play/camera.js', 'node:zlib', 'node:fs'].map((m) => import(m)));

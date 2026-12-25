@@ -31,7 +31,7 @@ function front(s) {
   const band = F([-.12, b], [-.12, a]), back = F([.02, a], [.02, b]); flat(s, band, 0, l, SLAT, EAVE + .1, behind, -.1); flat(s, back, 0, l, SLAT, EAVE + .1, behind); for (let i = 0; i < 8; i++) flat(s, band, 0, l, SLAT + .02 + i * .18, SLAT + .15 + i * .18, slat);
   const c = p(2.4, a), d = p(2.4, b), e = p(.15, a), g = p(.15, b); s.walls.push(c[0], c[1], d[0], d[1], EAVE); s.rails.push(e[0], e[1], g[0], g[1], UP + 1.1, UP - .4); for (const t of [3, 8, 13, 18, 23]) s.lamp(...p(1.3, t, UP - .5), 3, { reach: 7, power: .6, glow: false });
   // both ends of the terrace
-  for (const [v, k] of [[a, 1], [b, -1]]) { const f = k > 0 ? F([.1, v], [3, v]) : F([3, v], [.1, v]); flat(s, f, 0, f.l, SLAT, EAVE + .1, slat); }
+  for (const [v, k] of [[a, 1], [b, -1]]) { const f = k > 0 ? F([-.12, v], [3, v]) : F([3, v], [-.12, v]); flat(s, f, 0, f.l, SLAT, EAVE + .1, slat); }
 }
 // the paving runs on under the terrace, 3 cm above the mapped ground
 const floorOf = (s) => { const row = (v, us) => us.map((u) => { const q = p(u, v); return [q[0], q[1], s.height(q.slice(0, 2)) + .03]; }); s.run([26.1, 13, 0].map((v) => row(v, [-.4, 2.4])), pave); s.run([0, -6.5].map((v) => row(v, [-1.7, 1.6])), pave); s.run([-6.5, -8.2].map((v) => row(v, [-1.7, 4, 10.7])), pave).ledges(pave); };
