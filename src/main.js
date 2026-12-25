@@ -5,7 +5,7 @@ import { Pace, named, resolutions } from './core/steady.js';
 import { watch, cut, ending, lighter, startLight } from './core/watch.js';
 import * as THREE from 'three';
 import { U } from './core/shared.js';
-import { onto } from './core/piece.js';
+import { onto, piece } from './core/piece.js';
 import { fileOf, load, news, EXT } from './city/format.js';
 import { take, BASE, CITY } from './core/ahead.js';
 import { way } from './intro/way.js';
@@ -78,17 +78,19 @@ const MIRROR = { phone: 0, low: 0, medium: 1, high: 1, ultra: 2 };      // how w
 
 // How open the sky is, roof heights and tree heights, 2 m a cell. Sky and treetops come twice: at 4 m for the start, and at 2 m once the ride can begin.
 // Small: 4 m a cell for a phone, which saves 32 MB of its graphics memory; the highest of four roofs counts, so that none gets lost.
+// The whole map is 60 MB, so it is never put together here: it goes to the graphics card in strips, and of all this only the roofs stay until the finer maps are there.
 function cityMaps({ sky, roof: roofs, tree, meta: { w: W, h: H, open: coarse, treecell = 2 } }, small) {
-  const fine = small ? 2 : 1, side = 2 * fine, w = W / fine | 0, h = H / fine | 0, roof = small ? new Uint8Array(w * h) : roofs;
-  if (small) for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k++) { const o = 2 * (j * W + i); roof[k] = Math.max(roofs[o], roofs[o + 1], roofs[o + W], roofs[o + W + 1]); }
-  const d = new Uint8Array(w * h * 4), t = new THREE.DataTexture(d, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; for (let k = 0; k < w * h; k++) d[k * 4 + 1] = roof[k];
-  t.leaves = (v, cell) => { const s = cell / side, n = w / s | 0; for (let j = 0, k = 0; j < h; j++) for (let i = 0, o = (j / s | 0) * n; i < w; i++, k++) d[k * 4 + 2] = v[o + (i / s | 0)]; };
-  t.open = (v, { w: n, full, cell }) => {               // each number is the change against its neighbours to the left and below
-    for (let j = 0, k = 0; k < v.length; j++) for (let i = 0, run = 0; i < n; i++, k++) { run += v[k]; v[k] = run + (j ? v[k - n] : 0); }
-    const s = cell / side; for (let j = 0, k = 0; j < h; j++) for (let i = 0, o = (j / s | 0) * n; i < w; i++, k++) d[k * 4] = v[o + (i / s | 0)] * 255 / full; t.needsUpdate = true;
+  const fine = small ? 2 : 1, side = 2 * fine, w = W / fine | 0, h = H / fine | 0, ROWS = 128, t = new THREE.DataTexture(null, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.source.dataReady = false; t.needsUpdate = true;
+  const roof = (i, j) => { if (!small) return roofs[j * W + i]; const o = 2 * (j * W + i); return Math.max(roofs[o], roofs[o + 1], roofs[o + W], roofs[o + W + 1]); };
+  const lay = (v, { w: n, full, cell }, leaves, treecell) => {
+    for (let j = 0, k = 0; k < v.length; j++) for (let i = 0, run = 0; i < n; i++, k++) { run += v[k]; v[k] = run + (j ? v[k - n] : 0); }      // each number is the change against its neighbours to the left and below
+    const d = new Uint8Array(w * ROWS * 4), s = cell / side, l = treecell / side, m = w / l | 0;
+    for (let from = 0; from < h; from += ROWS) {
+      const rows = Math.min(ROWS, h - from); for (let j = from, k = 0; j < from + rows; j++) for (let i = 0, o = (j / s | 0) * n, q = (j / l | 0) * m; i < w; i++, k += 4) { d[k] = v[o + (i / s | 0)] * 255 / full; d[k + 1] = roof(i, j); d[k + 2] = leaves[q + (i / l | 0)]; }
+      piece(t, rows < ROWS ? d.subarray(0, w * rows * 4) : d, w, rows, 0, from);
+    }
   };
-  const release = () => { t.onUpdate = () => { t.image = { data: null, width: w, height: h }; t.onUpdate = t.leaves = t.open = t.last = null; }; };
-  t.leaves(tree, treecell); t.open(sky, coarse); if (small) release(); else t.last = (v, leaves, m) => { t.leaves(leaves, m.cell); t.open(v, m); release(); }; return t;      // from then on only the graphics card holds it
+  lay(sky, coarse, tree, treecell); t.last = small ? null : (v, leaves, m) => { t.last = null; lay(v, m, leaves, m.cell); roofs = null; }; return t;
 }
 
 // once the page has been seen as it is now, or soon after where nobody looks
@@ -350,7 +352,7 @@ async function main() {
   const FULL = 6.5e6;
   // A canvas that gets a new size is empty until something is drawn on it. So it gets its size here, right before the drawing, and nowhere else.
   const inSight = new Views(scene);
-  function draw() { if (!fits) { fits = true; const full = finish && TOUCH[quality]?.grow ? Math.max(dpr, Math.min(screenDots, QUALITY[quality].dpr, Math.sqrt(FULL / (size[0] * size[1])))) : dpr; if (finish) finish.share = dpr / full; const now = [full, ...size].join(); if (now !== canvas.shape) { canvas.shape = now; renderer.setPixelRatio(full); renderer.setSize(...size, false); } } renderer.info.reset(); inSight.update(camera); lookOut(camera, game.whole ? null : skyline, city); if (finish) finish.draw(scene, camera); else { renderer.render(scene, camera); if (!spare) past.copy(camera); } if (lens) lens.draw(); }
+  function draw() { if (!fits) { fits = true; const full = finish && TOUCH[quality]?.grow ? Math.max(dpr, Math.min(screenDots, QUALITY[quality].dpr, Math.sqrt(FULL / (size[0] * size[1])))) : dpr; if (finish) finish.share = dpr / full; const now = [full, ...size].join(); if (now !== canvas.shape) { canvas.shape = now; renderer.setPixelRatio(full); renderer.setSize(...size, false); } } lamps.pour(); renderer.info.reset(); inSight.update(camera); lookOut(camera, game.whole ? null : skyline, city); if (finish) finish.draw(scene, camera); else { renderer.render(scene, camera); if (!spare) past.copy(camera); } if (lens) lens.draw(); }
 
   // how long one picture takes at this sharpness: asking for one of its dots waits until the graphics card is done with all of them
   const dot = new Uint8Array(4); function probe(at) { if (dpr !== at || !fits) { dpr = at; resize(); draw(); } const gl = renderer.getContext(), t = performance.now(); draw(); renderer.setRenderTarget(null); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); return performance.now() - t; }
