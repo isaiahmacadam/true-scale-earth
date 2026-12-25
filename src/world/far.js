@@ -40,6 +40,14 @@ export function wild(z, near, n) {
   return all;
 }
 
+// What goes on being called stands out here: a function made inside farScene would keep all its working lists for good, 8 MB of them
+const atNight = (land, lamps) => { land.onBeforeRender = () => { lamps.visible = U.uNight.value > .02; }; };      // only after dark
+const largest = (m, look, mid) => { m.userData.look = look; m.onBeforeRender = (r, s, camera, g) => {
+  const least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / Math.max(1500, mid); const { look } = m.userData; let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
+}; };
+// draws only the n buildings that stand out most
+const mostOf = (blocks) => (n) => { blocks.userData.most = n; for (const m of blocks.children) { const r = m.userData.ranks, k = r.findIndex((q) => q >= n); m.userData.most = k < 0 ? r.length : k; m.visible = k !== 0; } };
+
 export function farScene(d, man, ground) {
   const { n, step, half } = d.meta, [x0, y0, x1, y1] = man.extent, pos = new Float32Array(n * n * 3), z = new Float32Array(n * n), idx = [];
   for (let j = 0, k = 0; j < n; j++) for (let i = 0, a = 0; i < n; i++, k++) { a = (a + d.z[k]) & 65535; z[k] = a / 10 - 300; }
@@ -81,7 +89,7 @@ export function farScene(d, man, ground) {
   const land = new THREE.Mesh(g, mat); land.frustumCulled = false;
   const height = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = Math.floor(a), j = Math.floor(b); if (i < 0 || j < 0 || i > n - 2 || j > n - 2) return -1; const u = a - i, v = b - j, k = j * n + i; return (z[k] * (1 - u) + z[k + 1] * u) * (1 - v) + (z[k + n] * (1 - u) + z[k + n + 1] * u) * v; };
   const L = lampsFar(d, height, inside), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(L.at, 3)); lg.setAttribute('lamp', new THREE.BufferAttribute(L.kind, 4, true));
-  const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); land.onBeforeRender = () => { lamps.visible = U.uNight.value > .02; };      // only after dark
+  const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); atNight(land, lamps);
 
   // distant buildings: one instanced box each, in 3 km squares, so that the ones behind you are skipped
   const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1]) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
@@ -99,13 +107,9 @@ export function farScene(d, man, ground) {
   const blocks = new THREE.Group(); for (const list of areas.values()) {
     const b = new THREE.InstancedBufferGeometry(), A = new Int16Array(list.length * 4), S = new Uint16Array(list.length * 4), bb = new THREE.Box3(), v = new THREE.Vector3(); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
     list.forEach(([i], k) => { const x = d.xy[i * 2], y = d.g[i] / 10, z = -d.xy[i * 2 + 1], w = d.size[i * 2], l = d.size[i * 2 + 1], r = Math.hypot(w, l) / 2; A.set([x, d.g[i], z, d.a[i]], k * 4); S.set([w, d.h[i], l, i * 7919 % 997], k * 4); bb.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + d.h[i], z + r)); });
-    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; b.boundingBox = bb; b.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(b, bm); m.userData.ranks = list.map(([, rank]) => rank); blocks.add(m);
+    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; b.boundingBox = bb; b.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); blocks.add(m);
     // the rows come largest first, seen from the middle of the city: from where you are, those below a pixel and a half are left out
-    const look = m.userData.look = list.map(([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))), mid = Math.hypot(...bb.getCenter(v).sub(new THREE.Vector3(mx, 0, -my)).toArray()); m.onBeforeRender = (r, s, camera, g) => {
-      const least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / Math.max(1500, mid); let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
-    };
+    largest(m, Float64Array.from(list, ([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))), Math.hypot(...bb.getCenter(v).sub(new THREE.Vector3(mx, 0, -my)).toArray()));
   }
-  // draws only the n buildings that stand out most
-  const most = (n) => { blocks.userData.most = n; for (const m of blocks.children) { const r = m.userData.ranks, k = r.findIndex((q) => q >= n); m.userData.most = k < 0 ? r.length : k; m.visible = k !== 0; } };
-  return { land, blocks, most };
+  return { land, blocks, most: mostOf(blocks) };
 }

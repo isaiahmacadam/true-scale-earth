@@ -11,9 +11,9 @@ const QUIET = 20, OLD = 30, DEEP = 40, TURNED = 2e-5;      // pictures without a
 
 // Everything a shadow depends on that can change: place, copies, shape, and whether it is there at all. What has a shadow material of its own but doesn't move inside
 // its shape says so with `userData.still`, a number that changes with it (world/treeshade.js). A list of things that never move is filled anew
-// as you ride, but what comes and goes in it is at its far end: that waits for the next time (`stays`, see Pool in world/scatter.js).
+// as you ride, but what comes and goes in it is at its far end: that waits for the next time (`stays`, see Pool in world/scatter.js). A building that changes to its simple shape does so where no shadow of it can be seen (`whole`, see world/packed.js).
 const seen = (o) => { for (let k = o; k; k = k.parent) if (!k.visible) return false; return true; };
-const stamp = (o) => { const p = o.geometry.attributes.position; return [o.geometry, ...(o.userData.stays ? [] : [o.instanceMatrix, o.instanceMatrix?.version]), p?.data?.version ?? p?.version, seen(o), o.userData.still?.()]; };
+const stamp = (o) => { const g = o.userData.whole || o.geometry, p = g.attributes.position; return [g, ...(o.userData.stays ? [] : [o.instanceMatrix, o.instanceMatrix?.version]), p?.data?.version ?? p?.version, seen(o), o.userData.still?.()]; };
 export class Still {
   constructor(o, now) { this.look(o, now); }
   look(o, now) { this.at = Float32Array.from(o.matrixWorld.elements); this.of = stamp(o); this.since = now; }
@@ -34,10 +34,15 @@ export class Kept {
     this.fresh = s.updateMatrices.bind(s); this.plain = { getViewportCount: s.getViewportCount, getCamera: s.getCamera, getFrustum: s.getFrustum, getViewport: s.getViewport, updateMatrices: s.updateMatrices };
     m.render = (lights, what, camera) => { if (this.on && lights.length === 1 && lights[0] === sun && what === scene && camera.isPerspectiveCamera && camera.layers.mask === 1 && m.enabled && m.autoUpdate && s.autoUpdate) this.draw(raw, lights, camera); else raw(lights, what, camera); };
   }
-  // One number for the depth of a dot is all a shadow map needs: 16 bits, a centimetre and a half, and no colour to speak of
+  // One number for the depth of a dot is all a shadow map needs: 16 bits, a centimetre and a half, and no colour at all
   make(name) {
     const s = this.s, w = s.mapSize.x * 2, h = s.mapSize.y, t = new THREE.WebGLRenderTarget(w, h, { format: THREE.RedFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }), d = t.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedShortType);
-    d.name = name; d.format = THREE.DepthFormat; d.compareFunction = this.r.state.buffers.depth.getReversed() ? THREE.GreaterEqualCompare : THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return t;
+    d.name = name; d.format = THREE.DepthFormat; d.compareFunction = this.r.state.buffers.depth.getReversed() ? THREE.GreaterEqualCompare : THREE.LessEqualCompare; d.minFilter = d.magFilter = THREE.LinearFilter; return this.plainly(t);
+  }
+  // three.js can't make a target without a colour, and nobody looks at this one: 21 MB for the two maps of a computer. So the card gives it back, and is told that only the depth counts
+  plainly(t) {
+    const { r } = this, gl = r.getContext(), was = r.getRenderTarget(); r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.drawBuffers([gl.NONE]);
+    gl.deleteTexture(r.properties.get(t.texture).__webglTexture); r.setRenderTarget(was); return t;
   }
   draw(raw, lights, camera) {
     const { s, r } = this, now = ++this.now; s.camera._reversedDepth = r.state.buffers.depth.getReversed();

@@ -42,6 +42,6 @@ test('the large files follow the program and the list of what the city has, each
   try { ahead(new Promise((f) => { go = f; })); await new Promise((f) => setTimeout(f, 20)); assert.deepEqual(asked, ['places.json', 'ahead.json', 'city.json']); go(); assert.equal(new TextDecoder().decode(await take('terrain')), 'abc'); assert.equal(asked.length, 2 + FIRST.length); await assert.rejects(take('terrain')); } finally { globalThis.fetch = was; }
 });
 test('a device that is short of memory gets the landmarks far away only when somebody comes closer', async () => {
-  let x = 0; const { r, up } = await raised(['a', 'b', 'c', 'd', 'e'], async (k) => k + k, { reach: 1500, step: 5, you: () => ({ x, y: 0, rides: false }) }); await r.all; assert.deepEqual([...up].sort(), ['a', 'b', 'c', 'e'], '`all` does not wait for the one far away'); assert.equal(r.share, 1);
+  let x = 0; const { r, up } = await raised(['a', 'b', 'c', 'd', 'e'], async (k) => k + k, { reach: () => 1500, step: 5, you: () => ({ x, y: 0, rides: false }) }); await r.all; assert.deepEqual([...up].sort(), ['a', 'b', 'c', 'e'], '`all` does not wait for the one far away'); assert.equal(r.share, 1);
   await wait(60); assert.equal(up.length, 4); x = 8000; await wait(80); assert.equal(up.at(-1), 'd');
 });
