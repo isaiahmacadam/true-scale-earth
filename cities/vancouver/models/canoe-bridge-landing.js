@@ -4,12 +4,11 @@
 // Its line: OpenStreetMap, a path on a bridge. Its height, its width of 5.3 m, nearly twice that of the
 // bridge's floor, and where its railing ends: federal laser scan 2016. The railing of galvanized steel, the thick timber beside it and
 // the dark planks: photo of 2024 named in olympic-steps.js, looked at only. Guessed: piles, how far the posts stand apart. 3D made with: Claude Opus 5.6
-// Until the next map it is only 4.2 m wide: a boulder of the map lies where its edge will be.
 import { FINISH } from '../../../src/world/site.js';
 import { HALF, L, P, END, edge, planks } from './canoe-bridge.js';
 
 export const at = { x: 1012, y: -1394.5, radius: 15 }, overQuay = true;
-const pile = { c: '#5d5144', r: .95 }, zinc = { c: '#9aa1a5', r: .48, m: .55 }, wood = { c: '#4e453c', r: .95, finish: FINISH.boards }, LINK = 18.9, WIDE = 2.1, RAIL = 13.6;      // m: length, half the width, and how far the railing goes
+const pile = { c: '#5d5144', r: .95 }, zinc = { c: '#9aa1a5', r: .48, m: .55 }, wood = { c: '#4e453c', r: .95, finish: FINISH.boards }, LINK = 18.9, WIDE = 2.65, RAIL = 13.6;      // m: length, half the width, and how far the railing goes
 
 // a railing from a to b, [along, across], that leans out over the edge: a thick timber on the floor, galvanized plates outside it, each with an arm that holds the round hand rail, and cables
 function railing(s, a, b, z) {

@@ -12,6 +12,8 @@ hole     neither ground nor deck nor house: the sea shows, far from any shore
 across   the land dips just before a deck that a street drives on to: a parapet closes the street there
 step     a street crosses the end of a deck and jumps by 10 cm or more there: a kerb across the road (first number: cm)
 sunk     beside a wall or a steep drop the roadway is drawn 30 cm or more off its measured height: a dent, or a mound across it
+lean     one side of a street lies half a metre or more above or below its middle: the roadway is bent, below a bridge for example, where the scan sees no ground
+shut     a walk or bike path that leads through below a street's bridge is filled with earth, has no floor there, or leaves less than 2.2 m of room (metres of the way)
 post     a lamp, sign or tree on a bridge stands in a wall, on a lane or on the track for bikes (needs step 06)"""
 import pickle, sys
 import numpy as np, shapely
@@ -21,7 +23,7 @@ from common import *
 from raster import burn
 import common, decking, lanes, terraces
 
-LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, sunk=3, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
+LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, sunk=3, lean=6, shut=2, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
 
 
 def main():
@@ -71,6 +73,19 @@ def main():
         for p in shapely.get_parts(r["g"].intersection(rim)):
             if p.geom_type == "Point" and inner.contains(p) and LIMITS["step"] <= abs(up := (at(deck, p) - at(seen, p)) * 100) < 120: found["step"].append((round(up), round(p.x), round(p.y)))      # more than that is a street under a bridge
     places("sunk", (burn([lanes.body(r) for r in G["streets"]], 1.0) > 0) & ~np.isfinite(deck) & ~np.load(CACHE / "sea.npy") & (np.abs(land - drawn) > .3))
+    # a street is level from side to side, on its way through below a bridge too. A deck on top of it hides nothing: seen from below it is open
+    tip = np.zeros(deck.shape, bool); wet = np.load(CACHE / "sea.npy"); flown = burn([r["g"].buffer(max(r.get("hw", [r["w"]])), cap_style="flat") for r in G["decks"]], 1.0) > 0; cell = lambda p: (np.clip((p[:, 1] - y0).astype(int), 0, deck.shape[0] - 1), np.clip((p[:, 0] - x0).astype(int), 0, deck.shape[1] - 1))
+    for r in G["streets"]:
+        g = lanes.course(r); t = np.arange(4, g.length - 4, 1.)
+        if not len(t): continue
+        p, u = (shapely.get_coordinates(shapely.line_interpolate_point(g, t + o)) for o in (0, .5)); u = (u - p) * 2; mid = drawn[cell(p)]
+        for o in (*np.arange(1, r["wl"] - .5), *-np.arange(1, r["w"] - .5)): j, i = cell(p + np.column_stack([-u[:, 1], u[:, 0]]) * o); tip[j, i] |= (np.abs(drawn[j, i] - mid) > .5) & flown[j, i] & ~wet[j, i] & (np.nan_to_num(deck[j, i], nan=1e3) - mid > 3)
+    places("lean", tip)
+    # who walks or rides below a street comes out on the other side: `floor` is what the scan shows in front of both ends (edges.passages)
+    floor = np.array(json.loads((CACHE / "passages.json").read_text())["floor"]).reshape(-1, 3); shut = np.zeros(deck.shape, bool); laid = burn([common.built()], 1.0) > 0      # laid: a model's own floor
+    if len(floor): j, i = cell(floor); shut[j, i] = (np.abs(drawn[j, i] - floor[:, 2]) > .5) | (np.nan_to_num(deck[j, i], nan=1e3) - .65 - np.where(laid[j, i], floor[:, 2], np.maximum(drawn[j, i], floor[:, 2])) < 2.2)
+    if (c := json.loads((CACHE / "passages.json").read_text())["closed"]): print("note  the map leads these ways below a street, but the scan shows no way down, so they end there:", [[r["class"], *(round(v) for v in substring(r["geometry"], a, b, normalized=True).centroid.coords[0])] for r in layer("segment") if r["id"] in c for a, b in flagged(r, "is_tunnel")])
+    places("shut", ndi.binary_dilation(shut) & (burn([shapely.union_all([r["geometry"].buffer(1) for r in layer("segment") if r["class"] in common.ON_FOOT])], 1.0) > 0), 0)
     for k, l in found.items(): print(f"{'WRONG' if l else 'ok':6}{k:9}{len(l):4} places, [(m2, east, north)]", l[:25])
     return any(found.values())
 

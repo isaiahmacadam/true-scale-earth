@@ -5,6 +5,7 @@ So the upper side becomes a terrace: a strip that stands on its own wall, with a
 below it drops away unseen, and the lower side is level up to the foot of the wall."""
 from multiprocessing import Pool
 import numpy as np, scipy.ndimage as ndi, shapely, shapely.ops
+from scipy.spatial import cKDTree
 from shapely.geometry import LineString, Polygon
 from common import *
 from raster import burn
@@ -17,7 +18,9 @@ SOFT = 6.           # metres within which the ground of the game mixes the heigh
 FAR = 11.           # metres in front of the wall within which its foot is levelled
 RAMP = .7            # metres of difference that a way can still climb where it meets a terrace
 PORTAL = 14.        # metres that a wall leaves open over a road into a tunnel: it goes on above
-SCRAP = 60                                     # m2 below which a terrace beside a bridge is none
+LOW = .6            # metres: a step that is nowhere higher has no wall and no parapet, the ground is only closed there (src/city/seams.js)
+SCRAP = 100                                    # m2 below which a terrace beside a bridge is none
+LEAF = .35          # share of such echoes from which on it is a plant
 GAP = 6.            # metres that may be missing between two walls, or between a wall and a house: the scan is confused at corners and stairs
 
 
@@ -26,6 +29,20 @@ def surface(scan, shape):
     h, w = shape; top = np.full(shape, np.nan, np.float32)
     for a in range(0, h, 600): q = np.asarray(scan[a * 2:(a + 600) * 2], np.float32).reshape(-1, 2, w, 2).transpose(0, 2, 1, 3).reshape(-1, w, 4); q = np.where(np.isnan(q), 1e9, q).min(2); top[a:a + 600] = np.where(q > 1e8, np.nan, q)
     j, i = ndi.distance_transform_edt(np.isnan(top), return_distances=False, return_indices=True); return top[j, i]
+
+
+def leafy(shape):
+    """Where the scan's pulses came back in several echoes, high above the ground: shrubs let a part of the light through, a floor doesn't.
+    A dense belt of them has a top as flat as a terrace, and got a wall and a parapet."""
+    f = CACHE / "echoes.npz"
+    if not f.exists(): return np.zeros(shape, bool)
+    e = np.load(f); every, many = (ndi.uniform_filter(e[k].astype(np.float32), 3) for k in ("every", "many")); return (every > .3) & (many > LEAF * every)
+
+
+def hedge(p, leaves, x0, y0):
+    """Whether what stands along the upper side of an edge is mostly leaves. Trees at the foot of a real wall don't count."""
+    d = np.gradient(p, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]; q = np.concatenate([p + np.column_stack([-d[:, 1], d[:, 0]]) * m for m in (1.5, 2.5, 3.5)]) - (x0, y0)      # to the left lies the upper side
+    j, i = (np.clip(q[:, k].astype(int), 0, n - 1) for k, n in ((1, leaves.shape[0]), (0, leaves.shape[1]))); return bool(leaves[j, i].mean() > .5)
 
 
 def runs(m, x0, y0):
@@ -97,6 +114,7 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
     for n, l in enumerate(each):                        # windows overlap: the longer of two that say the same stays
         if n not in drop: drop |= {int(k) for k in tree.query(l, "dwithin", 2) if k > n and each[k].intersection(l.buffer(2)).length > .3 * each[k].length}
     walls = [r for n, r in enumerate(walls) if n not in drop]; print("one line each", len(walls), round(sum(shapely.length(each))), "m", flush=True)
+    leaves = leafy(v.shape); n = len(walls); walls = [r for r in walls if not hedge(r["p"], leaves, x0, y0)]; print("hedges that looked like a wall:", n - len(walls), flush=True)
     n = len(walls); walls = join(walls, list(mouths)); print("walls that go on above a road into a tunnel:", n - len(walls), [tuple(int(c) for c in shapely.get_coordinates(q.centroid)[0]) for r in walls for q in r.get("portals", [])], flush=True)
     shown_, tree = drawn(v), shapely.STRtree(through)
     model = built(); shapely.prepare(model); solid = ndi.binary_dilation(solid)
@@ -129,16 +147,33 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
     return area, high, low
 
 
-def meet(area, high, land, x0, y0):
-    """Beside its wall a terrace ends in ground that is almost as high. There the two meet without a step: changes `high` in place."""
-    h, w = high.shape; done = 0
+def meet(area, high, land, x0, y0, exact=False):
+    """Beside its wall a terrace ends in ground that is almost as high. There the two meet without a step: changes `high` in place.
+    That is laid on so softly that a part of the step stays. `exact` takes that away too, within the last metres."""
+    h, w = high.shape; done = 0; share = lambda gap: np.clip((RAMP + .3 - np.abs(gap)) / .3, 0, 1) * gap
     for p in shapely.get_parts(area):
         a, b, c, d = p.bounds; i0, i1, j0, j1 = max(0, int(a - x0) - 4), min(w, int(c - x0) + 5), max(0, int(b - y0) - 4), min(h, int(d - y0) + 5); X, Y = np.meshgrid(np.arange(i0, i1) + .5 + x0, np.arange(j0, j1) + .5 + y0); mine = shapely.contains_xy(p, X, Y)
         if not mine.any() or mine.all(): continue
         H, L = high[j0:j1, i0:i1], land[j0:j1, i0:i1]; far, (j, i) = ndi.distance_transform_edt(mine, return_indices=True); edge = (far > 0) & (far < 1.5); gap = np.where(edge, L[j, i] - H, 0); gap = np.nan_to_num(gap)
-        soft = np.clip((RAMP + .3 - np.abs(gap)) / .3, 0, 1) * gap; k = ndi.gaussian_filter(edge.astype(np.float32), .7); near, (j, i) = ndi.distance_transform_edt(~edge, return_indices=True); lift = ndi.gaussian_filter((ndi.gaussian_filter(soft, .7) / np.maximum(k, 1e-6))[j, i], 1.5)
+        soft = share(gap); k = ndi.gaussian_filter(edge.astype(np.float32), .7); near, (j, i) = ndi.distance_transform_edt(~edge, return_indices=True); lift = ndi.gaussian_filter((ndi.gaussian_filter(soft, .7) / np.maximum(k, 1e-6))[j, i], 1.5)
         t = np.clip(1 - near / (1.5 + 8 * np.abs(lift)), 0, 1); on = ~np.isnan(H) & (mine | (near < 2.5)); H[on] += (lift * t * t * (3 - 2 * t))[on]; done += int((edge & (np.abs(soft) > .1)).sum())
+        if exact:                                     # the first row of cells inside gets the height of the land there, the ones behind it less and less of that change
+            row = mine & ndi.binary_dilation(~mine, np.ones((3, 3))); soft = np.nan_to_num(share(L - H)); near, (j, i) = ndi.distance_transform_edt(~row, return_indices=True); lift = soft[j, i]; t = np.clip(1 - near / (2 + 8 * np.abs(lift)), 0, 1)
+            H[on & mine] += (lift * t * t * (3 - 2 * t))[on & mine]; out = on & ~mine & (np.abs(L - H) < RAMP); H[out] = L[out]
     print("edges of terraces brought level with the ground beside them:", done, "m", flush=True)
+
+
+def margin(deck, area, bridges, least=.8):
+    """The heights along the edge of the terraces belong to the terraces. The cells there, up to a metre outside, held the height of a bridge
+    close by or of the ground above the next wall, and the game, which asks for heights around each corner, drew the corner up there: raised
+    ground beside Granville Bridge stood up as a spike 31 m high. Such cells take the height of the nearest one that lies well inside."""
+    if area.is_empty: return deck
+    grow = lambda m: ndi.binary_dilation(m, np.ones((3, 3)), iterations=2); has = np.isfinite(deck); mine = burn([area], 1.0) > 0; over = burn([bridges], 1.0) > 0 if not bridges.is_empty else np.zeros_like(mine)
+    core = ndi.binary_erosion(mine, np.ones((3, 3))); firm = (core | mine & ~grow(core)) & has & ~grow(over)      # a narrow strip has no inside
+    if not firm.any(): return deck
+    j, i = np.nonzero(grow(mine) & has & ~ndi.binary_opening(over, np.ones((2, 2))) & ~firm); v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=5)      # a sliver of a bridge is none
+    ok = np.isfinite(far); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
+    new = deck.copy(); new[j[off], i[off]] = z[off]; print("cells at the edge of terraces that held another height:", int(off.sum()), flush=True); return new
 
 
 def slip(i, c, area, through, tree):
@@ -207,10 +242,11 @@ def rim(area, deck, land, through=()):
     for p in shapely.get_parts(shapely.orient_polygons(area)):
         for r in [p.exterior, *p.interiors] if p.geom_type == "Polygon" else ():
             n = max(4, round(r.length)); t = np.arange(n) * r.length / n; c, e = (shapely.get_coordinates(shapely.line_interpolate_point(r, (t + o) % r.length)) for o in (0, .3)); e -= c; e /= np.maximum(np.hypot(*e.T), 1e-6)[:, None]; off = np.column_stack([e[:, 1], -e[:, 0]])
-            top = np.nanmax([at(deck, c - off * k) for k in (.4, 1.)], axis=0); foot = np.nanmin([np.where(shapely.contains_xy(area, *(c + off * k).T), 99, at(land, c + off * k)) for k in (1., 1.8)], axis=0); high = ndi.binary_closing(np.tile(top - foot > .25, 3), np.ones(5))[n:2 * n]; high &= ~(shapely.contains_xy(gate, *c.T) & (top - foot < RAMP + .1))
+            top = np.nanmax([at(deck, c - off * k) for k in (.4, 1.)], axis=0); foot = np.nanmin([np.where(shapely.contains_xy(area, *(c + off * k).T), 99, at(land, c + off * k)) for k in (1., 1.8)], axis=0); near, next_ = (at(land, c + off * k) for k in (.5, 1.5)); edge = np.minimum(top - foot, at(deck, c - off * .5) - near - np.clip(near - next_, 0, 1) / 2)      # right at the edge: on a slope the land a step further out is lower by itself
+            high = ndi.binary_closing(np.tile(top - foot > .25, 3), np.ones(5))[n:2 * n]; high &= ~(shapely.contains_xy(gate, *c.T) & (top - foot < RAMP + .1))
             if not high.any(): continue
             s = 0 if high.all() else int(np.argmin(high)); d = np.diff(np.pad(np.roll(high, -s).astype(int), 1))
             for a, b in zip(np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]):
-                if b - a < 2: continue
+                if b - a < 2 or np.take(edge, np.arange(s + a, s + b), mode="wrap").max() < LOW: continue
                 u, v = (s + a - .5) * r.length / n % r.length, (s + b - .5) * r.length / n % r.length; out += [r] if high.all() else [shapely.ops.substring(r, u, v)] if u < v else [shapely.ops.substring(r, u, r.length), shapely.ops.substring(r, 0, v)]
     return shapely.union_all([LineString(shapely.get_coordinates(l)) for l in out if l.length > .3]) if out else LineString()

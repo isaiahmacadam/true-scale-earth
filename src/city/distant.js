@@ -12,11 +12,13 @@ export const seen = (list, k) => list.splice(k - 1, 1)[0];
 export const fresh = (list, s, k) => { list.unshift(s); if (list.length > NEWS) list.pop(); };
 export const zig = (v) => v < 0 ? -2 * v - 1 : 2 * v, zag = (v) => v & 1 ? -(v + 1) / 2 : v / 2;
 
-// The way the land leans at a place, as the light needs it. The shader of the ground shows bare rock where it is steep: a bank with grass and trees on it never leans that far
+// The way the land leans at a place, as the light needs it. The shader of the ground shows bare rock where it is steep: a bank with grass and trees on it never leans
+// that far, and the earth beside a path that was dug into a hill no further than that hill does without the path
 const LEAN = .48;
 export const bankOf = (T, ox, oy) => (x, y) => {
   const X = ox + x, Y = oy + y, crag = T.crags.at(X, Y) !== null, e = crag || T.path?.near(X, Y) ? .6 : 3; let a = (T.level(X - e, Y) - T.level(X + e, Y)) / (2 * e), b = (T.level(X, Y - e) - T.level(X, Y + e)) / (2 * e);
-  const h = Math.hypot(a, b), k = crag && T.crags.bank && h > LEAN ? LEAN / h : 1, l = 1 / Math.hypot(a * k, b * k, 1); return [a * k * l, b * k * l, l];
+  const most = () => crag && T.crags.bank ? LEAN : T.path?.dug(X, Y, T.grid(X, Y)) ? Math.max(LEAN, Math.hypot(T.grid(X + 3, Y) - T.grid(X - 3, Y), T.grid(X, Y + 3) - T.grid(X, Y - 3)) / 6) : 99;
+  const h = Math.hypot(a, b), k = h > LEAN ? Math.min(1, most() / h) : 1, l = 1 / Math.hypot(a * k, b * k, 1); return [a * k * l, b * k * l, l];
 };
 export const leans = ([a, b, c]) => [a * 127 | 0, c * 127 | 0, -b * 127 | 0];
 
@@ -32,7 +34,7 @@ export const AWAY = 100, CM = 100;                       // railings: m that the
 const two = (d, name, i) => d[`${name}0`][i] | d[`${name}1`][i] << 8;
 export function unpack(d, T, ox, oy) {
   const slope = bankOf(T, ox, oy), n = d.fx0.length, m = d.fc.length, pos = new Float32Array(m * 3), nor = new Int8Array(m * 4), mat = new Uint8Array(m * 4), idx = new Uint32Array(d.fk.length * 3);
-  const X = new Int32Array(n), Y = new Int32Array(n), Z = new Float32Array(n), own = Array(n), corner = new Map(), last = new Uint8Array(256), wall = [0, 0, 0], edges = [], list = []; let spots = 0, corners = 0, far = 0, raw = 0, hub = 0, t = 0, kind = 0;
+  const X = new Int32Array(n), Y = new Int32Array(n), Z = new Float32Array(n), own = Array(n), corner = new Map(), last = new Uint8Array(1024), wall = [0, 0, 0], edges = [], list = []; let spots = 0, corners = 0, far = 0, raw = 0, hub = 0, t = 0, kind = 0;
   const spot = (code, x, y) => {
     let s = code === 0 ? spots++ : code <= NEWS ? seen(list, code) : spots - two(d, 'ff', far++); fresh(list, s); if (code) return s;
     X[s] = x + zag(two(d, 'fx', s)); Y[s] = y + zag(two(d, 'fy', s)); Z[s] = T.level(ox + X[s] / GRID, oy + Y[s] / GRID) + zag(two(d, 'fz', s)) / STEP; return s;
@@ -40,7 +42,7 @@ export function unpack(d, T, ox, oy) {
   const at = (s) => {
     const k = s * 256 + kind; let c = corner.get(k); if (c !== undefined) return c; corner.set(k, c = corners++); const how = d.fc[c]; let v;
     if (how === 0) v = own[s] || leans(slope(X[s] / GRID, Y[s] / GRID)); else if (how === 1) v = [0, 127, 0]; else if (how === 2) v = leans(slope(X[s] / GRID, Y[s] / GRID)); else { if (how === 4) for (let e = 0; e < 3; e++) wall[e] = d.fn[raw++]; v = wall.slice(); }
-    own[s] ||= v; pos[c * 3] = X[s] / GRID; pos[c * 3 + 1] = Z[s]; pos[c * 3 + 2] = -Y[s] / GRID; nor.set(v, c * 4); last[kind] += d.fa[c]; mat[c * 4] = kind; mat[c * 4 + 1] = last[kind]; if (d.meta.hubs.includes(kind)) { mat[c * 4 + 2] = d.fh[hub++]; mat[c * 4 + 3] = d.fh[hub++]; } return c;
+    own[s] ||= v; pos[c * 3] = X[s] / GRID; pos[c * 3 + 1] = Z[s]; pos[c * 3 + 2] = -Y[s] / GRID; nor.set(v, c * 4); last[kind * 4] = kind; last[kind * 4 + 1] += d.fa[c]; if (d.meta.hubs.includes(kind)) { last[kind * 4 + 2] += d.fh[hub++]; last[kind * 4 + 3] += d.fh[hub++]; } mat.set(last.subarray(kind * 4, kind * 4 + 4), c * 4); return c;
   };
   for (let q = 0; t < d.fk.length; t++) {
     const code = d.ft[q++], e = code >> 4; let a, b, c; const k = d.fk[t] & 63, r = d.fk[t] >> 6; if (k) kind = k - 1;

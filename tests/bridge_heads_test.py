@@ -1,6 +1,6 @@
 # True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Run: python3 tests/bridge_heads_test.py. A bridge begins at the wall that the scan shows, also where the map starts it too late, and
-the street before it is not laid out past that wall as a hill. The sidewalk beside it stays up just as far."""
+the street before it is not laid out past that wall as a hill. The sidewalk beside it stays up just as far. A street below a bridge is level from side to side."""
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
 import numpy as np, shapely
 import common, raster, roads
@@ -21,4 +21,8 @@ common._raised = {}; flat = np.full_like(dtm, 20.); xy, z, chains, _ = roads.sol
 rise = lambda x: 20 + np.clip(x - 70, 0, 50) * .1; up = (rise(x) * np.ones((N * 2, 1))).astype(np.float32); up[150:170, 200:204] += 4          # and a truck stood on it
 common._raised = {}; low = np.where(x < 75, 20., 14.).astype(np.float32) * np.ones((N * 2, 1), np.float32); xy, z, chains, _ = roads.solve(seg[:1], low, up, log=quiet); off = z - rise(xy[:, 0]); on = (xy[:, 0] > 78) & (xy[:, 0] < 150)
 assert np.abs(off[on]).max() < .35, f"off the scan by {np.abs(off[on]).max():.2f} m"
+# a street that runs through below a bridge, along the top of a bank that the scan cannot see there, keeps its whole width
+under = dict(way("under", "residential", 80), road_flags=None); over = dict(way("over", "primary", 81), road_flags=[dict(values=["is_bridge"], between=[0, 1])]); y = (np.arange(N * 2) + .5)[:, None] / 2; bank = (np.clip(10 - np.maximum(y - 80, 0), 4, 10) * np.ones((1, N * 2))).astype(np.float32)
+common._raised = {}; xy, chains = roads.network([under, over], measured=True); z = np.zeros(len(xy)); [z.__setitem__(c["n"], 30. if c["kind"] == "bridge" else 10.) for c in chains]; g = roads.flatten(bank[::2, ::2], xy, z, chains); side = [g[80 + o, 40:120] for o in (-4, 0, 3)]
+assert np.ptp([s.mean() for s in side]) < .1 and np.ptp(g[76:84, 40:120], axis=0).max() < .15, f"the street below the bridge bends down to one side: {[round(float(s.mean()), 1) for s in side]}"
 print("bridge heads ok")

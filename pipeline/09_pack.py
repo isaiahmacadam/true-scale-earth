@@ -13,14 +13,15 @@ from stand import stand
 from thin import thin
 from styles import STYLES
 import looks
-import abutments, brims, canopies, container, copies, halls, houses, overhead, planks, promenade, terraces
-from spans import edge_of
+import abutments, brims, canopies, container, copies, halls, houses, overhead, planks, ponds, posts, promenade, terraces
+from spans import edge_of, ledges
 from shore import SAND, UNDER
 
 T = 400
 G = pickle.load(open(CACHE / "ground.pkl", "rb")); P = pickle.load(open(CACHE / "props.pkl", "rb"))
 B = json.load(open(CACHE / "buildings.json")); PL = json.loads((ROOT / "cities" / CITY / "places.json").read_text())
 LM = json.loads((ROOT / "cities" / CITY / "landmarks.json").read_text())
+PASSAGES = json.loads((CACHE / "passages.json").read_text())["floor"]
 SEEN = {}                                                 # what helpers noted from photos, see packs/<city>/steps/
 if (ROOT / "packs" / CITY / "steps").exists():
     from pyproj import Transformer
@@ -29,7 +30,7 @@ if (ROOT / "packs" / CITY / "steps").exists():
     row = looks.noted(found, [shapely.total_bounds([Polygon(p["o"]) for p in b["prisms"]]) for b in B]); SEEN = {B[i]["id"]: r for i, r in row.items()}
     print(f"{len(SEEN)} of {len(found)} notes from photos found their building")
 B, copies_, cut_ = copies.sort_out(B, LM)                # before anything is filed into tiles: a copy may lie across the border
-ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER)
+ground4 = np.load(CACHE / "ground4.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r"); dsm = np.load(CACHE / "dsm.npy", mmap_mode="r"); fore = overhead.lone(overhead.rock(np.load(CACHE / "fore.npy", mmap_mode="r"), SAND, UNDER), drawn(water=True))
 ride = promenade.profile(sea=G["sea"], roads=G["final"]["road"]); proms = promenade.packed(ride + promenade.quays(G, P["walks"])); crag = np.load(CACHE / "crag.npy", mmap_mode="r")      # the seawall path with heights of its own, and the rock beside it
 stood = copies.stand(B, lambda x, y: float(ground[int(np.clip(y + OY - Y0, 0, H // 2 - 1)), int(np.clip(x + OX - X0, 0, W // 2 - 1))])); print("parts of buildings brought down to the ground:", stood)
 print("buildings on piers set on their deck:", planks.on_piers(B, json.loads((ROOT / "cities" / CITY / "models/wharves.json").read_text())["wharves"]) if (ROOT / "cities" / CITY / "models/wharves.json").exists() else 0)
@@ -91,12 +92,13 @@ if __name__ == "__main__":
     deck = brims.whole(np.load(CACHE / "deck1.npy")); dm = burn([G["road_deck"].buffer(1.0)], 1.0) & np.isfinite(deck); on_deck = burn([G["road_deck"].buffer(.3)], 1.0) & np.isfinite(deck)
     rm = burn([G["rail_deck"].buffer(1.0)], 1.0) & np.isfinite(deck) & ~dm
     d2 = np.where(dm | rm, np.clip(np.round((np.nan_to_num(deck) + 20) * 100), 1, 65535), 0).astype(np.uint16)[::2, ::2]
+    d2_ = brims.onward(d2, drawn(name="ground4_low.npy")[::2, ::2], burn([G["final"]["road"]], 1.0)[::2, ::2] > 0, burn([G["step"].buffer(1)], 1.0)[::2, ::2] > 0)
     rideable = on_deck.astype(np.uint8)              # 1 m, so that a street beside a deck is not mistaken for it
     # Open water, one yes or no per metre along the shore. Where a beach runs up to the land, the land carries on until its sand begins: no slit between them.
     wet = burn([G["sea"].buffer(-.7).difference(G["sea"].buffer(-40))], 1.0) > 0; under = (np.asarray(fore) & (SAND | UNDER)) == (SAND | UNDER); wet &= ~(under[:-1, :-1] | under[1:, :-1] | under[:-1, 1:] | under[1:, 1:])[:wet.shape[0], :wet.shape[1]]
     # decks: the difference to the cell before, else to the one in the row before, plus one, because 0 says that there is no deck. A third smaller
-    e_ = d2.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
-    slits = [l.simplify(.05) for l in G["rifts"]]        # between two decks at different heights: each side has its own height up to the edge (spans.apart)
+    e_ = d2_.astype(np.int32).ravel(); b_ = np.concatenate([[0], e_[:-1]]); u_ = np.concatenate([np.zeros(d2.shape[1], np.int32), e_[:-d2.shape[1]]]); e_ = np.where(e_ > 0, e_ - np.where(b_ > 0, b_, u_), 0); assert np.abs(e_).max() < 32767; e_ = np.where(d2_.ravel() > 0, ((e_ << 1) ^ (e_ >> 31)) + 1, 0).astype(np.uint16).reshape(d2.shape)
+    slits = [l.simplify(.05) for l in [*G["rifts"], *ledges(G["road_deck"].difference(G["step"].buffer(.01)), G["step"], np.where(d2_ > 0, d2_ / 100. - 20, np.nan))]]        # between two decks at different heights, or a terrace and a bridge: each side has its own height up to the edge (spans.apart)
     if slits: proms.update(riftn=np.array([len(l.coords) for l in slits], np.uint16), riftp=np.round((np.vstack([shapely.get_coordinates(l) for l in slits]) + [OX - X0, OY - Y0]) * 100).astype(np.int32).ravel())
     write("terrain.bin", dict(ground=dq, deck=e_, rideable=np.packbits(rideable), water=np.packbits(wet.astype(np.uint8)), **proms), dict(sea=CFG["sea_level"], w=q.shape[1], h=q.shape[0], cell=4, dw=d2.shape[1], dh=d2.shape[0], dcell=2, rcell=1, rw=rideable.shape[1], rh=rideable.shape[0], near=1))
 
@@ -287,12 +289,13 @@ if __name__ == "__main__":
         P["props"][q, 1] -= np.sin(P["props"][q, 3]) * np.nan_to_num(go); P["props"][q, 2] += np.cos(P["props"][q, 3]) * np.nan_to_num(go); P["props"] = np.delete(P["props"], q[np.isnan(go)], 0)
     for x, y, r in LM.get("_models", {}).get("clear", []): P["props"] = P["props"][np.hypot(P["props"][:, 1] - x, P["props"][:, 2] - y) > r]
     hide = [shapely.Polygon(q) for q in LM.get("_models", {}).get("no_trees", [])]
+    stay = shapely.union_all([shapely.Polygon(q) for q in LM.get("_models", {}).get("keep_trees", [])])
     laid = CACHE / "built.json"                          # ground that a model lays itself comes with its own trees and furniture
-    if laid.exists(): own = shapely.union_all([shapely.Polygon(q) for q in json.loads(laid.read_text())], grid_size=.01).buffer(.3); hide.append(own); shapely.prepare(own); P["props"] = P["props"][~shapely.contains_xy(own, P["props"][:, 1], P["props"][:, 2])]
+    if laid.exists(): own = shapely.union_all([shapely.Polygon(q) for q in json.loads(laid.read_text())], grid_size=.01).buffer(.3); hide.append(own); shapely.prepare(own); x, y = P["props"][:, 1:3].T; P["props"] = P["props"][~shapely.contains_xy(own, x, y) | ((P["props"][:, 0] == 8) & shapely.contains_xy(stay, x, y))]      # a mapped lamp that stands among the kept trees stays with them
     land = lambda x, y: ground[np.clip((y - LY).astype(int), 0, H // 2 - 1), np.clip((x - LX).astype(int), 0, W // 2 - 1)]; strip = lambda x, y: overhead.at(fore, x, y).astype(int)
     P["props"], tops = overhead.things(P["props"], land, lambda x, y: np.where((strip(x, y) > 0) & (strip(x, y) & UNDER == 0), (strip(x, y) & 1023) / 100 - 1, land(x, y)), G["sea"])
-    stay = shapely.union_all([shapely.Polygon(q) for q in LM.get("_models", {}).get("keep_trees", [])])
     if hide: P["trees"] = P["trees"][[stay.contains(Point(t[0], t[1])) or not any(h.contains(Point(t[0], t[1])) for h in hide) for t in P["trees"]]]
+    if laid.exists() and len(P["trees"]): t = P["trees"]; bare = shapely.contains_xy(own, t[:, 0], t[:, 1]) & ((t[:, 3].astype(int) & 64) > 0); t[bare, 3] -= 64; print("trees in an opening of a model's ground that were left out as crowded, and are shown:", int(bare.sum()))
     shapely.prepare(G["step"]); on = lambda a: shapely.contains_xy(G["step"], a[:, 0], a[:, 1])      # the ground lies lower under a terrace:
     P["cars"] = P["cars"][~on(P["cars"])]; P["trees"][on(P["trees"]), 3] += 32                      # no car stands there, and a tree has its foot on the terrace (32)
     ptile = np.column_stack([P["props"][:, 1:3], P["props"][:, 0], P["props"][:, 3]]); full = {tkey(t[0] + 1, t[1] + 1): t for t in G["tiles"]}; index = []
@@ -341,8 +344,8 @@ if __name__ == "__main__":
         f_ = np.asarray(crag[int(y0 - LY):int(y0 - LY) + T + 1, int(x0 - LX):int(x0 - LX) + T + 1]); A["crag"] = np.diff(f_.astype(np.int32), axis=1, prepend=0).astype(np.int32).astype(np.uint16).astype(np.int16) if f_.any() else np.zeros(0, np.int16)
         meta["fans"] = [[round(x - x0, 2), round(y - y0, 2)] for x, y in G["paving"].fans if x0 - 4 < x < x0 + T + 4 and y0 - 4 < y < y0 + T + 4]
         meta["signs"] = [[round(s["x"] - x0, 2), round(s["y"] - y0, 2), s["a"], s["f"]] for s in P["signs"] if tkey(s["x"], s["y"]) == k]
-        held = [q for q in LM.get("_models", {}).get("no_columns", []) if x0 - q[2] < q[0] < x0 + T + q[2] and y0 - q[2] < q[1] < y0 + T + q[2]]
-        if held: meta["held"] = held                     # the columns that the game puts under every deck are left out here
+        below = [[round(x - x0, 1), round(y - y0, 1), z] for x, y, z in PASSAGES if x0 - 14 < x < x0 + T + 14 and y0 - 14 < y < y0 + T + 14]
+        if below: meta["below"] = below                 # where people pass below a bridge, and the height of the floor there
         name = f"tiles/{k[0]}_{k[1]}.bin"; write(name, A, meta); return [k[0], k[1], len(bs), len(tr)], name, SIZES[name]
     for row, name, size in spread(tile, list(tiles), 2): index.append(row); SIZES[name] = size
 
@@ -365,11 +368,7 @@ if __name__ == "__main__":
     write("network.bin", dict(nodes=q5(N["nodes"]), ctrl=N["ctrl"].astype(np.int16), rec=np.array(rec, np.int16), pts=np.concatenate(pts), signals=N["signals"][:, :3].astype(np.float32).reshape(-1), wnodes=q5(N["wnodes"]), wrec=np.array(wrec, np.int16), wpts=np.concatenate(wpts)), dict(unit=.2))
 
     # --- water, for the map and for lakes
-    lakes = []
-    for r in G["lakes"]:
-        for p in shapely.get_parts(shapely.make_valid(r["geometry"]).difference(sea)):
-            if p.geom_type != "Polygon" or p.area < 60 or not p.within(box(LX, LY, X1 - OX, Y1 - OY)): continue
-            e = np.asarray(p.simplify(.4).exterior.coords)[:-1, :2]; lakes.append(dict(z=round(float(np.percentile(gz4(e[:, 0], e[:, 1]), 15)) - .15, 2), p=np.round(e, 1).reshape(-1).tolist()))
+    scan = CACHE / "dsm_raw.npy"; lakes = ponds.lakes(ponds.outlines(G["lakes"], sea, box(LX, LY, X1 - OX, Y1 - OY), built()), ponds.grid(drawn(0, 1, name="ground4_low.npy"), LX, LY), np.load(scan, mmap_mode="r") if scan.exists() else None, (LX, LY), CFG["sea_level"], ponds.green(G["final"])); print(ponds.report(lakes))
     # --- far scenery
     F = np.load(CACHE / "far.npz"); fb = np.load(CACHE / "far_b.npy"); d = np.hypot(np.maximum(np.abs(fb[:, 0] - (LX + X1 - OX) / 2) - (X1 - X0) / 2, 0), np.maximum(np.abs(fb[:, 1] - (LY + Y1 - OY) / 2) - (Y1 - Y0) / 2, 0)); ar = fb[:, 2] * fb[:, 3]
     fb = fb[((d < 2200) & (ar > 70)) | (fb[:, 5] > 18) | (ar > 1200)]; print("far buildings kept", len(fb))
@@ -383,5 +382,6 @@ if __name__ == "__main__":
     (OUT / "city.json").write_text(json.dumps(man, separators=(",", ":"), ensure_ascii=False)); SIZES["city.json"] = (OUT / "city.json").stat().st_size
     for f in ("across.bin", "mountains.bin", "sites.json"):               # by steps of their own: land outside the map, building sites
         if (DONE / f).exists(): shutil.copy2(DONE / f, OUT / f)
+    posts.main(OUT, CITY)                                   # the columns below bridges
     shutil.rmtree(DONE, ignore_errors=True); OUT.rename(DONE)
     print({k: round(v / 1e3) for k, v in SIZES.items() if "tiles" not in k}, "tiles MB", round(sum(v for k, v in SIZES.items() if "tiles" in k) / 1e6, 2), "largest", max(v for k, v in SIZES.items() if "tiles" in k)); print("domes", dome, "streets", n_st, "lakes", [(l["z"], len(l["p"])) for l in lakes][:8])

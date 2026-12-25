@@ -12,6 +12,7 @@ import shore
 STEP = .9               # metres between two decks that need a railing
 QUAY = 1.1              # height of a walk above the water from which its edge is marked
 ASIDE, GATE = 3.2, 6.   # how far from the edge a path still counts as running along it, and how wide a way down to a dock may be
+ONWARD, LEVEL = 5., .3   # metres past its edge that a deck's height is known, and up to which difference to the land the two are one surface
 GORE = 1.               # metres that are left free on each side between two decks at different heights
 EDGES = (16, 17, 18, 19, 20, 21, 30)        # prop kinds that are railings, granite blocks and timber kerbs
 CHAIN = 27                                  # and a chain between posts, which closes a way just the same
@@ -23,6 +24,15 @@ def whole(deck, reach=3):
     """The deck heights with their frayed rim filled in from the nearest cell, up to `reach` metres. Without it the floor of some
     bridges ends in holes half a metre inside the railing. The outline of the decks decides afterwards what is deck."""
     away, at = ndi.distance_transform_edt(~np.isfinite(deck), return_indices=True); return np.where(away <= reach, deck[tuple(at)], np.nan)
+
+
+def onward(d2, land, road, step):
+    """The heights of the decks, one every 2 m as in the game, carried on past their edge over land that is level with them. The game
+    takes a mean of the heights around each spot. Where they end at the edge, all of them lie on one side of it, and on a slope the
+    deck or the terrace stood 10 to 18 cm above or below the sidewalk that goes on from it, open below. `land`: as the game draws it,
+    `road`: roadway, everything else lies a curb higher, `step`: the terraces, whose paving has a curb of its own beside a roadway."""
+    far, (j, i) = ndi.distance_transform_edt(d2 == 0, return_indices=True); own = d2[j, i] / 100. - 20; level = land + np.where(road & ~step[j, i], 0, .13)
+    on = (far > 0) & (far <= ONWARD / 2) & (np.abs(level - own) < LEVEL); return np.where(on, np.clip(np.round((level + 20) * 100), 1, 65535), d2).astype(np.uint16)
 
 
 def upper(d2):

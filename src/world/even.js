@@ -26,7 +26,7 @@ function folded(p, tri) {
 }
 // p: the outline, counter-clockwise, [x, y, z]; tri: its triangles as numbers of corners. Returns { p, tri }, with points added where that helps
 export function even(p, tri) {
-  if (tri.length < 3 || plane(p) || !folded(p, tri)) return { p, tri };
+  if (tri.length < 2 || !folded(p, tri)) return { p, tri };
   const all = [...p], T = [], side = new Map(), key = (a, b) => (a < b ? a * 65536 + b : b * 65536 + a), round = (t) => (cross(all[t[0]], all[t[1]], all[t[2]]) < 0 ? [t[0], t[2], t[1]] : t);
   const each = (i, f) => T[i].forEach((a, e) => f(key(a, T[i][(e + 1) % 3]))), put = (i, t) => { T[i] = round(t); each(i, (k) => (side.get(k) || side.set(k, []).get(k)).push(i)); }, drop = (i) => each(i, (k) => { const l = side.get(k); l.splice(l.indexOf(i), 1); });
   // Turns the edge between two triangles whenever the corners across from it add up to more than half a circle, and then looks at the four edges around

@@ -71,7 +71,7 @@ test('every runner of a club wears a shirt of another color, in town and by the 
 const listen = async (e, spot, how, { rain = 0, chant = false, said = [], turn = 0, warns } = {}) => {
   const w = await visit(e, spot, { off: 0, reach: 200, max: 120, rain }), { P, E, you, step } = w, o = {}, out = [], room = []; P.chatter = new Chatter(P, LINES, { year: YEAR, said, keep: (l) => { out.kept = [...l]; } }); step(10); const s = E.on, { way, cast } = s, tail = cast.at(-1), sh = P.chatter.shouts; let was = null, ride = 0; sh.chant = chant; if (warns !== undefined) sh.warns = warns; if (how !== 'path') sh.seen = true;
   for (let i = 0; i < turn; i++) P.rnd();
-  if (how === 'foot') { way.at(way.L / 2, 2.2, o); you.x = o.x; you.y = o.y; }
+  if (how !== 'bike') { way.at(way.L / 2, how === 'foot' ? 2.2 : 0, o); you.x = o.x; you.y = o.y; }
   for (let i = 0; i < 30 * 75 && E.on === s; i++) {
     if (how === 'bike') { if (!ride && tail.run > 45) { ride = tail.run - 38; you.walk = false; you.craft = 'e-bike'; you.v = 6; } if (ride) { ride += .2; if (ride > cast[0].run + 6 || ride > way.L - 3) break; way.at(ride, .3, o); Object.assign(you, { x: o.x, y: o.y, z: o.z, a: o.a, look: o.a }); } } else { const q = cast.filter((p) => !p.last && p.d > 1.2).sort((a, b) => a.d - b.d)[0], p = !q || q.d > 20 ? tail : q; you.look = Math.atan2(p.y - you.y, p.x - you.x); }
     step(); if (ride) for (const p of cast) { const c = Math.cos(you.a), n = Math.sin(you.a), x = p.x - you.x, y = p.y - you.y; if (abs(x * c + y * n) < .15) room.push(abs(x * n - y * c)); } if (P.says && P.says !== was && P.says.p.run !== undefined) out.push({ text: P.says.text, p: P.says.p, at: i / 30, i: cast.indexOf(P.says.p) }); was = P.says;

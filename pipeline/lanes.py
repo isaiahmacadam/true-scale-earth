@@ -39,6 +39,10 @@ def fixes():
     return _fixes
 
 
+def fix(r):
+    return next((q for q in reversed(fixes()) if r["name"] == q["street"] and bool(r["ow"]) == q["oneway"] and r["g"].distance(Point(q["at"])) < q.get("reach", 3)), None)
+
+
 def to_docks():
     """Roadway up to the old loading docks (cities/<city>/docks.json): there the asphalt ends at the platform, without a curb. It reaches a little under the platform, so that no slit is left."""
     f = ROOT / "cities" / CITY / "docks.json"; out = []
@@ -141,7 +145,8 @@ def sides(streets, walk, bikes=()):
             n = r["nf"] + r["nb"] + r["nc"]; floor = max(n * 2.8, 3) / 2 + .2
             for side, d in enumerate(beside(r, bikes, bt)):
                 if d - TRACK < out[side]: out[side] = round(max(d - TRACK, min(floor, out[side])), 2); r["want"][side] = max(0., min(r["want"][side], out[side] - floor)); r["track"] = True
-        r["wl"], r["w"] = out
+        r["wl"], r["w"] = out; q = fix(r)
+        if q and "wide" in q: (r["wl"], r["w"]), (r["nf"], r["nb"]), r["nc"], r["told"], r["want"] = q["wide"], q["each"], 0, True, [0, 0]
     return pairs
 
 
@@ -156,8 +161,7 @@ def layout(r):
         elif r["next"][1] and not r["next"][0]: a += rest - min(.25, rest / 2); b += min(.25, rest / 2)
         else: a += rest / 2; b += rest / 2
     x0 = -left + a
-    for q in fixes():                                   # what somebody checked for one place wins
-        if r["name"] == q["street"] and bool(r["ow"]) == q["oneway"] and r["g"].distance(Point(q["at"])) < q.get("reach", 3): x0, lw = q.get("x0", x0), q.get("lane", lw)
+    if q := fix(r): x0, lw = q.get("x0", x0), q.get("lane", lw)      # what somebody checked for one place wins
     r["lay"] = dict(x0=round(x0, 2), lw=round(lw, 2), cl=round(x0 + r["nb"] * lw, 2), cr=round(x0 + (r["nb"] + r["nc"]) * lw, 2), x1=round(x0 + n * lw, 2)); return r["lay"]
 
 

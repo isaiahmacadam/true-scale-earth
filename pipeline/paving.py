@@ -21,6 +21,8 @@ LONG = {**{k: .9 for k in PANEL}, 0: .75, 29: .8, 43: .8}      # half the length
 
 STONY = dict(footway=1.4, path=1.4, cycleway=1.7)      # m: half the width of a path of paving stones, a little more than its strip in step 05, so that no edge of asphalt stays
 STUB = 24.              # m2: an end of a footpath between paving that is too short to be one
+TIP = 9.        # m2: what is left of a strip beyond the end of its line, or at a bend, is no path of its own
+TWIN = 5.5      # m: so far apart the lines of two ways can lie that share one strip of paving
 ROUND, SLIM, BEND = 1.6, 1.3, 1.2      # m: how round the inland edge of a walk is, and half the width of a leftover strip that joins it; radius of the railing at a corner
 
 
@@ -53,6 +55,15 @@ def on_paving(tiled, lay=()):
             on = [q for q in ALL(bare.buffer(-wide).buffer(wide + .05).intersection(p)) if q.area > 2 and len(floor.query(q.buffer(.1), "intersects"))]; out += on
             if on: out += [q for q in ALL(p.difference(shapely.union_all(on))) if .01 < q.area < STUB]      # what is left is an end that leads nowhere
     return shapely.union_all(out, grid_size=.01) if out else Polygon()
+
+
+def twin(l, g):
+    """The part of the way `g` that runs along beside `l`, no further off than TWIN, or None. A way that branches off or crosses is none."""
+    a, b = sorted((g.project(Point(l.coords[0])), g.project(Point(l.coords[-1]))))
+    if b - a < 4 or b - a < .5 * min(l.length, g.length): return None
+    run = substring(g, a, b); d = np.array([l.distance(run.interpolate(t, normalized=True)) for t in np.linspace(.05, .95, 13)]); near = d < TWIN
+    if near.mean() < .6: return None
+    k = np.flatnonzero(near); return substring(run, max(0, (k[0] - .5) / 13), min(1, (k[-1] + 1.5) / 13), normalized=True)
 
 
 def car_parks(alleys):
@@ -100,17 +111,31 @@ class Paving:
 
     def put(self, name, area, takes): self.lay.append((name, area, takes))
 
-    def stones(self, seg):
+    def stones(self, seg, bikes=(), paths=()):
         """Footpaths and pathways that the map calls paved with stones, piece by piece: a path often changes halfway. The map doesn't say which stones,
-        so they are plain concrete ones, the kind that lies in most of these places. A path that only crosses a square is left out before this."""
-        laid = []
+        so they are plain concrete ones, the kind that lies in most of these places. A path that only crosses a square is left out before this.
+        `bikes`, `paths`: the ways with their measured outlines (widths.py), so that the stones reach from edge to edge. Two ways side by side
+        are often one strip in truth, and the map only says of one of them what it is made of: the other gets the same where the scan's echo is the same."""
+        import plazas
+        rows = [r for r in [*bikes, *paths] if r["g"].geom_type == "LineString"]; tree = STRtree([r["g"] for r in rows]); f = CACHE / "shine.npz"; shine = np.load(f)["shine"] if f.exists() else None; laid = []; shared = 0
+        def strip(r, l): return (r["area"] if "area" in r else r["g"].buffer(r["w"])).intersection(l.buffer(r.get("half", r["w"]) + .1, cap_style="flat", quad_segs=3))
         for r in seg:
             if r["class"] not in STONY or r.get("subclass") in ("sidewalk", "crosswalk", "cycle_crossing"): continue
             for s in r["road_surface"] or []:
                 if s["value"] != "paving_stones": continue
                 a, b = s["between"] or (0, 1); l = substring(r["geometry"], a or 0, 1 if b is None else b, normalized=True)
-                if l.length > .5: laid.append(l.buffer(STONY[r["class"]], cap_style="flat", quad_segs=3))
-        area = shapely.union_all(laid, grid_size=.01) if laid else Polygon(); self.put("seawalk", area, ("path", "bike")); print("paths of paving stones", len(laid), "pieces", round(area.area), "m2", flush=True)
+                if l.length <= .5: continue
+                got = [l.buffer(STONY[r["class"]], cap_style="flat", quad_segs=3)]; own = None; same = []
+                for k in tree.query(l, "dwithin", TWIN):
+                    q = rows[k]; mid = l.interpolate(.5, normalized=True)
+                    if q["g"].distance(l.interpolate(.25, normalized=True)) < .5 and q["g"].distance(mid) < .5: got.append(strip(q, l)); continue          # this way itself
+                    run = twin(l, q["g"]); wide = q.get("half", q["w"])
+                    if run is None or shine is None: continue
+                    if own is None: own = plazas.echo(shine, l.buffer(1., cap_style="flat"))
+                    if abs(plazas.echo(shine, run.buffer(1., cap_style="flat")) / own - 1) < plazas.SAME: got.append(strip(q, run)); shared += run.length; same += [q] if "area" in q else []
+                own_ = shapely.union_all(got); laid.append(own_.buffer(.4, quad_segs=2).buffer(-.4, quad_segs=2) if len(got) > 1 else own_)
+                for q in {id(q): q for q in same}.values(): laid += [p for p in ALL(q["area"].difference(own_.buffer(.05))) if .01 < p.area < TIP and p.distance(own_) < .1]      # the round end of a strip, beyond the last point of its line
+        area = shapely.union_all(laid, grid_size=.01) if laid else Polygon(); self.put("seawalk", area, ("path", "bike")); print("paths of paving stones", len(laid), "pieces", round(area.area), "m2, with", round(shared), "m of ways beside them that are the same strip", flush=True)
 
     def decks(self, q, shore):
         """A shore of boulders with timber decks reaching out to the water, and the walk some way behind them."""

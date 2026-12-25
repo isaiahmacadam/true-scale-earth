@@ -1,0 +1,10 @@
+# True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+"""Run: python3 tests/shrubs_test.py. No measured shrub in a park leans over a path, a step or a pond."""
+import importlib, sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
+import numpy as np
+
+# shrubs beside a path along x = 0: each keeps its leaves off it
+yards = importlib.import_module("22_yards"); room = lambda x, y: np.maximum(0, np.asarray(x))
+X, Y, H = yards.fit([.4, 9., .1], [0., 0., 0.], [2., 2., .6], room); assert (H * yards.SPREAD <= room(X, Y) + 1e-9).all() and X[0] > 1.3 and H[0] > 1.8, "it moves off the path instead of shrinking"; assert X[1] == 9 and H[1] == 2, "one with room stays"
+slot = lambda x, y: np.maximum(0, .25 - abs(np.asarray(x))); assert yards.fit([0.], [0.], [2.], slot)[2][0] == 0, "no room, no shrub"
+print("shrubs ok")

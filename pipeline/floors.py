@@ -48,6 +48,6 @@ def lay(G):
     near = grow(ndi.distance_transform_edt(~sea) < NEAR) & ~grow(ndi.binary_dilation(sea, iterations=2)); walk = near & grow(burn([shapely.union_all([f[k] for k in HARD if k in f] + [q[1] for q in G["paving"].lay if q[0] in HARD]).buffer(-.5)], 1.0) > 0)
     solid = grow(burn([f["road"], f["alley"], G["road_deck"], G["rail_deck"], G["step"], built(), *shapely.get_parts(shapely.union_all([r["geometry"] for r in layer("building")]))], 1.0) > 0)
     free = np.clip(ndi.distance_transform_edt(~solid) / 3, 0, 1).astype(np.float32); crag = np.load(CACHE / "crag.npy"); free[ndi.binary_dilation(crag > 0, iterations=3)] = 0
-    grid = drawn(0, 1); j, i = np.nonzero(walk & (free > 0)); z = np.full(grid.shape, np.nan, np.float32); z[j, i] = seen(np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), j, i)
+    grid = drawn(0, 1, name="ground4_low.npy"); j, i = np.nonzero(walk & (free > 0)); z = np.full(grid.shape, np.nan, np.float32); z[j, i] = seen(np.load(CACHE / "dsm_raw.npy", mmap_mode="r"), j, i)
     new = mend(z, grid, walk, free); hold = np.isfinite(new) & (crag == 0); crag[hold] = np.clip(np.round((new[hold] + 20) * 100), 1, BANK - 1).astype(np.uint16) + BANK; np.save(CACHE / "crag.npy", crag)
     lab, n = ndi.label(hold); big = np.argsort(-np.bincount(lab[hold], minlength=n + 1))[:12]; print("paving beside the water as level as in the scan:", int(hold.sum()), "m2 in", n, "places, the largest at", [(int(x + X0 - OX), int(y + Y0 - OY)) for y, x in ndi.center_of_mass(hold, lab, [k for k in big if k])], flush=True)

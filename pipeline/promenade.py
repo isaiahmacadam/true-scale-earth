@@ -174,19 +174,19 @@ def packed(rows):
 
 def cliffs(sea):
     """The rock and the banks above the path, once per metre instead of once per 4 m: uint16 in centimetres above -20 m, 0 where the
-    plain grid is enough. Towards its rim it goes over into that grid, so that nothing breaks off."""
+    plain grid is enough. Towards its rim it goes over into that grid, the one that the game loads, so that nothing breaks off."""
     from common import H, W, drawn
     out = np.zeros((H // 2 + 1, W // 2 + 1), np.uint16)
     both = shapely.union_all(ways()) if shore.SPEC.get("bike") else shapely.Point()
     if both.is_empty: np.save(CACHE / "crag.npy", out); return
     x0, y0 = X0 - OX, Y0 - OY; b = both.bounds; i0, j0, i1, j1 = max(int(b[0] - x0 - 60), 0), max(int(b[1] - y0 - 60), 0), min(int(b[2] - x0 + 60), W // 2), min(int(b[3] - y0 + 60), H // 2); win = (slice(j0, j1 + 1), slice(i0, i1 + 1))
-    dtm = np.load(CACHE / "dtm.npy", mmap_mode="r"); g = drawn(0, 1)[win]; wet = np.pad(sea, ((0, 1), (0, 1)), "edge")[win]
+    dtm = np.load(CACHE / "dtm.npy", mmap_mode="r"); g = drawn(0, 1, name="ground4_low.npy")[win]; cut = np.abs(g - drawn(0, 1)[win]) > 1; wet = np.pad(sea, ((0, 1), (0, 1)), "edge")[win]
     z = np.asarray(dtm[max(2 * j0 - 1, 0):2 * j1 + 1, max(2 * i0 - 1, 0):2 * i1 + 1]).astype(np.float32); z = np.pad(z, ((2 * j1 + 2 - 2 * j0 - z.shape[0], 0), (2 * i1 + 2 - 2 * i0 - z.shape[1], 0)), "edge"); z = z.reshape(z.shape[0] // 2, 2, z.shape[1] // 2, 2).mean(axis=(1, 3))      # the four heights around a whole metre
     z = ndi.median_filter(z, 3); z = z * .7 + ndi.gaussian_filter(z, .8) * .3
     line = np.zeros(g.shape, bool); c = np.vstack([shapely.get_coordinates(shapely.segmentize(l, .7)) for l in shore.parts(both)]); line[np.clip(np.round(c[:, 1] - y0 - j0).astype(int), 0, line.shape[0] - 1), np.clip(np.round(c[:, 0] - x0 - i0).astype(int), 0, line.shape[1] - 1)] = True
     far = ndi.distance_transform_edt(~line); gy, gx = np.gradient(ndi.gaussian_filter(z, 1)); steep = ndi.binary_opening(np.hypot(gx, gy) > .55, iterations=1) & (far < 45) & ~wet
     lab, n = ndi.label(ndi.binary_dilation(steep, iterations=3)); size = np.bincount(lab.ravel()); near = np.unique(lab[(far < 12) & steep]); keep = np.isin(lab, near[near > 0]) & (size[lab] > 80)
-    odd = np.abs(z - ndi.median_filter(z, 9)) > 9; keep &= ~odd; hold = ndi.binary_dilation(keep, iterations=5) & ~wet
+    odd = np.abs(z - ndi.median_filter(z, 9)) > 9; keep &= ~odd; hold = ndi.binary_dilation(keep, iterations=5) & ~wet & ~cut      # where a terrace took the place of a slope, step 05 levelled the ground, and the slope must not come back
     w = np.clip(ndi.distance_transform_edt(hold) / 5, 0, 1); w = w * w * (3 - 2 * w); q = g + (z - g) * w; out[win] = np.where(hold, np.clip(np.round((q + 20) * 100), 1, 65535), 0)
     # a cliff is bare rock. Everything lower and less steep is a bank with grass and trees on it, however steep single metres are: + BANK
     lab, n = ndi.label(hold); bare = np.bincount(lab[hold & (np.hypot(*np.gradient(q)) > SHEER)], minlength=n + 1) > BARE; out[win][hold & ~bare[lab]] += BANK

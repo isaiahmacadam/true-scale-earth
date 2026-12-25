@@ -9,7 +9,7 @@ import { AWAY, CM, ROW } from '../src/city/distant.js'; import { mark } from './
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url)), CODE = ['src/city', 'src/core', 'tools/distant.mjs', 'tools/distant-pack.mjs'];
 // What only the exact ground needs stays in the whole tile
-const GROUND = /^(gv|gi|gmat|gnv|gni|cells|cang|kerb|kerbn|kerbk|mark|markn|markk|path|shore|shoren|shorek|dedge|dedgen|dedgek|rail|railn|railk|ramp|deckv|decki|rdeckv|rdecki|tv|ti|tmat|tnv|tni|pierv|pieri)$/;
+const GROUND = /^(gv|gi|gmat|gnv|gni|cells|cang|slab|slabp|kerb|kerbn|kerbk|mark|markn|markk|path|shore|shoren|shorek|dedge|dedgen|dedgek|rail|railn|railk|ramp|deckv|decki|rdeckv|rdecki|tv|ti|tmat|tnv|tni|pierv|pieri)$/;
 const files = (p) => readdirSync(p, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)).sort();
 export const stampOf = (data) => { const h = createHash('sha256').update(mark(data)); for (const c of CODE) for (const f of c.endsWith('.mjs') ? [join(ROOT, c)] : files(join(ROOT, c))) h.update(readFileSync(f)); return h.digest('hex').slice(0, 10); };
 

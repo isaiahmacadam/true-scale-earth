@@ -2,7 +2,7 @@
 """Run: python3 tests/shore_test.py. A slope of rock below a quay wall goes under the water before it ends, and nothing changes elsewhere."""
 import sys, pathlib; sys.path[:0] = [str(pathlib.Path(__file__).resolve().parents[1] / "pipeline")]
 import numpy as np
-from shore import runout, slopes
+from shore import bare, even, notches, runout, slopes
 
 SEA = .35; n = 40; x = np.arange(n); land = np.zeros((n, n), bool); land[:, :10] = True
 z = np.where((x > 9) & (x < 16 + np.arange(n)[:, None] % 3), 2.2 - .25 * (x - 9), 0).astype(np.float32); have = np.broadcast_to((x > 9), (n, n)) & (z > 0)      # its outer edge is ragged, and dry
@@ -11,4 +11,13 @@ near = np.zeros_like(land); near[:, 8:26] = True; full, new = runout(have, z, la
 edge = full & ~np.pad(full, 1)[1:-1, 2:]; assert (z[have & ~np.pad(have, 1)[1:-1, 2:]] > SEA).any() and (new[edge] < SEA).all(), "the slope ends in the air"
 assert np.array_equal(new[have], z[have]) and not full[land].any(), "what the scan saw has moved"
 assert np.array_equal(runout(have, z, land, np.zeros_like(land))[0], have), "it also grew away from the slopes"
+
+# a tree, a pole or a boat on a breakwater is no rock: its top was drawn as a spike of stone 5 m high
+dtm = np.full((30, 30), .8, np.float32); raw = dtm + .6; raw[10:14, 10:14] = 5.4; raw[9, 9:15] = 1.9; raw[25, 25] = np.nan; heap = np.ones_like(dtm, bool); heap[:, 20:] = False
+new = bare(raw, dtm, heap); assert np.nanmax(new) < 1.5 and np.allclose(new[2:6, 2:18], 1.4), "the tree is gone, the stones stay"
+raw[3, 25] = 5; assert bare(raw, dtm, heap)[3, 25] == 5 and np.isnan(bare(raw, dtm, heap)[25, 25]), "nothing changes beside the heap"
+
+# single places at the foot of a wall: no hole where a height is missing, no spike and no pit, while a ledge stays
+land = np.zeros((20, 20), bool); land[:, 12:] = True; fill = np.zeros_like(land); fill[:, 3:12] = True; fill[8:10, 11] = False; fill[12, 7] = False; z = np.where(fill, 2., -1.).astype(np.float32); fill, z = notches(fill, z, land); assert fill[:, 3:12].all() and not fill[:, :3].any() and np.allclose(z[8:10, 11], 2) and z[12, 7] == 2
+z[4, 6] = 5; z[14, 6] = -.8; z[:, 3:5] = 3.4; new = even(z, fill); assert new[4, 6] == 2 and new[14, 6] == 2 and np.allclose(new[:, 3:5], 3.4) and np.array_equal(new[~fill], z[~fill]), "single spikes and pits"
 print("shore ok")

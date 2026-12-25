@@ -1,18 +1,28 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // 3D made with: Claude Opus 5.6. Loaded by the tile worker as a part of its own.
-export { rims, underfoot } from './treads.js';
 //
 // The outlines of a lawn and of the path beside it were rounded to centimetres each on its own, so that hair-thin cracks are left
 // between them, with the sea or the sky shining through. A strip of 5 cm runs on from the lawn to just below its neighbour and closes
-// them, up or down a small step too. Where there is no crack, no neighbour, or a wall between the two, there is no strip.
+// them, up or down a small step too. Paving slabs laid beside a path get one as well. Where there is no crack, no neighbour, or a wall between the two, there is no strip.
+//
+// Where two pieces meet at different heights and no curb or wall stands between them, the same view opens below the upper one: a riser
+// closes it there. Ground ought to meet level, see tools/check-paving.mjs, but nobody may ever look through it.
 const HEM = .05, TUCKED = .008, STEPS = .15, CRACK = .0015;      // m: how wide the strip is, how far below the neighbour it ends, over which step it goes, and from which width on a crack counts
+const RISE = [.045, 1.5], ASIDE = .02, CURB = 12, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
-  const end = I.n, pos = P.a, own = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
+  const end = I.n, pos = P.a, own = new Map(), rest = new Map(), faces = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
   const at = (v) => Math.round(pos[v * 3] * 200) * 131072 + Math.round(-pos[v * 3 + 2] * 200), name = (a, b) => { const p = at(a), q = at(b); return (Math.min(p, q) % 67108859) * 134217689 + Math.max(p, q) % 134217689; };
   // the edges of lawns that no other piece shares
   for (const lawn of [true, false]) for (let q = 0; q < end; q += 3) {
     if (Math.abs(N.a[I.a[q] * 4 + 1]) < 40 || lawns.has(A.a[I.a[q] * 4]) !== lawn) continue; flat[q / 3] = 1;      // not on walls
     for (let e = 0; e < 3; e++) { const a = I.a[q + e], b = I.a[q + (e + 1) % 3], k = name(a, b); if (own.has(k)) own.set(k, null); else if (lawn) own.set(k, [a, b]); }
+  }
+  // the edges of everything else, and how far up the curbs and walls reach that stand already
+  const cell = (x, y) => (y * 4 | 0) * 1601 + (x * 4 | 0);
+  for (let q = 0; q < end; q += 3) {
+    const t = [I.a[q], I.a[q + 1], I.a[q + 2]], up = N.a[t[0] * 4 + 1]; if (up > 40) { if (!BARE.has(A.a[t[0] * 4])) for (let e = 0; e < 3; e++) { const a = t[e], b = t[(e + 1) % 3], k = name(a, b) + Math.round((pos[a * 3 + 1] + pos[b * 3 + 1]) * 12) * 65537; rest.set(k, rest.has(k) ? null : [a, b]); } continue; }
+    if (up < -40) continue; const [a, b, c] = t.map((v) => v * 3), lo = Math.min(pos[a + 1], pos[b + 1], pos[c + 1]), hi = Math.max(pos[a + 1], pos[b + 1], pos[c + 1]);
+    for (const [u, v] of [[a, b], [b, c], [c, a]]) { const dx = pos[v] - pos[u], dz = pos[v + 2] - pos[u + 2], n = Math.ceil(Math.hypot(dx, dz) * 5); for (let i = 0; i <= n; i++) { const k = cell(pos[u] + dx * i / (n || 1), -pos[u + 2] - dz * i / (n || 1)), f = faces.get(k); if (!f) faces.set(k, [lo, hi]); else { if (lo < f[0]) f[0] = lo; if (hi > f[1]) f[1] = hi; } } }
   }
   // how much higher or lower the ground lies at each of these spots
   const look = (spots) => {
@@ -40,4 +50,55 @@ export function seams(P, N, A, I, lawns) {
     }
     if (last) I.push(a, last, b);
   }
+  // the risers
+  const steps = []; for (const e of rest.values()) if (e) {
+    const a = e[0] * 3, b = e[1] * 3, ax = pos[a], ay = pos[a + 1], az = pos[a + 2], dx = pos[b] - ax, dy = pos[b + 1] - ay, dz = pos[b + 2] - az, l = Math.hypot(dx, dz), n = Math.ceil(l / .9); if (l < .05 || [2 * ax + dx, -2 * az - dz].some((v) => v < .1 || v > 799.9)) continue;
+    steps.push({ e, n, nx: -dz / l, nz: dx / l, at: Array.from({ length: n + 1 }, (_, i) => { const t = Math.min(1 - .01 / l, Math.max(.01 / l, i / n)); return { x: inTile(ax + dx * t - dz / l * ASIDE), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * ASIDE), d: null, t: i / n }; }) });
+  }
+  look(steps.flatMap((o) => o.at));
+  const shut = (s) => { let lo = 99, hi = -99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const f = faces.get(cell(s.x + i * .25, -s.z + j * .25)); if (f) { lo = Math.min(lo, f[0]); hi = Math.max(hi, f[1]); } } return Math.min(hi, s.y) - Math.max(lo, s.y + s.d) > -s.d * .6; };
+  for (const { e: [a, b], at, nx, nz } of steps) for (let i = 1; i < at.length; i++) {
+    const two = [at[i - 1], at[i]]; if (!two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s))) continue; if (two.some((s) => s.d !== null && s.d < -RISE[1])) continue;
+    const k = P.n / 3, m = lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
+  }
+}
+
+const lawn = (m) => m === 2 || m === 10;      // grass and turf
+// What lies underfoot, one number for each square metre of a tile and 255 where there is nothing: for the sounds, so that the page
+// need not keep the shapes themselves. And how far the drawn lawn lies above the land's own height there, in steps of 2 mm (-128: no
+// lawn): its triangles are up to some metres long and cut corners by a few centimetres, as much as a blade of grass is long.
+export function underfoot(P, A, I, level) {
+  const o = new Uint8Array(160000).fill(255), rise = new Int8Array(160000).fill(-128); for (let q = 0; q < I.n; q += 3) {
+    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3, X = [P.a[a], P.a[b], P.a[c]], Y = [-P.a[a + 2], -P.a[b + 2], -P.a[c + 2]], w = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]); if (Math.abs(w) < 1e-6) continue;
+    const m = A.a[I.a[q] * 4], i0 = Math.max(0, Math.ceil(Math.min(...X) - .5)), i1 = Math.min(399, Math.floor(Math.max(...X) - .5)), j1 = Math.min(399, Math.floor(Math.max(...Y) - .5));
+    for (let j = Math.max(0, Math.ceil(Math.min(...Y) - .5)); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const k = j * 400 + i; if (o[k] !== 255) continue; const x = i + .5, y = j + .5, u = ((X[1] - x) * (Y[2] - y) - (X[2] - x) * (Y[1] - y)) / w, v = ((X[2] - x) * (Y[0] - y) - (X[0] - x) * (Y[2] - y)) / w; if (u >= 0 && v >= 0 && u + v <= 1) { o[k] = m; if (lawn(m)) rise[k] = Math.max(-127, Math.min(127, (P.a[a + 1] * u + P.a[b + 1] * v + P.a[c + 1] * (1 - u - v) - level(x, y)) * 500)); }
+    }
+  } return [o, rise];
+}
+
+// Where the edge of a lawn runs through a square metre: its number times 32, plus how many of its 16 parts are paved, or water or a house. For the worn
+// edges of paths, see lawn.js. Only squares on a border are listed, a few thousand in a tile.
+export function rims(o, P, A, I, gives) {
+  const on = new Map(); for (let k = 0; k < 160000; k++) { const g = lawn(o[k]); if (k % 400 < 399 && lawn(o[k + 1]) !== g) { on.set(k, 0); on.set(k + 1, 0); } if (k < 159600 && lawn(o[k + 400]) !== g) { on.set(k, 0); on.set(k + 400, 0); } }
+  if (!on.size) return null; for (const curb of [true, false]) for (let q = 0; q < I.n; q += 3) {      // the low 16 bits say which parts are known, the high ones which of them are paved. Curbs first: they lie on top of the lawn that goes on below them
+    if ((A.a[I.a[q] * 4] === CURB) !== curb) continue;
+    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3, x0 = P.a[a], y0 = -P.a[a + 2], x1 = P.a[b], y1 = -P.a[b + 2], x2 = P.a[c], y2 = -P.a[c + 2], w = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (Math.abs(w) < 1e-6) continue; const m = A.a[I.a[q] * 4], hard = !lawn(m) && !gives.has(m);
+    const i0 = Math.max(0, Math.floor(Math.min(x0, x1, x2))), i1 = Math.min(399, Math.floor(Math.max(x0, x1, x2))), j1 = Math.min(399, Math.floor(Math.max(y0, y1, y2)));
+    for (let j = Math.max(0, Math.floor(Math.min(y0, y1, y2))); j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      let v = on.get(j * 400 + i); if (v === undefined || (v & 65535) === 65535) continue;
+      for (let s = 0; s < 16; s++) { if (v >>> s & 1) continue; const x = i + ((s & 3) + .5) / 4, y = j + ((s >> 2) + .5) / 4, e = ((x1 - x) * (y2 - y) - (x2 - x) * (y1 - y)) / w, f = ((x2 - x) * (y0 - y) - (x0 - x) * (y2 - y)) / w; if (e >= 0 && f >= 0 && e + f <= 1) v |= (hard ? 65537 : 1) << s; }
+      on.set(j * 400 + i, v);
+    }
+  } return Uint32Array.from(on, ([k, v]) => { let n = 0; for (v = v >>> 16 | ~v & 65535; v; v &= v - 1) n++; return k * 32 + n; });
+}
+
+// the straight stretches of dock edge: [east, north of the middle, direction, length ...], with the water on the right
+export function dockEdges(d, ox, oy, pier) {
+  const out = [], on = (x, y) => { const k = Math.floor(y * 2) * 800 + Math.floor(x * 2); return x >= 0 && y >= 0 && x < 400 && y < 400 && pier[k >> 3] >> (k & 7) & 1; }; let o = 0;
+  for (const n of d.pedgen) {
+    for (let i = 1; i < n; i++) { const [a, b, x, y] = d.pedge.subarray((o + i - 1) * 2, (o + i) * 2 + 2), L = Math.hypot(x - a, y - b) / 50; if (L < .15) continue; let t = Math.atan2(y - b, x - a); const X = (a + x) / 100, Y = (b + y) / 100, u = -Math.sin(t) * .6, v = Math.cos(t) * .6; if (on(X - u, Y - v) && !on(X + u, Y + v)) t += Math.PI; out.push(X + ox, Y + oy, t, L); }
+    o += n;
+  }
+  return new Float32Array(out);
 }

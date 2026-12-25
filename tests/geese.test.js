@@ -32,10 +32,12 @@ const gap = (p, g) => hypot(p.x + (p.ox || 0) - g.x, p.y + (p.oy || 0) - g.y);
 
 for (const [name, at] of Object.entries(SPOTS)) test(`${name}: geese keep their place on the path, and everybody finds a way past them`, async () => {
   const V = await visit(at), { P, G, city, sky } = V; assert.ok(G.flocks.length, 'no geese'); const f = G.flocks[0]; beside(V, f); let closest = 9, past = 0, crowd = 0, drift = 0, fast = 0; const was = new Map(), side = new Map(), on = f.birds.filter((b) => { const q = {}; f.w.line.at(f.s, 0, q); return abs((b.x - q.x) * sin(q.a) - (b.y - q.y) * cos(q.a)) < 1.3; }).length; assert.ok(on >= 1, 'none of them stands on the path');
-  V.step(30 * 150, () => {
+  // two and a half minutes, and on a quiet path as many more as it takes until enough people have come by. Nobody may be held up
+  const least = f.w.place ? 4 : 1, held = new Map(); let long = 0, T = 0; V.step(30 * 600, (s) => {
+    T = s; if (s > 150 && past >= least) return false;
     for (const g of G.list) { const w = was.get(g); if (w) fast = max(fast, hypot(g.x - w[0], g.y - w[1]) / STEP); was.set(g, [g.x, g.y]); assert.ok(city.step(g.x, g.y) !== 0 && sky.water(g.x, g.y) === null || g.z > sky.sea, 'a goose on the road or in the water'); assert.ok([g.x, g.y, g.z, g.a, g.neck].every(Number.isFinite)); if (g.f === f) drift = max(drift, hypot(g.x - f.x, g.y - f.y)); }
-    const q = {}; f.w.line.at(f.s, 0, q); for (const p of P.list) { if (p.d > 50) continue; for (const g of G.list) { const d = gap(p, g); closest = min(closest, d); if (d < .55) crowd++; } if (p.w === f.w && !p.still) { const s = Math.sign(p.s - f.s); if (side.has(p) && side.get(p) !== s) past++; side.set(p, s); } }
-  }); assert.ok(closest > .4, `somebody is ${closest.toFixed(2)} m from the middle of a goose`); assert.ok(past >= (f.w.place ? 4 : 1), `only ${past} got past`); assert.ok(fast < 1, `a goose hurries: ${fast.toFixed(1)} m/s`); assert.ok(drift < 9, `they wander off: ${drift.toFixed(1)} m`);
+    const q = {}; f.w.line.at(f.s, 0, q); for (const p of P.list) { if (p.d > 50) continue; for (const g of G.list) { const d = gap(p, g); closest = min(closest, d); if (d < .55) crowd++; } if (p.w === f.w && !p.still && abs(p.s - f.s) < 5) { const n = (held.get(p) || 0) + STEP; held.set(p, n); long = max(long, n); } if (p.w === f.w && !p.still) { const s = Math.sign(p.s - f.s); if (side.has(p) && side.get(p) !== s) past++; side.set(p, s); } }
+  }); assert.ok(closest > .4, `somebody is ${closest.toFixed(2)} m from the middle of a goose`); assert.ok(past >= least, `only ${past} got past in ${T.toFixed(0)} s`); assert.ok(long < 30, `somebody is held up for ${long.toFixed(0)} s`); assert.ok(fast < 1, `a goose hurries: ${fast.toFixed(1)} m/s`); assert.ok(drift < 9, `they wander off: ${drift.toFixed(1)} m`);
 });
 
 test('a whole run club goes past them in a file, and calls it down the line', async () => {

@@ -12,9 +12,9 @@
     { "at": [-1154.96, -1625.66], "high": 12.5, "wide": 4.2, "kind": 5655, "swap": 4.2 }
    ],
    "beds": [
-    { "note": "left of the road, behind the gateway", "edge": [[-1147.69, -1594.85], [-1158.57, -1606.74]], "deep": 5.4, "side": "right", "low": 0.5, "high": 2.6 },
-    { "note": "left of the road, before the path crosses", "edge": [[-1162.62, -1611.17], [-1170.59, -1619.88]], "deep": 6.4, "side": "right", "low": 0.5, "high": 3.0 },
-    { "note": "left of the road, between the two frames nearest the entrance", "edge": [[-1178.16, -1628.15], [-1189.78, -1640.84]], "deep": 7.6, "side": "right", "low": 0.5, "high": 3.4 },
+    { "note": "left of the road, behind the gateway", "edge": [[-1149.86, -1592.7], [-1160.74, -1604.59]], "deep": 2.35, "side": "right", "low": 0.5, "high": 2.6 },
+    { "note": "left of the road, before the path crosses", "edge": [[-1164.79, -1609.02], [-1172.76, -1617.73]], "deep": 3.35, "side": "right", "low": 0.5, "high": 3.0 },
+    { "note": "left of the road, between the two frames nearest the entrance", "edge": [[-1180.33, -1626.0], [-1191.95, -1638.69]], "deep": 4.55, "side": "right", "low": 0.5, "high": 3.4 },
     { "note": "under the first two willows", "edge": [[-1137.07, -1605.23], [-1148.1, -1616.83]], "deep": 3.6, "side": "left", "low": 0.55, "high": 1.2, "share": 0.62, "clipped": true },
     { "note": "under the third willow, thick towards the slope as the scan shows", "edge": [[-1152.21, -1621.48], [-1160.87, -1630.64]], "deep": 8.5, "side": "left", "low": 0.8, "high": 1.7, "share": 0.85, "clipped": true },
     { "note": "beside the path up from the seawall", "edge": [[-1167.81, -1638.97], [-1178.36, -1650.34]], "deep": 3.4, "side": "left", "low": 0.6, "high": 1.5, "share": 0.7, "clipped": true }

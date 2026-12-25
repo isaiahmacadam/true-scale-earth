@@ -222,6 +222,37 @@ def apart(road_deck, lines, deck, stairs=(), least=.45, wide=lambda line: 1., ow
     print("decks side by side at two heights, set apart over", round(slit.length), "m", sorted([(round(p.length), round(p.centroid.x), round(p.centroid.y), m if m is None else round(m, 1)) for p, m in zip(cuts, room)], key=lambda t: -t[0])[:20]); return out, new, cuts, shared
 
 
+def ledges(bridges, step, high, least=.8, reach=2.2, each=2):
+    """The slits along the edge of a bridge beside a terrace that lies higher or lower. The game's grid has one height every 2 m, so without
+    such a line a corner at the edge of one took the height of the other: raised ground stood up beside Granville Bridge as a spike 31 m high,
+    and its sidewalk had a hole down to the ground. `high`: the heights as the game gets them, every `each` metres. Each edge of a bridge has
+    a slit as far as a place on it could meet a height that is not its own, also where the terrace itself has turned away already."""
+    x0, y0 = X0 - OX, Y0 - OY; out = []; near = step.buffer(3 * reach); edge = bridges.buffer(.25, join_style="mitre").boundary.intersection(near)      # step 05 keeps terraces half a metre away from bridges
+    if edge.is_empty: return out
+    v, u = np.nonzero(np.isfinite(high)); c = np.column_stack([x0 + u * each + .5, y0 + v * each + .5]); shapely.prepare(near); k = shapely.contains_xy(near, *c.T); c, z = c[k], high[v[k], u[k]]
+    shapely.prepare(bridges); inner = shapely.contains_xy(bridges, *c.T); beside = ~inner & shapely.dwithin(shapely.points(c), step, reach + .1)
+    if not inner.any() or not beside.any(): return out
+    own, other = cKDTree(c[inner]), cKDTree(c[beside]); lines = [l for l in shapely.get_parts(edge) if l.geom_type == "LineString"]
+    for l in shapely.get_parts(shapely.line_merge(shapely.union_all(lines))) if lines else []:
+        if l.length < 1: continue
+        t = np.unique(np.concatenate([np.linspace(0, l.length, round(l.length) + 1), [l.project(shapely.Point(q)) for q in l.simplify(.05).coords]])); p = shapely.get_coordinates(shapely.line_interpolate_point(l, t)); n = len(p)      # every metre, and every corner
+        d, k = own.query(p, distance_upper_bound=3); far = np.array([np.isfinite(e) and any(abs(z[beside][q] - z[inner][i]) > least for q in other.query_ball_point(w, reach)) for w, e, i in zip(p, d, k)])
+        far = ndi.binary_dilation(far) if far.any() else far
+        for k in np.split(np.arange(n), np.nonzero(np.diff(far.astype(int)))[0] + 1):
+            if far[k[0]] and len(k) > 1: out.append(LineString(p[k]))
+    print("slits between terraces and bridges:", round(sum(q.length for q in out)), "m in", len(out), "places"); return out
+
+
+def whole(road_deck, ways, most=1.12):
+    """A small bridge that carries two paths, one mapped a few metres longer than the other: its floor got a notch at that end, and the wall along it a gap. What is nearly
+    convex becomes so. `ways`: the ways on decks with their class and line. Bridges that carry a road stay as they are."""
+    foot = shapely.STRtree([r["g"] for r in ways if r["cls"] in ("footway", "path", "cycleway", "pedestrian")]); road = shapely.STRtree([r["g"] for r in ways if r["cls"] in RANK]); out = []; n = 0
+    for p in shapely.get_parts(road_deck):
+        if p.geom_type == "Polygon" and p.area < 400 and not p.interiors and len(foot.query(p, "intersects")) > 1 and not len(road.query(p, "intersects")) and 1.005 < p.convex_hull.area / p.area < most: p = p.convex_hull; n += 1
+        out.append(p)
+    print("small bridges whose floor had a notch:", n); return shapely.union_all(out)
+
+
 def rounded(ring, step=1.):
     """A closed outline without the stairs of the grid: every metre a point, each the mean of its neighbours within about 3 m."""
     l = LineString(ring.coords); n = max(8, int(l.length / step)); p = np.array([l.interpolate(k / n, normalized=True).coords[0] for k in range(n)]); return ndi.gaussian_filter1d(p, 1.6, axis=0, mode="wrap")

@@ -78,6 +78,7 @@ def bench(v, dtm, inside, sea, seg):
     if not P: return v                  # a small part of the city without the seawall
     P, Z = np.vstack(P), np.concatenate(Z); tree = cKDTree(P); reach = 14
     i0, j0 = np.maximum((P.min(0) + [OX - X0, OY - Y0] - 40).astype(int), 0); i1, j1 = np.minimum((P.max(0) + [OX - X0, OY - Y0] + 40).astype(int), (W // 2, H // 2)); win = (slice(j0, j1), slice(i0, i1))
+    if i1 <= i0 or j1 <= j0: return v   # nor one whose map ends before it
     base = np.asarray(dtm).reshape(H // 2, 2, W // 2, 2).mean(axis=(1, 3))[win]; base = np.where(inside[win], v[win], ndi.gaussian_filter(base, .8))        # the general model rejects the foot of a cliff as a pit: here the scan itself is right
     Y, X = np.mgrid[win]; X, Y = X + .5 + X0 - OX, Y + .5 + Y0 - OY; d, k = tree.query(np.column_stack([X.ravel(), Y.ravel()]), k=6, distance_upper_bound=60); far = ~np.isfinite(d[:, 0]); k[~np.isfinite(d)] = 0; w = np.where(np.isfinite(d), 1 / (d + .3) ** 2, 0); zp = (Z[k] * w).sum(1) / np.maximum(w.sum(1), 1e-9); d0 = np.where(far, 1e3, d[:, 0]).reshape(X.shape); zp = zp.reshape(X.shape)
     e = np.maximum(d0 - HARD, 0); hi = zp + e * .3 + np.maximum(e - 2.2, 0) * 6; lo = zp - e * .8
@@ -92,6 +93,32 @@ def quays(reach=45):
     return [LineString([q["from"], q["to"]]).buffer(reach) for q in rows]
 
 
+def bare(raw, dtm, heap, tall=1.5):
+    """A heap of stones without the trees, poles and boats on it, which the scan sees as its top: there the stones around them carry on. The
+    stones themselves stand at most 1.25 m above what the scan calls ground (checked on all breakwaters of Coal Harbour and Burrard Bridge)."""
+    with np.errstate(invalid="ignore"): over = heap & (raw - dtm > tall)
+    if not over.any(): return raw
+    over = ndi.binary_dilation(over, np.ones((3, 3)), iterations=2) & heap; sure = heap & ~over & ~np.isnan(raw)      # with the rim of a crown, which is lower than its middle
+    n = ndi.gaussian_filter(sure.astype(np.float32), 4); near = ndi.gaussian_filter(np.where(sure, raw, 0).astype(np.float32), 4) / np.maximum(n, 1e-6)
+    return np.where(over, np.fmax(np.where(n > .02, near, np.nan), dtm), raw)
+
+
+def notches(fill, z, land):
+    """Single places without a height on the shore, or between it and the wall behind it, get one. Left alone they were taken for open
+    water: holes 3 m deep at the foot of the wall."""
+    gap = ndi.binary_closing(np.pad(fill | land, 1, "edge"), np.ones((3, 3)))[1:-1, 1:-1] & ~fill & ~land & ndi.binary_dilation(fill, np.ones((3, 3)))
+    for j, i in zip(*np.nonzero(gap)): w = (slice(max(j - 1, 0), j + 2), slice(max(i - 1, 0), i + 2)); z[j, i] = z[w][fill[w]].mean()
+    return fill | gap, z
+
+
+def even(z, on, most=.6):
+    """No single place on the shore stands out by more than `most` metres above all but one of those around it, or lies as much below them:
+    a post, the edge of a wall or a wave in the scan, which would be drawn as a spike or a hole."""
+    ring = np.ones((3, 3), bool); ring[1, 1] = False; out = z.copy()
+    for way in (1, -1): two = ndi.rank_filter(np.where(on, z * way, -99).astype(np.float32), 6, footprint=ring); out = np.where(on & (two > -99) & (z * way > two + most), two * way, out)
+    return out
+
+
 def foreshore(seg_sand, decks=Polygon()):
     """Rock and sand between the wall and the water, from the scan at low tide: one height per metre, 0 where there is none.
     Stored as centimetres above -1 m, with flags for sand and for the rim that runs on underneath the land."""
@@ -99,6 +126,8 @@ def foreshore(seg_sand, decks=Polygon()):
     if not (CACHE / "dsm_raw.npy").exists(): np.save(f, np.zeros((H // 2 + 1, W // 2 + 1), np.uint16)); return
     raw, dtm, wet = (np.load(CACHE / n, mmap_mode="r") for n in ("dsm_raw.npy", "dtm.npy", "wet.npy")); sea = np.load(CACHE / "sea.npy"); ground = np.load(CACHE / "ground.npy", mmap_mode="r")
     heap = burn([stone()], 1.0) > 0; heap2 = np.repeat(np.repeat(heap, 2, 0), 2, 1)
+    raw = np.load(CACHE / "dsm_raw.npy", mmap_mode="c"); x0, y0 = X0 - OX, Y0 - OY
+    for a, b, c, d in [p.bounds for p in shapely.get_parts(stone()) if not p.is_empty]: q = slice(max(0, int((b - y0) * 2) - 20), max(0, int((d - y0) * 2) + 20)), slice(max(0, int((a - x0) * 2) - 20), max(0, int((c - x0) * 2) + 20)); raw[q] = bare(np.array(raw[q]), dtm[q], heap2[q])
     z = np.asarray(raw); ok = ~np.isnan(z) & ~np.asarray(wet) & ((np.abs(z - np.asarray(dtm)) < .35) | heap2 & (z < 6)); z = np.where(ok, np.where(heap2, z, np.asarray(dtm)), 0)                # only what the scan calls ground, and heaps of stone: no boats, docks or logs afloat
     heap = np.pad(heap, ((0, 1), (0, 1))); del heap2, raw, dtm, wet
     pad = lambda a: np.pad(a, 1); s, n = pad(np.where(ok, z, 0).astype(np.float32)), pad(ok.astype(np.uint8)); add = lambda a: a[:-1:2, :-1:2] + a[1::2, :-1:2] + a[:-1:2, 1::2] + a[1::2, 1::2]
@@ -106,13 +135,14 @@ def foreshore(seg_sand, decks=Polygon()):
     land = np.pad(~sea, ((0, 1), (0, 1)), "edge"); land |= np.roll(land, 1, 0) | np.roll(land, 1, 1); beaches = [g.buffer(50) for g in shapely.get_parts(seg_sand.buffer(2)) if g.area > 1500 and (burn([g.buffer(4)], 1.0) > 0)[sea].any()]; area = np.pad(burn([zone(), *beaches], 1.0) > 0, ((0, 1), (0, 1)), "edge")      # every beach of the city, but no playground behind a quay
     top = overhead.lowest() - overhead.ROOM; have = (N > 0) & (Zn > -.45) & (Zn < np.where(heap, 6, 3.4)) & (Zn < top) & ~land; foot = slopes(have, Zn, land, np.pad(burn([common.built().buffer(1)], 1.0) > 0, ((0, 1), (0, 1)), "edge")); np.save(CACHE / "slopes.npy", foot); area |= ndi.binary_dilation(foot, iterations=6); have &= area; have &= ndi.distance_transform_edt(~ndi.binary_opening(have & (Zn > .45))) < 14        # the scan also calls calm water ground: keep what lies beside something dry
     fill = (ndi.binary_closing(have, iterations=2) | ndi.binary_closing(have | (land & area), iterations=4)) & area & ~land;      # no slit between the foot of the wall and the shore
-    lab, m = ndi.label(fill | land); keep = np.unique(lab[land & ndi.binary_dilation(fill, iterations=2)]); keep = np.union1d(keep, np.unique(lab[heap & fill])); fill &= np.isin(lab, keep[keep > 0]); lab, m = ndi.label(fill); size = np.bincount(lab.ravel()); fill &= size[lab] > 25
+    lab, m = ndi.label(fill | land); keep = np.unique(lab[land & ndi.binary_dilation(fill, iterations=2)]); keep = np.union1d(keep, np.unique(lab[heap & fill])); fill &= np.isin(lab, keep[keep > 0]); lab, m = ndi.label(fill, np.ones((3, 3))); size = np.bincount(lab.ravel()); fill &= size[lab] > 25      # a cell that touches the rest at a corner belongs to it, else it stays behind as a hole
     w = ndi.gaussian_filter(have.astype(np.float32), .7); zz = np.where(have, Zn, 0).astype(np.float32); zz = np.where(have, Zn, ndi.gaussian_filter(zz, .7) / np.maximum(w, 1e-3)); bad = ~(have | (fill & (w > .05))); near = ndi.distance_transform_edt(bad, return_distances=False, return_indices=True); zz = zz[tuple(near)]
     fill, zz = runout(fill, zz, land, ndi.binary_dilation(foot, iterations=6))
     # a shore without a wall: from the edge of the land it falls at about 28 degrees, until it meets what the scan saw or goes under water
     import edges; free = np.pad(edges.banks() & ~(burn([decks.buffer(1.5)], 1.0) > 0), ((0, 1), (0, 1)), "edge")      # below a bridge the wall stays, a bank would come up through its deck
     if free.any():
         fill, zz = bank(fill, zz, land, free, drawn(0, 1))
+    fill, zz = notches(fill, zz, land)
     rim = ndi.binary_dilation(fill, iterations=4) & ~fill; under = rim & land; out = rim & ~land; zz = np.where(out, np.minimum(zz, -.75), zz); g = drawn(0, 1); zz = np.where(under, np.minimum(zz, g - .4), zz)
     # a beach runs on without a step: the land is drawn .15 above its heights (KERB in tile.worker.js), so the sand rises towards it
     # Along the seawall loop the map also says which part of the shore is sand and which is rock: there the sand goes no further than that
@@ -123,7 +153,8 @@ def foreshore(seg_sand, decks=Polygon()):
     zz = np.where((sand & under & ndi.binary_dilation(beach & fill, iterations=5)) | (free & under & ndi.binary_dilation(level & fill, iterations=5)), g + .06, zz) if free.any() else zz
     zz = np.where(sand & under & ndi.binary_dilation(beach & fill, iterations=5), g + .11, np.where((sand | free) & fill, zz + np.clip(np.where(np.abs(edge - zz) < .8, edge - zz, 0) + .15, 0, .6) * np.clip(1 - (far - 1) / 8, 0, 1), zz))
     print("shore lowered below ramps and decks:", int((fill & ~sand & (zz > top)).sum()), "m2"); zz = np.where(sand, zz, np.minimum(zz, top))      # what the scan saw there was the ramp itself. A beach may run up to a deck
-    settle(zz, fill & ~sand & ~heap & ~free, under & ~free, top, g)
+    settle(zz, fill & ~sand & ~heap & ~free, under & ~free & ~ndi.binary_dilation(heap & fill, iterations=4), top, g)      # the foot of a wall behind a breakwater goes on from its stones, not from the gravel further out
+    zz = even(zz, fill | under)
     code = np.clip(np.round((zz + 1) * 100), 1, 1000).astype(np.uint16) + SAND * sand.astype(np.uint16) + UNDER * under.astype(np.uint16)
     code[~(fill | rim)] = 0; code = shelve(code, land); np.save(f, code); print("shore below the wall:", int((fill & (zz > .35)).sum()), "m2 above the water,", int(fill.sum()), "in all", flush=True)
 
@@ -298,14 +329,15 @@ TALL = 6                                                        # tree shape: an
 
 
 def forest(T, cr, G, wild):
-    """Old conifers in the woods carry their branches high, and none stands on the path or reaches across it at head height."""
+    """Old conifers in the woods carry their branches high, and none stands on the path or reaches across it at head height.
+    What the city has listed keeps its measured place here: ways.py lets it step aside, once and not far."""
     loop = G["paving"].loop
     if not SPEC.get("bike"): return T, cr
     k = T[:, 3].astype(int); con = (k & 7) == 1; dice = np.abs(np.sin(T[:, 0] * 7.13 + T[:, 1] * 3.71) * 9143.7) % 1; old = con & wild & (T[:, 2] > 20 + 8 * dice); T[old, 3] = (k[old] & ~7) | TALL; cr[old] = np.clip(.1 * T[old, 2] + 1.2, 2.4, 6)
-    paths = shapely.union_all([p["g"] for p in G["paths"] + G["bikes"]]); pt = shapely.points(T[:, 0], T[:, 1]); tr = STRtree(shapely.get_parts(paths)); i, d = tr.query_nearest(pt, return_distance=True, all_matches=False); dist = np.full(len(T), 99.); dist[i[0]] = d; g = shapely.get_parts(paths); move = np.flatnonzero(dist < 2.4)
+    paths = shapely.union_all([p["g"] for p in G["paths"] + G["bikes"]]); pt = shapely.points(T[:, 0], T[:, 1]); tr = STRtree(shapely.get_parts(paths)); i, d = tr.query_nearest(pt, return_distance=True, all_matches=False); dist = np.full(len(T), 99.); dist[i[0]] = d; g = shapely.get_parts(paths); known = (k & 16) > 0; move = np.flatnonzero((dist < 2.4) & ~known)
     for m in move:                                              # a crown is seen from above; its trunk stands beside the path
         l = g[tr.nearest(pt[m])]; q = l.interpolate(l.project(pt[m])); r = max(dist[m], .01); T[m, 0] += (T[m, 0] - q.x) / r * (2.7 - dist[m]); T[m, 1] += (T[m, 1] - q.y) / r * (2.7 - dist[m])
     if not loop.is_empty:
-        shapely.prepare(loop); on = shapely.contains_xy(loop.buffer(.6), T[:, 0], T[:, 1]); T, cr, dist = T[~on], cr[~on], dist[~on]
+        shapely.prepare(loop); on = shapely.contains_xy(loop.buffer(.6), T[:, 0], T[:, 1]) & ~known; T, cr, dist = T[~on], cr[~on], dist[~on]
     low = np.isin(T[:, 3].astype(int) & 7, (1, 5)); tight = low & (dist < 7); cr[tight] = np.minimum(cr[tight], np.maximum(dist[tight] - 1.1, .9)); slim = tight & (T[:, 2] > 12); T[slim, 3] = (T[slim, 3].astype(int) & ~7) | TALL; cr[slim] = np.clip(.1 * T[slim, 2] + 1, 2, 5)
     print("old conifers", int(((T[:, 3].astype(int) & 7) == TALL).sum()), "trunks moved off paths", len(move), flush=True); return T, cr

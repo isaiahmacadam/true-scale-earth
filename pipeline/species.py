@@ -7,8 +7,8 @@ Shapes: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading (cherr
 
 `year` says how it goes through the year, by the numbers of YEARS. The game holds the dates and colours: src/life/season.js."""
 YEARS = ("evergreen", "linden", "maple with yellow flowers", "red maple", "orange", "beech", "plum blossom", "early cherry", "late cherry", "white blossom", "magnolia", "dogwood", "needles that fall", "katsura", "hornbeam", "oak", "plane", "horse chestnut", "birch", "ash", "elm", "late into leaf", "willow", "alder and cottonwood", "crabapple", "hawthorn and rowan", "ginkgo and tulip tree", "sweetgum and tupelo", "red oak", "small maple", "redbud", "white in early summer", "maple red in spring", "cedar", "pine", "blue needles", "yew")
-CONE = "THUJA CHAMAECYPARIS CUPRESSUS JUNIPERUS TAXUS CUPRESSOCYPARIS X CUPRESSOCYPARIS CALOCEDRUS CRYPTOMERIA TSUGA".split()
-FIR = "PSEUDOTSUGA ABIES PICEA PINUS CEDRUS LARIX SEQUOIA SEQUOIADENDRON METASEQUOIA ARAUCARIA TAXODIUM SCIADOPITYS".split()
+CONE = "THUJA CHAMAECYPARIS CUPRESSUS JUNIPERUS TAXUS CUPRESSOCYPARIS CALOCEDRUS CRYPTOMERIA TSUGA CALLITROPSIS XANTHOCYPARIS THUJOPSIS PLATYCLADUS AUSTROCEDRUS ATHROTAXIS FITZROYA TORREYA CEPHALOTAXUS".split()
+FIR = "PSEUDOTSUGA ABIES PICEA PINUS CEDRUS LARIX SEQUOIA SEQUOIADENDRON METASEQUOIA ARAUCARIA TAXODIUM SCIADOPITYS CUNNINGHAMIA TAIWANIA GLYPTOSTROBUS PSEUDOLARIX WOLLEMIA PODOCARPUS CONIFEROUS".split()      # the last one stands for a conifer that nobody has named
 SMALL = "PRUNUS MALUS MAGNOLIA CORNUS CRATAEGUS STYRAX PARROTIA SYRINGA AMELANCHIER CERCIS SORBUS LABURNUM COTINUS RHUS ILEX ARBUTUS HAMAMELIS STEWARTIA OXYDENDRUM LAGERSTROEMIA".split()
 OPEN = "PLATANUS ULMUS GLEDITSIA LIRIODENDRON FRAXINUS BETULA ROBINIA JUGLANS PTEROCARYA ZELKOVA SALIX GYMNOCLADUS AILANTHUS CATALPA".split()
 SLIM = ("FASTIG", "COLUMN", "BOWHALL", "ARMSTRONG", "PYRAMID", "SPIRE", "DAWYCK", "SENTINEL", "KARPICK", "TOWER", "FRANS", "AMANOGAWA", "GREEN GABLE", "RUBY VASE", "VANESSA", "ERECT", "UPRIGHT", "CHANTICLEER", "ARISTOCRAT")
@@ -20,16 +20,22 @@ STOUT = {0: .42, 1: .30, 2: .19, 3: .50, 4: .38, 5: .30, 7: .50}      # and no w
 WEEPS = ("PENDULA", "PENDULUM", "SHIDARE", "CHRYSOCOMA", "TRISTIS", "YOUNGII", "CAMPERDOWN", "SNOFOZAM")      # kinds whose twigs hang down like a curtain
 
 
+def names(genus, species, cultivar):
+    """The three names as the lists here have them. A cross is written "X CUPRESSOCYPARIS" or "CUPRESSOCYPARIS   X", and of some trees the list only says that they are conifers."""
+    g, s, c = (" ".join((v or "").upper().split()) for v in (genus, species, cultivar)); g = " ".join(w for w in g.split() if w != "X")
+    return "CONIFEROUS" if g == "UNIDENTIFIED" and "CONIFER" in s else g, s, c
+
+
 def weeps(genus, species, cultivar):
     """Whether a leafy tree is a weeping one. The silver birch is Betula pendula and only droops a little: there the cultivar decides."""
-    g, s, c = ((v or "").upper() for v in (genus, species, cultivar))
-    return g.strip() not in CONE + FIR + ["CALLITROPSIS"] and (g.strip() == "SALIX" and ("BABYLONICA" in s or "VITELLINA" in c) or any(w in c for w in WEEPS))
+    g, s, c = names(genus, species, cultivar)
+    return g not in CONE + FIR and (g == "SALIX" and ("BABYLONICA" in s or "VITELLINA" in c) or any(w in c for w in WEEPS))
 
 
 def look(genus, species, cultivar):
-    g, c = (genus or "").upper().strip(), (cultivar or "").upper()
-    k = 7 if weeps(genus, species, cultivar) else 5 if g in CONE else 1 if g in FIR else 2 if g == "POPULUS" and "NIGRA" in (species or "").upper() or any(s in c for s in SLIM) or g == "CARPINUS" else 3 if g in SMALL else 4 if g in OPEN else 0
-    red = k in (0, 2, 3, 7) and any(s in c for s in RED) and "PSEUDOPLATANUS" not in (species or "").upper()
+    g, s, c = names(genus, species, cultivar)
+    k = 7 if weeps(genus, species, cultivar) else 5 if g in CONE else 1 if g in FIR else 2 if g == "POPULUS" and "NIGRA" in s or any(s in c for s in SLIM) or g == "CARPINUS" else 3 if g in SMALL else 4 if g in OPEN else 0
+    red = k in (0, 2, 3, 7) and any(s in c for s in RED) and "PSEUDOPLATANUS" not in s
     return k + 8 * bool(red) + 16
 
 
@@ -41,7 +47,7 @@ YEAR = {
     9: "PYRUS AMELANCHIER",
     10: "MAGNOLIA",
     11: "CORNUS",
-    12: "LARIX METASEQUOIA TAXODIUM PSEUDOLARIX",
+    12: "LARIX METASEQUOIA TAXODIUM PSEUDOLARIX GLYPTOSTROBUS",
     13: "CERCIDIPHYLLUM",
     14: "CARPINUS OSTRYA",
     15: "QUERCUS CASTANEA",
@@ -69,8 +75,8 @@ BLUE = ("PUNGENS", "CONCOLOR", "ATLANTICA", "GLAUCA", "BLUE", "KOSTER", "HOOPSII
 
 
 def year(genus, species, cultivar):
-    g, s, c = ((v or "").upper().strip() for v in (genus, species, cultivar))
-    if g in CONE + FIR and g not in YEAR: return 35 if any(k in s or k in c for k in BLUE) else 36 if g == "TAXUS" else 34 if g in ("PINUS", "SCIADOPITYS") else 0 if g in ("PSEUDOTSUGA", "ABIES", "PICEA", "CEDRUS", "ARAUCARIA") else 33
+    g, s, c = names(genus, species, cultivar)
+    if g in CONE + FIR and g not in YEAR: return 35 if any(k in s or k in c for k in BLUE) else 36 if g == "TAXUS" else 34 if g in ("PINUS", "SCIADOPITYS") else 0 if g in ("PSEUDOTSUGA", "ABIES", "PICEA", "CEDRUS", "ARAUCARIA", "CONIFEROUS") else 33
     if g in ("ILEX", "ARBUTUS", "LAURUS", "PHOTINIA") or s in ("LUSITANICA", "LAUROCERASUS") or g == "MAGNOLIA" and s == "GRANDIFLORA": return 0
     if g == "PRUNUS":
         if s == "CERASIFERA" or "BLIRE" in s: return 6

@@ -11,6 +11,7 @@ import { checkOverlap, sayOverlap } from './check-overlap.mjs';
 import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
 import { checkHanging, sayHanging } from './check-hanging.mjs';
+import { checkBelow, sayBelow } from './check-below.mjs'; import { checkColumns, sayColumn } from './check-columns.mjs';
 import { checkSlits } from './check-slits.mjs';
 import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
@@ -18,6 +19,10 @@ import { checkMachines, sayMachine } from './check-machines.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
+import { checkPaving } from './check-paving.mjs';
+import { checkMeetings, places } from './check-meetings.mjs';
+import { checkPonds, sayPond } from './check-ponds.mjs';
+import { checkSpikes } from './check-spikes.mjs';
 import { checkShore, sayShore } from './check-shore.mjs';
 import { LIMIT as OPEN, checkWaterside, sayWaterside } from './check-waterside.mjs';
 import { checkPaths, sayPath } from './check-paths.mjs';
@@ -61,6 +66,10 @@ export const JOBS = {
   async humps(city) {
     const LIMIT = limitsOf(city); const h = checkHumps(city); atMost(`${city} humps along ${h.km.toFixed(0)} km of shore, quays and seawall path`, h.found.length, LIMIT.humps); for (const o of h.found.slice(0, 12)) console.log(`      ${sayHump(o)}`);
   },
+  async ponds(city) {
+    const LIMIT = limitsOf(city), r = checkPonds(city); atMost(`${city} metres where the water of a pond stands above everything beside it, of ${r.metres.toFixed(0)}`, r.open.reduce((n, o) => n + o.long, 0), LIMIT.ponds, ' m'); for (const o of r.open.slice(0, 20)) console.log(`      ${sayPond(o)}`);
+    atMost(`${city} sharp corners on ${r.banks.metres.toFixed(0)} m of earth banks round ponds`, r.banks.sharp.length, LIMIT.banks); for (const o of r.banks.sharp.slice(0, 20)) console.log(`      ${o.turn.toFixed(0)}° at ${o.x.toFixed(0)}, ${o.y.toFixed(0)}`);
+  },
   async railings(city) {
     const LIMIT = limitsOf(city); const { wrong } = checkRailings(city); atMost(`${city} railings across a path, and corners in the side of a footbridge`, wrong.length, LIMIT.railings); for (const o of wrong.slice(0, 20)) console.log('       ' + sayRailing(o));
   },
@@ -69,6 +78,16 @@ export const JOBS = {
   },
   async paths(city) {
     const LIMIT = limitsOf(city), all = await checkPaths(city); atMost(`${city} places where grass stands on paving or a lawn stays bare, 3 m² or more`, all.length, LIMIT.paths); for (const o of all.slice(0, 10)) console.log(`      ${sayPath(o)}`);
+  },
+  async paving(city) {
+    const LIMIT = limitsOf(city), { found } = await checkPaving(city, 1); for (const [kind, what] of [['hole', 'holes in the ground'], ['buried', 'places where grass, soil or rock lies over paving'], ['step', 'places where two pieces of ground meet at different heights, without a curb or a wall']]) { const all = found.filter((f) => f.kind === kind); atMost(`${city} ${what}`, all.length, LIMIT.paving[kind]); if (all.length > LIMIT.paving[kind]) for (const f of all.slice(0, 10)) console.log(`      ${f.x}, ${f.y}: ${f.what}`); }
+  },
+  // how ugly the places are where two surfaces meet, in about square metres of something wrong: a repair that moves a fault next door shows here
+  async meetings(city) {
+    const LIMIT = limitsOf(city), { found } = await checkMeetings(city, 1); for (const [kind, what] of [['ragged', 'strips and scraps of one surface in another'], ['tilt', 'paving that leans'], ['cliff', 'lawns and paths that end in the air above water'], ['drowned', 'land below the water beside it'], ['crease', 'sharp folds beside paving'], ['corner', 'ponds with straight sides']]) { const all = found.filter((f) => f.kind === kind); atMost(`${city} ${what}, how much of it somebody sees`, all.reduce((n, f) => n + f.sight, 0), LIMIT.meetings[kind]); if (all.reduce((n, f) => n + f.sight, 0) > LIMIT.meetings[kind]) for (const p of places(all).slice(0, 10)) console.log(`      ${p.x}, ${p.y}: ${p.sight}`); }
+  },
+  async spikes(city) {
+    const LIMIT = limitsOf(city), found = await checkSpikes(city, 1); for (const [kind, what] of [['spike', 'single places where ground, rock or sand shoots up'], ['pit', 'single places where it drops into a hole'], ['wall', 'places where a wall or railing jumps up'], ['splinter', 'loose splinters of hand-made models']]) { const all = found.filter((f) => f.kind === kind); atMost(`${city} ${what}`, all.length, LIMIT.spikes[kind]); if (all.length > LIMIT.spikes[kind]) for (const f of all.slice(0, 10)) console.log(`      ${f.x}, ${f.y}: ${f.what}`); }
   },
   async shore(city) {
     for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);
@@ -82,6 +101,8 @@ export const JOBS = {
   },
   async walls(city) {
     const loose = (await checkHanging(city)).places; atMost(`${city} loose pieces of models that hang in the air`, loose.length, 0); for (const o of loose.slice(0, 20)) console.log(`      ${sayHanging(o)}`);
+    const under = (await checkBelow(city)).places; atMost(`${city} beams that come out from under a bridge`, under.length, 0); for (const o of under.slice(0, 20)) console.log(`      ${sayBelow(o)}`);
+    const posts = checkColumns(city); atMost(`${city} columns below bridges that stand beside their deck, in a street, in a house or on a railway, of ${posts.columns}`, posts.wrong.length, 0); for (const o of posts.wrong.slice(0, 20)) console.log(`      ${sayColumn(o)}`);
     const open = (await checkWalls(city)).filter((r) => r.area > r.may); atMost(`${city} landmarks with a missing wall`, open.length, 0); for (const r of open) console.log(`      ${r.name}: ${r.area.toFixed(0)} m2 of wall shows both sides, ${r.may} may; the largest at ${r.spots[0].at.map((q) => q.toFixed(0)).join(', ')}`);
   },
   async slits(city) {

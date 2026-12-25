@@ -9,6 +9,7 @@ import collections, heapq, math
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
+import above_sea, ponds
 from tiles import *
 
 FILE = ROOT / "cities" / CITY / "walks.json"
@@ -79,6 +80,14 @@ def signs(rows):
 NEXT, SIDE = 6., .35                                     # m from a trail up to which it matters where paving lies, and how much wider than drawn a paved way is taken
 
 
+def apart(new, moved, free, room=1.5):
+    """Trees that stepped out of a trail, but not into the next tree: each one that did takes the nearest free place around it. free: function (place) -> may a tree stand there."""
+    for k in np.flatnonzero(moved):
+        rest = np.delete(new, k, 0); ok = lambda q: not len(rest) or np.hypot(*(rest - q).T).min() >= room
+        if not ok(new[k]): new[k] = next((q for r in np.arange(.5, 6, .5) for u in np.arange(0, 2 * np.pi, .4) if ok(q := new[k] + r * np.array([np.cos(u), np.sin(u)])) and free(q)), new[k])
+    return new
+
+
 def paving(cut, seg):
     """The paved ways that a trail crosses or runs beside, with half the width they are drawn at: the ground keeps the paving there. The map has
     only lines, so the width is measured in the tiles, where no trail is near, on the side where no other way runs along."""
@@ -109,7 +118,7 @@ HALF = dict(footway=1.5, path=1.2, cycleway=1.6, pedestrian=2.5)      # m, where
 def tidy(cut, paved, lakes):
     """What the tiles say about the ground under the trails and beside lakes: no paint on gravel, no tree in the middle of the way, and a bank of
     earth instead of a granite edge where forest or grass runs down to a lake."""
-    lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); paved = shapely.union_all([LineString(p).buffer(w) for p, w in paved]); shapely.prepare(paved); rims = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]; n = collections.Counter()
+    lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); paved = shapely.union_all([LineString(p).buffer(w) for p, w in paved]); shapely.prepare(paved); rims = [Polygon(np.array(l["p"]).reshape(-1, 2)) for l in lakes]; soft = shapely.multilinestrings([LineString(c[np.arange(i, j + 1) % len(c)]) for l in lakes for c in [np.array(l["p"]).reshape(-1, 2)] for i, j in zip(l.get("bank", [])[1::3], l.get("bank", [])[2::3])]); shapely.prepare(soft); n = collections.Counter()
     def out_of(p, room):                                 # how far inside the edge of a trail, and the way out of it
         best = None
         for k in tree.query(Point(p).buffer(3 + room)):
@@ -129,14 +138,14 @@ def tidy(cut, paved, lakes):
                 deep = out_of(new[k], .55)
                 if deep: new[k] = new[k] + deep[1] * (deep[0] + .05)
             if out_of(new[k], .5): new[k] = next((q for r in np.arange(.5, 8, .5) for u in np.arange(0, 2 * np.pi, .4) if not out_of(q := p + r * np.array([np.cos(u), np.sin(u)]), .6)), p)      # between two trails: the nearest free place
-        moved = np.hypot(*(new - t).T) > .02
+        moved = np.hypot(*(new - t).T) > .02; new = apart(new, moved, lambda q: not out_of(q, .55))
         if moved.any(): n["trees"] += int(moved.sum()); a["txy"] = np.round((new - o) * 50).clip(-32000, 32000).astype(np.int16).reshape(-1); change = True
         if lake and len(a["shoren"]):
-            soft = shapely.union_all(ground(a, o, (2, 9, 10))).buffer(.01); shapely.prepare(soft); ns, ks, cs = [], [], []
+            ns, ks, cs = [], [], []
             for c, kind in zip(np.split(a["shore"].reshape(-1, 2), np.cumsum(a["shoren"])[:-1]), a["shorek"]):
                 w = c / 50 + o; bank = []
                 for p, q in zip(w[:-1], w[1:]):
-                    mid = (p + q) / 2; d = (q - p) / (np.hypot(*(q - p)) or 1); rim = any(r.exterior.distance(Point(mid)) < .8 for r in lake); bank.append(1 if rim and any(soft.contains(Point(mid + e * np.array([d[1], -d[0]]))) for e in (.8, -.8)) else int(kind))
+                    bank.append(1 if soft.dwithin(Point((p + q) / 2), .3) else int(kind))
                 at = 0
                 for e in range(1, len(bank) + 1):
                     if e == len(bank) or bank[e] != bank[at]: ns.append(e - at + 1); ks.append(bank[at]); cs.append(c[at:e + 1]); at = e
@@ -192,7 +201,7 @@ def course(net, w):
 
 
 def main():
-    conf = json.loads(FILE.read_text()) if FILE.exists() else {}
+    above_sea.main(); ponds.finish(); conf = json.loads(FILE.read_text()) if FILE.exists() else {}
     if not conf: print("no walks.json: this city has no trails"); return
     seg, land = layer("segment"), layer("land"); cut, rows = trails(seg, land, conf["trails"]); box = shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY); cut = [r for r in cut if box.contains(LineString(r["p"]))]; net = Net(seg); walks, lines = [], {}
     for w in conf["walks"]:

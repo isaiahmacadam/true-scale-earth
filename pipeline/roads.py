@@ -18,6 +18,7 @@ HALFW = dict(motorway=7, trunk=7.5, primary=6.5, secondary=6, tertiary=5.5, uncl
 STEP, MAX_GRADE = 4.0, .16
 SAG = 1.6           # metres that a whole stretch of a deck may lie off the first guess, and still be believed
 HEAD = 1.5          # metres that the bare ground drops below a street where a bridge has begun
+CLEAR = 3           # metres: a street this far below a bridge runs through under it
 
 
 def network(seg, measured=False):
@@ -238,10 +239,18 @@ def walkways(seg, v, dsm, log=print):
     log("walkways that stay up beside the end of a bridge:", len(moved), "[(east, north, metres, drop)]", moved); return out
 
 
-def past(shape, chains):
-    """The land below a bridge and beside it: 1 m cells that lie past the end of the street before it."""
+def past(gap, Z, xy, z, chains):
+    """The land below a bridge and beside it that a street must not be carried on over: 1 m cells of `gap`, where the height of the streets `Z` lies far above
+    the land, past the end of a street that leads on to that bridge. A street that runs through below the bridge is a street like any other: without this
+    the bank beside it, which the scan cannot see under a bridge, took half of the roadway away. Between the two `Z` is a mixture, and that is no street."""
     from raster import burn
-    b = [c["g"].buffer(c["w"] + 11, cap_style="flat") for c in chains if c["kind"] == "bridge" and not c.get("flat")]; return burn(b, 1.0) > 0 if b else np.zeros(shape, bool)
+    b = [c for c in chains if c["kind"] == "bridge" and not c.get("flat")]
+    if not b: return np.zeros(gap.shape, bool)
+    def points(cs): return np.concatenate([np.column_stack([np.interp(s, c["s"], v) for v in (*xy[c["n"]].T, z[c["n"]])]) for c in cs for s in [np.arange(0, c["s"][-1] + .5, 1.)]] or [np.full((1, 3), 1e7)])
+    top, way = points(b), points([c for c in chains if c["kind"] == "ground" and not c.get("faint")]); j, i = np.nonzero(gap & (burn([c["g"].buffer(c["w"] + 11, cap_style="flat") for c in b], 1.0) > 0)); p = np.column_stack([i + .5 + X0 - OX, j + .5 + Y0 - OY]); out = np.zeros(gap.shape, bool)
+    if not len(j): return out
+    k = cKDTree(way[:, :2]).query(p)[1]; over = cKDTree(top[:, :2]).query(way[k, :2])[1]      # the street next to each cell, and the bridge next to that place on the street
+    out[j, i] = (top[over, 2] - way[k, 2] < CLEAR) | (np.abs(Z[j, i] - way[k, 2]) > .6); return out
 
 
 def shoulders(v, xy, z, chains):
@@ -275,5 +284,5 @@ def flatten(v, xy, z, chains):
     for hw in np.unique(P[:, 3]):                           # distance to the kerb of the nearest street
         m = np.ones((h, w), bool); k = P[:, 3] == hw; m[j[k], i[k]] = False; walk = 1. if hw < 3 else 4.; far = np.minimum(far, ndi.distance_transform_edt(m).astype(np.float32) - hw - walk)
     t = np.clip(1 - far / 6, 0, 1); t = t * t * (3 - 2 * t); t[B < 1e-9] = 0
-    t[(Z - v > HEAD) & past(v.shape, chains)] = 0           # a street ends at its bridge, it is not carried on below it as a hill
+    t[past((Z - v > HEAD) & (t > 0), Z, xy, z, chains)] = 0           # a street ends at its bridge, it is not carried on below it as a hill
     return (v * (1 - t) + Z * t).astype(np.float32)
