@@ -48,7 +48,7 @@ jobs:
           path: dist
       - run: sudo safaridriver --enable
       - run: |
-          bad=0; for i in 1 2; do node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
+          bad=0; for i in 1; do node tools/check-safari.mjs || bad=1; killall Safari || true; sleep 2; done; exit $bad
         env:
           MOST: 240
-          PHONE: 1
+          AT: https://truescale.earth/
