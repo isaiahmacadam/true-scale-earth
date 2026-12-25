@@ -23,3 +23,7 @@ test('walls that this camera does not show are not drawn ahead either', () => {
   camera.layers.set(9); assert.equal(drawn(front).length, 0, 'the start draws a few things alone like this, see only() in core/warm.js. Their corners would never be connected'); camera.layers.set(0); shelf.layers.mask = 0; assert.equal(drawn(front).length, 0); shelf.layers.set(0); shelf.visible = false; assert.equal(drawn(front).length, 0);
 });
 test('a building that waits for its material hides nothing behind it', () => { const front = new Front([]), g = house(0, 100); front.add(g); assert.equal(drawn(front).length, 1); const m = front.models[0], was = m.layers.mask; m.layers.mask = 0; assert.equal(drawn(front).length, 0, 'the start keeps things back like this, see core/warm.js'); m.layers.mask = was; assert.equal(drawn(front).length, 1); });
+test('a building that still waits for its full shape after a jump is left out here, and the picture goes on', () => {
+  const front = new Front([]), g = house(0, 100); front.add(g); const [m] = front.models, whole = m.geometry, simple = new THREE.BufferGeometry(); simple.boundingSphere = whole.boundingSphere; simple.boundingBox = whole.boundingBox; simple.setIndex([0, 1, 2]);
+  m.geometry = simple; assert.equal(drawn(front).length, 0, 'see world/packed.js'); m.geometry = whole; assert.equal(drawn(front).length, 1);
+});

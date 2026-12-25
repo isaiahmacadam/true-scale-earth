@@ -15,8 +15,8 @@ const pause = (ms) => new Promise((go) => setTimeout(go, ms)), breathe = () => d
 // somebody rides already. Then every landmark gets a moment of its own, so that no picture has to wait for two.
 // first: once the near ones stand, with the names of those that can't be had. It waits as long as something still comes, and gives up after `quiet` ms
 // without a single file, a time that stands still while the phone sleeps. all: at the end, whatever happened.
-// reach: m, landmarks further off than this wait until somebody comes closer, for a device that is short of memory. `all` does not wait for them.
-export function raising(names, places, { code, raise, you, reach = Infinity, quiet = 45000, step = 500, get = again, failed = (n, e) => console.error('landmark', n, e) }) {
+// reach(): m, landmarks further off than this wait until somebody comes closer, for a device that is short of memory. `all` does not wait for them.
+export function raising(names, places, { code, raise, you, reach = () => Infinity, quiet = 45000, step = 500, get = again, failed = (n, e) => console.error('landmark', n, e) }) {
   let left = [...names], must = new Set(), near = 0, due = names.length, known = false, stands, settle, wake = () => {}; const came = new Map(), asked = new Set(), lost = [], first = new Promise((go) => { stands = go; });
   const drop = (n) => { left = left.filter((m) => m !== n); if (must.delete(n) && !must.size) stands(lost); }, news = () => new Promise((go) => { wake = go; });
   const ask = (n) => { if (asked.has(n)) return; asked.add(n); get(() => code(n)).then((c) => came.set(n, c), (e) => { failed(n, e); if (must.has(n)) lost.push(n); drop(n); }).then(() => wake(true)); };
@@ -25,7 +25,7 @@ export function raising(names, places, { code, raise, you, reach = Infinity, qui
     await null; const from = you(); must = new Set(order(left.filter((n) => away(places[n], from.x, from.y) < NEAR), places, from.x, from.y)); near = must.size; known = true; if (!near) stands(lost);
     let idle = 0, began = performance.now();
     while (left.length) {
-      const { x, y, rides } = you(), here = left.filter((n) => must.has(n) || away(places[n], x, y) < reach); due = here.length; if (!due) { settle(); await pause(step * 4); continue; }
+      const { x, y, rides } = you(), here = left.filter((n) => must.has(n) || away(places[n], x, y) < reach()); due = here.length; if (!due) { settle(); await pause(step * 4); continue; }
       const line = must.size ? [...must, ...here.filter((n) => !must.has(n))] : order(here, places, x, y), now = line.slice(0, must.size || AHEAD); now.forEach(ask);
       const n = now.find((m) => came.has(m)), t = performance.now();
       if (!n) { idle = await Promise.race([news(), pause(step)]) ? 0 : idle + step; if (idle >= quiet) { for (const m of now) { if (must.has(m)) lost.push(m); drop(m); } idle = 0; } began = performance.now(); continue; }
