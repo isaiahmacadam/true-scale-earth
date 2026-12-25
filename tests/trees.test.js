@@ -33,6 +33,16 @@ test('the group of far trees you stand in is drawn last, also at its edge, and n
   const fresh = [lot(20, 100), lot(200, 300), lot(500, 800)]; for (const l of fresh) all.lots.add(l); all.arrange(0, 0); assert.ok(fresh.every((l) => l.from && l.at[0] > l.at[4]), 'groups that arrive together nearby are all in order before the next picture, or black holes show in the trees behind');
 });
 
+// What stands in front hides the most: these are drawn first, without a colour. Trees close by are models, and those far off hardly hide anything
+test('the nearest trees of all groups cover the others first, the nearest of them before the rest', () => {
+  const list = (k) => ({ array: new Float32Array(1500 * k), itemSize: k, clearUpdateRanges() {}, addUpdateRange(from, n) { this.sent = n; } }), lot = (...xs) => { const o = { n: xs.length, at: new Float32Array(xs.flatMap((x) => [x, 0, 0, 9])), dim: new Float32Array(xs.flatMap((x) => [1, 2, x])), from: null, c: { x: 0, z: 0 }, box: { min: { x: Math.min(...xs), z: 0 }, max: { x: Math.max(...xs), z: 0 } } }; o.m = { geometry: { attributes: { at: {}, dim: {} } } }; return o; };
+  const a = lot(20, 70, 90, 150, 400), b = lot(-60, -80, -199, -260), all = Object.assign(Object.create(Trees.prototype), { lots: new Set([a, b]), first: { attributes: { at: list(4), dim: list(3) }, instanceCount: 0 } }), got = () => Array.from({ length: all.first.instanceCount }, (_, i) => all.first.attributes.at.array[i * 4]);
+  all.nearest(0, 0, 0, 62); assert.equal(got().length, 0, 'not before a group is in order'); for (let i = 0; i < 3; i++) all.arrange(0, 0);
+  all.nearest(0, 0, 0, 62); assert.deepEqual(got(), [-60, 70, -80, 90, 150, -199]); assert.equal(all.first.attributes.dim.array[5], 70, 'each with its own shape'); assert.equal(all.first.attributes.at.sent, 24);
+  all.nearest(100, 0, 0, 62); assert.deepEqual(got(), [150, 20, -60, -80], 'also some way on, before the groups are put in order again'); all.nearest(0, 0, 190, 62); assert.deepEqual(got(), [20, -60], 'from the air it is the way through the air that counts');
+  const many = lot(...Array.from({ length: 1600 }, (_, i) => 60 + i / 20)); all.lots = new Set([many]); for (let i = 0; i < 3; i++) all.arrange(0, 0); all.nearest(0, 0, 0, 62); assert.equal(got().length, 1500);
+});
+
 test('bark runs along every branch, and no limb sticks out of the other side of its trunk', () => {
   for (const [kind, S] of SHAPES.entries()) {
     if (S.needles || S.dense) continue; let seed = 7; const { position: { array: P }, grain: { array: G } } = branches(kind, S, () => (seed = seed * 16807 % 2147483647) / 2147483647, [0, 0], [0, 0, .1]).wood.attributes;
