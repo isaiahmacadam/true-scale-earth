@@ -14,35 +14,51 @@ export function fits(p){
   return !p.still && !p.stay && (p.role==='walk'||p.role==='visit'||p.role==='jog');
 }
 
-// Keep the simulation's seed, builds, routes, speeds and head count. No drawn person
-// is picked by their address. Avoid using a second copy of a club member nearby.
+// Weight the clothes, never the neighbourhood. With only one or two people
+// in some categories, a strict outfit filter makes a face recur every block.
+// These are styling estimates. Layers include sweatshirts, knits and jackets.
+const layersForCoolDays=new Set(['female-adult-03','female-adult-08','male-adult-17',
+  'male-adult-02','male-adult-06','male-adult-12','male-adult-09','male-adult-03']);
+function mix(n){
+  n=Math.imul(n^(n>>>16),0x7feb352d);
+  n=Math.imul(n^(n>>>15),0x846ca68b);
+  return (n^(n>>>16))>>>0;
+}
 export function choose(catalog,p,cold,neighbors) {
-  const running=p.role==='jog',seed=Math.imul(p.n+17,2654435761)>>>0;
-  const target=running?'run':cold?'outerwear':seed%20===0?'work':seed%4===1?'office':'street';
-  let best=-Infinity,choice;
+  const running=p.role==='jog',seed=mix(p.n+17);
+  const work=!running && !cold && p.build==='average' && seed%32===0;
+  let best=Infinity,choice;
   for(const person of catalog){
     if(person.run!==running || person.build!==p.build)continue;
-    if(!running && person.looks[0][1]==='work' && target!=='work')continue;
-    const options=person.looks.filter(l=>l[1]===target);
-    const pool=options.length?options:person.looks;
-    const first=(seed>>>8)%pool.length;
-    let index=first;
-    for(let i=1;i<pool.length && neighbors.has(pool[index][0]);i++)index=(first+i)%pool.length;
-    const variant=person.looks.indexOf(pool[index]);
-    const id=person.looks[variant][0];
-    const repeats=neighbors.get(person.name)||0;
-    const shirt=running && (id<=9||id>=14&&id<=19||id>=23);
-    const score=(options.length?6:0)+(shirt ? .55 : 0)-(neighbors.has(id)?8:0)
-      -repeats*12+(((Math.imul(seed^Math.imul(id,389),1597334677)>>>0)%997)/997);
-    if(score>best){best=score;choice={person,variant,id}}
+    const looks=person.looks,first=looks[0][0];
+    if((looks[0][1]==='work')!==work)continue;
+    // One draw per identity. Extra colourways do not make a face more likely.
+    let weight=1;
+    if(running){
+      if(person.name==='female-adult-12')weight=cold?1.35:1.12;
+      if(person.name==='male-adult-10')weight=cold?1.1:.95;
+    }else if(!work){
+      if(looks.some(l=>l[1]==='outerwear'))weight=cold?4:1.2;
+      else if(looks[0][1]==='office')weight=cold ? .65 : .8;
+      else if(layersForCoolDays.has(person.name))weight=cold?1.4:1;
+      else if(cold)weight=.08;
+    }
+    const pool=looks.filter(l=>cold?l[1]==='outerwear':l[1]!=='outerwear');
+    const choices=pool.length?pool:looks;
+    let index=mix(seed+first)%choices.length;
+    for(let i=1;i<choices.length && neighbors.has(choices[index][0]);i++)index=(index+1)%choices.length;
+    const look=choices[index],id=look[0];
+    const u=(mix(seed^Math.imul(first,389))+.5)/4294967296;
+    const score=(neighbors.get(person.name)||0)*2+(neighbors.has(id)?1:0)+1-Math.pow(u,1/weight);
+    if(score<best){best=score;choice={person,variant:looks.indexOf(look),id}}
   }
   return choice;
 }
-export async function harbour(scene){
+export async function harbour(scene,renderer){
   const [catalog,budget]=await Promise.all([json('./characters/catalog.json'),json('./people/load.json')]);
-  const maps=layers(budget.atOnce.computer),lib=new Library(maps);
+  const maps=layers(budget.atOnce.computer),lib=new Library(maps,renderer);
   const batch=new Batch(scene,maps),states=new WeakMap(),shown=new Set();
-  return {batch,lib,states,draw(list,people,small,most,near){
+  return {batch,lib,states,draw(list,people={time:0},small,most,near){
     batch.begin();lib.begin();shown.clear();
     this.near=this.mid=0;
     const want=list.filter(p=>p.seen&&p.d<70&&fits(p)).sort((a,b)=>a.d-b.d);
@@ -70,6 +86,9 @@ export async function harbour(scene){
         level=close?'near':'mid';
         shape=lib.need(key+level);
         if(!shape && close && this.mid<Math.min(most[1],16) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
+      }
+      if(shape && !batch.fits(shape)){
+        level='far';slot=-1;shape=lib.need(key+'far');
       }
       if(!shape||slot<0){
         if(textured&&!lib.retry(id)&&!lib.retry(key+level)&&!lib.files.has(key+'far'))continue;

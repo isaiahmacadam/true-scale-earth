@@ -6,7 +6,7 @@ import { patch } from '../core/shared.js';
 // Near, mid and coloured silhouettes share one indexed draw. Each slot owns a row of
 // matrices. Only a replacement or a change of detail uploads the shape again.
 const pose = /* glsl */`
-attribute vec4 joint, weight, tint;
+attribute vec4 joint, weight;
 attribute vec3 blink;
 attribute float row;
 uniform highp sampler2D uPose;
@@ -16,7 +16,7 @@ void person(out vec3 result, out vec3 norm) {
   int y = int(row);
   vec4 place = texelFetch(uPose, ivec2(105,y),0);
   vec4 look = texelFetch(uPose, ivec2(106,y),0);
-  vec4 pt = vec4((position + blink * look.w) / 16000., 1.);
+  vec4 pt = vec4((position + blink * (look.z<0.?0.:look.w)) / 16000., 1.);
   vec4 a=vec4(0.), b=vec4(0.), c=vec4(0.);
   for(int i=0;i<4;i++) {
     if(weight[i]==0.) break;
@@ -32,7 +32,8 @@ void person(out vec3 result, out vec3 norm) {
   result=place.xyz+face*(p*vec3(look.y,1.,look.y)*look.x);
   norm=normalize(face*n);
   vOutfit=vec3(uv/64000.,look.z);
-  vTint=tint.rgb;
+  // Distant vertices have no UVs. Their two shorts hold packed linear RGB.
+  vTint=vec3(mod(uv.x,256.),floor(uv.x/256.),uv.y)/255.;
 }
 `;
 const sample = /* glsl */`
@@ -68,21 +69,16 @@ function materials(table, layers) {
 export class Batch {
   constructor(scene, layers) {
     const geo=this.geo=new THREE.BufferGeometry();
-    this.slots=[];
-    let n=0,indices=0;
-    for(const [level,cap,vertices,tris] of [['near',5,4096,5350],['mid',16,1600,1420],['far',48,272,310]]) {
-      for(let i=0;i<cap;i++){
-        this.slots.push({level,start:n,row:this.slots.length,vertices});
-        n+=vertices; indices+=tris*3;
-      }
-    }
+    // One contiguous arena shared between tiers. Let a sidewalk use the
+    // space for a handful of close walkers or dozens of distant figures.
+    const n=19600,indices=90000;
+    this.slots=Array.from({length:69},(_,row)=>({row}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
     attr('position',Int16Array,3); attr('normal',Int8Array,3,true); attr('uv',Uint16Array,2);
     attr('joint',Uint8Array,4); attr('weight',Uint16Array,4,true); attr('blink',Int8Array,3);
-    attr('tint',Uint8Array,4,true); attr('row',Uint8Array,1);
-    for(const s of this.slots)geo.attributes.row.array.fill(s.row,s.start,s.start+s.vertices);
+    attr('row',Uint8Array,1);
     geo.setIndex(new THREE.BufferAttribute(new Uint16Array(indices),1).setUsage(THREE.DynamicDrawUsage));
     this.table=new THREE.DataTexture(new Float32Array(this.slots.length*107*4),107,this.slots.length,THREE.RGBAFormat,THREE.FloatType);
     const {mat,depth}=materials(this.table,layers);
@@ -91,33 +87,42 @@ export class Batch {
     m.castShadow=true; m.customDepthMaterial=depth;
     scene.add(m);
   }
-  begin(){ for(const s of this.slots)s.used=false; }
+  begin(){
+    this.next=this.vertices=this.indices=0;
+    for(const s of this.slots)s.used=false;
+  }
+  fits(model){
+    return this.next<this.slots.length && this.vertices+model.n<=this.geo.attributes.position.count &&
+      this.indices+model.index.length<=this.geo.index.count;
+  }
   put(level,p,model,variant){
-    const s=this.slots.find(s=>!s.used && s.level===level && s.owner===p) ||
-      this.slots.find(s=>!s.used && s.level===level);
-    if(!s || model.n>s.vertices)return;
-    s.used=true; s.owner=p;
-    if(s.model!==model || s.variant!==variant) {
-      s.model=model; s.variant=variant; this.changed=true;
-      for(const key of ['position','normal','joint','weight',...(model.color?['tint']:['uv','blink'])]) {
-        const a=this.geo.attributes[key], offset=s.start*a.itemSize;
-        const data=key==='tint'?model.color.subarray(variant*model.n*4,(variant+1)*model.n*4):model[key];
-        a.array.set(data,offset); a.addUpdateRange(offset,data.length); a.needsUpdate=true;
+    if(!this.fits(model))return;
+    const s=this.slots[this.next++], g=this.geo;
+    s.used=true; s.owner=p; s.level=level;
+    if(s.model!==model || s.variant!==variant || s.start!==this.vertices || s.offset!==this.indices) {
+      s.model=model; s.variant=variant; s.start=this.vertices; s.offset=this.indices;
+      for(const key of ['position','normal','joint','weight','row','uv','blink']) {
+        const a=g.attributes[key], offset=s.start*a.itemSize, n=model.n*a.itemSize;
+        if(key==='row') a.array.fill(s.row,offset,offset+n);
+        else if(model.color && key==='blink') continue;
+        else if(model.color && key==='uv'){
+          for(let i=0,j=variant*model.n*4;i<n;i+=2,j+=4){
+            a.array[offset+i]=model.color[j]+256*model.color[j+1];
+            a.array[offset+i+1]=model.color[j+2];
+          }
+        }else a.array.set(model[key],offset);
+        a.addUpdateRange(offset,n); a.needsUpdate=true;
       }
+      for(let i=0;i<model.index.length;i++)g.index.array[s.offset+i]=s.start+model.index[i];
+      g.index.addUpdateRange(s.offset,model.index.length); g.index.needsUpdate=true;
     }
+    this.vertices+=model.n; this.indices+=model.index.length;
     return s.row;
   }
   end(){
-    const g=this.geo;
-    for(const s of this.slots)if(s.active!==s.used){this.changed=true;s.active=s.used}
-    if(this.changed) {
-      let count=0;
-      for(const s of this.slots)if(s.used)for(const j of s.model.index)g.index.array[count++]=s.start+j;
-      g.setDrawRange(0,count);g.index.clearUpdateRanges();
-      if(count){g.index.addUpdateRange(0,count);g.index.needsUpdate=true}
-      this.changed=false;
-      this.mesh.visible=count>0;
-    }
+    for(const s of this.slots)if(!s.used)s.owner=s.model=null;
+    this.geo.setDrawRange(0,this.indices);
+    this.mesh.visible=this.indices>0;
     if(this.mesh.visible)this.table.needsUpdate=true;
   }
 }

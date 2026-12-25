@@ -148,10 +148,10 @@ export class Figures {
       this.requested = true;
       const option = new URLSearchParams(location.search).get('person');
       if (!option && !game.spare && game.renderer?.isWebGLRenderer && !matchMedia('(pointer: coarse)').matches)
-        import('./person-harbour.js').then(m => m.harbour(near.m.parent)).then(h => { this.harbour = h; })
+        import('./person-harbour.js').then(m => m.harbour(near.m.parent, game.renderer)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
-    const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
+    const replaced = this.harbour?.draw(list, people ?? globalThis.game?.crowd?.people, small, this.most, NEAR);
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;

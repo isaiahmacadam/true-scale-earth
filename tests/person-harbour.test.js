@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { Scene } from 'three';
 import { choose, fits, harbour } from '../src/world/person-harbour.js';
-import { decode } from '../src/world/person-library.js';
+import { decode, Library } from '../src/world/person-library.js';
 import { pose } from '../src/world/person-motion.js';
 
 const catalog = JSON.parse(readFileSync('public/characters/catalog.json'));
@@ -119,4 +119,59 @@ test('the same club runner moves between levels and yields the slot when invisib
   assert.equal(draw(),false);
   assert.equal(h.lib.pictures.size,0);
   assert.ok(pump.mock.callCount()>0);
+});
+
+test('individual runners and walkers use a broad mix even with no neighbours',()=>{
+  for(const cold of [false,true]){
+    for(const role of ['jog','walk']){
+      const counts=new Map();
+      for(let n=0;n<10000;n++){
+        const p={role,build:'slender',n};
+        const {person}=choose(catalog,p,cold,new Map());
+        counts.set(person.name,(counts.get(person.name)||0)+1);
+      }
+      assert.ok(counts.size>=(role==='jog'?3:7));
+      assert.ok(Math.max(...counts.values())<4000,'one outfit should not dominate the whole activity');
+    }
+  }
+});
+
+test('the desktop batch shares a bounded buffer and accepts a two-argument lineup',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync('public/'+url.replace(/^\.\//,''))));
+  const h=await harbour(new Scene()),g=h.batch.geo;
+  t.mock.method(h.lib,'pump',()=>{});
+  const bytes=[...Object.values(g.attributes),g.index].reduce((n,a)=>n+a.array.byteLength,0);
+  assert.ok(bytes<=750000);
+  assert.equal(h.lib.layers.image.data,null);
+  const p={role:'walk',clip:'walk',build:'average',draw:[[0,0,0,0]],n:9,phase:.2,v:1.4,height:1,grow:1,d:5,seen:true};
+  h.draw([p],undefined,60,[4,10],11);
+  assert.ok(h.states.get(p));
+  const actor=catalog[0],near=file(actor,'near'), far=file(actor,'far');
+  h.batch.begin();
+  for(let i=0;i<4;i++)assert.equal(h.batch.put('near',{},near,0),i);
+  while(h.batch.fits(far))assert.notEqual(h.batch.put('far',{},far,0),undefined);
+  assert.equal(h.batch.put('near',{},near,0),undefined);
+  h.batch.end();
+  assert.ok(g.drawRange.count<=g.index.count);
+  assert.ok(g.index.array.subarray(0,g.drawRange.count).every(v=>v<g.attributes.position.count));
+  h.batch.begin();
+  assert.equal(h.batch.put('far',{},far,1),0);
+  h.batch.end();
+  assert.equal(g.drawRange.count,far.index.length);
+  const color=far.color.subarray(4*far.n);
+  assert.equal(g.attributes.uv.array[0],color[0]+256*color[1]);
+  assert.equal(g.attributes.uv.array[1],color[2]);
+});
+
+test('a camera move frees old geometry without dropping the current actor',()=>{
+  const lib=new Library(null);
+  lib.files.set('moving',{bytes:3000000});
+  lib.files.set('old',{bytes:2500000});
+  lib.cachedBytes=5500000;
+  lib.begin();
+  lib.need('moving');
+  lib.pump();
+  assert.equal(lib.files.size,1);
+  assert.ok(lib.files.has('moving'));
+  assert.equal(lib.cachedBytes,3000000);
 });
