@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
 import * as THREE from 'three';
-import { kitMaterial } from './kit.js';
+import { kitMaterial, special } from './kit.js';
 import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
 import { without, inMap } from './small.js';
 import { covered } from '../core/cover.js';
@@ -76,17 +76,17 @@ const grown = (d, r) => Math.min(1, (r - d) / (r * .15));     // things rise out
 
 
 // boulders, known by a roughness that nothing else has: clouded and speckled stone, dark and smooth where the sea reaches
-export const GRAIN = `if (abs(vKit.x - .97) < .008) {
+special('prop', { finish: `if (abs(vKit.x - .97) < .008) {
   vec3 n_ = abs(normalize(cross(dFdx(vW), dFdy(vW)))); vec2 v_ = n_.y > .6 ? vW.xz : n_.x > n_.z ? vW.zy : vW.xy; float a_ = exp(-length(vW - cameraPosition) * .03), g_ = vnoise(v_ * 21.) * .5 + vnoise(v_ * 67.) * .5; diffuseColor.rgb *= mix(vec3(.62, .62, .59), vec3(1.10, 1.10, 1.08), fbm(vW.xz * 2.1 + vW.y * vec2(1.3, -1.9))) * mix(1., mix(.45, 1.45, g_), a_);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .095, .040) * mix(.6, 1.3, g_), smoothstep(.55, .85, n_.y) * smoothstep(.50, .70, fbm(vW.xz * 1.7 + 20.)) * smoothstep(1.9, 2.6, vW.y) * step(vKit.x, .9725) * .6);      // moss on top, out of the reach of the sea
   float up_ = vW.y + (vnoise(vW.xz * .8) - .5) * .7, sea_ = smoothstep(1.45, .85, up_); diffuseColor.rgb *= mix(vec3(1.), vec3(.50, .50, .46), sea_);      // barnacles in the reach of every tide, brown weed below them
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .345, .31), smoothstep(.54, .72, vnoise(v_ * 38.) * .55 + vnoise(v_ * 7. + 5.) * .45) * smoothstep(1.7, 1.3, up_) * smoothstep(.45, .85, up_) * .8 * a_);
-  float weed_ = smoothstep(1.05, .65, up_) * smoothstep(.30, .52, vnoise(v_ * 3.1) * .6 + vnoise(v_ * 17.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045, .032, .010), vec3(.155, .098, .026), vnoise(v_ * vec2(31., 19.))), weed_ * .9); rough_ = mix(rough_, .5, sea_); }`;
+  float weed_ = smoothstep(1.05, .65, up_) * smoothstep(.30, .52, vnoise(v_ * 3.1) * .6 + vnoise(v_ * 17.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, mix(vec3(.045, .032, .010), vec3(.155, .098, .026), vnoise(v_ * vec2(31., 19.))), weed_ * .9); rough_ = mix(rough_, .5, sea_); }` });
 
 export class Scatter {
   constructor(scene, city, terrain) {
     this.scene = scene; this.city = city; this.terrain = terrain; this.at = [1e9, 1e9]; this.version = this.came = -1; this.reach = 1;
-    const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
+    const mat = kitMaterial({ key: 'prop', slim: true }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
     this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
     this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
     const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160, { stays: true }), new Pool(scene, slim(lo), paint, 500, { stays: true })]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);

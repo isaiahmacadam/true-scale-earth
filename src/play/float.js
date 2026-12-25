@@ -29,7 +29,7 @@ export class Float {
     const ease = 1 - Math.exp(-dt / (this.calm ? EASE * 1.6 : EASE)), near = Math.min(1.2, this.fov / 64), turn = TURN * near * (this.calm ? .6 : 1), n = Math.max(1, Math.hypot(w.ahead, w.side, w.up)), { space } = this, e = space.extent; const go = (space.indoors ? (SLOW + (FAST - SLOW) * clamp(w.fast, 0, 1)) * .3 : this.speed(w, this.high())) / n;
     this.zoomTo_ = clamp(this.zoomTo_ + w.zoom * dt * .35, 0, 1); this.zoom += (this.zoomTo_ - this.zoom) * (1 - Math.exp(-dt / .15)); if (Math.abs(this.zoom - this.zoomTo_) > 1e-5 || w.zoom) this.fov = lens.at(this.zoom);
     this.spin[0] += (w.turn * turn - this.spin[0]) * ease; this.spin[1] += (w.tip * turn - this.spin[1]) * ease; this.a -= this.spin[0] * dt; this.tip = clamp(this.tip + this.spin[1] * dt, -TIP, TIP);
-    const c = Math.cos(this.a), s = Math.sin(this.a), to = [(w.ahead * c + w.side * s) * go, (w.ahead * s - w.side * c) * go, this.stuck && !w.up ? go * this.climbs(w) : w.up * go], v = this.v, was = Math.hypot(...v), gather = 1 - Math.exp(-dt / this.soft(w, Math.hypot(...to) > was)); for (let i = 0; i < 3; i++) v[i] += (to[i] - v[i]) * gather;
+    const c = Math.cos(this.a), s = Math.sin(this.a), to = [(w.ahead * c + w.side * s) * go, (w.ahead * s - w.side * c) * go, this.stuck && !w.up ? go * this.climbs(w) : w.up * go]; this.air(to, dt); const v = this.v, was = Math.hypot(...v), gather = 1 - Math.exp(-dt / this.soft(w, Math.hypot(...to) > was)); for (let i = 0; i < 3; i++) v[i] += (to[i] - v[i]) * gather;
     // the nearer to the end, the slower towards it: in a room the end is a few metres from the player, outdoors it is that of the map
     if (isFinite(this.reach)) { const h = this.home, o = [this.x - h[0], this.y - h[1], this.z - h[2]], r = Math.hypot(...o), out = r > 1e-6 ? (v[0] * o[0] + v[1] * o[1] + v[2] * o[2]) / r : 0; if (out > 0) { const less = out * (1 - clamp((this.reach - r) / Math.min(SOFT, this.reach / 2), 0, 1)) / r; for (let i = 0; i < 3; i++) v[i] -= o[i] * less; } }
     else { const end = (k, at, a, b) => { v[k] = clamp(v[k], Math.min(0, (a - at) / GATHER), Math.max(0, (b - at) / GATHER)); }; if (e) { end(0, this.x, e[0], e[2]); end(1, this.y, e[1], e[3]); } end(2, this.z, -1e9, space.top ?? TOP); }
@@ -41,6 +41,7 @@ export class Float {
   speed(w, high) { return w.swift ? this.pace(high) : (SLOW + (FAST - SLOW) * clamp(w.fast, 0, 1)) * (1 + high * LIFT / SLOW); }
   soft(w, faster) { return w.swift && faster ? GATHER : this.calm ? EASE * 1.6 : EASE; }
   climbs(w) { return w.swift ? LIFTED : 0; }
+  air() {}      // and what the wind does to it
   // With Shift: the higher, the faster, so that the streets below never seem to stand still
   pace(high = this.high()) { return Math.min(MOST, SWIFT + high * RISE) * (this.calm ? .6 : 1); }
   // nothing around stands as high as this

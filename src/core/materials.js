@@ -2,7 +2,7 @@
 // Ground, facade and paint materials. All detail is computed in metres, so nothing stretches.
 import { SAND, SANDY, SHORE, SURF } from '../world/shore.js';
 import * as THREE from 'three';
-import { patch } from './shared.js'; import { SOLID } from './order.js';
+import { patch } from './shared.js'; import { count } from './order.js';
 import { SURFACES } from './surfaces.js';
 import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
 import { LITTER, WAYS } from '../world/litter.js';
@@ -21,7 +21,7 @@ export function groundMaterial() {
   const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 2.1, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 1.9, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
     ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['path', 2.3, 2.05], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1], ['gravel', 1.9, 1]];
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
     fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
@@ -54,7 +54,7 @@ ${WAYS}
       vec2 wear_ = vec2(0.);
       if (vert < .5) { vec2 dx = dFdx(q), dy = dFdy(q); float px = max(length(dx), length(dy)); if (m == 0 || m == 5 || m == 17) road(p, vAng, px, dist, m == 17, col, r, wear_, dip); else if (m == 1 || m == 11) walk(q, vec2(m == 1 ? 1.5 : 2.), m == 1, px, col, r, wear_); }
       if (m == 0 || m == 17 || m == 5) {
-        float oil = smoothstep(.62, .85, vnoise(p * .9 + 40.)) * smoothstep(.45, .7, vnoise(p * .13));
+        float oil = smoothstep(.45, .7, vnoise(p * .13)); if (oil > 0.) oil *= smoothstep(.62, .85, vnoise(p * .9 + 40.));
         col *= 1. - oil * .28; r -= oil * .12;
 // stones in the surface, visible close to the wheel
         if (dist < 22.) { float near_ = 1. - smoothstep(5., 22., dist), g1 = vnoise(p * 62.), g2 = vnoise(p * 140. + 9.); col *= 1. + ((g1 - .5) * .22 + (g2 - .5) * .26) * near_; col += vec3(.10, .10, .095) * smoothstep(.80, 1., g2) * near_ * .28; r -= smoothstep(.8, .95, g2) * near_ * .15; }
@@ -66,11 +66,11 @@ ${WAYS}
 ${TRAIL}
       if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p * .021 + 5.));      // hnoise, hfbm: the blades of grass follow the same pattern
       // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
-      if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45, k_ = mix(g_.x, smoothstep(n_ - .20, n_ + .20, g_.x), 1. - smoothstep(12., 30., dist)); vec3 f_ = colonies(p, g_); col = mix(soil(p, near_), turfHue(col, p, g_) * mix(.68, 1., smoothstep(3., 16., dist)), k_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * smoothstep(uMist.x, uMist.y, dist)); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * smoothstep(uMist.x, uMist.y, dist)); r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * (1. - g_.x) * near_; }
+      if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), k_ = g_.x, mist_ = smoothstep(uMist.x, uMist.y, dist); if (dist < 30.) { float n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45; k_ = mix(k_, smoothstep(n_ - .20, n_ + .20, k_), 1. - smoothstep(12., 30., dist)); } col = turfHue(col, p, g_) * mix(.68, 1., smoothstep(3., 16., dist)); if (k_ < 1.) col = mix(soil(p, near_), col, k_); if (mist_ > 0.) { vec3 f_ = colonies(p, g_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * mist_); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * mist_); } r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20; near_ *= 1. - k_; if (near_ > 0.) wear_ += (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * near_; }
       else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
 ${FLOOR}
       // sandstone: the smooth pale cliffs above the seawall, streaked and stained (a lawn holds on a steeper bank); and the dark cobbles on the shore below it
-      float crag = (m == 9 || m == 2) ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
+      float crag = m == 9 && N.y < .88 || m == 2 && N.y < .75 ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
       if (crag > 0.) {
         float near_c = 1. - smoothstep(18., 60., dist), side = N.x * N.x / (N.x * N.x + N.z * N.z + 1e-4); side = smoothstep(.35, .65, side); vec2 a_ = vec2(vW.x, vW.y), b_ = vec2(vW.z + 71., vW.y);
         side = side < .001 ? 0. : side > .999 ? 1. : side;
@@ -88,7 +88,7 @@ ${FLOOR}
         #define SPECK(v) (texture(uSurf, vec3(v / 2.3, ${L('path')})).rgb * texture(uSurf, vec3(v.yx / 7.9 + .37, ${L('path')})).rgb)
         float dot_ = length(dFdx(vW)) + length(dFdy(vW)), fine_ = 1. - smoothstep(.03, .11, dot_), high = 0., stain = 0., wash = 0., crease_ = 0., chip_ = 0., lichen_ = 0., grain_ = 0., split_ = 0.;
         // Seen from two sides, and mixed where the rock turns. As a loop, because all this noise written out four times took Windows two minutes to translate, and nobody gets into the city before
-        for (int k = side < 1. ? 0 : 1, end_ = side > 0. ? 2 : 1; k < end_; k++) {
+        int end_ = side > 0. ? 2 : 1; ${count('k', 'end_', 2, 'side < 1. ? 0 : 1')}
           vec2 v = k == 0 ? a_ : b_; float w = k == 0 ? 1. - side : side; high += BULGE(v) * w; stain += STAIN(v) * w; wash += WASH(v) * w; crease_ += CREASE(v) * w; lichen_ += LICHEN(v) * w; if (fine_ > 0.) chip_ += CHIP(v) * w;
           if (near_c > 0.) { float crack = CRACK(v); high += near_c * (fbm(v * vec2(2.3, 1.7) + 9.) * .11 + fbm(v * 9.) * .028 - .05 * (1. - smoothstep(0., .035, crack))) * w; split_ += crack * w; grain_ += GRIT(v) * w; }
         }
@@ -135,7 +135,7 @@ ${GRIME}
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;
       float pud = uWet > .25 ? smoothstep(.56, .66, fbm(p * .22 + 3.) + (det.b - .85) * .5 * exp(-dist * .05) + dip) * flat_ * hard * uWet * smoothstep(.25, .8, uWet) : 0.;
-      bool road_ = m == 0 || m == 5 || m == 17; float film = uWet * flat_ * smoothstep(.5, 1., hard) * (road_ ? 1. : .8) * mix(.55, 1., smoothstep(.3, .62, fbm(p * .5 + 60.)));
+      bool road_ = m == 0 || m == 5 || m == 17; float film = uWet > 0. ? uWet * flat_ * smoothstep(.5, 1., hard) * (road_ ? 1. : .8) * mix(.55, 1., smoothstep(.3, .62, fbm(p * .5 + 60.))) : 0.;
       col *= mix(1., road_ ? .21 : .40, uWet * (.4 + .6 * hard)) * mix(1., .72, pud); r = mix(r, .30, uWet * hard * .85); r = mix(r, .04, pud); nx *= 1. - pud * .97;
       if (uRain > 0. && pud > .1 && dist < 20.) { vec2 g = p * 3.; vec2 ic = floor(g), o = h22(ic); float t = fract(uTime * 1.4 + o.x * 7.); vec2 dd = fract(g) - .3 - o * .4; float rd = length(dd); float ring = sin((rd - t * .5) * 42.) * exp(-abs(rd - t * .5) * 24.) * (1. - t); nx += normalize(dd + 1e-4) * ring * .5 * uRain * (1. - smoothstep(6., 20., dist)); }
 ${SANDY}
@@ -224,7 +224,7 @@ export function paintMaterial() {
 
 // boxes: for one box a building part, see world/blocks.js
 export function facadeMaterial(boxes = false) {
-  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, ...SOLID }), {
+  return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: boxes ? 'facadebox' : 'facade', shadowAt: 'vW + (N.y > .5 ? vec3(0., .9, 0.) : N * 3.4)',
     vPars: `attribute vec4 ${boxes ? 'at, dim, lid' : 'fac'}, sty, tint; varying vec4 vF; flat varying vec4 vS; varying vec4 vC;`,
     vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5; vec3 q_ = position * dim.xyz; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, ca_ * normal.z - sa_ * normal.x);
@@ -283,7 +283,7 @@ vec3 room(vec3 rd, vec2 p, vec2 size, float depth, float seed, float lit, int ki
   }
   if (kind > 0 && tm == t.y && rd.y > 0.) { vec2 cell = office ? vec2(2.4, 2.9) : vec2(1.8, 2.4), l = abs(fract(h.xz / cell) - .5); float w = .01 + tm * .0015; glow = office ? (1. - smoothstep(.125 - w, .125 + w, l.x)) * (1. - smoothstep(.21 - w, .21 + w, l.y)) : (1. - smoothstep(.04, .07, l.x)) * step(l.y, .36); }      // lamps in the ceiling
   if (office && min(p.y, p.y + rd.y * tm) < 1.65) {        // desks with screens, chairs and plants, in two rows across the room
-    for (int row = 1; row >= 0; row--) {
+    for (int back = 0; back < 2; back++) { int row = 1 - back;
       float z = row == 0 ? 1.5 : 4.4, to = z * abs(inv.z); if (to > tm) continue; vec2 q = p + rd.xy * to; float x = q.x / 1.9 + h11(seed + float(row)) * 3., i = floor(x), f = (x - i) * 1.9, k = h21(vec2(i, seed * 7. + float(row))), w = .008 + to * .002; vec4 o = vec4(0.);
       if (k < .70) { vec3 desk = mix(vec3(.55, .54, .51), vec3(.38, .27, .18), step(.45, k)); o = vec4(desk, max(rect(vec2(f, q.y), vec2(.12, .70), vec2(1.62, .75), vec2(w)), max(rect(vec2(f, q.y), vec2(.14, 0.), vec2(.19, .72), vec2(w)), rect(vec2(f, q.y), vec2(1.55, 0.), vec2(1.60, .72), vec2(w)))));
         float s_ = rect(vec2(f, q.y), vec2(.55, .86), vec2(1.12, 1.20), vec2(w)); o = mix(o, vec4(vec3(.05, .055, .065), 1.), s_); o = mix(o, vec4(vec3(.06, .065, .07) + .05 * k, 1.), max(rect(vec2(f, q.y), vec2(.62, .42), vec2(1.08, .98), vec2(w * 2.)), rect(vec2(f, q.y), vec2(.83, 0.), vec2(.87, .45), vec2(w))) * step(.22, k)); }

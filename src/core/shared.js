@@ -165,6 +165,12 @@ export const closer = (rank) => `gl_Position.z += projectionMatrix[3][2] * (${ra
 // something that may change, all that hangs on them drops out when the card translates a surface, which then takes about half as long. Whoever
 // sets `firm.on` back has to have every surface translated again.
 export const firm = { on: false };
+// On Apple's cards the first thing drawn with a new text for its dots holds the picture, for 70 ms on a fast Mac and longer on a phone. A second surface with the very same
+// text costs nothing, whatever its corners do. So there surfaces that differ little share one text, and a number says which is meant. On other cards every surface is
+// translated by itself, and a longer text only takes longer. ALIKE goes in front: what three.js would tell apart, though it makes no difference to these dots. The sides
+// that are seen always count as the front, also where back and front are drawn one after the other.
+export const together = { on: typeof navigator !== 'undefined' && /Mac|iPhone|iPad|iPod/.test(navigator.userAgent) };
+export const ALIKE = '#undef FLAT_SHADED\n#undef OPAQUE\n#undef FLIP_SIDED\n#undef DOUBLE_SIDED\n#define DOUBLE_SIDED\n';
 export const fix = (text) => ['uLevel', 'uSoft'].reduce((s, n) => { let had = false; return s.replaceAll(`uniform float ${n};`, () => had ? '' : (had = true, `const float ${n} = 0.;`)); }, text);
 
 export function patch(mat, h = {}) {
@@ -210,6 +216,7 @@ const LIGHTS = THREE.ShaderChunk.lights_fragment_begin.replace(
 
 // Under a grey sky a wall is as light as the spot one metre in front of it: in shade below an awning, but not below a ledge
 const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorldNormal * sunLightShadow.shadowNormalBias', 'vSunShadowWorldNormal * mix(vec3(1.), vec3(5., 1., 5.), veiled()) * sunLightShadow.shadowNormalBias')
+  .replace(/for \( int i = SUN_LIGHT_CASCADES - 1; i >= 0; i -- \) \{/, 'for (int n = 0; n < SUN_LIGHT_CASCADES; n++) { int i = SUN_LIGHT_CASCADES - 1 - n;')      // counted up, see core/order.js
   .replace('float cascadeShadow = getShadow(', 'mat4 M_ = sunShadowMatrix[ cascadeOffset + i ]; wide_ = far_ * length(vec3(M_[0][0], M_[1][0], M_[2][0])); float cascadeShadow = getShadow(')
   // The stock sampling turns its pattern for every dot, with a sine and a cosine for each of five looks. These stand still: cheaper, and no grain at the edges
   .replace('float getShadow( sampler2DShadow', `float wide_ = 0., far_ = 0.;
@@ -220,4 +227,4 @@ const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorld
     shadow = four(shadowMap, at, vec2(.35, .85) * r); if (uSoft <= 0.) return shadow * .25; shadow += texture(shadowMap, at); if (wide_ <= radius.x || shadow < .001 || shadow > 4.999) return shadow * .2;
     return (shadow + four(shadowMap, at, vec2(.52, .06) * r) + four(shadowMap, at, vec2(.38, -.66) * r)) / 13.;`);
 
-if (REACH.split('veiled').length < 3 || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');
+if (REACH.split('veiled').length < 3 || !REACH.includes('n < SUN_LIGHT_CASCADES') || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');

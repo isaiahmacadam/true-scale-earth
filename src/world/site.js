@@ -3,7 +3,7 @@
 // A model file in cities/<id>/models/ exports build(site) and may add shapes, walls to bump into and floors to stand on.
 import * as THREE from 'three';
 import { Kit, kitMaterial } from './kit.js';
-import { U, patch, closer } from '../core/shared.js';
+import { U, patch, closer, ALIKE } from '../core/shared.js';
 import { Patches } from '../city/patches.js';
 import { hide } from './behind.js';
 import { away, dwindle, plainer, soon, speck, lighten, shadeNear } from './small.js';
@@ -218,7 +218,7 @@ export class Site {
     for (const { p, q, u, n } of seen.values()) {
       if (n > 1) continue; const L = Math.hypot(q[0] - p[0], q[1] - p[1]), m = Math.max(1, Math.round(L / 2)), nx = (q[1] - p[1]) / L * .06, ny = -(q[0] - p[0]) / L * .06; let from = null;
       for (let i = 0; i <= m; i++) {
-        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .04, base = u !== null && wall ? z - u : Math.max(low - .25, foot);
+        const t = (i + .5) / m, z = mix(p[2], q[2], t), x = mix(p[0], q[0], t) + nx, y = mix(p[1], q[1], t) + ny, open = i < m, near = open ? this.land.at(x, y, z + .02, .02) : null, out = open && near === null ? this.terrain.ground(x, y) + KERB : 0, dug = open && near === null ? this.bed(x + nx * 9, y + ny * 9) : null, low = !open ? 1e9 : near ?? Math.min(dug ?? 99, out < 1.6 ? foot : out), wall = open && low < z - .012, base = u !== null && wall ? z - u : Math.max(low - .25, foot);
         if (!wall) continue; const a = [0, 1, 2].map((d) => mix(p[d], q[d], i / m)), b = [0, 1, 2].map((d) => mix(p[d], q[d], (i + 1) / m)); this.panel([a[0], a[1], Math.min(base, a[2])], [b[0], b[1], Math.min(base, b[2])], b, a, style); if (z - low > .35 && u === null) this.walls.push(a[0], a[1], b[0], b[1], Math.min(a[2], b[2]) - .05);
       }
     }
@@ -381,8 +381,8 @@ export const clearGlass = () => (THIN ||= glassMaterial(.3));
 // the water, each pane bent and tilted a little of its own, and shows little of what is behind. At night it is the other way round.
 function glassMaterial(k = 1) {
   return patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .04, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }), compact({
-    key: 'siteglass' + k, shadowAt: 'vW + N * 3.', vPars: 'varying vec3 vHall;', vMain: 'vHall = vec3(step(29.5, kit.w), kit.z, kit.w);', fPars: MIRRORED + `
-      varying vec3 vHall;                 // x: 1 for the clear glass of a hall that stands back under a roof; y: how far above this point that roof hangs, in units of 25 m; z: the finish
+    key: 'siteglass' + k, uniforms: { uThin: { value: k } }, shadowAt: 'vW + N * 3.', vPars: 'varying vec3 vHall;', vMain: 'vHall = vec3(step(29.5, kit.w), kit.z, kit.w);', fPars: ALIKE + MIRRORED + `
+      uniform float uThin; varying vec3 vHall;                 // x: 1 for the clear glass of a hall that stands back under a roof; y: how far above this point that roof hangs, in units of 25 m; z: the finish
       vec3 behind(vec3 r){                // the light that comes from the way r: sky, buildings, trees, the ground or the sea
         if (uLevel < .5) return roughMirror(vW, r, skyOpen(vW), 0.); vec3 c = cityMirror(vW + r * (r.y < 0. ? clamp(-1.2 / r.y, 3., 24.) : 24.), r, .004, uLevel > 1.5 ? 34 : 24, 0); if (r.y > 0. || hitAt < 9e3) return c;
         // no wall below the horizon: the smooth ground in front of the glass, or the sea
@@ -393,7 +393,7 @@ function glassMaterial(k = 1) {
       bool sheet_ = abs(vHall.z - 20.5) < .5; float turn_ = (fract(vHall.z) - .05) / .9; if (sheet_) { if (abs(N.y) > .9) { vec2 d_ = vec2(cos(turn_ * 3.14159265), sin(turn_ * 3.14159265)); T_ = vec3(d_.x, 0., -d_.y); pane_ = vec2(dot(vW, T_), dot(vec2(vW.x, -vW.z), vec2(-d_.y, d_.x))) / 1.5; } else pane_ = vec2(pane_.x - turn_, vHall.y * 4.); }
       vec2 id_ = floor(pane_ + 1e-4), in_ = pane_ - id_ - .5; vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))) * (sheet_ ? .3 : 1.); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(sheet_ ? .48 : .30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
       vec3 r_ = reflect(-vd_, n_), seen_ = behind(r_); if (hall_ > .5) { float out_ = vHall.y * 25. / max(r_.y, .001) * abs(dot(r_, N)); seen_ = mix(vec3(.16, .10, .055) * uHorizon * .5, seen_, r_.y > 0. ? smoothstep(5.5, 7., out_) : 1.) * mix(1., .35, smoothstep(.03, -.05, r_.y)); }      // upwards it mirrors the wooden ceiling of the roof, below the horizon the paving in its shade
-      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= ${k.toFixed(2)}; rough_ = .06; occ = .5; occS = 0.;
+      float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= uThin; rough_ = .06; occ = .5; occS = 0.;
       if (sheet_) { vec2 w_ = fwidth(pane_) + 1e-4, half_ = vec2(.017, abs(N.y) > .9 ? .017 : .010), j_ = clamp((half_ + w_ * .5 - (.5 - abs(in_))) / w_, 0., 1.) * min(vec2(1.), 2. * half_ / w_); j_ = mix(j_, 2. * half_, smoothstep(.3, .8, w_)); float J_ = max(j_.x, j_.y); diffuseColor = vec4(mix(diffuseColor.rgb, vec3(.012), J_), mix(diffuseColor.a, 1., J_ * .92)); emi *= 1. - J_; }`, vEnd: closer('1.'),        // always in front of a solid part in the same place
   }));
 }

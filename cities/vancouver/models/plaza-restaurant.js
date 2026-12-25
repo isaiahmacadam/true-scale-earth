@@ -11,12 +11,14 @@ import { R } from './convention-centre-bank.js';
 import { Q, WEST } from './convention-centre-plaza.js';
 import { shift } from './convention-centre-harbour.js';
 import { patio } from './plaza-restaurant-patio.js';
+import { dining } from './parts/dining.js';
 import { LIP, roof, T, W } from './plaza-restaurant-roof.js';
 
 const dark = { c: '#33383b', r: .5, m: .4, finish: FINISH.ribs }, bars = { c: '#2a2e30', r: .5, m: .4 }, timber = { c: '#a3683a', r: .7, glow: .16, finish: FINISH.slats }, glass = { c: '#8fa9a6', r: .05, finish: FINISH.hall, glow: .1 };
 const floor = { c: '#3b3e40', r: .6, glow: .06, finish: FINISH.slabs }, boards = { c: '#8a5a33', r: .7, glow: .26, finish: FINISH.ribs }, plaster = { c: '#3c4143', r: .9, glow: .3 }, counter = { c: '#2e2a27', r: .4, glow: .12 }, top = { c: '#b8a68c', r: .35, glow: .25 }, shelf = { c: '#ffc877', r: .5, glow: .85 };
 const bottle = ['#4f6b3a', '#8a4b1f', '#c9b27a', '#35505a'].map((c) => ({ c, r: .2, glow: .5 })), booth = { c: '#4a2e20', r: .6, glow: .12 }, red = { c: '#8c2a22', r: .55, glow: .16 }, table = { c: '#a9794a', r: .55, glow: .14 }, globe = { c: '#ffe3b8', r: .3, glow: .9 }, frame = { c: '#26282a', r: .6, m: .3 };
 
+const { chair } = dining((x, y, z) => [x, y, z], 0);      // placed in city coordinates
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t), at = (p, z) => [p[0], p[1], z], far = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
 
 const GROUND = [15.7, 15.85, 16.05, 15.4, 15.2], BACK = 1.6;      // the plaza below the edge of the roof
@@ -31,6 +33,7 @@ function front(s) {
   const base = INNER.map((p, i) => at(p, [16.24, 16.24, 16.24, 15.5, 15.24][i])), o = shift(T, BACK - .05); for (let i = 0; i < 4; i++) s.panel(at(o[i], 14.9), at(o[i + 1], 14.9), at(o[i + 1], base[i + 1][2]), at(o[i], base[i][2]), dark);
   const foot_ = (x, y) => { let best = [1e9]; for (let i = 1; i < 4; i++) { const a = INNER[i], b = INNER[i + 1], t = Math.max(0, Math.min(1, ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / far(a, b) ** 2)), p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], d = far(p, [x, y]); if (d < best[0]) best = [d, p]; } return best[1]; };
   const strip = WEST.map(([v, u, z]) => { const p = Q(u, v, z); return [[...foot_(p[0], p[1]), z], p]; }); s.run(strip.slice(0, 7), paving).run(strip.slice(6), smooth);
+  s.ground([...strip[0], [215.3, 531.49, 15.915]], paving);      // on to the plaza's own edge, which runs in under the corner of the glass
   const end = T.at(-1), e = INNER.at(-1), p = [end[0] - 4, end[1] + 1.05]; s.panel(at(end, 14.6), at(p, 14.6), at(p, end[2]), end, wall); s.solid([end, e], 18, false);      // the wall at the low end
   // the west end above the stairs: glass between dark posts below the ribbed edge of the roof, and a concrete wall where the bank begins
   const [c, d, a] = W, u = shift([a, d], .35), [a2, d2] = u, foot = 15.3; s.panel(at(d, d[2] - 1.1), at(a, a[2] - 1.5), a, d, dark); s.face([at(a, a[2] - 1.5), at(d, d[2] - 1.1), at(d2, d[2] - 1.1), at(a2, a[2] - 1.5)], timber, false);
@@ -51,7 +54,7 @@ function room(s) {
   // the oval bar inside the door on the plaza side, benches with tables along the core on both sides of it
   const a = core[1], b = core[2], len = far(a, b), u = [(b[0] - a[0]) / len, (b[1] - a[1]) / len], v = [u[1], -u[0]], rot = Math.atan2(u[1], u[0]), P = (d, o, z) => [a[0] + u[0] * d + v[0] * o, a[1] + u[1] * d + v[1] * o, z], box = (d, o, z, l, w, h, k) => s.box(...P(d, o, z), l, w, h, k, rot), lamps = [], level = (d) => 16.2 - .7 * d / len, deep = (d) => depth[2] - BACK - (depth[2] - depth[3]) * d / len;      // height of the floor and distance from the core to the glass, d metres along
   oval(s, P, lamps, level(BAR));
-  const set = (p, z) => { s.box(p[0], p[1], z + .7, .75, .75, .05, table, rot); s.rod([p[0], p[1], z], [p[0], p[1], z + .7], .04, frame, 4); for (const e of [-.65, .65]) s.box(p[0] + u[0] * e, p[1] + u[1] * e, z + .42, .42, .42, .06, booth, rot).box(p[0] + u[0] * (e + Math.sign(e) * .2), p[1] + u[1] * (e + Math.sign(e) * .2), z + .45, .05, .42, .45, booth, rot); };
+  const set = (p, z) => { s.box(p[0], p[1], z + .7, .75, .75, .05, table, rot); s.rod([p[0], p[1], z], [p[0], p[1], z + .7], .04, frame, 4); for (const e of [-.65, .65]) chair(s, p[0] + u[0] * e, p[1] + u[1] * e, z, rot + (e > 0 ? Math.PI : 0), booth); };
   for (const [from, n] of [[1.2, 6], [25.4, 9]]) for (let k = 0; k < n; k++) { const d = from + (k + .5) * 2.1, g = level(d); set(P(d, 1.2), g); box(d, .35, g, 2.1, .55, .45, booth); box(d, .1, g + .4, 2.1, .12, .6, booth); const p = P(d, 1.2, 18.1); s.rod(p, [p[0], p[1], 19.6], .012, frame, 3); s.kit.ball(.17, lampglow, p[0], p[2], -p[1], 8); lamps.push(p); }
   // a second row by the glass, as far as the room is wide enough for it
   for (let d = 1.4; d < len; d += 2.3) if (deep(d) > 3.6 && Math.abs(d - BAR) > 6) set(P(d, deep(d) - .9), level(d));

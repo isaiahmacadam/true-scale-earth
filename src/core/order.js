@@ -3,14 +3,16 @@
 // only what can be seen. A material with holes in it (a `discard`) ends that: only its colouring shows where the holes are, so everything
 // collected before it is coloured at once, also what later stands behind a wall. So whatever has holes comes after all that has none,
 // and the sky after everything. The picture stays the same, because each dot still belongs to what is nearest.
-import { LessDepth } from 'three';
-
-// Macs, iPads and iPhones need one thing more. With smooth edges (four samples for each dot) their cards colour what is hidden after all, as long as
-// everything is compared in the same way: "at least as near". Measured on an M5: a hidden sheet cost as much as a visible one, and nothing once the two were
-// compared in different ways. So walls and ground ask for "nearer", while what comes before them (front.js) and after them (water, leaves, sky) keeps three.js's
-// own way. The sea near the viewer lies below ground and lakes and is drawn after both, so it asks for "nearer" again. The picture only changes where two
-// things are exactly as far away. Shop fronts have such places, so they stay as they were.
-export const SOLID = { depthFunc: LessDepth };
+//
+// These cards leave out what is hidden only as long as nothing speaks against it, and two things did:
+// - A loop that the browser can't be sure will end. On Apple's devices it then lets each round write to memory (ANGLE: EnsureLoopForwardProgress), and a surface that writes is coloured even where nothing of
+//   it is seen. Measured on an M5: water below a plaza took half of the whole picture. A loop is sure when it counts whole numbers up by one to a fixed
+//   number. Counting down, in steps of two, up to a number that is not fixed, or `while` is not. For those there is count() below, and tests/loops.test.js looks at all of them.
+// - A change of the way in which distances are compared (depthFunc). All that was collected before it is coloured at once. So everything solid keeps three.js's own way.
+// The beginning of a loop from `from` to below `many`, which is never more than `most`. Only Apple's devices get the fixed end: Windows writes a loop with one
+// out round by round, and may need minutes to translate that.
+const APPLE = /Mac OS X/.test(globalThis.navigator?.userAgent);
+export const count = (i, many, most, from = 0) => APPLE ? `for (int ${i} = ${from}; ${i} < ${most}; ${i}++) { if (${i} >= ${many}) break;` : `for (int ${i} = ${from}; ${i} < ${many}; ${i}++) {`;
 
 export const holes = (mat) => mat.userData.holes ??= mat.alphaTest > 0 || /\bdiscard\b/.test(mat.fragmentShader || '');
 const LAST = 1000, late = (i) => i.renderOrder >= LAST ? 2 : holes(i.material) ? 1 : 0;

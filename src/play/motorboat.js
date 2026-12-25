@@ -18,7 +18,7 @@ const LAMPS = [[2.55, .955, .05, '#20ff80', .55], [2.55, .955, -.05, '#ff2a20', 
 // Everything that is the same on every boat of this kind is made once
 let made = null; const parts = () => made ||= {};
 const once = (k, f) => parts()[k] ||= f();
-let mat = null; const paint = () => mat ||= kitMaterial({ key: 'boat', slim: true, std: { side: THREE.DoubleSide } });
+let mat = null; const paint = () => mat ||= kitMaterial({ key: 'small', slim: true, std: { side: THREE.DoubleSide } });
 
 // The name on both sides at the back, and across the stern with the home port: strips that follow the hull
 function names() {

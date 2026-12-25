@@ -33,15 +33,22 @@ function grass(s) {
   const edgeOf = [...SIDE.map(([p, v, z]) => R(p, v, z)), W[0], W[1]], N = 7, sheet = (l, r, n, rough) => { for (let k = 0; k < N; k++) slope(s, (t) => mix(l(k / N), r(k / N), t), (t) => mix(l((k + 1) / N), r((k + 1) / N), t), n, 2, lowgrass, rough); };
   sheet((t) => { const v = CURB + (-17 - CURB) * t; let i = 1; while (i < edgeOf.length - 1 && back(edgeOf[i])[1] > v) i++; const A = edgeOf[i - 1], B = edgeOf[i], x = back(A)[1], y = back(B)[1]; return mix(A, B, Math.min(1, Math.max(0, (v - x) / (y - x)))); }, left, 8, .05);
   sheet(right, (t) => ground(50.3, CURB + (crest(50.3)[1] - CURB) * t), 3, .05);
-  s.ground([low(24.4), low(43.9), R(43.9, -3.1, 14.98), at(BOX[1], 15.06), at(SILL[1], 15.1), at(SILL[0], 15.1), at(BOX[0], 15.06), ground(24.4, -5.9)], lowgrass);
+  s.ground([low(24.4), low(43.9), right(1 / 7), at(BOX[1], 15.06), at(SILL[1], 15.1), at(SILL[0], 15.1), at(BOX[0], 15.06), left(2 / 7)], lowgrass);
+  // the green goes on up to the walls at both ends of the box, a shallow dip along them
+  beside(s, left, 2, SILL[0], BOX[3], BOX[0]); beside(s, right, 1, SILL[1], BOX[2], BOX[1]);
   // the last piece runs out in a point between the path and the stairs
-  const stair = [[47.4, 20.6], [49, 20.45], [51.5, 19.5], [55, 19.05], [57.5, 18.05], [60.3, 17.4], [63, 16.8], [66, 16.05], [67.3, 15.35]].map(([d, z], i, l) => i ? i === l.length - 1 ? R(66.8, CURB, z) : G(d, INN - .2, z) : high(50.3)), foot = stair.map((_, i) => low(50.3 + (66.8 - 50.3) * i / (stair.length - 1))); foot[foot.length - 1] = stair.at(-1);
-  slope(s, line(foot), line(stair), 16, 6, lowgrass, .06); s.ground([G(66, INN - .2, 16.05), R(66.8, CURB, 15.35), G(69.2, INN - .2, 15.07)], lowgrass);
+  const stair = [[47.4, 20.6], [49, 20.45], [51.5, 19.5], [55, 19.05], [57.5, 18.05], [60.3, 17.4], [63, 16.8], [66, 16.05], [67.3, 15.1]].map(([d, z], i, l) => i ? i === l.length - 1 ? R(66.8, CURB, z) : G(d, INN - .2, z) : high(50.3)), foot = stair.map((_, i) => low(50.3 + (66.8 - 50.3) * i / (stair.length - 1))); foot[foot.length - 1] = stair.at(-1);
+  slope(s, line(foot), line(stair), 16, 6, lowgrass, .06); s.ground([G(66, INN - .2, 16.05), R(66.8, CURB, 15.1), G(69.2, INN - .2, 15.07)], lowgrass);
   // on top it rises slowly towards the plaza
   s.ground([W[1], high(24.4), high(43.9), high(50.3), G(49, INN - .2, 20.45), G(36, INN - .2, 21.1), G(24, INN - .2, 21.7), G(12, INN - .2, 22.25), G(0, INN - .2, 22.8), R(8, -41, 22.5), R(6.2, -36.4, 22.2), R(1.9, -36.4, 22.15)], lowgrass);
   // the wall beside the stairs of the level walk, with a rail on it
   const top = edgeOf.slice(0, 5); for (let i = 0; i < 4; i++) { const A = top[i], B = top[i + 1], za = SIDE[i][3], zb = SIDE[i + 1]?.[3] ?? 15; s.panel(at(A, Math.min(za, zb) - .4), at(B, Math.min(za, zb) - .4), B, A, wall); }
   s.coping([...top, W[1]].map((q) => at(q, q[2] + .02)), .22, .3, wall, { solid: false, sink: .3 }); s.railing([...top, W[1]].map((q) => at(q, q[2] + .24)), .85, steel, 2.4).railing([W[1], T[0]], 1.05, steel, 2.4); s.solid([top[0], top[2], top[4], W[1]], 19, false);
+}
+// `edge` is the side of a sheet of the slope, whose rows lie at every seventh of it: from the row `from` on, the ground between it and the wall from `foot` to `end`
+function beside(s, edge, from, foot, end, eave) {
+  const a = back(foot)[1], b = back(end)[1], rows = []; for (let k = from + 1; k <= 7; k++) { const q = edge(k / 7), t = Math.min(1, Math.max(0, (back(q)[1] - a) / (b - a))), w = mix(foot, end, t); rows.push([q, at(w, Math.min(q[2] - .04, 15.1 + .75 * t * (a - b), 19.75 - .5 * t))]); }
+  s.ground([edge(from / 7), rows[0][0], rows[0][1], at(foot, 15.1), at(eave, 15.06)], lowgrass); for (let i = 1; i < rows.length; i++) s.ground([rows[i - 1][0], rows[i][0], rows[i][1], rows[i - 1][1]], lowgrass); s.ground([rows.at(-1)[0], high(back(end)[0]), rows.at(-1)[1]], lowgrass);
 }
 const back = ([x, y]) => [(x - 182) * .773 + (y - 557) * .634, -(x - 182) * .634 + (y - 557) * .773];
 
@@ -52,7 +59,11 @@ function path(s) {
   // four flights and three landings, on solid concrete towards the plaza
   for (let i = 0; i < STAIRS.length - 1; i++) { const [d, z] = STAIRS[i], [e, y] = STAIRS[i + 1]; if (y < z) { s.steps(G(e, OUT, y), G(e, INN - .2, y), G(d, OUT, z), G(d, INN - .2, z), smooth, { rise: .165 }); } else s.ground([G(d, OUT, z), G(e, OUT, y), G(e, INN - .2, y), G(d, INN - .2, z)], smooth);
     if (d >= 57) s.panel(G(d, OUT, 14.4), G(e, OUT, 14.4), G(e, OUT, y), G(d, OUT, z), wall); }
-  s.ground([G(69.2, OUT, 15.07), G(69.2, INN - .2, 15.07), R(66.8, CURB, pathAt(66.8)), R(74, CURB, 15.05), G(74, OUT, 15.07)], smooth);
+  // above the dark edge of the roof, which falls in one straight line, the side of the landing and of the flight below it is closed as well
+  const line_ = (d) => T[3][2] + (T[4][2] - T[3][2]) * (d - 49) / 8.5, meet = 49 + 8.5 * (T[3][2] - 19.45) / (T[3][2] - T[4][2]); s.panel(G(meet, OUT, 19.45), G(55, OUT, line_(55)), G(55, OUT, 19.45), G(meet, OUT, 19.45), wall).panel(G(55, OUT, line_(55)), G(57.5, OUT, 18.05), G(57.5, OUT, 18.05), G(55, OUT, 19.45), wall);
+  s.ground([G(69.2, OUT, 15.07), G(69.2, INN - .2, 15.07), R(66.8, CURB, pathAt(66.8)), R(74, CURB, 15.05), R(74, -1, 15.05), G(73.5, OUT, 15.07)], smooth);
+  // a low edge stone goes on from the wall and closes the wedge between the landing and the plaza. It lies on the height of the ground that the map has there
+  const stone = [[68.7, OUT + .1], [73.5, OUT + .1], [73.5, OUT - .65], [68.7, OUT - .65]].map(([d, o]) => G(d, o, 15.285 - .034 * (d - 69))); s.ground(stone, smooth, { under: .5 }); stone.forEach((p, i) => { const q = stone[(i + 1) % 4]; s.panel(at(p, 14.7), at(q, 14.7), q, p, wall); });
   const rim_ = [...deck, ...STAIRS.slice(1)]; s.coping(rim_.map(([d, z]) => G(d, INN - .1, z)), .14, .2, edge, { solid: false, sink: .9 });
   s.railing([T[0], T[1], T[2], ...rim_.map(([d, z]) => G(d, 0, z))], 1.05, steel, 2.2); s.solid([T[0], T[1], T[2], T[3]], 21, false); s.solid([T[3], T[4]], 18, false); s.solid([T[4], G(68, OUT)], 16, false);
 }

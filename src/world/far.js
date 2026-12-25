@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The region around the detailed city: mountains, the North Shore, and simple blocks for distant buildings.
 import * as THREE from 'three';
-import { FOG, U, patch } from '../core/shared.js'; import { SOLID } from '../core/order.js';
+import { FOG, U, patch } from '../core/shared.js';
 import { away, pixel } from './small.js';
 
 // Street lights across the water. Seen from the city the far shore lies nearly flat, and lights painted on the ground would run
@@ -66,7 +66,7 @@ export function farScene(d, man, ground) {
   // only the corners that a triangle uses, with direction and town in one byte a number
   const at = new Map(); for (const k of idx) if (!at.has(k)) at.set(k, at.size); const m = at.size, P = new Float32Array(m * 3), N3 = full.attributes.normal.array, D = new Int8Array(m * 4); for (const [k, i] of at) { for (let e = 0; e < 3; e++) { P[i * 3 + e] = pos[k * 3 + e]; D[i * 4 + e] = Math.round(N3[k * 3 + e] * reach(town[k])); } }
   const g = new THREE.BufferGeometry(), num = m > 65535 ? Uint32Array : Uint16Array; g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(D, 4, true)); g.setIndex(new THREE.BufferAttribute(num.from(idx, (k) => at.get(k)), 1)); g.computeBoundingSphere();
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1, ...SOLID }), {
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
     key: 'far', noCityShadow: true, vPars: 'varying float vTown;', vMain: 'vTown = length(normal) * 2. - 1.; objectNormal = normalize(objectNormal);', fPars: 'varying float vTown;', fColor: `
       float h = vW.y, sl = 1. - N.y; vec2 p = vW.xz; float dot_ = length(vW - cameraPosition) * .0011, calm = smoothstep(5., 14., dot_), n1 = fbm(p * .0011), n2 = fbm(p * .009), n3 = mix(fbm(p * .05), .5, calm);      // dot_: metres to a dot of the screen. calm: a garden is smaller than that, so what is left are leafy and denser blocks, and the main streets
       vec3 forest = mix(vec3(.030, .052, .030), vec3(.058, .082, .040), n2) * mix(.65, 1.25, n3); 
@@ -88,7 +88,7 @@ export function farScene(d, man, ground) {
   const shown = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = a | 0, j = b | 0, k = j * n + i, h = (q) => pos[q * 3 + 1] < -20 ? 9 : pos[q * 3 + 1]; return (h(k) * (1 - a + i) + h(k + 1) * (a - i)) * (1 - b + j) + (h(k + n) * (1 - a + i) + h(k + n + 1) * (a - i)) * (b - j); };
   const areas = new Map(); order.forEach((i, rank) => { if (inside(d.xy[i * 2], d.xy[i * 2 + 1], -700) && shown(d.xy[i * 2], d.xy[i * 2 + 1]) < .5) return;      // the far land is too coarse for every bay: close by, no house stands in the sea
     const k = `${Math.floor(d.xy[i * 2] / 3000)},${Math.floor(d.xy[i * 2 + 1] / 3000)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
-  const bm = patch(new THREE.MeshStandardMaterial({ roughness: .8, ...SOLID }), {
+  const bm = patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
     key: 'farb', noCityShadow: true, vPars: 'attribute vec4 fa, fs; varying vec4 vB; varying vec3 vL;', vMain: `vec4 own_ = fs * vec4(1., 1., 1., 1. / 997.); float ca_ = cos(fa.w * PI / 255.), sa_ = sin(fa.w * PI / 255.); vec3 q_ = position * vec3(fs.x, fs.y + 3., fs.z); q_.y -= 3.; vL = q_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z); vB = own_;`,
     fPars: 'varying vec4 vB; varying vec3 vL;', fColor: `
       vec3 w = mix(mix(vec3(.46, .44, .40), vec3(.62, .62, .60), h11(vB.w * 31.)), mix(vec3(.30, .20, .16), vec3(.28, .34, .37), step(.5, h11(vB.w * 7.))), step(.62, h11(vB.w * 13.))); vec3 roof = vec3(.22, .215, .21) * mix(.6, 1.4, h11(vB.w * 91.)); float top = step(.5, N.y);

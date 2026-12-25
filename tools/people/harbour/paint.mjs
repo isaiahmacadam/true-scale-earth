@@ -17,7 +17,9 @@ function dye(m,u,v,r,g,b,col){
     if((v>.74&&v<.751||v>.104&&v<.115)&&t<.15)k+=.19;
     return col.map(c=>c*k+ripple);
   }
-  if(v>.62&&t<.304)return [158,172,177].map(c=>c+(l-60)*.5);
+  // The shoes lie beside the arms. The dividing line follows the edge of the arm, or its inside would be painted like a shoe.
+  const shoe=v<.7925?.23+(v-.637)*.212:v<.935?.263+(v-.7925)*.077:.29;
+  if(v>.62&&t<shoe)return [158,172,177].map(c=>c+(l-60)*.5);
   return orig
  }
  if(m==='m002'&&col){const core=t<.166;
@@ -27,6 +29,7 @@ function dye(m,u,v,r,g,b,col){
  if(m==='f170'&&v>.2&&v<.297&&t<.09)return [26,27,32];
  if(m==='m017'&&(v>.515&&v<.729&&t<.112))return [40,39,48];
  if(m==='f012'&&v>.516&&v<.657&&u>.495&&u<.62&&r>g+6&&b>g+6)return col.map(c=>c*.73);
+ if(m==='m017'&&u>.505&&u<.565&&v>.489&&v<.516&&r>28)return [18,19,24]; // no emblem on the jacket
  if(!col)return orig;
  const male=m[0]==='m',core=t<.166;
  if(!male&&t>.28&&v<.245||male&&t>.26&&v>.848)return orig;
@@ -74,6 +77,7 @@ for(const [key,name] of JSON.parse(fs.readFileSync('keys.json'))){
  const col=look.palette==='source'?null:colours[look.palette].match(/../g).map(s=>parseInt(s,16)),b=Buffer.alloc(1024*1024*4,0);
  for(const [i,m] of mats.entries()){
   const [ox,oy,n]=layout[i],im=imgs[i];
+  if(m.includes('pistol'))continue;
   for(let j=0;j<n*n;j++){
    const x=j%n,y=Math.floor(j/n),a=4*j,o=4*((oy+y)*1024+ox+x);
    let r=im[a],g=im[a+1],z=im[a+2];

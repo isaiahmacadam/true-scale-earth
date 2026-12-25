@@ -70,10 +70,10 @@ export class Lawn {
   constructor(scene, city, terrain, low = false) {
     this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
   }
-  // makes the blades for one way of drawing the grass and gives up those of another
-  sow(how) {
-    if (this.rings) { for (const { m, g } of [...this.rings, ...this.flowers.rings]) { this.scene.remove(m); g.dispose(); } this.rings[0].m.material.dispose(); this.flowers.rings[0].m.material.dispose(); } else this.mown = how; this.how = how; TURF_AT.uMist.value.set(12, 26).multiplyScalar(how.reach / REACH); const { scene } = this, { blades, full } = how, fine = how === LUSH, parts = patchOf(blades), up = new THREE.BufferAttribute(new Int8Array(blades * 15).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true), mat = patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: this.far, uPress: this.press }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
+  // the surface of the blades
+  static surface(how = MOWN, far = { value: REACH }, press = { value: new THREE.Vector3() }) {
+    const { full } = how, fine = how === LUSH; return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
+      key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: far, uPress: press }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
       vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec3 vBlade, vHue; varying vec4 vOpen;\n${SURF}\n${TURF}`,
       // a blade turns its flat side to the eye and is never thinner than a dot of the picture, so that it doesn't flicker
       vMain: `float turn_ = cell.w; vec2 o_ = position.xz; o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * o_; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = root_ - cameraPosition; float dist_ = length(to_);
@@ -93,6 +93,10 @@ export class Lawn {
       fColor: `diffuseColor.rgb = vHue; rough_ = mix(.8, .45, uWet); gloss = .2; occ = ambient(vOpen.x) * mix(mix(.74, 1.12, vBlade.x), 1., smoothstep(9., 24., vBlade.z)) * vOpen.w; occS = occ * .25;${fine ? ' emi = vHue * uSunCol * vec3(1., .95, .45) * vOpen.y;' : ''}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.) + vec3(uSun.x, 0., uSun.z) * vOpen.z * smoothstep(-.02, .12, uSun.y)), 0.)).xyz);',
     });
+  }
+  // makes the blades for one way of drawing the grass and gives up those of another
+  sow(how) {
+    if (this.rings) { for (const { m, g } of [...this.rings, ...this.flowers.rings]) { this.scene.remove(m); g.dispose(); } this.rings[0].m.material.dispose(); this.flowers.rings[0].m.material.dispose(); } else this.mown = how; this.how = how; TURF_AT.uMist.value.set(12, 26).multiplyScalar(how.reach / REACH); const { scene } = this, { blades, full } = how, parts = patchOf(blades), up = new THREE.BufferAttribute(new Int8Array(blades * 15).map((_, i) => i % 3 === 1 ? 127 : 0), 3, true), mat = Lawn.surface(how, this.far, this.press);
     this.rings = how.rings.map((from, i) => {
       const cap = how.caps[i], plain = from >= how.thin, g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', parts.position); g.setAttribute('normal', up); g.setAttribute('of', parts.of); g.setIndex(plain ? parts.plain : parts.index); g.setDrawRange(0, Math.ceil(blades * share(from, full)) * (plain ? 3 : 9));
       const cell = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), lie = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); for (const a of [cell, lie]) a.setUsage(THREE.DynamicDrawUsage); g.setAttribute('cell', cell); g.setAttribute('lie', lie); g.instanceCount = 0;

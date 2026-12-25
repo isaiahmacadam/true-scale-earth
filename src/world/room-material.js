@@ -3,7 +3,7 @@
 // daylight through its real windows, the sun when it reaches them, and what the walls throw back. It costs nothing until a room is open.
 // Everything is in the room's own metres: x along the street front, y up from its floor, z out to the street (so inside is negative).
 import * as THREE from 'three';
-import { U, COMMON, closer } from '../core/shared.js';
+import { U, COMMON, closer } from '../core/shared.js'; import { count } from '../core/order.js';
 
 // surfaces drawn in code; `run` is the way the grain goes: along x, y or z. A brace leans at 45 degrees from front to back
 export const ROOM = { wood: 1, planks: 2, concrete: 3, plaster: 4, tiles: 5, copper: 6, crumbs: 7, leaf: 8, cloth: 9, boards: 10, brace: 11 };
@@ -21,17 +21,17 @@ float pane_(vec2 q, vec4 r, float soft){ vec2 a = smoothstep(r.xy - soft, r.xy +
 vec3 around_(vec3 p, vec3 r, float rough, vec3 day){
   vec3 k = vec3(r.x > 0. ? uRoom.x - p.x : p.x, r.y > 0. ? uRoom.y - p.y : p.y, r.z > 0. ? -p.z : uRoom.z + p.z) / max(abs(r), vec3(1e-3)); float t = min(k.x, min(k.y, k.z)); vec3 h = p + r * max(t, 0.);
   vec3 c = t == k.y ? (r.y > 0. ? vec3(.055, .032, .018) : vec3(.10, .09, .08)) : uWall * mix(.16, .30, smoothstep(0., uRoom.y, h.y)); c *= uWarm;
-  if (r.z > .02) for (int i = 0; i < uPanes; i++) { float s = (uPaneAt[i] - p.z) / r.z; if (s > 0.) { vec3 q = p + r * s; c = mix(c, day * 1.1, pane_(q.xy, uPane[i], .03 + rough * s * .5)); } }
-  float tight = mix(900., 14., sqrt(rough)); for (int i = 0; i < uLamps_; i++) { vec3 v = uLamp[i] - p; float l = length(v); c += uWarm * pow(max(dot(r, v / l), 0.), tight) * mix(7., .35, sqrt(rough)); }
+  if (r.z > .02) ${count('i', 'uPanes', PANES)} float s = (uPaneAt[i] - p.z) / r.z; if (s > 0.) { vec3 q = p + r * s; c = mix(c, day * 1.1, pane_(q.xy, uPane[i], .03 + rough * s * .5)); } }
+  float tight = mix(900., 14., sqrt(rough)); ${count('i', 'uLamps_', LAMPS)} vec3 v = uLamp[i] - p; float l = length(v); c += uWarm * pow(max(dot(r, v / l), 0.), tight) * mix(7., .35, sqrt(rough)); }
   return c;
 }
 // all the light that falls on a spot. shade: how much of the lamps, and of the rest, is not blocked by furniture
 vec3 room_(vec3 p, vec3 n, vec3 day, vec2 shade){
-  vec3 lamp = vec3(0.); for (int i = 0; i < uLamps_; i++) { vec3 v = uLamp[i] - p; float d = dot(v, v), l = sqrt(d), down = v.y / l; lamp += uWarm * (smoothstep(.30, .80, down) * 2.1 + .06) * max(dot(n, v) / l * .85 + .15, 0.) / (d + .35); }
-  vec3 sky_ = vec3(0.); for (int i = 0; i < uPanes; i++) { vec4 r = uPane[i]; float wide = r.z - r.x, area = wide * (r.w - r.y) * .5; for (int k = 0; k < 2; k++) { vec3 v = vec3(r.x + wide * (.25 + .5 * float(k)), (r.y + r.w) * .5, uPaneAt[i]) - p; float d = dot(v, v), l = sqrt(d); sky_ += max(dot(n, v) / l * .8 + .2, 0.) * max(v.z / l, 0.) * area / (3.14 * d + area); } }
+  vec3 lamp = vec3(0.); ${count('i', 'uLamps_', LAMPS)} vec3 v = uLamp[i] - p; float d = dot(v, v), l = sqrt(d), down = v.y / l; lamp += uWarm * (smoothstep(.30, .80, down) * 2.1 + .06) * max(dot(n, v) / l * .85 + .15, 0.) / (d + .35); }
+  vec3 sky_ = vec3(0.); ${count('i', 'uPanes', PANES)} vec4 r = uPane[i]; float wide = r.z - r.x, area = wide * (r.w - r.y) * .5; for (int k = 0; k < 2; k++) { vec3 v = vec3(r.x + wide * (.25 + .5 * float(k)), (r.y + r.w) * .5, uPaneAt[i]) - p; float d = dot(v, v), l = sqrt(d); sky_ += max(dot(n, v) / l * .8 + .2, 0.) * max(v.z / l, 0.) * area / (3.14 * d + area); } }
   float deep = clamp(-p.z / uRoom.z, 0., 1.), edge = min(min(p.x, uRoom.x - p.x), uRoom.z + p.z), corner = mix(.62, 1., smoothstep(0., .7, edge + step(.5, abs(n.x) + abs(n.z)) * 9.)) * mix(.55, 1., smoothstep(-.02, .5, p.y + step(.5, abs(n.y)) * 9.)) * mix(1., .72, smoothstep(uRoom.y - .6, uRoom.y, p.y));
   vec3 back = mix(vec3(1.), uWall * 1.7, .65) * (uWarm * mix(.21, .15, abs(n.y)) * (1. - .25 * step(.5, n.y)) + day * mix(.13, .05, deep)); vec3 e = lamp * shade.x + sky_ * day * 2.1 * mix(shade.y, 1., .3) + back * corner * shade.y;
-  if (uSun.y > .02 && uNight < .5) { vec3 s = uTurn * uSun; if (s.z > .04 && dot(n, s) > 0.) for (int i = 0; i < uPanes; i++) { float t = (uPaneAt[i] - p.z) / s.z; vec2 q = (p + s * t).xy; float a = pane_(q, uPane[i], .012 + t * .004); if (a > 0.) { float bar = abs(fract((q.x - uPane[i].x) / 1.24 + .5) - .5) * 1.24; a *= smoothstep(.02, .045, bar); e += uSunCol * dot(n, s) * a * .55 * cityShadow(vW + uSun * (t + .6)) * (1. - uCover * uCover) * shade.y; } } }
+  if (uSun.y > .02 && uNight < .5) { vec3 s = uTurn * uSun; if (s.z > .04 && dot(n, s) > 0.) ${count('i', 'uPanes', PANES)} float t = (uPaneAt[i] - p.z) / s.z; vec2 q = (p + s * t).xy; float a = pane_(q, uPane[i], .012 + t * .004); if (a > 0.) { float bar = abs(fract((q.x - uPane[i].x) / 1.24 + .5) - .5) * 1.24; a *= smoothstep(.02, .045, bar); e += uSunCol * dot(n, s) * a * .55 * cityShadow(vW + uSun * (t + .6)) * (1. - uCover * uCover) * shade.y; } } }
   return e;
 }`;
 

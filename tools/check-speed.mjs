@@ -15,7 +15,7 @@ import { builtProgram } from './program-size.mjs';
 
 const root = new URL('..', import.meta.url).pathname, dist = resolve(process.env.DIST || join(root, 'dist')), LIMIT = JSON.parse(readFileSync(join(root, 'tools/limits.json'))).speed, fps = process.argv.includes('--fps');
 const after = (flag) => { const i = process.argv.indexOf(flag); return i < 0 ? null : process.argv[i + 1]; }, SAVE = after('--save'), AGAINST = after('--against');
-const city = process.argv.slice(2).find((a, i, all) => !a.startsWith('-') && !/^--(save|against)$/.test(all[i - 1])) || 'vancouver', { route } = JSON.parse(readFileSync(join(root, `cities/${city}/city.json`)));
+const city = process.argv.slice(2).find((a, i, all) => !a.startsWith('-') && !/^--(save|against)$/.test(all[i - 1])) || 'vancouver', { route, pressed = [] } = JSON.parse(readFileSync(join(root, `cities/${city}/city.json`)));      // pressed: places that were slow once, each with one view: name, x, y, compass heading in degrees
 const DEVICES = { laptop: { width: 1440, height: 900, quality: 'high', dpr: 2 }, phone: { width: 844, height: 390, quality: 'low', dpr: 3, mobile: true, touch: true }, memory: { width: 844, height: 390, quality: 'low', dpr: 3, mobile: true, touch: true } };      // memory: what the page of a phone holds, for a phone's browser closes a page that takes too much. With a touch screen, for only then the game takes it for a phone, and held sideways, as it is played: that way more of a street is in view
 const CHROME = [process.env.CHROME, '/usr/bin/google-chrome', '/usr/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'].find((f) => f && existsSync(f));
 const TYPES = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json' };
@@ -53,8 +53,8 @@ function shapes() {
   let bytes = 0; const seen = new Set(); game.scene.traverse((o) => { for (const a of [...Object.values(o.geometry?.attributes || {}), o.geometry?.index, o.instanceMatrix]) { const d = a?.data || a; if (d && !seen.has(d)) { seen.add(d); bytes += d.count * (d.stride || d.itemSize) * (d.elementSize || d.array.BYTES_PER_ELEMENT); } } }); return bytes / 1e6;      // counted by size, for the array itself may live on the graphics card alone
 }
 // false: the places are streets, so where a bridge runs above one, it is measured below it, as it always was
-async function look(x, y, turn, frames) {
-  const { rider, renderer, head, city } = game, gl = renderer.getContext(); game.travel(x, y, false); const until = performance.now() + 240000; while (city.update(x, y), city.busy || city.queue?.length) { if (performance.now() > until) throw new Error('the city was not complete after 4 minutes, so counting makes no sense'); await new Promise((r) => setTimeout(r, 25)); } await game.plants?.(); await game.fields?.(); await game.stones?.(); await game.dirt?.(); await game.rough?.fill(); if (game.rough) game.rough.rush = true; if (game.parks) game.parks.rush = true; if (game.gardens) game.gardens.rush = true; rider.a += turn; head.reset(rider.a); game.step(.3); game.porches?.all(x, y, rider.z + 2); game.step(.016); game.draw(); const { calls, triangles } = renderer.info.render, ms = [], pixel = new Uint8Array(4);
+async function look(x, y, turn, frames, spot) {      // spot: stand exactly there and look that way, instead of on the nearest street
+  const { rider, renderer, head, city } = game, gl = renderer.getContext(); game.travel(x, y, false); const until = performance.now() + 240000; while (city.update(x, y), city.busy || city.queue?.length) { if (performance.now() > until) throw new Error('the city was not complete after 4 minutes, so counting makes no sense'); await new Promise((r) => setTimeout(r, 25)); } await game.plants?.(); await game.fields?.(); await game.stones?.(); await game.dirt?.(); await game.rough?.fill(); if (game.rough) game.rough.rush = true; if (game.parks) game.parks.rush = true; if (game.gardens) game.gardens.rush = true; if (spot) { rider.place(x, y); rider.a = turn; } else rider.a += turn; head.reset(rider.a); game.step(.3); game.porches?.all(x, y, rider.z + 2); game.step(.016); game.draw(); const { calls, triangles } = renderer.info.render, ms = [], pixel = new Uint8Array(4);
   for (let i = 0; i < frames; i++) { const t = performance.now(); game.step(.001); game.draw(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); ms.push(performance.now() - t); }       // reading a pixel waits until the card is done
   return { where: game.streets.where(rider.x, rider.y).filter(Boolean).join(' at '), calls, triangles, ms };
 }
@@ -89,7 +89,8 @@ async function measure(name) {
   const device = DEVICES[name], tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, device);
   try {
     const all = []; let geometryMB = 0; await tab.run(ready, device.quality); for (const [i, [x, y]] of route.entries()) { console.error(`      ${name}: place ${i + 1} of ${route.length}`); for (let q = 0; q < 4; q++) all.push(await tab.run(look, x, y, q * Math.PI / 2, fps ? 12 : 0)); geometryMB = Math.max(geometryMB, await tab.run(shapes)); }
-    await tab.send('HeapProfiler.collectGarbage'); return { name, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
+    const spots = []; for (const [what, x, y, a] of pressed) { console.error(`      ${name}: ${what}`); spots.push({ what, ...await tab.run(look, x, y, (90 - a) * Math.PI / 180, fps ? 30 : 0, true) }); }
+    await tab.send('HeapProfiler.collectGarbage'); return { name, spots, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
   } finally { await tab.close(); }
 }
 async function steady() {
@@ -108,13 +109,15 @@ async function memory() {
 const results = [], numbers = {}, RIDES = ['laptop', 'phone'], held = fps ? [] : await memory(); if (fps) for (const d of RIDES) results.push(await measure(d)); else results.push(...await Promise.all(RIDES.map(measure)));      // one at a time when timing
 await steady(); server.close();
 for (const [what, value, key] of held) { const limit = LIMIT.memory[key], ok = value <= limit; if (!ok) wrong++; numbers[`phone's memory: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} phone's memory: ${+value.toFixed(2)} ${what}, limit ${limit}`); }
-for (const { name, geometryMB, programMB, all, broken, hungry } of results) {
+for (const { name, spots, geometryMB, programMB, all, broken, hungry } of results) {
   if (hungry.length) wrong++; console.log(`${hungry.length ? 'WRONG' : 'ok   '} ${name}: ${hungry.length} kinds of shapes that don't fit their material${hungry.length ? `: ${hungry.join('; ').slice(0, 300)}` : ''}`);
   if (broken.length) wrong++; console.log(`${broken.length ? 'WRONG' : 'ok   '} ${name}: ${broken.length} materials that the graphics card refuses${broken.length ? `: ${broken.join('; ').slice(0, 300)}` : ''}`);
   const top = (k) => all.reduce((a, b) => b[k] > a[k] ? b : a), t = top('triangles'), c = top('calls');
   for (const [what, value, limit, at] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB]]) {
     const ok = value <= limit; if (!ok) wrong++; numbers[`${name}: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${+value.toFixed(2)} ${what}${at ? `, at most, at ${at}` : ''}, limit ${limit}`);
   }
+  // these may not get heavier than they are: most rides that felt slow went through a park
+  for (const { what, triangles, calls, ms } of spots) { const l = LIMIT[name].pressed?.[what], ok = !l || triangles / 1e6 <= l[0] && calls <= l[1]; if (!ok) wrong++; numbers[`${name}: million triangles at ${what}`] = +(triangles / 1e6).toFixed(2); numbers[`${name}: draw calls at ${what}`] = calls; console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${(triangles / 1e6).toFixed(2)} million triangles and ${calls} draw calls at ${what}${l ? `, limits ${l[0]} and ${l[1]}` : ''}${fps ? `, ${ms.sort((a, b) => a - b)[ms.length >> 1].toFixed(1)} ms a picture` : ''}`); }
   if (fps) { const ms = all.flatMap((a) => a.ms).sort((a, b) => a - b), p = (q) => ms[Math.floor(ms.length * q)]; console.log(`time  ${name}: ${(1000 / p(.5)).toFixed(0)} frames a second usually, ${(1000 / p(.95)).toFixed(0)} in the slowest places. Screen as on a ${name}, but on your own graphics card`); }
 }
 const { start, parts } = builtProgram(dist); numbers['program at the start, KB'] = +start.toFixed(1); numbers['program that loads later, KB'] = +parts.reduce((n, [, kb]) => n + kb, 0).toFixed(1);

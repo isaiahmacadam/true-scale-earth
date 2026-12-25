@@ -14,7 +14,7 @@ test('tells the kinds of device and browser apart, never the exact one', () => {
 });
 test('says one word a visit, after a minute of riding, in coarse steps', () => {
   assert.deepEqual(of(IPHONE, (s) => go(s, 16.7, 4, 'phone', 300)), ['iphone_50-60_light_few-stalls_graphics']); assert.deepEqual(of(IPHONE, (s) => go(s, 16.7, 4, 'phone', 70)), []);
-  assert.deepEqual(of(IPHONE, (s) => go(s, 60, 40, 'low', 100)), ['iphone_under-20_light_few-stalls_program']); assert.deepEqual(of({}, (s) => go(s, 8.3, 1, 'ultra', 100)), ['other_over-60_ultra_few-stalls_graphics']); assert.deepEqual(of({}, (s) => go(s, 33.3, 5, 'low', 100, true)), ['other_held-30_light_few-stalls_graphics']);
+  assert.deepEqual(of(IPHONE, (s) => go(s, 60, 40, 'low', 100)), ['iphone_under-20_light_few-stalls_program']); assert.deepEqual(of({}, (s) => go(s, 8.3, 1, 'ultra', 100)), ['other_over-60_ultra_few-stalls_graphics']); assert.deepEqual(of({}, (s) => go(s, 33.3, 5, 'low', 100, true)), ['other_held-30_light_few-stalls_graphics']); assert.deepEqual(of({}, (s) => go(s, 50, 5, 'high', 100, true)), ['other_under-20_middle_few-stalls_graphics']);      // 30 were wanted, and it doesn't keep up
 });
 test('stalls are counted beside the usual picture, and don\'t change it', () => { assert.deepEqual(of({}, (s) => { for (let i = 0; i < 40; i++) { go(s, 16.7, 4, 'high', 3); s.frame(120, 90, 'high'); } }), ['other_50-60_middle_many-stalls_graphics']); });
 test('somebody who leaves early is counted too, once there is something to say, and nobody twice', () => {
@@ -23,7 +23,7 @@ test('somebody who leaves early is counted too, once there is something to say, 
 test('a hidden tab says nothing, and another level starts anew', () => { assert.deepEqual(of({}, (s) => { go(s, 50, 5, 'high', 60); s.frame(90000, 5, 'high'); go(s, 16.7, 5, 'low', 61); }), ['other_50-60_light_few-stalls_graphics']); });
 test('a slow device, whose level is tried again and again, is heard too', () => { assert.deepEqual(of(IPHONE, (s) => { for (let i = 0; i < 5; i++) { go(s, 33.3, 9, 'phone', 25, true); go(s, 25, 9, 'phone', 5); } }), ['iphone_held-30_light_few-stalls_graphics']); });
 test('every word is on the list that the counter is asked for, and holds nothing but steps', () => {
-  const all = new Set(words()); assert.equal(all.size, 512); for (const nav of [IPHONE, {}]) for (const ms of [5, 16.7, 22, 35, 80]) for (const level of ['phone', 'low', 'medium', 'high', 'ultra']) for (const held of level === 'low' ? [false, true] : [false]) for (const own of [1, 70]) for (const w of of(nav, (s) => go(s, ms, own, level, 90, held))) assert.ok(all.has(w), w);
+  const all = new Set(words()); assert.equal(all.size, 576); for (const nav of [IPHONE, {}]) for (const ms of [5, 16.7, 22, 35, 80]) for (const level of ['phone', 'low', 'medium', 'high', 'ultra']) for (const held of [false, true]) for (const own of [1, 70]) for (const w of of(nav, (s) => go(s, ms, own, level, 90, held))) assert.ok(all.has(w), w);
 });
 test('the word goes to the counter like a visit, and not when the browser asks for privacy', () => {
   const sent = [], o = { code: 'x', home: 'https://truescale.earth/', at: 'https://truescale.earth/', nav: {}, get: (u) => sent.push(u) }, w = words()[0]; assert.equal(ride(w, o), true); assert.match(sent[0], /^https:\/\/x\.goatcounter\.com\/count\?p=%2Fride%2Fiphone_under-20_light_few-stalls_graphics&rnd=[a-z0-9]+$/);

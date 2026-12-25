@@ -3,10 +3,10 @@
 // place is taken over by the next as you walk on; the others are drawn here from one simple shape, and ride on the waves like it. Beside
 // each stands a post with the boat sign of the map, seen from everywhere on the dock. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { Kit, kitMaterial } from '../world/kit.js';
+import { Kit } from '../world/kit.js';
 import { Pool } from '../world/scatter.js';
 import { slim } from '../world/slim.js';
-import { ride, stand } from '../world/fleet.js';
+import { boatMaterial, ride, stand } from '../world/fleet.js';
 import { Shape, float } from '../world/decks.js';
 import { lid, plain } from '../world/motorboat.js';
 
@@ -24,7 +24,7 @@ export class Berthed {
   // boats: [{ x, y, a, left }], left: where it was left if it is not at its dock
   constructor(scene, boats, sky) {
     this.boats = boats; this.sky = sky; this.at = [1e9, 0]; this.t = 0; this.live = []; for (const [i, b] of boats.entries()) { b.bob = new Float32Array(6); b.seed = i * .618 % 1; }
-    const n = boats.length, mat = kitMaterial({ key: 'boat', slim: true }), pool = (geo, m, o) => { const p = new Pool(scene, geo, m, n, o); p.m.renderOrder = -2; return p; };
+    const n = boats.length, mat = boatMaterial(), pool = (geo, m, o) => { const p = new Pool(scene, geo, m, n, o); p.m.renderOrder = -2; return p; };
     this.hulls = pool(slim(plain()), mat); this.lids = pool(lid(), new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }), { cast: false }); this.lids.m.renderOrder = -1; this.lids.m.receiveShadow = false; this.signs = pool(slim(sign()), mat);
     const shape = this.shape = new Shape(plain); float({ near: (x, y, reach, see) => { for (const b of boats) { const p = b.left || b; if (b !== this.own && hypot(p.x - x, p.y - y) < 4 + reach) see(this.pose(b), shape, b); } } });
   }

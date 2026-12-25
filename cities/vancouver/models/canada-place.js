@@ -38,7 +38,9 @@ export function build(s) {
 
 function grounds(s, rail) {
   // where the pier meets the street, then the deck all the way round
-  plaza(s); s.ground([[596, 315, N], [604, 335, 16.1], [611.9, 353.6, DECK], [586, 338.5, 15.75]], grey, { under: 1 });
+  const front = plaza(s); s.ground([[590.8, 317.4, 15.45], [592.6, 321, 15.6], [595.8, 328, 15.88], [599, 335, 16.2], [604, 335, 16.24], [611.9, 353.6, DECK], [586, 338.5, 15.75]], grey, { under: 1 });
+  s.ground([[582.2, 317.4, N], [584.3, 314.4, N], [586.2, 312.6, N], [587.2, 312.6, 15.4], [588.2, 314.8, 15.44], [589.4, 316.8, 15.44], ...front], grey, { under: 1 });      // the sidewalk in front of the footbridge's end: the measured ground falls away below the bridge there, and the paving went down with it
+  s.coping([[597.15, 315.05, 15.6], [597.3, 314.35, 15.6], [597.85, 313.45, 15.62]], .85, .3, { c: '#b9b8b3', r: .95, finish: FINISH.concrete });      // between the bridge's low wall and the wall along the street the measured map leaves a metre open, 10 m above the quay
   s.ground([...EDGE.slice(0, 6), EDGE[10], ...EDGE.slice(11), [586, 338.5], [548, 347], [530, 366]].map(([x, y]) => [x, y, x === 586 ? 15.75 : x === 548 ? 15.95 : x === 530 ? 16.3 : DECK]), grey, { under: 1 }); northGround(s);
   s.ground([...WHARF.slice(1).map((p) => [...p, QUAY])], quay); s.clear(WHARF);
   s.ledges(plain); rail([[497, 386.1], ...EDGE.slice(1)].map((p) => [...p, DECK]));      // open to the walk along the basin
@@ -49,10 +51,10 @@ function grounds(s, rail) {
 // The plaza rises gently from the kerb, whose height follows the street, to the deck. It is laid in rows across, about 3 m apart: long
 // thin triangles between a kerb with many corners and a deck with few would look like waves.
 function plaza(s) {
-  const kerbs = [[471, 372], [512, 354], [554, 334.5], [596, 315]], deck = [[486, 380.1, DECK], [530, 366, 16.3], [548, 347, 15.95], [586, 338.5, 15.75]], at = (line, stops, d) => { let i = 0; while (i < stops.length - 2 && d > stops[i + 1]) i++; return line[i].map((v, k) => v + (line[i + 1][k] - v) * (d - stops[i]) / (stops[i + 1] - stops[i])); };
-  const K = kerbs.reduce((l, p, i) => [...l, i ? l[i - 1] + len(kerbs[i - 1], p) : 0], []), end = K[3], D = [0, 54, 79, end], stops = [...new Set([...K, ...D])].sort((a, b) => a - b), rows = [];
-  stops.forEach((a, i) => { const b = stops[i + 1] ?? a, n = Math.max(1, Math.round((b - a) / 3)); for (let j = 0; j < (i < stops.length - 1 ? n : 1); j++) { const d = a + (b - a) * j / n, p = at(kerbs, K, d), q = at(deck, D, d), z = s.height(p), curve = Math.min(1, d / 15, (end - d) / 15); rows.push([0, .15, .35, .65, 1].map((f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z + (q[2] - z) * (f + curve * f * (1 - f))])); } });
-  s.run(rows, grey, { step: 4, under: 1 });
+  const kerbs = [[471, 372], [512, 354], [554, 334.5], [582, 321.5], [590.8, 317.4]], deck = [[486, 380.1, DECK], [530, 366, 16.3], [548, 347, 15.95], [586, 338.5, 15.75]], at = (line, stops, d) => { let i = 0; while (i < stops.length - 2 && d > stops[i + 1]) i++; return line[i].map((v, k) => v + (line[i + 1][k] - v) * (d - stops[i]) / (stops[i + 1] - stops[i])); };
+  const K = kerbs.reduce((l, p, i) => [...l, i ? l[i - 1] + len(kerbs[i - 1], p) : 0], []), end = K[4], D = [0, 54, 79, end], stops = [...new Set([...K, ...D])].sort((a, b) => a - b), rows = [];
+  stops.forEach((a, i) => { const b = stops[i + 1] ?? a, n = Math.max(1, Math.round((b - a) / 3)); for (let j = 0; j < (i < stops.length - 1 ? n : 1); j++) { const d = a + (b - a) * j / n, p = at(kerbs, K, d), q = at(deck, D, d), last = s.height(kerbs[3]) + .05, z = d > K[3] - .01 ? last + (15.45 - last) * (d - K[3]) / (end - K[3]) : s.height(p), curve = Math.min(1, d / 15, (end - d) / 15); rows.push([0, .15, .35, .65, 1].map((f) => [p[0] + (q[0] - p[0]) * f, p[1] + (q[1] - p[1]) * f, z + (q[2] - z) * (f + curve * f * (1 - f))])); } });
+  s.run(rows, grey, { step: 4, under: 1 }); return rows.map((r) => r[0]).filter((p) => p[0] > 581.99).reverse();
 }
 
 // The white rail of the deck: a low kerb, square posts and five level bars under a round top rail (photos of 2011 and 2022)

@@ -70,6 +70,6 @@ void trodden(vec2 p, float dist, float on, inout vec3 col, inout float r, inout 
 // soil and grass that creep over the edge of paving from the lawn beside it, as far as a hand is long. much: 1 on a path in a park, less beside a sidewalk that is kept neat
 vec3 overgrown(vec2 p, float dist, vec3 t, vec3 col, float much, vec3 grass){
   float in_ = mix(t.x + .05, tongue(p, t), much), near_ = 1. - smoothstep(4., 18., dist);
-  col = mix(col, col * vec3(.80, .74, .62), smoothstep(.75 * much, .1, in_ + (vnoise(p * 2.7) - .5) * .5) * .45); col = mix(col, soil(p, near_), smoothstep(.22 * much, .02, in_ + (vnoise(p * 21.) - .5) * .12));
-  float tuft = smoothstep(.03, -.05, in_ + (vnoise(p * 19.) - .5) * .20); return mix(col, turfHue(grass * vec3(1.05, 1., .84), p, vec4(1., .32, .3, 0.)) * .94, tuft * .94);
+  col = mix(col, col * vec3(.80, .74, .62), smoothstep(.75 * much, .1, in_ + (vnoise(p * 2.7) - .5) * .5) * .45); float bare = smoothstep(.22 * much, .02, in_ + (vnoise(p * 21.) - .5) * .12); if (bare > 0.) col = mix(col, soil(p, near_), bare);
+  float tuft = smoothstep(.03, -.05, in_ + (vnoise(p * 19.) - .5) * .20); return tuft > 0. ? mix(col, turfHue(grass * vec3(1.05, 1., .84), p, vec4(1., .32, .3, 0.)) * .94, tuft * .94) : col;
 }`;

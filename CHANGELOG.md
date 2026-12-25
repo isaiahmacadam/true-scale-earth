@@ -4,11 +4,19 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- A report from Safari brings its picture along on every Mac.
+- Faster on Macs, iPhones and iPads: they no longer work out the light on what stands hidden behind houses. On an M5 a picture on High at 1080p takes half as long at the convention centre and about a quarter less in the streets.
+- The ride is even: everybody begins with 30 pictures a second, one as long as the next, instead of up to 60 that came in jerks. 60, 120, Auto and Unlocked are in the settings under Frame rate.
+- 900p is a new resolution, and computers begin with it and with Medium graphics. Only where a try before the first picture shows that this is too much, it is 720p or Low. What you picked yourself stays.
+- People keep their feet on the ground: near the convention centre some ran and stood metres above the seawall.
+- Old houses are closed on every side: no more looking into them through the nook beside a neighbour that stands further back.
 - Morning fog is pale and warm towards the sun again, not blue.
 - Cars, vans and trucks have the proportions of modern ones, and each kind has a face of its own. Lengths, wheels, windshields and rooflines follow cars that are common on the street, the design is our own: clean sides, slim lamps, small grilles, number plates. The front of the bus is new too. All together they take fewer triangles than before.
 - You can swim: walk into the sea from any beach, or fall in anywhere. V brings you back to land. Shift swims faster, docks and the summer rafts at English Bay and Kits can be climbed, and the pools and Lost Lagoon are for swimming too.
-- Take off with a small drone, from wherever you stand: the new button at the top, or G. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, stops at walls, and the city goes on below. On a phone it is in the menu: the left thumb flies, the right one looks.
+- Take off with a small drone, from wherever you stand: it comes after the scooter when you press V, and G or the new button at the top starts it at once. W A S D flies, E or Space goes up, Q or C down, Shift is faster, and V brings you back to where you were. It flies level wherever the camera looks, fastest on its way down, rocks a little in the wind high up and on windy days, stops at walls, and the city goes on below. On a phone it is in the row of vehicles and in the menu: the left thumb flies, the right one looks.
 - Seen from above, far trees no longer lay their trunks flat over the street.
+- On iPhones and Macs the first minute of a first ride no longer stops for a moment again and again. What used to be prepared during the ride is now ready before it.
+- Streets, sidewalks and lawns are coloured with less work, and not one dot of them looks different.
 - Parks have depth: lawns shine towards a low sun, every kind of tree has a green of its own, and mornings are no longer flat.
 - Concrete, asphalt and walls show their grain in the shade too, and the light specks on asphalt are calmer.
 - Lawns are fresh and green in July, with upright blades and dark roots instead of a brown, painted floor, on every level.

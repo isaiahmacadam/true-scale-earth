@@ -35,6 +35,13 @@ for(const [key,name,motion,height,build] of keys){
     const blink=(weights.REyeBlinkTop||0)+(weights.LEyeBlinkTop||0)-.18*((weights.REyeBlinkBottom||0)+(weights.LEyeBlinkBottom||0));
     return {v,norm,uv:[(x+uv[0]*size)/1024,(y+uv[1]*size)/1024],blink:[0,-.0088*blink,.0014*blink],j:[0,1,2,3].map(t=>bones.indexOf(order[t]||'Pelvis')),wt:[0,1,2,3].map(t=>(w[order[t]]||0)/sum)};
  });
+ // Nobody carries a weapon here. The empty holster is a loose piece at the right hip.
+ if(name==='Security_Female_01'){
+  const root=new Map(),find=k=>{while(root.has(k)&&root.get(k)!==k)k=root.get(k);return k},at=i=>verts[i][0].join();
+  for(const [a,b,c] of faces)for(const i of [b,c]){const x=find(at(a)),y=find(at(i));if(x!==y)root.set(x,y)}
+  const others=new Set(faces.flat().filter(i=>{const {x,y}=pts[i].v;return x>-.16||y<.66||y>.89}).map(i=>find(at(i))));
+  faces.splice(0,faces.length,...faces.filter(tri=>others.has(find(at(tri[0])))));
+ }
  const base=bones.map(b=>vec(bind[b]).multiplyScalar(scale)),start=vec(frames[0].Pelvis),drift=dif(vec(frames[n].Pelvis),start).multiplyScalar(scale);
  const data=frames.slice(0,n).map((f,i)=>bones.map((b,j)=>{
     const global=f[b]||f.Head;

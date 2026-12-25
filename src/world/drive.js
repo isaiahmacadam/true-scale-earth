@@ -3,7 +3,7 @@
 // What the cars do is decided in src/life/traffic.js. This file only draws it. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { U, closer } from '../core/shared.js';
-import { Kit, kitMaterial } from './kit.js';
+import { Kit, kitMaterial, special } from './kit.js';
 import { Contact, Pool } from './scatter.js';
 import { slim } from './slim.js';
 import { BUS, POLE, CAR_AXLES, CAR_SIZE, LAMP, TAXI, carShape, carTone, poles, PLACES, busSigns, taxiSign, turningWheel, allParts } from './cars.js';
@@ -18,13 +18,14 @@ const COLOUR = [[.05, 1, .42, 1], [1, .55, .04, 1], [1, .07, .04, 1]], WHITE = [
 
 // Lamps that work. A driving car has its front lamps on by day too, as in all of Canada; its fourth tone number says what else
 // is lit: 1 brakes, 2 left signal, 4 right signal. The lamps themselves are marked in cars.js.
-const is = (n) => `(abs(kit.z - ${n}) < .0016)`, moving = () => kitMaterial({ key: 'moving', slim: true, vPars: 'uniform float uNight; varying vec3 vLamp;', vMain: `float now_ = 0.; vLamp = vec3(0.);
+special('moving', { normal: 'emi += vOwn.xyz;' });
+const is = (n) => `(abs(kit.z - ${n}) < .0016)`, moving = () => kitMaterial({ key: 'moving', slim: true, vPars: 'uniform float uNight;', vMain: `float now_ = 0.;
 #ifdef USE_INSTANCING
 now_ = floor(tone.a + .5);
 #endif
-float side_ = position.z > 0. ? floor(now_ / 4.) : mod(floor(now_ / 2.), 2.); if (kit.z > .0016) vLamp = ${is(LAMP.front)} ? color.rgb * mix(1.1, 5., uNight) : ${is(LAMP.rear)} ? color.rgb * (mod(now_, 2.) * 3.4 + uNight * 1.5) : ${is(LAMP.turn)} ? color.rgb * side_ * 4. : ${is(LAMP.sign)} ? color.rgb * 1.3 : vec3(.15, .09, .035) * uNight * mix(.1, .8, smoothstep(1.2, 2.45, position.y));`,
+float side_ = position.z > 0. ? floor(now_ / 4.) : mod(floor(now_ / 2.), 2.); if (kit.z > .0016) vOwn.xyz = ${is(LAMP.front)} ? color.rgb * mix(1.1, 5., uNight) : ${is(LAMP.rear)} ? color.rgb * (mod(now_, 2.) * 3.4 + uNight * 1.5) : ${is(LAMP.turn)} ? color.rgb * side_ * 4. : ${is(LAMP.sign)} ? color.rgb * 1.3 : vec3(.15, .09, .035) * uNight * mix(.1, .8, smoothstep(1.2, 2.45, position.y));`,
   // of the words on the sign of a bus, only its own is drawn
-  patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; varying vec3 vLamp;', fNormal: 'emi += vLamp;', vEnd: `${closer('floor(kit.x * .5)')} if (${is(LAMP.sign)} && kit.y > .05 && abs(kit.y * 10. - 1. - floor(now_ / 8.)) > .5) gl_Position = vec4(2., 2., 2., 1.);` } });
+  patch: { vEnd: `${closer('floor(kit.x * .5)')} if (${is(LAMP.sign)} && kit.y > .05 && abs(kit.y * 10. - 1. - floor(now_ / 8.)) > .5) gl_Position = vec4(2., 2., 2., 1.);` } });
 
 export class Drive {
   constructor(scene, city, terrain, scatter) {

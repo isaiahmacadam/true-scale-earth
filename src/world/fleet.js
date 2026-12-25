@@ -3,7 +3,7 @@
 // are always there, further off with fewer parts, so that nothing appears as you come closer. Every boat close by floats for itself: it rides on the water you see, wakes included, rolls at the pace of its size, and has only as
 // much room as its ropes give it. Boats at anchor swing slowly.
 import { Color } from 'three';
-import { kitMaterial } from './kit.js';
+import { kitMaterial, special } from './kit.js';
 import { Pool } from './scatter.js';
 import { without } from './small.js';
 import { slim } from './slim.js';
@@ -50,17 +50,17 @@ export function stand(e, o, x, y, z, a, p, q, sx, sy, sz) {
 // are at home on a few. Lamps on a dock hang low: they shine up at the sides that face them, less and less with height. By day the sun
 // comes back from the water and plays on the hull. The water leaves a dark line. vHome: a number from 0 to 1 for each boat.
 export const HOME = .14, DRAWN = .32;      // so many are at home, and up to here the curtains are drawn
-export const boatMaterial = () => kitMaterial({
-  key: 'boat', slim: true, vPars: 'varying vec4 vOwn;', vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.w = tone.w;\n#endif',
+special('boat', {
   finish: `float up_ = vOwn.y, cell_ = floor(vOwn.x * 1.7), own_ = h21(vec2(cell_, floor(vOwn.w * 977.)));
     if (vKit.z > .4) {
       pane_ = 1.; lit_ = 0.; float cloth_ = step(${HOME}, vOwn.w) * step(vOwn.w, ${DRAWN}) * step(.12, own_), fold_ = .93 + .07 * sin(vOwn.x * 40. + vOwn.z * 40.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.36, .33, .28) * fold_, cloth_);
       if (vOwn.w < ${HOME}) { lit_ = uNight * (.35 + .65 * own_) * fold_; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .40, .19), uNight); }
     } else diffuseColor.rgb *= mix(vec3(.50, .49, .40), vec3(1.), smoothstep(.02, .20 + .08 * own_, up_));`,
-  patch: { fPars: 'varying vec4 vKit; varying vec3 vTone; varying vec4 vOwn;', fNormal: `if (vOwn.y < 9.) {
+  normal: `if (vOwn.y < 9.) {
       vec2 at_ = cityUV(vW); if (uNight > .02 && inCity(at_)) { vec4 m_ = texture2D(uLamps, at_); float i_ = max(m_.r, 1e-4), over_ = vW.y - m_.g / i_; vec3 to_ = vec3(m_.b / i_, 0., -m_.a / i_); to_ = normalize(to_ + vec3(0., -.35 * length(to_) - .05, 0.)); emi += diffuseColor.rgb * lampHue(vW.xz) * lampSum(m_.r) * max(dot(N, to_), 0.) * exp(-max(over_, 0.) * .38) * smoothstep(-.4, .9, over_) * uNight; }
-      float play_ = (1. - smoothstep(.1, 1.5, vOwn.y)) * smoothstep(.03, .2, uSun.y) * (1. - uCover); if (play_ > .01) { vec3 s_ = normalize(vec3(uSun.x, 0., uSun.z)); play_ *= max(dot(N, s_), 0.) * cityShadow(vW + N * 3.2); vec2 q_ = vec2(dot(vW.xz, vec2(-s_.z, s_.x)) * 1.6, vW.y * 2.6); float r_ = 1. - abs(vnoise(q_ + vec2(uTime * .35, uTime * .5)) + vnoise(q_ * 1.7 - vec2(uTime * .45, uTime * .3)) - 1.); emi += diffuseColor.rgb * uSunCol * play_ * r_ * r_ * r_ * r_ * .16; } }` },
+      float play_ = (1. - smoothstep(.1, 1.5, vOwn.y)) * smoothstep(.03, .2, uSun.y) * (1. - uCover); if (play_ > .01) { vec3 s_ = normalize(vec3(uSun.x, 0., uSun.z)); play_ *= max(dot(N, s_), 0.) * cityShadow(vW + N * 3.2); vec2 q_ = vec2(dot(vW.xz, vec2(-s_.z, s_.x)) * 1.6, vW.y * 2.6); float r_ = 1. - abs(vnoise(q_ + vec2(uTime * .35, uTime * .5)) + vnoise(q_ * 1.7 - vec2(uTime * .45, uTime * .3)) - 1.); emi += diffuseColor.rgb * uSunCol * play_ * r_ * r_ * r_ * r_ * .16; } }`,
 });
+export const boatMaterial = () => kitMaterial({ key: 'boat', slim: true, vMain: 'vOwn = vec4(position, 0.);\n#ifdef USE_INSTANCING\nvOwn.w = tone.w;\n#endif' });
 
 export class Fleet {
   constructor(scene, man) {
