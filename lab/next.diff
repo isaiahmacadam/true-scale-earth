@@ -1,0 +1,360 @@
+diff --git a/src/city/tile.worker.js b/src/city/tile.worker.js
+index d54ebf74f2..fad40b504a 100644
+--- a/src/city/tile.worker.js
++++ b/src/city/tile.worker.js
+@@ -457,7 +457,7 @@ function shopsOf(file, ox, oy) {
+   for (let k = 0, o = 0; k < rec.length; k += FRONT.FIELDS, o += 4) { const [ax, ay, bx, by] = [0, 1, 2, 3].map((i) => wall[o + i] * meta.step - (i & 1 ? oy : ox)), W = Math.hypot(bx - ax, by - ay), t = [(bx - ax) / W, (by - ay) / W]; out.push({ a: [ax, ay], t, o: [t[1], -t[0]], W, type: rec[k], name: meta.names[rec[k + 1]], line: meta.names[rec[k + 2]], walk: rec[k + 3] / 10, no: Math.abs(rec[k + 4]), side: rec[k + 4] < 0, b: rec[k + 7], own: meta.fronts?.[meta.names[rec[k + 1]]], floor: meta.floors?.[o / 4] }); }
+   return out;
+ }
+-const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see FACADE in materials.js
++const REAL = 32, LANE = 16;                                        // in the flags of a wall: no plain shop windows here, see facade() in materials.js
+ const LOW = 2.75;                                       // m, a ground floor lower than this has no room for a shop front
+ const TALL = 90;                                        // m, from here on a roof carries red lamps for aircraft
+ const FLOOR = 3.4;                                      // m, the wall of a building with a shop in it is at least this high over the sidewalk. The laser scan measures some roofs lower, where a street climbs or the edge of the roof stands above it
+diff --git a/src/core/materials.js b/src/core/materials.js
+index 0f1cfdfae1..c000318f51 100644
+--- a/src/core/materials.js
++++ b/src/core/materials.js
+@@ -29,7 +29,7 @@ export function groundMaterial() {
+     fColor: `
+       int m = int(vMat + .5); float vert = step(abs(N.y), .5); vec2 p = vec2(vW.x, -vW.z), q; bool bar_ = m == 32; if (bar_) m = 4;
+       // where a lawn and a beach meet, tufts and drifts of sand reach into each other instead of a line
+-      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (fbm(p * .45) - .5) * 3.4 + (vnoise(p * 2.7) - .5) * 1.5 + (vnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
++      vec4 sea_ = vec4(0., 99., 9., -8.); float dry_ = 0.; if (vert < .5 && (m == 2 || m == 3 || m == 4 || m == 6 || m == 7 || m == 10 || m == 11 || m == 31)) { sea_ = beachAt(p); if (sea_.w > -3. && (m == 2 || m == 4 && sea_.w < 3. || m == 10)) { float e_ = sea_.w + (hfbm(p * .45) - .5) * 3.4 + (hnoise(p * 2.7) - .5) * 1.5 + (hnoise(p * 19.) - .5) * 1.1; m = e_ > 0. ? 4 : m == 10 ? 10 : 2; dry_ = m == 4 ? 0. : smoothstep(-2.2, 0., e_); } }
+ ${WAYS}
+       vec3 sf = SURF[m];
+       if (vert > .5) q = vec2(dot(p, vec2(-N.z, -N.x)) + (m > 11 && m < 15 ? vAng / 3.1415927 * (m == 13 ? 2.4 : 4.) : 0.), vW.y);      // along the wall; built walls say where their stones begin
+@@ -37,7 +37,7 @@ ${WAYS}
+       else { float c = cos(vAng), s = sin(vAng); q = vec2(c * p.x + s * p.y, -s * p.x + c * p.y); }
+       if (m == 25) q = q.yx;                                          // boards lie across the walk
+       vec2 uv = q / sf.y;
+-      float dist = length(vW - cameraPosition), macro = fbm(p * .045), mid = vnoise(p * .37);
++      float dist = length(vW - cameraPosition), macro = hfbm(p * .045), mid = vnoise(p * .37);
+       vec3 col = texture(uSurf, vec3(uv, sf.x)).rgb;
+       vec3 det = texture(uSurfN, vec3(uv, sf.x)).rgb;
+       // break up repetition with a second, larger, rotated copy
+@@ -63,7 +63,7 @@ ${WAYS}
+       if (trail_ && vert < .5) {
+         trodden(p, dist, path_.x, col, r, wear_); }
+ ${TRAIL}
+-      if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), vnoise(p * .021 + 5.));
++      if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p * .021 + 5.));      // hnoise, hfbm: the blades of grass follow the same pattern
+       // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
+       if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45, k_ = mix(g_.x, smoothstep(n_ - .20, n_ + .20, g_.x), 1. - smoothstep(12., 30., dist)); vec3 f_ = colonies(p, g_); col = mix(soil(p, near_), turfHue(col, p, g_), k_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * smoothstep(uMist.x, uMist.y, dist)); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * smoothstep(uMist.x, uMist.y, dist)); r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * (1. - g_.x) * near_; }
+       else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
+@@ -227,7 +227,7 @@ export function facadeMaterial(boxes = false) {
+     vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5; vec3 q_ = position * dim.xyz; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, ca_ * normal.z - sa_ * normal.x);
+       vec4 fac = top_ ? vec4(0.) : vec4((dot(position, vec3(normal.z, 0., -normal.x)) + .5) * wide_, q_.y - dim.w, wide_, dim.y - dim.w), hue_ = top_ ? lid : tint;` : 'vec4 hue_ = tint;'}
+       vF = ${boxes ? 'fac' : `fac * .01 - vec4(0., ${f(BELOW)}, 0., 0.)`}; vS = sty; vC = vec4(max(pow(hue_.rgb / 255., vec3(2.2)), vec3(.02)), hue_.a / 255.);`,
+-    fPars: FACADE_PARS, fColor: FACADE,
++    fPars: FACADE_PARS, fColor: facade(boxes ? '' : ROOMS),
+     fNormal: 'normal = normalize((viewMatrix * vec4(gN, 0.)).xyz);',
+   });
+ }
+@@ -300,7 +300,17 @@ vec3 room(vec3 rd, vec2 p, vec2 size, float depth, float seed, float lit, int ki
+ }
+ `;
+ 
+-const FACADE = /* glsl */`
++// The rooms behind the windows, up to 260 m away. The boxes that stand for buildings from a kilometre on do without this part: nobody can see it there,
++// and Windows needs seconds to translate it.
++const ROOMS = /* glsl */`
++  if (gl > 0. && far_ < 1.) {
++  inside = room(normalize(rd), vec2(x + (ci - rb * bays) * bw, y), vec2(sz.x * bays, sz.y), front_ ? 6. : office ? 8.5 : 4.5, (office && !front_ ? rs : wid) * 97. + rb * 3. + fl, lit, front_ ? 1 : office ? 2 : 0, bulb, cur);
++  if (!front_) { float bl = h11(wid * 23.); float cover = bl < (office ? .55 : .35) ? 0. : bl < .75 ? smoothstep(-aa.y, aa.y, y - mix(w.w, w.y, h11(wid * 29.) * .75)) : cur * (1. - band(x, w.x + (w.z - w.x) * .28, w.z - (w.z - w.x) * .28, aa.x)); vec3 bc = mix(vec3(.62, .6, .56), vec3(.75), h11(wid * 31.)); inside = mix(inside, bc * (skyL * .34 * (1. - night * .95) + lit * bulb * vec3(.75, .70, .66) * (.35 + .95 * exp(-dot(vec2(x - bw * (.25 + .5 * wid), y - 1.7), vec2(x - bw * (.25 + .5 * wid), y - 1.7)) * .55))), cover * .85 * (st == 1 ? .5 : 1.)); }
++  inside = mix(inside, avg, far_);
++  }
++`;
++
++const facade = (rooms) => /* glsl */`
+ int st = int(vS.x + .5); float seed = vS.z, fh = vS.w / 25.; float flags = vS.y; bool shop = mod(flags, 2.) > .5, busy = mod(floor(flags / 2.), 2.) > .5, plain = shop && mod(floor(flags / 32.), 2.) < .5, lane_ = st != 5 && mod(floor(flags / 16.), 2.) > .5;       // plain: made-up shop windows, not beside real fronts
+ float dist = length(vW - cameraPosition), rough = .85, metal = 0., nk = exp(-dist * .03); vec3 col = vC.rgb; vec2 nx = vec2(0.); gN = N;
+ vec3 T = vec3(N.z, 0., -N.x); if (abs(N.y) > .5) T = vec3(1., 0., 0.); T = normalize(T + 1e-6);
+@@ -486,12 +496,7 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
+   if (!office && !front_ && h11(wid * 67.) > .95) { bulb = vec3(.66, .80, 1.); lit *= .3 * (1. - tiny); } if (lobby) bulb = vec3(1., .82, .60); if (front_) bulb = mix(vec3(1., .50, .20), h11(id * 19.) > .8 ? vec3(.86, .97, 1.) : vec3(1., .80, .54), h11(id * 19.));       // a television, the way in, a shop
+   bulb = mix(bulb, office ? vec3(1., .90, .73) : vec3(1., .62, .32), tiny); bulb = mix(vec3(1., .95, .88), bulb, night);
+   vec3 skyL = mix(uHorizon, uZenith, .4), avg = skyL * .085 * (1. - night) + bulb * lit * mix(.42, .95, smoothstep(250., 900., dist)), inside; if (!office && !front_) { vec2 q = vec2(x - bw * (.25 + .5 * wid), (y - 1.6) * .8); avg = mix(avg, avg * 2. * exp(-dot(q, q) * .55), night * (1. - tiny)); } if (office && !front_) avg *= mix(1., (mix(.35, .9, smoothstep(.1, .7, y / flh)) + 1.5 * band(y, flh * .72, flh * .80, aa.y)) * mix(.35, 1.15, h21(vec2(ci, fl + seed))), 1. - tiny); inside = avg;      // from afar the eye sees the lamps, not the dim walls of the room
+-  if (gl > 0. && far_ < 1.) {
+-  inside = room(normalize(rd), vec2(x + (ci - rb * bays) * bw, y), vec2(sz.x * bays, sz.y), front_ ? 6. : office ? 8.5 : 4.5, (office && !front_ ? rs : wid) * 97. + rb * 3. + fl, lit, front_ ? 1 : office ? 2 : 0, bulb, cur);
+-  if (!front_) { float bl = h11(wid * 23.); float cover = bl < (office ? .55 : .35) ? 0. : bl < .75 ? smoothstep(-aa.y, aa.y, y - mix(w.w, w.y, h11(wid * 29.) * .75)) : cur * (1. - band(x, w.x + (w.z - w.x) * .28, w.z - (w.z - w.x) * .28, aa.x)); vec3 bc = mix(vec3(.62, .6, .56), vec3(.75), h11(wid * 31.)); inside = mix(inside, bc * (skyL * .34 * (1. - night * .95) + lit * bulb * vec3(.75, .70, .66) * (.35 + .95 * exp(-dot(vec2(x - bw * (.25 + .5 * wid), y - 1.7), vec2(x - bw * (.25 + .5 * wid), y - 1.7)) * .55))), cover * .85 * (st == 1 ? .5 : 1.)); }
+-  inside = mix(inside, avg, far_);
+-  }
+-  vec3 fcol = fc; if (jamb > 0.) fcol = mix(fc, (st == 0 && !punched) || front_ ? fc * .8 : wc, jamb);
++${rooms}  vec3 fcol = fc; if (jamb > 0.) fcol = mix(fc, (st == 0 && !punched) || front_ ? fc * .8 : wc, jamb);
+   col = mix(wc, fcol, max(fr, win * jamb)); gl *= 1. - jamb; col = mix(col, vec3(.012), gl); emi = inside * mix(gt, vec3(max(dot(gt, vec3(.3, .5, .2)), .45)), night * .6) * gl;
+   float back = gl * band(y, -1., pane, aa.y) * step(.01, pane); emi *= 1. - back; col = mix(col, gt * .22 + .02, back);       // coloured glass in front of the floor's edge
+   float under = 0.; if (terrace) { under = (1. - clamp(slab, 0., 1.)) * mix(.62, .30, clamp(y / fh, 0., 1.)); float rail = band(y, e_(st), 1.12, aa.y) * smoothstep(150., 270., dist); vec3 rc = st == 2 ? wallc * .85 : gt * .42 + .10; col = mix(col, rc, rail); emi *= 1. - rail; gl *= 1. - rail; under *= 1. - rail; }
+diff --git a/src/core/shared.js b/src/core/shared.js
+index 7e69cd0ef7..3b465950c4 100644
+--- a/src/core/shared.js
++++ b/src/core/shared.js
+@@ -22,7 +22,8 @@ vec2 skyPlace(vec3 d){ d.y = max(d.y, 0.); d /= abs(d.x) + d.y + abs(d.z); float
+ vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u.x + u.y, u.x - u.y) * .5; float l = abs(p.x) + abs(p.y), q = -.5 + sqrt(.25 + 2. * max(1. - l, 0.)), y = q * q; return normalize(vec3(p * (1. - y) / max(l, 1e-5), y).xzy); }
+ `;
+ 
+-export const COMMON = /* glsl */`
++// noise: how vnoise and fbm come by their pattern, see HASHED and TABLE below
++const common = (noise) => /* glsl */`
+ uniform float uSoft, uSunFar, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
+ uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
+ uniform vec4 uExt; uniform vec3 uOldLamps;
+@@ -36,11 +37,12 @@ vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q +=
+ // The noise is in every surface, over two hundred times in the ground alone. So the four corners are worked out together, and in fbm() the four sizes too: the same numbers from a third
+ // of the steps. Windows translates each of these steps by itself, and needed minutes for the ground.
+ vec4 h21x4(vec4 x, vec4 y){ x = fract(x * .1031); y = fract(y * .1031); vec4 d = x * (y + 33.33) + y * (x + 33.33) + x * (x + 33.33); return fract((x + d + (y + d)) * (x + d)); }
+-float vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = h21x4(i.x + vec4(0., 1., 0., 1.), i.y + vec4(0., 0., 1., 1.)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
+-float fbm(vec2 p){
++float hnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec4 h = h21x4(i.x + vec4(0., 1., 0., 1.), i.y + vec4(0., 0., 1., 1.)); h.xy = mix(h.xz, h.yw, f.x); return mix(h.x, h.y, f.y); }
++float hfbm(vec2 p){
+   vec4 x = p.x * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), y = p.y * vec4(1., 2.03, 4.1, 8.3) + vec4(0., 17., 31., 7.), i = floor(x), j = floor(y); x -= i; y -= j; x = x * x * (3. - 2. * x); y = y * y * (3. - 2. * y);
+   return dot(mix(mix(h21x4(i, j), h21x4(i + 1., j), x), mix(h21x4(i, j + 1.), h21x4(i + 1., j + 1.), x), y), vec4(.5, .25, .125, .0625));
+ }
++${noise}
+ ${SKY}uniform sampler2D uSkyA, uSkyB, uSkySoft; uniform float uSkyMix;
+ // rgb: the light of the sky with its clouds, a: how much of the sun, moon and stars shows through
+ vec4 skyMap(vec3 d, float soft){ vec2 u = skyPlace(d); return mix(textureLod(uSkyA, u, soft), textureLod(uSkyB, u, soft), uSkyMix); }
+@@ -115,6 +117,16 @@ vec3 haze(vec3 c, vec3 w){
+ }
+ `;
+ 
++// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in the alpha
++// of its first layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
++// shape, two materials or the game itself must agree on (waves, blades of grass and the lawn under them) asks for those by name. Put together here, not
++// exchanged later in the finished text: the build takes the spaces out of shaders (tools/tight.mjs), and a search for the old words then finds nothing without saying so.
++const HASHED = /* glsl */`float vnoise(vec2 p){ return hnoise(p); }
++float fbm(vec2 p){ return hfbm(p); }`;
++const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), 0.), 0.).a; }
++float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }`;
++export const COMMON = common(HASHED), LOOKED = common(TABLE);
++
+ // In the dark the eye sees little colour, and beside a lamp all the more of it.
+ const FRAG_FOG = '#ifndef NO_HAZE\n outgoingLight = haze(outgoingLight, vW);\n#endif\n { float l_ = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = max(mix(vec3(l_), outgoingLight, 1. + uNight * mix(-.4, .32, smoothstep(.004, .06, l_))), 0.); }\n#include <opaque_fragment>';
+ 
+@@ -125,6 +137,7 @@ export const closer = (rank) => `gl_Position.z += projectionMatrix[3][2] * (${ra
+ // Adds the shared code to a built-in material. Hooks are GLSL snippets; `occ` darkens
+ // ambient light, `N` is the world normal, `vW` the world position.
+ export function patch(mat, h = {}) {
++  const same = /noise\(|fbm\(/.test([h.vPars, h.vMain, h.vEnd].join());      // corners and dots look at one pattern
+   mat.onBeforeCompile = (s) => {
+     Object.assign(s.uniforms, U, h.uniforms || {});
+     s.vertexShader = s.vertexShader
+@@ -141,7 +154,7 @@ export function patch(mat, h = {}) {
+         wp_ = modelMatrix * wp_; vW = wp_.xyz; vWN = mat3(modelMatrix) * wn_;
+         #include <project_vertex>\n${h.vEnd || ''}`);
+     s.fragmentShader = s.fragmentShader
+-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${COMMON}\n${h.fPars || ''}`)
++      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${same ? COMMON : LOOKED}\n${h.fPars || ''}`)
+       .replace('#include <map_fragment>', `#include <map_fragment>\nfloat occ = 1., occS = 1., gloss = 1., sunny = 1., lampy = 1., under_ = 1., bounce_ = 1.; vec3 N = normalize(vWN); vec3 emi = vec3(0.); float rough_ = roughness; float metal_ = metalness;`)
+       .replace('#include <roughnessmap_fragment>', `${h.fColor || ''}\nfloat roughnessFactor = rough_;`)
+       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metal_;')
+diff --git a/src/core/surfaces.js b/src/core/surfaces.js
+index 8cb256b69e..9fd81c580f 100644
+--- a/src/core/surfaces.js
++++ b/src/core/surfaces.js
+@@ -95,8 +95,9 @@ export async function drawSurfaces(renderer, size = 512) {
+   // one small program for each surface: all of them in one took Windows 8.5 s to translate, one by one it is 2.3 s, with the page free in between
+   const draws = SURFACES.map(([, , , code]) => pass(`uniform float uSize;\n${NOISE}\nvoid main(){ vec2 uv = gl_FragCoord.xy / uSize; vec3 c = vec3(0.); float h = 0.;\n${code}\no = vec4(clamp(c, 0., 1.), h); }`, { uSize: { value: size } }));
+   const paint = pass('uniform sampler2D uWork; void main(){ vec3 c = texelFetch(uWork, ivec2(gl_FragCoord.xy), 0).rgb; o = vec4(mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)), 1.); }', { uWork: { value: work.texture } });
+-  const carve = pass(`uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
+-    void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, 1.); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
++  const carve = pass(`${NOISE}
++uniform sampler2D uWork; uniform vec2 uLook; uniform float uSize; float at(ivec2 d){ int s = int(uSize); return texelFetch(uWork, (ivec2(gl_FragCoord.xy) + d + s) % s, 0).a; }
++    void main(){ float k = uLook.y * uSize / 512.; vec3 v = normalize(vec3(at(ivec2(-1, 0)) - at(ivec2(1, 0)), at(ivec2(0, -1)) - at(ivec2(0, 1)), 1. / k)); o = vec4(v.xy * .5 + .5, uLook.x, unit(cell(ivec2(gl_FragCoord.xy), ivec2(uSize), 99u))); }`, { uWork: { value: work.texture }, uLook: { value: new THREE.Vector2() }, uSize: { value: size } });
+   const scene = new THREE.Scene(), eye = new THREE.OrthographicCamera(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)), pause = () => new Promise((go) => setTimeout(go)); quad.frustumCulled = false; scene.add(quad);
+   // whatever else is drawn in between finds the renderer as it was
+   const own = (f) => { const was = renderer.getRenderTarget(), auto = renderer.autoClear; renderer.autoClear = false; try { return f(); } finally { renderer.setRenderTarget(was); renderer.autoClear = auto; } };
+diff --git a/src/core/warm.js b/src/core/warm.js
+index ed3cad8096..f024653f17 100644
+--- a/src/core/warm.js
++++ b/src/core/warm.js
+@@ -39,18 +39,20 @@ export function only(list, scene, camera, draw) {
+ // first(enough, over, said): what the camera sees, also what comes to stand there meanwhile, until enough() says that nothing more is waited for.
+ // Once over() says that the time is up, the small things that aren't ready stay hidden and the city opens without them. said(share) hears how far it is.
+ // rest(): what was hidden, which shows as soon as it is ready, then all the others. It goes on for as long as the game does, because pieces of city come in all the time.
+-// One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody.
++// One lot gets `patience` ms: a graphics card that never says that it is ready must not hold anybody. Where the browser translates in the background it says so, and gets
++// longer: whoever draws with a program that isn't ready stops the whole page until it is, and on Windows a large one can take half a minute.
++const SOON = 8000, SAYS = 60000;
+ const FEW = 3, REST = 100;                              // so many are translated at the same time once the city is open, and ms between two
+ const AHEAD = 12;                                       // before it
+ // What may come a moment after the city has opened, by the name its material gives to its program: things people look at from close by. Everything
+ // else is waited for, also what nobody has thought of yet: a city without houses is no city.
+ const LATER = /^(kit|kitboat|kitbike|kitmoving|kitprop|kitcopies|kitship|kitlace|kitdog|kitblock|cloth|flag|mast|wire|people|kitsmall|paint|shops|siteglass0\.3)$/;
+ export const later = (o) => [o.material].flat().every((m) => LATER.test(m.customProgramCacheKey?.() ?? ''));
+-export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
++export function preparing({ renderer, scene, camera, draw, patience = renderer.extensions?.has?.('KHR_parallel_shader_compile') ? SAYS : SOON }) {
+   const done = new Set(), gl = renderer.getContext?.(), hidden = new Map(); let count = 0;
+   const translate = (list) => within(renderer.compileAsync({ traverse: (f) => list.forEach(f), traverseVisible() {} }, camera, scene), patience).catch((e) => console.error('surfaces', e));
+   // the card works on its own time: has it really drawn what it was given?
+-  const through = async () => { if (!gl?.fenceSync) return; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + patience; gl.flush(); if (!f) return; do await pause(4); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < end && !gl.isContextLost()); gl.deleteSync(f); };
++  const through = async () => { if (!gl?.fenceSync) return; const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), end = performance.now() + Math.min(patience, SOON); gl.flush(); if (!f) return; do await pause(4); while (gl.getSyncParameter(f, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() < end && !gl.isContextLost()); gl.deleteSync(f); };
+   const mark = (o, l = names(o)) => { for (const k of l) done.add(k); return l; };
+   const hide = (kinds) => scene.traverse((o) => { if (!drawn(o) || hidden.has(o)) return; const l = names(o).filter((k) => kinds.has(k)); if (l.length) { hidden.set(o, [new Set(l), o.layers.mask]); o.layers.mask = 0; } });
+   const show = (kinds) => { for (const [o, [l, mask]] of hidden) { for (const k of kinds) l.delete(k); if (!l.size) { o.layers.mask = mask; hidden.delete(o); } } };
+@@ -60,7 +62,7 @@ export function preparing({ renderer, scene, camera, draw, patience = 8000 }) {
+       const coming = new Set(); let ready = [], wake = () => {}, few = 2;
+       for (;;) {
+         const seen = inView(scene, camera, done), small = seen.filter(later), open = [...seen.filter((o) => !small.includes(o)), ...small], left = open.length + coming.size + ready.length; if (!left) { said(1); if (enough()) return; await pause(50); continue; }
+-        if (over() && [...open, ...coming, ...ready].every(later)) return hide(new Set([...open, ...coming, ...ready].flatMap(names)));
++        if (over() && [...open, ...coming, ...ready].every(later)) { const wait = new Set([...open, ...coming, ...ready].flatMap(names)); scene.traverse((o) => { if (drawn(o) && later(o)) for (const k of names(o)) if (!done.has(k)) wait.add(k); }); return hide(wait); }      // also what stands beside the picture: the first look around would have to wait for it
+         for (const o of open.slice(0, Math.max(0, AHEAD - coming.size - ready.length))) { mark(o); coming.add(o); translate([o]).then(() => { coming.delete(o); ready.push(o); ready.sort((a, b) => later(a) - later(b)); wake(true); }); }
+         if (!ready.length) { await Promise.race([new Promise((go) => { wake = go; }), pause(250)]); continue; }
+         const lot = ready.splice(0, few), t = performance.now(); only(lot, scene, camera, draw); await through(); count += lot.length; said(count / (count + left - lot.length));
+diff --git a/src/world/porches.js b/src/world/porches.js
+index 4948d17b4f..1cec0662c5 100644
+--- a/src/world/porches.js
++++ b/src/world/porches.js
+@@ -8,7 +8,7 @@ import { tuck } from '../city/tuck.js';
+ 
+ export const FINE = 110, FAR = 420, CELL = 100;
+ export const KINDS = ['steps', 'porch', 'half', 'balcony'];     // as PORCHES in pipeline/houses.py
+-const PAINT = 8, LAMP = 16;                              // flags of a painted part and of a pane, see FACADE in core/materials.js
++const PAINT = 8, LAMP = 16;                              // flags of a painted part and of a pane, see facade() in core/materials.js
+ const TRIM = { 0: [[214, 211, 202]], 1: [[222, 217, 202], [230, 227, 218], [206, 196, 170], [74, 84, 72], [226, 222, 212]], 2: [[222, 220, 212], [206, 203, 196]], 3: [[232, 231, 227], [226, 225, 220], [62, 66, 69]] };
+ const DOORS = [[110, 42, 36], [44, 62, 78], [52, 74, 58], [92, 66, 44], [38, 40, 42], [142, 104, 54], [186, 182, 170], [70, 50, 40]], WOOD = [128, 120, 108], SKIRT = [92, 88, 80], CONCRETE = [158, 155, 148], BRICK = [[122, 86, 74], [134, 100, 84], [108, 82, 74]], DARK = [66, 64, 60];
+ 
+diff --git a/src/world/shore.js b/src/world/shore.js
+index d6529678dc..acfe9288c8 100644
+--- a/src/world/shore.js
++++ b/src/world/shore.js
+@@ -36,8 +36,8 @@ vec4 beachAt(vec2 c){ return texture2D(uBeach, (c - uBeachAt.xy) * uBeachAt.zw)
+ float later(vec2 c){ return 1.1 * sin(c.x * .021 + c.y * .013) + .7 * sin(c.y * .037 - c.x * .011 + 2.); }
+ // threads of foam around open holes, torn apart as it gets less, and made of bubbles close by (grain: 1 at one's feet, 0 further off)
+ float grain = 0.;
+-float lacy(vec2 c){ vec2 q = c + vec2(vnoise(c * 1.7), vnoise(c * 1.7 + 9.)) * .5 + vec2(vnoise(c * 7.), vnoise(c * 7. + 4.)) * .10; float a = abs(vnoise(q * 3.7) - .5) * 2., b = abs(vnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * vnoise(c * 4.3 + 2.);
+-  if (grain > 0.) net -= grain * (.34 * vnoise(c * 31.) + .22 * vnoise(c * 74.) - .22); return net; }
++float lacy(vec2 c){ vec2 q = c + vec2(hnoise(c * 1.7), hnoise(c * 1.7 + 9.)) * .5 + vec2(hnoise(c * 7.), hnoise(c * 7. + 4.)) * .10; float a = abs(hnoise(q * 3.7) - .5) * 2., b = abs(hnoise(q * 9.1 + 3.) - .5) * 2., net = 1. - min(a * 1.3, b * 1.5 + .10) - .16 * hnoise(c * 4.3 + 2.);
++  if (grain > 0.) net -= grain * (.34 * hnoise(c * 31.) + .22 * hnoise(c * 74.) - .22); return net; }
+ // how much foam lies there, of a net that lacy() gave. The net is the same for all waves, so it is made once and not in their loop: written out for each wave it held up Windows for a minute
+ float lace(float net, float much){ return much < .02 ? 0. : smoothstep(1. - much, 1.22 - much * .6, net) * smoothstep(0., .4, much); }`;
+ // what happens to the sand at c, h metres above the still water. x: depth of the water over it, y: how wet it is, z: foam
+@@ -45,14 +45,14 @@ export const SAND = /* glsl */`
+ vec3 swash(vec2 c, float h, float wear){
+   vec3 o = vec3(0.); float off = later(c), lips = 0., much = 0., lines = 0.;
+   for (int i = 0; i < ${WAVES}; i++) {
+-    vec4 w = uSwash[i]; float a = w.x - off; if (a < 0. || w.y <= 0.) continue; float top = w.y * ${HIGH} * wear * (.62 + .5 * vnoise(c * .19 + w.w * 7.) + .22 * vnoise(c * .83 + w.w * 3.)); if (h > top + .03) continue;
++    vec4 w = uSwash[i]; float a = w.x - off; if (a < 0. || w.y <= 0.) continue; float top = w.y * ${HIGH} * wear * (.62 + .5 * hnoise(c * .19 + w.w * 7.) + .22 * hnoise(c * .83 + w.w * 3.)); if (h > top + .03) continue;
+     float up = w.z, back = up * 2.1, reach = a < up ? sin(1.5708 * a / up) : max(0., cos(1.5708 * (a - up) / back)), deep = top * reach - h, met = up * .6366 * asin(clamp(h / top, 0., 1.)), since = a - met, gone = a - up - back * .6366 * acos(clamp(h / top, 0., 1.));
+     o.x = max(o.x, deep * .55); if (since < 0.) continue;
+     o.y = max(o.y, exp(-max(gone, 0.) / 14.) * (1. - smoothstep(top - .01, top + .015, h)));
+     float lip = (1. - smoothstep(.004, .045, deep)) * step(-.004, deep) * (a < up ? 1. : .45), left = exp(-since / 2.8) * .68, line = (1. - smoothstep(.004, .022, abs(h - top + .01))) * smoothstep(up * .8, up, a) * exp(-(a - up) / 5.) * .8;
+     lips = max(lips, lip); much = max(much, left * (deep > 0. ? 1. : .75)); lines = max(lines, line);
+   }
+-  if (lips > 0.) o.z = lips * (.6 + .4 * vnoise(c * 9.)) * (1. - grain * .45 * vnoise(c * 43.));
++  if (lips > 0.) o.z = lips * (.6 + .4 * hnoise(c * 9.)) * (1. - grain * .45 * hnoise(c * 43.));
+   if (much >= .02) o.z = max(o.z, lace(lacy(c), much)); if (lines > 0.) o.z = max(o.z, lines * lace(lacy(c * 1.6), .85));
+   return o;
+ }`;
+@@ -87,12 +87,12 @@ float thick = 99., bulk = 0.;      // m of water from the front of the wave to i
+ vec3 coming(vec2 c, float d, float wear, float deep){
+   vec3 o = vec3(0.); float off = later(c); d = max(d, 0.); float r = sqrt(d + .05), grow = wear * (1. - smoothstep(7., ${REACH}. * .8, d)) * smoothstep(0., 3.5, d), net = lacy(c);
+   for (int i = 0; i < ${WAVES}; i++) {
+-    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);
+-    float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));
++    vec4 w = uSwash[i]; if (w.y <= 0.) continue; float storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + ${PACE} * r + (hnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (hnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (hnoise(c * .31 + w.w) - .5) * .5);
++    float wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * hnoise(c * .8 + vec2(w.w, w.x * .7)));
+     if (e * high > .4 * o.x) { float back = .75 + r * .08, m = 2. * r / ${PACE}; if (q < 0.) thick = -q * (1. + back / wide) * m; else if (storm < 1.) thick = mix(q * (1. + (.32 + r * .05) / back) * m, 99., storm); bulk = (1. - storm) * back * back * m * m; } o.x += high * e; o.y += high * e * 2. * q / (wide * wide) * ${PACE} / (2. * r);
+-    float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (vnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, vnoise(c * .07 + w.w * 3.) + w.y * .3);
+-    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * vnoise(c * 2.3 + q)), .6 * lace(net, .8 * exp(-max(q, 0.) / 2.2))));
+-      if (storm > 0.) { float n = vnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + vnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(net, .95 * exp(-max(q, 0.) / 4.)))); } }
++    float broke = (1. - smoothstep(1. + 2. * w.y, 2.5 + 6.5 * w.y, d + (hnoise(c * .23 + w.w) - .5) * 5.)) * smoothstep(.12, .5, hnoise(c * .07 + w.w * 3.) + w.y * .3);
++    if (q > -.5) { float lip = smoothstep(-.34, -.06, q); o.z = max(o.z, broke * wear * max(lip * exp(-max(q, 0.) * 3.) * (.45 + .55 * hnoise(c * 2.3 + q)), .6 * lace(net, .8 * exp(-max(q, 0.) / 2.2))));
++      if (storm > 0.) { float n = hnoise(c * 1.3 + vec2(q * 1.7, w.w)) * .6 + hnoise(c * 4.7 - q) * .4, down = -.03 - .36 * over * over * n * 1.6; lip = smoothstep(down - .09, down + .02, q); o.z = max(o.z, wear * smoothstep(0., 1.5, d) * lip * max(over * smoothstep(-.12, .5, exp(-max(q, 0.) * 1.3) - n * .8), max(over, .5 * storm * broke) * lace(net, .95 * exp(-max(q, 0.) / 4.)))); } }
+   }
+   return o;
+ }`;
+diff --git a/src/world/turf.js b/src/world/turf.js
+index e09b292d90..7a7166c848 100644
+--- a/src/world/turf.js
++++ b/src/world/turf.js
+@@ -18,20 +18,20 @@ export const lawnFlowers = (day) => [Math.max(span(day, 48, 92, 165, 205), .22 *
+ 
+ export const TURF = /* glsl */`uniform vec4 uTurfAt; uniform float uDry; uniform vec3 uBloom; uniform vec2 uMist;
+ // how thickly daisies, dandelions and clover stand at p: they grow in colonies
+-vec3 colonies(vec2 p, vec4 g){ float a = vnoise(p * .19 + 70.) * .62 + vnoise(p * .83 + 17.) * .38, b = vnoise(p * .31 + 33.) * .6 + vnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
++vec3 colonies(vec2 p, vec4 g){ float a = hnoise(p * .19 + 70.) * .62 + hnoise(p * .83 + 17.) * .38, b = hnoise(p * .31 + 33.) * .6 + hnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
+ // x: metres onto the paving (below 0 on the grass; true near its edge, about 1.5 further away), y: how much of the paving near here is a park's path, z: worn by feet or roots
+ vec3 paths(vec2 p){ vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * smoothstep(.5, .4, max(abs(a.x - .5), abs(a.y - .5))); if (on_ <= 0.) return vec3(-1.5, 0., 0.); vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / 4.), 0.); return mix(vec3(-1.5, 0., 0.), vec3(clamp((t.r - .5) * 1.8, -1.5, 1.5), t.g, t.b), on_); }
+ // metres from where grass that creeps over the edge of a path ends; less than 0 on the grass
+-float tongue(vec2 p, vec3 t){ return t.x - .035 + (vnoise(p * 1.35 + 3.) - .5) * .36 + (vnoise(p * 6.1 + 8.) - .5) * .26 + (vnoise(p * 15.) - .5) * .10; }
++float tongue(vec2 p, vec3 t){ return t.x - .035 + (hnoise(p * 1.35 + 3.) - .5) * .36 + (hnoise(p * 6.1 + 8.) - .5) * .26 + (hnoise(p * 15.) - .5) * .10; }
+ // x: grass left, 0 on bare soil, y: how dry, z: how mossy, w: clover
+ vec4 turf(vec2 p, vec3 t){
+-  float a = fbm(p * .21 + 40.), b = vnoise(p * 1.35 + 3.), c = vnoise(p * 6.1 + 8.), d = vnoise(p * .052 + 5.), rag = (b - .5) * .62 + (c - .5) * .34, off = max(-t.x, 0.);
++  float a = hfbm(p * .21 + 40.), b = hnoise(p * 1.35 + 3.), c = hnoise(p * 6.1 + 8.), d = hnoise(p * .052 + 5.), rag = (b - .5) * .62 + (c - .5) * .34, off = max(-t.x, 0.);
+   // feet keep to the side of a path, more in some places than in others, and a line of soil shows along every edge
+   float beside = t.y * (.92 - off * 1.15) * smoothstep(.40, .82, a + (d - .5) * .6), line = .40 - off * 2.6, bald = max(max(beside, line), max(t.z * .92, smoothstep(.66, .80, a) * .70)) + rag;
+-  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .42 + smoothstep(.40, .72, a * .7 + (1. - d) * .35 + rag * .25) * .45 + uDry * (.75 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, vnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
++  return vec4(1. - smoothstep(.44, .96, bald), clamp(smoothstep(.12, .72, bald) * .42 + smoothstep(.40, .72, a * .7 + (1. - d) * .35 + rag * .25) * .45 + uDry * (.75 + .5 * a), 0., 1.), smoothstep(.46, .74, d * .55 + b * .22 + (1. - a) * .30) * (1. - uDry), smoothstep(.60, .68, hnoise(p * .37 + 61.) * .74 + b * .16 + c * .16)); }
+ // the colour of the grass at p: c is what its texture or a blade says, which is about vec3(.075, .120, .032) on average
+ vec3 turfHue(vec3 c, vec2 p, vec4 g){
+-  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.075, .104, .038), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), fbm(p * .33 + 21.) * .7 + vnoise(p * 2.3) * .3);
++  float l = dot(c, vec3(.3, .6, .1)) / .098; c = mix(vec3(l) * vec3(.075, .104, .038), c, .55) * mix(vec3(.88, .94, .86), vec3(1.16, 1.12, .96), hfbm(p * .33 + 21.) * .7 + hnoise(p * 2.3) * .3);
+   c = mix(c, vec3(.215, .182, .088) * mix(.6, l, .7), g.y * .62); c = mix(c, vec3(.066, .084, .020) * mix(.7, l, .55), g.z * .55); return mix(c, vec3(.052, .108, .036) * mix(.65, l, .6), g.w * .6); }
+ // little things that lie about at p, longer than wide: x how much of the ground, y which one. each: how many of ten squares hold one, size: squares to a metre
+ vec2 bits(vec2 p, float size, float each, float slim){ vec2 q = p * size, i = floor(q); vec2 h = h22(i + 17.); float s = h21(i + 5.); if (s > each) return vec2(0.); float a = h.x * 6.283; vec2 o = fract(q) - .32 - .36 * h.yx; o = vec2(o.x * cos(a) + o.y * sin(a), o.y * cos(a) - o.x * sin(a)); return vec2(1. - smoothstep(.75, 1., length(o * vec2(3.2, 3.2 * slim))), fract(s * 91.7)); }
+diff --git a/tests/night.test.js b/tests/night.test.js
+index 383ffe9167..a41c48f20f 100644
+--- a/tests/night.test.js
++++ b/tests/night.test.js
+@@ -3,12 +3,12 @@
+ import test from 'node:test';
+ import assert from 'node:assert/strict';
+ import * as THREE from 'three';
+-import { COMMON, patch } from '../src/core/shared.js';
++import { COMMON, LOOKED, patch } from '../src/core/shared.js';
+ import { readFileSync } from 'node:fs';
+ import { DUSK, airLight } from '../src/world/air.js';
+ 
+ test('every surface gets the glow of the night, held back where lamps shine', () => {
+-  const m = patch(new THREE.MeshStandardMaterial(), { key: 'night' }), s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(s); const own = s.fragmentShader.replace(COMMON, '');
++  const m = patch(new THREE.MeshStandardMaterial(), { key: 'night' }), s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(s); const own = s.fragmentShader.replace(LOOKED, '');
+   assert.equal(own.split('nightGlow(').length - 1, 1); assert.match(own, /nightGlow\([^;]*\) \* mix\(\.4, 1\., dark_\);/); assert.match(own, /sunny \*= mix\(1\., [^;]*dark_, uNight\)/, 'the moon counts for less beside a lamp');
+   assert.ok(own.indexOf('lampLight(') < own.indexOf('nightGlow('), 'lampLight() says first how dark the place is');
+ });
+diff --git a/tests/noise.test.js b/tests/noise.test.js
+new file mode 100644
+index 0000000000..ad46240947
+--- /dev/null
++++ b/tests/noise.test.js
+@@ -0,0 +1,11 @@
++// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
++// Surfaces look their fine patterns up. Where the corners of a shape follow a pattern too, its dots must see the very same one.
++import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
++import { COMMON, LOOKED, patch } from '../src/core/shared.js'; import { COMING, SAND, SURF } from '../src/world/shore.js';
++
++const shader = (h) => { const m = patch(new THREE.MeshStandardMaterial(), { key: 'noise', ...h }), s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; m.onBeforeCompile(s); return s.fragmentShader; };
++test('a surface looks its patterns up, one that also moves its corners by them works them out', () => {
++  assert.notEqual(COMMON, LOOKED); assert.ok(shader({}).includes(LOOKED)); assert.ok(shader({ vMain: 'transformed.y += vnoise(position.xz);' }).includes(COMMON)); assert.ok(shader({ vEnd: 'gl_Position.x += fbm(position.xz);' }).includes(COMMON));
++});
++test('the pattern fits a smaller table too, as on a phone that ran out of memory', () => assert.ok(LOOKED.includes('/ vec2(textureSize(uSurfN, 0).xy)')));
++test('the wave on the water, its foam and the wet sand under it ask for the same pattern in every material', () => { for (const s of [SURF, SAND.split('}`')[0], COMING]) assert.doesNotMatch(s, /\bvnoise\(/); });
+diff --git a/tests/shore.test.js b/tests/shore.test.js
+index 2456c8638b..ca70130455 100644
+--- a/tests/shore.test.js
++++ b/tests/shore.test.js
+@@ -67,7 +67,7 @@ test('a low wave has no bright thread along its top: light dives into it there,
+ });
+ test('what floats off a beach goes over the same waves that the water draws', () => {
+   // the sums of the shader that give the height, word for word: whoever changes them changes rise() and beachAt() in heave.js too
+-  for (const part of ['grow = wear * (1. - smoothstep(7., 64. * .8, d)) * smoothstep(0., 3.5, d)', 'storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + 2.9 * r + (vnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (vnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (vnoise(c * .31 + w.w) - .5) * .5);', 'wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * vnoise(c * .8 + vec2(w.w, w.x * .7)));', 'o.x += high * e;']) assert.ok(COMING.includes(part), part);
++  for (const part of ['grow = wear * (1. - smoothstep(7., 64. * .8, d)) * smoothstep(0., 3.5, d)', 'storm = smoothstep(1.2, 1.7, w.y), q = w.x - off + 2.9 * r + (hnoise(c * .08 + w.w * 5.) - .5) * mix(1.1, .5, storm) * smoothstep(0., 9., d), high = w.y * .30 * grow * (1. + .5 * storm), over = storm * smoothstep(.45, .9, high / (max(deep, .03 * d) + .12) + (hnoise(c * .06 + w.w * 3.) - .55) * 1.5 + (hnoise(c * .31 + w.w) - .5) * .5);', 'wide = q < 0. ? mix(.32 + r * .05, .20 + r * .03, storm) : .75 + r * .08, e = exp(-q * q / (wide * wide)); high *= 1. - over * (.12 + .5 * hnoise(c * .8 + vec2(w.w, w.x * .7)));', 'o.x += high * e;']) assert.ok(COMING.includes(part), part);
+   assert.ok(SURF.includes('* vec4(1., 80., 5., 16.) - vec4(0., 16., 0., 8.)')); assert.ok(COMMON.includes('q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z)'));
+   const w = 40, map = { w, h: 3, cell: 4, x: 0, y: 0, px: new Uint8Array(w * 3 * 4) }; for (let j = 0; j < 3; j++) for (let i = 0; i < w; i++) map.px.set([255, Math.min(255, Math.round((i * 4 + 16) / 80 * 255)), 128, 0], (j * w + i) * 4);
+   const [wear, away, deep] = beachAt(map, 20, 4); assert.ok(wear === 1 && Math.abs(away - 20) < .2 && Math.abs(deep - 2.5) < .02);
+diff --git a/tests/tight.test.js b/tests/tight.test.js
+index 3eb3b5d09b..12c2dbaeb9 100644
+--- a/tests/tight.test.js
++++ b/tests/tight.test.js
+@@ -11,3 +11,11 @@ test('only quoted shader text changes', () => {
+   const q = '`', s = `x = a - b; y = ${q}vec2 p = q;${q}; z = ${q}one , two${q};`, at = s.indexOf(q) + 1, lit = (t, i) => ({ type: 'TemplateLiteral', quasis: [{ start: i, value: { raw: t } }] });
+   assert.equal(squeeze(s, { body: [lit('vec2 p = q;', at), lit('one , two', s.lastIndexOf('one'))] }), `x = a - b; y = ${q}vec2 p=q;${q}; z = ${q}one , two${q};`);
+ });
++test('whoever exchanges words in a shader searches for words that the finished build still has', async () => {
++  // three.js keeps its spaces, our own shaders do not: a search for "float a = b" in them finds nothing in the build, and the change is silently not there
++  const { readdirSync, readFileSync } = await import('node:fs'), { ShaderChunk } = await import('three'), theirs = Object.values(ShaderChunk).join('\n'), root = new URL('../src/', import.meta.url); let seen = 0;
++  for (const f of readdirSync(root, { recursive: true }).filter((f) => f.endsWith('.js'))) for (const [, , words] of readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8').matchAll(/\.(?:replace|replaceAll|split)\(\s*(['"`])((?:\\.|(?!\1)[^\\])*)\1/g)) {
++    if (!/\b(vec[234]|float|void|uniform|varying)\b|[a-z_]\w* [=*] \w/.test(words) || words.includes('#')) continue; seen++; assert.ok(tight(words) === words || theirs.includes(words), `${f}: "${words}" is not in the build any more`);
++  }
++  assert.ok(seen >= 4);
++});

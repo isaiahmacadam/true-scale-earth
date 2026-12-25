@@ -1,13 +1,9 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
+# On this branch only, never for main: which step makes real Safari on a Mac take the graphics card away. It keeps the name of the file "windows", because GitHub only starts by hand what main knows
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,16 +17,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm run build
+      - run: mkdir both && git apply lab/next.diff && npm run build && mv dist both/next
       - uses: actions/upload-artifact@v7
         with:
-          name: game
-          path: dist
+          name: both
+          path: both
           retention-days: 1
-  firefox:
+  mac:
     needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        system: [macos-15, macos-26]
+    runs-on: ${{ matrix.system }}
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
         with:
@@ -40,8 +40,16 @@ jobs:
           node-version: 22
       - uses: actions/download-artifact@v8
         with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
-        env:
-          PROGRAMS: 1
+          name: both
+          path: both
+      - run: sudo safaridriver --enable; sw_vers; system_profiler SPDisplaysDataType | head -20; sysctl -n hw.memsize hw.ncpu
+      - run: |
+          rm -f ~/Library/Logs/DiagnosticReports/*WebKit* || true
+          for v in plain cpu2d cpu2d-nosketch nosketch noterm patch2d cpu2d-phone cpu2d; do VARIANT=$v DIST=both/next MOST=150 node lab/safari.mjs || true; killall Safari 2>/dev/null || true; sleep 2; done
+      - if: always()
+        run: |
+          ls -la ~/Library/Logs/DiagnosticReports /Library/Logs/DiagnosticReports || true
+          for f in $(ls -t ~/Library/Logs/DiagnosticReports/*WebKit* 2>/dev/null | head -3); do echo "== $f"; head -c 14000 "$f"; echo; done
+      - if: always()
+        run: |
+          log show --last 12m --style compact --predicate '(process CONTAINS "WebKit" OR process == "Safari" OR process == "kernel") AND (eventMessage CONTAINS[c] "gpu" OR eventMessage CONTAINS[c] "context lost" OR eventMessage CONTAINS[c] "Metal" OR eventMessage CONTAINS[c] "webgl" OR eventMessage CONTAINS[c] "jetsam" OR eventMessage CONTAINS[c] "crash")' 2>/dev/null | cut -c1-300 | awk '{k=$0; sub(/^[^ ]+ [^ ]+ /,"",k); if (c[k]++ < 3) print}' | head -250
