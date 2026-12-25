@@ -37,6 +37,11 @@ def fit(x, y, tall, room):
     tall = np.minimum(tall, have / SPREAD); return x, y, np.where(tall < LOWEST, 0, tall)
 
 
+def below():
+    """Where a bridge lies above the ground, once per metre: the scan sees its roadway over the banks as it sees a shrub, and nothing grows there without light and rain."""
+    return np.isfinite(np.load(CACHE / "deck1.npy")) if (CACHE / "deck1.npy").exists() else np.zeros((H // 2, W // 2), bool)
+
+
 class Yards:
     def __init__(self):
         self.lines, self.things, self.poles, self.count = [], [], [], collections.Counter()
@@ -54,8 +59,8 @@ class Yards:
         p = shapely.points(x, y); ok = np.zeros(len(p), bool); ok[self.lawn.query(p, "intersects")[0]] = True; ok[self.shut.query(p, "intersects")[0]] = False; return ok
 
     def room(self, x, y):
-        """Metres from each place to the nearest paving, wall, water or ground of a landmark model, up to 5, and 0 where no lawn is."""
-        if not hasattr(self, "wet"): own = shapely.get_parts(built()); self.stop = STRtree([*self.kept, *own[~shapely.is_empty(own)]]); self.wet = ndi.distance_transform_edt(~np.load(CACHE / "sea.npy"))
+        """Metres from each place to the nearest paving, wall, water, bridge or ground of a landmark model, up to 5, and 0 where no lawn is."""
+        if not hasattr(self, "wet"): own = shapely.get_parts(built()); self.stop = STRtree([*self.kept, *own[~shapely.is_empty(own)]]); self.wet = ndi.distance_transform_edt(~(np.load(CACHE / "sea.npy") | below()))
         d, p = np.full(len(x), 5.), shapely.points(x, y); (i, _), far = self.stop.query_nearest(p, max_distance=5, all_matches=False, return_distance=True); d[i] = far; on = np.zeros(len(x), bool); on[self.lawn.query(p, "intersects")[0]] = True
         a, b = (np.clip(np.floor(v).astype(int), 0, n - 1) for v, n in ((y - (Y0 - OY), self.wet.shape[0]), (x - (X0 - OX), self.wet.shape[1]))); return np.where(on, np.minimum(d, np.maximum(0, self.wet[a, b] - .5)), 0)
 
@@ -116,7 +121,7 @@ class Yards:
         park = burn([shapely.make_valid(r["geometry"]) for r in layer("land_use") if r["class"] in ("park", "garden", "recreation_ground") and "Polygon" in r["geometry"].geom_type], 1.0) > 0
         # where the map has a thicket, what is a little taller is one too: there only a real crown keeps the shrubs away
         wild = burn([shapely.make_valid(r["geometry"]) for r in layer("land") if r["class"] == "scrub" and "Polygon" in r["geometry"].geom_type], 1.0) > 0
-        crown = ndi.binary_dilation(up > high, iterations=2); m = ndi.binary_opening((up > low) & np.where(wild, up <= TALL, (up <= high) & park & ~crown), np.ones((2, 2))); lab, n = ndi.label(m); size = np.bincount(lab.ravel()); size[0] = 0; m &= (size >= least)[lab]
+        crown = ndi.binary_dilation(up > high, iterations=2); m = ndi.binary_opening((up > low) & ~below() & np.where(wild, up <= TALL, (up <= high) & park & ~crown), np.ones((2, 2))); lab, n = ndi.label(m); size = np.bincount(lab.ravel()); size[0] = 0; m &= (size >= least)[lab]
         j, i = np.nonzero(m); x, y = i + .5 + X0 - OX, j + .5 + Y0 - OY; ok = self.free(x, y); j, i, x, y = j[ok], i[ok], x[ok], y[ok]; tall = np.clip(ndi.median_filter(up, 3)[j, i], low, np.where(wild[j, i], high, 2.5)); taken = np.zeros(m.shape, bool); found = []
         for k in np.argsort(-tall, kind="stable"):          # the tallest first, and each one keeps the room that it fills
             if taken[j[k], i[k]]: continue

@@ -12,6 +12,7 @@ import { Front } from '../../../src/world/front.js';
 import { gangway, slope } from '../../../src/world/gangway.js';
 
 export const at = { x: 796.6, y: -1557.5, radius: 9 };
+export const overQuay = true;      // the footbridge and the boiler lie on the banks, which stay below them
 
 const RAMP = [[753.6, -1511.55, 3.72], [767.2, -1512.0, 3.72]];
 const NORTH = [795.3, -1553.4], SOUTH = [797.75, -1561.5], L = Math.hypot(SOUTH[0] - NORTH[0], SOUTH[1] - NORTH[1]), D = [(SOUTH[0] - NORTH[0]) / L, (SOUTH[1] - NORTH[1]) / L], R = 1.15, AXIS = 4.3, FLOOR = 3.32, IN = R - .02;

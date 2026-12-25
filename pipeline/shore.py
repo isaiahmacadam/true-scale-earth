@@ -27,6 +27,9 @@ def stone():
     return _stone
 
 
+QUAY, EDGE = 1.75, 2.1           # metres above the zero of the heights: a lower strip of land in the scan is no quay, and a shore drawn higher than EDGE keeps its wall
+
+
 def natural():
     """Shores without a wall, where gravel and stones run from the land into the water: the outlines under `natural` in seawall.json."""
     return shapely.union_all([Polygon(q["outline"]) for q in SPEC.get("natural", [])])
@@ -119,7 +122,24 @@ def even(z, on, most=.6):
     return out
 
 
-def foreshore(seg_sand, decks=Polygon()):
+OPEN = CACHE / "open_shore.npy"                                      # where the shore has no wall, one per whole metre, written by foreshore()
+
+
+def open_shore(land, g, sand, paved, decks, least=20):
+    """Where the land runs into the water without a wall though no list says so: nothing is `paved` there, and the scan sees no more than a low edge.
+    Only the sea counts: a lagoon is water in sea.npy too, but its bank is earth and reeds, see ponds.py, and it has neither tide nor sea rock.
+    A quay stands out in the scan at its full height right up to the water. The seawall itself, 30 m around its path, has walls and beaches of its own, see seawall.json.
+    -> on the water side, one per whole metre, up to 9 m out. A run shorter than `least` metres stays as it is."""
+    two = lambda a: np.pad(a, ((0, 1), (0, 1)), "edge"); low = np.load(CACHE / "dsm_raw.npy", mmap_mode="r"); low = np.fmin.reduce([np.asarray(low[j::2, i::2]) for j in (0, 1) for i in (0, 1)]); low = np.where(np.isnan(low), np.asarray(np.load(CACHE / "dtm.npy", mmap_mode="r")[::2, ::2]), low)
+    loop = [g.buffer(30) for k in ways(layer("segment")) for g in shapely.get_parts(k)] if SPEC.get("zone") else []; no = (burn(loop, 1.0) > 0 if loop else np.zeros(low.shape, bool)) | (burn(quays(), 1.0) > 0) | (burn([decks.buffer(3), common.built().buffer(3)], 1.0) > 0) | (overhead.lowest(3)[:-1, :-1] < 5); paved = burn([paved], 1.0) > 0
+    no |= burn([r["geometry"].buffer(10) for r in layer("water") if r["class"] in ("lagoon", "lake", "pond")], 1.0) > 0
+    rim = land[:-1, :-1] & (ndi.distance_transform_edt(land[:-1, :-1]) <= 3.5); high = ndi.percentile_filter(np.where(rim, low, 99).astype(np.float32), 12, size=5)      # a quarter of the strip of land 3 m wide: bushes and trees stand above it
+    ok = rim & ~no & (~paved | sand) & (high < SEA + QUAY) & (g[:-1, :-1] < SEA + EDGE); far, (j, i) = ndi.distance_transform_edt(~(land[:-1, :-1] & (ndi.distance_transform_edt(land[:-1, :-1]) <= 1.1)), return_indices=True)
+    line = ndi.uniform_filter(ok.astype(np.float32), 5) > .5 * ndi.uniform_filter(rim.astype(np.float32), 5); line &= rim; line = ndi.binary_closing(line, iterations=4) & rim; lab, n = ndi.label(line, np.ones((3, 3))); size = np.bincount(lab.ravel(), minlength=n + 1); line &= size[lab] > least * 3.5
+    out = line[j, i] & ~land[:-1, :-1] & (far < 9); print("shore without a wall, found by the scan:", int((line & (ndi.distance_transform_edt(land[:-1, :-1]) <= 1.1)).sum()), "m"); return two(out)
+
+
+def foreshore(seg_sand, decks=Polygon(), paved=Polygon()):
     """Rock and sand between the wall and the water, from the scan at low tide: one height per metre, 0 where there is none.
     Stored as centimetres above -1 m, with flags for sand and for the rim that runs on underneath the land."""
     f = CACHE / "fore.npy"
@@ -140,8 +160,10 @@ def foreshore(seg_sand, decks=Polygon()):
     fill, zz = runout(fill, zz, land, ndi.binary_dilation(foot, iterations=6))
     # a shore without a wall: from the edge of the land it falls at about 28 degrees, until it meets what the scan saw or goes under water
     import edges; free = np.pad(edges.banks() & ~(burn([decks.buffer(1.5)], 1.0) > 0), ((0, 1), (0, 1)), "edge")      # below a bridge the wall stays, a bank would come up through its deck
+    beach_ = np.pad(burn([seg_sand.buffer(3)], 1.0) > 0, ((0, 1), (0, 1)), "edge"); gentle = open_shore(land, drawn(0, 1), beach_[:-1, :-1], paved, decks); np.save(OPEN, gentle); near_sand = ndi.binary_dilation(beach_ & land, iterations=9)
+    fill, zz = bank(fill, zz, land, gentle & near_sand, drawn(0, 1), fall=.12); free |= gentle & ~near_sand
     if free.any():
-        fill, zz = bank(fill, zz, land, free, drawn(0, 1))
+        fill, zz = bank(fill, zz, land, free, drawn(0, 1)); free |= ndi.binary_dilation(free, iterations=5) & land      # the strip runs on underneath the land, up to its height, or a gap would gape at the edge
     fill, zz = notches(fill, zz, land)
     rim = ndi.binary_dilation(fill, iterations=4) & ~fill; under = rim & land; out = rim & ~land; zz = np.where(out, np.minimum(zz, -.75), zz); g = drawn(0, 1); zz = np.where(under, np.minimum(zz, g - .4), zz)
     # a beach runs on without a step: the land is drawn .15 above its heights (KERB in tile.worker.js), so the sand rises towards it
@@ -198,12 +220,13 @@ def shelve(code, land):
     """Lets every beach run on below the water. The scan ends there: it sees the calm surface as flat ground a hand above zero, and
     behind it nothing, so the sand broke off in a ragged edge just where the waves run up. From the lowest sand that is
     surely dry the beach now keeps falling at 1 in 11, the slope measured above the water, down to the bottom of the grid.
+    Sand that ends higher than 1.1 m above the water falls more steeply, or it would break off in the air after those 12 m.
     code: heights and flags as foreshore() stores them, one per whole metre. land: what the land itself covers."""
     top = SEA + .35      # where the game draws the water, seaLevel in 09_pack.py; SEA alone is the zero of the heights
     z = (code & 1023) / 100 - 1; there = (code > 0) & (code & UNDER == 0); sand = there & (code & SAND > 0); dry = sand & (z > top + .12); dry &= ndi.binary_opening(ndi.binary_closing(dry, iterations=2), iterations=1)
     if not dry.any(): return code
     rock = there & ~sand & (z > top - .2); far, near = ndi.distance_transform_edt(~dry, return_indices=True); wet = (far < 12) & ~dry & ~rock & ~land & (code & UNDER == 0)
-    base = z[tuple(near)]; low = np.where(wet, base - far / 11, np.where(dry, z, 0)).astype(np.float32); own = wet | dry; soft = ndi.gaussian_filter(low, 1.6) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 1.6), 1e-3)
+    base = z[tuple(near)]; low = np.where(wet, base - far * np.maximum(1 / 11, (base - top + .3) / 11), np.where(dry, z, 0)).astype(np.float32); own = wet | dry; soft = ndi.gaussian_filter(low, 1.6) / np.maximum(ndi.gaussian_filter(own.astype(np.float32), 1.6), 1e-3)
     t = np.clip((top + 1.0 - z) / .5, 0, 1); new = np.where(wet, soft, np.where(dry, z + (soft - z) * t, z)); change = wet | dry & (t > 0); out = code.copy()
     out[change] = np.clip(np.round((new[change] + 1) * 100), 1, 1000).astype(np.uint16) + SAND; print("beaches run on under the water:", int(wet.sum()), "m2", flush=True); return out
 
@@ -300,9 +323,16 @@ def rocks(keep_off):
     print("rocks below the seawall", loose, "blocks on breakwaters", len(out) - loose, flush=True); return out
 
 
+def kept(line, built, wet):
+    """The water's edge without the pieces that a hand-made model closes with walls of its own. A model does that where it lies on the land and
+    reaches the edge. Rock that it lays into the water, or a wall of its own that begins 3 m further along, doesn't close the land behind it:
+    beside the convention centre 32 m of wall were missing, and a swimmer looked in below the city. built: outlines of the models' ground."""
+    land = built.difference(wet.buffer(.4)).buffer(-.3).buffer(.3); return line.difference(land.buffer(.8).intersection(built.buffer(.3)))
+
+
 def flush(lines):
     """The shore without the stretches where a beach runs from the land into the water: those have neither wall nor edge."""
-    f = np.load(CACHE / "fore.npy", mmap_mode="r"); g = np.load(CACHE / "ground.npy", mmap_mode="r"); out = []; cut = 0; import edges; free = edges.slopes(); shapely.prepare(free)
+    f = np.load(CACHE / "fore.npy", mmap_mode="r"); g = np.load(CACHE / "ground.npy", mmap_mode="r"); out = []; cut = 0; import edges; free = edges.slopes(); shapely.prepare(free); gentle = np.load(OPEN, mmap_mode="r") if OPEN.exists() else np.zeros(f.shape, bool)
     def beach(a, b):
         L = math.hypot(b[0] - a[0], b[1] - a[1]) or 1; x, y, u, v = (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -(b[1] - a[1]) / L * 2, (b[0] - a[0]) / L * 2
         for s in (1, -1):
@@ -310,7 +340,7 @@ def flush(lines):
             if not (0 <= j < f.shape[0] and 0 <= i < f.shape[1] and 0 <= q < g.shape[0] and 0 <= w < g.shape[1]): continue
             c = int(f[j, i])
             if c & SAND and not c & UNDER and float(g[q, w]) - ((c & 1023) / 100 - 1) < .6: return True
-            if c and not c & UNDER and shapely.contains_xy(free, x, y) and float(g[q, w]) - ((c & 1023) / 100 - 1) < .9: return True
+            if c and not c & UNDER and (gentle[j, i] or shapely.contains_xy(free, x, y)) and float(g[q, w]) - ((c & 1023) / 100 - 1) < .9: return True
         return False
     for l in lines:
         c = np.asarray(l.segmentize(3).coords)[:, :2]; run = [c[0]]

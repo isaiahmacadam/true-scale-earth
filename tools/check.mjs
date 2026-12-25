@@ -99,7 +99,7 @@ for (const city of cities) {
     report(!made, made ? `${city}: ${made} made-up street lamps, although city.json names a list of the real ones. Run pipeline/open_data.py, then steps 06 to 09` : `${city}: every street lamp comes from the city's own list or was placed by hand`);
   }
 
-  const gaps = await checkOpenings(city); for (const [kind, what] of [['glass', 'looks through glass that end on water or nothing'], ['side', 'places where the mapped ground ends beside a model with an open side'], ['post', 'posts that stand in a table, a bench or a sunshade']]) { const l = gaps.filter((o) => o.kind === kind); atMost(`${city} ${what}`, l.length, (LIMIT.openings[kind] ?? 0)); if (l.length > (LIMIT.openings[kind] ?? 0)) for (const o of l) console.log(`       ${sayOpening(o)}`); }
+  const gaps = await checkOpenings(city); for (const [kind, what] of [['glass', 'looks through glass that end on water or nothing'], ['air', 'looks down through glass from the air that end on water below the roof'], ['side', 'places where the mapped ground ends beside a model with an open side'], ['post', 'posts that stand in a table, a bench or a sunshade']]) { const l = gaps.filter((o) => o.kind === kind); atMost(`${city} ${what}`, l.length, (LIMIT.openings[kind] ?? 0)); if (l.length > (LIMIT.openings[kind] ?? 0)) for (const o of l) console.log(`       ${sayOpening(o)}`); }
   const hang = checkFloating(city); atMost(`${city} building parts that hang in the air, of ${hang.parts}`, hang.places.length, LIMIT.floating); for (const o of hang.places.slice(0, 20)) console.log(`      ${sayFloating(o)}`);
 
   report(JSON.stringify(json(`${data}/city.json`).sources) === JSON.stringify(sources), `${city}: the game shows the credits from sources.json (if not, run pipeline/09_pack.py)`);

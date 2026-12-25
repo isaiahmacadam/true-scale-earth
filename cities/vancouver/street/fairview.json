@@ -1,0 +1,10 @@
+{
+"_help": "Fairview: West Broadway from Laurel to Oak Street and Cambie Street at 10th Avenue. Written by hand, see docs/STREET-LEVEL.md. Photos are linked, never stored.",
+"buildings": [
+{"at": [-299, -2324], "seen": "https://commons.wikimedia.org/wiki/File:West_Broadway_Vancouver_BC_2018.jpg, 2018", "look": {"kind": "ribbon", "wall": "#b3a493"}, "note": "943 West Broadway: thick bands of beige concrete that stand forward, dark strips of windows set back between them. The game draws the bands flat."},
+{"at": [-378, -2327], "seen": "https://commons.wikimedia.org/wiki/File:West_Broadway_Vancouver_BC_2018.jpg, 2018", "look": {"kind": "slab", "wall": "#dcdcd8"}, "note": "999 West Broadway: a white grid of narrow windows on the street side. Its brown end wall towards the east is not in the game."},
+{"at": [-446, -2320], "seen": "https://commons.wikimedia.org/wiki/File:West_Broadway_Vancouver_BC_2018.jpg, 2018", "look": {"kind": "ribbon", "wall": "#d9dad7"}, "note": "1001 West Broadway: white bands, a round corner of blue glass. The round corner is not in the game."},
+{"at": [-376, -2389], "seen": "https://commons.wikimedia.org/wiki/File:West_Broadway_Vancouver_BC_2018.jpg, 2018", "look": {"kind": "glass", "wall": "#bcc3c2"}, "note": "988 West Broadway, the tall one on the south side: greenish glass with pale frames and thin pale floor edges. Told from its neighbours by its height in the laser scan, about 35 m."},
+{"at": [395, -2453], "seen": "https://commons.wikimedia.org/wiki/File:Cambie_10th_01_-_panoramio.jpg, about 2007", "look": {"kind": "ribbon", "wall": "#cfc7b6"}, "note": "515 West 10th Avenue, the corner of Cambie Street: pale concrete bands, greenish glass between them."}
+]
+}

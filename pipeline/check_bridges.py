@@ -11,9 +11,10 @@ house    a deck reaches into a house that is higher than it, and no way leads th
 hole     neither ground nor deck nor house: the sea shows, far from any shore
 across   the land dips just before a deck that a street drives on to: a parapet closes the street there
 step     a street crosses the end of a deck and jumps by 10 cm or more there: a kerb across the road (first number: cm)
+drop     the floor jumps by 80 cm or more along a walk or street on a bridge, also beside a slit (first number: cm)
 sunk     beside a wall or a steep drop the roadway is drawn 30 cm or more off its measured height: a dent, or a mound across it
 lean     one side of a street lies half a metre or more above or below its middle: the roadway is bent, below a bridge for example, where the scan sees no ground
-shut     a walk or bike path that leads through below a street's bridge is filled with earth, has no floor there, or leaves less than 2.2 m of room (metres of the way)
+shut     a walk or bike path that leads through below a street's bridge is filled with earth, has no floor there, or leaves less than 1.9 m of room (metres of the way). The lowest one that the scan shows, by Second Beach, has 2.0 to 2.2 m
 post     a lamp, sign or tree on a bridge stands in a wall, on a lane or on the track for bikes (needs step 06)"""
 import pickle, sys
 import numpy as np, shapely
@@ -23,7 +24,12 @@ from common import *
 from raster import burn
 import common, decking, lanes, terraces
 
-LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, sunk=3, lean=6, shut=2, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
+LIMITS = dict(hill=40, through=6, torn=6, slit=1.5, house=1.5, hole=12, across=2, step=10, drop=80, sunk=3, lean=6, shut=2, post=0)      # square metres (across: metres, step: cm) in one place: less is too small to notice
+
+
+def out_(a, b, far):
+    """Points past the end `b` of a way that comes from `a`, from the outermost to `b`: as far as its floor goes on."""
+    u = (b - a) / max(np.hypot(*(b - a)), 1e-6); return b + u * np.arange(far, 0, -.5)[:, None]
 
 
 def main():
@@ -68,10 +74,19 @@ def main():
         from footing import CREST, DECK, EDGES, lane_area
         walls = shapely.union_all([roads.boundary.buffer(.25), *(l.buffer(.3 if k == decking.BARRIER else .1) for k, l in G["dividers"])], grid_size=.01); lanes_ = [q for r in G["decks"] if "lay" in r and (q := lane_area(r)) is not None]; bad = shapely.union_all([walls, *(q.buffer(-.2) for q in lanes_), *(g.buffer(-.3) for m, g in G["on_deck"] if m == 6)], grid_size=.01); bad = bad.difference(roads.buffer(-CREST).boundary.buffer(.03)); shapely.prepare(bad)      # right on top of the outer wall is fine
         found["post"] = [(int(q[0]) & 63, round(q[1]), round(q[2])) for q in pickle.load(open(f, "rb"))["props"] if int(q[0]) & DECK and int(q[0]) & 63 not in EDGES and roads.contains(shapely.Point(q[1], q[2])) and bad.contains(shapely.Point(q[1], q[2]))]
-    seen = common.drawn(water=True); rim = G["road_deck"].boundary; at = lambda a, p: np.nanmedian(a[(j := int(p.y + OY - Y0)) - 1:j + 2, (i := int(p.x + OX - X0)) - 1:i + 2]); inner = shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY).buffer(-3); found["step"] = []
+    seen = common.drawn(water=True); rim = G["road_deck"].boundary; at = lambda a, p: np.nanmedian(a[(j := int(p.y + OY - Y0)) - 1:j + 2, (i := int(p.x + OX - X0)) - 1:i + 2]); inner = inner_ = shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY).buffer(-3); found["step"] = []
     for r in [*G["streets"], *(r for r in G["decks"] if "lay" in r)]:
         for p in shapely.get_parts(r["g"].intersection(rim)):
             if p.geom_type == "Point" and inner.contains(p) and LIMITS["step"] <= abs(up := (at(deck, p) - at(seen, p)) * 100) < 120: found["step"].append((round(up), round(p.x), round(p.y)))      # more than that is a street under a bridge
+    stairs = [r["g"] for r in G["decks"] if r["cls"] == "steps"]; stairs = shapely.union_all(stairs).buffer(3) if stairs else shapely.Polygon(); floor = np.where(np.isfinite(deck) & (burn([G["road_deck"].buffer(-.3)], 1.0) > 0), deck, np.nan); found["drop"] = []
+    for r in G["decks"]:
+        if r["cls"] == "steps" or r["cls"] not in lanes.RANK and r["cls"] not in ("footway", "path", "cycleway", "pedestrian", "service"): continue
+        by = r.get("past") or (0, 0); c = shapely.get_coordinates(r["g"]); n = np.arange(0, r["g"].length, .5); c = np.vstack([out_(c[1], c[0], by[0]), shapely.get_coordinates(shapely.line_interpolate_point(r["g"], n)), out_(c[-2], c[-1], by[1])[::-1]]) if len(c) > 1 else c; keep = shapely.contains_xy(inner_, *c.T)
+        z = np.where(keep, floor[np.clip((c[:, 1] - y0).astype(int), 0, deck.shape[0] - 1), np.clip((c[:, 0] - x0).astype(int), 0, deck.shape[1] - 1)], np.nan); up = np.abs(z[3:] - z[:-3]) * 100      # over a metre and a half
+        if r.get("z") is not None: own = np.interp(np.linspace(0, 1, len(z)), np.linspace(0, 1, len(r["z"])), np.asarray(r["z"], float)); up[np.maximum(z[3:], z[:-3]) > own[1:-2] + 2.8] = 0      # it leads through below another deck there
+        for k in np.nonzero(np.nan_to_num(up) > LIMITS["drop"])[0]:
+            q = c[k + 1]
+            if not stairs.contains(shapely.Point(q)) and all(np.hypot(q[0] - f[1], q[1] - f[2]) > 6 for f in found["drop"]): found["drop"].append((round(float(up[k])), round(q[0]), round(q[1])))
     places("sunk", (burn([lanes.body(r) for r in G["streets"]], 1.0) > 0) & ~np.isfinite(deck) & ~np.load(CACHE / "sea.npy") & (np.abs(land - drawn) > .3))
     # a street is level from side to side, on its way through below a bridge too. A deck on top of it hides nothing: seen from below it is open
     tip = np.zeros(deck.shape, bool); wet = np.load(CACHE / "sea.npy"); flown = burn([r["g"].buffer(max(r.get("hw", [r["w"]])), cap_style="flat") for r in G["decks"]], 1.0) > 0; cell = lambda p: (np.clip((p[:, 1] - y0).astype(int), 0, deck.shape[0] - 1), np.clip((p[:, 0] - x0).astype(int), 0, deck.shape[1] - 1))
@@ -83,7 +98,9 @@ def main():
     places("lean", tip)
     # who walks or rides below a street comes out on the other side: `floor` is what the scan shows in front of both ends (edges.passages)
     floor = np.array(json.loads((CACHE / "passages.json").read_text())["floor"]).reshape(-1, 3); shut = np.zeros(deck.shape, bool); laid = burn([common.built()], 1.0) > 0      # laid: a model's own floor
-    if len(floor): j, i = cell(floor); shut[j, i] = (np.abs(drawn[j, i] - floor[:, 2]) > .5) | (np.nan_to_num(deck[j, i], nan=1e3) - .65 - np.where(laid[j, i], floor[:, 2], np.maximum(drawn[j, i], floor[:, 2])) < 2.2)
+    if len(floor):
+        j, i = cell(floor); on = np.where(laid[j, i], floor[:, 2], np.maximum(drawn[j, i], floor[:, 2])); high = np.nan_to_num(deck[j, i], nan=1e3) - floor[:, 2]; thin = np.maximum(np.minimum(.65, np.maximum(.45, high - 2.3)), high - 2.95)      # as thin as the game draws the bridge there: girder() in tile.worker.js
+        shut[j, i] = (np.abs(drawn[j, i] - floor[:, 2]) > .5) | (high + floor[:, 2] - np.minimum(thin, 1.5) - on < 1.9)
     if (c := json.loads((CACHE / "passages.json").read_text())["closed"]): print("note  the map leads these ways below a street, but the scan shows no way down, so they end there:", [[r["class"], *(round(v) for v in substring(r["geometry"], a, b, normalized=True).centroid.coords[0])] for r in layer("segment") if r["id"] in c for a, b in flagged(r, "is_tunnel")])
     places("shut", ndi.binary_dilation(shut) & (burn([shapely.union_all([r["geometry"].buffer(1) for r in layer("segment") if r["class"] in common.ON_FOOT])], 1.0) > 0), 0)
     for k, l in found.items(): print(f"{'WRONG' if l else 'ok':6}{k:9}{len(l):4} places, [(m2, east, north)]", l[:25])

@@ -281,10 +281,11 @@ Open an issue with the form "I want to help" first, so that two people don't bui
 3. Install the Python packages with `pip install -r pipeline/requirements.txt`, then run the steps in number order with `CITY=<city>`.
 4. Add local character, as described above.
 5. Add the city to `public/places.json` with an honest label, and its tallest building to `city.json` as `tallest`.
-6. Run all checks. Six more look at the shapes in the rebuilt data. The first five need the files that the Python steps leave on your computer, so `npm run check` can't include them:
+6. Run all checks. Six more look at the shapes in the rebuilt data. The first six need the files that the Python steps leave on your computer, so `npm run check` can't include them:
    - `python pipeline/check_decks.py`: bridges, raised tracks and footbridges with impossible shapes
    - `python pipeline/check_bridges.py`: the places where bridges, ramps and raised walkways meet the ground, houses and each other
    - `python pipeline/check_land.py`: land that lies below the water
+   - `python pipeline/check_sunk.py`: level ground that sinks towards the wall of a house, compared with the laser scan
    - `python pipeline/check_lanes.py`: road paint that crosses, and posts or parked cars that stand in a lane
    - `python pipeline/check_quays.py`: the edge and height of the seawall, compared with the scan
    - `node tools/check-quays.mjs`: rides and walks every seawall section from end to end

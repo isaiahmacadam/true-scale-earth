@@ -4,17 +4,27 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Rabbits live on a few park lawns: come slowly and they watch you, come fast and they are gone. Look for them in Vanier Park, at Brockton Point and by Second Beach.
+- The drone's camera leans with it: down a little as it sets off, up as it brakes, and to the side as well. It also leans against the wind, and on windy days gusts push it off its way for a moment. Its motors work harder then, and ease off once it stands level. The setting "Steady camera" switches all of it off. The keys for up, down and faster stay on screen.
 - Balconies hang on a wall, or not at all. About 110 hung in the air below sloping roofs, and about 800 ran into the house next door.
 - 55 new people with 120 outfits walk and run through the city on computers, with real faces, hair and clothes. Children, older people and whoever sits or holds something follow.
 - The game needs less memory, most of all while it loads on a phone. After a crash a phone starts with the city close around you, and the rest follows on the ride.
 - On phones the water shows trees, boats and houses in their own colours again. They had turned black in it.
 - A forest seen from the air is drawn a third faster, and looks the same: a far tree gets its light in one go. From the drone over Stanley Park a picture on High at 1080p takes 20 instead of 29 ms on an M5.
+- The city downloads 2 MB less: its files are packed tighter, with the same content, and the start is a little shorter.
+- No more narrow slits of water between the sand and the path behind it, where you fell in at Third Beach and four other beaches.
+- People in a hurry take longer strides or jog a few steps, and their feet no longer slide over the ground. Before, a hurrying walker looked like a film on fast forward.
+- A new run club is out on Monday evenings. It is called Tuesdays Run Club.
+- People with a shopping bag stay the same person when they stop at a curb or have to hurry.
 - The shadows of tall buildings have straight edges on streets, plazas and roofs further away, where they used to be scalloped.
 - Far trees keep their leaves: from above, a forest looks a little crisper and is drawn faster. A picture from the drone over Stanley Park on High at 1080p takes 29 instead of 34 ms on an M5.
 - A slight motion blur for turns, if you like one: switch it on in the settings under More. It is off unless you do, and phones do without it.
 - Fewer hitches on a ride, most of all on phones: the map of lawns and paths, building sites, playgrounds and what lies in alleys come in small steps.
+- The footbridge over Carrall Street by the sports fields lies at its real height, and you can cross it from park to park.
+- Ride below Stanley Park Drive by Second Beach: the bike path there was blocked by earth. And no more bushes grow below bridges in parks.
 - The whole city is there much sooner, most of all on phones, and downloads 4 MB less. What stands far away comes ready-made, and only the streets around you are still built on your device. The picture is the same.
 - Gravel paths and forest trails no longer lean with the hill: they are level from side to side, with a bank of earth beside them.
+- Sidewalks beside tall buildings and in front of bridges stay level, as at Canada Place. They used to sink towards the wall, with a hole or a wall across them, wherever a lower street lies behind. The lower streets are free of the earth that lay in them.
 - Sidewalks reach the curb: no more strips of grass two hands wide between them, and where trees stand the strip is as wide as they need.
 - Walk and ride below the Stanley Park Causeway at Lost Lagoon, as you can in real life. The walk, the bike path and the raised strip lie side by side between stone walls, with light under the ceiling after dark. Before, the way ended in earth, and the sea showed through the ground beside the bridge.
 - The entrance to Stanley Park by the lagoon looks as it does in the laser scan: a round paved plaza with broad seat steps to the pond.
@@ -67,6 +77,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Beside walls the ground no longer has mounds and pits that lift the next path or drop it.
 - The beaches below the bluffs of Kitsilano and Point Grey run flat to the foot of the slope, without mounds.
 - Rock and sand no longer come up through paths and quay edges at the water.
+- Natural shores run into the water as sand, gravel or boulders, without a quay wall in front of them. You see it at English Bay, below Point Grey Road, on Deadman's Island and at Ambleside.
 - No flat splinters of rock or sand stick out of the sea any more.
 - Ponds have a natural bank: the lawn runs down into the water in one smooth curve instead of ending at a wall. Their outlines were a few straight lines with sharp corners. Repaired round every pond and lake, first seen at the pond in Devonian Harbour Park.
 - Ponds hold their water: a stone edge stands where the land beside them is lower, and pools step down over small falls. The pond between the towers on Bayshore Drive in Coal Harbour stood up to 70 cm above the bike path, and one could look under it down to the sea. The water of all ponds and lakes now stands about as high as in the laser scan.

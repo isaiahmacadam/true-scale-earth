@@ -5,7 +5,7 @@
 //   drowned a lawn, path or sidewalk that lies below the water beside it
 //   crease  paving and the ground beside it meet in a sharp fold, as if one were cut into the other
 //   tilt    paving that leans more than anybody would build it, close to where it ends
-//   corner  a pond with straight sides and sharp corners, although nobody built it as a basin
+//   corner  a pond with straight sides and sharp corners at its shore, although nobody built it as a basin
 // What lies inside a building doesn't count (indoors.mjs). Each find is worth as much as somebody sees of it, and finds that lie close together count as one place, worst first. A real garden wall or a
 // raised bed can look like a fault from above, so the list says where to look first, and the number in tools/limits.json only goes down.
 // usage: node tools/check-meetings.mjs [city]        SHOW=40 lists more places, KIND=cliff only one kind, TILES=3_7,4_8 only these, NEAR=x,y,r only there, JSON=file writes everything
@@ -68,6 +68,8 @@ async function look({ city, part, of, only }) {
     }
     // land that lies below the water beside it, outside the water's own outline
     for (let v = 3; v < n - 3; v++) for (let u = 3; u < n - 3; u++) { const s = v * n + u; if (housed[s] || seen[s] === WATER || kind[s] === 1 || !SOFT.has(what[s])) continue; for (const q of [s + 1, s - 1, s + n, s - n]) if (seen[q] === WATER && level[q] - top[s] > LIMIT.drowned) { kind[s] = 3; size[s] = level[q] - top[s]; } }
+    const land = (x, y) => { const u = Math.floor((x - d.x) / CELL), v = Math.floor((y - d.y) / CELL); return u < 0 || v < 0 || u >= n || v >= n || (seen[v * n + u] !== WATER && seen[v * n + u] !== NONE); };
+    for (const { p } of man.lakes) for (const c of corners(p)) if (c.x >= d.x && c.x < d.x + W && c.y >= d.y && c.y < d.y + W && ashore(p, c.i, land)) found.push({ kind: 'corner', x: c.x, y: c.y, sight: +(Math.min(c.long, 6) * c.turn / 90).toFixed(2), long: +c.long.toFixed(1), high: 0, names: `${c.turn.toFixed(0)} degrees, water` });
     const done = new Uint8Array(n * n), next = [];
     for (let s = 0; s < n * n; s++) {
       if (!kind[s] || done[s]) continue; const K = kind[s], beside = {}, tall = []; let c = 0, sx = 0, sy = 0, made = 0, u0 = n, u1 = 0, v0 = n, v1 = 0; next.push(s); done[s] = 1;
@@ -90,9 +92,15 @@ export function corners(p) {
   const n = p.length / 2, out = []; let right = 0;
   for (let i = 0; i < n; i++) {
     const [a, b, c] = [(i + n - 1) % n, i, (i + 1) % n], ux = p[b * 2] - p[a * 2], uy = p[b * 2 + 1] - p[a * 2 + 1], vx = p[c * 2] - p[b * 2], vy = p[c * 2 + 1] - p[b * 2 + 1], l = Math.hypot(ux, uy), m = Math.hypot(vx, vy), turn = Math.abs(Math.atan2(ux * vy - uy * vx, ux * vx + uy * vy)) * 180 / Math.PI;
-    if (turn < LIMIT.corner || Math.min(l, m) < LIMIT.side) continue; if (Math.abs(turn - 90) < 8) right++; out.push({ x: p[b * 2], y: p[b * 2 + 1], turn, long: Math.min(l, m) });
+    if (turn < LIMIT.corner || Math.min(l, m) < LIMIT.side) continue; if (Math.abs(turn - 90) < 8) right++; out.push({ i: b, x: p[b * 2], y: p[b * 2 + 1], turn, long: Math.min(l, m) });
   }
   return right > out.length * .6 ? [] : out;
+}
+// Whether the shore itself bends at corner i: land lies outside of both sides. The map cuts a river into pieces, and a corner of the line where two of them meet lies in the water, where nobody sees it.
+// land(x, y): whether ground is drawn there. It may begin as much as 2 m from the line, behind a bank of earth
+export function ashore(p, i, land) {
+  const n = p.length / 2, x = p[i * 2], y = p[i * 2 + 1]; let area = 0; for (let a = n - 1, b = 0; b < n; a = b++) area += p[a * 2] * p[b * 2 + 1] - p[b * 2] * p[a * 2 + 1];
+  return [(i + n - 1) % n, (i + 1) % n].every((k, next) => { const u = p[k * 2] - x, v = p[k * 2 + 1] - y, l = Math.hypot(u, v), out = (area > 0) === (next === 1) ? 1 : -1; return [.75, 1.25, 2].some((d) => land(x + (u * 1.25 + out * v * d) / l, y + (v * 1.25 - out * u * d) / l)); });
 }
 
 // finds that lie close together are one place to somebody who stands there; worst first
@@ -108,8 +116,7 @@ export function places(found, reach = LIMIT.place) {
 // -> { found }: every find in the whole city
 export async function checkMeetings(city = 'vancouver', of = Math.min(4, cpus().length), only = process.env.TILES?.split(',')) {
   const parts = await Promise.all(Array.from({ length: of }, (_, part) => new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { meetings: true, city, part, of, only } }); w.once('message', ok); w.once('error', no); })));
-  const { lakes } = JSON.parse(readFileSync(new URL(`../public/data/${city}/city.json`, import.meta.url))), drawn = only ? [] : lakes.flatMap((l) => corners(l.p)).map((c) => ({ kind: 'corner', x: c.x, y: c.y, sight: +(Math.min(c.long, 6) * c.turn / 90).toFixed(2), long: +c.long.toFixed(1), high: 0, names: `${c.turn.toFixed(0)} degrees, water` }));
-  return { found: [...parts.flat(), ...drawn].sort((a, b) => b.sight - a.sight) };
+  return { found: parts.flat().sort((a, b) => b.sight - a.sight) };
 }
 
 if (!isMainThread && workerData?.meetings) parentPort.postMessage(await look(workerData));

@@ -7,7 +7,7 @@
     "weekdays: 0 is Sunday. season: first and last day as [month, day], it may run over New Year. dates: single days as [month, day]. Leave them out for any day.",
     "hours: pairs of from and to. warm: the least warmth in degrees. rain: true if they don't mind it. people: on small phones and on fast computers.",
     "places: at [x, y] in metres on the map. run: on a path away from roads, or with town on a sidewalk of a street. taichi, yoga: the middle of a flat lawn, look is where the teacher stands. dogs: wide is how far the dogs run. swim: the water's edge, a the direction of the water, wide half the width of the beach.",
-    "lines: what one of them may say as you pass. behind: the last runner. What any run club says, and at which moment, is in lines.json (who: pack or last): only what belongs to this one club goes here. lost: the one who is out of step. watching: those who stay dry. Keep them kind.",
+    "lines: what one of them may say as you pass. behind: the last runner. What any run club says, and at which moment, is in lines.json (who: pack or last): only what belongs to this one club goes here, and it is said about every other time. A line may have an answer, { say, then }: from the last runner, or with beside: true from somebody next to them. lost: the one who is out of step. watching: those who stay dry. Keep them kind.",
     "source: say where it comes from, or that it is a guess."
   ],
   "events": [
@@ -31,6 +31,12 @@
       "lines": ["Left at the bakery. No, the other bakery.", "We're not lost. This is the scenic route.", "Coming through! Sorry! Thank you! Sorry!"],
       "behind": ["We've passed four patios. I counted."],
       "source": "Run clubs do meet downtown. This one, its days and its routes are invented, and it is out more often than a real one would be."
+    },
+    {
+      "what": "run", "name": "Tuesdays Run Club", "weekdays": [1], "hours": [[17.5, 20.5]], "chance": 0.9, "rain": true, "people": [10, 18],
+      "places": [{ "name": "Coal Harbour", "at": [141, 583] }, { "name": "Yaletown", "at": [74, -1306] }, { "name": "English Bay", "at": [-1595, 300] }],
+      "lines": [{ "say": "Tuesdays Run Club?", "then": "Yep, every Monday.", "beside": true }, { "say": "It's an easy pace.", "then": "You said that last Monday." }, { "say": "How far today?", "then": "Five K. Then an hour in line for coffee.", "beside": true }],
+      "source": "Run clubs on weekday evenings are common. The club, its name, its day and its route are invented."
     },
     {
       "what": "dogs", "name": "Dog walkers' meet-up", "hours": [[8, 9.9], [14.5, 17]], "chance": 0.55, "people": [5, 7],

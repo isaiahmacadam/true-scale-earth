@@ -63,4 +63,6 @@ dip = np.where(X > 192, 10., np.where(X > 186, 9.5, 8.)).astype(np.float32); fla
 T, F = True, False; assert spans.alongside(np.array([T, T, T, F]), np.array([F, F, T, T])).tolist() == [T, T, T, F] and not spans.alongside(np.array([F, F, T, T]), np.array([F, F, T, T])).any()
 # the end of a sidewalk below a tree, beside a raised street: its height is unknown. In the open, or with no such street, the ground is known
 assert spans.hidden(np.full(9, 81.), 59.4, [62.2, 55.]) and not spans.hidden(np.full(9, 59.5), 59.4, [62.2]) and not spans.hidden(np.full(9, 81.), 59.4, [59.6]) and not spans.hidden(np.full(9, 81.), 59.4, [])
+# between the branches the scan sees the street, a railing or a lamp as well, but hardly ever the foot of the wall: still hidden. Beside an open bank it sees that ground
+assert spans.hidden(np.array([24.] * 5 + [17.6] * 4), 15.3, [17.6]) and not spans.hidden(np.array([24.] * 5 + [15.4] * 4), 15.3, [17.6]) and not spans.hidden(np.full(9, 17.6), 15.3, [17.6]), "a sidewalk whose end lies below the edge of a tree"
 print("two floors ok")
