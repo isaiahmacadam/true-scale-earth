@@ -130,9 +130,9 @@ class Crowd {
   end() { this.g.instanceCount = this.n; this.m.visible = this.n > 0; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
 }
 
-// The 55 people of person-harbour.js are new. Until the maintainer has seen them, only builds with VITE_PEOPLE=new and the server of
-// `npm run dev` show them. All others keep the crowd from before. ?person=old shows it there too.
-const CAST = import.meta.env?.VITE_PEOPLE === 'new' || !!import.meta.env?.DEV;
+// On computers the 55 people of person-harbour.js take over whatever they have a movement for. A build with VITE_PEOPLE=old and the
+// address with ?person=old keep the crowd from before, to compare.
+const CAST = import.meta.env?.VITE_PEOPLE !== 'old';
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
   // most: how many people may be drawn in the near and the middle version

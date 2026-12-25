@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Apartment towers, walk-ups and warehouses: every record finds its building, and balconies hang where the wall shows them and nowhere else.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { BAYS, Homes, bays, canopies, porches, rail, runs } from '../src/city/homes.js'; import { STYLE, TRIM } from '../src/city/styles.js';
+import { parse } from '../src/city/format.js'; import { BAYS, Homes, backed, bays, canopies, porches, rail, runs, unblocked, wholeWall } from '../src/city/homes.js'; import { STYLE, TRIM } from '../src/city/styles.js'; import { pitched } from '../src/city/pitched.js'; import { wallsOf, wrong } from '../tools/check-balconies.mjs';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 
@@ -39,4 +39,18 @@ test('a second colour for the panels between the windows keeps the balconies as 
 test('shops, offices and workshops have an age that the wall shader knows, and floors a person fits in', () => {      // age 0 is the plain look, for a building that somebody described without its year
   const d = raw('homes.bin'), rule = readFileSync(new URL('../src/core/materials.js', import.meta.url), 'utf8'), trade = [STYLE.ribbon, STYLE.shed]; for (const s of trade) assert.match(rule, new RegExp(`st == ${s}\\) \\{[^]{0,260}if \\(era > 0\\.\\)`));
   for (let i = 0; i < d.style.length; i++) if (trade.includes(d.style[i])) { assert.ok(d.era[i] <= 3, `age ${d.era[i]}`); assert.ok(d.fh[i] >= 60, `storey of ${d.fh[i] / 25} m`); if (d.era[i]) assert.ok(d.year[i] > 1885, `year ${d.year[i]}`); }
+});
+test('balconies stay below a sloping roof, and a wall drawn in two pieces keeps its bays', () => {
+  const { ring } = pitched([[0, 0], [20, 0], [20, 12], [0, 12]], Math.PI / 2, 8, 20), i = ring.findIndex((v) => v[3]); assert.ok(i > 0, 'the ridge cuts a wall');
+  const a = wholeWall(ring, i - 1, 28), b = wholeWall(ring, i, 28); assert.deepEqual([a.ring.length, a.L, a.i, a.from], [4, b.L, b.i, 0]); assert.ok(b.from > 0 && Math.abs(a.high(b.from) - 28) < .01 && Math.abs(a.high(0) - 20) < .01);
+  assert.ok(backed(a, a.L / 2, 24, 3), 'below the ridge there is room'); assert.ok(!backed(a, 2, 24, 3), 'near the eaves there is none'); assert.ok(!backed(a, a.L / 2, 26.5, 3), 'the ends count too');
+  const flat = [[0, 0], [20, 0], [20, 12], [0, 12]], w = wholeWall(flat, 1, 30); assert.equal(w.ring, flat); assert.deepEqual([w.i, w.from, w.L, w.high(5)], [1, 0, 12, 30]);
+});
+test('a balcony that would run into another wall is left out', () => {
+  const at = (z) => [110, 200, z, 0, 3, 0, 1, 2, 3], wall = (x, z1) => ({ flat: [[x, 95], [x, 105]], nx: -1, ny: 0, z0: 0, z1 }), n = (f, z = 10) => unblocked(at(z), [f], 0, 100).length / 9;      // it looks east from x = 110
+  assert.equal(n(wall(111, 20)), 0); assert.equal(n(wall(112, 20)), 1, 'far enough away'); assert.equal(n(wall(110, 20)), 1, 'its own wall'); assert.equal(n(wall(111, 9)), 1, 'above the roof next door'); assert.equal(n({ ...wall(0, 20), flat: [[110.5, 101.7], [120, 101.7]] }), 1, 'beside it');
+});
+test('the check finds a balcony without a wall and one in another wall', () => {
+  const quad = (x, y0, y1, z1) => [[x, 0, -y0], [x, 0, -y1], [x, z1, -y1], [x, z1, -y0]], geo = (...q) => ({ pos: q.flat(2), nor: q.flatMap(() => Array(4).fill([127, 0, 0, 0]).flat()), sty: q.flatMap(() => Array(16).fill(0)), idx: q.flatMap((_, k) => [0, 1, 2, 0, 2, 3].map((v) => v + k * 4)) }), b = [0, 0, 10, 0, 3];
+  assert.equal(wrong(wallsOf(geo(quad(0, -5, 5, 20))), b), null); assert.equal(wrong(wallsOf(geo(quad(0, -5, 5, 9))), b), 'air'); assert.equal(wrong(wallsOf(geo(quad(0, 1, 5, 20))), b), 'air'); assert.equal(wrong(wallsOf(geo(quad(0, -5, 5, 20), quad(1, -5, 5, 20))), b), 'wall');
 });

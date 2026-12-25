@@ -60,6 +60,16 @@ export function canopies(st, a, b, L, z0, put) {
   if (!st.dock || L < 5 || z0 > st.front + 1.5 || Math.abs((b[1] - a[1]) * (st.dock[0] - a[0]) - (b[0] - a[0]) * (st.dock[1] - a[1])) > 16 * L || !faces(st.dock, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b[0] - a[0], b[1] - a[1], L, .3)) return;
   const n = Math.max(1, Math.round(L / 9)), w = L / n; for (let i = 0; i < n; i++) put((i + .5) * w, st.front + 4.3, w - (n > 1 ? .02 : .3));
 }
+// A wall below a ridge is drawn in two pieces, r[i] to r[i + 1] is one of them (city/pitched.js). -> the whole wall: the ring without those extra corners, which wall of it this is, how far along it the piece
+// begins, and high(u): how high the wall stands there, for the balconies under a sloping roof. z1 is its height where the corners name none; the bends of an uncut wall lie in its corner
+export function wholeWall(r, i, z1) {
+  const n = r.length, ring = r.some((v) => v[3]) ? r.filter((v) => !v[3]) : r; let j = i; while (r[j][3]) j--; const line = [[0, r[j][2] ?? z1], ...(r[j][5] || [])]; let k = j + 1; for (; k < n && r[k][3]; k++) line.push([r[k][3], r[k][2]]);
+  const b = r[k % n]; line.push([r[j][4] || Math.hypot(b[0] - r[j][0], b[1] - r[j][1]), b[2] ?? z1]);
+  return { ring, i: ring === r ? i : ring.indexOf(r[j]), from: r[i][3] || 0, L: line.at(-1)[0], high: (u) => { let q = 1; while (q < line.length - 1 && u > line[q][0]) q++; const [a, za] = line[q - 1], [c, zc] = line[q]; return za + (zc - za) * Math.max(0, Math.min(1, (u - a) / (c - a || 1))); }, line };
+}
+// a balcony needs a door behind it: whether the wall stands DOOR above the floor of one at height z, over its whole width w. Along a straight edge the ends tell, else its bends too
+const DOOR = 2.15;
+export const backed = ({ high, line }, u, z, w) => [u - w / 2, u + w / 2, ...line.map((q) => q[0]).filter((q) => Math.abs(q - u) < w / 2)].every((q) => high(q) >= z + DOOR);
 // what a balcony looks like: solid or glass, and its colour
 const PALE = [226, 223, 216], WHITE = [236, 235, 230], PANEL = [[111, 84, 62], [226, 223, 216], [126, 137, 128], [142, 118, 92], [84, 88, 90]], HUE = TRIM.map((h) => h && [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
 export const rail = (st) => { const e = st.flags >> 6; return st.style === STYLE.stucco ? [1, ...(e === 2 ? PANEL[st.seed % 5] : WHITE)] : st.style === STYLE.slab ? [1, ...(HUE[st.trim] || (e === 2 ? PALE : st.rgb))] : [0, ...st.rgb]; };
@@ -68,4 +78,16 @@ export function runs(code, st, L, z0, z1, put) {
   code %= HUES; if (!BAYS[code]) return; const n = bays(st.style, L), w = L / n, on = BAYS[code], fh = st.fh / 25, first = Math.max(st.flags & 1 ? 4.2 : 3.4, fh), top = z1 - st.front, list = [];
   for (let c = 0; c < n; c++) if (on(c, n)) { const a = c; while (c + 1 < n && on(c + 1, n)) c++; list.push([(a + c + 1) / 2 * w, (c + 1 - a) * w - .12]); }
   for (let z = Math.max(first, st.style === STYLE.stucco && !(st.flags & 1) ? 0 : 4.4); z + fh <= top + .25; z += fh) { const f = first + Math.ceil((z - first) / fh - 1e-6) * fh; z = f; if (f + fh > top + .25) break; if (st.front + f < z0 + .4) continue; for (const [t, wide] of list) put(t, st.front + f, wide); }
+}
+// Balconies (nine numbers each, world/balconies.js) that would run into another wall, of the next house or of a wing of their own, are left out. walls: { flat: [a, b], z0, z1 }, in metres from ox, oy
+const DEEP = 1.4, SKIN = .12, CELL = 8;
+export function unblocked(balc, walls, ox, oy) {
+  if (!balc.length) return balc; const cells = new Map(), out = []; for (const f of walls) { if (f.nx === undefined) continue; const [[ax, ay], [bx, by]] = f.flat, n = Math.ceil(Math.hypot(bx - ax, by - ay) / CELL * 2); let last = null; for (let i = 0; i <= n; i++) { const k = Math.floor((ax + (bx - ax) * i / n) / CELL) * 4096 + Math.floor((ay + (by - ay) * i / n) / CELL); if (k !== last) (cells.get(k) || cells.set(k, []).get(k)).push(f); last = k; } }
+  for (let i = 0; i < balc.length; i += 9) {
+    const x = balc[i] - ox, y = balc[i + 1] - oy, z = balc[i + 2], c = Math.cos(balc[i + 3]), s = Math.sin(balc[i + 3]), half = balc[i + 4] / 2 - .12, R = half + 2, hits = (f) => {
+      if (f.z1 < z + .15 || f.z0 > z + 1) return false; let t0 = 0, t1 = 1; const [a, b] = f.flat.map(([u, v]) => [(u - x) * c + (v - y) * s, (v - y) * c - (u - x) * s]);      // out from the wall, and along it
+      for (const [p, q, lo, hi] of [[a[0], b[0], SKIN, DEEP], [a[1], b[1], -half, half]]) { if (Math.abs(q - p) < 1e-6) { if (p < lo || p > hi) return false; continue; } const g = (lo - p) / (q - p), h = (hi - p) / (q - p); t0 = Math.max(t0, Math.min(g, h)); t1 = Math.min(t1, Math.max(g, h)); } return t1 > t0; };
+    let shut = false; for (let u = Math.floor((x - R) / CELL); !shut && u <= Math.floor((x + R) / CELL); u++) for (let v = Math.floor((y - R) / CELL); !shut && v <= Math.floor((y + R) / CELL); v++) shut = !!cells.get(u * 4096 + v)?.some(hits); if (!shut) out.push(...balc.slice(i, i + 9));
+  }
+  return out;
 }
