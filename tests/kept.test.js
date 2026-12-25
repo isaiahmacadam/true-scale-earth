@@ -30,6 +30,11 @@ test('what stands still goes into the kept map, what moves is drawn in every pic
   assert.equal(c.kept.still[0].includes(a), true); assert.equal(c.kept.still[1].includes(a), true); while (/kept/.test(last)) last = c.picture(); assert.equal(last, 'live 1, live 1'); assert.ok(a.castShadow && b.castShadow);
   a.position.y = 2; assert.equal(c.picture(), 'kept, kept, live 0 1, live 0 1', 'it moved: its old shadow is gone in the same picture');
 });
+// The far trees have a shadow material of their own, but they stand still: they say when their list has changed
+test('a thing that tells when its shadow changes is kept too, and a change is seen at once where it is close', () => {
+  const a = box(), b = box(), c = city(a, b); let n = 0; a.customDepthMaterial = b.customDepthMaterial = new THREE.MeshDepthMaterial(); a.userData.still = () => n; c.picture(); assert.ok(c.kept.still.every((l) => l.includes(a) && !l.includes(b)), 'from its first picture on');
+  for (let i = 0; i < 5; i++) assert.doesNotMatch(c.picture(), /kept/); n++; assert.equal((c.picture().match(/kept/g) || []).length, 1); assert.doesNotMatch(c.picture(), /kept/); assert.ok(a.castShadow && b.castShadow);
+});
 test('no picture draws both maps anew only because they are old', () => { const c = city(box(), box()); for (let i = 0; i < 60; i++) c.picture(); for (let i = 0; i < 100; i++) assert.ok((c.picture().match(/kept/g) || []).length < 2); });
 // three.js passes over a shadow map that asks for no picture. With neither sun nor moon in the sky ours only asks while there is no map at all.
 test('a new map is drawn once on a rainy night too: one that never was drawn stops every material that reads it', () => {

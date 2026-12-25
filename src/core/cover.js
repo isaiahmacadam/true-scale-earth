@@ -4,7 +4,7 @@
 // drawn once with nothing but the question "is this dot closed here?", and only how far away it is gets written down. What lies behind is then left out dot by dot.
 import * as THREE from 'three';
 
-export const CLOSED = .97, EARLY = -1000;      // from this cover on a dot counts as closed, and is drawn as closed. Before all else that has holes, see order.js
+export const CLOSED = .85, EARLY = -900;      // from this cover on a dot counts as closed, and is drawn as closed. Before all that has a colour, after the walls of front.js, see order.js
 export const CLOSE = `if (diffuseColor.a > ${CLOSED}) diffuseColor.a = 1.;`;      // for the material itself, so that nothing shines through where nothing is drawn behind
 // A little further back than it really is, by this share of its distance: two programs never come to quite the same place, and the tree itself has to pass
 const BACK = '1e-3', MARK = '#include <alphahash_fragment>', known = new WeakMap();
@@ -14,7 +14,7 @@ export function cover(mat) {
   let c = known.get(mat); if (c) return c; if (mat.transparent) mat.depthWrite = false;      // its soft edge is mixed with what is behind it. If the edge wrote down its distance too, a tree behind it that is drawn later would be missing there: a thin black line
   known.set(mat, c = new THREE.MeshStandardMaterial({ map: mat.map, alphaTest: mat.alphaTest, side: mat.side, colorWrite: false, fog: false, toneMapped: false }));
   c.onBeforeCompile = (s, r) => { mat.onBeforeCompile(s, r); const f = s.fragmentShader, v = s.vertexShader; s.vertexShader = `${v.slice(0, v.lastIndexOf('}'))} gl_Position.z -= projectionMatrix[3][2] * ${BACK}; }`; s.fragmentShader = `${f.slice(0, f.indexOf(MARK))} if (diffuseColor.a <= ${CLOSED}) discard; gl_FragColor = vec4(1.); }`; };
-  c.customProgramCacheKey = () => mat.customProgramCacheKey() + 'cover'; c.userData.holes = true; return c;
+  c.customProgramCacheKey = () => mat.customProgramCacheKey() + 'cover'; c.userData.holes = c.userData.first = true; return c;
 }
 
 // Goes along with `m` in all it does: the same shape, places and number, and never without it. The nearest comes first, because it hides the most

@@ -15,5 +15,6 @@ const APPLE = /Mac OS X/.test(globalThis.navigator?.userAgent);
 export const count = (i, many, most, from = 0) => APPLE ? `for (int ${i} = ${from}; ${i} < ${most}; ${i}++) { if (${i} >= ${many}) break;` : `for (int ${i} = ${from}; ${i} < ${many}; ${i}++) {`;
 
 export const holes = (mat) => mat.userData.holes ??= mat.alphaTest > 0 || /\bdiscard\b/.test(mat.fragmentShader || '');
-const LAST = 1000, late = (i) => i.renderOrder >= LAST ? 2 : holes(i.material) ? 1 : 0;
+// The look at the trees without colour (cover.js) comes even before what is solid, right after the big walls (front.js): the ground below a forest is then coloured only where it shows between the trees
+const LAST = 1000, late = (i) => i.renderOrder >= LAST ? 2 : holes(i.material) && !i.material.userData.first ? 1 : 0;
 export const solidFirst = (a, b) => a.groupOrder - b.groupOrder || late(a) - late(b) || a.renderOrder - b.renderOrder || a.material.id - b.material.id || a.materialVariant - b.materialVariant || a.z - b.z || a.id - b.id;

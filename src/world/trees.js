@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { U, patch } from '../core/shared.js';
-import { CLOSE, covered } from '../core/cover.js';
+import { CLOSE, EARLY, cover, covered } from '../core/cover.js';
 import { Pool } from './scatter.js';
 import { Litter, AROUND, STEP } from './litter.js';
 import { GUST } from './drift.js';
@@ -95,7 +95,7 @@ const BARKS = ['#69625b', '#88847b', '#4d453e'], rgb = (hex) => `vec3(${new THRE
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
 const STEM = [.040, .052, .044, .038, .042, .042, .088, .065];      // how thick the trunk is where its bark is measured, see pipe() in branches.js, in crown radii
-const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first
+const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
 export function model(kind, seed, leafy = LEAFY) {
@@ -300,6 +300,9 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       fNormal: 'normal = normalize((viewMatrix * vec4(fN, 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .25 * (1. - trunk_));',
     });
     this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
+    // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
+    const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at', new THREE.InstancedBufferAttribute(new Float32Array(FIRST * 4), 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(new Float32Array(FIRST * 3), 3)); g.instanceCount = 0;
+    const m = new THREE.Mesh(g, cover(this.farMat)); m.name = 'cover'; m.frustumCulled = false; m.renderOrder = EARLY - AFTER - 1; Object.defineProperty(m, 'visible', { get: () => { for (const l of this.lots) return g.instanceCount > 0 && l.m.layers.mask !== 0; return false; }, set() {} }); scene.add(m);      // never without the pictures themselves, or there would be holes
     this.scene = scene; this.lots = new Set(); this.litter = new Litter();
   }
 
@@ -342,7 +345,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       if (x < low[0]) low[0] = x; if (x > high[0]) high[0] = x; if (z < low[1]) low[1] = z; if (z + h > high[1]) high[1] = z + h; if (-y < low[2]) low[2] = -y; if (-y > high[2]) high[2] = -y;
     } const bb = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere());      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
-    const m = covered(new THREE.Mesh(g, this.farMat)); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => this.lots.delete(lot)); return m;
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far
@@ -362,6 +365,12 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     for (let k = 0; k < n; k++) { const i = n - 1 - keys[n - 1 - k] % MANY; for (let q = 0; q < 4; q++) at[k * 4 + q] = a[i * 4 + q]; for (let q = 0; q < 3; q++) dim[k * 3 + q] = b[i * 3 + q]; } m.geometry.attributes.at.needsUpdate = m.geometry.attributes.dim.needsUpdate = true;
   }
 
+  // the nearest trees of the groups, those that are pictures. A group is in order from where it was put in order, so its end is enough
+  nearest(x, y, up, R) {
+    const l = [], { at: A, dim: D } = this.first.attributes; for (const { n, at, dim, from } of this.lots) { if (!from) continue; const far = WOODS + Math.hypot(x - from[0], y - from[1]); for (let i = n - 1; i >= 0 && Math.hypot(at[i * 4] - from[0], at[i * 4 + 2] + from[1]) < far; i--) { const d = Math.hypot(at[i * 4] - x, at[i * 4 + 2] + y, at[i * 4 + 1] - up); if (d > R - SWAP && d < WOODS) l.push([d, i, at, dim]); } }
+    l.sort((a, b) => a[0] - b[0]); if (l.length > FIRST) l.length = FIRST; l.forEach(([, i, at, dim], k) => { for (let q = 0; q < 4; q++) A.array[k * 4 + q] = at[i * 4 + q]; for (let q = 0; q < 3; q++) D.array[k * 3 + q] = dim[i * 3 + q]; }); this.first.instanceCount = l.length; for (const a of [A, D]) { a.clearUpdateRanges(); a.addUpdateRange(0, l.length * a.itemSize); a.needsUpdate = true; }
+  }
+
   // Puts one tree among the models. How bare it is today decides what is drawn of it: leaves, twigs or both.
   plant([x, y, z, h, r, k], turn = 0, close = true, near = this.near) {
     const [leaf, wood, fine] = near[this.variant(x, y, k, h / r)], s = this.seed(x, y), red = (k & 8 ? 2 : 0) + (k >> 8) * 4, t = this.season.image.data, share = (row, q) => { const i = ((row * KINDS.length) + (k >> 8)) * 4 + q, late = i + ROWS * KINDS.length * 4; return t[i] + (t[late] - t[i]) * s; }, a = s * 6.283 + turn;
@@ -379,7 +388,8 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
 
   update(x, y, up = 0) {
     this.fall(x, y); this.arrange(x, y);
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) return this.shade.look(this, x, y); this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
+    if (this.version !== this.city.version) this.first.instanceCount = 0; this.next = true; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
     VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
     for (const p of this.near.flat()) p.begin();
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
