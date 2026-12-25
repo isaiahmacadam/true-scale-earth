@@ -4,6 +4,8 @@ This is how Vancouver is built and how every new city starts. Each stage has a c
 
 **Open for building now:** Vancouver and Victoria. For every other city, stage 0 is welcome, and it decides which city is next. [How the world grows](WORLD.md)
 
+**Before you start,** read the one page on [what lets all regions fit together](ONE_WORLD.md).
+
 ## The stages
 
 | Stage | What you make | It is done when |

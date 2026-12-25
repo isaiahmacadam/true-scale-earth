@@ -58,7 +58,8 @@ export class Skyline {
   // height of the water surface here, or null on land
   water(x, y) {
     if (!this.inCity(x, y)) return this.farGround(x, y) < 1 ? this.sea : null;
-    return this.t.ground(x, y) < this.sea - .25 && (this.t.shore?.(x, y) ?? -1e9) < this.sea ? this.sea : this.lake(x, y);      // sand and rock that stand out of the water are land
+    // a lake first: its bed can lie lower than the sea while its water stands higher
+    return this.lake(x, y) ?? (this.t.ground(x, y) < this.sea - .25 && (this.t.shore?.(x, y) ?? -1e9) < this.sea ? this.sea : null);      // sand and rock that stand out of the water are land
   }
   // a dock or a boardwalk that stands or floats in the water here
   dock(x, y) { if (!this.inCity(x, y)) return false; const w = this.water(x, y); return w !== null && !this.deck(x, y) && this.t.surface(x, y, w + 1) > w + .2; }

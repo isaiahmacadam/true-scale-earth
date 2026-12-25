@@ -40,8 +40,19 @@
   addEventListener('error', function (e) { var t = e.target, tag = t && t.tagName; if (tag === 'SCRIPT' || tag === 'LINK' && t.rel === 'stylesheet') { if (ours(t.src || t.href)) me.stale(); } else if (!alive && e.error instanceof SyntaxError && ours(e.filename)) me.fail(OLD, 0); }, true);
   addEventListener('load', function () { setTimeout(function () { if (!alive) me.stale(); }, 500); });      // all the page asked for has come or has failed, and the program did not start
   try { new PerformanceObserver(me.beat).observe({ type: 'resource' }); } catch (e) { /* the steps count without it */ }
+  // While the page itself is held up, by a graphics card that doesn't answer for example, nothing of the above can speak. So there is a line that shows by itself unless it is told every second to
+  // wait: the browser moves it without the page. HELD: seconds without a word from the page until it shows.
+  var HELD = 15, held = null, wait = null;
+  function hold() {
+    if (!held && document.body && document.body.animate) {
+      held = document.createElement('p'); held.id = 'held'; held.setAttribute('aria-hidden', 'true'); held.textContent = 'Still loading. This device is very busy right now, so nothing moves for a while. Closing other tabs and programs helps.';
+      held.style.cssText = 'position:fixed;z-index:100;top:16px;right:16px;margin:0;box-sizing:border-box;width:380px;max-width:calc(100vw - 32px);padding:16px 18px;font:500 17px/1.4 Figtree,system-ui,sans-serif;pointer-events:none;box-shadow:0 2px 18px rgba(0,0,0,.18);opacity:0;will-change:opacity;background:' + (document.documentElement.getAttribute('data-theme') === 'dark' ? '#14181b;color:#fff' : '#fff;color:#14181b');
+      document.body.appendChild(held); wait = held.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1, offset: .52 }, { opacity: 1 }], { duration: HELD * 2000, fill: 'forwards' });
+    }
+    if (wait) { wait.currentTime = 0; if (over || last || document.hidden) { held.parentNode.removeChild(held); held = wait = null; } }
+  }
   setInterval(function () {
-    if (over || last || document.hidden) return; idle++; total++;
+    if (held || !over && !last && !document.hidden) hold(); if (over || last || document.hidden) return; idle++; total++;
     if (idle === OFFER || soft && total === SLOW) { offered = true; say(why(), 2); } else if (idle === SAY && !offered) say(why());
   }, 1000);
 })();

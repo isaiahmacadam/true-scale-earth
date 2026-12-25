@@ -33,6 +33,8 @@
   "overture_release": "2026-12-16.0",
   "lidar_base": "https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/pointclouds_nuagespoints/BC/Lower_Mainland_2016/",
   "lidar_tiles": "lidar_tiles.txt",
+  "heights": "CGVD2013, by the specification of the scan, https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947. The scan file itself names no system",
+  "drives": "right",
   "sea_level": 0.0,
   "route": [[489, 260], [487, 193], [-301, 179], [-1203, 764], [1524, 70], [1996, -987], [-1154, -1612], [-439, -1456], [1100, -250], [1500, -400]],
   "tallest": {

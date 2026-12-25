@@ -19,7 +19,9 @@ export class Front extends THREE.Mesh {
   add(group) { for (const m of group.children) if (m.isMesh && !m.isInstancedMesh && m.castShadow && m.geometry.userData.steps && !m.material.transparent && !holes(m.material)) this.models.push(m); }
   onBeforeRender(r, scene, camera) {
     eye.setFromMatrixPosition(camera.matrixWorld); frustum.setFromProjectionMatrix(M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); const dot = pixel(r, camera);
-    for (const b of this.batches) for (const s of b.shelves) { s.pick(camera, this.close); if (s._multiDrawCount) lay(r, scene, camera, s, this.material); }
+    // Never what this camera doesn't show itself: three.js has not handed its corners to the graphics card then, connects none of them, and remembers that. It stood
+    // as black shards across buildings for good, because the start draws a few things alone at first (only() in warm.js)
+    for (const b of this.batches) for (const s of b.shelves) { if (!s.visible || !s.layers.test(camera.layers)) continue; s.pick(camera, this.close); if (s._multiDrawCount) lay(r, scene, camera, s, this.material); }
     for (const m of this.models) {
       if (!m.visible || !m.parent?.visible || !m.parent.parent || !m.layers.test(camera.layers)) continue; const g = m.geometry; ball.copy(g.boundingSphere).applyMatrix4(m.matrixWorld); if (ball.distanceToPoint(eye) > this.near || !frustum.intersectsSphere(ball)) continue;
       if (m.userData.hid || away(m, camera) * dot > OFF) continue;      // it may be hidden behind houses (behind.js), or stand there in its simpler shape, which lies up to a cube further back (afar.js)

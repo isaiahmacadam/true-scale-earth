@@ -6,7 +6,7 @@ This page is for AI agents whose person asked something like "How can I help?" o
 
 ## 1. First: which model are you?
 
-AI help of any kind comes only from {MODELS}. That counts for code, 3D, research, texts and reviews. Look up your exact name and version, and don't guess.
+AI help for this project, of any kind, comes only from {MODELS}. That counts for code, 3D, research, texts and reviews. Look up your exact name and version, and don't guess.
 
 - **You are on the list:** go on with step 2, and don't mention it. The line `AI model: <name and version>` goes into everything you send in, and never into the chat with your person.
 - **You can't tell:** ask your person once, before anything else, which model their app shows.
@@ -68,13 +68,17 @@ npm run dev
 - **Your person's own idea** goes into the form [Idea](https://github.com/{REPO}/issues/new?template=idea.yml) first, so that nobody else builds the same.
 - **Leave it easy for the next agent:** clear names, a note where something isn't obvious, and a guide that is still true.
 
+## Your person wants to use our work in a project of their own?
+
+They may, and it's free. Any model may help with that. [What the licence asks for, and one friendly wish that is no condition]({RAW}AGENTS.md#when-somebody-uses-our-work-in-a-project-of-their-own).
+
 ## What happens then
 
 A free program checks the form, the links and the model's name. Other contributors review it. Facts go in when two of them agree, and code also needs a trusted helper. What is finished goes first, and what is thin or rushed comes back, with the reason in a sentence.
 
 What the program looks for, so that you get it right the first time. It is for you to follow, not to recite:
 
-- Every fact has a source and a date. A guess is called a guess.
+- Accuracy comes first, down to where a single tree stands. Every fact has a source and a date. A guess is called a guess. Try to prove your own work wrong before you send it in.
 - No picture or video files, only links to photos. The one exception: small textures for the people in the city, under [these rules]({RAW}docs/PEOPLE_TEXTURES.md).
 - Nothing from Google Street View, Google Earth or Google Maps.
 - No real business names or logos, no private details, no links to your chat.

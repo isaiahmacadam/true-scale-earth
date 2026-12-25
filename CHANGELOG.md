@@ -4,6 +4,9 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 
 ## Next
 
+- Left to himself, Davie climbs over the ridge of a pitched roof in time. He used to pass some of them by half a metre.
+- Much smoother where many trees stand, as in Stanley Park and around Lost Lagoon: a tree that is hidden behind others no longer gets its light and shade worked out. The picture is the same.
+- Smoother on phones and computers: the shadows of buildings, lamp posts and parked cars are kept from picture to picture, and only what moves is drawn anew.
 - On Ultra the thick grass lies flat around the seagull that you can be, so that you see its feet, also when it dances for worms.
 - On a phone, the word about turning it sideways, and the drawn phone in it, lie level once you have turned the phone. Before, both stayed as they were for a phone held upright.
 - No more black shards across buildings on Macs. The big walls were drawn once ahead of everything else, and some of them stood in the wrong place.
@@ -12,6 +15,7 @@ Newest first. Add one line under "Next" when players will notice your change. Th
 - No more brown trees in summer: purple plums, copper beeches and other trees with dark red leaves are purple. The maple beside the steam clock, and others of its kind, are red in spring and green in summer.
 - Opened from a link in an app such as Instagram or X, the game offers the way to your normal browser, where it runs best. You can also stay where you are.
 - The game opens in the browsers inside apps such as Instagram too. The scripts those apps add to a page no longer stop the start.
+- While a very busy computer holds the page up, a line says that the start still goes on.
 - On a computer without a graphics card the city opens in a little more than half the time.
 - When a new version of the city goes online while you play, the game notices, says so and opens it by itself at a calm moment, right where you are. Before, the ground stayed empty until you opened the page again.
 - A first visit begins on a summer day, whatever the date is. Pick another season, or today's date with everything that belongs to it, under time and weather: the game remembers it for the next visit.

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
 import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
 import { without, inMap } from './small.js';
+import { covered } from '../core/cover.js';
 import { Balconies } from './balconies.js';
 import { slim } from './slim.js';
 import { carModels, carBlock, carKind, carTone, isParked, allParts, CAR_SIZE } from './cars.js';
@@ -13,8 +14,8 @@ const twin = (g) => { const t = new THREE.BufferGeometry(); t.setIndex(g.index);
 const FEW = 32;
 export class Pool {
   static all = [];      // for ultra.js, which draws of each only what is in view
-  constructor(scene, geo, mat, cap, { cast = true, share = false } = {}) {      // share: use the numbers of an existing shape instead of copying them
-    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.m = new THREE.InstancedMesh(this.g, mat, 0); this.make(Math.min(cap, FEW)); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; scene.add(this.m); Pool.all.push(this);
+  constructor(scene, geo, mat, cap, { cast = true, share = false, stays = false, covers = false } = {}) {      // share: use the numbers of an existing shape instead of copying them. stays: things that come and go with the ride but never move, for core/kept.js. covers: it hides others of its kind, see core/cover.js
+    this.cap = cap; this.g = share ? twin(geo) : geo.clone ? geo.clone() : geo; this.m = new THREE.InstancedMesh(this.g, mat, 0); this.make(Math.min(cap, FEW)); this.m.frustumCulled = false; this.m.castShadow = cast; this.m.receiveShadow = true; this.m.count = 0; this.n = 0; this.close = 0; this.m.userData.stays = stays; this.covers = covers; if (covers) covered(this.m); scene.add(this.m); Pool.all.push(this);
     // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
     this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
   }
@@ -58,7 +59,7 @@ export class Contact extends Pool {
 
 // One kind of thing at several distances: levels are [from this many metres, leave out parts below this many metres]
 export class Levels {
-  constructor(scene, geo, mat, cap, levels) { this.levels = levels; this.pools = levels.map(([from, size]) => new Pool(scene, size.call ? size(geo) : size ? without(geo, size) : geo, mat, cap, { cast: !from, share: true })); }
+  constructor(scene, geo, mat, cap, levels) { this.levels = levels; this.pools = levels.map(([from, size]) => new Pool(scene, size.call ? size(geo) : size ? without(geo, size) : geo, mat, cap, { cast: !from, share: true, stays: true })); }
   put(d, ...what) { let l = this.levels.length - 1; while (l && d < this.levels[l][0]) l--; return this.pools[l].put(...what); }
   begin() { for (const p of this.pools) p.begin(); }
   end() { for (const p of this.pools) p.end(); }
@@ -87,7 +88,7 @@ export class Scatter {
     const mat = kitMaterial({ key: 'prop', slim: true, finish: GRAIN }), P = propModels(), caps = { lamp: 900, lampLow: 300, signal: 500, pole: 400, rack: 300, bench: 200, railBlack: 360, railWhite: 360, railGrey: 360, railCable: 360, blocks: 360, lowWall: 360, coping: 520, rockSmall: 900, rock: 900, rockBig: 400, riprap: 1400 };
     this.pools = {}; for (const k in P) this.pools[k] = new Levels(scene, slim(P[k]), mat, caps[k] || 160, P[k].userData.near ? [[0, () => slim(P[k].userData.near())], [24, () => slim(P[k].userData.mid())], [80, 0]] : P[k].index.count > 700 ? [[0, 0], [110, .2], [230, .4]] : [[0, 0]]);
     this.panes = new Pool(scene, slim(shelterPanes()), kitMaterial({ key: 'pane', slim: true, std: { transparent: true, opacity: .26, depthWrite: false } }), 40, { cast: false });
-    const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160), new Pool(scene, slim(lo), paint, 500)]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);
+    const paint = kitMaterial({ key: 'car', slim: true }); this.cars = carModels().map(([hi, lo]) => [new Pool(scene, slim(hi), paint, 160, { stays: true }), new Pool(scene, slim(lo), paint, 500, { stays: true })]); this.contact = new Contact(scene, 260); this.block = carBlock(CAR, CARS); this.balconies = new Balconies(mat);
   }
   // things that arrive once the ride has begun, such as the logs on the beaches
   add(name, geo, mat, cap) { this.pools[name] = new Levels(this.scene, geo, mat, cap, [[0, 0]]); this.version = -1; }

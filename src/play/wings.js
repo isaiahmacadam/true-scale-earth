@@ -100,15 +100,19 @@ function edges(r, d = 2.5, wide = .9, up = .6) {
 }
 // Is the way there free of walls, in a low arc? The last bit counts too little to say, for it ends at a wall as often as not
 function open(r, x, y, z, p, d, n = 5) { for (let i = 1; i < n; i++) { const u = i / n; if (blocked(r, mix(x, p.x, u), mix(y, p.y, u), mix(z, p.z, u) + max(.2, 4 * u * (1 - u) * .35), d)) return false; } return true; }
+// How high the city stands there. The map of roofs knows one usual height for a house, and the ridge of a pitched roof is 2 to 5 m above that: so the roof itself counts too
+function summit(r, x, y) { return max(r.sky.top(x, y), r.city.roof?.(x, y, 1e3) ?? -1e9, r.skins?.top(x, y, r.z + 25, 40) ?? -1e9); }
 // Left to itself it looks further: over what is low enough to climb gently, and around the rest, to the side where it is lower
+const STRAIGHT = Array.from({ length: 11 }, (_, i) => 3 + i * 2.5);      // m, close enough together that no ridge slips through between two looks
 function ahead(r, f) {
-  const way = (a) => { let need = -1e9, up = 0; for (const d of [7, 13, 20, 28]) { const x = r.x + cos(r.a + a) * d, y = r.y + sin(r.a + a) * d, D = r.sky.deck(x, y); let top = r.sky.top(x, y); if (D && r.z > D[0] - 1.5) top = max(top, D[1]); const z = top + (top - r.t.ground(x, y) > 1 ? OVER_TOP : CLEAR); need = max(need, z); up = max(up, (z - r.z) / (d / PACE.glide)); } return [up, need]; };
-  const [up, need] = way(0); f.veer = 0; f.keep = max(f.under + CLEAR, need); if (up < STEEP) { f.side_ = 0; return; } f.keep = f.under + CLEAR; const l = min(way(.5)[0], way(1)[0]), q = min(way(-.5)[0], way(-1)[0]); f.side_ ||= l < q ? 1 : -1; f.veer = f.side_; if (min(l, q) > STEEP) f.keep = need;
+  const way = (a, at = [7, 13, 20, 28]) => { let need = -1e9, up = 0, must = -1e9; for (const d of at) { const x = r.x + cos(r.a + a) * d, y = r.y + sin(r.a + a) * d, D = r.sky.deck(x, y); let top = summit(r, x, y); if (D && r.z > D[0] - 1.5) top = max(top, D[1]); const tall = top - r.t.ground(x, y) > 1, z = top + (tall ? OVER_TOP : CLEAR); need = max(need, z); if (tall) must = max(must, z - .8); up = max(up, (z - r.z) / (d / PACE.glide)); } return [up, need, must]; };
+  const [up, need, must] = way(0, STRAIGHT); f.veer = 0; f.keep = max(f.under + CLEAR, need); f.must = must; if (up < STEEP) { f.side_ = 0; return; } f.keep = f.under + CLEAR; const l = min(way(.5)[0], way(1)[0]), q = min(way(-.5)[0], way(-1)[0]); f.side_ ||= l < q ? 1 : -1; f.veer = f.side_; if (min(l, q) > STEEP) f.keep = need;
 }
 // The height it was left at is the height it keeps: a long glide, then a few beats, and never twice the same
 function drift(r, f, dt) {
-  const chance = () => { const v = sin(f.t * 91.7 + r.x * 3.1 + r.y) * 43758.5; return v - Math.floor(v); }; if (!f.idle) { f.idle = true; f.hold = r.z + max(0, f.vz) * .5; f.flap = 0; f.slack = .8 + chance() * 1.4; f.keep = f.under + CLEAR; f.veer = f.side_ = 0; }
-  const d = max(f.hold, f.keep) - r.z; if (f.flap > 0) { f.flap -= dt; if (d < -.4) f.flap = 0; return [clamp(1 + d * .7, .9, 4), .8]; } if (d > f.slack) { f.flap = .9 + chance() * 1.5; f.slack = 1 + chance() * 2.6; } return [-DRIFT, 0];
+  const chance = () => { const v = sin(f.t * 91.7 + r.x * 3.1 + r.y) * 43758.5; return v - Math.floor(v); }; if (!f.idle) { f.idle = true; f.hold = r.z + max(0, f.vz) * .5; f.flap = 0; f.slack = .8 + chance() * 1.4; f.keep = f.under + CLEAR; f.veer = f.side_ = 0; f.must = -1e9; }
+  const d = max(f.hold, f.keep) - r.z; if (f.flap > 0) { f.flap -= dt; if (d < -.4) f.flap = 0; return [clamp(1 + d * .7, .9, 4), .8]; } if (d > f.slack || r.z < f.must) {      // it takes its time above open ground, not in front of a roof
+    f.flap = .9 + chance() * 1.5; f.slack = 1 + chance() * 2.6; } return [-DRIFT, 0];
 }
 
 // A short press of what takes off is a hop instead: up onto a bench, a wall, a railing, a bin, a car or a log in front of it, or else a

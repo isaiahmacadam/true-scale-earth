@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { U, patch } from '../core/shared.js';
+import { CLOSE, covered } from '../core/cover.js';
 import { Pool } from './scatter.js';
 import { Litter, AROUND, STEP } from './litter.js';
 import { GUST } from './drift.js';
@@ -199,7 +200,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .35);',
       after: (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat con_ = step(.5, vMapUv.x);'); if (soft) q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `float there_ = con_ > .5 ? alphaTest : ${THERE}; float edge_ = smoothstep(there_ - .08, there_ + max(fwidth(diffuseColor.a), .08), diffuseColor.a);
           // further off a leaf is smaller than a dot of the picture: then the spray covers its share of each dot
-          vec2 px_ = fwidth(vMapUv) * 1024.; edge_ = mix(edge_, min(1., diffuseColor.a * (con_ > .5 ? 1.6 : 2.2 * vFill)), smoothstep(6., 20., max(px_.x, px_.y))); ${SOFT('edge_ * vFade')}`); else q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `if (diffuseColor.a < (con_ > .5 ? alphaTest : ${THERE})) discard; diffuseColor.a = 1.;`); },
+          vec2 px_ = fwidth(vMapUv) * 1024.; edge_ = mix(edge_, min(1., diffuseColor.a * (con_ > .5 ? 1.6 : 2.2 * vFill)), smoothstep(6., 20., max(px_.x, px_.y))); ${SOFT('edge_ * vFade')} ${CLOSE}`); else q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `if (diffuseColor.a < (con_ > .5 ? alphaTest : ${THERE})) discard; diffuseColor.a = 1.;`); },
     });
     const woodMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { key: 'wood', shadowAt: 'vW + vec3(0., 9., 0.)', vPars: `${uni}attribute vec4 kit;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\nvarying float vSeed;`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_;`, fPars: `varying float vSeed; ${BARK}`, fColor: `vec2 rd_ = normalize(N.xz + 1e-4), side_ = vec2(vW.x + vW.z, vW.x - vW.z) * .9; float half_ = smoothstep(.35, .65, .5 + rd_.x * rd_.y), far_ = distance(vW, cameraPosition); vec3 bk = mix(texture(uSurf, vec3(side_.x, vW.y * .7, 14.)).rgb, texture(uSurf, vec3(side_.y, vW.y * .7, 14.)).rgb, half_); float deep_ = dot(bk, vec3(.4));
       // furrows are dark, and the damp side to the north has moss on it
@@ -214,7 +215,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
       diffuseColor.a *= vFade; if (diffuseColor.a < .01) discard; occ = mix(.7, 1., vShade) * ${CROWN('vW')}; occS = .2; gloss = .3;`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .4);',
     });
-    this.near = models.map((m) => [new Pool(scene, m.leaf, leafMat, 260), new Pool(scene, m.wood, woodMat, 260), ...(m.fine ? [new Pool(scene, m.fine, fineMat, 260)] : [])]);
+    this.near = models.map((m) => [new Pool(scene, m.leaf, leafMat, 260, { covers: true }), new Pool(scene, m.wood, woodMat, 260, { stays: true }), ...(m.fine ? [new Pool(scene, m.fine, fineMat, 260)] : [])]);
     // the shadow follows the season too
     const dark = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .42, side: THREE.DoubleSide }); dark.customProgramCacheKey = () => 'leafshade';
     dark.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;').replace('#include <alphatest_fragment>', `if (diffuseColor.a < (vMapUv.x > .5 ? alphaTest : ${THERE})) discard;`); Object.assign(q.uniforms, year, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}\n${YEAR}\nattribute float pick; attribute vec4 tone; varying float vFill;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', 'sd_ = tone.x;')} ${CARD} vFill = fill_;`); }; const thin = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .3, side: THREE.DoubleSide }); thin.customProgramCacheKey = () => 'twigshade';
@@ -256,7 +257,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
             full_ = on_.x;
           }
           if (pic_.a * vFade < .03) discard;
-          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1.08, 1., con * full_)) * vFade);`);
+          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1.08, 1., con * full_)) * vFade); ${CLOSE}`);
       },
       // The numbers from here on are measured, not chosen: they bring the card closest to the model over the year and in five lights (tools/check-trees.mjs).
       fColor: `vec3 ln = tn.rgb * 2. - 1.; ln.x *= 1. - 2. * vFlip; vec2 side_ = mix(vec2(dot(vW - vRoot, vRt) / vTall * 1.6, vC.y - .45), ln.xy, max(full_, con) * .999); vec3 fN = normalize(vRt * side_.x + cross(vTo, vRt) * side_.y + vTo * sqrt(max(.05, 1. - dot(side_, side_)))); fN = normalize(mix(vRt * side_.x * .77 + vec3(0., 1.42, 0.) + vTo * .15, fN, max(full_, con * step(.5, full_)))); float up_ = clamp(vC.y, 0., 1.), wood_ = smoothstep(.92, .99, tn.b), in_ = mix(1., mix(pow(min(1., tn.b / .9), mix(1., 1.56, con)), mix(.55, 1.2, con), wood_), full_); in_ = mix(in_, 1., .6 * petal_); N = fN;
@@ -301,7 +302,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
       if (x < low[0]) low[0] = x; if (x > high[0]) high[0] = x; if (z < low[1]) low[1] = z; if (z + h > high[1]) high[1] = z + h; if (-y < low[2]) low[2] = -y; if (-y > high[2]) high[2] = -y;
     } const bb = new THREE.Box3(new THREE.Vector3(...low), new THREE.Vector3(...high));
     g.setAttribute('at', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim', new THREE.InstancedBufferAttribute(dim, 3)); g.instanceCount = n; g.boundingSphere = bb.expandByScalar(8).getBoundingSphere(new THREE.Sphere());
-    const m = new THREE.Mesh(g, this.farMat); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); g.addEventListener('dispose', () => this.lots.delete(lot)); return m;
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, c: g.boundingSphere.center, box: bb, from: null }; this.lots.add(lot); g.addEventListener('dispose', () => this.lots.delete(lot)); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far

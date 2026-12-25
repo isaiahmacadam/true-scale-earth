@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { NOW, about, spots, tell } from '../tools/about.mjs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
-import { answers, claims, free, give, read, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
+import { answers, claims, free, give, read, lowered, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const task = (id, o = {}) => read(`town/old/${id}`, `# ${id}\n\n- State: ${o.state || 'open'}\n- Size: ${o.size || 'small'}\n- Reach: ${o.reach || 'area'}\n- 3D: ${o.three || 'no'}\n${o.by ? `- By: ${o.by}\n` : ''}- After: ${o.after || 'nothing'}\n- Files: ${o.files || `\`packs/town/old/${id}.csv\``}\n\nText.\n\n## Done when\n\n- [ ] It is.\n`);
 
@@ -57,6 +57,10 @@ test('"I want to build Kitsilano" leads to what is free there, and an unknown na
   const kits = find('Kitsilano'); assert.equal(kits.places.length, 1); assert.ok(kits.tasks.length && kits.tasks.some((t) => !/kitsilano/i.test(t.id + t.title)), 'also by where it is on the map'); assert.deepEqual(find('kitsilano', { held: new Map([[ids(kits)[0], {}]]) }).taken.map((t) => t.id), ids(kits).slice(0, 1));
   assert.deepEqual(find('victoria').places.map((p) => p.id), ['victoria']); assert.match(find('Gastown').places[0].now, /on the map already/); assert.match(find('Seattle').places[0].now, /open data/); assert.deepEqual(ids(about('boats', { regions: [], tasks: [task('better-boat')] })), [task('better-boat').id]);
   for (const r of all.regions) for (const c of r.cities) for (const p of c.places || []) assert.ok(NOW[p.state], p.state); assert.match(tell('Tokyo', find('Tokyo'), 'a/b'), /open data[\s\S]+template=idea\.yml/); assert.deepEqual(find('?!').tasks, []);
+});
+test('a better source replaces a weaker one, and never the other way round', () => {
+  const box = [[0, 0], [10, 0], [10, 10], [0, 10]], city = (all, pier) => ({ town: { areas: [{ name: 'Town', outline: 'all', label: all }, ...(pier ? [{ name: 'Pier', outline: box, label: pier }] : [])] } });
+  assert.deepEqual(lowered(city('mapped', 'estimated'), city('measured', 'measured')), []); assert.deepEqual(lowered(city('mapped', 'estimated'), city('mapped')), [], 'the whole town is surer than the pier was'); assert.match(lowered(city('mapped', 'measured'), city('mapped'))[0], /Pier: was measured and would be mapped/); assert.match(lowered(city('measured'), city('estimated'))[0], /report with a link/); assert.match(lowered(city('mapped'), {})[0], /gone/);
 });
 test('answers are counted for each ask', () => { const q = (id) => ({ body: `### Ask\n\n${id}\n\n### Answer\n\nx` }), n = answers([q('a/scan/-3_4'), q('a/scan/-3_4'), q('b/story/x'), { body: null }]); assert.equal(n.get('a/scan/-3_4'), 2); assert.equal(n.get('b/story/x'), 1); });
 test('facts about a street are complete, and never from a map that we may not use', () => {

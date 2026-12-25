@@ -55,6 +55,16 @@ test('left to itself it glides on, beats its wings now and then, and never comes
   const r = gull(AT.x, AT.y, 3.1), f = r.fl; fly(r, 1.2, { hop: true }); let n = 0; while (r.z - f.under > .5 && n++ < 900) fly(r, 1 / 60, { go: -1 }); fly(r, 2, {}); assert.ok(!f.up, 'let go just above the ground, it still lands');
 });
 
+test('left to itself it clears the ridge of a pitched roof, which stands higher than the map of roofs says', () => {
+  const roofs = new Set([...city.roofs.values()].flat().filter((f) => f.tri)); let n = 0;
+  for (const f of roofs) {
+    let x = 0, y = 0, top = -1e9; for (let i = 0; i < f.tri.length; i += 3) if (f.tri[i + 2] > top) [x, y, top] = f.tri.slice(i, i + 3); if (top < sky.top(x, y) + 1.5) continue;
+    for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4, X = x - Math.cos(a) * 40, Y = y - Math.sin(a) * 40; if (sky.top(X, Y) > top - 3) continue; const r = gull(X, Y, a); Object.assign(r, { z: top + .5, v: 8.6 }); Object.assign(r.fl, { up: true, since: 5, wet: null }); let low = 99; for (let i = 0; i < 60 * 9; i++) { fly(r, 1 / 60, {}); const h = city.roof(r.x, r.y, 1e3); if (h > -1e9 && i > 150) low = Math.min(low, r.z - h); }      // it was put down beside other houses, the first metres don't count
+      n++; assert.ok(low > 1.2, `${low.toFixed(1)} m above a roof, from direction ${k}`); }
+  }
+  assert.ok(n > 3, `${n} flights`);
+});
+
 test('it is slow enough to land on a lamp, and turns back at the edge of the map', () => {
   const r = gull(AT.x, AT.y, 3.1); fly(r, 1.2, { hop: true, go: 1 }); const lamp = { x: r.x + Math.cos(r.a) * 8, y: r.y + Math.sin(r.a) * 8, z: r.z - 1, lamp: true }; r.fl.spots = () => [lamp]; fly(r, 5, { go: -1 }); assert.equal(r.fl.perch, lamp); assert.ok(hypot(r.x - lamp.x, r.y - lamp.y) < .1 && abs(r.z - lamp.z) < .1);
   fly(r, .5, { go: 1 }); assert.ok(r.fl.up, 'W leaves it again'); r.fl.spots = null; const e = sky.e; r.x = e[0] + 90; r.a = Math.PI; r.z = 60; fly(r, 12, { go: 1 }); assert.ok(r.x > e[0] + 16 && abs(r.a) < 2, 'turned back'); r.x = NaN; free(r); assert.ok(Number.isFinite(r.x + r.y), 'and is never lost');

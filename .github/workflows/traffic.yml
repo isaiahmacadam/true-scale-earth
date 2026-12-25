@@ -1,8 +1,8 @@
-# Every six hours: is the free hosting still big enough? When it fails, GitHub sends a mail to the maintainer.
+# Every two hours: is the free hosting still big enough? When it fails, GitHub sends a mail to the maintainer.
 name: Traffic
 on:
   schedule:
-    - cron: '40 */6 * * *'
+    - cron: '40 */2 * * *'
   workflow_dispatch:
     inputs:
       rides:

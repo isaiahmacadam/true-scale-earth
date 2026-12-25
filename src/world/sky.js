@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Time of day, sky dome, sun, stars, clouds, weather blending and the environment map.
 import * as THREE from 'three';
+import { Kept, SPARE } from '../core/kept.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { U, COMMON } from '../core/shared.js';
 import { instant, moon, sun } from '../life/calendar.js';
@@ -31,7 +32,7 @@ export class Sky {
     // tall towers stand well outside the shadow range: raise the caster ceiling
     const up = s.updateMatrices.bind(s), dir = new THREE.Vector3();
     s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.dot = (c.right - c.left) / s.mapSize.x; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; const more = this.veil ? (cam.matrixWorld.elements[13] + LOW - c.position.y) / dir.y : 380; c.position.addScaledVector(dir, more); c.far = Math.max(60, c.far + more); c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
-    scene.add(this.sun);
+    scene.add(this.sun); this.kept = new Kept(renderer, scene, this.sun);
     // Drawn after everything solid, at the farthest depth, so it only costs where the sky is really in view.
     const dome = (f, env) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: !env, uniforms: U, vertexShader: env ? 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 10., 1.); }' : `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.);
       #ifdef USE_REVERSED_DEPTH_BUFFER
@@ -76,7 +77,7 @@ export class Sky {
     const moon = e < -2, up = lune.up > .12 && lune.lit > .15; U.uMoon.value.copy(lune.dir); U.uMoonLit.value = lune.waxing ? lune.lit : -lune.lit; const sd = moon ? up ? lune.dir : new THREE.Vector3(-.45, .62, .5).normalize() : dir; U.uSun.value.copy(dir);
     this.sun.position.copy(sd); this.sun.color.copy(moon ? C('#8fa8d8') : new THREE.Color(...air.sun)); this.sun.intensity = moon ? (up ? .05 + .42 * lune.lit : .05) * (1 - grey) * night : num(2) * sunLeft(grey) * 1.05; if (this.sun.intensity < .002) this.sun.intensity = 0; U.uSunCol.value.copy(this.sun.color).multiplyScalar(moon ? 0 : num(2));
     this.shadeDir = sd; this.veil = veil; if (veil > 0) { this.shadeDir = new THREE.Vector3(dir.x * LEAN, 1, dir.z * LEAN).normalize(); this.sun.position.copy(this.shadeDir); this.sun.color.setRGB(.96, 1, 1.03); this.sun.intensity = l * amb * (1 - .28 * this.rain) * VEIL * veil; }
-    const s = this.sun.shadow, dots = veil > 0 ? Math.max(512, this.sharp / 4) : this.sharp; if (s.mapSize.x !== dots) { s.mapSize.set(dots, dots); s.map?.dispose(); s.map = null; s.normalBias = veil > 0 ? .2 : .05; } s.camera.far = U.uSunFar.value = this.wide;
+    const s = this.sun.shadow, dots = Math.min(this.renderer.capabilities.maxTextureSize / 2, (veil > 0 ? Math.max(512, this.sharp / 4) : this.sharp) * (1 + 2 * SPARE)); if (s.mapSize.x !== dots) { s.mapSize.set(dots, dots); s.map?.dispose(); s.map = null; s.normalBias = veil > 0 ? .2 : .05; } s.camera.far = U.uSunFar.value = this.wide;
     m.power = air.power; m.white.fromArray(white); m.lamp.copy(sd); m.moonlight.copy(C('#8fa8d8')).multiplyScalar(moon && up ? .10 * lune.lit * night : 0);
     // under a low sun most of a city lies in shade, and the eye opens up for it
     const low = THREE.MathUtils.smoothstep(e, -5, 2) * (1 - THREE.MathUtils.smoothstep(e, 8, 26));

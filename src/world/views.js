@@ -3,6 +3,7 @@
 // picture. Of a list with many triangles only what is in the picture is drawn.
 import * as THREE from 'three';
 import { Pool } from './scatter.js';
+import { covered } from '../core/cover.js';
 
 const TURN = .04, MOVE = 1, FEW = 12e3;      // by how much the view turns (radians) or moves (m) before what it shows is picked anew, and with how many corner numbers together a list is worth it
 // Takes a mesh out for good. Its shape shares lists with others: those stay, all else is given back
@@ -13,7 +14,7 @@ const eye = new THREE.Vector3(), dir = new THREE.Vector3(), clip = new THREE.Mat
 class View {
   constructor(p, scene) {
     this.p = p; const g = this.g = new THREE.BufferGeometry(); g.setIndex(p.g.index); for (const k in p.g.attributes) if (k !== 'tone') g.setAttribute(k, p.g.attributes[k]); if (!p.g.boundingSphere) p.g.computeBoundingSphere(); g.boundingSphere = p.g.boundingSphere; this.size = p.g.boundingSphere.center.length() + p.g.boundingSphere.radius;
-    const m = this.m = new THREE.InstancedMesh(g, p.m.material, 0); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = p.m.receiveShadow; m.renderOrder = p.m.renderOrder; this.room = 0; scene.add(m); this.own = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; };
+    const m = this.m = new THREE.InstancedMesh(g, p.m.material, 0); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = p.m.receiveShadow; m.renderOrder = p.m.renderOrder; this.room = 0; if (p.covers) covered(m); scene.add(m); this.own = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; };
   }
   // has something in the full list changed since the last look?
   stale() { const { instanceMatrix: a } = this.p.m, b = this.p.tone; return a !== this.a || a.version !== this.va || b.version !== this.vb; }

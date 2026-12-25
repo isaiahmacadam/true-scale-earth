@@ -4,6 +4,8 @@
 
 **How sure are you?** What did you measure, what is a guess, and do you know this place yourself?
 
+**Tried to prove it wrong:** <!-- If a place changed: five things you looked up again, against which source, and what came out, such as "height 12.4 m, scan 12.1 m". CONTRIBUTING.md, "Try to prove it wrong" -->
+
 **Accuracy level**, for a building: 1 structure, 2 appearance, 3 detail, 4 photo model
 
 **AI model:** <!-- Every AI that helped, with its version, such as Claude Opus 5.6, or "none". It must be in APPROVED_MODELS.md -->

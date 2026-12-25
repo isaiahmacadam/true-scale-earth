@@ -12,7 +12,7 @@
    "state": "core-started",
    "maintainer": "isaiahmacadam",
    "position": "EPSG:3157",
-   "heights": "As in the federal scan of 2016. The scan file doesn't name its height system, so check it before joining another city.",
+   "heights": "CGVD2013, by the specification of the federal scan of 2016. The scan file itself names no height system, so compare a few heights before joining another city.",
    "places": [
     {
      "id": "downtown",

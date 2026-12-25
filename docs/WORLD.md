@@ -5,6 +5,7 @@
 **Then every place climbs, step by step.** The levels are under [How accurate is a building?](../CONTRIBUTING.md#how-accurate-is-a-building): structure, appearance, detail, photo model.
 
 - One step fits one ask. When it is done, the list offers the next one by itself: `tools/next-steps.mjs` reads the gaps in the city files.
+- A better source may replace a weaker one at any time. Every place keeps its source and how sure we are.
 - A step replaces only what it improves. Never make a place less accurate, and never slower than the [budgets](PATTERNS.md#budgets) allow.
 - The older version stays in the project's history, so every step can be taken back.
 - Places that many people visit, and those furthest behind, come first.

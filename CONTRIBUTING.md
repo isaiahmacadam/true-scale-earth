@@ -111,6 +111,18 @@ The same checks run by themselves on every pull request, free of charge. `main` 
 - [ ] If you changed how something is drawn, do the [efficiency pass](#efficiency-pass) and paste its table. If you have a graphics card, add the frame rate before and after, and your device. It may cost at most 5%, and the [budgets](docs/PATTERNS.md#budgets) are firm.
 - [ ] Menus work with a keyboard, text is easy to read, and movement respects "reduce motion".
 
+## Try to prove it wrong
+
+Accuracy comes first, so whoever builds a place tests it like somebody who doubts it. Agents do this by themselves, before the work is sent in.
+
+1. **Which data is there?** Look for official lists, scans and maps of what you built: outlines, heights, trees, lamps, crossings. What they know is used, not drawn by eye.
+2. **Compare all of it.** `python tools/check_shapes.py <city>` holds buildings and ground against the laser scan, `python tools/check_lists.py <city>` holds trees and lamps against the city's lists. Your place must not add a line to what they find on `main`.
+3. **Then pick five things at random,** not the five you are sure of: a height, a position, a colour, a number of windows, a tree. Go back to the source, not to your notes, and try to show that each is wrong. Is it a small piece? Then take everything there is. How far off is still right stands in [One world](docs/ONE_WORLD.md#shapes-match-what-was-measured).
+4. **One was wrong? Repair it, look for the same mistake in the rest, and pick five new ones,** until five in a row are right. It was wrong before you came? Repair it too, or report it, and don't count it as right.
+5. **Write down the last five** in the pull request, each with its source and both values: "height of the corner house 12.4 m, scan 12.1 m". Something can't be checked? Say so and mark it as an estimate. That is a good answer.
+
+A reviewer repeats one of the five, and the two checks run again on GitHub.
+
 ## Efficiency pass
 
 Every AI model does this as a step of its own, once the work looks right and before it is submitted. People are welcome to do it too. It is only needed when you changed what is drawn or what gets downloaded.
@@ -145,11 +157,11 @@ Each building climbs these levels one at a time. Say in your pull request which 
 1. **Structure:** outline, height and roof shape from a laser scan.
 2. **Appearance:** real colours and materials, checked against a dated photo or record.
 3. **Detail:** real windows, shop fronts and roof parts.
-4. **Photo model:** a model computed from many photos, placed in real coordinates and compared with the laser scan. Write down the largest difference you found.
+4. **Photo model:** a model computed from many photos ([photogrammetry](docs/DATA_SOURCES.md#photogrammetry)), placed in real coordinates and compared with the laser scan. Write down the largest difference you found.
 
 ## Keep it true
 
-People use this game to get to know real places, so nobody may misrepresent one. Every place is welcome, also a small town without a laser scan.
+People use this game to get to know real places, so nobody may misrepresent one. Every place is welcome, also a small town without a laser scan. [One world, many regions](docs/ONE_WORLD.md) says on one page what lets all of them fit together.
 
 **How sure are we?** `public/places.json` gives every area one label, and the game can show it:
 
@@ -164,6 +176,7 @@ Look for a scan before you settle for less. Canada publishes [free ones](https:/
 **The rules**
 
 - **Shapes:** `python tools/check_shapes.py <city>` downloads the official scan and compares. The middle roof height of a building may be at most 2 m off, and 95% of the open ground at most 1 m.
+- **Trees and lamps:** where the city publishes a list, they stand where it says. `python tools/check_lists.py <city>` compares: in no square of 100 m may more than a quarter be missing.
 - **Sizes:** every kind of object has a normal size in [tools/classes.json](tools/classes.json), so a house can't be as small as a car. Players can only ride the vehicles listed there.
 - **Exceptions:** a real thing that breaks a rule, such as a giant roadside statue or a tower newer than the scan, goes in `cities/<city>/exceptions.json` with a reason, a source and a date.
 - **Facts:** each one has a source and a date, or is marked as a guess.
@@ -268,6 +281,14 @@ Open an issue with the form "I want to help" first, so that two people don't bui
    A finished city must stay under 500 MB.
 
 Some steps still contain rules made for Vancouver, such as which neighbourhoods have brick buildings. Move such a rule into the city's own folder when you need a different one.
+
+## Using it in something of your own
+
+Go ahead. It is free, also for paid work, and you don't have to ask.
+
+**What the licences ask for:** the credit "Created by Isaiah Macadam" stays where people can see it, with its link, and your version says that it is a changed one. If you publish something with our code in it, also as a website, its whole source code is open to its users under the same licence, not only the part that came from here. So whoever buys it may pass it on. A game engine such as Unreal or Unity is excepted. City data that you changed and publish is shared under its own licence. What you use only for yourself asks for nothing. The exact words count: [code](LICENSE), [two additional terms](LICENSE-EXCEPTION.md), [city data](LICENSE-DATA.md). Models of public artworks, and what others made, are listed in [CREDITS.md](CREDITS.md).
+
+**What we'd love, and nobody has to do:** did you make something better, such as a smoother wave or a truer tree? Send it back here, so that everyone who builds on it gets it too. Your agent may offer that once, after you used a large part. It is a friendly question and no more, and it isn't meant for people who have already given something.
 
 ## Licence of what you submit
 

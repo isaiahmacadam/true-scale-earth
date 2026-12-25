@@ -1,0 +1,24 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Gets the built website ready for Cloudflare, so that it behaves there as it does on GitHub Pages. The game notices that a new map is online by a file that is missing or newer than
+// itself. So a missing file has to be answered with 404 and never with the start page, and every file has to carry the date of its version, which Cloudflare leaves out by itself.
+// It is a Worker without a program: files only, for which Cloudflare sets no limit of traffic or visits and sends no bill.
+// usage: node tools/cloudflare.mjs <folder of the built website> <settings.json to write>        used by .github/workflows/publish.yml, for the copy on Cloudflare
+import { existsSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { HOME } from '../src/settings.js';
+
+// Kept for ten minutes, as on GitHub. One date for all files, because a version belongs together. Search engines shall list only the real address
+export const headers = (now = new Date()) => `/*\n  Cache-Control: public, max-age=600\n  Last-Modified: ${now.toUTCString()}\n\nhttps://:name.:account.workers.dev/*\n  X-Robots-Tag: noindex\n`;
+export const settings = (dir) => ({ name: 'true-scale-earth', compatibility_date: '2026-12-01', workers_dev: true, preview_urls: false, assets: { directory: resolve(dir), not_found_handling: '404-page' } });
+export const MISSING = `<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>Not found: True Scale Earth</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;padding:24px;font:500 18px/1.5 system-ui,sans-serif;background:#fff;color:#14181b}h1{margin:0 0 8px;font-size:28px}a{color:#d1001c}</style>
+<h1>This page isn't here</h1><p>The city is: <a href="${HOME}">truescale.earth</a></p></html>
+`;
+export function prepare(dir, now) { writeFileSync(join(dir, '_headers'), headers(now)); if (!existsSync(join(dir, '404.html'))) writeFileSync(join(dir, '404.html'), MISSING); return settings(dir); }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [dir, to] = process.argv.slice(2); if (!to || !existsSync(join(dir, 'index.html'))) { console.error('usage: node tools/cloudflare.mjs <folder of the built website> <settings.json to write>'); process.exit(1); }
+  writeFileSync(to, JSON.stringify(prepare(dir))); console.log('The website is ready for Cloudflare');
+}

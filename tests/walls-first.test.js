@@ -15,7 +15,11 @@ test('what has holes or lets light through never hides anything', () => {
   const front = new Front([]), g = house(0, 100, (s) => { s.lace.box(20, 1, 20, { c: '#333' }, 0, 31, -100); s.glass.box(20, 3, 20, { c: '#333' }, 0, 34, -100); }); front.add(g); assert.ok(g.children.length > 2); assert.equal(front.models.length, 1); assert.equal(holes(facadeMaterial()) || holes(groundMaterial()), false);
 });
 test('of the city\'s walls only the blocks close by are drawn ahead', () => {
-  const shelf = { _multiDrawCount: 0, matrixWorld: new THREE.Matrix4(), modelViewMatrix: new THREE.Matrix4(), geometry: { drawRange: {} }, pieces: [50, 300, 1900], pick(c, wanted) { this._multiDrawCount = this.pieces.filter((z) => wanted({ box: new THREE.Box3(new THREE.Vector3(-9, 0, -z - 9), new THREE.Vector3(9, 9, -z)) })).length; } };
+  const shelf = { visible: true, layers: new THREE.Layers(), _multiDrawCount: 0, matrixWorld: new THREE.Matrix4(), modelViewMatrix: new THREE.Matrix4(), geometry: { drawRange: {} }, pieces: [50, 300, 1900], pick(c, wanted) { this._multiDrawCount = this.pieces.filter((z) => wanted({ box: new THREE.Box3(new THREE.Vector3(-9, 0, -z - 9), new THREE.Vector3(9, 9, -z)) })).length; } };
   const front = new Front([{ shelves: [shelf] }]); assert.deepEqual(drawn(front).map(([, n]) => n), [2]); front.near = 20; assert.equal(drawn(front).length, 0);
+});
+test('walls that this camera does not show are not drawn ahead either', () => {
+  const shelf = { visible: true, layers: new THREE.Layers(), _multiDrawCount: 1, matrixWorld: new THREE.Matrix4(), modelViewMatrix: new THREE.Matrix4(), geometry: { drawRange: {} }, pick() {} }, front = new Front([{ shelves: [shelf] }]); assert.equal(drawn(front).length, 1);
+  camera.layers.set(9); assert.equal(drawn(front).length, 0, 'the start draws a few things alone like this, see only() in core/warm.js. Their corners would never be connected'); camera.layers.set(0); shelf.layers.mask = 0; assert.equal(drawn(front).length, 0); shelf.layers.set(0); shelf.visible = false; assert.equal(drawn(front).length, 0);
 });
 test('a building that waits for its material hides nothing behind it', () => { const front = new Front([]), g = house(0, 100); front.add(g); assert.equal(drawn(front).length, 1); const m = front.models[0], was = m.layers.mask; m.layers.mask = 0; assert.equal(drawn(front).length, 0, 'the start keeps things back like this, see core/warm.js'); m.layers.mask = was; assert.equal(drawn(front).length, 1); });

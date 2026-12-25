@@ -7,11 +7,15 @@ A wrong map system is easy to pick and hard to see: feet instead of metres, a we
 or a grid for the next zone that turns north by several degrees. Everything built on it would have to be built again."""
 import json, math, re, sys
 from pathlib import Path
+import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 STRETCH = .001      # a metre on the map may differ from a real one by 0.1%, 1 m in a kilometre
 TURN = 3.0          # degrees between the map's north and true north
 CORE = 10_000       # m, no side of the first area may be longer
+MIDDLE = 23.5       # degrees of latitude on both sides of the equator without a summer and a winter
+SHARED = 100_000    # m2, what two cities may both cover: map grids don't meet in one straight line
+NOT_SEA = r"ellipsoid|WGS ?-?84|GRS ?-?80|\bGPS\b|above ground|unknown"
 SOURCES = ("what", "name", "by", "surveyed", "licence", "url", "area")
 CLOSED = r"non[- ]?commercial|no[- ]?deriv|\bNC\b|\bND\b|share[- ]?alike|\bBY-SA\b|all rights reserved"
 
@@ -46,7 +50,31 @@ def wrong_place(c):
     try:
         from zoneinfo import ZoneInfo; ZoneInfo(c["where"]["tz"])
     except Exception: out.append(f"where: {c['where'].get('tz')} is not a time zone, it looks like America/Vancouver")
+    if len(str(c.get("heights", ""))) < 4 or re.search(NOT_SEA, str(c["heights"]), re.I): out.append("heights: must name the system above sea level that they are measured from, such as CGVD2013 or EGM2008. Heights above an ellipsoid (WGS 84, plain GPS) can be 100 m off")
+    if c.get("drives") not in ("left", "right"): out.append("drives: says on which side of the road people drive there, left or right")
+    out += wrong_seasons(c.get("seasons") or {}, c["where"]["lat"])
     if c["where"].get("clock") not in (12, 24): out.append("where: clock says how people there write the time, 12 for 8:33 PM or 24 for 20:33")
+    return out
+
+
+def wrong_seasons(days, lat):
+    """Summer in July is right for Vancouver and wrong for Sydney."""
+    if abs(lat) < MIDDLE: return []
+    warm = lambda d: 152 <= d <= 273                       # June to September
+    cold = lambda d: d >= 335 or d <= 90                   # December to March
+    fits = {"Summer": warm, "Winter": cold} if lat > 0 else {"Summer": cold, "Winter": warm}
+    return [f"seasons: {k} on day {days.get(k)} of the year doesn't fit a place {'north' if lat > 0 else 'south'} of the equator" for k, ok in fits.items() if not (isinstance(days.get(k), int) and 1 <= days[k] <= 366 and ok(days[k]))]
+
+
+def wrong_neighbours(c, others):
+    """Two cities may touch, but no piece of ground belongs to both."""
+    from pyproj import Transformer
+    from shapely import box, segmentize, transform
+    out, own = [], box(*c["extent"])
+    for o in others:
+        to = Transformer.from_crs(o["crs"], c["crs"], always_xy=True); theirs = transform(segmentize(box(*o["extent"]), 500), lambda p: np.column_stack(to.transform(p[:, 0], p[:, 1])))
+        both = own.intersection(theirs).area
+        if both > SHARED: out.append(f"extent: {both / 1e6:.2f} km2 belong to {o['name']} already. Let the two only touch")
     return out
 
 
@@ -63,8 +91,10 @@ def wrong_sources(sources):
 
 
 def main(city):
-    folder = ROOT / "cities" / city; wrong = [f"city.json, {w}" for w in wrong_place(json.loads((folder / "city.json").read_text()))] + [f"sources.json, {w}" for w in wrong_sources(json.loads((folder / "sources.json").read_text()))]
-    print("\n".join(f"WRONG {w}" for w in wrong) or f"ok    {city} lies in the right place, at its true size, and its sources may be used"); return 1 if wrong else 0
+    folder = ROOT / "cities" / city; c = json.loads((folder / "city.json").read_text()); place = wrong_place(c)
+    if not place: place = wrong_neighbours(c, [json.loads(f.read_text()) for f in sorted(folder.parent.glob("*/city.json")) if f.parent != folder and not f.parent.name.startswith("area-") and "TODO" not in f.read_text()])
+    wrong = [f"city.json, {w}" for w in place] + [f"sources.json, {w}" for w in wrong_sources(json.loads((folder / "sources.json").read_text()))]
+    print("\n".join(f"WRONG {w}" for w in wrong) or f"ok    {city} lies in the right place, at its true size, fits beside the other cities, and its sources may be used"); return 1 if wrong else 0
 
 
 if __name__ == "__main__":

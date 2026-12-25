@@ -1,0 +1,33 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+// Shadows that are kept: whatever stands still is drawn once, whatever moves in every picture, and a map that no longer fits is drawn anew.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { Kept, Still, covers } from '../src/core/kept.js';
+
+const box = () => { const m = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()); m.castShadow = true; m.updateMatrixWorld(); return m; };
+const light = (wide = 100) => { const c = new THREE.OrthographicCamera(-wide / 2, wide / 2, wide / 2, -wide / 2, 1, 500); c.position.set(0, 300, 0); c.lookAt(0, 0, 0); c.updateMatrixWorld(); return c; };
+const map = (c, room = 6) => ({ wide: c.right - c.left, room, at: c.position.clone(), turn: c.quaternion.clone() });
+
+test('a change of place, of copies, of shape or of being there at all is noticed', () => {
+  const home = new THREE.Group(), o = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2); home.add(o); home.updateMatrixWorld(true); const s = new Still(o, 0), again = (f) => { assert.ok(s.same(o)); f(); assert.ok(!s.same(o)); s.look(o, 1); };
+  again(() => { o.position.x = .3; home.updateMatrixWorld(true); }); again(() => { o.instanceMatrix.needsUpdate = true; }); again(() => { o.geometry.attributes.position.needsUpdate = true; }); again(() => { home.visible = false; }); again(() => { home.visible = true; }); assert.ok(s.same(o));
+  o.userData.stays = true; s.look(o, 2); o.instanceMatrix.needsUpdate = true; assert.ok(s.same(o), 'a list of lamp posts that is filled anew'); o.position.y = 1; home.updateMatrixWorld(true); assert.ok(!s.same(o));
+});
+test('a kept map holds while the view stays inside it, and not once the view, its size or the sun has moved on', () => {
+  const c = light(), k = map(c); assert.ok(covers(k, c)); assert.ok(!covers(null, c));
+  c.position.x = 5.9; c.updateMatrixWorld(); assert.ok(covers(k, c)); c.position.x = 6.1; c.updateMatrixWorld(); assert.ok(!covers(k, c)); c.position.set(0, 300, 0); c.updateMatrixWorld(); assert.ok(covers(k, c));
+  assert.ok(!covers(k, light(110))); c.rotateX(.001); c.updateMatrixWorld(); assert.ok(!covers(k, c));
+});
+// the maps are drawn by a stand-in that writes down which things would throw a shadow
+function city(...things) {
+  const sun = { shadow: { mapSize: { x: 64, y: 64 }, camera: {}, autoUpdate: true, map: null, _cameras: [light(20), light(100)], _matrices: [0, 0], _frustums: [0, 0], _viewports: [0, 0], _updateMatrix() {}, updateMatrices() {}, getViewportCount: () => 2, getCamera: () => 0, getFrustum: () => 0, getViewport: () => 0 } }, scene = new THREE.Scene(); scene.add(...things); scene.updateMatrixWorld(true);
+  const log = [], s = sun.shadow, r = { state: { buffers: { depth: { getReversed: () => false } }, bindFramebuffer() {} }, properties: { get: () => ({}) }, getContext: () => ({ blitFramebuffer() {} }), shadowMap: { enabled: true, autoUpdate: true, render() { for (let i = 0; i < s.getViewportCount(); i++) { s.getCamera(i); s.getViewport(i); log.push([s.map.depthTexture.name === 'sun' ? 'live' : 'kept', ...things.filter((o) => o.castShadow).map((o) => things.indexOf(o))].join(' ')); } } } };
+  const kept = new Kept(r, scene, sun), eye = new THREE.PerspectiveCamera(); return { kept, s, log, picture() { log.length = 0; scene.updateMatrixWorld(true); s._cameras[0].from = 0; const was = s._cameras.map((c) => c.clone()); r.shadowMap.render([sun], scene, eye); s._cameras.forEach((c, i) => { c.copy(was[i]); c.updateMatrixWorld(); }); return log.join(', '); } };
+}
+test('what stands still goes into the kept map, what moves is drawn in every picture, and both together are always all', () => {
+  const a = box(), b = box(), c = city(a, b); let last = ''; for (let i = 0; i < 90; i++) { b.position.x += .1; last = c.picture(); const live = last.split(', ').filter((l) => l.startsWith('live')); assert.equal(live.length, 2); assert.ok(live.every((l) => l.includes(' 1')), last); if (/kept/.test(last)) assert.ok(!/kept[^,]* 1/.test(last), last); }
+  assert.equal(c.kept.still[0].includes(a), true); assert.equal(c.kept.still[1].includes(a), true); while (/kept/.test(last)) last = c.picture(); assert.equal(last, 'live 1, live 1'); assert.ok(a.castShadow && b.castShadow);
+  a.position.y = 2; assert.equal(c.picture(), 'kept, kept, live 0 1, live 0 1', 'it moved: its old shadow is gone in the same picture');
+});
+test('no picture draws both maps anew only because they are old', () => { const c = city(box(), box()); for (let i = 0; i < 60; i++) c.picture(); for (let i = 0; i < 100; i++) assert.ok((c.picture().match(/kept/g) || []).length < 2); });

@@ -8,6 +8,7 @@
   "bbox": ["TODO: the same area in degrees: west", "TODO: south", "TODO: east", "TODO: north"],
   "where": { "lat": "TODO", "lon": "TODO", "tz": "TODO: such as America/Vancouver", "clock": "TODO: 12 where people write 8:33 PM, 24 where they write 20:33" },
   "seasons": { "Blossom": "TODO: day of the year", "Summer": "TODO", "Autumn": "TODO", "Winter": "TODO" },
+  "drives": "TODO: the side of the road, left or right",
   "overture_release": "TODO: the newest one, see https://docs.overturemaps.org/release/latest/",
   "lidar_base": "TODO: address of the folder with the scan tiles",
   "lidar_tiles": "lidar_tiles.txt",

@@ -36,13 +36,13 @@ test('its own life comes little by little, and any wish ends it in the same fram
 });
 
 test('left alone for long it does many things, all of them within reach, and no points for it', () => {
-  const did = new Set(), poses = new Set(); let far = 0, quick = 0, inside = 0, took = 0, sat = 0, air = 0;
-  for (const seed of [3, 11, 29, 41]) {
-    const list = Array.from({ length: 9 }, (_, i) => somebody(AT.x + 12 + (i % 3) * 9, AT.y - 30 + i * 8, { snack: i % 2 ? 'donut' : 'fries' })), w = world(list, seed); w.run(1.4, { ...NONE, hop: true });
-    w.run(420, NONE, () => { const { r, f, mind, g } = w; if (mind.deed) did.add(mind.deed.kind); poses.add(mind.mood.act); if (mind.here) far = max(far, hypot(r.x - mind.here[0], r.y - mind.here[1])); quick = max(quick, abs(f.vz)); f.up ? air++ : sat++; if (sky.roofed(r.x, r.y) && sky.top(r.x, r.y) > r.z + 1) inside++; for (const p of list) assert.ok(hypot(p.x - r.x, p.y - r.y) > .45 || r.z > p.z + 1.7 * p.height, 'touches nobody'); for (const k of ['head', 'neck', 'peck', 'open', 'pitch']) assert.ok(Number.isFinite(g[k]), k); });
+  const did = new Set(), poses = new Set(); let far = 0, quick = 0, inside = 0, took = 0, sat = 0, air = 0, rests = 0;
+  for (let seed = 1; seed <= 8; seed++) {      // eight afternoons in a row, not picked ones: whether it rests depends on a lamp being near when it wants to
+    const list = Array.from({ length: 9 }, (_, i) => somebody(AT.x + 12 + (i % 3) * 9, AT.y - 30 + i * 8, { snack: i % 2 ? 'donut' : 'fries' })), w = world(list, seed); w.run(1.4, { ...NONE, hop: true }); let last = null;
+    w.run(420, NONE, () => { const { r, f, mind, g } = w; if (mind.deed) { did.add(mind.deed.kind); if (mind.deed !== last && mind.deed.kind === 'rest') rests++; } last = mind.deed; poses.add(mind.mood.act); if (mind.here) far = max(far, hypot(r.x - mind.here[0], r.y - mind.here[1])); quick = max(quick, abs(f.vz)); f.up ? air++ : sat++; if (sky.roofed(r.x, r.y) && sky.top(r.x, r.y) > r.z + 1) inside++; for (const p of list) assert.ok(hypot(p.x - r.x, p.y - r.y) > .45 || r.z > p.z + 1.7 * p.height, 'touches nobody'); for (const k of ['head', 'neck', 'peck', 'open', 'pitch']) assert.ok(Number.isFinite(g[k]), k); });
     took += list.filter((p) => !p.meal).length; assert.equal(w.lunch.score, 0, 'no points'); assert.equal(w.lunch.combo, 0);
   }
-  for (const k of ['lunch', 'dine', 'rest', 'stroll', 'swim']) assert.ok(did.has(k), `${k} was not among ${[...did]}`); for (const k of ['preen', 'nap', 'look']) assert.ok(poses.has(k), k); assert.ok(took > 3, `took ${took} lunches`); assert.ok(far < 260, `${far.toFixed(0)} m away`); assert.ok(quick < 9.5); assert.ok(inside < air * .012, `${inside} of ${air} moments lower than the roof or treetop beside it`); assert.ok(sat > air * .25 && air > sat * .2, `${(sat * DT).toFixed(0)} s down, ${(air * DT).toFixed(0)} s up`);
+  for (const k of ['lunch', 'dine', 'rest', 'stroll', 'swim']) assert.ok(did.has(k), `${k} was not among ${[...did]}`); for (const k of ['preen', 'nap', 'look']) assert.ok(poses.has(k), k); assert.ok(rests > 1, `rested ${rests} times`); assert.ok(took > 7, `took ${took} lunches`); assert.ok(far < 260, `${far.toFixed(0)} m away`); assert.ok(quick < 9.5); assert.ok(inside < air * .012, `${inside} of ${air} moments lower than the roof or treetop beside it`); assert.ok(sat > air * .25 && air > sat * .2, `${(sat * DT).toFixed(0)} s down, ${(air * DT).toFixed(0)} s up`);
 });
 
 test('it leaves children, elders and quiet places alone when nobody steers it too', () => {

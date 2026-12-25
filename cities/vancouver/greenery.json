@@ -1,5 +1,5 @@
 {
- "about": "Greenery that the map does not know: weeping willows, thick shrubs and planted beds, each place with its source. Drawn by src/world/greenery.js. Metres east and north, as everywhere.",
+ "about": "Greenery that the map does not show, or not well enough: weeping willows, thick shrubs and planted beds, each place with its source. Drawn by src/world/greenery.js. Metres east and north, as everywhere.",
  "places": [
   {
    "name": "Entrance to Granville Island, Anderson Street under the bridge",

@@ -31,6 +31,12 @@ test('a script that an app or an add-on puts into the page has nothing to do wit
   broken({ tagName: 'SCRIPT', src: 'https://city.test/game/assets/main-1.js' }); assert.equal(p.reloads, 1); const q = page(); q.heard.error({ target: { tagName: 'LINK', rel: 'stylesheet', href: 'https://city.test/game/assets/main-1.css' } }); assert.equal(q.reloads, 1); const old = page(); old.heard.error({ target: old.w, error: new SyntaxError('x'), filename: 'https://city.test/game/assets/start-1.js' }); assert.match(old.says, /too old/);
 });
 
+test('while the page itself is held up a line shows by itself: every second it is told to wait, and it goes with the start', () => {
+  const p = page(), made = []; p.w.document.body.animate = 1; const create = p.w.document.createElement; p.w.document.createElement = (t) => { const e = create(t); e.animate = (frames, how) => { const a = { frames, how, currentTime: 5 }; made.push([e, a]); return a; }; return e; };
+  p.w.loading.awake(); p.wait(1); const [[line, move]] = made; assert.match(line.text, /very busy/); assert.equal(move.currentTime, 0); assert.equal(move.frames[0].opacity, 0); assert.equal(move.frames[1].opacity, 0); assert.ok(move.how.duration * move.frames[1].offset >= 10000);
+  move.currentTime = 900; p.wait(1); assert.equal(move.currentTime, 0); assert.equal(made.length, 1); p.w.loading.done(); p.wait(1); assert.equal(line.parentNode.kids.includes(line), false); p.wait(5); assert.equal(made.length, 1);
+});
+
 test('a browser that is too old is told so, and the tools are left alone', () => { for (const k of ['DecompressionStream', 'TransformStream', 'Worker']) assert.match(page({ without: [k] }).says, /too old/); const p = page({ search: '?hold' }); p.w.loading.fail('no'); assert.equal(p.says, undefined); });
 
 test('a request that nothing answers is given up and sent again, and a file that is not there is not asked for twice', async () => {

@@ -1,4 +1,5 @@
-# Puts the game online with GitHub Pages.
+# Puts the game online with GitHub Pages, and the same files on Cloudflare, where traffic has no limit, so that the address can be moved there at any time.
+# The copy needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else) and CLOUDFLARE_ACCOUNT_ID. Without them that job does nothing.
 # Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
 # check passes. A fault that is in tools/known-faults.json and has not become worse doesn't stop it, any other does: then the version
 # that is online stays, and a note in the list says that something needs repair. After "back" this pauses until somebody publishes again.
@@ -197,9 +198,53 @@ jobs:
     steps:
       - id: pages
         uses: actions/deploy-pages@v5
+  cloudflare:                     # the same files, side by side with GitHub Pages: whichever of the two the address leads to has the newest version
+    needs: [build, tests, rides]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.build.outputs.ready && (needs.tests.result == 'success' || (needs.tests.result == 'skipped' && !needs.build.outputs.new)) && (needs.rides.result == 'success' || (needs.rides.result == 'skipped' && !needs.build.outputs.new)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      done: ${{ steps.upload.outputs.done }}
+    steps:
+      - id: key
+        env:
+          KEY: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: if [ -n "$KEY" ]; then echo there=true >> "$GITHUB_OUTPUT"; else echo "No key for Cloudflare, so there is no copy."; fi
+      - uses: actions/checkout@v7
+        if: steps.key.outputs.there
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.key.outputs.there
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        if: steps.key.outputs.there
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/packed
+      - run: mkdir "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/packed/artifact.tar" -C "$RUNNER_TEMP/site" && node tools/cloudflare.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/wrangler.json" && npm install --prefix "$RUNNER_TEMP/tool" --no-save --ignore-scripts wrangler@4.177.0
+        if: steps.key.outputs.there
+      # the address of the copy names the account, so it stays out of the public log
+      - id: upload
+        if: steps.key.outputs.there
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: false
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/told.json
+        shell: bash               # named, so that a failure in front of the pipe counts
+        run: |
+          cd "$RUNNER_TEMP" && tool/node_modules/.bin/wrangler deploy --config wrangler.json 2>&1 | sed -E 's/[a-z0-9-]+\.workers\.dev/(account).workers.dev/g'
+          echo done=true >> "$GITHUB_OUTPUT"
+      - shell: bash
+        run: |
+          at=$(jq -r 'select(.type == "deploy") | .targets[]? | select(endswith(".workers.dev"))' "$RUNNER_TEMP/told.json" | head -1); [ -n "$at" ] || { echo "The upload named no address"; exit 1; }
+          node tools/check-live.mjs "$at/" --no-browser 2>&1 | sed -E 's/[a-z0-9-]+\.workers\.dev/(account).workers.dev/g'
+        if: steps.upload.outputs.done
   look:                           # opens the website as a visitor does and fails when something is missing. "back" undoes a bad version
-    needs: [build, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && !inputs.back }}
+    needs: [build, deploy, cloudflare]
+    if: ${{ !cancelled() && (needs.deploy.result == 'success' || needs.cloudflare.outputs.done) && !inputs.back }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -211,7 +256,7 @@ jobs:
           node-version: 22
       - run: npm install --no-save --ignore-scripts playwright@1.63.0 && CHROME=$(command -v google-chrome) node tools/check-live.mjs
   note:                           # nobody has to watch this. A failure becomes one entry that anybody's agent can work on, and it closes itself
-    needs: [what, tests, build, rides, deploy, look]
+    needs: [what, tests, build, rides, deploy, cloudflare, look]
     if: ${{ !cancelled() && needs.what.outputs.new }}
     runs-on: ubuntu-latest
     timeout-minutes: 5

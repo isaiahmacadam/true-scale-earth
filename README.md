@@ -101,7 +101,7 @@ You only need the Python steps in `pipeline/` to rebuild a city, and they downlo
 
 ## Licence
 
-The code is under the [GNU Affero General Public License](LICENSE), with [two additional terms](LICENSE-EXCEPTION.md): the credit "Created by Isaiah Macadam" stays visible in every copy, and game engines are allowed. The city data is under the [Open Database License](LICENSE-DATA.md). In short: use both for anything and keep the credits. If you publish a changed version, you must share your changes under the same licence. All sources are in [CREDITS.md](CREDITS.md). These licences don't cover names and logos, neither the project's own nor anyone else's.
+The code is under the [GNU Affero General Public License](LICENSE), with [two additional terms](LICENSE-EXCEPTION.md): the credit "Created by Isaiah Macadam" stays visible in every copy, and game engines are allowed. The city data is under the [Open Database License](LICENSE-DATA.md). In short: use both for anything and keep the credits. If you publish something with our code in it, its whole source code has to be open under the same licence. [Using it in something of your own](CONTRIBUTING.md#using-it-in-something-of-your-own) says it in plain words. All sources are in [CREDITS.md](CREDITS.md). These licences don't cover names and logos, neither the project's own nor anyone else's.
 
 Copyright © 2026 Isaiah Macadam and contributors.
 

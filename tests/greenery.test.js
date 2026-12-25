@@ -22,6 +22,6 @@ test('and none stands in a column of the bridge or on the sidewalk of its model'
 });
 test('every tree is of a kind the game can draw, the listed ones take the place of the mapped ones, and every place names its source', () => {
   const trees = planted(list, () => 5); for (const [, , h, r, k] of trees) { assert.ok(SHAPES[k & 7], `shape ${k & 7}`); assert.ok(k >> 8 >= 0 && k >> 8 < KINDS.length, `species ${k >> 8}`); assert.ok(h > .5 && h < 45 && r > .2 && r < 14, `${h} high, ${r} wide`); }
-  for (const p of list.places) { assert.ok(p.source.length > 40 && p.guess && p.date, p.name); for (const t of p.trees) assert.ok(t.swap > 0 && t.swap < 8 && t.kind & 16, p.name); }
+  for (const p of list.places) { assert.ok(p.source.length > 40 && p.guess && p.date, p.name); for (const t of p.trees) assert.ok(t.swap > 0 && t.swap < 8 && (t.kind & 16 || t.guess === true), `${p.name}: 16 in kind says that the tree is in the city's list, which tools/check_lists.py looks up. Is it an estimate? Then guess: true`); }
   assert.ok(trees.some((t) => (t[4] & 7) === 7 && t[4] >> 8 === 22), 'the weeping willows'); assert.equal(grown(list).length + trees.length, plants.length, 'every shrub is drawn once'); assert.ok(trees.length < plants.length * .15, `${trees.length} of ${plants.length} plants have a crown of their own, which costs as much as a tree`);
 });

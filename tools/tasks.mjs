@@ -6,11 +6,12 @@
 //        node tools/tasks.mjs --give small    one ask that fits, with everything in it. tiny, small, medium, large or review. Add --live to skip what others hold,
 //                                             --no-3d for a model that isn't on the approved list, and --in vancouver to stay with one city
 //        node tools/tasks.mjs --about kitsilano   what is open in one place or about one subject, and how to begin there
-//        node tools/tasks.mjs --diff main     did this branch change only what its finished tasks allow?
+//        node tools/tasks.mjs --diff main     did this branch change only what its finished tasks allow, and is every place at least as certain as before?
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { about, spots, tell } from './about.mjs';
+import { areaAt } from '../src/city/places.js';
 import { COLUMNS, QUALITY, WALLS, nextSteps } from './next-steps.mjs';
 
 export const REPO = 'isaiahmacadam/true-scale-earth', DAYS = 7;                 // a claim ends after so many days without a new comment, unless its work waits in a pull request
@@ -125,12 +126,21 @@ export function wrongDiff(was, now, changed) {
   return changed.filter((f) => !may.some((m) => covers(m, f))).map((f) => `${f} is not in the files of ${ends.map((t) => t.id).join(' or ')}`);
 }
 
+// was, now: public/places.json before and after. The world only gets more certain: a better source may replace a weaker one at any time, never the other way round
+const SURE = ['estimated', 'mapped', 'measured'];
+export function lowered(was, now) {
+  return Object.entries(was).flatMap(([city, { areas }]) => !now[city] ? [`${city} is gone from public/places.json. "show": "hidden" hides a city`] : areas.flatMap((a) => {
+    const points = a.outline === 'all' ? [null] : [a.outline.reduce(([x, y], p) => [x + p[0] / a.outline.length, y + p[1] / a.outline.length], [0, 0])], after = points.map((p) => (p ? areaAt(now[city], ...p) : now[city].areas.find((b) => b.outline === 'all')))[0];
+    return SURE.indexOf(after?.label) < SURE.indexOf(a.label) ? [`${city}, ${a.name}: was ${a.label} and would be ${after?.label ?? 'nothing'}. Keep what is more exact. Is it wrong? Then add a report with a link, which lowers the label until it is repaired`] : [];
+  }));
+}
+
 async function main() {
   const args = process.argv.slice(2), value = (k) => args.includes(k) ? args[args.indexOf(k) + 1] : undefined, written = readAll(), live = args.includes('--live'); let held = new Map(), told = new Map(), sent = [];
   if (args[0] === '--diff') {
     const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }), from = git('merge-base', args[1] || 'main', 'HEAD').trim();
     const was = git('ls-tree', '-r', '--name-only', from, 'packs').split('\n').filter((f) => /^packs\/([^/]+\/){1,2}tasks\/[^/]+\.md$/.test(f)).map((f) => read(f.slice(6, -3).replace('/tasks/', '/'), git('show', `${from}:${f}`)));
-    const wrong = wrongDiff(was, written, git('diff', '--name-only', from).split('\n').filter(Boolean)); console.log(wrong.length ? wrong.join('\n') : 'ok    the change stays within its tasks'); process.exitCode = wrong.length ? 1 : 0; return;
+    const wrong = [...wrongDiff(was, written, git('diff', '--name-only', from).split('\n').filter(Boolean)), ...lowered(JSON.parse(git('show', `${from}:public/places.json`)), JSON.parse(readFileSync('public/places.json', 'utf8')))]; console.log(wrong.length ? wrong.join('\n') : 'ok    the change stays within its tasks, and no place gets less certain'); process.exitCode = wrong.length ? 1 : 0; return;
   }
   if (value('--give') === 'review') {
     const get = async (label) => { const r = await fetch(`https://api.github.com/repos/${REPO}/issues?labels=${label}&state=open&per_page=100`, { headers: { accept: 'application/vnd.github+json' } }); return r.ok ? r.json() : []; }, all = toReview([...await get('review'), ...await get('disputed')]); if (!all.length) { console.log('Nothing waits for a review right now.'); return; }

@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { COLUMNS } from '../tools/next-steps.mjs';
-import { CHANGE, STANDARD, answerFile, candidates, labelled, lane, named, NEWS, opens, plan, print, signed, solid, sources, suspicious, unfit, wrongModel } from '../tools/sort.mjs';
+import { CHANGE, STANDARD, answerFile, candidates, labelled, lane, named, NEWS, opens, plan, print, signed, solid, sources, suspicious, unfit, untested, wrongModel } from '../tools/sort.mjs';
 import { wrongAnswer } from '../tools/tasks.mjs';
 
 const NOW = Date.parse('2027-03-10T12:00:00Z'), ago = (h) => new Date(NOW - h * 36e5).toISOString(), trust = { owner: 'owner', helpers: ['hana', 'hugo'], code: 'helpers', rules: { accountDays: 90, agree: 2, waitHours: 24, answersPerRun: 10, mergesPerRun: 5, perPerson: 3, openClaims: 2, openPulls: 2, openAnswers: 5, newModels: 3, closeDays: 14 }, helperNeeds: { accepted: 5, reviews: 10, days: 30 } };
@@ -155,3 +155,8 @@ test('helpers earn it with work, reviews and time', () => {
 });
 test('work that was taken back earns nothing', () => { const done = Array.from({ length: 5 }, () => ({ user: { login: 'ada' }, created_at: ago(24 * 40), comments: [], labels: [{ name: 'undone' }] })); assert.deepEqual(candidates(done, { ...trust, helperNeeds: { accepted: 5, reviews: 0, days: 30 } }, NOW), []); });
 test('the real list of helpers is complete, and an answer has one safe place', () => { const t = JSON.parse(readFileSync(new URL('../tools/trust.json', import.meta.url))); assert.ok(t.owner && Array.isArray(t.helpers) && ['helpers', 'owner', 'closed'].includes(t.code) && t.rules.agree >= 2 && t.rules.accountDays >= 90 && t.rules.openPulls > 0 && t.rules.openAnswers > 0 && t.rules.newModels > 0); assert.match(answerFile('world/height-scan/peru'), /^packs\/world\/answers\/height-scan-peru\.json$/); });
+test('a change to a place says what was looked up again, and nothing else is asked for it', () => {
+  const p = (body, file = 'cities/town/landmarks.json', created_at = '2027-03-01T00:00:00Z') => untested({ body, created_at, files: [{ filename: file }] }).length, line = '**Tried to prove it wrong:**', form = readFileSync(new URL('../.github/pull_request_template.md', import.meta.url), 'utf8');
+  assert.ok(form.includes(line)); assert.equal(p(form), 1); assert.equal(p(''), 1); assert.equal(p(`${line} all good, I checked everything twice and it is fine\n\n**AI model:** Claude Opus 5.6`), 1);
+  assert.equal(p(`${line} height of the corner house 12.4 m, scan 12.1 m. Maple at the door: city list, 0.3 m off\n\n**AI model:** none`), 0); assert.equal(p('', 'src/world/trees.js'), 0); assert.equal(p('', 'cities/town/landmarks.json', '2026-12-20T00:00:00Z'), 0);
+});

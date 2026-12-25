@@ -1,9 +1,9 @@
-# Compares the buildings and the ground with the official laser scan, when a city changes. Free for public projects.
+# Compares the buildings and the ground with the official laser scan, and the trees and lamps with the city's own lists, when a city changes. Free for public projects.
 # What main has too, and what has not become worse, stops nobody (tools/on-main.mjs).
 name: Shapes
 on:
   pull_request:
-    paths: ['cities/**', 'public/data/**', 'src/city/**', 'tools/surface.mjs', 'tools/check_shapes.py']
+    paths: ['cities/**', 'public/data/**', 'src/city/**', 'tools/surface.mjs', 'tools/check_shapes.py', 'tools/check_lists.py']
 permissions:
   contents: read
 concurrency:
@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm ci --ignore-scripts
-      - run: pip install numpy "laspy[lazrs]" requests
+      - run: pip install numpy "laspy[lazrs]" requests pyproj scipy
       - run: |
-          for c in cities/*/city.json; do node tools/on-main.mjs python tools/check_shapes.py "$(basename "$(dirname "$c")")" || bad=1; done
+          for c in cities/*/city.json; do for t in shapes lists; do node tools/on-main.mjs python "tools/check_$t.py" "$(basename "$(dirname "$c")")" || bad=1; done; done
           exit ${bad:-0}
