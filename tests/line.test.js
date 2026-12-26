@@ -37,4 +37,9 @@ test('screen readers hear both, and the words for thumbs fit one line', () => {
 });
 test('the open menu is never covered: the place and the list step aside, a warning stays and lies behind its buttons', () => {
   const css = read('src/ui/touch.css'); assert.match(css, /#ui:has\(\.tools\.open\) :is\(\.note, \.card\) \{ visibility: hidden;/); assert.match(css, /\.tools\.open \{ z-index: 1; \}/); assert.doesNotMatch(css, /:has\(\.tools\.open\) :is\([^)]*\.hint/);
+  assert.match(css, /#ui:has\(\.fps\):not\(:has\(\.tools\.open\)\) \{ --under: 50px; \}/); assert.match(css, /#ui:has\(\.tools\.open\) \.fps \{ visibility: hidden; \}/, 'the counter makes room for the warning');
+});
+test('a controller keeps the links beside the title and the first row of the settings apart: they overlap by 3px at most', () => {
+  const css = read('src/ui/touch.css'), line = +read('src/ui/style.css').match(/\.panel h2 \{[^}]*font: 600 (\d+)px\/1 /)[1], [, above, below] = css.match(/\.is-touch \.panel h2 \{ padding: (\d+)px \d+px (\d+)px 0; \}/).map(Number), top = +css.match(/\.is-touch \.panel \.links \{[^}]*top: (-?\d+)px/)[1], tall = +read('src/ui/style.css').match(/\.links > \* \{[^}]*min-height: (\d+)px/)[1];
+  assert.ok(tall >= 44); assert.ok(top + tall - (above + line + below) <= 3, `${top + tall - (above + line + below)}px`);
 });
