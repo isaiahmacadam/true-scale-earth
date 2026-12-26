@@ -20,11 +20,12 @@ export class Aloft {
       if (most !== this.most || this.R !== this.want && (this.wait -= dt) <= 0) { this.wait = OFTEN; trees.version = -1; }
     }
     this.most = most;
-    if (this.live || trees.full || level === 'ultra') return;
-    this.live = true; trees.full = this; trees.version = -1; this.room(ROOM);
+    if (trees.full || level === 'ultra') return;
+    if (this.live) this.R = this.shown = trees.reachU.value; else { this.own = trees.near.flat(); this.room(ROOM); }      // back from Ultra in the air: from where its forest left the trees
+    this.live = true; trees.full = this; trees.version = -1;
   }
   off() { if (!this.live) return; this.live = false; this.room(1 / ROOM); if (this.trees.full === this) { this.trees.full = null; this.trees.version = -1; } }
-  room(k) { for (const p of this.trees.near.flat()) p.cap = Math.round(p.cap * k); }
+  room(k) { for (const p of this.own) p.cap = Math.round(p.cap * k); }
   // how far to look for trees: as far as the models may reach next time
   get far() { return Math.max(this.R, this.shown) + STEP; }
   // list: [distance, tree], the nearest first. In a forest the models end closer

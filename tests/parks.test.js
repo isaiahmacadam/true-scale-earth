@@ -28,7 +28,7 @@ test('a playground is made over several pictures when it takes long, and at once
   const city = { addWalls: () => [], dropWalls() {} }, play = fields.find((o) => o.k === 'play' && !o.n), make = () => new Parks(new THREE.Scene(), { city, terrain: { ground: () => 5 } }).take({ fields: [play] }), at = [play.o[0], play.o[1]], count = (p) => p.scene.children.map((m) => m.geometry.attributes.position.count).join();
   const one = make(); one.rush = true; one.update(...at); const bits = make(); for (let i = 0; i < 200 && !bits.list[0].made; i++) bits.update(...at); assert.ok(one.list[0].made); assert.equal(count(bits), count(one)); bits.update(9e5, 0); assert.equal(bits.scene.children.length, 0);
 });
-// Isaiah's rule: whatever one can run into stands there before one comes, also when a lot is waiting to be built and somebody comes fast
+// Whatever one can run into stands there before one comes, also when a lot is waiting to be built and somebody comes fast
 const off = (p, x, y) => Math.hypot(Math.max(0, Math.abs(p.x - x) - p.rx), Math.max(0, Math.abs(p.y - y) - p.ry));      // m from its outline
 test('no wall of a park lies outside the outline that says how far the park reaches', () => {
   for (const o of fields) { const b = bounds(o), { solid } = place(o, hill); for (let i = 0; i < solid.length; i += 5) for (const k of [0, 2]) assert.ok(off(b, solid[i + k], solid[i + k + 1]) < 1, `${o.k} at ${b.x}, ${b.y}`); }

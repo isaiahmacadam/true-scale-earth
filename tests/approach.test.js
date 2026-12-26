@@ -256,7 +256,7 @@ test('the game asks for the boundary of the trees before every picture, and look
   // after everything that moves, for that is where Ultra comes and goes
   assert.match(main, /picture\(\(\) => \{ step\(.*if \(!intro\.covers\) \{ trees\.within\(camera\.position\.x, -camera\.position\.z, camera\.position\.y\); draw\(\); \} \}, \(\) => \{ if \(look_\) nearby\(\); \}\);/);
   assert.match(main, /trees\.version = -1; if \(quality === 'ultra'/, 'a setting renews the list'); assert.doesNotMatch(main, /trees\.at = /, 'and never forgets where it was made');
-  assert.match(main, /grass\(\); if \(after\.running\(\) && level_ === quality && [^)]*\) < 8\) look_ = true; else nearby\(\);/);
+  assert.match(main, /grass\(\); if \(after\.running\(\) && level_ === quality && !\(photo && !photo\.flies && quality === 'ultra'\) && [^)]*\) < 8\) look_ = true; else nearby\(\);/);
   assert.match(main, /function nearby\(\) \{ look_ = false;[^{]*level_ = quality;/);
 });
 
@@ -278,9 +278,9 @@ for (const [what, make, high, low, away] of [
   assert.ok(begun > 3, `the setting changed only ${begun} times while it was being made`);
 });
 
-// The trees as the game has them, without a graphics card. seen(x, y, z): the pictures and models there when it is drawn
+// The trees as the game has them, without a graphics card. ready(x): whether the tree there has its model by now
 const grove = (wood, reach, level) => {
-  const start = 62 * reach, stock = () => VARIANTS.map(() => [{ ...pool(), has: new Set() }, { ...pool(), m: {} }]);
+  const start = 62 * reach, stock = () => VARIANTS.map(() => [{ ...pool(), cap: 260, has: new Set() }, { ...pool(), cap: 260, m: {} }]);
   const trees = Object.assign(Object.create(Trees.prototype), {
     near: stock(), city: { version: 1, near: () => [{ trees: wood }] }, first: {}, reach, reachU: { value: start }, at: [1e9, 1e9], version: -1, back: 0, hold: 0,
     plant(t) { this.near[0][0].has.add(t[0]); }, fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} }, swap() { this.near = stock(); this.version = -1; },
@@ -323,6 +323,13 @@ test('a saved picture has the trees of the one on screen, and after a jump or an
   const fly = () => { for (let i = 0; i < 40; i++) on(x + 7.5); assert.ok(on(x + 7.5) < 60); };
   fly(); assert.equal(on(x + 900), 62, 'a jump'); fly(); assert.equal(on(x, .8), 62 * .8, 'a lower setting'); trees.reach = .8; for (let i = 0; i < 40; i++) on(x + 7.5); assert.equal(on(x, 1), 62, 'and a higher one');
   fly(); trees.swap(); assert.equal(on(x), 62, 'other models'); fly(); trees.within(x + 900, 0, 30); assert.equal(trees.reachU.value, 62, 'a jump that nothing looked round after');
+});
+
+test('a drone that comes back from Ultra has its far trees again, and landing on Ultra leaves the room of every model as it was', () => {
+  const { trees, aloft } = grove(new Float32Array([500, 0, 0, 1, 10, 0]), 1, 'high'), own = trees.near, rooms = () => own.flat().map(p => p.cap), was = rooms(), fly = (n, level) => { for (let i = 0; i < n; i++) { aloft.on(level, 1 / 20); trees.within(0, 0, 30); trees.update(0, 0, 30); } return trees.reachU.value; };
+  const forest = { fit: () => 165, plant() {}, far: 165 }, come = () => { trees.full = forest; trees.near = VARIANTS.map(() => [{ ...pool(), cap: 260, has: new Set() }, { ...pool(), cap: 260, m: {} }]); trees.version = -1; }, go = () => { trees.full = null; trees.near = own; trees.version = -1; };
+  assert.equal(fly(400, 'high'), 280); const far = rooms(); come(); assert.equal(fly(5, 'ultra'), 165); aloft.on('high', 1 / 20); go(); trees.within(0, 0, 30); trees.update(0, 0, 30); const back = fly(1, 'high'); assert.ok(back <= 64, `at first ${back} m, as ready as they are`); assert.equal(fly(400, 'high'), 280, 'and then as far as before'); assert.deepEqual(rooms(), far, 'no more room than before');
+  come(); fly(5, 'ultra'); const theirs = trees.near.flat().map(p => p.cap); aloft.off(); assert.deepEqual(trees.near.flat().map(p => p.cap), theirs, 'the forest of Ultra keeps its room'); assert.equal(trees.full, forest); go(); assert.deepEqual(rooms(), was);
 });
 
 test('in dense woods the drone knows how far out no model is missing', () => {
