@@ -12,7 +12,7 @@ const report=[];
 for(const [key,name,motion,height,build] of keys){
  if(process.argv.length>2&&!process.argv.includes(key))continue;
  console.log('start',name);
- const {bind,materials,verts,faces:all}=read(name+'_facial'),frames=read(motion+'.max'),n=frames.length-1;
+ const {bind,materials,verts,detail,faces:all}=read(name+'_facial'),frames=read(motion+'.max'),n=frames.length-1;
  // A child has the skeleton of an adult in a smaller size, so the movement of an adult is made smaller to match.
  if(name.includes('Child'))shrink(bind,frames);
  const layout=slots(materials);
@@ -88,7 +88,7 @@ for(const [key,name,motion,height,build] of keys){
  const samples=Array.from({length:4},(_,j)=>data[Math.floor(n*j/4)]);
  const aux=new Float32Array(pts.flatMap(p=>[...p.norm,...p.uv,...samples.flatMap(f=>skin(p,f).toArray())]));
  for(const [level,target] of [['near',5350],['mid',1420],['far',310]]){
- const [idx]=S.simplifyWithAttributes(new Uint32Array(faces.flat()),target===310?new Float32Array(pts.flatMap(p=>[p.v.x,p.v.y+Math.max(0,p.v.y-1.43)*.45,p.v.z])):proxy,3,aux,17,target===310?[.003,.003,.003,.003,.003,...Array(12).fill(.4)]:[.009,.009,.009,.14,.14,...Array(12).fill(.19)],null,target*3,1,target!==310?['RegularizeLight']:['Regularize','Permissive','Prune']);
+ const [idx]=S.simplifyWithAttributes(new Uint32Array(faces.flat()),target===310?new Float32Array(pts.flatMap(p=>[p.v.x,p.v.y+Math.max(0,p.v.y-1.43)*.45,p.v.z])):proxy,3,aux,17,target===310?[.003,.003,.003,.003,.003,...Array(12).fill(.4)]:[.009,.009,.009,.14,.14,...Array(12).fill(.19)],level==="near"&&detail?Uint8Array.from(detail):null,target*3,1,target!==310?['RegularizeLight']:['Regularize','Permissive','Prune']);
  const [remap,count]=S.compactMesh(idx),vtx=new Array(count);
  pts.forEach((p,i)=>{if(remap[i]<count)vtx[remap[i]]=p});
  const chunks=[];let length=0;

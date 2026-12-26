@@ -20,7 +20,7 @@ function file(person, level) {
 }
 
 test('each Vancouver look has a texture, a build and three compatible weighted shapes', () => {
-  assert.equal(catalog.length,69);
+  assert.equal(catalog.length,70);
   const ids = new Set();
   for(const person of catalog){
     assert.ok(['slender','average','muscular','heavy','child'].includes(person.build));
@@ -47,7 +47,7 @@ test('each Vancouver look has a texture, a build and three compatible weighted s
       }
     }
   }
-  assert.equal(ids.size,179);
+  assert.equal(ids.size,181);
 });
 
 test('every actor can stop and restart, and club runners can drop to a walk', () => {
@@ -203,7 +203,7 @@ test('the full roster can be selected in the right weather without changing a bu
     }
     for(const p of [{child:true},{role:'swim'},{role:'cleaner'},{role:'police'},{role:'walk',elder:true}])ids.add(choose(catalog,{n,build:'average',...p},n%2>0,new Map()).id);
   }
-  assert.equal(ids.size,179);
+  assert.equal(ids.size,181);
 });
 
 test('the same club runner moves between levels and yields the slot when invisible or carrying a prop',async t=>{
@@ -338,7 +338,7 @@ test('a host that takes few files gets everybody in three packs, byte for byte',
   execFileSync('node',['tools/text-data.mjs',dir]);
   const list=JSON.parse(readFileSync(join(dir,'characters/catalog.json'))), all={};
   for(const i of [0,1,2])Object.assign(all,JSON.parse(readFileSync(join(dir,`characters/pack-${i}.json`))));
-  assert.equal(Object.keys(all).length,69*4+179);
+  assert.equal(Object.keys(all).length,70*4+181);
   for(const k in all){assert.ok(Buffer.from(all[k],'base64').equals(before(k)),k);assert.ok(!existsSync(join(dir,k)),k)}
   t.mock.method(globalThis,'fetch',async url=>new Response(readFileSync(join(dir,url))));
   const lib=new Library(null,null,list), key=list[6].name+'-mid';
