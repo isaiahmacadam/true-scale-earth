@@ -41,7 +41,9 @@ export class Rider {
   feet() { return this.air || this.on ? Math.max(this.z, this.floor) : this.floor; }
   // What the wheels stand on at a point: the street, a roof, or the top of something they are already above.
   support(x, y) {
-    let z = this.t.surface(x, y, this.feet() + .6); if (this.air || this.on) { const roof = this.city.roof?.(x, y, this.z + STEP_UP, this.bare); if (roof > z) { z = roof; this.top = true; } }
+    // After landing, look from the height the wheels reached. A gap between them can leave the middle on a path below.
+    const from = this.air || this.on ? this.feet() : Math.max(this.floor, Math.min(this.z, this.base));
+    let z = this.t.surface(x, y, from + .6); if (this.air || this.on) { const roof = this.city.roof?.(x, y, this.z + STEP_UP, this.bare); if (roof > z) { z = roof; this.top = true; } }
     const boats = this.city.decks, deck = boats ? boats.deck(x, y, this.feet() + STEP_UP) : -1e9; if (deck >= z) { z = deck; this.top = true; if (this.z - deck < .5) this.raft = boats.on(); }      // on board
     const feet = this.z + (this.on ? .6 : .3);
     for (const b of this.boxes || []) { if (b.z + (b.h ?? 1.5) < z || Math.abs(b.x - x) > b.l + b.w || Math.abs(b.y - y) > b.l + b.w) continue; const c = Math.cos(b.a), s = Math.sin(b.a), lx = c * (x - b.x) + s * (y - b.y), ly = -s * (x - b.x) + c * (y - b.y); if (Math.abs(lx) > b.l || Math.abs(ly) > b.w) continue; const top = topAt(b, lx); if (top > z && top < feet) { z = top; this.top = true; } }

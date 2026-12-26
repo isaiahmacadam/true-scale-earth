@@ -62,3 +62,31 @@ test('parked cars follow the traffic setting and the hour', () => {
   for (const h of [3, 8, 12, 17.5, 23]) { const n = ['none', 'light', 'heavy'].map((l) => parkedShare(l, h)), d = ['none', 'light', 'heavy'].map((l) => drivingShare(l, h)); assert.ok(n[0] < .05 && n[0] < n[1] && n[1] < n[2] && n[2] <= 1); assert.equal(d[0], 0); assert.ok(d[1] < d[2]); }
   assert.ok(drivingShare('heavy', 17) > 3 * drivingShare('heavy', 2)); let k = 0; for (let i = 0; i < 4000; i++) { const s = Math.fround(i * 268435 % 1073741824); if (isParked(s, .45)) { k++; assert.ok(isParked(s, .8)); } } assert.ok(k > 1500 && k < 2100, `${k}`);
 });
+
+// Heights under the front wheel, rear wheel and middle at two landings near railings in Vancouver.
+// The upper surface can be reached from above but not from the path below it.
+for (const [place, front, rear, middle] of [['Stanley Park', 8.50, 7.70, 7.57], ['Second Beach', 6.97, 6.97, 5.80]]) {
+  test(`the bike stays on its wheels over a lower patch at ${place}`, () => {
+    const r = rider({ ground: () => middle }), deck = (front + rear) / 2;
+    r.t.surface = (x, y, z) => { const h = x > .3 ? front : x < -.3 ? rear : middle; return z > h - .3 ? h : middle; };
+    r.place(0, 0, [1, 0], deck + .3);
+    let landed = false;
+    for (let i = 0; i < 120; i++) {
+      r.update(1 / 120, { go: 0, turn: 0 });
+      if (!r.air) landed = true;
+      if (landed) assert.ok(!r.air && Math.abs(r.z - deck) < .06, `lost support at step ${i}, height ${r.z}`);
+    }
+    assert.ok(landed);
+    // Leaving the deck still starts a fall.
+    r.t.surface = () => middle;
+    r.update(1 / 60, { go: 0, turn: 0 }); assert.ok(r.air);
+    run(r, 1, 0); assert.ok(!r.air && Math.abs(r.z - middle) < .01);
+  });
+}
+
+for (const [place, surface, level] of [['kerb', (x) => x > 0 ? .15 : 0, .075], ['ramp', (x) => .12 * x, 0], ['deck edge', (x) => x > -.3 ? 2 : 0, 2]]) {
+  test(`a landing on a ${place} keeps its support`, () => {
+    const r = rider({ ground: surface }); r.jump(); run(r, 1.5, 0);
+    assert.ok(!r.air && Math.abs(r.z - level) < .01, `height ${r.z}`);
+  });
+}
