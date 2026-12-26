@@ -31,19 +31,25 @@ test('nothing grows on a roadway, and every shrub stands on its bank', () => {
 
 test('bluffs wait for the detailed ground, also where two tiles share the thicket', async () => {
   const terrain = new Terrain(raw('terrain.bin'), man.extent), plants = [], drawn = [], file = JSON.parse(readFileSync(new URL('../cities/vancouver/bluffs.json', import.meta.url)));
-  const city = { scene: { add: (g) => drawn.push(g) }, plant: (rows) => plants.push(rows), redrawTrees() {} };
+  const city = { tiles: new Map(), scene: { add: () => assert.fail('a bluff outlived its tile') }, plant: (rows) => plants.push(rows), redrawTrees() {} };
   const ready = bluffs({ city, terrain, man: { ...man, own: () => async () => ({ default: file }) } });
   await new Promise((ok) => setImmediate(ok));
   assert.ok(city.onRock, 'the plants arrived before the banks');
   const [X, Y] = man.grid, tile = (x, y) => [Math.floor((x - X) / man.tile), Math.floor((y - Y) / man.tile)].join('_');
   const need = new Set(list.skin.flatMap(([y, x, ...row]) => row.map((_, i) => tile(x + i, y))));
+  const load = (id) => city.tiles.set(id, { group: { add: (g) => drawn.push([id, g]) } });
   for (const id of [...need].reverse()) {
-    const d = raw(`tiles/${id}.bin`); terrain.crags.add(d.meta.x, d.meta.y, d.crag); city.onRock?.();
+    load(id);
+    const d = raw(`tiles/${id}.bin`); terrain.crags.add(d.meta.x, d.meta.y, d.crag); city.onRock?.(id);
   }
-  await ready;
+  await ready; await city.onRock();
   assert.ok(drawn.length); assert.equal(plants.length, need.size);
   for (const rows of plants) assert.equal(new Set(rows.map(([x, y]) => tile(x, y))).size, 1);
   const order = ([x, y], [u, v]) => x - u || y - v;
   const packed = (rows) => new Float32Array(rows.sort(order).flat());      // the arrays City gives to the trees
   assert.deepEqual(packed(plants.flat()), packed(shrubs(list, all)));
+  const [id] = drawn[0], count = () => drawn.filter(([k]) => k === id).length, before = count();
+  city.tiles.delete(id); await city.onRock(id); assert.equal(count(), before);
+  load(id); await city.onRock(id); assert.equal(count(), before * 2);
+  assert.equal(plants.length, need.size, 'the shrubs already belong to the tile');
 });

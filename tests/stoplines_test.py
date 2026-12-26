@@ -20,4 +20,10 @@ d = dict(markn=np.array([2, 3, 2]), markk=np.array([6, 0, 22]), mark=np.array([0
 # The short green blocks across a cycleway carry the same low bits, on a road or a bridge.
 for k in (38, 54):
     assert not len(stoplines.lines(dict(markn=np.array([2]), markk=np.array([k], np.uint8), mark=np.array([0, 0, 0, 150])), 0, 0))
+
+# At the outside of a bend the paint crosses the gap between the two offset straight pieces.
+bend = dict(pts=np.array([0, 0, 100, 0, 200, 50]), rec=np.array([0, 1, 500, 0, 1, 300, 0, 0, 300, 50, 1, 3]))
+paint = np.array([[20.6, -1, 20.6, -4]])
+assert stoplines.find(bend, .2, paint).tolist() == [[round(np.hypot(20, 10) / U), 0]]
+assert not stoplines.find(bend, .2, paint + [0, 6, 0, 6]).any()
 print("ok")

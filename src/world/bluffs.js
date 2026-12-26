@@ -74,17 +74,29 @@ function banks(list, { grid, extent, tile, rock = [] }) {
 
 const breath = () => new Promise((ok) => setTimeout(ok, 40));      // between two pieces, so that no picture waits for more than one
 export async function bluffs({ city, terrain, man }) {
-  const file = man.own('bluffs.json'); if (!file) return; const left = banks(unpack((await file()).default), man), { crags } = terrain;
-  while (left.length) {
-    const i = left.findIndex((q) => q.need.every(([x, y]) => crags.x !== null && crags.tiles.has(crags.key(x, y))));
-    if (i < 0) { await new Promise((ok) => { city.onRock = ok; }); city.onRock = null; continue; }
-    const [q] = left.splice(i, 1), whole = skin(q, terrain, q.owns);
-    for (const piece of whole.pieces) {
-      const l = whole.tris(piece); if (!l.length) continue;
-      await breath(); const s = new Site(terrain);
-      GREENS.forEach((c, i) => { const own = l.filter((t) => t[3] === i); if (own.length) s.raw(own.flatMap(([a, b, c]) => [a, b, c].flatMap(([x, y, z]) => [x, z, -y])), { c, r: 1, finish: FINISH.meadow }); });
-      const g = s.finish(); g.name = 'bluff'; city.scene.add(g);
+  const file = man.own('bluffs.json'); if (!file) return; const jobs = banks(unpack((await file()).default), man), { crags } = terrain;
+  // City.drop frees the tile's meshes. A return needs a fresh skin, but City already keeps its plants.
+  const drawn = new WeakSet();
+  const grow = async () => {
+    for (const q of jobs) {
+      const t = city.tiles.get(q.id);
+      if (!t || drawn.has(t) || !q.need.every(([x, y]) => crags.x !== null && crags.tiles.has(crags.key(x, y)))) continue;
+      const whole = skin(q, terrain, q.owns);
+      for (const piece of whole.pieces) {
+        const l = whole.tris(piece); if (!l.length) continue;
+        await breath(); if (city.tiles.get(q.id) !== t) break; const s = new Site(terrain);
+        GREENS.forEach((c, i) => { const own = l.filter((t) => t[3] === i); if (own.length) s.raw(own.flatMap(([a, b, c]) => [a, b, c].flatMap(([x, y, z]) => [x, z, -y])), { c, r: 1, finish: FINISH.meadow }); });
+        const g = s.finish(); g.name = 'bluff'; t.group.add(g);
+      }
+      drawn.add(t);
+      if (q.shrubs) { await breath(); city.plant(shrubs(q, whole)); q.shrubs = null; city.redrawTrees(q.id); }
     }
-    await breath(); city.plant(shrubs(q, whole)); city.redrawTrees(q.id);
-  }
+  };
+  // One queue for all arrivals, including the last neighbour supplying heights for an earlier tile.
+  let work = Promise.resolve();
+  city.onRock = (id) => {
+    if (!id || jobs.some((q) => q.id === id)) work = work.then(grow).catch((e) => console.warn('bluffs', e));
+    return work;
+  };
+  await city.onRock();
 }

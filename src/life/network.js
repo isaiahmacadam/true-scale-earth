@@ -54,7 +54,15 @@ export class Network {
   // e.alone: the road just goes on, and nobody comes in from the side.
   // e.dead: a street that leads nowhere but to its own end. e.on: where a car goes from here, never into such a street.
   ends() {
-    const into = new Map(); for (const e of this.edges) if (!e.inner) (into.get(e.z) || into.set(e.z, []).get(e.z)).push(e); for (const e of this.edges) e.alone = e.arms.length < 2 && !(into.get(e.z) || []).some((f) => f !== e && f !== e.arms[0]?.rev);
+    const into = new Map(); for (const e of this.edges) if (!e.inner) (into.get(e.z) || into.set(e.z, []).get(e.z)).push(e);
+    for (const e of this.edges) {
+      e.alone = e.arms.length < 2 && !(into.get(e.z) || []).some((f) => f !== e && f !== e.arms[0]?.rev);
+      // Trust the painted line near this junction, before the turn begins. Leave room for a car after
+      // the previous junction unless the road starts here and nobody can come in from behind.
+      const at = e.L - e.paint - SHORT;
+      if (!e.paint || at <= e.L - e.t1 - 14 || at <= e.t0) continue;
+      if (at > e.t0 + STAND || !e.inner && e.sig >= 0 && !(into.get(this.zone[e.a]) || []).some((f) => f !== e.rev)) e.stop = Math.min(at, e.L - e.t1 - .3);
+    }
     const from = new Map(), left = new Map(), todo = []; for (const e of this.edges) { if (e.inner) continue; e.dead = false; left.set(e, e.next.length); for (const t of e.next) (from.get(t.e) || from.set(t.e, []).get(t.e)).push(e); if (!e.next.length) todo.push(e); }
     while (todo.length) { const e = todo.pop(); e.dead = true; for (const f of from.get(e) || []) { const n = left.get(f) - 1; left.set(f, n); if (!n) todo.push(f); } }
     for (const e of this.edges) e.on = e.next.some((t) => t.e.dead) ? e.next.filter((t) => !t.e.dead) : e.next;
@@ -79,8 +87,6 @@ export class Network {
     e.t0 = this.reach(e.a, e.h0); e.t1 = this.reach(e.b, e.h1); const room = e.L - 1; if (e.t0 + e.t1 > room) { const k = Math.max(room, .4) / (e.t0 + e.t1); e.t0 *= k; e.t1 *= k; }
     const c = e.sig = Math.max(...this.inside.get(this.zone[e.b]).map((n) => this.ctrl[n])); e.z = this.zone[e.b]; e.arms = this.inside.get(e.z).flatMap((n) => this.out[n]).filter((f) => !f.inner && f !== e.rev);
     e.phase = c < 0 ? 0 : this.phaseOf(c, e.h1); e.stop = Math.max(.5, e.L - e.t1 - (c >= 0 ? 4.6 : 1.6));
-    // where the line is painted, if one is (pipeline/stoplines.py) and it belongs to this junction. Nobody waits where the turn has begun, or so early that no car has room behind the junction before
-    const at = e.L - e.paint - SHORT; if (e.paint && at > e.L - e.t1 - 14 && at > e.t0 + STAND) e.stop = Math.min(at, e.L - e.t1 - .3);
   }
   phaseOf(c, h) { const d = Math.abs(Math.sin(h - this.signals[c].axis)); return d < .7071 ? 0 : 1; }
   // 0 green, 1 yellow, 2 red, and the seconds until that changes
