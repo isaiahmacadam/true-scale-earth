@@ -11,7 +11,8 @@ const KINDS = { 4: 'bus', 7: 'bus' }, HEAR = 6;   // kinds of vehicle that don't
 export class Sound extends Mixer {
   music = { on: true, wait: 0, level: 0, playing: false, step() {} };      // music.on switches it off. The real one takes its place in band(): whatever anybody reads from it has to be here too
   // Music comes after about two minutes at the earliest, so what plays it isn't part of the start: it follows quietly once the city stands, or with the first sound.
-  band() { return this.called ||= tries(() => import('../sound/music.js'), [2000, 8000, 30000]).then(({ Musician, Quietly }) => { const { on, wait } = this.music; this.Musician = Musician; this.music = Object.assign(new Quietly(this), { on, wait }); }).catch(() => { this.called = null; }); }
+  // What doesn't come is asked for three times more, and then again whenever somebody switches sound or music on
+  band(get = () => import('../sound/music.js'), waits = [2000, 8000, 30000]) { return this.called ||= tries(get, waits).then(({ Musician, Quietly }) => { const { on, wait } = this.music; this.Musician = Musician; this.music = Object.assign(new Quietly(this), { on, wait }); }).catch(() => { this.called = null; }); }
   // Best called from inside a tap: without one a phone keeps the sound waiting.
   start() {
     this.band(); if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
@@ -37,7 +38,7 @@ export class Sound extends Mixer {
     if (!this.c) return this.start(); const now = performance.now(), stuck = this.c.state === 'running' && now - (this.looked || 0) < 400 && now - (this.ticked || 0) > 2500; if (this.c.state === 'running' && !stuck) { this.deaf = 0; if (this.media && this.on) this.media.play(); return; }
     if (now - (this.tried || 0) > 700) this.deaf = (this.deaf || 0) + 1; this.tried = now; if (this.deaf > 3 || stuck) { this.deaf = 0; this.c.close?.().catch?.(() => {}); this.c = null; this.ticked = now; this.landed = 0; } this.start();
   }
-  set(on) { this.on = on; if (!on) this.media?.rest(); if (this.c) this.level(); }
+  set(on) { this.on = on; if (on) this.band(); else this.media?.rest(); if (this.c) this.level(); }
 
   // me: { x, y, z, v, a, walk, auto, fly, air, drive, dist, kind }; ear: where the camera is and looks; w: hour, day, weather, see Around
   update(dt, me, ear, w) {

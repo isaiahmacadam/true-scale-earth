@@ -34,7 +34,7 @@ export class CityMap {
   }
   // The names are a part of the program of their own, which follows once the city stands. A map that is opened earlier shows all else, and they fade in when they come.
   // What doesn't come is asked for three times more, and then again when the map is opened the next time
-  letter(get = () => import('./names.js'), waits = [2000, 6000, 20000]) { return this.called ||= tries(get, waits).then((m) => { this.names = m; }).catch(() => { this.called = null; }); }
+  letter(get = () => import('./names.js'), waits = [2000, 6000, 20000]) { return this.called ||= tries(get, waits).then((m) => { this.names = m; this.sheet = null; }).catch(() => { this.called = null; }); }
   // says whether a name is still fading in or out: then it wants to be drawn once more. `soon` asks for that later, when the names have come
   full(cv, v, me, soon) {
     const dpr = Math.min(2, devicePixelRatio || 1), W = cv.clientWidth, H = cv.clientHeight; if (cv.width !== W * dpr) { cv.width = W * dpr; cv.height = H * dpr; } const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = NS.water; g.fillRect(0, 0, W, H); const P = (x, y) => [W / 2 + (x - v.x) * v.s, H / 2 - (y - v.y) * v.s], [a, b] = P(this.x0, this.y1); g.imageSmoothingQuality = 'high'; g.drawImage(this.c, a, b, this.c.width / this.k * v.s, this.c.height / this.k * v.s);

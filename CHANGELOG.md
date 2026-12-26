@@ -4,7 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
-- R gets you out of trouble in the seaplane again. It did nothing there before.
+- Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.

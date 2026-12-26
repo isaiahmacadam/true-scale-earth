@@ -39,7 +39,7 @@ test('a name fades in and out, and a map that rests is not drawn again', () => {
 });
 
 test('a map that is opened before its names have come is drawn without them, and once more when they are there', async () => {
-  const p = open(false), v = { x: -600, y: -2200, s: .52 }; let soon = 0; p.m.letter(() => import('../src/ui/names.js')); assert.equal(p.draw(v, () => soon++), false, 'it rests meanwhile'); assert.equal(p.said.length, 0); await p.m.called; await null; assert.equal(soon, 1); assert.ok(p.look(v).length > 5); assert.equal(p.draw(v), false);
+  const p = open(false), v = { x: -600, y: -2200, s: .52 }; let soon = 0; p.m.letter(() => import('../src/ui/names.js')); assert.equal(p.draw(v, () => soon++), false, 'it rests meanwhile'); assert.equal(p.said.length, 0); await p.m.called; await null; assert.equal(soon, 1); assert.equal(p.m.sheet, null, 'the first map is let go'); assert.ok(p.look(v).length > 5); assert.equal(p.draw(v), false);
 });
 test('names that never come are asked for a few times with growing pauses, and again only when the map is opened the next time', async (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] }); const p = open(false), v = { x: -600, y: -2200, s: .52 }, own = p.m.letter, settle = async () => { for (let i = 0; i < 20; i++) await null; }; let asked = 0; p.m.letter = function () { return own.call(this, async () => { asked++; throw new Error('no net'); }); };
