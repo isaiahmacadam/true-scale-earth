@@ -83,7 +83,7 @@ test('a map jump cancels unfinished work and a closer park wins over file order'
 });
 test('a drone never submits more tree models than its allowance, even on entry to dense woods', () => {
   let n = 0; const a = new Aloft({ near: [], plant() { n++; } }, 220); a.on('phone');
-  const list = Array.from({ length: 800 }, (_, i) => [20 + i / 5, i]); a.plant(list, a.fit(list) + 5); assert.ok(n <= 40, n);
+  const list = Array.from({ length: 800 }, (_, i) => [20 + i / 5, i]); a.plant(list, a.fit(list) + 5); assert.ok(n <= 40, `${n} models for an allowance of 40`);
 });
 test('soil needs a plant on that bed, even when the pool fills or another tile has the plant', () => {
   const g = garden(town()), tile = g.tiles[0], made = tile.made, things = made.things.splice(0);
@@ -104,7 +104,7 @@ test('a fast ride keeps both parts of the park through a reversal, and releases 
   for (const s of [0, 60, 120, 143, 120, 60, 0]) {
     city.eye = [x + s, y]; city.lead = [x + s + (s === 143 ? -180 : 180), y];
     parks.update(x + s, y, 19.7, .42);
-    const m = parks.list[0].made; assert.ok(m?.flat.visible && m.kit.visible, s);
+    const m = parks.list[0].made; assert.ok(m?.flat.visible && m.kit.visible, `incomplete park at ${s} m`);
   }
   parks.update(x + 2000, y, 19.7, .42); assert.equal(parks.list[0].made, null);
 });
@@ -137,7 +137,7 @@ test('keeping a court ready on a phone leaves its measurements intact and its me
   for (const m of [flat, kit]) {
     for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a.array.byteLength;
   }
-  assert.ok(bytes < 150000, bytes);
+  assert.ok(bytes < 150000, `${bytes} bytes`);
   const i = Array.from({ length: position.count }, (_, i) => i).find(i => tone.getW(i) === 1);
   assert.ok(i != null);
   assert.equal(court.getZ(i) / 200, row.c[0][4]); assert.equal(court.getW(i) / 200, row.c[0][5]);
