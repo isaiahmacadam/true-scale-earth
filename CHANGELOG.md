@@ -7,6 +7,11 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
 - Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
+- Hold V to choose how to get around: the arrow keys, the mouse or a number mark one, and letting go takes it. You ride on meanwhile. A short press still takes the next one.
+- The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
+- The drone has a pause: with P, Esc or the button at the top, and you fly on from the same spot. Settings, time and weather are in reach up there too, so you can switch the frame rate on. Esc used to end the flight, now V does.
+- While you write a report, nothing behind it can be pressed. The pause button used to let the ride go on there. And a pause stays silent when you come back from another tab.
+- A key or finger still down when the map, a pause or a report opens does nothing more until you press again. It used to go on behind it.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
 - Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.

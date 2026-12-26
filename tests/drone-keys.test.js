@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Into the drone with the keys: F shows the ways to get around, and only then G picks the drone. The lines are taken from the game and run here.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { registerHooks } from 'node:module';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readdirSync, readFileSync } from 'node:fs'; import { registerHooks } from 'node:module'; import { SWITCH, VIEW } from '../src/settings.js';
 const src = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), main = src('main.js'), ui = src('ui/ui.js');
 
 test('G alone does nothing, and starts the drone while the row of vehicles is in sight', () => {
@@ -23,7 +23,12 @@ test('G has 4 seconds after F, as long as the row is in sight, and not a moment 
 test('only F and V let G pick the drone, wherever else the row comes up', () => {
   const files = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js')), calls = files.flatMap((f) => src(f).match(/\bui\.ways\([^)]*\)/g) || []).map((c) => c.replace(/(\w+\.)+garage/, 'garage')).sort();
   assert.deepEqual([...new Set(calls)], ['ui.ways(garage)', 'ui.ways(garage, false, asked)', 'ui.ways(garage, true)'], 'say who may ask here'); assert.equal(calls.filter((c) => /asked/.test(c)).length, 1);
-  assert.deepEqual(main.match(/if \([^()]*\) go\([^()]*, true\)/g), ["if (c === SWITCH.walk) go(rider.walk ? garage.last : 'walk', true)", 'if (c === SWITCH.key) go(undefined, true)']); assert.equal(main.match(/\bgo\([^()]*, (?!true|asked)/g), null); assert.match(main, /go: \(kind\) => go\(typeof kind === 'string' \? kind : undefined\)/, 'a button asks for nothing');
+  // every key of the game pressed once, on foot and riding, with the keyboard and with a controller: which of them ask for the row that G picks from?
+  const line = main.match(/ {2}(function key\(c\) \{.*\})\n/)[1], codes = [...new Set([...main.matchAll(/'((?:Key|Digit|Arrow|Shift)\w+|Space|Enter|Escape|Backspace|Pad|Tab)'/g)].map((m) => m[1]).concat([...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((l) => `Key${l}`)))]; assert.ok(codes.length > 30);
+  const asks = (code, walk, using) => { let asked = 0; const nothing = () => {}, known = { tells: null, fly: null, photo: null, paused: false, playing: true, mapOpen: false, under: 0, swim: null, rooms: null, FOOT: {}, VIEW, SWITCH, RIDE: new Set(), REST: 'KeyT', state: {}, pad: { using }, input: { mouse: { escape: () => false } }, quiet: { key: () => false }, ui: { open: false, choosing: false }, garage: { last: 'bike' }, rider: { walk, spec: {}, jump: nothing }, flying: () => false, choose: { key: () => false, press: () => { asked++; } }, go: (kind, yes) => { asked += !!yes; } };
+    new Function('env', 'c', `with (env) { ${line} key(c); }`)(new Proxy(known, { has: (t, k) => typeof k === 'string' && !['c', 'undefined'].includes(k), get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : nothing }), code); return asked; };
+  for (const walk of [true, false]) for (const using of [true, false]) assert.deepEqual(codes.filter((c) => asks(c, walk, using)).sort(), [SWITCH.walk, SWITCH.key].sort());
+  assert.match(main, /next: \(\) => go\(undefined, true\), take: \(k\) => go\(k\),/, 'V tapped asks, a choice made with V held does not'); assert.equal(main.match(/\bgo\([^()]*, (?!true|asked)/g), null); assert.equal(main.match(/\bgo\((?:[^()]|\([^()]*\))*, true\)/g).length, 3, 'F, V tapped, and Y'); assert.match(main, /go: \(kind\) => go\(typeof kind === 'string' \? kind : undefined\)/, 'a button asks for nothing');
 });
 test('fingers, the mouse and the controller get into the drone without a key', () => {
   assert.match(main, /drone: \(\) => launch\(\)/, 'its button'); assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next vehicle, with Y or V'); assert.match(ui, /\['drone', 'Drone'\]/);
