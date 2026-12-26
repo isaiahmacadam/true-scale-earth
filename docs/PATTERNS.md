@@ -60,8 +60,8 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Shapes, pictures and program together | | 690 MB | 669 MB |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
 | Picture textures of the people, on the graphics card | 64 MB | 16 MB | 2.1 MB, for a guest on computers |
-| Program at the start, compressed | 450 KB | 450 KB | 446 KB |
-| Any part of the program that loads later | 30 KB | 30 KB | 23 KB |
+| Program at the start, compressed | 450 KB | 450 KB | 432 KB |
+| Any part of the program that loads later | 30 KB | 30 KB | 28 KB |
 | One 400 m tile | 400 KB | 400 KB | 307 KB |
 | One landmark | 160,000 triangles, 16 draw calls, 15 KB | the same | see the line "landmarks" in `npm run check` |
 

@@ -7,7 +7,7 @@
 //   pitch 1 nose up, -1 nose down or stay down   turn  bank to that side           sharp a steeper bank
 //   go    1 faster, take off    -1 slower, brake on the water, settle             fast  much faster
 //   hop   Space: as long as it is held, the nose goes on to almost straight up or down
-import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js'; import { summit, thin } from './height.js';
+import { KEEL, afloat, body, carried, floor, loosen, rudder, slide, strikes, swerve } from './contact.js'; import { Springs } from './springs.js'; import { summit, thin } from './height.js'; import { VEHICLES } from './vehicles.js';
 const G = 9.81, AIR = 1.2, DEG = Math.PI / 180, STEP = 1 / 120;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -224,3 +224,5 @@ export function ashore(r) {
   }
   return false;
 }
+
+Object.assign(VEHICLES.seaplane, { move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, rescue });      // not `free`: there that is a speed, see `off`

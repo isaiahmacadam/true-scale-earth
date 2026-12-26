@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What makes each vehicle move, in SI units. The rider code reads only these numbers, so a scooter
 // or a boat is a new entry here plus a model, not a rewrite.
-import { fly, float, aloft, docked, board, ashore } from './flight.js'; import { CEILING } from './height.js';
+import { CEILING } from './height.js';
 export const G = 9.81, AIR = 1.2;
 
 export const VEHICLES = {
@@ -31,10 +31,11 @@ export const VEHICLES = {
     brake: .5, grip: .66, wetGrip: .62,       // small tyres hold a little less, above all in the rain
     hop: .56, reverse: 1.3, eye: [1.72, -.5],
   },
-  // An eight-seat floatplane of our own design. The numbers are typical for its size, between the two kinds that fly here.
+  // An eight-seat floatplane of our own design. The numbers are typical for its size, between the two kinds that fly here. How it
+  // flies is in flight.js, which is loaded after the start and puts itself in here. Until then nobody can get in.
   seaplane: {
     label: 'Seaplane',
-    move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, view: 'chase',      // moves in its own way, is boarded at a dock, and is seen from behind
+    fits: () => false, leave: () => false, view: 'chase',      // boarded at a dock, and seen from behind
     mass: 2900, wing: 29, // kg with people on board, m² of wing
     lift: 4.3,            // most the wing can lift with the flaps right out, as a coefficient: twice a real one, so that it can fly very slowly
     cd0: .05, cdi: .042,  // drag of the body, and drag that comes with lift
