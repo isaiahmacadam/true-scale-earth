@@ -156,3 +156,20 @@ test('extra draw distance brings both ground and walls ahead, then gives them ba
   city.distance = 1; settle(200);
   assert.deepEqual(exact(), first); assert.ok(walls().length <= buildings.length + 1, 'one extra tile can lie in the margin');
 });
+
+test('closing the map while a distant place is loading keeps the ground and walls under the rider', async () => {
+  const { experiments } = await import('../src/experimental.js');
+  for (const radius of [1e9, 1800]) {
+    const { city, settle } = world(); city.radius = radius; city.distance = 1.25; settle(200);
+    const home = city.tiles.get('0_0'), ground = home.group.userData.ground.near;
+    const ui = { mapEl: {} }, e = experiments(false), first = e.prepare({ city, ui }, 5800, 200), next = e.prepare({ city, ui }, 7500, 200);
+    function present() {
+      assert.equal(city.tiles.get('0_0'), home); assert.ok(home.ref.full && home.ref.near);
+      assert.ok(ground && home.group.userData.ground.near === ground);
+    }
+    present(); ui.mapEl = null;
+    assert.deepEqual(await Promise.all([first, next]), [false, false]);
+    present(); assert.deepEqual(city.eye, [200, 200, 0]); assert.ok(!city.watch);
+    settle(200); present();
+  }
+});

@@ -82,17 +82,45 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
       caps.set(p, p.cap); p.cap = Math.max(p.cap, p === drive.wheels ? 864 : 216);
     }
   }
-  // The map stays up while the new neighbourhood arrives. Another tap or closing the map cancels this destination.
-  let destination = 0;
-  async function prepare({ city, ui }, x, y) {
-    const turn = ++destination, map = ui.mapEl, until = performance.now() + 5000;
-    while (turn === destination && map === ui.mapEl) {
-      city.update(x, y);
-      const r = city.buildings;
-      if (performance.now() >= until || city.ready(x, y, r) === 1 && city.near(x, y, r).every(t => t.ref.full || !city.close(t.ref, r))) return true;
-      await new Promise(resolve => setTimeout(resolve, 100));
+  // A tile can arrive last even when it holds the nearest lamp. For a longer view let the lists grow
+  // to fit the objects actually in range. Pool allocates in small steps as items arrive.
+  const limits = new Map();
+  function room({ scatter, marina, gardens, porches }, factor) {
+    if (porches) porches.at[0] = 1e9;      // porches use cells, nearest first, with no list limit
+    if (!(factor > 1)) {
+      for (const [p, cap] of limits) p.cap = cap;
+      limits.clear(); return;
     }
-    return false;
+    const pools = [...Object.values(scatter.pools).flatMap(l => l.pools), ...scatter.cars.flat(), scatter.panes, scatter.contact];
+    if (marina) pools.push(...marina.pools, marina.edges, marina.rails, marina.lines);
+    if (gardens) pools.push(...Object.values(gardens.pools));
+    for (const p of pools) if (!limits.has(p)) { limits.set(p, p.cap); p.cap = Infinity; }
+  }
+  // Keep the ground and walls under the player while a destination loads. A second tap takes
+  // over the same wait, including the original position, until the map closes or a jump succeeds.
+  let waiting;
+  async function prepare({ city, ui }, x, y) {
+    const job = waiting = { home: waiting?.home || city.eye, watch: waiting ? waiting.watch : city.watch };
+    const map = ui.mapEl, until = performance.now() + 5000;
+    city.watch = job.home;
+    let ready = false;
+    try {
+      while (waiting === job && map === ui.mapEl) {
+        city.update(x, y);
+        const r = city.buildings;
+        if (performance.now() >= until || city.ready(x, y, r) === 1 && city.near(x, y, r).every(t => t.ref.full || !city.close(t.ref, r))) {
+          ready = true; return true;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return false;
+    } finally {
+      if (waiting === job) {
+        waiting = null; city.watch = job.watch;
+        if (!ready && job.home) city.update(job.home[0], job.home[1], 0, 0, job.home[2]);
+        else city.look?.(job.watch);
+      }
+    }
   }
   // The component in the direction of travel, with the same shelter as the wind on the water.
   function weather(s, rider, crowd) {
@@ -108,6 +136,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
       s.experimental = v; restore(s, false);
       if (!v) { cars(drive, false); weather(s, rider, crowd); if (reset) redraw(); else recount(); }
     }
+    if (k === 'weather') delete s.rainAmount;
     if (k === 'wind') delete s.windSpeed;
     if (k === 'windSpeed') s.windSpeed = v;
     if (k === 'windSpeed' || k === 'wind') weather(s, rider, crowd);
@@ -115,5 +144,5 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     if (k === 'people') { s.people = v; recount(); }
     if (k === 'distance') { s.distance = v; redraw(); }
   }
-  return { phone, max, allowed, restore, switching, switchPace, detail, count, cars, prepare, weather, change };
+  return { phone, max, allowed, restore, switching, switchPace, detail, count, cars, room, prepare, weather, change };
 }

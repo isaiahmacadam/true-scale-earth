@@ -220,3 +220,59 @@ test('temporary 720 lines go back to 900 but a chosen resolution stays', () => {
     assert.equal(s.sharp, picked ? 720 : 900); assert.equal(back.rate.goal, 1000 / 60);
   }
 });
+
+test('choosing Rain again clears a dry or partial slider setting', () => {
+  const e = experiments(false), state = { experimental: true, weather: 'rain', rainAmount: 0 };
+  for (const weather of ['clear', 'rain']) {
+    e.change({ state }, 'weather', weather); state.weather = weather;
+    assert.equal(state.rainAmount, undefined);
+  }
+  state.rainAmount = .2; e.change({ state }, 'weather', 'rain');
+  assert.equal(state.rainAmount, undefined);
+});
+
+test('a full distant tile cannot crowd out a nearby lamp or low wall on a longer view', async () => {
+  const { Scatter, Levels, Pool } = await import('../src/world/scatter.js'), { KINDS } = await import('../src/world/props.js');
+  const { Scene, BoxGeometry, MeshBasicMaterial } = await import('three');
+  const scene = new Scene(), geo = new BoxGeometry(), mat = new MeshBasicMaterial();
+  const pool = () => new Pool(scene, geo, mat, 2), pools = {}, far = [], near = [];
+  for (const [name, cap] of [['lamp', 900], ['blocks', 360], ['lowWall', 360]]) {
+    const k = KINDS.findIndex(([kind]) => kind === name); assert.ok(k >= 0, name);
+    pools[name] = new Levels(scene, geo, mat, cap, [[0, 0]]);
+    for (let i = 0; i < cap; i++) far.push(KINDS[k][1] * 2, 0, 0, 0, k);
+    near.push(18, 0, 0, 0, k);
+  }
+  const city = { tiles: new Map(), version: 1, near: () => [far, near].map(objs => ({ objs, cars: [] })) };
+  const scatter = Object.assign(Object.create(Scatter.prototype), { city, terrain: { ground: () => 0, deck: () => null, level: () => 0 },
+    at: [1e9, 0], reach: 3, pools, panes: pool(), contact: pool(), cars: [[pool(), pool()]], block: { near: {}, end: {} }, balconies: { update() {} } });
+  const marina = { pools: [pool()], edges: pool(), rails: pool(), lines: pool() }, porches = { at: [2, 3, 4] };
+  const g = { scatter, marina, porches }, e = experiments(false);
+  const lists = [...Object.values(pools).map(l => l.pools[0]), ...scatter.cars[0], ...marina.pools, marina.edges, marina.rails, marina.lines];
+  const caps = lists.map(p => p.cap);
+  e.room(g, 2); g.gardens = { pools: { grasses: pool() } }; e.room(g, 2);
+  assert.ok(porches.at[0] > 1000); assert.ok(g.gardens.pools.grasses.cap > 2);
+  assert.ok(lists.every((p, i) => p.cap > caps[i]));
+  scatter.update(0, 0, 0);
+  for (const [i, p] of lists.slice(0, 3).entries()) {
+    assert.equal(p.n, caps[i] + 1);
+    assert.equal(p.m.instanceMatrix.array[12], 18, 'the nearby object casts a shadow');
+  }
+  e.room(g, 1); assert.deepEqual(lists.map(p => p.cap), caps);
+  assert.equal(g.gardens.pools.grasses.cap, 2);
+});
+
+test('a race or walk waits for its start and respects a cancelled jump', async () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const routes = main.slice(main.indexOf('async function lineUp('), main.indexOf('function showMap('));
+  for (const [name, to] of [['lineUp', [36, 12]], ['setOut', [3, 4]]]) {
+    let finish; const log = [];
+    const env = { state: { distance: 2 }, game: {}, course: { now: [{ spots: [['start', 0, 50, 12, 0]] }] },
+      map: { walk: { p: [[3, 4], [6, 8]] } }, rider: { walk: true, place() {} }, head: { reset() {} }, ui: { hint() {} },
+      extra: { prepare: (_, x, y) => new Promise(resolve => { assert.deepEqual([x, y], to); finish = resolve; }) },
+      walks: { label() {} }, showMap: on => log.push(on), travel: (...p) => log.push(p) };
+    const go = new Function(...Object.keys(env), routes + ' return ' + name)(...Object.values(env));
+    const cancelled = go(); finish(false); await cancelled; assert.deepEqual(log, []);
+    const pending = go(); assert.deepEqual(log, []); finish(true); await pending; assert.deepEqual(log, [false, to]);
+    env.state.distance = 0; log.length = 0; go(); assert.deepEqual(log, [false, to]);
+  }
+});
