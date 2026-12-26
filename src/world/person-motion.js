@@ -158,7 +158,7 @@ function bend(R, j, U, L, reach, D, twist) {
   // the knee: a hinge, bent as the movement bends it
   const knee = P[j + 1], foot = P[j + 2], ux = knee[0] - hip[0], uy = knee[1] - hip[1], uz = knee[2] - hip[2], lx = foot[0] - knee[0], ly = foot[1] - knee[1], lz = foot[2] - knee[2]; turn(Q, j * 4, [1, 0, 0], H); let x = uy * lz - uz * ly, y = uz * lx - ux * lz, z = ux * ly - uy * lx; const flex = hypot(x, y, z) / (U * L), way = x * H[0] + y * H[1] + z * H[2] < 0 ? -1 : 1, bent = atan2(flex * way, (ux * lx + uy * ly + uz * lz) / (U * L)); if (flex > .06) { x *= way; y *= way; z *= way; } else [x, y, z] = H;
   const wish = acos(clamp((reach * reach - U * U - L * L) / (2 * U * L), -1, 1)); spin(about(x, y, z, wish - bent), j + 1); hang(R, [j + 1, j + 2]);
-  // the whole leg turns until the ankle is there, and the knee follows the toes
+  // the whole leg turns until the ankle is there, and the knee follows the toes half of the way: the other half is in the ankle
   const ax = foot[0] - hip[0], ay = foot[1] - hip[1], az = foot[2] - hip[2], bx = A[0] - hip[0], by = A[1] - hip[1], bz = A[2] - hip[2], sx = ay * bz - az * by, sy = az * bx - ax * bz, sz = ax * by - ay * bx, by_ = atan2(hypot(sx, sy, sz), ax * bx + ay * by + az * bz); if (by_ > 1e-5) { about(sx, sy, sz, by_); spin(a_, j); spin(a_, j + 1); }
   if (abs(twist) > .002) { about(-bx, -by, -bz, twist); spin(a_, j); spin(a_, j + 1); }
 }
@@ -168,7 +168,7 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
     const t = T[i], dx = g.x - F.x, dy = g.y - F.y, hip = P[LEGS[i]], [U, L] = R.long[i], j = LEGS[i] + 2, o = sole(R, i, P[j], Q, j * 4, t.was); t.x = (c * dx + n * dy) / h; t.z = (n * dx - c * dy) / h; t.y = (g.z - F.z) / h + g.up + hop * .5; t.d = atan2(sin(g.yaw - F.a), cos(g.yaw - F.a)); t.p = g.p; t.yaw = o.yaw; t.tilt = o.p; times(about(0, 1, 0, -o.yaw, E), 0, Q, j * 4, t.q);
     // how high the ankle would be, and whether the leg reaches down to it
     const roll = g.on && goes ? clamp((-.05 - t.p) * 2, 0, .3) : 0;      // the foot behind rolls farther over its ball before the hips have to come down
-    over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .996; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
+    over(R, i, t.x, t.z, t.y, t.p - roll, t.d, set(t, t.p - roll), A); const r = hypot(A[0] - hip[0], A[2] - hip[2]), most = (U + L) * .985; need = max(need, (hip[1] + hop - sink - A[1] - sqrt(max(.05, most * most - r * r))) * (g.on ? 1 : 1 - ease(clamp(g.up / .07, 0, 1))));
   });
   need = min(need, .12); F.drop += (need - F.drop) * min(1, dt * (need > F.drop ? 24 : 8)); const move = hop - sink - F.drop; for (const j of [PELVIS, SPINE]) P[j][1] += move; hang(R, REST);
   F.legs.forEach((g, i) => {
@@ -176,7 +176,7 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
     // too far for the leg: the heel comes up, and if that is not enough, the foot has to go, or the other one if this one has only just come down. In a walk it goes a little earlier than usual, with the swing it would have had anyway
     if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < .3) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
     // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
-    const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0; g.soft = g.on ? (g.soft || 0) * max(0, 1 - dt * 14) : 1; bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .8);
+    const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0; g.soft = g.on ? (g.soft || 0) * max(0, 1 - dt * 14) : 1; bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
     for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, REST.filter((k) => k > j && k < j + 4));
   });
