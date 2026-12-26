@@ -17,7 +17,7 @@ const HOURS = {   // guesses in the usual shape of a day, not counts
   all:     [.12, .08, .05, .04, .06, .15, .32, .55, .72, .78, .85, .92, 1.0, 1.0, .98, .95, .95, .92, .80, .65, .52, .40, .28, .18],
 };
 const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
-// Estimate chosen 2026-12-26 for ordinary walking parties. Each pair adds two people.
+// Estimated shares of ordinary arrivals, chosen 2026-12-26: one adult, two adults or one adult with a child.
 const PARTIES = { alone: 80, adults: 17, family: 3 };
 const SPACE = .65, SIDESTEP = .55;      // preferred clearance in metres, maximum extra movement in m/s
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
@@ -174,7 +174,10 @@ export class People {
     if (me && !me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
     if (this.geese?.list.some(g => hypot(x - g.x, y - g.y) < .5)) return false;
     if (this.city.step(x, y) === 0) {
-      if (!(p.with || p).ready || this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
+      if (this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
+      // A narrowing kerb can leave a dodge outside the pavement. Let it unwind
+      // towards the walk, without letting a new step take anyone onto the road.
+      if (!(p.with || p).ready && !(hypot(x - p.x, y - p.y) < hypot(p.ox, p.oy) && this.city.step(p.x, p.y) !== 0)) return false;
       if (this.cars?.some(c => hypot(c.x - x, c.y - y) < 4)) return false;
     }
     const h = this.terrain.surface(x, y, p.z + .6);

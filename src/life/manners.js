@@ -22,14 +22,23 @@ export class Manners {
     // Predict from the middle of a pair and allow for their width across your path.
     const partner = this.people.companions?.get(p);
     const M = p.mind ||= { vx: 0, vy: 0, act: null, late: .15 + (p.n * .618 % 1) * .5, calm: 0, way: 0, saw: 0, sore: 0 }, speed = abs(me.v), ux = cos(me.a) * (me.v < 0 ? -1 : 1), uy = sin(me.a) * (me.v < 0 ? -1 : 1), x = p.x + p.ox, y = p.y + p.oy, dx = x - me.x + (partner ? (partner.x - p.x) / 2 : 0), dy = y - me.y + (partner ? (partner.y - p.y) / 2 : 0), D = hypot(dx, dy) || .01, sits = seated(p), mild = !!me.wide || this.spared(p) || !!partner && this.spared(partner), lost = !mild && !!me.walk && speed < 3.5 && /Phone/.test(p.clip), here = !me.ghost && abs(me.z - p.z) < 2.2;
-    if (sits) { M.vx = M.vy = 0; p.leap = p.jolt = null; } p.aside = false; if (M.sore > 0 && (M.sore -= dt) <= 0 && p.asked === 'bumped') p.asked = false; if (p.jolt && (p.jolt.t += dt) >= p.jolt.long) p.jolt = null; if (p.leap && (p.leap.t += dt) >= p.leap.long) { p.leap = null; M.vx = M.vy = 0; M.land = .3; }
+    if (sits) { M.vx = M.vy = 0; p.leap = p.jolt = null; }
+    p.aside = false;
+    if (M.sore > 0 && (M.sore -= dt) <= 0) {
+      if (p.asked === 'bumped') p.asked = false;
+      if (partner?.asked === 'bumped') partner.asked = false;
+    }
+    // The pair moves together, but only the person who was hit stumbles.
+    const struck = p.jolt ? p : partner?.jolt ? partner : null;
+    if (struck && (struck.jolt.t += dt) >= struck.jolt.long) struck.jolt = null;
+    if (p.leap && (p.leap.t += dt) >= p.leap.long) { p.leap = null; M.vx = M.vy = 0; M.land = .3; }
     if (M.land > 0) M.land -= dt;
     // where the two of you will be closest, if both go on like this: when, and how far to which side of your way
     const own = p.still ? 0 : p.v, ox = cos(p.a) * own, oy = sin(p.a) * own, wx = ox - ux * speed, wy = oy - uy * speed, ww = wx * wx + wy * wy, f = dx * ux + dy * uy, t = speed > .6 && ww > .1 ? max(0, -(dx * wx + dy * wy) / ww) : 99, cx = dx + wx * min(t, 9), cy = dy + wy * min(t, 9), e = cy * ux - cx * uy, now = dy * ux - dx * uy, drift = oy * ux - ox * uy, room = (me.wide || ROOM) + min(.5, speed * .03) + (partner ? abs((partner.y - p.y) * ux - (partner.x - p.x) * uy) * .5 : 0);
     const soon = here && t < (lost ? .5 : mild || partner ? 3.2 : 1.7 + M.late * 1.6) && f > -.4 && (f > .3 || D < 1.6), inWay = soon && abs(e) < room; let ax = 0, ay = 0, quick = 5;
     // nobody is quicker than a person: it takes a moment to see you, longer for whoever looks at a phone
     M.saw = inWay ? M.saw + dt : max(0, M.saw - dt * 2); const awake = mild || M.act || M.saw > .1 + M.late * .3;
-    if (p.jolt) { const j = p.jolt, v = j.v * Math.exp(-j.t / .2); ax = j.x * v; ay = j.y * v; quick = 60; p.halt = true; M.act = 'step'; M.calm = .7; }
+    if (struck?.jolt) { const j = struck.jolt, v = j.v * Math.exp(-j.t / .2); ax = j.x * v; ay = j.y * v; quick = 60; p.halt = true; M.act = 'step'; M.calm = .7; }
     else if (inWay && !sits && awake) {
       if (!M.act) this.choose(p, M, { t, e, now, drift, room, ux, uy, own });
       p.aside = true; if (p.asked !== 'bumped') p.asked = speed < 6 && D < 5; M.calm = .35 + M.late * 1.6;
@@ -48,8 +57,10 @@ export class Manners {
     if (partner) {
       // One decision and one displacement, even if the closer person changes.
       partner.ox = p.ox; partner.oy = p.oy; partner.mind = M; partner.aside = p.aside;
-      partner.asked = p.asked; partner.leap = p.leap; partner.jolt = p.jolt;
+      if (partner.asked !== 'bumped') partner.asked = p.asked === 'bumped' ? false : p.asked;
+      partner.leap = p.leap;
       if (here) this.meet(partner, M, dt, me, { sits: false, mild, speed, ux, uy });
+      if (partner.jolt) p.leap = null;
       this.face(partner, M, me, dt, here);
     }
     // up and down the steps they are on now

@@ -74,3 +74,39 @@ test('a landing ends the hop and a side step leaves room for the next person', (
   assert.equal(p.mind.vy, 0);
   assert.equal(p.oy, 0);
 });
+
+test('the companion struck by a rider has time to stumble and recover', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30, 1);
+  p.elder = q.elder = false; p.lat = -.36; q.beside = .68; q.with = p;
+  P.join(q, { ghost: true });
+  const me = { x: 30, y: q.y, z: 2, a: 0, v: 6, walk: false };
+  M.react(p, dt, me);
+  assert.ok(q.jolt && !p.jolt);
+  const duration = q.jolt.long;
+  me.x += 20;
+  let frames = 0;
+  for (let i = 0; i < 120; i++) {
+    if (q.jolt) { frames++; assert.equal(q.asked, 'bumped'); }
+    M.react(p, dt, me);
+    assert.ok(!p.jolt);
+  }
+  assert.equal(frames, Math.ceil(duration / dt));
+  assert.ok(!q.asked && !q.jolt);
+});
+
+test('a walker can return when the kerb narrows alongside a step away from the player', () => {
+  const P = new People({ city: { step: (x, y) => y > .45 ? 0 : .15, wallsNear: () => [] },
+    terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('walk', path, 30, 1);
+  p.y = 0; p.oy = 1; p.v = 1;
+  const me = { ghost: true, x: 20, y: 0, z: 2, a: 0, v: 0 };
+  assert.equal(M.shift(p, null, 0, .01), false);
+  let outside = 0;
+  for (let i = 0; i < 666; i++) {
+    M.react(p, dt, me);
+    if (p.oy > .45) outside++;
+  }
+  assert.ok(outside * dt < 1.6, `${outside * dt} s beyond the kerb`);
+  assert.equal(p.oy, 0);
+});
