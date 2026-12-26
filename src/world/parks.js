@@ -2,7 +2,7 @@
 // Courts, fields and playgrounds: painted lines, nets, hoops, goals, backstops, fences and play equipment. Where they lie and what is
 // played there comes from parks.json (pipeline/18_parks.py). Everything of one place is joined into two shapes, so a park costs two
 // orders to the graphics chip. Fetched after the start, together with the building sites, which are made of the same parts (sites.js). 3D made with: Claude Opus 5.6.
-import { ahead, distance, priority, range } from './approach.js';
+import { ahead, distance, height, LEAD, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
@@ -196,7 +196,7 @@ export function bounds(o) {
 }
 
 export class Parks {
-  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'small', slim: true }); }
+  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, terrain, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'small', slim: true }); }
   take(d) { this.list = d.fields.map(o => ({ o, ...bounds(o), made: null })); return this; }
   async load(url) { const r = await fetch(fileOf(url)); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
   // a city with a list of building permits has building sites too, in a file beside this one
@@ -205,13 +205,15 @@ export class Parks {
     if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
     // Finish a small job across pictures, but never finish the previous neighbourhood after a jump.
     if (this.job) {
-      if (distance(this.working, x, y, up) < this.keep && !this.job.go(this.rush)) return;
+      if (distance(this.working, x, y, up) >= this.keep) this.job.work.return();
+      else if (!this.job.go(this.rush)) return;
       this.job = this.working = null; this.at = [1e9, 1e9];
     }
     if (Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 8 && reach === this.reach) return;
     this.at = [x, y]; this.up = up; this.reach = reach;
-    const q = Math.min(1.2, reach), [px, py] = ahead(this.city, x, y), high = up - this.ground(x, y);
-    const near = range(NEAR * q, high), keep = this.keep = Math.max(FAR * q, near + Math.hypot(px - x, py - y) + 8);
+    const q = Math.min(1.2, reach), [px, py] = ahead(this.city, x, y), high = height(this.terrain, x, y, up);
+    // Braking removes the forecast, never the margin for keeping what it prepared.
+    const near = range(this.city, NEAR * q, high), keep = this.keep = Math.max(FAR * q, near + (this.city.high ? LEAD + 8 : 0));
     let next, score = Infinity, index;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
@@ -223,7 +225,7 @@ export class Parks {
         else if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90;
       } else {
         const soon = Math.min(d, distance(p, px, py, up));
-        if (soon >= near) continue;
+        if ((this.city.high ? soon : d) >= near) continue;
         if (this.rush) whole(this.make(p, i));
         else { const rank = priority(d, soon, p.rx + p.ry); if (rank < score) { score = rank; next = p; index = i; } }
       }

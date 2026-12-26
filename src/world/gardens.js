@@ -3,7 +3,7 @@
 // lots end is a fact, what stands on their edges is a guess (pipeline/16_gardens.py). Everything is drawn as copies of a few shapes,
 // only near the viewer. Source: own design, after the older neighbourhoods of the west side.
 // 3D made with: Claude Opus 5.6
-import { ahead, priority, range } from './approach.js';
+import { ahead, height, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { load } from '../city/format.js';
@@ -122,7 +122,8 @@ export class Gardens {
     const d = t.d, u = t.u, lines = [], things = [], walls = [];
     for (let i = t.l[0]; i < t.l[1]; i++) {
       const ax = t.x + d.lx[i] * u, ay = t.y + d.ly[i] * u, bx = ax + d.lu[i] * u, by = ay + d.lv[i] * u, k = d.lk[i], h = d.lh[i] / 50, L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / (k > 5 ? 1.35 : PIECE))), a = Math.atan2(by - ay, bx - ax), c = chance(ax, ay), tone = TONES[k][Math.floor(c * TONES[k].length)]; if (L < .3) continue;
-      let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
+      const bed = k === 7 ? {} : null;
+      let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (bed) lines.at(-1).bed = bed; if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
     }
     for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u; things.push({ x, y, z: this.height(x, y), k: d.tk[i], s: d.ts[i] / 100, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
     const poles = []; for (let i = t.p[0]; i < t.p[1]; i++) { const x = t.x + d.px[i] * u, y = t.y + d.py[i] * u; poles.push({ x, y, z: this.height(x, y), a: d.pa[i] / 255 * Math.PI * 2, n: d.pn[i], can: chance(x, y, 4) < .3 }); }
@@ -132,7 +133,7 @@ export class Gardens {
     if (day !== this.day || reach !== this.reach) { this.day = day; this.reach = reach; this.at = [1e9, 1e9]; }
     if (!this.d || Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5) return;
     this.at = [x, y]; this.up = up;
-    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = up - this.terrain.ground(x, y), D = range(PLANTS * q, over);
+    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up), D = range(this.city, PLANTS * q, over);
     for (const k in P) P[k].begin(); const poles = [], beds = [], plants = [], near = [];
     if (over < R) {
       const [px, py] = ahead(this.city, x, y); let next, best = Infinity;
@@ -179,7 +180,10 @@ export class Gardens {
     if (beds.length) {
       const places = new Map();
       for (const p of plants) { const k = cell(p.x, p.y); if (!places.has(k)) places.set(k, []); places.get(k).push(p); }
-      for (const o of beds) if (planted(places, o)) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .17, o.h, [...o.tone, 2], o.tilt, false);
+      // The generator splits a bed to follow the slope. A gap between two bushes is still part of that bed.
+      const growing = new Set();
+      for (const o of beds) if (!growing.has(o.bed || o) && planted(places, o)) growing.add(o.bed || o);
+      for (const o of beds) if (growing.has(o.bed || o)) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .17, o.h, [...o.tone, 2], o.tilt, false);
     }
     for (const k in P) P[k].end(); this.leafFar.value = LEAVES * q; this.strings(poles, x, y);
   }

@@ -70,7 +70,7 @@ export class Banks {
     if (!this.all.length || Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < STEP && reach === this.reach && this.floors === this.city.floors) return;
     this.at = [x, y, up]; this.reach = reach; this.floors = this.city.floors;
     // Leave enough bank for the whole next step, whichever way the camera turns.
-    const above = up - this.land(x, y), R = range(REACH * Math.min(1, reach), above, STEP), list = [];
+    const above = up - this.land(x, y), R = range(this.city, REACH * Math.min(1, reach), above, STEP), list = [];
     for (const w of this.all) {
       if (x < w.left - R || x > w.right + R || y < w.bottom - R || y > w.top + R) continue;
       const r2 = R * R - (up - w.z) ** 2; if (r2 <= 0) continue;

@@ -95,7 +95,7 @@ export class Ponds {
     this.banks?.update(x, y, up, reach);
     if (!this.list.length || Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 9 && reach === this.reach) return;
     this.at = [x, y]; this.up = up; this.reach = reach;
-    const [px, py] = ahead(this.city, x, y), far = range(FAR * Math.min(1, reach), up - this.land(x, y));
+    const [px, py] = ahead(this.city, x, y), far = range(this.city, FAR * Math.min(1, reach), up - this.land(x, y));
     let next, score = Infinity;
     for (const w of this.list) {
       // Stone and falls take a single step. Use the forecast for their order, without holding a second ring of ponds.

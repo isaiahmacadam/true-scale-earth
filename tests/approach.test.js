@@ -10,7 +10,7 @@ import { Trees, VARIANTS } from '../src/world/trees.js';
 import { Aloft } from '../src/play/aloft.js';
 import { U } from '../src/core/shared.js';
 
-const scene = { add() {}, remove() {} }, terrain = { ground: () => 18 }, town = () => ({ mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
+const scene = { add() {}, remove() {} }, terrain = { ground: () => 18 }, town = () => ({ high: true, mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
 const row = JSON.parse(readFileSync(new URL('../public/data/vancouver/parks.json', import.meta.url))).fields.find(o => o.k === 'courts' && o.c.length === 4 && o.c[0][1] > -1400 && o.c[0][1] < -1200);
 const speed = 92 / 3.6, length = Math.hypot(row.f[0] - row.f[2], row.f[1] - row.f[3]);
 const metres = a => a.map(Math.round).join(' / ') + ' m';
@@ -101,6 +101,7 @@ test('soil needs a plant on that bed, even when the pool fills or another tile h
 test('a fast ride keeps both parts of the park through a reversal, and releases them after a jump', () => {
   const city = town(), parks = new Parks(scene, { city, terrain }).take({ fields: [row] });
   const [x, y] = row.f; parks.rush = true;
+  city.high = false;
   for (const s of [0, 60, 120, 143, 120, 60, 0]) {
     city.eye = [x + s, y]; city.lead = [x + s + (s === 143 ? -180 : 180), y];
     parks.update(x + s, y, 19.7, .42);
@@ -144,4 +145,42 @@ test('keeping a court ready on a phone leaves its measurements intact and its me
   const [, x, y, a] = row.c[0], u = court.getX(i) / 200, v = court.getY(i) / 200;
   assert.ok(Math.abs(flat.position.x + position.getX(i) * flat.scale.x - (x + Math.cos(a) * u - Math.sin(a) * v)) < .005);
   assert.ok(Math.abs(-flat.position.z - position.getZ(i) * flat.scale.z - (y + Math.sin(a) * u + Math.cos(a) * v)) < .005);
+});
+
+test('the ground range still applies on a bridge, also just after taking off', () => {
+  const city = town(), q = .42, bridge = { ground: () => 5.3, deck: () => 26.43 };
+  const g = garden(city), b = seats(city, q); b.terrain = g.terrain = bridge;
+  const parks = new Parks(scene, { city, terrain: bridge }).take({ fields: [row] }); parks.rush = true;
+  for (const high of [false, true]) {
+    city.high = high;
+    g.update(-65, 0, 28.1, 165, q); b.update(-65, 0, 28.1);
+    assert.equal(g.pools.shrub.n + b.pools.bench.n, 0);
+    parks.update(row.f[2] - 112, row.f[3], 28.1, q);
+    assert.equal(parks.list[0].made, null);
+    g.update(-20, 0, 28.1, 165, q); b.update(-20, 0, 28.1);
+    assert.equal(g.pools.shrub.n + b.pools.bench.n, 2);
+  }
+});
+
+test('braking and drifting back at height keeps the full preparation margin', () => {
+  const city = town(), parks = new Parks(scene, { city, terrain }).take({ fields: [row] }); parks.rush = true;
+  for (const [d, v] of [[150, speed], [130, 0], [139, -1], [130, 0]]) {
+    const x = row.f[4] - d, y = row.f[5];
+    city.eye = [x, y]; city.lead = [x + 6 * v, y]; parks.update(x, y, 138, .42);
+    const m = parks.list[0].made; assert.ok(m?.flat.visible && m.kit.visible, `drifted to ${d} m`);
+  }
+});
+
+test('leaving a neighbourhood closes work that stopped at a yield', t => {
+  let clock = 0, closed = false; t.mock.method(performance, 'now', () => clock += 4);
+  const parks = new Parks(scene, { city: town(), terrain }).take({ fields: [row] });
+  parks.make = function* () { try { yield; } finally { closed = true; } };
+  parks.update(row.f[0], row.f[1], 46, .42); assert.ok(parks.job);
+  parks.update(10000, 0, 46, .42); assert.ok(closed);
+});
+
+test('a planted strip stays whole where it was split to follow a slope', () => {
+  const g = garden(town()), d = { lx: [0], ly: [0], lu: [5], lv: [0], lk: [7], lh: [68], tx: [1], ty: [0], tk: [5], ts: [35], ta: [0] };
+  g.tiles = [{ x: 0, y: 0, S: 200, d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
+  g.update(0, 0, 20); assert.equal(g.pools.shrub.n, 1); assert.equal(g.pools.box.n, 4);
 });
