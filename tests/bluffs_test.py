@@ -26,9 +26,12 @@ class Bluffs(unittest.TestCase):
         g, top, dry = shore(); tall = top - g + np.random.default_rng(1).random(g.shape); m = bluffs.find(g, top, dry, np.zeros(g.shape, bool)); s = bluffs.shrubs(m, tall); p = np.array([q[:2] for q in s])
         far = np.hypot(*(p[:, None] - p[None]).transpose(2, 0, 1)); self.assertGreater(len(s), 20); self.assertGreaterEqual(far[far > 0].min(), bluffs.APART); self.assertEqual([q[2] for q in s], sorted((q[2] for q in s), reverse=True))
 
+    def test_what_is_packed_comes_back(self):
+        rows = [[5, 3, 40, 42, 47], [6, 2, 41, 40, 43], [6, 9, 12], [7, 4, 50, 51], [90, 1, 7]]; packed, plants = bluffs.pack(rows, [[4, 5, 1.5], [2, 9, 3.0]]); self.assertEqual(bluffs.unpack(packed), rows); self.assertEqual(plants, [[2, 9, 3.0], [2, -4, 1.5]])
+
     def test_what_is_written_lies_inside_its_areas(self):
         import json; d = json.loads((bluffs.ROOT / "cities/vancouver/bluffs.json").read_text()); inside = lambda x, y: any(a <= x < c and b <= y < e for a, b, c, e in (q["box"] for q in d["areas"]))
-        self.assertTrue(all(inside(x, y) and inside(x + len(z) - 1, y) for y, x, *z in d["skin"])); self.assertTrue(all(inside(x, y) for x, y, _ in d["shrubs"])); self.assertGreater(bluffs.cells().sum(), 1e4)
+        self.assertTrue(all(inside(x, y) and inside(x + len(z) - 1, y) for y, x, *z in bluffs.unpack(d["skin"]))); self.assertTrue(all(inside(x, y) for x, y in np.cumsum([q[:2] for q in d["shrubs"]], 0))); self.assertGreater(bluffs.cells().sum(), 1e4)
 
 
 if __name__ == "__main__": unittest.main()

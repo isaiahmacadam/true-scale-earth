@@ -1,9 +1,9 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Overgrown bluffs (cities/<city>/bluffs.json) cover what the map draws below them, keep off what people ride and walk on, and say where they come from.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { cover } from './cover.js'; import { skin, shrubs } from '../src/world/bluffs.js';
+import { parse } from '../src/city/format.js'; import { landOf } from '../tools/rock.mjs'; import { cover } from './cover.js'; import { skin, shrubs, unpack } from '../src/world/bluffs.js';
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-const man = JSON.parse(readFileSync(new URL('city.json', base))), list = JSON.parse(readFileSync(new URL('../cities/vancouver/bluffs.json', import.meta.url))), T = landOf(raw('terrain.bin'), man, base), all = skin(list, T), tris = all.pieces.flatMap((p) => all.tris(p));
+const man = JSON.parse(readFileSync(new URL('city.json', base))), list = unpack(JSON.parse(readFileSync(new URL('../cities/vancouver/bluffs.json', import.meta.url)))), T = landOf(raw('terrain.bin'), man, base), all = skin(list, T), tris = all.pieces.flatMap((p) => all.tris(p));
 
 test('bluffs say where they come from and what is a guess', () => {
   assert.match(list.source, /https:\/\/\S+.*20\d\d/); assert.ok(list.guess.length > 20); assert.ok(list.areas.every((a) => a.name && a.box.length === 4 && a.box[0] < a.box[2] && a.box[1] < a.box[3]));

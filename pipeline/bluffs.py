@@ -21,10 +21,33 @@ APART = 2.6        # metres between two of the taller shrubs
 BRINK, SOFT = 9, 5           # metres around a bluff that are measured by the metre too, and how many of them go over into the land around
 
 
+def pack(rows, plants):
+    """Rows and shrubs as they stand in bluffs.json: every number says only how far it lies from what the numbers before it let one expect, which is a third of the size. `unpack` in src/world/bluffs.js is the same way back."""
+    skin, below, was = [], {}, (0, 0)
+    for y, x, *z in rows:
+        here = {(x + i, y): v for i, v in enumerate(z)}; below = {k: v for k, v in below.items() if k[1] >= y - 1}; skin.append([y - was[0], x - was[1], *(v - guess(here, below, x + i, y) for i, v in enumerate(z))]); below |= here; was = y, x
+    plants = sorted(plants); return skin, [[x - a, y - b, h] for (x, y, h), (a, b, _) in zip(plants, [[0, 0, 0]] + plants)]
+
+
+def guess(here, below, x, y):
+    """The height to expect at a place: beside its neighbour, as the row below goes on there."""
+    left, low, corner = here.get((x - 1, y)), below.get((x, y - 1)), below.get((x - 1, y - 1)); return left + low - corner if None not in (left, low, corner) else left if left is not None else low or 0
+
+
+def unpack(packed):
+    """The rows again, [y, x of the first, decimetres above the sea...]."""
+    rows, below, y, x = [], {}, 0, 0
+    for dy, dx, *d in packed:
+        y += dy; x += dx; here = {}; below = {k: v for k, v in below.items() if k[1] >= y - 1}
+        for i, v in enumerate(d): here[x + i, y] = v + guess(here, below, x + i, y)
+        rows.append([y, x, *here.values()]); below |= here
+    return rows
+
+
 def cells():
     """The square metres of this map that are bluff, as bluffs.json has them from the last time that this file ran."""
     m = np.zeros((H // 2, W // 2), bool); f = ROOT / "cities" / CITY / "bluffs.json"; x0, y0 = int(X0 - OX), int(Y0 - OY)
-    for y, x, *z in json.loads(f.read_text())["skin"] if f.exists() else []:
+    for y, x, *z in unpack(json.loads(f.read_text())["skin"]) if f.exists() else []:
         if 0 <= y - y0 < H // 2: m[y - y0, np.clip(x - x0, 0, W // 2):np.clip(x - x0 + len(z), 0, W // 2)] = True
     return m
 
@@ -76,6 +99,7 @@ def main():
         for a in np.flatnonzero(m.any(1)):
             d = np.diff(np.pad(m[a].astype(int), 1)); rows += [[int(y0 + a), int(x0 + b), *(int(v) for v in np.round(skin[a, b:c] * 10))] for b, c in zip(np.flatnonzero(d == 1), np.flatnonzero(d == -1))]
         plants += [[int(x0 + b), int(y0 + a), round(min(t, 6.), 1)] for a, b, t in shrubs(m, np.clip(top - g, 0, 9))]; print(m.sum(), "m2 of overgrown bluff", flush=True)
+    rows, plants = pack(rows, plants)
     line = lambda k, l: f' "{k}": [\n  ' + ",\n  ".join(", ".join(json.dumps(r, separators=(",", ":")) for r in l[n:n + 12]) for n in range(0, len(l), 12)) + "\n ]"
     f.write_text("{\n" + ",\n".join([*(f" {json.dumps(k)}: {json.dumps(spec[k])}" for k in ("_help", "source", "guess", "areas")), line("skin", rows), line("shrubs", plants)]) + "\n}\n"); print(len(rows), "rows,", len(plants), "shrubs,", f.stat().st_size // 1024, "KB")
 

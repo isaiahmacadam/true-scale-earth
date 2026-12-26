@@ -11,6 +11,16 @@ const KERB = .15, LEAST = .16, MOST = 1.5, RIM = .12, SIDES = [[1, 0], [-1, 0], 
 export const SECTION = 100;      // m of shore that are one shape
 const GREENS = ['#3f4d24', '#4a5629', '#38451f', '#56592f'], KINDS = [22, 23, 25, 18];      // leaves in the shade of each other; willow, alder, hawthorn, hazel: YEARS in pipeline/species.py
 
+// bluffs.json holds only how far each height lies from what its neighbours let one expect, and of each shrub how far it stands from the one before: see `pack` in pipeline/bluffs.py. This is the way back
+export function unpack({ skin: packed, shrubs: steps, ...rest }) {
+  let y = 0, x = 0, before = new Map(), row = new Map(); const at = (i) => row.get(i) ?? null, low = (i) => before.get(i) ?? null;
+  const rows = packed.map(([dy, dx, ...d]) => {
+    if (dy) { before = dy === 1 ? row : new Map(); row = new Map(); } y += dy; x += dx;
+    return [y, x, ...d.map((v, i) => { const left = i ? at(x + i - 1) : null, b = low(x + i), c = low(x + i - 1), h = v + (left !== null && b !== null && c !== null ? left + b - c : left ?? b ?? 0); row.set(x + i, h); return h; })];
+  });
+  let a = 0, b = 0; return { ...rest, skin: rows, shrubs: steps.map(([dx, dy, h]) => [a += dx, b += dy, h]) };
+}
+
 // The skin: one point near the middle of every metre, and triangles between them, [a, b, c, green]. Points are worked out when somebody asks for them, piece of shore by piece of shore
 export function skin({ skin: rows }, terrain) {
   const key = (x, y) => (x + 1e5) * 4e5 + y + 1e5, at = new Map(), pieces = new Map(), points = new Map(), has = (x, y) => at.has(key(x, y)), land = (x, y) => terrain.level(x, y) + KERB;
@@ -42,7 +52,7 @@ export const shrubs = ({ shrubs: list }, { height }) => list.flatMap(([x, y, h])
 
 const breath = () => new Promise((ok) => setTimeout(ok, 40));      // between two pieces, so that no picture waits for more than one
 export async function bluffs({ city, terrain, man }) {
-  const file = man.own('bluffs.json'); if (!file) return; const { default: list } = await file(), whole = skin(list, terrain);
+  const file = man.own('bluffs.json'); if (!file) return; const list = unpack((await file()).default), whole = skin(list, terrain);
   for (const piece of whole.pieces) {
     await breath(); const l = whole.tris(piece), s = new Site(terrain); if (!l.length) continue;
     GREENS.forEach((c, i) => { const own = l.filter((t) => t[3] === i); if (own.length) s.raw(own.flatMap(([a, b, c]) => [a, b, c].flatMap(([x, y, z]) => [x, z, -y])), { c, r: 1, finish: FINISH.meadow }); });
