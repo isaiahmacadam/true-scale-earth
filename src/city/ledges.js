@@ -3,19 +3,19 @@
 // a band over the ground floor and one under the top floor. Blocks go to `put`, which writes them into the shape of the tile, so they
 // cost no draw call. How far they stand out is a guess that fits the age.
 // 3D made with: Claude Opus 5.6
-import { STYLE } from './styles.js';
 
 const TRIM = [[203, 196, 180], [172, 165, 152], [64, 60, 56], [120, 128, 118], null], HIGH = 6;      // cream, stone, dark metal, grey green, or a darker tone of the wall
 // [from, to, out], metres above the street, for a wall that ends at `top`
-export function ledges(st, top, low) {
+export function ledges(STYLE, st, top, low) {
   const o = [], old = st.style === STYLE.stone || st.seed % 5 < 3, floor = st.fh / 25; if (top < HIGH) return o;
   if (old) o.push([top - .62, top - .24, .15], [top - .24, top + .06, st.style === STYLE.stone ? .46 : .36]); else o.push([top - 1.05, top - .88, .07], [top - .1, top + .1, .07]);
   if (low < 2 && top > 8 && !st.real && !(st.flags >> 6)) { const g = Math.max(floor, st.flags & 1 ? 4.2 : top > 10 ? 4.5 : 3.4); o.push([g - (st.flags & 1 ? .06 : .3), g + (st.flags & 1 ? .16 : 0), .13]); }
   if (top > 17 && old) o.push([top - floor - .75, top - floor - .5, .16]); return o.filter(([z]) => z > low + .3);
 }
 // street(x, y, nx, ny): whether a street lies before this place. ring: counter-clockwise, z0 and z1 its foot and top. fronts: the shops and doors in this part, a ledge stops beside them.
-export function trimmed(st, ring, z0, z1, street, put, fronts = []) {
-  if (st.style !== STYLE.brick && st.style !== STYLE.stone) return; const list = ledges(st, z1 - st.front, z0 - st.front); if (!list.length) return;
+// STYLE: the numbers of the styles, from styles.js, handed over because a part of the worker may import nothing that the worker itself uses: see tools/alone.mjs
+export function trimmed(STYLE, st, ring, z0, z1, street, put, fronts = []) {
+  if (st.style !== STYLE.brick && st.style !== STYLE.stone) return; const list = ledges(STYLE, st, z1 - st.front, z0 - st.front); if (!list.length) return;
   const n = ring.length, side = ring.map((a, i) => { const b = ring[(i + 1) % n], x = b[0] - a[0], y = b[1] - a[1], L = Math.hypot(x, y); return { L, tx: x / L, ty: y / L, on: L > 2.4 && street((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, y / L, -x / L) }; });
   const apart = Math.abs(Math.round(ring[0][0] * 10 + ring[0][1] * 7 + z1 * 3)) % 7 * .011;      // two parts of a building can share a wall: their ledges may not lie in one plane
   const own = st.style === STYLE.stone ? st.rgb.map((v) => Math.min(255, v * 1.04)) : TRIM[st.seed % 7 % 5] || st.rgb.map((v) => v * .72), look = { ...st, style: STYLE.stucco, flags: 0, rgb: own };
