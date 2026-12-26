@@ -17,6 +17,8 @@ const HOURS = {   // guesses in the usual shape of a day, not counts
   all:     [.12, .08, .05, .04, .06, .15, .32, .55, .72, .78, .85, .92, 1.0, 1.0, .98, .95, .95, .92, .80, .65, .52, .40, .28, .18],
 };
 const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
+// Estimate chosen 2026-12-26 for ordinary walking parties. Each pair adds two people.
+const PARTIES = { alone: 80, adults: 17, family: 3 };
 const SPACE = .65, SIDESTEP = .55;      // preferred clearance in metres, maximum extra movement in m/s
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
@@ -80,7 +82,14 @@ export class People {
     const seats = this.seats?.filter((b) => b.key !== this.mine && !this.list.some((p) => p.key === b.key)); if (seats?.length && !this.rain && this.temp > 3 && this.rnd() < (this.temp > 15 && seats.some((b) => b.log) ? .45 : .10)) { const b = seats[floor(this.rnd() * seats.length)], d = hypot(b.x - me.x, b.y - me.y); if (this.fresh || d > 60) return this.bench(b); }
     if (role === 'gather' || role === 'rest') return this.settle(role, w, s); const p = this.add(role, w, s, this.rnd() < .5 ? 1 : -1);
     if (role === 'dog') { p.lat = .3; this.dogs.push({ with: p, x: p.x + cos(p.a), y: p.y + sin(p.a), z: p.z, a: p.a, v: 0, phase: this.rnd(), size: .5 + this.rnd() * .55, coat: floor(this.rnd() * 6) }); }
-    const pair = role === 'police' || role === 'outreach' || role === 'cleaner' ? 1 : role === 'walk' || role === 'visit' || role === 'elder' ? this.rnd() < .34 : 0; if (pair) { const q = this.add(role === 'walk' && this.rnd() < .28 ? 'child' : role, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68;
+    let companion = null;
+    if (role === 'police' || role === 'outreach' || role === 'cleaner') companion = role;
+    else if (role === 'walk' || role === 'visit' || role === 'elder') {
+      const { alone, adults, family } = PARTIES, draw = this.rnd() * (alone + adults + family);
+      if (draw >= alone) companion = draw < alone + adults ? role : 'child';
+    }
+    if (companion) {
+      const q = this.add(companion, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68;
       // Start at the same offsets they will aim for, not two random ones.
       for (const [o, side] of [[p, p.lat], [q, p.lat + q.beside]]) {
         w.line.at(s, this.within(w, s, side * p.dir), Q);

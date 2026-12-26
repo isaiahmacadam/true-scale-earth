@@ -55,3 +55,20 @@ test('nobody hangs in the air or sinks into the ground, on a slow device either'
     assert.ok(n > 1000, `${n} looks`); assert.ok(off / n < .006, `${(off / n * 100).toFixed(1)}% of the time off the ground at ${fps} pictures a second`); assert.ok(worst < .2, `${worst.toFixed(2)} m off the ground at ${fps} pictures a second`);
   }
 });
+
+test('ordinary walking parties arrive alone, as two adults or with a child', () => {
+  const P = make(), you = me({ ghost: true });
+  P.update(1 / 30, you, now);
+  P.seats = [];
+  const w = { ...P.walks.find(v => v.kind !== 1 && v.line.L > 40), area: { who: { visit: 1 } } };
+  const n = 10000, counts = [0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    P.list.length = 0;
+    P.arrive(w, w.line.L / 2, you);
+    const [p, q] = P.list;
+    assert.ok(p && !p.still && P.list.length <= 2);
+    if (q) assert.equal(q.with, p);
+    counts[q ? q.child ? 2 : 1 : 0]++;
+  }
+  for (const [i, share] of [.80, .17, .03].entries()) assert.ok(Math.abs(counts[i] / n - share) < .015, counts.join(', '));
+});
