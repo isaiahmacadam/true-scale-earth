@@ -1,32 +1,36 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // 3D made with: GPT Astra 6.3. Microsoft Rocketbox adaptations, see CREDITS.md.
 import * as THREE from 'three';
-import { bytes, json, unpack } from '../city/format.js';
+import { bytes, json, loosen, unpack } from '../city/format.js';
 
 // A movement is an array of 35 rotations and translations per sample.
 // Offsets are in 1/16000 metres. Quaternion components are signed unit shorts.
+// The first number is 35, the count of joints, plus 256 for each list that is stored as steps with their bytes sorted (tools/people/squeeze.py): 1 corners, 2 places, 4 uv, 8 movements.
 export function decode(buffer, motion) {
   let at = 0;
-  function take(Type, n) {
-    const a = new Type(buffer, at, n);
+  function take(Type, n, list, step) {
+    let a = new Type(buffer, at, n);
     at += a.byteLength;
+    if (tight & list) { a = loosen(a); for (let i = step; i < n; i++) a[i] += a[i - step]; }
     return a;
   }
-  const [bones, n, count, variants] = take(Uint16Array, 4);
-  if (bones !== 35 || !n) throw Error('Unexpected character data');
+  let tight = 0;
+  const [head, n, count, variants] = take(Uint16Array, 4);
+  tight = head >> 8;
+  if ((head & 255) !== 35 || !n) throw Error('Unexpected character data');
   let result;
   if (motion) {
-    const move = take(Int16Array, n * 245);
+    const move = take(Int16Array, n * 245, 8, 245);
     function clip() {
       const [frames, ticks, rate] = take(Uint16Array, 4);
-      return { data: take(Int16Array, frames * 245), frames, ticks, speed: rate / 1000 };
+      return { data: take(Int16Array, frames * 245, 8, 245), frames, ticks, speed: rate / 1000 };
     }
     result = { move: { data: move, frames: n, ticks: n }, blink: variants / 1000, idle: clip() };
     if (at < buffer.byteLength) result.walk = clip();
   } else {
     if (n > 4096 || count > 24000) throw Error('Character too large');
-    result = { n, index: take(Uint16Array, count), position: take(Int16Array, 3*n), weight: take(Uint16Array, 4*n),
-      uv: variants ? null : take(Uint16Array, 2*n), joint: take(Uint8Array, 4*n), normal: take(Int8Array, 3*n),
+    result = { n, index: take(Uint16Array, count, 1, 1), position: take(Int16Array, 3*n, 2, 3), weight: take(Uint16Array, 4*n),
+      uv: variants ? null : take(Uint16Array, 2*n, 4, 2), joint: take(Uint8Array, 4*n), normal: take(Int8Array, 3*n),
       blink: variants ? null : take(Int8Array, 3*n), color: variants ? take(Uint8Array, 4*n*variants) : null };
   }
   if (at !== buffer.byteLength) throw Error('Unexpected character length');

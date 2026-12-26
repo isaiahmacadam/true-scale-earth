@@ -9,6 +9,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
 - Lawns are drawn faster and look the same: a blade that doesn't come up is given up at once.
 - From the drone, forests are drawn a quarter faster, with the same trees: over Stanley Park a picture on High at 1080p takes 15 instead of 21 ms on an M5.
+- When the game walks or rides by itself, it now minds the traffic: it slows down, waits at red lights and passes people with room. It used to look at nothing, and ran into the back of vans.
+- Nobody steps out right in front of your bike any more, and cars no longer turn right before your wheel.
 - Trees no longer change their colour as you come closer. From a distance they were too bright and a flat green, above all against the sun and at sunset; now they have the light of the trees beside you.
 - Yoga and tai chi at David Lam Park are on its big lawn. They used to stand in the dark inside the Roundhouse. Mats, towels and picnic blankets lie whole on the grass and the sand, people lie along the slope, and guitarists and readers hold what they play and read.
 - Names on the map stay in place while you zoom and move. They used to hop along their street or blink. Now a closer look only adds names, and they fade in.

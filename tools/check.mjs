@@ -17,7 +17,7 @@ import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
 import { commitsOf, misspelt, privateCommits, privateIn, textOf } from './private.mjs';
-import { limitsOf } from './limits.mjs';
+import { FIRST, built, limitsOf, measured } from './limits.mjs';
 import { knownFaults, noWorse } from './known-faults.mjs';
 import { incomplete, readExceptions } from './exceptions.mjs';
 import { readAll, regions, wrongPacks, wrongRegions, wrongTasks } from './tasks.mjs';
@@ -25,12 +25,12 @@ import { wrongWanted } from './photo-spots.mjs';
 import { problems } from '../src/city/places.js';
 
 const root = new URL('..', import.meta.url).pathname; process.chdir(root);
-const LIMIT = JSON.parse(readFileSync('tools/limits.json')), MB = 1e6, wrong = [];
+const LIMIT = limitsOf(FIRST), MB = 1e6, wrong = [];
 const json = (f) => JSON.parse(readFileSync(f, 'utf8'));
 const SITES = Object.keys(json('tools/photo-sites.json')).filter((s) => s[0] !== '_');
 const lenient = process.argv.includes('--list-known-faults'), known = process.argv.includes('--as-on-main') ? knownFaults() : {}; let listed = 0;
 const report = (ok, text, isLimit = false) => { console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`); if (!ok) { if (isLimit && (lenient || noWorse(text, known))) listed++; else wrong.push(text); } };
-const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(value > limit ? 2 : 1)}${unit}, limit ${limit}${unit}`, true);
+const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(value > limit ? 2 : 1)}${unit}, limit ${limit}${unit}${measured(limit, value)}`, true);
 const size = (f) => statSync(f).isDirectory() ? readdirSync(f).reduce((n, g) => n + size(`${f}/${g}`), 0) : statSync(f).size;
 const texts = (v) => typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : [];
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter((f) => f && existsSync(f));
@@ -67,7 +67,6 @@ const berths = spawnSync(process.execPath, ['tools/find-berths.mjs'], { encoding
 // 4. every city: who made it and how sure we are, sources, size and roads
 const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), places = json('public/places.json');
 for (const city of cities) {
-  const LIMIT = limitsOf(city);
   const dir = `cities/${city}`, data = `public/data/${city}`, conf = json(`${dir}/city.json`), missing = [];
   const sources = existsSync(`${dir}/sources.json`) ? json(`${dir}/sources.json`) : [];
   if (!sources.length) missing.push('sources.json is missing or empty');
@@ -80,6 +79,8 @@ for (const city of cities) {
   for (const m of own) if (!/\b(source|scan|lidar|openstreetmap|own design)\b/i.test(readFileSync(`${dir}/models/${m}`, 'utf8').slice(0, 900))) missing.push(`models/${m} doesn't say where its facts come from`);
   report(!missing.length, missing.length ? `${city} sources: ${missing.join('; ')}` : `${city}: ${sources.length} sources and ${own.length} models say where they come from`);
 
+  if (!built(city)) { console.log(`      ${city}: only its data is checked so far, so there is no map to look at. Its position and sources: python pipeline/check_place.py ${city}`); continue; }
+  const LIMIT = limitsOf(city);
   const unsure = places[city] ? problems(city, places[city], { scan: !!conf.lidar_base, sources: sources.map((s) => s.name) }) : [`${city} is not in public/places.json`];
   report(!unsure.length, unsure.length ? `certainty: ${unsure.join('; ')}` : `${city}: ${places[city].areas.length} area(s) say how sure we are and who made them`);
   // colours and styles that a person set need photo links from at least two photographers

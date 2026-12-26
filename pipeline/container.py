@@ -18,11 +18,21 @@ def pack(meta, arrays, steps=None):
     return gzip.compress(struct.pack("<I", len(h)) + h + bytes(blob), 9, mtime=0)
 
 
+def fold(a):
+    """The bytes of an array of whole numbers as they pack smallest: the sign goes into the lowest bit, so that a small step down is a small number too, and then come
+    the first bytes of all values, all second bytes and so on, for most of them are 0 but the first. Marked by ~ behind the type."""
+    w = a.dtype.itemsize; s = a.view(f"<i{w}"); return ((s << 1) ^ (s >> (8 * w - 1))).view(np.uint8).reshape(-1, w).T.tobytes()
+
+
+def unfold(b, t, c):
+    u = np.frombuffer(b, np.uint8, c * t.itemsize).reshape(t.itemsize, c).T.copy().view(f"<u{t.itemsize}").reshape(-1); return ((u >> 1) ^ (0 - (u & 1)).astype(u.dtype)).view(t)
+
+
 def unpack(raw):
     """-> metadata and arrays"""
     raw = gzip.decompress(raw); n = struct.unpack("<I", raw[:4])[0]; head = json.loads(raw[4:4 + n]); out = {}
     for k, (t, o, c, *step) in head["arrays"].items():
-        a = np.frombuffer(raw, np.dtype(t).newbyteorder("<"), c, 4 + n + o)
+        at, kind = 4 + n + o, np.dtype(t.rstrip("~")).newbyteorder("<"); a = unfold(raw[at:at + c * kind.itemsize], kind, c) if t.endswith("~") else np.frombuffer(raw, kind, c, at)
         if step:
             s = step[0]; b = a.copy()
             for i in range(s): b[i::s] = np.cumsum(a[i::s], dtype=a.dtype)

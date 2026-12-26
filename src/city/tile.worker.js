@@ -12,10 +12,8 @@ import { EAVES, pitched, shingles } from './pitched.js';
 import { BOX, backed, canopies, homesOf, porches, rail, runs, unblocked, wholeWall } from './homes.js';
 import { trimmed } from './ledges.js';
 import * as COLUMNS from './columns.js';
-import { bends, dip, fold, ramps } from './ramps.js';
-import { tops } from './tops.js';
 
-const fetchParts = async () => { [FRONT, LESS, SEAMS] = await Promise.all([FRONT || import('./shopfronts.js'), LESS || import('./coarse.js'), SEAMS || import('./seams.js')]); }; let FRONT = null, LESS = null, SEAMS = null;      // the shop fronts, what makes the ground simpler and all shapes small, and the edges of lawns and docks with what lies underfoot: parts of the program of their own
+const fetchParts = async () => { [FRONT, LESS, SEAMS] = await Promise.all([FRONT || import('./shopfronts.js'), LESS || import('./coarse.js'), SEAMS || import('./seams.js')]); }; let FRONT = null, LESS = null, SEAMS = null;      // the shop fronts, what makes the ground simpler and all shapes small, and the edges of lawns and docks with what lies underfoot, curb ramps and the tops of terrace walls: parts of the program of their own
 
 let T = null, SEA = .35, OWN = [], SHOPS = null, ROOMS = [], TUCK = false, TURN = false, AFAR = ''; const FRONTS = new Map();      // SHOPS: which tiles have shops. FRONTS: shop fronts by tile, for their fine parts. TUCK: shapes for the graphics card, see tuck.js. AFAR: which tiles for afar belong to this page, see distant.js
 const handmade = (x, y) => OWN.some((p) => inside(p, x, y));       // on a bridge whose edges and supports a landmark model draws
@@ -105,13 +103,13 @@ function buildGround(d, ox, oy, exact) {
   }
   refine(0, gz, lift);
   // curb ramps: close by, the sidewalk is cut along their folds and goes down there. New corners lie on the triangle that is cut, so no crack opens beside it
-  const low = exact ? ramps(d.ramp) : [], down = (x, y) => KERB * dip(low, x, y);
+  const low = exact ? SEAMS.ramps(d.ramp) : [], down = (x, y) => KERB * SEAMS.dip(low, x, y);
   if (low.length) {
     const old = I.done(), met = new Map(); I.n = 0;
     for (let q = 0; q < old.length; q += 3) {
       const t = [old[q], old[q + 1], old[q + 2]], m = A.a[t[0] * 4], [[ax, ay, az], [bx, by, bz], [cx, cy, cz]] = t.map((v) => [P.a[v * 3], -P.a[v * 3 + 2], P.a[v * 3 + 1]]), w = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
       const z = (x, y) => az + (((x - ax) * (cy - ay) - (cx - ax) * (y - ay)) * (bz - az) + ((bx - ax) * (y - ay) - (x - ax) * (by - ay)) * (cz - az)) / w;
-      if (ROAD.has(m) || Math.abs(w) < 1e-4 || !fold(low, [[ax, ay], [bx, by], [cx, cy]], (p, flat) => {
+      if (ROAD.has(m) || Math.abs(w) < 1e-4 || !SEAMS.fold(low, [[ax, ay], [bx, by], [cx, cy]], (p, flat) => {
         const n = flat && m !== M.bike ? M.kerb : m, a = turn(t[0]), c = p.map(([x, y]) => { const k = `${Math.round(x * 500)},${Math.round(y * 500)},${n},${a}`; let v = met.get(k); if (v === undefined) { met.set(k, v = nv()); vert(x, y, z(x, y) - down(x, y), ...slope(x, y), n, a); } return v; });
         for (let i = 2; i < c.length; i++) if (c[i] !== c[i - 1] && c[i] !== c[0] && c[i - 1] !== c[0]) I.push(c[0], c[i - 1], c[i]);
       })) I.push(...t);
@@ -159,7 +157,7 @@ function buildGround(d, ox, oy, exact) {
   const bands = [];                                   // four corners and a kind: 2 washed gravel, 3 the curb of a tree pit, 4 the earth in it
   lines('kerb', (p) => {
     p = split(p, 6); const top = (x, y) => gz(x, y) + KERB + .012 - down(x, y);
-    if (low.length) p = p.flatMap((q, i) => i ? [...bends(low, p[i - 1], q).map((m) => [p[i - 1][0] + (q[0] - p[i - 1][0]) * m, p[i - 1][1] + (q[1] - p[i - 1][1]) * m]), q] : [q]);
+    if (low.length) p = p.flatMap((q, i) => i ? [...SEAMS.bends(low, p[i - 1], q).map((m) => [p[i - 1][0] + (q[0] - p[i - 1][0]) * m, p[i - 1][1] + (q[1] - p[i - 1][1]) * m]), q] : [q]);
     wall(p, (x, y) => gz(x, y) - .03, top, M.kerb);
     strip(p, right(p, .16), top, M.kerb, 0); if (!exact) return;
     strip(right(p, -.26), p, (x, y) => gz(x, y) + .018, M.kerb, 0);                                       // the gutter
@@ -270,7 +268,7 @@ function buildGround(d, ox, oy, exact) {
     const low = (x, y, ux, uy) => Math.min(bed(x, y), ...[1, -1].map((k) => [x - uy * k, y + ux * k]).filter((q) => !T.rideable(q[0] + ox, q[1] + oy)).map((q) => bed(...q)));
     let run = [];
     const flush = () => { if (run.length > 1) {
-      const want = run.map(([x, y]) => dz(x, y) + up), top = kind === 2 ? tops(run, want, up > .9 ? .6 : .25) : want, rim = (x, y) => { let n = 0, m = 9e9; for (let i = 0; i < run.length; i++) { const e = Math.hypot(run[i][0] - x, run[i][1] - y); if (e < m) { m = e; n = i; } } return top[n]; };      // a terrace has a straight top
+      const want = run.map(([x, y]) => dz(x, y) + up), top = kind === 2 ? SEAMS.tops(run, want, up > .9 ? .6 : .25) : want, rim = (x, y) => { let n = 0, m = 9e9; for (let i = 0; i < run.length; i++) { const e = Math.hypot(run[i][0] - x, run[i][1] - y); if (e < m) { m = e; n = i; } } return top[n]; };      // a terrace has a straight top
       wall(run, (x, y) => Math.max(dz(x, y) - (kind === 2 ? th : girder(x, y, th)), bed(x, y) - .2), rim, stone, true); strip(right(run, -.12), right(run, .12), rim, stone, 0); if (open) bars(run, (x, y) => dz(x, y) + up); if (!rail) for (let i = 1; i < run.length; i++) railSeg.push(run[i - 1][0] + ox, run[i - 1][1] + oy, run[i][0] + ox, run[i][1] + oy, open ? dz(...run[i]) + RAILING : top[i] + .05, kind === 2 ? bed(...run[i]) - .3 : dz(...run[i]) - Math.min(.8, girder(...run[i], th))); } run = []; };      // a terrace is solid down to the ground below
     // too low for a railing: a plain side closes the slit between the deck and the ground
     // and along the way, not across it, a curb goes on from where the railing ends

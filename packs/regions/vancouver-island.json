@@ -8,7 +8,7 @@
    "building": true,
    "state": "idea",
    "maintainer": null,
-   "note": "A free federal height scan covers the town centre. Streets, buildings, trees and licences are not checked yet."
+   "note": "The federal scan BC/Vancouver_Island_Sunshine_Coast_2018 covers the first 2 by 2 km, from the Parliament Buildings to Chinatown, with four tiles, 0.94 GB: bc_092b044_1_1_3, 1_1_4, 1_3_1 and 1_3_2, each name ending in _xyes_8_utm10_2019.copc.laz. Its points carry dates of July 2019. Licences: Open Government Licence - Canada for the scan, and the city's own Open Data Licence is on the list in docs/DATA_SOURCES.md. The tiles use EPSG:3157. Still open: everything else in the table, first the city's tree list at opendata.victoria.ca."
   },
   {
    "id": "nanaimo",

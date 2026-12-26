@@ -176,6 +176,7 @@ These need `npm run build` first, and those that open the game also [Playwright]
 | A car that rolls to and fro at the end of a street, waits for ever at a junction or hops in a bend | `node --test tests/traffic.test.js` drives a full street through the places that used to jam |
 | A jump that gets stuck in a building | `node tools/check-jumps.mjs` |
 | An autopilot that rides into a wall | `node tools/check-autopilot.mjs` |
+| An autopilot that runs into a van, rides through a red light or bumps into people | `node tools/check-careful.mjs` lets it go by itself among heavy traffic, on foot, by e-bike and by scooter, and counts every contact. `node --test tests/autopilot.test.js` puts a waiting van, a red light and a person in its way |
 | A view that made somebody queasy | `node --test tests/head.test.js` |
 | A view that jerks left and right when the game walks or rides by itself | `node --test tests/autopilot.test.js` measures how fast the view turns, with even pictures and with uneven ones, as on a busy computer |
 | A camera or a vehicle that shakes | `node --test tests/calm.test.js` measures every movement faster than 3.5 times a second |
@@ -220,7 +221,7 @@ A fault that somebody reports is an example of a kind.
 
 1. Find the step or the rule that made it, and repair it there. Never only the one place. You don't build the map yourself for that: send the better step, and say with coordinates where it will change something.
 2. Search the whole map for the same thing. Then look at the first place once more: two rules can cause the same fault there, and you repaired one of them.
-3. Write a check that finds it in any city: a file `tools/check-<name>.mjs`, a job in `tools/world-checks.mjs`, and a limit in `tools/limits.json` that only ever goes down. It goes into a pull request of its own, apart from any place, because two trusted helpers look at every check. Can no program see it? Then say so here.
+3. Write a check that finds it in any city: a file `tools/check-<name>.mjs`, a job in `tools/world-checks.mjs`, and a limit in `tools/limits.json` that only ever goes down. It does so by itself: with each new version the maintainer's log of the checks lowers every limit that the city has become better than (`tools/known-faults.mjs`). It goes into a pull request of its own, apart from any place, because two trusted helpers look at every check. Can no program see it? Then say so here.
 4. Add a line to this page: what it looks like, why, what to do instead, and what finds it. In words that somebody understands who has never seen our code. The line goes into the same pull request as the work that taught it, also when the task doesn't list this page.
 
 ## A line is wrong or out of date

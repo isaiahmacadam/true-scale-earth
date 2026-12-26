@@ -32,6 +32,7 @@ City data here is under the Open Database License (ODbL), because it builds on O
 | Licence | May it go in? |
 |---|---|
 | Public domain, CC0, ODbL, Open Government Licence 2 and 3, CDLA Permissive 2 | Yes |
+| The open data licence of a Canadian province or city | Yes, if it stands on [this list](https://osmfoundation.org/wiki/OGL_Canada_and_local_variants) of the same foundation. Vancouver and Victoria do (read on 2026-12-26) |
 | CC BY | Only after the owner agrees in writing. Put the link to that answer into `sources.json` as `permission` |
 | Another national open licence | Ask first with the form "Idea", with a link to its text |
 | Anything with NC (no business), ND (no changes) or SA (same licence) | No |
