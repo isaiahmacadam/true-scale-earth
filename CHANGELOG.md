@@ -14,6 +14,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - A key or finger still down when the map, a pause or a report opens does nothing more until you press again. It used to go on behind it.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
+- The seaplane and the helicopter get their full detail in photo mode as well when you zoom in or fly up to them. While the game stood still they kept their simple shape from afar.
 - Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
 - Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
 - If even the lightest graphics are too slow, the game now draws 720 instead of 900 lines during the ride. That is a little softer, but faster. A resolution you picked yourself stays, and during a pause the game tries once to bring back 900 lines.
