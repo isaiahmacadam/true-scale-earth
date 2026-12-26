@@ -35,10 +35,10 @@ export const apart = (a, b) => { const n = a + b * 65536; return [n % MOST, Math
 // with giveBack, or the list would fill up on a long ride. `keep`: a place for good, for everybody else. A look that found the list full has another one that stands in for it
 // (`like`), and the building stays with that one until it is left, also if there is room again before it is finished: or one wall would have two colours.
 export class Lent extends Set { constructor(keep = false) { super(); this.keep = keep; this.like = new Map(); } }
-let asked = null; export const asking = (names) => { asked = names; };      // for a check: a Set that gets every look somebody asks for, whether it is in the list already or not
+let asked = null; export const asking = (names, lent) => { asked = names && { names, lent }; };      // for a check: `names` gets every look that somebody asks for, whether it is in the list already or not, and `lent` borrows all of them, also for those who would keep theirs
 const tone = (v) => Math.sqrt(Math.max(0, v)) * 255;
 function number(c, k, lent) {
-  const key = [c[0], c[1], c[2]].map((v) => Math.round(tone(v))).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); asked?.add(key); let i = lent.like.get(key) ?? list.get(key) ?? alike.get(key);
+  const key = [c[0], c[1], c[2]].map((v) => Math.round(tone(v))).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); if (asked) { asked.names.add(key); ({ lent } = asked); } let i = lent.like.get(key) ?? list.get(key) ?? alike.get(key);
   if (i === undefined) if (free.length || next < MOST) { i = free.pop() ?? next++; list.set(key, i); names[i] = key; users[i] = 0; looks.set([c[0], c[1], c[2], 1, k[0], k[1], k[2], k[3]], i * 8); if (map) map.needsUpdate = true; } else { i = nearest(c, k); if (alike.size >= MISSES) alike.delete(alike.keys().next().value); alike.set(key, i); }      // the oldest one goes: a list that stays full would remember every colour that ever asked
   if (names[i] !== key) lent.like.set(key, i); if (lent.keep) users[i] = -1; else if (users[i] >= 0 && !lent.has(i)) { lent.add(i); users[i]++; } return i;
 }

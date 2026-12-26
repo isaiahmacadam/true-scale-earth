@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { Site } from '../src/world/site.js'; import { inside, later, passing, together, visited, whole } from '../src/world/later.js'; import { U } from '../src/core/shared.js'; import { apart, giveBack, look, lookCount, slim } from '../src/world/slim.js'; import { put } from '../tools/check-landmarks.mjs'; import { Kit } from '../src/world/kit.js'; import { Festive } from '../src/world/festive.js'; import * as THREE from 'three';
+import { Site } from '../src/world/site.js'; import { inside, later, passing, together, visited, whole } from '../src/world/later.js'; import { U } from '../src/core/shared.js'; import { apart, giveBack, look, lookCount, slim } from '../src/world/slim.js'; import { put } from '../tools/check-landmarks.mjs'; import { Kit } from '../src/world/kit.js'; import { Festive } from '../src/world/festive.js'; import * as THREE from 'three'; import { stow } from '../src/world/small.js';
 
 const wall = (site, x, n) => { for (let i = 0; i < n; i++) site.panel([x, i, 0], [x + 5, i, 0], [x + 5, i, 3], [x, i, 3], { c: '#884433' }); };
 // triangles with a size: those of a simple shape whose building stands there in detail lie in one point
@@ -81,6 +81,9 @@ test('a shape that a model keeps and uses on every visit has its own colour each
     assert.deepEqual([...low.attributes.position.array], size, 'it does not shrink either'); others.forEach(giveBack); assert.equal(lookCount(), n);
   }
 });
+test('copies give back the list of their places when somebody leaves', () => {
+  const s = new Site({ ground: () => 0 }), all = visited(s, [1000, 0], 100, [(d) => d.instances(new Kit().box(1, 1, 1, { c: '#63b987', r: .34 }).build(), [{ x: 1000, y: 0, z: 0 }])]); s.finish(); go(s, 1000, 1); let there = 0, gone = 0; all.traverse((o) => { if (o.isInstancedMesh) { there++; o.addEventListener('dispose', () => gone++); } }); go(s, 2000, 2); assert.ok(there > 0); assert.equal(gone, there);
+});
 test('walls that stand from the start leave no colours of the parts that come later', () => {
   const n = lookCount(), s = new Site({ ground: () => 0 }); visited(s, [1000, 0], 100, [(d) => { d.part((k) => k.box(1, 1, 1, { c: '#53b987', r: .34 })); d.walls.push(0, 0, 1, 0, 2, 0); }], { solid: true }); assert.equal(s.walls.length > 0, true); assert.equal(lookCount(), n);
 });
@@ -92,4 +95,6 @@ test('the check of a landmark counts every colour it asks for, also those from w
   const c = (i) => ({ c: `#${(0x301020 + i * 4099).toString(16)}`, r: .27 }), box = (i) => new Kit().box(1, 1, 1, c(i)).build(), at = [{ x: 0, y: 0, z: 0 }], build = (s) => { for (let i = 0; i < 200; i++) s.part((k) => k.box(1, 1, 1, c(i))); for (let i = 200; i < 300; i++) s.instances(box(i), at); for (let i = 300; i < 350; i++) s.panel([i, 0, 0], [i + 1, 0, 0], [i + 1, 0, 1], [i, 0, 1], c(i)); visited(s, [0, 0], 40, [(d) => { for (let i = 350; i < 390; i++) d.part((k) => k.box(1, 1, 1, c(i))); }]); later(s, [{ at: [0, 0, 0], r: 5, far: (q) => { for (let i = 390; i < 396; i++) q.panel([i, 0, 0], [i + 1, 0, 0], [i + 1, 0, 1], [i, 0, 1], c(i)); }, near: (q) => q.panel([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], c(396)), fine: (q) => q.panel([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], c(397)) }]); };
   for (let i = 0; i < 2; i++) assert.equal((await put(async () => { slim(box(398)); slim(box(399)); slim(box(400)); return build; }, { ground: () => 0 })).colours, 401);
   const far = (r) => async () => (s) => later(s, [{ at: [0, 0, 0], r: 1, far: (d) => d.kit.box(1, 1, 1, { c: '#121212', r }), near: () => {}, fine: () => {} }]), n = lookCount(); for (const r of [.21, .22, .23]) await put(far(r), { ground: () => 0 }); assert.equal(lookCount(), n, 'and none stays in the list');
+  const card = (render) => stow({ getRenderTarget() {}, setRenderTarget() {}, shadowMap: {}, render }, Infinity); card(() => {});      // what other tests left
+  const own = async () => (s) => { const d = new Site(s.terrain); for (let i = 0; i < 8; i++) d.kit.box(1, 1, 1, { c: `#3${i}5${i}7${i}`, r: .24 }); s.extra.push(d.finish()); }; assert.equal((await put(own, { ground: () => 0 })).colours, 8); assert.equal(lookCount(), n, 'also not from a site of its own'); card(() => assert.fail('a shape still waits for the graphics card'));
 });

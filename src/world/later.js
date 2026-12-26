@@ -14,8 +14,8 @@ import { little } from '../core/bits.js';
 const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camera to a group: detailed, with its small parts, and how much further until it is given back
 const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
 
-// gives back what a detailed version holds, the written signs of its shops and its places in the list of colours too
-export const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); if (o.userData.lent) giveBack(o.userData.lent); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
+// gives back what a detailed version holds, the written signs of its shops, the places of its copies and its own places in the list of colours too
+export const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); if (o.isInstancedMesh) o.dispose(); if (o.userData.lent) giveBack(o.userData.lent); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
 
 // a Site that only stands for a while: what is put into it needs no loading of its own, and its colours are only lent to it (see slim.js). `clear` gives them back
 export const passing = (terrain, lent = new Lent()) => Object.assign(new Site(terrain), { passing: true, lent });
