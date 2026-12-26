@@ -2,7 +2,7 @@
 // What the trees let fall: leaves in autumn and petals in spring, drawn by the ground itself, so that they lie on every kerb,
 // step and slope. A small map around the rider says how thickly they lie, and in which colour. The same map carries the forest trails
 // (`trace`, set by trails.js) and says where streets are dirty (`rough`, set by rough.js), because the ground has no room for a texture of their own: bands of
-// leaves, petals and trails, lawns (lawn.js) and dirt (grime.js), one above the other.
+// leaves, petals and trails, lawns (lawn.js), dirt (grime.js) and the quarters of each lawn, one above the other.
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
 import { KINDS, look, SPREAD } from '../life/season.js';
@@ -86,7 +86,7 @@ export class Litter {
     return ((d[o] * (1 - f) + d[o + 4] * f) * (1 - g) + (d[o + w] * (1 - f) + d[o + w + 4] * f) * g) / 255 * 2 * EDGE - EDGE;
   }
   end() {
-    const had = this.dirty, soot = this.map.image.data.subarray(N * N * 4 * 4); if (had) soot.fill(0); this.dirty = !!this.rough?.(this);
+    const had = this.dirty, soot = this.map.image.data.subarray(N * N * 4 * 4, N * N * 5 * 4); if (had) soot.fill(0); this.dirty = !!this.rough?.(this);
     U.uLitterAt.value.set(this.x, this.y, 1 / (HALF * 2), (this.full ? 1 : 0) + (this.trace ? 2 : 0) + (this.dirty ? 4 : 0)); if (!this.full && !this.trace && !this.dirty && !had) return; const s = this.sum, d = this.map.image.data;
     if (this.full) for (let o = 0; o < s.length; o += 4) { const w = s[o + 3], k = w > 0 ? 255 / Math.max(w, 1) : 0; for (let q = 0; q < 3; q++) d[o + q] = Math.min(255, s[o + q] * k); d[o + 3] = Math.min(255, w * 255); }
     if (this.trace) { d.fill(0, s.length, N * N * 3 * 4); this.trace(this); } this.map.needsUpdate = true;

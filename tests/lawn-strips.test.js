@@ -1,8 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Scene } from 'three';
-import { underfoot, rims } from '../src/city/seams.js';
+import { PerspectiveCamera, Scene } from 'three';
+import { underfoot, rims, lawnMasks } from '../src/city/seams.js';
 import { Lawn } from '../src/world/lawn.js';
 import { U } from '../src/core/shared.js';
 import { BANDS } from '../src/world/grime.js';
@@ -17,7 +17,7 @@ function strip(width, offset, paving) {
   }
   band(196, y - width / 2, 0); band(y - width / 2, y + width / 2, 2); band(y + width / 2, 205, paving);
   const args = [p, a, ind].map((a) => ({ a, n: a.length })), [foot, rise] = underfoot(...args, () => .15);
-  const tile = { foot, rise, trees: [], objs: [] }; tile.rim = rims(foot, ...args, tile);
+  const tile = { foot, rise, trees: [], objs: [] }; tile.rim = rims(foot, ...args); tile.masks = lawnMasks(foot, ...args);
   const city = { man: { grid: [0, 0], tile: 400 }, tiles: new Map([['0_0', tile]]), near: () => [tile] };
   const l = new Lawn(new Scene(), city, { built: [], ground: () => 0, deck: () => null });
   U.uLitter.value = { image: { data: new Uint8Array(256 * 256 * 4 * BANDS) } };
@@ -39,4 +39,55 @@ for (const width of [.45, 1.05]) for (const offset of [0, .5]) test(`a ${width} 
       assert.equal(row(j) >> s & 1, +(Math.abs(y - mid) < width / 2), `quarter at ${y}, paving ${paving}`);
     }
   }
+});
+
+// Read the four samples around a root as the shader does, including the far corner of the next metre.
+function grows(x, y) {
+  const u = x - 72 - .125, v = y - 72 - .125, i = Math.floor(u), j = Math.floor(v);
+  const d = U.uLitter.value.image.data, k = ((256 * 5 + j) * 256 + i) * 4;
+  const a = Math.floor((u - i) * 4), b = Math.floor((v - j) * 4);
+  for (const p of [a, a + 1]) for (const q of [b, b + 1]) {
+    const bit = q === 4 ? 20 + p : p === 4 ? 16 + q : 4 * q + p;
+    if (!(d[k + (bit >> 3)] >> (bit & 7) & 1)) return false;
+  }
+  return true;
+}
+
+test('roots on both sides of a metre boundary agree with the ground, including the diagonal neighbour', () => {
+  for (const offset of [0, .5]) {
+    strip(.45, offset, 8);
+    for (const x of [199.98, 200.02, 200.56]) for (const dy of [-.3, -.04, .04, .3]) assert.equal(grows(x, 200 + offset + dy), Math.abs(dy) < .1);
+  }
+});
+
+test('a wall, a floor and new built ground cut only their part out of the lawn', () => {
+  const { city, terrain, wear } = strip(1.05, 0, 1);
+  const poly = [[201, 199], [202, 199], [202, 201], [201, 201]];
+  city.walls = new Map([['12,12', [{ kind: 0, ax: 200, ay: 199, bx: 200, by: 201 }]]]);
+  city.built = [[200, 199, 200, 201]];
+  terrain.floors = [{ poly, x0: 201, y0: 199, x1: 202, y1: 201 }];
+  terrain.land = { at: (x) => x >= 203 && x < 204 ? 1 : null };
+  terrain.built.push([201, 199, 202, 201], [203, 199, 204, 201]);
+  assert.ok(grows(200, 200) && grows(201.5, 200) && grows(203.5, 200));
+  let frames = 0; while (!wear.update(200, 200)) assert.ok(++frames < 150);
+  for (const x of [200, 201.5, 203.5]) assert.ok(!grows(x, 200));
+  for (const x of [199.5, 200.5, 202.5]) assert.ok(grows(x, 200));
+});
+
+test('a path laid on top of grass keeps its own quarters bare', () => {
+  const p = { a: [0, 0, 0, 1, 0, 0, 1, 0, -1, 0, 0, -1] }, a = { a: [2, 0, 0, 0] }, i = { a: [0, 1, 2, 0, 2, 3], n: 6 };
+  const foot = new Uint8Array(160000).fill(255); foot[0] = 2;
+  const way = [[0, 0], [.5, 0], [.5, 1], [0, 1]];
+  assert.deepEqual([...lawnMasks(foot, p, a, i, [way])], [0, 0xcccc]);
+});
+
+test('switching to Low clears the extra squares, switching back restores them', () => {
+  const l = strip(.45, 0, 8), camera = new PerspectiveCamera(), level = U.uLevel.value;
+  camera.position.set(200, 1.6, -200);
+  try {
+    for (const q of [1, 0, 1]) {
+      U.uLevel.value = q; l.update(camera, 165, q ? 1 : .53);
+      assert.equal(l.here.length > 0, !!q);
+    }
+  } finally { U.uLevel.value = level; }
 });

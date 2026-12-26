@@ -7,7 +7,7 @@
 import { Vector2, Vector3, Vector4 } from 'three';
 import { BANDS } from './grime.js';
 
-export const TURF_AT = { uTurfAt: { value: new Vector4(0, 0, 1, 0) }, uDry: { value: 0 }, uBloom: { value: new Vector3() }, uMist: { value: new Vector2(12, 26) } };      // uMist: from where to where flowers turn into a tint of the ground, because further off none are drawn one by one
+export const TURF_AT = { uQuarters: { value: false }, uTurfAt: { value: new Vector4(0, 0, 1, 0) }, uDry: { value: 0 }, uBloom: { value: new Vector3() }, uMist: { value: new Vector2(12, 26) } };      // uMist: from where to where flowers turn into a tint of the ground, because further off none are drawn one by one
 // how dry the lawns are on a day of the year: green all winter and into July, straw in a dry August, green again with the rain of September
 export const dryness = (day) => Math.max(0, 1 - Math.abs(day - 228) / 42) ** 1.2 * .58;
 
@@ -19,19 +19,45 @@ export const lawnFlowers = (day) => [Math.max(span(day, 48, 92, 165, 205), .22 *
 
 // a corner of a blade or a flower that is not there: out of the picture, before anything is worked out for it. Only where all corners of the piece agree
 export const NONE = '{ gl_Position = vec4(2., 2., 2., 1.); return; }';
-export const TURF = /* glsl */`uniform vec4 uTurfAt; uniform float uDry; uniform vec3 uBloom; uniform vec2 uMist;
+export const TURF = /* glsl */`uniform bool uQuarters; uniform vec4 uTurfAt; uniform float uDry; uniform vec3 uBloom; uniform vec2 uMist;
 // how thickly daisies, dandelions and clover stand at p: they grow in colonies
 vec3 colonies(vec2 p, vec4 g){ float a = hnoise(p * .19 + 70.) * .62 + hnoise(p * .83 + 17.) * .38, b = hnoise(p * .31 + 33.) * .6 + hnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
 // x: metres onto the paving (below 0 on the grass; true near its edge, about 1.5 further away), y: how much of the paving near here is a park's path, z: worn by feet or roots. Nothing is known below a bridge or a terrace: its own paths would turn into the lawn under them
 // Paving needs the measured distance and the strength of the map separately. Fading the distance towards -1.5 turns even a wide sidewalk into grass.
-vec3 paths(vec2 p, out vec2 edge){
+// Sixteen lawn samples in the low two bytes, then four from the right, four from above and the shared corner.
+float quarter(ivec4 m, int x, int y){
+  int bit = y == 4 ? 20 + x : x == 4 ? 16 + y : 4 * y + x;
+  return float((m[bit >> 3] >> (bit & 7)) & 1);
+}
+float lawnAt(vec2 a){
+  vec2 p = a / uTurfAt.z - .125, f = fract(p) * 4.;
+  ivec4 m = ivec4(texelFetch(uLitter, ivec2(floor(p)) + ivec2(0, 5 * textureSize(uLitter, 0).x), 0) * 255. + .5);
+  int x = int(f.x), y = int(f.y);
+  return mix(mix(quarter(m, x, y), quarter(m, x + 1, y), fract(f.x)),
+             mix(quarter(m, x, y + 1), quarter(m, x + 1, y + 1), fract(f.x)), fract(f.y));
+}
+vec3 paths(vec2 p, out vec2 edge, out float grass){
+  grass = 0.;
   edge = vec2(0.); vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * (1. - smoothstep(.4, .5, max(abs(a.x - .5), abs(a.y - .5))));
   if (on_ <= 0.) return vec3(-1.5, 0., 0.);
   vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / ${BANDS}.), 0.); if (t.a < .5) return vec3(-1.5, 0., 0.);
   edge = vec2((t.r - .5) * 1.8, on_);
+  if (uQuarters && min(a.x, a.y) > .004 && max(a.x, a.y) < .996) {
+    grass = lawnAt(a);
+    float fine = (.5 - grass) * .25;
+    // Within a quarter use its own edge. Further in, keep the gradual change in wear.
+    edge.x = fine + min(0., edge.x + .125) * smoothstep(.5, 1., grass)
+                  + max(0., edge.x - .125) * (1. - smoothstep(0., .5, grass));
+  }
   return mix(vec3(-1.5, 0., 0.), vec3(edge.x, t.g, t.b), on_);
 }
-vec3 paths(vec2 p){ vec2 edge; return paths(p, edge); }
+vec3 paths(vec2 p, out vec2 edge){ float grass; return paths(p, edge, grass); }
+// A root needs lawn at all four surrounding samples. A missing map or a deck is never a lawn.
+vec3 paths(vec2 p){
+  vec2 edge; float grass; vec3 t = paths(p, edge, grass);
+  return uQuarters && grass < 1. ? vec3(.9, 0., 0.) : t;
+}
+float pavingAt(vec2 p){ vec2 edge; return paths(p, edge).x; }
 // metres from where grass that creeps over the edge of a path ends; less than 0 on the grass
 float tongue(vec2 p, vec3 t){ return t.x - .035 + (hnoise(p * 1.35 + 3.) - .5) * .36 + (hnoise(p * 6.1 + 8.) - .5) * .26 + (hnoise(p * 15.) - .5) * .10; }
 // x: grass left, 0 on bare soil, y: how dry, z: how mossy, w: clover
@@ -63,7 +89,7 @@ void trodden(vec2 p, float dist, float on, inout vec3 col, inout float r, inout 
   float damp = smoothstep(.50, .66, fbm(p * .41 + 70.) + (mid - .5) * .12) * (1. - smoothstep(.12, .5, uDry)); col *= 1. - .30 * damp; r = mix(r, .62, damp * .75);
   // mended squares, one every dozen metres or so, along the path and wholly on it: younger and darker, or old and pale, with a line of tar around them
   vec2 c = floor(p / 9.), h = h22(c + 3.), k = h22(c * 1.7 + 11.), at = (c + .3 + .4 * k) * 9., half_ = vec2(.35 + h.y * 1.0, .28 + k.y * .4); float line = 0.; vec2 far = abs(p - at);
-  if (h.x > .45 && max(far.x, far.y) < 2.2) { vec2 way = vec2(paths(at + vec2(.7, 0.)).x - paths(at - vec2(.7, 0.)).x, paths(at + vec2(0., .7)).x - paths(at - vec2(0., .7)).x); if (paths(at).x > half_.y + .1 && length(way) > .1) {
+  if (h.x > .45 && max(far.x, far.y) < 2.2) { vec2 way = vec2(pavingAt(at + vec2(.7, 0.)) - pavingAt(at - vec2(.7, 0.)), pavingAt(at + vec2(0., .7)) - pavingAt(at - vec2(0., .7))); if (pavingAt(at) > half_.y + .1 && length(way) > .1) {
     way = normalize(way); vec2 o = p - at; o = abs(vec2(way.y * o.x - way.x * o.y, dot(way, o))) - half_; float d = max(o.x, o.y) + (mid - .5) * .07 + (vnoise(p * 14.) - .5) * .02, w = max(length(dFdx(p)) + length(dFdy(p)), .004) * .6; col *= mix(1., h.y > .4 ? .72 : 1.2, smoothstep(w, -w, d)); line = (1. - smoothstep(.010, .010 + w * 1.5, abs(d))) * min(1., .02 / w); } }
   // cracks that wander: the middle line of a slow noise, pushed about by a quicker one; a finer net beside them where the edge gives way
   vec2 e = p + (vec2(vnoise(p * 2.3), vnoise(p * 2.3 + 30.)) - .5) * .34 + (vec2(vnoise(p * 9.), vnoise(p * 9. + 30.)) - .5) * .06; float net = vnoise(e * .27) - .5, web = vnoise(e * 1.7 + 80.) - .5, dot_ = max(length(dFdx(p)), length(dFdy(p))), w2 = max(.0045 / dot_, .75), gone = 1. - smoothstep(14., 45., dist);

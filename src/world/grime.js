@@ -4,9 +4,9 @@
 // cities/<city>/rough.json. Nothing here is a model, so a dirty street costs next to nothing more than a clean one.
 // How much lies there: the City of Vancouver's street litter audit of 2023 counted 218 small pieces on 61 x 5.5 m of a busy sidewalk, 35 of 100 of them
 // gum and 34 cigarette butts. What the pieces look like is our own drawing. No needles: rough.json says why.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT Astra 6.3
 
-export const BANDS = 5;      // how many parts the leaf map has, one above the other, see litter.js
+export const BANDS = 6;      // how many parts the leaf map has, one above the other, see litter.js
 
 // The second layer of the leaves' texture (512 points for 2 metres). Colour: what lies there. Alpha: which piece lies there first, 0 for bare ground.
 export function scraps(S, r) {

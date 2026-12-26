@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// 3D made with: Claude Opus 5.6. Loaded by the tile worker as a part of its own.
+// 3D made with: Claude Opus 5.6, GPT Astra 6.3. Loaded by the tile worker as a part of its own.
 //
 // The outlines of a lawn and of the path beside it were rounded to centimetres each on its own, so that hair-thin cracks are left
 // between them, with the sea or the sky shining through. A strip of 5 cm runs on from the lawn to just below its neighbour and closes
@@ -95,6 +95,38 @@ export function rims(o, P, A, I) {
       on.set(j * 400 + i, v);
     }
   } return Uint32Array.from(on, ([k, v]) => { let n = 0; for (v = v >>> 16 | ~v & 65535; v; v &= v - 1) n++; return k * 32 + n; });
+}
+
+// Keep each lawn sample, including grass between two rows of metre centres. Take the horizontal span
+// of a triangle at each sample row. Paving and curbs win, even when the grass extends underneath them.
+export function lawnMasks(o, P, A, I, bands = []) {
+  const grass = new Uint16Array(o.length);
+  function span(ax, ay, bx, by, cx, cy, add) {
+    if (Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) < 1e-6) return;
+    const end = Math.min(1599, Math.floor(Math.max(ay, by, cy) * 4 - .5));
+    for (let j = Math.max(0, Math.ceil(Math.min(ay, by, cy) * 4 - .5)); j <= end; j++) {
+      const y = (j + .5) * .25;
+      let l = 400, r = 0;
+      if (ay !== by && (y - ay) * (y - by) <= 0) l = r = ax + (bx - ax) * (y - ay) / (by - ay);
+      if (by !== cy && (y - by) * (y - cy) <= 0) { const x = bx + (cx - bx) * (y - by) / (cy - by); l = Math.min(l, x); r = Math.max(r, x); }
+      if (cy !== ay && (y - cy) * (y - ay) <= 0) { const x = cx + (ax - cx) * (y - cy) / (ay - cy); l = Math.min(l, x); r = Math.max(r, x); }
+      const first = Math.max(0, Math.ceil(l * 4 - .5)), last = Math.min(1599, Math.floor(r * 4 - .5));
+      for (let i = first; i <= last; i++) {
+        const k = (j >> 2) * 400 + (i >> 2), bit = 1 << ((j & 3) * 4 + (i & 3));
+        if (add) grass[k] |= bit; else grass[k] &= ~bit;
+      }
+    }
+  }
+  for (const add of [true, false]) for (let q = 0; q < I.n; q += 3) {
+    if (lawn(A.a[I.a[q] * 4]) !== add) continue;
+    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3;
+    span(P.a[a], -P.a[a + 2], P.a[b], -P.a[b + 2], P.a[c], -P.a[c + 2], add);
+  }
+  for (const [a, b, c, d] of bands) { span(...a, ...b, ...c, false); span(...a, ...c, ...d, false); }
+  // Sorted pairs of metre and mask. Most metres are all grass or none, as the centre already says.
+  const out = [];
+  for (let k = 0; k < o.length; k++) if (grass[k] !== (lawn(o[k]) ? 65535 : 0)) out.push(k, grass[k]);
+  return Uint32Array.from(out);
 }
 
 // the straight stretches of dock edge: [east, north of the middle, direction, length ...], with the water on the right
