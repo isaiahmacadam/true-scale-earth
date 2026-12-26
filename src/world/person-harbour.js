@@ -8,6 +8,8 @@ import { THINGS, carried, thing } from './person-things.js';
 import { borrow, rig } from './person-rig.js';
 import { WEAR } from './figures.js';
 import { dateOf } from '../life/calendar.js';
+import { CLIPS } from '../life/gait.js';
+import { perch } from '../life/perch.js';
 
 // Which clothes belong to whom. Children, police, whoever wears a safety vest and whoever swims have their own, everybody else is dressed for a walk.
 const USUAL=new Set(['street','outerwear','office','community']);
@@ -19,7 +21,9 @@ const OLDER=/^(male-adult-0[35]|business-female-02)$/;
 // Nobody sits down in the grass in a suit, and a skirt or a robe has no folds for sitting cross-legged. So neither comes along to a scene there.
 // Whoever plans a scene can say p.easy for the same.
 const GRASS=/^(picnic|sand|sunbath|book|dig|strum|throwDisc|take|bump|set|spike|ready|floor|chase)/;
-const STIFF=/^(female-adult-(06|10|11|15)|business-.*|harbour|coal|ferry|male-adult-(15|19))$/;
+const NONE = /^$/, STIFF = /^(female-adult-(06|10|11|15)|business-.*|harbour|coal|ferry|male-adult-(15|19))$/;
+// On a seat only a skirt, a robe or a long coat is in the way: it would hang down through the wood
+const SKIRT=/^(female-adult-(06|09|10|11|15)|business-female-03|male-adult-(15|19))$/;
 export const face=person=>FACE[person.name]||person.name;
 function wears(p,work){
   if(p.child)return 'child';
@@ -60,7 +64,7 @@ export function choose(catalog,p,cold,neighbors,{city={},offices=false,hot=false
   const shoulders=p.body?.[2],woman=shoulders===undefined?undefined:shoulders<.97;
   // Heavy and muscular walkers are average ones made broader in person-motion.js.
   const build=running || p.build==='slender' ? p.build : 'average';
-  const same=catalog.filter(c=>c.looks.some(l=>fits(l,c)) && (woman===undefined || c.woman===woman || kind==='police' && woman) && !(easy && !own && !running && STIFF.test(c.name))),fit=same.filter(c=>c.build===build),built=p.elder||own?same:fit;
+  const same=catalog.filter(c=>c.looks.some(l=>fits(l,c)) && (woman===undefined || c.woman===woman || kind==='police' && woman) && !(!own && !running && (easy ? STIFF : CLIPS[p.clip]?.seat ? SKIRT : NONE).test(c.name))),fit=same.filter(c=>c.build===build),built=p.elder||own?same:fit;
   const list=[];
   for(const person of built.length||!running?built:same){
     const looks=person.looks.filter(l=>fits(l,person)),first=looks[0][0];
@@ -158,7 +162,8 @@ export async function harbour(scene,renderer){
       if(level!=='far')this[level]++;
       const kind=carried(p),what=THINGS[kind];
       const lend=R=>{const r=runner[+person.woman],m=r&&lib.need(r.name+'-motion');if(m)borrow(R,rig(m,r))};
-      pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend,thing:what});
+      if(CLIPS[p.clip]?.seat)s.perch=perch(p,people.seats,ground,s.perch);
+      pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend,thing:what,shape});
       if(what){
         const own=batch.put('far',s.holds||=({}),thing(kind,p.tone2?.[1]??0x33363b),0);
         if(own!==undefined)carry(batch.table.image.data,own,row,what);
