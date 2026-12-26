@@ -62,15 +62,22 @@ const state = (t) => ({ rides: t.garage.now, flies: t.drone?.flies ?? null, lift
 async function meets(flies, begin, [over, ends], when) {
   const t = await game(flies), b = begin(t); t.did.length = 0; const at = state(t); over(t); if (when === 'at once') { b.up(); t.step(3); } else t.step(20, b.held); await settle(); const behind = state(t), did = [...t.did]; await ends(t); await settle(); t.step(20, when === 'at once' ? [] : b.held); if (when !== 'at once') { b.up(); t.step(3); } await settle(); t.step(20); return { at, behind, did: [...did, ...t.did.slice(did.length)], after: state(t) };
 }
+const HANDS = new Set([...DRIVES].filter((k) => !/button/.test(k)).concat('Space')), BESIDE = new Set(['a sheet of the settings', 'the menu']);      // on the street the ride goes on behind these two, for as long as the hand stays where it is
 const quiet = { keys: [], go: 0, turn: 0, boost: false, stick: false, drag: false, waits: false, row: false, map: false, paused: false, open: null };
 for (const when of ['at once', 'after it has ended']) {
   test(`on the street: whatever was begun is over, let go ${when}`, async () => {
-    for (const [what, begin] of Object.entries(STREET)) for (const [who, over] of Object.entries(ON)) { const { at, did, after } = await meets(false, begin, over, when), name = `${what}, then ${who}`; assert.deepEqual(did, [], name); assert.deepEqual(after, { ...at, ...quiet, flies: null, lift: null }, name); }
+    for (const [what, begin] of Object.entries(STREET)) for (const [who, over] of Object.entries(ON)) { if (HANDS.has(what) && BESIDE.has(who)) continue; const { at, did, after } = await meets(false, begin, over, when), name = `${what}, then ${who}`; assert.deepEqual(did, [], name); assert.deepEqual(after, { ...at, ...quiet, flies: null, lift: null }, name); }
   });
   test(`in the air: whatever was begun is over, and the drone stays on its spot, let go ${when}`, async () => {
     for (const [what, begin] of Object.entries(AIR)) for (const [who, over] of Object.entries(OVER)) { const { at, did, after } = await meets(true, begin, over, when), name = `${what}, then ${who}`; assert.deepEqual(did, [], name); assert.deepEqual(after, { ...at, ...quiet, paused: true, flies: true, lift: 0 }, name); }
   });
 }
+test('behind a sheet of the settings and the menu the ride goes on, until the key or the finger is lifted', async () => {
+  for (const what of HANDS) for (const who of BESIDE) {
+    const t = await game(false), b = STREET[what](t), name = `${what}, then ${who}`, hands = () => { const { keys, go, turn, boost, stick, drag } = state(t); return { keys, go, turn, boost, stick, drag, hop: !!t.input.hop }; }, was = hands(); assert.ok(Object.values(was).some((v) => v === true || v === 1 || v.length), name);
+    OVER[who][0](t); t.step(20, b.held); assert.deepEqual(hands(), was, name); OVER[who][1](t); t.step(20, b.held); assert.deepEqual(hands(), was, `${name}, closed again`); b.up(); t.step(3); assert.deepEqual(hands(), { keys: [], go: 0, turn: 0, boost: false, stick: false, drag: false, hop: false }, `${name}, lifted`);
+  }
+});
 test('F ends every choice that waits, and leaves the hands on the ride alone', async () => {
   for (const [what, begin] of Object.entries(STREET)) {
     if (DRIVES.has(what) || what === 'Space') { const t = await game(false), b = begin(t); t.step(); const was = state(t); F[0](t); t.step(3, b.held); const now = state(t); assert.equal(now.rides, 'walk', what); for (const k of ['keys', 'boost', 'stick', 'drag', 'go']) assert.deepEqual(now[k], was[k], `${what}: ${k}`); b.up(); continue; }
