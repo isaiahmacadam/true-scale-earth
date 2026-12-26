@@ -152,3 +152,17 @@ test('a narrow raised curb between four grass samples still blocks the root betw
   assert.notEqual(masks[1] & 0x33, 0x33);
   assert.equal(masks[1] & 0xcccc, 0xcccc);
 });
+
+test('the gutter below the lawn keeps roots back from the top of the curb', () => {
+  const foot = new Uint8Array(160000).fill(255); foot[0] = 2;
+  const p = [], mat = [], idx = [];
+  function strip(x, end, height, material) {
+    const k = p.length / 3;
+    for (const [a, b] of [[x, 0], [end, 0], [end, 1], [x, 1]]) { p.push(a, height, -b); mat.push(material, 0, 0, 0); }
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  strip(0, 1, .15, 2);
+  strip(.04, .30, .018, 12);
+  strip(.30, .46, .162, 12);
+  assert.deepEqual([...lawnMasks(foot, { a: p }, { a: mat }, { a: idx, n: idx.length })], [0, 0xcccc]);
+});

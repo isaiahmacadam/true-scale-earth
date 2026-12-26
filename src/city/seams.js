@@ -99,6 +99,7 @@ export function rims(o, P, A, I) {
 
 // Keep each lawn sample, including grass between two rows of metre centres. Take the horizontal span
 // of a triangle at each sample row. The highest surface wins, with paving first at equal heights.
+// The whole curb keeps roots back from its lip, including the gutter drawn below the lawn.
 // Work on 25 m at a time so the heights need only 640 kB per worker.
 export function lawnMasks(o, P, A, I, bands = []) {
   const grass = new Uint16Array(o.length), rows = 100, high = new Float32Array(1600 * rows), p = P.a;
@@ -111,10 +112,10 @@ export function lawnMasks(o, P, A, I, bands = []) {
       for (let y = j - 1; y <= j; y++) for (let x = i - 1; x <= i; x++) grass[cell(x, y)] &= ~bit(x, y);
     }
   }
-  function span(ax, ay, bx, by, cx, cy, add, offset, start, az = 0, bz = 0, cz = 0) {
+  function span(ax, ay, bx, by, cx, cy, material, offset, start, az = 0, bz = 0, cz = 0) {
     const w = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
     if (Math.abs(w) < 1e-6) return;
-    const panel = start === undefined, lo = panel ? 0 : start, hi = panel ? 1600 : start + rows;
+    const add = lawn(material), panel = start === undefined, lo = panel ? 0 : start, hi = panel ? 1600 : start + rows;
     const dx = ((bz - az) * (cy - ay) - (cz - az) * (by - ay)) / w, dy = ((cz - az) * (bx - ax) - (bz - az) * (cx - ax)) / w;
     const end = Math.min(hi - 1, Math.floor(Math.max(ay, by, cy) * 4 - offset));
     for (let j = Math.max(lo, Math.ceil(Math.min(ay, by, cy) * 4 - offset)); j <= end; j++) {
@@ -127,7 +128,7 @@ export function lawnMasks(o, P, A, I, bands = []) {
       for (let i = first; i <= last; i++) {
         const k = cell(i, j), flag = bit(i, j);
         if (!add && !(grass[k] & flag)) continue;
-        if (!panel) {
+        if (!panel && material !== CURB) {
           const t = (j - lo) * 1600 + i, z = Math.fround(az + dx * ((i + offset) * .25 - ax) + dy * (y - ay));
           if (z < high[t]) continue;
           if (add) high[t] = z;
@@ -152,11 +153,11 @@ export function lawnMasks(o, P, A, I, bands = []) {
     high.fill(-Infinity);
     for (const q of strips[j]) {
       const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3;
-      span(p[a], -p[a + 2], p[b], -p[b + 2], p[c], -p[c + 2], lawn(A.a[I.a[q] * 4]), offset, j * rows, p[a + 1], p[b + 1], p[c + 1]);
+      span(p[a], -p[a + 2], p[b], -p[b + 2], p[c], -p[c + 2], A.a[I.a[q] * 4], offset, j * rows, p[a + 1], p[b + 1], p[c + 1]);
     }
   }
   // The panels are laid on top of the ground.
-  for (const offset of [.5, 0]) for (const [a, b, c, d] of bands) { span(...a, ...b, ...c, false, offset); span(...a, ...c, ...d, false, offset); }
+  for (const offset of [.5, 0]) for (const [a, b, c, d] of bands) { span(...a, ...b, ...c, null, offset); span(...a, ...c, ...d, null, offset); }
   // Sorted pairs of metre and mask. Most metres are all grass or none, as the centre already says.
   const out = [];
   for (let k = 0; k < o.length; k++) if (grass[k] !== (lawn(o[k]) ? 65535 : 0)) out.push(k, grass[k]);
