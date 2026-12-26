@@ -141,6 +141,8 @@ export class People {
   }
   walk(p, dt, me) {
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
+    // Estimate a shorter stride into a strong wind, before checking whether a crossing is clear.
+    if (this.tailwind) go *= 1 + clamp(this.tailwind(p) * .01, -.2, 0);
     // the kerb: stop short of the road until it is clear. Whoever let somebody pass there looks again
     for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (p.halt && p.ready === r && d > -.1) p.ready = null; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
     // others and lamp posts in the way: pass on the right, or slow down behind somebody

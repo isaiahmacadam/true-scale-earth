@@ -74,11 +74,11 @@ export const VEHICLES = {
 };
 
 // Force along the direction of travel. throttle -1..1, v m/s, slope in radians (uphill positive).
-export function drive(spec, { v, throttle, slope, limit, wet = 0 }) {
+export function drive(spec, { v, throttle, slope, limit, wet = 0, air = v }) {
   const w = spec.mass * G, grip = 1 - (1 - spec.wetGrip) * wet, max = limit / 3.6; let f = 0;
   if (throttle > 0) { const fade = Math.min(1, Math.max(0, (max - v) / .8)); f += throttle * fade * Math.min(spec.boostPush[limit] || spec.push, spec.power[limit] / Math.max(v, .5)); }
   const braking = throttle < 0 && v > .05 ? spec.brake * grip * w * -throttle : 0;
-  f -= Math.sign(v) * (.5 * AIR * spec.cda * v * v + (Math.abs(v) > .02 ? spec.crr * w * Math.cos(slope) : 0) + braking); f -= w * Math.sin(slope);
+  f -= Math.sign(v) * (.5 * AIR * spec.cda * air * air + (Math.abs(v) > .02 ? spec.crr * w * Math.cos(slope) : 0) + braking); f -= w * Math.sin(slope);
   return f / spec.mass;                                // m/s²
 }
 
