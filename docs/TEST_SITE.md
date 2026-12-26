@@ -33,7 +33,7 @@ The owner says this to an agent whose work is finished. It covers this one push 
    npm run build && npm test && git push --atomic origin to-test/<your branch>-1:test <your branch>
    ```
 
-   It was refused? Then nothing has moved, and you never force it. Two lines say `[rejected]`: the one without "atomic push failed" is the reason. `test`: somebody was faster, so begin again at step 3 with the next number, which takes the newest `test`. Your own branch: that name on GitHub holds something that you don't have. Is it somebody else's work? Give yours a new name (`git branch -m <new name>`, while you are on it) and begin again at step 3. Your tool sends only one branch at a time? Then your own goes first, and `test` only after it went through.
+   It was refused? Then nothing has moved, and you never force it. Two lines say `[rejected]`: the one without "atomic push failed" is the reason. `test`: somebody was faster, so begin again at step 3 with the next number, which takes the newest `test`. Your own branch: that name on GitHub holds something that you don't have. Is it somebody else's work? Give yours a new name (`git branch -m <new name>`, while you are on it) and begin again at step 3. Your tool sends only one branch at a time? Then your own goes first, and `test` only after it went through. If `test` is refused after that, your branch is on GitHub already, but nobody can see it on the test website: begin again at step 3 at once, and until it went through, say that it isn't on test yet.
 5. `git switch <your branch>`. Then watch the workflows "Test website" and "Test website online" to their end, and say what is new, where to look at it, and the letters on the start page.
 
 **Two pieces of work changed the same lines?** Put both together if it is plain how, `git add` the files, `git commit`, and go on with step 4. If it isn't plain, `git merge --abort` and say which two they are.
@@ -59,7 +59,7 @@ One agent does this, the gate. For each piece of work by itself, so that one tha
 
 1. The owner has seen it on the test website and said yes to it. Something that nobody can see needs no look, only the yes.
 2. A model from [APPROVED_MODELS.md](../APPROVED_MODELS.md) that didn't make it has read it.
-3. A pull request goes from **the branch of that work** to `main`, never from `test`. All checks run there, and count. It is merged with a merge commit and not squashed, because the list above goes by the commits.
+3. A pull request goes from **the branch of that work** to `main`, never from `test`. All checks run there, and count. Its newest commit has to be the very one that the owner saw on the test website and the other model read. Is there a newer one? Then stop: it goes to `test` first, and points 1 and 2 begin again. It is merged with a merge commit and not squashed, because the list above goes by the commits, and with that commit named, so that nothing newer slips in (`gh pr merge --merge --match-head-commit <commit>`).
 4. After that, `main` is merged into `test`, so that both agree again.
 
 **Something is to go away again?**
