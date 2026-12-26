@@ -40,11 +40,11 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   if (k === 'sound') { volume(); for (const [key, label] of [['volRide', 'Your ride and steps'], ['volCity', 'City and people'], ['volNature', 'Water and weather']]) slide(label, key); turn('Music now and then', 'music'); turn('Show what people say', 'words'); if (apple()) words(MUTED); }
   if (k === 'more') { if (touch) rate(); turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); if (s.blur !== undefined) turn('Slight motion blur', 'blur'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) });
     // the switch stays off until the question is answered, also while what it needs is on its way
-    const load = () => on.experiments().catch(() => null); let waits = false, late = null; load();
+    const load = () => on.experiments().catch(() => null); let waits = false, line = null; const tell = (t) => { (line ||= add('<p role="status"></p>')).textContent = t; lay(); }; load();
     const i = turn('Experimental settings', 'experimental', { set: async (v) => {
-      if (!v) return on.set('experimental', false); i.checked = false; if (waits) return false; waits = true; late?.remove(); late = null;
+      if (!v) return on.set('experimental', false); i.checked = false; if (waits) return false; waits = true; tell('Loading');
       const x = await new Promise((r) => { const t = setTimeout(r, 10000); load().then((m) => { clearTimeout(t); r(m); }); }); waits = false; if (!list.isConnected) return false;
-      if (x) ask(x); else late = add('<p role="alert">This part did not arrive. Reload to get it.</p>'); lay(); return false;
+      if (x) ask(x); else tell('This part did not arrive. Reload to get it.'); return false;
     } });
   }
   if (k === 'sky') {
