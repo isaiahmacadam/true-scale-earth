@@ -79,15 +79,17 @@ function leafTexture() {
 
 // Shapes, matched to pipeline/species.py: 0 broad dome, 1 tall conifer, 2 upright column, 3 small spreading, 4 tall and open, 5 dense cone, 6 old conifer with a bare lower trunk, 7 weeping.
 // pic: half the width of its picture for the distance, in crown radii; tall: height over crown radius; base: where the crown begins; wide: crown profile from its base (0) to its top (1).
+// From above: depth of the picture in picture half-widths, and how far the centre of its leaves lies above
+// the middle of the picture, as a share of its height. From the spread and centre of the sprays in tests/tree-swap.test.js.
 export const SHAPES = [
-  { pic: 1.42, tall: 3.3, base: .27, n: 30, q: .40, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.96, .14 + t * .8)), .7) },
-  { pic: 1.66, tall: 6.2, base: .1, needles: true },
-  { pic: 1.66, tall: 7, base: .2, n: 26, q: .62, wide: (t) => .62 + .38 * Math.sin(Math.PI * Math.min(.95, .1 + t * .82)) },
-  { pic: 1.42, tall: 2.3, base: .3, n: 26, q: .36, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.93, .3 + t * .62)), .8) },
-  { pic: 1.42, tall: 3.5, base: .33, n: 28, q: .34, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.95, .2 + t * .72)), .6), airy: true },
-  { pic: 1.52, tall: 6, base: .03, n: 60, q: .37, wide: (t) => 1.02 - .9 * t, needles: true, dense: true },
-  { pic: 1.5, tall: 8, base: .42, needles: true, old: true },
-  { pic: 1.42, tall: 2.7, base: .42, skirt: .1, most: 900, slim: .17, wide: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.6))) * .92 },      // weeping: skirt is how far up its curtains end, in tree heights
+  { pic: 1.42, tall: 3.3, depth: 1.89, offset: .16, base: .27, n: 30, q: .40, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.96, .14 + t * .8)), .7) },
+  { pic: 1.66, tall: 6.2, depth: 1.60, offset: -.20, base: .1, needles: true },
+  { pic: 1.66, tall: 7, depth: 1.84, offset: .12, base: .2, n: 26, q: .62, wide: (t) => .62 + .38 * Math.sin(Math.PI * Math.min(.95, .1 + t * .82)) },
+  { pic: 1.42, tall: 2.3, depth: 1.87, offset: .18, base: .3, n: 26, q: .36, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.93, .3 + t * .62)), .8) },
+  { pic: 1.42, tall: 3.5, depth: 2.23, offset: .20, base: .33, n: 28, q: .34, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.95, .2 + t * .72)), .6), airy: true },
+  { pic: 1.52, tall: 6, depth: 1.16, offset: -.19, base: .03, n: 60, q: .37, wide: (t) => 1.02 - .9 * t, needles: true, dense: true },
+  { pic: 1.5, tall: 8, depth: 2.56, offset: .01, base: .42, needles: true, old: true },
+  { pic: 1.42, tall: 2.7, depth: 1.64, offset: -.04, base: .42, skirt: .1, most: 900, slim: .17, wide: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.6))) * .92 },      // weeping: skirt is how far up its curtains end, in tree heights
 ];
 export const VARIANTS = [[0, 1], [0, 2], [1, 4], [1, 5], [2, 3], [3, 6], [4, 7], [5, 8], [6, 9], [6, 10], [7, 11]];
 // Four corners close around the picture of each of them, counter-clockwise, 0 to 1 across the picture and up: a third to a half of a picture is empty, and the graphics card need not look there. Five would lie closer still,
@@ -98,9 +100,9 @@ export const CUT = [
   [[.5, .98], [.02, .5], [.51, 0], [1, .49]], [[.28, 1], [0, .13], [.78, .01], [.99, .65]], [[.84, .9], [.18, .9], [.04, .05], [.98, .05]],
 ];
 const NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(([k]) => +!!(SHAPES[k].needles && !SHAPES[k].dense)), DENSE = VARIANTS.map(([k]) => +!!SHAPES[k].dense), OLD = VARIANTS.map(([k]) => +!!SHAPES[k].old);      // OPEN: made of whorls with gaps between them, so it has a picture from above
-// What all trees of one kind have in common, three lines of four numbers each (uKind): needles, open, dense, old / gaps in its crown, where the crown begins, weeping, its crown in the size of its picture / how often its bark goes around, and up
+// What all trees of one kind have in common, three lines of four numbers each (uKind): needles, open, dense, old / gaps in its crown, where the crown begins, narrow, its crown in the size of its picture / how often its bark goes around and up, depth and centre from above
 // A corner and a dot look them up, so a corner need not hand them on: the fewer numbers it hands on, the less 130,000 trees cost
-const ALIKE = () => VARIANTS.flatMap(([k], i) => [[NEEDLE[i], OPEN[i], DENSE[i], OLD[i]], [+!!SHAPES[k].airy, SHAPES[k].skirt ?? SHAPES[k].base, +(k === 2), 1 / WIDE[k]], [STEM[k] * LAID[0], SHAPES[k].tall * LAID[1], 0, 0]]).map((q) => new THREE.Vector4(...q));
+const ALIKE = () => VARIANTS.flatMap(([k], i) => [[NEEDLE[i], OPEN[i], DENSE[i], OLD[i]], [+!!SHAPES[k].airy, SHAPES[k].skirt ?? SHAPES[k].base, +(k === 2), 1 / WIDE[k]], [STEM[k] * LAID[0], SHAPES[k].tall * LAID[1], SHAPES[k].depth, SHAPES[k].offset]]).map((q) => new THREE.Vector4(...q));
 const BARKS = ['#69625b', '#88847b', '#4d453e'], rgb = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4))})`;      // leafy trees, tall and open ones, conifers
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The smaller the picture of a tree gets, the more the gaps between its leaves are mixed into them, until all of it is half see-through: a far forest looked like fog, and the graphics card coloured all the trees behind each other.
@@ -123,14 +125,16 @@ export function model(kind, seed, leafy = LEAFY) {
   const yb = S.base * H, span = H - yb, bare = { pos: [], nor: [], uv: [], shade: [], idx: [] }, stem = { pos: [], nor: [], grain: [], idx: [] }, up3 = (x, y, z) => new THREE.Vector3(x, y, z); let fine = null, trunk = null;
   // Leaves grow on the sprays of twigs: a card stands on the end of a branch and runs on the way it grows. How much light one gets
   // goes by how many others lie above it and further out, so a crown has bright pads of leaves and dark hollows between them.
-  const foliage = (tips) => {
-    const rich = leafy > LEAFY && !S.most, step = Math.max(rich ? .4 : 1, tips.length / (S.most || leafy)), grow = Math.min(2.1, (rich ? 1.6 : 1.26) * Math.sqrt(step)), all = [], X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
-    for (let i = r() * step; i < tips.length; i += step) { const { p, way, long, roll } = tips[i | 0], l = Math.min(.66, long * grow) * (.85 + r() * .3), w = l * (S.slim || .52); Y.copy(way); if (step < 1) Y.add(V.set(r() - .5, r() - .5, r() - .5)); Y.y -= .12; Y.normalize(); X.crossVectors(Y, Math.abs(Y.y) > .9 ? V.set(1, 0, 0) : up).normalize().applyAxisAngle(Y, step < 1 ? r() * 6.3 : roll); all.push({ p: p.clone().addScaledVector(Y, -l * .16), X: X.clone().multiplyScalar(w), Y: Y.clone().multiplyScalar(l), mid: p.clone().addScaledVector(Y, l * .4), l }); }
+  // Ultra keeps every spray that went into the picture. It adds the rest closer in, in the same mesh (negative pick).
+  const foliage = (tips, rich = false) => {
+    const step = Math.max(rich ? .4 : 1, tips.length / (S.most || (rich ? leafy : Math.min(LEAFY, leafy)))), grow = Math.min(2.1, 1.26 * Math.sqrt(step)), all = [], X = new THREE.Vector3(), Y = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0);
+    const stride = rich ? tips.length / (Math.min(leafy, Math.floor(tips.length / .4)) - pick.length / 4) : step;
+    for (let i = r() * stride; i < tips.length; i += stride) { const { p, way, long, roll } = tips[i | 0], l = Math.min(.66, long * grow) * (.85 + r() * .3), w = l * (S.slim || .52); Y.copy(way); if (step < 1) Y.add(V.set(r() - .5, r() - .5, r() - .5)); Y.y -= .12; Y.normalize(); X.crossVectors(Y, Math.abs(Y.y) > .9 ? V.set(1, 0, 0) : up).normalize().applyAxisAngle(Y, step < 1 ? r() * 6.3 : roll); all.push({ p: p.clone().addScaledVector(Y, -l * .16), X: X.clone().multiplyScalar(w), Y: Y.clone().multiplyScalar(l), mid: p.clone().addScaledVector(Y, l * .4), l }); }
     for (const c of all) {
       const e0 = Math.max(S.wide(Math.min(1, Math.max(0, (c.mid.y - yb) / span))), .25), t = (c.mid.y - yb) / span, out = new THREE.Vector3(c.mid.x / e0, (t - .35) * 1.2, c.mid.z / e0), far = Math.min(1, out.length()); out.normalize(); V.set(out.x * .7, .75, out.z * .7).normalize(); let cover = 0;
       for (const o of all) if (o !== c) { const dx = o.mid.x - c.mid.x, dy = o.mid.y - c.mid.y, dz = o.mid.z - c.mid.z, d = Math.hypot(dx, dy, dz) + .02, a = (dx * V.x + dy * V.y + dz * V.z) / d; if (a > .3 && d < 1.3) cover += (a - .3) * o.l * o.l / (.12 + d * d); }
-      const light = Math.exp(-cover * (S.skirt ? .055 : rich ? .12 : .2)) * (.75 + .25 * far), b = pos.length / 3, seed = r(), n = out.multiplyScalar(.8).addScaledVector(c.Y, .5 / c.l); n.x += (r() - .5) * .5; n.z += (r() - .5) * .5; n.y += .3; n.normalize();
-      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const q = (u - .5) * 2; pos.push(c.p.x + c.X.x * q + c.Y.x * v, c.p.y + c.X.y * q + c.Y.y * v, c.p.z + c.X.z * q + c.Y.z * v); nor.push(n.x, n.y, n.z); uv.push(u * .5, .5 + v * .5); pick.push(seed * .999); shade.push(Math.min(1, light * (.8 + .3 * v))); }
+      const light = Math.exp(-cover * (S.skirt ? .055 : .2)) * (.75 + .25 * far), b = pos.length / 3, seed = r(), n = out.multiplyScalar(.8).addScaledVector(c.Y, .5 / c.l); n.x += (r() - .5) * .5; n.z += (r() - .5) * .5; n.y += .3; n.normalize();
+      for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const q = (u - .5) * 2; pos.push(c.p.x + c.X.x * q + c.Y.x * v, c.p.y + c.X.y * q + c.Y.y * v, c.p.z + c.X.z * q + c.Y.z * v); nor.push(n.x, n.y, n.z); uv.push(u * .5, .5 + v * .5); pick.push(seed * .999 - (rich ? 1 : 0)); shade.push(Math.min(1, light * (.8 + .3 * v))); }
       idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
     }
   };
@@ -148,7 +152,7 @@ export function model(kind, seed, leafy = LEAFY) {
     }
     for (let i = 0; i < 4; i++) card(0, H * .995, 0, .18, .5, i * 1.6, .25, 0, [Math.cos(i * 1.6), .5, Math.sin(i * 1.6)], .66, true);
   } else {
-    if (S.dense) pipe(stem, [up3(0, 0, 0), up3(0, yb + span * .9, 0)], () => .042, 7); else { const b = branches(kind, S, rnd(seed * 311 + 7), WOODEN, SPRAY); trunk = b.wood; fine = b.fine; fine.scale(1, 1 / H, 1); foliage(b.tips); }
+    if (S.dense) pipe(stem, [up3(0, 0, 0), up3(0, yb + span * .9, 0)], () => .042, 7); else { const b = branches(kind, S, rnd(seed * 311 + 7), WOODEN, SPRAY); trunk = b.wood; fine = b.fine; fine.scale(1, 1 / H, 1); foliage(b.tips); if (leafy > LEAFY && !S.most) foliage(b.tips, true); }
     for (let i = 0; S.dense && i < S.n; i++) {         // leaf clusters fill the crown, most of them near its surface
       const t = Math.pow((i + .5) / S.n, 1.25), a = i * 2.39996 + seed + (r() - .5) * .5, q = S.q * (.8 + r() * .4) * (1.1 - t * .7), out = Math.max(0, S.wide(t) - q * .55) * (i % 5 === 0 ? .25 : .78 + r() * .25), x = Math.cos(a) * out, z = Math.sin(a) * out, y = yb + q * .5 + t * (span - q * .95);
       for (let j = 0; j < 9; j++) {
@@ -236,7 +240,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     // the lighter start on a phone has one sample to a dot: there nothing can be half covered, so a dot has a leaf or it has none, and a tree gives way to its picture spray by spray
     const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
     const leafMat = this.leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'leaf', uniforms: { ...year, uTreeNear: this.reachU }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}uniform float uTreeNear; varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); vFade = 1. - smoothstep(uTreeNear - ${SWAP * .5}., uTreeNear, distance(cameraPosition, ip_));${soft ? '' : ' if (vFade < .02 + .97 * fract(pk_ * 57.3 + .37)) transformed = vec3(0.);'}`, fPars: 'varying float vFade;' + leafPars + TONE,
+      key: 'leaf', uniforms: { ...year, uTreeNear: this.reachU }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}uniform float uTreeNear; varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); float away_ = distance(cameraPosition, ip_); if (pick < 0. && away_ > uTreeNear - ${SWAP}. - 35. * vHue) transformed = vec3(0.); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); vFade = 1. - smoothstep(uTreeNear - ${SWAP * .5}., uTreeNear, away_);${soft ? '' : ' if (vFade < .02 + .97 * fract(pk_ * 57.3 + .37)) transformed = vec3(0.);'}`, fPars: 'varying float vFade;' + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .35);',
       after: (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat con_ = step(.5, vMapUv.x);'); q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `float there_ = con_ > .5 ? alphaTest : ${THERE}; float edge_ = smoothstep(there_ - .08, there_ + max(fwidth(diffuseColor.a), .08), diffuseColor.a);
@@ -277,7 +281,10 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; ${CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
       // the card faces the viewer from above as well, as tall as the tree looks from there. Seen from below it stands upright, or a tall tree close by would lift its foot off the ground; clusters lie behind each other, so half of them fill more than half the crown
       vMain: `${UNPACK} int i_ = int(dim.y + .5); vec4 is_ = uKind[i_ * 3]; vTall = at.w; vSeed = dim.z; vWide = dim.x; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vTo = to_;
-        dn_ = distance(cameraPosition, at.xyz); vFar = dn_; float show_ = step(uTreeNear - ${SWAP}., dn_), tall_ = at.w * length(vec2(length(to_.xz), to_.y * min(1., (is_.y > .5 ? 3. : 1.5) * dim.x / at.w)));
+        dn_ = distance(cameraPosition, at.xyz); vFar = dn_; float show_ = step(uTreeNear - ${SWAP}., dn_), flat_ = at.w * length(to_.xz), depth_ = min(at.w, (is_.y > .5 ? 3. : 1.5) * dim.x);
+        // Turn the crown about its own centre. Looking straight down, the stem is below that centre even on a tree with all its boughs low down.
+        vec2 crownSize_ = uKind[i_ * 3 + 2].zw; float steep_ = smoothstep(.5, 1., to_.y), tall_ = length(vec2(flat_, to_.y * mix(depth_, dim.x * crownSize_.x, steep_)));
+        mid_ += ut_ * (flat_ - tall_) * crownSize_.y * steep_;
         // Its corner, and how far that has to move so that both its sides lie a dot and a half further out: at that size a dot takes in what lies around it. A tree the other way round has its corners in the other order
         float flip_ = step(.5, fract(vSeed * 17.3)); int c_ = int(position.x + .5), all_ = i_ * 4; if (flip_ > .5) c_ = 3 - c_; vKind = float(i_ * 2) + flip_; vec2 size_ = vec2(2. * dim.x, ${FRAME} * tall_), cut_ = uCut[all_ + c_], in_ = normalize((cut_ - uCut[all_ + (c_ + 3) % 4]) * size_), on_ = normalize((uCut[all_ + (c_ + 1) % 4] - cut_) * size_), a_ = vec2(in_.y, -in_.x), b_ = vec2(on_.y, -on_.x);
         cut_ = clamp(cut_ + (a_ + b_) / (1. + dot(a_, b_)) * dn_ * ${OUT} / projectionMatrix[1][1] / size_, 0., 1.); vUp = cut_.y * ${FRAME} - ${BELOW};
