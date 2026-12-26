@@ -1,7 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { model, SHAPES, VARIANTS } from '../src/world/trees.js';
+import { BufferGeometry, MeshStandardMaterial } from 'three';
+import { table } from '../src/life/season.js';
+import { U } from '../src/core/shared.js';
+import { Trees, model, SHAPES, VARIANTS } from '../src/world/trees.js';
 
 // Spread of the crown as seen from one direction. Weight a spray by the area it presents to the eye:
 // a spray seen edge on counts for almost nothing. These are the corners before the gaps between leaves are cut out.
@@ -55,5 +58,64 @@ for (const [kind, seed] of VARIANTS) test(`tree ${kind}/${seed} keeps its crown 
       assert.ok(Math.abs(w - 1) < .12 && Math.abs(h - 1) < .12 && Math.abs(shift) < .25,
         `${degrees}°, ${g === ordinary ? 'ordinary' : 'Ultra'}: width ×${w.toFixed(2)}, height ×${h.toFixed(2)}, centre off by ${shift.toFixed(2)} times the spread`);
     }
+  }
+});
+
+// One drawing step as in the game, including a moving range and the next refresh after drawing.
+function travel(speed, radius, change, fps) {
+  const trees = Object.assign(Object.create(Trees.prototype), { reachU: { value: radius }, at: [0, 0], up: 0, back: 0, full: {}, near: [], ready: 1000 });
+  trees.stocked = trees.near;
+  const widths = [];
+  for (let i = 0; i <= 3 * fps; i++) {
+    U.uTime.value = i / fps;
+    trees.full.shown = radius + change * i / fps;
+    const x = speed * i / fps;
+    trees.within(x, 0, 0);
+    assert.equal(trees.reachU.value, trees.full.shown);
+    widths.push(trees.band.value);
+    trees.at[0] = x;
+  }
+  return widths;
+}
+
+test('flight gives the whole tree time to change, inside the line of ready models', () => {
+  const before = U.uTime.value;
+  try {
+    for (const fps of [17, 30, 60]) {
+      for (const speed of [6 / 3.6, 30 / 3.6, 45 / 3.6, 92 / 3.6, 100 / 3.6]) {
+        assert.equal(travel(speed, 26.04, 0, fps).at(-1), 14);
+      }
+      for (const reach of [0, 4, 12, 26.04, 32.86, 49.6, 62, 165, 280]) {
+        const width = travel(79, reach, 0, fps).at(-1);
+        assert.ok(width > 0 && width <= Math.max(1, .7 * reach), 'the inner part remains fully modelled');
+        if (!reach) continue;
+        assert.ok(Math.abs(width - Math.min(39.5, Math.max(14, reach - 13), .7 * reach)) < .001);
+      }
+      for (const [speed, radius, change] of [[79, 62, 0], [79, 165, 0], [92 / 3.6, 62, 30], [92 / 3.6, 165, -30]]) {
+        const widths = travel(speed, radius, change, fps);
+        for (const [i, width] of widths.entries()) {
+          assert.ok(width <= radius + change * i / fps - 12);
+          if (i) assert.ok(Math.abs(width - widths[i - 1]) / widths[i - 1] <= 1.51 / fps, 'no sudden change of width');
+        }
+        assert.ok(widths.at(-1) / (speed + Math.abs(change)) >= .49, 'at least half a second on a direct approach');
+      }
+    }
+  } finally { U.uTime.value = before; }
+});
+
+test('picture, leaves, wood and winter twigs change at the same root, even between packing steps', () => {
+  const tones = [], part = { put(x, y, z, a, r, h, w, tone) { tones.push(tone); } };
+  const season = { image: { data: table(111) } };
+  const trees = Object.assign(Object.create(Trees.prototype), { near: VARIANTS.map(() => [part, part, part]), season,
+    card: new BufferGeometry(), lots: new Set(), every: true, farMat: new MeshStandardMaterial() });
+  const list = new Float32Array(SHAPES.flatMap(({ tall }, i) => [1845.32 + i * 4.18, -542.19 - i * .75, 2.15 + i, tall * 3, 3, i + 3 * 256]));
+  trees.tileMesh(list);
+  const [{ at, X, Z, step }] = trees.lots;
+  for (let i = 0; i < list.length / 6; i++) {
+    tones.length = 0;
+    trees.plant(list.subarray(i * 6, i * 6 + 6));
+    assert.equal(tones.length, 3);
+    const root = [X + at[i * 4] * step, at[i * 4 + 1] * step, Z + at[i * 4 + 2] * step];
+    for (const tone of tones) assert.ok(root.every((v, j) => Math.abs(tone[j + 1] - v) < 1e-5));
   }
 });
