@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
 import { landOf } from '../tools/rock.mjs';
 import * as play from '../src/play/seats.js';
+import { around } from './world.js';
 import { KINDS, propModels } from '../src/world/props.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
@@ -38,4 +39,19 @@ test('nobody in the whole city sits with their legs in a wall, a stone, a railin
     }
   }
   assert.deepEqual(wrong, [], `${wrong.length} seats`); assert.ok(all > 2500 && kept > all * .96, `${kept} of ${all} seats left`);
+});
+
+// Houses, low walls, railings and trees are no objects of the map, so they are looked at on their own: four tiles with the real walls. A bench right behind the low granite
+// wall of the harbour, five behind the low wall of a quay, five inside or against a shop, three in a tree and four across a beach log were offered as seats
+test('nobody sits in a house, a low wall, a railing or a tree', async () => {
+  const at = ['6_1', '5_7', '8_5', '2_6'], man = JSON.parse(readFileSync(new URL('city.json', base))), S = man.tile, { T, city } = await around((x, y) => at.includes(`${round((x - man.grid[0]) / S)}_${round((y - man.grid[1]) / S)}`), [], 0), wrong = []; let all = 0, kept = 0;
+  for (const t of city.tiles.values()) {
+    const [i, j] = t.id.split('_').map(Number), x = man.grid[0] + (i + .5) * S, y = man.grid[1] + (j + .5) * S; city.near = () => [t]; all += play.seatsNear({ near: () => [{ objs: t.objs }] }, T, x, y, S).length;
+    for (const s of play.seatsNear(city, T, x, y, S)) {
+      kept++; const c = cos(s.a), n = sin(s.a), inside = (X, Y, thick, high) => { const u = (X - s.x) * c + (Y - s.y) * n, v = (Y - s.y) * c - (X - s.x) * n; return u > (high ? -.1 : .36 - thick) && u < .72 + thick && abs(v) < s.half - .25 + thick; };
+      for (const q of city.wallsNear(s.x, s.y)) { if (q.kind === 3 || q.top < s.z + .06 || q.bot > s.z + .45) continue; for (let k = 0, m = ceil(hypot(q.bx - q.ax, q.by - q.ay) / GRID); k <= m; k++) if (inside(q.ax + (q.bx - q.ax) * k / (m || 1), q.ay + (q.by - q.ay) * k / (m || 1), q.kind === 2 ? .12 : 0, q.top > s.z + s.high + .15)) { wrong.push(`a wall at ${s.key}`); break; } }
+      for (let q = 0; q < t.trees.length; q += 6) if (abs(t.trees[q + 2] - s.z) < .5 && inside(t.trees[q], t.trees[q + 1], .05, true)) wrong.push(`a tree at ${s.key}`);
+    }
+  }
+  assert.deepEqual([...new Set(wrong)], []); assert.ok(all > 100 && kept > all * .85, `${kept} of ${all} seats left`);
 });
