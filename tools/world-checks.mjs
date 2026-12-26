@@ -20,6 +20,7 @@ import { checkMachines, sayMachine } from './check-machines.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
+import { checkBorders, sayBorder, borderSummary } from './check-borders.mjs';
 import { checkPaving } from './check-paving.mjs';
 import { checkMeetings, places } from './check-meetings.mjs';
 import { checkPonds, sayPond } from './check-ponds.mjs';
@@ -90,6 +91,12 @@ export const JOBS = {
   async paths(city) {
     const LIMIT = limitsOf(city), all = await checkPaths(city); atMost(`${city} places where grass stands on paving or a lawn stays bare, 3 m² or more`, all.length, LIMIT.paths); for (const o of all.slice(0, 10)) console.log(`      ${sayPath(o)}`);
   },
+  ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((k) => [`borders-${k + 1}`, async (city) => {
+    const result = await checkBorders(city, [k, 6]);
+    console.log(`      ${city} part ${k + 1} of 6: ${borderSummary(result)}`);
+    if (!result.found.length) report(true, `${city} tile borders and corners meet, part ${k + 1} of 6`);
+    for (const o of result.found) report(false, sayBorder(city, o));
+  }])),
   async paving(city) {
     const LIMIT = limitsOf(city), { found } = await checkPaving(city, 1); for (const [kind, what] of [['hole', 'holes in the ground'], ['buried', 'places where grass, soil or rock lies over paving'], ['step', 'places where two pieces of ground meet at different heights, without a curb or a wall']]) { const all = found.filter((f) => f.kind === kind); atMost(`${city} ${what}`, all.length, LIMIT.paving[kind]); if (all.length > LIMIT.paving[kind]) for (const f of all.slice(0, 10)) console.log(`      ${f.x}, ${f.y}: ${f.what}`); }
   },

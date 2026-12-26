@@ -61,11 +61,12 @@ async function look({ city, ids }) {
   return tiles;
 }
 
-export async function readTiles(city, of = Math.min(4, availableParallelism()), only) {
-  const man = manifest(folder(city)), ids = man.tiles.map(([i, j]) => `${i}_${j}`).filter((id) => !only || only.includes(id));
+async function readTiles(city, ids, of) {
   const parts = await Promise.all(Array.from({ length: Math.min(ids.length, of) }, (_, p) => new Promise((ok, no) => {
     const w = new Worker(new URL(import.meta.url), { workerData: { borders: true, city, ids: ids.filter((_, k) => k % of === p) } });
-    w.once('message', ok); w.once('error', no);
+    const stopped = (code) => no(new Error(`Tile worker exited before returning ground (code ${code})`));
+    w.once('exit', stopped); w.once('error', no);
+    w.once('message', (tiles) => { w.off('exit', stopped); ok(tiles); });
   })));
   return new Map(parts.flat());
 }
@@ -90,29 +91,34 @@ function floors(left, right, t) {
 
 // Between consecutive cuts of either side the difference is linear. Its largest size is at one end,
 // but it can cross BOTH +2 cm and -2 cm. Keep separate stretches on either side of that crossing.
-export function splits(left, right) {
+export function splits(left, right, coverage) {
   const cuts = [...new Set([...left, ...right].flatMap(([a, b]) => [a, b]))].sort((a, b) => a - b), found = [];
   let i = 0, j = 0;
   for (let k = 1; k < cuts.length; k++) {
     const a = cuts[k - 1], b = cuts[k];
     while (left[i]?.[1] <= a) i++;
     while (right[j]?.[1] <= a) j++;
-    const here = (side, n) => { const edges = []; for (; n < side.length && side[n][0] <= a; n++) if (side[n][1] >= b) edges.push(side[n]); return edges; };
+    const here = (side, n) => {
+      const edges = [];
+      for (; n < side.length && side[n][0] <= a; n++) if (side[n][1] >= b) edges.push(side[n]);
+      return edges;
+    };
     const l = here(left, i), r = here(right, j), pair = floors(l, r, (a + b) / 2);
     if (!pair) continue;    // water, a cutout for a model, or no continuing surface
     const [p, q] = pair;
-    if (road(p[4]) !== road(q[4])) continue;
+    if (road(p[4]) !== road(q[4])) { if (coverage) coverage.curb += b - a; continue; }
+    if (coverage) coverage.metres += b - a;
     const x = height(p, a) - height(q, a), y = height(p, b) - height(q, b);
     if (Math.max(Math.abs(x), Math.abs(y)) <= GAP) continue;
     const walls = [...l, ...r].filter((e) => e[4] < 0);
     if (walls.length && [a, b].every((t) => {
       const z = walls.map((e) => height(e, t));
       return Math.min(...z) <= Math.min(height(p, t), height(q, t)) && Math.max(...z) >= Math.max(height(p, t), height(q, t));
-    })) continue;
+    })) { if (coverage) coverage.wall += b - a; continue; }
     for (const sign of x < 0 ? [-1, 1] : [1, -1]) {
       const h = x * sign, z = y * sign;
       if (Math.max(h, z) <= GAP) continue;
-      const cross = a + (b - a) * (GAP - h) / (z - h);
+      const cross = h === z ? a : a + (b - a) * (GAP - h) / (z - h);
       const from = h >= GAP ? a : cross, to = z >= GAP ? b : cross;
       const last = found.at(-1), run = last?.to === from ? last : { from, high: 0 };
       if (run !== last) found.push(run);
@@ -142,7 +148,8 @@ function corner(sides, k, size) {
 // Each tile owns its east and north borders and its north-east corner, even when split among jobs.
 export function compare(tiles, owners, { tile: size, grid, extent }) {
   const [x0, y0] = grid || extent, found = [];
-  let borders = 0, corners = 0;
+  let borders = 0, corners = 0, shared = 0;
+  const coverage = { metres: 0, curb: 0, wall: 0 };    // once, on the detailed pair
   for (const [i, j] of owners) {
     const ids = [idOf(i, j), idOf(i + 1, j), idOf(i, j + 1), idOf(i + 1, j + 1)];
     const group = ids.map((id) => tiles.get(id)), x = x0 + (i + 1) * size, y = y0 + (j + 1) * size;
@@ -151,7 +158,7 @@ export function compare(tiles, owners, { tile: size, grid, extent }) {
       if (!group[other]) continue;
       borders++;
       for (const a of [0, 1]) for (const b of [0, 1]) {
-        for (const s of splits(group[0][a][2 * axis + 1], group[other][b][2 * axis])) {
+        for (const s of splits(group[0][a][2 * axis + 1], group[other][b][2 * axis], a || b ? null : coverage)) {
           const at = offset + s.at;
           found.push({ tiles: [ids[0], ids[other]], detail: `${levels[a]}/${levels[b]}`, axis: 'xy'[axis], from: offset + s.from, to: offset + s.to,
             x: axis ? at : x, y: axis ? y : at, cm: 100 * s.high, materials: s.materials });
@@ -161,34 +168,46 @@ export function compare(tiles, owners, { tile: size, grid, extent }) {
     if (!group.every(Boolean)) continue;
     corners++;
     const points = group.map((tile, k) => tile.map((sides) => corner(sides, k, size)));
-    if (!points.every((pair) => pair.some(Boolean))) continue;
+    if (!points.every((pair) => pair.some(Boolean)) || new Set(points.flat().filter(Boolean).map((p) => p.road)).size > 1) continue;
+    shared++;
     let worst;
     for (const p of [0, 1]) for (const a of [0, 1]) for (const b of [0, 1]) {
       const q = 3 - p, u = points[p][a], v = points[q][b];
-      if (!u || !v || u.road !== v.road) continue;
+      if (!u || !v) continue;
       const cm = Math.abs(u.z - v.z) * 100;
       if (cm > (worst?.cm ?? GAP * 100)) worst = { tiles: [ids[p], ids[q]], detail: `${levels[a]}/${levels[b]}`, axis: 'corner', x, y, cm };
     }
     if (worst) found.push(worst);
   }
-  return { borders, corners, found: found.sort((a, b) => b.cm - a.cm) };
+  return { borders, corners, shared, coverage, found: found.sort((a, b) => b.cm - a.cm) };
+}
+
+// Also load neighbours just outside this part. They own their other borders in a different job.
+export function portion(all, part, of) {
+  const owners = all.slice(Math.floor(part * all.length / of), Math.floor((part + 1) * all.length / of));
+  const needed = new Set();
+  for (const [i, j] of owners) for (const dx of [0, 1]) for (const dy of [0, 1]) needed.add(idOf(i + dx, j + dy));
+  const ids = all.map(([i, j]) => idOf(i, j)).filter((id) => needed.has(id));
+  return { owners, ids };
 }
 
 export async function checkBorders(city = 'vancouver', [part, of] = [0, 1], only) {
   const man = manifest(folder(city)), all = man.tiles.filter(([i, j]) => !only || only.includes(idOf(i, j)));
-  const owners = all.slice(Math.floor(part * all.length / of), Math.floor((part + 1) * all.length / of));
-  const needed = new Set();
-  for (const [i, j] of owners) for (const dx of [0, 1]) for (const dy of [0, 1]) needed.add(idOf(i + dx, j + dy));
-  const tiles = await readTiles(city, of === 1 ? undefined : 1, all.map(([i, j]) => idOf(i, j)).filter((id) => needed.has(id)));
+  const { owners, ids } = portion(all, part, of);
+  const tiles = await readTiles(city, ids, of === 1 ? Math.min(4, availableParallelism()) : 1);
   return compare(tiles, owners, man);
 }
+
+export const borderSummary = ({ borders, corners, shared, coverage, found }) =>
+  `${borders} borders, ${(coverage.metres / 1000).toFixed(2)} km of shared detailed ground, ${shared} of ${corners} four-tile corners, ${found.length} splits. ` +
+  `Separate levels: ${coverage.curb.toFixed(2)} m of curbs, ${coverage.wall.toFixed(2)} m of closed steps. Open water, decks and edges without ground on both sides stay out.`;
 
 export const sayBorder = (city, o) => `${city} tile ${o.axis === 'corner' ? 'corner' : 'border'} ${o.tiles.join('/')} ${o.detail} at ${+o.x.toFixed(3)}, ${+o.y.toFixed(3)}: ${o.cm.toFixed(3)} cm, limit ${GAP * 100} cm`;
 
 if (isMainThread && import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const city = process.argv[2] || 'vancouver', result = await checkBorders(city, undefined, process.env.TILES?.split(','));
   if (process.env.JSON) writeFileSync(process.env.JSON, JSON.stringify(result));
-  console.log(`${city}: ${result.borders} shared borders, ${result.corners} four-tile corners, ${result.found.length} splits`);
+  console.log(`${city}: ${borderSummary(result)}`);
   for (const o of result.found) console.log(`WRONG ${sayBorder(city, o)}`);
   process.exitCode = result.found.length ? 1 : 0;
 }
