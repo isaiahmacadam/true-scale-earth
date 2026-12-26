@@ -180,6 +180,18 @@ export class People {
     p.x += dx; p.y += dy; p.room -= hypot(dx, dy);
   }
 
+  // If the drift cannot clear a late conflict, shorten just the forward
+  // part of this step. Never reverse a step or cancel a dodge for the player.
+  shorten(p, dx, dy, need, me) {
+    if (p.still || p.moves || p.stay || p.firm || p.ox || p.oy || p.heldBack) return;
+    const c = cos(p.a), s = sin(p.a), toward = c * dx + s * dy;
+    if (toward <= 0) return;
+    const step = min(need / toward, .95 * ((p.x - p.px) * c + (p.y - p.py) * s));
+    if (step > 0 && this.safeStep(p, p.x - step * c, p.y - step * s, me)) {
+      p.x -= step * c; p.y -= step * s; p.heldBack = true;
+    }
+  }
+
   // Sweep once after steering, before the feet land. Look a step or two ahead
   // along the actual motion, including turns, companions and reactions to the player.
   giveWay(me, dt) {
@@ -187,7 +199,7 @@ export class People {
     const near = this.list.slice().sort((a, b) => a.x + a.ox - b.x - b.ox);
     for (let i = 0; i < near.length; i++) {
       const p = near[i];
-      p.room = SIDESTEP * dt; p.ease = 9;
+      p.room = SIDESTEP * dt; p.heldBack = false; p.ease = 9;
       p.sx = (p.x + p.ox - p.px) / dt; p.sy = (p.y + p.oy - p.py) / dt;
       for (let j = i - 1; j >= 0; j--) {
         const q = near[j], x = p.x + p.ox - q.x - q.ox;
@@ -208,13 +220,20 @@ export class People {
         const now = x * x + y * y, close = now < .6 * .6;
         // At the last moment use the actual gap. Otherwise drift towards a
         // clear pass over the time left, choosing the right if exactly head on.
-        const last = close && (!t || now < .5 * .5);
+        const last = close && (!t || (d > .001 && now < .5 * .5));
         const distance = last ? hypot(x, y) : d;
         const gap = close ? (.64 - distance) * .5 : (SPACE - distance) * dt / max(.1, t) * .9;
         const ux = distance < .001 ? sin(p.a) : (last ? x : dx) / distance;
         const uy = distance < .001 ? -cos(p.a) : (last ? y : dy) / distance;
         this.makeRoom(p, ux * gap, uy * gap, me);
         this.makeRoom(q, -ux * gap, -uy * gap, me);
+        if (close) {
+          const ax = q.x + q.ox - p.x - p.ox, ay = q.y + q.oy - p.y - p.oy, r = hypot(ax, ay);
+          if (r < .46 && r > 0) {
+            this.shorten(p, ax / r, ay / r, .46 - r, me);
+            this.shorten(q, -ax / r, -ay / r, .46 - r, me);
+          }
+        }
       }
     }
   }
