@@ -62,9 +62,11 @@ const CLEAR = .75;                                       // where the picture th
 // Lines that nobody picked and the level give way by one rule, in Pace.settle and Pace.frame: what players notice least goes first. Before the first picture
 // nobody sees a change, so there it is the lines. During the ride a softer picture is seen at once and a shorter view hardly, so there the lines go last: only when
 // the lightest level was too slow in each of LATE seconds in a row. Whether fewer lines help can't be known beforehand: the processor, the browser or the screen may be
-// what holds the pictures back. So it is tried: after TRY seconds the real pictures are compared, and if they don't come in less than BETTER of the time, the lines
-// are back and stay. Lines that did help to give up come back at most once in a visit, unseen like a better level.
-const LATE = 5, DRAG = 1.06, TRY = 3, BETTER = .95;
+// what holds the pictures back. So it is tried, and the real pictures of TRY seconds are compared with those before: they have to take less than BETTER of the time, more
+// than an uneven ride makes of it by chance. Without that proof, or after ENDS ms of riding, the lines are back and stay for the visit.
+// A street that is lighter than the one before, or a slow spell that just ended, looks like a gain too: no rule can tell them apart here. Lines that were given up
+// come back at most once in a visit, in a pause after a calm minute, unseen like a better level.
+const LATE = 5, DRAG = 1.06, TRY = 5, BETTER = .92, ENDS = 15000;
 const PROOF = 10, SURE = .85, TICKS = 40;                // seconds of a calm 30 before room for 60 is believed, how many of the pictures have to show it, and how many are looked at
 export class Pace {
   // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
@@ -101,8 +103,9 @@ export class Pace {
   // While nobody sees it: finds the sharpness, and with Auto the level too. `apply` puts the level of the moment to work. On a phone with a
   // chosen resolution there is no better level and nothing to try. fewer: the resolution is one that nobody picked, see turn().
   settle(time, apply, fewer) {
+    if (this.vain) fewer = null;      // tried on the ride, and it did not help
     const s = this.steady, least = SIZES[0][0]; if (this.lines && this.i >= this.top && !fewer) { this.wish = false; return s.at; } this.slow = 0;
-    if (fewer && this.wish && this.given) { const { given } = this; this.given = 0; this.turn(given, fewer); }      // and now the same question as at the start: are they too many?
+    if (fewer && (this.attempt || this.wish && this.given)) { const lines = this.attempt?.lines || this.given; this.given = 0; this.turn(lines, fewer); }      // and now the same question as at the start: are they too many?
     if (fewer && this.lines > least) { this.fits(time); if (this.slow > this.goal * CLEAR) { this.wish = false; this.turn(least, fewer); if (this.slow <= HOPELESS) this.slow = 0; } else if (this.chosen !== 'auto' || this.i >= this.top) return s.at; }
     let at = this.wish ? s.at : this.trial(time); this.wish = false; if (this.chosen !== 'auto') return at; const holds = () => this.lines ? this.fits(time) >= s.cap : at >= Math.min(s.cap, FINE / this.short) - .005, from = this.i;
     if (this.lines && !this.slow) this.fits(time); if (this.i > 0 && this.slow > HOPELESS) { this.top = this.i = 0; apply(); this.store?.set(this.kept, this.names[0]); s.fresh(); return s.at = s.floor; }
@@ -130,15 +133,19 @@ export class Pace {
     if (!fixed) this.store?.set(this.kept, this.names[this.i]); return 'level';
   }
   // Gives lines up, looks whether that helped, and if not takes them back: returns the new sharpness, or nothing. play: { fewer } as in settle(), and now in ms.
-  // Counted in whole seconds. A pause, the map, another tab or a hang starts the count anew, and pictures that waited mostly for the page's own work are left out.
+  // Counted in whole seconds. Hangs, and pictures that waited mostly for the page's own work, are left out. A smooth second, a pause, the map or another tab starts the
+  // count before a try anew. A try goes on through all of them, and always ends.
   drag(ms, own, play) {
-    const { attempt } = this, least = SIZES[0][0], on = play && !this.i && !this.vain && (this.rate || this.half) && (attempt || this.lines > least) && this.short * this.screen > least;      // with Auto a calm 30 comes first
-    if (!on || ms > HOPELESS || play.now - this.ruled > ms + 250) this.clock = null; if (play) this.ruled = play.now; if (!on || !(ms > 0 && ms <= HOPELESS) || own > ms * .5) return;
-    const c = this.clock ??= { ms: 0, n: 0, all: 0, shown: 0, seconds: attempt ? -1 : 0 }; c.ms += ms; c.n++; if (c.ms < 1000) return;
-    if (!attempt && c.ms / c.n <= this.goal * DRAG) { this.clock = null; return; }
-    if (c.seconds++ >= 0) { c.all += c.ms; c.shown += c.n; } c.ms = c.n = 0; if (c.seconds < (attempt ? TRY : LATE)) return;      // the first second of a try belongs to the change itself
-    const each = c.all / c.shown; this.clock = null; if (!attempt) { const { lines } = this, at = this.turn(least, play.fewer); this.attempt = { each, lines }; return at; }
-    this.attempt = null; if (each < attempt.each * BETTER) return; this.vain = true; return this.turn(attempt.lines, play.fewer);
+    const { attempt } = this, least = SIZES[0][0], on = play && (attempt || !this.i && !this.vain && (this.rate || this.half) && this.lines > least && this.short * this.screen > least);      // with Auto a calm 30 comes first
+    if (!attempt && (!on || play.now - this.ruled > ms + 250)) this.clock = null; if (play) this.ruled = play.now; if (!on || !(ms > 0)) return;
+    const c = this.clock ??= { ms: 0, n: 0, seconds: attempt ? -1 : 0, all: 0, shown: 0 }, over = attempt && (attempt.left -= ms) <= 0; if (ms <= HOPELESS && own <= ms * .5) { c.ms += ms; c.n++; }
+    if (!over) {
+      if (c.ms < 1000) return; if (!attempt && c.ms / c.n <= this.goal * DRAG) { this.clock = null; return; }
+      if (c.seconds++ >= 0) { c.all += c.ms; c.shown += c.n; } c.ms = c.n = 0; if (c.seconds < (attempt ? TRY : LATE)) return;      // the first second of a try belongs to the change itself
+    }
+    const each = c.all / c.shown; this.clock = null;
+    if (!attempt) { const { lines } = this, at = this.turn(least, play.fewer); this.attempt = { each, lines, left: ENDS }; return at; }
+    this.attempt = null; if (!over && each < attempt.each * BETTER) return; this.vain = true; return this.turn(attempt.lines, play.fewer);
   }
   // While 30 are shown the screen still ticks 60 times a second, and at the tick between two pictures the card says whether it has already drawn
   // the last one. ready: true or false. If it nearly always has, there is room for 60, and nobody waits a minute for it. Where 30 were picked,

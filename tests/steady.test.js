@@ -215,11 +215,35 @@ test('one late picture in sixty on a screen with 85 ticks costs no lines', () =>
 test('slow seconds that are over, and a page that hung, take no lines', () => {
   const light = (ms) => { const r = rider(ms); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); return r; }, never = (r) => assert.deepEqual(r.seen().filter((m) => m.endsWith('720')), []);
   const over = light(() => 30); over.ride(20); over.ms = () => 50; over.ride(3.5); over.ms = () => 30; over.ride(60); never(over); for (let i = 0; i < 12; i++) { over.ms = () => 50; over.ride(2.5); over.ms = () => 30; over.ride(4); } never(over);
-  for (const hang of [1000, 5000]) { const r = light(() => 50); r.ride(4.9); r.ms = () => hang; r.ride(hang / 1000 - .01); r.ms = () => 100; r.ride(.3); never(r); r.ms = () => 30; r.ride(60); never(r); }
+  for (const hang of [1000, 5000]) { const r = light(() => 50); r.ride(3.4); r.ms = () => hang; r.ride(hang / 1000 - .01); r.ms = () => 100; r.ride(.3); never(r); r.ms = () => 30; r.ride(60); never(r); }
 });
 test('a halt while the picture changes its size does not spoil the try', () => {
   let halt = 3; const r = rider((l, at) => at > .8 ? 60 : halt-- > 0 ? 380 : 45); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); r.ride(60); assert.equal(r.lines, 720); assert.equal(r.moves.length, 3);
 });
-test('after a try that did not help the lines are back within five seconds and stay, also after pauses', () => {
-  const r = rider(() => 60); r.ride(20); const soft = r.moves.findIndex(([m]) => m === 'phone 720'); assert.equal(r.moves[soft + 1][0], 'phone 900'); assert.ok(r.moves[soft + 1][1] - r.moves[soft][1] < 5); const n = r.moves.length; for (let i = 0; i < 20; i++) { r.time += .3; r.ride(30); } assert.equal(r.moves.length, n); r.ms = EASY; r.ride(120); r.pause(); assert.equal(r.lines, 900);
+test('after a try that did not help the lines are back within seven seconds and stay, also after pauses', () => {
+  const r = rider(() => 60); r.ride(20); const soft = r.moves.findIndex(([m]) => m === 'phone 720'); assert.equal(r.moves[soft + 1][0], 'phone 900'); assert.ok(r.moves[soft + 1][1] - r.moves[soft][1] < 7); const n = r.moves.length; for (let i = 0; i < 20; i++) { r.time += .3; r.ride(30); } assert.equal(r.moves.length, n); r.ms = EASY; r.ride(120); r.pause(); assert.equal(r.lines, 900);
+});
+const light = (ms, o) => { const r = rider(ms, o); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, r.lines); r.moves.length = 0; return r; }, soft = (r) => r.moves.filter(([m]) => m.endsWith('720'));
+test('a try always ends, also with hangs, on the map or while the page itself is at work, and without a proof the 900 lines are back', () => {
+  const kinds = { hangs: (r) => { const { ms } = r; r.ms = () => 500; r.ride(.4); r.ms = ms; r.ride(3); }, map: (r) => { r.ride(2); r.time += 5; }, work: (r) => r.ride(3, 35) };
+  for (const [name, go] of Object.entries(kinds)) { const r = light(() => 60); r.ride(7); assert.equal(r.lines, 720, name); for (let i = 0; i < 6; i++) go(r); assert.equal(r.lines, 900, name); for (let i = 0; i < 40; i++) go(r); assert.equal(soft(r).length, 1, name); }
+  const gain = light((l, at) => at > .8 ? 60 : 45); gain.ride(7); for (let i = 0; i < 9; i++) kinds.map(gain); assert.equal(gain.lines, 720, 'a gain is seen through visits to the map too');
+  const half = light((l, at) => at > .8 ? 60 : 45); half.ride(7); half.ride(1); half.ride(20, 40); assert.equal(half.lines, 900, 'two good seconds and then none are no proof');
+  const set = light(() => 60); set.ride(7); assert.equal(set.lines, 720); set.p.settle(() => 10, () => {}, (n) => { set.lines = n; }); assert.equal(set.lines, 900, 'a trial that nobody sees decides instead'); assert.equal(set.p.attempt, null);
+});
+test('a try that failed stays failed, in a pause too', () => {
+  const r = light(() => 50); r.ride(12); assert.equal(r.lines, 900); assert.equal(soft(r).length, 1); r.ms = () => 30; r.ride(80); assert.ok(r.p.wish); r.ms = () => 26; r.pause(); assert.equal(r.lines, 900); assert.ok(!r.p.wish);
+});
+test('a slow spell that ends just as the lines go costs them until a pause after a calm minute, and no longer', () => {
+  const r = light(() => 50); r.ride(4.25); r.ms = (l, at) => 5 + 5 * at; r.ride(90); assert.equal(soft(r).length, 1); r.pause(); assert.equal(r.lines, 900);
+});
+// a ride with a spread of 30% either way around `each` ms at 900 lines, by a fixed seed, and maybe a hang of half a second every few seconds. gain: how much less a picture takes at 720
+const rough = (seed, each, { gain = 0, hang = 0, seconds = 40 } = {}) => { let a = seed * 7919 + 17, due = hang; const rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+  const r = light((l, at) => hang && r.time > due ? (due += hang, 500) : each * (at < .8 ? 1 - gain : 1) * (.7 + .6 * rnd())); r.ride(seconds, 0, 1); return r; };
+const share = (count, o, each) => { let n = 0; for (let k = 0; k < count; k++) n += o.is(rough(k, each, o)); return n; };
+test('hangs every few seconds do not keep a slow computer from its try', () => {
+  for (const each of [100, 200 / 3, 50]) for (const hang of [3, 4]) { const n = share(100, { hang, gain: .25, is: (r) => soft(r).length > 0 && r.lines === 720 }, each); assert.ok(n >= 95, `${n} of 100 at ${each} ms, a hang every ${hang} s`); }
+});
+test('a spread alone does not look like a gain, and a real gain is seen through it', () => {
+  for (const each of [100, 200 / 3, 50]) { const none = share(200, { is: (r) => r.lines === 720 }, each), real = share(200, { gain: .2, is: (r) => r.lines === 720 }, each); assert.ok(none <= 4, `${none} of 200 kept 720 for nothing at ${each} ms`); assert.ok(real >= 190, `${real} of 200 kept a gain at ${each} ms`); }
 });
