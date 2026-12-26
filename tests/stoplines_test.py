@@ -17,4 +17,7 @@ assert far([20, -.3, 20, -3]) == [0, 0]                     # too far from the e
 net["rec"][10] = 1; assert far([12, .3, 12, 3]) == [0, 0]   # nobody drives back on a one-way street
 
 d = dict(markn=np.array([2, 3, 2]), markk=np.array([6, 0, 22]), mark=np.array([0, 0, 0, 150, 5, 5, 6, 6, 7, 7, 500, 500, 650, 500])); assert stoplines.lines(d, 400, 800).tolist() == [[400, 800, 400, 803], [410, 810, 413, 810]]
+# The short green blocks across a cycleway carry the same low bits, on a road or a bridge.
+for k in (38, 54):
+    assert not len(stoplines.lines(dict(markn=np.array([2]), markk=np.array([k], np.uint8), mark=np.array([0, 0, 0, 150])), 0, 0))
 print("ok")

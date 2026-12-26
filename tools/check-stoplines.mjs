@@ -7,11 +7,14 @@ import { parse } from '../src/city/format.js'; import { Network } from '../src/l
 
 const STOP = 6, CELL = 20, REACH = 12, OVER = 1, EARLY = 3, { abs, cos, sin, floor, hypot, max, min } = Math;      // the kind of paint, m around the place where a line is looked for, and m past it or before it that count
 
+// Only the bridge bit may differ. Bit 32 belongs to the cycleway markings.
+export const stopLine = (kind) => (kind & ~16) === STOP;
+
 export function checkStoplines(city = 'vancouver', base = new URL(`../public/data/${city}/`, import.meta.url)) {
   const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), net = new Network(raw('network.bin')), cells = new Map(), q = {}, spots = []; let count = 0;
   for (const [i, j] of man.tiles) {
     const d = raw(`tiles/${i}_${j}.bin`), at = (k) => [man.grid[0] + i * man.tile + d.mark[k * 2] / 50, man.grid[1] + j * man.tile + d.mark[k * 2 + 1] / 50];
-    for (let k = 0, o = 0; k < d.markn.length; o += d.markn[k++]) if ((d.markk[k] & 15) === STOP) { const a = at(o), b = at(o + d.markn[k] - 1), c = `${floor((a[0] + b[0]) / 2 / CELL)},${floor((a[1] + b[1]) / 2 / CELL)}`; (cells.get(c) || cells.set(c, []).get(c)).push([a, b]); }
+    for (let k = 0, o = 0; k < d.markn.length; o += d.markn[k++]) if (stopLine(d.markk[k])) { const a = at(o), b = at(o + d.markn[k] - 1), c = `${floor((a[0] + b[0]) / 2 / CELL)},${floor((a[1] + b[1]) / 2 / CELL)}`; (cells.get(c) || cells.set(c, []).get(c)).push([a, b]); }
   }
   for (const e of net.edges) {
     if (e.sig < 0 || e.inner || e.L < 20) continue; e.line.at(e.stop, net.lane(e, e.lanes - 1), q); const c = cos(q.a), s = sin(q.a), I = floor(q.x / CELL), J = floor(q.y / CELL), own = ([x, y]) => [(x - q.x) * c + (y - q.y) * s, (y - q.y) * c - (x - q.x) * s]; let best = null;

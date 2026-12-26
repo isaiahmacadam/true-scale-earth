@@ -11,7 +11,7 @@ import sys
 from collections import defaultdict
 import numpy as np
 
-STOP = 6                                    # the kind of paint, as in lanes.py. 16 more: on a bridge
+STOP, DECK = 6, 16                          # the kind of paint, as in lanes.py. 16 more: on a bridge
 UNIT, FAR = .2, 50                          # m: the step in which it is written, and how far from the end of a street a line still counts. 0: none
 BESIDE = .6                                 # m that a line may end short of the middle of the lane
 CELL = 20
@@ -19,7 +19,7 @@ CELL = 20
 
 def lines(d, x0, y0):
     """The stop lines of a tile whose corner lies at x0, y0 -> rows of x, y, x, y"""
-    n = d["markn"].astype(int); at = np.concatenate([[0], np.cumsum(n)[:-1]]) if len(n) else n; p = d["mark"].reshape(-1, 2) / 50 + [x0, y0]; k = (d["markk"] & 15 == STOP) & (n > 1)
+    n = d["markn"].astype(int); at = np.concatenate([[0], np.cumsum(n)[:-1]]) if len(n) else n; p = d["mark"].reshape(-1, 2) / 50 + [x0, y0]; k = np.isin(d["markk"], (STOP, STOP + DECK)) & (n > 1)
     return np.hstack([p[at[k]], p[at[k] + n[k] - 1]])
 
 
