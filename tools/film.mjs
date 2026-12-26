@@ -4,7 +4,7 @@
 //        (an upright size films the shots that have a `tall`, with what is different there) [--shutter .5] [--quality high] [--workers 1]        --at 0,.5,1 takes only single pictures at those shares of each shot
 //        An empty file <folder>/<shot>.done says that a shot is finished, although its pictures were moved elsewhere.
 //        --use file: { "shot-name": [from, to], ... } takes only these seconds of each shot, and only these shots: what the cut of a film really shows
-// Every shot gets a folder of numbered pictures, and what is already there is kept, so a stopped run carries on. A picture that is all one color stops the run. ffmpeg makes the film:
+// Every shot gets a folder of numbered pictures, and what is already there is kept, so a stopped run carries on. A picture on which nothing was drawn, all one color, stops the run. ffmpeg makes the film:
 //   ffmpeg -framerate 30 -i <folder>/<shot>/%04d.jpg -crf 16 -pix_fmt yuv420p shot.mp4
 // Keep pictures and films out of the repository. It needs Playwright, which is not part of this project: npm install --no-save playwright
 // CHROME names a browser to use. On a computer with a graphics card add --gpu: many times faster.
@@ -28,7 +28,7 @@ async function worker() {
     const s = queue.shift(), dir = join(out, id(s)), N = Math.round(s.seconds * fps), file = (n) => join(dir, `${at ? 'look-' : ''}${String(n).padStart(4, '0')}.jpg`), want = new Set(at ? at.map((k) => Math.round(k * (N - 1))) : Array.from({ length: N }, (_, n) => n).filter((n) => !existsSync(`${dir}.done`) && !existsSync(file(n)) && (!use?.[id(s)] || n >= Math.floor(use[id(s)][0] * fps) && n <= Math.ceil(use[id(s)][1] * fps)))); if (!want.size) continue;
     mkdirSync(dir, { recursive: true }); let t0 = Date.now(), done = 0; await page.evaluate((s) => globalThis.game.film.open(s), at ? { ...s, before: s.before ?? 3 } : s); const opened = (Date.now() - t0) / 1000; t0 = Date.now();
     // for single pictures along a path nothing has to happen in between; a ride is ridden in bigger steps
-    for (let n = 0; n <= Math.max(...want); n++) { const draw = want.has(n); if (at && !draw && (!(s.ride || s.follow || s.live) || n % 3)) continue; const url = await page.evaluate(([n, o]) => globalThis.game.film.take(n, o), at && !draw ? [n / 3, { ...how, fps: fps / 3, draw }] : [n, { ...how, draw, sure: !!at }]); if (!url) continue; if (await page.evaluate(oneColour, url)) { console.error(`${id(s)}: picture ${n} is all one color, so the film stops here. Nothing was drawn, or it was not read back`); process.exitCode = 1; queue.length = 0; break; } writeFileSync(file(n), Buffer.from(url.split(',')[1], 'base64')); done++; }
+    for (let n = 0; n <= Math.max(...want); n++) { const draw = want.has(n); if (at && !draw && (!(s.ride || s.follow || s.live) || n % 3)) continue; const url = await page.evaluate(([n, o]) => globalThis.game.film.take(n, o), at && !draw ? [n / 3, { ...how, fps: fps / 3, draw }] : [n, { ...how, draw, sure: !!at }]); if (!url) continue; if (await page.evaluate(oneColour, url)) { console.error(`${id(s)}: picture ${n} is all one color: nothing was drawn, or it was not read back. The film stops here`); process.exitCode = 1; queue.length = 0; break; } writeFileSync(file(n), Buffer.from(url.split(',')[1], 'base64')); done++; }
     console.log(`${id(s)}: ${done} pictures, ready in ${opened.toFixed(0)} s, then ${((Date.now() - t0) / 1000 / Math.max(1, done)).toFixed(2)} s each`);
   }
   await browser.close();

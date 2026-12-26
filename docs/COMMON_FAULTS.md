@@ -199,7 +199,8 @@ These need `npm run build` first, and those that open the game also [Playwright]
 | Short stops on Macs and iPhones whenever something new arrives: a list of corner numbers was changed in part while the graphics card still used it | `node --test tests/batch.test.js`. Always send such a list as a whole: src/core/numbers.js does it for everything three.js sends |
 | Things that change their look as you ride up to them: a simple shape with other colours than the detailed one | `node --test tests/ride-up.test.js`, and give your simple shape everything that is wider than a hand |
 | Water that doesn't mirror what stands beside it: a lit wall that is black in the water, colours that are lost | `node tools/check-mirror.mjs`, which compares walls and painted silos with their mirror image by day and by night, on a computer and on a phone |
-| Something that is copied from the screen stays black, on every graphics card and without an error: the screen has no see-through dots, and the picture it is copied into has | `node --test tests/film.test.js tests/past.test.js`. Make such a picture with `screenCopy` in src/world/past.js. `tools/film.mjs` stops at a picture that is all one color |
+| Something that is copied from the screen stays black, on every graphics card and without an error: the screen has no see-through dots, and the picture it is copied into has | `node --test tests/film.test.js tests/past.test.js`. Make such a picture with `screenCopy` in src/world/past.js. `tools/film.mjs` stops at a picture on which nothing was drawn |
+| A tool works on the page of `npm run build` and fails on the website's: that page may not `fetch` a data URL, for example. The website is built with SITE=1, which adds the rules in tools/policy.mjs | Try the tool with `SITE=1 npm run build` too. `node tools/check-one-colour.mjs` tries the film tool's look at a picture under these rules |
 
 ## A model that you make by hand
 
