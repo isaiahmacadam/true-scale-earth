@@ -54,7 +54,7 @@ for (const less of [false, true]) test(`${less ? 'with the area across the harbo
     for (const q of squares.values()) if (seen.intersectsSphere(q.ball)) { before++; const least = 1.5 * dot * Math.max(1, q.box.distanceToPoint(camera.position)) / q.far; let a = 0, z = q.all.length; while (a < z) { const k = (a + z) >> 1; if (q.all[k][2] >= least) a = k + 1; else z = k; } for (const [rank, p] of q.all.slice(0, a)) if (seen.containsPoint(p)) alone.add(rank); }
     assert.ok(orders <= before, `${orders} orders for ${before} squares at ${x}, ${y} to ${way}`); assert.equal([...alone].filter((r) => !drawn.has(r)).length, 0, `houses missing at ${x}, ${y} to ${way}`);
   };
-  look(512, 1248, 85, 67.5); for (let x = -2560; x <= -2540; x++) look(x, -3200, 85, 0);      // a hundred houses jumped up here once from one metre to the next
+  look(512, 1248, 85, 67.5); for (let x = -2560; x <= -2540; x++) look(x, -3200, 85, 0);      // joined squares once showed all their houses at one step here
   for (const [x, y, up] of [[0, 0, 85], [-1700, 1900, 40], [1500, -2500, 60], [-300, 700, 300], [2500, 500, 5]]) for (let way = 0; way < 360; way += 30) for (const tall of [1080, 780]) look(x, y, up, way, tall);
 });
 test('distant houses come and go a few at a time: a single step never brings or takes a whole group', () => {

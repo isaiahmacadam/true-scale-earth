@@ -5,8 +5,8 @@ import { whole } from '../core/bits.js';
 
 const LEAST = .04, GAP = .03, MOST = 3, CELL = 10;               // twice the m² that count, m between two faces that count as one, the highest rank, m of a square
 
-// Every hand-made model of the city goes through here before the game can start, a million triangles. So nothing is made for a single one of them: all that is
-// remembered stands in lists of numbers, for thousands of small objects would have to be cleaned up later, and the picture waits for that.
+// Every hand-made model of the city goes through here before the game can start. Nothing is made for a single triangle: all that is remembered stands in
+// lists of numbers, for small objects would have to be cleaned up later, and the picture waits for that.
 // A triangle is seen flat along its main direction: three corners (`flat`), the box around them, the way it faces, its rank, and where its look stands.
 // The city is cut into squares, and `head` leads from a square to the last one put in there, `next` from that to the one before.
 const longer = (a) => { const b = new a.constructor(a.length * 2); b.set(a); return b; };
