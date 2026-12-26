@@ -3,6 +3,7 @@
 // Where they stand and how high comes from `lakes` in city.json (pipeline/ponds.py). Fetched after the start.
 // Source: own design. That the edges are there, and how high, shows the laser scan; that they are of granite is judged from the ponds of Coal Harbour.
 // 3D made with: Claude Opus 5.6
+import { ahead, distance, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { patch } from '../core/shared.js'; import { Banks } from './banks.js'; import { seawallMaterial } from './seawall.js';
 
@@ -77,7 +78,13 @@ export function stops(ponds, land) {
 export class Ponds {
   constructor(scene, man, { city, terrain }) {
     this.scene = scene; this.at = [1e9, 1e9]; const land = (x, y) => terrain.ground(x, y); this.land = land; const all = held(man); this.stone = all.some((w) => w.edges.length) ? seawallMaterial() : null;
-    this.list = all.map((w) => { const c = [...w.edges, ...w.falls].flatMap((e) => e.p), x = c.reduce((s, q) => s + q[0], 0) / c.length, y = c.reduce((s, q) => s + q[1], 0) / c.length; return { ...w, x, y, r: Math.max(...c.map((q) => Math.hypot(q[0] - x, q[1] - y))), meshes: null }; }); city?.addWalls(stops(all, land), 'ponds', 2); this.banks = city && new Banks(scene, man, { city, terrain });
+    this.city = city;
+    this.list = all.map(w => {
+      const c = [...w.edges, ...w.falls].flatMap(e => e.p), xs = c.map(p => p[0]), ys = c.map(p => p[1]);
+      const left = Math.min(...xs), right = Math.max(...xs), top = Math.max(...ys), bottom = Math.min(...ys);
+      return { ...w, x: (left + right) / 2, y: (top + bottom) / 2, rx: (right - left) / 2, ry: (top - bottom) / 2, meshes: null };
+    });
+    city?.addWalls(stops(all, land), 'ponds', 2); this.banks = city && new Banks(scene, man, { city, terrain });
   }
   make(w) {
     const put = (s, mat) => { const m = new THREE.Mesh(s.build(), mat); m.position.set(w.x, 0, -w.y); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m); return m; }, o = [w.x, w.y], out = [];
@@ -86,12 +93,24 @@ export class Ponds {
   }
   update(x, y, up = 0, reach = 1) {
     this.banks?.update(x, y, up, reach);
-    if (Math.hypot(x - this.at[0], y - this.at[1]) < 9 && reach === this.reach) return; this.at = [x, y]; this.reach = reach; let made = 0;
+    if (!this.list.length || Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 9 && reach === this.reach) return;
+    this.at = [x, y]; this.up = up; this.reach = reach;
+    const [px, py] = ahead(this.city, x, y), far = range(this.city, FAR * Math.min(1, reach), up - this.land(x, y));
+    let next, score = Infinity;
     for (const w of this.list) {
-      const d = Math.max(0, Math.hypot(w.x - x, w.y - y) - w.r), want = Math.hypot(d, up * .8) < FAR * Math.min(1, reach);
-      if (want && !w.meshes && (this.rush || !made++)) w.meshes = this.make(w); else if (want && !w.meshes) this.at = [1e9, 1e9]; else if (!want && w.meshes) { for (const m of w.meshes) { this.scene.remove(m); m.geometry.dispose(); } w.meshes = null; }
+      // Stone and falls take a single step. Use the forecast for their order, without holding a second ring of ponds.
+      const d = distance(w, x, y, up);
+      if (d >= far) {
+        if (w.meshes) { for (const m of w.meshes) { this.scene.remove(m); m.geometry.dispose(); } w.meshes = null; }
+        continue;
+      }
+      if (!w.meshes) {
+        if (this.rush) w.meshes = this.make(w);
+        else { const rank = priority(d, distance(w, px, py, up), w.rx + w.ry); if (rank < score) { next = w; score = rank; } }
+      }
       if (w.meshes && w.edges.length) w.meshes[0].castShadow = d < NEAR;
     }
+    if (next) { next.meshes = this.make(next); if (next.edges.length) next.meshes[0].castShadow = distance(next, x, y, up) < NEAR; this.at = [1e9, 1e9]; }
   }
 }
 export { Shape };

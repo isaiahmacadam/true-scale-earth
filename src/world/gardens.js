@@ -3,6 +3,7 @@
 // lots end is a fact, what stands on their edges is a guess (pipeline/16_gardens.py). Everything is drawn as copies of a few shapes,
 // only near the viewer. Source: own design, after the older neighbourhoods of the west side.
 // 3D made with: Claude Opus 5.6
+import { ahead, height, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { load } from '../city/format.js';
@@ -79,6 +80,23 @@ function solid() {
 
 export const surfaces = () => [leafy(), solid()];
 
+// A bed and its plants can be in neighbouring tiles. Check what got a place in the pools this time,
+// including on phones without individual blades of grass. A piece of soil is at most 1.35 m long.
+const cell = (x, y) => Math.floor(x / 2) * 65536 + Math.floor(y / 2);
+function planted(places, o) {
+  const at = cell(o.x, o.y), c = Math.cos(o.a), s = Math.sin(o.a);
+  // Count a plant whose crown overlaps the piece, allowing half a metre on either side.
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const list = places.get(at + i * 65536 + j); if (!list) continue;
+    for (const p of list) {
+      const x = p.x - o.x, y = p.y - o.y;
+      if (Math.abs(c * x + s * y) <= o.l / 2 + .5 && Math.abs(c * y - s * x) <= o.h / 2 + .5 && Math.abs(p.z - o.z) < 1) return true;
+    }
+  }
+  return false;
+}
+const tileDistance = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S));
+
 export class Gardens {
   constructor(scene, { city, terrain, man, low = false }) {
     this.city = city; this.terrain = terrain; this.man = man; this.at = [1e9, 1e9]; this.up = 0; this.reach = 1; this.rush = false; this.tiles = []; this.day = 196; const cast = !low, much = low ? .5 : 1, far = this.leafFar = { value: LEAVES };
@@ -104,7 +122,8 @@ export class Gardens {
     const d = t.d, u = t.u, lines = [], things = [], walls = [];
     for (let i = t.l[0]; i < t.l[1]; i++) {
       const ax = t.x + d.lx[i] * u, ay = t.y + d.ly[i] * u, bx = ax + d.lu[i] * u, by = ay + d.lv[i] * u, k = d.lk[i], h = d.lh[i] / 50, L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L / (k > 5 ? 1.35 : PIECE))), a = Math.atan2(by - ay, bx - ax), c = chance(ax, ay), tone = TONES[k][Math.floor(c * TONES[k].length)]; if (L < .3) continue;
-      let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
+      const bed = k === 7 ? {} : null;
+      let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (bed) lines.at(-1).bed = bed; if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
     }
     for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u; things.push({ x, y, z: this.height(x, y), k: d.tk[i], s: d.ts[i] / 100, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
     const poles = []; for (let i = t.p[0]; i < t.p[1]; i++) { const x = t.x + d.px[i] * u, y = t.y + d.py[i] * u; poles.push({ x, y, z: this.height(x, y), a: d.pa[i] / 255 * Math.PI * 2, n: d.pn[i], can: chance(x, y, 4) < .3 }); }
@@ -112,30 +131,59 @@ export class Gardens {
   }
   update(x, y, up = 0, day = 196, reach = 1) {
     if (day !== this.day || reach !== this.reach) { this.day = day; this.reach = reach; this.at = [1e9, 1e9]; }
-    if (!this.d || Math.hypot(x - this.at[0], y - this.at[1], (up - this.up) * .5) < 5) return; this.at = [x, y]; this.up = up; let room = 1; const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = up - this.terrain.ground(x, y); for (const k in P) P[k].begin(); const poles = [];
-    if (over < R) for (const t of this.tiles) {
-      const near = Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S)); if (near > R + 60) { if (t.made && near > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; } if (!t.made) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; continue; } this.make(t); }      // one tile per picture: nothing may stall
+    if (!this.d || Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5) return;
+    this.at = [x, y]; this.up = up;
+    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up), D = range(this.city, PLANTS * q, over);
+    for (const k in P) P[k].begin(); const poles = [], beds = [], plants = [], near = [];
+    if (over < R) {
+      const [px, py] = ahead(this.city, x, y); let next, best = Infinity;
+      for (const t of this.tiles) {
+        const d = tileDistance(t, x, y);
+        if (d > R + 60) { if (t.made && d > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; }
+        near.push(t);
+        if (t.made) continue;
+        if (this.rush) this.make(t);
+        else {
+          const dz = up - this.height(Math.max(t.x, Math.min(x, t.x + t.S)), Math.max(t.y, Math.min(y, t.y + t.S)));
+          const rank = priority(Math.hypot(d, dz), Math.hypot(tileDistance(t, px, py), dz));
+          if (rank < best) { next = t; best = rank; }
+        }
+      }
+      if (next) this.make(next);      // at most one new tile per picture
+    }
+    for (const t of near) {
+      if (!t.made) { this.at = [1e9, 1e9]; continue; }
       for (const o of t.made.lines) {
-        const d = Math.hypot(o.x - x, o.y - y, over); if (d > (o.k > 5 ? R * .5 : R)) continue; const c = o.tone, s = Math.min(1, (R - d) / (R * .15)), close = d < 60;
+        const d = Math.hypot(o.x - x, o.y - y, up - o.z);
+        if (o.k === 7) { if (d < D) beds.push(o); continue; }
+        if (d > (o.k === 6 ? R * .5 : R)) continue; const c = o.tone, s = Math.min(1, (R - d) / (R * .15)), close = d < 60;
         if (o.k < 2) { P.hedge.put(o.x, o.y, o.z - .06, o.a, o.l + .06, (o.h + .06) * s, WIDE[o.k], [...c, 0], o.tilt, close); if (d < LEAVES * q + 4) for (let i = 0, n = Math.max(1, Math.round(o.l / .8)); i < n; i++) { const e = ((i + .5) / n - .5) * o.l; P.tuft?.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z + Math.tan(o.tilt) * e + o.h - 1, chance(o.x, i) * 6, 1.05, 1, 1.05, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 1], 0, false); } }
         else if (o.k === 3 && d < 75 * q) for (let i = 0, n = Math.max(1, Math.round(o.l / 1.2)); i < n; i++) { const e = ((i + .5) / n - .5) * o.l; P.pickets.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z + Math.tan(o.tilt) * e - .03, o.a, o.l / n / 1.2, o.h, 1, [...c, 1], 0, false); }
-        else if (o.k > 5) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, o.k === 6 ? .18 : .17, o.h, [...c, o.k === 6 ? 3 : 2], o.tilt, false);
+        else if (o.k === 6) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .18, o.h, [...c, 3], o.tilt, false);
         else P.box.put(o.x, o.y, o.z - .08, o.a, o.l + .03, (o.h + .08) * s, WIDE[o.k], [...c, o.k === 4 ? 1 : o.k === 5 ? 2 : 0], o.tilt, close);
       }
-      const D = PLANTS * q; for (const o of t.made.things) {
-        const d = Math.hypot(o.x - x, o.y - y, over); if (d > D) continue; const s = o.s * Math.min(1, (D - d) / (D * .2)), g = o.c;
+      for (const o of t.made.things) {
+        const d = Math.hypot(o.x - x, o.y - y, up - o.z); if (d > D) continue; const s = o.s * Math.min(1, (D - d) / (D * .2)), g = o.c;
         if (o.k === 4) { P.box.put(o.x, o.y, o.z, o.a, .7, 1.05, .58, [...(o.s < .005 ? [.03, .12, .05] : [.03, .032, .035]), 4], 0, d < 40); continue; }
-        if (o.k === 3) { if (d < 50 * q) P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false); continue; }
-        if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false); continue; }
+        if (o.k === 3) { if (d < 50 * q && P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false) && d < LEAVES * q) plants.push(o); continue; }
+        if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; if (P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false) && s > .1) plants.push(o); continue; }
         if (o.k > 5) {      // a shrub in a park that grows as it likes: broader than high, lumpy, in the green of its own kind
-          const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0; P.shrub.put(o.x, o.y, o.z - .08, o.a, w, s, w * (.8 + chance(o.x, o.y, 7) * .25), [...c, f + .75], 0, false);
+          const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0; if (P.shrub.put(o.x, o.y, o.z - .08, o.a, w, s, w * (.8 + chance(o.x, o.y, 7) * .25), [...c, f + .75], 0, false) && s > .1) plants.push(o);
           if (d < LEAVES * q + 4 && P.tuft) for (let i = 0, n = Math.min(6, Math.ceil(w * w * .9)); i < n; i++) { const a = o.a + i * 2.4, r = Math.sqrt(i / n) * .5 * w, up = s * (.46 + .5 * Math.sqrt(Math.max(0, 1 - (r / (w * .54)) ** 2))), b = Math.min(1.15, w); P.tuft.put(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, o.z + up - b * .95, a, b, b, b, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false); }
           continue;
         }
         const tall = o.k === 2 && !o.w ? .85 : 1, wide = o.w ? o.w / o.h : 1.25, c = o.k === 2 ? [.045, .09, .02] : [.04 + g * .025, .078 + g * .035, .022 + g * .01], f = o.k === 1 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0;
-        P.shrub.put(o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96, [...c, f + .5], 0, false); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * wide * 1.04, s * 1.02, s * wide, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
+        if (P.shrub.put(o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96, [...c, f + .5], 0, false) && s > .1) plants.push(o); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * wide * 1.04, s * 1.02, s * wide, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
       }
-      for (const o of t.made.poles) { const d = Math.hypot(o.x - x, o.y - y, over); if (d < R + 60) { poles.push(o); if (!(o.n & 1)) (o.can && P.can || P.pole).put(o.x, o.y, o.z - .2, o.a, 1, 1, 1, [1, 1, 1, 1], 0, d < 70); } }
+      for (const o of t.made.poles) { const d = Math.hypot(o.x - x, o.y - y, up - o.z); if (d < R + 60) { poles.push(o); if (!(o.n & 1)) (o.can && P.can || P.pole).put(o.x, o.y, o.z - .2, o.a, 1, 1, 1, [1, 1, 1, 1], 0, d < 70); } }
+    }
+    if (beds.length) {
+      const places = new Map();
+      for (const p of plants) { const k = cell(p.x, p.y); if (!places.has(k)) places.set(k, []); places.get(k).push(p); }
+      // The generator splits a bed to follow the slope. A gap between two bushes is still part of that bed.
+      const growing = new Set();
+      for (const o of beds) if (!growing.has(o.bed || o) && planted(places, o)) growing.add(o.bed || o);
+      for (const o of beds) if (growing.has(o.bed || o)) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .17, o.h, [...o.tone, 2], o.tilt, false);
     }
     for (const k in P) P[k].end(); this.leafFar.value = LEAVES * q; this.strings(poles, x, y);
   }

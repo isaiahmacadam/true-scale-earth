@@ -3,6 +3,7 @@
 // smooth line. Where such banks are comes from `bank` in city.json (pipeline/ponds.py). Only those near the eye are drawn, all as one shape.
 // Source: own design. How steep a bank is, is a guess: ground that wet doesn't stand much steeper than one in one and a half.
 // 3D made with: Claude Opus 5.6
+import { range } from './approach.js';
 import * as THREE from 'three';
 import { LIFT } from './ponds.js'; import { shore } from './marsh.js';
 
@@ -38,11 +39,16 @@ export function reach(man, land) {
 
 // rows across the bank: part of the way to the water, part of the way down. The first lies under the lawn, whose edge is only as exact as the map (IN, SINK)
 const ROWS = [[0, 0], [.42, .24], [1, 1]], IN = .25, SINK = .02;
-export function bankShape(list, land, o) {
+export function bankShape(list, land, o, previous, next) {
   const pos = [], nor = [], mat = [], idx = [];
   for (const { w, from, to } of list) {
     const n = ROWS.length + 2, first = pos.length / 3; for (let i = from; i <= to; i++) {
-      const s = w.q[i], [x, y, nx, ny] = s, top = land(x, y) + KERB, { down, out } = slope(w, s, top), far = Math.min(1, out / LEAST);
+      const s = w.q[i], [x, y, nx, ny] = s, top = land(x, y) + KERB;
+      // Neighbouring views share most of the bank. Keep only this view's slopes, never the whole route.
+      let bank = previous?.get(s);
+      if (!bank || bank.top !== top || bank.ends !== w.ends) { bank = slope(w, s, top); bank.top = top; bank.ends = w.ends; }
+      next?.set(s, bank);
+      const { down, out } = bank, far = Math.min(1, out / LEAST);
       const at = [[-IN, land(x - nx * IN, y - ny * IN) + KERB - SINK], ...ROWS.map(([a, d]) => [a * out, top - d * down]), [out + UNDER * far, w.z - DEEP]];
       at.forEach(([a, h], k) => { const b = at[Math.max(0, k - 1)], c = at[Math.min(n - 1, k + 1)], t = Math.min(1, (b[1] - c[1]) / Math.max(.01, c[0] - b[0])) * (k > 1 ? 1 : .5), l = Math.hypot(t, 1); pos.push(x + nx * a - o[0], h, o[1] - y - ny * a); nor.push(Math.round(nx * t / l * 127), Math.round(127 / l), Math.round(-ny * t / l * 127), 0); mat.push(w.m, 0, 0, 0); });
       if (i > from) for (let k = 0; k < n - 1; k++) { const b = first + (i - from) * n + k, a = b - n; idx.push(a, b, b + 1, a, b + 1, a + 1); }
@@ -52,12 +58,33 @@ export function bankShape(list, land, o) {
 }
 
 export class Banks {
-  constructor(scene, man, { city, terrain }) { this.all = banksOf(man); this.at = [1e9, 1e9]; this.city = city; this.land = (x, y) => terrain.ground(x, y); this.mesh = null; this.scene = scene; }
+  constructor(scene, man, { city, terrain }) {
+    this.all = banksOf(man);
+    for (const w of this.all) {
+      const xs = w.q.map(s => s[0]), ys = w.q.map(s => s[1]);
+      w.left = Math.min(...xs); w.right = Math.max(...xs); w.bottom = Math.min(...ys); w.top = Math.max(...ys);
+    }
+    this.at = [1e9, 1e9, 0]; this.city = city; this.land = (x, y) => terrain.ground(x, y); this.mesh = null; this.scene = scene;
+  }
   update(x, y, up = 0, reach = 1) {
-    if (!this.all.length || Math.hypot(x - this.at[0], y - this.at[1]) < STEP && reach === this.reach && this.floors === this.city.floors) return; this.at = [x, y]; this.reach = reach; this.floors = this.city.floors; const R = REACH * Math.min(1, reach), list = [];
-    for (const w of this.all) { let from = -1; w.q.forEach(([a, b], i) => { const near = Math.hypot(a - x, b - y, up - w.z) < R; if (near && from < 0) from = Math.max(0, i - 1); if (from >= 0 && (!near || i === w.q.length - 1)) { if (i > from) list.push({ w, from, to: i }); from = -1; } }); }
-    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh = null; } if (!list.length) return;
-    const s = bankShape(list, this.land, this.at), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 4, true)); g.setAttribute('mat', new THREE.BufferAttribute(s.mat, 4)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
+    if (!this.all.length || Math.hypot(x - this.at[0], y - this.at[1], up - this.at[2]) < STEP && reach === this.reach && this.floors === this.city.floors) return;
+    this.at = [x, y, up]; this.reach = reach; this.floors = this.city.floors;
+    // Leave enough bank for the whole next step, whichever way the camera turns.
+    const above = up - this.land(x, y), R = range(this.city, REACH * Math.min(1, reach), above, STEP), list = [];
+    for (const w of this.all) {
+      if (x < w.left - R || x > w.right + R || y < w.bottom - R || y > w.top + R) continue;
+      const r2 = R * R - (up - w.z) ** 2; if (r2 <= 0) continue;
+      let from = -1;
+      for (let i = 0; i < w.q.length; i++) {
+        const a = w.q[i], near = (a[0] - x) ** 2 + (a[1] - y) ** 2 < r2;
+        if (near && from < 0) from = Math.max(0, i - 1);
+        if (from >= 0 && (!near || i === w.q.length - 1)) { if (i > from) list.push({ w, from, to: i }); from = -1; }
+      }
+    }
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh = null; }
+    if (!list.length) { this.slopes = null; return; }
+    const next = new Map(), s = bankShape(list, this.land, this.at, this.slopes, next); this.slopes = next;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 4, true)); g.setAttribute('mat', new THREE.BufferAttribute(s.mat, 4)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
     const m = this.mesh = new THREE.Mesh(g, this.city.mats.ground); m.position.set(x, 0, -y); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
   }
 }
