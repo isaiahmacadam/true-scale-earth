@@ -86,9 +86,9 @@ export class Motorboat extends Craft {
   }
   moor({ x, y, a, dry, pitch = 0, lean = 0 }, z) { this.at = { x, y, a, z, dry }; this.g.visible = true; this.g.position.set(x, z, -y); this.g.rotation.set(dry ? lean : 0, a, dry ? pitch : 0, 'YZX'); }
 
-  // nobody on board: it lies on its lines and goes with the waves
+  // nobody on board: it lies on its lines and goes with the waves. From 120 m on, its simple shape looks the same and takes 14 drawing orders less
   rest(dt) {
-    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); this.detail(near < FAR * .6); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || q.dry || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
+    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); this.detail(near < FAR * .5); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || q.dry || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
     ride(this.bob, 0, dt, wave(1.9, 0), wave(-2, 0), wave(0, -.9), wave(0, .9), 5.5, 2.1, this.t, .37); this.g.position.y = q.z + this.bob[0]; this.g.rotation.set(this.bob[4], q.a, this.bob[2], 'YZX');
   }
 
