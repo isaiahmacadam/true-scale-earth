@@ -3,14 +3,14 @@
 // Two bones that hang together share one point that stays in place for both, so the joints can be found again, to a tenth of a millimetre.
 // With them a movement can be changed: longer strides, a foot that stays where it stands, or the run of somebody else.
 // They look along +z, y is up, their left hand is at +x.
-const { hypot, asin, atan2, sin, cos, min, max, abs, round } = Math;
+const { hypot, atan2, sin, cos, min, max, abs, round } = Math;
 export const BONES = 35, PELVIS = 0, SPINE = 1, CHEST = 3, NECK = 4, HEAD = 5, ARMS = [7, 21], LEGS = [17, 31];      // left, right. A leg is thigh, calf, foot, toes; an arm collarbone, upper arm, forearm, hand, fingers
 export const PARENT = [-1, -1, 1, 2, 3, 4, 5, 3, 7, 8, 9, 10, 11, 10, 13, 10, 15, 0, 17, 18, 19, 3, 21, 22, 23, 24, 25, 24, 27, 24, 29, 0, 31, 32, 33];
 const HINGE = { 9: [8, 10], 23: [22, 24], 18: [17, 19], 32: [31, 33] };      // a hinge says nothing about where along its axis it sits: halfway between its neighbours
 // Where the left thumb, first finger and the other three begin and bend, seen from the wrist, on all bodies alike. Some movements hardly move the
 // fingers and say too little about that, so a joint that comes out further than 2.5 cm from here is not believed: two of the children had some 30 cm away.
 const HAND = [[.001, -.018, .037], [-.001, -.038, .054], [.047, -.062, .051], [.060, -.088, .060], [.055, -.066, .029], [.068, -.099, .039]];
-const HEELBONE = -.05, AHEAD = [0, 0, 1];
+const HEELBONE = -.05, AHEAD = [0, 0, 1], ACROSS = [1, 0, 0];
 
 export function turn(q, i, [x, y, z], out = []) {      // a point, turned by the i-th quaternion
   const a = q[i], b = q[i + 1], c = q[i + 2], w = q[i + 3], u = 2 * (b * z - c * y), v = 2 * (c * x - a * z), t = 2 * (a * y - b * x);
@@ -52,7 +52,8 @@ function track({ data, frames, ticks, speed }, joint, rounds) {
 // flat, how high it is lifted, how far its toes are up, and which way it points. x is forward, z to the right.
 const touch = (rig, side, p) => rig.foot[side][+(p <= 0)], a_ = [], b_ = [];
 export function sole(rig, side, ankle, q, i, out) {
-  const d = turn(q, i, AHEAD, a_), p = asin(max(-1, min(1, d[1]))), yaw = atan2(d[0], d[2]), t = touch(rig, side, p), c = cos(yaw), s = sin(yaw), at = turn(q, i, t, b_);
+  // Which way it points is read across the foot, not along it: in the swing of a run the toes hang straight down, and what points down points nowhere
+  const l = turn(q, i, ACROSS, b_), yaw = atan2(-l[2], l[0]), c = cos(yaw), s = sin(yaw), d = turn(q, i, AHEAD, a_), p = atan2(d[1], d[0] * s + d[2] * c), t = touch(rig, side, p), at = turn(q, i, t, b_);
   out.x = ankle[2] + at[2] - (c * t[2] - s * t[0]); out.z = -(ankle[0] + at[0] - (c * t[0] + s * t[2])); out.up = ankle[1] + at[1] - rig.low[side] - t[1]; out.p = p; out.yaw = yaw; return out;
 }
 // and back: where the ankle is when the foot stands like that, turned by the quaternion q
