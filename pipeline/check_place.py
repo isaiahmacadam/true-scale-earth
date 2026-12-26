@@ -100,5 +100,5 @@ def main(city):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2: sys.exit("Which city? For example: python pipeline/check_place.py victoria")
+    if len(sys.argv) != 2: sys.exit("Which city? For example: python pipeline/check_place.py nanaimo")
     sys.exit(main(sys.argv[1]))

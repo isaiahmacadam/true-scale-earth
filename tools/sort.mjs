@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { approved, read as known } from './check-made-with.mjs';
 import { PART, listed, models, nextSteps } from './next-steps.mjs';
-import { DAYS, REPO, free, readAll, wrongStep } from './tasks.mjs';
+import { ours } from './about.mjs';
+import { DAYS, REPO, free, readAll, regions, wrongStep } from './tasks.mjs';
 
 const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core', 'taken', 'sent', 'approved', 'conflict', 'carry-on', 'passed-on'], BOT = 'github-actions[bot]';
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), MODELS = readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'), LIST = approved(MODELS), WHO = listed(models(MODELS));
@@ -149,7 +150,7 @@ export const NEWS = {
 };
 
 // ---- the plan: what to do about each entry. Nothing in here talks to GitHub, so all of it is tested in tests/sort.test.js
-export function plan({ issues, pulls, users, trust, asks, merged = [], open = null, now = Date.now(), stopped = false }) {
+export function plan({ issues, pulls, users, trust, asks, merged = [], open = null, places = [], now = Date.now(), stopped = false }) {
   const news = (item, key, text) => todo.push({ do: 'news', item, key, text });
   const todo = [], full = new Map(); let answers = 0, merges = 0; const may = (who) => (full.get(who) || 0) < trust.rules.perPerson && full.set(who, (full.get(who) || 0) + 1);
   const label = (item, state, text, first = false) => todo.push({ do: 'state', item, state, text, first }), wait = new Map(), over = (what, who, most) => { const k = `${what} ${who}`, n = wait.get(k) || 0; if (n >= most) return true; wait.set(k, n + 1); return false; };
@@ -170,6 +171,7 @@ export function plan({ issues, pulls, users, trust, asks, merged = [], open = nu
     }
     if (quiet > DAYS && !work) return away(q, `Closed after ${DAYS} days without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there. You can also claim it again.`);
     if (first) return away(q, first.user.login === who ? `Thank you. You have this task already, in #${first.number}, so this second note isn't needed. Just go on.` : `Thank you. Somebody started on this shortly before you, in #${first.number}. Your work isn't lost: write there which part you do, so that you two do different ones, or take another task. ${more}`);
+    const city = !told(q) && ours(id, places); if (city) return away(q, `Thank you for wanting to build ${city.name}. The project's own builders are on it right now, all of it, so this note is closed and nobody does the same work twice. Do you know something about a place there, or have photos of your own? Tell us in #${city.ours}. ${more}`);
     if (!told(q) && goes(id)) return away(q, `Thank you. "${id}" isn't free right now: it is finished, waits for something else, or its name has a typo. ${more}`);
     if (!told(q) && n >= trust.rules.openClaims) return away(q, `Thank you. You hold ${n} tasks already. Please finish one of them first, then take the next. ${more}`);
     if (id) holder.set(id, q); mine.set(who, n + 1);
@@ -251,7 +253,7 @@ async function main() {
   // each version of an entry has its links tried once: after that its code stands in the sorter's comment
   for (const q of open.filter((q) => !q.pull_request && q.user.login !== BOT && q.labels.some((l) => ['answer', 'mistake'].includes(l.name)) && !q.comments.some((c) => c.user.login === BOT && c.body.includes(print(q.body || ''))))) { q.dead = []; for (const l of sources(q.body)) if (await opens(l) === 'dead') q.dead.push(l); }
   const status = open.find((q) => q.labels.some((l) => l.name === 'status') && q.user.login === BOT), words = (status?.comments || []).filter((c) => [trust.owner, ...trust.helpers].includes(c.user.login) && /^(stop|go)\b/i.test(c.body.trim())), stopped = /^stop/i.test(words.at(-1)?.body.trim() || '');
-  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), written = readAll(root), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, open: new Set([...written.filter((t) => free(t, written)).map((t) => t.id), ...asks.keys()]), now, stopped, merged: (await api(`${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)).filter((p) => p.merged_at && toMain(p)).map((p) => ({ ...p, comments: said.get(p.number) || [] })) });
+  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), written = readAll(root), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, open: new Set([...written.filter((t) => free(t, written)).map((t) => t.id), ...asks.keys()]), places: regions(root), now, stopped, merged: (await api(`${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)).filter((p) => p.merged_at && toMain(p)).map((p) => ({ ...p, comments: said.get(p.number) || [] })) });
 
   // the one comment of the sorter on each entry is edited, never repeated, so nobody gets a message for every round
   const tell = async (q, text) => { const body = `${MARK}\n${text}`, mine = q.comments.find((c) => c.user.login === BOT && c.body.startsWith(MARK)); if (mine?.body === body) return; if (mine) await api(`${repo}/issues/comments/${mine.id}`, 'PATCH', { body }); else await api(`${repo}/issues/${q.number}/comments`, 'POST', { body }); };

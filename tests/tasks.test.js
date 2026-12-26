@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { NOW, about, spots, tell } from '../tools/about.mjs';
+import { NOW, about, ours, spots, tell } from '../tools/about.mjs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
 import { answers, claims, free, give, read, lowered, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks, begun, why } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
@@ -52,6 +52,12 @@ test('every text that an agent copies says what we would love most, in the same 
   const list = listed(models(read('APPROVED_MODELS.md'))); assert.match(list, /^Claude Opus 5\.6 or higher, GPT Astra 6\.3 or higher and /); assert.ok(read('docs/REVIEWS.md').includes(`Only ${list} may review`)); for (const t of texts) assert.ok(/^1\. Check your own model and version against APPROVED_MODELS\.md/m.test(t) && t.includes('"AI model: '));
   for (const f of ['answer', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f); assert.ok(read('.github/ISSUE_TEMPLATE/claim.yml').includes(LOVE.split('. ')[0]), 'short, because whoever starts should start');
 });
+test('a city that the project builds itself is offered to nobody, under any name of its parts', () => {
+  const home = root.replace(/\/$/, ''), real = regions(home), all = { regions: real, spots: spots(home), tasks: nextSteps(home).asks }, ones = real.flatMap((r) => r.cities).filter((c) => c.ours); assert.ok(ones.some((c) => c.id === 'victoria'));
+  for (const c of ones) { assert.ok(!all.tasks.some((t) => t.id.startsWith(`${c.id}/`)), c.id); for (const n of [c.id, c.name, ...(c.also || [])]) { const f = about(n, all), p = f.places.find((p) => p.id === c.id); assert.ok(p, n); assert.match(p.now, new RegExp(`choose another place[\\s\\S]+issues/${c.ours}$`)); } }
+  for (const t of ['victoria/data-check', 'Victoria/data-check', 'victoria/skeleton: ground', 'sooke/data-check', 'greater-victoria/data-check', 'new city Sooke', 'New city: Victoria, BC', 'Victoria BC', 'Saanich, British Columbia, Canada']) { assert.equal(ours(t, real)?.id, 'victoria', t); assert.match(about(t, all).places[0].now, /choose another place/, t); }
+  for (const t of ['vancouver/victoria-drive', 'new city Victoria, Seychelles', 'new city Nanaimo', 'nanaimo/data-check', 'new city Sidney, Ohio', 'new city Sidney/Ohio', 'new city Highland', 'Highland', '']) { assert.equal(ours(t, real), undefined, t); assert.ok(!about(t, all).places.some((p) => p.id === 'victoria'), t); }
+});
 test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
   const home = root.replace(/\/$/, ''), all = { regions: regions(home), spots: spots(home), tasks: nextSteps(home).asks }, find = (name, o) => about(name, { ...all, ...o }), ids = (f) => f.tasks.map((t) => t.id);
   const kits = find('Kitsilano'); assert.equal(kits.places.length, 1); assert.ok(kits.tasks.length && kits.tasks.some((t) => !/kitsilano/i.test(t.id + t.title)), 'also by where it is on the map'); assert.deepEqual(find('kitsilano', { held: new Map([[ids(kits)[0], {}]]) }).taken.map((t) => t.id), ids(kits).slice(0, 1));
@@ -71,7 +77,7 @@ test('facts about a street are complete, and never from a map that we may not us
 });
 test('anybody may start any city, and what stands behind it is known before the first street', () => {
   const r = (c) => wrongRegions([{ cities: [{ id: 'x', state: 'core-started', at: [0, 0], maintainer: 'a', position: 'b', heights: 'c', ...c }] }]); assert.deepEqual(r({}), []); assert.match(r({ heights: '' })[0], /heights are measured from/); assert.match(r({ maintainer: null })[0], /needs a maintainer/); assert.deepEqual(r({ state: 'data-checked', maintainer: null }), [], 'checking the data is no duty for later');
-  const dir = root.replace(/\/$/, ''), all = regions(root).flatMap((q) => q.cities), checks = nextSteps(dir).asks.filter((a) => a.id.endsWith('/data-check')); assert.equal(checks.length, all.filter((c) => c.state === 'idea').length); for (const a of checks) assert.match(a.text, /[Ss]tage 1 can follow as soon as this is accepted[\s\S]+Good place to stop/, a.id);
+  const dir = root.replace(/\/$/, ''), all = regions(root).flatMap((q) => q.cities), checks = nextSteps(dir).asks.filter((a) => a.id.endsWith('/data-check')); assert.equal(checks.length, all.filter((c) => c.state === 'idea' && !c.ours).length); for (const a of checks) assert.match(a.text, /[Ss]tage 1 can follow as soon as this is accepted[\s\S]+Good place to stop/, a.id);
 });
 test('what somebody had to leave is offered first, and says how to carry on', () => {
   const q = (issue, task, label, more = {}) => ({ number: issue, user: { login: 'ada' }, body: `### Task\n\n${task}\n\n### More\n\nx`, labels: [{ name: 'claim' }, { name: label }], created_at: '2027-01-14', updated_at: '2027-01-19', ...more }), now = Date.parse('2027-01-20');

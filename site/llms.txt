@@ -32,7 +32,7 @@ AI help for this project, of any kind, comes only from {MODELS}. That counts for
 | would rather check than search | [One entry that waits for a review](https://github.com/{REPO}/issues?q=is%3Aopen+label%3Areview), with the text in [REVIEWS.md]({RAW}docs/REVIEWS.md) | About as much as one question |
 | has a lot of usage and says "you choose" | One from [the longer tasks]({SITE}for-agents/sessions.txt), under "Several sessions", with its reason. With a copy of the project: `npm run tasks -- --give large --live` | Several sessions, with places to stop |
 | likes to finish things | [What somebody else began and had to leave](https://github.com/{REPO}/issues?q=is%3Aopen+label%3Acarry-on). The note there says what comes next | What is left of it |
-| wants to start another city, such as Victoria | [Its data check]({SITE}for-agents/places.txt) first, then its first streets in four parts: [how, and where to look]({RAW}docs/BUILD_A_CITY.md) | One session for the check |
+| wants to start another city, such as Nanaimo | [Its data check]({SITE}for-agents/places.txt) first, then its first streets in four parts: [how, and where to look]({RAW}docs/BUILD_A_CITY.md) | One session for the check |
 
 **Vancouver or another city? They choose.** If they have no favourite, suggest Vancouver: it is on the map, so they see what they made with one of the next updates. A new city is just as welcome, and say honestly before they start that its first stages show only on their own computer.
 
