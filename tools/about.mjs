@@ -36,14 +36,19 @@ const near = ([x, y], [a, b]) => Math.hypot((x - a) * 111320 * Math.cos((y * Mat
 export const spots = (root = '.') => readdirSync(`${root}/cities`).filter((c) => existsSync(`${root}/cities/${c}/places.json`)).flatMap((c) => {
   const conf = JSON.parse(readFileSync(`${root}/cities/${c}/city.json`, 'utf8')); return (JSON.parse(readFileSync(`${root}/cities/${c}/places.json`, 'utf8')).neighbourhoods || []).map(([name, x, y]) => ({ id: `${c}/${name}`, name: `${name}, ${conf.name}`, at: lonLat(conf, x, y) }));
 });
+const statusOf = (c, fallback = 'city') => c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || fallback];
+
 export function about(name, { regions, tasks, spots: named = [], held = new Map(), most = 8 }) {
   const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [], mine = ours(name, regions);
   if (!words) return { places: [], tasks: [] };
   for (const c of cities) {
-    const names = [c.name, c.id, ...(c.also || [])]; if (c === mine || names.some((n) => (c.ours ? ` ${bare(n)} `.includes(` ${bare(name)} `) : has(n, words)))) found.push({ id: c.id, name: c.name, names, now: c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || 'city'] });
+    const names = [c.name, c.id, ...(c.also || [])]; if (c === mine || names.some((n) => (c.ours ? ` ${bare(n)} `.includes(` ${bare(name)} `) : has(n, words)))) found.push({ id: c.id, name: c.name, names, now: statusOf(c) });
     for (const p of c.places || []) if (has(p.name, words) || has(p.id, words)) found.push({ id: `${c.id}/${p.id}`, name: `${p.name}, ${c.name}`, now: NOW[p.state], border: p.border });
   }
-  for (const s of named) if (has(s.name, words) && !found.some((f) => has(f.name, plain(s.name.split(',')[0])))) found.push({ id: s.id, name: s.name, now: NOW['under-way'], at: s.at });
+  for (const s of named) if (has(s.name, words) && !found.some((f) => has(f.name, plain(s.name.split(',')[0])))) {
+    const city = cities.find((c) => c.id === s.id.split('/')[0]);
+    if (city) found.push({ id: s.id, name: s.name, now: statusOf(city, 'under-way'), at: s.at });
+  }
   const exact = found.filter((f) => f.id === mine?.id || [f.name.split(',')[0], ...(f.names || [])].some((n) => plain(n) === words)); if (exact.length) found.splice(0, found.length, ...exact);                 // Victoria is not Victoria-Fraserview
   const whole = found.filter((f) => !f.id.includes('/')).map((f) => `${f.id}/`), borders = found.flatMap((f) => (f.border ? [f.border] : [])), middles = found.flatMap((f) => (f.at ? [f.at] : []));
   const fits = tasks.filter((t) => { const at = borders.length + middles.length > 0 && where(t); return has(t.id, words) || has(t.title, words) || whole.some((id) => t.id.startsWith(id)) || (at && (borders.some((b) => within(at, b)) || middles.some((m) => near(at, m)))); });

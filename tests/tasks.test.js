@@ -58,6 +58,16 @@ test('a city that the project builds itself is offered to nobody, under any name
   for (const t of ['victoria/data-check', 'Victoria/data-check', 'victoria/skeleton: ground', 'sooke/data-check', 'greater-victoria/data-check', 'new city Sooke', 'New city: Victoria, BC', 'Victoria BC', 'Saanich, British Columbia, Canada']) { assert.equal(ours(t, real)?.id, 'victoria', t); assert.match(about(t, all).places[0].now, /choose another place/, t); }
   for (const t of ['vancouver/victoria-drive', 'new city Victoria, Seychelles', 'new city Nanaimo', 'nanaimo/data-check', 'new city Sidney, Ohio', 'new city Sidney/Ohio', 'new city Highland', 'Highland', '']) { assert.equal(ours(t, real), undefined, t); assert.ok(!about(t, all).places.some((p) => p.id === 'victoria'), t); }
 });
+test('an exact city id wins, and a named centre does not mean its streets are built', () => {
+  const town = { id: 'bay', name: 'Greater Bay', state: 'idea' }, other = { id: 'north', name: 'North', places: [{ id: 'bay-road', name: 'Bay Road', state: 'open' }] };
+  const find = (name) => about(name, { regions: [{ cities: [other, town] }], tasks: [], spots: [{ id: 'bay/Centre', name: 'Centre, Greater Bay', at: [0, 0] }] }).places;
+  assert.deepEqual(find('bay').map((p) => p.id), ['bay']);
+  assert.equal(find('Centre')[0].now, NOW.check);
+  town.state = 'data-checked'; assert.equal(find('Centre')[0].now, NOW.checked);
+  town.ours = 123; assert.equal(find('Centre')[0].now, find('bay')[0].now);
+  delete town.ours; town.state = 'core-started'; assert.equal(find('Centre')[0].now, NOW['under-way']);
+});
+
 test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
   const home = root.replace(/\/$/, ''), all = { regions: regions(home), spots: spots(home), tasks: nextSteps(home).asks }, find = (name, o) => about(name, { ...all, ...o }), ids = (f) => f.tasks.map((t) => t.id);
   const kits = find('Kitsilano'); assert.equal(kits.places.length, 1); assert.ok(kits.tasks.length && kits.tasks.some((t) => !/kitsilano/i.test(t.id + t.title)), 'also by where it is on the map'); assert.deepEqual(find('kitsilano', { held: new Map([[ids(kits)[0], {}]]) }).taken.map((t) => t.id), ids(kits).slice(0, 1));
