@@ -23,6 +23,12 @@ const ROW = 65536;      // stride between rows of four-metre squares, wider than
 const SPACE = .65, SIDESTEP = .55;      // preferred clearance in metres, maximum extra movement in m/s
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
+const walking = (p, other) => {
+  const lead = p.with || p;
+  // Two walkers waiting on each other are not a queue at the lights.
+  if (p.queued && !(p.queued === other && other.queued === p)) return false;
+  return p.v > 0 && !p.still && !p.with?.queued && !lead.halt && !(lead.hold > 0 || lead.wait > 0);
+};
 const blocks = (s, x, y, z, r) => { if (s.top < z + .35 || s.bot > z + 1.6 || x + r < min(s.ax, s.bx) || x - r > max(s.ax, s.bx) || y + r < min(s.ay, s.by) || y - r > max(s.ay, s.by)) return false; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r; };      // is this wall that close, at the height of a body?
 
 export class People {
@@ -157,6 +163,12 @@ export class People {
   bare(p, names) { for (const n of names) p.wear &= ~WEAR[n]; p.tone2[2] = p.wear; }
   hold(p, what) { p.holds = what; p.wear |= WEAR[what]; p.tone2[2] = p.wear; }
   settle(role, w, s) {                                 // a few people standing together, or somebody sitting by a wall
+    // A circle of people talking at a junction can block both walks.
+    // Gather farther along the same path and check the spot as usual.
+    if (role === 'gather' && w.line.L > 4) {
+      if (s < 2 && this.net.wout[w.a].length > 2) s = 2;
+      if (s > w.line.L - 2 && this.net.wout[w.b].length > 2) s = w.line.L - 2;
+    }
     if (w.roads.some((r) => s > r[0] - 3 && s < r[1] + 3)) return; const L = w.line, side = this.rnd() < .5 ? 1 : -1; L.at(s, 0, Q); const z = this.height(w, s), nx = sin(Q.a) * side, ny = -cos(Q.a) * side, base = { x: Q.x, y: Q.y }; let gap = 0; while (gap < 5 && this.free(base.x + nx * (gap + .3), base.y + ny * (gap + .3), z, .3)) gap += .3; const wall = gap < 5;
     if (w.area.quiet && wall && this.scenes.neighbours) return this.add('walk', w, s, side);      // along the wall, life/neighbours.js says who is there
     if (this.city.step(base.x + nx * min(gap, 1.4), base.y + ny * min(gap, 1.4)) === 0) return;
@@ -199,7 +211,7 @@ export class People {
     for (const p of this.list) {
       // A stopped queue needs a planted stance. The intended pace can
       // still be that of a companion who has already gone past.
-      p.queued = p.heldBack && this.made(p, dt) < .12 * dt;
+      p.queued = p.heldBack && this.made(p, dt) < .12 * dt ? p.heldBack : null;
       if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
       if (p.heed > 0) { p.heed -= dt; p.lookTo = clamp(wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a), -1.15, 1.15); } p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
     }
@@ -210,7 +222,7 @@ export class People {
   }
   // Keep the last step on solid ground. Don't make a new crossing, slide through
   // a rail or undo a step out of the player's way. Scenes and seats stay put.
-  safeStep(p, x, y, me, braking = false) {
+  safeStep(p, x, y, me, onRoad = false) {
     if (me && !me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
     if (this.geese?.list.some(g => hypot(x - g.x, y - g.y) < .5)) return false;
     const returning = !me && hypot(x - p.x, y - p.y) < hypot(p.ox, p.oy);
@@ -218,7 +230,7 @@ export class People {
       if (this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
       // A narrowing kerb can leave a dodge outside the pavement. Let it unwind
       // towards the walk, without letting a new step take anyone onto the road.
-      if (!braking && !(p.with || p).ready && !(returning && this.city.step(p.x, p.y) !== 0)) return false;
+      if (!onRoad && !(p.with || p).ready && !(returning && this.city.step(p.x, p.y) !== 0)) return false;
       if (this.cars?.some(c => {
         const d = hypot(c.x - x, c.y - y);
         return d < 4 && !(returning && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
@@ -235,22 +247,26 @@ export class People {
     return true;
   }
   // One allowance for the whole frame, even when several people meet or one side is blocked.
-  makeRoom(p, dx, dy, me) {
+  makeRoom(p, dx, dy, me, passing) {
     if (p.still || p.moves || p.stay || p.firm || p.room <= 0) return;
     const k = min(1, p.room / hypot(dx, dy)); dx *= k; dy *= k;
-    if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me)) return;
+    if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me, passing)) return;
     p.x += dx; p.y += dy; p.room -= hypot(dx, dy);
   }
 
   // If the drift cannot clear a late conflict, shorten just the forward
   // part of this step. Never reverse a step or cancel a dodge for the player.
-  shorten(p, dx, dy, need, me) {
-    if (p.still || p.moves || p.stay || p.firm || p.ox || p.oy || p.heldBack) return;
+  shorten(p, other, dx, dy, need, me) {
+    if (p.still || p.moves || p.stay || p.firm || p.heldBack || p.jolt || p.leap) return;
+    // Once the dodge stops moving, the forward step can still be cut
+    // short. Keep the offset itself and check the ground under the body.
+    if ((p.ox || p.oy) && (p.mind?.vx || p.mind?.vy)) return;
+    const x = p.x + p.ox, y = p.y + p.oy;
     const c = cos(p.a), s = sin(p.a), toward = c * dx + s * dy;
     if (toward <= 0) return;
-    const step = min(need / toward, (p.x - p.px) * c + (p.y - p.py) * s);
-    if (step > 0 && this.safeStep(p, p.x - step * c, p.y - step * s, me, true)) {
-      p.x -= step * c; p.y -= step * s; p.heldBack = true;
+    const step = min(need / toward, (x - p.px) * c + (y - p.py) * s);
+    if (step > 0 && this.safeStep(p, x - step * c, y - step * s, me, true)) {
+      p.x -= step * c; p.y -= step * s; p.heldBack = other;
       // A queue must not carry the route marker past the next kerb.
       if (p.w && !p.with) p.s = clamp(p.s - p.dir * step, 0, p.w.line.L);
     }
@@ -267,7 +283,7 @@ export class People {
     cells.clear(); near.length = 0;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
-      p.room = SIDESTEP * dt; p.heldBack = false; p.ease = 9;
+      p.room = SIDESTEP * dt; p.heldBack = null; p.ease = 9;
       p.sx = (p.x + p.ox - p.px) / dt; p.sy = (p.y + p.oy - p.py) / dt;
       // Finishing a dodge uses part of the same side step as passing somebody.
       if (p.mind && !p.mind.act) {
@@ -304,14 +320,17 @@ export class People {
           const k = (x * nx + y * ny < 0 ? -1 : 1) / hypot(nx, ny);
           ux = nx * k; uy = ny * k;
         }
-        this.makeRoom(p, ux * gap, uy * gap, me);
-        this.makeRoom(q, -ux * gap, -uy * gap, me);
+        // A path may already run over road cells. Two walkers can pass there,
+        // but keep the queue at a crossing in place. safeStep still checks the kerb and cars.
+        const passing = walking(p, q) && walking(q, p);
+        this.makeRoom(p, ux * gap, uy * gap, me, passing);
+        this.makeRoom(q, -ux * gap, -uy * gap, me, passing);
         if (close) {
           near.push(p, q);
           const ax = q.x + q.ox - p.x - p.ox, ay = q.y + q.oy - p.y - p.oy, r = hypot(ax, ay);
           if (r < .46 && r > 0) {
-            this.shorten(p, ax / r, ay / r, .46 - r, me);
-            this.shorten(q, -ax / r, -ay / r, .46 - r, me);
+            this.shorten(p, q, ax / r, ay / r, .46 - r, me);
+            this.shorten(q, p, -ax / r, -ay / r, .46 - r, me);
           }
         }
       }
@@ -376,11 +395,28 @@ export class People {
       p.want = push; if (push && !this.free(p.x + c * .6 + s * push * .7, p.y + s * .6 - c * push * .7, p.z, .3)) p.want = -push;
     }
     const quick = p.quick || .9; p.off += clamp((p.want || 0) - p.off, -dt * quick, dt * quick); go = p.halt ? 0 : min(go, p.drag ?? 9) * (p.hurry || 1) * (p.slow ?? 1); let push = 2.2; if (p.flee > 0) { p.flee -= dt; if (!held && !p.halt) { go = min(p.rush, p.drag ?? 9); push = 5; } } if (p.freeze > 0) { p.freeze -= dt; go = 0; push = 6; }      // away from a goose, or not one step more: life/geese.js
+    const mate = this.companions.get(p);
+    if (mate) {
+      // Leave the companion their walking pace to catch up after a delay.
+      const gap = hypot(p.x - mate.x, p.y - mate.y);
+      mate.behind = gap > 1.5 && (p.x - mate.x) * cos(p.a) + (p.y - mate.y) * sin(p.a) > 0;
+      if (mate.behind) go = min(go, max(0, p.pace - (gap - 1.5) * 2));
+    }
     go = min(go, p.ease ?? 9); p.v += clamp(go - p.v, -dt * max(3, push), dt * push); p.wait = held && p.v < .1 ? p.wait + dt : 0;
     p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
     this.steer(p, dt, (p.lat + p.off), s0); if (p.tuck) this.around.keep(p, dt);
   }
-  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(min(o.v, p.ease ?? 9) - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const yet = p.tucked && this.geese?.list.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.7) ? 1 : 0, t = p.tucked = clamp((p.tucked || 0) + clamp(Math.max(o.tuck || 0, yet) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); if (yet && Math.hypot(o.x - p.x, o.y - p.y) > 2) o.v = min(o.v, .3); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other until both are past the goose, and whoever is ahead waits
+  follow(p, dt) {
+    const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir;
+    const pace = p.behind && !o.halt && !(o.wait > 0 || o.hold > 0) ? max(o.v, p.pace) : o.v;
+    p.v += clamp(min(pace, p.ease ?? 9) - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4));
+    if (p.flee > 0) p.flee -= dt;
+    // Where it gets narrow, one behind the other until both are past the goose.
+    const yet = p.tucked && this.geese?.list.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.7) ? 1 : 0, t = p.tucked = clamp((p.tucked || 0) + clamp(Math.max(o.tuck || 0, yet) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1);
+    if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L);
+    if (yet && Math.hypot(o.x - p.x, o.y - p.y) > 2) o.v = min(o.v, .3);
+    this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt);
+  }
   // walks towards a point a little further along, so that corners become curves
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));

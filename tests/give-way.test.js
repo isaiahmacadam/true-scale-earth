@@ -233,3 +233,32 @@ test('changing streets keeps the landing clear without removing neighbours on a 
   for (let i = 0; i < 6; i++) { me.x += me.v * dt; P.populate(me, dt); }
   assert.equal(P.list[0], next);
 });
+
+test('on a road cell only walkers free to pass each other take a side step', () => {
+  for (const obstacle of ['kerb', 'car', 'lights', 'queue', 'each other']) {
+    const P = new People({ city: { step: (x, y) => obstacle === 'kerb' && y === 0 ? .15 : 0, wallsNear: () => [] },
+      terrain: { surface: () => 2 }, place: {}, man: {} });
+    const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30.52, -1);
+    for (const o of [p, q]) { o.y = o.py = 0; o.px = o.x - o.dir * dt; o.v = 1; }
+    if (obstacle === 'car') P.cars = [{ x: 30, y: 2 }];
+    if (obstacle === 'lights') q.hold = .2;
+    if (obstacle === 'queue') q.queued = P.add('walk', path, 36, 1);
+    if (obstacle === 'each other') { p.queued = q; q.queued = p; }
+    P.giveWay({ ghost: true }, dt);
+    if (obstacle === 'each other') assert.ok(p.y * q.y < 0);
+    else assert.equal(abs(p.y) + abs(q.y), 0, obstacle);
+  }
+});
+
+test('a delayed companion can catch up even after the leader has stopped', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('walk', path, 30, 1), q = P.add('child', path, 30, 1), me = { ghost: true };
+  p.lat = -.36; p.sway = 0; q.with = p; q.beside = .68; p.pace = q.pace = 1.05;
+  P.join(q, me);
+  for (let i = 0; i < 300; i++) {
+    q.ease = i < 120 ? 0 : 9;
+    P.walk(p, dt, me); P.walk(q, dt, me);
+    assert.ok(hypot(p.x - q.x, p.y - q.y) < 2.5);
+  }
+  assert.ok(q.x > 35 && abs(q.x - p.x) < .3);
+});
