@@ -23,9 +23,10 @@ const TONES = [[[.045, .085, .022], [.06, .11, .028], [.035, .07, .024]], [[.032
 // shrubs that nobody clips: salal, Oregon grape, red-osier dogwood, spirea, snowberry
 const GROWN = [[.036, .074, .022], [.052, .088, .024], [.07, .11, .03], [.082, .112, .04], [.058, .098, .036]];
 
-// a clipped hedge: 1 m long, high and wide, with round shoulders and enough points to look grown
-function hedge() {
-  const ring = [[.5, 0], [.52, .3], [.52, .62], [.47, .88], [.3, 1], [0, 1.03], [-.3, 1], [-.47, .88], [-.52, .62], [-.52, .3], [-.5, 0]], n = 6, pos = [], idx = [];
+// a clipped hedge: 1 m long, high and wide, with round shoulders and enough points to look grown, in STEPS equal parts along its length
+const STEPS = 6;
+export function hedge() {
+  const ring = [[.5, 0], [.52, .3], [.52, .62], [.47, .88], [.3, 1], [0, 1.03], [-.3, 1], [-.47, .88], [-.52, .62], [-.52, .3], [-.5, 0]], n = STEPS, pos = [], idx = [];
   for (let i = 0; i <= n; i++) for (const [z, y] of ring) pos.push(i / n - .5, y, z);
   const w = ring.length; for (let i = 0; i < n; i++) for (let k = 0; k < w - 1; k++) { const a = i * w + k, b = a + w; idx.push(a, b, a + 1, b, b + 1, a + 1); }
   // the ends have points of their own, so that they are lit and drawn as flat faces
@@ -33,9 +34,21 @@ function hedge() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 // a round shrub that stands on the ground, a metre high and wide
-function shrub() { const g = new THREE.IcosahedronGeometry(.5, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.05, Math.max(0, p.getY(i) * 1.02 + .46), p.getZ(i) * 1.05); g.computeVertexNormals(); g.deleteAttribute('uv'); const s = new THREE.BufferGeometry(); s.setAttribute('position', p); s.setAttribute('normal', g.attributes.normal); s.setIndex([...Array(p.count).keys()]); return s; }
-// loose leaves over one metre of a shape, to break its outline
-function tuft() { const l = []; for (let i = 0; i < 34; i++) { const a = i * 2.39996, d = Math.sqrt((i + .5) / 34) * .52, r = chance(i, 3); l.push({ a: a + (r - .5) * 2, len: .1 + r * .07, wide: .028 + r * .014, rise: .05 + .05 * chance(i, 5), sag: .05, segs: 2, k: 1, from: [Math.cos(a) * d, .62 + .4 * Math.sqrt(1 - d * d * 2.6) * (.9 + .12 * r), Math.sin(a) * d] }); } return blades(l); }
+export function shrub() { const g = new THREE.IcosahedronGeometry(.5, 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) * 1.05, Math.max(0, p.getY(i) * 1.02 + .46), p.getZ(i) * 1.05); g.computeVertexNormals(); g.deleteAttribute('uv'); const s = new THREE.BufferGeometry(); s.setAttribute('position', p); s.setAttribute('normal', g.attributes.normal); s.setIndex([...Array(p.count).keys()]); return s; }
+// Loose leaves that break the outline of a hedge or a shrub. Each is rooted on an edge between two corners of the plant that is drawn, on one of the hedge and on one of the shrub,
+// so that it stays on it however that is stretched and bulges, and it is as long as a leaf on a plant of any size. `ra`, `rb` and `ha`, `hb`: the two corners, and how far from the first to the second
+export function rooted(g, n, holds) {
+  const p = g.attributes.position, at = (i) => [p.getX(i), p.getY(i), p.getZ(i)], edges = new Map(), a = [], b = []; let all = 0;
+  for (let i = 0; i < g.index.count; i += 3) for (const [k, l] of [[0, 1], [1, 2], [2, 0]]) { const e = [at(g.index.getX(i + k)), at(g.index.getX(i + l))]; if (e.every(holds)) edges.set(e.map((c) => c.map((v) => v.toFixed(4)).join()).sort().join(' '), e); }
+  const list = [...edges.values()].map(([c, d]) => [c, d, all += Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2])]);
+  for (let i = 0; i < n; i++) { const t = ((i + .5) * .61803399 % 1) * all, k = list.findIndex((e) => e[2] > t), [c, d, end] = list[k]; for (let v = 0; v < 4; v++) { a.push(...c, (end - t) / (end - (list[k - 1]?.[2] || 0))); b.push(...d); } }
+  return [new THREE.Float32BufferAttribute(a, 4), new THREE.Float32BufferAttribute(b, 3)];
+}
+function tuft() {
+  const l = [], n = 64; for (let i = 0; i < n; i++) { const r = chance(i, 3); l.push({ a: chance(i, 7) * 6.283, len: .09 + r * .06, wide: .026 + r * .012, rise: .05 + .06 * chance(i, 5), sag: .03, segs: 1, k: 1, from: [0, -.01, 0] }); }
+  const g = blades(l); [['ra', 'rb', shrub(), ([, y]) => y > .44], ['ha', 'hb', hedge(), ([, y]) => y > .55]].forEach(([a, b, on, holds]) => { const r = rooted(on, n, holds); g.setAttribute(a, r[0]); g.setAttribute(b, r[1]); });
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, .5, 0), 1); return g;      // it reaches as far as the plant, not as far as one leaf
+}
 // long arching blades of ornamental grass
 function grasses() { const l = []; for (let i = 0; i < 30; i++) { const r = chance(i, 9); l.push({ a: i * 2.39996, len: .32 + r * .3, wide: .016, rise: 1.5 + r * .7, sag: 1 + r * .5, segs: 4, k: 1 }); } return blades(l); }
 const box = () => { const g = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0); g.deleteAttribute('uv'); return g; };
@@ -55,14 +68,33 @@ const LEAFY = /* glsl */`
   if (vF.x + vF.y + vF.z > 0.) { float s_ = (vG > .5 ? smoothstep(.62, .7, vnoise(q_ * .62 + 9.)) : smoothstep(.45, .62, vnoise(q_ * .22 + 9.))) * smoothstep(.1, .5, N.y + .35); diffuseColor.rgb = mix(diffuseColor.rgb, vF * (.6 + .7 * who_) * mix(1., 1. - gap_ * .6, sharp_), s_); }
   if (vG > .5) diffuseColor.rgb *= mix(.45, 1.25, smoothstep(-1.4, 1.4, vD));      // darker in the hollows between its branches
   rough_ = mix(.78, .4, uWet); gloss = .4; occ = mix(.42, 1., smoothstep(0., .75, vH)) * ambient(skyOpen(vW)); occS = occ * .35;`;
+// Where a point of a hedge or shrub really is. It bulges a little where its place says so, and a shrub that nobody clips (its fourth number ends in .75) bulges and hollows by the length of an arm,
+// and its lowest branches lie on the ground instead of leaving it on a ball. The plant and the loose leaves on it both ask here. size_: metres, as long, high and wide as it is
+const SWELL = /* glsl */`
+  vec3 size_() { return vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz)); }
+  vec3 swell_(vec3 p, float kind, out float by) {
+    vec3 o_ = (instanceMatrix * vec4(p, 1.)).xyz, q_ = p; bool wild_ = fract(kind) > .7;
+    by = wild_ ? (vnoise(o_.xz * .95 + o_.y * .8) + .55 * vnoise(o_.xz * 2.1 - o_.y * 1.7) - .85) * 4.6 : vnoise(o_.xz * 2.3 + o_.y * 1.9) + .5 * vnoise(o_.xz * 6.1 - o_.y * 4.) - .75;
+    if (wild_) q_.xz *= mix(1., .9 / sqrt(max(.18, 1. - pow((.46 - p.y) / .52, 2.))), step(p.y, .3));
+    return q_ + normalize(vec3(p.x * step(.25, fract(kind)), p.y - .45, p.z)) * by * .13 * smoothstep(0., .3, p.y) / size_();
+  }`;
 function leafy() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
-    key: 'gardenleaf', shadowAt: 'vW + vec3(0., 1.6, 0.)', vBegin: true, vPars: 'attribute vec4 tone; varying vec3 vT, vF; varying float vH, vG, vD;', fPars: 'varying vec3 vT, vF; varying float vH, vG, vD; vec2 vLeaf_ = vec2(0.);',
-    // it bulges a little where its place says so, and a shrub that nobody clips (its fourth number ends in .75) bulges and hollows by the length of an arm, and its lowest branches lie on the ground instead of leaving it on a ball; what blooms has its flower in the fourth number
-    vMain: 'vH = position.y; vT = tone.rgb; float f_ = floor(tone.a); vF = f_ < 1. ? vec3(0.) : f_ < 2. ? vec3(.16, .2, .52) : f_ < 3. ? vec3(.45, .17, .36) : f_ < 4. ? vec3(.62, .6, .55) : f_ < 5. ? vec3(.5, .07, .13) : vec3(.7, .42, .03); vec3 o_ = (instanceMatrix * vec4(position, 1.)).xyz; vG = step(.7, fract(tone.a)); float b_ = vG > .5 ? (vnoise(o_.xz * .95 + o_.y * .8) + .55 * vnoise(o_.xz * 2.1 - o_.y * 1.7) - .85) * 4.6 : vnoise(o_.xz * 2.3 + o_.y * 1.9) + .5 * vnoise(o_.xz * 6.1 - o_.y * 4.) - .75; vD = b_; if (vG > .5) transformed.xz *= mix(1., .9 / sqrt(max(.18, 1. - pow((.46 - position.y) / .52, 2.))), step(position.y, .3)); transformed += normalize(vec3(position.x * step(.25, fract(tone.a)), position.y - .45, position.z)) * b_ * .13 * smoothstep(0., .3, position.y) / vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));',
+    key: 'gardenleaf', shadowAt: 'vW + vec3(0., 1.6, 0.)', vBegin: true, vPars: 'attribute vec4 tone; varying vec3 vT, vF; varying float vH, vG, vD;' + SWELL, fPars: 'varying vec3 vT, vF; varying float vH, vG, vD; vec2 vLeaf_ = vec2(0.);',
+    // what blooms has its flower in the fourth number
+    vMain: 'vH = position.y; vT = tone.rgb; float f_ = floor(tone.a); vF = f_ < 1. ? vec3(0.) : f_ < 2. ? vec3(.16, .2, .52) : f_ < 3. ? vec3(.45, .17, .36) : f_ < 4. ? vec3(.62, .6, .55) : f_ < 5. ? vec3(.5, .07, .13) : vec3(.7, .42, .03); vG = step(.7, fract(tone.a)); transformed = swell_(position, tone.a, vD);',
     fColor: LEAFY, fNormal: 'normal = normalize(normal + (viewMatrix * vec4(vLeaf_.x, abs(vLeaf_.y) * .6, vLeaf_.y, 0.)).xyz * .75);',
   });
 }
+// The loose leaves on them. The place and the fourth number are those of the plant. On a hedge its whole part says by how many of its steps the leaves move along, so that several lots of them share one piece
+const loose = (far) => leafMaterial(far, {
+  key: 'gardenloose', shadowAt: 'vW + vec3(0., 1.6, 0.)', vBegin: true, vPars: 'attribute vec4 ra, ha; attribute vec3 rb, hb;' + SWELL,
+  place: /* glsl */`vec3 a_ = ra.xyz, b_ = rb, s_ = size_(); float e_ = ra.w, round_ = step(.25, fract(tone.a)), by_;
+    if (round_ < .5) { float on_ = floor(tone.a) / ${STEPS}.; on_ -= step(.5, (ha.x + hb.x) * .5 + on_); a_ = ha.xyz + vec3(on_, 0., 0.); b_ = hb + vec3(on_, 0., 0.); e_ = ha.w; }
+    vec3 foot_ = mix(b_, a_, e_), up_ = normalize(vec3(foot_.x * round_, foot_.y - .45, foot_.z) / s_), x_ = normalize(abs(up_.y) > .8 ? vec3(up_.y, -up_.x, 0.) : vec3(up_.z, 0., -up_.x)); mat3 lean_ = mat3(x_, up_, cross(x_, up_)); vH = foot_.y;
+    vec3 leaf_ = lean_ * position * grow_; leaf_.x += sin(uTime * 1.6 + ip_.x + foot_.x * 9. + uv.x * 2.) * .012 * uv.x * (1. + uRain * 2.); objectNormal = lean_ * normal / s_;
+    transformed = mix(swell_(b_, tone.a, by_), swell_(a_, tone.a, by_), e_) + leaf_ / s_;`,
+});
 // Boards, stone, concrete, sidewalk slabs and bins: one box with a drawn surface. The fourth number says which.
 function solid() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .9 }), {
@@ -78,7 +110,7 @@ function solid() {
   });
 }
 
-export const surfaces = () => [leafy(), solid()];
+export const surfaces = () => [leafy(), solid(), loose({ value: 1 })];
 
 // A bed and its plants can be in neighbouring tiles. Check what got a place in the pools this time,
 // including on phones without individual blades of grass. A piece of soil is at most 1.35 m long.
@@ -101,7 +133,7 @@ export class Gardens {
   constructor(scene, { city, terrain, man, low = false }) {
     this.city = city; this.terrain = terrain; this.man = man; this.at = [1e9, 1e9]; this.up = 0; this.reach = 1; this.rush = false; this.tiles = []; this.day = 196; const cast = !low, much = low ? .5 : 1, far = this.leafFar = { value: LEAVES };
     const leaf = leafMaterial(far), wood = kitMaterial({ key: 'prop', slim: true }), n = (k) => Math.round(k * much);
-    this.pools = { hedge: new Pool(scene, hedge(), leafy(), n(2600), { cast }), shrub: new Pool(scene, shrub(), null, n(2600), { cast: false }), box: new Pool(scene, box(), solid(), n(7000), { cast }), pickets: new Pool(scene, slim(pickets()), wood, n(700), { cast: false }), tuft: new Pool(scene, tuft(), leaf, n(900), { cast: false }), grasses: new Pool(scene, grasses(), leaf, 200, { cast: false }), pole: new Pool(scene, slim(pole(false)), wood, 220, { cast }), can: new Pool(scene, slim(pole(true)), wood, 80, { cast }) };
+    this.pools = { hedge: new Pool(scene, hedge(), leafy(), n(2600), { cast }), shrub: new Pool(scene, shrub(), null, n(2600), { cast: false }), box: new Pool(scene, box(), solid(), n(7000), { cast }), pickets: new Pool(scene, slim(pickets()), wood, n(700), { cast: false }), tuft: new Pool(scene, tuft(), loose(far), n(900), { cast: false }), grasses: new Pool(scene, grasses(), leaf, 200, { cast: false }), pole: new Pool(scene, slim(pole(false)), wood, 220, { cast }), can: new Pool(scene, slim(pole(true)), wood, 80, { cast }) };
     if (low) for (const k of ['tuft', 'grasses', 'can']) { scene.remove(this.pools[k].m); delete this.pools[k]; }      // every kind is an order to the graphics chip
     this.pools.shrub.m.material = this.pools.hedge.m.material;
     this.wire = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uNight: U.uNight }, vertexShader: 'varying float vD; void main(){ vec4 p = viewMatrix * vec4(position, 1.); vD = -p.z; gl_Position = projectionMatrix * p; }', fragmentShader: `uniform float uNight; varying float vD; void main(){ gl_FragColor = vec4(vec3(.03), clamp(12. / vD, .12, .8) * (1. - smoothstep(${WIRES * .6}., ${WIRES}., vD)));\n#include <colorspace_fragment>\n }` })); this.wire.frustumCulled = false; this.wire.renderOrder = 3; scene.add(this.wire);
@@ -157,7 +189,7 @@ export class Gardens {
         const d = Math.hypot(o.x - x, o.y - y, up - o.z);
         if (o.k === 7) { if (d < D) beds.push(o); continue; }
         if (d > (o.k === 6 ? R * .5 : R)) continue; const c = o.tone, s = Math.min(1, (R - d) / (R * .15)), close = d < 60;
-        if (o.k < 2) { P.hedge.put(o.x, o.y, o.z - .06, o.a, o.l + .06, (o.h + .06) * s, WIDE[o.k], [...c, 0], o.tilt, close); if (d < LEAVES * q + 4) for (let i = 0, n = Math.max(1, Math.round(o.l / .8)); i < n; i++) { const e = ((i + .5) / n - .5) * o.l; P.tuft?.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z + Math.tan(o.tilt) * e + o.h - 1, chance(o.x, i) * 6, 1.05, 1, 1.05, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, 1], 0, false); } }
+        if (o.k < 2) { const at = [o.x, o.y, o.z - .06, o.a, o.l + .06, (o.h + .06) * s, WIDE[o.k]]; P.hedge.put(...at, [...c, 0], o.tilt, close); if (d < LEAVES * q + 4) for (let i = 0, n = Math.max(1, Math.round(o.l / .8)); i < n; i++) P.tuft?.put(...at, [c[0] * 1.3, c[1] * 1.3, c[2] * 1.3, i], o.tilt, false); }
         else if (o.k === 3 && d < 75 * q) for (let i = 0, n = Math.max(1, Math.round(o.l / 1.2)); i < n; i++) { const e = ((i + .5) / n - .5) * o.l; P.pickets.put(o.x + Math.cos(o.a) * e, o.y + Math.sin(o.a) * e, o.z + Math.tan(o.tilt) * e - .03, o.a, o.l / n / 1.2, o.h, 1, [...c, 1], 0, false); }
         else if (o.k === 6) P.box.put(o.x, o.y, o.z - .15, o.a, o.l + .02, .18, o.h, [...c, 3], o.tilt, false);
         else P.box.put(o.x, o.y, o.z - .08, o.a, o.l + .03, (o.h + .08) * s, WIDE[o.k], [...c, o.k === 4 ? 1 : o.k === 5 ? 2 : 0], o.tilt, close);
@@ -168,12 +200,12 @@ export class Gardens {
         if (o.k === 3) { if (d < 50 * q && P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false) && d < LEAVES * q) plants.push(o); continue; }
         if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; if (P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false) && s > .1) plants.push(o); continue; }
         if (o.k > 5) {      // a shrub in a park that grows as it likes: broader than high, lumpy, in the green of its own kind
-          const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0; if (P.shrub.put(o.x, o.y, o.z - .08, o.a, w, s, w * (.8 + chance(o.x, o.y, 7) * .25), [...c, f + .75], 0, false) && s > .1) plants.push(o);
-          if (d < LEAVES * q + 4 && P.tuft) for (let i = 0, n = Math.min(6, Math.ceil(w * w * .9)); i < n; i++) { const a = o.a + i * 2.4, r = Math.sqrt(i / n) * .5 * w, up = s * (.46 + .5 * Math.sqrt(Math.max(0, 1 - (r / (w * .54)) ** 2))), b = Math.min(1.15, w); P.tuft.put(o.x + Math.cos(a) * r, o.y + Math.sin(a) * r, o.z + up - b * .95, a, b, b, b, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false); }
+          const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0, size = [w, s, w * (.8 + chance(o.x, o.y, 7) * .25)]; if (P.shrub.put(o.x, o.y, o.z - .08, o.a, ...size, [...c, f + .75], 0, false) && s > .1) plants.push(o);
+          if (d < LEAVES * q + 4) for (let i = 0, n = Math.min(2, Math.ceil(w * w * .9)); i < n; i++) P.tuft?.put(o.x, o.y, o.z - .08, o.a + i * Math.PI, ...size, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, .75], 0, false);      // turned by half it is the same shape
           continue;
         }
         const tall = o.k === 2 && !o.w ? .85 : 1, wide = o.w ? o.w / o.h : 1.25, c = o.k === 2 ? [.045, .09, .02] : [.04 + g * .025, .078 + g * .035, .022 + g * .01], f = o.k === 1 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0;
-        if (P.shrub.put(o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96, [...c, f + .5], 0, false) && s > .1) plants.push(o); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(o.x, o.y, o.z - .05, o.a, s * wide * 1.04, s * 1.02, s * wide, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, 1], 0, false);
+        const at = [o.x, o.y, o.z - .05, o.a, s * wide, s * tall, s * wide * .96]; if (P.shrub.put(...at, [...c, f + .5], 0, false) && s > .1) plants.push(o); if (d < LEAVES * q + 4 && o.k < 2 && (!o.w || U.uLevel.value)) P.tuft?.put(...at, [c[0] * 1.4, c[1] * 1.4, c[2] * 1.4, .5], 0, false);
       }
       for (const o of t.made.poles) { const d = Math.hypot(o.x - x, o.y - y, up - o.z); if (d < R + 60) { poles.push(o); if (!(o.n & 1)) (o.can && P.can || P.pole).put(o.x, o.y, o.z - .2, o.a, 1, 1, 1, [1, 1, 1, 1], 0, d < 70); } }
     }
