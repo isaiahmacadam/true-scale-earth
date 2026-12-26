@@ -44,3 +44,8 @@ test('boats under way leave a wake that points where they go, and the nearest on
   fleet[0].v = -3; go(20); assert.ok(out[0].w > .99, 'backwards'); fleet[0].v = 3; go(20); for (let i = 0; i < 100; i++) { fleet[0].a += .003; lay(out, 0, fleet[0].y, .05); } assert.ok(out[1].z > .005 && out[1].z <= .03, `${out[1].z}`);
   for (const b of fleet) b.v = 0; go(20); assert.ok(out.every((o, i) => i % 2 === 0 || o.w === 0), 'gone when they lie still');
 });
+test('the sea of the city and the open sea around it are one drawing order, without a hole and without lying twice anywhere', async () => {
+  const { waterMeshes } = await import('../src/world/water.js'), l = waterMeshes({ extent: [-4600, -3300, 2600, 5100], seaLevel: 1.5, lakes: [] }); assert.equal(l.length, 2); assert.equal(l[1], l.fine);
+  const { position: p } = l[0].geometry.attributes, i = l[0].geometry.index; let area = 0; for (let t = 0; t < i.count; t += 3) { const [a, b, c] = [0, 1, 2].map((e) => [p.getX(i.getX(t + e)), -p.getZ(i.getX(t + e))]), s = ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / 2; assert.ok(s > 0); area += s; }
+  assert.ok(Math.abs(area / 120000 ** 2 - 1) < 1e-6); assert.equal(l[0].position.y, 1.5);
+});

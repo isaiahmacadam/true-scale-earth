@@ -42,11 +42,36 @@ export function wild(z, near, n) {
 
 // What goes on being called stands out here: a function made inside farScene would keep all its working lists for good, 8 MB of them
 const atNight = (land, lamps) => { land.onBeforeRender = () => { lamps.visible = U.uNight.value > .02; }; };      // only after dark
-const largest = (m, look, mid) => { m.userData.look = look; m.onBeforeRender = (r, s, camera, g) => {
-  const least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / Math.max(1500, mid); const { look } = m.userData; let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
+const largest = (m, look) => { m.userData.look = look; m.onBeforeRender = (r, s, camera, g) => {
+  const { look, mid } = m.userData, least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / mid; let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
 }; };
+// Squares that share a drawing order show all their houses, so that none of them jumps up at once with others: houses of several squares can't be cut off at one size. And they are only drawn while one of
+// the squares is in view, not whenever the wider space around all of them is
+const cone = new THREE.Frustum(), clip = new THREE.Matrix4();
+const shared = (m) => { m.onBeforeRender = (r, s, camera, g) => {
+  cone.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); g.instanceCount = m.userData.squares.some((q) => cone.intersectsSphere(q)) ? m.userData.most ?? m.userData.ranks.length : 0;
+}; };
+const SQUARE = 3000;      // m
+// How far the houses of a group reach, all together and in each of its squares, and how far they are from the middle of the city. Asked of the houses themselves, so it is right again after some of them were cut away
+export function fit(m, middle) {
+  const g = m.geometry, { fa, fs } = g.attributes, squares = new Map(), v = new THREE.Vector3(), all = g.boundingBox = new THREE.Box3();
+  for (let i = 0; i < fa.count; i++) { const x = fa.getX(i), y = fa.getY(i) / 10, z = fa.getZ(i), r = Math.hypot(fs.getX(i), fs.getZ(i)) / 2, k = Math.floor(x / SQUARE) * 1000 + Math.floor(-z / SQUARE); if (!squares.has(k)) squares.set(k, new THREE.Box3()); squares.get(k).expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + fs.getY(i), z + r)); }
+  for (const b of squares.values()) all.union(b); g.boundingSphere = all.getBoundingSphere(new THREE.Sphere()); m.userData.squares = [...squares.values()].map((b) => b.getBoundingSphere(new THREE.Sphere())); m.userData.mid = Math.max(1500, all.getCenter(v).distanceTo(middle));
+}
 // draws only the n buildings that stand out most
 const mostOf = (blocks) => (n) => { blocks.userData.most = n; for (const m of blocks.children) { const r = m.userData.ranks, k = r.findIndex((q) => q >= n); m.userData.most = k < 0 ? r.length : k; m.visible = k !== 0; } };
+
+// The far suburbs come in squares of 3 km, a drawing order each. Many of those hold a handful of houses: such squares go together with others close by, while they hold few enough and are at
+// most three squares wide together. All others stay as they are: how many houses a square shows depends on how near it is, and a joined one always shows all.
+// areas: a list for each square 'i,j'. Gives back which squares go together
+const FEW = 800, WIDE = 2;
+export function together(areas) {
+  const all = [...areas].map(([k, l]) => ({ keys: [k], n: l.length })), apart = (a, b) => Math.max(...a.keys.flatMap((p) => b.keys.map((q) => { const [i, j] = p.split(','), [u, v] = q.split(','); return Math.max(Math.abs(i - u), Math.abs(j - v)); })));
+  for (;;) {
+    all.sort((a, b) => a.n - b.n || (a.keys[0] < b.keys[0] ? -1 : 1)); let found = null; for (const a of all) { for (const b of all) { if (b === a || a.n + b.n > FEW) continue; const d = apart(a, b); if (d <= WIDE && !(found?.d <= d)) found = { a, b, d }; } if (found) break; }
+    if (!found) return all.map((q) => q.keys); const { a, b } = found; a.keys.push(...b.keys); a.n += b.n; all.splice(all.indexOf(b), 1);
+  }
+}
 
 export function farScene(d, man, ground) {
   const { n, step, half } = d.meta, [x0, y0, x1, y1] = man.extent, pos = new Float32Array(n * n * 3), z = new Float32Array(n * n), idx = [];
@@ -91,11 +116,11 @@ export function farScene(d, man, ground) {
   const L = lampsFar(d, height, inside), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(L.at, 3)); lg.setAttribute('lamp', new THREE.BufferAttribute(L.kind, 4, true));
   const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); atNight(land, lamps);
 
-  // distant buildings: one instanced box each, in 3 km squares, so that the ones behind you are skipped
+  // distant buildings: one instanced box each, in squares, so that the ones behind you are skipped
   const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1]) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
   const shown = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = a | 0, j = b | 0, k = j * n + i, h = (q) => pos[q * 3 + 1] < -20 ? 9 : pos[q * 3 + 1]; return (h(k) * (1 - a + i) + h(k + 1) * (a - i)) * (1 - b + j) + (h(k + n) * (1 - a + i) + h(k + n + 1) * (a - i)) * (b - j); };
   const areas = new Map(); order.forEach((i, rank) => { if (inside(d.xy[i * 2], d.xy[i * 2 + 1], -700) && shown(d.xy[i * 2], d.xy[i * 2 + 1]) < .5) return;      // the far land is too coarse for every bay: close by, no house stands in the sea
-    const k = `${Math.floor(d.xy[i * 2] / 3000)},${Math.floor(d.xy[i * 2 + 1] / 3000)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
+    const k = `${Math.floor(d.xy[i * 2] / SQUARE)},${Math.floor(d.xy[i * 2 + 1] / SQUARE)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
   const bm = patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
     key: 'farb', noCityShadow: true, vPars: 'attribute vec4 fa, fs; varying vec4 vB; varying vec3 vL;', vMain: `vec4 own_ = fs * vec4(1., 1., 1., 1. / 997.); float ca_ = cos(fa.w * PI / 255.), sa_ = sin(fa.w * PI / 255.); vec3 q_ = position * vec3(fs.x, fs.y + 3., fs.z); q_.y -= 3.; vL = q_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z); vB = own_;`,
     fPars: 'varying vec4 vB; varying vec3 vL;', fColor: `
@@ -104,12 +129,15 @@ export function farScene(d, man, ground) {
       diffuseColor.rgb = mix(mix(w, roof, top), vec3(.06, .07, .08), wn * .85); rough_ = mix(.85, .25, wn); float on = mix(step(.6, h21(floor(cl) + vB.w * 77.)), .4, smoothstep(.3, .9, max(fw.x, fw.y))); emi = wn * on * uNight * mix(vec3(1., .66, .36), vec3(1., .86, .66), h11(vB.w * 57.)) * mix(.12, .62, pow(h11(vB.w * 173.), 2.)); occ = .85;`,
   });
   // `fa`: place in m, height of the ground in dm, direction in 255 steps of half a turn. `fs`: length, height and width in m, and a number of its own
-  const blocks = new THREE.Group(); for (const list of areas.values()) {
-    const b = new THREE.InstancedBufferGeometry(), A = new Int16Array(list.length * 4), S = new Uint16Array(list.length * 4), bb = new THREE.Box3(), v = new THREE.Vector3(); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
-    list.forEach(([i], k) => { const x = d.xy[i * 2], y = d.g[i] / 10, z = -d.xy[i * 2 + 1], w = d.size[i * 2], l = d.size[i * 2 + 1], r = Math.hypot(w, l) / 2; A.set([x, d.g[i], z, d.a[i]], k * 4); S.set([w, d.h[i], l, i * 7919 % 997], k * 4); bb.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + d.h[i], z + r)); });
-    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; b.boundingBox = bb; b.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); blocks.add(m);
+  const blocks = new THREE.Group(), middle = blocks.userData.middle = new THREE.Vector3(mx, 0, -my);
+  for (const keys of together(areas)) {
+    const parts = keys.map((k) => areas.get(k)), list = parts.flat().sort((a, b) => a[1] - b[1]);
+    const b = new THREE.InstancedBufferGeometry(), A = new Int16Array(list.length * 4), S = new Uint16Array(list.length * 4); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
+    list.forEach(([i], k) => { const x = d.xy[i * 2], z = -d.xy[i * 2 + 1], w = d.size[i * 2], l = d.size[i * 2 + 1]; A.set([x, d.g[i], z, d.a[i]], k * 4); S.set([w, d.h[i], l, i * 7919 % 997], k * 4); });
+    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); fit(m, middle); blocks.add(m);
+    if (parts.length > 1) { shared(m); continue; }
     // the rows come largest first, seen from the middle of the city: from where you are, those below a pixel and a half are left out
-    largest(m, Float64Array.from(list, ([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))), Math.hypot(...bb.getCenter(v).sub(new THREE.Vector3(mx, 0, -my)).toArray()));
+    largest(m, Float64Array.from(list, ([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))));
   }
   return { land, blocks, most: mostOf(blocks) };
 }

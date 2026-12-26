@@ -2,7 +2,12 @@
 // The street lights of the far shore: on dry land, outside the detailed city, in the same places on every visit.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { farScene, lampsFar, wild } from '../src/world/far.js';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { parse } from '../src/city/format.js';
+import { cut } from '../src/world/across.js';
+import { farScene, lampsFar, together, wild } from '../src/world/far.js';
 
 const N = 400, d = { h: new Uint8Array(N), xy: Float32Array.from({ length: N * 2 }, (_, i) => ((i * 7919) % 12000) - 6000) }, sea = (x, y) => (y > 3000 ? -5 : 20), city = (x, y, m) => Math.abs(x) < 1500 - m && Math.abs(y) < 1500 - m;
 test('far lamps stand on land outside the detailed city, 8 m up', () => {
@@ -26,4 +31,33 @@ test('an island without a single mapped building is forest, one with a house on 
   const n = 12, z = new Float32Array(n * n).fill(-5), near = new Float32Array(n * n), at = (i, j) => j * n + i; for (let j = 0; j < n; j++) for (const i of [0, 1, 2]) z[at(i, j)] = 20; near[at(1, 4)] = 90;
   for (const [i, j] of [[5, 5], [6, 5], [6, 6], [11, 0], [0, 0]]) z[at(i, j)] = 30; z[at(9, 9)] = z[at(9, 10)] = 12; near[at(9, 10)] = 60;
   assert.deepEqual([...wild(z, near, n)].sort((a, b) => a - b), [at(11, 0), at(5, 5), at(6, 5), at(6, 6)].sort((a, b) => a - b));
+});
+test('nearly empty squares of the far suburbs share a drawing order with squares close by, and full ones stay as they are', () => {
+  const areas = new Map([['0,0', 5000], ['0,1', 20], ['1,1', 30], ['1,0', 900], ['2,2', 700], ['9,9', 5], ['-3,0', 1400], ['-4,0', 99], ['-4,1', 2]].map(([k, n]) => [k, Array.from({ length: n }, (_, i) => [i, i])])), all = together(areas);
+  assert.deepEqual(all.flat().sort(), [...areas.keys()].sort(), 'every square once'); assert.ok(all.some((g) => g.join() === '0,0') && all.some((g) => g.join() === '9,9')); assert.ok(all.length <= 6, JSON.stringify(all));
+  for (const g of all) { const p = g.map((k) => k.split(',').map(Number)); for (const k of [0, 1]) assert.ok(Math.max(...p.map((q) => q[k])) - Math.min(...p.map((q) => q[k])) <= 2, g.join(' ')); assert.ok(g.length === 1 || g.reduce((n, k) => n + areas.get(k).length, 0) <= 800); }
+});
+// the real houses. less: without those in the area across the harbour, which is drawn in full once it is there
+const at = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, at))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', at))), area = raw('across.bin').meta.area;
+const real = (less) => { const s = farScene(raw('far.bin'), man); if (less) cut(s, area); return s; };
+for (const less of [false, true]) test(`${less ? 'with the area across the harbour cut away, ' : ''}squares that share a drawing order hide none of their houses for a moment: whatever a square would show by itself is there, and no view takes more drawing orders than one for each square`, () => {
+  const { blocks } = real(less), [x0, y0, x1, y1] = man.extent, mid = new THREE.Vector3((x0 + x1) / 2, 0, -(y0 + y1) / 2), v = new THREE.Vector3(), squares = new Map();
+  for (const m of blocks.children) { const { fa, fs } = m.geometry.attributes; for (let i = 0; i < fa.count; i++) {
+    const x = fa.getX(i), y = fa.getY(i) / 10, z = fa.getZ(i), k = `${Math.floor(x / 3000)},${Math.floor(-z / 3000)}`, r = Math.hypot(fs.getX(i), fs.getZ(i)) / 2; if (!squares.has(k)) squares.set(k, { box: new THREE.Box3(), all: [] }); const q = squares.get(k);
+    q.box.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + fs.getY(i), z + r)); q.all.push([m.userData.ranks[i], new THREE.Vector3(x, y, z), Math.sqrt(fs.getY(i) * Math.sqrt(fs.getX(i) * fs.getZ(i))) / Math.hypot(x - mid.x, z - mid.z)]);
+  } }
+  for (const q of squares.values()) { q.all.sort((a, b) => a[0] - b[0]); q.ball = q.box.getBoundingSphere(new THREE.Sphere()); q.far = Math.max(1500, q.box.getCenter(v).sub(mid).length()); } assert.ok(blocks.children.length < squares.size * .75, 'nearly empty squares go together');
+  const look = (x, y, up, way, tall = 1080) => {
+    const camera = new THREE.PerspectiveCamera(62, 16 / 9, .1, 1e5), a = way * Math.PI / 180; camera.position.set(x, up, -y); camera.lookAt(x + Math.cos(a), up, -y - Math.sin(a)); camera.updateMatrixWorld();
+    const seen = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), dot = 2 / (camera.projectionMatrix.elements[5] * tall), drawn = new Set(), alone = new Set(); let orders = 0, before = 0;
+    for (const m of blocks.children) { const g = m.geometry; if (!seen.intersectsSphere(g.boundingSphere)) continue; m.onBeforeRender({ tall }, null, camera, g); if (g.instanceCount) orders++; for (let i = 0; i < g.instanceCount; i++) drawn.add(m.userData.ranks[i]); }
+    for (const q of squares.values()) if (seen.intersectsSphere(q.ball)) { before++; const least = 1.5 * dot * Math.max(1, q.box.distanceToPoint(camera.position)) / q.far; let a = 0, z = q.all.length; while (a < z) { const k = (a + z) >> 1; if (q.all[k][2] >= least) a = k + 1; else z = k; } for (const [rank, p] of q.all.slice(0, a)) if (seen.containsPoint(p)) alone.add(rank); }
+    assert.ok(orders <= before, `${orders} orders for ${before} squares at ${x}, ${y} to ${way}`); assert.equal([...alone].filter((r) => !drawn.has(r)).length, 0, `houses missing at ${x}, ${y} to ${way}`);
+  };
+  look(512, 1248, 85, 67.5); for (let x = -2560; x <= -2540; x++) look(x, -3200, 85, 0);      // a hundred houses jumped up here once from one metre to the next
+  for (const [x, y, up] of [[0, 0, 85], [-1700, 1900, 40], [1500, -2500, 60], [-300, 700, 300], [2500, 500, 5]]) for (let way = 0; way < 360; way += 30) for (const tall of [1080, 780]) look(x, y, up, way, tall);
+});
+test('a level draws the same distant houses whether it was chosen before or after some were cut away, and also when somebody comes back to it', () => {
+  const how = ({ blocks }) => blocks.children.map((m) => [m.visible, m.userData.most, m.userData.ranks[0]]), a = real(false), b = real(true); a.most(6000); cut(a, area); b.most(6000); const first = how(b); assert.deepEqual(how(a), first);
+  for (const m of a.blocks.children) assert.ok(m.userData.ranks.subarray(0, m.userData.most).every((q) => q < 6000), 'only houses of this level'); a.most(8000); a.most(6000); assert.deepEqual(how(a), first);
 });
