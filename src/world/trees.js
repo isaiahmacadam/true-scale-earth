@@ -287,6 +287,7 @@ const DARK = (leaves) => `float red_ = step(1.5, mod(vSeed, 4.)) * (1. - con) * 
 // What the corners of a far tree's picture hand on to its dots: the same numbers for the whole tree, or nearly. Some phones can hand on 60 of them at most, and these are 42 with the four of the shadow map.
 // The height on the picture already travels in its texture coordinates. That leaves room for the share of the model.
 const CARDS = `varying float vSide, vTall, vSeed, vKind, vFar, vWide; varying vec2 vNow; varying vec3 vTo, vPetal; varying vec4 vTurn; uniform vec4 uKind[${3 * VARIANTS.length}]; flat varying float vFade; ${LIT}`;      // vKind: twice its kind, and one more if its picture is turned around. vFar: how far away it is
+const HIGH_CARDS = `varying float vSide, vUp, vTall, vSeed, vKind, vFar, vWide; varying vec2 vNow; varying vec3 vTo, vPetal; varying vec4 vTurn; uniform vec4 uKind[${3 * VARIANTS.length}]; uniform float uTreeNear; ${LIT}`;
 
 // The trunk on the picture of a tree, lit and coloured like the model's. Its normals say which way round the bark runs: seen from another side another part of it shows, the same as on the model
 const TRUNK = `vec3 round_ = normalize(rt_ * ln.x + vec3(0., ln.y, 0.) + vTo * sqrt(max(.02, 1. - dot(ln.xy, ln.xy)))); float turn_ = fract((atan(-round_.z, round_.x) / 6.28319 - fract(vSeed)) + .5) - .5; at_ = vec2(abs(turn_) * 6.28319 * wide_ * uKind[line_ + 2].x, vUp * wide_ * uKind[line_ + 2].y + fract(vSeed) * 7.);
@@ -312,38 +313,66 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     const uni = `uniform float uTime, uRain;\n${GUST}\n`;
     // The lighter start on a phone has just one sample to a dot: there a dot has a leaf or it has none.
     const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
+    this.high = this.wantHigh = false;
     const edge = { uTreeNear: this.reachU, uTreeBand: this.band, uTreeMove: this.motion, uTreeRest: this.rest };
     const DOT = fine ? PATCHES : SINGLE, CHANGE = share(fine);
     if (fine) {
       const view = new THREE.Vector4();
       edge.uTreeScreen = { get value() { return renderer.getCurrentViewport(view); } };
     }
-    const leafMat = this.leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'leaf', vEnd: fine ? RELIEF : '', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}${CHANGE} flat varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${MODEL} if (pick < 0. && (vFade - 1.) * uTreeBand < 35. * vHue) transformed = vec3(0.);`, fPars: DOT + 'const float stem_ = 0.; flat varying float vFade;' + leafPars + TONE,
+    // On High a pattern of dots is visible across a changing crown. Keep its two stages of 7 m
+    // each. Reuse the materials when changing level so every tile and both sets of models switch
+    // together. Both programs need the same uniform table when Three reuses a cached program.
+    this.forms = [];
+    const tree = (mat, form, count = false) => {
+      const set = (high) => {
+        const h = form(high);
+        if (high) h.key += ' high';
+        patch(mat, h);
+        if (count) counted(mat);
+        mat.needsUpdate = true;
+      };
+      this.forms.push(set); set(false); return mat;
+    };
+    const blend = `vFade = 1. - smoothstep(uTreeNear - ${SWAP * .5}., uTreeNear, distance(cameraPosition, ip_));${soft ? '' : ' if (vFade < .02 + .97 * fract(pk_ * 57.3 + .37)) transformed = vec3(0.);'}`;
+    const leaves = `${MODEL} if (pick < 0. && (vFade - 1.) * uTreeBand < 35. * vHue) transformed = vec3(0.);`;
+    const leafMat = this.leafMat = tree(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), (high) => ({
+      key: 'leaf', vEnd: fine && !high ? RELIEF : '', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)',
+      vPars: `${uni}${high ? 'uniform float uTreeNear; varying float vFade;' : `${CHANGE} flat varying float vFade;`} ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`,
+      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${high ? blend : leaves}`,
+      fPars: (high ? 'varying float vFade;' : DOT + 'const float stem_ = 0.; flat varying float vFade;') + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .35);',
       after: (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat con_ = step(.5, vMapUv.x);'); q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `float there_ = con_ > .5 ? alphaTest : ${THERE}; float edge_ = smoothstep(there_ - .08, there_ + max(fwidth(diffuseColor.a), .08), diffuseColor.a);
           // further off a leaf is smaller than a dot of the picture: then the spray covers its share of each dot
           vec2 dx_ = dFdx(vMapUv), dy_ = dFdy(vMapUv), px_ = (abs(dx_) + abs(dy_)) * 1024.; edge_ = mix(edge_, min(1., diffuseColor.a * (con_ > .5 ? 1.6 : 2.2 * vFill)), smoothstep(6., 20., max(px_.x, px_.y)));
           // a spray seen from its edge is a flat picture squeezed into long streaks: it makes room for the others
-          if (con_ < .5) edge_ *= smoothstep(.09, .19, abs(dx_.x * dy_.y - dx_.y * dy_.x) / (dot(dx_, dx_) + dot(dy_, dy_))); ${GIVE} ${soft ? `${SOFT('edge_')} ${CLOSE}` : 'if (edge_ < .5) discard; diffuseColor.a = 1.;'}`); },
-    });
+          if (con_ < .5) edge_ *= smoothstep(.09, .19, abs(dx_.x * dy_.y - dx_.y * dy_.x) / (dot(dx_, dx_) + dot(dy_, dy_))); ${high ? '' : GIVE + ' '}${soft ? `${SOFT(high ? 'edge_ * vFade' : 'edge_')} ${CLOSE}` : 'if (edge_ < .5) discard; diffuseColor.a = 1.;'}`); },
+    }));
     // Bark lies along the branch it grows on, so it is laid out by the angle around the branch and the way along it. Both halves of a branch mirror
     // each other, which leaves no seam anywhere. The relief is the one worked out for the picture of the bark: taken from its brightness, dot by dot, it broke into squares.
-    const woodMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), { key: 'wood', vEnd: fine ? RELIEF : '', uniforms: edge, shadowAt: 'vW + vec3(0., 9., 0.)', vPars: `${uni}${CHANGE} attribute vec4 grain;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\nvarying float vSeed, stem_; flat varying float vFade; varying vec4 vGrain;`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_; vGrain = grain; stem_ = step(dot(position.xz, position.xz), ${BOLE} * ${BOLE}); ${MODEL}
+    const woodMat = tree(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), (high) => ({
+      key: 'wood', vEnd: fine && !high ? RELIEF : '', uniforms: edge, shadowAt: 'vW + vec3(0., 9., 0.)',
+      vPars: `${uni}${high ? 'uniform float uTreeNear;' : CHANGE} attribute vec4 grain;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${high ? 'varying float vSeed;' : 'varying float vSeed, stem_; flat varying float vFade;'} varying vec4 vGrain;`,
+      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_; vGrain = grain;${high ? '' : ` stem_ = step(dot(position.xz, position.xz), ${BOLE} * ${BOLE}); ${MODEL}`}
 #ifdef USE_INSTANCING
-vGrain.zw *= length(instanceMatrix[0].xyz);
+vGrain.zw *= length(instanceMatrix[0].xyz);${high ? ' if (distance(cameraPosition, ip_) > uTreeNear) transformed = vec3(0.);      // from here on the picture of the tree shows its trunk, never both' : ''}
 #endif
-`, fPars: `${DOT} varying float vSeed, stem_; flat varying float vFade; varying vec4 vGrain; ${BARK} ${BARKED}`, fColor: `float far_ = distance(vW, cameraPosition); vec2 at_ = vec2(abs(atan(vGrain.y, vGrain.x)) * vGrain.w * ${LAID[0]}, vGrain.z * ${LAID[1]} + vSeed * 7.); diffuseColor.rgb = barked(diffuseColor.rgb, texture(uSurf, ${BARK_AT}).rgb, texture(uSurf, ${BARK_MOSS}).g, vSeed, N, far_); occ = ${CROWN('vW + N * 3. + vec3(0., 3., 0.)')} * .95; bounce_ = .5; occS = .3;`,
-      fNormal: `if (far_ < 30.) { vec3 sx_ = dFdx(vW), sy_ = dFdy(vW), r1_ = cross(sy_, N), r2_ = cross(N, sx_), way_ = (dFdx(vGrain.z) * r1_ + dFdy(vGrain.z) * r2_) * sign(dot(sx_, r1_)); way_ *= inversesqrt(max(dot(way_, way_), 1e-20)); vec2 cut_ = (texture(uSurfN, vec3(at_, 14.)).xy * 2. - 1.) * (.55 - .55 * smoothstep(8., 30., far_)); normal = normalize((viewMatrix * vec4(N + cross(way_, N) * cut_.x * sign(vGrain.y) + way_ * cut_.y, 0.)).xyz); } ${GIVE}` });
+`,
+      fPars: `${high ? 'varying float vSeed;' : `${DOT} varying float vSeed, stem_; flat varying float vFade;`} varying vec4 vGrain; ${BARK} ${BARKED}`,
+      fColor: `float far_ = distance(vW, cameraPosition); vec2 at_ = vec2(abs(atan(vGrain.y, vGrain.x)) * vGrain.w * ${LAID[0]}, vGrain.z * ${LAID[1]} + vSeed * 7.); diffuseColor.rgb = barked(diffuseColor.rgb, texture(uSurf, ${BARK_AT}).rgb, texture(uSurf, ${BARK_MOSS}).g, vSeed, N, far_); occ = ${CROWN('vW + N * 3. + vec3(0., 3., 0.)')} * .95; bounce_ = .5; occS = .3;`,
+      fNormal: `if (far_ < 30.) { vec3 sx_ = dFdx(vW), sy_ = dFdy(vW), r1_ = cross(sy_, N), r2_ = cross(N, sx_), way_ = (dFdx(vGrain.z) * r1_ + dFdy(vGrain.z) * r2_) * sign(dot(sx_, r1_)); way_ *= inversesqrt(max(dot(way_, way_), 1e-20)); vec2 cut_ = (texture(uSurfN, vec3(at_, 14.)).xy * 2. - 1.) * (.55 - .55 * smoothstep(8., 30., far_)); normal = normalize((viewMatrix * vec4(N + cross(way_, N) * cut_.x * sign(vGrain.y) + way_ * cut_.y, 0.)).xyz); }${high ? '' : ' ' + GIVE}` }));
     // Branches and twigs show where leaves are missing. Most are thinner than a pixel, so they are blended with what stands behind them: any test for "there or not" turns them into grains.
-    const fineMat = patch(new THREE.MeshStandardMaterial({ map: this.map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .9 }), {
-      key: 'twigs', vEnd: fine ? RELIEF : '', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)', vPars: `${uni}${CHANGE} flat varying float vFade; varying float vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vShade = shade; vSeed = sd_; ${MODEL}`,
-      fPars: `${DOT} const float stem_ = 0.; flat varying float vFade; varying float vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`, fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);
+    const fineMat = tree(new THREE.MeshStandardMaterial({ map: this.map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .9 }), (high) => ({
+      key: 'twigs', vEnd: fine && !high ? RELIEF : '', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)',
+      vPars: `${uni}${high ? 'uniform float uTreeNear; varying float vFade,' : `${CHANGE} flat varying float vFade; varying float`} vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`,
+      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vShade = shade; vSeed = sd_; ${high ? `vFade = 1. - smoothstep(uTreeNear - ${SWAP}., uTreeNear - ${SWAP * .5}., distance(cameraPosition, ip_));` : MODEL}`,
+      fPars: `${high ? 'varying float vFade,' : `${DOT} const float stem_ = 0.; flat varying float vFade; varying float`} vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`,
+      fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);
       if (bud_.a > .01) { vec2 q_ = (vMapUv - vec2(${SPRAY[0]}, ${SPRAY[1]})) / ${SPRAY[2]}; float near_ = smoothstep(.03, .3, textureLod(map, vMapUv, 3.5).a) * step(.01, q_.x) * step(q_.x, .99) * step(.01, q_.y), b_ = near_ * buds(q_ + fract(vSeed * 7.), bud_.a * .8), a_ = b_ + diffuseColor.a * (1. - b_); diffuseColor.rgb = mix(diffuseColor.rgb, bud_.rgb * mix(.75, 1.2, fract(vSeed * 13.)), b_ / max(a_, .01)); diffuseColor.a = a_; }
-      if (diffuseColor.a < .01) discard; ${GIVE} occ = mix(.7, 1., vShade) * ${CROWN('vW')}; occS = .2; gloss = .3;`,
+      ${high ? 'diffuseColor.a *= vFade; if (diffuseColor.a < .01) discard;' : `if (diffuseColor.a < .01) discard; ${GIVE}`} occ = mix(.7, 1., vShade) * ${CROWN('vW')}; occS = .2; gloss = .3;`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .4);',
-    });
+    }));
     this.near = models.map((m) => [new Pool(scene, m.leaf, leafMat, 260, { covers: true }), new Pool(scene, m.wood, woodMat, 260, { stays: true }), ...(m.fine ? [new Pool(scene, m.fine, fineMat, 260)] : [])]);
     // the shadow follows the season too
     const dark = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .42, side: THREE.DoubleSide }); dark.customProgramCacheKey = () => 'leafshade';
@@ -355,36 +384,40 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     // one card per tree, turned to the viewer in the vertex shader
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); this.card.setIndex([0, 1, 2, 0, 2, 3]);      // which of its corners
     // `cover` has already written down how far away its closed dots are. The faint ones must not do so too: two groups that meet have no right order, and a faint edge would leave a black hole.
-    this.farMat = patch(new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, depthWrite: false, roughness: .85 }), {
-      key: 'treecard', uniforms: { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() } }, vBegin: true, light: PLAIN('(trunk_ > .01 ? mix(vLit.z, cityShadow(vW + vec3(0., 9., 0.)), trunk_) : vLit.z)', '.25 * (1. - trunk_)'),
-      vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; ${CHANGE} ${CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
+    const picture = { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() }, uToSun: U.uSun };
+    this.farMat = tree(new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, depthWrite: false, roughness: .85 }), (high) => ({
+      key: 'treecard', uniforms: picture, vBegin: true, light: PLAIN('(trunk_ > .01 ? mix(vLit.z, cityShadow(vW + vec3(0., 9., 0.)), trunk_) : vLit.z)', '.25 * (1. - trunk_)'),
+      vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; ${high ? HIGH_CARDS : CHANGE + ' ' + CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
       // the card faces the viewer from above as well, as tall as the tree looks from there. Seen from below it stands upright, or a tall tree close by would lift its foot off the ground; clusters lie behind each other, so half of them fill more than half the crown
       vMain: `${UNPACK} int i_ = int(dim.y + .5); vec4 is_ = uKind[i_ * 3]; vTall = at.w; vSeed = dim.z; vWide = dim.x; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vTo = to_;
-        dn_ = distance(cameraPosition, at.xyz); vFar = dn_; vFade = treeShare((uTreeNear - dn_) / uTreeBand, at.xyz); float show_ = 1. - step(1., vFade), flat_ = at.w * length(to_.xz), depth_ = min(at.w, (is_.y > .5 ? 3. : 1.5) * dim.x);
+        dn_ = distance(cameraPosition, at.xyz); vFar = dn_; ${high ? `float show_ = step(uTreeNear - ${SWAP}., dn_), tall_ = at.w * length(vec2(length(to_.xz), to_.y * min(1., (is_.y > .5 ? 3. : 1.5) * dim.x / at.w)));` : `vFade = treeShare((uTreeNear - dn_) / uTreeBand, at.xyz); float show_ = 1. - step(1., vFade), flat_ = at.w * length(to_.xz), depth_ = min(at.w, (is_.y > .5 ? 3. : 1.5) * dim.x);
         // Turn the crown about its own centre. Looking straight down, the stem is below that centre even on a tree with all its boughs low down.
         vec2 crownSize_ = uKind[i_ * 3 + 2].zw; float steep_ = smoothstep(.5, 1., to_.y), tall_ = length(vec2(flat_, to_.y * mix(depth_, dim.x * crownSize_.x, steep_)));
-        mid_ += ut_ * (flat_ - tall_) * crownSize_.y * steep_;
+        mid_ += ut_ * (flat_ - tall_) * crownSize_.y * steep_;`}
         // Its corner, and how far that has to move so that both its sides lie a dot and a half further out: at that size a dot takes in what lies around it. A tree the other way round has its corners in the other order
         float flip_ = step(.5, fract(vSeed * 17.3)); int c_ = int(position.x + .5), all_ = i_ * 4; if (flip_ > .5) c_ = 3 - c_; vKind = float(i_ * 2) + flip_; vec2 size_ = vec2(2. * dim.x, ${FRAME} * tall_), cut_ = uCut[all_ + c_], in_ = normalize((cut_ - uCut[all_ + (c_ + 3) % 4]) * size_), on_ = normalize((uCut[all_ + (c_ + 1) % 4] - cut_) * size_), a_ = vec2(in_.y, -in_.x), b_ = vec2(on_.y, -on_.x);
-        cut_ = clamp(cut_ + (a_ + b_) / (1. + dot(a_, b_)) * dn_ * ${OUT} / projectionMatrix[1][1] / size_, 0., 1.);
+        cut_ = clamp(cut_ + (a_ + b_) / (1. + dot(a_, b_)) * dn_ * ${OUT} / projectionMatrix[1][1] / size_, 0., 1.);${high ? ` vUp = cut_.y * ${FRAME} - ${BELOW};` : ''}
         transformed = mid_ + (rt_ * (cut_.x * 2. - 1.) * (1. - 2. * flip_) * dim.x + ut_ * (cut_.y - .5) * size_.y + to_ * dim.x * .18) * show_; transformed.xz += lean(at.xz, at.w) * cut_.y * cut_.y * show_; objectNormal = to_;
         vMapUv = vec2((float(i_) + cut_.x) / ${VARIANTS.length}., cut_.y); vTurn = season(vSeed, 0); vec4 bl_ = season(vSeed, 1); vPetal = bl_.w > .005 ? bl_.rgb : season(vSeed, 4).rgb; vNow = (1. - pow(1. - vec2(season(vSeed, 2).x, bl_.w), vec2(mix(1.18, .65, is_.x), 1.6))) * vec2(1., .9 * (1. - season(vSeed, 2).w)); transformed -= modelMatrix[3].xyz;`,
       vEnd: `if (show_ > 0.) { vSide = dot(vW - at.xyz, rt_) / vTall * 1.6; float open_ = ${CROWN('at.xyz + vec3(0., vTall * .6 + 4., 0.)')}; ${ONCE('at.xyz + vec3(0., vTall * 1.05, 0.)')} }`,
-      fPars: DOT + CARDS + 'uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
+      fPars: (high ? HIGH_CARDS : DOT + CARDS) + 'uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
       // The pictures hold colour times cover, so that every size of them has the right average. Leaves, bare branches and blossom lie above each other;
       // the second picture says when each cluster of leaves turns, as on the model close by. Far off, where a cluster is smaller than a pixel, the three are mixed.
       // Conifers have no blossom: their third picture is the tree from above, where its whorls close the gaps between them.
       after: (q) => {
         // A crown is round, and the part of it that the sun reaches lies towards the sun and the viewer. Asked on the flat picture, through the middle of the tree, a forest lay deep in its own shade
-        // Under cloud the light falls from overhead. Keep the same height as the leaves instead of
-        // reaching towards a hidden sun, often into a gap between the trees.
+        // High samples towards the sun. On the other levels, when clouds cover the sun, look
+        // straight up so the sample stays in the crown instead of a gap between trees.
+        if (high) q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uToSun;');
         q.vertexShader = q.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
-          vSunShadowWorldPosition.xyz += (uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled()) + to_ * .2) * dim.x;
+          vSunShadowWorldPosition.xyz += (${high ? 'uToSun * mix(1.1, 1.9, is_.x) * step(.02, uToSun.y)' : 'uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled())'} + to_ * .2) * dim.x;
           #endif`);
         const S = this.counts ? ', soft_' : '';
-        q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0., trunk_ = 0.;
-          int kind_ = int(vKind + .5), line_ = kind_ / 2 * 3; vec4 is_ = uKind[line_], more_ = uKind[line_ + 1]; float flip_ = 1. - 2. * float(kind_ % 2), above_ = smoothstep(.2, .55, abs(vTo.y)), wide_ = vWide * more_.w;
+        const keep = this.counts ? '' : high ? 'if (pic_.a * fade_ < .03) discard;' : 'if (pic_.a < .03) discard;';
+        const fade = high ? ` * mix(fade_, smoothstep(uTreeNear - ${SWAP * .4}, uTreeNear, vFar), trunk_)` : '';
+        q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float ${high ? 'solid_ = 0.; float' : `vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0.,`} trunk_ = 0.;
+          int kind_ = int(vKind + .5), line_ = kind_ / 2 * 3; vec4 is_ = uKind[line_], more_ = uKind[line_ + 1]; float flip_ = 1. - 2. * float(kind_ % 2), above_ = smoothstep(.2, .55, abs(vTo.y)), ${high ? `fade_ = smoothstep(uTreeNear - ${SWAP}., uTreeNear - ${SWAP * .5}., vFar), ` : ''}wide_ = vWide * more_.w;
           float con = is_.x, high_ = is_.y * above_, full_ = 1., petal_ = 0., dense_ = is_.z, old_ = is_.w, airy_ = more_.x; vec3 kinds_ = mix(mix(vec3(1.3, .98, 1.), vec3(1.3, .86, .83), dense_), vec3(1.3, 1.1, 1.08), old_);      // how much light comes through the needles, and how much of the sun and of the sky stays on them
           bool leaves_ = vNow.x > .004, blooms_ = vNow.y > .005, bare_ = vNow.x < .995;      // the same for the whole card, so the card's pictures are looked up only where they show
           if (leaves_) {
@@ -409,8 +442,8 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
           // The trunk, and where leaves are out the limbs between them: here the card shows the same bark as the model, and comes only as the model goes. In leaf wood is told by its colour,
           // more red than green, with soft edges. A bare tree has no such picture, only the mark of wood, and at its edge a dot is half wood, half nothing (.5)
           trunk_ = max(trunk_ * full_, smoothstep(.9, .99, (tn.b - .5 * (1. - solid_)) / max(solid_, .1)) * step(.1, solid_) * (1. - smoothstep(base_, base_ + .12, vUp))) * (1. - high_);
-          ${this.counts ? '' : 'if (pic_.a < .03) discard;'} ${TAKE}
-          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1., ${FIRM}, smoothstep(${THIN}, vFar)) * mix(1.08, 1., con * full_))); ${CLOSE}`);
+          ${keep}${high ? '' : ' ' + TAKE}
+          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1., ${FIRM}, smoothstep(${THIN}, vFar)) * mix(1.08, 1., con * full_))${fade}); ${high ? (this.counts ? ' ' : 'if (diffuseColor.a < .01) discard; ') : ''}${CLOSE}`);
       },
       // The numbers from here on are measured, not chosen. Each part of the light has to be as strong as on the model by itself: the sun, the sky, what shines through the leaves, and what
       // they mirror of both. Only their sum was right once, for a tree alone in the open: 1.7 times too much sky made up for the sun, and hardly anything was mirrored. So in a forest, and against
@@ -425,7 +458,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       emi += uSunCol * (.001 + .009 * against_ * against_ * against_ * against_) * mix(.35, 1., noon_) * (1. - full_) * (1. - con) * (1. - petal_) * step(trunk_, .01) * vLit.z;
       ${TRUNK}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(fN, 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .25 * (1. - trunk_));',
-    }); if (this.counts) counted(this.farMat);
+    }), this.counts);
     this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
     // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
     const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at_', new THREE.InstancedBufferAttribute(new Int16Array(FIRST * 4), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(new Uint16Array(FIRST * 4), 4)); g.instanceCount = 0;
@@ -495,7 +528,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
 
   // the nearest trees of the groups, those that are pictures. A group is in order from where it was put in order, so its end is enough
   nearest(x, y, up, R) {
-    if (this.counts) return; const start = R - this.band.value, l = [], { at_: A, dim_: D } = this.first.attributes, mx = Math.round(x), mz = Math.round(-y); for (const lot of this.lots) {
+    if (this.counts) return; const start = R - (this.high ? SWAP : this.band.value), l = [], { at_: A, dim_: D } = this.first.attributes, mx = Math.round(x), mz = Math.round(-y); for (const lot of this.lots) {
       const { n, at, from, step, X, Z } = lot; if (!from) continue; const far = WOODS + Math.hypot(x - from[0], y - from[1]); for (let i = n - 1; i >= 0; i--) { const u = at[i * 4] * step + X, w = at[i * 4 + 2] * step + Z; if (Math.hypot(u - from[0], w + from[1]) >= far) break; const d = Math.hypot(u - x, w + y, at[i * 4 + 1] * step - up); if (d > start && d < WOODS) l.push([d, i, lot]); }
     }
     l.sort((a, b) => a[0] - b[0]); if (l.length > FIRST) l.length = FIRST; this.middle.set(mx, 0, mz); l.forEach(([, i, { at, dim, step, X, Z }], k) => { for (let q = 0; q < 4; q++) { A.array[k * 4 + q] = at[i * 4 + q]; D.array[k * 4 + q] = dim[i * 4 + q]; } A.array[k * 4] += Math.round((X - mx) / step); A.array[k * 4 + 2] += Math.round((Z - mz) / step); });
@@ -505,12 +538,17 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   // Puts one tree among the models. How bare it is today decides what is drawn of it: leaves, twigs or both.
   plant([x, y, z, h, r, k], turn = 0, close = true, near = this.near) {
     const [leaf, wood, fine] = near[this.variant(x, y, k, h / r)], s = this.seed(x, y), red = (k & 8 ? 2 : 0) + (k >> 8) * 4, t = this.season.image.data, share = (row, q) => { const i = ((row * KINDS.length) + (k >> 8)) * 4 + q, late = i + ROWS * KINDS.length * 4; return t[i] + (t[late] - t[i]) * s; }, a = s * 6.283 + turn;
-    // Decide which dots to keep from the same rounded root as the picture. The model itself stays at its exact place.
-    const X = Math.round(x / FINE) * FINE, Y = Math.round(z / FINE) * FINE, Z = Math.round(-y / FINE) * FINE;
-    // Round twice as in UNPACK. Across a wrap in leafTone the smallest difference can change .74 to 1.26.
-    const colour = Math.fround(Math.fround(Math.round(s * 65535) / 65535) + red), tone = [colour, X, Y, Z];
+    let tone, bark;
+    if (this.high) { tone = [s + red, 0, 0, 1]; bark = [s, 0, 0, 1]; }
+    else {
+      // Decide which dots to keep from the same rounded root as the picture. The model itself stays at its exact place.
+      const X = Math.round(x / FINE) * FINE, Y = Math.round(z / FINE) * FINE, Z = Math.round(-y / FINE) * FINE;
+      // Round twice as in UNPACK. Across a wrap in leafTone the smallest difference can change .74 to 1.26.
+      const colour = Math.fround(Math.fround(Math.round(s * 65535) / 65535) + red);
+      tone = [colour, X, Y, Z]; bark = [colour - red, X, Y, Z];
+    }
     if (!fine || share(2, 0) > .08 || share(1, 3) > .01) leaf.put(x, y, z, a, r, h, r, tone, 0, close);
-    wood.put(x, y, z, a, r, h, r, [colour - red, X, Y, Z], 0, close);
+    wood.put(x, y, z, a, r, h, r, bark, 0, close);
     if (fine && share(2, 0) < .97) fine.put(x, y, z, a, r, h, r, tone, 0, close);
   }
 
@@ -531,10 +569,11 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   // between them and that line the pictures stand in, so nothing thins out, however fast somebody goes. The line gives way at once and comes back slowly, only after
   // it had room for a while. Otherwise it would go to and fro with every list, and the trees there with it. Other models, as Ultra brings them, can't wait, nor can a jump.
   within(x, y, up) {
-    const way = () => Math.hypot(x - this.at[0], y - this.at[1], up - this.up); if (this.stocked !== this.near || way() > FAST) this.update(x, y, up);
+    const way = () => Math.hypot(x - this.at[0], y - this.at[1], up - this.up); if (this.wantHigh !== this.high || this.stocked !== this.near || way() > FAST) this.update(x, y, up);
     const line = this.full?.shown ?? this.edge, need = Math.max(0, line - this.ready + way());
     if (need >= this.back) { this.back = need; this.hold = HOLD; } else if (this.hold > 0) this.hold--; else this.back = Math.max(need, this.back - EASE);
     const reach = this.reachU.value = Math.max(0, line - this.back);
+    if (this.high) return;
     // Aim for half a second in flight, inside the models we already have. The edge can move too.
     // Ease changes of speed or an entire row could change at once. Keep the closest trees fully modelled.
     const now = U.uTime.value, dt = now - this.when, width = this.band.value;
@@ -565,6 +604,16 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   }
 
   update(x, y, up = 0) {
+    // Switch only when the new list is made. Until then even a paused view uses the
+    // previous tree positions, colours, depth passes and program as a set.
+    if (this.wantHigh !== this.high) {
+      this.high = this.wantHigh;
+      for (const set of this.forms) set(this.high);
+      cover(this.leafMat).needsUpdate = cover(this.farMat).needsUpdate = true;
+      if (this.acrossMat) this.acrossMat.needsUpdate = cover(this.acrossMat).needsUpdate = true;
+      this.band.value = SWAP; this.when = undefined; this.motion.value.set(1, 0); this.rest.value.set(0, 0, 0, 0);
+      this.version = -1;
+    }
     this.fall(x, y); this.arrange(x, y);
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
     if (this.stocked !== this.near || this.level !== this.reach || !(Math.hypot(x - this.at[0], y - this.at[1], up - this.up) <= FAST)) this.back = this.hold = 0; this.level = this.reach;      // after a jump, a setting or other models everything is new, so the line stands where it belongs

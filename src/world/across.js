@@ -156,7 +156,7 @@ function queue(m, { at, dim, look }, least, turn) {
 // The city hides a card where its modelled tree stands, close to the viewer; here there is only the card. Called from across(), which lets go
 // of the file at the end: called from woods(), it becomes a part of it in the finished build, and holds on to 10 MB.
 function cards(trees) {
-  const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.uniforms.uTreeStep = { value: COARSE }; }; mat.customProgramCacheKey = () => trees.farMat.customProgramCacheKey(); return mat;      // the same program, with other numbers
+  const mat = trees.acrossMat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.uniforms.uTreeStep = { value: COARSE }; }; mat.customProgramCacheKey = () => trees.farMat.customProgramCacheKey(); return mat;      // the same program, with other numbers
 }
 
 function woods({ txy, tz, th, tr, tk }, trees, mat, least) {

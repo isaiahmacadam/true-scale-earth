@@ -1,22 +1,30 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { Scene, ShaderLib } from 'three';
+import { cover } from '../src/core/cover.js';
 import { U } from '../src/core/shared.js';
 import { rule } from './glsl.js';
 
 // Let the game assemble its materials and depth passes. No leaf drawings, models or renderer needed.
 const hook = registerHooks({ load(url, context, next) {
   const file = next(url, context);
+  if (url.endsWith('/world/across.js')) file.source = file.source.toString() + '\nexport { cards };';
   if (url.endsWith('/world/trees.js')) file.source = file.source.toString()
+    .replace('import { U, patch }', 'import { U, patch as shared }')
     .replace('this.map = leafTexture()', 'this.map = new THREE.Texture()')
-    .replace('VARIANTS.map(([k, s]) => model(k, s))', '[{ leaf: new THREE.BufferGeometry(), wood: new THREE.BufferGeometry(), fine: new THREE.BufferGeometry() }]')
+    .replace('VARIANTS.map(([k, s]) => model(k, s))', 'VARIANTS.map(() => ({ leaf: new THREE.BufferGeometry(), wood: new THREE.BufferGeometry(), fine: new THREE.BufferGeometry() }))')
     .replace('this.bake(renderer, models);', 'this.atlas = this.atlasN = new THREE.Texture();')
-    .replace('new Litter()', 'null');
+    .replace('new Litter()', 'null') + `
+      export const hooks = new WeakMap();
+      function patch(m, h) { hooks.set(m, h); return shared(m, h); }`;
   return file;
 } });
-const { Trees, model: grow, VARIANTS, SHAPES } = await import('../src/world/trees.js');
+const { cards } = await import('../src/world/across.js');
+const { Trees, model: grow, VARIANTS, SHAPES, hooks } = await import('../src/world/trees.js');
 hook.deregister();
 
 const make = fine => new Trees({ getContext: () => ({ getParameter: () => 1 }), getCurrentViewport: v => v.set(0, 0, 1600, 900) }, new Scene(), 128, fine);
@@ -293,4 +301,78 @@ test('the trunk changes as a piece on every tree, in leaf and bare', () => {
       }
     }
   }
+});
+
+// Fingerprint just the text supplied by trees.js, including its edits to the map, shadow
+// and alpha tests. Changes to Three or the general light of the city need no new numbers.
+function fingerprint(mat) {
+  const { vPars, vMain, vEnd, fPars, fColor, fNormal, shadowAt, light, after } = hooks.get(mat);
+  const s = { vertexShader: '#include <common>\n#include <shadowmap_vertex>', fragmentShader: '#include <map_fragment>\n#include <alphatest_fragment>' };
+  after?.(s);
+  const text = [vPars, vMain, vEnd || '', fPars, fColor, fNormal, shadowAt, light, s.vertexShader, s.fragmentShader];
+  return createHash('sha256').update(JSON.stringify(text)).digest('hex').slice(0, 20);
+}
+
+test('High keeps the two stages of 7 m each, at any speed, including a change of level mid-ride', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /function applyQuality\([^]*?quality = pace\.name;[^]*?trees\.wantHigh = quality === 'high';/);
+  assert.match(main, /high: \{[^{}]*\breach: 1,/);
+  const before = U.uTime.value;
+  try {
+    for (const fine of [false, true]) {
+      const trees = make(fine), root = new Float32Array([55.013, 3.174, 2.015, 12, 4, 8]), tile = trees.tileMesh(root), shore = cards(trees);
+      trees.tileMesh(new Float32Array([47, 0, 2, 12, 4, 0, 48, 0, 2, 12, 4, 0, 49, 0, 2, 12, 4, 0]));
+      const group = trees.near[trees.variant(root[0], root[1], root[5], 3)], [leaf, wood, twigs] = group.map(p => p.m);
+      const parts = [leaf.material, wood.material, twigs.material, tile.material];
+      const all = [...parts, leaf.children[0].material, tile.children[0].material, shore, cover(shore)];
+      const keys = () => all.map(m => m.customProgramCacheKey()), initial = keys(), adaptive = parts.map(fingerprint);
+      Object.assign(trees, { city: { near: () => [{ trees: root }], version: 2 }, fall() {}, shade: { update() {}, look() {} } });
+      const move = x => { U.uTime.value += .05; trees.within(x, 0, 2); };
+      for (let i = 40; i >= 0; i--) move(-79 * .05 * i);
+      assert.ok(trees.band.value > 39);
+      const high = [fine ? '40978b98b3628c7ce85a' : '50cdf7a0a514e7ff75f1', '9e4ffdca296e31367f69', 'a4fcd42cf020643a470b', trees.counts ? '766a4179400b03f72e3e' : '884232bb47014b9498ed'];
+      for (const want of [true, false, true, false]) {
+        const versions = all.map(m => m.version);
+        trees.wantHigh = want;
+        // A draw before the next update must still see the previous set, including its first depth pass.
+        assert.deepEqual(parts.map(fingerprint), want ? adaptive : high);
+        trees.first.instanceCount = 1;
+        move(0);
+        assert.equal(trees.first.instanceCount, 0);
+        assert.deepEqual(parts.map(fingerprint), want ? high : adaptive);
+        assert.equal(trees.reachU.value, 62);
+        assert.equal(trees.band.value, 14);
+        assert.deepEqual(trees.motion.value.toArray(), [1, 0]);
+        assert.equal(wood.count, 1);
+        const seed = trees.seed(root[0], root[1]), tone = group[1].tone.array.slice(0, 4);
+        if (want) assert.deepEqual(tone, new Float32Array([seed, 0, 0, 1]));
+        else assert.deepEqual(tone.slice(1), new Float32Array([55, 2, -3.16]));
+        for (const [i, mat] of all.entries()) {
+          assert.ok(mat.version > versions[i]);
+          assert.equal(mat.customProgramCacheKey() !== initial[i], want);
+          const s = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} };
+          mat.onBeforeCompile(s);
+          assert.equal(s.vertexShader.includes('treeShare('), !want);
+          assert.equal(s.fragmentShader.includes('treeDot('), !want);
+          assert.equal(s.vertexShader.startsWith('invariant gl_Position;'), trees.counts && [3, 5, 6, 7].includes(i));
+          assert.equal(s.uniforms.uTreeNear.value, i < 6 ? 62 : 0);
+        }
+        if (want) {
+          const weight = mat => rule('return ' + hooks.get(mat).vMain.match(/vFade = (1\. - smoothstep[^;]+;)/)[1], 'cameraPosition', 'ip_', 'uTreeNear');
+          const leaves = weight(leaf.material), branches = weight(twigs.material);
+          for (const [d, a, b] of [[62, 0, 0], [58.5, .5, 0], [55, 1, 0], [51.5, 1, .5], [48, 1, 1]]) {
+            assert.equal(leaves([0, 0, d], [0, 0, 0], 62), a);
+            assert.equal(branches([0, 0, d], [0, 0, 0], 62), b);
+          }
+          trees.nearest(0, 0, 2, 62);
+          assert.equal(trees.first.instanceCount, trees.counts ? 0 : 2, 'only the pictures beyond 48 m');
+        }
+        for (let i = 1; i <= 40; i++) move(i * 79 * .05);
+        assert.equal(trees.reachU.value, 62);
+        if (want) assert.equal(trees.band.value, 14);
+        else assert.ok(trees.band.value > 39);
+        trees.update(0, 0, 2);
+      }
+    }
+  } finally { U.uTime.value = before; }
 });
