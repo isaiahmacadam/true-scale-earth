@@ -22,6 +22,8 @@ async function ride(browser, cuts) {
     // what somebody sees: the picture of the game laid over the page
     const shoot = (bg) => { gl.setClearColor(bg, 1); gl.clear(); gl.render(scene, cam); pen.fillStyle = '#ff00ff'; pen.fillRect(0, 0, W, H); pen.drawImage(gl.domElement, 0, 0); return pen.getImageData(0, 0, W, H).data; };
     Object.assign(sky, { hour: 14, cloud: .3, rain: 0 }); const pools = T.near.flat(), R = 62 * T.reach;
+    // Each step moves the camera by hand, outside the game clock. Use the span of the ride at 40 km/h.
+    if (T.motion) T.motion.value.set(T.band.value / (.5 * 40 / 3.6), 1);
     for (const [i, [s, k, h, name, day]] of TREES.entries()) {
       sky.day = day; sky.rt = null; sky.update(0, true); T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       const o = new Float32Array([X, Y, Z, h, h / TALL[s & 7], s | k << 8]), card = T.tileMesh(o); card.frustumCulled = false; scene.add(card); T.reachU.value = R; const sun = g.U.uSun.value, a = Math.atan2(sun.z, sun.x) + 1.2; let shot = 0;

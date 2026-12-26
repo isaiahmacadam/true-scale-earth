@@ -57,7 +57,7 @@ async function measure(cases) {
         for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); }
         g.shown?.end(); T.first.instanceCount = 0;      // draw the pools below, without the lists made for the street
       }
-      if (swap && T.band) T.band.value = width;
+      if (swap && T.band) { T.band.value = width; T.motion?.value.set(1, 1); }      // steady travel at twice the width per second, even with the camera fixed
       const pools = T.near.flat();
       const [hour, cloud, off, shade] = LIGHTS[light], far = from === 'plane' ? 200 : 62 * T.reach - 7, tilt = from === 'plane' ? .7 : 0; between(open); Object.assign(sky, { hour, day, cloud, rain: 0 }); sky.rt = null; sky.update(0, true); if (shade) { sky.sun.intensity = 0; uSunCol.value.setScalar(0); between(closed); } T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       TREES.forEach(([s, , h, name], i) => {

@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { Scene, ShaderLib } from 'three';
+import { U } from '../src/core/shared.js';
 import { rule } from './glsl.js';
 
 // Let the game assemble its materials and depth passes. No leaf drawings, models or renderer needed.
@@ -24,31 +25,37 @@ function shaders(trees, material) {
   material.onBeforeCompile(s);
   assert.equal(s.uniforms.uTreeNear, trees.reachU);
   assert.equal(s.uniforms.uTreeBand, trees.band);
+  assert.equal(s.uniforms.uTreeMove, trees.motion);
+  assert.equal(s.uniforms.uTreeRest, trees.rest);
+  for (const stage of [s.vertexShader, s.fragmentShader]) assert.match(stage, /flat varying float vFade;/);
   return s;
 }
 
 // Take the actual tests for one dot, after Three's material has been patched. Wood, twigs and leaves
 // must agree, and so must the first look which writes only the distance to the surface.
 function change(trees) {
-  const [leaf, wood, twigs] = trees.near[0].map(p => p.m), card = trees.tileMesh(new Float32Array([0, 0, 0, 12, 4, 0]));
-  const parts = [leaf, wood, twigs, leaf.children[0], card, card.children[0]].map(m => shaders(trees, m.material));
+  const [leaf, wood, twigs] = trees.near[0].map(p => p.m), picture = trees.tileMesh(new Float32Array([0, 0, 0, 12, 4, 0]));
+  const parts = [leaf, wood, twigs, leaf.children[0], picture, picture.children[0]].map(m => shaders(trees, m.material));
   const take = (text, re) => { const found = text.match(re); assert.ok(found, `missing tree rule ${re}`); return found[1]; };
+  const share = parts.map(s => take(s.vertexShader, /(float treeShare\([^}]+})/));
   const near = parts.slice(0, 4).map(s => take(s.vertexShader, /#ifdef USE_INSTANCING\s+(vFade\s*=[^#]+)#else/));
   const far = parts.slice(4).map(s => {
     assert.match(s.vertexShader, /transformed\s*=\s*mid_[^;]*\*\s*show_\s*;/);
-    return take(s.vertexShader, /(dn_\s*=\s*distance\([^;]+;\s*vFar\s*=[^;]+;\s*float show_\s*=[^;]+?),\s*flat_/);
+    return take(s.vertexShader, /(dn_\s*=\s*distance\([^;]+;\s*vFar\s*=[^;]+;\s*vFade\s*=[^;]+;\s*float show_\s*=[^;]+?),\s*flat_/);
   });
   const extra = s => take(s.vertexShader, /(if\s*\(pick\b[^;]+;)/);
   const dots = parts.map(s => take(s.fragmentShader, /(float treeDot\(\)[^}]+})/));
   const masks = parts.map(s => take(s.fragmentShader, /(if\s*\(v(?:Fade|Far)\b[^;]+\)\s*discard;)/));
-  for (const a of [near, far, dots, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
+  for (const a of [near, far, share, dots, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
   assert.equal(extra(parts[0]), extra(parts[3]));
   const inputs = ['uTreeNear', 'uTreeBand'];
+  const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue', 'uTreeMove', 'uTreeRest');
+  const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'cameraPosition', 'at', 'uTreeMove', 'uTreeRest');
   return {
-    model: rule(`float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue'),
-    card: rule(`float dn_, vFar; ${far[0]}; return vec2(vFar, show_);`, ...inputs, 'cameraPosition', 'at'),
+    model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = [0, 0, 0, 0]) => model(reach, width, eye, tone, pick, hue, move, rest),
+    card: (reach, width, eye, at, move = [1, 1], rest = [0, 0, 0, 0]) => card(reach, width, eye, at, move, rest),
     give: rule(`${dots[0]} ${masks[0]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
-    take: rule(`${dots[4]} ${masks[4]} return true;`, ...inputs, 'gl_FragCoord', 'vFar'),
+    take: rule(`${dots[4]} ${masks[4]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
   };
 }
 
@@ -57,26 +64,27 @@ for (const fine of [false, true]) test(`each dot belongs to exactly one form of 
   for (const [reach, width] of [[26.04, 14], [62, 14], [62, 39.5], [165, 39.5], [280, 64]]) {
     for (let i = -1; i <= 33; i++) {
       const share = i / 32, d = reach - width * share, eye = [15, 8 + d, -6], where = `${d} m, reach ${reach} m, width ${width} m`;
-      const [fade, solid] = model(reach, width, eye, tone, .3, .7), [far, show] = card(reach, width, eye, root);
+      const [fade, solid] = model(reach, width, eye, tone, .3, .7), [far, show, other] = card(reach, width, eye, root);
       assert.ok(Math.abs(fade - share) < 1e-10 && Math.abs(far - d) < 1e-10, where);
       assert.equal(solid, +(share > 0), where);
-      assert.equal(show, +(share <= 1), where);
+      assert.equal(other, fade, where);
+      assert.equal(show, +(share < 1), where);
       let count = 0;
       for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) {
         const dot = [x + 937.5 + i * 17, y + 541.5 - i * 13];
-        const near = solid && give(reach, width, dot, fade), picture = show && take(reach, width, dot, far);
+        const near = solid && give(reach, width, dot, fade), picture = show && take(reach, width, dot, other);
         assert.equal(+near + +picture, 1, where); count += near;
       }
       assert.ok(Math.abs(count / 256 - Math.max(0, Math.min(1, share))) < .03, `${where}, model took ${count} of 256 dots`);
     }
   }
   // At the exact threshold, one comparison must include equality. Halve the interval down to
-  // adjacent numbers. With distance zero and width one, both shaders compare the same number.
+  // adjacent numbers. Both shaders receive the same share from their corners.
   const dot = [414.5, 721.5];
   let lo = 0, hi = 1;
   for (let i = 0; i < 64; i++) {
     const value = (lo + hi) / 2, near = give(value, 1, dot, value);
-    assert.notEqual(near, take(value, 1, dot, 0), `threshold ${value}`);
+    assert.notEqual(near, take(value, 1, dot, value), `threshold ${value}`);
     if (near) hi = value; else lo = value;
   }
 });
@@ -118,5 +126,56 @@ test('no repeating mesh while the crown changes', () => {
       peak = Math.max(peak, Math.abs(sum) / ((n - 16) ** 2 * share * (1 - share)));
     }
     assert.ok(peak < .35, `${w} by ${h}, share ${share}, strongest correlation ${peak}`);
+  }
+});
+
+// Let the real clock and both vertex programs carry a tree up to a stop and away again.
+test('the whole tree settles within half a second and stays put at the boundary', () => {
+  const before = U.uTime.value;
+  try {
+    for (const [reach, speed] of [[26.04, 6 / 3.6], [26.04, 30 / 3.6], [62, 92 / 3.6], [165, 79]]) for (const fps of [10, 17, 60]) {
+      const trees = make(reach >= 62), { model, card } = change(trees);
+      Object.assign(trees, { stocked: trees.near, edge: reach, ready: reach + 5, up: 2 });
+      let time = 0, eye = [0, 2, -4];
+      const move = x => {
+        trees.at = [x, 4]; eye = [x, 2, -4]; U.uTime.value = time++ / fps;
+        trees.within(x, 4, 2);
+      };
+      const at = x => {
+        const width = trees.band.value, motion = trees.motion.value.toArray(), rest = trees.rest.value.toArray(), root = [x, 2, -4];
+        const [f, solid] = model(reach, width, eye, [.5, ...root], .3, .7, motion, rest);
+        const [, show, other] = card(reach, width, eye, root, motion, rest);
+        assert.equal(other, f);
+        assert.equal(solid, +(f > 0)); assert.equal(show, +(f < 1));
+        return Math.max(0, Math.min(1, f));
+      };
+      const whole = () => {
+        for (let i = 0; i <= 64; i++) assert.equal(at(reach - 14 * i / 64), +(i >= 32));
+      };
+      whole();
+      for (let i = 2 * fps; i >= 0; i--) move(-speed * i / fps);
+      const middle = reach - trees.band.value / 2, span = Math.max(1, speed / 2);
+      for (const f of [.05, .25, .5, .75, .95]) assert.ok(Math.abs(at(middle + (.5 - f) * span) - f) < .0001);
+      let last = at(middle);
+      for (let i = 0; i < Math.ceil(fps / 2); i++) {
+        move(0); const now = at(middle);
+        assert.ok(now >= last - 1e-8 && now - last < 4 / fps); last = now;
+      }
+      whole();
+      for (let i = 0; i < 6; i++) { move(i % 2 ? .02 : -.02); whole(); }
+      move(-.08); assert.ok(at(reach - 7) > .7, 'the first step away keeps the old choice');
+      for (let i = 0; i <= fps; i++) move(-.08);
+      assert.equal(at(reach - 7), 0, 'a short tap ends with a complete tree too');
+    }
+  } finally { U.uTime.value = before; }
+});
+
+test('the last digit of the tile origin cannot split a resting trunk', () => {
+  const trees = make(false), { model, card } = change(trees), move = trees.motion.value.toArray();
+  for (const rest of [[0, 0, 0, 0], [2300, 12, -1700, 55]]) {
+    const eye = [2300, 12, -1700];
+    const [f, solid] = model(62, 14, eye, [.3, 2355.0001, 12, -1700], .3, .5, move, rest);
+    const [, show, other] = card(62, 14, eye, [2354.9999, 12, -1700], move, rest);
+    assert.deepEqual([f, solid, show, other], [1, 1, 0, 1]);
   }
 });
