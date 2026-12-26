@@ -47,6 +47,22 @@ function pictures() {
   // Array render targets such as the skies are allocated with texImage3D. Count every layer.
   wrap('texImage3D', (gl, [at, level, kind, w, h, d]) => { if (!level) put(gl.getParameter(BOUND[at]), size(1, kind, w * h * d)); });
   wrap('texImage2D', (gl, a) => { if (!a[1] && a[0] in BOUND) put(gl.getParameter(BOUND[a[0]]), size(1, a[2], a.length > 8 ? a[3] * a[4] : a[5].width * a[5].height)); }); wrap('deleteTexture', (gl, [o]) => put(o, 0));
+  // The limit counts texImage targets at level zero. Show what the smaller copies add to the two
+  // surface arrays too, using the format that the browser received and the same layer count at every level.
+  card.surfaces = () => {
+    let base = 0, chain = 0;
+    for (const { value: map } of [game.U.uSurf, game.U.uSurfN]) {
+      const bytes = held.get(game.renderer.properties.get(map).__webglTexture);
+      if (!bytes) throw new Error('A surface map is missing from the memory count');
+      base += bytes; chain += bytes;
+      if (map.generateMipmaps) {
+        let { width, height } = map.image;
+        const layerStack = bytes / (width * height);
+        while (width > 1 || height > 1) { width = Math.max(1, width >> 1); height = Math.max(1, height >> 1); chain += width * height * layerStack; }
+      }
+    }
+    return { base, chain };
+  };
 }
 async function ready(quality) {
   const rest = () => new Promise((r) => setTimeout(r, 50)); while (!globalThis.game) await rest(); await game.loaded; await game.across?.(); await game.peaks?.(); for (let i = 0; i < 200 && !game.porches; i++) await rest(); game.set('quality', quality); game.begin();      // out of the opening flight, to where the rider looks from
@@ -115,6 +131,8 @@ async function memory() {
   const tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, DEVICES.memory); let shape = 0, picture = 0;
   try {
     await tab.run(ready, DEVICES.memory.quality); for (const i of [0, 2, 6]) if (route[i]) { console.error(`      memory of a phone: place ${i + 1} of ${route.length}`); await tab.run(look, ...route[i], 0, 0); shape = Math.max(shape, await tab.run(shapes)); picture = Math.max(picture, await tab.run(painted)); }
+    const { base, chain } = await tab.run(() => globalThis.card.surfaces());
+    console.log(`      phone surface maps, ${base} bytes counted, ${chain} bytes including all mip levels before driver padding`);
     await checkUnits(tab, 'phone memory run'); await tab.send('HeapProfiler.collectGarbage'); const program = await tab.run(heap); if (!await tab.run(() => matchMedia('(pointer: coarse)').matches)) throw new Error('This browser was not taken for a phone');
     return [['MB of pictures on the graphics card', picture, 'pictureMB'], ['MB of shapes, pictures and program together', shape + picture + program, 'allMB'], ['threads that build the city', await tab.run(threads), 'threads']];
   } finally { await tab.close(); }
