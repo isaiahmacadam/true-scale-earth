@@ -64,7 +64,7 @@ export function top(b, holes, { chair, table, study, sofas, hang, sitter, corner
     [[1, 25.4, 0], [2, 23.6, 1], [2, 24.3, 2], [4, 25.2, 3], [5, 23.8, 0], [6, 25.6, 1]].forEach(([i, v, c]) => A.box(S0 + i * .9 + .3, v - .22, H * (i + 1) / 8, S0 + i * .9 + .76, v + .22, H * (i + 1) / 8 + .06, cushions[c]));
   }
   b.solid(6, S0, SW + .02, S1, 26.5); b.rail(7, [[S1, SW], [S1, ATRIUM[3]], [ATRIUM[0], ATRIUM[3]], [ATRIUM[0], ATRIUM[1]], [S1, ATRIUM[1]], [S1, SV]], rail);
-  for (const v of [23.1, 24, 24.9, 25.8]) { const t = b.seat(6, S0 + .3, v, H / 8, PI, [S0 - .55, v]); if (rnd(v, 3) < .4) b.person({ k: 6, u: S0 + .3, v, way: PI, seat: t, high: H / 8, clip: 'sit', hours: HOURS }); } for (const [i, v, w] of [[2, 25.2, .2], [3, 23.2, -.1], [4, 24.4, .1], [5, 24.9, -.2], [6, 23, 0]]) b.person({ k: 6, u: S0 + i * .9 + .3, v, way: PI + w, high: H * (i + 1) / 8, clip: i % 2 ? 'sitPhone' : 'sit', hours: HOURS });
+  for (const v of [23.1, 24, 24.9, 25.8]) { const t = b.seat(6, S0 + .3, v, H / 8, PI, [S0 - .55, v]); if (rnd(v, 3) < .4) b.person({ k: 6, u: S0 + .3, v, way: PI, seat: t, high: H / 8, clip: 'sit', hours: HOURS }); } for (const [i, v, w] of [[2, 25.2, .2], [3, 23.2, -.1], [4, 24.4, .1], [5, 24.9, -.2], [6, 23, 0]]) b.person({ k: 6, u: S0 + i * .9 + .3, v, way: PI + w, high: H * (i + 1) / 8, step: H / 8, clip: i % 2 ? 'sitPhone' : 'sit', hours: HOURS });
 
   // --- walls of glass with steel posts, from the floor to the ceiling: a line of places, with gaps [from, to] in metres along it for doors that stand open
   const glazed = (k, a, c, doors = []) => {

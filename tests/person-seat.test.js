@@ -49,7 +49,7 @@ test('everybody sits on a bench or a log and not in it, with the feet on the gro
 });
 
 test('a chair or a high stool in a room carries people as well', async () => {
-  const { perch } = await import('../src/life/perch.js'); for (const high of [.43, .47, .725]) for (const clip of ['sit', 'sitTalk', 'sitPhone']) { const hips = []; for (const c of cast.filter((_, i) => i % 3 === 0)) { const p = who(clip, { z: high - .47, high }), on = above(c, p, { perch: perch(p) }, () => high); let sole = 9; for (const [, y, j] of skin(c, p, { perch: perch(p) })) { if (FEET.has(j)) sole = min(sole, y + p.z); } hips.push(on); assert.ok(abs(on) < .04, `${c.person.name}, ${clip} on ${high} m: ${cm(on)} cm`); assert.ok(sole > -.015 && (high > .5 || sole < .035), `${c.person.name}, ${clip} on ${high} m: soles at ${cm(sole)} cm`); } say('room', high, clip, cm(min(...hips)), cm(max(...hips))); }
+  const { perch } = await import('../src/life/perch.js'); for (const high of [.43, .47, .58, .725]) for (const clip of ['sit', 'sitTalk', 'sitPhone']) { const hips = []; for (const c of cast.filter((_, i) => i % 3 === 0)) { const p = who(clip, { z: high - .47, high }), on = above(c, p, { perch: perch(p) }, () => high); let sole = 9; for (const [, y, j] of skin(c, p, { perch: perch(p) })) { if (FEET.has(j)) sole = min(sole, y + p.z); } hips.push(on); assert.ok(abs(on) < .04, `${c.person.name}, ${clip} on ${high} m: ${cm(on)} cm`); assert.ok(sole > -.015 && (high > .5 || sole < .035), `${c.person.name}, ${clip} on ${high} m: soles at ${cm(sole)} cm`); } say('room', high, clip, cm(min(...hips)), cm(max(...hips))); }
 });
 
 test('whoever sits or lies on the ground touches it and doesn\'t sink in', () => {

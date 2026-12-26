@@ -2,7 +2,7 @@
 import { SEAT } from './gait.js';
 const CHAIR = { front: .22, fall: 0 }, { cos, sin } = Math;
 // What somebody of the city sits on: `floor`, how high the ground before it is, seen from where the figure is put (its seat is SEAT above that), and
-// the shape of the seat. In a room p.high says how high the seat is, outside the ground does. seats: from seatsNear, surface: (x, y, z) -> height,
+// the shape of the seat. In a room p.high says how high the seat is above it, outside the ground does. seats: from seatsNear, surface: (x, y, z) -> height,
 // was: what this said before, which holds for as long as they stay there
 export function perch(p, seats, surface, was) {
   if (was?.z === p.z) return was;

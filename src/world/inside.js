@@ -232,7 +232,7 @@ export class Insides {
     const P = this.crowd()?.people, { b } = r; if (!P || P.level === 'none' || !P.near) { r.folk = []; return; } r.folk = r.folk.filter((p) => P.list.includes(p)); const eye = this.camera.position, hour = w.hour;
     b.people.forEach((s, i) => {
       const is = r.folk.find((p) => p.spec === i), [x, y] = b.at(s.u, s.v), z = b.levels[s.k], d = hypot(x - eye.x, -y - eye.z, (z + 1.5 - eye.y) * 2.4), on = (!s.hours || (hour >= s.hours[0] && hour < s.hours[1])) && d < (is ? 40 : 34) && !(s.out && (P.rain > .1 || P.temp < 9)); if (is && !on) is.gone = true;
-      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - SEAT : 0), b.H.a + s.way); if (!p) return; p.spec = i; p.high = s.high; if (s.seat !== undefined) { p.key = b.seats[s.seat].key; p.along = 0; } r.folk.push(p);
+      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - SEAT : 0), b.H.a + s.way); if (!p) return; p.spec = i; p.high = s.step ?? s.high; if (s.seat !== undefined) { p.key = b.seats[s.seat].key; p.along = 0; } r.folk.push(p);
     });
   }
 }
