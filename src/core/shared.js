@@ -31,14 +31,14 @@ vec4 skyAt(vec2 u, float soft){ return mix(textureLod(uSky, vec3(u, uSkyMix.x), 
 // water, and in how many metres upwards it thins to a third. fogAt: how much per metre at a height
 export const FOG = 'uniform vec4 uFog; float fogAt(float y){ y = max(y, 0.); return uFog.x * exp(-y / uFog.y) + uFog.z * exp(-y / uFog.w); } float fogOn(vec3 a, vec3 b){ if (uFog.x <= 0.) return 0.; vec2 h = 1. / uFog.yw, p = exp(-max(a.y, 0.) * h), q = exp(-max(b.y, 0.) * h), x = (max(b.y, 0.) - max(a.y, 0.)) * h; return distance(a, b) * dot(uFog.xz, mix((p - q) / (abs(x) + 1e-5) * sign(x), p, step(abs(x), vec2(.01)))); }\n';
 // noise: how vnoise and fbm come by their pattern, see HASHED and TABLE below
-const common = (noise) => /* glsl */`
+const common = (noise, surfaces = 'uniform highp sampler2DArray uSurf, uSurfN;') => /* glsl */`
 uniform float uSoft; uniform float uSunFar, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
 uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
 uniform vec4 uExt; uniform vec3 uOldLamps;
 uniform sampler2D uMaps, uShade, uLamps; uniform vec4 uStrip;
 uniform vec4 uBeam; uniform vec3 uBeamDir;
 uniform vec4 uBurst; uniform vec3 uBurstCol;
-uniform highp sampler2DArray uSurf, uSurfN;
+${surfaces}
 ${FOG}float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -154,7 +154,7 @@ const HASHED = /* glsl */`float vnoise(vec2 p){ return hnoise(p); }
 float fbm(vec2 p){ return hfbm(p); }`;
 const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), 0.), 0.).a; }
 float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }`;
-export const COMMON = common(HASHED), LOOKED = common(TABLE);
+export const COMMON = common(HASHED), LOOKED = common(TABLE), VERTEX = common(HASHED, '');
 
 // In the dark the eye sees little colour, and beside a lamp all the more of it.
 const FRAG_FOG = '#ifndef NO_HAZE\n outgoingLight = haze(outgoingLight, vW);\n#endif\n { float l_ = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = max(mix(vec3(l_), outgoingLight, 1. + uNight * mix(-.4, .32, smoothstep(.004, .06, l_))), 0.); }\n#include <opaque_fragment>';
@@ -182,7 +182,7 @@ export function patch(mat, h = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, h.uniforms || {});
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${h.vBegin ? COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '') : ''}\n${h.vPars || ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${h.vBegin ? VERTEX : ''}\n${h.vPars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vMain || ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp_ = vec4(transformed, 1.); vec3 wn_ = objectNormal;

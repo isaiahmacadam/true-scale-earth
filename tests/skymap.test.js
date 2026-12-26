@@ -34,3 +34,24 @@ test('both skies share a texture and the unfinished layer stays out of the blend
   assert.equal(U.uSky.value.image.width, 256);
   assert.deepEqual(blend(), [0, 1, 1]);
 });
+
+test('the colour and transparency match the old two-picture blend through swaps and a jump', () => {
+  const { sky } = setUp(), layers = [], sample = (t) => new THREE.Vector4(t, t * t, 1 - t, t / 16);
+  sky.go = (mat, target, layer) => { if (target === sky.maps) layers[layer] = sample(mat.uniforms.uWhen.value); };
+  const read = () => {
+    const { x, y, z } = U.uSkyMix.value;
+    return new THREE.Vector4().lerpVectors(layers[x], layers[y], z);
+  };
+  sky.whole(0);
+  let a = sample(0), b = sample(0);
+  for (const t of [1, 3, 6, 10]) {
+    for (let i = 1; i <= 4; i++) {
+      sky.update(t, 0, 2);
+      assert.deepEqual(read(), a.clone().multiplyScalar(1 - i / 4).addScaledVector(b, i / 4));
+    }
+    a = b; b = sample(t);
+  }
+  sky.update(11, 0, 2);
+  sky.stale = true; sky.update(14);
+  assert.deepEqual(read(), sample(14));
+});

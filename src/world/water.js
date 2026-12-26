@@ -3,7 +3,7 @@
 // the ruffles the wind makes in ruffle.js, and what stirs the water near you in ripples.js. Close to the viewer the sea is a fine round net that really goes up and down (net.js);
 // further out it is flat.
 import * as THREE from 'three';
-import { U, COMMON } from '../core/shared.js';
+import { U, COMMON, VERTEX } from '../core/shared.js';
 import { COUNT, FINE, SWELL, WAKE, WAKES, phases, sea, settle, wakes } from './swell.js';
 import { CELL, N, RIPPLES } from './ripples.js';
 import { SLICES, Shores, net } from './net.js';
@@ -38,7 +38,7 @@ export function waterMaterial(kind = 'lake') {
       #ifdef LAKE
       attribute float open; varying float vOpen;
       #endif
-      ${COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '')} ${SWELL} ${RIPPLES} ${SURF} ${COMING}
+      ${VERTEX} ${SWELL} ${RIPPLES} ${SURF} ${COMING}
       void main(){ vec4 w = modelMatrix * vec4(position, 1.);
         #ifdef FINE
         vec4 b = beachAt(vec2(w.x, -w.z)); w.y += (swell(w.xz, distance(w.xz, uFine.xy)) + ripples(w.xz).x) * mix(1., smoothstep(-1., 16., b.y), min(b.x * 3., 1.)); if (b.x > .02 && b.y < 60.) w.y += coming(vec2(w.x, -w.z), b.y, b.x, b.z).x;

@@ -3,7 +3,7 @@
 // surface, bent and wobbling as water does that, and fainter the more water lies in between. The water itself (water.js) knows
 // nothing of this. The second drawing lies flat on the surface, at the places where the light from the body comes out of it.
 import * as THREE from 'three';
-import { U, COMMON } from '../core/shared.js';
+import { U, COMMON, VERTEX } from '../core/shared.js';
 import { kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 import { RIPPLES } from './ripples.js';
@@ -12,7 +12,6 @@ import { SWELL } from './swell.js';
 import { SEA } from './water.js';
 
 export const LEVEL = { uSeaY: { value: 0 } };              // the still water, set once by sealife.js
-const VERTEX = COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '');
 // The surface at a place given as (x, z), and a small step towards the eye, so that what lies on the water is not lost in it.
 export const ON_WATER = /* glsl */`uniform float uSeaY;
 float surfaceAt(vec2 p){ return uSeaY + swell(p, distance(p, uFine.xy)) + ripples(p).x; }
