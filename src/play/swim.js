@@ -141,9 +141,9 @@ export class Swimming extends Swim {
   // once for every picture, after the camera has moved
   update(dt, playing, away) {
     const { game, r, by } = this, { ripples, camera } = game, arms = this.arms?.show ? this.arms : null; if (!this.on) return; const c = cos(r.a), s = sin(r.a);
-    if (this.deep && !this.told++) game.ui.hint(this.store.get('swam', 0) > 2 ? by(`${PER} brings you back to land`, 'The button at the top brings you back to land', 'Y brings you back to land') : by(`Shift swims faster, ${PER} brings you back to land`, 'The further your thumb, the faster you swim. The button at the top brings you back to land.', 'RB swims faster, Y brings you back to land'), 6500);
+    if (this.deep && !this.told++) game.ui.hint(this.store.get('swam', 0) > 2 ? by(`${PER} brings you back to land`, 'The button below brings you back to land', 'Y brings you back to land') : by(`Shift swims faster, ${PER} brings you back to land`, 'Push further to swim faster', 'RB swims faster, Y brings you back to land'), 6500);
     if (this.told === 1) { this.told++; this.store.set('swam', this.store.get('swam', 0) + 1); }
-    if (this.far && this.t - (this.warned ?? -99) > 20) { this.warned = this.t; game.ui.hint(`The current carries you back. ${by(`${PER} brings you to land.`, 'The button at the top brings you to land.', 'Y brings you to land.')}`, 4000); }
+    if (this.far && this.t - (this.warned ?? -99) > 20) { this.warned = this.t; game.ui.hint(`The current carries you back. ${by(`${PER} brings you to land.`, 'The button below brings you to land.', 'Y brings you to land.')}`, 4000); }
     const ready = !!this.ledge && playing; if (ready !== this.shown) { this.shown = ready; this.button.classList.toggle('off', !ready); }
     // the body parts the water, the legs leave a little foam behind, and at a crawl every hand goes in with a splash
     if (ripples.each && dt > 0) {
