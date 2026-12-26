@@ -19,7 +19,7 @@ const hook = registerHooks({ load(url, context, next) {
 const { Trees, model: grow, VARIANTS, SHAPES } = await import('../src/world/trees.js');
 hook.deregister();
 
-const make = fine => new Trees({ getContext: () => ({ getParameter: () => 1 }) }, new Scene(), 128, fine);
+const make = fine => new Trees({ getContext: () => ({ getParameter: () => 1 }), getCurrentViewport: v => v.set(0, 0, 1600, 900) }, new Scene(), 128, fine);
 function shaders(trees, material) {
   const { vertexShader, fragmentShader } = ShaderLib.standard, s = { vertexShader, fragmentShader, uniforms: {} };
   material.onBeforeCompile(s);
@@ -50,17 +50,26 @@ function change(trees) {
   assert.equal(extra(parts[0]), extra(parts[3]));
   const foot = take(parts[1].vertexShader, /(stem_ = step\([^;]+;)/);
   const leaves = [0, 2, 3].map(i => take(parts[i].fragmentShader, /const (float stem_ = 0\.;)/));
-  const bark = rule(`${dots[4]} ${masks[4]} return true;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'gl_FragCoord', 'vFade');
-  const inputs = ['uTreeNear', 'uTreeBand'];
-  const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue', 'uTreeMove', 'uTreeRest');
-  const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'cameraPosition', 'at', 'uTreeMove', 'uTreeRest');
+  const pictureAt = rule(`${dots[4]} ${masks[4]} return true;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'gl_FragCoord', 'vFade', 'vFoot');
+  const anchor = parts.map(s => s.uniforms.uTreeScreen ? take(s.vertexShader, /(vec2 treeFoot\([^}]+})/) : '');
+  assert.equal(new Set(anchor).size, 1);
+  const inputs = ['uTreeNear', 'uTreeBand'], screen = parts[0].uniforms.uTreeScreen?.value.toArray();
+  const origin = anchor[0] && rule(`vec2 vFoot; ${anchor[0]} ${share[0]} float f = treeShare(.5, root); return vFoot;`,
+    'viewMatrix', 'projectionMatrix', 'uTreeScreen', 'root', 'uTreeMove');
+  const vertex = text => `vec2 vFoot; ${anchor[0]} ${text}`;
+  const model = rule(`${vertex(share[0])} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue', 'uTreeMove', 'uTreeRest', 'viewMatrix', 'projectionMatrix', 'uTreeScreen');
+  const card = rule(`${vertex(share[4])} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'cameraPosition', 'at', 'uTreeMove', 'uTreeRest', 'viewMatrix', 'projectionMatrix', 'uTreeScreen');
+  const identity = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => +(i === j)));
+  const view = [identity, identity, screen];
+  const give = rule(`${leaves[0]} ${dots[0]} ${masks[0]} return true;`, 'gl_FragCoord', 'vFade', 'vFoot');
   return {
-    model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = [0, 0, 0, 0]) => model(reach, width, eye, tone, pick, hue, move, rest),
-    card: (reach, width, eye, at, move = [1, 1], rest = [0, 0, 0, 0]) => card(reach, width, eye, at, move, rest),
-    give: rule(`${leaves[0]} ${dots[0]} ${masks[0]} return true;`, 'gl_FragCoord', 'vFade'),
-    wood: rule(`float stem_; ${foot} ${dots[1]} ${masks[1]} return true;`, 'position', 'gl_FragCoord', 'vFade'),
-    bark,
-    take: (dot, f) => bark(0, 12, 4, 0, 0, 1, dot, f),
+    model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = [0, 0, 0, 0]) => model(reach, width, eye, tone, pick, hue, move, rest, ...view),
+    card: (reach, width, eye, at, move = [1, 1], rest = [0, 0, 0, 0]) => card(reach, width, eye, at, move, rest, ...view),
+    give: (dot, f, foot = [0, 0]) => give(dot, f, foot),
+    wood: rule(`vec2 vFoot = vec2(0.); float stem_; ${foot} ${dots[1]} ${masks[1]} return true;`, 'position', 'gl_FragCoord', 'vFade'),
+    bark: (...args) => pictureAt(...args, [0, 0]),
+    take: (dot, f, foot = [0, 0]) => pictureAt(0, 12, 4, 0, 0, 1, dot, f, foot),
+    origin: (shift, root) => origin([...identity.slice(0, 3), [...shift, 1]], [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, -1, -1], [0, 0, -1, 0]], screen, root, [1, 1]),
   };
 }
 
@@ -132,6 +141,29 @@ test('no repeating mesh while the crown changes', () => {
     }
     assert.ok(peak < .35, `${w} by ${h}, share ${share}, strongest correlation ${peak}`);
   }
+});
+
+// At halfway a lone picture dot surrounded by the nearer model can be shaded on all four sides.
+// Count the isolated dots and the changes of depth along a row or column, then move the view.
+test('desktop leaves change in patches which follow the tree', () => {
+  const { give, take, origin } = change(make(true)), root = [5.0001, 4, -50];
+  const from = origin([0, 0, 0], root), to = origin([1, -.5, 0], [4.9999, 4, -50]);
+  assert.deepEqual(from, [80, 72]); assert.deepEqual(to, [96, 63]);
+  const n = 96, a = [];
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dot = [x + 847.5, y + 513.5], moved = [dot[0] + 16, dot[1] - 9], keep = give(dot, .5, from);
+    assert.equal(give(moved, .5, to), keep);
+    assert.notEqual(take(moved, .5, to), keep);
+    a.push(keep);
+  }
+  let alone = 0, edges = 0;
+  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
+    const i = y * n + x, different = [i - 1, i + 1, i - n, i + n].filter(j => a[i] !== a[j]).length;
+    alone += +(different === 4); edges += different;
+  }
+  const area = (n - 2) ** 2;
+  assert.ok(alone / area < .01, `${alone} lone dots in ${area}`);
+  assert.ok(edges / (4 * area) < .33, `${edges} changes in ${4 * area} neighbours`);
 });
 
 // Let the real clock and both vertex programs carry a tree up to a stop and away again.

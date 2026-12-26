@@ -193,20 +193,36 @@ const THERE = 'mix(1.02, .34, vFill)';
 // Keep the exposed trunk in one piece. In both forms its wood is within .16 crown radii
 // of the axis, including bends and the spread at the roots. The outer limbs go with the leaves.
 const BOLE = .16;
-const DOT = `float treeDot(float stem) {
+const SINGLE = `float treeDot(float stem) {
   if (stem > .5) return .35;
   vec2 p = gl_FragCoord.xy * .5;
   float t = fract(dot(floor(p), vec2(.754877666, .569840296))), h = t * t * 127.1;
   vec2 axis = fract(h * 4.) < .5 ? vec2(1., .5) : vec2(.5, 1.);
   return fract((floor(fract(h) * 4.) + t) * .25 + dot(fract(p) - .25, axis));
 }`;
+// Desktop shading uses the depth at neighbouring dots. Where they alternate between the front
+// of the model and the flat picture behind it, the picture can lie in the shade of the model.
+// Change small patches together, turning the direction and starting point of each run of eight.
+// Follow the projected foot so the patches travel with the branches as the camera moves.
+const PATCHES = `flat varying vec2 vFoot;
+float treeDot(float stem) {
+  if (stem > .5) return .35;
+  vec2 p = (gl_FragCoord.xy - vFoot) * .125, s = fract(floor(p) * vec2(.754877666, .569840296)), h = fract(s * s * 127.1);
+  vec2 wave = mix(-p, p, step(.5, fract(h * 4.))) + floor(h * 8.) * .125 + s * .25;
+  return fract(wave.x + wave.y + fract(p.x) * .125);
+}`;
+const ANCHOR = `flat varying vec2 vFoot; uniform vec4 uTreeScreen;
+vec2 treeFoot(vec3 root) {
+  vec4 clip = projectionMatrix * (viewMatrix * vec4(floor(root * ${1 / FINE}. + .5) * ${FINE}, 1.));
+  return floor(clip.xy * (.5 / max(clip.w, 1.)) * uTreeScreen.zw + .5);
+}`;
 // Both forms decide once per corner. In motion x narrows the change about the middle of the
 // prepared band. As we stop, y goes to zero and the nearer end wins, including at exactly halfway.
 // Keep that choice at the old eye while setting off again, even if we cross the middle meanwhile.
-const CHANGE = `uniform float uTreeNear, uTreeBand; uniform vec2 uTreeMove; uniform vec4 uTreeRest;
+const share = fine => `${fine ? ANCHOR : ''}uniform float uTreeNear, uTreeBand; uniform vec2 uTreeMove; uniform vec4 uTreeRest;
 float treeShare(float f, vec3 root) {
   if (f <= 0. || f >= 1.) return f;
-  float moving = clamp((f - .5) * uTreeMove.x + .5, 0., 1.);
+  float moving = clamp((f - .5) * uTreeMove.x + .5, 0., 1.);${fine ? '\n  if (uTreeMove.y > 0. && (uTreeMove.y < 1. || (moving > 0. && moving < 1.))) vFoot = treeFoot(root);' : ''}
   if (uTreeMove.y >= 1.) return moving;
   // Adding the tile origin can round the last digit differently. At rest it decides a whole tree.
   vec3 foot = floor(root * ${1 / FINE}. + .5) * ${FINE};
@@ -280,6 +296,11 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     // The lighter start on a phone has just one sample to a dot: there a dot has a leaf or it has none.
     const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
     const edge = { uTreeNear: this.reachU, uTreeBand: this.band, uTreeMove: this.motion, uTreeRest: this.rest };
+    const DOT = fine ? PATCHES : SINGLE, CHANGE = share(fine);
+    if (fine) {
+      const view = new THREE.Vector4();
+      edge.uTreeScreen = { get value() { return renderer.getCurrentViewport(view); } };
+    }
     const leafMat = this.leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
       key: 'leaf', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}${CHANGE} flat varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${MODEL} if (pick < 0. && (vFade - 1.) * uTreeBand < 35. * vHue) transformed = vec3(0.);`, fPars: DOT + 'const float stem_ = 0.; flat varying float vFade;' + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
