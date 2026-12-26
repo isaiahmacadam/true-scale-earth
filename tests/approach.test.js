@@ -330,6 +330,12 @@ test('a drone that comes back from Ultra has its far trees again, and landing on
   const forest = { fit: () => 165, plant() {}, far: 165 }, come = () => { trees.full = forest; trees.near = VARIANTS.map(() => [{ ...pool(), cap: 260, has: new Set() }, { ...pool(), cap: 260, m: {} }]); trees.version = -1; }, go = () => { trees.full = null; trees.near = own; trees.version = -1; };
   assert.equal(fly(400, 'high'), 280); const far = rooms(); come(); assert.equal(fly(5, 'ultra'), 165); aloft.on('high', 1 / 20); go(); trees.within(0, 0, 30); trees.update(0, 0, 30); const back = fly(1, 'high'); assert.ok(back <= 64, `at first ${back} m, as ready as they are`); assert.equal(fly(400, 'high'), 280, 'and then as far as before'); assert.deepEqual(rooms(), far, 'no more room than before');
   come(); fly(5, 'ultra'); const theirs = trees.near.flat().map(p => p.cap); aloft.off(); assert.deepEqual(trees.near.flat().map(p => p.cap), theirs, 'the forest of Ultra keeps its room'); assert.equal(trees.full, forest); go(); assert.deepEqual(rooms(), was);
+  // taken off on Ultra, then another setting: on as far as ever, or landed again after a few pictures
+  for (const n of [400, 7]) {
+    come(); trees.within(0, 0, 30); trees.update(0, 0, 30); const other = new Aloft(trees, trees.reachU.value), on = (level) => { other.on(level, 1 / 20); trees.within(0, 0, 30); trees.update(0, 0, 30); return trees.reachU.value; };
+    on('ultra'); assert.equal(on('ultra'), 165); go(); trees.within(0, 0, 30); trees.update(0, 0, 30); let line = 0; for (let i = 0; i < n; i++) { const next = on('high'); assert.ok(next >= Math.max(62, line) && next < Math.max(62, line) + 1.501, `picture ${i}: from ${line} to ${next} m`); line = next; }
+    if (n > 99) assert.equal(line, 280); other.off(); trees.within(0, 0, 30); trees.update(0, 0, 30); assert.equal(trees.reachU.value, 62, `landed after ${n} pictures`); assert.deepEqual(rooms(), was);
+  }
 });
 
 test('in dense woods the drone knows how far out no model is missing', () => {

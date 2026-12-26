@@ -21,7 +21,8 @@ export class Aloft {
     }
     this.most = most;
     if (trees.full || level === 'ultra') return;
-    if (this.live) this.R = this.shown = trees.reachU.value; else { this.own = trees.near.flat(); this.room(ROOM); }      // back from Ultra in the air: from where its forest left the trees
+    if (!this.live) { this.own = trees.near.flat(); this.room(ROOM); }
+    this.R = this.shown = trees.reachU?.value ?? this.R;      // from where the trees are models now: Ultra may have come and gone since the drone took off
     this.live = true; trees.full = this; trees.version = -1;
   }
   off() { if (!this.live) return; this.live = false; this.room(1 / ROOM); if (this.trees.full === this) { this.trees.full = null; this.trees.version = -1; } }
