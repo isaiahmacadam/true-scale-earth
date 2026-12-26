@@ -182,6 +182,7 @@ async function main() {
   firm.on = phone; const unfirm = () => { firm.on = false; scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); };      // somebody picks a heavier level on a phone
   function applyQuality(at) {
     const { w, h } = measure(); dpr = pace.use(best ? 'ultra' : state.quality, w, h, screenDots = devicePixelRatio || 1, at, best ? 0 : state.sharp); quality = pace.name; finish?.set(TOUCH[quality] || TOUCH.low); const q = QUALITY[quality]; sky.sharp = q.shadow; if (porches) porches.reach = q.reach; trees.reach = scatter.reach = fleet.reach = drive.reach = shops.reach = q.reach; shops.at = [1e9, 0, 0]; fleet.at = [1e9, 0, 0]; if (marina) { marina.reach = q.reach; marina.at = [1e9, 0]; } trees.version = -1; if (quality === 'ultra' && !phone) import('./world/ultra.js').then((m) => pace.name === 'ultra' && m.ultra(game)).catch((e) => console.error('ultra', e)); scatter.at = [1e9, 0]; rain.m.geometry.instanceCount = q.rain; fs.most(q.far); crowd?.limit(q.people); if (sealife) sealife.reach = q.reach; resize();
+    city.lawns(!phone && MIRROR[quality] > 0);
     if (firm.on && MIRROR[quality]) unfirm(); U.uLevel.value = MIRROR[quality]; U.uSoft.value = MIRROR[quality] ? .42 : 0;      // metres that the edge of a tower's shadow is wide, not on phones and Low
   }
   // For the photo mode: the Ultra level, whatever the settings say, and they stay as they are. sharp: with every dot of the screen, for a camera that rests; otherwise as many as before

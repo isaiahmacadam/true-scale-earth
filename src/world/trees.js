@@ -342,7 +342,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
     const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at_', new THREE.InstancedBufferAttribute(new Int16Array(FIRST * 4), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(new Uint16Array(FIRST * 4), 4)); g.instanceCount = 0;
     const m = new THREE.Mesh(g, cover(this.farMat)); m.name = 'cover'; m.frustumCulled = false; m.renderOrder = EARLY - AFTER - 1; this.middle = m.position; Object.defineProperty(m, 'visible', { get: () => { for (const l of this.lots) return g.instanceCount > 0 && l.m.layers.mask !== 0; return false; }, set() {} }); scene.add(m);      // never without the pictures themselves, or there would be holes
-    this.scene = scene; this.lots = new Set(); this.litter = new Litter();
+    this.scene = scene; this.lots = new Set(); this.litter = new Litter(false);
   }
 
   // Photograph each model for the distance cards. Every picture is taken twice as large, four samples to a dot, and then made

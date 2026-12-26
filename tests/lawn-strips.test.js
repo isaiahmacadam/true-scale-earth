@@ -5,10 +5,11 @@ import { PerspectiveCamera, Scene } from 'three';
 import { underfoot, rims, lawnMasks } from '../src/city/seams.js';
 import { Lawn } from '../src/world/lawn.js';
 import { U } from '../src/core/shared.js';
+import { Litter } from '../src/world/litter.js';
 import { BANDS } from '../src/world/grime.js';
 
 // The same lawn between two paths, moved by half a metre. Neither path should take the middle of the lawn with it.
-function strip(width, offset, paving) {
+function strip(width, offset, paving, litter) {
   const p = [], a = [], ind = [], y = 200 + offset;
   function band(lo, hi, m) {
     const k = p.length / 3;
@@ -18,9 +19,9 @@ function strip(width, offset, paving) {
   band(196, y - width / 2, 0); band(y - width / 2, y + width / 2, 2); band(y + width / 2, 205, paving);
   const args = [p, a, ind].map((a) => ({ a, n: a.length })), [foot, rise] = underfoot(...args, () => .15);
   const tile = { foot, rise, trees: [], objs: [] }; tile.rim = rims(foot, ...args); tile.masks = lawnMasks(foot, ...args);
-  const city = { man: { grid: [0, 0], tile: 400 }, tiles: new Map([['0_0', tile]]), near: () => [tile] };
+  const city = { trees: { litter }, man: { grid: [0, 0], tile: 400 }, tiles: new Map([['0_0', tile]]), near: () => [tile] };
   const l = new Lawn(new Scene(), city, { built: [], ground: () => 0, deck: () => null });
-  U.uLitter.value = { image: { data: new Uint8Array(256 * 256 * 4 * BANDS) } };
+  if (!litter) U.uLitter.value = { image: { data: new Uint8Array(256 * 256 * 4 * BANDS) } };
   l.wear.update(200, 200);
   return l;
 }
@@ -82,12 +83,17 @@ test('a path laid on top of grass keeps its own quarters bare', () => {
 });
 
 test('switching to Low clears the extra squares, switching back restores them', () => {
-  const l = strip(.45, 0, 8), camera = new PerspectiveCamera(), level = U.uLevel.value;
+  const litter = new Litter(false); litter.map.image.data[12] = 19;
+  const l = strip(.45, 0, 8, litter), camera = new PerspectiveCamera(), level = U.uLevel.value;
   camera.position.set(200, 1.6, -200);
   try {
     for (const q of [1, 0, 1]) {
       U.uLevel.value = q; l.update(camera, 165, q ? 1 : .53);
       assert.equal(l.here.length > 0, !!q);
+      assert.equal(!!l.wear.grass, !!q);
+      assert.equal(litter.map.image.height, 256 * (5 + q));
+      assert.equal(U.uLitter.value, litter.map);
+      assert.equal(litter.map.image.data[12], 19, 'leaves survive a change of level');
     }
   } finally { U.uLevel.value = level; }
 });

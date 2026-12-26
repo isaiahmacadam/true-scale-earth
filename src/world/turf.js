@@ -5,7 +5,7 @@
 // Source: own design, after photos of the parks at English Bay. How much is worn, and how dry it gets in August, is a guess.
 // 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import { Vector2, Vector3, Vector4 } from 'three';
-import { BANDS } from './grime.js';
+import { layers } from './grime.js';
 
 export const TURF_AT = { uQuarters: { value: false }, uTurfAt: { value: new Vector4(0, 0, 1, 0) }, uDry: { value: 0 }, uBloom: { value: new Vector3() }, uMist: { value: new Vector2(12, 26) } };      // uMist: from where to where flowers turn into a tint of the ground, because further off none are drawn one by one
 // how dry the lawns are on a day of the year: green all winter and into July, straw in a dry August, green again with the rain of September
@@ -40,7 +40,7 @@ vec3 paths(vec2 p, out vec2 edge, out float grass){
   grass = 0.;
   edge = vec2(0.); vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * (1. - smoothstep(.4, .5, max(abs(a.x - .5), abs(a.y - .5))));
   if (on_ <= 0.) return vec3(-1.5, 0., 0.);
-  vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / ${BANDS}.), 0.); if (t.a < .5) return vec3(-1.5, 0., 0.);
+  vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / ${layers}), 0.); if (t.a < .5) return vec3(-1.5, 0., 0.);
   edge = vec2((t.r - .5) * 1.8, on_);
   if (uQuarters && min(a.x, a.y) > .004 && max(a.x, a.y) < .996) {
     grass = lawnAt(a);

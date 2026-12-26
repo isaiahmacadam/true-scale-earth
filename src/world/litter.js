@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { U } from '../core/shared.js';
 import { KINDS, look, SPREAD } from '../life/season.js';
-import { BANDS, scraps } from './grime.js';
+import { BANDS, layers, scraps } from './grime.js';
 
 const N = 256, CELL = 1.5, HALF = N * CELL / 2;            // cells across, metres each
 const EDGE = 4;                                            // metres on both sides of a trail's edge that the third band can tell
@@ -33,9 +33,17 @@ function scatterTexture() {
 }
 
 export class Litter {
-  constructor() {
-    this.sum = new Float32Array(N * N * 2 * 4); this.map = new THREE.DataTexture(new Uint8Array(N * N * BANDS * 4), N, N * BANDS, THREE.RGBAFormat); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
-    U.uLitter.value = this.map; U.uScatter.value = scatterTexture(); this.kinds = null; this.trace = this.rough = null; this.on(196);
+  constructor(fine = true) {
+    this.sum = new Float32Array(N * N * 2 * 4); this.lawns(fine);
+    U.uScatter.value = scatterTexture(); this.kinds = null; this.trace = this.rough = null; this.on(196);
+  }
+  lawns(fine) {
+    const old = this.map, height = (fine ? BANDS : BANDS - 1) * N;
+    if (old?.image.height === height) return;
+    const data = new Uint8Array(N * height * 4);
+    if (old) { data.set(old.image.data.subarray(0, data.length)); old.dispose(); }
+    this.map = new THREE.DataTexture(data, N, height, THREE.RGBAFormat); this.map.magFilter = this.map.minFilter = THREE.LinearFilter;
+    U.uLitter.value = this.map; this.map.needsUpdate = true;
   }
   on(day) { this.fall = day > 200; this.kinds = KINDS.map((_, k) => [look(k, day + SPREAD), look(k, day - SPREAD)]); this.any = this.kinds.some(([a, b]) => a.leaves + a.petals + b.leaves + b.petals + (this.fall ? a.turned + b.turned : 0) > .01); }
   begin(x, y) { this.x = Math.round(x / CELL) * CELL; this.y = Math.round(y / CELL) * CELL; if (this.any || this.full) this.sum.fill(0); this.full = false; }
@@ -98,7 +106,7 @@ export class Litter {
 export const WAYS = `
   vec3 way_ = vec3(-4., 0., 0.); if (mod(uLitterAt.w, 4.) > 1.5 && vert < .5 && (m == 2 || m == 3 || m == 6 || m == 8 || m == 9)) {
     vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; if (at_.x > .01 && at_.x < .99 && at_.y > .01 && at_.y < .99) {
-      vec4 w_ = texture(uLitter, vec2(at_.x, (at_.y + 2.) / ${BANDS}.)); way_ = vec3(w_.r * 8. - 4., w_.g, w_.b); if (w_.a > .5 && (m == 3 || m == 6)) way_.x = -4.;      // paving stays
+      vec4 w_ = texture(uLitter, vec2(at_.x, (at_.y + 2.) / ${layers})); way_ = vec3(w_.r * 8. - 4., w_.g, w_.b); if (w_.a > .5 && (m == 3 || m == 6)) way_.x = -4.;      // paving stays
       if (way_.x > -2.5) { way_.x += (fbm(p * .55) - .5) * .8 + (vnoise(p * 2.9) - .5) * .4 + (vnoise(p * 11.) - .5) * .18; if (way_.x > 0.) m = 33; else if (m == 3 || m == 6 || m == 8) m = way_.y > .3 ? 9 : 2; else if (m == 9 && way_.y < .3 && way_.x > -1.2 - 1.5 * vnoise(p * 1.7)) m = 2; }
     }
   }`;
@@ -108,7 +116,7 @@ export const WAYS = `
 export const LITTER = `
   if (mod(uLitterAt.w, 2.) > .5 && vert < .5) {
     vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; if (at_.x > .01 && at_.x < .99 && at_.y > .01 && at_.y < .99) {
-      vec4 leaf_ = texture(uLitter, vec2(at_.x, at_.y / ${BANDS}.)), fall_ = texture(uLitter, vec2(at_.x, (at_.y + 1.) / ${BANDS}.));
+      vec4 leaf_ = texture(uLitter, vec2(at_.x, at_.y / ${layers})), fall_ = texture(uLitter, vec2(at_.x, (at_.y + 1.) / ${layers}));
       if (leaf_.a + fall_.a > .01) {
         bool soft_ = m == 2 || m == 9 || m == 10; float drift_ = vnoise(p * .55 + 3.) * .6 + vnoise(p * 1.9) * .4, hold_ = soft_ ? 1. : m == 0 || m == 17 ? .38 : .5;
         // how much of the ground they cover: thick under the tree, thinner outward, in drifts

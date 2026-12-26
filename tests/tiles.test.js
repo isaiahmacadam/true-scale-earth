@@ -146,3 +146,23 @@ test('only what changes near the eye, or near the place the title screen shows, 
   const at = (i) => city.tiles.get(`${i}_0`); city.news(at(12)); assert.deepEqual([city.came, city.version], [all + 1, near]); city.news(at(2)); assert.equal(city.version, near + 1);
   city.watch = [5000, 200, 60]; city.news(at(12)); assert.equal(city.version, near + 2); city.news(); assert.deepEqual([city.came, city.version], [all + 4, near + 3], 'what counts for the whole city counts everywhere');
 });
+
+test('Low skips the lawn edges, and changing back fetches just the missing edges', () => {
+  const { city, settle, log } = world(); city.lawns(false); settle(200);
+  assert.ok(log.some((m) => m.near) && log.every((m) => m.fineGrass === false));
+  const tile = city.tiles.get('0_0'), foot = tile.foot, floors = city.floors;
+  const deliver = () => {
+    assert.ok(asked.length);
+    while (asked.length) {
+      const [w, m] = asked.shift();
+      assert.ok(m.masksOnly && m.fineGrass && m.near && !m.body && !m.walls);
+      w.onmessage({ data: { id: m.id, masks: new Uint32Array([1, 7]) } });
+    }
+  };
+  city.lawns(true); city.update(200, 200); assert.ok(city.waitingForGrass);
+  city.lawns(false); deliver(); assert.ok(!tile.masks, 'a late reply after switching back to Low');
+  city.lawns(true); city.update(200, 200); deliver(); city.update(200, 200);
+  assert.equal(asked.length, 0); assert.ok(!city.waitingForGrass);
+  assert.equal(tile.foot, foot); assert.ok(city.floors > floors); assert.deepEqual([...tile.masks], [1, 7]);
+  city.lawns(false); assert.ok(!tile.masks);
+});
