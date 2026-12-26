@@ -35,3 +35,6 @@ test('screen readers hear both, and the words for thumbs fit one line', () => {
   for (const k of ['hint', 'note']) assert.match(read('src/ui/ui.js'), new RegExp(`class="hud ${k} off" role="status"`));
   const main = read('src/main.js'), said = [...main.matchAll(/ui\.hint\((?:nose\()?by\((?:`[^`]*`[^,]*|'(?:[^'\\]|\\.)*'), '((?:[^'\\]|\\.)*)'/g)].map((m) => m[1]); assert.ok(said.length >= 6, `${said.length} found`); for (const s of said) assert.ok(s.length <= 64, `${s.length} letters: ${s}`);
 });
+test('the open menu is never covered: the place and the list step aside, a warning stays and lies behind its buttons', () => {
+  const css = read('src/ui/touch.css'); assert.match(css, /#ui:has\(\.tools\.open\) :is\(\.note, \.card\) \{ visibility: hidden;/); assert.match(css, /\.tools\.open \{ z-index: 1; \}/); assert.doesNotMatch(css, /:has\(\.tools\.open\) :is\([^)]*\.hint/);
+});
