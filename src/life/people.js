@@ -239,9 +239,9 @@ export class People {
         const crossing = onRoad && (p.with || p).ready, stopped = crossing && c.v < .01;
         if (braking && stopped) return false;
         // A car in the next lane can otherwise pin two walkers face to face.
-        // Keep half a bus width plus walking room. Beside moving traffic
-        // only shorten an existing step on an approved crossing.
-        if ((braking && crossing || onRoad && c.v < .01) && abs((x - c.x) * sin(c.a) - (y - c.y) * cos(c.a)) > 2) return false;
+        // Keep half a bus width plus walking room. Only someone already
+        // shuffling across can pass here, and only beside stopped traffic.
+        if (crossing && (braking || stopped && p.v <= .5) && abs((x - c.x) * sin(c.a) - (y - c.y) * cos(c.a)) > 2) return false;
         return !((returning || stopped) && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
       })) return false;
     }
@@ -349,7 +349,7 @@ export class People {
         if (crossing && close && facing && now > 0) {
           const other = waiting(p) ? p : q, walker = other === p ? q : p;
           const partner = other.with || this.companions.get(other);
-          if (partner && walking(walker)) {
+          if (partner && (walker.with || walker).ready && walking(walker)) {
             // Brake before turning, or trimming the whole step can undo
             // the turn too. Pass the nearer end of the pair, not the gap.
             const r = hypot(x, y), k = (walker === p ? 1 : -1) / r;

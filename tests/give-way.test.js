@@ -470,9 +470,15 @@ test('walkers can pass between stopped lanes without stepping into either one', 
   const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const road = { ...path, roads: [[0, 100]] };
   const p = P.add('walk', road, 29.75, 1), q = P.add('walk', road, 30.25, -1);
-  p.ready = q.ready = road.roads[0];
   p.y = q.y = 0; p.v = q.v = .3;
   P.cars = [-2.8, 2.8].map(y => ({ x: 30, y, v: 0, a: 0 }));
+  const step = () => P.safeStep(p, p.x, -.02, { ghost: true }, true);
+  assert.equal(step(), false, 'no permission to cross');
+  p.ready = q.ready = road.roads[0];
+  p.v = 1.35;
+  assert.equal(step(), false, 'no new manoeuvre at full pace');
+  p.v = .3;
+  assert.equal(step(), true);
   for (let i = 0; i < 100; i++) {
     for (const o of [p, q]) { o.px = o.x; o.py = o.y; o.x += o.dir * o.v * .05; }
     P.giveWay({ ghost: true }, .05);
