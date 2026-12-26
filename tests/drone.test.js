@@ -72,9 +72,9 @@ test('the frame rate counter stays on the picture while it flies, for whoever ha
   assert.match(css, new RegExp(`:has\\(\\.drone\\) > :is\\([^)]*\\.${name}\\b[^)]*\\):not\\(\\.off\\) \\{ opacity: 1 !important`));
 });
 // what stands and drives in the city, see meets.js. still: what stands there, moving: what drives
-const { Meets, box, post } = await import('../src/play/meets.js');
+const { Meets, box, post, vehicle } = await import('../src/play/meets.js');
 const among = (still, cars = [], space = {}, from = {}, game = {}) => { const m = new Meets({ city: { near: () => [] }, drive: { t: { cars } }, ...game }); m.stand = () => { m.still = still; }; return quad({ ...space, meets: m }, { z: 1.3, tip: 0, ...from }); }, inside = (b, q, top = b.z + b.h) => { const x = q.x - b.x, y = q.y - b.y; return Math.abs(b.c * x + b.s * y) < b.l && Math.abs(b.c * y - b.s * x) < b.w && q.z < top; };
-const parked = (x, y, a = 0) => Object.assign(box(x, y, 0, a, 2.2, .95, 1.5), { car: true });
+const parked = (x, y, a = 0) => vehicle(0, x, y, 0, a);
 test('a parked car, a trunk or a lamp stops it, it slides along or gets over them, with few pictures a second too', () => {
   for (const dt of [1 / 60, 1 / 10]) for (const swift of [0, 1]) for (const a of [0, .4, 1.57]) { const b = parked(20, 0, a), q = fly(among([b]), { ahead: 1, swift }, 8, (q) => assert.ok(!inside(b, q, .8), `${q.x}, ${q.y}, ${q.z}`), dt); assert.ok(q.x > 35 && q.z < 9, `over it: ${q.x}, ${q.z}`); }
   for (const r of [.1, .4]) for (const y of [0, .2]) { const q = fly(among([post(15, y, 0, r, 8)], [], {}, { z: 2 }), { ahead: 1 }, 6, (q) => assert.ok(Math.hypot(q.x - 15, q.y - y) > r + .2 || q.z > 8)); assert.ok(q.x > 30 && Math.abs(q.y) < 3 && q.z < 2.5, `round it: ${q.x}, ${q.y}, ${q.z}`); }
@@ -97,3 +97,10 @@ test('it gets out of whatever it is in, never further in, and leaves only slow i
 });
 test('a boat holds it, and boats move on while it flies', () => { let n = 0; const city = { near: () => [], decks: { tide: () => n++, deck: (x, y, z) => z > 2 ? 2 : -Infinity } }, q = fly(among([], [], {}, { z: 8 }, { city }), { up: -1 }, 4); assert.ok(q.z > 2.2 && q.z < 2.4 && n > 200); });
 test('beside an upper floor that sticks out it moves aside softly', () => { const w = { ax: -50, ay: .2, bx: 50, by: .2, bot: 6, top: 30, kind: 0 }, q = quad({ walls: () => [w] }, { z: 2, y: 0 }); let was = 0; fly(q, { up: 1 }, 4, (q) => { assert.ok(Math.abs(q.y - was) < .5, `${q.y - was}`); was = q.y; }); assert.ok(q.z > 20 && q.y < -.9, `${q.y}, ${q.z}`); });
+test('it stays above every car as it is drawn, at its rear and its front too', async () => {
+  const { carModels, CAR_KINDS } = await import('../src/world/cars.js'); carModels().forEach(([g], k) => {
+    const p = g.attributes.position, ix = g.index?.array, b = vehicle(k, 0, 0, 0, 0), m = new Meets({ city: { near: () => [] } }), at = (i) => { const j = ix ? ix[i] : i; return [p.getX(j), p.getY(j), p.getZ(j)]; }; m.still = [b]; g.computeBoundingBox(); const up = Math.abs(g.boundingBox.max.z - b.h) < Math.abs(g.boundingBox.max.y - b.h) ? 2 : 1; let worst = 0;
+    for (let i = 0, n = ix ? ix.length : p.count; i < n; i += 3) { const t = [at(i), at(i + 1), at(i + 2)]; for (let q = 0; q <= 6; q++) for (let r = 0; r <= 6 - q; r++) { const w = [q / 6, r / 6, 1 - (q + r) / 6], on = (e) => w[0] * t[0][e] + w[1] * t[1][e] + w[2] * t[2][e], x = on(0); if (Math.abs(x) < b.l) worst = Math.max(worst, on(up) - m.floor(x, 0, 9)); } }
+    assert.ok(worst < .2, `${CAR_KINDS[k]}: drawn ${worst.toFixed(2)} m higher than the drone thinks`); });
+});
+test('on a steep street a car leans, and so does what the drone meets', () => { const m = new Meets({ city: { near: () => [] } }), b = vehicle(3, 0, 0, 10, 0, .15), flat = vehicle(3, 0, 0, 10, 0); m.still = [b]; const high = m.floor(-2.3, 0, 99), low = m.floor(2.3, 0, 99); m.still = [flat]; assert.ok(high < m.floor(-2.3, 0, 99) - .3 && low > m.floor(2.3, 0, 99) + .3); });

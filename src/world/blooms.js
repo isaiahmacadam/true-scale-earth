@@ -12,7 +12,7 @@ import { SHORE, SURF } from './shore.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Levels } from './scatter.js';
 import { slim } from './slim.js';
-import { TURF, TURF_AT } from './turf.js';
+import { NONE, TURF, TURF_AT } from './turf.js';
 
 const rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 const chance = (x, y, k) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
@@ -23,14 +23,17 @@ export function flowerMaterial(far, EACH = 64) {
     key: 'lawnflowers' + EACH, uniforms: { ...SHORE, ...TURF_AT, uFar: far }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform vec4 uLitterAt; uniform float uFar; flat varying vec3 vKind, vHue; varying vec2 vAt;\n${SURF}\n${TURF}`,
     vMain: `float turn_ = cell.w; vec2 o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * position.xz; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = cameraPosition - root_; float dist_ = length(to_);
-      vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_), sea_ = beachAt(p_); vec3 many_ = colonies(p_, g_); float which_ = h21(floor(p_ * 53.)), s_ = 0., kind_ = 0.;
+      // most places have none: the dice say so for many of them, however many flowers may come up here
+      float which_ = h21(floor(p_ * 53.)), s_ = 0., kind_ = 0.; if (dist_ > uFar || !(which_ < uBloom.x * .80${few} || which_ > 1. - uBloom.y * .16${few} || which_ > .84 - uBloom.z * .36${few} && which_ < .84 || mod(uLitterAt.w, 2.) > .5)) ${NONE}
+      vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_), sea_ = beachAt(p_); vec3 many_ = colonies(p_, g_);
       // vKind and vHue are the same at all four corners of a flower: they come only from the middle of it and its dice, see tests/corner.test.js
       // the first part of the dice goes to daisies, then come dandelions and clover
       if (which_ < many_.x * .80${few}) kind_ = 1.; else if (which_ > 1. - many_.y * .16${few}) kind_ = 2.; else if (which_ > .84 - many_.z * .36${few} && which_ < .84) kind_ = 3.;
       vHue = vec3(1.); if (kind_ < .5 && mod(uLitterAt.w, 2.) > .5) { vec2 at_ = (p_ - uLitterAt.xy) * uLitterAt.z + .5; float dice_ = fract(which_ * 71.3); if (max(abs(at_.x - .5), abs(at_.y - .5)) < .48) {
         vec4 l_ = textureLod(uLitter, vec2(at_.x, at_.y / ${BANDS}.), 0.), f_ = textureLod(uLitter, vec2(at_.x, (at_.y + 1.) / ${BANDS}.), 0.); if (dice_ < l_.a * .85) { kind_ = 4.; vHue = l_.rgb / max(l_.a, .05); } else if (dice_ > 1. - f_.a * .9) { kind_ = 5.; vHue = f_.rgb / max(f_.a, .05); } } }
       ${EACH > 64 ? `if (float(gl_VertexID / 4) > ${EACH}. * pow(9. / max(dist_, 9.), 1.3)) kind_ = 0.;` : ''}      // far away fewer of them, each a little larger
-      if (kind_ > .5) s_ = (kind_ > 4.5 ? .0095 : kind_ > 3.5 ? .042 : kind_ < 1.5 ? .0105 : kind_ < 2.5 ? .0155 : .0095) * (.70 + .5 * of.w) * (1. - smoothstep(uFar * .75, uFar, dist_)) * step(path_.x, -.08) * (sea_.w > -3. ? step(sea_.w, -1.5) : 1.);
+      if (kind_ < .5) ${NONE}
+      s_ = (kind_ > 4.5 ? .0095 : kind_ > 3.5 ? .042 : kind_ < 1.5 ? .0105 : kind_ < 2.5 ? .0155 : .0095) * (.70 + .5 * of.w) * (1. - smoothstep(uFar * .75, uFar, dist_)) * step(path_.x, -.08) * (sea_.w > -3. ? step(sea_.w, -1.5) : 1.);
       s_ = s_ > 0. ? max(s_, min(dist_ * .00052, ${EACH > 64 ? '.028' : '.013'})) : 0.; float up_ = kind_ > 3.5 ? ${few ? '.050 + .036' : '.030 + .026'} * of.z : (kind_ < 1.5 ? .050 : kind_ < 2.5 ? .062 : .056) * (.8 + .5 * of.z);
       // it looks up at the light, and a little towards you, or you would only see its edge
       vec3 n_ = normalize(vec3(cos(of.z * 6.283) * .35, 1., sin(of.z * 6.283) * .35) + to_ / dist_ * (kind_ > 3.5 ? .12 : .75)), a_ = normalize(cross(n_, vec3(.3, .1, 1.))), b_ = cross(n_, a_); vAt = of.xy * 2. - 1.; vKind = vec3(kind_, of.z, dist_);

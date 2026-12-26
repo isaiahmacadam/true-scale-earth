@@ -3,13 +3,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Batch, Stretches } from '../src/world/batch.js';
-import { once } from '../src/city/coarse.js';
+import { sendWhole } from '../src/core/numbers.js'; import { once } from '../src/city/coarse.js';
 import { BLOCK, FAR, FINE, pieces, tuck, turn } from '../src/city/tuck.js';
 import { Groves } from '../src/world/groves.js';
 
 // a graphics card that keeps what it is given
 function card() {
-  let bound = null; return { ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, createBuffer: () => ({}), getParameter: () => null, bindVertexArray() {}, bindBuffer: (t, b) => { bound = b; }, bufferData: (t, size) => { bound.data = new Uint8Array(size); }, bufferSubData: (t, at, d) => { assert.ok(at + d.byteLength <= bound.data.length, 'nothing is written past the end'); bound.data.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); }, deleteBuffer: (b) => { b.data = null; } };
+  let bound = null; return { ARRAY_BUFFER: 1, ELEMENT_ARRAY_BUFFER: 2, createBuffer: () => ({}), getParameter: () => null, bindVertexArray() {}, bindBuffer: (t, b) => { bound = b; }, bufferData: (t, d) => { bound.data = typeof d === 'number' ? new Uint8Array(d) : new Uint8Array(d.slice().buffer); if (t === 2) bound.sent = (bound.sent || 0) + 1; }, getBufferSubData: (t, at, to) => { new Uint8Array(to.buffer).set(bound.data.subarray(at, at + to.byteLength)); }, bufferSubData: (t, at, d) => { assert.ok(at + d.byteLength <= bound.data.length, 'nothing is written past the end'); bound.data.set(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), at); if (t === 2) bound.parts = (bound.parts || 0) + 1; }, deleteBuffer: (b) => { b.data = null; } };
 }
 const scene = () => ({ list: [], add(m) { this.list.push(m); }, remove(m) { this.list = this.list.filter((q) => q !== m); } });
 const square = (n = 1) => { const pos = [], idx = []; for (let k = 0; k < n; k++) { pos.push(0, 0, -k, 10, 0, -k, 10, 5, -k); idx.push(k * 3, k * 3 + 1, k * 3 + 2); } return tuck({ pos: new Float32Array(pos), nor: new Int8Array(n * 12).fill(9), idx: new Uint16Array(idx) }); };
@@ -26,6 +26,16 @@ test('pieces lie in one mesh, each where it belongs, and only those in sight are
   m.onBeforeRender(null, null, looking(5, 0, 5, 50)); assert.deepEqual(drawn(m).map((t) => t[0]), [[0, 0, -100], [0, 0, -900]]); m.onBeforeRender(null, null, looking(5, 0, 5, -50)); assert.deepEqual(drawn(m).map((t) => t[0]), [[0, 0, 300]]);
 });
 
+test('on a Mac the corner numbers go to the card as a whole, once for a picture, and draw the same', (t) => {
+  let now = 1000; t.mock.method(performance, 'now', () => now); const eye = looking(5, 0, 5, 50), [part, whole, kept] = [{ whole: false }, { whole: true }, { whole: true, keep: true }].map((o) => { const s = scene(), b = new Batch(card(), s, ATTRS, {}, o); for (const y of [900, 100, 300]) b.add(square(), 0, y); s.list[0].onBeforeRender(null, null, eye); return { b, m: s.list[0], index: s.list[0].geometry.index.buffer }; });
+  assert.deepEqual(drawn(whole.m), drawn(part.m)); assert.equal(part.index.parts, 3); assert.equal(whole.index.parts, undefined, 'never in parts: that is what the card has to be waited for'); assert.equal(whole.index.sent, 2, 'when it was made, and for the three pieces together');
+  now += 30000; for (const { m } of [whole, kept]) m.onBeforeRender(null, null, eye); assert.equal(whole.m.own, null, 'let go of'); assert.ok(kept.m.own); assert.equal(whole.index.sent, 2);
+  for (const o of [part, whole, kept]) { o.b.add(square(), 0, 200); o.m.onBeforeRender(null, null, eye); } assert.deepEqual(drawn(whole.m), drawn(part.m), 'and fetched again'); assert.deepEqual(drawn(kept.m), drawn(part.m)); assert.equal(drawn(whole.m).length, 4);
+});
+test('what three.js changes in part goes whole to the card of a Mac if it is a list of corner numbers', () => {
+  const calls = [], gl = () => ({ ELEMENT_ARRAY_BUFFER: 2, STATIC_DRAW: 4, bufferData: (...a) => calls.push(['whole', ...a]), bufferSubData: (...a) => calls.push(['part', ...a]) }), list = new Uint16Array(9), run = (on) => { const g = gl(); sendWhole(g, on); calls.length = 0; g.bufferSubData(2, 4, list, 2, 3); g.bufferSubData(1, 4, list, 2, 3); g.bufferSubData(2, 0, list); return calls.map((c) => c.slice()); };
+  assert.deepEqual(run(true), [['whole', 2, list, 4], ['part', 1, 4, list, 2, 3], ['part', 2, 0, list]]); assert.deepEqual(run(false)[0], ['part', 2, 4, list, 2, 3]);
+});
 test('a hidden piece is not drawn, and what a removed one leaves free is used again', () => {
   const s = scene(), b = new Batch(card(), s, ATTRS, {}), a = b.add(square(15000), 0, 100), c = b.add(square(), 0, 200), eye = looking(5, 0, 5, 50), m = s.list[0]; c.visible = false; m.onBeforeRender(null, null, eye); assert.equal(m._multiDrawCount, 1);
   a.remove(); c.visible = true; m.onBeforeRender(null, null, eye); assert.deepEqual(drawn(m).map((t) => t[0]), [[0, 0, -200]]); b.add(square(15000), 0, 300); assert.equal(s.list.length, 1);

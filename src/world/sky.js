@@ -88,7 +88,7 @@ export class Sky {
     this.exposure = THREE.MathUtils.lerp(1.22, 1.48, night) * (1 + grey * .34 * (1 - night)) * (1 + .46 * low * (1 - .6 * grey)); this.renderer.toneMappingExposure = this.exposure;
     // the hour or the weather jumped: paint the whole sky at once, otherwise a small block of the next one
     const jump = force || !(Math.abs(e - this.shownE) < 2.5 && Math.abs(cover - this.shownC) < .3); if (jump) this.map.stale = true;
-    if (!this.map.update((this.clock = (this.clock || 0) + dt) + own.drift)) return; this.shownE = e; this.shownC = cover;
+    if (!this.map.update((this.clock = (this.clock || 0) + dt) + own.drift, dt)) return; this.shownE = e; this.shownC = cover;
     const key = [e.toFixed(1), dir.x.toFixed(2), cover.toFixed(2)].join();
     if (key !== this.last || force) {
       this.last = key; const tm = this.renderer.toneMapping; this.renderer.toneMapping = THREE.NoToneMapping; const rt = this.pmrem.fromScene(this.envScene, 0, .1, 100); this.renderer.toneMapping = tm;

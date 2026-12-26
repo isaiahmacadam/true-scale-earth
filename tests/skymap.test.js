@@ -1,0 +1,16 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
+import { SkyMap } from '../src/world/skymap.js'; import { U } from '../src/core/shared.js';
+
+// a graphics card that only writes down what is painted where
+const setUp = () => { const done = [], r = { autoClear: true, to: null, getRenderTarget() { return this.to; }, setRenderTarget(t) { this.to = t; }, render() { done.push(this.to); } }, sky = new SkyMap(r, 512); sky.whole(0); done.length = 0;
+  return { sky, done, ride: (seconds, fps) => { done.length = 0; let most = 0, maps = 0; for (let i = 0; i < seconds * fps; i++) { const n = done.length; if (sky.update(i / fps, 1 / fps)) maps++; most = Math.max(most, done.length - n); } const soft = done.filter((t) => t.width === 64).length; return { blocks: done.length - soft, soft, most, maps }; } }; };
+
+test('a block of clouds in each picture, never more than sixty in a second, and half as many soft maps', () => {
+  for (const [fps, blocks] of [[30, 300], [60, 600], [120, 600]]) { const r = setUp().ride(10, fps); assert.ok(Math.abs(r.blocks - blocks) <= 6 && Math.abs(r.soft - blocks / 2) <= 6, `${fps}: ${r.blocks} blocks, ${r.soft} soft maps`); assert.equal(r.maps, Math.floor(r.blocks / 81)); assert.equal(r.most, fps > 60 ? 1 : 2); }
+});
+test('no picture reads the soft map that is painted in it, but for a sky painted all at once', () => {
+  const { sky, done } = setUp(); for (let i = 0; i < 400; i++) { done.length = 0; sky.update(i / 60, 1 / 60); assert.ok(!done.some((t) => t.texture === U.uSkySoft.value), 'picture ' + i); }
+  sky.stale = true; done.length = 0; sky.update(9, 1 / 60); assert.equal(done.at(-1).texture, U.uSkySoft.value, 'after a jump the new one counts at once');
+});
+test('while time stands still, the next sky is still painted', () => { const { sky } = setUp(); let n = 1; while (!sky.update(5, 0)) n++; assert.equal(n, 81); });

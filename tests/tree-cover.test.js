@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { CLOSED, cover, covered } from '../src/core/cover.js';
+import { CLOSED, counted, cover, covered } from '../src/core/cover.js';
 import { solidFirst } from '../src/core/order.js';
 import { patch } from '../src/core/shared.js';
 import { Pool } from '../src/world/scatter.js';
@@ -18,6 +18,17 @@ test('it only asks whether a dot is closed: no light, no colour, and a little fu
 test('the soft edge of a blended tree never keeps out a tree behind it that is drawn later: how far away it is, its cover alone writes down', () => {
   const card = patch(new THREE.MeshStandardMaterial({ transparent: true }), { key: 'treecard' }), c = cover(card), copy = card.clone(); copy.depthWrite = true; cover(copy);
   assert.ok(!card.depthWrite && !copy.depthWrite && c.depthWrite); const solid = leaf(); cover(solid); assert.ok(solid.depthWrite);
+});
+test('where samples are counted, the first look shares them out and only what got one is coloured', () => {
+  const std = THREE.ShaderLib.standard, text = (m) => { const s = { uniforms: {}, vertexShader: std.vertexShader, fragmentShader: std.fragmentShader }; m.onBeforeCompile(s); return s; };
+  const card = counted(patch(new THREE.MeshStandardMaterial({ transparent: true }), { key: 'treecard' })), c = cover(card), own = text(card), first = text(c);
+  assert.ok(c.alphaToCoverage && c.depthWrite && !c.colorWrite && c.depthFunc === THREE.LessEqualDepth, 'the first look: how much of a dot it covers says how many samples it takes');
+  assert.ok(!card.transparent && !card.depthWrite && !card.alphaToCoverage && card.depthFunc === THREE.EqualDepth, 'the second: only where exactly this tree was written down');
+  assert.match(first.fragmentShader, /gl_FragColor = vec4\(1\., 1\., 1\., diffuseColor\.a\); \}$/); assert.doesNotMatch(first.fragmentShader, /lights_fragment_begin|opaque_fragment/);
+  assert.equal(first.vertexShader, own.vertexShader, 'a corner stands at the very same place in both, so nothing may be moved back here'); assert.match(own.vertexShader, /^invariant gl_Position;\n/);
+  const plain = patch(new THREE.MeshStandardMaterial({ transparent: true }), { key: 'treecard' }); assert.notEqual(card.customProgramCacheKey(), plain.customProgramCacheKey()); assert.ok(!cover(plain).alphaToCoverage);
+  const other = card.clone(); other.onBeforeCompile = card.onBeforeCompile; assert.ok(cover(other).alphaToCoverage && other.depthFunc === THREE.EqualDepth, 'also the woods on the other shores, across.js');
+  const at = (o) => ({ groupOrder: 0, renderOrder: o.renderOrder, material: o.material, materialVariant: 0, z: 0, id: o.id }), ground = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial()), tree = new THREE.Mesh(new THREE.BufferGeometry(), card); ground.renderOrder = 9; assert.equal([tree, ground].map(at).sort(solidFirst)[0].id, ground.id, 'after all that is solid');
 });
 test('it is there when the tree is, in the same number and at the same places, also after the list has grown', () => {
   const scene = new THREE.Scene(), p = new Pool(scene, new THREE.BoxGeometry(), leaf(), 200, { covers: true }), c = p.m.children[0]; for (let i = 0; i < 90; i++) p.put(i, 0, 0, 0); p.end();
