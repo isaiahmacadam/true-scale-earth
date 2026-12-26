@@ -28,7 +28,7 @@ export async function online(get = fetch, wait = 10000) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).trim(), tagged = () => { try { return { live: git('rev-parse', '-q', '--verify', 'refs/tags/live') }; } catch { return null; } };     // the first versions had a tag instead
-  const head = git('rev-parse', 'HEAD'), now = await online() || tagged(), live = clean(now).live; let changed = true;
+  const head = git('rev-parse', 'HEAD'), now = await online() || (process.env.ALONE === 'true' ? null : tagged()), live = clean(now).live; let changed = true;
   if (live) try { git('diff', '--quiet', live, head); changed = false; } catch { /* it differs */ }
   const p = plan(now, { event: process.env.EVENT, back: process.env.BACK === 'true', alone: process.env.ALONE === 'true', head, changed }); console.error(p.stop || `${p.new ? 'New version' : 'Version'} ${p.sha.slice(0, 7)}, before it ${p.state.before?.slice(0, 7) || 'none'}`);
   if (p.go) console.log(`go=true\n${p.new ? 'new=true\n' : ''}sha=${p.sha}\nstate=${JSON.stringify(p.state)}`); process.exitCode = p.wrong ? 1 : 0;

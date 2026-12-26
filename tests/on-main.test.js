@@ -14,7 +14,15 @@ test('a check that was killed or broke off halfway never passes, even when all i
   const dir = mkdtempSync(join(tmpdir(), 'on-main-')), f = join(dir, 'half.mjs'); writeFileSync(f, `console.log(${JSON.stringify(POSTS)}); throw new Error('halfway');`);
   const r = spawnSync(process.execPath, ['tools/on-main.mjs', process.execPath, f], { encoding: 'utf8' }); rmSync(dir, { recursive: true }); assert.equal(r.status, 1); assert.match(r.stdout, /broke off/);
 });
-test('the daily publish compares with the version that is online, and never passes without knowing which one that is', () => {
-  const go = (AGAINST) => spawnSync(process.execPath, ['tools/on-main.mjs', process.execPath, '-e', `console.log(${JSON.stringify(POSTS)})`], { encoding: 'utf8', env: { ...process.env, AGAINST } }), r = go('main'); assert.notEqual(r.status, 0); assert.match(r.stderr, /whole commit/);
-  const flow = readFileSync('.github/workflows/publish.yml', 'utf8'); for (const t of ['check', 'rides']) assert.match(flow, new RegExp(`env\\.ALONE == 'true' && env\\.DAILY \\|\\| '' \\}\\} node tools/${t}\\.mjs[^\\n]*\\n\\s+env:\\n\\s+AGAINST: \\$\\{\\{ fromJSON\\(needs\\.what\\.outputs\\.state\\)\\.before`));
+test('the parts of a ride are compared each with itself', () => {
+  const part = (k, n) => `WRONG vancouver places that hold the bike, part ${k} of 4, in 900 jumps around the landmarks: ${n}, limit 0`;
+  assert.deepEqual(made([part(1, 1), part(2, 3)], [part(1, 1), part(2, 3)]), []); assert.deepEqual(made([part(1, 3), part(2, 3)], [part(1, 1), part(2, 3)]), [part(1, 3)]);
+});
+test('a check that ends with anything but 0 or 1 has not finished', () => { assert.ok(crashed(2, '')); assert.ok(crashed(137, '')); });
+test('the daily publish never passes without knowing which version is online, and no list excuses a fault there', () => {
+  const go = (code, AGAINST) => spawnSync(process.execPath, ['tools/on-main.mjs', '--online', process.execPath, '-e', code], { encoding: 'utf8', env: { ...process.env, AGAINST } });
+  for (const v of ['', 'main', 'null', '2026ae6']) { const r = go('', v); assert.notEqual(r.status, 0, `"${v}" passed`); assert.match(r.stderr, /whole commit/); }
+  const [name, n] = Object.entries(JSON.parse(readFileSync('tools/known-faults.json', 'utf8')))[0], r = go(`console.log(${JSON.stringify(`WRONG ${name}: ${n}, limit 1`)})`, '0'.repeat(40)); assert.notEqual(r.status, 0, 'an old list let it pass');
+  const flow = readFileSync('.github/workflows/publish.yml', 'utf8'); assert.match(flow, /DAILY: node tools\/on-main\.mjs --online/);
+  for (const t of ['check', 'rides']) assert.match(flow, new RegExp(`env\\.ALONE == 'true' && env\\.DAILY \\|\\| '' \\}\\} node tools/${t}\\.mjs[^\\n]*\\n\\s+env:\\n\\s+AGAINST: \\$\\{\\{ fromJSON\\(needs\\.what\\.outputs\\.state\\)\\.before`));
 });

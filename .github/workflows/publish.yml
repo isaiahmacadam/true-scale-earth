@@ -3,7 +3,7 @@
 # Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
 # check passes. A fault that players have already, in the version that is online, doesn't stop it as long as it has not become worse
 # (tools/on-main.mjs). It stays in the log. Any other fault stops it: then the version that is online stays, and a note in the list says that
-# something needs repair. After "back" this pauses until somebody publishes again. To stop at every fault again, make DAILY empty.
+# something needs repair. After "back" this pauses until somebody publishes again. With DAILY empty only tools/known-faults.json excuses a fault.
 # "Run workflow" publishes the newest version at once. A change to public/places.json on main runs it too, but then the version that
 # is already online stays, and only that file is applied. This hides a place or puts it back within minutes.
 # A bad version is online? Tick "back" and run it: the version before it is online again within minutes, without the long checks,
@@ -34,7 +34,7 @@ permissions:
 env:
   SITE: 1
   ALONE: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
-  DAILY: node tools/on-main.mjs      # compares with the version that is online
+  DAILY: node tools/on-main.mjs --online      # compares with the version that is online
 concurrency:
   group: publish
 jobs:
