@@ -15,6 +15,7 @@ import { DAYS, REPO, free, readAll, wrongStep } from './tasks.mjs';
 
 const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core', 'taken', 'sent', 'approved', 'conflict', 'carry-on', 'passed-on'], BOT = 'github-actions[bot]';
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), MODELS = readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'), LIST = approved(MODELS), WHO = listed(models(MODELS));
+export const toMain = (p) => p.base?.ref === 'main';          // what goes to the branch "test" is the owner's own work and never let in from here: docs/TEST_SITE.md
 export const print = (text) => createHash('sha256').update(text.replaceAll('\r', '')).digest('hex').slice(0, 16);          // changes with every edit, so a review counts only for what was reviewed
 
 // ---- what the forms say
@@ -239,6 +240,7 @@ async function main() {
   for (const q of [...open, ...done]) q.comments = said.get(q.number) || [];
   const pulls = []; for (const q of open.filter((q) => q.pull_request)) {
     let p = await api(`${repo}/pulls/${q.number}`); for (let k = 0; k < 3 && p.mergeable === null; k++) { await new Promise((r) => setTimeout(r, 3000)); p = await api(`${repo}/pulls/${q.number}`); }          // GitHub works out only now whether it fits
+    if (!toMain(p)) continue;
     // a review that somebody gave with GitHub's own button counts like a comment with the same words
     q.comments = [...q.comments, ...(await pages(`${repo}/pulls/${q.number}/reviews`, 3)).filter((v) => v.body && v.user && v.state !== 'DISMISSED').map((v) => ({ user: v.user, body: v.body, created_at: v.submitted_at, updated_at: v.submitted_at }))].sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
     const files = await pages(`${repo}/pulls/${q.number}/files`, 30), runs = (await api(`${repo}/commits/${p.head.sha}/check-runs?per_page=100`)).check_runs;
@@ -249,7 +251,7 @@ async function main() {
   // each version of an entry has its links tried once: after that its code stands in the sorter's comment
   for (const q of open.filter((q) => !q.pull_request && q.user.login !== BOT && q.labels.some((l) => ['answer', 'mistake'].includes(l.name)) && !q.comments.some((c) => c.user.login === BOT && c.body.includes(print(q.body || ''))))) { q.dead = []; for (const l of sources(q.body)) if (await opens(l) === 'dead') q.dead.push(l); }
   const status = open.find((q) => q.labels.some((l) => l.name === 'status') && q.user.login === BOT), words = (status?.comments || []).filter((c) => [trust.owner, ...trust.helpers].includes(c.user.login) && /^(stop|go)\b/i.test(c.body.trim())), stopped = /^stop/i.test(words.at(-1)?.body.trim() || '');
-  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), written = readAll(root), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, open: new Set([...written.filter((t) => free(t, written)).map((t) => t.id), ...asks.keys()]), now, stopped, merged: (await api(`${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)).filter((p) => p.merged_at).map((p) => ({ ...p, comments: said.get(p.number) || [] })) });
+  const asks = new Map([...readAll(root).filter((t) => t.size === 'tiny'), ...nextSteps(root).asks].map((t) => [t.id, t])), written = readAll(root), todo = plan({ issues: open.filter((q) => !q.pull_request), pulls, users, trust, asks, open: new Set([...written.filter((t) => free(t, written)).map((t) => t.id), ...asks.keys()]), now, stopped, merged: (await api(`${repo}/pulls?state=closed&sort=updated&direction=desc&per_page=50`)).filter((p) => p.merged_at && toMain(p)).map((p) => ({ ...p, comments: said.get(p.number) || [] })) });
 
   // the one comment of the sorter on each entry is edited, never repeated, so nobody gets a message for every round
   const tell = async (q, text) => { const body = `${MARK}\n${text}`, mine = q.comments.find((c) => c.user.login === BOT && c.body.startsWith(MARK)); if (mine?.body === body) return; if (mine) await api(`${repo}/issues/comments/${mine.id}`, 'PATCH', { body }); else await api(`${repo}/issues/${q.number}/comments`, 'POST', { body }); };
@@ -271,7 +273,7 @@ async function main() {
     console.log(`#${q.number} undo`); if (!go) continue; const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     try {
       if (q.pull_request) {
-        const { merge_commit_sha: sha } = await api(`${repo}/pulls/${q.number}`); if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('no commit'); git('fetch', '-q', 'origin', 'main'); git('checkout', '-q', '--detach', 'origin/main');
+        const p = await api(`${repo}/pulls/${q.number}`), sha = p.merge_commit_sha; if (!toMain(p) || !/^[0-9a-f]{40}$/.test(sha)) throw new Error('no commit on main'); git('fetch', '-q', 'origin', 'main'); git('checkout', '-q', '--detach', 'origin/main');
         git('-c', `user.name=${BOT}`, '-c', `user.email=41898282+${BOT}@users.noreply.github.com`, 'revert', '--no-edit', sha); git('push', '-q', 'origin', 'HEAD:main');
       } else { const f = answerFile(fields(q.body).Ask.trim(), (fields(q.body)['How sure are you?'] || '').startsWith(PART) && q.number), was = await api(`${repo}/contents/${f}`).catch(() => null); if (was && JSON.parse(Buffer.from(was.content, 'base64')).issue === q.number) await api(`${repo}/contents/${f}`, 'DELETE', { message: `Undo settled answer #${q.number}`, sha: was.sha }); }
       await tell(q, 'A helper has taken this back. The reason is in the comments.'); await api(`${repo}/issues/${q.number}/labels`, 'POST', { labels: ['undone'] });

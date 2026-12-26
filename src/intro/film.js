@@ -38,6 +38,7 @@ import { lettering } from '../world/shops.js';
 import * as THREE from 'three';
 import { Keys, Shot } from './shots.js';
 import { Lens } from './lens.js';
+import { screenCopy } from '../world/past.js';
 import { pass, bird, splashes } from './extras.js';
 import { VEHICLES } from '../play/vehicles.js';
 
@@ -52,9 +53,9 @@ export const along = (list, k) => { const x = clamp(k, 0, 1) * (list.length - 1)
 export function moments(n, fps, shutter, samples) { const s = Math.max(1, samples); return Array.from({ length: s }, (_, k) => (n + (s > 1 ? shutter * k / s : 0)) / fps); }
 
 // adds pictures up in light, then shows their average
-class Blur {
+export class Blur {
   constructor(renderer) {
-    this.r = renderer; const { width: w, height: h } = renderer.domElement; this.shot = new THREE.FramebufferTexture(w, h); this.sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.r = renderer; const { width: w, height: h } = renderer.domElement; this.shot = screenCopy(renderer, w, h); this.sum = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     const quad = (frag, more) => { const s = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, toneMapped: false, uniforms: { t: { value: null }, k: { value: 1 } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `uniform sampler2D t; uniform float k; varying vec2 u; void main(){ vec3 c = texture2D(t, u).rgb; ${frag} gl_FragColor = vec4(c, 1.); }`, ...more })); m.frustumCulled = false; s.add(m); return { s, u: m.material.uniforms }; };
     this.add = quad('c = mix(c / 12.92, pow((c + .055) / 1.055, vec3(2.4)), step(.04045, c)) * k;', { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, transparent: true }); this.show = quad('c = mix(c * 12.92, 1.055 * pow(max(c, 0.), vec3(1. / 2.4)) - .055, step(.0031308, c));'); this.cam = new THREE.OrthographicCamera(); this.n = 0;
   }

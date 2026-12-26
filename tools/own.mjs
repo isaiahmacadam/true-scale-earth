@@ -4,7 +4,7 @@
 // Nothing has to be written down for it: what lies in the folder under one of these names is found. src/city/own.js asks for the list.
 import { readdirSync } from 'node:fs'; import { join } from 'node:path';
 
-export const FILES = ['{models,private,rooms}/*.js', 'festive/*.json', '{beaches,boats,encounters,events,flowers,greenery,gull,gull-life,lights,lines,people,rough,shots,special,wildlife}.json'];      // a private folder is never shared, see .gitignore
+export const FILES = ['{models,private,rooms}/*.js', 'festive/*.json', '{beaches,bluffs,boats,encounters,events,flowers,greenery,gull,gull-life,lights,lines,people,rough,shots,special,wildlife}.json'];      // a private folder is never shared, see .gitignore
 export const PLACES = ['rough-walls.json'];      // large ones, of which the list gives only the address
 export const citiesIn = (root) => readdirSync(join(root, 'cities'), { withFileTypes: true }).filter((f) => f.isDirectory() && /^[a-z0-9-]+$/.test(f.name)).map((f) => f.name).sort();
 

@@ -126,7 +126,7 @@ export class Swimming extends Swim {
   get deep() { return this.on && !this.rise && this.w - this.g > .45; }
   get word() { return !this.afloat ? 'Wading' : this.crawl > .5 ? 'Swim fast' : 'Swim'; }
   splash(k, had) { const { r, game } = this, z = this.w; if (k > .3 || had) { this.burst.at(r.x, r.y, z); game.sound.splash?.(max(.4, k)); game.input.rumble(.8 * k); } game.ripples.follow(r.x, r.y); game.ripples.knock(r.x, r.y, .8, -4 * k); game.ripples.churn(r.x, r.y, 1.4, .7 * k); }
-  begun() { const { game } = this; if (this.had) { this.kind = game.garage.land; game.garage.show(null); } game.ui.ways(game.garage, true); game.ui.root.classList.add('swims'); this.arms ||= import('../world/swimmer.js').then((m) => { this.arms = new m.Arms(game.scene); }).catch(() => {}); }
+  begun() { const { game } = this; game.forget?.(); if (this.had) { this.kind = game.garage.land; game.garage.show(null); } game.ui.ways(game.garage, true); game.ui.root.classList.add('swims'); this.arms ||= import('../world/swimmer.js').then((m) => { this.arms = new m.Arms(game.scene); }).catch(() => {}); }
   ended() { this.game.ui.root.classList.remove('swims'); this.button.classList.add('off'); this.shown = false; if (this.had) { this.had = null; this.game.garage.show(this.game.garage.last === this.kind ? null : this.game.garage.last); } this.arms?.show?.(false); }
   hauled() { this.game.ripples.churn(this.r.x, this.r.y, 1, .5); splatter(this.r.x, this.r.y, this.w + .3, .35); }
 

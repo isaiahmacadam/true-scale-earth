@@ -105,7 +105,7 @@ export class City extends Solid {
     const shell = d.shells && [shadeNear(shopMesh(d.shells, this.mats.shops, [d.x, d.y]))]; if (shell) g.add(shell[0]);
     if (this.swaps) d.trees = this.swap(d.trees); if (this.planted[d.id]) d.trees = new Float32Array([...d.trees, ...this.planted[d.id]]); this.settle(d); this.groves.set(ref, d.trees);
     this.scene.add(g); this.stand?.(d.id, false); const t = { ref, id: d.id, group: g, trees: d.trees, lies, boxes: d.blocks, shine: d.shine, objs: d.objs, high: d.high, cars: d.cars, balc: d.balc, signs: d.signs, shops: d.shops, shell, worker: w, at: [d.x, d.y], pier: d.pier, docks: d.docks }; this.wait(t, d);
-    this.tiles.set(d.id, t); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
+    this.tiles.set(d.id, t); this.onRock?.(d.id); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
   }
   // the real buildings of a tile take the place of its boxes, and the other way round
   raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => this.facades.add(p, d.x, d.y)); }
@@ -124,12 +124,23 @@ export class City extends Solid {
   }
   // Trees that landmark models bring along join those of their tile. One with a seventh number takes the place of the mapped trees within that many metres.
   swap(trees) { const l = this.swaps, out = []; for (let i = 0; i < trees.length; i += 6) if (!l.some(([x, y, r]) => Math.hypot(x - trees[i], y - trees[i + 1]) < r)) out.push(...trees.subarray(i, i + 6)); return out.length === trees.length ? trees : new Float32Array(out); }
-  plant(list) { const gone = list.filter((p) => p[6]).map((p) => [p[0], p[1], p[6]]); if (gone.length) { this.swaps = [...this.swaps || [], ...gone]; for (const t of this.tiles.values()) t.trees = this.swap(t.trees); } for (const p of list) { const [a, b] = this.man.grid || this.man.extent, id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)]; if (p[5] != null) this.potted.add(q[0]); (this.planted[id] ||= []).push(...q); const t = this.tiles.get(id); if (t) t.trees = new Float32Array([...t.trees, ...q]); } }
+  plant(list) {
+    const gone = list.filter((p) => p[6]).map((p) => [p[0], p[1], p[6]]); if (gone.length) { this.swaps = [...this.swaps || [], ...gone]; for (const t of this.tiles.values()) t.trees = this.swap(t.trees); }
+    const [a, b] = this.man.grid || this.man.extent, added = new Map();
+    for (const p of list) {
+      const id = `${Math.floor((p[0] - a) / this.man.tile)}_${Math.floor((p[1] - b) / this.man.tile)}`, q = [Math.fround(p[0]), p[1], p[5] ?? this.terrain.ground(p[0], p[1]), ...p.slice(2, 5)];
+      if (p[5] != null) this.potted.add(q[0]); const all = this.planted[id] ||= []; if (!added.has(id)) added.set(id, all.length); all.push(...q);
+    }
+    for (const [id, from] of added) {
+      const t = this.tiles.get(id); if (!t) continue;
+      const all = this.planted[id], n = t.trees.length, trees = new Float32Array(n + all.length - from); trees.set(t.trees); trees.set(all.slice(from), n); t.trees = trees;
+    }
+  }
   // Trees and street furniture stand on built ground where a landmark model has laid some. A mapped tree on a raised terrace
   // keeps its top where it was measured.
   settle(d) { const l = this.terrain?.land; if (!l) return false; let n = 0; for (const [a, k] of [[d.trees, 6], [d.objs, 5], [d.cars, 5]]) for (let i = 0; i < a.length; i += k) { if (a === d.objs && d.high?.[i / k] || a === d.trees && this.potted.has(a[i])) continue; const h = l.at(a[i], a[i + 1]); if (h !== null) { const up = h - a[i + 2]; if (a === d.trees && up > 1 && !this.planted[d.id]?.includes(a[i])) a[i + 3] = Math.max(a[i + 3] - up, a[i + 3] * .4); a[i + 2] = h; n++; } } return n > 0; }
   resettle() { for (const t of this.tiles.values()) if (this.settle(t)) t.tilt = null; this.redrawTrees(); }
-  redrawTrees() { for (const t of this.tiles.values()) this.groves.set(t.ref, t.trees); this.groves.update(); this.news(); }
+  redrawTrees(id) { for (const t of this.tiles.values()) if (id === undefined || t.id === id) this.groves.set(t.ref, t.trees); this.groves.update(); this.news(); }
   drop(t) { this.thin(t); this.stand?.(t.id, true); t.blocks?.m.dispose(); for (const p of [...t.lies, ...t.stone || []]) p.remove(); this.boxes.put(t, false); this.groves.set(t.ref, []); this.upper.delete(t.id); if (!this.asleep.delete(t.id)) this.dropRoofs(t.id); this.scene.remove(t.group); t.group.traverse((m) => m.geometry?.dispose()); this.tiles.delete(t.id); t.ref.state = 0; t.ref.near = t.ref.full = false; this.dropWalls(t.segs, t.id); this.news(t); }
 
   near(x, y, r) { const o = []; for (const t of this.tiles.values()) if (this.dist(t.ref, x, y) < r) o.push(t); return o; }

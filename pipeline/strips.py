@@ -1,13 +1,16 @@
 # True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 """Leftover strips between two paved surfaces. Streets, sidewalks and most paths are lines with a guessed width. Where two of them run side by side, 25 to 50 cm
 of lawn are left over between them, all along the street, and nobody lays or mows such a strip. The walk beside it then reaches the curb. Where the City has a
-street tree in it, the strip is real and only our widths are off: it gets the width a tree needs, if the walk can spare it. Used by step 05."""
-import shapely
+street tree in it, the strip is real and only our widths are off: it gets the width a tree needs, if the walk can spare it. And where a mapped lawn ends in the middle of the strip between walk and curb, one half was lawn
+and the other bare paving: such a strip is one thing, see halves(). Used by step 05."""
+import numpy as np, shapely
 from shapely import STRtree
 
 THIN = .9        # m: narrower than this, nobody plants anything between two paved surfaces
 LEAST = .3       # m2: smaller ones are the insides of corners
 WALK = 1.5       # m that a walk keeps beside a tree
+HALF = 1.6       # m: a ribbon of lawn beside a walk, and the paving behind it that is too narrow for the scan to judge (lawns.SLIVER)
+CURB = 4         # m: how wide the paving between such a ribbon and the street may be to be part of the same strip
 GREEN = ("grass", "forest", "gravel", "paved")
 OTHER = (*GREEN, "sand", "turf", "band", "shorerock", "shoresand", "riprap")      # what is neither a strip's neighbour nor a strip
 RIDE = ("road", "alley")
@@ -46,9 +49,32 @@ def beside(tile, p, no=OTHER):
     return at
 
 
+def narrow(g, wide):
+    """The parts of an area that are narrower than `wide`."""
+    return polys(g.difference(whole(polys(shapely.set_precision(shapely.make_valid(g.buffer(-wide / 2, quad_segs=3).buffer(wide / 2 + .02, quad_segs=3)), .01))), grid_size=.01))
+
+
+def halves(tile, keep=None):
+    """Strips along a street that are lawn at the walk and bare paving at the curb: [(surface, new surface, piece)]. Estimate the surface from the width.
+    A narrow bare strip may be lawn the scan missed. Along a wider one we assume the mapped lawn extends too far. Bare ground can be unmapped."""
+    if "paved" not in tile or tile["paved"].is_empty or "grass" not in tile or tile["grass"].is_empty: return []
+    x0, y0, x1, y1 = shapely.total_bounds(np.array(list(tile.values()), object)); rim = shapely.box(x0, y0, x1, y1).boundary
+    ribbons = [p for p in narrow(tile["grass"], HALF) if p.area > LEAST]; bare = [p for p in narrow(tile["paved"], CURB) if p.area > 2 and p.intersection(rim).length < 2 * CURB]; near = STRtree(ribbons); out = []
+    for p in bare:
+        at = beside(tile, p); side = sum(at.get(k, 0) for k in (*RIDE, "bike"))
+        if side < .15 * p.length or keep is not None and p.intersects(keep): continue
+        mine = [q for q in (ribbons[i] for i in near.query(p, "dwithin", .03)) if q.intersection(p.buffer(.05)).area > .05 * .25 * q.length and sum(l for k, l in beside(tile, q, (*OTHER, *RIDE, "bike")).items()) > .25 * q.length]
+        if sum(q.length for q in mine) < .3 * p.length: continue
+        if 2 * p.area / p.length < HALF: out.append(("paved", "grass", p))
+        else: out += [("grass", "paved", q) for q in mine if keep is None or not q.intersects(keep)]
+    return out
+
+
 def closed(tile, trees=(), keep=None):
     """-> the tile without its strips, and what changed: [(from, to, piece)]. `trees`: STRtree of street trees. `keep`: ground that a model or a person laid."""
     tile = {k: whole(polys(g)) for k, g in tile.items()}; out, moves = dict(tile), []; cut = lambda k, g: out.__setitem__(k, whole(polys(out[k].difference(g, grid_size=.01)))); add = lambda k, g: out.__setitem__(k, whole(polys(shapely.union_all([out[k], g], grid_size=.01))))
+    for k, to, p in halves(out, keep): cut(k, p); add(to, p); moves.append((k, to, p))
+    tile = dict(out)
     for k, p in found(tile):
         if keep is not None and p.intersects(keep): continue
         at = beside(tile, p, OTHER if k == "paved" else OTHER[:3] + OTHER[4:]); walks = {n: l for n, l in at.items() if n not in RIDE}

@@ -19,6 +19,7 @@ import { checkOpenings, sayOpening } from './check-openings.mjs';
 import { commitsOf, misspelt, privateCommits, privateIn, textOf } from './private.mjs';
 import { FIRST, built, limitsOf, measured } from './limits.mjs';
 import { knownFaults, noWorse } from './known-faults.mjs';
+import { crashed } from './on-main.mjs';
 import { incomplete, readExceptions } from './exceptions.mjs';
 import { readAll, regions, wrongPacks, wrongRegions, wrongTasks } from './tasks.mjs';
 import { wrongWanted } from './photo-spots.mjs';
@@ -36,11 +37,11 @@ const texts = (v) => typeof v === 'string' ? [v] : v && typeof v === 'object' ? 
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { encoding: 'utf8' }).split('\n').filter((f) => f && existsSync(f));
 
 // 1. no pictures or videos, and only small recordings that everybody may use
-const pictures = spawnSync(process.execPath, ['tools/check-images.mjs'], { encoding: 'utf8' });
-report(pictures.status === 0, pictures.stdout.trim().split('\n').join('; '));
+// a check of its own that broke off says so by name: that is never excused, or one broken check could hide behind another
+const part = (f, short = (t) => t) => { const r = spawnSync(process.execPath, [f], { encoding: 'utf8' }), fine = r.status === 0, said = r.stdout.trim(); if (crashed(r.status, r.stderr) || !said) { console.error(r.stderr); report(false, `${f} stopped with an error`); } else report(fine, (fine ? short(said) : said).split('\n').join('; ')); };
+part('tools/check-images.mjs');
 
-const sounds = spawnSync(process.execPath, ['tools/check-sounds.mjs'], { encoding: 'utf8' });
-report(sounds.status === 0, sounds.stdout.trim().split('\n').join('; '));
+part('tools/check-sounds.mjs');
 
 // 2. no keys, private details or notes about how the project is run
 const SKIP = /^(package-lock\.json|LICENSE.*|public\/licences\.txt|tools\/private\.mjs|tests\/private\.test\.js)$/;
@@ -62,7 +63,7 @@ const models = [...checkModels(), ...await checkRideable()];
 report(!models.length, models.length ? `sizes: ${models.map(say).join('; ')}` : 'vehicles and street furniture have normal sizes, and only the listed vehicles can be ridden');
 
 // a boat to take at every dock that people can walk onto
-const berths = spawnSync(process.execPath, ['tools/find-berths.mjs'], { encoding: 'utf8' }); report(berths.status === 0, (berths.status === 0 ? berths.stdout.trim().split('\n').at(-1) : berths.stdout + berths.stderr).trim().split('\n').join('; '));
+part('tools/find-berths.mjs', (t) => t.split('\n').at(-1));
 
 // 4. every city: who made it and how sure we are, sources, size and roads
 const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), places = json('public/places.json');

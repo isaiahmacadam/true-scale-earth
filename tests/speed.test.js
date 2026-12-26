@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Nothing but the propeller, the weight and the air says how fast the seaplane flies (a player, 2026-12-24: "the top speed gets
-// limited even if you're in a dive"). And at any speed it meets what stands in its way.
+// Nothing but the propeller, the weight and the air says how fast the seaplane flies, also in a dive.
+// And at any speed it meets what stands in its way.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { plane, fly, mode, SPEC, SHORE } from './bay.js';
 const at = (z, v, gas = .5) => { const r = plane(0, 800, 0, z); r.sky.e = [-1e6, -1e6, 1e6, 1e6]; r.v = v; r.fl.gas = gas; return r; }, kmh = (r) => r.v * 3.6;
 

@@ -4,6 +4,21 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
+- Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
+- The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
+- Hold V to choose how to get around: the arrow keys, the mouse or a number mark one, and letting go takes it. You ride on meanwhile. A short press still takes the next one.
+- The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
+- The drone has a pause: with P, Esc or the button at the top, and you fly on from the same spot. Settings, time and weather are in reach up there too, so you can switch the frame rate on. Esc used to end the flight, now V does.
+- While you write a report, nothing behind it can be pressed. The pause button used to let the ride go on there. And a pause stays silent when you come back from another tab.
+- A key or finger still down when the map, a pause or a report opens does nothing more until you press again. It used to go on behind it.
+- G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
+- In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
+- Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
+- Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
+- If even the lightest graphics are too slow, the game now draws 720 instead of 900 lines during the ride. That is a little softer, but faster. A resolution you picked yourself stays, and during a pause the game tries once to bring back 900 lines.
+- The picture goes out first, and details of buildings and parks are put together while the graphics card draws it. So a new building holds up a picture less often.
+- Buildings you leave behind free up colours for the next neighbourhood.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
@@ -18,6 +33,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - People with a shopping bag no longer turn into somebody else at every stop, and no child has a beard any more.
 - People dress the way Vancouver does: hardly any suits away from the offices, fewer T-shirts in the cold, and rare clothes are rare. Before, everybody in the cast got a turn in each crowd. A city sets this itself, under `outfits` in its people.json.
 - The drone no longer flies through cars, buses, trains, people, trunks and lamps. It slides along what stands there and gets over it, rises in time when something drives towards it, lands on boats and roofs of cars, and leaves slow it down.
+- Grass, fences and railings hold still as you ride by. On Medium, High and Ultra the soft shade between blades and boards jumped from picture to picture.
+- Killarney Manor on Point Grey Road stands as it is: white, X-shaped, four tall columns under a round canopy. After dark the long lantern lights its court, and the stair hall glows behind the tall window.
 - Children, swimmers, police officers and street cleaners are new people too, with real faces. Nobody on a computer meets the old figures up close any more.
 - People far down the street wear the same colours as when they come close, where they used to change clothes on the way.
 - The new people do everything the old ones did: they sit on benches, picnic, play volleyball, make music, and hold phones, cups, umbrellas and bags. Older, heavier and muscular people are among them now.

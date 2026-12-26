@@ -4,7 +4,7 @@
 // the same code always has the same number, and going back to an earlier version brings its number back too.
 //   Version 1.51      the 1 is the first number of "version" in package.json, which the maintainer raises for a great step. The 51 are all changes so far, and it never starts over
 //   a city            counts the changes in cities/<city>/ and public/data/<city>/ only, because every city grows at its own pace
-// Only the website shows numbers (SITE=1, as the workflows set it). Anybody else's build, and one without the whole history, says that it is a test, and of what.
+// Only the website shows numbers (SITE=1, as the workflows set it). The test website (TEST=1 as well), anybody else's build, and one without the whole history say that they are a test, and of what.
 import { execFileSync } from 'node:child_process'; import { readFileSync } from 'node:fs';
 
 export const LONGEST = 120, ITEMS = 8;                  // letters in a line of news, and how many lines are kept. The page shows as many as fit
@@ -23,7 +23,7 @@ export function news(blame, tz) {
   const all = []; let sha, t; for (const l of blame.split('\n')) { const s = l.match(/^([0-9a-f]{40}) \d+ \d+/); if (s) sha = s[1]; else if (l.startsWith('committer-time ')) t = l.slice(15) * 1000; else if (l.startsWith('\t- ')) { const text = short(l.slice(1)); if (text) all.push({ t, text, sha }); } }
   return all.sort((a, b) => b.t - a.t).slice(0, ITEMS).map(({ t, text }) => ({ day: day(t, tz), text }));
 }
-export function number({ git = ask, site = !!process.env.SITE, cities = Object.keys(json('public/places.json')), city = (id) => json(`cities/${id}/city.json`), first = json('package.json').version.split('.')[0] } = {}) {
+export function number({ git = ask, site = !!process.env.SITE && !process.env.TEST, cities = Object.keys(json('public/places.json')), city = (id) => json(`cities/${id}/city.json`), first = json('package.json').version.split('.')[0] } = {}) {
   const places = cities.map((id) => [id, city(id)]), tz = places[0][1].where.tz, whole = git('rev-parse', '--is-shallow-repository') === 'false', at = git('log', '-1', '--format=%cI'), list = whole ? news(git('blame', '--line-porcelain', 'HEAD', '--', 'CHANGELOG.md'), tz) : [];
   if (!site || !whole || !at) return { version: `Test ${git('rev-parse', '--short=8', 'HEAD') || 'build'}`.trim(), date: at && day(at, tz), brief: at && day(at, tz, false), news: list };
   const n = (...p) => +git('rev-list', '--count', 'HEAD', ...p), since = git('log', '--reverse', '--format=%cI').split('\n')[0];

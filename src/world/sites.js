@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { slimming } from './slim.js';
 import { shadeNear } from './small.js';
-import { Bit, Parks, S, Sheet, Stand, chance, places } from './parks.js'; import { whole } from '../core/bits.js';
+import { Bit, Parks, bounds, S, Sheet, Stand, chance, places } from './parks.js'; import { whole } from '../core/bits.js';
 
 const FAR = 2600, PHONE = 1200, SQUARE = 700;                         // metres: from where on frames and cranes stand, the same on phones, and the side of a square whose frames are one shape
 const HOARD = 2.44, FENCE = 1.85, GATE = 6;             // heights of the two kinds of fence, width of the gate
@@ -121,14 +121,14 @@ export function* yarding(o, ground) {
 
 export class Sites extends Parks {
   take(d) {
-    this.list = d.sites.map((o) => ({ o, x: o.b[0], y: o.b[1], made: null, placing: yarding })); const cells = new Map();
+    this.list = d.sites.map((o) => ({ o, ...bounds(o), made: null, placing: yarding })); const cells = new Map();
     for (const o of d.sites) { const k = `${Math.floor(o.b[0] / SQUARE)},${Math.floor(o.b[1] / SQUARE)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); }
     this.cells = [...cells.values()].map((own) => ({ own, x: own.reduce((s, o) => s + o.b[0], 0) / own.length, y: own.reduce((s, o) => s + o.b[1], 0) / own.length })); return this;
   }
   update(x, y, up = 0, reach = 1) {
     const far = this.low ? PHONE : FAR * Math.min(1, reach);
-    if (this.rising && this.rising.go(this.rush)) this.rising = null;
-    if (!this.rising) for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { const job = new Bit(this.raise(c)); if (!job.go(this.rush)) this.rising = job; if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
+    if (this.rising) { const c = this.risen; if (Math.hypot(c.x - x, c.y - y) > far + 250) { this.rising.work.return(); this.rising = null; } else if (this.rising.go(this.rush)) this.rising = null; }
+    if (!this.rising) for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { const job = new Bit(this.raise(c)); if (!job.go(this.rush)) { this.rising = job; this.risen = c; } if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
     super.update(x, y, up, reach);
   }
   // frame and crane of each larger site as a model of its own, for world/skin.js: { name: { at: [x, y, radius], build(site) } }

@@ -12,7 +12,7 @@ The shapes of ordinary buildings come from the map and the laser scan. How they 
 
 - **The city's own records** first: year, kind of home, heritage list, permits, planning papers. They name the material, but rarely the shade. Never keep the names of owners.
 - **Wikimedia Commons** for photos. A program reads the pages of categories (`/wiki/Category:`) and files (`/wiki/File:`), beginning with the category of the neighbourhood and those for aerial photos of the city. Its `robots.txt` closes the search and the interface under `/w/`, and `/wiki/Special:`.
-- **A program looks only where programs are welcome.** Read the site's terms and all of its `robots.txt` before the first request. Send one request at a time, say openly what you are and never pretend to be a browser, and wait as long as the site asks. Does it name your kind of AI and refuse it? Then stay away. We lost 70 facts because programs had read sites that didn't want them. Flickr is closed to programs, so an agent neither searches there nor opens a link to it. A person can look and say what they see.
+- **A program looks only where programs are welcome.** Read the site's terms and all of its `robots.txt` before the first request. Send one request at a time, say openly what you are and never pretend to be a browser, and wait as long as the site asks. Does it name your kind of AI and refuse it? Then stay away. Flickr is closed to programs, so an agent neither searches there nor opens a link to it. A person can look and say what they see.
 - Never Google Street View or Google Earth.
 - Write down the page of the photo, who took it, and when. Photos stay out of the project.
 - Look at a photo that a stranger sent only as [PHOTO_LINKS.md](PHOTO_LINKS.md) says.

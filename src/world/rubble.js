@@ -3,6 +3,7 @@
 // against the big ones, and long grass where a lawn meets them. The map only knows the big ones, one by one in a row. Which stones lie where follows from the place alone.
 // Source: own design, after photos of the shore at English Bay. How many there are is a guess.
 // 3D made with: Claude Opus 5.6
+import { height, range } from './approach.js';
 import { foot } from '../city/foot.js';
 import { ballOf } from './edges.js';
 import { kitMaterial, Kit } from './kit.js';
@@ -24,12 +25,33 @@ function stone(seed) {
 export class Rubble {
   constructor(scene, city, terrain) { this.city = city; this.terrain = terrain; this.at = [1e9, 1e9, 0]; this.more = 1; const mat = kitMaterial({ key: 'prop', slim: true }); this.pools = [3, 8].map((seed) => new Pool(scene, stone(seed), mat, 900, { cast: false })); this.far = { value: REACH }; this.tufts = new Pool(scene, tuft(), leafMaterial(this.far), 900, { cast: false }); }
   // the stones around one boulder, r metres wide: [x, y, size, turn, which]
-  static around(x, y, r) { const n = 8 + Math.floor(chance(x, y, 1) * 7), out = []; for (let i = 0; i < n; i++) { const a = chance(x, y, i + 10) * 6.283, d = r * (1 + chance(x, y, i + 30) * 1.4), q = chance(x, y, i + 50); out.push([x + Math.cos(a) * d, y + Math.sin(a) * d, r * (.16 + q * q * .62), chance(x, y, i + 70) * 6.283, i & 1]); } return out; }
+  static around(x, y, r, min = 0) {
+    const n = 8 + Math.floor(chance(x, y, 1) * 7), out = [];
+    for (let i = 0; i < n; i++) {
+      const q = chance(x, y, i + 50), s = r * (.16 + q * q * .62); if (s < min) continue;
+      const a = chance(x, y, i + 10) * 6.283, d = r * (1 + chance(x, y, i + 30) * 1.4);
+      out.push([x + Math.cos(a) * d, y + Math.sin(a) * d, s, chance(x, y, i + 70) * 6.283, i & 1]);
+    }
+    return out;
+  }
   update(x, y, up, reach = 1) {
     const { city, terrain: T, at, pools } = this; if (Math.hypot(x - at[0], y - at[1], up - at[2]) < 5 && this.floors === city.floors) return; this.at = [x, y, up]; this.floors = city.floors; const R = REACH * Math.min(1, reach) * this.more; for (const p of pools) p.begin(); this.tufts.begin(); this.far.value = R;
-    for (const t of city.near(x, y, R)) for (let i = 0, o = t.objs; i < o.length; i += 5) {
-      const r = BIG[KINDS[o[i + 4]]?.[0]]; if (!r || Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up) > R) continue;
-      for (const [u, v, s, a, k] of Rubble.around(o[i], o[i + 1], r)) { const m = foot(city.tiles, city.man, u, v), d = Math.hypot(u - x, v - y); if (KEEP.has(m)) continue; if (m === 2 || m === 10) { if (d < R) this.tuft(u, v, a, k); continue; } const z = city.shore(u, v) ?? T.ground(u, v); if (z < -1.2 || Math.abs(z - o[i + 2]) > 2.5) continue; const c = TONES[Math.floor(chance(u, v, 5) * 6)], g = Math.min(1, (R - d) / 6 + .1); if (g > 0) pools[k].put(u, v, z + s * (.12 + chance(u, v, 6) * .14) * g, a, s * g * (1.1 + .5 * chance(u, v, 7)), s * g, s * g, c, (chance(u, v, 8) - .5) * .5, false); }
+    // In flight give the extra reach in proportion to the stone's area, up to one square metre.
+    // A stone can lie 3.36 m from its boulder and 2.5 m higher or lower. Skip whole groups before making any positions.
+    const far = city.high ? range(city, R, height(T, x, y, up)) : R, extra = far - R, margin = extra ? 5 : 0;
+    for (const t of city.near(x, y, far + margin)) for (let i = 0, o = t.objs; i < o.length; i += 5) {
+      const r = BIG[KINDS[o[i + 4]]?.[0]]; if (!r) continue;
+      const from = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (from > far + margin) continue;
+      const min = from > R + margin ? Math.sqrt((from - R - margin) / extra) : 0; if (min > r * .78) continue;
+      for (const [u, v, s, a, k] of Rubble.around(o[i], o[i + 1], r, min)) {
+        const m = foot(city.tiles, city.man, u, v); if (KEEP.has(m)) continue;
+        if (m === 2 || m === 10) { if (from <= R && Math.hypot(u - x, v - y) < R) this.tuft(u, v, a, k); continue; }
+        const z = city.shore(u, v) ?? T.ground(u, v); if (z < -1.2 || Math.abs(z - o[i + 2]) > 2.5) continue;
+        const limit = R + extra * Math.min(1, s * s), d = Math.hypot(u - x, v - y, extra ? z - up : 0);
+        const g = extra ? Math.min(1, (limit - d) / Math.max(6, limit * .25)) : Math.min(1, (R - d) / 6 + .1); if (g <= 0) continue;
+        const c = TONES[Math.floor(chance(u, v, 5) * 6)];
+        pools[k].put(u, v, z + s * (.12 + chance(u, v, 6) * .14) * g, a, s * g * (1.1 + .5 * chance(u, v, 7)), s * g, s * g, c, (chance(u, v, 8) - .5) * .5, false);
+      }
     }
     for (const p of pools) p.end(); this.tufts.end();
   }

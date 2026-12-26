@@ -2,6 +2,7 @@
   "_help": "What the ground is made of and what stands at the edge of it, place by place. Read by pipeline/paving.py. Coordinates are metres from the city's origin, x east and y north. Surfaces are drawn in src/core/materials.js, edges and lamps in src/world/props.js.",
   "_sources": "Widths of the seawall: City of Vancouver waterfront inventory, surveyed 2005. Gastown sidewalk pattern: City of Vancouver streetscape drawing, 2016. Paving, railings and lamps: seen in photos from Wikimedia Commons, 2010 to 2026. Yaletown's brick walk, granite edge, bent blue lamps and pale blue railing are guesses; where each edge begins: its height in the laser scan of 2016. Positions: OpenStreetMap and City of Vancouver open data.",
 
+  "_guess": "Where neither the map nor the scan identifies a surface, the ground is assumed paved. Where a strip along a curb is part lawn and part bare ground, its width suggests which surface continues across it. Both are estimates.",
   "_land": "Quays and decks that the map shows as open water, outlined from the laser scan. seen: how the outline was found.",
   "land": [
     { "name": "Head of False Creek: quay, Science World's deck, boat basin", "seen": "federal laser scan 2016; the mapped shore was up to 24 m too far inland",

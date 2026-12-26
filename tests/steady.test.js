@@ -146,3 +146,104 @@ test('with Auto a level that somebody picked is held at an even 30 too, instead 
   const view = [1710, 990, 2], ride = (rate) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('ultra', ...view, undefined, 1080); live(p, 5, () => 22, view); return p; };
   const p = ride('auto'); assert.ok(p.calm); assert.equal(p.name, 'ultra'); assert.equal(p.steady.at, 1080 / 990); for (let i = 0; i < 330 && p.calm; i++) { p.between(true); if (p.frame(100 / 3) === 'level') p.use('ultra', ...view, p.steady.at, 1080); } assert.ok(!p.calm); assert.ok(!ride(60).calm);
 });
+
+// a computer that was fast enough in the trial before the first picture and is too slow on the ride. `ms`: what a picture takes, by level and sharpness
+const rider = (ms, { sharp = 900, chosen = 'auto', mine = false, rate = 30, view = [1710, 990, 2] } = {}) => {
+  const p = new Pace(LEVELS, { first: 'medium', top: 'medium', least: .66, store: keep() }), moves = [], o = { p, moves, lines: sharp, ms, time: 0 }, use = (at) => p.use(chosen, ...view, at, o.lines), note = () => { const now = `${p.name} ${o.lines}`; if (moves.at(-1)?.[0] !== now) moves.push([now, o.time]); }, fewer = mine ? null : (n) => { o.lines = n; };
+  p.choose(rate); use(); note();
+  // tick: ms between two pictures of the screen. own: ms of the page's own work, a function of the picture's number too
+  o.ride = (seconds, own = 0, tick = 50 / 3, playing = true) => { let n = 0; const end = o.time + seconds; while (o.time < end) { const work = o.ms(p.name, p.steady.at, n); assert.ok(work > 0, `a picture on ${p.name} takes ${work}`); const ms = Math.max(Math.ceil((p.gap() - 4) / tick), Math.ceil(work / tick - 1e-6), 1) * tick; o.time += ms / 1000; const r = p.frame(ms, own.call ? own(n) : own, playing && fewer ? { fewer, now: o.time * 1000 } : null); n++; if (r === 'level') use(p.steady.at); else if (r) assert.equal(r, p.steady.at); note(); } return n / seconds; };
+  o.pause = () => { let n = 0; while (p.wish && n++ < 9) p.settle((s) => o.ms(p.name, s), () => use(), fewer); note(); return n; }; o.seen = () => moves.map(([m]) => m); return o;
+};
+const SLOW = (l, at) => ({ phone: 12, low: 18, medium: 30, high: 45 })[l] + 55 * at * at, EASY = (l, at) => 4 + 4 * at * at;
+test('during the ride the 900 lines nobody picked give way to 720 too, once the lightest level has been too slow for five seconds', () => {
+  const r = rider(SLOW); r.ride(60); assert.deepEqual(r.seen(), ['medium 900', 'low 900', 'phone 900', 'phone 720']); assert.equal(r.p.steady.at, 720 / 990); const [, , [, light], [, soft]] = r.moves; assert.ok(soft - light > 4.99 && soft - light < 8, `${soft - light} seconds`);
+  const was = r.moves.length; r.ride(1800); assert.equal(r.moves.length, was, 'and then nothing changes any more'); assert.ok(!r.p.wish);
+});
+test('a computer that is fast enough, or holds a lighter level, keeps its 900 lines', () => {
+  const fast = rider(EASY); assert.ok(fast.ride(600) > 29); assert.deepEqual(fast.seen(), ['medium 900']);
+  const light = rider((l) => l === 'phone' ? 25 : 60); light.ride(600); assert.deepEqual(light.seen(), ['medium 900', 'low 900', 'phone 900']);
+});
+test('a hiccup costs no lines, not even many of them one by one, and neither does work of the page itself', () => {
+  let n = 0; const r = rider((l) => l === 'phone' ? 25 : 60); r.ride(20); r.ms = () => ++n % 150 === 0 ? 1200 : 25; r.ride(300); r.ms = () => 60; r.ride(3); r.ms = () => 25; r.ride(60); assert.equal(r.lines, 900);
+  const busy = rider(() => 60); busy.ride(60, 40); assert.equal(busy.p.name, 'phone'); assert.equal(busy.lines, 900);
+});
+test('lines and a level that somebody picked stay on the slowest ride, and a window without more than 720 lines has nothing to give', () => {
+  for (const sharp of [720, 900, 1080, 1]) { const r = rider(SLOW, { mine: true, sharp }); r.ride(120); assert.equal(r.lines, sharp); assert.equal(r.p.name, 'phone'); assert.equal(r.p.steady.at, sharp === 1 ? 2 : sharp / 990); }
+  const own = rider(SLOW, { chosen: 'high' }); own.ride(120); assert.deepEqual(own.seen(), ['high 900']); const small = rider(SLOW, { view: [1200, 700, 1] }); small.ride(120); assert.equal(small.lines, 900); assert.ok(!small.seen().includes('phone 720'));
+});
+test('with Auto as frame rate a calm 30 comes before fewer lines', () => {
+  const r = rider(() => 30, { rate: 'auto' }); r.ride(50); assert.ok(r.p.calm); assert.equal(r.lines, 900);
+  const now_ = rider((l, at, n) => l !== 'phone' || n % 6 === 0 ? 30 : 16, { rate: 'auto' }); now_.ride(60); assert.equal(now_.p.name, 'phone'); assert.ok(!now_.p.calm); assert.ok(!now_.seen().includes('phone 720'));
+});
+test('900 lines come back only in a pause, only where they are fast enough again, and only once', () => {
+  const r = rider(SLOW); r.ride(60); r.ms = EASY; r.ride(120); assert.equal(r.lines, 720, 'not during the ride'); assert.ok(r.p.wish); r.pause(); assert.equal(r.moves.at(-1)[0], 'medium 900');
+  r.ms = SLOW; r.ride(60); assert.equal(r.moves.at(-1)[0], 'phone 720'); r.ms = EASY; r.ride(120); r.pause(); r.ride(120); assert.equal(r.lines, 720, 'tried once');
+  const no = rider(SLOW); no.ride(60); no.ms = (l, at) => 5 + 32 * at * at; no.ride(120); assert.ok(no.p.wish); assert.equal(no.pause(), 1); assert.equal(no.lines, 720, 'too slow in the trial');
+  const mine = rider(SLOW); mine.ride(60); mine.ms = EASY; mine.ride(120); mine.p.settle(() => 5, () => mine.p.use('auto', 1710, 990, 2, undefined, 720)); assert.equal(mine.p.lines, 720, 'picked meanwhile'); assert.ok(!mine.p.wish);
+});
+test('a slow stretch that nothing could be done about is over when it is over, and is not counted again later', () => {
+  const s = new Steady(); s.set({ cap: 1, floor: 1, goal: 1000 / 30 }); for (let i = 0; i < 200; i++) s.frame(60); const said = new Set(); for (let i = 0; i < 3000; i++) said.add(s.frame(1000 / 30)); said.delete(undefined); assert.deepEqual([...said], ['more']);
+});
+test('streets that arrive, a browser held at 30 and a screen with fewer ticks than picked cost no lines: only slow drawing does', () => {
+  const load = rider((l, at, n) => n % 2 ? 66 : 30); load.p.i = 0; load.p.use('auto', 1710, 990, 2, undefined, 900); load.ride(120, (n) => n % 2 ? 40 : 2); assert.equal(load.p.name, 'phone'); assert.deepEqual(load.seen().filter((m) => m.endsWith('720')), []);
+  const held = rider(() => 33, { rate: 60 }); held.ride(300); assert.equal(held.p.name, 'phone'); assert.equal(held.lines, 900); assert.ok(held.moves.filter(([m]) => m.endsWith('720')).length < 2, 'tried once at most');
+  const ticks = rider(() => 9, { rate: 120 }); ticks.ride(300); assert.equal(ticks.lines, 900); const slow = rider(SLOW, { rate: 60 }); slow.ride(60); assert.equal(slow.lines, 720);
+});
+test('on a screen with 144 ticks a second 900 lines come back too', () => {
+  const r = rider(SLOW), tick = 1000 / 144; r.ride(60, 0, tick); assert.equal(r.lines, 720); r.ms = EASY; r.ride(120, 0, tick); assert.ok(r.p.wish); r.pause(); assert.equal(r.lines, 900);
+});
+test('the picture on the title takes no lines, and slow time from before a pause is not counted after it', () => {
+  const tour = rider(SLOW); tour.ride(120, 0, 50 / 3, false); assert.equal(tour.p.name, 'phone'); assert.equal(tour.lines, 900); tour.ride(4); assert.equal(tour.lines, 900); tour.ride(3); assert.equal(tour.lines, 720);
+  const r = rider(SLOW); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); for (let i = 0; i < 10; i++) { r.ride(3); r.time += 2; } assert.equal(r.lines, 900); r.ride(7); assert.equal(r.lines, 720);
+});
+test('every fifth picture late, all the time, is too slow as well', () => {
+  const r = rider((l, at, n) => l !== 'phone' ? 60 : at < .8 ? 25 : n % 5 ? 33 : 50); r.ride(60); assert.equal(r.lines, 720);
+});
+// Players at the lightest level on the ride. A picture takes `own` ms of the page's work and `card` ms of drawing by lines, one after the other; held: the browser shows no more than 30
+const at_ = (a, b) => (lines) => a + b * (lines / 900) ** 2, PLAYERS = {
+  'fast card': { card: at_(4, 4) }, 'card at 26 ms': { card: at_(0, 26) }, 'card at 36 ms': { card: at_(4, 32) }, 'slow card': { card: at_(12, 45) }, 'busy, 10 a second': { own: 18, card: at_(5, 70) }, 'busy, 20 a second': { own: 18, card: at_(4, 32) }, 'processor alone': { own: 45, card: at_(2, 3) },
+  'held, fast card': { rate: 60, held: true, card: at_(4, 4) }, 'held, 21 ms': { rate: 60, held: true, card: at_(1, 20) }, '120 picked, 11 ms': { rate: 120, card: at_(1, 10) } };
+const player = ({ own = 2, card, rate = 30, held }, hz, picked = 0) => { const tick = 1000 / hz, r = rider((l, at) => Math.max(own + card(at * 990), held ? 100 / 3 : 0), { rate, mine: !!picked, sharp: picked || 900 }); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, r.lines); r.ride(60, own, tick); return { fps: r.ride(60, own, tick), lines: r.lines, tries: r.moves.filter(([m]) => m.endsWith('720')).length }; };
+test('nobody ends up with fewer lines at the same speed, and whoever is slow because of the drawing gets faster, on every screen', () => {
+  for (const [name, o] of Object.entries(PLAYERS)) for (const hz of [50, 60, 75, 85, 120, 144]) { const was = player(o, hz, 900), soft = player(o, hz, 720), is = player(o, hz), helps = soft.fps > was.fps * 1.05, who = `${name}, ${hz} Hz: ${was.fps.toFixed(1)} before, ${is.fps.toFixed(1)} at ${is.lines}`; assert.ok(is.fps > was.fps * .99 && is.tries < 2, who); assert.equal(is.lines, helps ? 720 : 900, who); if (name === 'fast card' && ![50, 75].includes(hz)) assert.equal(is.tries, 0, who); if (/^slow card|^busy, 10/.test(name) && hz > 50) assert.ok(helps, who); }
+});
+test('a slow computer whose processor is busy too, at 10 to 20 pictures a second, gets its fewer lines within seconds', () => {
+  for (const o of ['busy, 10 a second', 'busy, 20 a second']) { const is = player(PLAYERS[o], 60); assert.equal(is.lines, 720, o); assert.equal(is.tries, 1); }
+});
+test('one late picture in sixty on a screen with 85 ticks costs no lines', () => { const r = rider((l, at, n) => n % 60 ? 26 : 60); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); r.ride(300, 0, 1000 / 85); assert.equal(r.lines, 900); });
+test('slow seconds that are over, and a page that hung, take no lines', () => {
+  const light = (ms) => { const r = rider(ms); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); return r; }, never = (r) => assert.deepEqual(r.seen().filter((m) => m.endsWith('720')), []);
+  const over = light(() => 30); over.ride(20); over.ms = () => 50; over.ride(3.5); over.ms = () => 30; over.ride(60); never(over); for (let i = 0; i < 12; i++) { over.ms = () => 50; over.ride(2.5); over.ms = () => 30; over.ride(4); } never(over);
+  for (const hang of [1000, 5000]) { const r = light(() => 50); r.ride(3.4); r.ms = () => hang; r.ride(hang / 1000 - .01); r.ms = () => 100; r.ride(.3); never(r); r.ms = () => 30; r.ride(60); never(r); }
+});
+test('a halt while the picture changes its size does not spoil the try', () => {
+  let halt = 3; const r = rider((l, at) => at > .8 ? 60 : halt-- > 0 ? 380 : 45); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, 900); r.ride(60); assert.equal(r.lines, 720); assert.equal(r.moves.length, 3);
+});
+test('after a try that did not help the lines are back within seven seconds and stay, also after pauses', () => {
+  const r = rider(() => 60); r.ride(20); const soft = r.moves.findIndex(([m]) => m === 'phone 720'); assert.equal(r.moves[soft + 1][0], 'phone 900'); assert.ok(r.moves[soft + 1][1] - r.moves[soft][1] < 7); const n = r.moves.length; for (let i = 0; i < 20; i++) { r.time += .3; r.ride(30); } assert.equal(r.moves.length, n); r.ms = EASY; r.ride(120); r.pause(); assert.equal(r.lines, 900);
+});
+const light = (ms, o) => { const r = rider(ms, o); r.p.i = 0; r.p.use('auto', 1710, 990, 2, undefined, r.lines); r.moves.length = 0; return r; }, soft = (r) => r.moves.filter(([m]) => m.endsWith('720'));
+test('a try always ends, also with hangs, on the map or while the page itself is at work, and without a proof the 900 lines are back', () => {
+  const kinds = { hangs: (r) => { const { ms } = r; r.ms = () => 500; r.ride(.4); r.ms = ms; r.ride(3); }, map: (r) => { r.ride(2); r.time += 5; }, work: (r) => r.ride(3, 35) };
+  for (const [name, go] of Object.entries(kinds)) { const r = light(() => 60); r.ride(7); assert.equal(r.lines, 720, name); for (let i = 0; i < 6; i++) go(r); assert.equal(r.lines, 900, name); for (let i = 0; i < 40; i++) go(r); assert.equal(soft(r).length, 1, name); }
+  const gain = light((l, at) => at > .8 ? 60 : 45); gain.ride(7); for (let i = 0; i < 9; i++) kinds.map(gain); assert.equal(gain.lines, 720, 'a gain is seen through visits to the map too');
+  const half = light((l, at) => at > .8 ? 60 : 45); half.ride(7); half.ride(1); half.ride(20, 40); assert.equal(half.lines, 900, 'two good seconds and then none are no proof');
+  const set = light(() => 60); set.ride(7); assert.equal(set.lines, 720); set.p.settle(() => 10, () => {}, (n) => { set.lines = n; }); assert.equal(set.lines, 900, 'a trial that nobody sees decides instead'); assert.equal(set.p.attempt, null);
+});
+test('a try that failed stays failed, in a pause too', () => {
+  const r = light(() => 50); r.ride(12); assert.equal(r.lines, 900); assert.equal(soft(r).length, 1); r.ms = () => 30; r.ride(80); assert.ok(r.p.wish); r.ms = () => 26; r.pause(); assert.equal(r.lines, 900); assert.ok(!r.p.wish);
+});
+test('a slow spell that ends just as the lines go costs them until a pause after a calm minute, and no longer', () => {
+  const r = light(() => 50); r.ride(4.25); r.ms = (l, at) => 5 + 5 * at; r.ride(90); assert.equal(soft(r).length, 1); r.pause(); assert.equal(r.lines, 900);
+});
+// a ride with a spread of 30% either way around `each` ms at 900 lines, by a fixed seed, and maybe a hang of half a second every few seconds. gain: how much less a picture takes at 720
+const rough = (seed, each, { gain = 0, hang = 0, seconds = 40 } = {}) => { let a = seed * 7919 + 17, due = hang; const rnd = () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 2 ** 32; };
+  const r = light((l, at) => hang && r.time > due ? (due += hang, 500) : each * (at < .8 ? 1 - gain : 1) * (.7 + .6 * rnd())); r.ride(seconds, 0, 1); return r; };
+const share = (count, o, each) => { let n = 0; for (let k = 0; k < count; k++) n += o.is(rough(k, each, o)); return n; };
+test('hangs every few seconds do not keep a slow computer from its try', () => {
+  for (const each of [100, 200 / 3, 50]) for (const hang of [3, 4]) { const n = share(100, { hang, gain: .25, is: (r) => soft(r).length > 0 && r.lines === 720 }, each); assert.ok(n >= 95, `${n} of 100 at ${each} ms, a hang every ${hang} s`); }
+});
+test('a spread alone does not look like a gain, and a real gain is seen through it', () => {
+  for (const each of [100, 200 / 3, 50]) { const none = share(200, { is: (r) => r.lines === 720 }, each), real = share(200, { gain: .2, is: (r) => r.lines === 720 }, each); assert.ok(none <= 4, `${none} of 200 kept 720 for nothing at ${each} ms`); assert.ok(real >= 190, `${real} of 200 kept a gain at ${each} ms`); }
+});

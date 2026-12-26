@@ -2,10 +2,11 @@
 // Courts, fields and playgrounds: painted lines, nets, hoops, goals, backstops, fences and play equipment. Where they lie and what is
 // played there comes from parks.json (pipeline/18_parks.py). Everything of one place is joined into two shapes, so a park costs two
 // orders to the graphics chip. Fetched after the start, together with the building sites, which are made of the same parts (sites.js). 3D made with: Claude Opus 5.6.
+import { ahead, distance, height, LEAD, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
-import { slimming } from './slim.js'; import { little, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
+import { packing, slimming } from './slim.js'; import { little, soon, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
 
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
@@ -23,14 +24,28 @@ function clip(poly, x0, y0, x1, y1) {
 // Flat pieces that lie on the ground, and upright ones: every corner knows its place on the court, the size of the court, a colour and what is drawn there
 export class Sheet {
   constructor(ground, x, y, z) { Object.assign(this, { ground, x, y, z, pos: [], nor: [], at: [], tone: [], idx: [] }); }
-  corner(x, y, z, n, u, v, L, W, c, k) { this.pos.push(x - this.x, z - this.z, this.y - y); this.nor.push(...n); this.at.push(u, v, L, W); this.tone.push(...c, k); return this.pos.length / 3 - 1; }
+  corner(x, y, z, n, u, v, L, W, c, k) {
+    this.pos.push(x - this.x, z - this.z, this.y - y);
+    this.nor.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0);
+    this.at.push(Math.round(u * 200), Math.round(v * 200), Math.round(L * 200), Math.round(W * 200));
+    this.tone.push(Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), k);
+    return this.pos.length / 3 - 1;
+  }
   // a shape in measures of the court (along, across), laid over the ground in squares
   lay(o, poly, c, k, { L = o.l, W = o.w, up = .02 } = {}) {
     const C = Math.cos(o.a), Q = Math.sin(o.a), X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, known = new Map();
     const put = (u, v) => { const key = `${Math.round(u * 200)},${Math.round(v * 200)}`; let i = known.get(key); if (i === undefined) { const x = o.x + C * u - Q * v, y = o.y + Q * u + C * v; known.set(key, i = this.corner(x, y, this.ground(x, y) + up, [0, 1, 0], u, v, L, W, c, k)); } return i; };
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const p = clip(poly, x0 + i * dx, y0 + j * dy, x0 + (i + 1) * dx, y0 + (j + 1) * dy).map(([u, v]) => put(u, v)); for (let q = 2; q < p.length; q++) this.idx.push(p[0], p[q - 1], p[q]); }
   }
-  rect(o, a, b, c, k, more) { const [u, v] = [a, b]; this.lay(o, [[-u, -v], [u, -v], [u, v], [-u, v]], c, k, more); }
+  // A rectangle fills every cell. Walk its grid directly, without clipping and finding the same corners four times.
+  rect(o, a, b, c, k, { L = o.l, W = o.w, up = .02 } = {}) {
+    const nx = Math.ceil(2 * a / CELL), ny = Math.ceil(2 * b / CELL), C = Math.cos(o.a), Q = Math.sin(o.a);
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
+      const u = 2 * a * i / nx - a, v = 2 * b * j / ny - b, x = o.x + C * u - Q * v, y = o.y + Q * u + C * v;
+      const p = this.corner(x, y, this.ground(x, y) + up, [0, 1, 0], u, v, L, W, c, k);
+      if (i && j) this.idx.push(p - nx - 2, p - nx - 1, p, p - nx - 2, p, p - 1);
+    }
+  }
   // an upright piece from one place to another, that high, in steps that follow the ground
   wall(a, b, h, c, k, low = 0) {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.ceil(L / CELL)), N = [(b[1] - a[1]) / L, 0, (b[0] - a[0]) / L]; let was = null;
@@ -38,7 +53,12 @@ export class Sheet {
   }
   // four corners [x, y, height above z] of a flat, slanted piece
   panel(z, p, c, k) { const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), w = d(p[0], p[1]), h = d(p[1], p[2]), i = p.map(([x, y, e], q) => this.corner(x, y, z + e, [0, 1, 0], q === 1 || q === 2 ? w : 0, q > 1 ? h : 0, w, h, c, k)); this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]); }
-  build() { const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', f(this.nor, 3)); g.setAttribute('court', f(this.at, 4)); g.setAttribute('tone', f(this.tone, 4)); g.setIndex(this.idx); return g; }
+  build() {
+    // Court markings to the same 5 mm grid as lay(), even on phones without half floats.
+    const g = new THREE.BufferGeometry(), Grid = this.at.some(v => Math.abs(v) > 32767) ? THREE.Float32BufferAttribute : THREE.Int16BufferAttribute;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Int8BufferAttribute(this.nor, 4, true));
+    g.setAttribute('court', new Grid(this.at, 4)); g.setAttribute('tone', new THREE.Uint8BufferAttribute(this.tone, 4)); g.setIndex(this.idx); return g;
+  }
 }
 
 const DRAW = /* glsl */`
@@ -69,7 +89,7 @@ const DRAW = /* glsl */`
 
 const PARS = 'varying vec4 vC, vK; float line_(float d, float w, float px){ return (1. - smoothstep(w * .5, w * .5 + px, abs(d))) * min(1., .25 + w / max(px, 1e-4)); } float edge_(vec2 d, float w, float px){ return line_(max(d.x, d.y), w, px); }';
 export function flat() {
-  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court; vK = tone;', fPars: PARS, fColor: DRAW });
+  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court / 200.; vK = vec4(tone.rgb / 255., tone.a);', fPars: PARS, fColor: DRAW });
 }
 
 // --- what stands there, each in its own measures: x forward, z to the right, on a kit that is turned afterwards ----------------------
@@ -134,9 +154,9 @@ export function* placing(o, ground) {
   if (o.k === 'courts') {
     const [out, court] = ACRYLIC[Math.floor(luck * ACRYLIC.length)], list = o.c.map(([k, x, y, a, l, w]) => ({ k, x, y, a, l, w })), side = (c) => c.k === 't' ? [3.6, 1.9] : [1.6, .8];
     if (o.f.length) { const q = [0, 2, 4, 6].map((i) => [o.f[i], o.f[i + 1]]), a = Math.atan2(q[1][1] - q[0][1], q[1][0] - q[0][0]), m = [(q[0][0] + q[2][0]) / 2, (q[0][1] + q[2][1]) / 2], L = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), W = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]); sheet.rect({ x: m[0], y: m[1], a, l: L, w: W }, L / 2, W / 2, out, S.plain); } else for (const c of list) { const [e, s] = side(c); sheet.rect(c, c.l / 2 + e, c.w / 2 + s, out, S.plain); }
-    for (const c of list) sheet.rect(c, c.l / 2, c.w / 2, court, S.plain, { up: .025 }); for (const c of list) sheet.rect(c, c.l / 2 + .1, c.w / 2 + .1, CHALK, c.k === 't' ? S.tennis : S.pickleball, { up: .03 });
+    yield; for (const c of list) sheet.rect(c, c.l / 2, c.w / 2, court, S.plain, { up: .025 }); for (const c of list) sheet.rect(c, c.l / 2 + .1, c.w / 2 + .1, CHALK, c.k === 't' ? S.tennis : S.pickleball, { up: .03 });
     yield; for (const c of list) { const f = st.from(c.x, c.y, c.a), w = c.w / 2 + (c.k === 't' ? .91 : .3), h = c.k === 't' ? 1.0 : .9; for (const v of [-w, w]) st.rod(f, [0, v, -.05], [0, v, h + .06], .045, black, 7); sheet.wall(f.at(0, -w), f.at(0, w), h, [.03, .03, .032], S.net, .06); st.solid.push(...f.at(0, -w), ...f.at(0, w), f.z + h); }
-    if (o.f.length) for (let i = 0; i < 4; i++) { const a = [o.f[i * 2], o.f[i * 2 + 1]], j = (i + 1) % 4, b = [o.f[j * 2], o.f[j * 2 + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), q = (s) => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L], gate = i % 2 ? L * .3 : 0; for (const [s, e] of gate ? [[0, gate - .8], [gate + .8, L]] : [[0, L]]) { st.fence(q(s), q(e), 3); sheet.wall(q(s), q(e), 3, [.24, .25, .26], S.chain, .04); } }
+    if (o.f.length) for (let i = 0; i < 4; i++) { yield; const a = [o.f[i * 2], o.f[i * 2 + 1]], j = (i + 1) % 4, b = [o.f[j * 2], o.f[j * 2 + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), q = (s) => [a[0] + (b[0] - a[0]) * s / L, a[1] + (b[1] - a[1]) * s / L], gate = i % 2 ? L * .3 : 0; for (const [s, e] of gate ? [[0, gate - .8], [gate + .8, L]] : [[0, L]]) { st.fence(q(s), q(e), 3); sheet.wall(q(s), q(e), 3, [.24, .25, .26], S.chain, .04); } }
   } else if (o.k === 'basketball') {
     const full = o.l > 19 && o.w < o.l * .85, f = st.from(o.x, o.y, o.a); sheet.rect(o, o.l / 2 + .6, o.w / 2 + .6, luck < .7 ? TAR : ACRYLIC[1][1], S.plain); sheet.rect(o, o.l / 2, o.w / 2, luck < .3 ? [.45, .34, .05] : CHALK, full ? S.full : S.half, { up: .03 }); for (const s of full ? [-1, 1] : [-1]) st.hoop(f, s * (o.l / 2 + .15), s);
   } else if (['soccer', 'hockey', 'rugby'].includes(o.k)) {
@@ -158,21 +178,79 @@ export function* placing(o, ground) {
   yield; const flat = sheet.build(); yield; return { x, y, z, sheet: flat, kit: kit.parts.length ? yield* kit.building() : null, solid: st.solid };
 }
 
+// The outline is in world metres. Courts can have one shared fence or a separate surround on each court.
+export function bounds(o) {
+  let left = Infinity, bottom = Infinity, right = -Infinity, top = -Infinity;
+  const add = (x, y) => { left = Math.min(left, x); bottom = Math.min(bottom, y); right = Math.max(right, x); top = Math.max(top, y); };
+  const rect = (x, y, a, l, w) => {
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)), dx = (l * c + w * s) / 2, dy = (l * s + w * c) / 2;
+    add(x - dx, y - dy); add(x + dx, y + dy);
+  };
+  const poly = o.o || o.f;
+  if (poly?.length) for (let i = 0; i < poly.length; i += 2) add(poly[i], poly[i + 1]);
+  else if (o.c) for (const [, x, y, a, l, w] of o.c) rect(x, y, a, l + 8, w + 4);
+  else if (o.k === 'cricket') rect(o.x, o.y, o.a, 23, 3.2);
+  else if (o.k === 'ball') { const r = Math.min(o.l, 95) * .72; rect(o.x + Math.cos(o.a) * r / 2, o.y + Math.sin(o.a) * r / 2, o.a, r + 10, r * 2); }
+  else rect(o.x, o.y, o.a, o.l, o.w);
+  return { x: (left + right) / 2, y: (bottom + top) / 2, rx: (right - left) / 2, ry: (top - bottom) / 2 };
+}
+
 export class Parks {
-  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'small', slim: true }); }
-  take(d) { this.list = d.fields.map((o) => { const p = o.k === 'courts' ? o.c[0].slice(1, 3) : o.o ? [o.o[0], o.o[1]] : [o.x, o.y]; return { o, x: p[0], y: p[1], made: null }; }); return this; }
+  constructor(scene, { city, terrain, low = false }) { this.own = [scene, { city, terrain, low }]; Object.assign(this, { scene, city, terrain, low, list: [], at: [1e9, 1e9], rush: false, reach: 1 }); this.ground = (x, y) => terrain.ground(x, y) + .15; this.flat = flat(); this.solid = kitMaterial({ key: 'small', slim: true }); }
+  take(d) { this.list = d.fields.map(o => ({ o, ...bounds(o), made: null })); return this; }
   async load(url) { const r = await fetch(fileOf(url)); if (r.ok) this.take(await r.json()); else if (r.status !== 404) throw new Error(`${url}: ${r.status}`); return this; }
   // a city with a list of building permits has building sites too, in a file beside this one
   async more(url) { const r = await fetch(fileOf(url)).catch(() => null); if (r?.ok) { const { Sites } = await import('./sites.js'); this.sites = new Sites(...this.own).take(await r.json()); } return this; }
   update(x, y, up = 0, reach = 1) {
     if (this.sites) { this.sites.rush = this.rush; this.sites.update(x, y, up, reach); }
-    if (this.job) { if (!this.job.go(this.rush)) return; this.job = null; this.at = [1e9, 1e9]; }
-    if (Math.hypot(x - this.at[0], y - this.at[1], (up - (this.up || 0)) * .5) < 8 && reach === this.reach) return; this.at = [x, y]; this.up = up; this.reach = reach; let room = 1; const q = Math.min(1.2, reach);
-    for (const [i, p] of this.list.entries()) { const d = Math.hypot(p.x - x, p.y - y, up); if (p.made) { if (d > FAR * q) this.drop(p); else { p.made.flat.visible = d < (NEAR + 60) * q; if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90; } } else if (d < NEAR * q) { if (room-- <= 0 && !this.rush) { this.at = [1e9, 1e9]; return; } const job = new Bit(this.make(p, i)); if (!job.go(this.rush)) { this.job = job; return; } } }
+    // Somebody is nearly there: its walls and nets can't wait, whatever else is in line (`soon`, bits.js). That is always far inside of what is kept.
+    for (const [i, p] of this.list.entries()) if (!p.made && Math.abs(p.x - x) < p.rx + soon.m && Math.abs(p.y - y) < p.ry + soon.m && up - (p.z ??= this.ground(p.x, p.y)) < 40 + soon.m) {
+      if (this.working === p) { this.job.go(true); this.job = this.working = null; } else whole(this.make(p, i));
+    }
+    // How far it reaches now. Another graphics setting changes that while a job is still running.
+    const q = Math.min(1.2, reach), high = height(this.terrain, x, y, up);
+    // Braking removes the forecast, never the margin for keeping what it prepared.
+    const near = range(this.city, NEAR * q, high), keep = Math.max(FAR * q, near + (this.city.high ? LEAD + 8 : 0));
+    // Finish a small job across pictures, but never finish the previous neighbourhood after a jump.
+    if (this.job) {
+      if (distance(this.working, x, y, up) >= keep) this.job.work.return();
+      else if (!this.job.go(this.rush)) return;
+      this.job = this.working = null; this.at = [1e9, 1e9];
+    }
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 8 && reach === this.reach) return;
+    this.at = [x, y]; this.up = up; this.reach = reach;
+    const [px, py] = ahead(this.city, x, y);
+    let next, score = Infinity, index;
+    for (let i = 0; i < this.list.length; i++) {
+      const p = this.list[i];
+      if (!p.made && (Math.abs(p.x - x) > keep + p.rx || Math.abs(p.y - y) > keep + p.ry)) continue;
+      p.z = this.ground(p.x, p.y);
+      const d = distance(p, x, y, up);
+      if (p.made) {
+        if (d > keep) this.drop(p);
+        else if (p.made.kit) p.made.kit.castShadow = !this.low && d < 90;
+      } else {
+        const then = Math.min(d, distance(p, px, py, up));
+        if ((this.city.high ? then : d) >= near) continue;
+        if (this.rush) whole(this.make(p, i));
+        else { const rank = priority(d, then, p.rx + p.ry); if (rank < score) { score = rank; next = p; index = i; } }
+      }
+    }
+    if (next) {
+      const job = new Bit(this.make(next, index));
+      if (!job.go(false)) { this.job = job; this.working = next; }
+      this.at = [1e9, 1e9];
+    }
   }
   *make(p, i) {
-    const g = yield* (p.placing || placing)(p.o, this.ground); yield; if (g.kit) { yield* slimming(g.kit); yield; } const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
-    p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(g.kit, this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
+    const g = yield* (p.placing || placing)(p.o, this.ground); yield;
+    const flat = yield* packing(new THREE.Mesh(g.sheet, this.flat));
+    const kit = g.kit && (yield* packing(new THREE.Mesh(yield* slimming(g.kit), this.solid)));
+    const add = m => {
+      m.position.x += g.x; m.position.y += g.z; m.position.z -= g.y;
+      m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m;
+    };
+    p.made = { flat: add(flat), kit: kit && add(kit), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
   }
   drop(p) { for (const m of [p.made.flat, p.made.kit]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.city.dropWalls(p.made.keys, p.made.id); p.made = null; }
 }

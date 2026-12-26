@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// The first player, 2026-12-23: "Will there be occasional wind and waves?" It comes and goes by itself, peaceful most of the time.
+// Wind and waves come and go by themselves, peaceful most of the time.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { plane, fly, mode } from './bay.js'; import { COUNT, breeze, phases, sea, swell, veer } from '../src/world/swell.js'; import { Wind } from '../src/world/wind.js'; import { spell } from '../src/world/spells.js'; import { wall } from '../src/world/spray.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { settle } from '../src/play/hover.js';
 

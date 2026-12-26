@@ -19,6 +19,7 @@ FAR = 11.           # metres in front of the wall within which its foot is level
 RAMP = .7            # metres of difference that a way can still climb where it meets a terrace
 PORTAL = 14.        # metres that a wall leaves open over a road into a tunnel: it goes on above
 LOW = .6            # metres: a step that is nowhere higher has no wall and no parapet, the ground is only closed there (src/city/seams.js)
+YARD = 12.          # m2 of floor behind a wall that lies at the lower level, from which on it is a yard
 SCRAP = 100                                    # m2 below which a terrace beside a bridge is none
 LEAF = .35          # share of such echoes from which on it is a plant
 GAP = 6.            # metres that may be missing between two walls, or between a wall and a house: the scan is confused at corners and stairs
@@ -127,7 +128,7 @@ def build(v, scan, keep, solid, ways, taken, drawn, through, wet, mouths=(), dec
     shown_, tree = drawn(v), shapely.STRtree(through); sag = sagging(shown_, top)
     model = built(); shapely.prepare(model); solid = ndi.binary_dilation(solid)
     for go in range(6):
-        area, high, low, areas = lay(walls, v, keep, taken, shown_, x0, y0, sag, solid); land = beside(drawn(low), high, floor); lift, bad = [], set(); pad = shapely.STRtree(areas)
+        area, high, low, areas = lay(walls, v, keep, taken, shown_, x0, y0, sag, solid, top); land = beside(drawn(low), high, floor); lift, bad = [], set(); pad = shapely.STRtree(areas)
         for i in np.unique(tree.query(area.boundary, "intersects")):
             g = through[i]
             if g.intersection(area).length < 2.5: continue                       # mapped along the foot of the wall, a little too close to it
@@ -180,14 +181,17 @@ def meet(area, high, land, x0, y0, exact=False):
 def margin(deck, area, bridges, least=.8):
     """The heights along the edge of the terraces belong to the terraces. The cells there, up to a metre outside, held the height of a bridge
     close by or of the ground above the next wall, and the game, which asks for heights around each corner, drew the corner up there: raised
-    ground beside Granville Bridge stood up as a spike 31 m high. Such cells take the height of the nearest one that lies well inside."""
+    ground beside Granville Bridge stood up as a spike 31 m high. Such cells take the height of the nearest one that lies well inside. Where a
+    terrace runs out in a point beside a bridge that is more than 5 m away, so a cell farther out does too if it holds the height of the bridge."""
     if area.is_empty: return deck
     grow = lambda m: ndi.binary_dilation(m, np.ones((3, 3)), iterations=2); has = np.isfinite(deck); mine = burn([area], 1.0) > 0; over = burn([bridges], 1.0) > 0 if not bridges.is_empty else np.zeros_like(mine)
     core = ndi.binary_erosion(mine, np.ones((3, 3))); firm = (core | mine & ~grow(core)) & has & ~grow(over)      # a narrow strip has no inside
     if not firm.any(): return deck
     j, i = np.nonzero(grow(mine) & has & ~firm); on = bridges.buffer(.25, join_style="mitre"); shapely.prepare(on)      # up to the slit that spans.ledges() lays: a cell is the terrace's if its middle lies on that side, though the bridge may touch it
-    free = ~ndi.binary_opening(over, np.ones((2, 2)))[j, i] | ~shapely.contains_xy(on, i + X0 - OX + .5, j + Y0 - OY + .5); j, i = j[free], i[free]; v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=5)      # a sliver of a bridge is none
-    ok = np.isfinite(far); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
+    free = ~ndi.binary_opening(over, np.ones((2, 2)))[j, i] | ~shapely.contains_xy(on, i + X0 - OX + .5, j + Y0 - OY + .5); j, i = j[free], i[free]; v, u = np.nonzero(firm); far, k = cKDTree(np.column_stack([v, u])).query(np.column_stack([j, i]), distance_upper_bound=12)      # a sliver of a bridge is none
+    held = np.zeros(len(j), bool); span = over & has
+    if span.any(): q = ndi.distance_transform_edt(~span, return_distances=False, return_indices=True)[:, j, i]; held = (np.abs(deck[j, i] - deck[tuple(q)]) < .5) & ~shapely.contains_xy(bridges, i + X0 - OX + .5, j + Y0 - OY + .5)
+    ok = np.isfinite(far) & ((far < 5) | held); j, i, z = j[ok], i[ok], deck[v[k[ok]], u[k[ok]]]; off = np.abs(deck[j, i] - z) > least
     new = deck.copy(); new[j[off], i[off]] = z[off]; print("cells at the edge of terraces that held another height:", int(off.sum()), flush=True); return new
 
 
@@ -222,13 +226,24 @@ def sagging(shown, top):
     far, (j, i) = ndi.distance_transform_edt(~even, return_indices=True); return np.where(far < 4, np.maximum(mid[j, i] - shown, 0), 0).astype(np.float32)
 
 
-def lay(walls, v, keep, taken, shown_, x0, y0, sag=None, solid=None):
+def yards(r, left, top, solid, x0, y0):
+    """Where the scan sees the floor of the lower level behind a wall, a light well or a sunken yard, and no terrace. Below trees the edge
+    of the wall is lost, its line goes on to the next house, and the paving rose like a hill across the yard."""
+    h, w = top.shape; a, b, c, d = left.bounds; i0, i1, j0, j1 = max(0, int(a - x0) - 3), min(w, int(c - x0) + 4), max(0, int(b - y0) - 3), min(h, int(d - y0) + 4); X, Y = np.meshgrid(np.arange(i0, i1) + .5 + x0, np.arange(j0, j1) + .5 + y0)
+    l = LineString(r["p"]); foot = np.interp(shapely.line_locate_point(l, shapely.points(X, Y)), np.linspace(0, l.length, len(r["p"])), r["down"]); house = solid[j0:j1, i0:i1] > 0; floor = ndi.binary_opening(ndi.binary_closing((np.abs(top[j0:j1, i0:i1] - foot) < .5) | house, np.ones((3, 3))), np.ones((3, 3))) & ~house      # a narrow well along a house counts, a single gap between two trees doesn't
+    if runs(floor, i0 + x0, j0 + y0).intersection(left).difference(l.buffer(2.5)).area < YARD: return Polygon()      # close behind the line it only says that the line lies a step off
+    v, u = ndi.distance_transform_edt(house, return_distances=False, return_indices=True); floor |= house & floor[v, u]      # and what of a house stands in it
+    return shapely.union_all([p for p in shapely.get_parts(runs(floor, i0 + x0, j0 + y0).buffer(1).buffer(-1.6).buffer(.8).simplify(.5).intersection(left)) if p.difference(l.buffer(2.5)).area > YARD])
+
+
+def lay(walls, v, keep, taken, shown_, x0, y0, sag=None, solid=None, top=None):
     """The terraces behind these walls: their area, their height, the ground without the slopes, and the share of each wall. `sag`: see above.
     `solid`: buildings. The ground under one is no ground that a terrace has to meet."""
     h, w = v.shape; high = np.full(v.shape, np.nan, np.float32); low = v.copy(); best = np.full(v.shape, 99., np.float32); areas = []
     for r in walls:
         l = LineString(r["p"]); left = l.buffer(DEPTH, single_sided=True); mine = shapely.clip_by_rect(taken, *left.buffer(1).bounds); mine = mine.difference(shapely.union_all(r["portals"])) if r.get("portals") else mine
-        g = left.difference(shapely.union_all([mine, l.buffer(-FAR, single_sided=True).buffer(-.05)])); g = g.buffer(-.4).buffer(.4)
+        if "yard" not in r: r["yard"] = Polygon() if top is None else yards(r, left, top, solid, x0, y0)
+        g = left.difference(shapely.union_all([mine, r["yard"], l.buffer(-FAR, single_sided=True).buffer(-.05)])); g = g.buffer(-.4).buffer(.4)
         g = shapely.union_all([p for p in shapely.get_parts(g) if p.geom_type == "Polygon" and p.area > 12 and p.distance(l) < .5]); r["area"] = g; areas.append(g)
     area = shapely.union_all(areas) if areas else Polygon(); shut = area.buffer(GAP / 2, join_style="mitre").buffer(-GAP / 2, join_style="mitre").difference(area)      # corners where the scan lost the edge
     ends = shapely.union_all([shapely.points(r["p"][k]).buffer(GAP) for r in walls if not r["area"].is_empty for k in (0, -1)]); shut = [p for p in shapely.get_parts(shut) if p.geom_type == "Polygon" and p.area > .2 and p.intersects(ends) and p.area < 60]

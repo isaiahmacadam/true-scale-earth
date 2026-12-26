@@ -33,8 +33,8 @@ export class Garage {
   fitting() { const l = this.list.filter((k) => k === 'walk' || k === this.now || !VEHICLES[k].fits || VEHICLES[k].fits(this.rider)); return this.flies?.() ? [...l, 'drone'] : l; }
   // Something that is only offered here: while you stand beside it, the next press gets you in. F is there for the bike.
   offer() { return (this.rider.walk || !this.rider.spec.fits) && this.list.find((k) => VEHICLES[k]?.fits?.(this.rider)) || null; }
-  // The next one. Back from the drone you are where you were before, and the round goes on from there, not up again
-  coming() { const l = this.fitting().filter((k) => k !== 'drone' || !this.flown); return this.offer() || l[(l.indexOf(this.now) + 1) % l.length]; }
+  // The next one. Back from the drone you are where you were before, and the round goes on from there, not up again. waits: while the drone charges it is passed over
+  coming() { const l = this.fitting().filter((k) => k !== 'drone' || !this.flown && !this.waits?.()); return this.offer() || l[(l.indexOf(this.now) + 1) % l.length]; }
   next() { return this.use(this.coming()); }
 
   use(kind) {

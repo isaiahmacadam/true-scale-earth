@@ -58,6 +58,8 @@ export class Photo {
     return { walls: (x, y) => shell || city.wallsNear(x, y), roof: (x, y, z) => city.roof(x, y, z), surface: (x, y, z) => t.surface(x, y, z), deck: (x, y) => s.deck(x, y)?.[0] ?? null, water: (x, y) => { const w = s.water(x, y); return w === null ? null : w + Math.max(0, s.wave(x, y)); }, ceiling: low, indoors: !!r, extent: city.man.extent, top: city.man.ceiling || CEILING, there: (x, y) => city.there(x, y) };
   }
   awake() { this.still = 0; }
+  // something else took over the controls: a button that is still held does nothing more
+  drop() { this.lift = 0; for (const b of [...this.rise.children].slice(0, 2)) b.classList.remove('held'); }
   // fast until it is pressed again, for thumbs and controllers; with the keyboard Shift is held
   hurry(on) { this.swift = on; this.dash.setAttribute('aria-pressed', on); this.awake(); }
   // Whom the city lives around: the player, and further away the camera. There it is nobody: no car brakes for a camera and no gull flies up.
@@ -144,6 +146,6 @@ export class Photo {
   home() {
     if (this.back) return this.back > 0; if (this.close) return false; this.play(false); this.back = PATIENCE; this.asked = DIM; this.g.ui.fade(true); this.g.crowd?.people.leave(); return true;
   }
-  wait(dt) { const { city, rider: r } = this.g; this.back -= dt; if ((this.asked -= dt) <= 0) { this.asked = .25; city.update(r.x, r.y, 0, 0, r.fl?.up ? r.z : 0); } if (this.back > 0 && !(this.back < PATIENCE - DIM && city.ready(r.x, r.y, HOME) === 1 && city.near(r.x, r.y, HOME).every((t) => t.ref.full || !city.close(t.ref, FULL)))) return; this.back = -1; this.g.pause(false); }
+  wait(dt) { if (this.g.telling) return; const { city, rider: r } = this.g; this.back -= dt; if ((this.asked -= dt) <= 0) { this.asked = .25; city.update(r.x, r.y, 0, 0, r.fl?.up ? r.z : 0); } if (this.back > 0 && !(this.back < PATIENCE - DIM && city.ready(r.x, r.y, HOME) === 1 && city.near(r.x, r.y, HOME).every((t) => t.ref.full || !city.close(t.ref, FULL)))) return; this.back = -1; this.g.pause(false); }
   end() { this.live = false; this.over = true; if (this.best) this.g.finest(false); for (const n of ['pointermove', 'pointerdown', 'keydown']) removeEventListener(n, this.move, { capture: true }); this.bars.remove(); this.rise.remove(); this.frozen.light(0, false, true); this.left?.remove(); const ui = this.g.ui; ui.root.classList.remove('photo', 'resting'); ui.q('.hint').classList.add('off'); ui.cut(); this.g.lamps.update(this.g.lamps.px); return null; }
 }

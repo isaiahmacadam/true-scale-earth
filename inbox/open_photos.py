@@ -14,7 +14,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent; WHERE = Path(tempfile.gettempdir()) / "photos-from-people"
 HOME = os.environ.get("INBOX") or re.search(r"export const INBOX = '([^']+)'", (ROOT / "src/settings.js").read_text()).group(1)
-HEADERS = {"Authorization": f"Bearer {os.environ.get('INBOX_KEY', 'the-cloud-puts-the-key-here')}"}      # a cloud session never sees the key: its network adds it on the way out
+HEADERS = {"Authorization": f"Bearer {os.environ.get('INBOX_KEY', 'the-cloud-puts-the-key-here')}"}
 MOST, SIDE = 1_500_000, 2400                                                                             # as in rules.js
 
 
@@ -30,7 +30,7 @@ def fresh(raw):
 
 def ask(path, method="GET"):
     r = requests.request(method, HOME + path, headers=HEADERS, timeout=60)
-    if r.status_code == 401: raise SystemExit("The inbox doesn't know this key. In the settings of the cloud environment the key of the inbox belongs under Network secrets, for the address of the inbox")
+    if r.status_code == 401: raise SystemExit("The inbox doesn't know this key.")
     r.raise_for_status(); return r
 
 

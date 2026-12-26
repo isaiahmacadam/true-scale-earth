@@ -83,6 +83,10 @@ const COPY = `${UNDO} layout(location = 0) out vec4 o; void main(){ ivec2 i = iv
 // mirror that nearly empty picture in the next one: boats and trees gone from it for a moment. So only a picture of the whole city is kept, as in core/kept.js.
 const whole = (camera) => camera.layers.mask === 1;
 
+// A picture to copy the screen into. A screen without see-through dots can only be copied into a picture without them. Into any other the card
+// copies nothing and says nothing: all trees and houses were black in the water on phones, and all films were black
+export function screenCopy(renderer, w, h) { const t = new THREE.FramebufferTexture(w, h); if (renderer.getContext().getContextAttributes?.()?.alpha === false) { t.format = THREE.RGBFormat; t.internalFormat = 'RGB8'; } return t; }
+
 export class Past {
   constructor(renderer, finish) { this.r = renderer; this.f = finish; this.size = new THREE.Vector2(); if (finish) { this.mat = finish.make(finish.reads + COPY); finish.after = (c) => this.keep(c); } }
   aim(camera) { U.uPastFrom.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); }
@@ -93,9 +97,7 @@ export class Past {
   }
   // on a phone: right after the city was drawn to the screen
   copy(camera) {
-    if (!whole(camera)) return; const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = new THREE.FramebufferTexture(w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t;
-      // A screen without see-through dots can only be copied into a picture without them. Into any other the card copies nothing, and all trees and houses are black in the water
-      if (this.r.getContext().getContextAttributes?.()?.alpha === false) { this.t.format = THREE.RGBFormat; this.t.internalFormat = 'RGB8'; } }
+    if (!whole(camera)) return; const { width: w, height: h } = this.r.domElement; if (this.t?.image.width !== w || this.t.image.height !== h) { this.t?.dispose(); this.t = screenCopy(this.r, w, h); this.t.minFilter = THREE.LinearMipmapNearestFilter; this.t.magFilter = THREE.LinearFilter; this.t.generateMipmaps = false; U.uPast.value = this.t; }
     this.r.copyFramebufferToTexture(this.t); const gl = this.r.getContext(); this.r.state.bindTexture(gl.TEXTURE_2D, this.r.properties.get(this.t).__webglTexture); gl.generateMipmap(gl.TEXTURE_2D); U.uPastLight.value = this.r.toneMappingExposure; U.uPastIs.value = 2; this.aim(camera);
   }
 }

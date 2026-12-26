@@ -4,7 +4,7 @@
 // Source: own design, after photos of the parks at English Bay. How many blades there are is far fewer than on a real lawn.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { foot, rise } from '../city/foot.js';
+import { foot, rise, lawn, paved } from '../city/foot.js';
 import { little } from '../core/bits.js';
 import { piece } from '../core/piece.js';
 import { U, patch } from '../core/shared.js';
@@ -13,9 +13,9 @@ import { Daffodils, LawnFlowers } from './blooms.js';
 import { NONE, TURF, TURF_AT, dryness, lawnFlowers } from './turf.js';
 
 const N = 256, HALF = N / 2, STEP = 28;                    // the map: squares of one metre across, and how far one goes before it is drawn anew
-const GRASS = new Set([2, 10]), PATH = new Set([3, 6, 7, 24]), SITS = new Set([0, 29, 43]);      // numbers as in core/materials.js, and the benches in props.js
+const PATH = new Set([3, 6, 7, 24]), SITS = new Set([0, 29, 43]);      // numbers as in core/materials.js, and the benches in props.js
 // the same as lists, by the number of the surface: grass, paths, and all that is paved, or no ground at all (255): a lawn ends at water and houses as it does at paving
-const list = (is) => Uint8Array.from({ length: 256 }, (_, m) => is(m)), LAWN = list((m) => GRASS.has(m)), WALK = list((m) => PATH.has(m)), BARE = list((m) => !GRASS.has(m) && ![4, 9, 32].includes(m));
+const list = (is) => Uint8Array.from({ length: 256 }, (_, m) => is(m)), LAWN = list(lawn), WALK = list((m) => PATH.has(m)), BARE = list(paved);
 export const BLADES = 1800, FULL = 3.2, REACH = 27;        // blades on a square metre, up to how far all of them are drawn, and where the last ones end
 export const share = (d, full = FULL) => Math.min(1, (full / Math.max(d, full)) ** 1.45);      // how many of them are left at a distance
 // How the grass is drawn. rings: from how many metres on fewer blades of each square metre are drawn; caps: the most squares in each. On Ultra it is twice as thick, a little longer
@@ -122,7 +122,7 @@ export class Lawn {
   // how far the drawn lawn lies above the land's own height in a square metre, 0 where there is none
   rise(i, j) { return rise(this.city.tiles, this.city.man, i, j); }
   square(i, j) {
-    const k = i * 65536 + j; let s = this.known.get(k); if (s !== undefined) return s; const { city, terrain: T } = this, x = i + .5, y = j + .5; let grass = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = foot(city.tiles, city.man, x + a, y + b); if (m === undefined) return 0; if (GRASS.has(m)) grass++; }
+    const k = i * 65536 + j; let s = this.known.get(k); if (s !== undefined) return s; const { city, terrain: T } = this, x = i + .5, y = j + .5; let grass = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = foot(city.tiles, city.man, x + a, y + b); if (m === undefined) return 0; if (lawn(m)) grass++; }
     s = 0; if (grass && T.land?.at(x, y) == null) { const h = (a, b) => T.ground(x + a, y + b), l = h(-.5, 0), r = h(.5, 0), d = h(0, -.5), u = h(0, .5); if (Math.max(Math.abs(r - l), Math.abs(u - d)) < 1.1) { const up = this.rise(i, j) ?? 0, k = (a, b) => this.rise(i + a, j + b) ?? up; s = [(l + r + d + u) / 4 + .15 + up, r - l + (k(1, 0) - k(-1, 0)) / 2, u - d + (k(0, 1) - k(0, -1)) / 2]; } }
     this.known.set(k, s); return s;
   }

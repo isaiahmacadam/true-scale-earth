@@ -2,7 +2,7 @@
 // A light copy of a tile's ground for looking at from afar: streets, parks and squares keep their shapes, and kerbs and the
 // fine steps that wheels need are left out. Corners that hang together and share a cell become one. Inside one kind of surface,
 // away from its edge, the cells are larger.
-export { dabs } from './dabs.js'; export { fill } from './fill.js'; export { MACHINE, standing, topOf } from './machines.js'; export { FAR, pieces, tuck } from './tuck.js'; export { bankOf, distant, foreOf, unpack } from './distant.js';      // what packs all shapes comes along, so that the worker itself stays a small file
+export { dabs } from './dabs.js'; export { blockOf, tipsOf } from './box.js'; export { trimmed } from './ledges.js'; export { shine } from './shine.js'; export { fill } from './fill.js'; export { MACHINE, standing, topOf } from './machines.js'; export { FAR, pieces, tuck } from './tuck.js'; export { bankOf, distant, foreOf, unpack } from './distant.js';      // what packs all shapes comes along, with the boxes, ledges and shop lights of the buildings, so that the worker itself stays a small file
 // Puts the exact and the simpler triangles one after the other in memory, each ordered by 100 m squares of the tile, so that every square
 // can be drawn on its own. `part` holds for each square where its exact and its simpler triangles start and end, `box` its limits.
 // A triangle that lies across a border belongs to both sides: the two versions are cut differently, so where an exact square meets a

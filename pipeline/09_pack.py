@@ -92,7 +92,7 @@ if __name__ == "__main__":
     deck = brims.whole(np.load(CACHE / "deck1.npy")); dm = burn([G["road_deck"].buffer(1.0)], 1.0) & np.isfinite(deck); on_deck = burn([G["road_deck"].buffer(.3)], 1.0) & np.isfinite(deck)
     rm = burn([G["rail_deck"].buffer(1.0)], 1.0) & np.isfinite(deck) & ~dm
     d2 = np.where(dm | rm, np.clip(np.round((np.nan_to_num(deck) + 20) * 100), 1, 65535), 0).astype(np.uint16)[::2, ::2]
-    d2_ = brims.onward(d2, drawn(name="ground4_low.npy")[::2, ::2], burn([G["final"]["road"]], 1.0)[::2, ::2] > 0, burn([G["step"].buffer(1)], 1.0)[::2, ::2] > 0)
+    d2_ = brims.onward(d2, drawn(name="ground4_low.npy")[::2, ::2], burn([G["final"]["road"]], 1.0)[::2, ::2] > 0, burn([G["step"].buffer(1)], 1.0)[::2, ::2] > 0); d2_ = brims.alone(d2_)
     rideable = on_deck.astype(np.uint8)              # 1 m, so that a street beside a deck is not mistaken for it
     # Open water, one yes or no per metre along the shore. Where a beach runs up to the land, the land carries on until its sand begins: no slit between them.
     wet = burn([G["sea"].buffer(-.7).difference(G["sea"].buffer(-40))], 1.0) > 0; under = (np.asarray(fore) & (SAND | UNDER)) == (SAND | UNDER); wet &= ~(under[:-1, :-1] | under[1:, :-1] | under[:-1, 1:] | under[1:, 1:])[:wet.shape[0], :wet.shape[1]]
