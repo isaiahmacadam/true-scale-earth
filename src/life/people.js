@@ -277,7 +277,9 @@ export class People {
     const c = cos(p.a), s = sin(p.a), toward = c * dx + s * dy;
     if (toward <= 0) return;
     const step = min(need / toward, (x - p.px) * c + (y - p.py) * s);
-    if (step > 0 && this.safeStep(p, x - step * c, y - step * s, me, true)) {
+    // At a shuffle, brake here as well as in the final trim so a car
+    // behind cannot keep the route advancing under a stopped walker.
+    if (step > 0 && this.safeStep(p, x - step * c, y - step * s, me, true, p.v <= .5)) {
       p.x -= step * c; p.y -= step * s; p.heldBack = true;
       // A queue must not carry the route marker past the next kerb.
       if (p.w && !p.with) p.s = clamp(p.s - p.dir * step, 0, p.w.line.L);

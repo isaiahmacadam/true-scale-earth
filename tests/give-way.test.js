@@ -441,6 +441,11 @@ test('mid-crossing, walkers can separate only away from a stopped car', () => {
   P.cars.push({ x: 27, y: 0, v: 0 });
   P.trim(p, .42, 0, .42, { ghost: true });
   assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
+  // The shuffling walker's route must also stop short, or only the body
+  // brakes and the next step tries to make up the lost distance.
+  p.x = p.s = 30; p.px = 29.985; p.v = .3; p.a = 0;
+  P.shorten(p, 1, 0, .01, { ghost: true });
+  assert.ok(p.x > p.px && p.x < 30 && p.s === p.x);
   P.cars.pop();
   P.cars.pop();
   p.x = 30;
