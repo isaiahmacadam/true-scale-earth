@@ -10,7 +10,7 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uOldLamps: { value: new THREE.Vector3(0, 0, -1e3) }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 }, uFog: { value: new THREE.Vector4(0, 20, 0, 40) },
-  uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
+  uSky: { value: null }, uSkyMix: { value: new THREE.Vector3(0, 1, 1) }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
   uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uSoft: { value: .42 }, uSunFar: { value: 170 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
   uBurst: { value: new THREE.Vector4() }, uBurstCol: { value: new THREE.Vector3() },
 };
@@ -21,6 +21,10 @@ export const SKY = /* glsl */`
 vec2 skyPlace(vec3 d){ d.y = max(d.y, 0.); d /= abs(d.x) + d.y + abs(d.z); float k = 1. - (d.y + sqrt(d.y)) * .5, l = max(abs(d.x) + abs(d.z), 1e-5); vec2 p = d.xz * k / l; return vec2(p.x + p.y, p.x - p.y) * .4985 + .5; }
 vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u.x + u.y, u.x - u.y) * .5; float l = abs(p.x) + abs(p.y), q = -.5 + sqrt(.25 + 2. * max(1. - l, 0.)), y = q * q; return normalize(vec3(p * (1. - y) / max(l, 1e-5), y).xzy); }
 `;
+
+// Two finished layers of the same texture, and how far the clouds have moved from the first to the second.
+export const SKY_BLEND = `uniform highp sampler2DArray uSky; uniform vec3 uSkyMix;
+vec4 skyAt(vec2 u, float soft){ return mix(textureLod(uSky, vec3(u, uSkyMix.x), soft), textureLod(uSky, vec3(u, uSkyMix.y), soft), uSkyMix.z); }`;
 
 // How much fog lies between two places: 0 none, 1 when a third of the light still gets through, 3 when next to nothing does. There are two
 // layers, a thick one on the water and a thin one that reaches up into the streets. uFog: for each of them how much per metre at the
@@ -47,9 +51,9 @@ float hfbm(vec2 p){
   return dot(mix(mix(h21x4(i, j), h21x4(i + 1., j), x), mix(h21x4(i, j + 1.), h21x4(i + 1., j + 1.), x), y), vec4(.5, .25, .125, .0625));
 }
 ${noise}
-${SKY}uniform sampler2D uSkyA, uSkyB, uSkySoft; uniform float uSkyMix;
+${SKY}${SKY_BLEND}uniform sampler2D uSkySoft;
 // rgb: the light of the sky with its clouds, a: how much of the sun, moon and stars shows through
-vec4 skyMap(vec3 d, float soft){ vec2 u = skyPlace(d); return mix(textureLod(uSkyA, u, soft), textureLod(uSkyB, u, soft), uSkyMix); }
+vec4 skyMap(vec3 d, float soft){ return skyAt(skyPlace(d), soft); }
 // the sky, softened, for haze and reflections
 vec3 skyBase(vec3 d){ return textureLod(uSkySoft, skyPlace(d), 0.).rgb; }
 vec2 cityUV(vec3 p){ return vec2((p.x - uExt.x) / (uExt.z - uExt.x), (-p.z - uExt.y) / (uExt.w - uExt.y)); }

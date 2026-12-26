@@ -14,3 +14,23 @@ test('no picture reads the soft map that is painted in it, but for a sky painted
   sky.stale = true; done.length = 0; sky.update(9, 1 / 60); assert.equal(done.at(-1).texture, U.uSkySoft.value, 'after a jump the new one counts at once');
 });
 test('while time stands still, the next sky is still painted', () => { const { sky } = setUp(); let n = 1; while (!sky.update(5, 0)) n++; assert.equal(n, 81); });
+
+test('both skies share a texture and the unfinished layer stays out of the blend', () => {
+  const { sky } = setUp(), writes = [];
+  sky.r.setRenderTarget = (t, layer) => { if (t === sky.maps) writes.push([layer, t.texture.mipmapsAutoUpdate]); };
+  const blend = () => U.uSkyMix.value.toArray();
+  assert.equal(U.uSky.value.image.depth, 3);
+  assert.deepEqual(blend(), [0, 1, 1]);
+  for (let a = 0; a < 3; a++) {
+    const b = (a + 1) % 3, next = (a + 2) % 3;
+    for (let i = 1; i <= 4; i++) {
+      sky.update(i, 0, 2);
+      assert.deepEqual(writes.pop(), [next, i === 4]);
+      assert.deepEqual(blend(), i < 4 ? [a, b, i / 4] : [b, next, 0]);
+    }
+  }
+  sky.resize(256); sky.update(0);
+  assert.deepEqual(writes, [[0, false], [1, true]]);
+  assert.equal(U.uSky.value.image.width, 256);
+  assert.deepEqual(blend(), [0, 1, 1]);
+});
