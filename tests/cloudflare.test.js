@@ -11,6 +11,15 @@ test('a missing file is missing, and a page of our own for that stays', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-'));
   try { const s = prepare(dir); assert.equal(s.assets.not_found_handling, '404-page'); assert.equal(s.assets.directory, resolve(dir)); assert.match(readFileSync(join(dir, '404.html'), 'utf8'), /https:\/\/truescale\.earth\//); writeFileSync(join(dir, '404.html'), 'ours'); prepare(dir); assert.equal(readFileSync(join(dir, '404.html'), 'utf8'), 'ours'); } finally { rmSync(dir, { recursive: true }); }
 });
+test('the test website is a place of its own that no search engine lists, and the real one stays as it was', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'cf-'));
+  try {
+    assert.equal(prepare(dir).name, 'true-scale-earth'); assert.doesNotMatch(readFileSync(join(dir, '_headers'), 'utf8').split('\n\n')[0], /noindex/);
+    assert.equal(prepare(dir, undefined, true).name, 'true-scale-earth-test'); assert.match(readFileSync(join(dir, '_headers'), 'utf8').split('\n\n')[0], /^\/\*\n[\s\S]*X-Robots-Tag: noindex$/);
+  } finally { rmSync(dir, { recursive: true }); }
+  const y = readFileSync(new URL('../.github/workflows/test-site.yml', import.meta.url), 'utf8'), live = readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf8');
+  assert.match(y, /branches: \[test\]/); assert.match(y, /github\.ref == 'refs\/heads\/test'/); assert.match(y, /cloudflare\.mjs [^\n]* --test/); assert.match(live, /github\.ref == 'refs\/heads\/main'/); assert.doesNotMatch(live, /--test/);
+});
 test('the files of the city lie once more in a folder named after their map', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-'));
   try { mkdirSync(join(dir, 'data/x'), { recursive: true }); writeFileSync(join(dir, 'data/x/far.bin'), 'far'); writeFileSync(join(dir, 'index.html'), '<meta name="map" content="abc123">'); prepare(dir); assert.equal(readFileSync(join(dir, 'm/abc123/x/far.bin'), 'utf8'), 'far'); } finally { rmSync(dir, { recursive: true }); }
