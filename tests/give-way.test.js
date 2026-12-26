@@ -165,6 +165,26 @@ test('a road at the start of the next path stops a walker before the join, in ei
   }
 });
 
+test('a late car can close the chosen crossing before the walker reaches it', () => {
+  const road = { ...path, ok: true, roads: [[0, 12]], line: { ...path.line,
+    at: (s, l, o) => Object.assign(o, { x: 100 + s, y: -l, a: 0 }) } };
+  const P = new People({ city: { step: x => x >= 100 ? 0 : .15, wallsNear: () => [] },
+    terrain: { surface: () => 2 }, place: {}, man: {} });
+  let choices = 0;
+  P.next = () => { choices++; return [road, 1]; };
+  const p = P.add('walk', path, 99, 1);
+  p.v = p.pace = 1.5;
+  P.walk(p, dt, { ghost: true });
+  assert.equal(choices, 1);
+  P.cars = [{ x: 100, y: -8, v: 5, a: Math.PI / 2 }];
+  for (let i = 0; i < 60; i++) P.walk(p, dt, { ghost: true });
+  assert.ok(p.w === path && p.x < 100 && p.wait > 0);
+  P.cars = [];
+  for (let i = 0; i < 60; i++) P.walk(p, dt, { ghost: true });
+  assert.ok(p.w === road && p.ready === road.roads[0] && p.x > 101);
+  assert.equal(choices, 1);
+});
+
 test('turning back at a dead end gives no permission to cross back', () => {
   const road = { ...path, a: 0, b: 1, roads: [[0, 100]] };
   const P = new People({ net: { wout: [[road], [road]] }, city: { step: () => 0, wallsNear: () => [] },
@@ -329,6 +349,28 @@ test('on a road cell only walkers free to pass each other take a side step', () 
     if (obstacle === 'each other') assert.ok(p.y * q.y < 0);
     else assert.equal(abs(p.y) + abs(q.y), 0, obstacle);
   }
+});
+
+test('mid-crossing, walkers can separate only away from a stopped car', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const road = { ...path, roads: [[0, 100]] }, p = P.add('walk', road, 30, 1);
+  p.y = 0;
+  P.cars = [{ x: 30, y: 3, v: .00004 }];
+  const step = y => P.safeStep(p, 30, y, { ghost: true }, true);
+  assert.equal(step(-.02), false);
+  p.ready = road.roads[0];
+  assert.equal(step(.02), false);
+  assert.equal(step(-.02), true);
+  // With a stopped car on either side there is still room to brake.
+  P.cars.push({ x: 30, y: -3, v: 0 });
+  assert.equal(step(-.02), false);
+  p.px = 29.94; p.py = 0;
+  P.trim(p, .42, 0, .42, { ghost: true });
+  assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
+  P.cars.pop();
+  p.x = 30;
+  P.cars[0].v = 1;
+  assert.equal(step(-.02), false);
 });
 
 test('at the lights, an oncoming walker passes while a walker behind queues', () => {

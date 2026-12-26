@@ -221,7 +221,7 @@ export class People {
   }
   // Keep the last step on solid ground. Don't make a new crossing, slide through
   // a rail or undo a step out of the player's way. Scenes and seats stay put.
-  safeStep(p, x, y, me, onRoad = false) {
+  safeStep(p, x, y, me, onRoad = false, braking = false) {
     if (me && !me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
     if (this.geese?.list.some(g => hypot(x - g.x, y - g.y) < .5)) return false;
     const returning = !me && hypot(x - p.x, y - p.y) < hypot(p.ox, p.oy);
@@ -232,7 +232,11 @@ export class People {
       if (!onRoad && !(p.with || p).ready && !(returning && this.city.step(p.x, p.y) !== 0)) return false;
       if (this.cars?.some(c => {
         const d = hypot(c.x - x, c.y - y);
-        return d < 4 && !(returning && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
+        // Mid-crossing, separate away from a stopped car or take less of
+        // the same step. Braking cars can creep at a fraction of a cm/s.
+        const stopped = onRoad && (p.with || p).ready && c.v < .01;
+        if (stopped && braking) return false;
+        return d < 4 && !((returning || stopped) && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
       })) return false;
     }
     const h = this.terrain.surface(x, y, p.z + .6);
@@ -364,7 +368,7 @@ export class People {
     const dx = p.x + p.ox - p.px, dy = p.y + p.oy - p.py, closing = x * dx + y * dy;
     if (closing <= 0) return;
     const k = min(1, (.45 - r) * r / closing), a = p.x - dx * k, b = p.y - dy * k;
-    if (this.safeStep(p, a + p.ox, b + p.oy, me, true)) { p.x = a; p.y = b; }
+    if (this.safeStep(p, a + p.ox, b + p.oy, me, true, true)) { p.x = a; p.y = b; }
   }
   // Where the edge closes in, wait for the dodge to unwind before carrying
   // the offset forward. Look as far as the next stride and ground sample.
@@ -381,7 +385,26 @@ export class People {
     }
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
     // the kerb: stop short of the road until it is clear. Whoever let somebody pass there looks again
-    for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (p.halt && p.ready === r && d > -.1) p.ready = null; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
+    let crossing = false;
+    for (const r of w.roads) {
+      const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir;
+      if (p.halt && p.ready === r && d > -.1) p.ready = null;
+      if (d > -.1 && d < 1.3 && p.ready !== r) {
+        w.line.at(edge, 0, Q);
+        if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r;
+        else {
+          held = true;
+          if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9;
+          p.hold -= dt;
+          if (d < .45 + (p.n % 5) * .16) go = 0;
+        }
+      }
+      if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) crossing = true;
+      if (p.ready === r && p.v > .5) go = max(go, 1.35);
+    }
+    // A kerb at the very start of a path can leave a late pause running
+    // past its edge. That timer never belongs to the next crossing.
+    if (!held) p.hold = 0;
     // The road can start at the first point of the next path. Pick that
     // path once, while we can still stop (3 m/s², plus one frame).
     const end = p.dir > 0 ? L - p.s : p.s, brake = p.v * p.v / 6 + p.v * dt;
@@ -400,12 +423,11 @@ export class People {
             held = true;
             if (d < max(.45 + (p.n % 5) * .16, brake + .2)) { go = 0; stop = true; }
           }
-          this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 });
+          crossing = true;
         }
       }
     }
-    // A pause begun just as the path starts must not follow us past the kerb.
-    if (!held) p.hold = 0;
+    if (crossing) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 });
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
     if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
     else if ((p.d < (this.geese?.list.length ? 110 : 60) || p.blocked > this.time) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later
