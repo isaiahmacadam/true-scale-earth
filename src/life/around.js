@@ -34,7 +34,7 @@ export class Around {
     if (slow && p.passing !== slow) { const e = own + ahead.find((o) => o[0] === slow)[2]; if (first < 6.5 && abs(side - e) > .55) { p.passing = slow; p.call = { side: side < e ? 'left' : 'right', to: slow, t: 0 }; if (slow !== me) slow.heard = { side: side < e ? 1 : -1, t: 2.5 }; } } return true;
   }
   // turns round on the spot and goes back the way they came, on the same side of the path
-  back(p) { const side = p.lat + p.off; p.dir *= -1; p.ready = null; p.stuck = 0; p.off = p.want = -side - p.lat; p.v = min(p.v, .3); for (const q of this.people.list) if (q.with === p) { q.dir = p.dir; q.v = p.v; } }
+  back(p) { const side = p.lat + p.off; p.dir *= -1; p.ready = p.onward = null; p.stuck = 0; p.off = p.want = -side - p.lat; p.v = min(p.v, .3); for (const q of this.people.list) if (q.with === p) { q.dir = p.dir; q.v = p.v; } }
   // a step to the side while standing in front of a goose, and never closer to one than this, whatever else goes on. Whoever swings round at
   // the end of a path leaves its line for a moment, so here only counts where they really move: with a goose there they slow down
   keep(p, dt, fast = 1.6) { if (p.sidle) { p.x += sin(p.a) * p.sidle * .7 * dt; p.y -= cos(p.a) * p.sidle * .7 * dt; } for (const g of this.people.geese.list) { const x = p.x + p.ox - g.x, y = p.y + p.oy - g.y; if (abs(x) + abs(y) > 2.4) continue; const d = hypot(x, y) || .01, f = -x * cos(p.a) - y * sin(p.a); if (f > 0 && f < .6 + p.v * .4 && abs(x * sin(p.a) - y * cos(p.a)) < .55) p.v = max(min(p.v, .5), p.v - 9 * dt); if (d < LEAST) { const k = min(LEAST - d, max(fast, p.v > 1 ? 5 : 0) * dt) / d; p.x += x * k; p.y += y * k; } } }

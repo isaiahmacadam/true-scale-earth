@@ -142,6 +142,44 @@ test('a new walking party leaves an occupied place for the next attempt', () => 
   assert.equal(P.dogs.length, 1);
 });
 
+test('a road at the start of the next path stops a walker before the join, in either direction', () => {
+  for (const dir of [1, -1]) for (const speed of [1.4, 3.2]) {
+    const edge = dir > 0 ? 0 : 10;
+    const road = { ...path, area: { busy: 1 }, kind: 1, ctrl: 0, roads: [[0, 10]], ok: true, a: dir > 0 ? 1 : 2, b: dir > 0 ? 2 : 1,
+      line: { L: 10, at: (s, l, o) => Object.assign(o, { x: 100 + dir * (s - edge), y: -l * dir, a: dir > 0 ? 0 : Math.PI }) } };
+    const walk = { ...path, a: 0, b: 1 }, net = { wout: [[walk], [walk, road], [road]] };
+    const P = new People({ net, city: { step: x => x >= 100 ? 0 : .15, wallsNear: () => [] },
+      terrain: { surface: () => 2 }, place: {}, man: {} });
+    const p = P.add('walk', walk, 97, 1);
+    p.v = p.pace = speed;
+    let green = false;
+    P.signal = w => { assert.equal(w, road); return green; };
+    for (let i = 0; i < 100; i++) {
+      P.walk(p, .05, { ghost: true });
+      assert.ok(p.w === walk && p.x < 100, 'entered on red');
+    }
+    assert.ok(p.x > 98 && p.v === 0 && p.wait > 0);
+    green = true;
+    for (let i = 0; i < 80 && p.x < 102; i++) P.walk(p, .05, { ghost: true });
+    assert.ok(p.w === road && p.ready === road.roads[0] && p.x >= 102);
+  }
+});
+
+test('turning back at a dead end gives no permission to cross back', () => {
+  const road = { ...path, a: 0, b: 1, roads: [[0, 100]] };
+  const P = new People({ net: { wout: [[road], [road]] }, city: { step: () => 0, wallsNear: () => [] },
+    terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('walk', road, .5, -1);
+  p.v = p.pace = 1.5;
+  p.ready = road.roads[0];
+  P.may = () => false;
+  for (let i = 0; i < 60; i++) P.walk(p, .05, { ghost: true });
+  assert.ok(p.dir === 1 && p.s === 0 && !p.ready && p.wait > 0);
+  P.may = () => true;
+  for (let i = 0; i < 60; i++) P.walk(p, .05, { ghost: true });
+  assert.ok(p.ready && p.s > 1);
+});
+
 test('a walker who coasts past the kerb leaves the crossing queue', () => {
   const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const p = P.add('walk', { ...path, roads: [[30, 40]] }, 29.98, 1);

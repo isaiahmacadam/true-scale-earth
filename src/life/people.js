@@ -382,8 +382,29 @@ export class People {
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
     // the kerb: stop short of the road until it is clear. Whoever let somebody pass there looks again
     for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (p.halt && p.ready === r && d > -.1) p.ready = null; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
-    // A walker can coast beyond the kerb before the pause runs out.
-    // Once past it, the old timer must not keep them in the queue.
+    // The road can start at the first point of the next path. Pick that
+    // path once, while we can still stop (3 m/s², plus one frame).
+    const end = p.dir > 0 ? L - p.s : p.s, brake = p.v * p.v / 6 + p.v * dt;
+    const look = max(1.3, brake + .3);
+    let clear = null, stop = false;
+    if (end < look && !p.onward?.[0].ok) p.onward = this.next(p);
+    if (end < look && p.onward) {
+      const [way, dir] = p.onward, road = dir > 0 ? way.roads[0] : way.roads.at(-1);
+      if (road) {
+        const edge = dir > 0 ? road[0] : road[1], d = end + (dir > 0 ? edge : way.line.L - edge);
+        if (d < look) {
+          // Choosing the route is final. Permission to enter it can change until the last step.
+          way.line.at(edge, 0, Q);
+          if (!p.halt && this.may(way, Q.x, Q.y)) clear = road;
+          else {
+            held = true;
+            if (d < max(.45 + (p.n % 5) * .16, brake + .2)) { go = 0; stop = true; }
+          }
+          this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 });
+        }
+      }
+    }
+    // A pause begun just as the path starts must not follow us past the kerb.
     if (!held) p.hold = 0;
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
     if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
@@ -416,8 +437,19 @@ export class People {
       mate.behind = gap > 1.5 && (p.x - mate.x) * cos(p.a) + (p.y - mate.y) * sin(p.a) > 0;
       if (mate.behind) go = min(go, max(0, p.pace - (gap - 1.5) * 2));
     }
-    go = min(go, p.ease ?? 9); p.v += clamp(go - p.v, -dt * max(3, push), dt * push); p.wait = held && p.v < .1 ? p.wait + dt : 0;
-    p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
+    go = min(go, p.ease ?? 9); p.v += clamp(go - p.v, -dt * max(3, push), dt * push);
+    if (stop && p.v * dt > end) p.v = end / dt;
+    p.wait = held && p.v < .1 ? p.wait + dt : 0;
+    p.s += p.dir * p.v * dt;
+    if (p.s < 0 || p.s > L) {
+      const over = p.s < 0 ? -p.s : p.s - L, n = p.onward || this.next(p);
+      p.onward = null; p.ready = clear;
+      if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); }
+      else {
+        // A dead end can be the far kerb. Stop to turn before crossing back.
+        p.dir *= -1; p.s = clamp(p.s, 0, L); p.v = 0;
+      }
+    }
     this.steer(p, dt, (p.lat + p.off), s0); if (p.tuck) this.around.keep(p, dt);
   }
   follow(p, dt) {
