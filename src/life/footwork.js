@@ -5,13 +5,13 @@
 // foot stands is read from the table. The finished pose goes to world/figures.js in p.live. How people react to you is in life/manners.js.
 // A figure looks along +x, y is up, its right hand is at +z. Map: x east, y north. Loaded after the start.
 import { BONES, CLIPS, FRAMES, JOINT, ROW, ROWS, SEAT } from './gait.js';
-import { TABLE } from '../world/figures.js';
+import { LIVE, TABLE } from '../world/figures.js';
 import { BUMP, Manners, low } from './manners.js';
 import { perch } from './perch.js';
 import { body, ease, follow, lift, plan } from './steps.js';
 
 const { sin, cos, min, max, hypot, abs, atan2, asin, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
-const NEAR = 34, MOST = 24, N = BONES.length * 12, at = (n) => BONES.indexOf(n) * 12, joint = (n) => JOINT[BONES.indexOf(n)];
+const NEAR = 34, MOST = 24, SEATED = LIVE - MOST, N = BONES.length * 12, at = (n) => BONES.indexOf(n) * 12, joint = (n) => JOINT[BONES.indexOf(n)];
 const LEG = ['L', 'R'].map((s) => ({ side: s === 'R' ? 1 : -1, thigh: at('thigh' + s), shin: at('shin' + s), foot: at('foot' + s), hip: joint('thigh' + s), knee: joint('shin' + s), ankle: joint('foot' + s) }));
 const LOW = JOINT[13][1], BALL = .13, HEEL = -.06;          // the ankle above the sole; where a foot rolls, from below the ankle
 const UP = hypot(LEG[0].knee[0] - LEG[0].hip[0], LEG[0].knee[1] - LEG[0].hip[1]), DOWN = hypot(LEG[0].ankle[0] - LEG[0].knee[0], LEG[0].ankle[1] - LEG[0].knee[1]), REACH = UP + DOWN - .004;
@@ -49,8 +49,8 @@ function aim(m, o, J, [px, py, pz], dx, dy, dz, hx, hy, hz, rx, ry) {
 export class Footwork {
   constructor(people) { this.people = people; this.manners = new Manners(people); this.spare = []; }
   react(p, dt, me) { this.manners.react(p, dt, me); }
-  // the nearest people get feet that hold; list is sorted by distance
-  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (n < MOST && p.d < NEAR && CLIPS[p.clip].seat) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; n++; } else if (p.live) this.rest(p); } }
+  // the nearest people get feet that hold; list is sorted by distance. Whoever sits gets their seat and their ground at any distance, or they would drop when you walk up to them
+  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0, sat = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (sat < SEATED && CLIPS[p.clip].seat) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; sat++; } else if (p.live) this.rest(p); } }
   rest(p) { this.spare.push(p.live); p.live = p.feet = null; p.stride = 1; }
   // Whoever sits and has you close by leans away and pulls their feet in, softly, and sits as before once you are gone. Nobody leaves their seat.
   shy(p, dt, me) {

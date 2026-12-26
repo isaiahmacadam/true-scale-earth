@@ -31,7 +31,7 @@ test('nobody in the whole city sits with their legs in a wall, a stone, a railin
   for (const [i, j] of man.tiles) {
     const d = raw(`tiles/${i}_${j}.bin`), objs = new Float32Array(d.ok.length * 5); for (let q = 0; q < d.ok.length; q++) { const x = d.oxy[q * 2] / 50 + d.meta.x, y = d.oxy[q * 2 + 1] / 50 + d.meta.y; objs.set([x, y, d.ok[q] & 192 ? T.deck(x, y) ?? .95 : T.ground(x, y), d.oa[q] / 65535 * PI * 2, d.ok[q] & 63], q * 5); if (play.SEATS[d.ok[q] & 63]) all++; }
     for (const s of play.seatsNear({ near: () => [{ objs }] }, T, d.meta.x + 200, d.meta.y + 200, 400)) {
-      kept++; const c = cos(s.a), n = sin(s.a); let what = '';
+      kept++; const c = cos(s.a), n = sin(s.a); let what = ''; for (let u = .3; u < .91; u += GRID) for (const v of [-.6, -.3, 0, .3, .6]) if (T.ground(s.x + c * u - n * v, s.y + n * u + c * v) > s.z + .24) what = 'rising ground';      // 22 cm deep in a pavement, toes were
       for (let o = 0; o < objs.length && !what; o += 5) {
         const f = drawn[objs[o + 4]], X = objs[o], Y = objs[o + 1]; if (!f || hypot(X - s.x, Y - s.y) < .01 || hypot(X - s.x, Y - s.y) > s.half + 4.5 || abs(objs[o + 2] - s.z) > .5) continue; const e = cos(objs[o + 3]), g = sin(objs[o + 3]);
         for (let u = .36; u < .72; u += GRID) for (let v = .2 - s.half; v <= s.half - .2; v += .1) { const x = s.x + c * u - n * v - X, y = s.y + n * u + c * v - Y; if (f.at.has(`${round((x * e + y * g) / GRID)},${round((x * g - y * e) / GRID)}`)) what = KINDS[objs[o + 4]][0]; }

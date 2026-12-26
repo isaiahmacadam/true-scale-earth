@@ -153,8 +153,8 @@ export class Inside {
     if (this.bare) return this; let l = this.kinds.get(name); if (!l) { const kit = new Kit(); make(kit); this.kinds.set(name, l = { kit, place: [] }); } const [x, y] = this.at(u, v);
     l.place.push({ k, m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.levels[k] + h, -y), new THREE.Quaternion().setFromAxisAngle(UP, this.H.a + turn), new THREE.Vector3(...size)) }); return this;
   }
-  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards; back: how far behind that place its back begins, if it has one
-  seat(k, u, v, high, way, up, back) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, back, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
+  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards; back: how far behind that place its back begins, if it has one; table: how high the top of a table before it is
+  seat(k, u, v, high, way, up, back, table) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, back, table, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
   // light from a place where the lamps themselves are hidden or too small to count, such as a cornice. power 1 lights a small room
   lamp(k, u, v, h, power = 1) { this.lamps.push([...this.at(u, v), this.levels[k] + h, power]); return this; }
   // somebody who belongs here: { k, u, v, way, clip, high (of the seat), seat (its number), hours: [from, to], role, out: true under the open sky, where nobody stays in rain or cold }

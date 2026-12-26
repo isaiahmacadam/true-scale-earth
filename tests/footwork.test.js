@@ -71,8 +71,8 @@ test('whoever sits or lies stays there, on every kind of seat, however you come:
     if (!wall && kmh < 20) assert.ok(least > .55, `${clip}: you stand ${least.toFixed(2)} m from their middle at ${kmh} km/h`);
   }
   assert.ok(leant > 1000, 'nobody leans away');
-  // once you are gone they sit as before
-  P.feet.manners.seats.clear(); const p = P.list[0]; P.clipTo(p, 'sit', true); p.still = 'sit'; for (let i = 0; i < 120; i++) { p.d = 1; P.feet.step(DT, [p], you(T, { x: x + 1, y, z: p.z })); } assert.ok(p.live && p.shrink > .7, 'somebody close by changes nothing'); for (let i = 0; i < 120; i++) { p.d = 60; P.feet.step(DT, [p], you(T, { x: x + 60, y, z: p.z })); } assert.ok(!p.live, 'they never sit back');
+  // once you are gone they sit as before: exactly like somebody whom nobody came near. (Their pose stays in p.live at any distance, since a seat has its height there as well)
+  P.feet.manners.seats.clear(); const p = P.list[0]; P.clipTo(p, 'sit', true); p.still = 'sit'; for (let i = 0; i < 120; i++) { p.d = 1; P.feet.step(DT, [p], you(T, { x: x + 1, y, z: p.z })); } assert.ok(p.live && p.shrink > .7, 'somebody close by changes nothing'); for (let i = 0; i < 120; i++) { p.d = 60; P.feet.step(DT, [p], you(T, { x: x + 60, y, z: p.z })); } const usual = new Float32Array(p.live.length); P.feet.base({ ...p, live: null, perch: undefined, raised: undefined, shrink: 0 }, usual); assert.ok(!p.shrink && p.live.every((v, i) => Math.abs(v - usual[i]) < 1e-6), 'they never sit back');
 });
 
 test('you may bump into people: a small push, a step to catch themselves, never a fall, at any speed', async () => {

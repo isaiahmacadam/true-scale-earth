@@ -48,16 +48,16 @@ export function build(r) {
 
   // --- the long bar in the window, the best place to watch Robson Street
   r.box(4.95, .32, 1.0, 11.2, .74, 1.055, { ...saved, r: .38 }); for (const u of [5.05, 7.53, 9.98, 11.1]) r.box(u - .02, .34, .55, u + .02, .38, 1.0, iron).beam([u, .38, .60], [u, .70, .98], .03, .03, iron); r.plate(8.07, .53, 1.03, 3.12, .21).stop(4.95, .74, 11.2, .74).stop(4.95, .33, 4.95, .74).stop(11.2, .33, 11.2, .74);
-  const at = [5.67, 6.91, 8.14, 9.38, 10.60]; for (const u of at) { stool(r, u, 1.06); r.seat(u, 1.06, .725, OUT, [u, 1.62]); } for (const u of [5.9, 8.4, 9.55]) mug(r, u, .54, 1.055, u > 7 ? white : { c: '#2f6c66', r: .3 });
+  const at = [5.67, 6.91, 8.14, 9.38, 10.60]; for (const u of at) { stool(r, u, 1.06); r.seat(u, 1.06, .725, OUT, [u, 1.62], undefined, 1.055); } for (const u of [5.9, 8.4, 9.55]) mug(r, u, .54, 1.055, u > 7 ? white : { c: '#2f6c66', r: .3 });
 
   // --- tables along the yellow wall, with one long bench
   r.box(.03, 2.55, 0, .52, 7.35, .38, dark).box(.05, 2.57, .38, .54, 7.33, .47, green); for (let q = 2.6; q < 7.2; q += .95) r.box(.03, q, .52, .13, q + .88, .98, green); r.plate(.28, 4.95, .4, .26, 2.4).solid(0, 2.55, .42, 7.35);
-  for (const q of [3.25, 4.9, 6.55]) { table(r, .98, q); chair(r, 1.66, q, PI, q > 4 && q < 5 ? { ...pale, c: '#7c3f26' } : pale); r.seat(1.66, q, .47, PI, [2.3, q], CURVE); r.seat(.36, q, .47, 0, [1.0, q + .72]); }
+  for (const q of [3.25, 4.9, 6.55]) { table(r, .98, q); chair(r, 1.66, q, PI, q > 4 && q < 5 ? { ...pale, c: '#7c3f26' } : pale); r.seat(1.66, q, .47, PI, [2.3, q], CURVE, .745); r.seat(.36, q, .47, 0, [1.0, q + .72], undefined, .745); }
   mug(r, .86, 3.15, .745); mug(r, 1.12, 3.38, .745, { c: '#c9822f', r: .3 }); mug(r, 1.0, 6.45, .745); r.box(.82, 4.78, .745, 1.02, 5.04, .765, { c: '#8a2f2a', r: .7 }).box(.835, 4.79, .765, 1.0, 5.02, .785, { c: '#2f4f66', r: .7 });
 
   // --- one table for many, made of an old floor
   r.box(5.95, 2.62, .70, 8.55, 3.42, .76, saved).box(6.1, 2.72, .60, 8.4, 2.78, .70, iron).box(6.1, 3.26, .60, 8.4, 3.32, .70, iron); for (const u of [6.2, 8.3]) r.box(u - .03, 2.72, 0, u + .03, 2.78, .62, iron).box(u - .03, 3.26, 0, u + .03, 3.32, .62, iron).box(u - .03, 2.72, .06, u + .03, 3.32, .10, iron); r.plate(7.25, 3.02, .73, 1.3, .4).solid(5.95, 2.62, 8.55, 3.42);
-  for (const u of [6.45, 7.25, 8.05]) { chair(r, u, 2.38, IN); chair(r, u, 3.66, OUT); r.seat(u, 2.38, .47, IN, [u, 1.75], CURVE); r.seat(u, 3.66, .47, OUT, [u, 4.3], CURVE); }
+  for (const u of [6.45, 7.25, 8.05]) { chair(r, u, 2.38, IN); chair(r, u, 3.66, OUT); r.seat(u, 2.38, .47, IN, [u, 1.75], CURVE, .76); r.seat(u, 3.66, .47, OUT, [u, 4.3], CURVE, .76); }
   pot(r, 7.25, 3.02, .085, .13, .76); plant(r, 7.25, 3.02, .87, 11, .30, .022); mug(r, 6.5, 2.85, .76); mug(r, 8.0, 3.2, .76, { c: '#2f6c66', r: .3 });
 
   // --- the quiet corner at the other window: two armchairs, a low table, a big plant

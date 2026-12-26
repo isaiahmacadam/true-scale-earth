@@ -7,7 +7,7 @@
 import { CLIPS, FLESH, SEAT } from '../life/gait.js';
 import { LEGS, PELVIS, SPINE, over, sole, times } from './person-rig.js';
 const { sin, cos, min, max, asin, acos } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k, ease = (t) => t * t * (3 - 2 * t);
-const SOFT = .012, EDGE = .022, HEEL = .075, ROOM = .16, PALM = .035, GIVE = .03;      // m: how far a body gives way on a seat, and at its front edge; how far somebody lifts their heels to reach the ground, and moves forward to have room for their back; how high a wrist lies over a thigh, and from how far above that it slows down
+const SOFT = .012, EDGE = .022, HEEL = .075, ROOM = .16, PALM = .035, GIVE = .03, WOOD = .095;      // m: how far a body gives way on a seat, and at its front edge; how far somebody lifts their heels to reach the ground, and moves forward to have room for their back; how high a wrist lies over a thigh, and from how far above that it slows down; how high it lies over a table
 const FLAT = { floor: 0, front: .22, fall: 0 }, USUAL = { under: FLESH + SOFT, thin: 0, rear: 0, straight: 0, over: .07 }, TABLE_FOOT = .388, e_ = [], f_ = [], g_ = [], S = {};
 
 // how much of the pose is sitting on a seat, 0 to 1
@@ -29,9 +29,9 @@ export function settle(R, s, p, Q, at, feet, hip) {
   at[1] = mix(at[1], high, w); at[2] += s.ahead = ahead * w; return (high - hip) * w;
 }
 
-// A hand of somebody who sits lies on the thigh and never in it or beside it in the seat: how high a wrist has to be at least, softly. hip, knee: that leg
+// A hand of somebody who sits lies on the thigh and never in it or beside it in the seat, and at a table on that, for there is no room for both below it: how high a wrist has to be at least, softly. hip, knee: that leg
 export function onLap(s, p, y, z, hip, knee) {
-  const w = seated(p); if (!w) return y; const least = hip[1] + (knee[1] - hip[1]) / max(.1, knee[2] - hip[2]) * max(0, z - hip[2]) + (s.flesh || USUAL).over + PALM, d = y - least; return y + w * (d > GIVE ? 0 : d < -GIVE ? -d : (d + GIVE) ** 2 / (4 * GIVE) - d);
+  const w = seated(p); if (!w) return y; const least = max(hip[1] + (knee[1] - hip[1]) / max(.1, knee[2] - hip[2]) * max(0, z - hip[2]) + (s.flesh || USUAL).over + PALM, s.perch?.table ? s.perch.table / p.height + WOOD : 0), d = y - least; return y + w * (d > GIVE ? 0 : d < -GIVE ? -d : (d + GIVE) ** 2 / (4 * GIVE) - d);
 }
 
 // Whoever sits or lies on the ground itself rests on the skin as well: is this such a movement?

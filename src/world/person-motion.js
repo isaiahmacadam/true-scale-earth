@@ -91,8 +91,8 @@ function own(R, state, p, now, help) {
   hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
   if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
-// whose skin is the same on a seat: the same body, as broad, on as deep and as high a seat for their height
-const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${built(R, s, p) ? [p.build, p.body?.[1], p.body?.[3], p.child] : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0].map((v) => Math.round(v / p.height * 50))}`;
+// whose skin is the same on a seat: the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
+const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0].map((v) => Math.round(v / p.height * 50))}`;
 // What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
 const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
 export function pose(out, row, state, p, now, motion, layer, help) {

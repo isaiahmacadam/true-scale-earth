@@ -42,7 +42,7 @@ export class Room {
   solid(u0, q0, u1, q1, h = 3) { for (const [a, b, c, d] of [[u0, q0, u1, q0], [u1, q0, u1, q1], [u1, q1, u0, q1], [u0, q1, u0, q0]]) this.stop(a, b, c, d, h); return this; }
   stop(u0, q0, u1, q1, h = 3) { this.walls.push([...this.map(u0, q0), ...this.map(u1, q1), this.f.z + h]); return this; }
   // a place to sit, looking along `way`; up: where you stand when you get up
-  seat(u, q, high, way, up, back) { const [x, y] = this.map(u, q); this.seats.push({ x, y, z: this.f.z, a: this.heading(way), high, back, half: .4, up: this.map(...up), key: `${x.toFixed(1)},${y.toFixed(1)}` }); return this; }
+  seat(u, q, high, way, up, back, table) { const [x, y] = this.map(u, q); this.seats.push({ x, y, z: this.f.z, a: this.heading(way), high, back, table, half: .4, up: this.map(...up), key: `${x.toFixed(1)},${y.toFixed(1)}` }); return this; }
   // somebody who belongs here: { u, q, way, clip, high (of the seat, for who sits), step (how high it is above what their feet stand on, if that isn't the floor), hours: [from, to], role, holds, lines }
   person(p) { this.people.push(p); return this; }
   // words on a flat place: centre, width, height, way they face, and how to draw them on a canvas of that shape
