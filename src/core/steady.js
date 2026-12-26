@@ -43,7 +43,7 @@ export class Steady {
       if (this.at <= this.floor + .005) { this.fresh(); return over > (this.goal >= HALF ? 1.12 : this.floor < this.cap ? 1.5 : 1.25) ? 'less' : undefined; }      // with a fixed sharpness the level is all that can give way, and at 30 nothing slower is even
       return this.go(Math.max(this.floor, this.at * Math.max(.7, Math.min(.95, Math.sqrt(1 / over)))));
     }
-    if (over > 1.04) { this.calm = 0; return; }
+    if (over > 1.045) { this.calm = 0; return; }      // a screen with 144 ticks a second shows an even 30 as 28.8, which is 1.042
     if (this.was && this.calm > 8) { this.was = null; this.rest = Math.max(CALM, this.rest / 2); }      // the last try holds
     if (this.full) return; if (this.at < this.cap - .005 && this.calm > this.rest) { const was = this.at, to = this.go(Math.min(this.cap, was * 1.07)); this.was = was; return to; }
     if (this.at >= this.cap - .005 && this.calm > this.rest * 3) { this.calm = 0; return 'more'; }
@@ -62,11 +62,13 @@ const CLEAR = .75;                                       // where the picture th
 // Lines that nobody picked and the level give way by one rule, in Pace.settle and Pace.frame: what players notice least goes first. Before the first picture
 // nobody sees a change, so there it is the lines. During the ride a softer picture is seen at once and a shorter view hardly, so there the lines go last: only when the
 // lightest level has been too slow for LATE ms on end. They come back at most once in a visit, unseen like a better level, so it never goes back and forth.
-const LATE = 5000;
+// Pictures also come late when streets arrive, or when the browser or the screen shows no more. Fewer lines help only against slow drawing, so that is measured
+// first, as before the first picture: it has to take more than CLEAR of the time there is, and more than PART of the time a picture stays.
+const LATE = 5000, DRAG = 1.06, PART = .6;
 const PROOF = 10, SURE = .85, TICKS = 40;                // seconds of a calm 30 before room for 60 is believed, how many of the pictures have to show it, and how many are looked at
 export class Pace {
   // floor: the least dots for a point of the screen. Where a window has lines enough it may be less, down to `least`, but not below 720 lines
-  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, weak = false, store }) { this.weak = weak; this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = this.best = GOAL; this.wish = false; this.wait = AGAIN; this.held = this.late = 0; this.proof = PROOF; this.look(); }
+  constructor(levels, { first, top = first, floor = .9, least = floor, most = 9, weak = false, store }) { this.weak = weak; this.levels = levels; this.names = Object.keys(levels); this.first = this.names.indexOf(first); this.last = this.top = this.names.indexOf(top); this.floor = floor; this.least = least; this.most = most; this.store = store; this.steady = new Steady(); this.goal = this.best = GOAL; this.wish = false; this.wait = AGAIN; this.held = this.late = this.mean = this.ruled = 0; this.proof = PROOF; this.look(); }
   look() { this.seen = this.quick = this.ticks = this.shown = 0; }
   // rate: 'auto', or one of RATES. Only Auto holds a calm 30 by itself or saves power in a window that nobody uses: a number somebody chose stays
   choose(rate) { this.rate = RATES[rate]; this.goal = this.best = this.rate?.goal ?? GOAL; this.back = this.held = 0; this.wait = AGAIN; this.top = this.last; this.tried = -1; }
@@ -85,7 +87,7 @@ export class Pace {
     return this.steady.set({ cap, floor: Math.min(this.floor, Math.max(this.least, 720 / this.short)), at: at ?? (was ? Math.min(was, fits * 1.4) : fits), goal: this.goal });
   }
   // another number of lines, that nobody picked. fewer(lines) is told, so that the settings show it. given: how many there were, 0 once they have been tried again
-  turn(lines, fewer) { if (lines < this.lines) this.given ??= this.lines; this.late = 0; fewer(lines); return this.use(this.chosen, this.short, this.short, this.screen, undefined, lines); }
+  turn(lines, fewer) { if (lines < this.lines) this.given ??= this.lines; this.late = this.mean = 0; fewer(lines); return this.use(this.chosen, this.short, this.short, this.screen, undefined, lines); }
   // `time(sharpness)` draws a picture that nobody sees and says how many ms it took. Two sizes tell the fixed part from the part for every
   // dot, and with it how sharp this device can be. A quarter of the time stays free: it gets hot, and other places are heavier.
   // A picture that takes far too long, as without a graphics card, says enough: nobody waits for more of them. `weak`: it is
@@ -114,19 +116,28 @@ export class Pace {
   // `wish` says that there may be time for a better level: it waits for a moment in which nobody sees it being tried, see settle()
   // Slow pictures may be the fault of another program that needs the graphics card for a while. So a calm 30 is left again after a minute, and
   // if that was too early it waits twice as long before the next try. In the same way a level that was too much may be tried again after ten calm minutes.
-  // fewer: as in settle()
-  frame(ms, own = 0, fewer) {
+  // play: only while somebody really plays and nobody picked the lines, see drags()
+  frame(ms, own = 0, play) {
     if (this.calm && ms < 1500) {
       this.held += ms / 1000; const { room } = this;
       if (room || this.held > this.wait && !this.slowScreen) { this.held = 0; if (room) this.proof = Math.min(LONGEST, this.proof * 3); else this.wait = Math.min(LONGEST, this.wait * 2); this.goal = this.best; this.back = this.steady.at; this.look(); return 'level'; }
     }
-    this.steady.full = this.half && this.steady.at > FINE / this.short - .005 && !this.slowScreen && !(this.seen >= TICKS / 2 && this.quick > this.seen * SURE); const r = this.steady.frame(ms, own);
-    if (this.i > 0 || this.steady.n >= LOOK) this.late = 0; else if (ms < 1500 && own <= this.goal * .5) this.late += ms;      // how long the lightest level has been too slow without a calm look in between. Fewer lines don't help against the page's own work
+    this.steady.full = this.half && this.steady.at > FINE / this.short - .005 && !this.slowScreen && !(this.seen >= TICKS / 2 && this.quick > this.seen * SURE); const r = this.steady.frame(ms, own); if (this.drags(ms, own, play)) return this.turn(SIZES[0][0], play.fewer);
     if (r === undefined) return;
     if (typeof r === 'number') { this.store?.set(this.key, { ...this.store.get(this.key, {}), [this.name]: +r.toFixed(3) }); return r; }
     const fixed = this.chosen !== 'auto'; if (r === 'more') { if (this.calm) return; this.wait = AGAIN; this.proof = PROOF; if (fixed) { this.wish = !!this.given; return; } if (this.i >= this.top && this.top < this.last && (this.held += AGAIN) >= LONGEST) { this.held = 0; this.top++; } this.wish = this.i < this.top || !!this.given; return; }
-    if (this.i > 0 && !fixed) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (!this.rate && this.goal < HALF) { this.goal = HALF; this.held = 0; this.look(); } else return fewer && this.late > LATE && this.lines > SIZES[0][0] && this.short * this.screen > SIZES[0][0] ? this.turn(SIZES[0][0], fewer) : undefined;      // nothing lighter is left: a calm 30 is better than a restless 40
+    if (this.i > 0 && !fixed) { this.i--; this.top = this.i + (this.tried === this.i + 1 ? 0 : 1); this.tried = -1; } else if (!this.rate && this.goal < HALF) { this.goal = HALF; this.held = 0; this.look(); } else return;      // nothing lighter is left: a calm 30 is better than a restless 40
     if (!fixed) this.store?.set(this.kept, this.names[this.i]); return 'level';
+  }
+  // Has the lightest level been too slow for so long that fewer lines have to help, and would they? A clock of its own: a look of Steady ends too early for a
+  // picture missed now and then. It leaves out pictures for which the page itself was at work, and starts anew after a pause, the map or another tab.
+  // play: { fewer, time } as in settle(), and now in ms. The measuring costs a picture or two, so after a no it waits a minute.
+  drags(ms, own, play) {
+    const { goal, steady } = this, least = SIZES[0][0]; if (!play || this.i > 0 || play.now - this.ruled > ms + 250) this.late = this.mean = 0; if (play) this.ruled = play.now;
+    if (!play || this.i > 0 || !(ms > 0 && ms < 1500) || own > goal * .5) return false; const shown = Math.min(ms, goal * 2); this.mean += (shown - this.mean) * (this.mean ? SMOOTH : 1);
+    if (this.mean <= goal * DRAG) { this.late = Math.min(this.late, 0); return false; } this.late += ms;
+    if (this.late < LATE || !this.rate && !this.half || this.lines <= least || this.short * this.screen <= least) return false;      // with Auto a calm 30 comes first
+    this.late = -AGAIN * 1000; const most = Math.max(goal * CLEAR, this.mean * PART); return play.time(steady.at) > most && play.time(steady.at) > most;      // twice: something else may have been in the way
   }
   // While 30 are shown the screen still ticks 60 times a second, and at the tick between two pictures the card says whether it has already drawn
   // the last one. ready: true or false. If it nearly always has, there is room for 60, and nobody waits a minute for it. Where 30 were picked,

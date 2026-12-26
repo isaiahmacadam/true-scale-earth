@@ -392,7 +392,7 @@ async function main() {
 
   // keep the frame rate steady: sharpness first, then the graphics level. Before drawing, because a new size wipes the picture
   // It also watches while the city around still loads: that takes half a minute, and it is what a first visit looks like.
-  function govern(ms, own) { if (!arrived || intro.on) return; const r = pace.frame(ms, own, fewer()); if (r === 'level') applyQuality(dpr); else if (r) { dpr = r; resize(); } }
+  function govern(ms, own) { if (!arrived || intro.on) return; const less = playing && fewer(), r = pace.frame(ms, own, less && { fewer: less, time: probe, now: performance.now() }); if (r === 'level') applyQuality(dpr); else if (r) { dpr = r; resize(); } }
   // how smoothly the ride runs, one anonymous word for each visit; a program that visits is no player. Not where nothing may be counted, then it isn't even loaded
   let smooth = null; if (counts() && !navigator.webdriver) loaded.then(() => import('./core/smooth.js')).then((m) => { smooth = new m.Smooth(ride); addEventListener('visibilitychange', () => { if (document.hidden) smooth.end(); }); addEventListener('pagehide', () => smooth.end()); }).catch(() => {});
   // the controller works in menus, on the map and in a pause too, so it is read here and not in step()
