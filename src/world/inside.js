@@ -223,7 +223,7 @@ export class Insides {
     if ((this.wait -= dt) < 0) { this.wait = .25; for (const r of this.list) { const { at: [x, y], r: wide } = r.spec, d = hypot(x - w.x, y - w.y) - wide; if (r.state === 'away' && d < REACH) this.build(r); else if (d > GONE && r.state !== 'away' && r.state !== 'broken') this.leave(r); if (r.state === 'here') this.host(r, w); } }
     for (const r of this.list) {
       if (r.state !== 'here') continue; r.b.around(this.camera.position.y); const { b } = r, [u, v] = b.own(w.x, w.y), k = b.level?.(u, v, w.z) ?? -1, here = this.rider.walk && k >= 0; r.life?.(dt, w, here, this.crowd()?.people); if (here && this.here !== r) { this.here = r; this.sound.around.room = 1; this.seats.extra = b.seats; } else if (!here && this.here === r) this.out();
-      if (w.playing && !this.rider.walk && !r.told && abs(this.rider.v) < 4) { const door = b.walk?.find((p) => p[2] !== undefined); if (door && hypot(u - door[0], v - door[1]) < 16) { r.told = true; this.hint(`${r.spec.name} is open. ${this.touch() ? 'Tap the round vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); } }
+      if (w.playing && !this.rider.walk && !r.told && abs(this.rider.v) < 4) { const door = b.walk?.find((p) => p[2] !== undefined); if (door && hypot(u - door[0], v - door[1]) < 16) { r.told = true; this.hint(`${r.spec.name} is open. ${this.touch() ? 'Tap the vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); } }
       if (here && !this.seats.on) for (const m of b.movers) if (u > m.u0 && u < m.u1 && v > m.v0 && v < m.v1 && abs(w.z - m.h(u)) < .7) { const s = m.d * SPEED * min(dt, .1); this.rider.x += cos(b.H.a) * s; this.rider.y += sin(b.H.a) * s; break; }
     }
   }

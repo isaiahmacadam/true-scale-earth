@@ -6,6 +6,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
 - Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
+- On a phone, messages take far less room: one small line at the top edge, one at a time. The pause, the menu and the settings are smaller too.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
 - Hold V to choose how to get around: the arrow keys, the mouse or a number mark one, and letting go takes it. You ride on meanwhile. A short press still takes the next one.
 - The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
