@@ -44,7 +44,7 @@ export function advance(state, p, now, R) {
   if (!F) { F = s.feet = body(x, y, z, a, cos(a) * p.v, sin(a) * p.v); F.last = p.n % 2; } else if (dt) follow(F, x, y, z, a, dt);
   // Whoever is pushed or steps aside faster than they walk takes side steps, one foot after the other, and no long strides that carry them along
   const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
-  s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.mix === undefined;
+  s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.run === undefined;      // whoever sat or lay since you first saw them hasn't walked yet either
   // off from standing: with the foot that is farther behind
   if (goes && !s.goes && F.legs) { const [l, r] = F.legs.map((g) => (g.x - x) * cos(a) + (g.y - y) * sin(a)), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));

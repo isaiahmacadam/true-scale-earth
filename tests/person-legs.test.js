@@ -62,3 +62,10 @@ test('whoever was out of sight for a while is there again, whole, however long t
     for (let i = 0; i < 40; i++) { t += i % 13 === 12 ? gap : DT; p.draw[0] = [p.v * t, 0, 0, 0]; pose(out, 0, s, p, t, motion, 1, { lend: (Q) => borrow(Q, runner(person)) }); assert.ok(out.every(Number.isFinite), `${person.name}, ${clip}, ${gap} s out of sight, ${DT} s a picture: nothing is left of them in picture ${i}`); }
   }
 });
+
+test('whoever sits, lies or waits for a ball when you first see them can get up and go', () => {
+  for (const person of catalog) for (const from of ['sit', 'picnic', 'sunbathe', 'ready']) for (const to of ['stand', 'walk', 'jog']) {
+    const motion = motions.get(person), s = { person }, out = new Float32Array(428), p = { n: 3, phase: .3, old: 0, blend: 0, height: 1, grow: 1, d: 5, clip: from, was: from, v: 0, look: 0, pace: 1.35, draw: [[0, 0, 0, 0]] }, v = { stand: 0, walk: 1.3, jog: 2.8 }[to];
+    for (let i = 0; i < 60; i++) { if (i === 12) Object.assign(p, { was: from, clip: to, blend: 1, v }); p.blend = max(0, p.blend - 3.2 / 60); if (i >= 12) p.draw[0][0] += v / 60; pose(out, 0, s, p, i / 60, motion, 1, { lend: (Q) => borrow(Q, runner(person)) }); assert.ok(out.every(Number.isFinite), `${person.name}, from ${from} to ${to}: nothing is left of them in picture ${i}`); }
+  }
+});
