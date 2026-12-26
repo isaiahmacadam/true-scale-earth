@@ -27,13 +27,13 @@ The owner says this to an agent whose work is finished. It covers this one push 
    git fetch origin && git switch --no-track -c to-test/<your branch>-1 origin/test && git merge --no-ff <your branch> -m "Test: <what one sees, in a few words>" -m "<the closing lines of your own commits, such as AI model>"
    ```
 
-4. Try the whole, and send it only when both pass. `test` goes first: if it is refused, nothing of yours has moved.
+4. Try the whole, and send it only when both pass. `--atomic` sends both branches or neither.
 
    ```
-   npm run build && npm test && git push origin to-test/<your branch>-1:test && git push origin <your branch>
+   npm run build && npm test && git push --atomic origin to-test/<your branch>-1:test <your branch>
    ```
 
-   Was `test` refused because somebody was faster? Begin again at step 3 with the next number, which takes the newest `test`. Never force it. Was only the second push refused? Send your branch again.
+   It was refused? Then nothing has moved, and you never force it. Two lines say `[rejected]`: the one without "atomic push failed" is the reason. `test`: somebody was faster, so begin again at step 3 with the next number, which takes the newest `test`. Your own branch: that name on GitHub holds something that you don't have. Is it somebody else's work? Give yours a new name (`git branch -m <new name>`, while you are on it) and begin again at step 3. Your tool sends only one branch at a time? Then your own goes first, and `test` only after it went through.
 5. `git switch <your branch>`. Then watch the workflows "Test website" and "Test website online" to their end, and say what is new, where to look at it, and the letters on the start page.
 
 **Two pieces of work changed the same lines?** Put both together if it is plain how, `git add` the files, `git commit`, and go on with step 4. If it isn't plain, `git merge --abort` and say which two they are.
@@ -42,11 +42,16 @@ A repair after that goes onto the same branch, and is merged into `test` again i
 
 ## What waits on test
 
-Each line is one merge into `test` whose work isn't in `main` yet: its commit, and what one sees. It goes by the commits themselves, so nothing is missed when a branch was never sent or was renamed.
+Each line is one piece of work that was merged into `test` and isn't in `main` yet: its commit, and what one sees. It goes by the commits themselves, so nothing is missed when a branch was never sent or was renamed. It needs the whole history, and stops where that isn't there (`git fetch --unshallow` gets it).
 
 ```
-git fetch origin && T=$(git rev-parse origin/test) && echo "test is at $T" && git log --first-parent --merges --format='%P %s' $T --not origin/main | while read -r old work what; do git merge-base --is-ancestor $work origin/main || echo "$work $what"; done
+git fetch origin && [ "$(git rev-parse --is-shallow-repository)" = false ] && T=$(git rev-parse origin/test) && M=$(git rev-parse origin/main) && echo "test is at $T, main is at $M" &&
+git log --first-parent --merges --format=%H "$T" --not "$M" | while read -r m; do
+  git rev-parse "$m^@" | tail -n +2 | while read -r work; do git merge-base --is-ancestor "$work" "$M" || echo "$work $(git log -1 --format=%s "$m")"; done
+done
 ```
+
+No line that begins with "test is at"? Then it didn't run, and an empty list means nothing.
 
 ## From test into the game
 
@@ -59,7 +64,7 @@ One agent does this, the gate. For each piece of work by itself, so that one tha
 
 **Something is to go away again?**
 
-- **From `test`:** the gate runs the command above once, and uses that one list and that one commit for all of this. It makes a new branch from `main`, begins it with an empty commit (`git commit --allow-empty -m "Test: made anew"`), so that nobody can bring the old state back by accident, merges the commits of the list that shall stay, oldest first, builds and tests it, and sends it with `git push --force-with-lease=test:<the commit after "test is at"> origin <new branch>:test`. This is refused if somebody has merged in the meantime, and it is the only time that `test` is forced.
+- **From `test`:** the gate runs the command above once, and uses that one list and those two commits for all of this. It makes a new branch from the commit after "main is at", not from a `main` on its own computer, which may be old. It begins it with an empty commit (`git commit --allow-empty -m "Test: made anew"`), so that nobody can bring the old state back by accident, merges the commits of the list that shall stay, each with a `git merge --no-ff` of its own and the same "Test: ..." text, oldest first (the list has the newest on top), builds and tests it, and sends it with `git push --force-with-lease=test:<the commit after "test is at"> origin <new branch>:test`. This is refused if somebody has merged in the meantime, and it is the only time that `test` is forced.
 - **From the real website:** "back" in publish.yml brings the last version back within minutes, and a commit that takes the change back follows on `main`.
 
 **`test` doesn't exist yet?** The gate makes it once, as soon as both workflows are on `main`: `git fetch origin && git push origin origin/main:refs/heads/test`.

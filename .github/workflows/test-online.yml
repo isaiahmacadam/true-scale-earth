@@ -44,7 +44,10 @@ jobs:
         if: steps.key.outputs.there
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
-        run: if [ "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/test | cut -f1)" = "$SHA" ]; then echo is=true >> "$GITHUB_OUTPUT"; else echo "There is a newer version of test, so this one stays off."; fi
+        shell: bash               # named, so that a question without an answer counts as a failure
+        run: |
+          tip=$(git ls-remote --exit-code "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/test | cut -f1)
+          if [ "$tip" = "$SHA" ]; then echo is=true >> "$GITHUB_OUTPUT"; else echo "There is a newer version of test, so this one stays off."; fi
       # the address on workers.dev names the account, so it stays out of the public log
       - if: steps.newest.outputs.is
         env:
