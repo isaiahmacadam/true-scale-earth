@@ -81,8 +81,12 @@ export class Footwork {
     this.legs(p, SAT, m, h, c, n, 0, false);
   }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
-  reel(p, m, c, n) {
-    const { t, long, x, y, k } = p.jolt, u = t / long, w = k * (u < .14 ? ease(u / .14) : (1 - ease((u - .14) / .86)) * (1 - .35 * sin(clamp((u - .45) / .55, 0, 1) * PI))), f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
+  recoil({ t, long, k }) {
+    const u = t / long;
+    return k * (u < .14 ? ease(u / .14) : (1 - ease((u - .14) / .86)) * (1 - .35 * sin(clamp((u - .45) / .55, 0, 1) * PI)));
+  }
+  reel(p, m, c, n, w) {
+    const { x, y } = p.jolt, f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
     for (const [s, bones] of [[-1, [5, 6, 7]], [1, [8, 9, 10]]]) { const o = bones[0] * 12, J = JOINT[bones[0]], held = p.holds && p.holds !== 'pockets' && (s > 0 || p.role === 'dog'), q = [0, 4, 8].map((r) => m[o + r] * J[0] + m[o + r + 1] * J[1] + m[o + r + 2] * J[2] + m[o + r + 3]); swing(m, bones, tip(.25, -s, -(held ? .25 : .95 + .2 * s * e) * w), q); }
     for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] -= .045 * w;
   }
@@ -99,7 +103,9 @@ export class Footwork {
     if (F.clip !== p.clip) { if (clip.far && !CLIPS[F.clip].far && F.legs) { const [l, r] = F.legs.map((g) => (g.x - X) * c + (g.y - Y) * n), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last; p.phase = K.lift[i]; } if (clip.secs && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, .2); F.clip = p.clip; }
     const m = p.live, t = p.phase % 1; this.base(p, m);
     // lean into it, and turn the shoulders towards what they look at
-    { const f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n); }
+    // A bump already tips the body. Fade out the ordinary lean for the same acceleration.
+    const w = p.jolt ? this.recoil(p.jolt) : 0;
+    { const f = (1 - w) * clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = (1 - w) * clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n, w); }
     const k = p.stride || 1, frame = Math.floor(t * FRAMES) % FRAMES; LEG.forEach((L, i) => { const s = sole(A, L.foot, L.ankle, SOLES[i]); s.stand = K.on[i][frame] || (!!clip.secs && max(0, s.up) < .04); });
     plan(F, { h, t, gait, period: gait ? clip.far * h * k / max(.3, go) : 0, k, leap: p.leap, soles: SOLES, land: K.land, down: K.down, share: K.share, secs: clip.secs, spot: clip.spot, quiet: clip.secs && K.on.every((o) => o[frame]) }, dt, (x, y, z) => this.ground(x, y, z));
     this.legs(p, F, m, h, c, n, dt, gait);
