@@ -12,6 +12,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join, resolve, normalize } from 'node:path';
 import { FIRST, limitsOf, measured } from './limits.mjs';
+import { textureUnits } from './texture-units.mjs';
 import { builtProgram } from './program-size.mjs';
 
 const root = new URL('..', import.meta.url).pathname, dist = resolve(process.env.DIST || join(root, 'dist')), LIMIT = limitsOf(FIRST).speed, fps = process.argv.includes('--fps');
@@ -30,7 +31,7 @@ async function page(address, { width, height, dpr, mobile = false, touch = false
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); wait.get(m.id)?.(m); wait.delete(m.id); };
   const send = (method, params = {}) => new Promise((done, fail) => { wait.set(++n, (m) => m.error ? fail(new Error(m.error.message)) : done(m.result)); ws.send(JSON.stringify({ id: n, method, params })); });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
-  await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pictures})()` }); await send('Page.navigate', { url: address });
+  await send('Page.enable'); await send('Page.addScriptToEvaluateOnNewDocument', { source: `(${pictures})(); (${textureUnits})()` }); await send('Page.navigate', { url: address });
   return {
     send, async run(f, ...args) { const r = await send('Runtime.evaluate', { expression: `(${f})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result.value; },
     async close() { const gone = new Promise((r) => chrome.once('exit', r)); chrome.kill(); await gone; try { rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } catch { /* a leftover temporary folder does no harm */ } },
@@ -88,24 +89,31 @@ if (!existsSync(join(dist, 'index.html'))) { console.error('Run "npm run build" 
 console.error(`      measuring ${dist}`); const server = createServer((q, r) => { const f = normalize(join(dist, decodeURIComponent(new URL(q.url, 'http://x').pathname))), file = f.endsWith('/') ? `${f}index.html` : f; if (!file.startsWith(dist) || !existsSync(file) || !statSync(file).isFile()) { r.writeHead(404).end(); return; } r.writeHead(200, { 'content-type': TYPES[file.split('.').at(-1)] || 'application/octet-stream' }).end(readFileSync(file)); }).listen(0, '127.0.0.1');
 await new Promise((r) => server.once('listening', r)); let wrong = 0;
 
+// Three.js checks against the fragment limit even when a vertex texture gets a unit of its own.
+async function checkUnits(tab, name) {
+  const { count, names } = await tab.run(() => globalThis.texturePeak), ok = count > 0 && count <= 16;
+  if (!ok) wrong++;
+  console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${count} texture units at most in one draw, limit 16 (${names.join(', ')})`);
+}
+
 async function measure(name) {
   const device = DEVICES[name], tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, device);
   try {
     const all = []; let geometryMB = 0; await tab.run(ready, device.quality); for (const [i, [x, y]] of route.entries()) { console.error(`      ${name}: place ${i + 1} of ${route.length}`); for (let q = 0; q < 4; q++) all.push(await tab.run(look, x, y, q * Math.PI / 2, fps ? 12 : 0)); geometryMB = Math.max(geometryMB, await tab.run(shapes)); }
     const spots = []; for (const [what, x, y, a] of pressed) { console.error(`      ${name}: ${what}`); spots.push({ what, ...await tab.run(look, x, y, (90 - a) * Math.PI / 180, fps ? 30 : 0, true) }); }
-    await tab.send('HeapProfiler.collectGarbage'); return { name, spots, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
+    await checkUnits(tab, name); await tab.send('HeapProfiler.collectGarbage'); return { name, spots, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
   } finally { await tab.close(); }
 }
 async function steady() {
   const tab = await page(`http://127.0.0.1:${server.address().port}/?city=${city}`, { width: 180, height: 120, scale: 4 });
-  try { const { frames, sizes, empty } = await tab.run(flashes, 200), ok = sizes >= 6 && !empty; if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${empty} of ${frames} pictures reached the screen empty, while the size changed ${sizes} times`); } finally { await tab.close(); }
+  try { const { frames, sizes, empty } = await tab.run(flashes, 200), ok = sizes >= 6 && !empty; await checkUnits(tab, 'changing quality'); if (!ok) wrong++; console.log(`${ok ? 'ok   ' : 'WRONG'} ${empty} of ${frames} pictures reached the screen empty, while the size changed ${sizes} times`); } finally { await tab.close(); }
 }
 // a street of shops, the island and the bridge: the places that ask for most
 async function memory() {
   const tab = await page(`http://127.0.0.1:${server.address().port}/?hold&city=${city}`, DEVICES.memory); let shape = 0, picture = 0;
   try {
     await tab.run(ready, DEVICES.memory.quality); for (const i of [0, 2, 6]) if (route[i]) { console.error(`      memory of a phone: place ${i + 1} of ${route.length}`); await tab.run(look, ...route[i], 0, 0); shape = Math.max(shape, await tab.run(shapes)); picture = Math.max(picture, await tab.run(painted)); }
-    await tab.send('HeapProfiler.collectGarbage'); const program = await tab.run(heap); if (!await tab.run(() => matchMedia('(pointer: coarse)').matches)) throw new Error('This browser was not taken for a phone');
+    await checkUnits(tab, 'phone memory run'); await tab.send('HeapProfiler.collectGarbage'); const program = await tab.run(heap); if (!await tab.run(() => matchMedia('(pointer: coarse)').matches)) throw new Error('This browser was not taken for a phone');
     return [['MB of pictures on the graphics card', picture, 'pictureMB'], ['MB of shapes, pictures and program together', shape + picture + program, 'allMB'], ['threads that build the city', await tab.run(threads), 'threads']];
   } finally { await tab.close(); }
 }
