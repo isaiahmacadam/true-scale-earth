@@ -14,7 +14,7 @@ test('each version remembers the one before it, and "back" swaps the two', () =>
 test('a change to places.json keeps the version, and the daily run knows when to stay still', () => {
   const now = { live: A, before: B, paused: false }; assert.deepEqual(plan(now, { event: 'push', head: C }), { go: true, new: false, sha: A, state: now });
   const day = { event: 'schedule', alone: true, head: C }; assert.equal(plan(now, day).sha, C); for (const [s, o] of [[null, day], [{ ...now, paused: true }, day], [now, { ...day, changed: false }]]) assert.ok(plan(s, o).stop);
-  assert.ok(plan({ live: 'x; rm', before: '$(y)' }, day).stop);
+  assert.ok(plan({ live: 'x; rm', before: '$(y)' }, day).stop); assert.equal(plan(now, { ...day, known: false }).wrong, true, 'a version that nobody has'); assert.equal(plan(now, { event: 'workflow_dispatch', head: C, known: false }).sha, C);
 });
 test('only a missing page counts as a first publish', async () => {
   assert.equal(await online(async () => ({ status: 404 })), null); assert.deepEqual(await online(async () => ({ ok: true, json: () => ({ live: A }) })), { live: A }); await assert.rejects(online(async () => ({ status: 503 }), 0));

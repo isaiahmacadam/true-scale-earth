@@ -8,7 +8,7 @@
 // With --online it compares with the version that players have, for the daily publish. Then the list of known faults excuses nothing, or the game could
 // get a little worse each day up to the numbers in it, and nothing passes when that version is not named or can't be built.
 import { execFileSync, spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { knownFaults, noWorse, readFault } from './known-faults.mjs';
 
@@ -23,6 +23,9 @@ export function made(here, main) {
   const was = new Map(), places = main.map(readPlace).filter(Boolean), same = new Set(main); for (const f of main.map(fault)) if (f) was.set(f[0], Math.max(f[1], was.get(f[0]) ?? 0)); const before = Object.fromEntries(was);
   return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || (fault(l) && fault(l)[1] <= (before[fault(l)[0]] ?? -1)) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
 }
+
+// what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own
+export const samePlaces = (here, there) => Object.fromEntries(Object.entries(there).map(([id, p]) => [id, here[id] ? { ...p, show: here[id].show } : p]));
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), tried = (f) => { try { return f(); } catch { return null; } };
 // a check that was killed has no code, one that broke off halfway has not looked at the rest, and one that found something ends with 1: nothing else may pass
@@ -47,8 +50,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on ${other}, to see which of them are new\n`);
       if (!tried(() => git('cat-file', '-e', `${sha}^{commit}`))) git('fetch', '-q', '--depth=1', 'origin', sha); mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
       try {
-        // built as this one was: with the same places put back
-        if (existsSync('dist')) { copyFileSync('public/places.json', `${at}/public/places.json`); for (const c of [['node', 'tools/apply-places.mjs', 'before'], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
+        // built as it is: for the website with the places put back that are put back today, for a pull request exactly as main is
+        if (existsSync('dist')) { if (online) { const f = `${at}/public/places.json`; writeFileSync(f, JSON.stringify(samePlaces(JSON.parse(readFileSync('public/places.json', 'utf8')), JSON.parse(readFileSync(f, 'utf8'))), null, 2)); }
+          for (const c of [...online ? [['node', 'tools/apply-places.mjs', 'before']] : [], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
         const mine = made(wrong, wrongIn((await run(command, at)).out));
         console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
       } finally { tried(() => git('worktree', 'remove', '--force', at)); }
