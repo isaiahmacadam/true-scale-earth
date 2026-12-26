@@ -63,9 +63,9 @@ function buildGround(d, ox, oy, exact) {
     if (exact) cut(loose, FINE, fine, fine, z, lift, normal); I.n = from; add(I, flat); add(I, fine); kept = I.n;
   };
   // Where the tile ends the next one draws the same edge, and neither knows how the other is cut. So the line there comes from the land alone, whatever surfaces end at it
-  // and however exact the ground is wanted: it bends every 8 m, and in between until it lies within 2 cm of the land. Both sides are cut at its bends, and every corner lies on it. Bridges and terraces have the same corners on both sides already: there an edge is only cut as finely from the start.
+  // and however exact the ground is wanted: it bends every 8 m, and in between until it lies within 2 cm of the land, every few centimetres at a low wall. Both sides are cut at its bends, and every corner lies on it. Bridges and terraces have the same corners on both sides already: there an edge is only cut as finely from the start.
   const rims = [], bends = (s, c) => rims[s * 50 + c] ||= (() => {
-    const h = (t) => s < 2 ? gz(s * 400, t) : gz(t, s * 400 - 800), o = [[c * 8, h(c * 8)]], go = (a, p, b, q) => { const m = (a + b) / 2; if (b - a > 1 && [.25, .5, .75].some((t) => Math.abs(h(a + (b - a) * t) - p - (q - p) * t) > FINE)) { const z = h(m); go(a, p, m, z); go(m, z, b, q); } else o.push([b, q]); };
+    const h = (t) => s < 2 ? gz(s * 400, t) : gz(t, s * 400 - 800), o = [[c * 8, h(c * 8)]], go = (a, p, b, q) => { const m = (a + b) / 2, n = Math.max(4, 2 * (b - a)); let off = 0; for (let i = 1; i < n; i++) off = Math.max(off, Math.abs(h(a + (b - a) * i / n) - p - (q - p) * i / n)); if (off > FINE && b - a > .04) { const z = h(m); go(a, p, m, z); go(m, z, b, q); } else o.push([b, q]); };
     go(...o[0], c * 8 + 8, h(c * 8 + 8)); return o;
   })();
   // which side of the tile an edge lies on, west, east, south or north, or -1. One corner alone can be asked for too
