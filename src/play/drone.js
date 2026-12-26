@@ -53,6 +53,8 @@ export class Drone extends Photo {
     if (this.rises > 0) { this.rises = w.ahead || w.side || w.up || f.high() >= START - .3 ? 0 : this.rises - dt; if (this.rises) { w.up = clamp((START - f.high()) / 8, .2, 1); if (!w.tip) f.tip += (TILT - f.tip) * (1 - Math.exp(-dt / 1.1)); } }
     if (Object.values(w).some(Boolean)) this.awake(); f.step(dt, w); this.follow(dt); this.woods.on(this.small ? 'phone' : this.g.pace.name, dt); this.place(); this.run(dt); rotors.update(dt, f.v, f.spin[0], f.breeze, Math.abs(f.shove)); this.read(dt); this.still += dt; this.g.ui.root.classList.toggle('resting', this.still > 6);
   }
+  // the camera of the game, and the small map, whose arrow is the drone
+  place() { super.place(); const { f, g } = this; g.map.mini(g.ui.miniCv, f.x, f.y, f.a); }
   // the buttons on screen show which keys are held
   lights(up) { const [rise, sink] = this.rise.children; rise.classList.toggle('held', up > 0); sink.classList.toggle('held', up < 0); }
   end() { this.g.city.high = false; this.woods.off(); rotors.end(); return super.end(); }
