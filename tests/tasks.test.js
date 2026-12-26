@@ -56,7 +56,7 @@ test('a city that the project builds itself is offered to nobody, under any name
   const home = root.replace(/\/$/, ''), real = regions(home), all = { regions: real, spots: spots(home), tasks: nextSteps(home).asks }, ones = real.flatMap((r) => r.cities).filter((c) => c.ours); assert.ok(ones.some((c) => c.id === 'victoria'));
   for (const c of ones) { assert.ok(!all.tasks.some((t) => t.id.startsWith(`${c.id}/`)), c.id); for (const n of [c.id, c.name, ...(c.also || [])]) { const f = about(n, all), p = f.places.find((p) => p.id === c.id); assert.ok(p, n); assert.match(p.now, new RegExp(`choose another place[\\s\\S]+issues/${c.ours}$`)); } }
   for (const t of ['victoria/data-check', 'Victoria/data-check', 'victoria/skeleton: ground', 'sooke/data-check', 'greater-victoria/data-check', 'new city Sooke', 'New city: Victoria, BC', 'Victoria BC', 'Saanich, British Columbia, Canada']) { assert.equal(ours(t, real)?.id, 'victoria', t); assert.match(about(t, all).places[0].now, /choose another place/, t); }
-  for (const t of ['vancouver/victoria-drive', 'new city Victoria, Seychelles', 'new city Nanaimo', 'nanaimo/data-check', 'new city Sidney, Ohio', '']) assert.equal(ours(t, real), undefined, t);
+  for (const t of ['vancouver/victoria-drive', 'new city Victoria, Seychelles', 'new city Nanaimo', 'nanaimo/data-check', 'new city Sidney, Ohio', 'new city Sidney/Ohio', 'new city Highland', '']) assert.equal(ours(t, real), undefined, t);
 });
 test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
   const home = root.replace(/\/$/, ''), all = { regions: regions(home), spots: spots(home), tasks: nextSteps(home).asks }, find = (name, o) => about(name, { ...all, ...o }), ids = (f) => f.tasks.map((t) => t.id);

@@ -3,13 +3,13 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { REPO } from './next-steps.mjs'; import { lonLat } from './photo-spots.mjs';
 
-const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/(?<=\p{L}{2})s\b/gu, '');         // "boat" finds "boats"
+const bare = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim(), plain = (s) => bare(s).replace(/(?<=\p{L}{2})s\b/gu, '');         // "boat" finds "boats"
 const has = (text, words) => ` ${plain(text)} `.includes(` ${words} `);
 
 // the city that somebody names, if the project's own builders are on it: "oslo/data-check", "new city: Oslo". Another place with the same name is free: "Oslo, Minnesota"
 export const ours = (text, all) => {
-  const name = plain(text.replace(/\/[^]*/, '')).replace(/^(a )?new city /, '').replace(/( (bc|b c|british columbia|canada))+$/, '');
-  return all.flatMap((r) => r.cities).find((c) => c.ours && [c.id, c.name, ...(c.also || [])].some((n) => plain(n) === name));
+  const name = bare(text.trim().replace(/^([\w-]+)\/[a-z0-9-]+([/:][^]*)?$/, '$1')).replace(/^(a )?new city /, '').replace(/( (bc|b c|british columbia|canada))+$/, '');
+  return all.flatMap((r) => r.cities).find((c) => c.ours && [c.id, c.name, ...(c.also || [])].some((n) => bare(n) === name));
 };
 
 // what each state means for somebody who would like to build there
