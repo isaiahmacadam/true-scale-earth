@@ -79,8 +79,16 @@ test('the steady camera counts at once in the air: no more wind, and the view go
   run(1, { ahead: 1 }); const lean = Math.hypot(q.lean, q.bank); assert.ok(lean > .005, `${lean}`); q.steady(true); let was = q.lean; run(6, {}, () => { assert.ok(Math.abs(q.lean - was) < .004, 'no jump'); was = q.lean; }); assert.deepEqual([q.lean, q.bank], [0, 0]); const x = q.x; run(5, {}); assert.ok(Math.abs(q.x - x) < .01, 'nothing pushes it'); q.steady(false); run(1, { ahead: 1 }); assert.ok(Math.hypot(q.lean, q.bank) > .005, 'and back');
 });
 test('the pause says where the drone is', () => {
-  const line = main.match(/facts = (\(.*\}\)); {6}\/\//)[1], game = {}, rider = { x: 1, y: 2, z: 3, a: 0, v: 5 }, env = { game, rider, streets: { where: (x) => [`street ${x}`] }, hood: (x) => `hood ${x}`, clock: () => '', state: {}, garage: { label: (k) => k, now: 'bike' }, ran: 60, quality: 'high' }, facts = new Function(...Object.keys(env), `return ${line}`)(...Object.values(env));
+  const levelName = main.match(/const levelName = .*?;/)[0];
+  const line = main.match(/facts = (\(.*\}\)); {6}\/\//)[1], game = {}, rider = { x: 1, y: 2, z: 3, a: 0, v: 5 }, env = { game, rider, streets: { where: (x) => [`street ${x}`] }, hood: (x) => `hood ${x}`, clock: () => '', state: {}, garage: { label: (k) => k, now: 'bike' }, ran: 60 };
+  const make = new Function(...Object.keys(env), 'quality', 'detail', `${levelName} return ${line}`), facts = make(...Object.values(env), 'high', {});
   assert.deepEqual([facts().street, facts().by, facts().kmh], ['street 1', 'bike', 18]); game.drone = { f: { x: 10, y: 20, z: 60, a: 0, v: [3, 4, 0] } }; assert.deepEqual([facts().street, facts().hood, facts().by, facts().kmh], ['street 10', 'hood 10', 'drone', 18]); assert.match(facts().spot, /^x 10\.0 {2}y 20\.0 · 60\.0 m high/);
+  assert.equal(facts().level, 'high');
+  const detail = {}, report = make(...Object.values(env), 'ultra', detail);
+  assert.equal(report().level, 'ultra'); assert.match(report().spot, / · ultra$/);
+  detail.finish = { shade: 60, air: 48 };
+  assert.equal(report().level, 'xultra'); assert.match(report().spot, / · xultra$/);
+  delete detail.finish; assert.equal(report().level, 'ultra');
 });
 test('one list says what the drone shows, and what belongs to the player is not on it', () => {
   const lists = css.match(/:has\(\.drone\) > :is\([^)]*\)[^{]*\{ opacity: 1 !important; \}/g); assert.equal(lists.length, 1, 'no exception beside it'); assert.equal((css.match(/opacity: 1 !important/g)).length, 1); for (const e of ['ways', 'card', 'fps', 'mini', 'pilot.gone', 'tools', 'panel', 'halt', 'halt-line']) assert.match(lists[0], new RegExp(`\\.${e}[,)]`), e);
