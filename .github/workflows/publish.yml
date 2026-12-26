@@ -2,7 +2,8 @@
 # Cloudflare needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else) and CLOUDFLARE_ACCOUNT_ID. Without them that job does nothing.
 # Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
 # check passes. A fault that players have already, in the version that is online, doesn't stop it as long as it has not become worse
-# (tools/on-main.mjs). It stays in the log. Any other fault stops it: then the version that is online stays, and a note in the list says that
+# (tools/on-main.mjs). Both games run the proposed checks. If those cannot finish on the live game, it retries once with its own checks.
+# Old faults stay in the log. A new or worse fault or an unfinished comparison keeps the current version online. A note in the list says that
 # something needs repair. After "back" this pauses until somebody publishes again. With DAILY empty only tools/known-faults.json excuses a fault.
 # "Run workflow" publishes the newest version at once. A change to public/places.json on main runs it too, but then the version that
 # is already online stays, and only that file is applied. This hides a place or puts it back within minutes.
@@ -347,7 +348,7 @@ jobs:
         run: |
           title="The newest version is not online yet"
           n=$(gh api "repos/$GITHUB_REPOSITORY/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100" --jq "[.[] | select(.title == \"$title\")][0].number // empty")
-          text="A check stopped it, or the website had a fault right after. The version before it is still there, or can be put back. What went wrong: $RUN Find the first step that failed, repair the cause and not the check, and open a pull request. This note closes itself when a version passes."
+          text="A check stopped it, or the website had a fault right after. The version before it is still there, or can be put back. What went wrong: $RUN Find the first step that failed, repair the cause and not the check, and open a pull request. If the log says “Couldn't compare”, find the first check or build step that could not finish on either version. This note closes itself when a version passes."
           if [ "$BAD" = true ] && [ -z "$n" ]; then gh api "repos/$GITHUB_REPOSITORY/issues" -f title="$title" -f body="$text" -f "labels[]=mistake" -f "labels[]=ready" --silent
           elif [ "$BAD" = true ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f body="$text" --silent
           elif [ -n "$n" ]; then gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/$n" -f state=closed --silent; fi

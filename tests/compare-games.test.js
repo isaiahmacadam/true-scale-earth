@@ -21,14 +21,16 @@ const read = f => JSON.parse(readFileSync(f));
 const n = measure(read('src/game.json') + read('cities/city.json') + read('public/data/map.json'));
 console.log('WRONG stops: ' + n + ', limit ' + read('tools/limits.json')); process.exitCode = 1;`;
   const simple = 'export const measure = n => n;', strict = 'export const measure = n => n + 10;';
-  put('tools/rides.mjs', check); put('tools/measure.mjs', simple);
+  put('tools/rides.mjs', check);
+  put('tools/measure.mjs', simple + "\nif (process.env.BROKEN_OLD_CHECK) throw new Error('old check failed');");
+  put('src/engine.mjs', 'export const speed = 1;');
   put('src/game.json', '1'); put('cities/city.json', '1'); put('public/data/map.json', '2');
   git('init', '-q'); git('add', '.'); git('-c', 'user.name=Test', '-c', 'user.email=test', '-c', 'commit.gpgSign=false', 'commit', '-qm', 'Original game');
   env.AGAINST = git('rev-parse', 'HEAD');
   const compare = () => spawnSync(process.execPath, ['tools/on-main.mjs', '--online', process.execPath, 'tools/rides.mjs'], { cwd, env, encoding: 'utf8' });
   await t.test('a stricter check on the same game passes, including its new helper', () => {
     put('tools/measure.mjs', strict); const r = compare();
-    assert.equal(r.status, 0, r.stdout + r.stderr); assert.equal(r.stdout.match(/WRONG stops: 14,/g)?.length, 2);
+    assert.equal(r.status, 0, r.stdout + r.stderr); assert.doesNotMatch(r.stdout, /retrying/i); assert.equal(r.stdout.match(/WRONG stops: 14,/g)?.length, 2);
   });
   for (const [name, rule] of [['same', simple], ['stricter', strict]]) await t.test('a worse game stops with the ' + name + ' check', () => {
     put('tools/measure.mjs', rule);
@@ -37,13 +39,23 @@ console.log('WRONG stops: ' + n + ', limit ' + read('tools/limits.json')); proce
       assert.equal(r.status, 1, f); assert.match(r.stdout, /come from this change/); assert.doesNotMatch(r.stdout, /couldn't compare/i);
     }
   });
-  await t.test('a check that needs a new game file stops as incomparable, even after reporting an old fault', () => {
-    put('src/new.json', '0'); put('tools/rides.mjs', check + "\nread('src/new.json');");
-    const r = compare(); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /couldn't compare/i); assert.match(r.stderr, /new.json/);
+  put('src/engine.mjs', 'export const speed = 1, extra = 0;');
+  put('tools/measure.mjs', "import { extra } from '../src/engine.mjs'; export const measure = n => n + extra;");
+  for (const worse of [false, true]) await t.test('a new export is missing on the old game, and its own check ' + (worse ? 'catches the regression' : 'confirms the same result'), () => {
+    put('src/game.json', worse ? '2' : '1'); const r = compare();
+    assert.equal(r.status, +worse, r.stdout + r.stderr); assert.match(r.stderr, /extra/);
+    assert.match(r.stdout, /retrying.*own checks/i); assert.match(r.stdout, worse ? /come from this change/ : /Nothing here comes/);
+    assert.doesNotMatch(r.stdout + r.stderr, /couldn't compare/i);
+  });
+  await t.test('if neither set of checks runs, stop without judging the game', () => {
+    env.BROKEN_OLD_CHECK = '1'; const r = compare(); delete env.BROKEN_OLD_CHECK;
+    assert.equal(r.status, 1); assert.match(r.stderr, /old check failed/); assert.match(r.stderr, /couldn't compare/i);
     assert.doesNotMatch(r.stdout, /come from this change|Nothing here comes/);
   });
-  await t.test('an unfinished ride on the old game cannot excuse a fault', () => {
-    put('tools/rides.mjs', check + "\nif (!existsSync('src/new.json')) console.log('WRONG quays vancouver stopped with an error'); import { existsSync } from 'node:fs';");
-    const r = compare(); assert.equal(r.status, 1); assert.match(r.stdout + r.stderr, /couldn't compare/i); assert.match(r.stdout, /quays vancouver stopped/);
+  await t.test('throw away the incomplete result from a ride that broke off halfway', () => {
+    put('src/game.json', '2'); put('tools/measure.mjs', simple);
+    put('tools/rides.mjs', check + "\nif (!('extra' in engine)) console.log('WRONG stops: 100, limit 0\\nWRONG quays vancouver stopped with an error'); import * as engine from '../src/engine.mjs';");
+    const r = compare(); assert.equal(r.status, 1); assert.match(r.stdout, /quays vancouver stopped/);
+    assert.match(r.stdout, /retrying.*own checks/i); assert.match(r.stdout, /come from this change/);
   });
 });

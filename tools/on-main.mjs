@@ -3,6 +3,8 @@
 // that the change is built on. What main has too, and what has not become worse, is named but doesn't stop anybody.
 // usage: node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides
 //        node tools/on-main.mjs python tools/check_shapes.py vancouver
+// Both games use the proposed tools/ after the comparison build. If those checks cannot finish on the older game,
+// discard their partial output and retry once with its own tools/. If neither works the comparison fails.
 // On main itself there is nothing to compare with, so there every fault counts. Limits stay as they are: they are the goal.
 //        AGAINST=<commit> node tools/on-main.mjs --online node tools/rides.mjs --part 1/6
 // With --online it compares with the version that players have, for the daily publish. Then the list of known faults excuses nothing, or the game could
@@ -89,8 +91,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         if (existsSync('dist')) { if (online) { const f = `${at}/public/places.json`; writeFileSync(f, JSON.stringify(samePlaces(JSON.parse(readFileSync('public/places.json', 'utf8')), JSON.parse(readFileSync(f, 'utf8'))), null, 2)); }
           for (const c of [...online ? [['node', 'tools/apply-places.mjs', 'before']] : [], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
         sameChecks(at);
-        const result = await run(command, at), why = unfinished(result);
-        if (why) throw new Error(`${why} on ${other}. See the output above for ${command.join(' ')}.`);
+        let result = await run(command, at), why = unfinished(result);
+        if (why) {
+          console.log(`note  On ${other}, ${why}. See the error above. Retrying once with its own checks.`);
+          rmSync(`${at}/tools`, { recursive: true, force: true });
+          git('-C', at, 'restore', '--source=HEAD', '--worktree', '--', 'tools');
+          result = await run(command, at); why = unfinished(result);
+          if (why) throw new Error(`With its own checks, ${why} on ${other}. See the output above for ${command.join(' ')}.`);
+        }
         const mine = made(wrong, wrongIn(result.out));
         console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
       } catch (e) {
