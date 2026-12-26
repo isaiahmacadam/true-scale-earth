@@ -100,12 +100,12 @@ export class City extends Solid {
   mesh(g, d, geo, mat, cast) { return this.put(g, d, new THREE.Mesh(geo, mat), cast); }
   put(g, d, m, cast) { m.position.set(d.x, 0, -d.y); m.receiveShadow = true; m.castShadow = cast; m.matrixAutoUpdate = false; m.updateMatrix(); g.add(m); return m; }
   body(ref, d, w) {
-    this.terrain?.crags?.add(d.x, d.y, d.crag); if (d.crag) this.onRock?.(); const g = new THREE.Group(); this.bytes += d.bytes; const lies = [], into = (batch, shape) => { const p = batch.add(shape, d.x, d.y, this.index.length - this.tiles.size - 1); lies.push(p); return p; };
+    this.terrain?.crags?.add(d.x, d.y, d.crag); const g = new THREE.Group(); this.bytes += d.bytes; const lies = [], into = (batch, shape) => { const p = batch.add(shape, d.x, d.y, this.index.length - this.tiles.size - 1); lies.push(p); return p; };
     if (d.light.idx.length) g.userData.ground = { light: into(this.light, d.light) };
     const shell = d.shells && [shadeNear(shopMesh(d.shells, this.mats.shops, [d.x, d.y]))]; if (shell) g.add(shell[0]);
     if (this.swaps) d.trees = this.swap(d.trees); if (this.planted[d.id]) d.trees = new Float32Array([...d.trees, ...this.planted[d.id]]); this.settle(d); this.groves.set(ref, d.trees);
     this.scene.add(g); this.stand?.(d.id, false); const t = { ref, id: d.id, group: g, trees: d.trees, lies, boxes: d.blocks, shine: d.shine, objs: d.objs, high: d.high, cars: d.cars, balc: d.balc, signs: d.signs, shops: d.shops, shell, worker: w, at: [d.x, d.y], pier: d.pier, docks: d.docks }; this.wait(t, d);
-    this.tiles.set(d.id, t); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
+    this.tiles.set(d.id, t); this.onRock?.(d.id); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
   }
   // the real buildings of a tile take the place of its boxes, and the other way round
   raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => this.facades.add(p, d.x, d.y)); }
