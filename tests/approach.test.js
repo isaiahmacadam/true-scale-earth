@@ -12,7 +12,8 @@ import { U } from '../src/core/shared.js';
 
 const scene = { add() {}, remove() {} }, terrain = { ground: () => 18 }, town = () => ({ mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
 const row = JSON.parse(readFileSync(new URL('../public/data/vancouver/parks.json', import.meta.url))).fields.find(o => o.k === 'courts' && o.c.length === 4 && o.c[0][1] > -1400 && o.c[0][1] < -1200);
-const speed = 92 / 3.6;
+const speed = 92 / 3.6, length = Math.hypot(row.f[0] - row.f[2], row.f[1] - row.f[3]);
+const metres = a => a.map(Math.round).join(' / ') + ' m';
 function first(city, fps, see, start = 360) {
   for (let frame = 0; frame < fps * 20; frame++) {
     const d = start - speed * frame / fps; U.uTime.value += 1 / fps;
@@ -37,6 +38,7 @@ for (const [level, q] of [['phone', .42], ['low', .53]]) for (const fps of [20, 
   const name = level + ' at ' + fps;
   test(name + ': all four courts, including nets and fences, before either end is close', t => {
     let clock = 0; t.mock.method(performance, 'now', () => clock += 4);
+    const arrivals = [];
     for (const sign of [1, -1]) {
       const city = town(), parks = new Parks(scene, { city, terrain, low: true }).take({ fields: [row] }), a = row.c[0][3], dx = Math.cos(a) * sign, dy = Math.sin(a) * sign;
       const [x, y] = sign > 0 ? row.f.slice(2, 4) : row.f;
@@ -44,24 +46,30 @@ for (const [level, q] of [['phone', .42], ['low', .53]]) for (const fps of [20, 
         const u = x - s * dx, v = y - s * dy; city.eye = [u, v, 0]; city.lead = [u + dx * speed * 6, v + dy * speed * 6];
         parks.update(u, v, 46, q); const m = parks.list[0].made; return m?.flat.visible && m.kit?.visible;
       });
-      assert.ok(d >= 105, `${d} m to the first edge, ${d + 131} m to the other`);
+      arrivals.push(d);
+      t.diagnostic('first and last edge ' + metres([d, d + length]));
     }
+    assert.ok(arrivals.every(d => d >= 105), 'from either end ' + metres(arrivals));
   });
-  test(name + ': bank and stone edge, including a straight descent', () => {
+  test(name + ': bank and stone edge, including a straight descent', t => {
     const city = town(), ponds = new Ponds(scene, lake, { city, terrain }); let stone;
     const d = first(city, fps, s => { ponds.update(-s, 0, 38, q); if (ponds.list[0].meshes) stone ??= s; return ponds.banks.mesh; });
+    t.diagnostic('stone and bank ' + metres([stone, d]));
     assert.ok(stone >= 150 && d >= 75, `stone ${stone}, bank ${d}`);
     ponds.update(0, 0, 800, q); assert.equal(ponds.banks.mesh, null); assert.equal(ponds.list[0].meshes, null);
     ponds.update(0, 0, 38, q); assert.ok(ponds.banks.mesh && ponds.list[0].meshes);
   });
-  test(name + ': a visible bench, and no soil before its shrubs', () => {
-    const city = town(), seats_ = seats(city, q), g = garden(city); let plants, soil;
+  test(name + ': a visible bench, and no soil before its shrubs', t => {
+    const city = town(), seats_ = seats(city, q), g = garden(city); let plants, soil, bench, bare = 0;
     const d = first(city, fps, s => {
       seats_.update(-s, 0, 60); g.update(-s, 0, 60, 165, q);
       if (g.pools.shrub.n) plants ??= s;
-      if (g.pools.box.n) { soil ??= s; assert.ok(g.pools.shrub.n, 'bare soil'); }
-      return seats_.pools.bench.n && soil != null;
+      if (seats_.pools.bench.n) bench ??= s;
+      if (g.pools.box.n) { soil ??= s; if (!g.pools.shrub.n) bare++; }
+      return seats_.pools.bench.n && soil != null && plants != null;
     }, 170);
+    t.diagnostic('bench, shrubs and soil ' + metres([bench, plants, soil]) + ', bare frames ' + bare);
+    assert.equal(bare, 0);
     assert.ok(d >= 60 && plants >= soil, `bench and bed ${d}, shrubs ${plants}, soil ${soil}`);
   });
 }
@@ -77,16 +85,46 @@ test('a drone never submits more tree models than its allowance, even on entry t
   let n = 0; const a = new Aloft({ near: [], plant() { n++; } }, 220); a.on('phone');
   const list = Array.from({ length: 800 }, (_, i) => [20 + i / 5, i]); a.plant(list, a.fit(list) + 5); assert.ok(n <= 40, n);
 });
-for (const fps of [20, 60]) test('tree range advances between lists at ' + fps + ' pictures a second', () => {
+test('soil needs a plant on that bed, even when the pool fills or another tile has the plant', () => {
+  const g = garden(town()), tile = g.tiles[0], made = tile.made, things = made.things.splice(0);
+  g.tiles.push({ ...tile, made: { things, lines: [], poles: [] } });
+  const [plant] = things;
+  g.update(0, 0, 20); assert.equal(g.pools.box.n, 1);
+  plant.y = 1.4;
+  g.update(6, 0, 20); assert.equal(g.pools.box.n, 0);
+  plant.y = 0; plant.z += 10;
+  g.update(12, 0, 20); assert.equal(g.pools.box.n, 0);
+  plant.z -= 10; g.pools.shrub.put = () => false;
+  g.update(18, 0, 20); assert.equal(g.pools.box.n, 0);
+});
+
+test('a fast ride keeps both parts of the park through a reversal, and releases them after a jump', () => {
+  const city = town(), parks = new Parks(scene, { city, terrain }).take({ fields: [row] });
+  const [x, y] = row.f; parks.rush = true;
+  for (const s of [0, 60, 120, 143, 120, 60, 0]) {
+    city.eye = [x + s, y]; city.lead = [x + s + (s === 143 ? -180 : 180), y];
+    parks.update(x + s, y, 19.7, .42);
+    const m = parks.list[0].made; assert.ok(m?.flat.visible && m.kit.visible, s);
+  }
+  parks.update(x + 2000, y, 19.7, .42); assert.equal(parks.list[0].made, null);
+});
+
+for (const [level, q] of [['phone', .42], ['low', .53]]) for (const fps of [20, 60]) test(level + ' tree range advances between lists at ' + fps + ' pictures a second', t => {
+  const start = 62 * q, tree = new Float32Array([155, 0, 0, 0, 10, 0]);
+  let first;
   const trees = Object.assign(Object.create(Trees.prototype), {
-    near: VARIANTS.map(() => [pool(), { ...pool(), m: {} }]), city: { version: 1, near: () => [] }, first: {}, reachU: { value: 32 }, at: [0, 0],
-    fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} },
-  }), a = new Aloft(trees, 32);
-  let last = 32, largest = 0;
+    near: VARIANTS.map(() => [pool(), { ...pool(), m: {} }]), city: { version: 1, near: () => [{ trees: tree }] }, first: {}, reachU: { value: start }, at: [0, 0],
+    plant() {}, fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} },
+  }), a = new Aloft(trees, start);
+  let last = start, largest = 0;
   for (let f = 0; f < fps * 3; f++) {
-    a.on('low', 1 / fps);
+    a.on(level, 1 / fps);
     trees.update(speed * f / fps, 0, 28);
+    const d = Math.hypot(tree[0] - speed * f / fps, 28);
+    if (d < trees.reachU.value) first ??= d;
     largest = Math.max(largest, Math.abs(trees.reachU.value - last)); last = trees.reachU.value;
   }
+  t.diagnostic('tree near range first reaches the tree at ' + metres([first]) + ', biggest step ' + largest + ' m');
+  assert.ok(first > 75);
   assert.ok(last > 90 && largest <= 1.5, `largest step ${largest} m, reached ${last} m`);
 });
