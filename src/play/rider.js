@@ -21,6 +21,9 @@ export class Rider {
   // z: the height you were at, for a bridge, a dock or a floor above the ground
   place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
 
+  // A floor has just come under somebody who already stands there: they are on it at once, and don't rise through its boards
+  lifted() { if (this.air || this.on || this.swim?.on || !this.walk && this.spec.move) return; const z = this.t.surface(this.x, this.y, this.feet() + .6); if (z > this.z) this.z = this.base = this.floor = z; }
+
   jump() { if (this.swim?.on) return this.swim.climb(); if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 
   collide(px, py, r) {                                 // returns the push needed to clear every wall near a circle

@@ -1,8 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Forest trails and named walks: true lengths, stops that lie on the way, words that come once, and things one can stand on.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay } from '../src/world/trailside.js'; import { Litter, WAYS } from '../src/world/litter.js'; import { km, label, Walks } from '../src/play/walks.js';
+import { existsSync, readFileSync } from 'node:fs'; import { MeshBasicMaterial, Scene } from 'three'; import { gunzipSync } from 'node:zlib';
+import { Terrain } from '../src/city/terrain.js'; import { Solid } from '../src/world/solid.js'; import { parse } from '../src/city/format.js'; import { whole } from '../src/core/bits.js'; import { Kit } from '../src/world/kit.js'; import { Trails, afloat, lakesOf, read } from '../src/world/trails.js'; import { Trailside, lay, stand } from '../src/world/trailside.js'; import { Rider } from '../src/play/rider.js'; import { Litter, WAYS } from '../src/world/litter.js'; import { km, label, Walks } from '../src/play/walks.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), there = existsSync(new URL('trails.bin', base)), skip = !there && 'the map has no trails yet', plan = JSON.parse(readFileSync(new URL('../cities/vancouver/walks.json', import.meta.url)));
 const raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
@@ -36,7 +36,7 @@ test('trails are on land and named walks never cross a lake', { skip }, () => {
   const w = new Walks(d.walks, voice()); for (const q of w.list) for (let s = 0; s < q.L; s += 5) { const [x, y] = w.at(q, s); assert.ok(!wet(x, y), `${q.name} runs into a lake at ${x.toFixed()}, ${y.toFixed()}`); }
 });
 test('a lookout has a floor to stand on, with rails, and the way on to it is open', { skip }, () => {
-  const walls = [], T = { floors: [], ground: () => 9, deck: () => null, addFloor(f) { this.floors.push(f); } }, wet = afloat(lakesOf(man)), all = lay(d, { terrain: T, city: { addWalls: (a) => { for (let i = 0; i < a.length; i += 6) walls.push([...a.subarray(i, i + 6)]); } }, water: wet }); assert.ok(all.floors.length >= 2); assert.ok(walls.length > 8);
+  const walls = [], T = { floors: [], ground: () => 9, deck: () => null, addFloor(f) { this.floors.push(f); } }, wet = afloat(lakesOf(man)), all = whole(lay(d, { terrain: T, water: wet })); stand(all, { terrain: T, city: { addWalls: (a) => { for (let i = 0; i < a.length; i += 6) walls.push([...a.subarray(i, i + 6)]); } } }); assert.ok(all.floors.length >= 2); assert.ok(walls.length > 8);
   const cross = (a, b, w) => { const s = (p, q, r) => Math.sign((q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])), c = [w[0], w[1]], e = [w[2], w[3]]; return s(a, b, c) !== s(a, b, e) && s(c, e, a) !== s(c, e, b); }, W = new Walks(d.walks, voice()), way = W.list[0];
   for (const t of d.things.filter((q) => q.kind === 'deck')) { const n = W.near(way, ...t.at), from = W.at(way, n.s); assert.ok(n.d < 14, `${t.at} is ${n.d} m from the walk`); assert.ok(!walls.some((w) => cross(from, t.at, w)), `something bars the way on to the lookout at ${t.at}`); }
   for (const w of walls) assert.ok(w.every(Number.isFinite));
@@ -54,4 +54,48 @@ test('a paved path stays paved where a gravel trail crosses it or runs beside it
 });
 test('the map says where paved ways lie beside trails', { skip: skip || (!d.paved && 'this map was made before the paved ways were written down') }, () => {
   assert.ok(d.paved.length > 100); for (const { p, half } of d.paved) { assert.ok(half > .5 && half < 5, `${half} m`); assert.ok(p.length > 1 && p.every((q) => q.every(Number.isFinite))); }
+});
+test('where rails and floors are is known without building a single board', { skip }, () => {
+  const own = Kit.prototype.take, T = { ground: () => 9, deck: () => null, floors: [], addFloor(f) { this.floors.push(f); } }; let made = 0, walls = 0; Kit.prototype.take = function (...a) { made++; return own.apply(this, a); };
+  try { stand(whole(lay(d, { terrain: T, water: afloat(lakesOf(man)) })), { terrain: T, city: { addWalls: (a) => { walls += a.length; } } }); } finally { Kit.prototype.take = own; } assert.ok(walls > 100 && T.floors.length > 1); assert.equal(made, 0);
+});
+// Trails in a scene that keeps the order in which things come: for the tests below
+const ink = new Proxy({}, { get: (o, k) => o[k] ?? (() => ink), set: (o, k, v) => { o[k] = v; return true; } }), canvas = () => { const page = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => ink }) }; return () => { globalThis.document = page; }; };
+function stage(here) {
+  const T = { ground: () => 9, deck: () => null, floors: [], addFloor: Terrain.prototype.addFloor, surface: Terrain.prototype.surface, rideable: () => false, built: [] }, W = Object.assign(Object.create(Solid.prototype), { walls: new Map(), built: [] }), scene = new Scene(), trees = { litter: new Litter() }, at = { shrubs: 0 }, undergrowth = { wood: new MeshBasicMaterial(), add: (l) => { at.shrubs += l.length; } };
+  const t = new Trails(), work = t.growing(scene, raw('trails.bin'), { trees, terrain: T, man, city: W, undergrowth, here: () => here, lifted: () => at.rider?.lifted() }), squares = () => [...t.side.squares.values()];
+  // what one bumps into or stands on belongs to a square that is drawn, and a square that is drawn has all of it
+  const honest = (when) => { const ids = new Map(); for (const l of W.walls.values()) for (const w of l) { if (!ids.has(w.id)) ids.set(w.id, new Set()); ids.get(w.id).add(w); } let floors = 0; for (const q of squares()) { const seen = scene.children.includes(q.mesh); assert.equal(ids.get(q.id)?.size ?? 0, seen ? q.walls.length / 6 : 0, `${when}: walls of ${q.id}`); assert.equal(T.floors.filter((f) => q.floors.some(({ poly }) => poly === f.poly)).length, seen ? q.floors.length : 0, `${when}: floors of ${q.id}`); if (seen) floors += q.floors.length; } assert.equal(T.floors.length, floors, when); };
+  return { t, T, W, scene, trees, undergrowth, at, work, squares, honest, near: (x, y) => squares().filter((q) => t.side.away(q, x, y) < 230) };
+}
+const first = (kind) => d.things.find((q) => q.kind === kind).at;
+test('while the trails are put together nothing of them is there, and then rails and floors only with their boards', { skip }, () => {
+  const back = canvas(); try {
+    const [x, y] = first('deck'), s = stage([x, y]), was = s.trees.litter.trace; let steps = 0;
+    for (;;) { const { done } = s.work.next(); steps++; assert.deepEqual([s.W.walls.size, s.at.shrubs, s.T.floors.length, s.scene.children.length, s.trees.litter.trace === was, s.undergrowth.beside], [0, 0, 0, 0, true, undefined], `after step ${steps}`); if (done) break; }
+    assert.ok(steps > 20, `${steps} steps`); s.t.stand(x, y); assert.ok(s.W.walls.size && s.T.floors.length && s.trees.litter.trace !== was && s.undergrowth.beside); s.honest('at the start');
+    for (const q of s.squares()) assert.equal(s.scene.children.includes(q.mesh), s.t.side.away(q, x, y) < 230, `the things around ${q.x}, ${q.y}`); for (const { at } of d.things.filter((q) => q.kind === 'deck')) assert.equal(s.undergrowth.beside(...at), 1, 'nothing grows through a lookout, also one far away');
+  } finally { back(); }
+});
+test('a jump, while the trails are put together or later, builds one square at a time, the nearest first, and none stops anybody before it is drawn', { skip }, () => {
+  const back = canvas(), { make } = Trailside.prototype; let made = 0; Trailside.prototype.make = function (q) { made++; return make.call(this, q); }; try {
+    const [x, y] = first('deck'), [u, v] = first('panel'), here = d.things.filter((q) => q.kind === 'sign').map((q) => [...q.at]).find((q) => Math.hypot(q[0] - x, q[1] - y) > 900), s = stage(here); for (;;) { const before = made, { done } = s.work.next(); assert.ok(made - before <= 1); if (made === 1) here.splice(0, 2, x, y); if (done) break; }
+    assert.ok(made > 2); assert.ok(s.near(x, y).length > 1 && s.near(x, y).every((q) => q.mesh), 'whoever jumped meanwhile finds everything there'); s.t.stand(x, y); s.honest('at the start');
+    for (const [a, b] of [[9e3, 9e3], [u, v], [x, y], [9e3, 9e3], [x, y]]) {
+      const all = s.near(a, b), missing = all.filter((q) => !q.mesh).length; for (let n = 0; n <= missing; n++) { const had = s.squares().filter((q) => q.mesh); s.t.update(a, b); s.honest(`${n + 1} pictures after a jump to ${a}, ${b}`); const came = s.squares().filter((q) => q.mesh && !had.includes(q)); assert.ok(came.length <= 1); if (n === 0 && all.some((q) => s.t.side.away(q, a, b) === 0)) assert.ok(all.some((q) => q.mesh && s.t.side.away(q, a, b) === 0), 'the nearest first'); }
+      assert.ok(all.every((q) => q.mesh)); if (a === 9e3) assert.deepEqual([s.W.walls.size, s.T.floors.length], [0, 0]);
+    }
+  } finally { Trailside.prototype.make = make; back(); }
+});
+test('whoever already stands at a lookout when it comes is on its boards at once', { skip }, () => {
+  const back = canvas(); try {
+    const [x, y] = first('deck'), s = stage([x, y]); whole(s.work); for (const walk of [true, false]) { const r = s.at.rider = new Rider(s.W, s.T); r.walk = walk; r.place(x, y); if (walk) { assert.equal(r.z, 9); s.t.stand(x, y); } else { s.t.update(9e3, 9e3); r.place(x, y); assert.equal(r.z, 9); while (!s.T.floors.length) s.t.update(x, y); } const { z } = s.T.floors.find((f) => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1); assert.ok(z > 9.1); assert.deepEqual([r.z, r.base, r.floor], [z, z, z]); }
+  } finally { back(); }
+});
+test('the marsh enters with its flowers and in the colours of the day', { skip }, () => {
+  const back = canvas(); try {
+    const lake = lakesOf(man).find((l) => d.marsh.some((m) => m.lilies && Math.abs(Math.min(...m.p.filter((_, i) => !(i % 2))) - l.b[0]) < 40)), at = [(lake.b[0] + lake.b[2]) / 2, (lake.b[1] + lake.b[3]) / 2, 9, 1, 200], s = stage(at), { add } = s.scene; whole(s.work); let crowds = 0, flowers = 0;
+    s.scene.add = function (...all) { for (const o of all) o.traverse((m) => { if (s.t.marsh.lakes.some((l) => l.crowds.includes(m)) && m.count) { crowds++; const t = m.geometry.attributes.tone; for (let i = 0; i < m.count; i++) assert.ok(t.getX(i) < .5 && t.getY(i) < .5, 'a white plant'); } if (m === s.t.marsh.bloom.m) flowers = m.count; }); return add.apply(this, all); };
+    s.t.stand(...at); assert.ok(crowds >= 3, `${crowds} kinds of plants`); assert.ok(flowers > 50, `${flowers} flowers`); const { array } = s.t.marsh.lakes[0].crowds[0].geometry.attributes.tone, was = [...array]; s.t.update(...at); assert.equal(s.t.marsh.bloom.m.count, flowers); assert.deepEqual([...array], was, 'the first update changes nothing');
+  } finally { back(); }
 });

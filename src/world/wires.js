@@ -2,18 +2,20 @@
 // Overhead wires for trolley buses. Which streets have them comes from the map data (pipeline/15_wires.py). That a pair hangs
 // over the lane next to the curb, 5.6 m up and held from the lamp posts, is a guess. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { U } from '../core/shared.js'; import { little } from '../core/bits.js';
+import { U } from '../core/shared.js'; import { after, little } from '../core/bits.js';
 
 export const HIGH = 5.6, APART = .3;                    // metres over the road, and from the middle of the pair to each wire
 const REACH = 280, STEP = 9, POSTS = { 8: 6.9, 9: 7.2, 11: 6.9 }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));      // kinds of objects that hold wires, and at which height
 
-// Marks the streets of the network that have wires: `wired` on every edge that runs along one of the lines.
-export function wire(net, { lines, unit }) {
-  const G = new Map(), cell = (i, j) => (i + 32768) * 65536 + j + 32768, key = (x, y) => cell(Math.round(x / 8), Math.round(y / 8));      // squares of 8 m, as numbers
-  for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) { const [x, y, u, v] = [l[i], l[i + 1], l[i + 2], l[i + 3]].map((q) => q * unit), L = Math.hypot(u - x, v - y), a = Math.atan2(v - y, u - x); for (let s = 0; s <= L; s += 3) { const p = [x + (u - x) * s / L, y + (v - y) * s / L, a], k = key(p[0], p[1]); (G.get(k) || G.set(k, []).get(k)).push(p); } }
+// Marks the streets of the network that have wires: `wired` on every edge that runs along one of the lines. All of them at once in the last step: a trolley bus that met the first marks
+// before the rest knew how high a wire hangs would have its poles nowhere
+export function* wire(net, { lines, unit }) {
+  const G = new Map(), beside = new Set(), cell = (i, j) => (i + 16384) * 32768 + j + 16384;      // squares of 8 m, as numbers: the places in each, and all that have one in or next to them
+  let n = 0; for (const l of lines) for (let i = 0; i + 3 < l.length; i += 2) { if (!(++n % 200)) yield; const [x, y, u, v] = [l[i], l[i + 1], l[i + 2], l[i + 3]].map((q) => q * unit), L = Math.hypot(u - x, v - y), a = Math.atan2(v - y, u - x); for (let s = 0; s <= L; s += 3) { const p = [x + (u - x) * s / L, y + (v - y) * s / L, a, 0], i = Math.round(p[0] / 8), j = Math.round(p[1] / 8), k = cell(i, j), here = G.get(k); if (here) here.push(p); else { G.set(k, [p]); for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) beside.add(cell(i + a, j + b)); } } }
   // the points of the lines that a street runs along; where a bridge and a street below it both do, the wires are on the bridge
-  const q = {}, near = (deck) => { const i = Math.round(q.x / 8), j = Math.round(q.y / 8); let hit = false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of G.get(cell(i + a, j + b)) || []) if ((deck || !p.deck) && Math.hypot(p[0] - q.x, p[1] - q.y) < 6.5 && Math.abs(Math.sin(p[2] - q.a)) < .35) { hit = true; if (deck) p.deck = true; } return hit; };
-  for (const deck of [true, false]) for (const e of net.edges) if (!!e.deck === deck) { let n = 0, on = 0; for (let s = Math.min(4, e.L / 2); s <= e.L; s += deck ? 3 : 8) { e.line.at(s, 0, q); n++; if (near(deck)) on++; } e.wired = on > n * .6; }
+  const q = {}, near = (deck) => { const i = Math.round(q.x / 8), j = Math.round(q.y / 8); let hit = false; if (!beside.has(cell(i, j))) return false; for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const p of G.get(cell(i + a, j + b)) || []) if ((deck || !p[3]) && Math.hypot(p[0] - q.x, p[1] - q.y) < 6.5 && Math.abs(Math.sin(p[2] - q.a)) < .35) { if (!deck) return true; hit = true; p[3] = 1; } return hit; };
+  const has = new Map(); for (const deck of [true, false]) for (const e of net.edges) if (!!e.deck === deck) { if (!(++n % 200)) yield; let all = 0, on = 0; for (let s = Math.min(4, e.L / 2); s <= e.L; s += deck ? 3 : 8) { e.line.at(s, 0, q); all++; if (near(deck)) on++; } has.set(e, on > all * .6); }
+  for (const [e, on] of has) e.wired = on;
 }
 // the ways on under wires from the end of a street: straight on if there is one, or else around the corner
 export const onward = (e) => { const all = e.next.filter((t) => t.e.wired), ahead = all.filter((t) => Math.abs(t.turn) < .6); return ahead.length ? ahead : all; };
@@ -30,7 +32,7 @@ export class Wires {
   height(x, y, deck) { return this.terrain.surface(x, y, deck ? 999 : this.terrain.ground(x, y) + .5) + HIGH; }
   update(x, y) {
     const far = Math.hypot(x - this.at[0], y - this.at[1]); if (!this.work) { if (far < 50 && this.version === this.city.version) return; this.at = [x, y]; this.version = this.city.version; this.work = this.hang(x, y); }
-    if (little(this.work, far > 200)) this.work = null;      // the old ones stay until the new ones hang
+    if (little(this.work, far > 200 && !after.running())) this.work = null;      // the old ones stay until the new ones hang; somebody who steps the game by hand has them at once after a jump
   }
   *hang(x, y) {
     const P = [], A = {}, net = this.net, run = (line, right, from, to, road) => {              // a pair of wires along a line, from a street at this height on; gives back the height at its end
