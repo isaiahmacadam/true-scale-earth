@@ -101,7 +101,7 @@ def main():
         plants += [[int(x0 + b), int(y0 + a), round(min(t, 6.), 1)] for a, b, t in shrubs(m, np.clip(top - g, 0, 9))]; print(m.sum(), "m2 of overgrown bluff", flush=True)
     rows, plants = pack(rows, plants)
     line = lambda k, l: f' "{k}": [\n  ' + ",\n  ".join(", ".join(json.dumps(r, separators=(",", ":")) for r in l[n:n + 12]) for n in range(0, len(l), 12)) + "\n ]"
-    f.write_text("{\n" + ",\n".join([*(f" {json.dumps(k)}: {json.dumps(spec[k])}" for k in ("_help", "source", "guess", "areas")), line("skin", rows), line("shrubs", plants)]) + "\n}\n"); print(len(rows), "rows,", len(plants), "shrubs,", f.stat().st_size // 1024, "KB")
+    f.write_text("{\n" + ",\n".join([*(f" {json.dumps(k)}: {json.dumps(spec[k])}" for k in ("_help", "name", "source", "guess", "areas")), line("skin", rows), line("shrubs", plants)]) + "\n}\n"); print(len(rows), "rows,", len(plants), "shrubs,", f.stat().st_size // 1024, "KB")
 
 
 if __name__ == "__main__": main()
