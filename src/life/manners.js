@@ -6,6 +6,7 @@
 // go round them. Nobody glides: here is only where the body goes, and life/footwork.js sets the feet for it. Loaded after the start.
 import { WEAR } from '../world/figures.js';
 import { CLIPS } from './gait.js';
+import { Around } from './around.js';
 const { sin, cos, min, max, hypot, abs, atan2, sign } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
 const ROOM = 1.0, HOP = 3;      // metres kept free on each side of your way, top speed of a hop in m/s
 const ACCEL = 60;      // sideways acceleration at takeoff in m/s²
@@ -15,7 +16,12 @@ const down = new Map(); export const low = (clip) => { let v = down.get(clip); i
 export const seated = (p) => low(p.clip) || (p.blend > .05 && low(p.was)) || low(p.still);
 
 export class Manners {
-  constructor(people) { this.people = people; this.seats = new Map(); }
+  constructor(people) {
+    this.people = people; this.seats = new Map();
+    // A dodge needs a way past the whole group. Don't let a queue form
+    // against people talking while the street's other modules load.
+    people.around ??= new Around(people);
+  }
   // Who is never bumped, but out of your way in time: children and whoever is with one, elders, people with a cane, a cart or a stroller, officers, and everybody in a neighbourhood where the city keeps quiet
   spared(p) { return p.child || p.elder || p.spared || p.role === 'police' || /Push|Cane|^slow/.test(p.clip) || !!p.w?.area?.quiet || !!p.with?.child || (p.kid ??= this.people.list.some((q) => q.child && q.with === p)); }
   // A change of street at speed skips the approach. Only out of view,
@@ -37,9 +43,12 @@ export class Manners {
       right = max(right, r + e - reach);
     }
     if (!left || !right || !(me.wide || this.spared(p) || q && this.spared(q))) return;
+    // If the rider lands between them, even the shorter way can exceed
+    // the clearance for one person by half the width of the pair.
+    const limit = r + (q ? abs((q.y - p.y) * c - (q.x - p.x) * s) / 2 : 0);
     // Try the shorter way first. Check intermediate steps for both people.
     for (const step of left < right ? [left, -right] : [-right, left]) {
-      if (abs(step) > r) continue;
+      if (abs(step) > limit) continue;
       const x = -s * step, y = c * step, n = Math.ceil(abs(step) / .2);
       let clear = true;
       for (let i = 1; i < n; i++) {
@@ -159,7 +168,12 @@ export class Manners {
     const cross = own > .5 && abs(drift) > own * .5;
     if (cross && now * drift < 0 && abs(now) > room + .05 && t > .5) { M.act = 'wait'; M.way = sign(now); return; }      // about to walk across: stops and lets you by
     if (cross) { M.act = 'on'; M.way = sign(drift); if (free(M.way) > .7) return; }                                      // in the middle of it: quickly on
-    M.way = abs(e) > .12 ? sign(e) : p.n % 2 ? 1 : -1; const a = free(M.way), b = free(-M.way); if (b > a + .3 + abs(e) * .3) M.way *= -1; M.act = own > .3 ? (p.n % 3 === 0 && t > 1.2 ? 'let' : 'veer') : 'step';
+    M.way = abs(e) > .12 ? sign(e) : p.n % 2 ? 1 : -1;
+    const a = free(M.way), b = free(-M.way);
+    // Don't send a protected walker across the rider's line for a
+    // half-open gap. They could end up trapped against a wall there.
+    if (b > a + .3 + abs(e) * .3 && !(M.mild && M.way * now > 0 && b < 1)) M.way *= -1;
+    M.act = own > .3 ? (p.n % 3 === 0 && t > 1.2 ? 'let' : 'veer') : 'step';
   }
   // How much quicker somebody goes to be across in time: as much as it takes, so that one walks a little faster and another jogs a few steps.
   // Nobody runs with a cup in their hand, a phone at their nose, a shopping bag or a dog on a leash.

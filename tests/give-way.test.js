@@ -59,6 +59,19 @@ test('a scooter passes a child or elder and their companion without splitting th
   assert.ok(stats.gap >= .44 && stats.fastest <= 3.001 && stats.turn <= 3.401 && stats.yielded, JSON.stringify(stats));
 });
 
+test('an elder does not cross the rider’s line into a gap too narrow to finish the dodge', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('elder', path, 30, 1), q = P.add('walk', path, 30, 1);
+  p.y = .15; q.y = .76;
+  const mind = { mild: true }, approach = { t: 1.7, e: .15, now: .15, drift: 0, room: 1.5, ux: 1, uy: 0, own: 1 };
+  P.free = (x, y) => y > -.8;
+  M.choose(p, mind, approach);
+  assert.equal(mind.way, 1);
+  P.free = () => true;
+  M.choose(p, mind, approach);
+  assert.equal(mind.way, -1);
+});
+
 test('a landing ends the hop and a side step leaves room for the next person', () => {
   const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const M = new Manners(P), p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30, 1);
@@ -247,6 +260,29 @@ test('a walker clears a narrowing edge before continuing beside water or a car',
   }
 });
 
+test('a pair can finish a dodge after the crossing path ends on a road cell', () => {
+  const beyond = (x, y) => x > 100.5 && y > .7;
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] },
+    terrain: { surface: (x, y) => beyond(x, y) ? 1 : 2 }, place: {}, man: {} });
+  const M = new Manners(P);
+  P.set('heavy'); P.gather = () => {}; P.near = [];
+  P.feet = { react: (...args) => M.react(...args), step() {} };
+  const road = { ...path, roads: [[0, 100]] }, next = { ...path, ok: true,
+    line: { ...path.line, at: (s, l, o) => Object.assign(o, { x: 100 + s, y: -l, a: 0 }) } };
+  P.next = () => [next, 1];
+  const p = P.add('walk', road, 99.9, 1), q = P.add('walk', road, 99.9, 1);
+  p.ready = road.roads[0]; p.lat = -.34; q.beside = .68; q.with = p;
+  P.join(q, { ghost: true });
+  p.oy = q.oy = 1.04; p.v = p.pace = q.pace = 1.2;
+  const me = { x: 92, y: 0, a: 0, z: 2, v: 0, high: 0, look: 0, walk: true };
+  for (let i = 0; i < 180; i++) {
+    P.update(dt, me, { hour: 13, day: 175, rain: 0 });
+    for (const o of [p, q]) assert.ok(!beyond(o.x + o.ox, o.y + o.oy));
+  }
+  assert.ok(p.w === next && !p.ready);
+  for (const o of [p, q]) assert.ok(o.oy === 0 && o.x > 103);
+});
+
 test('two shuffling walkers close together still pick a side and pass', () => {
   const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30.48, -1);
@@ -336,6 +372,19 @@ test('arriving at speed never shifts a party seen in the previous picture', () =
   assert.ok(p.oy && p.oy === q.oy);
 });
 
+test('a rider arriving between two unseen walkers leaves room for both to finish their step', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('walk', path, 30, -1), q = P.add('elder', path, 30, -1);
+  q.with = p; q.beside = .68; p.lat = -.34;
+  P.join(q, { ghost: true });
+  p.y = -.34; q.y = .34;
+  p.v = q.v = 1;
+  const me = { x: 27, y: 0, z: 2, a: 0, v: 100 / 3.6, walk: false };
+  M.arrive(p, me);
+  assert.equal(p.oy, q.oy);
+  assert.ok(abs(p.oy) > .85 && abs(p.oy) <= .85 + .34);
+});
+
 test('on a road cell only walkers free to pass each other take a side step', () => {
   for (const obstacle of ['kerb', 'car', 'queue', 'each other']) {
     const P = new People({ city: { step: (x, y) => obstacle === 'kerb' && y === 0 ? .15 : 0, wallsNear: () => [] },
@@ -367,10 +416,35 @@ test('mid-crossing, walkers can separate only away from a stopped car', () => {
   p.px = 29.94; p.py = 0;
   P.trim(p, .42, 0, .42, { ghost: true });
   assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
+  // Cutting a step short can bring the walker nearer to the stopped
+  // car behind, but never behind the start of the step.
+  p.x = 30;
+  P.cars.push({ x: 27, y: 0, v: 0 });
+  P.trim(p, .42, 0, .42, { ghost: true });
+  assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
+  P.cars.pop();
   P.cars.pop();
   p.x = 30;
   P.cars[0].v = 1;
   assert.equal(step(-.02), false);
+});
+
+test('oncoming walkers still separate after one turns towards a companion on the crossing', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const w = { ...path, roads: [[0, 100]] }, p = P.add('walk', w, 30, 1), q = P.add('walk', w, 30.46, -1);
+  const leader = P.add('walk', w, 28, -1);
+  q.with = leader;
+  p.ready = leader.ready = w.roads[0];
+  p.a = 0; q.a = -2.3;
+  p.y = p.py = 0; q.y = q.py = -.12;
+  p.px = p.x; q.px = q.x;
+  p.queued = q.queued = true;
+  p.v = .3; q.v = .43;
+  P.cars = [{ x: 31.14, y: -2.78, v: 0 }];
+  const gap = () => hypot(p.x - q.x, p.y - q.y), before = gap();
+  P.giveWay({ ghost: true }, .05);
+  assert.ok(gap() > before);
+  assert.equal(q.y, -.12, 'the companion stays clear of the car');
 });
 
 test('at the lights, an oncoming walker passes while a walker behind queues', () => {

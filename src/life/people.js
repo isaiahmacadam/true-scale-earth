@@ -227,9 +227,9 @@ export class People {
     const returning = !me && hypot(x - p.x, y - p.y) < hypot(p.ox, p.oy);
     if (this.city.step(x, y) === 0) {
       if (this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
-      // A narrowing kerb can leave a dodge outside the pavement. Let it unwind
-      // towards the walk, without letting a new step take anyone onto the road.
-      if (!onRoad && !(p.with || p).ready && !(returning && this.city.step(p.x, p.y) !== 0)) return false;
+      // A path change clears permission before the road surface ends.
+      // Someone already on it can still unwind a dodge towards the path.
+      if (!onRoad && !(p.with || p).ready && !returning) return false;
       if (this.cars?.some(c => {
         const d = hypot(c.x - x, c.y - y);
         // Mid-crossing, separate away from a stopped car or take less of
@@ -327,7 +327,10 @@ export class People {
         let uy = distance < .001 ? -cos(p.a) : (last ? y : dy) / distance;
         // Give two slow walkers nose to nose a way past one another.
         // Keep the side they are already on. Both see the same passing line.
-        const facing = cos(p.a - q.a) < -.7, slow = min(p.v, q.v) <= .35;
+        // Two walkers stopped on the same crossing can turn towards a
+        // companion and lose their head-on angle. They still need to pass.
+        const opposed = p.queued && q.queued && p.w === q.w && p.dir !== q.dir && (p.with || p).ready && (q.with || q).ready;
+        const facing = cos(p.a - q.a) < (opposed ? 0 : -.7), slow = min(p.v, q.v) <= .35;
         if (close && facing && slow && p.v > 0 && q.v > 0) {
           const nx = sin(p.a) - sin(q.a), ny = cos(q.a) - cos(p.a);
           const k = (x * nx + y * ny < 0 ? -1 : 1) / hypot(nx, ny);
