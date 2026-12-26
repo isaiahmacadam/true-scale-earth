@@ -6,6 +6,7 @@ import { Parks } from '../src/world/parks.js';
 import { Gardens } from '../src/world/gardens.js';
 import { Ponds } from '../src/world/ponds.js';
 import { Scatter } from '../src/world/scatter.js';
+import { Trees, VARIANTS } from '../src/world/trees.js';
 import { Aloft } from '../src/play/aloft.js';
 import { U } from '../src/core/shared.js';
 
@@ -75,4 +76,17 @@ test('a map jump cancels unfinished work and a closer park wins over file order'
 test('a drone never submits more tree models than its allowance, even on entry to dense woods', () => {
   let n = 0; const a = new Aloft({ near: [], plant() { n++; } }, 220); a.on('phone');
   const list = Array.from({ length: 800 }, (_, i) => [20 + i / 5, i]); a.plant(list, a.fit(list) + 5); assert.ok(n <= 40, n);
+});
+for (const fps of [20, 60]) test('tree range advances between lists at ' + fps + ' pictures a second', () => {
+  const trees = Object.assign(Object.create(Trees.prototype), {
+    near: VARIANTS.map(() => [pool(), { ...pool(), m: {} }]), city: { version: 1, near: () => [] }, first: {}, reachU: { value: 32 }, at: [0, 0],
+    fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} },
+  }), a = new Aloft(trees, 32);
+  let last = 32, largest = 0;
+  for (let f = 0; f < fps * 3; f++) {
+    a.on('low', 1 / fps);
+    trees.update(speed * f / fps, 0, 28);
+    largest = Math.max(largest, Math.abs(trees.reachU.value - last)); last = trees.reachU.value;
+  }
+  assert.ok(last > 90 && largest <= 1.5, `largest step ${largest} m, reached ${last} m`);
 });
