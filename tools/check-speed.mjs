@@ -44,6 +44,8 @@ function pictures() {
   const card = globalThis.card = { bytes: 0 }, P = WebGL2RenderingContext.prototype, held = new WeakMap(), BYTES = { 0x8229: 1, 0x8232: 1, 0x822B: 2, 0x822D: 2, 0x81A5: 2, 0x881A: 8, 0x822F: 4, 0x8230: 8, 0x8814: 16, 0x8CAD: 8 }, BOUND = { 0x0DE1: 0x8069, 0x8C1A: 0x8C1D, 0x806F: 0x806A, 0x8513: 0x8514 };      // four bytes a dot, except these
   const put = (o, n) => { if (!o) return; card.bytes += n - (held.get(o) || 0); held.set(o, n); }, wrap = (name, f) => { const own = P[name]; P[name] = function (...a) { f(this, a); return own.apply(this, a); }; }, size = (levels, kind, dots) => dots * (BYTES[kind] || 4) * (levels > 1 ? 4 / 3 : 1);
   wrap('texStorage2D', (gl, [at, levels, kind, w, h]) => put(gl.getParameter(BOUND[at]), size(levels, kind, w * h) * (at === 0x8513 ? 6 : 1))); wrap('texStorage3D', (gl, [at, levels, kind, w, h, d]) => put(gl.getParameter(BOUND[at]), size(levels, kind, w * h * d)));
+  // Array render targets such as the skies are allocated with texImage3D. Count every layer.
+  wrap('texImage3D', (gl, [at, level, kind, w, h, d]) => { if (!level) put(gl.getParameter(BOUND[at]), size(1, kind, w * h * d)); });
   wrap('texImage2D', (gl, a) => { if (!a[1] && a[0] in BOUND) put(gl.getParameter(BOUND[a[0]]), size(1, a[2], a.length > 8 ? a[3] * a[4] : a[5].width * a[5].height)); }); wrap('deleteTexture', (gl, [o]) => put(o, 0));
 }
 async function ready(quality) {
