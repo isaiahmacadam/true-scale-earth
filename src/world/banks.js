@@ -39,14 +39,16 @@ export function reach(man, land) {
 
 // rows across the bank: part of the way to the water, part of the way down. The first lies under the lawn, whose edge is only as exact as the map (IN, SINK)
 const ROWS = [[0, 0], [.42, .24], [1, 1]], IN = .25, SINK = .02;
-export function bankShape(list, land, o) {
+export function bankShape(list, land, o, previous, next) {
   const pos = [], nor = [], mat = [], idx = [];
   for (const { w, from, to } of list) {
     const n = ROWS.length + 2, first = pos.length / 3; for (let i = from; i <= to; i++) {
       const s = w.q[i], [x, y, nx, ny] = s, top = land(x, y) + KERB;
-      // Neighbouring views share almost the whole bank. Only search the opposite shore again if the land changed.
-      if (s.top !== top || s.ends !== w.ends) { s.top = top; s.ends = w.ends; s.bank = slope(w, s, top); }
-      const { down, out } = s.bank, far = Math.min(1, out / LEAST);
+      // Neighbouring views share most of the bank. Keep only this view's slopes, never the whole route.
+      let bank = previous?.get(s);
+      if (!bank || bank.top !== top || bank.ends !== w.ends) { bank = slope(w, s, top); bank.top = top; bank.ends = w.ends; }
+      next?.set(s, bank);
+      const { down, out } = bank, far = Math.min(1, out / LEAST);
       const at = [[-IN, land(x - nx * IN, y - ny * IN) + KERB - SINK], ...ROWS.map(([a, d]) => [a * out, top - d * down]), [out + UNDER * far, w.z - DEEP]];
       at.forEach(([a, h], k) => { const b = at[Math.max(0, k - 1)], c = at[Math.min(n - 1, k + 1)], t = Math.min(1, (b[1] - c[1]) / Math.max(.01, c[0] - b[0])) * (k > 1 ? 1 : .5), l = Math.hypot(t, 1); pos.push(x + nx * a - o[0], h, o[1] - y - ny * a); nor.push(Math.round(nx * t / l * 127), Math.round(127 / l), Math.round(-ny * t / l * 127), 0); mat.push(w.m, 0, 0, 0); });
       if (i > from) for (let k = 0; k < n - 1; k++) { const b = first + (i - from) * n + k, a = b - n; idx.push(a, b, b + 1, a, b + 1, a + 1); }
@@ -79,8 +81,10 @@ export class Banks {
         if (from >= 0 && (!near || i === w.q.length - 1)) { if (i > from) list.push({ w, from, to: i }); from = -1; }
       }
     }
-    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh = null; } if (!list.length) return;
-    const s = bankShape(list, this.land, this.at), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 4, true)); g.setAttribute('mat', new THREE.BufferAttribute(s.mat, 4)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
+    if (this.mesh) { this.scene.remove(this.mesh); this.mesh.geometry.dispose(); this.mesh = null; }
+    if (!list.length) { this.slopes = null; return; }
+    const next = new Map(), s = bankShape(list, this.land, this.at, this.slopes, next); this.slopes = next;
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(s.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(s.nor, 4, true)); g.setAttribute('mat', new THREE.BufferAttribute(s.mat, 4)); g.setIndex(new THREE.BufferAttribute(s.idx, 1)); g.computeBoundingSphere();
     const m = this.mesh = new THREE.Mesh(g, this.city.mats.ground); m.position.set(x, 0, -y); m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); this.scene.add(m);
   }
 }
