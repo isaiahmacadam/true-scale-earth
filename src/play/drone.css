@@ -2,12 +2,12 @@
 /* The drone: one slim bar with speed, height and place, and the buttons of the photo mode beside it */
 .drone .photobar { gap: 16px; font-variant-numeric: tabular-nums; } .drone b { min-width: 74px; } .drone span { min-width: 78px; color: var(--soft); } .drone [data-d=at] { min-width: 0; }
 /* What the drone shows of all that the photo mode hides. This one list is the rule: whatever is not on it stays hidden while it flies.
-   To look at: the row of vehicles for a moment, the list of keys, the counter if it is on, and the small map with the drone in its middle. To press: the buttons at the top, their sheets and the pause */
-#ui.photo.photo:has(.drone) > :is(.ways, .card, .fps, .mini, .tools, .panel, .halt, .halt-line):not(.off) { opacity: 1 !important; }
+   To look at: the row of vehicles for a moment, the list of keys, the counter if it is on, the line that says how to get the cursor back, and the small map with the drone in its middle. To press: the buttons at the top, their sheets and the pause */
+#ui.photo.photo:has(.drone) > :is(.ways, .card, .fps, .mini, .pilot.gone, .tools, .panel, .halt, .halt-line):not(.off) { opacity: 1 !important; }
 #ui.photo.photo:has(.drone) > :is(.panel, .halt, .halt-line), #ui.photo.photo:has(.drone) > .tools button, #ui.photo.photo:has(.drone) > :is(.panel, .halt, .halt-line) * { pointer-events: auto !important; }
 /* A trip over the large map, a rest on the spot, the way back to the street and a second drone are the player's, who stayed behind */
 #ui:has(.drone) .mini button { visibility: hidden; } #ui:has(.drone) .tools :is([data-p=map], [data-p=rest], [data-p=drone], .home) { display: none !important; } #ui:has(.drone) .mini canvas { visibility: visible; }
-#ui:has(.drone) .ways { bottom: calc(max(20px, var(--sb)) + 76px); }
+#ui:has(.drone) :is(.ways, .pilot.gone) { bottom: calc(max(20px, var(--sb)) + 76px); } #ui:has(.drone) .pilot.gone { top: auto; margin: 0; text-align: center; max-width: calc(var(--w) - 2 * max(var(--disc, 156px) + 34px, 162px)); } #ui:has(.drone):has(.ways:not(.off)) .pilot.gone { visibility: hidden; }
 /* During the pause its line stands above the bar and between the map and the edge, and what only helps to fly is gone */
 body:not(.is-touch) #ui:has(.drone) .halt-line { bottom: calc(max(20px, var(--sb)) + 76px); max-width: min(calc(var(--w) * .56), calc(var(--w) - 2 * (var(--disc, 156px) + 34px))); } #ui:has(.drone):has(.paused) :is(.rise, .card), .is-touch #ui:has(.drone):has(.tools.open) :is(.rise, .fps, .hint, .card) { visibility: hidden; } .is-touch #ui:has(.drone) .halt-line { width: max-content; max-width: calc(var(--w) * .8); }
 /* Where the bar would reach the map: in a narrow window the map lies above the bar, and on a small phone the bar moves to the right, up to the menu, with a long name of a place cut short */
