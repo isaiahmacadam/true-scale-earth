@@ -81,6 +81,19 @@ test('no toe is in ground that rises before the seat', async () => {
     const p = who('sit', { height, z: b.high - .47, key: NEAR.key }); let low = 9; for (const [f, y, j, x] of skin(c, p, { perch: perch(p, [b], surface) })) if (FEET.has(j)) low = min(low, y + p.z - (/ahead/.test(what) ? 0 : surface(f, x))); lows.push(low); if (height > 1) tall.push(low); assert.ok(low > -.03, `${c.person.name}, ${height}, ${KINDS[kind][0]} before ${what}: a shoe is ${cm(-low)} cm in the ground`); } if (!kind && !/slope/.test(what)) assert.ok(max(...tall) < .02, `${what}: the shoes of tall people are ${cm(max(...tall))} cm above the ground`); say(what, KINDS[kind][0], 'shoes over the ground', cm(min(...lows)), cm(max(...lows))); }
 });
 
+test('no shoe is in a kerb, wherever it begins', async () => {
+  const { perch } = await import('../src/life/perch.js'); let least = 9; for (const kind of [0, 32]) { const b = list(kind); for (let from = .36; from < .97; from += .025) for (const c of cast.filter((c, i) => i % 9 === 0 || c.person.name === 'female-adult-08')) for (const height of [.88, .92, 1.07]) {
+    const surface = (x) => (x > from ? .15 : 0), p = who('sit', { height, z: b.high - .47, key: NEAR.key }); let low = 9; for (const [f, y, j] of skin(c, p, { perch: perch(p, [b], surface) })) if (FEET.has(j)) low = min(low, y + p.z - surface(f)); least = min(least, low); assert.ok(low > -.015, `${c.person.name}, ${height}, ${KINDS[kind][0]}, a kerb ${cm(from)} cm ahead: a shoe is ${cm(-low)} cm in it`); } } say('kerbs', cm(least));
+});
+
+// The places for whoever sits went to the nearest on the map, and in a library those are on every floor: somebody across the hall dropped by 5 cm. And who leaned away took a walker's place
+test('in a crowd those on your own floor keep their height, and nobody who sits takes the feet of whoever walks', () => {
+  const { P, p } = put(list(0), .88), me = { x: 0, y: 0, z: 9, a: 0, v: 0, walk: true }, on = (d, z, more) => ({ ...p, d, z, live: undefined, perch: undefined, raised: undefined, ox: 0, oy: 0, ...more }); P.frame = 1;
+  const others = Array.from({ length: 60 }, (_, i) => on(10 + i * .1, 4.5)), mine = Array.from({ length: 30 }, (_, i) => on(20 + i, 9)), behind = Array.from({ length: 40 }, (_, i) => on(10 + i * .1, 9, { seen: false })); P.feet.step(1 / 60, [...others, ...mine], me); assert.ok(mine.every((q) => q.live), `${mine.filter((q) => !q.live).length} on your floor have no height of their own`); assert.equal(others.filter((q) => q.live).length, 18);
+  for (const q of mine) q.live = undefined; P.feet.step(1 / 60, [...others, ...behind, ...mine], me); assert.ok(mine.every((q) => q.live), 'those behind you came first'); assert.equal(behind.filter((q) => q.live).length, 18); assert.ok(others.every((q) => !q.live));
+  const lean = Array.from({ length: 30 }, () => on(1, 9, { x: 1, y: 0 })), walker = on(2, 9, { clip: 'stand', was: 'stand', x: 2 }); for (let i = 0; i < 20; i++) P.feet.step(1 / 60, [...lean, walker], me); assert.ok(lean.every((q) => q.shrink > .1), 'nobody leans away'); assert.ok(walker.feet, 'nobody sets the feet of whoever stands behind them');
+});
+
 test('the hands of broad people lie on their thighs', async () => {
   const { perch } = await import('../src/life/perch.js'), deep = cast.map((c) => { const p = who('sit', { build: 'heavy', body: [1, 1.2], phase: .6 }); return hands(c, p, { perch: perch(p, [], () => 0) })[1]; }); say('broad', 'into a thigh', cm(mid(deep)), cm(max(...deep))); assert.ok(mid(deep) < .01, `usually ${cm(mid(deep))} cm in a thigh`);
 });
