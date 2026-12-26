@@ -2,7 +2,7 @@
 // Carrying on after a reload: exactly where you were, in the air as well, and never in the water, in a building or under the ground.
 import { KEEL, loosen } from '../src/play/contact.js'; import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { Garage } from '../src/play/garage.js'; import { capture, deckAt, dry, latest, refuge, resume, stands, within } from '../src/play/resume.js'; import { around, man } from './world.js';
+import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import '../src/play/flight.js'; import { Garage } from '../src/play/garage.js'; import { capture, deckAt, dry, latest, refuge, resume, stands, within } from '../src/play/resume.js'; import { around, man } from './world.js';
 
 const W = await around({ x: 270, y: 670 }, ['convention-centre-grounds', 'harbour-flight-centre', 'convention-centre-west']), { T, city, berth, sky, streets } = W, sea = man.seaLevel, KINDS = ['walk', 'bike', 'scooter', 'seaplane'];
 const NONE = { go: 0, turn: 0, sharp: 0, fast: false, pitch: 0 }, model = (o) => ({ g: { visible: false }, pose() {}, moor() {}, ...o });
