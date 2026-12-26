@@ -22,7 +22,7 @@ export function unpack({ skin: packed, shrubs: steps, ...rest }) {
 }
 
 // The skin: one point near the middle of every metre, and triangles between them, [a, b, c, green]. Points are worked out when somebody asks for them, piece of shore by piece of shore
-export function skin({ skin: rows }, terrain) {
+export function skin({ skin: rows }, terrain, owns = () => true) {
   const key = (x, y) => (x + 1e5) * 4e5 + y + 1e5, at = new Map(), pieces = new Map(), points = new Map(), has = (x, y) => at.has(key(x, y)), land = (x, y) => terrain.level(x, y) + KERB;
   const wall = (x, y) => AROUND.some(([a, b]) => { const d = terrain.deck?.(x + a, y + b) ?? null; return d !== null && Math.abs(d - land(x, y)) > 1; });
   for (const [y, x0, ...h] of rows) h.forEach((v, i) => {      // how thick the leaves are here, a little uneven
@@ -40,6 +40,7 @@ export function skin({ skin: rows }, terrain) {
     const p = [px, py, land(px, py) + (inner ? NINE.reduce((sum, [a, b]) => sum + (at.get(key(x + a, y + b)) ?? 0), 0) / 9 : -RIM)]; points.set(k, p); return p;
   };
   const tris = (piece) => pieces.get(piece).flatMap(([x, y]) => {
+    if (!owns(x, y)) return [];
     const [a, b, c, d] = [P(x, y), P(x + 1, y), P(x + 1, y + 1), P(x, y + 1)], green = Math.floor((Math.sin(x * .13 + y * .31) + Math.sin(x * .047 - y * .19) + 2) * .999);
     if (b && c && d) return Math.abs(a[2] - c[2]) < Math.abs(b[2] - d[2]) ? [[a, b, c, green], [a, c, d, green]] : [[a, b, d, green], [b, c, d, green]];
     return b && d ? [[a, b, d, green]] : b && c ? [[a, b, c, green]] : c && d ? [[a, c, d, green]] : [];
@@ -50,13 +51,40 @@ export function skin({ skin: rows }, terrain) {
 // the shrubs for city.plant: [x, y, height, radius, kind, foot]. Their stems begin below the skin
 export const shrubs = ({ shrubs: list }, { height }) => list.flatMap(([x, y, h]) => { const z = height(x, y), k = chance(x, y, 4), tall = Math.max(1.6, h * 1.25); return z === null ? [] : [[x + .5, y + .5, tall, Math.max(.9, Math.min(2.3, h * .62)) * (.85 + chance(x, y, 5) * .3), 3 + 256 * KINDS[Math.floor(k * KINDS.length)], z - tall * .34]]; });
 
+// Each tile owns the squares that start in it. Keep five more metres for the far corner, its nine neighbours and the three steps of the taper.
+// Only the tiles that supply those heights have to arrive before this one can grow.
+function banks(list, { grid, extent, tile, rock = [] }) {
+  const [X, Y] = grid || extent, at = (x, y) => [Math.floor((x - X) / tile), Math.floor((y - Y) / tile)], fine = new Set(rock.map(([i, j]) => i + '_' + j)), jobs = new Map();
+  for (const [y, x, ...row] of list.skin) {
+    const [first, j] = at(x, y), [last] = at(x + row.length - 1, y);
+    for (let i = first; i <= last; i++) jobs.set(i + '_' + j, [X + i * tile, Y + j * tile]);
+  }
+  return [...jobs].map(([id, [a, b]]) => {
+    const owns = (x, y) => x >= a && x < a + tile && y >= b && y < b + tile, rows = [], need = new Set();
+    for (const [y, x, ...row] of list.skin) {
+      if (y < b - 5 || y >= b + tile + 5) continue;
+      const l = Math.max(x, a - 5), r = Math.min(x + row.length, a + tile + 5); if (l >= r) continue;
+      rows.push([y, l, ...row.slice(l - x, r - x)]);
+      const [first, j] = at(l, y), [last] = at(r - 1, y);
+      for (let i = first; i <= last; i++) { const key = i + '_' + j; if (fine.has(key)) need.add(key); }
+    }
+    return { id, owns, skin: rows, shrubs: list.shrubs.filter(([x, y]) => owns(x, y)), need: [...need].map((k) => jobs.get(k)) };
+  });
+}
+
 const breath = () => new Promise((ok) => setTimeout(ok, 40));      // between two pieces, so that no picture waits for more than one
 export async function bluffs({ city, terrain, man }) {
-  const file = man.own('bluffs.json'); if (!file) return; const list = unpack((await file()).default), whole = skin(list, terrain);
-  for (const piece of whole.pieces) {
-    await breath(); const l = whole.tris(piece), s = new Site(terrain); if (!l.length) continue;
-    GREENS.forEach((c, i) => { const own = l.filter((t) => t[3] === i); if (own.length) s.raw(own.flatMap(([a, b, c]) => [a, b, c].flatMap(([x, y, z]) => [x, z, -y])), { c, r: 1, finish: FINISH.meadow }); });
-    const g = s.finish(); g.name = 'bluff'; city.scene.add(g);
+  const file = man.own('bluffs.json'); if (!file) return; const left = banks(unpack((await file()).default), man), { crags } = terrain;
+  while (left.length) {
+    const i = left.findIndex((q) => q.need.every(([x, y]) => crags.x !== null && crags.tiles.has(crags.key(x, y))));
+    if (i < 0) { await new Promise((ok) => { city.onRock = ok; }); city.onRock = null; continue; }
+    const [q] = left.splice(i, 1), whole = skin(q, terrain, q.owns);
+    for (const piece of whole.pieces) {
+      const l = whole.tris(piece); if (!l.length) continue;
+      await breath(); const s = new Site(terrain);
+      GREENS.forEach((c, i) => { const own = l.filter((t) => t[3] === i); if (own.length) s.raw(own.flatMap(([a, b, c]) => [a, b, c].flatMap(([x, y, z]) => [x, z, -y])), { c, r: 1, finish: FINISH.meadow }); });
+      const g = s.finish(); g.name = 'bluff'; city.scene.add(g);
+    }
+    await breath(); city.plant(shrubs(q, whole)); city.redrawTrees(q.id);
   }
-  await breath(); city.plant(shrubs(list, whole)); city.redrawTrees();
 }
