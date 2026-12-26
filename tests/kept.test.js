@@ -107,7 +107,7 @@ test('when no shadow size fits, XUltra restores the preceding choice and photo m
     assert.equal(kept.sun.castShadow, true); assert.equal(detail.finish, undefined);
     assert.deepEqual(saved, best ? [] : [level]); assert.equal(state.quality, level);
     const name = best ? 'Ultra' : level[0].toUpperCase() + level.slice(1);
-    assert.deepEqual(hints, [`XUltra could not draw shadows. Switched to ${name}.`]);
+    assert.deepEqual(hints, [`No room for XUltra shadows. Back to ${name}.`]);
     if (best) assert.equal(detail.factor, 2);
     else assert.deepEqual(buttons.map(b => b['aria-checked']), buttons.map(b => String(b.dataset.v === level)));
     assert.equal(kept.check, null); assert.equal(kept.smaller, null); assert.equal(kept.clearErrors, null);

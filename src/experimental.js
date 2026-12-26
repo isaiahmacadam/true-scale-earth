@@ -135,7 +135,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
         const row = ui.p?.querySelector('[data-v="xultra"]')?.parentElement;
         row?.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === level));
       } else applyQuality();
-      ui.hint(`XUltra could not draw shadows. Switched to ${level[0].toUpperCase() + level.slice(1)}.`);
+      ui.hint(`No room for XUltra shadows. Back to ${level[0].toUpperCase() + level.slice(1)}.`);
     }
     kept.smaller = s => {
       const size = s.mapSize.x;
