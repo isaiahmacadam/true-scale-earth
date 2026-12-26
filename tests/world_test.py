@@ -40,6 +40,10 @@ class Place(unittest.TestCase):
         x0, y0, x1, y1 = CITY["extent"]; beside = {**CITY, "name": "Beside", "extent": [x1, y0, x1 + 2000, y1]}; self.assertEqual(wrong_neighbours(CITY, [beside]), []); self.assertIn("Beside", wrong_neighbours(CITY, [{**beside, "extent": [x1 - 500, y0, x1 + 2000, y1]}])[0])
     def test_bbox_too_small(self): self.says(at("EPSG:3157", bbox=[-123.121, 49.282, -123.12, 49.283]), "must cover")
     def test_unfinished(self): self.says(json.loads((ROOT / "templates/city/city.json").read_text()), "TODO")
+    def test_half_filled_in(self):
+        begun = {**at("EPSG:32612"), "seasons": "TODO"}
+        self.says(begun, "TODO: seasons"); self.says(begun, "true north")
+        self.assertEqual(len(wrong_place({**CITY, "seasons": "TODO"})), 1)
 
     def test_licences(self):
         good = {k: "x" for k in ("what", "name", "by", "surveyed", "area")} | {"url": "https://example.org"}
