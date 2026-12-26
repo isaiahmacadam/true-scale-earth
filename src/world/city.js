@@ -27,7 +27,7 @@ const COMES = 750, SPARE = 100;                          // m, the exact ground 
 
 export class City extends Solid {
   constructor(scene, man, base, terrainRaw, trees, shops, gl, most = 3) {      // most: threads that build tiles. Each needs up to 170 MB
-    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.came = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.busy = this.spent = 0; this.each = 2; this.failed = 0; this.planted = {}; this.potted = new Set();
+    super(man); this.scene = scene; this.base = base; this.trees = trees; this.version = this.came = this.floors = 0; this.bytes = 0; this.radius = 1e9; this.distance = 1; this.busy = this.spent = 0; this.each = 2; this.failed = 0; this.planted = {}; this.potted = new Set();
     this.index = man.tiles.map(([i, j]) => ({ i, j, id: `${i}_${j}`, cx: man.grid[0] + (i + .5) * man.tile, cy: man.grid[1] + (j + .5) * man.tile, state: 0 }));
     this.mats = { ground: groundMaterial(), paint: paintMaterial(), railing: railingMaterial(), facade: facadeMaterial(), shops: shopMaterial() };
     this.light = new Batch(gl, scene, GROUND, this.mats.ground, { order: 1, each: 4.9, reach: 1500 }); this.facades = new Batch(gl, scene, FACADE, this.mats.facade, { cast: true, each: 1.64, keep: true }); this.groves = new Groves(scene, trees); this.boxes = new Boxes(scene, facadeMaterial(true));
@@ -59,14 +59,15 @@ export class City extends Solid {
   // wide ones a wall 1.2 km away waited for others at 2.8, and could be seen to come.
   rank(t, x, y, px, py) { const d = Math.min(this.dist(t, x, y), this.dist(t, px, py)), ring = d < (t.state ? CLOSE : FIRST) ? 0 : t.state ? .5 : 1 + Math.floor(Math.log(d / FIRST) / Math.log(RING)); return [ring, ring ? Math.atan2(t.cy - y, t.cx - x) : d, Math.hypot(t.cx - x, t.cy - y)]; }
   // From up in the air the lines on the road, which come with the exact ground, can be made out from further away than from a street
-  comes() { return COMES + Math.min(150, Math.max(0, ((this.eye || this.watch)?.[2] || 0) - 40) * 2); }
+  set distance(factor) { this.groundFetch = COMES * factor; this.buildings = FULL * factor; this.groundRange = LIGHT * factor; }
+  comes() { return this.groundFetch + Math.min(150, Math.max(0, ((this.eye || this.watch)?.[2] || 0) - 40) * 2); }
   close(t, r) { const [x, y, up] = this.eye || [0, 0, 0], [px, py] = this.lead || [x, y], w = this.watch; return Math.hypot(Math.min(this.dist(t, x, y), this.dist(t, px, py)), up) < r || !!w && Math.hypot(this.dist(t, w[0], w[1]), w[2]) < r; }
 
   // ask for tiles nearest first, with a lead in the direction of travel so 60 km/h never outruns loading
   update(x, y, vx = 0, vy = 0, up = 0) {
-    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, FULL + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update(); this.beside?.(x, y, up);
+    this.listen(); const px = x + vx * 6, py = y + vy * 6; this.eye = [x, y, up]; this.lead = [px, py]; for (const t of this.tiles.values()) { if (t.ref.near && !this.close(t.ref, this.comes() + SPARE)) this.thin(t); if (t.ref.full && !this.close(t.ref, this.buildings + SLACK)) this.lower(t); this.detail(t); } this.groves.update(); this.boxes.update(); this.beside?.(x, y, up);
     if (this.failed) for (const t of this.index) if (t.state === 3 && performance.now() > t.next) t.state = this.tiles.has(t.id) ? 2 : 0;
-    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, FULL))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
+    this.queue = this.index.filter((t) => t.state === 0 ? this.dist(t, x, y) < this.radius : t.state === 2 && (!t.near && this.close(t, this.comes()) || !t.full && this.close(t, this.buildings))).map((t) => [t, ...this.rank(t, x, y, px, py)]).sort((a, b) => a[1] - b[1] || a[2] - b[2] || a[3] - b[3]).map(([t]) => t); this.pump();
     // one that a worker is still building walls or ground for waits for them, and goes the next time: what comes for a tile that is gone finds nothing to join
     if (this.radius < 1e8) for (const t of this.tiles.values()) if (t.ref.state !== 1 && this.dist(t.ref, x, y) > this.radius + 500) this.drop(t);
   }
@@ -75,7 +76,7 @@ export class City extends Solid {
   // Exact ground close by, simpler versions further off, with a little slack so that nothing flickers at the line. Paint lies
   // higher where the ground is less exact, so that it never sinks in.
   detail(t) {
-    const { ground, paint, level = 0 } = t.group.userData; if (!ground) return; if (!ground.near) { ground.light.visible = true; t.group.userData.level = 2; return; } const [x, y, up] = this.watch || this.eye || [0, 0, 0], d = Math.hypot(this.dist(t.ref, x, y), up), now = d > LIGHT - 60 * (level > 1) ? 2 : d > NEAR - 25 * (level > 0) ? 1 : 0;
+    const { ground, paint, level = 0 } = t.group.userData; if (!ground) return; if (!ground.near) { ground.light.visible = true; t.group.userData.level = 2; return; } const [x, y, up] = this.watch || this.eye || [0, 0, 0], d = Math.hypot(this.dist(t.ref, x, y), up), now = d > this.groundRange - 60 * (level > 1) ? 2 : d > NEAR - 25 * (level > 0) ? 1 : 0;
     ground.near.visible = now < 2; ground.light.visible = now === 2; const [all, ...squares] = ground.parts; all.visible = now === 1;
     for (let k = 0; k < 32; k += 2) { const p = squares[k], { min, max } = p.box, exact = !now && Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z + y, 0, -y - max.z), up) < NEAR + 15 * p.visible; p.visible = exact; squares[k + 1].visible = !now && !exact; }
     if (paint) { paint.visible = d < 1500; if (now !== level) { paint.position.y = now ? .1 : 0; paint.updateMatrix(); paint.matrixWorldNeedsUpdate = true; } } t.group.userData.level = now;
@@ -88,7 +89,7 @@ export class City extends Solid {
     const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
   }
   // each worker has two: while it builds one, the other is on its way. On a phone only one, because memory is short there
-  pump() { for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.has++; w.jobs.push(t); this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
+  pump() { for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.has++; w.jobs.push(t); this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, this.buildings); w.postMessage({ id: t.id, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
 
   // spent: ms of the page's own time that parts of the city took since the last picture
   done(w, d) { const t = performance.now(); this.come(w, d); this.spent += performance.now() - t; }

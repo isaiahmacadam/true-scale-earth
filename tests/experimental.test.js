@@ -53,3 +53,24 @@ test('distance leaves people alone, traffic follows the hour and parking never e
   assert.equal(drive.wheels.cap, 864); assert.equal(drive.pools[0][0].cap, 216);
   e.cars(drive, false); assert.deepEqual(drive, before);
 });
+test('XUltra and the longest view can be chosen separately, Best quality borrows both', () => {
+  const e = experiments(false, 8), s = { ...usual, experimental: true };
+  const x = e.detail({ ...s, quality: 'xultra' }, level);
+  assert.equal(x.reach, level.reach); assert.equal(x.forest.far, 330); assert.equal(x.forest.most, 3400);
+  assert.equal(x.shadows, 500); assert.equal(x.finish.shade, 60); assert.equal(x.finish.air, 48);
+  const far = e.detail({ ...s, quality: 'ultra', distance: 3 }, level);
+  assert.equal(far.finish, undefined); assert.equal(far.forest.own, 42); assert.equal(far.forest.far, 660);
+  const best = e.detail(s, level, true);
+  assert.equal(best.finish, x.finish); assert.equal(best.reach, far.reach); assert.equal(best.forest.far, far.forest.far);
+  assert.equal(e.detail(s, level), level); assert.deepEqual(s, { ...usual, experimental: true });
+  assert.equal(experiments(true).detail(s, level, true), level);
+});
+test('a second destination or a closed map cannot take the player to the first one', async () => {
+  const e = experiments(false, 8), ui = { mapEl: {} };
+  let x;
+  const city = { buildings: 2800, update(a) { x = a; }, ready: () => +(x === 2), near: () => [] };
+  const first = e.prepare({ city, ui }, 1, 0);
+  assert.ok(await e.prepare({ city, ui }, 2, 0));
+  const last = e.prepare({ city, ui }, 3, 0); ui.mapEl = null;
+  assert.equal(await first, false); assert.equal(await last, false);
+});

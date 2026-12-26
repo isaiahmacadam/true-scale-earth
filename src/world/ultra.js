@@ -21,28 +21,38 @@ class Forest {
     this.scene = scene; this.trees = trees; this.old = trees.near; this.far = FAR; this.at = [1e9, 1e9]; this.R = FAR; this.inner = new Float32Array(6); this.dark = this.old.map(([leaf, wood, fine]) => [leaf, wood, fine && none]);
     this.near = this.old.map((row, i) => row.map((p, j) => { const q = new Pool(scene, j ? p.g : model(...VARIANTS[i], LEAVES).leaf, p.m.material, 700, { share: true, covers: p.covers }); q.m.customDepthMaterial = p.m.customDepthMaterial; q.m.renderOrder = p.m.renderOrder; return q; }));
   }
+  range({ far = FAR, most = MOST, own = CAST } = {}) {
+    if (this.far === far && this.most === most && this.own === own) return;
+    this.far = far; this.most = most; this.own = own; this.at = [1e9, 1e9]; this.trees.version = -1;
+    // A whole grove can be of one kind. Its simpler shadows need the same number of places.
+    const room = Math.ceil(most / MOST);
+    for (const p of this.old.flat()) p.cap = Math.round(p.cap * room / (this.room || 1));
+    for (const p of this.near.flat()) p.cap = room === 1 ? 700 : most;
+    this.room = room;
+  }
   on() { this.trees.full = this; this.trees.near = this.near; for (const p of this.old.flat()) { p.begin(); p.end(); p.shadow = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; }; p.cap *= 3; } this.trees.version = -1; }
   off(shown) {
-    this.trees.full = null; this.trees.near = this.old; this.trees.version = -1; for (const p of this.old.flat()) { p.m.onAfterShadow = p.shadow; p.shadow = null; p.cap /= 3; }
+    this.trees.full = null; this.trees.near = this.old; this.trees.version = -1; for (const p of this.old.flat()) { p.m.onAfterShadow = p.shadow; p.shadow = null; p.cap /= 3 * (this.room || 1); }
     for (const row of this.near) row.forEach((p, j) => { Pool.all.splice(Pool.all.indexOf(p), 1); shown.forget(p); drop(this.scene, p.m, j > 0); });
   }
   // In a forest there are far more trees than anybody could see one by one: then the models end closer, and that distance only changes little by little
-  fit(list, x, y) { const want = Math.min(FAR, (list[MOST]?.[0] ?? 1e9) - 5), gone = Math.hypot(x - this.at[0], y - this.at[1]); this.at = [x, y]; return this.R = gone > 40 ? want : Math.max(this.R - 3, Math.min(this.R + 3, want)); }
-  plant(list, R) { for (const p of this.old.flat()) p.begin(); for (const [d, tree] of list) { if (d > R) break; this.trees.plant(tree, 0, d < CAST); if (d >= CAST) { this.inner.set(tree); this.inner[3] *= .95; this.inner[4] *= .84; this.trees.plant(this.inner, 0, true, this.dark); } } for (const p of this.old.flat()) p.end(); }
+  fit(list, x, y) { const want = Math.max(0, Math.min(this.far, (list[this.most]?.[0] ?? 1e9) - 5)), gone = Math.hypot(x - this.at[0], y - this.at[1]); this.at = [x, y]; return this.R = gone > 40 ? want : Math.max(this.R - 3, Math.min(this.R + 3, want)); }
+  plant(list, R) { for (const p of this.old.flat()) p.begin(); for (const [d, tree] of list) { if (d > R) break; this.trees.plant(tree, 0, d < this.own); if (d >= this.own) { this.inner.set(tree); this.inner[3] *= .95; this.inner[4] *= .84; this.trees.plant(this.inner, 0, true, this.dark); } } for (const p of this.old.flat()) p.end(); }
 }
 
 export class Ultra {
   constructor(game) { this.game = game; this.shown = game.shown || new Views(game.scene); this.views = this.shown.views; this.live = false; this.step = () => this.update(); }
   on() {
-    if (this.live) return; this.live = true; const { trees, scene, moving, city, terrain } = this.game; this.forest = new Forest(scene, trees); this.forest.on(); this.crumbs = new Crumbs(scene, city, terrain, trees, this.game.skyline.sea); moving.push(this.step);
+    if (this.live) return this.range(); this.live = true; const { trees, scene, moving, city, terrain } = this.game; this.forest = new Forest(scene, trees); this.forest.on(); this.range(); this.crumbs = new Crumbs(scene, city, terrain, trees, this.game.skyline.sea); moving.push(this.step);
   }
+  range() { this.forest.range(this.game.detail?.forest); }
   off() {
     this.live = false; const { moving, scene, sky } = this.game; moving.splice(moving.indexOf(this.step), 1); if (!this.game.shown) this.shown.end(); this.forest.off(this.shown); for (const p of this.crumbs.pools) { Pool.all.splice(Pool.all.indexOf(p), 1); this.shown.forget(p); drop(scene, p.m); } this.crumbs = null; sky.wide = 170; this.reach(1);
   }
   // what grows and lies around, further than on the other levels, with room for as many more
-  reach(more) { for (const k of ['undergrowth', 'beach', 'rubble']) { const o = this.game[k]; if (!o || o.more === more) continue; const by = more > 1 ? more * more : 1 / (o.more * o.more); for (const p of [...o.pools, ...(o.tufts ? [o.tufts] : [])]) p.cap = Math.round(p.cap * by); o.more = more; o.at = [1e9, 1e9, 0]; } }
+  reach(more) { for (const k of ['undergrowth', 'beach', 'rubble']) { const o = this.game[k]; if (!o || o.more === more) continue; const by = (more / o.more) ** 2; for (const p of [...o.pools, ...(o.tufts ? [o.tufts] : [])]) p.cap = Math.round(p.cap * by); o.more = more; o.at = [1e9, 1e9, 0]; } }
   update() {
-    const { game: { camera, sky, pace } } = this; if (pace.name !== 'ultra') return this.off(); this.reach(MORE); sky.wide = SHADOWS;
+    const { game: { camera, sky, pace } } = this; if (pace.name !== 'ultra') return this.off(); this.reach(this.game.detail?.more ?? MORE); sky.wide = this.game.detail?.shadows ?? SHADOWS;
     this.crumbs.update(camera.position.x, -camera.position.z, camera.position.y, sky.day);
     const { lawn, seagull, terrain } = this.game, g = seagull?.g; if (lawn && g) lawn.press.value.set(g.x, g.y, pressed(g, terrain));      // the gull that you can be, once it stands
     if (!this.game.shown) this.shown.update(camera);

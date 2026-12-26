@@ -146,3 +146,13 @@ test('only what changes near the eye, or near the place the title screen shows, 
   const at = (i) => city.tiles.get(`${i}_0`); city.news(at(12)); assert.deepEqual([city.came, city.version], [all + 1, near]); city.news(at(2)); assert.equal(city.version, near + 1);
   city.watch = [5000, 200, 60]; city.news(at(12)); assert.equal(city.version, near + 2); city.news(); assert.deepEqual([city.came, city.version], [all + 4, near + 3], 'what counts for the whole city counts everywhere');
 });
+
+test('extra draw distance brings both ground and walls ahead, then gives them back', () => {
+  const { city, settle, exact } = world(), walls = () => city.index.filter(t => t.full).map(t => t.i);
+  settle(200);
+  const first = exact(), buildings = walls();
+  city.distance = 2; settle(200);
+  assert.deepEqual(exact(), [0, 1, 2, 3, 4]); assert.deepEqual(walls(), [0, 1, 2, 3, 4, 5, 6, 7]);
+  city.distance = 1; settle(200);
+  assert.deepEqual(exact(), first); assert.ok(walls().length <= buildings.length + 1, 'one extra tile can lie in the margin');
+});
