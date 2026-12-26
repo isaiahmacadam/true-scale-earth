@@ -89,8 +89,9 @@ def apart(new, moved, free, room=1.5):
 
 
 def paving(cut, seg):
-    """The paved ways that a trail crosses or runs beside, with half the width they are drawn at: the ground keeps the paving there. The map has
-    only lines, so the width is measured in the tiles, where no trail is near, on the side where no other way runs along."""
+    """The paved ways that a trail crosses or runs beside, as their middle line with half the width they are drawn at: the ground keeps the paving
+    there. The map has only lines, and a path widens where others join it, so the width is measured in the tiles: for every PIECE of a way by
+    itself, to both sides, where no trail is near. Where another paved way runs along one side, the other side says how wide it is."""
     mine = {id(r["line"]) for r in cut}; lines = [LineString(r["p"]) for r in cut]; tree = STRtree(lines); half = np.array([r["half"] for r in cut]); out, tiles = [], {}
     def drawn(p):
         k = f"{math.floor((p[0] - GRID[0]) / 400)}_{math.floor((p[1] - GRID[1]) / 400)}"
@@ -99,19 +100,37 @@ def paving(cut, seg):
             if f.exists(): m, a = read(f"tiles/{k}.bin"); tiles[k] = shapely.union_all(ground(a, np.array([m["x"], m["y"]]), (3, 6)))
             shapely.prepare(tiles[k])
         return tiles[k]
+    def across(g, t):                                    # metres of paving to the left and to the right of a way at t, FAR where it goes on beyond that, or None where the way is not on paving
+        q = np.array(g.interpolate(t).coords[0])
+        if not drawn(q).contains(Point(q)): return None
+        a, b = (np.array(g.interpolate(max(0, t + e)).coords[0]) for e in (-.3, .3)); d = (b - a) / (np.hypot(*(b - a)) or 1); n = np.array([-d[1], d[0]])
+        return [next((r for r in np.arange(.5, FAR, .1) if not drawn(q).contains(Point(q + n * r * e))), FAR) for e in (1, -1)]
+    def sides(wide, other):                              # how far the way reaches to the left and to the right of its line
+        if len(wide) < 3: return other, other
+        l, r = np.median(wide, 0); return (float(min(l, r)),) * 2 if FAR in (l, r) else (float(l), float(r))
     for s in seg:
         g = s["geometry"]
         if s["subtype"] != "road" or s["class"] not in ("pedestrian", *WAYS) or id(g) in mine or s["subclass"] in ("sidewalk", "crosswalk") or not len(near := tree.query(g, predicate="dwithin", distance=NEXT)): continue
-        free, wide = shapely.line_interpolate_point(g, np.arange(.5, g.length, 1)), []
-        for q in shapely.get_coordinates(free[shapely.distance(free, shapely.union_all([lines[k] for k in near])) > 4.5])[:60]:
-            t = g.project(Point(q)); a, b = (np.array(g.interpolate(max(0, t + e)).coords[0]) for e in (-.3, .3)); d = (b - a) / (np.hypot(*(b - a)) or 1); n = np.array([-d[1], d[0]])
-            if drawn(q).contains(Point(q)): wide.append(min(next((r for r in np.arange(.5, 4, .1) if not drawn(q).contains(Point(q + n * r * e))), 4.) for e in (1, -1)))
-        w = (float(np.median(wide)) if len(wide) > 2 else HALF.get(s["class"], 1.5)) + SIDE
+        at = np.arange(.5, g.length, 1); free = at[shapely.distance(shapely.line_interpolate_point(g, at), shapely.union_all([lines[k] for k in near])) > 4.5]; wide = {t: w for t in free if (w := across(g, t))}
+        other = float(np.median([min(w) for w in wide.values()])) if len(wide) > 2 else HALF.get(s["class"], 1.5)
         for l in shapely.get_parts(shapely.line_merge(g.intersection(shapely.union_all([lines[k].buffer(half[k] + NEXT) for k in near])))):
-            if l.geom_type == "LineString" and l.length > .5: out.append((shapely.get_coordinates(l.simplify(.1)), w))
+            if l.geom_type != "LineString" or l.length <= .5: continue
+            a, b = sorted(g.project(Point(l.coords[i])) for i in (0, -1)); n = max(1, round((b - a) / PIECE)); was = None
+            for u, v in zip(np.linspace(a, b, n + 1)[:-1], np.linspace(a, b, n + 1)[1:]):
+                w = sides([x for t, x in wide.items() if u - BESIDE < t < v + BESIDE], other)
+                if was and max(abs(w[0] - was[2][0]), abs(w[1] - was[2][1])) < .25: was[1] = v; continue
+                if was: out.append(middle(g, *was))
+                was = [u, v, w]
+            out.append(middle(g, *was))
     return out
 
 
+def middle(g, a, b, w):
+    """The part of a way from a to b, moved to the middle of its paving, and half its width."""
+    p = shapely.get_coordinates(shapely.ops.substring(g, a, b).simplify(.1)); d = np.gradient(p, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]; return p + np.stack([-d[:, 1], d[:, 0]], 1) * (w[0] - w[1]) / 2, (w[0] + w[1]) / 2 + SIDE
+
+
+PIECE, BESIDE, FAR = 8., 6., 4.                        # m of a way that are measured by themselves, how far around them, and up to which width to each side
 HALF = dict(footway=1.5, path=1.2, cycleway=1.6, pedestrian=2.5)      # m, where a paved way is too short to measure
 
 

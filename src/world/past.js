@@ -30,8 +30,9 @@ float rim(vec2 u){ vec2 e = min(u, 1. - u); return smoothstep(0., .05, e.x) * sm
 // Ripples draw everything out downwards more than sideways. foot: where the water begins below it. No water may get into the blur, or it would mirror itself
 // again and again, picture after picture. So the blur ends there, and what stands in the water is sharp at its foot, as it should be.
 vec3 drawnOut(vec2 u, float blur, float foot, vec2 size){
-  u.y = max(u.y, foot + 1.6 / size.y); blur = clamp(min(blur, log2(max((u.y - foot) * size.y / 2.8, .5))), 0., 4.); vec2 e = vec2(0., min(exp2(blur) * 1.2, max((u.y - foot) * size.y - 1.6, 0.)) / size.y);
-  return textureLod(uPast, u, blur).rgb * .4 + (textureLod(uPast, u + e, blur).rgb + textureLod(uPast, u - e, blur).rgb) * .3;
+  u.y = max(u.y, foot + 1.6 / size.y); float h = (u.y - foot) * size.y, want = clamp(blur, 0., 4.), r = exp2(want) * 1.2, high = min(want, log2(max((h + r) / 2.8, .5))); blur = min(want, log2(max(h / 2.8, .5)));
+  // near the foot only the way down is short. Upwards there is room: without it a single leaf or trunk made a long streak there, which jumped as soon as one rode
+  vec2 up = vec2(r * .5, r) / size; return textureLod(uPast, u, blur).rgb * .3 + textureLod(uPast, u - vec2(0., min(r, max(h - 1.6, 0.)) / size.y), blur).rgb * .2 + (textureLod(uPast, u + up, high).rgb + textureLod(uPast, u + vec2(-up.x, up.y), high).rgb) * .25;
 }
 float footOf(vec3 from, vec3 to, float s){ return inPast(uPastFrom * vec4(from.x + to.x * s, from.y, from.z + to.z * s, 1.)).y; }
 // Ripples lean every which way, so something small and far away is met by few of them: its image is as tall as they lean, but faint. How much of all the

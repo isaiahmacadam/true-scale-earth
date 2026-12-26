@@ -23,3 +23,10 @@ test('where two pieces of paving meet at different heights, the step is closed',
 test('level ground gets nothing added, and a curb is no fault', () => {
   const g = ground(0), n = g.I.n; seams(g.P, g.N, g.A, g.I, new Set([2, 8, 9, 10])); assert.equal(g.I.n, n); assert.equal(open(ground(.15, 12, 0)), 0);
 });
+// the edge of the path is one long piece, and the lawn's corners lie somewhere along it, a little higher or lower
+test('a lawn that ends a finger below or above the path beside it leaves no slit to look through', () => {
+  for (const [drop, strip] of [[.014, true], [-.014, true], [.004, false], [.09, false], [-.09, false]]) {      // nine centimetres are a curb: grass would hang over the road in front of it
+    const g = ground(drop, 2, 3); g.P.a[14] = g.P.a[17] = -8; g.P.a[20] = g.P.a[23] = -22; const n = g.P.n; seams(g.P, g.N, g.A, g.I, new Set([2, 8, 9, 10])); let under = 0;
+    for (let v = n; v < g.P.n; v += 3) if (g.P.a[v] > 20.01) { under++; assert.ok(g.P.a[v] < 20.03 && g.P.a[v + 1] < 5 - drop && g.P.a[v + 1] > 5 - drop - .02); } assert.equal(under > 1, strip, `a step of ${drop} m`);
+  }
+});

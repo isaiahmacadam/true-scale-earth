@@ -46,14 +46,14 @@
     },
     {
       "what": "taichi", "name": "Morning tai chi", "hours": [[7.5, 10]], "chance": 0.6, "warm": 1, "people": [8, 15],
-      "places": [{ "name": "Harbour Green Park", "at": [-9, 618], "look": [-9, 640] }, { "name": "David Lam Park", "at": [-56, -1258], "look": [-56, -1290] }, { "name": "Morton Park", "at": [-1480, 388], "look": [-1500, 388] }],
+      "places": [{ "name": "Harbour Green Park", "at": [-9, 618], "look": [-9, 640] }, { "name": "David Lam Park", "at": [-205, -1332], "look": [-205, -1370] }, { "name": "Morton Park", "at": [-1475.5, 388], "look": [-1500, 388] }],
       "lines": ["Slowly. We've got all morning."],
       "lost": ["Left foot. No, the other left.", "I'm not behind. I'm very, very slow."],
       "source": "Tai chi in the parks in the morning is a familiar sight. Exact lawns and hours are guesses."
     },
     {
       "what": "yoga", "name": "Yoga on the grass", "weekdays": [0, 2, 3, 6], "season": [[6, 1], [9, 10]], "hours": [[9, 11], [17.5, 19.5]], "chance": 0.6, "warm": 13, "people": [8, 15],
-      "places": [{ "name": "David Lam Park", "at": [-56, -1258], "look": [-56, -1290] }, { "name": "Sunset Beach", "at": [-1226, -592], "look": [-1260, -640] }, { "name": "Harbour Green Park", "at": [63, 586], "look": [63, 620] }],
+      "places": [{ "name": "David Lam Park", "at": [-240, -1366], "look": [-240, -1400] }, { "name": "Sunset Beach", "at": [-1226, -592], "look": [-1260, -640] }, { "name": "Harbour Green Park", "at": [63, 582.5], "look": [63, 620] }],
       "lines": ["Breathe in. Ignore the geese."],
       "lost": ["Which leg are we on?", "I came for the nap at the end."],
       "source": "Yoga is held outdoors at David Lam Park in summer. The other lawns, the days and the hours are guesses."

@@ -4,7 +4,7 @@
 // Source: own design, after photos of the parks at English Bay. How many blades there are is far fewer than on a real lawn.
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { foot } from '../city/foot.js';
+import { foot, rise } from '../city/foot.js';
 import { little } from '../core/bits.js';
 import { piece } from '../core/piece.js';
 import { U, patch } from '../core/shared.js';
@@ -115,7 +115,7 @@ export class Lawn {
   plant(places) { this.bulbs = new Daffodils(this.scene, this.city, this.terrain, places); }
   // the square metre i, j: how high its middle lies and how it slopes, or 0 where no grass grows
   // how far the drawn lawn lies above the land's own height in a square metre, 0 where there is none
-  rise(i, j) { const { man, tiles } = this.city, S = man.tile, e = man.grid || man.extent, a = Math.floor((i - e[0]) / S), b = Math.floor((j - e[1]) / S), v = tiles.get(`${a}_${b}`)?.rise?.[(j - e[1] - b * S) * 400 + i - e[0] - a * S] ?? -128; return v === -128 ? null : v / 500; }
+  rise(i, j) { return rise(this.city.tiles, this.city.man, i, j); }
   square(i, j) {
     const k = i * 65536 + j; let s = this.known.get(k); if (s !== undefined) return s; const { city, terrain: T } = this, x = i + .5, y = j + .5; let grass = 0; for (const [a, b] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = foot(city.tiles, city.man, x + a, y + b); if (m === undefined) return 0; if (GRASS.has(m)) grass++; }
     s = 0; if (grass && T.land?.at(x, y) == null) { const h = (a, b) => T.ground(x + a, y + b), l = h(-.5, 0), r = h(.5, 0), d = h(0, -.5), u = h(0, .5); if (Math.max(Math.abs(r - l), Math.abs(u - d)) < 1.1) { const up = this.rise(i, j) ?? 0, k = (a, b) => this.rise(i + a, j + b) ?? up; s = [(l + r + d + u) / 4 + .15 + up, r - l + (k(1, 0) - k(-1, 0)) / 2, u - d + (k(0, 1) - k(0, -1)) / 2]; } }

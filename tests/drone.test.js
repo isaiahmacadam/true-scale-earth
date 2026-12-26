@@ -71,3 +71,29 @@ test('the frame rate counter stays on the picture while it flies, for whoever ha
   const css = readFileSync(new URL('../src/play/drone.css', import.meta.url), 'utf8'), counter = readFileSync(new URL('../src/ui/counter.js', import.meta.url), 'utf8'), name = counter.match(/className: '(\w+)'/)[1];
   assert.match(css, new RegExp(`:has\\(\\.drone\\) > :is\\([^)]*\\.${name}\\b[^)]*\\):not\\(\\.off\\) \\{ opacity: 1 !important`));
 });
+// what stands and drives in the city, see meets.js. still: what stands there, moving: what drives
+const { Meets, box, post } = await import('../src/play/meets.js');
+const among = (still, cars = [], space = {}, from = {}, game = {}) => { const m = new Meets({ city: { near: () => [] }, drive: { t: { cars } }, ...game }); m.stand = () => { m.still = still; }; return quad({ ...space, meets: m }, { z: 1.3, tip: 0, ...from }); }, inside = (b, q, top = b.z + b.h) => { const x = q.x - b.x, y = q.y - b.y; return Math.abs(b.c * x + b.s * y) < b.l && Math.abs(b.c * y - b.s * x) < b.w && q.z < top; };
+const parked = (x, y, a = 0) => Object.assign(box(x, y, 0, a, 2.2, .95, 1.5), { car: true });
+test('a parked car, a trunk or a lamp stops it, it slides along or gets over them, with few pictures a second too', () => {
+  for (const dt of [1 / 60, 1 / 10]) for (const swift of [0, 1]) for (const a of [0, .4, 1.57]) { const b = parked(20, 0, a), q = fly(among([b]), { ahead: 1, swift }, 8, (q) => assert.ok(!inside(b, q, .8), `${q.x}, ${q.y}, ${q.z}`), dt); assert.ok(q.x > 35 && q.z < 9, `over it: ${q.x}, ${q.z}`); }
+  for (const r of [.1, .4]) for (const y of [0, .2]) { const q = fly(among([post(15, y, 0, r, 8)], [], {}, { z: 2 }), { ahead: 1 }, 6, (q) => assert.ok(Math.hypot(q.x - 15, q.y - y) > r + .2 || q.z > 8)); assert.ok(q.x > 30 && Math.abs(q.y) < 3 && q.z < 2.5, `round it: ${q.x}, ${q.y}, ${q.z}`); }
+});
+test('between parked cars it takes off without a jump, and comes down on a roof, not into it', () => {
+  const l = [parked(0, 1.5), parked(0, -1.5), parked(5, 1.5)]; let was = null; fly(among(l), { up: 1 }, 3, (q) => { if (was) assert.ok(Math.hypot(q.x - was[0], q.y - was[1]) < 1e-6 && q.z - was[2] < .4); was = [q.x, q.y, q.z]; });
+  const q = fly(among([box(0, 0, 0, 0, 6, 1.25, 3.1)], [], {}, { z: 9 }), { up: -1 }, 5); assert.ok(q.z > 3.3 && q.z < 3.5, `${q.z}`); fly(q, { ahead: 1 }, 3); assert.ok(q.x > 12, 'and off again');
+});
+test('what drives towards it makes it rise in time, softly, also with the steady camera, and it stays where it is', () => {
+  for (const calm of [false, true]) for (const [kind, top] of [[0, 1.5], [4, 3.1]]) for (const v of [3, 8, 14, -14]) for (const dt of [1 / 60, 1 / 12]) {
+    const c = { x: v > 0 ? -60 : 60, y: .3, z: 0, a: v > 0 ? 0 : Math.PI, l: kind ? 12.2 : 4.6, kind, v: Math.abs(v) }, q = among([], [c]); q.calm = calm; let z = q.z, fast = 0; fly(q, { up: -1 * (kind && v === 8) }, 120 / Math.abs(v), (q) => { c.x += v * dt; fast = Math.max(fast, (q.z - z) / dt); z = q.z; assert.ok(Math.abs(c.x - q.x) > c.l / 2 || q.z > top - (kind ? 0 : .5), `${kind}, ${v}: at ${q.z}`); }, dt); assert.ok(fast < 8 && Math.hypot(q.x, q.y) < 1, `${fast} m/s, ${q.x}, ${q.y}`);
+  }
+});
+test('nothing that drives pushes it through a wall or takes it along, also where there is no room above', () => {
+  const walls = [2.2, -2.2].map((y) => ({ ax: -90, ay: y, bx: 90, by: y, bot: 0, top: 9, kind: 0 })), c = { x: -60, y: .3, z: 0, a: 0, l: 12.2, kind: 4, v: 12 }, q = fly(among([], [c], { deck: () => 2.6, walls: () => walls }), {}, 9, (q) => { c.x += .2; assert.ok(Math.abs(q.y) < 2.2 && q.z < 2.6); }); assert.ok(Math.abs(q.x) < 1); fly(q, { ahead: 1 }, 3); assert.ok(q.x > 15, 'not stuck');
+});
+test('it gets out of whatever it is in, never further in, and leaves only slow it down', () => {
+  const b = box(0, 0, 0, 0, 3, 1.2, 3), q = among([b], [], {}, { y: .4, z: 1.5 }); let was = 9; fly(q, { side: -1 }, 4, (q) => { const d = 1.2 - Math.abs(q.y); assert.ok(d < was + 1e-3); was = d; }); assert.ok(q.y > 2, `${q.y}`);
+  const far = (leaf) => { const q = among([], [], {}, { z: 8 }); q.space.meets.leaf = () => leaf; return fly(q, { ahead: 1 }, 5).x; }; assert.ok(far(1) < far(0) * .6 && far(1) > far(0) * .3);
+});
+test('a boat holds it, and boats move on while it flies', () => { let n = 0; const city = { near: () => [], decks: { tide: () => n++, deck: (x, y, z) => z > 2 ? 2 : -Infinity } }, q = fly(among([], [], {}, { z: 8 }, { city }), { up: -1 }, 4); assert.ok(q.z > 2.2 && q.z < 2.4 && n > 200); });
+test('beside an upper floor that sticks out it moves aside softly', () => { const w = { ax: -50, ay: .2, bx: 50, by: .2, bot: 6, top: 30, kind: 0 }, q = quad({ walls: () => [w] }, { z: 2, y: 0 }); let was = 0; fly(q, { up: 1 }, 4, (q) => { assert.ok(Math.abs(q.y - was) < .5, `${q.y - was}`); was = q.y; }); assert.ok(q.z > 20 && q.y < -.9, `${q.y}, ${q.z}`); });

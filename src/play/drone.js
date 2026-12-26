@@ -1,10 +1,13 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // A small camera drone that takes off from where the player stands, while the city lives on below. It flies level wherever the camera
-// is tilted, as real ones do, glides to a stop when nobody steers, and goes through no wall, roof or bridge. The player waits on the spot and
-// carries on from there. All of it loads with the first flight. It shares its flight and its way home with the photo mode.
+// is tilted, as real ones do, glides to a stop when nobody steers, and goes through no wall, roof or bridge, and through no car, train,
+// boat, person or lamp either (meets.js). The player waits on the spot and carries on from there. All of it loads with the first flight.
+// It shares its flight and its way home with the photo mode.
 import { Quad } from './quad.js';
 import { Photo, cap, el } from './photo.js';
 import { Aloft } from './aloft.js';
+import { Meets } from './meets.js';
+import { feel } from '../world/feel.js';
 import { Rotors } from '../sound/rotors.js';
 import './drone.css';
 
@@ -16,11 +19,11 @@ let rotors = null;                                        // its sound, one for 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export class Drone extends Photo {
-  camera(from, home, space, calm) { return new Quad(from, home, Object.assign(space, { wind: this.g.rider.wind }), calm); }
+  camera(from, home, space, calm) { return new Quad(from, home, Object.assign(space, { wind: this.g.rider.wind, meets: new Meets(this.g, feel(this.g)) }), calm); }
   build() {
     const bar = this.bars = el(`<div class="photobars drone"><div class="photobar"><b data-d="v"></b><span data-d="h"></span><span data-d="at"></span><button data-f="done">Come back${cap('V', 'B')}</button></div></div>`), of = (k) => bar.querySelector(`[data-d=${k}]`);
     this.signs = { v: of('v'), h: of('h'), at: of('at') }; bar.querySelector('button').onclick = () => this.g.pause(false); this.show(bar, this.riser(['Space', 'C']));
-    this.flies = true; this.small = matchMedia('(pointer: coarse)').matches; this.rises = HURRY; this.told = 0; this.play(true); this.soul = Object.assign(Object.create(this.g.rider), { nobody: true, kin: true, sees: true, walk: false, air: false, v: 0, spec: { wide: 0 }, fl: null, a: this.f.a }); this.front = [0, 0]; this.follow(0); const { trees } = this.g; this.woods = new Aloft(trees, trees.reachU.value); rotors ||= new Rotors(this.g.sound); rotors.begin();
+    this.g.city.high = true; this.flies = true; this.small = matchMedia('(pointer: coarse)').matches; this.rises = HURRY; this.told = 0; this.play(true); this.soul = Object.assign(Object.create(this.g.rider), { nobody: true, kin: true, sees: true, walk: false, air: false, v: 0, spec: { wide: 0 }, fl: null, a: this.f.a }); this.front = [0, 0]; this.follow(0); const { trees } = this.g; this.woods = new Aloft(trees, trees.reachU.value); rotors ||= new Rotors(this.g.sound); rotors.begin();
   }
   hello(touch, pad) { return `${pad ? 'B' : touch ? 'The green button' : 'V'} brings you back to where you are now`; }
   // What the keys, the thumbs or the controller do, on a list at the side as in an aircraft. It stays longer on the first flight
@@ -52,7 +55,7 @@ export class Drone extends Photo {
   }
   // the buttons on screen show which keys are held
   lights(up) { const [rise, sink] = this.rise.children; rise.classList.toggle('held', up > 0); sink.classList.toggle('held', up < 0); }
-  end() { this.woods.off(); rotors.end(); return super.end(); }
+  end() { this.g.city.high = false; this.woods.off(); rotors.end(); return super.end(); }
   // how fast, how high and where
   read(dt) {
     if ((this.told -= dt) > 0) return; this.told = .2; const { f, signs: s, g } = this, set = (e, t) => { if (e.textContent !== t) e.textContent = t; };

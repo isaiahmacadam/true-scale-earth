@@ -14,6 +14,8 @@ const look = THREE.ShaderChunk.tonemapping_pars_fragment.includes('vec3( 1.14 )'
 test('water takes its mirror image from the picture, and never from a picture of itself', () => {
   const f = waterMaterial('sea').fragmentShader; for (const w of ['pictured(', 'picturedAt(', 'mirrored(']) assert.ok(f.split(w).length > 2, `${w} is declared and used`);
   assert.match(PAST, /max\(u\.y, foot \+/, 'the blur ends where the water begins');
+  // The two looks that reach sideways go further up than aside, and are blurred no wider than they are above the foot
+  assert.match(PAST, /vec2 up = vec2\(r \* \.5, r\) \/ size;/); assert.match(PAST, /high = min\(want, log2\(max\(\(h \+ r\) \/ 2\.8, \.5\)\)\)/); const parts = [...PAST.match(/vec3 drawnOut[^]+?\n}/)[0].matchAll(/\* (\.\d+)(?= \+|;)/g)].map((m) => +m[1]); assert.deepEqual(parts, [.3, .2, .25], 'one, one and two looks'); assert.equal(.3 + .2 + 2 * .25, 1);
 });
 test('a pool still finds its place in the shader of the water', () => { const m = poolWater([[0, 0], [9, 0], [9, 6], [0, 6]], 1, () => 1.5); assert.match(m.material.fragmentShader, /vec3 bed = [^]+float calm_ = /); });
 test('what is small and far away is mirrored faintly, and the horizon is not taken for something that stands there', () => {

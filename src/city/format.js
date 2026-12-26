@@ -45,9 +45,9 @@ export async function get(url, signal, how, still = STILL) {
 }
 export const json = (url, how, waits) => again(async () => (await get(url, null, how)).json(), waits);
 
-// tiles and shops come two columns at a time: tools/text-data.mjs bundles them so
+// tiles come two columns at a time, shops four: tools/text-data.mjs bundles them so
 async function column(url, i) {
-  const u = url.replace(/[^/]+$/, `c${i & ~1}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
+  const u = url.replace(/[^/]+$/, `c${i & (url.includes('/shops/') ? ~3 : ~1)}.json`); let c = columns.get(u); if (!c) { c = get(u).then((r) => r.json()); c.catch(() => columns.delete(u)); } columns.delete(u); columns.set(u, c);
   if (columns.size > 4) columns.delete(columns.keys().next().value); return c;
 }
 
