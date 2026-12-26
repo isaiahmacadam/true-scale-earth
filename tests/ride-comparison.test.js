@@ -109,6 +109,27 @@ test('a new city earlier in the list cannot shift the first comparison', (t) => 
   }
 });
 
+test('a city with its first built map passes only if its own rides are clean', (t) => {
+  const { put, save, compare } = town(t);
+  put('cities/first/city.json', '{}');
+  put('tools/world-checks.mjs', `import { readFileSync } from 'node:fs';
+    export const JOBS = { road: 1 };
+    if (process.argv[1].endsWith('world-checks.mjs')) {
+      const city = process.argv[3], stops = JSON.parse(readFileSync('public/data/' + city + '/city.json')).stops ?? 4;
+      console.log(stops ? 'WRONG ' + city + ' stops: ' + stops + ', limit 0' : 'ok    clear');
+    }`);
+  save();
+  for (const stops of [0, 1]) {
+    put('public/data/first/city.json', JSON.stringify({ stops }));
+    const result = compare('1/1');   // the existing city still reports four stops on both sides
+    assert.equal(result.status, stops, result.stdout + result.stderr);
+    assert.equal(result.stdout.match(/WRONG test stops: 4/g)?.length, 2);
+    assert.match(result.stdout, /No previous ride for road first/);
+    if (stops) assert.match(result.stdout, /1 of them come from this change:\nWRONG first stops: 1/);
+    assert.doesNotMatch(result.stdout + result.stderr, /Retrying|Couldn't compare/);
+  }
+});
+
 test('only the first comparison on the old game stops its peers when a ride breaks', (t) => {
   const { put, save, compare } = town(t);
   put('src/game.mjs', 'export const old = true;');

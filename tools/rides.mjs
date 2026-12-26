@@ -19,7 +19,6 @@ export async function ride(tell, part = '1/1') {
   // Adding a ride or a city can shift every later part. Both attempts use the names from the proposed game.
   const names = process.send && process.env.TSE_COMPARE_RIDES, early = process.send && process.env.TSE_TRY_RIDES === '1';
   const queue = names ? JSON.parse(names) : share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part);
-  if (names) for (const [, city] of queue) if (existsSync(`cities/${city}/city.json`) && !built(city)) throw new Error(`No built city for ${city}.`);
   const said = queue.map(() => ''), running = new Set(); let next = 0, over = 0, stopped = false;
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), queue.length) }, async () => {
     while (!stopped && next < queue.length) {
