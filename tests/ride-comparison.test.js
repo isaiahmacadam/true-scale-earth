@@ -13,7 +13,7 @@ function town(t) {
   for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR']) delete env[key];
   for (const dir of ['tools', 'src', 'cities/test', 'public/data/test']) mkdirSync(join(cwd, dir), { recursive: true });
   for (const f of ['rides.mjs', 'on-main.mjs', 'known-faults.mjs', 'limits.mjs']) copyFileSync(new URL('../tools/' + f, import.meta.url), join(cwd, 'tools', f));
-  const put = (file, value) => writeFileSync(join(cwd, file), value);
+  const put = (file, value) => { mkdirSync(join(cwd, file, '..'), { recursive: true }); writeFileSync(join(cwd, file), value); };
   for (const f of ['tools/known-faults.json', 'tools/limits.json', 'cities/test/city.json', 'public/data/test/city.json']) put(f, '{}');
   const git = (...args) => execFileSync('git', args, { cwd, env, encoding: 'utf8' }).trim();
   const save = () => {
@@ -30,7 +30,7 @@ test('after a new export and a new ride, the retry measures each ride by name', 
   const jobs = (fresh) => `import { count${fresh ? ', extra' : ''} } from '../src/game.mjs';
     export const JOBS = { a: 1, ${fresh ? 'added: extra,' : ''} b: count, c: 3 };
     if (process.argv[1].endsWith('world-checks.mjs')) {
-      const job = process.argv[2]; console.log('WRONG ' + job + ' stops: ' + JOBS[job] + ', limit 0');
+      const job = process.argv[2]; console.log((JOBS[job] ? 'WRONG ' : 'ok    ') + job + ' stops: ' + JOBS[job] + ', limit 0');
     }`;
   put('tools/world-checks.mjs', jobs(false)); put('src/game.mjs', 'export const count = 4;'); save();
   put('tools/world-checks.mjs', jobs(true)); put('src/game.mjs', 'export const count = 4, extra = 7;');
@@ -38,17 +38,24 @@ test('after a new export and a new ride, the retry measures each ride by name', 
   assert.equal(same.status, 0, same.stdout + same.stderr);
   assert.equal(same.stdout.match(/WRONG b stops: 4/g)?.length, 2); assert.doesNotMatch(same.stdout, /WRONG c stops/);
   const added = compare('2/2');    // added and c
-  assert.equal(added.status, 0, added.stdout + added.stderr);
+  assert.equal(added.status, 1, added.stdout + added.stderr);
+  assert.match(added.stdout, /1 of them come from this change:\nWRONG added stops: 7/);
+  assert.match(added.stdout, /publish the export first.*ride/i);
   assert.match(added.stdout.trim().split('\n').at(-1), /no previous ride.*added test.*WRONG added stops: 7/i);
   assert.equal(added.stdout.match(/WRONG c stops: 3/g)?.length, 2);
   const onlyNew = compare('2/4');
-  assert.equal(onlyNew.status, 0, onlyNew.stdout + onlyNew.stderr);
+  assert.equal(onlyNew.status, 1, onlyNew.stdout + onlyNew.stderr);
   assert.match(onlyNew.stdout.trim().split('\n').at(-1), /no previous ride.*added test.*WRONG added stops: 7/i);
   put('src/game.mjs', 'export const count = 5, extra = 7;');
   const worse = compare('1/2'); assert.equal(worse.status, 1); assert.match(worse.stdout, /come from this change:\nWRONG b stops: 5/);
   const mixed = compare('1/1');
-  assert.equal(mixed.status, 1); assert.match(mixed.stdout, /come from this change:\nWRONG b stops: 5/);
+  assert.equal(mixed.status, 1); assert.match(mixed.stdout, /2 of them come from this change:\nWRONG added stops: 7, limit 0\nWRONG b stops: 5/);
   assert.match(mixed.stdout.trim().split('\n').at(-1), /no previous ride.*added test.*WRONG added stops: 7/i);
+  put('src/game.mjs', 'export const count = 4, extra = 0;');
+  const clean = compare('2/2');
+  assert.equal(clean.status, 0, clean.stdout + clean.stderr);
+  assert.match(clean.stdout, /No previous ride for added test.*No faults/);
+  assert.equal(compare('2/4').status, 0);
 });
 
 test('an absent ride cannot excuse a broken rule or a fault from another ride with the same text', (t) => {
@@ -64,9 +71,42 @@ test('an absent ride cannot excuse a broken rule or a fault from another ride wi
     if (process.argv[1].endsWith('world-checks.mjs')) console.log(process.argv[2] === 'rule' ? 'WRONG new libraries' : 'WRONG stops: ' + extra + ', limit 0');`);
   const result = compare('1/1');
   assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /2 of them come from this change:\nWRONG stops: 5, limit 0\nWRONG new libraries/);
+  assert.match(result.stdout, /3 of them come from this change:\nWRONG stops: 5, limit 0\nWRONG stops: 5, limit 0\nWRONG new libraries/);
   assert.match(result.stdout, /No previous ride for added test/);
   assert.match(result.stdout, /No previous ride for rule test/);
+});
+
+for (const [change, before, after] of [
+  ['renamed', { road: 4 }, { street: 35 }],
+  ['misspelt', { road: 4 }, { raod: 35 }],
+  ['split', { road: 4 }, { east: 17, west: 18 }],
+  ['partly moved', { road: 4 }, { road: 2, west: 33 }],
+  ['partly moved with identical reports', { road: 4 }, { road: 4, west: 4 }],
+  ['absent from an empty list', {}, { road: 35 }],
+]) test('a worse game stops when a ride is ' + change, (t) => {
+  const { put, save, compare } = town(t);
+  const rides = (jobs, fresh) => `${fresh ? "import { extra } from '../src/game.mjs';" : ''}
+    export const JOBS = ${JSON.stringify(jobs)};
+    if (process.argv[1].endsWith('world-checks.mjs')) console.log('WRONG stops: ' + JOBS[process.argv[2]] + ', limit 0');`;
+  put('src/game.mjs', 'export const count = 4;'); put('tools/world-checks.mjs', rides(before, false)); save();
+  put('src/game.mjs', 'export const extra = 1;'); put('tools/world-checks.mjs', rides(after, true));
+  const result = compare('1/1');
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /come from this change:\nWRONG stops:/);
+  assert.match(result.stdout, /No previous ride/);
+});
+
+test('a new city earlier in the list cannot shift the first comparison', (t) => {
+  const { put, save, compare } = town(t);
+  put('tools/world-checks.mjs', `export const JOBS = { road: 1 };
+    if (process.argv[1].endsWith('world-checks.mjs')) console.log(process.argv[3] === 'test' ? 'WRONG test stops: 4, limit 0' : 'ok    clear');`);
+  save(); put('cities/first/city.json', '{}'); put('public/data/first/city.json', '{}');
+  for (const part of ['2/2', '1/1']) {
+    const result = compare(part);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.equal(result.stdout.match(/WRONG test stops: 4/g)?.length, 2);
+    assert.doesNotMatch(result.stdout, /Retrying/);
+  }
 });
 
 test('only the first comparison on the old game stops its peers when a ride breaks', (t) => {

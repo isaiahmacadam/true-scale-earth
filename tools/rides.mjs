@@ -6,6 +6,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readdirSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { pathToFileURL } from 'node:url';
+// On retry this file runs with the tools of the live version. Keep these imports compatible.
 import { knownFaults, noWorse } from './known-faults.mjs';
 import { built } from './limits.mjs';
 import { JOBS } from './world-checks.mjs';
@@ -15,15 +16,15 @@ export const share = (all, part) => { const [k, n] = part.split('/').map(Number)
 
 export async function ride(tell, part = '1/1') {
   const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`) && built(c));
-  // Adding one ride shifts every later part. On retry use the names actually run on the proposed game.
-  const retry = process.send && process.env.TSE_RETRY_RIDES, early = process.send && process.env.TSE_TRY_RIDES === '1';
-  const queue = retry ? JSON.parse(retry) : share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part);
-  if (retry) for (const [, city] of queue) if (!cities.includes(city)) throw new Error(`No built city for ${city}.`);
+  // Adding a ride or a city can shift every later part. Both attempts use the names from the proposed game.
+  const names = process.send && process.env.TSE_COMPARE_RIDES, early = process.send && process.env.TSE_TRY_RIDES === '1';
+  const queue = names ? JSON.parse(names) : share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part);
+  if (names) for (const [, city] of queue) if (existsSync(`cities/${city}/city.json`) && !built(city)) throw new Error(`No built city for ${city}.`);
   const said = queue.map(() => ''), running = new Set(); let next = 0, over = 0, stopped = false;
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), queue.length) }, async () => {
     while (!stopped && next < queue.length) {
       const k = next++, t0 = Date.now(), [job, city] = queue[k];
-      if (retry && !Object.hasOwn(JOBS, job)) { said[k] = null; continue; }
+      if (names && (!Object.hasOwn(JOBS, job) || !cities.includes(city))) { said[k] = null; continue; }
       said[k] = await new Promise((done) => {
         const child = execFile(process.execPath, ['tools/world-checks.mjs', job, city], { maxBuffer: 1e8 }, (error, out, err) => {
           running.delete(child); if (stopped) return done('');
