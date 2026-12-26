@@ -16,7 +16,7 @@ const hook = registerHooks({ load(url, context, next) {
     .replace('new Litter()', 'null');
   return file;
 } });
-const { Trees } = await import('../src/world/trees.js');
+const { Trees, model: grow, VARIANTS, SHAPES } = await import('../src/world/trees.js');
 hook.deregister();
 
 const make = fine => new Trees({ getContext: () => ({ getParameter: () => 1 }) }, new Scene(), 128, fine);
@@ -44,18 +44,23 @@ function change(trees) {
     return take(s.vertexShader, /(dn_\s*=\s*distance\([^;]+;\s*vFar\s*=[^;]+;\s*vFade\s*=[^;]+;\s*float show_\s*=[^;]+?),\s*flat_/);
   });
   const extra = s => take(s.vertexShader, /(if\s*\(pick\b[^;]+;)/);
-  const dots = parts.map(s => take(s.fragmentShader, /(float treeDot\(\)[^}]+})/));
-  const masks = parts.map(s => take(s.fragmentShader, /(if\s*\(v(?:Fade|Far)\b[^;]+\)\s*discard;)/));
+  const dots = parts.map(s => take(s.fragmentShader, /(float treeDot\(float stem\)[^}]+})/));
+  const masks = parts.map((s, i) => take(s.fragmentShader, i < 4 ? /(if\s*\(vFade\b[^;]+\)\s*discard;)/ : /(if\s*\(vFade\b[^;]+\{[^}]+discard;\s*})/));
   for (const a of [near, far, share, dots, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
   assert.equal(extra(parts[0]), extra(parts[3]));
+  const foot = take(parts[1].vertexShader, /(stem_ = step\([^;]+;)/);
+  const leaves = [0, 2, 3].map(i => take(parts[i].fragmentShader, /const (float stem_ = 0\.;)/));
+  const bark = rule(`${dots[4]} ${masks[4]} return true;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'gl_FragCoord', 'vFade');
   const inputs = ['uTreeNear', 'uTreeBand'];
   const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue', 'uTreeMove', 'uTreeRest');
   const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'cameraPosition', 'at', 'uTreeMove', 'uTreeRest');
   return {
     model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = [0, 0, 0, 0]) => model(reach, width, eye, tone, pick, hue, move, rest),
     card: (reach, width, eye, at, move = [1, 1], rest = [0, 0, 0, 0]) => card(reach, width, eye, at, move, rest),
-    give: rule(`${dots[0]} ${masks[0]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
-    take: rule(`${dots[4]} ${masks[4]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
+    give: rule(`${leaves[0]} ${dots[0]} ${masks[0]} return true;`, 'gl_FragCoord', 'vFade'),
+    wood: rule(`float stem_; ${foot} ${dots[1]} ${masks[1]} return true;`, 'position', 'gl_FragCoord', 'vFade'),
+    bark,
+    take: (dot, f) => bark(0, 12, 4, 0, 0, 1, dot, f),
   };
 }
 
@@ -72,7 +77,7 @@ for (const fine of [false, true]) test(`each dot belongs to exactly one form of 
       let count = 0;
       for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) {
         const dot = [x + 937.5 + i * 17, y + 541.5 - i * 13];
-        const near = solid && give(reach, width, dot, fade), picture = show && take(reach, width, dot, other);
+        const near = solid && give(dot, fade), picture = show && take(dot, other);
         assert.equal(+near + +picture, 1, where); count += near;
       }
       assert.ok(Math.abs(count / 256 - Math.max(0, Math.min(1, share))) < .03, `${where}, model took ${count} of 256 dots`);
@@ -83,8 +88,8 @@ for (const fine of [false, true]) test(`each dot belongs to exactly one form of 
   const dot = [414.5, 721.5];
   let lo = 0, hi = 1;
   for (let i = 0; i < 64; i++) {
-    const value = (lo + hi) / 2, near = give(value, 1, dot, value);
-    assert.notEqual(near, take(value, 1, dot, value), `threshold ${value}`);
+    const value = (lo + hi) / 2, near = give(dot, value);
+    assert.notEqual(near, take(dot, value), `threshold ${value}`);
     if (near) hi = value; else lo = value;
   }
 });
@@ -118,7 +123,7 @@ test('no repeating mesh while the crown changes', () => {
   const { give } = change(make(false));
   for (const [w, h] of [[1704, 786], [1600, 900]]) for (const share of [.25, .5, .75]) {
     const n = 80, a = Float64Array.from({ length: n * n }, (_, i) =>
-      +give(share, 1, [w / 2 + i % n + .5, h / 2 + Math.floor(i / n) + .5], share) - share);
+      +give([w / 2 + i % n + .5, h / 2 + Math.floor(i / n) + .5], share) - share);
     let peak = 0;
     for (let y = 0; y <= 8; y++) for (let x = y ? -8 : 1; x <= 8; x++) {
       let sum = 0;
@@ -177,5 +182,27 @@ test('the last digit of the tile origin cannot split a resting trunk', () => {
     const [f, solid] = model(62, 14, eye, [.3, 2355.0001, 12, -1700], .3, .5, move, rest);
     const [, show, other] = card(62, 14, eye, [2354.9999, 12, -1700], move, rest);
     assert.deepEqual([f, solid, show, other], [1, 1, 0, 1]);
+  }
+});
+
+test('the trunk changes as a piece on every tree, in leaf and bare', () => {
+  const { wood, bark, give } = change(make(false));
+  for (const [kind, seed] of VARIANTS) {
+    const { index, attributes } = grow(kind, seed).wood, p = attributes.position, h = SHAPES[kind].tall;
+    // The trunk is the first connected pipe, followed by separate limbs.
+    let end = 0;
+    for (let i = 0; i < index.count && index.getX(i) <= end; i += 3) end = Math.max(end, index.getX(i), index.getX(i + 1), index.getX(i + 2));
+    assert.ok(end > 0);
+    for (let i = 0; i <= end; i++) {
+      const point = [p.getX(i), p.getY(i), p.getZ(i)], side = Math.hypot(point[0], point[2]) * 1.6 / h;
+      const dot = [i + .5, 12.5 + seed];
+      for (const share of [.1, .35, .36, .5, .9]) {
+        const solid = wood(point, dot, share);
+        assert.equal(solid, share > .35, `trunk ${kind}/${seed} at ${i}`);
+        assert.notEqual(solid, bark(side, h, 1, 1, 0, 1, dot, share));
+        assert.notEqual(solid, bark(side, h, 1, 0, 1, 0, dot, share));
+        assert.equal(wood([.5, .6, .5], dot, share), give(dot, share), 'outer branches change with the crown');
+      }
+    }
   }
 });
