@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Light, sky, weather and distance haze shared by every material, so the whole city agrees.
 import * as THREE from 'three';
+import { SURFACES } from './surfaces.js';
 
 // The film curve (AgX) keeps bright colours from tearing, but it leaves everything a little pale. Its own remedy is a "look" after
 // the curve: some contrast and colour back.
@@ -10,7 +11,7 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color(1, 1, 1) },
   uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
   uOldLamps: { value: new THREE.Vector3(0, 0, -1e3) }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) }, uMoonLit: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uCover: { value: .3 }, uHaze: { value: 3e-5 }, uFog: { value: new THREE.Vector4(0, 20, 0, 40) },
-  uSkyA: { value: null }, uSkyB: { value: null }, uSkyMix: { value: 1 }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
+  uSky: { value: null }, uSkyMix: { value: new THREE.Vector3(0, 1, 1) }, uSkySoft: { value: null }, uMaps: { value: null }, uShade: { value: null }, uStrip: { value: new THREE.Vector4(1, 1, 0, 0) }, uGround: { value: null }, uLamps: { value: null }, uLitter: { value: null }, uScatter: { value: null }, uLitterAt: { value: new THREE.Vector4() }, uBeam: { value: new THREE.Vector4() }, uBeamDir: { value: new THREE.Vector3(1, 0, 0) }, uExt: { value: new THREE.Vector4() }, uSurf: { value: null }, uSurfN: { value: null }, uEye: { value: new THREE.Vector3() },
   uTall: { value: null }, uTone: { value: null }, uLevel: { value: 1 }, uSoft: { value: .42 }, uSunFar: { value: 170 }, uGlints: { value: 0 }, uGlint: { value: [] }, uGlintCol: { value: [] },      // what mirrors look things up in, and the quality level, see glass.js
   uBurst: { value: new THREE.Vector4() }, uBurstCol: { value: new THREE.Vector3() },
 };
@@ -22,19 +23,23 @@ vec2 skyPlace(vec3 d){ d.y = max(d.y, 0.); d /= abs(d.x) + d.y + abs(d.z); float
 vec3 skyDirection(vec2 u){ u = clamp((u - .5) / .4985, -1., 1.); vec2 p = vec2(u.x + u.y, u.x - u.y) * .5; float l = abs(p.x) + abs(p.y), q = -.5 + sqrt(.25 + 2. * max(1. - l, 0.)), y = q * q; return normalize(vec3(p * (1. - y) / max(l, 1e-5), y).xzy); }
 `;
 
+// Two finished layers of the same texture, and how far the clouds have moved from the first to the second.
+export const SKY_BLEND = `uniform highp sampler2DArray uSky; uniform vec3 uSkyMix;
+vec4 skyAt(vec2 u, float soft){ return mix(textureLod(uSky, vec3(u, uSkyMix.x), soft), textureLod(uSky, vec3(u, uSkyMix.y), soft), uSkyMix.z); }`;
+
 // How much fog lies between two places: 0 none, 1 when a third of the light still gets through, 3 when next to nothing does. There are two
 // layers, a thick one on the water and a thin one that reaches up into the streets. uFog: for each of them how much per metre at the
 // water, and in how many metres upwards it thins to a third. fogAt: how much per metre at a height
 export const FOG = 'uniform vec4 uFog; float fogAt(float y){ y = max(y, 0.); return uFog.x * exp(-y / uFog.y) + uFog.z * exp(-y / uFog.w); } float fogOn(vec3 a, vec3 b){ if (uFog.x <= 0.) return 0.; vec2 h = 1. / uFog.yw, p = exp(-max(a.y, 0.) * h), q = exp(-max(b.y, 0.) * h), x = (max(b.y, 0.) - max(a.y, 0.)) * h; return distance(a, b) * dot(uFog.xz, mix((p - q) / (abs(x) + 1e-5) * sign(x), p, step(abs(x), vec2(.01)))); }\n';
 // noise: how vnoise and fbm come by their pattern, see HASHED and TABLE below
-const common = (noise) => /* glsl */`
+const common = (noise, surfaces = 'uniform highp sampler2DArray uSurf, uSurfN;') => /* glsl */`
 uniform float uSoft; uniform float uSunFar, uTime, uNight, uWet, uRain, uCover, uHaze, uMoonLit;
 uniform vec3 uSun, uMoon, uSunCol, uZenith, uHorizon, uGlow, uEye;
 uniform vec4 uExt; uniform vec3 uOldLamps;
 uniform sampler2D uMaps, uShade, uLamps; uniform vec4 uStrip;
 uniform vec4 uBeam; uniform vec3 uBeamDir;
 uniform vec4 uBurst; uniform vec3 uBurstCol;
-uniform highp sampler2DArray uSurf, uSurfN;
+${surfaces}
 ${FOG}float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float h21(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p){ vec3 q = fract(vec3(p.xyx) * vec3(.1031, .1030, .0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -47,9 +52,9 @@ float hfbm(vec2 p){
   return dot(mix(mix(h21x4(i, j), h21x4(i + 1., j), x), mix(h21x4(i, j + 1.), h21x4(i + 1., j + 1.), x), y), vec4(.5, .25, .125, .0625));
 }
 ${noise}
-${SKY}uniform sampler2D uSkyA, uSkyB, uSkySoft; uniform float uSkyMix;
+${SKY}${SKY_BLEND}uniform sampler2D uSkySoft;
 // rgb: the light of the sky with its clouds, a: how much of the sun, moon and stars shows through
-vec4 skyMap(vec3 d, float soft){ vec2 u = skyPlace(d); return mix(textureLod(uSkyA, u, soft), textureLod(uSkyB, u, soft), uSkyMix); }
+vec4 skyMap(vec3 d, float soft){ return skyAt(skyPlace(d), soft); }
 // the sky, softened, for haze and reflections
 vec3 skyBase(vec3 d){ return textureLod(uSkySoft, skyPlace(d), 0.).rgb; }
 vec2 cityUV(vec3 p){ return vec2((p.x - uExt.x) / (uExt.z - uExt.x), (-p.z - uExt.y) / (uExt.w - uExt.y)); }
@@ -142,15 +147,15 @@ vec3 farHaze(vec3 c, vec3 w){
 vec3 haze(vec3 c, vec3 w){ c = farHaze(c, w); return uFog.x > 0. ? fogged(c, cameraPosition, w) : c; }
 `;
 
-// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in the alpha
-// of its first layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
+// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in red
+// in its last layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
 // shape, two materials or the game itself must agree on (waves, blades of grass and the lawn under them) asks for those by name. Put together here, not
 // exchanged later in the finished text: the build takes the spaces out of shaders (tools/tight.mjs), and a search for the old words then finds nothing without saying so.
 const HASHED = /* glsl */`float vnoise(vec2 p){ return hnoise(p); }
 float fbm(vec2 p){ return hfbm(p); }`;
-const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), 0.), 0.).a; }
+const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), ${SURFACES.length}.), 0.).r; }
 float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }`;
-export const COMMON = common(HASHED), LOOKED = common(TABLE);
+export const COMMON = common(HASHED), LOOKED = common(TABLE), VERTEX = common(HASHED, '');
 
 // In the dark the eye sees little colour, and beside a lamp all the more of it.
 const FRAG_FOG = '#ifndef NO_HAZE\n outgoingLight = haze(outgoingLight, vW);\n#endif\n { float l_ = dot(outgoingLight, vec3(.3, .55, .15)); outgoingLight = max(mix(vec3(l_), outgoingLight, 1. + uNight * mix(-.4, .32, smoothstep(.004, .06, l_))), 0.); }\n#include <opaque_fragment>';
@@ -178,7 +183,7 @@ export function patch(mat, h = {}) {
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, h.uniforms || {});
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${h.vBegin ? COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '') : ''}\n${h.vPars || ''}`)
+      .replace('#include <common>', `#include <common>\nvarying vec3 vW; varying vec3 vWN;\n${h.vBegin ? VERTEX : ''}\n${h.vPars || ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\n${h.vMain || ''}`)
       .replace('#include <project_vertex>', `
         vec4 wp_ = vec4(transformed, 1.); vec3 wn_ = objectNormal;

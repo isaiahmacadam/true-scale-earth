@@ -14,7 +14,7 @@ export const GLASS = /* glsl */`
 uniform sampler2D uTall, uTone; uniform float uLevel; uniform int uGlints; uniform vec4 uGlint[${GLINTS}]; uniform vec3 uGlintCol[${GLINTS}];
 float hitAt = 1e4;      // hitAt: metres to the wall the last mirrored ray met
 // the sky towards r, softened by blur (the spread of the mirrored rays, about radians)
-vec3 skySeen(vec3 r, float blur){ return skyMap(vec3(r.x, max(r.y, .004), r.z), clamp(log2(float(textureSize(uSkyA, 0).x) * blur * .42), 0., 7.)).rgb; }
+vec3 skySeen(vec3 r, float blur){ return skyMap(vec3(r.x, max(r.y, .004), r.z), clamp(log2(float(textureSize(uSky, 0).x) * blur * .42), 0., 7.)).rgb; }
 
 // what stands at p (metres from the corner of the city) at the height y, seen along d from s metres away; foot: metres that one dot covers there
 vec3 citySeen(vec2 p, vec2 d, float y, float s, float foot, bool flat_, bool tree){
