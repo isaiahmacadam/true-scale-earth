@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Light, sky, weather and distance haze shared by every material, so the whole city agrees.
 import * as THREE from 'three';
+import { SURFACES } from './surfaces.js';
 
 // The film curve (AgX) keeps bright colours from tearing, but it leaves everything a little pale. Its own remedy is a "look" after
 // the curve: some contrast and colour back.
@@ -146,13 +147,13 @@ vec3 farHaze(vec3 c, vec3 w){
 vec3 haze(vec3 c, vec3 w){ c = farHaze(c, w); return uFog.x > 0. ? fogged(c, cameraPosition, w) : c; }
 `;
 
-// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in the alpha
-// of its first layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
+// HASHED works the random numbers of a spot out. TABLE looks the same kind of noise up: the relief of the surfaces carries a random number in red
+// in its last layer (surfaces.js), and the graphics card blends four of them in one look. Another pattern than hnoise and hfbm: whatever the corners of a
 // shape, two materials or the game itself must agree on (waves, blades of grass and the lawn under them) asks for those by name. Put together here, not
 // exchanged later in the finished text: the build takes the spaces out of shaders (tools/tight.mjs), and a search for the old words then finds nothing without saying so.
 const HASHED = /* glsl */`float vnoise(vec2 p){ return hnoise(p); }
 float fbm(vec2 p){ return hfbm(p); }`;
-const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), 0.), 0.).a; }
+const TABLE = /* glsl */`float vnoise(vec2 p){ vec2 i = floor(p), f = p - i; return textureLod(uSurfN, vec3((i + f * f * (3. - 2. * f) + .5) / vec2(textureSize(uSurfN, 0).xy), ${SURFACES.length}.), 0.).r; }
 float fbm(vec2 p){ return vnoise(p) * .5 + vnoise(p * 2.03 + 17.) * .25 + vnoise(p * 4.1 + 31.) * .125 + vnoise(p * 8.3 + 7.) * .0625; }`;
 export const COMMON = common(HASHED), LOOKED = common(TABLE), VERTEX = common(HASHED, '');
 
