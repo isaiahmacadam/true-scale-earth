@@ -22,7 +22,8 @@ export const single = (idx, n) => { const seen = new Set(), out = []; for (let t
 const KERB = 12, ROAD = 0;                               // as in tile.worker.js: seen from afar a kerb belongs to its street
 // A place to within 5 cm as one whole number, which a list finds many times faster than words. 17 bits each way: 3 km to either side of the corner of the tile
 const HALF = 65536, WIDE = 131072, spotOf = (p, k) => ((Math.round(p[k] * 20) + HALF) * WIDE + Math.round(p[k + 1] * 20) + HALF) * WIDE + Math.round(p[k + 2] * 20) + HALF;
-export function coarse({ pos, nor, mat, idx: listed }, cell = 8, inside = 32) {
+const TILE = 400, LIGHT = 8;                             // m: the side of a tile, and of a cell in the light copy
+export function coarse({ pos, nor, mat, idx: listed }, cell = LIGHT, inside = 32) {
   const idx = single(listed, pos.length / 3), n = pos.length / 3, kind = (i) => mat[i * 4] === KERB ? ROAD : mat[i * 4];
   // corners at one place are one point, whatever lies on either side of them
   const spots = new Map(), spot = new Int32Array(n), from = []; let m = 0;
@@ -32,15 +33,14 @@ export function coarse({ pos, nor, mat, idx: listed }, cell = 8, inside = 32) {
   for (let t = 0; t < tri; t++) for (let e = 0; e < 3; e++) { const i = idx[t * 3 + e], a = spot[i], b = spot[idx[t * 3 + (e + 1) % 3]]; if (a === b) continue; const k = a < b ? a * m + b : b * m + a, c = kind(i) + 1, had = sides.get(k); sides.set(k, had === undefined ? c : had === c ? 0 : -1); }
   const side = new Int32Array(sides.size * 3); { let o = 0; for (const [k, c] of sides) { const a = k % m, b = Math.floor(k / m); side[o++] = a; side[o++] = b; side[o++] = c; if (c) { edge[a] = edge[b] = 1; if (c < 0) meets[a] = meets[b] = 1; } } }
   const X = (s) => at[s * 3], Y = (s) => at[s * 3 + 1], Z = (s) => at[s * 3 + 2], flat = (a, b, c) => (X(b) - X(a)) * (Z(c) - Z(a)) - (Z(b) - Z(a)) * (X(c) - X(a));
-  // at the rim of the tile the next one goes on: what lies there stays there, and both choose the same corner
-  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let s = 0; s < m; s++) { x0 = Math.min(x0, X(s)); x1 = Math.max(x1, X(s)); z0 = Math.min(z0, Z(s)); z1 = Math.max(z1, Z(s)); }
-  const rim = (s) => (X(s) < x0 + .02 || X(s) > x1 - .02) + (Z(s) < z0 + .02 || Z(s) > z1 - .02), mid = (v, c) => Math.abs(v / c - Math.floor(v / c) - .5) * c;
+  // At a side of the tile the next one goes on, exact or as light as this. So every corner there stays: only in the version for kilometres away one in each cell is enough
+  const rim = (s) => (X(s) === 0 || X(s) === TILE) + (Z(s) === 0 || Z(s) === -TILE), stays = (s) => cell === LIGHT && rim(s) > 0, mid = (v, c) => Math.abs(v / c - Math.floor(v / c) - .5) * c;
   const fine = new Uint8Array(m), root = new Int32Array(m), rep = new Int32Array(m), homes = new Float64Array(m), sum = new Float64Array(m * 3), best = new Float64Array(m), find = (s) => { while (root[s] !== s) s = root[s] = root[root[s]]; return s; };
   const size = (s) => fine[s] ? cell : edge[s] ? cell : inside, home = (s) => { const c = size(s); return Math.floor(X(s) / c) * 4096 + Math.floor(Z(s) / c); };
   // A large cell can fold the land over a street beside it. Such cells are tried again with small ones, and in the end with none.
   for (let round = 0; ; round++) {
     for (let s = 0; s < m; s++) { root[s] = s; homes[s] = home(s); }             // corners of an edge join along it, never across, so that a narrow path keeps its width
-    for (let e = 0; e < side.length; e += 3) { const a = side[e], b = side[e + 1], c = side[e + 2]; if (!c && edge[a]) continue; if (fine[a] > 1 || fine[b] > 1 || edge[a] !== edge[b] || fine[a] !== fine[b] || homes[a] !== homes[b] || Math.abs(Y(a) - Y(b)) > 3 || c > 0 && (meets[a] || meets[b])) continue; const p = find(a), q = find(b); if (p !== q) root[p] = q; }
+    for (let e = 0; e < side.length; e += 3) { const a = side[e], b = side[e + 1], c = side[e + 2]; if (!c && edge[a] || stays(a) || stays(b)) continue; if (fine[a] > 1 || fine[b] > 1 || edge[a] !== edge[b] || fine[a] !== fine[b] || homes[a] !== homes[b] || Math.abs(Y(a) - Y(b)) > 3 || c > 0 && (meets[a] || meets[b])) continue; const p = find(a), q = find(b); if (p !== q) root[p] = q; }
     // each group is drawn at its middle corner, or at one on the rim
     sum.fill(0); best.fill(1e9); for (let s = 0; s < m; s++) { const r = find(s); sum[r * 3] += X(s); sum[r * 3 + 1] += Z(s); sum[r * 3 + 2]++; }
     for (let s = 0; s < m; s++) { const r = find(s), e = rim(s), d = e ? mid(X(s), cell) + mid(Z(s), cell) - e * 1e4 : Math.hypot(X(s) - sum[r * 3] / sum[r * 3 + 2], Z(s) - sum[r * 3 + 1] / sum[r * 3 + 2]); if (d < best[r]) { best[r] = d; rep[r] = s; } }
