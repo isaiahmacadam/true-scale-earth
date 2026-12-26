@@ -423,7 +423,7 @@ export const surfaced = (geo, lent) => { const m = pack(new THREE.Mesh(slim(geo,
 // Railings of thin upright bars, from afar just a thin veil, have a material of their own. One `discard` in a material keeps
 // graphics chips (Apple's and those of phones above all) from skipping what is hidden behind something else, for all it draws.
 const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > .3) discard; }`;
-const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
+const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { contact: true, fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
 
 // Glass is drawn twice, first the panes that turn their back, so that the nearest lies on top. From far away nobody can tell, and once will do.
 const ONCE = {}, once = (m, k) => { const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };

@@ -22,7 +22,7 @@ export function groundMaterial() {
     ['herring', 1.6, 1, '#7d756d'], ['slab', 2.4, 1, '#d8d4cc'], ['herring', 1.6, 1, '#985e4e'], ['pebble', 2.4, 1], ['upright', 1.6, 1, '#8c5548'], ['upright', 1.6, 1, '#8c5548'], ['path', 2.3, 2.05], ['planks', 2.1, .92], ['setts', 1.6, .92], ['herring', 1.6, 1, '#7b7a79'], ['herring', 1.6, 1, '#8d5145'], ['setts', 1.6, 1.12, '#fffaf0'], ['herring', 1.6, 1, '#985e4e'], ['gravel', 2.6, .62], ['sand', 3.2, 1], ['gravel', 1.9, 1]];
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
-    key: 'ground', uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
+    key: 'ground', contact: true, uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
     vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
     fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
@@ -207,7 +207,7 @@ export function railingMaterial() {
 const LEVEL = '#undef FLAT_SHADED\n#undef HAS_NORMAL\n';
 export function paintMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, transparent: false }), {
-    key: 'paint', shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}
+    key: 'paint', contact: true, shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}
       float bar_(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
       // the bike on a bike lane: 1.2 m wide, drawn long, because one sees it from low down. Above it a diamond, or two chevrons (more)
       float bike_(vec2 u, bool more){

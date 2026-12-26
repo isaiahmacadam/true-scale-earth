@@ -2,6 +2,7 @@
 // The helicopter you can fly: its shape from world/helicopter.js, with a turning rotor, lights, a cockpit and the wind it makes.
 // Forward is +x, up +y, right +z; the origin is under the mast, at the bottom of the floats. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
+import { guardSheet } from '../world/small.js';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { U } from '../core/shared.js';
@@ -35,7 +36,7 @@ function blur() {
 
 export class Helicopter extends Craft {
   constructor(scene) {
-    super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; const mat = kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } }), mesh = (g, p = this.near) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+    super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; const mat = kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } }), mesh = (g, p = this.near) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.onBeforeShadow = guardSheet; p.add(m); return m; };
     this.steps = [() => { const [skin, glass] = body(), whole = new Kit(); for (const k of [skin, engine(), tail(), floats(), saloon()]) whole.parts.push(...k.parts); for (const p of hub().parts) { p.translate(0, MAST, 0); whole.parts.push(p); } mesh(whole.build()); this.outside = mesh(pilots().build()); this.glass = new THREE.Mesh(slim(glass.build()), clearGlass()); this.glass.renderOrder = 3; this.outside.add(this.glass); this.outside.add(this.panes = panes()); }, () => {
       this.rotor = mesh(rotor().build()); this.fan = mesh(fan().build()); this.fan.position.set(FAN[0], FAN[1], 0); this.near.add(this.disc = blur()); for (const o of [this.rotor, this.disc]) o.position.y = MAST; }, () => {
       this.inside = mesh(cabin()); this.inside.castShadow = false; this.inside.visible = false; this.stick = mesh(stick(), this.inside); this.stick.position.set(1.93, .91, .38); this.lever = mesh(lever(), this.inside); this.lever.position.set(1.42, 1.05, .11);

@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Time of day, sky dome, sun, stars, clouds, weather blending and the environment map.
 import * as THREE from 'three';
-import { Kept, SPARE } from '../core/kept.js';
+import { Kept, SPARE, sheetGuard } from '../core/kept.js';
 import { SunLight } from 'three/addons/lights/SunLight.js';
 import { U, COMMON } from '../core/shared.js';
 import { instant, moon, sun } from '../life/calendar.js';
@@ -32,7 +32,7 @@ export class Sky {
     Object.defineProperty(s, 'autoUpdate', { get: () => this.sun.intensity > 0 || !s.map });
     // tall towers stand well outside the shadow range: raise the caster ceiling
     const up = s.updateMatrices.bind(s), dir = new THREE.Vector3();
-    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.dot = (c.right - c.left) / s.mapSize.x; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; const more = this.veil ? (cam.matrixWorld.elements[13] + LOW - c.position.y) / dir.y : 380; c.position.addScaledVector(dir, more); c.far = Math.max(60, c.far + more); c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
+    s.updateMatrices = (l, cam) => { up(l, cam); if (!cam) return; dir.copy(this.sun.position).normalize(); for (let i = 0; i < s._cameras.length; i++) { const c = s._cameras[i]; c.dot = (c.right - c.left) / s.mapSize.x; c.from = i ? s._cascadeData[i - 1].z : -Infinity; c.to = s._cascadeData[i].y; const more = this.veil ? (cam.matrixWorld.elements[13] + LOW - c.position.y) / dir.y : 380; c.position.addScaledVector(dir, more); c.far = Math.max(60, c.far + more); c.updateProjectionMatrix(); c.updateMatrixWorld(); if (!this.kept.on) c.sheetGuard = sheetGuard(s, c); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); } };
     scene.add(this.sun); this.kept = new Kept(renderer, scene, this.sun);
     // Drawn after everything solid, at the farthest depth, so it only costs where the sky is really in view.
     const dome = (f, env) => new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, toneMapped: !env, uniforms: U, vertexShader: env ? 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position * 10., 1.); }' : `varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * vec4(mat3(viewMatrix) * position * 100., 1.);

@@ -2,6 +2,7 @@
 // The seaplane you can fly: its shape from world/floatplane.js, with moving parts, lights, a cockpit and a wake. Forward is +x,
 // up +y, right +z; the origin floats on the waterline under the wing.
 import * as THREE from 'three';
+import { guardSheet } from '../world/small.js';
 import { Kit, kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 import { U } from '../core/shared.js';
@@ -30,7 +31,7 @@ const panes = () => { const g = new THREE.BufferGeometry(), v = []; for (const s
 
 export class Seaplane extends Craft {
   constructor(scene) {
-    super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.tone = COAT; const mat = kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } }), mesh = (g, p = this.near) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; p.add(m); return m; };
+    super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.tone = COAT; const mat = kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } }), mesh = (g, p = this.near) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.onBeforeShadow = guardSheet; p.add(m); return m; };
     let panes_; this.steps = [() => { const [skin, glass] = fuselage(), whole = new Kit(); panes_ = glass; for (const k of [skin, cowling(), wings(), floats(), saloon()]) whole.parts.push(...k.parts); mesh(whole.build()); }, () => { this.outside = mesh(crew().build()); this.inside = mesh(cabin()); this.inside.castShadow = false; this.inside.visible = false; this.prop = mesh(propeller().build()); this.prop.position.set(4.18, 2.0, 0);
       this.glass = new THREE.Mesh(slim(panes_.build()), clearGlass()); this.glass.renderOrder = 3; this.outside.add(this.glass);
       this.disc = new THREE.Mesh(new THREE.CircleGeometry(1.23, 40), new THREE.MeshBasicMaterial({ color: '#2b3338', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })); this.disc.rotation.y = Math.PI / 2; this.disc.position.set(4.24, 2.0, 0); this.disc.renderOrder = 6; this.near.add(this.disc); }, () => {

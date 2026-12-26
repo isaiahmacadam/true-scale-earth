@@ -9,6 +9,10 @@ import * as THREE from 'three';
 export const SPARE = 1 / 16;      // how much wider a kept map is on each side, as a part of itself. It gets as many dots more, so a dot stays as large as it was
 const QUIET = 20, OLD = 30, DEEP = 40, TURNED = 2e-5;      // pictures without a change before something counts as still, pictures a map is kept at most; metres along the light to spare; how far the sun may move
 
+// Move the old allowance from the receiver to two-sided sheets (world/small.js).
+// The receiver keeps one step of the 16-bit depth map to cover rounding.
+export function sheetGuard(s, c) { return Math.max(0, -s.bias - 1 / 65535) * (c.far - c.near); }
+
 // Everything a shadow depends on that can change: place, copies, shape, and whether it is there at all. What has a shadow material of its own but doesn't move inside
 // its shape says so with `userData.still`, a number that changes with it (world/treeshade.js). A list of things that never move is filled anew
 // as you ride, but what comes and goes in it is at its far end: that waits for the next time (`stays`, see Pool in world/scatter.js). A building that changes to its simple shape does so where no shadow of it can be seen (`whole`, see world/packed.js).
@@ -95,5 +99,5 @@ export class Kept {
     c.left = c.bottom = -half; c.right = c.top = half; c.far += 2 * DEEP; c.from -= 2 * room; c.to += 2 * room; this.maps[i] = { wide, room: room - dot, at: was.clone(), turn: c.quaternion.clone(), stand: c.position.clone(), half, near: c.near, far: c.far, from: c.from, to: c.to, dot: c.dot }; this.set(i);
   }
   back(i) { const c = this.s._cameras[i], k = this.maps[i]; c.position.copy(k.stand); c.quaternion.copy(k.turn); c.left = c.bottom = -k.half; c.right = c.top = k.half; for (const n of ['near', 'far', 'from', 'to', 'dot']) c[n] = k[n]; this.set(i); }
-  set(i) { const { s } = this, c = s._cameras[i]; c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); }
+  set(i) { const { s } = this, c = s._cameras[i]; c.sheetGuard = sheetGuard(s, c); c.updateProjectionMatrix(); c.updateMatrixWorld(); s._updateMatrix(c, s._matrices[i], s._frustums[i], s._viewports[i]); }
 }
