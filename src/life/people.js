@@ -17,6 +17,7 @@ const HOURS = {   // guesses in the usual shape of a day, not counts
   all:     [.12, .08, .05, .04, .06, .15, .32, .55, .72, .78, .85, .92, 1.0, 1.0, .98, .95, .95, .92, .80, .65, .52, .40, .28, .18],
 };
 const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
+const SPACE = .52;      // allow a little room beyond the .44 m contact distance, even in a crowd
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
 const blocks = (s, x, y, z, r) => { if (s.top < z + .35 || s.bot > z + 1.6) return false; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r; };      // is this wall that close, at the height of a body?
@@ -79,7 +80,13 @@ export class People {
     const seats = this.seats?.filter((b) => b.key !== this.mine && !this.list.some((p) => p.key === b.key)); if (seats?.length && !this.rain && this.temp > 3 && this.rnd() < (this.temp > 15 && seats.some((b) => b.log) ? .45 : .10)) { const b = seats[floor(this.rnd() * seats.length)], d = hypot(b.x - me.x, b.y - me.y); if (this.fresh || d > 60) return this.bench(b); }
     if (role === 'gather' || role === 'rest') return this.settle(role, w, s); const p = this.add(role, w, s, this.rnd() < .5 ? 1 : -1);
     if (role === 'dog') { p.lat = .3; this.dogs.push({ with: p, x: p.x + cos(p.a), y: p.y + sin(p.a), z: p.z, a: p.a, v: 0, phase: this.rnd(), size: .5 + this.rnd() * .55, coat: floor(this.rnd() * 6) }); }
-    const pair = role === 'police' || role === 'outreach' || role === 'cleaner' ? 1 : role === 'walk' || role === 'visit' || role === 'elder' ? this.rnd() < .34 : 0; if (pair) { const q = this.add(role === 'walk' && this.rnd() < .28 ? 'child' : role, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68; }
+    const pair = role === 'police' || role === 'outreach' || role === 'cleaner' ? 1 : role === 'walk' || role === 'visit' || role === 'elder' ? this.rnd() < .34 : 0; if (pair) { const q = this.add(role === 'walk' && this.rnd() < .28 ? 'child' : role, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68;
+      // Start at the same offsets they will aim for, not two random ones.
+      for (const [o, side] of [[p, p.lat], [q, p.lat + q.beside]]) {
+        w.line.at(s, this.within(w, s, side * p.dir), Q);
+        if (this.safeStep(o, Q.x, Q.y, me)) { o.x = Q.x; o.y = Q.y; }
+      }
+    }
   }
   // what: what they take part in, such as run or volleyball. It decides instead of the role how likely each build is
   add(role, w, s, dir, what = role) {
@@ -131,6 +138,9 @@ export class People {
     for (const p of this.list) {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
       if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 2.8 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
+    }
+    this.separate(me);
+    for (const p of this.list) {
       if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
       if (p.heed > 0) { p.heed -= dt; p.lookTo = clamp(wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a), -1.15, 1.15); } p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
     }
@@ -138,6 +148,63 @@ export class People {
     this.list.sort((a, b) => a.d - b.d); for (const p of this.list) { if (this.steps.length > 3 || p.d > 12) break; if (p.v > .3 && !p.hush) this.steps.push(Object.assign(this.spare[this.steps.length], { x: p.x + p.ox, y: p.y + p.oy, z: p.z, v: p.v })); }
     this.feet?.step(dt, this.list, me);                       // feet that hold the ground: life/footwork.js, loaded later
     this.chatter?.step(dt, me, { hour, day });             // now and then somebody nearby says something: life/chatter.js, loaded later
+  }
+  // Keep the last step on solid ground. Don't make a new crossing, slide through
+  // a rail or undo a step out of the player's way. Scenes and seats stay put.
+  safeStep(p, x, y, me) {
+    if (!me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
+    if (this.geese?.list.some(g => hypot(x - g.x, y - g.y) < .5)) return false;
+    if (this.city.step(x, y) === 0) {
+      if (!(p.with || p).ready || this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
+      if (this.cars?.some(c => hypot(c.x - x, c.y - y) < 4)) return false;
+    }
+    const h = this.terrain.surface(x, y, p.z + .6);
+    if (abs(h - p.z) > .35 || h <= (this.skyline?.water?.(x, y) ?? this.man.seaLevel ?? -1e9) + .2 || !this.free(x, y, p.z, .22)) return false;
+    p.zTo = h;
+    return true;
+  }
+  makeRoom(p, dx, dy, me) {
+    if (p.still || p.moves || p.stay || p.firm) return false;
+    if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me)) return false;
+    p.x += dx; p.y += dy;
+    return true;
+  }
+
+  // Steering is a preference. Check actual positions after everybody (including
+  // companions) has moved for the player, before setting the feet. Share the
+  // remaining gap, or give it all to whoever has space beside them.
+  separate(me) {
+    // Sweep a copy from west to east. Only compare neighbours, including
+    // distant walkers who move every third frame and new arrivals.
+    const near = this.list.slice();
+    for (let pass = 0; pass < 3; pass++) {
+      near.sort((a, b) => a.x + a.ox - b.x - b.ox);
+      let moved = false;
+      for (let i = 0; i < near.length; i++) {
+        const p = near[i];
+        for (let j = i - 1; j >= 0; j--) {
+          const q = near[j], x = p.x + p.ox - q.x - q.ox;
+          if (x >= SPACE) break;
+          if (abs(p.z - q.z) > .8) continue;
+          const y = p.y + p.oy - q.y - q.oy, d = hypot(x, y);
+          if (d >= SPACE - .0001 || (p.still && q.still)) continue;
+          const gap = (SPACE - d) / 2;
+          let dx = d ? x / d : sin(p.a), dy = d ? y / d : -cos(p.a);
+          // Exactly head on, give the two a way past instead of holding them nose to nose.
+          if (abs(dx * cos(p.a) + dy * sin(p.a)) > .98) {
+            const turn = (dx * sin(p.a) - dy * cos(p.a) < 0 ? -1 : 1) * .7;
+            dx += sin(p.a) * turn; dy -= cos(p.a) * turn;
+          }
+          dx *= gap; dy *= gap;
+          const a = this.makeRoom(p, dx, dy, me);
+          const b = this.makeRoom(q, -dx, -dy, me);
+          if (a && !b) this.makeRoom(p, dx, dy, me);
+          if (b && !a) this.makeRoom(q, -dx, -dy, me);
+          moved ||= a || b;
+        }
+      }
+      if (!moved) break;
+    }
   }
   walk(p, dt, me) {
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
