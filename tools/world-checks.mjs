@@ -6,7 +6,7 @@ import { checkStanding, sayStanding } from './check-standing.mjs';
 import { checkDoors, sayDoor } from './check-doors.mjs';
 import { checkAfloat, sayAfloat } from './check-afloat.mjs';
 import { checkThrough, sayThrough } from './check-through.mjs';
-import { checkAutopilot } from './check-autopilot.mjs'; import { checkCareful, KINDS } from './check-careful.mjs';
+import { checkAutopilot } from './check-autopilot.mjs'; import { checkCareful, KINDS } from './check-careful.mjs'; import { checkStoplines } from './check-stoplines.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
 import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
@@ -139,6 +139,9 @@ export const JOBS = {
   },
   async autopilot(city) {
     const alone = await checkAutopilot(city, 3); atMost(`${city} autopilot rides that get lost or fall in, of ${alone.length}`, alone.filter((r) => r.lost + r.wet).length, 0);
+  },
+  async stoplines(city) {
+    const LIMIT = limitsOf(city), all = checkStoplines(city); atMost(`${city} lights where cars wait past the painted line, of ${all.count}`, all.past, LIMIT.stoplines.past); atMost(`${city} lights where they wait well before it`, all.early, LIMIT.stoplines.early); for (const o of all.spots.slice(0, 5)) console.log(`      ${o.x.toFixed(0)}, ${o.y.toFixed(0)}: ${o.past.toFixed(1)} m past the line`);
   },
   // the same among traffic and people: what it touches, and whether it stops for the lights
   async careful(city) {
