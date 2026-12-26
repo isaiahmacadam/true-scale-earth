@@ -260,6 +260,25 @@ test('a walker clears a narrowing edge before continuing beside water or a car',
   }
 });
 
+test('an elder walking past the end of a crossing can dodge on clear road ground', () => {
+  const P = new People({ city: { step: (x, y) => y < 0 ? .15 : 0, wallsNear: () => [] },
+    terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('elder', path, 30, 1);
+  p.v = 1.35; p.y = -.01;
+  assert.equal(M.clear(p, 0, .03), false, 'do not step off the kerb');
+  p.y = .01; p.hold = 1;
+  assert.equal(M.clear(p, 0, .03), false, 'waiting for the light');
+  p.hold = 0; p.queued = true;
+  assert.equal(M.clear(p, 0, .03), false, 'queued behind another walker');
+  p.queued = false;
+  P.cars = [{ x: 30, y: 3, v: 1, a: 0 }];
+  assert.equal(M.clear(p, 0, .03), false, 'car alongside');
+  P.cars = [];
+  assert.ok(M.shift(p, null, 0, .03));
+  assert.equal(p.oy, .03);
+  assert.ok(!p.ready);
+});
+
 test('a pair can finish a dodge after the crossing path ends on a road cell', () => {
   const beyond = (x, y) => x > 100.5 && y > .7;
   const P = new People({ city: { step: () => 0, wallsNear: () => [] },

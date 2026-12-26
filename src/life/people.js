@@ -227,9 +227,11 @@ export class People {
     const returning = !me && hypot(x - p.x, y - p.y) < hypot(p.ox, p.oy);
     if (this.city.step(x, y) === 0) {
       if (this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
-      // A path change clears permission before the road surface ends.
-      // Someone already on it can still unwind a dodge towards the path.
-      if (!onRoad && !(p.with || p).ready && !returning) return false;
+      // A path change can clear permission before the road surface ends.
+      // Allow a dodge only if the walk itself is on the road, not just
+      // the offset left by an earlier dodge beside a narrowing kerb.
+      const dodging = !me && !p.queued && walking(p) && this.city.step(p.x, p.y) === 0;
+      if (!onRoad && !(p.with || p).ready && !returning && !dodging) return false;
       if (this.cars?.some(c => {
         const d = hypot(c.x - x, c.y - y);
         if (d >= 4) return false;
