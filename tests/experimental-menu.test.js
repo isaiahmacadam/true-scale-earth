@@ -7,9 +7,9 @@ test('only "Turn on" turns them on, and the switch under More asks', () => {
   const more = sheets.match(/if \(k === 'more'\) \{[\s\S]*?\n {2}if \(k === 'sky'\)/)[0]; assert.match(more, /turn\('Experimental settings'/); assert.match(more, /if \(x && i\.checked && list\.isConnected\) ask\(x\); return false;/, 'the switch stays off until then'); assert.doesNotMatch(more, /'experimental', true/);
 });
 test('a phone is not offered what it cannot have', () => {
-  const said = (x) => new Function('x', `return \`${sheets.match(/<p>(This adds .*?)<\/p>/)[1]}\``)(x), phone = said(experiments(true)), computer = said(experiments(false, 8));
+  const said = (x, from = 'This adds') => new Function('x', `return \`${sheets.match(new RegExp(`<p>(${from} .*?)</p>`))[1]}\``)(x), phone = said(experiments(true)), computer = said(experiments(false, 8));
   assert.equal(phone, 'This adds a draw distance slider, and wind and rain sliders in Time and weather.'); assert.equal(computer, 'This adds XUltra graphics, chaotic traffic, chaotic people, a draw distance slider, and wind and rain sliders in Time and weather.');
-  assert.match(sheets, /most = more && !more\.phone, many = most \?/); assert.match(sheets, /They can make the game very slow\. A dedicated graphics card is strongly recommended\./);
+  assert.match(sheets, /most = more && !more\.phone, many = most \?/); assert.equal(said(experiments(true), 'They can'), 'They can make the game very slow.'); assert.equal(said(experiments(false, 8), 'They can'), 'They can make the game very slow. A dedicated graphics card is strongly recommended.');
 });
 test('without the switch the sheets have the choices they always had', () => {
   assert.match(sheets, /const more = s\.experimental && on\.extra,/); assert.match(sheets, /const MANY = \[\['none', 'None'\], \['light', 'Light'\], \['heavy', 'Busy'\]\]/); assert.match(sheets, /\.\.\.\(most \? \[\['xultra', 'XUltra'\]\] : \[\]\)/);
