@@ -52,7 +52,7 @@ function sameChecks(at) {
 }
 function unfinished(r) {
   if (r.broke) return 'the check broke off';
-  if (r.out.includes('The rides found nothing new, 0 results.')) return 'no rides reported results';
+  if (r.out.includes('The rides found nothing new, 0 results.') && !(r.rides.length && r.rides.every((r) => r.missing))) return 'no rides reported results';
   const stopped = wrongIn(r.out).find((l) => l.endsWith('stopped with an error'));
   if (stopped) return stopped;
   if (!r.out.trim() || (r.code && !wrongIn(r.out).length)) return `the check ended without a result (exit ${r.code})`;
@@ -65,7 +65,47 @@ export const samePlaces = (here, there) => Object.fromEntries(Object.entries(the
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), tried = (f) => { try { return f(); } catch { return null; } };
 // a check that was killed has no code, one that broke off halfway has not looked at the rest, and one that found something ends with 1: nothing else may pass
 export const crashed = (code, err) => code === null || code > 1 || /^(Node\.js v\d|Traceback \(most recent call last\))/m.test(err);
-const run = ([program, ...args], cwd) => new Promise((done) => { let out = '', err = ''; const p = spawn(program, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }); p.stdout.on('data', (d) => { out += d; process.stdout.write(d); }); p.stderr.on('data', (d) => { err += d; process.stderr.write(d); }); p.on('error', () => done({ code: 1, out, broke: true })); p.on('close', (code) => done({ code: code ?? 1, out, broke: crashed(code, err) })); });
+const run = ([program, ...args], cwd, { early = false, retry } = {}) => new Promise((done) => {
+  const rides = [], stdio = ['ignore', 'pipe', 'pipe'], env = { ...process.env }; let out = '', err = '';
+  if (args[0] === 'tools/rides.mjs' || args[0] === './tools/rides.mjs') {
+    // Keep the ride names and their faults together, independent of progress messages and completion order.
+    stdio.push('ipc');
+    env.TSE_TRY_RIDES = early ? '1' : '';
+    env.TSE_RETRY_RIDES = retry ? JSON.stringify(retry) : '';
+  }
+  const p = spawn(program, args, { cwd, stdio, env });
+  p.on('message', (r) => rides.push(r));
+  p.stdout.on('data', (d) => { out += d; process.stdout.write(d); });
+  p.stderr.on('data', (d) => { err += d; process.stderr.write(d); });
+  p.on('error', () => done({ code: 1, out, rides, broke: true }));
+  p.on('close', (code) => done({ code: code ?? 1, out, rides, broke: crashed(code, err) }));
+});
+
+// Only the dispatcher is new on a named retry. Each ride, including its limits, comes from the older game.
+async function retry(command, at, rides) {
+  rmSync(`${at}/tools`, { recursive: true, force: true });
+  git('-C', at, 'restore', '--source=HEAD', '--worktree', '--', 'tools');
+  if (!rides.length) return run(command, at);
+  cpSync('tools/rides.mjs', `${at}/tools/rides.mjs`);
+  return run(command, at, { retry: rides.map((r) => r.ride) });
+}
+
+// An absent ride gives no evidence either way. Exclude only its own reports, once each, and always show them.
+function comparable(wrong, proposed, previous, other) {
+  const lines = wrong.slice(), notes = [];
+  for (const [k, older] of previous.entries()) {
+    if (!older.missing) continue;
+    const { ride, faults } = proposed[k], name = ride.join(' ');
+    if (older.ride.join(' ') !== name) throw new Error(`Missing result for ${name}.`);
+    notes.push(`note  No previous ride for ${name} on ${other}. ${faults.join(' / ') || 'No faults reported.'}`);
+    for (const line of faults) {
+      const i = lines.indexOf(line);
+      if (i >= 0 && !NEVER.test(line)) lines.splice(i, 1);
+    }
+  }
+  return { lines, notes };
+}
+
 // the version that this one is built on. GitHub checks a pull request already put together with main, so there it is the first parent
 function base(online) {
   if (online) return process.env.AGAINST;
@@ -91,16 +131,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         if (existsSync('dist')) { if (online) { const f = `${at}/public/places.json`; writeFileSync(f, JSON.stringify(samePlaces(JSON.parse(readFileSync('public/places.json', 'utf8')), JSON.parse(readFileSync(f, 'utf8'))), null, 2)); }
           for (const c of [...online ? [['node', 'tools/apply-places.mjs', 'before']] : [], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
         sameChecks(at);
-        let result = await run(command, at), why = unfinished(result);
+        let result = await run(command, at, { early: true }), why = unfinished(result);
         if (why) {
           console.log(`note  On ${other}, ${why}. See the error above. Retrying once with its own checks.`);
-          rmSync(`${at}/tools`, { recursive: true, force: true });
-          git('-C', at, 'restore', '--source=HEAD', '--worktree', '--', 'tools');
-          result = await run(command, at); why = unfinished(result);
+          result = await retry(command, at, here.rides); why = unfinished(result);
           if (why) throw new Error(`With its own checks, ${why} on ${other}. See the output above for ${command.join(' ')}.`);
         }
-        const mine = made(wrong, wrongIn(result.out));
-        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
+        const { lines, notes } = comparable(wrong, here.rides, result.rides, other);
+        const mine = made(lines, wrongIn(result.out));
+        if (mine.length) console.log(`\n${mine.length} of them come from this change:\n${mine.join('\n')}`);
+        else if (notes.length) console.log('No comparable fault has become worse. These rides could not be measured:');
+        else console.log(`\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`);
+        for (const note of notes) console.log(note);
+        process.exitCode = mine.length ? 1 : 0;
       } catch (e) {
         console.error(`Couldn't compare with ${other}. ${e.message}`); process.exitCode = 1;
       } finally { tried(() => git('worktree', 'remove', '--force', at)); }

@@ -14,14 +14,34 @@ import { JOBS } from './world-checks.mjs';
 export const share = (all, part) => { const [k, n] = part.split('/').map(Number); if (!(k >= 1 && k <= n)) throw new Error(`--part must look like 2/6, not ${part}`); return all.filter((_, i) => i % n === k - 1); };
 
 export async function ride(tell, part = '1/1') {
-  const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`) && built(c)), queue = share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part), said = queue.map(() => ''); let next = 0, over = 0;
+  const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`) && built(c));
+  // Adding one ride shifts every later part. On retry use the names actually run on the proposed game.
+  const retry = process.send && process.env.TSE_RETRY_RIDES, early = process.send && process.env.TSE_TRY_RIDES === '1';
+  const queue = retry ? JSON.parse(retry) : share(cities.flatMap((city) => Object.keys(JOBS).map((job) => [job, city])), part);
+  if (retry) for (const [, city] of queue) if (!cities.includes(city)) throw new Error(`No built city for ${city}.`);
+  const said = queue.map(() => ''), running = new Set(); let next = 0, over = 0, stopped = false;
   await Promise.all(Array.from({ length: Math.min(availableParallelism(), queue.length) }, async () => {
-    while (next < queue.length) {
-      const k = next++, t0 = Date.now();
-      said[k] = await new Promise((done) => execFile(process.execPath, ['tools/world-checks.mjs', ...queue[k]], { maxBuffer: 1e8 }, (error, out, err) => done((console.error(`      ${++over} of ${queue.length} rides and walks done: ${queue[k].join(' ')}, ${Math.round((Date.now() - t0) / 1e3)} s`), error) ? `${out}WRONG ${queue[k].join(' ')} stopped with an error\n${err}` : out)));
+    while (!stopped && next < queue.length) {
+      const k = next++, t0 = Date.now(), [job, city] = queue[k];
+      if (retry && !Object.hasOwn(JOBS, job)) { said[k] = null; continue; }
+      said[k] = await new Promise((done) => {
+        const child = execFile(process.execPath, ['tools/world-checks.mjs', job, city], { maxBuffer: 1e8 }, (error, out, err) => {
+          running.delete(child); if (stopped) return done('');
+          console.error(`      ${++over} of ${queue.length} rides and walks done: ${job} ${city}, ${Math.round((Date.now() - t0) / 1e3)} s`);
+          // Only the first attempt on the comparison game can be discarded in favour of a retry.
+          if (error && early) { stopped = true; for (const other of running) other.kill('SIGKILL'); }
+          done(error ? `${out}\nWRONG ${job} ${city} stopped with an error\n${err}` : out);
+        });
+        running.add(child);
+      });
     }
   }));
-  for (const text of said) { process.stdout.write(text); for (const line of text.split('\n')) if (/^(ok   |WRONG) /.test(line)) tell(line.startsWith('ok'), line); }
+  for (const [k, text] of said.entries()) {
+    const lines = (text ?? '').split('\n');
+    process.send?.({ ride: queue[k], missing: text === null, faults: lines.filter((l) => l.startsWith('WRONG ')).map((l) => l.trimEnd()) });
+    if (text) process.stdout.write(text);
+    for (const line of lines) if (/^(ok   |WRONG) /.test(line)) tell(line.startsWith('ok'), line);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
