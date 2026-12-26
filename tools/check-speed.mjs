@@ -11,9 +11,10 @@ import { createServer } from 'node:http';
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, normalize } from 'node:path';
+import { FIRST, limitsOf, measured } from './limits.mjs';
 import { builtProgram } from './program-size.mjs';
 
-const root = new URL('..', import.meta.url).pathname, dist = resolve(process.env.DIST || join(root, 'dist')), LIMIT = JSON.parse(readFileSync(join(root, 'tools/limits.json'))).speed, fps = process.argv.includes('--fps');
+const root = new URL('..', import.meta.url).pathname, dist = resolve(process.env.DIST || join(root, 'dist')), LIMIT = limitsOf(FIRST).speed, fps = process.argv.includes('--fps');
 const after = (flag) => { const i = process.argv.indexOf(flag); return i < 0 ? null : process.argv[i + 1]; }, SAVE = after('--save'), AGAINST = after('--against');
 const city = process.argv.slice(2).find((a, i, all) => !a.startsWith('-') && !/^--(save|against)$/.test(all[i - 1])) || 'vancouver', { route, pressed = [] } = JSON.parse(readFileSync(join(root, `cities/${city}/city.json`)));      // pressed: places that were slow once, each with one view: name, x, y, compass heading in degrees
 const DEVICES = { laptop: { width: 1440, height: 900, quality: 'high', dpr: 2 }, phone: { width: 844, height: 390, quality: 'low', dpr: 3, mobile: true, touch: true }, memory: { width: 844, height: 390, quality: 'low', dpr: 3, mobile: true, touch: true } };      // memory: what the page of a phone holds, for a phone's browser closes a page that takes too much. With a touch screen, for only then the game takes it for a phone, and held sideways, as it is played: that way more of a street is in view
@@ -110,16 +111,16 @@ async function memory() {
 }
 const results = [], numbers = {}, RIDES = ['laptop', 'phone'], held = fps ? [] : await memory(); if (fps) for (const d of RIDES) results.push(await measure(d)); else results.push(...await Promise.all(RIDES.map(measure)));      // one at a time when timing
 await steady(); server.close();
-for (const [what, value, key] of held) { const limit = LIMIT.memory[key], ok = value <= limit; if (!ok) wrong++; numbers[`phone's memory: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} phone's memory: ${+value.toFixed(2)} ${what}, limit ${limit}`); }
+for (const [what, value, key] of held) { const limit = LIMIT.memory[key], ok = value <= limit; if (!ok) wrong++; numbers[`phone's memory: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} phone's memory: ${+value.toFixed(2)} ${what}, limit ${limit}${measured(limit, value)}`); }
 for (const { name, spots, geometryMB, programMB, all, broken, hungry } of results) {
   if (hungry.length) wrong++; console.log(`${hungry.length ? 'WRONG' : 'ok   '} ${name}: ${hungry.length} kinds of shapes that don't fit their material${hungry.length ? `: ${hungry.join('; ').slice(0, 300)}` : ''}`);
   if (broken.length) wrong++; console.log(`${broken.length ? 'WRONG' : 'ok   '} ${name}: ${broken.length} materials that the graphics card refuses${broken.length ? `: ${broken.join('; ').slice(0, 300)}` : ''}`);
   const top = (k) => all.reduce((a, b) => b[k] > a[k] ? b : a), t = top('triangles'), c = top('calls');
-  for (const [what, value, limit, at] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB]]) {
-    const ok = value <= limit; if (!ok) wrong++; numbers[`${name}: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${+value.toFixed(2)} ${what}${at ? `, at most, at ${at}` : ''}, limit ${limit}`);
+  for (const [what, value, limit, at, mark] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where, measured(LIMIT[name].triangles, t.triangles)], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB]]) {
+    const ok = value <= limit; if (!ok) wrong++; numbers[`${name}: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${+value.toFixed(2)} ${what}${at ? `, at most, at ${at}` : ''}, limit ${limit}${mark ?? measured(limit, value)}`);
   }
   // these may not get heavier than they are: most rides that felt slow went through a park
-  for (const { what, triangles, calls, ms } of spots) { const l = LIMIT[name].pressed?.[what], ok = !l || triangles / 1e6 <= l[0] && calls <= l[1]; if (!ok) wrong++; numbers[`${name}: million triangles at ${what}`] = +(triangles / 1e6).toFixed(2); numbers[`${name}: draw calls at ${what}`] = calls; console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${(triangles / 1e6).toFixed(2)} million triangles and ${calls} draw calls at ${what}${l ? `, limits ${l[0]} and ${l[1]}` : ''}${fps ? `, ${ms.sort((a, b) => a - b)[ms.length >> 1].toFixed(1)} ms a picture` : ''}`); }
+  for (const { what, triangles, calls, ms } of spots) { const l = LIMIT[name].pressed?.[what], ok = !l || triangles / 1e6 <= l[0] && calls <= l[1]; if (!ok) wrong++; numbers[`${name}: million triangles at ${what}`] = +(triangles / 1e6).toFixed(2); numbers[`${name}: draw calls at ${what}`] = calls; console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${(triangles / 1e6).toFixed(2)} million triangles and ${calls} draw calls at ${what}${l ? `, limits ${l[0]} and ${l[1]}${measured(l[0], triangles / 1e6)}${measured(l[1], calls)}` : ''}${fps ? `, ${ms.sort((a, b) => a - b)[ms.length >> 1].toFixed(1)} ms a picture` : ''}`); }
   if (fps) { const ms = all.flatMap((a) => a.ms).sort((a, b) => a - b), p = (q) => ms[Math.floor(ms.length * q)]; console.log(`time  ${name}: ${(1000 / p(.5)).toFixed(0)} frames a second usually, ${(1000 / p(.95)).toFixed(0)} in the slowest places. Screen as on a ${name}, but on your own graphics card`); }
 }
 const { start, parts } = builtProgram(dist); numbers['program at the start, KB'] = +start.toFixed(1); numbers['program that loads later, KB'] = +parts.reduce((n, [, kb]) => n + kb, 0).toFixed(1);

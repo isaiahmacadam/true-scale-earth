@@ -49,8 +49,18 @@ test('every place that somebody may name has a page with how far it is and what 
   assert.match(at('Commercial Drive, Vancouver'), /joins the map once[\s\S]+commercial-drive\.05-grandview-park\.txt/); assert.match(at('Gastown, Vancouver'), /on the map already/); assert.match(at('Seattle'), /seattle\.data-check\.txt/); assert.equal(list.match(/^- /gm).length, Object.keys(files).filter((f) => f.includes('/place.')).length);
   assert.match(files['for-agents/vancouver.commercial-drive.05-grandview-park.txt'], /## Done when/);
 });
+test('whatever somebody has to give, there is a way in: a little, a lot, another city, or having to stop', () => {
+  for (const say of [/I have lots of usage, you choose/, /ten minutes/, /I want to start Victoria/, /I have to stop/, /--give carry-on/, /label%3Acarry-on/, /when-you-have-to-stop/]) assert.match(start, say); assert.match(start, /shows? only on their own computer/, 'honest about what a new city shows');
+  assert.ok(start.length < 40000, `llms.txt has ${start.length} characters`); const sessions = files['for-agents/sessions.txt']; assert.match(sessions, /label%3Acarry-on/); assert.match(sessions, /reaches every city at once/); assert.match(files['for-agents/questions-vancouver.txt'], /^## Why a building differs/m);
+  assert.match(files['for-agents/victoria.data-check.txt'], /where-to-look-and-what-to-find-out[\s\S]+nothing of it can be seen in the game yet/); const guide = readFileSync('docs/BUILD_A_CITY.md', 'utf8'); for (const h of ['### Where to look, and what to find out', '### The first streets, in four parts']) assert.ok(guide.includes(h)); assert.ok(readFileSync('packs/README.md', 'utf8').includes('## When you have to stop'));
+});
 test('links to files of the project lead to files that are there', () => {
   for (const text of Object.values(files)) for (const [, f] of text.matchAll(/raw\.githubusercontent\.com\/[\w-]+\/[\w-]+\/main\/([\w./-]+\w)/g)) assert.ok(readFileSync(f, 'utf8').length, f);
   for (const [, f] of start.matchAll(/template=([\w-]+\.yml)/g)) assert.ok(readFileSync(`.github/ISSUE_TEMPLATE/${f}`, 'utf8').length);
   for (const id of ['ask', 'answer', 'link', 'date', 'model']) assert.match(readFileSync('.github/ISSUE_TEMPLATE/answer.yml', 'utf8'), new RegExp(`id: ${id}\\n`));
+});
+test('an agent finds the terms wherever it looks, says nothing while they are kept, and speaks up when something would break them', () => {
+  const part = readFileSync('AGENTS.md', 'utf8').split('## When somebody uses our work in a project of their own')[1].split('\n## ')[0], short = start.split("## Your person wants to use our work")[1].split('\n## ')[0];
+  for (const t of [part, short]) { assert.match(t, /Created by Isaiah Macadam/); assert.match(t, /under the same licence/); assert.match(t, /only for themselves/); assert.match(t, /not presented as official/); assert.match(t, /don't bring it up/); assert.match(t, /leave that part undone/i); }
+  assert.match(part, /Speak up when something they want to publish would break one/); assert.equal(readFileSync('CLAUDE.md', 'utf8').trim(), '@AGENTS.md', 'one home for the rules, for agents that only read this file too');
 });

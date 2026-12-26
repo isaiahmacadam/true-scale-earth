@@ -4,7 +4,7 @@
 import { CREDIT as SHOWN } from '../src/ui/credit.js';
 // The one comment that the finished files of the program carry: who made it, the licence and the source.
 import { AUTHOR, SOURCE } from '../src/settings.js';
-export const CREDIT = `/*! True Scale Earth. Created by ${AUTHOR}. Copyright 2026 ${AUTHOR} and contributors. AGPL-3.0-or-later, this credit has to stay: ${SOURCE} */\n`;
+export const CREDIT = `/*! True Scale Earth. Created by ${AUTHOR}. Copyright 2026 ${AUTHOR} and contributors. AGPL-3.0-or-later with additional terms, this credit has to stay: ${SOURCE} */\n`;
 const COMMENT = /(?<![:'"/\\])\/\/[^\n`"$]*(?=\n)/g;
 // The same goes for the tabs at the start of the lines of a shader, also in those of three.js: their words stay, so that they are still found.
 export const strip = (code) => code.replace(COMMENT, '').replace(/\n[ \t]+/g, '\n');

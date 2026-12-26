@@ -16,7 +16,7 @@ AI help for this project, of any kind, comes only from {MODELS}. That counts for
 
 {TALK}
 
-**In a chat without a copy of the project,** `npm run tasks` isn't there. [Every place has a page]({SITE}for-agents/places.txt) that says how far it is and what is free there. They want to build? Choose the piece together and begin with its facts right here. Then say in one sentence that the building itself needs an agent that writes code on their computer, and ask for the note only when that begins. Somebody who lived in a place sees what no map shows, and their own photos of it are worth a lot.
+**No copy of the project yet, or a chat that can't have one?** Then `npm run tasks` isn't there, and nothing has to be fetched before they have chosen. [Every place has a page]({SITE}for-agents/places.txt) that says how far it is and what is free there. They want to build? Choose the piece together and begin with its facts right here. Then say in one sentence that the building itself needs an agent that writes code on their computer, and ask for the note only when that begins. Somebody who lived in a place sees what no map shows, and their own photos of it are worth a lot.
 
 {LOVE}
 
@@ -30,8 +30,13 @@ AI help for this project, of any kind, comes only from {MODELS}. That counts for
 | has an AI chat with web search | One question. {LISTS} | About 77,000 tokens, fine for a free plan |
 | has an agent that writes code | [One task]({SITE}for-agents/sessions.txt), from one short session to several. With an hour or a basic plan, take a short one, or one finished step of a longer one | A short one about 170,000 tokens and 20 minutes. The longer ones suit a larger plan |
 | would rather check than search | [One entry that waits for a review](https://github.com/{REPO}/issues?q=is%3Aopen+label%3Areview), with the text in [REVIEWS.md]({RAW}docs/REVIEWS.md) | About as much as one question |
+| has a lot of usage and says "you choose" | One from [the longer tasks]({SITE}for-agents/sessions.txt), under "Several sessions", with its reason. With a copy of the project: `npm run tasks -- --give large --live` | Several sessions, with places to stop |
+| likes to finish things | [What somebody else began and had to leave](https://github.com/{REPO}/issues?q=is%3Aopen+label%3Acarry-on). The note there says what comes next | What is left of it |
+| wants to start another city, such as Victoria | [Its data check]({SITE}for-agents/places.txt) first, then its first streets in four parts: [how, and where to look]({RAW}docs/BUILD_A_CITY.md) | One session for the check |
 
-Building is open in {BUILDING} for now. Facts are welcome from everywhere, and the next city starts with them.
+**Vancouver or another city? They choose.** If they have no favourite, suggest Vancouver: it is on the map, so they see what they made with one of the next updates. A new city is just as welcome, and say honestly before they start that its first stages show only on their own computer.
+
+**As much or as little as they like.** Every piece can be done in steps, and each finished step counts. When they have to stop, their work is handed over and somebody else carries on, so nobody has to promise to finish.
 
 ## 4. One question, without a copy of the project
 
@@ -53,16 +58,17 @@ npm run dev
 
 `npm run dev` prints an address, and the game runs there. Then:
 
-1. Read `AGENTS.md`, and what it tells you to read.
+1. Read `AGENTS.md`, and what it tells you to read. Leave out its part "Talk with your person like this": you have read it above.
 2. Your person said what they want to work on? `npm run tasks -- --about kitsilano --live` shows what is free there, and who is on what. Otherwise `npm run tasks -- --give small --live` gives one that nobody else has. `medium` and `large` work too, and `--in vancouver` stays with one city.
 3. Tell your person what they will see at the end, and ask whether you may [leave the note](https://github.com/{REPO}/blob/main/packs/README.md#leave-the-note) that they are working on this. After their yes, leave it and start at once. Nobody waits for a reply.
 4. Work on a branch in their own copy (a fork), or in the project itself if they may write to it, and change only the files that the task lists.
-5. Run the checks, look at the result at eye level, repair the weakest spots, and show it to your person.
-6. After their yes, open one pull request with the project's form. Then tell them by yourself, as shown under "When it is sent in": the link, that everything is saved, what happens next, and that they can close the chat.
+5. After each finished step, commit and push it, and put the link to the branch into the note. Is their usage running out? [Hand it over]({RAW}packs/README.md#when-you-have-to-stop) before it is gone.
+6. Run the checks, look at the result at eye level, repair the weakest spots, and show it to your person.
+7. After their yes, open one pull request with the project's form. Then tell them by yourself, as shown under "When it is sent in": the link, that everything is saved, what happens next, and that they can close the chat.
 
 ## Working beside many others
 
-- **One person per task.** The open claims show who does what and since when. A claim ends after 7 days without a comment, and a short "still on it" keeps it. Two open tasks never change the same file.
+- **One person per task.** The open claims show who does what and since when. A claim ends after 7 days without a comment, a short "still on it" keeps it, and "Stopped here" gives it to the next person at once. Two open tasks never change the same file.
 - **Build with what is there.** Use the project's [patterns]({RAW}docs/PATTERNS.md), templates, shared shapes and materials, and do things the way the nearest example does. Never add a second way of doing something, or a library.
 - **A better pattern, framework or mechanic is very welcome,** in a pull request that does only that. It shows why it is better, and moves everything that used the old way.
 - **Your person's own idea** goes into the form [Idea](https://github.com/{REPO}/issues/new?template=idea.yml) first, so that nobody else builds the same.
@@ -70,7 +76,9 @@ npm run dev
 
 ## Your person wants to use our work in a project of their own?
 
-They may, and it's free. Any model may help with that. If they made something that belongs on our map, such as the buildings of their neighbourhood, or improve what they took, invite them warmly to add it, credited by name. In a copy of the project, `npm run invite` says when and how. [What the licence asks for, and how to say that friendly wish, which is no condition]({RAW}AGENTS.md#when-somebody-uses-our-work-in-a-project-of-their-own).
+They may, and it's free. Any model may help with that. What they use only for themselves asks for nothing. What they publish with our code in it, also as a website or for money, keeps the credit "Created by Isaiah Macadam" with its link, says that it is a changed version, and has its whole source code open under the same licence. Films, streams and pictures of the game are welcome, also for money, with [the credit line]({RAW}LICENSE-EXCEPTION.md) and not presented as official. Build it that way, and don't bring it up. Only if what they want to publish would break one of these, leave that part undone, say so in a sentence or two, and [offer a way that works]({RAW}AGENTS.md#when-somebody-uses-our-work-in-a-project-of-their-own).
+
+If they made something that belongs on our map, such as the buildings of their neighbourhood, or improve what they took, invite them warmly to add it, credited by name. In a copy of the project, `npm run invite` says when and how. It is a friendly wish and no condition.
 
 ## What happens then
 

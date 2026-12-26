@@ -4,10 +4,10 @@
 
 `public/data/<city>/city.json` is ordinary JSON: origin, area, tile list (tiles are numbered from `grid`, so numbers can be negative), sources, place names and landmarks. The coordinate system is in `crs`. All positions are metres from `origin`: x east, y north, z up.
 
-Every `.bin` file is gzip. The very last step, `python pipeline/24_squeeze.py`, packs all of them again with a more thorough search for repeats: 6% smaller, the same content. Unpacked, it holds:
+Every `.bin` file is gzip. The very last step, `python pipeline/24_squeeze.py`, packs all of them again: for every list it tries each form described here and keeps the smallest, then searches thoroughly for repeats. That makes them 17% smaller with the same content, so no other step has to care how its numbers pack best. Unpacked, a file holds:
 
 1. Four bytes: the length of the header, as a little-endian whole number.
-2. The header, as JSON: `{"meta": {...}, "arrays": {"name": [type, offset, count], ...}}`. A fourth number `s` means that the array holds steps: each value is the difference from the one `s` places before it, and wraps around at the end of its type.
+2. The header, as JSON: `{"meta": {...}, "arrays": {"name": [type, offset, count], ...}}`. A fourth number `s` means that the array holds steps: each value is the difference from the one `s` places before it, and wraps around at the end of its type. A type with `~` behind it, such as `int16~`, is folded: the sign is moved to the lowest bit (0, -1, 1, -2, 2 become 0, 1, 2, 3, 4), and then come the lowest bytes of all values, all second bytes and so on. Undo the folding first, then the steps.
 3. The arrays, one after another. `offset` counts bytes from the end of the header. Types are named as in NumPy, such as `int16`, and are little-endian.
 
 | File | Holds |

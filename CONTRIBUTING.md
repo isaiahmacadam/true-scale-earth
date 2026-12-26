@@ -100,7 +100,7 @@ Read level 3 of [DECISIONS.md](DECISIONS.md) and the rows of level 2 about your 
 | `npm run check -- --as-on-main` | checks pictures, sources, names and sizes, then rides through the whole city | 20 minutes |
 | `npm run speed` | counts what the graphics card has to draw | 5 minutes |
 
-While you work, `npm run check -- --as-on-main --no-rides` leaves out the rides and takes about a minute. If you changed only texts, sounds or tests, that and `npm test` are enough, and the rest runs on GitHub.
+While you work, `npm run check -- --as-on-main --no-rides` leaves out the rides and takes 5 to 10 minutes on a small computer. For a long time it says nothing while it walks to every dock, so let it run. If you changed only texts, sounds or tests, that and `npm test` are enough, and the rest runs on GitHub.
 
 The same checks run by themselves on every pull request, free of charge. `main` still has some faults, and you are only stopped by what is new or has become worse. To see the same on your computer, put `node tools/on-main.mjs` in front, as in `node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides`. When something is found, it runs the check on `main` too and names only what comes from your change. A pull request is read once the rest passes. Other contributors and trusted helpers decide, not one person: [Who lets what in](docs/REVIEWS.md) says how many have to agree. Please review one entry for each one that you send. A submission that skips this list may be closed, with a short note on what is missing.
 
@@ -229,7 +229,7 @@ A fault that you see and no check finds needs [a new check](docs/COMMON_FAULTS.m
 
 ## Make a better model
 
-People, cars, boats, the seaplane, the helicopter, the bike and scooter, dogs, sea animals, trees and street furniture can all be replaced by something better. People and cars need it most. Each kind is a slot in [tools/models.json](tools/models.json): which files it has, what has to keep working, and how many triangles it may have.
+People, cars, boats, the seaplane, the helicopter, the bike and scooter, dogs, sea animals, trees and street furniture can all be replaced by something better. `npm run tasks -- --give large --live` picks one that is free and says why it is worth the time. Each kind is a slot in [tools/models.json](tools/models.json): which files it has, what has to keep working, and how many triangles it may have.
 
 1. Claim the task for that kind in [packs/game/tasks/](packs/game/tasks/), one kind at a time.
 2. Change only the files of the slot, and keep the names that they export. The new model then shows up everywhere in the game.
@@ -298,7 +298,7 @@ Some steps still contain rules made for Vancouver, such as which neighbourhoods 
 
 Go ahead. It is free, also for paid work, and you don't have to ask.
 
-**What the licences ask for:** the credit "Created by Isaiah Macadam" stays where people can see it, with its link, and your version says that it is a changed one. If you publish something with our code in it, also as a website, its whole source code is open to its users under the same licence, not only the part that came from here. So whoever buys it may pass it on. A game engine such as Unreal or Unity is excepted. City data that you changed and publish is shared under its own licence. What you use only for yourself asks for nothing. The exact words count: [code](LICENSE), [two additional terms](LICENSE-EXCEPTION.md), [city data](LICENSE-DATA.md). Models of public artworks, and what others made, are listed in [CREDITS.md](CREDITS.md).
+**What the licences ask for:** the credit "Created by Isaiah Macadam" stays where people can see it, with its link, and your version says that it is a changed one. If you publish something with our code in it, also as a website, its whole source code is open to its users under the same licence, not only the part that came from here. So whoever buys it may pass it on. A game engine such as Unreal or Unity is excepted. City data that you changed and publish is shared under its own licence. Films, streams and pictures of the game are welcome, also for money, with a credit line and not presented as official. What you use only for yourself asks for nothing. The exact words count: [code](LICENSE), [additional terms](LICENSE-EXCEPTION.md), [city data](LICENSE-DATA.md). Models of public artworks, and what others made, are listed in [CREDITS.md](CREDITS.md).
 
 **What we'd love, and nobody has to do:** did you make something better, such as a smoother wave or a truer tree? Send it back here, so that everyone who builds on it gets it too. And did you build something that belongs on our map, such as the houses of your own street? We'd love to have it, and you'd be credited by name. Your agent may offer that, and prepare it for you. It is a friendly question and no more. Whoever has given something, or says no, isn't asked again. To remember that, your agent keeps a small file, `.invite.json`, in your copy of the project. It is never sent anywhere, and you can delete it.
 

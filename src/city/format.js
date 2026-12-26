@@ -5,15 +5,20 @@ import { again } from '../core/patient.js'; import { HOME, MIRROR } from '../set
 const TYPES = { uint8: Uint8Array, int8: Int8Array, uint16: Uint16Array, int16: Int16Array, uint32: Uint32Array, int32: Int32Array, float32: Float32Array };
 
 export function parse(buffer) {
-  const n = new DataView(buffer).getUint32(0, true);
-  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n)));
-  const out = { meta: head.meta };
+  const n = new DataView(buffer).getUint32(0, true), out = {};
+  const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buffer, 4, n))); out.meta = head.meta;
   for (const [k, [type, offset, length, step]] of Object.entries(head.arrays)) {
-    let a = new TYPES[type](buffer, 4 + n + offset, length);
-    if (step) { a = a.slice(); for (let i = step; i < length; i++) a[i] += a[i - step]; }      // stored as steps from the value before; wraps around like the way there
+    const [kind, tight] = type.split('~'); let a = new TYPES[kind](buffer, 4 + n + offset, length); if (tight != null) a = loosen(a); else if (step) a = a.slice();
+    if (step) for (let i = step; i < length; i++) a[i] += a[i - step];      // stored as steps from the value before; wraps around like the way there
     out[k] = a;
   }
   return out;
+}
+// A type with ~ behind it: the first bytes of all values, then all second ones and so on, and the sign of a value in its lowest bit. Packs far smaller, for most first bytes are 0 then
+export function loosen(a) {
+  const w = a.BYTES_PER_ELEMENT, n = a.length, b = new Uint8Array(a.buffer, a.byteOffset, n * w), o = new a.constructor(n);
+  for (let i = 0; i < n; i++) { let v = 0; for (let j = w; j--;) v = v << 8 | b[j * n + i]; o[i] = v >>> 1 ^ -(v & 1); }
+  return o;
 }
 
 export const EXT = import.meta.env?.VITE_DATA_EXT || 'bin';

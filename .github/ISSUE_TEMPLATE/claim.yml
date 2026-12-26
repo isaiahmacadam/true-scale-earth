@@ -10,7 +10,7 @@ body:
     id: task
     attributes:
       label: Task
-      description: As shown by "npm run tasks" or on the Contribute page. For a new city, write "new city" and its name.
+      description: As shown by "npm run tasks" or on the Contribute page. For a new city that is on the list, "victoria/data-check". Otherwise write "new city" and its name.
       placeholder: vancouver/commercial-drive/01-facts-north
     validations: { required: true }
   - type: input
@@ -37,5 +37,5 @@ body:
       options:
         - label: I checked that nobody else has claimed this in the last 7 days.
           required: true
-        - label: I will look at the result myself, and I know that my claim ends after 7 days without a comment.
+        - label: I will look at the result myself, and I know that my claim ends after 7 days without a comment from me, or as soon as I write "Stopped here".
           required: true
