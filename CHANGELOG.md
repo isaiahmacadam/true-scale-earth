@@ -9,6 +9,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
 - The drone has a pause: with P, Esc or the button at the top, and you fly on from the same spot. Settings, time and weather are in reach up there too, so you can switch the frame rate on. Esc used to end the flight, now V does.
 - While you write a report, nothing behind it can be pressed. The pause button used to let the ride go on there. And a pause stays silent when you come back from another tab.
+- A key or finger still down when a menu, the map or a pause opens does nothing more until you press again. It used to go on behind it.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.

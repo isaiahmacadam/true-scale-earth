@@ -56,7 +56,7 @@ export class UI {
   // the buttons that only a finger needs: the menu, the vehicle button and its row
   fingers() {
     const t = this.q('.tools'), menu = this.q('.menu'), kind = this.q('.kind'), noise = this.q('.noise'); this.shutAll = (but) => { if (but !== 't') { t.classList.remove('open'); menu.setAttribute('aria-expanded', 'false'); this.q('.touch').classList.remove('away'); } if (but !== 'm') { this.q('.more').classList.remove('open'); kind.setAttribute('aria-expanded', 'false'); } };
-    this.menu = (on) => { t.classList.toggle('open', on); this.shutAll('t'); menu.setAttribute('aria-expanded', String(on)); this.q('.touch').classList.toggle('away', on); }; menu.onclick = () => this.menu(!t.classList.contains('open')); kind.onclick = () => { this.shutAll('m'); kind.setAttribute('aria-expanded', String(this.q('.more').classList.toggle('open'))); this.row(); };
+    this.menu = (on) => { if (on) this.on.panel?.(); t.classList.toggle('open', on); this.shutAll('t'); menu.setAttribute('aria-expanded', String(on)); this.q('.touch').classList.toggle('away', on); }; menu.onclick = () => this.menu(!t.classList.contains('open')); kind.onclick = () => { this.shutAll('m'); kind.setAttribute('aria-expanded', String(this.q('.more').classList.toggle('open'))); this.row(); };
     t.addEventListener('click', (e) => { if (!e.composedPath().includes(menu)) this.shutAll(); }); this.q('.home').onclick = () => this.on.recover(); let deaf = false; noise.onpointerdown = () => { deaf = this.on.deaf(); }; noise.onclick = () => { if (!deaf || !this.on.state.sound) this.on.set('sound', !this.on.state.sound); if (this.on.state.sound) this.on.wakeSound(); this.noise(); }; this.noise();       // switched on but not running: the tap starts it
     // Boost is held, and a thumb that slides off it looks around. Jump works the moment it is touched.
     const hold = (b, set, move) => { let id = null; fingers(b, { down: (e) => { if (id !== null) return; id = e.id; b.classList.add('held'); b.from = at(e); b.free = false; set(true, e); }, move: (e) => { if (e.id === id) move?.(e, b); }, up: (e) => { if (e.id !== id) return; id = null; b.classList.remove('held'); set(false); } }); };
@@ -142,6 +142,8 @@ export class UI {
   }
   // whether that row is in sight and a key brought it. G counts only then: not in the row after a flight, or a second press would take off again
   get choosing() { return !!this.picks && !this.q('.ways').matches('.off'); }
+  // that choice is over, and so is the row that offers it
+  unpick() { if (this.picks) { this.picks = false; this.q('.ways').classList.add('off'); } }
   stick(s) { const e = this.q('.stick'); e.hidden = !s; this.q('.pad').classList.toggle('off', !!s); if (s) { e.dataset.gait = s.gait || ''; e.classList.toggle('rim', s.far > 1.28); e.style.left = s.x + 'px'; e.style.top = s.y + 'px'; const k = 36 / Math.max(1, Math.hypot(s.dx, s.dy)); e.lastElementChild.style.transform = `translate(${s.dx * k}px,${s.dy * k}px)`; } }
   hint(t, ms = 5000) { if (this.hush) return; const h = this.q('.hint'); h.textContent = t; h.classList.remove('off'); clearTimeout(this.ht); this.ht = setTimeout(() => h.classList.add('off'), ms); }
   // the keys of what you just got into, in the corner of the eye: rows of [[keys], what they do], or null to take them away
