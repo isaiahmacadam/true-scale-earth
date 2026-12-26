@@ -55,8 +55,8 @@ def narrow(g, wide):
 
 
 def halves(tile, keep=None):
-    """Strips along a street that are lawn at the walk and bare paving at the curb: [(surface, new surface, piece)]. Where the paved half is too narrow for the scan to
-    tell what it is, all of it is lawn. Where it is wider, the scan has seen paving there, and the ribbon of lawn is only the ragged edge of what somebody mapped."""
+    """Strips along a street that are lawn at the walk and bare paving at the curb: [(surface, new surface, piece)]. Estimate the surface from the width.
+    A narrow bare strip may be lawn the scan missed. Along a wider one we assume the mapped lawn extends too far. Bare ground can be unmapped."""
     if "paved" not in tile or tile["paved"].is_empty or "grass" not in tile or tile["grass"].is_empty: return []
     x0, y0, x1, y1 = shapely.total_bounds(np.array(list(tile.values()), object)); rim = shapely.box(x0, y0, x1, y1).boundary
     ribbons = [p for p in narrow(tile["grass"], HALF) if p.area > LEAST]; bare = [p for p in narrow(tile["paved"], CURB) if p.area > 2 and p.intersection(rim).length < 2 * CURB]; near = STRtree(ribbons); out = []

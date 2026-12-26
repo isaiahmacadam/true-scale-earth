@@ -551,7 +551,7 @@ if __name__ == "__main__":
     green = lawns.found(lay["road"], EXT.difference(taken).union(yards_)); lay["grass"] = lay["grass"].union(green); lay["alley"] = lay["alley"].difference(green.intersection(yards_))        # and where nobody has mapped anything, the scan tells lawn from paving
     order = ["road", "bike", "sidewalk", "alley", "path", "plaza", "sand", "turf", "gravel", "forest", "grass"]
     order += ["paved"]
-    lay["paved"] = EXT
+    lay["paved"] = EXT      # estimate: assume paving wherever the earlier surfaces leave ground unclaimed, even where the scan says nothing
     tb = [(tx, ty) for ty in range(int(Y0 - OY), int(Y1 - OY), 400) for tx in range(int(X0 - OX), int(X1 - OX), 400)]
     clipped = {k: shapely.clip_by_rect(g, -1e6, -1e6, 1e6, 1e6) if k == "paved" else g for k, g in lay.items()}
     tj = []
