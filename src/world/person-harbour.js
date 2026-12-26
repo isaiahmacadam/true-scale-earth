@@ -21,7 +21,7 @@ const OLDER=/^(male-adult-0[35]|business-female-02)$/;
 // Nobody sits down in the grass in a suit, and a skirt or a robe has no folds for sitting cross-legged. So neither comes along to a scene there.
 // Whoever plans a scene can say p.easy for the same.
 const GRASS=/^(picnic|sand|sunbath|book|dig|strum|throwDisc|take|bump|set|spike|ready|floor|chase)/;
-const NONE=/^$/,STIFF=/^(female-adult-(06|10|11|15)|business-.*|harbour|coal|ferry|male-adult-(15|19))$/;
+const NONE = /^$/, STIFF = /^(female-adult-(06|10|11|15)|business-.*|harbour|coal|ferry|male-adult-(15|19))$/;
 // On a seat only a skirt, a robe or a long coat is in the way: it would hang down through the wood
 const SKIRT=/^(female-adult-(06|09|10|11|15)|business-female-03|male-adult-(15|19))$/;
 export const face=person=>FACE[person.name]||person.name;
