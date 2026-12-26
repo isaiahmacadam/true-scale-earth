@@ -40,7 +40,7 @@ export function about(name, { regions, tasks, spots: named = [], held = new Map(
   const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [], mine = ours(name, regions);
   if (!words) return { places: [], tasks: [] };
   for (const c of cities) {
-    const names = [c.name, c.id, ...(c.also || [])]; if (c === mine || names.some((n) => has(n, words))) found.push({ id: c.id, name: c.name, names, now: c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || 'city'] });
+    const names = [c.name, c.id, ...(c.also || [])]; if (c === mine || names.some((n) => (c.ours ? ` ${bare(n)} `.includes(` ${bare(name)} `) : has(n, words)))) found.push({ id: c.id, name: c.name, names, now: c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || 'city'] });
     for (const p of c.places || []) if (has(p.name, words) || has(p.id, words)) found.push({ id: `${c.id}/${p.id}`, name: `${p.name}, ${c.name}`, now: NOW[p.state], border: p.border });
   }
   for (const s of named) if (has(s.name, words) && !found.some((f) => has(f.name, plain(s.name.split(',')[0])))) found.push({ id: s.id, name: s.name, now: NOW['under-way'], at: s.at });
