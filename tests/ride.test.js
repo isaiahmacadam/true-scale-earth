@@ -91,8 +91,8 @@ for (const [place, surface, level] of [['kerb', (x) => x > 0 ? .15 : 0, .075], [
   });
 }
 
-function slottedDeck() {
-  const r = rider({ walls: [{ ...wall(25, 4.1), bot: 2.6 }] });
+function slottedDeck(rail = 25) {
+  const r = rider({ walls: [{ ...wall(rail, 4.1), bot: 2.6 }] });
   r.t.surface = (x, y, from) => from >= 2.7 && Math.abs(x - 5) > .15 ? 3 : 0;
   r.place(0, 0, [10, 0], 3); r.v = 15 / 3.6;
   return r;
@@ -114,4 +114,10 @@ test('a clear street under a slit cannot become the last safe spot on the bridge
   assert.equal(r.z, 3); assert.deepEqual(r.good, safe);
   r.city.man.seaLevel = 1; r.t.surface = () => 0; run(r, 1, 0);
   assert.ok(r.lost?.wet); assert.equal(r.lost.z, 3); assert.equal(r.lost.x, safe[0]);
+});
+
+test('the front wheel still meets a railing while the middle is over the slit', () => {
+  const rail = 5.92, r = slottedDeck(rail);
+  run(r, 3, .6, () => assert.ok(r.x + .62 + .34 <= rail + .001, `front of the wheel at ${r.x + .96}`));
+  assert.ok(Math.abs(r.x - 4.96) < .01);
 });
