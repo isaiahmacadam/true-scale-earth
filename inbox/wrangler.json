@@ -7,5 +7,5 @@
   "observability": { "enabled": false },
   "durable_objects": { "bindings": [{ "name": "INBOX", "class_name": "Inbox" }, { "name": "PHOTOS", "class_name": "Photos" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Inbox"] }, { "tag": "v2", "new_sqlite_classes": ["Photos"] }],
-  "vars": { "FROM": "https://truescale.earth https://www.truescale.earth", "TAKES_PHOTOS": "yes" }
+  "vars": { "FROM": "https://truescale.earth https://www.truescale.earth", "TAKES_PHOTOS": "no" }
 }
