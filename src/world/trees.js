@@ -110,7 +110,7 @@ const FIRM = 1.3, THIN = '120., 450.';
 const CALM = '.5';
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
 const STEM = [.040, .052, .044, .038, .042, .042, .088, .065];      // how thick the trunk is where its bark is measured, see pipe() in branches.js, in crown radii
-const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200, OUT = .0044;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. OUT: how far the corners of a picture stand out, for each metre of the way to it. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
+const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200, OUT = .0044, FAST = 12, HOLD = 200, EASE = .05;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. OUT: how far the corners of a picture stand out, for each metre of the way to it. FAST: metres from the list from where on it was a jump. HOLD, EASE: pictures until the line of the models comes back, and by how many metres in each. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
 export function model(kind, seed, leafy = LEAFY) {
@@ -222,7 +222,7 @@ const TRUNK = `vec3 round_ = normalize(rt_ * ln.x + vec3(0., ln.y, 0.) + vTo * s
 export class Trees {
   // wide: dots across the picture of a tree further off. It stands in from 33 m on, where a phone gives a tall tree less than 300 dots of height. fine: finish.js draws the picture, with four samples to a dot
   constructor(renderer, scene, wide = 256, fine = false) {
-    this.wide = wide; this.at = [1e9, 1e9]; this.version = -1; this.reach = 1; this.map = leafTexture();
+    this.wide = wide; this.at = [1e9, 1e9]; this.version = -1; this.reach = 1; this.back = this.hold = 0; this.map = leafTexture();
     this.season = new THREE.DataTexture(table(196), KINDS.length, ROWS * 2, THREE.RGBAFormat, THREE.FloatType); this.season.needsUpdate = true; const year = { uSeason: { value: this.season } };
     const models = VARIANTS.map(([k, s]) => model(k, s));
     // the whole tree leans with the wind, its clusters of leaves shiver on their own. An instance is turned and stretched, so the way it is pushed is turned back into its own measure.
@@ -429,16 +429,27 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1])); L.end();
   }
 
+  // Right before every picture is drawn, for the list itself may be renewed after it. The models never reach further than they are ready around where the camera is by now:
+  // between them and that line the pictures stand in, so nothing thins out, however fast somebody goes. The line gives way at once and comes back slowly, only after
+  // it had room for a while. Otherwise it would go to and fro with every list, and the trees there with it. Other models, as Ultra brings them, can't wait, nor can a jump.
+  within(x, y, up) {
+    const way = () => Math.hypot(x - this.at[0], y - this.at[1], up - this.up); if (this.stocked !== this.near || way() > FAST) this.update(x, y, up);
+    const line = this.full?.shown ?? this.edge, need = Math.max(0, line - this.ready + way());
+    if (need >= this.back) { this.back = need; this.hold = HOLD; } else if (this.hold > 0) this.hold--; else this.back = Math.max(need, this.back - EASE);
+    this.reachU.value = Math.max(0, line - this.back);
+  }
+
   update(x, y, up = 0) {
     this.fall(x, y); this.arrange(x, y);
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
+    if (this.stocked !== this.near || this.level !== this.reach || !(Math.hypot(x - this.at[0], y - this.at[1], up - this.up) <= FAST)) this.back = this.hold = 0; this.level = this.reach;      // after a jump, a setting or other models everything is new, so the line stands where it belongs
     if (this.version !== this.city.version) this.first.instanceCount = 0; this.next = true; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
     VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
     for (const p of this.near.flat()) p.begin();
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
       const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.reachU.value = full?.shown ?? R; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
+    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.edge = full?.shown ?? R; this.reachU.value = Math.max(0, this.edge - this.back); if (full) this.ready = full.plant(list, R + 5) ?? R + 5; else { this.ready = R + 5; for (const [d, tree] of list) this.plant(tree, 0, d < CAST); } this.stocked = this.near;      // the nearest first: what they hide is not worked out
     for (const p of this.near.flat()) p.end(); this.shade.update(this, x, y, up, full ? full.cast ?? R + 5 : Math.min(CAST, most + 5));
   }
 }

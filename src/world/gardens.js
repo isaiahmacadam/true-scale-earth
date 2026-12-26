@@ -10,7 +10,7 @@ import { load } from '../city/format.js';
 import { Kit, kitMaterial } from './kit.js';
 import { Pool } from './scatter.js';
 import { blades, leafMaterial } from './undergrowth.js';
-import { slim } from './slim.js';
+import { slim } from './slim.js'; import { soon } from '../core/bits.js';
 import { green } from './greenery.js';
 
 export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers', 'thicket', 'flowering'];
@@ -112,6 +112,8 @@ function solid() {
 
 export const surfaces = () => [leafy(), solid(), loose({ value: 1 })];
 
+// how far a tile reaches: a long fence begins in it and ends up to 84 m outside
+function reach({ lx, ly, lu, lv }, x, y, S, u, l, L) { let a = 0, b = 0, c = S / u, e = c; for (let i = l; i < L; i++) { const p = lx[i] + lu[i], q = ly[i] + lv[i]; if (p < a) a = p; else if (p > c) c = p; if (q < b) b = q; else if (q > e) e = q; } return [x + a * u, y + b * u, x + c * u, y + e * u]; }
 // A bed and its plants can be in neighbouring tiles. Check what got a place in the pools this time,
 // including on phones without individual blades of grass. A piece of soil is at most 1.35 m long.
 const cell = (x, y) => Math.floor(x / 2) * 65536 + Math.floor(y / 2);
@@ -127,7 +129,7 @@ function planted(places, o) {
   }
   return false;
 }
-const tileDistance = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S));
+const tileDistance = ({ box: [a, b, c, e] }, x, y) => Math.hypot(Math.max(a - x, 0, x - c), Math.max(b - y, 0, y - e));
 
 export class Gardens {
   constructor(scene, { city, terrain, man, low = false }) {
@@ -143,10 +145,10 @@ export class Gardens {
   // the lists of the file, tile by tile
   take(d, name = 'g') {
     const [x0, y0] = this.man.grid || this.man.extent, S = this.man.tile, u = d.meta.unit; let l = 0, t = 0, p = 0; this.d = d;
-    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ d, id: `${name}${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null }); l = L; t = T; p = P; }
+    for (let i = 0; i < d.tiles.length; i += 5) { const [a, b, L, T, P] = d.tiles.subarray(i, i + 5), x = x0 + a * S, y = y0 + b * S; this.tiles.push({ d, id: `${name}${a}_${b}`, x, y, S, u, l: [l, L], t: [t, T], p: [p, P], made: null, box: reach(d, x, y, S, u, l, L) }); l = L; t = T; p = P; }
   }
   // what a city lists by hand (greenery.js), as one more tile: its plants have a width of their own
-  own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S: Math.max(Math.max(...xs) - x, Math.max(...ys) - y), made: null }); this.at = [1e9, 1e9]; }
+  own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); const S = Math.max(Math.max(...xs) - x, Math.max(...ys) - y); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S, made: null, box: [x, y, x + S, y + S] }); this.at = [1e9, 1e9]; }
   height(x, y) { return this.terrain.ground(x, y) + .15; }
   // the pieces of a tile, each at its height, and the walls to run into
   make(t) {
@@ -174,14 +176,14 @@ export class Gardens {
         if (d > R + 60) { if (t.made && d > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; }
         near.push(t);
         if (t.made) continue;
-        if (this.rush) this.make(t);
+        if (this.rush || d < soon.m) this.make(t);      // nobody rides through a fence, so where somebody is right now can't wait
         else {
           const dz = up - this.height(Math.max(t.x, Math.min(x, t.x + t.S)), Math.max(t.y, Math.min(y, t.y + t.S)));
           const rank = priority(Math.hypot(d, dz), Math.hypot(tileDistance(t, px, py), dz));
           if (rank < best) { next = t; best = rank; }
         }
       }
-      if (next) this.make(next);      // at most one new tile per picture
+      if (next) this.make(next);      // of those further off at most one in each picture
     }
     for (const t of near) {
       if (!t.made) { this.at = [1e9, 1e9]; continue; }
