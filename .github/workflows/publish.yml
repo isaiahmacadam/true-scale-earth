@@ -102,8 +102,32 @@ jobs:
           name: pictures-${{ matrix.of }}
           path: pictures
           retention-days: 1
+  # how true the city is, measured on this very version against the laser scan and the city's lists: the page /accuracy/ shows it. Without it the last report stays online
+  accuracy:
+    needs: what
+    if: needs.what.outputs.new
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts && pip install numpy "laspy[lazrs]" requests pyproj scipy "shapely>=2"
+      - run: mkdir -p accuracy && { python tools/accuracy.py vancouver accuracy/accuracy.json || { sleep 60; python tools/accuracy.py vancouver accuracy/accuracy.json; }; }      # once more, because the hosts of the scan and the lists rest now and then
+      - uses: actions/upload-artifact@v7
+        with:
+          name: accuracy
+          path: accuracy
+          retention-days: 1
   build:
-    needs: [what, pictures]
+    needs: [what, pictures, accuracy]
     if: ${{ !cancelled() && needs.what.outputs.go }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -144,6 +168,19 @@ jobs:
           pattern: pictures-*
           merge-multiple: true
           path: dist
+      - uses: actions/download-artifact@v8
+        if: steps.version.outputs.new
+        continue-on-error: true
+        with:
+          name: accuracy
+          path: .cache
+      # the accuracy report and the page for photos, which shares its map. Not measured this time, or going back: both stay as they are on the website
+      - run: if [ -s .cache/accuracy.json ]; then node tools/accuracy-page.mjs dist .cache/accuracy.json; else mkdir -p dist/accuracy dist/photos; for f in accuracy/index.html accuracy/map.json accuracy/numbers.json accuracy/barlow-500.woff2 accuracy/barlow-600.woff2 photos/index.html; do curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done; fi
+        if: steps.version.outputs.ready
+        continue-on-error: true
+        timeout-minutes: 3
+        env:
+          HOME_PAGE: https://truescale.earth/
       # what wasn't made this time stays as it is on the website. Going back makes none, so that it is quick
       - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && jq -r '.[][] | "contribute/look/\(.name).jpg"' "$RUNNER_TEMP/corners.json" > "$RUNNER_TEMP/pictures"; mkdir -p dist/contribute/look; for f in preview.jpg $(cat "$RUNNER_TEMP/pictures"); do [ -s "dist/$f" ] || curl -sf --retry 2 -o "dist/$f" "$HOME_PAGE$f" || echo "$f is missing"; done
         if: steps.version.outputs.ready

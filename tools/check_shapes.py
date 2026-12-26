@@ -38,28 +38,35 @@ def scanned(name):
         return np.column_stack([p.x - ox, p.y - oy, p.z, p.classification]).astype(np.float32)
 
 
-def main():
-    if not conf.get("lidar_base"): print(f"{city} has no laser scan, so its areas can be called \"mapped\" at most."); return 0
-    if not conf["lidar_base"].startswith(OFFICIAL): print("WRONG the laser scan is not from a known official host:", conf["lidar_base"]); return 1
+def compare():
+    """The game beside the scan -> what surface.mjs says about the city; for every building in its list how many metres its middle roof is above the scan, nan
+    where too little of it can be compared; for every point of open ground how far off it is, and its cell; the tops, the ground and the owner of every cell."""
     names = (ROOT / f"cities/{city}" / conf["lidar_tiles"]).read_text().split()
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(5) as pool:
         game = pool.submit(drawn, folder); points = np.concatenate(list(pool.map(scanned, names))); about, top, ground, owner = game.result()
     h, w = top.shape; i, j = np.floor(points[:, 0] - about["extent"][0]).astype(int), np.floor(points[:, 1] - about["extent"][1]).astype(int)
     keep = (i >= 0) & (j >= 0) & (i < w) & (j < h) & (points[:, 2] > -8) & (points[:, 2] < conf.get("z_max", 260)); points, at = points[keep], (j * w + i)[keep]
     scan = np.full(w * h, -np.inf, np.float32); np.maximum.at(scan, at, points[:, 2]); owner, top, ground = owner.ravel(), top.ravel(), ground.ravel()
-
     # the ground, where the scan reached it and nothing is built
-    bare = (points[:, 3] == 2) & (owner[at] == 0); off = np.abs(points[bare, 2] - ground[at[bare]]); share = float((off <= GROUND).mean()); wrong = []
+    bare = (points[:, 3] == 2) & (owner[at] == 0); off = np.abs(points[bare, 2] - ground[at[bare]])
+    # every building: the middle one of its differences, so that a tree or a mast doesn't count
+    cell = np.flatnonzero((owner > 0) & np.isfinite(scan)); cell = cell[np.argsort(owner[cell], kind="stable")]; edge = np.searchsorted(owner[cell], np.arange(len(about["list"]) + 1)); diff = top[cell] - scan[cell]
+    apart = np.array([np.median(diff[edge[b]:edge[b + 1]]) if thing and edge[b + 1] - edge[b] >= 12 else np.nan for b, thing in enumerate(about["list"])])
+    return about, apart, off, at[bare], (top, ground, owner)
+
+
+def main():
+    if not conf.get("lidar_base"): print(f"{city} has no laser scan, so its areas can be called \"mapped\" at most."); return 0
+    if not conf["lidar_base"].startswith(OFFICIAL): print("WRONG the laser scan is not from a known official host:", conf["lidar_base"]); return 1
+    about, apart, off, *_ = compare(); share = float((off <= GROUND).mean()); wrong = []
     print(f"ground: {share:.1%} within {GROUND:g} m of the scan, at least 95% needed")
     if share < .95: wrong.append("ground"); print(f"WRONG {city} open ground that is off the scan: {(1 - share) * 100:.1f}%, limit 5%")
 
-    # every building: the middle one of its differences, so that a tree or a mast doesn't count
-    cell = np.flatnonzero((owner > 0) & np.isfinite(scan)); cell = cell[np.argsort(owner[cell], kind="stable")]; edge = np.searchsorted(owner[cell], np.arange(len(about["list"]) + 1)); diff = top[cell] - scan[cell]
     file = ROOT / f"cities/{city}/exceptions.json"; known = json.loads(file.read_text()) if file.exists() else {"list": []}; rules = [e for e in known["list"] if e["rule"] == "scan"]
     seen = excused = 0; new = []
     for b, thing in enumerate(about["list"]):
-        if not thing or edge[b + 1] - edge[b] < 12: continue
-        seen += 1; d = round(float(np.median(diff[edge[b]:edge[b + 1]])), 1); (x, y) = thing["at"]
+        if not np.isfinite(apart[b]): continue
+        seen += 1; d = round(float(apart[b]), 1); (x, y) = thing["at"]
         if abs(d) <= ROOF: continue
         if any(np.hypot(e["at"][0] - x, e["at"][1] - y) <= 3 and abs(e["value"] - d) <= max(2, abs(e["value"]) * .1) for e in rules): excused += 1
         else: new.append(dict(rule="scan", what=thing["what"], at=[x, y], value=d))
