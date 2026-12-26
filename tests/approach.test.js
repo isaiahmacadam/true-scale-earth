@@ -318,6 +318,13 @@ test('the line between models and pictures of trees does not go to and fro in fl
   }
 });
 
+test('a saved picture has the trees of the one on screen, and after a jump or another setting the line stands where it belongs at once', () => {
+  const { trees } = grove(new Float32Array([500, 0, 0, 1, 10, 0]), 1); let x = 0; const on = (to, reach = trees.reach) => { if (reach !== trees.reach) { trees.reach = reach; trees.version = -1; trees.update(x, 0, 30); } x = to; if (x - trees.at[0] > 20) trees.update(x, 0, 30); trees.within(x, 0, 30); const seen = trees.reachU.value; trees.update(x, 0, 30); assert.equal(trees.reachU.value, seen, 'drawn once more after looking round'); return seen; };
+  const fly = () => { for (let i = 0; i < 40; i++) on(x + 7.5); assert.ok(on(x + 7.5) < 60); };
+  fly(); assert.equal(on(x + 900), 62, 'a jump'); fly(); assert.equal(on(x, .8), 62 * .8, 'a lower setting'); trees.reach = .8; for (let i = 0; i < 40; i++) on(x + 7.5); assert.equal(on(x, 1), 62, 'and a higher one');
+  fly(); trees.swap(); assert.equal(on(x), 62, 'other models'); fly(); trees.within(x + 900, 0, 30); assert.equal(trees.reachU.value, 62, 'a jump that nothing looked round after');
+});
+
 test('in dense woods the drone knows how far out no model is missing', () => {
   let n = 0; const a = new Aloft({ near: [], plant() { n++; } }, 220); a.on('phone'); a.most = 40;
   const woods = Array.from({ length: 400 }, (_, i) => [30 + i * .5, null]); const R = a.fit(woods), ready = a.plant(woods, R + 5);

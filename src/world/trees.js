@@ -442,13 +442,14 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
   update(x, y, up = 0) {
     this.fall(x, y); this.arrange(x, y);
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
+    if (this.stocked !== this.near || this.level !== this.reach || !(Math.hypot(x - this.at[0], y - this.at[1], up - this.up) <= FAST)) this.back = this.hold = 0; this.level = this.reach;      // after a jump, a setting or other models everything is new, so the line stands where it belongs
     if (this.version !== this.city.version) this.first.instanceCount = 0; this.next = true; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
     VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
     for (const p of this.near.flat()) p.begin();
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
       const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.reachU.value = full?.shown ?? R; if (full) this.ready = full.plant(list, R + 5) ?? R + 5; else { this.ready = R + 5; for (const [d, tree] of list) this.plant(tree, 0, d < CAST); } this.edge = this.reachU.value; this.stocked = this.near;      // the nearest first: what they hide is not worked out
+    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.edge = full?.shown ?? R; this.reachU.value = Math.max(0, this.edge - this.back); if (full) this.ready = full.plant(list, R + 5) ?? R + 5; else { this.ready = R + 5; for (const [d, tree] of list) this.plant(tree, 0, d < CAST); } this.stocked = this.near;      // the nearest first: what they hide is not worked out
     for (const p of this.near.flat()) p.end(); this.shade.update(this, x, y, up, full ? full.cast ?? R + 5 : Math.min(CAST, most + 5));
   }
 }
