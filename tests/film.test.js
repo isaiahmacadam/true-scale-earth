@@ -14,11 +14,11 @@ test('the shutter is open for its share of a picture, in even steps', () => {
 test('the moments of a picture are copied from the screen into one of the same kind, or the card copies nothing and the film is black', () => {
   const shot = (alpha) => new Blur({ domElement: { width: 8, height: 8 }, getContext: () => ({ getContextAttributes: () => ({ alpha }) }) }).shot; assert.deepEqual([shot(false).format, shot(false).internalFormat], [THREE.RGBFormat, 'RGB8']); assert.equal(shot(true).format, THREE.RGBAFormat);
 });
-test('a picture that is all one color is noticed, and a dark night is not taken for one', async (t) => {
-  t.mock.method(globalThis, 'fetch', async () => ({ blob: async () => null })); globalThis.createImageBitmap = async () => ({}); t.after(() => { delete globalThis.createImageBitmap; });
-  const one = (paint) => oneColour('', (w, h) => ({ drawImage() {}, getImageData: () => ({ data: Uint8ClampedArray.from({ length: w * h * 4 }, (_, i) => paint(i >> 2, i & 3)) }) }));
-  assert.equal(await one((i, k) => k === 3 ? 255 : 0), true, 'black'); assert.equal(await one((i, k) => [200, 120, 40, 255][k]), true, 'orange'); assert.equal(await one((i, k) => k === 3 ? 255 : i % 2 * 2), true, 'black with the noise of a JPEG');
-  assert.equal(await one((i, k) => k === 3 ? 255 : i === 700 ? 30 : 2), false, 'one lamp at night'); assert.equal(await one((i, k) => k === 2 ? i % 90 : 100), false, 'only one of the three colors changes');
+test('a picture on which nothing was drawn is noticed, and a dark night is not taken for one', async (t) => {
+  let paint; Object.assign(globalThis, { Image: class { width = 120; height = 63; async decode() {} }, OffscreenCanvas: class { constructor(w, h) { this.n = w * h * 4; } getContext() { return { drawImage() {}, getImageData: () => ({ data: Uint8ClampedArray.from({ length: this.n }, (_, i) => i % 4 === 3 ? 255 : paint(i >> 2, i & 3)) }) }; } } }); t.after(() => { delete globalThis.Image; delete globalThis.OffscreenCanvas; });
+  const one = (f) => { paint = f; return oneColour(''); };      // in a real browser, under the website's rules: tools/check-one-colour.mjs
+  assert.equal(await one(() => 0), true, 'black'); assert.equal(await one((i, k) => [200, 120, 40][k]), true, 'orange');
+  assert.equal(await one((i) => i === 700 ? 1 : 0), false, 'one dim lamp at night'); assert.equal(await one((i, k) => k === 2 ? i % 90 : 100), false, 'only one of the three colors changes');
 });
 test('days jump and hours glide', () => {
   const d = [[0, 95], [3, 296]]; assert.equal(from(d, 0), 95); assert.equal(from(d, 2.9), 95); assert.equal(from(d, 3), 296);
