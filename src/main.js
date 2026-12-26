@@ -106,7 +106,10 @@ async function main() {
   // the date and the clocks of the city, wherever the player is
   const place_ = man.where || { lat: 49.28, lon: -123.12, tz: 'America/Vancouver' }; clockForm(place_.clock); const now_ = local(Date.now(), place_.tz), today = dayOfYear(now_.year, now_.month, now_.date), chosen = store.get('state', {}), day_ = firstDay(chosen.when, today, man.seasons, place_.lat), dusk = daylight(now_.year, day_, place_).set ?? 18;
   let extra, recovered = false;
-  const experiments = async () => extra ||= (await import('./experimental.js')).experiments(phone || !!spare);
+  async function experiments() {
+    const m = await import('./experimental.js');
+    return extra ||= m.experiments(phone || !!spare);
+  }
   if (chosen.experimental || chosen.distance != null || chosen.windSpeed != null || chosen.rainAmount != null || chosen.quality === 'xultra' || chosen.traffic === 'chaotic' || chosen.people === 'chaotic') {
     recovered = !!chosen.experimental && (cut(was) || !!was?.away && !was.end || !!spare);
     (await experiments()).restore(chosen, recovered);
@@ -403,7 +406,7 @@ async function main() {
   }
   // Everything that is there, or drawn finely, only near the camera. All of it has some metres to spare, so while the game runs it looks round when the picture is on its way (see picture in
   // core/bits.js), but at once after a jump or another graphics setting, and for a photo on Ultra, whose woods end where they get dense: saved, it has to be what is on screen. The blades of grass stand only where one looks, they can't wait.
-  const stood = new THREE.Vector3(1e9, 0, 0); let look_ = false, level_; function grass() { lawn?.update(camera, sky.day, detail.reach); }
+  const stood = new THREE.Vector3(1e9, 0, 0); let look_ = false, level_; function grass() { lawn?.update(camera, sky.day, QUALITY[quality].reach); }
   function around() { grass(); nearby(); }
   function nearby() { look_ = false; soon.moved(stood.distanceTo(camera.position)); stood.copy(camera.position); level_ = quality; const { x, y: up, z } = camera.position; trees.update(x, -z, up); undergrowth?.update(x, -z, up); beach?.update(x, -z, up, sky.day); rubble?.update(x, -z, up, detail.reach); porches?.update(x, -z, up); gardens?.update(x, -z, up, sky.day, detail.reach); parks?.update(x, -z, up, detail.reach); rough?.update(x, -z, up); seawall?.update(x, -z, up, detail.reach); ponds?.update(x, -z, up, detail.reach); trails?.update(x, -z, up, detail.reach, sky.day); scatter.update(x, -z, up); shops.update(x, -z, up, sky.hour); fleet.update(x, -z, up); marina?.update(x, -z, city); garage.rides.motorboat?.look(camera); garage.rides.seaplane?.look(camera); garage.rides.helicopter?.look(camera); }
   function step(dt) {

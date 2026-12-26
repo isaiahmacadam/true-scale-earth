@@ -1,10 +1,14 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js';
+import { Network } from '../src/life/network.js';
+import { Traffic } from '../src/life/traffic.js';
 import { experiments, ordinary } from '../src/experimental.js';
 import { drivingShare, parkedShare } from '../src/life/day.js';
 import { PEOPLE } from '../src/settings.js';
-
 import { Wind } from '../src/world/wind.js';
 import { VEHICLES, drive } from '../src/play/vehicles.js';
 
@@ -120,4 +124,40 @@ test('turning on causes no redraw and switching off restores the presets and red
   set('experimental', false);
   assert.equal(drawings, 2); assert.equal(g.rider.tailwind, null);
   assert.deepEqual(state, { ...usual, wind: 'windy', experimental: false, quality: 'ultra', people: 'heavy' });
+});
+
+test('Chaotic puts more cars on the same streets and keeps the lanes and lights', () => {
+  experiments(false).restore({ ...chosen }, false);
+  const b = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url)));
+  const net = new Network(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)));
+  const here = { x: 330, y: 430, a: 0, v: 0 }, t = new Traffic(net, { ground: () => 0, surface: () => 0 });
+  t.max = 135; t.reach = 429; t.set('chaotic');
+  let lights = 0;
+  for (let i = 0; i < 240; i++) {
+    const before = t.cars.filter(v => !v.t && v.e.sig >= 0 && v.s + v.nose < v.e.stop).map(v => [v, v.e]);
+    t.update(1 / 30, here);
+    for (const v of t.cars) assert.ok(v.lane >= 0 && v.lane < v.e.lanes);
+    for (const [v, e] of before) if ((v.t || v.e !== e || v.s + v.nose >= e.stop) && v.nt.angle > -.6) {
+      lights++;
+      assert.ok(net.light(e.sig, e.phase, t.time - 1)[0] !== 2 || net.light(e.sig, e.phase, t.time)[0] !== 2);
+    }
+  }
+  assert.ok(lights > 0); assert.ok(t.cars.length > t.max && t.cars.length <= 216);
+});
+
+test('changing between Ultra and XUltra reuses the forest and restores its limits', async () => {
+  const { Ultra } = await import('../src/world/ultra.js'), { Pool } = await import('../src/world/scatter.js');
+  const { Scene, SphereGeometry, MeshBasicMaterial } = await import('three');
+  const scene = new Scene(), p = new Pool(scene, new SphereGeometry(1), new MeshBasicMaterial(), 260);
+  const trees = { near: [[p]] }, game = { scene, trees, sky: {}, skyline: { sea: 0 }, moving: [], detail: level };
+  const u = new Ultra(game); u.on(); const original = u.forest;
+  assert.equal(original.far, 165); assert.equal(p.cap, 780);
+  game.detail = experiments(false, 8).detail(chosen, level);
+  u.on(); assert.equal(u.forest, original); assert.equal(game.moving.length, 1);
+  assert.equal(u.forest.far, 660); assert.equal(u.wide, 500); assert.equal(u.more, 3.8);
+  assert.equal(p.cap, 3400); assert.equal(u.forest.near[0][0].cap, 3400);
+  assert.equal(u.forest.fit([], 0, 0), 660);
+  assert.ok(u.forest.fit(Array(4000).fill([90]), 1, 0) <= 85);
+  game.detail = level; u.on(); assert.equal(u.forest.far, 165); assert.equal(u.wide, 250); assert.equal(p.cap, 780);
+  u.off(); assert.equal(p.cap, 260); assert.equal(trees.near[0][0], p);
 });

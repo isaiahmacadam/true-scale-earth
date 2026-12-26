@@ -21,6 +21,9 @@ export class Pool {
     // only the first `close` items stand inside the shadow range, so only they are drawn into it, and only into the maps that one of them reaches
     this.m.onBeforeShadow = (r, o, eye, light) => { this.m.count = this.close && this.reaches(eye, light) ? this.close : 0; }; this.m.onAfterShadow = () => { this.m.count = this.n; };
   }
+  // A lower limit takes effect even if a busier setting has already grown the buffers.
+  get cap() { return this.limit; }
+  set cap(n) { this.limit = n; if (this.m) this.room = Math.min(n, this.m.instanceMatrix.count); }
   // Room for `room` things. Most pools stand empty most of the time, so each begins small and grows as it fills, up to `cap`
   make(room) {
     const { m, tone } = this, list = (k, old) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(room * k).fill(1), k); if (old) a.array.set(old.array); return a.setUsage(THREE.DynamicDrawUsage); }, at = list(16, m.instanceMatrix);
