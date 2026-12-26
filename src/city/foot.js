@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The lawn map uses the same materials in whole metres and in the sixteen smaller squares along an edge.
-// Grass and turf grow blades. Sand, forest and shore sand leave the ground soft. Gravel counts as paving.
+// Gravel counts as paving. Shore sand (32) stays soft in whole metres but keeps grass off at the edge.
 export const lawn = (m) => m === 2 || m === 10, paved = (m) => !lawn(m) && m !== 4 && m !== 9 && m !== 32;
 
 // What lies underfoot at a place, to the square metre: a number as in core/materials.js, 255 for nothing, undefined while the exact

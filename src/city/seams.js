@@ -87,7 +87,7 @@ export function rims(o, P, A, I) {
   const on = new Map(); for (let k = 0; k < 160000; k++) { const g = lawn(o[k]); if (k % 400 < 399 && lawn(o[k + 1]) !== g) { on.set(k, 0); on.set(k + 1, 0); } if (k < 159600 && lawn(o[k + 400]) !== g) { on.set(k, 0); on.set(k + 400, 0); } }
   if (!on.size) return null; for (const curb of [true, false]) for (let q = 0; q < I.n; q += 3) {      // the low 16 bits say which parts are known, the high ones which of them are paved. Curbs first: they lie on top of the lawn that goes on below them
     if ((A.a[I.a[q] * 4] === CURB) !== curb) continue;
-    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3, x0 = P.a[a], y0 = -P.a[a + 2], x1 = P.a[b], y1 = -P.a[b + 2], x2 = P.a[c], y2 = -P.a[c + 2], w = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (Math.abs(w) < 1e-6) continue; const m = A.a[I.a[q] * 4], hard = paved(m);
+    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3, x0 = P.a[a], y0 = -P.a[a + 2], x1 = P.a[b], y1 = -P.a[b + 2], x2 = P.a[c], y2 = -P.a[c + 2], w = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0); if (Math.abs(w) < 1e-6) continue; const m = A.a[I.a[q] * 4], hard = m === 32 || paved(m);      // shore sand at the water stays bare
     const i0 = Math.max(0, Math.floor(Math.min(x0, x1, x2))), i1 = Math.min(399, Math.floor(Math.max(x0, x1, x2))), j1 = Math.min(399, Math.floor(Math.max(y0, y1, y2)));
     for (let j = Math.max(0, Math.floor(Math.min(y0, y1, y2))); j <= j1; j++) for (let i = i0; i <= i1; i++) {
       let v = on.get(j * 400 + i); if (v === undefined || (v & 65535) === 65535) continue;
