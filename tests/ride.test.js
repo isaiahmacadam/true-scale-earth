@@ -90,3 +90,28 @@ for (const [place, surface, level] of [['kerb', (x) => x > 0 ? .15 : 0, .075], [
     assert.ok(!r.air && Math.abs(r.z - level) < .01, `height ${r.z}`);
   });
 }
+
+function slottedDeck() {
+  const r = rider({ walls: [{ ...wall(25, 4.1), bot: 2.6 }] });
+  r.t.surface = (x, y, from) => from >= 2.7 && Math.abs(x - 5) > .15 ? 3 : 0;
+  r.place(0, 0, [10, 0], 3); r.v = 15 / 3.6;
+  return r;
+}
+
+test('after a 30 cm slit the bike is still on the bridge and the railing 20 m ahead stops it', () => {
+  const r = slottedDeck(); let passed = false;
+  run(r, 8, .6, () => {
+    if (r.x > 5.2) { passed = true; assert.equal(r.floor, 3); }
+  });
+  assert.ok(passed && r.x > 23 && r.x < 25, `stopped at ${r.x}`);
+  assert.equal(r.good[3], 3);
+});
+
+test('a clear street under a slit cannot become the last safe spot on the bridge', () => {
+  const r = slottedDeck(); r.v = 0; run(r, .3, 0);
+  const safe = r.good; assert.equal(safe[3], 3);
+  r.x = 5; run(r, .4, 0);
+  assert.equal(r.z, 3); assert.deepEqual(r.good, safe);
+  r.city.man.seaLevel = 1; r.t.surface = () => 0; run(r, 1, 0);
+  assert.ok(r.lost?.wet); assert.equal(r.lost.z, 3); assert.equal(r.lost.x, safe[0]);
+});
