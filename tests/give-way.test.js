@@ -110,3 +110,126 @@ test('a walker can return when the kerb narrows alongside a step away from the p
   assert.ok(outside * dt < 1.6, `${outside * dt} s beyond the kerb`);
   assert.equal(p.oy, 0);
 });
+
+test('a new walking party leaves an occupied place for the next attempt', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const w = { ...path, area: { who: { dog: 1 } } }, p = P.add('walk', path, 30, 1);
+  p.y = 0;
+  assert.equal(P.vacant(w, 30, 30, 0), false);
+  assert.equal(P.vacant(w, 36, 36, 0), true);
+  assert.equal(P.vacant({ ...w, z: [8, 8] }, 30, 30, 0), true);
+  P.arrive(w, 30, { ghost: true });
+  assert.equal(P.list.length, 1);
+  assert.equal(P.dogs.length, 0);
+  P.arrive(w, 36, { ghost: true });
+  assert.equal(P.list.length, 2);
+  assert.equal(P.dogs.length, 1);
+});
+
+test('a walker waiting at a crossing keeps their place and the next walker queues behind', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 29, 1);
+  p.y = q.y = 0;
+  for (let i = 0; i < 300; i++) {
+    for (const o of [p, q]) { o.px = o.x; o.py = o.y; }
+    if (i >= 150) p.x += .05;
+    q.x += .05; q.s += .05;
+    P.giveWay({ ghost: true }, .05);
+    assert.ok(p.x - q.x >= .44);
+    assert.ok(abs(q.s - q.x) < .001);
+    assert.equal(p.y, 0); assert.equal(q.y, 0);
+  }
+  assert.ok(q.x > 36);
+});
+
+test('a walker clears a narrowing edge before continuing beside water or a car', () => {
+  for (const water of [true, false]) {
+    const beyond = (x, y) => x > 30.3 && y < -.45;
+    const P = new People({ city: { step: (x, y) => !water && beyond(x, y) ? 0 : .15, wallsNear: () => [] },
+      terrain: { surface: (x, y) => water && beyond(x, y) ? -1 : 2 }, place: {}, man: { seaLevel: 0 } });
+    const M = new Manners(P);
+    P.set('heavy'); P.gather = () => {}; P.near = [];
+    P.feet = { react: (...args) => M.react(...args), step() {} };
+    const p = P.add('walk', path, 30, 1);
+    p.y = p.py = p.lat = 0; p.oy = -1.2; p.pace = 1.2;
+    for (let i = 0; i < 180; i++) {
+      P.update(dt, { x: 0, y: 0, a: 0, z: 2, v: 0, high: 0, look: 0, walk: true },
+        { hour: 13, day: 175, rain: 0, cars: water ? [] : [{ x: p.x, y: -3, a: 0, v: 0 }] });
+      assert.ok(!beyond(p.x + p.ox, p.y + p.oy));
+    }
+    assert.ok(p.x > 33);
+  }
+});
+
+test('two shuffling walkers close together still pick a side and pass', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30.48, -1);
+  p.y = 0; q.y = .005; p.v = q.v = .3;
+  for (let i = 0; i < 180; i++) {
+    for (const o of [p, q]) { o.px = o.x; o.py = o.y; o.x += o.dir * o.v * dt; }
+    P.giveWay({ ghost: true }, dt);
+    assert.ok(hypot(p.x - q.x, p.y - q.y) >= .44);
+    assert.ok(abs(p.y - p.py) <= .6 * dt && abs(q.y - q.py) <= .6 * dt);
+  }
+  assert.ok(p.x > 31 && q.x < 29.5);
+});
+
+test('a runner returning from a dodge can shorten a stride at the actual point of contact', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('jog', path, 30, 1), q = P.add('walk', path, 30.38, -1);
+  p.y = .6; p.oy = -.6; p.py = 0; p.px = p.x - .11; p.mind = { act: null };
+  q.y = q.py = 0; q.still = 'stand';
+  P.giveWay({ ghost: true }, .05);
+  assert.ok(p.x >= p.px && hypot(p.x - q.x, p.y + p.oy - q.y) >= .44);
+  assert.equal(p.oy, -.6);
+});
+
+test('giving way to another person does not undo the room left for an elder', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('elder', path, 30, 1);
+  const me = { x: 29.38, y: 0, z: 2, a: 0, v: 0, walk: true };
+  p.y = 0; p.elder = true;
+  M.react(p, dt, me);
+  me.push = { x: .10, y: .03, keep: .75 };
+  M.yieldRoom(me);
+  assert.ok(hypot(me.x + me.push.x - p.x, me.y + me.push.y - p.y) > .61);
+  assert.equal(me.push.keep, .75);
+});
+
+test('a stopped queue plants both feet and starts walking again when the way opens', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  P.set('heavy'); P.gather = () => {}; P.near = [];
+  const p = P.add('walk', path, 29, 1), q = P.add('walk', path, 30, 1);
+  p.lat = p.sway = p.y = p.py = q.y = q.py = 0; p.pace = 1; q.still = 'stand';
+  const me = { x: 0, y: 0, z: 2, a: 0, v: 0, ghost: true, high: 0 };
+  const step = () => P.update(dt, me, { hour: 13, day: 175, rain: 0 });
+  for (let i = 0; i < 90; i++) step();
+  assert.equal(p.clip, P.standing(p));
+  // Steering aims a stride ahead. While stopped neither the body nor its
+  // route marker may creep forward, even after several seconds.
+  const { s, x } = p;
+  for (let i = 0; i < 180; i++) {
+    step();
+    assert.ok(q.x - p.x >= .44 && abs(p.x - x) < .001 && abs(p.s - s) < .01);
+    assert.equal(p.clip, P.standing(p));
+  }
+  q.gone = true;
+  for (let i = 0; i < 120; i++) step();
+  assert.ok(p.x > 32);
+  assert.equal(p.clip, P.moving(p));
+});
+
+test('changing streets keeps the landing clear without removing neighbours on a continuous ride', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  P.set('heavy'); P.rain = 0;
+  const me = { x: 0, y: 0, z: 2, high: 0, a: 0, v: 5, walk: true };
+  const p = P.add('walk', path, 42, 1), q = P.add('walk', path, 42, 1), next = P.add('walk', path, 43, 1);
+  p.lat = -.36; q.with = p; q.beside = .68; next.y = 0;
+  P.populate(me, dt);
+  me.x = 42; me.y = q.y;
+  P.populate(me, dt);
+  assert.deepEqual(P.list.map(o => o.n), [next.n]);
+  me.y = 0;
+  for (let i = 0; i < 6; i++) { me.x += me.v * dt; P.populate(me, dt); }
+  assert.equal(P.list[0], next);
+});

@@ -23,7 +23,7 @@ export class Manners {
     const partner = this.people.companions?.get(p);
     const M = p.mind ||= { vx: 0, vy: 0, act: null, late: .15 + (p.n * .618 % 1) * .5, calm: 0, way: 0, saw: 0, sore: 0 }, speed = abs(me.v), ux = cos(me.a) * (me.v < 0 ? -1 : 1), uy = sin(me.a) * (me.v < 0 ? -1 : 1), x = p.x + p.ox, y = p.y + p.oy, dx = x - me.x + (partner ? (partner.x - p.x) / 2 : 0), dy = y - me.y + (partner ? (partner.y - p.y) / 2 : 0), D = hypot(dx, dy) || .01, sits = seated(p), mild = !!me.wide || this.spared(p) || !!partner && this.spared(partner), lost = !mild && !!me.walk && speed < 3.5 && /Phone/.test(p.clip), here = !me.ghost && abs(me.z - p.z) < 2.2;
     if (sits) { M.vx = M.vy = 0; p.leap = p.jolt = null; }
-    p.aside = false;
+    p.aside = false; M.mild = mild;
     if (M.sore > 0 && (M.sore -= dt) <= 0) {
       if (p.asked === 'bumped') p.asked = false;
       if (partner?.asked === 'bumped') partner.asked = false;
@@ -50,6 +50,11 @@ export class Manners {
       if (M.act && (!soon || abs(e) > room + .1)) M.calm -= dt; if (M.calm <= 0 || !M.act) { M.act = null; M.turned = p.halt = false; p.hurry = 1; const l = hypot(p.ox, p.oy); if (l > .015) { const v = min(own > .3 ? .42 : .62, l * 2.2), nx = x - p.ox / l * .3, ny = y - p.oy / l * .3, back = dx * -p.ox + dy * -p.oy < 0; if (!here || !back || hypot(nx - me.x, ny - me.y) > 1.35 + speed * .5) { ax = -p.ox / l * v; ay = -p.oy / l * v; } } else if (l) { p.ox = p.oy = M.vx = M.vy = 0; } }
       else if (M.act === 'let') p.halt = true;
     }
+    if (p.edge || partner?.edge) {
+      // A narrowing path takes priority over the preferred passing side.
+      const k = min(1 / dt, .62 / (hypot(p.ox, p.oy) || 1));
+      ax = -p.ox * k; ay = -p.oy * k; p.leap = null; quick = 60;
+    }
     // a body has weight: it gets going and stops within a step
     if (p.leap) { ax = p.leap.vx; ay = p.leap.vy; quick = 60; } const gx = ax - M.vx, gy = ay - M.vy, g = hypot(gx, gy), k = g > quick * dt ? quick * dt / g : 1; M.vx += gx * k; M.vy += gy * k;
     if ((M.vx || M.vy) && !sits) this.shift(p, M, M.vx * dt, M.vy * dt);
@@ -72,7 +77,19 @@ export class Manners {
     // Steering and turning toward a side step share one turn rate.
     const v = own > .3 ? clamp(wrap(atan2(sin(p.a) * own + M.vy, cos(p.a) * own + M.vx) - p.a), -.75, .75) * .85 : 0; const was = wrap(p.draw[0][3] - p.a); p.veer = was + clamp(v - was, -dt * 3.4, dt * 3.4);
     // whoever has to move looks first, and some others look up as you pass
-    const turn = wrap(atan2(me.y - y, me.x - x) - p.a - p.veer), far = p.aside || M.act ? 14 + speed * 1.2 : 6.5, back = abs(turn) > 2.5; p.lookTo = here && (p.notice || p.aside || M.act) && D < far && (speed < 9 || p.aside) && (abs(turn) < 1.7 || p.aside && (!back || p.n % 4)) && p.still !== 'floor' ? (back ? p.n % 2 ? .95 : -.95 : clamp(turn, -1.05, 1.05)) : 0;      // with their back to you: a glance over the shoulder
+    const turn = wrap(atan2(me.y - y, me.x - x) - p.a - p.veer), far = p.aside || M.act ? 14 + speed * 1.7 : 6.5, back = abs(turn) > 2.5; p.lookTo = here && (p.notice || p.aside || M.act) && D < far && (speed < 9 || p.aside) && (abs(turn) < 1.7 || p.aside && (!back || p.n % 4)) && p.still !== 'floor' ? (back ? p.n % 2 ? .95 : -.95 : clamp(turn, -1.05, 1.05)) : 0;      // with their back to you: a glance over the shoulder
+  }
+  // A second bump can undo the space you just gave somebody else.
+  // Check the combined displacement once, after all the walkers have moved.
+  yieldRoom(me) {
+    const r = me.walk ? .62 : me.wide || .85;
+    for (const p of this.people.list) {
+      if (!p.mind?.mild || p.firm || p.stay || abs(p.z - me.z) >= 2.2 || seated(p)) continue;
+      const x = me.x + me.push.x - p.x - p.ox, y = me.y + me.push.y - p.y - p.oy;
+      if (abs(x) >= r || abs(y) >= r) continue;
+      const d = hypot(x, y);
+      if (d < r && d) { me.push.x += x * (r - d) / d; me.push.y += y * (r - d) / d; }
+    }
   }
   // The two of you are at the same place. me.push says what that does to you: moved by x, y, and `keep` is the share of your speed that is left
   meet(p, M, dt, me, { sits, mild, speed, ux, uy }) {
@@ -104,7 +121,7 @@ export class Manners {
   // what somebody does about it. e: to which side of your way they will be, now: where they are, drift: how fast they cross it by themselves
   choose(p, M, { t, e, now, drift, room, ux, uy, own }) {
     const q = this.people.companions?.get(p);
-    const free = (s) => { const a = clamp(room - s * e, .3, 2.2), P = this.people; let k = 0, z = p.z; for (const g of [.25, .5, .75, 1]) { const x = p.x + p.ox - uy * s * a * g, y = p.y + p.oy + ux * s * a * g; if (!P.free(x, y, p.z, .24) || (q && !this.clear(q, -uy * s * a * g, ux * s * a * g))) return k; k = g; const h = P.terrain.surface(x, y, p.z + .6); if (abs(h - z) > .14) return k - .4; z = h; } return k + (P.city.step(p.x + p.ox - uy * s * a, p.y + p.oy + ux * s * a) === 0 && P.city.step(p.x, p.y) !== 0 ? -.45 : 0); };
+    const free = (s) => { const a = clamp(room - s * e, .3, 2.2), P = this.people; let k = 0, z = p.z; for (const g of [.25, .5, .75, 1]) { const x = p.x + p.ox - uy * s * a * g, y = p.y + p.oy + ux * s * a * g; if (!this.clear(p, -uy * s * a * g, ux * s * a * g) || (q && !this.clear(q, -uy * s * a * g, ux * s * a * g))) return k; k = g; const h = P.terrain.surface(x, y, p.z + .6); if (abs(h - z) > .14) return k - .4; z = h; } return k + (P.city.step(p.x + p.ox - uy * s * a, p.y + p.oy + ux * s * a) === 0 && P.city.step(p.x, p.y) !== 0 ? -.45 : 0); };
     const cross = own > .5 && abs(drift) > own * .5;
     if (cross && now * drift < 0 && abs(now) > room + .05 && t > .5) { M.act = 'wait'; M.way = sign(now); return; }      // about to walk across: stops and lets you by
     if (cross) { M.act = 'on'; M.way = sign(drift); if (free(M.way) > .7) return; }                                      // in the middle of it: quickly on

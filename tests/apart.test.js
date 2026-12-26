@@ -55,10 +55,11 @@ function measure(P, dt, totals) {
   }
 }
 
-test('walking parties keep apart on the Coal Harbour seawall and Robson Street', () => {
+for (const seed of [7, 3, 5, 21, 42, 99, 777, 1234, 2024]) test(`walking parties keep apart on the Coal Harbour seawall and Robson Street (seed ${seed})`, () => {
   const totals = { hours: 0, all: [], hits: new Map(), last: new Map(), side: [], change: [], walk: 0 };
   for (const [name, x, y] of routes) {
-    const P = new People({ net, city, terrain: T, streets, place, man, seed: 7 });
+    for (const w of net.walks) w.done = w.ok = false;
+    const P = new People({ net, city, terrain: T, streets, place, man, seed });
     P.set('heavy'); P.feet = new Footwork(P); P.around = new Around(P);
     P.hour = 13; P.gather({ x, y });
     const line = P.walks.find(w => {
@@ -77,7 +78,7 @@ test('walking parties keep apart on the Coal Harbour seawall and Robson Street',
     P.clear();
   }
   const { hours, all } = totals;
-  assert.ok(hours > .25, hours);
+  assert.ok(hours > .25, `only ${hours} pedestrian-hours`);
   const stats = hits => ({
     perHour: hits.length / hours, secondsPerHour: hits.reduce((t, o) => t + o.time, 0) / hours,
     longest: Math.max(0, ...hits.map(o => o.time)), count: hits.length
@@ -90,7 +91,7 @@ test('walking parties keep apart on the Coal Harbour seawall and Robson Street',
     const speeds = a => { a.sort((x, y) => x - y); return { p99: a[Math.ceil(.99 * a.length) - 1], max: a.at(-1) }; };
     console.log({ hours, detail, sideways: speeds(totals.side), change: speeds(totals.change), above: totals.side.filter(v => v > .6).length });
   }
-  assert.ok(totals.walk <= .6, totals.walk);
+  assert.ok(totals.walk <= .6, `ordinary side step at ${totals.walk} m/s`);
   assert.equal(all.length, 0, JSON.stringify({ hours, detail, total: stats(all) }));
 });
 
