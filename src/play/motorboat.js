@@ -67,9 +67,9 @@ class Foam extends Wake {
   }
 }
 
-// SIMPLE: m, from here on it is simple. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees, and nothing but the photo mode and films go below 48
+// SIMPLE: m, from here on it is simple. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees. Below 48 go long lenses of the photo mode and of films, the tour behind the title (38), and very wide screens (37 at 32:9)
 const SIMPLE = 120, FOOT = 1 / Math.tan(32 * PI / 180), LONG = 1 / Math.tan(24 * PI / 180);
-const v3 = (...a) => new THREE.Vector3(...a), from = v3(), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
+const v3 = (...a) => new THREE.Vector3(...a), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
 export class Motorboat extends Craft {
   constructor(scene) {
     super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.t = 0; this.first = false; this.bob = new Float32Array(6); this.sky = null; this.kmh = 0;
@@ -90,7 +90,7 @@ export class Motorboat extends Craft {
 
   // Once a picture, also while everything stands still for a photo. With nobody on board its simple shape looks the same from 120 m on, and takes 14 drawing orders less.
   // A long lens brings it closer: there it keeps its windshield and rails until it is as small on the screen as it is from 120 m on foot
-  look(camera) { if (this.crew.visible) return; const k = camera.projectionMatrix.elements[5]; this.detail(from.setFromMatrixPosition(camera.matrixWorld).distanceTo(this.g.position) < SIMPLE * (k > LONG ? k / FOOT : 1)); }
+  look(camera) { if (this.crew.visible) return; const k = camera.projectionMatrix.elements[5]; this.detail(camera.position.distanceTo(this.g.position) < SIMPLE * (k > LONG ? k / FOOT : 1)); }
 
   // nobody on board: it lies on its lines and goes with the waves
   rest(dt) {

@@ -12,8 +12,9 @@ test('it is simple from 120 m on, on foot, on a phone and from behind something 
   for (const fov of [64, 57.6, 50]) for (const [metres, full] of [[60, true], [119.9, true], [120, false], [137, false], [119.9, true]]) see(metres, fov, full);
 });
 test('through the longest lens of the photo mode it stays in full, until it is as small as from 120 m on foot', () => {
-  const long = lens.fov(135); for (const [metres, full] of [[121, true], [138, true], [600, true], [1000, false]]) see(metres, long, full); see(138, 64, false, 'after zooming out');
+  const long = lens.fov(135); for (const [metres, full] of [[121, true], [138, true], [843, true], [844, false]]) see(metres, long, full); see(138, 64, false, 'after zooming out');
 });
+test('the lens counts below 48 degrees', () => { for (const [fov, metres, full] of [[48.1, 119.9, true], [48.1, 120, false], [47.9, 120, true], [47.9, 168, true], [47.9, 170, false]]) see(metres, fov, full); });
 test('with somebody at the helm it is never simple', () => { boat.crew.visible = true; boat.detail(true, true); see(500, 64, true); boat.crew.visible = false; see(500, 64, false); });
 test('it is looked at once a picture, also while everything stands still for a photo', () => {
   const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'); assert.match(read('main.js'), /function around\(\) \{.*motorboat\?\.look\(camera\)/); assert.match(read('main.js'), /updateMatrixWorld\(\); around\(\);/); assert.match(read('play/still.js'), /^ {4}g\.around\(\);/m);
