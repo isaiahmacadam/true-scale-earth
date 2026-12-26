@@ -103,6 +103,42 @@ for (const fine of [false, true]) test(`each dot belongs to exactly one form of 
   }
 });
 
+// Two points on the same ray can be many metres apart. At the change their depths must be close
+// to the picture without swapping order. Test the clip correction for both depth conventions.
+test('the model takes on depth as the picture goes away', () => {
+  for (const fine of [false, true]) {
+    const trees = make(fine), [leaves, wood, twigs] = trees.near[0].map(p => p.m);
+    const pieces = [leaves, leaves.children[0], wood, twigs].map(m => {
+      const { vertexShader } = shaders(trees, m.material);
+      return vertexShader.match(/#include <project_vertex>\s*#ifdef USE_INSTANCING\s*(if \(vFade [^#]+)#endif/)?.[1];
+    });
+    assert.equal(new Set(pieces).size, 1);
+    if (!fine) { assert.equal(pieces[0], undefined); continue; }
+    assert.ok(pieces[0]);
+    const place = rule(`${pieces[0]} return gl_Position;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW');
+    // An eye under the crown must not push the boughs through the camera.
+    const clip = [.1, .2, .3, 1];
+    assert.deepEqual(place(.5, clip.slice(), [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 1], [.2, 0, 0, 0], [[4, 0, 0], [0, 13, 0]], [1, 4, 0]), clip);
+    for (const [kind] of VARIANTS) for (const angle of [0, 40, 82]) for (const b of [-.2, .1]) {
+      const r = 4, h = r * SHAPES[kind].tall, mid = .53 * h;
+      const height = angle ? mid : 1.7, camera = [0, height + 55 * Math.sin(angle * Math.PI / 180), 55 * Math.cos(angle * Math.PI / 180)];
+      const at = (f, d) => {
+        const point = [0, camera[1] + (height - camera[1]) * d / 55, camera[2] * (1 - d / 55)];
+        const [x, y, z, w] = place(f, [.1, .2, b, d], [[], [], [0, 0, 0, -1], [0, 0, b]], camera, [.2, 0, 0, 0], [[r, 0, 0], [0, h, 0]], point);
+        assert.deepEqual([x, y, w], [.1, .2, d]);
+        return b * d / z;
+      };
+      const plane = 55 - .18 * r * SHAPES[kind].pic;
+      for (const d of [52, 58]) {
+        assert.ok(Math.abs(at(.5, d) - plane) < .16, `kind ${kind}, ${angle}°, ${d} m`);
+        assert.ok(Math.abs(at(1, d) - d) < 1e-6);
+        assert.ok(Math.abs(at(.85, d) - d) < Math.abs(at(.5, d) - d));
+      }
+      for (const f of [.01, .25, .5, .75, .99, 1]) assert.ok(at(f, 52) < at(f, 58));
+    }
+  }
+});
+
 // The direct sun catches the outer branches. Under closed clouds the light comes from overhead.
 // Looking for shade towards the hidden sun can put the sample in a gap between trees.
 test('the picture samples shade at the crown under cloud', () => {
