@@ -87,7 +87,7 @@ export const SHAPES = [
   { pic: 1.66, tall: 7, depth: 1.84, offset: .12, base: .2, n: 26, q: .62, wide: (t) => .62 + .38 * Math.sin(Math.PI * Math.min(.95, .1 + t * .82)) },
   { pic: 1.42, tall: 2.3, depth: 1.87, offset: .18, base: .3, n: 26, q: .36, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.93, .3 + t * .62)), .8) },
   { pic: 1.42, tall: 3.5, depth: 2.23, offset: .20, base: .33, n: 28, q: .34, wide: (t) => Math.pow(Math.sin(Math.PI * Math.min(.95, .2 + t * .72)), .6), airy: true },
-  { pic: 1.52, tall: 6, depth: 1.16, offset: -.19, base: .03, n: 60, q: .37, wide: (t) => 1.02 - .9 * t, needles: true, dense: true },
+  { pic: 1.52, tall: 6, depth: 1.27, offset: -.19, base: .03, n: 60, q: .37, wide: (t) => 1.02 - .9 * t, needles: true, dense: true },
   { pic: 1.5, tall: 8, depth: 2.56, offset: .01, base: .42, needles: true, old: true },
   { pic: 1.42, tall: 2.7, depth: 1.64, offset: -.04, base: .42, skirt: .1, most: 900, slim: .17, wide: (t) => Math.sqrt(Math.max(0, 1 - Math.pow(t, 2.6))) * .92 },      // weeping: skirt is how far up its curtains end, in tree heights
 ];
