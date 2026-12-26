@@ -21,12 +21,15 @@ const trips = [
   ['seawall', -309, 644, 206],
   ['Robson Street', -212, -76, 201],
   ['Robson Street', -212, -76, 203],
+  ['Robson Street', -212, -76, 211],
   ['West Georgia Street', 60, -60, 202],
   ['West Georgia Street', 60, -60, 203],
   ['West Georgia Street', 60, -60, 205],
   ['West Georgia Street', 60, -60, 206],
   ['West Georgia Street', 60, -60, 206, 'traffic'],
-  ['Haro Street', -700, 250, 205, 'ghost']
+  ['Haro Street', -700, 250, 205, 'ghost'],
+  // The pair caught behind the bench was 68 metres away.
+  ['Haro Street', -700, 250, 201, 'ghostTraffic']
 ];
 const { T, city, streets } = await around((x, y, s) => trips.some(([, a, b]) =>
   a >= x - 200 && a <= x + s + 200 && b >= y - 200 && b <= y + s + 200), []);
@@ -37,7 +40,7 @@ for (const [name, x, y, seed, mode] of trips) test(`walkers keep moving and comp
   const P = new People({ net, city, terrain: T, streets, place, man, seed });
   P.set('heavy'); P.feet = new Footwork(P); P.around = new Around(P);
   P.hour = 13; P.gather({ x, y });
-  const ghost = mode === 'ghost', cars = mode === 'traffic' ? new Traffic(net, T) : null;
+  const ghost = mode === 'ghost' || mode === 'ghostTraffic', cars = mode === 'traffic' || mode === 'ghostTraffic' ? new Traffic(net, T) : null;
   if (cars) { cars.set('heavy'); cars.seed = seed; cars.people = P.crossing; }
   const distance = w => {
     const q = w.line.at(w.line.L / 2, 0, {});
@@ -65,7 +68,7 @@ for (const [name, x, y, seed, mode] of trips) test(`walkers keep moving and comp
       // the same spot a minute later has not spent that minute standing.
       if (!was || lead.wait > 0 || lead.hold > 0 || lead.halt || Math.hypot(u - was.u, v - was.v) > .3)
         last.set(p, { u, v, i });
-      else if (p.d < 45) longest = Math.max(longest, (i - was.i) * dt);
+      else if (p.d < (mode === 'ghostTraffic' ? 70 : 45)) longest = Math.max(longest, (i - was.i) * dt);
       if (p.d >= 45) continue;
       // Stopping a collision must still allow the pair to pass, even
       // while one of them is standing to the side after dodging the rider.

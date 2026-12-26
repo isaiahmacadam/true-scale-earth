@@ -71,10 +71,12 @@ export class People {
   populate(me, dt) {
     // Moving to another street in one frame can put the new starting point
     // inside a party that was out of sight. As with a fresh crowd, leave the
-    // landing clear. Keep everyone outside the player's footprint in place.
+    // landing clear. Somebody just ahead may also need a head start.
     if (!me.ghost && hypot(me.x - this.lastX, me.y - this.lastY) > 30 + abs(me.v) * dt) {
       for (const p of this.list) {
-        if (p.still || p.moves || p.stay || p.firm || abs(p.z - me.z) >= 2.2) continue;
+        if (p.moves || p.stay || p.firm || abs(p.z - me.z) >= 2.2) continue;
+        if (!me.walk && !p.with) this.feet?.manners?.arrive?.(p, me);
+        if (p.still) continue;
         if (hypot(p.x + p.ox - me.x, p.y + p.oy - me.y) < (me.walk ? .62 : me.wide || .85)) (p.with || p).gone = true;
       }
     }
@@ -200,7 +202,8 @@ export class People {
     }
     for (const p of this.list) {
       if (p.with) continue;      // their companion reacts for both
-      if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 3.4 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
+      // Finish a stumble even when the rider has already left the street.
+      if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 3.4 || p.ox || p.oy || p.halt || p.mind?.sore > 0)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
     }
     this.giveWay(me, dt);
     if (me.push && !me.ghost) this.feet?.manners?.yieldRoom(me);
@@ -297,6 +300,12 @@ export class People {
         const t = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1), 0, 1.1);
         const dx = x + vx * t, dy = y + vy * t, d = hypot(dx, dy);
         if (d >= SPACE) continue;
+        // A bench or a group across the path calls for a route round
+        // the whole obstruction, even outside the usual steering range.
+        if (this.around && (p.still || q.still)) {
+          const walker = p.still ? q : p;
+          (walker.with || walker).blocked = this.time + 2;
+        }
         // If the remaining side step cannot clear a collision, ease off before meeting.
         // Keep moving at least at a shuffle so two people can still get past.
         if (p.with !== q && q.with !== p && t > 0 && t < .65 && d + t * .65 < .50) {
@@ -378,7 +387,7 @@ export class People {
     if (!held) p.hold = 0;
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
     if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
-    else if (p.d < (this.geese?.list.length ? 110 : 60) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later
+    else if ((p.d < (this.geese?.list.length ? 110 : 60) || p.blocked > this.time) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later
       p.quick = SIDESTEP;
       const c = cos(p.a), s = sin(p.a); let push = 0; const round = (x, y, r) => { const dx = x - p.x - p.ox, dy = y - p.y - p.oy, f = dx * c + dy * s, e = dx * s - dy * c, w = r + .5 - abs(e); if (f > -.3 && f < 3 && w > -.3) push = p.off - sign(e || 1) * max(0, w); }; p.drag = 9;
       for (const q of this.list) {
@@ -429,7 +438,9 @@ export class People {
     const c = cos(p.a), u = sin(p.a), ahead = ((tx - p.x) * c + (ty - p.y) * u) / (d || 1);
     const v = p.v * clamp(d / gap, .4, 1.5) * clamp(ahead, .2, 1);
     p.x += c * v * dt; p.y += u * v * dt;
-    this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 && !p.queued ? this.moving(p) : p.does || this.standing(p));
+    // Turning back on the spot needs a planted step. The walk follows
+    // forward distance, so it can freeze just before the foot comes down.
+    this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, ahead > 0 && p.v > .12 && !p.queued ? this.moving(p) : p.does || this.standing(p));
   }
   // Up and down with the ground, by the clock and not by the picture, so that nobody hangs above a curb on a slow device either. They look a moment
   // ahead, as feet do. line: how high their way runs here; where the ground has a hole in it, that counts, if there is ground at that height beside it.

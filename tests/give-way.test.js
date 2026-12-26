@@ -95,6 +95,22 @@ test('the companion struck by a rider has time to stumble and recover', () => {
   assert.ok(!q.asked && !q.jolt);
 });
 
+test('a bump finishes even when the rider leaves before the first recovery step', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const manners = new Manners(P);
+  P.set('heavy'); P.gather = () => {}; P.near = [];
+  P.feet = { react: (...args) => manners.react(...args), step() {} };
+  const p = P.add('walk', path, 30, 1);
+  p.elder = false;
+  P.free = () => false;      // no room for the immediate step
+  const me = { x: 30, y: p.y, z: 2, a: 0, look: 0, v: 6, walk: false, high: 0 };
+  manners.react(p, dt, me);
+  assert.ok(p.jolt && !p.ox && !p.oy && !p.halt);
+  me.x += 60;
+  for (let i = 0; i < 120; i++) P.update(dt, me, { hour: 13, day: 175, rain: 0 });
+  assert.ok(P.list.includes(p) && !p.jolt && !p.asked);
+});
+
 test('a walker can return when the kerb narrows alongside a step away from the player', () => {
   const P = new People({ city: { step: (x, y) => y > .45 ? 0 : .15, wallsNear: () => [] },
     terrain: { surface: () => 2 }, place: {}, man: {} });
@@ -244,6 +260,22 @@ test('changing streets keeps the landing clear without removing neighbours on a 
   me.y = 0;
   for (let i = 0; i < 6; i++) { me.x += me.v * dt; P.populate(me, dt); }
   assert.equal(P.list[0], next);
+});
+
+test('arriving at speed never shifts a party seen in the previous picture', () => {
+  const P = new People({ city: { step: () => .15, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const M = new Manners(P), p = P.add('walk', path, 30, 1), q = P.add('child', path, 30, 1);
+  p.lat = -.36; q.beside = .68; q.with = p;
+  P.join(q, { ghost: true });
+  const me = { x: 24, y: 0, z: 2, a: 0, v: 100 / 3.6, walk: false };
+  for (const visible of [p, q]) {
+    visible.seen = true;
+    M.arrive(p, me);
+    assert.deepEqual([p.ox, p.oy, q.ox, q.oy], [0, 0, 0, 0]);
+    visible.seen = false;
+  }
+  M.arrive(p, me);
+  assert.ok(p.oy && p.oy === q.oy);
 });
 
 test('on a road cell only walkers free to pass each other take a side step', () => {

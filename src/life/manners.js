@@ -8,6 +8,7 @@ import { WEAR } from '../world/figures.js';
 import { CLIPS } from './gait.js';
 const { sin, cos, min, max, hypot, abs, atan2, sign } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
 const ROOM = 1.0, HOP = 3;      // metres kept free on each side of your way, top speed of a hop in m/s
+const ACCEL = 60;      // sideways acceleration at takeoff in m/s²
 export const BUMP = { foot: .44, ride: .5, front: .85, back: .7, sore: 3 };      // how near your middle, or the line of your bike, touches somebody; how far the bike reaches; seconds until the same person can be bumped again
 // Does somebody sit or lie, in whatever way? Read from the movement itself, so that a new way of sitting counts too
 const down = new Map(); export const low = (clip) => { let v = down.get(clip); if (v === undefined) down.set(clip, v = !!CLIPS[clip] && CLIPS[clip].pose(0).at[1] < -.35); return v; };
@@ -17,6 +18,39 @@ export class Manners {
   constructor(people) { this.people = people; this.seats = new Map(); }
   // Who is never bumped, but out of your way in time: children and whoever is with one, elders, people with a cane, a cart or a stroller, officers, and everybody in a neighbourhood where the city keeps quiet
   spared(p) { return p.child || p.elder || p.spared || p.role === 'police' || /Push|Cane|^slow/.test(p.clip) || !!p.w?.area?.quiet || !!p.with?.child || (p.kid ??= this.people.list.some((q) => q.child && q.with === p)); }
+  // A change of street at speed skips the approach. Only out of view,
+  // allow the part of a dodge that no longer fits before the rider arrives.
+  arrive(p, me) {
+    const speed = abs(me.v), r = me.wide || .85;
+    if (!speed || p.seen || seated(p)) return;
+    const q = this.people.companions.get(p);
+    if (q?.seen) return;
+    const c = cos(me.a), s = sin(me.a);
+    let left = 0, right = 0;
+    for (const o of q ? [p, q] : [p]) {
+      const x = o.x + o.ox - me.x, y = o.y + o.oy - me.y;
+      const f = (x * c + y * s) * sign(me.v), e = y * c - x * s;
+      if (f <= 0) continue;
+      // Account for the time spent accelerating to the top speed of a hop.
+      const reach = HOP * max(0, f / (speed + o.v) - HOP / (2 * ACCEL));
+      left = max(left, r - e - reach);
+      right = max(right, r + e - reach);
+    }
+    if (!left || !right || !(me.wide || this.spared(p) || q && this.spared(q))) return;
+    // Try the shorter way first. Check intermediate steps for both people.
+    for (const step of left < right ? [left, -right] : [-right, left]) {
+      if (abs(step) > r) continue;
+      const x = -s * step, y = c * step, n = Math.ceil(abs(step) / .2);
+      let clear = true;
+      for (let i = 1; i < n; i++) {
+        if (!this.clear(p, x * i / n, y * i / n) || q && !this.clear(q, x * i / n, y * i / n)) { clear = false; break; }
+      }
+      if (clear && this.shift(p, null, x, y)) {
+        if (q) { q.ox = p.ox; q.oy = p.oy; }
+        break;
+      }
+    }
+  }
   // p.ox, p.oy: how far somebody is from where they would be without you. Walkers keep walking meanwhile.
   react(p, dt, me) {
     // Predict from the middle of a pair and allow for their width across your path.
@@ -44,7 +78,7 @@ export class Manners {
       p.aside = true; if (p.asked !== 'bumped') p.asked = speed < 6 && D < 5; M.calm = .35 + M.late * 1.6;
       // sideways to your way, as fast as it takes to be out of it in time
       const need = room + .14 - M.way * e, left = max(.12, t - .22), go = need / left; p.halt = M.act === 'wait' || (M.act === 'let' && M.way * now > room - .15); if (M.act === 'on') p.hurry = max(p.hurry || 1, this.haste(p, need, left, abs(drift))); else p.hurry = 1;
-      if (M.act !== 'wait' || t < .7) { const v = (go > (own > .3 ? 1.25 : 1.5) || need > .5 && t < .42) && !lost && !(M.land > 0) ? this.hop(p, need, left) : clamp(go, own > .3 ? .45 : .7, own > .3 ? 1.1 : 1.4); ax = -uy * M.way * v; ay = ux * M.way * v; if (p.leap && !p.leap.vx && !p.leap.vy) { p.leap.vx = ax; p.leap.vy = ay; } }
+      if (M.act !== 'wait' || t < .7) { const v = (go > (own > .3 ? 1.25 : 1.5) || need > .5 && t < .42) && !lost && !(M.land > 0) ? this.hop(p, need, left, mild) : clamp(go, own > .3 ? .45 : .7, own > .3 ? 1.1 : 1.4); ax = -uy * M.way * v; ay = ux * M.way * v; if (p.leap && !p.leap.vx && !p.leap.vy) { p.leap.vx = ax; p.leap.vy = ay; } }
     } else {
       // you are past, or were never coming: wait a moment, then back to where they were going
       if (M.act && (!soon || abs(e) > room + .1)) M.calm -= dt; if (M.calm <= 0 || !M.act) { M.act = null; M.turned = p.halt = false; p.hurry = 1; const l = hypot(p.ox, p.oy); if (l > .015) { const v = min(own > .3 ? .42 : .62, l * 2.2), nx = x - p.ox / l * .3, ny = y - p.oy / l * .3, back = dx * -p.ox + dy * -p.oy < 0; if (!here || !back || hypot(nx - me.x, ny - me.y) > 1.35 + speed * .5) { ax = -p.ox / l * v; ay = -p.oy / l * v; } } else if (l) { p.ox = p.oy = M.vx = M.vy = 0; } }
@@ -56,8 +90,8 @@ export class Manners {
       ax = -p.ox * k; ay = -p.oy * k; p.leap = null; quick = 60;
     }
     // a body has weight: it gets going and stops within a step
-    if (p.leap) { ax = p.leap.vx; ay = p.leap.vy; quick = 60; } const gx = ax - M.vx, gy = ay - M.vy, g = hypot(gx, gy), k = g > quick * dt ? quick * dt / g : 1; M.vx += gx * k; M.vy += gy * k;
-    if ((M.vx || M.vy) && !sits) this.shift(p, M, M.vx * dt, M.vy * dt);
+    if (p.leap) { ax = p.leap.vx; ay = p.leap.vy; quick = ACCEL; } const gx = ax - M.vx, gy = ay - M.vy, g = hypot(gx, gy), k = g > quick * dt ? quick * dt / g : 1; M.vx += gx * k; M.vy += gy * k;
+    if ((M.vx || M.vy) && !sits) this.shift(p, M, M.vx * dt, M.vy * dt, now);
     if (here) this.meet(p, M, dt, me, { sits, mild, speed, ux, uy });
     if (partner) {
       // One decision and one displacement, even if the closer person changes.
@@ -131,9 +165,12 @@ export class Manners {
   // Nobody runs with a cup in their hand, a phone at their nose, a shopping bag or a dog on a leash.
   haste(p, need, left, drift) { const pace = max(.6, p.pace || 1.3), top = (/cup|phone/.test(p.holds) || p.wear & WEAR.tote || p.role === 'dog' ? 1.8 : 2.7) / pace; return clamp(1 + need / left / max(.5, drift) * .6, 1.12, max(1.12, min(2, top))); }
   // A hop lasts one step. Its sideways speed ends on landing.
-  hop(p, need, left) {
+  hop(p, need, left, mild) {
     if (p.leap) return hypot(p.leap.vx, p.leap.vy);
-    const far = clamp(need + .05, .3, 1.7), long = clamp(min(left, .30 + far * .10), .20, .44);
+    // Keep the safety margin before a rider arrives when there is time.
+    // Otherwise a short hop at the speed limit can land in the rider's way.
+    const far = clamp(need + .05, .3, 1.7), time = mild ? max(left, far / HOP) : left;
+    const long = clamp(min(time, .30 + far * .10), .20, .44);
     p.leap = { t: 0, long, vx: 0, vy: 0 };
     return min(HOP, far / long);
   }
@@ -148,14 +185,16 @@ export class Manners {
     }
     return P.safeStep(p, x + a, y + b, null);
   }
-  shift(p, M, x, y) {
+  shift(p, M, x, y, side) {
     const q = this.people.companions?.get(p), ok = (a, b) => this.clear(p, a, b) && (!q || this.clear(q, a, b));
     if (ok(x, y)) { p.ox += x; p.oy += y; return true; }
     if (!M) return false;
     if (abs(x) > 1e-4 && ok(x, 0)) { p.ox += x; M.vy = 0; return true; }
     if (abs(y) > 1e-4 && ok(0, y)) { p.oy += y; M.vx = 0; return true; }
     M.vx = M.vy = 0;
-    if (p.aside && !M.turned) { M.way *= -1; M.turned = true; }
+    // If a protected pair is already on the chosen side, a blocked
+    // step must not send them back across the rider's line.
+    if (p.aside && !M.turned && !(M.mild && M.way * side > 0)) { M.way *= -1; M.turned = true; }
     return false;
   }
 }
