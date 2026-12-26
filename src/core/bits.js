@@ -15,6 +15,10 @@ export function little(work, all = false, now = clock) {
   if (queue && !all) { if (ready.has(work)) return true; queue.add(work); return false; }
   if (U.uTime.value !== at) { at = U.uTime.value; spent = 0; } const t = now(), done = go(work, all ? Infinity : LONG - spent, now); spent += now() - t; return done;
 }
+// The same for work that ends in something: a little in each picture as soon as the game draws one after the other, and at once where a tool or a test moves it by
+// hand, or nobody looks. Each has a wait of its own, for this is what many parts of the city are put together with in the first minute, at the same time.
+let runs = false;
+export async function gently(work) { let made; const all = (function* () { made = yield* work; })(); while (runs && !document.hidden ? !little(all) : whole(all)) await new Promise((r) => setTimeout(r, 16)); return made; }
 const clock = () => performance.now();
 function go(work, left, now) { const t = now(); let done; do ({ done } = work.next()); while (!done && now() - t < left); if (done) ready.add(work); return done; }
 
@@ -27,7 +31,7 @@ function go(work, left, now) { const t = now(); let done; do ({ done } = work.ne
 let queue = null, then_ = null, line = null; const ready = new WeakSet(), took = new WeakMap();
 export const after = { ms: 0, running: () => !!queue };      // ms: how long the program was busy with it, for whoever judges how fast this computer is
 export function picture(make, then) {
-  if (queue) rest(); queue = new Set(); then_ = then;      // the browser had no time in between: then now
+  runs = true; if (queue) rest(); queue = new Set(); then_ = then;      // the browser had no time in between: then now
   if (!line) { line = new MessageChannel(); line.port1.onmessage = rest; } try { make(); } finally { line.port2.postMessage(0); }
 }
 function rest() {

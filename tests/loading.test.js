@@ -25,6 +25,12 @@ test('one that fails is asked for again, and then named, but does not end the wa
   let n = 0; const { r, up, failed } = await raised(['a', 'b', 'c', 'e'], async (k) => { if (k === 'c' && ++n) throw new Error('gone'); await wait(k === 'e' ? 40 : 2); return k + k; }); assert.deepEqual(await r.first, ['c']); assert.equal(n, 2); assert.deepEqual([...up].sort(), ['a', 'e']); await r.all; assert.deepEqual(up.at(-1), 'b'); assert.deepEqual(failed, ['c']);
   const bug = await raised(['a', 'e'], async (k) => k + k, { bug: 'a' }); assert.deepEqual(await bug.r.first, [], 'nothing is missing, so the page need not start again'); assert.deepEqual(bug.up, ['e']);
 });
+test('while somebody rides, a landmark is put up a few ms at a time, before that all at once', async () => {
+  for (const rides of [true, false]) {
+    let turns = 0, last = null; const up = [], r = raising(['a'], AT, { you: () => ({ x: 0, y: 0, rides }), code: async () => 1, raise: () => function* () { for (let i = 0; i < 6; i++) { const t = performance.now(); while (performance.now() - t < 4); const now = await_.n; if (now !== last) { turns++; last = now; } yield; } up.push('a'); } });
+    const await_ = { n: 0 }, tick = setInterval(() => { await_.n++; }, 1); await r.all; clearInterval(tick); assert.deepEqual(up, ['a']); assert.equal(turns > 3, rides, `${turns} turns`);
+  }
+});
 test('it waits as long as something still comes, and gives up when nothing does', async () => {
   const slow = await raised(['a', 'c', 'e'], async (k) => { await wait({ a: 60, c: 120, e: 180 }[k]); return k + k; }, { quiet: 100, step: 5 }); assert.deepEqual(await slow.r.first, []); assert.equal(slow.up.length, 3);
   const dead = await raised(['a', 'c'], async (k) => k === 'a' ? k + k : new Promise(() => {}), { quiet: 60, step: 5 }); assert.deepEqual(await dead.r.first, ['c']); await dead.r.all; const none = await raised([], async () => {}); assert.deepEqual(await none.r.first, []); assert.equal(none.r.near, 1); assert.equal(none.r.share, 1);

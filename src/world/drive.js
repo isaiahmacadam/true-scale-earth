@@ -52,9 +52,10 @@ export class Drive {
       fragmentShader: 'uniform float uNight, uWet; varying vec2 vQ; void main(){ float w = .3 + vQ.x * .7, s = max(1. - pow(vQ.y / w, 2.), 0.); gl_FragColor = vec4(vec3(1., .93, .8) * s * s * smoothstep(0., .12, vQ.x) * pow(1. - vQ.x, 1.6) * uNight * mix(.2, .11, uWet), 1.); }' }), 60, { cast: false });
     this.halo.frustumCulled = false; this.halo.renderOrder = 5; this.beams.m.renderOrder = 4; this.beams.m.receiveShadow = false; scene.add(this.halo);
   }
-  start(data) { this.net = new Network(data); this.t = new Traffic(this.net, this.terrain); this.version = -1; }
+  // both in little steps, see core/bits.js
+  *start(data) { this.net = yield* new Network().building(data); this.t = new Traffic(this.net, this.terrain); this.version = -1; }
   // the streets with trolley wires, once their file and wires.js are there. pair: how high a pair of wires hangs
-  hang(data, { HIGH, Wires, wire }) { if (!this.net || !data?.lines) return; wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); this.pair = HIGH; }
+  *hang(data, { HIGH, Wires, wire }) { if (!this.net || !data?.lines) return; yield* wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); this.pair = HIGH; }
   set(level) { this.t?.set(level); }
   get cars() { return this.t?.cars || []; }
 

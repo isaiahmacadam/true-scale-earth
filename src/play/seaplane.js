@@ -7,7 +7,7 @@ import { slim } from '../world/slim.js';
 import { U } from '../core/shared.js';
 import { Wake } from '../world/wake.js';
 import { fin, wing } from '../world/airframe.js';
-import { Craft, FAR, Screen, afar, cast, coats, lamps, shade } from './aircraft.js';
+import { Craft, Screen, afar, cast, coats, lamps, shade } from './aircraft.js';
 import { ALLOY, COAT, DARK, INK, WHITE, cowling, crew, floatplane, floats, fuselage, propeller, saloon, wingAt, wings } from '../world/floatplane.js';
 import { clearGlass } from '../world/site.js';
 
@@ -62,10 +62,10 @@ export class Seaplane extends Craft {
   beam(p, at, way) { way.set(Math.cos(p.a) * Math.cos(p.pitch), Math.sin(p.pitch) - .16, -Math.sin(p.a) * Math.cos(p.pitch)).normalize(); at.set(p.x + Math.cos(p.a) * 4.2, p.z + 1.6, -p.y - Math.sin(p.a) * 4.2, 9 * this.landing(p)); }
 
   // nobody on board: it rocks a little at its mooring while the wake fades
-  rest(dt) { this.t = (this.t || 0) + dt; this.detail(U.uEye.value.distanceTo(this.g.position) < FAR); const g = this.g, k = +!this.still; g.rotation.x = Math.sin(this.t * 1.05) * .012 * k; g.rotation.z = .02 + Math.sin(this.t * 1.35) * .008 * k; if (this.whole) this.disc.material.opacity *= 1 - Math.min(1, dt * 2); this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
+  rest(dt) { this.t = (this.t || 0) + dt; this.aboard = false; const g = this.g, k = +!this.still; g.rotation.x = Math.sin(this.t * 1.05) * .012 * k; g.rotation.z = .02 + Math.sin(this.t * 1.35) * .008 * k; if (this.whole) this.disc.material.opacity *= 1 - Math.min(1, dt * 2); this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
 
   pose(p, dt) {
-    const g = this.g, f = p.fl; if (f) this.detail(true, true); g.position.set(p.x, p.z, -p.y); this.t = (this.t || 0) + dt; g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); if (!this.whole) { this.shade.visible = false; return; } const power = f ? f.power : 0; this.turn += dt * (4 + power * 34) * (power > .02); this.prop.rotation.x = this.turn; const blur = Math.min(1, Math.max(0, power * 3 - .15)); this.disc.material.opacity = .16 * blur; this.prop.scale.set(1, 1 - .0 * blur, 1);
+    const g = this.g, f = p.fl; if (this.aboard = !!f) this.detail(true, true); g.position.set(p.x, p.z, -p.y); this.t = (this.t || 0) + dt; g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); if (!this.whole) { this.shade.visible = false; return; } const power = f ? f.power : 0; this.turn += dt * (4 + power * 34) * (power > .02); this.prop.rotation.x = this.turn; const blur = Math.min(1, Math.max(0, power * 3 - .15)); this.disc.material.opacity = .16 * blur; this.prop.scale.set(1, 1 - .0 * blur, 1);
     const roll = f ? Math.max(-.4, Math.min(.4, (f.bankV || 0) * .55)) : 0, slow = f && (f.up ? Math.min(1, Math.max(0, 1 - (p.v - 23) / 18)) : power > .5 ? .6 : 0), ease = Math.min(1, dt * 4), to = (o, k, v) => { o.rotation[k] += (v - o.rotation[k]) * (dt ? ease : 1); };
     to(this.ailerons[0], 'z', -roll); to(this.ailerons[1], 'z', roll); for (const w of this.flaps) to(w, 'z', .55 * slow); to(this.elevator, 'z', f ? -Math.max(-.3, Math.min(.35, (f.up ? (p.pitch - f.vz / 46) * 1.5 : p.pitch) + Math.abs(p.lean) * .12)) : .05); to(this.rudder, 'y', f ? (f.up ? -p.lean * .25 : (f.tilt || 0) * 1.4) : 0); this.yoke.rotation.x = roll * 1.8;
     this.wake.update(p, dt); cast(this.shade, p); this.shine(p);

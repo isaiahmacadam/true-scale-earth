@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Movement in metres and seconds: riding, walking, hills, walls and parked cars.
+import { inside } from '../city/land.js';
 import { CAR_LENGTH, CAR_TOP, carKind, isParked } from '../world/cars.js';
 import { VEHICLES, G, drive, maxSteer } from './vehicles.js'; import { Springs, uneven } from './springs.js';
 
@@ -20,6 +21,9 @@ export class Rider {
 
   // z: the height you were at, for a bridge, a dock or a floor above the ground
   place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
+
+  // These floors have just come. Whoever stands where one of them carries them is on it at once, and doesn't rise through its boards. For everybody else nothing changes
+  lifted(floors) { if (this.air || this.on || this.swim?.on || !this.walk && this.spec.move) return; const z = this.t.surface(this.x, this.y, this.feet() + .6); if (z > this.z && floors.some((f) => (f.slope ? f.slope[0] * this.x + f.slope[1] * this.y + f.slope[2] : f.z) === z && inside(f.poly, this.x, this.y))) this.z = this.base = this.floor = z; }
 
   jump() { if (this.swim?.on) return this.swim.climb(); if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 

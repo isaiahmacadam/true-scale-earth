@@ -89,7 +89,7 @@ export async function bluffs({ city, terrain, man }) {
         const g = s.finish(); g.name = 'bluff'; t.group.add(g);
       }
       drawn.add(t);
-      if (q.shrubs) { await breath(); city.plant(shrubs(q, whole)); q.shrubs = null; city.redrawTrees(q.id); }
+      if (q.shrubs) { await breath(); city.plant(shrubs(q, whole)); q.shrubs = null; }
     }
   };
   // One queue for all arrivals, including the last neighbour supplying heights for an earlier tile.

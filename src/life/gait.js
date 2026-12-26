@@ -2,6 +2,7 @@
 // How people move: every movement is worked out here once and stored as a table of bones, which the graphics card reads back.
 // A figure is 1.72 m tall, looks along +x, its right hand is at +z, y is up. All angles are in radians. Own design, made from the
 // usual shape of a human step: the standing foot stays where it is on the ground, so nobody slides.
+import { whole } from '../core/bits.js';
 export const BONES = ['pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 // where each joint sits when the figure stands straight with its arms down: [x, y, z]
 export const JOINT = [[0, .95, 0], [-.005, 1.04, 0], [-.01, 1.20, 0], [-.012, 1.445, 0], [.004, 1.52, 0], [-.012, 1.392, -.178], [-.012, 1.105, -.196], [-.006, .858, -.200], [-.012, 1.392, .178], [-.012, 1.105, .196], [-.006, .858, .200],
@@ -163,8 +164,10 @@ export function bones(q) {
   }); return out;
 }
 // For the graphics card: a row for each frame, three groups of four numbers for each bone: x' = r (x - joint) + p
+// With a pause after each movement, see core/bits.js; whoever asks for the numbers `d` before it is done gets all of them at once.
 export function table() {
-  const w = BONES.length * 3, h = NAMES.length * ROWS, d = new Float32Array(w * h * 4);
-  NAMES.forEach((name, c) => { for (let f = 0; f < ROWS; f++) bones(CLIPS[name].pose(f % FRAMES / FRAMES)).forEach(({ r, p }, b) => { const j = JOINT[b]; for (let k = 0; k < 3; k++) { const o = (((c * ROWS + f) * w) + b * 3 + k) * 4; for (let e = 0; e < 3; e++) d[o + e] = r[k * 3 + e]; d[o + 3] = p[k] - (r[k * 3] * j[0] + r[k * 3 + 1] * j[1] + r[k * 3 + 2] * j[2]); } }); });
-  return { w, h, d };
+  const w = BONES.length * 3, h = NAMES.length * ROWS, d = new Float32Array(w * h * 4), work = moves(d, w); let left = work; return { w, h, work, get d() { if (left) { whole(left); left = null; } return d; } };
+}
+function* moves(d, w) {
+  for (const [c, name] of NAMES.entries()) { for (let f = 0; f < ROWS; f++) bones(CLIPS[name].pose(f % FRAMES / FRAMES)).forEach(({ r, p }, b) => { const j = JOINT[b]; for (let k = 0; k < 3; k++) { const o = (((c * ROWS + f) * w) + b * 3 + k) * 4; for (let e = 0; e < 3; e++) d[o + e] = r[k * 3 + e]; d[o + 3] = p[k] - (r[k * 3] * j[0] + r[k * 3 + 1] * j[1] + r[k * 3 + 2] * j[2]); } }); yield; }
 }

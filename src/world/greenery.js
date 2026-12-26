@@ -41,5 +41,5 @@ export const planted = (list, height) => [
 export async function green(gardens) {
   gardens.bluffs = bluffs(gardens).catch((e) => console.warn('bluffs', e));
   const { city, terrain, man } = gardens, file = man.own('greenery.json'); if (!file) return; const { default: list } = await file();
-  for (const p of list.places) gardens.own([...grown({ places: [p] }), ...single({ places: [p] })]); city.plant(planted(list, (x, y) => terrain.ground(x, y))); city.redrawTrees();
+  for (const p of list.places) gardens.own([...grown({ places: [p] }), ...single({ places: [p] })]); city.plant(planted(list, (x, y) => terrain.ground(x, y)));
 }

@@ -88,3 +88,18 @@ test('paving keeps its measured edge as the lawn map moves past it', async () =>
   assert.match(shader.fragmentShader, /paths\(p, edge_\)/);
   assert.match(shader.fragmentShader, /mix\(col, overgrown\(p, dist, vec3\(edge_\.x,.*\), edge_\.y\)/);
 });
+test('a lawn that has come along with the eye is the same as a new one, also when the ground of a tile comes later, and only that ground is asked again', () => {
+  const all = (l) => l.rings.map((r) => [r.n, ...r.cell.array.slice(0, r.n * 4), ...r.lie.array.slice(0, r.n * 2)]), l = new Lawn(new THREE.Scene(), city, T), floors = city.floors, late = [...city.tiles.values()].map((t) => [t, t.foot]).sort(([a], [b]) => Math.hypot(a.x + 200 - X, a.y + 200 - Y) - Math.hypot(b.x + 200 - X, b.y + 200 - Y))[0];
+  try {
+    late[0].foot = undefined; city.floors = 1; l.update(eye(X, Y, 1.7, X + 7, Y + 34), 165); const none = l.here.length; late[0].foot = late[1]; city.floors = 2; for (let i = 0; i < 40; i++) l.update(eye(X + i * .37, Y + i * .21, 1.7, X + 7 + i * .37, Y + 34), 165); assert.ok(l.here.length > none, `${none} squares, then ${l.here.length}`);
+    const one = new Lawn(new THREE.Scene(), city, T); one.update(eye(X + 39 * .37, Y + 39 * .21, 1.7, X + 7 + 39 * .37, Y + 34), 165); assert.deepEqual(all(l), all(one));
+    let asked = 0; const square = T.ground; T.ground = function (...a) { asked++; return square.apply(this, a); }; try { city.floors = 3; l.update(eye(X + 39 * .37, Y + 39 * .21, 1.7, X + 7 + 39 * .37, Y + 34), 165); } finally { T.ground = square; } assert.ok(asked < 10, `nothing has come, and yet the land was asked ${asked} times`);
+  } finally { late[0].foot = late[1]; city.floors = floors; }
+});
+test('no blade is left under the paving of a landmark that comes after the lawn, and only that ground is asked again', () => {
+  const all = (l) => l.rings.map((r) => [r.n, ...r.cell.array.slice(0, r.n * 4), ...r.lie.array.slice(0, r.n * 2)]), l = new Lawn(new THREE.Scene(), city, T), look = eye(X, Y, 1.7, X + 7, Y + 34), { built, land } = T, { floors } = city; city.floors = 1; l.update(look, 165); const [x, y] = l.here.find(([i, j]) => Math.hypot(i - X, j - Y) > 5 && l.square(i + 3, j + 3)), p = (a, b) => [x + a, y + b, T.ground(x + a, y + b) + .1], before = l.here.length;
+  try {
+    T.built = [...built]; T.land = null; T.addLand([[p(0, 0), p(5, 0), p(5, 5), null], [p(0, 0), p(5, 5), p(0, 5), null]]); let asked = 0; const { ground } = T; T.ground = function (...a) { asked++; return ground.apply(this, a); }; try { l.update(look, 165); } finally { delete T.ground; }
+    assert.ok(l.here.length < before, `${before} squares, then ${l.here.length}`); assert.ok(asked < 100, `the land was asked ${asked} times`); const one = new Lawn(new THREE.Scene(), city, T); one.update(look, 165); assert.deepEqual(all(l), all(one));
+  } finally { T.built = built; T.land = land; city.floors = floors; }
+});
