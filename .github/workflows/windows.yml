@@ -1,17 +1,12 @@
-# Opens the game in Firefox on a real Windows computer and times how long each drawing program takes to be translated there: Windows does that in its own, slower way, which no other computer here shows.
-# By hand: Actions, Windows, Run workflow. Free for public projects.
 name: Windows
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: windows-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
+  mac:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
         with:
@@ -19,29 +14,20 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts
-      - run: npm run build
-      - uses: actions/upload-artifact@v7
+      - uses: actions/setup-python@v7
         with:
-          name: game
-          path: dist
-          retention-days: 1
-  firefox:
-    needs: build
-    runs-on: windows-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v8
-        with:
-          name: game
-          path: dist
-      - run: node tools/check-firefox.mjs
-        env:
-          PROGRAMS: 1
+          python-version: '3.12'
+      - run: npm ci --ignore-scripts && pip install numpy "laspy[lazrs]" requests pyproj scipy "shapely>=2"
+      - run: mkdir -p accuracy && python tools/accuracy.py vancouver accuracy/accuracy.json
+      - run: mkdir -p dist && node tools/accuracy-page.mjs dist accuracy/accuracy.json
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.63.0; (cd dist && python -m http.server 8123 > /dev/null 2>&1 &) ; sleep 2
+          cat > shot.mjs <<'J'
+          import { chromium } from 'playwright'; import { readFileSync } from 'node:fs';
+          const b = await chromium.launch({ executablePath: process.env.CHROME });
+          for (const [name, w, h, touch] of [['computer', 1280, 800, false], ['phone', 390, 844, true]]) for (const p of ['accuracy', 'photos']) {
+            const t = await b.newPage({ viewport: { width: w, height: h }, hasTouch: touch, isMobile: touch }); t.on('pageerror', (e) => console.log('ERROR', e.message)); t.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
+            await t.goto(`http://localhost:8123/${p}/`); await t.waitForTimeout(3500); const wide = await t.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1); console.log(p, name, 'too wide', wide); await t.screenshot({ path: `${p}-${name}.jpg`, type: 'jpeg', quality: 70 }); console.log(`FILE ${p}-${name}.jpg ${readFileSync(`${p}-${name}.jpg`).toString('base64')}`); await t.close(); }
+          await b.close();
+          J
+          CHROME=$(command -v google-chrome) node shot.mjs

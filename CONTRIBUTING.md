@@ -10,7 +10,7 @@ What we'd love most is **real details**: the right railing, the true colour of a
 
 ## Ways to help
 
-1. **Photo links, no code.** Open a new issue, choose "Photo links", and paste links to photos you took. If you like, say where, when and in which direction you were looking. Please don't upload picture or video files. We look at the photos to get shapes and colours right. They never go into the game. See [Which photo links we open](#which-photo-links-we-open).
+1. **Photos, no code.** [Send them here](https://truescale.earth/photos/), no account needed. Or, if they are online already: open a new issue, choose "Photo links", and paste links to photos you took. If you like, say where, when and in which direction you were looking. Please don't upload picture or video files. We look at the photos to get shapes and colours right. They never go into the game. See [Which photo links we open](#which-photo-links-we-open).
 2. **Code or data.** Make your change in your own copy (a "fork") and offer it to us (a "pull request"). Small, finished changes get accepted fastest. For anything big, open an issue first. New here? Run `npm run tasks` for small tasks that are ready to start, or look for issues labelled "good first issue".
 
 **Or just tell your agent what you want.** Open a chat with it in a copy of this project and say "I want to build Kitsilano", "I want to fix this lamp" or "How can I help?". It knows the way from [AGENTS.md](AGENTS.md), answers your questions and looks after the rules.

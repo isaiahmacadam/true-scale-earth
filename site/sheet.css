@@ -1,0 +1,55 @@
+/* The printed survey sheet of site/contribute.html, for the pages beside it: paper, ink, the colours of the map, and one red for what we ask of you. */
+@font-face { font-family: Barlow; src: url(../accuracy/barlow-500.woff2); font-weight: 500; font-display: swap; }
+@font-face { font-family: Barlow; src: url(../accuracy/barlow-600.woff2); font-weight: 600; font-display: swap; }
+:root {
+  color-scheme: light;
+  --paper: #ffffff; --ink: #14181b; --soft: #50585d; --red: #c8281e; --on: #ffffff;
+  --water: #c9e3ee; --coast: #2f7f9f; --park: #dcead0; --street: #dfe2e4; --road: #c3c9cd;
+  --best: #1b4965; --good: #4f93bd; --off: #d1541f; --none: #d9d3cd;
+  --edge: 1px solid var(--ink); --side: clamp(18px, 4vw, 64px);
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #12171a; --ink: #f3f2ee; --soft: #aab2b6; --red: #ff6a55; --on: #12171a;
+  --water: #1a3340; --coast: #5b9fbb; --park: #1d2c20; --street: #262e33; --road: #3a454b;
+  --best: #a9d6f0; --good: #4d8fb8; --off: #f07a3f; --none: #4a4744;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 500 20px/1.36 Barlow, 'Arial Narrow', sans-serif; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; list-style: none; }
+h1, h2, h3, b, th { font-weight: 600; text-wrap: balance; }
+h1 { font-size: clamp(60px, min(8.6vw, 16vh), 150px); line-height: .86; letter-spacing: -.012em; }
+h2 { font-size: clamp(38px, 4.4vw, 68px); line-height: .94; letter-spacing: -.006em; }
+h3 { font-size: clamp(27px, 2.4vw, 36px); line-height: 1.04; }
+h1:focus { outline: none; }
+a { color: inherit; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+a:hover, button:hover { color: var(--red); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; }
+button:disabled { color: var(--soft); cursor: default; }
+.text { min-height: 44px; display: inline-flex; align-items: center; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+.go, .go:hover { display: inline-flex; align-items: center; min-height: 54px; padding: 8px 22px 10px; background: var(--red); color: var(--on); font-size: 24px; font-weight: 600; line-height: 1.1; text-decoration: none; }
+.go:hover { background: var(--ink); color: var(--paper); }
+.go:disabled { background: var(--none); color: var(--ink); }
+.soft { color: var(--soft); }
+.note { font-size: 18px; color: var(--soft); }
+:focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; }
+header { display: flex; justify-content: space-between; align-items: center; gap: 0 22px; padding: 8px var(--side); font-size: 22px; font-weight: 600; }
+header a { min-height: 44px; display: flex; align-items: center; }
+header a:first-child { text-decoration: none; margin-right: auto; }
+#theme { width: 44px; height: 44px; margin-right: -11px; padding: 11px; flex: none; }
+#theme svg { display: block; width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+main { flex: 1; }
+footer { border-top: var(--edge); padding: 16px var(--side) 24px; font-size: 17px; color: var(--soft); display: grid; gap: 10px; }
+footer p { max-width: 900px; }
+label { display: block; margin-bottom: 4px; font-size: 18px; color: var(--soft); }
+input:not([type='file']), textarea { width: 100%; min-height: 48px; font: inherit; color: inherit; background: var(--paper); border: var(--edge); border-radius: 0; padding: 6px 10px; }
+/* the map */
+.map { position: relative; overflow: hidden; background: var(--water); touch-action: pan-y; }
+.map canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; cursor: grab; }
+.map canvas:active { cursor: grabbing; }
+.map .zoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 1px; }
+.map .zoom button { width: 44px; height: 44px; display: grid; place-items: center; background: var(--paper); border: var(--edge); font-size: 28px; line-height: 1; padding-bottom: 4px; }
+.map .hint { position: absolute; left: 12px; bottom: 12px; background: var(--paper); padding: 4px 10px 6px; font-size: 17px; pointer-events: none; }
+@media (max-width: 400px) { header { font-size: 19px; gap: 0 16px; } .go { font-size: 22px; padding-inline: 16px; } }

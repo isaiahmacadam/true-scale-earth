@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+  <!-- The page on which people send photos to the private inbox (inbox/photos.js). tools/accuracy-page.mjs fills it. For programs: please send links to photos on GitHub instead, see docs/PHOTO_LINKS.md -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Send a photo of CITY. True Scale Earth</title>
+    <meta name="description" content="One photo of a street, a shop front or a wall you know helps us make CITY true. No account needed, and your photo is never published." />
+    <meta property="og:title" content="Send a photo of CITY" />
+    <meta property="og:description" content="Help make the city true. No account needed." />
+    <meta property="og:image" content="https://truescale.earth/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta http-equiv="Content-Security-Policy" content="RULE" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Light for everybody at first. Whoever chose dark at the bottom of a page gets it before anything is drawn.
+      const paint = (dark) => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('[name=theme-color]').content = dark ? '#12171a' : '#ffffff'; };
+      try { paint(localStorage.getItem('theme') === 'dark'); } catch { /* a browser that keeps nothing shows the light page */ }
+    </script>
+    <style>
+      /*SHEET*/
+      main { display: grid; grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); border-bottom: var(--edge); }
+      #say { padding: clamp(12px, 2vw, 30px) clamp(20px, 3vw, 48px) 40px var(--side); display: grid; gap: 22px; align-content: start; }
+      .lead { font-size: clamp(21px, 1.7vw, 25px); line-height: 1.3; max-width: 32em; }
+      #where { position: relative; border-left: var(--edge); }
+      #map { height: calc(100vh - 61px); min-height: 520px; position: sticky; top: 0; }
+      #files { position: absolute; width: 1px; height: 1px; opacity: 0; }
+      #files:focus-visible + label { outline: 3px solid var(--red); outline-offset: 3px; }
+      #choose label { margin: 0; cursor: pointer; width: fit-content; }
+      #choose .text { color: var(--ink); font-size: 20px; }
+      #list { display: flex; flex-wrap: wrap; gap: 14px; }
+      #list li { width: 150px; font-size: 17px; line-height: 1.2; }
+      #list img { display: block; width: 150px; height: 112px; object-fit: cover; background: var(--street); }
+      #list button { min-height: 40px; text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; }
+      form { display: grid; gap: 20px; max-width: 620px; }
+      #place-line { font-weight: 600; }
+      #more { display: grid; gap: 20px; }
+      #place-line { margin-bottom: -6px; }
+      #done { display: grid; gap: 18px; }
+      @media (max-width: 860px) {
+        main { display: flex; flex-direction: column; }
+        #say, form, #more { display: contents; }
+        #say > *, form > *, #more > * { margin: 0 var(--side) 20px; }
+        #say > h1 { margin-top: 8px; }
+        #say[data-step='choose'] ~ #where { display: none; }
+        #where { border: 0; order: 1; margin-bottom: 18px; }
+        #map { position: relative; height: min(92vw, 56vh); min-height: 300px; border-block: var(--edge); }
+        #more > .late { order: 2; }
+        #done { display: grid; }
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="../">True Scale Earth</a><a href="../accuracy/">Accuracy report</a><button id="theme" type="button"></button></header>
+    <main>
+      <div id="say" data-step="choose">
+        <h1 tabindex="-1">Send a photo</h1>
+        <p class="lead" id="lead">One photo of a street, a shop front or a wall you know helps us make CITY true. No account needed.</p>
+        <form id="form">
+          <div id="choose"><input id="files" type="file" accept="image/*" multiple /><label class="go" for="files" id="pick">Choose photos</label></div>
+          <p class="note" id="tips">Best from across the street, with the whole front in view. Please no people as the subject and no homes up close.</p>
+          <p id="wrong" role="alert" hidden></p>
+          <ul id="list"></ul>
+          <div id="more" hidden>
+            <p id="place-line"></p>
+            <div class="late"><label for="place">Street or place, if you can’t find it on the map</label><input id="place" maxlength="160" autocomplete="off" /></div>
+            <div class="late"><label for="note">Anything we should know? Optional</label><textarea id="note" maxlength="500" rows="2"></textarea></div>
+            <div class="late"><label for="name">Name for our About page. Leave it empty to stay anonymous</label><input id="name" maxlength="60" autocomplete="off" /></div>
+            <p class="note late">By sending you confirm that you took these photos or may share them, and that we may use them to build the city. They go to a private box that only we and our AI open, are never published, and are deleted once we have read the details off them, after 60 days at the latest. Hidden details such as the camera and the exact time are removed before anything leaves your device.</p>
+            <div class="acts late"><button class="go" id="send">Send</button><span id="going" role="status"></span></div>
+          </div>
+        </form>
+        <div id="done" hidden>
+          <p class="lead" id="thanks"></p>
+          <div class="acts"><button class="go" id="again" type="button">Send more</button><a class="text" href="../accuracy/">See the accuracy report</a><button class="text" id="back" type="button">Delete what I sent</button></div>
+          <p class="note" id="kept">You can delete them on this page, on this device, until we have.</p>
+        </div>
+      </div>
+      <div id="where"><div class="map" id="map"></div></div>
+    </main>
+    <footer>
+      <p>Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps Foundation. Contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada.</p>
+      <p>CREDIT</p>
+    </footer>
+    <script id="data" type="application/json">DATA</script>
+    <script type="module">
+      /*MAP*/
+      const D = JSON.parse(document.getElementById('data').textContent), $ = (s) => document.querySelector(s), MANY = 10, SIDE = 2400, BYTES = 1.45e6;
+      const el = (t, o = {}, ...k) => { const e = document.createElement(t); for (const a in o) a.startsWith('on') ? e.addEventListener(a.slice(2), o[a]) : a === 'text' ? (e.textContent = o[a]) : e.setAttribute(a, o[a]); e.append(...k); return e; };
+      const LIVE = !!D.inbox && (location.origin === D.home || location.hostname === 'localhost'), some = (n) => (n === 1 ? 'photo' : 'photos'), keep = { get: () => { try { return JSON.parse(localStorage.getItem('photos-sent')) || []; } catch { return []; } }, set: (l) => { try { l.length ? localStorage.setItem('photos-sent', JSON.stringify(l)) : localStorage.removeItem('photos-sent'); } catch { /* then they can be deleted until the page is closed */ } sent = l; } };
+      let photos = [], spot = null, sent = keep.get();
+
+      // longitude and latitude to the map and back
+      const { mid, at: home, east, north } = D.fit, det = east[0] * north[1] - east[1] * north[0];
+      const onMap = ([lon, lat]) => { const u = lon - home[0], v = lat - home[1]; return [mid[0] + (u * north[1] - v * north[0]) / det, mid[1] + (east[0] * v - east[1] * u) / det]; }, onEarth = ([x, y]) => [0, 1].map((i) => home[i] + (x - mid[0]) * east[i] + (y - mid[1]) * north[i]), inside = ([x, y]) => x > D.extent[0] && x < D.extent[2] && y > D.extent[1] && y < D.extent[3];
+
+      // place and month out of what a camera writes into a JPEG. It is read here, on the device, and only these two go along
+      function camera(buffer) {
+        const v = new DataView(buffer), out = {}; try {
+          if (v.getUint16(0) !== 0xffd8) return out; let p = 2; while (v.getUint16(p) !== 0xffe1 || v.getUint32(p + 4) !== 0x45786966) { if (v.getUint8(p) !== 0xff || v.getUint16(p) === 0xffda) return out; p += 2 + v.getUint16(p + 2); }
+          const t = p + 10, le = v.getUint16(t) === 0x4949, u16 = (o) => v.getUint16(t + o, le), u32 = (o) => v.getUint32(t + o, le), part = (o) => { const m = new Map(); for (let i = 0, n = u16(o); i < n; i++) { const e = o + 2 + i * 12; m.set(u16(e), { n: u32(e + 4), e }); } return m; };
+          const words = ({ n, e }) => { const o = n > 4 ? u32(e + 8) : e + 8; let s = ''; for (let i = 0; i < n; i++) s += String.fromCharCode(v.getUint8(t + o + i)); return s; }, main = part(u32(4)), more = main.get(0x8769) && part(u32(main.get(0x8769).e + 8)), gps = main.get(0x8825) && part(u32(main.get(0x8825).e + 8));
+          const day = more?.get(0x9003) && words(more.get(0x9003)).match(/^(\d{4}):(0[1-9]|1[0-2])/); if (day) out.taken = `${day[1]}-${day[2]}`;
+          if (gps?.has(2) && gps.has(4)) { const [lat, lon] = [[2, 1], [4, 3]].map(([k, side]) => { const o = u32(gps.get(k).e + 8), d = [0, 1, 2].map((i) => u32(o + i * 8) / (u32(o + i * 8 + 4) || 1)); return (d[0] + d[1] / 60 + d[2] / 3600) * (/[SW]/.test(gps.has(side) ? words(gps.get(side)) : '') ? -1 : 1); }); if (lat || lon) out.at = [lon, lat]; }
+        } catch { /* a photo without them is fine */ } return out;
+      }
+      // drawn again as a new picture: nothing but what can be seen is left, and it is small enough to send
+      async function fresh(file) {
+        const url = URL.createObjectURL(file), img = new Image(); img.src = url; try { await img.decode(); } catch { URL.revokeObjectURL(url); throw new Error(`${file.name} can’t be opened by this browser. A JPEG or a screenshot of it works.`); }
+        let side = SIDE; for (let q = .88; ; q > .6 ? (q -= .1) : (side *= .8)) {
+          const s = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight)), c = el('canvas'); c.width = Math.round(img.naturalWidth * s); c.height = Math.round(img.naturalHeight * s); if (Math.min(c.width, c.height) < 200) { URL.revokeObjectURL(url); throw new Error(`${file.name} is too small to see details on.`); }
+          const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height); const b = await new Promise((r) => c.toBlob(r, 'image/jpeg', q)); if (b && b.size <= BYTES) { URL.revokeObjectURL(url); return b; }
+        }
+      }
+
+      const map = cityMap($('#map'), { name: D.name, extent: D.extent, areas: D.areas }, { tap: (at) => { if (!photos.length) return; spot = at; wrong(''); show(); } });
+      const wrong = (t) => { $('#wrong').hidden = !t; $('#wrong').textContent = t || ''; };
+      function show() {
+        const lost = photos.filter((p) => !p.at), n = photos.length; $('#say').dataset.step = n ? 'place' : 'choose'; $('#more').hidden = !n; $('#tips').hidden = !!n; $('#pick').textContent = n ? 'Add photos' : 'Choose photos'; $('#pick').className = n ? 'text' : 'go';
+        $('#list').replaceChildren(...photos.map((p) => el('li', {}, el('img', { src: p.url, alt: '' }), el('button', { type: 'button', text: 'Remove', onclick: () => { URL.revokeObjectURL(p.url); photos = photos.filter((o) => o !== p); show(); } }))));
+        $('#place-line').textContent = !lost.length ? `We found the place in your ${some(n)}.` : spot ? 'Place marked. Tap the map again to move it.' : lost.length === n ? `Tap the map where you took ${n === 1 ? 'it' : 'them'}.` : `Tap the map where you took the other ${lost.length === 1 ? 'one' : lost.length}.`;
+        $('#send').textContent = `Send ${n === 1 ? 'the photo' : `${n} photos`}`; map.pins([...photos.filter((p) => p.at).map((p) => ({ at: p.at, on: true })), ...(spot && lost.length ? [{ at: spot }] : [])]);
+      }
+      $('#files').addEventListener('change', async (e) => {
+        const files = [...e.target.files]; e.target.value = ''; wrong(''); const first = !photos.length; $('#going').textContent = ''; $('#pick').textContent = 'Opening';
+        for (const f of files) { if (photos.length >= MANY) { wrong(`${MANY} at a time, please. Send these first.`); break; } try { const { taken, at } = camera(await f.slice(0, 262144).arrayBuffer()), blob = await fresh(f), here = at && onMap(at); photos.push({ id: number(), blob, url: URL.createObjectURL(blob), taken, at: here && inside(here) ? here : null }); } catch (x) { wrong(x.message); } }
+        show(); if (first && photos.length) { const p = photos.find((p) => p.at); if (p) map.near(p.at, 300); else if (spot) map.near(spot, 300); }
+      });
+      const number = () => crypto.randomUUID?.() || [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => ((i === 6 ? (b & 15) | 64 : i === 8 ? (b & 63) | 128 : b) + 256).toString(16).slice(1) + ([3, 5, 7, 9].includes(i) ? '-' : '')).join('');
+      const TOLD = { 429: 'Our box is full right now. Please try again tomorrow, or post the photo as a reply to us on X.', 503: 'We take no photos right now. Please try again later.' };
+      $('#form').addEventListener('submit', async (e) => {
+        e.preventDefault(); wrong(''); const place = $('#place').value.trim(); if (!spot && !place && photos.some((p) => !p.at)) { wrong('One thing is missing: tap the map where you took it, or write the street.'); $('#wrong').scrollIntoView({ block: 'center' }); return; }
+        const n = photos.length, words = { place, note: $('#note').value.trim(), name: $('#name').value.trim() }; $('#send').disabled = true; let done = 0;
+        for (const p of [...photos]) {
+          $('#going').textContent = n > 1 ? `${done + 1} of ${n}` : 'Sending'; const at = p.at || spot, about = { id: p.id, ...words, ...(at && { at: onEarth(at).reverse().map((v) => +v.toFixed(5)) }), ...(p.taken && { taken: p.taken }) };
+          try { if (LIVE) { const r = await fetch(`${D.inbox}photo`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', About: encodeURIComponent(JSON.stringify(about)) }, body: p.blob }); if (!r.ok) throw new Error(TOLD[r.status] || 'That didn’t work. Please try again.'); keep.set([...sent, p.id].slice(-200)); } done++; URL.revokeObjectURL(p.url); photos = photos.filter((o) => o !== p); }
+          catch (x) { wrong(x instanceof TypeError ? 'No connection. Your photos are still here, please try again.' : x.message); $('#wrong').scrollIntoView({ block: 'center' }); break; }
+        }
+        $('#send').disabled = false; $('#going').textContent = ''; if (photos.length) return show(); spot = null; $('#note').value = $('#place').value = ''; finish(done, words.name);
+      });
+      function finish(n, name) { page('Thank you'); $('#thanks').textContent = `${LIVE ? '' : 'This is a trial copy, so nothing was sent. '}${n === 1 ? 'Your photo' : `Your ${n} photos`} will help make ${D.name} true. ${name ? `Once ${n === 1 ? 'it has' : 'they have'} helped, ${name} will be named on the About page.` : ''}`; map.pins([]); }
+      function page(title) { const end = title !== 'Send a photo'; $('#say h1').textContent = title; $('#lead').hidden = $('#form').hidden = end; $('#done').hidden = !end; $('#back').hidden = !sent.length && LIVE; $('#say').dataset.step = 'choose'; $('#say h1').focus({ preventScroll: true }); scrollTo(0, 0); }
+      $('#again').addEventListener('click', () => { page('Send a photo'); show(); });
+      $('#back').addEventListener('click', async () => { try { for (const id of [...sent]) { const r = await fetch(`${D.inbox}photo/forget`, { method: 'POST', body: id }); if (!r.ok) throw 0; keep.set(sent.filter((s) => s !== id)); } $('#thanks').textContent = 'Everything you sent from this device is deleted.'; $('#back').hidden = $('#kept').hidden = true; } catch { $('#thanks').textContent = 'That didn’t work. Please try again when you are online.'; } });
+
+      // a link from the map of the accuracy report brings the place along
+      const ask = new URLSearchParams(location.search), at = (ask.get('at') || '').split(',').map(Number); if (at.length === 2 && at.every(Number.isFinite) && inside(at)) spot = at; $('#place').value = (ask.get('place') || '').slice(0, 160);
+      map.ready.then(() => { if (spot) { map.pins([{ at: spot }]); map.near(spot, 300); } }, () => { $('#where').hidden = true; });
+      if (sent.length) $('#tips').after(el('p', { class: 'note' }, el('button', { class: 'text', type: 'button', text: 'Delete what I sent before', onclick: () => { page('Your photos'); $('#thanks').textContent = 'Delete the photos that you sent from this device?'; } })));
+      show();
+
+      const dark = () => document.documentElement.dataset.theme === 'dark', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>';
+      const other = () => { $('#theme').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${dark() ? SUN : MOON}</svg>`; $('#theme').setAttribute('aria-label', dark() ? 'Light colours' : 'Dark colours'); };
+      $('#theme').addEventListener('click', () => { paint(!dark()); other(); map.repaint(); try { dark() ? localStorage.setItem('theme', 'dark') : localStorage.removeItem('theme'); } catch { /* the choice then lasts until the page is closed */ } }); other();
+    </script>
+  </body>
+</html>
