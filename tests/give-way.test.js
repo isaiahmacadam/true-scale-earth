@@ -466,6 +466,40 @@ test('a walker already across a moving car’s lane can shorten a step beside it
   assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
 });
 
+test('walkers can pass between stopped lanes without stepping into either one', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const road = { ...path, roads: [[0, 100]] };
+  const p = P.add('walk', road, 29.75, 1), q = P.add('walk', road, 30.25, -1);
+  p.ready = q.ready = road.roads[0];
+  p.y = q.y = 0; p.v = q.v = .3;
+  P.cars = [-2.8, 2.8].map(y => ({ x: 30, y, v: 0, a: 0 }));
+  for (let i = 0; i < 100; i++) {
+    for (const o of [p, q]) { o.px = o.x; o.py = o.y; o.x += o.dir * o.v * .05; }
+    P.giveWay({ ghost: true }, .05);
+    assert.ok(hypot(p.x - q.x, p.y - q.y) >= .44);
+    assert.ok(abs(p.y) < .8 && abs(q.y) < .8);
+  }
+  assert.ok(p.x > 30.5 && q.x < 29.5);
+});
+
+test('an oncoming walker passes around a pair waiting at a light without moving the queue', () => {
+  for (const y of [.15, .45, .75]) {
+    const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+    const road = { ...path, roads: [[0, 100]] };
+    const p = P.add('walk', road, 29.5, 1), q = P.add('walk', road, 30, -1), r = P.add('walk', road, 30, -1);
+    p.y = y; p.v = .7; p.ready = road.roads[0];
+    q.wait = 1; q.y = 0; r.y = .9; r.with = q; P.companions.set(q, r);
+    for (let i = 0; i < 100; i++) {
+      for (const o of [p, q, r]) { o.px = o.x; o.py = o.y; }
+      p.x += p.v * .05; p.s += p.v * .05;
+      P.giveWay({ ghost: true }, .05);
+      for (const o of [q, r]) assert.ok(hypot(p.x - o.x, p.y - o.y) >= .44);
+      assert.deepEqual([q.x, q.y, r.x, r.y], [30, 0, 30, .9]);
+    }
+    assert.ok(p.x > 31);
+  }
+});
+
 test('oncoming walkers still separate after one turns towards a companion on the crossing', () => {
   const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const w = { ...path, roads: [[0, 100]] }, p = P.add('walk', w, 30, 1), q = P.add('walk', w, 30.46, -1);

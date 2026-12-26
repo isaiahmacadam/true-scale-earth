@@ -237,9 +237,11 @@ export class People {
         if (d >= 4) return false;
         // A car waiting at the line can creep at a fraction of a cm/s.
         const crossing = onRoad && (p.with || p).ready, stopped = crossing && c.v < .01;
-        // Shortening an existing step is safe beside a stopped car or
-        // clear of its line of travel (half a bus width plus walking room).
-        if (braking && crossing && (stopped || abs((x - c.x) * sin(c.a) - (y - c.y) * cos(c.a)) > 2)) return false;
+        if (braking && stopped) return false;
+        // A car in the next lane can otherwise pin two walkers face to face.
+        // Keep half a bus width plus walking room. Beside moving traffic
+        // only shorten an existing step on an approved crossing.
+        if ((braking && crossing || onRoad && c.v < .01) && abs((x - c.x) * sin(c.a) - (y - c.y) * cos(c.a)) > 2) return false;
         return !((returning || stopped) && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
       })) return false;
     }
@@ -344,6 +346,20 @@ export class People {
         // Once they slow face to face, let only the oncoming walker pass
         // the one waiting. Anyone behind still queues on road cells.
         const crossing = slow && (waiting(p) || waiting(q));
+        if (crossing && close && facing && now > 0) {
+          const other = waiting(p) ? p : q, walker = other === p ? q : p;
+          const partner = other.with || this.companions.get(other);
+          if (partner && walking(walker)) {
+            // Brake before turning, or trimming the whole step can undo
+            // the turn too. Pass the nearer end of the pair, not the gap.
+            const r = hypot(x, y), k = (walker === p ? 1 : -1) / r;
+            if (r < .46) this.shorten(walker, -x * k, -y * k, .46 - r, me);
+            const right = (walker.x - (other.x + partner.x) / 2) * sin(walker.a) - (walker.y - (other.y + partner.y) / 2) * cos(walker.a);
+            // Two parts around the person and one away from them.
+            const turn = right >= 0 ? 2 : -2, d = r * Math.sqrt(5);
+            ux = (x - turn * y) / d; uy = (y + turn * x) / d;
+          }
+        }
         const both = walking(p) && walking(q) && (!p.queued && !q.queued || facing && p.queued && q.queued);
         this.makeRoom(p, ux * gap, uy * gap, me, both || crossing && facing && walking(p), crossing);
         this.makeRoom(q, -ux * gap, -uy * gap, me, both || crossing && facing && walking(q), crossing);
