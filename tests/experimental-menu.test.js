@@ -49,6 +49,11 @@ test('the extra choices are there only with the switch on, and a phone gets only
   const has = (o) => { const { p, show } = open(o), found = () => ['[data-v=xultra]', '[data-v=chaotic]', '[data-k=distance]', '[data-k=windSpeed]', '[data-k=rainAmount]'].map((q) => p.querySelectorAll(q).length); show('set'); const a = found(); show('sky'); return [...a.slice(0, 3), ...found().slice(3)]; };
   assert.deepEqual(has(), [0, 0, 0, 0, 0]); assert.deepEqual(has({ state: { experimental: true } }), [1, 2, 1, 1, 1]); assert.deepEqual(has({ phone: true, state: { experimental: true } }), [0, 0, 1, 1, 1]);
 });
+test('no rain, then clear and rain again: the slider and its figure are back at 100%', () => {
+  const { p, s, ui, show } = open({ state: { experimental: true, weather: 'rain' } }), x = experiments(false, 8), rain = () => p.querySelector('[data-k=rainAmount]'), says = () => [+rain().value, rain().closest('.one').querySelector('b').textContent, rain().closest('.one').hidden], pick = (v) => p.querySelector(`[data-v=${v}]`).click();
+  ui.on.set = (k, v) => { x.change({ state: s, rider: {} }, k, v, () => {}, () => {}); s[k] = v; }; show('sky'); assert.deepEqual(says(), [1, '100%', false]);
+  rain().value = 0; rain().oninput(); assert.equal(s.rainAmount, 0); assert.deepEqual(says(), [0, '0%', false]); pick('clear'); assert.equal(says()[2], true); pick('rain'); assert.deepEqual(says(), [1, '100%', false]);
+});
 test('each step of the draw distance has a name, and the last is XUltra', () => {
   const { p, show } = open({ state: { experimental: true } }); show('set'); const i = p.querySelector('[data-k=distance]'), names = [0, 1, 2, 3].map((v) => { i.value = v; i.oninput(); return i.ariaValueText; }); assert.equal(+i.has.max, 3); assert.deepEqual(names, ['1×', '1.25×', '1.5×', 'XUltra']);
 });
