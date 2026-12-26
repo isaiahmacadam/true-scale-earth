@@ -49,11 +49,24 @@ export function inMap(x, y, z, size, eye, light) {
 // while a range of 0 would still go to the graphics card.
 export const first = (g, n) => n ? g.setDrawRange(0, n) : g.setDrawRange(1, -1);
 
+// Two-sided buildings include open sheets. Keep both sides in the map, but put the missing
+// depth guard on the building itself, so a shoe beside it can still cast right down to the ground.
+// Three sets modelViewMatrix afresh before each shadow and colour draw. Only its light-space
+// depth changes, never the outline, world position, or the depth of a moving object beside it.
+export function guardSheet(renderer, mesh, camera, light) {
+  if (light.sheetGuard) mesh.modelViewMatrix.elements[14] -= light.sheetGuard;
+}
+function cast(mesh, camera, light) {
+  if (!shades(mesh, camera, light)) return false;
+  if (mesh.material.side === THREE.DoubleSide) guardSheet(null, mesh, camera, light);
+  return true;
+}
+
 // Lets a large model leave out its small parts by itself, in its shadow as well.
 export function lighten(mesh) {
   if (!mesh.geometry.userData.steps) return mesh; if (!mesh.geometry.boundingBox) mesh.geometry.computeBoundingBox();      // far: a simple shape behind the full one, see afar.js. Without steps it stands alone, see packed.js
   mesh.onBeforeRender = (r, s, camera, g) => { const { steps, far } = g.userData, dot = away(mesh, camera) * pixel(r, camera), less = simplest(far, dot) || !steps && far; if (less) g.setDrawRange(less.start, less.count); else first(g, upTo(steps, dot)); };
-  mesh.onBeforeShadow = (r, o, camera, light, g) => { const { steps, far } = g.userData; first(g, shades(mesh, camera, light) ? !steps ? far.count : upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
+  mesh.onBeforeShadow = (r, o, camera, light, g) => { const { steps, far } = g.userData; first(g, cast(mesh, camera, light) ? !steps ? far.count : upTo(steps, Math.max(.05, light.dot || 0, away(mesh, camera) * pixel(r, camera) * 2)) : 0); };
   mesh.onAfterShadow = () => { const g = mesh.geometry; g.setDrawRange(0, g.userData.far?.start || g.index.count); }; return mesh;
 }
 
@@ -70,7 +83,7 @@ export function shadowOnly(s, blocks) {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(index); g.computeBoundingBox(); g.computeBoundingSphere();
   const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })), all = index.length; m.castShadow = true; m.name = 'shadow';
-  m.onBeforeRender = () => first(g, 0); m.onAfterRender = () => g.setDrawRange(0, all); m.onBeforeShadow = (r, o, camera, light) => first(g, shades(m, camera, light) ? all : 0); m.onAfterShadow = () => g.setDrawRange(0, all);
+  m.onBeforeRender = () => first(g, 0); m.onAfterRender = () => g.setDrawRange(0, all); m.onBeforeShadow = (r, o, camera, light) => first(g, cast(m, camera, light) ? all : 0); m.onAfterShadow = () => g.setDrawRange(0, all);
   s.moving.push(() => { m.visible = onPhone(); }); s.extra.push(m); return m;
 }
 
@@ -117,7 +130,7 @@ export function boatBlock(geo) {
   if (box[1] > box[0]) { const [a, b, c, h] = box, q = c * .85, f = b - (h - deck) * .5, lo = [[a, deck, q], [b, deck, q], [b, deck, -q], [a, deck, -q]], hi = [[a, h, q * .85], [f, h, q * .85], [f, h, -q * .85], [a, h, -q * .85]]; for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face('cabin', lo[i], lo[j], hi[j], hi[i]); } face('cabin', ...hi); }
   const g = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['kit', kit, 4]]) g.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); g.setIndex([...Array(pos.length / 3).keys()]); g.computeBoundingSphere(); return g;
 }
-export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, shades(mesh, camera, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
+export function shadeNear(mesh) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, camera, light, g) => { first(g, cast(mesh, camera, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
 // the same for something small that stays near the viewer, such as a part of the bike: it only goes into the map that shows its shadow
 export function shadeSmall(mesh, size) { const all = mesh.geometry.index.count; mesh.onBeforeShadow = (r, o, eye, light, g) => { const e = mesh.matrixWorld.elements; first(g, inMap(e[12], e[13], e[14], size, eye, light) ? all : 0); }; mesh.onAfterShadow = () => mesh.geometry.setDrawRange(0, all); return mesh; }
 

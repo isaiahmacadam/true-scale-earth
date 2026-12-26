@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Fabric roofs hung between pairs of masts, such as the sails of Canada Place. Measured from the LiDAR, details from photos (2005, 2008, 2022).
 import * as THREE from 'three';
+import { guardSheet } from './small.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { patch } from '../core/shared.js';
 
@@ -42,5 +43,6 @@ export function tents({ ridges, peak, sag, valley, eave, first = valley, stays =
       emi += hue_ * uNight * (.085 + 1.9 / (1. + pow(vSail.y / 6.5, 2.2))) * (.8 + .2 * vnoise(vW.xz * .09)); }
       float s_ = vSail.x / 2.95, w_ = fwidth(s_); diffuseColor.rgb *= 1. - .10 * (1. - smoothstep(.014, .03 + w_, abs(fract(s_) - .5))) * (1. - smoothstep(.2, .6, w_));` }));      // the seams between the widths of cloth
   const mast = new THREE.Mesh(mergeGeometries(poles), patch(new THREE.MeshStandardMaterial({ color: '#e8e8e4', roughness: .5 }), { key: 'mast', shadowAt: 'vW + vec3(0., 9., 0.)', fColor: `emi += vec3(.80, .92, 1.1) * uNight * .55 * exp(-max(vW.y - ${base.toFixed(1)}, 0.) / 8.);` }));
+  cloth.onBeforeShadow = guardSheet;
   const wires = cables.length ? new THREE.Mesh(mergeGeometries(cables), patch(new THREE.MeshStandardMaterial({ color: '#4a5054', roughness: .5, metalness: .4 }), { key: 'wire', shadowAt: 'vW + vec3(0., 9., 0.)' })) : null, o = new THREE.Group(); for (const m of [cloth, mast, wires].filter(Boolean)) { m.castShadow = m.receiveShadow = true; o.add(m); } return o;
 }

@@ -200,7 +200,7 @@ export function patch(mat, h = {}) {
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec3 shine_, lamp_ = lampLight(vW, inverseTransformDirection(normal, viewMatrix), normalize(vW - cameraPosition), rough_, shine_); totalEmissiveRadiance += emi + diffuseColor.rgb * lamp_ + shine_ * lampy;\n totalEmissiveRadiance += nightGlow(diffuseColor.rgb, occ) * mix(.4, 1., dark_); sunny *= mix(1., .3 + .7 * dark_, uNight);')
       .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse *= occ; reflectedLight.indirectDiffuse += BRDF_Lambert(diffuseColor.rgb * (1. - metal_)) * thrown(vW, N) * bounce_ * mix(1., occ, .5);reflectedLight.indirectSpecular *= occS; reflectedLight.directSpecular *= gloss * sunny * (1. - veiled()) * mix(1., .1, uNight); reflectedLight.indirectDiffuse *= under_; reflectedLight.indirectSpecular *= under_; reflectedLight.directDiffuse *= sunny;')
       .replace('#include <opaque_fragment>', h.indoors ? `#define NO_HAZE\n${FRAG_FOG}` : FRAG_FOG);      // no haze and no fog inside a building
-    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', REACH); if (h.noCityShadow) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'sunny *= cloudShade(vW);\n#include <lights_fragment_begin>');
+    s.fragmentShader = s.fragmentShader.replace('#include <shadowmap_pars_fragment>', h.contact ? CONTACT : REACH); if (h.noCityShadow) s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', 'sunny *= cloudShade(vW);\n#include <lights_fragment_begin>');
     else s.fragmentShader = s.fragmentShader.replace('#include <lights_fragment_begin>', LIGHTS.replaceAll('SHADOW_AT', h.shadowAt || 'vW + N * 3.2'));
     if (h.after) h.after(s); if (firm.on) s.fragmentShader = fix(s.fragmentShader);
   };
@@ -228,4 +228,8 @@ const REACH = THREE.ShaderChunk.shadowmap_pars_fragment.replace('vSunShadowWorld
     shadow = four(shadowMap, at, vec2(.35, .85) * r); if (uSoft <= 0.) return shadow * .25; shadow += texture(shadowMap, at); if (wide_ <= radius.x || shadow < .001 || shadow > 4.999) return shadow * .2;
     return (shadow + four(shadowMap, at, vec2(.52, .06) * r) + four(shadowMap, at, vec2(.38, -.66) * r)) / 13.;`);
 
+// Keep the same normal lift and sampling pattern. A shoe need only clear one depth step.
+// The two-sided sheets that could shade themselves carry the remaining offset when they cast.
+const CONTACT = REACH.replace('sunLightShadow.shadowBias,', '-1.0 / 65535.0,');
+if (CONTACT === REACH) console.error('three.js changed its sun shadow lookup: the contact patch no longer applies');
 if (REACH.split('veiled').length < 3 || !REACH.includes('n < SUN_LIGHT_CASCADES') || !LIGHTS.includes('out_')) console.error('three.js changed its light loop: the far shadow patch no longer applies');
