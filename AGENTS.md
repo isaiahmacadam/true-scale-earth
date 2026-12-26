@@ -31,6 +31,7 @@ They may be new to GitHub and to this project. They came to make something, not 
 | "Fix this", "this is wrong" | Find the cause and repair it. A small repair needs no entry on any list. They know how it really is, but have no code here? The form [Real detail](https://github.com/isaiahmacadam/true-scale-earth/issues/new?template=mistake.yml) takes a minute |
 | "Update this", "that shop has closed" | Look for a dated source together, then change it, or send it with the same form |
 | "I'd like better boats, trees, sounds, music" | Its task is in `packs/game/tasks/` |
+| "Merge to test", or "put it on test" | Only for the project's owner: [The test website](docs/TEST_SITE.md) has the steps. Anybody else's work is [sent in](CONTRIBUTING.md#before-you-submit) as usual |
 | "I want to add something fun" | Welcome: events, animals, vehicles, games. It goes [on top of the true place](docs/ONE_WORLD.md#fun-goes-on-top) and changes nothing in it |
 | "I want to build a fantasy world", or a place that isn't real | Do it, in a copy of their own: [Worlds that aren't real](docs/ONE_WORLD.md#worlds-that-arent-real). Its better tools and models can come back here |
 | Something that isn't there in reality, such as a row of maples where palms grow | Look it up first. Then say in one sentence what really stands there, and offer to build that, or their wish in a copy of their own |
