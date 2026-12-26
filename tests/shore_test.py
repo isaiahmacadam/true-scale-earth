@@ -20,7 +20,8 @@ raw[3, 25] = 5; assert bare(raw, dtm, heap)[3, 25] == 5 and np.isnan(bare(raw, d
 
 # single places at the foot of a wall: no hole where a height is missing, no spike and no pit, while a ledge stays
 land = np.zeros((20, 20), bool); land[:, 12:] = True; fill = np.zeros_like(land); fill[:, 3:12] = True; fill[8:10, 11] = False; fill[12, 7] = False; z = np.where(fill, 2., -1.).astype(np.float32); fill, z = notches(fill, z, land); assert fill[:, 3:12].all() and not fill[:, :3].any() and np.allclose(z[8:10, 11], 2) and z[12, 7] == 2
-z[4, 6] = 5; z[14, 6] = -.8; z[:, 3:5] = 3.4; new = even(z, fill); assert new[4, 6] == 2 and new[14, 6] == 2 and np.allclose(new[:, 3:5], 3.4) and np.array_equal(new[~fill], z[~fill]), "single spikes and pits"
+land = np.zeros((40, 40), bool); land[:, 30:] = True; fill = np.zeros_like(land); fill[:, 3:30] = True; fill[8:11, 12:15] = False; fill[20:23, 27:30] = False; fill[30:36, 10:16] = False; fill[5:7, 3] = False; z = np.where(fill, 2., -1.).astype(np.float32); new, z = notches(fill, z, land); assert new[8:11, 12:15].all() and new[20:23, 27:30].all() and np.allclose(z[new], 2) and not new[31:35, 11:15].any() and not new[:, :3].any(), "a small hole between the rocks, or between them and the land, is no open water. A larger basin is"
+land = np.zeros((20, 20), bool); land[:, 12:] = True; fill = np.zeros_like(land); fill[:, 3:12] = True; z = np.where(fill, 2., -1.).astype(np.float32); z[4, 6] = 5; z[14, 6] = -.8; z[:, 3:5] = 3.4; new = even(z, fill); assert new[4, 6] == 2 and new[14, 6] == 2 and np.allclose(new[:, 3:5], 3.4) and np.array_equal(new[~fill], z[~fill]), "single spikes and pits"
 print("shore ok")
 
 # a beach that ends high above the water still runs into it, and doesn't break off in the air

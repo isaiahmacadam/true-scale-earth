@@ -106,12 +106,15 @@ def bare(raw, dtm, heap, tall=1.5):
     return np.where(over, np.fmax(np.where(n > .02, near, np.nan), dtm), raw)
 
 
-def notches(fill, z, land):
-    """Single places without a height on the shore, or between it and the wall behind it, get one. Left alone they were taken for open
-    water: holes 3 m deep at the foot of the wall."""
+def notches(fill, z, land, most=12):
+    """Single places without a height on the shore, or between it and the wall behind it, get one, and so do holes of up to `most` square metres
+    with shore and land all around. Left alone they were taken for open water: holes 3 m deep at the foot of the wall, 2 m deep between the rocks."""
     gap = ndi.binary_closing(np.pad(fill | land, 1, "edge"), np.ones((3, 3)))[1:-1, 1:-1] & ~fill & ~land & ndi.binary_dilation(fill, np.ones((3, 3)))
     for j, i in zip(*np.nonzero(gap)): w = (slice(max(j - 1, 0), j + 2), slice(max(i - 1, 0), i + 2)); z[j, i] = z[w][fill[w]].mean()
-    return fill | gap, z
+    fill = fill | gap; lab, n = ndi.label(~(fill | land), np.ones((3, 3))); size = np.bincount(lab.ravel(), minlength=n + 1); touch = np.unique(lab[ndi.binary_dilation(fill, np.ones((3, 3)))]); holes = np.zeros(n + 1, bool); holes[touch] = size[touch] <= most; holes[0] = False; left = holes[lab]
+    while left.any():                       # from the rim inwards
+        j, i = np.nonzero(left & ndi.binary_dilation(fill, np.ones((3, 3)))); w = [(slice(max(b - 1, 0), b + 2), slice(max(a - 1, 0), a + 2)) for b, a in zip(j, i)]; z[j, i] = [z[q][fill[q]].mean() for q in w]; fill[j, i] = True; left[j, i] = False
+    return fill, z
 
 
 def even(z, on, most=.6):

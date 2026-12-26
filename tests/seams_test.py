@@ -20,4 +20,5 @@ part = high.copy(); part[20:, :20] = SHUT; done = close(land, none, sand, part);
 # a path 1 m above the ground lifts it for 2.6 m to both sides, and not at all 7 m away. The bed of the sea stays
 way = dict(wayn=np.array([2]), wayk=np.array([0]), way0=np.array([[10 * 20, 0]]), wayd=np.array([0, 0, 0, 40 * 20]), wayz=np.array([2300, 2300]), wayf=np.array([63, 63]))
 low = np.full((N, N), 2.15, np.float32); low[:, 14:] = -3; up = camber.walked(low, way, 0, 0); assert abs(up[20, 10] - 3.15) < .01 and abs(up[20, 8] - 3.15) < .01 and abs(up[20, 2] - 2.15) < .01 and (up[:, 14:] == -3).all(), "the land doesn't follow the path"
+low[:, 14:] = -.85; up = camber.walked(low, way, 0, 0); assert (up[:, 14:] == low[:, 14:]).all(), "the bed as it is drawn came up beside the path"
 print("seams ok")

@@ -2,7 +2,7 @@
 // The road and sidewalk network: directed lanes, junction turns, signal timing and crossings.
 // Distances are metres along a line, headings are radians counter-clockwise from east.
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-const GRID = 60, STAND = 5;
+const GRID = 60, STAND = 5, SHORT = .6;                  // SHORT: m between the stop line and whoever waits at it
 
 // One full signal cycle in seconds. The lit lenses in src/world/drive.js, the people and the cars all ask light().
 export const CYCLE = 64, HALF = 32, GREEN = 26, YELLOW = 3.6;
@@ -34,7 +34,7 @@ export class Network {
     this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl; const at = this.meet(d.rec), there = F(d.pts), N = there.length / 2, back = new Float32Array(N * 2), far = new Float32Array(N), rear = new Float32Array(N); for (let i = 0, j = N - 1; i < N; i++, j--) { back[j * 2] = there[i * 2]; back[j * 2 + 1] = there[i * 2 + 1]; }
     for (let i = 0, o = 0; i < d.rec.length; i += 12) {   // widths, lanes and the first lane's place for each direction, in centimetres
       const [a_, b_, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), a = at[a_], b = at[b_], from = o; o += n;
-      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(there, from, n, far) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back, N - o, n, rear) }); f.rev = r; r.rev = f; }
+      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, paint = (k) => (d.stop?.[i / 6 + k] || 0) * d.meta.stop, f = this.add({ ...base, paint: paint(0), a, b, line: new Line(there, from, n, far) }); if (!base.oneway) { const r = this.add({ ...base, paint: paint(1), w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back, N - o, n, rear) }); f.rev = r; r.rev = f; }
     }
     this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e); this.ends();
     this.poles = this.placeSignals(); this.turns = new Map();
@@ -79,6 +79,8 @@ export class Network {
     e.t0 = this.reach(e.a, e.h0); e.t1 = this.reach(e.b, e.h1); const room = e.L - 1; if (e.t0 + e.t1 > room) { const k = Math.max(room, .4) / (e.t0 + e.t1); e.t0 *= k; e.t1 *= k; }
     const c = e.sig = Math.max(...this.inside.get(this.zone[e.b]).map((n) => this.ctrl[n])); e.z = this.zone[e.b]; e.arms = this.inside.get(e.z).flatMap((n) => this.out[n]).filter((f) => !f.inner && f !== e.rev);
     e.phase = c < 0 ? 0 : this.phaseOf(c, e.h1); e.stop = Math.max(.5, e.L - e.t1 - (c >= 0 ? 4.6 : 1.6));
+    // where the line is painted, if one is (pipeline/stoplines.py) and it belongs to this junction. Nobody waits where the turn has begun, or so early that no car has room behind the junction before
+    const at = e.L - e.paint - SHORT; if (e.paint && at > e.L - e.t1 - 14 && at > e.t0 + STAND) e.stop = Math.min(at, e.L - e.t1 - .3);
   }
   phaseOf(c, h) { const d = Math.abs(Math.sin(h - this.signals[c].axis)); return d < .7071 ? 0 : 1; }
   // 0 green, 1 yellow, 2 red, and the seconds until that changes

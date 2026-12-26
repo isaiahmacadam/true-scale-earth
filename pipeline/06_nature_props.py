@@ -9,13 +9,13 @@ from common import *
 from raster import burn
 from scipy.spatial import cKDTree
 from open_data import city_layer
-import brims, crowns, floors, footing, overhead, promenade, shore, species, woods
+import bluffs, brims, crowns, floors, footing, overhead, promenade, shore, species, woods
 import spans as footbridges
 from ways import Ways
 
 rng = np.random.default_rng(7)
 G = pickle.load(open(CACHE / "ground.pkl", "rb"))
-promenade.cliffs(np.load(CACHE / "sea.npy")); floors.lay(G)
+promenade.cliffs(np.load(CACHE / "sea.npy")); bluffs.by_the_metre(); floors.lay(G)
 spans = G["road_deck"].difference(G["step"].buffer(.01))        # bridges and walkways, without the terraces, which stand on the ground
 dsm = np.load(CACHE / "dsm.npy"); ground = np.load(CACHE / "ground.npy")
 B = [r["geometry"] for r in layer("building")]
@@ -218,6 +218,7 @@ P = brims.open_heads(P, G)
 seat = lambda p: int(p[0]) & 63 in (0, 29, 43); P = W_.furniture([p for p in P if not seat(p)]) + [p for p in P if seat(p)]      # a bench has its place beside the path already
 P = footing.aside(P, G, bt)
 P = footing.free(P, G, D1, lambda a, x, y: at(a, np.array([x]), np.array([y]))[0])
+P = footing.apart(P, G, bt)
 BED = firm(); P = footbridges.railings(P, G, lambda x, y: at(D1, np.array([x]), np.array([y]))[0], lambda x, y: at(BED, np.array([x]), np.array([y]))[0]); del BED
 P += brims.quay_edges(G, np.load(CACHE / "ground.npy"), P, built().buffer(2)); P = brims.open_ways(P, G, [*W_.lines, *[r["geometry"] for r in layer("segment") if r["class"] == "cycleway"]]); G["paving"].trace(P, T[:, :2])
 shore.below(G["pier"]); P += shore.logs(G["final"]["sand"], shapely.union_all([G["final"][k] for k in ("path", "bike", "sidewalk", "road", "grass", "turf")]), shapely.union_all([*[G["final"][k] for k in ("path", "bike", "sidewalk", "road", "alley", "plaza", "paved")], G["paving"].paved, *G["shore"]])) + shore.rocks(shapely.union_all([G["pier"], G["road_deck"]]))
