@@ -4,8 +4,11 @@
 // usage: node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides
 //        node tools/on-main.mjs python tools/check_shapes.py vancouver
 // On main itself there is nothing to compare with, so there every fault counts. Limits stay as they are: they are the goal.
+//        AGAINST=<commit> node tools/on-main.mjs --online node tools/rides.mjs --part 1/6
+// With --online it compares with the version that players have, for the daily publish. Then the list of known faults excuses nothing, or the game could
+// get a little worse each day up to the numbers in it, and nothing passes when that version is not named or can't be built.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { knownFaults, noWorse, readFault } from './known-faults.mjs';
 
@@ -14,33 +17,45 @@ export const wrongIn = (text) => text.split('\n').filter((l) => l.startsWith('WR
 const readPlace = (line) => { const m = line.match(/^(.* at )(-?[\d.]+), (-?[\d.]+): ([\d.]+)(\D.*)$/); return m && { what: m[1] + m[5], x: +m[2], y: +m[3], by: +m[4] }; };
 // a broken rule, such as a key in a file, and a check that crashed are never excused, also when main has the same
 const NEVER = /^WRONG (private:|new libraries|.*stopped with an error)/;
+// the parts of one ride are different places, so each is compared with itself
+const fault = (l) => { const f = readFault(l); return f && [f[0].replace(/part # of #/, l.match(/part \d+ of \d+/)?.[0] ?? '$&'), f[1]]; };
 export function made(here, main) {
-  const was = new Map(), places = main.map(readPlace).filter(Boolean), same = new Set(main); for (const f of main.map(readFault)) if (f) was.set(f[0], Math.max(f[1], was.get(f[0]) ?? 0)); const before = Object.fromEntries(was);
-  return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || noWorse(l, before) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
+  const was = new Map(), places = main.map(readPlace).filter(Boolean), same = new Set(main); for (const f of main.map(fault)) if (f) was.set(f[0], Math.max(f[1], was.get(f[0]) ?? 0)); const before = Object.fromEntries(was);
+  return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || (fault(l) && fault(l)[1] <= (before[fault(l)[0]] ?? -1)) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
 }
 
+// what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own.
+// a word that means nothing doesn't go over either, or the fault would stand on both sides and a hidden place come back
+export const samePlaces = (here, there) => Object.fromEntries(Object.entries(there).map(([id, p]) => [id, /^(latest|hidden|[0-9a-f]{40})$/.test(here[id]?.show) ? { ...p, show: here[id].show } : p]));
+
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), tried = (f) => { try { return f(); } catch { return null; } };
-// a check that was killed has no code, and one that broke off halfway has not looked at the rest: neither may pass
-export const crashed = (code, err) => code === null || /^(Node\.js v\d|Traceback \(most recent call last\))/m.test(err);
+// a check that was killed has no code, one that broke off halfway has not looked at the rest, and one that found something ends with 1: nothing else may pass
+export const crashed = (code, err) => code === null || code > 1 || /^(Node\.js v\d|Traceback \(most recent call last\))/m.test(err);
 const run = ([program, ...args], cwd) => new Promise((done) => { let out = '', err = ''; const p = spawn(program, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }); p.stdout.on('data', (d) => { out += d; process.stdout.write(d); }); p.stderr.on('data', (d) => { err += d; process.stderr.write(d); }); p.on('error', () => done({ code: 1, out, broke: true })); p.on('close', (code) => done({ code: code ?? 1, out, broke: crashed(code, err) })); });
 // the version that this one is built on. GitHub checks a pull request already put together with main, so there it is the first parent
-function base() {
+function base(online) {
+  if (online) return process.env.AGAINST;
   const parents = [...git('cat-file', '-p', 'HEAD').split('\n\n')[0].matchAll(/^parent (\w+)$/gm)].map((m) => m[1]); if (process.env.GITHUB_EVENT_NAME === 'pull_request' && parents.length === 2) return parents[0];
   if (process.env.GITHUB_ACTIONS) return null; tried(() => git('fetch', '-q', 'https://github.com/isaiahmacadam/true-scale-earth', 'main')); const main = ['FETCH_HEAD', 'origin/main', 'main'].map((r) => tried(() => git('rev-parse', '--verify', '-q', `${r}^{commit}`))).find(Boolean), at = main && tried(() => git('merge-base', 'HEAD', main));
   return at && (at !== git('rev-parse', 'HEAD') || git('status', '--porcelain')) ? at : null;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  process.chdir(new URL('..', import.meta.url).pathname); const command = process.argv.slice(2), here = await run(command), known = knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code || +(wrong.length > 0);
+  process.chdir(new URL('..', import.meta.url).pathname); const online = process.argv[2] === '--online', command = process.argv.slice(online ? 3 : 2), other = online ? 'the version that is online' : 'main';
+  if (online && !/^[0-9a-f]{40}$/.test(process.env.AGAINST || '')) throw new Error(`AGAINST has to be the whole commit that is online, not ${process.env.AGAINST || 'empty'}`);
+  const here = await run(command), known = online ? {} : knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code || +(wrong.length > 0);
   if (here.broke) { console.log('\nThe check itself broke off, so nobody knows what else is wrong. The message is above.'); process.exitCode = 1; }
   else if (wrong.length) {
-    const sha = base(); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
+    const sha = base(online); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
     else {
-      const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on main, to see which of them are new\n`);
+      const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on ${other}, to see which of them are new\n`);
       if (!tried(() => git('cat-file', '-e', `${sha}^{commit}`))) git('fetch', '-q', '--depth=1', 'origin', sha); mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
       try {
-        if (existsSync('dist')) await run(['npm', 'run', '-s', 'build'], at); const mine = made(wrong, wrongIn((await run(command, at)).out));
-        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. Main has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
+        // built as it is: for the website with the places put back that are put back today, for a pull request exactly as main is
+        if (existsSync('dist')) { if (online) { const f = `${at}/public/places.json`; writeFileSync(f, JSON.stringify(samePlaces(JSON.parse(readFileSync('public/places.json', 'utf8')), JSON.parse(readFileSync(f, 'utf8'))), null, 2)); }
+          for (const c of [...online ? [['node', 'tools/apply-places.mjs', 'before']] : [], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
+        const mine = made(wrong, wrongIn((await run(command, at)).out));
+        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
       } finally { tried(() => git('worktree', 'remove', '--force', at)); }
     }
   }
