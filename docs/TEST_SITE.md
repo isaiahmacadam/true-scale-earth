@@ -7,7 +7,7 @@ There are two websites, and two branches that they are made from.
 | Address | The test address, which the project's owner has | [truescale.earth](https://truescale.earth/) |
 | Made from the branch | `test` | `main` |
 | Goes online | A few minutes after each push to `test` | Once a day if nothing got worse than in the version that is online, or when the owner starts it |
-| Who merges into it | Every agent that works for the project's owner | One agent as the gate, after the owner's yes. Contributors' work goes in [through reviews](REVIEWS.md) |
+| Who merges into it | The project's owner | One agent as the gate, after the owner's yes. Contributors' work goes in [through reviews](REVIEWS.md) |
 | What the start page says | "Test" and eight letters and numbers, the commit it was made from | "Version" and a number |
 | Workflows | [test-site.yml](../.github/workflows/test-site.yml) builds it, [test-online.yml](../.github/workflows/test-online.yml) puts it online | [publish.yml](../.github/workflows/publish.yml) |
 
@@ -17,7 +17,7 @@ There are two websites, and two branches that they are made from.
 
 ## "Merge to test"
 
-The owner says this to an agent whose work is finished. It covers this one push of that work to `test`, and nothing on `main`.
+This covers one push of finished work to `test`, and nothing on `main`.
 
 1. **Your work is on a branch of its own that began at `main`,** never at `test`. Otherwise it can't go into the game without everything else that waits there. Changes in `.github/` never go to `test`, only to `main`, because a workflow there could ask for the project's keys.
 2. All of it is committed: `git status --short` says nothing.
@@ -55,7 +55,7 @@ No line that begins with "test is at"? Then it didn't run, and an empty list mea
 
 ## From test into the game
 
-One agent does this, the gate. For each piece of work by itself, so that one that isn't ready holds up no other:
+For each piece of work by itself, so that one that isn't ready holds up no other:
 
 1. The owner has seen it on the test website and said yes to it. Something that nobody can see needs no look, only the yes.
 2. A model from [APPROVED_MODELS.md](../APPROVED_MODELS.md) that didn't make it has read it.

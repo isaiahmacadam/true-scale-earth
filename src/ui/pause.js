@@ -19,7 +19,7 @@ body { --halt: clamp(320px, calc(var(--w) * .4), 560px); }
 #ui:has(.paused) .hud:not(.tools, .noise) { opacity: 0; } #ui:has(.paused) .hud:not(.tools, .noise) * { pointer-events: none; }
 body:has(.halt) #view { transition: translate .32s ease; } body:has(.paused) #view { translate: calc((var(--halt) + var(--sl)) / 2) 0; } body.turned:has(.paused) #view { translate: 0 calc((var(--halt) + var(--sl)) / 2); } body.turned.left:has(.paused) #view { translate: 0 calc((var(--halt) + var(--sl)) / -2); }
 @media (prefers-reduced-motion: reduce) { body:has(.halt) #view { transition: none; } }`;
-// The sheet is new. Until the maintainer has seen it, only builds with VITE_PAUSE=sheet show it, all others show the small line from before.
+// Only builds with VITE_PAUSE=sheet show the sheet, all others show the small line.
 const SHEET = import.meta.env?.VITE_PAUSE === 'sheet', LINE = `
 .halt-line { position: absolute; left: 50%; bottom: calc(max(20px, var(--sb)) + 6px); transform: translateX(-50%); display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px; max-width: calc(var(--w) * .56); padding: 9px 16px; border-radius: 12px; background: rgba(12, 24, 31, .82); font-size: 13.5px; font-variant-numeric: tabular-nums; pointer-events: auto; }
 .halt-line:not(.paused) { display: none; } .halt-line .go { background: var(--go); color: #0c1f0a; font-weight: 700; padding: 7px 14px; border-radius: 9px; } .halt-line .report { padding: 7px 0; text-decoration: underline; text-underline-offset: 4px; } .is-touch .halt-line { bottom: max(14px, var(--sb)); } .is-touch .halt-line button { min-height: 44px; } .is-touch .halt-line .go { padding: 0 18px; }`;

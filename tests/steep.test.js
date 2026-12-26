@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Space in the seaplane (a player, 2026-12-24): "climb almost straight up like max 75 degrees". The speed there is pays for it.
+// Space in the seaplane climbs almost straight up, at most 75 degrees. The speed there is pays for it.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { PerspectiveCamera } from 'three';
 import { plane, fly, mode } from './bay.js'; Object.assign(globalThis, { matchMedia: () => ({ matches: false }), innerWidth: 1024, innerHeight: 600, addEventListener() {}, document: { body: { classList: { toggle() {} } }, documentElement: { style: { setProperty() {} } } } }); const { Head } = await import('../src/play/camera.js'), { Chase } = await import('../src/play/chase.js');
 const DEG = 180 / Math.PI, path = (r) => Math.asin(Math.max(-1, Math.min(1, r.fl.vz / Math.max(r.v, 1)))) * DEG, at = (z, v, gas = v > 60 ? 1 : .5) => { const r = plane(-1900, 800, 0, z); r.v = v; r.fl.gas = gas; return r; };
