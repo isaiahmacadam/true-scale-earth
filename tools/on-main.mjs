@@ -8,7 +8,7 @@
 // With --online it compares with the version that players have, for the daily publish. Then the list of known faults excuses nothing, or the game could
 // get a little worse each day up to the numbers in it, and nothing passes when that version is not named or can't be built.
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { knownFaults, noWorse, readFault } from './known-faults.mjs';
 
@@ -38,6 +38,24 @@ export function made(here, main) {
   });
 }
 
+// Build the old game with its own build tools first. Only then replace its checks, including their helpers,
+// limits and list of known faults. Remove obsolete tools too, so that a missing import fails on either side.
+function sameChecks(at) {
+  const start = Date.now();
+  rmSync(`${at}/tools`, { recursive: true, force: true });
+  cpSync('tools', `${at}/tools`, { recursive: true });
+  const changes = git('-C', at, 'status', '--short', '--untracked-files=all', '--', 'tools');
+  console.log(`note  Both versions use the proposed tools/ including limits.json and known-faults.json (${Date.now() - start} ms).`);
+  if (changes) console.log(changes);
+}
+function unfinished(r) {
+  if (r.broke) return 'the check broke off';
+  if (r.out.includes('The rides found nothing new, 0 results.')) return 'no rides reported results';
+  const stopped = wrongIn(r.out).find((l) => l.endsWith('stopped with an error'));
+  if (stopped) return stopped;
+  if (!r.out.trim() || (r.code && !wrongIn(r.out).length)) return `the check ended without a result (exit ${r.code})`;
+}
+
 // what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own.
 // a word that means nothing doesn't go over either, or the fault would stand on both sides and a hidden place come back
 export const samePlaces = (here, there) => Object.fromEntries(Object.entries(there).map(([id, p]) => [id, /^(latest|hidden|[0-9a-f]{40})$/.test(here[id]?.show) ? { ...p, show: here[id].show } : p]));
@@ -56,20 +74,27 @@ function base(online) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   process.chdir(new URL('..', import.meta.url).pathname); const online = process.argv[2] === '--online', command = process.argv.slice(online ? 3 : 2), other = online ? 'the version that is online' : 'main';
-  if (online && !/^[0-9a-f]{40}$/.test(process.env.AGAINST || '')) throw new Error(`AGAINST has to be the whole commit that is online, not ${process.env.AGAINST || 'empty'}`);
+  if (online && !/^[0-9a-f]{40}$/.test(process.env.AGAINST || '')) throw new Error(`Couldn't compare. AGAINST has to be the whole commit that is online, not ${process.env.AGAINST || 'empty'}`);
   const here = await run(command), known = online ? {} : knownFaults(), wrong = wrongIn(here.out).filter((l) => !noWorse(l, known)); process.exitCode = here.code || +(wrong.length > 0);
-  if (here.broke) { console.log('\nThe check itself broke off, so nobody knows what else is wrong. The message is above.'); process.exitCode = 1; }
+  const problem = unfinished(here);
+  if (problem) { console.error(`Couldn't compare with ${other}. ${problem} on the proposed version.`); console.log('The check itself broke off, so nobody knows what else is wrong. The message is above.'); process.exitCode = 1; }
   else if (wrong.length) {
     const sha = base(online); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
     else {
       const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on ${other}, to see which of them are new\n`);
-      if (!tried(() => git('cat-file', '-e', `${sha}^{commit}`))) git('fetch', '-q', '--depth=1', 'origin', sha); mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
       try {
+        if (tried(() => git('cat-file', '-e', `${sha}^{commit}`)) === null) git('fetch', '-q', '--depth=1', 'origin', sha);
+        mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
         // built as it is: for the website with the places put back that are put back today, for a pull request exactly as main is
         if (existsSync('dist')) { if (online) { const f = `${at}/public/places.json`; writeFileSync(f, JSON.stringify(samePlaces(JSON.parse(readFileSync('public/places.json', 'utf8')), JSON.parse(readFileSync(f, 'utf8'))), null, 2)); }
           for (const c of [...online ? [['node', 'tools/apply-places.mjs', 'before']] : [], ['npm', 'run', '-s', 'build']]) if ((await run(c, at)).code) throw new Error(`${c.join(' ')} failed on ${other}, so there is nothing to compare with`); }
-        const mine = made(wrong, wrongIn((await run(command, at)).out));
+        sameChecks(at);
+        const result = await run(command, at), why = unfinished(result);
+        if (why) throw new Error(`${why} on ${other}. See the output above for ${command.join(' ')}.`);
+        const mine = made(wrong, wrongIn(result.out));
         console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${online ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
+      } catch (e) {
+        console.error(`Couldn't compare with ${other}. ${e.message}`); process.exitCode = 1;
       } finally { tried(() => git('worktree', 'remove', '--force', at)); }
     }
   }
