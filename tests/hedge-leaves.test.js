@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The loose leaves of hedges and shrubs sit on the plant that is drawn, whatever its size, and stay as small as leaves. They once hung half a metre beside a mound, and beside every hedge.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { Gardens } from '../src/world/gardens.js';
+import { Gardens } from '../src/world/gardens.js'; import { corners } from './glsl.js';
 
 const flat = { ground: () => 5 }, man = { extent: [0, 0], tile: 100 }, city = { addWalls: () => [], dropWalls() {} };
 // one of each: hedges of laurel and cedar, short and long and on a slope, shrubs of the map, wide ones listed by hand, and wild ones in a park
@@ -34,3 +34,19 @@ test('and it bulges with that plant: the same place, the same size, the same rul
   const text = (p) => { const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; p.m.material.onBeforeCompile(s); return s.vertexShader; }, rule = (p) => text(p).match(/vec3 swell_\([^]*?\n  \}/)[0]; assert.equal(rule(tuft), rule(hedge)); assert.equal(rule(tuft), rule(shrub));
 });
 test('a lot of leaves costs no more than before: 136 triangles', () => { const { tuft } = planted().pools; assert.ok(tuft.g.index.count / 3 <= 136); });
+test('where the graphics card really puts them, each leaf grows out of its own plant: its foot lies at most 2 cm from the bent surface, and its tip comes no further out than a leaf is long', () => {
+  const worst = {};
+  for (const terrain of [flat, { ground: (x) => 5 + x * .12 }]) {
+    const { tuft, hedge, shrub } = planted(terrain).pools, place = corners(tuft, { uFar: 20, uTime: 1.7, uRain: 1 }), of = new Map(), q = new THREE.Vector3(), half = new THREE.Matrix4().makeRotationY(Math.PI), name = (m) => m.elements.map((v) => (Math.round(v * 1e3) + 0) / 1e3).join();
+    for (const p of [hedge, shrub]) { const at = corners(p); for (let i = 0; i < p.n; i++) of.set(name(matrix(p, i)), { p, i, at }); }
+    for (let i = 0; i < tuft.n; i++) {
+      const M = matrix(tuft, i), own = of.get(name(M)) || of.get(name(M.clone().multiply(half))); assert.ok(own, 'every lot of leaves has a plant'); const { p, i: k } = own, [x, y] = [0, 1].map((c) => new THREE.Vector3().setFromMatrixColumn(M, c).length());
+      const kind = p === hedge ? (y > 2 ? 'high hedge' : 'hedge') : p.tone.array[k * 4 + 3] % 1 > .7 ? 'thicket' : x > 2 ? 'wide shrub' : 'round shrub', w = worst[kind] ||= { foot: 0, tip: 0 };
+      const skin = own.skin ||= Array.from({ length: p.g.index.count / 3 }, (_, f) => new THREE.Triangle(...[0, 1, 2].map((c) => own.at(k, p.g.index.getX(f * 3 + c))))), off = (o) => skin.reduce((d, t) => Math.min(d, t.closestPointToPoint(o, q).distanceTo(o)), 1e9);
+      const n = tuft.g.attributes.uv.count, foot = new THREE.Vector3(), tip = new THREE.Vector3(), a = tuft.g.attributes.uv;
+      for (let v = 0; v < n; v += 2) { if (a.getX(v) !== 0) continue; let e = v; while (a.getX(e) !== 1) e += 2; foot.copy(place(i, v)).add(place(i, v + 1)).multiplyScalar(.5); tip.copy(place(i, e)).add(place(i, e + 1)).multiplyScalar(.5); w.foot = Math.max(w.foot, off(foot)); w.tip = Math.max(w.tip, off(tip)); }
+    }
+  }
+  const cm = Object.entries(worst).map(([k, w]) => `${k}: foot ${(w.foot * 100).toFixed(1)} cm, tip ${(w.tip * 100).toFixed(1)} cm`).join('; '); if (process.env.SAY) console.log(cm);
+  assert.deepEqual(Object.keys(worst).sort(), ['hedge', 'high hedge', 'round shrub', 'thicket', 'wide shrub']); for (const w of Object.values(worst)) { assert.ok(w.foot < .02, cm); assert.ok(w.tip < .2, cm); }
+});
