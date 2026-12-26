@@ -25,7 +25,7 @@ def lines(d, x0, y0):
 
 def before(p, right, grid):
     """How many metres before the end of the way p the last line lies across the lane that runs `right` metres to its right. None without one"""
-    rest = 0.
+    rest = 0.; corner = None
     for a, b in zip(p[-2::-1], p[:0:-1]):
         l = np.hypot(*(b - a))
         if l < .01: continue
@@ -33,11 +33,16 @@ def before(p, right, grid):
         c = {(int(i), int(j)) for t in np.arange(0, l + CELL / 2, CELL / 2) for i, j in [np.floor((o + u * min(t, l)) / CELL)]}
         for m in {m for i, j in c for s in (-1, 0, 1) for t in (-1, 0, 1) for m in grid.get((i + s, j + t), ())}:
             q = np.array(m).reshape(2, 2) - o; s, e = q @ u, q @ side; w = abs(e[1] - e[0])
-            if w < 2 * abs(s[1] - s[0]) or min(e) > BESIDE or max(e) < -BESIDE: continue       # it runs along, or lies across the other lanes
+            if not w or w < 2 * abs(s[1] - s[0]) or min(e) > BESIDE or max(e) < -BESIDE: continue       # it runs along, or lies across the other lanes
             t = s[0] + (s[1] - s[0]) * np.clip(-e[0] / (e[1] - e[0]), 0, 1)
+            # Across an outside bend the two offset ends leave a gap. Paint across that join belongs
+            # to the corner: both ends have the same distance along the street's centre line.
+            if t > l and corner is not None:
+                d = corner - o; far = d @ u; across = d @ side
+                if far > l and s[0] + (s[1] - s[0]) * np.clip((across - e[0]) / (e[1] - e[0]), 0, 1) <= far: t = l
             if -.01 <= t <= l + .01 and (best is None or t > best): best = t
         if best is not None: return rest + l - best
-        rest += l
+        rest += l; corner = o
         if rest > FAR: return None
     return None
 
