@@ -20,7 +20,15 @@ const json = (p) => JSON.parse(readFileSync(new URL(`../${p}`, import.meta.url))
 const place = json('cities/vancouver/people.json'), net = new Network(read('network')), at = [1330, -355], { T, city, streets } = await around({ x: at[0], y: at[1] }, [], 220), { hypot, cos, sin, min, abs } = Math;
 for (const part of ['abbott', 'columbia', 'main']) json(`cities/vancouver/models/hastings-street-${part}.json`).buildings.forEach((b, i) => { if (b.walk) LEFT.set(`${i} ${b.o[0]}`, belongings(b, i)); });
 const things = [...LEFT.values()].flat(), now = { hour: 14, day: 290, rain: 0 }, you = (o) => ({ x: at[0], y: at[1], z: T.ground(...at), a: 0, look: 0, v: 0, walk: true, high: 0, ...o });
-const make = (max = 120, o = now, seed = 7, secs = 12) => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed }); P.max = max; P.set('heavy'); P.feet = new Footwork(P); P.scenes.neighbours = new Neighbours(P); for (let i = 0; i < secs * 30; i++) P.update(1 / 30, you(), o); return P; };
+// The city is shared. Remove the previous crowd's seat walls before surveying it again.
+let previous;
+const make = (max = 120, o = now, seed = 7, secs = 12) => {
+  previous?.clear();
+  for (const w of net.walks) w.done = w.ok = false;
+  const P = previous = new People({ net, city, terrain: T, streets, place, man, seed }); P.max = max; P.set('heavy'); P.feet = new Footwork(P); P.scenes.neighbours = new Neighbours(P);
+  for (let i = 0; i < secs * 30; i++) P.update(1 / 30, you(), o);
+  return P;
+};
 const cast = (P) => P.scenes.neighbours.groups.flatMap((g) => g.cast.map((p) => [p, g]));
 
 test('a gathering leaves room for crates on the adjoining wall', () => {
