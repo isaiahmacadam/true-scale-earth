@@ -1,6 +1,9 @@
 /* True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md */
 /* The drone: one slim bar with speed, height and place, and the buttons of the photo mode beside it */
 .drone .photobar { gap: 16px; font-variant-numeric: tabular-nums; } .drone b { min-width: 74px; } .drone span { min-width: 78px; color: var(--soft); } .drone [data-d=at] { min-width: 0; }
+/* how full its battery is */
+.cell { position: relative; flex: none; width: 24px; height: 12px; margin-right: 4px; box-sizing: border-box; padding: 2px; border: 1.5px solid var(--soft); border-radius: 4px; } .cell::after { content: ''; position: absolute; left: 100%; top: 2px; bottom: 2px; width: 2px; margin-left: 2px; border-radius: 1px; background: var(--soft); }
+.cell u { display: block; height: 100%; width: calc(var(--full, 1) * 100%); border-radius: 1.5px; background: var(--ink); } .cell.low u { background: #ffb648; }
 /* What the drone shows of all that the photo mode hides. This one list is the rule: whatever is not on it stays hidden while it flies.
    To look at: the row of vehicles for a moment, the list of keys, the counter if it is on, the line that says how to get the cursor back, and the small map with the drone in its middle. To press: the buttons at the top, their sheets and the pause */
 #ui.photo.photo:has(.drone) > :is(.ways, .card, .fps, .mini, .pilot.gone, .tools, .panel, .halt, .halt-line):not(.off) { opacity: 1 !important; }

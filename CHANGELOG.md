@@ -5,6 +5,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 ## Next
 
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
+- The drone has a battery, shown in its bar: 10 minutes at the usual speed or hovering, about 7 at full speed. Then you are back where you took off, and it charges for 45 seconds.
 - The drone has a pause: with P, Esc or the button at the top, and you fly on from the same spot. Settings, time and weather are in reach up there too, so you can switch the frame rate on. Esc used to end the flight, now V does.
 - While you write a report, nothing behind it can be pressed. The pause button used to let the ride go on there. And a pause stays silent when you come back from another tab.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
