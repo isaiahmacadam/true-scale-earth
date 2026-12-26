@@ -121,10 +121,15 @@ export const pack = (hex) => parseInt(hex.slice(1), 16);
 const LISTS = ['iPos', 'iMove', 'iBody', 'iTone', 'iTone2', 'iLook'];
 class Crowd {
   constructor(scene, geo, mat, cap, shadow) {
-    this.cap = cap; this.n = 0; this.a = LISTS.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); return a; }); geo.instanceCount = 0;
+    this.g = geo; this.n = 0; this.room(cap); geo.instanceCount = 0;
     const m = this.m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; scene.add(m);
     if (shadow) { m.castShadow = true; m.customDepthMaterial = shadow; m.onBeforeShadow = () => { geo.instanceCount = this.close; }; m.onAfterShadow = () => { geo.instanceCount = this.n - this.close; }; }
-    this.g = geo; this.close = 0;
+    this.close = 0;
+  }
+  // A crowd can be larger than the usual list. Only its changing attributes need more room.
+  room(n) {
+    if (this.cap) this.g.dispose(); this.cap = n;
+    this.a = LISTS.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, a); return a; });
   }
   put(p) { if (this.n >= this.cap) return false; const o = this.n++ * 4; for (let k = 0; k < 6; k++) this.a[k].array.set(p.draw[k], o); return true; }
   end() { this.g.instanceCount = this.n; this.m.visible = this.n > 0; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
@@ -145,7 +150,7 @@ export class Figures {
   }); this.close = NEAR; }        // closeup, for films: everybody in the best version, so that nobody changes during a shot
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px, people = this.people) {
-    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
+    const { near, mid, far, cast } = this; if (!cast) return; if (list.length > far.cap) far.room(Math.ceil(list.length * 1.25)); const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
     // Keep the old guest and the mobile and recovery paths independent of the desktop cast.
     if (CAST && people && this.city === 'vancouver' && !this.requested && this.canStream?.()) {
       this.requested = true;
