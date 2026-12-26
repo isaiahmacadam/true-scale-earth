@@ -15,9 +15,9 @@ test('glass is drawn once from far away, and twice up close', () => {
   assert.equal(m.material.forceSinglePass, true); assert.equal(from(20), false); assert.equal(from(900), true); assert.equal(from(20), false);
 });
 
-test('tent hems, step sides, marina gables and tarps are single panels even when seen from behind', async () => {
+test('tent hems, step sides, chairs, marina gables and tarps are single panels even when seen from behind', async () => {
   const { around } = await import('./world.js'), { T } = await around(() => false, []), { whole } = await import('../src/world/later.js');
-  for (const name of ['jack-poole-plaza', 'drake-landing', 'boathouses-coal-harbour', 'boathouses-mosquito-creek']) {
+  for (const name of ['jack-poole-plaza', 'drake-landing', 'olympic-boardwalk', 'boathouses-coal-harbour', 'boathouses-mosquito-creek']) {
     const s = new Site(T), panel = s.panel; let last, count = 0;
     // A second panel in reverse order covers the same four corners but can split along the other diagonal.
     s.panel = function (a, b, c, d, style, target) {
