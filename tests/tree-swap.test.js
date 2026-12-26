@@ -105,18 +105,22 @@ test('flight gives the whole tree time to change, inside the line of ready model
   } finally { U.uTime.value = before; }
 });
 
-test('picture, leaves, wood and winter twigs change at the same root, even between packing steps', () => {
+test('picture, leaves, wood and winter twigs agree on the root and colour, even between packing steps', () => {
   const tones = [], part = { put(x, y, z, a, r, h, w, tone) { tones.push(tone); } };
   const season = { image: { data: table(111) } };
   const trees = Object.assign(Object.create(Trees.prototype), { near: VARIANTS.map(() => [part, part, part]), season,
     card: new BufferGeometry(), lots: new Set(), every: true, farMat: new MeshStandardMaterial() });
-  const list = new Float32Array(SHAPES.flatMap(({ tall }, i) => [1845.32 + i * 4.18, -542.19 - i * .75, 2.15 + i, tall * 3, 3, i + 3 * 256]));
+  // Near a wrap in the brightness of leaves (17.3 repeats), then of bark (5.3 and 9.1 repeats).
+  const list = new Float32Array([-68.74, -309.48, 2, 13, 4, 3 * 256, -66.76, -310.46, 5, 13, 4, 3 * 256,
+    ...SHAPES.flatMap(({ tall }, i) => [1845.32 + i * 4.18, -542.19 - i * .75, 2.15 + i, tall * 3, 3, i + (i % 2 ? 8 : 0) + 3 * 256])]);
   trees.tileMesh(list);
-  const [{ at, X, Z, step }] = trees.lots;
+  const [{ at, dim, X, Z, step }] = trees.lots;
   for (let i = 0; i < list.length / 6; i++) {
     tones.length = 0;
     trees.plant(list.subarray(i * 6, i * 6 + 6));
     assert.equal(tones.length, 3);
+    const colour = Math.fround(Math.fround(dim[i * 4 + 2] / 65535) + Math.floor(dim[i * 4 + 1] / 16) * 2);
+    assert.deepEqual(tones.map(v => Math.fround(v[0])), [colour, colour % 1, colour]);
     const root = [X + at[i * 4] * step, at[i * 4 + 1] * step, Z + at[i * 4 + 2] * step];
     for (const tone of tones) assert.ok(root.every((v, j) => Math.abs(tone[j + 1] - v) < 1e-5));
   }

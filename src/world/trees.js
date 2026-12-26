@@ -439,9 +439,11 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   plant([x, y, z, h, r, k], turn = 0, close = true, near = this.near) {
     const [leaf, wood, fine] = near[this.variant(x, y, k, h / r)], s = this.seed(x, y), red = (k & 8 ? 2 : 0) + (k >> 8) * 4, t = this.season.image.data, share = (row, q) => { const i = ((row * KINDS.length) + (k >> 8)) * 4 + q, late = i + ROWS * KINDS.length * 4; return t[i] + (t[late] - t[i]) * s; }, a = s * 6.283 + turn;
     // Decide which dots to keep from the same rounded root as the picture. The model itself stays at its exact place.
-    const X = Math.round(x / FINE) * FINE, Y = Math.round(z / FINE) * FINE, Z = Math.round(-y / FINE) * FINE, tone = [s + red, X, Y, Z];
+    const X = Math.round(x / FINE) * FINE, Y = Math.round(z / FINE) * FINE, Z = Math.round(-y / FINE) * FINE;
+    // Round twice as in UNPACK. Across a wrap in leafTone the smallest difference can change .74 to 1.26.
+    const colour = Math.fround(Math.fround(Math.round(s * 65535) / 65535) + red), tone = [colour, X, Y, Z];
     if (!fine || share(2, 0) > .08 || share(1, 3) > .01) leaf.put(x, y, z, a, r, h, r, tone, 0, close);
-    wood.put(x, y, z, a, r, h, r, [s, X, Y, Z], 0, close);
+    wood.put(x, y, z, a, r, h, r, [colour - red, X, Y, Z], 0, close);
     if (fine && share(2, 0) < .97) fine.put(x, y, z, a, r, h, r, tone, 0, close);
   }
 
