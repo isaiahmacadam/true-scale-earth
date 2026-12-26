@@ -63,7 +63,7 @@ for (const [kind, seed] of VARIANTS) test(`tree ${kind}/${seed} keeps its crown 
 
 // One drawing step as in the game, including a moving range and the next refresh after drawing.
 function travel(speed, radius, change, fps) {
-  const trees = Object.assign(Object.create(Trees.prototype), { reachU: { value: radius }, at: [0, 0], up: 0, back: 0, full: {}, near: [], ready: 1000 });
+  const trees = Object.assign(Object.create(Trees.prototype), { reachU: { value: radius }, at: [0, 0], up: 0, back: 0, full: {}, near: [], ready: 1000, update(x) { this.at[0] = x; } });
   trees.stocked = trees.near;
   const widths = [];
   for (let i = 0; i <= 3 * fps; i++) {
@@ -81,10 +81,12 @@ function travel(speed, radius, change, fps) {
 test('flight gives the whole tree time to change, inside the line of ready models', () => {
   const before = U.uTime.value;
   try {
-    for (const fps of [17, 30, 60]) {
+    for (const fps of [10, 17, 30, 60]) {
       for (const speed of [6 / 3.6, 30 / 3.6, 45 / 3.6, 92 / 3.6, 100 / 3.6]) {
         assert.equal(travel(speed, 26.04, 0, fps).at(-1), 14);
       }
+      assert.equal(travel(525 / 3.6, 165, 0, fps).at(-1), 64, 'at top speed a slow frame is still flight');
+      assert.equal(travel(525 / 3.6, 62, 0, fps).at(-1), 43.4);
       for (const reach of [0, 4, 12, 26.04, 32.86, 49.6, 62, 165, 280]) {
         const width = travel(79, reach, 0, fps).at(-1);
         assert.ok(width > 0 && width <= Math.max(1, .7 * reach), 'the inner part remains fully modelled');
