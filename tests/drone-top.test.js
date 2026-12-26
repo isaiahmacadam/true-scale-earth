@@ -31,17 +31,31 @@ function page() {
   const el = (html) => { const n = node(html); n.firstElementChild = node(); n.lastElementChild = node(); n.lastElementChild.append = none; made.push(n); return n; }, root = node(); root.append = (e) => { root.sheet = e; };
   return { made, root, document: { head: { append: none }, documentElement: {}, activeElement: null, getElementById: (id) => id === 'ui' ? root : null, querySelector: () => null, createElement: () => ({ set innerHTML(h) { this.content = { firstElementChild: el(h) }; } }) } };
 }
-test('a report from the air holds the drone while the form is open, only the form can be pressed, and closing it flies on', async () => {
-  const { made, root, document } = page(), was = globalThis.document; Object.assign(globalThis, { document, MutationObserver: class { observe() {} disconnect() {} }, removeEventListener: none }); const warn = console.warn; console.warn = none;
-  try {
-    const m = await import('../src/ui/report.js'), line = main.match(/function report\(\) \{.*\}\n/)[0].replace("import('./ui/report.js')", 'load()');
-    for (const held of [false, true]) {
-      const { d, game } = flight(); if (held) d.key('KeyP'); made.length = 0; root.sheet = null; let open; new Function('game', 'pause', 'load', 'paused', `${line} report();`)(game, d.g.pause, () => Promise.resolve({ report: (g, back) => (open = m.report({ renderer: {}, get halted() { return null; } }, back)) }), true);
-      assert.ok(!d.flies, 'it stands still at once'); await Promise.resolve(); await Promise.resolve(); assert.ok(root.classList.contains('telling'), 'before the picture is there too'); await open; assert.ok(root.sheet, 'the form is open'); assert.ok(!d.flies && game.drone === d);
-      made.find((n) => /aria-label="Close"/.test(n.html)).onclick(); assert.ok(root.sheet.gone && !root.classList.contains('telling')); assert.equal(d.flies, !held, held ? 'the pause goes on' : 'it flies on'); assert.equal(game.drone, d);
-    }
-  } finally { globalThis.document = was; console.warn = warn; }
-  const rule = src('ui/report.js').match(/(#ui\S*) > :not\(\.tell\), \1 > :not\(\.tell\) \* \{ pointer-events: none !important; \}/); assert.equal(rule[1], '#ui#ui.telling', 'stronger than the rule of the drone, which has one id'); for (const l of css.match(/[^{}]*\{ pointer-events: auto !important; \}/g)) for (const one of l.split(', ')) assert.ok((one.match(/#/g) || []).length <= 1);
+// the report as main.js asks for it, with the real form. load: how its file arrives
+async function asks(held, load) {
+  const { made, root, document } = page(), { d, game, log } = flight(), wait = []; Object.assign(globalThis, { document, MutationObserver: class { observe() {} disconnect() {} }, removeEventListener: none }); const { claim } = await import('../src/ui/behind.js'), m = await import('../src/ui/report.js'); if (held) d.key('KeyP'); log.length = 0;
+  const behind = root.children = ['tools', 'photobars', 'halt-line'].map(() => ({ nodeType: 1, inert: false, matches: () => false })); game.renderer = {}; let ends = 0; const pause = (on, bare) => { if (!on) ends++; d.g.pause(on, bare); };
+  const lines = main.match(/ {2}let tells = null; function report\(\) \{[\s\S]*?\n {2}\}\n/)[0].replace("import('./ui/report.js')", 'load()'), press = main.match(/function key\(c\) \{ (if \(tells\) \{[^}]*\})/)[1], { report, key } = new Function('game', 'pause', 'load', 'paused', 'claim', 'ui', 'photo', 'console', `${lines} return { report, key: (c) => { ${press} photo.key(c); } };`)(game, pause, () => load().then(() => m), true, claim, { root }, d, { error: none });
+  return { d, game, root, behind, report, key, ends: () => ends, made, settle: async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); }, shut: () => made.find((n) => /aria-label="Close"/.test(n.html)).onclick(), closed: () => behind.every((e) => e.inert), open: () => behind.every((e) => !e.inert) && !root.classList.contains('telling') };
+}
+const quietly = async (f) => { const was = globalThis.document, { warn } = console; console.warn = none; try { await f(); } finally { globalThis.document = was; console.warn = warn; } };
+test('a report has every key and button from the moment it is asked for, and gives them back once', () => quietly(async () => {
+  for (const held of [false, true]) {
+    let here; const t = await asks(held, () => new Promise((go) => { here = go; })); t.report(); assert.ok(!t.d.flies && t.closed(), 'before its file is there'); for (const c of ['KeyP', 'KeyV', 'KeyB', 'Enter', 'Space']) t.key(c); assert.ok(!t.d.flies && t.game.drone === t.d && t.ends() === 0, 'no key ends the pause or the flight'); t.report();
+    here(); await t.settle(); assert.ok(t.root.sheet, 'the form stands there'); assert.ok(t.closed()); for (const c of ['KeyP', 'KeyV', 'Escape']) t.key(c); assert.ok(!t.d.flies && t.game.drone === t.d);
+    t.shut(); t.shut(); assert.ok(t.root.sheet.gone && t.open()); assert.equal(t.ends(), +!held, 'once'); assert.equal(t.d.flies, !held, held ? 'the pause goes on' : 'it flies on'); assert.equal(t.game.drone, t.d); t.key('KeyP'); assert.equal(t.d.flies, held, 'the keys are back');
+  }
+}));
+test('a report that does not load, or is taken back with Esc, gives everything back too', () => quietly(async () => {
+  for (const held of [false, true]) {
+    const t = await asks(held, () => Promise.reject(new Error('offline'))); t.report(); await t.settle(); assert.ok(t.open()); assert.deepEqual([t.ends(), t.d.flies, t.game.drone === t.d], [+!held, !held, true]);
+    let here; const u = await asks(held, () => new Promise((go) => { here = go; })); u.report(); u.key('Escape'); assert.ok(u.open()); assert.equal(u.d.flies, !held); here(); await u.settle(); assert.ok(!u.root.sheet, 'it does not come up later'); assert.equal(u.ends(), +!held);
+    const broken = await asks(held, () => Promise.resolve()); Object.defineProperty(broken.game, 'halted', { get() { throw new Error('no place'); } }); broken.report(); await broken.settle(); assert.ok(broken.open() && !broken.root.sheet, 'nor one that breaks'); assert.equal(broken.ends(), +!held); const again = await asks(held, () => Promise.resolve()); again.report(); await again.settle(); assert.ok(again.root.sheet, 'and the next one opens'); again.shut();
+  }
+}));
+test('no button of a controller goes on while a report loads', async () => {
+  const { Steps } = await import('../src/ui/steps.js'), was = globalThis.document, on = new Set(['.telling']), root = { matches: (s) => on.has(s), querySelector: (s) => s === '.paused' ? { matches: (q) => q === '.paused', querySelectorAll: () => [] } : null }; let ended = 0; globalThis.document = { querySelector: () => null };
+  try { const s = new Steps({ root, on: { pause: () => ended++ } }), b = Array(17).fill(false); b[1] = true; assert.ok(s.open(), 'the game does not get it either'); s.read({ hit: b, held: [], left: [0, 0, 0], right: [0, 0], down: [0, 0] }, .02); assert.equal(ended, 0); on.clear(); s.read({ hit: b, held: [], left: [0, 0, 0], right: [0, 0], down: [0, 0] }, .02); assert.equal(ended, 1, 'without a report B goes on'); } finally { globalThis.document = was; }
 });
 test('the pause stays silent when somebody comes back to the page or turns the volume off and on', () => {
   const rule = main.match(/function silent\(\) \{.*\}/)[0], back = main.match(/addEventListener\('visibilitychange', \(\) => (\{ last = [\s\S]*?resume\(\); \})\)/)[1], volume = main.match(/if \(k === 'sound'\) \{ sound\.set\(v\);[^}]*\}/)[0];
@@ -49,9 +63,12 @@ test('the pause stays silent when somebody comes back to the page or turns the v
     let on = loud; const c = { resume: () => { on = true; }, suspend: () => { on = false; } }, sound = { c, set: none, start: () => c.resume() }; new Function('paused', 'photo', 'sound', 'document', `let last; const playing = true, state = { sound: true }, k = 'sound', v = true, note = () => {}; ${rule} ${line}`)(paused, photo, sound, { hidden: false }); assert.equal(on, loud, `${paused}, ${photo?.live}`);
   }
 });
-test('Enter on a button in the pause presses that button, and nothing else', () => {
-  const line = main.match(/if \(paused && [^;]*\.closest\('button'\)\) return;/)[0], press = (paused, photo, drone, c, button) => new Function('paused', 'photo', 'game', 'c', 'document', `${line} return 'on';`)(paused, photo, { drone }, c, { activeElement: { closest: () => button } }), d = {};
-  for (const c of ['Enter', 'Space']) { assert.equal(press(true, d, d, c, {}), undefined); assert.equal(press(true, null, null, c, {}), undefined, 'on the street too'); assert.equal(press(true, d, d, c, null), 'on'); assert.equal(press(false, null, null, c, {}), 'on'); } assert.equal(press(true, d, d, 'KeyP', {}), 'on');
+test('Space and Enter on a focused button belong to it until they are let go, and never reach the flight', async () => {
+  const { Input } = await import('../src/play/input.js'), was = globalThis.addEventListener, l = {}; globalThis.addEventListener = (n, f) => { (l[n] ||= []).push(f); }; try {
+    const said = [], i = new Input({ addEventListener: none }, { key: (c) => said.push(c) }), button = { closest: (s) => s === 'button' ? {} : null, matches: (s) => s === 'button' }, body = { closest: () => null, matches: () => false }; let stopped = 0; const tell = (n, code, target, repeat = false) => l[n].forEach((f) => f({ code, target, repeat, preventDefault: () => stopped++ }));
+    for (const c of ['Space', 'Enter']) { tell('keydown', c, button); for (let k = 0; k < 9; k++) tell('keydown', c, button, true); assert.ok(!i.keys.has(c), `${c} is not held`); for (let k = 0; k < 9; k++) tell('keydown', c, body, true); assert.ok(!i.keys.has(c), 'nor when the button is gone meanwhile'); tell('keyup', c, body); assert.deepEqual(said, []); }
+    tell('keydown', 'Space', body); assert.ok(i.keys.has('Space')); assert.deepEqual(said, ['Space'], 'elsewhere as always'); tell('keyup', 'Space', body); tell('keydown', 'KeyW', button); assert.ok(i.keys.has('KeyW'), 'other keys fly on'); stopped = 0; tell('keydown', 'Enter', button); assert.equal(stopped, 0); tell('keydown', 'Enter', button, true); assert.equal(stopped, 1, 'a held Enter presses once');
+  } finally { globalThis.addEventListener = was; }
 });
 test('another hour or weather stands in the line of the pause at once', () => {
   const line = main.match(/if \(paused && \(k === 'hour'[\s\S]*?renew\(facts\(\)\); \}/)[0]; for (const k of ['hour', 'day', 'weather']) { const said = []; new Function('k', 'paused', 'photo', 'ui', 'facts', line.replace(/import\(/g, 'none('))(k, true, {}, { paused: { renew: (f) => said.push(f) } }, () => 'new'); assert.deepEqual(said, ['new']); }

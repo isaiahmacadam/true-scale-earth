@@ -5,8 +5,10 @@ const seen = (e) => !e.disabled && e.getClientRects().length > 0 && getComputedS
 export class Steps {
   constructor(ui) { this.ui = ui; this.at = null; this.wait = 0; this.dir = null; }
   // what lies on top
-  scope() { const q = (s) => this.ui.root.querySelector(s); return document.querySelector('.tell') || q('.panel') || q('.map') || q('.paused') || q('.tools.open') || (this.ui.root.matches('.title:not(.leaving)') ? q('.leaf') || q('.start') : null); }
-  open() { return !!this.scope(); }
+  scope() { const q = (s) => this.ui.root.querySelector(s); if (this.telling) return document.querySelector('.tell'); return q('.panel') || q('.map') || q('.paused') || q('.tools.open') || (this.ui.root.matches('.title:not(.leaving)') ? q('.leaf') || q('.start') : null); }
+  // a report is on its way or open: until it is there, no button does anything
+  get telling() { return this.ui.root.matches('.telling'); }
+  open() { return this.telling || !!this.scope(); }
   start() { this.ui.menu(true); this.go(null); }
   go(e) { this.at?.classList.remove('here'); this.at = e; if (!e) return; e.classList.add('here'); if (this.ui.open || e.closest('.tell')) e.scrollIntoView({ block: 'nearest' }); }
   all(s) { return [...s.querySelectorAll('button, input, textarea, summary, a[href]')].filter(seen); }

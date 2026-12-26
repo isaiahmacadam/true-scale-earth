@@ -3,7 +3,7 @@
 // Where and on what device fills itself in, and all of it can be read before anything leaves the device (core/reports.js). Reports wait on the device, so that somebody can
 // collect several on a ride. It works without the game, for people whose city never finishes loading, and is loaded when somebody opens it.
 // It always stands upright as the device is held, also while the game lies on its side, because a phone's keyboard comes up that way too. So on an upright phone it is turned back.
-import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js';
+import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js'; import { claim } from './behind.js';
 import { base64, KINDS, LETTERS, MOST, STUCK, device, github, inbox, list, send, shelf, text, title } from '../core/reports.js';
 
 const INBOX = inbox(), WIDE = 1280, GOOD = .82;                         // the picture: dots across, and how good the JPEG is. About 200 KB
@@ -19,8 +19,6 @@ const X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 
 .tell ul { flex: 1 1 auto; margin: 0; padding: 0; list-style: none; } .tell li { display: grid; grid-template-columns: 96px 1fr 44px; gap: 0 14px; align-items: start; padding: 14px 0; border-top: 1px solid color-mix(in srgb, var(--line) 18%, transparent); line-height: 1.35; } .tell li > :first-child { width: 96px; height: 54px; object-fit: cover; background: color-mix(in srgb, var(--line) 8%, transparent); } .tell li div { min-width: 0; } .tell li b { display: block; color: var(--ink); font-weight: 600; } .tell li p { padding: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; } .tell li a { display: inline-block; padding: 8px 0 4px; } .tell li button { width: 44px; height: 44px; padding: 14px 0 14px 28px; margin: -10px 0 0; } .tell :is(.close, li button) svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
 @media (max-width: 760px) { .panel.tell { width: 100%; border: 0; } } .turned .panel.tell { width: var(--h); transform-origin: 0 0; transform: translateY(var(--h)) rotate(-90deg); } .turned.left .panel.tell { transform: translateX(var(--w)) rotate(90deg); }
 #ui:has(.tell) ~ :is(#guard, #held), #ui:has(.tell) .halt-line { display: none; }
-/* as long as it is open, only the sheet can be pressed: the pause behind it goes on. Two ids, because the drone brings its buttons back */
-#ui#ui.telling > :not(.tell), #ui#ui.telling > :not(.tell) * { pointer-events: none !important; }
 /* a phone on its side: what you write on the left, what goes with it on the right */
 @media (max-height: 520px) and (orientation: landscape) { .panel.tell { --edge: 18px; --gap: 0 28px; --far: env(safe-area-inset-right, 0px); width: 100%; border: 0; padding-right: max(var(--edge), env(safe-area-inset-right, 0px)); } .tell.form { display: grid; grid-template: auto auto 1fr auto / 1fr 1fr; } .tell.form h2 + textarea { grid-row: 2 / 4; } .tell.form h2 { grid-column: 1 / -1; margin-bottom: 6px; } .tell.form textarea { min-height: 70px; max-height: none; height: 100%; } .tell.form .with { grid-area: 2 / 2 / 5 / 3; } .tell.form .do { margin-top: 8px; } .tell .shot img { width: auto; max-width: 100%; aspect-ratio: auto; max-height: max(90px, calc(var(--tall, 100vh) - 200px)); } .panel.tell .yes { min-height: 46px; } }`;
 
@@ -62,11 +60,11 @@ export function facts(g) {
 
 // g: the game while it is paused, or null. done(): the sheet is closed
 export async function report(g = null, done = () => {}) {
-  if (now) return; if (!document.getElementById('tell')) document.head.append(Object.assign(document.createElement('style'), { id: 'tell', textContent: STYLE }));
-  const root = document.getElementById('ui'), e = now = el(`<section class="panel tell form" role="dialog" aria-modal="true" aria-label="Report something"></section>`), was = document.activeElement, urls = [], vv = globalThis.visualViewport; let r = { id: Date.now(), kind: null, note: '', ...draft.get(), ...!g && { kind: STUCK }, facts: facts(g), picture: null }, take = true; root.classList.add('telling'); if (g && !KINDS[r.kind]) r.kind = null;
+  if (now) return done(); if (!document.getElementById('tell')) document.head.append(Object.assign(document.createElement('style'), { id: 'tell', textContent: STYLE }));
+  const root = document.getElementById('ui'), e = now = el(`<section class="panel tell form" role="dialog" aria-modal="true" aria-label="Report something"></section>`), free = claim(root), urls = [], vv = globalThis.visualViewport; let r = { id: Date.now(), kind: null, note: '', ...draft.get(), ...!g && { kind: STUCK }, facts: [], picture: null }, take = true; if (g && !KINDS[r.kind]) r.kind = null;
   const see = (p) => { const u = URL.createObjectURL(blob(p)); urls.push(u); return u; };
   const back = new MutationObserver(() => { if (now === e && !e.isConnected) root.append(e); });      // the game draws the page anew when it arrives
-  const close = () => { if (now !== e) return; now = null; root.classList.remove('telling'); back.disconnect(); for (const u of urls) URL.revokeObjectURL(u); e.remove(); removeEventListener('keydown', keys, true); vv?.removeEventListener('resize', fit); was?.focus?.({ preventScroll: true }); done(); };
+  const close = () => { if (now !== e) return; now = null; back.disconnect(); for (const u of urls) URL.revokeObjectURL(u); e.remove(); removeEventListener('keydown', keys, true); vv?.removeEventListener('resize', fit); free(); done(); };
   // the keys belong to the sheet: nothing that is typed here may ride on
   const keys = (k) => { k.stopPropagation(); if (k.key === 'Escape') return close(); if (k.key !== 'Tab') return; const all = [...e.querySelectorAll('button:enabled, a, input, textarea, summary')].filter((x) => x.getClientRects().length), i = all.indexOf(document.activeElement), to = k.shiftKey ? i <= 0 && all.at(-1) : i === all.length - 1 && all[0]; if (to) { k.preventDefault(); to.focus(); } };
   const fit = () => e.style.setProperty('--tall', vv ? `${Math.round(vv.height)}px` : '100%');      // above the keyboard of a phone
@@ -97,7 +95,9 @@ export async function report(g = null, done = () => {}) {
     more.append(button('plain', g ? 'Keep exploring' : 'Close', close)); act.append(more); page('saved', all.length ? `Saved reports` : 'Reports', hint, rows, act);
   }
 
-  addEventListener('keydown', keys, true); vv?.addEventListener('resize', fit); fit(); if (g) r.picture = await picture(g); const n = (await store.all()).length; if (now !== e) return; root.append(e); form(n); back.observe(root, { childList: true }); for (const k of ['click', 'contextmenu']) e.addEventListener(k, (x) => x.stopPropagation());      // the game takes the focus away after a press, and has no menu for a long one
+  addEventListener('keydown', keys, true); vv?.addEventListener('resize', fit); fit();
+  try { r.facts = facts(g); if (g) r.picture = await picture(g); const n = (await store.all()).length; if (now !== e) return; root.append(e); form(n); } catch (x) { close(); throw x; }      // it can't be written, so the game has its keys back
+  back.observe(root, { childList: true }); for (const k of ['click', 'contextmenu']) e.addEventListener(k, (x) => x.stopPropagation());      // the game takes the focus away after a press, and has no menu for a long one
 }
 // all of them in one page that opens anywhere, with the pictures inside
 async function file(all) {
