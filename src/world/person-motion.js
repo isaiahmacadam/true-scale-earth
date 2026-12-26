@@ -49,7 +49,7 @@ export function advance(state, p, now, R) {
   if (goes && !s.goes && F.legs) { const [l, r] = F.legs.map((g) => (g.x - x) * cos(a) + (g.y - y) * sin(a)), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));
   // how often they step goes by the whole way the feet have to make, how long the strides are by the way ahead
-  const v = max(.3, hypot(go, aside * 1.6)), { often, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)); s.often = often; s.k = spot ? 0 : max(0, go) / v * k;
+  const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), often = calm * clamp(k / 1.35, 1, 2.2); s.often = often; s.k = spot ? 0 : max(0, go) / v * k * calm / often;      // thrown forward faster than anybody walks: quicker steps, and none longer than legs are
   if (active || s.mix > 0) { s.phase += (active ? 1 : .5) * often * dt; if (s.phase >= 1) { s.phase -= 1; s.round++; } }
   return { F, dt, goes, spot, active, go, aside };
 }
