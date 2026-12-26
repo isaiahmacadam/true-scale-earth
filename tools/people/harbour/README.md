@@ -1,6 +1,6 @@
 # Vancouver pedestrians and runners
 
-This is a desktop WebGL integration of Microsoft's Rocketbox characters. See CREDITS.md and sources.json for the MIT notice, source revision and individual files. Toronto Simulator supplied no code, art or animations.
+This is a desktop WebGL integration of Microsoft's Rocketbox characters. See CREDITS.md and sources.json for the MIT notice, source revision and individual files.
 
 ## See the change
 
