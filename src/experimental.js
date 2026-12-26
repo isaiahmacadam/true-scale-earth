@@ -97,7 +97,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     return previous;
   }
   function detail(s, q, best = false) {
-    const x = !phone && (best || s.quality === 'xultra'), step = best && x ? max : s.distance || 0;
+    const x = !phone && !failed && (best || s.quality === 'xultra'), step = best && !phone ? max : s.distance || 0;
     if (!step && !x) return q;
     const factor = distance[step], reach = q.reach * factor;
     const far = [165, 250, 330, 660][step], most = [850, 1400, 2200, 3400][step];
@@ -107,22 +107,46 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
   }
   // Texture dimensions can fit while the two depth buffers together do not. Remember the
   // smaller size for the rest of this visit, including the next change of light.
-  let ceiling = Infinity;
-  function shadows(sky, q) {
+  let ceiling = Infinity, failed = false;
+  function clearErrors(gl) {
+    let memory = false;
+    for (let error = gl.getError(); error !== gl.NO_ERROR; error = gl.getError()) {
+      if (error === gl.OUT_OF_MEMORY) memory = true;
+    }
+    return memory;
+  }
+  function shadows(sky, q, game, applyQuality) {
     const { kept } = sky;
-    if (!q.finish) { kept.check = kept.smaller = null; return; }
+    if (!q.finish && !failed) { kept.clearErrors = kept.check = kept.smaller = null; return; }
     sky.sharp = Math.min(q.shadow, ceiling);
+    kept.clearErrors = clearErrors;
     kept.check = gl => {
-      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER), error = gl.getError();
-      return status === gl.FRAMEBUFFER_COMPLETE && error !== gl.OUT_OF_MEMORY;
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+      return !clearErrors(gl) && status === gl.FRAMEBUFFER_COMPLETE;
     };
+    // Change the level after the current picture. Photo mode keeps the player's saved choice.
+    function fallback() {
+      const { state, ui } = game;
+      kept.sun.castShadow = true;
+      if (state.quality === 'xultra') {
+        game.set('quality', 'ultra');
+        ui.p?.querySelectorAll('[data-v="ultra"], [data-v="xultra"]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === 'ultra'));
+      } else applyQuality();
+      ui.hint('XUltra could not draw shadows. Switched to Ultra.');
+    }
     kept.smaller = s => {
-      const failed = s.mapSize.x;
+      const size = s.mapSize.x;
       do {
-        if (sky.sharp <= 512) throw new Error('Not enough graphics memory for shadows');
+        if (sky.sharp <= 512) {
+          // If even Ultra runs out, leave the sun without a map until the next choice.
+          kept.sun.castShadow = false;
+          if (!failed) { failed = true; ceiling = Infinity; queueMicrotask(fallback); }
+          return false;
+        }
         sky.sharp /= 2; ceiling = sky.sharp;
-      } while (sky.dots() >= failed);
+      } while (sky.dots() >= size);
       const n = sky.dots(); s.mapSize.set(n, n);
+      return true;
     };
   }
   function count(s, [near, mid, all]) { return [near, mid, s.people === 'chaotic' ? 300 : all]; }
@@ -182,10 +206,15 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     rider.tailwind = along;
     if (crowd) crowd.people.tailwind = along;
   }
-  function change({ state: s, drive, rider, crowd }, k, v, recount, redraw) {
+  function change({ state: s, drive, rider, crowd, sky }, k, v, recount, redraw) {
+    if (failed && k === 'quality') {
+      sky.kept.sun.castShadow = true; ceiling = Infinity;
+      if (v === 'xultra') failed = false;
+    }
     if (trying(k, v) && s[k] !== v) s.beforeTrial = { ...s.beforeTrial, [k]: s[k] };
     if (k === 'experimental') {
-      const reset = !v && (s.quality === 'xultra' || s.distance);
+      const reset = !v && (s.quality === 'xultra' || s.distance || failed);
+      if (!v && failed) { sky.kept.sun.castShadow = true; failed = false; ceiling = Infinity; }
       s.experimental = v; restore(s, false);
       if (!v) { cars(drive, false); weather(s, rider, crowd); if (reset) redraw(); else recount(); }
     }

@@ -49,26 +49,69 @@ test('XUltra checks each new shadow target and replaces a failed pair before use
     r.capabilities = { maxTextureSize };
     const sky = Object.assign(Object.create(Sky.prototype), { kept, renderer: r, veil: 0 });
     let checks = 0, disposed = 0, target;
-    const seen = new Set();
+    const seen = new Set(), errors = [2, 3];      // unrelated errors from before this allocation
     r.setRenderTarget = t => {
       target = t;
-      if (t && !seen.has(t)) { seen.add(t); t.addEventListener('dispose', () => disposed++); }
+      if (t && !seen.has(t)) {
+        assert.deepEqual(errors, []);
+        seen.add(t); t.addEventListener('dispose', () => disposed++);
+        if (fail === 2 && seen.size === fail) errors.push(3, gl.OUT_OF_MEMORY, 4);
+      }
     };
-    Object.assign(gl, { FRAMEBUFFER_COMPLETE: 1, OUT_OF_MEMORY: 2, isContextLost: () => false,
+    Object.assign(gl, { NO_ERROR: 0, FRAMEBUFFER_COMPLETE: 1, OUT_OF_MEMORY: 2, isContextLost: () => false,
       checkFramebufferStatus() {
         assert.ok(target && target.width <= maxTextureSize);
         return ++checks === fail && fail === 1 ? 0 : 1;
       },
-      getError: () => checks === fail && fail === 2 ? 2 : 0 });
+      getError: () => errors.shift() ?? 0 });
     r.getContext = () => gl;
     const q = e.detail({ quality: 'xultra' }, { reach: 1.5, far: 1e6 });
     e.shadows(sky, q); s.mapSize = new THREE.Vector2(sky.dots(), sky.dots());
-    assert.match(picture(), /live/);
+    assert.match(picture(), /live/); assert.deepEqual(errors, []);
     assert.equal(checks, fail + 2); assert.equal(disposed, fail);
     assert.equal(s.map.width, 2 * dots); assert.equal(kept.store.height, dots);
     e.shadows(sky, q); assert.equal(sky.dots(), dots);
     picture(); assert.equal(checks, fail + 2, 'no readback on the next picture');
     e.shadows(sky, {}); assert.equal(kept.check, null);
     s.mapSize.set(1024, 1024); picture(); assert.equal(checks, fail + 2); assert.equal(disposed, fail + 2);
+  }
+});
+
+test('when no shadow size fits, Ultra replaces XUltra after drawing and photo mode preserves the saved level', async () => {
+  const { experiments } = await import('../src/experimental.js'), { Sky } = await import('../src/world/sky.js');
+  for (const best of [false, true]) {
+    const { kept, s, picture } = city(box()), r = kept.r, gl = r.getContext(), e = experiments(false, 8);
+    r.capabilities = { maxTextureSize: 16384 };
+    const sky = Object.assign(Object.create(Sky.prototype), { kept, renderer: r, veil: best ? 1 : 0 });
+    const state = { experimental: true, quality: best ? 'medium' : 'xultra' }, hints = [], saved = [];
+    let fits = false, checks = 0, detail;
+    Object.assign(gl, { NO_ERROR: 0, FRAMEBUFFER_COMPLETE: 1, getError: () => 0, isContextLost: () => false,
+      checkFramebufferStatus() { checks++; return +fits; } });
+    r.getContext = () => gl;
+    const buttons = ['ultra', 'xultra'].map(v => ({ dataset: { v }, setAttribute(k, value) { this[k] = String(value); } }));
+    const game = { sky, state, ui: { hint: t => hints.push(t), p: { querySelectorAll: () => buttons } },
+      set(k, v) { e.change(game, k, v); state[k] = v; saved.push(v); apply(); } };
+    function apply() {
+      detail = e.detail(state, { reach: 1.5, far: 1e6, shadow: 4096 }, best);
+      e.shadows(sky, detail, game, apply);
+      s.mapSize = new THREE.Vector2(sky.dots(), sky.dots());
+    }
+    apply(); assert.ok(detail.finish);
+    assert.equal(picture(), ''); assert.equal(s.map, null); assert.equal(kept.sun.castShadow, false);
+    assert.equal(checks, best ? 3 : 5); assert.equal(hints.length, 0);
+    await Promise.resolve();
+    assert.equal(kept.sun.castShadow, true); assert.equal(detail.finish, undefined);
+    assert.deepEqual(saved, best ? [] : ['ultra']); assert.equal(state.quality, best ? 'medium' : 'ultra');
+    assert.equal(hints.length, 1); assert.match(hints[0], /Ultra/);
+    if (best) {
+      assert.equal(detail.factor, 2);
+      assert.equal(picture(), ''); await Promise.resolve();
+      assert.equal(kept.sun.castShadow, false); assert.equal(hints.length, 1);
+    } else {
+      assert.deepEqual(buttons.map(b => b['aria-checked']), ['true', 'false']);
+      fits = true; assert.match(picture(), /live/);
+    }
+    fits = true; game.set('quality', 'xultra');
+    assert.ok(detail.finish); assert.equal(kept.sun.castShadow, true); assert.match(picture(), /live/);
   }
 });

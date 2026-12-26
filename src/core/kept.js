@@ -41,7 +41,9 @@ export class Kept {
   }
   // three.js can't make a target without a colour, and nobody looks at this one: 21 MB for the two maps of a computer. So the card gives it back, and is told that only the depth counts
   plainly(t) {
-    const { r } = this, gl = r.getContext(), was = r.getRenderTarget(); r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.drawBuffers([gl.NONE]);
+    const { r } = this, gl = r.getContext(), was = r.getRenderTarget();
+    this.clearErrors?.(gl);
+    r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.drawBuffers([gl.NONE]);
     gl.deleteTexture(r.properties.get(t.texture).__webglTexture);
     const failed = this.check && !this.check(gl); r.setRenderTarget(was);
     if (failed) { t.dispose(); return null; }
@@ -55,8 +57,7 @@ export class Kept {
         this.live = s.map = this.make('sun'); this.store = this.live && this.make('sun, what stands still');
         if (this.store) break;
         this.live?.dispose(); this.live = s.map = null;
-        if (r.getContext().isContextLost()) return;
-        this.smaller(s);
+        if (r.getContext().isContextLost() || !this.smaller(s)) return;
       }
     }
     this.fresh(this.sun, camera); const { plain } = this, off = [], hide = (l) => { for (const o of l) if (o.castShadow) { o.castShadow = false; off.push(o); } }, show = () => { for (const o of off) o.castShadow = true; off.length = 0; };
