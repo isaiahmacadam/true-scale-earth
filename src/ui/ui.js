@@ -11,7 +11,7 @@ import { apple } from '../sound/unlock.js';
 const icon = { drone: '<circle cx="5.500" cy="6" r="3"/><circle cx="18.500" cy="6" r="3"/><circle cx="5.500" cy="18" r="3"/><circle cx="18.500" cy="18" r="3"/><path d="M7.700 8.200 10 10.500M16.300 8.200 14 10.500M7.700 15.800 10 13.500M16.300 15.800 14 13.500"/><rect x="9.500" y="9.500" width="5" height="5" rx="1.500"/>', map: '<path d="M9 4 3 6.5v13L9 17l6 3 6-2.500v-13L15 7zM9 4v13M15 7v13"/>', sky: '<circle cx="9" cy="9" r="3.500"/><path d="M9 2v1.500M2 9h1.500M4 4l1 1M14 4l-1 1M8 20h9a3.500 3.500 0 0 0 0-7 5 5 0 0 0-9.500 1.500A2.800 2.800 0 0 0 8 20z"/>', set: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>', pause: '<path d="M8.500 5v14M15.500 5v14"/>', menu: '<path d="M4 7h16M4 12h16M4 17h16"/>', sound: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>', mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5"/>', rest: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/>', home: '<path d="M12 21c4-5 6-8 6-11a6 6 0 0 0-12 0c0 3 2 6 6 11z"/><circle cx="12" cy="10" r="2"/>', info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5M12 8v.01"/>', flag: '<path d="M6 21V4M6 4.500c4-2 7 2 12 0v9c-5 2-8-2-12 0"/>' };
 const el = (h) => { const t = document.createElement('template'); t.innerHTML = h.trim(); return t.content.firstElementChild; };
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-const phone = () => document.body.matches('.is-touch');
+const phone = () => document.body.matches('.is-touch'), off = (e) => { e.classList.add('off'); clearTimeout(e.till); };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 
@@ -43,7 +43,7 @@ export class UI {
       <div class="hud ways off" role="status"></div><div class="hud card off" role="note"></div>
       <div class="hud mini"><button aria-label="Open map"><canvas width="312" height="312"></canvas></button></div>
       <div class="hud touch"><button class="boost big" data-n="Boost">Boost</button><button class="mid" data-a="jump">Jump</button><div class="fly lever" role="slider" aria-label="Throttle" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100"><i></i></div><button class="kind" aria-label="Vehicle, bell and speed" aria-expanded="false"></button></div><div class="hud more"></div>
-      <div class="thumbs" aria-hidden="true"><div>Push to ride, further is faster</div><div>Drag to look</div></div>
+      <div class="thumbs" aria-hidden="true"><div>Push to go faster, pull down to brake</div><div>Drag to look</div></div>
       <div class="dip"></div><button class="hud offer off">Take in the view <kbd class="kb">T</kbd><kbd class="pb">D-pad down</kbd></button><button class="hud offer aboard off"><span></span> <kbd class="kb">V</kbd><kbd class="pb">Y</kbd></button><div class="hud pilot off" role="status">Autopilot</div><div class="hud pilot gone off" role="status">Esc pauses and brings the cursor back</div><div class="hud stick" hidden><u></u><i></i></div><div class="hud hint off" role="status"></div><div class="hud note off" role="status"><b></b><p></p><small></small></div>
       <div class="wait" role="status"><span class="doing"></span><p aria-hidden="true"><i></i><i></i><i></i></p><div><small aria-hidden="true">${root.querySelector('.news')?.innerHTML || ''}</small><button>Trouble loading?</button></div></div>
       <section class="start"><p class="name">True Scale Earth</p><button class="theme" type="button" aria-label="Dark colours"></button><div class="city"><h1 style="--fit: ${Math.min(1, 9 / man.name.length)}"><button class="pick" aria-expanded="false">${esc(man.name)}<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 3.500l5 5 5-5"/></svg></button></h1><p>Our first city, at true scale. Ride, walk or fly.</p></div><button class="go" disabled><b><span>Start exploring</span><small class="doing">Unrolling the map</small></b><i aria-hidden="true"><b><span>Start exploring</span><small class="doing">Unrolling the map</small></b></i></button><div class="links"><a href="${HELP}" target="_blank" rel="noopener">Help build it</a><a href="${TRUE}" target="_blank" rel="noopener">Accuracy map</a><button class="how" aria-expanded="false"><span class="kb">Keys</span><span class="pb">Buttons</span></button></div><div class="foot"><p class="by">${CREDIT}</p><p class="by open">${PLEDGE}</p><button class="news" aria-expanded="false">${root.querySelector('.news')?.innerHTML || ''}</button></div></section>`;
@@ -137,15 +137,18 @@ export class UI {
   // whether that row is in sight and a key brought it. G counts only then: not in the row after a flight, or a second press would take off again
   get choosing() { return !!this.picks && !this.q('.ways').matches('.off'); }
   stick(s) { const e = this.q('.stick'); e.hidden = !s; this.q('.pad').classList.toggle('off', !!s); if (s) { e.dataset.gait = s.gait || ''; e.classList.toggle('rim', s.far > 1.28); e.style.left = s.x + 'px'; e.style.top = s.y + 'px'; const k = 36 / Math.max(1, Math.hypot(s.dx, s.dy)); e.lastElementChild.style.transform = `translate(${s.dx * k}px,${s.dy * k}px)`; } }
-  // A hint, or a place you found, for ms. On a phone both are the same line at the top edge, so the later one waits until the other has gone
-  say(k, ms, put) {
-    const e = this.q(k); if (this.hush) return; if (phone() && !this.q(k === '.hint' ? '.note' : '.hint').matches('.off')) { this.next = [k, ms, put]; return; }
-    put(e); e.classList.remove('off'); clearTimeout(e.till); e.till = setTimeout(() => { e.classList.add('off'); const n = this.next; this.next = null; if (n) setTimeout(() => this.say(...n), 400); }, ms);
+  // On a phone a hint and a place you found are the same line at the top edge. The hint comes at once, because it says what to do now; the place steps aside and comes back for the time it had left, at least 2 seconds
+  hint(t, ms = 5000) {
+    if (this.hush) return; const h = this.q('.hint'), n = this.q('.note'); h.textContent = t; if (phone()) { if (!n.matches('.off')) n.left = Math.max(2000, n.ends - Date.now()); off(n); } this.up(h, ms);
   }
-  hint(t, ms = 5000) { this.say('.hint', ms, (e) => { e.textContent = t; }); }
+  up(e, ms) { const n = this.q('.note'); off(e); e.classList.remove('off'); e.left = 0; e.ends = Date.now() + ms; e.till = setTimeout(() => { off(e); if (n.left) n.till = setTimeout(() => this.up(n, n.left), 400); }, ms); }
   // the keys of what you just got into, in the corner of the eye: rows of [[keys], what they do], or null to take them away
   card(rows, ms = 16000) { const c = this.q('.card'); clearTimeout(this.ct); if (!rows) return c.classList.add('off'); c.innerHTML = rows.map(([k, t]) => `<b>${k.map((x) => `<kbd>${esc(x)}</kbd>`).join('')}</b><span>${esc(t)}</span>`).join(''); c.classList.remove('off'); this.ct = setTimeout(() => c.classList.add('off'), ms); }
-  note(...t) { this.say('.note', phone() ? 1500 + 50 * t.join('').length : 9000, (e) => t.forEach((x, i) => { e.children[i].textContent = x; })); }
+  // a place you found: its name, a sentence, a count. Without words it goes, and doesn't come back
+  note(...t) {
+    if (this.hush) return; const n = this.q('.note'), ms = !t[0] ? 0 : phone() ? 1500 + 50 * t.join('').length : 9000; t.forEach((x, i) => { n.children[i].textContent = x; });
+    if (!ms || phone() && !this.q('.hint').matches('.off')) { off(n); n.left = ms; } else this.up(n, ms);
+  }
 
   panel(k) {
     const same = this.open === k; this.root.classList.toggle('busy', !!this.mapEl); this.p?.remove(); this.p = this.open = this.status = this.tick = null; this.root.querySelectorAll('[data-p]').forEach((b) => b.setAttribute('aria-pressed', 'false')); if (same || !k) return; this.open = k; this.on.panel?.(); this.q(`[data-p=${k}]`)?.setAttribute('aria-pressed', 'true'); const p = this.p = el('<section class="panel"><button class="shut" aria-label="Close"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3l14 14M17 3 3 17"/></svg></button></section>'); this.root.classList.add('busy'); p.firstElementChild.onclick = () => this.panel(null);
