@@ -6,7 +6,9 @@
 /* The small map of the street stays, with the drone in its middle. It is only to look at here: a trip over the large map is one of the player's */
 #ui.photo.photo:has(.drone) > .mini { opacity: 1 !important; } #ui:has(.drone) .mini button { visibility: hidden; } #ui:has(.drone) .mini canvas { visibility: visible; }
 /* Where the bar would reach the map: in a narrow window the map lies above the bar, and on a small phone the bar moves to the right, with a long name of a place cut short */
-@media (max-width: 920px) { body:not(.is-touch) #ui:has(.drone) .mini { bottom: calc(max(20px, var(--sb)) + 68px); } }
+@media (max-width: 920px) { body:not(.is-touch) #ui:has(.drone) { --up: 68px; } body:not(.is-touch) #ui:has(.drone) .mini { bottom: calc(max(20px, var(--sb)) + var(--up)); } }
+/* In a low window the list of keys moves up, clear of the map: half its height, 90px, and a gap of 8px stay above it */
+body:not(.is-touch) #ui:has(.drone) .card { top: min(var(--mid, 50%), calc(var(--h) - max(20px, var(--sb)) - var(--up, 0px) - var(--disc, 156px) - 98px)); } @media (max-width: 720px), (max-height: 480px) { #ui:has(.drone) { --mid: 34%; --disc: 104px; } }
 @media (max-width: 700px) and (orientation: landscape), (max-height: 700px) and (orientation: portrait) { .is-touch .drone .photobar { left: auto; right: max(10px, var(--sr)); transform: none; max-width: calc(var(--w) - max(14px, var(--sl)) - max(10px, var(--sr)) - 80px); } .drone [data-d=at] { overflow: hidden; text-overflow: ellipsis; } }
 /* Up, down and faster with every key that does it. With a keyboard they stay in sight while everything else fades */
 body:not(.is-touch, .is-pad) .drone ~ .rise { opacity: 1; gap: 8px; } body:not(.is-touch, .is-pad) .drone ~ .rise button { display: flex; justify-content: flex-start; gap: 6px; width: 132px; height: 46px; padding: 0 12px; border-radius: 14px; } body:not(.is-touch, .is-pad) .drone ~ .rise svg { order: -1; width: 24px; height: 24px; margin-right: 2px; } .drone ~ .rise kbd { font-size: 13px; padding: 1px 6px; }

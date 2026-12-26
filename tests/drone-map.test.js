@@ -13,3 +13,8 @@ test('the photo mode hides everything, and the drone brings the map back, only t
   const css = (f) => readFileSync(new URL(`../src/play/${f}`, import.meta.url), 'utf8'), drone = css('drone.css'); assert.match(css('photo.css'), /#ui\.photo > :not\([^)]*\) \{ opacity: 0 !important; \}/);
   assert.match(drone, /#ui\.photo\.photo:has\(\.drone\) > \.mini \{ opacity: 1 !important; \}/); assert.match(drone, /\.mini button \{ visibility: hidden; \}/); assert.match(drone, /\.mini canvas \{ visibility: visible; \}/);
 });
+test('in a low window the list of keys ends above the map', () => {
+  const css = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), drone = css('play/drone.css'), num = (re, t = drone) => +t.match(re)[1], up = num(/--up: (\d+)px/), big = num(/--disc, (\d+)px/), small = num(/--disc: (\d+)px/), room = num(/var\(--disc, \d+px\) - (\d+)px\)/), HALF = 90;      // half of six rows, as a browser draws them
+  assert.equal(big, num(/\.mini canvas \{ display: block; width: (\d+)px/, css('ui/style.css'))); assert.equal(small, num(/\.mini canvas \{ width: (\d+)px/, css('ui/style.css')), 'the map as large as on the street'); assert.match(drone, /\.card \{ top: min\(var\(--mid, 50%\), calc\(var\(--h\)/);
+  for (const [w, h] of [[900, 600], [1280, 500], [700, 480], [1280, 800], [721, 481], [920, 665]]) { const low = w <= 720 || h <= 480, map = h - 20 - (w <= 920 ? up : 0) - (low ? small : big), end = Math.min(h * (low ? .34 : .5), map - room) + HALF; assert.ok(end <= map - 8, `${w} x ${h}: the list ends at ${end}, the map begins at ${map}`); assert.ok(end - 2 * HALF > 0, `${w} x ${h}: it fits`); }
+});
