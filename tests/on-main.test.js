@@ -28,6 +28,7 @@ test('the daily publish never passes without knowing which version is online, an
 });
 test('only what is shown of a place goes over to the version it is compared with', () => {
   const there = { a: { show: 'latest', areas: [1] }, b: { show: 'latest' } }; assert.deepEqual(samePlaces({ a: { show: 'hidden', areas: [2] }, c: { show: 'latest' } }, there), { a: { show: 'hidden', areas: [1] }, b: { show: 'latest' } });
+  for (const show of [undefined, null, 'hiden', '2026ae6']) assert.deepEqual(samePlaces({ a: { show } }, { a: { show: 'hidden' } }), { a: { show: 'hidden' } }, `"${show}" went over`);
 });
 test('a check inside the check that breaks off says so by its name, so nothing excuses it', () => {
   const t = readFileSync('tools/check.mjs', 'utf8'); assert.equal(t.match(/spawnSync\(/g).length, 1, 'every one of them goes through the same line'); assert.match(t, /`\$\{f\} stopped with an error`/); const l = 'WRONG tools/check-images.mjs stopped with an error'; assert.deepEqual(made([l], [l]), [l]);

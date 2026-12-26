@@ -24,8 +24,9 @@ export function made(here, main) {
   return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || (fault(l) && fault(l)[1] <= (before[fault(l)[0]] ?? -1)) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
 }
 
-// what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own
-export const samePlaces = (here, there) => Object.fromEntries(Object.entries(there).map(([id, p]) => [id, here[id] ? { ...p, show: here[id].show } : p]));
+// what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own.
+// a word that means nothing doesn't go over either, or the fault would stand on both sides and a hidden place come back
+export const samePlaces = (here, there) => Object.fromEntries(Object.entries(there).map(([id, p]) => [id, /^(latest|hidden|[0-9a-f]{40})$/.test(here[id]?.show) ? { ...p, show: here[id].show } : p]));
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(), tried = (f) => { try { return f(); } catch { return null; } };
 // a check that was killed has no code, one that broke off halfway has not looked at the rest, and one that found something ends with 1: nothing else may pass
