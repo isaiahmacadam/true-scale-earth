@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
-import { height, range } from './approach.js';
+import { ACROSS, height, range } from './approach.js';
 import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
 import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
@@ -72,7 +72,7 @@ export const STONE = new Set(['rockSmall', 'rock', 'rockBig', 'riprap']);      /
 // wood that stood outside for one winter or for ten: from warm brown to silver grey
 const GREY = [1, 1, 1, 1], weathered = (x, y) => { const v = Math.sin(x * 12.99 + y * 78.23) * 43758.55, k = (v - Math.floor(v)) ** 1.5, l = 1.06 - .2 * Math.abs(Math.sin(v)); GREY[0] = l * (1 - .34 * k); GREY[1] = l * (1 + .06 * k); GREY[2] = l * (1 + .52 * k); return GREY; };
 const CAR = 190, CARS = 1500;                          // m, up to here a parked car is a model, and up to here a simple block
-const seats = KINDS.map(([name]) => name.startsWith('bench'));
+const STEP = 7, seats = KINDS.map(([name]) => name.startsWith('bench')), stones = KINDS.map(([name]) => STONE.has(name));
 const grown = (d, r) => Math.min(1, (r - d) / (r * .15));     // things rise out of the ground at the edge of their reach, too small to notice
 
 export class Scatter {
@@ -101,12 +101,15 @@ export class Scatter {
   }
   update(x, y, up = 0) {
     if (this.came !== this.city.came) { this.came = this.city.came; for (const t of this.city.tiles.values()) { this.blocks(t); this.seen(t, x, y); } }      // the plain cars of a tile come with it, however far away
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 7 && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; this.version = this.city.version;
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < STEP && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; this.version = this.city.version;
     const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
     const q = this.reach, above = height(this.terrain, x, y, up), fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) this.seen(t, x, y);
     // Work out each limit once, outside the loop over all the objects on the loaded tiles.
     const limits = this.limits ||= new Float64Array(KINDS.length);
-    for (let k = 0; k < limits.length; k++) { const r = KINDS[k][1] * q; limits[k] = seats[k] ? range(this.city, r, above) : r; }
+    for (let k = 0; k < limits.length; k++) {
+      const r = KINDS[k][1] * q;
+      limits[k] = seats[k] || stones[k] ? range(this.city, r, above, stones[k] && r < ACROSS ? STEP : 0) : r;
+    }
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const k = o[i + 4], far = limits[k]; if (!far) continue;
         const dx = o[i] - x, dy = o[i + 1] - y, dz = o[i + 2] - up, r2 = dx * dx + dy * dy + dz * dz;
@@ -114,7 +117,9 @@ export class Scatter {
         const d = Math.sqrt(r2), name = KINDS[k][0];
         // railings and low walls lean with the ground along their length, so that each piece meets the next
         const rise = PIECES.has(o[i + 4]) ? this.slope(o[i], o[i + 1], o[i + 2], Math.sin(o[i + 3]), Math.cos(o[i + 3])) : 0;
-        const wide = STONE.has(name) ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(d, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, far) * wide * (STONE.has(name) ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < this.pools[name]?.shade, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
+        // When extending the reach of small stones, use their simpler models in proportion. Shadows keep the real distance.
+        const base = KINDS[k][1] * q, detail = stones[k] && base < ACROSS && far > base ? d * (Math.min(ACROSS, far) / base) : d;
+        const wide = stones[k] ? .72 + .62 * Math.abs(Math.sin(o[i] * 12.9 + o[i + 1] * 7.7)) : 1; this.pools[name]?.put(detail, o[i], o[i + 1], o[i + 2], o[i + 3], wide, grown(d, far) * wide * (stones[k] ? .68 + .3 * Math.abs(Math.sin(o[i] * 5.3 + o[i + 1] * 3.1)) : 1), wide, name === 'bench' ? weathered(o[i], o[i + 1]) : wide !== 1 ? TONES[Math.abs(Math.round(o[i] * 7 + o[i + 1] * 13)) % 6] : undefined, 0, d < this.pools[name]?.shade, rise); if (name === 'shelter' && d < 120) this.panes.put(o[i], o[i + 1], o[i + 2], o[i + 3]); }
       for (let i = 0, o = t.cars; i < o.length; i += 5) {
         const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > CAR * q + 9 || !isParked(o[i + 4], this.city.parked ?? 1)) continue; const s = o[i + 4], k = carKind(s);
         this.cars[k][d < fine ? 0 : 1].put(o[i], o[i + 1], o[i + 2] + .01, o[i + 3], 1, 1, 1, carTone(k, s), t.tilt[i / 5], d < 70); this.contact.under(o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt[i / 5], CAR_SIZE[k], d - 10);

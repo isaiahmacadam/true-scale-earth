@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { Parks } from '../src/world/parks.js';
 import { Gardens } from '../src/world/gardens.js';
 import { Ponds } from '../src/world/ponds.js';
-import { Scatter } from '../src/world/scatter.js';
+import { Levels, Scatter } from '../src/world/scatter.js';
+import { KINDS } from '../src/world/props.js';
+import { Rubble } from '../src/world/rubble.js';
+import { Seawall } from '../src/world/seawall.js';
 import { Trees, VARIANTS } from '../src/world/trees.js';
 import { Aloft } from '../src/play/aloft.js';
 import { U } from '../src/core/shared.js';
@@ -183,4 +186,64 @@ test('a planted strip stays whole where it was split to follow a slope', () => {
   const g = garden(town()), d = { lx: [0], ly: [0], lu: [5], lv: [0], lk: [7], lh: [68], tx: [1], ty: [0], tk: [5], ts: [35], ta: [0] };
   g.tiles = [{ x: 0, y: 0, S: 200, d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
   g.update(0, 0, 20); assert.equal(g.pools.shrub.n, 1); assert.equal(g.pools.box.n, 4);
+});
+
+function wall(xs) {
+  const pair = n => xs.flatMap(() => [n, n]);
+  return new Seawall(scene, { n: xs.map(() => 2), at: xs.flatMap(x => [100 * x, 0]), d: [...pair(0), ...xs.flatMap(() => [0, 1000])],
+    path: pair(300), foot: pair(0), cap: pair(300), ln: [], ld: [] }, { city: town(), terrain: { ground: () => 0, level: () => 0 } });
+}
+
+test('a straight descent brings the seawall in before the camera gets close', () => {
+  const s = wall([140]);
+  for (const z of [800, 250, 120, 20, 800]) {
+    s.update(0, 5, z, .42);
+    assert.equal(!!s.pieces[0].mesh, z <= 250, `wall from ${z} m`);
+  }
+});
+
+test('after a jump, build the nearest seawall first and still make at most three pieces per picture', () => {
+  const s = wall([210, 180, 150, 120, 90, 60, 30]);
+  for (const n of [3, 6, 7]) {
+    s.update(0, 5, 20, .42);
+    assert.deepEqual(s.pieces.filter(p => p.mesh).map(p => p.x), [210, 180, 150, 120, 90, 60, 30].slice(-n));
+  }
+});
+
+for (const [level, q] of [['phone', .42], ['low', .53]]) test(level + ': the small rocks on the shore are already there at 75 m', () => {
+  const city = town(), scatter = seats(city, q);
+  const rock = pool(); scatter.pools.rockSmall = rock;
+  city.near = () => [{ objs: [0, 0, 18, 0, KINDS.findIndex(([name]) => name === 'rockSmall')], cars: [] }];
+  for (const fps of [20, 60]) {
+    const d = first(city, fps, s => { scatter.update(-s, 0, 38); return rock.n; }, 170);
+    assert.ok(d >= 75, `first at ${d} m`);
+  }
+  // A rock at the waterline, seen from above a high bank just before the next 7 m refresh.
+  scatter.terrain = { ground: () => 25.7 };
+  scatter.update(-81, 0, 37.4); scatter.update(-74.5, 0, 37.4); assert.equal(rock.n, 1);
+  city.high = false; scatter.terrain = terrain; scatter.update(-82, 0, 19.7); assert.equal(rock.n, 0);
+});
+
+test('on a phone the extra small rocks fit in two drawing calls at 20 m', () => {
+  const city = town(), scatter = seats(city, .42), kind = KINDS.findIndex(([name]) => name === 'rockSmall');
+  const rocks = Object.assign(Object.create(Levels.prototype), { levels: [[0], [24], [80]], pools: [pool(), pool(), pool()] });
+  scatter.pools.rockSmall = rocks;
+  city.near = () => [{ objs: [0, 35, 55, 90].flatMap(x => [x, 0, 18, 0, kind]), cars: [] }];
+  scatter.update(0, 0, 38);
+  assert.deepEqual(rocks.pools.map(p => p.n), [0, 2, 2]);
+  city.high = false; scatter.update(0, 0, 19.7);
+  assert.deepEqual(rocks.pools.map(p => p.n), [1, 2, 0]);
+});
+
+test('stones between the boulders arrive by size, without a whole group coming in fully grown', () => {
+  const kind = KINDS.findIndex(([name]) => name === 'rockBig'), tile = { objs: [0, 0, 18, 0, kind] };
+  const city = { ...town(), tiles: new Map(), man: { tile: 400, grid: [0, 0] }, near: () => [tile], shore: () => 18 };
+  const stones = new Rubble(scene, city, terrain), seen = new Set();
+  let first, largest = 0;
+  for (const p of stones.pools) p.put = (x, y, z, a, width) => {
+    if (!seen.has(x)) { seen.add(x); first ??= -stones.at[0]; largest = Math.max(largest, width / Math.hypot(x - stones.at[0], y, z - 38)); }
+  };
+  for (let x = -65; x <= 0; x += 5) stones.update(x, 0, 38, .42);
+  assert.ok(first > 25 && largest < .02, `first at ${first} m, largest width / distance ${largest}`);
+  assert.equal(seen.size, Rubble.around(0, 0, 1.4).length);
 });

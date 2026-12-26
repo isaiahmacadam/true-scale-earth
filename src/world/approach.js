@@ -11,9 +11,10 @@ export function height(terrain, x, y, up) {
 // up to one more range. Always test the slant distance to the object itself, including its elevation.
 // Small things need the extra reach most. Stop widening once we cover 100 m across the ground.
 // Include enough for the next update on long steps such as the bank's, without a jump on take-off.
+export const ACROSS = 100;
 export function range(city, metres, above, step = 0) {
   if (!city?.high || above <= 5) return metres;
-  const rise = above - 5, ground = metres + Math.min(2.5 * rise, Math.max(0, 100 - metres));
+  const rise = above - 5, ground = metres + Math.min(2.5 * rise, Math.max(0, ACROSS - metres));
   return Math.min(2 * metres, Math.hypot(ground, rise)) + Math.min(rise, step);
 }
 

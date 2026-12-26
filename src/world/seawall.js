@@ -6,6 +6,7 @@
 // 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
+import { ahead, priority, range } from './approach.js';
 
 const FAR = 520, NEAR = 90, PIECE = 44;                // metres: how far it is drawn, how far it throws a shadow; slabs in one shape
 export const KERB = .15, TALL = .40, IN = .24, OUT = .34;      // m: paving over the bare ground; a slab over the paving, and how far it reaches in over the path and out over the water
@@ -106,14 +107,24 @@ export class Seawall {
     const add = (run, make) => { const s = far(run); for (let a = 0; a + 1 < run.length; a += PIECE) { const b = Math.min(run.length - 1, a + PIECE), p = run.slice(a, b + 1), x = p.reduce((v, q) => v + q[0], 0) / p.length, y = p.reduce((v, q) => v + q[1], 0) / p.length; this.pieces.push({ x, y, r: Math.max(...p.map((q) => Math.hypot(q[0] - x, q[1] - y))), make: () => make(run, a, b, s), mesh: null, from: [p[0][0], p[0][1]] }); } };
     for (const w of walls) add(w, wallShape); for (const l of lines) add(l.points, (run, a, b, s) => lineShape(run, l.kind, a, b, s));
     // low enough to jump, too high to ride over: like the railings
-    city?.addWalls(stops(walls), 'seawall', 2);
+    this.city = city; city?.addWalls(stops(walls), 'seawall', 2);
   }
   update(x, y, up = 0, reach = 1) {
-    if (Math.hypot(x - this.at[0], y - this.at[1]) < 9 && reach === this.reach) return; this.at = [x, y]; this.reach = reach; let made = 0;
+    if (Math.hypot(x - this.at[0], y - this.at[1], up - (this.up || 0)) < 9 && reach === this.reach) return;
+    this.at = [x, y]; this.up = up; this.reach = reach;
+    // The wall follows sea level. Keep the same allowance for height on both sides of the distance test.
+    const rise = up * .8, far = range(this.city, FAR * Math.min(1, reach), rise), [px, py] = ahead(this.city, x, y), next = [];
     for (const p of this.pieces) {
-      const d = Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r), want = Math.hypot(d, up * .8) < FAR * Math.min(1, reach);
-      if (want && !p.mesh && (this.rush || made < 3)) { made++; p.mesh = new THREE.Mesh(p.make(), this.mat); p.mesh.position.set(p.from[0], 0, -p.from[1]); p.mesh.receiveShadow = true; p.mesh.matrixAutoUpdate = false; p.mesh.updateMatrix(); this.scene.add(p.mesh); } else if (!want && p.mesh) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh = null; } else if (want && !p.mesh) this.at = [1e9, 1e9];
-      if (p.mesh) p.mesh.castShadow = d < NEAR;
+      const d = Math.max(0, Math.hypot(p.x - x, p.y - y) - p.r);
+      if (Math.hypot(d, rise) >= far) {
+        if (p.mesh) { this.scene.remove(p.mesh); p.mesh.geometry.dispose(); p.mesh = null; }
+      } else if (p.mesh) p.mesh.castShadow = d < NEAR;
+      else next.push({ p, d, score: priority(d, Math.max(0, Math.hypot(p.x - px, p.y - py) - p.r), p.r) });
+    }
+    if (!this.rush && next.length > 3) { next.sort((a, b) => a.score - b.score); next.length = 3; this.at[0] = 1e9; }
+    for (const { p, d } of next) {
+      p.mesh = new THREE.Mesh(p.make(), this.mat); p.mesh.position.set(p.from[0], 0, -p.from[1]); p.mesh.receiveShadow = true; p.mesh.castShadow = d < NEAR;
+      p.mesh.matrixAutoUpdate = false; p.mesh.updateMatrix(); this.scene.add(p.mesh);
     }
   }
 }
