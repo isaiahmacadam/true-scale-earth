@@ -167,6 +167,94 @@ test('the ground range still applies on a bridge, also just after taking off', (
   }
 });
 
+function bridgeGarden() {
+  const g = garden(town()), made = g.tiles[0].made;
+  g.terrain = { ground: () => 5, deck: x => Math.abs(x) <= 15 ? 26 : null };
+  made.lines = []; made.things = [];
+  for (let y = 1; y <= 105; y++) made.things.push({ x: 0, y, z: 5, k: 5, s: 1, a: 0, c: .5 });
+  return (x, h) => { g.update(x, 0, 26 + h, 165, .42); return g.pools.shrub.n; };
+}
+
+test('crossing either edge of a bridge in flight keeps the shrubs below in view', () => {
+  for (const h of [8, 10, 12]) {
+    const count = bridgeGarden();
+    let last = count(-35, h);
+    for (let x = -34; x <= 35; x++) {
+      const n = count(x, h);
+      assert.ok(n >= 85 && Math.abs(n - last) <= 3, `at ${x}, ${h} m above the deck: ${last} to ${n}`);
+      last = n;
+    }
+  }
+});
+
+test('shrubs come into range gradually on a bridge climb and return to street range on landing', () => {
+  const count = bridgeGarden();
+  const start = count(0, 1.7); let last = start;
+  assert.ok(start > 45 && start < 51);
+  for (let i = 1; i <= 20; i++) {
+    U.uTime.value += .55;
+    const n = count(0, 1.7 + 5 * Math.max(0, Math.min(i, 14 - i)));
+    assert.ok(Math.abs(last - n) <= 15, `step ${i}: ${last} to ${n}`);
+    if (i === 7) assert.ok(n >= 85);
+    last = n;
+  }
+  assert.equal(last, start);
+});
+
+test('a jump to a bridge starts at the new range, and a hovering camera finishes the change', () => {
+  const count = bridgeGarden();
+  assert.equal(count(-200, 1.7), 0);
+  const start = count(0, 1.7);
+  assert.ok(start > 45 && start < 51);
+  let last = count(0, 8);
+  assert.ok(last > start && last <= start + 15);
+  for (let i = 0; i < 6; i++) {
+    U.uTime.value += .55;
+    const n = count(0, 8);
+    assert.ok(n >= last && n <= last + 15); last = n;
+  }
+  assert.ok(last >= 90);
+});
+
+test('benches and both sizes of shore detail share the gradual change above a bridge', () => {
+  const city = town(), props = seats(city, .42), bridge = { ground: () => 5, deck: x => Math.abs(x) <= 15 ? 26 : null };
+  const kind = name => KINDS.findIndex(k => k[0] === name);
+  const tile = { objs: [0, 70, 5, 0, kind('bench'), 0, 86, 5, 0, kind('rockSmall')], cars: [] };
+  props.terrain = bridge; props.pools.rockSmall = pool();
+  let search;
+  city.near = (x, y, r) => { search = r; return [tile]; };
+  city.man = { tile: 400, grid: [0, 0] }; city.shore = () => 5;
+  const stones = new Rubble(scene, city, bridge);
+  function sample(x, h) {
+    props.update(x, 0, 26 + h); stones.update(x, 0, 26 + h, .42);
+    return props.pools.bench.n + props.pools.rockSmall.n;
+  }
+  assert.equal(sample(0, 1), 0); const ground = search;
+  assert.equal(sample(0, 8), 0);
+  assert.ok(search > ground && search <= ground + 12 + 5);  // includes the margin around the boulder
+  for (let i = 0; i < 4; i++) { U.uTime.value += .55; sample(0, 8); }
+  assert.equal(sample(0, 8), 2);
+  for (let x = -28; x <= 28; x += 7) {
+    assert.equal(sample(x, 8), 2);
+    assert.ok(search >= 2 * ground);
+  }
+});
+
+test('a camera high above a bridge keeps the ground cutoff for preparing gardens', () => {
+  const city = town(), g = garden(city);
+  g.terrain = { ground: () => -21, deck: () => 53 };
+  g.tiles[0].made = null;
+  let made = 0;
+  g.make = () => made++;
+  for (const high of [false, true]) {
+    city.high = high; made = 0;
+    g.update(0, 0, 95, 165, .42);   // 42 m above the deck, 116 m above the seabed
+    assert.equal(made, 0);
+    g.update(0, 0, 89, 165, .42);
+    assert.equal(made, 1);
+  }
+});
+
 test('braking and drifting back at height keeps the full preparation margin', () => {
   const city = town(), parks = new Parks(scene, { city, terrain }).take({ fields: [row] }); parks.rush = true;
   for (const [d, v] of [[150, speed], [130, 0], [139, -1], [130, 0]]) {
@@ -343,4 +431,25 @@ test('in dense woods the drone knows how far out no model is missing', () => {
   const woods = Array.from({ length: 400 }, (_, i) => [30 + i * .5, null]); const R = a.fit(woods), ready = a.plant(woods, R + 5);
   assert.equal(n, 40); assert.equal(ready, woods[40][0], 'up to the first tree that got no model, not up to where the list goes'); assert.ok(ready >= a.shown + 5);
   assert.equal(a.plant([], 50), Math.max(50, a.shown + 5), 'in the open as far as it looked');
+});
+
+test('on a phone the stones come and go gradually on takeoff and landing', () => {
+  const kind = KINDS.findIndex(([name]) => name === 'rockBig'), tile = { objs: [0, 0, 18, 0, kind] };
+  let scans = 0;
+  const city = { ...town(), tiles: new Map(), man: { tile: 400, grid: [0, 0] }, near() { scans++; return [tile]; }, shore: () => 18 };
+  const stones = new Rubble(scene, city, terrain);
+  let last = 0, peak = 0, added = 0, gone = 0;
+  for (let i = 0; i <= 200; i++) {
+    const h = 1.7 + Math.min(i, 200 - i) / 4;
+    stones.update(-35, 0, 18 + h, .42);
+    const n = stones.pools[0].n + stones.pools[1].n;
+    peak = Math.max(peak, n); added = Math.max(added, n - last); gone = Math.max(gone, last - n); last = n;
+  }
+  assert.ok(peak >= 4 && added <= 2 && gone <= 2 && !last, `peak ${peak}, added ${added}, gone ${gone}`);
+  // Keep the five-metre step in level flight, at altitude and on the ground.
+  for (const [high, h, dx, dz] of [[true, 10, 4, 0], [true, 42, 0, 4], [false, 10, 0, 4]]) {
+    city.high = high; city.floors++; scans = 0;
+    stones.update(-35, 0, 18 + h, .42); stones.update(-35 + dx, 0, 18 + h + dz, .42);
+    assert.equal(scans, 1);
+  }
 });

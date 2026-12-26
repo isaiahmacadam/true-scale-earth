@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Instanced things near the viewer: props, parked cars. Lists are rebuilt as you move.
-import { ACROSS, height, range } from './approach.js';
+import { ACROSS, height, range, steady, waiting } from './approach.js';
 import * as THREE from 'three';
 import { kitMaterial } from './kit.js';
 import { propModels, shelterPanes, KINDS, PIECES } from './props.js';
@@ -101,14 +101,16 @@ export class Scatter {
   }
   update(x, y, up = 0) {
     if (this.came !== this.city.came) { this.came = this.city.came; for (const t of this.city.tiles.values()) { this.blocks(t); this.seen(t, x, y); } }      // the plain cars of a tile come with it, however far away
-    if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < STEP && this.version === this.city.version) return false; this.at = [x, y]; this.up = up; this.version = this.city.version;
+    const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
+    if (moved < STEP && this.version === this.city.version && waiting(this, moved)) return false;
+    this.at = [x, y]; this.up = up; this.version = this.city.version; this.nextRange = 0;
     const all = [...Object.values(this.pools), this.panes]; for (const p of all) p.begin(); this.contact.begin(); for (const c of this.cars) { c[0].begin(); c[1].begin(); }
     const q = this.reach, above = height(this.terrain, x, y, up), fine = allParts(q), near = this.city.near(x, y, 430 * q); this.block.near.value = CAR * q; this.block.end.value = CARS * q; this.balconies.update(this.city, x, y, q); for (const t of this.city.tiles.values()) this.seen(t, x, y);
     // Work out each limit once, outside the loop over all the objects on the loaded tiles.
     const limits = this.limits ||= new Float64Array(KINDS.length);
     for (let k = 0; k < limits.length; k++) {
       const r = KINDS[k][1] * q;
-      limits[k] = seats[k] || stones[k] ? range(this.city, r, above, stones[k] && r < ACROSS ? STEP : 0) : r;
+      limits[k] = seats[k] || stones[k] ? steady(this, limits[k], range(this.city, r, above, stones[k] && r < ACROSS ? STEP : 0), moved) : r;
     }
     for (const t of near) {
       for (let i = 0, o = t.objs; i < o.length; i += 5) { const k = o[i + 4], far = limits[k]; if (!far) continue;
