@@ -20,6 +20,7 @@ export const NOW = {
   later: 'Its turn comes later. What can go in today: a real detail, a photo link, or an answer. They are what it will be built from.',
   simple: 'It is drawn in simple shapes, as you see it from far away. What can go in today: a real detail, a photo link, or an answer.',
   done: 'It is finished. What is wrong or has changed there since then helps most.',
+  local: 'The first streets are being built. They show on your computer before the city joins the map.',
   city: 'This city is on the map already, so better what is there, or take one of its neighbourhoods.',
   ours: 'The project\'s own builders are on it now, all of it, so please choose another place. What helps: a real detail, a photo link, or what you know about it.',
   check: 'It is open, and it begins with a check of its open data. That fits in one session and can go in today, and the first streets may follow as soon as it is accepted. A new city shows only on your own computer until its core is recognisable. How, step by step: docs/BUILD_A_CITY.md',
@@ -36,9 +37,10 @@ const near = ([x, y], [a, b]) => Math.hypot((x - a) * 111320 * Math.cos((y * Mat
 export const spots = (root = '.') => readdirSync(`${root}/cities`).filter((c) => existsSync(`${root}/cities/${c}/places.json`)).flatMap((c) => {
   const conf = JSON.parse(readFileSync(`${root}/cities/${c}/city.json`, 'utf8')); return (JSON.parse(readFileSync(`${root}/cities/${c}/places.json`, 'utf8')).neighbourhoods || []).map(([name, x, y]) => ({ id: `${c}/${name}`, name: `${name}, ${conf.name}`, at: lonLat(conf, x, y) }));
 });
-const statusOf = (c, fallback = 'city') => c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || fallback];
+const onMap = new Set(Object.keys(JSON.parse(readFileSync(new URL('../public/places.json', import.meta.url)))));
 
-export function about(name, { regions, tasks, spots: named = [], held = new Map(), most = 8 }) {
+export function about(name, { regions, tasks, spots: named = [], published = onMap, held = new Map(), most = 8 }) {
+  const statusOf = (c, fallback = 'city') => c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || (published.has(c.id) ? fallback : 'local')];
   const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [], mine = ours(name, regions);
   if (!words) return { places: [], tasks: [] };
   for (const c of cities) {

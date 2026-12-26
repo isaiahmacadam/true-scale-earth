@@ -60,12 +60,15 @@ test('a city that the project builds itself is offered to nobody, under any name
 });
 test('an exact city id wins, and a named centre does not mean its streets are built', () => {
   const town = { id: 'bay', name: 'Greater Bay', state: 'idea' }, other = { id: 'north', name: 'North', places: [{ id: 'bay-road', name: 'Bay Road', state: 'open' }] };
-  const find = (name) => about(name, { regions: [{ cities: [other, town] }], tasks: [], spots: [{ id: 'bay/Centre', name: 'Centre, Greater Bay', at: [0, 0] }] }).places;
+  const published = new Set(), find = (name) => about(name, { published, regions: [{ cities: [other, town] }], tasks: [], spots: [{ id: 'bay/Centre', name: 'Centre, Greater Bay', at: [0, 0] }] }).places;
   assert.deepEqual(find('bay').map((p) => p.id), ['bay']);
   assert.equal(find('Centre')[0].now, NOW.check);
   town.state = 'data-checked'; assert.equal(find('Centre')[0].now, NOW.checked);
   town.ours = 123; assert.equal(find('Centre')[0].now, find('bay')[0].now);
-  delete town.ours; town.state = 'core-started'; assert.equal(find('Centre')[0].now, NOW['under-way']);
+  delete town.ours; town.state = 'core-started';
+  assert.equal(find('Centre')[0].now, NOW.local); assert.equal(find('bay')[0].now, NOW.local);
+  published.add('bay');
+  assert.equal(find('Centre')[0].now, NOW['under-way']); assert.equal(find('bay')[0].now, NOW.city);
 });
 
 test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
