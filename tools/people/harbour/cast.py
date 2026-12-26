@@ -108,7 +108,7 @@ for line in W.splitlines():
  build=p['build']
  keys[k]=[k,src,clip,1.72,build]
  for color in colors:
-  looks.append(dict(id='van-%03d'%(len(looks)+1),identity=k,role='police' if k=='Security_Female_01' else p['role'] if role=='community' else role,build=build,palette=color,source=src,source_folder=p['rocketbox_source_folder'],context=p['housing_context'],scene=p['scene']))
+  looks.append(dict(id='van-%03d'%(len(looks)+1),identity=k,role='police' if k=='Security_Female_01' else p['role'] if role=='community' else role,build=build,palette=color,source=src,source_folder=p['rocketbox_source_folder'],scene=p['scene']))
 print(Counter(p['role'] for p in looks),len(looks),len(keys))
 assert len(keys)==69 and len(looks)==len(set((p['identity'],p['palette']) for p in looks))==164
 json.dump(looks,open('looks.json','w'),indent=2)
