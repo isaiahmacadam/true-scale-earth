@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { readFileSync } from 'node:fs';
 
 // The worker and the materials need a browser. Here the worker is played by the test.
 const asked = [];
@@ -84,6 +85,20 @@ test('on a map that reaches further than its tiles, trees of a landmark and the 
   city.plant([[4100, 100, 9, 3, 0]]); assert.deepEqual(Object.keys(city.planted), ['10_0']);
   const { Around } = await import('../src/sound/around.js'), looked = [], ear = Object.assign(Object.create(Around.prototype), { man, t: {}, sky: { deck: () => null }, city: { tiles: { get: (id) => { looked.push(id); return { group: { userData: { ground: { light: {} } } } }; } }, step: () => 1 } });
   assert.equal(ear.ground(4100, 100), 1, 'ground that has not arrived yet is no crash'); assert.deepEqual(looked, ['10_0']);
+});
+
+test('a landmark that comes while somebody rides concerns only the tiles that it reaches', async () => {
+  const { Patches } = await import('../src/city/patches.js'), { city, settle } = world(); let drawn = 0; const was = trees.tileMesh; trees.tileMesh = (l) => { drawn++; return was(l); }; settle(200); const all = [...city.tiles.values()]; assert.equal(all.length, 20);
+  for (const t of all) { t.trees = new Float32Array([t.ref.i * 400 + 100, 100, 2, 9, 3, 0]); city.regrow(t); } city.update(200, 200); assert.equal(drawn, 4, 'five tiles share one'); drawn = 0; let version = city.version, came = city.came;
+  const land = [[[4050, 50, 5], [4150, 50, 5], [4100, 150, 5]]], l = new Patches(); for (const q of land) l.add(...q); city.terrain = { land: l, ground: () => 0 }; city.resettle(land); city.update(200, 200);
+  assert.equal(drawn, 1); assert.equal(city.came, came + 1); assert.equal(city.version, version, 'nobody near has to begin anew'); assert.equal(city.tiles.get('10_0').trees[2], 5); assert.equal(city.tiles.get('9_0').trees[2], 2);
+  city.resettle([[[390, 50, 5], [399.5, 50, 5], [395, 150, 5]]]); assert.equal(city.version, version + 2, 'its own tile and the one it touches'); city.update(200, 200); drawn = 0; city.plant([[4110, 100, 9, 3, 0], [4120, 100, 9, 3, 0]]); city.update(200, 200); assert.equal(drawn, 1); assert.equal(city.tiles.get('10_0').trees.length, 18, 'planted trees show without any land'); trees.tileMesh = was;
+});
+
+test('the setting for every tree draws all of them anew, and the game asks the city for nothing it lacks', () => {
+  const { city, settle } = world(); let drawn = 0; const was = trees.tileMesh; trees.tileMesh = (l) => { drawn++; return was(l); }; settle(200); for (const t of city.tiles.values()) { t.trees = new Float32Array([t.ref.i * 400 + 100, 100, 2, 9, 3, 0]); city.regrow(t); } city.update(200, 200); drawn = 0; const { version } = city;
+  city.redrawTrees(); assert.equal(drawn, 4, 'five tiles share one, twenty in all'); assert.equal(city.version, version + 1); trees.tileMesh = was;
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), asked = [...new Set([...main.matchAll(/\bcity\.(\w+)\(/g)].map((m) => m[1]))]; assert.ok(asked.includes('redrawTrees') && asked.length > 8); assert.deepEqual(asked.filter((k) => typeof city[k] !== 'function'), []);
 });
 
 test('shapes are given up once the graphics card has them, and the sounds still know what lies underfoot', async () => {

@@ -154,11 +154,11 @@ export class Site {
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
     const p = area(poly) < 0 ? [...poly].reverse() : poly, tri = THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), []), pos = [];
-    for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) pos.push(...P(...p[i])); return this.raw(pos, style);
+    for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) { const [x, y, z] = p[i]; pos.push(x, z, -y); } return this.raw(pos, style);
   }
   raw(pos, style, target = this.kit) { if (!style) return this; const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
   // one four-sided panel, corners given counter-clockwise as seen from outside
-  panel(a, b, c, d, style, target) { return this.raw([...P(...a), ...P(...b), ...P(...c), ...P(...a), ...P(...c), ...P(...d)], style, target); }
+  panel(a, b, c, d, style, target) { return this.raw([a[0], a[2], -a[1], b[0], b[2], -b[1], c[0], c[2], -c[1], a[0], a[2], -a[1], c[0], c[2], -c[1], d[0], d[2], -d[1]], style, target); }
 
   // a plate with its own height at every corner: a sloping roof, a floor, a deck
   slab(poly, thick, { top, edge = top, under = edge }) {

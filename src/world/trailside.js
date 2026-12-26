@@ -42,16 +42,17 @@ function board(g, y, { title, text }) {
   g.fillStyle = '#2b2a24'; g.font = '19px Georgia, "Times New Roman", serif'; let line = '', v = 96; for (const w of text.split(' ')) { if (g.measureText(line + w).width > 258) { g.fillText(line, 240, v); line = ''; v += 26; } line += w + ' '; } g.fillText(line, 240, v); g.restore();
 }
 
-// everything of one square of the map as two shapes: what is built of wood, and what carries writing
+// everything of one square of the map as two shapes: what is built of wood, and what carries writing. bare: only what stops a rider and what one stands on, without
+// making a single board, for the whole city is asked for that before anybody sees a bridge
 class Square {
-  constructor(x, y, own) { Object.assign(this, { x, y, own, k: new Kit(), faces: [], solid: [], grow: [], stumps: [], trunks: [], shrubs: [] }); }
+  constructor(x, y, bare) { Object.assign(this, { x, y, k: bare ? null : new Kit(), faces: [], solid: [], grow: [], stumps: [], trunks: [], shrubs: [] }); }
   p(x, y, z) { return [x - this.x, z, this.y - y]; }
   beam(a, b, w, h, c) {      // a timber from a to b, w wide and h high; places in city metres
-    const A = this.p(...a), B = this.p(...b), L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), run = Math.atan2(-(B[2] - A[2]), B[0] - A[0]), tilt = Math.asin((B[1] - A[1]) / (L || 1)); const g = new THREE.BoxGeometry(L, h, w).rotateZ(tilt).rotateY(run); g.userData.thick = Math.max(w, h); this.k.add(g, { c, r: .93 }, ...A.map((v, i) => (v + B[i]) / 2));
+    if (!this.k) return; const A = this.p(...a), B = this.p(...b), L = Math.hypot(B[0] - A[0], B[1] - A[1], B[2] - A[2]), run = Math.atan2(-(B[2] - A[2]), B[0] - A[0]), tilt = Math.asin((B[1] - A[1]) / (L || 1)); const g = new THREE.BoxGeometry(L, h, w).rotateZ(tilt).rotateY(run); g.userData.thick = Math.max(w, h); this.k.add(g, { c, r: .93 }, ...A.map((v, i) => (v + B[i]) / 2));
   }
-  post(x, y, z0, z1, w, c = DARK) { const [u, , v] = this.p(x, y, 0); this.k.box(w, z1 - z0, w, { c, r: .94 }, u, (z0 + z1) / 2, v); }
+  post(x, y, z0, z1, w, c = DARK) { if (!this.k) return; const [u, , v] = this.p(x, y, 0); this.k.box(w, z1 - z0, w, { c, r: .94 }, u, (z0 + z1) / 2, v); }
   // boards across a way: at(s) gives the middle, the direction and the height
-  planks(L, half, at, r) { for (let s = .08; s < L; s += .165) { const [x, y, ux, uy, z] = at(s), w = half + (r() - .5) * .05; this.beam([x - uy * w, y + ux * w, z], [x + uy * w, y - ux * w, z], .15, .045, WOOD[r() * 5 | 0]); } }
+  planks(L, half, at, r) { if (this.k) for (let s = .08; s < L; s += .165) { const [x, y, ux, uy, z] = at(s), w = half + (r() - .5) * .05; this.beam([x - uy * w, y + ux * w, z], [x + uy * w, y - ux * w, z], .15, .045, WOOD[r() * 5 | 0]); } }
   bridge({ line, half }, T) {
     const run = [0]; for (let i = 1; i < line.length; i++) run.push(run[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1])); const L = run.at(-1), r = rnd(Math.round(line[0][0]) ^ 77); half += .12;
     const flat = (s) => { s = Math.min(L, Math.max(0, s)); let i = 1; while (i < run.length - 1 && (run[i] < s || run[i] === run[i - 1])) i++; const t = (s - run[i - 1]) / (run[i] - run[i - 1] || 1), [ax, ay] = line[i - 1], [bx, by] = line[i], l = Math.hypot(bx - ax, by - ay) || 1; return [ax + (bx - ax) * t, ay + (by - ay) * t, (bx - ax) / l, (by - ay) / l]; }, at = (s) => { const q = flat(s); return [...q, T.ground(q[0], q[1]) + UP + .035]; };
@@ -68,12 +69,12 @@ class Square {
   // a rectangle with writing: middle, direction in which one reads, width, height, how far it leans back
   face([x, y, z], run, w, h, lean, what) { this.faces.push({ x, y, z, run, w, h, lean, what }); }
   sign({ at: [x, y], plates }, T) {
-    const z = T.ground(x, y) + UP, top = z + 1.75 + plates.length * .23; this.post(x, y, z - .3, top, .10); const [u, , v] = this.p(x, y, 0); this.k.cyl(.10, .02, .07, 4, { c: DARK, r: .94 }, u, top + .03, v, 0, Math.PI / 4);
+    const z = T.ground(x, y) + UP, top = z + 1.75 + plates.length * .23; this.post(x, y, z - .3, top, .10); const [u, , v] = this.p(x, y, 0); this.k?.cyl(.10, .02, .07, 4, { c: DARK, r: .94 }, u, top + .03, v, 0, Math.PI / 4);
     plates.forEach(([name, run], i) => { const h = top - .15 - i * .23, c = Math.cos(run), s = Math.sin(run), m = [x + c * .42, y + s * .42, h]; this.beam([x + c * .03, y + s * .03, h], [x + c * .82, y + s * .82, h], .018, .19, GREEN); for (const e of [-1, 1]) this.face([m[0] + s * .0105 * e, m[1] - c * .0105 * e, h], run + (e < 0 ? Math.PI : 0), .78, .195, 0, name); });
   }
   panel({ at: [x, y], a, stop }, T) {
     const z = T.ground(x, y) + UP, tx = Math.sin(a), ty = -Math.cos(a), nx = -Math.cos(a), ny = -Math.sin(a); for (const e of [-1, 1]) { const u = x + tx * .42 * e, v = y + ty * .42 * e; this.post(u, v, z - .3, z + .98, .09); } const lean = .75, w = 1.02, h = .64;
-    const g = new THREE.BoxGeometry(w + .06, h + .06, .035).rotateX(-lean).rotateY(Math.atan2(ty, tx)), [u, , v] = this.p(x, y, 0); this.k.add(g, { c: DARK, r: .9 }, u, z + 1.02, v); const n = [nx * Math.cos(lean), ny * Math.cos(lean), Math.sin(lean)]; this.face([x + n[0] * .021, y + n[1] * .021, z + 1.02 + n[2] * .021], Math.atan2(ty, tx), w, h, lean, stop); this.solid.push(x - tx * .45, y - ty * .45, x + tx * .45, y + ty * .45, z + 1.2, z - 1);
+    if (this.k) { const g = new THREE.BoxGeometry(w + .06, h + .06, .035).rotateX(-lean).rotateY(Math.atan2(ty, tx)), [u, , v] = this.p(x, y, 0); this.k.add(g, { c: DARK, r: .9 }, u, z + 1.02, v); } const n = [nx * Math.cos(lean), ny * Math.cos(lean), Math.sin(lean)]; this.face([x + n[0] * .021, y + n[1] * .021, z + 1.02 + n[2] * .021], Math.atan2(ty, tx), w, h, lean, stop); this.solid.push(x - tx * .45, y - ty * .45, x + tx * .45, y + ty * .45, z + 1.2, z - 1);
   }
   old({ at: [x, y], a = 0, size, saplings = 2 }, T) {      // a stump with young trees on it
     const z = T.ground(x, y) + UP - .1, r = rnd(Math.round(x * 3)); this.stumps.push([x, y, z, a + Math.PI, size, .5]); for (let i = 0; i < saplings; i++) { const b = i * 2.4 + r(), d = size * .55; this.grow.push([x + Math.cos(b) * d, y + Math.sin(b) * d, z + 2.25 * size, b, 1.3 + r() * 1.7, r()]); } for (let i = 0; i < 4; i++) { const b = i * 1.7 + r(); this.shrubs.push([x + Math.cos(b) * size * .5, y + Math.sin(b) * size * .5, z + 2.2 * size, .35, .55]); }
@@ -91,34 +92,45 @@ class Square {
   }
 }
 
-const square = (q, { terrain, water }) => { const s = new Square(q.x, q.y); s.floors = []; for (const t of q.things) { s[t.kind === 'stump' ? 'old' : t.kind](t, terrain, water); if (s.floor) { s.floors.push(s.floor); s.floor = null; } } return s; };
+const square = (q, { terrain, water }, bare = false) => { const s = new Square(q.x, q.y, bare); s.floors = []; for (const t of q.things) { s[t.kind === 'stump' ? 'old' : t.kind](t, terrain, water); if (s.floor) { s.floors.push(s.floor); s.floor = null; } } return s; };
 
-// What stops a rider and what one stands on, for the whole city at once. The shapes come later, when somebody is near.
-export function lay({ things, walks }, { terrain, city, water }) {
-  const squares = new Map(), floors = [], stops = walks.flatMap((w) => w.stops), all = { squares, floors, grow: [], stumps: [], trunks: [], shrubs: [] };
+// What stops a rider and what one stands on, for the whole city at once: a list for each square. The shapes come later, when somebody is near. In little steps, and none of them changes anything for the player
+export function* lay({ things, walks }, { terrain, water }) {
+  const squares = new Map(), stops = walks.flatMap((w) => w.stops), all = { squares, floors: [], walls: [], grow: [], stumps: [], trunks: [], shrubs: [] };
   for (const t of things) {
     if (!['bridge', 'deck', 'sign', 'panel', 'stump', 'nurselog'].includes(t.kind)) continue; const [x, y] = t.at || t.line[0]; if (t.kind === 'bridge' && terrain.deck(x, y) !== null) continue;      // a bridge high over a road is built with the roads
     if (t.kind === 'panel') { const s = stops.reduce((b, q) => Math.hypot(q.at[0] - x, q.at[1] - y) < Math.hypot(b.at[0] - x, b.at[1] - y) ? q : b); t.stop = { title: s.name, text: s.text }; }
-    const i = Math.floor(x / CELL), j = Math.floor(y / CELL), k = `${i},${j}`; let q = squares.get(k); if (!q) squares.set(k, q = { x: (i + .5) * CELL, y: (j + .5) * CELL, things: [], mesh: null }); q.things.push(t);
+    const i = Math.floor(x / CELL), j = Math.floor(y / CELL), k = `${i},${j}`; let q = squares.get(k); if (!q) squares.set(k, q = { id: `trailside ${k}`, x: (i + .5) * CELL, y: (j + .5) * CELL, things: [], mesh: null }); q.things.push(t);
   }
-  for (const q of squares.values()) { const s = square(q, { terrain, water }); if (s.solid.length) city.addWalls(new Float32Array(s.solid), 'trailside', 2); for (const f of s.floors) { terrain.addFloor(f); floors.push(terrain.floors.at(-1)); } for (const k of ['grow', 'stumps', 'trunks', 'shrubs']) all[k].push(...s[k]); }
+  for (const q of squares.values()) { const s = square(q, { terrain, water }, true); q.walls = new Float32Array(s.solid); if (s.solid.length) all.walls.push(q.walls); q.floors = s.floors; all.floors.push(...s.floors); for (const k of ['grow', 'stumps', 'trunks', 'shrubs']) all[k].push(...s[k]); yield; }
   return all;
 }
+// the walls and floors of the whole city, for a check that doesn't look at anything. In the game each square brings its own, see Trailside
+export function stand({ walls, floors }, { terrain, city }) { for (const w of walls) city.addWalls(w, 'trailside', 2); for (const f of floors) terrain.addFloor(f); }
 
 export const plateMaterial = () => patch(new THREE.MeshStandardMaterial({ roughness: .55 }), { key: 'plates', fColor: 'rough_ = .5; occ = ambient(skyOpen(vW)); occS = occ * .6;' });
 
 export class Trailside {
-  // crowd(shape, material, list): copies of one shape, see marsh.js
-  constructor(scene, d, { terrain, city, leaf, wood, crowd, water, shrubs }) {
-    const all = lay(d, { terrain, city, water }); this.scene = scene; this.floors = all.floors; this.at = [1e9, 1e9]; this.squares = all.squares; this.wood = kitMaterial({ key: 'small', slim: true }); shrubs(all.shrubs);
-    const old = crowd(stump(), wood, all.stumps), young = crowd(sapling(), leaf, all.grow), down = crowd(trunk(), wood, all.trunks); old.castShadow = down.castShadow = true; this.stumps = all.stumps; young.geometry.attributes.tone.array.forEach((_, i, a) => { if (i % 4 === 0) a.set([.030, .075, .020, 1], i); }); scene.add(old, young, down); this.own = { terrain, water };
+  // lifted(floors): called with floors that have just come, for somebody who stands where one of them is. crowd(shape, material, list): copies of one shape, see marsh.js. here(): where somebody is, so that the shapes around that place are made in steps too, also when somebody jumps meanwhile. Nothing is there before stand()
+  *growing(scene, d, { terrain, city, leaf, wood, crowd, water, here, lifted }) {
+    const all = this.all = yield* lay(d, { terrain, water }); this.scene = scene; this.at = [1e9, 1e9]; this.squares = all.squares; this.wood = kitMaterial({ key: 'small', slim: true });
+    const old = crowd(stump(), wood, all.stumps); yield; const young = crowd(sapling(), leaf, all.grow); yield; const down = crowd(trunk(), wood, all.trunks); old.castShadow = down.castShadow = true; this.stumps = all.stumps; young.geometry.attributes.tone.array.forEach((_, i, a) => { if (i % 4 === 0) a.set([.030, .075, .020, 1], i); }); this.plants = [old, young, down]; this.own = { terrain, water, city, lifted }; yield;
+    for (let q; (q = this.next(...here()));) { this.make(q); yield; } return this;
   }
+  // now it is there. What is still missing around somebody comes with update(), a square in each picture
+  stand() { this.scene.add(...this.plants); this.all = null; for (const q of this.squares.values()) if (q.mesh) this.show(q); }
+  // The walls and floors of a square come and go with what one sees of it: one that is there before its boards would stop or lift somebody for no reason
+  show(q) { const { city, terrain } = this.own; this.scene.add(q.mesh); q.keys = city.addWalls(q.walls, q.id, 2); if (q.on) terrain.floors.push(...q.on); else q.on = q.floors.map((f) => { terrain.addFloor(f); return terrain.floors.at(-1); }); if (q.on.length) this.own.lifted?.(q.on); }
+  hide(q) {
+    const { city, terrain } = this.own; this.scene.remove(q.mesh); city.dropWalls(q.keys, q.id); if (q.on.length) terrain.floors = terrain.floors.filter((f) => !q.on.includes(f));
+    q.mesh.traverse((o) => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); q.mesh = q.keys = null;
+  }
+  // the nearest square around x, y that isn't made yet
+  next(x, y, up = 0, reach = 1) { let best = null, least = NEAR * Math.min(1, reach); for (const q of this.squares.values()) { if (q.mesh) continue; const d = this.away(q, x, y); if (d < least) { least = d; best = q; } } return best; }
+  away(q, x, y) { return Math.hypot(Math.max(0, Math.abs(q.x - x) - CELL / 2), Math.max(0, Math.abs(q.y - y) - CELL / 2)); }
+  make(q) { const s = square(q, this.own), g = q.mesh = new THREE.Group(); if (s.k.parts.length) { const m = new THREE.Mesh(slim(s.k.build()), this.wood); m.castShadow = m.receiveShadow = true; g.add(m); } if (s.faces.length) { const m = s.written(plateMaterial); m.receiveShadow = true; g.add(m); } g.position.set(q.x, 0, -q.y); g.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); return g; }
   update(x, y, up = 0, reach = 1) {
-    if (Math.hypot(x - this.at[0], y - this.at[1]) < 12) return; this.at = [x, y]; let made = 0;
-    for (const q of this.squares.values()) {
-      const d = Math.hypot(Math.max(0, Math.abs(q.x - x) - CELL / 2), Math.max(0, Math.abs(q.y - y) - CELL / 2)); if (d < NEAR * Math.min(1, reach) && !q.mesh) { if (made++ && !this.rush) { this.at = [1e9, 1e9]; break; }
-        const s = square(q, this.own), g = q.mesh = new THREE.Group(); if (s.k.parts.length) { const m = new THREE.Mesh(slim(s.k.build()), this.wood); m.castShadow = m.receiveShadow = true; g.add(m); } if (s.faces.length) { const m = s.written(plateMaterial); m.receiveShadow = true; g.add(m); } g.position.set(q.x, 0, -q.y); g.traverse((o) => { o.matrixAutoUpdate = false; o.updateMatrix(); }); this.scene.add(g);
-      } else if (d > FAR && q.mesh) { this.scene.remove(q.mesh); q.mesh.traverse((o) => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); q.mesh = null; }
-    }
+    if (Math.hypot(x - this.at[0], y - this.at[1]) < 12) return; this.at = [x, y]; for (const q of this.squares.values()) if (q.keys && this.away(q, x, y) > FAR) this.hide(q);
+    for (let q; (q = this.next(x, y, up, reach));) { this.make(q); this.show(q); if (this.rush) continue; if (this.next(x, y, up, reach)) this.at = [1e9, 1e9]; break; }      // one in each picture, the nearest first
   }
 }

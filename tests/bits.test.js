@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import * as THREE from 'three';
-import { LONG, after, little, picture, soon, whole } from '../src/core/bits.js'; import { U } from '../src/core/shared.js'; import { Kit } from '../src/world/kit.js'; import { Site } from '../src/world/site.js'; import { bounds } from '../src/world/slim.js';
+import { LONG, after, gently, little, picture, soon, whole } from '../src/core/bits.js'; import { U } from '../src/core/shared.js'; import { Kit } from '../src/world/kit.js'; import { Site } from '../src/world/site.js'; import { bounds } from '../src/world/slim.js';
 
 // a building of `n` boxes, some of them in one plane, on a street of 300 m
 const house = (n) => { const s = new Site({ ground: () => 0 }); for (let i = 0; i < n; i++) s.kit.box(1 + i % 7, 2 + i % 5, 3, { c: i % 3 ? '#884433' : '#998877', finish: i % 4 }, (i * 37) % 300, i % 11, (i * 13) % 40); for (let i = 0; i < 90; i++) s.panel([i, 0, 0], [i + 5, 0, 0], [i + 5, 0, 3], [i, 0, 3], { c: '#884433' }); return s; };
@@ -31,3 +31,12 @@ test('everybody who asked gets a step after every picture, small things first, a
   const bad = (function* () { throw new Error('broken on purpose'); })(), good = task(0, 1), say = console.error; let told = 0; console.error = () => told++; try { for (let i = 0; i < 9 && !told; i++) { picture(() => { little(bad); little(good); }); turn(); } } finally { console.error = say; } assert.equal(told, 1); for (let i = 0; i < 9 && !good.end; i++) { picture(() => little(good)); turn(); } assert.ok(good.end); picture(() => {}); turn();
 });
 test('the faster somebody is, the further ahead walls have to stand', () => { soon.moved(0); const slow = soon.m; soon.moved(1); assert.ok(slow >= 15 && soon.m >= slow + 3 && soon.m < slow + 10); soon.moved(500); assert.equal(soon.m, slow, 'a jump is no speed'); assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /function nearby\(\) \{ look_ = false; soon\.moved\(stood\.distanceTo\(camera\.position\)\); stood\.copy/, 'the game says how far it went'); });
+// put together without anybody waiting for it, see main.js
+test('what comes later is made at once where a tool moves the game by hand, and little by little once the game runs', async () => {
+  const code = `import { gently, picture } from ${JSON.stringify(new URL('../src/core/bits.js', import.meta.url).href)}; import { U } from ${JSON.stringify(new URL('../src/core/shared.js', import.meta.url).href)}; globalThis.document = { hidden: false };
+    let steps = 0; const work = function* () { steps = 0; for (let i = 0; i < 9; i++) { const t = performance.now(); while (performance.now() - t < 4); steps++; yield; } return 'made'; };
+    const now = gently(work()); if (steps !== 9 || await now !== 'made') throw new Error('not at once: ' + steps);
+    const run = setInterval(() => { U.uTime.value += .016; picture(() => {}, null); }, 16); await new Promise((r) => setTimeout(r, 40)); steps = 0; const later = gently(work()); if (steps > 1) throw new Error('all of it in one go: ' + steps);
+    if (await later !== 'made' || steps !== 9) throw new Error('not whole'); document.hidden = true; const unseen = gently(work()); if (steps !== 9 || await unseen !== 'made') throw new Error('nobody looks, and it takes its time'); clearInterval(run); process.exit(0);`;
+  const { spawnSync } = await import('node:child_process'), r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr);
+});

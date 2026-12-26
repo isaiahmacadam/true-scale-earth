@@ -53,3 +53,11 @@ test('they take the place of the coarse land in the same piece, meet its edge, a
   assert.ok(sky.farGround(-4720, 19240) > 1600); assert.equal(sky.farGround(0, 0), -7);
   U.uSun.value.set(.3, .5, .4).normalize(); far.land.onBeforeRender({ getDrawingBufferSize: (v) => v.set(900, 600) }, null, new THREE.PerspectiveCamera()); assert.ok(m.material.userData.uSnow.value.x < 900); light.day = 220; far.land.onBeforeRender({ getDrawingBufferSize: (v) => v.set(900, 600) }, null, new THREE.PerspectiveCamera()); assert.ok(m.material.userData.uSnow.value.x > 1700);
 });
+test('a house that moves up on to a mountain is still drawn while it is in view', { skip }, async () => {
+  globalThis.requestAnimationFrame ??= setTimeout; const man = JSON.parse(await readFile(new URL('../public/data/vancouver/city.json', import.meta.url))), far = farScene(await read('far'), man), { area } = JSON.parse(await readFile(new URL('../cities/vancouver/across.json', import.meta.url))); cut(far, area); (await mountains(await read('mountains'), { far, sky: { farGround: () => -7 }, light: { day: 15, hour: 12 }, phone: false })).ready(); far.most(17000);
+  const c = new THREE.PerspectiveCamera(62, 16 / 9, .1, 1e5), up = 32 * Math.PI / 180, v = new THREE.Vector3(); c.position.set(-989, 85, -1100); c.lookAt(-989, 85 + Math.sin(up), -1100 - Math.cos(up)); c.updateMatrixWorld(); const cone = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(c.projectionMatrix, c.matrixWorldInverse)); let found = false;
+  for (const m of far.blocks.children) { const g = m.geometry, { fa, fs } = g.attributes; for (let i = 0; i < fa.count; i++) {
+    v.set(fa.getX(i), fa.getY(i) / 10 + fs.getY(i) / 2, fa.getZ(i)); assert.ok(g.boundingBox.containsPoint(v) && g.boundingSphere.containsPoint(v) && m.userData.squares.some((q) => q.containsPoint(v)), `the house at ${v.x}, ${-v.z} lies outside of its group`);
+    if (v.x !== -989 || v.z !== -8045) continue; found = true; assert.ok(v.y > 300 && cone.containsPoint(v), 'it stands on the slope and in view'); assert.ok(m.visible && cone.intersectsSphere(g.boundingSphere)); m.onBeforeRender({ tall: 1080 }, null, c, g); assert.ok(g.instanceCount > i, 'it is not drawn');
+  } } assert.ok(found, 'the house is there');
+});
