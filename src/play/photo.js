@@ -21,7 +21,7 @@ export class Photo {
   constructor(g) {
     this.g = g; const c = g.camera, r = g.rider, d = c.getWorldDirection(new g.THREE.Vector3()), ui = g.ui;
     this.f = this.camera({ x: c.position.x, y: -c.position.z, z: c.position.y, a: Math.atan2(-d.z, d.x), tip: Math.asin(d.y), fov: c.fov }, [r.x, r.y, r.z + 1.6], this.space(), g.state.motion === 'off'); this.inn = !!(g.rooms?.inside || g.rooms?.whole?.here); this.lift = 0; this.still = 0; this.hour = g.state.hour; this.date = g.state.day; this.pass = 0; this.frozen = new Still(g);
-    g.swim?.hide(); ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.root.classList.add('photo'); this.swift = false; this.build(ui);
+    g.swim?.hide(); ui.panel(null); ui.pause(false); ui.shutAll(); ui.card(null); ui.note(); ui.root.classList.add('photo'); this.swift = false; this.build(ui);
     this.move = () => this.awake(); for (const n of ['pointermove', 'pointerdown', 'keydown']) addEventListener(n, this.move, { capture: true, passive: true });
     ui.hint(this.hello(g.input.touch, g.input.pad.using), 9000);
   }
@@ -48,7 +48,7 @@ export class Photo {
     if (self === top) q('save').hidden = false; else globalThis.claude?.use?.('downloads').then((d) => { this.files = d; q('save').hidden = !d; }).catch(() => {});
   }
   hello(touch, pad) {
-    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right thumb looks. The double arrow flies fast.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
+    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right looks. The double arrow is faster.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
   }
   // what the camera meets on its way
   space() {

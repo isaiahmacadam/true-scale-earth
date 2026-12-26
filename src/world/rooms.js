@@ -153,7 +153,7 @@ export class Rooms {
     if ((this.wait -= dt) < 0) { this.wait = .25; for (const r of this.list) { const d = hypot(r.spec.at[0] - w.x, r.spec.at[1] - w.y); if (r.state === 'away' && d < NEAR && w.z < this.terrain.ground(...r.spec.at) + 60) this.build(r); else if (d > FAR && r.state !== 'away' && r.state !== 'broken') this.leave(r); if (r.state === 'here') { this.trim(r); this.host(r, w); } } }
     for (const r of this.list) {
       if (r.state !== 'here') continue; const { room } = r, c = this.camera.position, here = this.rider.walk && room.inside(w.x, w.y, w.z); if (here && this.inside !== r) { this.inside = r; this.sound.around.room = 1; this.seats.extra = room.seats; } else if (!here && this.inside === r) this.out(); r.life?.(dt, w, here, this.crowd()?.people);
-      if (!w.playing || this.rider.walk || r.told || abs(this.rider.v) > 4) continue; const [u, q] = room.own(w.x, w.y); if (q < 0 && q > -4 && u > room.door.u0 - 3 && u < room.door.u1 + 3) { r.told = true; this.hint(`${r.spec.sign} is open. ${this.touch() ? 'Tap the round vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); }
+      if (!w.playing || this.rider.walk || r.told || abs(this.rider.v) > 4) continue; const [u, q] = room.own(w.x, w.y); if (q < 0 && q > -4 && u > room.door.u0 - 3 && u < room.door.u1 + 3) { r.told = true; this.hint(`${r.spec.sign} is open. ${this.touch() ? 'Tap the vehicle button to get off' : 'Press F to get off'} and walk in.`, 5000); }
     }
   }
   // the people who belong here, by the clock. They are drawn with everybody else on the street.

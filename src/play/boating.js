@@ -194,7 +194,7 @@ const wake = { x: 0, y: 0, a: 0, v: 0 };                // what the water draws 
 
 Object.assign(VEHICLES, { motorboat: Object.assign(SPEC, {
   move: sail, put: settle, fits: beside, board, leave: ashore, again, free, eyes, card: CARD, found: { title: 'You found a boat', text: 'Anyone can take it out. There is one at every dock: look for the coral sign.' }, views: ['At the helm', 'From behind'],
-  hello: ['Hold W to go, A and D to steer. V gets you out at any dock or beach.', 'Push your left thumb up to go. The vehicle button gets you out at any dock or beach.', 'Push the left stick up to go. Y gets you out at any dock or beach.'],
+  hello: ['Hold W to go, A and D to steer. V gets you out at any dock or beach.', 'Thumb up to go. The vehicle button gets you out at a dock.', 'Push the left stick up to go. Y gets you out at any dock or beach.'],
   stay: (r) => (abs(r.v) > 2.2 ? 'Slow down first, then step out' : 'Come closer to a dock or a beach to get out'),
 }) });
 
