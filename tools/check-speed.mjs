@@ -120,7 +120,7 @@ async function measure(name) {
   try {
     const all = []; let geometryMB = 0; await tab.run(ready, device.quality); for (const [i, [x, y]] of route.entries()) { console.error(`      ${name}: place ${i + 1} of ${route.length}`); for (let q = 0; q < 4; q++) all.push(await tab.run(look, x, y, q * Math.PI / 2, fps ? 12 : 0)); geometryMB = Math.max(geometryMB, await tab.run(shapes)); }
     const spots = []; for (const [what, x, y, a] of pressed) { console.error(`      ${name}: ${what}`); spots.push({ what, ...await tab.run(look, x, y, (90 - a) * Math.PI / 180, fps ? 30 : 0, true) }); }
-    await checkUnits(tab, name); await tab.send('HeapProfiler.collectGarbage'); return { name, spots, geometryMB, programMB: await tab.run(heap), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
+    await checkUnits(tab, name); await tab.send('HeapProfiler.collectGarbage'); return { name, spots, geometryMB, programMB: await tab.run(heap), looks: await tab.run(() => game.looks), all, broken: await tab.run(refused), hungry: await tab.run(unfed) };
   } finally { await tab.close(); }
 }
 async function steady() {
@@ -141,11 +141,11 @@ async function memory() {
 const results = [], numbers = {}, RIDES = ['laptop', 'phone'], held = fps ? [] : await memory(); if (fps) for (const d of RIDES) results.push(await measure(d)); else results.push(...await Promise.all(RIDES.map(measure)));      // one at a time when timing
 await steady(); server.close();
 for (const [what, value, key] of held) { const limit = LIMIT.memory[key], ok = value <= limit; if (!ok) wrong++; numbers[`phone's memory: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} phone's memory: ${+value.toFixed(2)} ${what}, limit ${limit}${measured(limit, value)}`); }
-for (const { name, spots, geometryMB, programMB, all, broken, hungry } of results) {
+for (const { name, spots, geometryMB, programMB, looks, all, broken, hungry } of results) {
   if (hungry.length) wrong++; console.log(`${hungry.length ? 'WRONG' : 'ok   '} ${name}: ${hungry.length} kinds of shapes that don't fit their material${hungry.length ? `: ${hungry.join('; ').slice(0, 300)}` : ''}`);
   if (broken.length) wrong++; console.log(`${broken.length ? 'WRONG' : 'ok   '} ${name}: ${broken.length} materials that the graphics card refuses${broken.length ? `: ${broken.join('; ').slice(0, 300)}` : ''}`);
   const top = (k) => all.reduce((a, b) => b[k] > a[k] ? b : a), t = top('triangles'), c = top('calls');
-  for (const [what, value, limit, at, mark] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where, measured(LIMIT[name].triangles, t.triangles)], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB]]) {
+  for (const [what, value, limit, at, mark] of [['million triangles', t.triangles / 1e6, LIMIT[name].triangles / 1e6, t.where, measured(LIMIT[name].triangles, t.triangles)], ['draw calls', c.calls, LIMIT[name].calls, c.where], ['MB of shapes in memory', geometryMB, LIMIT[name].geometryMB], ['MB used by the program', programMB, LIMIT[name].programMB], ['of the 9216 colours that all shapes share, the most at any time on the route', looks, LIMIT.looks]]) {
     const ok = value <= limit; if (!ok) wrong++; numbers[`${name}: ${what}`] = +value.toFixed(2); console.log(`${ok ? 'ok   ' : 'WRONG'} ${name}: ${+value.toFixed(2)} ${what}${at ? `, at most, at ${at}` : ''}, limit ${limit}${mark ?? measured(limit, value)}`);
   }
   // these may not get heavier than they are: most rides that felt slow went through a park

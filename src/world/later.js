@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Site, surfaced } from './site.js';
-import { pack } from './slim.js';
+import { giveBack, Lent, pack } from './slim.js';
 import { away, handOver, onPhone, pixel, simplest } from './small.js';
 import { aside } from './afar.js';
 import { U } from '../core/shared.js';
@@ -14,11 +14,11 @@ import { little } from '../core/bits.js';
 const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camera to a group: detailed, with its small parts, and how much further until it is given back
 const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
 
-// gives back what a detailed version holds, the written signs of its shops too
-const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
+// gives back what a detailed version holds, the written signs of its shops and its places in the list of colours too
+export const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); if (o.userData.lent) giveBack(o.userData.lent); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
 
-// a Site that only stands for a while: what is put into it needs no loading of its own
-export const passing = (terrain) => Object.assign(new Site(terrain), { passing: true });
+// a Site that only stands for a while: what is put into it needs no loading of its own, and its colours are only lent to it (see slim.js). `clear` gives them back
+export const passing = (terrain, lent = new Lent()) => Object.assign(new Site(terrain), { passing: true, lent });
 
 // parts: [{ at: [x, y, z], r, far(site), near(site), fine(site) }], one for each building; r is how far it reaches from its middle.
 // phones: the part of the usual distance from which a phone puts the details together, 0 for never. Below 1 they cast no shadow there: see shadowOnly.
@@ -30,13 +30,15 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
   for (const p of parts) { let g = groups.findLast((q) => q.list.length < size && apart(q.at, p.at) < spread); if (!g) groups.push(g = { list: [], made: null, work: null }); g.list.push(p); g.at = [0, 1, 2].map((k) => g.list.reduce((n, q) => n + q.at[k], 0) / g.list.length); }
   const all = new THREE.Group(), shapes = groups.map((g) => { g.r = Math.max(...g.list.map((p) => apart(p.at, g.at) + p.r)); const one = new Site(terrain); for (const p of g.list) p.far(one); return one.kit.build(); });
   let end = 0; shapes.forEach((q, i) => { groups[i].from = end; groups[i].to = end += q.index.count; });
-  const joined = mergeGeometries(shapes, false); joined.computeBoundingSphere(); joined.userData.rods = shapes.flatMap((q, i) => q.userData.rods.map((r) => r.map((n) => n + groups[i].from))); const mesh = surfaced(joined); all.add(mesh); s.extra.push(all);
+  const joined = mergeGeometries(shapes, false); joined.computeBoundingSphere(); joined.userData.rods = shapes.flatMap((q, i) => q.userData.rods.map((r) => r.map((n) => n + groups[i].from))); const mesh = surfaced(joined, s.lent); all.add(mesh); s.extra.push(all);
   // the simple shape leaves out the groups that stand there in detail: their corners all lie in one point
   const simple = { mesh, own: mesh.geometry.index.array.slice(), start: 0, groups }; if (!alone) all.userData.simple = simple;
   const refresh = (g) => { const to = simple.mesh.geometry.index, { own, start } = simple; if (g.made) to.array.fill(to.array[start + g.from], start + g.from, start + g.to); else to.array.set(own.subarray(g.from, g.to), start + g.from); to.addUpdateRange(start + g.from, g.to - g.from); to.needsUpdate = true; if (simple.mesh === mesh) mesh.visible = groups.some((q) => !q.made); };
   function* build(g) {
-    const near = passing(terrain), fine = passing(terrain); for (const p of g.list) { p.near(near); yield; p.fine(fine); yield; }
-    const a = yield* near.finishing(); yield; const b = yield* fine.finishing(); yield; g.made = new THREE.Group().add(a, b); g.fine = b; g.work = null; shade(g); all.add(g.made); refresh(g);
+    const near = passing(terrain), { lent } = near, fine = passing(terrain, lent); let a, b;      // they come and go together, so they share their colours
+    try {
+      for (const p of g.list) { p.near(near); yield; p.fine(fine); yield; } a = yield* near.finishing(); yield; b = yield* fine.finishing(); yield; g.made = new THREE.Group().add(a, b); g.fine = b; g.work = null; shade(g); all.add(g.made); refresh(g);
+    } finally { if (!g.made) { for (const q of [a, b]) if (q) clear(q); giveBack(lent); } }      // nobody waited for it
   }
   // Phones draw no shadows of the small parts: the shadow of a moulding is finer than what a small screen shows, and every part would be drawn twice
   const shade = (g) => { const want = phones < 1 && onPhone() ? 0 : U.uLevel.value ? 2 : 1; if (g.casts === want) return; g.casts = want; [g.made.children[0], g.fine].forEach((half, i) => half.traverse((o) => { if (o.userData.casts ??= o.castShadow) o.castShadow = want > i; })); };
@@ -44,7 +46,7 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
   const was = new THREE.Vector3(1e6, 0, 0);
   const step = all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60; was.copy(e); const k = reach() * (phones < 1 && onPhone() ? phones : 1); let next = null;
-    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > from * k + GONE) drop(g); } else if (g.d < from * k) { if (jump) { little(g.work || build(g), true); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.d > from * k + GONE) g.work = null; }
+    for (const g of groups) { g.d = Math.max(0, Math.hypot(e.x - g.at[0], -e.z - g.at[1], e.y - g.at[2]) - g.r); if (g.made) { g.fine.visible = g.d < FINE * k; shade(g); if (g.d > from * k + GONE) drop(g); } else if (g.d < from * k) { if (jump) { little(g.work || build(g), true); g.fine.visible = g.d < FINE * k; } else if (!next || g.d < next.d) next = g; } else if (g.work && g.d > from * k + GONE) { g.work.return(); g.work = null; } }
     if (next) little(next.work ||= build(next));
   };
   s.moving.push(step);
@@ -56,12 +58,12 @@ export function later(s, parts, { size = 8, spread = 38, phones = 1, alone = fal
 // to `s` straight away with `solid`.
 export function visited(s, [x, y], reach, makes, { solid = false } = {}) {
   const { terrain } = s;
-  if (solid) { const d = passing(terrain); for (const make of makes) make(d); for (const k of ['walls', 'rails', 'roofs', 'floors', 'lamps']) s[k].push(...d[k]); }
+  if (solid) { const d = passing(terrain); for (const make of makes) make(d); for (const k of ['walls', 'rails', 'roofs', 'floors', 'lamps']) s[k].push(...d[k]); giveBack(d.lent); }
   const all = new THREE.Group(), was = new THREE.Vector3(1e6, 0, 0); all.userData.makes = makes; let work = null, made = null, moving = []; s.extra.push(all);
-  function* build() { const d = passing(terrain); for (const make of makes) { make(d); yield; } made = yield* d.finishing(); all.add(made); ({ moving } = d); work = null; }
+  function* build() { const d = passing(terrain); try { for (const make of makes) { make(d); yield; } made = yield* d.finishing(); all.add(made); ({ moving } = d); work = null; } finally { if (!made) giveBack(d.lent); } }
   const step = all.userData.settle = (...now) => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = Math.hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach;
-    if (all.visible && !made) little(work ||= build(), jump); else if (far > reach + 200) { if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
+    if (all.visible && !made) little(work ||= build(), jump); else if (far > reach + 200) { work?.return(); if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
     if (all.visible && made && now.length) for (const move of moving) move(...now);
   };
   s.moving.push(step); s.afterwards(function* (site) { for (const make of makes) { make(site); yield; } }); return all;

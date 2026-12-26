@@ -8,7 +8,7 @@ import { FOG, U } from '../core/shared.js';
 import { dice, pick, porchLines, roofLines, shown } from '../life/festive.js';
 import { read } from './porches.js';
 import { GUST } from './drift.js';
-import { fir } from './fir.js';
+import { fir } from './fir.js'; import { clear } from './later.js';
 import { FEAST } from './tent.js';
 
 const MOST = 60000, STEP = 9;                            // dots in all, and metres between two lists
@@ -105,7 +105,7 @@ export class Festive {
   }
   // the day has changed: everything comes down again, and its light with it
   remove() {
-    if (under === this) { FEAST.uFeast.value = 0; under = null; } this.scene.remove(this.m); this.g.dispose(); this.m.material.dispose(); const f = this.fir; if (f) for (const o of [f.near, f.all]) { this.scene.remove(o); o.traverse((m) => m.geometry?.dispose()); } if (this.keys) this.game.city.dropWalls(this.keys, `festive-${this.data.id}`);
+    if (under === this) { FEAST.uFeast.value = 0; under = null; } this.scene.remove(this.m); this.g.dispose(); this.m.material.dispose(); const f = this.fir; if (f) for (const o of [f.near, f.all]) { this.scene.remove(o); clear(o); } if (this.keys) this.game.city.dropWalls(this.keys, `festive-${this.data.id}`);
     if (this.lit.length) this.game.lamps.add(this.lit.map((l) => ({ ...l, power: -l.power })), this.scene);
   }
 }
