@@ -15,8 +15,10 @@ const eye = new THREE.Vector3(), dir = new THREE.Vector3(), clip = new THREE.Mat
 class View {
   constructor(p, scene) {
     this.p = p; const g = this.g = new THREE.BufferGeometry(); g.setIndex(p.g.index); for (const k in p.g.attributes) if (k !== 'tone') g.setAttribute(k, p.g.attributes[k]); if (!p.g.boundingSphere) p.g.computeBoundingSphere(); g.boundingSphere = p.g.boundingSphere; this.size = p.g.boundingSphere.center.length() + p.g.boundingSphere.radius;
-    const m = this.m = new THREE.InstancedMesh(g, p.m.material, 0); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = p.m.receiveShadow; m.renderOrder = p.m.renderOrder; this.room = 0; if (p.covers) covered(m); scene.add(m); this.own = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; }; if (!p.m.castShadow) scene.remove(p.m);
+    const m = this.m = new THREE.InstancedMesh(g, p.m.material, 0); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = p.m.receiveShadow; m.renderOrder = p.m.renderOrder; this.room = 0; if (p.covers) covered(m); scene.add(m); this.own = p.m.onAfterShadow; p.m.onAfterShadow = () => { p.m.count = 0; };
   }
+  // Whether it throws one may change with the graphics level: the hanging twigs of a willow do on High and not on Low
+  stand(scene) { const { m } = this.p; if (m.castShadow === !!m.parent) return; if (m.castShadow) scene.add(m); else scene.remove(m); }
   // has something in the full list changed since the last look?
   stale() { const { instanceMatrix: a } = this.p.m, b = this.p.tone; return a !== this.a || a.version !== this.va || b.version !== this.vb; }
   pick() {
@@ -38,8 +40,8 @@ export class Views {
   update(camera) {
     const { scene, views } = this; camera.getWorldDirection(dir); eye.setFromMatrixPosition(camera.matrixWorld); const turned = dir.distanceTo(this.seen) > TURN || eye.distanceTo(this.eye) > MOVE || this.fov !== camera.fov + camera.aspect * 1e3; if (turned) { this.seen.copy(dir); this.eye.copy(eye); this.fov = camera.fov + camera.aspect * 1e3; }
     let any = false; for (const p of Pool.all) {
-      let v = views.get(p); if (p.shadow) { p.m.count = 0; if (v) v.m.visible = false; continue; }      // on Ultra the usual trees only throw shadows
-      if (!v) { if (p.n * (p.g.index?.count ?? 0) < FEW) continue; views.set(p, v = new View(p, scene)); }
+      let v = views.get(p); v?.stand(scene); if (p.shadow) { p.m.count = 0; if (v) v.m.visible = false; continue; }      // on Ultra the usual trees only throw shadows
+      if (!v) { if (p.n * (p.g.index?.count ?? 0) < FEW) continue; views.set(p, v = new View(p, scene)); v.stand(scene); }
       if (turned || v.stale()) { if (!any) { any = true; cone.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); } v.pick(); } v.show();
     }
   }

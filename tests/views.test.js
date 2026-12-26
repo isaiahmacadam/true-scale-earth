@@ -13,3 +13,6 @@ test('a short list stays as it is, and one that only throws shadows shows nothin
 test('a full list that nothing draws is not in the scene, so that it is not sent to the graphics card, and comes back in the end', () => {
   for (const cast of [true, false]) { const { scene, p, camera, v } = setup(100, 24, cast); v.update(camera); const { m } = v.views.get(p); assert.equal(scene.children.includes(p.m), cast); assert.ok(m.visible && m.count > 20); p.begin(); p.end(); v.update(camera); assert.equal(m.visible, false); v.end(); assert.ok(scene.children.includes(p.m) && !scene.children.includes(m)); Pool.all.length = 0; }
 });
+test('a list that begins to throw shadows when the graphics level changes is back in the scene for them, also on Ultra, where it does nothing else', () => {
+  for (const ultra of [false, true]) { const { scene, p, camera, v } = setup(100, 24, false), there = () => scene.children.filter((m) => m === p.m).length; v.update(camera); assert.equal(there(), 0); p.m.castShadow = true; if (ultra) p.shadow = () => {}; v.update(camera); v.update(camera); assert.equal(there(), 1); p.m.castShadow = false; p.shadow = null; v.update(camera); assert.equal(there(), 0); v.end(); assert.equal(there(), 1); Pool.all.length = 0; }
+});
