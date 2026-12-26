@@ -4,6 +4,7 @@
 // usage: node tools/on-main.mjs node tools/check.mjs --as-on-main --no-rides
 //        node tools/on-main.mjs python tools/check_shapes.py vancouver
 // On main itself there is nothing to compare with, so there every fault counts. Limits stay as they are: they are the goal.
+// AGAINST=<commit> names the version to compare with. The daily publish gives the one that is online, so that only what would get worse for players stops it.
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -25,6 +26,7 @@ export const crashed = (code, err) => code === null || /^(Node\.js v\d|Traceback
 const run = ([program, ...args], cwd) => new Promise((done) => { let out = '', err = ''; const p = spawn(program, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] }); p.stdout.on('data', (d) => { out += d; process.stdout.write(d); }); p.stderr.on('data', (d) => { err += d; process.stderr.write(d); }); p.on('error', () => done({ code: 1, out, broke: true })); p.on('close', (code) => done({ code: code ?? 1, out, broke: crashed(code, err) })); });
 // the version that this one is built on. GitHub checks a pull request already put together with main, so there it is the first parent
 function base() {
+  const { AGAINST } = process.env; if (AGAINST) { if (!/^[0-9a-f]{40}$/.test(AGAINST)) throw new Error(`AGAINST must be a whole commit, not ${AGAINST}`); return AGAINST; }
   const parents = [...git('cat-file', '-p', 'HEAD').split('\n\n')[0].matchAll(/^parent (\w+)$/gm)].map((m) => m[1]); if (process.env.GITHUB_EVENT_NAME === 'pull_request' && parents.length === 2) return parents[0];
   if (process.env.GITHUB_ACTIONS) return null; tried(() => git('fetch', '-q', 'https://github.com/isaiahmacadam/true-scale-earth', 'main')); const main = ['FETCH_HEAD', 'origin/main', 'main'].map((r) => tried(() => git('rev-parse', '--verify', '-q', `${r}^{commit}`))).find(Boolean), at = main && tried(() => git('merge-base', 'HEAD', main));
   return at && (at !== git('rev-parse', 'HEAD') || git('status', '--porcelain')) ? at : null;
@@ -36,11 +38,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   else if (wrong.length) {
     const sha = base(); if (!sha) console.log('note  there is no other version to compare with, so every fault above counts');
     else {
-      const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on main, to see which of them are new\n`);
+      const at = '.cache/_main'; console.log(`\nnote  ${wrong.length} found. The same check now runs on ${process.env.AGAINST ? 'the version that is online' : 'main'}, to see which of them are new\n`);
       if (!tried(() => git('cat-file', '-e', `${sha}^{commit}`))) git('fetch', '-q', '--depth=1', 'origin', sha); mkdirSync('.cache', { recursive: true }); tried(() => git('worktree', 'remove', '--force', at)); rmSync(at, { recursive: true, force: true }); git('worktree', 'prune'); git('worktree', 'add', '-q', '--detach', at, sha);
       try {
         if (existsSync('dist')) await run(['npm', 'run', '-s', 'build'], at); const mine = made(wrong, wrongIn((await run(command, at)).out));
-        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. Main has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
+        console.log(mine.length ? `\n${mine.length} of them come from this change:\n${mine.join('\n')}` : `\nNothing here comes from this change. ${process.env.AGAINST ? 'The version that is online' : 'Main'} has the same ${wrong.length}, and none has become worse.`); process.exitCode = mine.length ? 1 : 0;
       } finally { tried(() => git('worktree', 'remove', '--force', at)); }
     }
   }

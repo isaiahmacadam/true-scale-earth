@@ -1,8 +1,9 @@
 # Puts the game online at Cloudflare, where truescale.earth leads and traffic has no limit, and the same files on GitHub Pages, so that the address can be moved back there at any time.
 # Cloudflare needs the secrets CLOUDFLARE_API_TOKEN (may edit Workers scripts, nothing else) and CLOUDFLARE_ACCOUNT_ID. Without them that job does nothing.
 # Once a day, and after a helper has taken something back, the newest version goes online by itself if anything was merged and every
-# check passes. A fault that is in tools/known-faults.json and has not become worse doesn't stop it, any other does: then the version
-# that is online stays, and a note in the list says that something needs repair. After "back" this pauses until somebody publishes again.
+# check passes. A fault that players have already, in the version that is online, doesn't stop it as long as it has not become worse
+# (tools/on-main.mjs). It stays in the log. Any other fault stops it: then the version that is online stays, and a note in the list says that
+# something needs repair. After "back" this pauses until somebody publishes again. To stop at every fault again, make DAILY empty.
 # "Run workflow" publishes the newest version at once. A change to public/places.json on main runs it too, but then the version that
 # is already online stays, and only that file is applied. This hides a place or puts it back within minutes.
 # A bad version is online? Tick "back" and run it: the version before it is online again within minutes, without the long checks,
@@ -33,6 +34,7 @@ permissions:
 env:
   SITE: 1
   ALONE: ${{ github.event_name == 'schedule' || github.event_name == 'repository_dispatch' }}
+  DAILY: node tools/on-main.mjs      # compares with the version that is online
 concurrency:
   group: publish
 jobs:
@@ -60,7 +62,7 @@ jobs:
     needs: what
     if: needs.what.outputs.new
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
         with:
@@ -70,7 +72,9 @@ jobs:
           node-version: 22
       - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build
       - run: npm test
-      - run: npm run check -- --no-rides ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+      - run: ${{ env.ALONE == 'true' && env.DAILY || '' }} node tools/check.mjs --no-rides ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+        env:
+          AGAINST: ${{ fromJSON(needs.what.outputs.state).before }}
   # taken in the game, right here, so no picture is stored in the project: the one that a link to the game shows in a chat, which is also the first
   # one on the page for contributors, and the corners on that page. An answered question makes room for the next one. Without pictures the page asks its questions in words
   pictures:
@@ -208,7 +212,7 @@ jobs:
     needs: what
     if: needs.what.outputs.new
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75      # twice, when the version that is online has to ride too
     strategy:
       matrix:
         part: ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6']
@@ -220,7 +224,9 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts
-      - run: node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+      - run: ${{ env.ALONE == 'true' && env.DAILY || '' }} node tools/rides.mjs --part ${{ matrix.part }} ${{ inputs.known_faults && '--list-known-faults' || env.ALONE == 'true' && '--as-on-main' || '' }}
+        env:
+          AGAINST: ${{ fromJSON(needs.what.outputs.state).before }}
   safari:                         # every iPhone runs Safari, whatever the browser is called there. Version 1.58 had no streets, trees and people in it, and no other check saw that
     needs: what
     if: needs.what.outputs.new

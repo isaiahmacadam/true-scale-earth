@@ -6,7 +6,7 @@ There are two websites, and two branches that they are made from.
 |---|---|---|
 | Address | The test address, which the project's owner has | [truescale.earth](https://truescale.earth/) |
 | Made from the branch | `test` | `main` |
-| Goes online | A few minutes after each push to `test` | Once a day if every check passes, or when the owner starts it |
+| Goes online | A few minutes after each push to `test` | Once a day if nothing got worse than in the version that is online, or when the owner starts it |
 | Who merges into it | Every agent that works for the project's owner | One agent as the gate, after the owner's yes. Contributors' work goes in [through reviews](REVIEWS.md) |
 | What the start page says | "Test" and eight letters and numbers, the commit it was made from | "Version" and a number |
 | Workflows | [test-site.yml](../.github/workflows/test-site.yml) builds it, [test-online.yml](../.github/workflows/test-online.yml) puts it online | [publish.yml](../.github/workflows/publish.yml) |
