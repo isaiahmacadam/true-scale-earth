@@ -9,7 +9,13 @@ import { tighten, write } from './limits.mjs';
 
 const FILE = new URL('known-faults.json', import.meta.url);
 // "vancouver ground, gap: 6585, limit 2906" is the fault "vancouver ground, gap" with 6585. Other numbers, such as kilometres, may change
-export function readFault(line) { const m = line.match(/^(?:WRONG )?(.*): ([\d.]+)[^,]*, limit /); return m && [m[1].replace(/[\d.]*\d/g, '#'), +m[2]]; }
+export function readFault(line) {
+  const m = line.match(/^(?:WRONG )?(.*): ([\d.]+)[^,]*, limit /);
+  if (!m) return null;
+  // Tile numbers and the place of a split identify the fault. One border must never excuse another.
+  const key = / tile (border|corner) .* at /.test(m[1]) ? m[1] : m[1].replace(/[\d.]*\d/g, '#');
+  return [key, +m[2]];
+}
 export const noWorse = (line, known) => { const f = readFault(line); return !!f && f[1] <= (known[f[0]] ?? -1); };
 export const knownFaults = () => JSON.parse(readFileSync(FILE));
 
