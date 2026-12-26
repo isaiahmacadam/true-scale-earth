@@ -19,21 +19,21 @@ There are two websites, and two branches that they are made from.
 
 The owner says this to an agent whose work is finished. It covers this one push of that work to `test`, and nothing on `main`.
 
-1. **Your work is on a branch of its own that began at `main`,** never at `test`. Otherwise it can't go into the game without everything else that waits there.
+1. **Your work is on a branch of its own that began at `main`,** never at `test`. Otherwise it can't go into the game without everything else that waits there. Changes in `.github/` never go to `test`, only to `main`, because a workflow there could ask for the project's keys.
 2. All of it is committed: `git status --short` says nothing.
-3. Merge it. The `&&` matter: when one step fails, nothing after it runs.
+3. Merge it, on a branch that is only for this. The `&&` matter: when one step fails, nothing after it runs.
 
    ```
-   git fetch origin && git switch -C to-test origin/test && git merge --no-ff <your branch> -m "Test: <what one sees, in a few words>" -m "<the closing lines of your own commits, such as AI model>"
+   git fetch origin && git switch -C test-<your branch> origin/test && git merge --no-ff <your branch> -m "Test: <what one sees, in a few words>" -m "<the closing lines of your own commits, such as AI model>"
    ```
 
-4. Try the whole, and send it only when both pass:
+4. Try the whole, and send it only when both pass. `test` goes first: if it is refused, nothing of yours has moved.
 
    ```
-   npm run build && npm test && git push origin <your branch> && git push origin to-test:test
+   npm run build && npm test && git push origin test-<your branch>:test && git push origin <your branch>
    ```
 
-   Was `test` refused because somebody was faster? Begin again at step 3. Never force it.
+   Was `test` refused because somebody was faster? Begin again at step 3, which takes the newest `test`. Never force it. Was only the second push refused? Send your branch again.
 5. `git switch <your branch>`. Then watch the workflows "Test website" and "Test website online" to their end, and say what is new, where to look at it, and the letters on the start page.
 
 **Two pieces of work changed the same lines?** Put both together if it is plain how, `git add` the files, `git commit`, and go on with step 4. If it isn't plain, `git merge --abort` and say which two they are.
@@ -59,8 +59,10 @@ One agent does this, the gate. For each piece of work by itself, so that one tha
 
 **Something is to go away again?**
 
-- **From `test`:** the gate writes down the list above and the commit that `origin/test` is at. It makes a new branch from `main`, merges what still waits, builds and tests it, and sends it with `git push --force-with-lease=test:<that commit> origin <new branch>:test`. This is refused if somebody has merged in the meantime, and it is the only time that `test` is forced.
+- **From `test`:** the gate writes down the list above and the commit that `origin/test` is at. It makes a new branch from `main`, begins it with an empty commit (`git commit --allow-empty -m "Test: made anew"`), so that nobody can bring the old state back by accident, merges what still waits, builds and tests it, and sends it with `git push --force-with-lease=test:<that commit> origin <new branch>:test`. This is refused if somebody has merged in the meantime, and it is the only time that `test` is forced.
 - **From the real website:** "back" in publish.yml brings the last version back within minutes, and a commit that takes the change back follows on `main`.
+
+**`test` doesn't exist yet?** The gate makes it once, as soon as both workflows are on `main`: `git fetch origin && git push origin origin/main:refs/heads/test`.
 
 ## What the test website doesn't have
 

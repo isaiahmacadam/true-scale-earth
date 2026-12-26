@@ -39,8 +39,14 @@ jobs:
           github-token: ${{ github.token }}
       - run: node tools/cloudflare.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/wrangler.json" --test && jq -e '.name == "true-scale-earth-test"' "$RUNNER_TEMP/wrangler.json" && npm install --prefix "$RUNNER_TEMP/tool" --no-save --ignore-scripts wrangler@4.177.0
         if: steps.key.outputs.there
+      # somebody pushed again in the meantime, or an old run was started once more? Then the newest one is what counts
+      - id: newest
+        if: steps.key.outputs.there
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: if [ "$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/test | cut -f1)" = "$SHA" ]; then echo is=true >> "$GITHUB_OUTPUT"; else echo "There is a newer version of test, so this one stays off."; fi
       # the address on workers.dev names the account, so it stays out of the public log
-      - if: steps.key.outputs.there
+      - if: steps.newest.outputs.is
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -48,7 +54,7 @@ jobs:
           WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/told.json
         shell: bash               # named, so that a failure in front of the pipe counts
         run: cd "$RUNNER_TEMP" && tool/node_modules/.bin/wrangler deploy --config wrangler.json 2>&1 | sed -E 's/[a-z0-9-]+\.workers\.dev/(account).workers.dev/g'
-      - if: steps.key.outputs.there
+      - if: steps.newest.outputs.is
         shell: bash               # is it really this version that answers?
         env:
           SHA: ${{ github.event.workflow_run.head_sha }}
