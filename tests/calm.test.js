@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Nothing shakes: not the eyes, not the vehicle, at no speed and on no ground (a player, 2026-12-23: "the shake at slow speed feels
-// unnatural, same on rough surfaces"). Rides and flies for a while and measures every movement faster than 3.5 times a second.
+// Neither the eyes nor the vehicle shake, whatever the speed and the ground.
+// Rides and flies for a while and measures every movement between 3.5 and 20 times a second.
 import { readFileSync, readdirSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict'; import { PerspectiveCamera } from 'three';
 import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { settle } from '../src/play/hover.js'; import { SHORE, plane, fly } from './bay.js';
 globalThis.matchMedia = () => ({ matches: false }); const { Head } = await import('../src/play/camera.js'), { Chase } = await import('../src/play/chase.js');

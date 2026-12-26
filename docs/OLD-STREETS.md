@@ -81,9 +81,9 @@ In Vancouver the order, the trades and the vacant shops come from the City's Sto
 
 The back of a building (`r`) is drawn down to the ground there, which may lie a storey lower than the street: shallow arches, loading doors, barred windows, drainpipes.
 
-`shut`, `tags` and `walk` come from `src/world/worn.js`, which a street has to import. It shows streets where many people live outside, as they are: closed shops, bags, blankets, carts, tarps, a few tents, paper at the kerb. Agreed with the maintainer: with dignity and never as a joke or a target, no people as scenery for it, no drug use, no crime, nothing that can be broken or taken, and always 1.5 m of free sidewalk. Which windows are closed follows a count, on Hastings Street the City of Vancouver's survey of shop fronts in spring 2026, where about one in four stood empty.
+`shut`, `tags` and `walk` come from `src/world/worn.js`, which a street has to import. It shows streets where many people live outside, as they are: closed shops, bags, blankets, carts, tarps, a few tents, paper at the kerb. With dignity and never as a joke or a target, no people as scenery for it, no drug use, no crime, nothing that can be broken or taken, and always 1.5 m of free sidewalk. Which windows are closed follows a count, on Hastings Street the City of Vancouver's survey of shop fronts in spring 2026, where about one in four stood empty.
 
-**Not prettier than it is.** The maintainer, 24 December 2026: East Hastings must not look more gentrified than it is. This holds from Abbott Street to Dunlevy Avenue, strongest from Carrall to Main, and for the corners of the streets that cross it.
+**Not prettier than it is.** East Hastings must not look more gentrified than it is. This holds from Abbott Street to Dunlevy Avenue, strongest from Carrall to Main, and for the corners of the streets that cross it.
 
 - Most shops are open, and still look closed: about half have a grille, a shutter or boards over part of the front. `shut` belongs on every front with shops, also on open ones.
 - `walk` belongs on every front: .95 from Carrall to Main, .65 to Gore, .5 to Dunlevy, .6 from Abbott to Carrall, .3 west of that and on the streets beside it. The order of the blocks follows the City's requests for cleaning in 2026, the numbers are our estimate.
@@ -95,7 +95,7 @@ The back of a building (`r`) is drawn down to the ground there, which may lie a 
 
 ## Rough streets and alleys
 
-The maintainer, 25 December 2026: the rough places get more real, respectfully, and aren't made to look like a clean part of town. Real before clean. `cities/<city>/rough.json` says where, and how much, from 0 to 1. Only name a place there that is like that, with a source.
+The rough places get more real, respectfully, and aren't made to look like a clean part of town. Real before clean. `cities/<city>/rough.json` says where, and how much, from 0 to 1. Only name a place there that is like that, with a source.
 
 | In the file | What it does | Drawn by |
 |---|---|---|

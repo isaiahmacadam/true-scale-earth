@@ -11,7 +11,7 @@ The city is quiet, and nearly half of its sounds are switched off, because they 
 
 ## How it should feel
 
-Natural, quiet and peaceful, like a calm day by the water. The first player said what was wrong: "constant rustling" and "playful boing boing boing".
+Natural, quiet and peaceful, like a calm day by the water. No constant rustling, and nothing that sounds playful.
 
 - Quiet is the normal state. Nothing goes on without a break while you stand still.
 - Nothing playful, springy or made-up. A tone that slides in pitch is what gave the bad ones away.
@@ -47,9 +47,9 @@ Three more places make sounds of their own. Change only the lines of the sound t
 |---|---|
 | Wind in leaves and needles, breeze, hum of the city, water at the wall, surf far out | Never stopped. If they come back, then as something that swells and goes away again |
 | Gulls, crow, songbirds, dogs | Slid up and down in pitch, unreal |
-| Every footstep, and the thump after a jump | "Still terrible", said the player about the steps made in code |
+| Every footstep, and the thump after a jump | The steps made in code sounded unreal |
 | Drip, creaking dock, ting of a mast, ball, shop bell, crossing signals | Springy or toylike |
-| Wheels of the bike and scooter on cobblestone, brick and boards (`tyre-stone`, `tyre-boards`), the ticking while coasting and the hum of the motor (`freewheel`, `motor`) | "Really bad", said the player. Asphalt and smooth paths are a real recording now (`src/sound/wheels.js`), grass and gravel have been approved. A good CC0 recording of a bike on cobblestone is still missing |
+| Wheels of the bike and scooter on cobblestone, brick and boards (`tyre-stone`, `tyre-boards`), the ticking while coasting and the hum of the motor (`freewheel`, `motor`) | Sounded unreal. Asphalt and smooth paths are a real recording now (`src/sound/wheels.js`), grass and gravel have been approved. A good CC0 recording of a bike on cobblestone is still missing |
 | Crowd, café, bar, the guitarist, reversing truck, train over leaves | Switched off with the rest, not heard again since |
 | `gull-flap`, `gull-snatch`, `gull-gulp`, `gull-brag`, `gull-shoo`, `gull-feet` | Not made yet. Playing as a gull asks for them: a soft wing beat close to the ear (0.3 s), a peck with a rustle of paper (0.3 s), a small funny swallow (0.4 s), a proud laughing call (2 s), a swish of a jacket (0.5 s), two soft pats of webbed feet (0.15 s) |
 

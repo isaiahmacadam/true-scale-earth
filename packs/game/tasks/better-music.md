@@ -14,7 +14,7 @@ Music comes only now and then and is noticed only once it is there. **This task 
 | When | What | State |
 |---|---|---|
 | About two minutes into a flight | Satie, Gymnopédie no. 1, a real recording, picked by the maintainer: `src/sound/songs.js` | Plays, stays |
-| Now and then while you look out over the sea, and on the title screen for whoever asks for it | Piano pieces made in code: `SKIES` in `src/sound/music.js` | Plays. Made in code was "not good enough" in the air, so listen to it here too |
+| Now and then while you look out over the sea, and on the title screen for whoever asks for it | Piano pieces made in code: `SKIES` in `src/sound/music.js` | Plays. |
 | Near someone who plays in the park | A guitarist, folk tunes and our own: `TUNES` in the same file, the string `guitar` in `src/sound/recipes.js` belongs to `game/better-sounds` | Rests, unreal |
 
 **Listen before you change anything.** `node tools/hear.mjs ../sounds` saves the recording. `npm run build && node tools/listen.mjs ../rides quiet-music` plays the piano by the sea, and `node tools/listen.mjs ../rides guitar-near --hear guitar` the guitarist. Tell your person in your own words what you hear, and what you recommend. Listening needs no claim; leave it before you change something.
