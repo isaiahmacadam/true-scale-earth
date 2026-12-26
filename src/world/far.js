@@ -116,8 +116,9 @@ export function farScene(d, man, ground) {
   const L = lampsFar(d, height, inside), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(L.at, 3)); lg.setAttribute('lamp', new THREE.BufferAttribute(L.kind, 4, true));
   const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); atNight(land, lamps);
 
-  // distant buildings: one instanced box each, in squares, so that the ones behind you are skipped
-  const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1]) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
+  // distant buildings: one instanced box each, in squares, so that the ones behind you are skipped. In the order of how large they look from the middle of the city, the measure that
+  // largest() cuts them off by: in any other order its search ends somewhere, and hundreds of houses come or go from one metre to the next
+  const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => Math.sqrt(d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1])) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
   const shown = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = a | 0, j = b | 0, k = j * n + i, h = (q) => pos[q * 3 + 1] < -20 ? 9 : pos[q * 3 + 1]; return (h(k) * (1 - a + i) + h(k + 1) * (a - i)) * (1 - b + j) + (h(k + n) * (1 - a + i) + h(k + n + 1) * (a - i)) * (b - j); };
   const areas = new Map(); order.forEach((i, rank) => { if (inside(d.xy[i * 2], d.xy[i * 2 + 1], -700) && shown(d.xy[i * 2], d.xy[i * 2 + 1]) < .5) return;      // the far land is too coarse for every bay: close by, no house stands in the sea
     const k = `${Math.floor(d.xy[i * 2] / SQUARE)},${Math.floor(d.xy[i * 2 + 1] / SQUARE)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
@@ -137,7 +138,7 @@ export function farScene(d, man, ground) {
     b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); fit(m, middle); blocks.add(m);
     if (parts.length > 1) { shared(m); continue; }
     // the rows come largest first, seen from the middle of the city: from where you are, those below a pixel and a half are left out
-    largest(m, Float64Array.from(list, ([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))));
+    largest(m, Float64Array.from(list, ([i]) => size(i)));
   }
   return { land, blocks, most: mostOf(blocks) };
 }

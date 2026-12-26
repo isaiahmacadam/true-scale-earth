@@ -57,6 +57,20 @@ for (const less of [false, true]) test(`${less ? 'with the area across the harbo
   look(512, 1248, 85, 67.5); for (let x = -2560; x <= -2540; x++) look(x, -3200, 85, 0);      // a hundred houses jumped up here once from one metre to the next
   for (const [x, y, up] of [[0, 0, 85], [-1700, 1900, 40], [1500, -2500, 60], [-300, 700, 300], [2500, 500, 5]]) for (let way = 0; way < 360; way += 30) for (const tall of [1080, 780]) look(x, y, up, way, tall);
 });
+test('distant houses come and go a few at a time: a single step never brings or takes a whole group', () => {
+  const { blocks, most } = real(true);
+  for (const m of blocks.children) { const { look } = m.userData; if (look) for (let i = 1; i < look.length; i++) assert.ok(look[i] <= look[i - 1], 'each square has its houses in the order they are left out in'); }
+  const seen = (x, y, up, way, tall) => {
+    const camera = new THREE.PerspectiveCamera(62, 16 / 9, .1, 1e5), a = way * Math.PI / 180, v = new THREE.Vector3(), all = new Set(); camera.position.set(x, up, -y); camera.lookAt(x + Math.cos(a), up, -y - Math.sin(a)); camera.updateMatrixWorld();
+    const view = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const m of blocks.children) { const g = m.geometry, { fa } = g.attributes; if (!m.visible || !view.intersectsSphere(g.boundingSphere)) continue; m.onBeforeRender({ tall }, null, camera, g); for (let i = 0; i < g.instanceCount; i++) if (view.containsPoint(v.set(fa.getX(i), fa.getY(i) / 10, fa.getZ(i)))) all.add(m.userData.ranks[i]); }
+    return all;
+  };
+  for (const [n, tall] of [[8000, 730], [1e6, 1080]]) { most(n); for (const [x, y, up, way] of [[-2660, -3200, 85, 0], [1510, -2500, 60, 180]]) {
+    let last = null; for (let k = 0; k <= 60; k++) { const now = seen(x + k, y, up, way, tall); if (last) { const come = [...now].filter((r) => !last.has(r)).length, go = [...last].filter((r) => !now.has(r)).length; assert.ok(Math.max(come, go) <= 25, `${come} come and ${go} go at ${x + k}, ${y}`); } last = now; }
+    assert.ok(last.size > 100, 'there is something to see');
+  } }
+});
 test('a level draws the same distant houses whether it was chosen before or after some were cut away, and also when somebody comes back to it', () => {
   const how = ({ blocks }) => blocks.children.map((m) => [m.visible, m.userData.most, m.userData.ranks[0]]), a = real(false), b = real(true); a.most(6000); cut(a, area); b.most(6000); const first = how(b); assert.deepEqual(how(a), first);
   for (const m of a.blocks.children) assert.ok(m.userData.ranks.subarray(0, m.userData.most).every((q) => q < 6000), 'only houses of this level'); a.most(8000); a.most(6000); assert.deepEqual(how(a), first);
