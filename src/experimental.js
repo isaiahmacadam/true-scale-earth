@@ -5,10 +5,23 @@ import { PEOPLE, TRAFFIC } from './settings.js';
 // The extra samples are independent of resolution. Sky fits the two shadow maps side by side within maxTextureSize.
 const finish = { shade: 60, air: 48, glow: 4, grow: true };
 const distance = [1, 1.25, 1.5, 2];
+const choices = { quality: 'xultra', traffic: 'chaotic', people: 'chaotic' };
+const trying = (k, v) => Object.hasOwn(choices, k) && choices[k] === v;
 
-export function ordinary(s) {
-  if (s.quality === 'xultra') s.quality = 'ultra';
-  for (const k of ['traffic', 'people']) if (s[k] === 'chaotic') s[k] = 'heavy';
+// Only replace choices still on trial. Older saves have no record of the preceding choice.
+function presets(s, phone) {
+  for (const k of Object.keys(choices)) if (s[k] === choices[k]) {
+    const was = s.beforeTrial?.[k];
+    if (k === 'quality') {
+      s.quality = ['auto', 'low', 'medium', 'high', 'ultra'].includes(was) ? was : 'ultra';
+      if (phone && s.quality !== 'low') s.quality = 'auto';
+    } else s[k] = ['none', 'light', 'heavy'].includes(was) ? was : 'heavy';
+  }
+  delete s.beforeTrial;
+}
+
+export function ordinary(s, phone = false) {
+  presets(s, phone);
   delete s.distance; delete s.windSpeed; delete s.rainAmount;
   delete s.experimental;
 }
@@ -18,17 +31,15 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
   const max = phone ? 1 : memory <= 4 ? 2 : 3;
   const allowed = (s, k, v) => {
     if (k === 'experimental') return typeof v === 'boolean';
-    if (k === 'quality' && v === 'xultra' || (k === 'traffic' || k === 'people') && v === 'chaotic') return !!s.experimental && !phone;
+    if (trying(k, v)) return !!s.experimental && !phone;
     if (k === 'windSpeed' || k === 'rainAmount') return !!s.experimental && Number.isFinite(v) && v >= 0 && v <= (k === 'windSpeed' ? 20 : 1);
     if (k === 'distance') return !!s.experimental && Number.isInteger(v) && v >= 0 && v <= max;
     return true;
   };
   function restore(s, broken) {
-    if (broken || s.experimental !== true) { ordinary(s); return; }
-    if (phone) {
-      if (s.quality === 'xultra') s.quality = 'auto';
-      for (const k of ['traffic', 'people']) if (s[k] === 'chaotic') s[k] = 'heavy';
-    } else {
+    if (broken || s.experimental !== true) { ordinary(s, phone); return; }
+    if (phone) presets(s, true);
+    else {
       TRAFFIC.chaotic = 1.6;
       PEOPLE.chaotic = 3;
     }
@@ -91,6 +102,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     if (crowd) crowd.people.tailwind = along;
   }
   function change({ state: s, drive, rider, crowd }, k, v, recount, redraw) {
+    if (trying(k, v) && s[k] !== v) s.beforeTrial = { ...s.beforeTrial, [k]: s[k] };
     if (k === 'experimental') {
       const reset = !v && (s.quality === 'xultra' || s.distance);
       s.experimental = v; restore(s, false);

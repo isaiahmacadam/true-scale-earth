@@ -124,7 +124,34 @@ test('turning on causes no redraw and switching off restores the presets and red
   assert.equal(drawings, 1); assert.equal(counts, 1);
   set('experimental', false);
   assert.equal(drawings, 2); assert.equal(g.rider.tailwind, null);
-  assert.deepEqual(state, { ...usual, wind: 'windy', experimental: false, quality: 'ultra', people: 'heavy' });
+  assert.deepEqual(state, { ...usual, wind: 'windy', experimental: false });
+});
+
+test('switching off restores each last ordinary choice, also after reloading or an interruption', () => {
+  const start = { ...usual, quality: 'low', traffic: 'none', people: 'light' };
+  const g = { state: { ...start }, drive: { pools: [], wheels: {}, places: {}, taxis: {}, poles: {}, contact: {}, beams: {} }, rider: {} };
+  let e = experiments(false, 8);
+  function set(k, v) {
+    assert.ok(e.allowed(g.state, k, v));
+    e.change(g, k, v, () => {}, () => {});
+    g.state[k] = v;
+  }
+  set('experimental', true);
+  for (const k of ['quality', 'people', 'traffic']) { set(k, chosen[k]); set(k, chosen[k]); }
+  const saved = JSON.stringify(g.state);
+  set('experimental', false);
+  assert.deepEqual(g.state, { ...start, experimental: false });
+  const interrupted = JSON.parse(saved); experiments(false).restore(interrupted, true);
+  assert.deepEqual(interrupted, start);
+  const phone = JSON.parse(saved); experiments(true).restore(phone, false);
+  assert.deepEqual(phone, { ...start, experimental: true });
+  e = experiments(false); g.state = JSON.parse(saved); e.restore(g.state, false);
+  for (const k of ['quality', 'people', 'traffic']) assert.equal(g.state[k], chosen[k]);
+  set('quality', 'medium'); set('quality', 'xultra');
+  set('people', 'none'); set('people', 'chaotic');
+  set('traffic', 'light');
+  set('experimental', false);
+  assert.deepEqual(g.state, { ...start, experimental: false, quality: 'medium', traffic: 'light', people: 'none' });
 });
 
 test('Chaotic puts more cars on the same streets and keeps the lanes and lights', () => {
