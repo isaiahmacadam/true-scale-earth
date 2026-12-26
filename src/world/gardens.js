@@ -3,7 +3,7 @@
 // lots end is a fact, what stands on their edges is a guess (pipeline/16_gardens.py). Everything is drawn as copies of a few shapes,
 // only near the viewer. Source: own design, after the older neighbourhoods of the west side.
 // 3D made with: Claude Opus 5.6
-import { ahead, height, priority, range } from './approach.js';
+import { ahead, height, priority, range, steady, waiting } from './approach.js';
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { load } from '../city/format.js';
@@ -131,9 +131,11 @@ export class Gardens {
   }
   update(x, y, up = 0, day = 196, reach = 1) {
     if (day !== this.day || reach !== this.reach) { this.day = day; this.reach = reach; this.at = [1e9, 1e9]; }
-    if (!this.d || Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 5) return;
-    this.at = [x, y]; this.up = up;
-    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up), D = range(this.city, PLANTS * q, over);
+    const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
+    if (!this.d || moved < 5 && !this.pending && waiting(this, moved)) return;
+    this.at = [x, y]; this.up = up; this.nextRange = 0; this.pending = false;
+    const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up);
+    const D = this.plantRange = steady(this, this.plantRange, range(this.city, PLANTS * q, over), moved);
     for (const k in P) P[k].begin(); const poles = [], beds = [], plants = [], near = [];
     if (over < R) {
       const [px, py] = ahead(this.city, x, y); let next, best = Infinity;
@@ -152,7 +154,7 @@ export class Gardens {
       if (next) this.make(next);      // at most one new tile per picture
     }
     for (const t of near) {
-      if (!t.made) { this.at = [1e9, 1e9]; continue; }
+      if (!t.made) { this.pending = true; continue; }
       for (const o of t.made.lines) {
         const d = Math.hypot(o.x - x, o.y - y, up - o.z);
         if (o.k === 7) { if (d < D) beds.push(o); continue; }
