@@ -11,7 +11,7 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   // a few words, one of them chosen
   const pick = (label, key, options, set = (v) => on.set(key, v), name = label) => { const w = add(`<div class="one">${label ? `<span>${label}</span>` : ''}<div class="seg" role="radiogroup" aria-label="${name}"></div></div>`), all = options.map(([v, t]) => { const b = el(`<button role="radio" data-v="${v}">${esc(t)}</button>`); b.onclick = () => { set(v); show(); ui.tick?.(); }; return b; }), show = () => all.forEach((b, i) => b.setAttribute('aria-checked', s[key] === options[i][0] && !(key === 'wind' && s.windSpeed != null))); w.lastElementChild.append(...all); show(); return show; };
   // on or off. The device may refuse, then it goes back
-  const turn = (label, key, { at = s[key], set = (v) => on.set(key, v) } = {}) => { const i = add(`<label class="one"><span>${label}</span><input type="checkbox" role="switch" data-k="${key}" ${at ? 'checked' : ''}></label>`).lastElementChild; i.onchange = async () => { if (await set(i.checked) === false) i.checked = false; }; };
+  const turn = (label, key, { at = s[key], set = (v) => on.set(key, v) } = {}) => { const i = add(`<label class="one"><span>${label}</span><input type="checkbox" role="switch" data-k="${key}" ${at ? 'checked' : ''}></label>`).lastElementChild; i.onchange = async () => { if (await set(i.checked) === false) i.checked = false; }; return i; };
   const slide = (label, key, { at = s[key] ?? .8, min = 0, max = 1, step = .05, set = (v) => on.set(key, v) } = {}) => { const w = add(`<label class="one"><span>${label}<b></b></span><input type="range" data-k="${key}" min="${min}" max="${max}" step="${step}" value="${at}"></label>`), i = w.lastElementChild; i.oninput = () => { set(+i.value); ui.tick?.(); }; return [i, w.querySelector('b')]; };
   const words = (t) => add(`<p>${t}</p>`), volume = () => slide('Volume', 'volAll', { at: s.sound ? s.volAll ?? .8 : 0, set: (v) => { if (v) on.set('volAll', v); if (s.sound !== v > 0) on.set('sound', v > 0); } });      // at nothing the sound is off
 
@@ -39,7 +39,14 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   }
   if (k === 'sound') { volume(); for (const [key, label] of [['volRide', 'Your ride and steps'], ['volCity', 'City and people'], ['volNature', 'Water and weather']]) slide(label, key); turn('Music now and then', 'music'); turn('Show what people say', 'words'); if (apple()) words(MUTED); }
   if (k === 'more') { if (touch) rate(); turn('Planes overhead', 'planes'); turn('Show every tree', 'trees'); if (s.drops !== undefined) turn('Water drops on the view', 'drops'); if (s.blur !== undefined) turn('Slight motion blur', 'blur'); for (const [name, label] of on.extras?.() || []) turn(esc(label), name, { at: s.away !== name, set: (v) => on.set('away', v ? '' : name) });
-    const load = () => on.experiments().catch(() => null); load(); turn('Experimental settings', 'experimental', { set: async (v) => { if (!v) return on.set('experimental', false); const x = await load(), i = list.querySelector('[data-k=experimental]'); if (!x) ui.hint('This did not arrive. Check your connection.', 3000); if (x && i.checked && list.isConnected) ask(x); return false; } }); }
+    // the switch stays off until the question is answered, also while what it needs is on its way
+    const load = () => on.experiments().catch(() => null); let waits = false, late = null; load();
+    const i = turn('Experimental settings', 'experimental', { set: async (v) => {
+      if (!v) return on.set('experimental', false); i.checked = false; if (waits) return false; waits = true; late?.remove(); late = null;
+      const x = await new Promise((r) => { const t = setTimeout(r, 10000); load().then((m) => { clearTimeout(t); r(m); }); }); waits = false; if (!list.isConnected) return false;
+      if (x) ask(x); else late = add('<p role="alert">This part did not arrive. Reload to get it.</p>'); lay(); return false;
+    } });
+  }
   if (k === 'sky') {
     const D = on.date, day = (d) => { const { month, date } = D.of(d); return `${MONTH[month - 1]} ${date}`; };
     const [hour, now] = slide('Time', 'hour', { at: s.hour, max: 23.9, step: .1 }), [date, that] = slide('Date', 'day', { at: s.day, min: 1, max: D.days, step: 1, set: (v) => on.set('when', v) }), days = pick('Season', 'day', [...Object.entries(ui.man.seasons || {}), ['Today', D.today]].map(([t, d]) => [d, t]), (v) => { const h = stillLight(s.hour, D.light(s.day), D.light(v)); on.set('when', v); if (h !== s.hour) on.set('hour', h); }), sun = words('');
@@ -64,13 +71,13 @@ export function sheet(p, ui, k, { el, esc, MONTH }, from) {
   }
 
   // two columns on a phone
-  const n = list.children.length; list.style.setProperty('--rows', k === 'sky' ? `repeat(${n - !!list.querySelector('.moments')}, auto) 1fr` : `repeat(${k === 'set' ? Math.max(4, Math.ceil(n / 2)) : Math.ceil(n / 2)}, auto)`); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
+  const lay = () => { const n = list.children.length; list.style.setProperty('--rows', k === 'sky' ? `repeat(${n - !!list.querySelector('.moments')}, auto) 1fr` : `repeat(${k === 'set' ? Math.max(4, Math.ceil(n / 2)) : Math.ceil(n / 2)}, auto)`); }; lay(); if (k === 'set') list.style.setProperty('--cols', 'auto minmax(0, 1fr)');
   for (const e of p.querySelectorAll('h2, .lines, .links, .ask')) e.remove(); if (k !== 'ride') ui.status = null; const go = (to, back) => { sheet(p, ui, to, { el, esc, MONTH }, back); ui.steps.go(null); p.scrollTop = 0; p.querySelector(back ? '.back' : `[data-page=${k}]`)?.focus({ preventScroll: true }); };
   // before the experimental settings come on: what they add here, and what they cost. However it closes, only "Turn on" does it
   function ask(x) {
-    for (const e of p.querySelectorAll('h2, .lines')) e.remove(); const a = el(`<div class="ask"><p>This adds ${x.phone ? '' : 'XUltra graphics, chaotic traffic, chaotic people, '}a draw distance slider, and wind and rain sliders in Time and weather.</p><p>They can make the game very slow.${x.phone ? '' : ' A dedicated graphics card is strongly recommended.'}</p><p>Nothing changes until you pick one. You can turn this off again at any time.</p><div><button class="yes">Turn on</button><button data-do="no">Not now</button></div></div>`), [yes, no] = a.querySelectorAll('button');
-    const back = () => { if (!a.isConnected) return; go('more', from); p.querySelector('[data-k=experimental]').focus({ preventScroll: true }); }; yes.onclick = async () => { yes.disabled = true; await on.set('experimental', true); back(); }; no.onclick = back;
-    p.append(el('<h2>Turn on experimental settings?</h2>'), a); ui.steps.go(null); p.scrollTop = 0; no.focus({ preventScroll: true });
+    for (const e of p.querySelectorAll('h2, .lines')) e.remove(); const a = el(`<div class="ask" role="group" aria-labelledby="ask" aria-describedby="ask-1 ask-2 ask-3"><p id="ask-1">This adds ${x.phone ? '' : 'XUltra graphics, chaotic traffic, chaotic people, '}a draw distance slider, and wind and rain sliders in Time and weather.</p><p id="ask-2">They can make the game very slow.${x.phone ? '' : ' A dedicated graphics card is strongly recommended.'}</p><p id="ask-3">Nothing changes until you pick one. You can turn this off again at any time.</p><div><button class="yes">Turn on</button><button data-do="no">Not now</button></div></div>`), [yes, no] = a.querySelectorAll('button');
+    const back = () => { if (!a.isConnected) return; go('more', from); const i = p.querySelector('[data-k=experimental]'); ui.steps.go(i); i.focus({ preventScroll: true }); }; yes.onclick = async () => { await on.set('experimental', true); back(); }; no.onclick = back;
+    p.append(el('<h2 id="ask">Turn on experimental settings?</h2>'), a); p.scrollTop = 0; ui.steps.go(no); no.focus({ preventScroll: true });
   }
   p.append(el(from ? `<h2><button class="back" aria-label="Back to the settings"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M8 1.500 3.500 6 8 10.500"/></svg>${TITLE[k]}</button></h2>` : `<h2>${TITLE[k]}</h2>`), list); if (from) p.querySelector('.back').onclick = () => go(from);
   if (k === 'set') { const w = el(`<div class="links">${Object.entries(PAGES).map(([id, t]) => `<button data-page="${id}">${t}</button>`).join('')}<button data-do="report">Report</button></div>`); w.querySelectorAll('[data-page]').forEach((b) => { b.onclick = () => go(b.dataset.page, k); }); w.lastElementChild.onclick = () => ui.on.report(); p.append(w); }

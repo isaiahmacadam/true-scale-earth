@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- New under Settings, More: experimental settings, with XUltra graphics, chaotic streets and a longer view. They are off until you turn them on, and can make the game very slow. Sliders set how far you see, the wind and the rain. Phones get only the sliders.
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
 - Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
 - On a phone, messages take far less room: one small line at the top edge, one at a time. The pause, the menu and the settings are smaller too.
