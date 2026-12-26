@@ -87,7 +87,8 @@ export class Traffic {
     for (const [o] of list) if (o.stopped && o.wait > (e.sig < 0 ? PATIENCE : CYCLE) && o.wait > v.wait && !(e.sig >= 0 && this.net.light(o.e.sig, o.e.phase, this.time)[0]) && (!o.full || (o.nt.to === t.to && o.nt.into === t.into)) && this.net.conflict(t, o.nt)) return false;
     for (const [o, u] of this.held.get(n) || []) if (this.net.conflict(t, u) > Math.max(0, (o.t ? o.ts : o.go ? 0 : u.L + o.s - o.e.t0) + o.nose - o.l) && !(stuck && !o.t && o.v < .3)) return false;
     if (!stuck) for (const [o, od, or] of list) if (o !== v && !o.go && or > r && o.nt && this.net.conflict(t, o.nt) && !(o.wait > 6) && (o.v > 1 || e.sig >= 0) && od / Math.max(o.v, 3) < 4.5 - Math.min(2.2, v.wait * .15)) { if (e.sig >= 0) { const [c] = this.net.light(o.e.sig, o.e.phase, this.time); if (c) continue; } return false; }
-    for (const b of this.block) { const x = b.x + b.vx * .9, y = b.y + b.vy * .9; for (let i = 0, p = t.line.p; i < p.length; i += 4) if ((p[i] - x) ** 2 + (p[i + 1] - y) ** 2 < 6 || (p[i] - b.x) ** 2 + (p[i + 1] - b.y) ** 2 < 5) return false; } return true;
+    // people, and you: for a bike that comes at speed one looks farther ahead, nobody turns right before its wheel
+    for (const b of this.block) for (const T of b.me && Math.hypot(b.vx, b.vy) > 2 ? [.9, 1.7, 2.5] : [.9]) { const x = b.x + b.vx * T, y = b.y + b.vy * T; for (let i = 0, p = t.line.p; i < p.length; i += 4) if ((p[i] - x) ** 2 + (p[i + 1] - y) ** 2 < 6 || (p[i] - b.x) ** 2 + (p[i + 1] - b.y) ** 2 < 5) return false; } return true;
   }
 
   follow(v, gap, dv, s0 = GAP) { const s = s0 + Math.max(0, v.v * HEADWAY + v.v * dv / (2 * Math.sqrt(ACC * BRAKE))); return (s / Math.max(gap, .3)) ** 2; }

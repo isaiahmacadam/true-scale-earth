@@ -23,5 +23,5 @@ test('a new city may have at most as many faults as Vancouver for its size, none
   const all = limitsOf(FIRST), half = shareOf(all, .5), big = shareOf(all, 3);
   assert.equal(half.roughRides, Math.floor(all.roughRides / 2)); assert.equal(half.ground.gap, Math.floor(all.ground.gap / 2)); assert.equal(half.doors.above, Math.floor(all.doors.above / 2));
   for (const l of [half, big]) { assert.equal(l.roam.through, 0); assert.equal(l.ground.roadway, 0); assert.equal(l.openEdges.high, 0); assert.equal(l.tileKB, all.tileKB); assert.deepEqual(l.landmark, all.landmark); }
-  assert.equal(big.ground.gap, all.ground.gap); assert.equal(JSON.stringify(half), JSON.stringify(shareOf(all, .5)));
+  assert.equal(big.ground.gap, +all.ground.gap); assert.equal(JSON.stringify(half), JSON.stringify(shareOf(all, .5)));
 });

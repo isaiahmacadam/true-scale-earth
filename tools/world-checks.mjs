@@ -1,12 +1,12 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The checks that walk, ride and fly through a finished city. Each is a job of its own, so that several run side by side.
 // tools/check.mjs starts them all. One alone: node tools/world-checks.mjs <job> [city]
-import { limitsOf } from './limits.mjs';
+import { limitsOf, measured } from './limits.mjs';
 import { checkStanding, sayStanding } from './check-standing.mjs';
 import { checkDoors, sayDoor } from './check-doors.mjs';
 import { checkAfloat, sayAfloat } from './check-afloat.mjs';
 import { checkThrough, sayThrough } from './check-through.mjs';
-import { checkAutopilot } from './check-autopilot.mjs';
+import { checkAutopilot } from './check-autopilot.mjs'; import { checkCareful, KINDS } from './check-careful.mjs';
 import { checkOverlap, sayOverlap } from './check-overlap.mjs';
 import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
@@ -41,7 +41,7 @@ import { checkSeams, countSeams, saySeam } from './check-seams.mjs';
 import { checkStairs, countStairs, sayStairs } from './check-stairs.mjs';
 
 const report = (ok, text) => console.log(`${ok ? 'ok   ' : 'WRONG'} ${text}`);
-const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}`);
+const atMost = (what, value, limit, unit = '') => report(value <= limit, `${what}: ${+value.toFixed(1)}${unit}, limit ${limit}${unit}${measured(limit, value)}`);
 
 export const JOBS = {
   async seams(city) {
@@ -139,6 +139,10 @@ export const JOBS = {
   },
   async autopilot(city) {
     const alone = await checkAutopilot(city, 3); atMost(`${city} autopilot rides that get lost or fall in, of ${alone.length}`, alone.filter((r) => r.lost + r.wet).length, 0);
+  },
+  // the same among traffic and people: what it touches, and whether it stops for the lights
+  async careful(city) {
+    const LIMIT = limitsOf(city); const { count, km } = await checkCareful(city, { minutes: 2, starts: 12 }); for (const k of KINDS) atMost(`${city} autopilot in traffic, ${km.toFixed(0)} km: ${k}`, count[k], LIMIT.careful[k]);
   },
   // what an eye catches at once, and what a robot cyclist runs into; each kind has its own limit
   async ground(city) {

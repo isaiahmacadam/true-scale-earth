@@ -114,7 +114,8 @@ export class People {
   // May somebody start across? A light says so, or no car is about to arrive. A car that is already too close is always let through.
   may(w, x, y) {
     if (w.kind === 1 && w.ctrl >= 0) { const ok = this.signal ? this.signal(w) : null; if (ok === false) return false; if (ok !== true) { const [c, left] = this.net.light(w.ctrl, w.phase, this.time); if (c || left < w.line.L / 1.7) return false; } }
-    for (const c of this.cars || []) { const dx = x - c.x, dy = y - c.y, along = dx * cos(c.a) + dy * sin(c.a), off = abs(-dx * sin(c.a) + dy * cos(c.a)); if (c.v > .8 && along > -2 && along < c.v * 4 + 3 && off < 9) return false; } return true;
+    for (const c of this.cars || []) { const dx = x - c.x, dy = y - c.y, along = dx * cos(c.a) + dy * sin(c.a), off = abs(-dx * sin(c.a) + dy * cos(c.a)); if (c.v > .8 && along > -2 && along < c.v * 4 + 3 && off < 9) return false; }
+    const m = this.wheels; if (m && m.v > 1.5) { const dx = x - m.x, dy = y - m.y, along = dx * cos(m.a) + dy * sin(m.a), off = abs(-dx * sin(m.a) + dy * cos(m.a)); if (along > -1 && along < m.v * 2.6 + 2 && off < 5) return false; } return true;      // nor does anybody step out right before a bike
   }
   next(p) {                                            // the way on at the end of a walk: mostly straight ahead, back only at a dead end
     const { w, dir } = p, node = dir > 0 ? w.b : w.a, L = w.line; L.at(dir > 0 ? L.L : 0, 0, Q); const h = Q.a + (dir < 0 ? PI : 0); let best = null, sum = 0;
@@ -123,6 +124,7 @@ export class People {
 
   // --- one moment
   update(dt, me, { hour, day, rain, cars, climate = this.place.climate }) {
+    this.wheels = me.walk || me.ghost ? null : me;      // you, while you ride
     if (this.level === 'none') return; this.frame++; this.time += dt; this.hour = hour; this.day = day; this.rain = rain; this.cars = cars; this.temp = warmth(climate || { coldest: 5, warmest: 20 }, day, hour); this.gather(me); if (!this.near) return; if (this.wet !== rain > .4) { this.wet = rain > .4; for (const p of this.list) if (this.wet ? !p.holds && !p.still && !p.child && p.role !== 'jog' && p.role !== 'dog' && p.n % 5 < 3 : p.holds === 'umbrella') { if (this.wet) this.hold(p, 'umbrella'); else { this.bare(p, ['umbrella']); p.holds = ''; if (p.still) p.still = 'stand'; } } }
     this.populate(me); this.crossing.length = 0; this.steps.length = 0; this.scenes.step(dt, me, { hour, day, rain, temp: this.temp }); this.geese?.step(dt, this, me, { hour }); this.director?.step(dt, { me, hour, day, month: this.month, rain, P: this });
     let mx = 0, my = 0, mass = 0, chat = 0;
@@ -139,8 +141,8 @@ export class People {
   }
   walk(p, dt, me) {
     if (p.with) return this.follow(p, dt); const { w } = p, L = w.line.L, s0 = p.s; let go = p.pace, held = false;
-    // the kerb: stop short of the road until it is clear
-    for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
+    // the kerb: stop short of the road until it is clear. Whoever let somebody pass there looks again
+    for (const r of w.roads) { const edge = p.dir > 0 ? r[0] : r[1], d = (edge - p.s) * p.dir; if (p.halt && p.ready === r && d > -.1) p.ready = null; if (d > -.1 && d < 1.3 && p.ready !== r) { w.line.at(edge, 0, Q); if (this.may(w, Q.x, Q.y) && !(p.hold > 0)) p.ready = r; else { held = true; if (!(p.hold > 0) && p.wait === 0) p.hold = .3 + this.rnd() * .9; p.hold -= dt; if (d < .45 + (p.n % 5) * .16) go = 0; } } if (p.s > r[0] - 1.5 && p.s < r[1] + 1.5 && (p.ready === r || held)) this.crossing.push({ x: p.x, y: p.y, vx: cos(p.a) * p.v, vy: sin(p.a) * p.v, r: .35 }); if (p.ready === r && p.v > .5) go = max(go, 1.35); }
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
     if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
     else if (p.d < (this.geese?.list.length ? 110 : 60) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later

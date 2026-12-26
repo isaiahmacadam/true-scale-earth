@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { NOW, about, spots, tell } from '../tools/about.mjs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
-import { answers, claims, free, give, read, lowered, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks } from '../tools/tasks.mjs';
+import { answers, claims, free, give, read, lowered, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks, begun, why } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const task = (id, o = {}) => read(`town/old/${id}`, `# ${id}\n\n- State: ${o.state || 'open'}\n- Size: ${o.size || 'small'}\n- Reach: ${o.reach || 'area'}\n- 3D: ${o.three || 'no'}\n${o.by ? `- By: ${o.by}\n` : ''}- After: ${o.after || 'nothing'}\n- Files: ${o.files || `\`packs/town/old/${id}.csv\``}\n\nText.\n\n## Done when\n\n- [ ] It is.\n`);
 
@@ -69,7 +69,28 @@ test('facts about a street are complete, and never from a map that we may not us
   for (const [a, b] of [['#8f4a37', 'red'], ['brick', 'marzipan'], ['2026-05', 'May'], [',Robin', ','], ['commons.wikimedia.org/a', 'www.google.com/maps/@1'], [',,,', ',https://b.org,Robin,2026,'], ['bakery', 'bakery, cafe'], ['49.28305', '49.2']]) assert.ok(wrongStep(name, file(ok.replace(a, b))).length, b);
   assert.ok(wrongStep('photo.png', '').length); assert.ok(wrongStep(name, 'a,b\n').length);
 });
-test('a city is built only once the maintainer has opened it', () => { const r = (c) => [{ cities: [{ id: 'x', state: 'core-started', at: [0, 0], maintainer: 'a', position: 'b', heights: 'c', ...c }] }]; assert.match(wrongRegions(r({}))[0], /not open for building/); assert.deepEqual(wrongRegions(r({ building: true })), []); });
+test('anybody may start any city, and what stands behind it is known before the first street', () => {
+  const r = (c) => wrongRegions([{ cities: [{ id: 'x', state: 'core-started', at: [0, 0], maintainer: 'a', position: 'b', heights: 'c', ...c }] }]); assert.deepEqual(r({}), []); assert.match(r({ heights: '' })[0], /heights are measured from/); assert.match(r({ maintainer: null })[0], /needs a maintainer/); assert.deepEqual(r({ state: 'data-checked', maintainer: null }), [], 'checking the data is no duty for later');
+  const dir = root.replace(/\/$/, ''), all = regions(root).flatMap((q) => q.cities), checks = nextSteps(dir).asks.filter((a) => a.id.endsWith('/data-check')); assert.equal(checks.length, all.filter((c) => c.state === 'idea').length); for (const a of checks) assert.match(a.text, /[Ss]tage 1 can follow as soon as this is accepted[\s\S]+Good place to stop/, a.id);
+});
+test('what somebody had to leave is offered first, and says how to carry on', () => {
+  const q = (issue, task, label, more = {}) => ({ number: issue, user: { login: 'ada' }, body: `### Task\n\n${task}\n\n### More\n\nx`, labels: [{ name: 'claim' }, { name: label }], created_at: '2027-01-14', updated_at: '2027-01-19', ...more }), now = Date.parse('2027-01-20');
+  assert.deepEqual([...begun([q(3, 'town/old/a', 'carry-on'), { ...q(9, 'x', 'carry-on'), body: null, pull_request: {} }])], [['town/old/a', [{ by: 'ada', issue: 3, pull: false }]], ['issues/9', [{ by: 'ada', issue: 9, pull: true }]]]); assert.equal(begun([q(3, 'town/old/a: the leaves', 'carry-on')]).get('town/old/a')[0].part, 'the leaves');
+  assert.deepEqual([...claims([q(3, 'town/old/a', 'carry-on'), q(4, 'town/old/b', 'passed-on')], now).keys()], [], 'it is free'); assert.equal(claims([q(3, 'town/old/a', 'passed-on'), q(4, 'town/old/a', 'taken', { user: { login: 'ben' } })], now).get('town/old/a').by, 'ben');
+});
+test('a guess to settle says what the game shows today, where that comes from and where it stands, under a title that means something alone', () => {
+  const dir = root.replace(/\/$/, ''), all = nextSteps(dir).asks.filter((a) => a.id.includes('/guess/')); assert.ok(all.length > 5); assert.equal(new Set(all.map((a) => a.title)).size, all.length);
+  for (const a of all) {
+    const [, f, line] = a.text.match(/blob\/main\/(cities\/[\w/-]+\.json)#L(\d+)/), guess = a.text.match(/\n\n"([\s\S]+?)"\n\n/)[1]; assert.ok(readFileSync(`${dir}/${f}`, 'utf8').split('\n')[line - 1].includes(JSON.stringify(guess).slice(1, -1)), a.id);
+    assert.match(a.title, /^[^.]+\. To settle: \S.{5,}/); assert.ok(a.title.length < 200, a.title); assert.match(a.text, /One part is answered/); assert.doesNotMatch(a.text, /undefined|\[object/);
+  }
+  assert.ok(all.filter((a) => /What the game has today/.test(a.text)).length > all.length * .7); assert.ok(all.filter((a) => /Where the rest comes from/.test(a.text)).length > all.length * .6);
+});
+test('every ask says why it is worth the time, counted from the list, and work that players see soon comes up more often', () => {
+  const all = [...readAll(root).filter((t) => t.state === 'open'), ...nextSteps(root.replace(/\/$/, '')).asks]; for (const t of all.filter((t) => ['medium', 'large'].includes(t.size))) assert.ok(why(t, all).length > 20 || t.three === 'no', t.id);
+  const a = task('town/new/a'); assert.ok(weight({ ...a, detail: true, later: 'New' }) < weight({ ...a, detail: true })); assert.match(why({ ...a, later: 'New' }, []), /as soon as New joins the map/); assert.match(why({ ...a, left: [{}] }, []), /began it already/);
+  const drive = readAll(root).find((t) => t.id === 'vancouver/commercial-drive/10-street'); assert.equal(drive.later, 'Commercial Drive');
+});
 
 test('every holiday is a file of its own with a source, and a city that is open for building is asked for its own days', () => {
   const dir = root.replace(/\/$/, ''), all = readAll(root), days = all.filter((t) => t.id.includes('/holidays/')); assert.ok(days.length > 5);

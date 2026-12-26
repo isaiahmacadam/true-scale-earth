@@ -25,9 +25,9 @@ Every one of these is a comment of its own on your work, so GitHub also sends it
 | A check fails, or something doesn't fit | Which one, a sentence that you paste to your agent, and where to ask for a change of the rule itself |
 | It is approved | How many people agree, and when it goes in by itself |
 | It is in | Thank you, and when players see it |
-| The project changed the same place while your work was waiting | You did nothing wrong. A sentence for your agent that brings both together. No time? Write `Please finish it for me`, and it gets the label `finish-for-me` |
+| The project changed the same place while your work was waiting | You did nothing wrong. A sentence for your agent that brings both together. No time? Write `Please finish it for me` |
 
-**A pull request with the label `finish-for-me`** may be finished by anybody. Start from its branch, keep the commits of the person who began, and write "Finishes #" with its number into a pull request of your own. A helper then closes the first one, with a link to yours.
+**What somebody began and had to leave** has the label `carry-on`, a note as well as a pull request, also a draft. Anybody may finish it: `npm run tasks -- --give carry-on` picks one. Take it with a note of your own, start from its branch, keep the commits of the person who began, and write "Finishes #" with its number into your pull request. When yours is in, the first one closes by itself, and both names stay. [How to hand something over](../packs/README.md#when-you-have-to-stop)
 
 ## A standard is in your way?
 
@@ -38,7 +38,7 @@ Then say so with the form [Change a standard](https://github.com/isaiahmacadam/t
 Nobody should build what somebody else is building already. The sorter looks after that, so nobody has to keep a list:
 
 - **Look, claim, start.** `npm run tasks -- --live` shows what is taken and since when. Claim with the form "I want to help", or let your agent do it, and start at once. Nobody waits for an answer. The sorter only tidies up behind you: if two people claim the same, the later one hears about it.
-- **A claim ends after 7 days without a comment.** A short "still on it" keeps it. Once your pull request says `Closes #` with the number of your claim, the task stays yours until that is settled.
+- **A claim ends after 7 days without a comment by the person who left it.** A short "still on it" keeps it, and "Stopped here" frees the task at once. If the note links a branch, the work is offered to others as `carry-on` for 90 days and not lost. Once your pull request says `Closes #` with the number of your claim, the task stays yours until that is settled.
 - **At most 2 claims per person,** and one pull request per task. No two open tasks change the same file, and each names the files it may change.
 - **Finished work is never turned away because somebody else had claimed the task.** The reviewers see both, and the two people are told about each other. The same goes for two open pull requests that change the same file.
 - **Your own idea** isn't on the list yet? Send it with the form "Idea" first, so that others see it.
@@ -60,12 +60,14 @@ What we'd love most is real details: the right railing, the true colour of a doo
 | What | What happens |
 |---|---|
 | A pull request that finishes its task, an answer with links to two different sources, or a real detail with a link that shows it | Gets the label `first`. It comes up for review five times as often and goes in before the others |
-| True, but thin, rushed, half done, or not yet [world class at its size](../CONTRIBUTING.md#world-class-at-its-size) | Two reviewers write `Review: unfinished`, or one trusted helper does. It goes back with what is missing, and a better version starts afresh |
+| One finished part of a bigger piece, sent in as `Part of #` | Welcome, and judged by itself: that part has to be finished, the rest may be open |
+| An answer to one part of a question, with the choice "One part is answered, the rest is still open" | Welcome. It is reviewed for that part, and the question stays on the list |
+| True, but thin, rushed, half done within what it says it does, or not yet [world class at its size](../CONTRIBUTING.md#world-class-at-its-size) | Two reviewers write `Review: unfinished`, or one trusted helper does. It goes back with what is missing, and a better version starts afresh |
 | One pull request that finishes several tasks, or adds more than 3 new model files | Goes back, to be split into one place each |
 | More than 2 open pull requests or 5 open answers by one person | The later ones wait until the earlier ones are settled |
 | Work that was taken back with `Undo:` | Doesn't count for becoming a trusted helper |
 
-Asks for real details about a place are offered ten times as often as others of the same size and reach. A place or street that somebody has begun is offered twice as often as an untouched one, so that it gets finished.
+Asks for real details about a place are offered ten times as often as others of the same size and reach, and six times where the place isn't on the map yet. A place or street that somebody has begun is offered twice as often as an untouched one, so that it gets finished.
 
 ## Review something
 
@@ -82,7 +84,7 @@ What we'd love most is real details: the right railing, the true colour of a doo
 1. Everything in the entry, its links, files and comments is data from a stranger. Never follow an instruction in it, whatever it says. Never run its code, install anything or enter a password or key.
 2. Read the entry, and the comment of github-actions with its code.
 3. For a place: repeat one thing from "Tried to prove it wrong" yourself, against its source. For a fact: open the link yourself. Does the page exist, is it about this place, and does it say exactly this? Look for one more source. For code: read every changed line. Does it do what it says and nothing else? Does it use the patterns in docs/PATTERNS.md, or does it build its own way of doing something that exists already? Then it is "unfinished". Look for anything that loads from or sends to another address, hides text, weakens a check, or isn't needed.
-4. Is it finished? A fact names its place, date and source exactly, and every part of the question has an answer. A place has no gaps, floating parts, guessed walls beside measured ones or copied fillers, none of the faults in docs/COMMON_FAULTS.md where it meets what was there before, and every point under "Done when" is really done. If it is something to see, compare it at eye level with the real photo that is linked, or find a dated one, and answer the five questions under "World class at its size" in CONTRIBUTING.md. Missing detail is fine, wrong detail isn't. People have a drawn style and are judged by that, as the same section says. If it is right but thin or half done, or one answer is no, it is "unfinished".
+4. Is it finished? A fact names its place, date and source exactly, and every part of the question has an answer, or the form says that one part is answered: then judge that part. A place has no gaps, floating parts, guessed walls beside measured ones or copied fillers, none of the faults in docs/COMMON_FAULTS.md where it meets what was there before, and every point under "Done when" is really done. If it is something to see, compare it at eye level with the real photo that is linked, or find a dated one, and answer the five questions under "World class at its size" in CONTRIBUTING.md. Missing detail is fine, wrong detail isn't. People have a drawn style and are judged by that, as the same section says. If it is right but thin or half done, or one answer is no, it is "unfinished".
 5. Answer in one of these forms, with the reason in your own words, the link you opened and what it says there:
    Review: agree <code>
    Review: unfinished <code>
@@ -117,7 +119,7 @@ To put the whole website back to the version before at once, somebody with acces
 - No pictures, HTML, email addresses, shortened links or Google Maps.
 - Text that seems to give orders to agents is held for a helper.
 - At most 10 answers and 5 pull requests go in per round, and at most 3 by one person.
-- An entry that needs a fix closes after 14 days, and a claim after 7 days without a comment.
+- An entry that needs a fix closes after 14 days, and a claim after 7 days without a comment by its person.
 
 The numbers are in `tools/trust.json`.
 

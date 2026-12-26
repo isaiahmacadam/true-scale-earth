@@ -38,3 +38,27 @@ test('an automatic walk or ride never swings the view, with even pictures and wi
     assert.ok(fast < most, said); assert.ok(jumps <= minutes, said); assert.ok(looks > .3, said); assert.ok(gone > minutes * .8, said);
   }
 });
+// Isaiah, 2026-12-25: "The autopilot mode ... doesn't seem to be that aware of vehicles? ... just noticed it crash into the back of a van"
+test('it sees a waiting van, a red light and somebody who stands in the way', async () => {
+  globalThis.matchMedia ??= () => ({ matches: false }); const [{ parse }, { Network }, { Rider }, { CAR_SIZE }, { gunzipSync }, { readFileSync }] = await Promise.all(['../src/city/format.js', '../src/life/network.js', '../src/play/rider.js', '../src/world/cars.js', 'node:zlib', 'node:fs'].map((f) => import(f)));
+  const b = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url))), net = new Network(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength))), at = {}, long = net.edges.filter((e) => !e.inner && !e.dead && !e.deck && e.stop > 110 && e.kmh <= 50), straight = (e) => { const s = [40, 70, 100].map((d) => { e.line.at(d, 0, at); return at.a; }); return Math.abs(s[0] - s[2]) < .03 && Math.abs(s[0] - s[1]) < .03; };
+  const ride = (e, see, seconds, each) => {
+    const k = e.lanes - 1; e.line.at(30, net.lane(e, k), at); const r = new Rider({ near: () => [], wallsNear: () => [], man: { extent: [-1e5, -1e5, 1e5, 1e5] } }, { ground: () => 0, surface: () => 0 }); r.place(at.x, at.y); r.a = at.a;
+    const p = new Autopilot(r, { ...w.man, finds: [], quays: [] }, net, see), inp = controls(); p.start(); let hard = 0; for (let t = 0; t < seconds; t += 1 / 30) { see.clock += see.runs ? 1 / 30 : 0; const v = r.v; p.drive(1 / 30, inp); r.update(1 / 30, inp); hard = Math.max(hard, (v - r.v) * 30); each(r, t, e); } return { r, p, hard };
+  };
+  // a delivery van waits in the lane, and drives on after 20 seconds
+  for (const e of long.filter((e) => e.sig < 0 && e.lanes === 1 && straight(e)).slice(0, 4)) {
+    e.line.at(80, net.lane(e, 0), at); const van = { x: at.x, y: at.y, z: 0, a: at.a, v: 0, l: 5.6, kind: 3, wait: 9, why: 'line', acc: 0, e, s: 80, nose: 2, halt: null }, see = { cars: [van], people: [], clock: 0 }; let least = 99, stood = 0;
+    const { r } = ride(e, see, 40, (r, t) => { if (t < 20) { least = Math.min(least, Math.hypot(r.x - van.x, r.y - van.y) - van.l / 2 - .8); if (r.v < .05 && t > 5) stood += 1 / 30; } else see.cars = []; });
+    assert.ok(least > .4 && least < 4, `${least.toFixed(1)} m left behind the van`); assert.ok(stood > 4, `stood ${stood.toFixed(0)} s`); e.line.at(80, net.lane(e, 0), at); assert.ok((r.x - at.x) * Math.cos(at.a) + (r.y - at.y) * Math.sin(at.a) > 0 || Math.hypot(r.x - at.x, r.y - at.y) > 20, 'it rides on afterwards');
+  }
+  // a red light that stays red
+  for (const e of long.filter((e) => e.sig >= 0 && straight(e)).slice(0, 4)) {
+    let clock = 0; while (net.light(e.sig, e.phase, clock)[0] !== 2) clock++; const see = { cars: [], people: [], clock }; let most = -99;
+    const { r, hard } = ride(e, see, 45, (r) => { e.line.at(e.stop, net.lane(e, e.lanes - 1), at); most = Math.max(most, (r.x - at.x) * Math.cos(at.a) + (r.y - at.y) * Math.sin(at.a) + .8); }); assert.ok(most < 0 && most > -3, `${most.toFixed(1)} m past the line`); assert.ok(r.v < .1); assert.ok(hard < 5);
+  }
+  // somebody stands on the line that it follows
+  for (const e of long.filter((e) => e.sig < 0 && e.lanes === 1 && straight(e)).slice(0, 4)) {
+    e.line.at(70, net.lane(e, 0), at); const who = { x: at.x, y: at.y, z: 0, a: 0, v: 0, ox: 0, oy: 0, still: true }; let least = 99; const { r } = ride(e, { cars: [], people: [who], clock: 0 }, 25, (r) => { least = Math.min(least, Math.hypot(r.x - who.x, r.y - who.y)); }); assert.ok(least > .7, `${least.toFixed(2)} m`); assert.ok(Math.hypot(r.x - who.x, r.y - who.y) > 8, 'past them');
+  }
+});

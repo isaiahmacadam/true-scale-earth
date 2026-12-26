@@ -48,9 +48,13 @@ export class Rider {
     return z;
   }
 
-  gather() {                                           // parked cars, traffic and street furniture close enough to touch
-    const b = []; for (const t of this.city.near(this.x, this.y, 12)) { for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const k = LOW[o[i + 4]]; if (k && Math.abs(o[i] - this.x) < 12 && Math.abs(o[i + 1] - this.y) < 12) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: k[0], w: k[1], h: k[2] }); } for (let i = 0, o = t.cars; i < o.length; i += 5) if (Math.abs(o[i] - this.x) < 12 && Math.abs(o[i + 1] - this.y) < 12 && isParked(o[i + 4], this.city.parked ?? 1)) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: CAR_LENGTH[carKind(o[i + 4])] / 2, w: .95, h: CAR_TOP[carKind(o[i + 4])], car: true }); }
-    this.boxes = b.concat(this.obstacles); this.gx = this.x; this.gy = this.y;
+  // parked cars and street furniture within so many metres
+  things(R) {
+    const b = []; for (const t of this.city.near(this.x, this.y, R)) { for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const k = LOW[o[i + 4]]; if (k && Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: k[0], w: k[1], h: k[2] }); } for (let i = 0, o = t.cars; i < o.length; i += 5) if (Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R && isParked(o[i + 4], this.city.parked ?? 1)) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: CAR_LENGTH[carKind(o[i + 4])] / 2, w: .95, h: CAR_TOP[carKind(o[i + 4])], car: true }); }
+    return b;
+  }
+  gather() {                                           // what is close enough to touch, traffic too
+    this.boxes = this.things(12).concat(this.obstacles); this.gx = this.x; this.gy = this.y;
   }
 
   // A boat takes along who stands on it, also through a jump

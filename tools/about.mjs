@@ -15,8 +15,8 @@ export const NOW = {
   simple: 'It is drawn in simple shapes, as you see it from far away. What can go in today: a real detail, a photo link, or an answer.',
   done: 'It is finished. What is wrong or has changed there since then helps most.',
   city: 'This city is on the map already, so better what is there, or take one of its neighbourhoods.',
-  first: 'It is open for building, and it begins with a check of its open data. The first streets follow at once.',
-  check: 'A new city begins with a check of its open data, and that can go in today. The streets follow once the city is open for building.',
+  check: 'It is open, and it begins with a check of its open data. That fits in one session and can go in today, and the first streets may follow as soon as it is accepted. A new city shows only on your own computer until its core is recognisable. How, step by step: docs/BUILD_A_CITY.md',
+  checked: 'Its data is checked, so its first streets can be built, in four parts. It shows only on your own computer until its core is recognisable. How, step by step: docs/BUILD_A_CITY.md',
 };
 
 // the middle of what an ask is about, if it names a point on the map
@@ -33,7 +33,7 @@ export function about(name, { regions, tasks, spots: named = [], held = new Map(
   const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [];
   if (!words) return { places: [], tasks: [] };
   for (const c of cities) {
-    if (has(c.name, words) || has(c.id, words)) found.push({ id: c.id, name: c.name, now: NOW[c.state !== 'idea' ? 'city' : c.building ? 'first' : 'check'] });
+    if (has(c.name, words) || has(c.id, words)) found.push({ id: c.id, name: c.name, now: NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || 'city'] });
     for (const p of c.places || []) if (has(p.name, words) || has(p.id, words)) found.push({ id: `${c.id}/${p.id}`, name: `${p.name}, ${c.name}`, now: NOW[p.state], border: p.border });
   }
   for (const s of named) if (has(s.name, words) && !found.some((f) => has(f.name, plain(s.name.split(',')[0])))) found.push({ id: s.id, name: s.name, now: NOW['under-way'], at: s.at });
