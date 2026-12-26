@@ -25,7 +25,9 @@ def wrong_place(c):
     from pyproj import CRS, Geod, Transformer
     from pyproj.exceptions import CRSError
     todo = [k for k, v in c.items() if "TODO" in json.dumps(v)]
-    if todo: return [f"still marked TODO: {', '.join(todo)}"]
+    if todo:      # half filled in: say what is missing, and check what is there already
+        said = [f"still marked TODO: {', '.join(todo)}"]
+        return said if set(todo) & {"crs", "origin", "extent", "bbox", "where"} else said + [w for w in wrong_place({**c, **{k: None for k in todo}}) if w.split(":")[0] not in todo]
     try: crs = CRS(c["crs"])
     except CRSError: return [f"crs: {c['crs']} is not a map system"]
     out = []
@@ -50,7 +52,7 @@ def wrong_place(c):
     try:
         from zoneinfo import ZoneInfo; ZoneInfo(c["where"]["tz"])
     except Exception: out.append(f"where: {c['where'].get('tz')} is not a time zone, it looks like America/Vancouver")
-    if len(str(c.get("heights", ""))) < 4 or re.search(NOT_SEA, str(c["heights"]), re.I): out.append("heights: must name the system above sea level that they are measured from, such as CGVD2013 or EGM2008. Heights above an ellipsoid (WGS 84, plain GPS) can be 100 m off")
+    if len(str(c.get("heights") or "")) < 4 or re.search(NOT_SEA, str(c["heights"]), re.I): out.append("heights: must name the system above sea level that they are measured from, such as CGVD2013 or EGM2008. Heights above an ellipsoid (WGS 84, plain GPS) can be 100 m off")
     if c.get("drives") not in ("left", "right"): out.append("drives: says on which side of the road people drive there, left or right")
     out += wrong_seasons(c.get("seasons") or {}, c["where"]["lat"])
     if c["where"].get("clock") not in (12, 24): out.append("where: clock says how people there write the time, 12 for 8:33 PM or 24 for 20:33")

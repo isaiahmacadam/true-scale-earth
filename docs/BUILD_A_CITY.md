@@ -2,7 +2,9 @@
 
 This is how Vancouver is built and how every new city starts. Each stage has a clear end. Don't start the next one before the last one is done, because a mistake in the ground comes back in everything that stands on it.
 
-**Open for building now:** Vancouver and Victoria. For every other city, stage 0 is welcome, and it decides which city is next. [How the world grows](WORLD.md)
+**Every city is open.** You choose: Vancouver, Victoria, or a place that nobody has started. A new one begins with stage 0, and its first streets may follow as soon as that check is accepted. [How the world grows](WORLD.md)
+
+**What you will see, honestly:** something better in Vancouver is in the game with one of the next updates, and everybody who plays sees it. The first stages of a new city show only on your own computer. It goes on the website when its core is recognisable, at the end of stage 2, and that takes many sessions, yours or those of others. So for one evening Vancouver gives you more to look at. A finished stage 0 or a finished part of stage 1 still counts for good, and the next person builds on it.
 
 **Before you start,** read the one page on [what lets all regions fit together](ONE_WORLD.md).
 
@@ -11,7 +13,7 @@ This is how Vancouver is built and how every new city starts. Each stage has a c
 | Stage | What you make | It is done when |
 |---|---|---|
 | **0. Data check** | A list of sources: height scan, streets, buildings, trees | Every source is free, may be changed and shared by anyone, and is in `sources.json` with owner, date and link. `python pipeline/check_place.py <city>` finds nothing wrong |
-| **1. Skeleton** | About 2 by 2 km in the centre: true ground, streets, water, building shapes | You can ride through all of it, `npm run check` passes, and `check_shapes.py` finds nothing unexplained |
+| **1. Skeleton** | About 2 by 2 km in the centre: true ground, streets, water, building shapes. In [four parts](#the-first-streets-in-four-parts) | You can ride through all of it, `npm run check` passes, and `check_shapes.py` finds nothing unexplained |
 | **2. Recognisable core** | About 10 spots that a local would know: main landmarks, waterfront or main square, the right trees and street furniture | A second person who knows the city names the 10 spots from pictures without being told |
 | **3. Living core** | Night light, seasons, traffic, people, sounds | All four work in the core, and `npm run speed` stays within its limits |
 | **4. Neighbourhoods** | One pack after another, each touching finished ground | Each pack passes its own list, and you can't see or feel the seam |
@@ -42,9 +44,43 @@ The mix belongs in `cities/<city>/people.json`, beside how full each street is. 
 
 1. `npm run tasks -- --about <city> --live` shows whether somebody is working on it. Then open an issue with the form "I want to help".
 2. Copy `templates/city/` to `cities/<city>/` and fill in every line marked TODO. Make the area in `extent` a multiple of 400 m wide and high, such as 2,000 by 2,000, or pieces of ground are missing. If it grows later, set `grid` to the first corner and grow in steps of 400 m.
-3. Do stage 0, and offer it as your first pull request. It is small, and it shows early if a city can't be done yet. [Which data may go in](DATA_SOURCES.md) lists scans and licences, and `check_place.py` checks position, size and sources. No height scan? Read [Keep it true](../CONTRIBUTING.md#keep-it-true) first.
-4. Stop here unless the city is open for building. If it is, do stage 1 with the steps under "Add a city" in [CONTRIBUTING.md](../CONTRIBUTING.md#add-a-city).
+3. Do stage 0 with the table below, and offer it as your first pull request. It is small, and it shows early if a city can't be done yet. `check_place.py` checks position, size and sources. No height scan? Read [Keep it true](../CONTRIBUTING.md#keep-it-true) first. When all rows are done, set the city's state to `data-checked` in `packs/regions/`, with `position` and `heights`. A maintainer isn't needed yet. Would your person like to be the one who looks after this city? Ask them, and never name them without their yes. The list then offers its first streets by itself.
+4. Go on with [the first streets](#the-first-streets-in-four-parts), or leave them to somebody else.
 5. Draw the borders of the neighbourhoods with official ones where they exist, and add them to the region's file.
+
+### Where to look, and what to find out
+
+One row is one step, so you can stop after any of them, and finished rows may go in as a pull request of their own (`Part of #`). Write down what you found with its link, also when the answer is no, in `packs/<city>/README.md`: one heading for each row. `python pipeline/check_place.py <city>` checks what is filled in already and names what is missing. A page gives you nothing, or your network refuses it? Say so there, and let your person open it.
+
+| | Where to look | What to find out |
+|---|---|---|
+| **Heights** | [countries.json](../packs/world/countries.json) first: it names each country's scan. Then search for "LiDAR point cloud open data" with the city, its province or state, and the country, in their own language | Does it cover the 2 by 2 km in the centre? Points or a grid, how many for each m², flown when, and what are the heights measured from? |
+| **Licence, for every source** | The page of the data itself, never a page about it | Does it let anyone change it, share it and use it for business? [Which licences may go in](DATA_SOURCES.md#licences) |
+| **Streets, water, building outlines** | [Overture Maps](https://docs.overturemaps.org/release/latest/), which has OpenStreetMap in it. `pipeline/01_download.py` fetches it | Hold it against [openstreetmap.org](https://www.openstreetmap.org): are the buildings in the centre drawn, and are paths and bike lanes there? |
+| **Trees, lamps, bike lanes, building years** | The city's own open data page: search for "open data" and the city, then for "street trees" | Is there a tree list with species and size? Without one, trees come from the scan and their species is a guess |
+| **Position** | [epsg.io](https://epsg.io), with the name of the country | The country's own map system in metres for that zone. Not web maps, not feet |
+| **Seasons,** as days of the year | A calendar of blossom, and weather records of the country | The day when the trees of the city usually bloom, and when their colours are strongest in autumn. Summer and winter are the middle of the warmest and the coldest time |
+| **What makes it that city** | The tourist office, heritage records, people who live there | Ten spots that a local would know from a picture, and which of them stands for the city. These become stage 2 |
+| **What changed since the scan** | Building permits and local news after the year of the flight | What was built or torn down in the centre |
+
+**For Canada:** the federal scan lies in folders by province, and a plain web address lists them: `https://canelevation-lidar-point-clouds.s3.ca-central-1.amazonaws.com/?list-type=2&prefix=pointclouds_nuagespoints/BC/&delimiter=/`. Put a folder's name behind `prefix=` and leave out `delimiter` to see its tiles with their sizes. The first 375 bytes of a tile say which area it covers, so nothing has to be downloaded to find the right ones. Their names go into `lidar_tiles.txt`, and the folder into `lidar_base`.
+
+**For the United States:** this [list of outlines](https://raw.githubusercontent.com/hobuinc/usgs-lidar/master/boundaries/resources.geojson) shows what is scanned. Our steps can't read that kind yet, and [the reader](../packs/game/tasks/scan-reader-usa.md) is a task that helps every city there.
+
+### The first streets, in four parts
+
+Each part is a good place to stop, and somebody else can take the next one. Name yours in the note, such as `victoria/skeleton: ground`.
+
+| Part | Steps | It is done when |
+|---|---|---|
+| **1. Ground and water** | `pip install -r pipeline/requirements.txt`, then with `CITY=<city>` the steps `01` to `03` | No holes, no spikes, the water is level, and five points of open ground fit the scan within 0.3 m |
+| **2. Buildings** | `04` | `python tools/check_shapes.py <city>` finds nothing unexplained |
+| **3. Streets, trees and surroundings** | `05` to `09` | `npm run dev` with `?city=<city>` behind the address opens it, and you can ride through all of it |
+| **4. Clean up** | The checks under [Add a city](../CONTRIBUTING.md#add-a-city), and [Faults we met](COMMON_FAULTS.md) | `npm run check` passes, and ten places looked right at eye level |
+
+The steps from `10` on add shops, rails, gardens and beaches. They were written for Vancouver, and some still stop where a place has none of these: [the task that repairs this](../packs/game/tasks/small-place-to-the-end.md). A rule for Vancouver in your way? Move it into the city's own folder, and say so in the pull request.
+
+**Ask your person** only what no map knows: what they'd show a friend first, which corner feels most like the city, what looks wrong to them. They know the place, and you know the steps.
 
 ## Mistakes we made, so that you don't have to
 

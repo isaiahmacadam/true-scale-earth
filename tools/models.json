@@ -116,7 +116,8 @@
   "trees": {
     "name": "Trees",
     "files": [
-      "src/world/trees.js"
+      "src/world/trees.js",
+      "src/world/branches.js"
     ],
     "must": "The shapes in SHAPES keep their order. A tree is stretched to its measured height and width. Leaves turn, fall and bloom with the date, and the far version is photographed from the near one inside the game.",
     "near": 0,

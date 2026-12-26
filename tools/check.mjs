@@ -17,7 +17,7 @@ import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
 import { commitsOf, misspelt, privateCommits, privateIn, textOf } from './private.mjs';
-import { limitsOf } from './limits.mjs';
+import { built, limitsOf } from './limits.mjs';
 import { knownFaults, noWorse } from './known-faults.mjs';
 import { incomplete, readExceptions } from './exceptions.mjs';
 import { readAll, regions, wrongPacks, wrongRegions, wrongTasks } from './tasks.mjs';
@@ -67,7 +67,6 @@ const berths = spawnSync(process.execPath, ['tools/find-berths.mjs'], { encoding
 // 4. every city: who made it and how sure we are, sources, size and roads
 const cities = readdirSync('cities').filter((c) => !c.startsWith('area-') && existsSync(`cities/${c}/city.json`)), places = json('public/places.json');
 for (const city of cities) {
-  const LIMIT = limitsOf(city);
   const dir = `cities/${city}`, data = `public/data/${city}`, conf = json(`${dir}/city.json`), missing = [];
   const sources = existsSync(`${dir}/sources.json`) ? json(`${dir}/sources.json`) : [];
   if (!sources.length) missing.push('sources.json is missing or empty');
@@ -80,6 +79,8 @@ for (const city of cities) {
   for (const m of own) if (!/\b(source|scan|lidar|openstreetmap|own design)\b/i.test(readFileSync(`${dir}/models/${m}`, 'utf8').slice(0, 900))) missing.push(`models/${m} doesn't say where its facts come from`);
   report(!missing.length, missing.length ? `${city} sources: ${missing.join('; ')}` : `${city}: ${sources.length} sources and ${own.length} models say where they come from`);
 
+  if (!built(city)) { console.log(`      ${city}: only its data is checked so far, so there is no map to look at. Its position and sources: python pipeline/check_place.py ${city}`); continue; }
+  const LIMIT = limitsOf(city);
   const unsure = places[city] ? problems(city, places[city], { scan: !!conf.lidar_base, sources: sources.map((s) => s.name) }) : [`${city} is not in public/places.json`];
   report(!unsure.length, unsure.length ? `certainty: ${unsure.join('; ')}` : `${city}: ${places[city].areas.length} area(s) say how sure we are and who made them`);
   // colours and styles that a person set need photo links from at least two photographers

@@ -82,9 +82,9 @@ const get = (screen, age) => result.find((r) => r.screen === screen && r.age ===
 for (const kind of kinds) {
   const m = MODELS[kind]; page += `<h2>${esc(m.name)}</h2><p>${esc(m.must)}</p>`;
   for (const screen in SCREENS) for (const name of Object.keys(get(screen, 'new').out[kind])) {
-    const a = get(screen, 'old').out[kind][name], b = get(screen, 'new').out[kind][name], most = b.scene ? 0 : m.most?.[name.startsWith('far') ? 'far' : 'near'], over = most && b.triangles > most; if (over) bad++;
+    const a = get(screen, 'old').out[kind][name], b = get(screen, 'new').out[kind][name], most = b.scene ? 0 : m.most?.[name.startsWith('far') ? 'far' : 'near'], over = most && b.triangles > most, was = over && a.triangles > most && b.triangles <= a.triangles; if (over && !was) bad++;           // a kind that was over the limit before isn't your doing, as long as it doesn't grow
     const row = (s) => `<figure><img src="${s.picture}" alt=""><figcaption>${n(s.triangles)} triangles, ${n(s.calls)} draw calls</figcaption></figure>`;
-    page += `<h3>${esc(screen)}: ${esc(name)}${over ? ` <b>over the limit of ${n(most)} triangles</b>` : ''}</h3><div>${row(a)}${row(b)}</div>`; table += `| ${m.name} | ${screen} | ${name} | ${n(a.triangles)} | ${n(b.triangles)}${over ? ` (limit ${n(most)})` : ''} | ${n(a.calls)} | ${n(b.calls)} |\n`;
+    page += `<h3>${esc(screen)}: ${esc(name)}${over ? ` <b>over the limit of ${n(most)} triangles</b>` : ''}</h3><div>${row(a)}${row(b)}</div>`; table += `| ${m.name} | ${screen} | ${name} | ${n(a.triangles)} | ${n(b.triangles)}${over ? ` (limit ${n(most)}${was ? ', and it was over before: getting below it is part of making it better' : ''})` : ''} | ${n(a.calls)} | ${n(b.calls)} |\n`;
   }
 }
 const errors = result.filter((r) => r.age === 'new').flatMap((r) => r.errors); if (errors.length) { bad++; page = `<p><b>The game reported an error: ${esc(errors[0])}</b></p>` + page; }

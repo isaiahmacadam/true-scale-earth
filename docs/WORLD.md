@@ -24,9 +24,9 @@ One of these finished to the end helps more than ten that are half done. Don't s
 | | Where |
 |---|---|
 | Facts, photo links, reviews, data checks | Everywhere, except where making maps is against the law ([why](DATA_SOURCES.md#where-we-dont-work)) |
-| Building | Vancouver and Victoria. `"building": true` in `packs/regions/` says so, and a check looks at it |
+| Building | Every city whose data check is accepted: its state in `packs/regions/` is then `data-checked` or later. Vancouver is on the map already, so what you make better there is seen soonest |
 
-Other cities open once these two show that it works. A finished data check decides which is next.
+Whoever helps chooses the place. The project's own builders work on Vancouver for now. `"building": true` in `packs/regions/` marks the cities that the list also asks small questions about, such as their holidays.
 
 ## Before a second city goes online
 
