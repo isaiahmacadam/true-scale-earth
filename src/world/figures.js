@@ -5,7 +5,7 @@
 // table in life/gait.js. 3D made with: Claude Opus 5.6.
 import * as THREE from 'three';
 import { patch, U } from '../core/shared.js';
-import { piece } from '../core/piece.js';
+import { piece } from '../core/piece.js'; import { gently } from '../core/bits.js';
 import { JOINT, ROW, FRAMES, table } from '../life/gait.js';
 
 // what a person can wear or hold, as bits; shapes without a bit belong to everyone
@@ -136,7 +136,7 @@ const CAST = import.meta.env?.VITE_PEOPLE !== 'old';
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
     if (new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());

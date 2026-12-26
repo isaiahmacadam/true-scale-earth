@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { facadeMaterial } from '../core/materials.js';
-import { lampMat } from './far.js';
+import { fit, lampMat } from './far.js';
 import { away, pixel, lighten } from './small.js';
 import { Kit, kitMaterial } from './kit.js';
 import { slim } from './slim.js';
@@ -195,7 +195,7 @@ function part(g, list) {
 }
 
 // takes the coarse land, its boxes and its lamps out of an area
-export function cut({ land, blocks }, [x0, y0, x1, y1]) {
+export function cut({ land, blocks, most }, [x0, y0, x1, y1]) {
   const within = (x, y) => x > x0 && x < x1 && y > y0 && y < y1, g = land.geometry, P = g.attributes.position, I = g.index, keep = [];
   for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!within((P.getX(a) + P.getX(b) + P.getX(c)) / 3, -(P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3)) keep.push(a, b, c); }
   // What is left goes into four shapes, one to each side of the city: small enough for corner numbers of 2 bytes, and those behind you aren't drawn.
@@ -203,7 +203,8 @@ export function cut({ land, blocks }, [x0, y0, x1, y1]) {
   const parts = sides.filter((l) => l.length).map((l) => part(g, l)); land.geometry = parts[0]; land.frustumCulled = true; for (const p of parts.slice(1)) { const m = new THREE.Mesh(p, land.material); m.matrixAutoUpdate = false; land.add(m); } g.dispose();
   const thin = (geo, names, x, y) => { const n = geo.attributes[names[0]].count, left = []; for (let i = 0; i < n; i++) if (!within(x(i), y(i))) left.push(i); if (left.length < n) for (const k of names) { const a = geo.attributes[k], q = a.itemSize, to = new a.array.constructor(left.length * q); left.forEach((i, o) => { for (let e = 0; e < q; e++) to[o * q + e] = a.array[i * q + e]; }); geo.setAttribute(k, new a.constructor(to, q, a.normalized)); } return left; };
   for (const p of land.children) if (p.isPoints) { const a = p.geometry.attributes.position; thin(p.geometry, ['position', 'lamp'], (i) => a.getX(i), (i) => -a.getZ(i)); }
-  for (const m of [...blocks.children]) { const a = m.geometry.attributes.fa, u = m.userData, left = thin(m.geometry, ['fa', 'fs'], (i) => a.getX(i), (i) => -a.getZ(i)); if (left.length === a.count) continue; if (!left.length) { m.geometry.dispose(); blocks.remove(m); continue; } u.ranks = Int32Array.from(left, (i) => u.ranks[i]); u.look = Float64Array.from(left, (i) => u.look[i]); if (u.most !== undefined) u.most = Math.min(u.most, left.length); }
+  for (const m of [...blocks.children]) { const a = m.geometry.attributes.fa, u = m.userData, left = thin(m.geometry, ['fa', 'fs'], (i) => a.getX(i), (i) => -a.getZ(i)); if (left.length === a.count) continue; if (!left.length) { m.geometry.dispose(); blocks.remove(m); continue; } u.ranks = Int32Array.from(left, (i) => u.ranks[i]); if (u.look) u.look = Float64Array.from(left, (i) => u.look[i]); fit(m, blocks.userData.middle); }
+  if (blocks.userData.most !== undefined) most(blocks.userData.most);      // the houses have moved up in their lists, so where each list ends is asked again
 }
 
 // What a pilot meets there: the ground every 10 m, NOWHERE on open water, and how high things stand on it every 20 m

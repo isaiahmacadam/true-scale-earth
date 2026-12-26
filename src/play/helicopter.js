@@ -7,7 +7,7 @@ import { slim } from '../world/slim.js';
 import { U } from '../core/shared.js';
 import { Wake } from '../world/wake.js';
 import { clearGlass } from '../world/site.js';
-import { Craft, FAR, Screen, afar, cast, lamps, shade } from './aircraft.js';
+import { Craft, Screen, afar, cast, lamps, shade } from './aircraft.js';
 import { FAN, MAST, PANEL, REACH, SLATE, body, engine, fan, floats, helicopter, hub, pilots, rotor, saloon, tail } from '../world/helicopter.js';
 
 const DARK = { c: '#17191b', r: .7 }, ALLOY = { c: '#c3c8ca', r: .3, m: .75 }, PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -65,10 +65,11 @@ export class Helicopter extends Craft {
   beam(p, at, way) { const low = p.pitch - .34; way.set(Math.cos(p.a) * Math.cos(low), Math.sin(low), -Math.sin(p.a) * Math.cos(low)).normalize(); at.set(p.x + Math.cos(p.a) * 2.4, p.z + .8, -p.y - Math.sin(p.a) * 2.4, 9 * this.landing(p)); }
 
   // nobody on board: the rotor runs down, and on water it rocks a little
-  rest(dt) { this.t += dt; this.detail(this.spin > .5 || U.uEye.value.distanceTo(this.g.position) < FAR); this.turn(0, dt); const k = +!this.still; this.g.rotation.x = Math.sin(this.t * 1.1) * .012 * k; this.g.rotation.z = Math.sin(this.t * 1.4) * .008 * k; this.shade.visible = false; this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
+  busy() { return this.aboard || this.spin > .5; }
+  rest(dt) { this.t += dt; this.aboard = false; this.turn(0, dt); const k = +!this.still; this.g.rotation.x = Math.sin(this.t * 1.1) * .012 * k; this.g.rotation.z = Math.sin(this.t * 1.4) * .008 * k; this.shade.visible = false; this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
 
   pose(p, dt) {
-    const g = this.g, f = p.fl; if (f) this.detail(true, true); this.t += dt; g.position.set(p.x, p.z, -p.y); g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); if (!f) return;
+    const g = this.g, f = p.fl; if (this.aboard = !!f) this.detail(true, true); this.t += dt; g.position.set(p.x, p.z, -p.y); g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); if (!f) return;
     this.turn(f.power, dt); const k = Math.min(1, dt * 8), to = (o, a, v) => { o.rotation[a] += (v - o.rotation[a]) * k; }; to(this.stick, 'z', clamp(-f.tipV * .10 - f.tip * .25, -.3, .3)); to(this.stick, 'x', clamp(f.bankV * .10 + f.bank * .2, -.3, .3)); to(this.lever, 'z', (f.gas - .4) * .5);
     this.disc.rotation.z = -clamp(f.tipV * .05, -.05, .05); this.wash(p, dt); this.wake.update(p, dt); cast(this.shade, p); this.shine(p);
   }

@@ -5,8 +5,10 @@ import { U } from '../core/shared.js';
 import { kitMaterial } from '../world/kit.js';
 import { slim } from '../world/slim.js';
 
-// From far away: one shape in one draw call, in the colour of its coat
-export const FAR = 240;                                // m, from here on it is enough
+// From far away: one shape in one draw call, in the colour of its coat.
+// FAR: m, from here on it is enough. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees. Below 48 go long lenses of the photo mode, the tour behind the title (38), and very wide screens (37 at 32:9)
+const FAR = 240;
+const FOOT = 1 / Math.tan(Math.PI * 32 / 180), LONG = 1 / Math.tan(Math.PI * 24 / 180);
 let mat = null;
 export function afar(geo, tone) {
   const m = new THREE.InstancedMesh(slim(geo), mat ||= kitMaterial({ key: 'small', slim: true }), 1), t = new THREE.InstancedBufferAttribute(new Float32Array(4).fill(1), 4), c = new THREE.Color(); m.setMatrixAt(0, new THREE.Matrix4()); geo.setAttribute('tone', t); m.castShadow = m.receiveShadow = true;
@@ -16,7 +18,11 @@ export function afar(geo, tone) {
 // A machine that is simple from afar. What it looks like close up is put together only when somebody comes near, one step on every
 // picture, or all at once for somebody who gets in: `steps` are the functions that do it, `made` runs after the last one.
 export class Craft {
-  steps = []; whole = false;
+  steps = []; whole = false; simple = FAR; aboard = false;
+  // it is never simple while somebody uses it
+  busy() { return this.aboard; }
+  // Once a picture, also while everything stands still for a photo. A long lens brings it closer: there it keeps its details until it is as small on the screen as it is from `simple` metres on foot
+  look(camera) { const k = camera.projectionMatrix.elements[5]; this.detail(this.busy() || camera.position.distanceTo(this.g.position) < this.simple * (k > LONG ? k / FOOT : 1)); }
   detail(on, now = false) {
     while (on && this.steps.length) { this.steps.shift()(); if (!this.steps.length) { this.whole = true; this.made?.(); this.view(!!this.first); } if (!now) break; }
     on &&= this.whole; this.near.visible = on; this.far.visible = !on;

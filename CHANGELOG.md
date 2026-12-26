@@ -15,11 +15,16 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - A key or finger still down when the map, a pause or a report opens does nothing more until you press again. It used to go on behind it.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
+- The seaplane and the helicopter get their full detail in photo mode as well when you zoom in or fly up to them. While the game stood still they kept their simple shape from afar.
 - Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
 - Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
 - If even the lightest graphics are too slow, the game now draws 720 instead of 900 lines during the ride. That is a little softer, but faster. A resolution you picked yourself stays, and during a pause the game tries once to bring back 900 lines.
+- Fewer short stops in the first minutes of a ride, above all on phones. A landmark that arrives while you ride is put up a little at a time, and no longer makes the game draw up all distant trees of the city again. Forest trails, the streets for the traffic, trolley wires and the shapes of people come in small steps too.
+- Grass and trolley wires take less time away from the ride. Both looked at everything around you again and again, though hardly anything had changed.
 - The picture goes out first, and details of buildings and parks are put together while the graphics card draws it. So a new building holds up a picture less often.
 - Buildings you leave behind free up colours for the next neighbourhood.
+- Far views are easier for phones to draw: distant suburbs and the open sea take fewer steps.
+- Distant houses no longer appear or vanish in whole groups as you move. With lighter graphics, some other houses stand there than before: those that look larger from the city centre.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
