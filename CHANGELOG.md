@@ -4,6 +4,9 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
+- G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
+- In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
