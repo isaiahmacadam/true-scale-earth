@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
 - Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.

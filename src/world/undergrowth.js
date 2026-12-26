@@ -53,19 +53,20 @@ export function tuft() { const r = rnd(57), l = []; for (let i = 0; i < 15; i++)
 // a fallen trunk, a metre thick and one metre long when its size is 1
 function log() { const k = new Kit(), bark = { c: '#4b3c2d', r: .97 }; k.cyl(.5, .44, 1, 10, bark, 0, 0, 0, 0, 0, Math.PI / 2); return k.build(); }
 
-// Leaves near the eye, which move in the wind. far: { value: metres } from where on there are none.
-export function leafMaterial(far) {
+// Leaves near the eye, which move in the wind. far: { value: metres } from where on there are none. place: where a corner of a leaf goes, grow_ says how much of it is there.
+// Towards the end of their range they sink into the ground instead of popping up
+const SINK = 'vH = position.y; transformed *= grow_; transformed.x += sin(uTime * 1.6 + ip_.x + uv.x * 2.) * .012 * uv.x * (1. + uRain * 2.);';
+export function leafMaterial(far, { place = SINK, vPars = '', ...more } = {}) {
   return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .7, alphaToCoverage: true }), {
-    key: 'undergrowth', uniforms: { uFar: far }, shadowAt: 'vW + vec3(0., 7., 0.)', vPars: 'attribute vec4 tone; attribute float leaf; uniform float uTime, uRain, uFar; varying vec2 vB; varying vec3 vT; varying float vK, vH;',
-    // towards the end of their range they sink into the ground instead of popping up
-    vMain: 'vB = uv; vK = leaf; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; float grow_ = 1. - smoothstep(uFar * .72, uFar, distance(ip_, cameraPosition)); vH = position.y; transformed *= grow_; transformed.x += sin(uTime * 1.6 + ip_.x + uv.x * 2.) * .012 * uv.x * (1. + uRain * 2.);',
+    key: 'undergrowth', uniforms: { uFar: far }, shadowAt: 'vW + vec3(0., 7., 0.)', vPars: `attribute vec4 tone; attribute float leaf; uniform float ${more.vBegin ? '' : 'uTime, uRain, '}uFar; varying vec2 vB; varying vec3 vT; varying float vK, vH;${vPars}`,
+    vMain: 'vB = uv; vK = leaf; vT = tone.rgb; vec3 ip_ = instanceMatrix[3].xyz; float grow_ = 1. - smoothstep(uFar * .72, uFar, distance(ip_, cameraPosition)); ' + place,
     fPars: 'varying vec2 vB; varying vec3 vT; varying float vK, vH;',
     fColor: `float t_ = vB.x, e_ = abs(vB.y), px_ = fwidth(t_ * 21.), rib_ = smoothstep(.12, .03, e_), shade_ = 1.;
       // a frond: some thirty pairs of narrow leaflets that lean forward, taper to a point and almost touch, and further off the plain outline
       if (vK < .5) { float w_ = (1. - smoothstep(.45, 1., t_) * .94) * smoothstep(0., .14, t_), q_ = e_ / max(w_, .01), f_ = t_ * 30. - q_ * .9, lobe_ = abs(fract(f_) - .5) * 2., half_ = .97 * sqrt(max(0., 1. - q_ * q_ * q_)), far_ = smoothstep(.35, .8, px_ * 1.43); float in_ = e_ < .07 ? 1. : clamp((mix(half_, 1.1, far_) - lobe_) / max(px_ * 2.9, .001) + .5, 0., 1.) * clamp((1. - q_) / max(fwidth(q_), .001) + .5, 0., 1.); if (in_ < .1) discard; diffuseColor.a = in_; shade_ = mix(mix(.55, 1.12, smoothstep(1., .2, lobe_ / max(half_, .05))) * mix(.82, 1.12, fract(floor(f_) * .618)), .85, far_); }
       else if (e_ > sqrt(max(0., 1. - (2. * t_ - 1.) * (2. * t_ - 1.)))) discard;
       diffuseColor.rgb = vT * mix(.62, 1.12, smoothstep(.0, .8, t_)) * mix(1., 1.3, rib_) * shade_; rough_ = mix(.72, .4, uWet); gloss = .35; occ = mix(.35, 1., smoothstep(.0, .7, vH)) * ambient(skyOpen(vW)); occS = occ * .4;`,
-    fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.)), 0.)).xyz);',
+    fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN * (vWN.y < 0. ? -1. : 1.)), 0.)).xyz);', ...more,
   });
 }
 
