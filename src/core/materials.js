@@ -61,14 +61,14 @@ ${WAYS}
         if (dist < 22.) { float near_ = 1. - smoothstep(5., 22., dist), g1 = vnoise(p * 62.), g2 = vnoise(p * 140. + 9.); col *= 1. + ((g1 - .5) * .22 + (g2 - .5) * .26) * near_; col += vec3(.10, .10, .095) * smoothstep(.80, 1., g2) * near_ * .28; r -= smoothstep(.8, .95, g2) * near_ * .15; }
       }
       // a path of asphalt: finer stones than a road, rolled smooth, patched here and there
-      bool trail_ = m == 3 || m == 6, lawn_ = (m == 2 || m == 10) && vert < .5; vec3 path_ = vert < .5 && (lawn_ || trail_ || m == 1 || m == 7 || m == 11 || m == 24) ? paths(p) : vec3(-1.5, 0., 0.);
+      bool trail_ = m == 3 || m == 6, lawn_ = (m == 2 || m == 10) && vert < .5; vec2 edge_ = vec2(0.); vec3 path_ = vert < .5 && (lawn_ || trail_ || m == 1 || m == 7 || m == 11 || m == 24) ? paths(p, edge_) : vec3(-1.5, 0., 0.);
       if (trail_ && vert < .5) {
         trodden(p, dist, path_.x, col, r, wear_); }
 ${TRAIL}
       if (m == 2 || m == 10 || m == 9) col *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p * .021 + 5.));      // hnoise, hfbm: the blades of grass follow the same pattern
       // a lawn: worn, dry, mossy and with clover in places, see turf.js. It is a little uneven, and paving that borders on it is overgrown at its edge
       if (lawn_) { vec4 g_ = turf(p, path_); float near_ = 1. - smoothstep(3., 20., dist), k_ = g_.x, mist_ = smoothstep(uMist.x, uMist.y, dist); if (dist < 30.) { float n_ = vnoise(p * 17.) * .55 + vnoise(p * 43.) * .45; k_ = mix(k_, smoothstep(n_ - .20, n_ + .20, k_), 1. - smoothstep(12., 30., dist)); } col = turfHue(col, p, g_) * mix(.68, 1., smoothstep(3., 16., dist)); if (k_ < 1.) col = mix(soil(p, near_), col, k_); if (mist_ > 0.) { vec3 f_ = colonies(p, g_); col = mix(col, vec3(.62, .60, .54), dot(f_, vec3(.085, 0., .05)) * mist_); col = mix(col, vec3(.60, .38, .02), f_.y * .035 * mist_); } r = mix(.96, r, k_); g_.x = k_; wear_ += (vec2(vnoise(p * 1.3), vnoise(p * 1.3 + 40.)) - .5) * .20; near_ *= 1. - k_; if (near_ > 0.) wear_ += (vec2(vnoise(p * 9.), vnoise(p * 9. + 40.)) - .5) * .5 * near_; }
-      else if (path_.x > -1.4 && path_.x < 1.) col = overgrown(p, dist, path_, col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb);
+      else if (edge_.y > 0.) col = mix(col, overgrown(p, dist, vec3(edge_.x, path_.yz), col, trail_ ? 1. : m == 24 ? .7 : .45, textureLod(uSurf, vec3(p / 2.1, ${L('grass')}), clamp(log2(max(dist, 1.) * .6), 0., 7.)).rgb), edge_.y);
 ${FLOOR}
       // sandstone: the smooth pale cliffs above the seawall, streaked and stained (a lawn holds on a steeper bank); and the dark cobbles on the shore below it
       float crag = m == 9 && N.y < .88 || m == 2 && N.y < .75 ? smoothstep(.76, .62, N.y + (m == 2 ? .13 : 0.) + (vnoise(p * .31 + vW.y * .2) - .5) * .22) * (1. - smoothstep(.05, .3, way_.z)) : 0.; vec3 bump_ = N;
