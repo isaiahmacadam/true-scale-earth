@@ -34,11 +34,20 @@ export function ahead(city, x, y) {
 // Limit the change in drawing distance, in metres per update. A jump starts fresh.
 // Finish a change even if the drone stops moving. While moving, give the usual distance
 // check another tenth of a second per metre travelled, so a steady flight does no extra scans.
-const CHANGE = 12;
-export const waiting = (layer, moved) => !layer.nextRange || U.uTime.value < layer.nextRange + moved * .1;
+const CHANGE = 12, PAUSE = .5;
+export function waiting(layer, moved) {
+  if (layer.nextRange) return U.uTime.value < layer.nextRange + moved * .1;
+  if (!layer.city.high || !moved) return true;
+  // Even a few centimetres can cross the deck cutoff. Each scan replaces at. Check once
+  // more when the distance from that point stays within 2% for half a second.
+  if (layer.watchFrom !== layer.at || Math.abs(moved - layer.progress) > moved * .02) {
+    layer.watchFrom = layer.at; layer.progress = moved; layer.checkAt = U.uTime.value + PAUSE;
+  }
+  return U.uTime.value < layer.checkAt;
+}
 export function steady(layer, last, target, moved) {
   if (!layer.city.high || !last || moved > LEAD || Math.abs(target - last) <= CHANGE) return target;
-  layer.nextRange = U.uTime.value + .5;
+  layer.nextRange = U.uTime.value + PAUSE;
   return last + Math.sign(target - last) * CHANGE;
 }
 

@@ -201,6 +201,40 @@ test('shrubs come into range gradually on a bridge climb and return to street ra
   assert.equal(last, start);
 });
 
+test('landing or hovering short of the next garden update settles at the new height', () => {
+  // From 33 m the last full step ends at 6 m. The remaining 4.3 m cross the deck cutoff.
+  for (const [from, stop] of [[33, 1.7], [38, 1.7], [33, 3], [38, 4], [32.2, 5], [38, 5.5], [15, 6]]) {
+    const expected = bridgeGarden()(0, stop);
+    for (const speed of [9, 18]) {
+      const count = bridgeGarden();
+      let last = count(0, from);
+      for (let h = from - speed / 20; h > stop; h -= speed / 20) {
+        U.uTime.value += .05;
+        last = count(0, h);
+      }
+      for (let i = 0; i < 100; i++) {
+        U.uTime.value += .05;
+        const n = count(0, stop);
+        assert.ok(Math.abs(n - last) <= 15, `stopped at ${stop} m: ${last} to ${n}`);
+        last = n;
+      }
+      assert.equal(last, expected, `${from} to ${stop} m at ${speed} m/s`);
+    }
+  }
+});
+
+test('a slow level flight waits until it stops for one last garden scan', t => {
+  const g = garden(town()), scans = t.mock.method(g.pools.shrub, 'begin').mock;
+  const move = x => { U.uTime.value += .05; g.update(x, 0, 24, 165, .42); };
+  move(0);
+  for (let i = 1; i <= 90; i++) move(i / 20);
+  assert.equal(scans.callCount(), 1);
+  for (let i = 0; i < 15; i++) move(4.5);
+  assert.equal(scans.callCount(), 2);
+  for (let i = 0; i < 40; i++) move(4.5);
+  assert.equal(scans.callCount(), 2);
+});
+
 test('a jump to a bridge starts at the new range, and a hovering camera finishes the change', () => {
   const count = bridgeGarden();
   assert.equal(count(-200, 1.7), 0);
