@@ -63,7 +63,7 @@ test('where rails and floors are is known without building a single board', { sk
 const ink = new Proxy({}, { get: (o, k) => o[k] ?? (() => ink), set: (o, k, v) => { o[k] = v; return true; } }), canvas = () => { const page = globalThis.document; globalThis.document = { createElement: () => ({ getContext: () => ink }) }; return () => { globalThis.document = page; }; };
 function stage(here) {
   const T = { ground: () => 9, deck: () => null, floors: [], addFloor: Terrain.prototype.addFloor, surface: Terrain.prototype.surface, rideable: () => false, built: [] }, W = Object.assign(Object.create(Solid.prototype), { walls: new Map(), built: [] }), scene = new Scene(), trees = { litter: new Litter() }, at = { shrubs: 0 }, undergrowth = { wood: new MeshBasicMaterial(), add: (l) => { at.shrubs += l.length; } };
-  const t = new Trails(), work = t.growing(scene, raw('trails.bin'), { trees, terrain: T, man, city: W, undergrowth, here: () => here, lifted: () => at.rider?.lifted() }), squares = () => [...t.side.squares.values()];
+  const t = new Trails(), work = t.growing(scene, raw('trails.bin'), { trees, terrain: T, man, city: W, undergrowth, here: () => here, lifted: (floors) => at.rider?.lifted(floors) }), squares = () => [...t.side.squares.values()];
   // what one bumps into or stands on belongs to a square that is drawn, and a square that is drawn has all of it
   const honest = (when) => { const ids = new Map(); for (const l of W.walls.values()) for (const w of l) { if (!ids.has(w.id)) ids.set(w.id, new Set()); ids.get(w.id).add(w); } let floors = 0; for (const q of squares()) { const seen = scene.children.includes(q.mesh); assert.equal(ids.get(q.id)?.size ?? 0, seen ? q.walls.length / 6 : 0, `${when}: walls of ${q.id}`); assert.equal(T.floors.filter((f) => q.floors.some(({ poly }) => poly === f.poly)).length, seen ? q.floors.length : 0, `${when}: floors of ${q.id}`); if (seen) floors += q.floors.length; } assert.equal(T.floors.length, floors, when); };
   return { t, T, W, scene, trees, undergrowth, at, work, squares, honest, near: (x, y) => squares().filter((q) => t.side.away(q, x, y) < 230) };
@@ -90,6 +90,12 @@ test('a jump, while the trails are put together or later, builds one square at a
 test('whoever already stands at a lookout when it comes is on its boards at once', { skip }, () => {
   const back = canvas(); try {
     const [x, y] = first('deck'), s = stage([x, y]); whole(s.work); for (const walk of [true, false]) { const r = s.at.rider = new Rider(s.W, s.T); r.walk = walk; r.place(x, y); if (walk) { assert.equal(r.z, 9); s.t.stand(x, y); } else { s.t.update(9e3, 9e3); r.place(x, y); assert.equal(r.z, 9); while (!s.T.floors.length) s.t.update(x, y); } const { z } = s.T.floors.find((f) => x > f.x0 && x < f.x1 && y > f.y0 && y < f.y1); assert.ok(z > 9.1); assert.deepEqual([r.z, r.base, r.floor], [z, z, z]); }
+  } finally { back(); }
+});
+test('a lookout that comes leaves everybody alone who stands somewhere else, also in the middle of a step up', { skip }, () => {
+  const back = canvas(); try {
+    const [x, y] = first('deck'), s = stage([x, y]); s.T.floors.push({ poly: [[x + 30, y - 9], [x + 60, y - 9], [x + 60, y + 9], [x + 30, y + 9]], z: 9.12, slope: null, holes: null, up: 1.6, x0: x + 30, x1: x + 60, y0: y - 9, y1: y + 9 }); whole(s.work);
+    const r = s.at.rider = new Rider(s.W, s.T); r.walk = true; r.place(x + 40, y); r.z = 9.03; r.base = r.floor = 9; s.t.stand(x, y); assert.ok(s.T.floors.length > 1); assert.deepEqual([r.z, r.base, r.floor], [9.03, 9, 9]);
   } finally { back(); }
 });
 test('the marsh enters with its flowers and in the colours of the day', { skip }, () => {

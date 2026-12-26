@@ -111,7 +111,7 @@ export function stand({ walls, floors }, { terrain, city }) { for (const w of wa
 export const plateMaterial = () => patch(new THREE.MeshStandardMaterial({ roughness: .55 }), { key: 'plates', fColor: 'rough_ = .5; occ = ambient(skyOpen(vW)); occS = occ * .6;' });
 
 export class Trailside {
-  // lifted(): called when new floors are there, for somebody who stands where one has come. crowd(shape, material, list): copies of one shape, see marsh.js. here(): where somebody is, so that the shapes around that place are made in steps too, also when somebody jumps meanwhile. Nothing is there before stand()
+  // lifted(floors): called with floors that have just come, for somebody who stands where one of them is. crowd(shape, material, list): copies of one shape, see marsh.js. here(): where somebody is, so that the shapes around that place are made in steps too, also when somebody jumps meanwhile. Nothing is there before stand()
   *growing(scene, d, { terrain, city, leaf, wood, crowd, water, here, lifted }) {
     const all = this.all = yield* lay(d, { terrain, water }); this.scene = scene; this.at = [1e9, 1e9]; this.squares = all.squares; this.wood = kitMaterial({ key: 'small', slim: true });
     const old = crowd(stump(), wood, all.stumps); yield; const young = crowd(sapling(), leaf, all.grow); yield; const down = crowd(trunk(), wood, all.trunks); old.castShadow = down.castShadow = true; this.stumps = all.stumps; young.geometry.attributes.tone.array.forEach((_, i, a) => { if (i % 4 === 0) a.set([.030, .075, .020, 1], i); }); this.plants = [old, young, down]; this.own = { terrain, water, city, lifted }; yield;
@@ -120,7 +120,7 @@ export class Trailside {
   // now it is there. What is still missing around somebody comes with update(), a square in each picture
   stand() { this.scene.add(...this.plants); this.all = null; for (const q of this.squares.values()) if (q.mesh) this.show(q); }
   // The walls and floors of a square come and go with what one sees of it: one that is there before its boards would stop or lift somebody for no reason
-  show(q) { const { city, terrain } = this.own; this.scene.add(q.mesh); q.keys = city.addWalls(q.walls, q.id, 2); if (q.on) terrain.floors.push(...q.on); else q.on = q.floors.map((f) => { terrain.addFloor(f); return terrain.floors.at(-1); }); if (q.on.length) this.own.lifted?.(); }
+  show(q) { const { city, terrain } = this.own; this.scene.add(q.mesh); q.keys = city.addWalls(q.walls, q.id, 2); if (q.on) terrain.floors.push(...q.on); else q.on = q.floors.map((f) => { terrain.addFloor(f); return terrain.floors.at(-1); }); if (q.on.length) this.own.lifted?.(q.on); }
   hide(q) {
     const { city, terrain } = this.own; this.scene.remove(q.mesh); city.dropWalls(q.keys, q.id); if (q.on.length) terrain.floors = terrain.floors.filter((f) => !q.on.includes(f));
     q.mesh.traverse((o) => { o.geometry?.dispose(); if (o.material?.map) { o.material.map.dispose(); o.material.dispose(); } }); q.mesh = q.keys = null;
