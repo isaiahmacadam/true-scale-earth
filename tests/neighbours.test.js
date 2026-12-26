@@ -23,6 +23,19 @@ const things = [...LEFT.values()].flat(), now = { hour: 14, day: 290, rain: 0 },
 const make = (max = 120, o = now, seed = 7, secs = 12) => { for (const w of net.walks) w.done = w.ok = false; const P = new People({ net, city, terrain: T, streets, place, man, seed }); P.max = max; P.set('heavy'); P.feet = new Footwork(P); P.scenes.neighbours = new Neighbours(P); for (let i = 0; i < secs * 30; i++) P.update(1 / 30, you(), o); return P; };
 const cast = (P) => P.scenes.neighbours.groups.flatMap((g) => g.cast.map((p) => [p, g]));
 
+test('a gathering leaves room for crates on the adjoining wall', () => {
+  const P = make(120, now, 7, 1), N = P.scenes.neighbours;
+  const bags = { x: 0, y: 0, a: 0, d: .62, walk: 3.8, half: .6, what: 'bags' };
+  const crates = { x: .74, y: .4, a: Math.PI / 2, half: .6, what: 'crates' };
+  P.free = () => true;
+  // The narrow sidewalk allows a single person sorting the bags.
+  const gather = () => N.gather(bags, [bags], { w: P.near.find(w => w.ok), s: 0 });
+  assert.ok(gather());
+  P.list.pop();
+  LEFT.set('corner', [crates]);
+  try { assert.ok(!gather()); } finally { LEFT.delete('corner'); }
+});
+
 test('people are beside the things along the walls, not in them, and leave 1.8 m of sidewalk free', () => {
   let n = 0; const kinds = new Set(); for (const seed of [7, 21, 99]) {
     const P = make(120, now, seed); n += cast(P).length; for (const [p, g] of cast(P)) {

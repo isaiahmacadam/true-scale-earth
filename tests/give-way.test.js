@@ -126,6 +126,18 @@ test('a new walking party leaves an occupied place for the next attempt', () => 
   assert.equal(P.dogs.length, 1);
 });
 
+test('a walker who coasts past the kerb leaves the crossing queue', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const p = P.add('walk', { ...path, roads: [[30, 40]] }, 29.98, 1);
+  P.may = () => false;
+  p.v = 1.8;
+  P.walk(p, dt, { ghost: true });
+  assert.ok(p.hold > 0);
+  for (let i = 0; i < 5; i++) P.walk(p, dt, { ghost: true });
+  assert.ok(p.s > 30.1);
+  assert.equal(p.hold, 0);
+});
+
 test('a walker waiting at a crossing keeps their place and the next walker queues behind', () => {
   const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 29, 1);

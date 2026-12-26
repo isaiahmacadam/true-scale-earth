@@ -40,6 +40,16 @@ test('a foot that stands stays where it is: straight on, in a curve, starting, s
   }
 });
 
+test('a hop landing just before the next walking footfall keeps its place', () => {
+  const one = new Alone('broad'), { p } = one, frames = 26, v = CLIPS.broad.far / .97;
+  p.phase = (stands('broad').land[0] + 1 - (frames + .5) * DT / .97) % 1;
+  for (let i = 0; i < frames + 30; i++) {
+    p.leap = i < frames ? { t: i * DT, long: (frames - .4) * DT } : null;
+    one.step(v);
+  }
+  assert.ok(one.slides.far[0] < .05);
+});
+
 test('what somebody holds is where the hand is, with and without feet that hold', async () => {
   const { Scenes } = await import('../src/life/scenes.js'); for (const clip of ['stand', 'walk', 'standCup', 'throwDisc']) { const one = new Alone(clip); for (let i = 0; i < 40; i++) one.step(CLIPS[clip].far ? 1.2 : 0); const { p } = one, a = Scenes.prototype.hand(p), live = p.live; p.live = null; const b = Scenes.prototype.hand(p); p.live = live; assert.ok(hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]) < .08, `${clip}: ${a} ${b}`); }
 });
