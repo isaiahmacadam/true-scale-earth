@@ -10,11 +10,25 @@ export const REACH = 2.5, EYES = 1.66, SITTING = .77;      // metres: how near a
 const TIME = 1.1, SIDE = 2.0, ROOM = .75;                  // seconds; how far you can look round, in radians; between two people
 
 const BENCH = { front: .24, fall: 0, back: .25 }, LOG = { front: .24, fall: .09 };      // m: how far the seat goes on in front of whoever sits there, how much lower a round log is by then, and how far behind them the back begins
-// The seats among the objects near a point, as { x, y, z, a, high, half }: on the ground, facing a.
+// What can stand before a seat, where the legs go: object kind -> half its depth and half its length between the ground and the knees, in metres, as it is drawn
+// (tests/legroom.test.js compares them). Some benches of the map stand right behind a low wall, and some logs behind a boulder or a bench: nobody sits there
+export const IN_WAY = { 0: [.28, .87], 1: [.2, .2], 2: [.3, .3], 3: [1.1, 1.95], 4: [.05, .4], 5: [1.15, 3.35], 6: [.25, .3], 7: [.07, .07], 8: [.12, .12], 9: [.15, .15], 10: [.15, .15], 11: [.12, .12], 12: [.55, .6], 13: [.15, .15], 14: [.5, .5], 15: [.05, .05], 16: [.1, 1.05], 17: [.05, 1.05], 18: [.05, 1.05], 19: [.05, 1], 20: [.3, 1], 21: [.21, 1.01], 22: [.17, .17], 23: [.12, .12], 24: [.07, .07], 25: [.05, .05], 26: [.25, .25], 27: [.1, 1.2], 28: [.1, .1], 29: [.28, .9], 30: [.3, 1], 34: [.6, .45], 35: [1, .8], 36: [1.75, 1.3], 37: [.85, .75], 38: [.2, .2], 39: [.65, .65], 40: [.07, .07], 41: [.3, 1.1], 42: [.05, .05], 43: [.3, .87], 44: [.5, .45], 45: [.1, .1], 46: [.1, .1] };
+const LEGS = [.32, .72], RISE = .25, known = new WeakMap();      // from where to where before the middle of a seat; how much higher the ground may be there
+// is there room for legs before the seat `s`, the object at `i` of the list `o`? Each seat is looked at once
+function legroom(s, o, i, terrain) {
+  let list = known.get(o); if (!list) known.set(o, list = new Map()); if (list.has(i)) return list.get(i);
+  const c = cos(s.a), n = sin(s.a), m = (LEGS[0] + LEGS[1]) / 2, x = s.x + c * m, y = s.y + n * m, d = (LEGS[1] - LEGS[0]) / 2, w = s.half - .2; let free = [-.4, 0, .4].every((k) => terrain.ground(s.x + c * .6 - n * k, s.y + n * .6 + c * k) < s.z + RISE);
+  for (let j = 0; free && j < o.length; j += 5) {
+    const q = IN_WAY[o[j + 4]]; if (!q || j === i || abs(o[j + 2] - s.z) > .6) continue; const X = o[j] - x, Y = o[j + 1] - y; if (hypot(X, Y) > w + hypot(q[0], q[1]) + d) continue;
+    const e = cos(o[j + 3]), f = sin(o[j + 3]), p = abs(c * e + n * f), r = abs(n * e - c * f);      // two boxes on the ground touch if they do so seen along each of their sides
+    free = abs(X * c + Y * n) > d + q[0] * p + q[1] * r || abs(Y * c - X * n) > w + q[0] * r + q[1] * p || abs(X * e + Y * f) > q[0] + d * p + w * r || abs(Y * e - X * f) > q[1] + d * r + w * p;
+  } list.set(i, free); return free;
+}
+// The seats among the objects near a point, as { x, y, z, a, high, half }: on the ground, facing a, with room for legs.
 export function seatsNear(city, terrain, x, y, r) {
   const out = []; for (const t of city.near(x, y, r + 4)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) {
     const s = SEATS[o[i + 4]]; if (!s || hypot(o[i] - x, o[i + 1] - y) > r + s[1]) continue; let a = o[i + 3]; const c = cos(a) * 7, d = sin(a) * 7;
-    if (!s[2] && terrain.ground(o[i] - c, o[i + 1] - d) < terrain.ground(o[i] + c, o[i + 1] + d)) a = wrap(a + Math.PI); out.push({ x: o[i], y: o[i + 1], z: o[i + 2], a, high: s[0], half: s[1], log: !s[2], ...(s[2] ? BENCH : LOG), key: `${o[i].toFixed(1)},${o[i + 1].toFixed(1)}` });
+    if (!s[2] && terrain.ground(o[i] - c, o[i + 1] - d) < terrain.ground(o[i] + c, o[i + 1] + d)) a = wrap(a + Math.PI); const b = { x: o[i], y: o[i + 1], z: o[i + 2], a, high: s[0], half: s[1], log: !s[2], ...(s[2] ? BENCH : LOG), key: `${o[i].toFixed(1)},${o[i + 1].toFixed(1)}` }; if (legroom(b, o, i, terrain)) out.push(b);
   } return out;
 }
 // A point on a seat, k metres along it.
