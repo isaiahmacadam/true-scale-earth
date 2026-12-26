@@ -16,9 +16,10 @@ export const zig = (v) => v < 0 ? -2 * v - 1 : 2 * v, zag = (v) => v & 1 ? -(v +
 // that far, and the earth beside a path that was dug into a hill no further than that hill does without the path
 const LEAN = .48;
 export const bankOf = (T, ox, oy) => (x, y) => {
-  const X = ox + x, Y = oy + y, crag = T.crags.at(X, Y) !== null, e = crag || T.path?.near(X, Y) ? .6 : 3; let a = (T.level(X - e, Y) - T.level(X + e, Y)) / (2 * e), b = (T.level(X, Y - e) - T.level(X, Y + e)) / (2 * e);
+  const X = ox + x, Y = oy + y, crag = T.crags.at(X, Y) !== null, e = crag || T.path?.near(X, Y) ? .6 : 3, upTo = (v) => crag && v >= 0 ? Math.min(e, v) : e, l = upTo(x), r = upTo(400 - x), d = upTo(y), u = upTo(400 - y);      // what rock there is past the side of a tile isn't known here
+  let a = (T.level(X - l, Y) - T.level(X + r, Y)) / (l + r), b = (T.level(X, Y - d) - T.level(X, Y + u)) / (d + u);
   const most = () => crag && T.crags.bank ? LEAN : T.path?.dug(X, Y, T.grid(X, Y)) ? Math.max(LEAN, Math.hypot(T.grid(X + 3, Y) - T.grid(X - 3, Y), T.grid(X, Y + 3) - T.grid(X, Y - 3)) / 6) : 99;
-  const h = Math.hypot(a, b), k = h > LEAN ? Math.min(1, most() / h) : 1, l = 1 / Math.hypot(a * k, b * k, 1); return [a * k * l, b * k * l, l];
+  const h = Math.hypot(a, b), k = h > LEAN ? Math.min(1, most() / h) : 1, n = 1 / Math.hypot(a * k, b * k, 1); return [a * k * n, b * k * n, n];
 };
 export const leans = ([a, b, c]) => [a * 127 | 0, c * 127 | 0, -b * 127 | 0];
 

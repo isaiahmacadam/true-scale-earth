@@ -60,13 +60,20 @@ export class Crags {
   // x, y: the corner of the tile. steps: the file's differences along each row
   add(x, y, steps) {
     if (!steps?.length) return; this.x ??= x; this.y ??= y; const h = new Uint16Array(SIDE * SIDE); for (let j = 0, k = 0; j < SIDE; j++) for (let i = 0, a = 0; i < SIDE; i++, k++) h[k] = a = (a + steps[k]) & 65535;
-    const at = new Uint16Array(ROW * ROW), own = []; for (let j = 0; j < TILE; j++) for (let i = 0, k = j * SIDE; i < TILE; i++, k++) { const c = (j / EDGE | 0) * ROW + (i / EDGE | 0); if (!at[c] && h[k] & ~BANK && h[k + 1] & ~BANK && h[k + SIDE] & ~BANK && h[k + SIDE + 1] & ~BANK) at[c] = own.push(c); }
+    const at = new Uint16Array(ROW * ROW), own = [], keep = (i, j) => { const c = (Math.min(j, TILE - 1) / EDGE | 0) * ROW + (Math.min(i, TILE - 1) / EDGE | 0); if (!at[c]) at[c] = own.push(c); };
+    for (let j = 0; j < TILE; j++) for (let i = 0, k = j * SIDE; i < TILE; i++, k++) if (h[k] & ~BANK && h[k + 1] & ~BANK && h[k + SIDE] & ~BANK && h[k + SIDE + 1] & ~BANK) keep(i, j);
+    for (let k = 0; k < SIDE; k++) { if (h[k * SIDE] & ~BANK) keep(0, k); if (h[k * SIDE + TILE] & ~BANK) keep(TILE, k); if (h[k] & ~BANK) keep(k, 0); if (h[TILE * SIDE + k] & ~BANK) keep(k, TILE); }      // the rows that the next tile has too, also where only that one has a whole cell beside them
     const z = new Uint16Array(own.length * STEP * STEP); own.forEach((c, n) => { const k = (c / ROW | 0) * EDGE * SIDE + c % ROW * EDGE; for (let j = 0; j < STEP; j++) z.set(h.subarray(k + j * SIDE, k + j * SIDE + STEP), (n * STEP + j) * STEP); });
     this.tiles.set(this.key(x + 1, y + 1), { at, z });      // at: the number of the patch, counted from 1, or 0
   }
+  // Both tiles beside a border hold the heights on it, and four hold a corner. There only those heights count, never the cell behind them, which just one of
+  // the tiles knows. So each tile gives the same answer, and whichever has come speaks for the others.
   at(x, y) {
-    const l = this.x === null ? null : this.tiles.get(this.key(x, y)); if (!l) return null; const u = x - this.x, v = y - this.y, a = u - Math.floor(u / TILE) * TILE, b = v - Math.floor(v / TILE) * TILE, i = Math.min(TILE - 1, a | 0), j = Math.min(TILE - 1, b | 0), n = l.at[(j / EDGE | 0) * ROW + (i / EDGE | 0)]; if (!n) return null;
-    const h = l.z, k = ((n - 1) * STEP + j % EDGE) * STEP + i % EDGE, p = h[k] & ~BANK, q = h[k + 1] & ~BANK, r = h[k + STEP] & ~BANK, t = h[k + STEP + 1] & ~BANK; if (!p || !q || !r || !t) return null; this.bank = h[k] >= BANK;      // of the place asked for last
-    const f = a - i, g = b - j; return ((p * (1 - f) + q * f) * (1 - g) + (r * (1 - f) + t * f) * g) / 100 - 20;
+    if (this.x === null) return null; const u = x - this.x, v = y - this.y, c = Math.floor(u / TILE), d = Math.floor(v / TILE); let a = u - c * TILE, b = v - d * TILE, l = this.tiles.get(c * 65536 + d); const rim = !a || !b;
+    if (!l && rim) for (let k = 1; k < 4 && !l; k++) { const w = k & 1, s = k >> 1; if (w && a || s && b || !(l = this.tiles.get((c - w) * 65536 + d - s))) continue; a += w * TILE; b += s * TILE; }
+    if (!l) return null; const i = Math.min(TILE - 1, a | 0), j = Math.min(TILE - 1, b | 0), n = l.at[(j / EDGE | 0) * ROW + (i / EDGE | 0)]; if (!n) return null;
+    const h = l.z, k = ((n - 1) * STEP + j % EDGE) * STEP + i % EDGE, p = h[k] & ~BANK, q = h[k + 1] & ~BANK, r = h[k + STEP] & ~BANK, t = h[k + STEP + 1] & ~BANK, f = a - i, g = b - j;
+    if (rim ? f < 1 && g < 1 && !p || f && g < 1 && !q || f < 1 && g && !r || f && g && !t : !p || !q || !r || !t) return null; this.bank = h[k + (f < 1 ? 0 : 1) + (g < 1 ? 0 : STEP)] >= BANK;      // of the place asked for last
+    return ((p * (1 - f) + q * f) * (1 - g) + (r * (1 - f) + t * f) * g) / 100 - 20;
   }
 }
