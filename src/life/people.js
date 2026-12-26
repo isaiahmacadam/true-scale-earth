@@ -17,7 +17,7 @@ const HOURS = {   // guesses in the usual shape of a day, not counts
   all:     [.12, .08, .05, .04, .06, .15, .32, .55, .72, .78, .85, .92, 1.0, 1.0, .98, .95, .95, .92, .80, .65, .52, .40, .28, .18],
 };
 const at = (l, h) => { const i = Math.floor(h) % 24, t = h % 1; return l[i] + (l[(i + 1) % 24] - l[i]) * t; };
-const SPACE = .52;      // allow a little room beyond the .44 m contact distance, even in a crowd
+const SPACE = .65, SIDESTEP = .55;      // preferred clearance in metres, maximum extra movement in m/s
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
 const blocks = (s, x, y, z, r) => { if (s.top < z + .35 || s.bot > z + 1.6) return false; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r; };      // is this wall that close, at the height of a body?
@@ -139,7 +139,7 @@ export class People {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
       if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 2.8 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
     }
-    this.separate(me);
+    this.giveWay(me, dt);
     for (const p of this.list) {
       if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
       if (p.heed > 0) { p.heed -= dt; p.lookTo = clamp(wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a), -1.15, 1.15); } p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
@@ -163,47 +163,43 @@ export class People {
     p.zTo = h;
     return true;
   }
+  // One allowance for the whole frame, even when several people meet or one side is blocked.
   makeRoom(p, dx, dy, me) {
-    if (p.still || p.moves || p.stay || p.firm) return false;
-    if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me)) return false;
-    p.x += dx; p.y += dy;
-    return true;
+    if (p.still || p.moves || p.stay || p.firm || p.room <= 0) return;
+    const k = min(1, p.room / hypot(dx, dy)); dx *= k; dy *= k;
+    if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me)) return;
+    p.x += dx; p.y += dy; p.room -= hypot(dx, dy);
   }
 
-  // Steering is a preference. Check actual positions after everybody (including
-  // companions) has moved for the player, before setting the feet. Share the
-  // remaining gap, or give it all to whoever has space beside them.
-  separate(me) {
-    // Sweep a copy from west to east. Only compare neighbours, including
-    // distant walkers who move every third frame and new arrivals.
-    const near = this.list.slice();
-    for (let pass = 0; pass < 3; pass++) {
-      near.sort((a, b) => a.x + a.ox - b.x - b.ox);
-      let moved = false;
-      for (let i = 0; i < near.length; i++) {
-        const p = near[i];
-        for (let j = i - 1; j >= 0; j--) {
-          const q = near[j], x = p.x + p.ox - q.x - q.ox;
-          if (x >= SPACE) break;
-          if (abs(p.z - q.z) > .8) continue;
-          const y = p.y + p.oy - q.y - q.oy, d = hypot(x, y);
-          if (d >= SPACE - .0001 || (p.still && q.still)) continue;
-          const gap = (SPACE - d) / 2;
-          let dx = d ? x / d : sin(p.a), dy = d ? y / d : -cos(p.a);
-          // Exactly head on, give the two a way past instead of holding them nose to nose.
-          if (abs(dx * cos(p.a) + dy * sin(p.a)) > .98) {
-            const turn = (dx * sin(p.a) - dy * cos(p.a) < 0 ? -1 : 1) * .7;
-            dx += sin(p.a) * turn; dy -= cos(p.a) * turn;
-          }
-          dx *= gap; dy *= gap;
-          const a = this.makeRoom(p, dx, dy, me);
-          const b = this.makeRoom(q, -dx, -dy, me);
-          if (a && !b) this.makeRoom(p, dx, dy, me);
-          if (b && !a) this.makeRoom(q, -dx, -dy, me);
-          moved ||= a || b;
-        }
+  // Sweep once after steering, before the feet land. Look a step or two ahead
+  // along the actual motion, including turns, companions and reactions to the player.
+  giveWay(me, dt) {
+    if (!(dt > 0)) return;
+    const near = this.list.slice().sort((a, b) => a.x + a.ox - b.x - b.ox);
+    for (let i = 0; i < near.length; i++) {
+      const p = near[i];
+      p.room = SIDESTEP * dt;
+      p.sx = (p.x + p.ox - p.px) / dt; p.sy = (p.y + p.oy - p.py) / dt;
+      for (let j = i - 1; j >= 0; j--) {
+        const q = near[j], x = p.x + p.ox - q.x - q.ox;
+        if (x > 4) break;
+        const y = p.y + p.oy - q.y - q.oy;
+        if (abs(y) > 4 || abs(p.z - q.z) > .8 || (p.still && q.still)) continue;
+        const vx = p.sx - q.sx, vy = p.sy - q.sy;
+        const t = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1), 0, 1.1);
+        const dx = x + vx * t, dy = y + vy * t, d = hypot(dx, dy);
+        if (d >= SPACE) continue;
+        const now = x * x + y * y, close = now < .6 * .6;
+        // At the last moment use the actual gap. Otherwise drift towards a
+        // clear pass over the time left, choosing the right if exactly head on.
+        const last = close && (!t || now < .5 * .5);
+        const distance = last ? hypot(x, y) : d;
+        const gap = close ? (.64 - distance) * .5 : (SPACE - distance) * dt / max(.1, t) * .9;
+        const ux = distance < .001 ? sin(p.a) : (last ? x : dx) / distance;
+        const uy = distance < .001 ? -cos(p.a) : (last ? y : dy) / distance;
+        this.makeRoom(p, ux * gap, uy * gap, me);
+        this.makeRoom(q, -ux * gap, -uy * gap, me);
       }
-      if (!moved) break;
     }
   }
   walk(p, dt, me) {
@@ -213,8 +209,23 @@ export class People {
     // others and lamp posts in the way: pass on the right, or slow down behind somebody
     if (p.sway !== undefined) { p.want = p.sway; p.drag = 9; }        // in an encounter: life/meetings.js, loaded later
     else if (p.d < (this.geese?.list.length ? 110 : 60) && (p.n + this.frame) % 4 === 0 && !this.around?.look(p, me)) {      // round geese, and past whoever is slower: life/around.js, loaded later
-      p.quick = .9;
-      const c = cos(p.a), s = sin(p.a); let push = 0; const round = (x, y, r) => { const dx = x - p.x - p.ox, dy = y - p.y - p.oy, f = dx * c + dy * s, e = dx * s - dy * c, w = r + .5 - abs(e); if (f > -.3 && f < 3 && w > -.3) push = p.off - sign(e || 1) * max(0, w); }; p.drag = 9; for (const q of this.list) { if (q === p || q.with === p) continue; const dx = q.x - p.x, dy = q.y - p.y, f = dx * c + dy * s, e = dx * s - dy * c; if (f < -.2 || f > 2.6 || abs(e) > .72) continue; const meet = cos(q.a - p.a) < 0 || q.still; push = meet ? -.55 : e > 0 ? -.45 : .45; if (!meet && q.v < p.v && f < 1.1) p.drag = max(.35, q.v * .95); if (q.still) push = e > 0 ? -.8 : .8; } if (!me.ghost && abs(me.v) < .9 && abs(me.z - p.z) < 2) round(me.x, me.y, .45);
+      p.quick = SIDESTEP;
+      const c = cos(p.a), s = sin(p.a); let push = 0; const round = (x, y, r) => { const dx = x - p.x - p.ox, dy = y - p.y - p.oy, f = dx * c + dy * s, e = dx * s - dy * c, w = r + .5 - abs(e); if (f > -.3 && f < 3 && w > -.3) push = p.off - sign(e || 1) * max(0, w); }; p.drag = 9;
+      for (const q of this.list) {
+        if (q === p || q.with === p || abs(p.z - q.z) > 1) continue;
+        const dx = q.x + q.ox - p.x - p.ox, dy = q.y + q.oy - p.y - p.oy;
+        const f = dx * c + dy * s, e = dx * s - dy * c;
+        if (f < -.45 || f > 8 || abs(e) > 2) continue;
+        const facing = cos(q.a - p.a), closing = p.v - q.v * facing;
+        if (q.still) { if (f < 3 && abs(e) < .75) push = e > 0 ? -.8 : .8; }
+        else if (facing < -.3) {
+          if (f < 1 + closing * 1.9 && abs(e) < 1.5) push = .42 - p.lat;
+        } else if (closing > .1 && f < 1 + closing * 2 && abs(e) < .8) {
+          push = e > 0 ? -.65 : .65;
+          if (f < 1.4) p.drag = max(.35, q.v * .95);
+        }
+      }
+      if (!me.ghost && abs(me.v) < .9 && abs(me.z - p.z) < 2) round(me.x, me.y, .45);
       const I = floor(p.x / 6), J = floor(p.y / 6); for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const b of this.things.get(`${I + i},${J + j}`) || []) round(b.x, b.y, b.r);
       p.want = push; if (push && !this.free(p.x + c * .6 + s * push * .7, p.y + s * .6 - c * push * .7, p.z, .3)) p.want = -push;
     }
@@ -227,7 +238,10 @@ export class People {
   // walks towards a point a little further along, so that corners become curves
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
-    const v = p.v * clamp(d / gap, .4, 1.5); p.x += cos(p.a) * v * dt; p.y += sin(p.a) * v * dt; if (d > 4 && !p.tucked) { p.x += (tx - p.x) * dt; p.y += (ty - p.y) * dt; }
+    // Shorten the step while turning back. Catch up along the heading at walking speed.
+    const c = cos(p.a), u = sin(p.a), ahead = ((tx - p.x) * c + (ty - p.y) * u) / (d || 1);
+    const v = p.v * clamp(d / gap, .4, 1.5) * clamp(ahead, .2, 1);
+    p.x += c * v * dt; p.y += u * v * dt;
     this.tread(p, dt, this.height(p.w, p.s)); this.clipTo(p, p.v > .12 ? this.moving(p) : p.does || this.standing(p));
   }
   // Up and down with the ground, by the clock and not by the picture, so that nobody hangs above a curb on a slow device either. They look a moment
