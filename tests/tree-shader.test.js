@@ -103,6 +103,26 @@ for (const fine of [false, true]) test(`each dot belongs to exactly one form of 
   }
 });
 
+// The direct sun catches the outer branches. Under closed clouds the light comes from overhead.
+// Looking for shade towards the hidden sun can put the sample in a gap between trees.
+test('the picture samples shade at the crown under cloud', () => {
+  const trees = make(true), { vertexShader } = shaders(trees, trees.farMat);
+  const veil = vertexShader.match(/float veiled\(\)[^}]+}/)[0];
+  const shift = vertexShader.match(/vSunShadowWorldPosition.xyz \+= ([^;]+);/)[1];
+  const offset = rule(`${veil} return ${shift};`, 'uSun', 'uCover', 'is_', 'to_', 'dim');
+  for (const [kind] of VARIANTS) for (const direction of [[.6, .8, 0], [0, .8, -.6]]) {
+    const con = +!!SHAPES[kind].needles, size = 5, front = [0, 0, 1];
+    const at = cloud => offset(direction, cloud, [con], front, [size]);
+    const clear = at(.3), dull = at(.86), between = at(.8);
+    for (let i = 0; i < 3; i++) {
+      const reach = direction[i] * (con ? 1.9 : 1.1) * size;
+      assert.ok(Math.abs(clear[i] - front[i] - reach) < 1e-6);
+      assert.ok(Math.abs(dull[i] - front[i]) < 1e-6, `kind ${kind}, cloud moved the sample by ${dull[i] - front[i]} m`);
+      if (reach) assert.ok((between[i] - dull[i]) * (clear[i] - between[i]) > 0);
+    }
+  }
+});
+
 test('Ultra adds its extra sprays only inside the fully modelled part', () => {
   const { model } = change(make(true));
   for (const width of [14, 39.5]) for (const hue of [.01, .25, .5, .75, .99]) {

@@ -339,7 +339,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); this.card.setIndex([0, 1, 2, 0, 2, 3]);      // which of its corners
     // `cover` has already written down how far away its closed dots are. The faint ones must not do so too: two groups that meet have no right order, and a faint edge would leave a black hole.
     this.farMat = patch(new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, depthWrite: false, roughness: .85 }), {
-      key: 'treecard', uniforms: { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() }, uToSun: U.uSun }, vBegin: true, light: PLAIN('(trunk_ > .01 ? mix(vLit.z, cityShadow(vW + vec3(0., 9., 0.)), trunk_) : vLit.z)', '.25 * (1. - trunk_)'),
+      key: 'treecard', uniforms: { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() } }, vBegin: true, light: PLAIN('(trunk_ > .01 ? mix(vLit.z, cityShadow(vW + vec3(0., 9., 0.)), trunk_) : vLit.z)', '.25 * (1. - trunk_)'),
       vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; ${CHANGE} ${CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
       // the card faces the viewer from above as well, as tall as the tree looks from there. Seen from below it stands upright, or a tall tree close by would lift its foot off the ground; clusters lie behind each other, so half of them fill more than half the crown
       vMain: `${UNPACK} int i_ = int(dim.y + .5); vec4 is_ = uKind[i_ * 3]; vTall = at.w; vSeed = dim.z; vWide = dim.x; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vTo = to_;
@@ -359,9 +359,11 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       // Conifers have no blossom: their third picture is the tree from above, where its whorls close the gaps between them.
       after: (q) => {
         // A crown is round, and the part of it that the sun reaches lies towards the sun and the viewer. Asked on the flat picture, through the middle of the tree, a forest lay deep in its own shade
-        q.vertexShader = q.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uToSun;').replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
+        // Under cloud the light falls from overhead. Keep the same height as the leaves instead of
+        // reaching towards a hidden sun, often into a gap between the trees.
+        q.vertexShader = q.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
-          vSunShadowWorldPosition.xyz += (uToSun * mix(1.1, 1.9, is_.x) * step(.02, uToSun.y) + to_ * .2) * dim.x;
+          vSunShadowWorldPosition.xyz += (uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled()) + to_ * .2) * dim.x;
           #endif`);
         const S = this.counts ? ', soft_' : '';
         q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0., trunk_ = 0.;
