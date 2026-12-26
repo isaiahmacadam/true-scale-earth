@@ -59,14 +59,18 @@ def missing(places, there, rules=(), what="tree"):
     return int(gone.sum()), sorted(squares, key=lambda s: -s[1])
 
 
+def columns(conf, name): return ["height_m", "genus_name"] if name == "trees" and conf["open_data"]["portal"] == "https://opendata.vancouver.ca" else []
+def standing(rows): return np.array([(q.get("height_m") is None or q["height_m"] >= 1.5) and q.get("genus_name") not in ("STUMP", "PLANTING") for q in rows], bool)      # a stump or an empty planting place is no tree
+def lamps(things): return things[np.isin(things[:, 2].astype(int) & ~64, LAMPS), :2]
+
+
 def main():
     city = next((a for a in sys.argv[1:] if not a.startswith("-")), "vancouver"); conf = json.loads((ROOT / f"cities/{city}/city.json").read_text()); sets = conf.get("open_data", {}).get("sets", {}); bad = False
     file = ROOT / f"cities/{city}/exceptions.json"; rules = json.loads(file.read_text())["list"] if file.exists() else []; trees, things = drawn(city)
     for name, what in (("trees", "tree"), ("lamps", "lamp")):
         if name not in sets: print(f"{city} names no official list of {name}. Is there one? Then it belongs in city.json, and in the game"); continue
-        places, rows = listed(conf, name, ["height_m", "genus_name"] if name == "trees" and conf["open_data"]["portal"] == "https://opendata.vancouver.ca" else [])
-        if name == "trees": keep = np.array([(q.get("height_m") is None or q["height_m"] >= 1.5) and q.get("genus_name") not in ("STUMP", "PLANTING") for q in rows], bool); places = places[keep]      # a stump or an empty planting place is no tree
-        there = trees[:, :2] if name == "trees" else things[np.isin(things[:, 2].astype(int) & ~64, LAMPS), :2]; n, squares = missing(places, there, rules, what)
+        places, rows = listed(conf, name, columns(conf, name)); places = places[standing(rows)] if name == "trees" else places
+        there = trees[:, :2] if name == "trees" else lamps(things); n, squares = missing(places, there, rules, what)
         print(f"{name}: {len(places)} in the city's list, {1 - n / max(len(places), 1):.1%} of them stand in the game, within {NEAR:g} m")
         for (x, y), k, of in squares: bad = True; print(f"WRONG {what}s of the city's list that are missing in the 100 m around, at {x}, {y}: {k} of {of}")
         if name == "trees" and (trees[:, 2].astype(int) & CITY_SAYS).any():

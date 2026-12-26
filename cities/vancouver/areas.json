@@ -1,0 +1,22 @@
+{
+  "_help": "The parts of the city that the accuracy report counts (tools/accuracy.py). name as people call it, outline in metres east and north, along streets and shores. They are borders for counting, not official ones. What lies between them, such as a pier, counts for the nearest.",
+  "areas": [
+    {"id": "stanley-park", "name": "Stanley Park", "outline": [[-700, 3000], [-700, 1150], [-1150, 1300], [-2100, 500], [-1767, 0], [-4600, 0], [-4600, 3000]]},
+    {"id": "west-end", "name": "West End", "outline": [[-2100, 500], [-1150, 1300], [-700, 1150], [-120, 760], [-283, 539], [-425, 396], [-6, -19], [-929, -953], [-1080, -880], [-1245, -431], [-1700, -100]]},
+    {"id": "coal-harbour", "name": "Coal Harbour and the business district", "outline": [[-283, 539], [-120, 760], [500, 700], [960, 60], [832, -232], [640, -240], [423, -447], [-425, 396]]},
+    {"id": "downtown", "name": "Granville, Robson and Downtown South", "outline": [[-7, -20], [423, -447], [-359, -1278], [-617, -1068], [-929, -953]]},
+    {"id": "yaletown", "name": "Yaletown and False Creek North", "outline": [[-360, -1277], [423, -447], [640, -240], [832, -232], [801, -339], [1000, -560], [1500, -900], [1530, -1250], [1100, -1250], [300, -1500], [-500, -1500], [-617, -1068]]},
+    {"id": "old-town", "name": "Gastown and Chinatown", "outline": [[832, -232], [960, 60], [1700, 250], [1960, 100], [1950, -425], [1716, -426], [1756, -875], [1500, -900], [1000, -560], [801, -339]]},
+    {"id": "strathcona", "name": "Strathcona", "outline": [[2600, 385], [2600, -1100], [1760, -1100], [1756, -875], [1716, -426], [1950, -425], [1960, 100], [1700, 250]]},
+    {"id": "false-creek-flats", "name": "False Creek Flats", "outline": [[1530, -1250], [1500, -900], [1756, -875], [1760, -1100], [2600, -1100], [2600, -1794], [1474, -1728]]},
+    {"id": "olympic-village", "name": "Olympic Village", "outline": [[442, -1500], [1530, -1250], [1474, -1728], [1468, -2110], [446, -2104]]},
+    {"id": "mount-pleasant", "name": "Mount Pleasant", "outline": [[446, -2104], [1468, -2110], [1474, -1728], [2600, -1794], [2600, -3300], [1430, -3300], [1434, -3116], [426, -3078]]},
+    {"id": "fairview", "name": "Fairview", "outline": [[-1281, -2335], [-1200, -1750], [-900, -1700], [-300, -1560], [442, -1500], [446, -2104], [426, -3078], [-1300, -3059]]},
+    {"id": "south-granville", "name": "South Granville", "outline": [[-1794, -1839], [-1200, -1750], [-1281, -2335], [-1300, -3059], [-1822, -3045]]},
+    {"id": "granville-island", "name": "Granville Island", "outline": [[-1740, -1300], [-600, -1200], [-572, -1233], [-500, -1500], [-350, -1500], [-300, -1560], [-900, -1700], [-1794, -1839]]},
+    {"id": "kitsilano", "name": "Kitsilano", "outline": [[-2700, -900], [-1700, -800], [-1794, -1839], [-1822, -3045], [-4600, -3040], [-4600, -900]]},
+    {"id": "shaughnessy", "name": "South of 16th Avenue", "outline": [[-1822, -3045], [426, -3078], [1434, -3116], [1430, -3300], [-4600, -3300], [-4600, -3040]]},
+    {"id": "west-vancouver", "name": "West Vancouver and Capilano", "outline": [[-102, 3000], [-4600, 3000], [-4600, 5100], [-102, 5100]]},
+    {"id": "north-vancouver", "name": "North Vancouver", "outline": [[-102, 5100], [2600, 5100], [2600, 3000], [-102, 3000]]}
+  ]
+}
