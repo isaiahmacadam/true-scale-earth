@@ -164,7 +164,7 @@ export class Gardens {
       for (const o of t.made.things) {
         const d = Math.hypot(o.x - x, o.y - y, up - o.z); if (d > D) continue; const s = o.s * Math.min(1, (D - d) / (D * .2)), g = o.c;
         if (o.k === 4) { P.box.put(o.x, o.y, o.z, o.a, .7, 1.05, .58, [...(o.s < .005 ? [.03, .12, .05] : [.03, .032, .035]), 4], 0, d < 40); continue; }
-        if (o.k === 3) { if (d < 50 * q && P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false)) plants.push(o); continue; }
+        if (o.k === 3) { if (d < 50 * q && P.grasses?.put(o.x, o.y, o.z - .03, o.a, s * 1.1, s * 1.1, s * 1.1, [.2 + g * .1, .19 + g * .05, .08, 1], 0, false) && d < LEAVES * q) plants.push(o); continue; }
         if (o.k === 5) { const m = Math.floor(g * 6), warm = this.day > 75 && this.day < 300; if (P.shrub.put(o.x, o.y, o.z - .04, o.a, s * 1.5, s, s * 1.4, [.05 + g * .03, .1, .03, (warm && m < 5 ? 1 + m : 0) + .5], 0, false) && s > .1) plants.push(o); continue; }
         if (o.k > 5) {      // a shrub in a park that grows as it likes: broader than high, lumpy, in the green of its own kind
           const w = s * (1.2 + g * .35), c = GROWN[Math.floor(chance(o.x, o.y, 6) * GROWN.length)], f = o.k === 7 && this.day > 120 && this.day < 285 ? 1 + Math.floor(g * 3.99) : 0; if (P.shrub.put(o.x, o.y, o.z - .08, o.a, w, s, w * (.8 + chance(o.x, o.y, 7) * .25), [...c, f + .75], 0, false) && s > .1) plants.push(o);

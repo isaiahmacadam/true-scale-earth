@@ -111,20 +111,37 @@ test('a fast ride keeps both parts of the park through a reversal, and releases 
 
 for (const [level, q] of [['phone', .42], ['low', .53]]) for (const fps of [20, 60]) test(level + ' tree range advances between lists at ' + fps + ' pictures a second', t => {
   const start = 62 * q, tree = new Float32Array([155, 0, 0, 0, 10, 0]);
-  let first;
+  let first, prepared;
   const trees = Object.assign(Object.create(Trees.prototype), {
     near: VARIANTS.map(() => [pool(), { ...pool(), m: {} }]), city: { version: 1, near: () => [{ trees: tree }] }, first: {}, reachU: { value: start }, at: [0, 0],
-    plant() {}, fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} },
+    plant() { prepared = true; }, fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} },
   }), a = new Aloft(trees, start);
   let last = start, largest = 0;
   for (let f = 0; f < fps * 3; f++) {
     a.on(level, 1 / fps);
     trees.update(speed * f / fps, 0, 28);
     const d = Math.hypot(tree[0] - speed * f / fps, 28);
-    if (d < trees.reachU.value) first ??= d;
+    if (d < trees.reachU.value) { assert.ok(prepared, 'a tree was due before its model was ready'); first ??= d; }
     largest = Math.max(largest, Math.abs(trees.reachU.value - last)); last = trees.reachU.value;
   }
   t.diagnostic('tree near range first reaches the tree at ' + metres([first]) + ', biggest step ' + largest + ' m');
   assert.ok(first > 75);
   assert.ok(last > 90 && largest <= 1.5, `largest step ${largest} m, reached ${last} m`);
+});
+
+test('keeping a court ready on a phone leaves its measurements intact and its meshes small', () => {
+  const parks = new Parks(scene, { city: town(), terrain, low: true }).take({ fields: [row] });
+  parks.rush = true; parks.update(row.f[0], row.f[1], 46, .42);
+  const { flat, kit } = parks.list[0].made, { court, tone, position } = flat.geometry.attributes;
+  let bytes = 0;
+  for (const m of [flat, kit]) {
+    for (const a of [...Object.values(m.geometry.attributes), m.geometry.index]) bytes += a.array.byteLength;
+  }
+  assert.ok(bytes < 150000, bytes);
+  const i = Array.from({ length: position.count }, (_, i) => i).find(i => tone.getW(i) === 1);
+  assert.ok(i != null);
+  assert.equal(court.getZ(i) / 200, row.c[0][4]); assert.equal(court.getW(i) / 200, row.c[0][5]);
+  const [, x, y, a] = row.c[0], u = court.getX(i) / 200, v = court.getY(i) / 200;
+  assert.ok(Math.abs(flat.position.x + position.getX(i) * flat.scale.x - (x + Math.cos(a) * u - Math.sin(a) * v)) < .005);
+  assert.ok(Math.abs(-flat.position.z - position.getZ(i) * flat.scale.z - (y + Math.sin(a) * u + Math.cos(a) * v)) < .005);
 });

@@ -24,7 +24,13 @@ function clip(poly, x0, y0, x1, y1) {
 // Flat pieces that lie on the ground, and upright ones: every corner knows its place on the court, the size of the court, a colour and what is drawn there
 export class Sheet {
   constructor(ground, x, y, z) { Object.assign(this, { ground, x, y, z, pos: [], nor: [], at: [], tone: [], idx: [] }); }
-  corner(x, y, z, n, u, v, L, W, c, k) { this.pos.push(x - this.x, z - this.z, this.y - y); this.nor.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0); this.at.push(u, v, L, W); this.tone.push(...c, k); return this.pos.length / 3 - 1; }
+  corner(x, y, z, n, u, v, L, W, c, k) {
+    this.pos.push(x - this.x, z - this.z, this.y - y);
+    this.nor.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0);
+    this.at.push(Math.round(u * 200), Math.round(v * 200), Math.round(L * 200), Math.round(W * 200));
+    this.tone.push(Math.round(c[0] * 255), Math.round(c[1] * 255), Math.round(c[2] * 255), k);
+    return this.pos.length / 3 - 1;
+  }
   // a shape in measures of the court (along, across), laid over the ground in squares
   lay(o, poly, c, k, { L = o.l, W = o.w, up = .02 } = {}) {
     const C = Math.cos(o.a), Q = Math.sin(o.a), X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, known = new Map();
@@ -47,7 +53,12 @@ export class Sheet {
   }
   // four corners [x, y, height above z] of a flat, slanted piece
   panel(z, p, c, k) { const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), w = d(p[0], p[1]), h = d(p[1], p[2]), i = p.map(([x, y, e], q) => this.corner(x, y, z + e, [0, 1, 0], q === 1 || q === 2 ? w : 0, q > 1 ? h : 0, w, h, c, k)); this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]); }
-  build() { const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', new THREE.Int8BufferAttribute(this.nor, 4, true)); g.setAttribute('court', new THREE.Float16BufferAttribute(this.at, 4)); g.setAttribute('tone', new THREE.Float16BufferAttribute(this.tone, 4)); g.setIndex(this.idx); return g; }
+  build() {
+    // Court markings to the same 5 mm grid as lay(), even on phones without half floats.
+    const g = new THREE.BufferGeometry(), Grid = this.at.some(v => Math.abs(v) > 32767) ? THREE.Float32BufferAttribute : THREE.Int16BufferAttribute;
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Int8BufferAttribute(this.nor, 4, true));
+    g.setAttribute('court', new Grid(this.at, 4)); g.setAttribute('tone', new THREE.Uint8BufferAttribute(this.tone, 4)); g.setIndex(this.idx); return g;
+  }
 }
 
 const DRAW = /* glsl */`
@@ -78,7 +89,7 @@ const DRAW = /* glsl */`
 
 const PARS = 'varying vec4 vC, vK; float line_(float d, float w, float px){ return (1. - smoothstep(w * .5, w * .5 + px, abs(d))) * min(1., .25 + w / max(px, 1e-4)); } float edge_(vec2 d, float w, float px){ return line_(max(d.x, d.y), w, px); }';
 export function flat() {
-  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court; vK = tone;', fPars: PARS, fColor: DRAW });
+  return patch(new THREE.MeshStandardMaterial({ roughness: .85, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -24 }), { key: 'park', shadowAt: 'vW + vec3(0., 1.2, 0.)', vPars: 'attribute vec4 court, tone; varying vec4 vC, vK;', vMain: 'vC = court / 200.; vK = vec4(tone.rgb / 255., tone.a);', fPars: PARS, fColor: DRAW });
 }
 
 // --- what stands there, each in its own measures: x forward, z to the right, on a kit that is turned afterwards ----------------------
@@ -178,6 +189,7 @@ export function bounds(o) {
   const poly = o.o || o.f;
   if (poly?.length) for (let i = 0; i < poly.length; i += 2) add(poly[i], poly[i + 1]);
   else if (o.c) for (const [, x, y, a, l, w] of o.c) rect(x, y, a, l + 8, w + 4);
+  else if (o.k === 'cricket') rect(o.x, o.y, o.a, 23, 3.2);
   else if (o.k === 'ball') { const r = Math.min(o.l, 95) * .72; rect(o.x + Math.cos(o.a) * r / 2, o.y + Math.sin(o.a) * r / 2, o.a, r + 10, r * 2); }
   else rect(o.x, o.y, o.a, o.l, o.w);
   return { x: (left + right) / 2, y: (bottom + top) / 2, rx: (right - left) / 2, ry: (top - bottom) / 2 };
