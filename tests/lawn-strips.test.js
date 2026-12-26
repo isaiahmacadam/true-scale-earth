@@ -5,6 +5,7 @@ import { PerspectiveCamera, Scene } from 'three';
 import { underfoot, rims, lawnMasks } from '../src/city/seams.js';
 import { Lawn } from '../src/world/lawn.js';
 import { U } from '../src/core/shared.js';
+import { TURF } from '../src/world/turf.js';
 import { Litter } from '../src/world/litter.js';
 import { BANDS } from '../src/world/grime.js';
 
@@ -96,4 +97,15 @@ test('switching to Low clears the extra squares, switching back restores them', 
       assert.equal(litter.map.image.data[12], 19, 'leaves survive a change of level');
     }
   } finally { U.uLevel.value = level; }
+});
+
+test('an empty mask away from paving keeps the old wear on the ground and still rejects roots', () => {
+  const l = strip(4, 0, 8);
+  l.terrain.built = [[199, 199, 201, 201]];
+  l.terrain.land = { at: () => 1 };
+  let frames = 0; while (!l.wear.update(200, 200)) assert.ok(++frames < 150);
+  assert.equal(l.wear.hard[128 * 256 + 128], 0);
+  assert.ok(!grows(200, 200));
+  assert.match(TURF, /edge.x = mix\(edge.x, local, smoothstep\(0\., \.125, t.r\)\)/);
+  assert.match(TURF, /uQuarters && grass < 1\. \? vec3\(\.9/);
 });

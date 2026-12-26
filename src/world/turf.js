@@ -46,8 +46,10 @@ vec3 paths(vec2 p, out vec2 edge, out float grass){
     grass = lawnAt(a);
     float fine = (.5 - grass) * .25;
     // Within a quarter use its own edge. Further in, keep the gradual change in wear.
-    edge.x = fine + min(0., edge.x + .125) * smoothstep(.5, 1., grass)
-                  + max(0., edge.x - .125) * (1. - smoothstep(0., .5, grass));
+    float local = fine + min(0., edge.x + .125) * smoothstep(.5, 1., grass)
+                       + max(0., edge.x - .125) * (1. - smoothstep(0., .5, grass));
+    // Missing roots over sand, under a floor or on ground still loading do not mean a worn path.
+    edge.x = mix(edge.x, local, smoothstep(0., .125, t.r));
   }
   return mix(vec3(-1.5, 0., 0.), vec3(edge.x, t.g, t.b), on_);
 }
