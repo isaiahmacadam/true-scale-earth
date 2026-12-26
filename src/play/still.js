@@ -14,7 +14,7 @@ export class Still {
 
   // Sun, sky, windows, lamps, trees and lawns of the hour and day in the state. live: everything moves by itself, only the light needs its due
   light(dt, live = false, now = false, me = this.g.rider) {
-    const g = this.g, { sky, state: s, rider: r } = g, wet = +(s.weather === 'rain'), grey = { rain: 1, cloudy: .86 }[s.weather] ?? .3, dated = s.day !== this.day, shift = !live && (Math.abs(sky.rain - wet) > .005 || Math.abs(sky.cloud - grey) > .005), turned = dated || shift || s.hour !== this.hour;
+    const g = this.g, { sky, state: s, rider: r } = g, wet = s.weather === 'rain' ? s.rainAmount ?? 1 : 0, grey = { rain: 1, cloudy: .86 }[s.weather] ?? .3, dated = s.day !== this.day, shift = !live && (Math.abs(sky.rain - wet) > .005 || Math.abs(sky.cloud - grey) > .005), turned = dated || shift || s.hour !== this.hour;
     if (turned || !live && [...g.moments?.dressed?.values() || []].includes(null)) this.paint = 40; if (!(this.paint-- > 0)) return false; this.hour = s.hour; this.day = s.day;
     if (!live) { sky.hour = s.hour; g.dated(s.day); if (shift) { const k = now ? 1 : Math.min(1, dt * 2.5), to = (a, b) => Math.abs(b - a) < .01 ? b : a + (b - a) * k; sky.rain = to(sky.rain, wet); sky.cloud = to(sky.cloud, grey); g.rain.update(g.rain.v.value); } sky.update(shift ? dt : 0); }
     if (now || !(this.beat = (this.beat + 1) % 8)) g.shade.update(sky.shadeDir);      // the long shadows over the whole city cost the most, so they follow a few pictures later

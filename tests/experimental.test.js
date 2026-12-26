@@ -5,6 +5,9 @@ import { experiments, ordinary } from '../src/experimental.js';
 import { drivingShare, parkedShare } from '../src/life/day.js';
 import { PEOPLE } from '../src/settings.js';
 
+import { Wind } from '../src/world/wind.js';
+import { VEHICLES, drive } from '../src/play/vehicles.js';
+
 const usual = { quality: 'auto', people: 'light', traffic: 'light', sharp: 900 };
 const chosen = { ...usual, experimental: true, quality: 'xultra', distance: 3, people: 'chaotic', traffic: 'chaotic' };
 const level = Object.freeze({ far: 1e6, reach: 1.5, people: [5, 26, 160] });
@@ -73,4 +76,48 @@ test('a second destination or a closed map cannot take the player to the first o
   assert.ok(await e.prepare({ city, ui }, 2, 0));
   const last = e.prepare({ city, ui }, 3, 0); ui.mapEl = null;
   assert.equal(await first, false); assert.equal(await last, false);
+});
+
+test('wind can be still or strong, with the same direction and shelter for riders and walkers', () => {
+  const e = experiments(false, 8), wind = new Wind(), rider = { wind, x: 0, y: 0, a: wind.toward }, crowd = { people: {} };
+  const state = { ...usual, experimental: true, wind: 'windy', windSpeed: 0, rainAmount: 0 };
+  e.restore(state, false); e.weather(state, rider, crowd);
+  wind.blow(5, 'rain', 1, { pick: state.windSpeed }); assert.equal(wind.mean, 0);
+  state.windSpeed = 20; wind.blow(5, 'clear', 1, { pick: state.windSpeed });
+  assert.equal(wind.mean, 20); assert.equal(rider.tailwind(rider), 20);
+  rider.a += Math.PI; wind.shelter = () => .25;
+  assert.equal(crowd.people.tailwind(rider), -5);
+  const ride = { v: 5, throttle: .5, slope: 0, limit: 30 };
+  assert.ok(drive(VEHICLES.bike, { ...ride, air: ride.v - rider.tailwind(rider) }) < drive(VEHICLES.bike, ride));
+  assert.equal(state.rainAmount, 0);
+  ordinary(state); e.weather(state, rider, crowd);
+  assert.equal(rider.tailwind, null); assert.equal(crowd.people.tailwind, null);
+  assert.deepEqual(state, { ...usual, wind: 'windy' });
+  wind.blow(5, 'clear', 1, { pick: state.wind }); assert.equal(wind.mean, 12);
+});
+test('weather sliders reject invalid saved values and stay unavailable until unlocked', () => {
+  const e = experiments(false), state = { ...usual, experimental: true, windSpeed: 21, rainAmount: -1 };
+  e.restore(state, false); assert.deepEqual(state, { ...usual, experimental: true });
+  for (const [k, max] of [['windSpeed', 20], ['rainAmount', 1]]) {
+    assert.ok(e.allowed(state, k, 0) && e.allowed(state, k, max));
+    for (const v of [Infinity, NaN, -1, '1', max + .01]) assert.equal(e.allowed(state, k, v), false);
+    assert.equal(e.allowed(usual, k, 0), false);
+  }
+});
+test('turning on causes no redraw and switching off restores the presets and redraws once', () => {
+  const e = experiments(false, 8), state = { ...usual, wind: 'calm' }, g = { state, rider: { wind: new Wind() }, crowd: { people: {} } };
+  let drawings = 0, counts = 0;
+  function set(k, v) {
+    assert.ok(e.allowed(state, k, v));
+    e.change(g, k, v, () => counts++, () => drawings++);
+    state[k] = v;
+  }
+  set('experimental', true); assert.equal(drawings + counts, 0);
+  set('windSpeed', 5); assert.equal(typeof g.rider.tailwind, 'function');
+  set('wind', 'windy'); assert.equal(state.windSpeed, undefined); assert.equal(g.rider.tailwind, null);
+  set('windSpeed', 12); set('rainAmount', .4); set('distance', 3); set('people', 'chaotic'); set('quality', 'xultra');
+  assert.equal(drawings, 1); assert.equal(counts, 1);
+  set('experimental', false);
+  assert.equal(drawings, 2); assert.equal(g.rider.tailwind, null);
+  assert.deepEqual(state, { ...usual, wind: 'windy', experimental: false, quality: 'ultra', people: 'heavy' });
 });

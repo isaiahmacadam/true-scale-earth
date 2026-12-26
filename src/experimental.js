@@ -9,7 +9,7 @@ const distance = [1, 1.25, 1.5, 2];
 export function ordinary(s) {
   if (s.quality === 'xultra') s.quality = 'ultra';
   for (const k of ['traffic', 'people']) if (s[k] === 'chaotic') s[k] = 'heavy';
-  delete s.distance;
+  delete s.distance; delete s.windSpeed; delete s.rainAmount;
   delete s.experimental;
 }
 
@@ -17,7 +17,9 @@ export function ordinary(s) {
 export function experiments(phone, memory = globalThis.navigator?.deviceMemory) {
   const max = phone ? 1 : memory <= 4 ? 2 : 3;
   const allowed = (s, k, v) => {
+    if (k === 'experimental') return typeof v === 'boolean';
     if (k === 'quality' && v === 'xultra' || (k === 'traffic' || k === 'people') && v === 'chaotic') return !!s.experimental && !phone;
+    if (k === 'windSpeed' || k === 'rainAmount') return !!s.experimental && Number.isFinite(v) && v >= 0 && v <= (k === 'windSpeed' ? 20 : 1);
     if (k === 'distance') return !!s.experimental && Number.isInteger(v) && v >= 0 && v <= max;
     return true;
   };
@@ -30,7 +32,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
       TRAFFIC.chaotic = 1.6;
       PEOPLE.chaotic = 3;
     }
-    if (!allowed(s, 'distance', s.distance)) delete s.distance;
+    for (const k of ['distance', 'windSpeed', 'rainAmount']) if (!allowed(s, k, s[k])) delete s[k];
   }
   function detail(s, q, best = false) {
     const x = !phone && (best || s.quality === 'xultra'), step = best && x ? max : s.distance || 0;
@@ -63,5 +65,25 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     }
     return false;
   }
-  return { phone, max, allowed, restore, detail, count, cars, prepare };
+  // The component in the direction of travel, with the same shelter as the wind on the water.
+  function weather(s, rider, crowd) {
+    const wind = rider.wind;
+    const along = s.windSpeed == null ? null : p => wind.mean * wind.shelter(p.x, p.y) * Math.cos(wind.toward - p.a);
+    rider.tailwind = along;
+    if (crowd) crowd.people.tailwind = along;
+  }
+  function change({ state: s, drive, rider, crowd }, k, v, recount, redraw) {
+    if (k === 'experimental') {
+      const reset = !v && (s.quality === 'xultra' || s.distance);
+      s.experimental = v; restore(s, false);
+      if (!v) { cars(drive, false); weather(s, rider, crowd); if (reset) redraw(); else recount(); }
+    }
+    if (k === 'wind') delete s.windSpeed;
+    if (k === 'windSpeed') s.windSpeed = v;
+    if (k === 'windSpeed' || k === 'wind') weather(s, rider, crowd);
+    if (k === 'traffic') cars(drive, v === 'chaotic');
+    if (k === 'people') { s.people = v; recount(); }
+    if (k === 'distance') { s.distance = v; redraw(); }
+  }
+  return { phone, max, allowed, restore, detail, count, cars, prepare, weather, change };
 }

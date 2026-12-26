@@ -104,7 +104,7 @@ export class Rider {
     // round. It sheds just enough speed for the corner by itself, also with the pedals held.
     const sharp = this.v > 1.2 ? Math.abs(inp.turn) * Math.max(inp.sharp || 0, Math.min(1, Math.max(0, -inp.go) * 1.5)) : 0; this.sharp += (sharp - this.sharp) * Math.min(1, dt * 9);
     if (inp.go < 0 && this.v <= .05) this.v = Math.max(-V.reverse * -inp.go, this.v - 1.2 * dt);              // foot it backwards
-    else { this.v += drive(V, { v: this.v, throttle: inp.go < 0 ? inp.go * (1 - .55 * this.sharp) : inp.sharp && this.v > 5.5 ? -Math.min(.6, (this.v - 5.5) * .3) : inp.go, slope: this.pitch, limit: this.limit, wet: this.wet }) * dt; if (inp.go <= 0 && before > 0 && this.v < 0) this.v = 0; if (inp.go === 0 && Math.abs(this.v) < .3) this.v = 0; }   // feet down at a stop
+    else { this.v += drive(V, { v: this.v, air: this.tailwind && this.v > 0 ? Math.max(0, this.v - this.tailwind(this)) : this.v, throttle: inp.go < 0 ? inp.go * (1 - .55 * this.sharp) : inp.sharp && this.v > 5.5 ? -Math.min(.6, (this.v - 5.5) * .3) : inp.go, slope: this.pitch, limit: this.limit, wet: this.wet }) * dt; if (inp.go <= 0 && before > 0 && this.v < 0) this.v = 0; if (inp.go === 0 && Math.abs(this.v) < .3) this.v = 0; }   // feet down at a stop
     // the rider eases the bars towards the tightest turn that grip allows, and the bike leans to balance it
     const lim = Math.min(.95, maxSteer(V, this.v, this.wet) * (1 - .35 * Math.min(1, this.v / 14)) * (1 + 1.5 * this.sharp)), want = -inp.turn * lim; this.steer += (want - this.steer) * Math.min(1, dt * (inp.turn ? 5 : 8)); const yaw = this.v / V.wheelbase * Math.tan(this.steer);
     // nearly stopped, the rider puts a foot down and swings the bike round on the spot
