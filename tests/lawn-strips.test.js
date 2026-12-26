@@ -109,3 +109,13 @@ test('an empty mask away from paving keeps the old wear on the ground and still 
   assert.match(TURF, /edge.x = mix\(edge.x, local, smoothstep\(0\., \.125, t.r\)\)/);
   assert.match(TURF, /uQuarters && grass < 1\. \? vec3\(\.9/);
 });
+
+test('paving over the lawn wins in either drawing order', () => {
+  const p = { a: [0, 0, 0, 1, 0, 0, 1, 0, -1, 0, 0, -1, 0, .1, 0, .5, .1, 0, .5, .1, -1, 0, .1, -1] };
+  const foot = new Uint8Array(160000).fill(255); foot[0] = 2;
+  const grass = [0, 1, 2, 0, 2, 3], path = [4, 5, 6, 4, 6, 7];
+  for (const m of [0, 1, 8, 12]) for (const order of [[...grass, ...path], [...path, ...grass]]) {
+    const mat = new Uint8Array(32).fill(2); mat.fill(m, 16);
+    assert.deepEqual([...lawnMasks(foot, p, { a: mat }, { a: order, n: order.length })], [0, 0xcccc]);
+  }
+});
