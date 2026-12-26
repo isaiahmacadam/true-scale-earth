@@ -32,8 +32,12 @@ export function profiles({ place, table, mat, idx, mid }, size) {
       const inside = (vertical ? x(k) - u : y(k) - v) * (side % 2 ? -1 : 1);
       if (a === b || inside < 0) continue;
       const m = mat[4 * list[t + 2]];
-      // A vertical triangle can close a real step. Otherwise keep only the upward face inside this tile.
-      if (inside && (!land(m) || (a < b) !== (side === 1 || side === 2))) continue;
+      // A real riser has an upright edge. Three different cuts on the border can also make
+      // a vertical triangle when the ground bends. That triangle is part of the fault.
+      if (!inside) {
+        const c = vertical ? y(k) : x(k);
+        if (!(c === a && at(k, 1) !== at(i, 1) || c === b && at(k, 1) !== at(j, 1))) continue;
+      } else if (!land(m) || (a < b) !== (side === 1 || side === 2)) continue;    // only upward faces
       const edge = a < b ? [a, b, at(i, 1), at(j, 1)] : [b, a, at(j, 1), at(i, 1)];
       edge.push(inside ? m : -1);
       out[side].set(edge.join(), edge);    // one triangle may be listed in two drawing squares

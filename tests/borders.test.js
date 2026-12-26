@@ -109,3 +109,17 @@ test('the comparison with main keeps the place, both tiles and the detail of eac
     assert.deepEqual(made([line(change)], [line()]), [line(change)]);
   }
 });
+
+test('three cuts on the same bent edge are not a wall, two upright faces are', () => {
+  const base = [[0, 0, 0], [8, 0, 0], [8, 0, -8], [0, 0, -8]];
+  function edge(points, triangles) {
+    const pos = new Float32Array([...base, ...points].flat()), mat = new Uint8Array(pos.length / 3 * 4).fill(2);
+    const idx = new Uint32Array([0, 1, 2, 0, 2, 3, ...triangles]);
+    return profiles(tuck({ pos, mat, idx, mid: idx.slice(), nor: new Int8Array(mat.length) }), size)[0][1];
+  }
+  const bent = edge([[8, .25, -4]], [1, 2, 4]);
+  const raised = [[0, 4, 0, .25, 2], [4, 8, .25, 0, 2]];
+  assert.equal(splits(bent, raised).length, 1);
+  const wall = edge([[8, .25, 0], [8, .25, -8]], [1, 2, 5, 1, 5, 4]);
+  assert.deepEqual(splits(wall, [[0, 8, .25, .25, 2]]), []);
+});
