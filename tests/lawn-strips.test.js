@@ -130,3 +130,25 @@ test('choosing a higher level on a phone keeps the smaller lawn map', () => {
     assert.equal(litter.map.image.height, 256 * 5);
   } finally { U.uLevel.value = level; U.uLitter.value = map; }
 });
+
+test('a bank keeps the grass above the shore and loses it where the shore rises through it', () => {
+  const foot = new Uint8Array(160000).fill(255); foot[0] = 2;
+  const grass = [0, 1, 2, 0, 2, 3], shore = [4, 5, 6, 4, 6, 7];
+  for (const m of [31, 32, 14]) for (const order of [[...grass, ...shore], [...shore, ...grass]]) {
+    const mat = new Uint8Array(32).fill(2); mat.fill(m, 16);
+    for (const [l, r, mask] of [[1, 1, 65535], [2, 2, 0], [3, 3, 0], [1, 3, 0x3333]]) {
+      const p = { a: [0, 2, 0, 1, 2, 0, 1, 2, -1, 0, 2, -1, 0, l, 0, 1, r, 0, 1, r, -1, 0, l, -1] };
+      assert.deepEqual([...lawnMasks(foot, p, { a: mat }, { a: order, n: order.length })], mask === 65535 ? [] : [0, mask]);
+    }
+  }
+});
+
+test('a narrow raised curb between four grass samples still blocks the root between them', () => {
+  const foot = new Uint8Array(160000).fill(255); foot[0] = 2;
+  const mat = new Uint8Array(32).fill(2); mat.fill(12, 16);
+  const p = { a: [0, 2, 0, 1, 2, 0, 1, 2, -1, 0, 2, -1, .2, 2.01, 0, .3, 2.01, 0, .3, 2.01, -1, .2, 2.01, -1] };
+  const masks = lawnMasks(foot, p, { a: mat }, { a: [0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], n: 12 });
+  assert.equal(masks[0], 0);
+  assert.notEqual(masks[1] & 0x33, 0x33);
+  assert.equal(masks[1] & 0xcccc, 0xcccc);
+});
