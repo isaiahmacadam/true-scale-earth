@@ -17,11 +17,13 @@ export const dryness = (day) => Math.max(0, 1 - Math.abs(day - 228) / 42) ** 1.2
 const span = (day, a, b, c, d) => Math.max(0, Math.min(1, (day - a) / (b - a), (d - day) / (d - c)));
 export const lawnFlowers = (day) => [Math.max(span(day, 48, 92, 165, 205), .22 * span(day, 150, 190, 270, 318)), Math.max(span(day, 88, 108, 128, 150), .12 * span(day, 128, 150, 280, 310)), span(day, 150, 175, 235, 275)];
 
+// a corner of a blade or a flower that is not there: out of the picture, before anything is worked out for it. Only where all corners of the piece agree
+export const NONE = '{ gl_Position = vec4(2., 2., 2., 1.); return; }';
 export const TURF = /* glsl */`uniform vec4 uTurfAt; uniform float uDry; uniform vec3 uBloom; uniform vec2 uMist;
 // how thickly daisies, dandelions and clover stand at p: they grow in colonies
 vec3 colonies(vec2 p, vec4 g){ float a = hnoise(p * .19 + 70.) * .62 + hnoise(p * .83 + 17.) * .38, b = hnoise(p * .31 + 33.) * .6 + hnoise(p * 1.1 + 6.) * .4; return uBloom * vec3(smoothstep(.40, .74, a), smoothstep(.52, .84, b), g.w) * smoothstep(.35, .85, g.x); }
-// x: metres onto the paving (below 0 on the grass; true near its edge, about 1.5 further away), y: how much of the paving near here is a park's path, z: worn by feet or roots
-vec3 paths(vec2 p){ vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * smoothstep(.5, .4, max(abs(a.x - .5), abs(a.y - .5))); if (on_ <= 0.) return vec3(-1.5, 0., 0.); vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / ${BANDS}.), 0.); return mix(vec3(-1.5, 0., 0.), vec3(clamp((t.r - .5) * 1.8, -1.5, 1.5), t.g, t.b), on_); }
+// x: metres onto the paving (below 0 on the grass; true near its edge, about 1.5 further away), y: how much of the paving near here is a park's path, z: worn by feet or roots. Nothing is known below a bridge or a terrace: its own paths would turn into the lawn under them
+vec3 paths(vec2 p){ vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * smoothstep(.5, .4, max(abs(a.x - .5), abs(a.y - .5))); if (on_ <= 0.) return vec3(-1.5, 0., 0.); vec4 t = textureLod(uLitter, vec2(a.x, (clamp(a.y, .003, .997) + 3.) / ${BANDS}.), 0.); if (t.a < .5) return vec3(-1.5, 0., 0.); return mix(vec3(-1.5, 0., 0.), vec3(clamp((t.r - .5) * 1.8, -1.5, 1.5), t.g, t.b), on_); }
 // metres from where grass that creeps over the edge of a path ends; less than 0 on the grass
 float tongue(vec2 p, vec3 t){ return t.x - .035 + (hnoise(p * 1.35 + 3.) - .5) * .36 + (hnoise(p * 6.1 + 8.) - .5) * .26 + (hnoise(p * 15.) - .5) * .10; }
 // x: grass left, 0 on bare soil, y: how dry, z: how mossy, w: clover

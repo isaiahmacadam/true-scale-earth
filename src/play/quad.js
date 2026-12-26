@@ -54,7 +54,7 @@ export class Quad extends Float {
   levels(x, y, z) { const l = super.levels(x, y, z), t = this.space.meets?.floor(x, y, z - FEET + .05); if (t > -1e6) l.push(t); return l; }
   open() { const { meets } = this.space; return (!meets || meets.open(this.x, this.y, this.z - 2)) && super.open(); }
   // Hit from the side it goes up over the thing, and where there is no room above, aside. Where there is none at all, the thing passes: it never takes the drone along
-  yields(meets, dt) { const hit = meets.struck(this.x, this.y, this.z, FEET); if (!hit) return; const [b, [d, x, y]] = hit, most = GIVES * dt; if (this.shift(0, 0, Math.min(most, b.z + b.h + FEET + .05 - this.z))) return; const go = Math.hypot(b.vx, b.vy), k = Math.min(d, most + go * dt); if (Math.abs(x * b.vx + y * b.vy) < .7 * go || go < .3) this.shift(x * k, y * k, 0); }
+  yields(meets, dt) { const hit = meets.struck(this.x, this.y, this.z, FEET); if (!hit) return; const [b, [d, x, y]] = hit, most = GIVES * dt; if (this.shift(0, 0, Math.min(most, b.z + b.h + (b.lift || 0) + FEET + .05 - this.z))) return; const go = Math.hypot(b.vx, b.vy), k = Math.min(d, most + go * dt); if (Math.abs(x * b.vx + y * b.vy) < .7 * go || go < .3) this.shift(x * k, y * k, 0); }
   // A real one leans to where its motors pull it: the view tips down a little as it sets off, less at an even speed, up as it brakes, and the other way round
   // backwards. To the side it does the same, in turns too, and it leans against the wind. All of it lies on top of where the player looks, and nearly nothing is
   // left straight down. Nothing swings: the lean follows softly and comes to rest

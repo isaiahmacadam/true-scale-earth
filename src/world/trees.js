@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { U, patch } from '../core/shared.js';
 import { LIT, ONCE, PLAIN } from '../core/plain.js';
-import { CLOSE, EARLY, cover, covered } from '../core/cover.js';
+import { CLOSE, EARLY, counted, cover, covered } from '../core/cover.js';
+import { APPLE } from '../core/order.js';
 import { Pool } from './scatter.js';
 import { Litter, AROUND, STEP } from './litter.js';
 import { GUST } from './drift.js';
@@ -105,6 +106,8 @@ const LEAFY = 300;                                     // sprays of leaves on a 
 // The smaller the picture of a tree gets, the more the gaps between its leaves are mixed into them, until all of it is half see-through: a far forest looked like fog, and the graphics card coloured all the trees behind each other.
 // So its cover grows with the distance, by FIRM in all, over these metres
 const FIRM = 1.3, THIN = '120., 450.';
+// Where their samples are counted a dot is a quarter, a half, three quarters or all of a tree. A picture half a step coarser keeps the edges of far crowns as calm as when they were blended
+const CALM = '.5';
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
 const STEM = [.040, .052, .044, .038, .042, .042, .088, .065];      // how thick the trunk is where its bark is measured, see pipe() in branches.js, in crown radii
 const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200, OUT = .0044;      // over the last SWAP metres a tree is both, and one fades into the other. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. OUT: how far the corners of a picture stand out, for each metre of the way to it. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
@@ -231,7 +234,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
 `;
     const uni = `uniform float uTime, uRain;\n${GUST}\n`;
     // the lighter start on a phone has one sample to a dot: there nothing can be half covered, so a dot has a leaf or it has none, and a tree gives way to its picture spray by spray
-    const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR };
+    const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
     const leafMat = this.leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
       key: 'leaf', uniforms: { ...year, uTreeNear: this.reachU }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}uniform float uTreeNear; varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); vFade = 1. - smoothstep(uTreeNear - ${SWAP * .5}., uTreeNear, distance(cameraPosition, ip_));${soft ? '' : ' if (vFade < .02 + .97 * fract(pk_ * 57.3 + .37)) transformed = vec3(0.);'}`, fPars: 'varying float vFade;' + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
@@ -291,21 +294,22 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
           vSunShadowWorldPosition.xyz += (uToSun * mix(1.1, 1.9, is_.x) * step(.02, uToSun.y) + to_ * .2) * dim.x;
           #endif`);
-        q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); vec4 tn = texture(uTreeN, vMapUv), pic_ = vec4(0.); float solid_ = 0.; float trunk_ = 0.;
+        const S = this.counts ? ', soft_' : '';
+        q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float solid_ = 0.; float trunk_ = 0.;
           int kind_ = int(vKind + .5), line_ = kind_ / 2 * 3; vec4 is_ = uKind[line_], more_ = uKind[line_ + 1]; float flip_ = 1. - 2. * float(kind_ % 2), above_ = smoothstep(.2, .55, abs(vTo.y)), fade_ = smoothstep(uTreeNear - ${SWAP}., uTreeNear - ${SWAP * .5}., vFar), wide_ = vWide * more_.w;
           float con = is_.x, high_ = is_.y * above_, full_ = 1., petal_ = 0., dense_ = is_.z, old_ = is_.w, airy_ = more_.x; vec3 kinds_ = mix(mix(vec3(1.3, .98, 1.), vec3(1.3, .86, .83), dense_), vec3(1.3, 1.1, 1.08), old_);      // how much light comes through the needles, and how much of the sun and of the sky stays on them
           bool leaves_ = vNow.x > .004, blooms_ = vNow.y > .005, bare_ = vNow.x < .995;      // the same for the whole card, so the card's pictures are looked up only where they show
           if (leaves_) {
             vec4 turn_ = vTurn; float hue_ = fract(tn.a * 7.3); turn_.a = clamp(turn_.a * 1.5 - .5 * mix(hue_, 1. - tn.b, .5), 0., 1.); if (con > .5) { turn_ = vec4(vTurn.rgb, clamp(vTurn.a * 1.5 - .25, 0., 1.)); hue_ = .5; }
-            if (high_ < 1.) pic_ = texture(map, at_); trunk_ = smoothstep(.72, 1.02, pic_.r / max(pic_.g, .0005)) * step(.02, pic_.a); if (high_ > 0.) pic_ = mix(pic_, texture(map, at_ + vec2(0., 2. / 3.)), high_);
+            if (high_ < 1.) pic_ = texture(map, at_${S}); trunk_ = smoothstep(.72, 1.02, pic_.r / max(pic_.g, .0005)) * step(.02, pic_.a); if (high_ > 0.) pic_ = mix(pic_, texture(map, at_ + vec2(0., 2. / 3.)${S}), high_);
             pic_.rgb = mix(leafTone(pic_.rgb / max(pic_.a, .004) * (blooms_ ? vec3(1.) : vPetal), vSeed, con, turn_) * (.73 + .33 * hue_) * mix(vec3(1.), vec3(.97, 1., .93) * (.97 - .10 * old_ - .06 * above_), con) * pic_.a, pic_.rgb * barkTone(vSeed) * mix(.75, .95, con), smoothstep(.92, .99, tn.b));
           }
           if (bare_ || blooms_) {
             vec2 gx_ = dFdx(at_) * ${this.wide * VARIANTS.length}., gy_ = dFdy(at_) * ${this.wide * 6}.; float blur_ = mix(.06, 1., smoothstep(2.5, 5., .5 * log2(max(dot(gx_, gx_), dot(gy_, gy_)) + 1e-9)));
             vec2 on_ = vec2(con > .5 ? clamp((vNow.x - tn.a) / blur_ + .5, 0., 1.) : clamp(vNow.x * 1.5 - .5 * tn.a, 0., 1.), clamp((vNow.y - tn.a) / blur_ + .5, 0., 1.)) * vec2(leaves_, blooms_); on_ = mix(on_, vec2(1.), step(.995, vNow));
-            if (blooms_) { vec4 b_ = texture(map, at_ + vec2(0., 2. / 3.)); b_.rgb *= vPetal; petal_ = on_.y; pic_ = mix(pic_ * on_.x, b_, on_.y); on_.x = max(on_.x, on_.y); } else pic_ *= on_.x;
+            if (blooms_) { vec4 b_ = texture(map, at_ + vec2(0., 2. / 3.)${S}); b_.rgb *= vPetal; petal_ = on_.y; pic_ = mix(pic_ * on_.x, b_, on_.y); on_.x = max(on_.x, on_.y); } else pic_ *= on_.x;
             if (bare_) {
-              vec4 w_ = texture(map, at_ + vec2(0., 1. / 3.)) * vec4(barkTone(vSeed) * mix(.49, .64, con) * mix(1., mix(1.7, 1.30, con), above_), 1.), bud_ = season(vSeed, 3);
+              vec4 w_ = texture(map, at_ + vec2(0., 1. / 3.)${S}) * vec4(barkTone(vSeed) * mix(.49, .64, con) * mix(1., mix(1.7, 1.30, con), above_), 1.), bud_ = season(vSeed, 3);
               if (bud_.a > .01) { float h_ = min(.8, texture(map, at_ + vec2(0., 1. / 3.), 1.5).a * 1.1) * bud_.a * smoothstep(.2, .42, vUp) * .8; w_ = vec4(bud_.rgb * mix(.75, 1.2, fract(vSeed * 13.)) * .36 * h_, h_) + w_ * (1. - h_); }
               solid_ = w_.a; pic_ += w_ * (1. - on_.x);
             }
@@ -317,8 +321,8 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
           // The trunk, and where leaves are out the limbs between them: here the card shows the same bark as the model, and comes only as the model goes. In leaf wood is told by its colour,
           // more red than green, with soft edges. A bare tree has no such picture, only the mark of wood, and at its edge a dot is half wood, half nothing (.5)
           trunk_ = max(trunk_ * full_, smoothstep(.9, .99, (tn.b - .5 * (1. - solid_)) / max(solid_, .1)) * step(.1, solid_) * (1. - smoothstep(base_, base_ + .12, vUp))) * (1. - high_);
-          if (pic_.a * fade_ < .03) discard;
-          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1., ${FIRM}, smoothstep(${THIN}, vFar)) * mix(1.08, 1., con * full_)) * mix(fade_, smoothstep(uTreeNear - ${SWAP * .4}, uTreeNear, vFar), trunk_)); if (diffuseColor.a < .01) discard; ${CLOSE}`);
+          ${this.counts ? '' : 'if (pic_.a * fade_ < .03) discard;'}
+          diffuseColor = vec4(pic_.rgb / max(pic_.a, .004), min(1., pic_.a * mix(1., ${FIRM}, smoothstep(${THIN}, vFar)) * mix(1.08, 1., con * full_)) * mix(fade_, smoothstep(uTreeNear - ${SWAP * .4}, uTreeNear, vFar), trunk_)); ${this.counts ? '' : 'if (diffuseColor.a < .01) discard;'} ${CLOSE}`);
       },
       // The numbers from here on are measured, not chosen. Each part of the light has to be as strong as on the model by itself: the sun, the sky, what shines through the leaves, and what
       // they mirror of both. Only their sum was right once, for a tree alone in the open: 1.7 times too much sky made up for the sun, and hardly anything was mirrored. So in a forest, and against
@@ -333,7 +337,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       emi += uSunCol * (.001 + .009 * against_ * against_ * against_ * against_) * mix(.35, 1., noon_) * (1. - full_) * (1. - con) * (1. - petal_) * step(trunk_, .01) * vLit.z;
       ${TRUNK}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(fN, 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .25 * (1. - trunk_));',
-    });
+    }); if (this.counts) counted(this.farMat);
     this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
     // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
     const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at_', new THREE.InstancedBufferAttribute(new Int16Array(FIRST * 4), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(new Uint16Array(FIRST * 4), 4)); g.instanceCount = 0;
@@ -386,7 +390,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far
   // off they begin, so the one you stand in comes last; inside a group the trees are put in order again once the viewer has moved by a tenth of the way to them,
-  // one group in a picture. A new group nearby is put in order before anybody sees it: until then its faint cards cut black holes into the trees behind them.
+  // one group in a picture. Where samples are counted the order makes no difference to the picture, and the nearest tree comes first: what stands behind it is then left out. A new group nearby is put in order before anybody sees it: until then its faint cards cut black holes into the trees behind them.
   arrange(x, y) {
     this.eye = [x, y]; let worst = null, most = 1; for (const l of this.lots) { const d = this.rank(l, x, y), late = !l.from ? 1e9 - d : d > FAR_OFF ? 0 : Math.hypot(x - l.from[0], y - l.from[1]) / Math.max(5, d * .1); if (!l.from && d < FAR_OFF) this.sort(l, x, y); else if (late > most) { most = late; worst = l; } }
     if (worst) this.sort(worst, x, y);
@@ -398,12 +402,12 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
   sort(lot, x, y) {
     // Thousands of them, in one go: how far away and which one go into one number each, and numbers are sorted fast
     const { n, at, dim, m, step, X, Z } = lot, u = (x - X) / step, w = (-y - Z) / step, a = at.slice(), b = dim.slice(), keys = new Float64Array(n), away = new Float32Array(1), bits = new Uint32Array(away.buffer); for (let i = 0; i < n; i++) { away[0] = (a[i * 4] - u) ** 2 + (a[i * 4 + 2] - w) ** 2; keys[i] = bits[0] * MANY + n - 1 - i; } keys.sort(); lot.from = [x, y];
-    for (let k = 0; k < n; k++) { const i = n - 1 - keys[n - 1 - k] % MANY; for (let q = 0; q < 4; q++) { at[k * 4 + q] = a[i * 4 + q]; dim[k * 4 + q] = b[i * 4 + q]; } } m.geometry.attributes.at_.needsUpdate = m.geometry.attributes.dim_.needsUpdate = true;
+    for (let k = 0; k < n; k++) { const i = n - 1 - keys[this.counts ? k : n - 1 - k] % MANY; for (let q = 0; q < 4; q++) { at[k * 4 + q] = a[i * 4 + q]; dim[k * 4 + q] = b[i * 4 + q]; } } m.geometry.attributes.at_.needsUpdate = m.geometry.attributes.dim_.needsUpdate = true;
   }
 
   // the nearest trees of the groups, those that are pictures. A group is in order from where it was put in order, so its end is enough
   nearest(x, y, up, R) {
-    const l = [], { at_: A, dim_: D } = this.first.attributes, mx = Math.round(x), mz = Math.round(-y); for (const lot of this.lots) {
+    if (this.counts) return; const l = [], { at_: A, dim_: D } = this.first.attributes, mx = Math.round(x), mz = Math.round(-y); for (const lot of this.lots) {
       const { n, at, from, step, X, Z } = lot; if (!from) continue; const far = WOODS + Math.hypot(x - from[0], y - from[1]); for (let i = n - 1; i >= 0; i--) { const u = at[i * 4] * step + X, w = at[i * 4 + 2] * step + Z; if (Math.hypot(u - from[0], w + from[1]) >= far) break; const d = Math.hypot(u - x, w + y, at[i * 4 + 1] * step - up); if (d > R - SWAP && d < WOODS) l.push([d, i, lot]); }
     }
     l.sort((a, b) => a[0] - b[0]); if (l.length > FIRST) l.length = FIRST; this.middle.set(mx, 0, mz); l.forEach(([, i, { at, dim, step, X, Z }], k) => { for (let q = 0; q < 4; q++) { A.array[k * 4 + q] = at[i * 4 + q]; D.array[k * 4 + q] = dim[i * 4 + q]; } A.array[k * 4] += Math.round((X - mx) / step); A.array[k * 4 + 2] += Math.round((Z - mz) / step); });
