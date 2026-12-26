@@ -14,7 +14,7 @@
       "female-adult-10": 0.003, "male-adult-19": 0.003, "male-adult-15": 0.003, "female-adult-06": 0.03, "female-child-02": 0.02,
       "west": 0.35, "male-adult-04": 0.35, "male-adult-12": 0.35, "male-adult-17": 0.7,
       "female-adult-03": 1.4, "female-adult-05": 1.4, "female-adult-11": 1.5, "male-adult-09": 1.6,
-      "bay": 1
+      "bay": 0
     },
     "suits": { "offices": 0.35, "elsewhere": 0.05 }
   },
