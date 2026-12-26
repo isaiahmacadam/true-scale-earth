@@ -11,6 +11,8 @@ import { Rubble } from '../src/world/rubble.js';
 import { Seawall } from '../src/world/seawall.js';
 import { Trees, VARIANTS } from '../src/world/trees.js';
 import { Aloft } from '../src/play/aloft.js';
+import { Sites } from '../src/world/sites.js';
+import { rushed, takes } from './rushed.js';
 import { U } from '../src/core/shared.js';
 
 const scene = { add() {}, remove() {} }, terrain = { ground: () => 18 }, town = () => ({ high: true, mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
@@ -29,7 +31,7 @@ const pool = () => ({ begin() { this.n = 0; }, put() { this.n++; return true; },
 function garden(city) {
   const box = pool(), shrub = pool(), things = [{ x: 1, y: 0, z: 18, k: 0, s: 1, a: 0, c: .5 }];
   const tile = { x: -100, y: -100, S: 200, made: { things, lines: [{ x: 0, y: 0, z: 18, k: 7, l: 1, h: 1, a: 0, tone: [.1, .1, .1] }], poles: [] } };
-  return Object.assign(Object.create(Gardens.prototype), { city, terrain, at: [1e9, 0], up: 0, d: {}, tiles: [tile], pools: { box, shrub }, leafFar: {}, strings() {} });
+  return Object.assign(Object.create(Gardens.prototype), { city, terrain, at: [1e9, 0], up: 0, d: {}, tiles: [{ ...tile, box: [tile.x, tile.y, tile.x + tile.S, tile.y + tile.S] }], pools: { box, shrub }, leafFar: {}, strings() {} });
 }
 function seats(city, reach) {
   const bench = pool(), tile = { objs: [0, 0, 18, 0, 0], cars: [] };
@@ -80,8 +82,8 @@ test('a map jump cancels unfinished work and a closer park wins over file order'
   let clock = 0; t.mock.method(performance, 'now', () => clock += 4);
   const play = x => ({ k: 'play', o: [x, 0, x + 12, 0, x + 12, 12, x, 12] });
   const parks = new Parks(scene, { city: town(), terrain }).take({ fields: [play(0), play(1120), play(1000)] });
-  parks.update(0, 0, 20); assert.ok(parks.job);
-  for (let i = 0; i < 150 && !parks.list.some(p => p.made); i++) parks.update(1000, 0, 20);
+  parks.update(-60, 0, 20); assert.ok(parks.job);      // further off than `soon`, or it would be there at once
+  for (let i = 0; i < 150 && !parks.list.some(p => p.made); i++) parks.update(960, 0, 20);
   assert.deepEqual(parks.list.map(p => !!p.made), [false, false, true]);
 });
 test('a drone never submits more tree models than its allowance, even on entry to dense woods', () => {
@@ -184,7 +186,7 @@ test('leaving a neighbourhood closes work that stopped at a yield', t => {
 
 test('a planted strip stays whole where it was split to follow a slope', () => {
   const g = garden(town()), d = { lx: [0], ly: [0], lu: [5], lv: [0], lk: [7], lh: [68], tx: [1], ty: [0], tk: [5], ts: [35], ta: [0] };
-  g.tiles = [{ x: 0, y: 0, S: 200, d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
+  g.tiles = [{ x: 0, y: 0, S: 200, box: [0, 0, 200, 200], d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
   g.update(0, 0, 20); assert.equal(g.pools.shrub.n, 1); assert.equal(g.pools.box.n, 4);
 });
 
@@ -246,4 +248,79 @@ test('stones between the boulders arrive by size, without a whole group coming i
   for (let x = -65; x <= 0; x += 5) stones.update(x, 0, 38, .42);
   assert.ok(first > 25 && largest < .02, `first at ${first} m, largest width / distance ${largest}`);
   assert.equal(seen.size, Rubble.around(0, 0, 1.4).length);
+});
+
+// The order of the running game: what a new graphics setting changes and the boundary of the trees come before a picture is drawn, everything else right after it.
+test('the game asks for the boundary of the trees before every picture, and looks round at once after another graphics setting', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  // after everything that moves, for that is where Ultra comes and goes
+  assert.match(main, /picture\(\(\) => \{ step\(.*if \(!intro\.covers\) \{ trees\.within\(camera\.position\.x, -camera\.position\.z, camera\.position\.y\); draw\(\); \} \}, \(\) => \{ if \(look_\) nearby\(\); \}\);/);
+  assert.match(main, /trees\.version = -1; if \(quality === 'ultra'/, 'a setting renews the list'); assert.doesNotMatch(main, /trees\.at = /, 'and never forgets where it was made');
+  assert.match(main, /grass\(\); if \(after\.running\(\) && level_ === quality && [^)]*\) < 8\) look_ = true; else nearby\(\);/);
+  assert.match(main, /function nearby\(\) \{ look_ = false;[^{]*level_ = quality;/);
+});
+
+for (const [what, make, high, low, away] of [
+  ['court', (scene, own) => new Parks(scene, own).take({ fields: [{ ...row, f: row.f.slice(), c: row.c }] }), 1, .53, 235],
+  ['building site', (scene, own) => new Sites(scene, own).take({ sites: [{ n: 12, t: .6, b: [0, 0, .3, 30, 24], o: [-22, -20, 22, -20, 22, 20, -22, 20], g: [0, -20, 0], c: 1 }] }), 1, .53, 1700],
+]) test(`a ${what} too far away for a new graphics setting never shows for one picture`, () => {
+  let begun = 0;
+  for (let change = 1; change < 60; change++) {
+    const seen = new Set(), scene = { add: m => seen.add(m), remove: m => seen.delete(m) }, busy = { ground: () => { takes(2); return 18; } }, all = make(scene, { city: { ...town(), high: false }, terrain: busy });
+    const p = all.list[0], x = p.x - p.rx - away; let reach = high, was = high, before = 0, i = 0;
+    rushed(x, 0, 12, () => all.update(x, p.y, 20, reach), () => {
+      if (++i === change) { before = seen.size; if (!before && (all.job || all.rising)) begun++; reach = low; }
+      if (i >= change && !before) assert.equal(seen.size, 0, `changed in picture ${change}, there in picture ${i}`);
+      return i < change + 40;
+    }, () => { if (was !== reach) all.update(x, p.y, 20, was = reach); });      // a new setting makes the game look round before it draws
+    if (before) break;      // it was finished before the change
+  }
+  assert.ok(begun > 3, `the setting changed only ${begun} times while it was being made`);
+});
+
+// The trees as the game has them, without a graphics card. seen(x, y, z): the pictures and models there when it is drawn
+const grove = (wood, reach, level) => {
+  const start = 62 * reach, stock = () => VARIANTS.map(() => [{ ...pool(), has: new Set() }, { ...pool(), m: {} }]);
+  const trees = Object.assign(Object.create(Trees.prototype), {
+    near: stock(), city: { version: 1, near: () => [{ trees: wood }] }, first: {}, reach, reachU: { value: start }, at: [1e9, 1e9], version: -1, back: 0, hold: 0,
+    plant(t) { this.near[0][0].has.add(t[0]); }, fall() {}, arrange() {}, nearest() {}, shade: { update() {}, look() {} }, swap() { this.near = stock(); this.version = -1; },
+  });
+  const begins = () => { for (const [p] of trees.near) p.begin = () => p.has.clear(); }, { swap } = trees; begins(); trees.swap = () => { swap.call(trees); begins(); };
+  return { trees, aloft: level && new Aloft(trees, start), ready: (x) => trees.near[0][0].has.has(x) };
+};
+test('no tree is due before its model is ready, however fast and wherever the camera goes, also when Ultra brings its own models or takes them away', () => {
+  let seed = 5; const luck = () => (seed = seed * 16807 % 2147483647) / 2147483647, wood = new Float32Array(Array.from({ length: 14000 }, (_, i) => i < 6000 ? [luck() * 1600 - 800, luck() * 1600 - 800, 0, 1, 10, 0] : [luck() * 300 + 15, luck() * 300 - 150, 0, 1, 10, 0]).flat());
+  for (const level of [null, 'phone', 'low', 'high']) for (const pace of [.4, 1.5, 1.9, 3.9, 7.9]) {
+    const { trees, aloft, ready } = grove(wood, level === 'phone' ? .42 : level === 'low' ? .53 : 1, level); let x = 0, y = 0, z = 28, way = 0, rise = 0;
+    for (let f = 0; f < 90; f++) {
+      if (!(f % 7)) { way += (luck() - .5) * 6; rise = (luck() - .5) * 2; }      // turns on the spot, climbs and drops
+      if (z < 15 || z > 60) rise = z < 15 ? .5 : -.5;
+      x += Math.cos(way) * Math.cos(rise) * pace; y += Math.sin(way) * Math.cos(rise) * pace; z += Math.sin(rise) * pace;
+      // one picture as in main.js: with a new setting it looks round at once, then Ultra brings or takes its models, and then it is drawn
+      aloft?.on(level, 1 / 17); if (f === 60) { trees.version = -1; trees.update(x, y, z); trees.swap(); }
+      trees.within(x, y, z); const line = trees.reachU.value;
+      for (let i = 0; i < wood.length; i += 6) if (Math.abs(wood[i] - x) < line && Math.hypot(wood[i] - x, wood[i + 1] - y, z) < line) assert.ok(ready(wood[i]), `${level}, ${pace} m a picture, picture ${f}: a tree is missing`);
+      if (!level) assert.ok(line > 62 - Math.max(0, pace - 1) - .001, `${pace} m a picture: the line moved to ${line} m`);
+      trees.update(x, y, z);
+    }
+  }
+});
+test('the same graphics setting again leaves the trees as they are, and a jump brings them at once', () => {
+  const { trees } = grove(new Float32Array([30, 0, 0, 1, 10, 0]), 1); const drawn = (x) => { trees.within(x, 0, 2); return trees.reachU.value; };
+  assert.equal(drawn(0), 62); trees.update(0, 0, 2); for (let i = 0; i < 4; i++) { trees.version = -1; assert.equal(drawn(i * .5), 62); trees.update(i * .5, 0, 2); } assert.equal(drawn(900), 62); assert.equal(trees.at[0], 900);
+});
+test('the line between models and pictures of trees does not go to and fro in flight, and comes back when the camera rests', () => {
+  for (const pace of [1.3, 1.6, 1.88, 2.6]) for (const turn of [0, .09]) {
+    const { trees } = grove(new Float32Array([500, 0, 0, 1, 10, 0]), 1), lines = []; let x = 0, y = 0, z = 200, a = 0;
+    const go = (n, pace) => { for (let i = 0; i < n; i++) { a += turn; x += Math.sin(a) * pace; y += Math.cos(a) * pace * .3; z -= pace * .5; trees.within(x, y, z); lines.push(trees.reachU.value); trees.update(x, y, z); } };
+    go(120, pace); let back = 0; for (let i = 1; i < lines.length; i++) back += Math.max(0, lines[i] - lines[i - 1]); assert.ok(back < .25, `${pace} m a picture: in flight it came back by ${back.toFixed(2)} m`); assert.ok(lines.at(-1) > 62 - pace, 'it gives way no further than it has to');
+    go(320, 0); assert.equal(trees.reachU.value, 62, 'at rest all the way'); for (let i = 1; i < lines.length; i++) assert.ok(lines[i] <= lines[i - 1] + .0501, 'it comes back slowly');
+  }
+});
+
+test('in dense woods the drone knows how far out no model is missing', () => {
+  let n = 0; const a = new Aloft({ near: [], plant() { n++; } }, 220); a.on('phone'); a.most = 40;
+  const woods = Array.from({ length: 400 }, (_, i) => [30 + i * .5, null]); const R = a.fit(woods), ready = a.plant(woods, R + 5);
+  assert.equal(n, 40); assert.equal(ready, woods[40][0], 'up to the first tree that got no model, not up to where the list goes'); assert.ok(ready >= a.shown + 5);
+  assert.equal(a.plant([], 50), Math.max(50, a.shown + 5), 'in the open as far as it looked');
 });

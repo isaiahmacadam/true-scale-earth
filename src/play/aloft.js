@@ -35,7 +35,8 @@ export class Aloft {
     return this.R = Math.max(this.R - STEP, Math.min(this.R + STEP, this.want));
   }
   plant(list, R) {
-    const far = Math.max(R, this.shown + SPARE);
+    const far = Math.max(R, this.shown + SPARE);      // and how far out none is missing, for Trees.within
     for (let i = 0; i < list.length && i < this.most; i++) { const [d, tree] = list[i]; if (d > far) break; this.trees.plant(tree, 0, d < OWN); }
+    return Math.min(far, list[this.most]?.[0] ?? Infinity);
   }
 }
