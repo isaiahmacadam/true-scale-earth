@@ -25,7 +25,7 @@ One of these finished to the end helps more than ten that are half done. Don't s
 |---|---|
 | Facts, photo links, reviews, data checks | Everywhere, except where making maps is against the law ([why](DATA_SOURCES.md#where-we-dont-work)) |
 | Building | Every city whose data check is accepted: its state in `packs/regions/` is then `data-checked` or later. Vancouver is on the map already, so what you make better there is seen soonest |
-| Not free now | Cities with the state `ours`: the project's own builders are on them. Photos and facts are welcome in the issue that the city names |
+| Not free now | Cities with `"ours"` and the number of an issue in `packs/regions/`: the project's own builders are on them. Photos and facts are welcome in that issue |
 
 Whoever helps chooses the place. `"building": true` in `packs/regions/` marks the cities that the list also asks small questions about, such as their holidays.
 

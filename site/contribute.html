@@ -917,14 +917,14 @@
         if (!at.city)
           return add(
             back('All regions', () => go({})),
-            el('ul', {}, ...at.region.cities.map((c) => row(c.name, c.state === 'idea' ? 'nobody yet' : c.state === 'ours' ? 'taken' : 'being built', () => go({ region: at.region, city: c })))),
+            el('ul', {}, ...at.region.cities.map((c) => row(c.name, c.ours ? 'taken' : c.state === 'idea' ? 'nobody yet' : 'being built', () => go({ region: at.region, city: c })))),
           );
         add(back(at.place ? at.city.name : at.region.name, () => go(at.place ? { region: at.region, city: at.city } : { region: at.region })));
-        if (at.city.state === 'ours')
+        if (at.city.ours)
           return add(
             el('h2', { text: at.city.name }),
             el('p', { text: WORD.under_way + ' Please choose another place for now.' }),
-            el('p', { class: 'soft' }, 'Do you know something about it, or have photos of your own? ', el('a', { href: `${REPO}/issues/${at.city.issue}`, target: '_blank', rel: 'noopener', text: 'Tell us here' }), '.'),
+            el('p', { class: 'soft' }, 'Do you know something about it, or have photos of your own? ', el('a', { href: `${REPO}/issues/${at.city.ours}`, target: '_blank', rel: 'noopener', text: 'Tell us here' }), '.'),
           );
         if (at.city.state === 'idea')
           return add(

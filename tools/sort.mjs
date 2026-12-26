@@ -11,7 +11,8 @@ import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { approved, read as known } from './check-made-with.mjs';
 import { PART, listed, models, nextSteps } from './next-steps.mjs';
-import { DAYS, REPO, free, ours, readAll, regions, wrongStep } from './tasks.mjs';
+import { ours } from './about.mjs';
+import { DAYS, REPO, free, readAll, regions, wrongStep } from './tasks.mjs';
 
 const DAY = 864e5, MARK = '<!-- sorter -->', STATES = ['needs-fix', 'queued', 'review', 'ready', 'settled', 'disputed', 'held', 'core', 'taken', 'sent', 'approved', 'conflict', 'carry-on', 'passed-on'], BOT = 'github-actions[bot]';
 const root = new URL('..', import.meta.url).pathname.replace(/\/$/, ''), json = (f) => JSON.parse(readFileSync(`${root}/${f}`, 'utf8')), MODELS = readFileSync(`${root}/APPROVED_MODELS.md`, 'utf8'), LIST = approved(MODELS), WHO = listed(models(MODELS));
@@ -170,7 +171,7 @@ export function plan({ issues, pulls, users, trust, asks, merged = [], open = nu
     }
     if (quiet > DAYS && !work) return away(q, `Closed after ${DAYS} days without a comment, so that somebody else can take it. If you have a branch, link to it here, and the next person can carry on from there. You can also claim it again.`);
     if (first) return away(q, first.user.login === who ? `Thank you. You have this task already, in #${first.number}, so this second note isn't needed. Just go on.` : `Thank you. Somebody started on this shortly before you, in #${first.number}. Your work isn't lost: write there which part you do, so that you two do different ones, or take another task. ${more}`);
-    const city = !told(q) && ours(id, places); if (city) return away(q, `Thank you for wanting to build ${city.name}. The project's own builders are on it right now, all of it, so this note is closed and nobody does the same work twice. Do you know something about a place there, or have photos of your own? Tell us in #${city.issue}. ${more}`);
+    const city = !told(q) && ours(id, places); if (city) return away(q, `Thank you for wanting to build ${city.name}. The project's own builders are on it right now, all of it, so this note is closed and nobody does the same work twice. Do you know something about a place there, or have photos of your own? Tell us in #${city.ours}. ${more}`);
     if (!told(q) && goes(id)) return away(q, `Thank you. "${id}" isn't free right now: it is finished, waits for something else, or its name has a typo. ${more}`);
     if (!told(q) && n >= trust.rules.openClaims) return away(q, `Thank you. You hold ${n} tasks already. Please finish one of them first, then take the next. ${more}`);
     if (id) holder.set(id, q); mine.set(who, n + 1);

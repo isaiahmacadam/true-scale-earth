@@ -6,6 +6,12 @@ import { REPO } from './next-steps.mjs'; import { lonLat } from './photo-spots.m
 const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim().replace(/(?<=\p{L}{2})s\b/gu, '');         // "boat" finds "boats"
 const has = (text, words) => ` ${plain(text)} `.includes(` ${words} `);
 
+// the city that somebody names, if the project's own builders are on it: "oslo/data-check", "new city: Oslo". Another place with the same name is free: "Oslo, Minnesota"
+export const ours = (text, all) => {
+  const name = plain(text.replace(/\/[^]*/, '')).replace(/^(a )?new city /, '').replace(/( (bc|b c|british columbia|canada))+$/, '');
+  return all.flatMap((r) => r.cities).find((c) => c.ours && [c.id, c.name, ...(c.also || [])].some((n) => plain(n) === name));
+};
+
 // what each state means for somebody who would like to build there
 export const NOW = {
   'under-way': 'It is on the map already, so better what is there. Choose one building, corner or street, and finish it.',
@@ -31,14 +37,14 @@ export const spots = (root = '.') => readdirSync(`${root}/cities`).filter((c) =>
   const conf = JSON.parse(readFileSync(`${root}/cities/${c}/city.json`, 'utf8')); return (JSON.parse(readFileSync(`${root}/cities/${c}/places.json`, 'utf8')).neighbourhoods || []).map(([name, x, y]) => ({ id: `${c}/${name}`, name: `${name}, ${conf.name}`, at: lonLat(conf, x, y) }));
 });
 export function about(name, { regions, tasks, spots: named = [], held = new Map(), most = 8 }) {
-  const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [];
+  const words = plain(name), cities = regions.flatMap((r) => r.cities), found = [], mine = ours(name, regions);
   if (!words) return { places: [], tasks: [] };
   for (const c of cities) {
-    const names = [c.name, c.id, ...(c.also || [])]; if (names.some((n) => has(n, words))) found.push({ id: c.id, name: c.name, names, now: `${NOW[{ idea: 'check', ours: 'ours', 'data-checked': 'checked' }[c.state] || 'city']}${c.issue ? ` Tell us here: https://github.com/${REPO}/issues/${c.issue}` : ''}` });
+    const names = [c.name, c.id, ...(c.also || [])]; if (c === mine || names.some((n) => has(n, words))) found.push({ id: c.id, name: c.name, names, now: c.ours ? `${NOW.ours} Tell us here: https://github.com/${REPO}/issues/${c.ours}` : NOW[{ idea: 'check', 'data-checked': 'checked' }[c.state] || 'city'] });
     for (const p of c.places || []) if (has(p.name, words) || has(p.id, words)) found.push({ id: `${c.id}/${p.id}`, name: `${p.name}, ${c.name}`, now: NOW[p.state], border: p.border });
   }
   for (const s of named) if (has(s.name, words) && !found.some((f) => has(f.name, plain(s.name.split(',')[0])))) found.push({ id: s.id, name: s.name, now: NOW['under-way'], at: s.at });
-  const exact = found.filter((f) => [f.name.split(',')[0], ...(f.names || [])].some((n) => plain(n) === words)); if (exact.length) found.splice(0, found.length, ...exact);                 // Victoria is not Victoria-Fraserview
+  const exact = found.filter((f) => f.id === mine?.id || [f.name.split(',')[0], ...(f.names || [])].some((n) => plain(n) === words)); if (exact.length) found.splice(0, found.length, ...exact);                 // Victoria is not Victoria-Fraserview
   const whole = found.filter((f) => !f.id.includes('/')).map((f) => `${f.id}/`), borders = found.flatMap((f) => (f.border ? [f.border] : [])), middles = found.flatMap((f) => (f.at ? [f.at] : []));
   const fits = tasks.filter((t) => { const at = borders.length + middles.length > 0 && where(t); return has(t.id, words) || has(t.title, words) || whole.some((id) => t.id.startsWith(id)) || (at && (borders.some((b) => within(at, b)) || middles.some((m) => near(at, m)))); });
   return { places: found.map(({ id, name, now }) => ({ id, name, now })), tasks: fits.filter((t) => !held.has(t.id)).slice(0, most), taken: fits.filter((t) => held.has(t.id)), more: Math.max(0, fits.filter((t) => !held.has(t.id)).length - most) };
