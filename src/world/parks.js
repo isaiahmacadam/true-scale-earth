@@ -6,7 +6,7 @@ import { ahead, distance, priority, range } from './approach.js';
 import * as THREE from 'three';
 import { patch } from '../core/shared.js';
 import { Kit, kitMaterial } from './kit.js';
-import { slimming } from './slim.js'; import { little, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
+import { packing, slimming } from './slim.js'; import { little, whole } from '../core/bits.js'; import { fileOf } from '../city/format.js';
 
 export const KINDS = ['play', 'courts', 'basketball', 'soccer', 'hockey', 'rugby', 'ball', 'cricket', 'bowls'];
 const NEAR = 260, FAR = 380, CELL = 3;                 // metres: from where on a place is built, from where on it is given back, and the size of a piece that follows the ground
@@ -24,7 +24,7 @@ function clip(poly, x0, y0, x1, y1) {
 // Flat pieces that lie on the ground, and upright ones: every corner knows its place on the court, the size of the court, a colour and what is drawn there
 export class Sheet {
   constructor(ground, x, y, z) { Object.assign(this, { ground, x, y, z, pos: [], nor: [], at: [], tone: [], idx: [] }); }
-  corner(x, y, z, n, u, v, L, W, c, k) { this.pos.push(x - this.x, z - this.z, this.y - y); this.nor.push(...n); this.at.push(u, v, L, W); this.tone.push(...c, k); return this.pos.length / 3 - 1; }
+  corner(x, y, z, n, u, v, L, W, c, k) { this.pos.push(x - this.x, z - this.z, this.y - y); this.nor.push(Math.round(n[0] * 127), Math.round(n[1] * 127), Math.round(n[2] * 127), 0); this.at.push(u, v, L, W); this.tone.push(...c, k); return this.pos.length / 3 - 1; }
   // a shape in measures of the court (along, across), laid over the ground in squares
   lay(o, poly, c, k, { L = o.l, W = o.w, up = .02 } = {}) {
     const C = Math.cos(o.a), Q = Math.sin(o.a), X = poly.map((p) => p[0]), Y = poly.map((p) => p[1]), x0 = Math.min(...X), x1 = Math.max(...X), y0 = Math.min(...Y), y1 = Math.max(...Y), nx = Math.ceil((x1 - x0) / CELL), ny = Math.ceil((y1 - y0) / CELL), dx = (x1 - x0) / nx, dy = (y1 - y0) / ny, known = new Map();
@@ -47,7 +47,7 @@ export class Sheet {
   }
   // four corners [x, y, height above z] of a flat, slanted piece
   panel(z, p, c, k) { const d = (a, b) => Math.hypot(...a.map((v, i) => v - b[i])), w = d(p[0], p[1]), h = d(p[1], p[2]), i = p.map(([x, y, e], q) => this.corner(x, y, z + e, [0, 1, 0], q === 1 || q === 2 ? w : 0, q > 1 ? h : 0, w, h, c, k)); this.idx.push(i[0], i[1], i[2], i[0], i[2], i[3]); }
-  build() { const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', f(this.nor, 3)); g.setAttribute('court', f(this.at, 4)); g.setAttribute('tone', f(this.tone, 4)); g.setIndex(this.idx); return g; }
+  build() { const g = new THREE.BufferGeometry(), f = (a, n) => new THREE.Float32BufferAttribute(a, n); g.setAttribute('position', f(this.pos, 3)); g.setAttribute('normal', new THREE.Int8BufferAttribute(this.nor, 4, true)); g.setAttribute('court', new THREE.Float16BufferAttribute(this.at, 4)); g.setAttribute('tone', new THREE.Float16BufferAttribute(this.tone, 4)); g.setIndex(this.idx); return g; }
 }
 
 const DRAW = /* glsl */`
@@ -213,7 +213,7 @@ export class Parks {
         const soon = Math.min(d, distance(p, px, py, up));
         if (soon >= near) continue;
         if (this.rush) whole(this.make(p, i));
-        else { const rank = priority(p, Math.min(d, soon + 25)); if (rank < score) { score = rank; next = p; index = i; } }
+        else { const rank = priority(d, soon, p.rx + p.ry); if (rank < score) { score = rank; next = p; index = i; } }
       }
     }
     if (next) {
@@ -223,8 +223,14 @@ export class Parks {
     }
   }
   *make(p, i) {
-    const g = yield* (p.placing || placing)(p.o, this.ground); yield; if (g.kit) { yield* slimming(g.kit); yield; } const add = (geo, mat) => { const m = new THREE.Mesh(geo, mat); m.position.set(g.x, g.z, -g.y); m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m; };
-    p.made = { flat: add(g.sheet, this.flat), kit: g.kit && add(g.kit, this.solid), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
+    const g = yield* (p.placing || placing)(p.o, this.ground); yield;
+    const flat = yield* packing(new THREE.Mesh(g.sheet, this.flat));
+    const kit = g.kit && (yield* packing(new THREE.Mesh(yield* slimming(g.kit), this.solid)));
+    const add = m => {
+      m.position.x += g.x; m.position.y += g.z; m.position.z -= g.y;
+      m.receiveShadow = true; m.updateMatrixWorld(); m.matrixAutoUpdate = false; this.scene.add(m); return m;
+    };
+    p.made = { flat: add(flat), kit: kit && add(kit), id: `p${i}` }; p.made.flat.renderOrder = 1; p.made.keys = this.city.addWalls(Float32Array.from(g.solid), p.made.id, 0);
   }
   drop(p) { for (const m of [p.made.flat, p.made.kit]) if (m) { this.scene.remove(m); m.geometry.dispose(); } this.city.dropWalls(p.made.keys, p.made.id); p.made = null; }
 }
