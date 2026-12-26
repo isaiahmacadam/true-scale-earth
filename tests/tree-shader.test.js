@@ -118,7 +118,7 @@ test('the model takes on depth as the picture goes away', () => {
     const place = rule(`${pieces[0]} return gl_Position;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW');
     // An eye under the crown must not push the boughs through the camera.
     const clip = [.1, .2, .3, 1];
-    assert.deepEqual(place(.5, clip.slice(), [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 1], [.2, 0, 0, 0], [[4, 0, 0], [0, 13, 0]], [1, 4, 0]), clip);
+    assert.deepEqual(place(.5, clip.slice(), [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 1], [.2, 0, 0, 0], [[4, 0, 0], [0, 13, 0]], [1, 4, -.5]), clip);
     for (const [kind] of VARIANTS) for (const angle of [0, 40, 82]) for (const b of [-.2, .1]) {
       const r = 4, h = r * SHAPES[kind].tall, mid = .53 * h;
       const height = angle ? mid : 1.7, camera = [0, height + 55 * Math.sin(angle * Math.PI / 180), 55 * Math.cos(angle * Math.PI / 180)];
@@ -134,7 +134,7 @@ test('the model takes on depth as the picture goes away', () => {
         assert.ok(Math.abs(at(1, d) - d) < 1e-6);
         assert.ok(Math.abs(at(.85, d) - d) < Math.abs(at(.5, d) - d));
       }
-      for (const f of [.01, .25, .5, .75, .99, 1]) assert.ok(at(f, 52) < at(f, 58));
+      for (const f of [.01, .25, .5, .75, .99, 1]) assert.ok(at(f, 58) - at(f, 52) > .03, `kind ${kind}, ${angle}°, share ${f} lost the space between leaves`);
     }
   }
 });
