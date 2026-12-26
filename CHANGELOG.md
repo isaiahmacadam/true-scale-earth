@@ -17,6 +17,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
 - Cars and bikes wait right behind the painted stop line. At two lights in three they stood past it, by up to 7 m, or well before it.
 - If even the lightest graphics are too slow, the game now draws 720 instead of 900 lines during the ride. That is a little softer, but faster. A resolution you picked yourself stays, and during a pause the game tries once to bring back 900 lines.
+- Fewer short stops in the first minutes of a ride, above all on phones. A landmark that arrives while you ride is put up a little at a time, and no longer makes the game draw up all distant trees of the city again.
 - The picture goes out first, and details of buildings and parks are put together while the graphics card draws it. So a new building holds up a picture less often.
 - Buildings you leave behind free up colours for the next neighbourhood.
 - Far views are easier for phones to draw: distant suburbs and the open sea take fewer steps, and look the same.
