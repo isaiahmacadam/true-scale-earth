@@ -15,7 +15,7 @@ export const HEAD = [.022, 1.612, 0];
 const { PI } = Math;
 
 // Puts a corner of the figure where the pose, the build and the place of this person say. Shared by the picture and its shadow.
-const LIVE = 24;                                         // rows below the table for the people near you, whose feet life/footwork.js sets
+export const LIVE = 72;                                  // rows below the table for the people whose feet life/footwork.js sets: 24 near you, and 48 who sit
 export const TABLE = table(); const T = TABLE, POSE = /* glsl */`
 attribute vec4 aBone, aPart, iPos, iMove, iBody, iTone, iTone2, iLook; attribute vec3 aSkin, aFem;
 uniform highp sampler2D uBones;
