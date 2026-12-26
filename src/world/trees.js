@@ -188,7 +188,14 @@ if (petals_ > 0.) { vMapUv.y -= .5; fill_ = max(smoothstep(0., .3, petals_), smo
 const THERE = 'mix(1.02, .34, vFill)';
 // Give each dot either the whole model or its picture, even with just one sample. Use the same pattern in the
 // depth passes. Fading each spray separately makes a dense crown stay solid while the picture fills its gaps.
-const DOT = 'fract(52.9829189 * fract(dot(gl_FragCoord.yx, vec2(.06711056, .00583715))))';
+// Give each square of four dots one place in each quarter of the change. Shuffle the order
+// and the axis in each square, or at halfway sky shows between needles like a wire screen.
+const DOT = `float treeDot() {
+  vec2 p = gl_FragCoord.xy * .5;
+  float t = fract(dot(floor(p), vec2(.754877666, .569840296))), h = t * t * 127.1;
+  vec2 axis = fract(h * 4.) < .5 ? vec2(1., .5) : vec2(.5, 1.);
+  return fract((floor(fract(h) * 4.) + t) * .25 + dot(fract(p) - .25, axis));
+}`;
 const MODEL = `
 #ifdef USE_INSTANCING
 vFade = (uTreeNear - distance(cameraPosition, tone.yzw)) / uTreeBand; if (vFade <= 0.) transformed = vec3(0.);
@@ -196,8 +203,8 @@ vFade = (uTreeNear - distance(cameraPosition, tone.yzw)) / uTreeBand; if (vFade 
 vFade = 1.;
 #endif
 `;
-const GIVE = `if (vFade < 1. && vFade <= ${DOT}) discard;`;
-const TAKE = `if (vFar < uTreeNear && (uTreeNear - vFar) / uTreeBand > ${DOT}) discard;`;
+const GIVE = `if (vFade < 1. && vFade <= treeDot()) discard;`;
+const TAKE = `if (vFar < uTreeNear && (uTreeNear - vFar) / uTreeBand > treeDot()) discard;`;
 
 // Soft edges: each pixel is covered in quarters, by how much of it the leaves fill. a: that share; a little noise hides the steps, and stays out of the inside of a leaf, where it drew a pattern of dots.
 const SOFT = (a) => `if (${a} < .02) discard; diffuseColor.a = clamp(${a} * 1.12 + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) - .5) * .22, 0., 1.); if (diffuseColor.a < .1) discard;`;
@@ -254,7 +261,7 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
     const edge = { uTreeNear: this.reachU, uTreeBand: this.band };
     const leafMat = this.leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
-      key: 'leaf', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}uniform float uTreeNear, uTreeBand; varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${MODEL} if (pick < 0. && (vFade - 1.) * uTreeBand < 35. * vHue) transformed = vec3(0.);`, fPars: 'varying float vFade;' + leafPars + TONE,
+      key: 'leaf', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)', vPars: `${uni}uniform float uTreeNear, uTreeBand; varying float vFade; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${MODEL} if (pick < 0. && (vFade - 1.) * uTreeBand < 35. * vHue) transformed = vec3(0.);`, fPars: DOT + 'varying float vFade;' + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .35);',
       after: (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat con_ = step(.5, vMapUv.x);'); q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', `float there_ = con_ > .5 ? alphaTest : ${THERE}; float edge_ = smoothstep(there_ - .08, there_ + max(fwidth(diffuseColor.a), .08), diffuseColor.a);
@@ -269,12 +276,12 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
 #ifdef USE_INSTANCING
 vGrain.zw *= length(instanceMatrix[0].xyz);
 #endif
-`, fPars: `varying float vSeed, vFade; varying vec4 vGrain; ${BARK} ${BARKED}`, fColor: `float far_ = distance(vW, cameraPosition); vec2 at_ = vec2(abs(atan(vGrain.y, vGrain.x)) * vGrain.w * ${LAID[0]}, vGrain.z * ${LAID[1]} + vSeed * 7.); diffuseColor.rgb = barked(diffuseColor.rgb, texture(uSurf, ${BARK_AT}).rgb, texture(uSurf, ${BARK_MOSS}).g, vSeed, N, far_); occ = ${CROWN('vW + N * 3. + vec3(0., 3., 0.)')} * .95; bounce_ = .5; occS = .3;`,
+`, fPars: `${DOT} varying float vSeed, vFade; varying vec4 vGrain; ${BARK} ${BARKED}`, fColor: `float far_ = distance(vW, cameraPosition); vec2 at_ = vec2(abs(atan(vGrain.y, vGrain.x)) * vGrain.w * ${LAID[0]}, vGrain.z * ${LAID[1]} + vSeed * 7.); diffuseColor.rgb = barked(diffuseColor.rgb, texture(uSurf, ${BARK_AT}).rgb, texture(uSurf, ${BARK_MOSS}).g, vSeed, N, far_); occ = ${CROWN('vW + N * 3. + vec3(0., 3., 0.)')} * .95; bounce_ = .5; occS = .3;`,
       fNormal: `if (far_ < 30.) { vec3 sx_ = dFdx(vW), sy_ = dFdy(vW), r1_ = cross(sy_, N), r2_ = cross(N, sx_), way_ = (dFdx(vGrain.z) * r1_ + dFdy(vGrain.z) * r2_) * sign(dot(sx_, r1_)); way_ *= inversesqrt(max(dot(way_, way_), 1e-20)); vec2 cut_ = (texture(uSurfN, vec3(at_, 14.)).xy * 2. - 1.) * (.55 - .55 * smoothstep(8., 30., far_)); normal = normalize((viewMatrix * vec4(N + cross(way_, N) * cut_.x * sign(vGrain.y) + way_ * cut_.y, 0.)).xyz); } ${GIVE}` });
     // Branches and twigs show where leaves are missing. Most are thinner than a pixel, so they are blended with what stands behind them: any test for "there or not" turns them into grains.
     const fineMat = patch(new THREE.MeshStandardMaterial({ map: this.map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .9 }), {
       key: 'twigs', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)', vPars: `${uni}uniform float uTreeNear, uTreeBand; varying float vFade, vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`, vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vShade = shade; vSeed = sd_; ${MODEL}`,
-      fPars: `varying float vFade, vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`, fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);
+      fPars: `${DOT} varying float vFade, vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`, fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);
       if (bud_.a > .01) { vec2 q_ = (vMapUv - vec2(${SPRAY[0]}, ${SPRAY[1]})) / ${SPRAY[2]}; float near_ = smoothstep(.03, .3, textureLod(map, vMapUv, 3.5).a) * step(.01, q_.x) * step(q_.x, .99) * step(.01, q_.y), b_ = near_ * buds(q_ + fract(vSeed * 7.), bud_.a * .8), a_ = b_ + diffuseColor.a * (1. - b_); diffuseColor.rgb = mix(diffuseColor.rgb, bud_.rgb * mix(.75, 1.2, fract(vSeed * 13.)), b_ / max(a_, .01)); diffuseColor.a = a_; }
       if (diffuseColor.a < .01) discard; ${GIVE} occ = mix(.7, 1., vShade) * ${CROWN('vW')}; occS = .2; gloss = .3;`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .4);',
@@ -305,7 +312,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
         transformed = mid_ + (rt_ * (cut_.x * 2. - 1.) * (1. - 2. * flip_) * dim.x + ut_ * (cut_.y - .5) * size_.y + to_ * dim.x * .18) * show_; transformed.xz += lean(at.xz, at.w) * cut_.y * cut_.y * show_; objectNormal = to_;
         vMapUv = vec2((float(i_) + cut_.x) / ${VARIANTS.length}., cut_.y); vTurn = season(vSeed, 0); vec4 bl_ = season(vSeed, 1); vPetal = bl_.w > .005 ? bl_.rgb : season(vSeed, 4).rgb; vNow = (1. - pow(1. - vec2(season(vSeed, 2).x, bl_.w), vec2(mix(1.18, .65, is_.x), 1.6))) * vec2(1., .9 * (1. - season(vSeed, 2).w)); transformed -= modelMatrix[3].xyz;`,
       vEnd: `if (show_ > 0.) { vSide = dot(vW - at.xyz, rt_) / vTall * 1.6; float open_ = ${CROWN('at.xyz + vec3(0., vTall * .6 + 4., 0.)')}; ${ONCE('at.xyz + vec3(0., vTall * 1.05, 0.)')} }`,
-      fPars: CARDS + 'uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
+      fPars: DOT + CARDS + 'uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
       // The pictures hold colour times cover, so that every size of them has the right average. Leaves, bare branches and blossom lie above each other;
       // the second picture says when each cluster of leaves turns, as on the model close by. Far off, where a cluster is smaller than a pixel, the three are mixed.
       // Conifers have no blossom: their third picture is the tree from above, where its whorls close the gaps between them.

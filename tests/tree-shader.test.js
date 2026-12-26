@@ -39,15 +39,16 @@ function change(trees) {
     return take(s.vertexShader, /(dn_\s*=\s*distance\([^;]+;\s*vFar\s*=[^;]+;\s*float show_\s*=[^;]+?),\s*flat_/);
   });
   const extra = s => take(s.vertexShader, /(if\s*\(pick\b[^;]+;)/);
+  const dots = parts.map(s => take(s.fragmentShader, /(float treeDot\(\)[^}]+})/));
   const masks = parts.map(s => take(s.fragmentShader, /(if\s*\(v(?:Fade|Far)\b[^;]+\)\s*discard;)/));
-  for (const a of [near, far, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
+  for (const a of [near, far, dots, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
   assert.equal(extra(parts[0]), extra(parts[3]));
   const inputs = ['uTreeNear', 'uTreeBand'];
   return {
     model: rule(`float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue'),
     card: rule(`float dn_, vFar; ${far[0]}; return vec2(vFar, show_);`, ...inputs, 'cameraPosition', 'at'),
-    give: rule(`${masks[0]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
-    take: rule(`${masks[4]} return true;`, ...inputs, 'gl_FragCoord', 'vFar'),
+    give: rule(`${dots[0]} ${masks[0]} return true;`, ...inputs, 'gl_FragCoord', 'vFade'),
+    take: rule(`${dots[4]} ${masks[4]} return true;`, ...inputs, 'gl_FragCoord', 'vFar'),
   };
 }
 
@@ -100,5 +101,22 @@ test('the first depth pass includes pictures as soon as they can cover a dot, al
     trees.nearest(0, 0, 0, reach);
     const got = Array.from({ length: trees.first.instanceCount }, (_, i) => trees.first.attributes.at_.getX(i));
     assert.deepEqual(got, distances.filter(d => d > reach - width && d < 200).map(d => Math.round(d / .04)));
+  }
+});
+
+// A regular screen can put exactly half the dots in each picture and still show through
+// the branches. Compare the choices with themselves one or several dots away.
+test('no repeating mesh while the crown changes', () => {
+  const { give } = change(make(false));
+  for (const [w, h] of [[1704, 786], [1600, 900]]) for (const share of [.25, .5, .75]) {
+    const n = 80, a = Float64Array.from({ length: n * n }, (_, i) =>
+      +give(share, 1, [w / 2 + i % n + .5, h / 2 + Math.floor(i / n) + .5], share) - share);
+    let peak = 0;
+    for (let y = 0; y <= 8; y++) for (let x = y ? -8 : 1; x <= 8; x++) {
+      let sum = 0;
+      for (let i = 8; i < n - 8; i++) for (let j = 8; j < n - 8; j++) sum += a[i * n + j] * a[(i + y) * n + j + x];
+      peak = Math.max(peak, Math.abs(sum) / ((n - 16) ** 2 * share * (1 - share)));
+    }
+    assert.ok(peak < .35, `${w} by ${h}, share ${share}, strongest correlation ${peak}`);
   }
 });
