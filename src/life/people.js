@@ -232,11 +232,13 @@ export class People {
       if (!onRoad && !(p.with || p).ready && !returning) return false;
       if (this.cars?.some(c => {
         const d = hypot(c.x - x, c.y - y);
-        // Mid-crossing, separate away from a stopped car or take less of
-        // the same step. Braking cars can creep at a fraction of a cm/s.
-        const stopped = onRoad && (p.with || p).ready && c.v < .01;
-        if (stopped && braking) return false;
-        return d < 4 && !((returning || stopped) && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
+        if (d >= 4) return false;
+        // A car waiting at the line can creep at a fraction of a cm/s.
+        const crossing = onRoad && (p.with || p).ready, stopped = crossing && c.v < .01;
+        // Shortening an existing step is safe beside a stopped car or
+        // clear of its line of travel (half a bus width plus walking room).
+        if (braking && crossing && (stopped || abs((x - c.x) * sin(c.a) - (y - c.y) * cos(c.a)) > 2)) return false;
+        return !((returning || stopped) && d > hypot(c.x - p.x - p.ox, c.y - p.y - p.oy));
       })) return false;
     }
     const h = this.terrain.surface(x, y, p.z + .6);

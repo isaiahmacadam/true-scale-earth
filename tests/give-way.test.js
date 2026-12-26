@@ -429,6 +429,24 @@ test('mid-crossing, walkers can separate only away from a stopped car', () => {
   assert.equal(step(-.02), false);
 });
 
+test('a walker already across a moving car’s lane can shorten a step beside it', () => {
+  const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+  const road = { ...path, roads: [[0, 100]] }, p = P.add('walk', road, 30, 1);
+  p.px = 29.94; p.py = p.y = 0;
+  const me = { ghost: true }, car = { x: 27, y: -1, v: .6, a: Math.PI / 2 };
+  P.cars = [car];
+  P.trim(p, .42, 0, .42, me);
+  assert.equal(p.x, 30, 'no permission to cross');
+  p.ready = road.roads[0];
+  assert.equal(P.safeStep(p, 30, .02, me, true), false, 'no new side step');
+  car.a = 0;
+  P.trim(p, .42, 0, .42, me);
+  assert.equal(p.x, 30, 'still in front of the car');
+  car.a = Math.PI / 2;
+  P.trim(p, .42, 0, .42, me);
+  assert.ok(p.x > p.px && p.x < 30 && p.y === 0);
+});
+
 test('oncoming walkers still separate after one turns towards a companion on the crossing', () => {
   const P = new People({ city: { step: () => 0, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
   const w = { ...path, roads: [[0, 100]] }, p = P.add('walk', w, 30, 1), q = P.add('walk', w, 30.46, -1);
