@@ -74,7 +74,7 @@ function gait(rig, t, speed) {
     const on = l.map((a, f) => a.up < t.near && abs(off(f, c)) < .035), mid = best.find((f) => best.includes((f + round(n * .1)) % n) && on[f]) ?? best[0]; let from = 0, to = 0; while (from < n && on[(mid - from - 1 + 2 * n) % n]) from++; while (to < n && on[(mid + to + 1) % n]) to++;
     // a foot that has begun to go forward doesn't stand any more, however low it still is
     const gone = (f) => abs(off((f + n) % n, c)) > .018; while (to > 0 && gone((mid + to) % n)) to--; while (from > 0 && gone(mid - from)) from--;
-    const s = (mid - from + n) % n, x = c - s / n * far; return { s, share: (from + to + 1) / n, x: x - round((x - .3) / far) * far, z, fall: max(0, l[s].up), rise: max(0, l[(mid + to) % n].up) };
+    const s = (mid - from + n) % n, x = c - s / n * far; return { s, share: (from + to + 1) / n, x: x - round((x - .3) / far) * far, z };
   }), share = (stand[0].share + stand[1].share) / 2;
   Object.assign(t, { far, n, start: stand[0].s / n, share, land: [0, ((stand[1].s - stand[0].s) / n % 1 + 1) % 1], down: stand }); t.mean = mean(t); return t;
 }

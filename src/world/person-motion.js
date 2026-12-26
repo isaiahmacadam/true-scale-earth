@@ -6,8 +6,9 @@
 import { ARMS, BONES, CHEST, HEAD, LEGS, NECK, PARENT, PELVIS, SPINE, over, rig, sole, times, turn } from './person-rig.js';
 import { body, ease, follow, lift, plan } from '../life/steps.js';
 import { base, body as seat, part, parts, whole, wrist } from './person-table.js';
-const { sin, cos, min, max, hypot, abs, acos, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
+const { sin, cos, min, max, hypot, abs, acos, asin, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
 const HOLD = 46;      // metres: farther away nobody sees whether a foot holds
+const LIFT = .02;     // metres: with long strides a foot stands for a shorter part of them than in the movement, and is this much off the ground for the rest
 
 const Q = new Float32Array(BONES * 4), S = new Float32Array(BONES * 4), at = new Float32Array(6), low = new Float32Array(6), P = Array.from({ length: BONES }, () => [0, 0, 0]);
 const a_ = [], b_ = [], v_ = [], w_ = [], SOLES = [{}, {}], down = [{}, {}], land = [0, 0], still = { stand: true };
@@ -45,8 +46,8 @@ export function advance(state, p, now, R) {
   // Whoever is pushed or steps aside faster than they walk takes side steps, one foot after the other, and no long strides that carry them along
   const spot = p.clip.startsWith('jogSpot'), go = F.vx * cos(a) + F.vy * sin(a), aside = abs(F.vx * sin(a) - F.vy * cos(a)), goes = !spot && !p.clip.startsWith('stand') && (go > .12 || p.v > .12) && !(aside > (s.goes ? .45 : .3) && aside > max(0, go) * (s.goes ? 1.2 : .9)), active = spot || goes, wants = +(!!R.run && /^(jog|trot|chase)/.test(p.clip)), h = p.height;
   s.round ??= p.n % 5; s.phase ??= p.phase % 1; const fresh = s.run === undefined;      // whoever sat or lay since you first saw them hasn't walked yet either
-  // off from standing: with the foot that is farther behind
-  if (goes && !s.goes && F.legs) { const [l, r] = F.legs.map((g) => (g.x - x) * cos(a) + (g.y - y) * sin(a)), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
+  // off from standing: with the foot that is farther behind, seen along the way they go
+  if (goes && !s.goes && F.legs) { const v = hypot(F.vx, F.vy), [dx, dy] = v > .1 ? [F.vx / v, F.vy / v] : [cos(a), sin(a)], [l, r] = F.legs.map((g) => (g.x - x) * dx + (g.y - y) * dy), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last, first = wants ? R.run : R.walk; if (s.mix < .3) { s.run = wants; s.phase = (first.land[i] + first.down[i].share) % 1; } } s.goes = goes;
   s.mix = fresh ? +active : clamp(s.mix + (active ? 4 : -5) * dt, 0, 1); s.run = fresh ? wants : clamp(s.run + (wants > s.run ? 4 : -4) * dt, min(s.run, wants), max(s.run, wants));
   // how often they step goes by the whole way the feet have to make, how long the strides are by the way ahead
   const v = max(.3, hypot(go, aside * 1.6)), { often: calm, k } = spot ? { often: 1 / .74, k: 0 } : pace(R, v, h, ease(s.run)), often = calm * clamp(k / 1.35, 1, 2.2); s.often = often; s.k = spot ? 0 : max(0, go) / v * k * calm / often;      // thrown forward faster than anybody walks: quicker steps, and none longer than legs are
@@ -55,10 +56,10 @@ export function advance(state, p, now, R) {
 }
 
 // Where somebody faces comes from their way and from how they dodge, and the two together can whip round within a picture. A body has weight:
-// it takes a moment to begin a turn and to end one, and nobody turns faster than people do.
-function face(s, p, dt) {
+// it takes a moment to begin a turn and to end one, and nobody turns faster than people do. A pose of the whole body faces where it is told to.
+function face(s, p, dt, whole) {
   const a = p.draw[0][3]; if (s.face === undefined) { s.face = a; s.spin = 0; return; } const off = atan2(sin(a - s.face), cos(a - s.face)); if (!dt) { if (abs(off) > .01) s.face = a; } else for (let left = dt; left > 1e-6; left -= 1 / 120) { const q = min(left, 1 / 120), to = clamp(atan2(sin(a - s.face), cos(a - s.face)) * 10, -4.5, 4.5); s.spin += clamp(to - s.spin, -45 * q, 45 * q); s.face += s.spin * q; }
-  p.draw[0][3] = s.face;
+  p.draw[0][3] = whole ? s.face + atan2(sin(a - s.face), cos(a - s.face)) * whole : s.face;
 }
 
 // Bumped, as in life/footwork.js: the upper body goes along with the push, the arms fly out, the knees give, and a second later they stand as before
@@ -74,7 +75,7 @@ function own(R, state, p, now, help) {
   const far = clamp(s.k, .35, 1.4), wide = 1 + (far - 1) * .85; at.fill(0); if (run < 1) sample(walk, frame(walk, s), 1, wide, !holds); if (run > 0) sample(r, frame(r, s), run === 1 ? 1 : run, spot ? .9 : clamp(1 + (far - 1) * .6, .7, 1.25), !holds);
   if (holds) {
     hips(R); hang(R, REST); const K = run > .5 && r ? r : walk, share = r ? mix(walk.share, r.share, run) : walk.share;
-    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u)); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
+    LEGS.forEach((g, i) => { land[i] = r ? mix(walk.land[i], r.land[i], run) : walk.land[i]; down[i].x = r ? mix(walk.down[i].x, r.down[i].x, run) : K.down[i].x; down[i].z = r ? mix(walk.down[i].z, r.down[i].z, run) : K.down[i].z; const o = SOLES[i], on = r ? mix(walk.down[i].share, r.down[i].share, run) : walk.down[i].share, less = on * (1 - (run > .5 ? clamp(1 / s.k, .62, 1) : clamp(1.22 - .22 * s.k, .88, 1))) / 2; land[i] += less; down[i].x -= less * K.far; sole(R, i, P[g + 2], Q, (g + 2) * 4, o); const u = (((s.phase - land[i]) % 1 + 1) % 1 - on + 2 * less) / (1 - on + 2 * less); o.stand = u < 0; o.up = max(0, o.up) + (u < 0 ? 0 : .012 * sin(PI * u) + LIFT * min(1, less / .04) * ease(min(1, min(u, 1 - u) / .14))); down[i].left = land[i] + on - 2 * less; if (!active) Object.assign(o, R.idle.stand[i], still); });
     if (dt || !F.legs) {
       if (!active && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, (aside > .3 ? .16 : .22) * min(1, sqrt(h)), 0);
       plan(F, { h, t: s.phase, gait: goes, period: 1 / s.often, k: s.k, leap: p.leap, soles: SOLES, land, down, share, secs: active ? undefined : 1, spot, quiet: true, path: true }, dt, help?.ground || ((x, y, z) => z));
@@ -92,7 +93,7 @@ function own(R, state, p, now, help) {
 // What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
 const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
 export function pose(out, row, state, p, now, motion, layer, help) {
-  const R = rig(motion, state.person), s = state, h = p.height, dt = clamp(now - (s.then ?? now), 0, .25), fresh = s.then === undefined || now - s.then > .6, to = whole(p.clip), k = s.whole = fresh ? +to : clamp((s.whole || 0) + (to ? 4 : -4) * dt, 0, 1), own_ = parts(p.clip), S = s.parts ||= { L: 0, R: 0, H: 0 }; s.then = now; if (fresh) s.face = undefined; face(s, p, dt);
+  const R = rig(motion, state.person), s = state, h = p.height, dt = clamp(now - (s.then ?? now), 0, .25), fresh = s.then === undefined || now - s.then > .6, to = whole(p.clip), k = s.whole = fresh ? +to : clamp((s.whole || 0) + (to ? 4 : -4) * dt, 0, 1), own_ = parts(p.clip), S = s.parts ||= { L: 0, R: 0, H: 0 }; s.then = now; if (fresh || k === 1) s.face = undefined; face(s, p, dt, ease(k));
   if (k < 1) own(R, s, p, now, help); else { s.feet = null; s.mix = 0; }
   const m = base(p); for (const w in S) { S[w] = fresh ? +own_.includes(w) : clamp(S[w] + (own_.includes(w) ? 4 : -4) * dt, 0, 1); if (S[w] > 0 && k < 1) { if (own_.includes(w)) keep(s, w, m); part(R, own_.includes(w) ? m : s.held[w], Q, w, ease(S[w])); } }
   if (k > 0) {
@@ -149,7 +150,7 @@ function keep(s, w, m) { const l = s.held ||= {}; (l[w] ||= new Float32Array(m.l
 const TRUNK_ = TRUNK.filter((j) => j !== SPINE);
 
 // Bends the legs so that the feet are where they belong. Feet as they are in the movement change nothing.
-const T = [{ q: [], was: {} }, { q: [], was: {} }], A = [], H = [], G = [], E = [];
+const TOE = [0, 0, .08], BELOW = LEGS.map((g) => [g + 1, g + 2, g + 3]), T = [{ q: [], was: {} }, { q: [], was: {} }], A = [], H = [], G = [], E = [];
 // the foot of a step, turned as it has to be: its own roll stays
 const set = (t, tilt) => { times(about(1, 0, 0, t.tilt - tilt, E), 0, t.q, 0, G); return times(about(0, 1, 0, t.d, E), 0, G, 0, G); };
 // bends a leg until its ankle is at A. U, L: how long thigh and calf are, D: how far away A is, reach: how far the leg goes
@@ -176,8 +177,10 @@ function stand(R, F, s, h, c, n, dt, hop, sink, goes) {
     // too far for the leg: the heel comes up, and if that is not enough, the foot has to go, or the other one if this one has only just come down. In a walk it goes a little earlier than usual, with the swing it would have had anyway
     if (g.on && !(goes && t.p > -.05)) { if (D > most) { let a = -1.05, b = tilt; for (let k = 0; k < 7; k++) { tilt = (a + b) / 2; if (dist() > most) b = tilt; else a = tilt; } tilt = max(min(a, t.p), min(t.p, (g.tilt ?? t.p) - 9 * dt)); D = dist(); } if (dt && (D - most > .05 || D - most > .012 && F.legs[1 - i].on)) { g.p = tilt; const rest = ((down[i].left - s.phase) % 1 + 1) % 1; const o = F.legs[1 - i]; if (goes && rest < .3) { lift(g, 0, s.phase); g.early = true; } else if (!goes && g.since < .12 && o.on) lift(o, .18 * min(1, sqrt(h)), 0); else lift(g, .18, s.phase); } if (!goes) g.p = tilt; } g.tilt = tilt;
     // a leg in the air doesn't snap straight: it comes to its full length softly, and stands on it from where it was
-    const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0; g.soft = g.on ? (g.soft || 0) * max(0, 1 - dt * 14) : 1; bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
+    const soft = most * .97, give = D > soft ? D - soft - (most - soft) * (1 - Math.exp((soft - D) / (most - soft))) : 0, ends = g.on && goes && !g.long ? 1 - (((down[i].left - s.phase) % 1 + 1) % 1) / s.often / .06 : 0; g.soft = max(ends, clamp((g.soft || 0) * (g.on ? max(0, 1 - dt * 14) : 1) + (g.on ? 0 : dt * 24), 0, 1)); bend(R, j, U, L, clamp(D - give * g.soft, .3, most), D, clamp(t.d - t.yaw, -.9, .9) * .5);
     // the foot, flat or on its ball or heel, as the step has it; the toes stay on the ground while the heel lifts
-    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, REST.filter((k) => k > j && k < j + 4));
+    for (let k = 0; k < 4; k++) Q[(j + 2) * 4 + k] = G[k]; spin(about(0, 1, 0, -t.yaw), j + 3); if (g.on && tilt < 0 && !goes) { turn(Q, (j + 3) * 4, [0, 0, 1], v_); spin(about(1, 0, 0, atan2(v_[1], v_[2])), j + 3); } else spin(about(1, 0, 0, t.tilt - tilt), j + 3); spin(about(0, 1, 0, t.d), j + 3); hang(R, BELOW[i]);
+    // and however far the heel is up, they lie on the ground and not in it
+    const o = (j + 3) * 4, ball = P[j + 3][1] - R.joint[j + 3][1] - (g.z - F.z) / h; turn(Q, o, TOE, v_); const dips = asin(clamp(-v_[1] / TOE[2], -1, 1)), may = asin(clamp(ball / TOE[2], 0, 1)); if (dips > may) spin(about(v_[2], 0, -v_[0], may - dips), j + 3);
   });
 }
