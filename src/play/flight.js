@@ -225,4 +225,4 @@ export function ashore(r) {
   return false;
 }
 
-Object.assign(VEHICLES.seaplane, { move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, free: rescue });
+Object.assign(VEHICLES.seaplane, { move: fly, put: float, fits: docked, board, leave: ashore, again: aloft, rescue });      // not `free`: there that is a speed, see `off`

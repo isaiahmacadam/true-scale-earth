@@ -2,7 +2,7 @@
 // The seaplane docks as they are in the game: down from the seawall to the plane and back, and a jump onto every part.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { around, man } from './world.js';
+import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import '../src/play/flight.js'; import { around, man } from './world.js';
 
 const { T, city, berth } = await around({ x: 270, y: 670 }, ['convention-centre-grounds', 'harbour-flight-centre', 'convention-centre-west']), WAYS = { 'on foot': (r) => { r.walk = true; r.pace = 6; }, 'by bike': (r) => { r.walk = false; r.spec = VEHICLES.bike; r.limit = 30; }, 'by scooter': (r) => { r.walk = false; r.spec = VEHICLES.scooter; r.limit = 30; } };
 const rider = (how, x, y, look, z) => { const r = new Rider(city, T); WAYS[how](r); r.place(x, y, look); if (z !== undefined) r.z = r.base = r.floor = T.surface(x, y, z + .3); return r; };

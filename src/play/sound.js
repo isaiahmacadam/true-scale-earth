@@ -4,21 +4,22 @@
 import CookWorker from '../sound/cook.worker.js?worker';
 import { Mixer, side } from '../sound/mixer.js';
 import { cook } from '../sound/kitchen.js';
+import { tries } from '../core/patient.js';
 import { Unlock, apple } from '../sound/unlock.js';
 
 const KINDS = { 4: 'bus', 7: 'bus' }, HEAR = 6;   // kinds of vehicle that don't sound like a car; how many of them you hear one by one
 export class Sound extends Mixer {
-  music = { on: true, wait: 0, playing: false, step() {} };      // music.on switches it off. The real one takes its place in band()
+  music = { on: true, wait: 0, level: 0, playing: false, step() {} };      // music.on switches it off. The real one takes its place in band(): whatever anybody reads from it has to be here too
   // Music comes after about two minutes at the earliest, so what plays it isn't part of the start: it follows quietly once the city stands, or with the first sound.
-  band() { return this.called ||= import('../sound/music.js').then(({ Musician, Quietly }) => { const { on, wait } = this.music; this.Musician = Musician; this.music = Object.assign(new Quietly(this), { on, wait }); }).catch(() => { this.called = null; }); }
+  band() { return this.called ||= tries(() => import('../sound/music.js'), [2000, 8000, 30000]).then(({ Musician, Quietly }) => { const { on, wait } = this.music; this.Musician = Musician; this.music = Object.assign(new Quietly(this), { on, wait }); }).catch(() => { this.called = null; }); }
   // Best called from inside a tap: without one a phone keeps the sound waiting.
   start() {
-    if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
+    this.band(); if (!this.c) { if (navigator.audioSession) try { navigator.audioSession.type = 'playback'; } catch { /* an older browser */ } const C = globalThis.AudioContext || globalThis.webkitAudioContext; if (!C) return; this.cook(); const c = new C(); c.onstatechange = () => { if (c !== this.c) return; const runs = c.state === 'running' && this.on; if (runs) this.media?.play(); else this.media?.rest(); }; this.open(c); this.parts(); }
     if (apple() && this.on) (this.media ||= new Unlock()).play(); if (this.c.state !== 'running') this.c.resume()?.catch?.(() => {});
   }
   // the worker makes the sounds; where it can't start, the game makes them itself
   cook() {
-    if (this.kitchen) return; this.band();
+    if (this.kitchen) return;
     // Load the aircraft sounds alongside the worker on first use. A failed load leaves the rest of the mix alone.
     import('./engine.js').then(({ Engine }) => { this.engine = new Engine(this); }).catch(() => {});
     const own = () => { if (Object.keys(this.table).length) return; import('../sound/recipes.js').then(({ RECIPES }) => { this.kitchen = { postMessage: ({ key, name, variant }) => setTimeout(() => this.served({ key, d: cook(name, RECIPES[name], variant) })) }; this.asked.clear(); this.table = RECIPES; }); };
