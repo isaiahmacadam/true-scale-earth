@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { plan } from '../city/shopfronts.js';
+import { SEAT } from '../life/gait.js';
 import { LAMPS, PANES, ROOM, RUN, paneMaterial, roomMaterial } from './room-material.js';
 
 const NEAR = 80, FAR = 100, CELL = .1, WIDE = 1024;       // metres from the door where a room is built and given back; the grid of its floor shadows; pixels of its writing
@@ -158,6 +159,6 @@ export class Rooms {
   // the people who belong here, by the clock. They are drawn with everybody else on the street.
   host(r, w) {
     const P = this.crowd()?.people, { room } = r; if (!P || P.level === 'none' || !P.near) { r.folk = null; return; } const hour = w.hour, on = (p) => !p.hours || (hour >= p.hours[0] && hour < p.hours[1]); r.folk = (r.folk || []).filter((p) => P.list.includes(p));
-    room.people.forEach((spec, i) => { const is = r.folk.find((p) => p.spec === i); if (is && !on(spec)) is.gone = true; if (is || !on(spec) || (spec.seat !== undefined && this.seats.on?.s.key === room.seats[spec.seat].key)) return; const [x, y] = room.map(spec.u, spec.q), p = P.settled(spec, x, y, room.f.z + (spec.high ? spec.high - .47 : 0), room.heading(spec.way)); if (!p) return; p.spec = i; if (spec.seat !== undefined) { p.key = room.seats[spec.seat].key; p.along = 0; } r.folk.push(p); });
+    room.people.forEach((spec, i) => { const is = r.folk.find((p) => p.spec === i); if (is && !on(spec)) is.gone = true; if (is || !on(spec) || (spec.seat !== undefined && this.seats.on?.s.key === room.seats[spec.seat].key)) return; const [x, y] = room.map(spec.u, spec.q), p = P.settled(spec, x, y, room.f.z + (spec.high ? spec.high - SEAT : 0), room.heading(spec.way)); if (!p) return; p.spec = i; p.high = spec.high; if (spec.seat !== undefined) { p.key = room.seats[spec.seat].key; p.along = 0; } r.folk.push(p); });
   }
 }

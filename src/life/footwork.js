@@ -4,9 +4,10 @@
 // aside, stopping, starting and turning need no movements of their own (steps.js), and a new walk in gait.js works here as it is: when each
 // foot stands is read from the table. The finished pose goes to world/figures.js in p.live. How people react to you is in life/manners.js.
 // A figure looks along +x, y is up, its right hand is at +z. Map: x east, y north. Loaded after the start.
-import { BONES, CLIPS, FRAMES, JOINT, ROW, ROWS } from './gait.js';
+import { BONES, CLIPS, FRAMES, JOINT, ROW, ROWS, SEAT } from './gait.js';
 import { TABLE } from '../world/figures.js';
 import { BUMP, Manners, low } from './manners.js';
+import { perch } from './perch.js';
 import { body, ease, follow, lift, plan } from './steps.js';
 
 const { sin, cos, min, max, hypot, abs, atan2, asin, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
@@ -49,7 +50,7 @@ export class Footwork {
   constructor(people) { this.people = people; this.manners = new Manners(people); this.spare = []; }
   react(p, dt, me) { this.manners.react(p, dt, me); }
   // the nearest people get feet that hold; list is sorted by distance
-  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); } }
+  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (n < MOST && p.d < NEAR && CLIPS[p.clip].seat) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; n++; } else if (p.live) this.rest(p); } }
   rest(p) { this.spare.push(p.live); p.live = p.feet = null; p.stride = 1; }
   // Whoever sits and has you close by leans away and pulls their feet in, softly, and sits as before once you are gone. Nobody leaves their seat.
   shy(p, dt, me) {
@@ -64,7 +65,13 @@ export class Footwork {
   // Whoever lies on a towel lies along the slope of the beach, head, hands and feet on the cloth. Getting down and up it comes and goes.
   slope(p, m) { if (!p.tip) return; const [f, e] = p.tip, k = p.blend > 0 && !low(p.was) ? 1 - p.blend * p.blend * (3 - 2 * p.blend) : 1; swing(m, EVERY, tip(f, -e, -atan2(hypot(f, e), 1) * k), [0, 0, 0]); }
   // the movement as the table has it, the last one still fading out
-  base(p, m) { mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } }
+  base(p, m) { mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } if (CLIPS[p.clip].seat && !(p.blend > 0)) this.settle(p, m); }
+  // A seat has its height for everybody, however tall they are, and so has the ground before it: the body moves up or down as a whole, and the feet reach for the ground
+  settle(p, m) {
+    const h = p.height, up = SEAT / h - SEAT, { floor } = p.perch = perch(p, this.people.seats, (x, y, z) => this.ground(x, y, z), p.perch); for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] += up;
+    const legs = LEG.map((L) => { const s = sole(m, L.foot, L.ankle, {}), c = cos(p.a), n = sin(p.a), hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; return { x: h * (c * s.x + n * s.z), y: h * (n * s.x - c * s.z), z: p.z, up: max(floor / h, hip - DOWN - LOW - .11), p: 0, yaw: p.a + s.yaw, on: false }; });
+    this.legs(p, { x: 0, y: 0, a: p.a, drop: 0, legs }, m, h, cos(p.a), sin(p.a), 0, false);
+  }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
   reel(p, m, c, n) {
     const { t, long, x, y, k } = p.jolt, u = t / long, w = k * (u < .14 ? ease(u / .14) : (1 - ease((u - .14) / .86)) * (1 - .35 * sin(clamp((u - .45) / .55, 0, 1) * PI))), f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
