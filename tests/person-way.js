@@ -11,12 +11,12 @@ const { cos, sin, max, min } = Math, load = (name, moves) => { const b = gunzipS
 export const catalog = JSON.parse(readFileSync('public/characters/catalog.json')), motions = new Map(catalog.map((c) => [c, load(c.name + '-motion', true)]));
 export const runner = (person) => { const r = catalog.find((c) => c.run && c.woman === person.woman && c.build === 'slender'); return rig(motions.get(r), r); };
 
-// Moves somebody by hand. at(t): speed ahead, to the side, turning, and a hop. In every picture see() gets the hips, knees and ankles
+// Moves somebody by hand. at(t): speed ahead, to the side, turning, and a hop. more.clips(v): what they do at a speed. In every picture see() gets the hips, knees and ankles
 export function go(person, HZ, secs, at, see, more = {}) {
   const motion = motions.get(person), R = rig(motion, person), p = { n: 3, phase: .3, height: 1, grow: 1, d: 5, clip: 'stand', v: 0, look: 0, pace: 1.35, draw: [[0, 0, 0, 0]], ...more }, s = { person }, out = new Float32Array(428), DT = 1 / HZ; let x = 0, y = 0, a = .4;
   for (let i = 0; i < secs * HZ; i++) {
     const [v, side = 0, turn = 0, leap = null] = at(i * DT); a += turn * DT; x += (cos(a) * v - sin(a) * side) * DT; y += (sin(a) * v + cos(a) * side) * DT;
-    p.v = max(0, v); p.leap = leap; p.clip = v < .12 ? 'stand' : v > 2 ? 'jog' : more.clip || 'walk'; p.draw[0] = [x, 0, -y, a]; pose(out, 0, s, p, i * DT, motion, 1, { lend: (Q) => borrow(Q, runner(person)) });
+    p.v = max(0, v); p.leap = leap; p.clip = v < .12 ? 'stand' : more.clips ? more.clips(v) : v > 2 ? 'jog' : more.clip || 'walk'; p.draw[0] = [x, 0, -y, a]; pose(out, 0, s, p, i * DT, motion, 1, { lend: (Q) => borrow(Q, runner(person)) });
     const [X, , Z, A] = p.draw[0]; see(LEGS.map((g, k) => [g, g + 1, g + 2].map((j) => place(out, 0, j, R.joint[j]))), i * DT, R, s, (q) => [X + cos(A) * q[0] + sin(A) * q[1], -Z + sin(A) * q[0] - cos(A) * q[1], q[2]], out, p);
   }
 }

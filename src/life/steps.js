@@ -23,13 +23,15 @@ export function plan(F, o, dt, ground) {
   const dx = gait ? F.vx - c * go : 0, dy = gait ? F.vy - n * go : 0;
   F.legs.forEach((g, i) => {
     const s = soles[i], x = s.x * (gait ? k : 1); g.px = g.wx; g.py = g.wy; g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; g.cp = s.p; g.cup = max(0, s.up); if (!s.stand) g.early = false; g.stand = s.stand && !g.early; g.since += dt;
-    // a foot on the ground rolls as the movement has it. However it stood when that began, it gets there softly
-    if (path && gait && g.on) { if (!F.gait || !(g.since > dt)) { g.hp = g.p - g.cp; g.hu = g.up - g.cup; } const q = Math.exp(-dt * 12); g.p = g.cp + (g.hp *= q); g.up = max(0, g.cup + (g.hu *= q)); }
+    // strides that get longer or shorter while a foot is on its way don't draw it over the ground
+    if (path && gait && F.gait) { const by = h * (k - F.k) * s.x; g.px += c * by; g.py += n * by; if (!g.on && !g.long) { g.ox -= c * by; g.oy -= n * by; } }
+    // a foot on the ground rolls as the movement has it. However it stood when that began, it gets there softly, unless it is the one that sets off
+    if (path && gait && g.on && (g.stand || F.gait)) { if (!F.gait || !(g.since > dt)) { g.hp = g.p - g.cp; g.hu = g.up - g.cup; } const q = Math.exp(-dt * 12); g.p = g.cp + (g.hp *= q); g.up = max(0, g.cup + (g.hu *= q)); }
     if (fresh) { g.x = g.wx; g.y = g.wy; g.z = ground(g.x, g.y, Z); g.yaw = g.wyaw; g.p = g.cp; g.up = g.cup; g.hp = g.hu = g.since = 0; g.on = g.stand; if (!g.on) lift(g, 0, t); }
   });
   if (leap && !F.leap) { F.leap = true; for (const g of F.legs) lift(g, max(.12, leap.long - leap.t)); } else if (!leap) F.leap = false;
   // which foot has to go: in a walk as the walk says, standing when it has been left behind
-  const went = F.gait; F.gait = gait; const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
+  const went = F.gait; F.gait = gait; F.k = k; const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
   if (gait || spot) { F.legs.forEach((g, i) => { if (g.on && !g.stand) { const late = path && gait && went ? ((t - down[i].left) % 1 + 1) % 1 : 1; lift(g, 0, late < .15 ? t - late : t); if (late < .15) { g.ox = g.x - g.px; g.oy = g.y - g.py; } } }); }      // it left between two pictures, and from where it was then
   else if (!l.stand && !r.stand) F.legs.forEach((g) => { if (g.on) lift(g, 0, t); });          // a jump that belongs to the movement
   else if (l.on && r.on && !leap) {
@@ -44,7 +46,7 @@ export function plan(F, o, dt, ground) {
   F.legs.forEach((g, i) => {
     if (g.on) { if (!path || !gait) { g.up = path ? g.up * max(0, 1 - dt * 10) : 0; g.p = gait ? g.cp : g.p * max(0, 1 - dt * 10); } return; }
     // in the air: from where it stood to where it will be needed, a little ahead of a body that moves sideways or turns
-    let u; let left; if (g.long) { g.t += dt / g.long; u = g.t; } else { const all = ((land[i] - g.from + 1) % 1) || 1, done = (t - g.from + 1) % 1; u = done > all + .2 && all < .8 ? (done > .9 ? 0 : 1) : done / all; if (g.stand && g.since > .06) u = 1; left = (1 - min(1, u)) * all * (period || secs); if (path && gait && u >= 1 && done > all && done < all + .2) left = (all - done) * period; }      // it came down between two pictures: the body has gone on since
+    const x0 = g.x, y0 = g.y; let u; let left; if (g.long) { g.t += dt / g.long; u = g.t; } else { const all = ((land[i] - g.from + 1) % 1) || 1, done = (t - g.from + 1) % 1; u = done > all + .2 && all < .8 ? (done > .9 ? 0 : 1) : done / all; if (g.stand && g.since > .06) u = 1; left = (1 - min(1, u)) * all * (period || secs); if (path && gait && u >= 1 && done > all && done < all + .2) left = (all - done) * period; }      // it came down between two pictures: the body has gone on since
     u = clamp(u, 0, 1); const e = ease(min(1, u / .9)), other = F.legs[1 - i]; let X1 = g.wx, Y1 = g.wy, X0 = X1, Y0 = Y1;
     if (gait) { const T = share * period / 2, d = down[i], b = left ?? (1 - u) * g.long, C = cos(a + F.turn * b), S = sin(a + F.turn * b), bz = d.z * h, late = g.long && path ? (t + b / period - land[i] + 2) % 1 : 0, bx = d.x * k * h - (late < share * .8 ? late * period * go : 0); if (!g.long || path || g.stand === false) { X1 = X + F.vx * b + C * bx + S * bz; Y1 = Y + F.vy * b + S * bx - C * bz; } X0 = X1; Y0 = Y1; X1 += clamp(dx * T, -.34, .34); Y1 += clamp(dy * T, -.34, .34); }
     else { const T = leap ? (path ? (1 - u) * g.long + .10 : 0) : (1 - u) * g.long + .20; const most = path ? (leap ? .42 : .42 + .1 * clamp(speed - 1.5, 0, 1)) * min(1, h) : .42; X1 += clamp(F.vx * T, -most, most); Y1 += clamp(F.vy * T, -most, most); }
@@ -58,8 +60,8 @@ export function plan(F, o, dt, ground) {
     else if ((gait || spot) && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
     else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (leap ? .10 : .035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) * (1 - min(1, abs(g.p0))) + (gait && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
     const yaw = g.wyaw + F.turn * (gait ? share * period / 2 : .12); g.yaw = wrap(g.y1 + wrap(yaw - g.y1) * e); if (g.zt === undefined || u > .75 && !g.sure || abs(g.zt - Z) > .36 * h) { g.zt = ground(X1, Y1, Z); g.sure = u > .75; } g.z = g.z0 + (g.zt - g.z0) * e;
-    // it never brushes the ground while it still has a way to go
-    g.up = max(g.up, min(path && gait && !g.long ? .026 : .05, hypot(X1 - g.x, Y1 - g.y) * (path && share > .5 && gait && !g.long ? .4 : .5)) * ease(min(1, u / .12)));
+    // it never brushes the ground while it still has a way to go, or while it moves: whoever goes faster and faster comes down farther ahead than it seemed a moment ago
+    g.up = max(g.up, min(path && gait && !g.long ? .026 : .05, hypot(X1 - g.x, Y1 - g.y) * (path && share > .5 && gait && !g.long ? .4 : .5)) * ease(min(1, u / .12)), path && gait && !g.long && dt ? min(.026, hypot(g.x - x0, g.y - y0) / dt * .06) * ease(min(1, u / .12)) : 0);
     if (u >= 1 && (!gait || g.stand || g.long)) { g.on = true; g.since = 0; g.z = ground(g.x, g.y, Z); F.last = i; F.rest = 0; if (gait && !g.stand) lift(g, 0, t); }
   });
 }
