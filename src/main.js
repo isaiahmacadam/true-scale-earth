@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-import { solidFirst } from './core/order.js';
+import { solidFirst } from './core/order.js'; import { sendWhole } from './core/numbers.js';
 import { onlySeen } from './core/seen.js';
 import { Front } from './core/front.js';
 import { Pace, begin as defaults, named, rates, resolutions } from './core/steady.js';
@@ -116,7 +116,7 @@ async function main() {
   if (back) ui.again(['seaplane', 'helicopter'].includes(back.kind) ? 'Fly on' : 'Carry on');
   await seen();                                        // the start button works from here on, before the graphics card is asked for anything
   // alpha: false. Leaves and flowers with soft edges leave less than full cover behind, and the browser would let the page shine through there: trees flashed in the page's dark blue while one rode up to them
-  const asked = { antialias: phone && !spare, powerPreference: 'high-performance' }, renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { ...asked, alpha: false, stencil: false }) || undefined, ...asked, reversedDepthBuffer: true }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; onto(renderer); renderer.setOpaqueSort(solidFirst); renderer.debug.checkShaderErrors = HOLD;      // asking for errors makes the page wait for the graphics card, one material after the other
+  const asked = { antialias: phone && !spare, powerPreference: 'high-performance' }, renderer = new THREE.WebGLRenderer({ canvas, context: canvas.getContext('webgl2', { ...asked, alpha: false, stencil: false }) || undefined, ...asked, reversedDepthBuffer: true }); renderer.toneMapping = THREE.AgXToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.info.autoReset = false; sendWhole(renderer.getContext()); onto(renderer); renderer.setOpaqueSort(solidFirst); renderer.debug.checkShaderErrors = HOLD;      // asking for errors makes the page wait for the graphics card, one material after the other
   const soft = !HOLD && ((gl, x) => /swiftshader|llvmpipe|software|basic render/i.test(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))(renderer.getContext(), renderer.getContext().getExtension('WEBGL_debug_renderer_info')); if (soft) globalThis.loading?.slow();      // it draws without a graphics card: every dot costs time
   const finish = phone ? null : new Finish(renderer), past = new Past(renderer, finish);
   const scene = onlySeen(new THREE.Scene()), camera = new THREE.PerspectiveCamera(66, 1, .06, 90000);

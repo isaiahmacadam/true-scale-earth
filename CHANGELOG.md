@@ -4,6 +4,11 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
+- No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
+- Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
+- Lawns are drawn faster and look the same: a blade that doesn't come up is given up at once.
+- From the drone, forests are drawn a quarter faster, with the same trees: over Stanley Park a picture on High at 1080p takes 15 instead of 21 ms on an M5.
 - Trees no longer change their colour as you come closer. From a distance they were too bright and a flat green, above all against the sun and at sunset; now they have the light of the trees beside you.
 - Yoga and tai chi at David Lam Park are on its big lawn. They used to stand in the dark inside the Roundhouse. Mats, towels and picnic blankets lie whole on the grass and the sand, people lie along the slope, and guitarists and readers hold what they play and read.
 - Names on the map stay in place while you zoom and move. They used to hop along their street or blink. Now a closer look only adds names, and they fade in.

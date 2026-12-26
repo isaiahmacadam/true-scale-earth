@@ -10,7 +10,7 @@ import { piece } from '../core/piece.js';
 import { U, patch } from '../core/shared.js';
 import { SHORE, SURF } from './shore.js';
 import { Daffodils, LawnFlowers } from './blooms.js';
-import { TURF, TURF_AT, dryness, lawnFlowers } from './turf.js';
+import { NONE, TURF, TURF_AT, dryness, lawnFlowers } from './turf.js';
 
 const N = 256, HALF = N / 2, STEP = 28;                    // the map: squares of one metre across, and how far one goes before it is drawn anew
 const GRASS = new Set([2, 10]), PATH = new Set([3, 6, 7, 24]), SITS = new Set([0, 29, 43]);      // numbers as in core/materials.js, and the benches in props.js
@@ -25,9 +25,9 @@ export const LUSH = { blades: 2400, full: 5, reach: 72, rings: [0, 7, 11, 17, 27
 const rnd = (s) => () => { s = Math.imul(s ^ (s >>> 15), 2246822519) + 0x9e3779b9 | 0; const t = Math.imul(s ^ (s >>> 13), 3266489917); return ((t ^ (t >>> 16)) >>> 0) / 4294967296; };
 
 // The fourth part of the leaf map. near: how much of the square metres around a point is paved, blurred, so that its middle value runs
-// along the edge; park: how much of the paving a few metres around is a path, and nothing where a street or a square is as near: only in a park does grass creep over an edge; worn: places that feet and roots keep bare.
+// along the edge; park: how much of the paving a few metres around is a path, and nothing where a street or a square is as near: only in a park does grass creep over an edge; worn: places that feet and roots keep bare; open: 0 below a bridge or a terrace, for what lies up there would ask the lawn below.
 export class Wear {
-  constructor(city) { this.city = city; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.road = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); this.work = null; }
+  constructor(city, terrain) { this.city = city; this.terrain = terrain; this.at = null; this.hard = new Float32Array(N * N); this.park = new Float32Array(N * N); this.road = new Float32Array(N * N); this.worn = new Float32Array(N * N); this.tmp = new Float32Array(N * N); this.open = new Uint8Array(N * N); this.work = null; }
   edges() {      // the squares through which an edge runs count for the part of them that is paved
     const { hard, city: { tiles, man } } = this, e = man.grid || man.extent, S = man.tile; for (const [id, t] of tiles) { if (!t.rim) continue; const [i, j] = id.split('_').map(Number), u = e[0] + i * S - this.x + HALF, v = e[1] + j * S - this.y + HALF; if (u > N || v > N || u < -S || v < -S) continue;
       for (const r of t.rim) { const k = r >>> 5, a = u + k % 400, b = v + (k / 400 | 0); if (a >= 0 && b >= 0 && a < N && b < N) hard[Math.floor(b) * N + Math.floor(a)] = (r & 31) / 16; } }
@@ -38,6 +38,8 @@ export class Wear {
       for (let j = 0; j < N; j++) { const k = j * N, e = k + N, l = j ? -N : 0, r = j < N - 1 ? N : 0; for (let i = k; i < e; i++) a[i] = (b[i + l] + b[i] * mid + b[i + r]) / all; } yield;
     }
   }
+  // is there a bridge or a terrace above the ground here? What lies on it has nothing to do with the lawn below
+  above(x, y) { const d = this.terrain?.deck(x, y) ?? null; return d !== null && d - this.terrain.ground(x, y) > .6; }
   spot(x, y, r, much) { const u = x - this.x + HALF, v = y - this.y + HALF; for (let j = Math.max(0, Math.floor(v - r)); j <= Math.min(N - 1, v + r); j++) for (let i = Math.max(0, Math.floor(u - r)); i <= Math.min(N - 1, u + r); i++) { const w = much * Math.min(1, 1.6 * (1 - Math.hypot(i + .5 - u, j + .5 - v) / r)); if (w > this.worn[j * N + i]) this.worn[j * N + i] = w; } }
   // all that the map is made of, tile by tile: is it still the same after a tile has come or gone somewhere?
   parts(x, y) { return this.city.near(x, y, HALF * 1.5).flatMap((t) => [t.foot, t.rim, t.trees, t.objs]); }
@@ -52,13 +54,14 @@ export class Wear {
   }
   go(all) { if (!little(this.work, all)) return false; this.work = null; return true; }
   *making() {
-    const { hard, park, road, worn, city, city: { man, tiles } } = this; worn.fill(0); let any = 0;
+    const { hard, park, road, worn, open, city, city: { man, tiles } } = this; worn.fill(0); let any = 0;
     // a tile at a time, as foot() in city/foot.js looks up one place
     const S = man.tile, [e0, e1] = man.grid || man.extent, line = (from, e) => Array.from({ length: N }, (_, i) => { const p = from - HALF + i + .5, k = Math.floor((p - e) / S); return [k, Math.min(399, p - e - k * S | 0)]; }), across = line(this.x, e0), up = line(this.y, e1);
     for (let j = 0, k = 0; j < N; j++) { const [tj, v] = up[j]; let ti = null, f; for (let i = 0; i < N; i++, k++) { const [t, u] = across[i]; if (t !== ti) f = tiles.get(`${ti = t}_${tj}`)?.foot; const m = f ? f[v * 400 + u] : 4; any += LAWN[m]; hard[k] = BARE[m]; park[k] = WALK[m]; road[k] = m === 255 ? 0 : BARE[m] & ~WALK[m]; } if (j % 32 === 31) yield; }
     if (any) { this.edges(); yield* this.blur(hard, 1, 6); yield* this.blur(park, 6); yield* this.blur(road, 2); for (const t of city.near(this.x, this.y, HALF)) { for (let i = 0, o = t.trees; i < o.length; i += 6) if (o[i + 4] > 1.2) this.spot(o[i], o[i + 1], 1.9, .85); for (let i = 0, o = t.objs; i < o.length; i += 5) if (SITS.has(o[i + 4])) this.spot(o[i], o[i + 1], 1.9, .54); } yield; }
+    open.fill(255); if (any) for (let j = 0, k = 0; j < N; j++) { for (let i = 0; i < N; i++, k++) if (this.above(this.x - HALF + i + .5, this.y - HALF + j + .5)) open[k] = 0; if (j % 8 === 7) yield; }
     // the picture and its place change in one go
-    this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900) * Math.max(0, 1 - road[k] * 6); d[o + 2] = worn[k] * 255; d[o + 3] = 255; }
+    this.any = any; const map = U.uLitter.value, d = map.image.data.subarray(N * N * 3 * 4); for (let k = 0, o = 0; k < N * N; k++, o += 4) { d[o] = hard[k] * 255; d[o + 1] = Math.min(255, park[k] * 900) * Math.max(0, 1 - road[k] * 6); d[o + 2] = worn[k] * 255; d[o + 3] = open[k]; }
     TURF_AT.uTurfAt.value.set(this.x, this.y, 1 / N, any ? 1 : 0); piece(map, d, N, N, 0, N * 3);
   }
 }
@@ -76,7 +79,7 @@ function patchOf(count) {
 
 export class Lawn {
   constructor(scene, city, terrain, low = false) {
-    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
+    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city, terrain); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
   }
   // the surface of the blades
   static surface(how = MOWN, far = { value: REACH }, press = { value: new THREE.Vector3() }) {
@@ -85,14 +88,16 @@ export class Lawn {
       vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec3 vBlade, vHue; varying vec4 vOpen;\n${SURF}\n${TURF}`,
       // a blade turns its flat side to the eye and is never thinner than a dot of the picture, so that it doesn't flicker
       vMain: `float turn_ = cell.w; vec2 o_ = position.xz; o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * o_; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = root_ - cameraPosition; float dist_ = length(to_);
-        vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_); vec4 sea_ = beachAt(p_); float rank_ = of.w, left_ = pow(${full.toFixed(1)} / max(dist_, ${full.toFixed(1)}), 1.45), h_ = of.z, own_ = h21(floor(p_ * 41.));
-        float grow_ = smoothstep(0., .25, left_ * 1.02 - rank_ + .02) * (1. - smoothstep(uFar * .55, uFar, dist_)) * smoothstep(own_ * .7, own_ * .7 + .3, path_.x > 0. ? .9 : g_.x) * smoothstep(.02, -.06, mix(path_.x + .05, tongue(p_, path_), path_.y));
+        float rank_ = of.w, left_ = pow(${full.toFixed(1)} / max(dist_, ${full.toFixed(1)}), 1.45) * 1.02; if (rank_ > left_ || dist_ > uFar) ${NONE}      // about a third of all blades are none, and those are done here
+        vec3 path_ = paths(p_); vec4 g_ = turf(p_, path_); vec4 sea_ = beachAt(p_); float h_ = of.z, own_ = h21(floor(p_ * 41.));
+        float grow_ = smoothstep(0., .25, left_ - rank_ + .02) * (1. - smoothstep(uFar * .55, uFar, dist_)) * smoothstep(own_ * .7, own_ * .7 + .3, path_.x > 0. ? .9 : g_.x) * smoothstep(.02, -.06, mix(path_.x + .05, tongue(p_, path_), path_.y));
         if (sea_.w > -3.) grow_ *= smoothstep(.1, -.6, sea_.w + (fbm(p_ * .45) - .5) * 3.4 + (vnoise(p_ * 2.7) - .5) * 1.5 + (vnoise(p_ * 19.) - .5) * 1.1);
+        if (grow_ < .02) ${NONE}      // all its corners have the same root, so all of them go
         // mown to some 5 cm, with clumps that grow faster; clover lies lower and is broader
         float clump_ = vnoise(p_ * 3.7 + 11.), tall_ = ${how.tall.toFixed(2)} * (.030 + .038 * h_) * (.7 + .9 * clump_ * clump_ + .35 * step(.94, own_)) * mix(1., .62, g_.w) * mix(1., .78, g_.z) * mix(1.28, .92, smoothstep(.0, .55, -path_.x)) * mix(.62, 1., g_.x) * grow_, a_ = of.y * 6.2832 + own_ * 3., t_ = position.y; vec2 lean_ = vec2(cos(a_), sin(a_)) * tall_ * (.10 + .62 * fract(h_ * 7.3));
         ${fine ? 'tall_ *= 1. - uPress.z * .72 * (1. - smoothstep(.18, .75, distance(p_, uPress.xy)));' : ''}      // the thick grass of Ultra lies flat around the gull, or nobody would see its feet
         lean_ += vec2(1., .4) * sin(uTime * 1.7 + p_.x * 1.3 + p_.y * .9) * .10 * tall_; vec3 side_ = normalize(vec3(-to_.z, 0., to_.x)); float wide_ = max(.0015 + .0011 * h_, dist_ * .00062) * (1. + g_.w * .5) * smoothstep(0., .3, grow_) * (1. + .45 * smoothstep(5., 18., dist_));
-        transformed = root_ + vec3(lean_.x * t_ * t_, tall_ * t_ * (1. - .12 * t_), lean_.y * t_ * t_) + side_ * (of.x * 2. - 1.) * wide_ * (1. - t_ * t_ * .35) - vec3(0., .006, 0.); if (grow_ < .02) transformed = vec3(0., -1e4, 0.);
+        transformed = root_ + vec3(lean_.x * t_ * t_, tall_ * t_ * (1. - .12 * t_), lean_.y * t_ * t_) + side_ * (of.x * 2. - 1.) * wide_ * (1. - t_ * t_ * .35) - vec3(0., .006, 0.);
         objectNormal = normalize(vec3(lean_.x * 16., .55 + t_ * .5, lean_.y * 16.) + vec3(0., .5, 0.)); vBlade = vec3(t_, h_ * .6 + own_ * .4, dist_);
         vec3 hue_ = turfHue(vec3(.062, .130, .021) * mix(${fine ? '.74, 1.95' : '.62, 1.62'}, vBlade.y), p_, g_); hue_ = mix(hue_, vec3(.235, .195, .098), step(.95, vBlade.y) * .55);
         hue_ *= mix(vec3(.92, 1., .85), vec3(1.12, 1.03, .92), hnoise(p_ * .021 + 5.)) * mix(.86, 1.12, hfbm(p_ * .045) * 1.05) * mix(mix(${fine ? '.46, 1.52' : '.50, 1.56'}, t_), 1.04, smoothstep(9., 24., dist_) * .7) * mix(1., .55, uWet); vec3 thr_ = through(root_); vHue = mix(hue_ * .92, hue_, smoothstep(2., 12., dist_)) * thr_;

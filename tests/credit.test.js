@@ -16,3 +16,8 @@ test('the creator is named on the pages, in the licence and in the finished file
   assert.ok(contributePage().html.includes(SHOWN));
   assert.ok(read('index.html').includes(`<p class="by open">${PLEDGE}</p>`)); assert.ok(read('README.md').includes(PLEDGE[0].toLowerCase() + PLEDGE.slice(1)));
 });
+test('whoever films the game finds the credit line, and where the terms stand', () => {
+  const terms = read('LICENSE-EXCEPTION.md'), to = '#films-videos-streams-and-pictures';
+  assert.ok(terms.includes(`"Filmed in True Scale Earth, created by ${AUTHOR}: https://truescale.earth. Map data © OpenStreetMap contributors: https://openstreetmap.org/copyright"`));
+  assert.ok(terms.includes('\n## Films, videos, streams and pictures\n')); for (const f of ['README.md', 'src/ui/about.js']) assert.ok(read(f).includes(`LICENSE-EXCEPTION.md${to}`), f);
+});

@@ -8,7 +8,7 @@ import { AIR, DUSK, USED } from './air.js';
 
 // the map without its detail, for haze and for everything that mirrors the sky only roughly: one small picture, read once
 const SOFT = /* glsl */`uniform sampler2D uSkyA, uSkyB; uniform float uSkyMix, uSize, uFrom; void main(){ vec2 u = gl_FragCoord.xy / uSize; vec4 c = vec4(0.); for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { vec2 q = u + vec2(i, j) * 1.2 / uSize; c += mix(textureLod(uSkyA, q, uFrom), textureLod(uSkyB, q, uFrom), uSkyMix) * (i == 0 ? 2. : 1.) * (j == 0 ? 2. : 1.); } gl_FragColor = c / 16.; }`;
-const VERT = 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', CELLS = 64;
+const VERT = 'void main(){ gl_Position = vec4(position.xy, 0., 1.); }', CELLS = 64, RATE = 60;
 // Billows that repeat on every side. r: large soft shapes, g and b: finer ones for the edges, a: plain noise.
 const BILLOWS = /* glsl */`uniform float uSlice;
 vec3 h33(ivec3 p, int k){ p = ((p % k) + k) % k; uvec3 v = uvec3(p) * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; return vec3(v & 0xffffu) / 65535.; }
@@ -66,7 +66,7 @@ export class SkyMap {
     const b = pass(BILLOWS, { uSlice: { value: 0 } }); this.quietly(() => { for (let i = 0; i < CELLS; i++) { b.uniforms.uSlice.value = (i + .5) / CELLS; this.go(b, this.noise, i); } }); b.dispose();
     this.own = { uNoise: { value: t }, uWhen: { value: 0 }, uPower: { value: 20 }, uSize: { value: size }, uDust: { value: 1 }, uDawn: { value: 0 }, uLow: { value: 0 }, uIce: { value: .7 }, uSun: { value: new THREE.Vector3() }, uLamp: { value: new THREE.Vector3(0, 1, 0) }, uMoonlight: { value: new THREE.Color(0) }, uWhite: { value: new THREE.Vector3(1, 1, 1) }, uCover: { value: 0 }, uRain: { value: 0 }, uNight: { value: 0 } };
     this.now = { power: 20, dust: 1, dawn: 0, low: 0, ice: .7, lamp: new THREE.Vector3(0, 1, 0), moonlight: new THREE.Color(0), white: new THREE.Vector3(1, 1, 1) };
-    this.soft = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: false }); this.blur = pass(SOFT, { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix, uSize: { value: 64 }, uFrom: { value: 4 } }); U.uSkySoft.value = this.soft.texture;
+    this.softs = [0, 1].map(() => new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType, depthBuffer: false })); this.blur = pass(SOFT, { uSkyA: U.uSkyA, uSkyB: U.uSkyB, uSkyMix: U.uSkyMix, uSize: { value: 64 }, uFrom: { value: 4 } }); U.uSkySoft.value = this.softs[0].texture; this.due = 0; this.late = false;
     this.mat = pass(PAINT, this.own); this.resize(size);
   }
   resize(size) {
@@ -79,12 +79,17 @@ export class SkyMap {
   begin(t) { const o = this.own, n = this.now; o.uWhen.value = t; const s = o.uSun.value.copy(U.uSun.value), y = Math.sin(DUSK); if (s.y < y) { const k = Math.cos(DUSK) / Math.max(Math.hypot(s.x, s.z), 1e-6); s.set(s.x * k, y, s.z * k); } for (const k of ['uCover', 'uRain', 'uNight']) o[k].value = U[k].value; o.uPower.value = n.power; o.uDust.value = n.dust; o.uDawn.value = n.dawn; o.uLow.value = n.low; o.uIce.value = n.ice; o.uLamp.value.copy(n.lamp); o.uMoonlight.value.copy(n.moonlight); o.uWhite.value.copy(n.white); }
 
   // everything at once: at the start, or when the hour or the weather jumps
-  whole(t) { this.begin(t); const [a, b] = this.maps; this.quietly(() => { for (const m of [a, b]) { m.scissorTest = false; m.texture.generateMipmaps = true; this.go(this.mat, m); } }); this.at = -1; this.show(1); this.stale = false; return true; }
-  show(k) { U.uSkyA.value = this.maps[0].texture; U.uSkyB.value = this.maps[1].texture; U.uSkyMix.value = k; this.quietly(() => this.go(this.blur, this.soft)); }
+  whole(t) { this.begin(t); const [a, b] = this.maps; this.quietly(() => { for (const m of [a, b]) { m.scissorTest = false; m.texture.generateMipmaps = true; this.go(this.mat, m); } }); this.at = -1; this.show(1); this.soften(true); this.stale = false; return true; }
+  show(k) { U.uSkyA.value = this.maps[0].texture; U.uSkyB.value = this.maps[1].texture; U.uSkyMix.value = k; }
+  // The map without its detail is also read where the corners of far trees are placed. Painted in the same picture, a Mac had to finish the whole picture before this one until
+  // it could begin with those corners: up to 2 of 12 ms, in every street. So there are two: one is painted while the other, from a moment ago, is read.
+  soften(now) { const [read, next] = this.softs; this.quietly(() => this.go(this.blur, now ? read : next)); U.uSkySoft.value = read.texture; if (!now) this.softs = [next, read]; }
 
-  // One block of the next map, `blocks` a side, so that a map takes blocks x blocks pictures. Says when a map is finished.
-  update(t, blocks = 9) {
-    if (this.stale) return this.whole(t); if (this.at < 0) { this.at = 0; this.begin(t); }
+  // One block of the next map, `blocks` a side. Says when a map is finished. A block in each picture, but never more than sixty in a second (RATE), and half as many soft maps.
+  // While time stands still, a block each time.
+  update(t, dt = 0, blocks = 9) {
+    if (this.stale) return this.whole(t); this.due = dt ? Math.min(this.due + dt * RATE, 1.5) : 1; const paint = this.due > .98; if (this.late) { this.late = false; this.soften(); } if (!paint) return false;
+    this.due = Math.max(this.due - 1, 0); if (this.at < 0) { this.at = 0; this.begin(t); } this.late = this.at % 2 === 0;
     const n = blocks * blocks, w = Math.ceil(this.size / blocks), m = this.maps[2]; m.scissorTest = true; m.scissor.set(this.at % blocks * w, Math.floor(this.at / blocks) * w, w, w); m.texture.generateMipmaps = this.at === n - 1; this.quietly(() => this.go(this.mat, m)); this.at++;
     if (this.at >= n) { this.maps = [this.maps[1], this.maps[2], this.maps[0]]; this.at = -1; this.show(0); return true; } this.show(this.at / n); return false;
   }

@@ -11,7 +11,7 @@ import { Lawn, REACH, share } from '../src/world/lawn.js';
 import { KINDS } from '../src/world/props.js';
 import { Rubble } from '../src/world/rubble.js';
 import { STONE } from '../src/world/scatter.js';
-import { TURF_AT, dryness } from '../src/world/turf.js';
+import { TURF, TURF_AT, dryness } from '../src/world/turf.js';
 import { around } from './world.js';
 
 const X = -1589.2, Y = 296, { T, city } = await around({ x: X, y: Y }, []); city.near = () => city.tiles.values(); new Litter(); const kind = (x, y) => foot(city.tiles, city.man, x, y), GRASS = [2, 10], HARD = [0, 1, 3, 5, 6, 7, 11, 17, 24];
@@ -25,6 +25,13 @@ test('blades stand on every lawn in view, at its height, and only near the eye',
 });
 test('fewer blades are left further away, so that a lawn costs little', () => { assert.equal(share(1), 1); assert.ok(share(6.5) < .4 && share(14) < .13); });
 test('a phone draws half as many blades', () => { const n = (low) => new Lawn(new THREE.Scene(), city, T, low).rings[0].g.drawRange.count; assert.ok(n(true) < n(false) * .55); });
+test('a blade or a flower that is not there goes before anything is worked out for it, and with all its corners', () => {
+  const L = new Lawn(new THREE.Scene(), city, T), same = (g, corners) => { const { position: p, of } = g.attributes; for (let v = 0; v < p.count; v++) { const b = v - v % corners; if (p.getX(v) !== p.getX(b) || p.getZ(v) !== p.getZ(b) || of.getW(v) !== of.getW(b)) return false; } return true; };
+  assert.ok(same(L.rings[0].g, 5), 'one root for a whole blade'); assert.ok(same(L.flowers.rings[0].g, 4), 'one middle for a whole flower');
+  for (const [m, costly] of [[L.rings[0].m.material, ['paths(p_)', 'turfHue(vec3']], [L.flowers.rings[0].m.material, ['paths(p_)', 'cross(n_']]]) {
+    const s = { uniforms: {}, vertexShader: '#include <begin_vertex>', fragmentShader: '' }; m.onBeforeCompile(s); let from = 0; for (const c of costly) { const at = s.vertexShader.indexOf(c), out = s.vertexShader.indexOf('return;', from); assert.ok(at > 0 && out > 0 && out < at, `${c} comes after a way out`); from = at; }
+  }
+});
 test('the map of worn lawns is drawn again when something in it changed, not for a tile that came somewhere else', () => {
   const w = new Lawn(new THREE.Scene(), city, T).wear, was = [city.version, city.near], wait = () => { let n = 0; for (let i = 0; i < 90; i++) n += w.update(X, Y); return n; }, here = [...city.tiles.values()]; city.near = () => here; assert.equal(w.update(X, Y), true);
   assert.equal(wait(), 0); city.version = (was[0] || 0) + 1; assert.equal(wait(), 0, 'a tile far away'); const t = here[0], trees = t.trees; t.trees = trees.slice(); city.version++; assert.equal(wait(), 1, 'new trees'); t.trees = trees; [city.version, city.near] = was;
@@ -58,6 +65,10 @@ test('blades stand on the lawn as it is drawn, and a curb counts as paving', asy
 test('the map of the paths is drawn again when the exact ground comes after its tile', () => {
   const l = new Lawn(new THREE.Scene(), city, T), feet = [...city.tiles.values()].map((t) => [t, t.foot]), was = city.floors, paved = () => l.wear.hard.reduce((n, v) => n + (v > .5), 0); for (const [t] of feet) t.foot = undefined; l.wear.update(X, Y); assert.equal(paved(), 0);
   for (const [t, f] of feet) t.foot = f; city.floors = (was || 0) + 1; for (let n = 0; n < 60; n++) l.wear.update(X, Y); assert.ok(paved() > 500, `${paved()} square metres are known to be paved: grass would grow on the paths`); city.floors = was;
+});
+test('what lies on a bridge does not ask the lawn below it: the bike lane of the Dunsmuir Viaduct was drawn as grass', () => {
+  const l = new Lawn(new THREE.Scene(), city, T); assert.ok(l.wear.above(826, -592)); assert.ok(!l.wear.above(X, Y), 'open ground'); l.wear.above = (x) => x < X; l.wear.update(X, Y); for (let n = 0; n < 900 && l.wear.work; n++) l.wear.go();
+  const { data, width: w, height: h } = U.uLitter.value.image, N = Math.sqrt(l.wear.hard.length), at = (i) => data[((h / 5 * 3 + N / 2) * w + i) * 4 + 3]; assert.deepEqual([at(4), at(N - 4)], [0, 255]); assert.match(TURF, /t\.a < \.5\) return vec3\(-1\.5/);
 });
 test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.ok(dryness(196) < .15, 'still green in the middle of July, when most visitors begin'); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {

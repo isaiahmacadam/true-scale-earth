@@ -1,4 +1,4 @@
-# Additional terms: credit, and game engines
+# Additional terms: credit, films, the name, and game engines
 
 Copyright 2026 Isaiah Macadam ([isaiahmacadam](https://github.com/isaiahmacadam)) and the contributors to this project.
 
@@ -11,6 +11,23 @@ Under section 7, points b and c, of that licence:
 > Every copy and every modified version must keep the author credit "Created by Isaiah Macadam" with a link to https://github.com/isaiahmacadam, both in the source files that contain it and in the Appropriate Legal Notices that the work displays. In this game these are the start page and the panel "About this city". You may add your own credits beside it. You may not misrepresent the origin of this Program, and you must mark a modified version, in a reasonable way, as different from the original.
 
 In plain words: use it, change it and share it, but keep the name of the person who made it where people can see it, and don't pass it off as your own.
+
+## Films, videos, streams and pictures
+
+As an additional permission under section 7:
+
+> You may make, publish and sell films, videos, streams and pictures of this game, on your own terms, if you do two things:
+>
+> 1. **Give credit** in the description, the post or the end credits: "Filmed in True Scale Earth, created by Isaiah Macadam: https://truescale.earth. Map data © OpenStreetMap contributors: https://openstreetmap.org/copyright"
+> 2. **Don't present it as official.** Don't suggest that True Scale Earth or Isaiah Macadam made, approved or sponsors it, unless that is true.
+>
+> This covers what is ours to allow. Public artworks and other people's work in the game keep their own terms.
+
+## The name
+
+Under section 7, points d and e:
+
+> This licence gives no right to use the name "True Scale Earth" or its logo, except to say truthfully where something comes from. The names of its authors may not be used for advertising.
 
 ## Extra permission for game engines
 
