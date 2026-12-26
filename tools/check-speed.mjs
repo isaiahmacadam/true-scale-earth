@@ -27,7 +27,8 @@ async function page(address, { width, height, dpr, mobile = false, touch = false
   const profile = mkdtempSync(join(tmpdir(), 'speed-')), looks = fps ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
   const chrome = spawn(CHROME, [...looks, ...(process.env.CI || process.getuid?.() === 0 ? ['--no-sandbox'] : []), '--no-proxy-server', '--no-first-run', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], { stdio: ['ignore', 'ignore', 'pipe'] });
   const socket = await new Promise((done, fail) => { let s = ''; chrome.stderr.on('data', (d) => { s += d; const m = s.match(/ws:\/\/[^/]+/); if (m) done(m[0].slice(5)); }); chrome.once('exit', () => fail(new Error(`Chrome did not start: ${s.slice(-300)}`))); });
-  const tab = (await (await fetch(`http://${socket}/json`)).json()).find((t) => t.type === 'page'), ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let n = 0; await new Promise((r) => { ws.onopen = r; });
+  let tab; for (let i = 0; i < 100 && !tab; i++) { if (i) await new Promise((r) => setTimeout(r, 100)); tab = (await (await fetch(`http://${socket}/json`)).json()).find((t) => t.type === 'page'); }      // Chrome answers before its first page is open
+  const ws = new WebSocket(tab.webSocketDebuggerUrl), wait = new Map(); let n = 0; await new Promise((r) => { ws.onopen = r; });
   ws.onmessage = ({ data }) => { const m = JSON.parse(data); wait.get(m.id)?.(m); wait.delete(m.id); };
   const send = (method, params = {}) => new Promise((done, fail) => { wait.set(++n, (m) => m.error ? fail(new Error(m.error.message)) : done(m.result)); ws.send(JSON.stringify({ id: n, method, params })); });
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: scale, mobile }); if (touch) await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
