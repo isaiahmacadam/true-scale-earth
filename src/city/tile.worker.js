@@ -396,7 +396,7 @@ function buildGround(d, ox, oy, exact) {
     } else { const q = split(p, 4); for (let i = 1; i < q.length; i++) quad(q[i - 1], q[i], w, z, col, 90); }
   });
   same(I.n);
-  const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null]; if (exact) SEAMS.seams(P, N, A, I, HEMMED); return { foot, rise, rim: foot && SEAMS.rims(foot, P, A, I, GIVES), under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
+  const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null]; if (exact) SEAMS.seams(P, N, A, I, HEMMED); return { foot, rise, rim: foot && SEAMS.rims(foot, P, A, I), under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 
 // Some buildings are mapped twice, or share a wall or a roof with their neighbour. Two surfaces in the same place flicker, so the
