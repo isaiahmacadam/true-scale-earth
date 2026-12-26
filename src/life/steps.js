@@ -22,7 +22,8 @@ export function plan(F, o, dt, ground) {
   const { h, t, gait, period, k, leap, soles, land, down, share, secs, spot, quiet, path } = o, { x: X, y: Y, z: Z, a } = F, c = cos(a), n = sin(a), go = F.vx * c + F.vy * n, fresh = !F.legs; F.legs ||= SIDE.map(() => ({ on: false, x: 0, y: 0, z: Z, yaw: 0, t: 1, long: 0, wx: 0, wy: 0, up: 0, p: 0, since: 0 })); F.rest += dt;
   const dx = gait ? F.vx - c * go : 0, dy = gait ? F.vy - n * go : 0;
   F.legs.forEach((g, i) => {
-    const s = soles[i], x = s.x * (gait ? k : 1); g.px = g.wx; g.py = g.wy; g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; g.cp = s.p; g.cup = max(0, s.up); if (!s.stand) g.early = false; g.stand = s.stand && !g.early; g.since += dt;
+    // a foot that has just come down stays there, also when a walk turns into a run and the movement would now have it land a moment later
+    const s = soles[i], x = s.x * (gait ? k : 1); g.px = g.wx; g.py = g.wy; g.wx = X + h * (c * x + n * s.z); g.wy = Y + h * (n * x - c * s.z); g.wyaw = a + s.yaw; g.cp = s.p; g.cup = max(0, s.up); if (!s.stand) g.early = false; g.stand = (s.stand || path && gait && F.gait && g.on && ((land[i] - t) % 1 + 1) % 1 < .12) && !g.early; g.since += dt;
     // strides that get longer or shorter while a foot is on its way don't draw it over the ground
     if (path && gait && F.gait) { const by = h * (k - F.k) * s.x; g.px += c * by; g.py += n * by; if (!g.on && !g.long) { g.ox -= c * by; g.oy -= n * by; } }
     // a foot on the ground rolls as the movement has it. However it stood when that began, it gets there softly, unless it is the one that sets off

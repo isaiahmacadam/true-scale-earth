@@ -21,9 +21,20 @@ export function go(person, HZ, secs, at, see, more = {}) {
   }
 }
 
+// Whoever walks in the street breaks into a run, and drops back, at the speeds of runs() in life/people.js
+export const street = (height, walk = 'neat') => { let runs = false; return (v) => (runs = v / Math.sqrt(height) > (runs ? 1.72 : 2.02)) ? 'jog' : walk; };
+
 // The skin of the feet, soles, toes and shoes, and how far its lowest point is above the ground in a finished pose, in metres. foot: only the left (0) or the right one (1)
 const skins = new Map();
-export function lowest(person, out, height, foot) {
+function sole(person) {
   let skin = skins.get(person); if (!skin) { const m = load(person.name + '-mid'), P = m.position; skins.set(person, skin = [...new Set(m.index)].filter((i) => P[i * 3 + 1] / 16000 < .12 && LEGS.some((g) => m.joint[i * 4] === g + 2 || m.joint[i * 4] === g + 3)).map((i) => [P[i * 3] / 16000, P[i * 3 + 1] / 16000, P[i * 3 + 2] / 16000, [0, 1, 2, 3].filter((k) => m.weight[i * 4 + k]).map((k) => [m.joint[i * 4 + k] * 12 + 4, m.weight[i * 4 + k] / 65535]), LEGS.findIndex((g) => m.joint[i * 4] === g + 2 || m.joint[i * 4] === g + 3)])); }
-  let low = 9; for (const [x, y, z, w, i] of skin) { if (foot !== undefined && i !== foot) continue; let up = 0; for (const [o, k] of w) up += k * (out[o] * x + out[o + 1] * y + out[o + 2] * z + out[o + 3]); low = min(low, up * height); } return low;
+  return skin;
+}
+export function lowest(person, out, height, foot) {
+  let low = 9; for (const [x, y, z, w, i] of sole(person)) { if (foot !== undefined && i !== foot) continue; let up = 0; for (const [o, k] of w) up += k * (out[o] * x + out[o + 1] * y + out[o + 2] * z + out[o + 3]); low = min(low, up * height); } return low;
+}
+// Where the points of a shoe are on the map in a finished pose, [x, y], as far as they are within 12 mm of the ground. map: from see() of go()
+export function close(person, out, height, map) {
+  const along = (o, x, y, z) => out[o] * x + out[o + 1] * y + out[o + 2] * z + out[o + 3], sum = (w, d, x, y, z) => { let n = 0; for (const [o, k] of w) n += k * along(o + d, x, y, z); return n * height; };
+  return sole(person).map(([x, y, z, w]) => sum(w, 0, x, y, z) < .012 ? map([sum(w, 4, x, y, z), -sum(w, -4, x, y, z), 0]) : null);
 }
