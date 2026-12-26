@@ -28,7 +28,7 @@ export class People {
   // place: people.json. streets: for the name of a street. lines the walks up with what is really there, a few at a time.
   constructor({ net, city, terrain, skyline, streets, place, man, figures, seed = 7 }) {
     Object.assign(this, { net, city, terrain, skyline, streets, place, man, figures }); this.list = []; this.level = 'none'; this.max = 120; this.time = 0; this.seed = seed; this.at = [1e9, 0]; this.walks = []; this.todo = []; this.sum = 0; this.fresh = true; this.things = new Map(); this.version = -1; this.frame = 0; this.waiting = 0;
-    this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = this.around = this.director = this.geese = this.birds = this.gulls = this.scare = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes); this.again = new Remeasure(this);
+    this.companions = new WeakMap(); this.crossing = []; this.steps = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.steps.length = 0; this.spare = Array.from({ length: 4 }, () => ({ x: 0, y: 0, z: 0, v: 0 })); this.voices = { near: 0, x: 0, y: 0, chatting: 0 }; this.says = this.chatter = this.feet = this.around = this.director = this.geese = this.birds = this.gulls = this.scare = null; this.dogs = []; this.scenes = new Scenes(this, place.scenes); this.again = new Remeasure(this);
   }
   rnd = () => { this.seed = (this.seed * 16807) % 2147483647; return this.seed / 2147483647; };
   set(level) { if (level === this.level) return; this.level = level; this.fresh = true; if (level === 'none') this.clear(); }
@@ -90,11 +90,15 @@ export class People {
     }
     if (companion) {
       const q = this.add(companion, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68;
-      // Start at the same offsets they will aim for, not two random ones.
-      for (const [o, side] of [[p, p.lat], [q, p.lat + q.beside]]) {
-        w.line.at(s, this.within(w, s, side * p.dir), Q);
-        if (this.safeStep(o, Q.x, Q.y, me)) { o.x = Q.x; o.y = Q.y; }
-      }
+    }
+  }
+  // Start a new pair in formation, before either of them walks or reacts.
+  join(q, me) {
+    const p = q.with, { w, s } = p;
+    this.companions.set(p, q);
+    for (const [o, side] of [[p, p.lat], [q, p.lat + q.beside]]) {
+      w.line.at(s, this.within(w, s, side * p.dir), Q);
+      if (this.safeStep(o, Q.x, Q.y, me)) { o.x = o.px = Q.x; o.y = o.py = Q.y; }
     }
   }
   // what: what they take part in, such as run or volleyball. It decides instead of the role how likely each build is
@@ -143,10 +147,14 @@ export class People {
     this.wheels = me.walk || me.ghost ? null : me;      // you, while you ride
     if (this.level === 'none') return; this.frame++; this.time += dt; this.hour = hour; this.day = day; this.rain = rain; this.cars = cars; this.temp = warmth(climate || { coldest: 5, warmest: 20 }, day, hour); this.gather(me); if (!this.near) return; if (this.wet !== rain > .4) { this.wet = rain > .4; for (const p of this.list) if (this.wet ? !p.holds && !p.still && !p.child && p.role !== 'jog' && p.role !== 'dog' && p.n % 5 < 3 : p.holds === 'umbrella') { if (this.wet) this.hold(p, 'umbrella'); else { this.bare(p, ['umbrella']); p.holds = ''; if (p.still) p.still = 'stand'; } } }
     this.populate(me); this.crossing.length = 0; this.steps.length = 0; this.scenes.step(dt, me, { hour, day, rain, temp: this.temp }); this.geese?.step(dt, this, me, { hour }); this.director?.step(dt, { me, hour, day, month: this.month, rain, P: this });
+    for (const q of this.list) if (q.with && this.companions.get(q.with) !== q) this.join(q, me);
     let mx = 0, my = 0, mass = 0, chat = 0;
     for (const p of this.list) {
       const slow = p.d > 70 && !p.with && (p.n + this.frame) % 3; if (p.moves) { /* its scene moves it */ } else if (p.still) this.rest(p, dt); else if (slow) p.owed = (p.owed || 0) + dt; else { this.walk(p, dt + (p.owed || 0), me); p.owed = 0; }
-      if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 2.8 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
+    }
+    for (const p of this.list) {
+      if (p.with) continue;      // their companion reacts for both
+      if (p.stay && p.spec !== undefined) this.notice(p, me); else if (p.firm) { /* its scene keeps clear of you */ } else if (this.feet && (p.d < 10 + abs(me.v) * 3.4 || p.ox || p.oy || p.halt)) this.feet.react(p, dt, me);          // life/manners.js, loaded later
     }
     this.giveWay(me, dt);
     for (const p of this.list) {
@@ -161,7 +169,7 @@ export class People {
   // Keep the last step on solid ground. Don't make a new crossing, slide through
   // a rail or undo a step out of the player's way. Scenes and seats stay put.
   safeStep(p, x, y, me) {
-    if (!me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
+    if (me && !me.ghost && abs(p.z - me.z) < 2.2 && hypot(x - me.x, y - me.y) < (me.walk ? .62 : me.wide || .85)) return false;
     if (this.geese?.list.some(g => hypot(x - g.x, y - g.y) < .5)) return false;
     if (this.city.step(x, y) === 0) {
       if (!(p.with || p).ready || this.city.step(p.x + p.ox, p.y + p.oy) !== 0) return false;
@@ -169,7 +177,7 @@ export class People {
     }
     const h = this.terrain.surface(x, y, p.z + .6);
     if (abs(h - p.z) > .35 || h <= (this.skyline?.water?.(x, y) ?? this.man.seaLevel ?? -1e9) + .2 || !this.free(x, y, p.z, .22)) return false;
-    p.zTo = h;
+    if (me) p.zTo = h;      // a probe of the space beside a pair leaves their heights alone
     return true;
   }
   // One allowance for the whole frame, even when several people meet or one side is blocked.
