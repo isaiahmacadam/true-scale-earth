@@ -36,11 +36,12 @@ const choices = { quality: 'xultra', traffic: 'chaotic', people: 'chaotic' };
 const trying = (k, v) => Object.hasOwn(choices, k) && choices[k] === v;
 
 // Only replace choices still on trial. Older saves have no record of the preceding choice.
+const previousQuality = was => ['auto', 'low', 'medium', 'high', 'ultra'].includes(was) ? was : 'ultra';
 function presets(s, phone) {
   for (const k of Object.keys(choices)) if (s[k] === choices[k]) {
     const was = s.beforeTrial?.[k];
     if (k === 'quality') {
-      s.quality = ['auto', 'low', 'medium', 'high', 'ultra'].includes(was) ? was : 'ultra';
+      s.quality = previousQuality(was);
       if (phone && s.quality !== 'low') s.quality = 'auto';
     } else s[k] = ['none', 'light', 'heavy'].includes(was) ? was : 'heavy';
   }
@@ -97,7 +98,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     return previous;
   }
   function detail(s, q, best = false) {
-    const x = !phone && !failed && (best || s.quality === 'xultra'), step = best && !phone ? max : s.distance || 0;
+    const x = !phone && (best && !skipPhotoXUltra || s.quality === 'xultra'), step = best && !phone ? max : s.distance || 0;
     if (!step && !x) return q;
     const factor = distance[step], reach = q.reach * factor;
     const far = [165, 250, 330, 660][step], most = [850, 1400, 2200, 3400][step];
@@ -107,7 +108,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
   }
   // Texture dimensions can fit while the two depth buffers together do not. Remember the
   // smaller size for the rest of this visit, including the next change of light.
-  let ceiling = Infinity, failed = false;
+  let ceiling = Infinity, skipPhotoXUltra = false;
   function clearErrors(gl) {
     let memory = false;
     for (let error = gl.getError(); error !== gl.NO_ERROR; error = gl.getError()) {
@@ -117,7 +118,7 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
   }
   function shadows(sky, q, game, applyQuality) {
     const { kept } = sky;
-    if (!q.finish && !failed) { kept.clearErrors = kept.check = kept.smaller = null; return; }
+    if (!q.finish) { kept.clearErrors = kept.check = kept.smaller = null; return; }
     sky.sharp = Math.min(q.shadow, ceiling);
     kept.clearErrors = clearErrors;
     kept.check = gl => {
@@ -128,19 +129,21 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     function fallback() {
       const { state, ui } = game;
       kept.sun.castShadow = true;
-      if (state.quality === 'xultra') {
-        game.set('quality', 'ultra');
-        ui.p?.querySelectorAll('[data-v="ultra"], [data-v="xultra"]').forEach(b => b.setAttribute('aria-checked', b.dataset.v === 'ultra'));
+      const selected = state.quality === 'xultra', level = selected ? previousQuality(state.beforeTrial?.quality) : 'ultra';
+      if (selected) {
+        game.set('quality', level);
+        const row = ui.p?.querySelector('[data-v="xultra"]')?.parentElement;
+        row?.querySelectorAll('button').forEach(b => b.setAttribute('aria-checked', b.dataset.v === level));
       } else applyQuality();
-      ui.hint('XUltra could not draw shadows. Switched to Ultra.');
+      ui.hint(`XUltra could not draw shadows. Switched to ${level[0].toUpperCase() + level.slice(1)}.`);
     }
     kept.smaller = s => {
       const size = s.mapSize.x;
       do {
         if (sky.sharp <= 512) {
-          // If even Ultra runs out, leave the sun without a map until the next choice.
-          kept.sun.castShadow = false;
-          if (!failed) { failed = true; ceiling = Infinity; queueMicrotask(fallback); }
+          // Photo mode should not immediately borrow the level that just failed.
+          kept.sun.castShadow = false; skipPhotoXUltra = true; ceiling = Infinity;
+          queueMicrotask(fallback);
           return false;
         }
         sky.sharp /= 2; ceiling = sky.sharp;
@@ -206,15 +209,11 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     rider.tailwind = along;
     if (crowd) crowd.people.tailwind = along;
   }
-  function change({ state: s, drive, rider, crowd, sky }, k, v, recount, redraw) {
-    if (failed && k === 'quality') {
-      sky.kept.sun.castShadow = true; ceiling = Infinity;
-      if (v === 'xultra') failed = false;
-    }
+  function change({ state: s, drive, rider, crowd }, k, v, recount, redraw) {
+    if (k === 'quality' && v === 'xultra') skipPhotoXUltra = false;
     if (trying(k, v) && s[k] !== v) s.beforeTrial = { ...s.beforeTrial, [k]: s[k] };
     if (k === 'experimental') {
-      const reset = !v && (s.quality === 'xultra' || s.distance || failed);
-      if (!v && failed) { sky.kept.sun.castShadow = true; failed = false; ceiling = Infinity; }
+      const reset = !v && (s.quality === 'xultra' || s.distance);
       s.experimental = v; restore(s, false);
       if (!v) { cars(drive, false); weather(s, rider, crowd); if (reset) redraw(); else recount(); }
     }
