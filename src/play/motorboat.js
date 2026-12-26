@@ -8,7 +8,7 @@ import { U } from '../core/shared.js';
 import { Wake, often } from '../world/wake.js';
 import { ride } from '../world/fleet.js';
 import { clearGlass } from '../world/site.js';
-import { Craft, FAR, afar, lamps } from './aircraft.js';
+import { Craft, afar, lamps } from './aircraft.js';
 import { COMPASS, ENGINE, GAUGE, GRIP, SEAT, STERN, THROTTLE, WHEEL, card, deck, engine, flank, helm, hull, lid, needle, plain, sheer, throttle, wheel } from '../world/motorboat.js';
 
 const { PI, abs, cos, max, min, random, sin, sqrt } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -67,7 +67,9 @@ class Foam extends Wake {
   }
 }
 
-const v3 = (...a) => new THREE.Vector3(...a), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
+// SIMPLE: m, from here on it is simple. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees, and nothing but the photo mode and films go below 48
+const SIMPLE = 120, FOOT = 1 / Math.tan(32 * PI / 180), LONG = 1 / Math.tan(24 * PI / 180);
+const v3 = (...a) => new THREE.Vector3(...a), from = v3(), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
 export class Motorboat extends Craft {
   constructor(scene) {
     super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.t = 0; this.first = false; this.bob = new Float32Array(6); this.sky = null; this.kmh = 0;
@@ -86,9 +88,13 @@ export class Motorboat extends Craft {
   }
   moor({ x, y, a, dry, pitch = 0, lean = 0 }, z) { this.at = { x, y, a, z, dry }; this.g.visible = true; this.g.position.set(x, z, -y); this.g.rotation.set(dry ? lean : 0, a, dry ? pitch : 0, 'YZX'); }
 
-  // nobody on board: it lies on its lines and goes with the waves. From 120 m on, its simple shape looks the same and takes 14 drawing orders less
+  // Once a picture, also while everything stands still for a photo. With nobody on board its simple shape looks the same from 120 m on, and takes 14 drawing orders less.
+  // A long lens brings it closer: there it keeps its windshield and rails until it is as small on the screen as it is from 120 m on foot
+  look(camera) { if (this.crew.visible) return; const k = camera.projectionMatrix.elements[5]; this.detail(from.setFromMatrixPosition(camera.matrixWorld).distanceTo(this.g.position) < SIMPLE * (k > LONG ? k / FOOT : 1)); }
+
+  // nobody on board: it lies on its lines and goes with the waves
   rest(dt) {
-    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); this.detail(near < FAR * .5); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || q.dry || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
+    this.t += dt; const near = U.uEye.value.distanceTo(this.g.position); if (near < 40) this.man(); this.crew.visible = false; this.wake.update({ x: 0, y: 0, a: 0, v: 0, lean: 0, fl: null }, dt); this.shine(false); const q = this.at; if (!q || q.dry || !this.sky || near > 400) return; const c = cos(q.a), s = sin(q.a), wave = (u, o) => this.sky.wave(q.x + c * u + s * o, q.y + s * u - c * o);
     ride(this.bob, 0, dt, wave(1.9, 0), wave(-2, 0), wave(0, -.9), wave(0, .9), 5.5, 2.1, this.t, .37); this.g.position.y = q.z + this.bob[0]; this.g.rotation.set(this.bob[4], q.a, this.bob[2], 'YZX');
   }
 

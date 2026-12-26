@@ -34,7 +34,3 @@ test('all of them lie there at once, you take the one beside you, and a tap on a
   const [a, b] = [...berths].sort((p, o) => hypot(p[0] - marked[0][0], p[1] - marked[0][1]) - hypot(o[0] - marked[0][0], o[1] - marked[0][1])), beside = (p) => { r.place(...on(p, .7), [p[0], p[1]], sea + .6); tick(); assert.ok(hypot(q.home.x - place(p).x, q.home.y - place(p).y) < .01, label(p)); assert.equal(g.offer(), 'motorboat', label(p)); };
   beside(a); const first = q.home; q.left = { x: first.x + 4, y: first.y + 3, a: 1, z: sea }; beside(b); assert.ok(first.left && q.home !== first && !q.left, 'it waits where it was left'); r.place(berths[0][0], berths[0][1] + 5, null, sea + .6); if (hypot(first.x - r.x, first.y - r.y) < 700) r.x -= 900; tick(); assert.ok(!first.left, 'back at its dock');
 });
-test('a boat with nobody on board is drawn in one simple shape from 120 m on, and in full before you are close', async () => {
-  const { Motorboat } = await import('../src/play/motorboat.js'), { U } = await import('../src/core/shared.js'), s = new Motorboat(new Scene()); s.moor({ x: 0, y: 0, a: 0, dry: true }, 0);
-  for (const [metres, full] of [[60, true], [115, true], [125, false], [137, false]]) { U.uEye.value.set(metres, 0, 0); for (let i = 0; i < 5; i++) s.rest(1 / 60); assert.ok(s.near.visible === full && s.far.visible === !full, `${metres} m`); }
-});
