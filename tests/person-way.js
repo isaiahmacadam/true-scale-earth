@@ -21,9 +21,9 @@ export function go(person, HZ, secs, at, see, more = {}) {
   }
 }
 
-// The skin of both feet, soles, toes and shoes, and how far its lowest point is above the ground in a finished pose, in metres
+// The skin of the feet, soles, toes and shoes, and how far its lowest point is above the ground in a finished pose, in metres. foot: only the left (0) or the right one (1)
 const skins = new Map();
-export function lowest(person, out, height) {
-  let skin = skins.get(person); if (!skin) { const m = load(person.name + '-mid'), P = m.position; skins.set(person, skin = [...new Set(m.index)].filter((i) => P[i * 3 + 1] / 16000 < .12 && LEGS.some((g) => m.joint[i * 4] === g + 2 || m.joint[i * 4] === g + 3)).map((i) => [P[i * 3] / 16000, P[i * 3 + 1] / 16000, P[i * 3 + 2] / 16000, [0, 1, 2, 3].filter((k) => m.weight[i * 4 + k]).map((k) => [m.joint[i * 4 + k] * 12 + 4, m.weight[i * 4 + k] / 65535])])); }
-  let low = 9; for (const [x, y, z, w] of skin) { let up = 0; for (const [o, k] of w) up += k * (out[o] * x + out[o + 1] * y + out[o + 2] * z + out[o + 3]); low = min(low, up * height); } return low;
+export function lowest(person, out, height, foot) {
+  let skin = skins.get(person); if (!skin) { const m = load(person.name + '-mid'), P = m.position; skins.set(person, skin = [...new Set(m.index)].filter((i) => P[i * 3 + 1] / 16000 < .12 && LEGS.some((g) => m.joint[i * 4] === g + 2 || m.joint[i * 4] === g + 3)).map((i) => [P[i * 3] / 16000, P[i * 3 + 1] / 16000, P[i * 3 + 2] / 16000, [0, 1, 2, 3].filter((k) => m.weight[i * 4 + k]).map((k) => [m.joint[i * 4 + k] * 12 + 4, m.weight[i * 4 + k] / 65535]), LEGS.findIndex((g) => m.joint[i * 4] === g + 2 || m.joint[i * 4] === g + 3)])); }
+  let low = 9; for (const [x, y, z, w, i] of skin) { if (foot !== undefined && i !== foot) continue; let up = 0; for (const [o, k] of w) up += k * (out[o] * x + out[o + 1] * y + out[o + 2] * z + out[o + 3]); low = min(low, up * height); } return low;
 }

@@ -30,8 +30,8 @@ export function plan(F, o, dt, ground) {
     if (fresh) { g.x = g.wx; g.y = g.wy; g.z = ground(g.x, g.y, Z); g.yaw = g.wyaw; g.p = g.cp; g.up = g.cup; g.hp = g.hu = g.since = 0; g.on = g.stand; if (!g.on) lift(g, 0, t); }
   });
   if (leap && !F.leap) { F.leap = true; for (const g of F.legs) lift(g, max(.12, leap.long - leap.t)); } else if (!leap) F.leap = false;
-  // which foot has to go: in a walk as the walk says, standing when it has been left behind
-  const went = F.gait; F.gait = gait; F.k = k; const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
+  // which foot has to go: in a walk as the walk says, standing when it has been left behind. A foot that is on a step of its own when a walk or a run begins goes on in it, and doesn't come down first
+  const went = F.gait; if (path && gait && !went && !fresh && !leap) for (const g of F.legs) if (!g.on && g.long && !g.stand) lift(g, 0, t); F.gait = gait; F.k = k; const [l, r] = F.legs, speed = hypot(F.vx, F.vy);
   if (gait || spot) { F.legs.forEach((g, i) => { if (g.on && !g.stand) { const late = path && gait && went ? ((t - down[i].left) % 1 + 1) % 1 : 1; lift(g, 0, late < .15 ? t - late : t); if (late < .15) { g.ox = g.x - g.px; g.oy = g.y - g.py; } } }); }      // it left between two pictures, and from where it was then
   else if (!l.stand && !r.stand) F.legs.forEach((g) => { if (g.on) lift(g, 0, t); });          // a jump that belongs to the movement
   else if (l.on && r.on && !leap) {
@@ -54,14 +54,14 @@ export function plan(F, o, dt, ground) {
     const s = SIDE[i], z = ((X1 - other.x) * n - (Y1 - other.y) * c) * s, clear = (.11 - (path && gait ? .12 * clamp(abs((X1 - other.x) * c + (Y1 - other.y) * n) / (.3 * h), 0, 1) : 0)) * h; // going aside fast, the foot that is left behind crosses over in front of the one that stands, as people do, and doesn't come down behind it
     const over = path && !gait && !leap && z < 0 && (F.vx * n - F.vy * c) * s < -.45 * h; if (over) { const f = (X1 - other.x) * c + (Y1 - other.y) * n, far = max(0, .2 * h - f), back = max(0, -.2 * h - z); X1 += c * far + n * s * back; Y1 += n * far - c * s * back; }
     else if (other.on && z < clear) { const by = min(clear - z, path ? .16 * h : 9); X1 += n * s * by; Y1 -= c * s * by; }
-    // shortly before it lands, the place is settled
+    // shortly before it lands, the place is settled, and the foot comes to rest there
     const w = 1 - ease(clamp((u - .55) / .35, 0, 1)); g.tx = X1 = (g.tx ?? X1) + (X1 - (g.tx ?? X1)) * w; g.ty = Y1 = (g.ty ?? Y1) + (Y1 - (g.ty ?? Y1)) * w;
-    if (path && gait && !g.long) { g.x = g.wx + g.ox * (1 - e) + (X1 - X0) * e; g.y = g.wy + g.oy * (1 - e) + (Y1 - Y0) * e; g.dp ??= g.p - g.cp; g.du ??= g.up - g.cup; const f = 1 - ease(min(1, u / (.18 + .27 * min(1, abs(g.dp) * 2)))); g.p = g.cp + g.dp * f; g.up = max(0, g.cup + g.du * f); }
+    if (path && gait && !g.long) { g.x = g.wx + g.ox * (1 - e) + (X1 - X0) * e; g.y = g.wy + g.oy * (1 - e) + (Y1 - Y0) * e; const q = ease(clamp((u - .8) / .2, 0, 1)) * .5; g.x += (X1 - g.x) * q; g.y += (Y1 - g.y) * q; g.dp ??= g.p - g.cp; g.du ??= g.up - g.cup; const f = 1 - ease(min(1, u / (.18 + .27 * min(1, abs(g.dp) * 2)))); g.p = g.cp + g.dp * f; g.up = max(0, g.cup + g.du * f); }
     else if ((gait || spot) && !g.long) { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; g.p = g.cp; g.up = g.cup; }
     else { g.x = g.x0 + (X1 - g.x0) * e; g.y = g.y0 + (Y1 - g.y0) * e; const far = hypot(X1 - g.x0, Y1 - g.y0); g.up = sin(u * PI) * (leap ? .10 : .035 + .07 * min(1, far / .5)); g.p = -.42 * sin(min(1, u * 1.5) * PI) * min(1, far / .3) * (1 - u) * (1 - min(1, abs(g.p0))) + (gait && u > .8 ? g.cp * (u - .8) * 5 : 0) + g.p0 * (1 - e); g.up = max(g.up, g.up0 * (1 - u) * (1 + u)); }
     const yaw = g.wyaw + F.turn * (gait ? share * period / 2 : .12); g.yaw = wrap(g.y1 + wrap(yaw - g.y1) * e); if (g.zt === undefined || u > .75 && !g.sure || abs(g.zt - Z) > .36 * h) { g.zt = ground(X1, Y1, Z); g.sure = u > .75; } g.z = g.z0 + (g.zt - g.z0) * e;
-    // it never brushes the ground while it still has a way to go, or while it moves: whoever goes faster and faster comes down farther ahead than it seemed a moment ago
-    g.up = max(g.up, min(path && gait && !g.long ? .026 : .05, hypot(X1 - g.x, Y1 - g.y) * (path && share > .5 && gait && !g.long ? .4 : .5)) * ease(min(1, u / .12)), path && gait && !g.long && dt ? min(.026, hypot(g.x - x0, g.y - y0) / dt * .06) * ease(min(1, u / .12)) : 0);
+    // it never brushes the ground while it still has a way to go, or while it moves: whoever goes faster and faster comes down farther ahead than it seemed a moment ago. Toes that point down need more room, and all of it is over when the foot lands
+    g.up = max(g.up, min(path && gait && !g.long ? .026 : .05, hypot(X1 - g.x, Y1 - g.y) * (path && share > .5 && gait && !g.long ? .4 : .5)) * ease(min(1, u / .12)), path && gait && !g.long && dt ? min(.026, hypot(g.x - x0, g.y - y0) / dt * .06) * (1 - 1.2 * clamp(g.p, -.5, 0)) * ease(min(1, u / .12)) * ease(min(1, (1 - u) / .05)) : 0);
     if (u >= 1 && (!gait || g.stand || g.long)) { g.on = true; g.since = 0; g.z = ground(g.x, g.y, Z); F.last = i; F.rest = 0; if (gait && !g.stand) lift(g, 0, t); }
   });
 }
