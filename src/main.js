@@ -98,23 +98,25 @@ async function main() {
   await seen();                                        // on a second visit everything below is there at once, and would hold up the start page
   const canvas = document.getElementById('view'), phone = matchMedia('(pointer: coarse)').matches, small = phone && Math.min(screen.width, screen.height) < 500; if (phone) document.body.classList.add('is-touch');
   // What a phone holds in memory decides whether its browser lets the page live. After a crash the next visit is a lighter one: coarser maps and surfaces, only the city around you with plain land beyond it, the lightest level without smooth edges.
-  let note = () => {}; const was = watch(canvas, store, () => note()), spare = Math.max(phone ? lighter(store, was) : 0, +!!globalThis.loading?.light); if (globalThis.loading) loading.last = ending(was);      // or when somebody asked for a lighter city, see public/guard.js
+  let note = () => {}, was = watch(canvas, store, () => note());
+  if (was?.tab && cut(was)) was = await (await import('./experimental.js')).previous(was);
+  const spare = Math.max(phone ? lighter(store, was) : 0, +!!globalThis.loading?.light); if (globalThis.loading) loading.last = ending(was);      // or when somebody asked for a lighter city, see public/guard.js
   if (counts() && !navigator.webdriver) import('./core/stops.js').then((m) => opened(m.word(was))).catch(() => {});      // one anonymous word on how the visit before ended
-  const place = await take('places').then((all) => all[CITY]).catch(() => null);
-  if (place?.show === 'hidden') throw Object.assign(new Error('hidden'), { say: 'This place is being corrected. Please come back later.' });
-  const man = await new Response(await take('city.json')).json(), mine = again(() => ownOf(man.id));      // the list of what only this city has comes while the map does
-  // the date and the clocks of the city, wherever the player is
-  const place_ = man.where || { lat: 49.28, lon: -123.12, tz: 'America/Vancouver' }; clockForm(place_.clock); const now_ = local(Date.now(), place_.tz), today = dayOfYear(now_.year, now_.month, now_.date), chosen = store.get('state', {}), day_ = firstDay(chosen.when, today, man.seasons, place_.lat), dusk = daylight(now_.year, day_, place_).set ?? 18;
+  const chosen = store.get('state', {});
   let extra, recovered = false;
   async function experiments() {
     const m = await import('./experimental.js');
     return extra ||= m.experiments(phone || !!spare);
   }
   if (chosen.experimental || chosen.distance != null || chosen.windSpeed != null || chosen.rainAmount != null || chosen.quality === 'xultra' || chosen.traffic === 'chaotic' || chosen.people === 'chaotic') {
-    recovered = !!chosen.experimental && (cut(was) || !!was?.away && !was.end || !!spare);
-    (await experiments()).restore(chosen, recovered);
+    recovered = (await experiments()).restore(chosen, cut(was));
     store.set('state', chosen);
   }
+  const place = await take('places').then((all) => all[CITY]).catch(() => null);
+  if (place?.show === 'hidden') throw Object.assign(new Error('hidden'), { say: 'This place is being corrected. Please come back later.' });
+  const man = await new Response(await take('city.json')).json(), mine = again(() => ownOf(man.id));      // the list of what only this city has comes while the map does
+  // the date and the clocks of the city, wherever the player is
+  const place_ = man.where || { lat: 49.28, lon: -123.12, tz: 'America/Vancouver' }; clockForm(place_.clock); const now_ = local(Date.now(), place_.tz), today = dayOfYear(now_.year, now_.month, now_.date), day_ = firstDay(chosen.when, today, man.seasons, place_.lat), dusk = daylight(now_.year, day_, place_).set ?? 18;
   const state = { hour: Math.min(16.2, dusk - 1.6), cycle: false, weather: 'clear', wind: 'auto', mode: 30, foot: 'walk', traffic: 'light', people: 'light', words: true, planes: true, ride: 'bike', wheel: false, stick: 'up', quality: 'auto', sharp: 0, rate: 'auto', sound: true, volAll: .8, volRide: .8, volCity: .8, volNature: .8, music: true, tilt: false, fps: false, lamp: true, thumb: true, lock: false, arrows: true, auto: !matchMedia('(prefers-reduced-motion: reduce)').matches, motion: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'off' : 'gentle', ...(!phone && { drops: !matchMedia('(prefers-reduced-motion: reduce)').matches }), ...(!phone && { blur: false }), ...chosen, day: day_ }, { picked, ...even } = defaults(chosen, store.get('picked', {}), phone); Object.assign(state, even); let playing = false, wanted = false, arrived = false, mapOpen = false, spray = null, lens = null, soften = () => {};
   // Where you are is written down every second and whenever the page goes away, so that you can carry on after a reload. A place
   // that has stopped the game from starting twice in a row is given up, and you begin at the usual spot.
@@ -206,7 +208,7 @@ async function main() {
       if (beach) { beach.reach = q.reach; beach.at[0] = 1e9; }
       if (trails) trails.side.at[0] = 1e9;
     }
-    finish?.set(q.finish || TOUCH[quality] || TOUCH.low); city.distance = q.factor || 1; sky.sharp = q.shadow; if (porches) porches.reach = q.reach; trees.reach = scatter.reach = fleet.reach = shops.reach = q.reach; drive.reach = base.reach; shops.at = [1e9, 0, 0]; fleet.at = [1e9, 0, 0]; if (marina) { marina.reach = q.reach; marina.at = [1e9, 0]; } trees.version = -1; if (quality === 'ultra' && !phone) import('./world/ultra.js').then((m) => pace.name === 'ultra' && m.ultra(game)).catch((e) => console.error('ultra', e)); scatter.at = [1e9, 0]; rain.m.geometry.instanceCount = q.rain; fs.most(q.far); count(); if (sealife) sealife.reach = q.reach; resize();
+    finish?.set(q.finish || TOUCH[quality] || TOUCH.low); city.distance = q.factor || 1; sky.sharp = q.shadow; if (extra) extra.shadows(sky, q); if (porches) porches.reach = q.reach; trees.reach = scatter.reach = fleet.reach = shops.reach = q.reach; drive.reach = base.reach; shops.at = [1e9, 0, 0]; fleet.at = [1e9, 0, 0]; if (marina) { marina.reach = q.reach; marina.at = [1e9, 0]; } trees.version = -1; if (quality === 'ultra' && !phone) import('./world/ultra.js').then((m) => pace.name === 'ultra' && m.ultra(game)).catch((e) => console.error('ultra', e)); scatter.at = [1e9, 0]; rain.m.geometry.instanceCount = q.rain; fs.most(q.far); count(); if (sealife) sealife.reach = q.reach; resize();
     if (firm.on && MIRROR[quality]) unfirm(); U.uLevel.value = MIRROR[quality]; U.uSoft.value = MIRROR[quality] ? .42 : 0;      // metres that the edge of a tower's shadow is wide, not on phones and Low
   }
   // For the photo mode: the highest available level, whatever the settings say, and they stay as they are. sharp: with every dot of the screen, for a camera that rests; otherwise as many as before

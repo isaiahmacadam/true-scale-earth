@@ -41,3 +41,34 @@ test('a new map is drawn once on a rainy night too: one that never was drawn sto
   const c = city(box()), { s } = c; let lit = false; Object.defineProperty(s, 'autoUpdate', { get: () => lit || !s.map }); assert.equal(c.picture(), 'kept, kept, live 0, live 0'); assert.ok(s.map); assert.equal(c.picture(), '', 'nothing to draw for a shadow that nobody sees');
   lit = true; c.picture(); lit = false; s.mapSize.x = 32; s.map = null; assert.match(c.picture(), /live/, 'the map gets another size at dusk');
 });
+
+test('XUltra checks each new shadow target and replaces a failed pair before use', async () => {
+  const { experiments } = await import('../src/experimental.js'), { Sky } = await import('../src/world/sky.js');
+  for (const [maxTextureSize, fail, dots] of [[16384, 0, 8192], [16384, 1, 4608], [16384, 2, 4608], [8192, 2, 2304]]) {
+    const { kept, s, picture } = city(box()), r = kept.r, gl = r.getContext(), e = experiments(false);
+    r.capabilities = { maxTextureSize };
+    const sky = Object.assign(Object.create(Sky.prototype), { kept, renderer: r, veil: 0 });
+    let checks = 0, disposed = 0, target;
+    const seen = new Set();
+    r.setRenderTarget = t => {
+      target = t;
+      if (t && !seen.has(t)) { seen.add(t); t.addEventListener('dispose', () => disposed++); }
+    };
+    Object.assign(gl, { FRAMEBUFFER_COMPLETE: 1, OUT_OF_MEMORY: 2, isContextLost: () => false,
+      checkFramebufferStatus() {
+        assert.ok(target && target.width <= maxTextureSize);
+        return ++checks === fail && fail === 1 ? 0 : 1;
+      },
+      getError: () => checks === fail && fail === 2 ? 2 : 0 });
+    r.getContext = () => gl;
+    const q = e.detail({ quality: 'xultra' }, { reach: 1.5, far: 1e6 });
+    e.shadows(sky, q); s.mapSize = new THREE.Vector2(sky.dots(), sky.dots());
+    assert.match(picture(), /live/);
+    assert.equal(checks, fail + 2); assert.equal(disposed, fail);
+    assert.equal(s.map.width, 2 * dots); assert.equal(kept.store.height, dots);
+    e.shadows(sky, q); assert.equal(sky.dots(), dots);
+    picture(); assert.equal(checks, fail + 2, 'no readback on the next picture');
+    e.shadows(sky, {}); assert.equal(kept.check, null);
+    s.mapSize.set(1024, 1024); picture(); assert.equal(checks, fail + 2); assert.equal(disposed, fail + 2);
+  }
+});

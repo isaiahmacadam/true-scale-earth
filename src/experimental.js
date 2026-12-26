@@ -1,6 +1,33 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Loaded from More or for a saved choice. Keep the ordinary graphics levels and the list Auto can choose from intact.
 import { PEOPLE, TRAFFIC } from './settings.js';
+import { identify } from './core/watch.js';
+
+// An unfinished visit may still be running. Check the lock of that particular page before
+// counting a crash, also on a phone where a crash changes the ordinary levels.
+export async function previous(was, locks = globalThis.navigator?.locks) {
+  if (was?.tab && !was.why && locks) {
+    try {
+      const { held, pending = [] } = await locks.query();
+      if ([...held, ...pending].some(l => l.name === was.tab)) return null;
+    } catch { /* the browser can deny access to locks */ }
+  }
+  return was;
+}
+
+export function visit(page = globalThis.window, locks = page?.navigator?.locks, mark = identify) {
+  if (!locks) return () => {};
+  let release;
+  const end = () => { release?.(); release = null; };
+  const start = () => {
+    if (release) return;
+    const tab = 'tsc-' + page.crypto.randomUUID(), held = new Promise(resolve => { release = resolve; });
+    locks.request(tab, () => held).catch(() => {});
+    mark(tab);
+  };
+  start(); page.addEventListener('pagehide', end); page.addEventListener('pageshow', start);
+  return () => { page.removeEventListener('pagehide', end); page.removeEventListener('pageshow', start); end(); mark(undefined); };
+}
 
 // The extra samples are independent of resolution. Sky fits the two shadow maps side by side within maxTextureSize.
 const finish = { shade: 60, air: 48, glow: 4, grow: true };
@@ -36,14 +63,20 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     if (k === 'distance') return !!s.experimental && Number.isInteger(v) && v >= 0 && v <= max;
     return true;
   };
+  let leave;
   function restore(s, broken) {
-    if (broken || s.experimental !== true) { ordinary(s, phone); return; }
+    if (broken || s.experimental !== true) {
+      const recovered = broken && s.experimental === true;
+      leave?.(); leave = null; ordinary(s, phone); return recovered;
+    }
+    leave ||= visit();
     if (phone) presets(s, true);
     else {
       TRAFFIC.chaotic = 1.6;
       PEOPLE.chaotic = 3;
     }
     for (const k of ['distance', 'windSpeed', 'rainAmount']) if (!allowed(s, k, s[k])) delete s[k];
+    return false;
   }
   // Keep the level and resolution learned in ordinary play. A trial measures its own speed in memory.
   let normal;
@@ -71,6 +104,26 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     return { ...q, factor, reach, far: q.far < 1e6 ? q.far * factor : q.far,
       forest: { far: x ? Math.max(330, far) : far, most: x ? 3400 : most, own: x ? 84 : 42 },
       ...(x && { finish, shadow: 8192, shadows: 500, more: 3.8 }) };
+  }
+  // Texture dimensions can fit while the two depth buffers together do not. Remember the
+  // smaller size for the rest of this visit, including the next change of light.
+  let ceiling = Infinity;
+  function shadows(sky, q) {
+    const { kept } = sky;
+    if (!q.finish) { kept.check = kept.smaller = null; return; }
+    sky.sharp = Math.min(q.shadow, ceiling);
+    kept.check = gl => {
+      const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER), error = gl.getError();
+      return status === gl.FRAMEBUFFER_COMPLETE && error !== gl.OUT_OF_MEMORY;
+    };
+    kept.smaller = s => {
+      const failed = s.mapSize.x;
+      do {
+        if (sky.sharp <= 512) throw new Error('Not enough graphics memory for shadows');
+        sky.sharp /= 2; ceiling = sky.sharp;
+      } while (sky.dots() >= failed);
+      const n = sky.dots(); s.mapSize.set(n, n);
+    };
   }
   function count(s, [near, mid, all]) { return [near, mid, s.people === 'chaotic' ? 300 : all]; }
   // Pools grow as needed. Reserve room for each body type and four wheels for each of the 216 cars at the busiest hour.
@@ -144,5 +197,5 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     if (k === 'people') { s.people = v; recount(); }
     if (k === 'distance') { s.distance = v; redraw(); }
   }
-  return { phone, max, allowed, restore, switching, switchPace, detail, count, cars, room, prepare, weather, change };
+  return { phone, max, allowed, restore, switching, switchPace, detail, shadows, count, cars, room, prepare, weather, change };
 }
