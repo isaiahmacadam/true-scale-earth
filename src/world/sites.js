@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { slimming } from './slim.js';
 import { shadeNear } from './small.js';
-import { Bit, Parks, S, Sheet, Stand, chance, places } from './parks.js'; import { whole } from '../core/bits.js';
+import { Bit, Parks, bounds, S, Sheet, Stand, chance, places } from './parks.js'; import { whole } from '../core/bits.js';
 
 const FAR = 2600, PHONE = 1200, SQUARE = 700;                         // metres: from where on frames and cranes stand, the same on phones, and the side of a square whose frames are one shape
 const HOARD = 2.44, FENCE = 1.85, GATE = 6;             // heights of the two kinds of fence, width of the gate
@@ -121,7 +121,7 @@ export function* yarding(o, ground) {
 
 export class Sites extends Parks {
   take(d) {
-    this.list = d.sites.map((o) => ({ o, x: o.b[0], y: o.b[1], made: null, placing: yarding })); const cells = new Map();
+    this.list = d.sites.map((o) => ({ o, ...bounds(o), made: null, placing: yarding })); const cells = new Map();
     for (const o of d.sites) { const k = `${Math.floor(o.b[0] / SQUARE)},${Math.floor(o.b[1] / SQUARE)}`; if (!cells.has(k)) cells.set(k, []); cells.get(k).push(o); }
     this.cells = [...cells.values()].map((own) => ({ own, x: own.reduce((s, o) => s + o.b[0], 0) / own.length, y: own.reduce((s, o) => s + o.b[1], 0) / own.length })); return this;
   }
