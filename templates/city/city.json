@@ -1,5 +1,5 @@
 {
-  "id": "TODO: short name, small letters, such as victoria",
+  "id": "TODO: short name, small letters, such as nanaimo",
   "name": "TODO: name of the city",
   "crs": "TODO: map system in metres, such as EPSG:3157",
   "origin": ["TODO: east, near the centre, rounded to 100 m", "TODO: north"],

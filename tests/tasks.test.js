@@ -3,7 +3,7 @@ import test from 'node:test'; import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { NOW, about, spots, tell } from '../tools/about.mjs';
 import { COLUMNS, LOVE, QUALITY, listed, models, nextSteps } from '../tools/next-steps.mjs';
-import { answers, claims, free, give, read, lowered, readAll, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks, begun, why } from '../tools/tasks.mjs';
+import { answers, claims, free, give, read, lowered, readAll, ours, regions, weight, wrongDiff, wrongPacks, wrongRegions, wrongStep, wrongTasks, begun, why } from '../tools/tasks.mjs';
 const root = new URL('..', import.meta.url).pathname;
 const task = (id, o = {}) => read(`town/old/${id}`, `# ${id}\n\n- State: ${o.state || 'open'}\n- Size: ${o.size || 'small'}\n- Reach: ${o.reach || 'area'}\n- 3D: ${o.three || 'no'}\n${o.by ? `- By: ${o.by}\n` : ''}- After: ${o.after || 'nothing'}\n- Files: ${o.files || `\`packs/town/old/${id}.csv\``}\n\nText.\n\n## Done when\n\n- [ ] It is.\n`);
 
@@ -51,6 +51,12 @@ test('every text that an agent copies says what we would love most, in the same 
   assert.ok(QUALITY.startsWith(LOVE)); assert.ok(read('docs/REVIEWS.md').match(/```\n(Please[\s\S]+?)```/)[1].includes(LOVE)); for (const t of nextSteps(root.replace(/\/$/, '')).asks) if (t.size === 'tiny') { assert.ok(t.text.includes(LOVE), t.id); assert.match(t.text, /^Check your own model and version first\. .+never into our chat/, t.id); }
   const list = listed(models(read('APPROVED_MODELS.md'))); assert.match(list, /^Claude Opus 5\.6 or higher, GPT Astra 6\.3 or higher and /); assert.ok(read('docs/REVIEWS.md').includes(`Only ${list} may review`)); for (const t of texts) assert.ok(/^1\. Check your own model and version against APPROVED_MODELS\.md/m.test(t) && t.includes('"AI model: '));
   for (const f of ['answer', 'mistake']) assert.ok(read(`.github/ISSUE_TEMPLATE/${f}.yml`).includes(LOVE), f); assert.ok(read('.github/ISSUE_TEMPLATE/claim.yml').includes(LOVE.split('. ')[0]), 'short, because whoever starts should start');
+});
+test('a city that the project builds itself is offered to nobody, under any name of its parts', () => {
+  const home = root.replace(/\/$/, ''), real = regions(home), all = { regions: real, spots: spots(home), tasks: nextSteps(home).asks }, ones = real.flatMap((r) => r.cities).filter((c) => c.state === 'ours'); assert.ok(ones.some((c) => c.id === 'victoria'));
+  for (const c of ones) { assert.ok(c.issue > 0 && !c.building, c.id); assert.ok(!all.tasks.some((t) => t.id.startsWith(`${c.id}/`)), c.id); for (const n of [c.id, c.name, ...(c.also || [])]) { const f = about(n, all), p = f.places.find((p) => p.id === c.id); assert.ok(p, n); assert.match(p.now, new RegExp(`choose another place[\\s\\S]+issues/${c.issue}$`)); } }
+  for (const t of ['victoria/data-check', 'victoria/skeleton: ground', 'new city Sooke', 'New city: Victoria, BC', 'Saanich, British Columbia, Canada']) assert.equal(ours(t, real)?.id, 'victoria', t);
+  for (const t of ['vancouver/victoria-drive', 'new city Victoria, Seychelles', 'new city Nanaimo', 'nanaimo/data-check', 'new city Sidney, Ohio', '']) assert.equal(ours(t, real), undefined, t);
 });
 test('"I want to build Kitsilano" leads to what is free there, and an unknown name to a way to begin', () => {
   const home = root.replace(/\/$/, ''), all = { regions: regions(home), spots: spots(home), tasks: nextSteps(home).asks }, find = (name, o) => about(name, { ...all, ...o }), ids = (f) => f.tasks.map((t) => t.id);

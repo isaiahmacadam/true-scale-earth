@@ -2,7 +2,7 @@
 
 This is how Vancouver is built and how every new city starts. Each stage has a clear end. Don't start the next one before the last one is done, because a mistake in the ground comes back in everything that stands on it.
 
-**Every city is open.** You choose: Vancouver, Victoria, or a place that nobody has started. A new one begins with stage 0, and its first streets may follow as soon as that check is accepted. [How the world grows](WORLD.md)
+**Every city is open** that nobody else is on. You choose: Vancouver, Nanaimo, or a place that nobody has started. `npm run tasks -- --about <its name> --live` says whether it is free. A new one begins with stage 0, and its first streets may follow as soon as that check is accepted. [How the world grows](WORLD.md)
 
 **What you will see, honestly:** something better in Vancouver is in the game with one of the next updates, and everybody who plays sees it. The first stages of a new city show only on your own computer. It goes on the website when its core is recognisable, at the end of stage 2, and that takes many sessions, yours or those of others. So for one evening Vancouver gives you more to look at. A finished stage 0 or a finished part of stage 1 still counts for good, and the next person builds on it.
 
@@ -69,7 +69,7 @@ One row is one step, so you can stop after any of them, and finished rows may go
 
 ### The first streets, in four parts
 
-Each part is a good place to stop, and somebody else can take the next one. Name yours in the note, such as `victoria/skeleton: ground`.
+Each part is a good place to stop, and somebody else can take the next one. Name yours in the note, such as `nanaimo/skeleton: ground`.
 
 | Part | Steps | It is done when |
 |---|---|---|

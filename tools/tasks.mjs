@@ -18,7 +18,7 @@ import { COLUMNS, PART, QUALITY, REPO, WALLS, nextSteps } from './next-steps.mjs
 export { REPO };
 export const DAYS = 7;                 // a claim ends after so many days without a new comment, unless its work waits in a pull request
 const STATES = ['open', 'wait', 'ours', 'done'], SIZES = ['tiny', 'small', 'medium', 'large'], REACH = { everywhere: 8, city: 4, area: 2, place: 1 }, ALWAYS = ['CHANGELOG.md', 'CREDITS.md'];
-const PLACES = ['later', 'facts', 'open', 'under-way', 'done', 'simple'], CITIES = ['idea', 'data-checked', 'core-started', 'core-done', 'open'];
+const PLACES = ['later', 'facts', 'open', 'under-way', 'done', 'simple'], CITIES = ['idea', 'ours', 'data-checked', 'core-started', 'core-done', 'open'];
 const dirs = (d) => existsSync(d) ? readdirSync(d, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
 const list = (s) => s.split(',').map((x) => x.trim()).filter((x) => x && x !== 'nothing');
 
@@ -36,6 +36,9 @@ export function readAll(root = '.') {
   return all;
 }
 export const regions = (root = '.') => readdirSync(`${root}/packs/regions`).filter((f) => /^[a-z].*\.json$/.test(f)).map((f) => ({ id: f.slice(0, -5), ...JSON.parse(readFileSync(`${root}/packs/regions/${f}`, 'utf8')) }));
+
+// the city that a claim names, if the project's own builders are on it: "oslo/data-check" or "new city Oslo, Norway", but not another place with the same name
+export const ours = (task, all) => all.flatMap((r) => r.cities).find((c) => c.state === 'ours' && (task.startsWith(`${c.id}/`) || [c.name, ...(c.also || [])].some((n) => new RegExp(`^(new city:? *)?${n}(,? *(BC|B\\.C\\.|British Columbia|Canada))*$`, 'i').test(task))));
 
 // a file name, or a folder's files as "folder/*"
 const covers = (a, f) => a === f || (a.endsWith('/*') && f.startsWith(a.slice(0, -1))), clash = (a, b) => covers(a, b) || covers(b, a);
@@ -62,7 +65,7 @@ export function wrongRegions(all) {
   const wrong = [], ids = new Set();          // whoever checks the data doesn't have to look after the city, so it has a maintainer only when its streets begin
   for (const r of all) for (const c of r.cities) {
     if (ids.has(c.id)) wrong.push(`${c.id} is listed twice`); ids.add(c.id); if (!CITIES.includes(c.state)) wrong.push(`${c.id}: unknown state "${c.state}"`); if (!(c.at?.length === 2)) wrong.push(`${c.id}: no position`);
-    if (c.state !== 'idea' && !(c.position && c.heights)) wrong.push(`${c.id}: a city that has started needs its true position and what its heights are measured from`); if (!['idea', 'data-checked'].includes(c.state) && !c.maintainer) wrong.push(`${c.id}: a city that is being built needs a maintainer`);
+    if (!['idea', 'ours'].includes(c.state) && !(c.position && c.heights)) wrong.push(`${c.id}: a city that has started needs its true position and what its heights are measured from`); if (!['idea', 'ours', 'data-checked'].includes(c.state) && !c.maintainer) wrong.push(`${c.id}: a city that is being built needs a maintainer`);
     const own = new Set(); for (const p of c.places || []) { if (own.has(p.id)) wrong.push(`${c.id}/${p.id} is listed twice`); own.add(p.id); if (!PLACES.includes(p.state)) wrong.push(`${c.id}/${p.id}: unknown state "${p.state}"`); if (['facts', 'open'].includes(p.state) && !(p.border?.length > 2)) wrong.push(`${c.id}/${p.id}: no border`); }
   }
   return wrong;
