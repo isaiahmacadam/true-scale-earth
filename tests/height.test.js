@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// How high things fly (a player, 2026-12-25: 3,500 m, more where the mountains are higher, and a height of its own for each aircraft).
+// How high things fly (3,500 m, more where the mountains are higher, and a height of its own for each aircraft).
 import test from 'node:test'; import assert from 'node:assert/strict'; import { plane, fly } from './bay.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { CEILING, summit, thin } from '../src/play/height.js'; import '../src/play/hover.js';
 const top = (city, keys, secs, z) => { const r = plane(0, 800, 0, z), rate = []; r.sky.e = [-1e7, -1e7, 1e7, 1e7]; r.city.man = { ...r.city.man, ceiling: city }; let most = 0; fly(r, secs, keys, (t) => { most = Math.max(most, r.z); if (t > 5) rate.push([r.z, r.fl.vz]); }); return { r, most, rate }; };
 

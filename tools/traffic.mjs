@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Counts the visits of the last 30 days. The website comes from Cloudflare, which sets no limit for files. If it ever has to come from GitHub Pages again,
-// this fails when half of the free 100 GB is gone, so that GitHub sends the maintainer a mail in time. .github/workflows/traffic.yml runs it every two hours.
+// this fails when half of the free 100 GB is gone. .github/workflows/traffic.yml runs it every two hours.
 // usage: node tools/traffic.mjs [rides]     needs internet, and a name for COUNTER in src/settings.js. With `rides` it also lists how smoothly
 // the game ran on which devices, and how often it broke off, which takes about six minutes: the counter answers for one word at a time, and it is asked gently
 import { pathToFileURL } from 'node:url';

@@ -54,7 +54,7 @@ test('a hall is heard while it is open, from its nearest part, and all round you
   assert.equal(at(90, 80, 12), 0); a.halls.push(hall); assert.equal(at(90, 80, 12), 1); assert.equal(at(90, 80, 20), 0); assert.equal(at(200, 80, 12), 0);
   assert.deepEqual(a.within(hall, 90, 80).map(Math.round), [90, 80, 6]); assert.deepEqual(a.within(hall, 120, 80).map(Math.round), [95, 80, 6]); assert.deepEqual(a.within(hall, 60, 0).map(Math.round), [80, 55, 6]);
 });
-// "There's a constant rustling, and playful boing boing boing" (a player, 2026-12-23). Quiet is the normal state.
+// Quiet is the normal state.
 test('whoever stands still hears nothing that goes on without a break, wherever that is', () => {
   const asked = [], s = Object.assign(new Mixer(), { c: { currentTime: 0 }, bed: (n, g) => { if (g >= .004) asked.push(n); }, play: () => null, voice: (n) => { asked.push(n); return { set() {}, stop() {} }; } }), at = { d: 9, x: 9, y: 0, z: 0, a: 0, flat: 9 };
   for (const beach of [false, true]) for (const trees of [0, 1]) for (const busy of [0, 1]) { const a = new Around(s, { skyline: { deck: () => null, sea: 0 }, terrain: {}, city: { tiles: new Map() }, streets: {}, man: { tile: 400, grid: [0, 0] } }); a.look = () => {}; Object.assign(a, { water: [{ ...at, beach }], trees, busy }); for (let t = 0; t < 60; t += .1) a.update(.1, { x: 0, y: 0, z: 0, v: 0, dist: 0 }, { hour: 14, day: 160, rain: 0, wet: 0, wind: 6, light: { rise: 5, set: 21 }, traffic: 'heavy', playing: true }); }

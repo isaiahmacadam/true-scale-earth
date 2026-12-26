@@ -69,7 +69,7 @@ The game reads no GLB, FBX or .blend files, and none are stored here. The way in
 
 ## Where bodies and movements may come from
 
-This project is public, and everybody may copy and sell it. So a source must allow its data to be passed on, changed, by anybody. "Royalty free for your game" is not enough. We read these pages on 2026-12-24, and no lawyer did. Open them again before you use one.
+This project is public, and everybody may copy and sell it. So a source must allow its data to be passed on, changed, by anybody. "Royalty free for your game" is not enough. Read on 2026-12-24. Open them again before you use one.
 
 | Source | What its page says | Here |
 |---|---|---|

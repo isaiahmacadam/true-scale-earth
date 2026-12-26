@@ -1,6 +1,6 @@
 # Picture textures for people
 
-Everything in the game is made in code, and no pictures are stored in the project. **There is one exception: the people in the city.** Their faces, hair, skin, clothes, shoes and accessories may have picture textures. The maintainer decided this on 2026-12-24, after a test in which a face texture of 56 KB made a person look much better and cost no drawing time that could be measured on a computer.
+Everything in the game is made in code, and no pictures are stored in the project. **There is one exception: the people in the city.** Their faces, hair, skin, clothes, shoes and accessories may have picture textures. In a test, a face texture of 56 KB made a person look much better and cost no drawing time that could be measured on a computer.
 
 Nothing else may use one: no building, sign, street, tree, animal or vehicle, and no photo of a place. `node tools/check-images.mjs` refuses a picture anywhere else, and code outside the people that loads one.
 
