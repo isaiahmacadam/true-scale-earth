@@ -17,6 +17,7 @@ const lamp = (r, u, q, h) => {                         // a copper cone on a cor
   r.turned(u, q, [[.212, h], [.205, h + .02], [.062, h + .225], [.036, h + .25], [.030, h + .32], [.018, h + .33]], copper, 24, inner);
   r.kit.ball(.042, bulb, u, h + .075, -q, 10).rod([u, h + .33, -q], [u, r.H, -q], .006, iron, 5); r.drum(u, q, r.H - .025, r.H, .05, .05, iron, 10).lamp(u, q, h + .06);
 };
+const CURVE = .2;      // m: how far behind its middle the back of a chair begins
 const chair = (r, u, q, way, seat = pale) => {
   const c = cos(way), s = sin(way), at = (f, l, h) => [u + c * f + s * l, h, -(q - s * f + c * l)]; r.drum(u, q, .44, .47, .19, .20, seat, 16);
   for (const [f, l] of [[.15, .14], [.15, -.14], [-.15, .15], [-.15, -.15]]) r.kit.rod(at(f * 1.25, l * 1.2, 0), at(f, l, .45), .013, iron, 6);
@@ -51,16 +52,16 @@ export function build(r) {
 
   // --- tables along the yellow wall, with one long bench
   r.box(.03, 2.55, 0, .52, 7.35, .38, dark).box(.05, 2.57, .38, .54, 7.33, .47, green); for (let q = 2.6; q < 7.2; q += .95) r.box(.03, q, .52, .13, q + .88, .98, green); r.plate(.28, 4.95, .4, .26, 2.4).solid(0, 2.55, .42, 7.35);
-  for (const q of [3.25, 4.9, 6.55]) { table(r, .98, q); chair(r, 1.66, q, PI, q > 4 && q < 5 ? { ...pale, c: '#7c3f26' } : pale); r.seat(1.66, q, .47, PI, [2.3, q]); r.seat(.36, q, .47, 0, [1.0, q + .72]); }
+  for (const q of [3.25, 4.9, 6.55]) { table(r, .98, q); chair(r, 1.66, q, PI, q > 4 && q < 5 ? { ...pale, c: '#7c3f26' } : pale); r.seat(1.66, q, .47, PI, [2.3, q], CURVE); r.seat(.36, q, .47, 0, [1.0, q + .72]); }
   mug(r, .86, 3.15, .745); mug(r, 1.12, 3.38, .745, { c: '#c9822f', r: .3 }); mug(r, 1.0, 6.45, .745); r.box(.82, 4.78, .745, 1.02, 5.04, .765, { c: '#8a2f2a', r: .7 }).box(.835, 4.79, .765, 1.0, 5.02, .785, { c: '#2f4f66', r: .7 });
 
   // --- one table for many, made of an old floor
   r.box(5.95, 2.62, .70, 8.55, 3.42, .76, saved).box(6.1, 2.72, .60, 8.4, 2.78, .70, iron).box(6.1, 3.26, .60, 8.4, 3.32, .70, iron); for (const u of [6.2, 8.3]) r.box(u - .03, 2.72, 0, u + .03, 2.78, .62, iron).box(u - .03, 3.26, 0, u + .03, 3.32, .62, iron).box(u - .03, 2.72, .06, u + .03, 3.32, .10, iron); r.plate(7.25, 3.02, .73, 1.3, .4).solid(5.95, 2.62, 8.55, 3.42);
-  for (const u of [6.45, 7.25, 8.05]) { chair(r, u, 2.38, IN); chair(r, u, 3.66, OUT); r.seat(u, 2.38, .47, IN, [u, 1.75]); r.seat(u, 3.66, .47, OUT, [u, 4.3]); }
+  for (const u of [6.45, 7.25, 8.05]) { chair(r, u, 2.38, IN); chair(r, u, 3.66, OUT); r.seat(u, 2.38, .47, IN, [u, 1.75], CURVE); r.seat(u, 3.66, .47, OUT, [u, 4.3], CURVE); }
   pot(r, 7.25, 3.02, .085, .13, .76); plant(r, 7.25, 3.02, .87, 11, .30, .022); mug(r, 6.5, 2.85, .76); mug(r, 8.0, 3.2, .76, { c: '#2f6c66', r: .3 });
 
   // --- the quiet corner at the other window: two armchairs, a low table, a big plant
-  for (const [u, q, w] of [[11.75, 2.3, .35], [13.15, 2.3, PI - .35]]) { const c = cos(w), s = sin(w), place = (f, l) => [u + c * f + s * l, q - s * f + c * l], part = (f0, l0, h0, f1, l1, h1, m) => { const [a, b] = place((f0 + f1) / 2, (l0 + l1) / 2); r.kit.box(f1 - f0, h1 - h0, l1 - l0, m, a, (h0 + h1) / 2, -b, 0, w, 0); }; part(-.36, -.30, .16, .36, .30, .44, rust); part(-.46, -.40, .16, -.30, .40, .90, rust); for (const e of [-1, 1]) part(-.40, e * .36 - .07, .16, .34, e * .36 + .07, .62, rust); for (const [f, l] of [[-.38, -.34], [-.38, .34], [.30, -.34], [.30, .34]]) { const [a, b] = place(f, l); r.drum(a, b, 0, .17, .014, .022, dark, 8); } r.plate(u, q, .3, .42, .42); r.seat(...place(.02, 0), .44, w, place(.95, 0)); r.solid(...place(-.45, -.1).map((v, i) => v - (i ? .3 : .02)), ...place(-.45, .1).map((v, i) => v + (i ? .3 : .02))); }
+  for (const [u, q, w] of [[11.75, 2.3, .35], [13.15, 2.3, PI - .35]]) { const c = cos(w), s = sin(w), place = (f, l) => [u + c * f + s * l, q - s * f + c * l], part = (f0, l0, h0, f1, l1, h1, m) => { const [a, b] = place((f0 + f1) / 2, (l0 + l1) / 2); r.kit.box(f1 - f0, h1 - h0, l1 - l0, m, a, (h0 + h1) / 2, -b, 0, w, 0); }; part(-.36, -.30, .16, .36, .30, .44, rust); part(-.46, -.40, .16, -.30, .40, .90, rust); for (const e of [-1, 1]) part(-.40, e * .36 - .07, .16, .34, e * .36 + .07, .62, rust); for (const [f, l] of [[-.38, -.34], [-.38, .34], [.30, -.34], [.30, .34]]) { const [a, b] = place(f, l); r.drum(a, b, 0, .17, .014, .022, dark, 8); } r.plate(u, q, .3, .42, .42); r.seat(...place(.02, 0), .44, w, place(.95, 0), .32); r.solid(...place(-.45, -.1).map((v, i) => v - (i ? .3 : .02)), ...place(-.45, .1).map((v, i) => v + (i ? .3 : .02))); }
   r.drum(12.45, 2.55, .36, .39, .29, .30, { ...pale, c: '#7a4d2b' }, 24).drum(12.45, 2.55, 0, .36, .13, .09, dark, 12); r.plate(12.45, 2.55, .38, .28); mug(r, 12.38, 2.62, .39); pot(r, 13.3, .85, .24, .46); plant(r, 13.3, .85, .42, 24, 1.35, .055); r.plate(13.3, .85, .2, .26).solid(13.05, .6, 13.55, 1.1); pot(r, .55, .85, .22, .42); plant(r, .55, .85, .38, 20, 1.15, .05); r.plate(.55, .85, .2, .24).solid(.3, .6, .8, 1.1);
   r.box(1.15, .33, 0, 2.55, .72, .42, saved).box(1.17, .35, .42, 2.53, .70, .49, green); r.plate(1.85, .52, .45, .7, .2); r.solid(1.15, .33, 2.55, .56); r.seat(1.85, .58, .49, IN, [1.85, 1.35]);
 

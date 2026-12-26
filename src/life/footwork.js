@@ -33,7 +33,7 @@ export function stands(clip) {
   k = { on, pace: (c.far || 1) / .97, lift, land, down, share: on[0].filter(Boolean).length / FRAMES, runs: c.far && on[0].some((v, f) => !v && !on[1][f]), upright: pelvis > .7 && S.every((l) => l.some((a) => a.up < .03)) && (!c.far || on.every((l) => l.some(Boolean))) }; known.set(clip, k); return k;
 }
 
-const A = new Float32Array(N), B = new Float32Array(N), SOLES = [{}, {}], mix = (out, row, t) => { const w = TABLE.w * 4, i = (row + Math.floor(t * FRAMES)) * w, f = t * FRAMES - Math.floor(t * FRAMES); for (let k = 0; k < N; k++) out[k] = TABLE.d[i + k] + (TABLE.d[i + w + k] - TABLE.d[i + k]) * f; };
+const A = new Float32Array(N), B = new Float32Array(N), SOLES = [{}, {}], SAT = { x: 0, y: 0, a: 0, drop: 0, legs: [0, 1].map(() => ({ x: 0, y: 0, z: 0, up: 0, p: 0, yaw: 0, on: false })) }, mix = (out, row, t) => { const w = TABLE.w * 4, i = (row + Math.floor(t * FRAMES)) * w, f = t * FRAMES - Math.floor(t * FRAMES); for (let k = 0; k < N; k++) out[k] = TABLE.d[i + k] + (TABLE.d[i + w + k] - TABLE.d[i + k]) * f; };
 // turns some bones about a point: r is a 3 x 3 matrix, row by row
 function swing(m, bones, r, [px, py, pz]) { for (const b of bones) { const o = b * 12; for (let k = 0; k < 4; k++) { const e = k === 3, x = m[o + k] - (e ? px : 0), y = m[o + 4 + k] - (e ? py : 0), z = m[o + 8 + k] - (e ? pz : 0); m[o + k] = r[0] * x + r[1] * y + r[2] * z + (e ? px : 0); m[o + 4 + k] = r[3] * x + r[4] * y + r[5] * z + (e ? py : 0); m[o + 8 + k] = r[6] * x + r[7] * y + r[8] * z + (e ? pz : 0); } } }
 // a turn that tips what is upright towards (f, e), f forward and e to the right, by an angle
@@ -65,12 +65,14 @@ export class Footwork {
   // Whoever lies on a towel lies along the slope of the beach, head, hands and feet on the cloth. Getting down and up it comes and goes.
   slope(p, m) { if (!p.tip) return; const [f, e] = p.tip, k = p.blend > 0 && !low(p.was) ? 1 - p.blend * p.blend * (3 - 2 * p.blend) : 1; swing(m, EVERY, tip(f, -e, -atan2(hypot(f, e), 1) * k), [0, 0, 0]); }
   // the movement as the table has it, the last one still fading out
-  base(p, m) { mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } if (CLIPS[p.clip].seat && !(p.blend > 0)) this.settle(p, m); }
-  // A seat has its height for everybody, however tall they are, and so has the ground before it: the body moves up or down as a whole, and the feet reach for the ground
+  base(p, m) { if (p.raised) p.raised[0] = p.raised[1] = 0; mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } if (CLIPS[p.clip].seat && !(p.blend > 0)) this.settle(p, m); }
+  // A seat has its height for everybody, however tall they are, and so has the ground before it: the body moves up or down as a whole, and the feet reach for the ground.
+  // p.raised: how high that puts each sole, for world/person-seat.js, which sets the feet of the new people itself
   settle(p, m) {
     const h = p.height, up = SEAT / h - SEAT, { floor } = p.perch = perch(p, this.people.seats, (x, y, z) => this.ground(x, y, z), p.perch); for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] += up;
-    const legs = LEG.map((L) => { const s = sole(m, L.foot, L.ankle, {}), c = cos(p.a), n = sin(p.a), hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; return { x: h * (c * s.x + n * s.z), y: h * (n * s.x - c * s.z), z: p.z, up: max(floor / h, hip - DOWN - LOW - .11), p: 0, yaw: p.a + s.yaw, on: false }; });
-    this.legs(p, { x: 0, y: 0, a: p.a, drop: 0, legs }, m, h, cos(p.a), sin(p.a), 0, false);
+    const c = cos(p.a), n = sin(p.a), { legs } = SAT, raised = p.raised ||= [0, 0]; SAT.a = p.a; SAT.drop = 0;
+    LEG.forEach((L, i) => { const s = sole(m, L.foot, L.ankle, SOLES[i]), g = legs[i], hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; g.x = h * (c * s.x + n * s.z); g.y = h * (n * s.x - c * s.z); g.z = p.z; g.yaw = p.a + s.yaw; g.up = raised[i] = max(floor / h, hip - DOWN - LOW - .11); });
+    this.legs(p, SAT, m, h, c, n, 0, false);
   }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
   reel(p, m, c, n) {

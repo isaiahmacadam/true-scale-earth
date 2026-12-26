@@ -61,9 +61,9 @@ function stand(t, { shift = .02, turn: tw = .05, slow = 1 } = {}) {
 // inside, which lies FLESH higher. Whoever puts somebody on another seat moves them by the difference, and their feet find the ground
 // (world/person-table.js, life/footwork.js).
 export const SEAT = .47, FLESH = .068;
-function seated(t, { hip = SEAT + FLESH - JOINT[11][1], recline = .10, fwd = .40 } = {}) {
+function seated(t, { hip = SEAT + FLESH - JOINT[11][1], recline = .10, fwd = .40, hand = -.1 } = {}) {
   const br = .012 * sin(TAU * t * 2), q = { at: [0, hip, 0], pelvis: [0, 0, recline], spine: [0, 0, -.06], chest: [0, .03 * sin(TAU * t), -.10 + br], neck: [0, 0, 0], head: [0, .16 * sin(TAU * t + 1), .02 * sin(TAU * t * 2)] };
-  const [h, n, a] = reach(fwd, .08 - JOINT[11][1] - hip, 0, recline); for (const [side, k] of [['R', 1], ['L', -1]]) { q['thigh' + side] = [-k * .03, -k * .09, h]; q['shin' + side] = [0, 0, n]; q['foot' + side] = [0, 0, a]; q['arm' + side] = [-k * .10, k * .15, .42]; q['fore' + side] = [0, k * .55, .78]; q['hand' + side] = [0, 0, -.1]; }
+  const [h, n, a] = reach(fwd, .08 - JOINT[11][1] - hip, 0, recline); for (const [side, k] of [['R', 1], ['L', -1]]) { q['thigh' + side] = [-k * .03, -k * .09, h]; q['shin' + side] = [0, 0, n]; q['foot' + side] = [0, 0, a]; q['arm' + side] = [-k * .10, k * .15, .42]; q['fore' + side] = [0, k * .55, .78]; q['hand' + side] = [0, 0, hand]; }
   return q;
 }
 // what the arms do on top of it
@@ -74,6 +74,9 @@ const LEAD = (q, t) => { q.armL = [.08, 0, .22 + .05 * sin(TAU * t * 2)]; q.fore
 const CARRY = (q, t) => { q.armL = [.13, 0, .03 + .05 * sin(TAU * t)]; q.foreL = [0, 0, .10]; return q; };
 const CUP = (q) => { q.armR = [-.10, .10, .28]; q.foreR = [0, .30, 1.45]; q.handR = [0, 0, .05]; return q; };
 const TALK = (q, t, k) => { const a = sin(TAU * t + k), b = sin(TAU * t * 2 + k * 2), c = max(0, a); q.armR = [-.16 - .10 * c, .12, .12 + .42 * c]; q.foreR = [0, .25 + .35 * b * c, .5 + 1.0 * c]; q.handR = [.2 * b * c, 0, .1 + .25 * b * c]; q.armL = [.14, -.1, .10 + .20 * max(0, -a)]; q.foreL = [0, -.3, .4 + .7 * max(0, -a)]; q.head = [.05 * b, .16 * a, .05 * b]; return q; };
+const FLAT = { hand: .28 };      // on a seat the hands lie along the thighs
+// the same on a seat: the hands come up from the lap and go back to it
+const TOLL = (q, t) => { const a = sin(TAU * t + .8), b = sin(TAU * t * 2 + 1.6); for (const [s, k] of [['R', 1], ['L', -1]]) { const w = ease(max(0, a * k)), to = [[-k * (.26 + .08 * b * w), k * .12, .54], [0, k * (.25 + .35 * b * w), 1.5], [.2 * b * w, 0, .1 + .25 * b * w]]; ['arm', 'fore', 'hand'].forEach((n, i) => { q[n + s] = q[n + s].map((v, e) => mix(v, to[i][e], w)); }); } q.head = [0, -.35 + .1 * sin(TAU * t), .03 * sin(TAU * t * 2)]; return q; };
 const POCKETS = (q) => { for (const [s, k] of [['R', 1], ['L', -1]]) { q['arm' + s] = [-k * .20, 0, -.16]; q['fore' + s] = [k * .12, k * .35, .62]; q['hand' + s] = [0, 0, .1]; } return q; };
 const WAVE = (q, t) => { q.armR = [-.55, 0, 1.15]; q.foreR = [-.22 + .32 * sin(TAU * t * 3), .2, 1.75]; q.handR = [.15 * sin(TAU * t * 3 + .6), 0, 0]; q.head = [.04, 0, .03]; return q; };
 // a gull after somebody's lunch: both arms up and waving, and what is left held close with the other arm over it
@@ -141,7 +144,7 @@ export const CLIPS = {
   talk: still(5.2, (t) => TALK(stand(t), t, 0)), talkMore: still(6.4, (t) => TALK(stand(t, { shift: .012 }), t, 1.9)), listen: still(7, (t) => { const q = stand(t, { turn: .02 }); q.head = [.03 * sin(TAU * t), .05 * sin(TAU * t), .02 + .07 * max(0, sin(TAU * t * 3)) * max(0, sin(TAU * t))]; return q; }),
   shoo: still(.9, (t) => SHOO(stand(t, { shift: .012 }), t)), guard: still(1.4, (t) => GUARD(stand(t, { shift: .008 }), t)),
   wave: still(1.9, (t) => WAVE(stand(t, { shift: .005 }), t)), sweep: still(2.6, (t) => SWEEP(stand(t, { shift: .03 }), t)),
-  sit: seat(9, (t) => seated(t)), sitPhone: seat(8, (t) => { const q = PHONE(seated(t), t); q.armR = [-.12, .2, .55]; return q; }), sitTalk: seat(5.6, (t) => { const q = seated(t), g = TALK({}, t, .8); return { ...q, armR: g.armR, foreR: g.foreR, handR: g.handR, head: [0, -.35 + .1 * sin(TAU * t), .03 * sin(TAU * t * 2)] }; }),
+  sit: seat(9, (t) => seated(t, FLAT)), sitPhone: seat(8, (t) => { const q = PHONE(seated(t, FLAT), t); q.armR = [-.12, .2, .55]; return q; }), sitTalk: seat(5.6, (t) => TOLL(seated(t, FLAT), t)),
   strum: still(1.25, (t) => STRUM(stand(t, { shift: .018 }), t)), strumRest: still(6, (t) => { const q = STRUM(stand(t), .1); q.head = [0, .15 * sin(TAU * t), .06 + .05 * sin(TAU * t * 2)]; return q; }), clap: still(.42, (t) => CLAP(stand(0), t)), ready: still(2.2, (t) => READY(stand(t), t)),
   throwDisc: still(1.1, (t) => THROW(stand(0), t)), take: still(1.5, (t) => TAKE(stand(0), t)), bump: still(.8, (t) => BUMP(stand(0), t)), set: still(.8, (t) => SET(stand(0), t)), spike: still(1.0, (t) => SPIKE(stand(0), t)),
   sunbathe: still(9, (t) => BACK(stand(0), t, 0)), sunbatheKnee: still(10, (t) => BACK(stand(0), t, 1)), book: still(11, (t) => FRONT(stand(0), t)), sandSit: still(11, (t) => SAND(stand(0), t, false)), sandKnees: still(9, (t) => SAND(stand(0), t, true)), dig: still(1.5, (t) => DIG(stand(0), t)),

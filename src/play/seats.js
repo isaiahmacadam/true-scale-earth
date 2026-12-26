@@ -24,11 +24,12 @@ function legroom(s, o, i, terrain) {
     free = abs(X * c + Y * n) > d + q[0] * p + q[1] * r || abs(Y * c - X * n) > w + q[0] * r + q[1] * p || abs(X * e + Y * f) > q[0] + d * p + w * r || abs(Y * e - X * f) > q[1] + d * r + w * p;
   } list.set(i, free); return free;
 }
-// The walls of houses and landmarks, the low walls and railings that are lines of the map, and the trees. They are asked anew each time: a landmark or the tile next to it may come later than the seat. A log has such a line of its own, through its middle
+// The walls of houses and landmarks, the low walls and railings that are lines of the map, and the trees. They are asked anew each time: a landmark or the tile next to it may come later than the seat. A log has such a line of its own, through its middle.
+// What people bring along (its id is no name but somebody, or their scene) goes away with them, such as the low wall round whoever sits: the rest of their bench stays free
 function open(s, city, trees = []) {
   const c = cos(s.a), n = sin(s.a), w = s.half - .2; for (let i = 0; i < trees.length; i += 6) { const X = trees[i] - s.x, Y = trees[i + 1] - s.y, u = X * c + Y * n, e = trees[i + 4] * TRUNK; if (u > REAR - e && u < LEGS[1] + e && abs(Y * c - X * n) < w + e && abs(trees[i + 2] - s.z) < .6) return false; }
   for (const q of city.wallsNear?.(s.x, s.y) || []) {
-    if (q.kind === 3 || q.top < s.z + SOLE || q.bot > s.z + KNEES || s.log && hypot(q.ax + q.bx - 2 * s.x, q.ay + q.by - 2 * s.y) < .2) continue; const e = q.kind === 2 ? WALL : 0, X = q.ax - s.x, Y = q.ay - s.y, dx = q.bx - q.ax, dy = q.by - q.ay; let from = 0, to = 1;      // the part of the line that lies in the box where the legs are, and the body too if it is clearly higher than the seat: a log that goes on where this one ends is not in the way
+    if (q.kind === 3 || typeof q.id === 'object' || q.top < s.z + SOLE || q.bot > s.z + KNEES || s.log && hypot(q.ax + q.bx - 2 * s.x, q.ay + q.by - 2 * s.y) < .2) continue; const e = q.kind === 2 ? WALL : 0, X = q.ax - s.x, Y = q.ay - s.y, dx = q.bx - q.ax, dy = q.by - q.ay; let from = 0, to = 1;      // the part of the line that lies in the box where the legs are, and the body too if it is clearly higher than the seat: a log that goes on where this one ends is not in the way
     for (const [p, d, lo, hi] of [[X * c + Y * n, dx * c + dy * n, q.top > s.z + s.high + .1 ? REAR : LEGS[0] - e, LEGS[1] + e], [Y * c - X * n, dy * c - dx * n, -w - e, w + e]]) { if (abs(d) < 1e-9) { if (p < lo || p > hi) to = -1; continue; } const a = (lo - p) / d, b = (hi - p) / d; from = max(from, min(a, b)); to = min(to, max(a, b)); }
     if (from < to) return false;
   } return true;

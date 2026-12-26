@@ -42,7 +42,7 @@ export class Room {
   solid(u0, q0, u1, q1, h = 3) { for (const [a, b, c, d] of [[u0, q0, u1, q0], [u1, q0, u1, q1], [u1, q1, u0, q1], [u0, q1, u0, q0]]) this.stop(a, b, c, d, h); return this; }
   stop(u0, q0, u1, q1, h = 3) { this.walls.push([...this.map(u0, q0), ...this.map(u1, q1), this.f.z + h]); return this; }
   // a place to sit, looking along `way`; up: where you stand when you get up
-  seat(u, q, high, way, up) { const [x, y] = this.map(u, q); this.seats.push({ x, y, z: this.f.z, a: this.heading(way), high, half: .4, up: this.map(...up), key: `${x.toFixed(1)},${y.toFixed(1)}` }); return this; }
+  seat(u, q, high, way, up, back) { const [x, y] = this.map(u, q); this.seats.push({ x, y, z: this.f.z, a: this.heading(way), high, back, half: .4, up: this.map(...up), key: `${x.toFixed(1)},${y.toFixed(1)}` }); return this; }
   // somebody who belongs here: { u, q, way, clip, high (of the seat, for who sits), step (how high it is above what their feet stand on, if that isn't the floor), hours: [from, to], role, holds, lines }
   person(p) { this.people.push(p); return this; }
   // words on a flat place: centre, width, height, way they face, and how to draw them on a canvas of that shape
@@ -159,6 +159,6 @@ export class Rooms {
   // the people who belong here, by the clock. They are drawn with everybody else on the street.
   host(r, w) {
     const P = this.crowd()?.people, { room } = r; if (!P || P.level === 'none' || !P.near) { r.folk = null; return; } const hour = w.hour, on = (p) => !p.hours || (hour >= p.hours[0] && hour < p.hours[1]); r.folk = (r.folk || []).filter((p) => P.list.includes(p));
-    room.people.forEach((spec, i) => { const is = r.folk.find((p) => p.spec === i); if (is && !on(spec)) is.gone = true; if (is || !on(spec) || (spec.seat !== undefined && this.seats.on?.s.key === room.seats[spec.seat].key)) return; const [x, y] = room.map(spec.u, spec.q), p = P.settled(spec, x, y, room.f.z + (spec.high ? spec.high - SEAT : 0), room.heading(spec.way)); if (!p) return; p.spec = i; p.high = spec.step ?? spec.high; if (spec.seat !== undefined) { p.key = room.seats[spec.seat].key; p.along = 0; } r.folk.push(p); });
+    room.people.forEach((spec, i) => { const is = r.folk.find((p) => p.spec === i); if (is && !on(spec)) is.gone = true; if (is || !on(spec) || (spec.seat !== undefined && this.seats.on?.s.key === room.seats[spec.seat].key)) return; const [x, y] = room.map(spec.u, spec.q), p = P.settled(spec, x, y, room.f.z + (spec.high ? spec.high - SEAT : 0), room.heading(spec.way)); if (!p) return; p.spec = i; p.high = spec.step ?? spec.high; if (spec.seat !== undefined) { p.on = room.seats[spec.seat]; p.key = p.on.key; p.along = 0; } r.folk.push(p); });
   }
 }

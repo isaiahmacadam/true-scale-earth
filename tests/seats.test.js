@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { around, man } from './world.js';
 import { Rider } from '../src/play/rider.js';
+import { Solid } from '../src/world/solid.js'; import { Manners } from '../src/life/manners.js';
 import { REACH, Seats, seatsNear } from '../src/play/seats.js';
 
 const at = { x: 40, y: 660 }, { T, city } = await around(at, [], 200); city.near = (x, y, r) => [...city.tiles.values()];
@@ -17,6 +18,11 @@ test('you can sit on the benches of the seawall and stand up in front of them', 
     assert.ok(S.on && Math.hypot(r.x - f.x, r.y - f.y) < .01 && Math.abs(Math.sin(r.a - f.a)) < .01 && low > .3 && low < .5); S.rise(); for (let i = 0; i < 90 && S.on; i++) S.step(1 / 60);
     assert.ok(!S.on && r.low === 0); const { x: X, y: Y, z } = r; for (let i = 0; i < 30; i++) r.update(1 / 60, still); assert.ok(Math.hypot(r.x - X, r.y - Y) < .15 && Math.abs(r.z - z) < .4, 'pushed away after standing up');
   } assert.ok(sat > all.length * 1.4, `sat on ${sat / 2} of ${all.length}`);
+});
+
+test('the rest of a bench stays free when somebody sits on it', () => {
+  const o = new Float32Array([0, 0, 0, 0, 0]), city = new Solid(man), T = { ground: () => 0, surface: () => 0, step: () => 0 }; city.near = () => [{ objs: o }]; const r = new Rider(city, T), S = new Seats(r, city, T); r.walk = true; Object.assign(r, { x: 1, y: .45, z: 0 }); assert.ok(Math.abs(S.find().k - .45) < .01); S.taken = () => [-.38];
+  const M = new Manners({ city }), p = { x: 0, y: -.38, z: 0, ox: 0, oy: 0, a: 0, d: 5, clip: 'sit', was: 'sit', blend: 0, still: 'sit' }; M.sit([p]); assert.ok([...city.wallsNear(0, 0)].length, 'nobody has a low wall round them'); const f = S.find(); assert.ok(f, 'the free end is not offered'); assert.ok(Math.abs(f.k - .45) < .01, `at ${f.k}`);
 });
 
 test('no seat from far away, and none where somebody sits', () => {

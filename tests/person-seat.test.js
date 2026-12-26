@@ -11,10 +11,10 @@ const SITS = /street|outerwear|office|community|elder/, SKIRT = /^(female-adult-
 // and nobody in a suit, a skirt or a robe sits on the ground
 const STIFF = /^(female-adult-(06|10|11|15)|business-.*|harbour|coal|ferry|male-adult-(15|19))$/, all_ = catalog.filter((p) => p.looks.some((l) => SITS.test(l[1])) && !(SKIRT.test(p.name) && STIFF.test(p.name))).map(read), cast = all_.filter((c) => !SKIRT.test(c.person.name)), easy = all_.filter((c) => !STIFF.test(c.person.name)), FEET = new Set(LEGS.flatMap((g) => [g + 2, g + 3])), HIPS = new Set([0, ...LEGS]), HANDS = new Set(ARMS.flatMap((g) => [3, 4, 5, 6, 7, 8, 9].map((k) => g + k)));
 const who = (clip, more) => ({ n: 3, phase: .1, old: 0, blend: 0, height: 1, grow: 1, d: 5, clip, was: clip, v: 0, look: 0, x: 0, y: 0, z: 0, a: 0, draw: [[0, 0, 0, 0]], ...more }), out = new Float32Array(428);
-// every point of the skin as the graphics card puts it: forward, up, and the joint that holds it
+// every point of the skin as the graphics card puts it: forward, up, the joint that holds it, and to the side
 function* skin({ person, motion, mesh }, p, state) {
   pose(out, 0, Object.assign(state, { person }), p, 1, motion, 1, { shape: mesh }); const { n, position: X, joint: J, weight: W } = mesh;
-  for (let i = 0; i < n; i++) { let all = 0, f = 0, y = 0; for (let k = 0; k < 4; k++) { const w = W[i * 4 + k], o = J[i * 4 + k] * 12, on = (r) => (out[o + r] * X[i * 3] + out[o + r + 1] * X[i * 3 + 1] + out[o + r + 2] * X[i * 3 + 2]) / 16000 + out[o + r + 3]; if (!w) break; all += w; f += w * on(8); y += w * on(4); } yield [f / all * p.height, y / all * p.height, J[i * 4]]; }
+  for (let i = 0; i < n; i++) { let all = 0, f = 0, y = 0, x = 0; for (let k = 0; k < 4; k++) { const w = W[i * 4 + k], o = J[i * 4 + k] * 12, on = (r) => (out[o + r] * X[i * 3] + out[o + r + 1] * X[i * 3 + 1] + out[o + r + 2] * X[i * 3 + 2]) / 16000 + out[o + r + 3]; if (!w) break; all += w; f += w * on(8); y += w * on(4); x += w * on(0); } yield [f / all * p.height, y / all * p.height, J[i * 4], x / all * p.height]; }
 }
 
 // the lowest line of hips and thighs over the seat, cut every 2 cm from 4 cm behind the hip to `ahead`: how high it is above `floor(x)`
@@ -22,6 +22,17 @@ function above(c, p, state, seat, ahead = .14, from = -.04) {
   const F = [], Y = [], own = [], { index } = c.mesh, low = new Map(); for (const [f, y, j] of skin(c, p, state)) { F.push(f); Y.push(y + p.z); own.push(HIPS.has(j)); }
   for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + (k + 1) % 3]; if (!own[a] || !own[b] || F[a] === F[b]) continue; for (let x = Math.ceil(min(F[a], F[b]) * 50); x <= max(F[a], F[b]) * 50; x++) if (x >= from * 50 && x <= ahead * 50) low.set(x, min(low.get(x) ?? 9, Y[a] + (Y[b] - Y[a]) * (x / 50 - F[a]) / (F[b] - F[a]))); }
   return mid([...low].map(([x, y]) => y - seat(x / 50)));
+}
+
+// how high both soles are, and the lowest point of the hands over the seat and how deep a hand is in a thigh: a thigh is what lies below its upper side there and above its lower one
+const soles = (c, p, state) => { const low = [9, 9]; for (const [, y, j] of skin(c, p, state)) if (FEET.has(j)) { const i = +(j >= LEGS[1]); low[i] = min(low[i], y + p.z); } return low; };
+function hands(c, p, state) {
+  const { index, joint: J, n } = c.mesh, V = [...skin(c, p, state, true)], T = [], thigh = (v) => HIPS.has(J[v * 4]) || LEGS.some((g) => J[v * 4] === g + 1); let low = 9, into = 0; for (let i = 0; i < index.length; i += 3) { const t = [index[i], index[i + 1], index[i + 2]]; if (t.every(thigh)) T.push(t.map((v) => V[v])); }
+  for (let i = 0; i < n; i++) {
+    if (!HANDS.has(J[i * 4])) continue; const [f, y, , x] = V[i]; if (f > -.3 && f < .24) low = min(low, y + p.z); let top = -9, under = 9;
+    for (const [a, b, e] of T) { const d = (b[0] - e[0]) * (a[3] - e[3]) + (e[3] - b[3]) * (a[0] - e[0]); if (abs(d) < 1e-9) continue; const u = ((b[0] - e[0]) * (x - e[3]) + (e[3] - b[3]) * (f - e[0])) / d, v = ((e[0] - a[0]) * (x - e[3]) + (a[3] - e[3]) * (f - e[0])) / d; if (u < 0 || v < 0 || u + v > 1) continue; const h = u * a[1] + v * b[1] + (1 - u - v) * e[1]; top = max(top, h); under = min(under, h); }
+    if (y < top && y > under) into = max(into, min(top - y, y - under));
+  } return [low, into];
 }
 
 // the drawn seats, read with rays from above and from the front
@@ -50,6 +61,22 @@ test('everybody sits on a bench or a log and not in it, with the feet on the gro
 
 test('a chair or a high stool in a room carries people as well', async () => {
   const { perch } = await import('../src/life/perch.js'); for (const high of [.43, .47, .58, .725]) for (const clip of ['sit', 'sitTalk', 'sitPhone']) { const hips = []; for (const c of cast.filter((_, i) => i % 3 === 0)) { const p = who(clip, { z: high - .47, high }), on = above(c, p, { perch: perch(p) }, () => high); let sole = 9; for (const [, y, j] of skin(c, p, { perch: perch(p) })) { if (FEET.has(j)) sole = min(sole, y + p.z); } hips.push(on); assert.ok(abs(on) < .04, `${c.person.name}, ${clip} on ${high} m: ${cm(on)} cm`); assert.ok(sole > -.015 && (high > .5 || sole < .035), `${c.person.name}, ${clip} on ${high} m: soles at ${cm(sole)} cm`); } say('room', high, clip, cm(min(...hips)), cm(max(...hips))); }
+});
+
+// Near you the feet are set by life/footwork.js first, farther away they are not: with ground 15 cm higher before the bench they floated 13.8 cm, and dropped as you walked away
+test('the feet of whoever sits stay where they are when you come near or go away', async () => {
+  const { perch } = await import('../src/life/perch.js'); for (const kerb of [.15, 0, -.1]) for (const [high, clip] of [[.47, 'sit'], [.47, 'sitTalk'], [.63, 'sitPhone'], [.725, 'sit']]) for (const height of [.9, 1.04]) for (const c of cast.filter((_, i) => i % 6 === 0)) {
+    const at = [33.9, 34.1].map((d) => { const surface = (x) => (x > .31 ? kerb : 0), p = who(clip, { d, height, z: high - .47, ox: 0, oy: 0, key: NEAR.key }), P = { seats: [{ ...NEAR, front: .24, fall: 0, back: .25 }], terrain: { surface }, frame: 1 }; new Footwork(P).step(1 / 60, [p]); assert.equal(!!p.live, d < 34); return soles(c, p, { perch: perch(p, P.seats, (x, y, z) => (abs(surface(x) - z) < .32 ? surface(x) : z)) }); });
+    for (const i of [0, 1]) assert.ok(abs(at[0][i] - at[1][i]) < .01, `${c.person.name}, ${clip} on ${high} m, ground at ${kerb}: a sole at ${cm(at[0][i])} cm near by and ${cm(at[1][i])} cm farther away`);
+  }
+});
+
+test('the hands of whoever sits are above the seat and not in their thighs, also while they talk', async () => {
+  const { perch } = await import('../src/life/perch.js'); for (const clip of ['sit', 'sitTalk', 'sitPhone']) { const lows = [], deep = []; for (const [i, c] of cast.entries()) for (let f = i % 4; f < 32; f += 4) { const p = who(clip, { phase: f / 32 }), [low, into] = hands(c, p, { perch: perch(p, [], () => 0) }); lows.push(low - .47); deep.push(into); assert.ok(low > .5, `${c.person.name}, ${clip} at ${f}: a hand is ${cm(low - .47)} cm above the seat`); assert.ok(into < .03, `${c.person.name}, ${clip} at ${f}: a hand is ${cm(into)} cm in a thigh`); } say(clip, 'hands over the seat', cm(min(...lows)), 'into a thigh', cm(mid(deep)), cm(max(...deep))); assert.ok(mid(deep) < .01, `${clip}: usually ${cm(mid(deep))} cm in a thigh`); }
+});
+
+test('whoever is broad or wears a pack moves forward on a chair, and leans against its back', async () => {
+  const { perch } = await import('../src/life/perch.js'); let least = 9; for (const c of cast) for (const [build, by] of [['', 1], ['heavy', 1.12], ['heavy', 1.2]]) for (const height of [.9, 1.05]) { const p = who('sit', { build, body: [1, by], height, high: .47, on: { back: .195 } }); let gap = 9; for (const [f, y, j] of skin(c, p, { perch: perch(p) })) if (j < 4 && y > .57 && y < .89) gap = min(gap, f + .195); least = min(least, gap); assert.ok(gap > -.035, `${c.person.name} ${build} ${by}: ${cm(-gap)} cm in the back of the chair`); } say('chair', 'least room behind', cm(least));
 });
 
 test('whoever sits or lies on the ground touches it and doesn\'t sink in', () => {

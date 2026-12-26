@@ -6,7 +6,7 @@
 import { ARMS, BONES, CHEST, HEAD, LEGS, NECK, PARENT, PELVIS, SPINE, over, rig, sole, times, turn } from './person-rig.js';
 import { body, ease, follow, lift, plan } from '../life/steps.js';
 import { base, body as table, part, parts, whole, wrist } from './person-table.js';
-import { flesh, lay, lying, seated, settle, touch } from './person-seat.js';
+import { flesh, lay, lying, onLap, seated, settle, touch } from './person-seat.js';
 const { sin, cos, min, max, hypot, abs, acos, asin, atan2, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), mix = (a, b, k) => a + (b - a) * k;
 const HOLD = 46;      // metres: farther away nobody sees whether a foot holds
 const LIFT = .02;     // metres: with long strides a foot stands for a shorter part of them than in the movement, and is this much off the ground for the rest
@@ -91,6 +91,8 @@ function own(R, state, p, now, help) {
   hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
   if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
+// whose skin is the same on a seat: the same body, as broad, on as deep and as high a seat for their height
+const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${built(R, s, p) ? [p.build, p.body?.[1], p.body?.[3], p.child] : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0].map((v) => Math.round(v / p.height * 50))}`;
 // What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
 const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
 export function pose(out, row, state, p, now, motion, layer, help) {
@@ -98,6 +100,7 @@ export function pose(out, row, state, p, now, motion, layer, help) {
   if (k < 1) own(R, s, p, now, help); else { s.feet = null; s.mix = 0; }
   const m = base(p); for (const w in S) { S[w] = fresh ? +own_.includes(w) : clamp(S[w] + (own_.includes(w) ? 4 : -4) * dt, 0, 1); if (S[w] > 0 && k < 1) { if (own_.includes(w)) keep(s, w, m); part(R, own_.includes(w) ? m : s.held[w], Q, w, ease(S[w])); } }
   let lap = 0; if (k > 0) {
+    if (!s.flesh && R.flesh && seated(p) === 1) s.flesh = R.flesh.get(like(R, s, p));
     const e = ease(k), hip = table(R, m, Q2, at2, FEET); lap = settle(R, s, p, Q2, at2, FEET, hip); at2[1] += lay(s, p, dt); const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1);
     if (abs(look) > .01) for (const [j, by] of [[NECK, .35], [HEAD, 1], [HEAD + 1, 1]]) { times(about(0, 1, 0, look * by, w_), 0, Q2, j * 4, b_); for (let n = 0; n < 4; n++) Q2[j * 4 + n] = b_[n]; }
     for (let j = 0; j < BONES * 4; j += 4) { const f = Q[j] * Q2[j] + Q[j + 1] * Q2[j + 1] + Q[j + 2] * Q2[j + 2] + Q[j + 3] * Q2[j + 3] < 0 ? -e : e; for (let n = 0; n < 4; n++) Q[j + n] = e < 1 ? Q[j + n] * (1 - e) + Q2[j + n] * f : Q2[j + n]; const l = 1 / hypot(Q[j], Q[j + 1], Q[j + 2], Q[j + 3]); for (let n = 0; n < 4; n++) Q[j + n] *= l; }
@@ -105,7 +108,7 @@ export function pose(out, row, state, p, now, motion, layer, help) {
     LEGS.forEach((g, i) => { const f = FEET[i], a = P[g + 2], [U, L] = R.long[i], w = e * f[3]; if (w < .01) return; for (let n = 0; n < 3; n++) A[n] = mix(a[n], f[n], w); const D = hypot(A[0] - P[g][0], A[1] - P[g][1], A[2] - P[g][2]); bend(R, g, U, L, clamp(D, .2, (U + L) * .998), D, 0); hang(R, [g + 1, g + 2, g + 3]); });
   }
   const what = help?.thing; if (what) grip(R, ARMS[what.side], what.grip); hang(R, TRUNK_);
-  ARMS.forEach((g, i) => { const n = i ? 'R' : 'L', a = ease(S[n]) * (1 - ease(k)), e = ease(k), from = own_.includes(n) || k > 0 ? m : s.held?.[n]; if (a + e < .01) return; if (e > 0) { wrist(R, m, i, true, Q, P, A); A[1] += lap; } if (a > 0) wrist(R, from, i, false, Q, P, H); for (let c = 0; c < 3; c++) G[c] = P[g + 3][c] * (1 - a - e) + (e > 0 ? A[c] * e : 0) + (a > 0 ? H[c] * a : 0); arm(R, g, G); });
+  ARMS.forEach((g, i) => { const n = i ? 'R' : 'L', a = ease(S[n]) * (1 - ease(k)), e = ease(k), from = own_.includes(n) || k > 0 ? m : s.held?.[n]; if (a + e < .01) return; if (e > 0) { wrist(R, m, i, true, Q, P, A); A[1] = onLap(s, p, A[1] + lap, A[2], P[LEGS[i]], P[LEGS[i] + 1]); } if (a > 0) wrist(R, from, i, false, Q, P, H); for (let c = 0; c < 3; c++) G[c] = P[g + 3][c] * (1 - a - e) + (e > 0 ? A[c] * e : 0) + (a > 0 ? H[c] * a : 0); arm(R, g, G); });
   const B = built(R, s, p); let o = row * 428;
   if (B && !B.head) ARMS.forEach((g) => { turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g][0], 0, 0], a_); const [x, y, z] = a_; turn(Q, CHEST * 4, [(B.out - 1) * R.joint[g + 1][0], 0, 0], a_); for (let j = g; j < g + 10; j++) { const d = j > g ? a_ : [x, y, z]; for (let k = 0; k < 3; k++) P[j][k] += d[k]; } });
   if (B?.head) for (let k = 0; k < 3; k++) P[HEAD + 1][k] = P[HEAD][k] + (P[HEAD + 1][k] - P[HEAD][k]) * B.head;
@@ -113,9 +116,9 @@ export function pose(out, row, state, p, now, motion, layer, help) {
     const i = j * 4, x = Q[i], y = Q[i + 1], z = Q[i + 2], w = Q[i + 3], J = R.joint[j], p_ = P[j], m0 = 1 - 2 * (y * y + z * z), m1 = 2 * (x * y - z * w), m2 = 2 * (x * z + y * w), m4 = 2 * (x * y + z * w), m5 = 1 - 2 * (x * x + z * z), m6 = 2 * (y * z - x * w), m8 = 2 * (x * z - y * w), m9 = 2 * (y * z + x * w), m10 = 1 - 2 * (x * x + y * y); if (B) { o = broad(out, o, B[j], m0, m1, m2, m4, m5, m6, m8, m9, m10, J, p_); continue; }
     out[o++] = m0; out[o++] = m1; out[o++] = m2; out[o++] = p_[0] - m0 * J[0] - m1 * J[1] - m2 * J[2]; out[o++] = m4; out[o++] = m5; out[o++] = m6; out[o++] = p_[1] - m4 * J[0] - m5 * J[1] - m6 * J[2]; out[o++] = m8; out[o++] = m9; out[o++] = m10; out[o++] = p_[2] - m8 * J[0] - m9 * J[1] - m10 * J[2];
   }
-  // the skin of this body, measured once for a seat and once for each way to sit or lie on the ground (person-seat.js)
+  // the skin of this body, measured once for a seat, for everybody with this body, and once for each way to sit or lie on the ground (person-seat.js)
   if (help?.shape && k === 1) {
-    if (!s.flesh && seated(p) === 1) { s.flesh = flesh(out, row, help.shape, P[LEGS[0]], P[LEGS[0] + 1], (s.perch?.front ?? .22) / h); return pose(out, row, state, p, now, motion, layer, help); }
+    if (!s.flesh && seated(p) === 1) { (R.flesh ||= new Map()).set(like(R, s, p), flesh(out, row, help.shape, P[LEGS[0]], P[LEGS[0] + 1], front(s) / h, s.ahead)); return pose(out, row, state, p, now, motion, layer, help); }
     if (lying(p) && s.lies?.[p.clip] === undefined) { const l = s.lies ||= {}, first = !Object.keys(l).length; l[p.clip] = clamp((s.lie || 0) + touch(out, row, help.shape), -.03, .1); if (first) { s.lie = undefined; return pose(out, row, state, p, now, motion, layer, help); } }
   }
   out.set(p.draw[0], o); const blink = (now + p.n * .47) % (3.1 + motion.blink); out[o + 4] = h; out[o + 5] = p.grow; out[o + 6] = layer; out[o + 7] = clamp(min(blink / .061, (.192 - blink) / .087), 0, 1) + (p.tone2?.[3] > 2 ? 2 : 0);

@@ -153,8 +153,8 @@ export class Inside {
     if (this.bare) return this; let l = this.kinds.get(name); if (!l) { const kit = new Kit(); make(kit); this.kinds.set(name, l = { kit, place: [] }); } const [x, y] = this.at(u, v);
     l.place.push({ k, m: new THREE.Matrix4().compose(new THREE.Vector3(x, this.levels[k] + h, -y), new THREE.Quaternion().setFromAxisAngle(UP, this.H.a + turn), new THREE.Vector3(...size)) }); return this;
   }
-  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards
-  seat(k, u, v, high, way, up) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
+  // a place to sit on storey k, looking along `way` (0 is along u, a quarter turn along v); up: where you stand afterwards; back: how far behind that place its back begins, if it has one
+  seat(k, u, v, high, way, up, back) { const [x, y] = this.at(u, v); this.seats.push({ x, y, z: this.levels[k], a: this.H.a + way, high, back, half: .4, up: this.at(...up), key: `${x.toFixed(1)},${y.toFixed(1)},${k}` }); return this.seats.length - 1; }
   // light from a place where the lamps themselves are hidden or too small to count, such as a cornice. power 1 lights a small room
   lamp(k, u, v, h, power = 1) { this.lamps.push([...this.at(u, v), this.levels[k] + h, power]); return this; }
   // somebody who belongs here: { k, u, v, way, clip, high (of the seat), seat (its number), hours: [from, to], role, out: true under the open sky, where nobody stays in rain or cold }
@@ -232,7 +232,7 @@ export class Insides {
     const P = this.crowd()?.people, { b } = r; if (!P || P.level === 'none' || !P.near) { r.folk = []; return; } r.folk = r.folk.filter((p) => P.list.includes(p)); const eye = this.camera.position, hour = w.hour;
     b.people.forEach((s, i) => {
       const is = r.folk.find((p) => p.spec === i), [x, y] = b.at(s.u, s.v), z = b.levels[s.k], d = hypot(x - eye.x, -y - eye.z, (z + 1.5 - eye.y) * 2.4), on = (!s.hours || (hour >= s.hours[0] && hour < s.hours[1])) && d < (is ? 40 : 34) && !(s.out && (P.rain > .1 || P.temp < 9)); if (is && !on) is.gone = true;
-      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - SEAT : 0), b.H.a + s.way); if (!p) return; p.spec = i; p.high = s.step ?? s.high; if (s.seat !== undefined) { p.key = b.seats[s.seat].key; p.along = 0; } r.folk.push(p);
+      if (is || !on || (s.seat !== undefined && this.seats.on?.s.key === b.seats[s.seat].key)) return; const p = P.settled(s, x, y, z + (s.high ? s.high - SEAT : 0), b.H.a + s.way); if (!p) return; p.spec = i; p.high = s.step ?? s.high; if (s.seat !== undefined) { p.on = b.seats[s.seat]; p.key = p.on.key; p.along = 0; } r.folk.push(p);
     });
   }
 }
