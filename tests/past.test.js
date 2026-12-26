@@ -38,3 +38,13 @@ test('a phone copies its screen into a picture of the same kind, or the card cop
   const made = (alpha) => { const p = new Past({ toneMappingExposure: 1, domElement: { width: 8, height: 8 }, copyFramebufferToTexture() {}, getContext: () => ({ generateMipmap() {}, getContextAttributes: () => ({ alpha }) }), state: { bindTexture() {} }, properties: { get: () => ({}) } }, null); p.copy(new THREE.PerspectiveCamera()); return p.t; };
   assert.deepEqual([made(false).format, made(false).internalFormat], [THREE.RGBFormat, 'RGB8']); assert.equal(made(true).format, THREE.RGBAFormat);
 });
+
+test('different pool lanes share the water textures without uploading them twice', () => {
+  const p = [[0, 0], [9, 0], [9, 6], [0, 6]], a = poolWater(p, 1, () => 1), b = poolWater(p, 1, () => 1, { from: p[0], to: p[1], width: 2, n: 3 });
+  for (const m of [a, b, a]) {
+    m.onBeforeRender();
+    assert.equal(m.material.uniformsNeedUpdate, false);
+    assert.deepEqual(m.material.uniforms.uLanes.value.toArray(), m === a ? [0, 0, 1] : [2, 3, 9]);
+  }
+  assert.equal(a.material.uniforms.uPast, b.material.uniforms.uPast);
+});
