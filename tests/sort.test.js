@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { COLUMNS, PART } from '../tools/next-steps.mjs';
-import { CHANGE, STANDARD, answerFile, candidates, halted, labelled, lane, named, NEWS, opens, plan, print, signed, solid, sources, suspicious, unfit, untested, wrongModel } from '../tools/sort.mjs';
+import { CHANGE, STANDARD, answerFile, candidates, halted, labelled, lane, named, NEWS, opens, plan, print, signed, solid, sources, suspicious, unfit, untested, wrongModel, toMain } from '../tools/sort.mjs';
 import { wrongAnswer } from '../tools/tasks.mjs';
 
 const NOW = Date.parse('2027-03-10T12:00:00Z'), ago = (h) => new Date(NOW - h * 36e5).toISOString(), trust = { owner: 'owner', helpers: ['hana', 'hugo'], code: 'helpers', rules: { accountDays: 90, agree: 2, waitHours: 24, answersPerRun: 10, mergesPerRun: 5, perPerson: 3, openClaims: 2, openPulls: 2, openAnswers: 5, newModels: 3, closeDays: 14 }, helperNeeds: { accepted: 5, reviews: 10, days: 30 } };
@@ -101,6 +101,10 @@ test('finished work and answers that are easy to check go first', () => {
 test('one person has a few things open at a time, the rest waits its turn', () => {
   const n = (k) => `town/scan/${k}_1`, ids = new Map([...Array(7).keys()].map((k) => [n(k), {}])), all = plan({ issues: [...ids.keys()].map((id, k) => entry(form({ Ask: id }), [], ['answer'], { number: k })), pulls: [3, 2, 1].map((number) => pull([file('src/a.js')], [], { number })), users, trust, asks: ids, now: NOW });
   assert.deepEqual(all.filter((t) => t.state === 'queued').map((t) => t.item.number), [5, 6, 3]);
+});
+test('only what goes to main is let in, counted or taken back, never a pull request to another branch', () => {
+  assert.ok(toMain({ base: { ref: 'main' } })); for (const p of [{ base: { ref: 'test' } }, { base: {} }, {}]) assert.ok(!toMain(p));
+  const code = readFileSync(new URL('../tools/sort.mjs', import.meta.url), 'utf8'); assert.equal((code.match(/toMain\(p\)/g) || []).length, 3, 'the open ones, the merged ones and "Undo:"');
 });
 test('the form for details has the fields that the sorter reads', () => { const f = readFileSync(new URL('../.github/ISSUE_TEMPLATE/mistake.yml', import.meta.url), 'utf8'); for (const k of ['Where is it?', 'How is it really?', 'How do you know?', 'Which AI model helped? (optional)']) assert.ok(f.includes(`label: ${k}\n`), k); const a = readFileSync(new URL('../.github/ISSUE_TEMPLATE/answer.yml', import.meta.url), 'utf8'); for (const k of ['Ask', 'Answer', 'Link', 'Date of the source', 'How sure are you?', 'Which AI model helped?']) assert.ok(a.includes(`label: ${k}\n`), k); });
 test('every AI that helps names itself, and a model that is not on the list or a contradiction sends the entry back', () => {

@@ -1,10 +1,9 @@
-# Puts the branch "test" on the test website, a few minutes after something was merged into it. Visitors never see it: truescale.earth is a website of its own, made from "main" by publish.yml.
-# How work gets there and from there into the game: docs/TEST_SITE.md. It uses the same two Cloudflare secrets as publish.yml, and without them it only builds and tests.
+# Builds the branch "test" for the test website, after each push to it. test-online.yml then puts it online. Visitors never see it: truescale.earth is a website of its own, made from "main" by publish.yml.
+# How work gets there and from there into the game: docs/TEST_SITE.md. This runs what is on "test", so it gets no key of any kind.
 name: Test website
 on:
   push:
     branches: [test]
-  workflow_dispatch:
 permissions:
   contents: read
 env:
@@ -15,7 +14,7 @@ concurrency:
   cancel-in-progress: true        # only the newest one counts
 jobs:
   build:
-    if: github.ref == 'refs/heads/test' && !github.event.repository.fork
+    if: "!github.event.repository.fork"
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -28,65 +27,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build && node tools/apply-places.mjs after
-      - run: node tools/cloudflare.mjs dist "$RUNNER_TEMP/unused.json" --test && tar -cf "$RUNNER_TEMP/site.tar" -C dist .
       - uses: actions/upload-artifact@v7
         with:
           name: test-site
-          path: ${{ runner.temp }}/site.tar
+          path: dist
           retention-days: 1
-  tests:                          # beside it, so that a failing test is seen and the website can still be looked at
-    if: github.ref == 'refs/heads/test' && !github.event.repository.fork
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci --ignore-scripts && npm run build
-      - run: npm test
-      - run: npm run check -- --no-rides --as-on-main
-        if: ${{ !cancelled() }}
-  online:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - id: key
-        env:
-          KEY: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: if [ -n "$KEY" ]; then echo there=true >> "$GITHUB_OUTPUT"; else echo "No key for Cloudflare, so there is no test website."; fi
-      - uses: actions/checkout@v7
-        if: steps.key.outputs.there
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        if: steps.key.outputs.there
-        with:
-          node-version: 22
-      - uses: actions/download-artifact@v8
-        if: steps.key.outputs.there
-        with:
-          name: test-site
-          path: ${{ runner.temp }}/packed
-      - run: mkdir "$RUNNER_TEMP/site" && tar -xf "$RUNNER_TEMP/packed/site.tar" -C "$RUNNER_TEMP/site" && node tools/cloudflare.mjs "$RUNNER_TEMP/site" "$RUNNER_TEMP/wrangler.json" --test && npm install --prefix "$RUNNER_TEMP/tool" --no-save --ignore-scripts wrangler@4.177.0
-        if: steps.key.outputs.there
-      # the address on workers.dev names the account, so it stays out of the public log
-      - if: steps.key.outputs.there
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          WRANGLER_SEND_METRICS: false
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/told.json
-        shell: bash
-        run: cd "$RUNNER_TEMP" && tool/node_modules/.bin/wrangler deploy --config wrangler.json 2>&1 | sed -E 's/[a-z0-9-]+\.workers\.dev/(account).workers.dev/g'
-      - if: steps.key.outputs.there
-        shell: bash               # is it really this version that answers?
-        run: |
-          at=$(jq -r 'select(.type == "deploy") | .targets[]? | select(endswith(".workers.dev"))' "$RUNNER_TEMP/told.json" | head -1); [ -n "$at" ] || { echo "The upload named no address"; exit 1; }
-          for i in {1..20}; do curl -sf "$at/news.json" | grep -q "Test ${GITHUB_SHA:0:8}" && { echo "Test ${GITHUB_SHA:0:8} is on the test website"; exit 0; }; sleep 10; done
-          echo "The test website doesn't show this version"; exit 1

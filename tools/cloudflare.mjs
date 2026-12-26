@@ -2,7 +2,7 @@
 // Gets the built website ready for Cloudflare, so that it behaves there as it does on GitHub Pages. The game notices that a new map is online by a file that is missing or newer than
 // itself. So a missing file has to be answered with 404 and never with the start page, and every file has to carry the date of its version, which Cloudflare leaves out by itself.
 // It is a Worker without a program: files only, for which Cloudflare sets no limit of traffic or visits and sends no bill.
-// usage: node tools/cloudflare.mjs <folder of the built website> <settings.json to write> [--test]        used by .github/workflows/publish.yml, and with --test by test-site.yml
+// usage: node tools/cloudflare.mjs <folder of the built website> <settings.json to write> [--test]        used by .github/workflows/publish.yml, and with --test by test-online.yml
 // The test website is a Worker of its own (docs/TEST_SITE.md), so nothing that happens there can touch the one that visitors see. No search engine shall list it, whatever its address
 import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';

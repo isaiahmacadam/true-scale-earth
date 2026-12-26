@@ -17,8 +17,9 @@ test('the test website is a place of its own that no search engine lists, and th
     assert.equal(prepare(dir).name, 'true-scale-earth'); assert.doesNotMatch(readFileSync(join(dir, '_headers'), 'utf8').split('\n\n')[0], /noindex/);
     assert.equal(prepare(dir, undefined, true).name, 'true-scale-earth-test'); assert.match(readFileSync(join(dir, '_headers'), 'utf8').split('\n\n')[0], /^\/\*\n[\s\S]*X-Robots-Tag: noindex$/);
   } finally { rmSync(dir, { recursive: true }); }
-  const y = readFileSync(new URL('../.github/workflows/test-site.yml', import.meta.url), 'utf8'), live = readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf8');
-  assert.match(y, /branches: \[test\]/); assert.match(y, /github\.ref == 'refs\/heads\/test'/); assert.match(y, /cloudflare\.mjs [^\n]* --test/); assert.match(live, /github\.ref == 'refs\/heads\/main'/); assert.doesNotMatch(live, /--test/);
+  const y = readFileSync(new URL('../.github/workflows/test-site.yml', import.meta.url), 'utf8'), up = readFileSync(new URL('../.github/workflows/test-online.yml', import.meta.url), 'utf8'), live = readFileSync(new URL('../.github/workflows/publish.yml', import.meta.url), 'utf8');
+  assert.match(y, /branches: \[test\]/); assert.doesNotMatch(y, /secrets\./, 'what is on test runs here, so no key'); assert.match(up, /ref: main\n/); assert.match(up, /cloudflare\.mjs [^\n]* --test && jq -e '\.name == "true-scale-earth-test"'/);
+  for (const only of [/workflow_run\.event == 'push'/, /workflow_run\.head_branch == 'test'/, /head_repository\.full_name == github\.repository/]) assert.match(up, only); assert.match(live, /github\.ref == 'refs\/heads\/main'/); assert.doesNotMatch(live, /--test/);
 });
 test('the files of the city lie once more in a folder named after their map', () => {
   const dir = mkdtempSync(join(tmpdir(), 'cf-'));
