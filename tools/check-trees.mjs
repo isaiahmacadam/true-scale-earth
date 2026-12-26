@@ -3,7 +3,8 @@
 // tree both ways, where the change happens on a slow and on a fast computer, over the year, with the sun behind, beside and in front of it, under clouds
 // and from a plane. It compares how much of the view they fill, how bright they are and what colour. One tree at a time, so that none shades another.
 // usage: npm run build, then: node tools/check-trees.mjs [picture.jpg]        about 3 minutes without a graphics card. Needs Playwright, like tools/views.mjs
-// SWAP=high (or another level) compares the picture, the middle of the change and the model at the same distance, for every variant.
+// SWAP=high (or another level) compares picture, halfway and model at a fixed distance for each variant.
+// The first five sets of three rows cover a 14 m change, the next five cover 39.5 m in flight.
 import { SHAPES, VARIANTS } from '../src/world/trees.js';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
@@ -48,30 +49,32 @@ async function measure(cases) {
     // between towers: 45% of the sky is open, the roofs around end 60 m above the ground, and their walls hardly throw any light back
     const { uMaps, uShade, uStrip, uSunCol, uGround } = g.U, open = [uMaps.value, uShade.value, uStrip.value], small = (...of) => { const t = new uGround.value.constructor(...of); t.needsUpdate = true; return t; };
     const closed = [small(new Uint8Array([115, 0, 0, 0]), 1, 1), small(new Float32Array([.03, Z + 60]), 2, 1, uGround.value.format, THREE.FloatType), uStrip.value.clone().set(1, .5, .25, .5)], between = (maps) => { [uMaps.value, uShade.value, uStrip.value] = maps; };
-    let level; for (const [line, [quality, day, light, from]] of CASES.entries()) {
+    let level; for (const [line, [quality, day, light, from, width]] of CASES.entries()) {
       if (quality !== level) {
         g.set('quality', level = quality);
         if (swap && g.pace.name !== level) throw Error(`Asked for ${level}, got ${g.pace.name}`);
         if (level === 'ultra') for (let n = 0; !g.ultra?.live; n++) { if (n === 500) throw Error('Ultra did not start'); await new Promise(r => setTimeout(r, 20)); }
         for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); }
         g.shown?.end(); T.first.instanceCount = 0;      // draw the pools below, without the lists made for the street
-        if (swap && T.band) T.band.value = 14;
       }
+      if (swap && T.band) T.band.value = width;
       const pools = T.near.flat();
       const [hour, cloud, off, shade] = LIGHTS[light], far = from === 'plane' ? 200 : 62 * T.reach - 7, tilt = from === 'plane' ? .7 : 0; between(open); Object.assign(sky, { hour, day, cloud, rain: 0 }); sky.rt = null; sky.update(0, true); if (shade) { sky.sun.intensity = 0; uSunCol.value.setScalar(0); between(closed); } T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       TREES.forEach(([s, , h, name], i) => {
         const sun = g.U.uSun.value, a = Math.atan2(sun.z, sun.x) + off * Math.PI / 180;
         if (swap) {
           // Keep the eye, light, tree and wind still. Move the line between the two forms past the root.
-          const [o, m] = lots[i], [x, y, z] = o, angle = from * Math.PI / 180, range = (T.full?.far ?? 62 * T.reach) - 7;
+          // In flight the drone can have models further out than on the street, even on a phone.
+          const [o, m] = lots[i], [x, y, z] = o, angle = from * Math.PI / 180, reach = T.full?.far ?? 62 * T.reach;
+          const range = (width > 14 ? Math.max(62, reach) : reach) - width / 2;
           // Aim above the root. Allow room for tall trees when the camera would be among their branches.
           const rise = from ? h * .53 : 1.7, side = Math.max(h * 1.4, Math.sqrt(Math.max(0, range ** 2 - (rise * Math.cos(angle)) ** 2)) - rise * Math.sin(angle));
           const up = rise + side * Math.sin(angle), flat = side * Math.cos(angle);
           cam.position.set(x - flat * Math.cos(a), z + up, -y - flat * Math.sin(a)); g.U.uEye.value.copy(cam.position);
           cam.aspect = 1; cam.fov = 2 * Math.atan(h * .8 / side) * 180 / Math.PI; cam.updateProjectionMatrix(); cam.lookAt(x, z + h * .53, -y); cam.updateMatrixWorld(true);
           for (const p of pools) p.begin(); T.plant(o); for (const p of pools) p.end(); m.visible = true;
-          const views = [0, 7, 14].map((by, j) => { T.reachU.value = Math.hypot(flat, up) + by; return seen(i, line * 3 + j); });
-          m.visible = false; rows.push([name, day, light, from, ...views]); return;
+          const views = [0, width / 2, width].map((by, j) => { T.reachU.value = Math.hypot(flat, up) + by; return seen(i, line * 3 + j); });
+          m.visible = false; rows.push([name, day, light, from, width, ...views]); return;
         }
         const flat = far * Math.cos(tilt); cam.position.set(X - flat * Math.cos(a), Z + 1.7 + far * Math.sin(tilt), -Y - flat * Math.sin(a)); g.U.uEye.value.copy(cam.position);
         const aim = (mid, half) => { cam.aspect = W / H; cam.fov = 2 * Math.atan(h * half / far) * 57.3; cam.updateProjectionMatrix(); cam.lookAt(X, Z + h * mid, -Y); cam.updateMatrixWorld(true); }, low = from === 'street' && level === 'low' && FREE[s & 7];
@@ -82,7 +85,7 @@ async function measure(cases) {
         const [r, b] = [near, card].map(([r, g, b, n]) => [(r * .3 + g * .59 + b * .11) / n + 10, (g / n + 10) / (r / n + 10), (g / n + 10) / (b / n + 10)]); rows.push([name, day, light, from, level, card[3] / near[3], b[0] / r[0], b[1] / r[1], r[0] - 10, b[0] - 10, ...[near, card].map(([r, g, b]) => r > g * 1.1 && b < g * .95), bark && [bark, far_].map(([r, g, b, n]) => (r * .3 + g * .59 + b * .11) / n + 10), b[2] / r[2]]);
       });
     }
-    return { rows, picture: sheet.toDataURL('image/jpeg', .85) };
+    return { rows, adjustable: !!T.band, picture: sheet.toDataURL('image/jpeg', .85) };
   }, [swap ? kinds : TREES, swap ? SHAPES.map(s => s.tall) : TALL, LIGHTS, cases, FREE, swap]);
   await browser.close(); return result;
 }
@@ -90,18 +93,20 @@ if (swap) await change(); else await endpoints();
 
 async function change() {
   const angles = [[205, 'sun ahead', 0], [15, 'clouds', 0], [103, 'shade', 40], [290, 'sun behind you', 60], [205, 'sun beside', 82]];
-  const { rows, picture } = await measure(angles.map(row => [swap, ...row])); server.close();
-  if (!rows.length || rows.length !== angles.length * VARIANTS.length) throw Error('Missing views of the change');
+  const cases = [14, 39.5].flatMap(width => angles.map(row => [swap, ...row, width]));
+  const { rows, picture, adjustable } = await measure(cases); server.close();
+  if (!rows.length || rows.length !== cases.length * VARIANTS.length) throw Error('Missing views of the change');
+  if (!adjustable) console.log('This build always changes over 14 m. On the 39.5 m approach it finishes before halfway.');
   if (process.argv[2]) writeFileSync(process.argv[2], Buffer.from(picture.split(',')[1], 'base64'));
   const stats = ([r, g, b, n, x, y, xx, yy]) => [n, (.3 * r + .59 * g + .11 * b) / n + 10, (g + 10 * n) / (r + 10 * n), (g + 10 * n) / (b + 10 * n),
     Math.sqrt(xx / n - (x / n) ** 2), Math.sqrt(yy / n - (y / n) ** 2), x / n, y / n];
-  for (const [name, day, light, angle, card, middle, model] of rows) {
+  for (const [name, day, light, angle, width, card, middle, model] of rows) {
     const a = stats(card), b = stats(model), m = stats(middle), want = stats(card.map((v, k) => (v + model[k]) / 2));
     // Both ends must agree in size, centre, colour and cover. Halfway, each form should contribute half its light and cover.
     const ratios = a.slice(0, 6).map((v, i) => v / b[i]), shift = Math.hypot((a[6] - b[6]) / b[4], (a[7] - b[7]) / b[5]);
     const error = Math.max(...m.slice(0, 6).map((v, i) => Math.abs(v / want[i] - 1)));
     const ok = ratios.every((v, i) => { const [lo, hi] = [COVER, LIGHT, COLOUR, BLUE, [.75, 1.25], [.75, 1.25]][i]; return v >= lo && v <= hi; }) && shift <= .5 && error <= .08;
-    console.log(`${ok ? 'ok   ' : 'WRONG'} ${name} day ${day}, ${light}, ${angle}°: cover, light, green/red, green/blue, width, height ×${ratios.map(v => v.toFixed(2)).join(' ')}, centre off by ${shift.toFixed(2)} spreads, halfway error ${(error * 100).toFixed(1)}%`);
+    console.log(`${ok ? 'ok   ' : 'WRONG'} ${name} day ${day}, ${light}, ${angle}°, ${width} m: cover, light, green/red, green/blue, width, height ×${ratios.map(v => v.toFixed(2)).join(' ')}, centre off by ${shift.toFixed(2)} spreads, halfway error ${(error * 100).toFixed(1)}%`);
     if (!ok) process.exitCode = 1;
   }
 }
