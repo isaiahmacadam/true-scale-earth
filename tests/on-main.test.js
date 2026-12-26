@@ -33,3 +33,12 @@ test('only what is shown of a place goes over to the version it is compared with
 test('a check inside the check that breaks off says so by its name, so nothing excuses it', () => {
   const t = readFileSync('tools/check.mjs', 'utf8'); assert.equal(t.match(/spawnSync\(/g).length, 1, 'every one of them goes through the same line'); assert.match(t, /`\$\{f\} stopped with an error`/); const l = 'WRONG tools/check-images.mjs stopped with an error'; assert.deepEqual(made([l], [l]), [l]);
 });
+
+test('a small move or a tie in a different order is harmless, one extra fault still counts', () => {
+  const at = (x) => `WRONG building at ${x}, -45: 2.4 m higher than the scan`;
+  const old = [at(120), at(124)], moved = [at(122), at(119)];
+  for (const order of [old, old.toReversed()]) {
+    for (const next of [moved, moved.toReversed()]) assert.deepEqual(made(next, order), []);
+    assert.deepEqual(made([...old, at(121)], order), [at(121)]);
+  }
+});

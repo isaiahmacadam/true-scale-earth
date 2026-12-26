@@ -21,7 +21,21 @@ const NEVER = /^WRONG (private:|new libraries|.*stopped with an error)/;
 const fault = (l) => { const f = readFault(l); return f && [f[0].replace(/part # of #/, l.match(/part \d+ of \d+/)?.[0] ?? '$&'), f[1]]; };
 export function made(here, main) {
   const was = new Map(), places = main.map(readPlace).filter(Boolean), same = new Set(main); for (const f of main.map(fault)) if (f) was.set(f[0], Math.max(f[1], was.get(f[0]) ?? 0)); const before = Object.fromEntries(was);
-  return here.filter((l) => { if (NEVER.test(l)) return true; const p = readPlace(l); return !(same.has(l) || (fault(l) && fault(l)[1] <= (before[fault(l)[0]] ?? -1)) || (p && places.some((q) => q.what === p.what && Math.hypot(q.x - p.x, q.y - p.y) <= 3 && p.by <= q.by))); });
+  // A place can explain just one report. At a tie, let a previous match move to another eligible place.
+  const used = new Map();
+  function match(p, seen) {
+    for (const q of places) {
+      if (seen.has(q) || q.what !== p.what || !(p.by <= q.by && Math.hypot(q.x - p.x, q.y - p.y) <= 3)) continue;
+      seen.add(q);
+      if (!used.has(q) || match(used.get(q), seen)) { used.set(q, p); return true; }
+    }
+    return false;
+  }
+  return here.filter((l) => {
+    if (NEVER.test(l)) return true;
+    const p = readPlace(l); if (p) return !match(p, new Set());
+    const f = fault(l); return !(same.has(l) || (f && f[1] <= (before[f[0]] ?? -1)));
+  });
 }
 
 // what is shown of each place, and nothing else, goes over to the version it is compared with: a place that is new there stays out, and its facts stay its own.
