@@ -90,6 +90,8 @@ export class People {
     }
     if (companion) {
       const q = this.add(companion, w, s, p.dir); q.with = p; q.pace = p.pace = min(p.pace, q.child ? 1.05 : q.pace); p.lat = -.36; q.beside = .68;
+      // Start at the same offsets they will aim for, not two random ones.
+      this.join(q, me);
     }
   }
   // Start a new pair in formation, before either of them walks or reacts.
