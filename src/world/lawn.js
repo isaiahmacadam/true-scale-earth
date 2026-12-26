@@ -79,7 +79,7 @@ function patchOf(count) {
 
 export class Lawn {
   constructor(scene, city, terrain, low = false) {
-    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city, terrain); this.known = new Map(); this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
+    this.scene = scene; this.city = city; this.terrain = terrain; this.wear = new Wear(city, terrain); this.known = new Map(); this.feet = new WeakMap(); this.here = []; this.built = 0; this.reach = 1; this.far = { value: REACH }; this.press = { value: new THREE.Vector3() }; this.at = [1e9, 1e9, 0]; this.dir = new THREE.Vector3(); this.seen = new THREE.Vector4(); this.bulbs = null; this.low = low; this.sow(low ? { ...MOWN, blades: BLADES * .4 | 0 } : MOWN);
   }
   // the surface of the blades
   static surface(how = MOWN, far = { value: REACH }, press = { value: new THREE.Vector3() }) {
@@ -126,18 +126,30 @@ export class Lawn {
     s = 0; if (grass && T.land?.at(x, y) == null) { const h = (a, b) => T.ground(x + a, y + b), l = h(-.5, 0), r = h(.5, 0), d = h(0, -.5), u = h(0, .5); if (Math.max(Math.abs(r - l), Math.abs(u - d)) < 1.1) { const up = this.rise(i, j) ?? 0, k = (a, b) => this.rise(i + a, j + b) ?? up; s = [(l + r + d + u) / 4 + .15 + up, r - l + (k(1, 0) - k(-1, 0)) / 2, u - d + (k(0, 1) - k(0, -1)) / 2]; } }
     this.known.set(k, s); return s;
   }
+  // New ground has come, with a tile or with a landmark that lays its own: only the squares on it and right beside it are asked again. All of them anew held up the picture each time a tile came
+  renew() {
+    const { grid, tile } = this.city.man, { built } = this.terrain, news = built.slice(this.built); this.built = built.length; for (const [id, t] of this.city.tiles) if (this.feet.get(t) !== t.foot) { this.feet.set(t, t.foot); const [i, j] = id.split('_'); const x = grid[0] + i * tile, y = grid[1] + j * tile; news.push([x - 1, y - 1, x + tile + 1, y + tile + 1]); }
+    if (news.length) for (const k of this.known.keys()) { const j = ((k + 32768) & 65535) - 32768, i = (k - j) / 65536; if (news.some(([x0, y0, x1, y1]) => i + .5 >= x0 && i + .5 <= x1 && j + .5 >= y0 && j + .5 <= y1)) this.known.delete(k); }
+  }
+  // The squares with grass around the eye, in the order they are drawn: the same ones until it stands on another square metre
+  near(x, y, R) {
+    const X = Math.floor(x), Y = Math.floor(y), l = this.here; if (l.X === X && l.Y === Y && l.R === R) return l; let room = this.how.slack && !this.rush ? 1500 : 1e9; l.length = 0;      // room: so many squares that nobody has looked at yet, or a wide lawn would hold up the picture; the others follow in the next ones
+    for (let i = Math.floor(X - R) - 1; i <= X + R + 2; i++) for (let j = Math.floor(Y - R) - 1; j <= Y + R + 2; j++) { const flat = Math.hypot(i - X, j - Y) - .71; if (flat > R || flat > REACH && !this.known.has(i * 65536 + j) && --room < 0) continue; const s = this.square(i, j); if (s) l.push([i, j, s]); }
+    l.X = room < 0 ? NaN : X; l.Y = Y; l.R = R; return l;
+  }
   update(camera, day, reach = 1) {
     const lush = reach > 1 && !this.low; if (lush !== (this.how === LUSH)) { this.sow(lush ? LUSH : this.mown);      // never on a phone
       this.at[0] = 1e9; }
-    const { x, y: up, z } = camera.position, y = -z, { rings, dir, at, city, how } = this, { slack } = how, R = how.reach * Math.min(1, .35 + .65 * reach); this.wear.update(x, y); if (this.floors !== city.floors || this.known.size > (slack ? 9e4 : 4e4)) { this.known.clear(); this.floors = city.floors; at[0] = 1e9; }
+    const { x, y: up, z } = camera.position, y = -z, { rings, dir, at, city, how } = this, { slack } = how, R = how.reach * Math.min(1, .35 + .65 * reach); this.wear.update(x, y); if (this.known.size > (slack ? 9e4 : 4e4)) { this.known.clear(); this.here.X = NaN; }
+    if (this.floors !== city.floors || this.built !== this.terrain.built.length) { this.renew(); this.floors = city.floors; this.here.X = NaN; at[0] = 1e9; }
     if (day !== this.day) { this.day = day; TURF_AT.uDry.value = dryness(day); TURF_AT.uBloom.value.set(...lawnFlowers(day)); at[0] = 1e9; } this.bulbs?.update(x, y, up, day, reach); camera.getWorldDirection(dir); const high = up - this.terrain.ground(x, y); if (high > R) { for (const r of rings) r.m.visible = false; this.flowers.update(); at[0] = 1e9; return; }
     if (Math.hypot(x - at[0], y - at[1], up - at[2]) < .02 + slack && dir.distanceTo(this.seen) < .002 + slack * .08 && this.version === city.version) return; at[0] = x; at[1] = y; at[2] = up; this.seen.copy(dir); this.version = city.version; this.far.value = R;
     // only the squares in front of the eye: within the angle of the picture's corners, or close enough to lie under it
-    const wide = Math.atan(Math.hypot(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360)) + .06 + slack * .1, cos = Math.cos(Math.min(wide, 1.5)); let room = slack && !this.rush ? 1500 : 1e9; for (const r of rings) r.n = 0;      // room: so many squares that nobody has looked at yet, or a wide lawn would hold up the picture; the others follow in the next ones
-    for (let i = Math.floor(x - R); i <= x + R; i++) for (let j = Math.floor(y - R); j <= y + R; j++) {
-      const a = i + .5 - x, b = j + .5 - y, flat = Math.hypot(a, b); if (flat > R || flat > REACH && !this.known.has(i * 65536 + j) && --room < 0) continue; const s = this.square(i, j); if (!s) continue; const c = s[0] - up, d = Math.hypot(flat, c); if (d > R || d > 1.6 && a * dir.x - b * dir.z + c * dir.y < d * cos - .9 - slack) continue;
+    const wide = Math.atan(Math.hypot(1, camera.aspect) * Math.tan(camera.fov * Math.PI / 360)) + .06 + slack * .1, cos = Math.cos(Math.min(wide, 1.5)); for (const r of rings) r.n = 0;
+    const here = this.near(x, y, R); for (const [i, j, s] of here) {
+      const a = i + .5 - x, b = j + .5 - y, flat = Math.hypot(a, b); if (flat > R) continue; const c = s[0] - up, d = Math.hypot(flat, c); if (d > R || d > 1.6 && a * dir.x - b * dir.z + c * dir.y < d * cos - .9 - slack) continue;
       let q = rings.length - 1; while (q && d - .75 - slack <= how.rings[q]) q--; const ring = rings[q]; if (ring.n >= ring.cap) continue; const turn = ((i * 7 + j * 13) & 3) * Math.PI / 2; ring.cell.array.set([i + .5, j + .5, s[0], turn], ring.n * 4); ring.lie.array.set([s[1], s[2]], ring.n * 2); ring.n++;
     }
-    for (const r of rings) { r.g.instanceCount = r.n; r.m.visible = r.n > 0; for (const [b, k] of [[r.cell, 4], [r.lie, 2]]) { b.clearUpdateRanges(); b.addUpdateRange(0, r.n * k); b.needsUpdate = true; } } this.flowers.update(); if (room < 0) at[0] = 1e9;
+    for (const r of rings) { r.g.instanceCount = r.n; r.m.visible = r.n > 0; for (const [b, k] of [[r.cell, 4], [r.lie, 2]]) { b.clearUpdateRanges(); b.addUpdateRange(0, r.n * k); b.needsUpdate = true; } } this.flowers.update(); if (here.X !== here.X) at[0] = 1e9;      // not all of them yet
   }
 }
