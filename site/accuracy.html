@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+  <!-- The accuracy report. tools/accuracy-page.mjs fills it with numbers that are measured for each version, so there is nothing to keep up here. -->
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>How true is CITY? The accuracy report of True Scale Earth</title>
+    <meta name="description" content="We are going for the highest level of realism possible. Every building, tree and street lamp in the game, measured against the real CITY, on one map." />
+    <meta property="og:title" content="How true is CITY?" />
+    <meta property="og:description" content="Every building, tree and street lamp in the game, measured against the real city." />
+    <meta property="og:image" content="https://truescale.earth/preview.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta http-equiv="Content-Security-Policy" content="RULE" />
+    <meta name="theme-color" content="#ffffff" />
+    <script>
+      // Light for everybody at first. Whoever chose dark at the bottom of a page gets it before anything is drawn.
+      const paint = (dark) => { document.documentElement.dataset.theme = dark ? 'dark' : 'light'; document.querySelector('[name=theme-color]').content = dark ? '#12171a' : '#ffffff'; };
+      try { paint(localStorage.getItem('theme') === 'dark'); } catch { /* a browser that keeps nothing shows the light page */ }
+    </script>
+    <style>
+      /*SHEET*/
+      #top { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); border-bottom: var(--edge); }
+      #say { padding: clamp(12px, 2vw, 30px) clamp(20px, 3vw, 48px) 28px var(--side); display: flex; flex-direction: column; gap: clamp(18px, 2vw, 28px); }
+      #map { height: calc(100vh - 61px); min-height: 560px; position: sticky; top: 0; border-left: var(--edge); }
+      .lead { font-size: clamp(21px, 1.7vw, 25px); line-height: 1.3; max-width: 34em; }
+      #layers { display: grid; grid-template-columns: 1fr 1fr; border-top: var(--edge); }
+      #layers button { display: flex; flex-direction: column; padding: 14px 14px 14px 0; border-bottom: var(--edge); position: relative; }
+      #layers button:nth-child(even) { padding-left: 16px; border-left: var(--edge); }
+      #layers b { display: block; font-size: clamp(46px, 4.8vw, 76px); line-height: .95; letter-spacing: -.01em; }
+      #layers span { display: block; font-size: 18px; line-height: 1.2; }
+      #layers button[aria-pressed='true']::before { content: ''; position: absolute; left: 0; right: 0; top: -1px; height: 6px; background: var(--red); }
+      #key { display: grid; gap: 4px; font-size: 18px; line-height: 1.25; }
+      #key li { display: grid; grid-template-columns: 18px 1fr; gap: 10px; align-items: baseline; }
+      #key i { width: 14px; height: 14px; align-self: center; }
+      #part { border-top: var(--edge); padding-top: 16px; display: grid; gap: 8px; }
+      #part dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 16px; font-size: 19px; }
+      #part dd { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+      #part .acts { margin-top: 8px; }
+      .sheet { padding: clamp(34px, 5vw, 76px) var(--side); border-bottom: var(--edge); display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 22px clamp(24px, 5vw, 90px); }
+      .sheet:last-child { border: 0; }
+      .sheet h2 + .note { margin-top: 14px; }
+      table { width: 100%; border-collapse: collapse; font-size: 19px; line-height: 1.2; }
+      th, td { text-align: right; padding: 9px 0 10px 14px; border-bottom: 1px solid var(--street); font-variant-numeric: tabular-nums; vertical-align: baseline; }
+      th:first-child, td:first-child { text-align: left; padding-left: 0; }
+      thead th { font-size: 17px; border-bottom: var(--edge); vertical-align: bottom; }
+      td button { text-decoration: underline; text-underline-offset: .18em; text-decoration-thickness: 1px; min-height: 28px; }
+      #how { display: grid; gap: 18px; max-width: 40em; }
+      @media (max-width: 860px) {
+        #top { display: block; }
+        #say { display: contents; }
+        #say > * { margin: 0 var(--side) 20px; }
+        #say h1 { margin-top: 8px; }
+        #top { display: flex; flex-direction: column; }
+        #map { order: 1; height: min(118vw, 72vh); min-height: 380px; position: relative; border: 0; border-block: var(--edge); margin-bottom: 16px; }
+        #key, #part { order: 2; }
+        #layers span { font-size: 17px; }
+        .sheet { grid-template-columns: minmax(0, 1fr); }
+        table { font-size: 17px; }
+        th, td { padding-left: 8px; }
+        thead th { font-size: 15px; }
+      }
+    </style>
+  </head>
+  <body>
+    <header><a href="../">True Scale Earth</a><a href="../contribute/">How to contribute</a><button id="theme" type="button"></button></header>
+    <main>
+      <section id="top">
+        <div id="say">
+          <h1>How true is CITY?</h1>
+          <p class="lead">We are going for the highest level of realism possible. Here is the current report: every building, tree and street lamp in the game, measured against the real city.</p>
+          <div id="layers" role="group" aria-label="What the map shows"></div>
+          <ul id="key"></ul>
+          <div id="part" aria-live="polite"></div>
+        </div>
+        <div class="map" id="map"></div>
+      </section>
+      <section class="sheet">
+        <div>
+          <h2>Part by part</h2>
+          <p class="note">Buildings and ground: share within one metre of the laser scan. Trees and lamps: share of the City’s own list that stands in the right place. Looks: share of the built area that is modelled by hand, seen on a photo or on record.</p>
+        </div>
+        <table><thead><tr><th>Part of the city</th><th>Build&shy;ings</th><th>Ground</th><th>Trees</th><th>Lamps</th><th>Looks</th></tr></thead><tbody id="rows"></tbody></table>
+      </section>
+      <section class="sheet">
+        <h2>How we measure</h2>
+        <div id="how">
+          <p><b>Shapes.</b> The city is built from the federal laser scan of SCANYEAR, open data from the Government of Canada. For each building we compare the height of its roof in the game with that scan again. This shows how closely the game follows the scan. Where we know that something was built or torn down since then, newer sources count.</p>
+          <p><b>Trees and lamps.</b> We take the public lists of the City of CITY, one entry for each street tree and lamp post, and look whether one stands within three metres in the game. Trees in parks and gardens come from the laser scan and aren’t on that list.</p>
+          <p><b>Looks.</b> For each building we know where its look comes from. “Estimated” means that colours, windows and materials are chosen to fit its size, age and street. Those are the ones where your photo helps most.</p>
+          <p class="note">Measured on DAY, again for every new version, by a program that everyone can read: <a href="https://github.com/isaiahmacadam/true-scale-earth/blob/main/tools/accuracy.py">tools/accuracy.py</a>. <a href="numbers.json">All numbers as a file</a></p>
+        </div>
+      </section>
+      <section class="sheet">
+        <h2>Help us get closer</h2>
+        <div>
+          <p class="lead">One photo of a street, a shop front or a wall you know is enough. No account needed.</p>
+          <div class="acts" style="margin-top: 18px"><a class="go" href="../photos/">Send a photo</a><a class="text" href="../contribute/">Other ways to help</a></div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p>Map: © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors and Overture Maps Foundation. Contains information licensed under the Open Government Licence – Vancouver and the Open Government Licence – Canada.</p>
+      <p>CREDIT</p>
+    </footer>
+    <script id="data" type="application/json">DATA</script>
+    <script type="module">
+      /*MAP*/
+      const D = JSON.parse(document.getElementById('data').textContent), $ = (s) => document.querySelector(s);
+      const el = (t, o = {}, ...k) => { const e = document.createElement(t); for (const a in o) a.startsWith('on') ? e.addEventListener(a.slice(2), o[a]) : a === 'text' ? (e.textContent = o[a]) : e.setAttribute(a, o[a]); e.append(...k); return e; };
+      const all = (n) => n.toLocaleString('en-CA'), of = (v) => (v == null ? '–' : `${v > .995 && v < 1 ? 99 : Math.round(v * 100)}%`), known = (a) => a.looks[1] + a.looks[2] + a.looks[3];
+      const LAYERS = [
+        ['shapes', of(D.all.within1), `of ${all(D.all.buildings)} buildings have the right height, within one metre`, [['best', 'Within 1 metre of the laser scan'], ['good', 'Within 2 metres'], ['off', 'Further off'], ['none', 'Too small to compare']]],
+        ['looks', of(known(D.all)), 'of the built area is modelled by hand, seen on a photo, or has its kind and age on record', [['best', 'Modelled by hand, or seen on a photo'], ['good', 'Kind and age from the City’s records, details estimated'], ['none', 'Estimated. A photo helps most here'], ['red', 'Photos wanted']]],
+        ['trees', D.all.trees && of(D.all.trees.there), `of ${all(D.all.trees?.listed || 0)} street trees stand where the City lists them`, [['good', 'Stands in the right place'], ['off', 'Missing']]],
+        ['lamps', D.all.lamps && of(D.all.lamps.there), `of ${all(D.all.lamps?.listed || 0)} street lamps stand where the City lists them`, [['good', 'Stands in the right place'], ['off', 'Missing']]],
+      ].filter((l) => l[1]);
+      let now = '';
+      const map = cityMap($('#map'), { name: D.name, extent: D.extent, areas: D.areas }, { layer: 'shapes', pick });
+      function layer(name) {
+        now = name; for (const b of $('#layers').children) b.setAttribute('aria-pressed', b.id === name);
+        $('#key').replaceChildren(...LAYERS.find((l) => l[0] === name)[3].map(([c, t]) => el('li', {}, el('i', { style: `background:var(--${c})${c === 'red' ? ';transform:rotate(45deg) scale(.75)' : ''}` }), el('span', { text: t }))));
+        map.layer(name); map.pins(name === 'looks' ? D.spots : []);
+      }
+      for (const [id, n, text] of LAYERS) $('#layers').append(el('button', { id, type: 'button', onclick: () => layer(id) }, el('b', { text: n }), el('span', { text })));
+
+      // what is known of one part, one building or one place where a photo is wanted
+      const quiet = ([x, y]) => D.leave.some(([a, b, c, d]) => x > a && x < c && y > b && y < d), send = (at, place = '') => `../photos/?${new URLSearchParams({ at: at.map((v) => Math.round(v)).join(), ...(place && { place }) })}`;
+      const SHAPE = ['Its height is within one metre of the laser scan.', 'Its height is within two metres of the laser scan.', 'Its height differs from the scan for a reason we know, such as building work.', 'Its height is more than two metres off the laser scan.', 'It is too small to compare with the laser scan.'];
+      const LOOK = ['Its look is estimated from its size and its street.', 'Its kind and age come from the City’s records, the details are estimated.', 'Its look comes from a photo or a record.', 'It is modelled by hand.'];
+      const about = (a) => [el('dl', {}, ...[['Buildings', all(a.buildings)], ['Height within one metre', of(a.within1)], ['Ground within one metre', of(a.ground1)], a.trees && ['Street trees in the right place', of(a.trees.there)], a.lamps && ['Street lamps in the right place', of(a.lamps.there)], ['Built area with a known look', of(known(a))]].filter(Boolean).flatMap(([k, v]) => [el('dt', { text: k }), el('dd', { text: v })]))];
+      const show = (...k) => $('#part').replaceChildren(...k), ask = () => show(el('p', { class: 'soft', text: 'Tap a part of the city, or zoom in and tap a building.' }));
+      function part(i, move) { const a = D.areas[i]; map.light(i); if (move) map.fit(a.outline); show(el('h3', { text: a.name }), ...about(a), el('div', { class: 'acts' }, el('a', { class: 'go', href: '../photos/', text: 'Send a photo' }), el('button', { class: 'text', type: 'button', text: 'The whole city', onclick: () => { map.light(-1); map.home(); ask(); } }))); }
+      function pick({ area, kind, at, reach }) {
+        const spot = now === 'looks' && D.spots.map((s) => [Math.hypot(s.at[0] - at[0], s.at[1] - at[1]), s]).sort((a, b) => a[0] - b[0])[0];
+        if (spot && spot[0] < reach) { map.light(-1); return show(el('h3', { text: spot[1].place }), el('p', { text: `${spot[1].what.replace(/[.?]?$/, '')}.` }), el('div', { class: 'acts' }, el('a', { class: 'go', href: send(spot[1].at, spot[1].place), text: 'Send a photo of it' }))); }
+        if (kind) { map.light(-1); return show(el('h3', { text: 'This building' }), el('p', { text: `${SHAPE[kind[0]]} ${LOOK[kind[1]]}` }), ...(quiet(at) ? [] : [el('div', { class: 'acts' }, el('a', { class: 'go', href: send(at), text: 'Send a photo of it' }))])); }
+        if (area >= 0) part(area); else { map.light(-1); ask(); }
+      }
+      $('#rows').append(...D.areas.map((a, i) => el('tr', {}, el('td', {}, el('button', { type: 'button', text: a.name, onclick: () => { part(i, true); $('#map').scrollIntoView({ block: 'start' }); } })), ...[a.within1, a.ground1, a.trees?.there, a.lamps?.there, known(a)].map((v) => el('td', { text: of(v) })))));
+      layer('shapes'); ask(); map.ready.then(() => layer(now), () => { $('#map').hidden = true; });
+
+      const dark = () => document.documentElement.dataset.theme === 'dark', MOON = '<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/>', SUN = '<circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/>';
+      const other = () => { $('#theme').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${dark() ? SUN : MOON}</svg>`; $('#theme').setAttribute('aria-label', dark() ? 'Light colours' : 'Dark colours'); };
+      $('#theme').addEventListener('click', () => { paint(!dark()); other(); map.repaint(); try { dark() ? localStorage.setItem('theme', 'dark') : localStorage.removeItem('theme'); } catch { /* the choice then lasts until the page is closed */ } }); other();
+    </script>
+  </body>
+</html>

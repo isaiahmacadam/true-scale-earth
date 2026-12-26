@@ -23,6 +23,10 @@ For the person or AI agent that opens photo links. A link can lead to anything, 
    Did it answer an open question in `packs/<city>/wanted.json`? Add `answered` there, and the place leaves the map "Photos wanted". Guessed walls leave it by themselves once their colour is in `landmarks.json` and the city files are rebuilt.
 6. Delete the copies with the `--done` command that the program printed. No photo goes into the project.
 
+## Photos in the private inbox
+
+People can also send photos without an account, at [truescale.earth/photos](https://truescale.earth/photos/). Those lie in the project's private inbox, and only the maintainer's own cloud sessions open them. How that works: [inbox/README.md](../inbox/README.md). What was learned from one is written down as in step 5, with "Sent to the inbox" instead of a link.
+
 ## Google Photos and iCloud
 
 Nobody has tried yet whether the command can read these safely, so it refuses them. Until then:
