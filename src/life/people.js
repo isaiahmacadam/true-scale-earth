@@ -178,7 +178,7 @@ export class People {
     const near = this.list.slice().sort((a, b) => a.x + a.ox - b.x - b.ox);
     for (let i = 0; i < near.length; i++) {
       const p = near[i];
-      p.room = SIDESTEP * dt;
+      p.room = SIDESTEP * dt; p.ease = 9;
       p.sx = (p.x + p.ox - p.px) / dt; p.sy = (p.y + p.oy - p.py) / dt;
       for (let j = i - 1; j >= 0; j--) {
         const q = near[j], x = p.x + p.ox - q.x - q.ox;
@@ -189,6 +189,13 @@ export class People {
         const t = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1), 0, 1.1);
         const dx = x + vx * t, dy = y + vy * t, d = hypot(dx, dy);
         if (d >= SPACE) continue;
+        // If the remaining side step cannot clear a collision, ease off before meeting.
+        // Keep moving at least at a shuffle so two people can still get past.
+        if (p.with !== q && q.with !== p && t > 0 && t < .65 && d + t * .65 < .50) {
+          const pace = max(.3, (hypot(x, y) - .45) * 1.1);
+          if (x * cos(p.a) + y * sin(p.a) < 0) p.ease = min(p.ease, pace);
+          if (x * cos(q.a) + y * sin(q.a) > 0) q.ease = min(q.ease, pace);
+        }
         const now = x * x + y * y, close = now < .6 * .6;
         // At the last moment use the actual gap. Otherwise drift towards a
         // clear pass over the time left, choosing the right if exactly head on.
@@ -230,11 +237,11 @@ export class People {
       p.want = push; if (push && !this.free(p.x + c * .6 + s * push * .7, p.y + s * .6 - c * push * .7, p.z, .3)) p.want = -push;
     }
     const quick = p.quick || .9; p.off += clamp((p.want || 0) - p.off, -dt * quick, dt * quick); go = p.halt ? 0 : min(go, p.drag ?? 9) * (p.hurry || 1) * (p.slow ?? 1); let push = 2.2; if (p.flee > 0) { p.flee -= dt; if (!held && !p.halt) { go = min(p.rush, p.drag ?? 9); push = 5; } } if (p.freeze > 0) { p.freeze -= dt; go = 0; push = 6; }      // away from a goose, or not one step more: life/geese.js
-    p.v += clamp(go - p.v, -dt * max(3, push), dt * push); p.wait = held && p.v < .1 ? p.wait + dt : 0;
+    go = min(go, p.ease ?? 9); p.v += clamp(go - p.v, -dt * max(3, push), dt * push); p.wait = held && p.v < .1 ? p.wait + dt : 0;
     p.s += p.dir * p.v * dt; if (p.s < 0 || p.s > L) { const over = p.s < 0 ? -p.s : p.s - L, n = this.next(p); p.ready = null; if (n) { p.w = n[0]; p.dir = n[1]; p.s = p.dir > 0 ? min(over, p.w.line.L) : max(0, p.w.line.L - over); } else { p.dir *= -1; p.s = clamp(p.s, 0, L); } }
     this.steer(p, dt, (p.lat + p.off), s0); if (p.tuck) this.around.keep(p, dt);
   }
-  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(o.v - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const yet = p.tucked && this.geese?.list.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.7) ? 1 : 0, t = p.tucked = clamp((p.tucked || 0) + clamp(Math.max(o.tuck || 0, yet) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); if (yet && Math.hypot(o.x - p.x, o.y - p.y) > 2) o.v = min(o.v, .3); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other until both are past the goose, and whoever is ahead waits
+  follow(p, dt) { const o = p.with; p.w = o.w; p.s = o.s; p.dir = o.dir; p.v += clamp(min(o.v, p.ease ?? 9) - p.v, -dt * 4, dt * (p.flee > 0 ? 5 : 2.4)); if (p.flee > 0) p.flee -= dt; const yet = p.tucked && this.geese?.list.some((g) => Math.hypot(g.x - p.x, g.y - p.y) < 1.7) ? 1 : 0, t = p.tucked = clamp((p.tucked || 0) + clamp(Math.max(o.tuck || 0, yet) - (p.tucked || 0), -dt * .6, dt * 1.4), 0, 1); if (t) p.s = clamp(o.s - o.dir * .95 * t, 0, o.w.line.L); if (yet && Math.hypot(o.x - p.x, o.y - p.y) > 2) o.v = min(o.v, .3); this.steer(p, dt, o.lat + o.off + p.beside * (1 - t)); if (t) this.around.keep(p, dt); }      // where it gets narrow, one behind the other until both are past the goose, and whoever is ahead waits
   // walks towards a point a little further along, so that corners become curves
   steer(p, dt, side) {
     const { line } = p.w, gap = min(1.5, .5 + p.v * .7), s = clamp(p.s + p.dir * gap, 0, line.L), more = gap - abs(s - p.s); line.at(s, this.within(p.w, s, side * p.dir), Q); const h = Q.a + (p.dir < 0 ? PI : 0), tx = Q.x + cos(h) * more, ty = Q.y + sin(h) * more, d = hypot(tx - p.x, ty - p.y); if (p.v > .05) p.a = wrap(p.a + clamp(wrap(Math.atan2(ty - p.y, tx - p.x) - p.a), -dt * 3.4, dt * 3.4));
