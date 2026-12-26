@@ -49,6 +49,14 @@ export async function checkPaths(city = 'vancouver', base = new URL(`../public/d
     for (const [ti, tj] of man.tiles) {
       const id = `${ti}_${tj}`; if (only && !only.includes(id)) continue; got = null; await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href, near: true } }); const g = got; if (!g?.foot || !g.masks) throw new Error(g?.error || `${id} missing exact ground or lawn masks`);
       const top = topmost(g.ground, S), lawn = Uint8Array.from(top, (m) => +GRASS.has(m)); if (!lawn.includes(1)) continue; const r = SOFT * q, spots = new Map(), over = panels(g.paint, S);
+      // A narrow slab can miss the centre yet cover one of the four samples needed by a root.
+      // Only rasterise the finer ground if the mask leaves a gap inside a lawn.
+      let fine;
+      function clear(i, j) {
+        fine ??= topmost(g.ground, S, 4);
+        const row = 4 * S, k = 2 * j * row + 2 * i;
+        return GRASS.has(fine[k]) && GRASS.has(fine[k + 1]) && GRASS.has(fine[k + row]) && GRASS.has(fine[k + row + 1]);
+      }
       for (const [cx, cy] of [[.25, .25], [.75, .25], [.25, .75], [.75, .75]]) {
         const t = { trees: g.trees || [], objs: [] }, town = { tiles: new Map([[id, t]]), man, version: 1, floors: 0, near: () => [t] }, wear = new Wear(town), x = g.x + cx * S, y = g.y + cy * S; wear.update(x, y);
         t.foot = g.foot; t.rim = g.rim; t.masks = g.masks; town.floors++;
@@ -65,7 +73,7 @@ export async function checkPaths(city = 'vancouver', base = new URL(`../public/d
           // The fine mask also has to reject roots right at a paved edge and on a path over a lawn.
           if (!same && m && !over[k]) continue;
           const px = g.x + (i + .5) / q, py = g.y + (j + .5) / q, p = paved(d, wear, px, py), hard = ![4, 9, 32].includes(top[k]); if (m) grass++; else if (hard) paths++; else continue;
-          const root = allowsRoot(d, wear, px, py), bare = same && m && (p > .1 || !nearPanel && !root);
+          const root = allowsRoot(d, wear, px, py), bare = same && m && (p > .1 || !nearPanel && !root && clear(i, j));
           if (bare || same && !m && p < -.1 || (!m || over[k]) && root) {
             const what = bare ? 'bare lawn' : 'grass on paving', key = `${what} ${Math.floor(px / 10)} ${Math.floor(py / 10)}`;
             const o = spots.get(key) || { what, x: px, y: py, on: top[k], n: 0 }; o.n++; spots.set(key, o);
