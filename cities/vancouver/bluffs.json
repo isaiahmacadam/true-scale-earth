@@ -1,5 +1,6 @@
 {
  "_help": "Overgrown bluffs above the beaches. areas: where to look, by hand, west, south, east, north in whole metres. The rest is written by pipeline/bluffs.py and drawn by src/world/bluffs.js. skin: rows of one height for every metre, [y, x of the first, decimetres above the sea...]. shrubs: [x, y, height in metres]. Both hold only differences to what stands before them, see pack() there.",
+ "name": "Overgrown banks above the beaches",
  "source": "Federal laser scan of 2016, https://open.canada.ca/data/en/dataset/7069387e-9986-4297-9f55-0288e9676947, read December 2026: ground, and leaves above it.",
  "guess": "What grows there: willow, alder, hazel, rose and bramble, as on such banks around here. Shrub heights are estimates from the scan. The list caps them at 6 m. The drawing extends each stem below the leaves and uses at least 1.6 m for the whole plant.",
  "areas": [{"name": "Point Grey Road, from the yacht club to Kitsilano", "box": [-4600, -1500, -1900, -700]}, {"name": "West Vancouver, Ambleside to the west edge of the map", "box": [-4000, 4700, -3150, 5100]}, {"name": "West Vancouver, east of Ambleside", "box": [-1500, 4040, -1200, 4220]}],
