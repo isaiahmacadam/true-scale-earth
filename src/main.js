@@ -231,8 +231,10 @@ async function main() {
   // The drawing of the city stays up until the real one can take its place without a jump: enough of it is there and every
   // surface is ready to be drawn. Until then nothing is drawn underneath, which leaves the time to the loading.
   let since = 0, prepared = null, share = 0; const all = () => sites.share === 1 && (playing || city.ready(rider.x, rider.y, 1200) >= .97);
+  // Lines that nobody picked may change, before the first picture and during the ride. Those of the photo mode don't
+  const fewer = () => state.sharp && !picked.sharp && !best ? (lines) => { state.sharp = lines; } : null;
   // Which level and how sharp, tried in pictures that nobody sees: behind the curtain of the start, or all at once between two pictures of a pause
-  function suit() { dpr = pace.settle(probe, () => { applyQuality(); step(.001); }, state.sharp && !picked.sharp && !best ? (lines) => { state.sharp = lines; applyQuality(); } : null); resize(); draw(); }
+  function suit() { dpr = pace.settle(probe, () => { applyQuality(); step(.001); }, fewer()); resize(); draw(); }
   let had = 0; function shine() { if (arrived) way.set('light', .15 * (sites.share - had) / (1.001 - had) + .1 * city.ready(rider.x, rider.y, 1200) + .7 * Math.max(share, since && Math.min(.95, (performance.now() - since) / (until() - since)))); }      // when the time is up the city opens, so time counts too
   // What is far away may still come once the ride has begun, so nobody waits for it later than twelve seconds after the page was opened
   const enough = () => { const now = performance.now(), wait = now - since; return wait > 1300 && (now > 12000 || wait > (wanted || playing ? 2500 : 7000) || all()); }, until = () => Math.max(12000, since + 4000), over = () => performance.now() > until();
@@ -390,7 +392,7 @@ async function main() {
 
   // keep the frame rate steady: sharpness first, then the graphics level. Before drawing, because a new size wipes the picture
   // It also watches while the city around still loads: that takes half a minute, and it is what a first visit looks like.
-  function govern(ms, own) { if (!arrived || intro.on) return; const r = pace.frame(ms, own); if (r === 'level') applyQuality(dpr); else if (r) { dpr = r; resize(); } }
+  function govern(ms, own) { if (!arrived || intro.on) return; const r = pace.frame(ms, own, fewer()); if (r === 'level') applyQuality(dpr); else if (r) { dpr = r; resize(); } }
   // how smoothly the ride runs, one anonymous word for each visit; a program that visits is no player. Not where nothing may be counted, then it isn't even loaded
   let smooth = null; if (counts() && !navigator.webdriver) loaded.then(() => import('./core/smooth.js')).then((m) => { smooth = new m.Smooth(ride); addEventListener('visibilitychange', () => { if (document.hidden) smooth.end(); }); addEventListener('pagehide', () => smooth.end()); }).catch(() => {});
   // the controller works in menus, on the map and in a pause too, so it is read here and not in step()

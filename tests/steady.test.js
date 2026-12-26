@@ -146,3 +146,40 @@ test('with Auto a level that somebody picked is held at an even 30 too, instead 
   const view = [1710, 990, 2], ride = (rate) => { const p = new Pace(LEVELS, { first: 'low', store: keep() }); p.choose(rate); p.use('ultra', ...view, undefined, 1080); live(p, 5, () => 22, view); return p; };
   const p = ride('auto'); assert.ok(p.calm); assert.equal(p.name, 'ultra'); assert.equal(p.steady.at, 1080 / 990); for (let i = 0; i < 330 && p.calm; i++) { p.between(true); if (p.frame(100 / 3) === 'level') p.use('ultra', ...view, p.steady.at, 1080); } assert.ok(!p.calm); assert.ok(!ride(60).calm);
 });
+
+// a computer that was fast enough in the trial before the first picture and is too slow on the ride. `ms`: what a picture takes, by level and sharpness
+const rider = (ms, { sharp = 900, chosen = 'auto', mine = false, rate = 30, view = [1710, 990, 2] } = {}) => {
+  const p = new Pace(LEVELS, { first: 'medium', top: 'medium', least: .66, store: keep() }), moves = [], o = { p, moves, lines: sharp, ms, time: 0 }, use = (at) => p.use(chosen, ...view, at, o.lines), note = () => { const now = `${p.name} ${o.lines}`; if (moves.at(-1)?.[0] !== now) moves.push([now, o.time]); }, fewer = mine ? null : (n) => { o.lines = n; };
+  p.choose(rate); use(); note();
+  o.ride = (seconds, own = 0) => { let n = 0; const end = o.time + seconds; while (o.time < end) { const ms = Math.max(p.gap(), Math.ceil(o.ms(p.name, p.steady.at) / (50 / 3) - 1e-6) * 50 / 3); o.time += ms / 1000; n++; const r = p.frame(ms, own, fewer); if (r === 'level') use(p.steady.at); else if (r) assert.equal(r, p.steady.at); note(); } return n / seconds; };
+  o.pause = () => { let n = 0; while (p.wish && n++ < 9) p.settle((s) => o.ms(p.name, s), () => use(), fewer); note(); return n; }; o.seen = () => moves.map(([m]) => m); return o;
+};
+const SLOW = (l, at) => ({ phone: 12, low: 18, medium: 30 })[l] + 55 * at * at, EASY = (l, at) => 4 + 4 * at * at;
+test('during the ride the 900 lines nobody picked give way to 720 too, once the lightest level has been too slow for five seconds', () => {
+  const r = rider(SLOW); r.ride(60); assert.deepEqual(r.seen(), ['medium 900', 'low 900', 'phone 900', 'phone 720']); assert.equal(r.p.steady.at, 720 / 990); const [, , [, light], [, soft]] = r.moves; assert.ok(soft - light > 5 && soft - light < 8, `${soft - light} seconds`);
+  const was = r.moves.length; r.ride(1800); assert.equal(r.moves.length, was, 'and then nothing changes any more'); assert.ok(!r.p.wish);
+});
+test('a computer that is fast enough, or holds a lighter level, keeps its 900 lines', () => {
+  const fast = rider(EASY); assert.ok(fast.ride(600) > 29); assert.deepEqual(fast.seen(), ['medium 900']);
+  const light = rider((l) => l === 'phone' ? 25 : 60); light.ride(600); assert.deepEqual(light.seen(), ['medium 900', 'low 900', 'phone 900']);
+});
+test('a hiccup costs no lines, not even many of them one by one, and neither does work of the page itself', () => {
+  let n = 0; const r = rider((l) => l === 'phone' ? 25 : 60); r.ride(20); r.ms = () => ++n % 150 === 0 ? 1200 : 25; r.ride(300); r.ms = () => 60; r.ride(3); r.ms = () => 25; r.ride(60); assert.equal(r.lines, 900);
+  const busy = rider(() => 60); busy.ride(60, 40); assert.equal(busy.p.name, 'phone'); assert.equal(busy.lines, 900);
+});
+test('lines and a level that somebody picked stay on the slowest ride, and a window without more than 720 lines has nothing to give', () => {
+  for (const sharp of [720, 900, 1080, 1]) { const r = rider(SLOW, { mine: true, sharp }); r.ride(120); assert.equal(r.lines, sharp); assert.equal(r.p.name, 'phone'); assert.equal(r.p.steady.at, sharp === 1 ? 2 : sharp / 990); }
+  const own = rider(SLOW, { chosen: 'high' }); own.ride(120); assert.deepEqual(own.seen(), ['high 900']); const small = rider(SLOW, { view: [1200, 700, 1] }); small.ride(120); assert.equal(small.lines, 900);
+});
+test('with Auto as frame rate a calm 30 comes before fewer lines', () => {
+  const r = rider(() => 30, { rate: 'auto' }); r.ride(50); assert.ok(r.p.calm); assert.equal(r.lines, 900);
+});
+test('900 lines come back only in a pause, only where they are fast enough again, and only once', () => {
+  const r = rider(SLOW); r.ride(60); r.ms = EASY; r.ride(120); assert.equal(r.lines, 720, 'not during the ride'); assert.ok(r.p.wish); r.pause(); assert.equal(r.moves.at(-1)[0], 'medium 900');
+  r.ms = SLOW; r.ride(60); assert.equal(r.moves.at(-1)[0], 'phone 720'); r.ms = EASY; r.ride(120); r.pause(); r.ride(120); assert.equal(r.lines, 720, 'tried once');
+  const no = rider(SLOW); no.ride(60); no.ms = (l, at) => 5 + 32 * at * at; no.ride(120); assert.ok(no.p.wish); assert.equal(no.pause(), 1); assert.equal(no.lines, 720, 'too slow in the trial');
+  const mine = rider(SLOW); mine.ride(60); mine.ms = EASY; mine.ride(120); mine.p.settle(() => 5, () => mine.p.use('auto', 1710, 990, 2, undefined, 720)); assert.equal(mine.p.lines, 720, 'picked meanwhile'); assert.ok(!mine.p.wish);
+});
+test('a slow stretch that nothing could be done about is over when it is over, and is not counted again later', () => {
+  const s = new Steady(); s.set({ cap: 1, floor: 1, goal: 1000 / 30 }); for (let i = 0; i < 200; i++) s.frame(60); const said = new Set(); for (let i = 0; i < 3000; i++) said.add(s.frame(1000 / 30)); said.delete(undefined); assert.deepEqual([...said], ['more']);
+});
