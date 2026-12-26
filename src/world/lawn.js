@@ -215,7 +215,7 @@ export class Lawn {
     l.X = room < 0 ? NaN : X; l.Y = Y; l.R = R; return l;
   }
   update(camera, day, reach = 1) {
-    const fine = !this.low && U.uLevel.value > 0 && !this.city.waitingForGrass;      // Medium and up
+    const fine = !this.low && U.uLevel.value > 0;      // Medium and up
     TURF_AT.uQuarters.value = fine;
     if (fine !== this.fine) { this.fine = fine; this.feet = new WeakMap(); this.known.clear(); this.here.X = NaN; this.at[0] = 1e9; }
     const lush = reach > 1 && !this.low; if (lush !== (this.how === LUSH)) { this.sow(lush ? LUSH : this.mown);      // never on a phone

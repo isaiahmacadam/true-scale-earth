@@ -19,12 +19,12 @@ const { City } = await import('../src/world/city.js'); hook.deregister();
 const base = new URL('../public/data/vancouver/', import.meta.url), man = JSON.parse(readFileSync(new URL('city.json', base))), id = '-2_17';
 const raw = gunzipSync(readFileSync(new URL('terrain.bin', base))), terrain = parse(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
 const send = globalThis.postMessage, get = globalThis.fetch;
-async function load(fineGrass, masksOnly = false) {
+async function load(fineGrass) {
   let tile;
   try {
     globalThis.postMessage = (o) => { if (o.id === id) tile = o; };
     globalThis.fetch = async (u) => new Response(readFileSync(new URL(u)));
-    await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href, body: false, near: true, fineGrass, masksOnly } });
+    await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href, body: false, near: true, fineGrass } });
   } finally { globalThis.postMessage = send; globalThis.fetch = get; }
   assert.ok(tile && !tile.error, tile?.error);
   return tile;
@@ -32,13 +32,12 @@ async function load(fineGrass, masksOnly = false) {
 await globalThis.onmessage({ data: { init: { terrain, extent: man.extent, sea: man.seaLevel } } });
 const d = await load(true), t = { ref: {}, group: new Group(), trees: [], objs: [] };
 const city = Object.assign(Object.create(City.prototype), { man, tiles: new Map([[id, t]]), floors: 0, near: () => [t], floor() {}, detail() {}, mats: {} });
-city.lawns(true); city.exact(t, d);
+city.exact(t, d);
 
-test('the exact ground brings lawn edges to the city, including after a change from Low', async () => {
+test('the exact ground brings lawn edges to the city on computers and skips them on phones', async () => {
   assert.ok(d.masks instanceof Uint32Array && d.masks.length > 100);
   assert.equal(t.masks, d.masks);
-  const low = await load(false); assert.ok(!low.masks); assert.deepEqual(low.rim, d.rim);
-  const later = await load(true, true); assert.ok(!later.ground); assert.deepEqual(later.masks, d.masks);
+  const phone = await load(false); assert.ok(!phone.masks); assert.deepEqual(phone.rim, d.rim);
 });
 
 test('roots on the west strip and its tile stop at paving, curbs and paths over the lawn', () => {

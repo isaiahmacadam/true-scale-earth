@@ -16,16 +16,16 @@ const { City } = await import('../src/world/city.js'), { tuck } = await import('
 const card = { createBuffer: () => ({}), getParameter() {}, bindVertexArray() {}, bindBuffer() {}, bufferData() {}, bufferSubData() {}, deleteBuffer() {} }, trees = { tileMesh: (l) => ({ geometry: { dispose() {} }, n: l.length / 6 }) };      // a graphics card that takes everything
 const mesh = (o = {}) => ({ pos: new Float32Array(9), nor: new Int8Array(12), mat: new Uint8Array(12), fac: new Uint16Array(12), sty: new Uint8Array(12), col: new Uint8Array(12), idx: new Uint32Array([0, 1, 2]), ...o });
 const none = () => new Float32Array(0);
-function answer({ id, near, body, full, walls }) {
+function answer({ id, near, body, full, walls, fineGrass }) {
   const [i, j] = id.split('_').map(Number), idx = new Uint32Array(6), d = { id, x: i * 400, y: j * 400, bytes: 1 };
-  if (near) Object.assign(d, { ground: tuck(mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) })), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
+  if (near) Object.assign(d, { masks: fineGrass ? new Uint32Array([1, 7]) : undefined, ground: tuck(mesh({ idx: idx.subarray(0, 3), mid: idx.subarray(3), part: new Uint32Array(64), box: new Float32Array(96) })), paint: mesh(), road: new Uint8Array(1), rough: new Uint8Array(1), foot: new Uint8Array(160000).fill(255), fore: null });
   if (body) Object.assign(d, { light: tuck(mesh()), blocks: { at: new Float32Array(4), dim: new Float32Array(4), sty: new Uint8Array(4), tint: new Uint8Array(4), lid: new Uint8Array(4) }, balc: none(), trees: none(), objs: none(), cars: none(), signs: [], walls: none(), roofs: none(), rails: none(), pier: null });
   if (full || walls) d.build = [tuck(mesh())];
   return d;
 }
-function world() {
+function world(phone = false) {
   asked.length = 0; const tiles = []; for (let i = 0; i < 20; i++) tiles.push([i, 0]);
-  const city = new City({ add() {}, remove() {} }, { tiles, grid: [0, 0], extent: [0, 0, 8000, 400], tile: 400, seaLevel: 0 }, '', null, trees, null, card), log = [];
+  const city = new City({ add() {}, remove() {} }, { tiles, grid: [0, 0], extent: [0, 0, 8000, 400], tile: 400, seaLevel: 0 }, '', null, trees, null, card, 3, !phone), log = [];
   const settle = (x, up = 0) => { city.update(x, 200, 0, 0, up); while (asked.length) { const [w, m] = asked.shift(); log.push(m); w.onmessage({ data: answer(m) }); } city.update(x, 200, 0, 0, up); };
   return { city, log, settle, exact: () => city.index.filter((t) => t.near).map((t) => t.i) };
 }
@@ -147,22 +147,30 @@ test('only what changes near the eye, or near the place the title screen shows, 
   city.watch = [5000, 200, 60]; city.news(at(12)); assert.equal(city.version, near + 2); city.news(); assert.deepEqual([city.came, city.version], [all + 4, near + 3], 'what counts for the whole city counts everywhere');
 });
 
-test('Low skips the lawn edges, and changing back fetches just the missing edges', () => {
-  const { city, settle, log } = world(); city.lawns(false); settle(200);
-  assert.ok(log.some((m) => m.near) && log.every((m) => m.fineGrass === false));
-  const tile = city.tiles.get('0_0'), foot = tile.foot, floors = city.floors;
-  const deliver = () => {
-    assert.ok(asked.length);
-    while (asked.length) {
-      const [w, m] = asked.shift();
-      assert.ok(m.masksOnly && m.fineGrass && m.near && !m.body && !m.walls);
-      w.onmessage({ data: { id: m.id, masks: new Uint32Array([1, 7]) } });
+test('the rider keeps the ground and its edges through a change from Low to Medium', async () => {
+  const { U } = await import('../src/core/shared.js'), { Lawn } = await import('../src/world/lawn.js'), { Scene, PerspectiveCamera } = await import('three');
+  const { Litter } = await import('../src/world/litter.js'), { city, settle } = world(), level = U.uLevel.value, map = U.uLitter.value;
+  const l = new Lawn(new Scene(), city, { built: [], ground: () => 0, deck: () => null }), camera = new PerspectiveCamera();
+  try {
+    city.trees = { ...trees, litter: new Litter(false) }; U.uLevel.value = 0; settle(215);
+    const tile = city.tiles.get('0_0'), foot = tile.foot, masks = tile.masks;
+    assert.deepEqual([...masks], [1, 7]);
+    for (const q of [0, 1, 0]) {
+      U.uLevel.value = q; camera.position.set(215 + q, 1.6, -200);
+      city.update(215 + q, 200); l.update(camera, 165);
+      assert.equal(l.fine, !!q); assert.equal(city.here(215 + q, 200, 0), true);
+      assert.equal(city.ready(215 + q, 200, 20), 1); assert.equal(asked.length, 0);
+      assert.equal(tile.foot, foot); assert.equal(tile.masks, masks);
     }
-  };
-  city.lawns(true); city.update(200, 200); assert.ok(city.waitingForGrass);
-  city.lawns(false); deliver(); assert.ok(!tile.masks, 'a late reply after switching back to Low');
-  city.lawns(true); city.update(200, 200); deliver(); city.update(200, 200);
-  assert.equal(asked.length, 0); assert.ok(!city.waitingForGrass);
-  assert.equal(tile.foot, foot); assert.ok(city.floors > floors); assert.deepEqual([...tile.masks], [1, 7]);
-  city.lawns(false); assert.ok(!tile.masks);
+    settle(3000); assert.ok(!tile.foot && !tile.masks);
+    settle(215); assert.ok(tile.masks && tile.masks !== masks);
+  } finally { U.uLevel.value = level; U.uLitter.value = map; }
+});
+
+test('only computers ask for lawn samples, even on Low', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /new City\(.*?, !phone\)/);
+  const { city, log, settle } = world(true); settle(200);
+  assert.ok(log.some((m) => m.near) && log.every((m) => m.fineGrass === false));
+  assert.ok(!city.tiles.get('0_0').masks);
 });

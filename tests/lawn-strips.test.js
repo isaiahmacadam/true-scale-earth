@@ -119,3 +119,14 @@ test('paving over the lawn wins in either drawing order', () => {
     assert.deepEqual([...lawnMasks(foot, p, { a: mat }, { a: order, n: order.length })], [0, 0xcccc]);
   }
 });
+
+test('choosing a higher level on a phone keeps the smaller lawn map', () => {
+  const level = U.uLevel.value, map = U.uLitter.value, litter = new Litter(false);
+  const city = { trees: { litter }, man: { grid: [0, 0], tile: 400 }, tiles: new Map(), near: () => [] };
+  const l = new Lawn(new Scene(), city, { built: [], ground: () => 0, deck: () => null }, true);
+  try {
+    U.uLevel.value = 2; l.update(new PerspectiveCamera(), 165, 1.3);
+    assert.ok(!l.fine && !l.wear.grass);
+    assert.equal(litter.map.image.height, 256 * 5);
+  } finally { U.uLevel.value = level; U.uLitter.value = map; }
+});
