@@ -38,7 +38,7 @@ export class Lent extends Set { constructor(keep = false) { super(); this.keep =
 let asked = null; export const asking = (names, lent) => { asked = names && { names, lent }; };      // for a check: `names` gets every look that somebody asks for, whether it is in the list already or not, and `lent` borrows all of them, also for those who would keep theirs
 const tone = (v) => Math.sqrt(Math.max(0, v)) * 255;
 function number(c, k, lent) {
-  const key = [c[0], c[1], c[2]].map((v) => Math.round(tone(v))).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); if (asked) { asked.names.add(key); ({ lent } = asked); } let i = lent.like.get(key) ?? list.get(key) ?? alike.get(key);
+  const key = [c[0], c[1], c[2]].map((v) => Math.round(tone(v))).join() + '|' + [k[0], k[1], k[2], k[3]].map((v) => Math.round(v * 1e4)).join(); asked?.names.add(key); let i = lent.like.get(key) ?? list.get(key) ?? alike.get(key);
   if (i === undefined) if (free.length || next < MOST) { i = free.pop() ?? next++; list.set(key, i); names[i] = key; users[i] = 0; looks.set([c[0], c[1], c[2], 1, k[0], k[1], k[2], k[3]], i * 8); if (map) map.needsUpdate = true; } else { i = nearest(c, k); if (alike.size >= MISSES) alike.delete(alike.keys().next().value); alike.set(key, i); }      // the oldest one goes: a list that stays full would remember every colour that ever asked
   if (names[i] !== key) lent.like.set(key, i); if (lent.keep) users[i] = -1; else if (users[i] >= 0 && !lent.has(i)) { lent.add(i); users[i]++; } return i;
 }
@@ -77,6 +77,7 @@ const BIT = 8192;
 export const slim = (g, lent) => whole(slimming(g, lent));
 const another = (g) => { const o = new THREE.BufferGeometry(); o.attributes = { ...g.attributes }; o.index = g.index; o.groups = [...g.groups]; o.drawRange = { ...g.drawRange }; o.userData = { ...g.userData }; for (const k of ['boundingBox', 'boundingSphere']) o[k] = g[k]?.clone() ?? null; return o; };
 export function* slimming(g, lent = new Lent(true)) {
+  if (asked) ({ lent } = asked);
   const { normal: n, color: c, kit: k } = g.attributes; if (!c || !k) return g; const out = new Uint16Array(n.count * 2), N = n.array, C = c.array, K = k.array; let was = -1, i = 0, d = 0;
   const same = (a, b) => C[a * 3] === C[b * 3] && C[a * 3 + 1] === C[b * 3 + 1] && C[a * 3 + 2] === C[b * 3 + 2] && K[a * 4] === K[b * 4] && K[a * 4 + 1] === K[b * 4 + 1] && K[a * 4 + 2] === K[b * 4 + 2] && K[a * 4 + 3] === K[b * 4 + 3];
   for (let v = 0; v < n.count; v++) {
