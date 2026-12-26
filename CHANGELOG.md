@@ -4,6 +4,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- On a phone, messages take far less room: one small line at the top edge, one at a time. The pause, the menu and the settings are smaller too.
 - The small map stays in its corner while you fly the drone, and shows where the drone is and which way it looks.
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.

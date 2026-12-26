@@ -48,7 +48,7 @@ export class Photo {
     if (self === top) q('save').hidden = false; else globalThis.claude?.use?.('downloads').then((d) => { this.files = d; q('save').hidden = !d; }).catch(() => {});
   }
   hello(touch, pad) {
-    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right thumb looks. The double arrow flies fast.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
+    return pad ? 'Left stick moves, right stick looks. Press the left stick to fly fast, B closes.' : touch ? 'Left thumb moves, right looks. The double arrow is faster.' : `W A S D moves, ${eyes({ arrows: true }, 'look').replace('A', 'a')}. Hold Shift to fly fast.`;
   }
   // what the camera meets on its way
   space() {
