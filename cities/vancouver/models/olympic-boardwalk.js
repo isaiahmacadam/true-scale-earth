@@ -4,7 +4,7 @@
 // Source of the swivel chairs, oversized loungers and giant cleats: the landscape architects, https://pwlpartnership.com/case-studies/southeast-false-creek.
 // The timber boardwalk: City of Vancouver, Southeast False Creek public realm plan, June 2006, https://vancouver.ca/docs/sefc/public-realm.pdf.
 // Both read December 2026. The dark gap below the planks, the beam and the pale heads of the piles:
-// photo of 2024 named in olympic-steps.js, looked at only. Guessed: the shape, colour, place and heading of every piece, the number of piles. 3D made with: Claude Opus 5.6
+// photo of 2024 named in olympic-steps.js, looked at only. Guessed: the shape, colour, place and heading of every piece, the number of piles. 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import { FINISH } from '../../../src/world/site.js';
 import { visited } from '../../../src/world/later.js';
 
@@ -21,10 +21,10 @@ const frame = (x, y, z, a) => (u, v, h) => [x + Math.cos(a) * u - Math.sin(a) * 
 
 function chair(s, [x, y, a, arms]) {
   const p = frame(x, y, floor(s, x, y), a), W = .25, line = [[-.3, .98], [-.21, .47], [.2, .45], [.27, .1]];
-  const plate = (a, b, c, d) => s.panel(a, b, c, d, metal).panel(d, c, b, a, metal);
+  const plate = (a, b, c, d, side = 1) => side > 0 ? s.panel(a, b, c, d, metal) : s.panel(d, c, b, a, metal);
   for (let i = 0; i < 3; i++) for (const [l, r] of [[-W, -.004], [.004, W]]) { const [[u, h], [n, k]] = [line[i], line[i + 1]]; plate(p(u, l, h), p(n, l, k), p(n, r, k), p(u, r, h)); }
   s.rod(p(0, 0, 0), p(0, 0, .44), .04, metal, 10);
-  if (arms) for (const e of [-1, 1]) { plate(p(-.12, e * W, .45), p(.12, e * W, .45), p(.16, e * (W + .1), .68), p(-.16, e * (W + .1), .68)); plate(p(-.2, e * (W + .06), .68), p(.22, e * (W + .06), .68), p(.22, e * (W + .17), .68), p(-.2, e * (W + .17), .68)); }
+  if (arms) for (const e of [-1, 1]) { plate(p(-.12, e * W, .45), p(.12, e * W, .45), p(.16, e * (W + .1), .68), p(-.16, e * (W + .1), .68), e); plate(p(-.2, e * (W + .06), .68), p(.22, e * (W + .06), .68), p(.22, e * (W + .17), .68), p(-.2, e * (W + .17), .68), e); }
 }
 
 // one wave: low at the feet, resting on the ground in the middle, high behind the back

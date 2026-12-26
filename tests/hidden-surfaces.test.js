@@ -14,3 +14,18 @@ test('glass is drawn once from far away, and twice up close', () => {
   const s = new Site({ ground: () => 0 }); s.panel(...square, { c: '#888' }, s.glass); const m = s.finish().children[0], from = (x) => { const c = new THREE.PerspectiveCamera(); c.position.x = x; c.updateMatrixWorld(); m.updateMatrixWorld(); m.onBeforeRender({ domElement: { height: 800 } }, null, c, m.geometry); return m.material.forceSinglePass; };
   assert.equal(m.material.forceSinglePass, true); assert.equal(from(20), false); assert.equal(from(900), true); assert.equal(from(20), false);
 });
+
+test('tent hems, step sides, chairs, marina gables and tarps are single panels even when seen from behind', async () => {
+  const { around } = await import('./world.js'), { T } = await around(() => false, []), { whole } = await import('../src/world/later.js');
+  for (const name of ['jack-poole-plaza', 'drake-landing', 'olympic-boardwalk', 'boathouses-coal-harbour', 'boathouses-mosquito-creek']) {
+    const s = new Site(T), panel = s.panel; let last, count = 0;
+    // A second panel in reverse order covers the same four corners but can split along the other diagonal.
+    s.panel = function (a, b, c, d, style, target) {
+      const corners = [a, b, c, d].map((p) => p.map(Math.fround).join()), key = [...corners].sort().join('|');
+      if (new Set(corners).size === 4 && key === last?.key) assert.ok(last.diagonal.includes(corners[0]), name + ' splits the same panel both ways at ' + a);
+      last = { key, diagonal: [corners[0], corners[2]] }; count++;
+      return panel.call(this, a, b, c, d, style, target);
+    };
+    (await import('../cities/vancouver/models/' + name + '.js')).build(s); whole(s); assert.ok(count > 0, name);
+  }
+});

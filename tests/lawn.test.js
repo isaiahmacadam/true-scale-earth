@@ -79,3 +79,12 @@ test('small stones lie between the boulders of the shore, on the ground and neve
 test('no boulder of the shore hangs in the air', () => {
   let n = 0; for (const t of city.tiles.values()) for (let i = 0, o = t.objs; i < o.length; i += 5) { if (!STONE.has(KINDS[o[i + 4]]?.[0])) continue; n++; for (const [a, b] of [[.8, 0], [-.8, 0], [0, .8], [0, -.8]]) { const g = city.shore(o[i] + a, o[i + 1] + b); if (g !== null) assert.ok(o[i + 2] - g < .3, `${o[i].toFixed(0)}, ${o[i + 1].toFixed(0)}: ${(o[i + 2] - g).toFixed(2)} m`); } } assert.ok(n > 50, `${n}`);
 });
+
+test('paving keeps its measured edge as the lawn map moves past it', async () => {
+  const { groundMaterial } = await import('../src/core/materials.js'), shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  groundMaterial().onBeforeCompile(shader);
+  // Halfway through the fade, mixing even solid paving (+.9 m) with unknown ground (-1.5 m) would put it .3 m onto the lawn.
+  assert.match(shader.fragmentShader, /edge = vec2\(\(t\.r - \.5\) \* 1\.8, on_\)/);
+  assert.match(shader.fragmentShader, /paths\(p, edge_\)/);
+  assert.match(shader.fragmentShader, /mix\(col, overgrown\(p, dist, vec3\(edge_\.x,.*\), edge_\.y\)/);
+});

@@ -6,7 +6,7 @@
 // East of the landing a bank of stones lies at the foot of the quay, a metre above the sea. Circles, levels, steps, ramps and bank: federal laser scan 2016. Letters of aluminum along the railing in two lines, light
 // in a cable in the walk below them: the City's register of public art, https://opendata.vancouver.ca/explore/dataset/public-art. Colours of the light: the
 // artist's page, henrytsang.ca. Only two lines of the text are quoted. The light spells its first word in Morse code, as the artist describes
-// it. Guessed: the railing's shape and colour, the paving, the stones on the bank, the material of the steps and of the crescent, where along the railing each line stands. 3D made with: Claude Opus 5.6
+// it. Guessed: the railing's shape and colour, the paving, the stones on the bank, the material of the steps and of the crescent, where along the railing each line stands. 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import { FINISH } from '../../../src/world/site.js';
 import { shoreRocks } from '../../../src/world/shorerocks.js';
 import { visited } from '../../../src/world/later.js';
@@ -60,7 +60,7 @@ export function build(s) {
   for (const e of [0, 1]) {
     const { out, wall: low } = ramp(e), n = foot.length - 1, i = e ? n : 0, last = [top, edge, lawn, end].map((l) => l[i]), before = e ? top[n - 1] : top[1], far = toward(before, last[0], 1), by = [far[0] - before[0], far[1] - before[1]].map((v) => v * .5);
     s.run([last, last.map(([x, y]) => [x + by[0], y + by[1], null])], [pale, pebble, pale]); const cheek = [foot[i], last[0], [last[0][0] + by[0], last[0][1] + by[1]]].map(([x, y], k) => [x, y, k < 2 ? HIGH : s.height([x, y])]);
-    for (let k = 0; k < 2; k++) { const [a, b] = [cheek[k], cheek[k + 1]], [c, d] = [b, a].map(([x, y]) => [x, y, LOW - .2]); s.panel(d, c, b, a, step).panel(c, d, a, b, step); }      // the plaza goes on, and a cheek closes the steps and its end, down into the land
+    for (let k = 0; k < 2; k++) { const [a, b] = [cheek[k], cheek[k + 1]], [c, d] = [b, a].map(([x, y]) => [x, y, LOW - .2]); s.panel(d, c, b, a, step); }      // the plaza goes on, and a cheek closes the steps and its end, down into the land
     const cut = out.map((o, k) => { const w = low[k], m = k ? toward(o, w, k === 1 ? .8 : .55) : polar(RIM, ENDS[e]); return [[...o, RISE[k]], [...m, RISE[k]], [...w, k ? RISE[k] : LOW + .06]]; }), on = cut[2].map(([x, y], k) => { const [a, b] = [cut[1][k], cut[2][k]], q = toward(a, b, 1); return [x + (q[0] - a[0]) * .5, y + (q[1] - a[1]) * .5, null]; });
     s.run([...cut, on], [pale, pebble], { step: 4, under: .5 });
     for (let k = 0; k < 2; k++) { const a = cut[k][0], b = cut[k + 1][0]; s.panel(...(e ? [[a[0], a[1], -2.4], [b[0], b[1], -2.4], b, a] : [[b[0], b[1], -2.4], [a[0], a[1], -2.4], a, b]), wall); }

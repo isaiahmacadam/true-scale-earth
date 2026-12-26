@@ -4,7 +4,7 @@
 // Source of where the peaked sunshades and the door stand, their size and colour: measured in a photo of 2 September 2025 (Tyan Cherepuschak,
 // Wikimedia Commons), within about 1 m. Wooden poles and table tops, metal planters, brick-coloured paving, cabanas, outdoor bar: reports
 // on the renovation of 2023. Up to 200 seats: Georgia Straight, 2012. Guesses: where the bar and each table stand, the curtains.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import { FINISH } from '../../../src/world/site.js';
 import { cactus, lampglow, words, wordsWidth } from './convention-centre-finishes.js';
 import { dining, iron, leather, sign, wood } from './parts/dining.js';
@@ -40,7 +40,7 @@ function tent(s, at, g, r, cloths) {
   const N = 6, low = 2.5, up = 1.3, h = (a, b) => { const m = .55 * Math.max(Math.abs(a), Math.abs(b)) + .45 * Math.hypot(a, b); return g + low + up * Math.max(0, 1 - m) ** 1.8 - Math.max(0, m - 1) * .8; }, q = (i, j) => { const a = i / N * 2 - 1, b = j / N * 2 - 1; return at(a * r, b * r, h(a, b)); }, P = ([x, y, z]) => [x, z, -y], over = [], under = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const [a, b, c, d] = [q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)]; over.push(...[a, b, c, a, c, d].flatMap(P)); under.push(...[a, c, b, a, d, c].flatMap(P)); }
   s.raw(over, cloth[0]).raw(under, cloth[1]);
-  for (let i = 0; i < N; i++) for (const [a, b] of [[q(i, 0), q(i + 1, 0)], [q(N, i), q(N, i + 1)], [q(N - i, N), q(N - i - 1, N)], [q(0, N - i), q(0, N - i - 1)]]) { const d = (p) => [p[0], p[1], p[2] - .2]; s.panel(d(a), d(b), b, a, cloth[1]).panel(d(b), d(a), a, b, cloth[1]); }
+  for (let i = 0; i < N; i++) for (const [a, b] of [[q(i, 0), q(i + 1, 0)], [q(N, i), q(N, i + 1)], [q(N - i, N), q(N - i - 1, N)], [q(0, N - i), q(0, N - i - 1)]]) { const d = (p) => [p[0], p[1], p[2] - .2]; s.panel(d(a), d(b), b, a, cloth[1]); }
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const e = r - .12, foot = at(a * e, b * e, 0), base = s.land.at(foot[0], foot[1]) ?? g; s.rod([foot[0], foot[1], base], [foot[0], foot[1], g + low - .16], .045, post, 8); s.rod(at(a * e, b * e, g + low - .2), at(0, 0, g + low + up * .72), .022, post, 5, true); s.solid([at(a * e - .08, b * e, 0), at(a * e + .08, b * e, 0)], g + 2, false);
     if (cloths) { s.kit.cyl(.055, .13, 1.0, 6, curtain, foot[0], base + 1.85, -foot[1]); s.kit.cyl(.15, .055, 1.2, 6, curtain, foot[0], base + .75, -foot[1]); } }
   s.rod(at(0, 0, g + low + up * .7), at(0, 0, g + low + up + .1), .03, post, 6);
