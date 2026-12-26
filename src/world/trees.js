@@ -438,7 +438,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
       const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    list.sort((a, b) => a[0] - b[0]); const R = this.reachU.value = full ? full.fit(list, x, y) : most; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
+    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.reachU.value = full?.shown ?? R; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
     for (const p of this.near.flat()) p.end(); this.shade.update(this, x, y, up, full ? full.cast ?? R + 5 : Math.min(CAST, most + 5));
   }
 }
