@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
+import { Pace } from '../src/core/steady.js';
 import { Network } from '../src/life/network.js';
 import { Traffic } from '../src/life/traffic.js';
 import { experiments, ordinary } from '../src/experimental.js';
@@ -160,4 +161,35 @@ test('changing between Ultra and XUltra reuses the forest and restores its limit
   assert.ok(u.forest.fit(Array(4000).fill([90]), 1, 0) <= 85);
   game.detail = level; u.on(); assert.equal(u.forest.far, 165); assert.equal(u.wide, 250); assert.equal(p.cap, 780);
   u.off(); assert.equal(p.cap, 260); assert.equal(trees.near[0][0], p);
+});
+
+test('trying heavier settings cannot overwrite the level or sharpness learned in ordinary play', () => {
+  const levels = { low: { dots: 1, dpr: 2 }, high: { dots: 2, dpr: 2 }, ultra: { dpr: 4 } };
+  const e = experiments(false, 8), make = store => new Pace(levels, { first: 'high', store });
+  for (const choice of [{ quality: 'xultra' }, { traffic: 'chaotic' }, { people: 'chaotic' }, { distance: 2 }, { windSpeed: 0 }, { rainAmount: 0 }, {}]) {
+    const best = !Object.keys(choice).length, s = { ...usual, rate: 'auto', sharp: 0, experimental: true };
+    const store = { get(k, d) { return { level: 'high', sharp: { high: 1.1 } }[k] ?? d; }, set() { assert.fail('a trial wrote to the ordinary settings'); } };
+    const regular = make(store); regular.choose(s.rate);
+    assert.equal(regular.use('auto', 1600, 900, 2), 1.1);
+    assert.equal(e.switching(s, false), false);
+    Object.assign(s, choice); assert.ok(e.switching(s, best));
+    const trial = e.switchPace(regular, make, s, {});
+    assert.equal(e.switching(s, best), false);
+    trial.use(best || s.quality === 'xultra' ? 'ultra' : 'auto', 1600, 900, 2);
+    for (let i = 0; i < 600; i++) if (trial.frame(60) === 'level') trial.use(trial.chosen, 1600, 900, 2);
+    assert.ok(trial.steady.at < 1);
+    assert.equal(regular.steady.at, 1.1); assert.equal(regular.name, 'high');
+    ordinary(s); assert.ok(e.switching(s, false));
+    assert.equal(e.switchPace(trial, make, s, {}), regular);
+    assert.equal(e.switching(s, false), false);
+  }
+});
+test('temporary 720 lines go back to 900 but a chosen resolution stays', () => {
+  for (const picked of [true, false]) {
+    const e = experiments(false), s = { ...chosen, rate: 30, sharp: 900 };
+    const make = () => new Pace({ low: { dpr: 2 } }, { first: 'low' }), regular = make();
+    const trial = e.switchPace(regular, make, s, {}); s.sharp = 720; s.rate = 60;
+    const back = e.switchPace(trial, make, s, { sharp: picked });
+    assert.equal(s.sharp, picked ? 720 : 900); assert.equal(back.rate.goal, 1000 / 60);
+  }
 });

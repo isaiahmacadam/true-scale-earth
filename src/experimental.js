@@ -34,6 +34,24 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     }
     for (const k of ['distance', 'windSpeed', 'rainAmount']) if (!allowed(s, k, s[k])) delete s[k];
   }
+  // Keep the level and resolution learned in ordinary play. A trial measures its own speed in memory.
+  let normal;
+  function switching(s, best) {
+    const trial = s.experimental && (!phone && best || s.quality === 'xultra' || s.distance || s.traffic === 'chaotic' || s.people === 'chaotic' || s.windSpeed != null || s.rainAmount != null);
+    return !!trial !== !!normal;
+  }
+  function switchPace(current, make, s, picked) {
+    if (!normal) {
+      normal = { current, sharp: s.sharp, rate: s.rate };
+      const trial = make(); trial.choose(s.rate);
+      if (s.quality === 'auto' && current.chosen === 'auto') trial.first = current.i;
+      return trial;
+    }
+    const { current: previous, sharp, rate } = normal; normal = null;
+    if (!picked.sharp) s.sharp = sharp;
+    if (s.rate !== rate) previous.choose(s.rate);
+    return previous;
+  }
   function detail(s, q, best = false) {
     const x = !phone && (best || s.quality === 'xultra'), step = best && x ? max : s.distance || 0;
     if (!step && !x) return q;
@@ -85,5 +103,5 @@ export function experiments(phone, memory = globalThis.navigator?.deviceMemory) 
     if (k === 'people') { s.people = v; recount(); }
     if (k === 'distance') { s.distance = v; redraw(); }
   }
-  return { phone, max, allowed, restore, detail, count, cars, prepare, weather, change };
+  return { phone, max, allowed, restore, switching, switchPace, detail, count, cars, prepare, weather, change };
 }

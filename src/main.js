@@ -189,14 +189,22 @@ async function main() {
 
   // a phone has few points and many pixels: at one pixel a point it would look coarse
   Object.assign(state, startLight(state, phone, spare && cut(was))); if (phone || spare) store.set('state', { ...store.get('state', {}), quality: state.quality, sharp: state.sharp });
-  const pace = new Pace(QUALITY, { first: spare || soft ? 'phone' : phone ? 'low' : 'medium', top: spare ? 'phone' : phone ? 'low' : 'medium', floor: phone ? 1.2 : .9, least: phone ? 1.2 : .66, most: phone ? 2 : 4, weak: soft, store }); pace.choose(state.rate);
+  const makePace = (store) => new Pace(QUALITY, { first: spare || soft ? 'phone' : phone ? 'low' : 'medium', top: spare ? 'phone' : phone ? 'low' : 'medium', floor: phone ? 1.2 : .9, least: phone ? 1.2 : .66, most: phone ? 2 : 4, weak: soft, store });
+  let pace = makePace(store); pace.choose(state.rate);
   if (state.sharp > 0 && state.sharp < 1) { const { w, h } = measure(); state.sharp = named(state.sharp, w, h, devicePixelRatio || 1, pace.most); store.set('state', { ...store.get('state', {}), sharp: state.sharp }); }
   firm.on = phone; const unfirm = () => { firm.on = false; scene.traverse((o) => { for (const m of [o.material].flat()) if (m) m.needsUpdate = true; }); };      // somebody picks a heavier level on a phone
   function count() { if (crowd) crowd.limit(state.experimental ? extra.count(state, detail.people) : detail.people); }
   function applyQuality(at) {
+    if (extra?.switching(state, best)) {
+      pace = game.pace = extra.switchPace(pace, makePace, state, picked);
+      if (pace.store) at = pace.chosen === state.quality ? pace.steady.at : undefined;
+    }
     const { w, h } = measure(); dpr = pace.use(best || state.quality === 'xultra' ? 'ultra' : state.quality, w, h, screenDots = devicePixelRatio || 1, at, best ? 0 : state.sharp); quality = pace.name;
     const base = QUALITY[quality], before = detail, q = detail = state.experimental ? extra.detail(state, base, !!best) : base;
-    if (before?.factor !== q.factor && beach) { beach.reach = q.reach; beach.at[0] = 1e9; }
+    if (before?.factor !== q.factor) {
+      if (beach) { beach.reach = q.reach; beach.at[0] = 1e9; }
+      if (trails) trails.side.at[0] = 1e9;
+    }
     finish?.set(q.finish || TOUCH[quality] || TOUCH.low); city.distance = q.factor || 1; sky.sharp = q.shadow; if (porches) porches.reach = q.reach; trees.reach = scatter.reach = fleet.reach = shops.reach = q.reach; drive.reach = base.reach; shops.at = [1e9, 0, 0]; fleet.at = [1e9, 0, 0]; if (marina) { marina.reach = q.reach; marina.at = [1e9, 0]; } trees.version = -1; if (quality === 'ultra' && !phone) import('./world/ultra.js').then((m) => pace.name === 'ultra' && m.ultra(game)).catch((e) => console.error('ultra', e)); scatter.at = [1e9, 0]; rain.m.geometry.instanceCount = q.rain; fs.most(q.far); count(); if (sealife) sealife.reach = q.reach; resize();
     if (firm.on && MIRROR[quality]) unfirm(); U.uLevel.value = MIRROR[quality]; U.uSoft.value = MIRROR[quality] ? .42 : 0;      // metres that the edge of a tower's shadow is wide, not on phones and Low
   }
@@ -214,7 +222,7 @@ async function main() {
       if (state.experimental || k === 'experimental') extra.change(game, k, v, count, () => applyQuality(dpr));
     } else if (v === 'xultra' || v === 'chaotic' || k === 'distance' || k === 'windSpeed' || k === 'rainAmount') return false;
     if (k === 'when') { state.when = v === today ? 'today' : v; k = 'day'; }      // a date that somebody picked is there on the next visit too, and today stays today
-    state[k] = v; if (tour && (k === 'hour' || k === 'day' || k === 'weather' || k === 'rainAmount' || k === 'motion')) home(); if (k === 'away') for (const [n] of extras) models[n].visible = n !== v; if (k === 'mode') { rider.limit = v; ui.mode(v); } if (k === 'motion') { head.motion = v; pad.calm = v === 'off'; game.drone?.f.steady(v === 'off'); } if (k === 'trees') { trees.every = v; city.redrawTrees(); } if (k === 'rate') pace.choose(v); if (k === 'rate' || k === 'sharp') { picked[k] = true; store.set('picked', picked); } if (k === 'quality' || k === 'sharp' || k === 'rate') { applyQuality(); if (state.quality === 'auto' && playing) suit(); } if (k === 'music') { sound.music.on = v; if (v) sound.band(); } if (k === 'blur') soften(); if (k === 'sound') { sound.set(v); if (v && playing) sound.start(); if (silent()) sound.c?.suspend(); } if (VOLUME[k]) sound.setVolume(VOLUME[k], v); if (k === 'tilt') return input.enableTilt(v).then((ok) => { if (!ok && v) { state.tilt = false; ui.hint('This device did not allow motion access.'); return false; } });
+    state[k] = v; if (tour && (k === 'hour' || k === 'day' || k === 'weather' || k === 'rainAmount' || k === 'motion')) home(); if (k === 'away') for (const [n] of extras) models[n].visible = n !== v; if (k === 'mode') { rider.limit = v; ui.mode(v); } if (k === 'motion') { head.motion = v; pad.calm = v === 'off'; game.drone?.f.steady(v === 'off'); } if (k === 'trees') { trees.every = v; city.redrawTrees(); } if (k === 'rate') pace.choose(v); if (k === 'rate' || k === 'sharp') { picked[k] = true; store.set('picked', picked); } if (k === 'quality' || k === 'sharp' || k === 'rate') { applyQuality(); if (state.quality === 'auto' && playing) suit(); } else if (extra?.switching(state, best)) applyQuality(dpr); if (k === 'music') { sound.music.on = v; if (v) sound.band(); } if (k === 'blur') soften(); if (k === 'sound') { sound.set(v); if (v && playing) sound.start(); if (silent()) sound.c?.suspend(); } if (VOLUME[k]) sound.setVolume(VOLUME[k], v); if (k === 'tilt') return input.enableTilt(v).then((ok) => { if (!ok && v) { state.tilt = false; ui.hint('This device did not allow motion access.'); return false; } });
     if (k === 'stick') input.flip = v === 'down'; if (k === 'thumb') input.thumb = v; if (k === 'lock') { input.mouse.allow(v); if (v) store.set('looking', looked = false); } if (k === 'sound') ui.noise(); if (k === 'fps' && !v) counter?.gone?.(), counter = null; if (k === 'day' || k === 'race') races(); if (paused && (k === 'hour' || k === 'day' || k === 'weather' || k === 'rainAmount' || k === 'experimental' && !v)) { if (!photo) import('./play/still.js').then((m) => { if (paused && !photo) frozen ||= new m.Still(game); }); ui.paused?.renew(facts()); } const { tilt, day, race, ...keep } = state; for (const k of ['rate', 'sharp']) if (!picked[k]) delete keep[k]; store.set('state', keep);
   }
   const RIDE = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
