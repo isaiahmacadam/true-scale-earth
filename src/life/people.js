@@ -23,12 +23,8 @@ const ROW = 65536;      // stride between rows of four-metre squares, wider than
 const SPACE = .65, SIDESTEP = .55;      // preferred clearance in metres, maximum extra movement in m/s
 const REACH = 150, BLOCKS = { 1: .3, 2: .4, 6: .4, 7: .25, 8: .3, 9: .35, 10: .35, 11: .3, 12: .7, 13: .35, 15: .2, 22: .3, 23: .3, 24: .3, 25: .3, 26: .3, 28: .25 };      // street furniture to walk around: kind -> radius
 const Q = {}, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, floor, abs, min, max, sign, PI } = Math;
-const walking = (p, other) => {
-  const lead = p.with || p;
-  // Two walkers waiting on each other are not a queue at the lights.
-  if (p.queued && !(p.queued === other && other.queued === p)) return false;
-  return p.v > 0 && !p.still && !p.with?.queued && !lead.halt && !(lead.hold > 0 || lead.wait > 0);
-};
+const waiting = p => (p.with || p).hold > 0 || (p.with || p).wait > 0;
+const walking = p => p.v > 0 && !p.still && !p.with?.queued && !(p.with || p).halt && !waiting(p);
 const blocks = (s, x, y, z, r) => { if (s.top < z + .35 || s.bot > z + 1.6 || x + r < min(s.ax, s.bx) || x - r > max(s.ax, s.bx) || y + r < min(s.ay, s.by) || y - r > max(s.ay, s.by)) return false; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); return hypot(x - s.ax - dx * t, y - s.ay - dy * t) < r; };      // is this wall that close, at the height of a body?
 
 export class People {
@@ -211,7 +207,7 @@ export class People {
     for (const p of this.list) {
       // A stopped queue needs a planted stance. The intended pace can
       // still be that of a companion who has already gone past.
-      p.queued = p.heldBack && this.made(p, dt) < .12 * dt ? p.heldBack : null;
+      p.queued = p.heldBack && this.made(p, dt) < .12 * dt;
       if (p.d < 24 && !p.hush) { const k = 1 - p.d / 24; mx += p.x * k; my += p.y * k; mass += k; if (p.chat) chat++; }
       if (p.heed > 0) { p.heed -= dt; p.lookTo = clamp(wrap(Math.atan2(me.y - p.y, me.x - p.x) - p.a), -1.15, 1.15); } p.look += clamp(p.lookTo - p.look, -dt * 2.4, dt * 2.4); p.grow = min(1, p.grow + dt * 1.4); this.pose(p, dt);
     }
@@ -247,8 +243,11 @@ export class People {
     return true;
   }
   // One allowance for the whole frame, even when several people meet or one side is blocked.
-  makeRoom(p, dx, dy, me, passing) {
+  makeRoom(p, dx, dy, me, passing, crossing) {
     if (p.still || p.moves || p.stay || p.firm || p.room <= 0) return;
+    // Even a step onto the kerb would shift the queue. Keep room for
+    // someone who has already started across on a clear signal.
+    if (crossing && !passing && (!(p.with || p).ready || waiting(p)) && this.city.step(p.x + p.ox, p.y + p.oy) === 0) return;
     const k = min(1, p.room / hypot(dx, dy)); dx *= k; dy *= k;
     if (!this.safeStep(p, p.x + p.ox + dx, p.y + p.oy + dy, me, passing)) return;
     p.x += dx; p.y += dy; p.room -= hypot(dx, dy);
@@ -256,7 +255,7 @@ export class People {
 
   // If the drift cannot clear a late conflict, shorten just the forward
   // part of this step. Never reverse a step or cancel a dodge for the player.
-  shorten(p, other, dx, dy, need, me) {
+  shorten(p, dx, dy, need, me) {
     if (p.still || p.moves || p.stay || p.firm || p.heldBack || p.jolt || p.leap) return;
     // Once the dodge stops moving, the forward step can still be cut
     // short. Keep the offset itself and check the ground under the body.
@@ -266,7 +265,7 @@ export class People {
     if (toward <= 0) return;
     const step = min(need / toward, (x - p.px) * c + (y - p.py) * s);
     if (step > 0 && this.safeStep(p, x - step * c, y - step * s, me, true)) {
-      p.x -= step * c; p.y -= step * s; p.heldBack = other;
+      p.x -= step * c; p.y -= step * s; p.heldBack = true;
       // A queue must not carry the route marker past the next kerb.
       if (p.w && !p.with) p.s = clamp(p.s - p.dir * step, 0, p.w.line.L);
     }
@@ -283,7 +282,7 @@ export class People {
     cells.clear(); near.length = 0;
     for (let i = 0; i < this.list.length; i++) {
       const p = this.list[i];
-      p.room = SIDESTEP * dt; p.heldBack = null; p.ease = 9;
+      p.room = SIDESTEP * dt; p.heldBack = false; p.ease = 9;
       p.sx = (p.x + p.ox - p.px) / dt; p.sy = (p.y + p.oy - p.py) / dt;
       // Finishing a dodge uses part of the same side step as passing somebody.
       if (p.mind && !p.mind.act) {
@@ -315,22 +314,25 @@ export class People {
         let uy = distance < .001 ? -cos(p.a) : (last ? y : dy) / distance;
         // Give two slow walkers nose to nose a way past one another.
         // Keep the side they are already on. Both see the same passing line.
-        if (close && min(p.v, q.v) <= .35 && p.v > 0 && q.v > 0 && cos(p.a - q.a) < -.7) {
+        const facing = cos(p.a - q.a) < -.7, slow = min(p.v, q.v) <= .35;
+        if (close && facing && slow && p.v > 0 && q.v > 0) {
           const nx = sin(p.a) - sin(q.a), ny = cos(q.a) - cos(p.a);
           const k = (x * nx + y * ny < 0 ? -1 : 1) / hypot(nx, ny);
           ux = nx * k; uy = ny * k;
         }
-        // A path may already run over road cells. Two walkers can pass there,
-        // but keep the queue at a crossing in place. safeStep still checks the kerb and cars.
-        const passing = walking(p, q) && walking(q, p);
-        this.makeRoom(p, ux * gap, uy * gap, me, passing);
-        this.makeRoom(q, -ux * gap, -uy * gap, me, passing);
+        // A crossing hold can start while both are still at full pace.
+        // Once they slow face to face, let only the oncoming walker pass
+        // the one waiting. Anyone behind still queues on road cells.
+        const crossing = slow && (waiting(p) || waiting(q));
+        const both = walking(p) && walking(q) && (!p.queued && !q.queued || facing && p.queued && q.queued);
+        this.makeRoom(p, ux * gap, uy * gap, me, both || crossing && facing && walking(p), crossing);
+        this.makeRoom(q, -ux * gap, -uy * gap, me, both || crossing && facing && walking(q), crossing);
         if (close) {
           near.push(p, q);
           const ax = q.x + q.ox - p.x - p.ox, ay = q.y + q.oy - p.y - p.oy, r = hypot(ax, ay);
           if (r < .46 && r > 0) {
-            this.shorten(p, q, ax / r, ay / r, .46 - r, me);
-            this.shorten(q, p, -ax / r, -ay / r, .46 - r, me);
+            this.shorten(p, ax / r, ay / r, .46 - r, me);
+            this.shorten(q, -ax / r, -ay / r, .46 - r, me);
           }
         }
       }

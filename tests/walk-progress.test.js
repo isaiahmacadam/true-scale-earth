@@ -9,6 +9,7 @@ import { Network } from '../src/life/network.js';
 import { People } from '../src/life/people.js';
 import { Footwork } from '../src/life/footwork.js';
 import { Around } from '../src/life/around.js';
+import { Traffic } from '../src/life/traffic.js';
 
 const read = (name) => { const b = gunzipSync(readFileSync(new URL(`../public/data/vancouver/${name}.bin`, import.meta.url))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const place = JSON.parse(readFileSync(new URL('../cities/vancouver/people.json', import.meta.url))), net = new Network(read('network'));
@@ -24,17 +25,20 @@ const trips = [
   ['West Georgia Street', 60, -60, 203],
   ['West Georgia Street', 60, -60, 205],
   ['West Georgia Street', 60, -60, 206],
-  ['Haro Street', -700, 250, 205, true]
+  ['West Georgia Street', 60, -60, 206, 'traffic'],
+  ['Haro Street', -700, 250, 205, 'ghost']
 ];
 const { T, city, streets } = await around((x, y, s) => trips.some(([, a, b]) =>
   a >= x - 200 && a <= x + s + 200 && b >= y - 200 && b <= y + s + 200), []);
 city.near = () => city.tiles.values();
 
-for (const [name, x, y, seed, ghost = false] of trips) test(`walkers keep moving and companions stay together on ${name} (seed ${seed})`, () => {
+for (const [name, x, y, seed, mode] of trips) test(`walkers keep moving and companions stay together on ${name} (seed ${seed}${mode === 'traffic' ? ', heavy traffic' : ''})`, () => {
   for (const w of net.walks) w.done = w.ok = false;
   const P = new People({ net, city, terrain: T, streets, place, man, seed });
   P.set('heavy'); P.feet = new Footwork(P); P.around = new Around(P);
   P.hour = 13; P.gather({ x, y });
+  const ghost = mode === 'ghost', cars = mode === 'traffic' ? new Traffic(net, T) : null;
+  if (cars) { cars.set('heavy'); cars.seed = seed; cars.people = P.crossing; }
   const distance = w => {
     const q = w.line.at(w.line.L / 2, 0, {});
     return Math.hypot(q.x - x, q.y - y);
@@ -50,7 +54,9 @@ for (const [name, x, y, seed, ghost = false] of trips) test(`walkers keep moving
     const me = route.line.at(s, 0, {});
     if (dir < 0) me.a += Math.PI;
     const z = T.surface(me.x, me.y, T.ground(me.x, me.y) + 1);
-    P.update(dt, { ...me, z, look: me.a, v: speed, high: 0, walk: ghost, ghost }, { hour: 13, day: 357, rain: 0 });
+    const player = { ...me, z, look: me.a, v: speed, high: 0, walk: ghost, ghost };
+    cars?.update(dt, player);
+    P.update(dt, player, { hour: 13, day: 357, rain: 0, cars: cars?.cars });
     near.length = 0;
     for (const p of P.list) {
       if (p.still || p.moves) continue;
@@ -75,6 +81,7 @@ for (const [name, x, y, seed, ghost = false] of trips) test(`walkers keep moving
       }
     }
   }
+  if (cars) assert.ok(cars.cars.length > 0);
   P.clear();
   assert.ok(pairs > 0);
   if (process.env.SHOW) console.log({ name, seed, longest, gap });

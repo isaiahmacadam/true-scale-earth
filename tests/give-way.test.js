@@ -235,18 +235,37 @@ test('changing streets keeps the landing clear without removing neighbours on a 
 });
 
 test('on a road cell only walkers free to pass each other take a side step', () => {
-  for (const obstacle of ['kerb', 'car', 'lights', 'queue', 'each other']) {
+  for (const obstacle of ['kerb', 'car', 'queue', 'each other']) {
     const P = new People({ city: { step: (x, y) => obstacle === 'kerb' && y === 0 ? .15 : 0, wallsNear: () => [] },
       terrain: { surface: () => 2 }, place: {}, man: {} });
     const p = P.add('walk', path, 30, 1), q = P.add('walk', path, 30.52, -1);
     for (const o of [p, q]) { o.y = o.py = 0; o.px = o.x - o.dir * dt; o.v = 1; }
     if (obstacle === 'car') P.cars = [{ x: 30, y: 2 }];
-    if (obstacle === 'lights') q.hold = .2;
-    if (obstacle === 'queue') q.queued = P.add('walk', path, 36, 1);
-    if (obstacle === 'each other') { p.queued = q; q.queued = p; }
+    if (obstacle === 'queue') q.queued = true;
+    if (obstacle === 'each other') p.queued = q.queued = true;
     P.giveWay({ ghost: true }, dt);
     if (obstacle === 'each other') assert.ok(p.y * q.y < 0);
     else assert.equal(abs(p.y) + abs(q.y), 0, obstacle);
+  }
+});
+
+test('at the lights, an oncoming walker passes while a walker behind queues', () => {
+  for (const facing of [true, false]) for (const kerb of [-1, 0, 1]) {
+    const step = (x, y) => y * kerb > 0 ? .15 : 0;
+    const P = new People({ city: { step, wallsNear: () => [] }, terrain: { surface: () => 2 }, place: {}, man: {} });
+    const p = P.add('walk', path, 29, 1), q = P.add('walk', path, 30, facing ? -1 : 1);
+    p.y = q.y = 0; p.v = 1; q.hold = .2;
+    for (let i = 0; i < 120; i++) {
+      for (const o of [p, q]) { o.px = o.x; o.py = o.y; }
+      if (i === 6) { q.hold = 0; q.wait = dt; }
+      p.x += dt;
+      P.giveWay({ ghost: true }, dt);
+      assert.equal(q.x, 30); assert.equal(q.y, 0);
+      assert.ok(hypot(p.x - q.x, p.y - q.y) >= .44);
+      if (!facing) assert.equal(p.y, 0);
+    }
+    if (facing) assert.ok(p.x > 31);
+    else assert.ok(p.x < 30);
   }
 });
 
