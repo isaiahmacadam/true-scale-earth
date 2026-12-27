@@ -408,11 +408,14 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     this.bake(renderer, models);
     // one card per tree, turned to the viewer in the vertex shader
     this.card = new THREE.BufferGeometry(); this.card.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0], 3)); this.card.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); this.card.setIndex([0, 1, 2, 0, 2, 3]);      // which of its corners
+    // On the shorter ranges the picture can still be in view when the model
+    // starts casting its shadow. Allow for travel since the last list of trees.
+    const trees = this, cast = { get value() { return trees.reach < 1 ? trees.shade.inner.value.w - trees.back : FAR_OFF; } };
+    const picture = { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uTreeCast: cast, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() } };
     // `cover` has already written down how far away its closed dots are. The faint ones must not do so too: two groups that meet have no right order, and a faint edge would leave a black hole.
-    const picture = { ...year, uTreeN: { value: this.atlasN }, ...edge, uTreeStep: { value: FINE }, uCut: { value: CUT.flat().map((p) => new THREE.Vector2(...p)) }, uKind: { value: ALIKE() } };
     this.farMat = patch(new THREE.MeshStandardMaterial({ map: this.atlas, transparent: true, depthWrite: false, roughness: .85 }), {
       key: 'treecard', uniforms: picture, vBegin: true, light: PLAIN('(trunk_ > .01 ? mix(vLit.z, cityShadow(vW + vec3(0., 9., 0.)), trunk_) : vLit.z)', '.25 * (1. - trunk_)'),
-      vPars: `attribute vec4 at_, dim_; uniform float uTreeStep; ${CHANGE + EXTRA + CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
+      vPars: `attribute vec4 at_, dim_; uniform float uTreeStep, uTreeCast; ${CHANGE + EXTRA + CARDS} ${GUST}\n${YEAR} uniform vec2 uCut[${4 * CUT.length}];`,
       // the card faces the viewer from above as well, as tall as the tree looks from there. Seen from below it stands upright, or a tall tree close by would lift its foot off the ground; clusters lie behind each other, so half of them fill more than half the crown
       vMain: `${UNPACK} int i_ = int(dim.y + .5); vec4 is_ = uKind[i_ * 3]; vTall = at.w; vSeed = dim.z; vWide = dim.x; vec3 mid_ = at.xyz + vec3(0., at.w * ${(FRAME / 2 - BELOW).toFixed(3)}, 0.), to_ = cameraPosition - mid_; to_.y = max(to_.y, 0.); float dn_ = length(to_); to_ /= max(dn_, .01); vec3 rt_ = normalize(vec3(to_.z, 0., -to_.x) + vec3(1e-5, 0., 0.)), ut_ = cross(to_, rt_); vTo = to_;
         dn_ = distance(cameraPosition, at.xyz); vFar = dn_; vFade = treeShare((uTreeNear - dn_) / uTreeBand, at.xyz); float show_ = 1. - step(1., vFade), flat_ = at.w * length(to_.xz), depth_ = min(at.w, (is_.y > .5 ? 3. : 1.5) * dim.x);
@@ -439,13 +442,17 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
         // A crown is round, and the part of it that the sun reaches lies towards the sun and the viewer. Asked on the flat picture, through the middle of the tree, a forest lay deep in its own shade
         // Under cloud the light falls from overhead. Keep the sample in the crown.
         // On tall columns and low-sweeping conifers a high sun takes that sample
-        // over the branches that shade the middle and foot. Stay on the viewer's
-        // side of the crown there, returning to the outer sample in the distance.
+        // over the branches that shade the middle and foot. Sample inside the
+        // crown nearby. Clear both shadows across the five metres kept ready
+        // for travel between lists. Looking into a high sun, the ray can run
+        // two picture half-widths through a narrow tree.
         q.vertexShader = q.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
-          vSunShadowWorldPosition.xyz += (uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled())
-            * (dn_ >= 120. ? 1. : 1. - max(is_.y * (1. - is_.w), uKind[i_ * 3 + 1].z)
-              * smoothstep(.45, .8, uSun.y) * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(62., 120., dn_))) + to_ * .2) * dim.x;
+          float outer_ = mix(1.1, 1.9, is_.x), high_ = smoothstep(.45, .8, uSun.y);
+          float along_ = mix(outer_ * (1. - high_), max(outer_, 1.4 + .8 * high_), smoothstep(-10., -5., dn_ - uTreeCast));
+          vSunShadowWorldPosition.xyz += (uSun * step(.02, uSun.y) * (1. - veiled())
+            * mix(outer_, along_, max(is_.y * (1. - is_.w), uKind[i_ * 3 + 1].z)
+              * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(62., 120., dn_))) + to_ * .2) * dim.x;
           #endif`);
         const S = this.counts ? ', soft_' : '';
         q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0., trunk_ = 0.;
