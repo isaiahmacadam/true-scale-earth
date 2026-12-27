@@ -27,7 +27,7 @@ const { cards } = await import('../src/world/across.js');
 const { Trees, model: grow, VARIANTS, SHAPES, hooks } = await import('../src/world/trees.js');
 hook.deregister();
 
-const make = fine => new Trees({ getContext: () => ({ getParameter: () => 1 }), getCurrentViewport: v => v.set(0, 0, 1600, 900) }, new Scene(), 128, fine);
+const make = (fine, samples = 1) => new Trees({ getContext: () => ({ getParameter: () => samples }), getCurrentViewport: v => v.set(0, 0, 1600, 900) }, new Scene(), 128, fine);
 function shaders(trees, material) {
   const { vertexShader, fragmentShader } = ShaderLib.standard, s = { vertexShader, fragmentShader, uniforms: {} };
   material.onBeforeCompile(s);
@@ -35,11 +35,12 @@ function shaders(trees, material) {
   assert.equal(s.uniforms.uTreeBand, trees.band);
   assert.equal(s.uniforms.uTreeMove, trees.motion);
   assert.equal(s.uniforms.uTreeRest, trees.rest);
+  assert.equal(s.uniforms.uTreeShift, trees.shift);
   for (const stage of [s.vertexShader, s.fragmentShader]) assert.match(stage, /flat varying float vFade;/);
   return s;
 }
 
-// Take the actual tests for one dot, after Three's material has been patched. Wood, twigs and leaves
+// Take the actual rules for a spray, after Three's material has been patched. Wood, twigs and leaves
 // must agree, and so must the first look which writes only the distance to the surface.
 function change(trees) {
   const [leaf, wood, twigs] = trees.near[0].map(p => p.m), picture = trees.tileMesh(new Float32Array([0, 0, 0, 12, 4, 0]));
@@ -52,64 +53,84 @@ function change(trees) {
     return take(s.vertexShader, /(dn_\s*=\s*distance\([^;]+;\s*vFar\s*=[^;]+;\s*vFade\s*=[^;]+;\s*float show_\s*=[^;]+?),\s*flat_/);
   });
   const extra = s => take(s.vertexShader, /(if\s*\(pick\b[^;]+;)/);
-  const dots = parts.map(s => take(s.fragmentShader, /(float treeDot\(float stem\)[^}]+})/));
-  const masks = parts.map((s, i) => take(s.fragmentShader, i < 4 ? /(if\s*\(vFade\b[^;]+\)\s*discard;)/ : /(if\s*\(vFade\b[^;]+\{[^}]+discard;\s*})/));
-  for (const a of [near, far, share, dots, masks.slice(0, 4), masks.slice(4)]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
+  // No part of the tree change may read a screen position, even one relative to
+  // the tree. Only inspect the tree code. The shared shadow filter uses the screen.
+  for (const mesh of [leaf, wood, twigs, picture]) {
+    const h = hooks.get(mesh.material);
+    const text = { vertexShader: '#include <common>\n#include <shadowmap_vertex>', fragmentShader: '#include <map_fragment>\n#include <alphatest_fragment>' };
+    h.after?.(text);
+    for (const part of [h.vPars, h.vMain, h.vEnd, h.fPars, h.fColor, h.fNormal, text.vertexShader, text.fragmentShader]) {
+      assert.doesNotMatch(part || '', /gl_FragCoord|uTreeScreen|vFoot/);
+    }
+  }
+  const ramp = parts.map(s => take(s.fragmentShader, /(float treeDot\([^}]+})/));
+  const turns = [0, 3].map(i => take(parts[i].vertexShader, /(vPick = [^;]+; if \([^;]+;)/));
+  const alpha = [0, 3].map(i => take(parts[i].fragmentShader, /(float spray_ = [^\n]+)/));
+  const cards = parts.slice(4).map(s => {
+    assert.match(s.fragmentShader, /con \* full_\)\) \* fade_\);/);
+    return take(s.fragmentShader, /(float fade_ = 1\.;\s*if \(vFade > 0\.\) {[^}]+})/);
+  });
+  for (const a of [near, far, share, ramp, turns, alpha, cards]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
   assert.equal(extra(parts[0]), extra(parts[3]));
-  const foot = take(parts[1].vertexShader, /(stem_ = step\([^;]+;)/);
-  const leaves = [0, 2, 3].map(i => take(parts[i].fragmentShader, /const (float stem_ = 0\.;)/));
-  const pictureAt = rule(`${dots[4]} ${masks[4]} return true;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'gl_FragCoord', 'vFade', 'vFoot');
-  const anchor = parts.map(s => s.uniforms.uTreeScreen ? take(s.vertexShader, /(vec2 treeFoot\([^}]+})/) : '');
-  assert.equal(new Set(anchor).size, 1);
-  const inputs = ['uTreeNear', 'uTreeBand'], screen = parts[0].uniforms.uTreeScreen?.value.toArray();
-  const origin = anchor[0] && rule(`vec2 vFoot; ${anchor[0]} ${share[0]} float f = treeShare(.5, root); return vFoot;`,
-    'viewMatrix', 'projectionMatrix', 'uTreeScreen', 'root', 'uTreeMove');
-  const vertex = text => `vec2 vFoot; ${anchor[0]} ${text}`;
-  const model = rule(`${vertex(share[0])} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'cameraPosition', 'tone', 'pick', 'vHue', 'uTreeMove', 'uTreeRest', 'viewMatrix', 'projectionMatrix', 'uTreeScreen');
-  const card = rule(`${vertex(share[4])} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'cameraPosition', 'at', 'uTreeMove', 'uTreeRest', 'viewMatrix', 'projectionMatrix', 'uTreeScreen');
-  const identity = Array.from({ length: 4 }, (_, i) => Array.from({ length: 4 }, (_, j) => +(i === j)));
-  const view = [identity, identity, screen];
-  const give = rule(`${leaves[0]} ${dots[0]} ${masks[0]} return true;`, 'gl_FragCoord', 'vFade', 'vFoot');
+  const branch = take(parts[1].vertexShader, /(vBranch = [^;]+;)/);
+  const woodTest = take(parts[1].fragmentShader, /(if \(vFade < 1\. && treeDot[^;]+;)/);
+  const twig = take(parts[2].fragmentShader, /diffuseColor\.a \*= (treeDot\([^;]+;)/);
+  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade');
+  const inputs = ['uTreeNear', 'uTreeBand', 'cameraPosition', 'uTreeMove', 'uTreeRest', 'uTreeShift'];
+  const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'tone', 'pick', 'vHue');
+  const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'at');
+  const start = rule(`float vPick; vec3 transformed = vec3(1.); ${turns[0]} return vec2(vPick, transformed.x);`, 'pick', 'sd_', 'vFade');
+  const leafAlpha = rule(`${ramp[0]} float a = 1.; ${alpha[0].replaceAll('diffuseColor.a', 'a')} return a;`, 'vFade', 'vPick', 'edge_');
+  const none = [0, 0, 0, 0];
   return {
-    model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = [0, 0, 0, 0]) => model(reach, width, eye, tone, pick, hue, move, rest, ...view),
-    card: (reach, width, eye, at, move = [1, 1], rest = [0, 0, 0, 0]) => card(reach, width, eye, at, move, rest, ...view),
-    give: (dot, f, foot = [0, 0]) => give(dot, f, foot),
-    wood: rule(`vec2 vFoot = vec2(0.); float stem_; ${foot} ${dots[1]} ${masks[1]} return true;`, 'position', 'gl_FragCoord', 'vFade'),
-    bark: (...args) => pictureAt(...args, [0, 0]),
-    take: (dot, f, foot = [0, 0]) => pictureAt(0, 12, 4, 0, 0, 1, dot, f, foot),
-    origin: (shift, root) => origin([...identity.slice(0, 3), [...shift, 1]], [[1, 0, 0, 0], [0, 2, 0, 0], [0, 0, -1, -1], [0, 0, -1, 0]], screen, root, [1, 1]),
+    model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = none) => model(reach, width, eye, move, rest, trees.shift.value.toArray(), tone, pick, hue),
+    card: (reach, width, eye, at, move = [1, 1], rest = none) => card(reach, width, eye, move, rest, trees.shift.value.toArray(), at),
+    spray: (f, pick, seed = 0, edge = 1) => {
+      const [turn, show] = start(pick, seed, f), a = +leafAlpha(f, turn, edge);
+      if (!show) assert.equal(a, 0, 'a spray was hidden while it still covered a sample');
+      if (f * 1.4 <= turn) assert.equal(show, 0, 'an unopened spray should cost no shading');
+      return a;
+    },
+    twig: rule(`${ramp[2]} return ${twig}`, 'vFade'),
+    wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'grain', 'vFade'),
+    bark: (...args) => +pictureAt(...args),
+    picture: f => +pictureAt(0, 12, 4, 0, 0, 1, f),
   };
 }
 
-for (const fine of [false, true]) test(`each dot belongs to exactly one form of the tree with ${fine ? 'four samples' : 'one sample'}`, () => {
-  const { model, card, give, take } = change(make(fine)), root = [15, 8, -6], tone = [.3, ...root];
-  for (const [reach, width] of [[26.04, 14], [62, 14], [62, 39.5], [165, 39.5], [280, 64]]) {
-    for (let i = -1; i <= 33; i++) {
-      const share = i / 32, d = reach - width * share, eye = [15, 8 + d, -6], where = `${d} m, reach ${reach} m, width ${width} m`;
-      const [fade, solid] = model(reach, width, eye, tone, .3, .7), [far, show, other] = card(reach, width, eye, root);
-      assert.ok(Math.abs(fade - share) < 1e-10 && Math.abs(far - d) < 1e-10, where);
-      assert.equal(solid, +(share > 0), where);
-      assert.equal(other, fade, where);
-      assert.equal(show, +(share < 1), where);
-      let count = 0;
-      for (let x = 0; x < 16; x++) for (let y = 0; y < 16; y++) {
-        const dot = [x + 937.5 + i * 17, y + 541.5 - i * 13];
-        const near = solid && give(dot, fade), picture = show && take(dot, other);
-        assert.equal(+near + +picture, 1, where); count += near;
+for (const [fine, samples, name] of [[false, 1, 'one sample'], [false, 4, 'four phone samples'], [true, 4, 'four desktop samples']]) {
+  test(`the sprays gain the cover given up by the picture with ${name}`, () => {
+    const { model, card, spray, twig, picture } = change(make(fine, samples)), root = [15, 8, -6], tone = [.3, ...root];
+    // At a spray's turn the one-sample version gives the tie to the picture.
+    // With more samples a whole opaque spray is half there, its edges even less.
+    assert.equal(spray(.5, .5), samples === 1 ? 0 : .5);
+    assert.equal(spray(.5, .5, .5), 1, 'another tree starts with different sprays');
+    assert.equal(spray(.5, .5, 0, .25), samples === 1 ? 0 : .14);
+    for (const [reach, width] of [[26.04, 14], [62, 14], [62, 39.5], [165, 39.5], [280, 64]]) {
+      for (let i = -1; i <= 33; i++) {
+        const share = i / 32, d = reach - width * share, eye = [15, 8 + d, -6], where = `${d} m, reach ${reach} m, width ${width} m`;
+        const [fade, solid] = model(reach, width, eye, tone, .3, .7), [far, show, other] = card(reach, width, eye, root);
+        assert.ok(Math.abs(fade - share) < 1e-10 && Math.abs(far - d) < 1e-10, where);
+        assert.equal(solid, +(share > 0), where);
+        assert.equal(other, fade, where);
+        assert.equal(show, +(share < 1), where);
+        const left = picture(other);
+        assert.ok(Math.abs(twig(fade) + left - 1) < 1e-10);
+        let count = 0, soft = 0;
+        for (let j = 0; j < 256; j++) {
+          const pick = (j + .5) / 256, a = spray(fade, pick, .3);
+          assert.equal(a, spray(fade, pick + 1, .3), 'needles use the same turn');
+          if (samples === 1) assert.ok(a === 0 || a === 1);
+          count += a;
+          if (a > 0 && a < 1) soft++;
+        }
+        if (share === .5 && samples > 1) assert.ok(soft > 60 && soft < 110, 'only the sprays near their turn should be soft');
+        assert.ok(Math.abs(count / 256 - Math.max(0, Math.min(1, share))) < .03, `${where}, model took ${count} of 256 sprays`);
+        assert.ok(Math.abs(count / 256 + left - 1) < .03, where);
       }
-      assert.ok(Math.abs(count / 256 - Math.max(0, Math.min(1, share))) < .03, `${where}, model took ${count} of 256 dots`);
     }
-  }
-  // At the exact threshold, one comparison must include equality. Halve the interval down to
-  // adjacent numbers. Both shaders receive the same share from their corners.
-  const dot = [414.5, 721.5];
-  let lo = 0, hi = 1;
-  for (let i = 0; i < 64; i++) {
-    const value = (lo + hi) / 2, near = give(dot, value);
-    assert.notEqual(near, take(dot, value), `threshold ${value}`);
-    if (near) hi = value; else lo = value;
-  }
-});
+  });
+}
 
 // Two points on the same ray can be many metres apart. At the change their depths must be close
 // to the picture without swapping order. Test the clip correction for both depth conventions.
@@ -190,77 +211,115 @@ test('the first depth pass includes pictures as soon as they can cover a dot, al
   }
 });
 
-// A regular screen can put exactly half the dots in each picture and still show through
-// the branches. Compare the choices with themselves one or several dots away.
-test('no repeating mesh while the crown changes', () => {
-  const { give } = change(make(false));
-  for (const [w, h] of [[1704, 786], [1600, 900]]) for (const share of [.25, .5, .75]) {
-    const n = 80, a = Float64Array.from({ length: n * n }, (_, i) =>
-      +give([w / 2 + i % n + .5, h / 2 + Math.floor(i / n) + .5], share) - share);
-    let peak = 0;
-    for (let y = 0; y <= 8; y++) for (let x = y ? -8 : 1; x <= 8; x++) {
-      let sum = 0;
-      for (let i = 8; i < n - 8; i++) for (let j = 8; j < n - 8; j++) sum += a[i * n + j] * a[(i + y) * n + j + x];
-      peak = Math.max(peak, Math.abs(sum) / ((n - 16) ** 2 * share * (1 - share)));
+test('all four corners of each real spray change together, without a screen pattern', () => {
+  const hard = change(make(false)), soft = change(make(true));
+  for (const [kind, seed] of VARIANTS) {
+    const { pick } = grow(kind, seed).leaf.attributes;
+    const turns = new Set(), count = new Uint32Array(33);
+    for (let i = 0; i < pick.count; i += 4) {
+      const p = pick.getX(i);
+      for (let j = 1; j < 4; j++) assert.equal(pick.getX(i + j), p);
+      let last = 0, turn = 0;
+      for (let k = 0; k <= 32; k++) {
+        const f = k / 32, value = soft.spray(f, p);
+        assert.ok(value >= last && value <= 1);
+        assert.ok(soft.spray(f, p, 0, .5) <= value, 'a leaf edge cannot be denser than its middle');
+        const on = hard.spray(f, p);
+        if (!turn && on) turn = k;
+        assert.equal(on, +!!turn);
+        count[k] += on;
+        last = value;
+      }
+      assert.equal(last, 1);
+      assert.ok(turn);
+      turns.add(turn);
     }
-    assert.ok(peak < .35, `${w} by ${h}, share ${share}, strongest correlation ${peak}`);
+    for (let k = 0; k <= 32; k++) assert.ok(Math.abs(count[k] / (pick.count / 4) - k / 32) < .09, `${kind}/${seed}, step ${k}`);
+    assert.ok(turns.size >= 30, `${kind}/${seed} used ${turns.size} of 32 intervals`);
   }
 });
 
-// At halfway a lone picture dot surrounded by the nearer model can be shaded on all four sides.
-// Count the isolated dots and the changes of depth along a row or column, then move the view.
-test('desktop leaves change in patches which follow the tree', () => {
-  const { give, take, origin } = change(make(true)), root = [5.0001, 4, -50];
-  const from = origin([0, 0, 0], root), to = origin([1, -.5, 0], [4.9999, 4, -50]);
-  assert.deepEqual(from, [80, 72]); assert.deepEqual(to, [96, 63]);
-  const n = 96, a = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const dot = [x + 847.5, y + 513.5], moved = [dot[0] + 16, dot[1] - 9], keep = give(dot, .5, from);
-    assert.equal(give(moved, .5, to), keep);
-    assert.notEqual(take(moved, .5, to), keep);
-    a.push(keep);
-  }
-  let alone = 0, edges = 0;
-  for (let y = 1; y < n - 1; y++) for (let x = 1; x < n - 1; x++) {
-    const i = y * n + x, different = [i - 1, i + 1, i - n, i + n].filter(j => a[i] !== a[j]).length;
-    alone += +(different === 4); edges += different;
-  }
-  const area = (n - 2) ** 2;
-  assert.ok(alone / area < .01, `${alone} lone dots in ${area}`);
-  assert.ok(edges / (4 * area) < .33, `${edges} changes in ${4 * area} neighbours`);
+// Let the real clock and both vertex programs carry the eye past one tree.
+function ride(reach, fps) {
+  const trees = make(reach >= 49), { model, card, wood, bark } = change(trees);
+  Object.assign(trees, { stocked: trees.near, edge: reach, ready: reach + 5, up: 2 });
+  let time = 0, eye = [0, 2, -4];
+  const move = (x, up = 2) => {
+    trees.at = [x, 4]; trees.up = up; eye = [x, up, -4]; U.uTime.value = time++ / fps;
+    trees.within(x, 4, up);
+  };
+  const at = x => {
+    const width = trees.band.value, motion = trees.motion.value.toArray(), rest = trees.rest.value.toArray(), root = [x, 2, -4];
+    const [f, solid] = model(reach, width, eye, [.5, ...root], .3, .7, motion, rest);
+    const [, show, other] = card(reach, width, eye, root, motion, rest);
+    assert.equal(other, f);
+    assert.equal(solid, +(f > 0)); assert.equal(show, +(f < 1));
+    assert.equal(+wood([0, 0, 0, .05], f) + bark(0, 12, 3, 1, 0, 1, other), 1);
+    return Math.max(0, Math.min(1, f));
+  };
+  return { trees, move, at };
+}
+
+test('the change takes a fifth of a second either way, from walking to flying', () => {
+  const before = U.uTime.value;
+  try {
+    for (const fps of [20, 60]) for (const reach of [26.04, 32.86, 49.6, 165]) {
+      for (const kmh of [6, 25, 40, 92, 200]) for (const way of [-1, 1]) {
+        const { move, at } = ride(reach, fps), speed = kmh / 3.6;
+        const band = Math.min(Math.max(14, speed / 2), Math.max(14, reach - 13), .7 * reach);
+        const middle = reach - band / 2 + way * .06;
+        // Approach on the ground and recede overhead. At 200 km/h there must
+        // still be four steps at 20 pictures a second and twelve at 60.
+        for (let i = -2 * fps; i <= fps / 5; i++) {
+          const d = middle + way * speed * i / fps;
+          if (way < 0) move(d); else move(0, 2 + d);
+          if (i >= -fps / 5) {
+            const want = Math.min(1, Math.max(0, .5 - way * 5 * i / fps));
+            assert.ok(Math.abs(at(0) - want) < .0001, `${kmh} km/h at ${fps}, reach ${reach}, frame ${i}`);
+          }
+        }
+      }
+    }
+  } finally { U.uTime.value = before; }
 });
 
-// Let the real clock and both vertex programs carry a tree up to a stop and away again.
+test('small reversals across the trunk change cannot make it flicker', () => {
+  const before = U.uTime.value;
+  try {
+    for (const fps of [20, 60]) {
+      const { move, at } = ride(26.04, fps), x = 26.04 - 7 + .15 / 3 - .06 - .0001;
+      for (let i = fps; i >= 0; i--) move(x + i / fps);
+      const held = at(0);
+      assert.ok(held > .35 && held < .351);
+      for (let i = 0; i < fps; i++) {
+        move(x + (i % 2 ? 0 : .02));
+        assert.ok(Math.abs(at(0) - held) < 1e-8);
+      }
+      for (let i = 1; i <= fps; i++) move(x + i / fps);
+      assert.equal(at(0), 0);
+    }
+  } finally { U.uTime.value = before; }
+});
+
 test('the whole tree settles within half a second and stays put at the boundary', () => {
   const before = U.uTime.value;
   try {
-    for (const [reach, speed] of [[26.04, 6 / 3.6], [26.04, 30 / 3.6], [62, 92 / 3.6], [165, 79]]) for (const fps of [10, 17, 60]) {
-      const trees = make(reach >= 62), { model, card } = change(trees);
-      Object.assign(trees, { stocked: trees.near, edge: reach, ready: reach + 5, up: 2 });
-      let time = 0, eye = [0, 2, -4];
-      const move = x => {
-        trees.at = [x, 4]; eye = [x, 2, -4]; U.uTime.value = time++ / fps;
-        trees.within(x, 4, 2);
-      };
-      const at = x => {
-        const width = trees.band.value, motion = trees.motion.value.toArray(), rest = trees.rest.value.toArray(), root = [x, 2, -4];
-        const [f, solid] = model(reach, width, eye, [.5, ...root], .3, .7, motion, rest);
-        const [, show, other] = card(reach, width, eye, root, motion, rest);
-        assert.equal(other, f);
-        assert.equal(solid, +(f > 0)); assert.equal(show, +(f < 1));
-        return Math.max(0, Math.min(1, f));
-      };
+    for (const [reach, speed] of [[26.04, 6 / 3.6], [26.04, 30 / 3.6], [62, 92 / 3.6], [165, 200 / 3.6], [165, 79]]) for (const fps of [10, 17, 20, 60]) {
+      const { trees, move, at } = ride(reach, fps);
       const whole = () => {
         for (let i = 0; i <= 64; i++) assert.equal(at(reach - 14 * i / 64), +(i >= 32));
       };
       whole();
       for (let i = 2 * fps; i >= 0; i--) move(-speed * i / fps);
-      const middle = reach - trees.band.value / 2, span = Math.max(1, speed / 2);
-      for (const f of [.05, .25, .5, .75, .95]) assert.ok(Math.abs(at(middle + (.5 - f) * span) - f) < .0001);
+      const middle = reach - trees.band.value / 2, span = Math.max(1 / 3, speed / 5);
+      for (const f of [.05, .25, .5, .75, .95]) {
+        const x = Math.round((middle + (.5 - f) * span - .06) * 25) / 25;
+        assert.ok(Math.abs(at(x) - Math.max(0, Math.min(1, .5 + (middle - x - .06) / span))) < .0001);
+      }
       let last = at(middle);
       for (let i = 0; i < Math.ceil(fps / 2); i++) {
         move(0); const now = at(middle);
-        assert.ok(now >= last - 1e-8 && now - last < 4 / fps); last = now;
+        assert.ok(now >= last - 1e-8 && now - last < 4 / fps, JSON.stringify({ fps, speed, i, last, now, middle })); last = now;
       }
       whole();
       for (let i = 0; i < 6; i++) { move(i % 2 ? .02 : -.02); whole(); }
@@ -271,8 +330,13 @@ test('the whole tree settles within half a second and stays put at the boundary'
   } finally { U.uTime.value = before; }
 });
 
-test('the last digit of the tile origin cannot split a resting trunk', () => {
+test('the last digit of the tile origin cannot split a moving or resting trunk', () => {
   const trees = make(false), { model, card } = change(trees), move = trees.motion.value.toArray();
+  const moving = [42, 1], near = [2299.95, 12, -1700];
+  const [a] = model(62, 14, near, [.3, 2355.0001, 12, -1700], .3, .5, moving);
+  const [, , b] = card(62, 14, near, [2354.9999, 12, -1700], moving);
+  assert.ok(Math.abs(a - .35) < 1e-8);
+  assert.equal(a, b);
   for (const rest of [[0, 0, 0, 0], [2300, 12, -1700, 55]]) {
     const eye = [2300, 12, -1700];
     const [f, solid] = model(62, 14, eye, [.3, 2355.0001, 12, -1700], .3, .5, move, rest);
@@ -282,22 +346,27 @@ test('the last digit of the tile origin cannot split a resting trunk', () => {
 });
 
 test('the trunk changes as a piece on every tree, in leaf and bare', () => {
-  const { wood, bark, give } = change(make(false));
+  const { wood, bark } = change(make(false));
   for (const [kind, seed] of VARIANTS) {
-    const { index, attributes } = grow(kind, seed).wood, p = attributes.position, h = SHAPES[kind].tall;
+    const { index, attributes } = grow(kind, seed).wood, { position: p, grain } = attributes, h = SHAPES[kind].tall;
     // The trunk is the first connected pipe, followed by separate limbs.
     let end = 0;
     for (let i = 0; i < index.count && index.getX(i) <= end; i += 3) end = Math.max(end, index.getX(i), index.getX(i + 1), index.getX(i + 2));
     assert.ok(end > 0);
-    for (let i = 0; i <= end; i++) {
-      const point = [p.getX(i), p.getY(i), p.getZ(i)], side = Math.hypot(point[0], point[2]) * 1.6 / h;
-      const dot = [i + .5, 12.5 + seed];
-      for (const share of [.1, .35, .36, .5, .9]) {
-        const solid = wood(point, dot, share);
+    for (let i = 0; i < p.count; i++) {
+      const side = Math.hypot(p.getX(i), p.getZ(i)) * 1.6 / h, width = grain.getW(i);
+      if (i > end) {
+        assert.ok(width < .029);
+        assert.equal(wood([0, 0, 0, width], .35), false);
+        assert.equal(wood([0, 0, 0, width], .92), true);
+        continue;
+      }
+      assert.ok(width >= .038);
+      for (const share of [.1, .35, .35 + Number.EPSILON, .36, .5, .9]) {
+        const solid = wood([0, 0, 0, width], share);
         assert.equal(solid, share > .35, `trunk ${kind}/${seed} at ${i}`);
-        assert.notEqual(solid, bark(side, h, 1, 1, 0, 1, dot, share));
-        assert.notEqual(solid, bark(side, h, 1, 0, 1, 0, dot, share));
-        assert.equal(wood([.5, .6, .5], dot, share), give(dot, share), 'outer branches change with the crown');
+        assert.equal(+solid + bark(side, h, 1, 1, 0, 1, share), 1);
+        assert.equal(+solid + bark(side, h, 1, 0, 1, 0, share), 1);
       }
     }
   }

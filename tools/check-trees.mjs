@@ -3,7 +3,7 @@
 // tree both ways, where the change happens on a slow and on a fast computer, over the year, with the sun behind, beside and in front of it, under clouds
 // and from a plane. It compares how much of the view they fill, how bright they are and what colour. One tree at a time, so that none shades another.
 // usage: npm run build, then: node tools/check-trees.mjs [picture.jpg]        about 3 minutes without a graphics card. Needs Playwright, like tools/views.mjs
-// SWAP=high (or another level) compares picture, halfway and model at a fixed distance for each variant.
+// SWAP=medium (or another level) compares picture, halfway and model at a fixed distance for each variant.
 // The first five sets of three rows cover a 14 m change, the next five cover 39.5 m in flight.
 import { SHAPES, VARIANTS } from '../src/world/trees.js';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
@@ -57,7 +57,7 @@ async function measure(cases) {
         for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); }
         g.shown?.end(); T.first.instanceCount = 0;      // draw the pools below, without the lists made for the street
       }
-      if (swap && T.band && !T.high) { T.band.value = width; T.motion?.value.set(1, 1); }      // steady travel at twice the width per second, even with the camera fixed
+      if (swap && T.band && !T.high) { T.band.value = width; T.motion?.value.set(1, 1); T.shift?.value.set(0, 0, 0, 0); }      // sample the whole change, even with the camera fixed
       const pools = T.near.flat();
       const [hour, cloud, off, shade] = LIGHTS[light], far = from === 'plane' ? 200 : 62 * T.reach - 7, tilt = from === 'plane' ? .7 : 0; between(open); Object.assign(sky, { hour, day, cloud, rain: 0 }); sky.rt = null; sky.update(0, true); if (shade) { sky.sun.intensity = 0; uSunCol.value.setScalar(0); between(closed); } T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       TREES.forEach(([s, , h, name], i) => {
