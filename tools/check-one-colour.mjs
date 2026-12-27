@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// Does the film tool notice a picture on which nothing was drawn, and does it let a dark one pass? Tried in a real browser, under the rules that the website's build
+// Does tools/views.mjs notice a picture on which nothing was drawn, and does it let a dark one pass? Tried in a real browser, under the rules that the website's build
 // gives its page (tools/policy.mjs): what they forbid fails only there. Takes a few seconds and needs no build. usage: node tools/check-one-colour.mjs
 // It needs Playwright, which is not part of this project: npm install --no-save playwright. CHROME names a browser to use.
 import { createServer } from 'node:http'; import { createRequire } from 'node:module'; import { oneColour } from './one-colour.mjs'; import { policy } from './policy.mjs';

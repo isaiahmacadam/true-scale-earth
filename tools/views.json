@@ -1,6 +1,7 @@
 {
   "_help": "Fixed viewpoints for tools/views.mjs. at: where the player stands [east, north]. cam: where the camera is and what it looks at [x, y, z, x, y, z], z in metres above the ground or water there.",
   "vancouver": [
+    {"name": "preview", "link": true, "at": [-90, 1045], "cam": [-90, 1045, 35.35, -320, 700, 16.35], "flat": true, "fov": 40, "day": 299, "hour": 17.3, "reach": 1500, "live": 0.05},
     {"name": "robson-shops", "at": [-329.3, 49.8], "cam": [-329.3, 49.8, 1.7, -342.1, 49.7, 2.2]},
     {"name": "robson-shops-evening", "at": [-465.5, 180.7], "cam": [-465.5, 180.7, 1.7, -464.8, 171.5, 2.2], "day": 330, "hour": 18.3},
     {"name": "robson-shops-evening-rain", "at": [-329.3, 49.8], "cam": [-329.3, 49.8, 1.7, -342.1, 49.7, 2.2], "weather": "rain", "day": 330, "hour": 18.3},

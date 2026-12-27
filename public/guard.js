@@ -42,7 +42,7 @@
     fail: function (words, ways) { if (final || over && ways !== 2) return; final = ways === 0; say(words, ways === undefined ? 1 : ways); last = me.failed = true; var all = document.querySelectorAll('.doing'), i; for (i = 0; i < all.length; i++) all[i].textContent = 'Loading stopped'; },
     done: function () { if (over) return; over = true; hide(); }
   };
-  if (/[?&](hold|film)\b/.test(location.search)) { over = true; return; }      // for the tools, which take their time
+  if (/[?&]hold\b/.test(location.search)) { over = true; return; }      // for the tools, which take their time
   if (!('noModule' in document.createElement('script')) || !window.Worker || !window.DecompressionStream || !window.TransformStream) return me.fail(OLD, 0);
   addEventListener('error', function (e) { var t = e.target, tag = t && t.tagName; if (tag === 'SCRIPT' || tag === 'LINK' && t.rel === 'stylesheet') { if (ours(t.src || t.href)) me.stale(); } else if (!alive && e.error instanceof SyntaxError && ours(e.filename)) me.fail(OLD, 0); }, true);
   addEventListener('load', function () { setTimeout(function () { if (!alive) me.stale(); }, 500); });      // all the page asked for has come or has failed, and the program did not start
