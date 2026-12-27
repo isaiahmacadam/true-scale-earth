@@ -346,7 +346,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     const [A, B, C, D, kind, way = 0] = o, at = (u, v) => [0, 1].map((e) => (A[e] * (1 - u) + B[e] * u) * (1 - v) + (D[e] * (1 - u) + C[e] * u) * v), h = (u, v) => gz(...at(u, v)), n = way && Math.max(Math.abs(2 * h(.5, .5) - h(0, 0) - h(1, 1)), Math.abs(2 * h(.5, .5) - h(0, 1) - h(1, 0))) > .02 ? 2 : 1, k = pp.n / 3;
     for (let v = 0; v <= n; v++) for (let u = 0; u <= n; u++) { const [x, y] = at(u / n, v / n); pp.push(x, gz(x, y) + KERB + (way ? .022 : kind > 2 ? .016 : .008), -y); pc.push(kind, way, u / n * 255, v / n * 255); if (u < n && v < n) { const a = k + v * (n + 1) + u, c = a + n + 2; pi.push(a, a + 1, c, a, c, c - 1); } }
   }
-  const strokes = exact && PAINT.markings(d, gz, dz);
+  const strokes = exact && PAINT.markings(d, gz, (x, y) => T.deck(ox + x, oy + y));
   same(I.n);
   const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null], edge = {};
   if (exact && fineGrass) edge.masks = SEAMS.lawnMasks(foot, P, A, I, bands);

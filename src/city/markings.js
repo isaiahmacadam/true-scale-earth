@@ -15,9 +15,11 @@ export const right = (p, r) => p.map(([x, y], i) => { const a = p[Math.max(0, i 
 export function markings(d, ground, deck, visit) {
   if (!d.markn.length) return null;
   const bins = [], edges = {}, stop = N * N, field = (x) => Math.floor(x / CELL);
-  let index, flags, height;
-  const put = (x, y, dx, dy, a, b, kind, h, l, r, bottom, top) => {
-    const mark = [x, y, dx, dy, a, b, kind + flags, h];
+  let index, flags;
+  const put = (x, y, dx, dy, a, b, kind, l, r, bottom, top) => {
+    // At the end of a bridge a mapped line can continue onto the road.
+    const z = flags & 16 ? deck(x, y) : null, tag = kind + (z == null ? flags & ~16 : flags), h = z ?? ground(x, y);
+    const mark = [x, y, dx, dy, a, b, tag, h];
     visit?.(index, mark);
     for (let j = field(bottom - PAD); j <= field(top + PAD); j++) for (let i = field(l - PAD); i <= field(r + PAD); i++) {
       // Skip empty corners of the box of a long diagonal.
@@ -28,7 +30,7 @@ export function markings(d, ground, deck, visit) {
         // Bike symbols belong to the tile of their centre. A neighbouring tile
         // needs the part over its edge too, in its own coordinates.
         const X = u * N * CELL, Y = v * N * CELL, out = edges[(v + 1) * 3 + u + 1] ||= [];
-        out.push(cell, x - X, y - Y, dx - (kind === 8 ? X : 0), dy - (kind === 8 ? Y : 0), a - (kind === 8 ? X : 0), b - (kind === 8 ? Y : 0), kind + flags, h);
+        out.push(cell, x - X, y - Y, dx - (kind === 8 ? X : 0), dy - (kind === 8 ? Y : 0), a - (kind === 8 ? X : 0), b - (kind === 8 ? Y : 0), tag, h);
       }
     }
   };
@@ -36,11 +38,11 @@ export function markings(d, ground, deck, visit) {
     const length = Math.hypot(bx - ax, by - ay); if (length < .001) return;
     const dx = (bx - ax) / length, dy = (by - ay) / length, r = w / 2;
     const x = (ax + bx) / 2, y = (ay + by) / 2, a = length / 2, ex = a * Math.abs(dx) + r, ey = a * Math.abs(dy) + r;
-    put(x, y, dx, dy, a, r, kind + caps, height(x, y), x - ex, x + ex, y - ey, y + ey);
+    put(x, y, dx, dy, a, r, kind + caps, x - ex, x + ex, y - ey, y + ey);
   };
   // Round joins fill bends, but stop bars and crossings end square.
   const joins = (i, q) => (i > 1 ? 64 : 0) + (i < q.length - 1 ? 128 : 0);
-  const tip = ([x, y], [u, v], [a, b]) => put(x, y, u, v, a, b, 8, height(x, y), Math.min(x, u, a), Math.max(x, u, a), Math.min(y, v, b), Math.max(y, v, b));
+  const tip = ([x, y], [u, v], [a, b]) => put(x, y, u, v, a, b, 8, Math.min(x, u, a), Math.max(x, u, a), Math.min(y, v, b), Math.max(y, v, b));
   const arrow = (a, b, bits) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return;
     const ux = (b[0] - a[0]) / L, uy = (b[1] - a[1]) / L, at = (s, l) => [a[0] + ux * s - uy * l, a[1] + uy * s + ux * l];
@@ -66,19 +68,29 @@ export function markings(d, ground, deck, visit) {
   };
   for (let o = 0, n = 0; n < d.markn.length; o += d.markn[n++] * 2) {
     const kind = d.markk[n], k = kind & 15, p = [];
-    index = n; flags = kind & 48; height = kind & 16 ? deck : ground;
+    index = n; flags = kind & 48;
     for (let j = 0; j < d.markn[n]; j++) p.push([d.mark[o + j * 2] / 50, d.mark[o + j * 2 + 1] / 50]);
     if (kind & 32) { bikes(p, k); continue; }
     if (k > 7) { arrow(p[0], p[1], k & 7); continue; }
     if (k === 3) { stroke(p[0], p[1], .6); continue; }
     const dashed = k === 1 || k === 5, q = split(p, dashed ? 1.5 : 12), col = k === 2 || k === 5 ? 1 : 0, w = k === 4 ? .2 : k === 6 ? .45 : .11;
-    let s = 0;
+    // Smooth the two ends of a dash, never a subdivision within it.
+    let s = 0, last = -1;
     for (let i = 1; i < q.length; i++) {
       const a = q[i - 1], b = q[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (dashed && kind & 16) {   // on bridges the dash ends exactly 3 m from its start
         const at = (u) => a.map((x, j) => x + (b[j] - x) * (u - s) / L);
-        for (let t = s; t < s + L;) { const phase = t % 9, end = Math.min(s + L, t - phase + (phase < 3 ? 3 : 9)); if (phase < 3) stroke(at(t), at(end), w, col); t = end; }
-      } else if (!dashed || s % 9 < 3) stroke(a, b, w, col, dashed ? 0 : k === 6 || k === 4 ? joins(i, q) : 192);
+        for (let t = s; t < s + L;) {
+          const phase = t % 9, end = Math.min(s + L, t - phase + (phase < 3 ? 3 : 9));
+          if (phase < 3) stroke(at(t), at(end), w, col, (phase > 0 ? 64 : 0) + (end % 9 < 3 && i + 1 < q.length ? 128 : 0));
+          t = end;
+        }
+      } else if (dashed) {
+        if (s % 9 < 3) {
+          stroke(a, b, w, col, (last === i - 1 ? 64 : 0) + ((s + L) % 9 < 3 && i + 1 < q.length ? 128 : 0));
+          last = i;
+        }
+      } else stroke(a, b, w, col, k === 6 || k === 4 ? joins(i, q) : 192);
       s += L;
     }
   }

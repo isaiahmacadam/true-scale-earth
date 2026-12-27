@@ -1,7 +1,13 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// node tools/check-paint.mjs vancouver [tile ...]
+// node tools/check-paint.mjs vancouver [--before folder] [tile ...]
+// For the comparison use the strip worker with paint.starts (first index per record).
 // Check each mark against the tables the road shader reads, including both edges in
 // adjacent tiles. A record can include many dashes, or all parts of one symbol.
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Terrain } from '../src/city/terrain.js';
+import { Crags } from '../src/city/profile.js';
+import { areas } from './paint-area.mjs';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { parse } from '../src/city/format.js';
@@ -11,19 +17,31 @@ import { Streets } from '../src/play/streets.js';
 const root = new URL('../public/data/' + (process.argv[2] || 'vancouver') + '/', import.meta.url);
 const read = (file) => readFileSync(new URL(file, root));
 const raw = (name) => parse(Uint8Array.from(gunzipSync(read(name + '.bin'))).buffer);
-const { tiles } = JSON.parse(read('city.json')), streets = new Streets(raw('streets')), only = process.argv.slice(3);
+const { tiles, extent, seaLevel, ownDecks } = JSON.parse(read('city.json')), streets = new Streets(raw('streets')), only = process.argv.slice(3);
+const before = only[0] === '--before' && only.splice(0, 2)[1];
+const { lay } = before ? await import(pathToFileURL(resolve(before, 'src/city/tile.worker.js'))) : await import('../src/city/tile.worker.js');
+const T = new Terrain(raw('terrain'), extent), rows = {};
+await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent, sea: seaLevel, own: ownDecks } } });
 const road = [.11, .11, .11, .6, .2, .11, .45, .11], bike = [.1, .1, 1.2, 2.7, .4, 1.2, 1.5];
 const drawings = new Map(), tables = new Map(), errors = new Set();
 const id = (i, j) => i + '_' + j;
 let records = 0, strokes = 0, samples = 0, peak = 0, lookups = 0;
-// Distinct heights make a change to the road/deck choice visible even on a flat tile.
-const low = () => 0, high = () => 10;
 for (const [i, j] of tiles) {
   const name = id(i, j);
   if (only.length && !only.includes(name)) continue;
   const d = raw('tiles/' + name), marks = [];
+  if (!d.markn.length) continue;
+  const { x, y } = d.meta;
+  T.crags = new Crags(); T.crags.add(x, y, d.crag);
+  const low = (a, b) => T.level(x + a, y + b), high = (a, b) => T.deck(x + a, y + b);
   const drawing = markings(d, low, high, (index, mark) => (marks[index] ||= []).push(mark));
-  drawings.set(name, { i, j, d: { mark: d.mark, markn: d.markn, markk: d.markk, meta: d.meta }, marks, drawing });
+  const { ground, paint } = lay(d, true, false);
+  if (!before) {
+    for (let n = 0; n < paint.mat.length; n += 4) if (![2, 3, 4].includes(paint.mat[n])) throw new Error(name + ' has separate paint triangles');
+    if (drawing && !paint.strokes) throw new Error(name + ' lost its paint table');
+  }
+  areas(d, ground, marks, before && paint, rows, (k, reason) => errors.add([name, k, d.markk[k], x + marks[k][0][0], y + marks[k][0][1], ...streets.where(x + marks[k][0][0], y + marks[k][0][1]), reason].join(',')));
+  drawings.set(name, { i, j, d: { mark: d.mark.slice(), markn: d.markn.slice(), markk: d.markk.slice(), meta: { x, y } }, marks, drawing: before ? drawing : paint.strokes });
 }
 function table(i, j) {
   const key = id(i, j);
@@ -58,7 +76,7 @@ for (const [name, { i, j, d, marks }] of drawings) {
     for (const [x, y, u, v, a, b, flags, z] of marks[k]) {
       strokes++;
       const tip = (flags & 15) === 8;
-      if ((flags & 48) !== (code & 48) || z !== (code & 16 ? 10 : 0)) fail('wrong level');
+      if ((flags & 32) !== (code & 32) || flags & 16 && !(code & 16) || !Number.isFinite(z)) fail('wrong level');
       const check = (px, py) => {
         const X = Math.floor(px / 400), Y = Math.floor(py / 400), data = table(i + X, j + Y);
         const cell = Math.floor(px / 4) - 100 * X + (Math.floor(py / 4) - 100 * Y) * 100;
@@ -66,7 +84,7 @@ for (const [name, { i, j, d, marks }] of drawings) {
         samples++; peak = Math.max(peak, count); lookups += 1 + 2 * count;
         for (let r = 0; r < count; r++) {
           const p = 8 * ((head >> 8) + r), dx = 400 * X, dy = 400 * Y;
-          if (data[p + 6] === flags && data[p + 7] === z && data[p] === Math.fround(x - dx) && data[p + 1] === Math.fround(y - dy) &&
+          if (data[p + 6] === flags && data[p + 7] === Math.fround(z) && data[p] === Math.fround(x - dx) && data[p + 1] === Math.fround(y - dy) &&
               data[p + 2] === Math.fround(tip ? u - dx : u) && data[p + 3] === Math.fround(tip ? v - dy : v) &&
               data[p + 4] === Math.fround(tip ? a - dx : a) && data[p + 5] === Math.fround(tip ? b - dy : b)) return;
         }
@@ -87,5 +105,10 @@ for (const [name, { i, j, d, marks }] of drawings) {
   }
 }
 if (!records) throw new Error('No road markings found');
+const totals = {};
+for (const r of Object.values(rows)) for (const k in r) totals[k] = (totals[k] || 0) + r[k];
+rows.total = totals;
+for (const r of Object.values(rows)) for (const k in r) r[k] = +r[k].toFixed(2);
+console.table(rows);
 console.log({ records, strokes, samples, peak, fetchesPerSample: lookups / samples, errors: errors.size });
 if (errors.size) { console.error('tile,id,code,x,y,street,cross,problem'); for (const line of errors) console.error(line); process.exitCode = 1; }

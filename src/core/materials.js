@@ -34,23 +34,29 @@ uniform highp sampler2D batchingTexture;
 flat varying vec3 vInk;
 ${BIKE}
 vec4 inkAt(int i, int width) { return texelFetch(batchingTexture, ivec2(i % width, i / width), 0); }
-float sideOf(vec2 a, vec2 b, vec2 p) { vec2 d = normalize(b - a); return dot(p - a, vec2(-d.y, d.x)); }
+float footprint(vec2 dx, vec2 dy, vec2 n) {
+  return clamp(abs(dot(dx, n)) + abs(dot(dy, n)), .001, .6);
+}
+float sideOf(vec2 a, vec2 b, vec2 p, vec2 dx, vec2 dy) {
+  vec2 d = normalize(b - a), n = vec2(-d.y, d.x);
+  return clamp(.5 + dot(p - a, n) / footprint(dx, dy, n), 0., 1.);
+}
 float onStreet(int m, bool deck, bool bike, float dz) {
   if (m == 17) return deck ? 1. : 0.;
-  if (m == 0 || (m >= 26 && m <= 30)) return deck ? 0. : 1.;
+  if (m == 0 || (m >= 26 && m <= 30)) return !deck || abs(dz) < .4 ? 1. : 0.;
   // A track, path or ramp can be on either level.
   if (abs(dz) > 1.) return 0.;
-  return m == 6 || m == 12 || m == 5 || (bike && (m == 1 || m == 3 || m == 11)) ? 1. : 0.;
+  return m == 6 || m == 12 || m == 5 || (bike && (m == 1 || m == 3 || m == 11 || m == 18 || m == 19 || m == 24)) ? 1. : 0.;
 }
-float stripe(vec2 p, vec2 dir, vec2 halfSize, bool join_, float pixel) {
+float stripe(vec2 p, vec2 dir, vec2 halfSize, bool join_, float pixel, float alongPixel) {
   float end_ = abs(dot(p, dir)) - halfSize.x, across = abs(dot(p, vec2(dir.y, -dir.x)));
-  if (!join_ && end_ > 0.) return 0.;
-  float d = end_ > 0. ? length(vec2(across, end_)) : across;
-  return min(clamp(.5 + (halfSize.y - d) / pixel, 0., 1.), 2. * halfSize.y / pixel);
+  float d = join_ && end_ > 0. ? length(vec2(across, end_)) : across;
+  float side = min(clamp(.5 + (halfSize.y - d) / pixel, 0., 1.), 2. * halfSize.y / pixel);
+  return join_ ? side : side * min(clamp(.5 - end_ / alongPixel, 0., 1.), 2. * halfSize.x / alongPixel);
 }
-void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
+float markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
   vec2 dx = dFdx(p), dy = dFdy(p);
-  if (vInk.z == 0. || (m != 17 && onStreet(m, false, true, 0.) == 0.)) return;
+  if (vInk.z == 0. || (m != 17 && onStreet(m, false, true, 0.) == 0.)) return 0.;
   vec2 q = p - vInk.xy;
   ivec2 cell = clamp(ivec2(q * .25), ivec2(0), ivec2(99));
   int start = int(vInk.z), width = textureSize(batchingTexture, 0).x, i = cell.y * 100 + cell.x;
@@ -64,13 +70,12 @@ void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
     if (onStreet(m, deck, (flags & 32) != 0, vW.y - b.w) == 0.) continue;
     float alpha;
     if (k == 8) {
-      float d = min(sideOf(a.xy, a.zw, q), min(sideOf(a.zw, b.xy, q), sideOf(b.xy, a.xy, q)));
-      alpha = step(0., d);
+      alpha = min(sideOf(a.xy, a.zw, q, dx, dy), min(sideOf(a.zw, b.xy, q, dx, dy), sideOf(b.xy, a.xy, q, dx, dy)));
     } else {
       vec2 normal_ = vec2(a.w, -a.z);
-      float pixel = clamp(abs(dot(dx, normal_)) + abs(dot(dy, normal_)), .001, .6);
+      float pixel = footprint(dx, dy, normal_);
       float along = dot(q - a.xy, a.zw);
-      alpha = stripe(q - a.xy, a.zw, b.xy, (flags & (along < 0. ? 64 : 128)) != 0, pixel);
+      alpha = stripe(q - a.xy, a.zw, b.xy, (flags & (along < 0. ? 64 : 128)) != 0, pixel, footprint(dx, dy, a.zw));
       if (alpha <= 0.) continue;
       if (k == 5 || k == 6) {
         float across = dot(q - a.xy, normal_);
@@ -80,11 +85,12 @@ void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
     }
     if ((alpha > cover && (k != 7 || cover == 0. || colour == 7)) || (colour == 7 && k != 7 && alpha > 0.)) { cover = alpha; colour = k; }
   }
-  if (cover <= 0.) return;
-  if (dist < 24. && vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4 < mix(.2, .0, smoothstep(8., 24., dist))) return;
+  if (cover <= 0.) return 0.;
+  if (dist < 24. && vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4 < mix(.2, .0, smoothstep(8., 24., dist))) return 0.;
   vec3 dye = colour == 7 ? vec3(.035, .27, .13) : colour == 1 ? vec3(.72, .47, .06) : vec3(.68, .68, .66);
   col = mix(col, dye * mix(.75, 1.05, vnoise(p * 1.3)), cover);
   r = mix(r, .65, cover);
+  return cover;
 }
 #endif
 `;
@@ -214,14 +220,15 @@ ${LITTER}
 ${GRIME}
       }
       vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ || m == 24 ? .16 : m == 9 ? .28 : 1.) + wear_;
+      float paint_ = 0.;
       #ifdef ROAD_MARKINGS
-        markings(p, dist, vert < .5 ? int(vMat + .5) : -1, col, r);
+        paint_ = markings(p, dist, vert < .5 ? int(vMat + .5) : -1, col, r);
       #endif
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;
       float pud = uWet > .25 ? smoothstep(.56, .66, fbm(p * .22 + 3.) + (det.b - .85) * .5 * exp(-dist * .05) + dip) * flat_ * hard * uWet * smoothstep(.25, .8, uWet) : 0.;
       bool road_ = m == 0 || m == 5 || m == 17; float film = uWet > 0. ? uWet * flat_ * smoothstep(.5, 1., hard) * (road_ ? 1. : .8) * mix(.55, 1., smoothstep(.3, .62, fbm(p * .5 + 60.))) : 0.;
-      col *= mix(1., road_ ? .21 : .40, uWet * (.4 + .6 * hard)) * mix(1., .72, pud); r = mix(r, .30, uWet * hard * .85); r = mix(r, .04, pud); nx *= 1. - pud * .97;
+      col *= mix(1., mix(road_ ? .21 : .40, .7, paint_), uWet * (.4 + .6 * hard)) * mix(1., .72, pud * (1. - paint_)); r = mix(r, .30, uWet * hard * .85); r = mix(r, .04, pud); nx *= 1. - pud * .97;
       if (uRain > 0. && pud > .1 && dist < 20.) { vec2 g = p * 3.; vec2 ic = floor(g), o = h22(ic); float t = fract(uTime * 1.4 + o.x * 7.); vec2 dd = fract(g) - .3 - o * .4; float rd = length(dd); float ring = sin((rd - t * .5) * 42.) * exp(-abs(rd - t * .5) * 24.) * (1. - t); nx += normalize(dd + 1e-4) * ring * .5 * uRain * (1. - smoothstep(6., 20., dist)); }
 ${SANDY}
       col = mix(col, vec3(.235, .195, .095) * (.6 + .8 * vnoise(p * 23.)), dry_ * .6);
@@ -291,14 +298,14 @@ export function railingMaterial() {
 const LEVEL = '#undef FLAT_SHADED\n#undef HAS_NORMAL\n';
 export function paintMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, transparent: false }), {
-    key: 'paint', contact: true, shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}
-${BIKE}`,
-    fColor: `vec2 p = vec2(vW.x, -vW.z); float dist = length(vW - cameraPosition), thin = 1.; if (vK.x > 4.5 && vK.x < 6.5) { float d = bike_(vK.zw / 255., vK.x > 5.5), w = fwidth(d) * .5; if (d > min(w, .12)) discard; thin = clamp(.05 / max(w, .001), .3, 1.); }      // far off a stroke is thinner than a pixel: then it is drawn as wide as one, and paler, else it falls apart into dots
-      float wear = vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4; bool pebbles = vK.x > 1.5 && vK.x < 2.5, line_ = vK.x < 1.5 || vK.x > 4.5; if (line_ && wear < mix(.2, .0, smoothstep(8., 24., dist))) discard;
-      diffuseColor.rgb = (vK.x > 6.5 ? vec3(.035, .27, .13) : vK.x > .5 && vK.x < 1.5 ? vec3(.72, .47, .06) : vec3(.68, .68, .66)) * mix(.75, 1.05, vnoise(p * 1.3)) * mix(1., .7, uWet); if (thin < 1.) diffuseColor.rgb = mix(vec3(.11, .11, .115), diffuseColor.rgb, thin);
+    key: 'paint', contact: true, shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}`,
+    fColor: `vec2 p = vec2(vW.x, -vW.z); float dist = length(vW - cameraPosition);
+      // Only gravel bands, footpaths and tree pits belong in this layer.
+      if (vK.x < 1.5 || vK.x > 4.5) discard;
+      bool pebbles = vK.x < 2.5;
       if (pebbles) { vec2 q = p / .017, id = floor(q); float k = h21(id), near_ = 1. - smoothstep(5., 16., dist); vec2 e = fract(q) - .5 - (vec2(h21(id + 7.), h21(id + 19.)) - .5) * .3; vec3 stone_ = mix(vec3(.20, .185, .165), vec3(.40, .38, .345), k) * mix(.45, 1., smoothstep(.55, .28, length(e))); diffuseColor.rgb = mix(vec3(.262, .248, .224), stone_, near_) * mix(.82, 1.1, vnoise(p * 1.7)) * mix(1., .7, uWet); }      // washed gravel in concrete
-      if (vK.x > 2.5 && !line_) diffuseColor.rgb = (vK.x < 3.5 ? vec3(.40, .39, .37) * mix(.82, 1.06, fbm(p * 4.)) * (vK.y > .5 ? 1. - .45 * step(.49, abs(vK.z / 255. - .5)) : 1.) : mix(vec3(.018, .013, .009), vec3(.075, .050, .031), vnoise(p * vec2(47., 31.)) * mix(.4, 1., vnoise(p * 13.))) + vec3(.010, .022, .004) * smoothstep(.5, .8, vnoise(p * 2.7))) * mix(1., .7, uWet);      // the curb of a tree pit or a paved way in panels, and bark and moss
-      rough_ = mix(line_ ? .65 : .9, .25, uWet); float ao = skyOpen(vW); occ = ambient(ao);
+      else diffuseColor.rgb = (vK.x < 3.5 ? vec3(.40, .39, .37) * mix(.82, 1.06, fbm(p * 4.)) * (vK.y > .5 ? 1. - .45 * step(.49, abs(vK.z / 255. - .5)) : 1.) : mix(vec3(.018, .013, .009), vec3(.075, .050, .031), vnoise(p * vec2(47., 31.)) * mix(.4, 1., vnoise(p * 13.))) + vec3(.010, .022, .004) * smoothstep(.5, .8, vnoise(p * 2.7))) * mix(1., .7, uWet);      // the curb of a tree pit or a paved way in panels, and bark and moss
+      rough_ = mix(.9, .25, uWet); float ao = skyOpen(vW); occ = ambient(ao);
       if (uWet > .05) { float F; vec3 w_ = wetSeen(vW, N, normalize(vW - cameraPosition), uWet * .8, 0., ao, F); emi += w_ * F; diffuseColor.rgb *= 1. - F; occS = 1. - uWet; lampy = 0.; }`,
   });
 }

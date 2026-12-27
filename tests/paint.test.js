@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three';
@@ -20,7 +21,7 @@ const shader = { ...THREE.ShaderLib.standard, uniforms: {}, batching: true };
 groundMaterial().onBeforeCompile(shader);
 const source = shader.fragmentShader;
 const fn = (name, ...args) => rule(source.match(new RegExp('float ' + name + '\\([^]*?\\n}'))[0] + 'return ' + name + '(' + args.join() + ');', ...args);
-const stripe = fn('stripe', 'p', 'dir', 'halfSize', 'round', 'pixel'), street = fn('onStreet', 'm', 'deck', 'bike', 'dz');
+const stripe = fn('stripe', 'p', 'dir', 'halfSize', 'round', 'pixel', 'alongPixel'), street = fn('onStreet', 'm', 'deck', 'bike', 'dz');
 
 function drawing(tile) {
   const { paint } = lay(raw('tiles/' + tile), true, false);
@@ -33,22 +34,34 @@ function at(data, x, y, m) {
   let value = 0;
   for (let j = 0; j < (h & 255); j++) {
     const i = 8 * ((h >> 8) + j), [a, b, dx, dy, l, w, flags] = data.subarray(i, i + 7);
-    if ((flags & 15) || !street(m, !!(flags & 16), !!(flags & 32), 0)) continue;
+    if ((flags & 15) || !street(m, !!(flags & 16), !!(flags & 32), m === 17 ? 0 : -6)) continue;
     const round = flags & ((x - a) * dx + (y - b) * dy < 0 ? 64 : 128);
-    value = Math.max(value, stripe([x - a, y - b], [dx, dy], [l, w], round, .001));
+    value = Math.max(value, stripe([x - a, y - b], [dx, dy], [l, w], round, .001, .001));
   }
   return value;
 }
 
 test('the ground shader colours the road itself, with no depth of its own', () => {
   assert.match(source, /#define ROAD_MARKINGS/);
+  assert.match(shader.vertexShader, /vInk = [^;]*texelFetch\(batchingTexture/);
+  assert.match(source, /onStreet\(m, deck,/);
+  assert.match(source, /alpha = min\(sideOf/);
+  assert.match(source, /paint_ = markings\(/);
+  const shade = rule('return ' + source.match(/col \*= (mix\(1\., mix\(road_[^;]+)/)[1] + ';', 'road_', 'uWet', 'hard', 'pud', 'paint_');
+  assert.equal(shade(true, 1, 1, 1, 1), .7);
+  assert.ok(Math.abs(shade(true, 1, 1, 0, 0) - .21) < .0001);
   assert.match(source, /markings\(p, dist, [^;]*col, r\);/);
   assert.match(source, /alpha = stripe\(/);
-  assert.doesNotMatch(source.slice(source.indexOf('void markings('), source.indexOf('#endif', source.indexOf('void markings('))), /gl_FragDepth|discard/);
+  assert.doesNotMatch(source.slice(source.indexOf('float markings('), source.indexOf('#endif', source.indexOf('float markings('))), /gl_FragDepth|discard/);
   assert.equal(street(12, false, true, .15), 1); // lowered kerb
   assert.equal(street(6, true, true, .1), 1);
   assert.equal(street(6, true, true, -6), 0);
   assert.equal(street(17, false, false, 0), 0);
+  for (const m of [26, 27, 28, 29, 30]) assert.equal(street(m, false, false, 0), 1);
+  for (const m of [18, 19, 24]) assert.equal(street(m, false, true, .15), 1);
+  assert.equal(street(0, true, true, .1), 1);
+  assert.equal(street(0, true, true, -5), 0);
+  assert.equal(stripe([1.5, 0], [1, 0], [1.5, .055], false, .02, .6), .5);
 });
 
 test('the full 100 mm of the Homer line across the seam, including the two corners once a kerb higher', () => {
@@ -92,4 +105,42 @@ test('an entire bike symbol reaches the adjoining tile and survives a change of 
   }
   p.markings(1, 1, 400, 0, null);
   assert.equal(p._matricesTexture.image.height, 1);
+});
+
+test('every kind has its own colour and width, and a deck line can end on a road', () => {
+  for (const [code, width, colour] of [[0, .11, 0], [1, .11, 0], [2, .11, 1], [3, .6, 0], [4, .2, 0], [5, .11, 1], [6, .45, 0], [9, .18, 0],
+    [32, .1, 0], [33, .1, 1], [34, 1.2, 5], [35, 2.7, 7], [36, .4, 0], [37, 1.2, 6], [38, 1.5, 7], [48, .1, 0]]) {
+    const all = [];
+    markings({ markn: [2], markk: [code], mark: [500, 500, 1100, 500] }, () => 3, () => null, (_, a) => all.push(a));
+    assert.ok(all.length, 'missing kind ' + code);
+    assert.equal(all[0][5] * 2, width); assert.equal(all[0][6] & 31, colour); assert.equal(all[0][7], 3);
+    if (code === 9) assert.equal(all[1][6], 8);
+  }
+});
+
+test('City puts neighbouring strokes into both ground copies and takes them out again', async () => {
+  const hooks = registerHooks({
+    resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'data:text/javascript,export default class {}', shortCircuit: true } : next(s, c),
+  });
+  const { City } = await import('../src/world/city.js'); hooks.deregister();
+  const city = Object.assign(Object.create(City.prototype), { tiles: new Map(), man: { tile: 400 }, groundRange: 650, eye: [200, 200, 0] });
+  function tile(i, drawing) {
+    const near = new Pieces(new THREE.BufferGeometry(), groundMaterial(), new Float32Array(4), []);
+    const light = { markings(data) { this.data = data; } };
+    const parts = Array.from({ length: 33 }, () => ({ box: new THREE.Box3() }));
+    const ground = { near, light, parts, drawing, shared: null };
+    const t = { ref: { i, j: 0, cx: 200 + 400 * i, cy: 200 }, at: [i * 400, 0], group: { userData: { ground } } };
+    city.tiles.set(i + '_0', t); city.roadEdges(t, true); return t;
+  }
+  const b = tile(1, null), a = tile(0, markings({ markn: [2], markk: [32], mark: [19999, 500, 19999, 600] }, () => 0));
+  const { near, light } = b.group.userData.ground;
+  city.detail(b);
+  assert.ok(near.visible && !light.visible);
+  const q = near.ink.get(0).strokes;
+  assert.equal(at(q, .01, 11, 0), 1);
+  city.eye = [600, 200, 800]; city.detail(b);
+  assert.ok(!near.visible && light.visible);
+  assert.equal(light.data, q);
+  city.roadEdges(a, false);
+  assert.ok(!light.data && !near.ink.size);
 });
