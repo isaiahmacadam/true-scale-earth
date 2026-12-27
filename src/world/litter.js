@@ -112,7 +112,7 @@ export const WAYS = `
     if (way_.x > -2.5) {
       way_.x = trailEdge(p, way_.x);
       if (way_.x > 0.) m = 33;
-      else if (m == 3 || m == 6) m = way_.y > .3 ? 9 : 2;      // neighbouring gravel, including the railway bed, stays gravel
+      else if (m == 3 || m == 6) m = way_.y > .3 ? 9 : 2;      // neighbouring gravel stays gravel
       else if (m == 9 && way_.y < .3 && way_.x > -1.2 - 1.5 * vnoise(p * 1.7)) m = 2;
     }
   }`;
