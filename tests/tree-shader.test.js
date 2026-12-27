@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { Scene, ShaderLib } from 'three';
+import { Ray, Scene, ShaderLib, Vector3 } from 'three';
 import { cover } from '../src/core/cover.js';
 import { U } from '../src/core/shared.js';
 import { rule } from './glsl.js';
@@ -260,17 +260,23 @@ test('extra cover stays inside the crown and leaves smoothly with the picture', 
   }
 });
 
+function shadowSample(trees) {
+  const { vertexShader, uniforms } = shaders(trees, trees.farMat);
+  const veil = vertexShader.match(/float veiled\(\)[^}]+}/)[0];
+  const [, setup, shift] = vertexShader.match(/NUM_SUN_LIGHT_SHADOWS > 0\s*([^#]*)vSunShadowWorldPosition.xyz \+= ([^;]+);/);
+  const offset = rule(`${veil} ${setup} return ${shift};`, 'uSun', 'uCover', 'is_', 'to_', 'dim', 'uKind', 'i_', 'dn_', 'uTreeCast');
+  const forms = uniforms.uKind.value.map(v => v.toArray());
+  return (index, direction, cloud, eye, size, distance) =>
+    offset(direction, cloud, forms[index * 3], eye, [size], forms, index, distance, uniforms.uTreeCast?.value);
+}
+
 // Under closed clouds the light comes from overhead. Looking for shade towards
 // the hidden sun can put the sample in a gap between trees.
 test('the picture samples shade at the crown under cloud and below tall branches', () => {
-  const trees = make(true), { vertexShader, uniforms } = shaders(trees, trees.farMat);
-  const veil = vertexShader.match(/float veiled\(\)[^}]+}/)[0];
-  const shift = vertexShader.match(/vSunShadowWorldPosition.xyz \+= ([^;]+);/)[1];
-  const offset = rule(`${veil} return ${shift};`, 'uSun', 'uCover', 'is_', 'to_', 'dim', 'uKind', 'i_', 'dn_');
-  const forms = uniforms.uKind.value.map(v => v.toArray());
+  const offset = shadowSample(make(true));
   for (const [index, [kind]] of VARIANTS.entries()) for (const direction of [[.6, .8, 0], [0, .8, -.6]]) {
     const con = +!!SHAPES[kind].needles, size = 5, front = [0, 0, 1];
-    const at = (cloud, distance = 150, eye = front) => offset(direction, cloud, forms[index * 3], eye, [size], forms, index, distance);
+    const at = (cloud, distance = 150, eye = front) => offset(index, direction, cloud, eye, size, distance);
     const clear = at(.3), dull = at(.86), between = at(.8);
     for (let i = 0; i < 3; i++) {
       const reach = direction[i] * (con ? 1.9 : 1.1) * size;
@@ -282,6 +288,89 @@ test('the picture samples shade at the crown under cloud and below tall branches
       assert.ok(Math.abs(at(.3, 91)[i] - (near + clear[i]) / 2) < 1e-6);
       assert.ok(Math.abs(high - (i === 1 ? 1 : 0) - reach) < 1e-6);
       assert.equal(at(.86, 42)[i], dull[i]);
+    }
+  }
+});
+
+// Run the shadow card's corners in world space with the sun in the yz plane.
+function shadowCard(trees, coordinates = false) {
+  const { vertexShader } = trees.shade.dark;
+  const crowns = vertexShader.match(/vec3\[\]\((.*)\);/)[1].match(/vec3\([^)]+\)/g).map(s => rule(`return ${s};`)());
+  const body = vertexShader.slice(vertexShader.indexOf('vec3 crown ='), vertexShader.indexOf('bool away')).replace(/\bL\b/g, 'light');
+  const uv = vertexShader.match(/float x = position\.x[^;]+; vAt = [^;]+;/)[0];
+  const world = vertexShader.match(/viewMatrix \* vec4\(([^,]+), 1\.\)/)[1];
+  const corner = rule(`float vHigh, vThick; vec2 vAt; ${body} ${uv} return ${coordinates ? 'vec4(vAt, vHigh, vThick)' : world};`,
+    'int', 'crowns', 'light', 'S', 'V', 'position', 'at', 'dim');
+  return (i, x, row, seed, sun) => {
+    const { pic, tall } = SHAPES[VARIANTS[i][0]];
+    return corner(Math.trunc, crowns, sun, [1, 0, 0], [0, sun[2], -sun[1]], [x, row, 0], [0, 0, 0, tall], [pic, i, seed]);
+  };
+}
+
+test('each shadow uses its own crown base and column and cuts the gaps between bare twigs', () => {
+  const trees = make(true), at = shadowCard(trees, true), { fragmentShader } = trees.shade.dark;
+  const cut = rule(fragmentShader.split('void main(){')[1].split('gl_FragColor')[0] + 'return true;',
+    'vAt', 'vNow', 'vHigh', 'vThick', 'uTrees', 'uClusters', 'texture2D');
+  for (const [i, [kind]] of VARIANTS.entries()) {
+    const shape = SHAPES[kind], open = shape.needles && !shape.dense;
+    const [u, v, high, thick] = at(i, -1, 2, 0, [0, 1, 0]);
+    assert.equal(u, i / VARIANTS.length);
+    assert.equal(at(i, -1, 2, .04, [0, 1, 0])[0], (i + 1) / VARIANTS.length);
+    assert.equal(high, +!!open);
+    assert.equal(v, open ? .5 : ((shape.skirt ?? shape.base) + .08) / 1.22);
+    const twig = alpha => cut([u, v], [0, 0], high, thick, 1, 0, (map, [x, y]) =>
+      [0, 0, 0, map && x === u && Math.abs(y - (v + 1) / 3) < 1e-6 ? alpha : 0]);
+    const edge = .5 / (.9 * (open ? 1.25 : 1));
+    assert.equal(twig(edge - .001), false);
+    assert.equal(twig(edge + .001), true);
+  }
+});
+
+// Aim at the sun through the middle of the picture. Even if the samples move
+// smoothly they can fall into shadow at once when the caster changes. Count
+// whole triangles on both sides, so even holes in the texture cannot help.
+test('a picture stays out of its own shadow when the model starts casting', () => {
+  const trees = make(false), sample = shadowSample(trees), card = shadowCard(trees), ray = new Ray(), hit = new Vector3();
+  const { attributes: { position }, index: sheet } = trees.shade.g;
+  const city = { version: 1, near: () => [] };
+  Object.assign(trees, { city, fall() {} });
+  for (const [i, [kind, seed]] of VARIANTS.entries()) {
+    if (kind !== 1 && kind !== 2) continue;
+    const { pic, tall } = SHAPES[kind], { attributes, index } = grow(kind, seed).leaf;
+    const corners = Array.from({ length: attributes.position.count }, (_, j) => {
+      const p = new Vector3().fromBufferAttribute(attributes.position, j); p.y *= tall; return p;
+    });
+    const sprays = Array.from(index.array, j => corners[j]);
+    for (const reach of [.42, .53, .8]) {
+      trees.reach = reach; city.version++; trees.update(0, 0, 0);
+      const line = trees.shade.inner.value.w;
+      assert.equal(line, Math.min(48, 62 * reach + 5));
+      for (const up of [.2, .85]) {
+        ray.direction.set(0, up, Math.sqrt(1 - up * up));
+        const sun = ray.direction.toArray(), at = d => new Vector3(...sample(i, sun, .3, [0, 0, -1], pic, d));
+        const flat = Array.from(sheet.array, j => new Vector3(...card(i, position.getX(j), position.getY(j), 0, sun)));
+        let last = at(line + 1);
+        for (let j = 1; j <= 110; j++) {
+          const shift = at(line + 1 - j / 10);
+          assert.ok(shift.distanceTo(last) < .08 * pic, 'the sample must move smoothly');
+          last = shift;
+        }
+        // Cover the five metres kept ready for travel and a late list in flight.
+        for (const lag of [0, 5, 11]) for (const side of [-.01, .01]) {
+          trees.back = Math.max(0, lag - 5);
+          const d = line - lag + side;
+          const tris = side > 0 ? flat : sprays, shift = at(d);
+          let shaded = 0;
+          for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) {
+            ray.origin.set(x * .1, (.53 + .04 * y) * tall, -.18 * pic).add(shift);
+            for (let t = 0; t < tris.length; t += 3) {
+              if (ray.intersectTriangle(tris[t], tris[t + 1], tris[t + 2], false, hit)) { shaded++; break; }
+            }
+          }
+          assert.ok(shaded <= 1, `${kind}/${seed}, reach ${reach}, sun ${up}, ${d} m, ${shaded}/49 in shade`);
+        }
+        trees.back = 0;
+      }
     }
   }
 });
