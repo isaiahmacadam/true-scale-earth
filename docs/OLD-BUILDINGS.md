@@ -120,7 +120,7 @@ Photos on Wikimedia Commons, seen 26 December 2026.
 | [Upper storeys](https://commons.wikimedia.org/wiki/File:Vancouver_Block.jpg) | Xicotencatl | 2015-06-20 | CC BY-SA 4.0 | Six groups of three lights above three groups of four windows in the court, two floors set back above the cornice, six inner pendants, corner scrolls and capped parapet blocks |
 | [North court](https://commons.wikimedia.org/wiki/File:VancouverBlock.jpg) | Attributed to Bobanny | 2007-04-20 (EXIF) | Public domain | Painted wings and recessed wall, red and blue light on the hands and hour marks |
 | [Clock at dusk](https://commons.wikimedia.org/wiki/File:Clock_%288051417762%29.jpg) | Tony Hisgett | 2012-09-21 | CC BY 2.0 | Blue quarter hours and centres of the hands, orange-red outlines on the hands and eight other marks, faint red on the stone around the dark dial |
-| [Clock case](https://commons.wikimedia.org/wiki/File:Vancouver_Block_04.JPG) | Xicotencatl | 2012-09-22 | CC BY-SA 3.0 | Raised rim, twelve boxes, tubes on the hands, framed corner reliefs and egg moulding |
+| [Clock case](https://commons.wikimedia.org/wiki/File:Vancouver_Block_04.JPG) | Xicotencatl | 2012-09-22 | CC BY-SA 3.0 | Raised rim, thin pale tubes on the twelve boxes and hands when unlit, framed corner reliefs and egg moulding |
 | [Inside the clock](https://commons.wikimedia.org/wiki/File:The_Vancouver_Block_clock_tower_-_Flickr_-_jmv.jpg) | jmv | 2005-02-19 | CC BY 2.0 | Inner ring and square openings for the minutes |
 | [Tower and roof](https://commons.wikimedia.org/wiki/File:Vancouver_Block_%28248990779%29.jpeg) | Ian Spence | 2018-03-11 | CC BY 3.0 | Pale dial, black spokes, railings, brackets under the cornice and flag |
 

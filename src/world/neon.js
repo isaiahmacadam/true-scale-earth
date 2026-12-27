@@ -12,6 +12,13 @@ import { U } from '../core/shared.js';
 const half = (a, k) => new THREE.Float16BufferAttribute(k === 3 ? Array.from({ length: a.length / 3 * 4 }, (_, i) => i % 4 < 3 ? a[(i >> 2) * 3 + i % 4] : 0) : a, k === 3 ? 4 : k);
 const BEAT = { blink: 1, chase: 2, worn: 3 };
 export function tubes(s, runs, { reach = 900 } = {}) {
+  const m = tubeMesh(runs), { center: c, radius } = m.geometry.boundingSphere; s.extra.push(m);
+  s.moving.push((dt, w) => { m.visible = Math.hypot(w.x - c.x, w.y + c.z) < reach + radius; }); if (s.terrain) wetLight(s, runs, reach / 3); return m;
+}
+
+// For tubes carried by a moving part, let the part place them and decide when they are visible.
+// The usual lift towards the eye keeps light clear of a sign. Use less where one part passes behind another.
+export function tubeMesh(runs, { copies = 0, lift = .3 } = {}) {
   const pos = [], dir = [], look = [], rib = [], beat = [], index = [], C = new THREE.Color(), sub = (a, b) => a.map((v, i) => v - b[i]), unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   for (const { p, c, r = .02, glow = .22, power = 1, beat: b = [null, 0, 0], closed = false, dyed = false } of runs) {
     const l = closed ? [...p, p[0]] : p, n = l.length, d = l.slice(1).map((q, i) => unit(sub(q, l[i]))), k = [BEAT[b[0]] || 0, b[1], b[2], dyed ? 1 : 0]; C.set(c);
@@ -20,16 +27,21 @@ export function tubes(s, runs, { reach = 900 } = {}) {
     for (let i = 1; i < n; i++) { const next = d[i] || (closed ? d[0] : null), soft = next && dot(d[i - 1], next) > .5, to = put(l[i], soft ? unit(d[i - 1].map((v, j) => v + next[j])) : d[i - 1]); index.push(from, from + 1, to + 1, from, to + 1, to); from = soft || !d[i] ? to : put(l[i], d[i]); }      // round a sharp corner two ribbons meet, round a soft one they share an edge
   }
   const g = new THREE.BufferGeometry(); for (const [n, a, k] of [['position', pos, 3], ['dir', dir, 3], ['look', look, 4], ['rib', rib, 3], ['beat', beat, 4]]) g.setAttribute(n, n === 'position' ? new THREE.Float32BufferAttribute(a, k) : half(a, k)); g.setIndex(index); g.computeBoundingSphere(); g.boundingSphere.radius += 1;
-  const px = { value: .001 }, m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uNight: U.uNight, uTime: U.uTime, uPx: px },
-    vertexShader: `attribute vec3 dir, rib; attribute vec4 look, beat; uniform float uPx, uTime; varying vec4 vC, vR;
-      void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); vec3 d = normalize((modelViewMatrix * vec4(dir, 0.)).xyz), n = cross(d, normalize(p.xyz)); float far_ = -p.z * uPx, w = max(rib.z, far_ * 1.5), r = max(rib.y, far_ * .55);
+  const px = { value: .001 }, mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uNight: U.uNight, uTime: U.uTime, uPx: px, uLift: { value: lift } },
+    vertexShader: `attribute vec3 dir, rib; attribute vec4 look, beat; uniform float uPx, uTime, uLift; varying vec4 vC, vR;
+      void main(){ vec4 p = vec4(position, 1.); vec3 d = dir;
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p; d = mat3(instanceMatrix) * d;
+        #endif
+        p = modelViewMatrix * p; d = normalize(mat3(modelViewMatrix) * d); vec3 n = cross(d, normalize(p.xyz)); float far_ = -p.z * uPx, w = max(rib.z, far_ * 1.5), r = max(rib.y, far_ * .55);
         n /= max(length(n), .05); float t = uTime * beat.y + beat.z, on = beat.x < .5 ? 1. : beat.x < 1.5 ? step(fract(t), .5) : beat.x < 2.5 ? .25 + .75 * step(fract(t), .34) : 1. - .85 * step(.93, fract(sin(floor(t * 9.) * 12.9898) * 43758.5)) * step(.6, sin(t * .7));
-        vC = vec4(look.rgb, look.a * on); vR = vec4(rib.x * w, r, w, beat.w); p.xyz += n * rib.x * w; p.xyz *= 1. - min(.04, .3 / max(1., -p.z)); gl_Position = projectionMatrix * p; }`,
+        vC = vec4(look.rgb, look.a * on); vR = vec4(rib.x * w, r, w, beat.w); p.xyz += n * rib.x * w; p.xyz *= 1. - min(.04, uLift / max(1., -p.z)); gl_Position = projectionMatrix * p; }`,
     fragmentShader: `uniform float uNight; varying vec4 vC, vR;
       void main(){ float t = abs(vR.x), core = 1. - smoothstep(vR.y * .55, vR.y * 1.25, t), h = max(0., 1. - t / vR.z), on = vC.a * smoothstep(.05, .6, uNight); vec3 hot = vC.rgb * 2.6 + .22;
-        gl_FragColor = vec4(hot * core * on + vC.rgb * h * h * h * .5 * on + mix(vC.rgb * .12 + .34, vC.rgb, vR.w) * core * (1. - uNight) * .55, core * mix(.55, 1., min(1., on))); }` }));
-  m.renderOrder = 4; m.onBeforeRender = (r, _, cam) => { px.value = 2 / (r.domElement.height * cam.projectionMatrix.elements[5]); }; const { center: c, radius } = g.boundingSphere; s.extra.push(m);
-  s.moving.push((dt, w) => { m.visible = Math.hypot(w.x - c.x, w.y + c.z) < reach + radius; }); if (s.terrain) wetLight(s, runs, reach / 3); return m;
+        gl_FragColor = vec4(hot * core * on + vC.rgb * h * h * h * .5 * on + mix(vC.rgb * .12 + .34, vC.rgb, vR.w) * core * (1. - uNight) * .55, core * mix(.55, 1., min(1., on))); }` });
+  const m = copies ? new THREE.InstancedMesh(g, mat, copies) : new THREE.Mesh(g, mat);
+  g.addEventListener('dispose', () => mat.dispose());      // each set has its own material, including tubes on a building that comes and goes
+  m.renderOrder = 4; m.onBeforeRender = (r, _, cam) => { px.value = 2 / (r.domElement.height * cam.projectionMatrix.elements[5]); }; return m;
 }
 
 // The ground around the tubes as a plane, in the axes of three.js: [nx, ny, nz, d]. Streets climb evenly enough for that.

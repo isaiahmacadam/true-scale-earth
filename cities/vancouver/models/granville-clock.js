@@ -10,6 +10,7 @@ import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd, walls } from '../../../src/world/front.js';
 import { cartouche, console as consoleBracket, courses, roll, sash, sheet } from '../../../src/world/classical.js';
 import { hands } from '../../../src/world/clockface.js';
+import { tubeMesh } from '../../../src/world/neon.js';
 import { onWall, pane, write } from '../../../src/world/oldshops.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 import { later, visited } from '../../../src/world/later.js';
@@ -78,7 +79,7 @@ function nameBand(F) {
   for (const c of 'HARBOUR BLOCK') {
     if (c === ' ') { x += 130; continue; }
     const d = strokes[c].replace(/M(\d+)/g, (_, u) => 'M' + (x + Number(u)));
-    parts.push({ d, ink, line: 8 });
+    parts.push({ d, ink, line: 11 });
     for (const u of top[c] || []) parts.push({ d: 'M' + (x + u - 9) + ' 8h18l-5 9h-8z', ink });
     for (const u of feet[c] || []) parts.push({ d: 'M' + (x + u - 9) + ' 92h18l-5-9h-8z', ink });
     x += 100;
@@ -376,19 +377,20 @@ function canopyFrame(F, s) {
 function lighting(s) {
   const lamps = ties.map((x) => ({ at: front(x, 36.88, 2.27), c: '#fff3d9', power: .052 }));
   const sheets = [[sheetOn(front, 0, 36.78, W, 43.08, .082), 36, 8, lamps, (u, v) => Math.min(1, (1 - v) * 4)]];
-  // The reflected red falls on the stone just outside the dial. Keep the glass itself dark.
+  // Broad reflected light on the stone and the course of eggs above it. Keep the glass itself dark.
   for (const f of faces) {
     const rim = (u, r, d) => f(f.l / 2 + r * Math.sin(u * Math.PI * 2), DIAL + r * Math.cos(u * Math.PI * 2), d);
-    const spill = [1, 2, 4, 5, 7, 8, 10, 11].map((i) => ({ at: rim(i / 12, R - .08, .48), power: .002, c: '#ff3517' }));
-    sheets.push([(u, v) => rim(u, R + v * .51, .15), 24, 2, spill, (u, v) => 1 - v]);
+    const spill = [1, 2, 4, 5, 7, 8, 10, 11].map((i) => ({ at: rim(i / 12, R - .08, 1.68), power: .072, c: '#ff1331' }));
+    sheets.push([(u, v) => rim(u, R + v * .51, .15), 24, 3, spill, (u, v) => 1 - v]);
+    sheets.push([sheetOn(f, 0, 101.26, f.l, 102.56, .41), 16, 4, spill, (u, v) => Math.min(1, u * 6, (1 - u) * 6, (1 - v) * 2)]);
   }
   wash(s, sheets);
   s.flag('canada', ...pt(M, 5.1), 111.87, 2.55);
 }
 
 // Blue at the four quarter hours and along the hands, orange-red around the other eight marks and the hands.
-const ember = { c: '#ff471e', r: .32, glow: 1.35 }, blue = { c: '#278cff', r: .32, glow: 1.35 };
-function clock(F, f) {
+const ember = { c: '#ff620e', r: .017, glow: .16, power: .48 }, blue = { c: '#178dff', r: .017, glow: .16, power: .51 };
+function clock(F, f, runs) {
   const c = f.l / 2, p = (t, r, d) => f(c + r * Math.sin(t), DIAL + r * Math.cos(t), d), tick = Math.PI / 30;
   for (let i = 0; i < 60; i++) {
     const a = i * tick, b = a + tick;
@@ -407,10 +409,7 @@ function clock(F, f) {
     const mark = (u, r, d) => f(c + r * Math.sin(a) + u * Math.cos(a), DIAL + r * Math.cos(a) - u * Math.sin(a), d);
     F.bar(mark, -.085, 1.6, .085, R - .38, .055, .13, iron);
     F.block(mark, -.123, R - .44, .123, R + .038, .2, .351, iron, { back: false });
-    // A thin strip all around the front of the box. Keep the lights when the finer carving drops out.
-    const tube = i % 15 ? ember : blue;
-    for (const u of [-.09, .09]) F.rect(mark, u - .018, R - .41, u + .018, R + .02, .367, tube);
-    for (const r of [R - .392, R + .002]) F.rect(mark, -.072, r - .018, .072, r + .018, .367, tube);
+    if (runs) runs.push({ p: [[-.09, -.392], [.09, -.392], [.09, .002], [-.09, .002]].map(([u, r]) => mark(u, R + r, .367)), closed: true, ...(i % 15 ? ember : blue) });
   }
   F.shape(f, Array.from({ length: 16 }, (_, i) => [c + .187 * Math.sin(i * Math.PI / 8), DIAL + .187 * Math.cos(i * Math.PI / 8)]), .06, .44, iron);
 }
@@ -459,8 +458,9 @@ function tower(F, s) {
   F.flat(attic.map((p) => [...p, 91.92]), tar).parapet(attic, 91.92, 92.18, trim);
   F.cornice(attic, [[0, 90.47], [.35, 90.65], [.42, 90.82], [.42, 91.72], [.59, 91.86], [.59, 92.18], [0, 92.18]], trim);
   F.prism(shaft, 91.9, 103.8, ashlar, tar);
+  const runs = F.part === 'fine' ? null : [];
   for (const f of faces) {
-    clock(F, f);
+    clock(F, f, runs);
     for (const e of [-1, 1]) for (const j of [-1, 1]) spandrel(F, f, e, j);
     cartouche(F, f, f.l / 2, 103.39, 104.83, 1.3, .39, { trim, carved: relief, hollow: stain });
     F.fine(() => eggs(F, f));
@@ -475,6 +475,8 @@ function tower(F, s) {
   }
   F.cornice(shaft, [[0, 101.12], [.17, 101.26], [.17, 101.76], [.52, 101.84], [.52, 101.95], [.39, 102], [.39, 102.5], [.58, 102.56], [.58, 102.7], [.26, 102.76], [.26, 103.35], [.38, 103.55], [.38, 103.81], [0, 103.81]], relief);
   if (F.part !== 'fine') {
+    // These tubes are high above the street, behind the rooftop ledge. Only the clock case catches their shine.
+    s.extra.push(tubeMesh(runs));
     const mast = pt(M, 5.1);
     s.rod([...mast, 103.8], [...mast, 112.04], .065, iron, 7);
   }
