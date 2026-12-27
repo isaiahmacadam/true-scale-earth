@@ -2,7 +2,7 @@
 // Two tiles meet in one line, and each is built by a thread that knows only its own file. Whatever stands on that line has to come out the same on both sides,
 // or the ground is torn open there: by the marina at Coal Harbour a split of 46 cm ran through lawn, paving and bike path.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { bankOf, coarse, flatter } from '../src/city/coarse.js'; import { Crags } from '../src/city/profile.js'; import { Terrain } from '../src/city/terrain.js'; import { Land } from '../src/city/land.js'; import { ramps } from '../src/city/seams.js'; import { Solid } from '../src/world/solid.js';
+import { parse } from '../src/city/format.js'; import { bankOf, coarse, flatter, unpack } from '../src/city/coarse.js'; import { Crags } from '../src/city/profile.js'; import { Terrain } from '../src/city/terrain.js'; import { Land } from '../src/city/land.js'; import { ramps } from '../src/city/seams.js'; import { Solid } from '../src/world/solid.js'; import { pack } from '../tools/distant-pack.mjs';
 
 // Four made-up tiles round 400, 400, cut from one sheet with a height per metre, as pipeline/09_pack.py does it. `has` says where the sheet holds any
 const N = 401, high = (i, j) => 2300 + (i * 37 + j * 91) % 900, TILES = [[0, 0], [400, 0], [0, 400], [400, 400]];
@@ -45,12 +45,20 @@ test('where rock ends it goes over into the ground around it without a step, and
   for (let x = 399.5; x < 409; x += .25) for (const y of [200, 201, 210, 211]) for (const e of [-1e-7, 1e-7]) assert.ok(Math.abs(whole.level(x, y + e) - whole.level(x, y)) < 1e-5, `a step at ${x}, ${y}`);
   assert.equal(whole.level(300, 300), 5);
 });
+test('beside rock whose heights are partly missing the ground follows the bend of the grid, so nobody steps up or down on flat land', () => {
+  const has = (i, j) => i >= 397 && i < 409 && j > 200 && j < 211 && (i * 5 + j * 3) % 7 !== 0, bent = Uint16Array.from({ length: 210 * 210 }, (_, k) => LEVEL + (k % 210 % 3) * 60 + ((k / 210 | 0) % 4) * 35), whole = Object.assign(over(load(has, TILES)), { cm: bent }), own = TILES.map((t) => Object.assign(over(load(has, [t])), { cm: bent })); let most = 0;
+  for (let i = 395; i < 411; i++) for (let j = 199; j < 213; j++) for (const s of [.25, .5, .75]) for (const [x, y, e, f] of [[i, j + s, 1e-7, 0], [i + s, j, 0, 1e-7]]) {
+    const z = whole.level(x, y); for (const k of [-1, 1]) assert.ok(Math.abs(whole.level(x + e * k, y + f * k) - z) < 1e-5, `a step at ${x}, ${y}: ${whole.level(x + e * k, y + f * k)} beside ${z}`); if (x === 400) assert.equal(own[0].level(x, y), own[1].level(x, y));
+    if (!has(i, j) && !has(e ? i : i + 1, e ? j + 1 : j)) assert.ok(Math.abs(z - whole.grid(x, y)) < 1e-9, `${z} at ${x}, ${y}, not ${whole.grid(x, y)}`); else most = Math.max(most, Math.abs(z - whole.grid(x, y)));
+  }
+  assert.ok(most > 1, 'no rock was asked');
+});
 test('the light falls on a slope of rock as if the tile went on, though the thread knows only its own half', () => {
   const c = new Crags(), d = new Uint16Array(N * N); for (let j = 0; j < N; j++) for (let i = 0, a = 0; i < N; i++) { const h = 3000 + i * 30 + j * 20; d[j * N + i] = h - a & 65535; a = h; } c.add(0, 0, d);
   const lean = bankOf(over(c), 0, 0), l = 1 / Math.hypot(.3, .2, 1); for (const [x, y] of [[200, 200], [400, 200], [0, 200], [200, 400], [399.7, 100], [400, 400], [0, 0]]) lean(x, y).forEach((v, k) => assert.ok(Math.abs(v - [-.3 * l, -.2 * l, l][k]) < 1e-6, `${lean(x, y)} at ${x}, ${y}`));
 });
 
-// The real city: the ground of two neighbours as it is drawn, exact, simpler and as the light copy for afar
+// The real city: the ground of two neighbours as it is drawn, exact, simpler and as the light copy for afar, worked out here or packed into a file while the game is built
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base)));
 const PAVED = new Set([0, 26, 27, 28, 29, 30]), GROUND = new Set([...Array(12).keys(), 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]);
 // what is drawn along a side of a tile, on the line or `deep` metres inside: [from, to, height, height, kerb]. The heights are without the kerb that everything but a street lies on
@@ -67,15 +75,21 @@ const WEST = 0, EAST = 1, SOUTH = 2, NORTH = 3;
 // of all that is drawn there the one nearest to height z, as [height, kerb]
 const nearest = (E, t, z) => E.reduce((b, e) => { if (e[0] > t || e[1] < t) return b; const h = e[2] + (e[3] - e[2]) * (t - e[0]) / (e[1] - e[0]); return b === null || Math.abs(h - z) < Math.abs(b[0] - z) ? [h, e[4]] : b; }, null);
 // How far, in metres, two sides may be apart, and the ground from the feet: on the line, and 10 cm inside, where an edge through a lawn may lie 6.5 cm too high. The light copy takes corners within 5 cm for one, 600 m away and more, and the lowest leaves some out, 1.5 km away: at a low wall that makes up to 30 cm
-const APART = { exact: .02, simpler: .02, light: .07, lowest: .3 }, OFF = { exact: .03, simpler: .03, light: .07, lowest: .3 }, INSIDE = { exact: .08, simpler: .14 };
+const APART = { exact: .02, simpler: .02, light: .07, packed: .07, lowest: .3, 'packed lowest': .3 }, OFF = { ...APART, exact: .03, simpler: .03 }, INSIDE = { exact: .08, simpler: .14 };
 test('both sides of a tile border are drawn as one line, however light each of them is, and people and wheels go where it is drawn', async () => {
-  const T = new Terrain(raw('terrain.bin'), man.extent), city = new Solid(man), send = globalThis.postMessage; T.step = (x, y) => city.step(x, y); globalThis.postMessage = () => {}; const { lay } = await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent: man.extent, sea: man.seaLevel, own: man.ownDecks } } }); globalThis.postMessage = send;
-  const known = new Map(), land = (id) => { if (known.has(id)) return known.get(id); const d = raw(`tiles/${id}.bin`), l = lay(d, true), g = l.ground, light = flatter(coarse({ ...g, idx: g.mid })); T.crags.add(d.meta.x, d.meta.y, d.crag); city.tiles.set(id, { road: l.road, ramps: ramps(d.ramp) }); const o = { x: d.meta.x, y: d.meta.y, kinds: { exact: [g, g.idx], simpler: [g, g.mid], light: [light, light.idx], lowest: [light, light.mid] } }; known.set(id, o); return o; };
+  const T = new Terrain(raw('terrain.bin'), man.extent), city = new Solid(man), send = globalThis.postMessage; T.step = (x, y) => city.step(x, y); globalThis.postMessage = () => {}; const { lay } = await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent: man.extent, sea: man.seaLevel, own: man.ownDecks } } }); const none = new Uint8Array(0); globalThis.postMessage = send;
+  const known = new Map(), land = (id) => {
+    if (known.has(id)) return known.get(id); const d = raw(`tiles/${id}.bin`), l = lay(d, true), g = l.ground, one = coarse({ ...g, idx: g.mid }), light = flatter(one); T.crags.add(d.meta.x, d.meta.y, d.crag);
+    const { arrays, hubs } = pack(one, T, d.meta.x, d.meta.y), packed = flatter(unpack({ meta: { hubs }, froad: none, falley: none, fpier: none, frail: none, ...arrays }, T, d.meta.x, d.meta.y).light);
+    city.tiles.set(id, { road: l.road, ramps: ramps(d.ramp) }); const o = { x: d.meta.x, y: d.meta.y, kinds: { exact: [g, g.idx], simpler: [g, g.mid], light: [light, light.idx], lowest: [light, light.mid], packed: [packed, packed.idx], 'packed lowest': [packed, packed.mid] } }; known.set(id, o); return o;
+  };
   // the marina at Coal Harbour, the edge of Stanley Park, lawns that end at different places, a low wall beside a path, and rock that ends right behind the line
   for (const [p, q, a, b] of [['5_7', '6_7', EAST, WEST], ['3_8', '3_9', NORTH, SOUTH], ['5_15', '5_16', NORTH, SOUTH], ['6_2', '7_2', EAST, WEST], ['2_2', '3_2', EAST, WEST]]) {
     const P = land(p), Q = land(q), place = (t, e = 0) => a === EAST ? [Q.x + e, P.y + t] : [P.x + t, Q.y + e], lines = [[P, a], [Q, b]].map(([t, s]) => Object.entries(t.kinds).map(([k, one]) => [k, along(...one, s, 0)])); let n = 0;
-    for (let t = .13; t < 400; t += .25) {
-      const [x, y] = place(t), z = T.level(x, y); if (T.deck(x, y) !== null) continue; const all = lines.map((l) => l.map(([k, E]) => [k, nearest(E, t, z)?.[0]])); if (all.some((l) => l.some(([, h]) => h === undefined))) continue; n++;
+    // every 25 cm, and just before and after every bend of either: at a low wall a split can be 10 cm wide. The lowest copy leaves such bends out
+    const bends = new Set(lines.flat().flatMap(([k, E]) => k.endsWith('lowest') ? [] : E.flatMap((e) => [e[0] + .001, e[1] - .001])));
+    for (const t of [...Array.from({ length: 1600 }, (_, k) => .13 + k * .25), ...bends]) {
+      const [x, y] = place(t), z = T.level(x, y); if (T.deck(x, y) !== null) continue; const all = lines.map((l) => l.filter(([k]) => !bends.has(t) || !k.endsWith('lowest')).map(([k, E]) => [k, nearest(E, t, z)?.[0]])); if (all.some((l) => l.some(([, h]) => h === undefined))) continue; n++;
       for (const [k, u] of all[0]) for (const [l, v] of all[1]) assert.ok(Math.abs(u - v) < Math.max(APART[k], APART[l]), `${p} ${k} and ${q} ${l} are apart at ${x}, ${y}: ${u} and ${v}`);
       for (const l of all) for (const [k, h] of l) assert.ok(Math.abs(h - z) < OFF[k], `${k} is drawn at ${h} at ${x}, ${y}, and people are at ${z}`);
     }
