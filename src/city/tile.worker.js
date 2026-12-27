@@ -382,7 +382,9 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     if (k > 6) return; const s = split(p, k === 0 ? 4 : 1);      // 0 edge of a lane, 1 middle of a track, 6 green in blocks
     for (let i = 1; i < s.length; i++) { const a = s[i - 1], b = s[i]; if (k === 0) quad(a, b, .1, z, 0, 90); else if (k === 1 ? i % 3 === 0 : i % 2) quad(a, b, k === 1 ? .1 : 1.5, z, k === 1 ? 1 : 7, 60); }
   };
+  const starts = [];
   lines('mark', (p, kind) => {
+    starts.push(pi.n);
     if (kind & 32) return bikes(p, kind & 15, kind & 16 ? (x, y) => dz(x, y) + .035 : lies);
     const onDeck = kind & 16, k = kind & 15, z = onDeck ? (x, y) => dz(x, y) + .035 : (x, y) => gz(x, y) + .014;
     if (k === 3) return quad(p[0], p[1], .6, z, 0, 60);
@@ -399,7 +401,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
   const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null], edge = {};
   if (exact && fineGrass) edge.masks = SEAMS.lawnMasks(foot, P, A, I, bands);
   if (exact) { SEAMS.seams(P, N, A, I, HEMMED); edge.rim = SEAMS.rims(foot, P, A, I); }
-  return { foot, rise, ...edge, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
+  return { foot, rise, ...edge, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { starts, pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 
 // Some buildings are mapped twice, or share a wall or a roof with their neighbour. Two surfaces in the same place flicker, so the
