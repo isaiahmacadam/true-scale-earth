@@ -61,7 +61,7 @@ body.turned, html:has(body.turned) { background: #10202a; }
   /* the game goes on behind the open menu, so a warning still shows above its buttons. A place, the list of controls and the counter would reach over them, and whatever is longer lies behind them */
   #ui:has(.tools.open) :is(.note, .card) { visibility: hidden; transition: none; } #ui:has(.tools.open) .fps { visibility: hidden; } .tools.open { z-index: 1; }
   /* a button that offers something lies at the bottom, near the thumbs */
-  .offer { top: auto; bottom: max(14px, var(--sb)); } .climb { bottom: calc(max(14px, var(--sb)) + 52px); } #ui:has(.paused) .offer { visibility: hidden; }
+  .offer { top: auto; bottom: max(14px, var(--sb)); } .climb { bottom: calc(max(14px, var(--sb)) + 52px); }
   /* sheets use the full height, with a way out that is always in the same corner */
   .panel { --edge: 20px; top: max(8px, var(--st)); right: max(10px, var(--sr)); bottom: auto; max-height: calc(var(--h) - max(8px, var(--st)) - max(8px, var(--sb))); width: min(440px, calc(var(--w) - 40px)); padding: 0 var(--edge) 14px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; } .panel h2 { position: sticky; top: 0; z-index: 1; margin: 0; padding: 18px 52px 10px 0; background: var(--paper); }
   .shut { display: block; position: sticky; float: right; right: auto; top: 6px; z-index: 2; margin: 6px -12px -50px 0; }

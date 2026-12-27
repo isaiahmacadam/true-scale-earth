@@ -56,3 +56,13 @@ test('beside a boat or a plane its button is there all the time, and names V and
   assert.deepEqual(ask('seaplane'), ['seaplane', 'Board the seaplane', true]); assert.deepEqual(ask('bike'), ['seaplane', 'Board the seaplane', false]);
   assert.match(ui, /classList\.toggle\('later', !next\)/); assert.match(src('ui/style.css'), /\.aboard\.later kbd \{ display: none; \}/);
 });
+test('beside a plane no button lies on another: in a narrow or a low window, with large letters, and in a pause', () => {
+  // 74 px for each way, up to 104 with letters of 18 px; six buttons of 46 px at the top end 336 px from the right edge and 64 px from the top; the one for the plane is up to 280 px wide and 48 px high
+  const css = src('ui/style.css'), num = (re) => { const m = css.match(re); assert.ok(m, String(re)); return m.slice(1).map(Number); }, TOP = 64, [edge, down] = num(/@media \(max-width: (\d+)px\) \{ :root \{ --offer: calc\(max\(18px, var\(--st\)\) \+ (\d+)px\); \}/);
+  assert.match(css, /\.offer \{ left: 50%; top: var\(--offer\);[^}]*white-space: nowrap/); assert.ok(18 + down >= TOP + 6, 'below the buttons at the top'); assert.ok((edge + 1) / 2 + 140 <= edge + 1 - 336, 'or beside them');
+  assert.match(css, /\.ways \{ left: 50%;[^}]*width: max-content;[^}]*flex-wrap: wrap/, 'a row that is too long goes on below'); assert.match(css, /\.ways > div \{[^}]*min-width: 74px/, 'and none of it is squeezed'); assert.doesNotMatch(css, /\.ways > div \{[^}]*[; ]width: \d/);
+  // two lines of the row are 180 px high at most: where they would reach the button for the plane, it is away for as long as the row is in sight
+  const [low] = num(/@media \(max-height: (\d+)px\) \{ #ui:has\(\.ways:not\(\.off\)\) \.offer \{ visibility: hidden; \} \}/), [, high] = num(/@media \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} /); assert.ok(low + 1 - 20 - high - 180 >= 18 + down + 48, `${low}`);
+  const [flat, , raised] = num(/@media \(max-height: (\d+)px\) and \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} \}/); assert.equal(flat, 420); assert.ok(320 - 20 - raised - 64 >= TOP, 'one flat line in a window 320 px high');
+  assert.match(css, /#ui:has\(\.paused\) \.offer, #ui:has\(\.paused\) \.speed \[data-a=go\] \{ visibility: hidden; \}/, 'in a pause nothing is offered that a press would not do');
+});
