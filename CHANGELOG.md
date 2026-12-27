@@ -8,6 +8,9 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Wooden balcony ceilings no longer stick out through the panels of the scooped tower on Alberni Street.
 - On a small laptop the settings fit the window, and Time and weather needs less scrolling.
 - New under Settings, More: experimental settings, with XUltra graphics, chaotic streets and a longer view. They are off until you turn them on, and can make the game very slow. Sliders set how far you see, the wind and the rain. Phones get only the sliders.
+- No more pale blocks along the top of the granite seawall.
+- The woods across the water are whole, and no longer flash as you speed up.
+- Waterfront Station has its real roofs, and the tower at 320 Granville Street its real shape.
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
 - Backspace, and the button for it, bring the seaplane back out of trouble again. Nothing happened there before.
 - On a phone, messages take far less room: one small line at the top edge, one at a time. The pause, the menu and the settings are smaller too.
