@@ -13,7 +13,9 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME, args
 async function visit({ at: [x, y, z] }) {
   const g = globalThis.game, wait = (ms) => new Promise((r) => setTimeout(r, ms)), N = 16, { THREE: T, renderer: r, camera: c, rain } = g;
   g.set('weather', 'rain'); g.set('hour', 14); g.rider.place(x, y, [x + 5, y], z); await g.loaded; for (let i = 0; i < 600 && (g.city.update(x, y), g.city.ready(x, y, 200) < 1); i++) await wait(50);
-  g.sky.hour = 14; g.sky.rain = 1; g.sky.cloud = 1; g.sky.update(0, true); g.step(.016); g.garage.ride.g.visible = false; const h = g.terrain.surface(x, y, z === undefined ? g.rider.z + 1.5 : z + .5) + 1.7;
+  g.sky.hour = 14; g.sky.rain = 1; g.sky.cloud = 1; g.sky.update(0, true); g.step(.016); g.garage.ride.g.visible = false;
+  // An upper floor may belong to a room that opens only when someone walks in. The terrain alone can put us back on the street.
+  const h = (z ?? g.terrain.surface(x, y, g.rider.z + 1.5)) + 1.7;
   c.position.set(x, h, -y); c.lookAt(x + 9, h, -y); c.updateMatrixWorld(); g.U.uEye.value.copy(c.position); g.scene.traverse((o) => o.userData.settle?.()); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await wait(50);
   rain.update(new T.Vector3()); for (let i = 0; i < 200 && !rain.shelter?.look; i++) await wait(30); rain.shelter.when = -1e9; rain.shelter.at.set(1e9, 0, 0); g.draw();
   const { map, matrix } = rain.roof, probe = new rain.m.material.constructor({ depthTest: false, side: 2, uniforms: { uRoof: map, uRoofAt: matrix, uAt: { value: c.position } }, vertexShader: 'varying vec2 q; void main(){ q = uv * 2. - 1.; gl_Position = vec4(q, .5, 1.); }',
