@@ -2,14 +2,14 @@
 // Waterfront Station from above: its roofs lie at many heights, and a wall stands wherever two of them meet. So from no side does anyone see
 // the back of a wall, or a room through a gap, near or far away. And when its room is there, only the windows in front of the room open.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
-import { Site } from '../src/world/site.js'; import { simplest, upTo } from '../src/world/small.js'; import { build } from '../cities/vancouver/models/waterfront-station.js';
+import { Site } from '../src/world/site.js'; import { Shell, Skin } from '../src/world/skin.js'; import { simplest, upTo } from '../src/world/small.js'; import { build } from '../cities/vancouver/models/waterfront-station.js';
 import { build as furnish } from '../cities/vancouver/rooms/waterfront-station.js'; import { ANNEX, FLOOR, HEAD, SILL } from '../cities/vancouver/rooms/parts/waterfront-station-plan.js';
 
 const s = new Site({ ground: () => 12, level: () => 13.2, surface: () => 13.2 }); build(s); s.afar = true; const station = s.finish(), a0 = Math.atan2(-83, 83.1), P = (u, t) => [619 + u * Math.cos(a0) - t * Math.sin(a0), 155.4 + u * Math.sin(a0) + t * Math.cos(a0)];
 // the triangles that are drawn when a dot of the picture covers so many metres, above the street
-const drawn = (dot, things = station, without = '') => {
+const drawn = (dot, things = station, without = '', low = 13.4) => {
   const out = [], v = new THREE.Vector3(); things.updateMatrixWorld(true); things.traverse((o) => { for (let q = o; q; q = q.parent) if (without && q.name === without) return; const g = o.geometry, a = g?.attributes.position; if (!o.isMesh || !a || o.isInstancedMesh || g.isInstancedBufferGeometry) return; const f = simplest(g.userData.far, dot), from = f?.start || 0, n = f?.count ?? (g.userData.steps ? upTo(g.userData.steps, dot) : g.userData.far?.start ?? g.index?.count ?? a.count);
-    for (let i = from; i < from + n; i += 3) { const t = [0, 1, 2].map((k) => { v.fromBufferAttribute(a, g.index ? g.index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); return [v.x, -v.z, v.y]; }); if (Math.max(t[0][2], t[1][2], t[2][2]) > 13.4) out.push(t); } }); return out;
+    for (let i = from; i < from + n; i += 3) { const t = [0, 1, 2].map((k) => { v.fromBufferAttribute(a, g.index ? g.index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); return [v.x, -v.z, v.y]; }); if (Math.max(t[0][2], t[1][2], t[2][2]) > low) out.push(t); } }); return out;
 };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
 // a picture from `eye`: for each dot what lies nearest there, 0 nothing, 1 the front of a surface, 2 a back. Lists the backs that are wider than the line where two surfaces touch
@@ -45,3 +45,22 @@ test('when the room is there, a window opens only where the room lies behind it,
   assert.equal(count, 40); assert.deepEqual(wrong, []);
 });
 test('the glass beside the way out in the east lies in front of the wall of the corridor', () => { const [x, y] = P(117.65, 17.3), way = Math.atan2(-83, 83.1) + Math.PI; assert.ok(met(drawn(0, station, 'shut waterfront-station'), [x, y, 15], [Math.cos(way), Math.sin(way)], .44) > 0); });
+
+// The hall over the tracks: p metres along its two pitched roofs from their north-west corner, q metres from there towards the station
+const Q = (p, q) => P(19.4 + p * .9791 + q * .2034, 54.5 + p * .2034 - q * .9791), over = (list, [x, y], below = 1e9) => Math.max(-1, ...list.map(([a, b, c]) => { const w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (Math.abs(w) < 1e-6) return -1; const i = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / w, j = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / w; if (i < 0 || j < 0 || i + j > 1) return -1; const z = a[2] + (b[2] - a[2]) * i + (c[2] - a[2]) * j; return z < below ? z : -1; }));
+// the scan of 2018-08-28, read every metre or so: [p, q, height]. The east covered way isn't in the list, because it lies up to 80 cm lower here
+const SCAN = [[1, 4, 18.4], [3, 4, 19.55], [5.3, 4, 20.9], [8, 4, 19.4], [10.5, 4, 18.2], [13, 4, 19.5], [15.8, 4, 20.7], [19, 4, 18.9], [-3, 5, 15.45], [-7, 5, 13.15], [-11, 5, 10.9], [-15, 5, 8.55], [-18, 5, 7.6], [31.2, 14, 19.8], [29.5, 14, 18.95], [33, 14, 18.95], [26, 16, 18], [0, 22, 18], [16, 10, 17.45]];
+test('the roofs of the hall over the tracks lie as high as in the scan', () => { const list = drawn(0, station, '', 5); for (const [p, q, z] of SCAN) { const h = over(list, Q(p, q)); assert.ok(Math.abs(h - z) < .35, `${h.toFixed(2)} instead of ${z} at ${p}, ${q}`); } });
+test('from afar the pitched roofs and the covered ways are still there', () => { for (const dot of [.65, .81]) { const list = drawn(dot, station, '', 5); for (const [p, q, z] of SCAN) assert.ok(Math.abs(over(list, Q(p, q)) - z) < 1.3, `${dot}: ${over(list, Q(p, q)).toFixed(2)} instead of ${z} at ${p}, ${q}`); } });
+test('no roof reaches into the room of that hall, and the covered way in the east passes below the walkway to the ferries', () => {
+  const list = drawn(0, station, 'shut waterfront-station'), [ring] = [ANNEX.slice(1, 8).map(([u, t]) => [u, t])], mid = ring.reduce((a, q) => [a[0] + q[0] / ring.length, a[1] + q[1] / ring.length], [0, 0]);
+  for (const [u, t] of [mid, [54, 45], [50, 52], [58, 38], [52, 40]]) for (const e of [[0, 0], [.7, .5], [-.7, -.5]]) { const place = P(u + e[0], t + e[1]); assert.ok(over(list, place, FLOOR + 4) < FLOOR + .1, `something lies ${over(list, place, FLOOR + 4).toFixed(2)} high in the hall at ${u}, ${t}`); }
+  // the walkway of the ferries: its middle line, half its width 2.45 m, its underside at 13.0 m
+  const c = Math.atan2(222.9 - 158.4, 781.6 - 692.2), way = (S, t) => [692.2 + S * Math.cos(c) - t * Math.sin(c), 158.4 + S * Math.sin(c) + t * Math.cos(c)]; for (let S = 1.6; S < 9; S += .3) for (const t of [-2.4, -1.2, 0, 1.2, 2.4]) if (S > 1.7 - .414 * t) { const h = over(list, way(S, t)); assert.ok(h < 12.95, `${h.toFixed(2)} under the walkway at ${S.toFixed(1)}, ${t}`); }
+});
+test('whoever flies lands on these roofs, and nobody walks through the lower end of a covered way', () => {
+  const shell = new Shell({ ground: () => 3.5, level: () => 3.5, surface: () => 3.5 }); build(shell); const skin = new Skin(shell, true); for (const _ of skin.work || []); for (const [p, q, z] of SCAN) { const h = skin.top(...Q(p, q), z + 6); assert.ok(Math.abs(h - z) < .35, `${h.toFixed(2)} instead of ${z} at ${p}, ${q}`); }
+  // does a wall or a rail stand between two places for somebody whose feet are at 3.5 m?
+  const stops = (a, b) => { const cut = (list, n) => { for (let i = 0; i < list.length; i += n) { const [x0, y0, x1, y1, top, low = -99] = list.slice(i, i + n), side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), c = [x0, y0], d = [x1, y1]; if (top > 3.9 && low < 5.4 && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true; } return false; }; return cut(s.walls, 5) || cut(s.rails, 6); };
+  for (const [p, q0, q1, shut] of [[-18, 1.5, 8.5, true], [-15.8, 1.5, 8.5, true], [-6, 1.5, 8.5, false], [35.4, .5, 5, true], [33.6, .5, 5, true], [25, .5, 7, false]]) assert.equal(stops(Q(p, q0), Q(p, q1)), shut, `across the covered way at ${p}`);
+});

@@ -7,8 +7,11 @@
 // balustrade, the row of small ornaments on the wings, dark awnings over the doors. From photos of 2005 and 2025: doors in the arches, green blinds, red umbrellas, flower baskets, lamps with five globes. From the City's heritage statement: seven gabled
 // bays with arched windows at the back. How the back looks from the low range up: a photo by Darren Kirby, 2010-04-09, CC BY-SA 2.0,
 // https://commons.wikimedia.org/wiki/File:Granville_Square,_Vancouver.jpg. A tower hides the west end of the back there, so that end is built like the east one.
-// Estimated: heights of windows and bands between the street and the roof, the back below the low range's cornice, the colours of the roofs, the light well, the
-// walls around the court and of the raised roof in the west. No names on it. The hall over the tracks behind it: outline and roof are measured, its walls estimated.
+// The west half from above: a photo by Guilhem Vellut, 2011-12-12, CC BY 2.0,
+// https://commons.wikimedia.org/wiki/File:Vancouver_Lookout_@_Harbour_Centre_(6623325557).jpg: dark red-brown gravel on the high roof and grey on the low ones,
+// the skylight, the windows and the railing in the west, and the white roofs, arched windows, red bands and glass roof of the hall over the tracks.
+// Estimated: heights of windows and bands between the street and the roof, the back below the low range's cornice, the light well, the walls around the court and
+// of the raised roof in the west, the roofs of the east half in the colour of the west. No names on it. The hall over the tracks: see annex() below.
 // Its inside is in rooms/waterfront-station.js. What closes the station from afar is the part named `shut waterfront-station`.
 import { FINISH, Site } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd, walls } from '../../../src/world/front.js';
@@ -17,7 +20,7 @@ import { room } from '../../../src/world/lobby.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
 import { ANNEX, DOOR, EAST, FLOOR, HEAD, SILL, THROUGH, TOP as LID, back as rearLine } from '../rooms/parts/waterfront-station-plan.js';
 
-const brick = { c: '#713f33', r: .9, finish: FINISH.brick }, trim = { c: '#dcd8cc', r: .8, glow: (x, y, z) => z > 15 && z < 27 ? .035 : 0 }, stone = { c: '#cfcabd', r: .85 }, leaf = { c: '#c9c3b2', r: .7 }, green = { c: '#6f8a7c', r: .7 }, tar = { c: '#6c625b', r: .95 }, gravel = { c: '#8d8a83', r: .95 }, black = { c: '#25272a', r: .8 }, cloth = { c: '#1a2f25', r: .9 }, red = { c: '#a5232c', r: .9 }, plank = { c: '#7a5a3c', r: .8 }, pale = { c: '#a49a8c', r: .9 }, paving = { c: '#b7b2a6', r: .85, finish: FINISH.slabs }, lens = { c: '#fff1d6', r: .3, glow: 1 }, iron = { c: '#33373a', r: .5, m: .4 };
+const brick = { c: '#713f33', r: .9, finish: FINISH.brick }, trim = { c: '#dcd8cc', r: .8, glow: (x, y, z) => z > 15 && z < 27 ? .035 : 0 }, stone = { c: '#cfcabd', r: .85 }, leaf = { c: '#c9c3b2', r: .7 }, green = { c: '#6f8a7c', r: .7 }, tar = { c: '#4e3c34', r: .95 }, gravel = { c: '#625f59', r: .95 }, black = { c: '#25272a', r: .8 }, cloth = { c: '#1a2f25', r: .9 }, red = { c: '#a5232c', r: .9 }, plank = { c: '#7a5a3c', r: .8 }, pale = { c: '#a49a8c', r: .9 }, paving = { c: '#b7b2a6', r: .85, finish: FINISH.slabs }, lens = { c: '#fff1d6', r: .3, glow: 1 }, iron = { c: '#33373a', r: .5, m: .4 };
 const panes = [{ c: '#6a5a3e', r: .12, m: .3, glow: .8 }, { c: '#262d31', r: .1, m: .4 }, { c: '#2f383c', r: .1, m: .4 }, { c: '#3b4244', r: .15, m: .3 }];
 const A = [619.0, 155.4], B = [702.1, 72.4], G = 13.2, L = 117.45;
 const W0 = 24.9, W1 = 37.4, E0 = 81, E1 = 93.9;                      // the two pavilions along the front
@@ -99,6 +102,10 @@ if (doors) barrel(hall, u);
   const R = O.filter((q, k) => k !== 1 && k !== 2).map((q) => q[0] === W1 && q[1] < 0 ? [W1, 4.2] : q), I = slopes(R), end = R.length - 4, hi = (q, z) => [...P(...q), z];
   R.forEach((a, k) => { if (k === end) return; const m = (k + 1) % R.length, z = (i) => i === end || i === end + 1 ? 33.8 : EAVE; F.quad(hi(a, z(k)), hi(R[m], z(m)), hi(I[m], FLAT), hi(I[k], FLAT), tar); });
   flat([[W0, -3.4], [W1, -3.4], [W1, 4.3], [W0, 4.3]], EAVE, tar);
+  // in the west: groups of small windows over the low roof towards the street, a skylight, and a railing round the terrace at the corner. How many there are and
+  // where: the photo of 2011; the skylight's place and height: the scan; sizes of the windows and the railing are estimated
+  { const f = wall(O[0], O[1]); for (const [m, n] of [[3.6, 3], [9.3, 3], [15, 3], [19.1, 2]]) { for (let i = 0; i < n; i++) { const u = m + i - (n - 1) / 2; F.rect(f, u - .38, 31, u + .38, 32.6, .03, pick(panes, .3, m | 0, i)); } F.block(f, m - n / 2, 30.85, m + n / 2, 31, 0, .14, trim); } }
+  glazed(F, (u, t) => P(u, t), [16.4, 19.9], [9.3, 11.7], 34.6, 35.85, 36.3, 5); s.railing([[.6, .7], [.6, 20.3], [12.2, 23]].map((q) => [...P(...q), LOW]), 1.1, { c: '#d5d5d0', r: .5 });
   // An open shaft in the flat top, down to 21.7 m: probably a light well. Its walls are a guess
   const WELL = [[87.7, 12.1], [92.1, 12.1], [92.1, 16.4], [87.7, 16.4]], cut = [...WELL].reverse(), near0 = I.reduce((b, q, k) => Math.hypot(q[0] - 87.7, q[1] - 16.4) < Math.hypot(I[b][0] - 87.7, I[b][1] - 16.4) ? k : b, 0);
   flat([...I.slice(0, near0 + 1), cut[0], cut[1], cut[2], cut[3], cut[0], ...I.slice(near0)], FLAT, tar); flat(WELL, 21.7);
@@ -116,12 +123,13 @@ if (doors) barrel(hall, u);
   for (const [a, b] of [[[S0, 15.5], w0], [w1, [S1, on(S1) - 1]]]) { const f = wall(a, b); F.rect(f, 0, STRIP - .3, f.l, 30.2, 0, brick).block(f, 0, 30.15, f.l, 30.75, -.35, .05, trim, { back: true }); }
   // The back towards the tracks, from a photo of 2010 laid over the scan: a low range with a white parapet, and 6 m behind its front the upper wall. Under each of
   // its seven gables stands an arched window in three parts, and between them broad piers with a band and a round ornament. Estimated: all below 18 m, and glow at night
-  const n = 7, w = rear.l / n, low = 5, pane = { c: '#4d4b42', r: .1, m: .35, glow: .4 }, grille = { c: '#4a4d50', r: .7 }; for (let i = 0; i < n; i++) {
+  const n = 7, w = rear.l / n, low = 5, pane = { c: '#4d4b42', r: .1, m: .35, glow: .4 }, dusk = { c: '#6a463c', r: .9 }; for (let i = 0; i < n; i++) {
     const a = i * w, m = a + w / 2, b = a + w; F.rect(rear, a, i ? low : 17, b, STRIP, 0, brick); if (!i) F.rect(rear, a, low, b, FLOOR - .1, 0, brick); else for (const e of [-1.7, 0, 1.7]) win(rear, m + e, 14.6, 1.1, 2.4, i + 80, { frameW: 0 }); for (const e of [-1.7, 1.7]) win(rear, m + e, 9.6, 1.1, 2.2, i + 90, { frameW: 0 }); if (a < end0) F.block(rear, a - .35, low, a + .35, 18, 0, .3, brick);
   }
   for (const [f, a, b] of [[rear, 0, end0], [side0, end1, side0.l]]) {
     F.block(f, a, 20.4, b, 22.4, -.9, .12, trim, { back: true }).block(f, a, 19.9, b, 20.15, 0, .3, trim).block(f, a, 18.05, b, 18.5, 0, .4, trim); const k = Math.round((b - a) / 3.35), v = (b - a) / k;
-    for (let i = 0; i < k; i++) { const m = a + (i + .5) * v; F.rect(f, m - 1.05, 20.95, m + 1.05, 21.95, .135, grille); for (let q = -2; q <= 2; q++) F.rect(f, m + q * .35 - .05, 20.95, m + q * .35 + .05, 21.95, .15, trim); F.block(f, m - .3, 19.05, m + .3, 19.35, 0, .12, trim); }
+    for (let i = 0; i < k; i++) { const m = a + (i + .5) * v; F.rect(f, m - 1.05, 20.95, m + 1.05, 21.95, .135, dusk); for (let q = -2; q <= 2; q++) F.rect(f, m + q * .35 - .05, 20.95, m + q * .35 + .05, 21.95, .15, trim); F.block(f, m - .3, 19.05, m + .3, 19.35, 0, .12, trim); }
+    for (let i = 0; i <= k; i++) { const [x, y] = f(Math.min(b - .22, Math.max(a + .22, a + i * v)), 0, .16); s.kit.box(.42, 2.15, .24, trim, x, 21.48, -y, 0, f.a, 0); }      // a post between each two openings
   }
   const V0 = 33.8, half = 5.1, mids = Array.from({ length: n }, (_, i) => up.l - 9.8 - 10.2 * (n - 1 - i)), tops = [I[end], ...mids.map((m) => uv(up(m, 0, -4.9))), I[end + 1]].map((q) => hi(q, FLAT)), feet = [up(0, V0), ...mids.map((m) => up(m - half, V0)), up(mids[n - 1] + half, V0), up(up.l, V0)];
   for (const [k, a, b] of [[0, 0, mids[0] - half], [n + 1, mids[n - 1] + half, up.l]]) F.rect(up, a, STRIP - .3, b, V0, 0, brick).block(up, a, V0 - .85, b, V0 + .12, -.3, .4, trim, { back: true }).quad(feet[k], feet[k + 1], tops[k ? n + 1 : 1], tops[k ? n : 0], tar);
@@ -143,18 +151,48 @@ if (doors) barrel(hall, u);
   F.done(); V.done(); const skin = shut.finish(); skin.name = 'shut waterfront-station'; s.extra.push(skin); s.walls.push(...shut.walls); s.lamps.push(...shut.lamps); s.moving.push(...shut.moving);
 }
 
-// The hall over the tracks, where the ways to the trains and to the ferries part: pale walls on concrete, a band of windows, a flat roof.
-// The door to the covered walkway is in the middle of its end wall
+// A pitched roof of glass on a low kerb, with white bars. How much light comes out of it at night is a guess: little. `at` takes metres along the ridge and across it; they turn like east and north
+function glazed(F, at, [a0, a1], [b0, b1], foot, low, high, n) {
+  const white = { c: '#dcdedc', r: .5 }, glass = { c: '#7f929b', r: .12, m: .35, glow: .05 }, m = (b0 + b1) / 2, p = (a, b, z) => [...at(a, b), z]; for (const f of walls([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)])) F.rect(f, 0, foot, f.l, low, 0, white);
+  F.tri(p(a0, b1, low), p(a0, b0, low), p(a0, m, high), glass).tri(p(a1, b0, low), p(a1, b1, low), p(a1, m, high), glass);
+  for (const [e, b] of [[1, b0], [-1, b1]]) {      // on each side: from a to c along it, from d to g of the way up
+    const face = (a, c, d, g, up, st) => { const q = [[a, d], [c, d], [c, g], [a, g]].map(([x, k]) => p(x, b + (m - b) * k, low + (high - low) * k + up)); F.quad(...(e > 0 ? q : [q[1], q[0], q[3], q[2]]), st); };
+    face(a0, a1, 0, 1, 0, glass); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; face(Math.max(a0, a - .06), Math.min(a1, a + .06), 0, 1, .05, white); } for (const k of [0, .47, .94]) face(a0, a1, k, k + .06, .06, white);
+  }
+}
+
+// The hall over the tracks, where the ways to the trains and to the ferries part. The door to the covered walkway is in the middle of its end wall.
+// From the scan of 2018-08-28: a flat roof at 18 m with a rim of 70 cm, a glass roof on it (ridge 19.8 m), a lower piece at 17.5 m, two pitched roofs side by side in
+// the north (ridges 20.95 m, valley 18.15 m), and two covered ways that slope from them to 7.6 m above the platforms. From the photo of 2011: white ribbed roofs,
+// an arched window under either gable towards the station, dark red bands, bars of the glass roof. Estimated: the walls and what they are made of, the windows in them, light at night, the
+// sides and undersides of the covered ways, and the east one from the walkway on, where nothing sees it. The walkway of the map lies a metre further west than in
+// the scan, so that covered way is steeper here, by up to 80 cm, and passes below it.
 // From the eighth side on there is no room behind the windows, so these panes stay when one goes inside
 function annex(s, F, shut, V, P) {
-  const O = ANNEX.map(([u, v]) => P(u, v)), pale = { c: '#c9c4b6', r: .85, finish: FINISH.panels }, base = { c: '#8f8c84', r: .95, finish: FINISH.concrete }, metal = { c: '#a9acab', r: .6, m: .2 }, lo = FLOOR + SILL, hi = FLOOR + HEAD, foot = 3.2;
+  const O = ANNEX.map(([u, v]) => P(u, v)), pale = { c: '#c9c4b6', r: .85, finish: FINISH.panels }, base = { c: '#8f8c84', r: .95, finish: FINISH.concrete }, metal = { c: '#a9acab', r: .6, m: .2 }, white = { c: '#d6d7d3', r: .7 }, ribs = { c: '#cfd2d2', r: .55, m: .1, finish: FINISH.ribs }, band = { c: '#5f2a2b', r: .8 }, lo = FLOOR + SILL, hi = FLOOR + HEAD, foot = 3.2, LOWER = 17.5;
   ANNEX.forEach(([, , open], i) => {
-    if (!i) return; const j = (i + 1) % O.length, f = frame(O[i], O[j]), end = i === 4, n = Math.max(1, Math.round(f.l / 2.5)), w = f.l / n, [a, b] = DOOR; F.rect(f, 0, foot, f.l, FLOOR - .5, 0, base).block(f, 0, FLOOR - .5, f.l, FLOOR - .1, 0, .12, metal);
+    if (!i) return; const j = (i + 1) % O.length, f = frame(O[i], O[j]), end = i === 4, n = Math.max(1, Math.round(f.l / 2.5)), w = f.l / n, [a, b] = DOOR, lid = i === 7 || i === 12 ? LOWER : LID, north = i > 7 && i < 12; F.rect(f, 0, foot, f.l, FLOOR - .5, 0, base).block(f, 0, FLOOR - .5, f.l, FLOOR - .1, 0, .12, metal);
     if (end) { F.rect(f, 0, FLOOR - .1, a, LID, 0, pale).rect(f, b, FLOOR - .1, f.l, LID, 0, pale).rect(f, a, FLOOR + 3, b, LID, 0, pale); V.rect(f, a, FLOOR - .1, b, FLOOR + 3, -.02, panes[1]); shut.solid([f(a, 0), f(b, 0)].map((q) => q.slice(0, 2)), LID, false); s.solid([O[i], f(a, 0).slice(0, 2)], LID, false).solid([f(b, 0).slice(0, 2), O[j]], LID, false); }
-    else { if (open) { F.rect(f, 0, FLOOR - .1, f.l, lo, 0, pale).rect(f, 0, hi, f.l, LID, 0, pale); for (let k = 0; k < n; k++) (i < 8 ? V : F).rect(f, k * w, lo, k * w + w, hi, 0, pick(panes, .5, i, k)); for (let k = 0; k <= n; k++) F.bar(f, Math.max(0, k * w - .06), lo, Math.min(f.l, k * w + .06), hi, -.08, .02, metal); } else F.rect(f, 0, FLOOR - .1, f.l, LID, 0, pale); s.solid([O[i], O[j]], LID, false); }
-    F.block(f, 0, LID - .35, f.l, LID + .25, -.3, .14, metal, { back: true });
+    else { if (open) { F.rect(f, 0, FLOOR - .1, f.l, lo, 0, pale).rect(f, 0, hi, f.l, lid, 0, pale); for (let k = 0; k < n; k++) (i < 8 ? V : F).rect(f, k * w, lo, k * w + w, hi, 0, pick(panes, .5, i, k)); for (let k = 0; k <= n; k++) F.bar(f, Math.max(0, k * w - .06), lo, Math.min(f.l, k * w + .06), hi, -.08, .02, metal); } else F.rect(f, 0, FLOOR - .1, f.l, lid, 0, pale); s.solid([O[i], O[j]], lid, false); }
+    if (north) F.rect(f, 0, 17.1, f.l, 17.4, .04, band); if (i !== 9 && i !== 11) F.block(f, 0, lid - .35, f.l, lid + (north ? .4 : lid < LID ? .1 : .7), -.3, .14, white, { back: true });
   });
-  F.flat(O.map((p) => [...p, LID]), { c: '#8b8a86', r: .95 });
+  const deck = { c: '#66625c', r: .95 }, level = (l, z, st) => F.flat(l.map((i) => [...O[i], z]), st); level([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16], LID, deck); level([12, 13, 7, 8], LOWER, deck); { const f = frame(O[13], O[7]), g = frame(O[7], O[13]); F.rect(g, 0, LOWER, g.l, LID + .7, .14, white).rect(f, 0, LID, f.l, LID + .7, .16, white).quad(g(0, LID + .7, .14), g(g.l, LID + .7, .14), f(0, LID + .7, .16), f(f.l, LID + .7, .16), white); }
+  // metres from its north-west corner: p along the pitched roofs, q towards the station
+  const Q = (p, q) => P(19.4 + p * .9791 + q * .2034, 54.5 + p * .2034 - q * .9791), W = 21.14, tops = [[0, 18], [5.35, 20.95], [10.4, 18.15], [15.45, 20.95], [W, 17.9]], back = tops.map(([p, z]) => [W - p, z]).reverse(), h = (line, p) => { const i = Math.max(1, line.findIndex((q) => q[0] >= p - 1e-6)), [a, y] = line[i - 1], [b, z] = line[i]; return y + (z - y) * (p - a) / (b - a); };
+  const N = frame(O[9], O[10]), S = frame(O[11], O[8]); for (let i = 0; i < 4; i++) { const [[a, y], [b, z]] = [tops[i], tops[i + 1]], k = S.l / W; F.quad(S(a * k, y), S(b * k, z), N(W - b, z), N(W - a, y), ribs); }
+  for (const [f, from, z0, line] of [[N, 0, LID, back], [frame(O[11], O[12]), 0, LID, tops], [frame(O[12], O[8]), 11.03, LOWER, tops]]) {
+    const cut = [from, ...line.map((q) => q[0]).filter((p) => p > from + .01 && p < from + f.l - .3), from + f.l]; for (let i = 0; i < cut.length - 1; i++) { const [a, b] = [cut[i], cut[i + 1]], [y, z] = [a, b].map((p) => h(line, Math.min(W, p))), q = (u, up, d) => f((u ? b : a) - from, (u ? z : y) + up, d);
+      F.quad(f(a - from, z0), f(b - from, z0), q(1, 0, 0), q(0, 0, 0), pale).quad(q(0, -.6, .04), q(1, -.6, .04), q(1, -.2, .04), q(0, -.2, .04), band).quad(q(0, -.2, .14), q(1, -.2, .14), q(1, .3, .14), q(0, .3, .14), white).quad(q(0, .3, .14), q(1, .3, .14), q(1, .3, -.25), q(0, .3, -.25), white).quad(q(1, -.1, -.25), q(0, -.1, -.25), q(0, .3, -.25), q(1, .3, -.25), white).quad(q(0, -.2, 0), q(1, -.2, 0), q(1, -.2, .14), q(0, -.2, .14), white); if (!i) F.quad(q(0, -.2, -.25), q(0, -.2, .14), q(0, .3, .14), q(0, .3, -.25), white); if (i === cut.length - 2) F.quad(q(1, -.2, .14), q(1, -.2, -.25), q(1, .3, -.25), q(1, .3, .14), white); }
+  }
+  for (const [f, m] of [[frame(O[11], O[12]), 5.35], [frame(O[12], O[8]), 15.45 - 11.03]]) { const z = 17.85, e = Array.from({ length: 9 }, (_, i) => [m + Math.cos(i * Math.PI / 8) * 2.6, z + Math.sin(i * Math.PI / 8) * 1.45]); for (let i = 1; i < 8; i++) F.tri(f(...e[0], .05), f(...e[i], .05), f(...e[i + 1], .05), panes[1]); for (const u of [-1.3, 0, 1.3]) F.rect(f, m + u - .05, z, m + u + .05, z + 1.45 * Math.sqrt(1 - (u / 2.6) ** 2), .08, white); }
+  glazed(F, (q, p) => Q(p, q), [7.2, 22], [28, 34.4], LID, 18.2, 19.85, 9);
+  // a covered way down: from the wall at p0 with its top at 17.1 m to a level end beside the platform. One can walk below its upper part
+  for (const [p0, e, q0, q1, fall] of [[0, -1, 2.8, 7.1, .567], [W, 1, 1.7, 5.3, .72]]) {
+    const l = (17.1 - 7.6) / fall, end = l + (e > 0 ? 2 : 2.6), at = (d, q, z) => [...Q(p0 + e * d, q), z], side = (q) => (a, y, b, z, down, st) => { const k = [at(a, q, y - down[0]), at(b, q, z - down[0]), at(b, q, z - down[1]), at(a, q, y - down[1])]; F.quad(...((q === q1) === e > 0 ? k : [k[1], k[0], k[3], k[2]]), st); };
+    for (const q of [q0, q1]) { const f = side(q); f(0, 17.1, l, 7.6, [.35, 0], white); f(0, 17.1, l, 7.6, [.65, .35], band); f(0, 17.1, l, 7.6, [3, .65], pale); f(l, 7.6, end, 7.6, [.35, 0], white); f(l, 7.6, end, 7.6, [.65, .35], band); f(l, 7.6, end, 7.6, [4.5, .65], pale); for (let i = 0; i < 6; i++) { const [a, b] = [l * i / 6, l * (i + 1) / 6]; s.rails.push(...Q(p0 + e * a, q), ...Q(p0 + e * b, q), 17.1 - a * fall, 14.1 - b * fall); } }
+    const [a, b] = e > 0 ? [q1, q0] : [q0, q1]; for (const [m, y, n, z, st] of [[0, 17.1, l, 7.6, ribs], [l, 7.6, end, 7.6, ribs]]) F.quad(at(m, a, y), at(n, a, z), at(n, b, z), at(m, b, y), st); F.quad(at(0, b, 14.1), at(l, b, 4.6), at(l, a, 4.6), at(0, a, 14.1), base).quad(at(l, b, 3.1), at(l, a, 3.1), at(l, a, 4.6), at(l, b, 4.6), base).quad(at(end, a, 3.1), at(end, b, 3.1), at(end, b, 7.6), at(end, a, 7.6), pale); { const g = frame(Q(p0 + e * end, a), Q(p0 + e * end, b)); F.rect(g, .6, 3.1, g.l - .6, 6.2, .03, panes[1]); }
+    s.solid([[l, a], [end, a], [end, b], [l, b]].map(([d, q]) => Q(p0 + e * d, q)), 7.6);
+  }
 }
 
 // In front of the wings: tables under red umbrellas behind a low rail at the east end, hanging flowers at the west end, and lamps
