@@ -30,11 +30,11 @@ export function settle(r, x, y, a, z) {
   const roof = z == null ? r.city.roof?.(x, y, Infinity) : null, top = Math.max(r.sky.top(x, y), deck);
   r.z = z ?? (Number.isFinite(roof) ? Math.max(roof, deck) : top);
   const g = feet(r, f).map((q) => q[0]), high = Math.max(...g), low = Math.min(...g);
-  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, Number.isFinite(roof) ? Math.max(roof, top) : top);
+  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1, high)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, Number.isFinite(roof) ? Math.max(roof, top) : top);
 }
 function air(r, f, from) { r.z = from + 6; while (!room(r, r.x, r.y, r.z) && r.z < from + 300) r.z += 4; f.up = true; f.ground = false; f.gas = HOVER; f.power = 1; f.hold = r.z; return f; }
 // nothing in the way of the body or the rotor here
-function room(r, x, y, z) { const c = Math.cos(r.a), s = Math.sin(r.a); return POINTS.every(([p, o, b]) => { const q = solid(r, x + c * p + s * o, y + s * p - c * o, z + b, [0, 0, 0]); return !q; }); }
+function room(r, x, y, z, base = z) { if (r.city.atWall?.(x, y, base)) return false; const c = Math.cos(r.a), s = Math.sin(r.a); return POINTS.every(([p, o, b]) => { const q = solid(r, x + c * p + s * o, y + s * p - c * o, z + b, [0, 0, 0]); return !q; }); }
 
 export function hover(r, dt, inp) {
   const f = r.fl?.heli ? r.fl : lift(r); r.lost = null; r.want = 0; r.note = null; r.left = Math.min(r.left + dt, .1); if (f.sprays.length > 24) f.sprays.length = 0;
@@ -108,6 +108,7 @@ function land(r, f) {
   const flat = Math.max(...legs.map((l) => l[0])) - Math.min(...legs.map((l) => l[0])) < 1.5, wet = afloat(r, r.x, r.y, r.z + .5); if (hit > .25) { r.landed = Math.max(r.landed || 0, clamp(hit * .55, .3, 3.2)); if (wet !== null) f.sprays.push([r.x, r.y, wet, clamp(hit / 9, .08, 1), f.vx, f.vy]); }
   if (hit > 3.2) { r.bump = Math.min(1, hit / 9); r.note = 'bump'; f.daze = Math.max(f.daze, smooth(4, 12, hit)); f.vz = hit * (wet !== null ? .12 : .28); f.bankV += clamp(-o * hit * .12, -2, 2); f.tipV += clamp(-p * hit * .05, -1.5, 1.5); return; }      // too hard: it hops and rocks
   if (!flat) { f.vz = 0; const c = Math.cos(r.a), s = Math.sin(r.a), l = Math.hypot(p, o); away(f, -(c * p + s * o) / l, -(s * p - c * o) / l); return; }      // one float on an edge: it slides off to the free side
+  if (r.city.atWall?.(r.x, r.y, r.z)) { f.vz = 0; return; }      // stay in the air until clear of the wall between the floats
   f.vz = 0; if (Math.abs(f.bank) > .35 || Math.abs(f.tip) > .35 || f.gas > HOVER + NOTCH) return; f.up = false; f.wet = wet; f.ground = wet === null; f.hold = null; f.gas = Math.min(f.gas, HOVER * .5);
 }
 
@@ -152,6 +153,7 @@ export function climbOut(r) {
   const f = r.fl; if (!f || f.up || Math.abs(r.v) > 1.5) return false; const q = r.stall('helicopter'), h = q.home, here = { x: r.x, y: r.y, a: r.a, z: r.z, ground: f.wet === null, ...(f.wet !== null && { wet: true }) }, own = h && Math.hypot(h.x - r.x, h.y - r.y) < 5 && Math.abs(h.z - r.z) < 1;
   for (const d of f.wet === null ? [2.6, 3.4, 4.5, 6] : [3, 5, 7, 9, 12, 15, 19, 24, 30, 36]) for (let k = 0; k < 16; k++) {
     const a = r.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8 + Math.PI / 2, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; if (!r.sky.inCity(x, y) || afloat(r, x, y, r.z + 1) !== null) continue; const z = floor(r, x, y, r.z + (f.wet === null ? .8 : 2.4)); if (z > r.t.surface(x, y, z + .3) + 1 && r.city.roof && !(Math.abs(r.city.roof(x, y, z + 1) - z) < 1.1)) continue; if (Math.abs(z - r.z) > (f.wet === null ? 1 : 4) || z < r.sky.sea + .3 || (f.wet === null && solid(r, x, y, z + 1, [0, 0, 0]) && !r.sky.hard(x, y))) continue;
+    if (r.city.atWall?.(x, y, z)) continue;
     q.left = own ? null : here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
   } return false;
 }

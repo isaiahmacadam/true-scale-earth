@@ -6,8 +6,9 @@ import { Rider } from '../src/play/rider.js';
 import { Garage } from '../src/play/garage.js';
 import { stands } from '../src/play/resume.js';
 import { Float } from '../src/play/float.js';
-import { solid, floor } from '../src/play/contact.js';
-import { hover, lift, settle } from '../src/play/hover.js';
+import { solid, floor, KEEL } from '../src/play/contact.js';
+import { hover, lift, settle, climbOut } from '../src/play/hover.js';
+import { ashore } from '../src/play/flight.js';
 import { VEHICLES } from '../src/play/vehicles.js';
 import { Quad } from '../src/play/quad.js';
 
@@ -119,6 +120,30 @@ test('place a helicopter on the loaded roof when the pilot map misses it', () =>
   const { r, add } = place(); add(); r.spec = VEHICLES.helicopter;
   assert.ok(!settle(r, 407, 10, 0).up);
   assert.equal(r.z, 50);
+});
+
+test('a narrow wall between the floats prevents landing but leaves the pilot in control', () => {
+  const { r, city } = place(); r.spec = VEHICLES.helicopter;
+  r.sky = { ...sky, sea: -1, e: man.extent };
+  city.addPanels(Float32Array.of(198, 200, 202, 200, 8, 0));
+  const f = settle(r, 200, 200, 0);
+  assert.ok(f.up && r.z >= 8);
+  r.z = .02; Object.assign(f, { vz: -.6, gas: .4, hold: null });
+  for (let i = 0; i < 12; i++) hover(r, 1 / 60, { go: -1 });
+  assert.ok(f.up && !r.lost && r.z >= 0 && r.z < .1);
+  r.y += 2;
+  for (let i = 0; i < 30 && f.up; i++) hover(r, 1 / 60, { go: -1 });
+  assert.ok(f.ground && !f.up);
+});
+
+test('both aircraft try another exit when a panel leaves too little space beside the door', () => {
+  for (const heli of [true, false]) {
+    const { r, city } = place(); r.sky = { ...sky, sea: -1, e: man.extent };
+    city.addPanels(Float32Array.of(195, 202.6, 205, 202.6, 8, 0, 195, 203, 205, 203, 8, 0));
+    if (heli) { r.spec = VEHICLES.helicopter; settle(r, 200, 200, 0); assert.ok(climbOut(r)); }
+    else { Object.assign(r, { x: 200, y: 200, z: KEEL, spec: VEHICLES.seaplane, fl: { ground: true } }); assert.ok(ashore(r)); }
+    assert.ok(r.walk && r.y <= 202.26 && !city.atWall(r.x, r.y, r.z));
+  }
 });
 
 test('the whole seaplane hits a tower absent from its map, even in a long frame', async () => {
