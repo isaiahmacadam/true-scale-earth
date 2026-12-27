@@ -3,8 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { gunzipSync } from 'node:zlib';
-import { ShaderLib } from 'three';
-import { cut, chart, houseMaterial, roofs, sums, unpack, NAMES } from '../src/world/across.js';
+import * as THREE from 'three'; import { ShaderLib } from 'three';
+import { cut, chart, houseMaterial, queue, roofs, sums, unpack, NAMES } from '../src/world/across.js';
 import { tight } from '../tools/tight.mjs';
 import { farScene } from '../src/world/far.js';
 import { parse } from '../src/city/format.js';
@@ -37,4 +37,14 @@ test('roofs rise in the shader as it is written, and as the finished build short
 test('the shared material still holds the words that the compact houses of the far shore replace', () => {
   const h = { uniforms: {}, vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader }; houseMaterial().onBeforeCompile(h); assert.match(h.vertexShader, /#define at vec4\(at_/); assert.match(h.vertexShader, /transformed -= modelMatrix\[3\]\.xyz;/);
   const s = unpack('attribute vec4 at, dim, lid, sty, tint;\nvec4 wp_ = vec4(transformed, 1.);', NAMES.house, 'NEW'); assert.match(s, /^NEW\ntransformed -= modelMatrix\[3\]\.xyz;/);
+});
+test('no tree across the water is missing for a picture when fewer of them are to be drawn', () => {
+  // 1,000 trees over 3 km, drawn twice in each picture as the game does: first only how far away they are (core/cover.js), then in colour. The graphics card gets a new order only with the next picture
+  const N = 1000, at = new Int16Array(N * 4), dim = new Int16Array(N * 4); for (let i = 0; i < N; i++) { at.set([(i * 7919 % 3000 - 1500) * 10, 0, (i * 104729 % 3000 - 1500) * 10, 250 - i * .2], i * 4); dim[i * 4] = i; }      // the largest first
+  const g = new THREE.BufferGeometry(); for (const [k, a] of [['at_', at], ['dim_', dim]]) g.setAttribute(k, new THREE.InstancedBufferAttribute(a.slice(), 4)); g.boundingBox = new THREE.Box3(new THREE.Vector3(-1500, 0, -1500), new THREE.Vector3(1500, 25, 1500));
+  const look = Array.from({ length: N }, (_, i) => at[i * 4 + 3] * .1), m = queue(new THREE.Mesh(g), { at, dim, look }, { value: 5, most: 1e6 }, { frame: -1 }), camera = new THREE.PerspectiveCamera(64, 16 / 9, 1, 9e4), r = { tall: 720, info: { render: { frame: 0 } } }, seen = [];
+  const picture = (z, fov) => { r.info.render.frame++; camera.position.set(0, 5, z); camera.fov = fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld(); const card = g.attributes.dim_.array.slice(), n = []; for (let k = 0; k < 2; k++) { m.onBeforeRender(r, null, camera); n.push(g.instanceCount); } const drawn = new Set(); for (let k = 0; k < n[1]; k++) drawn.add(card[k * 4]); seen.push(n[1]); return { n, drawn }; };
+  const first = (z) => Array.from({ length: N }, (_, i) => i).filter((i) => look[i] > 24).sort((a, b) => Math.abs(at[a * 4 + 2] / 10 - z) - Math.abs(at[b * 4 + 2] / 10 - z)).slice(0, 40);
+  for (const [z, fov] of [[3200, 64], [3200, 64], [3200, 64], [3200, 72], [3200, 72], [3200, 80], [3200, 80], [3500, 80], [3500, 80], [3200, 64], [3200, 64]]) { const { n, drawn } = picture(z, fov); assert.equal(n[0], n[1], `the same trees in both looks, picture ${seen.length}`); for (const i of first(z)) assert.ok(drawn.has(i), `tree ${i} near the water is missing in picture ${seen.length}`); }
+  assert.ok(Math.min(...seen) < Math.max(...seen) * .8, `fewer were drawn from further away: ${seen}`);
 });
