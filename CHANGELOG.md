@@ -8,6 +8,8 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - G no longer starts the drone by itself: press F to see the ways to get around, then G while they show.
 - In photo mode the boat you can take out keeps its windshield and rails when you zoom in or fly up to it. If you had stood far away, it was only its simple shape from afar.
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
+- No more pale blocks along the top of the granite seawall.
+- The woods across the water are whole, and no longer flash as you speed up.
 - Backspace gets you out of trouble in the seaplane. It did nothing there before.
 - Leaves no longer float beside hedges and round shrubs. They sit on the plant, are as small as real ones, and give a hedge an uneven edge.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
