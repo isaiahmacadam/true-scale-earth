@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Scene } from 'three';
+import { rig } from '../src/world/person-rig.js';
 import { harbour } from '../src/world/person-harbour.js';
 import { peopleMode, WEAR } from '../src/world/figures.js';
 
@@ -141,4 +142,45 @@ test('a late bitmap cannot repopulate a released phone array', async t => {
   await job;
   assert.ok(closed);
   assert.equal(uploads.length + lib.resident.size, 0);
+});
+
+test('a cold phone skeleton takes several pictures and stays private until complete', async t => {
+  const { h: { lib } } = await setup(t);
+  const previous = globalThis.requestAnimationFrame, frames = [];
+  globalThis.requestAnimationFrame = fn => frames.push(fn);
+  t.after(() => { if (previous) globalThis.requestAnimationFrame = previous; else delete globalThis.requestAnimationFrame; });
+  // Twelve joints at 0.125 ms each fit in one slice. The final slice finishes the tracks.
+  let time = 0;
+  t.mock.method(performance, 'now', () => time += .125);
+  const key = 'female-child-01-motion';
+  lib.need(key);
+  lib.pump();
+  await until(() => frames.length);
+  let count = 0;
+  while (frames.length && count < 50) {
+    assert.equal(lib.need(key), null);
+    lib.pump();
+    assert.equal(lib.busy, 1);
+    frames.shift()();
+    count++;
+    await Promise.resolve();
+  }
+  assert.equal(count, 4);
+  await until(() => !lib.busy);
+  const m = lib.need(key), person = JSON.parse(readFileSync('public/characters/catalog.json')).find(p => p.name + '-motion' === key);
+  // The pose can use the cache immediately, without even reading the motion again.
+  const expected = rig(structuredClone(m), person);
+  Object.defineProperty(m, 'move', { get() { throw Error('rebuilt a prepared skeleton'); } });
+  assert.deepEqual(rig(m, person), expected);
+
+  lib.begin();
+  lib.need('sports-female-02-motion');
+  lib.pump();
+  await until(() => frames.length);
+  frames.shift()();
+  await Promise.resolve();
+  lib.close();
+  frames.shift()();
+  await until(() => !lib.busy);
+  assert.equal(frames.length + lib.files.size + lib.cachedBytes, 0);
 });

@@ -101,9 +101,10 @@ export class Library {
       if (this.files.has(key) || this.retry(key)) continue;
       this.files.set(key, null);
       this.busy++;
-      mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(m => {
+      mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(async m => {
         if (this.closed) return;
-        this.prepare?.(key, m);
+        if (this.prepare) await this.prepare(key, m);
+        if (this.closed) return;
         this.cachedBytes += m.bytes;
         this.files.set(key, m);
         this.failed.delete(key);

@@ -5,7 +5,7 @@ import { Library, layers } from './person-library.js';
 import { Batch } from './person-batch.js';
 import { carry, pose } from './person-motion.js';
 import { THINGS, carried, thing } from './person-things.js';
-import { borrow, rig } from './person-rig.js';
+import { borrow, buildRig, rig } from './person-rig.js';
 import { WEAR } from './figures.js';
 import { dateOf } from '../life/calendar.js';
 import { CLIPS } from '../life/gait.js';
@@ -116,8 +116,21 @@ export async function harbour(scene,renderer,light=false,camera){
   const lib=new Library(maps,renderer,catalog,light);
   const batch=new Batch(scene,maps,light),states=new WeakMap(),shown=new Set(),visit=Math.random()*2**32|0;
   if(light){
-    // Prepare a skeleton with its file, so several first poses cannot all build one in the same draw.
-    lib.prepare=(key,m)=>{if(key.endsWith('-motion'))rig(m,catalog.find(c=>c.name+'-motion'===key))};
+    // Hold the file until its skeleton is ready. Yield between joints once this picture has spent its share.
+    lib.prepare=async(key,m)=>{
+      if(!key.endsWith('-motion'))return;
+      const person=catalog.find(c=>c.name+'-motion'===key);
+      if(typeof requestAnimationFrame==='undefined')return rig(m,person);
+      const work=buildRig(m,person);
+      while(!lib.closed){
+        await new Promise(requestAnimationFrame);
+        const until=performance.now()+1.5;
+        while(!lib.closed){
+          if(work.next().done)return;
+          if(performance.now()>=until)break;
+        }
+      }
+    };
     const mesh=batch.mesh;
     lib.close=()=>{
       if(lib.closed)return;
