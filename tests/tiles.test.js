@@ -201,3 +201,23 @@ test('only computers ask for lawn samples, even on Low', () => {
   assert.ok(log.some((m) => m.near) && log.every((m) => m.fineGrass === false));
   assert.ok(!city.tiles.get('0_0').masks);
 });
+
+test('a late upper wall stops the player even while only the distant box is drawn', () => {
+  for (const phone of [false, true]) {
+    const { city, settle } = world(phone);
+    const stop = () => [...city.wallsNear(200, 200, true)].some((w) => w.ax === 200 && w.bot === 10 && w.top === 45);
+    assert.equal(city.here(200, 200, 0), false);
+    assert.equal(stop(), false);
+    while (asked.length) {
+      const [worker, request] = asked.shift(), data = answer(request);
+      if (request.id === '0_0' && request.body) data.raised = Float32Array.of(200, 190, 200, 210, 45, 10);
+      worker.onmessage({ data });
+    }
+    assert.ok(city.here(200, 200, 0) && stop());
+    settle(7800);
+    assert.equal(city.tiles.get('0_0').ref.full, false);
+    assert.ok(stop());
+    settle(200);
+    assert.ok(city.here(200, 200, 0) && stop());
+  }
+});
