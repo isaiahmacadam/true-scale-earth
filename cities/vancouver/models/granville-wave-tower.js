@@ -29,7 +29,7 @@ const BACK = [[0, 6.6, [2, 6, 11, 17]], [11.6, 5.8, [1, 5, 9, 15, 21]], [24, 5.3
 const deep = (k, s) => { let d = .34; for (const [m, w, l] of BACK) if (l.includes(k)) { const o = Math.abs(((s - m + ROUND * 1.5) % ROUND) - ROUND / 2) / w; if (o < 1) d += 1.25 * Math.cos(o * Math.PI / 2) ** 1.3; } return -d; };
 
 const glass = [{ c: '#48586a', r: .05, m: .68, glow: .22 }, { c: '#34557b', r: .04, m: .76 }, { c: '#2e4e74', r: .04, m: .78 }, { c: '#3a5d84', r: .05, m: .75 }, { c: '#2a486b', r: .04, m: .79 }];
-const metal = { c: '#b6b2a8', r: .42, m: .35 }, seam = { c: '#6f7173', r: .45, m: .4 }, fin = { c: '#a7a9a8', r: .38, m: .5 }, clear = { c: '#a9c4d2', r: .05 }, rim = { c: '#8ba3b4', r: .1, m: .5 }, tar = { c: '#77787a', r: 1 }, grey = { c: '#9b9ea0', r: .7, finish: FINISH.panels }, pale = { c: '#c9c6bd', r: .6 };
+const metal = { c: '#aaa79f', r: .7 }, seam = { c: '#686a6c', r: .7 }, fin = { c: '#9c9e9e', r: .65 }, clear = { c: '#a9c4d2', r: .05 }, rim = { c: '#8ba3b4', r: .1, m: .5 }, tar = { c: '#77787a', r: 1 }, grey = { c: '#9b9ea0', r: .7, finish: FINISH.panels }, pale = { c: '#c9c6bd', r: .6 };
 const bronze = { c: '#7a5a48', r: .45, m: .35 }, brown = { c: '#483b36', r: .4, m: .35 }, dark = { c: '#2b3036', r: .3, m: .4 }, ribbed = { c: '#8b867d', r: .8, finish: FINISH.strips }, column = { c: '#c4c3bd', r: .55 }, black = [{ c: '#5d5646', r: .08, m: .3, glow: .45 }, { c: '#2f3a44', r: .05, m: .5 }, { c: '#27313a', r: .05, m: .5 }];
 
 // the storey at the street: canopies, the bay with fins in the north-east, the ribbed wall in the north-west, the columns
