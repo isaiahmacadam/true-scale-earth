@@ -12,13 +12,13 @@ const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i
 export function standIn(man, city, terrain, mat) {
   const M = N + 1, S = man.tile / N, sea = man.seaLevel, low = sea + .1, size = N * N * 6, first = new Map(), group = new THREE.Group(), cx = man.extent[0] + man.extent[2] >> 1, cy = man.extent[1] + man.extent[3] >> 1;
   const parks = (man.parks || []).map((p) => ({ p, box: [0, 1].flatMap((k) => { const v = p.filter((_, i) => i % 2 === k); return [Math.min(...v), Math.max(...v)]; }) }));
-  const park = (x, y) => parks.some(({ p, box }) => x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3] && inside(p, x, y));
+  const park = (near, x, y) => near.some(({ p, box }) => x >= box[0] && x <= box[1] && y >= box[2] && y <= box[3] && inside(p, x, y));
   for (let from = 0; from < city.index.length; from += MOST) {
     const tiles = city.index.slice(from, from + MOST), n = tiles.length * M * M, pos = new Float32Array(n * 3), P = new Int16Array(n * 4), D = new Int8Array(n * 4), town = new Float32Array(n), all = new Uint16Array(tiles.length * size);
     const g = new THREE.BufferGeometry(), mesh = new THREE.Mesh(g, mat), part = { mesh, all, left: tiles.length };
     tiles.forEach((t, m) => {
-      const x0 = t.cx - man.tile / 2, y0 = t.cy - man.tile / 2, v0 = m * M * M; let k = m * size; first.set(t.id, { part, k });
-      for (let j = 0, v = v0; j < M; j++) for (let i = 0; i < M; i++, v++) { const x = x0 + i * S, y = y0 + j * S, z = terrain.ground(x, y); pos.set([x - cx, z > sea + SHORE ? Math.max(0, z - LOW - low) : -3.1, cy - y], v * 3); town[v] = reach(park(x, y) ? 0 : .85); }
+      const x0 = t.cx - man.tile / 2, y0 = t.cy - man.tile / 2, v0 = m * M * M, near = parks.filter(({ box: [w, e, s, n] }) => w <= x0 + man.tile && e >= x0 && s <= y0 + man.tile && n >= y0); let k = m * size; first.set(t.id, { part, k });
+      for (let j = 0, v = v0; j < M; j++) for (let i = 0; i < M; i++, v++) { const x = x0 + i * S, y = y0 + j * S, z = terrain.ground(x, y); pos.set([x - cx, z > sea + SHORE ? Math.max(0, z - LOW - low) : -3.1, cy - y], v * 3); town[v] = reach(park(near, x, y) ? 0 : .85); }
       for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = v0 + j * M + i, b = a + M; all.set([a, a + 1, b + 1, a, b + 1, b], k); k += 6; }
     });
     // slopes from the exact places, then 12 bytes a corner: the place in quarters of a metre from the middle of the city, and the direction, whose length says how built-up it is
