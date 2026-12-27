@@ -143,10 +143,11 @@ const COARSE = .1;                                       // m: the steps in whic
 // Trees are see-through at their edges and have to be drawn from the furthest to the nearest. Those large enough to be seen are put in that order again once the
 // viewer has moved by a tenth of the way to them, or once a tenth more or fewer of them are large enough. One square at a time, shown with the next picture.
 // The smaller ones follow by size, so that none is missing until then when you turn up somewhere else.
-function queue(m, { at, dim, look }, least, turn) {
-  const first = m.renderOrder, eye = new THREE.Vector3(), from = new THREE.Vector3(), g = m.geometry, A = g.attributes.at_, D = g.attributes.dim_; let n = -1;
+export function queue(m, { at, dim, look }, least, turn) {
+  const first = m.renderOrder, eye = new THREE.Vector3(), from = new THREE.Vector3(), g = m.geometry, A = g.attributes.at_, D = g.attributes.dim_; let n = -1, now = -1;
   m.onBeforeRender = (r, s, camera) => {
-    const a = count(m, look, least, r, camera), frame = r.info.render.frame; g.instanceCount = Math.max(a, n); eye.setFromMatrixPosition(camera.matrixWorld);
+    // Drawn twice in each picture, see core/cover.js. A new order and number only reach the graphics card with the next one: until then the old order needs its old number, or the nearest trees at its end leave holes
+    const frame = r.info.render.frame; if (now === frame) return; now = frame; const a = count(m, look, least, r, camera); g.instanceCount = Math.max(a, n); eye.setFromMatrixPosition(camera.matrixWorld);
     if (turn.frame === frame || n >= 0 && Math.abs(a - n) <= n * .1 + 20 && eye.distanceTo(from) < Math.max(20, away(m, camera) * .1)) return; turn.frame = frame; from.copy(eye); n = a;
     const x = (eye.x - m.position.x) / COARSE, z = (eye.z - m.position.z) / COARSE, far = new Float32Array(look.length), ids = new Uint16Array(look.length); for (let i = 0; i < ids.length; i++) { ids[i] = i; far[i] = (at[i * 4] - x) ** 2 + (at[i * 4 + 2] - z) ** 2; } ids.subarray(0, a).sort((i, j) => far[j] - far[i]);
     ids.forEach((i, k) => { for (let e = 0; e < 4; e++) { A.array[k * 4 + e] = at[i * 4 + e]; D.array[k * 4 + e] = dim[i * 4 + e]; } }); A.needsUpdate = D.needsUpdate = true; m.renderOrder = first + .8 / (1 + Math.hypot(x, z) / 4000);
