@@ -3,7 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Gardens } from '../src/world/gardens.js'; import { corners } from './glsl.js';
 
-const flat = { ground: () => 5 }, man = { extent: [0, 0], tile: 100 }, city = { addWalls: () => [], dropWalls() {} };
+const land = (ground) => ({ ground, level: ground }), flat = land(() => 5), man = { extent: [0, 0], tile: 100 }, city = { addWalls: () => [], dropWalls() {} };
 // one of each: hedges of laurel and cedar, short and long and on a slope, shrubs of the map, wide ones listed by hand, and wild ones in a park
 function planted(terrain = flat) {
   const lines = [[0, 0, 4, 1.5], [0, 12, 1, .8], [1, 9, 2.6, 2.4], [1, 14, 7.5, 1.2]], things = [[0, 3, 4, .5], [0, 6, 4, 1.3], [1, 9, 4, 1], [6, 12, 6, 2.5], [6, 16, 6, .6], [7, 12, 10, 2]], u = .1;
@@ -21,7 +21,7 @@ function leaf(p, i, l) {
 const leaves = (p) => p.g.attributes.ra ? 64 : p.g.attributes.position.count / 6;
 
 test('every loose leaf begins on a hedge or shrub that is drawn, on flat ground and on a slope', () => {
-  for (const terrain of [flat, { ground: (x) => 5 + x * .12 }]) {
+  for (const terrain of [flat, land((x) => 5 + x * .12)]) {
     const { tuft, hedge, shrub } = planted(terrain).pools, skins = [hedge, shrub].flatMap((p) => { const f = faces(p.g); return Array.from({ length: p.n }, (_, i) => { const M = matrix(p, i); return f.map((t) => new THREE.Triangle(t.a.clone().applyMatrix4(M), t.b.clone().applyMatrix4(M), t.c.clone().applyMatrix4(M))); }).flat(); }), q = new THREE.Vector3(); let far = 0, long = 0;
     assert.ok(tuft.n > 15 && hedge.n === 5 && shrub.n === 9, `${tuft.n} lots of leaves, ${hedge.n} pieces of hedge, ${shrub.n} shrubs`);
     for (let i = 0; i < tuft.n; i++) for (let l = 0; l < leaves(tuft); l++) { const o = leaf(tuft, i, l); long = Math.max(long, o.long); let best = 1e9; for (const t of skins) best = Math.min(best, t.closestPointToPoint(o.foot, q).distanceTo(o.foot)); far = Math.max(far, best); }
@@ -36,7 +36,7 @@ test('and it bulges with that plant: the same place, the same size, the same rul
 test('a lot of leaves costs no more than before: 136 triangles', () => { const { tuft } = planted().pools; assert.ok(tuft.g.index.count / 3 <= 136); });
 test('where the graphics card really puts them, each leaf grows out of its own plant: its foot lies at most 2 cm from the bent surface, and its tip comes no further out than a leaf is long', () => {
   const worst = {};
-  for (const terrain of [flat, { ground: (x) => 5 + x * .12 }]) {
+  for (const terrain of [flat, land((x) => 5 + x * .12)]) {
     const { tuft, hedge, shrub } = planted(terrain).pools, place = corners(tuft, { uFar: 20, uTime: 1.7, uRain: 1 }), of = new Map(), q = new THREE.Vector3(), half = new THREE.Matrix4().makeRotationY(Math.PI), name = (m) => m.elements.map((v) => (Math.round(v * 1e3) + 0) / 1e3).join();
     for (const p of [hedge, shrub]) { const at = corners(p); for (let i = 0; i < p.n; i++) of.set(name(matrix(p, i)), { p, i, at }); }
     for (let i = 0; i < tuft.n; i++) {

@@ -14,6 +14,8 @@ import { slim } from './slim.js'; import { soon } from '../core/bits.js';
 import { green } from './greenery.js';
 
 export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers', 'thicket', 'flowering'];
+// Half the width of each of them over its height, as update() draws it, and the slope that is drawn as bare rock: 50 degrees, between what a lawn and what a forest floor allow (`crag` in src/core/materials.js)
+const HALF = [.625, .625, .625, .55, 0, .75, .69, .69], ROCK = 1.2, THICKET = 6;
 const FAR = 270, PLANTS = 130, LEAVES = 20, WIRES = 210, POLE = 10.4, PIECE = 4;      // metres: how far things are drawn, the length of a piece that follows the ground, and how high a pole is
 const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 const WIDE = [.62, .8, .05, .05, .3, .2, 0, 0];
@@ -150,6 +152,12 @@ export class Gardens {
   // what a city lists by hand (greenery.js), as one more tile: its plants have a width of their own
   own(list) { if (!list.length) return; const xs = list.map((o) => o.x), ys = list.map((o) => o.y), x = Math.min(...xs), y = Math.min(...ys); const S = Math.max(Math.max(...xs) - x, Math.max(...ys) - y); this.tiles.push({ list, id: `o${this.tiles.length}`, x, y, S, made: null, box: [x, y, x + S, y + S] }); this.at = [1e9, 1e9]; }
   height(x, y) { return this.terrain.ground(x, y) + .15; }
+  // Where a plant stands. On a slope it must not hang in the air on the downhill side, so like a tree (`root` in src/city/tile.worker.js) it stands on the lowest ground below it,
+  // but no more than seven tenths of it go into the hill. null: a shrub in a park that would grow out of bare rock
+  stand(x, y, k, s) {
+    const T = this.terrain, r = HALF[k] * s, z = T.ground(x, y); if (!r) return z + .15; const a = T.level(x + r, y), b = T.level(x - r, y), c = T.level(x, y + r), d = T.level(x, y - r), low = Math.min(a, b, c, d);
+    if (k >= THICKET && Math.hypot(a - b, c - d) > ROCK * 2 * r) return null; return (z - low > .06 ? Math.max(low, z - .7 * s) : z) + .15;
+  }
   // the pieces of a tile, each at its height, and the walls to run into
   make(t) {
     if (t.list) { t.made = { lines: [], things: t.list.map((o) => ({ ...o, z: this.height(o.x, o.y), s: o.h, a: chance(o.x, o.y, 2) * 6.283, c: chance(o.x, o.y) })), poles: [], keys: [] }; return; }
@@ -159,7 +167,7 @@ export class Gardens {
       const bed = k === 7 ? {} : null;
       let z = this.height(ax, ay); for (let j = 0; j < n; j++) { const e = (j + 1) / n, z1 = this.height(ax + (bx - ax) * e, ay + (by - ay) * e), m = (j + .5) / n, x = ax + (bx - ax) * m, y = ay + (by - ay) * m; lines.push({ x, y, z: (z + z1) / 2, a, k, h, l: L / n, tilt: Math.atan2(z1 - z, L / n), tone }); if (bed) lines.at(-1).bed = bed; if (k < 6) walls.push(ax + (bx - ax) * j / n, ay + (by - ay) * j / n, ax + (bx - ax) * e, ay + (by - ay) * e, Math.max(z, z1) + h); z = z1; }
     }
-    for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u; things.push({ x, y, z: this.height(x, y), k: d.tk[i], s: d.ts[i] / 100, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
+    for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + d.tx[i] * u, y = t.y + d.ty[i] * u, k = d.tk[i], s = d.ts[i] / 100, z = this.stand(x, y, k, s); if (z !== null) things.push({ x, y, z, k, s, a: d.ta[i] / 255 * Math.PI * 2, c: chance(x, y) }); }
     const poles = []; for (let i = t.p[0]; i < t.p[1]; i++) { const x = t.x + d.px[i] * u, y = t.y + d.py[i] * u; poles.push({ x, y, z: this.height(x, y), a: d.pa[i] / 255 * Math.PI * 2, n: d.pn[i], can: chance(x, y, 4) < .3 }); }
     t.made = { lines, things, poles, keys: this.city.addWalls(Float32Array.from(walls), t.id, 0) };
   }

@@ -15,7 +15,7 @@ import { Sites } from '../src/world/sites.js';
 import { rushed, takes } from './rushed.js';
 import { U } from '../src/core/shared.js';
 
-const scene = { add() {}, remove() {} }, terrain = { ground: () => 18 }, town = () => ({ high: true, mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
+const scene = { add() {}, remove() {} }, terrain = { ground: () => 18, level: () => 18 }, town = () => ({ high: true, mats: { ground: null }, floors: 1, addWalls: () => [], dropWalls() {} });
 const row = JSON.parse(readFileSync(new URL('../public/data/vancouver/parks.json', import.meta.url))).fields.find(o => o.k === 'courts' && o.c.length === 4 && o.c[0][1] > -1400 && o.c[0][1] < -1200);
 const speed = 92 / 3.6, length = Math.hypot(row.f[0] - row.f[2], row.f[1] - row.f[3]);
 const metres = a => a.map(Math.round).join(' / ') + ' m';

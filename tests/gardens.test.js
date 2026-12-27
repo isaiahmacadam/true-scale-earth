@@ -33,7 +33,7 @@ test('no front walk is shut by a hedge, a fence or a wall', () => {
   assert.ok(walks > 8000); assert.ok(shut <= walks * .002, `${shut} of ${walks} walks`);
 });
 test('the fences where somebody arrives are there in the first picture, and everything further off comes tile by tile', () => {
-  const made = [], g = new Gardens(new Scene(), { city: { addWalls: (a, id) => { made.push(id); return [id]; }, dropWalls() {} }, terrain: { ground: () => 0 }, man, low: true }); for (const [n, name] of [['gardens.bin', 'g'], ['yards.bin', 'y']]) g.take(raw(n), name);
+  const made = [], g = new Gardens(new Scene(), { city: { addWalls: (a, id) => { made.push(id); return [id]; }, dropWalls() {} }, terrain: { ground: () => 0, level: () => 0 }, man, low: true }); for (const [n, name] of [['gardens.bin', 'g'], ['yards.bin', 'y']]) g.take(raw(n), name);
   const off = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S)), full = g.tiles.filter((t) => t.l[1] - t.l[0] > 60); let late = 0; soon.moved(0);
   for (const t of full.filter((_, k) => k % 9 === 0)) {
     const x = t.x + S / 2, y = t.y + S / 2; made.length = 0; for (const q of g.tiles) q.made = null; if (g.tiles.filter((q) => off(q, x, y) < 170).indexOf(t) > 0) late++;
@@ -45,4 +45,13 @@ test('the fences where somebody arrives are there in the first picture, and ever
     out++; for (const q of g.tiles) q.made = null; g.at = [1e9, 1e9]; g.update(x, y, 2, 196, .42); assert.ok(t.made, `${t.id}, ${off(t, x, y).toFixed()} m outside`);
   }
   assert.ok(out > 5, `${out} fences`);
+});
+test('no shrub hangs in the air on a slope, and none grows out of bare rock', async () => {
+  const { landOf } = await import('../tools/rock.mjs'), T = landOf(raw('terrain.bin'), man, base), g = new Gardens(new Scene(), { city: { addWalls: () => [], dropWalls() {} }, terrain: T, man, low: true }); g.take(raw('yards.bin'), 'y');
+  // the cliffs beside the seawall in Stanley Park, where a row of shrubs once climbed through the air, up to 2.7 m above the rock
+  const park = g.tiles.filter((t) => t.x > -2900 && t.x < 0 && t.y > 1200 && t.y < 3300), hangs = []; let n = 0, all = 0;
+  for (const t of park) { all += t.t[1] - t.t[0]; g.make(t); for (const o of t.made.things) if (o.k > 5 && o.s) { n++;
+    const r = o.s * .69, X = [T.level(o.x + r, o.y), T.level(o.x - r, o.y)], Y = [T.level(o.x, o.y + r), T.level(o.x, o.y - r)], gap = o.z - .15 - Math.min(...X, ...Y); if (gap > .5) hangs.push(`${o.x.toFixed()},${o.y.toFixed()} ${gap.toFixed(1)}`); assert.ok(Math.hypot(X[0] - X[1], Y[0] - Y[1]) / 2 / r < 1.21, `rock at ${o.x.toFixed()},${o.y.toFixed()}`); } }
+  assert.ok(n > 5000 && n < all, `${n} of ${all}`); assert.ok(hangs.length < 5, `${hangs.length} hang: ${hangs.slice(0, 8).join('  ')}`);
+  const flat = new Gardens(new Scene(), { city: {}, terrain: { ground: () => 3, level: () => 3 }, man, low: true }); assert.equal(flat.stand(0, 0, 6, 2), 3.15);
 });
