@@ -56,6 +56,12 @@ test('even a house right beside the map keeps its outer wall in front of the ban
   const hits = new THREE.Raycaster(eye, new THREE.Vector3(0, 0, -1)).intersectObjects([bank, house]);
   assert.equal(hits[0].object, house);
   assert.equal(hits.at(-1).object, bank);
+  // The outside wall of a house centred in the city can end exactly on the cut.
+  house.position.z = 48; house.updateMatrixWorld();
+  const flush = new THREE.Raycaster(eye, new THREE.Vector3(0, 0, -1)).intersectObjects([bank, house]);
+  assert.ok(flush.some((p) => p.object === bank) && flush.some((p) => p.object === house));
+  assert.equal(flush[0].distance, flush.at(-1).distance);
+  assert.ok(bank.material.polygonOffset && bank.material.polygonOffsetUnits > 0);
 });
 
 test('the bank is one vertical mesh without shadows, with no change to either map or to flight heights', () => {
