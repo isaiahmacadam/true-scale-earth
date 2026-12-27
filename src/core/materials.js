@@ -2,6 +2,7 @@
 // Ground, facade and paint materials. All detail is computed in metres, so nothing stretches.
 import { SAND, SANDY, SHORE, SURF } from '../world/shore.js';
 import * as THREE from 'three';
+import { BLOCK } from '../city/tuck.js';
 import { patch } from './shared.js'; import { count } from './order.js';
 import { SURFACES } from './surfaces.js';
 import { BAY, BELOW, PAINTS, TRIM, paintOf } from '../city/styles.js';
@@ -16,6 +17,67 @@ const f = (n) => (Number.isInteger(n) ? n + '.' : String(n));
 const LAYER = SURFACES.map(([name]) => name);
 const L = (n) => f(LAYER.indexOf(n));
 
+const BIKE = /* glsl */`
+      float bar_(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
+      // the bike on a bike lane: 1.2 m wide, drawn long, because one sees it from low down. Above it a diamond, or two chevrons (more)
+      float bike_(vec2 u, bool more){
+        vec2 q = vec2(u.x * 1.2 - .6, u.y * 2.), b = vec2(abs(q.x), q.y * .5) - vec2(.36, .2); float d = abs(length(b) - .17) - .028;
+        q.y *= .5; vec2 k = vec2(-.07, .2), s = vec2(-.16, .47), h = vec2(.22, .47); d = min(d, min(min(bar_(q, vec2(-.36, .2), k), bar_(q, k, s)), min(min(bar_(q, s, h), bar_(q, k, h)), min(bar_(q, vec2(-.36, .2), s), bar_(q, h + vec2(-.03, .08), vec2(.36, .2))))) - .026);
+        d = min(d, min(bar_(q, s + vec2(-.08, .05), s + vec2(.07, .05)), bar_(q, h + vec2(-.03, .08), h + vec2(.11, .08))) - .028);
+        q.y = u.y; float e = more ? min(abs(q.y - .92 + abs(q.x) * .3), abs(q.y - .77 + abs(q.x) * .3)) - .028 : abs(abs(q.x) * .55 + abs(q.y - .81) - .14) - .032; return min(d, max(e, abs(q.x) - .42)); }`;
+
+// Each cell lists the strokes crossing it. The fragment already belongs to the
+// drawn road, so a stroke has neither a depth of its own nor a second surface.
+const MARKINGS = /* glsl */`
+#ifdef ROAD_MARKINGS
+uniform highp sampler2D batchingTexture;
+flat varying vec3 vInk;
+${BIKE}
+vec4 inkAt(int i, int width) { return texelFetch(batchingTexture, ivec2(i % width, i / width), 0); }
+float sideOf(vec2 a, vec2 b, vec2 p) { vec2 d = normalize(b - a); return dot(p - a, vec2(-d.y, d.x)); }
+void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
+  vec2 dx = dFdx(p), dy = dFdy(p);
+  if (vInk.z == 0. || !(m == 0 || m == 17 || m == 6 || m == 12 || m == 1 || m == 3 || m == 5 || m == 11 || (m >= 26 && m <= 30))) return;
+  vec2 q = p - vInk.xy;
+  ivec2 cell = clamp(ivec2(q * .25), ivec2(0), ivec2(99));
+  int start = int(vInk.z), width = textureSize(batchingTexture, 0).x, i = cell.y * 100 + cell.x;
+  int head = int(inkAt(start + i / 4, width)[i % 4]), n = head & 255;
+  float cover = 0.; int colour = 0;
+  ${count('j', 'n', 255)}
+    int at = start + ((head >> 8) + j) * 2;
+    vec4 a = inkAt(at, width), b = inkAt(at + 1, width);
+    int flags = int(b.z), k = flags & 15;
+    bool deck = (flags & 16) != 0;
+    if (m == 17 ? !deck : (m == 0 || m >= 26) ? deck : abs(vW.y - b.w) > 1.) continue;
+    if ((m == 1 || m == 3 || m == 11) && (flags & 32) == 0) continue;
+    float alpha;
+    if (k == 8) {
+      float d = min(sideOf(a.xy, a.zw, q), min(sideOf(a.zw, b.xy, q), sideOf(b.xy, a.xy, q)));
+      alpha = step(0., d);
+    } else {
+      vec2 normal_ = vec2(a.w, -a.z);
+      float along = dot(q - a.xy, a.zw), across = dot(q - a.xy, normal_);
+      float end_ = abs(along) - b.x, edge = abs(across) - b.y;
+      float pixel = clamp(abs(dot(dx, normal_)) + abs(dot(dy, normal_)), .001, .6);
+      if ((flags & 64) != 0 && end_ > 0.) { edge = length(vec2(across, end_)) - b.y; end_ = 0.; }
+      if (end_ > 0. || edge > pixel * .5) continue;
+      alpha = min(clamp(.5 - edge / pixel, 0., 1.), 2. * b.y / pixel);
+      if (k == 5 || k == 6) {
+        float d = bike_(vec2(across, along) * .5 / b.yx + .5, k == 6);
+        alpha *= clamp(.5 - d / pixel, 0., 1.) * min(1., .1 / pixel);
+      }
+    }
+    if (alpha > cover || (colour == 7 && k != 7 && alpha > 0.)) { cover = alpha; colour = k; }
+  }
+  if (cover <= 0.) return;
+  if (dist < 24. && vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4 < mix(.2, .0, smoothstep(8., 24., dist))) return;
+  vec3 dye = colour == 7 ? vec3(.035, .27, .13) : colour == 1 ? vec3(.72, .47, .06) : vec3(.68, .68, .66);
+  col = mix(col, dye * mix(.75, 1.05, vnoise(p * 1.3)), cover);
+  r = mix(r, .65, cover);
+}
+#endif
+`;
+
 export function groundMaterial() {
   // surface id -> texture layer, metres per tile, brightness, colour (for the pale layers that take one)
   const rows = [['asphalt', 4, 1], ['sidewalk', 3, 1], ['grass', 2.1, 1], ['path', 3, .95], ['sand', 3.2, 1], ['worn', 7, .95], ['path', 3, .8], ['pavers', 2.4, 1], ['gravel', 2.2, 1], ['forest', 4, 1], ['grass', 1.9, 1.08], ['sidewalk', 4, .95], ['concrete', 2, .64], ['granite', 2.4, 1], ['concrete', 4, .75], ['planks', 2.6, 1], ['metal', 2, .5], ['asphalt', 4, .97],
@@ -23,8 +85,16 @@ export function groundMaterial() {
   const tint = (h) => { const c = new THREE.Color(h || '#fff'); return `vec3(${f(c.r)}, ${f(c.g)}, ${f(c.b)})`; };
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: 'ground', contact: true, uniforms: { ...SHORE, ...TURF_AT }, shadowAt: 'vW + vec3(0., .6, 0.)',
-    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub;', vMain: 'vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;',
-    fPars: `${GLASS}flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
+    after(s) { if (s.batching) s.fragmentShader = '#define ROAD_MARKINGS\n' + s.fragmentShader; },
+    vPars: 'attribute vec4 mat; flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; flat varying vec3 vInk;',
+    vMain: `vMat = mat.x; vAng = mat.y / 255. * 3.1415927; vHub = mat.zw;
+      #ifdef USE_BATCHING
+        vInk = textureSize(batchingTexture, 0).y > 1 ? texelFetch(batchingTexture, ivec2(gl_VertexID / ${BLOCK}, 1), 0).xyz : vec3(0.);
+      #endif
+    `,
+    fPars: `${GLASS}
+${MARKINGS}
+flat varying float vMat; flat varying float vAng; flat varying vec2 vHub; vec3 gN; uniform sampler2D uLitter; uniform sampler2DArray uScatter; uniform vec4 uLitterAt;
       const vec3 SURF[${rows.length}] = vec3[](${rows.map(([n, s, b]) => `vec3(${L(n)}, ${f(s)}, ${f(b)})`).join(',')});
       const vec3 HUE[${rows.length}] = vec3[](${rows.map((r) => tint(r[3])).join(',')});\n${WEAR}${LAID}\n${TURF}\n${TRODDEN}\n${SURF}\n${SAND}\n${STREET}\n${NEEDLES}`,
     fColor: `
@@ -133,6 +203,9 @@ ${LITTER}
 ${GRIME}
       }
       vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ || m == 24 ? .16 : m == 9 ? .28 : 1.) + wear_;
+      #ifdef ROAD_MARKINGS
+        if (vert < .5) markings(p, dist, m, col, r);
+      #endif
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;
       float pud = uWet > .25 ? smoothstep(.56, .66, fbm(p * .22 + 3.) + (det.b - .85) * .5 * exp(-dist * .05) + dip) * flat_ * hard * uWet * smoothstep(.25, .8, uWet) : 0.;
@@ -208,13 +281,7 @@ const LEVEL = '#undef FLAT_SHADED\n#undef HAS_NORMAL\n';
 export function paintMaterial() {
   return patch(new THREE.MeshStandardMaterial({ roughness: .6, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, transparent: false }), {
     key: 'paint', contact: true, shadowAt: 'vW + vec3(0., .6, 0.)', vPars: `${LEVEL}#define HAS_NORMAL\n#define normal vec3(0., 1., 0.)\nattribute vec4 mat; varying vec4 vK;`, vMain: 'vK = mat;', fPars: `${LEVEL}varying vec4 vK;${GLASS}
-      float bar_(vec2 p, vec2 a, vec2 b){ p -= a; b -= a; return length(p - b * clamp(dot(p, b) / dot(b, b), 0., 1.)); }
-      // the bike on a bike lane: 1.2 m wide, drawn long, because one sees it from low down. Above it a diamond, or two chevrons (more)
-      float bike_(vec2 u, bool more){
-        vec2 q = vec2(u.x * 1.2 - .6, u.y * 2.), b = vec2(abs(q.x), q.y * .5) - vec2(.36, .2); float d = abs(length(b) - .17) - .028;
-        q.y *= .5; vec2 k = vec2(-.07, .2), s = vec2(-.16, .47), h = vec2(.22, .47); d = min(d, min(min(bar_(q, vec2(-.36, .2), k), bar_(q, k, s)), min(min(bar_(q, s, h), bar_(q, k, h)), min(bar_(q, vec2(-.36, .2), s), bar_(q, h + vec2(-.03, .08), vec2(.36, .2))))) - .026);
-        d = min(d, min(bar_(q, s + vec2(-.08, .05), s + vec2(.07, .05)), bar_(q, h + vec2(-.03, .08), h + vec2(.11, .08))) - .028);
-        q.y = u.y; float e = more ? min(abs(q.y - .92 + abs(q.x) * .3), abs(q.y - .77 + abs(q.x) * .3)) - .028 : abs(abs(q.x) * .55 + abs(q.y - .81) - .14) - .032; return min(d, max(e, abs(q.x) - .42)); }`,
+${BIKE}`,
     fColor: `vec2 p = vec2(vW.x, -vW.z); float dist = length(vW - cameraPosition), thin = 1.; if (vK.x > 4.5 && vK.x < 6.5) { float d = bike_(vK.zw / 255., vK.x > 5.5), w = fwidth(d) * .5; if (d > min(w, .12)) discard; thin = clamp(.05 / max(w, .001), .3, 1.); }      // far off a stroke is thinner than a pixel: then it is drawn as wide as one, and paler, else it falls apart into dots
       float wear = vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4; bool pebbles = vK.x > 1.5 && vK.x < 2.5, line_ = vK.x < 1.5 || vK.x > 4.5; if (line_ && wear < mix(.2, .0, smoothstep(8., 24., dist))) discard;
       diffuseColor.rgb = (vK.x > 6.5 ? vec3(.035, .27, .13) : vK.x > .5 && vK.x < 1.5 ? vec3(.72, .47, .06) : vec3(.68, .68, .66)) * mix(.75, 1.05, vnoise(p * 1.3)) * mix(1., .7, uWet); if (thin < 1.) diffuseColor.rgb = mix(vec3(.11, .11, .115), diffuseColor.rgb, thin);
