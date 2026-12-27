@@ -121,7 +121,7 @@ export class Swim {
   // first up, then over the edge, in one soft move
   haul(dt) {
     const r = this.r, h = this.rise, { from, to } = h; h.t = min(1, h.t + dt / CLIMB); const e = (t) => { const k = clamp(t, 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, u = e((h.t - .22) / .78); r.x = mix(from[0], to.x, u); r.y = mix(from[1], to.y, u); r.z = mix(from[2], to.z, e(h.t / .8)); r.base = r.floor = r.z; if (h.t < 1) return;
-    this.stop(); r.base = r.floor = r.z = to.z; r.air = false; r.on = r.t.surface(to.x, to.y, to.z + .3) < to.z - .1; r.vz = 0; if (!r.on) r.good = [r.x, r.y, r.a, r.z];
+    this.stop(); r.base = r.floor = r.own = r.z = to.z; r.air = false; r.on = r.t.surface(to.x, to.y, to.z + .3) < to.z - .1; r.vz = 0; if (!r.on) r.good = [r.x, r.y, r.a, r.z];
   }
 }
 
