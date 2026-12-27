@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
-import { Scene, ShaderLib } from 'three';
+import { Ray, Scene, ShaderLib, Vector3 } from 'three';
 import { cover } from '../src/core/cover.js';
 import { U } from '../src/core/shared.js';
 import { rule } from './glsl.js';
@@ -83,7 +83,7 @@ function change(trees) {
   const branch = take(parts[1].vertexShader, /(vBranch = [^;]+;)/);
   const woodTest = take(parts[1].fragmentShader, /(if \(vFade < 1\. && treeDot[^;]+;)/);
   const twig = take(parts[2].fragmentShader, /diffuseColor\.a \*= (treeDot\([^;]+;)/);
-  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_', 'con', 'vNow', 'steep_', 'pic_');
+  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_', 'con', 'vNow', 'steep_', 'pic_', 'dense_');
   const takeUp = rule(`${bonus[0]} ${opening[0]} return take_;`, 'vFade', 'lf_', 'pick', 'cameraPosition', 'tone', 'instanceMatrix');
   const left = rule(`${bonus[0]} ${leaving[0]} return vFade;`, 'vFade', 'lf_', 'is_', 'to_');
   const gain = take(parts[2].vertexShader, /(if \(vFade > 0\. && vFade < 1\.\) {\s*vFade \+= treeExtra[^}]+})/);
@@ -106,8 +106,9 @@ function change(trees) {
     incoming,
     twig: rule(`${bonus[0]} ${ramp[2]} ${gain} return ${twig}`, 'vFade', 'turn'),
     wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'turn', 'vFade'),
-    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, left(f, full, [0], [0, 0]), up, base, 0, [full], 0, [0, 0, 0, 1]),
-    picture: (f, con = 0, up = 0, leaf = 1, opacity = .7, steep = 0) => +pictureAt(0, 12, 4, 0, 0, leaf, left(f, leaf, [con], [0, up]), .8, .3, con, [leaf], steep, [0, 0, 0, opacity]),
+    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, left(f, full, [0], [0, 0]), up, base, 0, [full, 0], 0, [0, 0, 0, 1], 0),
+    picture: (f, con = 0, up = 0, leaf = 1, opacity = .7, steep = 0, height = .8, side = 0, dense = 0, bloom = 0) =>
+      +pictureAt(side / 3, 12, 4, 0, (1 - leaf) * opacity, leaf, left(f, leaf, [con], [0, up]), height, .3, con, [leaf, bloom], steep, [0, 0, 0, opacity], dense),
   };
 }
 
@@ -226,22 +227,150 @@ test('the model takes on depth as the picture goes away', () => {
   }
 });
 
-// The direct sun catches the outer branches. Under closed clouds the light comes from overhead.
-// Looking for shade towards the hidden sun can put the sample in a gap between trees.
-test('the picture samples shade at the crown under cloud', () => {
-  const trees = make(true), { vertexShader } = shaders(trees, trees.farMat);
+test('extra cover stays inside the crown and leaves smoothly with the picture', () => {
+  const { picture } = change(make(true));
+  for (const [kind, seed] of VARIANTS) for (const up of [0, .65, 1]) for (const leaf of [0, .5, 1]) {
+    const shape = SHAPES[kind], con = +!!shape.needles, dense = +!!shape.dense;
+    const at = (f, x, y = .5) => picture(f, con, up, leaf, .65, Math.max(0, (up - .5) * 2), y, x, dense);
+    for (const x of [0, .5, .8]) {
+      let last = 1;
+      for (let i = 0; i <= 100; i++) {
+        const f = i / 100, mid = at(f, x), edge = at(f, 1);
+        assert.equal(edge, at(f, 0, .8));
+        assert.ok(mid >= edge && mid <= last && last - mid < .04, `${kind}/${seed} at ${i}%`);
+        if (i === 0 || i === 100) assert.equal(mid, 1 - f);
+        last = mid;
+      }
+    }
+    if (leaf === 1 && con) {
+      assert.ok(at(.4, 0) - at(.4, 1) > .1);
+      assert.ok(at(.5, 0) - at(.5, 1) > (dense ? .2 : .15));
+      assert.ok(at(.4, 0) > at(.4, .25) && at(.4, .25) > at(.4, .5));
+    }
+    if (leaf === 1 && !con && up === 1) assert.ok(at(.4, 0) > at(.4, 1));
+    if (!leaf) {
+      assert.ok(at(.25, 0) > at(.25, 1));
+      assert.equal(at(.5, 0), at(.5, 1));
+      if (!con) {
+        const blossom = x => picture(.5, con, up, leaf, .65, 0, .5, x, dense, .45);
+        assert.ok(blossom(0) > blossom(1));
+        assert.equal(blossom(1), at(.5, 1));
+      }
+    }
+  }
+});
+
+function shadowSample(trees) {
+  const { vertexShader, uniforms } = shaders(trees, trees.farMat);
   const veil = vertexShader.match(/float veiled\(\)[^}]+}/)[0];
-  const shift = vertexShader.match(/vSunShadowWorldPosition.xyz \+= ([^;]+);/)[1];
-  const offset = rule(`${veil} return ${shift};`, 'uSun', 'uCover', 'is_', 'to_', 'dim');
-  for (const [kind] of VARIANTS) for (const direction of [[.6, .8, 0], [0, .8, -.6]]) {
+  const [, setup, shift] = vertexShader.match(/NUM_SUN_LIGHT_SHADOWS > 0\s*([^#]*)vSunShadowWorldPosition.xyz \+= ([^;]+);/);
+  const offset = rule(`${veil} ${setup} return ${shift};`, 'uSun', 'uCover', 'is_', 'to_', 'dim', 'uKind', 'i_', 'dn_', 'uTreeCast');
+  const forms = uniforms.uKind.value.map(v => v.toArray());
+  return (index, direction, cloud, eye, size, distance) =>
+    offset(direction, cloud, forms[index * 3], eye, [size], forms, index, distance, uniforms.uTreeCast?.value);
+}
+
+// Under closed clouds the light comes from overhead. Looking for shade towards
+// the hidden sun can put the sample in a gap between trees.
+test('the picture samples shade at the crown under cloud and below tall branches', () => {
+  const offset = shadowSample(make(true));
+  for (const [index, [kind]] of VARIANTS.entries()) for (const direction of [[.6, .8, 0], [0, .8, -.6]]) {
     const con = +!!SHAPES[kind].needles, size = 5, front = [0, 0, 1];
-    const at = cloud => offset(direction, cloud, [con], front, [size]);
+    const at = (cloud, distance = 150, eye = front) => offset(index, direction, cloud, eye, size, distance);
     const clear = at(.3), dull = at(.86), between = at(.8);
     for (let i = 0; i < 3; i++) {
       const reach = direction[i] * (con ? 1.9 : 1.1) * size;
       assert.ok(Math.abs(clear[i] - front[i] - reach) < 1e-6);
       assert.ok(Math.abs(dull[i] - front[i]) < 1e-6, `kind ${kind}, cloud moved the sample by ${dull[i] - front[i]} m`);
       if (reach) assert.ok((between[i] - dull[i]) * (clear[i] - between[i]) > 0);
+      const near = at(.3, 55)[i], high = at(.3, 55, [0, 1, 0])[i];
+      assert.ok(Math.abs(near - (kind === 1 || kind === 2 ? dull[i] : clear[i])) < 1e-6);
+      assert.ok(Math.abs(at(.3, 91)[i] - (near + clear[i]) / 2) < 1e-6);
+      assert.ok(Math.abs(high - (i === 1 ? 1 : 0) - reach) < 1e-6);
+      assert.equal(at(.86, 42)[i], dull[i]);
+    }
+  }
+});
+
+// Run the shadow card's corners in world space with the sun in the yz plane.
+function shadowCard(trees, coordinates = false) {
+  const { vertexShader } = trees.shade.dark;
+  const crowns = vertexShader.match(/vec3\[\]\((.*)\);/)[1].match(/vec3\([^)]+\)/g).map(s => rule(`return ${s};`)());
+  const body = vertexShader.slice(vertexShader.indexOf('vec3 crown ='), vertexShader.indexOf('bool away')).replace(/\bL\b/g, 'light');
+  const uv = vertexShader.match(/float x = position\.x[^;]+; vAt = [^;]+;/)[0];
+  const world = vertexShader.match(/viewMatrix \* vec4\(([^,]+), 1\.\)/)[1];
+  const corner = rule(`float vHigh, vThick; vec2 vAt; ${body} ${uv} return ${coordinates ? 'vec4(vAt, vHigh, vThick)' : world};`,
+    'int', 'crowns', 'light', 'S', 'V', 'position', 'at', 'dim');
+  return (i, x, row, seed, sun) => {
+    const { pic, tall } = SHAPES[VARIANTS[i][0]];
+    return corner(Math.trunc, crowns, sun, [1, 0, 0], [0, sun[2], -sun[1]], [x, row, 0], [0, 0, 0, tall], [pic, i, seed]);
+  };
+}
+
+test('each shadow uses its own crown base and column and cuts the gaps between bare twigs', () => {
+  const trees = make(true), at = shadowCard(trees, true), { fragmentShader } = trees.shade.dark;
+  const cut = rule(fragmentShader.split('void main(){')[1].split('gl_FragColor')[0] + 'return true;',
+    'vAt', 'vNow', 'vHigh', 'vThick', 'uTrees', 'uClusters', 'texture2D');
+  for (const [i, [kind]] of VARIANTS.entries()) {
+    const shape = SHAPES[kind], open = shape.needles && !shape.dense;
+    const [u, v, high, thick] = at(i, -1, 2, 0, [0, 1, 0]);
+    assert.equal(u, i / VARIANTS.length);
+    assert.equal(at(i, -1, 2, .04, [0, 1, 0])[0], (i + 1) / VARIANTS.length);
+    assert.equal(high, +!!open);
+    assert.equal(v, open ? .5 : ((shape.skirt ?? shape.base) + .08) / 1.22);
+    const twig = alpha => cut([u, v], [0, 0], high, thick, 1, 0, (map, [x, y]) =>
+      [0, 0, 0, map && x === u && Math.abs(y - (v + 1) / 3) < 1e-6 ? alpha : 0]);
+    const edge = .5 / (.9 * (open ? 1.25 : 1));
+    assert.equal(twig(edge - .001), false);
+    assert.equal(twig(edge + .001), true);
+  }
+});
+
+// Aim at the sun through the middle of the picture. Even if the samples move
+// smoothly they can fall into shadow at once when the caster changes. Count
+// whole triangles on both sides, so even holes in the texture cannot help.
+test('a picture stays out of its own shadow when the model starts casting', () => {
+  const trees = make(false), sample = shadowSample(trees), card = shadowCard(trees), ray = new Ray(), hit = new Vector3();
+  const { attributes: { position }, index: sheet } = trees.shade.g;
+  const city = { version: 1, near: () => [] };
+  Object.assign(trees, { city, fall() {} });
+  for (const [i, [kind, seed]] of VARIANTS.entries()) {
+    if (kind !== 1 && kind !== 2) continue;
+    const { pic, tall } = SHAPES[kind], { attributes, index } = grow(kind, seed).leaf;
+    const corners = Array.from({ length: attributes.position.count }, (_, j) => {
+      const p = new Vector3().fromBufferAttribute(attributes.position, j); p.y *= tall; return p;
+    });
+    const sprays = Array.from(index.array, j => corners[j]);
+    for (const reach of [.42, .53, .8]) {
+      trees.reach = reach; city.version++; trees.update(0, 0, 0);
+      const line = trees.shade.inner.value.w;
+      assert.equal(line, Math.min(48, 62 * reach + 5));
+      for (const up of [.2, .85]) {
+        ray.direction.set(0, up, Math.sqrt(1 - up * up));
+        const sun = ray.direction.toArray(), at = d => new Vector3(...sample(i, sun, .3, [0, 0, -1], pic, d));
+        const flat = Array.from(sheet.array, j => new Vector3(...card(i, position.getX(j), position.getY(j), 0, sun)));
+        let last = at(line + 1);
+        for (let j = 1; j <= 110; j++) {
+          const shift = at(line + 1 - j / 10);
+          assert.ok(shift.distanceTo(last) < .08 * pic, 'the sample must move smoothly');
+          last = shift;
+        }
+        // Cover the five metres kept ready for travel and a late list in flight.
+        for (const lag of [0, 5, 11]) for (const side of [-.01, .01]) {
+          trees.back = Math.max(0, lag - 5);
+          const d = line - lag + side;
+          const tris = side > 0 ? flat : sprays, shift = at(d);
+          let shaded = 0;
+          for (let x = -3; x <= 3; x++) for (let y = -3; y <= 3; y++) {
+            ray.origin.set(x * .1, (.53 + .04 * y) * tall, -.18 * pic).add(shift);
+            for (let t = 0; t < tris.length; t += 3) {
+              if (ray.intersectTriangle(tris[t], tris[t + 1], tris[t + 2], false, hit)) { shaded++; break; }
+            }
+          }
+          assert.ok(shaded <= 1, `${kind}/${seed}, reach ${reach}, sun ${up}, ${d} m, ${shaded}/49 in shade`);
+        }
+        trees.back = 0;
+      }
     }
   }
 });
@@ -321,12 +450,13 @@ test('all four corners of each real spray change together, without a screen patt
 });
 
 // Let the real clock and both vertex programs carry the eye past one tree.
-function ride(reach, fps) {
+function ride(reach, fps, paused = false) {
   const trees = make(reach >= 49), { model, card, wood, bark } = change(trees);
   Object.assign(trees, { stocked: trees.near, level: trees.reach, edge: reach, ready: reach + 5, up: 2 });
   let time = 0, eye = [0, 2, -4];
   const move = (x, up = 2) => {
-    trees.at = [x, 4]; trees.up = up; eye = [x, up, -4]; U.uTime.value = time++ / fps;
+    trees.at = [x, 4]; trees.up = up; eye = [x, up, -4];
+    if (paused) trees.pausedStep = 1 / fps; else U.uTime.value = time++ / fps;
     trees.within(x, 4, up);
   };
   const at = x => {
@@ -340,6 +470,24 @@ function ride(reach, fps) {
   };
   return { trees, move, at };
 }
+
+test('a free camera crosses the line gradually even with the world paused', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  assert.match(main, /function step\(dt\) {\s*trees\.pausedStep = paused \? dt : 0;/);
+  const before = U.uTime.value;
+  try {
+    for (const fps of [20, 30, 60]) {
+      const cross = paused => {
+        const { move, at } = ride(62, fps, paused), views = [];
+        for (let i = -fps; i <= fps; i++) { move(7 * i / fps); views.push(at(55)); }
+        return views;
+      };
+      const moving = cross(false), still = cross(true);
+      assert.ok(still.filter(f => f > 0 && f < 1).length >= fps / 5 - 1);
+      assert.ok(still.every((f, i) => Math.abs(f - moving[i]) < 1e-8));
+    }
+  } finally { U.uTime.value = before; }
+});
 
 test('the change takes a fifth of a second either way, from walking to flying', () => {
   const before = U.uTime.value;

@@ -434,6 +434,7 @@ async function main() {
   function around() { grass(); nearby(); }
   function nearby() { look_ = false; soon.moved(stood.distanceTo(camera.position)); stood.copy(camera.position); level_ = quality; const { x, y: up, z } = camera.position; trees.update(x, -z, up); undergrowth?.update(x, -z, up); beach?.update(x, -z, up, sky.day); rubble?.update(x, -z, up, detail.reach); porches?.update(x, -z, up); gardens?.update(x, -z, up, sky.day, detail.reach); parks?.update(x, -z, up, detail.reach); rough?.update(x, -z, up); seawall?.update(x, -z, up, detail.reach); ponds?.update(x, -z, up, detail.reach); trails?.update(x, -z, up, detail.reach, sky.day); scatter.update(x, -z, up); shops.update(x, -z, up, sky.hour); fleet.update(x, -z, up); marina?.update(x, -z, city); garage.rides.motorboat?.look(camera); garage.rides.seaplane?.look(camera); garage.rides.helicopter?.look(camera); }
   function step(dt) {
+    trees.pausedStep = paused ? dt : 0;      // The camera can still travel while the world stands still.
     if (!paused) return live(dt); input.read(dt, rider.walk, false); if (photo) photo.step(dt); else { view(dt); frozen?.step(dt); } if (photo?.live) return; camera.updateMatrixWorld(); U.uEye.value.copy(camera.position); flow(renderer, U.uTime.value, ripples, camera.position.x, -camera.position.z, water.fine);
   }
   // The city lives on for a moment. In the photo mode too, once somebody lets it play: then the player and the camera are left alone.
