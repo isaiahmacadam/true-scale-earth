@@ -57,6 +57,7 @@ export function seams(P, N, A, I, lawns) {
   }
   // the risers
   const steps = []; for (const e of rest.values()) if (e) {
+    if (I.shoreCaps?.get(e[0]) === e[1]) continue;      // the wall behind this overhang already closes the drop to the shore
     const a = e[0] * 3, b = e[1] * 3, ax = pos[a], ay = pos[a + 1], az = pos[a + 2], dx = pos[b] - ax, dy = pos[b + 1] - ay, dz = pos[b + 2] - az, l = Math.hypot(dx, dz), n = Math.ceil(l / .9); if (l < .05 || [2 * ax + dx, -2 * az - dz].some((v) => v < .1 || v > 799.9)) continue;
     steps.push({ e, n, nx: -dz / l, nz: dx / l, at: Array.from({ length: n + 1 }, (_, i) => { const t = Math.min(1 - .01 / l, Math.max(.01 / l, i / n)); return { x: inTile(ax + dx * t - dz / l * ASIDE), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * ASIDE), d: null, t: i / n }; }) });
   }
