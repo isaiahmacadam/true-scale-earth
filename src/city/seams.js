@@ -13,7 +13,7 @@ import { lawn, paved } from './foot.js';
 
 const HEM = .05, SLIM = .02, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
 export { bends, dip, fold, ramps } from './ramps.js'; export { tops } from './tops.js';      // come along, so that the worker itself stays a small file
-const RISE = [.045, 1.5], ASIDE = .02, CURB = 12, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
+const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
   const end = I.n, pos = P.a, own = new Map(), rest = new Map(), faces = new Map(), flat = new Uint8Array(end / 3), grid = new Int32Array(160000), inTile = (v) => Math.min(399.999, Math.max(0, v));
   const at = (v) => Math.round(pos[v * 3] * 200) * 131072 + Math.round(-pos[v * 3 + 2] * 200), name = (a, b) => { const p = at(a), q = at(b); return (Math.min(p, q) % 67108859) * 134217689 + Math.max(p, q) % 134217689; };
@@ -57,15 +57,14 @@ export function seams(P, N, A, I, lawns) {
   }
   // the risers
   const steps = []; for (const e of rest.values()) if (e) {
-    if (I.shoreCaps?.get(e[0]) === e[1]) continue;      // the wall behind this overhang already closes the drop to the shore
     const a = e[0] * 3, b = e[1] * 3, ax = pos[a], ay = pos[a + 1], az = pos[a + 2], dx = pos[b] - ax, dy = pos[b + 1] - ay, dz = pos[b + 2] - az, l = Math.hypot(dx, dz), n = Math.ceil(l / .9); if (l < .05 || [2 * ax + dx, -2 * az - dz].some((v) => v < .1 || v > 799.9)) continue;
     steps.push({ e, n, nx: -dz / l, nz: dx / l, at: Array.from({ length: n + 1 }, (_, i) => { const t = Math.min(1 - .01 / l, Math.max(.01 / l, i / n)); return { x: inTile(ax + dx * t - dz / l * ASIDE), y: ay + dy * t, z: -inTile(-az - dz * t - dx / l * ASIDE), d: null, t: i / n }; }) });
   }
   look(steps.flatMap((o) => o.at));
   const shut = (s) => { let lo = 99, hi = -99; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const f = faces.get(cell(s.x + i * .25, -s.z + j * .25)); if (f) { lo = Math.min(lo, f[0]); hi = Math.max(hi, f[1]); } } return Math.min(hi, s.y) - Math.max(lo, s.y + s.d) > -s.d * .6; };
   for (const { e: [a, b], at, nx, nz } of steps) for (let i = 1; i < at.length; i++) {
-    const two = [at[i - 1], at[i]]; if (!two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s))) continue; if (two.some((s) => s.d !== null && s.d < -RISE[1])) continue;
-    const k = P.n / 3, m = lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
+    const two = [at[i - 1], at[i]], cap = I.shoreCaps?.get(a) === b; if (!two.some((s) => s.d !== null && s.d < -RISE[0] && s.d > -RISE[1] && !shut(s))) continue; if (two.some((s) => s.d === null ? cap : s.d < -(cap ? CAP : RISE[1]))) continue;      // where the drop below a cap is deeper, the wall behind it closes it
+    const k = P.n / 3, m = cap ? GRANITE : lawns.has(A.a[a * 4]) && A.a[a * 4] !== SLAB ? EARTH : CURB, low = Math.min(...two.map((s) => s.d ?? 0)); for (const up of [0, 1]) for (const s of two) { P.push(pos[a * 3] + (pos[b * 3] - pos[a * 3]) * s.t, s.y + (up ? 0 : (cap ? -CAP : s.d ?? low) - ASIDE), pos[a * 3 + 2] + (pos[b * 3 + 2] - pos[a * 3 + 2]) * s.t); N.push(nx * 127, 0, nz * 127, 0); A.push(m, 0, 0, 0); } I.push(k, k + 1, k + 3, k, k + 3, k + 2);
   }
 }
 
