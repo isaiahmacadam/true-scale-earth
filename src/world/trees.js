@@ -99,10 +99,17 @@ export const CUT = [
   [[.82, .94], [.02, .94], [.33, 0], [.93, .19]], [[.96, 1], [.04, 1], [.04, .06], [.96, .06]], [[.97, .97], [.02, .97], [.02, .06], [.97, .06]], [[.65, .91], [.34, .91], [.04, .01], [.94, .01]],
   [[.5, .98], [.02, .5], [.51, 0], [1, .49]], [[.28, 1], [0, .13], [.78, .01], [.99, .65]], [[.84, .9], [.18, .9], [.04, .05], [.98, .05]],
 ];
-const NEEDLE = VARIANTS.map(([k]) => +!!SHAPES[k].needles), OPEN = VARIANTS.map(([k]) => +!!(SHAPES[k].needles && !SHAPES[k].dense)), DENSE = VARIANTS.map(([k]) => +!!SHAPES[k].dense), OLD = VARIANTS.map(([k]) => +!!SHAPES[k].old);      // OPEN: made of whorls with gaps between them, so it has a picture from above
+// The picture, its view from above and its shadow need the same crown.
+const CROWNS = VARIANTS.map(([k]) => {
+  const s = SHAPES[k];
+  return [s.skirt ?? s.base, +!!s.needles, +!!(s.needles && !s.dense)];
+});
 // What all trees of one kind have in common, three lines of four numbers each (uKind): needles, open, dense, old / gaps in its crown, where the crown begins, narrow, its crown in the size of its picture / how often its bark goes around and up, depth and centre from above
 // A corner and a dot look them up, so a corner need not hand them on: the fewer numbers it hands on, the less 130,000 trees cost
-const ALIKE = () => VARIANTS.flatMap(([k], i) => [[NEEDLE[i], OPEN[i], DENSE[i], OLD[i]], [+!!SHAPES[k].airy, SHAPES[k].skirt ?? SHAPES[k].base, +(k === 2), 1 / WIDE[k]], [STEM[k] * LAID[0], SHAPES[k].tall * LAID[1], SHAPES[k].depth, SHAPES[k].offset]]).map((q) => new THREE.Vector4(...q));
+const ALIKE = () => VARIANTS.flatMap(([k], i) => {
+  const s = SHAPES[k], [base, needles, open] = CROWNS[i];
+  return [[needles, open, +!!s.dense, +!!s.old], [+!!s.airy, base, +(k === 2), 1 / s.pic], [STEM[k] * LAID[0], s.tall * LAID[1], s.depth, s.offset]];
+}).map((q) => new THREE.Vector4(...q));
 const BARKS = ['#69625b', '#88847b', '#4d453e'], rgb = (hex) => `vec3(${new THREE.Color(hex).toArray().map((v) => v.toFixed(4))})`;      // leafy trees, tall and open ones, conifers
 const LEAFY = 300;                                     // sprays of leaves on a tree close by
 // The smaller the picture of a tree gets, the more the gaps between its leaves are mixed into them, until all of it is half see-through: a far forest looked like fog, and the graphics card coloured all the trees behind each other.
@@ -112,7 +119,7 @@ const FIRM = 1.3, THIN = '120., 450.';
 const CALM = '.5';
 // The picture of a tree for the distance: how far it reaches below the root and in all, in tree heights.
 const STEM = [.040, .052, .044, .038, .042, .042, .088, .065];      // how thick the trunk is where its bark is measured, see pipe() in branches.js, in crown radii
-const WIDE = SHAPES.map((s) => s.pic), BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200, OUT = .0044, FAST = 12, HOLD = 200, EASE = .05;      // SWAP: metres kept ready for a change at street speeds. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. OUT: how far the corners of a picture stand out, for each metre of the way to it. FAST: metres from the list from where on it was a jump. HOLD, EASE: pictures until the line of the models comes back, and by how many metres in each. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
+const BELOW = .08, CAST = 48, FRAME = 1.22, SWAP = 14, AFTER = 3, MANY = 2 ** 20, FAR_OFF = 900, FIRST = 1500, WOODS = 200, OUT = .0044, FAST = 12, HOLD = 200, EASE = .05;      // SWAP: metres kept ready for a change at street speeds. MANY: more trees than any group holds. FAR_OFF: from there on nobody sees in which order they stand. AFTER: trees are blended, so they are drawn after whatever is solid, signs and shop windows, and the furthest first. OUT: how far the corners of a picture stand out, for each metre of the way to it. FAST: metres from the list from where on it was a jump. HOLD, EASE: pictures until the line of the models comes back, and by how many metres in each. FIRST, WOODS: that many of the nearest trees, and up to so many metres off, hide what is behind them before all others do
 
 // unit tree: crown radius 1, height squeezed to 1; scaled per instance to its measured height and width
 export function model(kind, seed, leafy = LEAFY) {
@@ -174,7 +181,7 @@ export function model(kind, seed, leafy = LEAFY) {
 // The picture of a tree takes 16 bytes instead of 28. Places and heights go in steps of 4 cm from the middle of their group, where the mesh lies: far less than a dot
 // on the screen, as a picture is never nearer than the models reach. Widths go in steps of 5 mm; then the shape, with 16 more for each kind and colour; then what makes one tree different from the next.
 const FINE = .04, ACROSS = .005, UNPACK = `vec4 at = vec4(at_.xyz * uTreeStep + modelMatrix[3].xyz, at_.w * uTreeStep); vec3 dim = vec3(dim_.x * ${ACROSS}, mod(dim_.y, 16.), dim_.z / 65535. + floor(dim_.y / 16.) * 2.);`;
-const YEAR = `uniform sampler2D uSeason; float seed_(float s){ return fract(s); }
+const YEAR = `uniform sampler2D uSeason;
 vec4 season(float s, int row){ int k = int((s + .005) / 4.); return mix(texelFetch(uSeason, ivec2(k, row), 0), texelFetch(uSeason, ivec2(k, row + ${ROWS}), 0), fract(s)); }`;
 // Buds, catkins and small flowers on bare twigs. q: place on the picture of a spray, much: how thickly they sit. Small ones melt into a
 // tone before they are finer than a dot of the screen, so that nothing sparkles.
@@ -258,15 +265,20 @@ if (vFade > 0. && vFade < 1. && projectionMatrix[2][3] < 0.) {
 // Only the exposed trunk changes in one step. Keep the wood in the crown
 // with the sprays, including the twigs directly above the trunk in winter.
 const WOOD = `if (vFade < 1. && treeDot(vFade, vBranch, 0.) == 0.) discard;`;
-// In the dense middle the sky can show through both layers at once. At halfway
-// a broad-leaved tree still has .6 of its picture. Hold that part at full cover
-// until then. From above the flat crown fills more of the view, so hold less.
+// Keep the dense leaves until halfway. Needles have gaps even in the middle.
+// Hold some of those sprays too, tapering off towards the outline. From above
+// the picture can already be too wide, so add cover only inside the crown.
+// Blossom stays with its sprays. Bare twigs need help only until the first limbs come through.
 const TAKE = `float fade_ = 1.;
           if (vFade != 0.) {
-            float stem_ = step(vUp, base_) * step(abs(vSide) * vTall, 1.6 * ${BOLE} * wide_) * step(.02, max(trunk_, solid_ * (1. - full_)));
+            float side_ = abs(vSide) * vTall / max(wide_, .01);
+            float stem_ = step(vUp, base_) * step(side_, 1.6 * ${BOLE}) * step(.02, max(trunk_, solid_ * (1. - full_)));
             fade_ = stem_ > .5 ? 1. - treeDot(-vFade, 0., 0.) : 1. - abs(vFade);
             if (fade_ == 0.) discard;
-            if (con < .5 && vNow.x > 0.) fade_ += min(1. - fade_, fade_ * (2. / 3.)) * vNow.x * (1. - .75 * steep_) * smoothstep(.7, .95, pic_.a);
+            vec2 fromCentre_ = vec2(side_, 3. * (vUp - .5));
+            float core_ = 1. - smoothstep(0., .8, dot(fromCentre_, fromCentre_));
+            float hold_ = mix(max(vNow.y, .4 * (1. - solid_) * smoothstep(.67, .8, fade_)), mix(.4 * steep_ * smoothstep(.5, .95, pic_.a), .5 + .2 * dense_, con), vNow.x);
+            fade_ += min(1. - fade_, fade_ * (2. / 3.)) * (core_ * hold_ + (1. - con) * vNow.x * (1. - .75 * steep_) * smoothstep(.7, .95, pic_.a));
           }`;
 
 // bark is grey on one tree and brown on the next
@@ -311,13 +323,13 @@ export class Trees {
     this.season = new THREE.DataTexture(table(196), KINDS.length, ROWS * 2, THREE.RGBAFormat, THREE.FloatType); this.season.needsUpdate = true; const year = { uSeason: { value: this.season } };
     const models = VARIANTS.map(([k, s]) => model(k, s));
     // the whole tree leans with the wind, its clusters of leaves shiver on their own. An instance is turned and stretched, so the way it is pushed is turned back into its own measure.
-    const sway = `float sw_ = position.y * position.y; vec3 ip_ = vec3(0.); float sd_ = .5;
+    const sway = `float sd_ = .5;
 #ifdef USE_INSTANCING
-ip_ = instanceMatrix[3].xyz; TONE_ vec2 push_ = lean(ip_.xz, length(instanceMatrix[1].xyz)) * sw_, own_ = position.xz * 7. + position.y * 11.; push_ += vec2(sin(uTime * 5.3 + own_.x + ip_.x), cos(uTime * 4.1 + own_.y + ip_.z)) * .05 * sw_ * uWind.z / 9. * (.35 + gust(ip_.xz));
+sd_ = tone.x; float sw_ = position.y * position.y; vec3 ip_ = instanceMatrix[3].xyz; vec2 push_ = lean(ip_.xz, length(instanceMatrix[1].xyz)) * sw_, own_ = position.xz * 7. + position.y * 11.; push_ += vec2(sin(uTime * 5.3 + own_.x + ip_.x), cos(uTime * 4.1 + own_.y + ip_.z)) * .05 * sw_ * uWind.z / 9. * (.35 + gust(ip_.xz));
 transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); transformed.z += dot(push_, instanceMatrix[2].xz) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz);
 #endif
 `;
-    const uni = `uniform float uTime, uRain;\n${GUST}\n`;
+    const uni = `uniform float uTime;\n${GUST}\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n`;
     // The lighter start on a phone has just one sample to a dot: there a dot has a leaf or it has none.
     const gl = renderer.getContext(), soft = fine || gl.getParameter(gl.SAMPLES) > 1; this.reachU = { value: NEAR }; this.counts = fine && APPLE;      // counts: whether the samples of far trees are counted instead of blending them, see core/cover.js
     const edge = { uTreeNear: this.reachU, uTreeBand: this.band, uTreeMove: this.motion, uTreeRest: this.rest, uTreeShift: this.shift };
@@ -333,8 +345,8 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
       'if (edge_ < .5 || spray_ == 0.) discard; diffuseColor.a = 1.;'}`;
     const leafMat = patch(new THREE.MeshStandardMaterial({ map: this.map, alphaTest: .42, alphaToCoverage: soft, side: THREE.DoubleSide, roughness: .8 }), {
       key: 'leaf', vEnd: (fine ? RELIEF : '') + 'vFade = take_;', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 6., 0.)',
-      vPars: `${uni}${CHANGE} ${EXTRA} flat varying float vFade; flat varying float vPick; ${YEAR}\nattribute float shade, pick;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${leafPars}`,
-      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${leaves}`,
+      vPars: `${uni}${CHANGE} ${EXTRA} flat varying float vFade; flat varying float vPick; ${YEAR}\nattribute float shade, pick;\n${leafPars}`,
+      vMain: `${sway}\nvShade = shade; vSeed = sd_; vTurn = season(sd_, 0); ${CARD} vPetal = petals_ > 0. ? bl_.rgb : season(sd_, 4).rgb; vFill = fill_; vHue = fract(p2_ * 7.3); vTurn.a = clamp(vTurn.a * 1.5 - .5 * mix(vHue, 1. - shade, .5), 0., 1.); ${leaves}`,
       fPars: DOT + 'flat varying float vFade; flat varying float vPick;' + leafPars + TONE,
       fColor: `float up_ = step(.5, vMapUv.y), con = step(.5, vMapUv.x); diffuseColor.rgb = up_ > .5 ? leafTone(diffuseColor.rgb * vPetal, vSeed, con, vTurn) * mix(1., .82 + .36 * vHue, 1. - con) : diffuseColor.rgb * vPetal; diffuseColor.rgb *= mix(mix(.82, .5, up_), 1.05, vShade) * (1. - .2 * con); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.35, .5, .15))) * vec3(1., 1., .8), .4 * uNight) * mix(1., 1.05, uNight); rough_ = mix(.78, .5, uWet); gloss = .3 * (1. - con); occ = mix(mix(1.2, .7, up_), 2., vShade) * mix(1., 1.6, con) * ${CROWN('vW + vec3(0., 4., 0.)')} * ${VEILED}; bounce_ = mix(.4, .9, vShade); occS = occ * mix(.28, .12, con); ${DARK('up_')} ${GLOW('mix(.4, 1., vShade) * (1. - .5 * red_)', 'cityShadow(vW + vec3(0., 7., 0.))', 'con', '(1. - up_)')}`,
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .35);',
@@ -349,8 +361,8 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     // each other, which leaves no seam anywhere. The relief is the one worked out for the picture of the bark: taken from its brightness, dot by dot, it broke into squares.
     const woodMat = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), {
       key: 'wood', vEnd: fine ? RELIEF : '', uniforms: edge, shadowAt: 'vW + vec3(0., 9., 0.)',
-      vPars: `${uni}${CHANGE} attribute float turn; attribute vec4 grain;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\nvarying float vSeed; flat varying float vBranch; flat varying float vFade; varying vec4 vGrain;`,
-      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_; vGrain = grain; vBranch = turn == 0. ? ${STEM_AT} : turn; ${MODEL}
+      vPars: `${uni}${CHANGE} attribute float turn; attribute vec4 grain;\nvarying float vSeed; flat varying float vBranch; flat varying float vFade; varying vec4 vGrain;`,
+      vMain: `${sway} vSeed = sd_; vGrain = grain; vBranch = turn == 0. ? ${STEM_AT} : turn; ${MODEL}
 #ifdef USE_INSTANCING
 vGrain.zw *= length(instanceMatrix[0].xyz);
 #endif
@@ -365,8 +377,8 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
         vFade += treeExtra(vFade, 0., 0., 0.);
         vFade += (.5 - turn) * min(vFade, 1. - vFade);
       }`, uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)',
-      vPars: `${uni}${CHANGE} ${EXTRA} attribute float turn; flat varying float vFade; varying float vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`,
-      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vShade = shade; vSeed = sd_; ${MODEL}`,
+      vPars: `${uni}${CHANGE} ${EXTRA} attribute float turn; flat varying float vFade; varying float vShade, vSeed; attribute float shade;`,
+      vMain: `${sway} vShade = shade; vSeed = sd_; ${MODEL}`,
       fPars: `${DOT} flat varying float vFade; varying float vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`,
       fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);
       if (bud_.a > .01) { vec2 q_ = (vMapUv - vec2(${SPRAY[0]}, ${SPRAY[1]})) / ${SPRAY[2]}; float near_ = smoothstep(.03, .3, textureLod(map, vMapUv, 3.5).a) * step(.01, q_.x) * step(q_.x, .99) * step(.01, q_.y), b_ = near_ * buds(q_ + fract(vSeed * 7.), bud_.a * .8), a_ = b_ + diffuseColor.a * (1. - b_); diffuseColor.rgb = mix(diffuseColor.rgb, bud_.rgb * mix(.75, 1.2, fract(vSeed * 13.)), b_ / max(a_, .01)); diffuseColor.a = a_; }
@@ -374,11 +386,24 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN), 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .4);',
     });
     this.near = models.map((m) => [new Pool(scene, m.leaf, leafMat, 260, { covers: true }), new Pool(scene, m.wood, woodMat, 260, { stays: true }), ...(m.fine ? [new Pool(scene, m.fine, fineMat, 260)] : [])]);
-    // the shadow follows the season too
-    const dark = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: .42, side: THREE.DoubleSide }); dark.customProgramCacheKey = () => 'leafshade';
-    dark.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;').replace('#include <alphatest_fragment>', `if (diffuseColor.a < (vMapUv.x > .5 ? alphaTest : ${THERE})) discard;`); Object.assign(q.uniforms, year, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}\n${YEAR}\nattribute float pick; attribute vec4 tone; varying float vFill;`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', 'sd_ = tone.x;')} ${CARD} vFill = fill_;`); }; const thin = new THREE.MeshDepthMaterial({ map: this.map, side: THREE.DoubleSide }); thin.customProgramCacheKey = () => 'twigshade';
-    thin.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', 'if (diffuseColor.a < .4) discard;');      // said here, because three.js gives a shadow the alphaTest of the material that is seen, and twigs are blended
-      Object.assign(q.uniforms, { uTime: U.uTime, uWind: U.uWind }); q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\nuniform float uTime;\n${GUST}`).replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway.replace('TONE_', '')}`); };
+    // Both shadows follow the wind. Leaves also follow the season. Test twigs
+    // here because Three takes the alpha test from the blended material.
+    const shadow = (leaf) => {
+      const m = new THREE.MeshDepthMaterial({ map: this.map, alphaTest: leaf ? .42 : 0, side: THREE.DoubleSide });
+      m.customProgramCacheKey = () => leaf ? 'leafshade' : 'twigshade';
+      m.onBeforeCompile = (q) => {
+        Object.assign(q.uniforms, { uTime: U.uTime, uWind: U.uWind });
+        q.vertexShader = q.vertexShader.replace('#include <common>', `#include <common>\n${uni}${leaf ? YEAR + '\nattribute float pick; varying float vFill;' : ''}`)
+          .replace('#include <begin_vertex>', `#include <begin_vertex>\n${sway}${leaf ? CARD + ' vFill = fill_;' : ''}`);
+        if (leaf) {
+          Object.assign(q.uniforms, year);
+          q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vFill;');
+        }
+        q.fragmentShader = q.fragmentShader.replace('#include <alphatest_fragment>', leaf ? `if (diffuseColor.a < (vMapUv.x > .5 ? alphaTest : ${THERE})) discard;` : 'if (diffuseColor.a < .4) discard;');
+      };
+      return m;
+    };
+    const dark = shadow(true), thin = shadow(false);
     for (const [l, , f] of this.near) { l.m.customDepthMaterial = dark; if (f) { f.m.customDepthMaterial = thin; f.m.renderOrder = AFTER + .9; } }
     this.bake(renderer, models);
     // one card per tree, turned to the viewer in the vertex shader
@@ -413,9 +438,14 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       after: (q) => {
         // A crown is round, and the part of it that the sun reaches lies towards the sun and the viewer. Asked on the flat picture, through the middle of the tree, a forest lay deep in its own shade
         // Under cloud the light falls from overhead. Keep the sample in the crown.
+        // On tall columns and low-sweeping conifers a high sun takes that sample
+        // over the branches that shade the middle and foot. Stay on the viewer's
+        // side of the crown there, returning to the outer sample in the distance.
         q.vertexShader = q.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
-          vSunShadowWorldPosition.xyz += (uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled()) + to_ * .2) * dim.x;
+          vSunShadowWorldPosition.xyz += (uSun * mix(1.1, 1.9, is_.x) * step(.02, uSun.y) * (1. - veiled())
+            * (dn_ >= 120. ? 1. : 1. - max(is_.y * (1. - is_.w), uKind[i_ * 3 + 1].z)
+              * smoothstep(.45, .8, uSun.y) * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(62., 120., dn_))) + to_ * .2) * dim.x;
           #endif`);
         const S = this.counts ? ', soft_' : '';
         q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0., trunk_ = 0.;
@@ -459,11 +489,10 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       occS = mix(mix(.18 - .15 * against_, .08, con), mix(.6, .5, con) * crown_ * ${VEILED} * (1. - mix(.45, .6 + .2 * dense_, con) * against_ * against_) * (1. - .2 * weeps_) * (1. - .55 * con * above_), full_); rough_ = .8; gloss = .3 * mix(1., .1 * against_ * against_, con) * full_; ${DARK('full_ * (1. - petal_) * (1. - wood_)')} occ *= 1. + .18 * red_; ${GLOW('(1. - .5 * red_) * mix(1. + .45 * weeps_, .75 * kinds_.x * (.5 + .5 * full_), con) * mix(.5, .85, up_) * mix(.4, 1., in_) * sqrt(full_) * (1. + .3 * airy_) * (1. - max(wood_, trunk_ * trunk_ * trunk_))', 'vLit.z', 'con', 'petal_')}
       emi += uSunCol * (.001 + .009 * against_ * against_ * against_ * against_) * mix(.35, 1., noon_) * (1. - full_) * (1. - con) * (1. - petal_) * step(trunk_, .01) * vLit.z;
       ${TRUNK}`,
-      fNormal: 'normal = normalize((viewMatrix * vec4(fN, 0.)).xyz); normal = normalize(normal + normalize(vViewPosition) * .25 * (1. - trunk_));',
     }); if (this.counts) counted(this.farMat);
-    this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, columns: VARIANTS.length, year: YEAR, season: year, base: VARIANTS.map(([k]) => SHAPES[k].skirt ?? SHAPES[k].base), cone: NEEDLE, open: OPEN, below: BELOW, frame: FRAME });
+    this.shade = new TreeShade(scene, { map: this.atlas, clusters: this.atlasN, year: YEAR, season: year, crowns: CROWNS, below: BELOW, frame: FRAME });
     // The groups of pictures are drawn from the furthest tree to the nearest, and so is what covers them (core/cover.js). But the nearest trees hide the most: so these, of all groups together, come once more before them, the nearest first
-    const g = this.first = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]); g.setAttribute('at_', new THREE.InstancedBufferAttribute(new Int16Array(FIRST * 4), 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(new Uint16Array(FIRST * 4), 4)); g.instanceCount = 0;
+    const g = this.first = this.group(new Int16Array(FIRST * 4), new Uint16Array(FIRST * 4)); g.instanceCount = 0;
     const m = new THREE.Mesh(g, cover(this.farMat)); m.name = 'cover'; m.frustumCulled = false; m.renderOrder = EARLY - AFTER - 1; this.middle = m.position; Object.defineProperty(m, 'visible', { get: () => { for (const l of this.lots) return g.instanceCount > 0 && l.m.layers.mask !== 0; return false; }, set() {} }); scene.add(m);      // never without the pictures themselves, or there would be holes
     this.scene = scene; this.lots = new Set(); this.litter = new Litter();
   }
@@ -473,15 +502,15 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   // bare, in blossom or from above), and one of the way a leaf faces (red, green) and when its spray comes into leaf or blossom (alpha), and how much light gets to it (blue, full for wood).
   bake(renderer, models) {
     const W = this.wide, H = 2 * W, n = models.length, mk = (rows) => new THREE.WebGLRenderTarget(W * n, H * rows, { minFilter: THREE.LinearMipmapLinearFilter, anisotropy: 4, depthBuffer: false }), A = mk(3), B = mk(1), sc = new THREE.Scene(), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 40); A.texture.colorSpace = THREE.SRGBColorSpace;
-    const mat = (nrm, thin) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: !thin, ...(thin ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}), uniforms: { map: { value: this.map }, wood: { value: 0 }, row: { value: 0 }, shady: { value: 1 } }, vertexShader: `${thin ? 'const vec3 color = vec3(1.); const float pick = 0.;' : 'attribute float pick;'} attribute float shade; uniform float row, wood; varying vec2 u, k; varying vec3 n, c; varying float s; void main(){ u = uv; n = normal; s = shade; c = color; k = vec2(fract(fract(pick) * 31.7 + .13), fract(pick)); if (wood < .5 && row > 1.5) u.y -= .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
-      fragmentShader: `uniform sampler2D map; uniform float wood, shady; varying vec2 u, k; varying vec3 n, c; varying float s; void main(){ ${thin ? 'vec4 c_ = texture2D(map, u); c_.a = min(1., c_.a * 1.25); gl_FragColor = vec4(c_.rgb * mix(.7, 1., s) * c_.a, c_.a);' : `vec4 c_ = wood > .5 ? vec4(c * shady, 1.) : texture2D(map, u); if (wood < .5 && c_.a < (u.x > .5 ? .42 : .34)) discard; gl_FragColor = ${nrm ? 'wood > .5 ? vec4(normalize(n).xy * .5 + .5, 1., .5) : vec4(normalize(n).xy * .5 + .5, clamp(s, 0., 1.) * .9, k.x)' : 'vec4(c_.rgb * (wood > .5 ? 1. : mix(.5, 1.05, s)), 1.)'};`} }` });
+    const mat = (nrm, thin) => new THREE.ShaderMaterial({ side: THREE.DoubleSide, vertexColors: !thin, ...(thin ? { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor } : {}), uniforms: { map: { value: this.map }, wood: { value: 0 }, row: { value: 0 }, shady: { value: 1 } }, vertexShader: `${thin ? 'const vec3 color = vec3(1.); const float pick = 0.;' : 'attribute float pick;'} attribute float shade; uniform float row, wood; varying vec2 u; varying vec3 n, c; varying float s, k; void main(){ u = uv; n = normal; s = shade; c = color; k = fract(fract(pick) * 31.7 + .13); if (wood < .5 && row > 1.5) u.y -= .5; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+      fragmentShader: `uniform sampler2D map; uniform float wood, shady; varying vec2 u; varying vec3 n, c; varying float s, k; void main(){ ${thin ? 'vec4 c_ = texture2D(map, u); c_.a = min(1., c_.a * 1.25); gl_FragColor = vec4(c_.rgb * mix(.7, 1., s) * c_.a, c_.a);' : `vec4 c_ = wood > .5 ? vec4(c * shady, 1.) : texture2D(map, u); if (wood < .5 && c_.a < (u.x > .5 ? .42 : .34)) discard; gl_FragColor = ${nrm ? 'wood > .5 ? vec4(normalize(n).xy * .5 + .5, 1., .5) : vec4(normalize(n).xy * .5 + .5, clamp(s, 0., 1.) * .9, k)' : 'vec4(c_.rgb * (wood > .5 ? 1. : mix(.5, 1.05, s)), 1.)'};`} }` });
     const old = renderer.getRenderTarget(), auto = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.enabled; renderer.autoClear = false; renderer.shadowMap.enabled = false;
     const sheet = new THREE.Scene(), small = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { big: { value: null } }, vertexShader: 'varying vec2 u; void main(){ u = uv; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: 'uniform sampler2D big; varying vec2 u; void main(){ gl_FragColor = texture2D(big, u); }' }), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), small); quad.frustumCulled = false; sheet.add(quad);
     for (const [rt, nrm, rows] of [[A, false, [0, 1, 2]], [B, true, [0]]]) {
       const big = new THREE.WebGLRenderTarget(W * 2, H * 2, { samples: 4 }); big.texture.colorSpace = rt.texture.colorSpace; small.uniforms.big.value = big.texture;
       const lm = mat(nrm), wm = mat(nrm), fm = mat(nrm, true); wm.uniforms.wood.value = 1; renderer.setRenderTarget(rt); renderer.setClearColor(nrm ? 0x808080 : 0, nrm ? .5 : 0); renderer.clear(); let left = rows.length * n;
-      for (const row of rows) models.forEach((m, i) => { const k = VARIANTS[i][0], H1 = SHAPES[k].tall, up = OPEN[i] && row === 2 ? .7 : 0, high = H1 * FRAME / 2 * Math.hypot(Math.cos(up), Math.min(1, 3 * WIDE[k] / H1) * Math.sin(up)), mid = H1 * (FRAME / 2 - BELOW); lm.uniforms.row.value = up ? 0 : row; wm.uniforms.shady.value = up ? .3 : 1;      // from above the trunks stand in the shade of the treetops
-        cam.left = -(cam.right = WIDE[k]); cam.bottom = -(cam.top = high); cam.position.set(0, mid + 20 * Math.sin(up), 20 * Math.cos(up)); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix(); sc.clear(); for (const q of [...(row === 1 && m.fine ? [new THREE.Mesh(m.fine, fm)] : [new THREE.Mesh(m.leaf, lm)]), new THREE.Mesh(m.wood, wm)]) { q.scale.y = H1; sc.add(q); } renderer.setRenderTarget(big); renderer.clear(); renderer.render(sc, cam);
+      for (const row of rows) models.forEach((m, i) => { const { pic, tall: H1 } = SHAPES[VARIANTS[i][0]], up = CROWNS[i][2] && row === 2 ? .7 : 0, high = H1 * FRAME / 2 * Math.hypot(Math.cos(up), Math.min(1, 3 * pic / H1) * Math.sin(up)), mid = H1 * (FRAME / 2 - BELOW); lm.uniforms.row.value = up ? 0 : row; wm.uniforms.shady.value = up ? .3 : 1;      // from above the trunks stand in the shade of the treetops
+        cam.left = -(cam.right = pic); cam.bottom = -(cam.top = high); cam.position.set(0, mid + 20 * Math.sin(up), 20 * Math.cos(up)); cam.lookAt(0, mid, 0); cam.updateProjectionMatrix(); sc.clear(); for (const q of [row === 1 && m.fine ? new THREE.Mesh(m.fine, fm) : new THREE.Mesh(m.leaf, lm), new THREE.Mesh(m.wood, wm)]) { q.scale.y = H1; sc.add(q); } renderer.setRenderTarget(big); renderer.clear(); renderer.render(sc, cam);
         rt.viewport.set(i * W, row * H, W, H); rt.scissor.set(i * W, row * H, W, H); rt.scissorTest = true; rt.texture.generateMipmaps = !--left; renderer.setRenderTarget(rt); renderer.render(sheet, cam); });
       rt.viewport.set(0, 0, W * n, H * rows.length); rt.scissorTest = false; renderer.setRenderTarget(rt); big.dispose(); for (const q of [lm, wm, fm]) q.dispose();
     }
@@ -497,17 +526,29 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
 
   // what a picture of a tree needs to know: tree o of the list `trees` as number i of the lists `at` and `dim`
   entry(trees, o, at, dim, i) {
-    const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * WIDE[VARIANTS[v][0]]; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
+    const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * SHAPES[VARIANTS[v][0]].pic; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
+  }
+
+  group(at, dim) {
+    const g = new THREE.InstancedBufferGeometry(); g.index = this.card.index;
+    for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
+    g.setAttribute('at_', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim, 4));
+    return g;
   }
 
   tileMesh(all, step = FINE) {                         // distance cards for one tile, places in steps of so many metres; `every` also shows the ones left out
-    const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
-    const bb = new THREE.Box3(), { min, max } = bb; for (let o = 0; o < trees.length; o += 6) { const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3]; if (x < min.x) min.x = x; if (x > max.x) max.x = x; if (z < min.y) min.y = z; if (z + h > max.y) max.y = z + h; if (-y < min.z) min.z = -y; if (-y > max.z) max.z = -y; }
-    const X = Math.round((min.x + max.x) / 2) || 0, Z = Math.round((min.z + max.z) / 2) || 0; for (let i = 0, o = 0, q = 0; i < n; i++, o += 6, q += 4) {
+    const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = this.group(at, dim);
+    const bb = new THREE.Box3(), c = new THREE.Vector3();
+    for (let o = 0; o < trees.length; o += 6) {
+      bb.min.min(c.set(trees[o], trees[o + 2], -trees[o + 1]));
+      c.y += trees[o + 3]; bb.max.max(c);
+    }
+    bb.getCenter(c);
+    const X = Math.round(c.x), Z = Math.round(c.z); for (let i = 0, o = 0, q = 0; i < n; i++, o += 6, q += 4) {
       this.entry(trees, o, one, as, 0); at[q] = Math.round((one[0] - X) / step); at[q + 1] = Math.round(one[1] / step); at[q + 2] = Math.round((one[2] - Z) / step); at[q + 3] = Math.round(one[3] / step);
       const v = as[1], s = as[2] % 2; dim[q] = Math.round(as[0] / ACROSS); dim[q + 1] = Math.round(v + (as[2] - s) * 8); dim[q + 2] = Math.round(s * 65535);
     }
-    g.setAttribute('at_', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim, 4)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); const c = g.boundingSphere.center.clone(); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
+    g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
     const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
@@ -574,37 +615,39 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     const reach = this.reachU.value = Math.max(0, line - this.back);
     // Keep half a second of room in flight, inside the models we already have. The edge can move too.
     // Ease changes of speed or an entire row could change at once. Keep the closest trees fully modelled.
-    const now = U.uTime.value, dt = now - this.when, width = this.band.value;
-    const moved = Math.hypot(x - this.x, y - this.y, up - this.z) + Math.abs(reach - this.lastReach);
-    if (moved > 50 || this.when === undefined) this.band.value = SWAP;      // a jump, or the first view
-    else if (dt > 0 && (moved > .05 * dt || !this.motion.value.y)) {      // while settling, hold the band still
-      const want = Math.max(SWAP, moved * .5 / dt), by = width * 1.5 * dt;
-      this.band.value = Math.max(width - by, Math.min(width + by, want));
+    const now = U.uTime.value, dt = now - this.when || this.pausedStep;
+    const motion = this.motion.value, rest = this.rest.value, shift = this.shift.value;
+    const dx = this.x - x, dy = this.z - up, dz = y - this.y, dw = this.lastReach - reach;
+    const moved = this.when === undefined ? Infinity : Math.hypot(dx, dy, dz) + Math.abs(dw), travel = moved <= 50 && dt > 0;
+    let band = this.band.value;
+    if (moved > 50) band = SWAP;      // a jump, or the first view
+    else if (travel && (moved > .05 * dt || !motion.y)) {      // while settling, hold the band still
+      const want = Math.max(SWAP, moved * .5 / dt), by = band * 1.5 * dt;
+      band = Math.max(band - by, Math.min(band + by, want));
     }
     // Only widen beyond 14 m with 13 m to spare. In dense woods keep at least the inner 30% clear.
-    this.band.value = Math.min(this.band.value, 64, Math.max(SWAP, reach - 13), Math.max(1, reach * .7));
-    // Hold the line over small reversals. Move the eye that decides the change only
-    // when it lags by more than 6 cm, including movement of the edge in flight.
-    const shift = this.shift.value;
-    if (dt > 0 && moved <= 50) {
-      shift.x += this.x - x; shift.y += this.z - up; shift.z += y - this.y; shift.w += this.lastReach - reach;
+    this.band.value = band = Math.min(band, 64, Math.max(SWAP, reach - 13), Math.max(1, reach * .7));
+    const middle = reach - Math.min(SWAP, band) / 2;
+    if (!travel) {
+      shift.set(0, 0, 0, 0); motion.set(1, 0); rest.set(x, up, -y, middle); this.starting = false;
+    } else {
+      // Hold the line over small reversals, up to 6 cm including movement of the edge in flight.
+      shift.x += dx; shift.y += dy; shift.z += dz; shift.w += dw;
       const gap = Math.hypot(shift.x, shift.y, shift.z) + Math.abs(shift.w);
       if (gap > .06) shift.multiplyScalar(.06 / gap);
-    } else shift.set(0, 0, 0, 0);
-    // Use a fifth of a second of travel inside that band. Finish starting before
-    // stopping again even on a short tap. At rest keep one complete tree.
-    const motion = this.motion.value, rest = this.rest.value, band = this.band.value, middle = reach - Math.min(SWAP, band) / 2;
-    const moving = motion.y === 1 ? moved > .05 * dt : Math.hypot(x - rest.x, up - rest.y, y + rest.z) + Math.abs(middle - rest.w) > .06;
-    if (!(dt > 0) || moved > 50) { motion.set(1, 0); rest.set(x, up, -y, middle); this.starting = false; }
-    else if (this.starting || moving) {
-      const span = Math.max(1 / 3, Math.min(band, .2 * moved / dt));
-      this.span = motion.y ? this.span + Math.min(1, dt * 6) * (span - this.span) : span;
-      motion.x = Math.max(1, band / this.span);
-      motion.y = Math.min(1, motion.y + Math.max(4 * dt, 2 * moved / band));
-      this.starting = motion.y < 1;
-    } else {
-      if (motion.y === 1) rest.set(x, up, -y, middle);
-      motion.y = Math.max(0, motion.y - 5 * dt);
+      // Use a fifth of a second of travel. Finish starting even on a short tap.
+      // At rest keep one complete tree.
+      const moving = motion.y === 1 ? moved > .05 * dt : Math.hypot(x - rest.x, up - rest.y, y + rest.z) + Math.abs(middle - rest.w) > .06;
+      if (this.starting || moving) {
+        const span = Math.max(1 / 3, Math.min(band, .2 * moved / dt));
+        this.span = motion.y ? this.span + Math.min(1, dt * 6) * (span - this.span) : span;
+        motion.x = Math.max(1, band / this.span);
+        motion.y = Math.min(1, motion.y + Math.max(4 * dt, 2 * moved / band));
+        this.starting = motion.y < 1;
+      } else {
+        if (motion.y === 1) rest.set(x, up, -y, middle);
+        motion.y = Math.max(0, motion.y - 5 * dt);
+      }
     }
     this.when = now; this.x = x; this.y = y; this.z = up; this.lastReach = reach;
   }

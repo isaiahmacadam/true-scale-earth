@@ -80,7 +80,7 @@ async function measure(cases) {
         for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); }
         g.shown?.end(); T.first.instanceCount = 0;      // draw the pools below, without the lists made for the street
       }
-      if (swap && T.band && !T.high) { T.band.value = width; T.motion?.value.set(1, 1); T.shift?.value.set(0, 0, 0, 0); }      // sample the whole change, even with the camera fixed
+      if (swap && T.band) { T.band.value = width; T.motion?.value.set(1, 1); T.shift?.value.set(0, 0, 0, 0); }      // sample the whole change, even with the camera fixed
       const pools = T.near.flat();
       const [hour, cloud, off, shade] = LIGHTS[light], far = from === 'plane' ? 200 : 62 * T.reach - 7, tilt = from === 'plane' ? .7 : 0; between(open); Object.assign(sky, { hour, day, cloud, rain: 0 }); sky.rt = null; sky.update(0, true); if (shade) { sky.sun.intensity = 0; uSunCol.value.setScalar(0); between(closed); } T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       TREES.forEach(([s, , h, name], i) => {
@@ -109,7 +109,7 @@ async function measure(cases) {
         const [r, b] = [near, card].map(([r, g, b, n]) => [(r * .3 + g * .59 + b * .11) / n + 10, (g / n + 10) / (r / n + 10), (g / n + 10) / (b / n + 10)]); rows.push([name, day, light, from, level, card[3] / near[3], b[0] / r[0], b[1] / r[1], r[0] - 10, b[0] - 10, ...[near, card].map(([r, g, b]) => r > g * 1.1 && b < g * .95), bark && [bark, far_].map(([r, g, b, n]) => (r * .3 + g * .59 + b * .11) / n + 10), b[2] / r[2]]);
       });
     }
-    return { rows, adjustable: !!T.band && !T.high, picture: sheet.toDataURL('image/jpeg', .85) };
+    return { rows, adjustable: !!T.band, picture: sheet.toDataURL('image/jpeg', .85) };
   }, [swap ? kinds : TREES, swap ? SHAPES.map(s => s.tall) : TALL, LIGHTS, cases, FREE, swap, STAGES]);
   await browser.close(); return result;
 }
