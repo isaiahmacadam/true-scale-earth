@@ -144,8 +144,30 @@ const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [
 // does all of a piece lie on the outer side of one edge of the quad? Then there is nothing to cut, and most pieces are nowhere near
 const beside = (poly, quad) => { for (let e = 0; e < 4; e++) { const a = quad[e], b = quad[(e + 1) % 4]; let out = true; for (let i = 0; i < poly.length && out; i++) out = (b[0] - a[0]) * (poly[i][1] - a[1]) - (b[1] - a[1]) * (poly[i][0] - a[0]) < 0; if (out) return true; } return false; };
 
+// Keep only the common height of the two vertical edges of an upright panel. An arch, a gate
+// or a row of pillars contributes just the pieces that were drawn. Never close the outline.
+function panels(pos, segments) {
+  for (let i = 0; i + 17 < pos.length; i += 9) {
+    const x = pos[i], y = -pos[i + 2], a = pos[i + 3], b = -pos[i + 5];
+    if (x !== pos[i + 9] || y !== -pos[i + 11] || pos[i + 1] !== pos[i + 10] ||
+        pos[i + 6] !== pos[i + 12] || pos[i + 7] !== pos[i + 13] || pos[i + 8] !== pos[i + 14] ||
+        a !== pos[i + 6] || b !== -pos[i + 8] || x !== pos[i + 15] || y !== -pos[i + 17]) continue;
+    const low = Math.max(pos[i + 1], pos[i + 4]), high = Math.min(pos[i + 7], pos[i + 16]);
+    if (high - low >= 1.6 && (x - a) ** 2 + (y - b) ** 2 >= .68 ** 2) segments.push(x, y, a, b, high, low);
+    i += 9;
+  }
+}
+
 export class Site {
   constructor(terrain) { this.terrain = terrain; this.lent = new Lent(true); this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
+
+  // Only the permanent part of a landmark. Movable doors, rooms and later decoration
+  // have their own sites and can still come and go without leaving a wall behind.
+  exterior(build) {
+    const walls = []; this.upright = (pos) => panels(pos, walls);
+    try { build(this); } finally { this.upright = null; }
+    return Float32Array.from(walls);
+  }
 
   // What is only built when somebody comes near, for those who want all of it: `steps` is a generator that adds it to the site it is given.
   // Whoever builds without looks (skin.js) takes the steps one at a time
@@ -156,7 +178,7 @@ export class Site {
     const p = area(poly) < 0 ? [...poly].reverse() : poly, tri = THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), []), pos = [];
     for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) { const [x, y, z] = p[i]; pos.push(x, z, -y); } return this.raw(pos, style);
   }
-  raw(pos, style, target = this.kit) { if (!style) return this; const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
+  raw(pos, style, target = this.kit) { if (!style) return this; this.upright?.(pos); const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
   // one four-sided panel, corners given counter-clockwise as seen from outside
   panel(a, b, c, d, style, target) { return this.raw([a[0], a[2], -a[1], b[0], b[2], -b[1], c[0], c[2], -c[1], a[0], a[2], -a[1], c[0], c[2], -c[1], d[0], d[2], -d[1]], style, target); }
 

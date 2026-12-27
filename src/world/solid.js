@@ -91,6 +91,18 @@ export class Solid {
   cover(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s); return this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; }
   // height of the planks of a mapped dock, or null
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }
+  // Keep the drawn panels separate from the walls used by the people in the city.
+  // A model can have thousands of windows, so keep just the numbers until somebody comes close.
+  addPanels(faces) {
+    if (!faces.length) return;
+    this.local = null;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < faces.length; i += 6) {
+      x0 = Math.min(x0, faces[i], faces[i + 2]); y0 = Math.min(y0, faces[i + 1], faces[i + 3]);
+      x1 = Math.max(x1, faces[i], faces[i + 2]); y1 = Math.max(y1, faces[i + 1], faces[i + 3]);
+    }
+    (this.panels ||= []).push({ x0, y0, x1, y1, faces });
+  }
   // The player travels at most eight metres before looking again. Four more cover both wheels
   // and the longest step of the photo camera. The rest of the city keeps its street wall list.
   playerWalls(x, y) {
@@ -100,12 +112,15 @@ export class Solid {
     const walls = [], close = (a, b, c, d) => !(a < x - 12 && c < x - 12 || a > x + 12 && c > x + 12 || b < y - 12 && d < y - 12 || b > y + 12 && d > y + 12);
     for (const s of this.streetWalls(x, y)) if (close(s.ax, s.ay, s.bx, s.by)) walls.push(s);
     const e = this.man.grid || this.man.extent, n = this.man.tile;
+    const read = (id, f) => {
+      for (let k = 0; k < f.length; k += 6) if (close(f[k], f[k + 1], f[k + 2], f[k + 3])) walls.push(new Wall(id, 4, f, k, true));
+    };
+    if (this.panels) for (const m of this.panels) if (close(m.x0, m.y0, m.x1, m.y1)) read('model', m.faces);
     if (this.upper.size) {
       const i = Math.floor((x - e[0]) / n), j = Math.floor((y - e[1]) / n);
       for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
         const id = a + '_' + b, f = this.upper.get(id)?.raised;
-        if (!f) continue;
-        for (let k = 0; k < f.length; k += 6) if (close(f[k], f[k + 1], f[k + 2], f[k + 3])) walls.push(new Wall(id, 4, f, k, true));
+        if (f) read(id, f);
       }
     }
     this.local = { x, y, walls }; return walls;

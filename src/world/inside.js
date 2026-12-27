@@ -195,7 +195,7 @@ export class Inside {
 // The walls of the landmark inside its gate step aside. Returns how to close them again
 function part(city, inside) {
   const was = [], { gate: G } = inside, us = G.map((p) => p[0]), vs = G.map((p) => p[1]), within = (x, y) => { const [u, v] = inside.own(x, y); let c = false; for (let i = 0, j = G.length - 1; i < G.length; j = i++) if ((G[i][1] > v) !== (G[j][1] > v) && u < (G[j][0] - G[i][0]) * (v - G[i][1]) / (G[j][1] - G[i][1]) + G[i][0]) c = !c; return c; }, seen = new Set();
-  for (let u = min(...us); u < max(...us) + 8; u += 8) for (let v = min(...vs); v < max(...vs) + 8; v += 8) for (const s of city.wallsNear(...inside.at(u, v))) if (!seen.has(s)) { seen.add(s); if (s.id === 'model' && within(s.ax, s.ay) && within(s.bx, s.by)) { was.push([s, s.top]); s.top = -1e9; } }
+  for (let u = min(...us); u < max(...us) + 8; u += 8) for (let v = min(...vs); v < max(...vs) + 8; v += 8) for (const s of city.wallsNear(...inside.at(u, v), true)) if (!seen.has(s)) { seen.add(s); if (s.id === 'model' && s.top > -1e9 && within(s.ax, s.ay) && within(s.bx, s.by)) { was.push([s, s.top]); s.top = -1e9; } }
   return () => { for (const [s, top] of was) s.top = top; };
 }
 
