@@ -20,9 +20,9 @@ export class Solid {
   constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
-  // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, and only
-  // a gull gets there: they wait until somebody sets `high`
-  wait(t, d) { t.segs = []; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); if (d.raised?.length) this.upper.set(t.id, { t, raised: d.raised }); }
+  // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, so only
+  // the gull and drone index them across the neighbourhood. Other players need just a few at a time.
+  wait(t, d) { this.local = null; t.segs = []; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); if (d.raised?.length) this.upper.set(t.id, { t, raised: d.raised }); }
   wake(x, y) {
     const high = this.high && this.upper.size; if (!this.asleep?.size && !high) return; const e = this.man.grid || this.man.extent, S = this.man.tile, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const id = `${i + a}_${j + b}`, w = this.asleep.get(id), u = high && this.upper.get(id); if (w) { this.asleep.delete(id); w.t.segs = [...this.addWalls(w.walls, id, 0), ...this.addWalls(w.rails, id, 2)]; this.addRoofs(w.roofs, id); } if (u) { this.upper.delete(id); u.t.segs = [...u.t.segs, ...this.addWalls(u.raised, id, 4)]; } }
@@ -30,7 +30,7 @@ export class Solid {
 
   // wall segments in a 16 m hash, for collisions. kind: 0 a wall, 2 a rail with air below it, 3 a doorway, open to who walks, 4 a wall that begins high up, on top of something else
   addWalls(a, id, kind) {
-    const keys = new Set(), low = kind === 2 || kind === 4, n = low ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
+    this.local = null; const keys = new Set(), low = kind === 2 || kind === 4, n = low ? 6 : 5; if (a.length % n) throw new Error(`${id}: walls of kind ${kind} need ${n} numbers each`);      // one number too few, and every wall after it runs across the city
     if (id === 'model' && a.length) { const b = [1e9, 1e9, -1e9, -1e9]; for (let i = 0; i < a.length; i += n) for (const k of [i, i + 2]) { b[0] = Math.min(b[0], a[k]); b[1] = Math.min(b[1], a[k + 1]); b[2] = Math.max(b[2], a[k]); b[3] = Math.max(b[3], a[k + 1]); } this.built.push(b); }
     for (let i = 0; i < a.length; i += n) {
       const s = new Wall(id, kind, a, i, low), L = Math.hypot(s.bx - s.ax, s.by - s.ay), m = Math.max(1, Math.ceil(L / 8)); let last = '';
@@ -39,7 +39,7 @@ export class Solid {
     }
     return keys;
   }
-  dropWalls(keys, id) { for (const k of keys) { const l = this.walls.get(k); if (l) { const r = l.filter((s) => s.id !== id); r.length ? this.walls.set(k, r) : this.walls.delete(k); } } }
+  dropWalls(keys, id) { this.local = null; for (const k of keys) { const l = this.walls.get(k); if (l) { const r = l.filter((s) => s.id !== id); r.length ? this.walls.set(k, r) : this.walls.delete(k); } } }
   // Roofs as a flat list: height, number of rings, then each ring's length and corners, then the number of triangles of a
   // shaped roof and their corners. Only someone in the air or already up there asks for them.
   addRoofs(a, id) {
@@ -91,5 +91,34 @@ export class Solid {
   cover(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s); return this.tiles.get(`${i}_${j}`)?.foot?.[Math.min(399, y - e[1] - j * s | 0) * 400 + Math.min(399, x - e[0] - i * s | 0)]; }
   // height of the planks of a mapped dock, or null
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }
-  *wallsNear(x, y) { this.wake(x, y); const i = Math.floor(x / 16), j = Math.floor(y / 16); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const l = this.walls.get(`${i + a},${j + b}`); if (l) yield* l; } if (this.decks) yield* this.decks.walls(x, y); }
+  // The player travels at most eight metres before looking again. Four more cover both wheels
+  // and the longest step of the photo camera. The rest of the city keeps its street wall list.
+  playerWalls(x, y) {
+    const last = this.local;
+    if (last && Math.abs(x - last.x) <= 8 && Math.abs(y - last.y) <= 8) return last.walls;
+    this.wake(x, y);
+    const walls = [], close = (a, b, c, d) => !(a < x - 12 && c < x - 12 || a > x + 12 && c > x + 12 || b < y - 12 && d < y - 12 || b > y + 12 && d > y + 12);
+    for (const s of this.streetWalls(x, y)) if (close(s.ax, s.ay, s.bx, s.by)) walls.push(s);
+    const e = this.man.grid || this.man.extent, n = this.man.tile;
+    if (this.upper.size) {
+      const i = Math.floor((x - e[0]) / n), j = Math.floor((y - e[1]) / n);
+      for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+        const id = a + '_' + b, f = this.upper.get(id)?.raised;
+        if (!f) continue;
+        for (let k = 0; k < f.length; k += 6) if (close(f[k], f[k + 1], f[k + 2], f[k + 3])) walls.push(new Wall(id, 4, f, k, true));
+      }
+    }
+    this.local = { x, y, walls }; return walls;
+  }
+  *streetWalls(x, y) {
+    const i = Math.floor(x / 16), j = Math.floor(y / 16);
+    for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const l = this.walls.get(`${i + a},${j + b}`); if (l) yield* l;
+    }
+  }
+  *wallsNear(x, y, player = false) {
+    if (player && !this.high) yield* this.playerWalls(x, y);
+    else { this.wake(x, y); yield* this.streetWalls(x, y); }
+    if (this.decks) yield* this.decks.walls(x, y);
+  }
 }

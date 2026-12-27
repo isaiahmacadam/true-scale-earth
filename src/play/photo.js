@@ -55,7 +55,7 @@ export class Photo {
     const { city, terrain: t, skyline: s, rooms } = this.g, r = rooms?.inside?.room, low = r ? this.g.camera.position.y + .9 : 1e9;
     // in a room only its four walls count: the furniture is there for feet, and as high as a person
     const own = r && [[0, 0], [r.W, 0], [r.W, r.D], [0, r.D]].map((c) => r.map(...c)), shell = own?.map(([ax, ay], i) => { const [bx, by] = own[(i + 1) % 4]; return { ax, ay, bx, by, bot: -1e9, top: 1e9, kind: 0 }; });
-    return { walls: (x, y) => shell || city.wallsNear(x, y), roof: (x, y, z) => city.roof(x, y, z), surface: (x, y, z) => t.surface(x, y, z), deck: (x, y) => s.deck(x, y)?.[0] ?? null, water: (x, y) => { const w = s.water(x, y); return w === null ? null : w + Math.max(0, s.wave(x, y)); }, ceiling: low, indoors: !!r, extent: city.man.extent, top: city.man.ceiling || CEILING, there: (x, y) => city.there(x, y) };
+    return { walls: (x, y) => shell || city.wallsNear(x, y, true), roof: (x, y, z) => city.roof(x, y, z), surface: (x, y, z) => t.surface(x, y, z), deck: (x, y) => s.deck(x, y)?.[0] ?? null, water: (x, y) => { const w = s.water(x, y); return w === null ? null : w + Math.max(0, s.wave(x, y)); }, ceiling: low, indoors: !!r, extent: city.man.extent, top: city.man.ceiling || CEILING, there: (x, y) => city.there(x, y) };
   }
   awake() { this.still = 0; }
   // something else took over the controls: a button that is still held does nothing more

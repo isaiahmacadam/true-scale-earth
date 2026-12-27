@@ -29,7 +29,7 @@ export class Rider {
 
   collide(px, py, r) {                                 // returns the push needed to clear every wall near a circle
     let nx = 0, ny = 0; const own = this.feet(), z = Math.max(own, this.t.surface(px, py, own + .6));   // each wheel goes by what is under it, so rolling off a low wall never catches the other one
-    for (const s of this.city.wallsNear(px, py)) {
+    for (const s of this.city.wallsNear(px, py, true)) {
       if (this.bare && s.id === this.bare || s.top < z + STEP_UP || s.bot > z + 1.6 || (s.kind === 3 && this.walk)) continue;      // whatever you are above, you clear, and on foot you go through a door
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = dx * dx + dy * dy || 1, t = clamp(((px + nx - s.ax) * dx + (py + ny - s.ay) * dy) / L, 0, 1), ex = px + nx - s.ax - dx * t, ey = py + ny - s.ay - dy * t, d = Math.hypot(ex, ey);
       if (d < r && d > 1e-5) { nx += ex / d * (r - d); ny += ey / d * (r - d); }
