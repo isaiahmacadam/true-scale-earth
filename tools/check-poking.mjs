@@ -4,7 +4,7 @@
 // crosses the wall at a right angle, and a wing that stands askew reaches far out. So an edge counts when it crosses at a slant and only its tip comes out.
 // Only what one can see from outside counts. Small copies of one shape (`instances`, `copies`) are not looked at, and neither are round rods.
 // What is left in a model is counted in cities/<city>/poking.json; a model that is not named there may have none.
-// usage: node tools/check-poking.mjs [city] [model...]        lists every place, those that are not allowed first
+// usage: node tools/check-poking.mjs [city] [model...]        lists every place: model, east, north, height, metres it stands out, degrees off a right angle, edges
 import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { availableParallelism } from 'node:os'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Site } from '../src/world/site.js'; import { whole } from '../src/world/later.js';
 
@@ -65,5 +65,5 @@ export const sayPoking = (r) => `${r.name}: ${r.spots.length} places, ${r.may} m
 
 if (!isMainThread && workerData?.poking) { const { root, T } = open(workerData.poking); parentPort.on('message', async (name) => { const s = new Site(T); (await import(new URL(`cities/${workerData.poking}/models/${name}.js`, root).href)).build(s); parentPort.postMessage({ name, spots: poking(whole(s), (x, y) => T.ground(x, y)) }); }); parentPort.postMessage({}); }
 else if (isMainThread && import.meta.url === pathToFileURL(process.argv[1] || '').href) {
-  const all = (await checkPoking(process.argv[2], process.argv.slice(3))).filter((r) => r.spots.length || r.may), over = (r) => r.spots.length - r.may; for (const r of all.sort((a, b) => over(b) - over(a) || b.spots.length - a.spots.length)) console.log(sayPoking(r)); process.exitCode = all.some((r) => over(r) > 0) ? 1 : 0;
+  const all = (await checkPoking(process.argv[2], process.argv.slice(3))).filter((r) => r.spots.length || r.may), over = (r) => r.spots.length - r.may; for (const r of all.sort((a, b) => over(b) - over(a) || b.spots.length - a.spots.length)) { console.log(`${r.name}: ${r.spots.length} places, ${r.may} may`); for (const o of r.spots) console.log([r.name, ...o.at.map((v) => v.toFixed(1)), o.out.toFixed(2), o.slant.toFixed(0), o.n].join('\t')); } process.exitCode = all.some((r) => over(r) > 0) ? 1 : 0;
 }
