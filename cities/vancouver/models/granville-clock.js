@@ -4,10 +4,10 @@
 // the north edge in the scan is 1.5 m further north. Sills, marquee, main roof, tower and mast heights are in city metres.
 // Photos, dates and credits in docs/OLD-BUILDINGS.md. Estimated: depths of trim, colours, rear, south windows from the north,
 // shop fittings, lamp levels, carving, projecting courses and blinds. Sign names are invented.
-// The clock radius is estimated at 3.6 m. The tubes visible in 2007 and 2012 stay off as their present use is unknown.
+// The clock radius is estimated at 3.6 m. The tubes are still visible in 2026. Lighting them as in 2007 and 2012 is an estimate.
 // 3D made with: GPT Astra 6.3
 import { FINISH } from '../../../src/world/site.js';
-import { Front, frame, rnd, walls } from '../../../src/world/front.js';
+import { Front, frame, pick, rnd, walls } from '../../../src/world/front.js';
 import { cartouche, console as consoleBracket, courses, roll, sash, sheet } from '../../../src/world/classical.js';
 import { hands } from '../../../src/world/clockface.js';
 import { onWall, pane, write } from '../../../src/world/oldshops.js';
@@ -27,7 +27,8 @@ const render = { c: '#919889', r: .94 }, tar = { c: '#686965', r: 1 }, stone = {
 const wood = { c: '#ddd4bc', r: .56 }, joint = { c: '#776e5c', r: .9 }, ashlar = { ...china, finish: FINISH.ashlar };
 const iron = { c: '#20272b', r: .45, m: .35 }, green = { c: '#1d3935', r: .43, m: .35 }, gold = { c: '#b58b4f', r: .37, m: .55 }, oak = { c: '#855734', r: .59, finish: FINISH.boards };
 const canopy = { c: '#7d9c93', thin: true }, dial = { c: '#bdd2ce', r: .3 }, lit = { c: '#ffe1ac', glow: 1.1 }, red = { c: '#e04331', glow: 1.3 }, white = '#eee7d8';
-const panes = [{ c: '#a28c66', glow: .46 }, ...['#394146', '#475154', '#293437', '#636560'].map((c) => ({ c, r: .15, m: .22 }))];
+// A smooth pane with a lamp uses the office interior in site.js, with dark glass during the day.
+const panes = [{ c: '#6c6050', r: .105, m: .22, glow: .67 }, ...['#394146', '#475154', '#293437', '#636560'].map((c) => ({ c, r: .15, m: .22 }))];
 const blind = ['#817e6f', '#b6b09d', '#a6a296'].map((c) => ({ c, r: .74 }));
 const sills = [40.05, 43.52, 46.76, 50.1, 53.45, 56.77, 60.15, 63.52, 66.89, 70.23, 73.59, 77.15];
 const rows = sills.map((z, i) => [z, z + (i === 11 ? 1.86 : 2.04)]), bays = Array.from({ length: 7 }, (_, i) => M + (i - 3) * 3.07);
@@ -60,11 +61,38 @@ function pier(F, a, b) {
   }
 }
 
+// The name on the tile band, in even strokes with short flared ends. Draw it with the shop lettering.
+function nameBand(F) {
+  if (F.mute) return;
+  const stem = 'M17 12v76', bow = 'M17 12h40c33 0 33 37 0 37h-40';
+  const strokes = {
+    H: stem + 'M83 12v76M17 50h66', A: 'M12 88l38-76 38 76M26 61h48',
+    R: stem + bow + 'M48 49c20 0 21 39 41 39', B: stem + bow + 'M55 49c39 0 39 39 0 39h-38',
+    O: 'M50 11a37 39 0 1 1 0 78a37 39 0 1 1 0-78z', U: 'M16 12v44c0 44 68 44 68 0v-44',
+    L: stem + 'h65l7-8', C: 'M83 23c-22-24-69-11-69 27s47 51 69 27', K: stem + 'M17 58l68-46M44 40l42 48',
+  };
+  const top = { H: [17, 83], R: [17], B: [17], U: [16, 84], L: [17], K: [17, 85] };
+  const feet = { H: [17, 83], A: [12, 88], R: [17], B: [17], L: [17], K: [17, 86] };
+  const ink = [32, 39, 43], parts = [];
+  let x = 0;
+  for (const c of 'HARBOUR BLOCK') {
+    if (c === ' ') { x += 130; continue; }
+    const d = strokes[c].replace(/M(\d+)/g, (_, u) => 'M' + (x + Number(u)));
+    parts.push({ d, ink, line: 8 });
+    for (const u of top[c] || []) parts.push({ d: 'M' + (x + u - 9) + ' 8h18l-5 9h-8z', ink });
+    for (const u of feet[c] || []) parts.push({ d: 'M' + (x + u - 9) + ' 92h18l-5-9h-8z', ink });
+    x += 100;
+  }
+  write(F, onWall(front, M - 6.65, 42.08, M + 6.65, 43.08, .08), 'HARBOUR BLOCK', iron.c, { art: { wide: 1330, parts } });
+}
+
 function offices(F) {
   const f = front;
-  F.grid(f, 0, W, 39.68, 82.82, bays, rows, { wall: china, panes, w: 1.92, deep: .43, lit: .14, id: 736, sill: relief });
+  // Lit runs from the street photo of 29 September 2012, from the lowest row up. Today's use is an estimate.
+  const lights = ['......x', '...x...', '.....xx', 'xxxx...', '.xxxxx.', '.......', '.......', '...x...', '.......', '..xx...', '.......', 'xxxxxxx'];
   for (let i = 0; i <= bays.length; i++) {
     const a = i ? bays[i - 1] + .96 : 0, b = i === bays.length ? W : bays[i] - .96;
+    F.rect(f, a, 39.68, b, 82.82, 0, china);
     pier(F, a, b);
     F.fine(() => {
       for (let j = 0; j < 5; j++) {
@@ -88,11 +116,13 @@ function offices(F) {
     F.rect(f, x - .009, 42.1, x + .009, 43.01, .007, joint).rect(f, x - .009, 38.67, x + .009, 39.59, .007, joint);
   }
   F.bar(f, 0, 42.09, W, 42.16, 0, .13, relief);
-  write(F, onWall(f, M - 7.5, 41.79, M + 7.5, 43.38, .08), 'HARBOUR  BLOCK', iron.c, { font: 'serif', space: .12 });
+  nameBand(F);
   for (const [i, m] of bays.entries()) for (const [k, [z, h]] of rows.entries()) {
-    const a = m - .96, b = m + .96, t = rnd(736, i, k);
+    const a = m - .96, b = m + .96, on = lights[k][i] === 'x';
+    const pane = on ? panes[0] : pick(panes, 0, 736, Math.round(m * 9), k);
+    F.hole(f, a, k ? rows[k - 1][1] : 39.68, b, k === 11 ? 82.82 : h, [a, z, b, h], .43, { wall: china, pane });
     F.bar(f, a - .02, z - .12, b + .02, z, 0, .09, trim);
-    if (t > .38) F.rect(f, a, h - .19 - 1.55 * rnd(i, k, 56), b, h, -.41, blind[k % 3]);
+    if (!on && rnd(736, i, k) > .38) F.rect(f, a, h - .19 - 1.55 * rnd(i, k, 56), b, h, -.41, blind[k % 3]);
     sash(F, f, a, b, z, h, -.43, wood);
     if (k < 2 || k === 11) continue;
     F.block(f, m - .74, z - .97, m + .74, z - .37, 0, .067, china);
@@ -130,11 +160,11 @@ function cornice(F) {
       });
     }
   }
-  const turn = [pt(0, 1.13), outline[0], outline[1], pt(W, 1.13)];
+  // The deep front moulding stops at the painted sides. Close its two cut ends.
   const profile = [[0, 80.7], [.32, 80.89], [1.37, 81.05], [1.4, 81.32], [1.58, 81.4], [1.58, 81.66], [1.36, 81.73], [1.36, 82.2], [1.61, 82.31], [1.61, 82.47], [0, 82.47]];
-  F.cornice(turn, profile, trim, { closed: false });
-  const back = frame(turn[3], turn[0]);
-  for (const e of [-1, 1]) sheet(F, back, profile.map(([out, z]) => [M + e * (M + out), z]), 0, trim);
+  F.cornice(outline.slice(0, 2), profile, trim, { closed: false });
+  sheet(F, frame(outline[0], pt(0, -1)), profile, 0, trim);
+  sheet(F, frame(outline[1], pt(W, 1)), profile.map(([out, z]) => [-out, z]), 0, trim);
 }
 
 function returns(F) {
@@ -149,20 +179,22 @@ function returns(F) {
       F.quad(f(0, foot, d), f(L, foot, d), f(L, foot), f(0, foot), render);
       for (const u of [0, L]) F.quad(f(u, FOOT, d), f(u, FOOT), f(u, foot), f(u, foot, d), render);
     }
-    // Four triplets over pairs in the court. Three lights across each sash on the ends.
+    // Six triplets over three groups of four in the north court (2015). The south arrangement is inferred.
     const windows = (lo, hi, centres, w, openings) => {
       F.grid(f, 0, L, lo, hi, centres, openings, { wall: render, w, panes, deep: .22, lit: .09, id: 840 + i });
       for (const m of centres) for (const [z, h] of openings) {
         const a = m - w / 2, b = m + w / 2;
-        sash(F, f, a, b, z, h, -.22, wood, court && w < 2 ? 2 : 3);
+        const triplet = court && h - z > 2.5;
+        sash(F, f, a, b, z, h, -.22, wood, triplet ? 1 : court ? 2 : 3);
+        if (triplet) for (const x of [m - w * .23, m + w * .23]) F.rect(f, x - .1, z, x + .1, h, -.09, wood);
         F.rect(f, a - .03, z - .075, b + .03, z, .028, relief);
         if (h - z > 2.5) F.rect(f, a, h - .8, b, h - .74, -.13, wood);
       }
     };
     if (court) {
-      const groups = [.125, .375, .625, .875].map((t) => L * t);
-      windows(foot, 76.65, groups.flatMap((m) => [m - .93, m + .93]), 1.36, rows.slice(0, -1));
-      windows(76.65, 82.82, groups, 3.21, [[77.15, 80.1]]);
+      const span = L / 3, groups = [.5, 1.5, 2.5].map((t) => span * t);
+      windows(foot, 76.65, groups.flatMap((m) => [-1.5, -.5, .5, 1.5].map((j) => m + j * span * .233)), 1.01, rows.slice(0, -1));
+      windows(76.65, 82.82, groups.flatMap((m) => [m - .231 * span, m + .231 * span]), .41 * span, [[77.15, 80.1]]);
     } else windows(foot, 82.82, cols, 1.23, [...rows.slice(0, -1).filter(([z]) => z > foot), [77.15, 80.1]]);
     if (rear) {
       F.block(f, 4.2, FOOT, 8.1, 36.2, 0, .02, tar).block(f, 16.4, FOOT, 17.6, 35.3, 0, .02, iron);
@@ -289,13 +321,15 @@ function street(F, s) {
     if (!i) continue;
     const l = piers[i - 1][1];
     F.quad(f(l, 38.67, -.13), f(a, 38.67, -.13), f(a, 38.67), f(l, 38.67), green);
-    F.rect(f, l, 36.53, a, 38.67, -.13, panes[3]).bars(f, [l, 36.53, a, 38.67], 3, 1, -.13, .12, green, .16);
+    // The two heavy uprights enclose a wider middle light over the entrance.
+    const n = i === 2 ? 10 : 21, first = i === 2 ? 2 : 7;
+    F.rect(f, l, 36.53, a, 38.67, -.13, panes[3]);
+    for (let k = 1; k < n; k++) {
+      const x = l + (a - l) * k / n;
+      if (k === first || k === n - first) F.bar(f, x - .08, 36.53, x + .08, 38.67, -.13, .03, green);
+      else F.fine(() => F.rect(f, x - .011, 36.53, x + .011, 38.67, -.104, relief));
+    }
     F.fine(() => {
-      const n = i === 2 ? 12 : 21;
-      for (let k = 1; k < n; k++) {
-        const x = l + (a - l) * k / n;
-        if (k % (n / 3)) F.rect(f, x - .011, 36.53, x + .011, 38.67, -.104, relief);
-      }
       for (let k = 1; k < 5; k++) F.rect(f, l, 36.53 + k * .428, a, 36.55 + k * .428, -.099, relief);
     });
   }
@@ -341,20 +375,29 @@ function canopyFrame(F, s) {
 
 function lighting(s) {
   const lamps = ties.map((x) => ({ at: front(x, 36.88, 2.27), c: '#fff3d9', power: .052 }));
-  wash(s, [[sheetOn(front, 0, 36.78, W, 43.08, .082), 36, 8, lamps, (u, v) => Math.min(1, (1 - v) * 4)]]);
+  const sheets = [[sheetOn(front, 0, 36.78, W, 43.08, .082), 36, 8, lamps, (u, v) => Math.min(1, (1 - v) * 4)]];
+  // The reflected red falls on the stone just outside the dial. Keep the glass itself dark.
+  for (const f of faces) {
+    const rim = (u, r, d) => f(f.l / 2 + r * Math.sin(u * Math.PI * 2), DIAL + r * Math.cos(u * Math.PI * 2), d);
+    const spill = [1, 2, 4, 5, 7, 8, 10, 11].map((i) => ({ at: rim(i / 12, R - .08, .48), power: .002, c: '#ff3517' }));
+    sheets.push([(u, v) => rim(u, R + v * .51, .15), 24, 2, spill, (u, v) => 1 - v]);
+  }
+  wash(s, sheets);
   s.flag('canada', ...pt(M, 5.1), 111.87, 2.55);
 }
 
-// Unlit glass tubes outline the hands and each of the twelve raised hour boxes.
-const wire = { c: '#b9b5ac', r: .25, m: .18 };
+// Blue at the four quarter hours and along the hands, orange-red around the other eight marks and the hands.
+const ember = { c: '#ff471e', r: .32, glow: 1.35 }, blue = { c: '#278cff', r: .32, glow: 1.35 };
 function clock(F, f) {
   const c = f.l / 2, p = (t, r, d) => f(c + r * Math.sin(t), DIAL + r * Math.cos(t), d), tick = Math.PI / 30;
   for (let i = 0; i < 60; i++) {
     const a = i * tick, b = a + tick;
-    const ring = (r, w, d) => F.quad(p(a, r - w, d), p(b, r - w, d), p(b, r, d), p(a, r, d), iron);
-    F.tri(p(0, 0, .052), p(b, R, .052), p(a, R, .052), dial);
-    ring(R, .38, .205);
-    ring(1.66, .113, .124);
+    const ring = (r, w, d, end) => F.quad(p(a, r - w, d), p(end, r - w, d), p(end, r, d), p(a, r, d), iron);
+    if (!(i % 2)) {
+      F.tri(p(0, 0, .052), p(b + tick, R, .052), p(a, R, .052), dial);
+      ring(1.66, .113, .124, b + tick);
+    }
+    ring(R, .38, .205, b);
     F.quad(p(a, R, .205), p(b, R, .205), p(b, R, 0), p(a, R, 0), iron);
     F.quad(p(b, R - .38, .052), p(b, R - .38, .205), p(a, R - .38, .205), p(a, R - .38, .052), iron);
     if (i % 5) {
@@ -364,13 +407,10 @@ function clock(F, f) {
     const mark = (u, r, d) => f(c + r * Math.sin(a) + u * Math.cos(a), DIAL + r * Math.cos(a) - u * Math.sin(a), d);
     F.bar(mark, -.085, 1.6, .085, R - .38, .055, .13, iron);
     F.block(mark, -.123, R - .44, .123, R + .038, .2, .351, iron, { back: false });
-    F.fine(() => {
-      const loop = [[-.09, R - .39], [.09, R - .39], [.09, R], [-.09, R]].map(([u, r]) => {
-        const [x, y, z] = mark(u, r, .367);
-        return [x, z, -y];
-      });
-      loop.forEach((p, k) => F.s.kit.rod(p, loop[(k + 1) % 4], .011, wire, 4, true));
-    });
+    // A thin strip all around the front of the box. Keep the lights when the finer carving drops out.
+    const tube = i % 15 ? ember : blue;
+    for (const u of [-.09, .09]) F.rect(mark, u - .018, R - .41, u + .018, R + .02, .367, tube);
+    for (const r of [R - .392, R + .002]) F.rect(mark, -.072, r - .018, .072, r + .018, .367, tube);
   }
   F.shape(f, Array.from({ length: 16 }, (_, i) => [c + .187 * Math.sin(i * Math.PI / 8), DIAL + .187 * Math.cos(i * Math.PI / 8)]), .06, .44, iron);
 }
@@ -378,8 +418,8 @@ function clock(F, f) {
 // Curved, framed spandrels between the circle and the square of the case.
 function spandrel(F, f, e, j) {
   const corner = (x, y) => [f.l / 2 + e * x, DIAL + j * y];
-  const arc = Array.from({ length: 11 }, (_, i) => {
-    const a = .36 + i * (Math.PI / 2 - .72) / 10;
+  const arc = Array.from({ length: 8 }, (_, i) => {
+    const a = .36 + i * (Math.PI / 2 - .72) / 7;
     return [3.82 * Math.cos(a), 3.82 * Math.sin(a)];
   });
   const carved = (points, d, out, st) => F.shape(f, points.map(([x, y]) => corner(x, y)), d, out, st);
@@ -388,7 +428,7 @@ function spandrel(F, f, e, j) {
     carved([[1.38, 3.54], [3.7, 3.54], [3.7, 3.61], [1.38, 3.61]], .065, .105, trim);
     carved([[3.63, 1.37], [3.7, 1.37], [3.7, 3.54], [3.63, 3.54]], .065, .105, trim);
     carved([...arc, ...arc.map(([x, y]) => [x * 1.019, y * 1.019]).reverse()], .065, .102, trim);
-    roll(F, f, ...corner(3.15, 3.1), .29, .065, .135, trim, e * j, { n: 14, turns: 1, back: false });
+    roll(F, f, ...corner(3.15, 3.1), .29, .065, .135, trim, e * j, { n: 12, turns: 1, back: false });
     for (const t of [false, true]) carved([[2.93, 3.36], [2.23, 3.45], [2.55, 3.16], [2.96, 2.98]].map(([x, y]) => t ? [y, x] : [x, y]), .065, .112, trim);
   });
 }
@@ -398,8 +438,8 @@ function eggs(F, f) {
   const n = 16, width = f.l / n;
   for (let i = 0; i < n; i++) {
     const m = (i + .5) * width;
-    const point = (k, z, r) => f(m + r * Math.cos(k * Math.PI / 6), z, .182 + r * Math.sin(k * Math.PI / 6));
-    for (let k = 0; k < 6; k++) {
+    const point = (k, z, r) => f(m + r * Math.cos(k * Math.PI / 5), z, .182 + r * Math.sin(k * Math.PI / 5));
+    for (let k = 0; k < 5; k++) {
       const a = point(k, 101.45, .19), b = point(k + 1, 101.45, .19), c = point(k, 101.65, .207), d = point(k + 1, 101.65, .207);
       F.tri(f(m, 101.265, .185), b, a, trim).quad(b, a, c, d, trim).tri(d, c, f(m, 101.775, .211), trim);
     }
@@ -426,7 +466,7 @@ function tower(F, s) {
     F.fine(() => eggs(F, f));
     for (const x of [.29, f.l / 2, f.l - .29]) {
       F.block(f, x - .29, 103.32, x + .29, 104.38, -.1, .37, trim);
-      if (x !== f.l / 2) F.fine(() => { for (const e of [-1, 1]) roll(F, f, x + e * .14, 103.88, .175, .36, .53, relief, e, { back: false }); });
+      if (x !== f.l / 2) F.fine(() => { for (const e of [-1, 1]) roll(F, f, x + e * .14, 103.88, .175, .36, .53, relief, e, { back: false, n: 10, turns: 1 }); });
     }
     F.fine(() => {
       for (const z of [104.09, 104.38]) F.bar(f, .16, z, f.l - .16, z + .043, -.13, -.07, iron);
@@ -456,7 +496,7 @@ export function build(s) {
   s.solid(outline, ROOF).solid(attic, 91.92).solid(shaft, 103.8);
   for (const x of [4.2, M, 18.6]) s.lamp(...pt(x, -1.35), 36.21, 3.5, { reach: 7, power: .48, glow: false });
   visited(s, pt(M, 5.1), 205, [lighting]);
-  hands(s, faces.map((f) => [f, f.l / 2, DIAL, R, .33]), iron, { reach: 210, tube: wire });
+  hands(s, faces.map((f) => [f, f.l / 2, DIAL, R, .33]), iron, { reach: 210, tube: ember, stripe: blue });
   const draw = (site, part) => { const F = new Front(site, part); offices(F); returns(F); street(F, site); tower(F, site); F.done(); };
   later(s, [{ at: [at.x, at.y, 69], r: 46, far, near: (d) => draw(d, 'main'), fine: (d) => draw(d, 'fine') }], { from: 410 });
 }
