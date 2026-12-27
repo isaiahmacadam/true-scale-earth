@@ -7,7 +7,7 @@ import { Autopilot } from '../src/play/autopilot.js';
 import { Meets } from '../src/play/meets.js';
 import { Rider } from '../src/play/rider.js';
 import { Swim } from '../src/play/swim.js';
-import { stands } from '../src/play/resume.js';
+import { resume, stands } from '../src/play/resume.js';
 import { VEHICLES } from '../src/play/vehicles.js';
 import { Skyline } from '../src/world/skyline.js';
 import { KEEL, slide, strikes } from '../src/play/contact.js';
@@ -123,4 +123,15 @@ test('a seaplane already touching a trunk can taxi away, but cannot go deeper in
   r.city.near = () => [{ cars: [], trees: [-899, -805, 5, 25, 4, 1] }];
   slide(r, r.fl, 1 / 60, { ...KEYS, go: 1 }, 30);
   assert.equal(r.x, -900);
+});
+
+test('a walker can reload at the exact point of contact with a trunk', () => {
+  const r = rider([0, 0, 5, 18, 4, 6]), garage = { land: 'bike', rides: {}, show() {} };
+  r.walk = true; move(r, 1, 120);
+  const { x, y, z, a } = r;
+  assert.ok(Math.abs(x + .86) < 1e-6);
+  assert.ok(!stands(r, x + .01, y, z));
+  r.place(-8, 0);
+  assert.equal(resume(r, garage, {}, { kind: 'walk', x, y, z, a }), 'same');
+  assert.deepEqual([r.x, r.y], [x, y]);
 });
