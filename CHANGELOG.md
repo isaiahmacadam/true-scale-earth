@@ -27,6 +27,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Buildings you leave behind free up colours for the next neighbourhood.
 - Far views are easier for phones to draw: distant suburbs and the open sea take fewer steps.
 - Distant houses no longer appear or vanish in whole groups as you move. With lighter graphics, some other houses stand there than before: those that look larger from the city centre.
+- The ground no longer splits along straight lines, as it did in the lawn and the bike path beside the marina at Coal Harbour.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.
