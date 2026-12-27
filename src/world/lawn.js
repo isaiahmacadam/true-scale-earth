@@ -157,7 +157,7 @@ export class Lawn {
   static surface(how = MOWN, far = { value: REACH }, press = { value: new THREE.Vector3() }) {
     const { full } = how, fine = how === LUSH; return patch(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: .8 }), {
       key: 'lawn' + full, uniforms: { ...SHORE, ...TURF_AT, uFar: far, uPress: press }, vBegin: true, shadowAt: 'vW + vec3(0., .6, 0.)',
-      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform float uFar; uniform vec3 uPress; varying vec3 vBlade, vHue; varying vec4 vOpen;\n${SURF}\n${TURF}`,
+      vPars: `attribute vec4 of, cell; attribute vec2 lie; uniform sampler2D uLitter; uniform vec4 uLitterAt; uniform float uFar; uniform vec3 uPress; varying vec3 vBlade, vHue; varying vec4 vOpen;\n${SURF}\n${TURF}`,
       // a blade turns its flat side to the eye and is never thinner than a dot of the picture, so that it doesn't flicker
       vMain: `float turn_ = cell.w; vec2 o_ = position.xz; o_ = mat2(cos(turn_), sin(turn_), -sin(turn_), cos(turn_)) * o_; vec3 root_ = vec3(cell.x + o_.x, cell.z + dot(o_, lie), -cell.y - o_.y); vec2 p_ = vec2(root_.x, -root_.z); vec3 to_ = root_ - cameraPosition; float dist_ = length(to_);
         float rank_ = of.w, left_ = pow(${full.toFixed(1)} / max(dist_, ${full.toFixed(1)}), 1.45) * 1.02; if (rank_ > left_ || dist_ > uFar) ${NONE}      // about a third of all blades are none, and those are done here

@@ -36,6 +36,20 @@ float lawnAt(vec2 a){
   return mix(mix(quarter(m, x, y), quarter(m, x + 1, y), fract(f.x)),
              mix(quarter(m, x, y + 1), quarter(m, x + 1, y + 1), fract(f.x)), fract(f.y));
 }
+// Trails are laid over the mapped ground. Ground, blades and flowers must use the same noise at their edges.
+vec4 trailAt(vec2 p){
+  vec2 a = (p - uLitterAt.xy) * uLitterAt.z + .5;
+  if (mod(uLitterAt.w, 4.) < 1.5 || min(a.x, a.y) <= .01 || max(a.x, a.y) >= .99) return vec4(-4., 0., 0., 0.);
+  vec4 w = textureLod(uLitter, vec2(a.x, (a.y + 2.) / ${layers}), 0.);
+  w.x = w.x * 8. - 4.;
+  return w;
+}
+float trailEdge(vec2 p, float d){
+  return d + (hfbm(p * .55) - .5) * .8 + (hnoise(p * 2.9) - .5) * .4 + (hnoise(p * 11.) - .5) * .18;
+}
+float trailSoil(vec2 p, float d){
+  return smoothstep(-1.1, 0., d) * smoothstep(.35, .6, hnoise(p * 3.3) * .6 + hnoise(p * 13.) * .4) * .8;
+}
 vec3 paths(vec2 p, out vec2 edge, out float grass){
   grass = 0.;
   edge = vec2(0.); vec2 a = (p - uTurfAt.xy) * uTurfAt.z + .5; float on_ = uTurfAt.w * (1. - smoothstep(.4, .5, max(abs(a.x - .5), abs(a.y - .5))));
@@ -57,6 +71,14 @@ vec3 paths(vec2 p, out vec2 edge){ float grass; return paths(p, edge, grass); }
 // A root needs lawn at all four surrounding samples. A missing map or a deck is never a lawn.
 vec3 paths(vec2 p){
   vec2 edge; float grass; vec3 t = paths(p, edge, grass);
+  if (!uQuarters || grass == 1.) {
+    float d = trailAt(p).x;
+    // The edge wanders by at most .69 m. Keep roots off the trail and the bare patches on its shoulder.
+    if (d > -1.8) {
+      d = trailEdge(p, d);
+      if (d > 0. || trailSoil(p, d) >= .4) return vec3(.9, 0., 0.);
+    }
+  }
   return uQuarters && grass < 1. ? vec3(.9, 0., 0.) : t;
 }
 float pavingAt(vec2 p){ vec2 edge; return paths(p, edge).x; }
