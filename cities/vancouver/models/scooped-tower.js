@@ -4,8 +4,9 @@
 // aluminium and glass, inside the curves lie long balconies with wood, and at the foot slanted beams shelter an open court with moss.
 // Outline: the City's building map. Height 133.1 m and 43 storeys: Skyscraper Center, Azure. The curves are measured by us on one open photo
 // of August 2023 taken from the north-west (straight uprights, so heights are true to about 2 m), the far sides follow from the
-// architect's "diagonally symmetrical" (Azure). It is newer than the 2016 laser scan. Estimated: panels, windows, balconies' depth,
-// the court, the shops and lobbies, colours of the wood, night lighting.
+// architect's "diagonally symmetrical" (Azure). The same photo (Henry Burrows, 11 August 2023, CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Alberni_Skyscraper_in_Vancouver.jpg)
+// shows how panels and balconies meet: no frame, the panels stop short of the curve on every storey, the floor goes on to a thin pale point, mesh screens stand beside it. It is newer than the 2016 laser scan. Estimated: panels, windows, balconies' depth,
+// the court, the shops and lobbies, the fins, how far the panels stop short (measured by eye), night lighting.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
 import { Front, frame, inset, near, pick, rnd } from '../../../src/world/front.js';
@@ -19,7 +20,7 @@ const EAST = [[0, 37], [5, 33.5], [10, 28.5], [15, 23], [22, 15], [30, 9], [36, 
 const look = (t, z) => { const n = t.length; if (z <= t[0][0]) return t[0][1]; if (z >= t[n - 1][0]) return t[n - 1][1]; const i = t.findIndex((q) => q[0] > z), [p, q] = [t[i - 1], t[i]], m = (j) => j < 1 || j > n - 2 ? (t[Math.min(n - 1, j + 1)][1] - t[Math.max(0, j - 1)][1]) / (t[Math.min(n - 1, j + 1)][0] - t[Math.max(0, j - 1)][0]) : (t[j + 1][1] - t[j - 1][1]) / (t[j + 1][0] - t[j - 1][0]), d = q[0] - p[0], u = (z - p[0]) / d; return p[1] * (1 + 2 * u) * (1 - u) ** 2 + m(i - 1) * d * u * (1 - u) ** 2 + q[1] * u * u * (3 - 2 * u) + m(i) * d * u * u * (u - 1); };
 const east = (z) => Math.min(37, look(EAST, z)), west = (z) => Math.min(37, look(WEST, z));
 
-const back = { c: '#4a4e50', r: .6 }, slab = { c: '#d3d2cc', r: .7 }, wood = { c: '#8a6440', r: .7, finish: FINISH.slats, glow: .05 }, deck = { c: '#a9a59c', r: .9 }, rail = { c: '#9fb2b6', r: .06, m: .2 }, tar = { c: '#93928e', r: 1 }, beam = { c: '#dedcd5', r: .6, glow: .02 }, moss = { c: '#54692f', r: 1, finish: FINISH.meadow }, stone = { c: '#a19d95', r: .85, finish: FINISH.slabs }, dark = { c: '#2a2d2f', r: .5 }, black = { c: '#121314', r: .15 };
+const back = { c: '#4a4e50', r: .6 }, slab = { c: '#d3d2cc', r: .7 }, wood = { c: '#8a6440', r: .7, finish: FINISH.slats, glow: .05 }, under = { c: '#9a8465', r: .7, finish: FINISH.strips, run: Math.atan2(A[1] + 2 * B[1], A[0] + 2 * B[0]), glow: .05 }, mesh = { c: '#99958b', r: .5, m: .2 }, deck = { c: '#a9a59c', r: .9 }, rail = { c: '#9fb2b6', r: .06, m: .2 }, tar = { c: '#93928e', r: 1 }, beam = { c: '#dedcd5', r: .6, glow: .02 }, moss = { c: '#54692f', r: 1, finish: FINISH.meadow }, stone = { c: '#a19d95', r: .85, finish: FINISH.slabs }, dark = { c: '#2a2d2f', r: .5 }, black = { c: '#121314', r: .15 };
 const skin = [{ c: '#8f8f82', r: .1, m: .3, glow: .2 }, { c: '#f0f1ec', r: .35, m: .15 }, { c: '#bcbfbb', r: .32, m: .35 }, { c: '#aeb1ae', r: .32, m: .4 }, { c: '#cfd0ca', r: .32, m: .3 }, { c: '#a2a6a3', r: .3, m: .4 }, { c: '#879194', r: .08, m: .5 }, { c: '#b5b5ac', r: .32, m: .35 }], inner = [{ c: '#8f7f5e', r: .1, m: .15, glow: .25 }, { c: '#56605f', r: .08, m: .4 }, { c: '#465050', r: .08, m: .4 }, { c: '#3a4343', r: .08, m: .4 }], hall = [{ c: '#6d6149', r: .1, m: .15, glow: .4 }, { c: '#4a4f4d', r: .1, m: .3 }];
 
 export const at = { x: -744, y: 576, radius: 32 };
@@ -32,13 +33,15 @@ function plate(z) {
   }
   return q.filter((p, i) => { const n = q[(i + 1) % q.length]; return Math.hypot(n[0] - p[0], n[1] - p[1]) > .05; });
 }
-// how far c lies along the line from p to n, and the piece of an outline within d metres of its side j: all of it, its back edge, and what it has of the other sides
-const onto = (p, n, c) => ((c[0] - p[0]) * (n[0] - p[0]) + (c[1] - p[1]) * (n[1] - p[1])) / Math.hypot(n[0] - p[0], n[1] - p[1]);
-function strip(q, j, d) {
-  const o = q.map((_, i) => q[(i + j) % q.length]), [p, n] = o, l = Math.hypot(n[0] - p[0], n[1] - p[1]), deep = (c) => ((n[0] - p[0]) * (c[1] - p[1]) - (n[1] - p[1]) * (c[0] - p[0])) / l, all = [], back = [], ends = [];
-  o.forEach((c, i) => { const g = o[(i + 1) % o.length], u = deep(c), v = deep(g), cut = () => { const t = (d - u) / (v - u), k = [c[0] + (g[0] - c[0]) * t, c[1] + (g[1] - c[1]) * t]; back.push(k); return k; }, a = u <= d ? c : v < d ? cut() : null, b = v <= d ? g : u < d ? cut() : null; if (a) all.push(a); if (a && b && b !== g) all.push(b); if (a && b && i) ends.push([a, b]); });
-  return { all, back: [back[1], back[0]], ends };
+// how far c lies along the line from p to n, and how deep behind it
+const onto = (p, n, c) => ((c[0] - p[0]) * (n[0] - p[0]) + (c[1] - p[1]) * (n[1] - p[1])) / Math.hypot(n[0] - p[0], n[1] - p[1]), behind = (p, n, c) => ((n[0] - p[0]) * (c[1] - p[1]) - (n[1] - p[1]) * (c[0] - p[0])) / Math.hypot(n[0] - p[0], n[1] - p[1]);
+// the piece of an outline that lies between two depths behind its side j: all of it, the ends of its back edge, and what it has of the other sides
+function strip(q, j, from, to) {
+  const p = q[j], n = q[(j + 1) % q.length], cut = (l, d, k) => l.flatMap((c, i) => { const g = l[(i + 1) % l.length], u = (behind(p, n, c) - d) * k, v = (behind(p, n, g) - d) * k, t = u / (u - v); return [...(u <= 1e-6 ? [c] : []), ...(u < -1e-6 && v > 1e-6 || u > 1e-6 && v < -1e-6 ? [[c[0] + (g[0] - c[0]) * t, c[1] + (g[1] - c[1]) * t]] : [])]; });
+  const near = cut(q.map((_, i) => q[(i + j) % q.length]), to, 1), back = near.filter((c) => behind(p, n, c) > to - 1e-6), i = near.indexOf(back[0]);
+  return { all: from ? cut(near, from, -1) : near, back: [back.at(-1), back[0]], ends: [near.slice(1, i + 1), [...near.slice(i + 1), p]] };
 }
+const curved = (side) => side === 'east' || side === 'west', SHORT = .85, short = (l) => Math.min(SHORT, l * .2);      // the panels stop this far from the scoop
 const body = (z) => plate(Math.max(z, OPEN * H + .01));      // the lowest storeys stand back behind the beams
 
 export function build(s) {
@@ -51,25 +54,34 @@ function tower(F) {
   for (let i = 0; i < FLOORS; i++) {
     const h = i * H, z = G + h, t = z + H, q = body(h + H * .5), up = i < FLOORS - 1 ? body(h + H * 1.5) : [], sides = (l) => l.filter((p) => p[2] === 'east' || p[2] === 'west').map((p) => p[2]);
     q.forEach((p, j) => {
-      const n = q[(j + 1) % q.length], side = p[2], f = frame(pt(p), pt(n)), cut = side === 'east' || side === 'west'; if (i < (LOW[side] || 0)) return;
+      const n = q[(j + 1) % q.length], side = p[2], f = frame(pt(p), pt(n)), cut = curved(side); if (i < (LOW[side] || 0)) return;
       if (cut) {      // a balcony along the scoop: glass far back, a pale slab with wood below, a railing, upright fins of wood
         // everything in it is cut out of the plan of its own storey, so a floor, a ceiling or a fin ends where the straight sides do
-        const D = 2.6, E = 4.6, R = D - .4, lid = t - .3, plan = q.map(pt), level = (d, z, st, face) => F.flat(strip(plan, j, d).all.map(([x, y]) => [x, y, z]), st, face);      // E: the storey above may reach out further
-        F.rect(f, 0, z - .3, f.l, z, 0, slab); level(D, z, deck, true); level(E, z - .3, wood, false); if (!up.some((c) => c[2] === side)) { level(D, lid, wood, false); F.rect(f, 0, lid, f.l, t, 0, slab); }
-        const r = strip(plan, j, R), [u0, u1] = r.back.map((c) => onto(pt(p), pt(n), c)), m = Math.max(1, Math.round((u1 - u0) / 3)), e = (u1 - u0) / m, room = (u, d) => u > u0 * d / R + .1 && u < f.l + (u1 - f.l) * d / R - .1;
-        for (let k = 0; k < m; k++) { const u = u0 + k * e; F.rect(f, u, z, u + e, lid, -R, pick(inner, .28, i, k, side.length)); if (k % 2 && [.5, R].every((d) => room(u - .06, d) && room(u + .06, d))) F.block(f, u - .06, z, u + .06, lid, -R, -.5, wood, { top: false, under: false }); }
+        const E = 4.6, D = 2.6, R = 2.2, T = 1.2, plan = q.map(pt), [a, c] = [plan[j], plan[(j + 1) % q.length]], EDGE = i > (LOW[side] || 0) ? .06 : .3, thick = (d) => EDGE + (.3 - EDGE) * Math.min(1, d / T);
+        const level = (from, to, z, st, face) => F.flat(strip(plan, j, from, to).all.map(([x, y]) => [x, y, z(behind(a, c, [x, y]))]), st, face), floor = (z, deep) => { level(0, T, (d) => z - thick(d), under, false); level(T, deep, () => z - .3, under, false); F.rect(f, 0, z - EDGE, f.l, z, 0, slab); };
+        floor(z, E); level(0, D, () => z, deck, true); if (!up.some((c) => c[2] === side)) floor(t, D);      // E: the storey above may reach out further
+        const r = strip(plan, j, 0, R), [u0, u1] = r.back.map((g) => onto(a, c, g)), m = Math.max(1, Math.round((u1 - u0) / 3)), e = (u1 - u0) / m, room = (u, d) => u > u0 * d / R + .1 && u < f.l + (u1 - f.l) * d / R - .1;
+        for (let k = 0; k < m; k++) { const u = u0 + k * e; F.rect(f, u, z, u + e, t, -R, pick(inner, .28, i, k, side.length)); if (k % 2 && [T, R].every((d) => room(u - .06, d) && room(u + .06, d))) F.block(f, u - .06, z, u + .06, t - .3, -R, -T, wood, { top: false, under: false }); }
         F.block(f, .1, z + .06, f.l - .1, z + 1.1, -.12, -.05, rail, { back: true, under: false });
-        // the straight sides end at the scoop in a pale edge, and have an inner face behind it
-        const hall = inset(plan, .06), o = (j + 1) % q.length, edge = (c, g) => .06 / Math.abs(Math.sin(Math.atan2(g[1] - c[1], g[0] - c[0]) - f.a)), w0 = edge(plan[j], plan.at(j - 1)), w1 = edge(plan[o], plan[(o + 1) % q.length]); hall[j] = f(w0, z).slice(0, 2); hall[o] = f(f.l - w1, z).slice(0, 2);
-        F.rect(f, 0, z, w0, t, 0, slab).rect(f, f.l - w1, z, f.l, t, 0, slab); for (const [c, g] of strip(hall, j, R).ends) F.quad([...g, z], [...c, z], [...c, t], [...g, t], slab);
+        // the inner faces of the straight sides, from where their panels stop
+        const hall = strip(inset(plan, .06), j, 0, R - .06).ends, [first, last] = [(j + 1) % q.length, (j + q.length - 1) % q.length].map((k) => frame(plan[k], plan[(k + 1) % q.length])), s0 = short(first.l), s1 = short(last.l); hall[0][0] = first(s0, 0, -.06).slice(0, 2); hall[1][hall[1].length - 1] = last(last.l - s1, 0, -.06).slice(0, 2);
+        for (const l of hall) l.slice(1).forEach((g, k) => F.quad([...g, z], [...l[k], z], [...l[k], t], [...g, t], slab));
+        for (const [w, u, v, s] of [[first, 0, s0, s0], [last, last.l, last.l - s1, s1]]) { const under = z - thick(behind(a, c, w(v, 0))), q = [w(u, z - EDGE), w(v, under), w(v, z), w(u, z)]; F.quad(...(u ? q.reverse() : q), slab).block(w, Math.min(u, v), z + .06, Math.max(u, v), z + 1.1, -.12, -.05, rail, { back: true, under: false }).quad(...(u ? [w(v, z, 0), w(v, z, -.06), w(v, t, -.06), w(v, t, 0)] : [w(v, z, -.06), w(v, z, 0), w(v, t, 0), w(v, t, -.06)]), slab); }
       } else {      // a straight side: panels in columns that are shifted against each other, over a dark ground
-        F.rect(f, 0, z, f.l, t, 0, back); const along = (c) => side === 'nw' ? c[0] : side === 'sw' ? c[1] : side === 'se' ? LA - c[0] : LB - c[1], from = along(p), w = 1.22, o = up.findIndex((c) => c[2] === side), above = o < 0 ? [0, 0] : [along(up[o]), along(up[(o + 1) % up.length])];
-        for (let k = Math.ceil(from / w - .4); (k + 1) * w - from < f.l + .5; k++) { const r = rnd(i, k, side.charCodeAt(0) + side.charCodeAt(1) * 3), a = Math.max(0, k * w - from), b = Math.min(f.l, (k + 1) * w - from), y = k % 2 ? H * .42 : 0; if (b - a < .3) continue; if (r > .97) { F.rect(f, a, z + .1, b, t - .1, .06, dark); continue; } const d = r > .5 ? .1 : .17, l = z + y + .03, u = Math.min(TOP, from + a > above[0] - .1 && from + b < above[1] + .1 ? t + y : t) - .03; F.rect(f, a + .03, l, b - .03, u, d, i > FLOORS - 4 && side === 'nw' && k < 4 ? skin[6] : pick(skin, .1, i, k, side.length + side.charCodeAt(0))); if (a < .35) F.quad(f(a + .03, l, 0), f(a + .03, l, d), f(a + .03, u, d), f(a + .03, u, 0), skin[3]); if (b > f.l - .35) F.quad(f(b - .03, l, d), f(b - .03, l, 0), f(b - .03, u, 0), f(b - .03, u, d), skin[3]); }
+        // the panels hang down over the storey below and reach up into the next one, where those are as wide; beside a balcony stand screens of mesh
+        const along = (c) => side === 'nw' ? c[0] : side === 'sw' ? c[1] : side === 'se' ? LA - c[0] : LB - c[1], span = (q) => { const o = q.findIndex((c) => c[2] === side); if (o < 0) return [0, 0]; const [a, b] = [along(q[o]), along(q[(o + 1) % q.length])], s = short(b - a); return [curved(q.at(o - 1)[2]) ? a + s : a, curved(q[(o + 1) % q.length][2]) ? b - s : b]; };
+        const from = along(p), [lo, hi] = span(q).map((v) => v - from), above = span(up), below = i > LOW[side] ? span(body(h - H * .5)) : [0, 0], w = 1.22, over = ([u, v], a, b) => from + a > u - .1 && from + b < v + .1, ends = [curved(q.at(j - 1)[2]), curved(n[2])]; F.rect(f, lo, z, hi, t, 0, back);
+        for (let k = Math.ceil((from + lo) / w - .8); k * w - from < hi - .3; k++) {
+          const r = rnd(i, k, side.charCodeAt(0) + side.charCodeAt(1) * 3), a = Math.max(lo, k * w - from), b = Math.min(hi, (k + 1) * w - from), y = k % 2 ? H * .42 : 0; if (b - a < .3) continue; if (r > .97) { F.rect(f, a, z + .1, b, t - .1, .06, dark); continue; }
+          const d = r > .5 ? .1 : .17, l = z + (over(below, a, b) ? y : 0) + .03, u = Math.min(TOP, over(above, a, b) ? t + y : t) - .03, screen = (ends[0] && a < lo + 1.3 || ends[1] && b > hi - 1.3) && rnd(i, k, 5) < .8;
+          F.rect(f, a + .03, l, b - .03, u, d, screen ? mesh : i > FLOORS - 4 && side === 'nw' && k < 4 ? skin[6] : pick(skin, .1, i, k, side.length + side.charCodeAt(0)));
+          if (!over(above, a, b)) F.quad(f(a + .03, u, d), f(b - .03, u, d), f(b - .03, u, 0), f(a + .03, u, 0), skin[3]); if (!over(below, a, b)) F.quad(f(a + .03, l, 0), f(b - .03, l, 0), f(b - .03, l, d), f(a + .03, l, d), skin[3]);
+          if (a < lo + .35) F.quad(f(a + .03, l, 0), f(a + .03, l, d), f(a + .03, u, d), f(a + .03, u, 0), skin[3]); if (b > hi - .35) F.quad(f(b - .03, l, d), f(b - .03, l, 0), f(b - .03, u, 0), f(b - .03, u, d), skin[3]);
+        }
       }
     });
-    // where a storey reaches further out than the one below it, its underside shows; where it steps back, its roof
-    if (i === OPEN) F.flat(q.map((p) => P(p, z - .3)), wood, false);
-    if (up.length && sides(q).some((k) => !sides(up).includes(k))) F.flat(up.map((p) => P(p, t)), wood, false); if (up.length && sides(up).some((k) => !sides(q).includes(k))) F.flat(q.map((p) => P(p, t - .08)), deck);
+    // where a storey reaches further out than the one below it, its underside shows; where it steps back, its roof. Both lie inside the floor between them
+    if (up.length && sides(q).some((k) => !sides(up).includes(k))) F.flat(up.map((p) => P(p, t - .03)), under, false); if (up.length && sides(up).some((k) => !sides(q).includes(k))) F.flat(q.map((p) => P(p, t - .05)), deck);
   }
   const r = body(133), o = r.map(pt); F.flat(r.map((p) => P(p, TOP)), tar).parapet(o, TOP, TOP + 1.2, slab, back); o.forEach((p, i) => F.rect(frame(p, o[(i + 1) % o.length]), 0, TOP, Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]), TOP + 1.2, 0, r[i][2] === 'west' ? slab : skin[3]));
   F.prism([[7, 12], [17, 12], [22, 25], [12, 25]].map(pt), TOP, TOP + 3.2, skin[5], tar);
