@@ -12,7 +12,7 @@ import { checkBent, sayBent } from './check-bent.mjs';
 import { checkWalls } from './check-walls.mjs';
 import { checkHanging, sayHanging } from './check-hanging.mjs';
 import { checkBelow, sayBelow } from './check-below.mjs'; import { checkColumns, sayColumn } from './check-columns.mjs';
-import { checkSlits } from './check-slits.mjs';
+import { checkSlits } from './check-slits.mjs'; import { checkPoking, sayPoking } from './check-poking.mjs';
 import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkBalconies, sayBalcony } from './check-balconies.mjs';
@@ -125,6 +125,7 @@ export const JOBS = {
   },
   async slits(city) {
     const slit = (await checkSlits(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a new slit between two walls`, slit.length, 0); for (const r of slit) console.log(`      ${r.name}: ${r.spots.length} slits, ${r.may} may; at ${r.spots.map((o) => o.at.map((q) => q.toFixed(0)).join(', ')).join('; ')}`);
+    const poke = (await checkPoking(city)).filter((r) => r.spots.length > r.may); atMost(`${city} landmarks with a part that comes out through their own wall`, poke.length, 0); for (const r of poke) console.log(`      ${sayPoking(r)}`);
   },
   async roofs(city) {
     const LIMIT = limitsOf(city); const { parts, spots } = await checkRoofs(city); atMost(`${city} roofs with a hole or a gap above the walls, of ${parts}`, spots.length, LIMIT.roofs); for (const r of spots.slice(0, 10)) console.log(`      ${sayRoof(r)}`);

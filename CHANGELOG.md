@@ -5,6 +5,7 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 ## Next
 
 - Nobody sits in the helicopter and the seaplane any more: you are the pilot. Through the glass you see the controls, the seats and a headset on its hook.
+- Wooden balcony ceilings no longer stick out through the panels of the scooped tower on Alberni Street.
 - On a small laptop the settings fit the window, and Time and weather needs less scrolling.
 - New under Settings, More: experimental settings, with XUltra graphics, chaotic streets and a longer view. They are off until you turn them on, and can make the game very slow. Sliders set how far you see, the wind and the rain. Phones get only the sliders.
 - Tent edges, steps and marina roofs stay steady as you move, and grass no longer sweeps across sidewalks as you fly.
