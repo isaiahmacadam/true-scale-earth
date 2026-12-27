@@ -71,17 +71,21 @@ function crossings(sky, t, man, note) {
   const floors = t.floors, r = new Rider({ man, near: () => [], wallsNear: () => [], version: 1 }, t); r.sky = sky; r.swim = new Swim(r);
   const keys = { go: 1, turn: 0 };
   for (const l of sky.ponds) {
-    const [x0, y0, x1, y1] = l.b, p = l.p; let longest = 0, left, right, y;
+    const [x0, y0, x1, y1] = l.b, p = l.p; let longest = 0, left, right, y, dry = false;
     t.floors = floors.filter((f) => f.x0 <= x1 + 4 && f.y0 <= y1 + 4 && f.x1 >= x0 - 4 && f.y1 >= y0 - 4);
     for (let row = 0; row < 21; row++) {
       const v = y0 + (y1 - y0) * (row + .5) / 21, hits = [];
       for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > v) !== (p[j + 1] > v)) hits.push(p[i] + (p[j] - p[i]) * (v - p[i + 1]) / (p[j + 1] - p[i + 1]));
       hits.sort((a, b) => a - b);
-      for (let i = 1; i < hits.length; i += 2) if (hits[i] - hits[i - 1] > longest) {
+      for (let i = 1; i < hits.length; i += 2) if (!dry || hits[i] - hits[i - 1] > longest) {
         const mid = (hits[i - 1] + hits[i]) / 2;
         const built = t.surface(mid, v, Infinity, true);
-        if (built >= l.z && built !== t.ponds?.at(mid, v)) continue;
-        left = hits[i - 1]; right = hits[i]; longest = right - left; y = v;
+        if (sky.ford(l, mid, v) || built >= l.z && built !== t.ponds?.at(mid, v)) continue;
+        // Two outlines may share an edge. A start in the next pond tests that pond's
+        // depth instead of the approach from land. Prefer a span with two dry banks.
+        const banks = sky.lake(hits[i - 1] - .5, v, sky.ponds) === null && sky.lake(hits[i] + .5, v, sky.ponds) === null;
+        if (!banks && (dry || hits[i] - hits[i - 1] <= longest)) continue;
+        left = hits[i - 1]; right = hits[i]; longest = right - left; y = v; dry = banks;
       }
     }
     if (!longest) { note('untested', x0, y0); continue; }
@@ -92,7 +96,7 @@ function crossings(sky, t, man, note) {
       for (let i = 0; i < n; i++) {
         const x = left + longest * (i + .5) / n;
         const built = t.surface(x, y, Infinity, true);
-        if (built >= l.z && built !== t.ponds?.at(x, y)) continue;
+        if (sky.ford(l, x, y) || built >= l.z && built !== t.ponds?.at(x, y)) continue;
         wet = true; r.lost = null; r.walk = walk; r.place(x, y); r.good = [left - 1, y, 0]; r.a = 0; r.update(1 / 60, keys);
         if (!safe() && !failed) { note(kind, x, y); failed = true; }
       }
@@ -111,21 +115,23 @@ function crossings(sky, t, man, note) {
 
 // Follow every forest trail, named walk and timber bridge, including the gaps cut out
 // of water outlines for fords. Check the tops of the landing platforms as well.
-function footways(trails, sky, note) {
-  if (!trails) return;
+function footways(trails, net, streets, sky, note) {
   const check = (x, y) => {
     if (sky.pond(x, y, Infinity) !== null) note('path in water', x, y);
   };
   function follow(line) {
-    for (let i = 1; i < line.length; i++) {
-      const [x, y] = line[i - 1], dx = line[i][0] - x, dy = line[i][1] - y, n = Math.ceil(Math.hypot(dx, dy) * 2);
+    for (let i = 2; i < line.length; i += 2) {
+      const x = line[i - 2], y = line[i - 1], dx = line[i] - x, dy = line[i + 1] - y, n = Math.ceil(Math.hypot(dx, dy) * 2);
       for (let j = 0; j < n; j++) check(x + dx * j / n, y + dy * j / n);
     }
-    check(...line.at(-1));
+    check(line.at(-2), line.at(-1));
   }
-  for (const l of [...trails.lines, ...trails.walks]) follow(l.p);
+  for (const w of net.walks) follow(w.line.p);
+  for (const p of streets.ways) follow(p);
+  if (!trails) return;
+  for (const l of [...trails.lines, ...trails.walks]) follow(l.p.flat());
   for (const q of trails.things) {
-    if (q.kind === 'bridge') follow(q.line);
+    if (q.kind === 'bridge') follow(q.line.flat());
     if (q.kind === 'deck') check(...q.at);
   }
 }
@@ -144,7 +150,8 @@ export async function checkTrunks(city) {
   if (trails) stand(whole(lay(trails, { terrain: t, water: afloat(lakesOf(man)) })), { terrain: t, city: { addWalls() {} } });
   const tree = new Float32Array(6), tile = { trees: tree, cars: [] }, world = { man, trees: { every: true }, near: () => [tile], wallsNear: () => [] };
   const r = new Rider(world, { surface: () => 0 }), swaps = extra.filter((p) => p[6]), faults = {}, counts = {};
-  const net = new Network(raw('network.bin')), paths = routes(net, new Streets(raw('streets.bin')), man, trails);
+  const net = new Network(raw('network.bin')), streets = new Streets(raw('streets.bin')), paths = routes(net, streets, man, trails);
+  sky.fords(streets.ways); sky.fords(net.walks);
   const note = (k, x, y) => { counts[k] = (counts[k] || 0) + 1; if (counts[k] <= 5 || !['other', 'listed', 'optional', 'young', 'sampled'].includes(k)) (faults[k] ||= []).push([+x.toFixed(2), +y.toFixed(2)]); };
   function probe(x, y, h, w, k) {
     if (h < 2 || w < .8) return note('young', x, y);
@@ -192,7 +199,7 @@ export async function checkTrunks(city) {
   }
   for (const p of extra) probe(...p);
   crossings(sky, t, man, note);
-  footways(trails, sky, note);
+  footways(trails, net, streets, sky, note);
   const errors = ['through', 'hidden', 'blocked', 'path in water', 'walk', 'ride', 'walk entry', 'ride entry', 'untested'].filter((k) => counts[k]);
   return { counts, faults, errors };
 }

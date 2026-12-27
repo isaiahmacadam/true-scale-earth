@@ -145,3 +145,18 @@ test('walkers swim past the lake edge even over a high grid, wheels stay on the 
     else { assert.ok(r.lost?.wet && !r.swim.on && !r.walk); }
   }
 });
+
+test('automatic rides and walks cross a mapped path in a pond, with water on both sides', () => {
+  for (const walk of [false, true]) {
+    const r = rider(), path = [-5, 0, 55, 0], line = new Line(new Float32Array(path));
+    r.sky.fords(walk ? [{ line }] : [path]);
+    assert.equal(r.sky.pond(25, 1.1, 6), null);
+    for (const y of [-1.3, 1.3]) assert.equal(r.sky.pond(25, y, 6), 5.22);
+    r.walk = walk; r.swim = new Swim(r); r.place(-5, 0); r.good = [-5, 0, 0];
+    const p = new Autopilot(r, { quays: [] }, {}, { clock: 0 }), keys = { glance: [0, 0] };
+    p.start(); p.way = p.road = line; p.s = 0; p.last = { quay: true };
+    for (let i = 0; i < 1200 && r.x < 42 && !r.lost; i++) { p.drive(1 / 30, keys); r.update(1 / 30, keys); }
+    assert.ok(r.x >= 42 && !r.lost && !r.swim.on && !p.tries);
+    r.t.deck = () => 12; assert.equal(r.sky.pond(25, 0, 6), 5.22);
+  }
+});
