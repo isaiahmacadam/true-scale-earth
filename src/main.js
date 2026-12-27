@@ -262,7 +262,7 @@ async function main() {
   function home() { const was = tour?.shot; tour = game.tour = null; if (!was) return ui.fade(0); ui.cut(); city.look(null); relight(); }
   function wander(dt) { if (intro.on || fly?.on || ui.open) return; if (tour.step(dt, (x, y) => city.ready(x, y, 700) === 1)) { relight(tour.when); const { at } = tour.view; city.look([at[0], at[1], Math.max(0, at[2] - 60)]); } ui.fade(tour.dark); }
   // The lightest phones keep the coarse land, so its exposed edge must arrive even without the detailed harbour.
-  room.then(() => Promise.all([import('./world/edge-bank.js'), own('across.json')?.()])).then(async ([{ edgeBank }, coast]) => {
+  room.then(() => Promise.all([import('./world/edge-bank.js'), spare ? undefined : own('across.json')?.()])).then(async ([{ edgeBank }, coast]) => {
     const bank = edgeBank(man, terrain, early, fs.land, coast?.default.area);
     await renderer.compileAsync(bank, camera, scene).catch(() => {}); scene.add(bank);
   }).catch((e) => console.error('edge bank', e));

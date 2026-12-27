@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as THREE from 'three';
 import { edgeBank } from '../src/world/edge-bank.js';
 
@@ -16,6 +17,28 @@ function rim(height, scale = 1) {
 }
 const sample = () => edgeBank(city, { ground }, rim((x) => x === -50 ? 27 : 23, .25), rim((x) => 4 + x / 50), [-200, 20, 200, 100]);
 const sees = (m, x, y, z, dx, dy) => new THREE.Raycaster(new THREE.Vector3(x, z, -y), new THREE.Vector3(dx, 0, -dy), 0, 2).intersectObject(m).length > 0;
+
+test('the start adds the bank after the streets, including the entire dry edge on phones without the harbour', async () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  const call = main.match(/^  room\.then\(.*?import\('\.\/world\/edge-bank\.js'\)[^]*?^  \}\)\.catch\(.*$/m)?.[0];
+  assert.ok(call, 'the start must load the edge bank');
+  const load = new Function('room, spare, man, terrain, early, fs, own, renderer, camera, scene, edgeBank',
+    'return ' + call.replace("import('./world/edge-bank.js')", 'Promise.resolve({ edgeBank })'));
+  for (const spare of [0, 1, 2]) {
+    const scene = new THREE.Scene(), compiled = [], requests = [];
+    const own = (file) => async () => { requests.push(file); return { default: { area: [-200, 20, 200, 100] } }; };
+    const renderer = { compileAsync: async (m) => { compiled.push(m); } };
+    const { promise, resolve } = Promise.withResolvers();
+    const ready = load(promise, spare, city, { ground }, rim(() => 23), { land: rim(() => city.seaLevel) }, own, renderer, {}, scene, edgeBank);
+    await Promise.resolve(); assert.equal(scene.children.length, 0); assert.equal(requests.length, 0);
+    resolve(); await ready;
+    assert.equal(scene.children.length, 1); const [bank] = scene.children;
+    assert.deepEqual(compiled, [bank]);
+    assert.ok(sees(bank, 0, -51, 12, 0, 1));
+    assert.equal(sees(bank, 0, 51, 12, 0, -1), !!spare);
+    assert.deepEqual(requests, spare ? [] : ['across.json']);
+  }
+});
 
 test('a view under the city is closed on every dry stretch, up to the higher of the ground and its stand-in', () => {
   const m = sample();
