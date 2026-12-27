@@ -88,19 +88,20 @@ function crossings(sky, t, man, note) {
     const n = Math.ceil(longest / .5);
     for (const walk of [false, true]) {
       const kind = walk ? 'walk' : 'ride'; let failed = false, wet = false;
+      const safe = () => walk ? r.swim.afloat || (!sky.swimming.includes(l) && r.lost?.wet) : r.lost?.wet && !r.swim.on;
       for (let i = 0; i < n; i++) {
         const x = left + longest * (i + .5) / n;
         const built = t.surface(x, y, Infinity, true);
         if (built >= l.z && built !== t.ponds?.at(x, y)) continue;
-        wet = true; r.walk = walk; r.place(x, y); r.good = [left - 1, y, 0]; r.a = 0; r.update(1 / 60, keys);
-        if (!r.lost?.wet && !r.swim.afloat && !failed) { note(kind, x, y); failed = true; }
+        wet = true; r.lost = null; r.walk = walk; r.place(x, y); r.good = [left - 1, y, 0]; r.a = 0; r.update(1 / 60, keys);
+        if (!safe() && !failed) { note(kind, x, y); failed = true; }
       }
       if (!wet) note('untested', left, y);
       for (const sign of [1, -1]) {
         const start = sign > 0 ? left - .5 : right + .5;
         r.walk = walk; r.place(start, y); r.a = sign > 0 ? 0 : Math.PI; r.v = 3; r.good = [start, y, r.a]; r.lost = null;
         for (let i = 0; i < 120 && !r.lost && !r.swim.afloat && sign * (r.x - start) < longest + 1; i++) r.update(1 / 30, keys);
-        if (!r.lost?.wet && !r.swim.afloat) note(kind + ' entry', start, y);
+        if (!safe()) note(kind + ' entry', start, y);
       }
     }
     note('sampled', left, y);

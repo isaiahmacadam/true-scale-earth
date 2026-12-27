@@ -17,6 +17,7 @@ export class Skyline {
     this.stood = new Map();
     this.bigW = Math.ceil(w / BIG); this.bigH = Math.ceil(h / BIG); this.big = new Uint8Array(this.bigW * this.bigH); for (let j = 0, i = 0; j < h; j++) for (let k = Math.floor(j / BIG) * this.bigW, t = (j / this.step | 0) * this.tw, q = 0; q < w; q++, i++) { const c = k + (q / BIG | 0), u = Math.max(maps.roof[i], maps.tree[t + (q / this.step | 0)] >> 2); if (u > this.big[c]) this.big[c] = u; }
     this.ponds = (man.lakes || []).map(({ z, p }) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } const X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return { z: z + .22, p, a: Math.abs(a / 2), b: [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] }; }); this.lakes = this.ponds.filter((l) => l.a > 60000);   // big enough to land on
+    this.swimming = this.ponds.filter((l) => l.a > 1500);      // m²: allow a full stroke even where the grid only records the surface
     if (far) this.addFar(far);
     const b = man.boats || []; for (let i = 0; i < b.length; i += 6) this.stamp(b[i], b[i + 1], Math.max(b[i + 3], b[i + 4]) / 2, [3, 13, 6][b[i + 5]] ?? 4);
   }

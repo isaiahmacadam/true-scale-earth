@@ -33,14 +33,21 @@ export class Swim {
     const { sky, t } = this.r; for (const p of pools) if (x > p.b[0] && x < p.b[2] && y > p.b[1] && y < p.b[3] && inside(p.poly, x, y)) return p.z;
     if (sky.surf) { const [wear, away] = beachAt(sky.surf, x, y); if (wear > .02 && away > 0 && t.surface(x, y, sky.sea + 1) < sky.sea) return sky.sea; } return (ponds ? sky.lake?.(x, y, sky.ponds) : null) ?? sky.water(x, y) ?? (t.surface(x, y, sky.sea + 1) < sky.sea ? sky.sea : null);
   }
+  // A lake height grid can follow the surface or the bank. Allow room for the swimmer's
+  // feet in open water without changing the terrain or claiming a surveyed depth.
+  lake(x, y, w) {
+    const { sky } = this.r;
+    return sky.swimming && sky.lake(x, y, sky.swimming) === w && sky.pond(x, y, w) === w;
+  }
   // the ground under it. Off a beach it is as deep as the water looks, not as deep as the map says
-  bed(x, y, w) { const { sky, t } = this.r, g = t.surface(x, y, w + .9); if (!sky.surf || g > w) return g; const [wear, away, deep] = beachAt(sky.surf, x, y); return wear > .02 && away > 0 && w === sky.sea ? max(g, w - deep) : g; }
+  bed(x, y, w) { const { sky, t } = this.r, g = t.surface(x, y, w + .9); if (this.lake(x, y, w)) return min(g, w - SOLES + LOW); if (!sky.surf || g > w) return g; const [wear, away, deep] = beachAt(sky.surf, x, y); return wear > .02 && away > 0 && w === sky.sea ? max(g, w - deep) : g; }
   // how far waves lift the water here
   wave(x, y, w, s = 0) { const { sky } = this.r; return w !== sky.sea ? 0 : sky.surf ? surge(sky.surf, x, y, s) : swell(x, y, sea.t + s); }
 
   // Asked after every step on land: is this water? Then it takes over from there, and the rider is not put back
   enter(dt, pond = null) {
-    const r = this.r; if (this.on || r.raft || (!r.walk && r.spec.move)) return false; const w = pond ?? this.level(r.x, r.y, false); if (w === null || r.z > w + .05) return false; const g = this.bed(r.x, r.y, w), deep = w - g;
+    const r = this.r; if (this.on || r.raft || (!r.walk && (r.spec.move || pond !== null))) return false;
+    const w = pond ?? this.level(r.x, r.y, false); if (w === null || (r.z > w + .05 && (pond === null || r.air || !this.lake(r.x, r.y, w)))) return false; const g = this.bed(r.x, r.y, w), deep = w - g;
     // A grid height near the waterline is no evidence of a ford. Use the shore recovery unless the bed is deep enough to swim.
     if (pond !== null && deep <= FLOAT) return false;
     if (deep < WET) return true;
@@ -49,7 +56,7 @@ export class Swim {
   }
   start(w = this.level(this.r.x, this.r.y), g = this.bed(this.r.x, this.r.y, w)) {
     const r = this.r, fall = r.air ? min(0, r.vz) : 0; if (!r.good) r.good = r.refuge?.(r.x, r.y); if (!r.walk) { const v = clamp(r.v, -6, 6); this.had = r.spec; r.walk = true; r.wx = cos(r.a) * v; r.wy = sin(r.a) * v; } else this.had = null;
-    this.on = true; this.w = w; this.g = g; this.afloat = w - g > FLOAT; this.up = this.upV = 0; this.off = r.z - this.goal(); this.offV = max(-6, fall); this.phase = this.t = 0; this.crawl = 0; this.ledge = this.rise = null; this.look = 0;
+    this.on = true; this.inLake = this.lake(r.x, r.y, w); this.w = w; this.g = g; this.afloat = w - g > FLOAT; this.up = this.upV = 0; this.off = r.z - this.goal(); this.offV = max(-6, fall); this.phase = this.t = 0; this.crawl = 0; this.ledge = this.rise = null; this.look = 0;
     r.air = r.on = false; r.vz = r.climb = r.want = 0; r.lean = r.pitch = r.steer = 0; r.lift = r.raft = null; r.swims = true; this.clear(); if (w - g > .5 || fall < -2) this.splash?.(clamp(.25 - fall / 8, .25, 1), !!this.had); this.begun?.();
   }
   stop() { if (!this.on) return; const r = this.r; this.on = this.afloat = false; r.swims = false; this.ledge = this.rise = null; this.ended?.(); }
@@ -57,7 +64,7 @@ export class Swim {
   // where the soles would be: on the ground, or hanging below the eyes of a swimmer
   goal() { return this.afloat ? this.w + (this.steady() ? STILL : LOW) - SOLES : max(this.g, this.w - SOLES + LOW); }
   // is a place shut for a swimmer: a quay, a dock, a hull, a step too high to walk up under water?
-  shut(x, y) { const w = this.w; return this.r.t.surface(x, y, w + .9) > max(this.g, w - 1) + STEP; }
+  shut(x, y) { const w = this.w; return this.r.t.surface(x, y, w + .9) > (this.inLake ? w : max(this.g, w - 1)) + STEP && !this.lake(x, y, w); }
   // away from everything that is solid, a little at a time
   clear() {
     const r = this.r; let nx = 0, ny = 0; for (let i = 0; i < 12; i++) { const a = i * PI / 6, u = cos(a), v = sin(a); if (this.shut(r.x + u * BODY, r.y + v * BODY)) { nx -= u; ny -= v; } } const l = hypot(nx, ny); if (l > .01) { nx /= l; ny /= l; r.x += nx * .04; r.y += ny * .04; const into = (r.wx || 0) * nx + (r.wy || 0) * ny; if (into < 0) { r.wx -= into * nx; r.wy -= into * ny; } }
@@ -73,7 +80,7 @@ export class Swim {
     const e = r.city.man.extent, rim = (d) => PUSH * clamp((RIM - d) / (RIM - 14), 0, 1) ** 2, cx = rim(r.x - e[0]) - rim(e[2] - r.x), cy = rim(r.y - e[1]) - rim(e[3] - r.y); this.far = hypot(cx, cy) > .6;
     const x = r.x, y = r.y, mx = (r.wx + cx) * dt, my = (r.wy + cy) * dt; r.x += mx; r.y += my; if (this.shut(r.x, r.y) && !this.shut(x, y)) { if (!this.shut(x + mx, y)) r.y = y; else if (!this.shut(x, y + my)) r.x = x; else { r.x = x; r.y = y; r.wx *= .5; r.wy *= .5; } }
     this.clear(); r.x = clamp(r.x, e[0] + 12, e[2] - 12); r.y = clamp(r.y, e[1] + 12, e[3] - 12); r.v = hypot(r.wx, r.wy); r.dist += r.v * dt;
-    const was = this.goal(), w = this.level(r.x, r.y); if (w !== null) this.w = w; this.g = this.bed(r.x, r.y, this.w); const now = this.w - this.g; if (now < STAND && r.sky.pond?.(r.x, r.y, r.z) != null) return this.land();
+    const was = this.goal(), w = this.level(r.x, r.y); if (w !== null) this.w = w; this.inLake = this.lake(r.x, r.y, this.w); this.g = this.bed(r.x, r.y, this.w); const now = this.w - this.g; if (now < STAND && r.sky.pond?.(r.x, r.y, r.z) != null) return this.land();
     if (now < WET * .5 || (w === null && this.g > this.w - .3)) return this.land();
     if (this.afloat ? now < STAND : now > FLOAT) this.afloat = !this.afloat; const to = this.goal(); if (abs(to - was) > .02) this.off += was - to;      // the change between standing and swimming is a soft one
     // which stroke: it changes over with the speed, and rests when you do

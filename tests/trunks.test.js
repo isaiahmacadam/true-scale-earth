@@ -14,8 +14,8 @@ import { KEEL, slide, strikes } from '../src/play/contact.js';
 import { lift } from '../src/play/hover.js';
 import { plane, KEYS } from './bay.js';
 
-function rider(trees = []) {
-  const man = { extent: [-100, -100, 100, 100], seaLevel: 0, lakes: [{ p: [10, -10, 40, -10, 40, 10, 10, 10], z: 5 }] };
+function rider(trees = [], half = 10) {
+  const man = { extent: [-100, -100, 100, 100], seaLevel: 0, lakes: [{ p: [10, -half, 40, -half, 40, half, 10, half], z: 5 }] };
   const t = { ground: () => 5.3, surface: (x, y, z, built) => built ? -Infinity : 5.45 }, tile = { trees, cars: [] };
   const r = new Rider({ man, near: () => [tile], wallsNear: () => [], version: 1, trees: { every: false } }, t);
   r.sky = new Skyline(t, { meta: { w: 100, h: 100 }, roof: new Uint8Array(10000), tree: new Uint8Array(10000) }, man);
@@ -134,4 +134,14 @@ test('a walker can reload at the exact point of contact with a trunk', () => {
   r.place(-8, 0);
   assert.equal(resume(r, garage, {}, { kind: 'walk', x, y, z, a }), 'same');
   assert.deepEqual([r.x, r.y], [x, y]);
+});
+
+test('walkers swim past the lake edge even over a high grid, wheels stay on the bank even over a deep bed', () => {
+  for (const kind of ['walk', 'bike', 'scooter']) {
+    const r = rider([], 30); r.walk = kind === 'walk'; if (!r.walk) r.spec = VEHICLES[kind];
+    r.t.surface = (x, y, z, built) => built ? -Infinity : x < 10 || kind === 'walk' ? 5.45 : 2;
+    r.swim = new Swim(r); r.place(8, 0); r.good = [7, 0, 0]; move(r, 1, 360);
+    if (kind === 'walk') { assert.ok(!r.lost && r.swim.afloat && r.x > 18); move(r, -1, 800); assert.ok(!r.swim.on && r.x < 10); }
+    else { assert.ok(r.lost?.wet && !r.swim.on && !r.walk); }
+  }
 });
