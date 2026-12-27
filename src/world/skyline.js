@@ -48,14 +48,17 @@ export class Skyline {
 
   // A mapped path can still cross an uncut pond outline after pipeline/spans.py looks
   // for short fords. Keep just the crossing segments. A bridge has its own floor above the water.
-  fords(lines) {
+  fords(lines) { const work = this.crossings(lines); while (!work.next().done) continue; }
+  *crossings(lines) {
     if (!this.ponds.length) return;
     const rows = new Map(), rowOf = (y) => Math.floor(y / 128);
     for (const l of this.ponds) for (let j = rowOf(l.b[1]); j <= rowOf(l.b[3]); j++) {
       if (!rows.has(j)) rows.set(j, []);
       rows.get(j).push(l);
     }
+    let done = 0;
     for (const line of lines) {
+      if (++done % 256 === 0) yield;
       const p = line.line?.p ?? line;
       for (let i = 2; i < p.length; i += 2) {
         const x = p[i - 2], y = p[i - 1], u = p[i], v = p[i + 1], dx = u - x, dy = v - y;

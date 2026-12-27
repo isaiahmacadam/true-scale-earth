@@ -5,7 +5,7 @@ import { Solid } from '../src/world/solid.js';
 import { Rider } from '../src/play/rider.js';
 import { Garage } from '../src/play/garage.js';
 import { stands } from '../src/play/resume.js';
-import { Float } from '../src/play/float.js';
+import { Float, photoSpace } from '../src/play/float.js';
 import { solid, floor, KEEL } from '../src/play/contact.js';
 import { hover, lift, settle, climbOut } from '../src/play/hover.js';
 import { ashore } from '../src/play/flight.js';
@@ -80,7 +80,8 @@ test('a saved position and the first step off a bike need space even exactly on 
 test('photo and drone stop from both speeds, including straight down', () => {
   for (const Type of [Float, Quad]) for (const swift of [false, true]) for (const down of [false, true]) {
     const { city, add } = place(); add(); city.high = Type === Quad;
-    const space = { ...flat, ...sky, top: 3500, walls: (x, y) => city.wallsNear(x, y, true), roof: (x, y, h) => city.roof(x, y, h) };
+    city.there = () => true;
+    const space = photoSpace({ city, terrain: flat, skyline: sky });
     const f = new Type({ x: down ? 407 : 399, y: 10, z: down ? 53 : 22, a: 0, tip: 0, fov: 60 }, [399, 10, 22], space);
     const w = { ahead: +!down, side: 0, up: down ? -1 : 0, turn: 0, tip: 0, zoom: 0, fast: 0, swift };
     for (let i = 0; i < 100; i++) f.step(.016, w);

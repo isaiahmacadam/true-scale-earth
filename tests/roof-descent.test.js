@@ -7,8 +7,10 @@ import { VEHICLES } from '../src/play/vehicles.js';
 import { lift } from '../src/play/hover.js';
 
 test('the helicopter settles above a lower roof without bouncing back into the air', async () => {
-  const x = 477.2, y = -447.2, { city, T, sky } = await around({ x, y }, [], 12);
+  const x = 477.2, y = -447.2, { city, T, sky } = await around(() => false, ['the-post']);
   const r = new Rider(city, T), top = sky.top(x, y);
+  const lower = city.roof(x, y, top + 1);
+  assert.ok(lower > T.ground(x, y) && lower < top - 2, 'both levels are present');
   Object.assign(r, { sky, spec: VEHICLES.helicopter, x, y, z: top + 14 });
   const f = lift(r);
   Object.assign(f, { up: true, ground: false, gas: .5, power: 1, hold: r.z });
