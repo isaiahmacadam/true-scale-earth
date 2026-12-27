@@ -292,6 +292,23 @@ test('the picture samples shade at the crown under cloud and below tall branches
   }
 });
 
+// Only a high sun can take the usual sample over the lower branches.
+test('the shade sample moves into tall crowns only as the sun climbs', () => {
+  const trees = make(true), sample = shadowSample(trees);
+  for (const [i, [kind]] of VARIANTS.entries()) {
+    if (kind !== 1 && kind !== 2) continue;
+    const usual = SHAPES[kind].needles ? 1.9 : 1.1;
+    for (const [up, high] of [[.2, 0], [.45, 0], [.5375, .15625], [.625, .5], [.8, 1], [.95, 1]]) {
+      const sun = [Math.sqrt(1 - up * up), up, 0];
+      const along = d => sample(i, sun, .3, [0, 0, 1], 1, d)[1] / up;
+      trees.reach = 1;
+      assert.ok(Math.abs(along(55) - usual * (1 - high)) < 1e-6);
+      trees.reach = .8; trees.shade.inner.value.w = 48;
+      assert.ok(Math.abs(along(48) - Math.max(usual, 1.4 + .8 * high)) < 1e-6);
+    }
+  }
+});
+
 // Run the shadow card's corners in world space with the sun in the yz plane.
 function shadowCard(trees, coordinates = false) {
   const { vertexShader } = trees.shade.dark;
@@ -324,6 +341,18 @@ test('each shadow uses its own crown base and column and cuts the gaps between b
     assert.equal(twig(edge - .001), false);
     assert.equal(twig(edge + .001), true);
   }
+});
+
+// Three copies the blended twigs' zero alpha test to the depth material.
+// The model must still leave the gaps between twigs open to the sun.
+test('bare twigs on the model cast a shadow only where the texture covers them', () => {
+  const twigs = make(true).near[0][2].m, depth = twigs.customDepthMaterial;
+  assert.equal(depth.map, twigs.material.map);
+  const shader = { ...ShaderLib.depth, uniforms: {} };
+  depth.onBeforeCompile(shader);
+  const cut = shader.fragmentShader.match(/#include <alphamap_fragment>([^]*?)#include <alphahash_fragment>/)[1];
+  const casts = rule(`${cut} return true;`, 'diffuseColor', 'alphaTest');
+  for (const alpha of [0, .399, .4, 1]) assert.equal(casts([1, 1, 1, alpha], 0), alpha >= .4);
 });
 
 // Aim at the sun through the middle of the picture. Even if the samples move
