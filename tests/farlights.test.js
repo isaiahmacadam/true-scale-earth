@@ -76,6 +76,14 @@ test('the far building shader reads only the vertical coordinate in decimetres',
   onSlope(2700, 50).material.onBeforeCompile(shader);
   assert.match(shader.vertexShader, /fa\.xyz\s*\*\s*vec3\(\s*1\.,\s*\.1,\s*1\.\)/);
 });
+test('distant paint is unchanged by day and darker on roofs than on walls at night, dry or wet', () => {
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  onSlope(2700, 50).material.onBeforeCompile(shader);
+  const vertex = shader.vertexShader.replace(/\s/g, ''), fragment = shader.fragmentShader.replace(/\s/g, '');
+  assert.ok(vertex.includes('unlit_=normal.y>.5?mix(.08,.05,uWet):mix(.30,.25,uWet);'));
+  assert.ok(vertex.includes('vB=vec4(fs.x,mix(1.,unlit_,uNight),'));
+  assert.ok(fragment.includes('mix(w,roof,top)*vB.y,'));
+});
 test('the far land reaches the edge of the city without sinking, and no part of it lies inside', () => {
   const n = 41, step = 200, half = 4000, row = Int16Array.from({ length: n * n }, (_, k) => k % n ? 0 : 3120), extent = [-1000, -700, 1400, 1300];      // flat land, 12 m up; two edges on a line of the grid, two between
   const { land } = farScene({ z: row, meta: { n, step, half }, h: new Uint8Array(1), xy: new Int16Array([-3000, 0]), size: new Uint16Array([10, 10]), a: new Uint8Array(1), g: new Uint16Array(1) }, { extent });
@@ -103,7 +111,10 @@ for (const less of [false, true]) test(`${less ? 'with the area across the harbo
   const { blocks } = real(less), [x0, y0, x1, y1] = man.extent, mid = new THREE.Vector3((x0 + x1) / 2, 0, -(y0 + y1) / 2), v = new THREE.Vector3(), squares = new Map();
   for (const m of blocks.children) { const { fa, fs } = m.geometry.attributes; for (let i = 0; i < fa.count; i++) {
     const x = fa.getX(i), y = fa.getY(i) / 10, z = fa.getZ(i), k = `${Math.floor(x / 3000)},${Math.floor(-z / 3000)}`, r = Math.hypot(fs.getX(i), fs.getZ(i)) / 2; if (!squares.has(k)) squares.set(k, { box: new THREE.Box3(), all: [] }); const q = squares.get(k);
-    q.box.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + fs.getY(i), z + r)); q.all.push([m.userData.ranks[i], new THREE.Vector3(x, y, z), Math.sqrt(fs.getY(i) * Math.sqrt(fs.getX(i) * fs.getZ(i))) / Math.hypot(x - mid.x, z - mid.z)]);
+    // The bounds include the whole downhill wall. The drawing order uses the mapped height alone.
+    const rank = m.userData.ranks[i], height = fs.getY(i) - (blocks.userData.extensions.get(rank) || 0);
+    q.box.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + fs.getY(i), z + r));
+    q.all.push([rank, new THREE.Vector3(x, y, z), Math.sqrt(height * Math.sqrt(fs.getX(i) * fs.getZ(i))) / Math.hypot(x - mid.x, z - mid.z)]);
   } }
   for (const q of squares.values()) { q.all.sort((a, b) => a[0] - b[0]); q.ball = q.box.getBoundingSphere(new THREE.Sphere()); q.far = Math.max(1500, q.box.getCenter(v).sub(mid).length()); } assert.ok(blocks.children.length < squares.size * .75, 'nearly empty squares go together');
   const look = (x, y, up, way, tall = 1080) => {
