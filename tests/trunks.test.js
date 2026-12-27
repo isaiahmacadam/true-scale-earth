@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { opened } from '../tools/check-trunks.mjs';
 import { Line } from '../src/life/network.js';
 import { Terrain } from '../src/city/terrain.js';
 import { Autopilot } from '../src/play/autopilot.js';
@@ -144,6 +145,33 @@ test('walkers swim past the lake edge even over a high grid, wheels stay on the 
     if (kind === 'walk') { assert.ok(!r.lost && r.swim.afloat && r.x > 18); move(r, -1, 800); assert.ok(!r.swim.on && r.x < 10); }
     else { assert.ok(r.lost?.wet && !r.swim.on && !r.walk); }
   }
+});
+
+test('a path cannot silently turn a pond into dry ground', () => {
+  const { sky } = rider(), faults = [], check = () => opened('vancouver', sky, (kind) => faults.push(kind));
+  sky.fords([[9, 0, 12, 0]]);
+  check(); assert.deepEqual(faults, []);
+  sky.fords([[12, 0, 14, 0]]);
+  assert.equal(sky.pond(13, 0, 6), null);
+  check(); assert.deepEqual(faults, ['long ford']);
+  const lake = sky.ponds[0];
+  sky.ponds = [...Array.from({ length: 29 }, () => ({})), lake];
+  lake.fords = Array.from({ length: 5 }, (_, y) => ({ x: 10, y, dx: 30, dy: 0 }));
+  check(); assert.deepEqual(faults, ['long ford']);
+  lake.fords.push({ x: 10, y: 5, dx: 30, dy: 0 });
+  check(); assert.deepEqual(faults, ['long ford', 'long ford']);
+});
+
+test('adding the walking paths can pause, then finish with the same crossings', () => {
+  const { sky } = rider(), path = [-5, 0, 55, 0];
+  const routes = Array(600).fill({ line: { p: [-5, 30, 55, 30] } });
+  routes.push({ line: { p: path } });
+  const work = sky.crossings(routes);
+  assert.equal(work.next().done, false);
+  assert.equal(sky.pond(25, 0, 6), 5.22);
+  while (!work.next().done) continue;
+  assert.equal(sky.pond(25, 0, 6), null);
+  assert.equal(sky.pond(25, 2, 6), 5.22);
 });
 
 test('automatic rides and walks cross a mapped path in a pond, with water on both sides', () => {

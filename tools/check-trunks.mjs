@@ -113,6 +113,28 @@ function crossings(sky, t, man, note) {
   t.floors = floors;
 }
 
+// Measure the path inside each water outline before the crossing makes it dry.
+// A bridge or other floor already above the water contributes nothing.
+export function opened(city, sky, note) {
+  for (const [i, lake] of sky.ponds.entries()) {
+    if (!lake.fords) continue;
+    const outline = [lake];
+    let length = 0, at;
+    for (const { x, y, dx, dy } of lake.fords) {
+      const span = Math.hypot(dx, dy), n = Math.ceil(span * 10);
+      let wet = 0;
+      for (let j = 0; j < n; j++) {
+        const u = (j + .5) / n, a = x + dx * u, b = y + dy * u;
+        if (sky.lake(a, b, outline) === null || sky.t.surface(a, b, Infinity, true) >= lake.z || sky.t.deck?.(a, b) != null) continue;
+        wet++; at ||= [a, b];
+      }
+      if (wet) length += span * wet / n;
+    }
+    // Vancouver pond 29 has 164.6 m of path inside its outline, sampled every 10 cm.
+    if (length > (city === 'vancouver' && i === 29 ? 168.5 : 3)) note('long ford', ...at);
+  }
+}
+
 // Follow every forest trail, named walk and timber bridge, including the gaps cut out
 // of water outlines for fords. Check the tops of the landing platforms as well.
 function footways(trails, net, streets, sky, note) {
@@ -199,8 +221,9 @@ export async function checkTrunks(city) {
   }
   for (const p of extra) probe(...p);
   crossings(sky, t, man, note);
+  opened(city, sky, note);
   footways(trails, net, streets, sky, note);
-  const errors = ['through', 'hidden', 'blocked', 'path in water', 'walk', 'ride', 'walk entry', 'ride entry', 'untested'].filter((k) => counts[k]);
+  const errors = ['through', 'hidden', 'blocked', 'long ford', 'path in water', 'walk', 'ride', 'walk entry', 'ride entry', 'untested'].filter((k) => counts[k]);
   return { counts, faults, errors };
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

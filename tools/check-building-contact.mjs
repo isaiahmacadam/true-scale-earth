@@ -12,7 +12,7 @@ import { Solid } from '../src/world/solid.js';
 import { Skyline } from '../src/world/skyline.js';
 import { Shell } from '../src/world/skin.js';
 import { Rider } from '../src/play/rider.js';
-import { Float } from '../src/play/float.js';
+import { Float, photoSpace } from '../src/play/float.js';
 import { PACE } from '../src/play/wings.js';
 import { Quad, SPEED, BOOST } from '../src/play/quad.js';
 import { solid } from '../src/play/contact.js';
@@ -68,6 +68,8 @@ export function survey(man, t, sky) {
       else { if (d.faces) w.addPanels(d.faces); w.addWalls(d.walls, 'model', 0); w.addWalls(d.rails, 'model', 2); w.addRoofs(d.roofs, 'model'); }
     }
     high.high = true;
+    const camera = (Type, w) => new Type({ x: 0, y: 0, z: 3500, fov: 60 }, [0, 0, 0], photoSpace({ city: w, terrain: t, skyline: sky }));
+    const photo = camera(Float, city), drone = camera(Quad, high);
     // A landmark can draw a facade without a matching roof. Check every standing panel
     // against the player's list, asking once per small square for all the heights there.
     if (d.faces?.length) {
@@ -79,17 +81,12 @@ export function survey(man, t, sky) {
         cells.get(key).wanted.add(i); count.panels++;
       }
       for (const { x, y, wanted } of cells.values()) {
-        for (const wall of city.wallsNear(x, y, true)) if (wall.of === f) wanted.delete(wall.i);
+        for (const wall of photo.space.walls(x, y)) if (wall.of === f) wanted.delete(wall.i);
         if (wanted.size) throw new Error(`${id}: ${wanted.size} drawn panels missing near ${x}, ${y}`);
       }
     }
     const rider = new Rider(city, t), bird = new Rider(high, t);
     rider.sky = sky; rider.fl = {}; bird.on = true;
-    const camera = (Type, w) => Object.assign(Object.create(Type.prototype), { space: {
-      walls: (x, y) => w.wallsNear(x, y, true), roof: (x, y, h) => w.roof(x, y, h),
-      surface: (x, y, h) => t.surface(x, y, h), water: (x, y) => sky.water(x, y), deck: (x, y) => sky.deck(x, y)?.[0],
-    }, room: Type === Quad ? 1.2 : .35, free: true });
-    const photo = camera(Float, city), drone = camera(Quad, high);
     // A second wall can move a circle sideways on the first step. Where the result
     // is in doubt, keep going from outside until it stops or crosses the face.
     function crosses(edge, step, move) {
@@ -214,6 +211,9 @@ export function survey(man, t, sky) {
 }
 
 export async function checkBuildingContact(city = 'vancouver') {
+  // main.js starts the browser. Guard the handoff there as well as the geometry below.
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+  if (!/faces\s*=\s*site\.exterior\(build\)/.test(main) || !/city\.addPanels\(faces\)/.test(main)) throw new Error('Landmarks must give their exterior panels to the city');
   const base = new URL('../public/data/' + city + '/', import.meta.url), man = JSON.parse(readFileSync(new URL('city.json', base)));
   const raw = (name) => { const b = gunzipSync(readFileSync(new URL(name, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
   const t = landOf(raw('terrain.bin'), man, base), sky = new Skyline(t, raw('maps.bin'), man, raw('far.bin')), scan = survey(man, t, sky);
@@ -231,7 +231,9 @@ export async function checkBuildingContact(city = 'vancouver') {
     s.faces = s.exterior((await import('../cities/' + city + '/models/' + name + '.js')).build);
     scan.run(name, s);
   }
-  return scan.report();
+  const result = scan.report();
+  if (city === 'vancouver' && result.panels < 79859) throw new Error('Expected at least 79,859 standing panels, found ' + result.panels);
+  return result;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = await checkBuildingContact(process.argv[2]);
