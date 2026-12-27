@@ -5,7 +5,7 @@
 // Pressing start ends it at once.
 import { Shot } from './shots.js';
 
-export const NEAR = 900, FIRST = 5, DIP = .45, SLOW = 2.4, LEAST = 13;      // metres from the start; seconds before the first; to dark or back; slower than in a film; seconds a place stays at least
+export const NEAR = 900, FIRST = 5, DIP = .45, SLOW = 2.4, LEAST = 13;      // metres from the start; seconds before the first; to dark or back; how much longer a path takes; seconds a place stays at least
 const REST = 2;                                         // seconds until it looks again when no place is ready
 
 export class Tour {

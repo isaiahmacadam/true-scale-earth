@@ -141,8 +141,7 @@ export class Figures {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
     }
-    this.closeup = () => { if (this.close === Infinity) return; this.close = Infinity; scene.remove(this.near.m); this.near = new Crowd(scene, body(0), mat, 180); };
-  }); this.close = NEAR; }        // closeup, for films: everybody in the best version, so that nobody changes during a shot
+  }); }
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px, people = this.people) {
     const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
@@ -156,7 +155,7 @@ export class Figures {
     }
     const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
     const guest = this.runner?.(list, small, NEAR, this.most);
-    for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
+    for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n + (this.harbour?.near || 0) < this.most[0] && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;
   }
   // a row of the table for a movement at a moment of 0 to 1

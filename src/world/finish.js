@@ -143,6 +143,6 @@ export class Finish {
     if (!this.shade) { if (less) this.pass(this.grow, null, shown); else if (shown) this.pass(this.copy, null); r.autoClear = auto; r.shadowMap.autoUpdate = shadow; return; }
     this.pass(this.shade, this.a); this.pass(this.smooth, this.b, this.a); u.tSoft.value = this.b.texture;
     const night = U.uNight.value; u.uGlowing.value = this.down.length ? .16 + .30 * night : 0; u.uFrom.value = .93 - .25 * night; let from = this.main; for (const d of this.down) { this.pass(this.small, d, from); u.uFrom.value = 0; from = d; }
-    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; if (this.lens?.on) { u.uCrisp.value = 0; this.pass(this.last, this.lens.before(this)); this.lens.after(this); } else this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
+    for (let i = this.up.length - 1; i >= 0; i--) { u.tBase.value = this.down[i].texture; this.pass(this.large, this.up[i], from); from = this.up[i]; } u.tGlow.value = from.texture; this.end(less); r.autoClear = auto; r.shadowMap.autoUpdate = shadow;
   }
 }

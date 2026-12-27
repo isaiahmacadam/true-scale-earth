@@ -67,7 +67,7 @@ class Foam extends Wake {
   }
 }
 
-// SIMPLE: m, from here on it is simple. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees. Below 48 go long lenses of the photo mode and of films, the tour behind the title (38), and very wide screens (37 at 32:9)
+// SIMPLE: m, from here on it is simple. How strong the lens is, as in the camera's matrix: 1 / tan(half the angle up and down). On foot it is 64 degrees. Below 48 go long lenses of the photo mode, the tour behind the title (38), and very wide screens (37 at 32:9)
 const SIMPLE = 120, FOOT = 1 / Math.tan(32 * PI / 180), LONG = 1 / Math.tan(24 * PI / 180);
 const v3 = (...a) => new THREE.Vector3(...a), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
 export class Motorboat extends Craft {
