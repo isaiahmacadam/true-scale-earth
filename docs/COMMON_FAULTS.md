@@ -187,6 +187,7 @@ It holds for every city. The counts are what the first search of Vancouver found
 
 | What it looks like | Why it happens | Do this instead | What finds it |
 |---|---|---|---|
+| **A wall glows white in a daylight picture** | A camera jump built its lamps after the last game step, at full power | Start the light off. Apply the current night setting when the camera settles as well as on each step | `node --test tests/wash.test.js` and a daylight view at 736 Granville Street |
 | **Tent hems, the sides of steps or roof edges flash** as you pass | A panel and a reversed copy split along opposite diagonals and catch different light, even in the same colour | Draw one panel. The landmark material shows both sides | Look along the yellow hems at Jack Poole Plaza while moving sideways |
 | **The browser warns about a seventeenth texture** even though the ground looks right | The surface used all 16 textures for colour and light, and the corners of the tiles needed one more. A second upload of a pool's textures also took extra places | Keep matching pictures in layers of one texture, as in `src/world/skymap.js`. Give each pool its own lane sizes so changing pools uploads the water maps only once | `npm run speed` counts the samplers and the highest unit assigned, including those of the corners |
 | **A smaller texture saves nothing in the speed check** | The counter missed arrays made with `texImage3D` | Count every layer at its size and format | `npm run speed` reports the surface maps with and without their smaller copies |
