@@ -62,14 +62,29 @@ function buildGround(d, ox, oy, exact) {
     same(from); const flat = [], loose = [], fine = []; cut(I.a.slice(from, I.n), FAR, flat, loose, z, lift, normal); add(mid, flat); add(mid, loose);
     if (exact) cut(loose, FINE, fine, fine, z, lift, normal); I.n = from; add(I, flat); add(I, fine); kept = I.n;
   };
+  // Where the tile ends the next one draws the same edge, and neither knows how the other is cut. So the line there comes from the land alone, whatever surfaces end at it
+  // and however exact the ground is wanted: it bends every 8 m, and in between until it lies within 2 cm of the land, every few centimetres at a low wall. Both sides are cut at its bends, and every corner lies on it. Bridges and terraces have the same corners on both sides already: there an edge is only cut as finely from the start.
+  const rims = [], bends = (s, c) => rims[s * 50 + c] ||= (() => {
+    const h = (t) => s < 2 ? gz(s * 400, t) : gz(t, s * 400 - 800), o = [[c * 8, h(c * 8)]], go = (a, p, b, q) => { const m = (a + b) / 2, n = Math.max(4, 2 * (b - a)); let off = 0; for (let i = 1; i < n; i++) off = Math.max(off, Math.abs(h(a + (b - a) * i / n) - p - (q - p) * i / n)); if (off > FINE && b - a > .04) { const z = h(m); go(a, p, m, z); go(m, z, b, q); } else o.push([b, q]); };
+    go(...o[0], c * 8 + 8, h(c * 8 + 8)); return o;
+  })();
+  // which side of the tile an edge lies on, west, east, south or north, or -1. One corner alone can be asked for too
+  const sideOf = (ax, ay, bx = ax, by = ay) => ax === bx && (ax === 0 || ax === 400) ? ax / 400 : ay === by && (ay === 0 || ay === 400) ? 2 + ay / 400 : -1;
+  const top = (x, y) => { const s = sideOf(x, y); if (s < 0) return gz(x, y); const t = s < 2 ? y : x, o = bends(s, Math.min(49, t / 8 | 0)), k = Math.max(1, o.findIndex((e) => e[0] >= t)), [a, p] = o[k - 1], [b, q] = o[k]; return p + (q - p) * (t - a) / (b - a); };
+  // the bend nearest to the middle of such an edge, as a place, or null where it has none
+  const bend = (s, ax, ay, bx, by) => {
+    const [a, b] = (s < 2 ? [ay, by] : [ax, bx]).sort((p, q) => p - q), far = (t) => Math.abs(t - (a + b) / 2); let best = null;
+    for (let c = a / 8 | 0; c * 8 < b; c++) for (const [t] of bends(s, c)) if (t > a + .001 && t < b - .001 && (best === null || far(t) < far(best))) best = t; return best === null ? null : s < 2 ? [ax, best] : [best, ay];
+  };
   // splits triangles with an edge that is further off than `most`; what is left goes to `flat` (within 2 cm) or to `loose`
   const cut = (todo, most, flat, loose, z, lift, normal) => {
     for (let level = 0; todo.length; level++) {
       const half = new Map(), next = [], m = (a, b) => {       // the new corner halfway, or -1 when the edge is within 2 cm, or -2
-        const k = key(a, b); let r = half.get(k); if (r !== undefined) return r; r = -1; const ax = P.a[a * 3], ay = -P.a[a * 3 + 2], bx = P.a[b * 3], by = -P.a[b * 3 + 2];
+        const k = key(a, b); let r = half.get(k); if (r !== undefined) return r; r = -1; const ax = P.a[a * 3], ay = -P.a[a * 3 + 2], bx = P.a[b * 3], by = -P.a[b * 3 + 2], side = sideOf(ax, ay, bx, by);
+        if (side >= 0 && z === gz) { const at = bend(side, ax, ay, bx, by); if (at) { r = nv(); vert(...at, top(...at) + lift(A.a[a * 4]), ...normal(...at), A.a[a * 4], turn(a)); } half.set(k, r); return r; }
         if ((ax - bx) ** 2 + (ay - by) ** 2 > 1) { const x = (ax + bx) / 2, y = (ay + by) / 2, l = lift(A.a[a * 4]), h = z(x, y) + l, za = P.a[a * 3 + 1], zb = P.a[b * 3 + 1], at = (t) => z(ax + (bx - ax) * t, ay + (by - ay) * t) + l - za - (zb - za) * t;
           const sag = h - (za + zb) / 2, long = (ax - bx) ** 2 + (ay - by) ** 2; let off = Math.abs(sag), low = 0; if (long > 4) { const q = at(.25), w = at(.75); off = Math.max(off, .4 * Math.abs(q), .4 * Math.abs(w)); if (long >= 9) low = Math.max(sag, q, w); }      // a cliff can cross the middle of an edge at just the right height, so its quarters are looked at too
-          const edge = hard.has(k), soft = edge || off > FINE && laid(ax, ay, bx, by) ? 0 : SOFT.get(A.a[a * 4]) || 0, fine = !soft ? FINE : sag < 0 && soft >= .05 ? soft * 1.3 : soft, groove = soft && low > Math.max(FINE, .25 / Math.sqrt(long)); if ((off > Math.max(most, fine) || groove && most <= FINE) && level < (groove && most <= FINE ? 7 : 4)) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], turn(a)); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine || groove) r = -2; } half.set(k, r); return r;
+          const edge = hard.has(k), soft = edge || off > FINE && laid(ax, ay, bx, by) ? 0 : SOFT.get(A.a[a * 4]) || 0, fine = !soft ? FINE : sag < 0 && soft >= .05 ? soft * 1.3 : soft, groove = soft && low > Math.max(FINE, .25 / Math.sqrt(long)); if ((off > Math.max(side < 0 ? most : FINE, fine) || groove && most <= FINE) && level < (groove && most <= FINE ? 7 : 4)) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], turn(a)); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine || groove) r = -2; } half.set(k, r); return r;
       };
       for (let q = 0; q < todo.length; q += 3) {
         const a = todo[q], b = todo[q + 1], c = todo[q + 2], ab = m(a, b), bc = m(b, c), ca = m(c, a), n = (ab >= 0) + (bc >= 0) + (ca >= 0);
@@ -85,7 +100,7 @@ function buildGround(d, ox, oy, exact) {
   for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) {
     const m = d.cells[j * 50 + i]; if (m === 255) continue;
     const b = nv(), a = way(m, i * 8 + 4, j * 8 + 4), l = lift(m);
-    for (const [x, y] of [[i * 8, j * 8], [i * 8 + 8, j * 8], [i * 8 + 8, j * 8 + 8], [i * 8, j * 8 + 8]]) vert(x, y, gz(x, y) + l, ...slope(x, y), m, a);
+    for (const [x, y] of [[i * 8, j * 8], [i * 8 + 8, j * 8], [i * 8 + 8, j * 8 + 8], [i * 8, j * 8 + 8]]) vert(x, y, top(x, y) + l, ...slope(x, y), m, a);
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   // cells cut by an edge
@@ -97,7 +112,7 @@ function buildGround(d, ox, oy, exact) {
       const e = d.gi[i0 + q], f = d.gi[i0 + q + 1], g = d.gi[i0 + q + 2], V = d.gv, mx = (V[v0 + e * 2] + V[v0 + f * 2] + V[v0 + g * 2]) / 300, my = (V[v0 + e * 2 + 1] + V[v0 + f * 2 + 1] + V[v0 + g * 2 + 1]) / 300;
       const a = way(m, mx, my); if (cx[e] < 0) cx[e] = a; if (cx[f] < 0) cx[f] = a; if (cx[g] < 0) cx[g] = a;
     }
-    for (let q = 0; q < n; q++) { const x = d.gv[v0 + q * 2] / 100, y = d.gv[v0 + q * 2 + 1] / 100; vert(x, y, gz(x, y) + l, ...slope(x, y), m, Math.max(0, cx[q])); }
+    for (let q = 0; q < n; q++) { const x = d.gv[v0 + q * 2] / 100, y = d.gv[v0 + q * 2 + 1] / 100; vert(x, y, top(x, y) + l, ...slope(x, y), m, Math.max(0, cx[q])); }
     I.need(d.gni[k]); for (let q = 0; q < d.gni[k]; q++) I.a[I.n++] = b + d.gi[i0 + q];
     v0 += n * 2; i0 += d.gni[k];
   }

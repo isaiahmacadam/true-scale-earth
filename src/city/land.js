@@ -46,7 +46,7 @@ export class Land {
   // The height that the land has here, as a smooth surface through the 4 m grid: no creases between cells, no overshoot at a quay.
   // It carries on for some metres past the shore, so that a quay stays level up to its edge. Whatever stands on land is drawn at this height.
   // Rock that has been measured by the metre comes before the grid, and paths with a profile of their own have the last word.
-  level(x, y) { const z = this.crags.at(x, y) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
+  level(x, y) { const z = this.crags.at(x, y, this) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
 
   grid(x, y) {
     const { w, h, cell, cm: z, extent } = this;      // whole centimetres above 20 m below the sea's zero: half the memory of metres, in every thread
