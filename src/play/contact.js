@@ -43,7 +43,30 @@ const far = (sky, x, y) => (sky.water(x, y) === null ? sky.farGround(x, y) : -10
 // the floor under a point near height z: street, field, dock, bridge or roof
 export function floor(r, x, y, z) {
   const { sky, t } = r; let g = sky.inCity(x, y) ? t.surface(x, y, z + 1) : sky.hard(x, y) ? sky.top(x, y) : far(sky, x, y); const d = sky.deck(x, y); if (d && z > d[0] - .2) g = Math.max(g, d[0] + 1.9);
+  const roof = r.city.roof?.(x, y, z + 1.6);
+  if (roof > g) return roof;
   if (sky.inCity(x, y) && sky.hard(x, y)) { const top = sky.top(x, y); if (top > g + 2 && z > top - 1.6) g = top; } return g;
+}
+// The map of heights can miss a whole wall between samples. Keep one list for the
+// aircraft, far enough out for the wing tips, and check the last step of each point.
+export function nearbyTop(r) { return r.city.airspace?.(r.x, r.y, r.z, 9)?.top ?? -Infinity; }
+function crossing(walls, x, y, z, u) {
+  if (!u[0] && !u[1]) return null;
+  const x0 = x - Math.max(0, u[0]) / 120, y0 = y - Math.max(0, u[1]) / 120;
+  const x1 = x - Math.min(0, u[0]) / 120, y1 = y - Math.min(0, u[1]) / 120;
+  let hit = null, last = -1;
+  for (const w of walls) {
+    if (x0 > w.x1 || x1 < w.x0 || y0 > w.y1 || y1 < w.y0) continue;
+    const { dx, dy } = w, det = u[0] * dy - u[1] * dx;
+    if (Math.abs(det) < 1e-8) continue;
+    const a = x - w.ax, b = y - w.ay, t = (a * dy - b * dx) / det;
+    if (t < 0 || t > 1 / 120 || t <= last || z - u[2] * t > w.top || z - u[2] * t < w.bot) continue;
+    const along = (b * u[0] - a * u[1]) / det;
+    if (along < 0 || along > 1) continue;
+    const k = Math.sign(det) / Math.hypot(dx, dy);
+    hit = { n: [-dy * k, dx * k, 0], deep: t * det * k, wall: true }; last = t;
+  }
+  return hit;
 }
 // what a point is inside of: { n: the way out, deep, floor } or { tree } or null
 export function solid(r, x, y, z, u) {
@@ -52,6 +75,14 @@ export function solid(r, x, y, z, u) {
     const long = b.l - Math.abs(l) < b.w - Math.abs(w), k = Math.sign(long ? l : w) || 1; return { n: long ? [c * k, s * k, 0] : [-s * k, c * k, 0], deep: .3 }; }
   const { sky } = r, d = sky.deck(x, y); if (d && z > d[0] && z < d[0] + 1.9) return rim(r, x, y, u) || (d[0] + 1.9 - z < 1.3 ? { n: [0, 0, 1], deep: d[0] + 1.9 - z, floor: true } : { n: [0, 0, -1], deep: z - d[0] });
   const city = sky.inCity(x, y), g = city ? r.t.surface(x, y, z + 1) : far(sky, x, y); if (z < g) return g - z < 2.4 ? { n: slope(r, x, y, z), deep: g - z, floor: true } : { n: out(r, x, y, z, u), deep: 1 };
+  const near = city && r.city.airspace?.(x, y, z);
+  if (near && z <= near.top + 1) {
+    const wall = crossing(near.sides, x, y, z, u); if (wall) return wall;
+    if (u[2] <= 0 && near.roofs.length) {
+      const roof = r.city.roof(x, y, z + 1.5, null, near.roofs, z);
+      if (roof > z) return { n: [0, 0, 1], deep: roof - z, floor: true };
+    }
+  }
   const top = sky.top(x, y), wet = sky.water(x, y); if (z >= top || (wet !== null && top < wet + .5)) return null;
   if (!sky.hard(x, y)) return { tree: true }; return top - z < 1.5 && u[2] < 2 ? { n: [0, 0, 1], deep: top - z, floor: true } : { n: out(r, x, y, z, u), deep: .6 };
 }
@@ -229,7 +260,7 @@ const post = (r, treesOnly = false) => { const l = posts(r); if (!l.length) retu
 // In good order: does any part of the plane touch something? 'water' or 'floor' when it is only the floats.
 export function strikes(r) {
   if (post(r)) return 'part';
-  let high = -1e9; for (const [p, o] of NEAR) { const c = Math.cos(r.a), s = Math.sin(r.a), x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z - 6 > high) return null;       // nothing near: the usual case
+  let high = nearbyTop(r); for (const [p, o] of NEAR) { const c = Math.cos(r.a), s = Math.sin(r.a), x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z - 6 > high) return null;       // nothing near: the usual case
   const B = frame(r.a, r.pitch, r.lean), c = Math.cos(r.a), s = Math.sin(r.a), u = [c * r.v, s * r.v, r.fl.vz]; let only = null;
   for (const P of POINTS) { const h = at(B, P.p, P.o, P.b), x = r.x + h[0], y = r.y + h[1], z = r.z + h[2], w = r.sky.water(x, y), q = solid(r, x, y, z, u); if (q ? !(P.float && q.floor) : w !== null && !P.float && z < w + r.sky.wave(x, y)) return q?.tree ? 'tree' : 'part'; if (P.float && (q || (w !== null && z + KEEL * .5 < w + r.sky.wave(x, y)))) only = q ? 'floor' : only || 'water'; }
   return only;

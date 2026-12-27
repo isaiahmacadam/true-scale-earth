@@ -19,6 +19,8 @@ test('a model supplies upright panels, leaving the arcade, the gate and the park
   assert.ok(!hits(8) && !hits(14));
   rider.floor = 5; assert.ok(hits(8) && !hits(14));
   assert.deepEqual([...city.wallsNear(12, 3)], [], 'no change to the walls used by people');
+  city.high = true; assert.ok(hits(3) && hits(8), 'the gull and drone still see model panels');
+  city.high = false;
   const pass = (x, y) => [x, y], close = enter(city, { floors: [] }, {
     at: pass, own: pass, gate: [[0, -1], [24, -1], [24, 6], [0, 6]], walls: [], doors: [], floors: [],
   }, 'room');
