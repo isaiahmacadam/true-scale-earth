@@ -277,7 +277,7 @@ async function main() {
   function travel(x, y, deck = true) { const n = deck && deckAt(rider, streets, x, y) || dry(rider, streets, x, y); if (!n) return; if (flying()) { garage.quit(); ui.ways(garage, true); ui.card(null); } rider.place(n.x, n.y, null, n.z); rider.a = n.a; rider.good = [n.x, n.y, n.a, rider.z]; planes.sync(); head.reset(n.a); ui.hint(streets.where(rider.x, rider.y)[0] || 'Here you are', 2200); }
   // onto the dock where a boat waits, on foot and looking at it
   function meetBoat(b) { const { x, y, z } = garage.rides[b.kind].meet(b.dock); if (!rider.walk) { garage.quit(); garage.use('walk'); ui.ways(garage, true); ui.card(null); } rider.place(x, y, [b.x, b.y], z); rider.good = [x, y, rider.a, z]; planes.sync(); head.reset(rider.a); ui.hint(`${b.name} boat dock`, 2200); }
-  function recover() { if (flying()) { rider.spec.free(rider); dunk(rider.lost); } else travel(rider.x, rider.y, rider.z > terrain.ground(rider.x, rider.y) + 4); }   // from the water or a path below a bridge not up onto it
+  function recover() { if (flying()) { (rider.spec.rescue || rider.spec.free)(rider); dunk(rider.lost); } else travel(rider.x, rider.y, rider.z > terrain.ground(rider.x, rider.y) + 4); }   // from the water or a path below a bridge not up onto it
   // the next way of getting around, or the one named. asked: somebody pressed F, V or Y for it, so G may pick the drone from the row
   let shown = false;                                     // how to change the view of the boat, once
   function go(kind, asked) {
