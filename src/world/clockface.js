@@ -16,8 +16,16 @@ export function face(F, f, u, z, R, d, { dial, ink, spokes = 6, star = false, li
 }
 
 // Two hands on every dial: dials [[f, u, z, R, d], ...]. They are only moved, and only drawn, within `reach` metres.
-export function hands(s, dials, ink, { reach = 420, first = 10.15 } = {}) {
-  const make = (l, w, tail) => s.part((k) => { const q = new THREE.Shape([[-w, -tail], [w, -tail], [w * .8, l * .62], [w * 1.7, l * .7], [0, l], [-w * 1.7, l * .7], [-w * .8, l * .62]].map(([x, y]) => new THREE.Vector2(x, y))); k.add(new THREE.ShapeGeometry(q), ink); }), all = new THREE.Group(), list = [], [cx, cy] = dials[0][0](dials[0][1], 0, 0);
+// An optional tube follows the edge of each hand, in the same drawing and turning with it.
+export function hands(s, dials, ink, { reach = 420, first = 10.15, tube } = {}) {
+  const make = (l, w, tail) => s.part((k) => {
+    const outline = [[-w, -tail], [w, -tail], [w * .8, l * .62], [w * 1.7, l * .7], [0, l], [-w * 1.7, l * .7], [-w * .8, l * .62]];
+    k.add(new THREE.ShapeGeometry(new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)))), ink);
+    if (tube) {
+      const path = outline.map(([x, y]) => [x * .9, y * .98, .014]);
+      path.forEach((p, i) => k.rod(p, path[(i + 1) % path.length], .012, tube, 5, true));
+    }
+  }), all = new THREE.Group(), list = [], [cx, cy] = dials[0][0](dials[0][1], 0, 0);
   for (const [f, u, z, R, d] of dials) for (const [l, w, turn, o] of [[.56, .045, 12, .05], [.86, .03, 1, .08]]) { const g = new THREE.Group(), [x, y] = f(u, z, d + o), m = make(l * R, w * R, .16 * R); g.position.set(x, z, -y); g.rotation.y = f.a; m.traverse((q) => { q.castShadow = false; }); g.add(m); all.add(g); list.push([m, turn]); }
   const show = (h) => { for (const [m, turn] of list) m.rotation.z = -(h % turn) / turn * Math.PI * 2; }; show(first); s.extra.push(all);
   s.moving.push((dt, w) => { all.visible = Math.hypot(w.x - cx, w.y - cy) < reach; if (all.visible && w.hour !== undefined) show(w.hour); }); return all;
