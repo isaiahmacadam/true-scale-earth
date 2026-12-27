@@ -232,7 +232,8 @@ export async function checkBuildingContact(city = 'vancouver') {
     scan.run(name, s);
   }
   const result = scan.report();
-  if (city === 'vancouver' && result.panels < 79859) throw new Error('Expected at least 79,859 standing panels, found ' + result.panels);
+  // Fewer means that walls no longer reach the player. Count again, building by building, when a model changes: the scooped tower lost 212 that lay double or stuck out.
+  if (city === 'vancouver' && result.panels < 79732) throw new Error('Expected at least 79,732 standing panels, found ' + result.panels);
   return result;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
