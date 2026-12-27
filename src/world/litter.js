@@ -32,6 +32,14 @@ function scatterTexture() {
   t.onUpdate = () => { t.image = { data: null, width: S, height: S, depth: 2 }; t.onUpdate = null; }; return t;      // from then on only the graphics card holds it
 }
 
+// One leaf map serves both levels of a bridge. Keep the deck exposed while riding on it.
+export function underRoof(city, x, y, deck = false) {
+  const T = city.terrain, bridge = T.deck(x, y);
+  if (!deck && bridge != null) return true;
+  const roof = city.roof(x, y, Infinity, null, true);
+  return roof > -Infinity && roof > (bridge ?? T.ground(x, y)) + .5;
+}
+
 export class Litter {
   constructor(fine = true) {
     this.sum = new Float32Array(N * N * 2 * 4); this.lawns(fine);
@@ -55,6 +63,29 @@ export class Litter {
   spread(half, x, y, r, much, [cr, cg, cb]) {
     const u = (x - this.x + HALF) / CELL, v = (y - this.y + HALF) / CELL, R = r / CELL; this.full = true;
     for (let j = Math.max(1, Math.floor(v - R)); j <= Math.min(N - 2, v + R); j++) for (let i = Math.max(1, Math.floor(u - R)); i <= Math.min(N - 2, u + R); i++) { const d = 1 - Math.hypot(i + .5 - u, j + .5 - v) / R; if (d <= 0) continue; const w = much * Math.min(1, d * 1.8), o = ((half * N + j) * N + i) * 4, s = this.sum; s[o] += cr * w; s[o + 1] += cg * w; s[o + 2] += cb * w; s[o + 3] += w; }
+  }
+  // The same two bands feed the wind and the ground. A tree on a roof must not seed the street below.
+  // Keep the previous map in use while checking a new one, and ask only once where the two overlap.
+  *shelter(city, deck) {
+    const s = this.sum, band = N * N * 4, cache = this.cover;
+    let start = performance.now(), checked = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const k = (j * N + i) * 4;
+      if (checked >= 16 || k % 4096 === 0) {
+        if (performance.now() - start > .45) { yield; start = performance.now(); }
+        checked = 0;
+      }
+      if (!(s[k + 3] || s[band + k + 3])) continue;
+      checked++;
+      const x = this.x + (i + .5) * CELL - HALF, y = this.y + (j + .5) * CELL - HALF;
+      const key = Math.floor(x / CELL) * 65536 + Math.floor(y / CELL);
+      let covered = cache.get(key);
+      if (covered === undefined) {
+        covered = underRoof(city, x, y, deck);
+        cache.set(key, covered);
+      }
+      if (covered) { s.fill(0, k, k + 4); s.fill(0, band + k, band + k + 4); }
+    }
   }
   // a trail from a to b: half its width, how earthy it is (0 grey gravel, 1 forest earth). Red: metres inside its edge
   way(ax, ay, bx, by, half, earth) { this.nearWay = true; this.band(ax, ay, bx, by, half, (d, o, v) => { if (v > d[o]) { d[o] = v; d[o + 1] = earth * 255; } }); }

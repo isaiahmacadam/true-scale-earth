@@ -3,6 +3,7 @@
 // and in the sand, shells near the line of the last tide, and weeds that come up where a sidewalk meets a wall. Where each one lies follows from the place alone.
 // Source: own design. How many there are is a guess.
 // 3D made with: Claude Opus 5.6
+import { underRoof } from './litter.js';
 import * as THREE from 'three';
 import { foot } from '../city/foot.js';
 import { ballOf } from './edges.js';
@@ -40,7 +41,7 @@ export class Crumbs {
   // everything in the square i, j: [which pool, x, y, z, turn, size, height, tone, tilt]
   fill(i, j, trunks) {
     const { city, t: T, trees: { litter } } = this, { tiles, man } = city, out = [], X = i * CELL, Y = j * CELL, at = (x, y) => foot(tiles, man, x, y), low = this.sea;
-    const lay = (k, x, y, a, s, h, tone, tilt = 0, sink = 0) => { if (T.land?.at(x, y) != null) return; const z = T.surface(x, y, T.ground(x, y) + 1.2); if (z < low + .1) return; const lean = Math.atan2(T.surface(x + Math.cos(a) * .3, y + Math.sin(a) * .3, z + .5) - z, .3); out.push([k, x, y, z - sink, a, s, h, tone, Math.abs(lean) < .8 ? lean + tilt : tilt]); };
+    const lay = (k, x, y, a, s, h, tone, tilt = 0, sink = 0) => { if (T.land?.at(x, y) != null || k < 2 && underRoof(city, x, y)) return; const z = T.surface(x, y, T.ground(x, y) + 1.2); if (z < low + .1) return; const lean = Math.atan2(T.surface(x + Math.cos(a) * .3, y + Math.sin(a) * .3, z + .5) - z, .3); out.push([k, x, y, z - sink, a, s, h, tone, Math.abs(lean) < .8 ? lean + tilt : tilt]); };
     for (let n = 0; n < 64; n++) {
       const x = X + chance(i, j, n) * CELL, y = Y + chance(i, j, n + 50) * CELL, m = at(x, y), q = chance(i, j, n + 100), a = chance(i, j, n + 150) * 6.283, v = chance(i, j, n + 200); if (m === undefined || m === 255) continue;
       if (SAND.has(m)) { const h = T.surface(x, y, 1e3) - low; if (q < .30 && h > .5 && h < 1.9) lay(3, x, y, a, .022 + v * v * .035, 1, SHELLS[q * 977 % 4 | 0], (v - .5) * .5, .003); else if (q < .62) lay(2, x, y, a, .012 + v ** 4 * .07, 1, TONES[q * 977 % 6 | 0], 0, .004); else if (q > .955 && h > 1) lay(1, x, y, a, .10 + v * .28, 1, BARKS[2], 0, 0); continue; }
@@ -65,7 +66,7 @@ export class Crumbs {
     return out;
   }
   update(x, y, up, day) {
-    const { city, cells, pools, at, t: T } = this; const now = (city.version || 0) + (city.floors || 0); if (this.now !== now || this.day !== day || cells.size > 2500) { cells.clear(); this.now = now; this.day = day; at[0] = 1e9; }
+    const { city, cells, pools, at, t: T } = this; const now = (city.version || 0) + (city.floors || 0) + (city.roofVersion || 0); if (this.now !== now || this.day !== day || cells.size > 2500) { cells.clear(); this.now = now; this.day = day; at[0] = 1e9; }
     if (Math.hypot(x - at[0], y - at[1], up - at[2]) < STEP) return; at[0] = x; at[1] = y; at[2] = up; for (const p of pools) p.begin(); let room = this.rush ? 1e9 : ROOM, trunks = null;
     if (up - T.ground(x, y) < REACH) for (let i = Math.floor((x - REACH) / CELL); i <= (x + REACH) / CELL; i++) for (let j = Math.floor((y - REACH) / CELL); j <= (y + REACH) / CELL; j++) {
       if (Math.hypot((i + .5) * CELL - x, (j + .5) * CELL - y) > REACH) continue; const k = i * 65536 + j; let c = cells.get(k);
