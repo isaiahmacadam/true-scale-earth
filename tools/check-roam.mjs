@@ -29,7 +29,7 @@ class Walls extends Solid {
   }
   wallsNear(x, y) {
     const i = Math.floor(x / 4), j = Math.floor(y / 4), k = i * 100000 + j; let l = this.close.get(k); if (l) return l; l = []; const cx = i * 4 + 2, cy = j * 4 + 2;
-    for (const w of super.wallsNear(cx, cy)) { const dx = w.bx - w.ax, dy = w.by - w.ay, t = clamp(((cx - w.ax) * dx + (cy - w.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(cx - w.ax - dx * t, cy - w.ay - dy * t) < 4.9) l.push(w); } this.close.set(k, l); return l;
+    for (const w of super.wallsNear(cx, cy, true)) { const dx = w.bx - w.ax, dy = w.by - w.ay, t = clamp(((cx - w.ax) * dx + (cy - w.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(cx - w.ax - dx * t, cy - w.ay - dy * t) < 4.9) l.push(w); } this.close.set(k, l); return l;
   }
 }
 
@@ -50,7 +50,7 @@ export async function world(city, look = null) {
   const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), W = new Walls(man), S = man.tile, [X0, Y0] = man.grid;
   let got = null; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   T.step = (x, y) => W.step(x, y); T.pier = (x, y) => W.pier(x, y); T.shore = (x, y) => W.shore(x, y);
-  for (const name of man.models) { const s = new Site(T); (await import(`../cities/${city}/models/${name}.js`)).build(s); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
+  for (const name of man.models) { const s = new Site(T); W.addPanels(s.exterior((await import(`../cities/${city}/models/${name}.js`)).build)); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
   if (existsSync(new URL('seawall.bin', base))) W.addWalls(stops(runsOf(raw('seawall.bin')).walls), 'seawall', 2);      // the game loads these a moment after the start
   W.addWalls(pondStops(held(man), (x, y) => T.ground(x, y)), 'ponds', 2);
   await extras(city, base, raw, man, T, W);
