@@ -69,13 +69,13 @@ export function probe(survey, mesh, name, { rings, z0, top }, distant, shops = [
     survey.samples++;
     // A blocked sight line stays blocked as the shop fronts come in.
     if (mesh.ray(p, d, range, true)) return;
-    const sign = kind === 'roof' ? [0, 0, -1] : kind === 'underside' ? [0, 0, 1] : null;
-    if (sign && kind === 'underside' && !mesh.ray(p, sign)) return;
+    if (kind === 'underside' && !mesh.ray(p, [0, 0, 1])) return;
     const eye = survey.visible(mesh, p, d, range); if (!eye) return;
     if (!shops.length) return survey.record(name, distant ? 'boxes' : 'near', kind, p, area, eye, view);
     for (const [level, front] of shops) {
-      if (front?.ray(p, d, range, true)) continue;
-      const at = front ? eye : survey.visible(mesh, p, d, (SHELLS + 150) / Math.hypot(d[0], d[1], d[2]));
+      const far = level === 'plain' ? (SHELLS + 150) / Math.hypot(...d) : range;
+      if (front.ray(p, d, far, true)) continue;
+      const at = far === range ? eye : survey.visible(mesh, p, d, far);
       if (at) survey.record(name, level, kind, p, area, at, view);
     }
   }
@@ -108,7 +108,7 @@ export function probe(survey, mesh, name, { rings, z0, top }, distant, shops = [
   }
 }
 
-async function shopRoom(data, tile, shop, spec, front, shell) {
+async function shopRoom(data, shop, spec, front, shell) {
   const state = Object.create(Rooms.prototype), block = { group: new THREE.Group().add(front) }, top = state.shell(block, shop);
   if (!top) throw Error('Missing shop front for ' + spec.file);
   const { t, o, W, z } = shop, f = { x: shop.x - t[0] * W / 2, y: shop.y - t[1] * W / 2, t, o, W, z, top };
@@ -140,17 +140,17 @@ export async function tileWorker(data) {
       const file = 'tiles/' + id + '.bin', d = raw(file);
       if (!d.bstyle.length) return 0;
       const tile = await send({ id, near: false, url: new URL(file, base).href });
-      const { build: { pos, idx }, x, y } = tile, list = [...parts(d, x, y)], mesh = new Shell();
+      const { build: { pos, idx, nor }, x, y } = tile, list = [...parts(d, x, y)], mesh = new Shell(), plain = new Shell();
       const at = (k) => { const a = idx[k] * 3; return [x + grid(pos[a]), y - grid(pos[a + 2]), grid(pos[a + 1])]; };
-      for (let i = 0; i < idx.length; i += 3) mesh.add(at(i), at(i + 1), at(i + 2), FRONT);
+      for (let i = 0; i < idx.length; i += 3) (nor[idx[i] * 4 + 3] ? plain : mesh).add(at(i), at(i + 1), at(i + 2), FRONT);
       const shops = [], detail = tile.shops.length && (await send({ fronts: id, what: 'detail' })).mesh;
       let fine;
       if (detail) {
-        for (const [level, source] of [['near', detail], ['shell', tile.shells]]) if (source) {
+        for (const [level, source] of [['near', detail], ['shell', tile.shells || (await send({ fronts: id, what: 'shell' })).mesh]]) if (source) {
           const front = shopMesh(source, undefined, [x, y]), shell = new Shell(); append(shell, front, 0); shops.push([level, shell.index()]);
           if (level === 'near') fine = front;
         }
-        shops.push(['plain', null]);
+        shops.push(['plain', plain.index()]);
       }
       mesh.index();
       for (const p of list) probe(survey, mesh, id + ':' + p.b, p, false, shops);
@@ -159,7 +159,7 @@ export async function tileWorker(data) {
       for (const spec of specs.rooms || []) {
         const shop = tile.shops.find((s) => Math.hypot(s.x - spec.at[0], s.y - spec.at[1]) < 1); if (!shop) continue;
         const end = mesh.end;
-        await shopRoom(data, tile, shop, spec, fine, mesh);
+        await shopRoom(data, shop, spec, fine, mesh);
         survey.hand(mesh, spec.file, 'near/inside', true);
         mesh.end = end;
       }
