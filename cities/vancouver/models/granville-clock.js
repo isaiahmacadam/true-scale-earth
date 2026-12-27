@@ -476,7 +476,7 @@ function tower(F, s) {
   F.cornice(shaft, [[0, 101.12], [.17, 101.26], [.17, 101.76], [.52, 101.84], [.52, 101.95], [.39, 102], [.39, 102.5], [.58, 102.56], [.58, 102.7], [.26, 102.76], [.26, 103.35], [.38, 103.55], [.38, 103.81], [0, 103.81]], relief);
   if (F.part !== 'fine') {
     // These tubes are high above the street, behind the rooftop ledge. Only the clock case catches their shine.
-    s.extra.push(tubeMesh(runs));
+    s.extra.push(tubeMesh(runs, { day: 1 }));
     const mast = pt(M, 5.1);
     s.rod([...mast, 103.8], [...mast, 112.04], .065, iron, 7);
   }
@@ -498,7 +498,7 @@ export function build(s) {
   s.solid(outline, ROOF).solid(attic, 91.92).solid(shaft, 103.8);
   for (const x of [4.2, M, 18.6]) s.lamp(...pt(x, -1.35), 36.21, 3.5, { reach: 7, power: .48, glow: false });
   visited(s, pt(M, 5.1), 205, [lighting]);
-  hands(s, faces.map((f) => [f, f.l / 2, DIAL, R, .33]), iron, { reach: 210, tube: ember, stripe: blue });
+  hands(s, faces.map((f) => [f, f.l / 2, DIAL, R, .33]), iron, { reach: 210, tube: ember, stripe: blue, day: 1 });
   const draw = (site, part) => { const F = new Front(site, part); offices(F); returns(F); street(F, site); tower(F, site); F.done(); };
   later(s, [{ at: [at.x, at.y, 69], r: 46, far, near: (d) => draw(d, 'main'), fine: (d) => draw(d, 'fine') }], { from: 410 });
 }

@@ -8,6 +8,7 @@ const tubes = (o) => o.geometry?.attributes.beat;
 function colour(mesh, i) {
   const { beat, look } = mesh.geometry.attributes;
   assert.equal(beat.getW(i), 0, 'undyed glass'); assert.equal(mesh.material.uniforms.uNight, U.uNight);
+  assert.equal(mesh.material.uniforms.uDay.value, 1, 'pale glass by day');
   assert.ok(look.getW(i) > 0 && look.getW(i) < 1);
   assert.ok(Math.abs(look.getX(i) - look.getZ(i)) > .8);
   return look.getX(i) > look.getZ(i) ? 'red' : 'blue';

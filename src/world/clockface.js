@@ -18,7 +18,7 @@ export function face(F, f, u, z, R, d, { dial, ink, spokes = 6, star = false, li
 
 // Two hands on every dial: dials [[f, u, z, R, d], ...]. They are only moved, and only drawn, within `reach` metres.
 // With neon, draw all the hour hands together and all the minute hands together, as at City Hall.
-export function hands(s, dials, ink, { reach = 420, first = 10.15, tube, stripe } = {}) {
+export function hands(s, dials, ink, { reach = 420, first = 10.15, tube, stripe, day } = {}) {
   const all = new THREE.Group(), turns = [], [cx, cy] = dials[0][0](dials[0][1], 0, 0);
   const outline = (l, w, tail) => [[-w, -tail], [w, -tail], [w * .8, l * .62], [w * 1.7, l * .7], [0, l], [-w * 1.7, l * .7], [-w * .8, l * .62]];
   const metal = (p) => s.part((k) => k.add(new THREE.ShapeGeometry(new THREE.Shape(p.map(([x, y]) => new THREE.Vector2(x, y)))), ink));
@@ -37,7 +37,7 @@ export function hands(s, dials, ink, { reach = 420, first = 10.15, tube, stripe 
     plate.receiveShadow = true;
     if (tube) runs.push({ p: p.map(([x, y]) => [x * .9, -.005, y * .98]), closed: true, ...tube });
     if (stripe) runs.push({ p: [[0, -.005, l * .42], [0, -.005, l * .8]], ...stripe });
-    const light = tubeMesh(runs, { copies, lift: .01 });
+    const light = tubeMesh(runs, { copies, lift: .01, day });
     const pivots = dials.map(([f, u, z, R, d]) => {
       const [x, y] = f(u, z, d + o);
       return new THREE.Matrix4().makeRotationY(f.a).scale(new THREE.Vector3(R, R, R)).setPosition(x, z, -y);
