@@ -85,7 +85,7 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
   body:has(#ui.title:not(.leaving)) :is(#view, #intro) { translate: 0 calc(var(--low) / -2); }
 }
 :is(.start, .leaf, .panel, .halt) :focus-visible { outline: 3px solid var(--red); outline-offset: 3px; }
-.offer { left: 50%; top: max(22px, var(--st)); transform: translateX(-50%); pointer-events: auto; font-size: 15px; font-weight: 600; background: var(--glass); padding: 10px 18px; border-radius: 99px; min-height: 44px; transition: opacity 1.2s .25s; } .offer.off { opacity: 0; pointer-events: none; transition: opacity 1.2s; } #ui:has(.aboard:not(.off)) .offer:not(.aboard, .climb) { opacity: 0; transition: none; } .aboard, .aboard.off { transition: opacity .25s; } .offer kbd { margin-left: 6px; font: 600 13px 'Figtree Variable', sans-serif; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; } .is-touch .offer .kb { display: none; }
+.offer { left: 50%; top: max(22px, var(--st)); transform: translateX(-50%); pointer-events: auto; font-size: 15px; font-weight: 600; background: var(--glass); padding: 10px 18px; border-radius: 99px; min-height: 44px; transition: opacity 1.2s .25s; } .offer.off { opacity: 0; pointer-events: none; transition: opacity 1.2s; } #ui:has(.aboard:not(.off)) .offer:not(.aboard, .climb) { opacity: 0; transition: none; } .aboard, .aboard.off { transition: opacity .25s; } .offer kbd { margin-left: 6px; font: 600 13px 'Figtree Variable', sans-serif; border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; } .is-touch .offer .kb, .aboard.later kbd { display: none; }
 .climb, .climb.off { top: calc(max(22px, var(--st)) + 54px); transition: opacity .25s; } #ui:has(.climb:not(.off)) .hint { opacity: 0; } .swims .touch [data-a=jump], .swims .touch [data-a=bell] { display: none; }      /* in the water: out of it onto a dock, below the way back to land */
 .quiet .hud { opacity: 0 !important; transition: opacity 1.5s; } .quiet .hud, .quiet .hud * { pointer-events: none !important; }
 /* taking in the view: how to go on, for a moment, then only the view */
@@ -116,9 +116,9 @@ button { cursor: pointer; border: 0; background: none; touch-action: manipulatio
 
 .dip { position: absolute; inset: 0; background: #0b2a35; opacity: 0; transition: opacity .3s; pointer-events: none; } .dip.on { opacity: 1; } #ui.title .dip { z-index: -1; }
 
-.ways { left: 50%; bottom: calc(max(20px, var(--sb)) + 34px); transform: translateX(-50%); display: flex; gap: 6px; padding: 8px; border-radius: 16px; background: rgba(12, 24, 31, .78); transition: opacity .25s; } .ways.off { opacity: 0; }
-/* in a narrow window it would touch the speed and its buttons, so there it lies above them */
-@media (max-width: 920px) { .ways { bottom: calc(max(20px, var(--sb)) + 118px); } .flying .ways { bottom: calc(max(20px, var(--sb)) + 172px); } }
+.ways { left: 50%; bottom: calc(max(20px, var(--sb)) + 34px); transform: translateX(-50%); max-width: calc(var(--w) - 16px); display: flex; gap: 6px; padding: 8px; border-radius: 16px; background: rgba(12, 24, 31, .78); transition: opacity .25s; } .ways.off { opacity: 0; }
+/* in a narrow window it would touch the speed, its buttons or the small map, so there it lies above them, in the air too, where the height stands over the speed */
+@media (max-width: 1080px) { .ways { bottom: calc(max(20px, var(--sb)) + 172px); } }
 .ways > div { display: grid; justify-items: center; gap: 2px; width: 74px; padding: 7px 0 6px; border-radius: 11px; font-size: 13px; font-weight: 600; color: var(--soft); } .ways .on { background: var(--go); color: #0c1f0a; } .ways svg { width: 32px; height: 32px; } .ways > div { position: relative; } .ways > div kbd { position: absolute; top: 5px; right: 5px; font: 600 11px 'Figtree Variable', sans-serif; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; opacity: .8; }
 /* how to choose from it, on a line of its own below */
 body:not(.is-pad) .ways:has(small) { padding-bottom: 34px; } .ways small { position: absolute; left: 0; right: 0; bottom: 9px; text-align: center; font-size: 13px; font-weight: 550; white-space: nowrap; } .ways small kbd { font: 600 12px 'Figtree Variable', sans-serif; border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; } .ways.held { pointer-events: auto; } .ways.held > div { cursor: pointer; }

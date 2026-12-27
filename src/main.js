@@ -329,7 +329,7 @@ async function main() {
   // to the start of the walk picked on the map, on foot
   async function setOut() { const w = map.walk, [[x, y], [u, v]] = w.p;
     if (state.distance && (!await extra.prepare(game, x, y) || w !== map.walk)) return;
-    showMap(false); travel(x, y); if (!rider.walk) go('walk'); rider.place(x, y); rider.good = [x, y, rider.a = Math.atan2(v - y, u - x), rider.z]; head.reset(rider.a); ui.hint(`${walks.label(w)}. The green line on the small map shows the way.`, 5000); }
+    showMap(false); travel(x, y); if (!rider.walk) afoot(); rider.place(x, y); rider.good = [x, y, rider.a = Math.atan2(v - y, u - x), rider.z]; head.reset(rider.a); ui.hint(`${walks.label(w)}. The green line on the small map shows the way.`, 5000); }
   function showMap(on) { mapOpen = on; if (on) { takes(); cursor(true); } ui.panel(null); ui.map(on, map, rider, async (x, y, b) => { if (state.distance && !await extra.prepare(game, x, y)) return; if (b) meetBoat(b); else travel(x, y); showMap(false); }); }
   // the flashlight on foot and the lamp of the bike or scooter: one key, and only after dark
   let torch = false, dark = false;
@@ -340,10 +340,12 @@ async function main() {
   }
   const chair = () => inBoat() ? 'wheel' : 'seat'; function seat() { if (!craft() && !inBoat()) return; chase.first = !chase.first; chase.reset(); set(chair(), chase.first); ui.hint((rider.spec.views || ['Pilot\'s seat', 'From behind'])[+!chase.first], 1600); }
   function travel(x, y, deck = true) { const n = deck && deckAt(rider, streets, x, y) || dry(rider, streets, x, y); if (!n) return; if (flying()) { garage.quit(); ui.ways(garage, true); ui.card(null); } rider.place(n.x, n.y, null, n.z); rider.a = n.a; rider.good = [n.x, n.y, n.a, rider.z]; planes.sync(); head.reset(n.a); ui.hint(streets.where(rider.x, rider.y)[0] || 'Here you are', 2200); }
+  // off whatever you ride, for a place picked on the map: in a pause too, where the buttons and keys for it do nothing
+  function afoot() { garage.quit(); garage.use('walk'); ui.ways(garage, true); ui.card(null); }
   // onto the dock where a boat waits, on foot and looking at it
-  function meetBoat(b) { const { x, y, z } = garage.rides[b.kind].meet(b.dock); if (!rider.walk) { garage.quit(); garage.use('walk'); ui.ways(garage, true); ui.card(null); } rider.place(x, y, [b.x, b.y], z); rider.good = [x, y, rider.a, z]; planes.sync(); head.reset(rider.a); ui.hint(`${b.name} boat dock`, 2200); }
+  function meetBoat(b) { const { x, y, z } = garage.rides[b.kind].meet(b.dock); if (!rider.walk) afoot(); rider.place(x, y, [b.x, b.y], z); rider.good = [x, y, rider.a, z]; planes.sync(); head.reset(rider.a); ui.hint(`${b.name} boat dock`, 2200); }
   function recover() { if (flying()) { (rider.spec.rescue || rider.spec.free)(rider); dunk(rider.lost); } else travel(rider.x, rider.y, rider.z > terrain.ground(rider.x, rider.y) + 4); }   // from the water or a path below a bridge not up onto it
-  // the next way of getting around, or the one named. asked: somebody pressed F, V or Y for it, so G may pick the drone from the row
+  // the next way of getting around, or the one named. In a pause it does nothing. asked: somebody pressed F, V or Y for it, so G may pick the drone from the row
   let shown = false;                                     // how to change the view of the boat, once
   function go(kind, asked) {
     if (paused) return; forget();
@@ -421,7 +423,7 @@ async function main() {
     if (rider.fl.ground !== aground) { aground = rider.fl.ground; if (aground) { told = 7; ui.hint(nose(by('On the ground. W moves you on, V gets out. From grass, Shift with the up arrow takes off.', 'Lever up to roll on. From grass, Boost and nose up take off.', 'On the ground. RT moves you on, Y gets out. From grass, RB with the left stick up takes off.')), 6000); } }
     if (rider.fl.up && !soared) { soared = true; if (told < 5) { told = 5; ui.hint(by('Let go and it flies level. To land, hold S low over open water.', 'Let go to fly level. To land, lever down low over open water.', 'Let go and it flies level. To land, hold LT low over open water.'), 6500); } }
   }
-  function invite() { planes.sync(); const k = under > 0 || quiet.on ? null : garage.offer(); if (swim?.on) return ui.aboard(swim.deep && under <= 0 && !quiet.on ? 'land' : null, 'Back to land'); ui.aboard(k, k && (garage.rides[k].ask || `Board the ${garage.label(k).toLowerCase()}`)); }
+  function invite() { planes.sync(); const k = under > 0 || quiet.on ? null : garage.offer(); if (swim?.on) return ui.aboard(swim.deep && under <= 0 && !quiet.on ? 'land' : null, 'Back to land'); ui.aboard(k, k && (garage.rides[k].ask || `Board the ${garage.label(k).toLowerCase()}`), garage.coming() === k); }
   // what the sound needs to know: you, your ears, and the hour and weather
   const you = {}, ears = {}, gale = {}, air = { light: daylight(now_.year, state.day, place_), of: state.day };
   function hear(dt) {

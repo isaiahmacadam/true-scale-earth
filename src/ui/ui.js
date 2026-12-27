@@ -103,7 +103,8 @@ export class UI {
   }
   offer(on, seat = false) { const e = this.q('.offer'); if (on && seat !== this.seated) { this.seated = seat; e.firstChild.data = seat ? 'Sit down ' : 'Take in the view '; } if (on === this.offered) return; this.offered = on; e.classList.toggle('off', !on); }
   // beside something you can get into, for as long as you stand there: what it is called and its name in the vehicle list, or null
-  aboard(kind, text) { if (kind === this.boards) return; if (kind) { this.boards = kind; this.q('.aboard span').textContent = text; } else this.boards = null; this.q('.aboard').classList.toggle('off', !kind); }
+  // next: whether V and Y would do it too. If not, the button is there without them
+  aboard(kind, text, next = true) { if (kind) this.q('.aboard').classList.toggle('later', !next); if (kind === this.boards) return; if (kind) { this.boards = kind; this.q('.aboard span').textContent = text; } else this.boards = null; this.q('.aboard').classList.toggle('off', !kind); }
   // the camera is locked to the mouse: for as long as the cursor is gone, a line says how to get it back
   gone(is) { this.q('.gone').classList.toggle('off', !is); }
   pilot(on) { this.q('.pilot').classList.toggle('off', !on); }
