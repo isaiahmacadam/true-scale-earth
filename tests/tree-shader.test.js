@@ -203,20 +203,27 @@ test('the model takes on depth as the picture goes away', () => {
     assert.equal(new Set(pieces).size, 1);
     if (!fine) { assert.equal(pieces[0], undefined); continue; }
     assert.ok(pieces[0]);
-    const place = rule(`${pieces[0]} return gl_Position;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW');
+    const place = rule(`${pieces[0]} return gl_Position;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW', 'bend_');
     // An eye under the crown must not push the boughs through the camera.
     const clip = [.1, .2, .3, 1];
-    assert.deepEqual(place(.5, clip.slice(), [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 1], [.2, 0, 0, 0], [[4, 0, 0], [0, 13, 0]], [1, 4, -.5]), clip);
+    assert.deepEqual(place(.5, clip.slice(), [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 1], [.2, 0, 0, 0], [[4, 0, 0], [0, 13, 0]], [1, 4, -.5], [0, 0]), clip);
     for (const [kind] of VARIANTS) for (const angle of [0, 40, 82]) for (const b of [-.2, .1]) {
       const r = 4, h = r * SHAPES[kind].tall, mid = .53 * h;
       const height = angle ? mid : 1.7, camera = [0, height + 55 * Math.sin(angle * Math.PI / 180), 55 * Math.cos(angle * Math.PI / 180)];
-      const at = (f, d) => {
+      const at = (f, d, wind = 0) => {
         const point = [0, camera[1] + (height - camera[1]) * d / 55, camera[2] * (1 - d / 55)];
-        const [x, y, z, w] = place(f, [.1, .2, b, d], [[], [], [0, 0, 0, -1], [0, 0, b]], camera, [.2, 0, 0, 0], [[r, 0, 0], [0, h, 0]], point);
+        const [x, y, z, w] = place(f, [.1, .2, b, d], [[], [], [0, 0, 0, -1], [0, 0, b]], camera, [.2, 0, 0, 0], [[r, 0, 0], [0, h, 0]], point, [0, wind]);
         assert.deepEqual([x, y, w], [.1, .2, d]);
         return b * d / z;
       };
       const plane = 55 - .18 * r * SHAPES[kind].pic;
+      // The dense picture still covers every sample for the first half of the
+      // change. The front sprays must already pass its depth test as they open,
+      // or the whole crown can appear together when the picture lets go.
+      for (const f of [1 / 6, 2 / 6, 3 / 6]) for (const wind of angle ? [0] : [0, -.08, .08]) {
+        const front = at(f, 55 - .5 * r - .25 * wind, wind), card = plane - .5 * wind;
+        assert.ok(front < card - .001 * r, `kind ${kind}, ${angle}°, wind ${wind}, share ${f}: front at ${front} m, picture at ${card} m`);
+      }
       for (const d of [52, 58]) {
         assert.ok(Math.abs(at(.5, d) - plane) < .16, `kind ${kind}, ${angle}°, ${d} m`);
         assert.ok(Math.abs(at(1, d) - d) < 1e-6);
@@ -292,6 +299,23 @@ test('the picture samples shade at the crown under cloud and below tall branches
   }
 });
 
+// Only a high sun can take the usual sample over the lower branches.
+test('the shade sample moves into tall crowns only as the sun climbs', () => {
+  const trees = make(true), sample = shadowSample(trees);
+  for (const [i, [kind]] of VARIANTS.entries()) {
+    if (kind !== 1 && kind !== 2) continue;
+    const usual = SHAPES[kind].needles ? 1.9 : 1.1;
+    for (const [up, high] of [[.2, 0], [.45, 0], [.5375, .15625], [.625, .5], [.8, 1], [.95, 1]]) {
+      const sun = [Math.sqrt(1 - up * up), up, 0];
+      const along = d => sample(i, sun, .3, [0, 0, 1], 1, d)[1] / up;
+      trees.reach = 1;
+      assert.ok(Math.abs(along(55) - usual * (1 - high)) < 1e-6);
+      trees.reach = .8; trees.shade.inner.value.w = 48;
+      assert.ok(Math.abs(along(48) - Math.max(usual, 1.4 + .8 * high)) < 1e-6);
+    }
+  }
+});
+
 // Run the shadow card's corners in world space with the sun in the yz plane.
 function shadowCard(trees, coordinates = false) {
   const { vertexShader } = trees.shade.dark;
@@ -324,6 +348,18 @@ test('each shadow uses its own crown base and column and cuts the gaps between b
     assert.equal(twig(edge - .001), false);
     assert.equal(twig(edge + .001), true);
   }
+});
+
+// Three copies the blended twigs' zero alpha test to the depth material.
+// The model must still leave the gaps between twigs open to the sun.
+test('bare twigs on the model cast a shadow only where the texture covers them', () => {
+  const twigs = make(true).near[0][2].m, depth = twigs.customDepthMaterial;
+  assert.equal(depth.map, twigs.material.map);
+  const shader = { ...ShaderLib.depth, uniforms: {} };
+  depth.onBeforeCompile(shader);
+  const cut = shader.fragmentShader.match(/#include <alphamap_fragment>([^]*?)#include <alphahash_fragment>/)[1];
+  const casts = rule(`${cut} return true;`, 'diffuseColor', 'alphaTest');
+  for (const alpha of [0, .399, .4, 1]) assert.equal(casts([1, 1, 1, alpha], 0), alpha >= .4);
 });
 
 // Aim at the sun through the middle of the picture. Even if the samples move

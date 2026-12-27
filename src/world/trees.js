@@ -249,15 +249,19 @@ vFade = 1.;
 // at the depth of its picture, keeping a little relief so leaves stay in order. Only move depth:
 // along a ray, the change in clip z is the projection's constant times the ratio of the distances
 // to the leaf and the plane, less one. The picture faces the eye and sits .18 of its half width
-// towards it, about .27 crown radii. Leave space when the eye itself is among the boughs.
+// towards it. That is about .27 crown radii on a broad tree but .30 on a tall, narrow one.
+// Its middle moves by about half the sway at the top, between the two moving corners
+// and the foot. Keep 3% of the depth so the front sprays come through even while the
+// picture is opaque. Leave space when the eye itself is among the boughs.
 const RELIEF = `
 #ifdef USE_INSTANCING
 if (vFade > 0. && vFade < 1. && projectionMatrix[2][3] < 0.) {
   float radius = length(instanceMatrix[0].xyz);
   vec3 toEye = cameraPosition - tone.yzw - vec3(0., instanceMatrix[1].y * ${FRAME / 2 - BELOW}, 0.);
+  toEye.xz -= .5 * bend_;
   toEye.y = max(0., toEye.y);
-  float away = length(toEye), plane = max(1., away - .27 * radius);
-  float flat_ = .99 * smoothstep(1., 2., plane / max(radius, 1.)) * (1. - smoothstep(.65, 1., vFade));
+  float away = length(toEye), plane = max(1., away - min(.295 * radius, .25 * radius + .0075 * instanceMatrix[1].y));
+  float flat_ = clamp(min(plane / max(radius, 1.) - 1., 2.5 * (1. - vFade)), 0., .97);
   gl_Position.z += projectionMatrix[3][2] * (dot(cameraPosition - vW, toEye) / max(1., away * plane) - 1.) * flat_;
 }
 #endif
@@ -325,7 +329,7 @@ export class Trees {
     // the whole tree leans with the wind, its clusters of leaves shiver on their own. An instance is turned and stretched, so the way it is pushed is turned back into its own measure.
     const sway = `float sd_ = .5;
 #ifdef USE_INSTANCING
-sd_ = tone.x; float sw_ = position.y * position.y; vec3 ip_ = instanceMatrix[3].xyz; vec2 push_ = lean(ip_.xz, length(instanceMatrix[1].xyz)) * sw_, own_ = position.xz * 7. + position.y * 11.; push_ += vec2(sin(uTime * 5.3 + own_.x + ip_.x), cos(uTime * 4.1 + own_.y + ip_.z)) * .05 * sw_ * uWind.z / 9. * (.35 + gust(ip_.xz));
+sd_ = tone.x; float sw_ = position.y * position.y; vec3 ip_ = instanceMatrix[3].xyz; vec2 bend_ = lean(ip_.xz, length(instanceMatrix[1].xyz)), push_ = bend_ * sw_, own_ = position.xz * 7. + position.y * 11.; push_ += vec2(sin(uTime * 5.3 + own_.x + ip_.x), cos(uTime * 4.1 + own_.y + ip_.z)) * .05 * sw_ * uWind.z / 9. * (.35 + gust(ip_.xz));
 transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); transformed.z += dot(push_, instanceMatrix[2].xz) / dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz);
 #endif
 `;
