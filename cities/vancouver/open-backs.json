@@ -1,5 +1,5 @@
 {
- "_help": "Legacy check-walls.mjs counts upright surfaces seen from both sides, including screens. No allowance for unlisted models. These totals never excuse a sight line in check-buildings.mjs.",
+ "_help": "Legacy check-walls.mjs counts upright surfaces seen from both sides, including screens. A model that is not listed may have 25 m2. These totals never excuse a sight line in check-buildings.mjs.",
  "openings": {
   "waterfront-station/inside": [
    {"name":"Cordova Street 1","a":[657.8684,117.99173,13.4],"b":[659.70799,116.15436,13.4],"high":2.7,"why":"Walkable doorway in rooms/waterfront-station.js, at the open leaves"},

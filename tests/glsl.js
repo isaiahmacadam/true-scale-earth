@@ -19,7 +19,7 @@ function toJS(text, outs) {
   const eat = (t) => { if (l[i] !== t) throw new Error(`"${t}" expected at: ${l.slice(Math.max(0, i - 8), i + 4).join(' ')}`); i++; }, take = (t) => l[i] === t && !!++i;
   const list = () => { const a = []; if (take(')')) return a; do a.push(expr()); while (take(',')); eat(')'); return a; };
   function part() {
-    let e; if (take('-')) return `neg_(${part()})`; if (take('(')) { e = `(${expr()})`; eat(')'); }
+    let e; if (take('!')) return `(!${part()})`; if (take('-')) return `neg_(${part()})`; if (take('(')) { e = `(${expr()})`; eat(')'); }
     else { e = l[i++]; if (!/^[\w.]+$/.test(e)) throw new Error(`"${e}" is not known here`); if (take('(')) e = `${e}(${list().map((a, k) => (outs[e]?.[k] ? `(v_) => { ${a} = v_; }` : a)).join()})`; else if (/^0\d/.test(e)) e = String(+e); }
     for (;;) { if (take('[')) { e += `[${expr()}]`; eat(']'); } else if (take('.')) e = `get_(${e}, '${l[i++].replace(/[rgba]/g, (c) => 'xyzw'['rgba'.indexOf(c)])}')`; else return e; }
   }
@@ -37,6 +37,12 @@ function toJS(text, outs) {
 }
 const own = (text, name) => { const at = text.search(new RegExp(`(float|vec[234]) ${name}\\(`)); if (at < 0) return ''; let i = text.indexOf('{', at), deep = 0; do { if (text[i] === '{') deep++; if (text[i] === '}') deep--; i++; } while (deep); return text.slice(at, i) + '\n'; };
 
+// A few lines of a shader, with named inputs and a return value. A discarded dot returns false.
+export function rule(source, ...inputs) {
+  const js = toJS(source.replace(/\bdiscard\s*;/g, 'return false;'), {});
+  return new Function('L', ...inputs, `const {${Object.keys(LIB).join()}} = L; ${js}`).bind(null, LIB);
+}
+
 // corners(pool, {uniforms}) gives (i, v): where in the world the material of a Pool (src/world/scatter.js) puts corner v of its thing i
 export function corners(pool, known = {}) {
   const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; pool.m.material.onBeforeCompile(s); const text = s.vertexShader, main = text.split('#include <begin_vertex>')[1].split('#include')[0];
@@ -48,4 +54,10 @@ export function corners(pool, known = {}) {
     const e = pool.m.instanceMatrix.array, M = [0, 4, 8, 12].map((c) => Array.from(e.slice(i * 16 + c, i * 16 + c + 4))), E = { ...blank, ...known, instanceMatrix: M, cameraPosition: M[3].slice(0, 3) }; for (const k in at) E[k] = value(at[k], k === 'tone' ? i : v);
     E.transformed = [...E.position]; E.objectNormal = [...E.normal]; return new THREE.Vector3(...LIB.mul_(M, [...run(LIB, E), 1]));
   };
+}
+
+// A piece of a shader with its inputs supplied by the test, including any texture lookups.
+export function runGLSL(text, inputs) {
+  const values = { ...LIB, ...inputs };
+  return new Function('values', `let {${Object.keys(values).join()}} = values; ${toJS(text, {})}`)(values);
 }
