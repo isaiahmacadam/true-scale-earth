@@ -61,7 +61,7 @@ export function wrongTasks(all) {
 export function wrongRegions(all) {
   const wrong = [], ids = new Set();          // whoever checks the data doesn't have to look after the city, so it has a maintainer only when its streets begin
   for (const r of all) for (const c of r.cities) {
-    if (ids.has(c.id)) wrong.push(`${c.id} is listed twice`); ids.add(c.id); if (!CITIES.includes(c.state)) wrong.push(`${c.id}: unknown state "${c.state}"`); if (!(c.at?.length === 2)) wrong.push(`${c.id}: no position`);
+    if (ids.has(c.id)) wrong.push(`${c.id} is listed twice`); ids.add(c.id); if (!CITIES.includes(c.state)) wrong.push(`${c.id}: unknown state "${c.state}"`); if (!(c.at?.length === 2)) wrong.push(`${c.id}: no position`); if (c.ours !== undefined && (!(c.ours > 0) || c.building)) wrong.push(`${c.id}: "ours" is the number of the issue that says so, and such a city is not "building"`);
     if (c.state !== 'idea' && !(c.position && c.heights)) wrong.push(`${c.id}: a city that has started needs its true position and what its heights are measured from`); if (!['idea', 'data-checked'].includes(c.state) && !c.maintainer) wrong.push(`${c.id}: a city that is being built needs a maintainer`);
     const own = new Set(); for (const p of c.places || []) { if (own.has(p.id)) wrong.push(`${c.id}/${p.id} is listed twice`); own.add(p.id); if (!PLACES.includes(p.state)) wrong.push(`${c.id}/${p.id}: unknown state "${p.state}"`); if (['facts', 'open'].includes(p.state) && !(p.border?.length > 2)) wrong.push(`${c.id}/${p.id}: no border`); }
   }
