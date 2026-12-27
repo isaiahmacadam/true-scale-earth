@@ -44,12 +44,12 @@ test('far buildings read metres from the map and stand on the triangles drawn at
   }
   assert.deepEqual(bases, new Map([[3000, 120], [-3750, 119.4], [-13500, 39.4], [12000, 3500], [7500, 118.4]]));
 });
-function onSlope(x, y, { width = 6, level = 120, corners = [] } = {}) {
+function onSlope(x, y, { width = 6, level = 120, corners = [], height = 6, angle = 0 } = {}) {
   const n = 41, z = new Int16Array(n * n).fill((300 + level) * 10);
   for (const [i, j, h] of corners) z[j * n + i] = (300 + h) * 10;
   for (let k = z.length - 1; k > 0; k--) if (k % n) z[k] -= z[k - 1];
   const { blocks } = farScene({ z, meta: { n, step: 200, half: 4000 }, xy: Int16Array.of(x, y), g: Uint16Array.of(level),
-    h: Uint8Array.of(6), size: Uint16Array.of(width, 6), a: Uint8Array.of(0) }, { extent: [-900, -900, 1100, 900], seaLevel: .35 }, () => 60);
+    h: Uint8Array.of(height), size: Uint16Array.of(width, 6), a: Uint8Array.of(angle) }, { extent: [-900, -900, 1100, 900], seaLevel: .35 }, () => 60);
   const { geometry, material } = blocks.children[0], { fa, fs } = geometry.attributes;
   return { base: fa.getY(0) / 10, height: fs.getY(0), geometry, material };
 }
@@ -70,6 +70,26 @@ test('on a step taller than a far house the wall reaches downhill and the roof s
   assert.equal(geometry.boundingBox.min.y, base - 3);
   assert.equal(geometry.boundingBox.max.y, base + height);
   assert.equal(geometry.index.count, 30);
+});
+test('a house on the city side of a drop rests on city ground even when a corner sticks out', () => {
+  // The city ends at 1100, 30 m above the coarse land. Three metres of the house overhang the edge.
+  const { base, height } = onSlope(1098, 80, { width: 10, level: 30 });
+  assert.equal(base, 60);
+  assert.equal(height, 6);
+});
+test('the extra wall below a far house has neither windows nor lit panes', () => {
+  const { geometry, material } = onSlope(2700, 50, { width: 100, corners: [[34, 20, 40], [34, 21, 40]], angle: 255 });
+  const { fa, fs } = geometry.attributes, packed = fa.getW(0);
+  assert.ok(fs.getY(0) > 6);
+  assert.equal((packed >> 8) + 128, 6);
+  assert.equal(packed & 255, 255);
+  assert.equal(onSlope(2700, 50, { height: 250, angle: 13 }).geometry.attributes.fa.getW(0), (250 - 128) * 256 + 13);
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  material.onBeforeCompile(shader);
+  const vertex = shader.vertexShader.replace(/\s/g, ''), fragment = shader.fragmentShader.replace(/\s/g, '');
+  assert.ok(vertex.includes('height_=floor(fa.w/256.)+128.,angle_=mod(fa.w,256.)'));
+  assert.ok(vertex.includes('vL=q_;vL.y-=fs.y-height_;'));
+  assert.match(fragment, /wall_=step\(0\.,vL\.y\);wn\*=wall_;[^]*wn\*\.85\);[^]*emi=wn\*on\*uNight/);
 });
 test('the far building shader reads only the vertical coordinate in decimetres', () => {
   const shader = { ...THREE.ShaderLib.standard, uniforms: {} };

@@ -145,9 +145,14 @@ export function farScene(d, man, ground) {
   function footingDm(i, x, y, rank) {
     const angle = d.a[i] * Math.PI / 255, c = Math.cos(angle), s = Math.sin(angle), w = d.size[i * 2] / 2, l = d.size[i * 2 + 1] / 2;
     const floor = Math.max(man.seaLevel ?? 0, surface(x, y));
-    let low = floor, high = floor;
+    const local = ground && inside(x, y, 0);
+    let low = floor, high = floor, support = floor;
     for (let u = -1; u <= 1; u += 2) for (let v = -1; v <= 1; v += 2) {
-      const h = Math.max(man.seaLevel ?? 0, surface(x + u * w * c + v * l * s, y + u * w * s - v * l * c));
+      const px = x + u * w * c + v * l * s, py = y + u * w * s - v * l * c;
+      const h = Math.max(man.seaLevel ?? 0, surface(px, py));
+      // The city supports its own houses up to the edge. A corner sticking
+      // out past it must not stretch a foundation down to the coarse land.
+      if (local) support = Math.min(support, inside(px, py, 0) ? h : ground(within(px, x0, x1), within(py, y0, y1)));
       low = Math.min(low, h); high = Math.max(high, h);
     }
     const base = d.g[i] * 10, centre = Math.round(floor * 10);
@@ -155,7 +160,8 @@ export function farScene(d, man, ground) {
     if (least > most) {
       // Keep the roof at the centre height on a tall step. Stretch only the
       // downhill end of the walls, in whole metres as stored in fs.
-      if (centre > most) extensions.set(rank, Math.ceil((centre - most) / 10));
+      const limit = local ? Math.floor((Math.max(man.seaLevel ?? 0, support) + BELOW) * 10) : most;
+      if (centre > limit) extensions.set(rank, Math.ceil((centre - limit) / 10));
       return centre;
     }
     if (base >= centre && base >= least && base <= most) return base;
@@ -169,13 +175,17 @@ export function farScene(d, man, ground) {
     // the unlit houses at the edge of town, with darker roofs and wet paint.
     vMain: `float unlit_ = normal.y > .5 ? mix(.08, .05, uWet) : mix(.30, .25, uWet);
       vB = vec4(fs.x, mix(1., unlit_, uNight), fs.z, fs.w * (1. / 997.));
-      float ca_ = cos(fa.w * PI / 255.), sa_ = sin(fa.w * PI / 255.); vec3 q_ = position * vec3(fs.x, fs.y + ${BELOW}., fs.z); q_.y -= ${BELOW}.; vL = q_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z);`,
+      float height_ = floor(fa.w / 256.) + 128., angle_ = mod(fa.w, 256.) * PI / 255.;
+      float ca_ = cos(angle_), sa_ = sin(angle_); vec3 q_ = position * vec3(fs.x, fs.y + ${BELOW}., fs.z); q_.y -= ${BELOW}.; vL = q_; vL.y -= fs.y - height_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z);`,
     fPars: 'varying vec4 vB; varying vec3 vL;', fColor: `
       vec3 w = mix(mix(vec3(.46, .44, .40), vec3(.62, .62, .60), h11(vB.w * 31.)), mix(vec3(.30, .20, .16), vec3(.28, .34, .37), step(.5, h11(vB.w * 7.))), step(.62, h11(vB.w * 13.))); vec3 roof = vec3(.22, .215, .21) * mix(.6, 1.4, h11(vB.w * 91.)); float top = step(.5, N.y);
       float u = abs(N.y) > .5 ? 0. : (abs(vL.x) > vB.x * .499 ? vL.z : vL.x); vec2 cl = vec2(u / 3.2, vL.y / 3.1); vec2 fw = fwidth(cl); float wn = (1. - top) * smoothstep(.0, .12, .32 - abs(fract(cl.x) - .5)) * smoothstep(.0, .12, .3 - abs(fract(cl.y) - .5)); wn = mix(wn, .34 * (1. - top), smoothstep(.3, .9, max(fw.x, fw.y)));
+      float wall_ = step(0., vL.y); wn *= wall_; w = mix(vec3(.16, .15, .14), w, wall_);
       diffuseColor.rgb = mix(mix(w, roof, top) * vB.y, vec3(.06, .07, .08), wn * .85); rough_ = mix(.85, .25, wn); float on = mix(step(.6, h21(floor(cl) + vB.w * 77.)), .4, smoothstep(.3, .9, max(fw.x, fw.y))); emi = wn * on * uNight * mix(vec3(1., .66, .36), vec3(1., .86, .66), h11(vB.w * 57.)) * mix(.12, .62, pow(h11(vB.w * 173.), 2.)); occ = .85;`,
   });
-  // `fa`: place in m, height of the ground in dm, direction in 255 steps of half a turn. `fs`: length, height and width in m, and a number of its own
+  // `fa`: place in m, ground in dm. In the last signed short, the low byte is the
+  // direction and the high byte the mapped height offset by 128. Only the height
+  // in `fs` includes the extra wall, so the foundation has neither windows nor lights.
   const blocks = new THREE.Group(), middle = blocks.userData.middle = new THREE.Vector3(mx, 0, -my);
   blocks.userData.extensions = extensions;
   for (const keys of together(areas)) {
@@ -185,7 +195,7 @@ export function farScene(d, man, ground) {
     list.forEach(([i, rank], k) => {
       const x = d.xy[i * 2], y = d.xy[i * 2 + 1], dm = footingDm(i, x, y, rank), down = extensions.get(rank) || 0;
       if (dm > 32767 && A instanceof Int16Array) A = new Float32Array(A);      // towns high in the mountains
-      A.set([x, dm - down * 10, -y, d.a[i]], k * 4);
+      A.set([x, dm - down * 10, -y, d.a[i] + (d.h[i] - 128) * 256], k * 4);
       S.set([d.size[i * 2], d.h[i] + down, d.size[i * 2 + 1], i * 7919 % 997], k * 4);
     });
     b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); fit(m, middle); blocks.add(m);
