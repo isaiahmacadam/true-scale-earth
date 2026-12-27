@@ -14,18 +14,19 @@ export const right = (p, r) => p.map(([x, y], i) => { const a = p[Math.max(0, i 
 
 export function markings(d, ground, deck, visit) {
   if (!d.markn.length) return null;
-  const bins = [], edges = {}, stop = N * N, field = (x) => Math.floor(x / CELL);
+  const bins = [], edges = {}, strokes = [], field = (x) => Math.floor(x / CELL);
   let index, flags;
   const put = (x, y, dx, dy, a, b, kind, l, r, bottom, top) => {
     // At the end of a bridge a mapped line can continue onto the road.
     const z = flags & 16 ? deck(x, y) : null, tag = kind + (z == null ? flags & ~16 : flags), h = z ?? ground(x, y);
     const mark = [x, y, dx, dy, a, b, tag, h];
     visit?.(index, mark);
+    const at = N * N / 4 + 2 * strokes.length; strokes.push(mark);
     for (let j = field(bottom - PAD); j <= field(top + PAD); j++) for (let i = field(l - PAD); i <= field(r + PAD); i++) {
       // Skip empty corners of the box of a long diagonal.
       if (kind !== 8 && Math.abs(((i + .5) * CELL - x) * dy - ((j + .5) * CELL - y) * dx) > b + PAD + CELL / 2 * (Math.abs(dx) + Math.abs(dy))) continue;
       const u = Math.floor(i / N), v = Math.floor(j / N), cell = (j - v * N) * N + i - u * N;
-      if (!u && !v) (bins[cell] ||= []).push(mark);
+      if (!u && !v) (bins[cell] ||= []).push(at);
       else {
         // Bike symbols belong to the tile of their centre. A neighbouring tile
         // needs the part over its edge too, in its own coordinates.
@@ -100,36 +101,40 @@ export function markings(d, ground, deck, visit) {
     if (dashed) finish();
   }
   if (!bins.length && !Object.keys(edges).length) return null;
-  const size = bins.reduce((n, list) => n + list.length, 0), data = new Float32Array(stop + size * 8);
-  let at = stop;
-  bins.forEach((list, i) => {
-    if (list.length > 255 || at / 8 >= 65536) throw new Error('road paint exceeds the cell index');
-    data[i] = at / 8 * 256 + list.length;
-    for (const mark of list) { data.set(mark, at); at += 8; }
-  });
   for (const k in edges) edges[k] = new Float32Array(edges[k]);
-  return { data, edges };
+  return { data: pack(null, strokes, bins), edges };
+}
+
+// Store a stroke once, however many cells it crosses. Each cell header holds
+// the number of strokes and a texel address. A lone stroke lives at that
+// address directly. For several, a texel lists four addresses at a time.
+function pack(own, strokes, bins) {
+  let at = own?.length || N * N, size = at + strokes.length * 8;
+  bins.forEach((list) => { if (list.length > 1) size += Math.ceil(list.length / 4) * 4; });
+  const data = new Float32Array(size); if (own) data.set(own);
+  for (const stroke of strokes) { data.set(stroke, at); at += 8; }
+  bins.forEach((list, i) => {
+    const n = list.length, address = n === 1 ? list[0] : at / 4;
+    if (n > 255 || address >= 65536) throw new Error('road paint exceeds the cell index');
+    data[i] = address * 256 + n;
+    if (n > 1) { data.set(list, at); at += Math.ceil(n / 4) * 4; }
+  });
+  return data;
 }
 
 // Only the cells along a shared edge change when a neighbour arrives or leaves.
 // Leave the original table intact so the same tile can meet different neighbours.
 export function joined(own, edges) {
   if (!edges.length) return own;
-  const cells = new Map();
+  const cells = new Map(), strokes = [], start = (own?.length || N * N) / 4;
   for (const list of edges) for (let j = 0; j < list.length; j += 9) {
     const i = list[j];
     if (!cells.has(i)) {
-      const head = own?.[i] || 0, from = (head >> 8) * 8;
-      cells.set(i, head ? [...own.subarray(from, from + (head & 255) * 8)] : []);
+      const head = own?.[i] || 0, from = head >> 8, n = head & 255;
+      cells.set(i, !n ? [] : n === 1 ? [from] : [...own.subarray(from * 4, from * 4 + n)]);
     }
-    cells.get(i).push(...list.subarray(j + 1, j + 9));
+    cells.get(i).push(start + strokes.length * 2);
+    strokes.push(list.subarray(j + 1, j + 9));
   }
-  let at = own?.length || N * N, size = at;
-  for (const l of cells.values()) size += l.length;
-  const out = new Float32Array(size); if (own) out.set(own);
-  for (const [i, list] of cells) {
-    if (list.length / 8 > 255 || at / 8 >= 65536) throw new Error('road paint exceeds the cell index');
-    out[i] = at / 8 * 256 + list.length / 8; out.set(list, at); at += list.length;
-  }
-  return out;
+  return pack(own, strokes, cells);
 }

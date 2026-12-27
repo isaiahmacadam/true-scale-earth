@@ -37,9 +37,25 @@ vec4 inkAt(int i, int width) { return texelFetch(batchingTexture, ivec2(i % widt
 float footprint(vec2 dx, vec2 dy, vec2 n) {
   return clamp(abs(dot(dx, n)) + abs(dot(dy, n)), .001, 3.5);
 }
-float sideOf(vec2 a, vec2 b, vec2 p, vec2 dx, vec2 dy) {
-  vec2 d = normalize(b - a), n = vec2(-d.y, d.x);
-  return clamp(.5 + dot(p - a, n) / footprint(dx, dy, n), 0., 1.);
+// Signed area between an edge and the left side of the pixel, clipped to
+// its unit square. Summing the three edges gives the exact fraction covered,
+// even when the entire arrowhead fits in a single pixel.
+float edgeArea(vec2 a, vec2 b) {
+  vec2 y = clamp(vec2(a.y, b.y), 0., 1.);
+  if (y.x == y.y) return 0.;
+  vec2 x = a.x + (y - a.y) * ((b.x - a.x) / (b.y - a.y));
+  float lo = min(x.x, x.y), hi = max(x.x, x.y);
+  if (hi <= 0.) return 0.;
+  if (lo >= 1.) return y.y - y.x;
+  if (hi - lo < .00001) return (y.y - y.x) * clamp(lo, 0., 1.);
+  float l = max(0., lo), h = min(1., hi);
+  return (y.y - y.x) * ((h - l) * .5 * (h + l) + hi - h) / (hi - lo);
+}
+float arrowArea(vec2 a, vec2 b, vec2 c, vec2 dx, vec2 dy) {
+  vec2 u = normalize(dot(dx, dx) > dot(dy, dy) ? dx : dy), v = vec2(-u.y, u.x);
+  u /= footprint(dx, dy, u); v /= footprint(dx, dy, v);
+  vec2 A = vec2(dot(a, u), dot(a, v)) + .5, B = vec2(dot(b, u), dot(b, v)) + .5, C = vec2(dot(c, u), dot(c, v)) + .5;
+  return clamp(edgeArea(A, B) + edgeArea(B, C) + edgeArea(C, A), 0., 1.);
 }
 float onStreet(int m, bool deck, bool bike, float dz) {
   if (m == 17) return deck || abs(dz) < .4 ? 1. : 0.;
@@ -61,16 +77,21 @@ float markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
   ivec2 cell = clamp(ivec2(q * .25), ivec2(0), ivec2(99));
   int start = int(vInk.z), width = textureSize(batchingTexture, 0).x, i = cell.y * 100 + cell.x;
   int head = int(inkAt(start + i / 4, width)[i % 4]), n = head & 255;
-  float cover = 0., green = 0.; int colour = 0;
+  float cover = 0., green = 0.; int colour = 0; vec4 refs = vec4(0.);
   ${count('j', 'n', 255)}
-    int at = start + ((head >> 8) + j) * 2;
+    int address = head >> 8;
+    if (n > 1) {
+      if (j % 4 == 0) refs = inkAt(start + address + j / 4, width);
+      address = int(refs[j % 4]);
+    }
+    int at = start + address;
     vec4 a = inkAt(at, width), b = inkAt(at + 1, width);
     int flags = int(b.z), k = flags & 15;
     bool deck = (flags & 16) != 0;
     if (onStreet(m, deck, (flags & 32) != 0, vW.y - b.w) == 0.) continue;
     float alpha;
     if (k == 8) {
-      alpha = min(sideOf(a.xy, a.zw, q, dx, dy), min(sideOf(a.zw, b.xy, q, dx, dy), sideOf(b.xy, a.xy, q, dx, dy)));
+      alpha = arrowArea(a.xy - q, a.zw - q, b.xy - q, dx, dy);
     } else {
       vec2 normal_ = vec2(a.w, -a.z);
       float pixel = footprint(dx, dy, normal_);
