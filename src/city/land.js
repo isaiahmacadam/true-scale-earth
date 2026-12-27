@@ -29,10 +29,6 @@ class Rifts {
   }
 }
 
-// Carry the slope of the last two samples out to the edge. Doing this in the weights keeps the
-// slope smooth in the other direction too: picking it from one row left a step at every new row.
-const weight = (t) => t <= 0 ? 0 : t <= 1 ? t * t / 2 : Math.min(t - .5, 1.5);
-
 export class Land {
   static unpack = null;                               // (file, extent) => what parts() gives; set by terrain.js, which the worker does without
   // d: what parts() of another thread's land gave to this one, or the file as it is read
@@ -46,14 +42,16 @@ export class Land {
   // The height that the land has here, as a smooth surface through the 4 m grid: no creases between cells, no overshoot at a quay.
   // It carries on for some metres past the shore, so that a quay stays level up to its edge. Whatever stands on land is drawn at this height.
   // Rock that has been measured by the metre comes before the grid, and paths with a profile of their own have the last word.
-  level(x, y) { const z = this.crags.at(x, y, this) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
+  level(x, y) { const z = this.crags.at(x, y) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
 
   grid(x, y) {
     const { w, h, cell, cm: z, extent } = this;      // whole centimetres above 20 m below the sea's zero: half the memory of metres, in every thread
-    const fx = (x - extent[0]) / cell, fy = (y - extent[1]) / cell, i = Math.min(Math.max(fx | 0, 1), w - 2), j = Math.min(Math.max(fy | 0, 1), h - 2);
-    const u = fx - i, v = fy - j, i0 = i - 1, i1 = i + 1, a0 = weight(1 - u), a2 = weight(u), a1 = 1 - a0 - a2, b0 = weight(1 - v), b2 = weight(v);
-    const p = (j - 1) * w, q = j * w, r = (j + 1) * w;
-    return ((z[p + i0] * a0 + z[p + i] * a1 + z[p + i1] * a2) * b0 + (z[q + i0] * a0 + z[q + i] * a1 + z[q + i1] * a2) * (1 - b0 - b2) + (z[r + i0] * a0 + z[r + i] * a1 + z[r + i1] * a2) * b2) / 100 - 20;
+    const fx = Math.min(Math.max((x - extent[0]) / cell, 1), w - 1.001), fy = Math.min(Math.max((y - extent[1]) / cell, 1), h - 1.001);
+    const i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, i0 = i - 1, i1 = Math.min(i + 1, w - 1), a0 = (1 - u) * (1 - u) / 2, a2 = u * u / 2, a1 = 1 - a0 - a2, b0 = (1 - v) * (1 - v) / 2, b2 = v * v / 2;
+    const p = (j - 1) * w, q = j * w, r = Math.min(j + 1, h - 1) * w;
+    const past = (a, f, s) => Math.max(-1, Math.min(1, a - f)) * (a < f ? z[q + i] - z[q + i - s] : z[q + i + s] - z[q + i]);      // the last metres at the edge of the map keep their slope
+    const ex = (x - extent[0]) / cell, ey = (y - extent[1]) / cell, rim = (ex < 1 || ex > w - 1 ? past(ex, fx, 1) : 0) + (ey < 1 || ey > h - 1 ? past(ey, fy, w) : 0);
+    return (rim + (z[p + i0] * a0 + z[p + i] * a1 + z[p + i1] * a2) * b0 + (z[q + i0] * a0 + z[q + i] * a1 + z[q + i1] * a2) * (1 - b0 - b2) + (z[r + i0] * a0 + z[r + i] * a1 + z[r + i1] * a2) * b2) / 100 - 20;
   }
 
   // Height of a bridge deck, or null where there is none.

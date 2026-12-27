@@ -6,13 +6,12 @@ import * as THREE from 'three';
 import { Site } from './site.js';
 import { sight, waterMaterial } from './water.js';
 
+let MAT;
 // every pool that was filled: outline, height of its water, the box around it. For whoever wants to swim
 export const pools = [];
 // `pool` of a corner: metres of water below it, metres along the lanes, metres across them, metres to the pool's edge
-// Each pool keeps its own lane sizes. Changing them before drawing a shared material made three.js
-// upload every water texture twice on a material change. The shader program and the water maps are still shared.
-function material(lanes) {
-  const m = waterMaterial('lake'), put = (key, a, b) => { if (!(typeof a === 'string' ? m[key].includes(a) : a.test(m[key]))) throw new Error(`pool.js: water.js has changed, ${a} is gone`); m[key] = m[key].replace(a, b); };      // the build takes spaces out of shaders
+function material() {
+  if (MAT) return MAT; const m = waterMaterial('lake'), put = (key, a, b) => { if (!(typeof a === 'string' ? m[key].includes(a) : a.test(m[key]))) throw new Error(`pool.js: water.js has changed, ${a} is gone`); m[key] = m[key].replace(a, b); };      // the build takes spaces out of shaders
   put('vertexShader', 'varying vec3 vW;', 'varying vec3 vW; varying vec4 vPool; attribute vec4 pool;'); put('vertexShader', 'void main(){', 'void main(){ vPool = pool;');
   put('fragmentShader', 'varying vec3 vW;', 'varying vec3 vW; varying vec4 vPool; uniform vec3 uLanes;');
   put('fragmentShader', /float calm_ ?= ?/, `{ // what lies below: the eye's ray runs flatter outside than in the water
@@ -27,7 +26,7 @@ function material(lanes) {
     deep = mix(vec3(.035, .30, .36) * sun, bed * sun, exp(-way * vec3(.42, .085, .060))) * (1. - uNight * .75) + uNight * vec3(.0021, .0026, .0034);
     if (uNight > .05) { vec3 shine_; deep += bed * lampLight(vW, vec3(0., 1., 0.), v, 1., shine_) * exp(-way * vec3(.42, .085, .060)) * .4; } }      // lamps beside the pool reach its floor
         float calm_ = `);
-  m.uniforms.uLanes = { value: lanes }; return m;
+  m.uniforms = Object.assign(Object.create(Object.getPrototypeOf(m.uniforms)), m.uniforms, { uLanes: { value: new THREE.Vector3() } }); return MAT = m;
 }
 
 // The water of a pool: outline [x, y], height z of the surface, depth(x, y) in metres. lanes: { from: [x, y], to: [x, y], width, n } runs
@@ -40,7 +39,7 @@ export function poolWater(poly, z, depth, lanes = null, cell = 3) {
   for (let x = x0; x < Math.max(...X); x += cell) { const row = cut(cut(poly, 0, x, 1), 0, x + cell, -1); for (let y = y0; y < Math.max(...Y); y += cell) {
     const p = cut(cut(row, 1, y, 1), 1, y + cell, -1); if (p.length < 3) continue; for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(p.map((q) => new THREE.Vector2(...q)), [])) { const w = (p[b][0] - p[a][0]) * (p[c][1] - p[a][1]) - (p[b][1] - p[a][1]) * (p[c][0] - p[a][0]); if (Math.abs(w) > 1e-5) idx.push(...(w > 0 ? [a, b, c] : [a, c, b]).map((i) => dot(p[i]))); } } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('pool', new THREE.Float32BufferAttribute(data, 4)); g.setIndex(idx);
-  const m = new THREE.Mesh(g, material(new THREE.Vector3(lanes?.width || 0, lanes?.n || 0, L))); m.userData.pool = true; return sight.ask(m);
+  const m = new THREE.Mesh(g, material()); m.userData.pool = true; const k = new THREE.Vector3(lanes?.width || 0, lanes?.n || 0, L); m.onBeforeRender = () => { const q = MAT.uniforms.uLanes.value; if (!q.equals(k)) { q.copy(k); MAT.uniformsNeedUpdate = true; } }; return sight.ask(m);
 }
 
 // What stands there only from the first to the last day of a season, [month, day], and what takes its place for the rest of the year.

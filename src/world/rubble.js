@@ -3,7 +3,7 @@
 // against the big ones, and long grass where a lawn meets them. The map only knows the big ones, one by one in a row. Which stones lie where follows from the place alone.
 // Source: own design, after photos of the shore at English Bay. How many there are is a guess.
 // 3D made with: Claude Opus 5.6
-import { height, range, steady, waiting } from './approach.js';
+import { height, range } from './approach.js';
 import { foot } from '../city/foot.js';
 import { ballOf } from './edges.js';
 import { kitMaterial, Kit } from './kit.js';
@@ -35,20 +35,10 @@ export class Rubble {
     return out;
   }
   update(x, y, up, reach = 1) {
-    const { city, terrain: T, at, pools } = this, dz = up - at[2];
-    const moved = Math.hypot(x - at[0], y - at[1], dz);
-    if (moved < 5 && this.floors === city.floors && waiting(this, moved)) {
-      // Between 5 and 20 m a two-metre climb can bring another five metres of shore into reach.
-      if (!city.high || Math.abs(dz) < 2 || this.above + Math.max(0, dz) <= 5 || this.above + Math.min(0, dz) >= 20) return;
-    }
-    this.at = [x, y, up]; this.floors = city.floors; this.nextRange = 0;
-    const R = REACH * Math.min(1, reach) * this.more; for (const p of pools) p.begin(); this.tufts.begin();
+    const { city, terrain: T, at, pools } = this; if (Math.hypot(x - at[0], y - at[1], up - at[2]) < 5 && this.floors === city.floors) return; this.at = [x, y, up]; this.floors = city.floors; const R = REACH * Math.min(1, reach) * this.more; for (const p of pools) p.begin(); this.tufts.begin(); this.far.value = R;
     // In flight give the extra reach in proportion to the stone's area, up to one square metre.
     // A stone can lie 3.36 m from its boulder and 2.5 m higher or lower. Skip whole groups before making any positions.
-    this.above = city.high ? height(T, x, y, up) : 0;
-    const far = this.limit = steady(this, R === this.far.value ? this.limit : 0, range(city, R, this.above), moved);
-    const extra = far - R, margin = extra ? 5 : 0;
-    this.far.value = R;
+    const far = city.high ? range(city, R, height(T, x, y, up)) : R, extra = far - R, margin = extra ? 5 : 0;
     for (const t of city.near(x, y, far + margin)) for (let i = 0, o = t.objs; i < o.length; i += 5) {
       const r = BIG[KINDS[o[i + 4]]?.[0]]; if (!r) continue;
       const from = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (from > far + margin) continue;

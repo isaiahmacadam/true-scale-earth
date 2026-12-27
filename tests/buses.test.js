@@ -1,11 +1,11 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Buses stop at the shelters beside their street and drive on; trolley buses follow the wires; every car has its lamps.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { whole } from '../src/core/bits.js'; import { Network } from '../src/life/network.js'; import { Traffic } from '../src/life/traffic.js'; import { HIGH, Wires, wire } from '../src/world/wires.js'; import { Drive } from '../src/world/drive.js'; import { Scene } from 'three';
+import { parse } from '../src/city/format.js'; import { Network } from '../src/life/network.js'; import { Traffic } from '../src/life/traffic.js'; import { wire } from '../src/world/wires.js';
 import { PLACES, busSigns, BUS, CAR_AXLES, CAR_KINDS, CAR_LENGTH, CAR_SIZE, TAXI, carKind, carModels, carShape, carTone, drivenKind } from '../src/world/cars.js';
 
 const DATA = new URL('../public/data/vancouver/', import.meta.url), read = (n) => { const b = gunzipSync(readFileSync(new URL(`${n}.bin`, DATA))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
-const net = new Network(read('network')), man = JSON.parse(readFileSync(new URL('city.json', DATA))), flat = { ground: () => 0, surface: () => 0 }; whole(wire(net, JSON.parse(readFileSync(new URL('wires.json', DATA)))));
+const net = new Network(read('network')), man = JSON.parse(readFileSync(new URL('city.json', DATA))), flat = { ground: () => 0, surface: () => 0 }; wire(net, JSON.parse(readFileSync(new URL('wires.json', DATA))));
 let shelters = 0; for (const [i, j] of man.tiles) { const d = read(`tiles/${i}_${j}`); for (let k = 0; k < d.ok.length; k++) if ((d.ok[k] & 63) === 3) { shelters++; net.shelter(d.oxy[k * 2] / 50 + man.grid[0] + i * man.tile, d.oxy[k * 2 + 1] / 50 + man.grid[1] + j * man.tile); } }
 
 test('most shelters belong to a street, and streets with wires are found', () => {
@@ -30,9 +30,4 @@ test('the words on the bus signs fit their plate and are told apart by their num
 test('a street below a bridge does not get the wires of the bridge', () => {
   const on = [], q = {}; for (const e of net.edges) if (e.deck && e.wired) for (let s = 0; s <= e.L; s += 5) { e.line.at(s, 0, q); on.push([q.x, q.y, q.a]); } assert.ok(on.length > 50, 'there are bridges with wires');
   for (const e of net.edges) if (!e.deck && e.wired) { let n = 0, below = 0; for (let s = 2; s < e.L; s += 5) { e.line.at(s, 0, q); n++; if (on.some(([x, y, a]) => Math.hypot(x - q.x, y - q.y) < 5 && Math.abs(Math.sin(a - q.a)) < .3)) below++; } assert.ok(below <= n * .5 || e.L < 15, `near ${Math.round(q.x)}, ${Math.round(q.y)}`); }
-});
-test('no street has wires before the poles of a trolley bus know how high they hang', () => {
-  const own = new Network(read('network')), wires = JSON.parse(readFileSync(new URL('wires.json', DATA))), drive = Object.assign(Object.create(Drive.prototype), { net: own, scene: new Scene(), terrain: flat, city: {} }), work = drive.hang(wires, { HIGH, Wires, wire }), marked = () => own.edges.filter((e) => e.wired).length; let steps = 0;
-  for (;;) { const { done } = work.next(); steps++; if (done) break; assert.equal(marked(), 0, `after step ${steps}`); assert.equal(drive.pair, undefined); }
-  assert.ok(steps > 20, `${steps} steps`); assert.equal(marked(), net.edges.filter((e) => e.wired).length); assert.ok(marked() > 100 && drive.pair === HIGH && drive.wires);
 });

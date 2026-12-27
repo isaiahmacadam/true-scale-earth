@@ -4,14 +4,13 @@
 // aside, stopping, starting and turning need no movements of their own (steps.js), and a new walk in gait.js works here as it is: when each
 // foot stands is read from the table. The finished pose goes to world/figures.js in p.live. How people react to you is in life/manners.js.
 // A figure looks along +x, y is up, its right hand is at +z. Map: x east, y north. Loaded after the start.
-import { BONES, CLIPS, FRAMES, JOINT, ROW, ROWS, SEAT } from './gait.js';
-import { LIVE, TABLE } from '../world/figures.js';
+import { BONES, CLIPS, FRAMES, JOINT, ROW, ROWS } from './gait.js';
+import { TABLE } from '../world/figures.js';
 import { BUMP, Manners, low } from './manners.js';
-import { perch } from './perch.js';
 import { body, ease, follow, lift, plan } from './steps.js';
 
 const { sin, cos, min, max, hypot, abs, atan2, asin, sqrt, PI } = Math, clamp = (v, a, b) => min(b, max(a, v)), wrap = (a) => atan2(sin(a), cos(a));
-const NEAR = 34, MOST = 24, SEATED = LIVE - MOST, FLOOR = 2, N = BONES.length * 12, at = (n) => BONES.indexOf(n) * 12, joint = (n) => JOINT[BONES.indexOf(n)];
+const NEAR = 34, MOST = 24, N = BONES.length * 12, at = (n) => BONES.indexOf(n) * 12, joint = (n) => JOINT[BONES.indexOf(n)];
 const LEG = ['L', 'R'].map((s) => ({ side: s === 'R' ? 1 : -1, thigh: at('thigh' + s), shin: at('shin' + s), foot: at('foot' + s), hip: joint('thigh' + s), knee: joint('shin' + s), ankle: joint('foot' + s) }));
 const LOW = JOINT[13][1], BALL = .13, HEEL = -.06;          // the ankle above the sole; where a foot rolls, from below the ankle
 const UP = hypot(LEG[0].knee[0] - LEG[0].hip[0], LEG[0].knee[1] - LEG[0].hip[1]), DOWN = hypot(LEG[0].ankle[0] - LEG[0].knee[0], LEG[0].ankle[1] - LEG[0].knee[1]), REACH = UP + DOWN - .004;
@@ -33,7 +32,7 @@ export function stands(clip) {
   k = { on, pace: (c.far || 1) / .97, lift, land, down, share: on[0].filter(Boolean).length / FRAMES, runs: c.far && on[0].some((v, f) => !v && !on[1][f]), upright: pelvis > .7 && S.every((l) => l.some((a) => a.up < .03)) && (!c.far || on.every((l) => l.some(Boolean))) }; known.set(clip, k); return k;
 }
 
-const A = new Float32Array(N), B = new Float32Array(N), SOLES = [{}, {}], SAT = { x: 0, y: 0, a: 0, drop: 0, legs: [0, 1].map(() => ({ x: 0, y: 0, z: 0, up: 0, p: 0, yaw: 0, on: false })) }, mix = (out, row, t) => { const w = TABLE.w * 4, i = (row + Math.floor(t * FRAMES)) * w, f = t * FRAMES - Math.floor(t * FRAMES); for (let k = 0; k < N; k++) out[k] = TABLE.d[i + k] + (TABLE.d[i + w + k] - TABLE.d[i + k]) * f; };
+const A = new Float32Array(N), B = new Float32Array(N), SOLES = [{}, {}], mix = (out, row, t) => { const w = TABLE.w * 4, i = (row + Math.floor(t * FRAMES)) * w, f = t * FRAMES - Math.floor(t * FRAMES); for (let k = 0; k < N; k++) out[k] = TABLE.d[i + k] + (TABLE.d[i + w + k] - TABLE.d[i + k]) * f; };
 // turns some bones about a point: r is a 3 x 3 matrix, row by row
 function swing(m, bones, r, [px, py, pz]) { for (const b of bones) { const o = b * 12; for (let k = 0; k < 4; k++) { const e = k === 3, x = m[o + k] - (e ? px : 0), y = m[o + 4 + k] - (e ? py : 0), z = m[o + 8 + k] - (e ? pz : 0); m[o + k] = r[0] * x + r[1] * y + r[2] * z + (e ? px : 0); m[o + 4 + k] = r[3] * x + r[4] * y + r[5] * z + (e ? py : 0); m[o + 8 + k] = r[6] * x + r[7] * y + r[8] * z + (e ? pz : 0); } } }
 // a turn that tips what is upright towards (f, e), f forward and e to the right, by an angle
@@ -50,13 +49,7 @@ export class Footwork {
   constructor(people) { this.people = people; this.manners = new Manners(people); this.spare = []; }
   react(p, dt, me) { this.manners.react(p, dt, me); }
   // the nearest people get feet that hold; list is sorted by distance
-  step(dt, list, me) {
-    if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0, sat = 0;
-    for (const p of list) { if (CLIPS[p.clip].seat) continue; if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); }
-    // Whoever sits gets the height of their seat and their ground, also farther away than that, or they would drop when you walk up to them. In a crowd that
-    // is SEATED of them, those in sight on your own floor first, then the rest of that floor: in a tall building the people above and below you are near as well
-    for (let turn = 0; turn < 4; turn++) for (const p of list) { if (!CLIPS[p.clip].seat || (me && abs(p.z - me.z) > FLOOR ? 2 : 0) + (p.seen === false ? 1 : 0) !== turn) continue; if (sat < SEATED) { if (!this.shy(p, dt, me)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; } sat++; } else if (p.live) this.rest(p); }
-  }
+  step(dt, list, me) { if (!(dt > 0)) return; if (this.people.frame % 20 === 0) this.manners.sit(list); let n = 0; for (const p of list) { if (p.d < NEAR && n < MOST && stands(p.clip).upright && (!p.blend || stands(p.was).upright)) { this.pose(p, dt); n++; } else if (n < MOST && this.shy(p, dt, me)) n++; else if (n < MOST && p.d < NEAR && p.tip && low(p.clip)) { this.base(p, p.live ||= this.spare.pop() || new Float32Array(N)); p.feet = null; this.slope(p, p.live); n++; } else if (p.live) this.rest(p); } }
   rest(p) { this.spare.push(p.live); p.live = p.feet = null; p.stride = 1; }
   // Whoever sits and has you close by leans away and pulls their feet in, softly, and sits as before once you are gone. Nobody leaves their seat.
   shy(p, dt, me) {
@@ -71,22 +64,10 @@ export class Footwork {
   // Whoever lies on a towel lies along the slope of the beach, head, hands and feet on the cloth. Getting down and up it comes and goes.
   slope(p, m) { if (!p.tip) return; const [f, e] = p.tip, k = p.blend > 0 && !low(p.was) ? 1 - p.blend * p.blend * (3 - 2 * p.blend) : 1; swing(m, EVERY, tip(f, -e, -atan2(hypot(f, e), 1) * k), [0, 0, 0]); }
   // the movement as the table has it, the last one still fading out
-  base(p, m) { if (p.raised) p.raised[0] = p.raised[1] = 0; mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } if (CLIPS[p.clip].seat && !(p.blend > 0)) this.settle(p, m); }
-  // A seat has its height for everybody, however tall they are, and so has the ground before it: the body moves up or down as a whole, and the feet reach for the ground.
-  // p.raised: how high that puts each sole, for world/person-seat.js, which sets the feet of the new people itself
-  settle(p, m) {
-    const h = p.height, up = SEAT / h - SEAT, { floor } = p.perch = perch(p, this.people.seats, (x, y, z) => this.ground(x, y, z), p.perch); for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] += up;
-    const c = cos(p.a), n = sin(p.a), { legs } = SAT, raised = p.raised ||= [0, 0]; SAT.a = p.a; SAT.drop = 0;
-    LEG.forEach((L, i) => { const s = sole(m, L.foot, L.ankle, SOLES[i]), g = legs[i], hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; g.x = h * (c * s.x + n * s.z); g.y = h * (n * s.x - c * s.z); g.z = p.z; g.yaw = p.a + s.yaw; g.up = raised[i] = max(floor / h, hip - DOWN - LOW - .11); });
-    this.legs(p, SAT, m, h, c, n, 0, false);
-  }
+  base(p, m) { mix(A, ROW[p.clip], p.phase % 1); m.set(A); if (p.blend > 0) { mix(B, ROW[p.was], p.old % 1); const b = p.blend * p.blend * (3 - 2 * p.blend); for (let i = 0; i < N; i++) m[i] += (B[i] - m[i]) * b; } }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
-  recoil({ t, long, k }) {
-    const u = t / long;
-    return k * (u < .14 ? ease(u / .14) : (1 - ease((u - .14) / .86)) * (1 - .35 * sin(clamp((u - .45) / .55, 0, 1) * PI)));
-  }
-  reel(p, m, c, n, w) {
-    const { x, y } = p.jolt, f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
+  reel(p, m, c, n) {
+    const { t, long, x, y, k } = p.jolt, u = t / long, w = k * (u < .14 ? ease(u / .14) : (1 - ease((u - .14) / .86)) * (1 - .35 * sin(clamp((u - .45) / .55, 0, 1) * PI))), f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
     for (const [s, bones] of [[-1, [5, 6, 7]], [1, [8, 9, 10]]]) { const o = bones[0] * 12, J = JOINT[bones[0]], held = p.holds && p.holds !== 'pockets' && (s > 0 || p.role === 'dog'), q = [0, 4, 8].map((r) => m[o + r] * J[0] + m[o + r + 1] * J[1] + m[o + r + 2] * J[2] + m[o + r + 3]); swing(m, bones, tip(.25, -s, -(held ? .25 : .95 + .2 * s * e) * w), q); }
     for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] -= .045 * w;
   }
@@ -103,9 +84,7 @@ export class Footwork {
     if (F.clip !== p.clip) { if (clip.far && !CLIPS[F.clip].far && F.legs) { const [l, r] = F.legs.map((g) => (g.x - X) * c + (g.y - Y) * n), i = abs(l - r) > .06 ? +(r < l) : 1 - F.last; p.phase = K.lift[i]; } if (clip.secs && F.legs) for (const g of F.legs) if (!g.on && !g.long) lift(g, .2); F.clip = p.clip; }
     const m = p.live, t = p.phase % 1; this.base(p, m);
     // lean into it, and turn the shoulders towards what they look at
-    // A bump already tips the body. Fade out the ordinary lean for the same acceleration.
-    const w = p.jolt ? this.recoil(p.jolt) : 0;
-    { const f = (1 - w) * clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = (1 - w) * clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n, w); }
+    { const f = clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n); }
     const k = p.stride || 1, frame = Math.floor(t * FRAMES) % FRAMES; LEG.forEach((L, i) => { const s = sole(A, L.foot, L.ankle, SOLES[i]); s.stand = K.on[i][frame] || (!!clip.secs && max(0, s.up) < .04); });
     plan(F, { h, t, gait, period: gait ? clip.far * h * k / max(.3, go) : 0, k, leap: p.leap, soles: SOLES, land: K.land, down: K.down, share: K.share, secs: clip.secs, spot: clip.spot, quiet: clip.secs && K.on.every((o) => o[frame]) }, dt, (x, y, z) => this.ground(x, y, z));
     this.legs(p, F, m, h, c, n, dt, gait);

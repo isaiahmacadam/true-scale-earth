@@ -20,18 +20,14 @@ const reach = (x, y) => { const fit = (room, k) => clamp((room - 4) / k, 24, TRA
 
 export class Input {
   constructor(el, on) {
-    this.el = el; this.on = on; this.keys = new Set(); this.spent = new Set(); this.go = 0; this.turn = 0; this.pitch = 0; this.flip = false; this.fast = false; this.stick = null; this.drag = null; this.thumb = true; this.rim = false; this.touch = matchMedia('(pointer: coarse)').matches; this.tilt = null; this.glance = [0, 0]; this.walk = false; this.side = 0; this.side = 0;
+    this.el = el; this.on = on; this.keys = new Set(); this.go = 0; this.turn = 0; this.pitch = 0; this.flip = false; this.fast = false; this.stick = null; this.drag = null; this.thumb = true; this.rim = false; this.touch = matchMedia('(pointer: coarse)').matches; this.tilt = null; this.glance = [0, 0]; this.walk = false; this.side = 0; this.side = 0;
     this.lever = null;                                  // the throttle under the thumb, 0 to 1, also after letting go; null while a keyboard or a controller flies
     this.pace = null;                                   // on foot, km/h asked for by the thumb; on wheels `want`, the share of the top speed; null without a thumb
     this.want = null;
     this.mouse = new Mouse(el, { look: (dx, dy) => this.on.look?.(dx, dy, true), took: (is) => this.on.took?.(is), escape: () => this.on.key?.('Escape') });
     const block = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space']);
-    addEventListener('keydown', (e) => { if (e.code !== 'Escape' && e.target.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return; const own = !!e.target.closest?.('button'), { code } = e; if (!e.repeat) this.spent.delete(code);
-      // Space and Enter belong to the button that has the focus, until they are let go: also when it is gone by then. Held, they press it once
-      if (!e.repeat && own && ['Space', 'Enter'].includes(code)) return void this.spent.add(code); if (this.spent.has(code)) { if (!(own && code === 'Space')) e.preventDefault(); return; }
-      if (block.has(code) && !own) e.preventDefault(); this.keys.add(code); if (!e.repeat) this.on.key?.(code); });
-    // a key that is down when something else takes over the controls does nothing more until it is pressed again, however often it repeats
-    const drop = () => { for (const c of this.keys) this.spent.add(c); this.keys.clear(); }, clear = () => { this.keys.clear(); this.spent.clear(); }; addEventListener('keyup', (e) => { if (/^Meta/.test(e.code)) return clear(); this.keys.delete(e.code); this.spent.delete(e.code); }); for (const n of ['letgo', 'blur', 'pagehide']) addEventListener(n, drop);       // a Mac never tells that a key was let go while Command is down
+    addEventListener('keydown', (e) => { if (e.code !== 'Escape' && e.target.matches?.('input,select,textarea') || e.metaKey || e.ctrlKey || e.altKey) return; if (block.has(e.code) && !e.target.matches?.('button')) e.preventDefault(); if (!e.repeat) this.on.key?.(e.code); this.keys.add(e.code); });
+    addEventListener('keyup', (e) => /^Meta/.test(e.code) ? this.keys.clear() : this.keys.delete(e.code)); for (const n of ['blur', 'pagehide']) addEventListener(n, () => this.keys.clear());       // a Mac never tells that a key was let go while Command is down
     // the left thumb gets the stick, wherever it lands on the left; every other finger looks around, and the mouse does it in its own way
     fingers(el, {
       down: (f) => {

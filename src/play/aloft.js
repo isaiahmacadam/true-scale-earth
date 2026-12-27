@@ -20,13 +20,11 @@ export class Aloft {
       if (most !== this.most || this.R !== this.want && (this.wait -= dt) <= 0) { this.wait = OFTEN; trees.version = -1; }
     }
     this.most = most;
-    if (trees.full || level === 'ultra') return;
-    if (!this.live) { this.own = trees.near.flat(); this.room(ROOM); }
-    this.R = this.shown = trees.reachU?.value ?? this.R;      // from where the trees are models now: Ultra may have come and gone since the drone took off
-    this.live = true; trees.full = this; trees.version = -1;
+    if (this.live || trees.full || level === 'ultra') return;
+    this.live = true; trees.full = this; trees.version = -1; this.room(ROOM);
   }
   off() { if (!this.live) return; this.live = false; this.room(1 / ROOM); if (this.trees.full === this) { this.trees.full = null; this.trees.version = -1; } }
-  room(k) { for (const p of this.own) p.cap = Math.round(p.cap * k); }
+  room(k) { for (const p of this.trees.near.flat()) p.cap = Math.round(p.cap * k); }
   // how far to look for trees: as far as the models may reach next time
   get far() { return Math.max(this.R, this.shown) + STEP; }
   // list: [distance, tree], the nearest first. In a forest the models end closer
@@ -37,8 +35,7 @@ export class Aloft {
     return this.R = Math.max(this.R - STEP, Math.min(this.R + STEP, this.want));
   }
   plant(list, R) {
-    const far = Math.max(R, this.shown + SPARE);      // and how far out none is missing, for Trees.within
+    const far = Math.max(R, this.shown + SPARE);
     for (let i = 0; i < list.length && i < this.most; i++) { const [d, tree] = list[i]; if (d > far) break; this.trees.plant(tree, 0, d < OWN); }
-    return Math.min(far, list[this.most]?.[0] ?? Infinity);
   }
 }

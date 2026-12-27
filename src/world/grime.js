@@ -4,11 +4,9 @@
 // cities/<city>/rough.json. Nothing here is a model, so a dirty street costs next to nothing more than a clean one.
 // How much lies there: the City of Vancouver's street litter audit of 2023 counted 218 small pieces on 61 x 5.5 m of a busy sidewalk, 35 of 100 of them
 // gum and 34 cigarette butts. What the pieces look like is our own drawing. No needles: rough.json says why.
-// 3D made with: Claude Opus 5.6, GPT Astra 6.3
+// 3D made with: Claude Opus 5.6
 
-// The sixth band is present only for fine lawn edges. Read the size of the bound texture
-// so all its users change together when the graphics level changes.
-export const BANDS = 6, layers = 'float(textureSize(uLitter, 0).y / textureSize(uLitter, 0).x)';
+export const BANDS = 5;      // how many parts the leaf map has, one above the other, see litter.js
 
 // The second layer of the leaves' texture (512 points for 2 metres). Colour: what lies there. Alpha: which piece lies there first, 0 for bare ground.
 export function scraps(S, r) {
@@ -34,7 +32,7 @@ export function scraps(S, r) {
 // For the ground's shader, after the leaves. col, r, q, m, vert, dist and tar_ are its own
 export const GRIME = `
   if (uLitterAt.w > 3.5 && vert < .5 && (tar_ || m == 1 || m == 11 || m == 7 || m == 12 || m == 14 || m >= 18 && m < 31)) {
-    vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; vec4 soot_ = max(abs(at_.x - .5), abs(at_.y - .5)) < .49 ? texture(uLitter, vec2(at_.x, (at_.y + 4.) / ${layers})) : vec4(0.);
+    vec2 at_ = (p - uLitterAt.xy) * uLitterAt.z + .5; vec4 soot_ = max(abs(at_.x - .5), abs(at_.y - .5)) < .49 ? texture(uLitter, vec2(at_.x, (at_.y + 4.) / ${BANDS}.)) : vec4(0.);
     float g_ = soot_.r; if (g_ > .01) {
       float near_ = 1. - smoothstep(14., 42., dist), px_ = max(length(dFdx(p)), length(dFdy(p))), wall_ = soot_.b, n1_ = vnoise(p * .62 + 13.), n2_ = vnoise(p * 2.3 + 4.), n3_ = vnoise(p * 8.7), lane_ = step(.05, soot_.g);
       // slabs that were broken up and mended: other concrete, or a square of asphalt that was meant to be for a while

@@ -42,36 +42,11 @@ export function wild(z, near, n) {
 
 // What goes on being called stands out here: a function made inside farScene would keep all its working lists for good, 8 MB of them
 const atNight = (land, lamps) => { land.onBeforeRender = () => { lamps.visible = U.uNight.value > .02; }; };      // only after dark
-const largest = (m, look) => { m.userData.look = look; m.onBeforeRender = (r, s, camera, g) => {
-  const { look, mid } = m.userData, least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / mid; let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
+const largest = (m, look, mid) => { m.userData.look = look; m.onBeforeRender = (r, s, camera, g) => {
+  const least = 1.5 * pixel(r, camera) * Math.max(1, away(m, camera)) / Math.max(1500, mid); const { look } = m.userData; let a = 0, z = m.userData.most ?? look.length; while (a < z) { const k = (a + z) >> 1; if (look[k] >= least) a = k + 1; else z = k; } g.instanceCount = a;
 }; };
-// Squares that share a drawing order show all their houses, so that none of them jumps up at once with others: houses of several squares can't be cut off at one size. And they are only drawn while one of
-// the squares is in view, not whenever the wider space around all of them is
-const cone = new THREE.Frustum(), clip = new THREE.Matrix4();
-const shared = (m) => { m.onBeforeRender = (r, s, camera, g) => {
-  cone.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem, camera.reversedDepth); g.instanceCount = m.userData.squares.some((q) => cone.intersectsSphere(q)) ? m.userData.most ?? m.userData.ranks.length : 0;
-}; };
-const SQUARE = 3000, BELOW = 3;      // m, side of a group and how far the walls extend below the base
-// How far the houses of a group reach, all together and in each of its squares, and how far they are from the middle of the city. Asked of the houses themselves, so it is right again after some of them were cut away
-export function fit(m, middle) {
-  const g = m.geometry, { fa, fs } = g.attributes, squares = new Map(), v = new THREE.Vector3(), all = g.boundingBox = new THREE.Box3();
-  for (let i = 0; i < fa.count; i++) { const x = fa.getX(i), y = fa.getY(i) / 10, z = fa.getZ(i), r = Math.hypot(fs.getX(i), fs.getZ(i)) / 2, k = Math.floor(x / SQUARE) * 1000 + Math.floor(-z / SQUARE); if (!squares.has(k)) squares.set(k, new THREE.Box3()); squares.get(k).expandByPoint(v.set(x - r, y - BELOW, z - r)).expandByPoint(v.set(x + r, y + fs.getY(i), z + r)); }
-  for (const b of squares.values()) all.union(b); g.boundingSphere = all.getBoundingSphere(new THREE.Sphere()); m.userData.squares = [...squares.values()].map((b) => b.getBoundingSphere(new THREE.Sphere())); m.userData.mid = Math.max(1500, all.getCenter(v).distanceTo(middle));
-}
 // draws only the n buildings that stand out most
 const mostOf = (blocks) => (n) => { blocks.userData.most = n; for (const m of blocks.children) { const r = m.userData.ranks, k = r.findIndex((q) => q >= n); m.userData.most = k < 0 ? r.length : k; m.visible = k !== 0; } };
-
-// The far suburbs come in squares of 3 km, a drawing order each. Many of those hold a handful of houses: such squares go together with others close by, while they hold few enough and are at
-// most three squares wide together. All others stay as they are: how many houses a square shows depends on how near it is, and a joined one always shows all.
-// areas: a list for each square 'i,j'. Gives back which squares go together
-const FEW = 800, WIDE = 2;
-export function together(areas) {
-  const all = [...areas].map(([k, l]) => ({ keys: [k], n: l.length })), apart = (a, b) => Math.max(...a.keys.flatMap((p) => b.keys.map((q) => { const [i, j] = p.split(','), [u, v] = q.split(','); return Math.max(Math.abs(i - u), Math.abs(j - v)); })));
-  for (;;) {
-    all.sort((a, b) => a.n - b.n || (a.keys[0] < b.keys[0] ? -1 : 1)); let found = null; for (const a of all) { for (const b of all) { if (b === a || a.n + b.n > FEW) continue; const d = apart(a, b); if (d <= WIDE && !(found?.d <= d)) found = { a, b, d }; } if (found) break; }
-    if (!found) return all.map((q) => q.keys); const { a, b } = found; a.keys.push(...b.keys); a.n += b.n; all.splice(all.indexOf(b), 1);
-  }
-}
 
 export function farScene(d, man, ground) {
   const { n, step, half } = d.meta, [x0, y0, x1, y1] = man.extent, pos = new Float32Array(n * n * 3), z = new Float32Array(n * n), idx = [];
@@ -87,9 +62,8 @@ export function farScene(d, man, ground) {
   };
   for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k++) { let x = -half + i * step, y = -half + j * step, h = z[k]; if (inside(x, y, -1)) { x = edge(x, x0, x1); y = edge(y, y0, y1); h = inside(x, y, 0) ? -30 : rim(x, y); } pos[k * 3] = x; pos[k * 3 + 1] = h < 1 ? h > -30 && inside(x, y, -1200) ? -2.5 : Math.min(h, -14) : Math.max(1, h - (inside(x, y, -1) ? 1.5 : inside(x, y, -400) ? 3 : .6)); pos[k * 3 + 2] = -y; }
   // coarser squares further out; each block of 4 x 4 cells picks one size
-  const stride = (i, j) => { const r2 = ((i - n / 2) ** 2 + (j - n / 2) ** 2) * step ** 2; return r2 < 11000 ** 2 ? 1 : r2 < 22000 ** 2 ? 2 : 4; };
   for (let j = 0; j < n - 1; j += 4) for (let i = 0; i < n - 1; i += 4) {
-    const s = stride(i, j);
+    const r = Math.hypot(i - n / 2, j - n / 2) * step, s = r < 11000 ? 1 : r < 22000 ? 2 : 4;
     for (let b = j; b < j + 4; b += s) for (let a = i; a < i + 4; a += s) { const k = b * n + a, q = s * n; if (Math.max(z[k], z[k + s], z[k + q], z[k + q + s]) < 1) continue; const x = -half + a * step, y = -half + b * step; if (inside(x, y, -1) && inside(x + step, y + step, -1)) continue; idx.push(k, k + s, k + q + s, k, k + q + s, k + q); }
   }
   // how built-up each corner is, counted from the mapped buildings and softened; beyond the mapped buildings the height decides
@@ -117,91 +91,25 @@ export function farScene(d, man, ground) {
   const L = lampsFar(d, height, inside), lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(L.at, 3)); lg.setAttribute('lamp', new THREE.BufferAttribute(L.kind, 4, true));
   const lamps = new THREE.Points(lg, lampMat()); lamps.frustumCulled = false; lamps.visible = false; land.add(lamps); atNight(land, lamps);
 
-  // distant buildings: one instanced box each, in squares, so that the ones behind you are skipped. In the order of how large they look from the middle of the city, the measure that
-  // largest() cuts them off by: in any other order its search ends somewhere, and whole groups of houses come or go at one step
-  const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => Math.sqrt(d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1])) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
+  // distant buildings: one instanced box each, in 3 km squares, so that the ones behind you are skipped
+  const N = d.h.length, [mx, my] = [(x0 + x1) / 2, (y0 + y1) / 2], size = (i) => d.h[i] * Math.sqrt(d.size[i * 2] * d.size[i * 2 + 1]) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my), order = Array.from({ length: N }, (_, i) => i).sort((a, c) => size(c) - size(a)), bx = new THREE.BoxGeometry(1, 1, 1); bx.translate(0, .5, 0); bx.setIndex(new THREE.BufferAttribute(new Uint16Array([...bx.index.array].filter((_, i) => i < 18 || i >= 24)), 1));
   const shown = (x, y) => { const a = (x + half) / step, b = (y + half) / step, i = a | 0, j = b | 0, k = j * n + i, h = (q) => pos[q * 3 + 1] < -20 ? 9 : pos[q * 3 + 1]; return (h(k) * (1 - a + i) + h(k + 1) * (a - i)) * (1 - b + j) + (h(k + n) * (1 - a + i) + h(k + n + 1) * (a - i)) * (b - j); };
-  // A house stands on one triangle. Follow the same diagonal as idx, using the
-  // actual corners, since those on the rim have moved to the edge of the city.
-  function surface(x, y) {
-    if (inside(x, y, 0)) return ground?.(x, y) ?? shown(x, y);
-    const i = (x + half) / step, j = (y + half) / step, s = stride(i & ~3, j & ~3);
-    let a = (Math.floor(j / s) * n + Math.floor(i / s)) * s * 3;
-    for (let k = 0; k < 2; k++) {      // a moved corner can put the point in the next cell
-      const b = a + (n + 1) * s * 3, dx = x - pos[a], dy = y + pos[a + 2], u = pos[b] - pos[a], v = pos[a + 2] - pos[b + 2];
-      const side = u * dy - v * dx, c = a + (side > 0 ? n : 1) * s * 3;
-      const p = pos[c] - pos[a], q = pos[a + 2] - pos[c + 2], area = u * q - v * p;
-      if (!area) break;
-      const along = (dx * q - dy * p) / area, across = side / area;
-      if (along < 0) a -= b - c;
-      else if (along + across > 1) a = c;
-      else return pos[a + 1] + along * (pos[b + 1] - pos[a + 1]) + across * (pos[c + 1] - pos[a + 1]);
-    }
-    return shown(x, y);
-  }
-  // far.bin gives the base in whole metres. In the decimetres used by fa,
-  // find the range where all four walls reach the slope and the roof clears it.
-  const extensions = new Map();      // metres by rank, which survives the cut for the detailed shore
-  function footingDm(i, x, y, rank) {
-    const angle = d.a[i] * Math.PI / 255, c = Math.cos(angle), s = Math.sin(angle), w = d.size[i * 2] / 2, l = d.size[i * 2 + 1] / 2;
-    const floor = Math.max(man.seaLevel ?? 0, surface(x, y));
-    const local = ground && inside(x, y, 0);
-    let low = floor, high = floor, support = floor;
-    for (let u = -1; u <= 1; u += 2) for (let v = -1; v <= 1; v += 2) {
-      const px = x + u * w * c + v * l * s, py = y + u * w * s - v * l * c;
-      const h = Math.max(man.seaLevel ?? 0, surface(px, py));
-      // The city supports its own houses up to the edge. A corner sticking
-      // out past it must not stretch a foundation down to the coarse land.
-      if (local) support = Math.min(support, inside(px, py, 0) ? h : ground(within(px, x0, x1), within(py, y0, y1)));
-      low = Math.min(low, h); high = Math.max(high, h);
-    }
-    const base = d.g[i] * 10, centre = Math.round(floor * 10);
-    const least = Math.floor((high - d.h[i]) * 10) + 1, most = Math.floor((low + BELOW) * 10);
-    if (least > most) {
-      // Keep the roof at the centre height on a tall step. Stretch only the
-      // downhill end of the walls, in whole metres as stored in fs.
-      const limit = local ? Math.floor((Math.max(man.seaLevel ?? 0, support) + BELOW) * 10) : most;
-      if (centre > limit) extensions.set(rank, Math.ceil((centre - limit) / 10));
-      return centre;
-    }
-    if (base >= centre && base >= least && base <= most) return base;
-    return Math.min(most, Math.max(least, centre));
-  }
   const areas = new Map(); order.forEach((i, rank) => { if (inside(d.xy[i * 2], d.xy[i * 2 + 1], -700) && shown(d.xy[i * 2], d.xy[i * 2 + 1]) < .5) return;      // the far land is too coarse for every bay: close by, no house stands in the sea
-    const k = `${Math.floor(d.xy[i * 2] / SQUARE)},${Math.floor(d.xy[i * 2 + 1] / SQUARE)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
+    const k = `${Math.floor(d.xy[i * 2] / 3000)},${Math.floor(d.xy[i * 2 + 1] / 3000)}`; if (!areas.has(k)) areas.set(k, []); areas.get(k).push([i, rank]); });
   const bm = patch(new THREE.MeshStandardMaterial({ roughness: .8 }), {
-    key: 'farb', noCityShadow: true, vPars: 'attribute vec4 fa, fs; uniform float uNight, uWet; varying vec4 vB; varying vec3 vL;',
-    // Outside the street light map every wall gets the full night sky. Match
-    // the unlit houses at the edge of town, with darker roofs and wet paint.
-    vMain: `float unlit_ = normal.y > .5 ? mix(.08, .05, uWet) : mix(.30, .25, uWet);
-      vB = vec4(fs.x, mix(1., unlit_, uNight), fs.z, fs.w * (1. / 997.));
-      float height_ = floor(fa.w / 256.) + 128., angle_ = mod(fa.w, 256.) * PI / 255.;
-      float ca_ = cos(angle_), sa_ = sin(angle_); vec3 q_ = position * vec3(fs.x, fs.y + ${BELOW}., fs.z); q_.y -= ${BELOW}.; vL = q_; vL.y -= fs.y - height_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z);`,
+    key: 'farb', noCityShadow: true, vPars: 'attribute vec4 fa, fs; varying vec4 vB; varying vec3 vL;', vMain: `vec4 own_ = fs * vec4(1., 1., 1., 1. / 997.); float ca_ = cos(fa.w * PI / 255.), sa_ = sin(fa.w * PI / 255.); vec3 q_ = position * vec3(fs.x, fs.y + 3., fs.z); q_.y -= 3.; vL = q_; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, -sa_ * q_.x + ca_ * q_.z) + fa.xyz * vec3(1., .1, 1.); objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, -sa_ * normal.x + ca_ * normal.z); vB = own_;`,
     fPars: 'varying vec4 vB; varying vec3 vL;', fColor: `
       vec3 w = mix(mix(vec3(.46, .44, .40), vec3(.62, .62, .60), h11(vB.w * 31.)), mix(vec3(.30, .20, .16), vec3(.28, .34, .37), step(.5, h11(vB.w * 7.))), step(.62, h11(vB.w * 13.))); vec3 roof = vec3(.22, .215, .21) * mix(.6, 1.4, h11(vB.w * 91.)); float top = step(.5, N.y);
       float u = abs(N.y) > .5 ? 0. : (abs(vL.x) > vB.x * .499 ? vL.z : vL.x); vec2 cl = vec2(u / 3.2, vL.y / 3.1); vec2 fw = fwidth(cl); float wn = (1. - top) * smoothstep(.0, .12, .32 - abs(fract(cl.x) - .5)) * smoothstep(.0, .12, .3 - abs(fract(cl.y) - .5)); wn = mix(wn, .34 * (1. - top), smoothstep(.3, .9, max(fw.x, fw.y)));
-      float wall_ = step(0., vL.y); wn *= wall_; w = mix(vec3(.16, .15, .14), w, wall_);
-      diffuseColor.rgb = mix(mix(w, roof, top) * vB.y, vec3(.06, .07, .08), wn * .85); rough_ = mix(.85, .25, wn); float on = mix(step(.6, h21(floor(cl) + vB.w * 77.)), .4, smoothstep(.3, .9, max(fw.x, fw.y))); emi = wn * on * uNight * mix(vec3(1., .66, .36), vec3(1., .86, .66), h11(vB.w * 57.)) * mix(.12, .62, pow(h11(vB.w * 173.), 2.)); occ = .85;`,
+      diffuseColor.rgb = mix(mix(w, roof, top), vec3(.06, .07, .08), wn * .85); rough_ = mix(.85, .25, wn); float on = mix(step(.6, h21(floor(cl) + vB.w * 77.)), .4, smoothstep(.3, .9, max(fw.x, fw.y))); emi = wn * on * uNight * mix(vec3(1., .66, .36), vec3(1., .86, .66), h11(vB.w * 57.)) * mix(.12, .62, pow(h11(vB.w * 173.), 2.)); occ = .85;`,
   });
-  // `fa`: place in m, ground in dm. In the last signed short, the low byte is the
-  // direction and the high byte the mapped height offset by 128. Only the height
-  // in `fs` includes the extra wall, so the foundation has neither windows nor lights.
-  const blocks = new THREE.Group(), middle = blocks.userData.middle = new THREE.Vector3(mx, 0, -my);
-  blocks.userData.extensions = extensions;
-  for (const keys of together(areas)) {
-    const parts = keys.map((k) => areas.get(k)), list = parts.flat().sort((a, b) => a[1] - b[1]);
-    let A = new Int16Array(list.length * 4);
-    const b = new THREE.InstancedBufferGeometry(), S = new Uint16Array(list.length * 4); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
-    list.forEach(([i, rank], k) => {
-      const x = d.xy[i * 2], y = d.xy[i * 2 + 1], dm = footingDm(i, x, y, rank), down = extensions.get(rank) || 0;
-      if (dm > 32767 && A instanceof Int16Array) A = new Float32Array(A);      // towns high in the mountains
-      A.set([x, dm - down * 10, -y, d.a[i] + (d.h[i] - 128) * 256], k * 4);
-      S.set([d.size[i * 2], d.h[i] + down, d.size[i * 2 + 1], i * 7919 % 997], k * 4);
-    });
-    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); fit(m, middle); blocks.add(m);
-    if (parts.length > 1) { shared(m); continue; }
+  // `fa`: place in m, height of the ground in dm, direction in 255 steps of half a turn. `fs`: length, height and width in m, and a number of its own
+  const blocks = new THREE.Group(); for (const list of areas.values()) {
+    const b = new THREE.InstancedBufferGeometry(), A = new Int16Array(list.length * 4), S = new Uint16Array(list.length * 4), bb = new THREE.Box3(), v = new THREE.Vector3(); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
+    list.forEach(([i], k) => { const x = d.xy[i * 2], y = d.g[i] / 10, z = -d.xy[i * 2 + 1], w = d.size[i * 2], l = d.size[i * 2 + 1], r = Math.hypot(w, l) / 2; A.set([x, d.g[i], z, d.a[i]], k * 4); S.set([w, d.h[i], l, i * 7919 % 997], k * 4); bb.expandByPoint(v.set(x - r, y - 3, z - r)).expandByPoint(v.set(x + r, y + d.h[i], z + r)); });
+    b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; b.boundingBox = bb; b.boundingSphere = bb.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); blocks.add(m);
     // the rows come largest first, seen from the middle of the city: from where you are, those below a pixel and a half are left out
-    largest(m, Float64Array.from(list, ([i]) => size(i)));
+    largest(m, Float64Array.from(list, ([i]) => Math.sqrt(size(i) / Math.hypot(d.xy[i * 2] - mx, d.xy[i * 2 + 1] - my))), Math.hypot(...bb.getCenter(v).sub(new THREE.Vector3(mx, 0, -my)).toArray()));
   }
   return { land, blocks, most: mostOf(blocks) };
 }

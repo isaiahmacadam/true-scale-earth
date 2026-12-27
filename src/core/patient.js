@@ -13,5 +13,4 @@ if (globalThis.document) globalThis.part = part;
 export async function again(get, waits = [1000, 2000, 4000]) {
   globalThis.loading?.open(1); try { return await tries(get, waits); } finally { globalThis.loading?.open(-1); }
 }
-// The same without a word to the page, for what nobody waits for
-export async function tries(get, waits) { for (let n = 0; ; n++) try { return await get(); } catch (e) { if (n >= waits.length || e?.gone || e?.missing) throw Object.assign(new Error(e?.message || String(e)), { missing: true }); lost.delete(e); await pause(waits[n]); } }
+async function tries(get, waits) { for (let n = 0; ; n++) try { return await get(); } catch (e) { if (n >= waits.length || e?.gone || e?.missing) throw Object.assign(new Error(e?.message || String(e)), { missing: true }); lost.delete(e); await pause(waits[n]); } }

@@ -5,7 +5,7 @@
 // table in life/gait.js. 3D made with: Claude Opus 5.6.
 import * as THREE from 'three';
 import { patch, U } from '../core/shared.js';
-import { piece } from '../core/piece.js'; import { gently } from '../core/bits.js';
+import { piece } from '../core/piece.js';
 import { JOINT, ROW, FRAMES, table } from '../life/gait.js';
 
 // what a person can wear or hold, as bits; shapes without a bit belong to everyone
@@ -15,7 +15,7 @@ export const HEAD = [.022, 1.612, 0];
 const { PI } = Math;
 
 // Puts a corner of the figure where the pose, the build and the place of this person say. Shared by the picture and its shadow.
-export const LIVE = 72;                                  // rows below the table for the people whose feet life/footwork.js sets: 24 near you, and 48 who sit
+const LIVE = 24;                                         // rows below the table for the people near you, whose feet life/footwork.js sets
 export const TABLE = table(); const T = TABLE, POSE = /* glsl */`
 attribute vec4 aBone, aPart, iPos, iMove, iBody, iTone, iTone2, iLook; attribute vec3 aSkin, aFem;
 uniform highp sampler2D uBones;
@@ -121,15 +121,10 @@ export const pack = (hex) => parseInt(hex.slice(1), 16);
 const LISTS = ['iPos', 'iMove', 'iBody', 'iTone', 'iTone2', 'iLook'];
 class Crowd {
   constructor(scene, geo, mat, cap, shadow) {
-    this.g = geo; this.n = 0; this.room(cap); geo.instanceCount = 0;
+    this.cap = cap; this.n = 0; this.a = LISTS.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); return a; }); geo.instanceCount = 0;
     const m = this.m = new THREE.Mesh(geo, mat); m.frustumCulled = false; m.receiveShadow = true; m.visible = false; scene.add(m);
     if (shadow) { m.castShadow = true; m.customDepthMaterial = shadow; m.onBeforeShadow = () => { geo.instanceCount = this.close; }; m.onAfterShadow = () => { geo.instanceCount = this.n - this.close; }; }
-    this.close = 0;
-  }
-  // A crowd can be larger than the usual list. Only its changing attributes need more room.
-  room(n) {
-    if (this.cap) this.g.dispose(); this.cap = n;
-    this.a = LISTS.map((k) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); this.g.setAttribute(k, a); return a; });
+    this.g = geo; this.close = 0;
   }
   put(p) { if (this.n >= this.cap) return false; const o = this.n++ * 4; for (let k = 0; k < 6; k++) this.a[k].array.set(p.draw[k], o); return true; }
   end() { this.g.instanceCount = this.n; this.m.visible = this.n > 0; for (const a of this.a) { a.clearUpdateRanges(); a.addUpdateRange(0, this.n * 4); a.needsUpdate = true; } }
@@ -138,38 +133,29 @@ class Crowd {
 // On computers the people of person-harbour.js take over up to 70 m away, and these figures wear their colours beyond. A build with VITE_PEOPLE=old and the
 // address with ?person=old keep the crowd from before, to compare.
 const CAST = import.meta.env?.VITE_PEOPLE !== 'old';
-export function peopleMode(phone, option, testSite = import.meta.env?.TEST_SITE) {
-  if (phone) return testSite && (!option || option === 'light') ? 'light' : 'old';
-  return option ? 'old' : 'desktop';
-}
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
-  shownNew = 0;
-  peopleMode = 'old';
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.phone = parts?.phone; this.camera = parts?.camera; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
-    if (!this.phone && new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
+  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, unpack }) => { await unpack(); uBones.value = tex(); const mat = material(), far = body(2); this.near = new Crowd(scene, body(0), mat, 8); this.mid = new Crowd(scene, body(1), mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+    if (new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
     }
-    this.closeup = () => { if (this.close === Infinity) return; this.close = Infinity; scene.remove(this.near.m); this.near = new Crowd(scene, body(0), mat, 180); };
-  }); this.close = NEAR; }        // closeup, for films: everybody in the best version, so that nobody changes during a shot
+  }); }
   // list: people sorted by their distance d, each with six groups of four numbers in p.draw. px: how many pixels a metre covers at one metre away
   draw(list, px, people = this.people) {
-    const { near, mid, far, cast } = this; if (!cast) return; if (list.length > far.cap) far.room(Math.ceil(list.length * 1.25)); const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
+    const { near, mid, far, cast } = this; if (!cast) return; const small = 1.72 * px / 25; near.n = mid.n = far.n = cast.n = 0; let n = 0; for (const p of list) if (p.live && n < LIVE) own(p, n++); piece(uBones.value, rows.subarray(0, n * T.w * 4), T.w, n, 0, T.h);
     // Keep the old guest and the mobile and recovery paths independent of the desktop cast.
     if (CAST && people && this.city === 'vancouver' && !this.requested && this.canStream?.()) {
       this.requested = true;
-      const mode = peopleMode(this.phone, new URLSearchParams(location.search).get('person'));
-      if (mode !== 'old')
-        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer, mode === 'light', this.camera)).then(h => { this.harbour = h; })
+      const option = new URLSearchParams(location.search).get('person');
+      if (!option)
+        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
     const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
-    this.shownNew = replaced?.size || 0;
-    this.peopleMode = this.harbour && !this.harbour.lib.closed ? (this.phone ? 'light' : 'desktop') : 'old';
     const guest = this.runner?.(list, small, NEAR, this.most);
-    for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
+    for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < NEAR && near.n + (this.harbour?.near || 0) < this.most[0] && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;
   }
   // a row of the table for a movement at a moment of 0 to 1

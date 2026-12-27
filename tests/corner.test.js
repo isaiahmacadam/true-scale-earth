@@ -24,6 +24,6 @@ test('ground, walls and shops say the same as before', async () => {
 });
 test('whoever takes a value from one corner is known here', () => {
   // a new one gives all three corners of a triangle the same value, or turns its triangles as the ground does; then it may join this list
-  const root = new URL('../src/', import.meta.url), known = ['core/materials.js', 'world/blooms.js', 'world/lens.js', 'world/shops.js', 'world/trees.js'];
+  const root = new URL('../src/', import.meta.url), known = ['core/materials.js', 'world/blooms.js', 'world/lens.js', 'world/shops.js'];
   assert.deepEqual(readdirSync(root, { recursive: true }).map((f) => f.replaceAll('\\', '/')).filter((f) => f.endsWith('.js') && /\bflat (varying|in|out)\b/.test(readFileSync(new URL(f, root), 'utf8'))).sort(), known);
 });

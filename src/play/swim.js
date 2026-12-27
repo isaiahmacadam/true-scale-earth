@@ -110,7 +110,7 @@ export class Swim {
   // first up, then over the edge, in one soft move
   haul(dt) {
     const r = this.r, h = this.rise, { from, to } = h; h.t = min(1, h.t + dt / CLIMB); const e = (t) => { const k = clamp(t, 0, 1); return k * k * k * (k * (6 * k - 15) + 10); }, u = e((h.t - .22) / .78); r.x = mix(from[0], to.x, u); r.y = mix(from[1], to.y, u); r.z = mix(from[2], to.z, e(h.t / .8)); r.base = r.floor = r.z; if (h.t < 1) return;
-    this.stop(); r.base = r.floor = r.z = to.z; r.air = false; r.on = r.t.surface(to.x, to.y, to.z + .3) < to.z - .1; r.vz = 0; if (!r.on) r.good = [r.x, r.y, r.a, r.z];
+    this.stop(); r.base = r.floor = r.own = r.z = to.z; r.air = false; r.on = r.t.surface(to.x, to.y, to.z + .3) < to.z - .1; r.vz = 0; if (!r.on) r.good = [r.x, r.y, r.a, r.z];
   }
 }
 
@@ -126,7 +126,7 @@ export class Swimming extends Swim {
   get deep() { return this.on && !this.rise && this.w - this.g > .45; }
   get word() { return !this.afloat ? 'Wading' : this.crawl > .5 ? 'Swim fast' : 'Swim'; }
   splash(k, had) { const { r, game } = this, z = this.w; if (k > .3 || had) { this.burst.at(r.x, r.y, z); game.sound.splash?.(max(.4, k)); game.input.rumble(.8 * k); } game.ripples.follow(r.x, r.y); game.ripples.knock(r.x, r.y, .8, -4 * k); game.ripples.churn(r.x, r.y, 1.4, .7 * k); }
-  begun() { const { game } = this; game.forget?.(); if (this.had) { this.kind = game.garage.land; game.garage.show(null); } game.ui.ways(game.garage, true); game.ui.root.classList.add('swims'); this.arms ||= import('../world/swimmer.js').then((m) => { this.arms = new m.Arms(game.scene); }).catch(() => {}); }
+  begun() { const { game } = this; if (this.had) { this.kind = game.garage.land; game.garage.show(null); } game.ui.ways(game.garage, true); game.ui.root.classList.add('swims'); this.arms ||= import('../world/swimmer.js').then((m) => { this.arms = new m.Arms(game.scene); }).catch(() => {}); }
   ended() { this.game.ui.root.classList.remove('swims'); this.button.classList.add('off'); this.shown = false; if (this.had) { this.had = null; this.game.garage.show(this.game.garage.last === this.kind ? null : this.game.garage.last); } this.arms?.show?.(false); }
   hauled() { this.game.ripples.churn(this.r.x, this.r.y, 1, .5); splatter(this.r.x, this.r.y, this.w + .3, .35); }
 
@@ -141,9 +141,9 @@ export class Swimming extends Swim {
   // once for every picture, after the camera has moved
   update(dt, playing, away) {
     const { game, r, by } = this, { ripples, camera } = game, arms = this.arms?.show ? this.arms : null; if (!this.on) return; const c = cos(r.a), s = sin(r.a);
-    if (this.deep && !this.told++) game.ui.hint(this.store.get('swam', 0) > 2 ? by(`${PER} brings you back to land`, 'The button below brings you back to land', 'Y brings you back to land') : by(`Shift swims faster, ${PER} brings you back to land`, 'Push further to swim faster', 'RB swims faster, Y brings you back to land'), 6500);
+    if (this.deep && !this.told++) game.ui.hint(this.store.get('swam', 0) > 2 ? by(`${PER} brings you back to land`, 'The button at the top brings you back to land', 'Y brings you back to land') : by(`Shift swims faster, ${PER} brings you back to land`, 'The further your thumb, the faster you swim. The button at the top brings you back to land.', 'RB swims faster, Y brings you back to land'), 6500);
     if (this.told === 1) { this.told++; this.store.set('swam', this.store.get('swam', 0) + 1); }
-    if (this.far && this.t - (this.warned ?? -99) > 20) { this.warned = this.t; game.ui.hint(`The current carries you back. ${by(`${PER} brings you to land.`, 'The button below brings you to land.', 'Y brings you to land.')}`, 4000); }
+    if (this.far && this.t - (this.warned ?? -99) > 20) { this.warned = this.t; game.ui.hint(`The current carries you back. ${by(`${PER} brings you to land.`, 'The button at the top brings you to land.', 'Y brings you to land.')}`, 4000); }
     const ready = !!this.ledge && playing; if (ready !== this.shown) { this.shown = ready; this.button.classList.toggle('off', !ready); }
     // the body parts the water, the legs leave a little foam behind, and at a crawl every hand goes in with a splash
     if (ripples.each && dt > 0) {

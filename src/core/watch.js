@@ -10,8 +10,6 @@ export function watch(canvas, store, save) {
   canvas.addEventListener('webglcontextlost', () => { run.why = 'the graphics card ran out of memory'; keep(); save(); setTimeout(again, 1500); addEventListener('visibilitychange', again); }); canvas.addEventListener('webglcontextrestored', again);
   return was;
 }
-// A live page can identify its own unfinished visit to another window.
-export function identify(tab) { run.tab = tab; keep(); }
 // the ride has begun: a page that breaks off from here on did not do so while it was loading
 export const riding = () => { if (!run.rode) { run.rode = 1; keep(); } };
 // what to say about the run before this one, or null when it simply ended

@@ -33,8 +33,6 @@ export class Drive {
     const mat = this.mat = moving(); this.lamps = scatter.cars.map(([hi]) => hi.g.userData.lamps.flat());
     const close = (hi, cap) => { const near = new Pool(scene, hi.g, mat, cap, { share: true }); near.g.setDrawRange(0, hi.g.userData.body); return near; };
     this.pools = scatter.cars.map(([hi, lo]) => [close(hi, 24), new Pool(scene, lo.g, mat, 110, { share: true })]);
-    // for films: every car in full detail however far away, so that none changes its shape while a long lens looks at it
-    this.closeup = () => { if (this.fine) return; this.fine = true; for (const p of [...this.pools.map(([p]) => p), this.wheels, this.places]) scene.remove(p.m); scatter.cars.forEach(([hi], i) => { this.pools[i][0] = close(hi, 140); }); this.wheels = new Pool(scene, this.wheels.g, mat, 560, { share: true }); this.places = new Pool(scene, this.places.g, mat, 40, { cast: false, share: true }); };
     this.wheels = new Pool(scene, slim(turningWheel()), mat, 160); this.taxis = new Pool(scene, slim(taxiSign()), mat, 40); this.poles = new Pool(scene, slim(poles()), mat, 40); this.places = new Pool(scene, slim(busSigns()), mat, 12, { cast: false }); this.contact = new Contact(scene, 90);
     // the lit lenses of a traffic light are thin plates in front of the dark ones
     const glow = new THREE.ShaderMaterial({ vertexShader: 'attribute vec4 tone; varying vec3 vC; void main(){ vC = tone.rgb; gl_Position = projectionMatrix * viewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'uniform float uNight; varying vec3 vC; void main(){ gl_FragColor = vec4(vC * mix(1.5, .85, uNight), 1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n }', uniforms: { uNight: U.uNight } });
@@ -52,10 +50,9 @@ export class Drive {
       fragmentShader: 'uniform float uNight, uWet; varying vec2 vQ; void main(){ float w = .3 + vQ.x * .7, s = max(1. - pow(vQ.y / w, 2.), 0.); gl_FragColor = vec4(vec3(1., .93, .8) * s * s * smoothstep(0., .12, vQ.x) * pow(1. - vQ.x, 1.6) * uNight * mix(.2, .11, uWet), 1.); }' }), 60, { cast: false });
     this.halo.frustumCulled = false; this.halo.renderOrder = 5; this.beams.m.renderOrder = 4; this.beams.m.receiveShadow = false; scene.add(this.halo);
   }
-  // both in little steps, see core/bits.js
-  *start(data) { this.net = yield* new Network().building(data); this.t = new Traffic(this.net, this.terrain); this.version = -1; }
+  start(data) { this.net = new Network(data); this.t = new Traffic(this.net, this.terrain); this.version = -1; }
   // the streets with trolley wires, once their file and wires.js are there. pair: how high a pair of wires hangs
-  *hang(data, { HIGH, Wires, wire }) { if (!this.net || !data?.lines) return; yield* wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); this.pair = HIGH; }
+  hang(data, { HIGH, Wires, wire }) { if (!this.net || !data?.lines) return; wire(this.net, data); this.wires = new Wires(this.scene, this.net, this.terrain, this.city); this.pair = HIGH; }
   set(level) { this.t?.set(level); }
   get cars() { return this.t?.cars || []; }
 
@@ -68,7 +65,7 @@ export class Drive {
   }
 
   draw(me, high) {
-    const all = [...this.pools.flat(), this.wheels, this.taxis, this.poles, this.beams, this.places, this.contact], night = U.uNight.value > .05, at = this.dots.attributes.position, tint = this.dots.attributes.tint, near = this.fine ? 1e6 : allParts(this.reach); let n = 0; for (const p of all) p.begin();
+    const all = [...this.pools.flat(), this.wheels, this.taxis, this.poles, this.beams, this.places, this.contact], night = U.uNight.value > .05, at = this.dots.attributes.position, tint = this.dots.attributes.tint, near = allParts(this.reach); let n = 0; for (const p of all) p.begin();
     const dot = (x, y, z, r, g, b) => { if (n >= 440) return; at.setXYZ(n, x, z, -y); tint.setXYZ(n++, r, g, b); };
     if (!high) for (const v of this.cars) {
       const d = Math.hypot(v.x - me.x, v.y - me.y), c = Math.cos(v.a), s = Math.sin(v.a), shape = carShape(v.kind), [f, w, hf, r_, wr, hr] = this.lamps[shape], r = -r_, tl = Math.sin(v.tilt), z = v.z + .01; v.fine = d < near + (v.fine ? 3 : 0);

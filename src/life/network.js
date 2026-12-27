@@ -1,9 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The road and sidewalk network: directed lanes, junction turns, signal timing and crossings.
 // Distances are metres along a line, headings are radians counter-clockwise from east.
-import { whole } from '../core/bits.js';
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), square = (i, j) => (i + 4096) * 8192 + j + 4096;      // the number of a square, small enough to be looked up fast
-const GRID = 60, STAND = 5, SHORT = .6, SOME = 400;      // SHORT: m between the stop line and whoever waits at it; SOME: streets or walks between two pauses
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const GRID = 60, STAND = 5;
 
 // One full signal cycle in seconds. The lit lenses in src/world/drive.js, the people and the cars all ask light().
 export const CYCLE = 64, HALF = 32, GREEN = 26, YELLOW = 3.6;
@@ -29,32 +28,23 @@ export class Line {
 }
 
 export class Network {
-  constructor(d) { if (d) whole(this.building(d)); }
-  // the same with pauses, for a city whose streets come while pictures are drawn
-  *building(d) {
-    const u = d.meta.unit, F = (a) => { const f = new Float32Array(a.length); for (let i = 0; i < f.length; i++) f[i] = a[i] * u; return f; }, each = function* (list, make) { let n = 0; for (const v of list) { make(v); if (!(++n % SOME)) yield; } yield; }; this.nodes = F(d.nodes); this.edges = []; this.grid = new Map(); this.signals = [];
+  constructor(d) {
+    const u = d.meta.unit, F = (a) => Float32Array.from(a, (v) => v * u); this.nodes = F(d.nodes); this.edges = []; this.grid = new Map(); this.signals = [];
     for (let i = 0; i < d.signals.length; i += 3) this.signals.push({ x: d.signals[i], y: d.signals[i + 1], axis: d.signals[i + 2], shift: (i / 3 * 23.7) % CYCLE });
     this.out = Array.from({ length: d.nodes.length / 2 }, () => []); this.ctrl = d.ctrl; const at = this.meet(d.rec), there = F(d.pts), N = there.length / 2, back = new Float32Array(N * 2), far = new Float32Array(N), rear = new Float32Array(N); for (let i = 0, j = N - 1; i < N; i++, j--) { back[j * 2] = there[i * 2]; back[j * 2 + 1] = there[i * 2 + 1]; }
     for (let i = 0, o = 0; i < d.rec.length; i += 12) {   // widths, lanes and the first lane's place for each direction, in centimetres
-      if (!(i % (12 * SOME))) yield;
       const [a_, b_, right, left, lanes, off, lanesBack, offBack, lw, kmh, flags, n] = d.rec.subarray(i, i + 12), a = at[a_], b = at[b_], from = o; o += n;
-      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, paint = (k) => (d.stop?.[i / 6 + k] || 0) * d.meta.stop, f = this.add({ ...base, paint: paint(0), a, b, line: new Line(there, from, n, far) }); if (!base.oneway) { const r = this.add({ ...base, paint: paint(1), w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back, N - o, n, rear) }); f.rev = r; r.rev = f; }
+      const base = { w: right / 100, half: Math.max(left, right) / 100, lanes, off: off / 100, lw: lw / 100, kmh, oneway: !!(flags & 1), deck: !!(flags & 2), link: !!(flags & 4) }, f = this.add({ ...base, a, b, line: new Line(there, from, n, far) }); if (!base.oneway) { const r = this.add({ ...base, w: left / 100, lanes: lanesBack, off: offBack / 100, a: b, b: a, line: new Line(back, N - o, n, rear) }); f.rev = r; r.rev = f; }
     }
-    yield; this.join(); yield; yield* each(this.edges, (e) => this.prepare(e)); yield* each(this.edges, (e) => { e.next = e.inner ? [] : this.exits(e); }); this.ends(); yield;
-    this.poles = this.placeSignals(); this.turns = new Map(); yield;
+    this.join(); for (const e of this.edges) this.prepare(e); for (const e of this.edges) e.next = e.inner ? [] : this.exits(e); this.ends();
+    this.poles = this.placeSignals(); this.turns = new Map();
     // walking
     this.wnodes = F(d.wnodes); this.walks = []; this.wout = Array.from({ length: d.wnodes.length / 2 }, () => []); this.wgrid = new Map(); const paths = F(d.wpts), along = new Float32Array(paths.length / 2);
-    for (let i = 0, o = 0; i < d.wrec.length; i += 6) { if (!(i % (6 * SOME))) yield; const [a, b, kind, c, ph, n] = d.wrec.subarray(i, i + 6), w = { id: this.walks.length, a, b, kind, ctrl: c, phase: ph, line: new Line(paths, o, n, along) }; o += n; this.walks.push(w); this.wout[a].push(w); this.wout[b].push(w); this.cell(this.wgrid, w.line, w); }
-    return this;
+    for (let i = 0, o = 0; i < d.wrec.length; i += 6) { const [a, b, kind, c, ph, n] = d.wrec.subarray(i, i + 6), w = { id: this.walks.length, a, b, kind, ctrl: c, phase: ph, line: new Line(paths, o, n, along) }; o += n; this.walks.push(w); this.wout[a].push(w); this.wout[b].push(w); this.cell(this.wgrid, w.line, w); }
   }
   add(e) { e.id = this.edges.length; e.L = e.line.L; const q = {}; e.line.at(0, 0, q); const s = {}; e.line.at(Math.min(7, e.L / 2), 0, s); e.h0 = Math.atan2(s.y - q.y, s.x - q.x); e.line.at(e.L, 0, q); e.line.at(Math.max(e.L - 7, e.L / 2), 0, s); e.h1 = Math.atan2(q.y - s.y, q.x - s.x); this.edges.push(e); this.out[e.a].push(e); this.cell(this.grid, e.line, e); return e; }
-  // writes v into every square that a place of its line lies in, one each 20 m
-  cell(grid, line, v) {
-    const { all: p, far: c, o, n } = line, end = o + n - 2; for (let s = 0, i = o; s <= line.L; s += 20) {
-      while (i < end && c[i + 1] <= s) i++; const x = p[i * 2], y = p[i * 2 + 1], dx = p[i * 2 + 2] - x, dy = p[i * 2 + 3] - y, l = Math.hypot(dx, dy) || 1, t = s - c[i], k = square(Math.floor((x + dx * t / l) / GRID), Math.floor((y + dy * t / l) / GRID)), here = grid.get(k); if (!here) grid.set(k, [v]); else if (here.at(-1) !== v) here.push(v);
-    }
-  }
-  around(grid, x, y, r) { const s = new Set(), q = Math.ceil(r / GRID), I = Math.floor(x / GRID), J = Math.floor(y / GRID); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) for (const v of grid.get(square(I + i, J + j)) || []) s.add(v); return [...s]; }
+  cell(grid, line, v) { const q = {}, seen = new Set(); for (let s = 0; s <= line.L; s += 20) { line.at(s, 0, q); const k = `${Math.floor(q.x / GRID)},${Math.floor(q.y / GRID)}`; if (seen.has(k)) continue; seen.add(k); (grid.get(k) || grid.set(k, []).get(k)).push(v); } }
+  around(grid, x, y, r) { const s = new Set(), q = Math.ceil(r / GRID), I = Math.floor(x / GRID), J = Math.floor(y / GRID); for (let j = -q; j <= q; j++) for (let i = -q; i <= q; i++) for (const v of grid.get(`${I + i},${J + j}`) || []) s.add(v); return [...s]; }
 
   // The map sometimes cuts a road in two, with one end on top of the other but not joined. There the road goes on.
   meet(rec) {
@@ -64,15 +54,7 @@ export class Network {
   // e.alone: the road just goes on, and nobody comes in from the side.
   // e.dead: a street that leads nowhere but to its own end. e.on: where a car goes from here, never into such a street.
   ends() {
-    const into = new Map(); for (const e of this.edges) if (!e.inner) (into.get(e.z) || into.set(e.z, []).get(e.z)).push(e);
-    for (const e of this.edges) {
-      e.alone = e.arms.length < 2 && !(into.get(e.z) || []).some((f) => f !== e && f !== e.arms[0]?.rev);
-      // Trust the painted line near this junction, before the turn begins. Leave room for a car after
-      // the previous junction unless the road starts here and nobody can come in from behind.
-      const at = e.L - e.paint - SHORT;
-      if (!e.paint || at <= e.L - e.t1 - 14 || at <= e.t0) continue;
-      if (at > e.t0 + STAND || !e.inner && e.sig >= 0 && !(into.get(this.zone[e.a]) || []).some((f) => f !== e.rev)) e.stop = Math.min(at, e.L - e.t1 - .3);
-    }
+    const into = new Map(); for (const e of this.edges) if (!e.inner) (into.get(e.z) || into.set(e.z, []).get(e.z)).push(e); for (const e of this.edges) e.alone = e.arms.length < 2 && !(into.get(e.z) || []).some((f) => f !== e && f !== e.arms[0]?.rev);
     const from = new Map(), left = new Map(), todo = []; for (const e of this.edges) { if (e.inner) continue; e.dead = false; left.set(e, e.next.length); for (const t of e.next) (from.get(t.e) || from.set(t.e, []).get(t.e)).push(e); if (!e.next.length) todo.push(e); }
     while (todo.length) { const e = todo.pop(); e.dead = true; for (const f of from.get(e) || []) { const n = left.get(f) - 1; left.set(f, n); if (!n) todo.push(f); } }
     for (const e of this.edges) e.on = e.next.some((t) => t.e.dead) ? e.next.filter((t) => !t.e.dead) : e.next;

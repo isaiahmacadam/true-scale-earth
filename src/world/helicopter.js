@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Kit } from './kit.js';
 import { Hull, fin, lerp, smooth, stations, steps, strut, wing } from './airframe.js';
+import { crew } from './floatplane.js';
 
 export const SLATE = '#2c6584', MAST = 3.36, FAN = [-6.72, 2.28], REACH = 5.1;
 const COAT = { c: SLATE, r: .24 }, WHITE = { c: '#f1f1ec', r: .26 }, RUST = { c: '#c9622f', r: .3 }, INK = { c: '#1d2a33', r: .35 }, DARK = { c: '#17191b', r: .7 }, ALLOY = { c: '#c3c8ca', r: .3, m: .75 }, RUBBER = { c: '#262a2d', r: .8 }, SEAM = { c: '#8b9498', r: .5 }, HEAT = { c: '#6a5f56', r: .4, m: .7 };
@@ -94,6 +95,7 @@ export function saloon() {
   // the pod with the instruments, on a column between the pilots' feet
   k.box(.16, .52, 1.16, DARK, PANEL.x, PANEL.y, 0, 0, 0, PANEL.tilt).box(.30, .045, 1.24, DARK, PANEL.x - .02, PANEL.y + .275, 0, 0, 0, .1).box(.44, .5, .26, TRIM, 2.2, .98, 0); return k;
 }
+export function pilots() { const k = new Kit(); for (const p of crew().parts) { p.translate(.50, -.70, .72); k.parts.push(p); } return k; }
 
 // the whole machine in one piece, for a distance; its body takes the colour of the instance
 export function helicopter() {

@@ -3,7 +3,7 @@
 // smooth skin is laid over all of them. x is the figure's right, y the way it looks, z up. Nothing is stored: the skin is worked out when
 // somebody comes near, a little on every frame, and coarser for those who are further away. 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
-import { clear, passing } from './later.js'; import { giveBack } from './slim.js';
+import { Site } from './site.js';
 import { U } from '../core/shared.js'; import { little } from '../core/bits.js';
 
 const { abs, atan2, cos, hypot, max, min, sin, sqrt } = Math, clamp = (v, a, b) => max(a, min(b, v));
@@ -147,7 +147,7 @@ const unit = (v) => { const l = hypot(...v) || 1; return v.map((c) => c / l); };
 function turned(t) { if (!t) return null; const [a, b, c] = t, [ca, sa, cb, sb, cc, sc] = [cos(a), sin(a), cos(b), sin(b), cos(c), sin(c)]; return [ca * cc - sa * sb * sc, sa * cc + ca * sb * sc, -cb * sc, -sa * cb, ca * cb, sb, ca * sc + sa * sb * cc, sa * sc - ca * sb * cc, cb * cc]; }
 
 // The skin as a shape with colours. `tint(shade, up, x, y, z)` gives the colour of a spot from how open it lies and how far it looks up.
-// All colours of the city share one table with 9216 places (slim.js), so a statue rounds its own to about a hundred. Without that, a few statues fill
+// All colours of the city share one table with 8192 places (slim.js), so a statue rounds its own to about a hundred. Without that, a few statues fill
 // it, and everything built later gets the nearest colour that is left
 const few = (v) => (Math.round(sqrt(max(v, 0)) * 40) / 40) ** 2;
 export function shaped({ pos, nor, shade, idx }, tint) {
@@ -162,8 +162,8 @@ export const aged = (base, high, low, much = 1) => { const [b, h, l] = [base, hi
 export function statues(s, [x, y], list, { reach = 260, fine = 42, coarse = 3.2 } = {}) {
   const { terrain } = s, all = new THREE.Group(), levels = [{ k: coarse }, { k: 1 }], was = new THREE.Vector3(1e6, 0, 0); s.extra.push(all);
   function* make(k, d) { const known = new Map(); for (const t of list) for (const w of [t.parts].flat()) { const p = w.o ? w.part : w; let r = known.get(p); if (!r) { const it = p.skin(p.cell * k); r = it.next(); while (!r.done) { yield; r = it.next(); } known.set(p, r); yield; } const g = shaped(w.o ? placed(r.value, w) : r.value, t.tint); if (t.s) g.scale(t.s, t.s, t.s); g.userData.soft = true; d.kit.add(g, t.style, t.at[0], t.at[2], -t.at[1], 0, t.a - Math.PI / 2, 0); if (!d.bare) d.kit.parts.at(-1).attributes.color.array.set(g.userData.tint); yield; } }
-  function* build(l) { const d = passing(terrain); try { yield* make(l.k, d); const made = yield* d.finishing(); all.add(l.made = made); made.visible = false; l.work = null; } finally { if (!l.made) giveBack(d.lent); } }
-  const drop = (l) => { l.work?.return(); if (l.made) { all.remove(l.made); clear(l.made); } l.made = l.work = null; };
+  function* build(l) { const d = new Site(terrain); yield* make(l.k, d); const made = yield* d.finishing(); all.add(l.made = made); made.visible = false; l.work = null; }
+  const drop = (l) => { if (l.made) { all.remove(l.made); l.made.traverse((o) => o.geometry?.dispose()); } l.made = l.work = null; };
   s.moving.push(all.userData.settle = () => {
     const e = U.uEye.value, jump = was.distanceTo(e) > 60, far = hypot(e.x - x, -e.z - y); was.copy(e); all.visible = far < reach; if (!all.visible) { if (far > reach + 150) levels.forEach(drop); return; }
     const want = far < fine + 25 ? 1 : 0, l = levels[far < fine + 25 && !levels[0].made && !jump ? 0 : want]; if (!l.made) little(l.work ||= build(l), jump);

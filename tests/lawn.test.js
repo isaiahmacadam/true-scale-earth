@@ -6,7 +6,6 @@ import * as THREE from 'three';
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { foot } from '../src/city/foot.js'; import { parse } from '../src/city/format.js';
 import { U } from '../src/core/shared.js';
-import { BANDS } from '../src/world/grime.js';
 import { Litter } from '../src/world/litter.js';
 import { Lawn, REACH, share } from '../src/world/lawn.js';
 import { KINDS } from '../src/world/props.js';
@@ -26,15 +25,6 @@ test('blades stand on every lawn in view, at its height, and only near the eye',
 });
 test('fewer blades are left further away, so that a lawn costs little', () => { assert.equal(share(1), 1); assert.ok(share(6.5) < .4 && share(14) < .13); });
 test('a phone draws half as many blades', () => { const n = (low) => new Lawn(new THREE.Scene(), city, T, low).rings[0].g.drawRange.count; assert.ok(n(true) < n(false) * .55); });
-test('blades and flowers know where the trail map lies', () => {
-  const lawn = new Lawn(new THREE.Scene(), city, T);
-  for (const layer of [lawn, lawn.flowers]) {
-    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
-    layer.rings[0].m.material.onBeforeCompile(shader);
-    assert.match(shader.vertexShader, /uniform\s+vec4\s+uLitterAt\s*;/);
-    assert.equal(shader.uniforms.uLitterAt, U.uLitterAt);
-  }
-});
 test('a blade or a flower that is not there goes before anything is worked out for it, and with all its corners', () => {
   const L = new Lawn(new THREE.Scene(), city, T), same = (g, corners) => { const { position: p, of } = g.attributes; for (let v = 0; v < p.count; v++) { const b = v - v % corners; if (p.getX(v) !== p.getX(b) || p.getZ(v) !== p.getZ(b) || of.getW(v) !== of.getW(b)) return false; } return true; };
   assert.ok(same(L.rings[0].g, 5), 'one root for a whole blade'); assert.ok(same(L.flowers.rings[0].g, 4), 'one middle for a whole flower');
@@ -78,7 +68,7 @@ test('the map of the paths is drawn again when the exact ground comes after its 
 });
 test('what lies on a bridge does not ask the lawn below it: the bike lane of the Dunsmuir Viaduct was drawn as grass', () => {
   const l = new Lawn(new THREE.Scene(), city, T); assert.ok(l.wear.above(826, -592)); assert.ok(!l.wear.above(X, Y), 'open ground'); l.wear.above = (x) => x < X; l.wear.update(X, Y); for (let n = 0; n < 900 && l.wear.work; n++) l.wear.go();
-  const { data, width: w, height: h } = U.uLitter.value.image, N = Math.sqrt(l.wear.hard.length), at = (i) => data[((h / BANDS * 3 + N / 2) * w + i) * 4 + 3]; assert.deepEqual([at(4), at(N - 4)], [0, 255]); assert.match(TURF, /t\.a < \.5\) return vec3\(-1\.5/);
+  const { data, width: w, height: h } = U.uLitter.value.image, N = Math.sqrt(l.wear.hard.length), at = (i) => data[((h / 5 * 3 + N / 2) * w + i) * 4 + 3]; assert.deepEqual([at(4), at(N - 4)], [0, 255]); assert.match(TURF, /t\.a < \.5\) return vec3\(-1\.5/);
 });
 test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.ok(dryness(196) < .15, 'still green in the middle of July, when most visitors begin'); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {
@@ -97,19 +87,4 @@ test('paving keeps its measured edge as the lawn map moves past it', async () =>
   assert.match(shader.fragmentShader, /edge = vec2\(\(t\.r - \.5\) \* 1\.8, on_\)/);
   assert.match(shader.fragmentShader, /paths\(p, edge_\)/);
   assert.match(shader.fragmentShader, /mix\(col, overgrown\(p, dist, vec3\(edge_\.x,.*\), edge_\.y\)/);
-});
-test('a lawn that has come along with the eye is the same as a new one, also when the ground of a tile comes later, and only that ground is asked again', () => {
-  const all = (l) => l.rings.map((r) => [r.n, ...r.cell.array.slice(0, r.n * 4), ...r.lie.array.slice(0, r.n * 2)]), l = new Lawn(new THREE.Scene(), city, T), floors = city.floors, late = [...city.tiles.values()].map((t) => [t, t.foot]).sort(([a], [b]) => Math.hypot(a.x + 200 - X, a.y + 200 - Y) - Math.hypot(b.x + 200 - X, b.y + 200 - Y))[0];
-  try {
-    late[0].foot = undefined; city.floors = 1; l.update(eye(X, Y, 1.7, X + 7, Y + 34), 165); const none = l.here.length; late[0].foot = late[1]; city.floors = 2; for (let i = 0; i < 40; i++) l.update(eye(X + i * .37, Y + i * .21, 1.7, X + 7 + i * .37, Y + 34), 165); assert.ok(l.here.length > none, `${none} squares, then ${l.here.length}`);
-    const one = new Lawn(new THREE.Scene(), city, T); one.update(eye(X + 39 * .37, Y + 39 * .21, 1.7, X + 7 + 39 * .37, Y + 34), 165); assert.deepEqual(all(l), all(one));
-    let asked = 0; const square = T.ground; T.ground = function (...a) { asked++; return square.apply(this, a); }; try { city.floors = 3; l.update(eye(X + 39 * .37, Y + 39 * .21, 1.7, X + 7 + 39 * .37, Y + 34), 165); } finally { T.ground = square; } assert.ok(asked < 10, `nothing has come, and yet the land was asked ${asked} times`);
-  } finally { late[0].foot = late[1]; city.floors = floors; }
-});
-test('no blade is left under the paving of a landmark that comes after the lawn, and only that ground is asked again', () => {
-  const all = (l) => l.rings.map((r) => [r.n, ...r.cell.array.slice(0, r.n * 4), ...r.lie.array.slice(0, r.n * 2)]), l = new Lawn(new THREE.Scene(), city, T), look = eye(X, Y, 1.7, X + 7, Y + 34), { built, land } = T, { floors } = city; city.floors = 1; l.update(look, 165); const [x, y] = l.here.find(([i, j]) => Math.hypot(i - X, j - Y) > 5 && l.square(i + 3, j + 3)), p = (a, b) => [x + a, y + b, T.ground(x + a, y + b) + .1], before = l.here.length;
-  try {
-    T.built = [...built]; T.land = null; T.addLand([[p(0, 0), p(5, 0), p(5, 5), null], [p(0, 0), p(5, 5), p(0, 5), null]]); let asked = 0; const { ground } = T; T.ground = function (...a) { asked++; return ground.apply(this, a); }; try { l.update(look, 165); } finally { delete T.ground; }
-    assert.ok(l.here.length < before, `${before} squares, then ${l.here.length}`); assert.ok(asked < 100, `the land was asked ${asked} times`); const one = new Lawn(new THREE.Scene(), city, T); one.update(look, 165); assert.deepEqual(all(l), all(one));
-  } finally { T.built = built; T.land = land; city.floors = floors; }
 });

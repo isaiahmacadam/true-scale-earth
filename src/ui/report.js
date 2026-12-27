@@ -3,7 +3,7 @@
 // Where and on what device fills itself in, and all of it can be read before anything leaves the device (core/reports.js). Reports wait on the device, so that somebody can
 // collect several on a ride. It works without the game, for people whose city never finishes loading, and is loaded when somebody opens it.
 // It always stands upright as the device is held, also while the game lies on its side, because a phone's keyboard comes up that way too. So on an upright phone it is turned back.
-import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js'; import { claim } from './behind.js';
+import { way, PARTS } from '../intro/way.js'; import { area } from './screen.js';
 import { base64, KINDS, LETTERS, MOST, STUCK, device, github, inbox, list, send, shelf, text, title } from '../core/reports.js';
 
 const INBOX = inbox(), WIDE = 1280, GOOD = .82;                         // the picture: dots across, and how good the JPEG is. About 200 KB
@@ -60,11 +60,11 @@ export function facts(g) {
 
 // g: the game while it is paused, or null. done(): the sheet is closed
 export async function report(g = null, done = () => {}) {
-  if (now) return done(); if (!document.getElementById('tell')) document.head.append(Object.assign(document.createElement('style'), { id: 'tell', textContent: STYLE }));
-  const root = document.getElementById('ui'), e = now = el(`<section class="panel tell form" role="dialog" aria-modal="true" aria-label="Report something"></section>`), free = claim(root), urls = [], vv = globalThis.visualViewport; let r = { id: Date.now(), kind: null, note: '', ...draft.get(), ...!g && { kind: STUCK }, facts: [], picture: null }, take = true; if (g && !KINDS[r.kind]) r.kind = null;
+  if (now) return; if (!document.getElementById('tell')) document.head.append(Object.assign(document.createElement('style'), { id: 'tell', textContent: STYLE }));
+  const root = document.getElementById('ui'), e = now = el(`<section class="panel tell form" role="dialog" aria-modal="true" aria-label="Report something"></section>`), was = document.activeElement, urls = [], vv = globalThis.visualViewport; let r = { id: Date.now(), kind: null, note: '', ...draft.get(), ...!g && { kind: STUCK }, facts: facts(g), picture: null }, take = true; if (g && !KINDS[r.kind]) r.kind = null;
   const see = (p) => { const u = URL.createObjectURL(blob(p)); urls.push(u); return u; };
   const back = new MutationObserver(() => { if (now === e && !e.isConnected) root.append(e); });      // the game draws the page anew when it arrives
-  const close = () => { if (now !== e) return; now = null; back.disconnect(); for (const u of urls) URL.revokeObjectURL(u); e.remove(); removeEventListener('keydown', keys, true); vv?.removeEventListener('resize', fit); free(); done(); };
+  const close = () => { if (now !== e) return; now = null; back.disconnect(); for (const u of urls) URL.revokeObjectURL(u); e.remove(); removeEventListener('keydown', keys, true); vv?.removeEventListener('resize', fit); was?.focus?.({ preventScroll: true }); done(); };
   // the keys belong to the sheet: nothing that is typed here may ride on
   const keys = (k) => { k.stopPropagation(); if (k.key === 'Escape') return close(); if (k.key !== 'Tab') return; const all = [...e.querySelectorAll('button:enabled, a, input, textarea, summary')].filter((x) => x.getClientRects().length), i = all.indexOf(document.activeElement), to = k.shiftKey ? i <= 0 && all.at(-1) : i === all.length - 1 && all[0]; if (to) { k.preventDefault(); to.focus(); } };
   const fit = () => e.style.setProperty('--tall', vv ? `${Math.round(vv.height)}px` : '100%');      // above the keyboard of a phone
@@ -95,9 +95,7 @@ export async function report(g = null, done = () => {}) {
     more.append(button('plain', g ? 'Keep exploring' : 'Close', close)); act.append(more); page('saved', all.length ? `Saved reports` : 'Reports', hint, rows, act);
   }
 
-  addEventListener('keydown', keys, true); vv?.addEventListener('resize', fit); fit();
-  try { r.facts = facts(g); if (g) r.picture = await picture(g); const n = (await store.all()).length; if (now !== e) return; root.append(e); form(n); } catch (x) { close(); throw x; }      // it can't be written, so the game has its keys back
-  back.observe(root, { childList: true }); for (const k of ['click', 'contextmenu']) e.addEventListener(k, (x) => x.stopPropagation());      // the game takes the focus away after a press, and has no menu for a long one
+  addEventListener('keydown', keys, true); vv?.addEventListener('resize', fit); fit(); if (g) r.picture = await picture(g); const n = (await store.all()).length; if (now !== e) return; root.append(e); form(n); back.observe(root, { childList: true }); for (const k of ['click', 'contextmenu']) e.addEventListener(k, (x) => x.stopPropagation());      // the game takes the focus away after a press, and has no menu for a long one
 }
 // all of them in one page that opens anywhere, with the pictures inside
 async function file(all) {

@@ -32,8 +32,8 @@ export function slope({ z, p, ends, long }, [x, y, nx, ny, u], top) {
 
 // How far out from the outline of a lake the land goes on above the water, near a place: as far as its bank reaches, 0 where it has none.
 // land(x, y): height of the ground there. Whatever stands in the water has to keep off that much
-export function* reach(man, land) {
-  const G = 4, near = new Map(); let n = 0; for (const w of banksOf(man)) for (const s of w.q) { const k = `${Math.floor(s[0] / G)},${Math.floor(s[1] / G)}`; if (!near.has(k)) near.set(k, []); near.get(k).push([s[0], s[1], slope(w, s, land(s[0], s[1]) + KERB).out]); if (!(++n % 100)) yield; }
+export function reach(man, land) {
+  const G = 4, near = new Map(); for (const w of banksOf(man)) for (const s of w.q) { const k = `${Math.floor(s[0] / G)},${Math.floor(s[1] / G)}`; if (!near.has(k)) near.set(k, []); near.get(k).push([s[0], s[1], slope(w, s, land(s[0], s[1]) + KERB).out]); }
   return (x, y) => { let out = 0, d = G * G; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) for (const [a, b, o] of near.get(`${Math.floor(x / G) + i},${Math.floor(y / G) + j}`) || []) { const e = (a - x) ** 2 + (b - y) ** 2; if (e < d) { d = e; out = o; } } return out; };
 }
 

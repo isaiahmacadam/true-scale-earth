@@ -1,23 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sidewalks that are whole: raised ground is drawn where it was measured, a step between two pieces is closed, and tools/check-paving.mjs sees the ones that are not.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Land } from '../src/city/land.js'; import { Terrain } from '../src/city/terrain.js'; import { gather } from '../src/city/blocks.js'; import { seams } from '../src/city/seams.js'; import { above, stepAt } from '../tools/check-paving.mjs';
-
-test('the slope changes smoothly along all four edges of the map, right into the corners', () => {
-  // A saddle. The slope out to the edge is different in every row and column. Heights are sampled at cell centres.
-  const cm = Uint16Array.from({ length: 64 }, (_, k) => 2000 + (4 * (k % 8) - 14) * (4 * (k >> 3) - 14));
-  const t = new Terrain({ meta: { w: 8, h: 8, cell: 4, rw: 32, rh: 32, rcell: 1 }, cm, decks: gather(new Uint16Array(256), 16, 16), ride: gather(new Uint8Array(128), 4, 32) }, [-16, -16]);
-  const drawn = new Land(t.parts(), t.extent);
-  const check = (x, y) => {
-    const h = drawn.level(x, y);
-    assert.ok(Math.abs(h - x * y / 100) < 1e-9, `height ${h} at ${x}, ${y}`);
-    assert.equal(t.surface(x, y, h), h);
-  };
-  for (const edge of [-16, -14, 14, 16]) for (const s of [-14, -12, -8, -4, 0, 4, 8, 12, 14]) for (const d of [-.001, .001]) {
-    check(edge, s + d); check(s + d, edge);
-  }
-  for (const x of [-16, 16]) for (const y of [-16, 16]) check(x, y);
-});
+import { Land } from '../src/city/land.js'; import '../src/city/terrain.js'; import { gather } from '../src/city/blocks.js'; import { seams } from '../src/city/seams.js'; import { above, stepAt } from '../tools/check-paving.mjs';
 
 test('a sloping deck or terrace is drawn at the height that was measured there, not half a metre further on', () => {
   const N = 40, h = (x, y) => 5 + x * .1 + y * .05, deck = new Uint16Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) deck[j * N + i] = Math.round((h(i * 2 + .5, j * 2 + .5) + 20) * 100);      // step 09 takes the first of every two square metres

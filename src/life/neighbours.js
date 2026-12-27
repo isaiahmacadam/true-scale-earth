@@ -45,29 +45,13 @@ export class Neighbours {
       const o = wait.shift(), d = hypot(o.x - me.x, o.y - me.y); if (d < (first ? 4 : AWAY) || this.groups.some((g) => hypot(g.x - o.x, g.y - o.y) < 5.5)) continue; const g = this.gather(o, list, way); if (g) { g.key = key; this.groups.push(g); left--; }
     }
   }
-  // Things on the next frontage can reach across the end of this one.
-  // Check their width along their own wall, including at a corner.
-  occupied(x, y, standing = false) {
-    for (const list of LEFT.values()) for (const q of list) {
-      const dx = x - q.x, dy = y - q.y;
-      if (q.what === 'seat' || abs(dx) > q.half + .45 || abs(dy) > q.half + .45) continue;
-      if (standing && hypot(dx, dy) < .72) return true;
-      const c = cos(q.a), s = sin(q.a);
-      if (abs(dy * c - dx * s) < q.half && abs(dx * c + dy * s) < .45) return true;
-    }
-    return false;
-  }
   // One group: at a free place somebody sits by the wall, anywhere else they stand in front of the things that lie there.
   // u runs along the wall from the middle of the place, d away from it
   gather(o, list, way) {
     const P = this.people, all = P.scenes, r = P.rnd, c = cos(o.a), s = sin(o.a), at = (u, d) => [o.x - s * u + c * d, o.y + c * u + s * d], seat = o.what === 'seat', [lo, hi] = this.gap(o, list), mid = (lo + hi) / 2, room = (o.walk || 4.2) - o.d - FREE - .25; let k = r(); const kinds = seat ? SEATED : STANDING; let kind = kinds.find(([, share]) => (k -= share) < 0)?.[0] || kinds[0][0]; if (seat && hi - lo < .7) return null; if (kind === 'chat' && room < 1) kind = 'two'; if (kind === 'two' && hi - lo < 1.3) kind = 'alone'; if (kind === 'stand' && room < 1.3) kind = 'sort';
     const g = { kind, x: o.x, y: o.y, cast: [], things: [], turn: 1 + r() * 3, who: 0, waved: r() < .6 }, n = people(kind, r()), side = r() < .5 ? 1 : -1;
-    const sit = (u) => { const [X, Y] = at(u, -IN); if (this.occupied(X, Y) || !P.free(X, Y, this.ground(X, Y), .2)) return; const p = all.put('rest', X, Y, at(u, 3), r() < .62 ? 'floor' : 'picnic'); this.dress(p, way, true); p.a += (r() - .5) * .3; p.face = p.a; p.sits = p.still; p.phase = r(); g.cast.push(p); g.things.push({ kind: 'under', x: X + c * .12, y: Y + s * .12, z: this.ground(X, Y) + .03, a: o.a, long: .56, wide: .42, tilt: 0 }); };
-    const stand = (u, d, look, clip) => {
-      const [X, Y] = at(u, d);
-      if (d > room || this.occupied(X, Y, true) || !P.free(X, Y, this.ground(X, Y), .3) || P.list.some((q) => q.still && hypot(q.x - X, q.y - Y) < .5)) return;
-      const p = all.put(r() < .22 ? 'elder' : 'gather', X, Y, look, clip); this.dress(p, way, false); p.sits = null; p.phase = r(); g.cast.push(p);
-    };
+    const sit = (u) => { const [X, Y] = at(u, -IN); if (!P.free(X, Y, this.ground(X, Y), .2)) return; const p = all.put('rest', X, Y, at(u, 3), r() < .62 ? 'floor' : 'picnic'); this.dress(p, way, true); p.a += (r() - .5) * .3; p.face = p.a; p.sits = p.still; p.phase = r(); g.cast.push(p); g.things.push({ kind: 'under', x: X + c * .12, y: Y + s * .12, z: this.ground(X, Y) + .03, a: o.a, long: .56, wide: .42, tilt: 0 }); };
+    const stand = (u, d, look, clip) => { const [X, Y] = at(u, d); if (d > room || list.some((q) => q.what !== 'seat' && hypot(q.x - X, q.y - Y) < .72) || !P.free(X, Y, this.ground(X, Y), .3) || P.list.some((q) => q.still && hypot(q.x - X, q.y - Y) < .5)) return; const p = all.put(r() < .22 ? 'elder' : 'gather', X, Y, look, clip); this.dress(p, way, false); p.sits = null; p.phase = r(); g.cast.push(p); };
     const own = clamp(-.2 * side, lo + .35, hi - .35); if (kind === 'alone') sit(mid); else if (kind === 'two') { sit(mid - .38); sit(mid + .38); }
     else if (kind === 'chat') { sit(own); const f = at(own, .2); for (let i = 1; i < n; i++) stand(own + (i === 1 ? -.42 : i === 2 ? .50 : 1.2) * side, i === 3 ? .62 : .95 + r() * .15, f, 'listen'); }
     else if (kind === 'stand') { const turn = r() * 6.3, R = .36 + n * .07, m = [(r() - .5) * .6, min(1.25, room - R)]; for (let i = 0; i < n; i++) { const t = turn + i / n * 2 * PI; stand(m[0] + cos(t) * R, m[1] + sin(t) * R, at(...m), 'listen'); } }

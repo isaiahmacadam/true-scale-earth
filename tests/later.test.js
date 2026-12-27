@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict';
-import { Site } from '../src/world/site.js'; import { inside, later, passing, together, visited, whole } from '../src/world/later.js'; import { U } from '../src/core/shared.js'; import { apart, giveBack, look, lookCount, slim } from '../src/world/slim.js'; import { put } from '../tools/check-landmarks.mjs'; import { Kit } from '../src/world/kit.js'; import { Festive } from '../src/world/festive.js'; import * as THREE from 'three'; import { stow } from '../src/world/small.js';
+import { Site } from '../src/world/site.js'; import { inside, later, passing, together, visited, whole } from '../src/world/later.js'; import { U } from '../src/core/shared.js';
 
 const wall = (site, x, n) => { for (let i = 0; i < n; i++) site.panel([x, i, 0], [x + 5, i, 0], [x + 5, i, 3], [x, i, 3], { c: '#884433' }); };
 // triangles with a size: those of a simple shape whose building stands there in detail lie in one point
@@ -50,52 +50,4 @@ test('what stands in the shops of one building loads as one, and at once inside 
   const s = new Site({ ground: () => 0 }), far = new Site({ ground: () => 0 }); for (const x of [1000, 1020, 1035, 1100]) inside(s, [x, 0], 100, (d) => wall(d, x, 2)); assert.equal(s.extra.length, 2, 'three shops side by side and one further off'); assert.equal(s.kit.parts.length, 0);
   const g = s.finish(), count = () => { let n = 0; g.traverse((o) => { for (let p = o; p; p = p.parent) if (!p.visible) return; if (o.isMesh) n += o.geometry.index.count / 3; }); return n; }; go(s, 950, 1); assert.equal(count(), 12); go(s, 1090, 4); assert.equal(count(), 16);
   const d = passing(far.terrain); inside(d, [0, 0], 100, (q) => wall(q, 0, 2)); assert.equal(d.extra.length, 0); assert.equal(d.kit.parts.length, 2);
-});
-test('a street that somebody left, or passed too fast to see it in detail, holds no places in the list of colours', () => {
-  const s = new Site({ ground: () => 0 }), many = (x) => (d) => { for (let i = 0; i < 40; i++) d.panel([x, i, 0], [x + 5, i, 0], [x + 5, i, 3], [x, i, 3], { c: `#7${(i % 16).toString(16)}31${(i + 16).toString(16)}` }); }; later(s, [{ at: [1000, 0, 2], r: 5, far: (q) => wall(q, 1000, 1), near: many(1000), fine: many(1010) }]); visited(s, [3000, 0], 100, [many(3000)]); s.finish(); go(s, 2000, 2); const n = lookCount();
-  for (const x of [1000, 3000]) { go(s, x, 1); assert.ok(lookCount() >= n + 40, `${lookCount()} after ${n}`); go(s, 2000, 2); assert.equal(lookCount(), n); }
-  for (let x = 1200; x > 1100; x -= 10) go(s, x, 1); go(s, 1145, 2); for (let x = 1150; x < 1300; x += 20) go(s, x, 1); assert.equal(lookCount(), n, 'given up halfway');
-});
-// Every look at the clock moves it on, so one picture always makes exactly one step, however fast the computer is
-const slowly = (f) => { const { now } = performance; let t = 0; performance.now = () => t += 10; try { return f(); } finally { performance.now = now; } };
-const shades = (d, x, from) => { for (let i = 0; i < 40; i++) d.panel([x, i, 0], [x + 5, i, 0], [x + 5, i, 3], [x, i, 3], { c: `#${(from + i * 263).toString(16)}` }); };
-test('a street that somebody leaves while it is half ready gives back what it had borrowed until then, wherever it was', () => {
-  for (const kind of ['later', 'visited']) {
-    const s = new Site({ ground: () => 0 }), a = (d) => shades(d, 1000, 0x712345), b = (d) => { d.instances(new Kit().box(1, 1, 1, { c: '#123987', r: .31 }).build(), [{ x: 1000, y: 0, z: 0 }]); shades(d, 1010, 0x523456); }; if (kind === 'later') later(s, [{ at: [1000, 0, 2], r: 5, far: (q) => wall(q, 1000, 1), near: a, fine: b }]); else visited(s, [1000, 0], 100, [a, b]); s.finish(); go(s, 2000, 2); const n = lookCount(); let halfway = 0, done = false;
-    slowly(() => { for (let steps = 1; !done; steps++) { for (let x = 1200; x > 1090; x -= 10) go(s, x, 0); go(s, 1190, 1); go(s, 1150, 1); go(s, 1095, steps); let made = 0; s.extra[0].traverse((o) => { made += !!o.userData.lent; }); done = made > 0; if (!done && lookCount() > n) halfway++; go(s, 1150, 1); go(s, 1205, 1); go(s, 1260, 1); go(s, 1315, 1); assert.equal(lookCount(), n, `${kind}, left after ${steps} steps`); assert.ok(steps < 60); } });
-    assert.ok(halfway > 2, `${kind}: only ${halfway} times in the middle`);
-  }
-});
-test('copies, moving parts and simpler shapes are borrowed too, and nothing is left of them', () => {
-  const s = new Site({ ground: () => 0 }), box = (c) => new Kit().box(1, 1, 1, { c, r: .33 }).build(); visited(s, [1000, 0], 100, [(d) => { d.instances(box('#13a987'), [{ x: 1000, y: 0, z: 0 }]).simpler(box('#23a987'), [1000, 0]); d.part((k) => k.box(1, 1, 1, { c: '#33a987', r: .33 })); d.part((k) => k.box(1, 1, 1, { c: '#43a987', r: .33 }), { glass: true }); }], { solid: true }); const n = lookCount(); s.finish(); go(s, 2000, 2); assert.equal(lookCount(), n);
-  for (let i = 0; i < 3; i++) { go(s, 1000, 1); assert.equal(lookCount(), n + 4); go(s, 2000, 2); assert.equal(lookCount(), n); }
-});
-test('a shape that a model keeps and uses on every visit has its own colour each time, whoever took its place meanwhile', () => {
-  for (const solid of [false, true]) {
-    const box = (c) => new Kit().box(1, 1, 1, { c, r: .35 }).build(), others = [], crowd = (from) => { const d = passing({ ground: () => 0 }); for (let i = 0; i < 5; i++) d.part((k) => k.box(1, 1, 1, { c: `#0${from}${i}0ff`, r: .35 })); others.push(d.lent); };
-    const s = new Site({ ground: () => 0 }), red = box('#f01020'), low = box('#e01020'), size = [...low.attributes.position.array], all = visited(s, [1000, 0], 100, [(d) => d.instances(red, [{ x: 1000, y: 0, z: 0 }]).simpler(low, [1000, 0])], { solid }); s.finish(); go(s, 2000, 2); const n = lookCount();
-    for (let visit = 0; visit < 3; visit++) {
-      go(s, 1000, 1); assert.equal(lookCount(), n + 2 + others.length * 5, 'both places are held'); crowd(visit); const shades = []; all.traverse((o) => { if (o.isInstancedMesh) shades.push(look(apart(...o.geometry.attributes.look.array)[0]).color); });
-      assert.ok(shades.length > 0); for (const [r, , b] of shades) assert.ok(r > .7 && b < .1, `visit ${visit + 1}: red became ${r}, ${b}`); go(s, 2000, 2); crowd(visit + 3); assert.equal(lookCount(), n + others.length * 5);
-    }
-    assert.deepEqual([...low.attributes.position.array], size, 'it does not shrink either'); others.forEach(giveBack); assert.equal(lookCount(), n);
-  }
-});
-test('copies give back the list of their places when somebody leaves', () => {
-  const s = new Site({ ground: () => 0 }), all = visited(s, [1000, 0], 100, [(d) => d.instances(new Kit().box(1, 1, 1, { c: '#63b987', r: .34 }).build(), [{ x: 1000, y: 0, z: 0 }])]); s.finish(); go(s, 1000, 1); let there = 0, gone = 0; all.traverse((o) => { if (o.isInstancedMesh) { there++; o.addEventListener('dispose', () => gone++); } }); go(s, 2000, 2); assert.ok(there > 0); assert.equal(gone, there);
-});
-test('walls that stand from the start leave no colours of the parts that come later', () => {
-  const n = lookCount(), s = new Site({ ground: () => 0 }); visited(s, [1000, 0], 100, [(d) => { d.part((k) => k.box(1, 1, 1, { c: '#53b987', r: .34 })); d.walls.push(0, 0, 1, 0, 2, 0); }], { solid: true }); assert.equal(s.walls.length > 0, true); assert.equal(lookCount(), n);
-});
-test('what stands only for a while is put together once', () => { const d = passing({ ground: () => 0 }); wall(d, 0, 1); d.finish(); assert.throws(() => d.finish(), /put together once/); });
-test('a holiday tree leaves no colours behind when it goes', () => {
-  const n = lookCount(), up = { terrain: { ground: () => 0 }, city: { addWalls: () => ['w'], dropWalls() {} }, lamps: { add() {}, remove() {}, drop() {} } }, f = new Festive(new THREE.Scene(), up, { id: 'try', colours: { a: [[1, .5, 0]] }, tree: { at: [0, 0], height: 20, star: 1.5, wide: 8, lights: 'a', star_light: 'a', garland: 'a' } }); assert.ok(lookCount() > n + 5); f.remove(); assert.equal(lookCount(), n);
-});
-test('the check of a landmark counts every colour it asks for, also those from while it is built, and as many the second time', async () => {
-  const c = (i) => ({ c: `#${(0x301020 + i * 4099).toString(16)}`, r: .27 }), box = (i) => new Kit().box(1, 1, 1, c(i)).build(), at = [{ x: 0, y: 0, z: 0 }], build = (s) => { for (let i = 0; i < 200; i++) s.part((k) => k.box(1, 1, 1, c(i))); for (let i = 200; i < 300; i++) s.instances(box(i), at); for (let i = 300; i < 350; i++) s.panel([i, 0, 0], [i + 1, 0, 0], [i + 1, 0, 1], [i, 0, 1], c(i)); visited(s, [0, 0], 40, [(d) => { for (let i = 350; i < 390; i++) d.part((k) => k.box(1, 1, 1, c(i))); }]); later(s, [{ at: [0, 0, 0], r: 5, far: (q) => { for (let i = 390; i < 396; i++) q.panel([i, 0, 0], [i + 1, 0, 0], [i + 1, 0, 1], [i, 0, 1], c(i)); }, near: (q) => q.panel([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], c(396)), fine: (q) => q.panel([0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1], c(397)) }]); };
-  for (let i = 0; i < 2; i++) assert.equal((await put(async () => { slim(box(398)); slim(box(399)); slim(box(400)); return build; }, { ground: () => 0 })).colours, 401);
-  const far = (r) => async () => (s) => later(s, [{ at: [0, 0, 0], r: 1, far: (d) => d.kit.box(1, 1, 1, { c: '#121212', r }), near: () => {}, fine: () => {} }]), n = lookCount(); for (const r of [.21, .22, .23]) await put(far(r), { ground: () => 0 }); assert.equal(lookCount(), n, 'and none stays in the list');
-  const kit = new Kit(); for (let i = 0; i < 30; i++) kit.box(1, 1, 1, { c: '#b20', r: .1 + i / 1000 }, i); const shared = kit.build(), names = Object.keys(shared.attributes).join(); for (let i = 0; i < 2; i++) assert.equal((await put(async () => (s) => s.instances(shared, at), { ground: () => 0 })).colours, 30, 'a shape that two models use counts for both'); assert.equal(Object.keys(shared.attributes).join(), names); assert.equal(lookCount(), n);
-  const card = (render) => stow({ getRenderTarget() {}, setRenderTarget() {}, shadowMap: {}, render }, Infinity); card(() => {});      // what other tests left
-  const own = async () => (s) => { const d = new Site(s.terrain); for (let i = 0; i < 8; i++) d.kit.box(1, 1, 1, { c: `#3${i}5${i}7${i}`, r: .24 }); s.extra.push(d.finish()); }; assert.equal((await put(own, { ground: () => 0 })).colours, 8); assert.equal(lookCount(), n, 'also not from a site of its own'); card(() => assert.fail('a shape still waits for the graphics card'));
 });

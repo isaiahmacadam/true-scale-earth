@@ -4,7 +4,6 @@
 // further out it is flat.
 import * as THREE from 'three';
 import { U, COMMON, VERTEX } from '../core/shared.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { COUNT, FINE, SWELL, WAKE, WAKES, phases, sea, settle, wakes } from './swell.js';
 import { CELL, N, RIPPLES } from './ripples.js';
 import { SLICES, Shores, net } from './net.js';
@@ -172,9 +171,8 @@ export const sheltered = (area) => Math.max(.05, Math.min(1, (area / 725000) ** 
 
 export function waterMeshes(man) {
   const mat = waterMaterial('sea'), lake = waterMaterial(), out = [], half = 60000, [x0, y0, x1, y1] = man.extent, z = man.seaLevel;
-  // the sea of the city and the open sea around it, as one shape and so one order
-  const parts = [], plane = (ax, ay, bx, by, n) => { const g = new THREE.PlaneGeometry(bx - ax, by - ay, n, n); g.rotateX(-Math.PI / 2); g.translate((ax + bx) / 2, 0, -(ay + by) / 2); parts.push(g); };
-  plane(x0, y0, x1, y1, 24); plane(-half, y1, half, half, 1); plane(-half, -half, half, y0, 1); plane(-half, y0, x0, y1, 1); plane(x1, y0, half, y1, 1); out.push(new THREE.Mesh(mergeGeometries(parts), mat)); out[0].position.y = z;
+  const plane = (ax, ay, bx, by, n) => { const g = new THREE.PlaneGeometry(bx - ax, by - ay, n, n); g.rotateX(-Math.PI / 2); const m = new THREE.Mesh(g, mat); m.position.set((ax + bx) / 2, z, -(ay + by) / 2); out.push(m); };
+  plane(x0, y0, x1, y1, 24); plane(-half, y1, half, half, 1); plane(-half, -half, half, y0, 1); plane(-half, y0, x0, y1, 1); plane(x1, y0, half, y1, 1);
   // all lakes and ponds as one shape: a map has dozens, mostly far away, and each of its own would be an order for a handful of triangles
   // the wind needs room to raise waves: a small lake stays smooth (`open`)
   const at = [], tri = [], open = []; for (const l of man.lakes) { const p = []; for (let i = 0; i < l.p.length; i += 2) p.push(new THREE.Vector2(l.p[i], l.p[i + 1])); if (THREE.ShapeUtils.isClockWise(p)) p.reverse(); const n = at.length / 3; for (const t of THREE.ShapeUtils.triangulateShape(p, [])) for (const i of t) tri.push(n + i); const o = sheltered(Math.abs(THREE.ShapeUtils.area(p))); for (const q of p) { at.push(q.x, l.z + .22, -q.y); open.push(o); } }

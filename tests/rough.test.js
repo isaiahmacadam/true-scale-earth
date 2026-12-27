@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs';
-import { INKS, KINDS, TAGS, THROWS, drawings, spray } from '../src/world/graffiti.js'; import { Rough, THINGS, sidesOf } from '../src/world/rough.js'; import { Scene } from 'three'; import { rushed, takes } from './rushed.js'; import { belongings } from '../src/world/worn.js';
+import { INKS, KINDS, TAGS, THROWS, drawings, spray } from '../src/world/graffiti.js'; import { THINGS, sidesOf } from '../src/world/rough.js'; import { belongings } from '../src/world/worn.js';
 
 // Rough streets and alleys, see docs/OLD-STREETS.md
 const city = new URL('../cities/vancouver/', import.meta.url), R = { ...JSON.parse(readFileSync(new URL('rough-walls.json', city))), ...JSON.parse(readFileSync(new URL('rough.json', city))) };
@@ -49,19 +49,4 @@ test('tents stand only on East Hastings from Abbott to Gore, and few of them', (
   const dir = new URL('models/', city), far = []; let n = 0; for (const f of readdirSync(dir).filter((f) => f.endsWith('.json'))) { const { buildings } = JSON.parse(readFileSync(new URL(f, dir), 'utf8')); if (!Array.isArray(buildings)) continue;
     for (const [i, b] of buildings.entries()) if (Array.isArray(b.walk) && b.walk.length) for (const o of belongings(b, i)) if (o.what === 'tent') { n++; if (o.y < -425 || o.y > -240 || o.x < 960 || o.x > 1735) far.push(`${f} ${Math.round(o.x)}, ${Math.round(o.y)}`); } }
   assert.deepEqual(far, []); assert.ok(n > 2 && n <= 20, `${n} tents`);
-});
-test('the bins of an alley stand there before somebody rides through them, however much is waiting', async () => {
-  for (const pace of [.1, .5, 2]) {
-    const walls = [], row = (x, n) => Array.from({ length: n }, (_, i) => [x + i % 40, 20, 0, 0, i]), things = [...[-3, -2, -1, 1, 2].flatMap((k) => row(500 + k * 48, 60)), ...row(500, 12)], city = { walls: new Map(), addWalls: (a) => { walls.push(...a); return ['w']; }, dropWalls() {} }, terrain = { ground: () => 0, surface: () => { takes(3); return 0; } }, d = { streets: [], alleys: [{ name: 'try', line: [[300, 20], [700, 20]], half: 3, much: .5 }] };
-    const r = new Rough(new Scene(), { city, terrain, trees: { litter: {} }, phone: true }, d, () => Promise.resolve(`data:application/json,${JSON.stringify({ things })}`)); r.update(200, 20, 2); await r.filled; const last = [...r.pieces.values()].at(-1), x0 = last.box[0]; const begun = new Map(), { build } = r; r.build = (p) => { begun.set(p, (begun.get(p) || 0) + 1); return build.call(r, p); };
-    rushed(x0 - 60 - pace * 30, pace, 12, (at) => r.update(at, 20, 2), (at) => { if (at > x0 - 5) assert.ok(last.mesh && last.keys, `${pace} m a picture, ${(x0 - at).toFixed(1)} m away`); return at < x0 + 2; }); assert.ok(walls.length > 0); assert.ok(begun.size > 1); for (const n of begun.values()) assert.equal(n, 1, 'work that has begun is finished, not begun again');
-  }
-});
-test('pieces of an alley further off come one at a time, the nearest first, and none is made twice', async () => {
-  const city = { walls: new Map(), n: [], addWalls(a, id) { assert.ok(!this.n.includes(id), `${id} twice`); this.n.push(id); return [id]; }, dropWalls() {} }, terrain = { ground: () => 0, surface: () => 0 }, all = JSON.parse(readFileSync(new URL('../cities/vancouver/rough-walls.json', import.meta.url))).things;
-  for (const pace of [1.85, 7.9]) {
-    city.n = []; const r = new Rough(new Scene(), { city, terrain, trees: { litter: {} }, phone: true }, R, () => Promise.resolve(`data:application/json,${JSON.stringify({ things: all })}`)); await r.fill(); const busy = [...r.pieces.values()].sort((a, b) => b.things.length - a.things.length)[0], [x, y] = busy.box; let was = 0;
-    rushed(x - pace * 4, pace, 3, (at) => { was = city.n.length; r.update(at, y, 2); }, (at) => { const early = city.n.slice(was).filter((id) => r.away([...r.pieces.values()].find((p) => p.id === id), at, y) > 45).length; assert.ok(early <= 1, `${early} pieces at once`); return at < x + pace * 8; }); assert.ok(city.n.length > 1);
-    const still = new Rough(new Scene(), { city, terrain, trees: { litter: {} }, phone: true }, R, () => Promise.resolve(`data:application/json,${JSON.stringify({ things: all })}`)); await still.fill(); city.n = []; let turns = 0; rushed(x, 0, 2, () => still.update(x, y, 2), () => ++turns < 60); const order = city.n.map((id) => still.away([...still.pieces.values()].find((p) => p.id === id), x, y)).filter((d) => d > 20); assert.ok(order.length > 1, `${order.length} pieces`); assert.deepEqual(order, order.toSorted((a, b) => a - b), 'the nearest first');
-  }
 });

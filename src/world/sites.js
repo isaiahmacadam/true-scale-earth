@@ -127,8 +127,8 @@ export class Sites extends Parks {
   }
   update(x, y, up = 0, reach = 1) {
     const far = this.low ? PHONE : FAR * Math.min(1, reach);
-    if (this.rising) { const c = this.risen; if (Math.hypot(c.x - x, c.y - y) > far + 250) { this.rising.work.return(); this.rising = null; } else if (this.rising.go(this.rush)) this.rising = null; }
-    if (!this.rising) for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { const job = new Bit(this.raise(c)); if (!job.go(this.rush)) { this.rising = job; this.risen = c; } if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
+    if (this.rising && this.rising.go(this.rush)) this.rising = null;
+    if (!this.rising) for (const c of this.cells) { const d = Math.hypot(c.x - x, c.y - y); if (!c.made && d < far) { const job = new Bit(this.raise(c)); if (!job.go(this.rush)) this.rising = job; if (!this.rush) break; } else if (c.made && d > far + 250) { this.scene.remove(c.made); c.made.geometry.dispose(); c.made = null; } }
     super.update(x, y, up, reach);
   }
   // frame and crane of each larger site as a model of its own, for world/skin.js: { name: { at: [x, y, radius], build(site) } }

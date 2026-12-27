@@ -1,5 +1,5 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// What hulls and rotors do to the water looks the same however many pictures a second are drawn, and in films, which take many small steps.
+// What hulls and rotors do to the water looks the same however many pictures a second are drawn, even with very small steps.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { Scene } from 'three';
 import { Ripples } from '../src/world/ripples.js';
 

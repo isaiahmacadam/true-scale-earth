@@ -7,9 +7,8 @@ const STYLE = `
 .is-gull .card .name { grid-column: 1 / -1; font: 600 21px 'Barlow Condensed', sans-serif; letter-spacing: .02em; } .is-gull .card span { position: relative; padding-right: 22px; } .is-gull .card .did { opacity: .62; } .is-gull .card .did::after { content: ''; position: absolute; right: 3px; top: calc(50% - 7px); width: 5px; height: 10px; border: solid var(--go); border-width: 0 2.5px 2.5px 0; transform: rotate(42deg); }
 .touch .caw { display: none; } .is-gull .touch .caw { display: block; right: 72px; bottom: 89px; width: 58px; height: 58px; font-size: 13px; } .is-gull .touch .kind { bottom: 96px; }
 .is-gull :is(.gull, .prey) { transition: opacity .8s; } .is-own :is(.gull, .prey, .card) { opacity: 0; transition: opacity 2.5s; }
-.is-touch .is-gull .card { gap: 2px 10px; padding: 4px 10px 5px 12px; } .is-touch .is-gull .card .name { font-size: 16px; } .is-gull .thumbs { visibility: hidden; }
-/* for thumbs it is the line at the top, with one thing at a time: the first that hasn't been tried */
-.is-touch:not(.is-pad) .is-gull .card { padding: 6px 14px; } .is-touch:not(.is-pad) .is-gull .card :is(.name, .did, b:has(+ .did), span:not(.did) ~ *) { display: none; } .is-touch:not(.is-pad) .is-gull .card span { padding: 0; margin: 0; }`;
+.is-touch .is-gull .card { gap: 3px 10px; padding: 7px 10px 8px 12px; max-width: none; white-space: nowrap; line-height: 1.35; } .is-touch .is-gull .card .name { font-size: 18px; } .is-gull .thumbs { visibility: hidden; } .is-touch .is-gull .hint { width: max-content; max-width: min(560px, calc(var(--w) * .64)); }
+@media (max-height: 310px) { .is-touch .is-gull .card { gap: 2px 10px; padding: 4px 10px 5px 12px; } .is-touch .is-gull .card .name { font-size: 16px; } }`;
 
 export class Lessons {
   constructor({ ui, name, store, call }) {

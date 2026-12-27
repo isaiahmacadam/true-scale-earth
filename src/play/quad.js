@@ -34,11 +34,9 @@ export class Quad extends Float {
   // One gust after the other, each from a little elsewhere and as strong as it likes: 0 to 1 while it wins, then below 0 until the drone is back where it was
   gust(dt) { this.since += dt; const { since: t, gusts: n } = this; if (t > PUSH + BACK + REST[0] + (REST[1] - REST[0]) * any(n + .25)) { this.since = 0; this.gusts++; } return t < PUSH ? this.force() * wave(t / PUSH) : t < PUSH + BACK ? -this.force() * PUSH / BACK * wave((t - PUSH) / BACK) : 0; }
   force() { return .45 + .55 * any(this.gusts + .75); }
-  // the steady camera, switched on or off on the way: no more wind and gusts, and the view goes back to level softly
-  steady(on) { if (on === this.calm) return; this.calm = on; this.pushed.fill(0); this.breeze.fill(0); this.shove = 0; this.was = [this.v[0], this.v[1]]; }
   step(dt, w) {
     const { meets } = this.space; if (meets) { meets.look(this, dt); this.rises = meets.rise(this, FEET); this.leaf += (meets.leaf(this.x, this.y, this.z) - this.leaf) * (1 - Math.exp(-dt / .3)); }
-    this.space.top = this.z - this.high() + CEILING; super.step(dt, w); if (meets) this.yields(meets, dt); if (!this.calm || this.lean || this.bank) this.tilt(dt);
+    this.space.top = this.z - this.high() + CEILING; super.step(dt, w); if (meets) this.yields(meets, dt); if (!this.calm) this.tilt(dt);
   }
   // ---- what stands and drives in the city, see meets.js. Whatever it is, the drone may always move out of it, never further in
   go(dx, dy, dz) {
@@ -62,8 +60,7 @@ export class Quad extends Float {
   // left straight down. Nothing swings: the lean follows softly and comes to rest
   tilt(dt) {
     const { v, was, pushed, breeze, rate } = this, c = Math.cos(this.a), s = Math.sin(this.a), n = Math.max(1, Math.ceil(dt * 120)), h = dt / n, past = 1 - Math.exp(-dt / PAST), pull = [0, 1].map((i) => { const own = v[i] - pushed[i]; was[i] += (own - was[i]) * past; return LEAN * (own - was[i]) - FIGHT * pushed[i] + HOLD * (own - breeze[i]); });
-    const near = (l) => MOST * Math.tanh(l / MOST) * Math.cos(this.tip), on = +!this.calm, lean = -near(pull[0] * c + pull[1] * s) * on, bank = SIDE * near(pull[0] * s - pull[1] * c) * on;
+    const near = (l) => MOST * Math.tanh(l / MOST) * Math.cos(this.tip), lean = -near(pull[0] * c + pull[1] * s), bank = SIDE * near(pull[0] * s - pull[1] * c);
     for (let i = 0; i < n; i++) { rate[0] += BEAT * (BEAT * (lean - this.lean) - 2 * rate[0]) * h; rate[1] += BEAT * (BEAT * (bank - this.bank) - 2 * rate[1]) * h; this.lean += rate[0] * h; this.bank += rate[1] * h; }
-    if (this.calm && Math.hypot(this.lean, this.bank, ...rate) < 1e-4) { this.lean = this.bank = 0; rate.fill(0); }
   }
 }

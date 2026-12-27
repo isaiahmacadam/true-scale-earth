@@ -45,9 +45,9 @@ const joined = (a, b) => { const g = new THREE.BufferGeometry(), n = a.attribute
 const stalks = () => { const r = rnd(83); return [0, 1, 2].map(() => [(r() - .5) * .4, (r() - .5) * .4, 1.25 + r() * .4]); };
 function heads() { const k = new Kit(); for (const [x, z, h] of stalks()) { k.rod([x, 0, z], [x * 1.2, h, z * 1.2], .005, { c: '#6d7438', r: .9 }, 3, true); k.cyl(.013, .013, .15, 5, { c: '#4a2c17', r: .95 }, x * 1.15, h * .88, z * 1.15); } return k.build(); }
 // a heap of peeled and muddy sticks, seven metres across, over a dome of mud
-export function* lodge() {
+export function lodge() {
   const r = rnd(97), k = new Kit(), R = 3.3, H = 1.25, up = (d) => H * Math.max(0, 1 - (d / R) ** 2) ** .8; k.add(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(R * .97, H * .93, R * .97), { c: '#3a3024', r: 1 }, 0, -.05, 0);
-  for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R * .96, l = .7 + r() * 1.7, t = a + 1.57 * (r() < .6 ? r() * .5 : 1 + (r() - .5) * .6), x = Math.cos(a) * d, z = Math.sin(a) * d, at = (s) => { const u = x + Math.cos(t) * s, w = z + Math.sin(t) * s; return [u, Math.max(up(Math.hypot(u, w)), -.1) + .02 + r() * .10, w]; }; k.rod(at(-l / 2), at(l / 2), .014 + r() * .026, { c: ['#8f8371', '#6c5f4e', '#54483a', '#a2957f', '#463b2f'][i % 5], r: .95 }, 4, true); if (i % 64 === 63) yield; } return yield* k.building();
+  for (let i = 0; i < 260; i++) { const a = r() * 6.283, d = Math.sqrt(r()) * R * .96, l = .7 + r() * 1.7, t = a + 1.57 * (r() < .6 ? r() * .5 : 1 + (r() - .5) * .6), x = Math.cos(a) * d, z = Math.sin(a) * d, at = (s) => { const u = x + Math.cos(t) * s, w = z + Math.sin(t) * s; return [u, Math.max(up(Math.hypot(u, w)), -.1) + .02 + r() * .10, w]; }; k.rod(at(-l / 2), at(l / 2), .014 + r() * .026, { c: ['#8f8371', '#6c5f4e', '#54483a', '#a2957f', '#463b2f'][i % 5], r: .95 }, 4, true); } return k.build();
 }
 
 // copies of one shape in one order. list: x, y, z, heading, size and a number of its own from 0 to 1, and for things that lie: length and slope
@@ -74,22 +74,22 @@ export const imageMaterial = (far) => patch(new THREE.MeshStandardMaterial({ sid
 export const padMaterial = (season) => patch(new THREE.MeshStandardMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), { key: 'lilies', uniforms: { uSummer: season }, shadowAt: 'vW + vec3(0., .5, 0.)', vPars: 'attribute float cover; varying float vCover;', vMain: 'vCover = cover;', fPars: 'varying float vCover; uniform float uSummer; vec3 lily_;', fColor: PADS, fNormal: 'normal = normalize((viewMatrix * vec4(lily_, 0.)).xyz);' });
 
 export class Marsh {
-  // bank(x, y): how far out the bank of a lake goes on above the water there, see reach() in banks.js. day: the plants get its colours in little steps too
-  *growing({ marsh, things, lakes }, terrain, bank = () => 0, day = 165) {
+  // bank(x, y): how far out the bank of a lake goes on above the water there, see reach() in banks.js
+  constructor(scene, { marsh, things, lakes }, terrain, bank = () => 0) {
     this.bank = bank;      // only until the plants stand: it holds every place along every bank
     this.at = [1e9, 1e9]; this.day = -1; this.season = { value: 1 }; this.far = { value: SEEN }; this.lakes = []; const leaf = this.leaf = leafMaterial(this.far), kit = kitMaterial({ key: 'prop', slim: true });
     const pads = padMaterial(this.season);
-    const shapes = { reeds: reeds(), brush: thicket(), heads: slim(heads()), image: joined(reeds(2), blades(stalks().map(([x, z, h]) => ({ a: 0, len: .001, wide: .016, rise: .19, sag: 0, segs: 1, k: 2, from: [x * 1.15, h * .88 - .02, z * 1.15] })))) }, image = imageMaterial(this.far), all = this.all = []; yield;      // all: for the scene, after an update(), which gives the lilies their flowers
+    const shapes = { reeds: reeds(), brush: thicket(), heads: slim(heads()), image: joined(reeds(2), blades(stalks().map(([x, z, h]) => ({ a: 0, len: .001, wide: .016, rise: .19, sag: 0, segs: 1, k: 2, from: [x * 1.15, h * .88 - .02, z * 1.15] })))) }, image = imageMaterial(this.far);
     for (const m of marsh) {
       const X = m.p.filter((_, i) => !(i % 2)), Y = m.p.filter((_, i) => i % 2), x0 = Math.min(...X), y0 = Math.min(...Y), x1 = Math.max(...X), y1 = Math.max(...Y), lake = lakes.find((l) => l.b[0] < (x0 + x1) / 2 && l.b[2] > (x0 + x1) / 2 && l.b[1] < (y0 + y1) / 2 && l.b[3] > (y0 + y1) / 2 && Math.abs(l.b[0] - x0) < 40 && Math.abs(l.b[3] - y1) < 40); if (!lake) { console.warn('marsh', m.lake, 'has no water'); continue; }
       const open = things.filter((t) => t.at && t.at[0] > x0 - 9 && t.at[0] < x1 + 9 && t.at[1] > y0 - 9 && t.at[1] < y1 + 9 && (t.kind === 'deck' || t.kind === 'lodge')), clear = (x, y, near, far) => open.reduce((v, t) => v * smooth(near, far, Math.hypot(x - t.at[0], y - t.at[1]) - (t.kind === 'deck' ? 0 : -2)), 1), z = lake.z, g = new THREE.Group(), l = { m, z, p: lake.p, g, x: (x0 + x1) / 2, y: (y0 + y1) / 2, r: Math.hypot(x1 - x0, y1 - y0) / 2, clear };
       l.cover = (x, y) => { const d = shore(lake.p, x, y); return d < .6 ? 0 : smooth(-.15, .22, m.lilies + .06 - noise(x / 21, y / 21) * .68 - noise(x / 8 + 40, y / 8) * .32) * smooth(.6, 2.4, d) * clear(x, y, 4, 13); };
-      if (m.lilies) { g.add(this.sheet(l, x0, y0, x1, y1, pads)); yield; } const spots = yield* this.shoreline(l, terrain); g.add(crowd(shapes.reeds, leaf, spots.reeds)); yield; g.add(crowd(shapes.brush, leaf, spots.brush)); g.add(crowd(shapes.heads, kit, spots.heads)); yield; l.crowds = g.children.slice(-3, -1);
-      this.mirror(g, shapes.image, image, l.crowds[0], z); all.push(g); this.lakes.push(l); yield;
+      if (m.lilies) g.add(this.sheet(l, x0, y0, x1, y1, pads)); const spots = this.shoreline(l, terrain); g.add(crowd(shapes.reeds, leaf, spots.reeds)); g.add(crowd(shapes.brush, leaf, spots.brush)); g.add(crowd(shapes.heads, kit, spots.heads)); l.crowds = g.children.slice(-3, -1);
+      this.mirror(g, shapes.image, image, l.crowds[0], z); scene.add(g); this.lakes.push(l);
     }
-    for (const t of things) if (t.kind === 'lodge') { const l = this.lakes.find((q) => Math.hypot(q.x - t.at[0], q.y - t.at[1]) < q.r); if (!l) continue; const k = new THREE.Mesh(slim(yield* lodge()), kit); yield; k.position.set(t.at[0], l.z, -t.at[1]); k.castShadow = k.receiveShadow = true; all.push(k); this.lodge = k; }
-    this.bloom = new Pool({ add: (m) => all.push(m) }, petals(), leaf, 420, { cast: false });
-    this.bank = null; yield; this.dress(Math.floor(day)); return this;
+    for (const t of things) if (t.kind === 'lodge') { const l = this.lakes.find((q) => Math.hypot(q.x - t.at[0], q.y - t.at[1]) < q.r); if (!l) continue; const k = new THREE.Mesh(slim(lodge()), kit); k.position.set(t.at[0], l.z, -t.at[1]); k.castShadow = k.receiveShadow = true; scene.add(k); this.lodge = k; }
+    this.bloom = new Pool(scene, petals(), leaf, 420, { cast: false });
+    this.bank = null;
   }
   // the sheet of leaves: a grid over the lake, which knows at every corner how thickly they float there
   sheet(l, x0, y0, x1, y1, mat) {
@@ -107,10 +107,10 @@ export class Marsh {
   // one of the trails' file, which cuts its corners. Where a lake closes over with lilies nobody mows its shore: sedge and shrubs go on over the edge there.
   // Everywhere else the lawn begins at the water, so plants stand in the water only. In a lake the map of the ground still tells how high the land around it is, up to 2 m above
   // the water: whatever asked it there floated in the air. So in the water only the water counts, and on the bank the height grows from there.
-  *shoreline(l, terrain) {
+  shoreline(l, terrain) {
     const { p } = l, much = l.m.reeds, wild = l.m.lilies > 0, out = { reeds: [], brush: [], heads: [] }, r = rnd(Math.round(l.x) ^ 5), put = (x, y, big, wet, tall) => { const d = shore(p, x, y), z = l.z - .04 + (d < 0 ? Math.max(0, terrain.ground(x, y) + .1 - l.z) * Math.min(1, -d) : 0), low = r() < tall; if (low) { const q = [x, y, z, r() * 6.28, big * (.75 + r() * .5), r()]; out.reeds.push(q); if (wet && r() < .22) { q.heads = true; out.heads.push(q); } } else out.brush.push([x, y, z, r() * 6.28, big * (.38 + r() * .22), r()]); };
     for (let i = 0, n = p.length; i < n; i += 2) {
-      const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % n], by = p[(i + 3) % n], L = Math.hypot(bx - ax, by - ay); if (L < .01) continue; const nx = -(by - ay) / L, ny = (bx - ax) / L; if (!(i % 64)) yield;      // into the lake: its outline has the water on the left
+      const ax = p[i], ay = p[i + 1], bx = p[(i + 2) % n], by = p[(i + 3) % n], L = Math.hypot(bx - ax, by - ay); if (L < .01) continue; const nx = -(by - ay) / L, ny = (bx - ax) / L;      // into the lake: its outline has the water on the left
       for (let s = r() * .4; s < L; s += .20 + r() * .2) {
         const x = ax + (bx - ax) * s / L, y = ay + (by - ay) * s / L; if (noise(x / 11, y / 11) * .65 + noise(x / 4 + 9, y / 4) * .35 > much + .08) continue; const o = wild ? -.8 + r() * 3 : this.bank(x, y) + .1 + r() ** 1.5 * 1.7, u = x + nx * o, v = y + ny * o; if (l.clear(u, v, 3.5, 8) < .5 + r() * .4 || !wild && (r() < .3 || shore(p, u, v) < this.bank(u, v) + .08)) continue;
         put(u, v, .75 + r() * .4, o > .2, !wild || o > .5 || noise(x / 7, y / 7 + 30) <= .62 ? wild ? .97 : 1 : .25);

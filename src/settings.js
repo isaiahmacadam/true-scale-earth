@@ -8,7 +8,6 @@ export const HEAD = {
 };
 export const VIEW = 'KeyC';                            // from behind or from the seat, in a vehicle that has both
 export const SWITCH = { key: 'KeyV', walk: 'KeyF' };   // V moves to the next way of getting around, F steps off and back on
-export const HOLD = .25;                               // seconds: held longer than this, V opens the row to choose from
 export const BOOST = { 30: 60, 45: 100 };               // km/h while boost is held, for each speed mode of the bike and the scooter
 // On foot, in km/h: the pace, the pace with boost held, and what the button calls them.
 export const FOOT = { walk: { go: 6, boost: 12, label: 'Walk', fast: 'Jog' }, run: { go: 18, boost: 40, label: 'Run', fast: 'Sprint' } };

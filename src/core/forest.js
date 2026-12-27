@@ -28,6 +28,6 @@ export const FLOOR = `
         if (near_ > 0.) { duff_ = mix(duff_, vec3(.150, .084, .040), needles_(p, .85, dist * .0006) * near_ * .5); duff_ = mix(duff_, vec3(.030, .020, .014), strewn_(p, .62, .30, dist * .0006) * near_); }
         vec3 green_ = vec3(.040, .066, .014) * (.55 + .9 * vnoise(p * 2.3)) * (.7 + .6 * vnoise(p * 38.) * near_ + .3 * (1. - near_)); col = mix(duff_, green_, max(moss_ * (1. - .6 * edge_) * .85, .55 * far_)); r = .96;
       }
-      if ((m == 2 || m == 10) && way_.x > -1.4) col = mix(col, vec3(.085, .062, .038) * (.6 + .8 * vnoise(p * 9.)), trailSoil(p, way_.x));
+      if (m == 2 && way_.x > -1.4) col = mix(col, vec3(.085, .062, .038) * (.6 + .8 * vnoise(p * 9.)), smoothstep(-1.1, 0., way_.x) * smoothstep(.35, .6, vnoise(p * 3.3) * .6 + vnoise(p * 13.) * .4) * .8);
       // dark wet earth along a lake: in the woods from some metres before the water, under a lawn only on the bank itself
       if (way_.z > 0. && (m == 2 || m == 9)) { float n_ = fbm(p * .9) - .5, mud_ = m == 9 ? smoothstep(.09, .40, way_.z + n_ * .5) : smoothstep(.535, .64, way_.z + n_ * .16 + (vnoise(p * 11.) - .5) * .06); col = mix(col, mix(vec3(.030, .026, .017), vec3(.058, .047, .031), m == 2 ? vnoise(p * 1.7) : 0.) * (.7 + .6 * vnoise(p * 7.)), mud_ * .85); r = mix(r, .90, mud_); }`;

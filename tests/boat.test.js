@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The motorboat: easy to steer, lively and never wild, soft against everything it touches, and a view that keeps the horizon level.
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { Garage, grounded } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { HULL, again, eyes, free, room, settle, shut } from '../src/play/boating.js'; import { swell } from '../src/world/swell.js';
+import { Garage } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { HULL, again, eyes, free, room, settle, shut } from '../src/play/boating.js'; import { swell } from '../src/world/swell.js';
 import { E, SHORE, dock, plane } from './bay.js';
 
 const S = VEHICLES.motorboat, KEYS = { go: 0, turn: 0, sharp: 0, fast: false }, DEG = 57.3, { abs, cos, hypot, max, min, sin } = Math;
@@ -88,5 +88,3 @@ test('you get out where it lies, it waits there as it lay, and you can get in ag
   assert.equal(S.leave(r), true); const l = r.stall('motorboat').left; assert.ok(r.walk && l.dry && l.z === z && l.pitch === p && hypot(l.x - r.x, l.y - r.y) < 5, JSON.stringify(l)); assert.ok(abs(r.z - r.t.surface(r.x, r.y)) < .1);
   assert.ok(S.fits(r)); S.board(r); r.spec = S; assert.ok(r.z === z && r.a === a && r.fl.load === 1); drive(r, 2); assert.ok(abs(r.z - z) < .1 && !r.lost, `${r.z} instead of ${z}, ${JSON.stringify(r.lost)}, ${r.fl.load}, ${r.pitch} ${p}`); S.free(r); assert.ok(r.lost && r.lost.y > BEACH, JSON.stringify(r.lost));
 });
-const reaches = (r, g) => { g.flies = () => !grounded({ rider: r, garage: g }); const seen = []; for (let i = 0; i < 8 && g.coming() !== 'drone'; i++) seen.push(g.next()); assert.equal(g.coming(), 'drone', seen.join(', ')); return seen; };
-test('at a boat dock one button pressed again and again comes to the drone', () => { const { r, g } = tied(); r.place(8.5, SHORE + 24, [12, SHORE + 24], 1.2); const seen = reaches(r, g); assert.equal(seen.filter((k) => k === 'motorboat').length, 1, seen.join(', ')); });

@@ -3,7 +3,7 @@
 // It is one body that goes from folded to open wings feather by feather, walks, runs, flies, and holds its head still between two
 // steps. The pose follows only from the numbers of the gull, never from the clock, so the same numbers give the same picture anywhere.
 // To change it: this file is the shape and its pose, gullskin.js the colours, feathers and the shade at its feet, gullview.js which gull
-// gets it, life/gulls.js where it goes. The film and the player steer it only through the numbers that pose() takes: keep their names and
+// gets it, life/gulls.js where it goes. The player steers it only through the numbers that pose() takes: keep their names and
 // what they mean. Limits: at most 11,000 triangles, 3,000 for phones (fine = 0), all points in one shape, no pictures.
 // 3D made with: Claude Opus 5.6. Own design from sizes and colours in https://audubon.org/field-guide/bird/glaucous-winged-gull (61 to
 // 76 cm, wings 130 to 150 cm) and https://allaboutbirds.org/guide/Glaucous-winged_Gull/species-compare (read 2026-12-24), and
@@ -41,7 +41,7 @@ export function billOf({ open = 0, legs = 1, tread = 1, v = 0, pitch = 0, neck =
 const P = new Float64Array(3), Q = new Float64Array(3), T = new Float64Array(5);
 const ALIKE = [];      // what is the same on every gull is kept once: the pattern of its feathers and how its points hang together
 export class GullBody {
-  // fine: 1 for the camera of a film and for laptops, 0 for phones
+  // fine: 1 for laptops, 0 for phones
   constructor(scene, mat, fine = 1) {
     this.fold = mat.userData.fold;
     this.n = 0; this.idx = []; this.look = []; this.parts = []; const F = fine ? 1 : 0; this.fine = F;

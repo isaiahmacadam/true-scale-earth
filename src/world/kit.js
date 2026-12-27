@@ -38,7 +38,7 @@ export class Kit {
 
   // surface: { c colour, r roughness, m metalness, glow 0..1 lit at night, paint 1 = takes the instance colour }
   // `glow` can also be a function of the place (x east, y north, z up), for light that fades along a wall or a mast. It is
-  // rounded to steps too small to see: all looks in the city share one table with 9216 places (slim.js). 182 keeps the steps off
+  // rounded to steps too small to see: all looks in the city share one table with 8192 places (slim.js). 182 keeps the steps off
   // .0175 and .12, where the shaders decide something
   // hand-made landmarks can also name a finish (see FINISH in site.js) and the way it runs, `run`, in radians from east
   add(geo, s, ...at) { const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal']) g.setAttribute(k, new THREE.BufferAttribute(Float32Array.from(geo.attributes[k].array), 3)); if (geo.index) g.setIndex(new THREE.BufferAttribute(geo.index.array.slice(), 1)); g.userData = { ...geo.userData }; return this.take(g, s, ...at); }

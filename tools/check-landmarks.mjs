@@ -8,24 +8,20 @@ import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js';
 import { landOf } from './rock.mjs';
 import { Site } from '../src/world/site.js';
-import { clear, whole } from '../src/world/later.js';
-import { asking, giveBack, Lent } from '../src/world/slim.js';
+import { whole } from '../src/world/later.js';
+import { lookCount } from '../src/world/slim.js';
 
 export function weigh(group) {
   let triangles = 0, calls = 0; group.traverse((o) => { if (!o.isMesh) return; const g = o.geometry; calls++; triangles += (g.index || g.attributes.position).count / 3 * (o.isInstancedMesh ? o.count : 1); }); return { triangles, calls };
 }
-// One landmark in full detail. colours: how many places it asks for in the table of 9216 that everything in the city shares, on its own, from its very first line on. Whether something else
-// has the same one already doesn't count. It gives them back, or the table would be full before the last landmark is looked at
-export async function put(load, terrain) {
-  const looks = new Set(), lent = new Lent(); asking(looks, lent); try { const site = new Site(terrain); (await load())(site); whole(site); const group = site.finish(); clear(group); return { group, colours: looks.size }; } finally { asking(null); giveBack(lent); }
-}
 export async function checkLandmarks(city = 'vancouver') {
   const root = new URL('../', import.meta.url), data = new URL(`public/data/${city}/`, root), b = gunzipSync(readFileSync(new URL('terrain.bin', data))), man = JSON.parse(readFileSync(new URL('city.json', data)));
-  const terrain = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), out = [], raw = Site.prototype.raw; let bare = 0;
+  const terrain = landOf(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), man, data), out = [], raw = Site.prototype.raw; let known = lookCount(), bare = 0;
   Site.prototype.raw = function (pos, style, ...rest) { if (style === undefined && pos.length) bare += pos.length / 9; return raw.call(this, pos, style, ...rest); };
   for (const name of man.models) {
-    const files = ['js', 'json'].map((e) => new URL(`cities/${city}/models/${name}.${e}`, root)).filter((f) => existsSync(f)), load = async () => (await import(files[0].href)).build; bare = 0; const { group, colours } = await put(load, terrain);
-    out.push({ name, ...weigh(group), colours, bare, KB: files.reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0) / 1e3 });
+    const files = ['js', 'json'].map((e) => new URL(`cities/${city}/models/${name}.${e}`, root)).filter((f) => existsSync(f)), site = new Site(terrain); bare = 0; (await import(files[0].href)).build(site); whole(site);
+    // colours: how many new places it takes in the table of 8192 that everything in the city shares
+    const drawn = weigh(site.finish()), colours = lookCount() - known; known += colours; out.push({ name, ...drawn, colours, bare, KB: files.reduce((n, f) => n + gzipSync(readFileSync(f)).length, 0) / 1e3 });
   }
   Site.prototype.raw = raw; return out;
 }

@@ -18,13 +18,10 @@ async function ride(browser, cuts) {
   const result = await page.evaluate(async ([TREES, TALL, STEP]) => {
     const g = globalThis.game, T = g.trees, { THREE, scene, sky, renderer: gl, camera: cam } = g, W = 200, H = 150, { x: X, y: Y } = g.rider, Z = 300, rows = [];
     await g.loaded; await new Promise((r) => setTimeout(r, 6000)); g.stop = true; g.set('quality', 'low'); for (let i = 0; i < 2; i++) { g.step(.05); g.draw(); }
-    gl.setPixelRatio(1); gl.setSize(W, H, false); gl.setRenderTarget(null); const flat = document.createElement('canvas'), pen = flat.getContext('2d', { willReadFrequently: true }), sheet = document.createElement('canvas'), film = sheet.getContext('2d'); flat.width = W; flat.height = H; sheet.width = W * 8; sheet.height = H * 4 * TREES.length;
+    gl.setPixelRatio(1); gl.setSize(W, H, false); gl.setRenderTarget(null); const flat = document.createElement('canvas'), pen = flat.getContext('2d', { willReadFrequently: true }), sheet = document.createElement('canvas'), film = sheet.getContext('2d'); flat.width = W; flat.height = H; sheet.width = W * 8; sheet.height = H * TREES.length;
     // what somebody sees: the picture of the game laid over the page
     const shoot = (bg) => { gl.setClearColor(bg, 1); gl.clear(); gl.render(scene, cam); pen.fillStyle = '#ff00ff'; pen.fillRect(0, 0, W, H); pen.drawImage(gl.domElement, 0, 0); return pen.getImageData(0, 0, W, H).data; };
     Object.assign(sky, { hour: 14, cloud: .3, rain: 0 }); const pools = T.near.flat(), R = 62 * T.reach;
-    // Each step moves the camera by hand, outside the game clock. Use the span of the ride at 40 km/h.
-    if (T.motion) T.motion.value.set(T.band.value / (.2 * 40 / 3.6), 1);
-    T.shift?.value.set(0, 0, 0, 0);
     for (const [i, [s, k, h, name, day]] of TREES.entries()) {
       sky.day = day; sky.rt = null; sky.update(0, true); T.on(day); scene.background = null; scene.traverse((o) => { if (o.isMesh || o.isPoints || o.isLine || o.isSprite) o.visible = false; });
       const o = new Float32Array([X, Y, Z, h, h / TALL[s & 7], s | k << 8]), card = T.tileMesh(o); card.frustumCulled = false; scene.add(card); T.reachU.value = R; const sun = g.U.uSun.value, a = Math.atan2(sun.z, sun.x) + 1.2; let shot = 0;
@@ -32,8 +29,7 @@ async function ride(browser, cuts) {
         for (const p of pools) p.begin(); if (d < R + 5) T.plant(o); for (const p of pools) { p.end(); p.m.visible = p.m.count > 0; } card.visible = true;
         cam.aspect = W / H; cam.fov = 2 * Math.atan(h * .56 / d) * 57.3; cam.updateProjectionMatrix(); cam.position.set(X - d * Math.cos(a), Z + 1.7, -Y - d * Math.sin(a)); cam.lookAt(X, Z + h * .5, -Y); cam.updateMatrixWorld(true); g.U.uEye.value.copy(cam.position); if (d === R + 5) shoot(0);
         const dark = shoot(0).slice(), light = shoot(0xffffff), c = [0, 0, 0, 0]; let pink = 0; for (let q = 0; q < dark.length; q += 4) { c[3] += 1 - (light[q + 1] - dark[q + 1]) / 255; for (let e = 0; e < 3; e++) c[e] += dark[q + e]; pink += Math.max(0, dark[q + 2] - Math.max(dark[q], dark[q + 1])); }
-        // Keep all 32 steps, eight across, so even a jump in one picture has both neighbours.
-        film.drawImage(flat, (shot % 8) * W, (i * 4 + (shot >> 3)) * H); shot++;
+        if (shot % 4 === 1 && shot < 32) film.drawImage(flat, (shot >> 2) * W, i * H); shot++;
         const n = c[3] || 1; rows.push([name, d, (c[0] * .3 + c[1] * .59 + c[2] * .11) / n + 10, (c[1] / n + 10) / (c[0] / n + 10), c[3] / W / H, pink / n / 255]);
       }
       scene.remove(card); card.geometry.dispose();
@@ -45,22 +41,7 @@ async function ride(browser, cuts) {
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] }), rides = await Promise.all([0, 2].map((cuts) => ride(browser, cuts))); await browser.close(); server.close(); let wrong = 0;
 rides.forEach(({ rows, samples, picture }, i) => {
   if (process.argv[2]) writeFileSync(process.argv[2].replace(/(\.\w+)?$/, `-${['phone', 'light'][i]}$1`), Buffer.from(picture.split(',')[1], 'base64'));
-  const signed = v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%`;
-  const bad = [], most = [0, 0, 0, 0], largest = new Set();
-  const steps = rows.map((r, k) => {
-    const p = rows[k - 1], same = p?.[0] === r[0];
-    const by = same ? [2, 3, 4].map(e => Math.log(r[e] / p[e])) : [0, 0, 0];
-    by.push(r[5]);
-    by.forEach((v, e) => { if (Math.abs(v) > Math.abs(most[e])) most[e] = v; });
-    if (by.some((v, e) => !Number.isFinite(v) || Math.abs(v) > (e < 3 ? JUMP[e] : PINK))) bad.push(k);
-    return by;
-  });
-  for (const [e, v] of most.entries()) if (v) largest.add(steps.findIndex(by => by[e] === v));
-  console.log(`${bad.length ? 'WRONG' : 'ok   '} ride up to trees on ${['a phone', 'a phone with the lighter start'][i]}, ${samples || 'no'} samples, ${rows.length} steps: largest log changes ${most.slice(0, 3).map(signed).join(', ')} in brightness, green to red and cover; ${(most[3] * 100).toFixed(1)}% of the page shows through`);
-  for (const k of new Set([...largest, ...bad])) {
-    const [name, d] = rows[k], [light, green, cover, pink] = steps[k];
-    const shot = k % 32, from = rows[k - 1]?.[0] === name ? `${shot - 1}→${shot}, ${rows[k - 1][1].toFixed(2)}→` : `${shot}, `;
-    console.log(`      ${name}, shots ${from}${d.toFixed(2)} m: brightness ${signed(light)}, green to red ${signed(green)}, cover ${signed(cover)}, page ${(pink * 100).toFixed(1)}%`);
-  }
-  wrong += bad.length;
+  const bad = [], most = [0, 0, 0, 0]; rows.forEach((r, k) => { const p = rows[k - 1], by = p?.[0] === r[0] ? [2, 3, 4].map((e) => Math.abs(Math.log(r[e] / p[e]))) : [0, 0, 0]; by.push(r[5]); by.forEach((v, e) => { most[e] = Math.max(most[e], v); }); if (by.some((v, e) => v > (e < 3 ? JUMP[e] : PINK))) bad.push([...r, ...by]); });
+  console.log(`${bad.length ? 'WRONG' : 'ok   '} ride up to trees on ${['a phone', 'a phone with the lighter start'][i]}, ${samples || 'no'} samples, ${rows.length} steps: at most ${most.slice(0, 3).map((v) => (v * 100).toFixed(1)).join(', ')}% from one to the next in brightness, green to red and cover; ${(most[3] * 100).toFixed(1)}% of the page shows through`);
+  for (const r of bad.slice(0, 12)) console.log(`      ${r[0]} at ${r[1].toFixed(1)} m: brightness ${(r[6] * 100).toFixed(0)}%, green to red ${(r[7] * 100).toFixed(0)}%, cover ${(r[8] * 100).toFixed(0)}%, page ${(r[9] * 100).toFixed(1)}%`); wrong += bad.length;
 }); process.exitCode = wrong ? 1 : 0;

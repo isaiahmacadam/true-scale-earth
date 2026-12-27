@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Front gardens and lanes: hedges, fences and walls stay out of streets, sidewalks and houses, and nobody's front walk is shut.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { Scene } from 'three'; import { Gardens } from '../src/world/gardens.js'; import { soon } from '../src/core/bits.js'; import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
+import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const text = (n) => readFileSync(new URL(n, import.meta.url), 'utf8'), code = text('../src/world/gardens.js'), step = text('../pipeline/16_gardens.py');
@@ -31,18 +31,4 @@ test('no front walk is shut by a hedge, a fence or a wall', () => {
   let shut = 0, walks = 0; for (const t of tiles) { const B = [], W = []; for (let k = t.l; k < t.L; k++) (d.lk[k] < BARRIER ? B : d.lk[k] === WALK ? W : []).push(line(k)); walks += W.length;
     for (const [ax, ay, bx, by] of W) if (B.some(([cx, cy, ex, ey]) => { const o = (px, py, qx, qy, rx, ry) => (qx - px) * (ry - py) - (qy - py) * (rx - px); return o(ax, ay, bx, by, cx, cy) * o(ax, ay, bx, by, ex, ey) < 0 && o(cx, cy, ex, ey, ax, ay) * o(cx, cy, ex, ey, bx, by) < 0; })) shut++; }
   assert.ok(walks > 8000); assert.ok(shut <= walks * .002, `${shut} of ${walks} walks`);
-});
-test('the fences where somebody arrives are there in the first picture, and everything further off comes tile by tile', () => {
-  const made = [], g = new Gardens(new Scene(), { city: { addWalls: (a, id) => { made.push(id); return [id]; }, dropWalls() {} }, terrain: { ground: () => 0 }, man, low: true }); for (const [n, name] of [['gardens.bin', 'g'], ['yards.bin', 'y']]) g.take(raw(n), name);
-  const off = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S)), full = g.tiles.filter((t) => t.l[1] - t.l[0] > 60); let late = 0; soon.moved(0);
-  for (const t of full.filter((_, k) => k % 9 === 0)) {
-    const x = t.x + S / 2, y = t.y + S / 2; made.length = 0; for (const q of g.tiles) q.made = null; if (g.tiles.filter((q) => off(q, x, y) < 170).indexOf(t) > 0) late++;
-    for (let i = 0; i < 4; i++) { const n = made.length; g.update(x, y, 2, 196, .42); if (!i) for (const q of g.tiles) if (off(q, x, y) < soon.m) assert.ok(q.made, `${q.id} is late`); const more = made.slice(n).filter((id) => off(g.tiles.find((q) => q.id === id), x, y) >= soon.m); assert.ok(more.length <= 1, `${more.length} tiles in one picture`); }
-  }
-  assert.ok(late > 5, 'some of them stand late in the list');
-  let out = 0; for (const t of g.tiles) for (let i = t.l[0]; i < t.l[1]; i++) {      // a long fence ends outside its tile, and it is there as well
-    const x = t.x + (t.d.lx[i] + t.d.lu[i]) * t.u, y = t.y + (t.d.ly[i] + t.d.lv[i]) * t.u; assert.ok(t.d.lx[i] * t.u <= S && t.d.ly[i] * t.u <= S, 'it begins in it'); if (t.d.lk[i] >= BARRIER || off(t, x, y) < 40) continue;
-    out++; for (const q of g.tiles) q.made = null; g.at = [1e9, 1e9]; g.update(x, y, 2, 196, .42); assert.ok(t.made, `${t.id}, ${off(t, x, y).toFixed()} m outside`);
-  }
-  assert.ok(out > 5, `${out} fences`);
 });
