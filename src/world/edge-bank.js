@@ -81,8 +81,9 @@ export function edgeBank(man, terrain, early, land, across) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Int8BufferAttribute(nor, 3)); g.setIndex(idx);
-  // The two colours of the far land, sampled along the bank and up it.
-  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1 }), {
+  // Give a house wall flush with the cut the nearer depth. Sample the two
+  // colours of the far land along the bank and up it.
+  const mat = patch(new THREE.MeshStandardMaterial({ roughness: 1, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }), {
     key: 'edgeBank', noCityShadow: true, fColor: `
       vec2 bank_ = vec2(vW.x + vW.z, vW.y);
       diffuseColor.rgb = mix(vec3(.055, .078, .038), vec3(.135, .13, .12), fbm(bank_ * .08)) * mix(1., .75, uWet);`,
