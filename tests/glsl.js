@@ -37,6 +37,12 @@ function toJS(text, outs) {
 }
 const own = (text, name) => { const at = text.search(new RegExp(`(float|vec[234]) ${name}\\(`)); if (at < 0) return ''; let i = text.indexOf('{', at), deep = 0; do { if (text[i] === '{') deep++; if (text[i] === '}') deep--; i++; } while (deep); return text.slice(at, i) + '\n'; };
 
+// A few lines of a shader, with named inputs and a return value. A discarded dot returns false.
+export function rule(source, ...inputs) {
+  const js = toJS(source.replace(/\bdiscard\s*;/g, 'return false;'), {});
+  return new Function('L', ...inputs, `const {${Object.keys(LIB).join()}} = L; ${js}`).bind(null, LIB);
+}
+
 // corners(pool, {uniforms}) gives (i, v): where in the world the material of a Pool (src/world/scatter.js) puts corner v of its thing i
 export function corners(pool, known = {}) {
   const s = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader }; pool.m.material.onBeforeCompile(s); const text = s.vertexShader, main = text.split('#include <begin_vertex>')[1].split('#include')[0];
