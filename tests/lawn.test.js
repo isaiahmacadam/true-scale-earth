@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
 import { foot } from '../src/city/foot.js'; import { parse } from '../src/city/format.js';
 import { U } from '../src/core/shared.js';
+import { BANDS } from '../src/world/grime.js';
 import { Litter } from '../src/world/litter.js';
 import { Lawn, REACH, share } from '../src/world/lawn.js';
 import { KINDS } from '../src/world/props.js';
@@ -68,7 +69,7 @@ test('the map of the paths is drawn again when the exact ground comes after its 
 });
 test('what lies on a bridge does not ask the lawn below it: the bike lane of the Dunsmuir Viaduct was drawn as grass', () => {
   const l = new Lawn(new THREE.Scene(), city, T); assert.ok(l.wear.above(826, -592)); assert.ok(!l.wear.above(X, Y), 'open ground'); l.wear.above = (x) => x < X; l.wear.update(X, Y); for (let n = 0; n < 900 && l.wear.work; n++) l.wear.go();
-  const { data, width: w, height: h } = U.uLitter.value.image, N = Math.sqrt(l.wear.hard.length), at = (i) => data[((h / 5 * 3 + N / 2) * w + i) * 4 + 3]; assert.deepEqual([at(4), at(N - 4)], [0, 255]); assert.match(TURF, /t\.a < \.5\) return vec3\(-1\.5/);
+  const { data, width: w, height: h } = U.uLitter.value.image, N = Math.sqrt(l.wear.hard.length), at = (i) => data[((h / BANDS * 3 + N / 2) * w + i) * 4 + 3]; assert.deepEqual([at(4), at(N - 4)], [0, 255]); assert.match(TURF, /t\.a < \.5\) return vec3\(-1\.5/);
 });
 test('lawns are dry in August and green in winter', () => { assert.ok(dryness(226) > .5); assert.ok(dryness(196) < .15, 'still green in the middle of July, when most visitors begin'); assert.equal(dryness(20), 0); assert.equal(dryness(358), 0); });
 test('small stones lie between the boulders of the shore, on the ground and never on paving or lawn', () => {
