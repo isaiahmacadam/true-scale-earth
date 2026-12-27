@@ -29,10 +29,10 @@ export function build(s) {
   const land = (x, y) => s.height([x, y]), win = (f, u, z, w, h, id, { frameW = .16, d = 0, cols = 2, rows = 2, lit = .3 } = {}) => { F.rect(f, u - w / 2, z, u + w / 2, z + h, d + .03, pick(panes, lit, id, Math.round(u * 10), Math.round(z))); F.bars(f, [u - w / 2, z, u + w / 2, z + h], cols, rows, d + .03, .06, leaf); if (frameW) { F.bar(f, u - w / 2 - frameW, z, u - w / 2, z + h, d, d + .14, trim); F.bar(f, u + w / 2, z, u + w / 2 + frameW, z + h, d, d + .14, trim); F.block(f, u - w / 2 - frameW, z + h, u + w / 2 + frameW, z + h + frameW * 1.4, d, d + .2, trim); } F.block(f, u - w / 2 - .2, z - .22, u + w / 2 + .2, z, d, d + .24, trim); };
   const belt = [[0, 23.75], [.14, 23.75], [.14, 24.35], [.3, 24.45], [.3, 24.6], [0, 24.75]], mid = [[0, 25.9], [.25, 26.05], [.75, 26.45], [.75, 26.75], [.1, 27.0], [0, 27.0]], high = [[0, 29.3], [.2, 29.4], [.6, 29.75], [.6, 30.0], [.1, 30.15], [0, 30.15]];
   // one bay of a wing: a round-arched opening, a pair of windows, a second pair below the cornice
-  const bay = (f, u0, u1, id, foot, out = false) => {
+  const bay = (f, u0, u1, id, foot, out = false, deep = .5) => {
     const m = (u0 + u1) / 2, z = G, open = foot > G - 1 || out, way = out || open && Math.round(u0 / (u1 - u0)) % 2 === 1, low = out ? FLOOR : way ? land(...f(m, 0, .8)) : z + .55, spring = z + 4.3;
-    F.arch(f, u0, z + .1, u1, z + 7, [m - 1.35, low, m + 1.35, spring], .5, { wall: brick, side: trim, pane: open ? null : pick(panes, .6, id, u0 | 0) });
-    if (open) { for (let i = 0; i < 12; i++) { const p = [i, i + 1].map((k) => { const a = Math.PI * (1 - k / 12); return f(m + Math.cos(a) * 1.35, spring + Math.sin(a) * 1.35, -.5); }); (out ? V : F).tri(f(m, spring, -.5), p[1], p[0], panes[1]); } for (const e of [-.68, 0, .68]) F.bar(f, m + e - .04, spring, m + e + .04, spring + (e ? 1.15 : 1.33), -.5, -.4, leaf); room(out ? V : F, out ? shut : s, f, m - 1.4, m + 1.4, low, spring + .04, { kind: 'shop', id: u0 * 3 + id | 0, d: -.42, deep: 2.2, doors: way ? [m - 1.13] : [], bar: leaf, land, rail: way ? 2.6 : 1.9 }); F.block(f, m - 1.35, spring - .08, m + 1.35, spring + .08, -.5, -.3, leaf); } else F.bars(f, [m - 1.35, z + .55, m + 1.35, spring], 3, 2, -.5, .12, leaf, .12);
+    F.arch(f, u0, z + .1, u1, z + 7, [m - 1.35, low, m + 1.35, spring], deep, { wall: brick, side: trim, pane: open ? null : pick(panes, .6, id, u0 | 0) });
+    if (open) { for (let i = 0; i < 12; i++) { const p = [i, i + 1].map((k) => { const a = Math.PI * (1 - k / 12); return f(m + Math.cos(a) * 1.35, spring + Math.sin(a) * 1.35, -.5); }); (out ? V : F).tri(f(m, spring, -.5), p[1], p[0], panes[1]); } for (const e of [-.68, 0, .68]) F.bar(f, m + e - .04, spring, m + e + .04, spring + (e ? 1.15 : 1.33), -.5, -.4, leaf); room(out ? V : F, out ? shut : s, f, m - 1.4, m + 1.4, low, spring + .04, { kind: 'shop', id: u0 * 3 + id | 0, d: -.42, deep: 2.2, doors: way ? [m - 1.13] : [], bar: leaf, land, rail: way ? 2.6 : 1.9 }); F.block(f, m - 1.35, spring - .08, m + 1.35, spring + .08, -.5, -.3, leaf); } else F.bars(f, [m - 1.35, z + .55, m + 1.35, spring], 3, 2, -deep, .12, leaf, .12);
     const n = 12; for (let i = 0; i < n; i++) { const p = [i, i + 1].map((k) => { const a = Math.PI * (1 - k / n); return [m + Math.cos(a) * 1.35, z + 4.3 + Math.sin(a) * 1.35, m + Math.cos(a) * 1.75, z + 4.3 + Math.sin(a) * 1.75]; }); F.quad(f(p[0][0], p[0][1], .12), f(p[1][0], p[1][1], .12), f(p[1][2], p[1][3], .12), f(p[0][2], p[0][3], .12), trim); F.quad(f(p[0][2], p[0][3], .12), f(p[1][2], p[1][3], .12), f(p[1][2], p[1][3], 0), f(p[0][2], p[0][3], 0), trim); }
     F.block(f, m - .2, z + 5.6, m + .2, z + 6.25, 0, .22, trim); for (const e of [-1, 1]) F.block(f, m + e * 1.6 - .3, z + 4.1, m + e * 1.6 + .3, z + 4.35, 0, .18, trim);
     F.rect(f, u0, z + 7, u1, 30.2, 0, brick); F.block(f, m - .75, z + 6.55, m + .75, z + 6.85, 0, .06, trim); for (const e of [-.72, .72]) { win(f, m + e, z + 7.5, 1.05, 2.5, id, { frameW: 0 }); win(f, m + e, 27.55, 1.0, 1.55, id + 9, { frameW: 0 }); F.block(f, m + e - .62, 29.1, m + e + .62, 29.3, 0, .1, trim); }
@@ -40,9 +40,10 @@ export function build(s) {
   };
   // the parapet of a wing with its row of small upright ornaments
   const crest = (f, u0, u1) => { F.block(f, u0, 30.15, u1, 30.75, -.35, .05, trim, { back: true }); for (let u = u0 + .6; u < u1 - .3; u += 1.32) { F.shape(f, [[u - .3, 30.75], [u + .3, 30.75], [u + .24, 31.05], [u, 31.25], [u - .24, 31.05]], -.3, 0, trim); const q = [[u - .3, 30.75], [u + .3, 30.75], [u + .24, 31.05], [u, 31.25], [u - .24, 31.05]].map((c) => f(...c, -.3)); for (const k of [1, 2, 3]) F.tri(q[0], q[k + 1], q[k], trim); F.block(f, u + .3, 30.75, u + 1.02, 30.88, -.25, -.05, trim, { back: true }); } };
+  // The window beside the way out in the east: right behind it stands the end wall of the corridor, so its glass lies further out
   const wing = (u0, u1, n, ends) => {
     const f = wall([u0, 0], [u1, 0]), w = f.l / n; for (let i = 0; i < n; i++) bay(f, i * w, i * w + w, u0 | 0, G - .5);
-    const o = ends.map(([a, b]) => wall(a, b)); o.forEach((g, k) => { const m = Math.round(g.l / 5), v = g.l / m; for (let i = 0; i < m; i++) bay(g, i * v, i * v + v, 40 + k + u0, G - 6, u0 > 50 && i === 2); crest(g, 0, g.l); }); crest(f, 0, f.l);
+    const o = ends.map(([a, b]) => wall(a, b)); o.forEach((g, k) => { const m = Math.round(g.l / 5), v = g.l / m; for (let i = 0; i < m; i++) bay(g, i * v, i * v + v, 40 + k + u0, G - 6, u0 > 50 && i === 2, u0 > 50 && i === 3 ? .2 : .5); crest(g, 0, g.l); }); crest(f, 0, f.l);
   };
   wing(0, W0, 5, [[[0, 20.6], [0, 0]]]); wing(E1, L, 5, [[[L, 0], [L, 20.9]]]); 
 
@@ -144,12 +145,13 @@ if (doors) barrel(hall, u);
 
 // The hall over the tracks, where the ways to the trains and to the ferries part: pale walls on concrete, a band of windows, a flat roof.
 // The door to the covered walkway is in the middle of its end wall
+// From the eighth side on there is no room behind the windows, so these panes stay when one goes inside
 function annex(s, F, shut, V, P) {
   const O = ANNEX.map(([u, v]) => P(u, v)), pale = { c: '#c9c4b6', r: .85, finish: FINISH.panels }, base = { c: '#8f8c84', r: .95, finish: FINISH.concrete }, metal = { c: '#a9acab', r: .6, m: .2 }, lo = FLOOR + SILL, hi = FLOOR + HEAD, foot = 3.2;
   ANNEX.forEach(([, , open], i) => {
     if (!i) return; const j = (i + 1) % O.length, f = frame(O[i], O[j]), end = i === 4, n = Math.max(1, Math.round(f.l / 2.5)), w = f.l / n, [a, b] = DOOR; F.rect(f, 0, foot, f.l, FLOOR - .5, 0, base).block(f, 0, FLOOR - .5, f.l, FLOOR - .1, 0, .12, metal);
     if (end) { F.rect(f, 0, FLOOR - .1, a, LID, 0, pale).rect(f, b, FLOOR - .1, f.l, LID, 0, pale).rect(f, a, FLOOR + 3, b, LID, 0, pale); V.rect(f, a, FLOOR - .1, b, FLOOR + 3, -.02, panes[1]); shut.solid([f(a, 0), f(b, 0)].map((q) => q.slice(0, 2)), LID, false); s.solid([O[i], f(a, 0).slice(0, 2)], LID, false).solid([f(b, 0).slice(0, 2), O[j]], LID, false); }
-    else { if (open) { F.rect(f, 0, FLOOR - .1, f.l, lo, 0, pale).rect(f, 0, hi, f.l, LID, 0, pale); for (let k = 0; k < n; k++) V.rect(f, k * w, lo, k * w + w, hi, 0, pick(panes, .5, i, k)); for (let k = 0; k <= n; k++) F.bar(f, Math.max(0, k * w - .06), lo, Math.min(f.l, k * w + .06), hi, -.08, .02, metal); } else F.rect(f, 0, FLOOR - .1, f.l, LID, 0, pale); s.solid([O[i], O[j]], LID, false); }
+    else { if (open) { F.rect(f, 0, FLOOR - .1, f.l, lo, 0, pale).rect(f, 0, hi, f.l, LID, 0, pale); for (let k = 0; k < n; k++) (i < 8 ? V : F).rect(f, k * w, lo, k * w + w, hi, 0, pick(panes, .5, i, k)); for (let k = 0; k <= n; k++) F.bar(f, Math.max(0, k * w - .06), lo, Math.min(f.l, k * w + .06), hi, -.08, .02, metal); } else F.rect(f, 0, FLOOR - .1, f.l, LID, 0, pale); s.solid([O[i], O[j]], LID, false); }
     F.block(f, 0, LID - .35, f.l, LID + .25, -.3, .14, metal, { back: true });
   });
   F.flat(O.map((p) => [...p, LID]), { c: '#8b8a86', r: .95 });

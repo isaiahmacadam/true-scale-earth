@@ -1,13 +1,14 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Waterfront Station from above: its roofs lie at many heights, and a wall stands wherever two of them meet. So from no side does anyone see
-// the back of a wall, or a room through a gap, near or far away.
+// the back of a wall, or a room through a gap, near or far away. And when its room is there, only the windows in front of the room open.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Site } from '../src/world/site.js'; import { simplest, upTo } from '../src/world/small.js'; import { build } from '../cities/vancouver/models/waterfront-station.js';
+import { build as furnish } from '../cities/vancouver/rooms/waterfront-station.js'; import { ANNEX, FLOOR, HEAD, SILL } from '../cities/vancouver/rooms/parts/waterfront-station-plan.js';
 
 const s = new Site({ ground: () => 12, level: () => 13.2, surface: () => 13.2 }); build(s); s.afar = true; const station = s.finish(), a0 = Math.atan2(-83, 83.1), P = (u, t) => [619 + u * Math.cos(a0) - t * Math.sin(a0), 155.4 + u * Math.sin(a0) + t * Math.cos(a0)];
 // the triangles that are drawn when a dot of the picture covers so many metres, above the street
-const drawn = (dot) => {
-  const out = [], v = new THREE.Vector3(); station.updateMatrixWorld(true); station.traverse((o) => { const g = o.geometry, a = g?.attributes.position; if (!o.isMesh || !a || o.isInstancedMesh || g.isInstancedBufferGeometry) return; const f = simplest(g.userData.far, dot), from = f?.start || 0, n = f?.count ?? (g.userData.steps ? upTo(g.userData.steps, dot) : g.userData.far?.start ?? g.index?.count ?? a.count);
+const drawn = (dot, things = station, without = '') => {
+  const out = [], v = new THREE.Vector3(); things.updateMatrixWorld(true); things.traverse((o) => { for (let q = o; q; q = q.parent) if (without && q.name === without) return; const g = o.geometry, a = g?.attributes.position; if (!o.isMesh || !a || o.isInstancedMesh || g.isInstancedBufferGeometry) return; const f = simplest(g.userData.far, dot), from = f?.start || 0, n = f?.count ?? (g.userData.steps ? upTo(g.userData.steps, dot) : g.userData.far?.start ?? g.index?.count ?? a.count);
     for (let i = from; i < from + n; i += 3) { const t = [0, 1, 2].map((k) => { v.fromBufferAttribute(a, g.index ? g.index.getX(i + k) : i + k).applyMatrix4(o.matrixWorld); return [v.x, -v.z, v.y]; }); if (Math.max(t[0][2], t[1][2], t[2][2]) > 13.4) out.push(t); } }); return out;
 };
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = (a) => { const l = Math.hypot(...a) || 1; return a.map((x) => x / l); };
@@ -35,3 +36,12 @@ for (const [name, dot] of [['close by', 0], ['from the street', .085], ['from ac
 test('something covers every place inside its walls', () => {
   const list = drawn(0), open = []; for (let u = 1; u < 117; u += 1.5) for (let t = 1; t < (u < 100 ? 16 : 20); t += 1.5) { const [x, y] = P(u, t); if (!list.some(([a, b, c]) => { const side = (p, q) => (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]), i = side(a, b), j = side(b, c), k = side(c, a); return i >= 0 && j >= 0 && k >= 0 && i + j + k > 0 && Math.min(a[2], b[2], c[2]) > 21; })) open.push([u, t]); } assert.deepEqual(open, []);
 });
+// how many surfaces a level look from outside meets within `far` metres of a wall
+const met = (list, [x, y, z], [dx, dy], far) => list.filter(([a, b, c]) => { const n = cross(sub(b, a), sub(c, a)), k = n[0] * dx + n[1] * dy; if (Math.abs(k) < 1e-6) return false; const d = dot3(n, sub(a, [x, y, z])) / k; if (d < 0 || d > far) return false; const p = [x + dx * d, y + dy * d, z], s = [[a, b], [b, c], [c, a]].map(([q, r]) => dot3(n, cross(sub(r, q), sub(p, q)))); return s.every((v) => v >= 0); }).length;
+test('when the room is there, a window opens only where the room lies behind it, and nowhere is glass drawn twice', async () => {
+  const room = await furnish(), glass = new THREE.Group(), walls = new THREE.Group(); room.G.done(); glass.add(new THREE.Mesh(room.glass.build())); for (const { F, kit } of room.k) { F.done(); if (kit.parts.length) walls.add(new THREE.Mesh(kit.build())); } const shut = drawn(0), open = drawn(0, station, 'shut waterfront-station'), panes = drawn(0, glass), inner = drawn(0, walls), wrong = []; let count = 0;
+  ANNEX.forEach(([u, t, window], i) => { if (!window) return; const a = P(u, t), b = P(...ANNEX[(i + 1) % ANNEX.length]), l = Math.hypot(b[0] - a[0], b[1] - a[1]), [dx, dy] = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = Math.max(1, Math.round(l / 2.5));
+    for (let k = 0; k < n; k++) { const m = (k + .5) * l / n + .2, eye = [a[0] + dx * m + dy * .2, a[1] + dy * m - dx * .2, FLOOR + (SILL + HEAD) / 2], look = [-dy, dx], is = [shut, open, panes].map((q) => met(q, eye, look, .8)), want = i < 8 ? [1, 0, 1] : [1, 1, 0]; if (i > 7) count++; if (is.join() !== want.join()) wrong.push(`side ${i}, window ${k}: ${is}, not ${want}`); if (met(inner, eye, look, .4)) wrong.push(`side ${i}, window ${k}: something of the room stands in front of its glass`); } });
+  assert.equal(count, 40); assert.deepEqual(wrong, []);
+});
+test('the glass beside the way out in the east lies in front of the wall of the corridor', () => { const [x, y] = P(117.65, 17.3), way = Math.atan2(-83, 83.1) + Math.PI; assert.ok(met(drawn(0, station, 'shut waterfront-station'), [x, y, 15], [Math.cos(way), Math.sin(way)], .44) > 0); });
