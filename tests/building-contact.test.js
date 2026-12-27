@@ -102,3 +102,19 @@ test('place a helicopter on the loaded roof when the pilot map misses it', () =>
   assert.ok(!settle(r, 407, 10, 0).up);
   assert.equal(r.z, 50);
 });
+
+test('the whole seaplane hits a tower absent from its map, even in a long frame', async () => {
+  const { plane, KEYS } = await import('./bay.js');
+  for (const step of [1 / 60, .1]) for (const speed of [VEHICLES.seaplane.cruise, VEHICLES.seaplane.boost]) {
+    const { city, add } = place(); add();
+    const r = plane(390, 10, 0, 35); r.city = city; r.v = speed;
+    let touched = false;
+    for (let i = 0; i < Math.ceil(.5 / step); i++) {
+      const x = r.x;
+      r.update(step, KEYS);
+      touched ||= !!r.fl.body;
+      assert.ok(!r.lost && r.x < 402 && Math.abs(r.x - x) <= step * speed + .1, JSON.stringify([speed, step, x, r.x]));
+    }
+    assert.ok(touched);
+  }
+});
