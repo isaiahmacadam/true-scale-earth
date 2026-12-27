@@ -96,10 +96,8 @@ jobs:
         with:
           node-version: 22
       - run: npm ci --ignore-scripts && node tools/apply-places.mjs before && npm run build && npm install --no-save --ignore-scripts playwright@1.63.0
-      - run: CHROME=$(command -v google-chrome) node tools/film.mjs "$RUNNER_TEMP/look" --shots "$SHOT" --at .5 --size 1200x630 --quality medium --sky 512 && mkdir -p pictures && cp "$RUNNER_TEMP/look/$SHOT"/look-*.jpg pictures/preview.jpg
+      - run: CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x630 node tools/views.mjs pictures "" preview && test -s pictures/preview.jpg
         if: matrix.of == 'link'
-        env:
-          SHOT: coal-harbour-in-the-evening-sun
       - run: node tools/corners.mjs "$RUNNER_TEMP/corners.json" && CHROME=$(command -v google-chrome) PAGES=1 QUALITY=medium SIZE=1200x675 VIEWS="$RUNNER_TEMP/corners.json" timeout 900 node tools/views.mjs pictures/contribute/look
         if: matrix.of == 'corners'
       - uses: actions/upload-artifact@v7

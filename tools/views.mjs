@@ -2,14 +2,16 @@
 // Takes pictures from the fixed viewpoints in tools/views.json, and says which of them changed since an earlier set.
 // Look at every picture that changed before you publish: a check can pass while a place is visibly broken.
 // usage: npm run build, then: node tools/views.mjs <folder for the pictures> [folder of the earlier set] [names, with commas]
+// The picture for shared links is taken by name only (preview). Its .05 seconds of live time give the lights one step to settle after the camera moves.
 // A viewpoint gives heights above the ground, or above the sea with "flat": true, for places inside a building.
 // It needs Playwright with Chromium, which is not part of this project: npm install --no-save playwright
+import { oneColour } from './one-colour.mjs';
 import { contrast, FLAT } from './contrast.mjs';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
 const { chromium } = createRequire(import.meta.url)('playwright'), [out, before, only] = process.argv.slice(2), root = resolve(process.env.DIST || 'dist'), city = process.env.CITY || 'vancouver';
 if (!out) { console.error('Say where the pictures go: node tools/views.mjs <folder> [earlier folder]'); process.exit(2); }
-const VIEWS = JSON.parse(readFileSync(process.env.VIEWS || new URL('views.json', import.meta.url)))[city].filter((v) => !only || only.split(',').includes(v.name)), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const VIEWS = JSON.parse(readFileSync(process.env.VIEWS || new URL('views.json', import.meta.url)))[city].filter((v) => only ? only.split(',').includes(v.name) : !v.link), MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const [W, H] = (process.env.SIZE || '960x540').split('x').map(Number); mkdirSync(out, { recursive: true });
 const server = createServer((q, r) => { const f = join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname).replace(/\/$/, '/index.html')); if (!f.startsWith(root) || !existsSync(f)) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(readFileSync(f)); }).listen(0);
 const browser = await chromium.launch({ executablePath: process.env.CHROME, args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
@@ -20,7 +22,13 @@ async function shoot(views) {
   for (const v of views) {
     const n = await page.evaluate(async (v) => {
       const g = globalThis.game, [x, y, h, tx, ty, th] = v.cam, top = (x, y) => v.flat ? 0 : Math.max(g.terrain.surface(x, y, 1e3), .35); g.set('hour', v.hour ?? 15); g.set('day', v.day ?? 165); g.sky.day = g.state.day; g.set('weather', v.weather || 'clear'); g.rider.place(...v.at, v.cam.slice(3, 5)); await g.loaded; await g.across?.(); await g.peaks?.();
-      for (let i = 0; i < 600 && (g.city.update(g.rider.x, g.rider.y), g.city.ready(g.rider.x, g.rider.y, v.reach || 600) < 1); i++) await new Promise((r) => setTimeout(r, 50));
+      const until = v.link && performance.now() + 300000;
+      for (let i = 0; v.link || i < 600; i++) {
+        g.city.update(g.rider.x, g.rider.y);
+        if (g.city.ready(g.rider.x, g.rider.y, v.reach || 600) >= 1 && (!v.link || !g.city.busy && !g.city.queue?.length && !g.city.failed)) break;
+        if (v.link && performance.now() >= until) throw new Error(`${v.name}: the city did not finish loading in five minutes`);
+        await new Promise((r) => setTimeout(r, 50));
+      }
       g.sky.hour = g.state.hour; g.sky.rain = g.state.weather === 'rain' ? 1 : 0; g.sky.cloud = { rain: 1, cloudy: .86 }[g.state.weather] ?? .3; g.sky.fog = g.state.weather === 'fog' ? 1 : 0; g.sky.ground = g.terrain.ground(x, y); g.U.uEye.value.set(x, top(x, y) + h, -y); g.sky.update(0, true); g.step(.016); g.step(.016);
       // a room you can walk into is built once you are near it
       for (let i = 0; i < 200 && !g.rooms; i++) await new Promise((r) => setTimeout(r, 50)); const open = (r) => r.state === 'here' && Array.isArray(r.tile.fine) && r.tile.fine.every((m) => r.done.has(m)), near = g.rooms?.list.filter((r) => Math.hypot(r.spec.at[0] - g.rider.x, r.spec.at[1] - g.rider.y) < 40) || [];
@@ -35,8 +43,10 @@ async function shoot(views) {
       await g.moments?.dress?.(g.sky.day); for (const l of g.moments?.lightsUp || []) { l.at = [1e9, 0, 0]; l.update(x, y, c.position.y); }
       await g.fleet.ready; for (const k of ['trees', 'scatter', 'fleet']) g[k].update(x, y, c.position.y); for (let n = g.trees.lots.size; n > 0; n--) g.trees.arrange(x, y); await g.plants?.(); g.trees.update(x, y, c.position.y); await g.fields?.(); await g.stones?.(); await g.paths?.(); await g.dirt?.(); await g.rough?.fill(); if (g.trails) { g.trees.fell = null; g.trees.fall(x, y); g.trails.rush = true; g.trails.at = [1e9, 1e9]; g.trails.update(x, y, c.position.y, 1, g.state.day); g.undergrowth.floors = -1; } g.undergrowth?.update(x, y, c.position.y); if (g.parks) { g.parks.rush = true; g.parks.update(x, y, c.position.y); } if (g.rough) { g.rough.rush = true; g.rough.update(x, y, c.position.y); } if (g.seawall) { g.seawall.rush = true; g.seawall.at = [1e9, 1e9]; g.seawall.update(x, y, c.position.y); } if (g.gardens) { g.gardens.rush = true; g.gardens.update(x, y, c.position.y, g.state.day); } g.marina?.update(x, y, g.city); g.marina?.tie?.(g.fleet); g.shops?.update(x, y, c.position.y, g.state.hour); for (let i = 0; i < 100 && [...g.city.tiles.values()].some((t) => t.fine === 'asked' || t.shell === 'asked'); i++) await new Promise((r) => setTimeout(r, 50));
       if (!first) break; for (let i = 0; i < v.live * 20; i++) { g.step(.05); if (i % 10 === 0) await new Promise((r) => setTimeout(r, 30)); } }
-      g.draw(); const small = new OffscreenCanvas(160, 90), s = small.getContext('2d'); s.drawImage(g.renderer.domElement, 0, 0, 160, 90); return { tris: g.renderer.info.render.triangles, url: g.renderer.domElement.toDataURL('image/jpeg', .88), px: [...s.getImageData(0, 0, 160, 90).data], day: g.U.uSun.value.y > .1 };
+      if (v.link) g.draw();      // the water mirrors the previous picture
+      g.draw(); const small = new OffscreenCanvas(160, 90), s = small.getContext('2d'); s.drawImage(g.renderer.domElement, 0, 0, 160, 90); return { tris: g.renderer.info.render.triangles, url: g.renderer.domElement.toDataURL('image/jpeg', v.link ? .95 : .88), px: [...s.getImageData(0, 0, 160, 90).data], day: g.U.uSun.value.y > .1 };
     }, v);
+    if (v.link && await page.evaluate(oneColour, n.url)) throw new Error(`${v.name}: picture is all one color, nothing was drawn or read back`);
     writeFileSync(join(out, v.name + '.jpg'), Buffer.from(n.url.split(',')[1], 'base64')); v.tris = n.tris; v.light = contrast(n.px); if (n.day && v.light.times < FLAT) console.log(`FLAT?    ${v.name}  the brightest tenth has only ${v.light.times.toFixed(0)} times the light of the darkest, see docs/LIGHT.md`);
   }
   await page.close();
