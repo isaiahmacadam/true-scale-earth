@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Scene } from 'three';
 import { harbour } from '../src/world/person-harbour.js';
-import { peopleMode } from '../src/world/figures.js';
+import { peopleMode, WEAR } from '../src/world/figures.js';
 
 test('only phones on the test site change, and the old address always wins', () => {
   for (const phone of [false, true]) for (const site of [false, true]) {
@@ -37,10 +37,12 @@ async function until(ready) {
 
 async function setup(t) {
   const scene = new Scene(), camera = {}, compiled = [], uploads = [], canvas = new EventTarget(), renderer = {
-    domElement: canvas,
+    domElement: canvas, target: null,
+    getRenderTarget() { return this.target; },
+    setRenderTarget(target) { this.target = target; },
     async compileAsync(mesh, eye, target) {
       assert.equal(eye, camera); assert.equal(target, scene);
-      compiled.push(...mesh.material);
+      compiled.push([mesh.material, this.target]);
     },
     copyTextureToTexture(src, dst, box, at) { uploads.push([src.image.width, src.image.height, at.z]); },
     getContext() { return { getError: () => 0x0502, NO_ERROR: 0, isContextLost: () => false }; },
@@ -48,7 +50,10 @@ async function setup(t) {
   t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync('public/' + url.slice(2))));
   // An older WebGL error from another draw must not shut the trial down.
   const h = await harbour(scene, renderer, true, camera);
-  assert.deepEqual(compiled, [h.batch.mesh.material, h.batch.mesh.customDepthMaterial]);
+  assert.deepEqual(compiled.map(c => c[0]), [h.batch.mesh.material, h.batch.mesh.customDepthMaterial]);
+  assert.equal(compiled[0][1], null);
+  assert.ok(compiled[1][1].isWebGLRenderTarget);
+  assert.equal(renderer.target, null);
   const list = Array.from({ length: 8 }, (_, n) => ({ n, d: n < 2 ? 2 + n : 12 + n, seen: true, role: 'walk', clip: 'walk',
     build: 'average', v: 1.4, height: .98, grow: 1, phase: .2, body: [.98, 1, 1, 1],
     draw: [[n, 1, 2, 0], [0, 0, 0, 1], [.98, 1, 1, 1], [1, 2, 3, 4], [5, 6, 0, .5], [0, 0, 0, 0]] }));
@@ -66,7 +71,7 @@ test('phone jobs are serial and a visible walker gains detail in the same outfit
     width: options.resizeWidth, height: options.resizeHeight, close() { closed++; },
   });
   assert.deepEqual([lib.layers.image.width, lib.layers.image.height, lib.layers.image.depth], [256, 256, 8]);
-  assert.equal(batch.table.image.data.byteLength, 27392);
+  assert.equal(batch.table.image.data.byteLength, 68480);
   const p = list[0];
   p.d = 120;
   for (const q of list.slice(1)) q.seen = false;
@@ -84,7 +89,7 @@ test('phone jobs are serial and a visible walker gains detail in the same outfit
   }
   assert.equal(closed, 8);
   assert.deepEqual(uploads, list.map((_, i) => [256, 256, i]));
-  t.mock.method(lib, 'pump', () => {});
+  const paused = t.mock.method(lib, 'pump', () => {});
   assert.deepEqual([...draw()], list);
   assert.deepEqual([h.near, h.mid], [2, 6]);
   const slot = batch.slots.find(s => s.owner === p);
@@ -97,6 +102,22 @@ test('phone jobs are serial and a visible walker gains detail in the same outfit
   assert.ok(!draw().has(p));
   assert.equal(h.states.get(p), chosen);
   assert.deepEqual(p.draw, outfit);
+  // Eight umbrellas and a pair of empty hands need seventeen rows. If only sixteen
+  // are left, the last walker and their umbrella must both stay in the original crowd.
+  p.d = 2;
+  const last = { ...list.at(-1), n: 8, d: 24 };
+  h.states.set(last, { ...h.states.get(list.at(-1)) });
+  list.push(last);
+  for (const q of list.slice(1)) Object.assign(q, { wear: WEAR.umbrella, clip: 'walkUmbrella' });
+  paused.mock.restore();
+  for (let i = 0; i < 5 && draw().size < 9; i++) await until(() => !lib.busy);
+  assert.equal(draw().size, 9);
+  assert.equal(batch.next, 17);
+  assert.equal(batch.slots.length, 40);
+  assert.equal(batch.geo.index.count, 80000);
+  batch.slots.length = 16;
+  assert.deepEqual([...draw()], list.slice(0, 8));
+  assert.equal(batch.next, 15);
   let released = 0;
   for (const t of [lib.layers, batch.table, batch.geo]) t.addEventListener('dispose', () => released++);
   canvas.dispatchEvent(new Event('webglcontextlost'));

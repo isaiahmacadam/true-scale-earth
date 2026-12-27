@@ -179,15 +179,16 @@ export async function harbour(scene,renderer,light=false,camera){
         level='far';slot=-1;shape=lib.need(key+'far');
       }
       if(!shape||!motion)continue;
+      const kind=carried(p),what=THINGS[kind],held=what&&thing(kind,p.tone2?.[1]??0x33363b);
+      if(light&&held&&!batch.fits(shape,held))continue;
       const row=batch.put(level,p,shape,variant);
       if(row===undefined)continue;
       if(level!=='far')this[level]++;
-      const kind=carried(p),what=THINGS[kind];
       const lend=R=>{const r=runner[+person.woman],m=r&&lib.need(r.name+'-motion');if(m)borrow(R,rig(m,r))};
       if(CLIPS[p.clip]?.seat)s.perch=perch(p,people.seats,ground,s.perch);
       pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend,thing:what,shape});
       if(what){
-        const own=batch.put('far',s.holds||=({}),thing(kind,p.tone2?.[1]??0x33363b),0);
+        const own=batch.put('far',s.holds||=({}),held,0);
         if(own!==undefined)carry(batch.table.image.data,own,row,what);
       }
       shown.add(p);
