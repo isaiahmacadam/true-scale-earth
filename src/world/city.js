@@ -110,7 +110,7 @@ export class City extends Solid {
     this.tiles.set(d.id, t); this.onRock?.(d.id); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
   }
   // the real buildings of a tile take the place of its boxes, and the other way round
-  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => Object.assign(this.facades.add(p, d.x, d.y), { all: p.idx.length, plain: p.plain })); coverShops(t); }
+  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => Object.assign(this.facades.add(p, d.x, d.y), { all: p.idx.length, plain: p.plain, backs: p.backs })); coverShops(t); }
   lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.forEach((p) => p.remove()); t.stone = null; }
   exact(t, d) {
     const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rise: d.rise, rim: d.rim, masks: d.masks, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;

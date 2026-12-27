@@ -192,14 +192,15 @@ export async function tileWorker(data) {
       if (!d.bstyle.length) return 0;
       // A front needs the real worker's street and shop state. Plain tiles need no street mesh.
       const tile = buildingsOf && !signed.has(id) ? body(d) : await send({ id, near: false, url: new URL(file, base).href });
-      const { build: { pos, idx, nor }, x, y } = tile, list = [...parts(d, x, y, tile.roofs)], mesh = new Shell(), plain = new Shell();
+      const { build: { pos, idx, nor }, x, y } = tile, list = [...parts(d, x, y, tile.roofs)], mesh = new Shell(), plain = new Shell(), backs = new Shell();
       const at = (k) => { const a = idx[k] * 3; return [x + grid(pos[a]), y - grid(pos[a + 2]), grid(pos[a + 1])]; };
-      for (let i = 0; i < idx.length; i += 3) (nor[idx[i] * 4 + 3] ? plain : mesh).add(at(i), at(i + 1), at(i + 2), FRONT);
+      const sets = [mesh, plain, backs];
+      for (let i = 0; i < idx.length; i += 3) sets[nor[idx[i] * 4 + 3]].add(at(i), at(i + 1), at(i + 2), FRONT);
       const shops = [], detail = tile.shops.length && (await send({ fronts: id, what: 'detail' })).mesh;
       let fine;
       if (detail) {
         for (const [level, source] of [['near', detail], ['shell', tile.shells || (await send({ fronts: id, what: 'shell' })).mesh]]) if (source) {
-          const front = shopMesh(source, undefined, [x, y]), shell = new Shell(); append(shell, front, 0); shops.push([level, shell.index()]);
+          const front = shopMesh(source, undefined, [x, y]), shell = new Shell(); shell.append(backs); append(shell, front, 0); shops.push([level, shell.index()]);
           if (level === 'near') fine = front;
         }
         shops.push(['plain', plain.index()]);
@@ -210,7 +211,7 @@ export async function tileWorker(data) {
       for (const p of far) probe(survey, shell, id + ':' + p.b, p, true);
       for (const spec of specs.rooms || []) {
         const shop = tile.shops.find((s) => Math.hypot(s.x - spec.at[0], s.y - spec.at[1]) < 1); if (!shop) continue;
-        const end = mesh.end;
+        const end = mesh.end; mesh.append(backs);
         const removed = await shopRoom(data, shop, spec, fine, mesh);
         const part = list.find((p) => inPlan(p.rings, shop.x - shop.o[0] * .5, shop.y - shop.o[1] * .5) && p.z0 <= shop.z + .5 && p.top > shop.z);
         const name = part ? id + ':' + part.b : spec.file;
