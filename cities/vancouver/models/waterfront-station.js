@@ -151,9 +151,9 @@ if (doors) barrel(hall, u);
   F.done(); V.done(); const skin = shut.finish(); skin.name = 'shut waterfront-station'; s.extra.push(skin); s.walls.push(...shut.walls); s.lamps.push(...shut.lamps); s.moving.push(...shut.moving);
 }
 
-// A pitched roof of glass on a low kerb, with white bars. `at` takes metres along the ridge and across it; they turn like east and north
+// A pitched roof of glass on a low kerb, with white bars. How much light comes out of it at night is a guess: little. `at` takes metres along the ridge and across it; they turn like east and north
 function glazed(F, at, [a0, a1], [b0, b1], foot, low, high, n) {
-  const white = { c: '#dcdedc', r: .5 }, glass = { c: '#7f929b', r: .12, m: .35, glow: .2 }, m = (b0 + b1) / 2, p = (a, b, z) => [...at(a, b), z]; for (const f of walls([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)])) F.rect(f, 0, foot, f.l, low, 0, white);
+  const white = { c: '#dcdedc', r: .5 }, glass = { c: '#7f929b', r: .12, m: .35, glow: .05 }, m = (b0 + b1) / 2, p = (a, b, z) => [...at(a, b), z]; for (const f of walls([at(a0, b0), at(a1, b0), at(a1, b1), at(a0, b1)])) F.rect(f, 0, foot, f.l, low, 0, white);
   F.tri(p(a0, b1, low), p(a0, b0, low), p(a0, m, high), glass).tri(p(a1, b0, low), p(a1, b1, low), p(a1, m, high), glass);
   for (const [e, b] of [[1, b0], [-1, b1]]) {      // on each side: from a to c along it, from d to g of the way up
     const face = (a, c, d, g, up, st) => { const q = [[a, d], [c, d], [c, g], [a, g]].map(([x, k]) => p(x, b + (m - b) * k, low + (high - low) * k + up)); F.quad(...(e > 0 ? q : [q[1], q[0], q[3], q[2]]), st); };
