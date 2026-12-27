@@ -65,24 +65,35 @@ function change(trees) {
   }
   const ramp = parts.map(s => take(s.fragmentShader, /(float treeDot\([^}]+})/));
   const turns = [0, 3].map(i => take(parts[i].vertexShader, /(vPick = [^;]+; if \([^;]+;)/));
+  const bonus = [0, 2, 3, 4, 5].map(i => take(parts[i].vertexShader, /(float treeExtra\([^}]+})/));
+  const opening = [0, 3].map(i => {
+    const v = parts[i].vertexShader;
+    assert.match(v, /#include <project_vertex>[^]*?vFade = take_;/);
+    assert.match(v, /if \(take_(?: \* 1\.4)? <= vPick\)/);
+    return take(v, /(float take_ = vFade;\s*#ifdef USE_INSTANCING[^#]+)/).replace('#ifdef USE_INSTANCING', '');
+  });
+  const leaving = parts.slice(4).map(s => take(s.vertexShader, /(vFade = clamp\(vFade,[^}]+})/));
   const alpha = [0, 3].map(i => take(parts[i].fragmentShader, /(float spray_ = [^\n]+)/));
   const cards = parts.slice(4).map(s => {
     assert.match(s.fragmentShader, /con \* full_\)\) \* fade_\);/);
-    return take(s.fragmentShader, /(float fade_ = 1\.;\s*if \(vFade > 0\.\) {[^}]+})/);
+    return take(s.fragmentShader, /(float fade_ = 1\.;\s*if \(vFade != 0\.\) {[^}]+})/);
   });
-  for (const a of [near, far, share, ramp, turns, alpha, cards]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
+  for (const a of [near, far, share, ramp, turns, opening, leaving, bonus, alpha, cards]) assert.equal(new Set(a).size, 1, 'colour and depth must agree');
   assert.equal(extra(parts[0]), extra(parts[3]));
   const branch = take(parts[1].vertexShader, /(vBranch = [^;]+;)/);
   const woodTest = take(parts[1].fragmentShader, /(if \(vFade < 1\. && treeDot[^;]+;)/);
   const twig = take(parts[2].fragmentShader, /diffuseColor\.a \*= (treeDot\([^;]+;)/);
   const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_');
-  const gain = take(parts[2].vertexShader, /(if \(vFade > 0\. && vFade < 1\.\) vFade \+= [^;]+;)/);
+  const takeUp = rule(`${bonus[0]} ${opening[0]} return take_;`, 'vFade', 'lf_', 'pick', 'cameraPosition', 'tone', 'instanceMatrix');
+  const left = rule(`${bonus[0]} ${leaving[0]} return vFade;`, 'vFade', 'lf_', 'is_', 'to_');
+  const gain = take(parts[2].vertexShader, /(if \(vFade > 0\. && vFade < 1\.\) {\s*vFade \+= treeExtra[^}]+})/);
   const inputs = ['uTreeNear', 'uTreeBand', 'cameraPosition', 'uTreeMove', 'uTreeRest', 'uTreeShift'];
   const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'tone', 'pick', 'vHue');
   const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'at');
-  const start = rule(`float vPick; vec3 transformed = vec3(1.); ${turns[0]} return vec2(vPick, transformed.x);`, 'pick', 'sd_', 'vFade');
+  const start = rule(`float vPick; vec3 transformed = vec3(1.); ${turns[0]} return vec2(vPick, transformed.x);`, 'pick', 'sd_', 'take_');
   const leafAlpha = rule(`${ramp[0]} float a = 1.; ${alpha[0].replaceAll('diffuseColor.a', 'a')} return a;`, 'vFade', 'vPick', 'edge_');
   const none = [0, 0, 0, 0];
+  const incoming = (f, con, up, leaf = 1) => takeUp(f, leaf, con, [0, 5.3 + up * 50, 50 * Math.sqrt(1 - up * up)], none, [none, [0, 10, 0, 0]]);
   return {
     model: (reach, width, eye, tone, pick, hue, move = [1, 1], rest = none) => model(reach, width, eye, move, rest, trees.shift.value.toArray(), tone, pick, hue),
     card: (reach, width, eye, at, move = [1, 1], rest = none) => card(reach, width, eye, move, rest, trees.shift.value.toArray(), at),
@@ -92,16 +103,17 @@ function change(trees) {
       if (f * 1.4 <= turn) assert.equal(show, 0, 'an unopened spray should cost no shading');
       return a;
     },
-    twig: rule(`${ramp[2]} ${gain} return ${twig}`, 'vFade', 'turn'),
+    incoming,
+    twig: rule(`${bonus[0]} ${ramp[2]} ${gain} return ${twig}`, 'vFade', 'turn'),
     wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'turn', 'vFade'),
-    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, f, up, base),
-    picture: f => +pictureAt(0, 12, 4, 0, 0, 1, f, .8, .3),
+    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, left(f, full, [0], [0, 0]), up, base),
+    picture: (f, con = 0, up = 0, leaf = 1) => +pictureAt(0, 12, 4, 0, 0, leaf, left(f, leaf, [con], [0, up]), .8, .3),
   };
 }
 
 for (const [fine, samples, name] of [[false, 1, 'one sample'], [false, 4, 'four phone samples'], [true, 4, 'four desktop samples']]) {
   test(`the sprays gain the cover given up by the picture with ${name}`, () => {
-    const { model, card, spray, twig, picture } = change(make(fine, samples)), root = [15, 8, -6], tone = [.3, ...root];
+    const { model, card, spray, twig, picture, incoming } = change(make(fine, samples)), root = [15, 8, -6], tone = [.3, ...root];
     // At a spray's turn the one-sample version gives the tie to the picture.
     // With more samples a whole opaque spray is half there, its edges even less.
     assert.equal(spray(.5, .5), samples === 1 ? 0 : .5);
@@ -115,23 +127,45 @@ for (const [fine, samples, name] of [[false, 1, 'one sample'], [false, 4, 'four 
         assert.equal(solid, +(share > 0), where);
         assert.equal(other, fade, where);
         assert.equal(show, +(share < 1), where);
-        const left = picture(other);
-        assert.ok(Math.abs(twig(fade, .5) + left - 1) < 1e-10);
+        const left = picture(other), right = incoming(fade, 0, 0), f = Math.max(0, Math.min(1, fade));
+        const extra = f * (1 - f) * .4;
+        assert.ok(Math.abs(left - (1 - f + extra)) < 1e-10);
+        assert.ok(Math.abs(twig(fade, .5) - (f + f * (1 - f) * .3 * Math.min(1, f / .35))) < 1e-10);
         let count = 0, soft = 0;
         for (let j = 0; j < 256; j++) {
-          const pick = (j + .5) / 256, a = spray(fade, pick, .3);
-          assert.equal(a, spray(fade, pick + 1, .3), 'needles use the same turn');
+          const pick = (j + .5) / 256, a = spray(right, pick, .3);
+          assert.equal(a, spray(right, pick + 1, .3), 'needles use the same turn');
           if (samples === 1) assert.ok(a === 0 || a === 1);
           count += a;
           if (a > 0 && a < 1) soft++;
         }
         if (share === .5 && samples > 1) assert.ok(soft > 60 && soft < 110, 'only the sprays near their turn should be soft');
-        assert.ok(Math.abs(count / 256 - Math.max(0, Math.min(1, share))) < .03, `${where}, model took ${count} of 256 sprays`);
-        assert.ok(Math.abs(count / 256 + left - 1) < .03, where);
+        assert.ok(Math.abs(count / 256 - f - extra) < .03, `${where}, model took ${count} of 256 sprays`);
+        assert.ok(Math.abs(count / 256 + left - 1 - 2 * extra) < .03, where);
       }
     }
   });
 }
+
+test('both forms get the same overlap and keep the ends fixed at every angle', () => {
+  const { incoming, picture, twig } = change(make(true));
+  for (const leaf of [0, .5, 1]) for (const con of [0, 1]) for (const degrees of [0, 40, 60, 82, 90]) {
+    const up = Math.sin(degrees * Math.PI / 180);
+    let last = 0, left = 1;
+    for (let i = 0; i <= 64; i++) {
+      const f = i / 64, a = incoming(f, con, up, leaf), b = picture(f, con, up, leaf);
+      assert.ok(last <= a && a <= 1 && left >= b && b >= 0);
+      assert.ok(Math.abs(a - f - (b - (1 - f))) < 1e-10);
+      if (!con && !leaf) assert.ok(Math.abs(twig(f, .5) - a) < 1e-10);
+      if (i === 0 || i === 64) assert.deepEqual([a, b], [f, 1 - f]);
+      if (i % 16 === 0 && degrees === 0 && leaf === 1) assert.ok(Math.abs((a - f) - f * (1 - f) * (con ? .6 : .4)) < 1e-10);
+      if (degrees === 60 && con && i === 32) assert.ok(a > .55 && a < .57);
+      if (degrees >= 82 && con) assert.ok(a - f < .001);
+      if (!con && leaf === 1) assert.ok(Math.abs(a - f - f * (1 - f) * .4) < 1e-10);
+      last = a; left = b;
+    }
+  }
+});
 
 // Two points on the same ray can be many metres apart. At the change their depths must be close
 // to the picture without swapping order. Test the clip correction for both depth conventions.
@@ -381,7 +415,7 @@ test('only the exposed trunk switches at once, even directly below the bare crow
     const base = s.skirt ?? s.base;
     for (const f of [.25, .35, .351, .5, .75]) for (const trunk of [0, 1]) {
       assert.equal(bark(0, s.tall, 1, trunk, 1, 0, f, base - .01, base), +(f <= .35));
-      assert.equal(bark(0, s.tall, 1, trunk, 1, 0, f, base + .01, base), picture(f));
+      assert.equal(bark(0, s.tall, 1, trunk, 1, 0, f, base + .01, base), picture(f, 0, 0, 0));
     }
   }
 });

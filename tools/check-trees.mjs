@@ -3,8 +3,8 @@
 // tree both ways, where the change happens on a slow and on a fast computer, over the year, with the sun behind, beside and in front of it, under clouds
 // and from a plane. It compares how much of the view they fill, how bright they are and what colour. One tree at a time, so that none shades another.
 // usage: npm run build, then: node tools/check-trees.mjs [picture.jpg]        about 3 minutes without a graphics card. Needs Playwright, like tools/views.mjs
-// SWAP=medium (or another level) compares picture, halfway and model at a fixed distance for each variant.
-// The first five sets of three rows cover a 14 m change, the next five cover 39.5 m in flight.
+// SWAP=medium (or another level) compares picture, model and the three quarters in between at a fixed distance for each variant.
+// The first five sets of five rows cover a 14 m change, the next five cover 39.5 m in flight.
 import { SHAPES, VARIANTS } from '../src/world/trees.js';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
@@ -25,7 +25,7 @@ async function measure(cases) {
     const g = globalThis.game, T = g.trees, { THREE, scene, sky, renderer: gl, camera: cam } = g, W = swap ? 144 : 180, H = swap ? W : 300, { x: X, y: Y } = g.rider, Z = 300, rows = [];
     await g.loaded; await new Promise((r) => setTimeout(r, 9000)); g.stop = true;      // what still loads would put things into the view, and the game's own clock would move the sun
     // four samples to a dot, as in the game: without them the soft edges of leaves let the picture before shine through
-    const film = new THREE.WebGLRenderTarget(W, H, { samples: 4, internalFormat: 'RGBA8', colorSpace: 'srgb' }), raw = new Uint8Array(W * H * 4), sheet = document.createElement('canvas'), pen = sheet.getContext('2d'); film.isXRRenderTarget = true; sheet.width = W * TREES.length; sheet.height = CASES.length * H * (swap ? 3 : 2);
+    const film = new THREE.WebGLRenderTarget(W, H, { samples: 4, internalFormat: 'RGBA8', colorSpace: 'srgb' }), raw = new Uint8Array(W * H * 4), sheet = document.createElement('canvas'), pen = sheet.getContext('2d'); film.isXRRenderTarget = true; sheet.width = W * TREES.length; sheet.height = CASES.length * H * (swap ? 5 : 2);
     const shoot = (bg) => { gl.setRenderTarget(film); gl.setClearColor(bg, 1); gl.clear(); gl.render(scene, cam); gl.readRenderTargetPixels(film, 0, 0, W, H, raw); gl.setRenderTarget(null); return raw.slice(); };
     const seen = (x, y) => {
       const dark = shoot(0), light = shoot(0xffffff), im = pen.createImageData(W, H), s = Array(swap ? 8 : 4).fill(0);
@@ -73,7 +73,7 @@ async function measure(cases) {
           cam.position.set(x - flat * Math.cos(a), z + up, -y - flat * Math.sin(a)); g.U.uEye.value.copy(cam.position);
           cam.aspect = 1; cam.fov = 2 * Math.atan(h * .8 / side) * 180 / Math.PI; cam.updateProjectionMatrix(); cam.lookAt(x, z + h * .53, -y); cam.updateMatrixWorld(true);
           for (const p of pools) p.begin(); T.plant(o); for (const p of pools) p.end(); m.visible = true;
-          const views = [0, width / 2, width].map((by, j) => { T.reachU.value = Math.hypot(flat, up) + by; return seen(i, line * 3 + j); });
+          const views = [0, 1, 2, 3, 4].map(j => { T.reachU.value = Math.hypot(flat, up) + width * j / 4; return seen(i, line * 5 + j); });
           m.visible = false; rows.push([name, day, light, from, width, ...views]); return;
         }
         const flat = far * Math.cos(tilt); cam.position.set(X - flat * Math.cos(a), Z + 1.7 + far * Math.sin(tilt), -Y - flat * Math.sin(a)); g.U.uEye.value.copy(cam.position);
@@ -100,13 +100,19 @@ async function change() {
   if (process.argv[2]) writeFileSync(process.argv[2], Buffer.from(picture.split(',')[1], 'base64'));
   const stats = ([r, g, b, n, x, y, xx, yy]) => [n, (.3 * r + .59 * g + .11 * b) / n + 10, (g + 10 * n) / (r + 10 * n), (g + 10 * n) / (b + 10 * n),
     Math.sqrt(xx / n - (x / n) ** 2), Math.sqrt(yy / n - (y / n) ** 2), x / n, y / n];
-  for (const [name, day, light, angle, width, card, middle, model] of rows) {
-    const a = stats(card), b = stats(model), m = stats(middle), want = stats(card.map((v, k) => (v + model[k]) / 2));
-    // Both ends must agree in size, centre, colour and cover. Halfway, each form should contribute half its light and cover.
+  const signed = v => `${v >= 0 ? '+' : ''}${(100 * v).toFixed(1)}%`;
+  for (const [name, day, light, angle, width, card, first, middle, last, model] of rows) {
+    const a = stats(card), b = stats(model);
+    // Mix the raw light and cover first. The colour and spread of two overlapping crowns
+    // cannot be averaged separately, especially if one of the two lets more sky through.
+    const changes = [first, middle, last].map((view, j) => {
+      const want = stats(card.map((v, k) => (v * (3 - j) + model[k] * (j + 1)) / 4));
+      return stats(view).slice(0, 6).map((v, i) => v / want[i] - 1);
+    });
     const ratios = a.slice(0, 6).map((v, i) => v / b[i]), shift = Math.hypot((a[6] - b[6]) / b[4], (a[7] - b[7]) / b[5]);
-    const error = Math.max(...m.slice(0, 6).map((v, i) => Math.abs(v / want[i] - 1)));
-    const ok = ratios.every((v, i) => { const [lo, hi] = [COVER, LIGHT, COLOUR, BLUE, [.75, 1.25], [.75, 1.25]][i]; return v >= lo && v <= hi; }) && shift <= .5 && error <= .08;
-    console.log(`${ok ? 'ok   ' : 'WRONG'} ${name} day ${day}, ${light}, ${angle}°, ${width} m: cover, light, green/red, green/blue, width, height ×${ratios.map(v => v.toFixed(2)).join(' ')}, centre off by ${shift.toFixed(2)} spreads, halfway error ${(error * 100).toFixed(1)}%`);
+    const ok = ratios.every((v, i) => { const [lo, hi] = [COVER, LIGHT, COLOUR, BLUE, [.75, 1.25], [.75, 1.25]][i]; return v >= lo && v <= hi; }) && shift <= .5 && changes.every(row => row.every(v => Math.abs(v) <= .08));
+    const detail = changes.map((row, j) => `${(j + 1) * 25}% ${row.map(signed).join(' ')}`).join(' | ');
+    console.log(`${ok ? 'ok   ' : 'WRONG'} ${name} day ${day}, ${light}, ${angle}°, ${width} m: cover, light, green/red, green/blue, width, height ×${ratios.map(v => v.toFixed(2)).join(' ')}, centre off by ${shift.toFixed(2)} spreads, halfway error ${(Math.max(...changes[1].map(Math.abs)) * 100).toFixed(1)}% | ${detail}`);
     if (!ok) process.exitCode = 1;
   }
 }
