@@ -150,7 +150,11 @@ export const lettering = () => import('./shopsigns.js').then((m) => { signs = m.
 // A request can be in flight. Only an actual mesh may take the place of the plain fronts.
 export function coverShops(t) {
   const drawn = Array.isArray(t.shell) || Array.isArray(t.fine);
-  for (const p of t.stone || []) if (p.plain) p.count = p.all - (drawn ? p.plain : 0);
+  for (const p of t.stone || []) if (p.plain || p.backs) {
+    p.first ??= p.from;
+    p.from = p.first + (drawn ? 0 : p.backs);
+    p.count = p.all - (drawn ? p.plain : p.backs);
+  }
 }
 export class Shops {
   constructor(city) { this.city = city; this.reach = this.crisp = 1; this.at = [1e9, 0, 0]; this.version = -1; city.onDetail = (id, mesh, what) => this.arrive(id, mesh, what); }

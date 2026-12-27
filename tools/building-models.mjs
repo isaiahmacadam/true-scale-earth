@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import * as THREE from 'three';
+import { createHash } from 'node:crypto';
 import { Site } from '../src/world/site.js';
 import { passing, clear } from '../src/world/later.js';
 import { OFF, simplest, upTo } from '../src/world/small.js';
@@ -50,6 +51,23 @@ export async function model(survey, name, { root, terrain, specs, openings }) {
   const detail = fine.finish(), room = specs.buildings?.find((r) => (r.model || r.file) === name);
   const inside = room && await rooms(root, room.file), door = room && simple.getObjectByName('shut ' + room.file);
   if (room && !door) throw Error('Missing shutter for ' + room.file);
+  const seen = new Map();
+  function look(mesh, level, removed) {
+    // Whole models often use exactly the same triangle ranges for several distances. Reuse
+    // their projections only when every packed coordinate, face and material role matches.
+    const hash = createHash('sha256').update(Buffer.from(mesh.t.buffer, 0, mesh.end * 8));
+    if (removed) hash.update(Buffer.from(removed.t.buffer, 0, removed.end * 8));
+    const key = (removed ? 'in/' : 'out/') + mesh.end + '/' + hash.digest('hex'), copy = seen.get(key);
+    if (copy) {
+      survey.samples += copy.samples;
+      for (const [where, spot] of copy.spots) survey.spots.set(where.replace('/' + copy.level + '/', '/' + level + '/'), { ...spot, level });
+      return;
+    }
+    const start = survey.samples;
+    survey.hand(mesh, name, level);
+    if (removed) survey.replaced(removed, mesh, name, level);
+    seen.set(key, { level, samples: survey.samples - start, spots: [...survey.spots].filter(([, spot]) => spot.level === level) });
+  }
   for (const [level, dot] of [['near', 0], ['street', .085], ['middle', .65], ['far', .81], ['distant', 2.01]]) {
     const close = dot < .2;
     for (const o of s.extra) if (o.userData.settle) o.visible = !close;
@@ -58,13 +76,13 @@ export async function model(survey, name, { root, terrain, specs, openings }) {
     append(shell, simple, dot);
     if (close) append(shell, detail, dot);
     for (const q of openings[name] || []) shell.opening(q);
-    const end = shell.end;
-    if (door) { door.visible = true; append(shell, door, dot); }
-    survey.hand(shell, name, level);
+    const end = shell.end, removed = new Shell();
+    if (door) { door.visible = true; append(removed, door, dot); shell.append(removed); }
+    look(shell, level);
     if (inside) {
       shell.end = end; append(shell, inside, 0, ROOM);
       for (const q of openings[room.file + '/inside'] || []) shell.opening(q);
-      survey.hand(shell, name, level + '/inside');
+      look(shell, level + '/inside', removed);
     }
   }
   clear(simple); clear(detail); if (inside) clear(inside);
