@@ -153,10 +153,7 @@ export class Library {
       const source = new THREE.Texture(pixels);
       try { this.renderer.copyTextureToTexture(source,map,null,new THREE.Vector3(0,0,slot)); }
       finally { source.dispose(); }
-      if (this.light) {
-        const gl = this.renderer.getContext();
-        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) return this.close();
-      }
+      if (this.light && this.renderer.getContext().isContextLost()) return this.close();
       held.set(id, slot); this.failed.delete(id);
     } catch (e) {
       if (this.light) this.close();

@@ -76,9 +76,9 @@ export class Batch {
     // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away,
     // and what they carry.
     // Everybody keeps their place in it for as long as they are drawn, so walking past a crowd sends nothing to the graphics card again.
-    // On phones at most one close, two middle and three things in their hands.
-    const n=light?10000:42000,indices=light?36000:172000;
-    this.slots=Array.from({length:light?6:104},(_,row)=>({row,start:0,offset:0}));
+    // On phones two close and six middle shapes share the space with distant people and props.
+    const n=light?20000:42000,indices=light?65000:172000;
+    this.slots=Array.from({length:light?16:104},(_,row)=>({row,start:0,offset:0}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
@@ -92,6 +92,11 @@ export class Batch {
     m.name='Harbour'; m.frustumCulled=false; m.visible=false; m.receiveShadow=true;
     m.castShadow=true; m.customDepthMaterial=depth;
     scene.add(m);
+  }
+  warm(renderer,camera,scene){
+    // compileAsync visits regular materials only. Include the shadow shader in the same request.
+    const both=new THREE.Mesh(this.geo,[this.mesh.material,this.mesh.customDepthMaterial]);
+    return renderer.compileAsync(both,camera,scene);
   }
   begin(){
     this.next=this.vertices=this.indices=0;

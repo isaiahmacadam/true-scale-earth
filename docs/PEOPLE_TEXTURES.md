@@ -68,7 +68,7 @@ More textures than fit at once? Then the game has to let go of one before it loa
 
 **On a phone that ran out of memory they stay away.** `game.spare` is 0 on an ordinary day. After a crash it is 1 or 2, and the game starts lighter. While it is above 0, load no texture and keep the plain faces. A phone gets textures only after somebody has tried them on a real one, see below. Until then the record says `"on": ["computer"]`.
 
-**Phone trial on the test website only.** With both `SITE=1` and `TEST=1`, Vancouver tries up to three outfits from the same files at 256 × 256 after the ride starts. One close shape (within 11 m) and two middle ones (within 33 m) can enter view. A walker keeps the same shape until out of sight, even when files arrive late or distances change. Look away and back to see newly loaded people. Use `?person=old` for the control. Recovery visits keep the original crowd. The records still describe release builds.
+**Phone trial on the test website only.** With both `SITE=1` and `TEST=1`, Vancouver tries up to eight outfits from the same files at 256 × 256 after the ride starts. Up to two close shapes (within 11 m) and six middle ones (within 33 m) share a batch with simpler shapes out to 70 m. As on computers, a walker can gain detail in view as files arrive. The distant figure wears the colours of the chosen outfit. Use `?person=old` for the control. Recovery visits keep the original crowd. The records still describe release builds.
 
 ## Measure before it goes to everybody
 

@@ -16,26 +16,47 @@ test('only phones on the test site change, and the old address always wins', () 
   assert.match(readFileSync('src/main.js', 'utf8'), /canStreamPeople: \(\) => playing && !spare && renderer.isWebGLRenderer/);
 });
 
+test('the build sets TEST_SITE only with both website flags', async t => {
+  const before = { SITE: process.env.SITE, TEST: process.env.TEST };
+  t.after(() => {
+    for (const [k, v] of Object.entries(before)) {
+      if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+  for (const site of ['0', '1']) for (const test of ['0', '1']) {
+    process.env.SITE = site; process.env.TEST = test;
+    const { default: config } = await import(`../vite.config.js?flags=${site}${test}`);
+    assert.equal(config.define['import.meta.env.TEST_SITE'], site === '1' && test === '1');
+  }
+});
+
 async function until(ready) {
   for (let i = 0; i < 1000 && !ready(); i++) await new Promise(r => setTimeout(r, 5));
   assert.ok(ready());
 }
 
 async function setup(t) {
-  const uploads = [], canvas = new EventTarget(), renderer = {
+  const scene = new Scene(), camera = {}, compiled = [], uploads = [], canvas = new EventTarget(), renderer = {
     domElement: canvas,
+    async compileAsync(mesh, eye, target) {
+      assert.equal(eye, camera); assert.equal(target, scene);
+      compiled.push(...mesh.material);
+    },
     copyTextureToTexture(src, dst, box, at) { uploads.push([src.image.width, src.image.height, at.z]); },
-    getContext() { return { getError: () => 0, NO_ERROR: 0, isContextLost: () => false }; },
+    getContext() { return { getError: () => 0x0502, NO_ERROR: 0, isContextLost: () => false }; },
   };
   t.mock.method(globalThis, 'fetch', async url => new Response(readFileSync('public/' + url.slice(2))));
-  const h = await harbour(new Scene(), renderer, true);
-  const list = Array.from({ length: 5 }, (_, n) => ({ n, d: 2 + n, seen: true, role: 'walk', clip: 'walk',
-    build: 'average', v: 1.4, height: 1, grow: 1, phase: .2, draw: [[n, 0, 0, 0]] }));
-  const draw = () => h.draw(list, { time: 1, temp: 15 }, 600, [2, 6], 11);
+  // An older WebGL error from another draw must not shut the trial down.
+  const h = await harbour(scene, renderer, true, camera);
+  assert.deepEqual(compiled, [h.batch.mesh.material, h.batch.mesh.customDepthMaterial]);
+  const list = Array.from({ length: 8 }, (_, n) => ({ n, d: n < 2 ? 2 + n : 12 + n, seen: true, role: 'walk', clip: 'walk',
+    build: 'average', v: 1.4, height: .98, grow: 1, phase: .2, body: [.98, 1, 1, 1],
+    draw: [[n, 1, 2, 0], [0, 0, 0, 1], [.98, 1, 1, 1], [1, 2, 3, 4], [5, 6, 0, .5], [0, 0, 0, 0]] }));
+  const draw = () => h.draw(list, { time: 1, temp: 15 }, 600, [5, 26], 11);
   return { h, list, draw, uploads, canvas };
 }
 
-test('phone jobs are serial, use small layers and never replace a person in sight', async t => {
+test('phone jobs are serial and a visible walker gains detail in the same outfit as on computers', async t => {
   const { h, list, draw, uploads, canvas } = await setup(t);
   const { lib, batch } = h;
   const previous = globalThis.createImageBitmap;
@@ -44,27 +65,38 @@ test('phone jobs are serial, use small layers and never replace a person in sigh
   globalThis.createImageBitmap = async (blob, options) => ({
     width: options.resizeWidth, height: options.resizeHeight, close() { closed++; },
   });
-  assert.deepEqual([lib.layers.image.width, lib.layers.image.height, lib.layers.image.depth], [256, 256, 3]);
-  assert.equal(batch.table.image.data.byteLength, 10272);
-  for (let i = 0; i < 12 && uploads.length < 3; i++) {
-    assert.equal(draw().size, 0);
-    assert.equal(draw().size, 0);
+  assert.deepEqual([lib.layers.image.width, lib.layers.image.height, lib.layers.image.depth], [256, 256, 8]);
+  assert.equal(batch.table.image.data.byteLength, 27392);
+  const p = list[0];
+  p.d = 120;
+  for (const q of list.slice(1)) q.seen = false;
+  assert.equal(draw().size, 0);
+  const chosen = h.states.get(p), outfit = structuredClone(p.draw);
+  assert.deepEqual(outfit[3], chosen.person.looks[chosen.variant][2].slice(0, 4));
+  p.d = 2;
+  for (const q of list) q.seen = true;
+  assert.equal(draw().size, 0);
+  // A ready shape may now replace the plain one in sight. No turn away is needed.
+  for (let i = 0; i < 40 && uploads.length < 8; i++) {
+    draw(); draw();
     assert.equal(lib.busy + Number(!!lib.loading), 1);
     await until(() => !lib.busy && !lib.loading);
   }
-  assert.equal(closed, 3);
-  assert.deepEqual(uploads, [[256, 256, 0], [256, 256, 1], [256, 256, 2]]);
-  assert.equal(draw().size, 0);
+  assert.equal(closed, 8);
+  assert.deepEqual(uploads, list.map((_, i) => [256, 256, i]));
   t.mock.method(lib, 'pump', () => {});
-  for (const p of list) p.seen = false;
-  draw();
-  for (const p of list) p.seen = true;
-  assert.deepEqual([...draw()], list.slice(0, 3));
-  assert.deepEqual([h.near, h.mid], [1, 2]);
-  const models = batch.slots.map(s => s.model);
-  list[0].d = 75; list[3].d = 1;
-  assert.deepEqual([...draw()], list.slice(0, 3));
-  assert.ok(batch.slots.every((s, i) => s.model === models[i]));
+  assert.deepEqual([...draw()], list);
+  assert.deepEqual([h.near, h.mid], [2, 6]);
+  const slot = batch.slots.find(s => s.owner === p);
+  assert.equal(slot.variant, chosen.variant);
+  const at = slot.row * 428 + 420, data = batch.table.image.data;
+  assert.deepEqual([...data.slice(at, at + 4)], outfit[0]);
+  assert.equal(data[at + 4], Math.fround(p.height));
+  assert.equal(data[at + 6], lib.resident.get(chosen.id));
+  p.d = 80;
+  assert.ok(!draw().has(p));
+  assert.equal(h.states.get(p), chosen);
+  assert.deepEqual(p.draw, outfit);
   let released = 0;
   for (const t of [lib.layers, batch.table, batch.geo]) t.addEventListener('dispose', () => released++);
   canvas.dispatchEvent(new Event('webglcontextlost'));

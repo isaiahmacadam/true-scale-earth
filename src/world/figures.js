@@ -147,7 +147,7 @@ export class Figures {
   shownNew = 0;
   peopleMode = 'old';
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.phone = parts?.phone; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.phone = parts?.phone; this.camera = parts?.camera; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
     if (!this.phone && new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
@@ -162,7 +162,7 @@ export class Figures {
       this.requested = true;
       const mode = peopleMode(this.phone, new URLSearchParams(location.search).get('person'));
       if (mode !== 'old')
-        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer, mode === 'light')).then(h => { this.harbour = h; })
+        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer, mode === 'light', this.camera)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
     const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
