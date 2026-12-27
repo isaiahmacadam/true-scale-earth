@@ -12,13 +12,22 @@ export class Shell {
     for (let j = 0; j < 3; j++) { t[k + j] = a[j]; t[k + j + 3] = b[j] - a[j]; t[k + j + 6] = c[j] - a[j]; }
     t[k + 9] = kind;
   }
+  append(other) {
+    if (!other.end) return;
+    if (this.end + other.end > this.t.length) {
+      const t = new Float64Array(this.end + other.end);
+      t.set(this.t.subarray(0, this.end)); this.t = t;
+    }
+    this.t.set(other.t.subarray(0, other.end), this.end); this.end += other.end;
+  }
   // The rectangle occupies exactly the opening named on the plan. Never excuse a whole wall or model.
   opening({ name, why, a, b, high }) {
     if (!name?.trim() || !why?.trim() || ![a, b].every((p) => p?.length === 3 && p.every(Number.isFinite)) || a[2] !== b[2] || !(Number.isFinite(high) && high > 0) || !Math.hypot(a[0] - b[0], a[1] - b[1])) throw Error('An opening needs its name, reason, two sill corners and height');
     const c = [b[0], b[1], b[2] + high], d = [a[0], a[1], c[2]]; this.add(a, b, c, GLASS); this.add(a, c, d, GLASS);
   }
   index() {
-    const t = this.t, order = this.order = Uint32Array.from({ length: this.end / stride }, (_, i) => i * stride);
+    const t = this.t, order = this.order = new Uint32Array(this.end / stride);
+    for (let i = 0; i < order.length; i++) order[i] = i * stride;
     const split = (l, r) => {
       const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity], first = lo.slice(), last = hi.slice();
       for (let i = l; i < r; i++) for (let j = 0; j < 3; j++) {
@@ -80,7 +89,7 @@ function within(mesh, p) {
 }
 
 export class Survey {
-  constructor(ground) { this.ground = ground; this.spots = new Map(); this.samples = 0; this.rays = 0; }
+  constructor(ground, nearby) { this.nearby = nearby; this.ground = ground; this.spots = new Map(); this.samples = 0; this.rays = 0; }
   // Projected area in the clearest view of this spot. Count a cell once per direction.
   record(name, level, kind, at, area, eye, view) {
     const key = [name, level, kind, ...at.map((x) => Math.floor(x / 10))].join('/');
@@ -99,9 +108,30 @@ export class Survey {
     for (let r = 1; r < far; r += 2) if (p[2] + r * d[2] < this.ground(p[0] + d[0] * r, p[1] + d[1] * r)) return;
     return eye;
   }
+  // A room can replace only part of a row of windows. Look through every pane that disappears,
+  // even if there is no furniture or far wall for a ray to strike. Test before and after at the
+  // same point. A reveal, room pane or named doorway can sit a little behind the outside.
+  replaced(removed, loaded, name, level) {
+    if (!removed.end) return;
+    const t = removed.t;
+    for (let k = 0; k < removed.end; k += stride) {
+      const a = t[k + 3], b = t[k + 4], c = t[k + 5], x = t[k + 6], y = t[k + 7], z = t[k + 8];
+      const n = [b * z - c * y, c * x - a * z, a * y - b * x], len = Math.hypot(...n);
+      if (!len) continue;
+      const p = [t[k] + (a + x) / 3, t[k + 1] + (b + y) / 3, t[k + 2] + (c + z) / 3];
+      if (p[2] <= this.ground(p[0], p[1])) continue;
+      this.samples++;
+      for (const side of [1, -1]) {
+        const d = n.map((q) => q / len * side), eye = this.visible(loaded, p, d, 8);
+        if (!eye || loaded.ray(point(p, d, -1.5), d, 9.5, true)) continue;
+        this.record(name, level, 'lost pane', p, len / 2, eye, side);
+        break;
+      }
+    }
+  }
   hand(mesh, name, level, roomOnly = false) {
-    if (!mesh.end) return;
     mesh.index();
+    if (!mesh.end) return;
     const t = mesh.t, seen = new Int8Array(mesh.end / stride), screen = new Screen(mesh);
     for (const [view, d] of directions.entries()) {
       // Rasterise first, then check an actual unobstructed sight line. Most of a city's triangles
@@ -128,6 +158,14 @@ export class Survey {
         this.record(name, level, room ? 'room' : roof ? 'roof back' : 'wall back', p, pixels * screen.step ** 2, eye, view);
       });
       this.samples += screen.touched;
+    }
+    if (this.nearby) for (const spot of this.spots.values()) if (spot.level === level && spot.name === name) {
+      for (const [i, eye] of this.nearby.eyes(name, spot.at).entries()) {
+        const d = eye.map((q, j) => q - spot.at[j]), r = Math.hypot(...d);
+        this.samples++;
+        if (!this.visible(mesh, spot.at, d.map((q) => q / r), r) || this.nearby.blocker(name, spot.at, eye)) continue;
+        (spot.neighbours ||= {})[i ? 'roof' : 'window'] = eye;
+      }
     }
   }
 }
@@ -162,15 +200,33 @@ class Screen {
       const ox = (u[0] * X + u[1] * Y) / step + mid, oy = (v[0] * X + v[1] * Y + h * Z) / step + mid;
       const l = Math.ceil(ox + Math.min(0, ax, bx)), r = Math.floor(ox + Math.max(0, ax, bx));
       const low = Math.ceil(oy + Math.min(0, ay, by)), high = Math.floor(oy + Math.max(0, ay, by));
+      if (l > r || low > high) continue;
       const oz = X * d[0] + Y * d[1] + Z * d[2], az = a * d[0] + b * d[1] + c * d[2], bz = e * d[0] + f * d[1] + g * d[2];
       const kind = t[k + 9], suspect = kind === ROOM || det < 0 && kind !== GLASS;
-      for (let j = low; j <= high; j++) for (let i = l; i <= r; i++) {
-        const s = ((i - ox) * by - (j - oy) * bx) / det, q = ((j - oy) * ax - (i - ox) * ay) / det;
-        if (s < -1e-9 || q < -1e-9 || s + q > 1.000000001) continue;
-        const z = oz + s * az + q * bz, p = j * width + i;
-        if (z < depth[p] || z === depth[p] && suspect) continue;
-        if (depth[p] === -Infinity) keys[n++] = p;
-        depth[p] = z; face[p] = suspect ? k / stride : -1;
+      // Intersect long triangles with each scan line. A diagonal strip on the railway
+      // can cover a few pixels in a bounding box the size of a whole neighbourhood.
+      const narrow = (r - l) * (high - low) > 128 && (r - l) * (high - low) > 4 * Math.abs(det);
+      for (let j = low; j <= high; j++) {
+        let from = l, to = r;
+        if (narrow) {
+          const y = j - oy;
+          let a = Infinity, b = -Infinity;
+          if (ay && y / ay >= 0 && y / ay <= 1) { const q = y / ay * ax; a = b = q; }
+          if (by && y / by >= 0 && y / by <= 1) { const q = y / by * bx; a = Math.min(a, q); b = Math.max(b, q); }
+          if (by !== ay) {
+            const f = (y - ay) / (by - ay), q = ax + f * (bx - ax);
+            if (f >= 0 && f <= 1) { a = Math.min(a, q); b = Math.max(b, q); }
+          }
+          if (a < b) { from = Math.max(l, Math.floor(ox + a)); to = Math.min(r, Math.ceil(ox + b)); }
+        }
+        for (let i = from; i <= to; i++) {
+          const s = ((i - ox) * by - (j - oy) * bx) / det, q = ((j - oy) * ax - (i - ox) * ay) / det;
+          if (s < -1e-9 || q < -1e-9 || s + q > 1.000000001) continue;
+          const z = oz + s * az + q * bz, p = j * width + i;
+          if (z < depth[p] || z === depth[p] && suspect) continue;
+          if (depth[p] === -Infinity) keys[n++] = p;
+          depth[p] = z; face[p] = suspect ? k / stride : -1;
+        }
       }
     }
     for (let i = 0; i < n; i++) { const p = keys[i], id = face[p]; if (id >= 0) { count[id]++; pixel[id] = p; } }

@@ -43,3 +43,43 @@ test('map probes use the drawn mesh, including the side that is culled', () => {
     assert.equal(survey.spots.size > 0, !!Object.keys(change).length);
   }
 });
+
+test('a shutter removed with the room leaves no window into an empty annex', () => {
+  const before = new Shell(), removed = new Shell(), after = new Shell();
+  const pane = (x, y, mesh) => mesh.add([x, y, 2], [x + 2, y, 2], [x + 2, y, 4], GLASS);
+  pane(1, 0, removed); pane(5, 0, removed); before.append(removed);
+  pane(1, .25, after);
+  const look = (shell) => {
+    const s = new Survey(() => 0);
+    s.replaced(removed, shell.index(), 'hall', 'near/inside');
+    return [...s.spots.values()];
+  };
+  assert.equal(look(before).length, 0);
+  const found = look(after);
+  assert.equal(found.length, 1);
+  assert.equal(found[0].kind, 'lost pane'); assert.ok(found[0].at[0] > 5);
+  pane(5, .25, after); assert.equal(look(after).length, 0);
+});
+
+test('a changed room plan selects its assembly, a packed tile selects that tile', async () => {
+  const { affected } = await import('../tools/building-inputs.mjs');
+  const data = { models: ['waterfront', 'seabus'], specs: {}, man: { tiles: [[7, 3], [7, 4]] } };
+  const changed = (file) => [...affected('vancouver', data, [file])];
+  assert.deepEqual(changed('cities/vancouver/rooms/parts/waterfront-station-plan.js'), ['waterfront']);
+  assert.deepEqual(changed('public/data/vancouver/shops/7_3.bin'), ['7_3']);
+  assert.deepEqual(changed('docs/COMMON_FAULTS.md'), []);
+  assert.equal(changed('src/city/tile.worker.js').length, 4);
+});
+
+test('views from next door keep a nearer obstruction with the evidence', async () => {
+  const { Neighbours } = await import('../tools/building-neighbours.mjs');
+  const n = new Neighbours({ man: { grid: [0, 0], tile: 400, tiles: [] } });
+  n.put('house', plan.rings, 0, 5);
+  const at = [3, -14, 3], [window, roof] = n.eyes('target', at);
+  assert.equal(window[2], 3); assert.equal(roof[2], 6.7);
+  assert.equal(n.blocker('target', at, window), undefined);
+  assert.equal(n.blocker('target', at, [3, 20, 3]), 'house');
+  assert.equal(n.blocker('target', at, [3, 20, 24]), undefined);
+  assert.equal(n.blocker('target', [3, 2, 20], [3, 2, -3]), 'house');
+  assert.equal(n.blocker('house', at, [3, 20, 3]), undefined);
+});

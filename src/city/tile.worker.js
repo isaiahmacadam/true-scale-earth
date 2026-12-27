@@ -512,12 +512,25 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
       // A flat front closes the opening until the shop takes its place. The spare fourth
       // byte of the normal marks the corners that move to the end of the draw range in tuck().
       const behind = (f) => {
-        const a = f.u, b = a + f.W, like = { ...st, flags: own.flags | 1 }, k = f.start = P.n / 3;
-        for (const [s, z] of [[a, z0], [b, z0], [b, f.top], [a, f.top]]) {
+        const a = f.u, b = a + f.W, like = { ...st, flags: own.flags | 1 }, foot = Math.max(z0, f.low - .5);
+        // Keep the wall below the lowest edge of the front. The ground can fall away at a corner.
+        f.start = P.n / 3;
+        if (foot > z0) {
+          const k = P.n / 3;
+          for (const [s, z] of [[a, z0], [b, z0], [b, foot], [a, foot]]) V(ax + (bx - ax) * s / L, ay + (by - ay) * s / L, z, nx, ny, 0, s, z - st.front, L, z1 - st.front, like, st.rgb, dye);
+          I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        }
+        const k = P.n / 3; f.stop = k + 4;
+        for (const [s, z] of [[a, foot], [b, foot], [b, f.top], [a, f.top]]) {
           V(ax + (bx - ax) * s / L, ay + (by - ay) * s / L, z, nx, ny, 0, s, z - st.front, L, z1 - st.front, like, st.rgb, dye);
           N.a[N.n - 1] = 1;
         }
         I.push(k, k + 1, k + 2, k, k + 2, k + 3);
+        // The wall and the shop round corners on different grids. Keep the original wall
+        // behind the real front to close their joins, clear of its doors and walkable room.
+        const hall = ROOMS.find(({ at }) => Math.hypot(at[0] - ox - f.a[0] - f.t[0] * f.W / 2, at[1] - oy - f.a[1] - f.t[1] * f.W / 2) < 1), q = hall ? hall.deep + .3 : 1, e = f.u + f.W, line = [[f.u, q], [e, q]];
+        if (!hall && f.W > 2.5) { if (f.u < .1) line.splice(0, 1, [f.u, 0], [f.u + 1, q]); if (e > L - .1) line.splice(-1, 1, [e - 1, q], [e, 0]); }
+        for (let j = 0; j + 1 < line.length; j++) { const k = P.n / 3; for (const [[s, d], z] of [[line[j], z0], [line[j + 1], z0], [line[j + 1], f.top], [line[j], f.top]]) V(ax - ny * s - nx * d, ay + nx * s - ny * d, z, nx, ny, 0, s, z - st.front, L, z1 - st.front, like, st.rgb, dye); for (let i = k; i < k + 4; i++) N.a[i * 4 + 3] = 2; I.push(k, k + 1, k + 2, k, k + 2, k + 3); }
       };
       if (!cut?.length) piece(0, L, z0); else { let u = 0; for (const f of cut) { if (f.u - u > .01) piece(u, f.u, z0); u = f.u + f.W; piece(f.u, u, f.top); behind(f); } if (L - u > .01) piece(u, L, z0); }
       // what stands on something else is solid too, from its foot up: nobody on the street gets there, but whoever flies does
@@ -605,7 +618,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
     const cover = []; for (const i of t) cover.push(v[i * 3] + ox, v[i * 3 + 1] + oy, v[i * 3 + 2]); roof(Math.max(...ring.map((r) => r[2])), [ring], cover);
     mv += nv * 3; mi += ni; mr += nr * 3;
   }
-  const moved = apart(faces, P.a); for (const f of shops) if (f.done) { const m = moved(f.unit); if (m) for (let k = f.start * 3; k < f.start * 3 + 12; k += 3) { P.a[k] -= f.o[0] * m; P.a[k + 2] += f.o[1] * m; } f.a = [f.a[0] - f.o[0] * m, f.a[1] - f.o[1] * m]; }
+  const moved = apart(faces, P.a); for (const f of shops) if (f.done) { const m = moved(f.unit); if (m) for (let k = f.start * 3; k < f.stop * 3; k += 3) { P.a[k] -= f.o[0] * m; P.a[k + 2] += f.o[1] * m; } f.a = [f.a[0] - f.o[0] * m, f.a[1] - f.o[1] * m]; }
   return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(unblocked(balc, faces, ox, oy)), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
 }
 
