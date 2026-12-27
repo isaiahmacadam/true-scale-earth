@@ -72,6 +72,7 @@ test('the nearest tile comes first, and far away one neighbour after the other',
   assert.ok(n > 20 && off.slice(n).every((d) => d >= 1200), 'everything within 1200 m is first'); for (let k = 1; k < n; k++) assert.ok(off[k] >= off[k - 1]);
   const steps = order.slice(n + 1).map((t, k) => Math.hypot(t.cx - order[n + k].cx, t.cy - order[n + k].cy)).sort((a, b) => a - b); assert.ok(steps[Math.floor(steps.length / 2)] < 1500, `usually ${steps[Math.floor(steps.length / 2)]} m to the next one`);
   assert.ok(City.prototype.rank.call(city, { cx: 700, cy: 0, state: 2 }, 0, 0, 0, 0)[0] < 1 && City.prototype.rank.call(city, { cx: 350, cy: 0, state: 2 }, 0, 0, 0, 0)[0] === 0, 'walls close by are not kept waiting');
+  const ring = (t) => City.prototype.rank.call(city, { cy: 0, state: 2, ...t }, 0, 0, 0, 0)[0]; assert.equal(ring({ cx: 600 }), 0, 'nor is the exact ground, or a jump shows lawn for a sidewalk'); assert.ok(ring({ cx: 600, near: true }) > 0 && ring({ cx: 700 }) > 0, 'further off new tiles go first');
 });
 
 test('from high up no exact ground is needed', () => { const { settle, exact } = world(); settle(2000, 1600); assert.deepEqual(exact(), []); });

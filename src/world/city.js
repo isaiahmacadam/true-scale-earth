@@ -21,7 +21,7 @@ const GROUND = [['place', 'place', 4], ['mat', 'mat', 4]], FACADE = [['place', '
 
 const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });      // for a shape that only casts a shadow
 const NEAR = 80, LIGHT = 650;                           // m, up to here the ground is exact, then right to within 10 cm, and then a light copy
-const FIRST = 1200, CLOSE = 300, RING = 1.3, NEWS = 1100;  // m, up to here the nearest tile comes first: a new one (the start waits for these), and the walls of one that is there. Beyond it each ring ends this many times as far away as it begins. How near something has to change to be news
+const FIRST = 1200, PAVED = 450, CLOSE = 300, RING = 1.3, NEWS = 1100;  // m, up to here the nearest tile comes first: a new one (the start waits for these), the exact ground of one that is there lightly (after a jump it shows lawn where the sidewalk is), and the walls of one that is there. Beyond it each ring ends this many times as far away as it begins. How near something has to change to be news
 const SILENT = 120000;                                   // ms
 const BESIDE = 1;                                        // m, land that ends this close to a tile counts as reaching it
 const COMES = 750, SPARE = 100;                          // m, the exact ground of a tile is fetched at this distance, and given back that much further off
@@ -58,7 +58,7 @@ export class City extends Solid {
   // When a tile's turn is: the nearest first. Further off they come ring by ring, and once around in each ring, so that neighbours come one after another and share a buffer of
   // batch.js. A picture then needs fewer buffers: before, each of them held a ring around the rider, and some of that is always in sight. The rings are narrow near the rider: with
   // wide ones a wall 1.2 km away waited for others at 2.8, and could be seen to come.
-  rank(t, x, y, px, py) { const d = Math.min(this.dist(t, x, y), this.dist(t, px, py)), ring = d < (t.state ? CLOSE : FIRST) ? 0 : t.state ? .5 : 1 + Math.floor(Math.log(d / FIRST) / Math.log(RING)); return [ring, ring ? Math.atan2(t.cy - y, t.cx - x) : d, Math.hypot(t.cx - x, t.cy - y)]; }
+  rank(t, x, y, px, py) { const d = Math.min(this.dist(t, x, y), this.dist(t, px, py)), ring = d < (!t.state ? FIRST : t.near ? CLOSE : PAVED) ? 0 : t.state ? .5 : 1 + Math.floor(Math.log(d / FIRST) / Math.log(RING)); return [ring, ring ? Math.atan2(t.cy - y, t.cx - x) : d, Math.hypot(t.cx - x, t.cy - y)]; }
   // From up in the air the lines on the road, which come with the exact ground, can be made out from further away than from a street
   set distance(factor) { this.groundFetch = COMES * factor; this.buildings = FULL * factor; this.groundRange = LIGHT * factor; }
   comes() { return this.groundFetch + Math.min(150, Math.max(0, ((this.eye || this.watch)?.[2] || 0) - 40) * 2); }

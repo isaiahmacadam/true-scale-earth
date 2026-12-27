@@ -107,16 +107,11 @@ export function lawnMasks(o, P, A, I, bands = []) {
   const on = (i, j) => grass[cell(i, j)] & bit(i, j);
   // A curb can pass between all four samples around a root. Only cut back a lawn where
   // the root would otherwise be allowed and the centre itself is paved.
-  function block(i, j) {
-    if (i && j && on(i - 1, j) && on(i, j - 1) && on(i - 1, j - 1)) {
-      for (let y = j - 1; y <= j; y++) for (let x = i - 1; x <= i; x++) grass[cell(x, y)] &= ~bit(x, y);
-    }
-  }
-  function span(ax, ay, bx, by, cx, cy, material, offset, start, az = 0, bz = 0, cz = 0) {
-    const w = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
-    if (Math.abs(w) < 1e-6) return;
-    const add = lawn(material), panel = start === undefined, lo = panel ? 0 : start, hi = panel ? 1600 : start + rows;
-    const dx = ((bz - az) * (cy - ay) - (cz - az) * (by - ay)) / w, dy = ((cz - az) * (bx - ax) - (bz - az) * (cx - ax)) / w;
+  const around = (i, j) => i && j && on(i, j) && on(i - 1, j) && on(i, j - 1) && on(i - 1, j - 1);
+  function block(i, j) { if (around(i, j)) for (let y = j - 1; y <= j; y++) for (let x = i - 1; x <= i; x++) grass[cell(x, y)] &= ~bit(x, y); }
+  // The samples of a triangle row by row: row(j, first, last)
+  function spans(ax, ay, bx, by, cx, cy, offset, lo, hi, row) {
+    if (Math.abs((bx - ax) * (cy - ay) - (cx - ax) * (by - ay)) < 1e-6) return;
     const end = Math.min(hi - 1, Math.floor(Math.max(ay, by, cy) * 4 - offset));
     for (let j = Math.max(lo, Math.ceil(Math.min(ay, by, cy) * 4 - offset)); j <= end; j++) {
       const y = (j + offset) * .25;
@@ -125,20 +120,24 @@ export function lawnMasks(o, P, A, I, bands = []) {
       if (by !== cy && (y - by) * (y - cy) <= 0) { const x = bx + (cx - bx) * (y - by) / (cy - by); l = Math.min(l, x); r = Math.max(r, x); }
       if (cy !== ay && (y - cy) * (y - ay) <= 0) { const x = cx + (ax - cx) * (y - cy) / (ay - cy); l = Math.min(l, x); r = Math.max(r, x); }
       const first = Math.max(0, Math.ceil(l * 4 - offset)), last = Math.min(1599, Math.floor(r * 4 - offset));
-      for (let i = first; i <= last; i++) {
-        const k = cell(i, j), flag = bit(i, j);
-        if (!add && !(grass[k] & flag)) continue;
-        if (!panel && material !== CURB) {
-          const t = (j - lo) * 1600 + i, z = Math.fround(az + dx * ((i + offset) * .25 - ax) + dy * (y - ay));
-          if (z < high[t]) continue;
-          if (add) high[t] = z;
-        }
-        if (offset === 0) { if (!add) block(i, j); }
-        else if (add) grass[k] |= flag;
-        else grass[k] &= ~flag;
-      }
+      if (first <= last) row(j, first, last);
     }
   }
+  const fill = (j, first, last) => {
+    const from = (j >> 2) * 400, up = (j & 3) * 4, a = first >> 2, b = last >> 2;
+    for (let k = a; k <= b; k++) grass[from + k] |= (15 & (k === a ? 15 << (first & 3) : 15) & (k === b ? 15 >> 3 - (last & 3) : 15)) << up;
+  };
+  // A triangle that reaches no metre with grass, such as most of a street, is passed over, and so is a lawn where no height is asked for
+  const sought = new Uint8Array(o.length), step = (v) => Math.max(0, Math.min(399, v | 0));
+  const meets = (map, q) => {
+    const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3, i0 = step(Math.min(p[a], p[b], p[c])), i1 = step(Math.max(p[a], p[b], p[c])), j1 = step(-Math.min(p[a + 2], p[b + 2], p[c + 2]));
+    for (let j = step(-Math.max(p[a + 2], p[b + 2], p[c + 2])); j <= j1; j++) for (let i = i0; i <= i1; i++) if (map[j * 400 + i]) return true; return false;
+  };
+  // Every sample in this row where grass could still give way. Most of the paving has none below it, so four at a time are passed over.
+  const over = (j, first, last, each) => {
+    const from = (j >> 2) * 400, up = (j & 3) * 4;
+    for (let i = first; i <= last; i++) { const w = grass[from + (i >> 2)] >> up & 15; if (!w) i |= 3; else if (w >> (i & 3) & 1) each(i, j); }
+  };
   // Collect triangles by strip, lawns first so that every other surface can compare its height.
   const strips = Array.from({ length: 1600 / rows }, () => []);
   for (const add of [true, false]) for (let q = 0; q < I.n; q += 3) {
@@ -147,17 +146,30 @@ export function lawnMasks(o, P, A, I, bands = []) {
     const last = Math.min(strips.length - 1, Math.floor(Math.max(a, b, c) * 4 / rows));
     for (let j = Math.max(0, Math.floor(Math.min(a, b, c) * 4 / rows)); j <= last; j++) if (add || strips[j].length) strips[j].push(q);
   }
-  // Sample each quarter metre, then the centres between samples.
-  for (const offset of [.5, 0]) for (let j = 0; j < strips.length; j++) {
-    if (!strips[j].length) continue;
-    high.fill(-Infinity);
-    for (const q of strips[j]) {
-      const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3;
-      span(p[a], -p[a + 2], p[b], -p[b + 2], p[c], -p[c + 2], A.a[I.a[q] * 4], offset, j * rows, p[a + 1], p[b + 1], p[c + 1]);
-    }
+  // Sample each quarter metre, then the centres between samples. The height of the lawn is only asked for where something else lies on it or below it.
+  const asked = new Uint8Array(1600 * rows), wants = new Uint8Array(rows);
+  for (const offset of [.5, 0]) for (let s = 0; s < strips.length; s++) {
+    const strip = strips[s], lo = s * rows, hi = lo + rows, at = [], heights = []; if (!strip.length) continue;
+    const each = (q, row) => { const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3; spans(p[a], -p[a + 2], p[b], -p[b + 2], p[c], -p[c + 2], offset, lo, hi, row); };
+    let n = 0, ax, ay, az, dx, dy; const height = (i, j) => Math.fround(az + dx * ((i + offset) * .25 - ax) + dy * ((j + offset) * .25 - ay));
+    const plane = (q) => {
+      const a = I.a[q] * 3, b = I.a[q + 1] * 3, c = I.a[q + 2] * 3; ax = p[a]; ay = -p[a + 2]; az = p[a + 1];
+      const bx = p[b], by = -p[b + 2], bz = p[b + 1], cx = p[c], cy = -p[c + 2], cz = p[c + 1], w = (bx - ax) * (cy - ay) - (cx - ax) * (by - ay);
+      dx = ((bz - az) * (cy - ay) - (cz - az) * (by - ay)) / w; dy = ((cz - az) * (bx - ax) - (bz - az) * (cx - ax)) / w;
+    };
+    while (n < strip.length && lawn(A.a[I.a[strip[n]] * 4])) n++;
+    if (offset) for (let q = 0; q < n; q++) each(strip[q], fill);
+    let curb = false; const ask = (i, j) => { if (!offset && !around(i, j)) return; at.push(j * 1600 + i); if (curb) { heights.push(Infinity); return; } heights.push(height(i, j)); asked[(j - lo) * 1600 + i] = wants[j - lo] = sought[cell(i, j)] = 1; };
+    const lay = (j, first, last) => over(j, first, last, ask);
+    for (let q = n; q < strip.length; q++) { if (!meets(grass, strip[q])) continue; curb = A.a[I.a[strip[q]] * 4] === CURB; if (!curb) plane(strip[q]); each(strip[q], lay); }
+    if (!at.length) continue; high.fill(-Infinity);
+    const raise = (j, first, last) => { if (!wants[j - lo]) return; const from = (j - lo) * 1600; for (let i = first; i <= last; i++) if (asked[from + i]) { const z = height(i, j); if (z > high[from + i]) high[from + i] = z; } };
+    for (let q = 0; q < n; q++) if (meets(sought, strip[q])) { plane(strip[q]); each(strip[q], raise); }
+    at.forEach((k, e) => { if (heights[e] < high[k - lo * 1600]) return; const i = k % 1600, j = (k - i) / 1600; if (offset) grass[cell(i, j)] &= ~bit(i, j); else block(i, j); });
+    asked.fill(0); wants.fill(0); sought.fill(0);
   }
   // The panels are laid on top of the ground.
-  for (const offset of [.5, 0]) for (const [a, b, c, d] of bands) { span(...a, ...b, ...c, null, offset); span(...a, ...c, ...d, null, offset); }
+  for (const offset of [.5, 0]) { const cut = offset ? (i, j) => { grass[cell(i, j)] &= ~bit(i, j); } : block, lay = (j, first, last) => over(j, first, last, cut); for (const [a, b, c, d] of bands) { spans(...a, ...b, ...c, offset, 0, 1600, lay); spans(...a, ...c, ...d, offset, 0, 1600, lay); } }
   // Sorted pairs of metre and mask. Most metres are all grass or none, as the centre already says.
   const out = [];
   for (let k = 0; k < o.length; k++) if (grass[k] !== (lawn(o[k]) ? 65535 : 0)) out.push(k, grass[k]);
