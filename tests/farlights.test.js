@@ -44,6 +44,38 @@ test('far buildings read metres from the map and stand on the triangles drawn at
   }
   assert.deepEqual(bases, new Map([[3000, 120], [-3750, 119.4], [-13500, 39.4], [12000, 3500], [7500, 118.4]]));
 });
+function onSlope(x, y, { width = 6, level = 120, corners = [] } = {}) {
+  const n = 41, z = new Int16Array(n * n).fill((300 + level) * 10);
+  for (const [i, j, h] of corners) z[j * n + i] = (300 + h) * 10;
+  for (let k = z.length - 1; k > 0; k--) if (k % n) z[k] -= z[k - 1];
+  const { blocks } = farScene({ z, meta: { n, step: 200, half: 4000 }, xy: Int16Array.of(x, y), g: Uint16Array.of(level),
+    h: Uint8Array.of(6), size: Uint16Array.of(width, 6), a: Uint8Array.of(0) }, { extent: [-900, -900, 1100, 900], seaLevel: .35 }, () => 60);
+  const { geometry, material } = blocks.children[0], { fa, fs } = geometry.attributes;
+  return { base: fa.getY(0) / 10, height: fs.getY(0), geometry, material };
+}
+test('a far house on either side of the diagonal follows the triangle under it', () => {
+  const corners = [[33, 21, 40], [34, 20, 90]];      // NW and SE, with both ends of the diagonal at 120
+  assert.equal(onSlope(2650, 100, { corners }).base, 99.4);
+  assert.equal(onSlope(2700, 50, { corners }).base, 111.9);
+});
+test('a far house beside the city follows the moved rim and one over low land meets the sea', () => {
+  // The first column moved from x=1000 to 1100. At 1140 the slope is 40% of the way from 58.5 to 117.
+  assert.equal(onSlope(1140, 80).base, 81.9);
+  assert.equal(onSlope(2700, 50, { level: 0 }).base, .4);
+});
+test('on a step taller than a far house the wall reaches downhill and the roof stays above the centre', () => {
+  const { base, height, geometry } = onSlope(2700, 50, { width: 100, corners: [[34, 20, 40], [34, 21, 40]] });
+  assert.equal(base + height, 79.4 + 6);
+  assert.equal(base - 3, 59.4);
+  assert.equal(geometry.boundingBox.min.y, base - 3);
+  assert.equal(geometry.boundingBox.max.y, base + height);
+  assert.equal(geometry.index.count, 30);
+});
+test('the far building shader reads only the vertical coordinate in decimetres', () => {
+  const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+  onSlope(2700, 50).material.onBeforeCompile(shader);
+  assert.match(shader.vertexShader, /fa\.xyz\s*\*\s*vec3\(\s*1\.,\s*\.1,\s*1\.\)/);
+});
 test('the far land reaches the edge of the city without sinking, and no part of it lies inside', () => {
   const n = 41, step = 200, half = 4000, row = Int16Array.from({ length: n * n }, (_, k) => k % n ? 0 : 3120), extent = [-1000, -700, 1400, 1300];      // flat land, 12 m up; two edges on a line of the grid, two between
   const { land } = farScene({ z: row, meta: { n, step, half }, h: new Uint8Array(1), xy: new Int16Array([-3000, 0]), size: new Uint16Array([10, 10]), a: new Uint8Array(1), g: new Uint16Array(1) }, { extent });

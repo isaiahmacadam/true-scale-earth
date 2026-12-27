@@ -141,7 +141,8 @@ export function farScene(d, man, ground) {
   }
   // far.bin gives the base in whole metres. In the decimetres used by fa,
   // find the range where all four walls reach the slope and the roof clears it.
-  function footingDm(i, x, y) {
+  const extensions = new Map();      // metres by rank, which survives the cut for the detailed shore
+  function footingDm(i, x, y, rank) {
     const angle = d.a[i] * Math.PI / 255, c = Math.cos(angle), s = Math.sin(angle), w = d.size[i * 2] / 2, l = d.size[i * 2 + 1] / 2;
     const floor = Math.max(man.seaLevel ?? 0, surface(x, y));
     let low = floor, high = floor;
@@ -151,7 +152,12 @@ export function farScene(d, man, ground) {
     }
     const base = d.g[i] * 10, centre = Math.round(floor * 10);
     const least = Math.floor((high - d.h[i]) * 10) + 1, most = Math.floor((low + BELOW) * 10);
-    if (least > most) return centre;      // the step is taller than the box
+    if (least > most) {
+      // Keep the roof at the centre height on a tall step. Stretch only the
+      // downhill end of the walls, in whole metres as stored in fs.
+      if (centre > most) extensions.set(rank, Math.ceil((centre - most) / 10));
+      return centre;
+    }
     if (base >= centre && base >= least && base <= most) return base;
     return Math.min(most, Math.max(least, centre));
   }
@@ -166,15 +172,16 @@ export function farScene(d, man, ground) {
   });
   // `fa`: place in m, height of the ground in dm, direction in 255 steps of half a turn. `fs`: length, height and width in m, and a number of its own
   const blocks = new THREE.Group(), middle = blocks.userData.middle = new THREE.Vector3(mx, 0, -my);
+  blocks.userData.extensions = extensions;
   for (const keys of together(areas)) {
     const parts = keys.map((k) => areas.get(k)), list = parts.flat().sort((a, b) => a[1] - b[1]);
     let A = new Int16Array(list.length * 4);
     const b = new THREE.InstancedBufferGeometry(), S = new Uint16Array(list.length * 4); b.index = bx.index; for (const k of ['position', 'normal']) b.setAttribute(k, bx.attributes[k]);
-    list.forEach(([i], k) => {
-      const x = d.xy[i * 2], y = d.xy[i * 2 + 1], dm = footingDm(i, x, y);
+    list.forEach(([i, rank], k) => {
+      const x = d.xy[i * 2], y = d.xy[i * 2 + 1], dm = footingDm(i, x, y, rank), down = extensions.get(rank) || 0;
       if (dm > 32767 && A instanceof Int16Array) A = new Float32Array(A);      // towns high in the mountains
-      A.set([x, dm, -y, d.a[i]], k * 4);
-      S.set([d.size[i * 2], d.h[i], d.size[i * 2 + 1], i * 7919 % 997], k * 4);
+      A.set([x, dm - down * 10, -y, d.a[i]], k * 4);
+      S.set([d.size[i * 2], d.h[i] + down, d.size[i * 2 + 1], i * 7919 % 997], k * 4);
     });
     b.setAttribute('fa', new THREE.InstancedBufferAttribute(A, 4)); b.setAttribute('fs', new THREE.InstancedBufferAttribute(S, 4)); b.instanceCount = list.length; const m = new THREE.Mesh(b, bm); m.userData.ranks = Int32Array.from(list, ([, rank]) => rank); fit(m, middle); blocks.add(m);
     if (parts.length > 1) { shared(m); continue; }

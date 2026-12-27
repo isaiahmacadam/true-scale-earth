@@ -162,7 +162,18 @@ export async function mountains(d, { far, sky, light, phone }) {
 
   return { material: mat, ready() {
     // the houses move up on to the slopes, and how far their group reaches moves with them, or it would count as out of view
-    for (const b of blocks.children) { const a = b.geometry.attributes.fa; let moved = false; for (let i = 0; i < a.count; i++) if (inside(a.getX(i), -a.getZ(i))) { a.setY(i, Math.round(at(a.getX(i), -a.getZ(i)) * 10)); a.needsUpdate = moved = true; } if (moved) fit(b, blocks.userData.middle); }
+    for (const b of blocks.children) {
+      const { fa, fs } = b.geometry.attributes; let moved = false;
+      for (let i = 0; i < fa.count; i++) if (inside(fa.getX(i), -fa.getZ(i))) {
+        // A longer wall reaches down the slope. Keep its foot at least as low
+        // when the ground rises, without adding any of that length to the roof.
+        const dm = Math.round(at(fa.getX(i), -fa.getZ(i)) * 10), rank = b.userData.ranks[i];
+        const old = blocks.userData.extensions.get(rank) || 0, down = Math.max(old, Math.ceil((dm - fa.getY(i)) / 10));
+        if (down > old) { fs.setY(i, fs.getY(i) + down - old); fs.needsUpdate = true; blocks.userData.extensions.set(rank, down); }
+        fa.setY(i, dm - down * 10); moved = true;
+      }
+      if (moved) { fa.needsUpdate = true; fit(b, blocks.userData.middle); }
+    }
     const shadows = join(), glow = lamps(), ground = sky.farGround.bind(sky), before = land.onBeforeRender; let day, on;
     sky.farGround = (x, y) => { if (!inside(x, y)) return ground(x, y); const z = at(x, y); return z < 1 ? -10 : z; };
     land.onBeforeRender = (...a) => {
