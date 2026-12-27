@@ -7,7 +7,7 @@ import { below, EAST, harbour, shift } from './convention-centre-harbour.js';
 
 const meadow = { c: '#76803f', r: 1, finish: 2 }, metal = { c: '#66686a', r: .6, m: .3, finish: 4 }, lip = { c: '#75777a', r: .55, m: .3 }, timber = { c: '#b87f42', r: .7, glow: .03, finish: 1, run: .55 };
 // finish numbers are listed in src/world/site.js
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 const frame = { c: '#5d6669', r: .5, m: .4 }, band = { c: '#aab0b0', r: .5 }, glass = { c: '#8fa9a6', r: .05, finish: FINISH.hall }, dark = { c: '#23282a', r: .9 }, steel = { c: '#868d91', r: .38, m: .55 }, floor = { c: '#80705c', r: .7, glow: .10 }, pillar = { c: '#4d5254', r: .5, glow: .05 }, woven = { c: '#d99a3c', r: .6, glow: .95 };
 
 // roof planes: corners as [east, north, height]
@@ -67,6 +67,7 @@ function eaves(s) {
 
 export function build(s) {
   for (const p of ROOF) s.slab(p, THICK, { top: meadow, edge: metal, under: timber });
+  for (const t of TRI) s.roofs.push(Math.max(...t.map(p => p[2])), 1, 3, ...t.flatMap(([x, y]) => [x, y]), 1, ...t.flat());
   eaves(s);
   // where one roof plane stands above the next, the step is glazed
   // set back from the roof's edge, and as much longer at both ends, so that two of them meet at a corner

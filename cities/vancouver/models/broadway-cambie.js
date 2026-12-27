@@ -7,7 +7,7 @@
 // painted boards. The two buildings that the scan still shows east of the station are gone, the subway station is built there.
 // Guessed: the front of the glass building (three floors, no photo), what stands inside the station and behind the fence, how far the
 // fence still reaches in December 2026. Names and the drawings on the boards are our own, the transit operator's sign is a plain train.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 import { FINISH } from '../../../src/world/site.js';
 import { Front, ccw, frame, inset, near, pick, rnd, walls } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
@@ -35,7 +35,9 @@ const U0 = -5.45, U1 = 4.4, Z = 23.45, TOP = 30.55, over = (u, v) => WEST(v) + (
 function station(s, F, fine) {
   const N = 20, vs = Array.from({ length: N + 1 }, (_, i) => 16.6 - i * 31.1 / N), T = .42;
   for (let i = 0; i < N; i++) {
-    const [a, b] = [vs[i], vs[i + 1]], q = (u, v, d = 0) => pt(u, v, over(u, v) - d); s.panel(q(U0, b), q(U1, b), q(U1, a), q(U0, a), roofS); s.panel(q(U0, a, T), q(U1, a, T), q(U1, b, T), q(U0, b, T), timber);
+    const [a, b] = [vs[i], vs[i + 1]], q = (u, v, d = 0) => pt(u, v, over(u, v) - d), p = [q(U0, b), q(U1, b), q(U1, a), q(U0, a)];
+    s.roofs.push(Math.max(...p.map(v => v[2])), 1, 4, ...p.flatMap(([x, y]) => [x, y]), 2, ...p[0], ...p[1], ...p[2], ...p[0], ...p[2], ...p[3]);
+    s.panel(...p, roofS); s.panel(q(U0, a, T), q(U1, a, T), q(U1, b, T), q(U0, b, T), timber);
     for (const [u, e] of [[U0, 1], [U1, -1]]) e > 0 ? s.panel(q(u, a, T + .06), q(u, b, T + .06), q(u, b, -.06), q(u, a, -.06), edge) : s.panel(q(u, b, T), q(u, a, T), q(u, a), q(u, b), edge);
   }
   for (const [v, d] of [[16.6, 1], [-14.5, -1]]) { const q = (u, z) => pt(u, v, over(u, v) - z); d > 0 ? s.panel(q(U1, T + .06), q(U0, T + .06), q(U0, -.06), q(U1, -.06), edge) : s.panel(q(U0, T + .06), q(U1, T + .06), q(U1, -.06), q(U0, -.06), edge); }
