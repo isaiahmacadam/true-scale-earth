@@ -42,11 +42,21 @@ test('the file: summits as high as they are and where they are, The Lions as two
   assert.equal(d.z.length, d.meta.w * d.meta.h); assert.deepEqual(d.meta.snow, set.snow.lines); for (const k of ['a']) for (let i = 1; i < d[k].length; i++) d[k][i] += d[k][i - 1]; assert.ok(d.a.every((a, i) => [a, a + d.b[i], a + d.b[i] + d.c[i]].every((k) => k >= 0 && k < d.px.length)));
 });
 test('they take the place of the coarse land in the same piece, meet its edge, and a pilot meets them', { skip }, async () => {
-  globalThis.requestAnimationFrame ??= setTimeout; const d = await read('mountains'), man = JSON.parse(await readFile(new URL('../public/data/vancouver/city.json', import.meta.url))), far = farScene(await read('far'), man), count = () => { let n = 0; far.land.traverse(() => n++); return n; }, shore = JSON.parse(await readFile(new URL('../cities/vancouver/across.json', import.meta.url))), before = count(), sky = { farGround: () => -7 }, light = { day: 15, hour: 12 };
+  globalThis.requestAnimationFrame ??= setTimeout; const d = await read('mountains'), man = JSON.parse(await readFile(new URL('../public/data/vancouver/city.json', import.meta.url))), pack = await read('far'), far = farScene(pack, man), count = () => { let n = 0; far.land.traverse(() => n++); return n; }, shore = JSON.parse(await readFile(new URL('../cities/vancouver/across.json', import.meta.url))), before = count(), sky = { farGround: () => -7 }, light = { day: 15, hour: 12 };
   const [x0, y0, x1, y1] = d.meta.area, P0 = far.land.geometry.attributes.position, edge = new Map(); for (let i = 0; i < P0.count; i++) { const x = P0.getX(i), y = -P0.getZ(i); if (((x === x0 || x === x1) && y >= y0 && y <= y1) || (y === y1 && x >= x0 && x <= x1)) edge.set(`${x},${y}`, P0.getY(i)); }
   const [px, py, pz] = [d.px, d.py, d.pz].map((l) => l.slice()), step = d.meta.step, mine = new Map(); for (let i = 0, x = 0, y = 0, z = 0; i < px.length; i++) { x += px[i]; y += py[i]; z += pz[i]; mine.set(`${x0 + x * step},${y0 + y * step}`, z / 2); }
   cut(far, shore.area);      // the shore comes first and parts the coarse land into several pieces
   const m = await mountains(d, { far, sky, light, phone: false }); m.ready(); assert.equal(count(), before, 'one more thing to draw'); assert.equal(far.land.material, m.material);
+  // Extra wall below a house must never raise its roof when this land replaces the coarse slope.
+  for (const b of far.blocks.children) {
+    const { fa, fs } = b.geometry.attributes;
+    for (let i = 0; i < fa.count; i++) {
+      const x = fa.getX(i), y = -fa.getZ(i);
+      if (x <= x0 || x >= x1 || y <= y0 || y >= y1) continue;
+      const row = pack.h.findIndex((_, k) => pack.xy[2 * k] === x && pack.xy[2 * k + 1] === y);
+      assert.equal(fa.getY(i) + fs.getY(i) * 10, Math.round(sky.farGround(x, y) * 10) + pack.h[row] * 10);
+    }
+  }
   const g = far.land.geometry, P = g.attributes.position, rest = new Set(); assert.ok(g.index.count / 3 < 160000, `${g.index.count / 3} triangles`);
   for (let t = 0; t < g.index.count; t += 3) { const c = [0, 1, 2].map((e) => g.index.getX(t + e)), x = c.reduce((s, i) => s + P.getX(i), 0) / 3, y = -c.reduce((s, i) => s + P.getZ(i), 0) / 3; if (!(x > x0 && x < x1 && y > y0 && y < y1)) c.forEach((i) => rest.add(i)); }
   let met = 0; for (const i of rest) { const k = `${P.getX(i)},${-P.getZ(i)}`; if (!edge.has(k) || edge.get(k) <= 1) continue; assert.ok(mine.has(k), `no corner at ${k}`); assert.ok(Math.abs(mine.get(k) - P.getY(i)) < 4, `a gap at ${k}`); met++; } assert.ok(met > 50, `${met} corners meet`);
