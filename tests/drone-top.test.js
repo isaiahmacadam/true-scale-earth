@@ -92,7 +92,7 @@ test('the pause says where the drone is', () => {
 });
 test('one list says what the drone shows, and what belongs to the player is not on it', () => {
   const lists = css.match(/:has\(\.drone\) > :is\([^)]*\)[^{]*\{ opacity: 1 !important; \}/g); assert.equal(lists.length, 1, 'no exception beside it'); assert.equal((css.match(/opacity: 1 !important/g)).length, 1); for (const e of ['ways', 'card', 'fps', 'mini', 'pilot.gone', 'tools', 'panel', 'halt', 'halt-line']) assert.match(lists[0], new RegExp(`\\.${e}[,)]`), e);
-  assert.match(css, /\.tools button, [^{]*\{ pointer-events: auto !important; \}/); const gone = css.match(/\.tools :is\(([^)]*)\) \{ display: none !important; \}/)[1]; assert.deepEqual(gone.match(/data-p=\w+|\.\w+/g), ['data-p=map', 'data-p=rest', 'data-p=drone', '.home'], 'settings, weather, about and pause stay');
+  assert.match(css, /\.tools button, [^{]*\{ pointer-events: auto !important; \}/); const gone = css.match(/\.tools :is\(([^)]*)\) \{ display: none !important; \}/)[1]; assert.deepEqual(gone.match(/data-p=\w+|\.\w+/g), ['data-p=map', 'data-p=rest', '.home'], 'settings, weather, about and pause stay');
   assert.match(main, /start: \(\) => \{ if \(photo && !game\.drone\) pause\(false\);/, 'the Menu button of a controller opens them'); assert.match(src('ui/sheets.js'), /if \(on\.photo && !ui\.root\.classList\.contains\('photo'\)\)/, 'no second camera');
 });
 test('in a low window the hint stands beside the list of keys', () => {

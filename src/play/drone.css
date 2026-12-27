@@ -9,7 +9,7 @@
 #ui.photo.photo:has(.drone) > :is(.ways, .card, .fps, .mini, .pilot.gone, .tools, .panel, .halt, .halt-line):not(.off) { opacity: 1 !important; }
 #ui.photo.photo:has(.drone) > :is(.panel, .halt, .halt-line), #ui.photo.photo:has(.drone) > .tools button, #ui.photo.photo:has(.drone) > :is(.panel, .halt, .halt-line) * { pointer-events: auto !important; }
 /* A trip over the large map, a rest on the spot, the way back to the street and a second drone are the player's, who stayed behind */
-#ui:has(.drone) .mini button { visibility: hidden; } #ui:has(.drone) .tools :is([data-p=map], [data-p=rest], [data-p=drone], .home) { display: none !important; } #ui:has(.drone) .mini canvas { visibility: visible; }
+#ui:has(.drone) .mini button { visibility: hidden; } #ui:has(.drone) .tools :is([data-p=map], [data-p=rest], .home) { display: none !important; } #ui:has(.drone) .mini canvas { visibility: visible; }
 #ui:has(.drone) :is(.ways, .pilot.gone) { bottom: calc(max(20px, var(--sb)) + 76px); } #ui:has(.drone) .pilot.gone { top: auto; margin: 0; text-align: center; max-width: calc(var(--w) - 2 * max(var(--disc, 156px) + 34px, 162px)); } #ui:has(.drone):has(.ways:not(.off)) .pilot.gone { visibility: hidden; }
 /* During the pause its line stands above the bar and between the map and the edge, and what only helps to fly is gone */
 body:not(.is-touch) #ui:has(.drone) .halt-line { bottom: calc(max(20px, var(--sb)) + 76px); max-width: min(calc(var(--w) * .56), calc(var(--w) - 2 * (var(--disc, 156px) + 34px))); } #ui:has(.drone):has(.paused) :is(.rise, .card), .is-touch #ui:has(.drone):has(.tools.open) :is(.rise, .fps, .hint, .card) { visibility: hidden; }

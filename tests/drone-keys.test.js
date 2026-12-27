@@ -30,6 +30,8 @@ test('only F and V let G pick the drone, wherever else the row comes up', () => 
   for (const walk of [true, false]) for (const using of [true, false]) assert.deepEqual(codes.filter((c) => asks(c, walk, using)).sort(), [SWITCH.walk, SWITCH.key].sort());
   assert.match(main, /next: \(\) => go\(undefined, true\), take: \(k\) => go\(k\),/, 'V tapped asks, a choice made with V held does not'); assert.equal(main.match(/\bgo\([^()]*, (?!true|asked)/g), null); assert.equal(main.match(/\bgo\((?:[^()]|\([^()]*\))*, true\)/g).length, 3, 'F, V tapped, and Y'); assert.match(main, /go: \(kind\) => go\(typeof kind === 'string' \? kind : undefined\)/, 'a button asks for nothing');
 });
-test('fingers, the mouse and the controller get into the drone without a key', () => {
-  assert.match(main, /drone: \(\) => launch\(\)/, 'its button'); assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next vehicle, with Y or V'); assert.match(ui, /\['drone', 'Drone'\]/);
+test('the drone has no button at the top, and fingers, the mouse and the controller get into it all the same', () => {
+  const top = ui.match(/class="menu" aria-label="Menu"[^\n]*?\$\{\[(\[.*?\])\]\.map/)[1]; assert.deepEqual([...top.matchAll(/\['(\w+)', /g)].map((m) => m[1]), ['map', 'sky', 'set', 'info', 'rest', 'pause']); assert.doesNotMatch(ui, /data-p="drone"|dataset\.p === 'drone'/);
+  assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next way of getting around: Y, V, and a click on the button beside the speed'); assert.match(ui, /<div class="btns">[^\n]*<button data-a="go"/); assert.match(ui, /fitting\(\)[^\n]*data-k="\$\{k\}"/, 'every one of them is in the row for fingers');
+  const small = [...src('ui/style.css').matchAll(/([^{}]*)\{ display: none; \}/g)].map((m) => m[1].trim()).filter((s) => /\.speed button|\.btns|data-a=go/.test(s)); assert.deepEqual(small, ['.speed button:not([data-a=go])'], 'in a small window a mouse has nothing else to click');
 });
