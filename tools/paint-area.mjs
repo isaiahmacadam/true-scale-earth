@@ -49,22 +49,12 @@ function samples([x, y, z], [a, b, c], [u, v, w], visit) {
   }
 }
 
-export function areas(d, ground, marks, before, rows, fail) {
+export function areas(d, ground, marks, rows, fail) {
   const floor = floors(ground);
   const row = (code, m) => {
     const name = kind(code) + ' / ' + (material[m] || 'gap');
-    return rows[name] ||= { strips: 0, hidden: 0, strokes: 0, unpainted: 0, painted: 0 };
+    return rows[name] ||= { strokes: 0, unpainted: 0, painted: 0 };
   };
-  if (before) {
-    const { starts, idx, pos } = before;
-    if (!starts) throw new Error('The strip worker must return paint.starts, the first index of each mark');
-    for (let k = 0; k < starts.length; k++) for (let n = starts[k]; n < (starts[k + 1] ?? idx.length); n += 3) {
-      samples(point(pos, idx[n]), point(pos, idx[n + 1]), point(pos, idx[n + 2]), (x, y, z, size) => {
-        const f = floor(x, y, z), r = row(d.markk[k], f?.m);
-        r.strips += size; if (f?.dz < 0) r.hidden += size;
-      });
-    }
-  }
   marks.forEach((list, k) => {
     for (const [x, y, u, v, a, b, flags, z] of list) {
       const deck = !!(flags & 16), bike = !!(flags & 32);
@@ -76,7 +66,7 @@ export function areas(d, ground, marks, before, rows, fail) {
         // A symbol sometimes runs over the edge into a lawn. Only a missing
         // stroke on its own street, track or paved way is a paint failure.
         const paving = m === 0 || m >= 26 && m <= 30 || m === 5 || m === 6 || bike && (m === 18 || m === 19 || m === 24);
-        if (paving && Math.abs(f.dz) < .4 || m === 17 && deck) fail(k, 'missing on ' + material[m]);
+        if (paving && Math.abs(f.dz) < .4 || m === 17 && (deck || Math.abs(f.dz) < .4)) fail(k, 'missing on ' + material[m]);
       };
       if ((flags & 15) === 8) samples([x, y, z], [u, v, z], [a, b, z], visit);
       else {

@@ -3,7 +3,7 @@
 // A stroke takes two texels: centre, unit direction, half length, half width, kind and
 // the height of its street (to distinguish stacked roads, never to position the paint).
 // An arrowhead has its three corners in place of the first six numbers.
-const N = 100, CELL = 4, PAD = .3;
+const N = 100, CELL = 4, PAD = 1.75; // half the maximum pixel footprint in materials.js
 export const split = (p, step, gap = 0) => {                        // add points so long lines follow the ground, and leave out those that lie closer together than `gap`
   const o = [p[0]];
   for (let i = 1; i < p.length; i++) { const [ax, ay] = o[o.length - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), n = l > gap ? Math.ceil(l / step) : 0; for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
@@ -74,25 +74,30 @@ export function markings(d, ground, deck, visit) {
     if (k > 7) { arrow(p[0], p[1], k & 7); continue; }
     if (k === 3) { stroke(p[0], p[1], .6); continue; }
     const dashed = k === 1 || k === 5, q = split(p, dashed ? 1.5 : 12), col = k === 2 || k === 5 ? 1 : 0, w = k === 4 ? .2 : k === 6 ? .45 : .11;
-    // Smooth the two ends of a dash, never a subdivision within it.
-    let s = 0, last = -1;
+    // A dash can span several sampling intervals. Combine straight intervals
+    // before filtering the ends, or a faint seam appears in the middle.
+    let s = 0, start, last;
+    const finish = () => { if (start) stroke(start, last, w, col); start = last = null; };
+    const dash = (a, b) => {
+      if (start && (Math.abs((a[0] - start[0]) * (b[1] - a[1]) - (a[1] - start[1]) * (b[0] - a[0])) > 1e-6 ||
+          (a[0] - start[0]) * (b[0] - a[0]) + (a[1] - start[1]) * (b[1] - a[1]) < 0)) finish();
+      start ||= a; last = b;
+    };
     for (let i = 1; i < q.length; i++) {
       const a = q[i - 1], b = q[i], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (dashed && kind & 16) {   // on bridges the dash ends exactly 3 m from its start
         const at = (u) => a.map((x, j) => x + (b[j] - x) * (u - s) / L);
         for (let t = s; t < s + L;) {
           const phase = t % 9, end = Math.min(s + L, t - phase + (phase < 3 ? 3 : 9));
-          if (phase < 3) stroke(at(t), at(end), w, col, (phase > 0 ? 64 : 0) + (end % 9 < 3 && i + 1 < q.length ? 128 : 0));
+          if (phase < 3) dash(at(t), at(end)); else finish();
           t = end;
         }
       } else if (dashed) {
-        if (s % 9 < 3) {
-          stroke(a, b, w, col, (last === i - 1 ? 64 : 0) + ((s + L) % 9 < 3 && i + 1 < q.length ? 128 : 0));
-          last = i;
-        }
+        if (s % 9 < 3) dash(a, b); else finish();
       } else stroke(a, b, w, col, k === 6 || k === 4 ? joins(i, q) : 192);
       s += L;
     }
+    if (dashed) finish();
   }
   if (!bins.length && !Object.keys(edges).length) return null;
   const size = bins.reduce((n, list) => n + list.length, 0), data = new Float32Array(stop + size * 8);

@@ -1,10 +1,8 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// node tools/check-paint.mjs vancouver [--before folder] [tile ...]
-// For the comparison use the strip worker with paint.starts (first index per record).
+// node tools/check-paint.mjs vancouver [tile ...]
 // Check each mark against the tables the road shader reads, including both edges in
 // adjacent tiles. A record can include many dashes, or all parts of one symbol.
-import { resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { lay } from '../src/city/tile.worker.js';
 import { Terrain } from '../src/city/terrain.js';
 import { Crags } from '../src/city/profile.js';
 import { areas } from './paint-area.mjs';
@@ -18,8 +16,6 @@ const root = new URL('../public/data/' + (process.argv[2] || 'vancouver') + '/',
 const read = (file) => readFileSync(new URL(file, root));
 const raw = (name) => parse(Uint8Array.from(gunzipSync(read(name + '.bin'))).buffer);
 const { tiles, extent, seaLevel, ownDecks } = JSON.parse(read('city.json')), streets = new Streets(raw('streets')), only = process.argv.slice(3);
-const before = only[0] === '--before' && only.splice(0, 2)[1];
-const { lay } = before ? await import(pathToFileURL(resolve(before, 'src/city/tile.worker.js'))) : await import('../src/city/tile.worker.js');
 const T = new Terrain(raw('terrain'), extent), rows = {};
 await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent, sea: seaLevel, own: ownDecks } } });
 const road = [.11, .11, .11, .6, .2, .11, .45, .11], bike = [.1, .1, 1.2, 2.7, .4, 1.2, 1.5];
@@ -36,12 +32,13 @@ for (const [i, j] of tiles) {
   const low = (a, b) => T.level(x + a, y + b), high = (a, b) => T.deck(x + a, y + b);
   const drawing = markings(d, low, high, (index, mark) => (marks[index] ||= []).push(mark));
   const { ground, paint } = lay(d, true, false);
-  if (!before) {
-    for (let n = 0; n < paint.mat.length; n += 4) if (![2, 3, 4].includes(paint.mat[n])) throw new Error(name + ' has separate paint triangles');
-    if (drawing && !paint.strokes) throw new Error(name + ' lost its paint table');
-  }
-  areas(d, ground, marks, before && paint, rows, (k, reason) => errors.add([name, k, d.markk[k], x + marks[k][0][0], y + marks[k][0][1], ...streets.where(x + marks[k][0][0], y + marks[k][0][1]), reason].join(',')));
-  drawings.set(name, { i, j, d: { mark: d.mark.slice(), markn: d.markn.slice(), markk: d.markk.slice(), meta: { x, y } }, marks, drawing: before ? drawing : paint.strokes });
+  for (let n = 0; n < paint.mat.length; n += 4) if (![2, 3, 4].includes(paint.mat[n])) throw new Error(name + ' has separate paint triangles');
+  if (drawing && !paint.strokes) throw new Error(name + ' lost its paint table');
+  areas(d, ground, marks, rows, (k, reason) => {
+    const X = x + marks[k][0][0], Y = y + marks[k][0][1];
+    errors.add([name, k, d.markk[k], X, Y, ...streets.where(X, Y), reason].join(','));
+  });
+  drawings.set(name, { i, j, d: { mark: d.mark.slice(), markn: d.markn.slice(), markk: d.markk.slice(), meta: { x, y } }, marks, drawing: paint.strokes });
 }
 function table(i, j) {
   const key = id(i, j);

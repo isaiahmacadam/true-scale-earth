@@ -56,7 +56,10 @@ test('the ground shader colours the road itself, with no depth of its own', () =
   assert.equal(street(12, false, true, .15), 1); // lowered kerb
   assert.equal(street(6, true, true, .1), 1);
   assert.equal(street(6, true, true, -6), 0);
-  assert.equal(street(17, false, false, 0), 0);
+  // At a bridge end a stripe continues at grade on the deck. A separate
+  // street below a bridge must never leave its lines on top.
+  assert.equal(street(17, false, false, .1), 1);
+  assert.equal(street(17, false, false, 5), 0);
   for (const m of [26, 27, 28, 29, 30]) assert.equal(street(m, false, false, 0), 1);
   for (const m of [18, 19, 24]) assert.equal(street(m, false, true, .15), 1);
   assert.equal(street(0, true, true, .1), 1);
@@ -141,6 +144,42 @@ test('City puts neighbouring strokes into both ground copies and takes them out 
   city.eye = [600, 200, 800]; city.detail(b);
   assert.ok(!near.visible && light.visible);
   assert.equal(light.data, q);
-  city.roadEdges(a, false);
+  a.group.remove = () => {};
+  city.thin(a);
   assert.ok(!light.data && !near.ink.size);
+});
+
+test('white over a green crossing has a green edge, and wet paint gets the whole coverage', () => {
+  const tail = source.slice(source.indexOf('col = mix(col, vec3(.035'), source.indexOf('\n}', source.indexOf('float markings(')));
+  const coverage = rule(tail, 'col', 'green', 'cover', 'colour', 'tone_', 'r');
+  assert.equal(coverage([0, 0, 0], 0, .25, 0, 1, 0), .25);
+  assert.equal(coverage([0, 0, 0], 1, .25, 0, 1, 0), 1);
+  const colour = rule(tail.replace('return cover;', 'return col;'), 'col', 'green', 'cover', 'colour', 'tone_', 'r');
+  const [r, g] = colour([0, 0, 0], 1, .25, 0, 1, 0);
+  assert.ok(g > r + .15);
+});
+
+test('one phone pixel sweeps across a stop bar, dash and arrowhead without a hard edge', () => {
+  const footprint = fn('footprint', 'dx', 'dy', 'n');
+  const edge = rule(source.slice(source.indexOf('float footprint('), source.indexOf('float onStreet(')) +
+    'return sideOf(vec2(0., 0.), vec2(1., 0.), p, vec2(.1, 0.), vec2(0., .2));', 'p');
+  assert.equal(edge([.5, 0]), .5);
+  for (const dist of [40, 60]) {
+    const pitch = dist * dist * Math.tan(31 * Math.PI / 180) / (390 * 1.65), pixel = footprint([0, 0], [0, pitch], [0, 1]);
+    const light = [];
+    for (let j = 0; j < 20; j++) {
+      let sum = 0;
+      for (let i = -3; i <= 3; i++) {
+        const d = (i + j / 20) * pitch;
+        sum += dist === 40 ? stripe([0, d], [1, 0], [1.6, .225], false, pixel, .04) : stripe([d, 0], [1, 0], [1.5, .055], false, .06, pixel);
+      }
+      light.push(sum);
+    }
+    assert.ok(Math.min(...light) > Math.max(...light) * .95);
+  }
+  for (const code of [1, 17]) {
+    const list = [];
+    markings({ markn: [2], markk: [code], mark: [0, 0, 900, 0] }, () => 0, () => 6, (_, m) => list.push(m));
+    assert.deepEqual(list.map(([x, , , , l]) => [x, l]), [[1.5, 1.5], [10.5, 1.5]]);
+  }
 });
