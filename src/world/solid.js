@@ -17,7 +17,7 @@ class Roof {
   get tri() { const { of, shaped: i } = this; return i ? of.subarray(i, i + of[i - 1] * 9) : null; }
 }
 export class Solid {
-  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
+  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.roofVersion = 0; this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
   // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, and only
@@ -43,6 +43,7 @@ export class Solid {
   // Roofs as a flat list: height, number of rings, then each ring's length and corners, then the number of triangles of a
   // shaped roof and their corners. Only someone in the air or already up there asks for them.
   addRoofs(a, id) {
+    if (a.length) this.roofVersion++;
     for (let i = 0; i < a.length;) {
       const from = i++; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (let n = a[i++]; n > 0; n--) for (let m = a[i++]; m > 0; m--) { const x = a[i++], y = a[i++]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -50,18 +51,21 @@ export class Solid {
       for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) { const k = `${u},${v}`, l = this.roofs.get(k); if (l) l.push(f); else this.roofs.set(k, [f]); }
     }
   }
-  dropRoofs(id) { for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
+  dropRoofs(id) { this.roofVersion++; for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
   roofsAt(x, y) { this.wake(x, y); return this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) || []; }
   // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
-  roof(x, y, z, not) {
-    let best = -Infinity; for (const f of this.roofsAt(x, y)) {
+  // The leaf map asks only for fixed roofs already loaded. Leave sleeping tiles and passing boats alone.
+  roof(x, y, z, not, fixed = false) {
+    const roofs = fixed ? this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) : this.roofsAt(x, y);
+    if (!roofs) return -Infinity;
+    let best = -Infinity; for (const f of roofs) {
       if (not && f.id === not || (f.shaped ? false : f.top > z || f.top <= best)) continue; let c = false;
       for (const r of f.rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
       if (!c) continue; let h = f.top;
       for (let i = 0, t = f.tri; t && i < t.length; i += 9) { const ux = t[i + 3] - t[i], uy = t[i + 4] - t[i + 1], vx = t[i + 6] - t[i], vy = t[i + 7] - t[i + 1], w = ux * vy - vx * uy; if (Math.abs(w) < 1e-6) continue; const px = x - t[i], py = y - t[i + 1], u = (px * vy - vx * py) / w, v = (ux * py - px * uy) / w; if (u >= 0 && v >= 0 && u + v <= 1) { h = t[i + 2] + (t[i + 5] - t[i + 2]) * u + (t[i + 8] - t[i + 2]) * v; break; } }
       if (h <= z && h > best) best = h;
     }
-    return this.decks ? Math.max(best, this.decks.deck(x, y, z)) : best;
+    return !fixed && this.decks ? Math.max(best, this.decks.deck(x, y, z)) : best;
   }
   // How far the visible ground stands above the bare height field: a kerb, except on the roadway itself.
   step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15 * (1 - dip(t.ramps || [], x - e[0] - i * s, y - e[1] - j * s)); }

@@ -216,6 +216,7 @@ These need `npm run build` first, and those that open the game also [Playwright]
 | A view that jerks left and right when the game walks or rides by itself | `node --test tests/autopilot.test.js` measures how fast the view turns, with even pictures and with uneven ones, as on a busy computer |
 | A camera or a vehicle that shakes | `node --test tests/calm.test.js` measures every movement faster than 3.5 times a second |
 | A helicopter that hangs on a wall or can't be set down | `node tools/check-hover.mjs` flies it into the city, round it, and down at 150 places |
+| A tree on a roof drops leaves and petals at street level inside. The wind and the ground both read the same map, so clear the covered cells when filling it | `node --test tests/litter.test.js` |
 | Rain that falls through a roof or a glass hall | `node tools/check-rain.mjs` stands in covered and open places from `cities/<city>/covered.json` while it rains, and `node --test tests/shelter.test.js` |
 | Buttons on a phone that cover each other, or something only a keyboard can do | `node --test tests/touch.test.js`, and `node tools/check-touch.mjs`, which plays with a finger only |
 | Something on screen that is gone in one way of getting around, such as the small map in the drone: the drone is built on the photo mode, which hides everything that it doesn't name. Whatever is built on another mode goes through what that one hides | `node --test tests/drone-map.test.js tests/drone-top.test.js`. What the drone shows stands in one list in `src/play/drone.css` |

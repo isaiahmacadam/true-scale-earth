@@ -602,9 +602,22 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   on(day) { day = Math.floor(day); if (day === this.day) return false; this.day = day; table(day, 0, this.season.image.data); this.season.needsUpdate = true; this.litter.on(day); this.version = -1; this.fell = null; return true; }
 
   // what lies on the ground reaches further than the trees that are modelled, so it goes by steps of its own
-  fall(x, y) {
-    const f = this.fell, late = f && f[2] !== this.city.version; if (f && Math.hypot(x - f[0], y - f[1]) < STEP && !(late && ++this.wait > 40)) return; this.fell = [x, y, this.city.version]; this.wait = 0; const L = this.litter; L.begin(x, y);
-    if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1])); L.end();
+  fall(x, y, up = 0) {
+    const { city, litter, fell: f } = this, bridge = litter.any ? city.terrain.deck(x, y) : null, deck = bridge != null && up >= bridge - .3;
+    const changed = !f || litter.any && (f[3] !== city.roofVersion || f[4] !== deck);
+    if (changed || Math.hypot(x - f[0], y - f[1]) >= (this.checking ? AROUND / 2 : STEP) || (!this.checking && f[2] !== city.version && ++this.wait > 40)) {
+      this.fell = [x, y, city.version, city.roofVersion, deck]; this.wait = 0;
+      if (litter.any && (changed || !litter.cover || litter.cover.size > 65536)) litter.cover = new Map();
+      // A late roof or a change of level makes the old leaves unsafe until the whole map is ready.
+      if (changed) { U.uLitterAt.value.w &= ~1; litter.full = false; }
+      // Share the scratch buffer but keep the old coordinates with the old texture until the new one is ready.
+      const L = this.filling = this.draft ||= Object.create(litter); L.begin(x, y);
+      if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1]));
+      this.checking = L.full ? L.shelter(city, deck) : null;
+    }
+    if (!this.filling || this.checking && !this.checking.next().done) return;
+    const { x: a, y: b, full } = this.filling; litter.x = a; litter.y = b; litter.full = full;
+    this.filling = this.checking = null; litter.end();
   }
 
   get band() { return this.widthU ??= { value: SWAP }; }
@@ -660,7 +673,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
   }
 
   update(x, y, up = 0) {
-    this.fall(x, y); this.arrange(x, y);
+    this.fall(x, y, up); this.arrange(x, y);
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
     if (this.stocked !== this.near || this.level !== this.reach || !(Math.hypot(x - this.at[0], y - this.at[1], up - this.up) <= FAST)) this.back = this.hold = 0; this.level = this.reach;      // after a jump, a setting or other models everything is new, so the line stands where it belongs
     if (this.version !== this.city.version) this.first.instanceCount = 0; this.next = true; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
