@@ -562,7 +562,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
     return g;
   }
 
-  tileMesh(all, step = FINE) {                         // distance cards for one tile, places in steps of so many metres; `every` also shows the ones left out
+  tileMesh(all, step = FINE, order = true) {           // distance cards for one tile, places in steps of so many metres; order: false for a caller that puts them in order itself, then they stay as they come; `every` also shows the ones left out
     const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = this.group(at, dim);
     const bb = new THREE.Box3(), c = new THREE.Vector3();
     for (let o = 0; o < trees.length; o += 6) {
@@ -575,7 +575,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
       const v = as[1], s = as[2] % 2; dim[q] = Math.round(as[0] / ACROSS); dim[q + 1] = Math.round(v + (as[2] - s) * 8); dim[q + 2] = Math.round(s * 65535);
     }
     g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
-    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (order && this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far

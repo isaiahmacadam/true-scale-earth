@@ -4,8 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs'; import { readFile } from 'node:fs/promises'; import { gunzipSync } from 'node:zlib';
 import * as THREE from 'three'; import { ShaderLib } from 'three';
-import { cut, chart, houseMaterial, queue, roofs, sums, unpack, NAMES } from '../src/world/across.js';
-import { tight } from '../tools/tight.mjs';
+import { cut, chart, houseMaterial, queue, roofs, sums, unpack, woods, NAMES } from '../src/world/across.js';
+import { Trees } from '../src/world/trees.js'; import { tight } from '../tools/tight.mjs';
 import { farScene } from '../src/world/far.js';
 import { parse } from '../src/city/format.js';
 
@@ -47,4 +47,12 @@ test('no tree across the water is missing for a picture when fewer of them are t
   const first = (z) => Array.from({ length: N }, (_, i) => i).filter((i) => look[i] > 24).sort((a, b) => Math.abs(at[a * 4 + 2] / 10 - z) - Math.abs(at[b * 4 + 2] / 10 - z)).slice(0, 40);
   for (const [z, fov] of [[3200, 64], [3200, 64], [3200, 64], [3200, 72], [3200, 72], [3200, 80], [3200, 80], [3500, 80], [3500, 80], [3200, 64], [3200, 64]]) { const { n, drawn } = picture(z, fov); assert.equal(n[0], n[1], `the same trees in both looks, picture ${seen.length}`); for (const i of first(z)) assert.ok(drawn.has(i), `tree ${i} near the water is missing in picture ${seen.length}`); }
   assert.ok(Math.min(...seen) < Math.max(...seen) * .8, `fewer were drawn from further away: ${seen}`);
+});
+test('the woods across the water show the same trees wherever the game was when they arrived', () => {
+  const shown = (eye) => {
+    const trees = Object.assign(Object.create(Trees.prototype), { lots: new Set(), every: true, card: new THREE.BufferGeometry(), first: {}, farMat: new THREE.MeshStandardMaterial(), eye }), d = { txy: Int16Array.of(0, 1700, 0, 1900, 0, 2000), tz: Int16Array.of(20, 20, 20), th: Uint8Array.of(100, 24, 20), tr: Uint8Array.of(40, 20, 20), tk: Uint8Array.of(0, 0, 0) };
+    const [m] = woods(d, trees, new THREE.MeshStandardMaterial(), { value: 5, most: 1e6 }), camera = new THREE.PerspectiveCamera(64, 16 / 9, 1, 9e4); m.updateMatrixWorld(); camera.updateMatrixWorld(); m.onBeforeRender({ tall: 720, info: { render: { frame: 1 } } }, null, camera);
+    const { at_, dim_ } = m.geometry.attributes; return { n: m.geometry.instanceCount, trees: Array.from({ length: m.geometry.instanceCount }, (_, i) => [at_.array[i * 4 + 3] / 10, dim_.array[i * 4]]) };
+  };
+  const fresh = shown(null); assert.equal(fresh.n, 1); assert.ok(Math.abs(fresh.trees[0][0] - 25) < 6, 'the tall one'); for (const eye of [[0, 0], [0, 9000]]) assert.deepEqual(shown(eye), fresh, `as seen from ${eye}`);
 });
