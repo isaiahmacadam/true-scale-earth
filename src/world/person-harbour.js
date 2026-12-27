@@ -5,7 +5,7 @@ import { Library, layers } from './person-library.js';
 import { Batch } from './person-batch.js';
 import { carry, pose } from './person-motion.js';
 import { THINGS, carried, thing } from './person-things.js';
-import { borrow, rig } from './person-rig.js';
+import { borrow, buildRig, rig } from './person-rig.js';
 import { WEAR } from './figures.js';
 import { dateOf } from '../life/calendar.js';
 import { CLIPS } from '../life/gait.js';
@@ -110,16 +110,51 @@ function dressed(p,look){
   p.draw[4]=[shoes,old[2]&(WEAR.umbrella|WEAR.tote)?old[1]:extra,wear|old[2]&KEEP,old[3]];
   p.draw[5]=[p.draw[5][0],...cut];
 }
-export async function harbour(scene,renderer){
+export async function harbour(scene,renderer,light=false,camera){
   const [catalog,budget]=await Promise.all([json('./characters/catalog.json'),json('./people/load.json')]);
-  const maps=layers(budget.atOnce.computer),lib=new Library(maps,renderer,catalog);
-  const batch=new Batch(scene,maps),states=new WeakMap(),shown=new Set(),visit=Math.random()*2**32|0;
+  const maps=light?layers(Math.min(8,budget.atOnce.phone),256):layers(budget.atOnce.computer);
+  const lib=new Library(maps,renderer,catalog,light);
+  const batch=new Batch(scene,maps,light),states=new WeakMap(),shown=new Set(),visit=Math.random()*2**32|0;
+  if(light){
+    // Hold the file until its skeleton is ready. Yield between joints once this picture has spent its share.
+    lib.prepare=async(key,m)=>{
+      if(!key.endsWith('-motion'))return;
+      const person=catalog.find(c=>c.name+'-motion'===key);
+      if(typeof requestAnimationFrame==='undefined')return rig(m,person);
+      const work=buildRig(m,person);
+      while(!lib.closed){
+        await new Promise(requestAnimationFrame);
+        const until=performance.now()+1.5;
+        while(!lib.closed){
+          if(work.next().done)return;
+          if(performance.now()>=until)break;
+        }
+      }
+    };
+    const mesh=batch.mesh;
+    lib.close=()=>{
+      if(lib.closed)return;
+      lib.closed=true;
+      renderer?.domElement.removeEventListener('webglcontextlost',lib.close);
+      mesh.removeFromParent();batch.geo.dispose();mesh.material.dispose();mesh.customDepthMaterial.dispose();
+      maps.dispose();batch.table.dispose();lib.files.clear();lib.resident.clear();lib.cachedBytes=0;lib.begin();
+      for(const s of batch.slots)s.owner=s.held=s.model=null;
+      shown.clear();
+    };
+    renderer?.domElement.addEventListener('webglcontextlost',lib.close,{once:true});
+    if(camera){
+      try { await batch.warm(renderer,camera,scene); }
+      catch(e){lib.close();throw e}
+    }
+  }
   // Whoever has to hurry runs like one of our runners. Their movement comes along as soon as somebody near walks.
   const runner=[false,true].map(woman=>catalog.find(c=>c.run&&c.woman===woman&&c.build==='slender')||catalog.find(c=>c.run&&c.woman===woman));
   return {batch,lib,states,draw(list,people={time:0},small,most,near){
+    this.near=this.mid=0;
+    if(lib.closed)return shown;
+    if(light)most=[Math.min(2,most[0]),Math.min(6,most[1])];
     batch.begin();lib.begin();shown.clear();
     const T=people.terrain,ground=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return Math.abs(g-z)<.32?g:z}:undefined;
-    this.near=this.mid=0;
     // Everybody is somebody well before they come close
     const want=list.filter(p=>p.seen&&p.d<160).sort((a,b)=>a.d-b.d);
     const used=new Map(),count=s=>{const f=face(s.person);used.set(f,(used.get(f)||0)+1);used.set(s.id,1)};
@@ -157,15 +192,16 @@ export async function harbour(scene,renderer){
         level='far';slot=-1;shape=lib.need(key+'far');
       }
       if(!shape||!motion)continue;
+      const kind=carried(p),what=THINGS[kind],held=what&&thing(kind,p.tone2?.[1]??0x33363b);
+      if(light&&held&&!batch.fits(shape,held))continue;
       const row=batch.put(level,p,shape,variant);
       if(row===undefined)continue;
       if(level!=='far')this[level]++;
-      const kind=carried(p),what=THINGS[kind];
       const lend=R=>{const r=runner[+person.woman],m=r&&lib.need(r.name+'-motion');if(m)borrow(R,rig(m,r))};
       if(CLIPS[p.clip]?.seat)s.perch=perch(p,people.seats,ground,s.perch);
       pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend,thing:what,shape});
       if(what){
-        const own=batch.put('far',s.holds||=({}),thing(kind,p.tone2?.[1]??0x33363b),0);
+        const own=batch.put('far',s.holds||=({}),held,0);
         if(own!==undefined)carry(batch.table.image.data,own,row,what);
       }
       shown.add(p);

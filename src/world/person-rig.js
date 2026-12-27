@@ -3,6 +3,8 @@
 // Two bones that hang together share one point that stays in place for both, so the joints can be found again, to a tenth of a millimetre.
 // With them a movement can be changed: longer strides, a foot that stays where it stands, or the run of somebody else.
 // They look along +z, y is up, their left hand is at +x.
+import { whole } from '../core/bits.js';
+
 const { hypot, atan2, sin, cos, min, max, abs, round } = Math;
 export const BONES = 35, PELVIS = 0, SPINE = 1, CHEST = 3, NECK = 4, HEAD = 5, ARMS = [7, 21], LEGS = [17, 31];      // left, right. A leg is thigh, calf, foot, toes; an arm collarbone, upper arm, forearm, hand, fingers
 export const PARENT = [-1, -1, 1, 2, 3, 4, 5, 3, 7, 8, 9, 10, 11, 10, 13, 10, 15, 0, 17, 18, 19, 3, 21, 22, 23, 24, 25, 24, 27, 24, 29, 0, 31, 32, 33];
@@ -84,13 +86,25 @@ function mean(t) { const m = new Float32Array(BONES * 4); for (let i = 0; i < t.
 
 const known = new WeakMap();
 // motion: a decoded file of person-library.js. person: their line in catalog.json
-export function rig(motion, person) {
-  let R = known.get(motion); if (R) return R; const all = [motion.move, motion.idle, motion.walk].filter(Boolean), joint = Array.from({ length: BONES }, () => [0, 0, 0]);
-  for (let j = 0; j < BONES; j++) if (PARENT[j] >= 0 && !HINGE[j]) joint[j] = shared(all, j, PARENT[j], j === 6 ? joint[5] : [0, 0, 0], j === 6 ? 1e-3 : 1e-8, joint[PARENT[j]]);
-  for (const j in HINGE) { const [a, b] = HINGE[j].map((k) => joint[k]); joint[j] = shared(all, +j, PARENT[j], a.map((v, k) => (v + b[k]) / 2), 1e-5); }
-  ARMS.forEach((g, i) => HAND.forEach((o, n) => { const j = g + 4 + n, near = o.map((v, k) => joint[g + 3][k] + (i && !k ? -v : v)), at = shared(all, j, PARENT[j], near, 1e-5); joint[j] = far(at, near) < .025 ? at : near; }));
+export function rig(motion, person) { return known.get(motion) || whole(buildRig(motion, person)); }
+
+// Stop between joints on a phone. Only the finished skeleton is shared with the poses.
+export function* buildRig(motion, person) {
+  const all = [motion.move, motion.idle, motion.walk].filter(Boolean), joint = Array.from({ length: BONES }, () => [0, 0, 0]);
+  for (let j = 0; j < BONES; j++) if (PARENT[j] >= 0 && !HINGE[j]) {
+    joint[j] = shared(all, j, PARENT[j], j === 6 ? joint[5] : [0, 0, 0], j === 6 ? 1e-3 : 1e-8, joint[PARENT[j]]);
+    yield;
+  }
+  for (const j in HINGE) {
+    const [a, b] = HINGE[j].map((k) => joint[k]); joint[j] = shared(all, +j, PARENT[j], a.map((v, k) => (v + b[k]) / 2), 1e-5);
+    yield;
+  }
+  for (const [i, g] of ARMS.entries()) for (const [n, o] of HAND.entries()) {
+    const j = g + 4 + n, near = o.map((v, k) => joint[g + 3][k] + (i && !k ? -v : v)), at = shared(all, j, PARENT[j], near, 1e-5); joint[j] = far(at, near) < .025 ? at : near;
+    yield;
+  }
   joint[PELVIS] = joint[17].map((v, k) => (v + joint[31][k]) / 2); joint[SPINE] = joint[2].slice();
-  R = { joint, low: LEGS.map((g) => joint[g + 2][1]), foot: LEGS.map((g) => [[0, -joint[g + 2][1], HEELBONE], joint[g + 3].map((v, k) => v - joint[g + 2][k])]), long: LEGS.map((g) => [far(joint[g], joint[g + 1]), far(joint[g + 1], joint[g + 2])]) };
+  const R = { joint, low: LEGS.map((g) => joint[g + 2][1]), foot: LEGS.map((g) => [[0, -joint[g + 2][1], HEELBONE], joint[g + 3].map((v, k) => v - joint[g + 2][k])]), long: LEGS.map((g) => [far(joint[g], joint[g + 1]), far(joint[g + 1], joint[g + 2])]) };
   const main = gait(R, track(motion.move, joint, person.run ? 5 : 3), person.speed), idle = track(motion.idle, joint, 1); idle.stand = LEGS.map((g, side) => sole(R, side, ankle(R, idle, 0, side), idle.q, (g + 2) * 4, {}));
   Object.assign(R, { idle, walk: person.run ? gait(R, track(motion.walk, joint, 1), motion.walk.speed) : main, run: person.run ? main : null }); known.set(motion, R); return R;
 }

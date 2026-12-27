@@ -138,11 +138,17 @@ class Crowd {
 // On computers the people of person-harbour.js take over up to 70 m away, and these figures wear their colours beyond. A build with VITE_PEOPLE=old and the
 // address with ?person=old keep the crowd from before, to compare.
 const CAST = import.meta.env?.VITE_PEOPLE !== 'old';
+export function peopleMode(phone, option, testSite = import.meta.env?.TEST_SITE) {
+  if (phone) return testSite && (!option || option === 'light') ? 'light' : 'old';
+  return option ? 'old' : 'desktop';
+}
 const NEAR = 11, SHADOW = 38;                            // metres
 export class Figures {
+  shownNew = 0;
+  peopleMode = 'old';
   // most: how many people may be drawn in the near and the middle version
-  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
-    if (new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
+  constructor(scene, parts, people) { this.people = people; this.city = parts?.man?.id; this.phone = parts?.phone; this.camera = parts?.camera; this.canStream = parts?.canStreamPeople; this.renderer = parts?.renderer; this.most = [6, 34]; this.ready = import('./bodies.js').then(async ({ body, shaping, unpack }) => { await unpack(); await gently(T.work); uBones.value = tex(); const mat = material(), far = await gently(shaping(2)), close = await gently(shaping(0)), middle = await gently(shaping(1)); this.near = new Crowd(scene, close, mat, 8); this.mid = new Crowd(scene, middle, mat, 60); this.far = new Crowd(scene, far, mat, 260); this.cast = new Crowd(scene, far.clone(), mat, 60, shadowMaterial());
+    if (!this.phone && new URLSearchParams(globalThis.location?.search).get('person') === 'new') {
       const { runner } = await import('./person.js');
       this.runner = await runner(scene, Crowd, POSE, uBones, shadowMaterial());
     }
@@ -154,12 +160,14 @@ export class Figures {
     // Keep the old guest and the mobile and recovery paths independent of the desktop cast.
     if (CAST && people && this.city === 'vancouver' && !this.requested && this.canStream?.()) {
       this.requested = true;
-      const option = new URLSearchParams(location.search).get('person');
-      if (!option)
-        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer)).then(h => { this.harbour = h; })
+      const mode = peopleMode(this.phone, new URLSearchParams(location.search).get('person'));
+      if (mode !== 'old')
+        import('./person-harbour.js').then(m => m.harbour(near.m.parent, this.renderer, mode === 'light', this.camera)).then(h => { this.harbour = h; })
           .catch(e => console.warn('Using the original crowd', e));
     }
     const replaced = this.harbour?.draw(list, people, small, this.most, NEAR);
+    this.shownNew = replaced?.size || 0;
+    this.peopleMode = this.harbour && !this.harbour.lib.closed ? (this.phone ? 'light' : 'desktop') : 'old';
     const guest = this.runner?.(list, small, NEAR, this.most);
     for (const p of list) { if (p === guest || replaced?.has(p)) continue; if (p.d < SHADOW) cast.put(p); if (!p.seen) continue; if (p.d < this.close && (near.n + (this.harbour?.near || 0) < this.most[0] || this.close > NEAR) && near.put(p)) continue; if (p.d < small && mid.n + (this.harbour?.mid || 0) < this.most[1]) mid.put(p); else far.put(p); }
     cast.close = cast.n; for (const c of [near, mid, far, cast]) c.end(); cast.g.instanceCount = 0;
