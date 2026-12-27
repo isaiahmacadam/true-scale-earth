@@ -18,7 +18,7 @@ const hook = registerHooks({ load(url, context, next) {
     .replace('this.map = leafTexture()', 'this.map = new THREE.Texture()')
     .replace('VARIANTS.map(([k, s]) => model(k, s))', 'VARIANTS.map(() => ({ leaf: new THREE.BufferGeometry(), wood: new THREE.BufferGeometry(), fine: new THREE.BufferGeometry() }))')
     .replace('this.bake(renderer, models);', 'this.atlas = this.atlasN = new THREE.Texture();')
-    .replace('new Litter()', 'null') + `
+    .replace(/new Litter\((?:false)?\)/, 'null') + `
       export const hooks = new WeakMap();
       function patch(m, h) { hooks.set(m, h); return shared(m, h); }`;
   return file;
@@ -83,7 +83,7 @@ function change(trees) {
   const branch = take(parts[1].vertexShader, /(vBranch = [^;]+;)/);
   const woodTest = take(parts[1].fragmentShader, /(if \(vFade < 1\. && treeDot[^;]+;)/);
   const twig = take(parts[2].fragmentShader, /diffuseColor\.a \*= (treeDot\([^;]+;)/);
-  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_');
+  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_', 'con', 'vNow', 'steep_', 'pic_');
   const takeUp = rule(`${bonus[0]} ${opening[0]} return take_;`, 'vFade', 'lf_', 'pick', 'cameraPosition', 'tone', 'instanceMatrix');
   const left = rule(`${bonus[0]} ${leaving[0]} return vFade;`, 'vFade', 'lf_', 'is_', 'to_');
   const gain = take(parts[2].vertexShader, /(if \(vFade > 0\. && vFade < 1\.\) {\s*vFade \+= treeExtra[^}]+})/);
@@ -106,8 +106,8 @@ function change(trees) {
     incoming,
     twig: rule(`${bonus[0]} ${ramp[2]} ${gain} return ${twig}`, 'vFade', 'turn'),
     wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'turn', 'vFade'),
-    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, left(f, full, [0], [0, 0]), up, base),
-    picture: (f, con = 0, up = 0, leaf = 1) => +pictureAt(0, 12, 4, 0, 0, leaf, left(f, leaf, [con], [0, up]), .8, .3),
+    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, left(f, full, [0], [0, 0]), up, base, 0, [full], 0, [0, 0, 0, 1]),
+    picture: (f, con = 0, up = 0, leaf = 1, opacity = .7, steep = 0) => +pictureAt(0, 12, 4, 0, 0, leaf, left(f, leaf, [con], [0, up]), .8, .3, con, [leaf], steep, [0, 0, 0, opacity]),
   };
 }
 
@@ -147,7 +147,7 @@ for (const [fine, samples, name] of [[false, 1, 'one sample'], [false, 4, 'four 
   });
 }
 
-test('both forms get the same overlap and keep the ends fixed at every angle', () => {
+test('the sprays and the edges of the picture get the same overlap and keep the ends fixed at every angle', () => {
   const { incoming, picture, twig } = change(make(true));
   for (const leaf of [0, .5, 1]) for (const con of [0, 1]) for (const degrees of [0, 40, 60, 82, 90]) {
     const up = Math.sin(degrees * Math.PI / 180);
@@ -163,6 +163,29 @@ test('both forms get the same overlap and keep the ends fixed at every angle', (
       if (degrees >= 82 && con) assert.ok(a - f < .001);
       if (!con && leaf === 1) assert.ok(Math.abs(a - f - f * (1 - f) * .4) < 1e-10);
       last = a; left = b;
+    }
+  }
+});
+
+test('a leafy picture keeps its dense middle while the first sprays arrive', () => {
+  for (const [fine, samples] of [[false, 1], [false, 4], [true, 4]]) {
+    const { picture } = change(make(fine, samples));
+    for (const con of [0, 1]) for (const leaf of [0, .5, 1]) for (const steep of [0, 1]) {
+      let previous = 1;
+      for (let i = 0; i <= 100; i++) {
+        const f = i / 100, at = opacity => picture(f, con, steep, leaf, opacity, steep);
+        const edge = at(.7), middle = at(.95);
+        assert.ok(edge <= middle && middle <= previous && middle >= 0);
+        assert.ok(Math.abs(at(.825) - (edge + middle) / 2) < 1e-10);
+        if (con || !leaf) assert.equal(middle, edge);
+        else {
+          const held = Math.min(1, edge / .6);
+          assert.ok(Math.abs(middle - edge - (held - edge) * leaf * (steep ? .25 : 1)) < 1e-10);
+          if (!steep && leaf === 1 && f <= .5) assert.equal(middle, 1, `gap at ${i}%`);
+        }
+        previous = middle;
+      }
+      assert.equal(previous, 0);
     }
   }
 });
@@ -277,7 +300,7 @@ test('all four corners of each real spray change together, without a screen patt
 // Let the real clock and both vertex programs carry the eye past one tree.
 function ride(reach, fps) {
   const trees = make(reach >= 49), { model, card, wood, bark } = change(trees);
-  Object.assign(trees, { stocked: trees.near, edge: reach, ready: reach + 5, up: 2 });
+  Object.assign(trees, { stocked: trees.near, level: trees.reach, edge: reach, ready: reach + 5, up: 2 });
   let time = 0, eye = [0, 2, -4];
   const move = (x, up = 2) => {
     trees.at = [x, 4]; trees.up = up; eye = [x, up, -4]; U.uTime.value = time++ / fps;
@@ -298,7 +321,7 @@ function ride(reach, fps) {
 test('the change takes a fifth of a second either way, from walking to flying', () => {
   const before = U.uTime.value;
   try {
-    for (const fps of [20, 60]) for (const reach of [26.04, 32.86, 49.6, 165]) {
+    for (const fps of [20, 60]) for (const reach of [26.04, 32.86, 49.6, 62, 165]) {
       for (const kmh of [6, 25, 40, 92, 200]) for (const way of [-1, 1]) {
         const { move, at } = ride(reach, fps), speed = kmh / 3.6;
         const band = Math.min(Math.max(14, speed / 2), Math.max(14, reach - 13), .7 * reach);
@@ -479,65 +502,57 @@ function fingerprint(mat) {
   return createHash('sha256').update(JSON.stringify(text)).digest('hex').slice(0, 20);
 }
 
-test('High keeps the two stages of 7 m each, at any speed, including a change of level mid-ride', () => {
+test('High keeps the same timing, sprays and depth passes when the level changes mid-ride', () => {
   const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-  assert.match(main, /function applyQuality\([^]*?quality = pace\.name;[^]*?trees\.wantHigh = quality === 'high';/);
+  assert.match(main, /function applyQuality\([^]*?quality = pace\.name;[^]*?trees\.reach = [^;]*q\.reach;[^]*?trees\.version = -1;/);
+  assert.doesNotMatch(main, /trees\.wantHigh/);
   assert.match(main, /high: \{[^{}]*\breach: 1,/);
   const before = U.uTime.value;
   try {
     for (const fine of [false, true]) {
-      const trees = make(fine), root = new Float32Array([55.013, 3.174, 2.015, 12, 4, 8]), tile = trees.tileMesh(root), shore = cards(trees);
+      const trees = make(fine), root = new Float32Array([53.013, 3.174, 2.015, 12, 4, 8]), tile = trees.tileMesh(root), shore = cards(trees);
       trees.tileMesh(new Float32Array([47, 0, 2, 12, 4, 0, 48, 0, 2, 12, 4, 0, 49, 0, 2, 12, 4, 0]));
       const group = trees.near[trees.variant(root[0], root[1], root[5], 3)], [leaf, wood, twigs] = group.map(p => p.m);
       const parts = [leaf.material, wood.material, twigs.material, tile.material];
       const all = [...parts, leaf.children[0].material, tile.children[0].material, shore, cover(shore)];
-      const keys = () => all.map(m => m.customProgramCacheKey()), initial = keys(), adaptive = parts.map(fingerprint);
+      const keys = () => all.map(m => m.customProgramCacheKey()), initial = keys(), programs = parts.map(fingerprint);
+      assert.equal(leaf.material.userData.holes, true);
       Object.assign(trees, { city: { near: () => [{ trees: root }], version: 2 }, fall() {}, shade: { update() {}, look() {} } });
       const move = x => { U.uTime.value += .05; trees.within(x, 0, 2); };
       for (let i = 40; i >= 0; i--) move(-79 * .05 * i);
       assert.ok(trees.band.value > 39);
-      const high = [fine ? '40978b98b3628c7ce85a' : '50cdf7a0a514e7ff75f1', '9e4ffdca296e31367f69', 'a4fcd42cf020643a470b', trees.counts ? '766a4179400b03f72e3e' : '884232bb47014b9498ed'];
-      for (const want of [true, false, true, false]) {
+      for (const reach of [.8, 1, .8, 1]) {
         const versions = all.map(m => m.version);
-        trees.wantHigh = want;
-        // A draw before the next update must still see the previous set, including its first depth pass.
-        assert.deepEqual(parts.map(fingerprint), want ? adaptive : high);
+        trees.reach = reach; trees.version = -1;
+        assert.deepEqual(parts.map(fingerprint), programs);
         trees.first.instanceCount = 1;
         move(0);
         assert.equal(trees.first.instanceCount, 0);
-        assert.deepEqual(parts.map(fingerprint), want ? high : adaptive);
-        assert.equal(trees.reachU.value, 62);
-        assert.equal(trees.band.value, 14);
-        assert.deepEqual(trees.motion.value.toArray(), [1, 0]);
+        assert.deepEqual(parts.map(fingerprint), programs);
+        assert.deepEqual(keys(), initial);
+        assert.deepEqual(all.map(m => m.version), versions);
+        assert.equal(trees.reachU.value, 62 * reach);
+        assert.ok(trees.band.value > 14);
         assert.equal(wood.count, 1);
-        const seed = trees.seed(root[0], root[1]), tone = group[1].tone.array.slice(0, 4);
-        if (want) assert.deepEqual(tone, new Float32Array([seed, 0, 0, 1]));
-        else assert.deepEqual(tone.slice(1), new Float32Array([55, 2, -3.16]));
+        const tone = group[1].tone.array.slice(0, 4);
+        assert.deepEqual(tone.slice(1), new Float32Array([53, 2, -3.16]));
         for (const [i, mat] of all.entries()) {
-          assert.ok(mat.version > versions[i]);
-          assert.equal(mat.customProgramCacheKey() !== initial[i], want);
           const s = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} };
           mat.onBeforeCompile(s);
-          assert.equal(s.vertexShader.includes('treeShare('), !want);
-          assert.equal(s.fragmentShader.includes('treeDot('), !want);
+          assert.ok(s.vertexShader.includes('treeShare('));
+          assert.ok(s.fragmentShader.includes('treeDot('));
           assert.equal(s.vertexShader.startsWith('invariant gl_Position;'), trees.counts && [3, 5, 6, 7].includes(i));
-          assert.equal(s.uniforms.uTreeNear.value, i < 6 ? 62 : 0);
+          assert.equal(s.uniforms.uTreeNear.value, i < 6 ? 62 * reach : 0);
         }
-        if (want) {
-          const weight = mat => rule('return ' + hooks.get(mat).vMain.match(/vFade = (1\. - smoothstep[^;]+;)/)[1], 'cameraPosition', 'ip_', 'uTreeNear');
-          const leaves = weight(leaf.material), branches = weight(twigs.material);
-          for (const [d, a, b] of [[62, 0, 0], [58.5, .5, 0], [55, 1, 0], [51.5, 1, .5], [48, 1, 1]]) {
-            assert.equal(leaves([0, 0, d], [0, 0, 0], 62), a);
-            assert.equal(branches([0, 0, d], [0, 0, 0], 62), b);
-          }
-          trees.nearest(0, 0, 2, 62);
-          assert.equal(trees.first.instanceCount, trees.counts ? 0 : 2, 'only the pictures beyond 48 m');
+        trees.nearest(0, 0, 2, 62 * reach);
+        assert.equal(trees.first.instanceCount, trees.counts ? 0 : 4, 'the wide change needs all four pictures');
+        // Fly out and back at 80 m/s, renewing the list after each draw.
+        for (let i = 1; i <= 40; i++) {
+          const x = (i <= 20 ? i : 40 - i) * 4;
+          move(x); trees.update(x, 0, 2);
         }
-        for (let i = 1; i <= 40; i++) move(i * 79 * .05);
-        assert.equal(trees.reachU.value, 62);
-        if (want) assert.equal(trees.band.value, 14);
-        else assert.ok(trees.band.value > 39);
-        trees.update(0, 0, 2);
+        assert.equal(trees.reachU.value, 62 * reach);
+        assert.ok(trees.band.value > (reach === 1 ? 39 : 34));
       }
     }
   } finally { U.uTime.value = before; }
