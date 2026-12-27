@@ -58,6 +58,7 @@ The checks stop anything over these limits, for the whole view and not only for 
 | Memory used by the program | 350 MB | 350 MB | 326 MB |
 | Pictures on the graphics card | | 165 MB | 154 MB |
 | Shapes, pictures and program together | | 690 MB | 669 MB |
+| Colours and surfaces that all shapes share | 8,750 | 8,750 | see the line "colours that all shapes share" in `npm run speed` |
 | Download before you can ride | 6 MB | 6 MB | 4.8 MB |
 | Picture textures of the people, on the graphics card | 64 MB | 16 MB | 2.1 MB, for a guest on computers |
 | Program at the start, compressed | 450 KB | 450 KB | 432 KB |
@@ -66,6 +67,8 @@ The checks stop anything over these limits, for the whole view and not only for 
 | One landmark | 160,000 triangles, 16 draw calls, 15 KB | the same | see the line "landmarks" in `npm run check` |
 
 `npm run speed` rides a fixed route of ten places and looks in four directions at each. It counts, because the free machines that run the checks have no graphics card.
+
+**Colours and surfaces:** all shapes share one list, and it has room for 9,216. Every new mix of colour, roughness, metal, glow and finish takes a place in it. When the list is full, a new mix gets the nearest one that is there, so a wall may show a slightly different colour. Use a colour again where it is truly the same, and don't vary one by chance for every single thing. This limit goes up only when the list itself gets longer.
 
 **Frame rate** has to be measured by you: run `npm run speed -- --fps` on main and on your change, on the same computer, and put both results in the pull request. Your change may cost at most 5%. In the game itself, pick Unlocked under Frame rate first: everybody begins with an even 30, and that hides a difference. On a phone, use "Show the frame rate" under More in Settings, which also says how many ms the graphics take.
 
