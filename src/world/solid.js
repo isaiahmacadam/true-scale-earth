@@ -126,6 +126,17 @@ export class Solid {
     }
     this.local = { x, y, walls }; return walls;
   }
+  // A place to stand needs the same room as a walker. Check before placing someone:
+  // right on the line there is no direction in which to push them clear.
+  atWall(x, y, z) {
+    for (const w of this.playerWalls(x, y)) {
+      if (w.kind === 3 || w.top < z + .35 || w.bot > z + 1.6) continue;
+      const dx = w.bx - w.ax, dy = w.by - w.ay, u = x - w.ax, v = y - w.ay;
+      const t = Math.max(0, Math.min(1, (u * dx + v * dy) / (dx * dx + dy * dy || 1)));
+      if (Math.hypot(u - t * dx, v - t * dy) < .34 - 1e-5) return true;
+    }
+    return false;
+  }
   // A single look covers the rotor, wing tips and floats for several steps. The points
   // within ten metres of this height share the same walls and candidate roof planes.
   airspace(x, y, z, reach = 2) {

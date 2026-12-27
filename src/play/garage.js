@@ -71,6 +71,6 @@ export class Garage {
   // the walker stands to the left of the ride, or to its right if something is in the way there
   aside() {
     const r = this.rider, c = Math.cos(r.a), s = Math.sin(r.a);
-    for (const o of [.75, -.75]) { const x = r.x - s * o, y = r.y + c * o; if (Math.abs(r.t.surface(x, y, r.floor + .6) - r.floor) < .5 && Math.hypot(...r.collide(x, y, .34)) < .05) { r.x = x; r.y = y; return; } }
+    for (const o of [.75, -.75]) { const x = r.x - s * o, y = r.y + c * o, z = r.t.surface(x, y, r.floor + .6); if (Math.abs(z - r.floor) < .5 && !r.city.atWall?.(x, y, Math.max(r.feet(), z)) && Math.hypot(...r.collide(x, y, .34)) < .05) { r.x = x; r.y = y; return; } }
   }
 }
