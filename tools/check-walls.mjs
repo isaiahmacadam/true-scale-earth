@@ -2,7 +2,7 @@
 // Finds missing walls in the hand-made models: places where somebody on foot or in the seaplane looks into the inside of a
 // building, because the piece that should close the building there is missing. Of a closed building one ever only sees one
 // side of each surface. Where both sides show, there is an opening. Thin sheets that are meant to be seen
-// from both sides count too, so each model has its own allowance in cities/<city>/open-backs.json, with the reason.
+// from both sides count too, so a few models have a documented allowance in cities/<city>/open-backs.json, with the reason.
 // usage: node tools/check-walls.mjs [city] [model...]        SHOW=20 lists more places
 import * as THREE from 'three'; import { existsSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
 import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Patches } from '../src/city/patches.js'; import { Site } from '../src/world/site.js'; import { passing } from '../src/world/later.js';
@@ -57,8 +57,8 @@ export async function checkWalls(city = 'vancouver', only = []) {
     }
     out.push({ name: l.name, area: [...spots.values()].reduce((q, w) => q + w.area, 0), spots: [...spots.values()].sort((x, y) => y.area - x.area) });
   }
-  const file = new URL(`cities/${city}/open-backs.json`, root), known = existsSync(file) ? JSON.parse(readFileSync(file)).models : {}; for (const r of out) r.may = known[r.name]?.area ?? 25;
+  const file = new URL(`cities/${city}/open-backs.json`, root), known = existsSync(file) ? JSON.parse(readFileSync(file)).models : {}; for (const r of out) r.may = known[r.name]?.area ?? 0;
   return out.sort((x, y) => y.area - x.area);
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] || '').href) for (const r of await checkWalls(process.argv[2], process.argv.slice(3))) if (r.area > 1) { console.log(`${r.name}: ${r.area.toFixed(1)} m2, ${r.area > r.may ? 'MORE than' : 'at most'} ${r.may}`); for (const w of r.spots.slice(0, +process.env.SHOW || 5)) if (w.area > .5) console.log(`   ${w.at.map((q) => q.toFixed(1)).join(', ')}   ${w.area.toFixed(1)} m2, faces ${w.n.map((q) => q.toFixed(1)).join(' ')}, seen from ${w.eye.map((q) => q.toFixed(1)).join(', ')}`); }
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) for (const r of await checkWalls(process.argv[2], process.argv.slice(3))) if (r.area > 0) { if (r.area > r.may) process.exitCode = 1; console.log(`${r.name}: ${r.area.toFixed(1)} m2, ${r.area > r.may ? 'MORE than' : 'at most'} ${r.may}`); for (const w of r.spots.slice(0, +process.env.SHOW || 5)) console.log(`   ${w.at.map((q) => q.toFixed(1)).join(', ')}   ${w.area.toFixed(1)} m2, faces ${w.n.map((q) => q.toFixed(1)).join(' ')}, seen from ${w.eye.map((q) => q.toFixed(1)).join(', ')}`); }

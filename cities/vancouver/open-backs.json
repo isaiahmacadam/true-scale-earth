@@ -1,5 +1,18 @@
 {
- "_help": "For tools/check-walls.mjs: upright surfaces that show both their sides, in square metres, because they are meant to be open. A model that is not named here may have 25. More than that is usually a missing wall: close it, or name the model here with the reason.",
+ "_help": "Legacy check-walls.mjs counts upright surfaces seen from both sides, including screens. No allowance for unlisted models. These totals never excuse a sight line in check-buildings.mjs.",
+ "openings": {
+  "waterfront-station/inside": [
+   {"name":"Cordova Street 1","a":[657.8684,117.99173,13.4],"b":[659.70799,116.15436,13.4],"high":2.7,"why":"Walkable doorway in rooms/waterfront-station.js, at the open leaves"},
+   {"name":"Cordova Street 2","a":[660.6728,115.19071,13.4],"b":[662.51239,113.35334,13.4],"high":2.7,"why":"Walkable doorway in rooms/waterfront-station.js, at the open leaves"},
+   {"name":"Cordova Street 3","a":[663.47721,112.38968,13.4],"b":[665.31679,110.55231,13.4],"high":2.7,"why":"Walkable doorway in rooms/waterfront-station.js, at the open leaves"},
+   {"name":"East exit","a":[710.38198,80.6926,13.4],"b":[712.29002,82.60294,13.4],"high":2.6,"why":"Walkable doorway in rooms/waterfront-station.js, at the open leaves"},
+   {"name":"SeaBus passage","a":[695.11741,157.9904,13.4],"b":[691.54496,160.19894,13.4],"high":3,"why":"Exit to the covered walkway in the station plan, ANNEX side 4"}
+  ],
+  "central-library": [
+   {"name":"South end","a":[380.17936,-584.3973,27.02],"b":[382.30558,-587.05045,27.02],"high":3,"why":"Open centre of the public passage portal in models/central-library.js"},
+   {"name":"North end","a":[432.58478,-537.26689,27.02],"b":[430.56027,-534.53534,27.02],"high":3,"why":"Open centre of the public passage portal in models/central-library.js"}
+  ]
+ },
  "_slits_help": "For tools/check-slits.mjs: narrow slits between two walls that are left in a model. A model that is not named here may have none. Granville Bridge: beams of two channels with plates between them, and two letters of its sign.",
  "_slits": { "robson-square": 4, "science-world": 4, "the-post": 4, "victory-square": 3, "canada-place": 2, "cruise-ship": 1, "scooped-tower": 1, "granville-bridge": 12 },
  "_below_help": "For tools/check-below.mjs, which looks for beams that come out from under a bridge: models that stand beside a raised street or cross it, and carry nothing of it.",

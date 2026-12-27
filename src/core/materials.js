@@ -319,7 +319,10 @@ export function facadeMaterial(boxes = false) {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }), {
     key: boxes ? 'facadebox' : 'facade', shadowAt: 'vW + (N.y > .5 ? vec3(0., .9, 0.) : N * 3.4)',
     vPars: `attribute vec4 ${boxes ? 'at, dim, lid' : 'fac'}, sty, tint; varying vec4 vF; flat varying vec4 vS; varying vec4 vC;`,
-    vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5; vec3 q_ = position * dim.xyz; transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, normal.y, ca_ * normal.z - sa_ * normal.x);
+    vMain: `${boxes ? `float ca_ = cos(at.w), sa_ = sin(at.w), wide_ = abs(normal.x) > .5 ? dim.z : dim.x; bool top_ = normal.y > .5, below_ = top_ && cameraPosition.y < at.y; vec3 q_ = position * dim.xyz;
+      // From under a raised box its roof is hidden. Use those same two triangles for the underside, with the winding reversed.
+      if (below_) { q_.x = -q_.x; q_.y = 0.; }
+      transformed = vec3(ca_ * q_.x + sa_ * q_.z, q_.y, ca_ * q_.z - sa_ * q_.x) + at.xyz; objectNormal = vec3(ca_ * normal.x + sa_ * normal.z, below_ ? -1. : normal.y, ca_ * normal.z - sa_ * normal.x);
       vec4 fac = top_ ? vec4(0.) : vec4((dot(position, vec3(normal.z, 0., -normal.x)) + .5) * wide_, q_.y - dim.w, wide_, dim.y - dim.w), hue_ = top_ ? lid : tint;` : 'vec4 hue_ = tint;'}
       vF = ${boxes ? 'fac' : `fac * .01 - vec4(0., ${f(BELOW)}, 0., 0.)`}; vS = sty; vC = vec4(max(pow(hue_.rgb / 255., vec3(2.2)), vec3(.02)), hue_.a / 255.);`,
     fPars: FACADE_PARS, fColor: facade(boxes ? '' : ROOMS),
