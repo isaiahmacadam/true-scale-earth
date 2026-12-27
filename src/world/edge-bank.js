@@ -68,7 +68,8 @@ export function edgeBank(man, terrain, early, land, across) {
     let start = -1;
     for (let i = 0; i < top.length; i++) {
       const h = i + 1 < top.length && !covered(ox + dx * (i + .5), oy + dy * (i + .5)) ? height(i + .005) : sea;
-      if (h > low[i]) {
+      // A sea-level entry in the Float32 outline can round down below sea.
+      if (h > sea && h > low[i]) {
         top[i] = Math.max(top[i], h + KERB);
         if (start < 0) start = i;
       } else if (start >= 0) {

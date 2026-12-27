@@ -38,6 +38,17 @@ test('water, the shore with its own wall and a higher outside slope are left fre
   assert.equal(high.geometry.index.count, 0);
 });
 
+test('the sea and the excluded harbour stay clear even when the stored sea level rounds down', () => {
+  const land = rim(() => -1), inside = rim(() => 4);
+  assert.ok(Math.fround(city.seaLevel) < city.seaLevel);
+  const wet = edgeBank(city, { ground: () => city.seaLevel }, inside, land);
+  assert.equal(wet.geometry.index.count, 0);
+  const shore = edgeBank(city, { ground }, inside, land, city.extent);
+  assert.equal(shore.geometry.index.count, 0);
+  const dry = edgeBank(city, { ground: () => 4 }, inside, land);
+  assert.ok(sees(dry, 0, 51, 2, 0, -1));
+});
+
 test('even a house right beside the map keeps its outer wall in front of the bank', () => {
   const bank = sample(), house = new THREE.Mesh(new THREE.BoxGeometry(6, 8, 4));
   house.position.set(4, 9, 52); house.updateMatrixWorld();
