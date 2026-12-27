@@ -26,6 +26,15 @@ test('blades stand on every lawn in view, at its height, and only near the eye',
 });
 test('fewer blades are left further away, so that a lawn costs little', () => { assert.equal(share(1), 1); assert.ok(share(6.5) < .4 && share(14) < .13); });
 test('a phone draws half as many blades', () => { const n = (low) => new Lawn(new THREE.Scene(), city, T, low).rings[0].g.drawRange.count; assert.ok(n(true) < n(false) * .55); });
+test('blades and flowers know where the trail map lies', () => {
+  const lawn = new Lawn(new THREE.Scene(), city, T);
+  for (const layer of [lawn, lawn.flowers]) {
+    const shader = { ...THREE.ShaderLib.standard, uniforms: {} };
+    layer.rings[0].m.material.onBeforeCompile(shader);
+    assert.match(shader.vertexShader, /uniform\s+vec4\s+uLitterAt\s*;/);
+    assert.equal(shader.uniforms.uLitterAt, U.uLitterAt);
+  }
+});
 test('a blade or a flower that is not there goes before anything is worked out for it, and with all its corners', () => {
   const L = new Lawn(new THREE.Scene(), city, T), same = (g, corners) => { const { position: p, of } = g.attributes; for (let v = 0; v < p.count; v++) { const b = v - v % corners; if (p.getX(v) !== p.getX(b) || p.getZ(v) !== p.getZ(b) || of.getW(v) !== of.getW(b)) return false; } return true; };
   assert.ok(same(L.rings[0].g, 5), 'one root for a whole blade'); assert.ok(same(L.flowers.rings[0].g, 4), 'one middle for a whole flower');

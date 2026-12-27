@@ -67,6 +67,16 @@ test('roots on the west strip and its tile stop at paving, curbs and paths over 
   assert.ok(roots > 1000 && strip && curbs && paths, JSON.stringify({ roots, strip, curbs, paths }));
 });
 
+test('a worn trail edge shows the same soil on a playing field as on a lawn', () => {
+  const grass = [.07, .12, .03];
+  const colour = (m, wear) => runGLSL(FLOOR + 'return col;', {
+    m, col: grass, p: [0, 0], way_: [-.25, 0, 0], vnoise: () => .5, trailSoil: () => wear,
+  });
+  assert.deepEqual(colour(10, 0), grass);
+  assert.notDeepEqual(colour(10, .7), grass);
+  assert.deepEqual(colour(10, .7), colour(2, .7));
+});
+
 test('the trail cuts through the west lawn and leaves the railway gravel beside it bare', () => {
   const bytes = gunzipSync(readFileSync(new URL('trails.bin', base)));
   const trails = Object.assign(new Trails(), read(parse(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength))), { lakes: lakesOf(man) });
