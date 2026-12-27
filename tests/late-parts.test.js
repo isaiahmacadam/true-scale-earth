@@ -19,5 +19,5 @@ const TAKEOFF = `const { VEHICLES: V } = await import('./src/play/vehicles.js'),
   const { plane, fly } = await import('./tests/bay.js'), r = plane(-1900, 800), t = fly(r, 40, { go: 1, fast: true }, () => r.fl.up); r.lost = null; (V.seaplane.rescue || V.seaplane.free)(r); console.log(JSON.stringify({ lost, t, v: r.v, back: !!r.lost }));`;
 test('in whatever order the parts come, no number of a vehicle is lost, and the plane takes off by itself without the nose', async () => {
   const run = promisify(execFile), got = await Promise.all([['flight', 'hover', 'boating'], ['boating', 'hover', 'flight'], ['hover', 'flight']].map(async (o) => JSON.parse((await run(process.execPath, ['--input-type=module', '-e', TAKEOFF.replace('ORDER', JSON.stringify(o))], { cwd: new URL('..', import.meta.url) })).stdout)));
-  for (const { lost, t, back } of got) { assert.deepEqual(lost, []); assert.ok(t > 5 && t < 13, `up after ${t.toFixed(1)} s`); assert.ok(back, 'R brings it back out of trouble'); } assert.equal(got[1].t, got[0].t); assert.equal(got[2].t, got[0].t);
+  for (const { lost, t, back } of got) { assert.deepEqual(lost, []); assert.ok(t > 5 && t < 13, `up after ${t.toFixed(1)} s`); assert.ok(back, 'Backspace brings it back out of trouble'); } assert.equal(got[1].t, got[0].t); assert.equal(got[2].t, got[0].t);
 });
