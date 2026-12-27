@@ -9,7 +9,7 @@ const DROPS = 420, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 function dot() { const c = document.createElement('canvas'); c.width = c.height = 32; const g = c.getContext('2d'), r = g.createRadialGradient(16, 16, 0, 16, 16, 16); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(.5, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 32, 32); return new THREE.CanvasTexture(c); }
 
 // Waves and foam that are added in every picture, as a share of what one of 60 a second adds: so they look the same at any speed of the
-// computer, and in films, which take many small steps
+// computer, even with very small steps
 export const often = (dt) => Math.min(dt * 60, 3);
 
 export class Wake {

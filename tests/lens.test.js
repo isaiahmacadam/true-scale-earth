@@ -31,7 +31,7 @@ test('a splash only reaches the view from close by', () => {
   const got = []; splatter(1, 2, 3, .5); near.wet = (...s) => got.push(s); splatter(1, 2, 3, .5); near.wet = null; assert.deepEqual(got, [[1, 2, 3, .5]]);
 });
 
-test('films only have drops where a shot asks for them, and phones never load them', () => {
-  assert.match(readFileSync(new URL('../src/intro/film.js', import.meta.url), 'utf8'), /drops: !!s\.drops/); const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
+test('phones never load drops and the view stays dry at low quality', () => {
+  const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
   assert.match(main, /lens === null && finish && playing && state\.drops && quality !== 'low'/); assert.match(main, /!phone && \{ drops: !matchMedia\('\(prefers-reduced-motion: reduce\)'\)\.matches \}/);
 });

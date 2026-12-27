@@ -84,7 +84,7 @@ const COPY = `${UNDO} layout(location = 0) out vec4 o; void main(){ ivec2 i = iv
 const whole = (camera) => camera.layers.mask === 1;
 
 // A picture to copy the screen into. A screen without see-through dots can only be copied into a picture without them. Into any other the card
-// copies nothing and says nothing: all trees and houses were black in the water on phones, and all films were black
+// copies nothing and says nothing: all trees and houses were black in the water on phones
 export function screenCopy(renderer, w, h) { const t = new THREE.FramebufferTexture(w, h); if (renderer.getContext().getContextAttributes?.()?.alpha === false) { t.format = THREE.RGBFormat; t.internalFormat = 'RGB8'; } return t; }
 
 export class Past {

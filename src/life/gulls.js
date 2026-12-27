@@ -6,7 +6,7 @@
 // A gull is { x, y, z, a, v } and the numbers its shape follows. state: 'walk' and 'stand' with z at its feet, 'swim' with z at the
 // surface, and 'rise', 'glide' and 'land' in the air with z in the middle of the body. open: wings 0 to 1. legs: 0 drawn in, 1 down.
 // stride: 0 to 1 for two steps. power, beat: how hard and where in the beat. An entry with a function of its own, act(g, dt), is
-// left alone by the flock: that is how the film and other shows lead one. Whoever comes as a gull (`kin`) frightens none of them.
+// left alone by the flock. Whoever comes as a gull (`kin`) frightens none of them.
 import { STAND, strideLength } from '../world/gait.js';
 import { swell } from '../world/swell.js';
 const smooth = (t) => { const u = min(1, max(0, t)); return u * u * (3 - 2 * u); }, wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), { cos, sin, hypot, max, min, abs, PI } = Math;
