@@ -44,7 +44,7 @@ const far = (sky, x, y) => (sky.water(x, y) === null ? sky.farGround(x, y) : -10
 export function floor(r, x, y, z) {
   const { sky, t } = r; let g = sky.inCity(x, y) ? t.surface(x, y, z + 1) : sky.hard(x, y) ? sky.top(x, y) : far(sky, x, y); const d = sky.deck(x, y); if (d && z > d[0] - .2) g = Math.max(g, d[0] + 1.9);
   const roof = r.city.roof?.(x, y, z + 1.6);
-  if (roof > g) return roof;
+  if (roof > g) g = roof;
   if (sky.inCity(x, y) && sky.hard(x, y)) { const top = sky.top(x, y); if (top > g + 2 && z > top - 1.6) g = top; } return g;
 }
 // The map of heights can miss a whole wall between samples. Keep one list for the
