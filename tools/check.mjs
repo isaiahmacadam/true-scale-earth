@@ -13,6 +13,7 @@ import { parse } from '../src/city/format.js';
 import { ride } from './rides.mjs';
 import { checkLandmarks } from './check-landmarks.mjs';
 import { builtProgram } from './program-size.mjs';
+import { checkTrunks } from './check-trunks.mjs';
 import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
@@ -89,6 +90,8 @@ for (const city of cities) {
   const badLinks = photos.filter((p) => !/^https:\/\//.test(p.link) || !p.by || !p.date || !p.seen || !p.learned || !SITES.some((s) => URL.parse(p.link)?.hostname === s)).length;
   report(!badLinks, badLinks ? `${city} landmarks.json: ${badLinks} photo links lack a photographer, a date, when it was seen or what was learned, or come from a site that is not in tools/photo-sites.json` : `${city}: ${photos.length} photo links say who took them, when, and what we learned`);
   atMost(`${city} buildings with a chosen look but without photos from two people`, looks.filter(([, v]) => new Set((v.photos || []).map((p) => p.by)).size < 2).length, LIMIT.looksWithoutPhotos);
+  const trunks = await checkTrunks(city);
+  report(!trunks.errors.length, trunks.errors.length ? trunks.errors.map((k) => `${city} ${k}: ${trunks.counts[k]} near ${trunks.faults[k][0]}`).join(', ') : `${city}: ${(trunks.counts.other || 0) + (trunks.counts.listed || 0) + (trunks.counts.optional || 0)} trunks and ${trunks.counts.sampled || 0} inland waters, on wheels and on foot`);
   const exceptions = readExceptions(city), half = incomplete(exceptions), sizes = checkSizes(city);
   report(!half.length, half.length ? `${city} exceptions.json: ${half.length} entries lack a rule, place, value, reason, source or date` : `${city}: ${exceptions.length} exceptions have a reason and a source`);
   atMost(`${city} exceptions that nobody has explained yet`, exceptions.filter((e) => e.why === 'unexplained').length, LIMIT.unexplained);
