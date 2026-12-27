@@ -4,9 +4,17 @@
 // the height of its street (to distinguish stacked roads, never to position the paint).
 // An arrowhead has its three corners in place of the first six numbers.
 const N = 100, CELL = 4, PAD = .3;
-export function markings(d, ground, deck, split, right, visit) {
+export const split = (p, step, gap = 0) => {                        // add points so long lines follow the ground, and leave out those that lie closer together than `gap`
+  const o = [p[0]];
+  for (let i = 1; i < p.length; i++) { const [ax, ay] = o[o.length - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), n = l > gap ? Math.ceil(l / step) : 0; for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
+  return o;
+};
+// offset copy of a polyline, d metres to its right
+export const right = (p, r) => p.map(([x, y], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x + (b[1] - a[1]) / L * r, y - (b[0] - a[0]) / L * r]; });
+
+export function markings(d, ground, deck, visit) {
   if (!d.markn.length) return null;
-  const bins = [], stop = N * N, field = (x) => Math.max(0, Math.min(N - 1, Math.floor(x / CELL)));
+  const bins = [], edges = {}, stop = N * N, field = (x) => Math.floor(x / CELL);
   let index, flags, height;
   const put = (x, y, dx, dy, a, b, kind, h, l, r, bottom, top) => {
     const mark = [x, y, dx, dy, a, b, kind + flags, h];
@@ -14,19 +22,24 @@ export function markings(d, ground, deck, split, right, visit) {
     for (let j = field(bottom - PAD); j <= field(top + PAD); j++) for (let i = field(l - PAD); i <= field(r + PAD); i++) {
       // Skip empty corners of the box of a long diagonal.
       if (kind !== 8 && Math.abs(((i + .5) * CELL - x) * dy - ((j + .5) * CELL - y) * dx) > b + PAD + CELL / 2 * (Math.abs(dx) + Math.abs(dy))) continue;
-      (bins[j * N + i] ||= []).push(mark);
+      const u = Math.floor(i / N), v = Math.floor(j / N), cell = (j - v * N) * N + i - u * N;
+      if (!u && !v) (bins[cell] ||= []).push(mark);
+      else {
+        // Bike symbols belong to the tile of their centre. A neighbouring tile
+        // needs the part over its edge too, in its own coordinates.
+        const X = u * N * CELL, Y = v * N * CELL, out = edges[(v + 1) * 3 + u + 1] ||= [];
+        out.push(cell, x - X, y - Y, dx - (kind === 8 ? X : 0), dy - (kind === 8 ? Y : 0), a - (kind === 8 ? X : 0), b - (kind === 8 ? Y : 0), kind + flags, h);
+      }
     }
   };
-  const stroke = ([ax, ay], [bx, by], w, kind = 0, join = false) => {
+  const stroke = ([ax, ay], [bx, by], w, kind = 0, caps = 0) => {
     const length = Math.hypot(bx - ax, by - ay); if (length < .001) return;
     const dx = (bx - ax) / length, dy = (by - ay) / length, r = w / 2;
-    // A tile cuts the centre of the line at its border. Continue the full width
-    // up to the cut, including the corner beyond that centre point.
-    const extra = (x, y) => Math.max(x === 0 || x === 400 ? r * Math.abs(dy / (dx || 1)) : 0, y === 0 || y === 400 ? r * Math.abs(dx / (dy || 1)) : 0);
-    const u = join ? Math.min(length, extra(ax, ay)) : 0, v = join ? Math.min(length, extra(bx, by)) : 0;
-    const x = (ax + bx + dx * (v - u)) / 2, y = (ay + by + dy * (v - u)) / 2, a = (length + v + u) / 2, ex = a * Math.abs(dx) + r, ey = a * Math.abs(dy) + r;
-    put(x, y, dx, dy, a, r, kind + (join ? 64 : 0), height(x, y), x - ex, x + ex, y - ey, y + ey);
+    const x = (ax + bx) / 2, y = (ay + by) / 2, a = length / 2, ex = a * Math.abs(dx) + r, ey = a * Math.abs(dy) + r;
+    put(x, y, dx, dy, a, r, kind + caps, height(x, y), x - ex, x + ex, y - ey, y + ey);
   };
+  // Round joins fill bends, but stop bars and crossings end square.
+  const joins = (i, q) => (i > 1 ? 64 : 0) + (i < q.length - 1 ? 128 : 0);
   const tip = ([x, y], [u, v], [a, b]) => put(x, y, u, v, a, b, 8, height(x, y), Math.min(x, u, a), Math.max(x, u, a), Math.min(y, v, b), Math.max(y, v, b));
   const arrow = (a, b, bits) => {
     const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < 1) return;
@@ -48,7 +61,7 @@ export function markings(d, ground, deck, split, right, visit) {
     const q = split(p, k === 0 || k === 3 ? 12 : 1);
     for (let i = 1; i < q.length; i++) {
       if (k === 1 && i % 3 || k === 6 && !(i % 2)) continue;
-      stroke(q[i - 1], q[i], k === 3 ? 2.7 : k === 6 ? 1.5 : .1, k === 1 ? 1 : k ? 7 : 0, k === 0 || k === 3);
+      stroke(q[i - 1], q[i], k === 3 ? 2.7 : k === 6 ? 1.5 : .1, k === 1 ? 1 : k ? 7 : 0, k === 0 ? 192 : k === 3 ? joins(i, q) : 0);
     }
   };
   for (let o = 0, n = 0; n < d.markn.length; o += d.markn[n++] * 2) {
@@ -65,11 +78,11 @@ export function markings(d, ground, deck, split, right, visit) {
       if (dashed && kind & 16) {   // on bridges the dash ends exactly 3 m from its start
         const at = (u) => a.map((x, j) => x + (b[j] - x) * (u - s) / L);
         for (let t = s; t < s + L;) { const phase = t % 9, end = Math.min(s + L, t - phase + (phase < 3 ? 3 : 9)); if (phase < 3) stroke(at(t), at(end), w, col); t = end; }
-      } else if (!dashed || s % 9 < 3) stroke(a, b, w, col, !dashed);
+      } else if (!dashed || s % 9 < 3) stroke(a, b, w, col, dashed ? 0 : k === 6 || k === 4 ? joins(i, q) : 192);
       s += L;
     }
   }
-  if (!bins.length) return null;
+  if (!bins.length && !Object.keys(edges).length) return null;
   const size = bins.reduce((n, list) => n + list.length, 0), data = new Float32Array(stop + size * 8);
   let at = stop;
   bins.forEach((list, i) => {
@@ -77,5 +90,29 @@ export function markings(d, ground, deck, split, right, visit) {
     data[i] = at / 8 * 256 + list.length;
     for (const mark of list) { data.set(mark, at); at += 8; }
   });
-  return data;
+  for (const k in edges) edges[k] = new Float32Array(edges[k]);
+  return { data, edges };
+}
+
+// Only the cells along a shared edge change when a neighbour arrives or leaves.
+// Leave the original table intact so the same tile can meet different neighbours.
+export function joined(own, edges) {
+  if (!edges.length) return own;
+  const cells = new Map();
+  for (const list of edges) for (let j = 0; j < list.length; j += 9) {
+    const i = list[j];
+    if (!cells.has(i)) {
+      const head = own?.[i] || 0, from = (head >> 8) * 8;
+      cells.set(i, head ? [...own.subarray(from, from + (head & 255) * 8)] : []);
+    }
+    cells.get(i).push(...list.subarray(j + 1, j + 9));
+  }
+  let at = own?.length || N * N, size = at;
+  for (const l of cells.values()) size += l.length;
+  const out = new Float32Array(size); if (own) out.set(own);
+  for (const [i, list] of cells) {
+    if (list.length / 8 > 255 || at / 8 >= 65536) throw new Error('road paint exceeds the cell index');
+    out[i] = at / 8 * 256 + list.length / 8; out.set(list, at); at += list.length;
+  }
+  return out;
 }

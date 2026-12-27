@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streams the city in 400 m tiles around the viewer. Trees, boxes for the buildings and a light copy of the ground stay, the real buildings and the exact
 // ground come and go with distance.
+import { joined } from '../city/markings.js';
 import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
 import { EXT, mark, news } from '../city/format.js';
@@ -88,9 +89,29 @@ export class City extends Solid {
     const { place, mat, idx, mid, part, box, table, span } = d.ground, all = new Uint32Array(idx.buffer), Num = place.length < 4 * 65536 ? Uint16Array : Uint32Array, g = new THREE.BufferGeometry(), a = g.attributes, at = (from, to, b) => ({ box: b, from, count: to - from, visible: false, away: 0 }), parts = [at(idx.length, idx.length + mid.length, boxAt(span, 0, d.x, d.y))];
     for (let k = 0; k < 16; k++) { const b = boxAt(box, k * 6, d.x, d.y); parts.push(at(part[k * 4], part[k * 4 + 1], b), at(part[k * 4 + 2], part[k * 4 + 3], b)); }
     a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
-    const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); const strokes = d.paint.strokes;
-    if (strokes) near.markings(0, table.length / 4, d.x, d.y, strokes);
-    Object.assign(t.group.userData.ground, { near, parts, strokes, shared: null });
+    const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false);
+    Object.assign(t.group.userData.ground, { near, parts, drawing: d.paint.strokes, shared: null });
+    this.roadEdges(t, true);
+  }
+  // A symbol can straddle a tile edge. Refresh only the neighbours it actually reaches.
+  roadEdges(t, arriving) {
+    const ground = t.group.userData.ground;
+    const beside = (t, k) => this.tiles.get(`${t.ref.i + k % 3 - 1}_${t.ref.j + Math.floor(k / 3) - 1}`);
+    const refresh = (tile) => {
+      const g = tile?.group.userData.ground; if (!g?.near) return;
+      const edges = [];
+      for (let k = 0; k < 9; k++) if (k !== 4) {
+        const e = beside(tile, k)?.group.userData.ground?.drawing?.edges[8 - k];
+        if (e) edges.push(e);
+      }
+      const data = joined(g.drawing?.data, edges);
+      if (data || g.strokes) g.near.markings(0, g.near.table.length / 4, ...tile.at, data);
+      g.strokes = data;
+      if (g.shared) g.light.markings(g.shared = data);
+    };
+    const edges = ground.drawing?.edges;
+    if (arriving) refresh(t); else ground.drawing = null;
+    for (const k in edges) refresh(beside(t, +k));
   }
   // each worker has two: while it builds one, the other is on its way. On a phone only one, because memory is short there
   pump() { for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.has++; w.jobs.push(t); this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, this.buildings); w.postMessage({ id: t.id, fineGrass: this.fineGrass, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
@@ -126,6 +147,7 @@ export class City extends Solid {
   }
   thin(t) {
     const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under, u.bars]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
+    if (u.ground?.drawing) this.roadEdges(t, false);
     if (u.ground?.shared) u.ground.light.markings(null);
     if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = u.bars = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.rise = t.rim = t.masks = t.fore = t.ramps = null;
   }

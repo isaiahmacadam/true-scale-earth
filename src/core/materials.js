@@ -35,9 +35,22 @@ flat varying vec3 vInk;
 ${BIKE}
 vec4 inkAt(int i, int width) { return texelFetch(batchingTexture, ivec2(i % width, i / width), 0); }
 float sideOf(vec2 a, vec2 b, vec2 p) { vec2 d = normalize(b - a); return dot(p - a, vec2(-d.y, d.x)); }
+float onStreet(int m, bool deck, bool bike, float dz) {
+  if (m == 17) return deck ? 1. : 0.;
+  if (m == 0 || (m >= 26 && m <= 30)) return deck ? 0. : 1.;
+  // A track, path or ramp can be on either level.
+  if (abs(dz) > 1.) return 0.;
+  return m == 6 || m == 12 || m == 5 || (bike && (m == 1 || m == 3 || m == 11)) ? 1. : 0.;
+}
+float stripe(vec2 p, vec2 dir, vec2 halfSize, bool join_, float pixel) {
+  float end_ = abs(dot(p, dir)) - halfSize.x, across = abs(dot(p, vec2(dir.y, -dir.x)));
+  if (!join_ && end_ > 0.) return 0.;
+  float d = end_ > 0. ? length(vec2(across, end_)) : across;
+  return min(clamp(.5 + (halfSize.y - d) / pixel, 0., 1.), 2. * halfSize.y / pixel);
+}
 void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
   vec2 dx = dFdx(p), dy = dFdy(p);
-  if (vInk.z == 0. || !(m == 0 || m == 17 || m == 6 || m == 12 || m == 1 || m == 3 || m == 5 || m == 11 || (m >= 26 && m <= 30))) return;
+  if (vInk.z == 0. || (m != 17 && onStreet(m, false, true, 0.) == 0.)) return;
   vec2 q = p - vInk.xy;
   ivec2 cell = clamp(ivec2(q * .25), ivec2(0), ivec2(99));
   int start = int(vInk.z), width = textureSize(batchingTexture, 0).x, i = cell.y * 100 + cell.x;
@@ -48,26 +61,24 @@ void markings(vec2 p, float dist, int m, inout vec3 col, inout float r) {
     vec4 a = inkAt(at, width), b = inkAt(at + 1, width);
     int flags = int(b.z), k = flags & 15;
     bool deck = (flags & 16) != 0;
-    if (m == 17 ? !deck : (m == 0 || m >= 26) ? deck : abs(vW.y - b.w) > 1.) continue;
-    if ((m == 1 || m == 3 || m == 11) && (flags & 32) == 0) continue;
+    if (onStreet(m, deck, (flags & 32) != 0, vW.y - b.w) == 0.) continue;
     float alpha;
     if (k == 8) {
       float d = min(sideOf(a.xy, a.zw, q), min(sideOf(a.zw, b.xy, q), sideOf(b.xy, a.xy, q)));
       alpha = step(0., d);
     } else {
       vec2 normal_ = vec2(a.w, -a.z);
-      float along = dot(q - a.xy, a.zw), across = dot(q - a.xy, normal_);
-      float end_ = abs(along) - b.x, edge = abs(across) - b.y;
       float pixel = clamp(abs(dot(dx, normal_)) + abs(dot(dy, normal_)), .001, .6);
-      if ((flags & 64) != 0 && end_ > 0.) { edge = length(vec2(across, end_)) - b.y; end_ = 0.; }
-      if (end_ > 0. || edge > pixel * .5) continue;
-      alpha = min(clamp(.5 - edge / pixel, 0., 1.), 2. * b.y / pixel);
+      float along = dot(q - a.xy, a.zw);
+      alpha = stripe(q - a.xy, a.zw, b.xy, (flags & (along < 0. ? 64 : 128)) != 0, pixel);
+      if (alpha <= 0.) continue;
       if (k == 5 || k == 6) {
+        float across = dot(q - a.xy, normal_);
         float d = bike_(vec2(across, along) * .5 / b.yx + .5, k == 6);
         alpha *= clamp(.5 - d / pixel, 0., 1.) * min(1., .1 / pixel);
       }
     }
-    if (alpha > cover || (colour == 7 && k != 7 && alpha > 0.)) { cover = alpha; colour = k; }
+    if ((alpha > cover && (k != 7 || cover == 0. || colour == 7)) || (colour == 7 && k != 7 && alpha > 0.)) { cover = alpha; colour = k; }
   }
   if (cover <= 0.) return;
   if (dist < 24. && vnoise(p * 9.) * .6 + vnoise(p * 31.) * .4 < mix(.2, .0, smoothstep(8., 24., dist))) return;
@@ -204,7 +215,7 @@ ${GRIME}
       }
       vec2 nx = stones_ && dist < 45. ? mix(lean, det.rg * 2. - 1., tar ? 1. : smoothstep(14., 40., dist)) : (det.rg * 2. - 1.) * exp(-dist * .02) * (trail_ || m == 24 ? .16 : m == 9 ? .28 : 1.) + wear_;
       #ifdef ROAD_MARKINGS
-        if (vert < .5) markings(p, dist, m, col, r);
+        markings(p, dist, vert < .5 ? int(vMat + .5) : -1, col, r);
       #endif
       // rain: darker, shinier, with puddles in the low spots
       float flat_ = 1. - vert, hard = (m == 2 || m == 9 || m == 10 || m == 4) ? .25 : 1.;

@@ -126,11 +126,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     const c = d[name], n = d[name + 'n'], kind = d[name + 'k'];
     for (let k = 0, o = 0; k < n.length; o += n[k] * 2, k++) { const p = []; for (let q = 0; q < n[k]; q++) p.push([c[o + q * 2] / 50, c[o + q * 2 + 1] / 50]); fn(p, kind[k]); }
   };
-  const split = (p, step, gap = 0) => {                        // add points so long lines follow the ground, and leave out those that lie closer together than `gap`
-    const o = [p[0]];
-    for (let i = 1; i < p.length; i++) { const [ax, ay] = o[o.length - 1], [bx, by] = p[i], l = Math.hypot(bx - ax, by - ay), n = l > gap ? Math.ceil(l / step) : 0; for (let k = 1; k <= n; k++) o.push([ax + (bx - ax) * k / n, ay + (by - ay) * k / n]); }
-    return o;
-  };
+  const { split, right } = PAINT;
   const wall = (p, lo, hi, mat, both) => {            // vertical strip; faces the left of the line
     let far = 0; const W = mat === M.granite ? 2.4 : 4;      // metres until the stones repeat, as in materials.js
     for (let i = 1; i < p.length; i++) {
@@ -143,8 +139,6 @@ function buildGround(d, ox, oy, exact, fineGrass) {
       }
     }
   };
-  // offset copy of a polyline, d metres to its right
-  const right = (p, r) => p.map(([x, y], i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [x + (b[1] - a[1]) / L * r, y - (b[0] - a[0]) / L * r]; });
   const strip = (a, c, z, mat, an) => {
     const b = nv();
     for (let i = 0; i < a.length; i++) { vert(a[i][0], a[i][1], z(...a[i]), 0, 0, 1, mat, an); vert(c[i][0], c[i][1], z(...c[i]), 0, 0, 1, mat, an); }
@@ -352,7 +346,7 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     const [A, B, C, D, kind, way = 0] = o, at = (u, v) => [0, 1].map((e) => (A[e] * (1 - u) + B[e] * u) * (1 - v) + (D[e] * (1 - u) + C[e] * u) * v), h = (u, v) => gz(...at(u, v)), n = way && Math.max(Math.abs(2 * h(.5, .5) - h(0, 0) - h(1, 1)), Math.abs(2 * h(.5, .5) - h(0, 1) - h(1, 0))) > .02 ? 2 : 1, k = pp.n / 3;
     for (let v = 0; v <= n; v++) for (let u = 0; u <= n; u++) { const [x, y] = at(u / n, v / n); pp.push(x, gz(x, y) + KERB + (way ? .022 : kind > 2 ? .016 : .008), -y); pc.push(kind, way, u / n * 255, v / n * 255); if (u < n && v < n) { const a = k + v * (n + 1) + u, c = a + n + 2; pi.push(a, a + 1, c, a, c, c - 1); } }
   }
-  const strokes = exact && PAINT.markings(d, gz, dz, split, right);
+  const strokes = exact && PAINT.markings(d, gz, dz);
   same(I.n);
   const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null], edge = {};
   if (exact && fineGrass) edge.masks = SEAMS.lawnMasks(foot, P, A, I, bands);
