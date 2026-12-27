@@ -8,7 +8,7 @@
 // the court, the shops and lobbies, colours of the wood, night lighting.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
-import { Front, frame, near, pick, rnd } from '../../../src/world/front.js';
+import { Front, frame, inset, near, pick, rnd } from '../../../src/world/front.js';
 import { row } from '../../../src/world/groundfloor.js';
 
 // a runs from the north corner to the west, b from the north corner to the east along Alberni Street, metres
@@ -32,6 +32,13 @@ function plate(z) {
   }
   return q.filter((p, i) => { const n = q[(i + 1) % q.length]; return Math.hypot(n[0] - p[0], n[1] - p[1]) > .05; });
 }
+// how far c lies along the line from p to n, and the piece of an outline within d metres of its side j: all of it, its back edge, and what it has of the other sides
+const onto = (p, n, c) => ((c[0] - p[0]) * (n[0] - p[0]) + (c[1] - p[1]) * (n[1] - p[1])) / Math.hypot(n[0] - p[0], n[1] - p[1]);
+function strip(q, j, d) {
+  const o = q.map((_, i) => q[(i + j) % q.length]), [p, n] = o, l = Math.hypot(n[0] - p[0], n[1] - p[1]), deep = (c) => ((n[0] - p[0]) * (c[1] - p[1]) - (n[1] - p[1]) * (c[0] - p[0])) / l, all = [], back = [], ends = [];
+  o.forEach((c, i) => { const g = o[(i + 1) % o.length], u = deep(c), v = deep(g), cut = () => { const t = (d - u) / (v - u), k = [c[0] + (g[0] - c[0]) * t, c[1] + (g[1] - c[1]) * t]; back.push(k); return k; }, a = u <= d ? c : v < d ? cut() : null, b = v <= d ? g : u < d ? cut() : null; if (a) all.push(a); if (a && b && b !== g) all.push(b); if (a && b && i) ends.push([a, b]); });
+  return { all, back: [back[1], back[0]], ends };
+}
 const body = (z) => plate(Math.max(z, OPEN * H + .01));      // the lowest storeys stand back behind the beams
 
 export function build(s) {
@@ -46,11 +53,15 @@ function tower(F) {
     q.forEach((p, j) => {
       const n = q[(j + 1) % q.length], side = p[2], f = frame(pt(p), pt(n)), cut = side === 'east' || side === 'west'; if (i < (LOW[side] || 0)) return;
       if (cut) {      // a balcony along the scoop: glass far back, a pale slab with wood below, a railing, upright fins of wood
-        // its ends lie along the straight sides, which meet the scoop at an angle: how far they run on at a depth of t metres
-        const D = 2.6, E = 4.6, end = (o, c) => { const l = Math.hypot(c[0] - o[0], c[1] - o[1]), v = [n[0] - p[0], n[1] - p[1]], w = Math.hypot(...v), x = ((c[0] - o[0]) * v[0] + (c[1] - o[1]) * v[1]) / l / w, y = Math.abs((c[0] - o[0]) * v[1] - (c[1] - o[1]) * v[0]) / l / w; return (d) => x / y * Math.min(d, l * y); }, e0 = end(p, q[(j + q.length - 1) % q.length]), e1 = end(n, q[(j + 2) % q.length]), a = (d) => e0(d), b = (d) => f.l + e1(d), R = D - .4, lid = t - .3;
-        F.rect(f, 0, z - .3, f.l, z, 0, slab).quad(f(0, z, 0), f(f.l, z, 0), f(b(D), z, -D), f(a(D), z, -D), deck).quad(f(a(E), z - .3, -E), f(b(E), z - .3, -E), f(f.l, z - .3, 0), f(0, z - .3, 0), wood); if (!up.some((p) => p[2] === side)) F.quad(f(a(D), lid, -D), f(b(D), lid, -D), f(f.l, lid, 0), f(0, lid, 0), wood).rect(f, 0, lid, f.l, t, 0, slab);      // E: the storey above may reach out further
-        const u0 = a(R), m = Math.max(1, Math.round((b(R) - u0) / 3)), e = (b(R) - u0) / m; for (let k = 0; k < m; k++) { F.rect(f, u0 + k * e, z, u0 + k * e + e, lid, -R, pick(inner, .28, i, k, side.length)); if (k % 2) F.block(f, u0 + k * e - .06, z, u0 + k * e + .06, lid, -R, -.5, wood, { top: false, under: false }); }
-        F.block(f, .1, z + .06, f.l - .1, z + 1.1, -.12, -.05, rail, { back: true, under: false }).quad(f(.1, z, 0), f(u0 + .1, z, -R), f(u0 + .1, t, -R), f(.1, t, 0), slab).quad(f(b(R) - .1, z, -R), f(f.l - .1, z, 0), f(f.l - .1, t, 0), f(b(R) - .1, t, -R), slab);
+        // everything in it is cut out of the plan of its own storey, so a floor, a ceiling or a fin ends where the straight sides do
+        const D = 2.6, E = 4.6, R = D - .4, lid = t - .3, plan = q.map(pt), level = (d, z, st, face) => F.flat(strip(plan, j, d).all.map(([x, y]) => [x, y, z]), st, face);      // E: the storey above may reach out further
+        F.rect(f, 0, z - .3, f.l, z, 0, slab); level(D, z, deck, true); level(E, z - .3, wood, false); if (!up.some((c) => c[2] === side)) { level(D, lid, wood, false); F.rect(f, 0, lid, f.l, t, 0, slab); }
+        const r = strip(plan, j, R), [u0, u1] = r.back.map((c) => onto(pt(p), pt(n), c)), m = Math.max(1, Math.round((u1 - u0) / 3)), e = (u1 - u0) / m, room = (u, d) => u > u0 * d / R + .1 && u < f.l + (u1 - f.l) * d / R - .1;
+        for (let k = 0; k < m; k++) { const u = u0 + k * e; F.rect(f, u, z, u + e, lid, -R, pick(inner, .28, i, k, side.length)); if (k % 2 && [.5, R].every((d) => room(u - .06, d) && room(u + .06, d))) F.block(f, u - .06, z, u + .06, lid, -R, -.5, wood, { top: false, under: false }); }
+        F.block(f, .1, z + .06, f.l - .1, z + 1.1, -.12, -.05, rail, { back: true, under: false });
+        // the straight sides end at the scoop in a pale edge, and have an inner face behind it
+        const hall = inset(plan, .06), o = (j + 1) % q.length, edge = (c, g) => .06 / Math.abs(Math.sin(Math.atan2(g[1] - c[1], g[0] - c[0]) - f.a)), w0 = edge(plan[j], plan.at(j - 1)), w1 = edge(plan[o], plan[(o + 1) % q.length]); hall[j] = f(w0, z).slice(0, 2); hall[o] = f(f.l - w1, z).slice(0, 2);
+        F.rect(f, 0, z, w0, t, 0, slab).rect(f, f.l - w1, z, f.l, t, 0, slab); for (const [c, g] of strip(hall, j, R).ends) F.quad([...g, z], [...c, z], [...c, t], [...g, t], slab);
       } else {      // a straight side: panels in columns that are shifted against each other, over a dark ground
         F.rect(f, 0, z, f.l, t, 0, back); const along = (c) => side === 'nw' ? c[0] : side === 'sw' ? c[1] : side === 'se' ? LA - c[0] : LB - c[1], from = along(p), w = 1.22, o = up.findIndex((c) => c[2] === side), above = o < 0 ? [0, 0] : [along(up[o]), along(up[(o + 1) % up.length])];
         for (let k = Math.ceil(from / w - .4); (k + 1) * w - from < f.l + .5; k++) { const r = rnd(i, k, side.charCodeAt(0) + side.charCodeAt(1) * 3), a = Math.max(0, k * w - from), b = Math.min(f.l, (k + 1) * w - from), y = k % 2 ? H * .42 : 0; if (b - a < .3) continue; if (r > .97) { F.rect(f, a, z + .1, b, t - .1, .06, dark); continue; } const d = r > .5 ? .1 : .17, l = z + y + .03, u = Math.min(TOP, from + a > above[0] - .1 && from + b < above[1] + .1 ? t + y : t) - .03; F.rect(f, a + .03, l, b - .03, u, d, i > FLOORS - 4 && side === 'nw' && k < 4 ? skin[6] : pick(skin, .1, i, k, side.length + side.charCodeAt(0))); if (a < .35) F.quad(f(a + .03, l, 0), f(a + .03, l, d), f(a + .03, u, d), f(a + .03, u, 0), skin[3]); if (b > f.l - .35) F.quad(f(b - .03, l, d), f(b - .03, l, 0), f(b - .03, u, 0), f(b - .03, u, d), skin[3]); }
@@ -82,6 +93,6 @@ const YARD = [[.4, 25], [6, 35.6], [.4, 35.6]], yard = (s) => Math.max(...YARD.m
 
 // the court: moss, wide steps to sit on, and a grand piano of our own
 function court(F) {
-  const tri = YARD, g = yard(F.s); F.flat(tri.map((p) => P(p, g)), stone); [[.6, 26.5, 1.6, 30], [.6, 31, 2.4, 35.2]].forEach(([a, b, c, d]) => F.prism([[a, b], [c, b], [c, d], [a, d]].map(pt), g, g + .18, moss));
-  const x = [3.6, 33.6], prism = (p, a, b, st) => F.prism(p.map(([u, v]) => pt([x[0] + u, x[1] + v])), g + a, g + b, st, st, true); prism([[-.75, -.6], [.75, -.6], [.75, .3], [.2, 1], [-.35, 1.25], [-.75, 1.1]], .62, .98, black); prism([[-.75, -.85], [.75, -.85], [.75, -.6], [-.75, -.6]], .6, .74, slab); for (const [u, v] of [[-.6, -.4], [.6, -.4], [-.4, .9]]) prism([[u - .06, v - .06], [u + .06, v - .06], [u + .06, v + .06], [u - .06, v + .06]], 0, .62, black); prism([[-.4, -1.55], [.4, -1.55], [.4, -1.2], [-.4, -1.2]], .4, .5, black); prism([[-.3, -1.5], [.3, -1.5], [.3, -1.25], [-.3, -1.25]], 0, .4, black);
+  const tri = YARD, g = yard(F.s); F.flat(tri.map((p) => P(p, g)), stone); for (const p of [[[.6, 27.8], [1.55, 29.7], [1.55, 30], [.6, 30]], [[.6, 31], [1.9, 31], [1.9, 35.2], [.6, 35.2]]]) F.prism(p.map(pt), g, g + .18, moss);
+  const x = [2.75, 34.3], prism = (p, a, b, st) => F.prism(p.map(([u, v]) => pt([x[0] + u, x[1] + v])), g + a, g + b, st, st, true); prism([[-.75, -.6], [.75, -.6], [.75, .3], [.2, 1], [-.35, 1.25], [-.75, 1.1]], .62, .98, black); prism([[-.75, -.85], [.75, -.85], [.75, -.6], [-.75, -.6]], .6, .74, slab); for (const [u, v] of [[-.6, -.4], [.6, -.4], [-.4, .9]]) prism([[u - .06, v - .06], [u + .06, v - .06], [u + .06, v + .06], [u - .06, v + .06]], 0, .62, black); prism([[-.4, -1.55], [.4, -1.55], [.4, -1.2], [-.4, -1.2]], .4, .5, black); prism([[-.3, -1.5], [.3, -1.5], [.3, -1.25], [-.3, -1.25]], 0, .4, black);
 }
