@@ -59,7 +59,8 @@ async function mesh(name, pack) {
 // A frame supplies the queue in priority order again. Cancel obsolete work before it starts.
 // At most three files and one picture in flight. Decoded meshes are shared across outfits.
 export class Library {
-  constructor(layers,renderer,catalog = []) {
+  constructor(layers,renderer,catalog = [], light = false) {
+    this.light = light;
     this.pack = new Map();
     for (const p of catalog) if (p.pack !== undefined) for (const k of [p.name, ...p.looks.map(l => l[0])]) this.pack.set(k, p.pack);
     this.renderer = renderer;
@@ -92,6 +93,8 @@ export class Library {
     }
   }
   pump() {
+    // A phone starts just one job per draw, including motion, geometry and picture decoding.
+    if (this.closed || this.light && (this.loading || this.busy)) return;
     if (this.cachedBytes > 5000000) this.trim();
     for (const key of this.queue) {
       if (this.busy >= 3) break;
@@ -99,12 +102,17 @@ export class Library {
       this.files.set(key, null);
       this.busy++;
       mesh(key, this.pack.get(key.slice(0, key.lastIndexOf('-')))).then(m => {
+        if (this.closed) return;
+        this.prepare?.(key, m);
         this.cachedBytes += m.bytes;
         this.files.set(key, m);
         this.failed.delete(key);
-      }).catch(() => {
+      }).catch(e => {
+        if (this.closed) return;
+        if (this.light && e instanceof RangeError) return this.close();
         this.files.delete(key); this.failed.set(key, performance.now() + 30000);
       }).finally(() => this.busy--);
+      if (this.light) return;
     }
     if (this.loading) return;
     for (const id of this.pictures) {
@@ -117,10 +125,22 @@ export class Library {
   retry(k) { return this.failed.get(k) > performance.now(); }
   async texture(id) {
     const picture = await file('people/van-' + String(id).padStart(3, '0') + '.webp', this.pack.get(id));
-    const image = await createImageBitmap(new Blob([picture], { type: 'image/webp' }), { premultiplyAlpha:'none', colorSpaceConversion:'none' });
+    if (this.closed) return;
+    const size = this.layers.image.width;
+    const options = { premultiplyAlpha:'none', colorSpaceConversion:'none' };
+    if (this.light) Object.assign(options, { resizeWidth:size, resizeHeight:size });
+    let image;
     try {
-      if (!this.pictures.has(id)) return;
-      if (image.width !== 512 || image.height !== 512) throw Error('Unexpected outfit size');
+      image = await createImageBitmap(new Blob([picture], { type: 'image/webp' }), options);
+      if (this.closed || !this.pictures.has(id)) return;
+      let pixels = image;
+      if (this.light && image.width === 512 && image.height === 512) {
+        // Some browsers ignore the resize options. Never send a full layer into a smaller array.
+        pixels = document.createElement('canvas');
+        pixels.width = pixels.height = size;
+        pixels.getContext('2d').drawImage(image, 0, 0, size, size);
+      }
+      if (pixels.width !== size || pixels.height !== size) throw Error('Unexpected outfit size');
       const map = this.layers, held = this.resident;
       let slot = held.size;
       if (slot === map.image.depth) {
@@ -130,16 +150,23 @@ export class Library {
       }
       // Copy directly from the decoded bitmap. Retaining sixteen CPU layers
       // would duplicate the entire GPU array in the browser heap.
-      const source = new THREE.Texture(image);
-      this.renderer.copyTextureToTexture(source,map,null,new THREE.Vector3(0,0,slot));
-      source.dispose();
+      const source = new THREE.Texture(pixels);
+      try { this.renderer.copyTextureToTexture(source,map,null,new THREE.Vector3(0,0,slot)); }
+      finally { source.dispose(); }
+      if (this.light) {
+        const gl = this.renderer.getContext();
+        if (gl.getError() !== gl.NO_ERROR || gl.isContextLost()) return this.close();
+      }
       held.set(id, slot); this.failed.delete(id);
-    } finally { image.close(); }
+    } catch (e) {
+      if (this.light) this.close();
+      throw e;
+    } finally { image?.close(); }
   }
 }
 
-export function layers(n) {
-  const t = new THREE.DataArrayTexture(null, 512, 512, n);
+export function layers(n, size = 512) {
+  const t = new THREE.DataArrayTexture(null, size, size, n);
   t.source.dataReady = false;
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter;

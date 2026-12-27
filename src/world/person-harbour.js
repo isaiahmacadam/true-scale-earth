@@ -110,18 +110,60 @@ function dressed(p,look){
   p.draw[4]=[shoes,old[2]&(WEAR.umbrella|WEAR.tote)?old[1]:extra,wear|old[2]&KEEP,old[3]];
   p.draw[5]=[p.draw[5][0],...cut];
 }
-export async function harbour(scene,renderer){
+// Prepare the nearest three even behind the camera. Keep the exact shape and layer of each
+// visible walker. If anything was missing on entry, the original figure lasts for that whole look.
+function phoneLineup(list,states,shown,depth,near){
+  const keep=[],next=[];
+  for(const p of list){
+    if(p.seen && shown.has(p))keep.push(p);
+    else if(p.d<33)next.push(p);
+  }
+  let close=keep.some(p=>states.get(p).level==='near'),middle=keep.length-Number(close);
+  const levels=new Map(keep.map(p=>[p,states.get(p).level]));
+  for(const p of next.sort((a,b)=>a.d-b.d)){
+    if(levels.size>=depth)break;
+    if(!close && p.d<near){levels.set(p,'near');close=true}
+    else if(middle<2){levels.set(p,'mid');middle++}
+  }
+  return levels;
+}
+
+export async function harbour(scene,renderer,light=false){
   const [catalog,budget]=await Promise.all([json('./characters/catalog.json'),json('./people/load.json')]);
-  const maps=layers(budget.atOnce.computer),lib=new Library(maps,renderer,catalog);
-  const batch=new Batch(scene,maps),states=new WeakMap(),shown=new Set(),visit=Math.random()*2**32|0;
+  const maps=light?layers(Math.min(3,budget.atOnce.phone),256):layers(budget.atOnce.computer);
+  const lib=new Library(maps,renderer,catalog,light);
+  const batch=new Batch(scene,maps,light),states=new WeakMap(),shown=new Set(),visit=Math.random()*2**32|0;
+  let watched;
+  if(light){
+    // Prepare a skeleton with its file, so several first poses cannot all build one in the same draw.
+    lib.prepare=(key,m)=>{if(key.endsWith('-motion'))rig(m,catalog.find(c=>c.name+'-motion'===key))};
+    const mesh=batch.mesh;
+    lib.close=()=>{
+      if(lib.closed)return;
+      lib.closed=true;
+      renderer?.domElement.removeEventListener('webglcontextlost',lib.close);
+      globalThis.removeEventListener?.('memorypressure',lib.close);
+      mesh.removeFromParent();batch.geo.dispose();mesh.material.dispose();mesh.customDepthMaterial.dispose();
+      maps.dispose();batch.table.dispose();lib.files.clear();lib.resident.clear();lib.cachedBytes=0;lib.begin();
+      for(const s of batch.slots)s.owner=s.held=s.model=null;
+      shown.clear();
+    };
+    renderer?.domElement.addEventListener('webglcontextlost',lib.close,{once:true});
+    globalThis.addEventListener?.('memorypressure',lib.close,{once:true});
+  }
   // Whoever has to hurry runs like one of our runners. Their movement comes along as soon as somebody near walks.
   const runner=[false,true].map(woman=>catalog.find(c=>c.run&&c.woman===woman&&c.build==='slender')||catalog.find(c=>c.run&&c.woman===woman));
   return {batch,lib,states,draw(list,people={time:0},small,most,near){
+    this.near=this.mid=0;
+    if(lib.closed)return shown;
+    const levels=light && phoneLineup(list,states,shown,maps.image.depth,near);
+    if(light)for(const p of shown)if(!levels.has(p)||!p.seen)states.get(p).level=null;
+    const previous=watched;
+    if(light)watched=new WeakSet(list.filter(p=>p.seen));
     batch.begin();lib.begin();shown.clear();
     const T=people.terrain,ground=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return Math.abs(g-z)<.32?g:z}:undefined;
-    this.near=this.mid=0;
     // Everybody is somebody well before they come close
-    const want=list.filter(p=>p.seen&&p.d<160).sort((a,b)=>a.d-b.d);
+    const want=light?[...levels.keys()]:list.filter(p=>p.seen&&p.d<160).sort((a,b)=>a.d-b.d);
     const used=new Map(),count=s=>{const f=face(s.person);used.set(f,(used.get(f)||0)+1);used.set(s.id,1)};
     for(const p of want){
       const s=states.get(p);
@@ -132,29 +174,37 @@ export async function harbour(scene,renderer){
       if(!s){
         s=choose(catalog,p,people.wet||people.temp<10,used,{city:people.place?.outfits,offices:atWork(people,p),hot:people.temp>21,visit});
         if(!s)continue;
-        states.set(p,s);dressed(p,s.person.looks[s.variant]);count(s);
+        states.set(p,s);if(!light)dressed(p,s.person.looks[s.variant]);count(s);
       }
-      if(p.d>=70)continue;
+      if(!light && p.d>=70)continue;
       const {person,id,variant}=s,key=person.name+'-';
-      const close=p.d<near && this.near<Math.min(most[0],5);
-      const textured=(close || (p.d<Math.min(small,33)&&this.mid<Math.min(most[1],16))) &&
-        (lib.pictures.size<maps.image.depth || lib.pictures.has(id));
       const motion=lib.need(key+'motion');
       let level='far',shape,slot=-1;
-      if(textured) {
+      if(light){
+        level=levels.get(p);
+        shape=lib.need(key+level);
         lib.pictures.add(id);
         slot=lib.resident.get(id)??-1;
-        level=close?'near':'mid';
-        shape=lib.need(key+level);
-        if(!shape && close && this.mid<Math.min(most[1],16) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
-      }
-      if(shape && level==='near' && !batch.fits(shape)){level='mid';shape=lib.need(key+'mid')}
-      if(shape && !batch.fits(shape)){
-        level='far';slot=-1;shape=lib.need(key+'far');
-      }
-      if(!shape||slot<0){
-        if(textured&&!lib.retry(id)&&!lib.retry(key+level)&&!lib.files.has(key+'far'))continue;
-        level='far';slot=-1;shape=lib.need(key+'far');
+        if(!p.seen || slot<0 || (!s.level && (!previous || previous.has(p))))continue;
+      }else{
+        const close=p.d<near && this.near<Math.min(most[0],5);
+        const textured=(close || (p.d<Math.min(small,33)&&this.mid<Math.min(most[1],16))) &&
+          (lib.pictures.size<maps.image.depth || lib.pictures.has(id));
+        if(textured) {
+          lib.pictures.add(id);
+          slot=lib.resident.get(id)??-1;
+          level=close?'near':'mid';
+          shape=lib.need(key+level);
+          if(!shape && close && this.mid<Math.min(most[1],16) && (lib.retry(key+'near')||lib.files.get(key+'mid'))){level='mid';shape=lib.need(key+'mid')}
+        }
+        if(shape && level==='near' && !batch.fits(shape)){level='mid';shape=lib.need(key+'mid')}
+        if(shape && !batch.fits(shape)){
+          level='far';slot=-1;shape=lib.need(key+'far');
+        }
+        if(!shape||slot<0){
+          if(textured&&!lib.retry(id)&&!lib.retry(key+level)&&!lib.files.has(key+'far'))continue;
+          level='far';slot=-1;shape=lib.need(key+'far');
+        }
       }
       if(!shape||!motion)continue;
       const row=batch.put(level,p,shape,variant);
@@ -168,6 +218,7 @@ export async function harbour(scene,renderer){
         const own=batch.put('far',s.holds||=({}),thing(kind,p.tone2?.[1]??0x33363b),0);
         if(own!==undefined)carry(batch.table.image.data,own,row,what);
       }
+      if(light)s.level=level;
       shown.add(p);
     }
     batch.end();lib.pump();

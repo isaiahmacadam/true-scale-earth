@@ -71,13 +71,14 @@ function materials(table, layers) {
   return {mat,depth};
 }
 export class Batch {
-  constructor(scene, layers) {
+  constructor(scene, layers, light = false) {
     const geo=this.geo=new THREE.BufferGeometry();
     // One stock of corners shared between tiers. It holds five people from close by, eleven more with their pictures and 48 far away,
     // and what they carry.
     // Everybody keeps their place in it for as long as they are drawn, so walking past a crowd sends nothing to the graphics card again.
-    const n=42000,indices=172000;
-    this.slots=Array.from({length:104},(_,row)=>({row,start:0,offset:0}));
+    // On phones at most one close, two middle and three things in their hands.
+    const n=light?10000:42000,indices=light?36000:172000;
+    this.slots=Array.from({length:light?6:104},(_,row)=>({row,start:0,offset:0}));
     function attr(name,T,size,normalized=false) {
       geo.setAttribute(name,new THREE.BufferAttribute(new T(n*size),size,normalized).setUsage(THREE.DynamicDrawUsage));
     }
