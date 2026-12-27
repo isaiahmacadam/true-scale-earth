@@ -189,7 +189,12 @@ function buildGround(d, ox, oy, exact, fineGrass) {
     wall(p, () => -4, (x, y) => gz(x, y) + KERB, M.granite, true);
     // stones cap the wall, but not where a lawn runs out to the boulders of a natural shore: there the turf ends by itself
     const a = p, b = right(p, .3), inland = right(p, 1), grown = (i) => { const [x, y] = inland[i], k = Math.floor(y * 2) * 800 + Math.floor(x * 2); return x > 0 && y > 0 && x < 400 && y < 400 && soft[k >> 3] >> (k & 7) & 1 && boulders.some(([u, v]) => Math.hypot(u - p[i][0], v - p[i][1]) < 7); };
-    for (let i = 1; i < p.length; i++) if (!(exact && grown(i - 1) && grown(i))) strip([a[i - 1], a[i]], [b[i - 1], b[i]], (x, y) => gz(x, y) + KERB + .01, M.granite, 0);
+    for (let i = 1; i < p.length; i++) if (!(exact && grown(i - 1) && grown(i))) {
+      // The second and fourth corners of this strip overhang the wall by 30 cm.
+      const first = nv();
+      strip([a[i - 1], a[i]], [b[i - 1], b[i]], (x, y) => gz(x, y) + KERB + .01, M.granite, 0);
+      if (exact) (I.shoreCaps ??= new Map()).set(first + 1, first + 3);
+    }
   });
 
   // bridge decks
