@@ -17,6 +17,8 @@ const { cos, sin, hypot, min, max, abs } = Math, wrap = (a) => Math.atan2(sin(a)
 // what it can do, always in this order: antics/lessons.js ticks off what has been tried
 const card = (up, fly, dive, land, call, out) => [[up, 'tap to hop, hold to fly'], [fly, 'fly and turn'], [dive, 'dive at a marked snack'], [land, 'slow down and land'], [call, 'squawk at everybody'], [out, 'be yourself again, once down']];
 const KEYS = card(['Space'], ['W', 'A', 'D'], ['Shift'], ['S'], ['B'], ['V']), THUMB = card(['Flap'], ['Left thumb'], ['Swoop'], ['Thumb back'], ['Squawk'], ['Round button']), PAD = card(['A'], ['Left stick'], ['RB'], ['Stick back'], ['B'], ['Y']);
+// its sign on the map, once you have passed it: only the shape, and nothing says what it is for
+const MARK = 'M8.7-3.3 8.3-2.3 5.4-2.7Q5 .8 1.9 2.3V7.5H.6V2.7H-1V7.5H-2.3V2.4L-4.3 1.5-9 2.2Q-5.5-.8-1.9-1.9.9-2.6 1.6-4.3 2.3-6 4-5.8 5.5-5.6 5.8-4.1Z';
 
 export class Seagull {
   // game: the parts of main.js. place: cities/<city>/gull.json. by(keys, thumbs, buttons): the words for what is in your hands
@@ -30,7 +32,7 @@ export class Seagull {
     Object.assign(VEHICLES.gull = { label: 'Seagull', view: 'follow', reverse: 0 }, { bird: { card: () => by(KEYS, THUMB, PAD), start: () => `You are ${place.name || 'a gull'} now. ${by('Hold Space to take off.', 'Hold Flap to take off.', 'Hold A to take off.')}`, stay: () => rider.fl?.up ? `Land first: ${by('hold S', 'pull your left thumb back', 'pull the left stick back')}` : 'Come down to open ground first' },
       move: (r, dt, inp) => { const was = r.fl?.up, a = this.antics; r.kin = true; soar(r, dt, a ? a.move(r, dt, inp) : inp); a?.moved(r, was); }, call: () => this.antics?.call(), put: (r, x, y, a) => { perch(r, x, y, a, r.fl?.back); }, free: (r) => { free(r); (r.fl ||= {}).back = r.lost.z; }, fits: (r) => this.near(r), board: (r) => this.board(r), leave: (r) => this.leave(r) });
     this.hang = new Hangout({ floor: (x, y) => this.sand(x, y), tip: (g) => this.tip(g) });
-    garage.rides.gull = { g: { visible: true }, found: { secret: true }, ask: 'Be the seagull', pose() {}, display() {}, beam() {}, moor: (at) => { this.hang.reset(); Object.assign(this.g, { x: at.x, y: at.y, z: at.z, a: at.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0 }); } }; garage.list.push('gull'); this.home();
+    garage.rides.gull = { g: { visible: true }, found: { mark: MARK, at: () => this.on ? null : this.g }, ask: 'Be the seagull', pose() {}, display() {}, beam() {}, moor: (at) => { this.hang.reset(); Object.assign(this.g, { x: at.x, y: at.y, z: at.z, a: at.a, v: 0, vz: 0, state: 'stand', open: 0, legs: 1, tread: 1, power: 0, bank: 0, pitch: 0 }); } }; garage.list.push('gull'); this.home();
     import('../antics/antics.js').then(({ Antics }) => { this.antics = new Antics(this); }).catch((e) => console.error('antics', e));      // what makes it somebody
   }
   get on() { const r = this.rider; return !r.walk && r.spec === VEHICLES.gull; }
