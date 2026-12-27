@@ -4,6 +4,9 @@ import assert from 'node:assert/strict';
 import { Solid } from '../src/world/solid.js';
 import { Rider } from '../src/play/rider.js';
 import { Float } from '../src/play/float.js';
+import { solid, floor } from '../src/play/contact.js';
+import { hover, lift, settle } from '../src/play/hover.js';
+import { VEHICLES } from '../src/play/vehicles.js';
 import { Quad } from '../src/play/quad.js';
 
 const man = { grid: [0, 0], tile: 400, extent: [0, 0, 800, 800] };
@@ -64,4 +67,38 @@ test('photo and drone stop from both speeds, including straight down', () => {
     for (let i = 0; i < 100; i++) f.step(.016, w);
     assert.ok(down ? f.z >= 50 : f.x < 402, JSON.stringify([f.x, f.z]));
   }
+});
+
+test('thin upper walls and a roof between pilot map samples stop both aircraft', () => {
+  for (const spec of [VEHICLES.helicopter, VEHICLES.seaplane]) {
+    const { r, add } = place(); add(); r.spec = spec;
+    for (const v of [spec.cruise || spec.fast, spec.boost]) {
+      const q = solid(r, 402 + v / 240, 10, 26, [v, 0, 0]);
+      assert.ok(q && q.n[0] < -.99);
+      assert.equal(solid(r, 402 + v / 240, 10, 4, [v, 0, 0]), null);
+      assert.equal(solid(r, 402 - v / 240, 10, 51, [-v, 0, 0]), null);
+      assert.ok(solid(r, 408, 10, 49.95, [0, 0, -v]).floor);
+      assert.equal(floor(r, 408, 10, 50.2), 50);
+    }
+  }
+});
+
+test('the whole helicopter rebounds once, even with a blank pilot map and long frames', () => {
+  for (const step of [1 / 60, .1]) for (const v of [56, 90]) {
+    const { r, add } = place(); add(); r.spec = VEHICLES.helicopter;
+    r.sky = { ...sky, e: man.extent }; Object.assign(r, { x: 395, y: 10, z: 35, v });
+    const f = lift(r); Object.assign(f, { up: true, ground: false, vx: v, gas: .5, power: 1, hold: r.z });
+    for (let i = 0; i < Math.ceil(.5 / step); i++) {
+      const x = r.x;
+      hover(r, step, {});
+      assert.ok(!r.lost && r.x < 402 && Math.abs(r.x - x) <= step * v + .001, String(r.x));
+    }
+    assert.ok(f.vx < 0 && r.x < 396, JSON.stringify([r.x, f.vx]));
+  }
+});
+
+test('place a helicopter on the loaded roof when the pilot map misses it', () => {
+  const { r, add } = place(); add(); r.spec = VEHICLES.helicopter;
+  assert.ok(!settle(r, 407, 10, 0).up);
+  assert.equal(r.z, 50);
 });

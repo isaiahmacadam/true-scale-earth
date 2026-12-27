@@ -43,6 +43,7 @@ export class Solid {
   // Roofs as a flat list: height, number of rings, then each ring's length and corners, then the number of triangles of a
   // shaped roof and their corners. Only someone in the air or already up there asks for them.
   addRoofs(a, id) {
+    this.local = null;
     for (let i = 0; i < a.length;) {
       const from = i++; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (let n = a[i++]; n > 0; n--) for (let m = a[i++]; m > 0; m--) { const x = a[i++], y = a[i++]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
@@ -50,11 +51,11 @@ export class Solid {
       for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) { const k = `${u},${v}`, l = this.roofs.get(k); if (l) l.push(f); else this.roofs.set(k, [f]); }
     }
   }
-  dropRoofs(id) { for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
+  dropRoofs(id) { this.local = null; for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
   roofsAt(x, y) { this.wake(x, y); return this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) || []; }
   // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
-  roof(x, y, z, not) {
-    let best = -Infinity; for (const f of this.roofsAt(x, y)) {
+  roof(x, y, z, not, roofs = this.roofsAt(x, y), best = -Infinity) {
+    for (const f of roofs) {
       if (not && f.id === not || (f.shaped ? false : f.top > z || f.top <= best)) continue; let c = false;
       for (const r of f.rings) for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) if ((r[i + 1] > y) !== (r[j + 1] > y) && x < (r[j] - r[i]) * (y - r[i + 1]) / (r[j + 1] - r[i + 1]) + r[i]) c = !c;
       if (!c) continue; let h = f.top;
@@ -105,9 +106,9 @@ export class Solid {
   }
   // The player travels at most eight metres before looking again. Four more cover both wheels
   // and the longest step of the photo camera. The rest of the city keeps its street wall list.
-  playerWalls(x, y) {
+  playerWalls(x, y, reach = 4) {
     const last = this.local;
-    if (last && Math.abs(x - last.x) <= 8 && Math.abs(y - last.y) <= 8) return last.walls;
+    if (last && Math.abs(x - last.x) <= 12 - reach && Math.abs(y - last.y) <= 12 - reach) return last.walls;
     this.wake(x, y);
     const walls = [], close = (a, b, c, d) => !(a < x - 12 && c < x - 12 || a > x + 12 && c > x + 12 || b < y - 12 && d < y - 12 || b > y + 12 && d > y + 12);
     for (const s of this.streetWalls(x, y)) if (close(s.ax, s.ay, s.bx, s.by)) walls.push(s);
@@ -125,6 +126,26 @@ export class Solid {
     }
     this.local = { x, y, walls }; return walls;
   }
+  // A single look covers the rotor, wing tips and floats for several steps. The points
+  // within ten metres of this height share the same walls and candidate roof planes.
+  airspace(x, y, z, reach = 2) {
+    const walls = this.playerWalls(x, y, reach), q = this.local;
+    if (q.air && Math.abs(z - q.air.z) <= (reach > 2 ? 3 : 10)) return q.air;
+    const i = Math.floor(q.x / 16), j = Math.floor(q.y / 16), roofs = [], sides = [];
+    let top = -Infinity;
+    for (const w of new Set(walls)) if ((w.kind === 0 || w.kind === 4) && w.top >= z - 12 && w.bot <= z + 12) {
+      const { ax, ay, bx, by, bot } = w;
+      top = Math.max(top, w.top);
+      sides.push({ ax, ay, dx: bx - ax, dy: by - ay, bot, top: w.top, x0: Math.min(ax, bx), y0: Math.min(ay, by), x1: Math.max(ax, bx), y1: Math.max(ay, by) });
+    }
+    for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
+      const l = this.roofs.get(a + ',' + b);
+      if (l) for (const f of l) if (f.top >= z - 12 && (f.shaped || f.top <= z + 12) && !roofs.includes(f)) {
+        top = Math.max(top, f.top); roofs.push(f);
+      }
+    }
+    return q.air = { z, top, roofs, sides };
+  }
   *streetWalls(x, y) {
     const i = Math.floor(x / 16), j = Math.floor(y / 16);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
@@ -132,7 +153,7 @@ export class Solid {
     }
   }
   *wallsNear(x, y, player = false) {
-    if (player && !this.high) yield* this.playerWalls(x, y);
+    if (player) yield* this.playerWalls(x, y);
     else { this.wake(x, y); yield* this.streetWalls(x, y); }
     if (this.decks) yield* this.decks.walls(x, y);
   }

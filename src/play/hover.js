@@ -6,7 +6,7 @@
 //   pitch 1 tilt ahead, -1 tilt back    turn  round to that side       side   bank and slide to that side (Q and E)
 // The setting that turns the stick of the plane round (flip) is undone here: forward on the arrows is always forward.
 //   go    1 up, -1 down                 hard  the steepest bank        fast   much faster
-import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
+import { afloat, floor, frame, nearbyTop, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
 const G = 9.81, DEG = Math.PI / 180, STEP = 1 / 120, HOVER = .5, NOTCH = .08;      // where the throttle holds the height, and how wide that notch is
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -26,8 +26,11 @@ const feet = (r, f) => { const c = Math.cos(r.a), s = Math.sin(r.a); return SKID
 
 // Set down at a point, at rest. In the way of something, or with nothing flat there, it hovers above the place instead.
 export function settle(r, x, y, a, z) {
-  r.x = x; r.y = y; r.a = a; const f = lift(r), top = Math.max(r.sky.top(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); r.z = z ?? top; const g = feet(r, f).map((q) => q[0]), high = Math.max(...g), low = Math.min(...g);
-  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, top);
+  r.x = x; r.y = y; r.a = a; const f = lift(r), deck = r.sky.deck(x, y)?.[1] ?? -Infinity;
+  const roof = z == null ? r.city.roof?.(x, y, Infinity) : null, top = Math.max(r.sky.top(x, y), deck);
+  r.z = z ?? (Number.isFinite(roof) ? Math.max(roof, deck) : top);
+  const g = feet(r, f).map((q) => q[0]), high = Math.max(...g), low = Math.min(...g);
+  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, Number.isFinite(roof) ? Math.max(roof, top) : top);
 }
 function air(r, f, from) { r.z = from + 6; while (!room(r, r.x, r.y, r.z) && r.z < from + 300) r.z += 4; f.up = true; f.ground = false; f.gas = HOVER; f.power = 1; f.hold = r.z; return f; }
 // nothing in the way of the body or the rotor here
@@ -115,7 +118,7 @@ function away(f, x, y) { if (f.slip < .4) { f.sx = x; f.sy = y; } f.slip = 1.4; 
 // The blades give and the body bounces: it is thrown back, rocks and turns, and a hard knock takes the rotor's strength for a
 // moment, so that it drops. Then it catches itself again, if there is height enough.
 function touch(r, f, dt) {
-  const c = Math.cos(r.a), s = Math.sin(r.a); let high = -1e9; for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z > high + 2) { f.stuck = 0; return; }
+  const c = Math.cos(r.a), s = Math.sin(r.a); let high = nearbyTop(r); for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z > high + 2) { f.stuck = 0; return; }
   const B = frame(r.a, r.pitch, r.lean); let room_ = .16, any = false;
   for (const [p, o, b, blade] of POINTS) {
     const d = [0, 1, 2].map((i) => B.F[i] * p + B.R[i] * o + B.U[i] * b), u = [f.vx, f.vy, f.vz], q = solid(r, r.x + d[0], r.y + d[1], r.z + d[2], u); if (!q || (q.floor && blade && q.deep < .4)) continue;
@@ -124,7 +127,7 @@ function touch(r, f, dt) {
       const J = -into * (1 + (into < -1 ? .32 - .18 * smooth(6, 25, -into) : .1)), nF = n[0] * c + n[1] * s, nR = n[0] * s - n[1] * c; f.vx += n[0] * J; f.vy += n[1] * J; f.vz += n[2] * J; const rub = 1 - Math.min(.3, J * .02); f.vx *= rub; f.vy *= rub;
       f.turn = clamp(f.turn + (d[0] * n[1] - d[1] * n[0]) * J * .035, -3.2, 3.2); f.bankV = clamp(f.bankV + nR * J * .22, -3.4, 3.4); f.tipV = clamp(f.tipV + nF * J * .16, -2.6, 2.6); if (-into > 1) { f.hold = null; r.bump = Math.min(1, Math.max(r.bump, -into / 9)); r.landed = Math.max(r.landed || 0, Math.min(3, -into * .25)); if (-into > 3) r.note = 'bump'; f.daze = Math.max(f.daze, 1.5 * smooth(6, 24, -into)); }
     }
-    const e = Math.min(q.deep * .3, .12, room_); room_ -= e; r.x += n[0] * e; r.y += n[1] * e; r.z += n[2] * e;
+    const e = q.wall ? q.deep : Math.min(q.deep * .3, .12, room_); if (!q.wall) room_ -= e; r.x += n[0] * e; r.y += n[1] * e; r.z += n[2] * e;
   }
   f.stuck = any ? f.stuck + dt : Math.max(0, f.stuck - dt * 2); if (f.stuck > 5) free(r);
 }
