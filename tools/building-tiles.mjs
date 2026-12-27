@@ -41,8 +41,13 @@ function boxes(tile, list) {
   for (let i = 0; i < g.instanceCount; i++) {
     const c = Math.cos(at.getW(i)), s = Math.sin(at.getW(i)), z0 = at.getY(i), w = dim.getX(i), l = dim.getZ(i);
     const xy = (u, v) => [at.getX(i) + c * u - s * v, -at.getZ(i) + s * u + c * v];
-    const v = (k) => { const j = g.index.getX(k); return [...xy(position.getX(j) * w, -position.getZ(j) * l), z0 + position.getY(j) * dim.getY(i)]; };
-    for (let j = 0; j < g.index.count; j += 3) shell.add(v(j), v(j + 1), v(j + 2), FRONT);
+    const v = (k, below = false) => { const j = g.index.getX(k); return [...xy(position.getX(j) * w * (below ? -1 : 1), -position.getZ(j) * l), below ? z0 : z0 + position.getY(j) * dim.getY(i)]; };
+    // The vertex shader reuses the roof with opposite winding for an eye below the box.
+    // Both caps here are one-sided. Only the one facing the eye can stop a ray.
+    for (let j = 0; j < g.index.count; j += 3) {
+      shell.add(v(j), v(j + 1), v(j + 2), FRONT);
+      if (g.attributes.normal.getY(g.index.getX(j)) > .5) shell.add(v(j, true), v(j + 1, true), v(j + 2, true), FRONT);
+    }
     far.push({ b: list[i].b, z0, top: z0 + dim.getY(i), rings: [[xy(-w / 2, -l / 2), xy(w / 2, -l / 2), xy(w / 2, l / 2), xy(-w / 2, l / 2)]] });
   }
   g.dispose(); return { shell, far };
