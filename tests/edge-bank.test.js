@@ -70,6 +70,12 @@ test('the bank is one vertical mesh without shadows, with no change to either ma
   assert.deepEqual(outside.geometry.attributes.position.array, before);
   assert.ok(m.isMesh && !m.castShadow && !m.receiveShadow && !m.children.length);
   assert.equal(m.geometry.groups.length, 0); assert.ok(!Array.isArray(m.material));
+  assert.ok(!m.matrixAutoUpdate && !m.matrixWorldNeedsUpdate);
+  const bounds = m.geometry.boundingSphere;
+  assert.ok(bounds && Number.isFinite(bounds.radius));
   const p = m.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) assert.ok(Math.abs(p.getX(i)) === 100 || Math.abs(p.getZ(i)) === 50);
+  for (let i = 0; i < p.count; i++) {
+    assert.ok(Math.abs(p.getX(i)) === 100 || Math.abs(p.getZ(i)) === 50);
+    assert.ok(bounds.distanceToPoint(new THREE.Vector3().fromBufferAttribute(p, i)) < 1e-6);
+  }
 });

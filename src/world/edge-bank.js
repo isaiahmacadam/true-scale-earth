@@ -88,5 +88,7 @@ export function edgeBank(man, terrain, early, land, across) {
       vec2 bank_ = vec2(vW.x + vW.z, vW.y);
       diffuseColor.rgb = mix(vec3(.055, .078, .038), vec3(.135, .13, .12), fbm(bank_ * .08)) * mix(1., .75, uWet);`,
   });
-  return new THREE.Mesh(g, mat);
+  g.computeBoundingSphere();
+  const bank = new THREE.Mesh(g, mat); bank.updateMatrixWorld(); bank.matrixAutoUpdate = false;
+  return bank;
 }
