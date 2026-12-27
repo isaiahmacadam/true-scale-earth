@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Solid } from '../src/world/solid.js';
 import { Rider } from '../src/play/rider.js';
+import { Garage } from '../src/play/garage.js';
+import { stands } from '../src/play/resume.js';
 import { Float } from '../src/play/float.js';
 import { solid, floor } from '../src/play/contact.js';
 import { hover, lift, settle } from '../src/play/hover.js';
@@ -56,6 +58,22 @@ test('a doorway stays open on foot, a rail leaves room underneath', () => {
   const hit = () => r.collide(401.9, 10, .34)[0];
   assert.ok(hit() < 0); r.walk = true; assert.equal(hit(), 0);
   r.floor = 9; assert.ok(hit() < 0);
+});
+
+test('a saved position and the first step off a bike need space even exactly on a wall', () => {
+  const { city, r } = place();
+  r.sky = { ...sky, e: man.extent, lake: () => null, sea: -1 };
+  const garage = new Garage({ bike: { g: {}, pose() {} } }, r, 'bike');
+  r.place(200, 200, [210, 200]);
+  assert.ok(stands(r, 200, 200.75, 0));
+  city.addPanels(Float32Array.of(195, 200.75, 205, 200.75, 8, 0));
+  assert.ok(!stands(r, 200, 200.75, 0));
+  assert.ok(!stands(r, 205.3, 200.75, 0), 'the end of the wall');
+  assert.ok(stands(r, 205.35, 200.75, 0));
+  assert.ok(stands(r, 200, 200.75, 8), 'standing on top');
+  garage.use('walk'); assert.equal(r.y, 199.25);
+  city.addWalls([195, 199.25, 205, 199.25, 8], 'door', 3);
+  assert.ok(stands(r, r.x, r.y, r.z), 'an open door');
 });
 
 test('photo and drone stop from both speeds, including straight down', () => {

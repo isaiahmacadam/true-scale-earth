@@ -23,7 +23,7 @@ export function latest(notes, now = Date.now()) { return notes.filter((s) => s &
 // Is this a place to stand, for someone at height z? `room`: how far the ground has to go on around them
 export function stands(r, x, y, z, room = .7) {
   const e = r.sky.e; if (!real(x, y, z) || x < e[0] + EDGE || x > e[2] - EDGE || y < e[1] + EDGE || y > e[3] - EDGE) return false; const at = (u, v) => r.t.surface(x + u, y + v, z + .6), g = at(0, 0), lake = r.sky.pond?.(x, y, z); if ([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [.71, .71], [.71, -.71], [-.71, .71], [-.71, -.71]].some(([p, q]) => { const h = at(p * room, q * room); return h < r.sky.sea + DRY || Math.abs(h - g) > 1.2; }) || lake != null) return false;
-  return !within(r.city, x, y, Math.max(z, g)) && fits(trunks({ city: r.city }, x, y), x, y, g, r.walk ? .34 : .36);
+  return !within(r.city, x, y, Math.max(z, g)) && !r.city.atWall?.(x, y, Math.max(z, g)) && fits(trunks({ city: r.city }, x, y), x, y, g, r.walk ? .34 : .36);
 }
 // inside the outline of a city building and below its roof; the hand-made landmarks have real rooms and don't count
 export function within(city, x, y, z) {
