@@ -591,9 +591,17 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
   return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(unblocked(balc, faces, ox, oy)), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
 }
 
+// The same buildings for the tile and for checks that need no street mesh. The road and lane tests
+// affect the decoration of the fronts. Their arguments are in city metres.
+export function buildingsOf(d, homes, signs, inRoad = () => false, inLane = () => false) {
+  const { x, y } = d.meta, walls = [], raised = [], roofs = [], shops = shopsOf(signs, x, y);
+  const b = buildBuildings(d, x, y, walls, raised, roofs, homes, shops, inRoad, inLane);
+  return { ...b, x, y, fronts: shops.filter((f) => f.done), walls, raised, roofs };
+}
+
 function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   const on = (bits) => (x, y) => { if (x < ox || y < oy || x >= ox + 400 || y >= oy + 400) return 0; const k = Math.min(799, (y - oy) * 2 | 0) * 800 + Math.min(799, (x - ox) * 2 | 0); return bits[k >> 3] >> (k & 7) & 1; }, inRoad = on(g.road);
-  const segs = [], raised = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, on(g.alley)), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
+  const b = buildingsOf(d, homes, signs, inRoad, on(g.alley)), { walls: segs, raised, roofs, fronts } = b; if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
   const lift = (x, y) => T.level(x, y) + (inRoad(x, y) ? 0 : KERB);      // a sidewalk is one kerb higher than the roadway
   // Logs and rocks lie on the sand, which below the seawall has its own heights. They stop whoever does not jump: half length, top.
   // a boulder on a slope stands so deep that no side of it hangs in the air
