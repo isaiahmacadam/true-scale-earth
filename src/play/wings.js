@@ -42,7 +42,7 @@ function water(r, x, y, z) { const w = afloat(r, x, y, z); if (w === null) retur
 
 export function soar(r, dt, inp) {
   const f = r.fl?.bird ? r.fl : hatch(r); r.lost = null; r.note = null; r.want = 0; r.air = false; r.on = true; dt = min(dt, .1); f.t += dt; f.since += dt;
-  if (hypot(r.x - (r.gx ?? 1e9), r.y - (r.gy ?? 1e9)) > 2 || r.obstacles?.length) r.gather(); if (r.skins) { r.skins.update(r.x, r.y, r.z, dt); r.bare = r.skins.known(r.x, r.y) ? 'model' : undefined; }
+  if (hypot(r.x - (r.gx ?? 1e9), r.y - (r.gy ?? 1e9)) > 2 || r.obstacles?.length || r.trunks?.version !== r.city.version) r.gather(); if (r.skins) { r.skins.update(r.x, r.y, r.z, dt); r.bare = r.skins.known(r.x, r.y) ? 'model' : undefined; }
   const hop = !!inp.hop && !f.hopped; f.hopped = !!inp.hop; f.jump = hop; const wet = water(r, r.x, r.y, r.z + .5); f.wet = wet; f.under = wet !== null ? wet + swell(r.x, r.y) : below(r, r.x, r.y); if ((f.look -= dt) <= 0) { f.look = .1; scout(r, f, inp); }
   if (!f.up) f.quick = inp.fast; if (hop && f.leap) f.leap = null; else if (hop && !f.up) { f.tap = { z: r.z, t: 0, wet }; launch(r, f, 2.9); } if (f.up && inp.fast && !f.quick && !f.dive && f.prey) f.dive = { ...f.prey, side: 0, t: 0 }; f.quick = !!inp.fast;
   const n = Math.ceil(dt * 90), h = dt / n; for (let i = 0; i < n; i++) f.up ? air(r, f, h, inp) : stand(r, f, h, inp);

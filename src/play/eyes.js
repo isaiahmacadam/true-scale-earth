@@ -34,7 +34,7 @@ export class Eyes {
   }
 
   // what stands around: parked cars and street furniture, once every few metres
-  stand() { const { r } = this; if (hypot(r.x - this.at[0], r.y - this.at[1]) < 5) return this.fixed; this.at = [r.x, r.y]; return this.fixed = r.things ? r.things(SEE + 6) : []; }
+  stand() { const { r } = this; if (this.version === r.city?.version && hypot(r.x - this.at[0], r.y - this.at[1]) < 5) return this.fixed; this.version = r.city?.version; this.at = [r.x, r.y]; return this.fixed = r.things ? r.things(SEE + 6) : []; }
 
   // where a car will be in t seconds, on the lane or the turn that it is on. Until it may enter a junction it stops at the line
   later(v, t, out) {
@@ -45,7 +45,7 @@ export class Eyes {
   // everybody who could get in the way, as they are now
   gather() {
     this.by = false; const { r, see } = this, c = cos(r.a), s = sin(r.a), out = [], level = (z, d) => abs(z - r.z) < 2.2 + d * .12;
-    for (const b of this.stand()) { const dx = b.x - r.x, dy = b.y - r.y, d = hypot(dx, dy); if (d < SEE + 6 && dx * c + dy * s > -4 && level(b.z, d)) out.push({ x: b.x, y: b.y, a: b.a, l: b.l, w: b.w, sort: b.car ? 'car' : 'thing', v: 0, r: 0 }); }
+    for (const b of this.stand()) { const dx = b.x - r.x, dy = b.y - r.y, d = hypot(dx, dy); if (d < SEE + 6 && dx * c + dy * s > -4 && level(b.z, d)) out.push({ x: b.x, y: b.y, a: b.a, l: b.round ? 0 : b.l, w: b.round ? 0 : b.w, sort: b.car ? 'car' : 'thing', v: 0, r: b.round ? b.w : 0 }); }
     for (const v of see.cars || []) {
       const dx = v.x - r.x, dy = v.y - r.y, d = hypot(dx, dy); if (d > FAR || !level(v.z, d)) continue; const ahead = dx * c + dy * s, beside = abs(dx * s - dy * c), turn = abs(wrap(v.a - r.a));
       if (ahead < 0 && turn < .9 && beside < 1.7) continue;      // behind us: they look out themselves

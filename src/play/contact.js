@@ -6,6 +6,7 @@
 // flight.js take over. Nothing breaks and nobody is hurt.
 //
 // World axes: x east, y north, z up. The plane's own: F ahead, R to the right, U up, with F x U = R.
+import { trunks } from './trunks.js';
 import { uneven } from './springs.js';
 const G = 9.81, FINE = 2;                              // steps of this body in one step of the flight
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -62,15 +63,18 @@ function rim(r, x, y, u) {
 // Lamp posts and signal poles close by, thinner than anything on the map of heights: kind in the tile data -> height in metres
 const TALL = { 8: 8.6, 9: 9, 10: 6, 11: 8.6, 22: 3.5, 23: 3.9, 24: 4.9, 25: 3.8, 26: 3.8, 38: 7.9, 40: 7.9 };
 function posts(r) {
-  const f = r.fl, l = f.posts ||= []; if (Math.hypot(r.x - (l.x ?? 1e9), r.y - (l.y ?? 1e9)) < 6) return l; l.length = 0; l.x = r.x; l.y = r.y; if (r.z - r.t.surface(r.x, r.y, r.z) > 24) return l;
-  for (const t of r.city.near(r.x, r.y, 18)) for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const h = TALL[o[i + 4]]; if (h && Math.abs(o[i] - r.x) < 18 && Math.abs(o[i + 1] - r.y) < 18) l.push([o[i], o[i + 1], o[i + 2] + h]); } return l;
+  const f = r.fl, l = f.posts ||= []; if (l.version === r.city.version && l.every === !!r.city.trees?.every && Math.hypot(r.x - l.x, r.y - l.y, r.z - l.z) < 5) return l;
+  l.length = 0; l.x = r.x; l.y = r.y; l.z = r.z; l.version = r.city.version; l.every = !!r.city.trees?.every;
+  const tiles = r.city.near(r.x, r.y, 18);
+  for (const q of trunks({ city: r.city }, r.x, r.y, tiles, 18)) if (q[2] > r.z - 14 && q[3] < r.z + 14) l.push(q);
+  for (const t of tiles) for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const h = TALL[o[i + 4]]; if (h && Math.abs(o[i] - r.x) < 18 && Math.abs(o[i + 1] - r.y) < 18) l.push([o[i], o[i + 1], o[i + 2] + h]); } return l;
 }
 // where a post stands in the wing or the body of the plane, as a point from its heart, or null
-function pole(B, x, y, z, [px, py, top]) {
-  const dx = px - x, dy = py - y; if (dx * dx + dy * dy > 90 || z - 3 > top) return null; const D = B.F[0] * B.R[1] - B.F[1] * B.R[0]; if (Math.abs(D) < .3) return null;
+function pole(B, x, y, z, [px, py, top, foot = -Infinity, w = 0]) {
+  const dx = px - x, dy = py - y; if (dx * dx + dy * dy > (9.5 + w) ** 2 || z - 9 > top || z + 9 < foot) return null; const D = B.F[0] * B.R[1] - B.F[1] * B.R[0]; if (Math.abs(D) < .3) return null;
   const up = (b) => [dx - B.U[0] * b, dy - B.U[1] * b], along = ([a, b]) => [(a * B.R[1] - b * B.R[0]) / D, (B.F[0] * b - B.F[1] * a) / D];      // how far ahead and to the right it stands, level with the wing or the body
-  const [p, o] = along(up(1.35)); if (Math.abs(o) < 7.7 && p > -.9 && p < 1.1) { const q = at(B, p, o, 1.35); if (z + q[2] < top) return q; }
-  const [a, c] = along(up(.2)); if (Math.abs(c) < .75 && a > -6 && a < 4.3) { const q = at(B, a, c, .2); if (z + q[2] < top) return q; } return null;
+  const [p, o] = along(up(1.35)); if (Math.abs(o) < 7.7 + w && p > -.9 - w && p < 1.1 + w) { const q = at(B, p, o, 1.35); if (z + q[2] < top && z + q[2] >= foot) return q; }
+  const [a, c] = along(up(.2)); if (Math.abs(c) < .75 + w && a > -6 - w && a < 4.3 + w) { const q = at(B, a, c, .2); if (z + q[2] < top && z + q[2] >= foot) return q; } return null;
 }
 function slope(r, x, y, z) { const h = (a, b) => r.t.surface(x + a, y + b, z + 1), a = clamp((h(-1.5, 0) - h(1.5, 0)) / 3, -.8, .8), b = clamp((h(0, -1.5) - h(0, 1.5)) / 3, -.8, .8), l = Math.hypot(a, b, 1); return [a / l, b / l, 1 / l]; }
 // the way out of a wall, from the heights around at the height that touched
@@ -143,7 +147,7 @@ function move(r, f, B, dt, inp, vs) {
     const ease = Math.min(c.deep * .35, .25, room); room -= ease; for (let i = 0; i < 3; i++) B.C[i] += c.n[i] * ease;      // eased out of what it is in, never with a jump
   }
   // a post holds the spot that runs into it, and the rest of the plane swings round it
-  if (len(B.V) > 4) for (const q of posts(r)) { const rel = pole(B, B.C[0], B.C[1], B.C[2], q); if (!rel) continue; const u = speed(B, rel), k = Math.hypot(u[0], u[1]); if (k < .5) continue; const n = [-u[0] / k, -u[1] / k, 0]; B.free = 0; B.touch = 1; push(B, m, rel, n.map((e) => e * k * heavy(B, m, rel, n))); if (k > 1.5) B.hit = Math.max(B.hit || 0, Math.min(k, 14)); if (k > 4) r.note = 'bump'; }
+  for (const q of posts(r)) { if (!q[4] && len(B.V) <= 4) continue; const rel = pole(B, B.C[0], B.C[1], B.C[2], q); if (!rel) continue; const u = speed(B, rel), k = Math.hypot(u[0], u[1]); if (k < .5) continue; const n = [-u[0] / k, -u[1] / k, 0]; B.free = 0; B.touch = 1; push(B, m, rel, n.map((e) => e * k * heavy(B, m, rel, n))); if (k > 1.5) B.hit = Math.max(B.hit || 0, Math.min(k, 14)); if (k > 4) r.note = 'bump'; }
   // stopped by a wall its tail comes up, and it swings round to one side while it falls, the pilot's side if there is one, and so gets clear of it
   if (B.swing > 0) { B.swing -= dt; if (inp.turn) B.side = Math.sign(-inp.turn); const e = (B.side * 1.9 - B.w[2]) * Math.min(1, dt * 4); B.w[2] += e; }
   // slow and leaning on its nose or a wing tip, it settles back onto its floats; flat on its back it can't
@@ -194,7 +198,7 @@ export function slide(r, f, dt, inp, vs) {
   if (stern > mid + STEP && r.v < 0) r.v = 0;
   // the floats scrape round only while it moves: standing still, the rudder has nothing to push against
   const rate = rudder(r.v, 7.5, .42) * (1 - smooth(8, 26, r.v) * .5) * (inp.sharp ? 1.35 : 1); f.tilt += (-inp.turn * rate - f.tilt) * Math.min(1, dt * 3); r.a += f.tilt * dt; r.a = Math.atan2(Math.sin(r.a), Math.cos(r.a));
-  r.x += Math.cos(r.a) * r.v * dt; r.y += Math.sin(r.a) * r.v * dt; r.dist += Math.abs(r.v) * dt; if (r.v > 7 && post(r)) { f.vz = 0; return 'hit'; }
+  r.x += Math.cos(r.a) * r.v * dt; r.y += Math.sin(r.a) * r.v * dt; r.dist += Math.abs(r.v) * dt; if (post(r, r.v <= 7)) { if (r.v > 7) { f.vz = 0; return 'hit'; } r.x = x0; r.y = y0; r.a = a0; r.v = 0; }
   for (const P of POINTS) { if (!(P.tip || P.nose || P.p < -5 || P.float && Math.abs(P.p) > 3)) continue; const B = frame(r.a, r.pitch, r.lean), h = at(B, P.p, P.o, P.b), u = [Math.cos(r.a) * r.v, Math.sin(r.a) * r.v, 0], q = solid(r, r.x + h[0], r.y + h[1], r.z + h[2] + (P.float ? STEP : 0), u); if (!q || q.tree || q.floor) continue;
     const into = -dot(u, q.n); if (into > 7) { f.vz = 0; return 'hit'; } r.x += q.n[0] * .08; r.y += q.n[1] * .08; if (into > 0) { if (into > 1) r.bump = Math.min(1, into / 8); r.v *= 1 - Math.min(1, into / Math.max(Math.abs(r.v), .1)) * .6; } f.tilt += clamp(h[0] * q.n[1] - h[1] * q.n[0], -5, 5) * .02; }
   // it slips along parked cars, and everything smaller goes under the floats
@@ -221,7 +225,7 @@ function aside(r, f, b, hx, hy) {
   if (into > 0) { if (into > 1.5) { r.bump = Math.min(1, into / 8); r.landed = Math.max(r.landed || 0, into * .2); } r.v *= 1 - Math.min(1, into / Math.max(Math.abs(r.v), .1)) * .5; }
 }
 
-const post = (r) => { const l = posts(r); if (!l.length) return false; const B = frame(r.a, r.pitch, r.lean), h = at(B, ...HEART); return l.some((q) => pole(B, r.x + h[0], r.y + h[1], r.z + h[2], q)); };
+const post = (r, treesOnly = false) => { const l = posts(r); if (!l.length) return false; const B = frame(r.a, r.pitch, r.lean), h = at(B, ...HEART); return l.some((q) => (!treesOnly || q[4]) && pole(B, r.x + h[0], r.y + h[1], r.z + h[2], q)); };
 // In good order: does any part of the plane touch something? 'water' or 'floor' when it is only the floats.
 export function strikes(r) {
   if (post(r)) return 'part';
