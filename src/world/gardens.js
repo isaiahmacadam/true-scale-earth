@@ -15,7 +15,7 @@ import { green } from './greenery.js';
 
 export const KINDS = ['hedge', 'cedar', 'boards', 'pickets', 'stone', 'concrete', 'walk', 'bed'], THINGS = ['bush', 'bloom', 'ball', 'grasses', 'bin', 'flowers', 'thicket', 'flowering'];
 // Half the width of each of them over its height, as update() draws it, and the slope that is drawn as bare rock: 50 degrees, between what a lawn and what a forest floor allow (`crag` in src/core/materials.js)
-const HALF = [.625, .625, .625, .55, 0, .75, .69, .69], ROCK = 1.2, THICKET = 6;
+const HALF = [.625, .625, .625, .55, 0, .75, .69, .69], ROCK = 1.2, THICKET = 6, SINK = .06;
 const FAR = 270, PLANTS = 130, LEAVES = 20, WIRES = 210, POLE = 10.4, PIECE = 4;      // metres: how far things are drawn, the length of a piece that follows the ground, and how high a pole is
 const chance = (x, y, k = 0) => { const v = Math.sin(x * 12.9898 + y * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v); };
 const WIDE = [.62, .8, .05, .05, .3, .2, 0, 0];
@@ -155,11 +155,16 @@ export class Gardens {
   // Where a plant stands. On a slope it must not hang in the air on the downhill side, so like a tree (`root` in src/city/tile.worker.js) it stands on the lowest ground below it,
   // but no more than seven tenths of it go into the hill. null: a shrub in a park that would grow out of bare rock
   stand(x, y, k, s) {
-    const T = this.terrain, r = HALF[k] * s, z = T.ground(x, y); if (!r) return z + .15; const a = T.level(x + r, y), b = T.level(x - r, y), c = T.level(x, y + r), d = T.level(x, y - r), low = Math.min(a, b, c, d);
-    if (k >= THICKET && Math.hypot(a - b, c - d) > ROCK * 2 * r) return null; return (z - low > .06 ? Math.max(low, z - .7 * s) : z) + .15;
+    const T = this.terrain, r = HALF[k] * s, z = T.ground(x, y); if (!r || !T.falls(x, y, r, SINK)) return z + .15; const a = T.level(x + r, y), b = T.level(x - r, y), c = T.level(x, y + r), d = T.level(x, y - r), low = Math.min(a, b, c, d);
+    if (k >= THICKET && Math.hypot(a - b, c - d) > ROCK * 2 * r) return null; return (z - low > SINK ? Math.max(low, z - .7 * s) : z) + .15;
   }
+  // The measured rock comes with the tiles of the city, some after the plants on it, and it changes the ground up to its edge. So what stands there is placed again, also beside a tile that
+  // has just come. Until its turn it stays as it was, so nothing blinks
+  rock(t) { const { crags } = this.terrain; if (!crags) return 0; const [a, b, c, e] = t.box; return crags.come(a - 2, b - 2, c + 2, e + 2); }
+  settle() { const n = this.terrain.crags?.tiles.size; if (!n || n === this.rocks) return; this.rocks = n; for (const t of this.tiles) if (t.made && t.rock !== this.rock(t)) t.stale = this.pending = true; }
   // the pieces of a tile, each at its height, and the walls to run into
   make(t) {
+    if (t.made) this.city.dropWalls(t.made.keys, t.id); t.rock = this.rock(t); t.stale = false;
     if (t.list) { t.made = { lines: [], things: t.list.map((o) => ({ ...o, z: this.height(o.x, o.y), s: o.h, a: chance(o.x, o.y, 2) * 6.283, c: chance(o.x, o.y) })), poles: [], keys: [] }; return; }
     const d = t.d, u = t.u, lines = [], things = [], walls = [];
     for (let i = t.l[0]; i < t.l[1]; i++) {
@@ -173,7 +178,7 @@ export class Gardens {
   }
   update(x, y, up = 0, day = 196, reach = 1) {
     if (day !== this.day || reach !== this.reach) { this.day = day; this.reach = reach; this.at = [1e9, 1e9]; }
-    const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
+    this.settle(); const moved = Math.hypot(x - this.at[0], y - this.at[1], up - this.up);
     if (!this.d || moved < 5 && !this.pending && waiting(this, moved)) return;
     this.at = [x, y]; this.up = up; this.nextRange = 0; this.pending = false;
     const P = this.pools, q = Math.min(1.2, this.reach), R = FAR * q, over = height(this.terrain, x, y, up);
@@ -185,7 +190,7 @@ export class Gardens {
         const d = tileDistance(t, x, y);
         if (d > R + 60) { if (t.made && d > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; }
         near.push(t);
-        if (t.made) continue;
+        if (t.made && !t.stale) continue;
         if (this.rush || d < soon.m) this.make(t);      // nobody rides through a fence, so where somebody is right now can't wait
         else {
           const dz = up - this.height(Math.max(t.x, Math.min(x, t.x + t.S)), Math.max(t.y, Math.min(y, t.y + t.S)));
@@ -196,7 +201,7 @@ export class Gardens {
       if (next) this.make(next);      // of those further off at most one in each picture
     }
     for (const t of near) {
-      if (!t.made) { this.pending = true; continue; }
+      if (!t.made || t.stale) this.pending = true; if (!t.made) continue;
       for (const o of t.made.lines) {
         const d = Math.hypot(o.x - x, o.y - y, up - o.z);
         if (o.k === 7) { if (d < D) beds.push(o); continue; }

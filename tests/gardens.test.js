@@ -33,7 +33,7 @@ test('no front walk is shut by a hedge, a fence or a wall', () => {
   assert.ok(walks > 8000); assert.ok(shut <= walks * .002, `${shut} of ${walks} walks`);
 });
 test('the fences where somebody arrives are there in the first picture, and everything further off comes tile by tile', () => {
-  const made = [], g = new Gardens(new Scene(), { city: { addWalls: (a, id) => { made.push(id); return [id]; }, dropWalls() {} }, terrain: { ground: () => 0, level: () => 0 }, man, low: true }); for (const [n, name] of [['gardens.bin', 'g'], ['yards.bin', 'y']]) g.take(raw(n), name);
+  const made = [], g = new Gardens(new Scene(), { city: { addWalls: (a, id) => { made.push(id); return [id]; }, dropWalls() {} }, terrain: { ground: () => 0, falls: () => false }, man, low: true }); for (const [n, name] of [['gardens.bin', 'g'], ['yards.bin', 'y']]) g.take(raw(n), name);
   const off = (t, x, y) => Math.hypot(Math.max(t.x - x, 0, x - t.x - t.S), Math.max(t.y - y, 0, y - t.y - t.S)), full = g.tiles.filter((t) => t.l[1] - t.l[0] > 60); let late = 0; soon.moved(0);
   for (const t of full.filter((_, k) => k % 9 === 0)) {
     const x = t.x + S / 2, y = t.y + S / 2; made.length = 0; for (const q of g.tiles) q.made = null; if (g.tiles.filter((q) => off(q, x, y) < 170).indexOf(t) > 0) late++;
@@ -53,5 +53,15 @@ test('no shrub hangs in the air on a slope, and none grows out of bare rock', as
   for (const t of park) { all += t.t[1] - t.t[0]; g.make(t); for (const o of t.made.things) if (o.k > 5 && o.s) { n++;
     const r = o.s * .69, X = [T.level(o.x + r, o.y), T.level(o.x - r, o.y)], Y = [T.level(o.x, o.y + r), T.level(o.x, o.y - r)], gap = o.z - .15 - Math.min(...X, ...Y); if (gap > .5) hangs.push(`${o.x.toFixed()},${o.y.toFixed()} ${gap.toFixed(1)}`); assert.ok(Math.hypot(X[0] - X[1], Y[0] - Y[1]) / 2 / r < 1.21, `rock at ${o.x.toFixed()},${o.y.toFixed()}`); } }
   assert.ok(n > 5000 && n < all, `${n} of ${all}`); assert.ok(hangs.length < 5, `${hangs.length} hang: ${hangs.slice(0, 8).join('  ')}`);
-  const flat = new Gardens(new Scene(), { city: {}, terrain: { ground: () => 3, level: () => 3 }, man, low: true }); assert.equal(flat.stand(0, 0, 6, 2), 3.15);
+  const flat = new Gardens(new Scene(), { city: {}, terrain: { ground: () => 3, falls: () => false }, man, low: true }); assert.equal(flat.stand(0, 0, 6, 2), 3.15);
+  // the quick question before the four heights never says no where a shrub would sink
+  for (const t of park) for (let i = t.t[0]; i < t.t[1]; i++) { const x = t.x + t.d.tx[i] * t.u, y = t.y + t.d.ty[i] * t.u, r = t.d.ts[i] / 100 * .69; if (r && !T.falls(x, y, r, .06)) assert.ok(T.level(x, y) - Math.min(T.level(x + r, y), T.level(x - r, y), T.level(x, y + r), T.level(x, y - r)) <= .0601, `falls at ${x.toFixed(1)},${y.toFixed(1)}`); }
+});
+test('plants that stood there before the rock of a tile came are placed again, up to the neighbouring tiles', async () => {
+  const { landOf } = await import('../tools/rock.mjs'), T = landOf(raw('terrain.bin'), { ...man, rock: [] }, base), walls = new Set(), city = { addWalls: (a, id) => { const key = {}; walls.add(key); return [key]; }, dropWalls: (keys) => { for (const k of keys) assert.ok(walls.delete(k), 'dropped twice'); } };
+  const garden = () => { const g = new Gardens(new Scene(), { city, terrain: T, man, low: true }); g.take(raw('gardens.bin')); g.take(raw('yards.bin'), 'y'); return g; }, g = garden(), stands = (g, t) => { const m = t.made; return JSON.stringify([m.things, m.lines, m.poles].map((l) => l.map((o) => [o.x, o.y, o.z]))); };
+  const [x, y] = [-1531.25, 3231.5], heights = () => g.tiles.filter((t) => t.made).flatMap((t) => t.made.things).find((o) => Math.hypot(o.x - x, o.y - y) < .1)?.z; g.rush = true; g.update(x, y, 60); const was = heights(), made = g.tiles.filter((t) => t.made); assert.ok(made.length > 3);
+  let last = was; for (const [i, j] of man.rock) { const d = raw(`tiles/${i}_${j}.bin`); if (Math.hypot(d.meta.x + S / 2 - x, d.meta.y + S / 2 - y) > 1000) continue; T.crags.add(d.meta.x, d.meta.y, d.crag); g.rush = false; let n = 0; do { g.update(x, y, 60); assert.ok(made.every((t) => t.made), 'nothing goes away while it waits'); } while (g.pending && n++ < 30); assert.ok(!g.pending); last = heights(); }
+  assert.ok(last - was > 5, `${was} to ${last}`); const fresh = garden(); fresh.rush = true; fresh.update(x, y, 60);
+  for (const t of g.tiles) if (t.made) assert.ok(stands(g, t) === stands(fresh, fresh.tiles.find((q) => q.id === t.id)), `${t.id} stands on the old ground`); assert.equal(walls.size, g.tiles.filter((t) => t.made).length + fresh.tiles.filter((t) => t.made).length);
 });

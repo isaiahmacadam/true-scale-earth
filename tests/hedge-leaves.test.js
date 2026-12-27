@@ -3,7 +3,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Gardens } from '../src/world/gardens.js'; import { corners } from './glsl.js';
 
-const land = (ground) => ({ ground, level: ground }), flat = land(() => 5), man = { extent: [0, 0], tile: 100 }, city = { addWalls: () => [], dropWalls() {} };
+const land = (ground) => ({ ground, level: ground, falls: () => true }), flat = land(() => 5), man = { extent: [0, 0], tile: 100 }, city = { addWalls: () => [], dropWalls() {} };
 // one of each: hedges of laurel and cedar, short and long and on a slope, shrubs of the map, wide ones listed by hand, and wild ones in a park
 function planted(terrain = flat) {
   const lines = [[0, 0, 4, 1.5], [0, 12, 1, .8], [1, 9, 2.6, 2.4], [1, 14, 7.5, 1.2]], things = [[0, 3, 4, .5], [0, 6, 4, 1.3], [1, 9, 4, 1], [6, 12, 6, 2.5], [6, 16, 6, .6], [7, 12, 10, 2]], u = .1;

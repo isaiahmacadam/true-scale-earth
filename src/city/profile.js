@@ -17,8 +17,12 @@ export class Profile {
   constructor(d) { Object.assign(this, d); }
   #square = NaN; #list = 0;
 
-  // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square
-  near(x, y) { const b = this.box; if (!(x > b[0] && x < b[2] && y > b[1] && y < b[3])) return 0; const key = Math.floor(x / CELL) * 65536 + Math.floor(y / CELL); if (key !== this.#square) { this.#list = find(this.keys, key); this.#square = key; } return this.#list; }
+  // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square. r: also to those that it reaches within r metres
+  near(x, y, r = 0) {
+    const b = this.box; if (!(x + r > b[0] && x - r < b[2] && y + r > b[1] && y - r < b[3])) return 0; const i = Math.floor(x / CELL), j = Math.floor(y / CELL), key = i * 65536 + j; if (key !== this.#square) { this.#list = find(this.keys, key); this.#square = key; }
+    if (r && !this.#list) for (let u = Math.floor((x - r) / CELL); u <= (x + r) / CELL; u++) for (let v = Math.floor((y - r) / CELL); v <= (y + r) / CELL; v++) if (u !== i || v !== j) { const n = find(this.keys, u * 65536 + v); if (n) return n; }
+    return this.#list;
+  }
 
   // Any other path that would lean on a hillside (pipeline/camber.py): level as far as it is wide, then the slope begins. All of them that
   // are near have a say, so where two meet the ground goes over from one into the other.
@@ -64,6 +68,13 @@ export class Crags {
     const z = new Uint16Array(own.length * STEP * STEP); own.forEach((c, n) => { const k = (c / ROW | 0) * EDGE * SIDE + c % ROW * EDGE; for (let j = 0; j < STEP; j++) z.set(h.subarray(k + j * SIDE, k + j * SIDE + STEP), (n * STEP + j) * STEP); });
     this.tiles.set(this.key(x + 1, y + 1), { at, z });      // at: the number of the patch, counted from 1, or 0
   }
+  // Whether measured rock lies in one of the patches within r metres of a place
+  near(x, y, r) {
+    if (this.x === null) return false; const u = x - this.x, v = y - this.y; for (let i = Math.floor((u - r) / EDGE); i <= (u + r) / EDGE; i++) for (let j = Math.floor((v - r) / EDGE); j <= (v + r) / EDGE; j++) { const c = Math.floor(i / ROW), d = Math.floor(j / ROW); if (this.tiles.get(c * 65536 + d)?.at[(j - d * ROW) * ROW + i - c * ROW]) return true; }
+    return false;
+  }
+  // How many tiles with rock have come that a box touches
+  come(x0, y0, x1, y1) { let n = 0; if (this.x === null) return n; const at = (v) => Math.floor(v / TILE); for (let c = at(x0 - this.x); c <= at(x1 - this.x); c++) for (let d = at(y0 - this.y); d <= at(y1 - this.y); d++) if (this.tiles.has(c * 65536 + d)) n++; return n; }
   // Both tiles beside a border hold the heights on it, and four hold a corner. There only those heights count, never the cell behind them, which just one of
   // the tiles knows. So each tile gives the same answer, and whichever has come speaks for the others.
   // null where a height is missing. With `land` only where all of them are: otherwise its grid fills in for the missing ones, so that the rock goes over into the ground around it without a step.
