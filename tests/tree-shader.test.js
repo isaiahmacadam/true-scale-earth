@@ -234,6 +234,39 @@ test('the model takes on depth as the picture goes away', () => {
   }
 });
 
+// Open conifers have a wide picture for their lowest boughs. Most of their
+// sprays are much closer to the trunk. Count the actual centres in front of
+// the trunk that can pass the picture's depth test halfway through the change.
+test('the picture lets the front sprays of an open conifer through', () => {
+  for (const fine of [false, true]) {
+    const trees = make(fine), { vertexShader, uniforms } = shaders(trees, trees.farMat);
+    const shift = vertexShader.match(/to_ \* dim\.x \* ([^;]+?)\) \* show_/)[1];
+    assert.ok(shaders(trees, cover(trees.farMat)).vertexShader.includes(`to_ * dim.x * ${shift}) * show_`));
+    const offset = rule(`return ${shift};`, 'is_');
+    for (const [i, [kind, seed]] of VARIANTS.entries()) {
+      const shape = SHAPES[kind], part = offset(uniforms.uKind.value[i * 3].toArray());
+      if (!fine || !shape.needles || shape.dense || shape.old) { assert.equal(part, .18); continue; }
+      const leaf = shaders(trees, trees.near[i][0].m.material).vertexShader;
+      const depth = leaf.match(/#include <project_vertex>\s*#ifdef USE_INSTANCING\s*(if \(vFade [^#]+)#endif/)[1];
+      const place = rule(`${depth} return gl_Position.z;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW', 'bend_');
+      const p = grow(kind, seed).leaf.attributes.position;
+      for (const [r, h] of [[4, 4 * shape.tall], [3.05, 15.8]]) {
+        const plane = 55 - part * r * shape.pic;
+        const at = z => .1 * (55 - z) / place(.5, [0, 0, .1, 55 - z], [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 55], [0, 0, 0, 0], [[r, 0, 0], [0, h, 0]], [0, 1.7, z], [0, 0]);
+        for (const z of [-3, 3]) assert.ok(Math.abs(at(z) - plane) < .16);
+        for (const side of [-1, 1]) {
+          let front = 0, pass = 0;
+          for (let j = 0; j < p.count; j += 4) {
+            const z = side * r * (p.getZ(j) + p.getZ(j + 1) + p.getZ(j + 2) + p.getZ(j + 3)) / 4;
+            if (z > 0) { front++; if (at(z) < plane) pass++; }
+          }
+          assert.ok(front > 0 && pass >= .95 * front, `conifer ${seed}, ${h} m, side ${side}, ${pass}/${front} in front`);
+        }
+      }
+    }
+  }
+});
+
 test('extra cover stays inside the crown and leaves smoothly with the picture', () => {
   const { picture } = change(make(true));
   for (const [kind, seed] of VARIANTS) for (const up of [0, .65, 1]) for (const leaf of [0, .5, 1]) {
@@ -314,6 +347,51 @@ test('the shade sample moves into tall crowns only as the sun climbs', () => {
       assert.ok(Math.abs(along(48) - Math.max(usual, 1.4 + .8 * high)) < 1e-6);
     }
   }
+});
+
+test('on Medium the picture takes on the shade of the middle leaves before the model arrives', () => {
+  const trees = make(true, 4), { vertexShader, uniforms } = shaders(trees, trees.farMat);
+  const veil = vertexShader.match(/float veiled\(\)[^}]+}/)[0];
+  const [, setup, shade] = vertexShader.match(/NUM_SUN_LIGHT_SHADOWS > 0\s*([^#]*)vSunShadowWorldPosition.xyz \+= [^;]+;([^#]*)#endif/);
+  const light = rule(`${veil} ${setup} ${shade} return vLit.w;`, 'uSun', 'uCover', 'is_', 'to_', 'uKind', 'i_', 'dn_', 'uTreeCast', 'vLit', 'lf_', 'show_', 'uSoft');
+  const forms = uniforms.uKind.value.map(v => v.toArray()), sun = [Math.sqrt(1 - .85 ** 2), .85, 0];
+  for (const [i, [kind]] of VARIANTS.entries()) {
+    trees.reach = .8; trees.shade.inner.value.w = 48;
+    const at = (d, facing = -1, { up = 0, cloud = .3, through = 1, leaf = 1, soft = .42, direction = sun } = {}) =>
+      light(direction, cloud, forms[i * 3], [facing * Math.sqrt(1 - up * up), up, Math.sqrt((1 - facing ** 2) * (1 - up ** 2))], forms, i, d, uniforms.uTreeCast.value, [1, 1, 1, through], leaf, 1, soft);
+    if (kind !== 1 && kind !== 2) { assert.equal(at(43), 1); continue; }
+    // Fraction with a clear ray to a 58 degree sun. First visible leaf in the
+    // central third, six turns per model, looking with, across and into the light.
+    const seen = kind === 2 ? [.66, .33, .12] : [.40, .31, .19];
+    // At speed the model already shades the picture. Fraction of the middle
+    // strip still in sun at 38, 39, 40, 41 and 42 m, from the same rays.
+    const clear = kind === 2 ? [[.68, .89, 1, 1, 1], [.39, .53, .83, .99, 1], [.15, .25, .50, .83, 1]]
+      : [[.92, 1, 1, 1, 1], [.80, .91, 1, 1, 1], [.28, .30, .61, 1, 1]];
+    for (const [j, facing] of [1, 0, -1].entries()) {
+      const end = at(45, facing);
+      assert.ok(Math.abs(end - seen[j]) < .02, `${kind} at ${facing} kept ${end} of the sun`);
+      assert.equal(at(62, facing), 1);
+      for (let n = 1; n <= 90; n++) {
+        const d = 62 - .23 * n, step = at(d + .23, facing) - at(d, facing);
+        assert.ok(step >= -1e-6 && step < .019, `${kind} at ${d} m changed by ${step}`);
+      }
+      for (const back of [3, 0]) {
+        trees.back = back;
+        for (const [n, share] of clear[j].entries()) {
+          const d = 38 + n - back, kept = share * at(d, facing);
+          assert.ok(Math.abs(kept - seen[j]) < .075, `${kind} at ${facing}, ${d} m kept ${kept} of the sun`);
+        }
+        assert.equal(at(30 - back, facing), at(38 - back, facing));
+      }
+      if (kind === 2) assert.equal(at(38, facing), 1);
+    }
+    for (const option of [{ cloud: .86 }, { up: .5 }, { up: 1 }, { leaf: 0 }, { soft: 0 }, { direction: [.8, 0, .6] }]) assert.equal(at(43, -1, option), 1);
+    assert.equal(at(43, -1, { through: .1 }), .1);
+    trees.reach = 1;
+    assert.equal(at(54), 1);
+  }
+  const phone = make(false);
+  assert.doesNotMatch(shaders(phone, phone.farMat).vertexShader, /vLit\.w\s*[*]?=/);
 });
 
 // Run the shadow card's corners in world space with the sun in the yz plane.
