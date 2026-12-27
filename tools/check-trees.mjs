@@ -5,6 +5,7 @@
 // usage: npm run build, then: node tools/check-trees.mjs [picture.jpg]        about 3 minutes without a graphics card. Needs Playwright, like tools/views.mjs
 // SWAP=medium (or another level) compares picture, model and the change in between at a fixed distance for each variant.
 // The first five sets of six rows cover a 14 m change, the next five cover 39.5 m in flight.
+// Across five levels, only maple 0/2 stayed within three points in every view. The middle opened most on old conifer 6/9 and filled in most on willow 7/11.
 import { SHAPES, VARIANTS } from '../src/world/trees.js';
 import { createServer } from 'node:http'; import { readFileSync, writeFileSync, existsSync } from 'node:fs'; import { extname, join, resolve } from 'node:path'; import { createRequire } from 'node:module';
 
