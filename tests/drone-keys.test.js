@@ -30,6 +30,39 @@ test('only F and V let G pick the drone, wherever else the row comes up', () => 
   for (const walk of [true, false]) for (const using of [true, false]) assert.deepEqual(codes.filter((c) => asks(c, walk, using)).sort(), [SWITCH.walk, SWITCH.key].sort());
   assert.match(main, /next: \(\) => go\(undefined, true\), take: \(k\) => go\(k\),/, 'V tapped asks, a choice made with V held does not'); assert.equal(main.match(/\bgo\([^()]*, (?!true|asked)/g), null); assert.equal(main.match(/\bgo\((?:[^()]|\([^()]*\))*, true\)/g).length, 3, 'F, V tapped, and Y'); assert.match(main, /go: \(kind\) => go\(typeof kind === 'string' \? kind : undefined\)/, 'a button asks for nothing');
 });
-test('fingers, the mouse and the controller get into the drone without a key', () => {
-  assert.match(main, /drone: \(\) => launch\(\)/, 'its button'); assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next vehicle, with Y or V'); assert.match(ui, /\['drone', 'Drone'\]/);
+test('the drone has no button at the top, and fingers, the mouse and the controller get into it all the same', () => {
+  const top = ui.match(/class="menu" aria-label="Menu"[^\n]*?\$\{\[(\[.*?\])\]\.map/)[1]; assert.deepEqual([...top.matchAll(/\['(\w+)', /g)].map((m) => m[1]), ['map', 'sky', 'set', 'info', 'rest', 'pause']); assert.doesNotMatch(ui, /data-p="drone"|dataset\.p === 'drone'/);
+  assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next way of getting around: Y, V, and a click on the button beside the speed'); assert.match(ui, /<div class="btns">[^\n]*<button data-a="go"/); assert.match(ui, /fitting\(\)[^\n]*data-k="\$\{k\}"/, 'every one of them is in the row for fingers');
+  const small = [...src('ui/style.css').matchAll(/([^{}]*)\{ display: none; \}/g)].map((m) => m[1].trim()).filter((s) => /\.speed button|\.btns|data-a=go/.test(s)); assert.deepEqual(small, ['.speed button:not([data-a=go])', '.speed [data-a=go] span'], 'in a small window a mouse has nothing else to click');
+});
+test('in a narrow window the row of vehicles lies above the speed and its buttons, with room between', () => {
+  // as a browser draws them: 74 px each, six at a dock where a boat and a plane lie side by side, and the speed with its buttons 195 px wide, 92 px off the right edge and in the air up to 178 px over the lower one, the small map 176 px
+  const css = src('ui/style.css'), at = (re) => css.match(re).slice(1).map(Number), [low] = at(/\.ways \{ left: 50%; bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\)/), [until, high] = at(/@media \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} /), half = (n) => (n * 74 + (n - 1) * 6 + 16) / 2, TOP = 178, LEFT = 92 + 195;
+  assert.ok(css.indexOf(`+ ${high}px`) > css.indexOf(`+ ${low}px`), 'the later line counts'); for (const n of [4, 5, 6]) for (const w of [400, 640, 720, 721, 800, 920, 921, 1000, until, until + 1, 1280]) assert.ok(w <= until ? 20 + high >= TOP + 6 : w - LEFT - (w / 2 + half(n)) >= 6, `${n} of them, ${w} px wide`);
+  assert.match(css, /\.ways \{ left: 50%;[^}]*max-width: calc\(var\(--w\) - 16px\)/, 'and it is never wider than the window');
+});
+test('in a pause no button changes what you ride, but a walk or a dock picked on the map puts you on foot', async () => {
+  const run = (code, known, tail) => new Function('env', `with (env) { ${code}; return ${tail}; }`)(new Proxy(known, { has: (t, k) => typeof k === 'string' && k !== 'env' && !(k in globalThis && !(k in t)), get: (t, k) => k === Symbol.unscopables ? undefined : k in t ? t[k] : () => {} })), take = (re) => { const m = main.match(re); assert.ok(m, String(re)); return m[1]; };
+  const press = main.match(/ {2}function go\(kind, asked\) \{([\s\S]*?)\n {2}\}\n/)[1]; for (const paused of [true, false]) { let went = 0; try { run(press, { paused, forget: () => { went++; throw new Error('goes on'); } }, '0'); } catch (e) { assert.equal(e.message, 'goes on'); } assert.equal(went, +!paused, paused ? 'in a pause' : 'riding'); }
+  const rest = take(/( {2}function go\(kind, asked\) \{[\s\S]*?\n {2}\}\n)/), out = take(/( {2}async function setOut\(\) \{[\s\S]*?\n)  function showMap/), meet = take(/( {2}(?:function afoot\(\) .*\n[^\n]*\n {2})?function meetBoat\(b\) .*\n)/);
+  for (const [what, call] of [['a walk', 'setOut()'], ['a dock', "meetBoat({ kind: 'motorboat', dock: 1, name: 'A', x: 0, y: 0 })"]]) for (const paused of [true, false]) {
+    const rider = { walk: false, a: 0, place() {} }, garage = { now: 'bike', land: 'bike', use: (k) => { rider.walk = k === 'walk'; return garage.now = k; }, quit() {}, rides: { motorboat: { meet: () => ({ x: 1, y: 1, z: 1 }) } } }, known = { paused, rider, garage, swim: null, rooms: null, under: 0, state: { foot: 'walk' }, FOOT: { walk: { label: 'Walk' } }, map: { walk: { p: [[0, 0], [1, 1]] } }, walks: { label: () => 'A walk' }, head: { yawTo: 0, reset() {} }, chase: { reset() {} }, planes: { sync() {} }, input: {}, pad: {}, flying: () => false, craft: () => false, by: (a) => a, eyes: () => 'look.', ui: new Proxy({}, { get: () => () => {} }) };
+    await run(rest + out + meet, known, call); assert.ok(rider.walk, `${what}, ${paused ? 'from a pause' : 'riding'}`);
+  }
+  assert.match(src('ui/style.css'), /#ui:has\(\.paused\) \.speed \[data-a=go\] \{ visibility: hidden; \}/);
+});
+test('beside a boat or a plane its button is there all the time, and names V and Y only when they would board it', () => {
+  const line = main.match(/ {2}(function invite\(\) \{.*\})\n/)[1], ask = (coming) => { let said; new Function('planes', 'under', 'quiet', 'garage', 'swim', 'ui', `${line} invite();`)({ sync() {} }, 0, { on: false }, { offer: () => 'seaplane', coming: () => coming, rides: { seaplane: {} }, label: () => 'Seaplane' }, null, { aboard: (...a) => { said = a; } }); return said; };
+  assert.deepEqual(ask('seaplane'), ['seaplane', 'Board the seaplane', true]); assert.deepEqual(ask('bike'), ['seaplane', 'Board the seaplane', false]);
+  assert.match(ui, /classList\.toggle\('later', !next\)/); assert.match(src('ui/style.css'), /\.aboard\.later kbd \{ display: none; \}/);
+});
+test('beside a plane no button lies on another: in a narrow or a low window, with large letters, and in a pause', () => {
+  // 74 px for each way, up to 104 with letters of 18 px; six buttons of 46 px at the top end 336 px from the right edge and 64 px from the top; the one for the plane is up to 280 px wide and 48 px high
+  const css = src('ui/style.css'), num = (re) => { const m = css.match(re); assert.ok(m, String(re)); return m.slice(1).map(Number); }, TOP = 64, [edge, down] = num(/@media \(max-width: (\d+)px\) \{ :root \{ --offer: calc\(max\(18px, var\(--st\)\) \+ (\d+)px\); \}/);
+  assert.match(css, /\.offer \{ left: 50%; top: var\(--offer\);[^}]*white-space: nowrap/); assert.ok(18 + down >= TOP + 6, 'below the buttons at the top'); assert.ok((edge + 1) / 2 + 140 <= edge + 1 - 336, 'or beside them');
+  assert.match(css, /\.ways \{ left: 50%;[^}]*width: max-content;[^}]*flex-wrap: wrap/, 'a row that is too long goes on below'); assert.match(css, /\.ways > div \{[^}]*min-width: 74px/, 'and none of it is squeezed'); assert.doesNotMatch(css, /\.ways > div \{[^}]*[; ]width: \d/);
+  // two lines of the row are 180 px high at most: where they would reach the button for the plane, it is away for as long as the row is in sight
+  const [low] = num(/@media \(max-height: (\d+)px\) \{ #ui:has\(\.ways:not\(\.off\)\) \.offer \{ visibility: hidden; \} \}/), [, high] = num(/@media \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} /); assert.ok(low + 1 - 20 - high - 180 >= 18 + down + 48, `${low}`);
+  const [flat, , raised] = num(/@media \(max-height: (\d+)px\) and \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} \}/); assert.equal(flat, 420); assert.ok(320 - 20 - raised - 64 >= TOP, 'one flat line in a window 320 px high');
+  assert.match(css, /#ui:has\(\.paused\) \.offer, #ui:has\(\.paused\) \.speed \[data-a=go\] \{ visibility: hidden; \}/, 'in a pause nothing is offered that a press would not do');
 });
