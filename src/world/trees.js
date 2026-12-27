@@ -452,13 +452,26 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
         // crown nearby. Clear both shadows across the five metres kept ready
         // for travel between lists. Looking into a high sun, the ray can run
         // two picture half-widths through a narrow tree.
+        // Only Medium has soft shadows and a short casting range. Match the
+        // sunlit fraction of the middle leaves (lit_) before the model arrives.
+        // At speed the shadow map already cuts the light down to clear_. The
+        // gaps in a conifer let more through. See the rays in tree-shader.test.js.
         q.vertexShader = q.vertexShader.replace('#include <shadowmap_vertex>', `#include <shadowmap_vertex>
           #if defined(USE_SHADOWMAP) && NUM_SUN_LIGHT_SHADOWS > 0
           float outer_ = mix(1.1, 1.9, is_.x), high_ = smoothstep(.45, .8, uSun.y);
           float along_ = mix(outer_ * (1. - high_), max(outer_, 1.4 + .8 * high_), smoothstep(-10., -5., dn_ - uTreeCast));
           vSunShadowWorldPosition.xyz += (uSun * step(.02, uSun.y) * (1. - veiled())
             * mix(outer_, along_, max(is_.y * (1. - is_.w), uKind[i_ * 3 + 1].z)
-              * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(62., 120., dn_))) + to_ * .2) * dim.x;
+              * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(62., 120., dn_))) + to_ * .2) * dim.x;${fine ? `
+          if (uSoft > 0. && uTreeCast < 62. && dn_ < 62. && show_ > 0. && vLit.w > .1) {
+            float face_ = clamp(1.9 * dot(to_.xz, uSun.xz), -1., 1.);
+            float lit_ = mix(.33 + face_ * (.27 + .06 * face_), .30 + .10 * face_, is_.x);
+            float inside_ = mix(lit_, .28 + .62 * smoothstep(-1., .33, face_), is_.x);
+            float clear_ = mix(inside_, 1., smoothstep(-10. + is_.x, -7.5 - .75 * face_, dn_ - uTreeCast));
+            float shade_ = max(is_.y * (1. - is_.w), uKind[i_ * 3 + 1].z) * lf_ * high_ * (1. - veiled())
+              * (1. - smoothstep(0., .5, to_.y)) * (1. - smoothstep(45., 62., dn_));
+            vLit.w = max(.1, vLit.w * mix(1., lit_ / clear_, shade_));
+          }` : ''}
           #endif`);
         const S = this.counts ? ', soft_' : '';
         q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `vec2 at_ = vec2(vMapUv.x, vMapUv.y / 3.); ${this.counts ? `float soft_ = ${CALM} * smoothstep(${THIN}, vFar);` : ''} vec4 tn = texture(uTreeN, vMapUv${S}), pic_ = vec4(0.); float vUp = vMapUv.y * ${FRAME} - ${BELOW}, solid_ = 0., trunk_ = 0.;
