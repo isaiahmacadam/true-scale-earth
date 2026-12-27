@@ -269,6 +269,29 @@ test('the first depth pass includes pictures as soon as they can cover a dot, al
   }
 });
 
+// vFade uses the root and season of one tree. Its only inputs that vary within the
+// model are pick (also vPick) and turn (vBranch on wood, fade on twigs and buds).
+test('every corner of a tree triangle gives the same choice, even at a fork', () => {
+  const trees = make(true), card = trees.tileMesh(new Float32Array([0, 0, 0, 12, 4, 0])).geometry;
+  for (const key of ['at_', 'dim_']) assert.ok(card.attributes[key].isInstancedBufferAttribute);
+  for (const pool of trees.near.flat()) assert.ok(pool.m.geometry.attributes.tone.isInstancedBufferAttribute);
+  // All levels share these meshes. Ultra can add sprays to the ordinary model.
+  for (const [kind, seed] of VARIANTS) for (const sprays of [undefined, 900]) {
+    const { leaf, wood, fine } = grow(kind, seed, sprays);
+    for (const g of [leaf, wood, fine].filter(Boolean)) {
+      const { index, attributes } = g, key = g === leaf ? 'pick' : 'turn', value = attributes[key];
+      assert.ok(index.count > 0 && index.count % 3 === 0);
+      assert.equal(value.count, attributes.position.count);
+      for (let i = 0; i < index.count; i += 3) {
+        const a = value.getX(index.getX(i));
+        if (!Number.isFinite(a) || a !== value.getX(index.getX(i + 1)) || a !== value.getX(index.getX(i + 2))) {
+          assert.fail(`tree ${kind}/${seed}, ${key} differs on triangle ${i / 3}`);
+        }
+      }
+    }
+  }
+});
+
 test('all four corners of each real spray change together, without a screen pattern', () => {
   const hard = change(make(false)), soft = change(make(true));
   for (const [kind, seed] of VARIANTS) {
