@@ -15,7 +15,7 @@ const NEAR = 150, FINE = 80, GONE = 30;                 // metres from the camer
 const reach = () => U.uLevel.value ? 1 : .5;            // phones and Low start later: on a small screen the simple shape does as well at 75 metres
 
 // gives back what a detailed version holds, the written signs of its shops too
-const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
+export const clear = (group) => group.traverse((o) => { o.geometry?.dispose(); o.userData.gone = true; if (o.userData.map) { o.userData.map.dispose(); o.material.dispose(); } });
 
 // a Site that only stands for a while: what is put into it needs no loading of its own
 export const passing = (terrain) => Object.assign(new Site(terrain), { passing: true });

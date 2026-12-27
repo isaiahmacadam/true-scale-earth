@@ -2,7 +2,7 @@
 // What a swimming animal leaves on the water: the arrow of small waves behind a duck, rings where a head comes up or goes down,
 // and for whales the smooth white patch and the breath in the air. All of it is one drawing, laid over the water without touching it.
 import * as THREE from 'three';
-import { U, COMMON } from '../core/shared.js';
+import { U, COMMON, VERTEX } from '../core/shared.js';
 import { RIPPLES } from './ripples.js';
 import { RUFFLE } from './ruffle.js';
 import { SWELL } from './swell.js';
@@ -30,7 +30,7 @@ export class Trails {
 function material() {
   return new THREE.ShaderMaterial({
     name: 'trails', transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: Object.assign(Object.create(null), U, SEA, LEVEL),
-    vertexShader: `attribute vec4 tone; varying vec2 vP; varying vec4 vT; varying vec3 vQ; varying mat2 vR; ${COMMON.replace(/uniform highp sampler2DArray[^;]*;/, '')} ${SWELL} ${RIPPLES} ${ON_WATER}
+    vertexShader: `attribute vec4 tone; varying vec2 vP; varying vec4 vT; varying vec3 vQ; varying mat2 vR; ${VERTEX} ${SWELL} ${RIPPLES} ${ON_WATER}
       void main(){ vP = vec2(position.x, -position.z); vT = tone; vec4 w = instanceMatrix * vec4(position, 1.); vec3 ax = normalize(instanceMatrix[0].xyz), az = normalize(instanceMatrix[2].xyz); vR = mat2(ax.xz, -az.xz);
         if (floor(tone.x) == ${BREATH}.) {          // stands in the air and always faces the eye
           vec3 c = instanceMatrix[3].xyz, right = normalize(cross(vec3(0., 1., 0.), cameraPosition - c)); float s = length(instanceMatrix[0].xyz); c.y += uSeaY; vQ = c + right * position.x * s * .62 + vec3(0., (.5 - position.z) * s, 0.); vP = vec2(position.x, .5 - position.z); gl_Position = projectionMatrix * viewMatrix * vec4(vQ, 1.);

@@ -1,6 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Streams the city in 400 m tiles around the viewer. Trees, boxes for the buildings and a light copy of the ground stay, the real buildings and the exact
 // ground come and go with distance.
+import { joined } from '../city/markings.js';
 import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
 import { EXT, mark, news } from '../city/format.js';
@@ -11,7 +12,7 @@ import { Groves } from './groves.js';
 import { FULL, SLACK, Boxes } from './blocks.js';
 import TileWorker from '../city/tile.worker.js?worker';
 import { groundMaterial, paintMaterial, facadeMaterial, railingMaterial } from '../core/materials.js'; import { firstCorner } from '../core/corner.js';
-import { SHELLS, shopMaterial, shopMesh } from './shops.js';
+import { SHELLS, coverShops, shopMaterial, shopMesh } from './shops.js';
 
 const index = (d, idx) => new THREE.BufferAttribute(d.pos.length / 3 < 65535 ? new Uint16Array(idx) : idx, 1);
 const geometry = (d, attrs) => { const g = new THREE.BufferGeometry(); for (const [k, src, n, norm] of attrs) g.setAttribute(k, new THREE.BufferAttribute(d[src], n, !!norm)); g.setIndex(index(d, d.idx)); g.computeBoundingSphere(); g.computeBoundingBox(); return soon(g); };
@@ -71,10 +72,12 @@ export class City extends Solid {
   }
   // the title screen looks at other places near the start: the exact ground is fetched and shown there, while the start stays loaded
   look(at) { this.watch = at; for (const t of this.tiles.values()) this.detail(t); }
-  // Exact ground close by, simpler versions further off, with a little slack so that nothing flickers at the line. Paint lies
-  // higher where the ground is less exact, so that it never sinks in.
+  // Exact ground close by, simpler versions further off, with a little slack so that nothing flickers at the line. The markings travel
+  // with the ground, even where two neighbouring squares show different levels.
   detail(t) {
     const { ground, paint, level = 0 } = t.group.userData; if (!ground) return; if (!ground.near) { ground.light.visible = true; t.group.userData.level = 2; return; } const [x, y, up] = this.watch || this.eye || [0, 0, 0], d = Math.hypot(this.dist(t.ref, x, y), up), now = d > LIGHT - 60 * (level > 1) ? 2 : d > NEAR - 25 * (level > 0) ? 1 : 0;
+    const ink = now === 2 && d < 1500 ? ground.strokes : null;
+    if (ink !== ground.shared) { ground.light.markings(ink); ground.shared = ink; }
     ground.near.visible = now < 2; ground.light.visible = now === 2; const [all, ...squares] = ground.parts; all.visible = now === 1;
     for (let k = 0; k < 32; k += 2) { const p = squares[k], { min, max } = p.box, exact = !now && Math.hypot(Math.max(min.x - x, 0, x - max.x), Math.max(min.z + y, 0, -y - max.z), up) < NEAR + 15 * p.visible; p.visible = exact; squares[k + 1].visible = !now && !exact; }
     if (paint) { paint.visible = d < 1500; if (now !== level) { paint.position.y = now ? .1 : 0; paint.updateMatrix(); paint.matrixWorldNeedsUpdate = true; } } t.group.userData.level = now;
@@ -84,7 +87,28 @@ export class City extends Solid {
     const { place, mat, idx, mid, part, box, table, span } = d.ground, all = new Uint32Array(idx.buffer), Num = place.length < 4 * 65536 ? Uint16Array : Uint32Array, g = new THREE.BufferGeometry(), a = g.attributes, at = (from, to, b) => ({ box: b, from, count: to - from, visible: false, away: 0 }), parts = [at(idx.length, idx.length + mid.length, boxAt(span, 0, d.x, d.y))];
     for (let k = 0; k < 16; k++) { const b = boxAt(box, k * 6, d.x, d.y); parts.push(at(part[k * 4], part[k * 4 + 1], b), at(part[k * 4 + 2], part[k * 4 + 3], b)); }
     a.position = a.normal = a.place = new THREE.BufferAttribute(place, 4); a.mat = new THREE.BufferAttribute(mat, 4); g.setIndex(new THREE.BufferAttribute(new Num(all), 1)); g.boundingSphere = boxAt(span, 0, 0, 0).getBoundingSphere(new THREE.Sphere());
-    const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false); Object.assign(t.group.userData.ground, { near, parts });
+    const near = this.put(t.group, d, Object.assign(new Pieces(soon(g), this.mats.ground, table, [...parts]), { Num }), false);
+    Object.assign(t.group.userData.ground, { near, parts, drawing: d.paint.strokes, shared: null });
+    this.roadEdges(t, true);
+  }
+  // A symbol can straddle a tile edge. Refresh only the neighbours it actually reaches.
+  roadEdges(t, arriving) {
+    const ground = t.group.userData.ground;
+    const beside = (t, k) => this.tiles.get(`${t.ref.i + k % 3 - 1}_${t.ref.j + Math.floor(k / 3) - 1}`);
+    const refresh = (tile) => {
+      const g = tile?.group.userData.ground; if (!g?.near) return;
+      const edges = [];
+      for (let k = 0; k < 9; k++) if (k !== 4) {
+        const e = beside(tile, k)?.group.userData.ground?.drawing?.edges[8 - k];
+        if (e) edges.push(e);
+      }
+      const data = joined(g.drawing?.data, edges);
+      if (data || g.strokes) g.strokes = g.near.markings(0, g.near.table.length / 4, ...tile.at, data);
+      if (g.shared) g.light.markings(g.shared = g.strokes);
+    };
+    const edges = ground.drawing?.edges;
+    if (arriving) refresh(t); else ground.drawing = null;
+    for (const k in edges) refresh(beside(t, +k));
   }
   // each worker has two: while it builds one, the other is on its way. On a phone only one, because memory is short there
   pump() { for (let k = 0; k < this.each; k++) for (const w of this.workers) if (w.has === k && this.queue?.length) { const t = this.queue.shift(); t.state = 1; w.has++; w.jobs.push(t); this.busy++; const body = !this.tiles.has(t.id), full = !t.full && this.close(t, FULL); w.postMessage({ id: t.id, near: !t.near && this.close(t, this.comes()), body, full: body && full, walls: !body && full, shells: this.close(t, SHELLS), url: new URL(`${this.base}tiles/${t.id}.${EXT}`, location.href).href }); } }
@@ -108,7 +132,7 @@ export class City extends Solid {
     this.tiles.set(d.id, t); if (d.build) this.raise(t, d); else this.boxes.put(t, true); this.detail(t); this.news(t); this.onTile?.(t);
   }
   // the real buildings of a tile take the place of its boxes, and the other way round
-  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => this.facades.add(p, d.x, d.y)); }
+  raise(t, d) { t.ref.full = true; this.boxes.put(t, false); this.onWalls?.(d); t.stone = d.build.filter((p) => p.idx.length).map((p) => Object.assign(this.facades.add(p, d.x, d.y), { all: p.idx.length, plain: p.plain, backs: p.backs })); coverShops(t); }
   lower(t) { t.ref.full = false; this.boxes.put(t, true); t.stone?.forEach((p) => p.remove()); t.stone = null; }
   exact(t, d) {
     const u = t.group.userData; t.ref.near = true; Object.assign(t, { road: d.road, rough: d.rough, soft: d.soft, wood: d.wood, foot: d.foot, rise: d.rise, rim: d.rim, fore: d.fore, ramps: ramps(d.ramp) }); u.level = 0; this.floors++;
@@ -120,6 +144,8 @@ export class City extends Solid {
   }
   thin(t) {
     const u = t.group.userData; for (const m of [u.ground?.near, u.paint, u.under, u.bars]) if (m) { t.group.remove(m); m.geometry.dispose(); m._matricesTexture?.dispose(); }
+    if (u.ground?.drawing) this.roadEdges(t, false);
+    if (u.ground?.shared) u.ground.light.markings(null);
     if (u.ground) u.ground = { light: u.ground.light }; u.paint = u.under = u.bars = null; t.ref.near = false; t.road = t.rough = t.soft = t.wood = t.foot = t.rise = t.rim = t.fore = t.ramps = null;
   }
   // Trees that landmark models bring along join those of their tile. One with a seventh number takes the place of the mapped trees within that many metres.

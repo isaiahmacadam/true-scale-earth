@@ -29,6 +29,21 @@ export function tuck({ pos, nor, idx, mid, ...rest }, step = FINE) {
     const i = from[q]; if (i < 0) continue; const c = (q / BLOCK | 0) * 4, d = i * 4, now = nor[d] << 16 ^ (nor[d + 1] & 255) << 8 ^ nor[d + 2] & 255; if (now !== was) { was = now; w = turn(nor[d], nor[d + 1], nor[d + 2]); }
     for (let a = 0; a < 3; a++) place[q * 4 + a] = Math.round((pos[i * 3 + a] - table[c + a]) / step); place[q * 4 + 3] = w; for (const k in more) for (let a = 0; a < 4; a++) more[k][q * 4 + a] = rest[k][d + a];
   }
+  // Put the backs of real shops first, shared walls in the middle and plain fronts last.
+  // Both views use a single contiguous range, even on a tile split between buffers.
+  if (rest.fac) {
+    let end = idx.length;
+    for (let i = idx.length - 3; i >= 0; i -= 3) if (nor[idx[i] * 4 + 3] === 1) {
+      end -= 3;
+      for (let j = 0; j < 3; j++) { const k = idx[i + j]; idx[i + j] = idx[end + j]; idx[end + j] = k; }
+    }
+    let start = 0;
+    for (let i = 0; i < end; i += 3) if (nor[idx[i] * 4 + 3] === 2) {
+      for (let j = 0; j < 3; j++) { const k = idx[i + j]; idx[i + j] = idx[start + j]; idx[start + j] = k; }
+      start += 3;
+    }
+    rest.backs = start; rest.plain = idx.length - end;
+  }
   for (const l of [idx, mid]) if (l) for (let k = 0; k < l.length; k++) l[k] = at[l[k]]; return { ...rest, ...more, idx, mid, place, table: new Float32Array(table), span };
 }
 

@@ -147,6 +147,15 @@ export function shopMesh(d, mat, at) { const m = new THREE.Mesh(shopGeometry(d),
 // you have shells, fine parts and signs together instead. What is no longer needed goes when its successor is there, so no front is ever missing.
 export const SHELLS = 700; let signs = null;      // how to write the signs comes a moment after the start
 export const lettering = () => import('./shopsigns.js').then((m) => { signs = m.signs; });
+// A request can be in flight. Only an actual mesh may take the place of the plain fronts.
+export function coverShops(t) {
+  const drawn = Array.isArray(t.shell) || Array.isArray(t.fine);
+  for (const p of t.stone || []) if (p.plain || p.backs) {
+    p.first ??= p.from;
+    p.from = p.first + (drawn ? 0 : p.backs);
+    p.count = p.all - (drawn ? p.plain : p.backs);
+  }
+}
 export class Shops {
   constructor(city) { this.city = city; this.reach = this.crisp = 1; this.at = [1e9, 0, 0]; this.version = -1; city.onDetail = (id, mesh, what) => this.arrive(id, mesh, what); }
   update(x, y, z, h) {      // where the eyes are, and the time of day
@@ -157,10 +166,10 @@ export class Shops {
       if (!t.want) { this.drop(t, 'fine'); this.drop(t, 'shell'); } else if (!t[t.want]) { t[t.want] = 'asked'; t.worker.postMessage({ fronts: t.id, what: t.want }); } else if (t.want === 'shell' && Array.isArray(t.shell)) this.drop(t, 'fine');
     }
   }
-  drop(t, k) { if (!Array.isArray(t[k])) return; for (const m of t[k]) { t.group.remove(m); m.geometry.dispose(); if (m.userData.map) { m.userData.map.dispose(); m.material.dispose(); } } t[k] = null; }
+  drop(t, k) { if (!Array.isArray(t[k])) return; for (const m of t[k]) { t.group.remove(m); m.geometry.dispose(); if (m.userData.map) { m.userData.map.dispose(); m.material.dispose(); } } t[k] = null; coverShops(t); }
   arrive(id, d, what) {
     const t = this.city.tiles.get(id); if (!t || t[what] !== 'asked') return; if (t.want !== what) { t[what] = null; return; } if (what !== 'shell' && !signs) { lettering().then(() => this.arrive(id, d, what)).catch(() => { t[what] = null; }); return; } const a = shopMesh(d, this.city.mats.shops, t.at); t[what] = [a];
     if (what === 'shell') { shadeNear(a); if (!t.shops.some((s) => isShop(s.type))) a.castShadow = false; } else { const b = signs(d.text, { crisp: this.crisp }); b.receiveShadow = true; b.position.set(t.at[0], 0, -t.at[1]); b.matrixAutoUpdate = false; b.updateMatrix(); t.fine.push(b); }
-    for (const m of t[what]) { t.group.add(m); m.updateMatrixWorld(true); } this.drop(t, what === 'shell' ? 'fine' : 'shell');
+    for (const m of t[what]) { t.group.add(m); m.updateMatrixWorld(true); } this.drop(t, what === 'shell' ? 'fine' : 'shell'); coverShops(t);
   }
 }

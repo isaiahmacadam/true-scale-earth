@@ -377,7 +377,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * WIDE[VARIANTS[v][0]]; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
   }
 
-  tileMesh(all, step = FINE) {                         // distance cards for one tile, places in steps of so many metres; `every` also shows the ones left out
+  tileMesh(all, step = FINE, order = true) {           // distance cards for one tile, places in steps of so many metres; order: false for a caller that puts them in order itself, then they stay as they come; `every` also shows the ones left out
     const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
     const bb = new THREE.Box3(), { min, max } = bb; for (let o = 0; o < trees.length; o += 6) { const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3]; if (x < min.x) min.x = x; if (x > max.x) max.x = x; if (z < min.y) min.y = z; if (z + h > max.y) max.y = z + h; if (-y < min.z) min.z = -y; if (-y > max.z) max.z = -y; }
     const X = Math.round((min.x + max.x) / 2) || 0, Z = Math.round((min.z + max.z) / 2) || 0; for (let i = 0, o = 0, q = 0; i < n; i++, o += 6, q += 4) {
@@ -385,7 +385,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       const v = as[1], s = as[2] % 2; dim[q] = Math.round(as[0] / ACROSS); dim[q + 1] = Math.round(v + (as[2] - s) * 8); dim[q + 2] = Math.round(s * 65535);
     }
     g.setAttribute('at_', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim, 4)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); const c = g.boundingSphere.center.clone(); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
-    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (order && this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far
@@ -424,13 +424,30 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
   on(day) { day = Math.floor(day); if (day === this.day) return false; this.day = day; table(day, 0, this.season.image.data); this.season.needsUpdate = true; this.litter.on(day); this.version = -1; this.fell = null; return true; }
 
   // what lies on the ground reaches further than the trees that are modelled, so it goes by steps of its own
-  fall(x, y) {
-    const f = this.fell, late = f && f[2] !== this.city.version; if (f && Math.hypot(x - f[0], y - f[1]) < STEP && !(late && ++this.wait > 40)) return; this.fell = [x, y, this.city.version]; this.wait = 0; const L = this.litter; L.begin(x, y);
-    if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1])); L.end();
+  fall(x, y, up = 0) {
+    const { city, litter, fell: f } = this, bridge = litter.any ? city.terrain.deck(x, y) : null, deck = bridge != null && up >= bridge - .3 && up < bridge + 6;
+    const changed = !f || litter.any && (this.newRoof || f[4] !== deck);
+    if (changed || Math.hypot(x - f[0], y - f[1]) >= (this.checking ? AROUND / 2 : STEP) || (!this.checking && f[2] !== city.version && ++this.wait > 40)) {
+      this.fell = [x, y, city.version, city.roofVersion, deck]; this.wait = 0; this.newRoof = false;
+      if (litter.any && (changed || f[3] !== city.roofVersion || !litter.cover || litter.cover.size > 65536)) litter.cover = new Map();
+      // Only nearby roofs prompt a refill. A distant change clears the cache on the next move.
+      if (!this.draft) city.roofChanged = (x0, y0, x1, y1) => {
+        const { x, y } = this.draft;
+        if (x0 < x + AROUND && y0 < y + AROUND && x1 > x - AROUND && y1 > y - AROUND) this.newRoof = true;
+      };
+      if (this.mapDay !== this.day || !this.draft) { this.mapDay = this.day; U.uLitterAt.value.w &= ~1; litter.full = false; }
+      // Share the scratch buffer but keep the old coordinates with the old texture until the new one is ready.
+      const L = this.filling = this.draft ||= Object.create(litter); L.begin(x, y);
+      if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1]));
+      this.checking = L.full ? L.shelter(city, deck) : null;
+    }
+    if (!this.filling || this.checking && !this.checking.next().done) return;
+    const { x: a, y: b, full } = this.filling; litter.x = a; litter.y = b; litter.full = full;
+    this.filling = this.checking = null; litter.end();
   }
 
   update(x, y, up = 0) {
-    this.fall(x, y); this.arrange(x, y);
+    this.fall(x, y, up); this.arrange(x, y);
     if (Math.hypot(x - this.at[0], y - this.at[1], up - this.up) < 4 && this.version === this.city.version) { if (this.next) { this.next = false; return this.nearest(x, y, up, this.reachU.value); } return this.shade.look(this, x, y); }      // one of them in a picture, so that no picture has all the work
     if (this.version !== this.city.version) this.first.instanceCount = 0; this.next = true; this.at = [x, y]; this.up = up; this.version = this.city.version; const { full } = this, most = full ? full.far : NEAR * this.reach;      // full: the trees of Ultra, see ultra.js, or those under the drone, see play/aloft.js
     VARIANTS.forEach(([k], i) => { if (SHAPES[k].skirt) this.near[i][1].m.castShadow = this.reach > .6; });      // the shadow of a curtain hides that of the trunk: Low and phones save the order
@@ -438,7 +455,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     const list = []; for (const t of this.city.near(x, y, most + 8)) for (let i = 0, o = t.trees; i < o.length; i += 6) {
       const d = Math.hypot(o[i] - x, o[i + 1] - y, o[i + 2] - up); if (d > most + 5 || (!this.every && o[i + 5] & 64)) continue; list.push([d, o.subarray(i, i + 6)]);
     }
-    list.sort((a, b) => a[0] - b[0]); const R = this.reachU.value = full ? full.fit(list, x, y) : most; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
+    list.sort((a, b) => a[0] - b[0]); const R = full ? full.fit(list, x, y) : most; this.reachU.value = full?.shown ?? R; if (full) full.plant(list, R + 5); else for (const [d, tree] of list) this.plant(tree, 0, d < CAST);      // the nearest first: what they hide is not worked out
     for (const p of this.near.flat()) p.end(); this.shade.update(this, x, y, up, full ? full.cast ?? R + 5 : Math.min(CAST, most + 5));
   }
 }

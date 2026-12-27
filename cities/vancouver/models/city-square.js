@@ -7,7 +7,7 @@
 // end on Cambie Street, the low beige building beside it, and the hall inside with white columns, bell lamps and a gallery.
 // Guessed: the office fronts, the west and south ends, the backs of both schools, the shops inside, the stairs between the two
 // levels. The mall's own name is not used, the sign is invented. The arms on the porch are a plain shield.
-// 3D made with: Claude Opus 5.6
+// 3D made with: Claude Opus 5.6, GPT-6.3 Astra
 import { FINISH } from '../../../src/world/site.js';
 import { Front, ccw, frame, near, pick, rnd, walls } from '../../../src/world/front.js';
 import { letters, textWidth } from '../../../src/world/oldfront.js';
@@ -146,7 +146,7 @@ function lowWing(s, F, fine, e) {
 
 // Flat roofs of the mall, glass gables over its halls and the tall light over the crossing
 function roofs(s, F) {
-  for (const p of [[[-58.5, -9.7], [-46.4, -9.7], [-46.4, -14.4], [-8.5, -14.4], [-6.6, -14.4], [-6.6, -2.9], [-58.5, -2.9]], [[6.6, -14.4], [46.4, -14.4], [46.4, -9.7], [61.5, -9.7], [61.5, -2.9], [6.6, -2.9]], [[-58.5, 2.6], [-6.6, 2.6], [-6.6, 6.7], [-3.2, 6.7], [-3.2, 24.4], [-12.4, 24.4], [-12.4, 3], [-58.5, 3]], [[6.6, 2.6], [61.5, 2.6], [61.5, 5.3], [49.8, 5.3], [49.8, 8.3], [26.6, 8.3], [26.6, 5.3], [13.5, 5.3], [13.5, 24.4], [3.2, 24.4], [3.2, 6.7], [6.6, 6.7]], [[-8.5, -34.7], [-3.2, -34.7], [-3.2, -6.7], [-6.6, -6.7], [-6.6, -14.4], [-8.5, -14.4]], [[3.2, -34.7], [8.5, -34.7], [8.5, -14.4], [6.6, -14.4], [6.6, -6.7], [3.2, -6.7]]]) { const o = out(p); F.flat(o.map((q) => [...q, DECK]), gravel).flat(o.map((q) => [...q, DECK - .4]), ceiling, false); }
+  for (const p of [[[-58.5, -9.7], [-46.4, -9.7], [-46.4, -14.4], [-8.5, -14.4], [-6.6, -14.4], [-6.6, -2.9], [-58.5, -2.9]], [[6.6, -14.4], [46.4, -14.4], [46.4, -9.7], [61.5, -9.7], [61.5, -2.9], [6.6, -2.9]], [[-58.5, 2.6], [-6.6, 2.6], [-6.6, 6.7], [-3.2, 6.7], [-3.2, 24.4], [-12.4, 24.4], [-12.4, 3], [-58.5, 3]], [[6.6, 2.6], [61.5, 2.6], [61.5, 5.3], [49.8, 5.3], [49.8, 8.3], [26.6, 8.3], [26.6, 5.3], [13.5, 5.3], [13.5, 24.4], [3.2, 24.4], [3.2, 6.7], [6.6, 6.7]], [[-8.5, -34.7], [-3.2, -34.7], [-3.2, -6.7], [-6.6, -6.7], [-6.6, -14.4], [-8.5, -14.4]], [[3.2, -34.7], [8.5, -34.7], [8.5, -14.4], [6.6, -14.4], [6.6, -6.7], [3.2, -6.7]]]) { const o = out(p); s.roofs.push(DECK, 1, o.length, ...o.flat(), 0); F.flat(o.map((q) => [...q, DECK]), gravel).flat(o.map((q) => [...q, DECK - .4]), ceiling, false); }
   for (const [a, b, w, ze, zr] of [[[-58.5, -.15], [-6.6, -.15], 2.75, 51.1, 53], [[6.6, -.15], [31.2, -.15], 2.75, 51.1, 53], [[43, -.15], [61.5, -.15], 2.75, 51.1, 53], [[0, 6.7], [0, 24.4], 3.2, 51.4, 53.6], [[0, -34.7], [0, -6.7], 3.2, 51, 53]]) {
     const f = wall(a, b), n = Math.round(f.l / 1.5); for (const e of [-1, 1]) { F.quad(f(0, ze, e * w), f(f.l, ze, e * w), f(f.l, zr, 0), f(0, zr, 0), glass).rect(f, 0, DECK - .4, f.l, ze, e * w, pale); for (let i = 0; i <= n; i++) s.rod(f(f.l * i / n, ze, e * w), f(f.l * i / n, zr, 0), i % 4 ? .035 : .07, steel, 4); s.rod(f(0, (ze + zr) / 2, e * w / 2), f(f.l, (ze + zr) / 2, e * w / 2), .035, steel, 4).rod(f(0, ze, e * w), f(f.l, ze, e * w), .06, steel, 4); } s.rod(f(0, zr, 0), f(f.l, zr, 0), .07, steel, 4);
     for (const u of [0, f.l]) { F.tri(f(u, ze, w), f(u, ze, -w), f(u, zr, 0), glass); F.quad(f(u, DECK - .4, w), f(u, DECK - .4, -w), f(u, ze, -w), f(u, ze, w), glass); }

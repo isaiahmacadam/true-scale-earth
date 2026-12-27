@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Covered moorings in a marina: narrow metal roofs on posts, side by side over the water, open at both ends. Each roof comes from the
 // laser scan, see pipeline/boathouses.py; the boats below them are among the others in marinas.bin. A wide roof is a hall with walls.
-// Guessed everywhere: posts, the narrow docks between two boats, which berths have a tarpaulin in front. 3D made with: Claude Opus 5.6
+// Guessed everywhere: posts, the narrow docks between two boats, which berths have a tarpaulin in front. 3D made with: Claude Opus 5.6, GPT Astra 6.3
 import { FINISH } from './site.js';
 import { visited } from './later.js';
 
@@ -16,7 +16,7 @@ function roof(s, a, b, look) {
   const [, , w, d, e, g] = b, f = place(a, b), l = d / 2 + (w > HALL ? 0 : OVER), h = w / 2;
   for (const k of [1, -1]) {
     const q = [f(k * h, -l * k, e), f(k * h, l * k, e), f(0, l * k, g), f(0, -l * k, g)]; s.panel(...q, look.top); s.panel(...[...q].reverse().map(([x, y, z]) => [x, y, z - .07]), look.under);
-    for (const t of [1, -1]) { const lo = t * k > 0 ? [f(0, t * l, g - EDGE), f(k * h, t * l, e - EDGE), f(k * h, t * l, e), f(0, t * l, g)] : [f(k * h, t * l, e - EDGE), f(0, t * l, g - EDGE), f(0, t * l, g), f(k * h, t * l, e)]; s.panel(...(t > 0 ? [...lo].reverse() : [...lo].reverse()), look.edge); s.panel(...lo, look.edge); }
+    for (const t of [1, -1]) { const lo = t * k > 0 ? [f(0, t * l, g - EDGE), f(k * h, t * l, e - EDGE), f(k * h, t * l, e), f(0, t * l, g)] : [f(k * h, t * l, e - EDGE), f(0, t * l, g - EDGE), f(0, t * l, g), f(k * h, t * l, e)]; s.panel(...lo.reverse(), look.edge); }
   }
   const at = [[-h, -l, e], [h, -l, e], [h, l, e], [-h, l, e], [0, -l, g], [0, l, g]].map((q) => f(...q)), tri = [[1, 2, 5], [1, 5, 4], [3, 0, 4], [3, 4, 5]].flat().flatMap((i) => at[i]); s.roofs.push(g, 1, 4, ...at.slice(0, 4).flatMap((q) => q.slice(0, 2)), 4, ...tri);      // to land on
   if (w <= HALL) return; for (let i = 0; i < 4; i++) { const [p, q] = [at[i], at[(i + 1) % 4]]; s.walls.push(p[0], p[1], q[0], q[1], e); }
@@ -34,7 +34,7 @@ function below(s, a, b, first, last) {
     box(k * (h - .08), 0, e - .2, .1, d, .2, post);      // the beam that the roof lies on
     if (!first || k > 0) { const o = k * (h - .1); box(o, 0, .08, .9, d - .4, .3, float); box(o, 0, .38, .95, d - .3, .07, plank); }
   }
-  if (chance(x, y, 3) < .1) { const v = (chance(x, y, 4) < .5 ? -1 : 1) * (d / 2 - .05), t = TARP[Math.floor(chance(x, y, 5) * 3)], q = [f(-h + .2, v, .7), f(h - .2, v, .7), f(h - .2, v, e), f(-h + .2, v, e)]; s.panel(...q, t); s.panel(...q.reverse(), t); }
+  if (chance(x, y, 3) < .1) { const v = (chance(x, y, 4) < .5 ? -1 : 1) * (d / 2 - .05), t = TARP[Math.floor(chance(x, y, 5) * 3)], q = [f(-h + .2, v, .7), f(h - .2, v, .7), f(h - .2, v, e), f(-h + .2, v, e)]; s.panel(...(v > 0 ? q.reverse() : q), t); }
 }
 
 // rows: from cities/<city>/boathouses.json. looks: colours, one after the other for the rows

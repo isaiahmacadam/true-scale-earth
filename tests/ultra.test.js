@@ -40,4 +40,12 @@ test('small things lie on the ground where such things lie, and never in the wat
   const c = new Crumbs(new THREE.Scene(), city, T, { litter, every: true }, .3); c.rush = true; const put = []; c.pools.forEach((p, k) => { const was = p.put.bind(p); p.put = (...a) => { put.push([k, ...a]); return was(...a); }; }); c.update(X, Y, T.ground(X, Y) + 1.7, 299); assert.ok(put.length > 150, `${put.length} things`);
   for (const [k, x, y, z] of put) { const g = T.surface(x, y, T.ground(x, y) + 1.2); assert.ok(Math.abs(z - g) < .06, `${k} is ${(z - g).toFixed(2)} m off the ground`); assert.ok(z > .3); if (k === 3) assert.ok([4, 32].includes(foot(city.tiles, city.man, x, y)), 'shells lie in the sand'); }
   const n = put.length; c.update(X + .5, Y, T.ground(X, Y) + 1.7, 299); assert.equal(put.length, n); assert.ok(c.pools.every((p) => p.n < p.cap));
+  const leaves = () => put.filter(([k]) => k === 0);
+  assert.ok(leaves().length);
+  const r = 50;
+  city.addRoofs(Float32Array.of(200, 1, 4, X-r, Y-r, X+r, Y-r, X+r, Y+r, X-r, Y+r, 0), 'canopy');
+  try {
+    put.length = 0; c.update(X, Y, T.ground(X, Y) + 1.7, 299);
+    assert.equal(leaves().length, 0); assert.ok(put.length, 'grit stays');
+  } finally { city.dropRoofs('canopy'); }
 });

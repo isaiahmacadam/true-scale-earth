@@ -62,3 +62,71 @@ test('parked cars follow the traffic setting and the hour', () => {
   for (const h of [3, 8, 12, 17.5, 23]) { const n = ['none', 'light', 'heavy'].map((l) => parkedShare(l, h)), d = ['none', 'light', 'heavy'].map((l) => drivingShare(l, h)); assert.ok(n[0] < .05 && n[0] < n[1] && n[1] < n[2] && n[2] <= 1); assert.equal(d[0], 0); assert.ok(d[1] < d[2]); }
   assert.ok(drivingShare('heavy', 17) > 3 * drivingShare('heavy', 2)); let k = 0; for (let i = 0; i < 4000; i++) { const s = Math.fround(i * 268435 % 1073741824); if (isParked(s, .45)) { k++; assert.ok(isParked(s, .8)); } } assert.ok(k > 1500 && k < 2100, `${k}`);
 });
+
+// Heights under the front wheel, rear wheel and middle at two landings near railings in Vancouver.
+// The upper surface can be reached from above but not from the path below it.
+for (const [place, front, rear, middle] of [['Stanley Park', 8.50, 7.70, 7.57], ['Second Beach', 6.97, 6.97, 5.80]]) {
+  test(`the bike stays on its wheels over a lower patch at ${place}`, () => {
+    const r = rider({ ground: () => middle }), deck = (front + rear) / 2;
+    r.t.surface = (x, y, z) => { const h = x > .3 ? front : x < -.3 ? rear : middle; return z > h - .3 ? h : middle; };
+    r.place(0, 0, [1, 0], deck + .3);
+    let landed = false;
+    for (let i = 0; i < 120; i++) {
+      r.update(1 / 120, { go: 0, turn: 0 });
+      if (!r.air) landed = true;
+      if (landed) assert.ok(!r.air && Math.abs(r.z - deck) < .06, `lost support at step ${i}, height ${r.z}`);
+    }
+    assert.ok(landed);
+    // Leaving the deck still starts a fall.
+    r.t.surface = () => middle;
+    r.update(1 / 60, { go: 0, turn: 0 }); assert.ok(r.air);
+    run(r, 1, 0); assert.ok(!r.air && Math.abs(r.z - middle) < .01);
+  });
+}
+
+// Heights along a path that falls past the end of a bridge in North Vancouver: the front wheel just reaches the edge, the middle never does.
+test('a front wheel on the high edge of a bridge beside the path does not lift the bike on to it', () => {
+  const path = (x) => 12 - .16 * x, bridge = (x) => 12.9 + .16 * x, r = rider({ ground: path }); let touched = false;
+  r.t.surface = (x, y, from) => x > 0 && from > bridge(x) - .3 ? bridge(x) : path(x);
+  r.place(-6, 0, [1, 0], 13); r.v = 5.8;
+  run(r, 2, .6, () => { touched ||= r.base > path(r.x) + .2; assert.ok(r.x < 1.5 || r.z < path(r.x) + .1, `on the bridge at ${r.x}, height ${r.z}`); });
+  assert.ok(touched && r.x > 5);
+});
+
+for (const [place, surface, level] of [['kerb', (x) => x > 0 ? .15 : 0, .075], ['ramp', (x) => .12 * x, 0], ['deck edge', (x) => x > -.3 ? 2 : 0, 2]]) {
+  test(`a landing on a ${place} keeps its support`, () => {
+    const r = rider({ ground: surface }); r.jump(); run(r, 1.5, 0);
+    assert.ok(!r.air && Math.abs(r.z - level) < .01, `height ${r.z}`);
+  });
+}
+
+function slottedDeck(rail = 25) {
+  const r = rider({ walls: [{ ...wall(rail, 4.1), bot: 2.6 }] });
+  r.t.surface = (x, y, from) => from >= 2.7 && Math.abs(x - 5) > .15 ? 3 : 0;
+  r.place(0, 0, [10, 0], 3); r.v = 15 / 3.6;
+  return r;
+}
+
+test('after a 30 cm slit the bike is still on the bridge and the railing 20 m ahead stops it', () => {
+  const r = slottedDeck(); let passed = false;
+  run(r, 8, .6, () => {
+    if (r.x > 5.2) { passed = true; assert.equal(r.floor, 3); }
+  });
+  assert.ok(passed && r.x > 23 && r.x < 25, `stopped at ${r.x}`);
+  assert.equal(r.good[3], 3);
+});
+
+test('a clear street under a slit cannot become the last safe spot on the bridge', () => {
+  const r = slottedDeck(); r.v = 0; run(r, .3, 0);
+  const safe = r.good; assert.equal(safe[3], 3);
+  r.x = 5; run(r, .4, 0);
+  assert.equal(r.z, 3); assert.deepEqual(r.good, safe);
+  r.city.man.seaLevel = 1; r.t.surface = () => 0; run(r, 1, 0);
+  assert.ok(r.lost?.wet); assert.equal(r.lost.z, 3); assert.equal(r.lost.x, safe[0]);
+});
+
+test('the front wheel still meets a railing while the middle is over the slit', () => {
+  const rail = 5.92, r = slottedDeck(rail);
+  run(r, 3, .6, () => assert.ok(r.x + .62 + .34 <= rail + .001, `front of the wheel at ${r.x + .96}`));
+  assert.ok(Math.abs(r.x - 4.96) < .01);
+});

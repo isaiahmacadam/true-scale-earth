@@ -50,7 +50,6 @@ import { lookOut } from './world/behind.js';
 import { Views } from './world/views.js';
 import { Chase } from './play/chase.js';
 import { Wind } from './world/wind.js';
-import { rescue } from './play/flight.js';
 import { parkedShare } from './life/day.js';
 import { Rider } from './play/rider.js';
 import { Streets } from './play/streets.js';
@@ -216,6 +215,11 @@ async function main() {
   let tuned = false; const tune = () => { tuned = !tuned; sound.set(tuned); if (tuned) { sound.music.wait = .6; sound.wake(); } return tuned; };      // quiet music for the title screen, once somebody asks for it: a browser stays silent before the first tap
   function home() { const was = tour?.shot; tour = game.tour = null; if (!was) return ui.fade(0); ui.cut(); city.look(null); relight(); }
   function wander(dt) { if (intro.on || fly?.on || ui.open) return; if (tour.step(dt, (x, y) => city.ready(x, y, 700) === 1)) { relight(tour.when); const { at } = tour.view; city.look([at[0], at[1], Math.max(0, at[2] - 60)]); } ui.fade(tour.dark); }
+  // The lightest phones keep the coarse land, so its exposed edge must arrive even without the detailed harbour.
+  room.then(() => Promise.all([import('./world/edge-bank.js'), own('across.json')?.()])).then(async ([{ edgeBank }, coast]) => {
+    const bank = edgeBank(man, terrain, early, fs.land, coast?.default.area);
+    await renderer.compileAsync(bank, camera, scene).catch(() => {}); scene.add(bank);
+  }).catch((e) => console.error('edge bank', e));
   // the shore across the harbour in full, from the moment somebody plays; a city without such a file keeps its coarse land
   let shore = null; const across = () => shore ??= room.then(() => Promise.all([load(`${BASE}across.${EXT}`).catch(() => null), import('./world/across.js'), model('far-shore')?.(), loaded])).then(([d, m, more]) => d && m.across(d, { far: fs, trees, sky: skyline, sea: man.seaLevel, phone, more })).then(async (g) => { if (!g) return; await renderer.compileAsync(g, camera, scene).catch(() => {}); g.ready(); scene.add(g); }).catch((e) => console.error('shore', e));
   // the mountains with their true ridge lines, after the shore; they take the place of coarse land too
@@ -273,7 +277,7 @@ async function main() {
   function travel(x, y, deck = true) { const n = deck && deckAt(rider, streets, x, y) || dry(rider, streets, x, y); if (!n) return; if (flying()) { garage.quit(); ui.ways(garage, true); ui.card(null); } rider.place(n.x, n.y, null, n.z); rider.a = n.a; rider.good = [n.x, n.y, n.a, rider.z]; planes.sync(); head.reset(n.a); ui.hint(streets.where(rider.x, rider.y)[0] || 'Here you are', 2200); }
   // onto the dock where a boat waits, on foot and looking at it
   function meetBoat(b) { const { x, y, z } = garage.rides[b.kind].meet(b.dock); if (!rider.walk) { garage.quit(); garage.use('walk'); ui.ways(garage, true); ui.card(null); } rider.place(x, y, [b.x, b.y], z); rider.good = [x, y, rider.a, z]; planes.sync(); head.reset(rider.a); ui.hint(`${b.name} boat dock`, 2200); }
-  function recover() { if (flying()) { (rider.spec.free || rescue)(rider); dunk(rider.lost); } else travel(rider.x, rider.y, rider.z > terrain.ground(rider.x, rider.y) + 4); }   // from the water or a path below a bridge not up onto it
+  function recover() { if (flying()) { (rider.spec.rescue || rider.spec.free)(rider); dunk(rider.lost); } else travel(rider.x, rider.y, rider.z > terrain.ground(rider.x, rider.y) + 4); }   // from the water or a path below a bridge not up onto it
   // the next way of getting around, or the one named. asked: somebody pressed F, V or Y for it, so G may pick the drone from the row
   let shown = false;                                     // how to change the view of the boat, once
   function go(kind, asked) {

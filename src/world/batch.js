@@ -41,6 +41,28 @@ export class Pieces extends THREE.Mesh {
     super(geo, mat); this.isBatchedMesh = true; this._colorsTexture = null; this.pieces = pieces; this.matrixAutoUpdate = false; this.boundingSphere = geo.boundingSphere || new THREE.Sphere(); this.room(pieces.length); this._multiDrawCount = 0;
     this.table = table; this._matricesTexture = new THREE.DataTexture(table, table.length / 4, 1, THREE.RGBAFormat, THREE.FloatType); this._matricesTexture.needsUpdate = true;      // three.js hands it to the shader under this name
   }
+  // A second row tells each block of ground corners where its tile's markings
+  // begin below it. The same sampler reads both, including on a phone.
+  markings(block, blocks, x, y, strokes) {
+    this.ink ||= new Map();
+    if (strokes) this.ink.set(block, { blocks, x, y, strokes });
+    else if (!this.ink.delete(block)) return;
+    const width = Math.max(256, this.table.length / 4), row = width * 4;
+    let size = row * 2;
+    for (const p of this.ink.values()) size += p.strokes.length;
+    const height = this.ink.size ? Math.ceil(size / row) : 1;
+    const data = new Float32Array(height * row); data.set(this.table);
+    let start = 2 * row;
+    for (const [first, p] of this.ink) {
+      for (let k = first; k < first + p.blocks; k++) data.set([p.x, p.y, start / 4, 0], row + k * 4);
+      data.set(p.strokes, start);
+      p.strokes = data.subarray(start, start + p.strokes.length); start += p.strokes.length;
+    }
+    this.table = data.subarray(0, this.table.length);
+    const texture = this._matricesTexture;
+    texture.dispose(); texture.image = { data, width, height }; texture.needsUpdate = true;
+    return this.ink.get(block)?.strokes;
+  }
   room(n) { if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }
   // which pieces to draw for this camera. A piece may have a simpler version of itself (`less`): it does where the eye looks flat along it from afar
   pick(camera, wanted) {
@@ -97,6 +119,6 @@ export class Batch {
     if (at < 0) { shelf = new Shelf(this.gl, this.attrs, d, this.mat, room, Math.max(Math.ceil(room * this.each), m), this); shelf.castShadow = this.cast; shelf.receiveShadow = true; shelf.renderOrder = this.order; this.scene.add(shelf); this.shelves.push(shelf); at = shelf.corners.take(n); from = shelf.numbers.take(m); }
     for (const [k, src] of this.attrs) shelf.fill(shelf.geometry.attributes[k], at, d[src]); for (let i = 0; i < d.table.length; i += 4) shelf.table.set([d.table[i] + x, d.table[i + 1], d.table[i + 2] - y, d.table[i + 3]], at / BLOCK * 4 + i); shelf._matricesTexture.needsUpdate = true;
     const idx = new shelf.Num(m); for (let i = 0; i < m; i++) idx[i] = (i < k ? d.idx[i] : d.mid[i - k]) + at; shelf.number(from, idx);
-    const p = { box, from, count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
+    const p = { box, from, markings: (data) => shelf.markings(at / BLOCK, n / BLOCK, x, y, data), count: k, less: m > k ? { from: from + k, count: m - k } : null, visible: true, away: 0, remove: () => { shelf.pieces = shelf.pieces.filter((q) => q !== p); shelf.corners.give(at, n); shelf.numbers.give(from, m); if (!shelf.pieces.length && this.shelves.includes(shelf)) { this.shelves = this.shelves.filter((q) => q !== shelf); this.scene.remove(shelf); shelf.drop(); } } }; shelf.pieces.push(p); shelf.room(shelf.pieces.length); return p;
   }
 }
