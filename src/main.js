@@ -92,7 +92,7 @@ function cityMaps({ sky, roof: roofs, tree, meta: { w: W, h: H, open: coarse, tr
         // Spare byte, in steps of two metres: the ground in a deep court. As the street opens, raise the start of
         // the correction out of reach. Above a quarter of the sky the wall keeps its usual light (shared.js).
         const open = Math.max(0, d[k] - 20);      // up to 8% sky, count from the ground
-        d[k + 3] = open >= 44 ? 255 : Math.min(255, Math.max(0, Math.round(terrain.cm[g + (i / step | 0)] / 200 - 10)) + open * open / 8);
+        d[k + 3] = Math.min(255, Math.max(0, Math.round(terrain.cm[g + (i / step | 0)] / 200 - 10)) + open * open / 8);
       }
       piece(t, rows < ROWS ? d.subarray(0, w * rows * 4) : d, w, rows, 0, from);
     }
