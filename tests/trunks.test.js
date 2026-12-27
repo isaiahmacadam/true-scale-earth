@@ -10,7 +10,7 @@ import { Swim } from '../src/play/swim.js';
 import { stands } from '../src/play/resume.js';
 import { VEHICLES } from '../src/play/vehicles.js';
 import { Skyline } from '../src/world/skyline.js';
-import { strikes } from '../src/play/contact.js';
+import { KEEL, slide, strikes } from '../src/play/contact.js';
 import { lift } from '../src/play/hover.js';
 import { plane, KEYS } from './bay.js';
 
@@ -109,4 +109,18 @@ test('a model can draw water as triangles without making a floor, and a bridge a
   t.addLand([[a, b, c, null, { water: true }]]);
   r.place(0, 0); r.good = [-10, 0, 0]; move(r, 1, 1); assert.ok(r.lost?.wet);
   t.addFloor({ poly: [a, b, c], z: 7 }); r.place(0, 0, null, 7); r.lost = null; move(r, 1, 1); assert.ok(!r.lost && r.z === 7);
+});
+
+test('a seaplane already touching a trunk can taxi away, but cannot go deeper into it', () => {
+  for (const v of [3, 6, 25]) for (const sign of [-1, 1]) {
+    const r = plane(-900, -800, 0); r.z = 5 + KEEL; r.v = v * sign; r.fl.ground = true;
+    r.city.near = () => [{ cars: [], trees: [r.x + .2 - sign * .8, -805, 5, 25, 4, 1] }];
+    assert.equal(strikes(r), 'part');
+    slide(r, r.fl, 1 / 60, { ...KEYS, go: sign }, 30);
+    assert.ok(sign * (r.x + 900) > 0);
+  }
+  const r = plane(-900, -800, 0); r.z = 5 + KEEL; r.v = 3; r.fl.ground = true;
+  r.city.near = () => [{ cars: [], trees: [-899, -805, 5, 25, 4, 1] }];
+  slide(r, r.fl, 1 / 60, { ...KEYS, go: 1 }, 30);
+  assert.equal(r.x, -900);
 });
