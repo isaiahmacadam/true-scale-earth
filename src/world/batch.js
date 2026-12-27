@@ -55,11 +55,13 @@ export class Pieces extends THREE.Mesh {
     let start = 2 * row;
     for (const [first, p] of this.ink) {
       for (let k = first; k < first + p.blocks; k++) data.set([p.x, p.y, start / 4, 0], row + k * 4);
-      data.set(p.strokes, start); start += p.strokes.length;
+      data.set(p.strokes, start);
+      p.strokes = data.subarray(start, start + p.strokes.length); start += p.strokes.length;
     }
     this.table = data.subarray(0, this.table.length);
     const texture = this._matricesTexture;
     texture.dispose(); texture.image = { data, width, height }; texture.needsUpdate = true;
+    return this.ink.get(block)?.strokes;
   }
   room(n) { if (!(this._multiDrawStarts?.length >= n)) { this._multiDrawStarts = new Int32Array(n + 32); this._multiDrawCounts = new Int32Array(n + 32); } }
   // which pieces to draw for this camera. A piece may have a simpler version of itself (`less`): it does where the eye looks flat along it from afar

@@ -78,9 +78,9 @@ for (const [name, { i, j, d, marks }] of drawings) {
         const X = Math.floor(px / 400), Y = Math.floor(py / 400), data = table(i + X, j + Y);
         const cell = Math.floor(px / 4) - 100 * X + (Math.floor(py / 4) - 100 * Y) * 100;
         const head = data?.[cell] || 0, count = head & 255;
-        samples++; peak = Math.max(peak, count); lookups += 1 + 2 * count;
+        samples++; peak = Math.max(peak, count); lookups += 1 + 2 * count + (count > 1 ? Math.ceil(count / 4) : 0);
         for (let r = 0; r < count; r++) {
-          const p = 8 * ((head >> 8) + r), dx = 400 * X, dy = 400 * Y;
+          const p = 4 * (count === 1 ? head >> 8 : data[(head >> 8) * 4 + r]), dx = 400 * X, dy = 400 * Y;
           if (data[p + 6] === flags && data[p + 7] === Math.fround(z) && data[p] === Math.fround(x - dx) && data[p + 1] === Math.fround(y - dy) &&
               data[p + 2] === Math.fround(tip ? u - dx : u) && data[p + 3] === Math.fround(tip ? v - dy : v) &&
               data[p + 4] === Math.fround(tip ? a - dx : a) && data[p + 5] === Math.fround(tip ? b - dy : b)) return;
