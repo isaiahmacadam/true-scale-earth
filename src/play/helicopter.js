@@ -9,17 +9,17 @@ import { U } from '../core/shared.js';
 import { Wake } from '../world/wake.js';
 import { clearGlass } from '../world/site.js';
 import { Craft, Screen, afar, cast, lamps, shade } from './aircraft.js';
-import { FAN, MAST, PANEL, REACH, SLATE, body, engine, fan, floats, helicopter, hub, pilots, rotor, saloon, tail } from '../world/helicopter.js';
+import { headset, rim } from '../world/floatplane.js'; import { FAN, MAST, PANEL, REACH, SLATE, body, engine, fan, floats, helicopter, hub, rotor, saloon, tail } from '../world/helicopter.js';
 
 const DARK = { c: '#17191b', r: .7 }, ALLOY = { c: '#c3c8ca', r: .3, m: .75 }, PI = Math.PI, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // a place on the face of the panel: metres up and to the right of its middle, and out from it
 const face = (up, z, out = 0) => { const c = Math.cos(PANEL.tilt), s = Math.sin(PANEL.tilt), d = -.08 - out; return [PANEL.x + d * c - up * s, PANEL.y + d * s + up * c, z]; };
-function cabin() {                                      // seen only from the pilot's seat
-  const k = new Kit(), dial = (u, z, r, a) => { k.cyl(r, r, .012, 26, DARK, ...face(u, z, .004), 0, 0, PI / 2 + PANEL.tilt).torus(r, .005, ALLOY, ...face(u, z, .012), 0, PI / 2, PI * 2, 26).box(.004, r * .85, .006, { c: '#f2f4f2', r: .6, glow: .4 }, ...face(u + Math.cos(a) * r * .34, z + Math.sin(a) * r * .34, .016), a, 0, PANEL.tilt); };
+function cabin() {                                      // what there is to fly it with, seen from the seat and through the glass
+  const k = headset(new Kit(), 1.40, 2.35, 0), dial = (u, z, r, a) => { rim(k, r, .005, face(u, z, .002), PANEL.tilt).box(.004, r * .85, .006, { c: '#f2f4f2', r: .6, glow: .4 }, ...face(u + Math.cos(a) * r * .34, z + Math.sin(a) * r * .34, .004), a, 0, PANEL.tilt); };
   for (const [u, z, a] of [[.13, 0, .6], [.13, -.13, 2.4], [0, 0, -2.2], [0, -.13, 1.5], [-.13, 0, .2], [-.13, -.13, -1.1]]) dial(u, z, .052, a); for (let i = 0; i < 8; i++) k.box(.02, .035, .012, ALLOY, ...face(-.18, .16 + i * .055, .012), 0, 0, PANEL.tilt);
-  k.box(.07, .07, .09, DARK, 2.34, 1.63, 0).box(.004, .04, .065, { c: '#e9e6da', r: .6, glow: .3 }, 2.288, 1.632, 0); for (const s of [1, -1]) k.box(.03, .12, .10, ALLOY, 2.28, .99, .38 + s * .14, 0, 0, -.5); return k.build();       // compass, pedals
+  k.box(.07, .07, .09, DARK, 2.34, 1.63, 0).box(.004, .04, .065, { c: '#e9e6da', r: .6, glow: .3 }, 2.288, 1.632, 0); for (const s of [1, -1]) k.box(.03, .12, .10, ALLOY, 2.28, .99, .38 + s * .14, 0, 0, -.5); return k;       // compass, pedals
 }
-const stick = () => { const k = new Kit(); k.tube([[0, 0, 0], [-.03, .22, 0], [.05, .40, 0], [.03, .47, 0]], .014, DARK, 12, 8).box(.045, .13, .04, DARK, .03, .50, 0, 0, 0, .12).ball(.012, { c: '#c8372c', r: .4 }, .005, .565, .012, 8); return k.build(); };
+const stick = () => { const k = new Kit(); k.tube([[0, 0, 0], [-.03, .22, 0], [.05, .40, 0], [.03, .47, 0]], .014, DARK, 8, 6).box(.045, .13, .04, DARK, .03, .50, 0, 0, 0, .12).ball(.012, { c: '#c8372c', r: .4 }, .005, .565, .012, 6); return k.build(); };
 const lever = () => { const k = new Kit(); k.rod([0, 0, 0], [.42, .13, 0], .016, DARK, 8).rod([.30, .093, 0], [.44, .136, 0], .024, { c: '#2b2e30', r: .9 }, 10); return k.build(); };
 
 // green on the right, red on the left, white at the tail, a slow red beacon over the engine and a white landing light
@@ -37,9 +37,9 @@ function blur() {
 export class Helicopter extends Craft {
   constructor(scene) {
     super(); this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; const mat = kitMaterial({ key: 'plane', std: { side: THREE.DoubleSide } }), mesh = (g, p = this.near) => { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; m.onBeforeShadow = guardSheet; p.add(m); return m; };
-    this.steps = [() => { const [skin, glass] = body(), whole = new Kit(); for (const k of [skin, engine(), tail(), floats(), saloon()]) whole.parts.push(...k.parts); for (const p of hub().parts) { p.translate(0, MAST, 0); whole.parts.push(p); } mesh(whole.build()); this.outside = mesh(pilots().build()); this.glass = new THREE.Mesh(slim(glass.build()), clearGlass()); this.glass.renderOrder = 3; this.outside.add(this.glass); this.outside.add(this.panes = panes()); }, () => {
+    this.steps = [() => { const [skin, glass] = body(), whole = new Kit(); for (const k of [skin, engine(), tail(), floats(), saloon(), cabin()]) whole.parts.push(...k.parts); for (const p of hub().parts) { p.translate(0, MAST, 0); whole.parts.push(p); } mesh(whole.build()); this.near.add(this.outside = new THREE.Group()); this.glass = new THREE.Mesh(slim(glass.build()), clearGlass()); this.glass.renderOrder = 3; this.outside.add(this.glass); this.outside.add(this.panes = panes()); }, () => {
       this.rotor = mesh(rotor().build()); this.fan = mesh(fan().build()); this.fan.position.set(FAN[0], FAN[1], 0); this.near.add(this.disc = blur()); for (const o of [this.rotor, this.disc]) o.position.y = MAST; }, () => {
-      this.inside = mesh(cabin()); this.inside.castShadow = false; this.inside.visible = false; this.stick = mesh(stick(), this.inside); this.stick.position.set(1.93, .91, .38); this.lever = mesh(lever(), this.inside); this.lever.position.set(1.42, 1.05, .11);
+      this.near.add(this.inside = new THREE.Group()); this.inside.visible = false; this.stick = mesh(stick()); this.stick.position.set(1.93, .91, .38); this.lever = mesh(lever()); this.stick.castShadow = this.lever.castShadow = false; this.lever.position.set(1.42, 1.05, .11);
       const s = (this.screen = new Screen(.40, .20)).mesh, c = Math.cos(PANEL.tilt), n = Math.sin(PANEL.tilt); s.position.set(...face(.06, .32, .012)); s.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-n, c, 0), new THREE.Vector3(-c, -n, 0))); this.inside.add(s); }];
     this.near.add(this.lamps = lamps(LAMPS)); this.far = afar(helicopter(), SLATE); this.g.add(this.far); this.wake = new Wake(scene, [[0, 1.15, 2.4], [0, -1.15, 2.4]]); this.spin = 0; this.angle = 0; this.t = 0; this.due = 0; scene.add(this.g, this.shade = shade(OUTLINE));
   }

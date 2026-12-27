@@ -27,7 +27,7 @@ export class Craft {
     while (on && this.steps.length) { this.steps.shift()(); if (!this.steps.length) { this.whole = true; this.made?.(); this.view(!!this.first); } if (!now) break; }
     on &&= this.whole; this.near.visible = on; this.far.visible = !on;
   }
-  // seen from the seat or from outside
+  // seen from the seat, where the screen is lit, or from outside, where there is glass in the windows
   view(inside) { this.first = inside; if (!this.whole) return; this.outside.visible = !inside; this.inside.visible = inside; }
 }
 
