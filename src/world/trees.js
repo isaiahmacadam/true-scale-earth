@@ -603,13 +603,17 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
 
   // what lies on the ground reaches further than the trees that are modelled, so it goes by steps of its own
   fall(x, y, up = 0) {
-    const { city, litter, fell: f } = this, bridge = litter.any ? city.terrain.deck(x, y) : null, deck = bridge != null && up >= bridge - .3;
-    const changed = !f || litter.any && (f[3] !== city.roofVersion || f[4] !== deck);
+    const { city, litter, fell: f } = this, bridge = litter.any ? city.terrain.deck(x, y) : null, deck = bridge != null && up >= bridge - .3 && up < bridge + 6;
+    const changed = !f || litter.any && (this.newRoof || f[4] !== deck);
     if (changed || Math.hypot(x - f[0], y - f[1]) >= (this.checking ? AROUND / 2 : STEP) || (!this.checking && f[2] !== city.version && ++this.wait > 40)) {
-      this.fell = [x, y, city.version, city.roofVersion, deck]; this.wait = 0;
-      if (litter.any && (changed || !litter.cover || litter.cover.size > 65536)) litter.cover = new Map();
-      // A late roof or a change of level makes the old leaves unsafe until the whole map is ready.
-      if (changed) { U.uLitterAt.value.w &= ~1; litter.full = false; }
+      this.fell = [x, y, city.version, city.roofVersion, deck]; this.wait = 0; this.newRoof = false;
+      if (litter.any && (changed || f[3] !== city.roofVersion || !litter.cover || litter.cover.size > 65536)) litter.cover = new Map();
+      // Only nearby roofs prompt a refill. A distant change clears the cache on the next move.
+      if (!this.draft) city.roofChanged = (x0, y0, x1, y1) => {
+        const { x, y } = this.draft;
+        if (x0 < x + AROUND && y0 < y + AROUND && x1 > x - AROUND && y1 > y - AROUND) this.newRoof = true;
+      };
+      if (this.mapDay !== this.day || !this.draft) { this.mapDay = this.day; U.uLitterAt.value.w &= ~1; litter.full = false; }
       // Share the scratch buffer but keep the old coordinates with the old texture until the new one is ready.
       const L = this.filling = this.draft ||= Object.create(litter); L.begin(x, y);
       if (L.any) for (const t of this.city.near(x, y, AROUND)) for (let i = 0, o = t.trees; i < o.length; i += 6) if (Math.abs(o[i] - x) < AROUND + 12 && Math.abs(o[i + 1] - y) < AROUND + 12 && (this.every || !(o[i + 5] & 64))) L.tree(o[i], o[i + 1], o[i + 4], o[i + 5] >> 8, this.seed(o[i], o[i + 1]));

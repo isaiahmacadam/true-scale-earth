@@ -47,11 +47,19 @@ export class Solid {
     for (let i = 0; i < a.length;) {
       const from = i++; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
       for (let n = a[i++]; n > 0; n--) for (let m = a[i++]; m > 0; m--) { const x = a[i++], y = a[i++]; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      this.roofChanged?.(x0, y0, x1, y1);
       const t = a[i++] * 9, f = new Roof(id, a, from, t && i); i += t;
       for (let v = Math.floor(y0 / 16); v <= Math.floor(y1 / 16); v++) for (let u = Math.floor(x0 / 16); u <= Math.floor(x1 / 16); u++) { const k = `${u},${v}`, l = this.roofs.get(k); if (l) l.push(f); else this.roofs.set(k, [f]); }
     }
   }
-  dropRoofs(id) { this.roofVersion++; for (const [k, l] of this.roofs) { const r = l.filter((f) => f.id !== id); if (r.length) this.roofs.set(k, r); else this.roofs.delete(k); } }
+  dropRoofs(id) {
+    for (const [k, l] of this.roofs) {
+      const r = l.filter((f) => f.id !== id); if (r.length === l.length) continue;
+      if (r.length) this.roofs.set(k, r); else this.roofs.delete(k);
+      this.roofVersion++;
+      if (this.roofChanged) { const [x, y] = k.split(',').map(v => Number(v) * 16); this.roofChanged(x, y, x + 16, y + 16); }
+    }
+  }
   roofsAt(x, y) { this.wake(x, y); return this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) || []; }
   // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
   // The leaf map asks only for fixed roofs already loaded. Leave sleeping tiles and passing boats alone.

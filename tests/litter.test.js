@@ -59,17 +59,24 @@ test('below a bridge the street stays clear, up on the deck leaves can lie', () 
   const { litter, fill } = street(312, 2, 8);
   fill(); assert.equal(cover(litter, .75, .75), 0);
   fill(9.7); assert.ok(cover(litter, .75, .75) > .2);
+  fill(14); assert.equal(cover(litter, .75, .75), 0);
   fill(); assert.equal(cover(litter, .75, .75), 0);
 });
 
-test('a newly loaded roof hides the old leaves during a refill, without hiding paths', () => {
-  const { litter, fill, roof, trees } = street(312, 2);
+test('a ride keeps the old map until nearby cover is ready and ignores distant roof changes', () => {
+  const { city, litter, fill, roof, trees } = street(312, 2);
   litter.trace = l => { l.nearWay = true; };
   fill(); assert.equal(U.uLitterAt.value.w, 3);
   const check = litter.shelter;
   litter.shelter = function* (...args) { yield; yield* check.call(this, ...args); };
+  city.addRoofs(Float32Array.of(9, 1, 3, 400, 0, 420, 0, 420, 10, 0), 'far');
+  trees.fall(0, 0); assert.equal(trees.checking, null);
+  city.dropRoofs('far'); trees.fall(0, 0); assert.equal(trees.checking, null);
   roof(); trees.fall(0, 0);
-  assert.equal(U.uLitterAt.value.w, 2);
+  assert.ok(trees.checking);
+  assert.equal(U.uLitterAt.value.w, 3); assert.ok(cover(litter, .75, .75) > .2);
   fill(); assert.equal(U.uLitterAt.value.w, 3);
   assert.equal(cover(litter, .75, .75), 0);
+  trees.day = 321; trees.fell = null; litter.on(trees.day); trees.fall(0, 0);
+  assert.equal(U.uLitterAt.value.w, 2);
 });
