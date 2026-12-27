@@ -234,6 +234,39 @@ test('the model takes on depth as the picture goes away', () => {
   }
 });
 
+// Open conifers have a wide picture for their lowest boughs. Most of their
+// sprays are much closer to the trunk. Count the actual centres in front of
+// the trunk that can pass the picture's depth test halfway through the change.
+test('the picture lets the front sprays of an open conifer through', () => {
+  for (const fine of [false, true]) {
+    const trees = make(fine), { vertexShader, uniforms } = shaders(trees, trees.farMat);
+    const shift = vertexShader.match(/to_ \* dim\.x \* ([^;]+?)\) \* show_/)[1];
+    assert.ok(shaders(trees, cover(trees.farMat)).vertexShader.includes(`to_ * dim.x * ${shift}) * show_`));
+    const offset = rule(`return ${shift};`, 'is_');
+    for (const [i, [kind, seed]] of VARIANTS.entries()) {
+      const shape = SHAPES[kind], part = offset(uniforms.uKind.value[i * 3].toArray());
+      if (!fine || !shape.needles || shape.dense || shape.old) { assert.equal(part, .18); continue; }
+      const leaf = shaders(trees, trees.near[i][0].m.material).vertexShader;
+      const depth = leaf.match(/#include <project_vertex>\s*#ifdef USE_INSTANCING\s*(if \(vFade [^#]+)#endif/)[1];
+      const place = rule(`${depth} return gl_Position.z;`, 'vFade', 'gl_Position', 'projectionMatrix', 'cameraPosition', 'tone', 'instanceMatrix', 'vW', 'bend_');
+      const p = grow(kind, seed).leaf.attributes.position;
+      for (const [r, h] of [[4, 4 * shape.tall], [3.05, 15.8]]) {
+        const plane = 55 - part * r * shape.pic;
+        const at = z => .1 * (55 - z) / place(.5, [0, 0, .1, 55 - z], [[], [], [0, 0, 0, -1], [0, 0, .1]], [0, 1.7, 55], [0, 0, 0, 0], [[r, 0, 0], [0, h, 0]], [0, 1.7, z], [0, 0]);
+        for (const z of [-3, 3]) assert.ok(Math.abs(at(z) - plane) < .16);
+        for (const side of [-1, 1]) {
+          let front = 0, pass = 0;
+          for (let j = 0; j < p.count; j += 4) {
+            const z = side * r * (p.getZ(j) + p.getZ(j + 1) + p.getZ(j + 2) + p.getZ(j + 3)) / 4;
+            if (z > 0) { front++; if (at(z) < plane) pass++; }
+          }
+          assert.ok(front > 0 && pass >= .95 * front, `conifer ${seed}, ${h} m, side ${side}, ${pass}/${front} in front`);
+        }
+      }
+    }
+  }
+});
+
 test('extra cover stays inside the crown and leaves smoothly with the picture', () => {
   const { picture } = change(make(true));
   for (const [kind, seed] of VARIANTS) for (const up of [0, .65, 1]) for (const leaf of [0, .5, 1]) {

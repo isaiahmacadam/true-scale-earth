@@ -248,8 +248,8 @@ vFade = 1.;
 // While the two surfaces share a crown, the nearer one would shade the other. Start the model
 // at the depth of its picture, keeping a little relief so leaves stay in order. Only move depth:
 // along a ray, the change in clip z is the projection's constant times the ratio of the distances
-// to the leaf and the plane, less one. The picture faces the eye and sits .18 of its half width
-// towards it. That is about .27 crown radii on a broad tree but .30 on a tall, narrow one.
+// to the leaf and the plane, less one. The picture faces the eye and sits about .27 crown
+// radii towards it on a broad tree or an open conifer, .30 on a tall, narrow column.
 // Its middle moves by about half the sway at the top, between the two moving corners
 // and the foot. Keep 3% of the depth so the front sprays come through even while the
 // picture is opaque. Leave space when the eye itself is among the boughs.
@@ -435,7 +435,9 @@ vGrain.zw *= length(instanceMatrix[0].xyz);
         // Its corner, and how far that has to move so that both its sides lie a dot and a half further out: at that size a dot takes in what lies around it. A tree the other way round has its corners in the other order
         float flip_ = step(.5, fract(vSeed * 17.3)); int c_ = int(position.x + .5), all_ = i_ * 4; if (flip_ > .5) c_ = 3 - c_; vKind = float(i_ * 2) + flip_; vec2 size_ = vec2(2. * dim.x, ${FRAME} * tall_), cut_ = uCut[all_ + c_], in_ = normalize((cut_ - uCut[all_ + (c_ + 3) % 4]) * size_), on_ = normalize((uCut[all_ + (c_ + 1) % 4] - cut_) * size_), a_ = vec2(in_.y, -in_.x), b_ = vec2(on_.y, -on_.x);
         cut_ = clamp(cut_ + (a_ + b_) / (1. + dot(a_, b_)) * dn_ * ${OUT} / projectionMatrix[1][1] / size_, 0., 1.);
-        transformed = mid_ + (rt_ * (cut_.x * 2. - 1.) * (1. - 2. * flip_) * dim.x + ut_ * (cut_.y - .5) * size_.y + to_ * dim.x * .18) * show_; transformed.xz += lean(at.xz, at.w) * cut_.y * cut_.y * show_; objectNormal = to_;
+        // Open conifers have a wide skirt. Keep their picture close to the trunk
+        // so the short upper branches can show through as they open.
+        transformed = mid_ + (rt_ * (cut_.x * 2. - 1.) * (1. - 2. * flip_) * dim.x + ut_ * (cut_.y - .5) * size_.y + to_ * dim.x * ${fine ? '(is_.y > is_.w ? .165 : .18)' : '.18'}) * show_; transformed.xz += lean(at.xz, at.w) * cut_.y * cut_.y * show_; objectNormal = to_;
         vMapUv = vec2((float(i_) + cut_.x) / ${VARIANTS.length}., cut_.y); vTurn = season(vSeed, 0); vec4 bl_ = season(vSeed, 1); vPetal = bl_.w > .005 ? bl_.rgb : season(vSeed, 4).rgb; vNow = (1. - pow(1. - vec2(lf_, bl_.w), vec2(mix(1.18, .65, is_.x), 1.6))) * vec2(1., .9 * (1. - season(vSeed, 2).w)); transformed -= modelMatrix[3].xyz;`,
       vEnd: `if (show_ > 0.) { vSide = dot(vW - at.xyz, rt_) / vTall * 1.6; float open_ = ${CROWN('at.xyz + vec3(0., vTall * .6 + 4., 0.)')}; ${ONCE('at.xyz + vec3(0., vTall * 1.05, 0.)')} }`,
       fPars: DOT + CARDS + 'uniform sampler2D uTreeN; float trunk_ = 0.;' + YEAR + TONE + BARK + BARKED,
