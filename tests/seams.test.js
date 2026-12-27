@@ -2,6 +2,7 @@
 // Near the viewer the ground is drawn by squares of 100 m, each in its exact or in its simpler version (see detail() in world/city.js). Whatever
 // mixture is drawn, nothing may stay open between two squares: one would see the sea below the city through the slit.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { squares } from '../src/city/coarse.js';
 import { parse } from '../src/city/format.js'; import '../src/city/terrain.js';
 
 const S = .5, N = 800;      // looked at every half metre of a tile
@@ -26,4 +27,11 @@ test('no slit stays open between a square of exact ground and a simpler one', as
     }
   }
   globalThis.postMessage = send; globalThis.fetch = get;
+});
+test('a triangle with two corners at one place is not listed for drawing, and nothing else is left out', () => {
+  // corners 1 and 4 lie at one place, as where a kerb runs out to nothing
+  const pos = new Float32Array([10, 0, -10, 20, 0, -10, 20, 0, -20, 10, 0, -20, 20, 0, -10, 95, 0, -10, 105, 0, -10, 105, 0, -20]), list = new Uint32Array([0, 1, 2, 1, 4, 2, 2, 1, 1, 0, 2, 3, 5, 6, 7]), { idx, mid, part } = squares(pos, list, list);
+  const inSquare = (k, l) => { const [from, to] = part.subarray(k * 4 + l * 2, k * 4 + l * 2 + 2), all = [...idx, ...mid]; return all.slice(from, to); };
+  for (const l of [0, 1]) { assert.deepEqual(inSquare(0, l), [0, 1, 2, 0, 2, 3, 5, 6, 7]); assert.deepEqual(inSquare(1, l), [5, 6, 7]); }      // the last one lies across the border of two squares
+  assert.equal(idx.length + mid.length, 24);
 });
