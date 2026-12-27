@@ -11,7 +11,7 @@ export const topAt = (b, lx) => { const h = b.h ?? 1.5; if (!b.car) return b.z +
 const STEP = 1 / 120, STEP_UP = .35, BOUNCE = .3, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 export class Rider {
-  constructor(city, terrain) { this.city = city; this.t = terrain; this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.v = 0; this.steer = 0; this.lean = 0; this.pitch = 0; this.limit = 30; this.pace = 6; this.walk = false; this.drive = 0; this.bump = 0; this.dist = 0; this.obstacles = []; this.left = 0; this.wet = 0; this.air = false; this.vz = 0; this.base = 0; this.landed = 0; this.want = 0; this.sharp = 0; this.spin = 0; this.slide = 0; this.floor = 0; this.climb = 0; this.hold = 0; this.wob = this.down = this.clock = this.rattle = 0; this.sway = new Springs(); this.on = false; this.kx = this.ky = 0; this.spec = VEHICLES.bike; this.stalls = {}; }
+  constructor(city, terrain) { this.city = city; this.t = terrain; this.x = 0; this.y = 0; this.z = 0; this.a = 0; this.v = 0; this.steer = 0; this.lean = 0; this.pitch = 0; this.limit = 30; this.pace = 6; this.walk = false; this.drive = 0; this.bump = 0; this.dist = 0; this.obstacles = []; this.left = 0; this.wet = 0; this.air = false; this.vz = 0; this.base = 0; this.own = 0; this.landed = 0; this.want = 0; this.sharp = 0; this.spin = 0; this.slide = 0; this.floor = 0; this.climb = 0; this.hold = 0; this.wob = this.down = this.clock = this.rattle = 0; this.sway = new Springs(); this.on = false; this.kx = this.ky = 0; this.spec = VEHICLES.bike; this.stalls = {}; }
 
   // Where a vehicle that stands in the city belongs, and where it was left if that is somewhere else: { home, left }, each { x, y, a, z }.
   stall(kind) { return this.stalls[kind] ||= { home: null, left: null }; }
@@ -19,7 +19,7 @@ export class Rider {
   get moored() { return this.stall('seaplane').left; } set moored(m) { this.stall('seaplane').left = m; }
 
   // z: the height you were at, for a bridge, a dock or a floor above the ground
-  place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
+  place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.own = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } }
 
   jump() { if (this.swim?.on) return this.swim.climb(); if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 
@@ -38,8 +38,8 @@ export class Rider {
     return [nx, ny];
   }
   // A slit can put the middle over the street below. Use the same level for wheels, floor and collisions.
-  // On the ground count only the height both the bike and its support reached.
-  feet() { return Math.max(this.floor, this.air || this.on ? this.z : Math.min(this.z, this.base)); }
+  // On the ground count only the height that the bike, its support and its middle reached: a front wheel on a high edge doesn't lift the rest on to it.
+  feet() { return Math.max(this.floor, this.air || this.on ? this.z : Math.min(this.z, this.base, this.own)); }
   // What the wheels stand on at a point: the street, a roof, or the top of something they are already above.
   support(x, y) {
     let z = this.t.surface(x, y, this.feet() + .6); if (this.air || this.on) { const roof = this.city.roof?.(x, y, this.z + STEP_UP, this.bare); if (roof > z) { z = roof; this.top = true; } }
@@ -131,7 +131,7 @@ export class Rider {
   settle(dt, half, foot, inp) {                             // follow the ground, easing over kerbs; past an edge, fall
     const c = Math.cos(this.a), s = Math.sin(this.a), k = (x, y) => this.support(x, y); this.top = false; let a = k(this.x + c * half, this.y + s * half), b = k(this.x - c * half, this.y - s * half);
     const mid = k(this.x, this.y); if (Math.abs(a - b) > .9) a = b = mid; const z = foot ? mid : (a + b) / 2;      // half over the edge of a deck or a wall: the bike stays up there until its middle is past the edge, and never sinks through it
-    this.floor = this.t.surface(this.x, this.y, this.feet() + .6);
+    this.floor = this.t.surface(this.x, this.y, this.feet() + .6); if (this.air || this.on) this.own = this.z; else if (this.z - this.floor < .3) this.own = this.floor;      // more than 30 cm below the bike is a hole or a street further down, not its own ground
     if (!this.air && this.z - z > .45) { this.air = true; this.vz = 0; this.hold = 0; } const rise = z - this.base; this.base = z;
     if (this.air) {
       // holding the jump key a moment longer carries you a little higher
