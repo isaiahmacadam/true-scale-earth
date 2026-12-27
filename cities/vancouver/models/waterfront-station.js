@@ -116,7 +116,7 @@ if (doors) barrel(hall, u);
   // The back towards the tracks, from a photo of 2010 laid over the scan: a low range with a white parapet, and 6 m behind its front the upper wall. Under each of
   // its seven gables stands an arched window in three parts, and between them broad piers with a band and a round ornament. Estimated: all below 18 m, and glow at night
   const n = 7, w = rear.l / n, low = 5, pane = { c: '#4d4b42', r: .1, m: .35, glow: .4 }, grille = { c: '#4a4d50', r: .7 }; for (let i = 0; i < n; i++) {
-    const a = i * w, m = a + w / 2, b = a + w; F.rect(rear, a, i ? low : 17, b, STRIP, 0, brick); if (!i) F.rect(rear, a, low, b, FLOOR - .1, 0, brick); else for (const e of [-1.7, 0, 1.7]) win(rear, m + e, 14.6, 1.1, 2.4, i + 80, { frameW: 0 }); for (const e of [-1.7, 1.7]) win(rear, m + e, 9.6, 1.1, 2.2, i + 90, { frameW: 0 }); F.block(rear, a - .35, low, a + .35, 18, 0, .3, brick);
+    const a = i * w, m = a + w / 2, b = a + w; F.rect(rear, a, i ? low : 17, b, STRIP, 0, brick); if (!i) F.rect(rear, a, low, b, FLOOR - .1, 0, brick); else for (const e of [-1.7, 0, 1.7]) win(rear, m + e, 14.6, 1.1, 2.4, i + 80, { frameW: 0 }); for (const e of [-1.7, 1.7]) win(rear, m + e, 9.6, 1.1, 2.2, i + 90, { frameW: 0 }); if (a < end0) F.block(rear, a - .35, low, a + .35, 18, 0, .3, brick);
   }
   for (const [f, a, b] of [[rear, 0, end0], [side0, end1, side0.l]]) {
     F.block(f, a, 20.4, b, 22.4, -.9, .12, trim, { back: true }).block(f, a, 19.9, b, 20.15, 0, .3, trim).block(f, a, 18.05, b, 18.5, 0, .4, trim); const k = Math.round((b - a) / 3.35), v = (b - a) / k;
