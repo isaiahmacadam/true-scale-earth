@@ -101,11 +101,13 @@ function posts(r) {
   for (const t of tiles) for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const h = TALL[o[i + 4]]; if (h && Math.abs(o[i] - r.x) < 18 && Math.abs(o[i + 1] - r.y) < 18) l.push([o[i], o[i + 1], o[i + 2] + h]); } return l;
 }
 // where a post stands in the wing or the body of the plane, as a point from its heart, or null
-function pole(B, x, y, z, [px, py, top, foot = -Infinity, w = 0]) {
+function pole(B, x, y, z, [px, py, top, foot = -Infinity, w = 0], depth = false) {
   const dx = px - x, dy = py - y; if (dx * dx + dy * dy > (9.5 + w) ** 2 || z - 9 > top || z + 9 < foot) return null; const D = B.F[0] * B.R[1] - B.F[1] * B.R[0]; if (Math.abs(D) < .3) return null;
   const up = (b) => [dx - B.U[0] * b, dy - B.U[1] * b], along = ([a, b]) => [(a * B.R[1] - b * B.R[0]) / D, (B.F[0] * b - B.F[1] * a) / D];      // how far ahead and to the right it stands, level with the wing or the body
-  const [p, o] = along(up(1.35)); if (Math.abs(o) < 7.7 + w && p > -.9 - w && p < 1.1 + w) { const q = at(B, p, o, 1.35); if (z + q[2] < top && z + q[2] >= foot) return q; }
-  const [a, c] = along(up(.2)); if (Math.abs(c) < .75 + w && a > -6 - w && a < 4.3 + w) { const q = at(B, a, c, .2); if (z + q[2] < top && z + q[2] >= foot) return q; } return null;
+  let inside = 0;
+  const [p, o] = along(up(1.35)); if (Math.abs(o) < 7.7 + w && p > -.9 - w && p < 1.1 + w) { const q = at(B, p, o, 1.35); if (z + q[2] < top && z + q[2] >= foot) { if (!depth) return q; inside = w + Math.min(7.7 - Math.abs(o), p + .9, 1.1 - p); } }
+  const [a, c] = along(up(.2)); if (Math.abs(c) < .75 + w && a > -6 - w && a < 4.3 + w) { const q = at(B, a, c, .2); if (z + q[2] < top && z + q[2] >= foot) { if (!depth) return q; inside = Math.max(inside, w + Math.min(.75 - Math.abs(c), a + 6, 4.3 - a)); } }
+  return inside || null;
 }
 function slope(r, x, y, z) { const h = (a, b) => r.t.surface(x + a, y + b, z + 1), a = clamp((h(-1.5, 0) - h(1.5, 0)) / 3, -.8, .8), b = clamp((h(0, -1.5) - h(0, 1.5)) / 3, -.8, .8), l = Math.hypot(a, b, 1); return [a / l, b / l, 1 / l]; }
 // the way out of a wall, from the heights around at the height that touched
@@ -229,7 +231,7 @@ export function slide(r, f, dt, inp, vs) {
   if (stern > mid + STEP && r.v < 0) r.v = 0;
   // the floats scrape round only while it moves: standing still, the rudder has nothing to push against
   const rate = rudder(r.v, 7.5, .42) * (1 - smooth(8, 26, r.v) * .5) * (inp.sharp ? 1.35 : 1); f.tilt += (-inp.turn * rate - f.tilt) * Math.min(1, dt * 3); r.a += f.tilt * dt; r.a = Math.atan2(Math.sin(r.a), Math.cos(r.a));
-  r.x += Math.cos(r.a) * r.v * dt; r.y += Math.sin(r.a) * r.v * dt; r.dist += Math.abs(r.v) * dt; if (post(r, r.v <= 7)) { if (r.v > 7) { f.vz = 0; return 'hit'; } r.x = x0; r.y = y0; r.a = a0; r.v = 0; }
+  r.x += Math.cos(r.a) * r.v * dt; r.y += Math.sin(r.a) * r.v * dt; r.dist += Math.abs(r.v) * dt; if (post(r, x0, y0, a0)) { if (r.v > 7) { f.vz = 0; return 'hit'; } r.x = x0; r.y = y0; r.a = a0; r.v = 0; }
   for (const P of POINTS) { if (!(P.tip || P.nose || P.p < -5 || P.float && Math.abs(P.p) > 3)) continue; const B = frame(r.a, r.pitch, r.lean), h = at(B, P.p, P.o, P.b), u = [Math.cos(r.a) * r.v, Math.sin(r.a) * r.v, 0], q = solid(r, r.x + h[0], r.y + h[1], r.z + h[2] + (P.float ? STEP : 0), u); if (!q || q.tree || q.floor) continue;
     const into = -dot(u, q.n); if (into > 7) { f.vz = 0; return 'hit'; } r.x += q.n[0] * .08; r.y += q.n[1] * .08; if (into > 0) { if (into > 1) r.bump = Math.min(1, into / 8); r.v *= 1 - Math.min(1, into / Math.max(Math.abs(r.v), .1)) * .6; } f.tilt += clamp(h[0] * q.n[1] - h[1] * q.n[0], -5, 5) * .02; }
   // it slips along parked cars, and everything smaller goes under the floats
@@ -256,7 +258,20 @@ function aside(r, f, b, hx, hy) {
   if (into > 0) { if (into > 1.5) { r.bump = Math.min(1, into / 8); r.landed = Math.max(r.landed || 0, into * .2); } r.v *= 1 - Math.min(1, into / Math.max(Math.abs(r.v), .1)) * .5; }
 }
 
-const post = (r, treesOnly = false) => { const l = posts(r); if (!l.length) return false; const B = frame(r.a, r.pitch, r.lean), h = at(B, ...HEART); return l.some((q) => (!treesOnly || q[4]) && pole(B, r.x + h[0], r.y + h[1], r.z + h[2], q)); };
+// A trunk may already touch the wing after landing, or when its tile arrives. Allow sliding
+// along it and backing out. Compare each post with itself at the start of the step.
+function post(r, x, y, a) {
+  const l = posts(r); if (!l.length) return false;
+  const B = frame(r.a, r.pitch, r.lean), h = at(B, ...HEART);
+  for (const q of l) {
+    if (a !== undefined && !q[4] && r.v <= 7) continue;
+    const d = pole(B, r.x + h[0], r.y + h[1], r.z + h[2], q, true); if (!d) continue;
+    if (a === undefined) return true;
+    const old = frame(a, r.pitch, r.lean), k = at(old, ...HEART);
+    if (d > (pole(old, x + k[0], y + k[1], r.z + k[2], q, true) || 0) + 1e-9) return true;
+  }
+  return false;
+}
 // In good order: does any part of the plane touch something? 'water' or 'floor' when it is only the floats.
 export function strikes(r) {
   if (post(r)) return 'part';

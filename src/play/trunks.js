@@ -35,7 +35,7 @@ export function clearTrunks(list, x, y, z, size, push, tall = 1.6) {
 // A spawn or a newly visible tree can put the root between the two wheels. Find room for both
 // wheels and the rider together. Look to either side as well as back, in case of a pair of trunks.
 export function fits(list, x, y, z, room) {
-  for (const [a, b, top, base, w] of list) if (z < top && z + 1.6 > base && (x - a) ** 2 + (y - b) ** 2 < (room + w) ** 2) return false;
+  for (const [a, b, top, base, w] of list) if (z < top && z + 1.6 > base && (x - a) ** 2 + (y - b) ** 2 < (room + w) ** 2 - 1e-9) return false;
   return true;
 }
 export function offRoot(r, list) {

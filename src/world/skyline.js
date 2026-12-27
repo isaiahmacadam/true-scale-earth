@@ -9,6 +9,8 @@ const BIG = 5;                                         // cells of the fine map 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const inside = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; return c; };
 
+const covers = (l, x, y) => x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3] && inside(l.p, x, y);
+
 export class Skyline {
   // maps: roof heights in metres and tree heights in quarter metres above the ground; far: the land and buildings around the city
   constructor(terrain, maps, man, far) {
@@ -17,6 +19,7 @@ export class Skyline {
     this.stood = new Map();
     this.bigW = Math.ceil(w / BIG); this.bigH = Math.ceil(h / BIG); this.big = new Uint8Array(this.bigW * this.bigH); for (let j = 0, i = 0; j < h; j++) for (let k = Math.floor(j / BIG) * this.bigW, t = (j / this.step | 0) * this.tw, q = 0; q < w; q++, i++) { const c = k + (q / BIG | 0), u = Math.max(maps.roof[i], maps.tree[t + (q / this.step | 0)] >> 2); if (u > this.big[c]) this.big[c] = u; }
     this.ponds = (man.lakes || []).map(({ z, p }) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } const X = p.filter((_, i) => !(i % 2)), Y = p.filter((_, i) => i % 2); return { z: z + .22, p, a: Math.abs(a / 2), b: [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)] }; }); this.lakes = this.ponds.filter((l) => l.a > 60000);   // big enough to land on
+    this.swimming = this.ponds.filter((l) => l.a > 1500);      // m²: allow a full stroke even where the grid only records the surface
     if (far) this.addFar(far);
     const b = man.boats || []; for (let i = 0; i < b.length; i += 6) this.stamp(b[i], b[i + 1], Math.max(b[i + 3], b[i + 4]) / 2, [3, 13, 6][b[i + 5]] ?? 4);
   }
@@ -41,7 +44,48 @@ export class Skyline {
   }
   farGround(x, y) { const f = this.far; if (!f) return -10; const u = clamp((x + f.half) / f.step, 0, f.n - 1.001), v = clamp((y + f.half) / f.step, 0, f.n - 1.001), i = u | 0, j = v | 0, a = u - i, b = v - j, k = j * f.n + i; return (f.z[k] * (1 - a) + f.z[k + 1] * a) * (1 - b) + (f.z[k + f.n] * (1 - a) + f.z[k + f.n + 1] * a) * b; }
   inCity(x, y) { const e = this.e; return x > e[0] && x < e[2] && y > e[1] && y < e[3]; }
-  lake(x, y, all = this.lakes) { for (const l of all) if (x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3] && inside(l.p, x, y)) return l.z; return null; }
+  lake(x, y, all = this.lakes) { for (const l of all) if (covers(l, x, y)) return l.z; return null; }
+
+  // A mapped path can still cross an uncut pond outline after pipeline/spans.py looks
+  // for short fords. Keep just the crossing segments. A bridge has its own floor above the water.
+  fords(lines) {
+    if (!this.ponds.length) return;
+    const rows = new Map(), rowOf = (y) => Math.floor(y / 128);
+    for (const l of this.ponds) for (let j = rowOf(l.b[1]); j <= rowOf(l.b[3]); j++) {
+      if (!rows.has(j)) rows.set(j, []);
+      rows.get(j).push(l);
+    }
+    for (const line of lines) {
+      const p = line.line?.p ?? line;
+      for (let i = 2; i < p.length; i += 2) {
+        const x = p[i - 2], y = p[i - 1], u = p[i], v = p[i + 1], dx = u - x, dy = v - y;
+        if (!dx && !dy) continue;
+        const first = rowOf(Math.min(y, v)), last = rowOf(Math.max(y, v));
+        for (let j = first; j <= last; j++) {
+          const row = rows.get(j); if (!row) continue;
+          for (const l of row) {
+            const b = l.b;
+            if (Math.max(x, u) < b[0] || Math.min(x, u) > b[2] || Math.max(y, v) < b[1] || Math.min(y, v) > b[3]) continue;
+            if (j !== first && j !== rowOf(b[1])) continue;      // only the first row shared by this segment and pond
+            const n = Math.ceil(Math.hypot(dx, dy) * 2);
+            for (let k = 0; k <= n; k++) {
+              const px = x + dx * k / n, py = y + dy * k / n;
+              if (!covers(l, px, py) || this.t.deck?.(px, py) != null) continue;
+              (l.fords ||= []).push({ x, y, dx, dy }); break;
+            }
+          }
+        }
+      }
+    }
+  }
+  ford(l, x, y) {
+    if (!l.fords || this.t.deck?.(x, y) != null) return false;
+    for (const s of l.fords) {
+      const u = x - s.x, v = y - s.y, a = clamp((u * s.dx + v * s.dy) / (s.dx ** 2 + s.dy ** 2), 0, 1);
+      if ((u - a * s.dx) ** 2 + (v - a * s.dy) ** 2 <= 1.2 ** 2) return true;      // estimated 2.4 m footway, pipeline/widths.py
+    }
+    return false;
+  }
 
   // All drawn inland water, including creeks too small for a plane. Fords are gaps in the outline.
   pond(x, y, z) {
@@ -52,8 +96,9 @@ export class Skyline {
     // Some models lay the visible surface of an ornamental pond as triangles of their own.
     const pool = this.t.ponds?.at(x, y);
     if (pool != null && this.t.surface(x, y, z + .6, true) <= pool) return pool;
-    const w = this.lake(x, y, this.inland);
-    return w !== null && this.t.surface(x, y, z + .6, true) < w ? w : null;
+    for (const l of this.inland) if (covers(l, x, y)
+      && this.t.surface(x, y, z + .6, true) < l.z && !this.ford(l, x, y)) return l.z;
+    return null;
   }
   // how far the surface stands above the still water: the waves, and what stirs it nearby (the game sets it)
   wave() { return 0; }

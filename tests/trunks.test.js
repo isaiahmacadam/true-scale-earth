@@ -7,15 +7,15 @@ import { Autopilot } from '../src/play/autopilot.js';
 import { Meets } from '../src/play/meets.js';
 import { Rider } from '../src/play/rider.js';
 import { Swim } from '../src/play/swim.js';
-import { stands } from '../src/play/resume.js';
+import { resume, stands } from '../src/play/resume.js';
 import { VEHICLES } from '../src/play/vehicles.js';
 import { Skyline } from '../src/world/skyline.js';
-import { strikes } from '../src/play/contact.js';
+import { KEEL, slide, strikes } from '../src/play/contact.js';
 import { lift } from '../src/play/hover.js';
 import { plane, KEYS } from './bay.js';
 
-function rider(trees = []) {
-  const man = { extent: [-100, -100, 100, 100], seaLevel: 0, lakes: [{ p: [10, -10, 40, -10, 40, 10, 10, 10], z: 5 }] };
+function rider(trees = [], half = 10) {
+  const man = { extent: [-100, -100, 100, 100], seaLevel: 0, lakes: [{ p: [10, -half, 40, -half, 40, half, 10, half], z: 5 }] };
   const t = { ground: () => 5.3, surface: (x, y, z, built) => built ? -Infinity : 5.45 }, tile = { trees, cars: [] };
   const r = new Rider({ man, near: () => [tile], wallsNear: () => [], version: 1, trees: { every: false } }, t);
   r.sky = new Skyline(t, { meta: { w: 100, h: 100 }, roof: new Uint8Array(10000), tree: new Uint8Array(10000) }, man);
@@ -109,4 +109,54 @@ test('a model can draw water as triangles without making a floor, and a bridge a
   t.addLand([[a, b, c, null, { water: true }]]);
   r.place(0, 0); r.good = [-10, 0, 0]; move(r, 1, 1); assert.ok(r.lost?.wet);
   t.addFloor({ poly: [a, b, c], z: 7 }); r.place(0, 0, null, 7); r.lost = null; move(r, 1, 1); assert.ok(!r.lost && r.z === 7);
+});
+
+test('a seaplane already touching a trunk can taxi away, but cannot go deeper into it', () => {
+  for (const v of [3, 6, 25]) for (const sign of [-1, 1]) {
+    const r = plane(-900, -800, 0); r.z = 5 + KEEL; r.v = v * sign; r.fl.ground = true;
+    r.city.near = () => [{ cars: [], trees: [r.x + .2 - sign * .8, -805, 5, 25, 4, 1] }];
+    assert.equal(strikes(r), 'part');
+    slide(r, r.fl, 1 / 60, { ...KEYS, go: sign }, 30);
+    assert.ok(sign * (r.x + 900) > 0);
+  }
+  const r = plane(-900, -800, 0); r.z = 5 + KEEL; r.v = 3; r.fl.ground = true;
+  r.city.near = () => [{ cars: [], trees: [-899, -805, 5, 25, 4, 1] }];
+  slide(r, r.fl, 1 / 60, { ...KEYS, go: 1 }, 30);
+  assert.equal(r.x, -900);
+});
+
+test('a walker can reload at the exact point of contact with a trunk', () => {
+  const r = rider([0, 0, 5, 18, 4, 6]), garage = { land: 'bike', rides: {}, show() {} };
+  r.walk = true; move(r, 1, 120);
+  const { x, y, z, a } = r;
+  assert.ok(Math.abs(x + .86) < 1e-6);
+  assert.ok(!stands(r, x + .01, y, z));
+  r.place(-8, 0);
+  assert.equal(resume(r, garage, {}, { kind: 'walk', x, y, z, a }), 'same');
+  assert.deepEqual([r.x, r.y], [x, y]);
+});
+
+test('walkers swim past the lake edge even over a high grid, wheels stay on the bank even over a deep bed', () => {
+  for (const kind of ['walk', 'bike', 'scooter']) {
+    const r = rider([], 30); r.walk = kind === 'walk'; if (!r.walk) r.spec = VEHICLES[kind];
+    r.t.surface = (x, y, z, built) => built ? -Infinity : x < 10 || kind === 'walk' ? 5.45 : 2;
+    r.swim = new Swim(r); r.place(8, 0); r.good = [7, 0, 0]; move(r, 1, 360);
+    if (kind === 'walk') { assert.ok(!r.lost && r.swim.afloat && r.x > 18); move(r, -1, 800); assert.ok(!r.swim.on && r.x < 10); }
+    else { assert.ok(r.lost?.wet && !r.swim.on && !r.walk); }
+  }
+});
+
+test('automatic rides and walks cross a mapped path in a pond, with water on both sides', () => {
+  for (const walk of [false, true]) {
+    const r = rider(), path = [-5, 0, 55, 0], line = new Line(new Float32Array(path));
+    r.sky.fords(walk ? [{ line }] : [path]);
+    assert.equal(r.sky.pond(25, 1.1, 6), null);
+    for (const y of [-1.3, 1.3]) assert.equal(r.sky.pond(25, y, 6), 5.22);
+    r.walk = walk; r.swim = new Swim(r); r.place(-5, 0); r.good = [-5, 0, 0];
+    const p = new Autopilot(r, { quays: [] }, {}, { clock: 0 }), keys = { glance: [0, 0] };
+    p.start(); p.way = p.road = line; p.s = 0; p.last = { quay: true };
+    for (let i = 0; i < 1200 && r.x < 42 && !r.lost; i++) { p.drive(1 / 30, keys); r.update(1 / 30, keys); }
+    assert.ok(r.x >= 42 && !r.lost && !r.swim.on && !p.tries);
+    r.t.deck = () => 12; assert.equal(r.sky.pond(25, 0, 6), 5.22);
+  }
 });
