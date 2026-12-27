@@ -1,0 +1,95 @@
+// True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as THREE from 'three';
+import { parse } from '../src/city/format.js';
+import { Terrain } from '../src/city/terrain.js';
+import { lay } from '../src/city/tile.worker.js';
+import { joined, markings } from '../src/city/markings.js';
+import { groundMaterial } from '../src/core/materials.js';
+import { Pieces } from '../src/world/batch.js';
+import { rule } from './glsl.js';
+
+const read = (file) => readFileSync(new URL('../public/data/vancouver/' + file, import.meta.url));
+const raw = (file) => parse(Uint8Array.from(gunzipSync(read(file + '.bin'))).buffer);
+const { extent } = JSON.parse(read('city.json')), terrain = new Terrain(raw('terrain'), extent);
+await globalThis.onmessage({ data: { init: { terrain: terrain.parts(), extent } } });
+const shader = { ...THREE.ShaderLib.standard, uniforms: {}, batching: true };
+groundMaterial().onBeforeCompile(shader);
+const source = shader.fragmentShader;
+const fn = (name, ...args) => rule(source.match(new RegExp('float ' + name + '\\([^]*?\\n}'))[0] + 'return ' + name + '(' + args.join() + ');', ...args);
+const stripe = fn('stripe', 'p', 'dir', 'halfSize', 'round', 'pixel'), street = fn('onStreet', 'm', 'deck', 'bike', 'dz');
+
+function drawing(tile) {
+  const { paint } = lay(raw('tiles/' + tile), true, false);
+  // Only gravel, tree pits and footpaths still have triangles above the ground.
+  for (let i = 0; i < paint.mat.length; i += 4) assert.ok([2, 3, 4].includes(paint.mat[i]), 'separate paint mesh in ' + tile);
+  return paint.strokes;
+}
+function at(data, x, y, m) {
+  const h = data[100 * Math.floor(y / 4) + Math.floor(x / 4)];
+  let value = 0;
+  for (let j = 0; j < (h & 255); j++) {
+    const i = 8 * ((h >> 8) + j), [a, b, dx, dy, l, w, flags] = data.subarray(i, i + 7);
+    if ((flags & 15) || !street(m, !!(flags & 16), !!(flags & 32), 0)) continue;
+    const round = flags & ((x - a) * dx + (y - b) * dy < 0 ? 64 : 128);
+    value = Math.max(value, stripe([x - a, y - b], [dx, dy], [l, w], round, .001));
+  }
+  return value;
+}
+
+test('the ground shader colours the road itself, with no depth of its own', () => {
+  assert.match(source, /#define ROAD_MARKINGS/);
+  assert.match(source, /markings\(p, dist, [^;]*col, r\);/);
+  assert.match(source, /alpha = stripe\(/);
+  assert.doesNotMatch(source.slice(source.indexOf('void markings('), source.indexOf('#endif', source.indexOf('void markings('))), /gl_FragDepth|discard/);
+  assert.equal(street(12, false, true, .15), 1); // lowered kerb
+  assert.equal(street(6, true, true, .1), 1);
+  assert.equal(street(6, true, true, -6), 0);
+  assert.equal(street(17, false, false, 0), 0);
+});
+
+test('the full 100 mm of the Homer line across the seam, including the two corners once a kerb higher', () => {
+  const a = drawing('6_2'), b = drawing('6_3'), south = joined(a.data, [b.edges[1]]), north = joined(b.data, [a.edges[7]]);
+  for (let j = -400; j <= 400; j++) {
+    const u = j < 0 ? 16.2 : 62.54, v = j < 0 ? 16.9 : 65.24, len = Math.hypot(u, v);
+    for (const r of [-.051, -.049, 0, .049, .051]) {
+      const x = 177.82 + (u * j / 100 - v * r) / len, y = (v * j / 100 + u * r) / len;
+      assert.equal(y < 0 ? at(south, x, y + 400, 0) : at(north, x, y, 0), +(Math.abs(r) < .05), [j, r].join());
+    }
+  }
+});
+
+test('the white edge above Stanley Park Drive stays on the deck, all 110 mm of it, never on the street below', () => {
+  const { data } = drawing('3_11');
+  const x = 330.62, y = 196.27;
+  for (let j = -35; j <= 35; j++) {
+    const u = x - .609 * j / 10, v = y + .793 * j / 10;
+    assert.ok(terrain.deck(u - 1400, v + 2300) > 5.5);
+    for (const r of [-.06, -.05, 0, .05, .06]) {
+      const a = u + .793 * r, b = v + .609 * r;
+      assert.equal(at(data, a, b, 17), +(Math.abs(r) < .055));
+      assert.equal(at(data, a, b, 0), 0);
+    }
+  }
+});
+
+test('an entire bike symbol reaches the adjoining tile and survives a change of detail', () => {
+  const { data, edges } = markings({ markn: [2], markk: [34], mark: [19990, 500, 19990, 600] }, () => 0);
+  const other = joined(null, [edges[5]]), head = other[200], i = (head >> 8) * 8;
+  assert.equal(head & 255, 1);
+  assert.ok(Math.abs(other[i] + .2) < .0001 && Math.abs(other[i + 5] - .6) < .0001);
+  const table = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8]), p = new Pieces(new THREE.BufferGeometry(), groundMaterial(), table, []);
+  p.markings(0, 1, 0, 0, data); p.markings(1, 1, 400, 0, other);
+  for (let k = 0; k < 2; k++) {
+    const image = p._matricesTexture.image, row = image.width * 4, a = image.data, start = a[row + 6] * 4;
+    assert.deepEqual(a.subarray(0, 8), table);
+    assert.equal(a[row + 4], 400);
+    assert.deepEqual(a.subarray(start, start + other.length), other);
+    p.markings(0, 1, 0, 0, null);
+  }
+  p.markings(1, 1, 400, 0, null);
+  assert.equal(p._matricesTexture.image.height, 1);
+});

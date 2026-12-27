@@ -1,101 +1,91 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
-// node tools/check-paint.mjs vancouver output.csv [tile ...]
-// Cut each drawn triangle of road paint against the triangles that support it. The height
-// difference is linear on the intersection, so both extremes are at its corners.
-// A row is a tile record, including all dashes, squares or parts of a symbol, at one level.
-// Count clearances below -1 mm or over 30 mm, cross-slopes differing by over 1 in 2
-// and 30 mm, reversed faces and width loss over 1 mm. Areas under 0.005 mm² are rounding.
-import fs from 'node:fs'; import zlib from 'node:zlib';
-import {parse} from '../src/city/format.js';
-import {Streets} from '../src/play/streets.js';
-import {lay} from '../src/city/tile.worker.js';
-import {Terrain} from '../src/city/terrain.js';
-import {coarse,single} from '../src/city/coarse.js';
-import {Crags} from '../src/city/profile.js';
-import {pack} from './distant-pack.mjs';
-import {unpack} from '../src/city/distant.js';
-import {ramps,dip} from '../src/city/ramps.js';
-const base='public/data/'+process.argv[2]+'/', man=JSON.parse(fs.readFileSync(base+'city.json')), raw=n=>parse(Uint8Array.from(zlib.gunzipSync(fs.readFileSync(base+n+'.bin'))).buffer);
-const S=new Streets(raw('streets')), T=new Terrain(raw('terrain'),man.extent);
-await globalThis.onmessage({data:{init:{terrain:T.parts(),extent:man.extent,sea:man.seaLevel,own:man.ownDecks}}});
-const {abs,min,max,hypot,floor,round}=Math;
-const names=['white','dashes','yellow','zebra','crossing','yellow-dashes','stop','other',...Array(8).fill('arrow')], bike=['bike-edge','bike-middle','bike','green','squares','shared','blocks'];
-function tri(p){
- const [[x,y,z],[u,v,w],[a,b,c]]=p,X=u-x,Y=v-y,A=a-x,B=b-y,det=X*B-Y*A;
- return {p,x,y,z,det,gx:((w-z)*B-(c-z)*Y)/det,gy:((c-z)*X-(w-z)*A)/det,l:min(x,u,a),r:max(x,u,a),b:min(y,v,b),t:max(y,v,b)};
+// node tools/check-paint.mjs vancouver [tile ...]
+// Check each mark against the tables the road shader reads, including both edges in
+// adjacent tiles. A record can include many dashes, or all parts of one symbol.
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { parse } from '../src/city/format.js';
+import { markings, joined } from '../src/city/markings.js';
+import { Streets } from '../src/play/streets.js';
+
+const root = new URL('../public/data/' + (process.argv[2] || 'vancouver') + '/', import.meta.url);
+const read = (file) => readFileSync(new URL(file, root));
+const raw = (name) => parse(Uint8Array.from(gunzipSync(read(name + '.bin'))).buffer);
+const { tiles } = JSON.parse(read('city.json')), streets = new Streets(raw('streets')), only = process.argv.slice(3);
+const road = [.11, .11, .11, .6, .2, .11, .45, .11], bike = [.1, .1, 1.2, 2.7, .4, 1.2, 1.5];
+const drawings = new Map(), tables = new Map(), errors = new Set();
+const id = (i, j) => i + '_' + j;
+let records = 0, strokes = 0, samples = 0, peak = 0, lookups = 0;
+// Distinct heights make a change to the road/deck choice visible even on a flat tile.
+const low = () => 0, high = () => 10;
+for (const [i, j] of tiles) {
+  const name = id(i, j);
+  if (only.length && !only.includes(name)) continue;
+  const d = raw('tiles/' + name), marks = [];
+  const drawing = markings(d, low, high, (index, mark) => (marks[index] ||= []).push(mark));
+  drawings.set(name, { i, j, d: { mark: d.mark, markn: d.markn, markk: d.markk, meta: d.meta }, marks, drawing });
 }
-const area=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-function intersect(t,g){
- let p=t.p;
- for(let i=0;i<3;i++){
-  const a=g.p[i],b=g.p[(i+1)%3],out=[];
-  let u=p.at(-1),s=area(a,b,u);
-  for(const v of p){const e=area(a,b,v);if(s*e<0){const f=s/(s-e);out.push([u[0]+(v[0]-u[0])*f,u[1]+(v[1]-u[1])*f]);} if(e>=0)out.push(v);s=e;u=v;}
-  if(out.length<3)return; p=out;
- }
- let w=0;for(let i=2;i<p.length;i++)w+=abs(area(p[0],p[i-1],p[i]));if(w>1e-8)return p;
-}
-const cells=(t,f)=>{for(let j=floor(t.b/6);j<=floor(t.t/6);j++)for(let i=floor(t.l/6);i<=floor(t.r/6);i++)f(j*128+i)};
-function index({pos,idx,nor,mat},grid){
- const bins=new Map(),at=i=>[round(pos[i*3]*grid)/grid,-round(pos[i*3+2]*grid)/grid,round(pos[i*3+1]*grid)/grid];
- for(let k=0;k<idx.length;k+=3){
-  const a=idx[k],m=mat[a*4];if(nor[a*4+1]<=0||m===14||m===16)continue;
-  const t=tri([at(a),at(idx[k+1]),at(idx[k+2])]);if(t.det<1e-7)continue;t.mat=m;
-  cells(t,key=>{let bin=bins.get(key);if(!bin)bins.set(key,bin=[]);bin.push(t)});
- }
- return bins;
-}
-const z=(t,x,y)=>t.z+(x-t.x)*t.gx+(y-t.y)*t.gy;
-const csv=fs.createWriteStream(process.argv[3]), by={}, levels=['near','mixed-mid','mid','light','packed-light','together-light'], files=process.argv.slice(4);
-csv.write('tile,id,kind,deck,ramp,x,y,street,cross,level,low_mm,high_mm,steep,back,narrow,under,float,unsupported\n');
-const mm=x=>Math.round(x*10000)/10;
-for(const [i,j] of man.tiles){
- const id=i+'_'+j;if(files.length&&!files.includes(id))continue;
- const d=raw('tiles/'+id);if(!d.markn.length)continue;
- const {x:X,y:Y}=d.meta,{paint,ground}=lay(d,true,false),{starts,idx,pos}=paint, r=ramps(d.ramp);
- const baseGround=lay(d,false,false).ground, light=coarse({...baseGround,idx:baseGround.mid}), together=coarse({...ground,idx:ground.mid});
- T.crags=new Crags();T.crags.add(X,Y,d.crag);
- const {arrays,hubs}=pack(light,T,X,Y),packed=unpack({...arrays,meta:{hubs},froad:new Uint8Array(),falley:new Uint8Array(),fpier:[],frail:[]},T,X,Y).light;
- const point=i=>[pos[i*3],-pos[i*3+2],pos[i*3+1]], pieces=[];
- for(let k=0;k<starts.length;k++){
-  const lo=starts[k],hi=starts[k+1]??idx.length;if(lo===hi)continue;
-  const kind=d.markk[k],m=kind&15,name=kind&32?bike[m]:names[m],deck=+(!!(kind&16)),p=[];
-  let ramp=0,back=0,narrow=0;
-  for(let n=lo;n<hi;n+=3){
-   const t=tri([point(idx[n]),point(idx[n+1]),point(idx[n+2])]); if(t.det<=0)back=1;
-   if(t.p.some(([x,y])=>dip(r,x,y)>0))ramp=1;
-   const w=kind&32?[.1,.1,1.2,2.7,.4,1.2,1.5][m]:[.11,.11,.11,.6,.2,.11,.45][m];
-   if(w&&n%6===lo%6&&n+5<hi){const [a,b,c]=t.p;let length=hypot(a[0]-b[0],a[1]-b[1]);if(kind&32&&(m===2||m===5)?length<w-.001:abs(t.det)<(w-.001)*length)narrow=1;}
-   p.push(t);
+function table(i, j) {
+  const key = id(i, j);
+  if (!tables.has(key)) {
+    const edges = [];
+    for (let x = -1; x <= 1; x++) for (let y = -1; y <= 1; y++) {
+      const e = drawings.get(id(i + x, j + y))?.drawing?.edges[4 - 3 * y - x];
+      if (e) edges.push(e);
+    }
+    tables.set(key, joined(drawings.get(key)?.drawing?.data, edges));
   }
-  const x=X+p[0].x,y=Y+p[0].y,at=[id,k,name,deck,ramp,x.toFixed(2),y.toFixed(2),...S.where(x,y).map(s=>JSON.stringify(s))];
-  pieces.push({at,p,back,narrow,deck,name});
- }
- let bins;
- for(const [h,layer] of levels.entries()){
-  if(h!==2)bins=h<3?index({...ground,idx:single(h?ground.mid:ground.idx,ground.pos.length/3)},512):index(h===3?light:h===4?packed:together,128);
-  for(const {at,p,back,narrow,deck,name} of pieces){
-   let lo=Infinity,hi=-Infinity,steep=0,lost=0;
-   for(const t of p){
-    if(abs(t.det)<1e-9)continue;
-    let seen=false;
-    cells(t,key=>{for(const g of bins.get(key)||[]){
-     if(g.last===t||g.r<t.l||g.l>t.r||g.t<t.b||g.b>t.t)continue;g.last=t;
-     if(!deck&&g.mat===17||deck&&g.mat===0)continue;
-     const cut=intersect(t,g);if(!cut)continue;
-     const gaps=cut.map(([x,y])=>z(t,x,y)-z(g,x,y)+(h>=2?.1:0));if(g.mat!==17&&g.mat!==0&&gaps.every(a=>abs(a)>1))continue;
-     seen=true;lo=min(lo,...gaps);hi=max(hi,...gaps);
-     if(hypot(g.gx-t.gx,g.gy-t.gy)>.5&&max(...gaps)-min(...gaps)>.03)steep=1;
-    }});
-    if(!seen&&t.l>=0&&t.b>=0&&t.t<=400&&t.r<=400)lost=1;
-   }
-   const under=+(lo<-.001),floating=+(hi>.03),bad=steep||back||narrow||under||floating||lost;
-   for(const id of [layer,layer+' '+name, ...at[3]?[layer+' decks']:[],...at[4]?[layer+' ramps']:[]]){
-    const o=by[id]??={total:0,bad:0,steep:0,back:0,narrow:0,under:0,float:0,lost:0};o.total++;o.bad+=+!!bad;o.steep+=steep;o.back+=back;o.narrow+=narrow;o.under+=under;o.float+=floating;o.lost+=lost;
-   }
-   csv.write([...at,layer,isFinite(lo)?mm(lo):'',isFinite(hi)?mm(hi):'',steep,back,narrow,under,floating,lost].join(',')+'\n');
-  }
- }
- console.log(id,by.near.total,by.near.bad);
+  return tables.get(key);
 }
-csv.end();console.table(by);if(Object.values(by).some(o=>o.bad))process.exitCode=1;
+
+for (const [name, { i, j, d, marks }] of drawings) {
+  for (let k = 0, o = 0; k < d.markn.length; o += d.markn[k++] * 2) {
+    const code = d.markk[k], type = code & 15, width = code & 32 ? bike[type] : road[type] || .18;
+    if (!width) continue; // solid dividers and posts
+    const fail = (why) => {
+      const x = d.meta.x + d.mark[o] / 50, y = d.meta.y + d.mark[o + 1] / 50;
+      errors.add([name, k, code, x.toFixed(2), y.toFixed(2), ...streets.where(x, y), why].join(','));
+    };
+    if (!marks[k]) {
+      // A short length between two dashes or squares carries no paint.
+      const n = d.markn[k], gaps = code & 32 && (type === 1 || type === 4);
+      let length = 0;
+      for (let r = o + 2; r < o + n * 2; r += 2) length += Math.hypot(d.mark[r] - d.mark[r - 2], d.mark[r + 1] - d.mark[r - 1]) / 50;
+      if (length > (gaps ? type === 1 ? 2 : .2 : type > 7 ? 1 : 0)) fail('missing');
+      continue;
+    }
+    records++;
+    for (const [x, y, u, v, a, b, flags, z] of marks[k]) {
+      strokes++;
+      const tip = (flags & 15) === 8;
+      if ((flags & 48) !== (code & 48) || z !== (code & 16 ? 10 : 0)) fail('wrong level');
+      const check = (px, py) => {
+        const X = Math.floor(px / 400), Y = Math.floor(py / 400), data = table(i + X, j + Y);
+        const cell = Math.floor(px / 4) - 100 * X + (Math.floor(py / 4) - 100 * Y) * 100;
+        const head = data?.[cell] || 0, count = head & 255;
+        samples++; peak = Math.max(peak, count); lookups += 1 + 2 * count;
+        for (let r = 0; r < count; r++) {
+          const p = 8 * ((head >> 8) + r), dx = 400 * X, dy = 400 * Y;
+          if (data[p + 6] === flags && data[p + 7] === z && data[p] === Math.fround(x - dx) && data[p + 1] === Math.fround(y - dy) &&
+              data[p + 2] === Math.fround(tip ? u - dx : u) && data[p + 3] === Math.fround(tip ? v - dy : v) &&
+              data[p + 4] === Math.fround(tip ? a - dx : a) && data[p + 5] === Math.fround(tip ? b - dy : b)) return;
+        }
+        fail('missing stroke in ' + id(i + X, j + Y) + ' cell ' + cell);
+      };
+      if (tip) {
+        if ((u - x) * (b - y) <= (v - y) * (a - x)) fail('reversed arrow');
+        check(x, y); check(u, v); check(a, b);
+      } else {
+        if (Math.abs(Math.hypot(u, v) - 1) > 1e-6 || a <= 0 || Math.abs(2 * b - width) > 1e-6) fail('width or direction');
+        const n = Math.ceil(2 * a);
+        for (let t = 0; t <= n; t++) {
+          const s = a * (2 * t / n - 1);
+          for (const r of [-b, 0, b]) check(x + s * u + r * v, y + s * v - r * u);
+        }
+      }
+    }
+  }
+}
+if (!records) throw new Error('No road markings found');
+console.log({ records, strokes, samples, peak, fetchesPerSample: lookups / samples, errors: errors.size });
+if (errors.size) { console.error('tile,id,code,x,y,street,cross,problem'); for (const line of errors) console.error(line); process.exitCode = 1; }
