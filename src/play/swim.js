@@ -29,9 +29,9 @@ export class Swim {
   constructor(rider, { steady = () => false } = {}) { this.r = rider; this.steady = steady; this.on = this.afloat = false; this.up = this.upV = this.off = this.offV = this.t = 0; this.phase = this.crawl = this.pull = 0; this.ledge = this.rise = this.had = null; this.look = 0; this.hit = 0; this.far = false; }
 
   // the still water at a place: the sea, a lake or a pool, or null on land. Open ground below the sea is under water, whatever the map calls it
-  level(x, y) {
+  level(x, y, ponds = true) {
     const { sky, t } = this.r; for (const p of pools) if (x > p.b[0] && x < p.b[2] && y > p.b[1] && y < p.b[3] && inside(p.poly, x, y)) return p.z;
-    if (sky.surf) { const [wear, away] = beachAt(sky.surf, x, y); if (wear > .02 && away > 0 && t.surface(x, y, sky.sea + 1) < sky.sea) return sky.sea; } return sky.water(x, y) ?? (t.surface(x, y, sky.sea + 1) < sky.sea ? sky.sea : null);
+    if (sky.surf) { const [wear, away] = beachAt(sky.surf, x, y); if (wear > .02 && away > 0 && t.surface(x, y, sky.sea + 1) < sky.sea) return sky.sea; } return (ponds ? sky.lake?.(x, y, sky.ponds) : null) ?? sky.water(x, y) ?? (t.surface(x, y, sky.sea + 1) < sky.sea ? sky.sea : null);
   }
   // the ground under it. Off a beach it is as deep as the water looks, not as deep as the map says
   bed(x, y, w) { const { sky, t } = this.r, g = t.surface(x, y, w + .9); if (!sky.surf || g > w) return g; const [wear, away, deep] = beachAt(sky.surf, x, y); return wear > .02 && away > 0 && w === sky.sea ? max(g, w - deep) : g; }
@@ -39,8 +39,11 @@ export class Swim {
   wave(x, y, w, s = 0) { const { sky } = this.r; return w !== sky.sea ? 0 : sky.surf ? surge(sky.surf, x, y, s) : swell(x, y, sea.t + s); }
 
   // Asked after every step on land: is this water? Then it takes over from there, and the rider is not put back
-  enter(dt) {
-    const r = this.r; if (this.on || r.raft || (!r.walk && r.spec.move)) return false; const w = this.level(r.x, r.y); if (w === null || r.z > w + .05) return false; const g = this.bed(r.x, r.y, w), deep = w - g; if (deep < WET) return true;
+  enter(dt, pond = null) {
+    const r = this.r; if (this.on || r.raft || (!r.walk && r.spec.move)) return false; const w = pond ?? this.level(r.x, r.y, false); if (w === null || r.z > w + .05) return false; const g = this.bed(r.x, r.y, w), deep = w - g;
+    // A grid height near the waterline is no evidence of a ford. Use the shore recovery unless the bed is deep enough to swim.
+    if (pond !== null && deep <= FLOAT) return false;
+    if (deep < WET) return true;
     if (!r.walk && deep < FORD && !r.air) { r.v -= r.v * min(1, (.5 + 9 * deep) * dt); return true; }      // wheels roll on through the shallows, slower and slower
     this.start(w, g); return true;
   }
@@ -70,7 +73,8 @@ export class Swim {
     const e = r.city.man.extent, rim = (d) => PUSH * clamp((RIM - d) / (RIM - 14), 0, 1) ** 2, cx = rim(r.x - e[0]) - rim(e[2] - r.x), cy = rim(r.y - e[1]) - rim(e[3] - r.y); this.far = hypot(cx, cy) > .6;
     const x = r.x, y = r.y, mx = (r.wx + cx) * dt, my = (r.wy + cy) * dt; r.x += mx; r.y += my; if (this.shut(r.x, r.y) && !this.shut(x, y)) { if (!this.shut(x + mx, y)) r.y = y; else if (!this.shut(x, y + my)) r.x = x; else { r.x = x; r.y = y; r.wx *= .5; r.wy *= .5; } }
     this.clear(); r.x = clamp(r.x, e[0] + 12, e[2] - 12); r.y = clamp(r.y, e[1] + 12, e[3] - 12); r.v = hypot(r.wx, r.wy); r.dist += r.v * dt;
-    const was = this.goal(), w = this.level(r.x, r.y); if (w !== null) this.w = w; this.g = this.bed(r.x, r.y, this.w); const now = this.w - this.g; if (now < WET * .5 || (w === null && this.g > this.w - .3)) return this.land();
+    const was = this.goal(), w = this.level(r.x, r.y); if (w !== null) this.w = w; this.g = this.bed(r.x, r.y, this.w); const now = this.w - this.g; if (now < STAND && r.sky.pond?.(r.x, r.y, r.z) != null) return this.land();
+    if (now < WET * .5 || (w === null && this.g > this.w - .3)) return this.land();
     if (this.afloat ? now < STAND : now > FLOAT) this.afloat = !this.afloat; const to = this.goal(); if (abs(to - was) > .02) this.off += was - to;      // the change between standing and swimming is a soft one
     // which stroke: it changes over with the speed, and rests when you do
     const speed = r.v * 3.6, going = f > 0 && this.afloat; this.crawl += ((going && pace > 7 ? 1 : 0) - this.crawl) * min(1, dt * 2.2); this.phase += dt * (going ? mix(.42 + .05 * speed, .62 + .035 * speed, this.crawl) : .28); const q = this.phase % 1; this.pull = going ? mix(sin((q - .3) * 2 * PI), sin(q * 4 * PI) * .4, this.crawl) : 0;
@@ -122,7 +126,7 @@ export class Swimming extends Swim {
     super(game.rider, { steady: () => game.state.motion === 'off' }); Object.assign(this, { game, by, store, dunk, burst: splash, dry }); this.stroke = 0; this.told = 0; this.edgeTold = false;
     const b = this.button = document.createElement('button'); b.className = 'hud offer climb off'; b.innerHTML = 'Climb out <kbd class="kb">Space</kbd><kbd class="pb">A</kbd>'; b.onclick = () => this.climb(); game.ui.q('.aboard').after(b);
   }
-  enter(dt) { return !this.game.pilot.on && super.enter(dt); }      // the autopilot is put back on its way instead
+  enter(dt, pond) { return !this.game.pilot.on && super.enter(dt, pond); }      // the autopilot is put back on its way instead
   get deep() { return this.on && !this.rise && this.w - this.g > .45; }
   get word() { return !this.afloat ? 'Wading' : this.crawl > .5 ? 'Swim fast' : 'Swim'; }
   splash(k, had) { const { r, game } = this, z = this.w; if (k > .3 || had) { this.burst.at(r.x, r.y, z); game.sound.splash?.(max(.4, k)); game.input.rumble(.8 * k); } game.ripples.follow(r.x, r.y); game.ripples.knock(r.x, r.y, .8, -4 * k); game.ripples.churn(r.x, r.y, 1.4, .7 * k); }

@@ -6,6 +6,7 @@
 //   pitch 1 tilt ahead, -1 tilt back    turn  round to that side       side   bank and slide to that side (Q and E)
 // The setting that turns the stick of the plane round (flip) is undone here: forward on the arrows is always forward.
 //   go    1 up, -1 down                 hard  the steepest bank        fast   much faster
+import { trunks } from './trunks.js';
 import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
 const G = 9.81, DEG = Math.PI / 180, STEP = 1 / 120, HOVER = .5, NOTCH = .08;      // where the throttle holds the height, and how wide that notch is
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -114,11 +115,30 @@ function away(f, x, y) { if (f.slip < .4) { f.sx = x; f.sy = y; } f.slip = 1.4; 
 // ---- running into things --------------------------------------------------------------------------------------------
 // The blades give and the body bounces: it is thrown back, rocks and turns, and a hard knock takes the rotor's strength for a
 // moment, so that it drops. Then it catches itself again, if there is height enough.
+// A trunk can slip between two samples on the rim. Test the whole disc at its tilt,
+// then the line along the body and tail. Use the same impact as a wall at that point.
+function timber(r, B) {
+  let hit = null;
+  for (const [x, y, top, base, w] of trunks(r, r.x, r.y, null, 16)) {
+    if (top <= r.z || base > r.z + 9) continue;
+    const dx = x - r.x, dy = y - r.y, U = B.U, F = B.F;
+    const h = (ROTOR.up - dx * U[0] - dy * U[1]) / U[2];
+    const blade = h + r.z >= base && h + r.z <= top && dx * dx + dy * dy + h * h <= (ROTOR.r + w) ** 2 + ROTOR.up ** 2;
+    const p = blade ? 0 : clamp(dx * F[0] + dy * F[1], -6.5, 2.2), b = blade ? ROTOR.up : p < -2 ? 2 : 1.3;
+    const a = F[0] * p + U[0] * b - dx, c = F[1] * p + U[1] * b - dy, z = r.z + F[2] * p + U[2] * b;
+    const l = Math.hypot(a, c), deep = w + (blade ? ROTOR.r : p < -2 ? .35 : 1) - l;
+    if (deep <= (hit?.deep ?? 0) || !blade && (z - 1 > top || z + 1 < base)) continue;
+    hit = { n: l ? [a / l, c / l, 0] : [1, 0, 0], deep, point: [p, 0, b, blade] };
+  }
+  return hit;
+}
 function touch(r, f, dt) {
-  const c = Math.cos(r.a), s = Math.sin(r.a); let high = -1e9; for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z > high + 2) { f.stuck = 0; return; }
-  const B = frame(r.a, r.pitch, r.lean); let room_ = .16, any = false;
-  for (const [p, o, b, blade] of POINTS) {
-    const d = [0, 1, 2].map((i) => B.F[i] * p + B.R[i] * o + B.U[i] * b), u = [f.vx, f.vy, f.vz], q = solid(r, r.x + d[0], r.y + d[1], r.z + d[2], u); if (!q || (q.floor && blade && q.deep < .4)) continue;
+  const c = Math.cos(r.a), s = Math.sin(r.a); let high = -1e9; for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } const B = frame(r.a, r.pitch, r.lean), tree = timber(r, B);
+  if (!tree && r.z > high + 2) { f.stuck = 0; return; }
+  let room_ = .16, any = false;
+  for (let i = tree ? -1 : 0; i < POINTS.length; i++) {
+    const [p, o, b, blade] = i < 0 ? tree.point : POINTS[i];
+    const d = [0, 1, 2].map((i) => B.F[i] * p + B.R[i] * o + B.U[i] * b), u = [f.vx, f.vy, f.vz], q = i < 0 ? tree : solid(r, r.x + d[0], r.y + d[1], r.z + d[2], u); if (!q || (q.floor && blade && q.deep < .4)) continue;
     if (q.tree) { const k = 1 - Math.min(1, dt * (blade ? .5 : 1.1)); f.vx *= k; f.vy *= k; f.vz *= 1 - (1 - k) * .3; f.bankV += Math.sin(r.dist * .8 + p) * .8 * dt * Math.min(6, Math.abs(r.v)); r.scrape = Math.max(r.scrape, Math.min(.4, Math.abs(r.v) / 12)); continue; }      // leaves and twigs
     any ||= !blade; const n = q.n; if (n[2] > .7) { const l = Math.hypot(p, o); away(f, -(c * p + s * o) / l, -(s * p - c * o) / l); } const into = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (into < 0) {
       const J = -into * (1 + (into < -1 ? .32 - .18 * smooth(6, 25, -into) : .1)), nF = n[0] * c + n[1] * s, nR = n[0] * s - n[1] * c; f.vx += n[0] * J; f.vy += n[1] * J; f.vz += n[2] * J; const rub = 1 - Math.min(.3, J * .02); f.vx *= rub; f.vy *= rub;

@@ -43,6 +43,18 @@ export class Skyline {
   inCity(x, y) { const e = this.e; return x > e[0] && x < e[2] && y > e[1] && y < e[3]; }
   lake(x, y, all = this.lakes) { for (const l of all) if (x > l.b[0] && x < l.b[2] && y > l.b[1] && y < l.b[3] && inside(l.p, x, y)) return l.z; return null; }
 
+  // All drawn inland water, including creeks too small for a plane. Fords are gaps in the outline.
+  pond(x, y, z) {
+    // A dry square usually lasts many frames. Keep only outlines whose bounds reach it.
+    if (!this.inland || Math.abs(x - this.px) > 32 || Math.abs(y - this.py) > 32) {
+      this.px = x; this.py = y; this.inland = this.ponds.filter(({ b }) => b[0] <= x + 32 && b[2] >= x - 32 && b[1] <= y + 32 && b[3] >= y - 32);
+    }
+    // Some models lay the visible surface of an ornamental pond as triangles of their own.
+    const pool = this.t.ponds?.at(x, y);
+    if (pool != null && this.t.surface(x, y, z + .6, true) <= pool) return pool;
+    const w = this.lake(x, y, this.inland);
+    return w !== null && this.t.surface(x, y, z + .6, true) < w ? w : null;
+  }
   // how far the surface stands above the still water: the waves, and what stirs it nearby (the game sets it)
   wave() { return 0; }
   // how rough the water is there, 1 in the usual light breeze on open water

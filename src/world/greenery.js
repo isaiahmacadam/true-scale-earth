@@ -35,7 +35,7 @@ export const single = ({ places }) => places.flatMap((p) => (p.shrubs || []).fla
 // for city.plant: a tree listed here takes the place of what the map has within `swap` metres. height: the ground at a place
 export const planted = (list, height) => [
   ...list.places.flatMap((p) => (p.trees || []).map(({ at, high, wide, kind, swap }) => [...at, high, wide, kind, null, swap])),
-  ...sort(list).loose.map(({ x, y, w, h }) => [x, y, h * 1.5, Math.max(w * .62, h * .7), 3 + 256 * YEARS[Math.floor(chance(x, y, 7) * YEARS.length)], height(x, y) - h * .42]),
+  ...sort(list).loose.map(({ x, y, w, h }) => [x, y, h * 1.5, Math.max(w * .62, h * .7), 3 + 128 + 256 * YEARS[Math.floor(chance(x, y, 7) * YEARS.length)], height(x, y) - h * .42]),
 ];
 // the list of this city, if it has one, planted once its gardens are there
 export async function green(gardens) {

@@ -16,7 +16,7 @@ import { runsOf, stops } from '../src/world/seawall.js'; import { held, stops as
 const DT = 1 / 60, CELL = 16, INFO = new Set(['detour', 'ledge']);
 export const WAYS = ['trapped', 'through', 'blocked', 'water', 'drop', 'step', 'detour', 'ledge'];
 export const LIMIT = { step: .18, drop: .6, ledge: 1.5, free: 3 };        // m between two moments; m along a way; m off it; m that count as having got away
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), copy = (r) => Object.assign(Object.create(Robot.prototype), r);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), copy = (r) => Object.assign(Object.create(Robot.prototype), r, { trunks: r.trunks?.map((q) => q.slice()) });      // each ride refreshes its own list in place
 
 // Nothing around the robot moves, so what it could touch is only gathered anew after every half metre.
 class Robot extends Rider { gather() { if (this.boxes && Math.hypot(this.x - this.gx, this.y - this.gy) < .5) return; super.gather(); this.boxes = this.boxes.filter((b) => Math.hypot(b.x - this.x, b.y - this.y) < 6); } }
@@ -54,12 +54,12 @@ export async function world(city, look = null) {
   if (existsSync(new URL('seawall.bin', base))) W.addWalls(stops(runsOf(raw('seawall.bin')).walls), 'seawall', 2);      // the game loads these a moment after the start
   W.addWalls(pondStops(held(man), (x, y) => T.ground(x, y)), 'ponds', 2);
   await extras(city, base, raw, man, T, W);
-  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a) => { for (let i = 0; i < a.length; i += 5) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [] }); for (let q = 0; q < 5; q++) c[list].push(a[i + q]); } };
+  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a, stride = 5) => { for (let i = 0; i < a.length; i += stride) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [], trees: [] }); for (let q = 0; q < stride; q++) c[list].push(a[i + q]); } };
   W.near = (x, y, r) => { const out = [], i = Math.floor((x - r) / CELL), j = Math.floor((y - r) / CELL); for (let b = j; b * CELL <= y + r; b++) for (let a = i; a * CELL <= x + r; a++) { const c = cells.get(`${a},${b}`); if (c) out.push(c); } return out; };
   const need = async (x0, y0, x1, y1) => {
     for (let j = Math.floor((y0 - Y0) / S); j <= (y1 - Y0) / S; j++) for (let i = Math.floor((x0 - X0) / S); i <= (x1 - X0) / S; i++) {
       const id = `${i}_${j}`; if (!have.has(id) || done.has(id)) continue; done.add(id); await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href } }); const d = got; if (d.error) throw new Error(d.error);
-      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars);
+      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars); put('trees', d.trees, 6);
     }
   };
   const wet = (x, y) => { let c = false; for (const p of [...man.water, ...(man.lakes || []).map((l) => l.p)]) { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; } return c; };

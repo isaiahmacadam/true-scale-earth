@@ -35,12 +35,13 @@ export class Terrain extends Land {
 
   // built ground from a landmark model: triangles of [corner, corner, corner, under]
   addLand(tiles) {
-    this.land ||= new Patches(); const n = [1e9, 1e9, -1e9, -1e9]; for (const [a, b, c, under] of tiles) { this.land.add(a, b, c, under !== null); for (const [x, y] of [a, b, c]) { n[0] = Math.min(n[0], x); n[1] = Math.min(n[1], y); n[2] = Math.max(n[2], x); n[3] = Math.max(n[3], y); } } this.built.push(n);
+    this.land ||= new Patches(); const n = [1e9, 1e9, -1e9, -1e9]; for (const [a, b, c, under, style] of tiles) { this.land.add(a, b, c, under !== null); if (style?.water) (this.ponds ||= new Patches()).add(a, b, c); for (const [x, y] of [a, b, c]) { n[0] = Math.min(n[0], x); n[1] = Math.min(n[1], y); n[2] = Math.max(n[2], x); n[3] = Math.max(n[3], y); } } this.built.push(n);
   }
 
   // The surface a traveller at height z would stand on.
-  surface(x, y, z) {
-    const built = this.land?.at(x, y, z, 0) ?? this.shore?.(x, y) ?? null; let g = built ?? this.ground(x, y) + (this.step?.(x, y) ?? 0);
+  // Over a pond only a real floor, pier or bridge can carry someone. The height grid continues across the hole in the land.
+  surface(x, y, z, builtOnly = false) {
+    const built = this.land?.at(x, y, z, 0) ?? this.shore?.(x, y) ?? null; let g = built ?? (builtOnly ? -Infinity : this.ground(x, y) + (this.step?.(x, y) ?? 0));
     for (const f of this.floors) { if (x < f.x0 || x > f.x1 || y < f.y0 || y > f.y1) continue; const h = f.slope ? f.slope[0] * x + f.slope[1] * y + f.slope[2] : f.z; if (z > h - f.up && h > g && inside(f.poly, x, y) && !f.holes?.some((o) => inside(o, x, y))) g = h; }
     const p = this.pier?.(x, y) ?? null; if (p !== null && p > g && z > p - 1.6) g = p;
     if (!this.rideable(x, y)) return g;

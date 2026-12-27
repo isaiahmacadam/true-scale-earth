@@ -54,7 +54,7 @@ function others(r, reach = 14) {
 // On land also what stands about: cars, benches, posts, and the trunks of trees
 function about(r, out) {
   r.gather(); const k = r.z - KEEL; for (const b of r.boxes) if (b.z < k + 1.5 && b.z + (b.h ?? 1.5) > k + .2) out.push({ x: b.x, y: b.y, a: b.a, l: b.l, w: b.w, flat: true });
-  for (const t of r.city.near(r.x, r.y, 12)) for (let i = 0, o = t.trees || []; i < o.length; i += 6) if (abs(o[i] - r.x) < 12 && abs(o[i + 1] - r.y) < 12) { const w = clamp(o[i + 3] * .016, .1, .5); out.push({ x: o[i], y: o[i + 1], a: 0, l: w, w, round: true }); } return out;
+  for (const [x, y, top, z, w] of r.trunks || []) if (z < k + 1.5 && top > k + .2) out.push({ x, y, a: 0, l: w, w, round: true }); return out;
 }
 // Boulders and logs of the shore, just as they are drawn: every one of them near the viewer, as wide as it is where the hull meets it.
 // What lies deeper than the hull reaches is passed over, what lies higher up on the beach is in the way only of a boat that slides there.

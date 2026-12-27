@@ -49,7 +49,7 @@ export function skin({ skin: rows }, terrain, owns = () => true) {
 }
 
 // the shrubs for city.plant: [x, y, height, radius, kind, foot]. Their stems begin below the skin
-export const shrubs = ({ shrubs: list }, { height }) => list.flatMap(([x, y, h]) => { const z = height(x, y), k = chance(x, y, 4), tall = Math.max(1.6, h * 1.25); return z === null ? [] : [[x + .5, y + .5, tall, Math.max(.9, Math.min(2.3, h * .62)) * (.85 + chance(x, y, 5) * .3), 3 + 256 * KINDS[Math.floor(k * KINDS.length)], z - tall * .34]]; });
+export const shrubs = ({ shrubs: list }, { height }) => list.flatMap(([x, y, h]) => { const z = height(x, y), k = chance(x, y, 4), tall = Math.max(1.6, h * 1.25); return z === null ? [] : [[x + .5, y + .5, tall, Math.max(.9, Math.min(2.3, h * .62)) * (.85 + chance(x, y, 5) * .3), 3 + 128 + 256 * KINDS[Math.floor(k * KINDS.length)], z - tall * .34]]; });
 
 // Each tile owns the squares that start in it. Keep five more metres for the far corner, its nine neighbours and the three steps of the taper.
 // Only the tiles that supply those heights have to arrive before this one can grow.
