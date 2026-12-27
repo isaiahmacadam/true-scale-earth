@@ -78,14 +78,22 @@ const MIRROR = { phone: 0, low: 0, medium: 1, high: 1, ultra: 2 };      // how w
 // How open the sky is, roof heights and tree heights, 2 m a cell. Sky and treetops come twice: at 4 m for the start, and at 2 m once the ride can begin.
 // Small: 4 m a cell for a phone, which saves 32 MB of its graphics memory; the highest of four roofs counts, so that none gets lost.
 // The whole map is 60 MB, so it is never put together here: it goes to the graphics card in strips, and of all this only the roofs stay until the finer maps are there.
-function cityMaps({ sky, roof: roofs, tree, meta: { w: W, h: H, open: coarse, treecell = 2 } }, small) {
+function cityMaps({ sky, roof: roofs, tree, meta: { w: W, h: H, open: coarse, treecell = 2 } }, small, terrain) {
   const fine = small ? 2 : 1, side = 2 * fine, w = W / fine | 0, h = H / fine | 0, ROWS = 128, t = new THREE.DataTexture(null, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.source.dataReady = false; t.needsUpdate = true;
   const roof = (i, j) => { if (!small) return roofs[j * W + i]; const o = 2 * (j * W + i); return Math.max(roofs[o], roofs[o + 1], roofs[o + W], roofs[o + W + 1]); };
   const lay = (v, { w: n, full, cell }, leaves, treecell) => {
     for (let j = 0, k = 0; k < v.length; j++) for (let i = 0, run = 0; i < n; i++, k++) { run += v[k]; v[k] = run + (j ? v[k - n] : 0); }      // each number is the change against its neighbours to the left and below
     const d = new Uint8Array(w * ROWS * 4), s = cell / side, l = treecell / side, m = w / l | 0;
+    const step = terrain.cell / side;
     for (let from = 0; from < h; from += ROWS) {
-      const rows = Math.min(ROWS, h - from); for (let j = from, k = 0; j < from + rows; j++) for (let i = 0, o = (j / s | 0) * n, q = (j / l | 0) * m; i < w; i++, k += 4) { d[k] = v[o + (i / s | 0)] * 255 / full; d[k + 1] = roof(i, j); d[k + 2] = leaves[q + (i / l | 0)]; }
+      const rows = Math.min(ROWS, h - from);
+      for (let j = from, k = 0; j < from + rows; j++) for (let i = 0, o = (j / s | 0) * n, q = (j / l | 0) * m, g = (j / step | 0) * terrain.w; i < w; i++, k += 4) {
+        d[k] = v[o + (i / s | 0)] * 255 / full; d[k + 1] = roof(i, j); d[k + 2] = leaves[q + (i / l | 0)];
+        // Spare byte, in steps of two metres: the ground in a deep court. As the street opens, raise the start of
+        // the correction out of reach. Above a quarter of the sky the wall keeps its usual light (shared.js).
+        const open = Math.max(0, d[k] - 20);      // up to 8% sky, count from the ground
+        d[k + 3] = open >= 44 ? 255 : Math.min(255, Math.max(0, Math.round(terrain.cm[g + (i / step | 0)] / 200 - 10)) + open * open / 8);
+      }
       piece(t, rows < ROWS ? d.subarray(0, w * rows * 4) : d, w, rows, 0, from);
     }
   };
@@ -135,8 +143,8 @@ async function main() {
   const painted = seen().then(() => drawSurfaces(renderer, soft || spare ? 256 : 512)).then((s) => { U.uSurf.value = s.color; U.uSurfN.value = s.relief; }); painted.catch(() => {}); if (HOLD) await painted;      // nothing else waits for them until the first picture
   const file = (n) => load(`${BASE}${n}.${EXT}`, take(n)), [terr, maps, st, far, fronts, docks, { at: places }, own] = await Promise.all([file('terrain'), file('maps'), file('streets'), file('far'), file('shops').catch(() => null), file('marinas').catch(() => null), take('ahead').catch(() => ({ at: {} })), mine]); man.own = own; man.rooms = own.inside.rooms || []; man.insides = own.inside.buildings || [];      // rooms to walk into, see world/rooms.js
   if (docks) Object.assign(man, readBoats(docks));
-  const lay = (share) => { way.set('map', share); return seen(); }; await lay(.85); U.uMaps.value = cityMaps(maps, small); U.uExt.value.set(...man.extent); if (man.warmLamps) U.uOldLamps.value.set(...man.warmLamps);
-  const terrain = new Terrain(terr, man.extent), streets = new Streets(st), sky = new Sky(renderer, scene, { ...place_, year: now_.year, day: state.day, size: +new URLSearchParams(location.search).get('sky') || (soft ? 256 : phone ? 512 : 1024) }), shade = new Shade(renderer, terrain, man.extent, spare ? 6 : 3), lamps = new Lamps(renderer, scene, man, terrain, spare ? 8 : small ? 5 : 3), trees = new Trees(renderer, scene, spare ? 128 : small ? 192 : 256, !!finish), city = new City(scene, man, BASE, terrain.parts(), trees, fronts, renderer.getContext(), small || spare ? 1 : 3, !phone), shops = new Shops(city); if (small) shops.crisp = 2 / 3; if (spare) city.radius = AROUND[spare][0]; trees.city = city; if (small) city.each = 1; city.terrain = terrain; terrain.step = (x, y) => city.step(x, y); terrain.pier = (x, y) => city.pier(x, y); terrain.shore = (x, y) => city.shore(x, y); city.onTile = (t) => lamps.addTile(t);
+  const lay = (share) => { way.set('map', share); return seen(); }; await lay(.85); const terrain = new Terrain(terr, man.extent); U.uMaps.value = cityMaps(maps, small, terrain); U.uExt.value.set(...man.extent); if (man.warmLamps) U.uOldLamps.value.set(...man.warmLamps);
+  const streets = new Streets(st), sky = new Sky(renderer, scene, { ...place_, year: now_.year, day: state.day, size: +new URLSearchParams(location.search).get('sky') || (soft ? 256 : phone ? 512 : 1024) }), shade = new Shade(renderer, terrain, man.extent, spare ? 6 : 3), lamps = new Lamps(renderer, scene, man, terrain, spare ? 8 : small ? 5 : 3), trees = new Trees(renderer, scene, spare ? 128 : small ? 192 : 256, !!finish), city = new City(scene, man, BASE, terrain.parts(), trees, fronts, renderer.getContext(), small || spare ? 1 : 3, !phone), shops = new Shops(city); if (small) shops.crisp = 2 / 3; if (spare) city.radius = AROUND[spare][0]; trees.city = city; if (small) city.each = 1; city.terrain = terrain; terrain.step = (x, y) => city.step(x, y); terrain.pier = (x, y) => city.pier(x, y); terrain.shore = (x, y) => city.shore(x, y); city.onTile = (t) => lamps.addTile(t);
   const front = finish && new Front([city.facades, city.light]); if (front) scene.add(front);
   await lay(.93); const tones = new Tones(terrain, man.extent); city.onWalls = (d) => tones.add(d);
   trees.every = !!state.trees;

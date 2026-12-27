@@ -85,7 +85,10 @@ float deep(vec3 p, vec2 u){ float d = max(around(u, 1.) - p.y, 0.); return deep_
 // still, but below a roof light always comes in from the sides
 float skyOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); float d = deep(p, u); return max((1. - (1. - m.r) * d) * (1. - .4 * d * smoothstep(0., .035, m.g)), .36 * smoothstep(.02, .05, m.g)); }
 // The same for a wall, asked a few metres in front of it. Above a lower roof the map only knows the ground below that roof, so there it counts as open.
-float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, m.g))) * deep(p, u); }
+// A nearby tower can hold deep() near one even at the top of a narrow court. Let light reach the upper walls
+// from the sides as it does over a low roof. In the darkest courts the same transition spans 8 to 40 m above
+// the pavement (estimated). The fourth channel already holds the starting level, in units of two metres.
+float wallOpen(vec3 p){ vec2 u = cityUV(p); if (!inCity(u)) return 1.; vec4 m = texture2D(uMaps, u); return 1. - (1. - mix(m.r, .8, smoothstep(.004, .02, max(m.g, p.y * .0005 - m.a * .255)))) * deep(p, u); }
 // Sunlight thrown back by the walls and the ground around p, on a face that looks towards n. It is what makes one shade differ from another.
 // In the shade the light comes from the whole sky, but never evenly: the side towards the sun is many times brighter than the one behind you.
 // So grain, joints and folds show there too, only softer. n: the surface with its relief, plain: without it. For the light from the sky alone (occ)
