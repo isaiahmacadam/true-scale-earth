@@ -103,9 +103,8 @@ export class City extends Solid {
         if (e) edges.push(e);
       }
       const data = joined(g.drawing?.data, edges);
-      if (data || g.strokes) g.near.markings(0, g.near.table.length / 4, ...tile.at, data);
-      g.strokes = data;
-      if (g.shared) g.light.markings(g.shared = data);
+      if (data || g.strokes) g.strokes = g.near.markings(0, g.near.table.length / 4, ...tile.at, data);
+      if (g.shared) g.light.markings(g.shared = g.strokes);
     };
     const edges = ground.drawing?.edges;
     if (arriving) refresh(t); else ground.drawing = null;

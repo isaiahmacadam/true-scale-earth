@@ -33,7 +33,7 @@ function at(data, x, y, m) {
   const h = data[100 * Math.floor(y / 4) + Math.floor(x / 4)];
   let value = 0;
   for (let j = 0; j < (h & 255); j++) {
-    const i = 8 * ((h >> 8) + j), [a, b, dx, dy, l, w, flags] = data.subarray(i, i + 7);
+    const i = 4 * ((h & 255) === 1 ? h >> 8 : data[(h >> 8) * 4 + j]), [a, b, dx, dy, l, w, flags] = data.subarray(i, i + 7);
     if ((flags & 15) || !street(m, !!(flags & 16), !!(flags & 32), m === 17 ? 0 : -6)) continue;
     const round = flags & ((x - a) * dx + (y - b) * dy < 0 ? 64 : 128);
     value = Math.max(value, stripe([x - a, y - b], [dx, dy], [l, w], round, .001, .001));
@@ -45,7 +45,7 @@ test('the ground shader colours the road itself, with no depth of its own', () =
   assert.match(source, /#define ROAD_MARKINGS/);
   assert.match(shader.vertexShader, /vInk = [^;]*texelFetch\(batchingTexture/);
   assert.match(source, /onStreet\(m, deck,/);
-  assert.match(source, /alpha = min\(sideOf/);
+  assert.match(source, /alpha = arrowArea\(/);
   assert.match(source, /paint_ = markings\(/);
   const shade = rule('return ' + source.match(/col \*= (mix\(1\., mix\(road_[^;]+)/)[1] + ';', 'road_', 'uWet', 'hard', 'pud', 'paint_');
   assert.equal(shade(true, 1, 1, 1, 1), .7);
@@ -94,7 +94,7 @@ test('the white edge above Stanley Park Drive stays on the deck, all 110 mm of i
 
 test('an entire bike symbol reaches the adjoining tile and survives a change of detail', () => {
   const { data, edges } = markings({ markn: [2], markk: [34], mark: [19990, 500, 19990, 600] }, () => 0);
-  const other = joined(null, [edges[5]]), head = other[200], i = (head >> 8) * 8;
+  const other = joined(null, [edges[5]]), head = other[200], i = (head >> 8) * 4;
   assert.equal(head & 255, 1);
   assert.ok(Math.abs(other[i] + .2) < .0001 && Math.abs(other[i + 5] - .6) < .0001);
   const table = new Float32Array([1, 2, 3, 4, 5, 6, 7, 8]), p = new Pieces(new THREE.BufferGeometry(), groundMaterial(), table, []);
@@ -159,11 +159,8 @@ test('white over a green crossing has a green edge, and wet paint gets the whole
   assert.ok(g > r + .15);
 });
 
-test('one phone pixel sweeps across a stop bar, dash and arrowhead without a hard edge', () => {
+test('one phone pixel sweeps across a stop bar and dash without a hard edge', () => {
   const footprint = fn('footprint', 'dx', 'dy', 'n');
-  const edge = rule(source.slice(source.indexOf('float footprint('), source.indexOf('float onStreet(')) +
-    'return sideOf(vec2(0., 0.), vec2(1., 0.), p, vec2(.1, 0.), vec2(0., .2));', 'p');
-  assert.equal(edge([.5, 0]), .5);
   for (const dist of [40, 60]) {
     const pitch = dist * dist * Math.tan(31 * Math.PI / 180) / (390 * 1.65), pixel = footprint([0, 0], [0, pitch], [0, 1]);
     const light = [];
@@ -182,4 +179,33 @@ test('one phone pixel sweeps across a stop bar, dash and arrowhead without a har
     markings({ markn: [2], markk: [code], mark: [0, 0, 900, 0] }, () => 0, () => 6, (_, m) => list.push(m));
     assert.deepEqual(list.map(([x, , , , l]) => [x, l]), [[1.5, 1.5], [10.5, 1.5]]);
   }
+});
+
+test('the complete arrowhead keeps its area over a grid of phone pixels', () => {
+  const area = rule(source.slice(source.indexOf('float footprint('), source.indexOf('float onStreet(')) +
+    'return arrowArea(a - p, b - p, c - p, dx, dy);', 'a', 'b', 'c', 'p', 'dx', 'dy');
+  // A point on the base splits the pixel in half. Then sweep the whole head,
+  // including outside its outline, with the pixel grid at three different phases.
+  const a = [-.32, 0], b = [.32, 0], c = [0, .95];
+  assert.ok(Math.abs(area(a, b, c, [0, 0], [.1, 0], [0, .2]) - .5) < .00001);
+  for (const dist of [20, 40, 60]) for (const phase of [0, .25, .5]) {
+    const w = dist * Math.tan(31 * Math.PI / 180) / 390, h = w * dist / 1.65;
+    let sum = 0;
+    for (let i = -Math.ceil(1 / w); i <= Math.ceil(1 / w); i++) for (let j = -2; j <= Math.ceil(1 / h) + 2; j++) {
+      sum += area(a, b, c, [(i + phase) * w, (j + phase) * h], [w, 0], [0, h]) * w * h;
+    }
+    assert.ok(Math.abs(sum - .64 * .95 / 2) < .0001, dist + ' m, area ' + sum);
+  }
+});
+
+test('a busy cell shares its strokes with the next cell, also past the first four addresses', () => {
+  const mark = [0, 1, 2, 3, 4, 5].flatMap((i) => [400, 500 + 5 * i, 800, 500 + 5 * i]);
+  const { data } = markings({ markn: Array(6).fill(2), markk: Array(6).fill(0), mark }, () => 0);
+  const refs = (h) => Array.from(data.slice((h >> 8) * 4, (h >> 8) * 4 + (h & 255)));
+  const first = refs(data[202]), next = refs(data[203]);
+  assert.equal(new Set(first).size, 6);
+  assert.deepEqual(first, next);
+  assert.equal(at(data, 14, 10.5, 0), 1);
+  assert.match(source, /refs = inkAt\(start \+ address \+ j \/ 4/);
+  assert.match(source, /address = int\(refs\[j % 4\]\)/);
 });
