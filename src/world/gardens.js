@@ -94,6 +94,8 @@ const loose = (far) => leafMaterial(far, {
     vec3 foot_ = mix(b_, a_, e_), up_ = normalize(vec3(foot_.x * round_, foot_.y - .45, foot_.z) / s_), x_ = normalize(abs(up_.y) > .8 ? vec3(up_.y, -up_.x, 0.) : vec3(up_.z, 0., -up_.x)); mat3 lean_ = mat3(x_, up_, cross(x_, up_)); vH = foot_.y;
     vec3 leaf_ = lean_ * position * grow_; leaf_.x += sin(uTime * 1.6 + ip_.x + foot_.x * 9. + uv.x * 2.) * .012 * uv.x * (1. + uRain * 2.); objectNormal = lean_ * normal / s_;
     transformed = mix(swell_(b_, tone.a, by_), swell_(a_, tone.a, by_), e_) + leaf_ / s_;`,
+  // the sun shines through a leaf: on the side of a plant that is turned away from it they are darker, never black
+  fNormal: 'normal = normalize((viewMatrix * vec4(normalize(vWN) * (vWN.y < 0. ? -1. : 1.) + vec3(0., 1.2, 0.), 0.)).xyz);',
 });
 // Boards, stone, concrete, sidewalk slabs and bins: one box with a drawn surface. The fourth number says which.
 function solid() {
