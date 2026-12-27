@@ -9,7 +9,7 @@ import collections, heapq, math
 import shapely
 from shapely import STRtree
 from shapely.geometry import LineString, Point, Polygon
-import above_sea, ponds
+import above_sea, ponds, stoplines
 from tiles import *
 
 FILE = ROOT / "cities" / CITY / "walks.json"
@@ -220,7 +220,7 @@ def course(net, w):
 
 
 def main():
-    above_sea.main(); ponds.finish(); conf = json.loads(FILE.read_text()) if FILE.exists() else {}
+    above_sea.main(); ponds.finish(); stoplines.main(); conf = json.loads(FILE.read_text()) if FILE.exists() else {}
     if not conf: print("no walks.json: this city has no trails"); return
     seg, land = layer("segment"), layer("land"); cut, rows = trails(seg, land, conf["trails"]); box = shapely.box(X0 - OX, Y0 - OY, X1 - OX, Y1 - OY); cut = [r for r in cut if box.contains(LineString(r["p"]))]; net = Net(seg); walks, lines = [], {}
     for w in conf["walks"]:

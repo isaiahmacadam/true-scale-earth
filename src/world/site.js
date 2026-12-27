@@ -8,7 +8,7 @@ import { Patches } from '../city/patches.js';
 import { hide } from './behind.js';
 import { away, dwindle, plainer, soon, speck, lighten, shadeNear } from './small.js';
 import { LARGE, aside, simple } from './afar.js';
-import { compact, pack, packing, slim, slimming, weld } from './slim.js';
+import { compact, Lent, pack, packing, slim, slimming, weld } from './slim.js';
 import { splitting } from './split.js'; import { whole } from '../core/bits.js';
 import { GLASS as MIRRORED } from '../core/glass.js';
 import { even } from './even.js';
@@ -85,7 +85,7 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
   else if (fin == 33 || fin == 21 || fin == 23 || fin == 26) {      // brick walls: courses of 7 cm with pale joints, a darker brick here and there, soot and rain marks; 33 mixes black, red, brown and buff bricks, 23 is the same under paint, 26 dark hard-burnt bricks between joints of pale mortar
     vec2 u = q / 2.; float r = floor(u.y * 28.), x = u.x * 9. + mod(r, 2.) * .5, far = (fin == 26 ? smoothstep(.12, .5, fwidth(u.y * 28.)) : smoothstep(.25, .9, fwidth(u.y * 28.))); vec2 e = vec2(fract(x), fract(u.y * 28.)); e = min(e, 1. - e); float joint = (1. - smoothstep(.05, .13, min(e.x * 3.1, e.y))) * (1. - far), k = h21(vec2(floor(x), r)), old = fin == 26 ? .8 : .22;
     float soil = mix(.80, 1.10, fbm(vec2(q.x * .35, q.y * .13) + 5.)) * mix(.93, 1.05, vnoise(q * 1.7)); vec3 b = c * mix(1., mix(.72, 1.2, k) * (k > .93 ? .68 : 1.), old * mix(1., .25, far)); if (fin == 33) b = c * mix(vec3(1.), k < .24 ? vec3(.42, .4, .42) : k < .48 ? vec3(.92, .7, .62) : k < .8 ? vec3(.98, 1., .98) : vec3(1.55, 1.62, 1.6), 1. - smoothstep(.7, 2., fwidth(u.y * 28.))); diffuseColor.rgb = mix(b, mix(c * .72, vec3(.30, .27, .235), fin == 26 ? .55 : .0), joint * .8) * soil * texture(uSurf, vec3(q / 1.3, 10.)).r / .79; rough_ = .92;
-    gRel = (texture(uSurfN, vec3(u, 9.)).xyz * 2. - 1.) * (1. - far) * (fin == 23 ? .5 : .8); gRel = t * gRel.x + vec3(0., gRel.y, 0.); }
+    vec2 n = (texture(uSurfN, vec3(u, 9.)).xy * 2. - 1.) * (1. - far) * (fin == 23 ? .5 : .8); gRel = t * n.x + vec3(0., n.y, 0.); }
   else if (fin == 22) {      // rough-faced stone blocks, 60 by 36 cm
     vec2 u = q / 1.8; vec3 tx = texture(uSurf, vec3(u, 11.)).rgb / .27; float far = smoothstep(.2, .8, fwidth(u.y * 5.)); diffuseColor.rgb = c * mix(vec3(1.), tx, .8) * mix(.80, 1.10, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .95; vec2 n = (texture(uSurfN, vec3(u, 11.)).xy * 2. - 1.) * (1. - far) * 1.4; gRel = t * n.x + vec3(0., n.y, 0.); }
   else if (fin == 28) {      // bare rock by the sea: greys in blotches and bands, dark cracks from top to bottom, yellow lichen, moss where rain stays, brown weed where the tide reaches. Seen from east and from north, blended by the way a place faces, so that nothing stretches
@@ -144,8 +144,30 @@ const bent = (a, b, c, d) => { const n = [0, 1, 2].map((k) => { const [i, j] = [
 // does all of a piece lie on the outer side of one edge of the quad? Then there is nothing to cut, and most pieces are nowhere near
 const beside = (poly, quad) => { for (let e = 0; e < 4; e++) { const a = quad[e], b = quad[(e + 1) % 4]; let out = true; for (let i = 0; i < poly.length && out; i++) out = (b[0] - a[0]) * (poly[i][1] - a[1]) - (b[1] - a[1]) * (poly[i][0] - a[0]) < 0; if (out) return true; } return false; };
 
+// Keep only the common height of the two vertical edges of an upright panel. An arch, a gate
+// or a row of pillars contributes just the pieces that were drawn. Never close the outline.
+function panels(pos, segments) {
+  for (let i = 0; i + 17 < pos.length; i += 9) {
+    const x = pos[i], y = -pos[i + 2], a = pos[i + 3], b = -pos[i + 5];
+    if (x !== pos[i + 9] || y !== -pos[i + 11] || pos[i + 1] !== pos[i + 10] ||
+        pos[i + 6] !== pos[i + 12] || pos[i + 7] !== pos[i + 13] || pos[i + 8] !== pos[i + 14] ||
+        a !== pos[i + 6] || b !== -pos[i + 8] || x !== pos[i + 15] || y !== -pos[i + 17]) continue;
+    const low = Math.max(pos[i + 1], pos[i + 4]), high = Math.min(pos[i + 7], pos[i + 16]);
+    if (high - low >= 1.6 && (x - a) ** 2 + (y - b) ** 2 >= .68 ** 2) segments.push(x, y, a, b, high, low);
+    i += 9;
+  }
+}
+
 export class Site {
-  constructor(terrain) { this.terrain = terrain; this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
+  constructor(terrain) { this.terrain = terrain; this.lent = new Lent(true); this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
+
+  // Only the permanent part of a landmark. Movable doors, rooms and later decoration
+  // have their own sites and can still come and go without leaving a wall behind.
+  exterior(build) {
+    const walls = []; this.upright = (pos) => panels(pos, walls);
+    try { build(this); } finally { this.upright = null; }
+    return Float32Array.from(walls);
+  }
 
   // What is only built when somebody comes near, for those who want all of it: `steps` is a generator that adds it to the site it is given.
   // Whoever builds without looks (skin.js) takes the steps one at a time
@@ -154,11 +176,11 @@ export class Site {
   // triangles from a polygon whose corners are [x, y, z]; `up` false flips it to face down
   face(poly, style, up = true) {
     const p = area(poly) < 0 ? [...poly].reverse() : poly, tri = THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), []), pos = [];
-    for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) pos.push(...P(...p[i])); return this.raw(pos, style);
+    for (const t of tri) for (const i of up ? t : [t[0], t[2], t[1]]) { const [x, y, z] = p[i]; pos.push(x, z, -y); } return this.raw(pos, style);
   }
-  raw(pos, style, target = this.kit) { if (!style) return this; const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
+  raw(pos, style, target = this.kit) { if (!style) return this; this.upright?.(pos); const g = weld(pos); g.userData.panel = true; target.take(g, style); return this; }
   // one four-sided panel, corners given counter-clockwise as seen from outside
-  panel(a, b, c, d, style, target) { return this.raw([...P(...a), ...P(...b), ...P(...c), ...P(...a), ...P(...c), ...P(...d)], style, target); }
+  panel(a, b, c, d, style, target) { return this.raw([a[0], a[2], -a[1], b[0], b[2], -b[1], c[0], c[2], -c[1], a[0], a[2], -a[1], c[0], c[2], -c[1], d[0], d[2], -d[1]], style, target); }
 
   // a plate with its own height at every corner: a sloping roof, a floor, a deck
   slab(poly, thick, { top, edge = top, under = edge }) {
@@ -380,16 +402,16 @@ export class Site {
     for (let i = 0; i < n; i++) { const l = list.filter((p) => Math.min(n - 1, Math.floor((p[k] - from) / (long || 1) * n)) === i); if (l.length) this.copies(i ? geo.clone() : geo, l, finish); } return this;
   }
   copies(geo, list, finish, mat) {
-    const m = new THREE.InstancedMesh(slim(geo), mat || (finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial()), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
-    geo.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(dwindle(m, list))); return this;
+    const m = new THREE.InstancedMesh(slim(geo, this.lent), mat || (finish ? COPIES ||= siteMaterial('copies') : INST ||= smallMaterial()), list.length), t = new Float32Array(list.length * 4), M = new THREE.Matrix4(), c = new THREE.Color(); list.forEach(({ x, y, z, a = 0, s = 1, tone = '#fff' }, i) => { m.setMatrixAt(i, M.makeRotationY(a).scale(new THREE.Vector3(...(s.length ? s : [s, s, s]))).setPosition(x, z, -y)); c.set(tone); t.set([c.r, c.g, c.b, 1], i * 4); });
+    m.geometry.setAttribute('tone', new THREE.InstancedBufferAttribute(t, 4)); m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); m.computeBoundingBox(); this.extra.push(shadeNear(dwindle(m, list))); return this;
   }
 
   // the copies made last get a simpler shape from `far` metres away: a shrub of 80 triangles is two dots wide there, and there are hundreds.
   // A slightly smaller one of the same kind throws the shadow at any distance, for every copy is drawn again for each of the sun's two shadow maps
-  simpler(geo, [x, y], far = 350) { const near = this.extra.at(-1), show = plainer(near, slim(geo.clone()), slim(geo.scale(.94, .94, .94))); this.moving.push((dt, w) => show(Math.hypot(w.x - x, w.y - y) >= far)); return this; }
+  simpler(geo, [x, y], far = 350) { const near = this.extra.at(-1), show = plainer(near, slim(geo.clone(), this.lent), slim(geo.clone().scale(.94, .94, .94), this.lent)); this.moving.push((dt, w) => show(Math.hypot(w.x - x, w.y - y) >= far)); return this; }
 
   // one separate object that a model wants to move by itself; add what moves it to `moving`, called every frame
-  part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build()), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
+  part(make, { glass = false } = {}) { const k = new Kit(); make(k); const m = new THREE.Mesh(slim(k.build(), this.lent), glass ? THIN ||= glassMaterial(.3) : INST ||= smallMaterial()); m.castShadow = !glass; m.receiveShadow = true; if (glass) m.renderOrder = 3; this.extra.push(m); return m; }
 
   // The city has walls, roofs and ground of its own by now. What a model leaves behind for later, a door that opens or a street that is made when somebody comes, holds on to its whole site, so the lists that nobody reads again are let go
   over() { for (const k of ['tiles', 'feet', 'sides', 'wild', 'walls', 'rails', 'roofs']) this[k] = []; this.land = this.terrain.land || this.land; }
@@ -397,9 +419,10 @@ export class Site {
   finish() { return whole(this.finishing()); }
   // the same with pauses, for what is put together while somebody rides up to it, see bits.js
   *finishing() {
+    if (this.passing && this.once) throw new Error('What stands only for a while is put together once: a second group would lose its colours with the first'); this.once = true;
     for (const end of this.ending || []) end();      // what collected its parts by itself hands them over
-    const g = new THREE.Group(), add = function* (geo, mat, cast) { const m = yield* packing(new THREE.Mesh(yield* slimming(geo), mat)); m.castShadow = cast; m.receiveShadow = true; g.add(m); yield; return m; };
-    if (this.kit.parts.length) { const all = yield* this.kit.building(), large = all.index.count > LARGE, afar = this.afar && !large && simple(slim(all)), meshes = []; for (const part of yield* splitting(this.afar ? yield* slimming(all) : all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (this.afar && large) for (const m of meshes) this.packed?.add(m); if (afar) g.userData.afar = { ...afar, meshes }; }
+    const { lent } = this, g = new THREE.Group(), add = function* (geo, mat, cast) { const m = yield* packing(new THREE.Mesh(yield* slimming(geo, lent), mat)); m.castShadow = cast; m.receiveShadow = true; g.add(m); yield; return m; };
+    if (this.kit.parts.length) { let all = yield* this.kit.building(); if (this.afar) all = yield* slimming(all, lent); const large = all.index.count > LARGE, afar = this.afar && !large && simple(all), meshes = []; for (const part of yield* splitting(all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (this.afar && large) for (const m of meshes) this.packed?.add(m); if (afar) g.userData.afar = { ...afar, meshes }; }
     if (this.lace.parts.length) lighten(yield* add(yield* this.lace.building(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {
@@ -410,7 +433,7 @@ export class Site {
     if (this.sparkling.length) this.extra.push(this.shine(this.sparkling));
     if (this.flying.length) this.extra.push(this.hoist());
     if (this.wild.length) this.extra.push(this.grow());
-    for (const m of g.children) soon(m.geometry); const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); for (const o of g.children) if (o.isMesh && o.frustumCulled && (!o.isInstancedMesh || o.boundingBox) && !o.geometry.isInstancedBufferGeometry) hide(o); return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
+    for (const m of g.children) soon(m.geometry); const rims = this.rims(); if (rims) g.add(rims); for (const o of this.extra) if (!o.parent) g.add(o); for (const o of g.children) if (o.isMesh && !o.isInstancedMesh && o.frustumCulled && o.geometry.index && !o.geometry.isInstancedBufferGeometry) speck(o); for (const o of g.children) if (o.isMesh && o.frustumCulled && (!o.isInstancedMesh || o.boundingBox) && !o.geometry.isInstancedBufferGeometry) hide(o); if (!lent.keep) g.userData.lent = lent; return g;        // a part that a model hung in a group of its own, like the hands of a clock, stays there
   }
 }
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn
@@ -418,7 +441,7 @@ let OPAQUE, LACE, GLASS, INST, COPIES, PEBBLE, THIN, RIM;
 const smallMaterial = () => kitMaterial({ key: 'small', slim: true });
 const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer('2.')}`); }; return m; };
 // one ready shape with the surface of a landmark, for those who join shapes themselves (see later.js)
-export const surfaced = (geo) => { const m = pack(new THREE.Mesh(slim(geo), OPAQUE ||= siteMaterial())); m.receiveShadow = true; return m; };
+export const surfaced = (geo, lent) => { const m = pack(new THREE.Mesh(slim(geo, lent), OPAQUE ||= siteMaterial())); m.receiveShadow = true; return m; };
 // Railings of thin upright bars, from afar just a thin veil, have a material of their own. One `discard` in a material keeps
 // graphics chips (Apple's and those of phones above all) from skipping what is hidden behind something else, for all it draws.
 const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > .3) discard; }`;

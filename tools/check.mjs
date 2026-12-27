@@ -13,7 +13,9 @@ import { parse } from '../src/city/format.js';
 import { ride } from './rides.mjs';
 import { checkLandmarks } from './check-landmarks.mjs';
 import { builtProgram } from './program-size.mjs';
+import { checkTrunks } from './check-trunks.mjs';
 import { checkModels, checkRideable, checkSizes, say } from './check-sizes.mjs';
+import { checkBuildingContact } from './check-building-contact.mjs';
 import { checkFloating, sayFloating } from './check-floating.mjs';
 import { checkOpenings, sayOpening } from './check-openings.mjs';
 import { commitsOf, misspelt, privateCommits, privateIn, textOf } from './private.mjs';
@@ -89,6 +91,8 @@ for (const city of cities) {
   const badLinks = photos.filter((p) => !/^https:\/\//.test(p.link) || !p.by || !p.date || !p.seen || !p.learned || !SITES.some((s) => URL.parse(p.link)?.hostname === s)).length;
   report(!badLinks, badLinks ? `${city} landmarks.json: ${badLinks} photo links lack a photographer, a date, when it was seen or what was learned, or come from a site that is not in tools/photo-sites.json` : `${city}: ${photos.length} photo links say who took them, when, and what we learned`);
   atMost(`${city} buildings with a chosen look but without photos from two people`, looks.filter(([, v]) => new Set((v.photos || []).map((p) => p.by)).size < 2).length, LIMIT.looksWithoutPhotos);
+  const trunks = await checkTrunks(city);
+  report(!trunks.errors.length, trunks.errors.length ? trunks.errors.map((k) => `${city} ${k}: ${trunks.counts[k]} near ${trunks.faults[k][0]}`).join(', ') : `${city}: ${(trunks.counts.other || 0) + (trunks.counts.listed || 0) + (trunks.counts.optional || 0)} trunks and ${trunks.counts.sampled || 0} inland waters, on wheels and on foot`);
   const exceptions = readExceptions(city), half = incomplete(exceptions), sizes = checkSizes(city);
   report(!half.length, half.length ? `${city} exceptions.json: ${half.length} entries lack a rule, place, value, reason, source or date` : `${city}: ${exceptions.length} exceptions have a reason and a source`);
   atMost(`${city} exceptions that nobody has explained yet`, exceptions.filter((e) => e.why === 'unexplained').length, LIMIT.unexplained);
@@ -102,6 +106,13 @@ for (const city of cities) {
   }
 
   const gaps = await checkOpenings(city); for (const [kind, what] of [['glass', 'looks through glass that end on water or nothing'], ['air', 'looks down through glass from the air that end on water below the roof'], ['side', 'places where the mapped ground ends beside a model with an open side'], ['post', 'posts that stand in a table, a bench or a sunshade']]) { const l = gaps.filter((o) => o.kind === kind); atMost(`${city} ${what}`, l.length, (LIMIT.openings[kind] ?? 0)); if (l.length > (LIMIT.openings[kind] ?? 0)) for (const o of l) console.log(`       ${sayOpening(o)}`); }
+  const contact = await checkBuildingContact(city);
+  report(!contact.untested.length, `${city}: approached ${contact.tried} of ${contact.buildings} buildings, checked ${contact.panels} standing panels`);
+  if (contact.untested.length) console.log('No approach found for', contact.untested);
+  for (const [mode, [tried, missed]] of Object.entries(contact.rows)) {
+    report(!missed, `${city}: ${mode} missed ${missed} of ${tried} buildings`);
+    for (const q of contact.examples[mode] || []) console.log(`      ${q.of} part ${q.p} from ${q.at.join(', ')} towards ${q.to.join(', ')}`);
+  }
   const hang = checkFloating(city); atMost(`${city} building parts that hang in the air, of ${hang.parts}`, hang.places.length, LIMIT.floating); for (const o of hang.places.slice(0, 20)) console.log(`      ${sayFloating(o)}`);
 
   report(JSON.stringify(json(`${data}/city.json`).sources) === JSON.stringify(sources), `${city}: the game shows the credits from sources.json (if not, run pipeline/09_pack.py)`);

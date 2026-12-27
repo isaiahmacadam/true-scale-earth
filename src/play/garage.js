@@ -5,6 +5,7 @@ import { VEHICLES } from './vehicles.js';
 import { FOOT } from '../settings.js';
 
 const AWAY = 240;                                      // s, how long a vehicle waits where you left it
+const ROUND = 10;                                      // s, how long after a press the next one goes on with the same round
 const RUN = FOOT.run.boost / 3.6;                      // m/s, the fastest a runner carries over
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -18,7 +19,7 @@ export function grounded({ rider: r, rooms, garage }) {
 
 export class Garage {
   // rides: a model with pose(rider, dt) and display(...) for each entry of the vehicle list
-  constructor(rides, rider, kind) { this.rides = rides; this.rider = rider; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => rides[k])]; this.last = this.land = this.list.includes(kind) && kind !== 'walk' && !VEHICLES[kind].fits ? kind : this.list[1]; this.show(this.last); rider.spec = VEHICLES[this.last]; }
+  constructor(rides, rider, kind) { this.rides = rides; this.rider = rider; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => rides[k])]; this.last = this.land = this.list.includes(kind) && kind !== 'walk' && !VEHICLES[kind].fits ? kind : this.list[1]; this.show(this.last); rider.spec = VEHICLES[this.last]; this.passed = new Set(); this.until = 0; }
 
   // one that comes later
   join(kind, ride) { this.rides[kind] = ride; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => this.rides[k])]; }
@@ -31,11 +32,17 @@ export class Garage {
   // What can be used right here. The drone comes last: it is no ride, so `now` stays what you come back to. flies: whether it can take off here,
   // up: whether it is in the air, flown: whether it was the last thing picked
   fitting() { const l = this.list.filter((k) => k === 'walk' || k === this.now || !VEHICLES[k].fits || VEHICLES[k].fits(this.rider)); return this.flies?.() ? [...l, 'drone'] : l; }
-  // Something that is only offered here: while you stand beside it, the next press gets you in. F is there for the bike.
-  offer() { return (this.rider.walk || !this.rider.spec.fits) && this.list.find((k) => VEHICLES[k]?.fits?.(this.rider)) || null; }
-  // The next one. Back from the drone you are where you were before, and the round goes on from there, not up again
-  coming() { const l = this.fitting().filter((k) => k !== 'drone' || !this.flown); return this.offer() || l[(l.indexOf(this.now) + 1) % l.length]; }
-  next() { return this.use(this.coming()); }
+  // Something that is only offered here, for as long as you stand beside it. F is there for the bike.
+  offer() { if (!this.rider.walk && this.rider.spec.fits) return null; const k = this.list.find((k) => VEHICLES[k]?.fits?.(this.rider)); if (!k) this.passed.clear(); return k || null; }
+  clock() { return performance.now() / 1000; }
+  // The next one: what is offered here comes first. Back from the drone you are where you were before, and the round goes on from there, not up again. waits: while the drone
+  // charges it is passed over. passed: what this round has been in. A press would board the same one again and again, and nothing behind it in the row would ever come, so the
+  // round leaves it out until it is over, nobody has pressed for a while, or you have walked away from it
+  coming() {
+    if (this.clock() > this.until) this.passed.clear(); const here = this.offer(), l = this.fitting().filter((k) => k === 'drone' ? !this.flown && !this.waits?.() : !this.passed.has(k));
+    return here && l.find((k) => VEHICLES[k]?.fits) || l[(l.indexOf(this.now) + 1) % l.length];
+  }
+  next() { const from = this.now, k = this.use(this.coming()); if (k !== from && VEHICLES[from]?.fits) this.passed.add(from); else if (k === 'walk') this.passed.clear(); this.until = this.clock() + ROUND; return k; }
 
   use(kind) {
     const r = this.rider; this.flown = false; if (kind !== 'walk' && VEHICLES[kind].fits && !VEHICLES[kind].fits(r)) kind = this.land; if (kind === this.now) return kind;
@@ -71,6 +78,6 @@ export class Garage {
   // the walker stands to the left of the ride, or to its right if something is in the way there
   aside() {
     const r = this.rider, c = Math.cos(r.a), s = Math.sin(r.a);
-    for (const o of [.75, -.75]) { const x = r.x - s * o, y = r.y + c * o; if (Math.abs(r.t.surface(x, y, r.floor + .6) - r.floor) < .5 && Math.hypot(...r.collide(x, y, .34)) < .05) { r.x = x; r.y = y; return; } }
+    for (const o of [.75, -.75]) { const x = r.x - s * o, y = r.y + c * o, z = r.t.surface(x, y, r.floor + .6); if (Math.abs(z - r.floor) < .5 && !r.city.atWall?.(x, y, Math.max(r.feet(), z)) && Math.hypot(...r.collide(x, y, .34)) < .05) { r.x = x; r.y = y; return; } }
   }
 }

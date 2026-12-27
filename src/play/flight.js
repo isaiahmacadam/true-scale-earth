@@ -34,7 +34,7 @@ function free(sky, x, y, z, a, long) {
   const c = Math.cos(a), s = Math.sin(a); for (let d = -8; d <= long; d += 2) for (let o = -9; o < 10; o += 2) { const u = x + c * d - s * o, v = y + s * d + c * o, w = sky.water(u, v), top = sky.top(u, v), b = sky.deck(u, v); if ((b && z + 5 > b[0] && z < b[1] + 1) || ((w === null || top > w + .5) && z < top + 3)) return false; } return true;
 }
 // At rest on the ground or a roof, where there is room for it
-function settled(r, s) { const z = r.t && floor(r, s.x, s.y, s.z); if (afloat(r, s.x, s.y, s.z) !== null || !(Math.abs(z - s.z) < 2)) return false; float(r, s.x, s.y, s.a); r.z = z + KEEL; r.fl.ground = true; return true; }
+function settled(r, s) { const z = r.t && floor(r, s.x, s.y, s.z); if (afloat(r, s.x, s.y, s.z) !== null || !(Math.abs(z - s.z) < 2) || r.city.atWall?.(s.x, s.y, z)) return false; float(r, s.x, s.y, s.a); r.z = z + KEEL; r.fl.ground = true; return true; }
 // After a reload: afloat where it was, or level and straight at the same height and speed. If something stands there now, or right
 // ahead, the plane starts on the nearest free heading, and only if there is none, higher up.
 export function aloft(r, s) {
@@ -210,6 +210,7 @@ export function dockside(r, b = r.berth) { r.walk = true; r.place(...b.gate, [b.
 function alight(r) {
   const here = { x: r.x, y: r.y, a: r.a, z: r.z, ground: true }, at = r.z - KEEL; for (const d of [3, 4.5, 6.5, 9]) for (const k of [1, -1, .7, -.7, 1.35, -1.35, .3, -.3, 1.8, -1.8]) {
     const a = r.a + k * Math.PI / 2, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d, z = floor(r, x, y, at + .8); if (Math.abs(z - at) > 1 || afloat(r, x, y, z) !== null || (r.sky.hard(x, y) && r.sky.top(x, y) > z + 1)) continue;
+    if (r.city.atWall?.(x, y, z)) continue;
     r.moored = here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
   } return false;
 }
@@ -220,6 +221,7 @@ export function ashore(r) {
   for (let d = 6; d <= SHORE; d += 2) for (let k = 0; k < 28; k++) {
     const a = r.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 14, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; if (!r.sky.inCity(x, y)) continue; const quay = r.sky.water(x, y) !== null; if (quay && !r.sky.dock(x, y)) continue;      // any shore, or any dock
     const g = quay ? r.sky.sea : r.t.ground(x, y), z = r.t.surface(x, y, g + 2.5), up = r.sky.up(x, y); if (z < r.sky.sea + .45 || z > r.z + 9 || (up > 4 && z - g < 1)) continue;
+    if (r.city.atWall?.(x, y, z)) continue;
     if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([u, v]) => Math.abs(r.t.surface(x + u * (quay ? .7 : 2), y + v * (quay ? .7 : 2), z + .5) - z) > 1.2)) continue; r.moored = here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], quay ? z : undefined); return true;
   }
   return false;

@@ -11,12 +11,12 @@
 // and, for information only: detour (furniture or a car in the way, with room to pass) and ledge (an open drop off the path).
 // usage: node tools/check-roam.mjs [city]        SHOW=30 lists more, KIND=blocked only one kind, NEAR=x,y,r only there, JSON=file writes everything
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url'; import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
-import { runsOf, stops } from '../src/world/seawall.js'; import { held, stops as pondStops } from '../src/world/ponds.js'; import { sidesOf } from '../src/world/rough.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay } from '../src/world/trailside.js'; import { Gardens } from '../src/world/gardens.js'; import { place } from '../src/world/parks.js'; import { Porches } from '../src/world/porches.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
+import { runsOf, stops } from '../src/world/seawall.js'; import { held, stops as pondStops } from '../src/world/ponds.js'; import { sidesOf } from '../src/world/rough.js'; import { afloat, lakesOf, read } from '../src/world/trails.js'; import { lay, stand } from '../src/world/trailside.js'; import { whole } from '../src/core/bits.js'; import { Gardens } from '../src/world/gardens.js'; import { place } from '../src/world/parks.js'; import { Porches } from '../src/world/porches.js'; import { Beach, beaches } from '../src/world/beach.js'; import { parse } from '../src/city/format.js'; import { landOf } from './rock.mjs'; import { Network } from '../src/life/network.js'; import { Rider } from '../src/play/rider.js'; import { within } from '../src/play/resume.js'; import { Solid } from '../src/world/solid.js'; import { Site } from '../src/world/site.js'; import { KINDS } from '../src/world/props.js';
 
 const DT = 1 / 60, CELL = 16, INFO = new Set(['detour', 'ledge']);
 export const WAYS = ['trapped', 'through', 'blocked', 'water', 'drop', 'step', 'detour', 'ledge'];
 export const LIMIT = { step: .18, drop: .6, ledge: 1.5, free: 3 };        // m between two moments; m along a way; m off it; m that count as having got away
-const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), copy = (r) => Object.assign(Object.create(Robot.prototype), r);
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (v, a, b) => Math.min(b, Math.max(a, v)), copy = (r) => Object.assign(Object.create(Robot.prototype), r, { trunks: r.trunks?.map((q) => q.slice()) });      // each ride refreshes its own list in place
 
 // Nothing around the robot moves, so what it could touch is only gathered anew after every half metre.
 class Robot extends Rider { gather() { if (this.boxes && Math.hypot(this.x - this.gx, this.y - this.gy) < .5) return; super.gather(); this.boxes = this.boxes.filter((b) => Math.hypot(b.x - this.x, b.y - this.y) < 6); } }
@@ -29,7 +29,7 @@ class Walls extends Solid {
   }
   wallsNear(x, y) {
     const i = Math.floor(x / 4), j = Math.floor(y / 4), k = i * 100000 + j; let l = this.close.get(k); if (l) return l; l = []; const cx = i * 4 + 2, cy = j * 4 + 2;
-    for (const w of super.wallsNear(cx, cy)) { const dx = w.bx - w.ax, dy = w.by - w.ay, t = clamp(((cx - w.ax) * dx + (cy - w.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(cx - w.ax - dx * t, cy - w.ay - dy * t) < 4.9) l.push(w); } this.close.set(k, l); return l;
+    for (const w of super.wallsNear(cx, cy, true)) { const dx = w.bx - w.ax, dy = w.by - w.ay, t = clamp(((cx - w.ax) * dx + (cy - w.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (Math.hypot(cx - w.ax - dx * t, cy - w.ay - dy * t) < 4.9) l.push(w); } this.close.set(k, l); return l;
   }
 }
 
@@ -41,7 +41,7 @@ async function extras(city, base, raw, man, T, W) {
   const dirty = new URL(`../cities/${city}/rough-walls.json`, import.meta.url); if (existsSync(dirty)) W.addWalls(Float32Array.from(sidesOf(JSON.parse(readFileSync(dirty)).things, (x, y) => T.ground(x, y))), 'rough', 0);
   if (there('parks.json')) for (const [i, o] of JSON.parse(readFileSync(new URL('parks.json', base))).fields.entries()) W.addWalls(Float32Array.from(place(o, (x, y) => T.ground(x, y) + .15).solid), `p${i}`, 0);
   if (there('porches.bin')) { const p = new Porches({ facades: none, addWalls: (...a) => W.addWalls(...a) }, T, raw('porches.bin')); for (const c of p.cells.values()) p.fill(c, 1); }
-  if (there('trails.bin')) lay(read(raw('trails.bin')), { terrain: T, city: W, water: afloat(lakesOf(man)) });      // bridges, lookouts, stumps and signs along the trails
+  if (there('trails.bin')) stand(whole(lay(read(raw('trails.bin')), { terrain: T, water: afloat(lakesOf(man)) })), { terrain: T, city: W });      // bridges, lookouts, stumps and signs along the trails
   const sand = new URL(`../cities/${city}/beaches.json`, import.meta.url);
   if (there('beaches.bin') && existsSync(sand)) Beach.prototype.walls.call({ city: W, t: T }, beaches(raw('beaches.bin')).wall || [], JSON.parse(readFileSync(sand)).walls?.[0] || {});
 }
@@ -50,16 +50,16 @@ export async function world(city, look = null) {
   const base = new URL(`../public/data/${city}/`, import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); }, man = JSON.parse(readFileSync(new URL('city.json', base))), terr = raw('terrain.bin'), T = landOf(terr, man, base), W = new Walls(man), S = man.tile, [X0, Y0] = man.grid;
   let got = null; globalThis.postMessage = (o) => { got = o; }; globalThis.fetch = async (u) => new Response(readFileSync(new URL(u))); await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: terr, extent: man.extent, sea: man.seaLevel } } });
   T.step = (x, y) => W.step(x, y); T.pier = (x, y) => W.pier(x, y); T.shore = (x, y) => W.shore(x, y);
-  for (const name of man.models) { const s = new Site(T); (await import(`../cities/${city}/models/${name}.js`)).build(s); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
+  for (const name of man.models) { const s = new Site(T); W.addPanels(s.exterior((await import(`../cities/${city}/models/${name}.js`)).build)); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
   if (existsSync(new URL('seawall.bin', base))) W.addWalls(stops(runsOf(raw('seawall.bin')).walls), 'seawall', 2);      // the game loads these a moment after the start
   W.addWalls(pondStops(held(man), (x, y) => T.ground(x, y)), 'ponds', 2);
   await extras(city, base, raw, man, T, W);
-  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a) => { for (let i = 0; i < a.length; i += 5) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [] }); for (let q = 0; q < 5; q++) c[list].push(a[i + q]); } };
+  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a, stride = 5) => { for (let i = 0; i < a.length; i += stride) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [], trees: [] }); for (let q = 0; q < stride; q++) c[list].push(a[i + q]); } };
   W.near = (x, y, r) => { const out = [], i = Math.floor((x - r) / CELL), j = Math.floor((y - r) / CELL); for (let b = j; b * CELL <= y + r; b++) for (let a = i; a * CELL <= x + r; a++) { const c = cells.get(`${a},${b}`); if (c) out.push(c); } return out; };
   const need = async (x0, y0, x1, y1) => {
     for (let j = Math.floor((y0 - Y0) / S); j <= (y1 - Y0) / S; j++) for (let i = Math.floor((x0 - X0) / S); i <= (x1 - X0) / S; i++) {
       const id = `${i}_${j}`; if (!have.has(id) || done.has(id)) continue; done.add(id); await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href } }); const d = got; if (d.error) throw new Error(d.error);
-      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars);
+      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars); put('trees', d.trees, 6);
     }
   };
   const wet = (x, y) => { let c = false; for (const p of [...man.water, ...(man.lakes || []).map((l) => l.p)]) { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; } return c; };

@@ -35,6 +35,16 @@ def onward(d2, land, road, step):
     on = (far > 0) & (far <= ONWARD / 2) & (np.abs(level - own) < LEVEL); return np.where(on, np.clip(np.round((level + 20) * 100), 1, 65535), d2).astype(np.uint16)
 
 
+def alone(d2, least=.8, even=1.2):
+    """No single place of a deck stands out: a cell of 2 m that differs by more than `least` metres from every one around it gets their middle
+    height, if those lie within `even` metres of it. Beside a corner between two walls one cell of a raised lawn had the height of the other wall's
+    terrace, up to 4 m off, and stood there as a spike or a pit. `d2`: as the game reads it, cm above -20 m, 0 for none."""
+    a = np.pad(d2.astype(np.float32), 1); a[a == 0] = np.nan; j, i = np.nonzero(d2); n = np.stack([a[j + v, i + u] for v in (0, 1, 2) for u in (0, 1, 2) if (v, u) != (1, 1)]) / 100; own = d2[j, i] / 100.
+    k = (np.isfinite(n).sum(0) >= 5) & ~(np.abs(n - own) <= least).any(0); j, i, n = j[k], i[k], n[:, k]
+    if not len(j): return d2
+    mid = np.nanmedian(n, 0); k = np.nanmax(np.abs(n - mid), 0) < even; out = d2.copy(); out[j[k], i[k]] = np.round(mid[k] * 100); print("single places of decks set to the height around them:", [(int(x * 2 + X0 - OX), int(y * 2 + Y0 - OY), round(float(d2[y, x] / 100. - m), 1)) for y, x, m in zip(j[k], i[k], mid[k])]); return out
+
+
 def upper(d2):
     """Where two decks at different heights lie side by side: the edges between their cells, and the outline of the higher one there.
     `d2` is the deck grid of the game: cells of 2 m, cm above -20 m."""

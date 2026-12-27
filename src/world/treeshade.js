@@ -16,25 +16,27 @@ export function shadowAway(x, y, h, sun) {
 }
 
 export class TreeShade {
-  // of: { map, clusters: pictures of all kinds beside each other, columns, year: the GLSL of season(), season: its uniforms, base: where each crown begins, cone, open: which are conifers, and which of these are made of whorls with gaps, below, frame: how the pictures are cut }
+  // One column per crown, with its base height and whether it has needles and a separate view from above.
   constructor(scene, of) {
     const g = this.g = new THREE.InstancedBufferGeometry(), rows = 5, row = Array.from({ length: rows * 2 }, (_, i) => [i % 2 * 2 - 1, i >> 1]); g.setAttribute('position', new THREE.Float32BufferAttribute(row.flatMap(([x, y]) => [x, y, 0]), 3)); g.setIndex([0, 2, 3].flatMap((i) => [0, 1, 3, 0, 3, 2].map((k) => k + i * 2)));      // the trunk, and above it the crown in two parts. The crown begins lower than the trunk ends, so each has a row of its own there
     const all = g.index.count; this.room = 0; this.make(64);
     this.inner = { value: new THREE.Vector4(0, 0, 0, 0) };      // where the models stood in for the pictures last, and up to how far
-    const { below, frame, columns } = of, top = frame - below, kind = (list) => list.map((v, i) => v ? `step(${i - .5}, dim.y) * step(dim.y, ${i + .5}) * ${(+v).toFixed(3)}` : '').filter(Boolean).join(' + ') || '0.';
+    const { below, frame, crowns } = of, columns = crowns.length, mid = frame / 2 - below;
     this.dark = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...of.season, uTrees: { value: of.map }, uClusters: { value: of.clusters }, uInner: this.inner },
       vertexShader: `attribute vec4 at; attribute vec3 dim; uniform vec4 uInner; varying vec2 vAt, vNow; varying float vThick, vHigh; ${of.year}
+        const vec3 crowns[${columns}] = vec3[](${crowns.map(c => `vec3(${c})`)});
         void main(){
           vec3 L = vec3(viewMatrix[0][2], viewMatrix[1][2], viewMatrix[2][2]), S = normalize(vec3(L.z, 0., -L.x) + vec3(1e-5, 0., 0.)), V = cross(L, S);      // towards the sun, across, and up as the sun sees it
-          float base_ = ${kind(of.base)}, cone_ = ${kind(of.cone)}, open_ = ${kind(of.open)}, t = position.y < .5 ? 0. : position.y < 2.5 ? base_ : position.y < 3.5 ? mix(base_, 1., .3) : ${top.toFixed(3)}, wide_ = position.x * dim.x * (position.y > 1.5 && position.y < 2.5 ? 1. - .7 * L.y : 1. + .35 * open_ * L.y); vThick = mix(1., 1.25, open_);
+          vec3 crown = crowns[int(dim.y)];
+          float base_ = crown.x, cone_ = crown.y, open_ = crown.z, t = position.y < .5 ? 0. : position.y < 2.5 ? base_ : position.y < 3.5 ? mix(base_, 1., .3) : ${frame - below}, wide_ = position.x * dim.x * (position.y > 1.5 && position.y < 2.5 ? 1. - .7 * L.y : 1. + .35 * open_ * L.y); vThick = mix(1., 1.25, open_);
           // a high sun sees the crown from above as well: there it is as deep as it is wide, and round at its lower end. The top of a cone is narrow
           vec3 p = vec3(0., t * at.w, 0.); if (position.y > 1.5) p += V * mix(mix(-.52, -.66, cone_), mix(.52, .12, cone_), clamp((t - base_) / (1. - base_), 0., 1.)) * dim.x * L.y;
           // whorls with gaps look quite different from above, so these conifers have a picture for it: as the sun sees them, laid out like the card for the viewer in trees.js
-          vHigh = open_ * smoothstep(.2, .55, L.y); if (open_ > .5) { t = (position.y < .5 ? 0. : position.y < 2.5 ? .5 : position.y < 3.5 ? .75 : 1.) * ${frame} - ${below}; wide_ = position.x * dim.x; p = vec3(0., at.w * ${(frame / 2 - below).toFixed(3)}, 0.) + V * (t - ${(frame / 2 - below).toFixed(3)}) * at.w * length(vec2(length(L.xz), L.y * min(1., 3. * dim.x / at.w))); }
+          vHigh = open_ * smoothstep(.2, .55, L.y); if (open_ > .5) { t = (position.y < .5 ? 0. : position.y < 2.5 ? .5 : position.y < 3.5 ? .75 : 1.) * ${frame} - ${below}; wide_ = position.x * dim.x; p = vec3(0., at.w * ${mid}, 0.) + V * (t - ${mid}) * at.w * length(vec2(length(L.xz), L.y * min(1., 3. * dim.x / at.w))); }
           // it hangs behind the crown, or the tree itself would lie in half its own shadow, yet always above the ground
           p -= L * min(dim.x * 1.15, max(p.y, 0.) * .8 / max(L.y, .05));
           bool away = distance(at.xyz, uInner.xyz) >= uInner.w; gl_Position = away ? projectionMatrix * viewMatrix * vec4(at.xyz + p + S * wide_, 1.) : vec4(2., 2., 2., 1.);
-          float x = position.x * .5 + .5; vAt = vec2((floor(dim.y + .5) + mix(x, 1. - x, step(.5, fract(dim.z * 17.3)))) / ${columns}., (t + ${below.toFixed(3)}) / ${frame.toFixed(3)}); vNow = vec2(season(dim.z, 2).x, season(dim.z, 1).w * (1. - season(dim.z, 2).w));
+          float x = position.x * .5 + .5; vAt = vec2((dim.y + mix(x, 1. - x, step(.5, fract(dim.z * 17.3)))) / ${columns}., (t + ${below}) / ${frame}); vNow = vec2(season(dim.z, 2).x, season(dim.z, 1).w * (1. - season(dim.z, 2).w));
         }`,
       fragmentShader: `uniform sampler2D uTrees, uClusters; varying vec2 vAt, vNow; varying float vThick, vHigh;
         void main(){

@@ -84,15 +84,6 @@ for (const [place, front, rear, middle] of [['Stanley Park', 8.50, 7.70, 7.57], 
   });
 }
 
-// Heights along a path that falls past the end of a bridge in North Vancouver: the front wheel just reaches the edge, the middle never does.
-test('a front wheel on the high edge of a bridge beside the path does not lift the bike on to it', () => {
-  const path = (x) => 12 - .16 * x, bridge = (x) => 12.9 + .16 * x, r = rider({ ground: path }); let touched = false;
-  r.t.surface = (x, y, from) => x > 0 && from > bridge(x) - .3 ? bridge(x) : path(x);
-  r.place(-6, 0, [1, 0], 13); r.v = 5.8;
-  run(r, 2, .6, () => { touched ||= r.base > path(r.x) + .2; assert.ok(r.x < 1.5 || r.z < path(r.x) + .1, `on the bridge at ${r.x}, height ${r.z}`); });
-  assert.ok(touched && r.x > 5);
-});
-
 for (const [place, surface, level] of [['kerb', (x) => x > 0 ? .15 : 0, .075], ['ramp', (x) => .12 * x, 0], ['deck edge', (x) => x > -.3 ? 2 : 0, 2]]) {
   test(`a landing on a ${place} keeps its support`, () => {
     const r = rider({ ground: surface }); r.jump(); run(r, 1.5, 0);

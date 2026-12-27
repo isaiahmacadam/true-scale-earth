@@ -126,7 +126,7 @@ test('City puts neighbouring strokes into both ground copies and takes them out 
     resolve: (s, c, next) => s.endsWith('?worker') ? { url: 'data:text/javascript,export default class {}', shortCircuit: true } : next(s, c),
   });
   const { City } = await import('../src/world/city.js'); hooks.deregister();
-  const city = Object.assign(Object.create(City.prototype), { tiles: new Map(), man: { tile: 400 }, eye: [200, 200, 0] });
+  const city = Object.assign(Object.create(City.prototype), { tiles: new Map(), man: { tile: 400 }, groundRange: 650, eye: [200, 200, 0] });
   function tile(i, drawing) {
     const near = new Pieces(new THREE.BufferGeometry(), groundMaterial(), new Float32Array(4), []);
     const light = { markings(data) { this.data = data; } };

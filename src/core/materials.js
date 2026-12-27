@@ -152,8 +152,8 @@ ${WAYS}
       if (m == 25) q = q.yx;                                          // boards lie across the walk
       vec2 uv = q / sf.y;
       float dist = length(vW - cameraPosition), macro = hfbm(p * .045), mid = vnoise(p * .37);
-      vec3 col = texture(uSurf, vec3(uv, sf.x)).rgb;
-      vec3 det = texture(uSurfN, vec3(uv, sf.x)).rgb;
+      vec4 finish_ = texture(uSurf, vec3(uv, sf.x));
+      vec3 col = finish_.rgb, det = vec3(texture(uSurfN, vec3(uv, sf.x)).rg, finish_.a);
       // break up repetition with a second, larger, rotated copy
       vec2 uv2 = mat2(.8, -.6, .6, .8) * q / (sf.y * (m == 2 || m == 10 || m == 4 ? 1.43 : 3.7));      // blades of grass stay as small as they are
       bool laid = m == 1 || m == 11 || m == 7 || m == 13 || m == 15 || (m >= 18 && m < 31);    // stones in rows must not be blended
@@ -576,7 +576,8 @@ if (st == 5 && mod(floor(flags / 8.), 2.) > .5) {      // a painted part of a ho
   if (st == 7 && era == 1. && !lane_) fr = max(fr, win * (1. - tiny) * (1. - band(mod(y - w.y, .5), .017, .483, aa.y)));       // steel windows in small panes
   if (bar2 > 0.) fr = max(fr, win * (1. - tiny) * band(y, bar2 - frame * .5, bar2 + frame * .5, aa.y));
   // wall surface, left out where there is only glass
-  float gl = win * (1. - fr); vec2 wuv = vec2(dot(vW, T), vW.y) / sc; vec3 wc = vec3(0.), tx = texture(uSurf, vec3(wuv, lay)).rgb, dt = texture(uSurfN, vec3(wuv, lay)).rgb;
+  float gl = win * (1. - fr); vec2 wuv = vec2(dot(vW, T), vW.y) / sc; vec4 finish_ = texture(uSurf, vec3(wuv, lay));
+  vec3 wc = vec3(0.), tx = finish_.rgb, dt = vec3(texture(uSurfN, vec3(wuv, lay)).rg, finish_.a);
   float back_ = spandrel * (1. - win) * (crown ? 0. : 1.);       // painted glass in front of the floors
   if (gl < 1.) {
   float grime = fbm(vec2(dot(vW, T) * .23, vW.y * .07) + seed); wc = wallc * tx * mix(.84, 1.12, grime) * 1.12;

@@ -15,7 +15,7 @@ import { room } from '../../../src/world/lobby.js';
 import { ivy } from '../../../src/world/ivy.js';
 
 const concrete = { c: '#918f88', r: .92, finish: FINISH.concrete }, shade = { c: '#7f7d76', r: .95, finish: FINISH.concrete }, reveal = { c: '#898780', r: .92 }, roof = { c: '#85827a', r: .95 }, louvre = { c: '#2c2b29', r: .7, finish: FINISH.slats }, gate = { c: '#4a4c4b', r: .6, finish: FINISH.slats }, steel = { c: '#b4b6b5', r: .3, m: .6 }, iron = { c: '#3a3a38', r: .6, m: .3 };
-const panes = [{ c: '#8d8262', r: .1, m: .3, glow: .75 }, { c: '#26333d', r: .05, m: .5 }, { c: '#2e3d49', r: .05, m: .5 }, { c: '#202a32', r: .06, m: .5 }, { c: '#35454f', r: .06, m: .45 }], clear = { c: '#a9c4c0' }, water = { c: '#2b3d38', r: .07 }, paver = { c: '#a5a5a3', r: .8, finish: FINISH.slabs }, rough = { c: '#87847a', r: .95, finish: FINISH.pebble }, soil = { c: '#4a3b2c', r: 1 }, lawn = { c: '#5d7044', r: 1 };
+const panes = [{ c: '#8d8262', r: .1, m: .3, glow: .75 }, { c: '#26333d', r: .05, m: .5 }, { c: '#2e3d49', r: .05, m: .5 }, { c: '#202a32', r: .06, m: .5 }, { c: '#35454f', r: .06, m: .45 }], clear = { c: '#a9c4c0' }, water = { water: true, c: '#2b3d38', r: .07 }, paver = { c: '#a5a5a3', r: .8, finish: FINISH.slabs }, rough = { c: '#87847a', r: .95, finish: FINISH.pebble }, soil = { c: '#4a3b2c', r: 1 }, lawn = { c: '#5d7044', r: 1 };
 
 // s runs along Georgia Street to the south-east, t away from it to the north-east, towards the harbour
 const O = [-90, 134], CO = .70649, SI = -.70772, pt = (s, t, z) => { const p = [O[0] + s * CO - t * SI, O[1] + s * SI + t * CO]; if (z !== undefined) p.push(z); return p; };

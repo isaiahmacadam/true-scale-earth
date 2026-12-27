@@ -11,7 +11,7 @@ test('the map of the street shows where the drone is and where it looks', () => 
 });
 test('the photo mode hides everything, and the drone brings the map back, only to look at', () => {
   const css = (f) => readFileSync(new URL(`../src/play/${f}`, import.meta.url), 'utf8'), drone = css('drone.css'); assert.match(css('photo.css'), /#ui\.photo > :not\([^)]*\) \{ opacity: 0 !important; \}/);
-  assert.match(drone, /#ui\.photo\.photo:has\(\.drone\) > \.mini \{ opacity: 1 !important; \}/); assert.match(drone, /\.mini button \{ visibility: hidden; \}/); assert.match(drone, /\.mini canvas \{ visibility: visible; \}/);
+  assert.match(drone, /#ui\.photo\.photo:has\(\.drone\) > :is\([^)]*\.mini\b[^)]*\):not\(\.off\) \{ opacity: 1 !important; \}/); assert.match(drone, /\.mini button \{ visibility: hidden; \}/); assert.match(drone, /\.mini canvas \{ visibility: visible; \}/);
 });
 test('in a low window the list of keys ends above the map', () => {
   const css = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), drone = css('play/drone.css'), num = (re, t = drone) => +t.match(re)[1], up = num(/--up: (\d+)px/), big = num(/--disc, (\d+)px/), small = num(/--disc: (\d+)px/), room = num(/var\(--disc, \d+px\) - (\d+)px\)/), HALF = 90;      // half of six rows, as a browser draws them

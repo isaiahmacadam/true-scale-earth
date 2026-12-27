@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { U, patch } from '../core/shared.js';
 import { facadeMaterial } from '../core/materials.js';
-import { lampMat } from './far.js';
+import { fit, lampMat } from './far.js';
 import { away, pixel, lighten } from './small.js';
 import { Kit, kitMaterial } from './kit.js';
 import { slim } from './slim.js';
@@ -143,11 +143,10 @@ const COARSE = .1;                                       // m: the steps in whic
 // Trees are see-through at their edges and have to be drawn from the furthest to the nearest. Those large enough to be seen are put in that order again once the
 // viewer has moved by a tenth of the way to them, or once a tenth more or fewer of them are large enough. One square at a time, shown with the next picture.
 // The smaller ones follow by size, so that none is missing until then when you turn up somewhere else.
-export function queue(m, { at, dim, look }, least, turn) {
-  const first = m.renderOrder, eye = new THREE.Vector3(), from = new THREE.Vector3(), g = m.geometry, A = g.attributes.at_, D = g.attributes.dim_; let n = -1, now = -1;
+function queue(m, { at, dim, look }, least, turn) {
+  const first = m.renderOrder, eye = new THREE.Vector3(), from = new THREE.Vector3(), g = m.geometry, A = g.attributes.at_, D = g.attributes.dim_; let n = -1;
   m.onBeforeRender = (r, s, camera) => {
-    // Drawn twice in each picture, see core/cover.js. A new order and number only reach the graphics card with the next one: until then the old order needs its old number, or the nearest trees at its end leave holes
-    const frame = r.info.render.frame; if (now === frame) return; now = frame; const a = count(m, look, least, r, camera); g.instanceCount = Math.max(a, n); eye.setFromMatrixPosition(camera.matrixWorld);
+    const a = count(m, look, least, r, camera), frame = r.info.render.frame; g.instanceCount = Math.max(a, n); eye.setFromMatrixPosition(camera.matrixWorld);
     if (turn.frame === frame || n >= 0 && Math.abs(a - n) <= n * .1 + 20 && eye.distanceTo(from) < Math.max(20, away(m, camera) * .1)) return; turn.frame = frame; from.copy(eye); n = a;
     const x = (eye.x - m.position.x) / COARSE, z = (eye.z - m.position.z) / COARSE, far = new Float32Array(look.length), ids = new Uint16Array(look.length); for (let i = 0; i < ids.length; i++) { ids[i] = i; far[i] = (at[i * 4] - x) ** 2 + (at[i * 4 + 2] - z) ** 2; } ids.subarray(0, a).sort((i, j) => far[j] - far[i]);
     ids.forEach((i, k) => { for (let e = 0; e < 4; e++) { A.array[k * 4 + e] = at[i * 4 + e]; D.array[k * 4 + e] = dim[i * 4 + e]; } }); A.needsUpdate = D.needsUpdate = true; m.renderOrder = first + .8 / (1 + Math.hypot(x, z) / 4000);
@@ -160,11 +159,11 @@ function cards(trees) {
   const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.uniforms.uTreeStep = { value: COARSE }; }; mat.customProgramCacheKey = () => trees.farMat.customProgramCacheKey(); return mat;      // the same program, with other numbers
 }
 
-export function woods({ txy, tz, th, tr, tk }, trees, mat, least) {
+function woods({ txy, tz, th, tr, tk }, trees, mat, least) {
   const out = [], turn = { frame: -1 };
   for (const list of squares(tk.length, (i) => txy[i * 2], (i) => txy[i * 2 + 1])) {
     list.sort((a, b) => th[b] - th[a]); const all = new Float32Array(list.length * 6); list.forEach((i, k) => all.set([txy[i * 2], txy[i * 2 + 1], tz[i] / 10, th[i] / 4, tr[i] / 10, tk[i]], k * 6));
-    const m = trees.tileMesh(all, COARSE, false), g = m.geometry, at = g.attributes.at_.array.slice(), dim = g.attributes.dim_.array.slice(), look = Array.from({ length: at.length / 4 }, (_, i) => at[i * 4 + 3] * COARSE); let bb;
+    const m = trees.tileMesh(all, COARSE), g = m.geometry, at = g.attributes.at_.array.slice(), dim = g.attributes.dim_.array.slice(), look = Array.from({ length: at.length / 4 }, (_, i) => at[i * 4 + 3] * COARSE); let bb;
     for (const l of trees.lots) if (l.m === m) { bb = l.box; trees.lots.delete(l); }      // the city puts its own trees in order; these are done below
     m.material = mat; out.push(queue(settle(m, m.position.x, -m.position.z, bb.expandByScalar(8)), { at, dim, look }, least, turn));
   }
@@ -196,7 +195,7 @@ function part(g, list) {
 }
 
 // takes the coarse land, its boxes and its lamps out of an area
-export function cut({ land, blocks }, [x0, y0, x1, y1]) {
+export function cut({ land, blocks, most }, [x0, y0, x1, y1]) {
   const within = (x, y) => x > x0 && x < x1 && y > y0 && y < y1, g = land.geometry, P = g.attributes.position, I = g.index, keep = [];
   for (let i = 0; i < I.count; i += 3) { const [a, b, c] = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (!within((P.getX(a) + P.getX(b) + P.getX(c)) / 3, -(P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3)) keep.push(a, b, c); }
   // What is left goes into four shapes, one to each side of the city: small enough for corner numbers of 2 bytes, and those behind you aren't drawn.
@@ -204,7 +203,8 @@ export function cut({ land, blocks }, [x0, y0, x1, y1]) {
   const parts = sides.filter((l) => l.length).map((l) => part(g, l)); land.geometry = parts[0]; land.frustumCulled = true; for (const p of parts.slice(1)) { const m = new THREE.Mesh(p, land.material); m.matrixAutoUpdate = false; land.add(m); } g.dispose();
   const thin = (geo, names, x, y) => { const n = geo.attributes[names[0]].count, left = []; for (let i = 0; i < n; i++) if (!within(x(i), y(i))) left.push(i); if (left.length < n) for (const k of names) { const a = geo.attributes[k], q = a.itemSize, to = new a.array.constructor(left.length * q); left.forEach((i, o) => { for (let e = 0; e < q; e++) to[o * q + e] = a.array[i * q + e]; }); geo.setAttribute(k, new a.constructor(to, q, a.normalized)); } return left; };
   for (const p of land.children) if (p.isPoints) { const a = p.geometry.attributes.position; thin(p.geometry, ['position', 'lamp'], (i) => a.getX(i), (i) => -a.getZ(i)); }
-  for (const m of [...blocks.children]) { const a = m.geometry.attributes.fa, u = m.userData, left = thin(m.geometry, ['fa', 'fs'], (i) => a.getX(i), (i) => -a.getZ(i)); if (left.length === a.count) continue; if (!left.length) { m.geometry.dispose(); blocks.remove(m); continue; } u.ranks = Int32Array.from(left, (i) => u.ranks[i]); u.look = Float64Array.from(left, (i) => u.look[i]); if (u.most !== undefined) u.most = Math.min(u.most, left.length); }
+  for (const m of [...blocks.children]) { const a = m.geometry.attributes.fa, u = m.userData, left = thin(m.geometry, ['fa', 'fs'], (i) => a.getX(i), (i) => -a.getZ(i)); if (left.length === a.count) continue; if (!left.length) { m.geometry.dispose(); blocks.remove(m); continue; } u.ranks = Int32Array.from(left, (i) => u.ranks[i]); if (u.look) u.look = Float64Array.from(left, (i) => u.look[i]); fit(m, blocks.userData.middle); }
+  if (blocks.userData.most !== undefined) most(blocks.userData.most);      // the houses have moved up in their lists, so where each list ends is asked again
 }
 
 // What a pilot meets there: the ground every 10 m, NOWHERE on open water, and how high things stand on it every 20 m

@@ -4,6 +4,7 @@
 // Whatever drives or walks towards it makes it rise in time, as a drone that looks around does. Leaves only slow it down, and the wires
 // of the buses let it through: nobody could steer between them. All positions in metres, x east, y north, z up.
 import { CAR_LENGTH, CAR_SIZE, CAR_TOP, carKind, isParked } from '../world/cars.js';
+import { radius, leader } from './trunks.js';
 import { SHAPES, VARIANTS } from '../world/trees.js';
 import { running } from '../world/railcar.js';
 import { LOW, topAt } from './rider.js';
@@ -39,13 +40,13 @@ export class Meets {
   // once a picture, before it flies. f: the drone. Boats get their shape and move on with tide(): the player, who else asks for it, stands still meanwhile
   look(f, dt) {
     this.g.city.decks?.tide?.(); const { x, y, z } = f, high = f.high() > HIGH; this.go = high ? [] : this.moving(x, y, z); if (Math.hypot(f.v[0], f.v[1]) < 16) this.skins?.update(x, y, z, dt); else this.skins?.shelves?.update(x, y, z);      // a landmark takes a moment to be built a second time: not while it races past
-    if (high) { this.still = this.leaves = []; this.at = null; return; } if (this.at && (this.wait -= dt) > 0 && Math.hypot(x - this.at[0], y - this.at[1]) < MOVED) return; this.wait = SOON; this.at = [x, y]; this.stand(x, y);
+    if (high) { this.still = this.leaves = []; this.at = null; return; } if (this.at && this.version === this.g.city.version && (this.wait -= dt) > 0 && Math.hypot(x - this.at[0], y - this.at[1]) < MOVED) return; this.version = this.g.city.version; this.wait = SOON; this.at = [x, y]; this.stand(x, y);
   }
   stand(x, y) {
     const { city } = this.g, still = this.still = [], leaves = this.leaves = [], near = (l, i, r = AROUND) => Math.abs(l[i] - x) < r && Math.abs(l[i + 1] - y) < r; for (const t of city.near(x, y, AROUND)) {
       for (let i = 0, o = t.objs || []; i < o.length; i += 5) { if (!near(o, i)) continue; const k = MORE[o[i + 4]] || LOW[o[i + 4]]; if (!k) continue; const [l, w, h, u = 0, v = 0] = k, a = o[i + 3], c = cos(a), s = sin(a); still.push(l === w ? post(o[i], o[i + 1], o[i + 2], l, h) : box(o[i] + c * u - s * v, o[i + 1] + s * u + c * v, o[i + 2], a, l, w, h, l * w > .5 ? CAR : POST)); }
       for (let i = 0, o = t.cars || []; i < o.length; i += 5) if (near(o, i) && isParked(o[i + 4], city.parked ?? 1)) { const k = carKind(o[i + 4]); still.push(vehicle(k, o[i], o[i + 1], o[i + 2], o[i + 3], t.tilt?.[i / 5])); }
-      for (let i = 0, o = t.trees || []; i < o.length; i += 6) { if (!near(o, i)) continue; const [, , z, h, r, k] = o.slice(i, i + 6), S = SHAPES[VARIANTS[this.g.trees?.variant?.(o[i], o[i + 1], k, h / r) ?? 0][0]]; still.push(post(o[i], o[i + 1], z, clamp(h * .016, .08, .55), h * .7, .4)); leaves.push([o[i], o[i + 1], z + h * (S.base + 1) / 2, r * .9, h * (1 - S.base) / 2 * .95]); }
+      for (let i = 0, o = t.trees || []; i < o.length; i += 6) { if (!near(o, i) || (!city.trees?.every && o[i + 5] & 64)) continue; const [, , z, h, r, k] = o.slice(i, i + 6), S = SHAPES[VARIANTS[this.g.trees?.variant?.(o[i], o[i + 1], k, h / r) ?? 0][0]]; const w = radius(h, r, k); if (w) still.push(post(o[i], o[i + 1], z, w, leader(h, r, k), .4)); leaves.push([o[i], o[i + 1], z + h * (S.base + 1) / 2, r * .9, h * (1 - S.base) / 2 * .95]); }
     }
   }
   moving(x, y, z) {

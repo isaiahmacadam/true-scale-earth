@@ -46,8 +46,8 @@ test('the wind can lift neither a leaf nor a petal inside, even beside a rooftop
   for (const [day, kind] of [[312, 2], [103, 7]]) {
     const { litter, fill, roof } = street(day, kind);
     const blows = () => runGLSL(some, {
-      uLitterAt: U.uLitterAt.value.toArray(), uLitter: 1, float: Number, textureSize: () => [256, litter.map.image.height],
-      texture: (_, [u, v]) => [0, 0, 0, litter.map.image.data[(Math.floor(v * litter.map.image.height) * 256 + Math.floor(u * 256)) * 4 + 3] / 255],
+      uLitterAt: U.uLitterAt.value.toArray(), uLitter: 1, float: Number, textureSize: () => [256, 1536],
+      texture: (_, [u, v]) => [0, 0, 0, litter.map.image.data[(Math.floor(v * 1536) * 256 + Math.floor(u * 256)) * 4 + 3] / 255],
       w_: [.75, -.75], uWind: [1, 0, 12, 0], gust: () => 1, h_: 2, seed: [0, 0, .0001, 0], mod: (a, b) => a % b,
     });
     fill(); assert.ok(blows() > 0, 'out in the wind on day ' + day);

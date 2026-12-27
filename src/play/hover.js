@@ -6,7 +6,8 @@
 //   pitch 1 tilt ahead, -1 tilt back    turn  round to that side       side   bank and slide to that side (Q and E)
 // The setting that turns the stick of the plane round (flip) is undone here: forward on the arrows is always forward.
 //   go    1 up, -1 down                 hard  the steepest bank        fast   much faster
-import { afloat, floor, frame, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
+import { trunks } from './trunks.js';
+import { afloat, floor, frame, nearbyTop, solid } from './contact.js'; import { VEHICLES } from './vehicles.js'; import { summit, thin } from './height.js';
 const G = 9.81, DEG = Math.PI / 180, STEP = 1 / 120, HOVER = .5, NOTCH = .08;      // where the throttle holds the height, and how wide that notch is
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), mix = (a, b, t) => a + (b - a) * t, smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -26,12 +27,15 @@ const feet = (r, f) => { const c = Math.cos(r.a), s = Math.sin(r.a); return SKID
 
 // Set down at a point, at rest. In the way of something, or with nothing flat there, it hovers above the place instead.
 export function settle(r, x, y, a, z) {
-  r.x = x; r.y = y; r.a = a; const f = lift(r), top = Math.max(r.sky.top(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); r.z = z ?? top; const g = feet(r, f).map((q) => q[0]), high = Math.max(...g), low = Math.min(...g);
-  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, top);
+  r.x = x; r.y = y; r.a = a; const f = lift(r), deck = r.sky.deck(x, y)?.[1] ?? -Infinity;
+  const roof = z == null ? r.city.roof?.(x, y, Infinity) : null, top = Math.max(r.sky.top(x, y), deck);
+  r.z = z ?? (Number.isFinite(roof) ? Math.max(roof, deck) : top);
+  const g = feet(r, f).map((q) => q[0]), high = Math.max(...g), low = Math.min(...g);
+  if (high - low < 1 && Math.abs(high - r.z) < 3 && room(r, x, y, high + .1, high)) { r.z = high; f.wet = afloat(r, x, y, r.z + .5); f.ground = f.wet === null; return f; } return air(r, f, Number.isFinite(roof) ? Math.max(roof, top) : top);
 }
 function air(r, f, from) { r.z = from + 6; while (!room(r, r.x, r.y, r.z) && r.z < from + 300) r.z += 4; f.up = true; f.ground = false; f.gas = HOVER; f.power = 1; f.hold = r.z; return f; }
 // nothing in the way of the body or the rotor here
-function room(r, x, y, z) { const c = Math.cos(r.a), s = Math.sin(r.a); return POINTS.every(([p, o, b]) => { const q = solid(r, x + c * p + s * o, y + s * p - c * o, z + b, [0, 0, 0]); return !q; }); }
+function room(r, x, y, z, base = z) { if (r.city.atWall?.(x, y, base)) return false; const c = Math.cos(r.a), s = Math.sin(r.a); return POINTS.every(([p, o, b]) => { const q = solid(r, x + c * p + s * o, y + s * p - c * o, z + b, [0, 0, 0]); return !q; }); }
 
 export function hover(r, dt, inp) {
   const f = r.fl?.heli ? r.fl : lift(r); r.lost = null; r.want = 0; r.note = null; r.left = Math.min(r.left + dt, .1); if (f.sprays.length > 24) f.sprays.length = 0;
@@ -105,6 +109,7 @@ function land(r, f) {
   const flat = Math.max(...legs.map((l) => l[0])) - Math.min(...legs.map((l) => l[0])) < 1.5, wet = afloat(r, r.x, r.y, r.z + .5); if (hit > .25) { r.landed = Math.max(r.landed || 0, clamp(hit * .55, .3, 3.2)); if (wet !== null) f.sprays.push([r.x, r.y, wet, clamp(hit / 9, .08, 1), f.vx, f.vy]); }
   if (hit > 3.2) { r.bump = Math.min(1, hit / 9); r.note = 'bump'; f.daze = Math.max(f.daze, smooth(4, 12, hit)); f.vz = hit * (wet !== null ? .12 : .28); f.bankV += clamp(-o * hit * .12, -2, 2); f.tipV += clamp(-p * hit * .05, -1.5, 1.5); return; }      // too hard: it hops and rocks
   if (!flat) { f.vz = 0; const c = Math.cos(r.a), s = Math.sin(r.a), l = Math.hypot(p, o); away(f, -(c * p + s * o) / l, -(s * p - c * o) / l); return; }      // one float on an edge: it slides off to the free side
+  if (r.city.atWall?.(r.x, r.y, r.z)) { f.vz = 0; return; }      // stay in the air until clear of the wall between the floats
   f.vz = 0; if (Math.abs(f.bank) > .35 || Math.abs(f.tip) > .35 || f.gas > HOVER + NOTCH) return; f.up = false; f.wet = wet; f.ground = wet === null; f.hold = null; f.gas = Math.min(f.gas, HOVER * .5);
 }
 
@@ -114,17 +119,36 @@ function away(f, x, y) { if (f.slip < .4) { f.sx = x; f.sy = y; } f.slip = 1.4; 
 // ---- running into things --------------------------------------------------------------------------------------------
 // The blades give and the body bounces: it is thrown back, rocks and turns, and a hard knock takes the rotor's strength for a
 // moment, so that it drops. Then it catches itself again, if there is height enough.
+// A trunk can slip between two samples on the rim. Test the whole disc at its tilt,
+// then the line along the body and tail. Use the same impact as a wall at that point.
+function timber(r, B) {
+  let hit = null;
+  for (const [x, y, top, base, w] of trunks(r, r.x, r.y, null, 16)) {
+    if (top <= r.z || base > r.z + 9) continue;
+    const dx = x - r.x, dy = y - r.y, U = B.U, F = B.F;
+    const h = (ROTOR.up - dx * U[0] - dy * U[1]) / U[2];
+    const blade = h + r.z >= base && h + r.z <= top && dx * dx + dy * dy + h * h <= (ROTOR.r + w) ** 2 + ROTOR.up ** 2;
+    const p = blade ? 0 : clamp(dx * F[0] + dy * F[1], -6.5, 2.2), b = blade ? ROTOR.up : p < -2 ? 2 : 1.3;
+    const a = F[0] * p + U[0] * b - dx, c = F[1] * p + U[1] * b - dy, z = r.z + F[2] * p + U[2] * b;
+    const l = Math.hypot(a, c), deep = w + (blade ? ROTOR.r : p < -2 ? .35 : 1) - l;
+    if (deep <= (hit?.deep ?? 0) || !blade && (z - 1 > top || z + 1 < base)) continue;
+    hit = { n: l ? [a / l, c / l, 0] : [1, 0, 0], deep, point: [p, 0, b, blade] };
+  }
+  return hit;
+}
 function touch(r, f, dt) {
-  const c = Math.cos(r.a), s = Math.sin(r.a); let high = -1e9; for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } if (r.z > high + 2) { f.stuck = 0; return; }
-  const B = frame(r.a, r.pitch, r.lean); let room_ = .16, any = false;
-  for (const [p, o, b, blade] of POINTS) {
-    const d = [0, 1, 2].map((i) => B.F[i] * p + B.R[i] * o + B.U[i] * b), u = [f.vx, f.vy, f.vz], q = solid(r, r.x + d[0], r.y + d[1], r.z + d[2], u); if (!q || (q.floor && blade && q.deep < .4)) continue;
+  const c = Math.cos(r.a), s = Math.sin(r.a); let high = nearbyTop(r); for (const [p, o] of [[0, 0], [5, 0], [-6.5, 0], [0, 5], [0, -5]]) { const x = r.x + c * p + s * o, y = r.y + s * p - c * o; high = Math.max(high, r.sky.broad(x, y), r.sky.deck(x, y)?.[1] ?? -1e9); } const B = frame(r.a, r.pitch, r.lean), tree = timber(r, B);
+  if (!tree && r.z > high + 2) { f.stuck = 0; return; }
+  let room_ = .16, any = false;
+  for (let i = tree ? -1 : 0; i < POINTS.length; i++) {
+    const [p, o, b, blade] = i < 0 ? tree.point : POINTS[i];
+    const d = [0, 1, 2].map((i) => B.F[i] * p + B.R[i] * o + B.U[i] * b), u = [f.vx, f.vy, f.vz], q = i < 0 ? tree : solid(r, r.x + d[0], r.y + d[1], r.z + d[2], u); if (!q || (q.floor && blade && q.deep < .4)) continue;
     if (q.tree) { const k = 1 - Math.min(1, dt * (blade ? .5 : 1.1)); f.vx *= k; f.vy *= k; f.vz *= 1 - (1 - k) * .3; f.bankV += Math.sin(r.dist * .8 + p) * .8 * dt * Math.min(6, Math.abs(r.v)); r.scrape = Math.max(r.scrape, Math.min(.4, Math.abs(r.v) / 12)); continue; }      // leaves and twigs
     any ||= !blade; const n = q.n; if (n[2] > .7) { const l = Math.hypot(p, o); away(f, -(c * p + s * o) / l, -(s * p - c * o) / l); } const into = u[0] * n[0] + u[1] * n[1] + u[2] * n[2]; if (into < 0) {
       const J = -into * (1 + (into < -1 ? .32 - .18 * smooth(6, 25, -into) : .1)), nF = n[0] * c + n[1] * s, nR = n[0] * s - n[1] * c; f.vx += n[0] * J; f.vy += n[1] * J; f.vz += n[2] * J; const rub = 1 - Math.min(.3, J * .02); f.vx *= rub; f.vy *= rub;
       f.turn = clamp(f.turn + (d[0] * n[1] - d[1] * n[0]) * J * .035, -3.2, 3.2); f.bankV = clamp(f.bankV + nR * J * .22, -3.4, 3.4); f.tipV = clamp(f.tipV + nF * J * .16, -2.6, 2.6); if (-into > 1) { f.hold = null; r.bump = Math.min(1, Math.max(r.bump, -into / 9)); r.landed = Math.max(r.landed || 0, Math.min(3, -into * .25)); if (-into > 3) r.note = 'bump'; f.daze = Math.max(f.daze, 1.5 * smooth(6, 24, -into)); }
     }
-    const e = Math.min(q.deep * .3, .12, room_); room_ -= e; r.x += n[0] * e; r.y += n[1] * e; r.z += n[2] * e;
+    const e = q.wall ? q.deep : Math.min(q.deep * .3, .12, room_); if (!q.wall) room_ -= e; r.x += n[0] * e; r.y += n[1] * e; r.z += n[2] * e;
   }
   f.stuck = any ? f.stuck + dt : Math.max(0, f.stuck - dt * 2); if (f.stuck > 5) free(r);
 }
@@ -149,6 +173,7 @@ export function climbOut(r) {
   const f = r.fl; if (!f || f.up || Math.abs(r.v) > 1.5) return false; const q = r.stall('helicopter'), h = q.home, here = { x: r.x, y: r.y, a: r.a, z: r.z, ground: f.wet === null, ...(f.wet !== null && { wet: true }) }, own = h && Math.hypot(h.x - r.x, h.y - r.y) < 5 && Math.abs(h.z - r.z) < 1;
   for (const d of f.wet === null ? [2.6, 3.4, 4.5, 6] : [3, 5, 7, 9, 12, 15, 19, 24, 30, 36]) for (let k = 0; k < 16; k++) {
     const a = r.a + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 8 + Math.PI / 2, x = r.x + Math.cos(a) * d, y = r.y + Math.sin(a) * d; if (!r.sky.inCity(x, y) || afloat(r, x, y, r.z + 1) !== null) continue; const z = floor(r, x, y, r.z + (f.wet === null ? .8 : 2.4)); if (z > r.t.surface(x, y, z + .3) + 1 && r.city.roof && !(Math.abs(r.city.roof(x, y, z + 1) - z) < 1.1)) continue; if (Math.abs(z - r.z) > (f.wet === null ? 1 : 4) || z < r.sky.sea + .3 || (f.wet === null && solid(r, x, y, z + 1, [0, 0, 0]) && !r.sky.hard(x, y))) continue;
+    if (r.city.atWall?.(x, y, z)) continue;
     q.left = own ? null : here; r.walk = true; r.place(x, y, [x + Math.cos(a), y + Math.sin(a)], z); if (z > r.z + 1) { r.z = z; r.on = true; } return true;      // on a roof the walker stands on top of something
   } return false;
 }

@@ -2,7 +2,7 @@
 // The seaplanes at the docks: each can be boarded from the planks beside it, gets out to open water, and goes back to its place.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Garage } from '../src/play/garage.js'; import { Planes } from '../src/play/planes.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { board, docked, float } from '../src/play/flight.js'; import { around } from './world.js'; import { KEYS } from './bay.js';
+import { Garage, grounded } from '../src/play/garage.js'; import { Planes } from '../src/play/planes.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js'; import { board, docked, float } from '../src/play/flight.js'; import { around } from './world.js'; import { KEYS } from './bay.js';
 
 const W = await around({ x: 270, y: 670 }, ['convention-centre-grounds', 'harbour-flight-centre', 'convention-centre-west']), { T, city, sky, berth, planes, spare } = W;
 const rides = () => Object.fromEntries(Object.keys(VEHICLES).map((k) => [k, { g: {}, pose() {}, ...(VEHICLES[k].leave ? { stays: true, tone: 'own', paint(c) { this.coat = c; }, moor(b) { this.at = b; } } : {}) }]));
@@ -25,3 +25,5 @@ test('the berth is never empty for long, and the planes are solid', () => {
 test('one that is left at another shore is still there, and taking a different one sends it home', () => {
   const { r, g, all } = visit(), [p, q] = [all.list[0], all.list.at(-1)]; stand(r, beside(p)); g.next(); all.sync(); const first = r.tail; r.moored = { x: -300, y: 1000, a: 0 }; g.last = g.land; r.spec = VEHICLES.bike; r.walk = true; all.sync(); assert.equal(first.on, false); stand(r, beside(q)); g.next(); all.sync(); assert.ok(first.on && r.tail !== first && !r.tail.on);
 });
+const reaches = (r, g, all) => { g.flies = () => !grounded({ rider: r, garage: g }); const seen = []; for (let i = 0; i < 8 && (all.sync(), g.coming()) !== 'drone'; i++) { all.sync(); g.offer(); seen.push(g.next()); all.sync(); } assert.equal(g.coming(), 'drone', seen.join(', ')); return seen; };
+test('beside every plane one button pressed again and again boards it once and comes to the drone', () => { for (const [i, p] of planes.entries()) { const { r, g, all } = visit(); stand(r, beside(p)); all.sync(); const seen = reaches(r, g, all); assert.equal(seen.filter((k) => k === 'seaplane').length, 1, `plane ${i + 1}: ${seen.join(', ')}`); } });

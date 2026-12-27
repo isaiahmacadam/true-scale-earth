@@ -2,6 +2,7 @@
 // How people move: every movement is worked out here once and stored as a table of bones, which the graphics card reads back.
 // A figure is 1.72 m tall, looks along +x, its right hand is at +z, y is up. All angles are in radians. Own design, made from the
 // usual shape of a human step: the standing foot stays where it is on the ground, so nobody slides.
+import { whole } from '../core/bits.js';
 export const BONES = ['pelvis', 'spine', 'chest', 'neck', 'head', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'thighL', 'shinL', 'footL', 'thighR', 'shinR', 'footR'];
 // where each joint sits when the figure stands straight with its arms down: [x, y, z]
 export const JOINT = [[0, .95, 0], [-.005, 1.04, 0], [-.01, 1.20, 0], [-.012, 1.445, 0], [.004, 1.52, 0], [-.012, 1.392, -.178], [-.012, 1.105, -.196], [-.006, .858, -.200], [-.012, 1.392, .178], [-.012, 1.105, .196], [-.006, .858, .200],
@@ -57,9 +58,13 @@ function stand(t, { shift = .02, turn: tw = .05, slow = 1 } = {}) {
   for (const [side, k] of [['R', 1], ['L', -1]]) { const [h, n, a] = reach(k > 0 ? .015 : -.02, .08 - JOINT[11][1] - q.at[1], 0, 0); q['thigh' + side] = [-s * 1.05 - k * .035 + s * 1.6, -k * .12, h]; q['shin' + side] = [0, 0, n]; q['foot' + side] = [k * .03, 0, a]; q['arm' + side] = [-k * .10, 0, -.03 + br]; q['fore' + side] = [0, -k * .2, .22]; q['hand' + side] = [0, 0, .08]; }
   return q;
 }
-function seated(t, { hip = -.47, knee = 1.45, thigh = 1.48, recline = .10 } = {}) {
+// Sitting on a seat: its surface is SEAT above where the figure is put, and the ground is at 0. What rests on it is the skin and not the joint
+// inside, which lies FLESH higher. Whoever puts somebody on another seat moves them by the difference, and their feet find the ground
+// (world/person-table.js, life/footwork.js).
+export const SEAT = .47, FLESH = .068;
+function seated(t, { hip = SEAT + FLESH - JOINT[11][1], recline = .10, fwd = .40, hand = -.1 } = {}) {
   const br = .012 * sin(TAU * t * 2), q = { at: [0, hip, 0], pelvis: [0, 0, recline], spine: [0, 0, -.06], chest: [0, .03 * sin(TAU * t), -.10 + br], neck: [0, 0, 0], head: [0, .16 * sin(TAU * t + 1), .02 * sin(TAU * t * 2)] };
-  for (const [side, k] of [['R', 1], ['L', -1]]) { q['thigh' + side] = [-k * .03, -k * .09, thigh - recline]; q['shin' + side] = [0, 0, -knee]; q['foot' + side] = [0, 0, knee - thigh]; q['arm' + side] = [-k * .10, k * .15, .42]; q['fore' + side] = [0, k * .55, .78]; q['hand' + side] = [0, 0, -.1]; }
+  const [h, n, a] = reach(fwd, .08 - JOINT[11][1] - hip, 0, recline); for (const [side, k] of [['R', 1], ['L', -1]]) { q['thigh' + side] = [-k * .03, -k * .09, h]; q['shin' + side] = [0, 0, n]; q['foot' + side] = [0, 0, a]; q['arm' + side] = [-k * .10, k * .15, .42]; q['fore' + side] = [0, k * .55, .78]; q['hand' + side] = [0, 0, hand]; }
   return q;
 }
 // what the arms do on top of it
@@ -70,6 +75,9 @@ const LEAD = (q, t) => { q.armL = [.08, 0, .22 + .05 * sin(TAU * t * 2)]; q.fore
 const CARRY = (q, t) => { q.armL = [.13, 0, .03 + .05 * sin(TAU * t)]; q.foreL = [0, 0, .10]; return q; };
 const CUP = (q) => { q.armR = [-.10, .10, .28]; q.foreR = [0, .30, 1.45]; q.handR = [0, 0, .05]; return q; };
 const TALK = (q, t, k) => { const a = sin(TAU * t + k), b = sin(TAU * t * 2 + k * 2), c = max(0, a); q.armR = [-.16 - .10 * c, .12, .12 + .42 * c]; q.foreR = [0, .25 + .35 * b * c, .5 + 1.0 * c]; q.handR = [.2 * b * c, 0, .1 + .25 * b * c]; q.armL = [.14, -.1, .10 + .20 * max(0, -a)]; q.foreL = [0, -.3, .4 + .7 * max(0, -a)]; q.head = [.05 * b, .16 * a, .05 * b]; return q; };
+const FLAT = { hand: .28 };      // on a seat the hands lie along the thighs
+// the same on a seat: the hands come up from the lap and go back to it
+const TOLL = (q, t) => { const a = sin(TAU * t + .8), b = sin(TAU * t * 2 + 1.6); for (const [s, k] of [['R', 1], ['L', -1]]) { const w = ease(max(0, a * k)), to = [[-k * (.26 + .08 * b * w), k * .12, .54], [0, k * (.25 + .35 * b * w), 1.5], [.2 * b * w, 0, .1 + .25 * b * w]]; ['arm', 'fore', 'hand'].forEach((n, i) => { q[n + s] = q[n + s].map((v, e) => mix(v, to[i][e], w)); }); } q.head = [0, -.35 + .1 * sin(TAU * t), .03 * sin(TAU * t * 2)]; return q; };
 const POCKETS = (q) => { for (const [s, k] of [['R', 1], ['L', -1]]) { q['arm' + s] = [-k * .20, 0, -.16]; q['fore' + s] = [k * .12, k * .35, .62]; q['hand' + s] = [0, 0, .1]; } return q; };
 const WAVE = (q, t) => { q.armR = [-.55, 0, 1.15]; q.foreR = [-.22 + .32 * sin(TAU * t * 3), .2, 1.75]; q.handR = [.15 * sin(TAU * t * 3 + .6), 0, 0]; q.head = [.04, 0, .03]; return q; };
 // a gull after somebody's lunch: both arms up and waving, and what is left held close with the other arm over it
@@ -128,22 +136,23 @@ const SPOT = (t) => {
 // out of breath: bent over with the hands on the knees
 const WINDED = (q, t) => { const br = sin(TAU * t * 2); bent(q, .15 + .008 * br, .92 + .03 * br); for (const s of ['R', 'L']) arm(q, s, [.02, 0, .90 + .03 * br], [.05, .16]); q.neck = [0, 0, .12]; q.head = [0, .05 * sin(TAU * t), .10 + .05 * br]; return q; };
 
-// Every movement: how long the loop takes standing still (s), or how far it carries (m), and what it looks like at a moment t of 0 to 1.
-const walk = (kind, over) => ({ far: GAIT[kind].far, pose: (t) => over ? over(stride(kind, t), t) : stride(kind, t) }), still = (secs, pose) => ({ secs, pose });
+// Every movement: how long the loop takes standing still (s), or how far it carries (m), and what it looks like at a moment t of 0 to 1. `seat`: it
+// rests on a seat, whose surface is SEAT above where the figure is put.
+const walk = (kind, over) => ({ far: GAIT[kind].far, pose: (t) => over ? over(stride(kind, t), t) : stride(kind, t) }), still = (secs, pose) => ({ secs, pose }), seat = (secs, pose) => ({ secs, pose, seat: true });
 export const CLIPS = {
   walk: walk('walk'), brisk: walk('brisk'), slow: walk('slow'), jog: walk('jog'), trot: walk('trot'), easy: walk('easy'), neat: walk('neat'), broad: walk('broad'), easyPockets: walk('easy', (q) => POCKETS(q)), walkPhone: walk('walk', PHONE), walkUmbrella: walk('walk', UMBRELLA), walkPush: walk('walk', PUSH), slowPush: walk('slow', PUSH), walkLead: walk('walk', LEAD), walkCarry: walk('walk', CARRY), walkCup: walk('walk', CUP), walkPockets: walk('walk', POCKETS), slowCane: walk('slow', CANE), slowUmbrella: walk('slow', UMBRELLA),
   stand: still(9, (t) => stand(t)), standPhone: still(8, (t) => PHONE(stand(t, { shift: .014 }), t)), standUmbrella: still(9, (t) => UMBRELLA(stand(t, { shift: .014 }))), standPockets: still(10, (t) => POCKETS(stand(t))), standCup: still(9, (t) => CUP(stand(t))), standPush: still(9, (t) => PUSH(stand(t, { shift: .01 }))), standLead: still(8, (t) => LEAD(stand(t), t)),
   talk: still(5.2, (t) => TALK(stand(t), t, 0)), talkMore: still(6.4, (t) => TALK(stand(t, { shift: .012 }), t, 1.9)), listen: still(7, (t) => { const q = stand(t, { turn: .02 }); q.head = [.03 * sin(TAU * t), .05 * sin(TAU * t), .02 + .07 * max(0, sin(TAU * t * 3)) * max(0, sin(TAU * t))]; return q; }),
   shoo: still(.9, (t) => SHOO(stand(t, { shift: .012 }), t)), guard: still(1.4, (t) => GUARD(stand(t, { shift: .008 }), t)),
   wave: still(1.9, (t) => WAVE(stand(t, { shift: .005 }), t)), sweep: still(2.6, (t) => SWEEP(stand(t, { shift: .03 }), t)),
-  sit: still(9, (t) => seated(t)), sitPhone: still(8, (t) => { const q = PHONE(seated(t), t); q.armR = [-.12, .2, .55]; return q; }), sitTalk: still(5.6, (t) => { const q = seated(t), g = TALK({}, t, .8); return { ...q, armR: g.armR, foreR: g.foreR, handR: g.handR, head: [0, -.35 + .1 * sin(TAU * t), .03 * sin(TAU * t * 2)] }; }),
+  sit: seat(9, (t) => seated(t, FLAT)), sitPhone: seat(8, (t) => { const q = PHONE(seated(t, FLAT), t); q.armR = [-.12, .2, .55]; return q; }), sitTalk: seat(5.6, (t) => TOLL(seated(t, FLAT), t)),
   strum: still(1.25, (t) => STRUM(stand(t, { shift: .018 }), t)), strumRest: still(6, (t) => { const q = STRUM(stand(t), .1); q.head = [0, .15 * sin(TAU * t), .06 + .05 * sin(TAU * t * 2)]; return q; }), clap: still(.42, (t) => CLAP(stand(0), t)), ready: still(2.2, (t) => READY(stand(t), t)),
   throwDisc: still(1.1, (t) => THROW(stand(0), t)), take: still(1.5, (t) => TAKE(stand(0), t)), bump: still(.8, (t) => BUMP(stand(0), t)), set: still(.8, (t) => SET(stand(0), t)), spike: still(1.0, (t) => SPIKE(stand(0), t)),
   sunbathe: still(9, (t) => BACK(stand(0), t, 0)), sunbatheKnee: still(10, (t) => BACK(stand(0), t, 1)), book: still(11, (t) => FRONT(stand(0), t)), sandSit: still(11, (t) => SAND(stand(0), t, false)), sandKnees: still(9, (t) => SAND(stand(0), t, true)), dig: still(1.5, (t) => DIG(stand(0), t)),
   crawl: { far: 1.55, pose: CRAWL }, breast: { far: 1.15, pose: BREAST }, tread: still(3.4, TREAD), splash: still(.95, (t) => SPLASH(stand(0), t)), hop: still(.62, (t) => HOP(stand(0), t)), jogSpot: { ...still(.74, SPOT), spot: true }, jogSpotUmbrella: { ...still(.74, (t) => UMBRELLA(SPOT(t))), spot: true }, trotUmbrella: walk('trot', UMBRELLA), jogUmbrella: walk('jog', UMBRELLA), winded: still(3.2, (t) => WINDED(stand(0), t)),
   picnic: still(9, (t) => CROSS({}, t)), picnicTalk: still(5.2, (t) => TOLD(CROSS({}, t), t)), picnicEat: still(7, (t) => NIBBLE(CROSS({}, t), t)), picnicSip: still(6, (t) => SIP(CROSS({}, t), t)), picnicLaugh: still(1.9, (t) => LAUGH(CROSS({}, t), t)), picnicProp: still(10, (t) => PROP(CROSS({}, t), t)), picnicTake: still(1.8, (t) => { const w = through(t, [[0, 0], [.4, 1], [.55, 1], [1, 0]]); return arm(CROSS({}, 0, w), 'R', [mix(-.40, .03, w), mix(.06, .23, w), mix(.23, 1.69, w)], [mix(.39, 0, w), mix(2.04, .05, w)]); }),
   picnicShoo: still(.9, (t) => SHOO(CROSS({}, t), t)), picnicGuard: still(1.4, (t) => COVER(CROSS({}, t, 1), t)), chase: walk('jog', SHOO),
-  floor: still(10, (t) => FLOOR(seated(t, { hip: -.83 }), t)), floorTalk: still(5.4, (t) => { const q = FLOOR(seated(t, { hip: -.83 }), t), c = max(0, sin(TAU * t + .4)), b = sin(TAU * t * 3); q.armR = [mix(-.12, -.34, c), mix(.1, .25, c), mix(1.16, .70, c)]; q.foreR = [0, mix(.5, .3 + .3 * b, c), mix(.22, 1.55, c)]; q.handR = [.2 * b * c, 0, .15 * c]; q.head = [.04 * b, .14 * sin(TAU * t), .05 * sin(TAU * t * 2)]; return q; }), chair: { far: 1.1, pose: (t) => { const q = seated(t, { hip: -.42, thigh: 1.40, knee: 1.15, recline: .06 }), a = sin(TAU * t); for (const [s, k] of [['R', 1], ['L', -1]]) { q['arm' + s] = [-k * .28, 0, -.25 + .45 * a]; q['fore' + s] = [k * .10, 0, .95 - .3 * a]; } q.head = [0, 0, .04]; return q; } }, chairStill: still(9, (t) => seated(t, { hip: -.42, thigh: 1.40, knee: 1.15, recline: .06 })),
+  floor: still(10, (t) => FLOOR(seated(t, { hip: -.83 }), t)), floorTalk: still(5.4, (t) => { const q = FLOOR(seated(t, { hip: -.83 }), t), c = max(0, sin(TAU * t + .4)), b = sin(TAU * t * 3); q.armR = [mix(-.12, -.34, c), mix(.1, .25, c), mix(1.16, .70, c)]; q.foreR = [0, mix(.5, .3 + .3 * b, c), mix(.22, 1.55, c)]; q.handR = [.2 * b * c, 0, .15 * c]; q.head = [.04 * b, .14 * sin(TAU * t), .05 * sin(TAU * t * 2)]; return q; }), chair: { far: 1.1, pose: (t) => { const q = seated(t, { hip: -.42, recline: .06, fwd: .50 }), a = sin(TAU * t); for (const [s, k] of [['R', 1], ['L', -1]]) { q['arm' + s] = [-k * .28, 0, -.25 + .45 * a]; q['fore' + s] = [k * .10, 0, .95 - .3 * a]; } q.head = [0, 0, .04]; return q; } }, chairStill: still(9, (t) => seated(t, { hip: -.42, recline: .06, fwd: .50 })),
 };
 export const NAMES = Object.keys(CLIPS); export const ROW = Object.fromEntries(NAMES.map((n, i) => [n, i * ROWS]));
 
@@ -155,8 +164,10 @@ export function bones(q) {
   }); return out;
 }
 // For the graphics card: a row for each frame, three groups of four numbers for each bone: x' = r (x - joint) + p
+// With a pause after each movement, see core/bits.js; whoever asks for the numbers `d` before it is done gets all of them at once.
 export function table() {
-  const w = BONES.length * 3, h = NAMES.length * ROWS, d = new Float32Array(w * h * 4);
-  NAMES.forEach((name, c) => { for (let f = 0; f < ROWS; f++) bones(CLIPS[name].pose(f % FRAMES / FRAMES)).forEach(({ r, p }, b) => { const j = JOINT[b]; for (let k = 0; k < 3; k++) { const o = (((c * ROWS + f) * w) + b * 3 + k) * 4; for (let e = 0; e < 3; e++) d[o + e] = r[k * 3 + e]; d[o + 3] = p[k] - (r[k * 3] * j[0] + r[k * 3 + 1] * j[1] + r[k * 3 + 2] * j[2]); } }); });
-  return { w, h, d };
+  const w = BONES.length * 3, h = NAMES.length * ROWS, d = new Float32Array(w * h * 4), work = moves(d, w); let left = work; return { w, h, work, get d() { if (left) { whole(left); left = null; } return d; } };
+}
+function* moves(d, w) {
+  for (const [c, name] of NAMES.entries()) { for (let f = 0; f < ROWS; f++) bones(CLIPS[name].pose(f % FRAMES / FRAMES)).forEach(({ r, p }, b) => { const j = JOINT[b]; for (let k = 0; k < 3; k++) { const o = (((c * ROWS + f) * w) + b * 3 + k) * 4; for (let e = 0; e < 3; e++) d[o + e] = r[k * 3 + e]; d[o + 3] = p[k] - (r[k * 3] * j[0] + r[k * 3 + 1] * j[1] + r[k * 3 + 2] * j[2]); } }); yield; }
 }

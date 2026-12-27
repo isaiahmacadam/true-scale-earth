@@ -6,11 +6,8 @@ import { Land, inside } from './land.js';
 import { Crags } from './profile.js';
 import { turned } from '../core/corner.js';
 import { BAY, BELOW, STYLE, paintOf } from './styles.js';
-import { shine } from './shine.js';
-import { blockOf, tipsOf } from './box.js';
 import { EAVES, pitched, shingles } from './pitched.js';
 import { BOX, backed, canopies, homesOf, porches, rail, runs, unblocked, wholeWall } from './homes.js';
-import { trimmed } from './ledges.js';
 import * as COLUMNS from './columns.js';
 
 const fetchParts = async () => { [FRONT, LESS, SEAMS, PAINT] = await Promise.all([FRONT || import('./shopfronts.js'), LESS || import('./coarse.js'), SEAMS || import('./seams.js'), PAINT || import('./markings.js')]); }; let FRONT = null, LESS = null, SEAMS = null, PAINT = null;      // the shop fronts, what makes the ground simpler and all shapes small, and the edges of lawns and docks with what lies underfoot, curb ramps and the tops of terrace walls: parts of the program of their own
@@ -33,7 +30,7 @@ class Grow {                                          // growable typed array
   done() { return this.a.slice(0, this.n); }
 }
 
-function buildGround(d, ox, oy, exact) {
+function buildGround(d, ox, oy, exact, fineGrass) {
   const P = new Grow(Float32Array, 65536), N = new Grow(Int8Array, 65536), A = new Grow(Uint8Array, 65536), I = new Grow(Uint32Array, 65536);
   const nv = () => P.n / 3;
   const gz = (x, y) => T.level(ox + x, oy + y), bed = (x, y) => T.ground(ox + x, oy + y);      // the land, and what lies below a bridge: land or seabed
@@ -62,14 +59,29 @@ function buildGround(d, ox, oy, exact) {
     same(from); const flat = [], loose = [], fine = []; cut(I.a.slice(from, I.n), FAR, flat, loose, z, lift, normal); add(mid, flat); add(mid, loose);
     if (exact) cut(loose, FINE, fine, fine, z, lift, normal); I.n = from; add(I, flat); add(I, fine); kept = I.n;
   };
+  // Where the tile ends the next one draws the same edge, and neither knows how the other is cut. So the line there comes from the land alone, whatever surfaces end at it
+  // and however exact the ground is wanted: it bends every 8 m, and in between until it lies within 2 cm of the land, every few centimetres at a low wall. Both sides are cut at its bends, and every corner lies on it. Bridges and terraces have the same corners on both sides already: there an edge is only cut as finely from the start.
+  const rims = [], bends = (s, c) => rims[s * 50 + c] ||= (() => {
+    const h = (t) => s < 2 ? gz(s * 400, t) : gz(t, s * 400 - 800), o = [[c * 8, h(c * 8)]], go = (a, p, b, q) => { const m = (a + b) / 2, n = Math.max(4, 2 * (b - a)); let off = 0; for (let i = 1; i < n; i++) off = Math.max(off, Math.abs(h(a + (b - a) * i / n) - p - (q - p) * i / n)); if (off > FINE && b - a > .04) { const z = h(m); go(a, p, m, z); go(m, z, b, q); } else o.push([b, q]); };
+    go(...o[0], c * 8 + 8, h(c * 8 + 8)); return o;
+  })();
+  // which side of the tile an edge lies on, west, east, south or north, or -1. One corner alone can be asked for too
+  const sideOf = (ax, ay, bx = ax, by = ay) => ax === bx && (ax === 0 || ax === 400) ? ax / 400 : ay === by && (ay === 0 || ay === 400) ? 2 + ay / 400 : -1;
+  const top = (x, y) => { const s = sideOf(x, y); if (s < 0) return gz(x, y); const t = s < 2 ? y : x, o = bends(s, Math.min(49, t / 8 | 0)), k = Math.max(1, o.findIndex((e) => e[0] >= t)), [a, p] = o[k - 1], [b, q] = o[k]; return p + (q - p) * (t - a) / (b - a); };
+  // the bend nearest to the middle of such an edge, as a place, or null where it has none
+  const bend = (s, ax, ay, bx, by) => {
+    const [a, b] = (s < 2 ? [ay, by] : [ax, bx]).sort((p, q) => p - q), far = (t) => Math.abs(t - (a + b) / 2); let best = null;
+    for (let c = a / 8 | 0; c * 8 < b; c++) for (const [t] of bends(s, c)) if (t > a + .001 && t < b - .001 && (best === null || far(t) < far(best))) best = t; return best === null ? null : s < 2 ? [ax, best] : [best, ay];
+  };
   // splits triangles with an edge that is further off than `most`; what is left goes to `flat` (within 2 cm) or to `loose`
   const cut = (todo, most, flat, loose, z, lift, normal) => {
     for (let level = 0; todo.length; level++) {
       const half = new Map(), next = [], m = (a, b) => {       // the new corner halfway, or -1 when the edge is within 2 cm, or -2
-        const k = key(a, b); let r = half.get(k); if (r !== undefined) return r; r = -1; const ax = P.a[a * 3], ay = -P.a[a * 3 + 2], bx = P.a[b * 3], by = -P.a[b * 3 + 2];
+        const k = key(a, b); let r = half.get(k); if (r !== undefined) return r; r = -1; const ax = P.a[a * 3], ay = -P.a[a * 3 + 2], bx = P.a[b * 3], by = -P.a[b * 3 + 2], side = sideOf(ax, ay, bx, by);
+        if (side >= 0 && z === gz) { const at = bend(side, ax, ay, bx, by); if (at) { r = nv(); vert(...at, top(...at) + lift(A.a[a * 4]), ...normal(...at), A.a[a * 4], turn(a)); } half.set(k, r); return r; }
         if ((ax - bx) ** 2 + (ay - by) ** 2 > 1) { const x = (ax + bx) / 2, y = (ay + by) / 2, l = lift(A.a[a * 4]), h = z(x, y) + l, za = P.a[a * 3 + 1], zb = P.a[b * 3 + 1], at = (t) => z(ax + (bx - ax) * t, ay + (by - ay) * t) + l - za - (zb - za) * t;
           const sag = h - (za + zb) / 2, long = (ax - bx) ** 2 + (ay - by) ** 2; let off = Math.abs(sag), low = 0; if (long > 4) { const q = at(.25), w = at(.75); off = Math.max(off, .4 * Math.abs(q), .4 * Math.abs(w)); if (long >= 9) low = Math.max(sag, q, w); }      // a cliff can cross the middle of an edge at just the right height, so its quarters are looked at too
-          const edge = hard.has(k), soft = edge || off > FINE && laid(ax, ay, bx, by) ? 0 : SOFT.get(A.a[a * 4]) || 0, fine = !soft ? FINE : sag < 0 && soft >= .05 ? soft * 1.3 : soft, groove = soft && low > Math.max(FINE, .25 / Math.sqrt(long)); if ((off > Math.max(most, fine) || groove && most <= FINE) && level < (groove && most <= FINE ? 7 : 4)) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], turn(a)); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine || groove) r = -2; } half.set(k, r); return r;
+          const edge = hard.has(k), soft = edge || off > FINE && laid(ax, ay, bx, by) ? 0 : SOFT.get(A.a[a * 4]) || 0, fine = !soft ? FINE : sag < 0 && soft >= .05 ? soft * 1.3 : soft, groove = soft && low > Math.max(FINE, .25 / Math.sqrt(long)); if ((off > Math.max(side < 0 ? most : FINE, fine) || groove && most <= FINE) && level < (groove && most <= FINE ? 7 : 4)) { r = nv(); vert(x, y, h, ...normal(x, y), A.a[a * 4], turn(a)); if (edge) { hard.add(key(a, r)); hard.add(key(b, r)); } } else if (off > fine || groove) r = -2; } half.set(k, r); return r;
       };
       for (let q = 0; q < todo.length; q += 3) {
         const a = todo[q], b = todo[q + 1], c = todo[q + 2], ab = m(a, b), bc = m(b, c), ca = m(c, a), n = (ab >= 0) + (bc >= 0) + (ca >= 0);
@@ -85,7 +97,7 @@ function buildGround(d, ox, oy, exact) {
   for (let j = 0; j < 50; j++) for (let i = 0; i < 50; i++) {
     const m = d.cells[j * 50 + i]; if (m === 255) continue;
     const b = nv(), a = way(m, i * 8 + 4, j * 8 + 4), l = lift(m);
-    for (const [x, y] of [[i * 8, j * 8], [i * 8 + 8, j * 8], [i * 8 + 8, j * 8 + 8], [i * 8, j * 8 + 8]]) vert(x, y, gz(x, y) + l, ...slope(x, y), m, a);
+    for (const [x, y] of [[i * 8, j * 8], [i * 8 + 8, j * 8], [i * 8 + 8, j * 8 + 8], [i * 8, j * 8 + 8]]) vert(x, y, top(x, y) + l, ...slope(x, y), m, a);
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
   // cells cut by an edge
@@ -97,7 +109,7 @@ function buildGround(d, ox, oy, exact) {
       const e = d.gi[i0 + q], f = d.gi[i0 + q + 1], g = d.gi[i0 + q + 2], V = d.gv, mx = (V[v0 + e * 2] + V[v0 + f * 2] + V[v0 + g * 2]) / 300, my = (V[v0 + e * 2 + 1] + V[v0 + f * 2 + 1] + V[v0 + g * 2 + 1]) / 300;
       const a = way(m, mx, my); if (cx[e] < 0) cx[e] = a; if (cx[f] < 0) cx[f] = a; if (cx[g] < 0) cx[g] = a;
     }
-    for (let q = 0; q < n; q++) { const x = d.gv[v0 + q * 2] / 100, y = d.gv[v0 + q * 2 + 1] / 100; vert(x, y, gz(x, y) + l, ...slope(x, y), m, Math.max(0, cx[q])); }
+    for (let q = 0; q < n; q++) { const x = d.gv[v0 + q * 2] / 100, y = d.gv[v0 + q * 2 + 1] / 100; vert(x, y, top(x, y) + l, ...slope(x, y), m, Math.max(0, cx[q])); }
     I.need(d.gni[k]); for (let q = 0; q < d.gni[k]; q++) I.a[I.n++] = b + d.gi[i0 + q];
     v0 += n * 2; i0 += d.gni[k];
   }
@@ -177,12 +189,7 @@ function buildGround(d, ox, oy, exact) {
     wall(p, () => -4, (x, y) => gz(x, y) + KERB, M.granite, true);
     // stones cap the wall, but not where a lawn runs out to the boulders of a natural shore: there the turf ends by itself
     const a = p, b = right(p, .3), inland = right(p, 1), grown = (i) => { const [x, y] = inland[i], k = Math.floor(y * 2) * 800 + Math.floor(x * 2); return x > 0 && y > 0 && x < 400 && y < 400 && soft[k >> 3] >> (k & 7) & 1 && boulders.some(([u, v]) => Math.hypot(u - p[i][0], v - p[i][1]) < 7); };
-    for (let i = 1; i < p.length; i++) if (!(exact && grown(i - 1) && grown(i))) {
-      // The second and fourth corners of this strip overhang the wall by 30 cm.
-      const first = nv();
-      strip([a[i - 1], a[i]], [b[i - 1], b[i]], (x, y) => gz(x, y) + KERB + .01, M.granite, 0);
-      if (exact) (I.shoreCaps ??= new Map()).set(first + 1, first + 3);
-    }
+    for (let i = 1; i < p.length; i++) if (!(exact && grown(i - 1) && grown(i))) strip([a[i - 1], a[i]], [b[i - 1], b[i]], (x, y) => gz(x, y) + KERB + .01, M.granite, 0);
   });
 
   // bridge decks
@@ -356,7 +363,10 @@ function buildGround(d, ox, oy, exact) {
   }
   const strokes = exact && PAINT.markings(d, gz, (x, y) => T.deck(ox + x, oy + y));
   same(I.n);
-  const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null]; if (exact) SEAMS.seams(P, N, A, I, HEMMED); return { foot, rise, rim: foot && SEAMS.rims(foot, P, A, I), under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { strokes, pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
+  const [foot, rise] = exact ? SEAMS.underfoot(P, A, I, (x, y) => gz(x, y) + KERB) : [null, null], edge = {};
+  if (exact && fineGrass) edge.masks = SEAMS.lawnMasks(foot, P, A, I, bands);
+  if (exact) { SEAMS.seams(P, N, A, I, HEMMED); edge.rim = SEAMS.rims(foot, P, A, I); }
+  return { foot, rise, ...edge, under: { pos: up.done(), idx: ui.done() }, ground: { pos: P.done(), nor: N.done(), mat: A.done(), ...LESS.squares(P.a, exact ? I.done() : new Uint32Array(0), mid.done()) }, paint: { strokes, pos: pp.done(), mat: pc.done(), idx: pi.done() }, bars: { pos: bp.done(), nor: bn.done(), at: bs.done(), idx: bi.done() }, railSeg, road, alley, rough, soft, wood, pier, fore };
 }
 
 // Some buildings are mapped twice, or share a wall or a roof with their neighbour. Two surfaces in the same place flicker, so the
@@ -401,7 +411,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
   const P = new Grow(Float32Array, 65536), N = new Grow(Int8Array, 65536), F = new Grow(Uint16Array, 65536), S = new Grow(Uint8Array, 65536), C = new Grow(Uint8Array, 65536), I = new Grow(Uint32Array, 65536);
   const balc = [], flats = [], tops = [], topOf = LESS.topOf;      // flat roofs that may carry machines, and all building parts by height
   // The place on a wall in whole centimetres, in half the room: from its corner, up from the street (or down to BELOW metres under it), and how long and high the wall is. Roofs need none.
-  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), boxes = { at: [], dim: [], sty: [], tint: [], lid: [], tips: [] }, far = (st, ring, z0, z1) => { const b = blockOf(ring, z0, z1, st.front); if (z1 - st.front > TALL) boxes.tips.push(tipsOf(ring), z1); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
+  const cm = (m) => Math.max(0, Math.min(65535, Math.round(m * 100))), boxes = { at: [], dim: [], sty: [], tint: [], lid: [], tips: [] }, far = (st, ring, z0, z1) => { const b = LESS.blockOf(ring, z0, z1, st.front); if (z1 - st.front > TALL) boxes.tips.push(LESS.tipsOf(ring), z1); boxes.at.push(...b.at); boxes.dim.push(...b.dim); boxes.sty.push(st.style, st.flags, st.seed, st.fh); boxes.tint.push(...st.rgb, 0); boxes.lid.push(...st.roof, 255); };
   const V = (x, y, z, nx, ny, nz, u, v, len, top, st, col, a) => { P.three(x, z, -y); N.four(nx * 127, nz * 127, -ny * 127, 0); if (a === 255) F.four(0, 0, 0, 0); else F.four(cm(u), cm(v + BELOW), cm(len), cm(top)); S.four(st.style, st.flags, st.seed, st.fh); C.four(col[0], col[1], col[2], a); return P.n / 3 - 1; };
   const zz = (v) => v / 100 - 20;
   const B = [];                                        // bits 3 to 5 of the flags in the file say where a colour comes from, for the pipeline only
@@ -532,7 +542,7 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
     }
     rings.forEach((r) => wallRun(r, z0, z1, st, solid));
     if (st.style === STYLE.house && !st.lit && st.flags !== 8) brim({ ...st, flags: 8 }, rings[0], z1, st.paint < 96 && paintOf(st.paint & 7) || TRIM);
-    trimmed(st, rings[0], z0, z1, street, (look, n, p) => { const k = P.n / 3; p.forEach(([x, y, z], i) => V(x, y, z, ...n, i === 1 || i === 2 ? 1 : 0, z - st.front, 1, 600, look, look.rgb, 0)); I.push(k, k + 1, k + 2, k, k + 2, k + 3); }, shops.filter((f) => f.done && f.unit === p));
+    LESS.trimmed(STYLE, st, rings[0], z0, z1, street, (look, n, p) => { const k = P.n / 3; p.forEach(([x, y, z], i) => V(x, y, z, ...n, i === 1 || i === 2 ? 1 : 0, z - st.front, 1, 600, look, look.rgb, 0)); I.push(k, k + 1, k + 2, k, k + 2, k + 3); }, shops.filter((f) => f.done && f.unit === p));
     const flat = rings.flat(), holes = []; for (let r = 1, n = rings[0].length; r < rings.length; n += rings[r].length, r++) holes.push(n);
     const tri = earcut(flat.flat(), holes), b = P.n / 3, rz = z1 - (z1 - st.front > 7 ? .55 : .05);
     roof(rz, rings); faces.push({ unit, own: st.id, k: b, n: flat.length, rings, flat, tri, z: rz }); for (const v of flat) V(v[0], v[1], rz, 0, 0, 1, v[0], v[1], 0, 0, st, st.roof, 255);
@@ -564,9 +574,17 @@ function buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, in
   return { geo: { pos: P.done(), nor: N.done(), fac: F.done(), sty: S.done(), col: C.done(), idx: I.done() }, balc: new Float32Array(unblocked(balc, faces, ox, oy)), blocks: { at: new Float32Array(boxes.at), dim: new Float32Array(boxes.dim), sty: new Uint8Array(boxes.sty), tint: new Uint8Array(boxes.tint), lid: new Uint8Array(boxes.lid), tips: boxes.tips } };
 }
 
+// The same buildings for the tile and for checks that need no street mesh. The road and lane tests
+// affect the decoration of the fronts. Their arguments are in city metres.
+export function buildingsOf(d, homes, signs, inRoad = () => false, inLane = () => false) {
+  const { x, y } = d.meta, walls = [], raised = [], roofs = [], shops = shopsOf(signs, x, y);
+  const b = buildBuildings(d, x, y, walls, raised, roofs, homes, shops, inRoad, inLane);
+  return { ...b, x, y, fronts: shops.filter((f) => f.done), walls, raised, roofs };
+}
+
 function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   const on = (bits) => (x, y) => { if (x < ox || y < oy || x >= ox + 400 || y >= oy + 400) return 0; const k = Math.min(799, (y - oy) * 2 | 0) * 800 + Math.min(799, (x - ox) * 2 | 0); return bits[k >> 3] >> (k & 7) & 1; }, inRoad = on(g.road);
-  const segs = [], raised = [], roofs = [], shops = shopsOf(signs, ox, oy), b = buildBuildings(d, ox, oy, segs, raised, roofs, homes, shops, inRoad, on(g.alley)), fronts = shops.filter((f) => f.done); if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
+  const b = buildingsOf(d, homes, signs, inRoad, on(g.alley)), { walls: segs, raised, roofs, fronts } = b; if (fronts.length) FRONTS.set(id, { fronts, ox, oy });
   const lift = (x, y) => T.level(x, y) + (inRoad(x, y) ? 0 : KERB);      // a sidewalk is one kerb higher than the roadway
   // Logs and rocks lie on the sand, which below the seawall has its own heights. They stop whoever does not jump: half length, top.
   // a boulder on a slope stands so deep that no side of it hangs in the air
@@ -583,11 +601,11 @@ function buildBody(d, homes, signs, ox, oy, g, id, shells) {
   const tops = new Map((d.meta.tops || []).map(([x, y, z]) => [x * 65536 + y, z]));      // railings on the edge of a walkway, see pipeline/overhead.py
   for (let i = 0; i < d.ok.length; i++) { const x = d.oxy[i * 2] / 50 + ox, y = d.oxy[i * 2 + 1] / 50 + oy, k = d.ok[i] & 63, on = high[i] = d.ok[i] & 192, a = d.oa[i] / 65535 * Math.PI * 2, z = k > 33 && k < 38 ? stands(x, y, k) : k > 30 && k < 38 ? shore(x, y, k) - .04 : on & 64 ? (T.deck(x, y) ?? lift(x, y)) + .02 : on ? SEA + .6 : tops.get(d.oxy[i * 2] * 65536 + d.oxy[i * 2 + 1]) ?? lift(x, y); objs.set([x, y, z, a, k], i * 5); if (HARD[k]) { const [l, top] = HARD[k], c = Math.sin(a) * l, s = -Math.cos(a) * l; g.railSeg.push(x - c, y - s, x + c, y + s, z + top, z - 1); } }
   for (let i = 0; i < d.cs.length; i++) { const x = d.cxy[i * 2] / 50 + ox, y = d.cxy[i * 2 + 1] / 50 + oy; cars.set([x, y, T.level(x, y), d.ca[i] / 65535 * Math.PI * 2, d.cs[i]], i * 5); }
-  return { light: LESS.flatter(g.light || LESS.coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: shine(b.geo), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type, back: f.back })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), raised: new Float32Array(raised), pier: g.pier, docks: g.pier && SEAMS.dockEdges(d, ox, oy, g.pier) };
+  return { light: LESS.flatter(g.light || LESS.coarse({ ...g.ground, idx: g.ground.mid })), build: b.geo, shine: LESS.shine(b.geo, BELOW), blocks: b.blocks, shells: shells && fronts.some((f) => FRONT.isShop(f.type)) ? FRONT.buildShells(fronts) : null, shops: fronts.map((f) => ({ x: f.a[0] + ox + f.t[0] * f.W / 2, y: f.a[1] + oy + f.t[1] * f.W / 2, t: f.t, o: f.o, W: f.W, z: f.z, type: f.type, back: f.back })), balc: b.balc, trees, objs, high, cars, signs: d.meta.signs.map((s) => ({ x: s[0] + ox, y: s[1] + oy, a: s[2], food: s[3], z: T.level(s[0] + ox, s[1] + oy) })), walls: new Float32Array(segs), roofs: new Float32Array(roofs), rails: new Float32Array(g.railSeg), raised: new Float32Array(raised), pier: g.pier, docks: g.pier && SEAMS.dockEdges(d, ox, oy, g.pier) };
 }
 
 // the ground of one tile, with the rock that stands in it. tools/distant.mjs asks for it too, while the game is built
-export function lay(d, near) { const { x, y } = d.meta; T.crags = new Crags(); T.crags.add(x, y, d.crag); return d.ft ? LESS.unpack(d, T, x, y) : buildGround(d, x, y, near); }
+export function lay(d, near, fineGrass = true) { const { x, y } = d.meta; T.crags = new Crags(); T.crags.add(x, y, d.crag); return d.ft ? LESS.unpack(d, T, x, y) : buildGround(d, x, y, near, fineGrass); }
 
 let told = 0, dated = 0; globalThis.loading = { beat() { const now = performance.now(); if (now - told > 1000) { told = now; postMessage({ alive: 1 }); } }, open(n) { postMessage({ alive: 1, open: n }); } };      // tells the page that it is still at work, see public/guard.js
 globalThis.onmessage = async ({ data }) => {
@@ -597,7 +615,7 @@ globalThis.onmessage = async ({ data }) => {
   const { id, url, near = true, body = true, shells = true, full = true, walls = false } = data;
   try {
     await fetchParts().catch((e) => { throw Object.assign(e, { lame: true }); }); const some = body || walls, [d, homes, signs] = await Promise.all([near ? load(url) : LESS.distant(load, url, AFAR), some && homesOf(url), some && SHOPS?.meta.tiles.includes(id) && load(new URL(`../shops/${id}.${EXT}`, url).href)]), { x: ox, y: oy } = d.meta;
-    const g = lay(d, near), out = { crag: d.crag?.length ? d.crag.slice() : null, id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = LESS.once(g.ground), under: g.under, paint: g.paint, bars: g.bars, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, rise: g.rise, rim: g.rim, fore: g.fore, ramp: d.ramp?.slice() });
+    const g = lay(d, near, data.fineGrass), out = { crag: d.crag?.length ? d.crag.slice() : null, id, full: full || walls, x: ox, y: oy, bytes: d.bytes }; if (near) Object.assign(out, { ground: g.ground = LESS.once(g.ground), under: g.under, paint: g.paint, bars: g.bars, road: g.road, rough: g.rough, soft: g.soft, wood: g.wood, foot: g.foot, rise: g.rise, rim: g.rim, masks: g.masks, fore: g.fore, ramp: d.ramp?.slice() });
     if (body) Object.assign(out, buildBody(d, homes, signs, ox, oy, g, id, shells)); if (!full) delete out.build;
     if (walls) out.build = buildBody(d, homes, signs, ox, oy, g, id, false).build;      // back within sight: only the buildings, all else is still there
     if (TUCK) { const { FAR, dabs, pieces, tuck } = LESS; if (out.build) { out.dabs = dabs(out.build, STYLE); out.build = pieces(out.build).map((p) => tuck(p)); } if (out.ground) out.ground = tuck(out.ground); if (out.light) out.light = tuck(out.light, FAR); }

@@ -17,8 +17,12 @@ export class Profile {
   constructor(d) { Object.assign(this, d); }
   #square = NaN; #list = 0;
 
-  // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square
-  near(x, y) { const b = this.box; if (!(x > b[0] && x < b[2] && y > b[1] && y < b[3])) return 0; const key = Math.floor(x / CELL) * 65536 + Math.floor(y / CELL); if (key !== this.#square) { this.#list = find(this.keys, key); this.#square = key; } return this.#list; }
+  // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square. r: also to those that it reaches within r metres
+  near(x, y, r = 0) {
+    const b = this.box; if (!(x + r > b[0] && x - r < b[2] && y + r > b[1] && y - r < b[3])) return 0; const i = Math.floor(x / CELL), j = Math.floor(y / CELL), key = i * 65536 + j; if (key !== this.#square) { this.#list = find(this.keys, key); this.#square = key; }
+    if (r && !this.#list) for (let u = Math.floor((x - r) / CELL); u <= (x + r) / CELL; u++) for (let v = Math.floor((y - r) / CELL); v <= (y + r) / CELL; v++) if (u !== i || v !== j) { const n = find(this.keys, u * 65536 + v); if (n) return n; }
+    return this.#list;
+  }
 
   // Any other path that would lean on a hillside (pipeline/camber.py): level as far as it is wide, then the slope begins. All of them that
   // are near have a say, so where two meet the ground goes over from one into the other.
@@ -60,13 +64,33 @@ export class Crags {
   // x, y: the corner of the tile. steps: the file's differences along each row
   add(x, y, steps) {
     if (!steps?.length) return; this.x ??= x; this.y ??= y; const h = new Uint16Array(SIDE * SIDE); for (let j = 0, k = 0; j < SIDE; j++) for (let i = 0, a = 0; i < SIDE; i++, k++) h[k] = a = (a + steps[k]) & 65535;
-    const at = new Uint16Array(ROW * ROW), own = []; for (let j = 0; j < TILE; j++) for (let i = 0, k = j * SIDE; i < TILE; i++, k++) { const c = (j / EDGE | 0) * ROW + (i / EDGE | 0); if (!at[c] && h[k] & ~BANK && h[k + 1] & ~BANK && h[k + SIDE] & ~BANK && h[k + SIDE + 1] & ~BANK) at[c] = own.push(c); }
+    const at = new Uint16Array(ROW * ROW), own = []; for (let j = 0; j < TILE; j++) for (let i = 0, k = j * SIDE; i < TILE; i++, k++) { const c = (j / EDGE | 0) * ROW + (i / EDGE | 0); if (!at[c] && (h[k] | h[k + 1] | h[k + SIDE] | h[k + SIDE + 1]) & ~BANK) at[c] = own.push(c); }
     const z = new Uint16Array(own.length * STEP * STEP); own.forEach((c, n) => { const k = (c / ROW | 0) * EDGE * SIDE + c % ROW * EDGE; for (let j = 0; j < STEP; j++) z.set(h.subarray(k + j * SIDE, k + j * SIDE + STEP), (n * STEP + j) * STEP); });
     this.tiles.set(this.key(x + 1, y + 1), { at, z });      // at: the number of the patch, counted from 1, or 0
   }
-  at(x, y) {
-    const l = this.x === null ? null : this.tiles.get(this.key(x, y)); if (!l) return null; const u = x - this.x, v = y - this.y, a = u - Math.floor(u / TILE) * TILE, b = v - Math.floor(v / TILE) * TILE, i = Math.min(TILE - 1, a | 0), j = Math.min(TILE - 1, b | 0), n = l.at[(j / EDGE | 0) * ROW + (i / EDGE | 0)]; if (!n) return null;
-    const h = l.z, k = ((n - 1) * STEP + j % EDGE) * STEP + i % EDGE, p = h[k] & ~BANK, q = h[k + 1] & ~BANK, r = h[k + STEP] & ~BANK, t = h[k + STEP + 1] & ~BANK; if (!p || !q || !r || !t) return null; this.bank = h[k] >= BANK;      // of the place asked for last
-    const f = a - i, g = b - j; return ((p * (1 - f) + q * f) * (1 - g) + (r * (1 - f) + t * f) * g) / 100 - 20;
+  // Whether measured rock lies in one of the patches within r metres of a place. Beside the border of a tile always yes: a height on it can come from the tile next to it (at)
+  near(x, y, r) {
+    if (this.x === null) return false; const u = x - this.x, v = y - this.y, rim = (w) => { const a = w - Math.floor(w / TILE) * TILE; return a <= r || a >= TILE - r; }; if (rim(u) || rim(v)) return true; for (let i = Math.floor((u - r) / EDGE); i <= (u + r) / EDGE; i++) for (let j = Math.floor((v - r) / EDGE); j <= (v + r) / EDGE; j++) { const c = Math.floor(i / ROW), d = Math.floor(j / ROW); if (this.tiles.get(c * 65536 + d)?.at[(j - d * ROW) * ROW + i - c * ROW]) return true; }
+    return false;
+  }
+  // How many tiles with rock have come that a box touches
+  come(x0, y0, x1, y1) { let n = 0; if (this.x === null) return n; const at = (v) => Math.floor(v / TILE); for (let c = at(x0 - this.x); c <= at(x1 - this.x); c++) for (let d = at(y0 - this.y); d <= at(y1 - this.y); d++) if (this.tiles.has(c * 65536 + d)) n++; return n; }
+  // Both tiles beside a border hold the heights on it, and four hold a corner. There only those heights count, never the cell behind them, which just one of
+  // the tiles knows. So each tile gives the same answer, and whichever has come speaks for the others.
+  // null where a height is missing. With `land` only where all of them are: otherwise its grid fills in for the missing ones, so that the rock goes over into the ground around it without a step.
+  at(x, y, land) {
+    if (this.x === null) return null; const u = x - this.x, v = y - this.y, c = Math.floor(u / TILE), d = Math.floor(v / TILE); let a = u - c * TILE, b = v - d * TILE, l = this.tiles.get(c * 65536 + d); const rim = !a || !b;
+    if (!l && rim) for (let k = 1; k < 4 && !l; k++) { const w = k & 1, s = k >> 1; if (w && a || s && b || !(l = this.tiles.get((c - w) * 65536 + d - s))) continue; a += w * TILE; b += s * TILE; }
+    if (!l) return null; const i = Math.min(TILE - 1, a | 0), j = Math.min(TILE - 1, b | 0), n = l.at[(j / EDGE | 0) * ROW + (i / EDGE | 0)]; if (!n) return null;
+    const h = l.z, k = ((n - 1) * STEP + j % EDGE) * STEP + i % EDGE, f = a - i, g = b - j; const p = h[k] & ~BANK, q = h[k + 1] & ~BANK, r = h[k + STEP] & ~BANK, t = h[k + STEP + 1] & ~BANK;
+    const P = f < 1 && g < 1, Q = f > 0 && g < 1, R = f < 1 && g > 0, S = f > 0 && g > 0;      // which of the four count here
+    if (p && q && r && t || rim && (p || !P) && (q || !Q) && (r || !R) && (t || !S)) this.bank = h[k + (f < 1 ? 0 : 1) + (g < 1 ? 0 : STEP)] >= BANK;      // of the last place that had all its heights
+    else {
+      // The grid bends between two metres, and the cell beside this one follows it. So the more a place leans on missing heights, the more it follows that bend too
+      if (!land || !(P && p || Q && q || R && r || S && t)) return null; let z = 0, lost = 0, bend = land.grid(x, y);
+      [p, q, r, t].forEach((e, n) => { const o = n & 1, s = n >> 1, w = (o ? f : 1 - f) * (s ? g : 1 - g); if (!w) return; const own = land.grid(x - f + o, y - g + s); bend -= own * w; if (e) z += (e / 100 - 20) * w; else { z += own * w; lost += w; } });
+      return z + bend * lost;
+    }
+    return ((p * (1 - f) + q * f) * (1 - g) + (r * (1 - f) + t * f) * g) / 100 - 20;
   }
 }

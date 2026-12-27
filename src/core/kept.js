@@ -45,12 +45,25 @@ export class Kept {
   }
   // three.js can't make a target without a colour, and nobody looks at this one: 21 MB for the two maps of a computer. So the card gives it back, and is told that only the depth counts
   plainly(t) {
-    const { r } = this, gl = r.getContext(), was = r.getRenderTarget(); r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.drawBuffers([gl.NONE]);
-    gl.deleteTexture(r.properties.get(t.texture).__webglTexture); r.setRenderTarget(was); return t;
+    const { r } = this, gl = r.getContext(), was = r.getRenderTarget();
+    this.clearErrors?.(gl);
+    r.setRenderTarget(t); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0); gl.drawBuffers([gl.NONE]);
+    gl.deleteTexture(r.properties.get(t.texture).__webglTexture);
+    const failed = this.check && !this.check(gl); r.setRenderTarget(was);
+    if (failed) { t.dispose(); return null; }
+    return t;
   }
   draw(raw, lights, camera) {
     const { s, r } = this, now = ++this.now; s.camera._reversedDepth = r.state.buffers.depth.getReversed();
-    if (!s.map || s.map !== this.live || s.map.width !== s.mapSize.x * 2) { s.map?.dispose(); this.store?.dispose(); this.live = s.map = this.make('sun'); this.store = this.make('sun, what stands still'); this.maps = [null, null]; }
+    if (!s.map || s.map !== this.live || s.map.width !== s.mapSize.x * 2) {
+      s.map?.dispose(); this.store?.dispose(); this.maps = [null, null];
+      for (;;) {
+        this.live = s.map = this.make('sun'); this.store = this.live && this.make('sun, what stands still');
+        if (this.store) break;
+        this.live?.dispose(); this.live = s.map = null;
+        if (r.getContext().isContextLost() || !this.smaller(s)) return;
+      }
+    }
     this.fresh(this.sun, camera); const { plain } = this, off = [], hide = (l) => { for (const o of l) if (o.castShadow) { o.castShadow = false; off.push(o); } }, show = () => { for (const o of off) o.castShadow = true; off.length = 0; };
     // renewed at once where the view has left a map or something in it changed; for its age only one in a picture, so that no picture has all the work
     const moved = this.moved(), due = this.maps.map((k, i) => !covers(k, s._cameras[i]) || this.still[i].some((o) => moved.has(o) && !(i && o.userData.still)));      // the pictures of trees change with each few steps, but only close by: the wide map can wait until it is old

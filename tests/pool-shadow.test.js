@@ -34,3 +34,12 @@ test('a part of the bike goes into the near map only', () => {
 test('a shape of which nothing is drawn costs no call: three.js leaves out a range that ends before it starts', () => {
   const g = new THREE.BoxGeometry(); first(g, 0); assert.ok(g.drawRange.count < 0); first(g, 12); assert.deepEqual({ ...g.drawRange }, { start: 0, count: 12 });
 });
+
+test('a smaller limit is honoured after a crowd has grown the buffers', () => {
+  const p = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 24);
+  for (const cap of [24, 216, 24, 60, 216]) {
+    p.cap = cap; p.begin();
+    for (let i = 0; i <= cap; i++) assert.equal(p.put(i, 0, 0, 0), i < cap);
+    p.end(); assert.equal(p.m.count, cap);
+  }
+});
