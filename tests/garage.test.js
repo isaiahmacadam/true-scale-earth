@@ -16,3 +16,15 @@ test('the drone comes last in the round, only where it can take off, and coming 
   g.flown = true; assert.equal(g.now, 'scooter', 'back on what it was'); assert.equal(g.coming(), 'walk', 'not up again'); g.next(); assert.equal(g.now, 'walk'); g.next(); g.next(); assert.equal(g.coming(), 'drone', 'and the next time round it is there again'); can = false; assert.equal(g.coming(), 'walk');
   const at = (o) => grounded({ rider: { walk: true, spec: {}, ...o.rider }, rooms: o.rooms, garage: { last: 'seaplane', label: () => 'Seaplane' } }); assert.equal(at({}), ''); for (const [o, word] of [[{ rooms: { inside: true } }, /outside/], [{ rider: { walk: false, spec: { move() {} } } }, /seaplane/], [{ rider: { swims: true } }, /water/], [{ rider: { lift: { b: {} } } }, /ashore/]]) assert.match(at(o), word); assert.ok(r);
 });
+test('where something can be boarded the round still comes to everything, the drone too, and later it is offered again', () => {
+  const near = new Set(['raft', 'kite']), craft = (label, k) => ({ label, fits: () => near.has(k), board: (r) => { r.walk = false; }, leave: () => true, move() {} }), made = { raft: craft('Raft', 'raft'), kite: craft('Kite', 'kite') }; Object.assign(VEHICLES, made);
+  try {
+    for (const [here, first] of [[['raft'], 'walk'], [['raft', 'kite'], 'walk'], [['kite'], 'bike'], [['raft', 'kite'], 'scooter']]) {
+      const { r, g } = setup(); let now = 0; g.clock = () => now; near.clear(); for (const k of here) near.add(k); g.flies = () => !grounded({ rider: r, garage: g }); if (first !== g.now) g.use(first); const seen = []; for (let i = 0; i < 9 && g.coming() !== 'drone'; i++) { seen.push(g.next()); now += 6; }
+      assert.equal(g.coming(), 'drone', `from ${first} beside ${here}: ${seen.join(', ')}`); for (const k of here) assert.equal(seen.filter((s) => s === k).length, 1, seen.join(', ')); assert.ok(seen.includes('bike') && seen.includes('scooter'), seen.join(', '));
+      g.flown = true; assert.equal(g.next(), 'walk', 'the round is over'); assert.equal(g.next(), here[0], 'and begins again');
+    }
+    const out = () => { const { r, g } = setup(); let now = 0; g.clock = () => now; near.clear(); near.add('raft'); r.sky = null; g.use('walk'); g.next(); g.next(); assert.equal(g.now, 'walk'); assert.equal(g.offer(), null, 'just left'); return [g, (s) => { now += s; }]; };
+    { const [g, wait] = out(); wait(11); assert.equal(g.offer(), 'raft', 'after a while'); assert.equal(g.next(), 'raft'); } { const [g] = out(); near.clear(); assert.equal(g.offer(), null); near.add('raft'); assert.equal(g.offer(), 'raft', 'back after a walk'); } { const [g] = out(); assert.ok(g.fitting().includes('raft'), 'to choose from the row it is there all the time'); assert.equal(g.use('raft'), 'raft'); }
+  } finally { for (const k in made) delete VEHICLES[k]; }
+});

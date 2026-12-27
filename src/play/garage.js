@@ -5,6 +5,7 @@ import { VEHICLES } from './vehicles.js';
 import { FOOT } from '../settings.js';
 
 const AWAY = 240;                                      // s, how long a vehicle waits where you left it
+const ROUND = 10;                                      // s, how long after a press the next one goes on with the same round
 const RUN = FOOT.run.boost / 3.6;                      // m/s, the fastest a runner carries over
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
@@ -18,7 +19,7 @@ export function grounded({ rider: r, rooms, garage }) {
 
 export class Garage {
   // rides: a model with pose(rider, dt) and display(...) for each entry of the vehicle list
-  constructor(rides, rider, kind) { this.rides = rides; this.rider = rider; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => rides[k])]; this.last = this.land = this.list.includes(kind) && kind !== 'walk' && !VEHICLES[kind].fits ? kind : this.list[1]; this.show(this.last); rider.spec = VEHICLES[this.last]; }
+  constructor(rides, rider, kind) { this.rides = rides; this.rider = rider; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => rides[k])]; this.last = this.land = this.list.includes(kind) && kind !== 'walk' && !VEHICLES[kind].fits ? kind : this.list[1]; this.show(this.last); rider.spec = VEHICLES[this.last]; this.passed = new Set(); this.until = 0; }
 
   // one that comes later
   join(kind, ride) { this.rides[kind] = ride; this.list = ['walk', ...Object.keys(VEHICLES).filter((k) => this.rides[k])]; }
@@ -32,10 +33,16 @@ export class Garage {
   // up: whether it is in the air, flown: whether it was the last thing picked
   fitting() { const l = this.list.filter((k) => k === 'walk' || k === this.now || !VEHICLES[k].fits || VEHICLES[k].fits(this.rider)); return this.flies?.() ? [...l, 'drone'] : l; }
   // Something that is only offered here: while you stand beside it, the next press gets you in. F is there for the bike.
-  offer() { return (this.rider.walk || !this.rider.spec.fits) && this.list.find((k) => VEHICLES[k]?.fits?.(this.rider)) || null; }
+  // passed: what this round has already been in. At a dock the next press would board the same one again, and nothing behind it in the row would ever come, so it is not
+  // offered again until the round is over, nobody has pressed for a while, or you have walked away from it
+  offer() {
+    if (!this.rider.walk && this.rider.spec.fits) return null; if (this.clock() > this.until) this.passed.clear();
+    let near = false; const k = this.list.find((k) => VEHICLES[k]?.fits?.(this.rider) && (near = true) && !this.passed.has(k)); if (!near) this.passed.clear(); return k || null;
+  }
+  clock() { return performance.now() / 1000; }
   // The next one. Back from the drone you are where you were before, and the round goes on from there, not up again. waits: while the drone charges it is passed over
-  coming() { const l = this.fitting().filter((k) => k !== 'drone' || !this.flown && !this.waits?.()); return this.offer() || l[(l.indexOf(this.now) + 1) % l.length]; }
-  next() { return this.use(this.coming()); }
+  coming() { const here = this.offer(), l = this.fitting().filter((k) => k === 'drone' ? !this.flown && !this.waits?.() : !this.passed.has(k)); return here || l[(l.indexOf(this.now) + 1) % l.length]; }
+  next() { const from = this.now, k = this.use(this.coming()); if (k !== from && VEHICLES[from]?.fits) this.passed.add(from); else if (k === 'walk') this.passed.clear(); this.until = this.clock() + ROUND; return k; }
 
   use(kind) {
     const r = this.rider; this.flown = false; if (kind !== 'walk' && VEHICLES[kind].fits && !VEHICLES[kind].fits(r)) kind = this.land; if (kind === this.now) return kind;

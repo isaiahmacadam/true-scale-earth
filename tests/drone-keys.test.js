@@ -33,5 +33,14 @@ test('only F and V let G pick the drone, wherever else the row comes up', () => 
 test('the drone has no button at the top, and fingers, the mouse and the controller get into it all the same', () => {
   const top = ui.match(/class="menu" aria-label="Menu"[^\n]*?\$\{\[(\[.*?\])\]\.map/)[1]; assert.deepEqual([...top.matchAll(/\['(\w+)', /g)].map((m) => m[1]), ['map', 'sky', 'set', 'info', 'rest', 'pause']); assert.doesNotMatch(ui, /data-p="drone"|dataset\.p === 'drone'/);
   assert.match(main, /garage\.coming\(\)\) === 'drone'\) return launch\(\)/, 'the next way of getting around: Y, V, and a click on the button beside the speed'); assert.match(ui, /<div class="btns">[^\n]*<button data-a="go"/); assert.match(ui, /fitting\(\)[^\n]*data-k="\$\{k\}"/, 'every one of them is in the row for fingers');
-  const small = [...src('ui/style.css').matchAll(/([^{}]*)\{ display: none; \}/g)].map((m) => m[1].trim()).filter((s) => /\.speed button|\.btns|data-a=go/.test(s)); assert.deepEqual(small, ['.speed button:not([data-a=go])'], 'in a small window a mouse has nothing else to click');
+  const small = [...src('ui/style.css').matchAll(/([^{}]*)\{ display: none; \}/g)].map((m) => m[1].trim()).filter((s) => /\.speed button|\.btns|data-a=go/.test(s)); assert.deepEqual(small, ['.speed button:not([data-a=go])', '.speed [data-a=go] span'], 'in a small window a mouse has nothing else to click');
+});
+test('in a narrow window the row of vehicles lies above the speed and its buttons, with room between', () => {
+  // as a browser draws them: 74 px each for walk, bike, scooter and drone, and the speed with its buttons 195 px wide, 92 px off the right edge and up to 128 px over the lower one
+  const css = src('ui/style.css'), at = (re) => css.match(re).slice(1).map(Number), [low] = at(/\.ways \{ left: 50%; bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\)/), [until, high] = at(/@media \(max-width: (\d+)px\) \{ \.ways \{ bottom: calc\(max\(20px, var\(--sb\)\) \+ (\d+)px\); \} /), HALF = (4 * 74 + 3 * 6 + 16) / 2, TOP = 128, LEFT = 92 + 195;
+  assert.ok(css.indexOf(`+ ${high}px`) > css.indexOf(`+ ${low}px`), 'the later line counts'); for (const w of [400, 640, 720, 721, 800, 900, until, until + 1, 1280]) assert.ok(w <= until ? 20 + high >= TOP + 6 : w - LEFT - (w / 2 + HALF) >= 6, `${w} px wide`);
+});
+test('in a pause no button changes what you ride, and the button for it is out of sight', () => {
+  const body = main.match(/ {2}function go\(kind, asked\) \{([\s\S]*?)\n {2}\}\n/)[1], went = []; for (const paused of [true, false]) { const known = { paused, forget: () => went.push(paused) }; try { new Function('env', `with (env) { ${body} }`)(new Proxy(known, { has: (t, k) => typeof k === 'string' && k !== 'env', get: (t, k) => { if (k === Symbol.unscopables) return undefined; if (!(k in t)) throw new Error('goes on'); return t[k]; } })); assert.ok(paused); } catch (e) { assert.ok(!paused && e.message === 'goes on', e.message); } } assert.deepEqual(went, [false]);
+  assert.match(src('ui/style.css'), /#ui:has\(\.paused\) \.speed \[data-a=go\] \{ visibility: hidden; \}/);
 });
