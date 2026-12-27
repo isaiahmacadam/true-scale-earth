@@ -68,9 +68,9 @@ export class Crags {
     const z = new Uint16Array(own.length * STEP * STEP); own.forEach((c, n) => { const k = (c / ROW | 0) * EDGE * SIDE + c % ROW * EDGE; for (let j = 0; j < STEP; j++) z.set(h.subarray(k + j * SIDE, k + j * SIDE + STEP), (n * STEP + j) * STEP); });
     this.tiles.set(this.key(x + 1, y + 1), { at, z });      // at: the number of the patch, counted from 1, or 0
   }
-  // Whether measured rock lies in one of the patches within r metres of a place
+  // Whether measured rock lies in one of the patches within r metres of a place. Beside the border of a tile always yes: a height on it can come from the tile next to it (at)
   near(x, y, r) {
-    if (this.x === null) return false; const u = x - this.x, v = y - this.y; for (let i = Math.floor((u - r) / EDGE); i <= (u + r) / EDGE; i++) for (let j = Math.floor((v - r) / EDGE); j <= (v + r) / EDGE; j++) { const c = Math.floor(i / ROW), d = Math.floor(j / ROW); if (this.tiles.get(c * 65536 + d)?.at[(j - d * ROW) * ROW + i - c * ROW]) return true; }
+    if (this.x === null) return false; const u = x - this.x, v = y - this.y, rim = (w) => { const a = w - Math.floor(w / TILE) * TILE; return a <= r || a >= TILE - r; }; if (rim(u) || rim(v)) return true; for (let i = Math.floor((u - r) / EDGE); i <= (u + r) / EDGE; i++) for (let j = Math.floor((v - r) / EDGE); j <= (v + r) / EDGE; j++) { const c = Math.floor(i / ROW), d = Math.floor(j / ROW); if (this.tiles.get(c * 65536 + d)?.at[(j - d * ROW) * ROW + i - c * ROW]) return true; }
     return false;
   }
   // How many tiles with rock have come that a box touches

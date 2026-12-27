@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Front gardens and lanes: hedges, fences and walls stay out of streets, sidewalks and houses, and nobody's front walk is shut.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { Scene } from 'three'; import { Gardens } from '../src/world/gardens.js'; import { soon } from '../src/core/bits.js'; import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
+import { Scene } from 'three'; import { Land } from '../src/city/land.js'; import { Crags } from '../src/city/profile.js'; import { gather } from '../src/city/blocks.js'; import { Gardens } from '../src/world/gardens.js'; import { soon } from '../src/core/bits.js'; import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const text = (n) => readFileSync(new URL(n, import.meta.url), 'utf8'), code = text('../src/world/gardens.js'), step = text('../pipeline/16_gardens.py');
@@ -64,4 +64,17 @@ test('plants that stood there before the rock of a tile came are placed again, u
   let last = was; for (const [i, j] of man.rock) { const d = raw(`tiles/${i}_${j}.bin`); if (Math.hypot(d.meta.x + S / 2 - x, d.meta.y + S / 2 - y) > 1000) continue; T.crags.add(d.meta.x, d.meta.y, d.crag); g.rush = false; let n = 0; do { g.update(x, y, 60); assert.ok(made.every((t) => t.made), 'nothing goes away while it waits'); } while (g.pending && n++ < 30); assert.ok(!g.pending); last = heights(); }
   assert.ok(last - was > 5, `${was} to ${last}`); const fresh = garden(); fresh.rush = true; fresh.update(x, y, 60);
   for (const t of g.tiles) if (t.made) assert.ok(stands(g, t) === stands(fresh, fresh.tiles.find((q) => q.id === t.id)), `${t.id} stands on the old ground`); assert.equal(walls.size, g.tiles.filter((t) => t.made).length + fresh.tiles.filter((t) => t.made).length);
+});
+test('when rock comes for many tiles at once, one of them is placed again in each picture, and none twice', () => {
+  const crags = new Crags(), g = new Gardens(new Scene(), { city: { addWalls: () => [], dropWalls() {} }, terrain: { ground: () => 0, falls: () => false, crags }, man, low: true }), rock = Uint16Array.from({ length: 401 * 401 }, (_, k) => k % 401 ? 0 : 3000); g.take(raw('gardens.bin')); g.take(raw('yards.bin'), 'y'); soon.moved(0);
+  const [x, y] = [-4200, -1700], make = g.make; let made = []; g.make = function (t) { made.push(t.id); make.call(this, t); }; g.rush = true; g.update(x, y, 2); g.rush = false; const there = new Set(made); assert.ok(there.size > 7, `${there.size} tiles`); made = [];
+  const corner = (i, j) => [man.grid[0] + i * S, man.grid[1] + j * S], i = Math.floor((x - man.grid[0]) / S), j = Math.floor((y - man.grid[1]) / S); crags.add(...corner(i, j), rock); const all = [];
+  for (let n = 0; n < 60; n++) { if (n === 1) crags.add(...corner(i - 1, j), rock); made = []; g.update(x, y, 2); assert.ok(made.length <= 1, `${made.length} tiles in one picture`); assert.ok(g.tiles.every((t) => t.made || !there.has(t.id)), 'what stood there stays'); all.push(...made); }
+  assert.ok(!g.pending && !g.tiles.some((t) => t.stale && t.made)); assert.ok(all.length > 7, `${all.length} placed again`); assert.ok(all.length <= new Set(all).size + 1, 'only the one whose turn came between the two arrivals is made twice');      // the first picture has its turn before the second rock comes
+});
+test('the quick question sees a slope at the border of a tile and past the outermost heights', () => {
+  const w = 300, h = 60, flat = new Uint16Array(w * h).fill(2500), land = (cm) => new Land({ meta: { w, h, cell: 4, dw: 8, dh: 8, dcell: 1, rcell: 1, rw: 8, rh: 8 }, cm, decks: gather(new Uint16Array(64), 8, 8), ride: gather(new Uint8Array(8), 1, 8) }, [0, 0, 1200, 240]);
+  const T = land(flat); assert.ok(!T.falls(600, 100, 1, .06), 'level ground'); T.crags.add(0, 0, Uint16Array.from({ length: 401 * 401 }, (_, k) => k % 401 === 0 ? 2500 : k % 401 === 400 ? 65436 : 0));      // only the tile in the west has come, and its eastern rim lies a metre lower
+  assert.ok(T.level(401, 8) - T.level(400, 8) > .9); assert.ok(T.falls(401, 8, 1, .06)); assert.ok(!T.falls(420, 100, 1, .06), 'level ground away from it');
+  for (const cm of [Uint16Array.from(flat, (_, k) => 2500 + k % w * 40), Uint16Array.from(flat, (_, k) => 2500 + Math.floor(k / w) * 40)]) { const T = land(cm); for (const x of [-3, .5, 2, 600, 1192, 1196, 1203]) for (const y of [-3, .5, 2, 100, 232, 236, 243]) { const fall = T.level(x, y) - Math.min(T.level(x + 1, y), T.level(x - 1, y), T.level(x, y + 1), T.level(x, y - 1)); if (fall > .0601) assert.ok(T.falls(x, y, 1, .06), `${x},${y} falls ${fall}`); } }
 });

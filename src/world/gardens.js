@@ -159,7 +159,7 @@ export class Gardens {
     if (k >= THICKET && Math.hypot(a - b, c - d) > ROCK * 2 * r) return null; return (z - low > SINK ? Math.max(low, z - .7 * s) : z) + .15;
   }
   // The measured rock comes with the tiles of the city, some after the plants on it, and it changes the ground up to its edge. So what stands there is placed again, also beside a tile that
-  // has just come. Until its turn it stays as it was, so nothing blinks
+  // has just come. Until its turn it stays as it was, so nothing blinks: at most one tile in each picture, and one that waits isn't made twice when more rock comes
   rock(t) { const { crags } = this.terrain; if (!crags) return 0; const [a, b, c, e] = t.box; return crags.come(a - 2, b - 2, c + 2, e + 2); }
   settle() { const n = this.terrain.crags?.tiles.size; if (!n || n === this.rocks) return; this.rocks = n; for (const t of this.tiles) if (t.made && t.rock !== this.rock(t)) t.stale = this.pending = true; }
   // the pieces of a tile, each at its height, and the walls to run into
@@ -191,7 +191,7 @@ export class Gardens {
         if (d > R + 60) { if (t.made && d > R + 300) { this.city.dropWalls(t.made.keys, t.id); t.made = null; } continue; }
         near.push(t);
         if (t.made && !t.stale) continue;
-        if (this.rush || d < soon.m) this.make(t);      // nobody rides through a fence, so where somebody is right now can't wait
+        if (this.rush || !t.made && d < soon.m) this.make(t);      // nobody rides through a fence, so where somebody is right now can't wait. One that only has to be placed again can
         else {
           const dz = up - this.height(Math.max(t.x, Math.min(x, t.x + t.S)), Math.max(t.y, Math.min(y, t.y + t.S)));
           const rank = priority(Math.hypot(d, dz), Math.hypot(tileDistance(t, px, py), dz));

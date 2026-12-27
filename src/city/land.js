@@ -57,10 +57,10 @@ export class Land {
   }
 
   // Whether the ground can fall by more than `most` between a place and r metres east, west, north or south of it (r up to 4). Asked before the heights themselves, because it is
-  // quicker: the surface is never steeper than the grid between two of its heights. Beside rock and paths the answer is always yes
+  // quicker: the surface is never steeper than the grid between two of its heights. Beside rock and paths and past the outermost heights the answer is always yes
   falls(x, y, r, most) {
     const { w, h, cell, cm: z, extent, crags, path } = this; if (crags.near(x, y, r) || path?.near(x, y, r)) return true;
-    const u = (x - extent[0]) / cell, v = (y - extent[1]) / cell, e = r / cell, d = most * 100 / e, i0 = Math.max(u - e | 0, 1) - 1, i1 = Math.min(u + e | 0, w - 2) + 1, j0 = Math.max(v - e | 0, 1) - 1, j1 = Math.min(v + e | 0, h - 2) + 1;
+    const u = (x - extent[0]) / cell, v = (y - extent[1]) / cell, e = r / cell, d = most * 100 / e; if (!(u - e >= 1 && v - e >= 1 && u + e < w - 1 && v + e < h - 1)) return true; const i0 = (u - e | 0) - 1, i1 = (u + e | 0) + 1, j0 = (v - e | 0) - 1, j1 = (v + e | 0) + 1;
     for (let j = j0; j <= j1; j++) for (let i = i0, k = j * w + i0, a = z[k]; i <= i1; i++, k++) { const b = z[k]; if (b - a > d || a - b > d) return true; a = b; if (j < j1) { const c = z[k + w] - b; if (c > d || -c > d) return true; } }
     return false;
   }
