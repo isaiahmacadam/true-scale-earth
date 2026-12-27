@@ -20,11 +20,17 @@ const HABIT = {
 // how far along it, and how thick the branch is, one number for all of it, so that its furrows run together where it thins instead of ending
 export function pipe(out, line, radius, sides, solid) {
   const size = radius(.35, 0), first = out.pos.length / 3, side = new THREE.Vector3(), over = new THREE.Vector3(), along = new THREE.Vector3(); side.set(1, 0, .013); let run = first * .37;      // no two branches begin at the same piece of bark
-  line.forEach((p, i) => { if (i) run += p.distanceTo(line[i - 1]);
+  let area = 0;
+  line.forEach((p, i) => {
+    if (i) {
+      const length = p.distanceTo(line[i - 1]); run += length;
+      if (out.grain) area += length * (radius((i - 1) / (line.length - 1), 0) + radius(i / (line.length - 1), 0));
+    }
     along.subVectors(line[Math.min(i + 1, line.length - 1)], line[Math.max(i - 1, 0)]).normalize(); side.addScaledVector(along, -side.dot(along)); if (side.lengthSq() < 1e-4) side.set(0, 0, 1).addScaledVector(along, -along.z); side.normalize(); over.crossVectors(along, side);
     for (let j = 0; j < sides; j++) { const a = j / sides * 6.28319, c = Math.cos(a), s = Math.sin(a), r = radius(i / (line.length - 1), a), x = side.x * c + over.x * s, y = side.y * c + over.y * s, z = side.z * c + over.z * s; out.pos.push(p.x + x * r, p.y + y * r, p.z + z * r); out.nor.push(x, y, z); out.grain?.push(c, s, run, size); if (solid) { out.uv.push(...solid); out.shade.push(.5 + .5 * i / line.length); } }
     if (i) for (let j = 0; j < sides; j++) { const a = first + (i - 1) * sides + j, b = first + (i - 1) * sides + (j + 1) % sides; out.idx.push(a, b, a + sides, b, b + sides, a + sides); }
   });
+  (out.groups ??= []).push({ first, area });
 }
 // a line from a to b that sags or arches through c, a little crooked
 const bow = (a, c, b, n, r, wild) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t, w = i && i < n ? wild : 0; return new THREE.Vector3(a.x * u * u + 2 * c.x * u * t + b.x * t * t + (r() - .5) * w, a.y * u * u + 2 * c.y * u * t + b.y * t * t + (r() - .5) * w * .6, a.z * u * u + 2 * c.z * u * t + b.z * t * t + (r() - .5) * w); });
@@ -59,4 +65,38 @@ export function branches(kind, S, r, solid, spray) {
   for (let i = 0; i < 5; i++) { at(trunk, .72 + i * .068, A, D); const a = i * TURN + 1; bough(A.clone(), new THREE.Vector3(Math.cos(a) * .7, 1, Math.sin(a) * .7).normalize(), .3, .007); }
   return { wood: shape(wood), fine: shape(fine, true), tips };
 }
-export function shape({ pos, nor, uv, shade, idx, grain }, pictured) { const g = new THREE.BufferGeometry(), set = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); set('position', pos, 3); set('normal', nor, 3); if (grain) set('grain', grain, 4); if (pictured) { set('uv', uv, 2); set('shade', shade, 1); } g.setIndex(idx); return g; }
+// A whole limb changes together. The trunk goes first. Interleave low and high
+// limbs by reading their index backwards in binary. Give each a share of the
+// interval by length times mean diameter. Half the area is in by halfway.
+function turns(groups, count, pictured) {
+  const times = new Uint8Array(count);
+  if (pictured) {
+    // A bough includes the sprays up to the next bough, even on a weeping willow.
+    groups.forEach(({ first }, i) => times.fill(Math.round(255 * (i * .618034 % 1)), first, groups[i + 1]?.first));
+  } else {
+    let total = 0, before = 0;
+    const limbs = groups.slice(1).map(({ first, area }, i) => {
+      let order = 0;
+      for (let j = i, f = .5; j; j >>= 1, f *= .5) order += (j & 1) * f;
+      total += area;
+      return { first, end: groups[i + 2]?.first, area, order };
+    });
+    for (const { first, end, area } of limbs.sort((a, b) => a.order - b.order)) {
+      const t = (before + area * .5) / total;
+      times.fill(Math.round(255 * (.36 + .55 * t * t)), first, end);
+      before += area;
+    }
+  }
+  return new THREE.BufferAttribute(times, 1, true);
+}
+export function shape({ pos, nor, uv, shade, idx, grain, groups }, pictured) {
+  const g = new THREE.BufferGeometry(), set = (k, a, n) => g.setAttribute(k, new THREE.Float32BufferAttribute(a, n));
+  set('position', pos, 3); set('normal', nor, 3);
+  if (grain) set('grain', grain, 4);
+  if (pictured) {
+    // All the twig coordinates are multiples of 1/32, exactly representable in half precision.
+    g.setAttribute('uv', new THREE.Float16BufferAttribute(uv, 2)); set('shade', shade, 1);
+  }
+  g.setAttribute('turn', turns(groups, pos.length / 3, pictured));
+  g.setIndex(idx); return g;
+}

@@ -122,7 +122,7 @@ export function model(kind, seed, leafy = LEAFY) {
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { V.set((u - .5) * w, hang ? (v - 1) * h : (v - .5) * h, 0).applyEuler(e); pos.push(x + V.x, y + V.y, z + V.z); nor.push(...n); uv.push((S.needles ? .5 : 0) + u * .5, .5 + v * .5); pick.push(b * .15451 % 1 + !!S.needles); shade.push(sh * (hang ? 1.1 - v * .4 : 1)); }
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
-  const yb = S.base * H, span = H - yb, bare = { pos: [], nor: [], uv: [], shade: [], idx: [] }, stem = { pos: [], nor: [], grain: [], idx: [] }, up3 = (x, y, z) => new THREE.Vector3(x, y, z); let fine = null, trunk = null;
+  const yb = S.base * H, span = H - yb, bare = { groups: [], pos: [], nor: [], uv: [], shade: [], idx: [] }, stem = { pos: [], nor: [], grain: [], idx: [] }, up3 = (x, y, z) => new THREE.Vector3(x, y, z); let fine = null, trunk = null;
   // Leaves grow on the sprays of twigs: a card stands on the end of a branch and runs on the way it grows. How much light one gets
   // goes by how many others lie above it and further out, so a crown has bright pads of leaves and dark hollows between them.
   // Ultra keeps every spray that went into the picture. It adds the rest closer in, in the same mesh (negative pick).
@@ -145,6 +145,7 @@ export function model(kind, seed, leafy = LEAFY) {
       for (let i = 0; i < n; i++) {
         const a = o + i / n * 6.283 + (r() - .5) * .6, L = R * (S.old ? .75 + r() * .35 : .62 + r() * .5), c = Math.cos(a), s = Math.sin(a), sag = .25 + r() * .3, m = L > .45 ? 3 : 2, high = S.old ? 0 : (r() - .5) * span / layers * 1.6;      // boughs don't stand in neat rings
         if (!S.old) for (const tilt of [0, 1.3]) {        // a larch drops its needles: what is left of each bough is a spray of twigs
+          if (!tilt) bare.groups.push({ first: bare.pos.length / 3 });
           const b = bare.pos.length / 3, w = L * .4, cw = Math.cos(tilt) * w, up = Math.sin(tilt) * w; for (const [u, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { bare.pos.push(c * L * v * 1.05 - s * u * cw, (y - L * v * sag + high + u * up) / H, s * L * v * 1.05 + c * u * cw); bare.nor.push(c * .6, .7, s * .6); bare.uv.push(SPRAY[0] + (u * .5 + .5) * SPRAY[2], SPRAY[1] + v * SPRAY[2]); bare.shade.push(.6 + .4 * v); } bare.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
         }
         for (let j = 0; j < m; j++) { const f = (j + .35) / m, d = L * f, w = L * .55 * (1.25 - f * .55) + .1; card(c * d, y - d * sag + high, s * d, w, w * 1.15, Math.PI / 2 - a + Math.PI + (r() - .5) * 1.1, .75 + r() * .55, (r() - .5) * 1.5, [c * .75, .6, s * .75], (.42 + .58 * f) * (.7 + .3 * t), true); }
@@ -161,9 +162,9 @@ export function model(kind, seed, leafy = LEAFY) {
       }
     }
   }
-  if (bare.idx.length) { fine = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', bare.pos, 3], ['normal', bare.nor, 3], ['uv', bare.uv, 2], ['shade', bare.shade, 1]]) fine.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); fine.setIndex(bare.idx); }
+  if (bare.idx.length) fine = shape(bare, true);
   for (let i = 1; i < pos.length; i += 3) pos[i] /= H; trunk ||= shape(stem); k.add(trunk, bark); const wood = k.build(); wood.scale(1, 1 / H, 1);
-  wood.deleteAttribute('kit'); wood.setAttribute('grain', trunk.attributes.grain);       // bark has one gloss all over, but it runs along each branch
+  wood.deleteAttribute('kit'); wood.setAttribute('turn', trunk.attributes.turn); wood.setAttribute('grain', trunk.attributes.grain);       // bark has one gloss all over, but it runs along each branch
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('shade', new THREE.Float32BufferAttribute(shade, 1)); g.setAttribute('pick', new THREE.Float32BufferAttribute(pick, 1)); g.setIndex(idx);
   return { leaf: g, wood, fine };
 }
@@ -233,12 +234,12 @@ if (vFade > 0. && vFade < 1. && projectionMatrix[2][3] < 0.) {
 }
 #endif
 `;
-// grain.w is constant along a branch. Trunks are at least .038 crown radii thick,
-// limbs less than .029. Let the limbs follow the trunk, each in one piece.
+// Only the exposed trunk changes in one step. Keep the wood in the crown
+// with the sprays, including the twigs directly above the trunk in winter.
 const WOOD = `if (vFade < 1. && treeDot(vFade, vBranch, 0.) == 0.) discard;`;
 const TAKE = `float fade_ = 1.;
           if (vFade > 0.) {
-            float stem_ = step(abs(vSide) * vTall, 1.6 * ${BOLE} * wide_) * step(.02, max(trunk_, solid_ * (1. - full_)));
+            float stem_ = step(vUp, base_) * step(abs(vSide) * vTall, 1.6 * ${BOLE} * wide_) * step(.02, max(trunk_, solid_ * (1. - full_)));
             fade_ = 1. - (stem_ > .5 ? treeDot(vFade, ${STEM_AT}, 0.) : treeDot(vFade, .5, 1.));
             if (fade_ == 0.) discard;
           }`;
@@ -342,8 +343,8 @@ transformed.x += dot(push_, instanceMatrix[0].xz) / dot(instanceMatrix[0].xyz, i
     // each other, which leaves no seam anywhere. The relief is the one worked out for the picture of the bark: taken from its brightness, dot by dot, it broke into squares.
     const woodMat = tree(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 }), (high) => ({
       key: 'wood', vEnd: fine && !high ? RELIEF : '', uniforms: edge, shadowAt: 'vW + vec3(0., 9., 0.)',
-      vPars: `${uni}${high ? 'uniform float uTreeNear;' : CHANGE} attribute vec4 grain;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${high ? 'varying float vSeed;' : 'varying float vSeed; flat varying float vBranch; flat varying float vFade;'} varying vec4 vGrain;`,
-      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_; vGrain = grain;${high ? '' : ` vBranch = grain.w > .033 ? ${STEM_AT} : .36 + .55 * fract(grain.w * 251.); ${MODEL}`}
+      vPars: `${uni}${high ? 'uniform float uTreeNear;' : CHANGE + ' attribute float turn;'} attribute vec4 grain;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif\n${high ? 'varying float vSeed;' : 'varying float vSeed; flat varying float vBranch; flat varying float vFade;'} varying vec4 vGrain;`,
+      vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vSeed = sd_; vGrain = grain;${high ? '' : ` vBranch = turn == 0. ? ${STEM_AT} : turn; ${MODEL}`}
 #ifdef USE_INSTANCING
 vGrain.zw *= length(instanceMatrix[0].xyz);${high ? ' if (distance(cameraPosition, ip_) > uTreeNear) transformed = vec3(0.);      // from here on the picture of the tree shows its trunk, never both' : ''}
 #endif
@@ -352,9 +353,10 @@ vGrain.zw *= length(instanceMatrix[0].xyz);${high ? ' if (distance(cameraPositio
       fColor: `float far_ = distance(vW, cameraPosition); vec2 at_ = vec2(abs(atan(vGrain.y, vGrain.x)) * vGrain.w * ${LAID[0]}, vGrain.z * ${LAID[1]} + vSeed * 7.); diffuseColor.rgb = barked(diffuseColor.rgb, texture(uSurf, ${BARK_AT}).rgb, texture(uSurf, ${BARK_MOSS}).g, vSeed, N, far_); occ = ${CROWN('vW + N * 3. + vec3(0., 3., 0.)')} * .95; bounce_ = .5; occS = .3;`,
       fNormal: `if (far_ < 30.) { vec3 sx_ = dFdx(vW), sy_ = dFdy(vW), r1_ = cross(sy_, N), r2_ = cross(N, sx_), way_ = (dFdx(vGrain.z) * r1_ + dFdy(vGrain.z) * r2_) * sign(dot(sx_, r1_)); way_ *= inversesqrt(max(dot(way_, way_), 1e-20)); vec2 cut_ = (texture(uSurfN, vec3(at_, 14.)).xy * 2. - 1.) * (.55 - .55 * smoothstep(8., 30., far_)); normal = normalize((viewMatrix * vec4(N + cross(way_, N) * cut_.x * sign(vGrain.y) + way_ * cut_.y, 0.)).xyz); }${high ? '' : ' ' + WOOD}` }));
     // Branches and twigs show where leaves are missing. Most are thinner than a pixel, so they are blended with what stands behind them: any test for "there or not" turns them into grains.
+    // Let neighbouring boughs come through at different rates, keeping both ends fixed.
     const fineMat = tree(new THREE.MeshStandardMaterial({ map: this.map, transparent: true, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true, roughness: .9 }), (high) => ({
-      key: 'twigs', vEnd: fine && !high ? RELIEF : '', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)',
-      vPars: `${uni}${high ? 'uniform float uTreeNear; varying float vFade,' : `${CHANGE} flat varying float vFade; varying float`} vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`,
+      key: 'twigs', vEnd: high ? '' : (fine ? RELIEF : '') + 'if (vFade > 0. && vFade < 1.) vFade += (.5 - turn) * min(vFade, 1. - vFade);', uniforms: { ...year, ...edge }, shadowAt: 'vW + vec3(0., 8., 0.)',
+      vPars: `${uni}${high ? 'uniform float uTreeNear; varying float vFade,' : `${CHANGE} attribute float turn; flat varying float vFade; varying float`} vShade, vSeed; attribute float shade;\n#ifdef USE_INSTANCING\nattribute vec4 tone;\n#endif`,
       vMain: `${sway.replace('TONE_', 'sd_ = tone.x;')} vShade = shade; vSeed = sd_; ${high ? `vFade = 1. - smoothstep(uTreeNear - ${SWAP}., uTreeNear - ${SWAP * .5}., distance(cameraPosition, ip_));` : MODEL}`,
       fPars: `${high ? 'varying float vFade,' : `${DOT} flat varying float vFade; varying float`} vShade, vSeed; ${YEAR} ${BARK} ${BUDS}`,
       fColor: `diffuseColor.a = min(1., diffuseColor.a * 1.25); diffuseColor.rgb *= barkTone(vSeed) * 1.25; vec4 bud_ = season(vSeed, 3);

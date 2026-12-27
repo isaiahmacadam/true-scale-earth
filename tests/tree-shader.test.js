@@ -75,7 +75,8 @@ function change(trees) {
   const branch = take(parts[1].vertexShader, /(vBranch = [^;]+;)/);
   const woodTest = take(parts[1].fragmentShader, /(if \(vFade < 1\. && treeDot[^;]+;)/);
   const twig = take(parts[2].fragmentShader, /diffuseColor\.a \*= (treeDot\([^;]+;)/);
-  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade');
+  const pictureAt = rule(`${ramp[4]} ${cards[0]} return fade_;`, 'vSide', 'vTall', 'wide_', 'trunk_', 'solid_', 'full_', 'vFade', 'vUp', 'base_');
+  const gain = take(parts[2].vertexShader, /(if \(vFade > 0\. && vFade < 1\.\) vFade \+= [^;]+;)/);
   const inputs = ['uTreeNear', 'uTreeBand', 'cameraPosition', 'uTreeMove', 'uTreeRest', 'uTreeShift'];
   const model = rule(`${share[0]} float vFade; vec3 transformed = vec3(1.); ${near[0]} ${extra(parts[0])} return vec2(vFade, transformed.x);`, ...inputs, 'tone', 'pick', 'vHue');
   const card = rule(`${share[4]} float dn_, vFar, vFade; ${far[0]}; return vec3(vFar, show_, vFade);`, ...inputs, 'at');
@@ -91,10 +92,10 @@ function change(trees) {
       if (f * 1.4 <= turn) assert.equal(show, 0, 'an unopened spray should cost no shading');
       return a;
     },
-    twig: rule(`${ramp[2]} return ${twig}`, 'vFade'),
-    wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'grain', 'vFade'),
-    bark: (...args) => +pictureAt(...args),
-    picture: f => +pictureAt(0, 12, 4, 0, 0, 1, f),
+    twig: rule(`${ramp[2]} ${gain} return ${twig}`, 'vFade', 'turn'),
+    wood: rule(`float vBranch; ${branch} ${ramp[1]} ${woodTest} return true;`, 'turn', 'vFade'),
+    bark: (side, h, w, trunk, solid, full, f, up = 0, base = .3) => +pictureAt(side, h, w, trunk, solid, full, f, up, base),
+    picture: f => +pictureAt(0, 12, 4, 0, 0, 1, f, .8, .3),
   };
 }
 
@@ -115,7 +116,7 @@ for (const [fine, samples, name] of [[false, 1, 'one sample'], [false, 4, 'four 
         assert.equal(other, fade, where);
         assert.equal(show, +(share < 1), where);
         const left = picture(other);
-        assert.ok(Math.abs(twig(fade) + left - 1) < 1e-10);
+        assert.ok(Math.abs(twig(fade, .5) + left - 1) < 1e-10);
         let count = 0, soft = 0;
         for (let j = 0; j < 256; j++) {
           const pick = (j + .5) / 256, a = spray(fade, pick, .3);
@@ -254,7 +255,7 @@ function ride(reach, fps) {
     const [, show, other] = card(reach, width, eye, root, motion, rest);
     assert.equal(other, f);
     assert.equal(solid, +(f > 0)); assert.equal(show, +(f < 1));
-    assert.equal(+wood([0, 0, 0, .05], f) + bark(0, 12, 3, 1, 0, 1, other), 1);
+    assert.equal(+wood(0, f) + bark(0, 12, 3, 1, 0, 1, other), 1);
     return Math.max(0, Math.min(1, f));
   };
   return { trees, move, at };
@@ -357,16 +358,78 @@ test('the trunk changes as a piece on every tree, in leaf and bare', () => {
       const side = Math.hypot(p.getX(i), p.getZ(i)) * 1.6 / h, width = grain.getW(i);
       if (i > end) {
         assert.ok(width < .029);
-        assert.equal(wood([0, 0, 0, width], .35), false);
-        assert.equal(wood([0, 0, 0, width], .92), true);
+        assert.ok(attributes.turn.getX(i) > .35);
+        assert.equal(wood(attributes.turn.getX(i), .35), false);
+        assert.equal(wood(attributes.turn.getX(i), .92), true);
         continue;
       }
       assert.ok(width >= .038);
+      assert.equal(attributes.turn.getX(i), 0);
       for (const share of [.1, .35, .35 + Number.EPSILON, .36, .5, .9]) {
-        const solid = wood([0, 0, 0, width], share);
+        const solid = wood(attributes.turn.getX(i), share);
         assert.equal(solid, share > .35, `trunk ${kind}/${seed} at ${i}`);
         assert.equal(+solid + bark(side, h, 1, 1, 0, 1, share), 1);
         assert.equal(+solid + bark(side, h, 1, 0, 1, 0, share), 1);
+      }
+    }
+  }
+});
+
+test('only the exposed trunk switches at once, even directly below the bare crown', () => {
+  const { bark, picture } = change(make(false));
+  for (const s of SHAPES) {
+    const base = s.skirt ?? s.base;
+    for (const f of [.25, .35, .351, .5, .75]) for (const trunk of [0, 1]) {
+      assert.equal(bark(0, s.tall, 1, trunk, 1, 0, f, base - .01, base), +(f <= .35));
+      assert.equal(bark(0, s.tall, 1, trunk, 1, 0, f, base + .01, base), picture(f));
+    }
+  }
+});
+
+test('bare limbs stay whole and share the change by area, with the trunk always first', () => {
+  const { wood, twig } = change(make(true));
+  for (const [kind, seed] of VARIANTS) {
+    const { wood: trunk, fine } = grow(kind, seed), h = SHAPES[kind].tall;
+    for (const g of [trunk, fine].filter(Boolean)) {
+      const { index, attributes: { turn, position: p } } = g;
+      let total = 0, middle = 0;
+      assert.equal(turn.count, p.count);
+      const phases = new Set();
+      for (let i = 0; i < index.count; i += 3) {
+        const a = index.getX(i), b = index.getX(i + 1), c = index.getX(i + 2), t = turn.getX(a);
+        assert.equal(turn.getX(b), t);
+        assert.equal(turn.getX(c), t);
+        phases.add(t);
+        if (g === fine || !t) continue;
+        // Project each triangle onto vertical planes, averaged over all directions.
+        const edge = j => [p.getX(j) - p.getX(a), h * (p.getY(j) - p.getY(a)), p.getZ(j) - p.getZ(a)];
+        const [x, y, z] = edge(b), [u, v, w] = edge(c);
+        const area = Math.hypot(y * w - z * v, x * v - y * u);
+        total += area;
+        if (wood(t, .5)) middle += area;
+      }
+      if (g === fine) {
+        assert.ok(phases.size > 1);
+        // Each short pipe carries the following sprays, or two crossed sprays form a larch bough.
+        const base = i => g.attributes.shade.getX(i) === .5;
+        for (let i = 1; i < p.count; i++) {
+          if (SHAPES[kind].needles ? i % 8 === 0 : base(i) && !base(i - 1)) continue;
+          assert.equal(turn.getX(i), turn.getX(i - 1));
+        }
+        for (const t of phases) {
+          assert.equal(twig(0, t), 0);
+          assert.equal(twig(1, t), 1);
+          assert.ok(twig(.25, t) < twig(.5, t) && twig(.5, t) < twig(.75, t));
+        }
+        assert.ok(twig(.5, Math.min(...phases)) > twig(.5, Math.max(...phases)));
+      } else {
+        assert.equal(turn.getX(0), 0);
+        for (const t of phases) if (t) {
+          assert.ok(t > .35 && t < .92);
+          assert.equal(wood(t, t), false);
+          assert.equal(wood(t, t + 1e-6), true);
+        }
+        if (total) assert.ok(Math.abs(middle / total - .5) < .1, `limbs of ${kind}/${seed} at halfway`);
       }
     }
   }
