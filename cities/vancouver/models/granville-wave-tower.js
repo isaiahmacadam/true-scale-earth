@@ -8,7 +8,7 @@
 // the glass of the street floor stands, its doors, everything behind it, and the light at night.
 // 3D made with: Claude Opus 5.6
 import { FINISH } from '../../../src/world/site.js';
-import { Front, frame, pick } from '../../../src/world/front.js';
+import { Front, frame, inset, pick } from '../../../src/world/front.js';
 import { later } from '../../../src/world/later.js';
 import { room } from '../../../src/world/lobby.js';
 
@@ -34,7 +34,7 @@ const bronze = { c: '#7a5a48', r: .45, m: .35 }, brown = { c: '#483b36', r: .4, 
 
 // the storey at the street: canopies, the bay with fins in the north-east, the ribbed wall in the north-west, the columns
 const EAST = [[600.5, 127.2], [602.7, 126.5], [604.6, 125.6], [606.3, 124.5], [607.8, 123.2], [609.2, 121.7], [611.8, 118.7], [614.6, 115.8], [617.6, 113.1], [619.1, 111.8], [620.5, 110.4], [621.1, 108.3], [620.3, 105.8]], WEST = [[588.8, 131.4], [588.2, 132.7], [586.4, 132.7], [584.7, 131.6], [581.6, 129], [578.6, 126.2], [575.7, 123.5], [573.1, 120.4], [570.5, 117.4], [567.9, 114.3], [566, 110.7]];
-const BAYS = [[612.6, 105.4], [616.2, 104.3], [617.3, 106.2], [617.1, 108.5], [616.4, 110.7], [615.2, 112.3], [613.8, 113.8], [610.8, 116.3], [609.3, 117.7], [608, 119.2], [606.8, 120.8], [605.4, 122.1], [603.7, 123.2], [601.8, 124.2], [600, 125.2], [599.4, 124.2]], WALL = [[577.9, 117.2], [577.4, 119], [575.4, 118.3], [573.8, 117.1], [570.9, 114.3], [568.1, 111.5], [566.7, 109.6], [569.7, 106.4]];
+const BAYS = [[612.6, 105.4], [616.2, 104.3], [617.3, 106.2], [617.1, 108.5], [616.4, 110.7], [615.2, 112.3], [613.8, 113.8], [610.8, 116.3], [609.3, 117.7], [608, 119.2], [606.8, 120.8], [605.4, 122.1], [603.7, 123.2], [601.8, 124.2], [600, 125.2], [600.9, 122]], WALL = [[577.9, 117.2], [577.4, 119], [575.4, 118.3], [573.8, 117.1], [570.9, 114.3], [568.1, 111.5], [566.7, 109.6], [569.7, 106.4]];
 const COLUMNS = [[596.7, 129.5], [585.6, 126.3], [581, 120.7]], GLASS = [[605.2, 119], [600.4, 123.4], [597.2, 126.4], [594.4, 129.2], [589.9, 129.2], [587, 126], [584.4, 121.6], [577.9, 117.2]].slice(1), SHOPS = [[612, 104.7], [616.3, 105.2], [616, 110.2], [612, 114.4], [606.4, 119.9], [600.4, 123.4]], CORNER = [[577.9, 117.2], [572.8, 114.6], [568, 109.4], [570.2, 106.4]];
 
 export const at = { x: 592, y: 109, radius: 32 };
@@ -89,15 +89,19 @@ function roof(F, most = 9) {
 function street(F, s, far = false) {
   const G = 11.5, UNDER = 23.55, land = (x, y) => s.height([x, y]), along = (line, make) => line.slice(1).forEach((b, i) => make(frame(line[i], b), i));
   // the slab over the open corner, and closed walls on the two sides that look into the block
-  const ring = far ? FEW.map((i) => JOINT[i]) : JOINT; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], rear = Math.abs(a.s) > 31.5 && Math.abs(b.s) > 31.5; F.quad(at3(a, -.12, rear ? G : UNDER), at3(b, -.12, rear ? G : UNDER), at3(b, 0, ledge(K) - .78), at3(a, 0, ledge(K) - .78), rear ? grey : metal); }); F.flat(ring.map((j) => at3(j, -.12, UNDER)), pale, false);
-  F.prism([...EAST, [616, 104.6], [611, 113], [604, 119], [599, 124]].reverse(), 16.72, 17.12, metal, tar, true).prism([...WEST, [569.4, 108.6], [574, 113.6], [579, 116.6], [583, 124.6], [586.6, 129.4]], 19.74, 20.16, metal, tar, true);
+  const ring = far ? FEW.map((i) => JOINT[i]) : JOINT; ring.forEach((a, i) => { const b = ring[(i + 1) % ring.length], rear = a.y < 107.3 && b.y < 107.3; F.quad(at3(a, -.12, rear ? G : UNDER), at3(b, -.12, rear ? G : UNDER), at3(b, 0, ledge(K) - .78), at3(a, 0, ledge(K) - .78), rear ? grey : metal); }); F.flat(ring.map((j) => at3(j, -.12, UNDER)), pale, false);
+  F.prism([...EAST, [616.5, 103.9], [611.8, 104.2], [611, 113], [604, 119], [599, 124]].reverse(), 16.72, 17.12, metal, tar, true).prism([...WEST, [566.2, 108.9], [570.4, 105.6], [576, 112], [579, 116.6], [583, 124.6], [586.6, 129.4]], 19.74, 20.16, metal, tar, true);
   // the bay: brown fins in front of dark glass under a white edge
-  const cap = [...BAYS, [604, 116]]; F.flat(cap.map((p) => [...p, far ? 24.87 : 24.7]), tar);
-  along(BAYS, (f, i) => { if (far) return void F.rect(f, 0, 17.1, f.l, 24.28, 0, brown).rect(f, 0, 24.28, f.l, 24.87, 0, pale); F.rect(f, 0, 17.1, f.l, 24.3, -.3, pick(black, .25, 60, i)).rect(f, 0, 24.28, f.l, 24.87, .02, pale).quad(f(0, 24.28, -.3), f(f.l, 24.28, -.3), f(f.l, 24.28, .02), f(0, 24.28, .02), pale).quad(f(0, 24.87, .02), f(f.l, 24.87, .02), f(f.l, 24.87, -.3), f(0, 24.87, -.3), pale).quad(f(f.l, 24.6, -.3), f(0, 24.6, -.3), f(0, 24.87, -.3), f(f.l, 24.87, -.3), pale).block(f, 0, 20.05, f.l, 20.25, -.3, -.12, dark, { back: false, ends: false }); const n = Math.max(1, Math.round(f.l / .8)); for (let k = 0; k < n; k++) F.block(f, k * f.l / n - .05, 17.12, k * f.l / n + .05, 24.28, -.3, 0, bronze, { back: false, top: false, under: false }); });
+  const cap = [...BAYS, [604, 116]], deepIn = inset(cap, .3); F.flat(cap.map((p) => [...p, far ? 24.87 : 24.7]), tar);
+  along(BAYS, (f, i) => {
+    if (far) return void F.rect(f, 0, 17.1, f.l, 24.28, 0, brown).rect(f, 0, 24.28, f.l, 24.87, 0, pale); const p = (q, z) => [...q, z], [a, b, c, d] = [BAYS[i], BAYS[i + 1], deepIn[i + 1], deepIn[i]], g = frame(d, c);
+    F.rect(g, 0, 17.1, g.l, 24.3, 0, pick(black, .25, 60, i)).rect(f, 0, 24.28, f.l, 24.87, 0, pale).quad(p(d, 24.28), p(c, 24.28), p(b, 24.28), p(a, 24.28), pale).quad(p(a, 24.87), p(b, 24.87), p(c, 24.87), p(d, 24.87), pale).quad(p(c, 24.6), p(d, 24.6), p(d, 24.87), p(c, 24.87), pale).block(g, 0, 20.05, g.l, 20.25, 0, .16, dark, { back: false, ends: false });
+    const n = Math.max(1, Math.round(f.l / .8)); for (let k = 0; k < n; k++) F.block(f, k * f.l / n - .05, 17.12, k * f.l / n + .05, 24.28, -.3, 0, bronze, { back: true, top: false, under: false });
+  });
   // the ribbed wall above the western canopy, with a window at its far end
   along(WALL, (f, i) => { F.rect(f, 0, 20.1, f.l, 24.04, 0, ribbed); if (!far && (i === 4 || i === 5)) F.block(f, .25, 21.7, f.l - .25, 23.1, 0, .05, black[0], { back: false }); }); F.flat([...WALL, [577, 112]].map((p) => [...p, 24.04]), pale);
   // the glass of the street floor: the lobby in the middle, shops under the two canopies
-  const front = (line, top, doors, kind) => along(line, (f, i) => { if (far) return void F.rect(f, 0, G, f.l, top, -.02, black[1 + i % 2]); const z = Math.max(land(...f(.5, 0, .8)), land(...f(f.l - .5, 0, .8))) + .02; F.rect(f, 0, G, f.l, z, -.02, dark); if (doors.includes(i)) room(F, s, f, 0, f.l, z, Math.min(top, z + 5.6), { kind, deep: 4, id: 7 + i, d: -.02, bay: f.l / Math.round(f.l / 1.45), bar: dark, doors: [f.l / 2 - 1.13], land }); else F.rect(f, 0, z, f.l, Math.min(top, z + 5.6), -.02, pick(black, .4, 80, i, top)); if (top > z + 5.6) F.rect(f, 0, z + 5.6, f.l, top, -.02, pick(black, .3, 81, i)); const n = Math.round(f.l / 1.45); for (let k = 0; k <= n; k++) F.block(f, k * f.l / n - .04, doors.includes(i) ? z + 5.6 : z, k * f.l / n + .04, top, -.02, .22, dark, { back: false, top: false }); });
+  const front = (line, top, doors, kind) => along(line, (f, i) => { if (far) return void F.rect(f, 0, G, f.l, top, -.02, black[1 + i % 2]); const z = Math.max(land(...f(.5, 0, .8)), land(...f(f.l - .5, 0, .8))) + .02; F.rect(f, 0, G, f.l, z, -.02, dark); if (doors.includes(i)) room(F, s, f, .06, f.l - .06, z, Math.min(top, z + 5.6), { kind, deep: 4, id: 7 + i, d: -.02, bay: f.l / Math.round(f.l / 1.45), bar: dark, doors: [f.l / 2 - 1.13], land }); else F.rect(f, 0, z, f.l, Math.min(top, z + 5.6), -.02, pick(black, .4, 80, i, top)); if (top > z + 5.6) F.rect(f, 0, z + 5.6, f.l, top, -.02, pick(black, .3, 81, i)); const n = Math.round(f.l / 1.45); for (let k = 0; k <= n; k++) F.block(f, k * f.l / n - .04, doors.includes(i) && k && k < n ? z + 5.6 : z, k * f.l / n + .04, top, -.02, .22, dark, { back: false, top: false }); });
   front(GLASS, UNDER, [2], 'lobby'); front(SHOPS, 16.72, [1, 3], 'shop'); front(CORNER, 19.74, [0], 'shop');
   for (const [x, y] of COLUMNS) if (far) F.prism([[.5, 0], [0, .5], [-.5, 0], [0, -.5]].map(([a, b]) => [x + a, y + b]), 12.4, UNDER, column); else s.rod([x, y, land(x, y) - .4], [x, y, UNDER], .56, column, 20, true);
 }
