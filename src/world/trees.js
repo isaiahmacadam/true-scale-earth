@@ -377,7 +377,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
     const x = trees[o], y = trees[o + 1], h = trees[o + 3], r = trees[o + 4], k = trees[o + 5], v = this.variant(x, y, k, h / r); at[i * 4] = x; at[i * 4 + 1] = trees[o + 2]; at[i * 4 + 2] = -y; at[i * 4 + 3] = h; dim[i * 3] = r * WIDE[VARIANTS[v][0]]; dim[i * 3 + 1] = v; dim[i * 3 + 2] = this.seed(x, y) + (k & 8 ? 2 : 0) + (k >> 8) * 4;
   }
 
-  tileMesh(all, step = FINE) {                         // distance cards for one tile, places in steps of so many metres; `every` also shows the ones left out
+  tileMesh(all, step = FINE, order = true) {           // distance cards for one tile, places in steps of so many metres; order: false for a caller that puts them in order itself, then they stay as they come; `every` also shows the ones left out
     const trees = this.shown(all), n = trees.length / 6, at = new Int16Array(n * 4), dim = new Uint16Array(n * 4), one = [], as = [], g = new THREE.InstancedBufferGeometry(); g.index = this.card.index; for (const k in this.card.attributes) g.setAttribute(k, this.card.attributes[k]);
     const bb = new THREE.Box3(), { min, max } = bb; for (let o = 0; o < trees.length; o += 6) { const x = trees[o], y = trees[o + 1], z = trees[o + 2], h = trees[o + 3]; if (x < min.x) min.x = x; if (x > max.x) max.x = x; if (z < min.y) min.y = z; if (z + h > max.y) max.y = z + h; if (-y < min.z) min.z = -y; if (-y > max.z) max.z = -y; }
     const X = Math.round((min.x + max.x) / 2) || 0, Z = Math.round((min.z + max.z) / 2) || 0; for (let i = 0, o = 0, q = 0; i < n; i++, o += 6, q += 4) {
@@ -385,7 +385,7 @@ vGrain.zw *= length(instanceMatrix[0].xyz); if (distance(cameraPosition, ip_) > 
       const v = as[1], s = as[2] % 2; dim[q] = Math.round(as[0] / ACROSS); dim[q + 1] = Math.round(v + (as[2] - s) * 8); dim[q + 2] = Math.round(s * 65535);
     }
     g.setAttribute('at_', new THREE.InstancedBufferAttribute(at, 4)); g.setAttribute('dim_', new THREE.InstancedBufferAttribute(dim, 4)); g.instanceCount = n; g.boundingSphere = bb.clone().expandByScalar(8).getBoundingSphere(new THREE.Sphere()); const c = g.boundingSphere.center.clone(); g.boundingSphere.center.sub({ x: X, y: 0, z: Z });      // the box itself stays as it is: groups are ranked by it, and two that overlap have no right order
-    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
+    const m = covered(new THREE.Mesh(g, this.farMat)); m.position.set(X, 0, Z); m.receiveShadow = true; m.renderOrder = AFTER; const lot = { m, n, at, dim, step, X, Z, c, box: bb, from: null }; this.lots.add(lot); if (order && this.eye) { this.rank(lot, ...this.eye); this.sort(lot, ...this.eye); } g.addEventListener('dispose', () => { this.lots.delete(lot); this.first.instanceCount = 0; this.next = true; }); return m;
   }
 
   // Blended trees are drawn from the furthest to the nearest, or a near one would cut a hole into those behind it. Whole groups go by how far

@@ -160,11 +160,11 @@ function cards(trees) {
   const mat = trees.farMat.clone(); mat.onBeforeCompile = (s, r) => { trees.farMat.onBeforeCompile(s, r); s.uniforms.uTreeNear = { value: 0 }; s.uniforms.uTreeStep = { value: COARSE }; }; mat.customProgramCacheKey = () => trees.farMat.customProgramCacheKey(); return mat;      // the same program, with other numbers
 }
 
-function woods({ txy, tz, th, tr, tk }, trees, mat, least) {
+export function woods({ txy, tz, th, tr, tk }, trees, mat, least) {
   const out = [], turn = { frame: -1 };
   for (const list of squares(tk.length, (i) => txy[i * 2], (i) => txy[i * 2 + 1])) {
     list.sort((a, b) => th[b] - th[a]); const all = new Float32Array(list.length * 6); list.forEach((i, k) => all.set([txy[i * 2], txy[i * 2 + 1], tz[i] / 10, th[i] / 4, tr[i] / 10, tk[i]], k * 6));
-    const m = trees.tileMesh(all, COARSE), g = m.geometry, at = g.attributes.at_.array.slice(), dim = g.attributes.dim_.array.slice(), look = Array.from({ length: at.length / 4 }, (_, i) => at[i * 4 + 3] * COARSE); let bb;
+    const m = trees.tileMesh(all, COARSE, false), g = m.geometry, at = g.attributes.at_.array.slice(), dim = g.attributes.dim_.array.slice(), look = Array.from({ length: at.length / 4 }, (_, i) => at[i * 4 + 3] * COARSE); let bb;
     for (const l of trees.lots) if (l.m === m) { bb = l.box; trees.lots.delete(l); }      // the city puts its own trees in order; these are done below
     m.material = mat; out.push(queue(settle(m, m.position.x, -m.position.z, bb.expandByScalar(8)), { at, dim, look }, least, turn));
   }
