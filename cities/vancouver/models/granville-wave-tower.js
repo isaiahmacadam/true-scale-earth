@@ -4,6 +4,7 @@
 // Measured in the laser scan of 26 August 2025 (LidarBC): the outline between 45 and 118 m, the 27 ledges (3.658 m apart), roof, rim and
 // plant on the roof, both canopies, the bay with fins and the wall in the north-west. Read off an open photo of 10 April 2026, laid
 // flat on that outline (commons.wikimedia.org/wiki/File:Curved_glass_towers_against_a_blue_sky,_downtown_Vancouver_-_April_2026.jpg): panes, the ledges' shape, the stretches that step back on the northern side, columns, colours.
+// Estimated is also how blue the glass is: calmer than in that photo, for it mirrors the deep blue sky there.
 // Estimated: the two straight sides in the south (their recesses follow the same rhythm), how deep the glass steps back (1.25 m), where
 // the glass of the street floor stands, its doors, everything behind it, and the light at night.
 // 3D made with: Claude Opus 5.6
@@ -28,7 +29,7 @@ const BACK = [[0, 6.6, [2, 6, 11, 17]], [11.6, 5.8, [1, 5, 9, 15, 21]], [24, 5.3
   [45, 5.6, [3, 7, 11, 16]], [56, 5.6, [1, 5, 9, 14]], [-44, 5.6, [3, 8, 12, 17]], [-55, 5.6, [0, 5, 10, 15]], [66.8, 5, [2, 7, 12, 18]]];
 const deep = (k, s) => { let d = .34; for (const [m, w, l] of BACK) if (l.includes(k)) { const o = Math.abs(((s - m + ROUND * 1.5) % ROUND) - ROUND / 2) / w; if (o < 1) d += 1.25 * Math.cos(o * Math.PI / 2) ** 1.3; } return -d; };
 
-const glass = [{ c: '#48586a', r: .05, m: .68, glow: .22 }, { c: '#34557b', r: .04, m: .76 }, { c: '#2e4e74', r: .04, m: .78 }, { c: '#3a5d84', r: .05, m: .75 }, { c: '#2a486b', r: .04, m: .79 }];
+const glass = [{ c: '#48586a', r: .05, m: .68, glow: .22 }, { c: '#4b5b6e', r: .04, m: .76 }, { c: '#445366', r: .04, m: .78 }, { c: '#526477', r: .05, m: .75 }, { c: '#3e4d5e', r: .04, m: .79 }];
 const metal = { c: '#aaa79f', r: .7 }, seam = { c: '#686a6c', r: .7 }, fin = { c: '#9c9e9e', r: .65 }, clear = { c: '#a9c4d2', r: .05 }, rim = { c: '#8ba3b4', r: .1, m: .5 }, tar = { c: '#77787a', r: 1 }, grey = { c: '#9b9ea0', r: .7, finish: FINISH.panels }, pale = { c: '#c9c6bd', r: .6 };
 const bronze = { c: '#7a5a48', r: .45, m: .35 }, brown = { c: '#483b36', r: .4, m: .35 }, dark = { c: '#2b3036', r: .3, m: .4 }, ribbed = { c: '#8b867d', r: .8, finish: FINISH.strips }, column = { c: '#c4c3bd', r: .55 }, black = [{ c: '#5d5646', r: .08, m: .3, glow: .45 }, { c: '#2f3a44', r: .05, m: .5 }, { c: '#27313a', r: .05, m: .5 }];
 
