@@ -73,6 +73,16 @@ test('Space and Enter on a focused button belong to it until they are let go, an
 test('another hour or weather stands in the line of the pause at once', () => {
   const line = main.match(/if \(paused && \(k === 'hour'[\s\S]*?renew\(facts\(\)\); \}/)[0]; for (const k of ['hour', 'day', 'weather']) { const said = []; new Function('k', 'paused', 'photo', 'ui', 'facts', line.replace(/import\(/g, 'none('))(k, true, {}, { paused: { renew: (f) => said.push(f) } }, () => 'new'); assert.deepEqual(said, ['new']); }
 });
+test('a paused view shows fog arriving and clearing without a change of time or cloud', async () => {
+  const { Still } = await import('../src/play/still.js'), { d } = flight();
+  const state = { hour: 12, day: 196, weather: 'clear' }, sky = { ...state, cloud: .3, rain: 0, fog: 0, update: none };
+  const still = new Still({ state, sky, rider: { walk: true }, garage: {}, dated: none, shade: { update: none }, lamps: { update: none }, rain: { v: {}, update: none } });
+  d.flies = false; d.frozen = Object.assign(still, { dots: () => 1, near: none, scene: none });
+  for (const view of [still, d]) for (const weather of ['fog', 'clear']) {
+    state.weather = weather; for (let i = 0; i < 120; i++) view.step(1 / 30);
+    assert.equal(sky.fog, +(weather === 'fog')); assert.equal(sky.hour, 12); assert.ok(!still.busy);
+  }
+});
 test('the steady camera counts at once in the air: no more wind, and the view goes back to level without a jump', async () => {
   assert.match(main, /game\.drone\?\.f\.steady\(v === 'off'\)/); const { Quad } = await import('../src/play/quad.js'), { Wind } = await import('../src/world/wind.js'), wind = new Wind(); wind.mean = 14;
   const q = new Quad({ x: 0, y: 0, z: 200, a: 0, tip: -.2, fov: 60 }, [0, 0, 1.6], { walls: () => [], roof: () => null, surface: () => 0, deck: () => null, water: () => null, extent: [-9999, -9999, 9999, 9999], top: 3500, there: () => true, wind }), w = { ahead: 0, side: 0, up: 0, turn: 0, tip: 0, zoom: 0, fast: 0, swift: 0 }, run = (s, o, each = none) => { for (let t = 0; t < s; t += 1 / 60) { wind.blow?.(1 / 60, 'clear', 0, {}); q.step(1 / 60, { ...w, ...o }); each(); } };
