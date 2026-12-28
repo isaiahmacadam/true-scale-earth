@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { Pool } from '../src/world/scatter.js';
-import { first, shadeSmall } from '../src/world/small.js';
+import { dwindle, first, shadeNear, shadeSmall } from '../src/world/small.js';
 
 const eye = new THREE.PerspectiveCamera(60, 1, .3, 900); eye.position.set(0, 2, 0); eye.lookAt(100, 2, 0); eye.updateMatrixWorld();      // looks east
 const map = (x, half, from, to) => { const c = new THREE.OrthographicCamera(-half, half, half, -half, .5, 900); c.position.set(x + 200, 400, 0); c.lookAt(x, 0, 0); c.updateMatrixWorld(); return Object.assign(c, { from, to }); };
@@ -60,4 +60,14 @@ test('a smaller limit is honoured after a crowd has grown the buffers', () => {
     for (let i = 0; i <= cap; i++) assert.equal(p.put(i, 0, 0, 0), i < cap);
     p.end(); assert.equal(p.m.count, cap);
   }
+});
+
+test('a gap between copies can contain an entire shadow map, but a corner inside it still casts', () => {
+  const g = new THREE.BoxGeometry(2, 2, 2), m = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial(), 2);
+  m.position.x = 20; m.updateMatrixWorld();
+  m.setMatrixAt(0, new THREE.Matrix4().makeTranslation(0, 0, -70)); m.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0, 70));
+  m.computeBoundingBox(); shadeNear(dwindle(m, [{}, {}]));
+  const shows = (light) => { m.onBeforeShadow(null, m, eye, light, g); const yes = g.drawRange.count > 0; m.onAfterShadow(); assert.equal(g.drawRange.count, 36); return yes; };
+  assert.equal(shows(near), false); assert.equal(shows(far), true);
+  m.setMatrixAt(1, new THREE.Matrix4().makeTranslation(0, 0, 40.5)); m.computeBoundingBox(); assert.equal(shows(near), true);
 });
