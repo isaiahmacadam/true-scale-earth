@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Ground and bridge-deck heights, as the tile worker needs them. Terrain in terrain.js adds what physics needs: hand-made floors and ground.
-import { Blocks } from './blocks.js'; import { Crags, Profile } from './profile.js';
+import { Blocks } from './blocks.js'; import { Crags, Profile } from './profile.js'; import { Joints } from './joints.js';
 
 export function inside(p, x, y) {
   let c = false;
@@ -38,7 +38,7 @@ export class Land {
   // d: what parts() of another thread's land gave to this one, or the file as it is read
   constructor(d, extent) {
     if (!d.cm) d = Land.unpack(d, extent); const { w, h, cell, dw, dh, dcell, rcell, rw, rh, sea = -20 } = d.meta;
-    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, cm: d.cm, crags: new Crags(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet), rifts: d.rifts && new Rifts(d.rifts, extent) });
+    Object.assign(this, { w, h, cell, dw, dh, dcell, rcell, rw, rh, extent, cm: d.cm, crags: new Crags(), joints: new Joints(), bed: sea - 1, path: d.path && new Profile(d.path), decks: new Blocks(d.decks), ride: new Blocks(d.ride), wet: d.wet && new Blocks(d.wet), rifts: d.rifts && new Rifts(d.rifts, extent) });
   }
   // Bare ground height. In open water it is the seabed, right from the edge of the land on.
   ground(x, y) { const z = this.level(x, y); return z > this.bed && this.wet && this.bit(this.wet, x, y) ? this.bed : z; }
@@ -46,7 +46,8 @@ export class Land {
   // The height that the land has here, as a smooth surface through the 4 m grid: no creases between cells, no overshoot at a quay.
   // It carries on for some metres past the shore, so that a quay stays level up to its edge. Whatever stands on land is drawn at this height.
   // Rock that has been measured by the metre comes before the grid, and paths with a profile of their own have the last word.
-  level(x, y) { const z = this.crags.at(x, y, this) ?? this.grid(x, y); return this.path ? this.path.at(x, y, z) : z; }
+  // Where a way comes on to a bridge it meets the deck. `joints` is there from the start, though it costs the start 0.8 KB: a tile that had to wait for that part would be drawn on land that the feet don't know, or keep its thread waiting.
+  level(x, y, cap = false) { let z = this.crags.at(x, y, this) ?? this.grid(x, y); if (this.path) z = this.path.at(x, y, z, cap); return z + (this.joints?.at(x, y, z) ?? 0); }
 
   grid(x, y) {
     const { w, h, cell, cm: z, extent } = this;      // whole centimetres above 20 m below the sea's zero: half the memory of metres, in every thread
@@ -57,9 +58,9 @@ export class Land {
   }
 
   // Whether the ground can fall by more than `most` between a place and r metres east, west, north or south of it (r up to 4). Asked before the heights themselves, because it is
-  // quicker: the surface is never steeper than the grid between two of its heights. Beside rock and paths and past the outermost heights the answer is always yes
+  // quicker: the surface is never steeper than the grid between two of its heights. Beside rock, paths and bridges and past the outermost heights the answer is always yes
   falls(x, y, r, most) {
-    const { w, h, cell, cm: z, extent, crags, path } = this; if (crags.near(x, y, r) || path?.near(x, y, r)) return true;
+    const { w, h, cell, cm: z, extent, crags, path, joints } = this; if (crags.near(x, y, r) || path?.near(x, y, r) || joints?.has(x, y)) return true;
     const u = (x - extent[0]) / cell, v = (y - extent[1]) / cell, e = r / cell, d = most * 100 / e; if (!(u - e >= 1 && v - e >= 1 && u + e < w - 1 && v + e < h - 1)) return true; const i0 = (u - e | 0) - 1, i1 = (u + e | 0) + 1, j0 = (v - e | 0) - 1, j1 = (v + e | 0) + 1;
     for (let j = j0; j <= j1; j++) for (let i = i0, k = j * w + i0, a = z[k]; i <= i1; i++, k++) { const b = z[k]; if (b - a > d || a - b > d) return true; a = b; if (j < j1) { const c = z[k + w] - b; if (c > d || -c > d) return true; } }
     return false;

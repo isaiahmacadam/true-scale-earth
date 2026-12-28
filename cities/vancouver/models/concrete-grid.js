@@ -74,7 +74,7 @@ function tower(s, F) {
   const [w0, w1, h0, h1, deep] = [-1.6, 11.6, 6, 16.9, 125.1], flat = (x0, y0, x1, y1, z = ROOF) => F.flat(box(x0, y0, x1, y1).map((p) => [...p, z]), roof);
   flat(a0, f0, a1, f1); flat(-16, f1, 12.36, g0); flat(b0, g0, w0, g1); flat(w1, g0, b1, g1); flat(w0, g0, w1, h0); flat(w0, h1, w1, g1); flat(w0, h0, w1, h1, deep);
   for (const p of [wall(w0, h1, w0, h0), wall(w1, h0, w1, h1), wall(w0, h0, w1, h0), wall(w1, h1, w0, h1)]) F.quad(p(p.l, deep), p(0, deep), p(0, ROOF), p(p.l, ROOF), shade);
-  F.prism(box(3.7, 7.6, 8, 13), deep, 130.4, shade, roof).prism(box(-11, -3.4, 7.7, 5.7), ROOF, 131.82, concrete, roof);
+  F.prism(box(3.7, 7.6, 8, 13), deep, 130.4, shade, roof).box(box(-11, -3.4, 7.7, 5.7), ROOF, 131.82, concrete, roof);
   near(s, pt(4, 8), 330, (d) => {
     const E = new Front(d); for (const [x, y, l, w, h] of [[-.2, 8, 1.6, 2.6, 1.6], [-.2, 13.4, 1.8, 3, 1.4], [9.8, 9.6, 1.6, 4.4, 1.9]]) E.prism(box(x, y, x + l, y + w), deep, deep + h, iron, roof);
     E.prism(box(1.2, 17, 8.2, 17.25), ROOF, 132.4, iron); for (const x of [1.4, 3.6, 5.8, 8]) d.rod(pt(x, 17.5, ROOF), pt(x, 17.5, 133.6), .05, steel, 5); for (const x of [-9, -4, 1, 6]) E.prism(box(x, -1.5, x + 2, .5), 131.82, 132.1, iron, roof); E.done();
@@ -103,7 +103,7 @@ function block(s, F) {
   F.flat(box(P0, Q0, P1, Q1).map((p) => [...p, LOW]), paver); const ring = box(P0, Q0, P1, Q1); F.parapet(ring, LOW, RIM, concrete, shade, { t: .45, skip: [0] }); s.solid(box(P0, Q0 + .4, P1, Q1), RIM);
   // beds along the edges, a lawn in the middle, a hut
   const bed = (x0, y0, x1, y1, st = soil) => F.prism(box(x0, y0, x1, y1), LOW, st === lawn ? LOW + .12 : LOW + .75, concrete, st); bed(-29.6, 21.5, -21.5, 46); bed(-20.5, 46.5, 10.9, 54.7); bed(3.6, 21.5, 10.9, 45.5); bed(-17, 21.5, -6, 29.5, lawn); bed(-5, 21.5, 2.4, 45.5, lawn);
-  F.prism(box(-16.8, 31.2, -7, 37.8), LOW, 39.6, concrete, roof).rect(wall(-16.8, 31.2, -7, 31.2), 3, LOW, 6.8, LOW + 2.6, .02, gate);
+  F.box(box(-16.8, 31.2, -7, 37.8), LOW, 39.6, concrete, roof).rect(wall(-16.8, 31.2, -7, 31.2), 3, LOW, 6.8, LOW + 2.6, .02, gate);
   near(s, pt(-9, 37), 150, (d) => { const e = .5; for (const l of [[pt(P0 + e, 19.6, RIM), pt(P0 + e, Q1 - e, RIM), pt(P1 - e, Q1 - e, RIM), pt(P1 - e, 19.6, RIM)]]) d.railing(l, .75, iron, 2.4); });
 }
 

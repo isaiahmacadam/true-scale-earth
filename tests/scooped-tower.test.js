@@ -25,3 +25,7 @@ test('a steep look down between the panels ends at the top of the shops', () => 
 test('the storefront at the court stands on the ground, and the wall beside it is closed', () => {
   for (const [a, b] of [[[-717.863, 583.658, 15.842], [-724.171, 580.463, 13.17]], [[-717.1, 567, 16], [-722.1, 572, 15.6]]]) { const t = first(a, b); assert.ok(t < 1.05, `${b}: it goes on to ${t.toFixed(2)} times the way`); }
 });
+test('the slanted beams have no gap where they bend', () => {
+  const G = 14.4, white = site.kit.parts.flatMap((g) => { const p = g.attributes.position, c = g.attributes.color, x = g.index, out = []; for (let i = 0; i < x.count; i += 3) { const v = [0, 1, 2].map((j) => x.getX(i + j)); if (v.every((k) => [.730, .716, .665].every((n, m) => Math.abs(c.array[k * 3 + m] - n) < .01))) out.push(v.map((k) => [p.getX(k), -p.getZ(k), p.getY(k)])); } return out; }).filter((t) => { const z = t.map((p) => p[2]); return Math.max(...z) - Math.min(...z) > .5; });
+  const cut = (z) => white.filter((t) => t.some((p) => p[2] > z) && t.some((p) => p[2] < z)).length; for (let z = G - .5; z < G + 11.9; z += .05) assert.ok(cut(z) >= 14 * 8, `${cut(z)} faces at ${z.toFixed(2)}, and each of the 14 beams has four sides of two triangles`);
+});

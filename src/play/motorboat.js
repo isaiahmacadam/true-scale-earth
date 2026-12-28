@@ -70,7 +70,7 @@ class Foam extends Wake {
 const v3 = (...a) => new THREE.Vector3(...a), turn = new THREE.Quaternion(), basis = new THREE.Matrix4(), S = v3(), W = v3(), D = v3(), ax = v3(), ay = v3(), az = v3();
 export class Motorboat extends Craft {
   constructor(scene) {
-    super(); this.simple = 120; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.t = 0; this.first = false; this.bob = new Float32Array(6); this.sky = null; this.kmh = 0;
+    super(); this.simple = 120; this.returnMargin = .05; this.g = new THREE.Group(); this.g.rotation.order = 'YZX'; this.near = new THREE.Group(); this.g.add(this.near); this.stays = true; this.t = 0; this.first = false; this.bob = new Float32Array(6); this.sky = null; this.kmh = 0;
     // It is drawn before the sea, and the sheet over its opening right after it: where that lies, no water can be drawn into the boat
     const mesh = (geo, p = this.near) => { const m = new THREE.Mesh(slim(geo), paint()); m.castShadow = m.receiveShadow = true; m.renderOrder = -2; p.add(m); return m; }; this.mesh = mesh;
     this.steps = [() => { const [all, glass] = once('body', () => { const k = new Kit(), g = new Kit(); hull(k); deck(k); helm(k, g); return [k.build(), g.build()]; }); mesh(all); const m = new THREE.Mesh(slim(glass), clearGlass()); m.renderOrder = 3; this.near.add(m); }, () => {

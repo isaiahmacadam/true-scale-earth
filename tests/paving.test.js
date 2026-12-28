@@ -1,7 +1,14 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Sidewalks that are whole: raised ground is drawn where it was measured, a step between two pieces is closed, and tools/check-paving.mjs sees the ones that are not.
-import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { Land } from '../src/city/land.js'; import { Terrain } from '../src/city/terrain.js'; import { gather } from '../src/city/blocks.js'; import { seams } from '../src/city/seams.js'; import { above, stepAt } from '../tools/check-paving.mjs';
+
+test('the game and the map build agree inside a curve as well as at its edges', () => {
+  // Same bowl as hold_test.py, in centimetres above -20 m. The middle mixes all nine samples.
+  const { cm, samples } = JSON.parse(readFileSync(new URL('ground-curve.json', import.meta.url)));
+  const land = new Land({ meta: { w: 3, h: 3, cell: 4 }, cm: Uint16Array.from(cm.flat()), decks: gather(new Uint16Array(36), 6, 6), ride: gather(new Uint8Array(24), 2, 12) }, [0, 0]);
+  for (const [x, y, want] of samples) assert.ok(Math.abs((land.grid(x, y) + 20) * 100 - want) < 1e-9, `height at ${x}, ${y}`);
+});
 
 test('the slope changes smoothly along all four edges of the map, right into the corners', () => {
   // A saddle. The slope out to the edge is different in every row and column. Heights are sampled at cell centres.
@@ -41,8 +48,8 @@ test('level ground gets nothing added, and a curb is no fault', () => {
 });
 // the edge of the path is one long piece, and the lawn's corners lie somewhere along it, a little higher or lower
 test('a lawn that ends a finger below or above the path beside it leaves no slit to look through', () => {
-  for (const [drop, strip] of [[.014, true], [-.014, true], [.004, false], [.09, false], [-.09, false]]) {      // nine centimetres are a curb: grass would hang over the road in front of it
+  for (const [drop, strip] of [[.014, true], [-.014, true], [.004, false], [.09, false], [-.09, false]]) {      // nine centimetres are a curb: grass would hang over the road in front of it. No wider than the slit needs, or two surfaces lie in one place there
     const g = ground(drop, 2, 3); g.P.a[14] = g.P.a[17] = -8; g.P.a[20] = g.P.a[23] = -22; const n = g.P.n; seams(g.P, g.N, g.A, g.I, new Set([2, 8, 9, 10])); let under = 0;
-    for (let v = n; v < g.P.n; v += 3) if (g.P.a[v] > 20.01) { under++; assert.ok(g.P.a[v] < 20.03 && g.P.a[v + 1] < 5 - drop && g.P.a[v + 1] > 5 - drop - .02); } assert.equal(under > 1, strip, `a step of ${drop} m`);
+    for (let v = n; v < g.P.n; v += 3) if (g.P.a[v] > 20.01) { under++; assert.ok(g.P.a[v] < 20.013 && g.P.a[v + 1] < 5 - drop && g.P.a[v + 1] > 5 - drop - .02); } assert.equal(under > 1, strip, `a step of ${drop} m`);
   }
 });

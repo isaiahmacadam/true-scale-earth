@@ -18,4 +18,16 @@ assert left.contains(far.buffer(-.01)) and abs(left.intersection(far).area - far
 # one cell of a raised lawn with a height of its own is a mistake, the edge between two terraces and a step in a narrow walk are not
 d2 = np.zeros((20, 20), np.uint16); d2[2:12, 2:12] = 4900; d2[2:12, 12:18] = 5300; d2[14:16, 2:18] = 4000; d2[14:16, 10:] = 4200; was = d2.copy(); d2[6, 6] = 5100; d2[2, 4] = 4700; d2[7, 15] = 4950
 new = brims.alone(d2); assert (new == was).all() and d2[6, 6] == 5100, "single places stay, or something else has changed"; assert brims.alone(was) is was
+# An oblique walk clips a corner of a wet metre. The next one shares only its border.
+wet = np.zeros((6, 6), bool); wet[1:5, 1:5] = True
+brims.dry_paths(wet, shapely.Polygon([at(0, 1), at(1.3, 1), at(1, 2)]), at(0, 0), [])
+assert not wet[1, 1] and wet[2, 1] and wet.sum() == 15
+# Only blocks meeting the descent go. Leave the two sides, another block and a real rail alone.
+props = np.array([[20, -.4, 0, 0], [20, 0, 2.3, 0], [20, 0, -2.3, 0], [20, 8, 0, 0], [19, 0, 0, 0]], float)
+stairs = [[1, 1.8, 3, 3, 1, 0, 0, 3, 0]]
+assert np.array_equal(brims.open_descents(props, stairs), props[1:])
+assert np.array_equal(brims.open_descents(props[4:], stairs), props[4:])
+wet = np.ones((5, 5), bool)
+brims.dry_paths(wet, shapely.box(3, 0, 4, 1), (0, 0), stairs)
+assert not wet[0, 0] and wet[0, 3], "meet the path above, leave the foot on the shore"
 print("brims ok")

@@ -31,9 +31,34 @@ for high in (.6, 1.2, 1.8, 2.4):
 print("beaches of every height run into the water")
 
 # a model takes the map's wall away only where it lies on the land and reaches the water. Rock that it lays into the water leaves the wall alone
+import shapely
 from shapely.geometry import LineString, box
 edge, wet = LineString([(0, 0), (100, 0)]), box(-10, -50, 110, 0)
 assert abs(shore.kept(edge, box(30, -4, 60, -.0), wet).length - 100) < .1, "rock in the water took the wall behind it away"
 left = shore.kept(edge, box(30, -4, 60, 8), wet); assert 100 - 30 - 1 < left.length < 100 - 30, f"{left.length:.1f} m of wall are left beside a model of 30 m"
 assert abs(shore.kept(edge, box(30, 3, 60, 8), wet).length - 100) < .1, "a model 3 m from the water took the wall away"
 print("walls end where a model begins")
+
+# A sea wall backed by a broad quay keeps its land. A spur of rock at the same quay gets its scan heights.
+spur = box(20, -30, 24, 0)
+sea = wet.difference(spur)
+assert shore.offshore(sea, spur, []).equals(spur)
+assert shore.offshore(sea, spur, [LineString([(22, 3), (22, -26)])]).is_empty
+assert shore.offshore(wet, box(20, 0, 24, 30), []).is_empty
+assert shore.offshore(wet, spur, []).is_empty
+assert shore.offshore(sea, spur, [LineString([(25.5, 0), (25.5, -30)])]).is_empty, "a way passes within two metres"
+wide = box(0, -15, 30, 0)
+assert shore.offshore(wet.difference(wide), wide, []).is_empty, "a wide quay with only three sides in the water"
+print("only the untravelled spur goes to the rock grid")
+
+# The low terrain mask includes lagoons. Only the ocean has a second shore at low tide.
+lagoon = box(10, 4, 20, 11).difference(box(15, 7, 17, 9))
+inland = [{"class": "lagoon", "geometry": lagoon}]
+assert shore.tidal(inland).is_empty
+assert shore.tidal(inland + [{"class": "ocean", "geometry": wet}]).equals(wet)
+print("the lagoon and its island have no marine shore")
+
+# A line that a cut leaves in the sea took its whole boundary away, and the boats had no shore to keep off.
+torn = shapely.GeometryCollection([wet, LineString([(0, 5), (4, 5)])]); assert torn.boundary is None
+assert shore.sheet(torn).equals(wet) and shore.sheet(torn).boundary.length == wet.length and shore.sheet(wet) is wet
+print("the sea is a sheet of water without loose lines")

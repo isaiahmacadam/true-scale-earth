@@ -31,7 +31,7 @@ const pool = () => ({ begin() { this.n = 0; }, put() { this.n++; return true; },
 function garden(city) {
   const box = pool(), shrub = pool(), things = [{ x: 1, y: 0, z: 18, k: 0, s: 1, a: 0, c: .5 }];
   const tile = { x: -100, y: -100, S: 200, made: { things, lines: [{ x: 0, y: 0, z: 18, k: 7, l: 1, h: 1, a: 0, tone: [.1, .1, .1] }], poles: [] } };
-  return Object.assign(Object.create(Gardens.prototype), { city, terrain, at: [1e9, 0], up: 0, d: {}, tiles: [{ ...tile, box: [tile.x, tile.y, tile.x + tile.S, tile.y + tile.S] }], pools: { box, shrub }, leafFar: {}, strings() {} });
+  return Object.assign(Object.create(Gardens.prototype), { city, terrain, at: [1e9, 0], up: 0, d: {}, laid: new Set(), tiles: [{ ...tile, box: [tile.x, tile.y, tile.x + tile.S, tile.y + tile.S] }], pools: { box, shrub }, leafFar: {}, strings() {} });
 }
 function seats(city, reach) {
   const bench = pool(), tile = { objs: [0, 0, 18, 0, 0], cars: [] };
@@ -308,7 +308,7 @@ test('leaving a neighbourhood closes work that stopped at a yield', t => {
 
 test('a planted strip stays whole where it was split to follow a slope', () => {
   const g = garden(town()), d = { lx: [0], ly: [0], lu: [5], lv: [0], lk: [7], lh: [68], tx: [1], ty: [0], tk: [5], ts: [35], ta: [0] };
-  g.tiles = [{ x: 0, y: 0, S: 200, box: [0, 0, 200, 200], d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
+  g.man = { extent: [0, 0], tile: 200 }; g.tiles = [{ x: 0, y: 0, S: 200, box: [0, 0, 200, 200], d, u: 1, l: [0, 1], t: [0, 1], p: [0, 0] }];
   g.update(0, 0, 20); assert.equal(g.pools.shrub.n, 1); assert.equal(g.pools.box.n, 4);
 });
 

@@ -236,7 +236,42 @@ def walkways(seg, v, dsm, log=print):
             for e in tips:                                       # whatever branches off from it up there
                 q = Point(tips[e]); d = g.project(q); j = int(np.argmin(np.abs(s - d)))
                 if j <= high and q.distance(g) < .6 and up[j] - low[j] > .6 and left > m[j]: todo.append((e, float(up[j]), left - m[j]))
-    log("walkways that stay up beside the end of a bridge:", len(moved), "[(east, north, metres, drop)]", moved); return out
+    log("possible walkway extensions beside the end of a bridge:", len(moved), "[(east, north, metres, drop)]", moved); return out
+
+
+def supported_walkways(seg, found, cache=CACHE, log=print):
+    """Check the bridge extensions against the original scan. Even the first height that walkways()
+    follows can be a crown, and several crowns in a row can look like a gently sloping deck.
+    Only the inferred ranges are candidates here, never the bridge marked on the map."""
+    if not found: return {}
+    lines = {r["id"]: r["geometry"] for r in seg if r["id"] in found}
+    top, low = (np.load(cache / name, mmap_mode="r") for name in ("dsm.npy", "dtm.npy"))
+    with np.load(cache / "echoes.npz") as e: every, many = e["every"], e["many"]
+
+    def carried(g):
+        s = np.linspace(0, g.length, int(np.ceil(g.length)) + 1)
+        p = np.array([g.interpolate(d).coords[0][:2] for d in s])
+        d = np.gradient(p, axis=0); d /= np.maximum(np.hypot(*d.T), 1e-6)[:, None]
+        o = np.arange(-1, 1.1, RES)
+        i = np.clip(((p[:, :1] - d[:, 1:] * o + OX - X0) / RES).astype(int), 0, W - 1)
+        j = np.clip(((p[:, 1:] + d[:, :1] * o + OY - Y0) / RES).astype(int), 0, H - 1)
+        h, land = top[j, i], low[j, i]
+        # Step 02 counts split pulses only above 2.2 m. Don't hide a low floor visible between the branches.
+        leaf = (h - land > 2.2) & (many[j // 2, i // 2] > .5 * every[j // 2, i // 2])
+        if leaf.mean() <= .5: return True
+        # Under trees, look for two successive cross sections of a solid floor above the land,
+        # with at least three clear hits between them. Allow the same slope as in walkways().
+        z = np.median(h, axis=1); level = np.abs(h - z[:, None]) < .15
+        clear = (level & ~leaf).sum(1)
+        seen = (level.sum(1) >= 3) & (clear > 0) & (z > np.median(land, axis=1) + .35)
+        return (seen[1:] & seen[:-1] & (clear[1:] + clear[:-1] >= 3) & (np.abs(np.diff(z)) <= .3 + .15 * np.diff(s))).any()
+
+    kept = {}
+    for k, spans in found.items():
+        good = [span for span in spans if carried(substring(lines[k], *span, normalized=True))]
+        if good: kept[k] = good
+    log("walkway extensions hidden by trees without a visible floor:", sum(map(len, found.values())) - sum(map(len, kept.values())))
+    return kept
 
 
 def past(gap, Z, xy, z, chains):

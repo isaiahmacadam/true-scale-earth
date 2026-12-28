@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { gather } from '../src/city/blocks.js'; import { Land } from '../src/city/land.js';
 
 // The worker and the materials need a browser. Here the worker is played by the test.
 const asked = [];
@@ -136,6 +137,105 @@ test('walls and roofs of a tile are sorted in when somebody comes near, once, an
 test('the walls that begin high up are sorted in only while somebody flies like a gull', () => {
   const { city, settle } = world(), { wait } = city; city.wait = function (t, d) { const [x, y] = t.at; wait.call(this, t, { walls: d.walls, rails: d.rails, roofs: d.roofs, raised: new Float32Array([x + 390, y + 10, x + 396, y + 10, 40, 20]) }); };
   const up = () => [...city.wallsNear(4410, 10)].filter((s) => s.kind === 4 && s.id === '10_0'); settle(200); assert.equal(up().length, 0); city.high = true; assert.ok(up().length > 0); assert.equal(up()[0].bot, 20); const n = city.upper.size; up(); assert.equal(city.upper.size, n); city.drop(city.tiles.get('10_0')); assert.equal(up().length, 0);
+});
+
+test('the first tile whose land meets a bridge is there at once, for the feet too, and keeps no thread waiting', () => {
+  const { city } = world(), T = city.terrain = new Land({ meta: { w: 3, h: 3, cell: 400 }, cm: new Uint16Array(9).fill(2500), decks: gather(new Uint16Array(36), 6, 6), ride: gather(new Uint8Array(24), 2, 12) }, [0, 0]); T.step = () => 0; const flat = T.level(2, 200);
+  city.update(200, 200, 0, 0, 0); const [w, m] = asked.splice(asked.findIndex(([, m]) => m.id === '0_0'), 1)[0], had = w.has; let seen = null; city.onTile = () => { seen = T.level(2, 200); };
+  w.onmessage({ data: { ...answer(m), joints: Int16Array.of(100, 10000, 300, 0, 250) } });
+  assert.ok(city.tiles.get('0_0'), 'nothing has to come first'); assert.ok(!w.jobs.some((t) => t.id === '0_0')); assert.equal(w.has, asked.filter(([v]) => v === w).length, 'only what it was asked for since'); assert.ok(had > 0);
+  assert.ok(seen > flat + .1, `whoever hears of the tile stands at ${seen}, the land was at ${flat}`);
+});
+
+test('at 94 km/h a late tile, a failed request and a stopped worker cannot strand the rider', async (test) => {
+  const { Rider } = await import('../src/play/rider.js');
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  for (const fault of ['late', 'failed', 'died', 'silent', 'busy', 'unreadable', 'exhausted', 'queue']) {
+    const { city } = world(), waits = [], r = new Rider({ man: city.man, near: () => [], wallsNear: () => [] }, { surface: () => 2, ground: () => 2 });
+    city.workers.length = 1; city.radius = 1300; city.onWait = on => waits.push(on);
+    r.place(1179.5, 200, [1300, 200]); r.limit = 100; r.v = 94 / 3.6;
+    city.update(fault === 'queue' ? 200 : 1179.5, 200, r.v); let tries = 0, pending, frames = 0;
+    if (fault === 'exhausted') city.lost = 6;
+    for (let n = 0; n < 30 * 18 && r.x < 1210; n++) {
+      now += 1000 / 30; test.mock.timers.tick(33);
+      if (n % 8 === 0) city.update(r.x, r.y, r.v);
+      while (asked.length) {
+        const [w, m] = asked.shift(); if (!w.onmessage) continue;
+        if (fault === 'queue' && n === 0) { pending = [w, m]; continue; }
+        if (m.id === '3_0' && !tries++) {
+          if (fault === 'failed') { w.onmessage({ data: { id: m.id, error: 'offline' } }); continue; }
+          if (fault === 'died' || fault === 'exhausted') { w.onerror({ message: 'gone' }); continue; }
+          if (fault === 'unreadable') { w.onmessageerror({}); continue; }
+          if (fault !== 'queue') { pending = [w, m]; continue; }
+        }
+        w.onmessage({ data: answer(m) });
+      }
+      if (pending && fault !== 'silent' && n % 30 === 0) pending[0].onmessage?.({ data: { alive: 1 } });
+      if (fault === 'late' && n === 60) pending[0].onmessage({ data: answer(pending[1]) });
+      if (city.here(r.x, r.y, 0)) r.update(1 / 30, { go: 1, turn: 0 });
+      else { frames++; assert.equal(Math.round(r.v * 3.6), 94); }
+    }
+    assert.ok(r.x >= 1210 && city.index[3].near, fault);
+    assert.equal(city.busy, 0, fault);
+    if (fault === 'late') assert.equal(tries, 1);
+    if (['late', 'silent', 'busy', 'queue', 'exhausted'].includes(fault)) {
+      assert.ok(frames >= 20, fault); assert.deepEqual(waits, [true, false], fault);
+    }
+  }
+});
+
+test('ground that takes a slow phone 12 seconds is not taken away from it each time', (test) => {
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  const { city } = world(); city.workers.length = 1; const work = []; let asks = 0;
+  for (let n = 0; n < 60 * 4 && !city.here(200, 200, 0); n++) {
+    now += 250; test.mock.timers.tick(250); city.update(200, 200);
+    while (asked.length) { const [w, m] = asked.shift(); asks += m.id === '0_0'; work.push([now + 12000, w, m]); }
+    for (const [at, w, m] of work) if (at === now) w.onmessage?.({ data: answer(m) });
+  }
+  assert.equal(city.here(200, 200, 0), true); assert.equal(asks, 2, 'the second time it may finish'); assert.equal(city.failed, 0);
+});
+
+test('ground that never comes holds nobody for long, however often a worker is replaced, and another tile does not pay for it', (test) => {
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  for (const wakes of [70, Infinity]) { asked.length = 0; const { city } = world(); city.workers.length = 1; let n = 0, most = 0;
+  for (; n < 4 * 400 && !city.here(200, 200, 0); n++) {
+    now += 250; test.mock.timers.tick(250); city.update(200, 200); asked.length = 0;
+    for (const w of city.workers) if (n > 4 * wakes) w.onmessage?.({ data: { alive: true } });      // silent at first, then alive but never done
+    most = Math.max(most, city.index[0].slow || 0);
+  }
+  assert.ok(n < 4 * 200, `${n / 4} s`); assert.ok(most > 1);
+  const [t, other] = city.index, w = { jobs: [t, other], has: 2, terminate() {} }; Object.assign(t, { state: 1, age: 8000, slow: 0 }); Object.assign(other, { state: 1, age: 250, slow: 0 });
+  Object.assign(city, { workers: [w], blocked: t, waited: 8000 }); now += 250; city.listen(); assert.deepEqual([t.slow, other.slow], [1, 0]); }
+});
+
+test('no worker ever starts: the ride goes on after two minutes, at a corner of four tiles too', (test) => {
+  test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  for (const fault of ['error', 'lame', 'silent']) for (const x of [200, 400]) {
+    asked.length = 0; const { city } = world(); let n = 0;
+    for (; n < 4 * 400 && !city.here(x, 200, 0); n++) {
+      now += 250; test.mock.timers.tick(250); city.update(x, 200); asked.length = 0;
+      for (const w of [...city.workers]) if (fault === 'error') w.onerror?.({ message: 'gone' }); else if (fault === 'lame') w.onmessage?.({ data: { lame: true, error: 'no program' } });
+    }
+    assert.ok(n >= 4 * 119 && n < 4 * 150, `${fault} ${x}: ${n / 4} s`);
+  }
+});
+
+test('ground that came while the map was open is not given up', (test) => {
+  let now = 0; test.mock.method(performance, 'now', () => now);
+  const { city, settle } = world(); assert.equal(city.here(200, 200, 0), false); settle(200);
+  for (let n = 0; n < 4 * 200; n++) { now += 250; city.update(200, 200); }
+  assert.equal(city.failed, 0); assert.equal(city.here(200, 200, 0), true);
+});
+
+test('a wall being built above finished ground does not stop travel', () => {
+  const { city, settle } = world(); settle(200);
+  city.lower(city.tiles.get('0_0')); city.update(200, 200);
+  assert.ok(asked.some(([, m]) => m.id === '0_0' && m.walls && !m.near));
+  assert.equal(city.here(200, 200, 0), true);
 });
 
 test('a thread that dies gives its tile back, and another one takes its place', () => {

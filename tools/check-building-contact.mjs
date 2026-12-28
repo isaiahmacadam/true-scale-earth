@@ -19,8 +19,8 @@ import { solid } from '../src/play/contact.js';
 import { VEHICLES } from '../src/play/vehicles.js';
 
 export function* parts(d, id) {
-  const a = d.roofs;
-  for (let i = 0, p = 0; i < a.length; p++) {
+  const a = d.roofs; let slot = 0;
+  for (let i = 0; i < a.length; slot++) {
     const top = a[i++], n = a[i++], rings = [];
     for (let j = 0; j < n; j++) {
       const ring = [], m = a[i++];
@@ -28,10 +28,12 @@ export function* parts(d, id) {
       rings.push(ring);
     }
     const tri = a[i++]; i += tri * 9;
+    const source = d.sources?.[slot], p = source?.p ?? slot;
     const mesh = (p - (d.pb?.length || 0)) * 5, b = d.pb && (mesh < 0 ? d.pb[p] : d.mb[mesh]);
     const low = d.pb ? (mesh < 0 ? d.pz[p * 2] : d.mb[mesh + 4]) / 100 - 20 : -Infinity;
-    yield { rings, top, low, hand: !d.pb, of: d.pb ? id + ':' + b : id, p, raised: d.pb && mesh < 0 && low >= d.bz[b * 4] / 100 - 18.5 };
+    yield { rings: source?.wall ? [source.wall] : rings, top, low, hand: !d.pb, of: d.pb ? id + ':' + b : id, p, raised: d.pb && mesh < 0 && low >= d.bz[b * 4] / 100 - 18.5 };
   }
+  if (d.sources && slot !== d.sources.length) throw new Error(id + ': roof and source counts differ');
 }
 
 // Prefer a long wall with open air outside and room for a contact inside. A courtyard is air too.
@@ -223,8 +225,9 @@ export async function checkBuildingContact(city = 'vancouver') {
   for (const [i, j] of man.tiles) {
     const id = i + '_' + j, d = raw('tiles/' + id + '.bin');
     if (!d.bstyle.length) continue;
-    const { walls, raised, roofs } = buildingsOf(d, homes, shops.meta.tiles.includes(id) && raw('shops/' + id + '.bin'));
-    scan.run(id, { ...d, walls: Float32Array.from(walls), raised: Float32Array.from(raised), roofs: Float32Array.from(roofs), rails: [] });
+    const sources = [], signs = shops.meta.tiles.includes(id) && raw('shops/' + id + '.bin');
+    const { walls, raised, roofs } = buildingsOf(d, homes, signs, undefined, undefined, sources);
+    scan.run(id, { ...d, sources, walls: Float32Array.from(walls), raised: Float32Array.from(raised), roofs: Float32Array.from(roofs), rails: [] });
   }
   for (const name of man.models || []) {
     const s = new Shell(t);

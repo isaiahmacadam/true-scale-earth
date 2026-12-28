@@ -1,5 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // What stops a rider and how high the kerbs are. Used by the game and by the automatic rider, so both feel the same city.
+import { SHAFT, enclosed } from '../city/columns.js';
 import { rise } from '../city/foot.js';
 import { dip } from '../city/ramps.js';
 import * as decks from './decks.js';
@@ -17,12 +18,16 @@ class Roof {
   get tri() { const { of, shaped: i } = this; return i ? of.subarray(i, i + of[i - 1] * 9) : null; }
 }
 export class Solid {
-  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.roofVersion = 0; this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; }      // built: where models brought walls, like terrain.built
+  constructor(man) { this.man = man; this.tiles = new Map(); this.walls = new Map(); this.roofs = new Map(); this.roofVersion = 0; this.asleep = new Map(); this.upper = new Map(); this.high = false; this.decks = decks; this.built = []; this.insides = []; }      // built: where models brought walls, like terrain.built
+
+  // Trees and street furniture stand on built ground where a landmark model has laid some. A mapped tree on a raised terrace
+  // keeps its top where it was measured.
+  settle(d, l = this.terrain?.land) { if (!l) return false; let n = 0; for (const [a, k] of [[d.trees, 6], [d.objs, 5], [d.cars, 5]]) for (let i = 0; i < a.length; i += k) { if (a === d.objs && d.high?.[i / k] || a === d.trees && this.potted?.has(a[i])) continue; const h = l.at(a[i], a[i + 1]); if (h !== null) { const up = h - a[i + 2]; if (a === d.trees && up > 1 && !this.planted?.[d.id]?.includes(a[i])) a[i + 3] = Math.max(a[i + 3] - up, a[i + 3] * .4); a[i + 2] = h; n++; } } return n > 0; }
 
   // The walls and roofs of a tile wait as plain lists, which take a fifth of the memory, until somebody comes near. A building
   // may reach over the edge of its tile, so the tiles around are woken too. The walls that begin high up are six times as many, so only
   // the gull and drone index them across the neighbourhood. Other players need just a few at a time.
-  wait(t, d) { this.local = null; t.segs = []; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); if (d.raised?.length) this.upper.set(t.id, { t, raised: d.raised }); }
+  wait(t, d) { this.local = null; t.segs = []; t.columns = d.columns; this.asleep.set(t.id, { t, walls: d.walls, rails: d.rails, roofs: d.roofs }); if (d.raised?.length) this.upper.set(t.id, { t, raised: d.raised }); }
   wake(x, y) {
     const high = this.high && this.upper.size; if (!this.asleep?.size && !high) return; const e = this.man.grid || this.man.extent, S = this.man.tile, i = Math.floor((x - e[0]) / S), j = Math.floor((y - e[1]) / S);
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const id = `${i + a}_${j + b}`, w = this.asleep.get(id), u = high && this.upper.get(id); if (w) { this.asleep.delete(id); w.t.segs = [...this.addWalls(w.walls, id, 0), ...this.addWalls(w.rails, id, 2)]; this.addRoofs(w.roofs, id); } if (u) { this.upper.delete(id); u.t.segs = [...u.t.segs, ...this.addWalls(u.raised, id, 4)]; } }
@@ -61,6 +66,8 @@ export class Solid {
       if (this.roofChanged) { const [x, y] = k.split(',').map(v => Number(v) * 16); this.roofChanged(x, y, x + 16, y + 16); }
     }
   }
+  // does a place belong to the rooms of a landmark that no aircraft lets out into, whether they are loaded or not? See indoors() in site.js
+  indoors(x, y, z) { return this.insides.some((at) => at(x, y, z)); }
   roofsAt(x, y) { this.wake(x, y); return this.roofs.get(`${Math.floor(x / 16)},${Math.floor(y / 16)}`) || []; }
   // the highest roof at a point that is no higher than z, or -Infinity. not: whose roofs don't count
   // from: a list of roofs already found near here, or true for the leaf map, which asks only for fixed roofs already loaded and leaves sleeping tiles and passing boats alone
@@ -77,7 +84,7 @@ export class Solid {
     return from !== true && this.decks ? Math.max(best, this.decks.deck(x, y, z)) : best;
   }
   // How far the visible ground stands above the bare height field: a kerb, except on the roadway itself.
-  step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.road[k >> 3] >> (k & 7) & 1 ? 0 : .15 * (1 - dip(t.ramps || [], x - e[0] - i * s, y - e[1] - j * s)); }
+  step(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.road) return 0; const u = x - e[0] - i * s, v = y - e[1] - j * s; return onRoad(t, u, v) ? 0 : .15 * (1 - dip(t.ramps || [], u, v)); }
   // The strip of rock and sand below a seawall, or null. It ends at the wall: what runs on under the land does not count,
   // except where the land itself begins a little further on, or a slit of water would open between the two.
   shore(x, y) {
@@ -106,7 +113,8 @@ export class Solid {
   pier(x, y) { const e = this.man.grid || this.man.extent, s = this.man.tile, i = Math.floor((x - e[0]) / s), j = Math.floor((y - e[1]) / s), t = this.tiles.get(`${i}_${j}`); if (!t?.pier) return null; const k = Math.min(799, (y - e[1] - j * s) * 2 | 0) * 800 + Math.min(799, (x - e[0] - i * s) * 2 | 0); return t.pier[k >> 3] >> (k & 7) & 1 ? this.man.seaLevel + .6 : null; }
   // Keep the drawn panels separate from the walls used by the people in the city.
   // A model can have thousands of windows, so keep just the numbers until somebody comes close.
-  addPanels(faces) {
+  addPanels(faces, stride = 0) {
+    if (faces.shafts) for (const [size, sides] of faces.shafts) this.addPanels(sides, size);
     if (!faces.length) return;
     this.local = null;
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -114,7 +122,7 @@ export class Solid {
       x0 = Math.min(x0, faces[i], faces[i + 2]); y0 = Math.min(y0, faces[i + 1], faces[i + 3]);
       x1 = Math.max(x1, faces[i], faces[i + 2]); y1 = Math.max(y1, faces[i + 1], faces[i + 3]);
     }
-    (this.panels ||= []).push({ x0, y0, x1, y1, faces });
+    (this.panels ||= []).push({ x0, y0, x1, y1, faces, stride });
   }
   // The player travels at most eight metres before looking again. Four more cover both wheels
   // and the longest step of the photo camera. The rest of the city keeps its street wall list.
@@ -125,15 +133,32 @@ export class Solid {
     const walls = [], close = (a, b, c, d) => !(a < x - 12 && c < x - 12 || a > x + 12 && c > x + 12 || b < y - 12 && d < y - 12 || b > y + 12 && d > y + 12);
     for (const s of this.streetWalls(x, y)) if (close(s.ax, s.ay, s.bx, s.by)) walls.push(s);
     const e = this.man.grid || this.man.extent, n = this.man.tile;
-    const read = (id, f) => {
-      for (let k = 0; k < f.length; k += 6) if (close(f[k], f[k + 1], f[k + 2], f[k + 3])) walls.push(new Wall(id, 4, f, k, true));
+    const read = (id, f, stride) => {
+      for (let k = 0; k < f.length; k += 6) if (close(f[k], f[k + 1], f[k + 2], f[k + 3])) {
+        const w = new Wall(id, 4, f, k, true); if (stride) w.column = stride;
+        walls.push(w);
+      }
     };
-    if (this.panels) for (const m of this.panels) if (close(m.x0, m.y0, m.x1, m.y1)) read('model', m.faces);
-    if (this.upper.size) {
+    if (this.panels) for (const m of this.panels) if (close(m.x0, m.y0, m.x1, m.y1)) read('model', m.faces, m.stride);
+    // A bridge support stands under its deck. Keep its faces with its own
+    // tile and out of the street walls used by pedestrians and traffic.
+    if (this.upper.size || this.tiles.size) {
       const i = Math.floor((x - e[0]) / n), j = Math.floor((y - e[1]) / n);
       for (let b = j - 1; b <= j + 1; b++) for (let a = i - 1; a <= i + 1; a++) {
         const id = a + '_' + b, f = this.upper.get(id)?.raised;
         if (f) read(id, f);
+        const columns = this.tiles.get(id)?.columns;
+        if (columns) {
+          for (let k = 0; k < columns.length; k += SHAFT) {
+            const a = columns[k], b = columns[k + SHAFT / 2], v = columns[k + 1], r = (a - b) / 2;
+            if (!close(a, v + r, b, v - r)) continue;
+            for (let p = k; p < k + SHAFT; p += 6) {
+              const w = new Wall(id, 4, columns, p, true);
+              w.column = SHAFT;
+              walls.push(w);
+            }
+          }
+        }
       }
     }
     this.local = { x, y, walls }; return walls;
@@ -143,6 +168,7 @@ export class Solid {
   atWall(x, y, z) {
     for (const w of this.playerWalls(x, y)) {
       if (w.kind === 3 || w.top < z + .35 || w.bot > z + 1.6) continue;
+      if (w.column && !(w.i % w.column) && enclosed(w.of, w.i, x, y, w.column)) return true;
       const dx = w.bx - w.ax, dy = w.by - w.ay, u = x - w.ax, v = y - w.ay;
       const t = Math.max(0, Math.min(1, (u * dx + v * dy) / (dx * dx + dy * dy || 1)));
       if (Math.hypot(u - t * dx, v - t * dy) < .34 - 1e-5) return true;
@@ -180,4 +206,23 @@ export class Solid {
     else { this.wake(x, y); yield* this.streetWalls(x, y); }
     if (this.decks) yield* this.decks.walls(x, y);
   }
+}
+
+// Test the wheel against the actual road where a cell contains more than one
+// surface. An uninterrupted street needs only its ordinary half-metre mask.
+function onRoad(t, u, v) {
+  if (t.streets) {
+    const { start, xy } = t.streets, k = (v / 8 | 0) * 50 + (u / 8 | 0), end = start[k + 1];
+    if (start[k] < end) {
+      const x = u * 100, y = v * 100;
+      for (let i = start[k]; i < end; i += 6) {
+        const ax = xy[i] - x, ay = xy[i + 1] - y, bx = xy[i + 2] - x, by = xy[i + 3] - y, cx = xy[i + 4] - x, cy = xy[i + 5] - y;
+        const a = ax * by - ay * bx, b = bx * cy - by * cx, c = cx * ay - cy * ax;
+        if (Math.abs(a + b + c) > .5 && (Math.min(a, b, c) >= -1e-7 || Math.max(a, b, c) <= 1e-7)) return true;
+      }
+      return false;
+    }
+  }
+  const k = Math.min(799, v * 2 | 0) * 800 + Math.min(799, u * 2 | 0);
+  return t.road[k >> 3] >> (k & 7) & 1;
 }

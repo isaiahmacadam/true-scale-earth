@@ -3,6 +3,7 @@
 // the back of a wall, or a room through a gap, near or far away. And when its room is there, only the windows in front of the room open.
 import test from 'node:test'; import assert from 'node:assert/strict'; import * as THREE from 'three';
 import { Site } from '../src/world/site.js'; import { Shell, Skin } from '../src/world/skin.js'; import { simplest, upTo } from '../src/world/small.js'; import { build } from '../cities/vancouver/models/waterfront-station.js';
+import { Solid } from '../src/world/solid.js'; import { Rider } from '../src/play/rider.js'; import { VEHICLES } from '../src/play/vehicles.js';
 import { build as furnish } from '../cities/vancouver/rooms/waterfront-station.js'; import { ANNEX, FLOOR, HEAD, SILL } from '../cities/vancouver/rooms/parts/waterfront-station-plan.js';
 
 const s = new Site({ ground: () => 12, level: () => 13.2, surface: () => 13.2 }); build(s); s.afar = true; const station = s.finish(), a0 = Math.atan2(-83, 83.1), P = (u, t) => [619 + u * Math.cos(a0) - t * Math.sin(a0), 155.4 + u * Math.sin(a0) + t * Math.cos(a0)];
@@ -64,3 +65,62 @@ test('whoever flies lands on these roofs, and nobody walks through the lower end
   const stops = (a, b) => { const cut = (list, n) => { for (let i = 0; i < list.length; i += n) { const [x0, y0, x1, y1, top, low = -99] = list.slice(i, i + n), side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), c = [x0, y0], d = [x1, y1]; if (top > 3.9 && low < 5.4 && side(a, b, c) * side(a, b, d) < 0 && side(c, d, a) * side(c, d, b) < 0) return true; } return false; }; return cut(s.walls, 5) || cut(s.rails, 6); };
   for (const [p, q0, q1, shut] of [[-18, 1.5, 8.5, true], [-15.8, 1.5, 8.5, true], [-6, 1.5, 8.5, false], [35.4, .5, 5, true], [33.6, .5, 5, true], [25, .5, 7, false]]) assert.equal(stops(Q(p, q0), Q(p, q1)), shut, `across the covered way at ${p}`);
 });
+// The game's own rider goes below both covered ways, on level ground as high as the real one there; in the east also as high as the platform of the trains, 4.15 m. How much room is above a head comes from what is drawn, not from the numbers in the model.
+// A way: where it begins and which way it leads, its two sides, how far down it reaches the ground, and how far across it one can go: a wall of the hall stands 40 cm beside the east one
+const HEADROOM = 1.88, WAYS = { west: [0, -1, 2.8, 7.1, 16.7, 9.6], east: [21.14, 1, 1.7, 5.3, 13.1, 4.4] }, { min: low, max: high } = Math, bulk = drawn(0, station, '', 3).map((t) => [t, ...[0, 1].flatMap((k) => [low(...t.map((c) => c[k])), high(...t.map((c) => c[k]))]), high(...t.map((c) => c[2]))]).filter(([, x0, x1, y0, y1]) => Object.values(WAYS).some(([p0, e, q0, q1]) => { const l = [[-1, q0 - 3], [-1, q1 + 3], [24, q0 - 3], [24, q1 + 3]].map(([d, q]) => Q(p0 + e * d, q)), [X, Y] = [0, 1].map((k) => l.map((c) => c[k])); return x1 > low(...X) && x0 < high(...X) && y1 > low(...Y) && y0 < high(...Y); }));
+const room = ([x, y], z) => { let least = 99; for (const [t, x0, x1, y0, y1, top] of bulk) if (x >= x0 && x <= x1 && y >= y0 && y <= y1 && top > z) { const h = over([t], [x, y]); if (h > z) least = low(least, h - z); } return least; };
+const city = new Solid({ extent: [0, 0, 2000, 2000], tile: 400 }); city.decks = null; city.near = () => []; city.addWalls(new Float32Array(s.walls), 'model', 0); city.addWalls(new Float32Array(s.rails), 'model', 2);
+// goes straight from a to b, both [metres down the way, metres across it], and says whether it got there, the least room above the head on its way, and the room above its front where it ended
+const go = ([p0, e], a, b, kind, ground) => {
+  const at = ([d, q]) => Q(p0 + e * d, q), r = new Rider(city, { ground: () => ground, surface: () => ground }), [x, y] = at(a), [X, Y] = at(b), l = Math.hypot(X - x, Y - y), look = Math.atan2(Y - y, X - x), c = Math.cos(look), n = Math.sin(look); r.walk = kind === 'foot'; if (!r.walk) r.spec = VEHICLES[kind]; r.limit = 30; Object.assign(r, { x, y, a: look, z: ground, floor: ground, base: ground, own: ground });
+  const ahead = r.walk ? 0 : (r.spec.eye || VEHICLES.bike.eye)[1]; const place = (f) => [r.x + Math.cos(r.a) * f, r.y + Math.sin(r.a) * f]; let far = 0, best = 0, still = 0, least = 99, last = null; while (far < l && still < 60) { r.a = look; r.update(1 / 60, { go: 1, turn: 0 }); far = (r.x - x) * c + (r.y - y) * n; still = far > best + .02 ? 0 : still + 1; best = high(best, far); const spot = place(ahead); if (!last || Math.hypot(spot[0] - last[0], spot[1] - last[1]) > .1) { last = spot; least = low(least, room(spot, ground)); } }
+  return { whole: far >= l, least: low(least, room(place(ahead), ground)), front: room(place(r.walk ? .34 : .96), ground) };
+};
+for (const [name, way] of Object.entries(WAYS)) for (const kind of ['foot', 'bike', 'scooter']) {
+  const [p0, e, q0, q1, end, far] = way, grounds = e < 0 ? [3.5, 3.85] : [3.5, 3.85, 4.15], free = (d, ground) => d + .4 > end ? 0 : low(...[-.4, 0, .4].map((o) => room(Q(p0 + e * (d + o), (q0 + q1) / 2), ground)));
+  test(`below the covered way in the ${name}, ${kind}: down the middle and along its sides one stops before the head meets the concrete, and no sooner`, () => {
+    for (const ground of grounds) for (const q of [q0 + .5, (q0 + q1) / 2, q1 - .5]) { const { least, front, whole } = go(way, [2, q], [end + 1, q], kind, ground); assert.ok(!whole, 'through the lower end'); assert.ok(least > HEADROOM, `only ${least.toFixed(2)} m above ${ground} at ${q}`); assert.ok(front < 2.15, `stopped with ${front.toFixed(2)} m still free ahead at ${q}`); }
+  });
+  test(`across the covered way in the ${name}, ${kind}: from both sides the way is free where there is room for the head, and shut where there is none`, () => {
+    let open = 0, shut = 0; for (const ground of grounds) for (let d = end - 6; d < end + 1.5; d += .35) for (const [a, b] of [[q0 - 2.5, far], [far, q0 - 2.5]]) { if (a < q1 && a > q0 && free(d, ground) < 2.15) continue; const { whole, least } = go(way, [d, a], [d, b], kind, ground), h = free(d, ground), where = `${d.toFixed(1)} m down, ground ${ground}, ${h.toFixed(2)} m free`; assert.ok(least > HEADROOM, `the head has only ${least.toFixed(2)} m, ${where}`); if (h > 2.15) { open++; assert.ok(whole, `an invisible wall, ${where}`); } else if (h < 1.4) { shut++; assert.ok(!whole, `through the concrete, ${where}`); } }
+    assert.ok(open > 8 && shut > 4, `${open} places open, ${shut} shut`);
+  });
+  test(`the lower end of the covered way in the ${name}, ${kind}: whoever comes towards it stops in front of it`, () => { for (const ground of grounds) for (const q of [q0 + .5, (q0 + q1) / 2, q1 - .5]) { const { least, whole } = go(way, [end + 7, q], [end - 3, q], kind, ground); assert.ok(!whole && least > HEADROOM, `${least.toFixed(2)} m at ${q}`); } });
+}
+// somebody at [metres down the way, metres across it] who looks towards another such place, over ground that may have a step
+const stand = ([p0, e], kind, a, b, surface) => { const at = ([d, q]) => Q(p0 + e * d, q), [x, y] = at(a), [X, Y] = at(b), r = new Rider(city, { ground: surface, surface }), z = surface(x, y); r.walk = kind === 'foot'; if (!r.walk) r.spec = VEHICLES[kind]; return Object.assign(r, { x, y, a: Math.atan2(Y - y, X - x), z, floor: z, base: z, own: z }); };
+const above = (r) => { const f = r.walk ? 0 : r.spec.eye[1]; return room([r.x + Math.cos(r.a) * f, r.y + Math.sin(r.a) * f], r.z); };
+for (const [name, way] of Object.entries(WAYS)) {
+  const [p0, e, q0, q1, end, far] = way, middle = (q0 + q1) / 2;
+  test(`whoever jumps below the covered way in the ${name} is never thrown along it, nor whoever starts there`, () => {
+    // one push out of a rail is 34 cm, and a bike has two wheels
+    for (const [kind, limit] of [['foot', .36], ['bike', .72]]) { let most = 0; for (const ground of [3.5, 4.15]) for (const [a, b] of [[[end - 6, middle], [end, middle]], ...[4, 3, 2.5, 2].map((d) => [[end - d, q0 - 2], [end - d, far]]), ...Array.from({ length: 30 }, (_, i) => [[end - .5 - i * .15, middle], [end + 9, middle]])]) { const r = stand(way, kind, a, b, () => ground), look = r.a; for (let i = 0; i < 150; i++) { const was = [r.x, r.y]; r.a = look; if (i % 45 === 5) r.jump(); r.update(1 / 60, { go: 1, turn: 0 }); most = high(most, Math.hypot(r.x - was[0], r.y - was[1]) - Math.abs(r.v) / 60); } } assert.ok(most < limit, `${kind}: thrown ${most.toFixed(2)} m in one picture`); }
+  });
+  test(`a bike that jumps and swerves below the covered way in the ${name} never ends in its closed end`, () => {
+    // the first start of each way is one from which the rider was once carried in there: metres down, metres across, heading, a jump every so many pictures, the first of them, and where the swerving begins
+    const ground = e < 0 ? 3.85 : 4.15, [ox, oy] = Q(p0, 0), [dx, dy] = Q(p0 + e, 0).map((v, k) => v - [ox, oy][k]), [ux, uy] = Q(p0, 1).map((v, k) => v - [ox, oy][k]); let seed = 7, runs = 0; const any = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (const [d, q, look, every, first, swerve] of [e < 0 ? [12.61, 4.625, 5.096, 48, 17, 57] : [10.228, 4.855, 5.109, 40, 19, 279], ...Array.from({ length: 250 }, (_, i) => [end - 6.5 + any() * 5.5, q0 - 2 + any() * (q1 - q0 + 4), any() * 6.2832, 37 + i % 23, i % 20, i])]) {
+      const r = stand(way, 'bike', [d, q], [d + Math.cos(look), q + Math.sin(look)], () => ground); if (above(r) < 2 || [.62, -.3].some((o) => Math.hypot(...r.collide(r.x + Math.cos(r.a) * o, r.y + Math.sin(r.a) * o, .36)) > .01)) continue; runs++; const from = `from ${d.toFixed(3)}, ${q.toFixed(3)}, heading ${look.toFixed(3)}, run ${swerve}`;
+      for (let i = 0; i < 240; i++) { if (i % every === first) r.jump(); const { x, y } = r; r.update(1 / 60, { go: 1, turn: Math.sin(i / 60 + swerve) * .4, hop: true }); const far = Math.hypot(r.x - x, r.y - y), down = (r.x - ox) * dx + (r.y - oy) * dy, across = (r.x - ox) * ux + (r.y - oy) * uy; assert.ok(far < .95, `carried ${far.toFixed(2)} m in one picture, ${from}`); assert.ok(!(down > end + .1 && down < end + 2 && across > q0 && across < q1), `in the closed end, ${from}`); }
+    } assert.ok(runs > 100, `${runs}`);
+  });
+  test(`a jump on the spot below the covered way in the ${name} moves nobody aside by more than one push`, () => {
+    let jumps = 0; for (const ground of e < 0 ? [3.5, 3.7] : [3.7, 4.15]) for (let d = end - 6; d < end; d += .1) for (const q of [middle, 4]) for (const hop of [false, true]) {
+      const r = stand(way, 'foot', [d, q], [d, q + 1], () => ground), still = () => r.update(1 / 60, { go: 0, turn: 0, hop }); for (let i = 0; i < 30; i++) still(); const { x, y } = r; jumps++; r.jump(); let up = 0; for (let i = 0; i < 70; i++) { still(); up = high(up, r.z - ground); const far = Math.hypot(r.x - x, r.y - y); assert.ok(far < .36, `${far.toFixed(2)} m aside, ${d.toFixed(1)} m down, ground ${ground}`); } assert.ok(up > .5, 'it was a jump');
+    } assert.ok(jumps > 100, `${jumps}`);
+  });
+  test(`at an angle nobody gets the head into the covered way in the ${name}`, () => {
+    for (const kind of ['foot', 'bike']) for (const d of [end - 3, end - 1.5]) for (const turn of [.4, .8, 1.2, 1.9, 2.4]) { const c = Math.cos(turn), n = Math.sin(turn), k = (middle - q0 + 2) / n, r = stand(way, kind, [d - c * k, middle - n * k], [d, middle], () => 3.7), look = r.a; let least = 99; for (let i = 0; i < 360; i++) { if (i < 200) r.a = look; r.update(1 / 60, { go: 1, turn: 0 }); if (i % 4 === 0) least = low(least, above(r)); } assert.ok(least > 1.8, `${kind}: only ${least.toFixed(2)} m, ${d.toFixed(1)} m down at an angle of ${turn}`); }
+  });
+  if (e > 0) test('on foot, on a bike and on a scooter one gets from the tracks up to the platform and across below the east way, wherever there is room for the head', () => {
+    const [ox, oy] = Q(0, 0), [ux, uy] = Q(0, 1).map((v, k) => v - [ox, oy][k]), surface = (x, y) => (x - ox) * ux + (y - oy) * uy > 2.5 ? 4.12 : 3.68, across = (r) => (r.x - ox) * ux + (r.y - oy) * uy; let open = 0, shut = 0;
+    for (const kind of ['foot', 'bike', 'scooter']) for (const from of [q0 - 2, .8]) for (const d of [8, 9, 9.5, 10, 10.3, 10.5, 10.6, 10.7, 10.8, 10.85, 11.6, 11.8, 12, 12.5]) {
+      const r = stand(way, kind, [d, from], [d, far], surface), look = r.a, free = room(Q(p0 + d, 4), 4.12), where = `${kind}, ${d} m down, from ${from}, ${free.toFixed(2)} m free`; let most = -9, least = 99; for (let i = 0; i < 360 && most < 4.3; i++) { r.a = look; r.update(1 / 60, { go: 1, turn: 0 }); most = high(most, across(r)); if (i % 4 === 0) least = low(least, above(r)); }
+      assert.ok(least > 1.8, `only ${least.toFixed(2)} m above the head: ${where}`); if (free > 2.15) { open++; assert.ok(most > 4.2, `stopped ${most.toFixed(2)} m across: ${where}`); } else { shut++; assert.ok(most < 2.6, `let in ${most.toFixed(2)} m: ${where}`); }
+    } assert.deepEqual([open, shut], [60, 24]);
+  });
+  if (e > 0) test('whoever steps up from the tracks to the platform below the east way has room for the head there too', () => {
+    const [ux, uy] = [0, 1].map((k) => Q(0, 1)[k] - Q(0, 0)[k]), [ox, oy] = Q(0, 0), surface = (x, y) => (x - ox) * ux + (y - oy) * uy > 2.5 ? 4.12 : 3.68;
+    for (const kind of ['foot', 'bike']) for (let d = end - 4; d < end; d += .25) { const r = stand(way, kind, [d, q0 - 2], [d, far], surface), look = r.a; let least = 99; for (let i = 0; i < 300; i++) { r.a = look; r.update(1 / 60, { go: 1, turn: 0 }); if (i % 4 === 0) least = low(least, above(r)); } assert.ok(least > 1.8, `${kind}: only ${least.toFixed(2)} m, ${d.toFixed(1)} m down`); }
+  });
+}

@@ -74,7 +74,7 @@ export function steelwork({ P, D, U, W }) {
     }
   }
   // the cast shoes on the great piers
-  for (const t of [154.5, 275.5]) for (const o of [-PLANE, PLANE]) job(t, (B) => { const c = (i, j, k, z) => P(t + i * k, o + j * k, z), r = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; r.forEach(([i, j], k) => { const [x, y] = r[(k + 1) % 4]; const f = [c(i, j, 1.35, 12.3), c(x, y, 1.35, 12.3), c(x, y, .72, FOOT - .2), c(i, j, .72, FOOT - .2)]; B.F.quad(...f, steel).quad(...f.toReversed(), steel); }); });
+  for (const t of [154.5, 275.5]) for (const o of [-PLANE, PLANE]) job(t, (B) => { const c = (i, j, k, z) => P(t + i * k, o + j * k, z), r = [[-1, -1], [1, -1], [1, 1], [-1, 1]]; r.forEach(([i, j], k) => { const [x, y] = r[(k + 1) % 4]; const f = [c(i, j, 1.35, 12.3), c(x, y, 1.35, 12.3), c(x, y, .72, FOOT - .2), c(i, j, .72, FOOT - .2)]; B.F.quad(...f, steel); }); });
 
   // jobs along the bridge: how is 'far' for closed boxes, 'near' for the real beams, 'fine' for the rivets
   return jobs.map(([t, make]) => ({ t, put: (site, how) => { const G = new Front(site), R = heads(), B = new Steelwork(G, { far: how === 'far', rivets: how === 'fine' ? R : null }); G.mute = how === 'fine'; make(B); G.done(); if (R.index.length) site.kit.add(domes(R), head); } }));

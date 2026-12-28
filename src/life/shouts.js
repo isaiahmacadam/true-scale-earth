@@ -17,7 +17,9 @@ export class Shouts {
     const s = P.scenes.on.find((o) => o.event?.what === 'run' && !o.over && o.cast?.length > 2); if (!s) { this.on = null; queue.length = 0; return false; }
     const away = s.away(me), v = abs(me.v); if (this.on !== s || (this.met && (away > AWAY || (this.time += dt) > AGAIN))) this.start(s); if (away > AWAY) return false; this.met = true;
     if (chat.talk || P.says || v > 13 || (me.ghost && (me.high > 2.5 || v > 2))) return false;
-    if (queue.length) { const q = queue[0]; if ((q.left -= dt) < 0) { queue.length = 0; return false; } const p = this.rest >= q.wait && this.voice(q.by, me); if (!p) return false; queue.shift(); return this.say(p, q.text, q.long); }
+    // The tail can be well behind the pack. Keep a bike warning alive
+    // across the gap while the bike is still coming up behind them.
+    if (queue.length) { const q = queue[0]; if ((q.left -= dt) < 0 && (q.by !== 'up' || !s.bike)) { queue.length = 0; return false; } const p = this.rest >= q.wait && this.voice(q.by, me); if (!p) return false; queue.shift(); return this.say(p, q.text, q.long); }
     if (this.left < 1 || this.rest < 1) return false;
     if (s.bike > 0 && !this.rang) { const p = this.voice('back', me), l = p && this.call('bike', p, me, when); if (l) { this.rang = this.called = true; return this.pass(p, l, 'up'); } }
     if (!this.goose && this.geese(s)) { const p = this.voice('front', me); if (p) { this.goose = true; const l = this.call('goose', p, me, when); if (l) { this.called = this.seen = true; return this.pass(p, l, 'down'); } } }

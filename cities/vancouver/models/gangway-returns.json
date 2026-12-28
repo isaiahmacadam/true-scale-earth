@@ -1,0 +1,47 @@
+{
+  "_help": "Written by tools/gangway-returns.py. Quay end of a gangway and end of the fitted marina rail, in metres, then the outward angle in radians. Source: the gangways in gangways.json (federal laser scan, the last few a guess) and the quays of the map (OpenStreetMap). The join is estimated.",
+  "joins": [
+    [
+      -445.84,
+      728.77,
+      -445.748,
+      729.975,
+      0.35474
+    ],
+    [
+      -591.63,
+      981.84,
+      -592.766,
+      982.975,
+      0.77486
+    ],
+    [
+      -742.26,
+      959.08,
+      -741.202,
+      957.785,
+      0.78311
+    ],
+    [
+      -702.49,
+      924.09,
+      -704.062,
+      922.818,
+      2.0571
+    ],
+    [
+      -490.2,
+      916.06,
+      -491.817,
+      916.679,
+      1.11129
+    ],
+    [
+      -715.81,
+      931.99,
+      -714.66,
+      931.122,
+      0.78311
+    ]
+  ]
+}

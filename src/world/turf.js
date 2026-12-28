@@ -72,7 +72,7 @@ vec3 paths(vec2 p, out vec2 edge){ float grass; return paths(p, edge, grass); }
 vec3 paths(vec2 p){
   vec2 edge; float grass; vec3 t = paths(p, edge, grass);
   if (!uQuarters || grass == 1.) {
-    float d = trailAt(p).x;
+    vec4 way = trailAt(p); float d = way.y > .875 ? -4. : way.x;      // beside a gravel greenway the lawn goes on
     // The edge wanders by at most .69 m. Keep roots off the trail and the bare patches on its shoulder.
     if (d > -1.8) {
       d = trailEdge(p, d);

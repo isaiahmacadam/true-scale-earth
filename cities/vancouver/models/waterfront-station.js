@@ -11,7 +11,7 @@
 // https://commons.wikimedia.org/wiki/File:Vancouver_Lookout_@_Harbour_Centre_(6623325557).jpg: dark red-brown gravel on the high roof and grey on the low ones,
 // the skylight, the windows and the railing in the west, and the white roofs, arched windows, red bands and glass roof of the hall over the tracks.
 // Estimated: heights of windows and bands between the street and the roof, the back below the low range's cornice, the light well, the walls around the court and
-// of the raised roof in the west, the roofs of the east half in the colour of the west. No names on it. The hall over the tracks: see annex() below.
+// of the raised roof in the west, the roofs of the east half in the colour of the west, the red-brown in the openings of the white parapet at the back. No names on it. The hall over the tracks: see annex() below.
 // Its inside is in rooms/waterfront-station.js. What closes the station from afar is the part named `shut waterfront-station`.
 import { FINISH, Site } from '../../../src/world/site.js';
 import { Front, frame, pick, rnd, walls } from '../../../src/world/front.js';
@@ -93,7 +93,7 @@ if (doors) barrel(hall, u);
   // it rises from its eaves at 33.4 m to a long flat top at 35.3 m. Around it lie lower flat roofs, and between it and the hall an open court.
   // Every wall below starts under the lower roof beside it, so that nothing stands open between two heights. Corners are [u, t]; the scan stands
   // 1.4 to 3.4 m further west than the map, so its roofs are moved with the walls that carry them
-  const flat = (o, z, st = gravel) => F.flat(o.map((q) => [...P(...q), z]), st), LOW = 30.4, EAVE = 33.4, FLAT = 35.3, STRIP = 21.9, COURT = 26.4, H = 8.8;
+  const flat = (o, z, st = gravel) => F.roof(o.map((q) => [...P(...q), z]), st), LOW = 30.4, EAVE = 33.4, FLAT = 35.3, STRIP = 21.9, COURT = 26.4, H = 8.8;
   const O = [[4.8, 4.2], [W0, 4.2], [W0, -3.4], [W1, -3.4], [W1, 12.1], [E0, 22], [E0, -3.4], [E1, -3.4], [E1, 4.2], [113, 4.2], [113, 16.6], [105.2, 16.8], [100.4, 35], [90, 32.3], [88.2, 34], [11.6, 16.6], [11.5, 14.3], [4.8, 14.3]], BACK = 14;
   const foot = [LOW, LOW, 30, COURT, COURT, COURT, 30, LOW, LOW, LOW, LOW, LOW, LOW, LOW, STRIP, LOW, LOW, LOW], eave = (k) => k === BACK || k === BACK + 1 ? 33.8 : EAVE;
   O.forEach((a, k) => { if (k === BACK) return; const f = wall(a, O[(k + 1) % O.length]); F.quad(f(0, foot[k] - .3), f(f.l, foot[k] - .3), f(f.l, eave((k + 1) % O.length)), f(0, eave(k)), brick); F.block(f, 0, EAVE - .35, f.l, EAVE - .02, 0, .16, trim); });
@@ -111,7 +111,7 @@ if (doors) barrel(hall, u);
   flat([...I.slice(0, near0 + 1), cut[0], cut[1], cut[2], cut[3], cut[0], ...I.slice(near0)], FLAT, tar); flat(WELL, 21.7);
   WELL.forEach((a, k) => { const b = WELL[(k + 1) % 4], f = wall(a, b), g = wall(b, a); F.rect(f, -.3, FLAT - .1, f.l + .3, 36.3, .3, brick).rect(g, 0, 21.7, g.l, 36.3, 0, pale); F.quad(f(-.3, 36.3, .3), f(f.l + .3, 36.3, .3), f(f.l, 36.3, 0), f(0, 36.3, 0), trim); });
   // the raised roof of the west pavilion with its four slopes, and a room for machines at the east end; the first one's walls are a guess, the second is brick with a pale cornice on the photo
-  const box = (o, z0, z1, st = brick) => F.prism(o.map((q) => P(...q)), z0, z1, st, tar), tent = [[26.2, -.8], [36.5, -.8], [36.5, 7.4], [26.2, 7.4]]; box(tent, EAVE - .1, 36.7); tent.forEach((a, k) => { const f = wall(a, tent[(k + 1) % 4]); F.block(f, -.22, 36.45, f.l + .22, 36.75, 0, .22, trim); });
+  const box = (o, z0, z1, st = brick) => F.box(o.map((q) => P(...q)), z0, z1, st, tar), tent = [[26.2, -.8], [36.5, -.8], [36.5, 7.4], [26.2, 7.4]]; box(tent, EAVE - .1, 36.7); tent.forEach((a, k) => { const f = wall(a, tent[(k + 1) % 4]); F.block(f, -.22, 36.45, f.l + .22, 36.75, 0, .22, trim); });
   { const top = [[30.3, 3.3], [32.4, 3.3]]; tent.forEach((a, k) => { const b = tent[(k + 1) % 4], [q, r] = [[top[0], top[1]], [top[1], top[1]], [top[1], top[0]], [top[0], top[0]]][k]; q === r ? F.tri(hi(a, 36.74), hi(b, 36.74), hi(q, 38.1), tar) : F.quad(hi(a, 36.74), hi(b, 36.74), hi(r, 38.1), hi(q, 38.1), tar); }); }
   box([[100.7, 14.9], [106.2, 16.4], [104.2, 23.9], [98.7, 22.4]], EAVE - .4, 38.2); for (const f of walls([[100.7, 14.9], [106.2, 16.4], [104.2, 23.9], [98.7, 22.4]].map((q) => P(...q)))) F.block(f, -.2, 37.5, f.l + .2, 38.2, 0, .2, trim);
   // the lower roofs: over the hall, the court with what stands in it (heights from the scan, what it is isn't known), the rims of the wings and the strip along the tracks
@@ -176,7 +176,7 @@ function annex(s, F, shut, V, P) {
     else { if (open) { F.rect(f, 0, FLOOR - .1, f.l, lo, 0, pale).rect(f, 0, hi, f.l, lid, 0, pale); for (let k = 0; k < n; k++) (i < 8 ? V : F).rect(f, k * w, lo, k * w + w, hi, 0, pick(panes, .5, i, k)); for (let k = 0; k <= n; k++) F.bar(f, Math.max(0, k * w - .06), lo, Math.min(f.l, k * w + .06), hi, -.08, .02, metal); } else F.rect(f, 0, FLOOR - .1, f.l, lid, 0, pale); s.solid([O[i], O[j]], lid, false); }
     if (north) F.rect(f, 0, 17.1, f.l, 17.4, .04, band); if (i !== 9 && i !== 11) F.block(f, 0, lid - .35, f.l, lid + (north ? .4 : lid < LID ? .1 : .7), -.3, .14, white, { back: true });
   });
-  const deck = { c: '#66625c', r: .95 }, level = (l, z, st) => F.flat(l.map((i) => [...O[i], z]), st); level([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16], LID, deck); level([12, 13, 7, 8], LOWER, deck); { const f = frame(O[13], O[7]), g = frame(O[7], O[13]); F.rect(g, 0, LOWER, g.l, LID + .7, .14, white).rect(f, 0, LID, f.l, LID + .7, .16, white).quad(g(0, LID + .7, .14), g(g.l, LID + .7, .14), f(0, LID + .7, .16), f(f.l, LID + .7, .16), white); }
+  const deck = { c: '#66625c', r: .95 }, level = (l, z, st) => F.roof(l.map((i) => [...O[i], z]), st); level([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 16], LID, deck); level([12, 13, 7, 8], LOWER, deck); { const f = frame(O[13], O[7]), g = frame(O[7], O[13]); F.rect(g, 0, LOWER, g.l, LID + .7, .14, white).rect(f, 0, LID, f.l, LID + .7, .16, white).quad(g(0, LID + .7, .14), g(g.l, LID + .7, .14), f(0, LID + .7, .16), f(f.l, LID + .7, .16), white); }
   // metres from its north-west corner: p along the pitched roofs, q towards the station
   const Q = (p, q) => P(19.4 + p * .9791 + q * .2034, 54.5 + p * .2034 - q * .9791), W = 21.14, tops = [[0, 18], [5.35, 20.95], [10.4, 18.15], [15.45, 20.95], [W, 17.9]], back = tops.map(([p, z]) => [W - p, z]).reverse(), h = (line, p) => { const i = Math.max(1, line.findIndex((q) => q[0] >= p - 1e-6)), [a, y] = line[i - 1], [b, z] = line[i]; return y + (z - y) * (p - a) / (b - a); };
   const N = frame(O[9], O[10]), S = frame(O[11], O[8]); for (let i = 0; i < 4; i++) { const [[a, y], [b, z]] = [tops[i], tops[i + 1]], k = S.l / W; F.quad(S(a * k, y), S(b * k, z), N(W - b, z), N(W - a, y), ribs); }
@@ -189,8 +189,15 @@ function annex(s, F, shut, V, P) {
   // a covered way down: from the wall at p0 with its top at 17.1 m to a level end beside the platform. One can walk below its upper part
   for (const [p0, e, q0, q1, fall] of [[0, -1, 2.8, 7.1, .567], [W, 1, 1.7, 5.3, .72]]) {
     const l = (17.1 - 7.6) / fall, end = l + (e > 0 ? 2 : 2.6), at = (d, q, z) => [...Q(p0 + e * d, q), z], side = (q) => (a, y, b, z, down, st) => { const k = [at(a, q, y - down[0]), at(b, q, z - down[0]), at(b, q, z - down[1]), at(a, q, y - down[1])]; F.quad(...((q === q1) === e > 0 ? k : [k[1], k[0], k[3], k[2]]), st); };
-    for (const q of [q0, q1]) { const f = side(q); f(0, 17.1, l, 7.6, [.35, 0], white); f(0, 17.1, l, 7.6, [.65, .35], band); f(0, 17.1, l, 7.6, [3, .65], pale); f(l, 7.6, end, 7.6, [.35, 0], white); f(l, 7.6, end, 7.6, [.65, .35], band); f(l, 7.6, end, 7.6, [4.5, .65], pale); for (let i = 0; i < 6; i++) { const [a, b] = [l * i / 6, l * (i + 1) / 6]; s.rails.push(...Q(p0 + e * a, q), ...Q(p0 + e * b, q), 17.1 - a * fall, 14.1 - b * fall); } }
+    for (const q of [q0, q1]) { const f = side(q); f(0, 17.1, l, 7.6, [.35, 0], white); f(0, 17.1, l, 7.6, [.65, .35], band); f(0, 17.1, l, 7.6, [3, .65], pale); f(l, 7.6, end, 7.6, [.35, 0], white); f(l, 7.6, end, 7.6, [.65, .35], band); f(l, 7.6, end, 7.6, [4.5, .65], pale); }
     const [a, b] = e > 0 ? [q1, q0] : [q0, q1]; for (const [m, y, n, z, st] of [[0, 17.1, l, 7.6, ribs], [l, 7.6, end, 7.6, ribs]]) F.quad(at(m, a, y), at(n, a, z), at(n, b, z), at(m, b, y), st); F.quad(at(0, b, 14.1), at(l, b, 4.6), at(l, a, 4.6), at(0, a, 14.1), base).quad(at(l, b, 3.1), at(l, a, 3.1), at(l, a, 4.6), at(l, b, 4.6), base).quad(at(end, a, 3.1), at(end, b, 3.1), at(end, b, 7.6), at(end, a, 7.6), pale); { const g = frame(Q(p0 + e * end, a), Q(p0 + e * end, b)); F.rect(g, .6, 3.1, g.l - .6, 6.2, .03, panes[1]); }
+    // What one bumps into: both sides, and across the way, or whoever goes down its middle has the head in the concrete. A rail lets through whoever has 1.6 m below it, and a tall
+    // rider needs 1.9 m, so they reach 30 cm below the underside. The sides come down in pieces of 90 cm where only a gull or a drone gets, and of 20 cm where people go. Those
+    // across lie 76 cm apart there, more than the 72 cm of a rear wheel's circle: closer together, one would push a rider who jumps on to the next. So each is as low as the concrete 38 cm further on.
+    // Below the east way the platform of the trains begins 2.5 m across, half a metre above the tracks: a third line, 30 cm behind its edge, stops whoever steps up there.
+    // It begins only where less than 1.9 m are left: any earlier, it catches the wheels of a bike that has room to cross
+    const rail = (d, q, c, r, low) => s.rails.push(...Q(p0 + e * d, q), ...Q(p0 + e * c, r), 17.1 - d * fall, 13.8 - low * fall), down = Array.from({ length: 21 }, (_, i) => (i < 8 ? i * .8875 : 7.1 + (i - 8) * .2) / fall); for (let i = 1; i < 21; i++) for (const q of e > 0 && i > 13 ? [q0, 2.82, q1] : [q0, q1]) rail(down[i - 1], q, down[i], q, down[i]);
+    for (let d = l; d > 0; d -= d > down[8] ? .76 : 1.4) rail(d, q0, d, q1, Math.min(l, d + .38));
     s.solid([[l, a], [end, a], [end, b], [l, b]].map(([d, q]) => Q(p0 + e * d, q)), 7.6);
   }
 }

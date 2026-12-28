@@ -3,6 +3,8 @@
 // stand where the scan has them. The road itself is mapped ground (see "decks" in landmarks.json); this adds the structure.
 // Sizes that agree with it: main span 473 m, towers 111 m. Colours: photos on Wikimedia Commons, 2006 to 2011.
 // Guesses: how far apart the hangers are, the bracing of the trusses, how the lane lines are painted, and the supports north of 1350 m.
+// 3D made with: GPT-6.3 Astra (support contact)
+import { shaft } from '../../../src/city/columns.js';
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 
@@ -32,7 +34,7 @@ export function build(site) {
   const rect = (s0, s1, v0, v1) => [[s0, v0], [s1, v0], [s1, v1], [s0, v1]].map(([s, v]) => on(s, v).slice(0, 2));
   const block = (s0, s1, v0, v1, z0, z1, style = stone, solid = true) => site.prism(rect(s0, s1, v0, v1), z0, z1, style, { solid });
   // a leg that gets thinner towards the top; each end is [s, v, z, half length, half width]
-  const leg = (a, b, style = steel) => { const ring = ([s, v, z, l, w]) => [[-l, -w], [l, -w], [l, w], [-l, w]].map(([i, j]) => on(s + i, v + j, z)), A = ring(a), B = ring(b); A.forEach((p, i) => { const j = (i + 1) % 4; site.panel(p, A[j], B[j], B[i], style); }); };
+  const leg = (a, b, style = steel, support = false) => { const ring = ([s, v, z, l, w]) => [[-l, -w], [l, -w], [l, w], [-l, w]].map(([i, j]) => on(s + i, v + j, z)), A = ring(a), B = ring(b); if (support) shaft(site, A, B); A.forEach((p, i) => { const j = (i + 1) % 4; site.panel(p, A[j], B[j], B[i], style); }); };
   const wall = (s0, s1, v0, v1, top) => site.solid(rect(s0, s1, v0, v1), top);
 
   // --- towers ----------------------------------------------------------------------------------------------------------
@@ -68,7 +70,7 @@ export function build(site) {
   // --- supports of the north approach -----------------------------------------------------------------------------------
   const bent = (s, { half = 4.2, l = .5, w = .4 } = {}) => {
     const top = deck(s) - 3.3, g = Math.min(ground(s, -6), ground(s, 6)), foot = g + 2.4, out = (z) => half + (top - z) * .045, levels = Math.max(1, Math.round((top - foot) / 13)), z = (k) => foot + (top - foot) * k / levels;
-    for (const e of [1, -1]) { const v = .4 + e * out(foot); block(s - 1.5, s + 1.5, v - 1.3, v + 1.3, g - 1, foot); leg([s, v, foot, l * 1.5, w * 1.2], [s, .4 + e * out(top), top, l, w]); }
+    for (const e of [1, -1]) { const v = .4 + e * out(foot); block(s - 1.5, s + 1.5, v - 1.3, v + 1.3, g - 1, foot); leg([s, v, foot, l * 1.5, w * 1.2], [s, .4 + e * out(top), top, l, w], steel, true); }
     for (let k = 0; k <= levels; k++) { beam([s, .4 - out(z(k)), z(k) - .2], [s, .4 + out(z(k)), z(k) - .2], .4, .5); if (k < levels) for (const e of [1, -1]) beam([s, .4 + e * out(z(k)), z(k)], [s, .4 - e * out(z(k + 1)), z(k + 1)], .22, .3); }
     return { z, levels, out };
   };

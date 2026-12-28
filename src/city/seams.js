@@ -11,7 +11,8 @@
 // closes it there. Ground ought to meet level, see tools/check-paving.mjs, but nobody may ever look through it.
 import { lawn, paved } from './foot.js';
 
-const HEM = .05, SLIM = .02, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
+const HEM = .05, SLIM = .012, TUCKED = .008, STEPS = .15, CRACK = .0015, LIP = .01;      // m: how wide the strip is, and where only a low step is to be closed, how far below the neighbour it ends, over which step it goes, and from which width and which height on a crack counts
+export { depths, edges } from './bridge.js';
 export { bends, dip, fold, ramps } from './ramps.js'; export { tops } from './tops.js';      // come along, so that the worker itself stays a small file
 const RISE = [.045, 1.5], CAP = .3, ASIDE = .02, CURB = 12, GRANITE = 13, EARTH = 9, SLAB = 24, BARE = new Set([CURB, 16, 31, 32]);      // m: from which step on and up to which one a riser is drawn, how far down a face closes the gap below the cap of a seawall, always by that much, because boulders are uneven, and how far beside the edge the neighbour is looked for; materials as in tile.worker.js: curbs, rails and rocks have sides of their own
 export function seams(P, N, A, I, lawns) {
@@ -184,4 +185,19 @@ export function dockEdges(d, ox, oy, pier) {
     o += n;
   }
   return new Float32Array(out);
+}
+
+// From the paving above a sloping face of fitted stones down to these: a narrow shoulder that leaves the paving at its own height, falls SLANT m for each metre and runs in under the
+// stones as soon as it has met them. A face itself falls about half as steeply, so that is soon. Stones are drawn up to half a metre beside their places: it goes DEEP below them.
+// p: the edge of the paving, a point at every metre, with the water on its left. top: the paving there, stones: the shore. Returns pieces with four corners, counter-clockwise from above, and the way each one faces
+const SLANT = 2, SHOULDER = .3, MOST = 1.2, DEEP = .6, UNDER = .08;      // m; SHOULDER is how wide it is at least, MOST at most; UNDER: so far it begins below the paving
+export function shoulder(p, top, stones) {
+  const rows = p.map(([x, y], i) => {
+    const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = -(b[1] - a[1]) / l, v = (b[0] - a[0]) / l, z = top(x, y) - .01, at = (r, h) => [x + u * r, y + v * r, h], low = (r) => stones(x + u * r, y + v * r);
+    let r = SHOULDER; while (r < MOST && z - SLANT * r > low(r) + .05) r += .1; const end = r + SHOULDER; return [at(-UNDER, z), at(0, z), at(r, z - SLANT * r), at(end, Math.min(z - SLANT * end, low(end) - DEEP))];
+  }), out = [];
+  for (let i = 1; i < rows.length; i++) for (let k = 0; k < 3; k++) {
+    const c = [rows[i - 1][k], rows[i][k], rows[i][k + 1], rows[i - 1][k + 1]], e = [0, 1, 2].map((m) => c[2][m] - c[0][m]), f = [0, 1, 2].map((m) => c[3][m] - c[1][m]), n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n) || 1; out.push([c, n.map((m) => m / l)]);
+  }
+  return out;
 }

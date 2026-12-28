@@ -111,8 +111,8 @@ function podium(s) {
     if (!upper) s.prism([foot(0, 0, 0), foot(1, 0, 0), at(1, 0, r + .35), at(0, 0, r + .35)].map(([x, y]) => [x, y]), z - .32, z - .04, plain); };
   for (const [a, b] of [[[691, 481.6], [734, 504.9]], [[600, 433], [639, 451.6]]]) { vault(a, b, 19.4, 2.8, 0); vault(mix(a, b, .06), mix(a, b, .94), 21.25, 2.2, 0, true); }
   // roof buildings between the hotel and the sails, and the hall below the sails
-  s.prism([[600, 422], [628, 435.5], [643, 443], [711, 419], [694, 412], [672, 401], [652, 408], [640, 411]], TOP, 29.5, white, { top: metal });
-  s.prism([[643, 443], [728, 489.5], [764, 503.5], [798, 468.5], [711, 420]], TOP, 27.6, white, { top: roof });
+  s.prism([[600, 422], [628, 435.5], [643, 443], [711, 419], [694, 412], [672, 401], [652, 408], [640, 411]], TOP, 29.5, white, { top: metal }).stand([[600, 422], [628, 435.5], [643, 443], [711, 419], [694, 412], [672, 401], [652, 408], [640, 411]], 29.5);
+  s.prism([[643, 443], [728, 489.5], [764, 503.5], [798, 468.5], [711, 420]], TOP, 27.6, white, { top: roof }).stand([[643, 443], [728, 489.5], [764, 503.5], [798, 468.5], [711, 420]], 27.6);
   // the round hall behind the last sail
   const X = 790.5, Y = 481, R = 15.6, rows = [[R, TOP], [R, 36.6], [R - .25, 37.8], [R - 1.1, 38.8], [R - 2.6, 39.5], [R - 6, 40], [.1, 40.3]]; s.kit.loft(rows.map(([r, z]) => [...ring(X, Y, r, z, 64), ring(X, Y, r, z)[0]]), plain);
   for (const z of [27.8, 31, 34.2]) s.kit.torus(R + .02, .06, faint, X, z, -Y, Math.PI / 2, 0, Math.PI * 2, 48); s.kit.torus(R + .1, .28, plain, X, 36.9, -Y, Math.PI / 2, 0, Math.PI * 2, 48);
@@ -153,7 +153,7 @@ function street(s) {
 const GLOBES = [];
 // a pair of clear globes on white poles, each round a white cylinder with the light in it
 function globes(s, x, y, z, a) { const c = Math.cos(a) * .8, n = Math.sin(a) * .8; for (const [o, h] of [[0, 4.6], [1, 3.8]]) { const [p, q] = [x + c * o, y + n * o]; s.rod([p, q, z], [p, q, z + h], .06, plain, 8); s.kit.cyl(.12, .12, .4, 8, candle, p, z + h + .3, -q); s.kit.cyl(.13, .09, .1, 8, plain, p, z + h + .02, -q); GLOBES.push([p, z + h + .33, -q]); } s.lamp(x, y, z + 4.8, 4.8, { reach: 15, power: 1 }); s.solid([[x - .1, y], [x + c + .1, y + n]], z + 4, false); }
-function bench(s, x, y, z, a) { s.box(x, y, z + .42, 2.1, .5, .07, wood, a); s.box(x - Math.sin(a) * .28, y + Math.cos(a) * .28, z + .5, 2.1, .07, .45, wood, a); const c = Math.cos(a), n = Math.sin(a); for (const o of [-.85, .85]) s.box(x + c * o, y + n * o, z, .07, .5, .44, iron, a); s.solid([[x - c, y - n], [x + c, y + n]], z + .95, false); }
+function bench(s, x, y, z, a) { s.box(x, y, z + .42, 2.1, .5, .07, wood, a); s.box(x - Math.sin(a) * .28, y + Math.cos(a) * .28, z + .5, 2.1, .07, .37, wood, a); const c = Math.cos(a), n = Math.sin(a); for (const o of [-.85, .85]) s.box(x + c * o - n * .05, y + n * o + c * .05, z, .07, .6, .42, iron, a).box(x + c * o - n * .335, y + n * o + c * .335, z + .42, .07, .04, .4, iron, a); s.solid([[x - c, y - n], [x + c, y + n]], z + .87, false); }
 
 function furniture(s, lamp, seat) {
   for (const { p, r, a } of along(EDGE.slice(0, 7), 18, 11)) lamp(p[0] + r[0] * 1.1, p[1] + r[1] * 1.1, DECK, a); for (const { p, r, a } of along(EDGE.slice(9), 18, 9)) if (p[0] > 872) lamp(p[0] + r[0] * 1.1, p[1] + r[1] * 1.1, DECK, a);

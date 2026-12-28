@@ -64,7 +64,7 @@ export class Garage {
   // What was left at another shore goes back to its own place after a while, once nobody is near.
   tidy(dt) {
     const r = this.rider; this.idle ||= {}; for (const k of this.list) {
-      if (!this.rides[k]?.moor) continue; const q = r.stall(k), m = q.left; if (!m || (!r.walk && this.last === k)) { this.idle[k] = 0; continue; } this.idle[k] = (this.idle[k] || 0) + dt; if (this.idle[k] < AWAY || Math.hypot(m.x - r.x, m.y - r.y) < 250) continue; this.idle[k] = 0; q.left = null; this.settle(k);
+      if (!this.rides[k]?.moor) continue; const q = r.stall(k), m = q.left; if (!m || (!r.walk && this.last === k)) { this.idle[k] = 0; continue; } this.idle[k] = (this.idle[k] || 0) + dt; if (!m.gone && (this.idle[k] < AWAY || Math.hypot(m.x - r.x, m.y - r.y) < 250)) continue; this.idle[k] = 0; q.left = null; this.settle(k);
     }
   }
   // out of something that was left behind, for a trip across the map

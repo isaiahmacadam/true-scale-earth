@@ -11,7 +11,7 @@ import { END, Inside, OWN, SLAB } from '../../../src/world/inside.js';
 import { rnd } from '../../../src/world/front.js';
 import { FINISH } from '../../../src/world/site.js';
 import { passage } from './parts/central-library-passage.js';
-import { BAYS, CORE, ENDS, FIRST, GALLERY, GARDEN, GLASS, IN, LEVELS, LONG, PORTALS, RING, SIDE, TURNED, WEST, WIDE, arc, oval, own, sill, well } from './parts/central-library-plan.js';
+import { BAYS, CORE, ENDS, FIRST, GALLERY, GARDEN, GLASS, IN, LEVELS, LONG, PORTALS, RING, SIDE, STOREYS, TURNED, WEST, WIDE, arc, level, oval, own, sill, well } from './parts/central-library-plan.js';
 
 const { PI, hypot, min, max, sin, cos, atan2, round, ceil } = Math, OPEN = [9.5, 20.5], ALONG = PI / 2;
 const carpet = { c: '#6d6a62', r: .97, finish: OWN.carpet }, quiet = { c: '#5b6668', r: .97, finish: OWN.carpet }, sky = { c: '#d3cab8', r: .95, finish: OWN.ceiling }, pale = { c: '#c3bdae', r: .9, finish: FINISH.concrete }, stone = { c: '#ae8a6f', r: .9, finish: FINISH.panels }, plaster = { c: '#d9cfbb', r: .92 };
@@ -38,12 +38,12 @@ export const light = {};
 const flip = (a, b) => [min(a, b), max(a, b)];
 
 export async function build(rest = async () => {}, { bare = false } = {}) {
-  const b = new Inside({ x: GLASS[0][0], y: GLASS[0][1], a: TURNED, levels: [...LEVELS, GARDEN, 63.3] }, { bare }), ring = RING.map((p) => own(...oval(p, -1.2))), S = b.k, frame = (k, u0, v0, u1, v1) => S[k].frame([u0, v0], [u1, v1]);
+  const b = new Inside({ x: GLASS[0][0], y: GLASS[0][1], a: TURNED, levels: STOREYS }, { bare }), ring = RING.map((p) => own(...oval(p, -1.2))), S = b.k, frame = (k, u0, v0, u1, v1) => S[k].frame([u0, v0], [u1, v1]);
   const outline = [[0, 0], [LONG, 0], [65, .4], ...ring.slice(1, 28), [-3.6, .4]], wells = [[ENDS[0], 16], [19, 41.5], [44.5, ENDS[1]]];
   // the closed state is hidden within this outline: the library, and the passage as far as the thin wall, but not the glass at its ends
   const [p, q] = PORTALS.map((e) => { const [[x, y], [i, j]] = e, l = hypot(i - x, j - y), d = [(j - y) / l * -.3, (i - x) / l * .3]; return e.map(([a, c]) => own(a + d[0], c + d[1])); });
   b.gate = [p[0], p[1], ...Array.from({ length: BAYS - FIRST - 1 }, (_, i) => own(...arc(IN + 1.6, FIRST + 1 + i))), q[0], q[1], ...ring.slice(1, 28)];
-  b.level = (u, v, z) => { if (v < -22 || v > 56 || u < -17 || u > 78 || z < LEVELS[0] - .5) return -1; for (let k = 7; k >= 0; k--) if (z > b.levels[k] - 1) return v < -.2 ? (u > -5 && u < 66 && !k ? 0 : -1) : k; return -1; };
+  b.level = level;
 
   // --- escalators: two side by side on every level, the next pair beside them the other way round
   const bands = [[11.6, 13.0, 13.2, 14.6], [15.3, 16.7, 16.9, 18.3]], holes = LEVELS.map(() => []);

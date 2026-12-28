@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Front gardens and lanes: hedges, fences and walls stay out of streets, sidewalks and houses, and nobody's front walk is shut.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { Scene } from 'three'; import { Land } from '../src/city/land.js'; import { Crags } from '../src/city/profile.js'; import { gather } from '../src/city/blocks.js'; import { Gardens } from '../src/world/gardens.js'; import { soon } from '../src/core/bits.js'; import { parse } from '../src/city/format.js'; import { cover } from './cover.js';
+import { Scene, ShaderLib } from 'three'; import { Land } from '../src/city/land.js'; import { gather } from '../src/city/blocks.js'; import { Gardens, TWIST } from '../src/world/gardens.js'; import { Solid } from '../src/world/solid.js'; import { Patches } from '../src/city/patches.js'; import { soon } from '../src/core/bits.js'; import { parse } from '../src/city/format.js'; import { Crags } from '../src/city/profile.js'; import { Terrain } from '../src/city/terrain.js'; import { cover } from './cover.js';
 
 const base = new URL('../public/data/vancouver/', import.meta.url), raw = (n) => { const b = gunzipSync(readFileSync(new URL(n, base))); return parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)); };
 const text = (n) => readFileSync(new URL(n, import.meta.url), 'utf8'), code = text('../src/world/gardens.js'), step = text('../pipeline/16_gardens.py');
@@ -77,4 +77,74 @@ test('the quick question sees a slope at the border of a tile and past the outer
   const T = land(flat); assert.ok(!T.falls(600, 100, 1, .06), 'level ground'); T.crags.add(0, 0, Uint16Array.from({ length: 401 * 401 }, (_, k) => k % 401 === 0 ? 2500 : k % 401 === 400 ? 65436 : 0));      // only the tile in the west has come, and its eastern rim lies a metre lower
   assert.ok(T.level(401, 8) - T.level(400, 8) > .9); assert.ok(T.falls(401, 8, 1, .06)); assert.ok(!T.falls(420, 100, 1, .06), 'level ground away from it');
   for (const cm of [Uint16Array.from(flat, (_, k) => 2500 + k % w * 40), Uint16Array.from(flat, (_, k) => 2500 + Math.floor(k / w) * 40)]) { const T = land(cm); for (const x of [-3, .5, 2, 600, 1192, 1196, 1203]) for (const y of [-3, .5, 2, 100, 232, 236, 243]) { const fall = T.level(x, y) - Math.min(T.level(x + 1, y), T.level(x - 1, y), T.level(x, y + 1), T.level(x, y - 1)); if (fall > .0601) assert.ok(T.falls(x, y, 1, .06), `${x},${y} falls ${fall}`); } }
+});
+
+// The slabs of front walks and paved yards, as they are drawn: from the lists for the graphics card, not from the numbers they were made with.
+// The yard by the marina at Coal Harbour is 3 m wide, lies on a slope and crosses from one tile into the next
+const YARD = [-201, 692], NEAR = ['5_6', '6_6', '5_7', '6_7'], land = new Terrain(raw('terrain.bin'), man.extent), rock = Object.fromEntries([...NEAR, '12_16', '-3_-2'].map((id) => [id, raw(`tiles/${id}.bin`)]));
+const send = globalThis.postMessage; globalThis.postMessage = () => {}; const { lay } = await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: land.parts(), extent: man.extent, sea: man.seaLevel, own: man.ownDecks } } }); globalThis.postMessage = send;
+const exact = Object.fromEntries(['5_6', '6_6'].map((id) => [id, lay(rock[id], true)]));
+function place() {
+  const terrain = new Terrain(raw('terrain.bin'), man.extent), city = Object.assign(Object.create(Solid.prototype), { man, terrain, tiles: new Map(), floors: 0, addWalls: (w, id) => [id], dropWalls() {} }); terrain.crags = new Crags(); const g = new Gardens(new Scene(), { city, terrain, man, low: true }); g.take(d);
+  return { g, city, terrain, rock: (id) => terrain.crags.add(rock[id].meta.x, rock[id].meta.y, rock[id].crag), exact: (id) => { city.tiles.set(id, { foot: exact[id].foot, rise: exact[id].rise }); city.floors++; }, look: ([x, y] = YARD) => { for (let i = 0; i < 40; i++) g.update(x, y, land.ground(x, y) + 2, 196, 1); } };
+}
+// four corners of the top of every slab in the pool, [start left, start right, end left, end right], where the shader puts them
+function tops({ pools: { box: { m, tone, n } } }) {
+  const e = m.instanceMatrix.array, out = []; for (let k = 0; k < n; k++) { const o = k * 16, a = tone.array[k * 4 + 3]; if (Math.floor(a + .5) !== 3) continue; out.push([[-.5, -.5], [-.5, .5], [.5, -.5], [.5, .5]].map(([x, z]) => { const t = (a - 3) * TWIST * x * z, own = (k) => e[o + k + 1] / (e[o + k] ** 2 + e[o + k + 1] ** 2 + e[o + k + 2] ** 2), y = 1 + t * own(4), at = (q) => e[o + q] * (x + t * own(0)) + e[o + 4 + q] * y + e[o + 8 + q] * z + e[o + 12 + q]; return [at(0), -at(2), at(1)]; })); }
+  return out;
+}
+const flat = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]), blend = ([A, B, C, D], e, r) => [0, 1, 2].map((k) => e + r <= 1 ? A[k] + (B[k] - A[k]) * r + (C[k] - A[k]) * e : D[k] + (C[k] - D[k]) * (1 - r) + (B[k] - D[k]) * (1 - e)), wide = ([A, B]) => flat(A, B) > 2;
+const whole = place(); for (const id in rock) whole.rock(id); for (const id in exact) whole.exact(id); whole.look();
+
+test('the robot of the checks walks on the same slabs as a player, whenever the tiles come', async () => {
+  const { walks } = await import('../tools/check-roam.mjs'), { g, city, terrain, rock: come, exact: ground } = place(); for (const id in rock) come(id); terrain.paving = null; const near = g.tiles = g.tiles.filter((t) => Math.hypot(t.x + t.S / 2 - YARD[0], t.y + t.S / 2 - YARD[1]) < 700); for (const t of near) g.make(t);
+  const laid = walks(g, terrain, city, man), high = (T) => { const out = []; for (const t of whole.g.laid) for (const o of t.made.lines) if (o.k === 6 && Math.hypot(o.x - YARD[0], o.y - YARD[1]) < 80) out.push(T.surface(o.x, o.y, o.z + .1)); return out; }, want = high(whole.terrain), early = high(terrain);
+  assert.ok(want.length > 12); assert.ok(early.some((z, i) => Math.abs(z - want[i]) > .01), 'the lawn of its tile matters'); for (const id in exact) { ground(id); laid(); } assert.deepEqual(high(terrain), want);
+  terrain.paving = null; assert.ok(high(terrain).some((z, i) => want[i] - z > .1), 'without them feet are too low');
+});
+
+// the shader as the graphics card gets it, with its numbers filled in
+function assembled({ pools: { box: { m } } }) { const { vertexShader, fragmentShader } = ShaderLib.standard, s = { vertexShader, fragmentShader, uniforms: {} }; m.material.onBeforeCompile(s); return s.vertexShader; }
+test('the shader twists a slab as the test of its corners does', () => {
+  const s = assembled(whole.g), by = s.match(/if \(tone\.a > 2\.5 && tone\.a < 3\.5\) transformed \+= \(tone\.a - 3\.\) \* (\d+\.\d+) \* position\.x \* position\.z \* vec3\(instanceMatrix\[0\]\.y \/ dot\(instanceMatrix\[0\], instanceMatrix\[0\]\), instanceMatrix\[1\]\.y \/ dot\(instanceMatrix\[1\], instanceMatrix\[1\]\), 0\.\);/);
+  assert.ok(by, 'the formula is in the finished shader'); assert.equal(Number(by[1]), TWIST); const at = by.index, start = s.search(/#include <begin_vertex>|vec3 transformed = /); assert.ok(start >= 0 && start < at && at < s.search(/#include <project_vertex>/), 'after the corner is read, before it is placed'); assert.equal(s.slice(at + by[0].length).match(/\btransformed(\.\w+)? *[-+*/]?= /), null, 'nothing moves it afterwards');
+});
+test('no lawn stands through a wide walk or a paved yard, and none hangs in the air', () => {
+  const grass = new Patches(); for (const id in exact) { const { pos, nor, mat, idx } = exact[id].ground, { x, y } = rock[id].meta; for (let k = 0; k < idx.length; k += 3) { const t = [idx[k], idx[k + 1], idx[k + 2]]; if (nor[t[0] * 4 + 1] > 0 && [2, 9].includes(mat[t[0] * 4])) grass.add(...t.map((v) => [x + pos[v * 3], y - pos[v * 3 + 2], pos[v * 3 + 1]])); } }
+  let n = 0, over = -1, high = 0, where; for (const t of tops(whole.g).filter(wide)) for (let e = .05; e < 1; e += .15) for (let r = .03; r < 1; r += .094) { const [x, y, z] = blend(t, e, r), h = grass.at(x, y); if (h === null) continue; n++; if (h - z > over) { over = h - z; where = [x, y]; } high = Math.max(high, z - h); }
+  assert.ok(n > 1000, `only ${n} places`); assert.ok(over < 0, `grass stands ${over} m out of a slab at ${where}`); assert.ok(high < .2, `a slab lies ${high} m above the lawn`);
+});
+test('the slabs of a walk meet without a lip', () => {
+  for (const at of [YARD, ...['g12_16', 'g-3_-2'].map((id) => { const t = whole.g.tiles.find((q) => q.id === id), i = t.l[0] + d.lk.subarray(...t.l).findIndex((k, j) => k === WALK && d.lh[t.l[0] + j] > 100); return [t.x + d.lx[i] * u, t.y + d.ly[i] * u]; })]) {
+    whole.look(at); const all = tops(whole.g); let joins = 0, worst = 0, where;
+    for (const [, , C, D] of all) for (const [A, B] of all) if (flat(A, C) < .02 && flat(B, D) < .02) { joins++; const lip = Math.max(Math.abs(A[2] - C[2]), Math.abs(B[2] - D[2])); if (lip > worst) { worst = lip; where = A; } }
+    assert.ok(joins > 10, `only ${joins} joins at ${at}`); assert.ok(worst < .002, `a lip of ${worst} m at ${where}`);
+  }
+  whole.look();
+});
+test('a twisted slab on a slope keeps its corners where the next one begins, and where feet find them: near the marina at Coal Harbour they were 18 cm apart', () => {
+  const at = [-330.2, 632.94]; whole.look(at); const all = tops(whole.g), lines = whole.g.tiles.flatMap((t) => t.made?.lines.filter((o) => o.k === WALK) || []); let n = 0, joins = 0;
+  const corners = (o) => [[-1, -1], [-1, 1], [1, -1], [1, 1]].map(([e, r]) => [o.x + Math.cos(o.a) * o.l / 2 * e + Math.sin(o.a) * o.h / 2 * r, o.y + Math.sin(o.a) * o.l / 2 * e - Math.cos(o.a) * o.h / 2 * r, o.z + Math.tan(o.tilt) * o.l / 2 * e + o.rise * r / 2 + o.twist * e * r / 4]);
+  for (const [i, o] of lines.entries()) {
+    if (flat([o.x, o.y], at) > 25) continue; const own = corners(o), next = lines[i + 1], far = (t) => Math.max(...t.map((p, k) => Math.hypot(...p.map((v, q) => v - own[k][q])))), d = Math.min(...all.map(far)); n++; assert.ok(d < .003, `drawn ${d.toFixed(3)} m beside its place at ${own[0]}`);
+    if (next && next.a === o.a && Math.abs(flat([o.x, o.y], [next.x, next.y]) - o.l) < 1e-6) { const [A, B] = corners(next); joins++; for (const [p, q] of [[A, own[2]], [B, own[3]]]) assert.ok(Math.hypot(...p.map((v, k) => v - q[k])) < .002, `${p} and ${q}`); }
+  }
+  assert.ok(n > 5 && joins > 3, `${n} slabs, ${joins} joins`); whole.look();
+});
+test('exact ground that comes after shrubs planted by hand lifts them too, on Granville Island', () => {
+  const p = place(), at = [-1188.68, -1628.93]; p.g.own([{ x: at[0], y: at[1], h: 1, w: 1, k: 0 }]); p.look(at); const own = p.g.tiles.at(-1); assert.ok(own.made); const id = p.g.known.call({ man, terrain: p.terrain, city: { tiles: { get: () => ({ rise: 1 }) } } }, own)[0].slice(0, -1);
+  p.city.tiles.set(id, { foot: null, rise: new Uint8Array(S * S) }); p.city.floors++; const was = own.made; p.look(at); assert.ok(own.made !== was && !own.stale, 'it is not fitted again');
+});
+test('feet stand on the slab that is drawn', () => {
+  const all = tops(whole.g).filter((t) => flat(t[0], YARD) < 12); assert.ok(all.length > 3); for (const t of all) for (const e of [.1, .5, .9]) for (const r of [.1, .5, .9]) { const [x, y, z] = blend(t, e, r), h = whole.terrain.surface(x, y, z); assert.ok(h > z - .002, `feet sink ${z - h} m into the slab at ${x}, ${y}`); assert.ok(h < z + .002 || all.some((q) => q !== t && inside(q, x, y)), `feet float ${h - z} m above the slab at ${x}, ${y}`); }
+  const [x, y, z] = blend(all[0], .5, .5); assert.ok(whole.terrain.surface(x, y, z - 3) < z - .001, 'somebody far below a slab is not lifted onto it');
+});
+const inside = ([A, B, C], x, y) => { const e = [C[0] - A[0], C[1] - A[1]], r = [B[0] - A[0], B[1] - A[1]], p = [x - A[0], y - A[1]], part = (q) => (p[0] * q[0] + p[1] * q[1]) / (q[0] ** 2 + q[1] ** 2); return part(e) > -.01 && part(e) < 1.01 && part(r) > -.01 && part(r) < 1.01; };
+test('it makes no difference in which order the tiles around a yard arrive, also when nobody moves', () => {
+  const want = tops(whole.g).filter((t) => flat(t[0], YARD) < 40).map(String).sort(); assert.ok(want.length > 10);
+  for (const first of [[], ['6_6'], ['5_6']]) {
+    const p = place(); for (const id of first) p.rock(id); p.look(); const early = tops(p.g).filter((t) => flat(t[0], YARD) < 40).map(String).sort(); assert.equal(early.length, want.length); assert.notDeepEqual(early, want, 'the rock that is still missing matters here');
+    for (const id in rock) p.rock(id); p.look(); for (const id in exact) p.exact(id); p.look(); assert.deepEqual(tops(p.g).filter((t) => flat(t[0], YARD) < 40).map(String).sort(), want, `with ${first} first`);
+    const kept = p.g.tiles.map((t) => t.made); p.look(); p.city.tiles.clear(); p.city.floors++; p.look(); assert.ok(p.g.tiles.every((t, i) => t.made === kept[i]), 'nothing is made again without news, nor when ground goes');
+  }
 });

@@ -154,7 +154,7 @@ export async function harbour(scene,renderer,light=false,camera){
     if(lib.closed)return shown;
     if(light)most=[Math.min(2,most[0]),Math.min(6,most[1])];
     batch.begin();lib.begin();shown.clear();
-    const T=people.terrain,ground=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return Math.abs(g-z)<.32?g:z}:undefined;
+    const T=people.terrain,ground=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return Math.abs(g-z)<.32?g:z}:undefined,below=T?(x,y,z)=>{const g=T.surface(x,y,z+.45);return g-z<.32?g:z}:undefined;
     // Everybody is somebody well before they come close
     const want=list.filter(p=>p.seen&&p.d<160).sort((a,b)=>a.d-b.d);
     const used=new Map(),count=s=>{const f=face(s.person);used.set(f,(used.get(f)||0)+1);used.set(s.id,1)};
@@ -198,7 +198,7 @@ export async function harbour(scene,renderer,light=false,camera){
       if(row===undefined)continue;
       if(level!=='far')this[level]++;
       const lend=R=>{const r=runner[+person.woman],m=r&&lib.need(r.name+'-motion');if(m)borrow(R,rig(m,r))};
-      if(CLIPS[p.clip]?.seat)s.perch=perch(p,people.seats,ground,s.perch);
+      if(CLIPS[p.clip]?.seat)s.perch=perch(p,people.seats,below,s.perch);
       pose(batch.table.image.data,row,s,p,people.time,motion,slot,{ground,lend,thing:what,shape});
       if(what){
         const own=batch.put('far',s.holds||=({}),held,0);

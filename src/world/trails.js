@@ -7,7 +7,7 @@ import { crowd, Marsh, shore } from './marsh.js'; import { reach } from './banks
 import { Trailside } from './trailside.js';
 export { imageMaterial, padMaterial } from './marsh.js'; export { plateMaterial } from './trailside.js';      // for soon.js
 
-const EARTH = [0, .62, 1], KEEP = 4.6;                 // how earthy grey gravel, forest gravel and bare earth look; m of paving kept where a trail meets it, on a map that doesn't say where the paved ways run
+const EARTH = [0, .62, 1, -1], KEEP = 4.6;                 // how earthy grey gravel, forest gravel and bare earth look, -1 for a greenway; m of paving kept where a trail meets it, on a map that doesn't say where the paved ways run
 
 // numbers of the file, back in metres: one entry for each piece of trail, and the line of every walk
 export function read(d) {
@@ -38,8 +38,9 @@ export class Trails {
   }
   // the name of the trail under somebody's feet
   name(x, y) { let best = 3.2, name = ''; for (const t of this.lines) if (t.name && x > t.x0 - 4 && x < t.x1 + 4 && y > t.y0 - 4 && y < t.y1 + 4) for (let i = 1; i < t.p.length; i++) { const [a, b] = t.p[i - 1], u = t.p[i][0] - a, v = t.p[i][1] - b, k = Math.min(1, Math.max(0, ((x - a) * u + (y - b) * v) / (u * u + v * v || 1))), d = Math.hypot(a + u * k - x, b + v * k - y); if (d < best) { best = d; name = t.name; } } return name; }
+  // The greenway mask only selects the material. Reach the outermost measured edge even where the mapped line is off centre.
   trace(L) {
-    const R = AROUND + 6; for (const t of this.lines) if (t.x1 > L.x - R && t.x0 < L.x + R && t.y1 > L.y - R && t.y0 < L.y + R) for (let i = 1; i < t.p.length; i++) { const [a, b] = t.p[i - 1], [c, e] = t.p[i]; if (Math.abs(a - L.x) < R && Math.abs(b - L.y) < R) L.way(a, b, c, e, t.half, t.earth); }
+    const R = AROUND + 6; for (const t of this.lines) if (t.x1 > L.x - R && t.x0 < L.x + R && t.y1 > L.y - R && t.y0 < L.y + R) for (let i = 1; i < t.p.length; i++) { const [a, b] = t.p[i - 1], [c, e] = t.p[i]; if (Math.abs(a - L.x) < R && Math.abs(b - L.y) < R) L.way(a, b, c, e, t.earth < 0 ? 2.5 : t.half, t.earth); }
     const near = ([x, y]) => Math.abs(x - L.x) < R && Math.abs(y - L.y) < R; if (this.paved) { for (const { p, half } of this.paved) for (let i = 1; i < p.length; i++) if (near(p[i - 1]) || near(p[i])) L.keep(...p[i - 1], ...p[i], half); } else for (const e of this.ends) if (near(e)) L.keep(...e, ...e, KEEP);
     for (const { p, b } of this.lakes) if (b[2] > L.x - R && b[0] < L.x + R && b[3] > L.y - R && b[1] < L.y + R) for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if (Math.max(p[i], p[j]) > L.x - R && Math.min(p[i], p[j]) < L.x + R && Math.max(p[i + 1], p[j + 1]) > L.y - R && Math.min(p[i + 1], p[j + 1]) < L.y + R) L.bank(p[j], p[j + 1], p[i], p[i + 1]);
   }

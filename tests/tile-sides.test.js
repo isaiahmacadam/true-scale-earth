@@ -2,7 +2,7 @@
 // Two tiles meet in one line, and each is built by a thread that knows only its own file. Whatever stands on that line has to come out the same on both sides,
 // or the ground is torn open there: by the marina at Coal Harbour a split of 46 cm ran through lawn, paving and bike path.
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
-import { parse } from '../src/city/format.js'; import { bankOf, coarse, flatter, unpack } from '../src/city/coarse.js'; import { Crags } from '../src/city/profile.js'; import { Terrain } from '../src/city/terrain.js'; import { Land } from '../src/city/land.js'; import { ramps } from '../src/city/seams.js'; import { Solid } from '../src/world/solid.js'; import { pack } from '../tools/distant-pack.mjs';
+import { parse } from '../src/city/format.js'; import { bankOf, coarse, flatter, unpack } from '../src/city/coarse.js'; import { Crags } from '../src/city/profile.js'; import { Joints } from '../src/city/joints.js'; import { Terrain } from '../src/city/terrain.js'; import { Land } from '../src/city/land.js'; import { ramps } from '../src/city/seams.js'; import { Solid } from '../src/world/solid.js'; import { pack } from '../tools/distant-pack.mjs';
 
 // Four made-up tiles round 400, 400, cut from one sheet with a height per metre, as pipeline/09_pack.py does it. `has` says where the sheet holds any
 const N = 401, high = (i, j) => 2300 + (i * 37 + j * 91) % 900, TILES = [[0, 0], [400, 0], [0, 400], [400, 400]];
@@ -74,30 +74,34 @@ function along({ pos, nor, mat }, idx, side, deep) {
 const WEST = 0, EAST = 1, SOUTH = 2, NORTH = 3;
 // of all that is drawn there the one nearest to height z, as [height, kerb]
 const nearest = (E, t, z) => E.reduce((b, e) => { if (e[0] > t || e[1] < t) return b; const h = e[2] + (e[3] - e[2]) * (t - e[0]) / (e[1] - e[0]); return b === null || Math.abs(h - z) < Math.abs(b[0] - z) ? [h, e[4]] : b; }, null);
-// How far, in metres, two sides may be apart, and the ground from the feet: on the line, and 10 cm inside, where an edge through a lawn may lie 6.5 cm too high. The light copy takes corners within 5 cm for one, 600 m away and more, and the lowest leaves some out, 1.5 km away: at a low wall that makes up to 30 cm
-const APART = { exact: .02, simpler: .02, light: .07, packed: .07, lowest: .3, 'packed lowest': .3 }, OFF = { ...APART, exact: .03, simpler: .03 }, INSIDE = { exact: .08, simpler: .14 };
+// How far, in metres, two sides may be apart, and the ground from the feet: on the line, and 10 cm inside, where an edge through a lawn may lie 6.5 cm too high. The light copy takes corners within 5 cm for one, 600 m away and more, and the lowest leaves some out, 1.5 km away, and may cut across others by 10 cm
+const APART = { exact: .02, simpler: .02, light: .07, packed: .07, lowest: .15, 'packed lowest': .15 }, OFF = { ...APART, exact: .03, simpler: .03 }, INSIDE = { exact: .08, simpler: .14 };
 test('both sides of a tile border are drawn as one line, however light each of them is, and people and wheels go where it is drawn', async () => {
-  const T = new Terrain(raw('terrain.bin'), man.extent), city = new Solid(man), send = globalThis.postMessage; T.step = (x, y) => city.step(x, y); globalThis.postMessage = () => {}; const { lay } = await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent: man.extent, sea: man.seaLevel, own: man.ownDecks } } }); const none = new Uint8Array(0); globalThis.postMessage = send;
+  const T = Object.assign(new Terrain(raw('terrain.bin'), man.extent), { joints: new Joints() }), city = new Solid(man), send = globalThis.postMessage; T.step = (x, y) => city.step(x, y); globalThis.postMessage = () => {}; const { lay } = await import('../src/city/tile.worker.js'); await globalThis.onmessage({ data: { init: { terrain: T.parts(), extent: man.extent, sea: man.seaLevel, own: man.ownDecks } } }); const none = new Uint8Array(0); globalThis.postMessage = send;
   const known = new Map(), land = (id) => {
-    if (known.has(id)) return known.get(id); const d = raw(`tiles/${id}.bin`), l = lay(d, true), g = l.ground, one = coarse({ ...g, idx: g.mid }), light = flatter(one); T.crags.add(d.meta.x, d.meta.y, d.crag);
+    if (known.has(id)) return known.get(id); const d = raw(`tiles/${id}.bin`), l = lay(d, true), g = l.ground, one = coarse({ ...g, idx: g.mid }), light = flatter(one); T.crags.add(d.meta.x, d.meta.y, d.crag); T.joints.add(d.meta.x, d.meta.y, d.joints);
     const { arrays, hubs } = pack(one, T, d.meta.x, d.meta.y), packed = flatter(unpack({ meta: { hubs }, froad: none, falley: none, fpier: none, frail: none, ...arrays }, T, d.meta.x, d.meta.y).light);
     city.tiles.set(id, { road: l.road, ramps: ramps(d.ramp) }); const o = { x: d.meta.x, y: d.meta.y, kinds: { exact: [g, g.idx], simpler: [g, g.mid], light: [light, light.idx], lowest: [light, light.mid], packed: [packed, packed.idx], 'packed lowest': [packed, packed.mid] } }; known.set(id, o); return o;
   };
   // the marina at Coal Harbour, the edge of Stanley Park, lawns that end at different places, a low wall beside a path, and rock that ends right behind the line
   for (const [p, q, a, b] of [['5_7', '6_7', EAST, WEST], ['3_8', '3_9', NORTH, SOUTH], ['5_15', '5_16', NORTH, SOUTH], ['6_2', '7_2', EAST, WEST], ['2_2', '3_2', EAST, WEST]]) {
-    const P = land(p), Q = land(q), place = (t, e = 0) => a === EAST ? [Q.x + e, P.y + t] : [P.x + t, Q.y + e], lines = [[P, a], [Q, b]].map(([t, s]) => Object.entries(t.kinds).map(([k, one]) => [k, along(...one, s, 0)])); let n = 0;
-    // every 25 cm, and just before and after every bend of either: at a low wall a split can be 10 cm wide. The lowest copy leaves such bends out
-    const bends = new Set(lines.flat().flatMap(([k, E]) => k.endsWith('lowest') ? [] : E.flatMap((e) => [e[0] + .001, e[1] - .001])));
+    const P = land(p), Q = land(q), place = (t, e = 0) => a === EAST ? [Q.x + e, P.y + t] : [P.x + t, Q.y + e], lines = [[P, a], [Q, b]].map(([t, s]) => Object.entries(t.kinds).map(([k, one]) => [k, along(...one, s, 0)])); let n = 0; const gaps = {};
+    // every 25 cm, and just before and after every bend of either: at a low wall a split can be 10 cm wide.
+    const bends = new Set(lines.flat().flatMap(([, E]) => E.flatMap((e) => [e[0] + .001, e[1] - .001])));
     for (const t of [...Array.from({ length: 1600 }, (_, k) => .13 + k * .25), ...bends]) {
-      const [x, y] = place(t), z = T.level(x, y); if (T.deck(x, y) !== null) continue; const all = lines.map((l) => l.filter(([k]) => !bends.has(t) || !k.endsWith('lowest')).map(([k, E]) => [k, nearest(E, t, z)?.[0]])); if (all.some((l) => l.some(([, h]) => h === undefined))) continue; n++;
-      for (const [k, u] of all[0]) for (const [l, v] of all[1]) assert.ok(Math.abs(u - v) < Math.max(APART[k], APART[l]), `${p} ${k} and ${q} ${l} are apart at ${x}, ${y}: ${u} and ${v}`);
-      for (const l of all) for (const [k, h] of l) assert.ok(Math.abs(h - z) < OFF[k], `${k} is drawn at ${h} at ${x}, ${y}, and people are at ${z}`);
+      const [x, y] = place(t), z = T.level(x, y); if (T.deck(x, y) !== null) continue; const all = lines.map((l) => l.map(([k, E]) => [k, nearest(E, t, z)?.[0]]));
+      // where the exact ground is there, the others have some too: a strip along a house may go, no more. coarse.test.js asks inside the tiles
+      all.forEach((l, i) => { if (lines[i][0][1].some((e) => e[0] < t - .02 && e[1] > t + .02)) for (const [k, h] of l) { const g = gaps[`${k} ${i ? q : p}`] ||= [0, 0, x, y]; g[1]++; if (h === undefined) { g[0]++; g[2] = x; g[3] = y; } } });
+      // one that is missing says nothing about the others, but only places where all are there count as looked at
+      const [A, B] = all.map((l) => l.filter(([, h]) => h !== undefined)); n += +(A.length === all[0].length && B.length === all[1].length);
+      for (const [k, u] of A) for (const [l, v] of B) assert.ok(Math.abs(u - v) < Math.max(APART[k], APART[l]), `${p} ${k} and ${q} ${l} are apart at ${x}, ${y}: ${u} and ${v}`);
+      for (const l of [A, B]) for (const [k, h] of l) assert.ok(Math.abs(h - z) < OFF[k], `${k} is drawn at ${h} at ${x}, ${y}, and people are at ${z}`);
     }
-    assert.ok(n > 200, `only ${n} places between ${p} and ${q}`);
-// a hand's breadth inside, with the kerb and all that feet and wheels ask
-    for (const [t, side, e] of [[P, a, -.1], [Q, b, .1]]) for (const k in INSIDE) {
-      const E = along(...t.kinds[k], side, .1); let m = 0;
-      for (let u = .13; u < 400; u += .25) {
+    assert.ok(n > 200, `only ${n} places between ${p} and ${q}`); for (const [k, [none, of, x, y]] of Object.entries(gaps)) assert.ok(none / of < (/lowest/.test(k) ? .06 : .01), `${k} has no ground at ${none} of ${of} places along its side, such as ${x}, ${y}`);
+    // a hand and a foot inside, with the kerb and all that feet and wheels ask
+    for (const [t, side, e] of [[P, a, -.1], [Q, b, .1], [P, a, -.25], [Q, b, .25]]) for (const k in INSIDE) {
+      const E = along(...t.kinds[k], side, Math.abs(e)); let m = 0;
+      for (const u of [...Array.from({ length: 1600 }, (_, k) => .13 + k * .25), ...E.flatMap((e) => [e[0] + .001, e[1] - .001])]) {
         const [x, y] = place(u, e), h = T.deck(x, y) === null && nearest(E, u, T.level(x, y)); if (!h || Math.abs(T.step(x, y) - h[1]) > .001 || T.ground(x, y) !== T.level(x, y)) continue; m++;
         const z = T.surface(x, y, h[0] + .5); assert.ok(Math.abs(h[0] + h[1] - z) < INSIDE[k], `${k} is drawn at ${h[0] + h[1]} at ${x}, ${y}, and people stand at ${z}`);
       }

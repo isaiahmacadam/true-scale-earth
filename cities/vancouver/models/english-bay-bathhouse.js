@@ -107,7 +107,7 @@ function planting(s) {
 }
 function lowPlants(s) { for (const [a, b] of BEDS) for (let v = a + .8, i = 0; v < b - .6; v += .95, i++) { const [x, y] = p(7.5 + (i * .618 % 1) * 1.1, v); bush(s, x, y, TOP + .3, .32 + (i * .37 % 1) * .24, i); } }
 // benches of wooden slats on iron feet: against the front, and on the terrace with a view of the bay
-function bench(s, u, v, z, look) { for (const k of [0, 1, 2]) s.box(...p(u + look * (.08 + k * .15), v, z + .43), .12, 1.7, .04, wood, Math.atan2(-N[0], N[1])); for (const k of [0, 1, 2]) s.box(...p(u - look * (.06 + k * .03), v, z + .55 + k * .13), .03, 1.7, .1, wood, Math.atan2(-N[0], N[1])); for (const e of [-.65, .65]) { s.rod(p(u, v + e, z), p(u, v + e, z + .9), .025, iron, 5); s.rod(p(u + look * .4, v + e, z), p(u + look * .4, v + e, z + .43), .025, iron, 5); } }
+function bench(s, u, v, z, look) { for (const k of [0, 1, 2]) s.box(...p(u + look * (.08 + k * .15), v, z + .43), .12, 1.7, .04, wood, Math.atan2(-N[0], N[1])); for (const k of [0, 1, 2]) s.box(...p(u - look * (.06 + k * .03), v, z + .55 + k * .13), .03, 1.7, .1, wood, Math.atan2(-N[0], N[1])); for (const e of [-.65, .65]) { s.rod(p(u, v + e, z), p(u - look * .065, v + e, z + .45), .025, iron, 5); s.rod(p(u - look * .065, v + e, z + .45), p(u - look * .165, v + e, z + .89), .025, iron, 5); s.rod(p(u + look * .4, v + e, z), p(u + look * .4, v + e, z + .43), .025, iron, 5); } }
 const OUT = [[-.35, 49.8], [-.35, 51.6], [-.35, 37.7], [-.35, 27], [-.35, 64], [-.35, 70.5]], UP = [[5.9, 18], [5.9, 25], [5.9, 32], [5.9, 39], [5.9, 50.5], [5.9, 57], [5.9, 64], [5.9, 71]];
 
 export function build(site) {

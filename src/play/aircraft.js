@@ -18,11 +18,11 @@ export function afar(geo, tone) {
 // A machine that is simple from afar. What it looks like close up is put together only when somebody comes near, one step on every
 // picture, or all at once for somebody who gets in: `steps` are the functions that do it, `made` runs after the last one.
 export class Craft {
-  steps = []; whole = false; simple = FAR; aboard = false;
+  steps = []; whole = false; simple = FAR; returnMargin = 0; aboard = false;
   // it is never simple while somebody uses it
   busy() { return this.aboard; }
   // Once a picture, also while everything stands still for a photo. A long lens brings it closer: there it keeps its details until it is as small on the screen as it is from `simple` metres on foot
-  look(camera) { const k = camera.projectionMatrix.elements[5]; this.detail(this.busy() || camera.position.distanceTo(this.g.position) < this.simple * (k > LONG ? k / FOOT : 1)); }
+  look(camera) { const k = camera.projectionMatrix.elements[5]; this.detail(this.busy() || camera.position.distanceTo(this.g.position) < this.simple * (k > LONG ? k / FOOT : 1) - (this.far.visible ? this.returnMargin : 0)); }
   detail(on, now = false) {
     while (on && this.steps.length) { this.steps.shift()(); if (!this.steps.length) { this.whole = true; this.made?.(); this.view(!!this.first); } if (!now) break; }
     on &&= this.whole; this.near.visible = on; this.far.visible = !on;

@@ -35,6 +35,24 @@ test('a shape of which nothing is drawn costs no call: three.js leaves out a ran
   const g = new THREE.BoxGeometry(); first(g, 0); assert.ok(g.drawRange.count < 0); first(g, 12); assert.deepEqual({ ...g.drawRange }, { start: 0, count: 12 });
 });
 
+test('quay rails keep their shadows until a nearby panel or closing post changes', async () => {
+  const { Scatter } = await import('../src/world/scatter.js'), { Kept } = await import('../src/core/kept.js');
+  const scatter = new Scatter(new THREE.Scene(), {}, {});
+  for (const key of ['railBlack', 'railGrey', 'railWhite', 'railCable']) {
+    const pool = scatter.pools[key].pools[0], m = pool.m;
+    const kept = Object.assign(Object.create(Kept.prototype), { known: new WeakMap(), now: 0, still: [[m], []] });
+    const fill = (x, end, close = true) => {
+      pool.begin(); pool.put(x, 0, 1, 0, 1, 1, .8, [1, 1, 1, end], 0, close); pool.end();
+    };
+    fill(5, 1); assert.ok(m.customDepthMaterial && kept.calm(m), key);
+    fill(5, 1); assert.equal(kept.moved().size, 0);
+    fill(6, 1); assert.ok(kept.moved().has(m));
+    fill(6, -1); assert.ok(kept.moved().has(m));
+    fill(6, -1, false); assert.ok(kept.moved().has(m));
+    fill(8, -1, false); assert.equal(kept.moved().size, 0);
+  }
+});
+
 test('a smaller limit is honoured after a crowd has grown the buffers', () => {
   const p = new Pool(new THREE.Scene(), new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 24);
   for (const cap of [24, 216, 24, 60, 216]) {

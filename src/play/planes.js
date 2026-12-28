@@ -15,7 +15,9 @@ export class Planes {
   show(p, on) { if (p.on === on) return; p.on = on; p.show(on); if (on) p.mark = this.r.sky.stamp(p.x, p.y, p.r, p.h); else if (p.mark) p.mark = this.r.sky.unstamp(p.mark); }
 
   // the parked plane you stand beside, on the dock and not on the quay above it
-  near(r = this.r) { let best = null, d = REACH; if (r.z > r.sky.sea + 2.5) return null; for (const p of this.list) if (p.on && dist(p, r) < d) { d = dist(p, r); best = p; } return best; }
+  near(r = this.r) { let best = null, d = REACH; for (const p of this.list) if (p.on && this.reach(p, r) && dist(p, r) < d) { d = dist(p, r); best = p; } return best; }
+  // is somebody at a place near enough to get into it?
+  reach(p, at) { return at.z <= this.r.sky.sea + 2.5 && dist(p, at) < REACH; }
   // is the one being flown back at its own place, and nearer to it than to the berth?
   home(r = this.r) { const p = r.tail; return p && dist(p, r) < HOME && !(r.berth && dist(r.berth, r) < dist(p, r)) ? p : null; }
 

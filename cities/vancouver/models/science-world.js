@@ -3,6 +3,8 @@
 // wing with its coloured panels, the glass entrance with its canopy, and the piles under the deck. Sizes and places are
 // read from the federal LiDAR (2016), finishes from photos (2011 to 2024). The solar ornament and the sponsor's
 // lettering are left out. Guessed: the rooms and doors behind the glass, the doors' places, where the garden beds stand.
+// South deck return: the rim below and the ends of the white rail and stone edge in the city map.
+// The turn, posts and rails between them are estimates. 3D made with: GPT Astra 6.3
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { U } from '../../../src/core/shared.js';
@@ -91,7 +93,7 @@ function masts(s) {
 const WING = [[1264.3, -1225.4], [1266.9, -1221.2], [1261.2, -1216.9], [1271.2, -1200.4], [1277.3, -1204.1], [1283.5, -1194.6], [1292.2, -1202.3], [1291, -1203.7], [1297.5, -1211.6], [1303.4, -1221.1], [1307, -1230.4], [1305.2, -1231.4], [1307.2, -1240.7], [1309.2, -1240.3], [1310.6, -1251.2], [1310.2, -1261.7], [1300.1, -1262], [1300.1, -1270.4], [1297.1, -1277.5], [1278.2, -1268.6], [1279.4, -1265.3], [1274.5, -1263.7]];
 function wing(s, F) {
   const low = 6.9, top = 16.2, N = WING.length, area = WING.reduce((a, q, i) => { const p = WING[(i + 1) % N]; return a + q[0] * p[1] - p[0] * q[1]; }, 0); s.face(WING.map((p) => [...p, top - .5]), roof); s.solid(WING, top); s.face(WING.map((p) => [...p, low - .05]), frame, false);
-  s.prism([[1281, -1262], [1296, -1268], [1303, -1252], [1300, -1232], [1290, -1212], [1276, -1212], [1270, -1222], [1277, -1236]], top - .5, 17.6, grey, { top: roof });
+  s.prism([[1281, -1262], [1296, -1268], [1303, -1252], [1300, -1232], [1290, -1212], [1276, -1212], [1270, -1222], [1277, -1236]], top - .5, 17.6, grey, { top: roof }).stand([[1281, -1262], [1296, -1268], [1303, -1252], [1300, -1232], [1290, -1212], [1276, -1212], [1270, -1222], [1277, -1236]], 17.6);
   for (let i = 0; i < N; i++) {
     let a = WING[i], b = WING[(i + 1) % N]; if (area < 0) [a, b] = [b, a]; const L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L], o = [u[1], -u[0]], P = (d, z, k = 0) => [a[0] + u[0] * d + o[0] * k, a[1] + u[1] * d + o[1] * k, z], box = (d0, d1, z0, z1, k, st) => s.panel(P(d0, z0, k), P(d1, z0, k), P(d1, z1, k), P(d0, z1, k), st);
     const cross = i === 10 || i === 11 || i === 6 ? 1 : 0, inside = i === 20 || i === 21 || i === 0 || i === 15 || i === 16; if (cross && L > 1.5) { box(0, L, DECK - .3, top, 0, red); if (L > 4) { for (const [p, q] of [[P(.5, low + .3, .25), P(L - .5, top - .5, .25)], [P(L - .5, low + .3, .25), P(.5, top - .5, .25)], [P(.3, low, .25), P(L - .3, low, .25)], [P(.3, top - .2, .25), P(L - .3, top - .2, .25)], [P(.3, low, .25), P(.3, top, .25)], [P(L - .3, low, .25), P(L - .3, top, .25)]]) s.rod(p, q, .19, white, 4); s.rod(P(L / 2, (low + top) / 2 - .1, .2), P(L / 2, (low + top) / 2 - .1, .5), .5, white, 12); } continue; }
@@ -139,6 +141,15 @@ function garden(s) {
 
 // Below the rim of the deck: a deep pale edge beam, dark water under it, and rows of round piles
 function piles(s) {
+  // Carry the white rail round the tip to the first stone. The beam alone ends at foot level.
+  const end = [1206.83, -1280.13], turn = [1205.95, -1279.05], stone = [1208.97, -1276.03], line = [end, turn, mix(turn, stone, .5), stone];
+  for (const [i, a] of line.entries()) {
+    s.rod([...a, 3.58], [...a, 4.68], .045, white, 8);
+    if (!i) continue;
+    const b = line[i - 1]; s.rails.push(...b, ...a, 4.73, 3.22);
+    for (const h of [.14, .32, .5, .68, .86, 1.06]) s.rod([...b, 3.62 + h], [...a, 3.62 + h], h === 1.06 ? .045 : h === .14 ? .03 : .012, white, 6);
+  }
+
   const rim = [[1261.5, -1070], [1261.5, -1135], [1257.5, -1139], [1257.5, -1206.2], [1248, -1205.6], [1238, -1205], [1225, -1207.5], [1214, -1214], [1219.5, -1222.5], [1212.5, -1231], [1208.5, -1241], [1207.2, -1251], [1208.8, -1262], [1212.5, -1272], [1205.5, -1279], [1212, -1287], [1225, -1293.5], [1240, -1296.3], [1256, -1293.8], [1266, -1288.5], [1276, -1281.5], [1297, -1281.5], [1297, -1300], [1311, -1311], [1313, -1314], [1313, -1352], [1310, -1359], [1302, -1366], [1299, -1367.5], [1277, -1367.5]];
   let run = 0; for (let i = 0; i < rim.length - 1; i++) {
     const [a, b] = [rim[i], rim[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), o = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], e = [-o[0], -o[1]], P = (t, k, z) => { const m = mix(a, b, t); return [m[0] + e[0] * -k, m[1] + e[1] * -k, z]; };

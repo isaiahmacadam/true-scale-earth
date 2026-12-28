@@ -49,8 +49,23 @@ function hull(k, S, { side = gel, band = paint, bottom = below, top = deck, line
 }
 // a cabin or a windscreen: sections from stern to bow [x, half width, foot, top], drawn in a little at the top. Its foot goes `sunk` metres
 // into what it stands on, for a deck bends and a cabin's foot is straight. A roof is a thin board that can be seen from below as well
-function house(k, S, s, { roof = null, crown = .05, draw = .88, sunk = .12 } = {}) {
-  k.loft(S.map(([x, w, b, t]) => [[x, b - sunk, -w], [x, t, -w * draw], [x, t + crown, 0], [x, t, w * draw], [x, b - sunk, w]]), s, { caps: true, flat: s !== navy && s !== sand });      // cloth is round, all else has edges
+function house(k, S, s, { roof = null, crown = .05, draw = .88, sunk = .12, aft } = {}) {
+  const rows = S.map(([x, w, b, t]) => [[x, b - sunk, -w], [x, t, -w * draw], [x, t + crown, 0], [x, t, w * draw], [x, b - sunk, w]]);
+  k.loft(rows, s, { caps: !aft, flat: s !== navy && s !== sand });      // cloth is round, all else has edges
+  if (aft) {
+    // End the cabin at the frame. No white end plate or solid aluminium behind the glass.
+    const [w, h, y, each, low] = aft, [a, b, c, d, e] = rows[0], x = a[0], out = [-1, 0, 0], start = k.parts.length;
+    plate(k, rows.at(-1), [1, 0, 0], s);
+    plate(k, [b, c, d], out, s);
+    const edge = rectangle(w + .07, h + .07, (u, v) => [x, y + v, u]);
+    skin(k, [[a, b, d, e, a], edge], out, s);
+    const pane = rectangle(w, h, (u, v) => [x - .035, y + v, u]);
+    skin(k, [edge, pane], out, alloy);
+    plate(k, pane.slice(0, 4), out, glass);
+    // The far boat drops small fittings. The panels closing this opening must stay together.
+    for (let i = start; i < k.parts.length; i++) k.parts[i].userData.panel = true;
+    if (!low) bars(k, w, h, x, y, 0, true, each, alloy);
+  }
   if (roof) k.loft(S.filter((q, i) => !i || S[i - 1][3] - q[3] < .5).map(([x, w, b, t], i, all) => [x + (i ? i === all.length - 1 ? .07 : 0 : -.07), w, b, t]).map(([x, w, , t]) => [[x, t - .02, -w * draw - .08], [x, t + .03, -w * draw - .08], [x, t + crown + .07, 0], [x, t + .03, w * draw + .08], [x, t - .02, w * draw + .08]]), roof, { closed: true, caps: true });
 }
 // a sloping window that can be seen from both sides, with its bars
@@ -58,10 +73,29 @@ function screen(k, rows, low, bars = 2) {
   skin(k, rows, [1, 1, 0], glass); skin(k, rows, [-1, -1, 0], glass); if (low) return; const [a, b] = rows, at = (r, t) => { const i = Math.min(r.length - 2, Math.floor(t * (r.length - 1))), f = t * (r.length - 1) - i; return r[i].map((v, j) => mix(v, r[i + 1][j], f) + (j === 1 ? .008 : 0)); };
   for (let i = 0; i <= bars + 1; i++) k.rod(at(a, i / (bars + 1)), at(b, i / (bars + 1)), .022, gel, 5); for (const r of rows) k.tube(r.map(([x, y, z]) => [x, y + .008, z]), .022, gel, 6, 5);
 }
-// a row of windows along a wall: length along x (or across, with `front`), height, middle. Close by it has a frame and bars
-function panes(k, long, high, x, y, z, low, { front = false, each = 1.1, frame = black } = {}) {
-  const put = (l, h, t, s, d) => (front ? k.box(t, h, l, s, x, y, z + d) : k.box(l, h, t, s, x + d, y, z)); put(long, high, .07, glass, 0); if (!low || front) put(long + .07, high + .07, .03, frame, 0); if (low) return;
-  const n = Math.round(long / each); for (let i = 1; i < n; i++) put(.045, high - .06, .11, frame, (i / n - .5) * long);
+// A closed outline, starting at the lower left. Join two outlines for a hollow frame.
+function rectangle(w, h, point) {
+  const a = w / 2, b = h / 2;
+  return [[-a, -b], [-a, b], [a, b], [a, -b], [-a, -b]].map(([u, v]) => point(u, v));
+}
+function bars(k, long, high, x, y, z, front, each, frame) {
+  const n = Math.round(long / each);
+  for (let i = 1; i < n; i++) {
+    const d = (i / n - .5) * long;
+    if (front) k.box(.11, high - .06, .045, frame, x, y, z + d);
+    else k.box(.045, high - .06, .11, frame, x + d, y, z);
+  }
+}
+// A row of windows across the bow or along either side of a cabin.
+function panes(k, long, high, x, y, z, low, { front = false, aft = false, each = 1.1 } = {}) {
+  if (front) k.box(.07, high, long, glass, x, y, z);
+  else k.box(long, high, .07, glass, x, y, z);
+  if (!low || front) {
+    const side = aft ? -1 : 1;
+    const edge = (r) => rectangle(long + r, high + r, (u, v) => front ? [x + side * .015, y + v, z + u] : [x + u, y + v, z + Math.sign(z) * .015]);
+    skin(k, [edge(.07), edge(0)], front ? [side, 0, 0] : [0, 0, z], black);
+  }
+  if (!low) bars(k, long, high, x, y, z, front, each, black);
 }
 // what stands on every stern: cleats at its corners and, over a swim platform, a ladder, two exhausts and a lamp. h: height of the deck
 function stern(k, x, w, h, foot = 0) {
@@ -70,7 +104,14 @@ function stern(k, x, w, h, foot = 0) {
   k.box(.02, h - foot - .16, .02, well, x - .012, mix(foot, h, .5), -w * .2).box(.02, h - foot - .16, .02, well, x - .012, mix(foot, h, .5), -w * .6).box(.05, .05, .1, seat, x - .02, h - .06, 0);
 }
 // a door in the wall that faces the stern, with a window in it. y: its sill
-function door(k, x, y, z, w, h, low, s = teak) { k.box(.08, h, w, s, x, y + h / 2, z).box(.13, h * .36, w * .62, glass, x, y + h * .72, z); if (!low) k.box(.03, h + .1, w + .1, seat, x, y + h / 2, z).rod([x - .07, y + h * .42, z + w * .36], [x - .07, y + h * .52, z + w * .36], .015, alloy, 5); }
+function door(k, x, y, z, w, h, low, s = teak) {
+  const out = [-1, 0, 0], rim = (width, height, mid, d) => rectangle(width, height, (u, v) => [x - d, mid + v, z + u]);
+  const edge = rim(w, h, y + h / 2, .04), pane = rim(w * .62, h * .36, y + h * .72, .065);
+  skin(k, [rim(w + .1, h + .1, y + h / 2, 0), edge], out, low ? s : seat);
+  skin(k, [edge, pane], out, s);
+  plate(k, pane.slice(0, 4), out, glass);
+  if (!low) k.rod([x - .07, y + h * .42, z + w * .36], [x - .07, y + h * .52, z + w * .36], .015, alloy, 5);
+}
 // the rail round the stern of a sailboat, on larger ones with a life ring
 function pushpit(k, x, w, h, ring = true) { for (const y of ring ? [.32, .62] : [.62]) k.tube([[x + .5, h + y, w], [x + .06, h + y, w * .92], [x - .04, h + y, 0], [x + .06, h + y, -w * .92], [x + .5, h + y, -w]], .013, alloy, ring ? 12 : 6, 4); for (const z of ring ? [.9, .35, -.35, -.9] : [.9, -.9]) k.rod([x + .05, h, z * w], [x + .05, h + .62, z * w], .013, alloy, 4); if (ring) k.torus(.19, .055, orange, x - .07, h + .46, w * .6, 0, Math.PI / 2, Math.PI * 2, 14); }
 const pulpit = (k, x0, x1, w0, h0, h1, n = 3) => { for (const s of [1, -1]) { const at = (t) => [mix(x0, x1, t), mix(h0, h1, t) + .62, s * w0 * Math.sqrt(Math.max(0, 1 - t * t * .985))]; k.tube(Array.from({ length: 5 }, (_, i) => at(i / 4)), .016, alloy, 8, 4); for (let i = 0; i < n; i++) { const p = at(i / n); k.rod([p[0], p[1] - .62, p[2]], p, .012, alloy, 4); } } };
@@ -99,13 +140,13 @@ function cruiser(low) {                                // 8 m cabin cruiser with
 function trawler(low) {                                // 11 m slow cruiser with a wheelhouse, the kind that goes up the coast
   const k = new Kit(); hull(k, [[-5.4, 1.65, .8, 1.15], [-3, 1.95, .95, 1.1], [.4, 1.95, .95, 1.3], [3, 1.6, .85, 1.75], [4.6, .8, .5, 2.1], [5.5, .06, 0, 2.3]], { low, side: paint, band: gel, bottom: rust, top: teak });
   house(k, [[-3.6, 1.4, 1.1, 2.75], [.2, 1.42, 1.25, 2.8]], gel, { roof: gel, crown: .06, draw: .97 }); house(k, [[.2, 1.45, 1.25, 3.5], [1.9, 1.38, 1.5, 3.45], [2.2, 1.3, 1.55, 2.6]], gel, { roof: gel, crown: .06, draw: .95 });
-  door(k, -3.6, 1.2, .6, .68, 1.45, low); panes(k, .95, .55, -3.6, 2.25, -.5, low, { front: true, each: .5 }); for (const s of [1, -1]) { panes(k, 2.9, .6, -1.75, 2.22, s * 1.4, low); panes(k, 1.25, .62, 1.05, 3.02, s * 1.385, low, { each: .7 }); } panes(k, 2.2, .6, 2.02, 3.02, 0, low, { front: true, each: .75 }); k.box(.7, 1.1, .55, paint, -1.7, 3.4, 0).rod([-.5, 2.8, 0], [-.5, 7.2, 0], .06, teak, 6).rod([-.5, 3.9, 0], [-3.9, 4.6, 0], .045, teak, 6);
+  door(k, -3.6, 1.2, .6, .68, 1.45, low); panes(k, .95, .55, -3.6, 2.25, -.5, low, { front: true, aft: true, each: .5 }); for (const s of [1, -1]) { panes(k, 2.9, .6, -1.75, 2.22, s * 1.4, low); panes(k, 1.25, .62, 1.05, 3.02, s * 1.385, low, { each: .7 }); } panes(k, 2.2, .6, 2.02, 3.02, 0, low, { front: true, each: .75 }); k.box(.7, 1.1, .55, paint, -1.7, 3.4, 0).rod([-.5, 2.8, 0], [-.5, 7.2, 0], .06, teak, 6).rod([-.5, 3.9, 0], [-3.9, 4.6, 0], .045, teak, 6);
   k.box(1.6, .5, 1.3, gel, 3.2, 2.0, 0); if (low) return k.build(); k.rod([-.5, 7.1, 0], [5.3, 2.4, 0], .009, alloy, 3).rod([-.5, 7.1, 0], [-5.2, 1.3, 0], .009, alloy, 3); for (const s of [1, -1]) { k.rod([-.5, 7.0, 0], [-1, 1.3, s * 1.85], .009, alloy, 3).tube([[-5.2, 1.95, s * 1.6], [-3, 1.95, s * 1.9], [.3, 2.1, s * 1.9]], .02, alloy, 8, 4); for (let i = 0; i < 5; i++) k.rod([-5 + i * 1.25, 1.1 + i * .03, s * (1.66 + Math.min(i, 2) * .1)], [-5 + i * 1.25, 1.96 + i * .02, s * (1.66 + Math.min(i, 2) * .1)], .014, alloy, 4); fender(k, -1 + s, .75, s * 2.08); }
   pulpit(k, 2.2, 5.4, 1.7, 1.75, 2.25, 5); k.box(1.5, .3, .8, rubber, -2.6, 3.05, .5); stern(k, -5.4, 1.65, 1.15); return k.build();
 }
 function troller(low) {                                // 12 m fishing boat with its trolling poles up
   const k = new Kit(); hull(k, [[-5.8, 1.5, .9, 1.2], [-3.4, 1.95, 1.1, 1.05], [.6, 2.0, 1.1, 1.3], [3.4, 1.6, .9, 1.9], [5, .8, .5, 2.4], [5.9, .06, 0, 2.7]], { low, bottom: rust, top: well });
-  house(k, [[.2, 1.15, 1.25, 3.35], [2.3, 1.1, 1.55, 3.4], [2.55, 1.0, 1.6, 2.5]], gel, { roof: paint, draw: .96 }); door(k, .2, 1.32, .5, .62, 1.75, low, seat); panes(k, .7, .5, .2, 2.7, -.45, low, { front: true }); for (const s of [1, -1]) panes(k, 1.4, .5, 1.3, 2.85, s * 1.115, low, { each: .7 }); panes(k, 1.7, .55, 2.45, 2.92, 0, low, { front: true, each: .6 }); k.rod([-.2, 1.2, 0], [-.2, 9.6, 0], .08, alloy, 6).rod([-.2, 4.2, 0], [-4.2, 5, 0], .05, alloy, 5); for (const s of [1, -1]) k.rod([0, 1.4, s * 1.8], [.5, 11.4, s * 1.95], .045, teak, 5);
+  house(k, [[.2, 1.15, 1.25, 3.35], [2.3, 1.1, 1.55, 3.4], [2.55, 1.0, 1.6, 2.5]], gel, { roof: paint, draw: .96 }); door(k, .2, 1.32, .5, .62, 1.75, low, seat); panes(k, .7, .5, .2, 2.7, -.45, low, { front: true, aft: true }); for (const s of [1, -1]) panes(k, 1.4, .5, 1.3, 2.85, s * 1.115, low, { each: .7 }); panes(k, 1.7, .55, 2.45, 2.92, 0, low, { front: true, each: .6 }); k.rod([-.2, 1.2, 0], [-.2, 9.6, 0], .08, alloy, 6).rod([-.2, 4.2, 0], [-4.2, 5, 0], .05, alloy, 5); for (const s of [1, -1]) k.rod([0, 1.4, s * 1.8], [.5, 11.4, s * 1.95], .045, teak, 5);
   k.box(1.9, .55, 1.6, teak, -1.9, 1.4, 0).box(.9, .7, 2.1, orange, -4.6, 1.55, 0); if (low) return k.build(); k.cyl(.45, .45, 1.2, 10, black, -3.4, 1.75, 0, Math.PI / 2).rod([-.2, 9.5, 0], [5.6, 2.8, 0], .01, alloy, 3).rod([-.2, 9.5, 0], [-5.6, 1.3, 0], .01, alloy, 3); for (const s of [1, -1]) k.rod([-.2, 9.0, 0], [.45, 10.4, s * 1.93], .008, alloy, 3).rod([-.2, 9.4, 0], [-.6, 1.3, s * 1.9], .01, alloy, 3).ball(.24, orange, -.9, 1.7, s * 1.75, 8); pulpit(k, 3, 5.8, 1.7, 1.9, 2.6, 4); stern(k, -5.8, 1.5, 1.2); return k.build();
 }
 function sail(k, { L, w, h, mast, x = .07, cover = navy, boom = .4, low, foot = 1.4 }) {      // mast, boom with the sail under its cover, the furled headsail, wires
@@ -130,23 +171,26 @@ function cruisingSloop(low) {                          // 12 m, painted, with a 
 function ketch(low) {                                  // 14 m with two masts and a long bowsprit
   const k = new Kit(); hull(k, [[-6.4, 1.2, .3, 1.45], [-4.2, 1.95, .9, 1.25], [0, 2.1, 1.1, 1.2], [3.4, 1.6, .8, 1.45], [5.6, .7, .4, 1.8], [6.6, .06, 0, 2.0]], { low, side: paint, band: gel, bottom: rust, top: teak, stripe: [.28, .14] });
   house(k, [[-2.2, 1.25, 1.2, 1.85], [1.4, 1.25, 1.24, 1.85], [2.6, .9, 1.38, 1.7]], teak, { roof: gel }); k.box(.05, .5, .62, well, -2.22, 1.55, 0); for (const s of [1, -1]) k.box(.1, .26, .5, glass, -6.4, 1.0, s * .55); k.rod([6.2, 2.0, 0], [8, 2.35, 0], .08, teak, 6); sail(k, { L: 14, w: 2, h: 1.3, mast: 14.5, x: .12, boom: .36, low, foot: 1.9, cover: rust }); k.rod([-4.6, 1.3, 0], [-4.6, 11, 0], .07, teak, low ? 4 : 7).rod([-4.6, 2.5, 0], [-7, 2.6, 0], .05, teak, 5).rod([-4.7, 2.7, 0], [-6.8, 2.72, 0], .13, rust, 6);
-  if (low) return k.build(); for (const s of [1, -1]) { for (let i = 0; i < 4; i++) k.cyl(.13, .13, .05, 8, alloy, -1.6 + i * .8, 1.55, s * 1.24, Math.PI / 2); k.rod([-4.6, 10.8, 0], [-4.9, 1.35, s * 1.8], .009, alloy, 3); } k.rod([8, 2.35, 0], [1.68, 16.3, 0], .009, alloy, 3).rod([1.68, 16.4, 0], [-4.6, 11, 0], .009, alloy, 3); lifelines(k, 13, 2, 1.25); pushpit(k, -6.3, 1.15, 1.4); stern(k, -6.4, 1.2, 1.45); for (const s of [1, -1]) k.box(.03, .34, .58, teak, -6.4, 1.0, s * .55); return k.build();
+  if (low) return k.build(); for (const s of [1, -1]) { for (let i = 0; i < 4; i++) k.cyl(.13, .13, .05, 8, alloy, -1.6 + i * .8, 1.55, s * 1.24, Math.PI / 2); k.rod([-4.6, 10.8, 0], [-4.9, 1.35, s * 1.8], .009, alloy, 3); } k.rod([8, 2.35, 0], [1.68, 16.3, 0], .009, alloy, 3).rod([1.68, 16.4, 0], [-4.6, 11, 0], .009, alloy, 3); lifelines(k, 13, 2, 1.25); pushpit(k, -6.3, 1.15, 1.4); stern(k, -6.4, 1.2, 1.45); for (const s of [1, -1]) {
+    const rim = (r) => rectangle(.5 + r, .26 + r, (u, v) => [-6.415, 1 + v, s * .55 + u]);
+    skin(k, [rim(.08), rim(0)], [-1, 0, 0], teak);
+  } return k.build();
 }
 function sedan(low) {                                  // 13 m motor yacht with a second helm on top
   const k = new Kit(); hull(k, [[-6.2, 1.95, .7, 1.15], [-3.4, 2.1, .8, 1.2], [.6, 2.1, .8, 1.45], [3.8, 1.55, .6, 1.8], [5.6, .75, .3, 2.05], [6.6, .05, 0, 2.2]], { low });
-  house(k, [[-3.2, 1.7, 1.2, 3.0], [.9, 1.7, 1.45, 3.0], [2.7, 1.45, 1.65, 1.95]], gel, { crown: .02, draw: .92 }); panes(k, 2.4, 1.5, -3.2, 2.08, 0, low, { front: true, each: .8, frame: alloy }); for (const s of [1, -1]) panes(k, 3.7, .72, -1.15, 2.42, s * 1.655, low, { each: 1.25 }); screen(k, [[1.18, 2.92, 1.5], [2.5, 2.12, 1.38]].map(([x, y, w]) => [[x, y, -w], [x + .06, y + .05, 0], [x, y, w]]), low); k.box(5.6, .1, 3.7, gel, -2.6, 3.08, 0);
+  house(k, [[-3.2, 1.7, 1.2, 3.0], [.9, 1.7, 1.45, 3.0], [2.7, 1.45, 1.65, 1.95]], gel, { crown: .02, draw: .92, aft: [2.4, 1.5, 2.08, .8, low] }); for (const s of [1, -1]) panes(k, 3.7, .72, -1.15, 2.42, s * 1.655, low, { each: 1.25 }); screen(k, [[1.18, 2.92, 1.5], [2.5, 2.12, 1.38]].map(([x, y, w]) => [[x, y, -w], [x + .06, y + .05, 0], [x, y, w]]), low); k.box(5.6, .1, 3.7, gel, -2.6, 3.08, 0);
   house(k, [[-1.6, 1.35, 3.12, 3.7], [.5, 1.3, 3.12, 3.72], [1.1, 1.1, 3.12, 3.3]], gel, { draw: .95 }); k.box(2.6, .07, 2.7, navy, -.9, 5.1, 0); if (low) return k.build();
   for (const s of [1, -1]) { k.rod([-2.1, 3.1, s * 1.3], [-2.0, 5.1, s * 1.25], .025, alloy, 5).rod([.2, 3.7, s * 1.2], [.1, 5.1, s * 1.2], .025, alloy, 5).rod([-5, 1.2, s * 1.85], [-5, 3.05, s * 1.8], .03, gel, 5).box(.8, .16, .03, glass, 3.4, 1.62, s * 1.68); fender(k, s * 1.6 - .6, .75, s * 2.22); fender(k, s * 1.6 - 3, .7, s * 2.22); } helm(k, .2, 3.12, 0); k.box(2.6, .06, 3.5, teak, -4.9, 1.27, 0).box(.9, .06, 3.4, teak, -6.6, .35, 0).box(.5, .5, 2.4, seat, -5.8, 1.5, 0); pulpit(k, .8, 6.5, 2.05, 1.62, 2.2, 7); stern(k, -6.2, 1.95, 1.15, .38); return k.build();
 }
 function yacht(low) {                                  // 18 m motor yacht
   const k = new Kit(); hull(k, [[-8.6, 2.2, .7, 1.4], [-4, 2.45, .8, 1.5], [1, 2.4, .8, 1.8], [5, 1.7, .6, 2.2], [7.6, .8, .3, 2.5], [9, .05, 0, 2.7]], { low, top: teak });
-  house(k, [[-5.6, 1.98, 1.45, 3.45], [2.2, 1.95, 1.8, 3.5], [4.7, 1.4, 2.15, 2.4]], gel, { crown: .02, draw: .93 }); panes(k, 3.1, 1.65, -5.6, 2.42, 0, low, { front: true, each: 1, frame: alloy }); for (const s of [1, -1]) panes(k, 7, .8, -1.7, 2.85, s * 1.905, low, { each: 1.4 }); screen(k, [[2.45, 3.44, 1.75], [4.4, 2.58, 1.36]].map(([x, y, w]) => [[x, y, -w], [x + .08, y + .06, 0], [x, y, w]]), low); k.box(9.8, .12, 4.4, gel, -2.6, 3.6, 0); house(k, [[-3.6, 1.55, 3.66, 4.8], [.4, 1.5, 3.66, 4.8], [1.9, 1.2, 3.66, 3.9]], glass, { roof: gel });
+  house(k, [[-5.6, 1.98, 1.45, 3.45], [2.2, 1.95, 1.8, 3.5], [4.7, 1.4, 2.15, 2.4]], gel, { crown: .02, draw: .93, aft: [3.1, 1.65, 2.42, 1, low] }); for (const s of [1, -1]) panes(k, 7, .8, -1.7, 2.85, s * 1.905, low, { each: 1.4 }); screen(k, [[2.45, 3.44, 1.75], [4.4, 2.58, 1.36]].map(([x, y, w]) => [[x, y, -w], [x + .08, y + .06, 0], [x, y, w]]), low); k.box(9.8, .12, 4.4, gel, -2.6, 3.6, 0); house(k, [[-3.6, 1.55, 3.66, 4.8], [.4, 1.5, 3.66, 4.8], [1.9, 1.2, 3.66, 3.9]], glass, { roof: gel });
   k.box(3.2, .1, 3.3, gel, -5.2, 5.0, 0).rod([-3.2, 5, 0], [-3.7, 6.7, 0], .09, gel, 6).box(.5, .12, 1.5, gel, -3.6, 6.1, 0); if (low) return k.build();
   for (const s of [1, -1]) { for (const x of [-7, -5]) k.rod([x, x < -6 ? 1.45 : 3.6, s * (x < -6 ? 2.05 : 1.6)], [x, x < -6 ? 3.6 : 4.95, s * (x < -6 ? 2.0 : 1.6)], .05, gel, 6); for (let i = 0; i < 3; i++) k.box(.7, .2, .03, glass, 1.4 + i * 1.3, 1.45 + i * .1, s * (2.33 - i * .22)); for (let i = 0; i < 3; i++) fender(k, -6 + i * 2.8, .9, s * 2.56); k.tube([[-7.4, 4.3, s * 2.05], [-5, 4.3, s * 2.1], [-3.7, 4.3, s * 2.0]], .02, alloy, 6, 4); } k.box(1, .08, 3.8, teak, -9.05, .4, 0).ball(.32, gel, -3.65, 6.5, 0, 9).box(2.4, .34, 1.3, rubber, -5.9, 3.9, 0).box(.7, .5, 3, seat, -7.7, 1.75, 0); pulpit(k, 2.2, 8.9, 2.25, 1.95, 2.7, 8); stern(k, -8.6, 2.2, 1.4, .44); return k.build();
 }
 function tallYacht(low) {                              // 27 m with three decks
   const k = new Kit(); hull(k, [[-13, 2.9, 1.1, 1.7], [-7, 3.25, 1.3, 1.9], [1, 3.25, 1.3, 2.5], [7, 2.4, 1, 3.1], [11, 1.1, .5, 3.6], [13.4, .06, 0, 3.9]], { low, side: paint, band: gel, top: teak, stripe: [.5, .3] });
-  house(k, [[-9, 2.65, 1.85, 4.3], [4, 2.55, 2.75, 4.4], [6.6, 1.9, 3.05, 3.4]], gel, { crown: .02, draw: .95 }); panes(k, 4.2, 2, -9, 3, 0, low, { front: true, each: 1.05, frame: alloy }); panes(k, 3.2, 1.6, -6, 5.5, 0, low, { front: true, each: 1.05, frame: alloy }); for (const s of [1, -1]) panes(k, 11.4, 1, -2.8, 3.55, s * 2.6, low, { each: 1.6 }); screen(k, [[4.5, 4.29, 2.1], [6.0, 3.71, 1.7]].map(([x, y, w]) => [[x, y, -w], [x + .06, y + .05, 0], [x, y, w]]), low, 3); k.box(16.5, .14, 6, gel, -4, 4.5, 0); house(k, [[-6, 2.2, 4.57, 6.5], [1.6, 2.15, 4.57, 6.55], [3.9, 1.7, 4.57, 5.0]], gel, { crown: .02, draw: .95 }); for (const s of [1, -1]) panes(k, 6.6, .95, -2.1, 5.7, s * 2.155, low, { each: 1.6 }); screen(k, [[1.85, 6.45, 1.95], [3.6, 5.2, 1.66]].map(([x, y, w]) => [[x, y, -w], [x + .1, y + .08, 0], [x, y, w]]), low, 3);
+  house(k, [[-9, 2.65, 1.85, 4.3], [4, 2.55, 2.75, 4.4], [6.6, 1.9, 3.05, 3.4]], gel, { crown: .02, draw: .95, aft: [4.2, 2, 3, 1.05, low] }); for (const s of [1, -1]) panes(k, 11.4, 1, -2.8, 3.55, s * 2.6, low, { each: 1.6 }); screen(k, [[4.5, 4.29, 2.1], [6.0, 3.71, 1.7]].map(([x, y, w]) => [[x, y, -w], [x + .06, y + .05, 0], [x, y, w]]), low, 3); k.box(16.5, .14, 6, gel, -4, 4.5, 0); house(k, [[-6, 2.2, 4.57, 6.5], [1.6, 2.15, 4.57, 6.55], [3.9, 1.7, 4.57, 5.0]], gel, { crown: .02, draw: .95, aft: [3.2, 1.6, 5.5, 1.05, low] }); for (const s of [1, -1]) panes(k, 6.6, .95, -2.1, 5.7, s * 2.155, low, { each: 1.6 }); screen(k, [[1.85, 6.45, 1.95], [3.6, 5.2, 1.66]].map(([x, y, w]) => [[x, y, -w], [x + .1, y + .08, 0], [x, y, w]]), low, 3);
   k.box(10, .12, 4.9, gel, -3.4, 6.7, 0).box(3, .12, 3.4, gel, -3, 8.7, 0); for (const x of [-4.2, -1.8]) for (const s of [1, -1]) k.rod([x, 6.7, s * 1.5], [x, 8.7, s * 1.45], .09, gel, 5); k.rod([-3.4, 8.7, 0], [-4, 10.6, 0], .12, gel, 6); if (low) return k.build();
   k.box(1.6, .1, 5, teak, -13.8, .45, 0).ball(.45, gel, -2.4, 9.2, 0, 10).ball(.45, gel, -3.9, 9.9, 0, 10); for (const s of [1, -1]) { for (const [z, a, b, w] of [[5.55, -12, -6.2, 2.9], [7.75, -8.2, -4.4, 2.35]]) { k.tube([[a, z, s * w], [(a + b) / 2, z, s * w], [b, z, s * w]], .022, alloy, 6, 4); for (let i = 0; i < 5; i++) k.rod([mix(a, b, i / 4), z - .98, s * w], [mix(a, b, i / 4), z, s * w], .016, alloy, 4); } k.rod([-11.6, 1.75, s * 2.7], [-11.6, 4.45, s * 2.7], .08, gel, 6); for (let i = 0; i < 4; i++) { fender(k, -9 + i * 4, 1.2, s * 3.4); k.box(1.1, .3, .03, glass, -1 + i * 2, 1.95 + i * .16, s * (3.2 - Math.max(0, i - 1) * .27)); } } pulpit(k, 4, 13.3, 3, 2.8, 3.9, 10); stern(k, -13, 2.9, 1.7, .5); k.box(4, .6, 1.6, rubber, -9.6, 4.9, 0).box(1, .5, 4, seat, -11.8, 2.1, 0); return k.build();
 }

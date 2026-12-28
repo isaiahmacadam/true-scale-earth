@@ -68,6 +68,7 @@ export class Float {
     for (let k = 0; k < 4; k++) {
       let ok = true; for (const s of this.space.walls(x, y)) {
         if (s.top < z - FEET + .05 || s.bot > z + FEET - .05 || s.kind === 3) continue; const dx = s.bx - s.ax, dy = s.by - s.ay, t = clamp(((x - s.ax) * dx + (y - s.ay) * dy) / (dx * dx + dy * dy || 1), 0, 1), ex = x - s.ax - dx * t, ey = y - s.ay - dy * t, d = Math.hypot(ex, ey);
+        if (s.column && dx * ey < dy * ex) continue;
         if (d < this.room - 1e-4 && d > 1e-5) { x += ex / d * (this.room - d); y += ey / d * (this.room - d); ok = false; }
       }
       if (ok) return [x, y];

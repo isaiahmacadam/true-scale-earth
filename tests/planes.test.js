@@ -22,6 +22,17 @@ for (const [i, p0] of planes.entries()) test(`plane ${i + 1} at ${p0.x}, ${p0.y}
 test('the berth is never empty for long, and the planes are solid', () => {
   const { r, g, all } = visit(), b = r.berth; stand(r, b.gate); assert.equal(g.next(), 'seaplane'); all.sync(); assert.ok(!r.tail && !all.spare.on); r.x = b.x; r.y = b.y + 400; all.sync(); assert.ok(all.spare.on); for (const p of all.list) assert.ok(sky.top(p.x, p.y) > r.sky.sea + 3); r.x = b.x; r.y = b.y + 20; g.use('walk'); all.sync(); assert.ok(g.now === 'walk' && !all.spare.on);
 });
+// every dock, from every place where one can get in: standing on the planks, in a jump beside them, and with something in the way
+const back = (r, g, all, what, bad) => { const say = (why) => bad.push(`${what}: ${why}, at ${r.x.toFixed(1)}, ${r.y.toFixed(1)}, ${r.z.toFixed(2)}`), look = () => (!r.walk ? 'still in it' : r.z < r.sky.sea + .3 ? 'in the water' : r.lost ? 'lost' : g.offer() !== 'seaplane' ? 'nobody gets in again' : Math.hypot(...r.collide(r.x, r.y, .33)) > .06 ? 'against something' : ''); g.use('walk'); all.sync(); let why = look(); if (!why) { for (let k = 0; k < 30; k++) r.update(1 / 30, { ...KEYS, go: 0 }); why = look(); } if (why) say(why); };
+test('whoever gets in at a dock, also in a jump over the water, gets out onto something dry and can get in again', (t) => {
+  const bad = [], n = [0, 0], spots = [[202.95, 742.5, 0], [201.5, 742.5, 0]]; for (const p of [...planes, berth]) for (let d = 1; d < 9.5; d += 1.7) for (let k = 0; k < 12; k++) spots.push([p.x + Math.cos(k * .5236) * d, p.y + Math.sin(k * .5236) * d, 1]);
+  for (const [x, y] of spots) { const { r, g, all } = visit(), wet = !sky.dock(x, y); if (Math.hypot(...((r.z = r.floor = 1.8), r.collide(x, y, .34))) > .05) continue; r.place(x, y, null, 1); if (wet) Object.assign(r, { z: sky.sea + 1.9, air: true, vz: 1 }); if (g.offer() !== 'seaplane') continue; g.use('seaplane'); all.sync(); n[+wet]++; back(r, g, all, `in at ${x.toFixed(1)}, ${y.toFixed(1)}${wet ? ' in a jump' : ''}`, bad); }
+  t.diagnostic(`${n[0]} on the planks, ${n[1]} in a jump`); assert.ok(n[0] > 100 && n[1] > 100); assert.deepEqual(bad, []);
+});
+test('with a rail across the spot at any dock, also one on lower planks, one gets out beside it', () => {
+  const bad = [], id = 'in the way', { surface } = T; try { for (const [i, p] of planes.entries()) for (const low of [0, .3]) { const { r, g, all } = visit(), at = beside(p); stand(r, at); g.use('seaplane'); all.sync(); const [x, y] = at; T.surface = (u, v, z) => { const h = surface.call(T, u, v, z); return Math.hypot(u - x, v - y) > .3 && Math.abs(h - .97) < .2 ? h - low : h; };
+    const z = surface.call(T, x, y, 2), rail = []; for (const h of [0, .7]) for (const s of [-1, 1]) rail.push(x - 2, y + s * h, x + 2, y + s * h, z + (h ? .58 - low : .9), z - low); const keys = city.addWalls(new Float32Array(rail), id, 2); back(r, g, all, `plane ${i + 1}, ${low} m lower`, bad); city.dropWalls(keys, id); T.surface = surface; } } finally { T.surface = surface; } assert.deepEqual(bad, []);
+});
 test('one that is left at another shore is still there, and taking a different one sends it home', () => {
   const { r, g, all } = visit(), [p, q] = [all.list[0], all.list.at(-1)]; stand(r, beside(p)); g.next(); all.sync(); const first = r.tail; r.moored = { x: -300, y: 1000, a: 0 }; g.last = g.land; r.spec = VEHICLES.bike; r.walk = true; all.sync(); assert.equal(first.on, false); stand(r, beside(q)); g.next(); all.sync(); assert.ok(first.on && r.tail !== first && !r.tail.on);
 });

@@ -15,7 +15,7 @@ export function table(S) {      // S: square -> the points whose piece of path c
 export class Profile {
   // d: what waysOf() in terrain.js found in the file
   constructor(d) { Object.assign(this, d); }
-  #square = NaN; #list = 0;
+  #square = NaN; #list = 0; #strength = 0;
 
   // Which of the lists of points belongs to the square around a place, 0 for none. The next place asked for mostly lies in the same square. r: also to those that it reaches within r metres
   near(x, y, r = 0) {
@@ -28,7 +28,18 @@ export class Profile {
   // are near have a say, so where two meet the ground goes over from one into the other.
   side(from, to, x, y, g) {
     let sum = 0, all = 0, hold = 0, way = -1, best = 1e9, z = 0, f = 0, flat = 0; const { list } = this;
-    const done = () => { const r = flat + SOFT; if (best < r && f) { const p = ((r - best) / (best + .4)) ** 2 * f, q = best < flat ? 0 : (best - flat) / SOFT; all += p; sum += p * z; hold = Math.max(hold, f * (1 - q * q * (3 - 2 * q))); } best = 1e9; };
+    const done = () => {
+      const r = flat + SOFT;
+      if (best < r && f) {
+        // At the end of a path a trace of influence right under the wheel
+        // mustn't outweigh a whole path beside it. As the end fades, count
+        // it as far away as its rim. Keep the same sum in camber.drawn.
+        const p = (f * (r - best) / (best + .4 + (1 - f) * (r - best))) ** 2;
+        const q = best < flat ? 0 : (best - flat) / SOFT;
+        all += p; sum += p * z; hold = Math.max(hold, f * (1 - q * q * (3 - 2 * q)));
+      }
+      best = 1e9;
+    };
     for (let k = from; k < to; k++) {
       const i = list[k]; if (this.kind[i] !== 2) continue; if (this.way[i] !== way) { done(); way = this.way[i]; }
       const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, d = Math.hypot(x - ax - ux * t, y - ay - uy * t);
@@ -40,17 +51,87 @@ export class Profile {
   // Whether such a path changes the ground at a place where the grid says `g`: there it was dug or banked up, and is earth
   dug(x, y, g) { const n = this.others ? this.near(x, y) : 0; return n > 0 && Math.abs(this.side(this.from[n - 1], this.from[n], x, y, g) - g) > .01; }
 
-  // The height at a place, where the grid says `g`. The nearest point of the ride and of the walk count, the closer one more.
-  at(x, y, g) {
-    const n = this.near(x, y); if (!n) return g; const { list } = this, to = this.from[n]; let k = this.from[n - 1]; if (this.others) g = this.side(k, to, x, y, g); let da = 1e9, za = 0, fa = 0, ea = 1e9, sa = SOFT, db = 1e9, zb = 0, fb = 0, eb = 1e9;
+  // The height at a place, where the grid says `g`
+  at(x, y, g, cap = false) {
+    const n = this.near(x, y); if (!n) return g; const k = this.from[n - 1], to = this.from[n], b = this.strips; if (this.others) g = this.side(k, to, x, y, g); g = this.main(k, to, x, y, g, cap);
+    return b && x > b[0] && x < b[2] && y > b[1] && y < b[3] ? this.strip(k, to, x, y, g) : g;      // strips: the square that holds all of them
+  }
+
+  // A walk of measured height between a wall and a slope of stones (strips() in pipeline/shore.py) has the last word, or the ground behind the wall and the
+  // paths near it lift it. Level across, with a hard rim at the wall. Where it runs out it counts less and less, and its rim gets as soft as beside any path.
+  strip(k, to, x, y, g) {
+    let best = 1e9, z = 0, f = 0, flat = 0; const { list } = this;
+    for (; k < to; k++) {
+      const i = list[k]; if (this.kind[i] !== 3) continue;
+      const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, d = Math.hypot(x - ax - ux * t, y - ay - uy * t);
+      if (d < best) { best = d; z = this.z[i] + (this.z[i + 1] - this.z[i]) * t; f = ((this.f[i] & 63) * (1 - t) + (this.f[i + 1] & 63) * t) / 63; flat = HALF[this.f[i] >> 6]; }
+    }
+    const q = Math.max(0, best - flat) / (HARD + (SOFT - HARD) * (1 - f)); return q < 1 ? g + (z - g) * f * (1 - q * q * (3 - 2 * q)) : g;
+  }
+
+  // An offset profile can fold back behind a cove. Where both arms cover the
+  // same paving, give both a say instead of switching at the perpendicular
+  // bisector. Keep the height on the line, distinct levels and wall caps.
+  fork(from, to, x, y, kind, d, z, f) {
+    const span = Math.min(FLAT / 2, d, FAR - d);
+    this.#strength = f;
+    if (span <= 0) return z;
+    let sum = 0, weight = 0, total = 0;
+    for (let k = from; k < to; k++) {
+      const i = this.list[k];
+      if (this.kind[i] !== kind) continue;
+      const ax = this.x[i], ay = this.y[i], u = this.x[i + 1] - ax, v = this.y[i + 1] - ay, l = u * u + v * v;
+      if (!l) continue;
+      const t = Math.max(0, Math.min(1, ((x - ax) * u + (y - ay) * v) / l));
+      const a = x - ax - t * u, b = y - ay - t * v, r = Math.sqrt(a * a + b * b);
+      if (r >= d + span) continue;
+      // Only a local minimum belongs to an arm. Splitting a straight run
+      // into more pieces must not change its grade or count a corner twice.
+      if (t === 1 && !this.last[i + 1]) continue;
+      if (!t && i && !this.last[i - 1] && (ax - this.x[i - 1]) * a + (ay - this.y[i - 1]) * b < 0) continue;
+      const h = this.z[i] + (this.z[i + 1] - this.z[i]) * t;
+      if (Math.abs(h - z) > .3) continue;
+      const share = (1 - (r - d) / span) ** 2;
+      const w = share * ((this.f[i] & 63) * (1 - t) + (this.f[i + 1] & 63) * t) / 63;
+      sum += w * h; weight += w; total += share;
+    }
+    // The nearer arm can be fading to nothing. Its weight has to change
+    // as continuously as its elevation or it hides the whole other arm.
+    if (total) this.#strength = weight / total;
+    return weight ? sum / weight : z;
+  }
+
+  // The seawall and the quays: the nearest point of the ride and of the walk count, the closer one more.
+  main(k, to, x, y, g, cap) {
+    const { list } = this; let nextA = 1e9, nextB = 1e9, da = 1e9, za = 0, fa = 0, ea = 1e9, sa = SOFT, open = FAR, db = 1e9, zb = 0, fb = 0, eb = 1e9;
+    const from = k;
     for (; k < to; k++) {
       const i = list[k]; if (this.kind[i] > 1) continue;
-      const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, px = x - ax - ux * t, py = y - ay - uy * t, d = Math.sqrt(px * px + py * py); if (d >= FAR || d >= (this.kind[i] ? db : da)) continue;
+      const ax = this.x[i], ay = this.y[i], ux = this.x[i + 1] - ax, uy = this.y[i + 1] - ay, L = ux * ux + uy * uy; if (!L) continue; const s = ((x - ax) * ux + (y - ay) * uy) / L, t = s < 0 ? 0 : s > 1 ? 1 : s, px = x - ax - ux * t, py = y - ay - uy * t, d = Math.sqrt(px * px + py * py); if (d >= FAR) continue;
+      if (this.kind[i]) nextB = Math.min(nextB, Math.max(d, db));
+      else nextA = Math.min(nextA, Math.max(d, da));
+      if (d >= (this.kind[i] ? db : open)) continue;
+      if (!this.kind[i]) {
+        if ((this.f[i] & this.f[i + 1] & HELD) !== HELD) open = d;
+        if (d >= da) continue;
+      }
       const f0 = this.f[i], f1 = this.f[i + 1], mix = (a, b) => a + (b - a) * t, side = ux * py - uy * px > 0 ? 64 : 128, z = mix(this.z[i], this.z[i + 1]), f = mix(f0 & 63, f1 & 63) / 63, h0 = (f0 & HELD) === HELD, h1 = (f1 & HELD) === HELD, e = d - FLAT - (WET - FLAT) * mix(!h0 && !!(f0 & side), !h1 && !!(f1 & side));
       if (this.kind[i]) { db = d; zb = z; fb = f; eb = e; } else { da = d; za = z; fa = f; ea = e; sa = h0 && h1 ? HARD : SOFT; }
     }
-    if (da > 1e8 && db > 1e8) return g; const p = (d) => (d > FAR ? 0 : ((FAR - d) / (d + .4)) ** 2), wa = p(da) * fa, wb = p(db) * fb, w = wa + wb; if (!w) return g;
-    const hold = (e, f, s) => { const q = e / s; return q <= 0 ? f : q >= 1 ? 0 : f * (1 - q * q * (3 - 2 * q)); }; return g + ((za * wa + zb * wb) / w - g) * Math.max(hold(ea, fa, sa), hold(eb, fb, SOFT));      // a line that counts for nothing here, at a street, takes nothing away from the other
+    if (da > 1e8 && db > 1e8) return g;
+    if (!cap && nextA < da + FLAT / 2) { za = this.fork(from, to, x, y, 0, da, za, fa); fa = this.#strength; }
+    if (!cap && nextB < db + FLAT / 2) { zb = this.fork(from, to, x, y, 1, db, zb, fb); fb = this.#strength; }
+    const p = (d) => (d > FAR ? 0 : ((FAR - d) / (d + .4)) ** 2), wa = p(da) * fa, wb = p(db) * fb, w = wa + wb; if (!w) return g;
+    const hold = (e, f, s) => { const q = e / s; return q <= 0 ? f : q >= 1 ? 0 : f * (1 - q * q * (3 - 2 * q)); };
+    // Ease the bank into the open walk wherever the two are equally close, even across a bend. On a straight
+    // walk the difference of squared distances gives the distance along the wall squared. Ease over one half-width,
+    // less where the path fades. The concrete wall itself still takes its dimensions from the full bank.
+    let a = hold(ea, fa, sa);
+    if (sa === HARD && !cap && ea > 0 && ea < SOFT) {
+      const along = open * open - da * da, reach = (FLAT * fa) ** 2;
+      if (along < reach) a += hold(along, hold(ea, fa, SOFT) - a, reach);
+    }
+    return g + ((za * wa + zb * wb) / w - g) * Math.max(a, hold(eb, fb, SOFT));      // a line that counts for nothing here, at a street, takes nothing away from the other
   }
 }
 
@@ -61,6 +142,7 @@ const TILE = 400, SIDE = TILE + 1, BANK = 32768, EDGE = 16, ROW = TILE / EDGE, S
 export class Crags {
   constructor() { this.tiles = new Map(); this.x = this.y = null; }
   key(x, y) { return Math.floor((x - this.x) / TILE) * 65536 + Math.floor((y - this.y) / TILE); }
+  has(x, y) { return this.x !== null && this.tiles.has(this.key(x, y)); }
   // x, y: the corner of the tile. steps: the file's differences along each row
   add(x, y, steps) {
     if (!steps?.length) return; this.x ??= x; this.y ??= y; const h = new Uint16Array(SIDE * SIDE); for (let j = 0, k = 0; j < SIDE; j++) for (let i = 0, a = 0; i < SIDE; i++, k++) h[k] = a = (a + steps[k]) & 65535;

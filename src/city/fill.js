@@ -9,3 +9,26 @@ export function fill(to, P, a, b, c) {
     if (u >= 0 && v >= 0 && u + v <= 1) { const k = j * 800 + i, bit = 1 << (k & 7); for (const map of to) map[k >> 3] |= bit; }
   }
 }
+
+// Only the 8 m cells cut by an edge have separate paving triangles. Keep the road
+// ones in centimetres for the wheels. A half-metre bit can straddle a diagonal curb.
+export function streets(d, road) {
+  const rows = new Array(2500);
+  let size = 0;
+  for (let k = 0, v = 0, q = 0; k < d.gmat.length; v += 2 * d.gnv[k], q += d.gni[k++]) {
+    if (!road.has(d.gmat[k])) continue;
+    for (let n = q; n < q + d.gni[k]; n += 3) {
+      const a = v + d.gi[n] * 2, b = v + d.gi[n + 1] * 2, c = v + d.gi[n + 2] * 2, p = d.gv;
+      const i = (p[a] + p[b] + p[c]) / 2400 | 0, j = (p[a + 1] + p[b + 1] + p[c + 1]) / 2400 | 0;
+      (rows[j * 50 + i] ||= []).push(p[a], p[a + 1], p[b], p[b + 1], p[c], p[c + 1]);
+      size += 6;
+    }
+  }
+  if (!size) return null;
+  const start = new Uint32Array(2501), xy = new Uint16Array(size);
+  for (let i = 0; i < rows.length; i++) {
+    if (rows[i]) xy.set(rows[i], start[i]);
+    start[i + 1] = start[i] + (rows[i]?.length || 0);
+  }
+  return { start, xy };
+}

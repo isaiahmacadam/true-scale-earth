@@ -74,6 +74,15 @@ def edges(land, near, step):
     return out
 
 
+def follows(wharves, quays):
+    """Which pier outlines take their height from the timber walk along them?
+    Both ends of the quay must meet the same pier, not a short one beside it."""
+    boards = [q for q in quays if q.get("surface") == "boards"]
+    def near(p, q):
+        return all(any(math.hypot(x - u, y - v) < 2 * q["walk"] for u, v in p) for x, y in (q["from"], q["to"]))
+    return [i for i, (_, poly) in enumerate(wharves) if any(near(poly, q) for q in boards)]
+
+
 def main():
     G = np.load(CACHE / "ground.pkl", allow_pickle=True); land = shapely.union_all([shapely.make_valid(g) for g in G["final"].values()], grid_size=.01); low = G.get("flush"); high = np.load(CACHE / "ground.npy", mmap_mode="r")
     D, piles = planks.together(shore.docks(planks.seen(G["sea"], planks.flats())), planks.mapped(G["sea"]), land, [], planks.roofs()); quay = shapely.union_all([land, *[p for p, _ in piles]], grid_size=.01); shapely.prepare(quay); docks = shapely.union_all(D); shapely.prepare(docks)
@@ -91,7 +100,11 @@ def main():
     piles = [(g, h) for g, h in piles if not any(g.centroid.distance(Point(x, y)) < r for x, y, r in old.get("own", []))]      # nor does a pier on piles stand where a model brings a float: the scan sees the roof of the SeaBus terminal
     piles = planks.begin(piles, shapely.union_all([shapely.make_valid(G["final"][k]) for k in ("path", "bike") if k in G["final"]], grid_size=.01))
     path.write_text('{\n  "_help": ' + json.dumps(note) + ',\n  "areas": ' + json.dumps(old["areas"]) + ',\n  "seen": ' + json.dumps(old.get("seen", [])) + ',\n  "piers": ' + json.dumps(old.get("piers", [])) + ',\n  "own": ' + json.dumps(old.get("own", [])) + f',\n  "guess": {len(out)}' + ',\n  "ways": [\n    ' + ",\n    ".join(json.dumps(o) for o in out + guessed) + "\n  ]\n}\n")
-    (path.parent / "wharves.json").write_text('{\n  "_help": "Piers that stand on piles, written by pipeline/gangways.py: height above the sea of the scan, and outline. Outlines: OpenStreetMap, their edges and heights: federal laser scan.",\n  "wharves": [\n    ' + ",\n    ".join(json.dumps([h, [[round(x, 2), round(y, 2)] for x, y in shapely.geometry.polygon.orient(q.simplify(.1)).exterior.coords[:-1]]]) for g, h in piles for q in shapely.get_parts(g.difference(built)) if q.geom_type == "Polygon" and q.area > 12 and not (g.intersects(built) and q.buffer(-.7).is_empty)) + "\n  ]\n}\n"); print("piers on piles", len(piles))      # no ledge along a model that lays the rest of its pier itself
+    wharves = [[h, [[round(x, 2), round(y, 2)] for x, y in shapely.geometry.polygon.orient(q.simplify(.1)).exterior.coords[:-1]]] for g, h in piles for q in shapely.get_parts(g.difference(built)) if q.geom_type == "Polygon" and q.area > 12 and not (g.intersects(built) and q.buffer(-.7).is_empty)]      # no ledge along a model that lays the rest of its pier itself
+    paving = path.parent.parent / "paving.json"
+    along = follows(wharves, json.loads(paving.read_text()).get("quays", [])) if paving.exists() else []
+    field = '  "follows": ' + json.dumps(along) + ',\n' if along else ''
+    (path.parent / "wharves.json").write_text('{\n  "_help": "Piers that stand on piles, written by pipeline/gangways.py: height above the sea of the scan, and outline. Outlines: OpenStreetMap, their edges and heights: federal laser scan.",\n' + field + '  "wharves": [\n    ' + ",\n    ".join(map(json.dumps, wharves)) + "\n  ]\n}\n"); print("piers on piles", len(piles))
 
 
 def guess(D, quay, piles, low, high, G, taken, areas):

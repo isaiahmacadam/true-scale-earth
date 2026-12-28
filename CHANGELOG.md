@@ -4,9 +4,18 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 
 ## Next
 
+- The whole seawall can be ridden in one go, from the Convention Centre around Stanley Park and False Creek to Kitsilano Beach, and back. Steps, gaps and mounds on the way are gone, the granite edge runs on, and the boardwalk on the south shore of False Creek meets the path at both ends.
+- Columns under bridges and decks are solid. You used to ride right through them.
+- Far fewer walls, roofs and boat windows flicker as you move.
+- The ride no longer stands still for good when a part of the city doesn't arrive. That part is fetched again, and after two minutes at the most you can go on.
 - Birds that fly over the water no longer leave flickering flecks in it.
+- Brockton Point has its three levels: the lighthouse stands on four open arches, with a lookout and two curved stairs. The terrace along the shore has its wall, its railing and all its benches, and you can walk under the tower and over the little bridge to its door. The number of steps is an estimate.
+- The helicopter lands on boats and sails along, and takes off again whenever you like. It works on every boat with a deck that is large and flat enough, such as the SeaBus. Wheelhouses and masts stop it.
+- Wherever the helicopter lands, you can also get out, now also on many flat roofs of well-known buildings. Above others, such as parts of Canada Place, it still hovers too high to land. Over dense trees, small spots without room and lakes it slows down and hovers instead. Getting out on a roof no longer drops you into the house, from the seaplane too.
 - Nobody sits in the helicopter and the seaplane any more: you are the pilot. Through the glass you see the controls, the seats and a headset on its hook.
 - Wooden balcony ceilings no longer stick out through the panels of the scooped tower on Alberni Street.
+- Roads and paths meet their bridges: the open slits in front of many underpasses are closed.
+- Grass no longer stands through wide front walks and paved yards on a slope.
 - On a small laptop the settings fit the window, and Time and weather needs less scrolling.
 - New under Settings, More: experimental settings, with XUltra graphics, chaotic streets and a longer view. They are off until you turn them on, and can make the game very slow. Sliders set how far you see, the wind and the rain. Phones get only the sliders.
 - No more pale blocks along the top of the granite seawall.
@@ -31,9 +40,11 @@ Newest first. Add one line under "Next" when players will notice your change. Ke
 - Grass and trolley wires take less time away from the ride. Both looked at everything around you again and again, though hardly anything had changed.
 - The picture goes out first, and details of buildings and parks are put together while the graphics card draws it. So a new building holds up a picture less often.
 - Buildings you leave behind free up colours for the next neighbourhood.
+- Stanley Park's stone seawall has fewer gaps: it runs on in many places where it broke off, and at some openings steps lead down to the beach. Boulders, tall grass and garden plants that stood on a path are gone.
 - Far views are easier for phones to draw: distant suburbs and the open sea take fewer steps.
 - Distant houses no longer appear or vanish in whole groups as you move. With lighter graphics, some other houses stand there than before: those that look larger from the city centre.
 - The ground no longer splits along straight lines, as it did in the lawn and the bike path beside the marina at Coal Harbour.
+- Woods and lawns lie smoother: no more sharp ridges and dark grooves where the land rises or falls between two points.
 - Making a film or streaming? Go ahead: credit True Scale Earth, and don't present it as official.
 - No more short stops while new streets load on Macs and iPhones. In 8 seconds with the drone over downtown 30 pictures came late on an M5, now it is 1 or 2.
 - Every street runs smoother on Macs and iPhones: the clouds made the graphics card wait in each picture. On High at 1080p an M5 needs 1 to 2 ms less of about 12.

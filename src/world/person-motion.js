@@ -91,8 +91,8 @@ function own(R, state, p, now, help) {
   hips(R); const hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0; hang(R, REST);
   if (holds) stand(R, F, s, h, c, n, dt, hop, sink, goes); else { P[PELVIS][1] += hop - sink; P[SPINE][1] += hop - sink; hang(R, REST); }
 }
-// whose skin is the same on a seat: the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
-const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0].map((v) => Math.round(v / p.height * 50))}`;
+// whose skin is the same on a seat: the same shape (near by it is another than from afar), the same body, as broad to 5 in 100 (so that this list has an end), on as deep and as high a seat for their height
+const front = (s) => s.perch?.front ?? .22, like = (R, s, p) => `${s.skin} ${built(R, s, p) ? [p.build, ...[p.body?.[1], p.body?.[3]].map((v) => Math.round((v || 1) * 20)), p.child] : ''} ${s.perch?.leans ? 'leans' : p.clip === 'sitForward' ? 'forward' : ''} ${[front(s), s.perch?.floor || 0, s.perch?.fall || 0, s.perch?.top || 0].map((v) => Math.round(v / p.height * 50))}`;
 // What the table of life/gait.js adds: a whole pose such as sitting, or an arm that holds something. Both come and go softly.
 const Q2 = new Float32Array(BONES * 4), at2 = new Float32Array(6), FEET = [[], []];
 export function pose(out, row, state, p, now, motion, layer, help) {
@@ -100,7 +100,7 @@ export function pose(out, row, state, p, now, motion, layer, help) {
   if (k < 1) own(R, s, p, now, help); else { s.feet = null; s.mix = 0; }
   const m = base(p); for (const w in S) { S[w] = fresh ? +own_.includes(w) : clamp(S[w] + (own_.includes(w) ? 4 : -4) * dt, 0, 1); if (S[w] > 0 && k < 1) { if (own_.includes(w)) keep(s, w, m); part(R, own_.includes(w) ? m : s.held[w], Q, w, ease(S[w])); } }
   let lap = 0; if (k > 0) {
-    if (!s.flesh && R.flesh && seated(p) === 1) s.flesh = R.flesh.get(like(R, s, p));
+    const n = help?.shape?.n ?? s.skin; if (seated(p) === 1 && (!s.flesh || n !== s.skin)) { s.skin = n; s.flesh = R.flesh?.get(like(R, s, p)); }
     const e = ease(k), hip = table(R, m, Q2, at2, FEET); lap = settle(R, s, p, Q2, at2, FEET, hip); at2[1] += lay(s, p, dt); const look = clamp(p.draw[5]?.[0] ?? p.look ?? 0, -1.1, 1.1);
     if (abs(look) > .01) for (const [j, by] of [[NECK, .35], [HEAD, 1], [HEAD + 1, 1]]) { times(about(0, 1, 0, look * by, w_), 0, Q2, j * 4, b_); for (let n = 0; n < 4; n++) Q2[j * 4 + n] = b_[n]; }
     for (let j = 0; j < BONES * 4; j += 4) { const f = Q[j] * Q2[j] + Q[j + 1] * Q2[j + 1] + Q[j + 2] * Q2[j + 2] + Q[j + 3] * Q2[j + 3] < 0 ? -e : e; for (let n = 0; n < 4; n++) Q[j + n] = e < 1 ? Q[j + n] * (1 - e) + Q2[j + n] * f : Q2[j + n]; const l = 1 / hypot(Q[j], Q[j + 1], Q[j + 2], Q[j + 3]); for (let n = 0; n < 4; n++) Q[j + n] *= l; }
@@ -118,7 +118,7 @@ export function pose(out, row, state, p, now, motion, layer, help) {
   }
   // the skin of this body, measured once for a seat, for everybody with this body, and once for each way to sit or lie on the ground (person-seat.js)
   if (help?.shape && k === 1) {
-    if (!s.flesh && seated(p) === 1) { (R.flesh ||= new Map()).set(like(R, s, p), flesh(out, row, help.shape, P[LEGS[0]], P[LEGS[0] + 1], front(s) / h, s.ahead)); return pose(out, row, state, p, now, motion, layer, help); }
+    if (!s.flesh && seated(p) === 1) { (R.flesh ||= new Map()).set(like(R, s, p), flesh(out, row, help.shape, P[LEGS[0]], P[LEGS[0] + 1], front(s) / h, s.ahead, s.perch?.tilt, s.perch?.top ? s.perch.top / h : .32)); return pose(out, row, state, p, now, motion, layer, help); }
     if (lying(p) && s.lies?.[p.clip] === undefined) { const l = s.lies ||= {}, first = !Object.keys(l).length; l[p.clip] = clamp((s.lie || 0) + touch(out, row, help.shape), -.03, .1); if (first) { s.lie = undefined; return pose(out, row, state, p, now, motion, layer, help); } }
   }
   out.set(p.draw[0], o); const blink = (now + p.n * .47) % (3.1 + motion.blink); out[o + 4] = h; out[o + 5] = p.grow; out[o + 6] = layer; out[o + 7] = clamp(min(blink / .061, (.192 - blink) / .087), 0, 1) + (p.tone2?.[3] > 2 ? 2 : 0);

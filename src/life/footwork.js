@@ -46,6 +46,7 @@ function aim(m, o, J, [px, py, pz], dx, dy, dz, hx, hy, hz, rx, ry) {
   m[o + 3] = px - (m[o] * J[0] + m[o + 1] * J[1] + m[o + 2] * J[2]); m[o + 7] = py - (m[o + 4] * J[0] + m[o + 5] * J[1] + m[o + 6] * J[2]); m[o + 11] = pz - (m[o + 8] * J[0] + m[o + 9] * J[1] + m[o + 10] * J[2]);
 }
 
+const SLIM = .035;      // m: how much less deep a simple figure is than the new people, from the hip to the back that leans on a bench
 export class Footwork {
   constructor(people) { this.people = people; this.manners = new Manners(people); this.spare = []; }
   react(p, dt, me) { this.manners.react(p, dt, me); }
@@ -75,9 +76,9 @@ export class Footwork {
   // A seat has its height for everybody, however tall they are, and so has the ground before it: the body moves up or down as a whole, and the feet reach for the ground.
   // p.raised: how high that puts each sole, for world/person-seat.js, which sets the feet of the new people itself
   settle(p, m) {
-    const h = p.height, up = SEAT / h - SEAT, { floor } = p.perch = perch(p, this.people.seats, (x, y, z) => this.ground(x, y, z), p.perch); for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] += up;
+    const h = p.height, up = SEAT / h - SEAT, { floors } = p.perch = perch(p, this.people.seats, (x, y, z) => this.below(x, y, z), p.perch); const slim = p.perch.leans ? SLIM : 0; for (let b = 0; b < BONES.length; b++) { m[b * 12 + 3] -= slim; m[b * 12 + 7] += up; }
     const c = cos(p.a), n = sin(p.a), { legs } = SAT, raised = p.raised ||= [0, 0]; SAT.a = p.a; SAT.drop = 0;
-    LEG.forEach((L, i) => { const s = sole(m, L.foot, L.ankle, SOLES[i]), g = legs[i], hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; g.x = h * (c * s.x + n * s.z); g.y = h * (n * s.x - c * s.z); g.z = p.z; g.yaw = p.a + s.yaw; g.up = raised[i] = max(floor / h, hip - DOWN - LOW - .11); });
+    LEG.forEach((L, i) => { const s = sole(m, L.foot, L.ankle, SOLES[i]), g = legs[i], hip = m[L.thigh + 4] * L.hip[0] + m[L.thigh + 5] * L.hip[1] + m[L.thigh + 6] * L.hip[2] + m[L.thigh + 7]; g.x = h * (c * s.x + n * s.z); g.y = h * (n * s.x - c * s.z); g.z = p.z; g.yaw = p.a + s.yaw; g.up = raised[i] = max(floors[i] / h, hip - DOWN - LOW - .11); });
     this.legs(p, SAT, m, h, c, n, 0, false);
   }
   // Bumped: the upper body goes along with the push, the arms fly out, the knees give, and after a second they stand as before
@@ -88,8 +89,9 @@ export class Footwork {
   reel(p, m, c, n, w) {
     const { x, y } = p.jolt, f = x * c + y * n, e = x * n - y * c; swing(m, ALL, tip(f, e, .20 * w), [0, .9, 0]); swing(m, TRUNK, tip(f, e, (p.clip.endsWith('Phone') ? .04 : .13) * w), [m[15], m[19] + SPINE[1], m[23]]);
     for (const [s, bones] of [[-1, [5, 6, 7]], [1, [8, 9, 10]]]) { const o = bones[0] * 12, J = JOINT[bones[0]], held = p.holds && p.holds !== 'pockets' && (s > 0 || p.role === 'dog'), q = [0, 4, 8].map((r) => m[o + r] * J[0] + m[o + r + 1] * J[1] + m[o + r + 2] * J[2] + m[o + r + 3]); swing(m, bones, tip(.25, -s, -(held ? .25 : .95 + .2 * s * e) * w), q); }
-    for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] -= .045 * w;
   }
+  // the ground before a seat may lie much lower than the seat's own: the feet reach for it as far as legs go
+  below(x, y, z) { const h = this.people.terrain.surface(x, y, z + .45); return h - z < .32 ? h : z; }
   ground(x, y, z) { const h = this.people.terrain.surface(x, y, z + .45); return abs(h - z) < .32 ? h : z; }
 
   pose(p, dt) {
@@ -108,13 +110,15 @@ export class Footwork {
     { const f = (1 - w) * clamp((F.ax * c + F.ay * n) * .030, -.11, .13), e = (1 - w) * clamp((F.ax * n - F.ay * c) * .034, -.13, .13), y = clamp((p.look || 0) * .32, -.42, .42); if (abs(f) + abs(e) > .004) swing(m, ALL, [1, f, 0, -f, 1, -e, 0, e, 1], [0, .9, 0]); if (abs(y) > .01 && !p.clip.startsWith('strum')) swing(m, TRUNK, [cos(y), 0, sin(y), 0, 1, 0, -sin(y), 0, cos(y)], SPINE); if (p.jolt) this.reel(p, m, c, n, w); }
     const k = p.stride || 1, frame = Math.floor(t * FRAMES) % FRAMES; LEG.forEach((L, i) => { const s = sole(A, L.foot, L.ankle, SOLES[i]); s.stand = K.on[i][frame] || (!!clip.secs && max(0, s.up) < .04); });
     plan(F, { h, t, gait, period: gait ? clip.far * h * k / max(.3, go) : 0, k, leap: p.leap, soles: SOLES, land: K.land, down: K.down, share: K.share, secs: clip.secs, spot: clip.spot, quiet: clip.secs && K.on.every((o) => o[frame]) }, dt, (x, y, z) => this.ground(x, y, z));
-    this.legs(p, F, m, h, c, n, dt, gait);
+    this.legs(p, F, m, h, c, n, dt, gait, w);
   }
   // bends the legs so that the feet are where they belong
-  legs(p, F, m, h, c, n, dt, gait) {
+  legs(p, F, m, h, c, n, dt, gait, recoil = 0) {
     const X = F.x, Y = F.y, hop = p.leap ? sin(clamp(p.leap.t / p.leap.long, 0, 1) * PI) * .13 : 0, T = F.legs.map((g, i) => { const L = LEG[i], dx = g.x - X, dy = g.y - Y, o = L.thigh, J = L.hip; return { x: (c * dx + n * dy) / h, z: (n * dx - c * dy) / h, y: (g.z - p.z) / h + g.up + hop * .5, d: wrap(g.yaw - F.a), hx: m[o] * J[0] + m[o + 1] * J[1] + m[o + 2] * J[2] + m[o + 3], hy: m[o + 4] * J[0] + m[o + 5] * J[1] + m[o + 6] * J[2] + m[o + 7], hz: m[o + 8] * J[0] + m[o + 9] * J[1] + m[o + 10] * J[2] + m[o + 11] }; });
     const ankle = (t, tilt) => { const r = tilt > 0 ? HEEL : BALL, b = r - r * cos(tilt) - LOW * sin(tilt); t.ax = t.x + cos(t.d) * b; t.az = t.z - sin(t.d) * b; t.ay = t.y + LOW * cos(tilt) - r * sin(tilt); return hypot(t.ax - t.hx, t.az - t.hz); };
-    let need = 0; F.legs.forEach((g, i) => { const t = T[i], r = ankle(t, g.p); if (g.on) need = max(need, t.hy + hop - t.ay - sqrt(max(.05, REACH * REACH - r * r))); }); need = min(need, .10); F.drop += (need - F.drop) * min(1, dt * (need > F.drop ? 22 : 8)); const move = hop - F.drop;
+    // Bending the knees to catch a bump also helps reach the planted
+    // foot. Use the deeper bend for both.
+    let need = .045 * recoil; F.legs.forEach((g, i) => { const t = T[i], r = ankle(t, g.p); if (g.on) need = max(need, t.hy + hop - t.ay - sqrt(max(.05, REACH * REACH - r * r))); }); need = min(need, .10); F.drop += (need - F.drop) * min(1, dt * (need > F.drop ? 22 : 8)); const move = hop - F.drop;
     for (let b = 0; b < BONES.length; b++) m[b * 12 + 7] += move;
     F.legs.forEach((g, i) => {
       const t = T[i], L = LEG[i]; t.hy += move; let r = ankle(t, g.p), tilt = g.p;

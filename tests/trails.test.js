@@ -55,6 +55,155 @@ test('a paved path stays paved where a gravel trail crosses it or runs beside it
 test('the map says where paved ways lie beside trails', { skip: skip || (!d.paved && 'this map was made before the paved ways were written down') }, () => {
   assert.ok(d.paved.length > 100); for (const { p, half } of d.paved) { assert.ok(half > .5 && half < 5, `${half} m`); assert.ok(p.length > 1 && p.every((q) => q.every(Number.isFinite))); }
 });
+
+test('a gravel greenway has its own mark, distinct from gravel under trees and bare earth', () => {
+  const d = read({ meta: { unit: .1, names: [], walks: [] }, n: [2], pts: [0, 0, 200, 0], half: [120], kind: [3], name: [0], ends: [] });
+  const l = new Litter(); l.begin(0, 0);
+  for (const [earth, expected] of [[0, 0], [.62, 119], [1, 192], [d.lines[0].earth, 255]]) {
+    l.trace = () => l.way(-20, 0, 20, 0, 1.2, earth); l.end();
+    assert.equal(l.map.image.data[((512 + 128) * 256 + 128) * 4 + 1], expected);
+  }
+  assert.match(WAYS, /w_\.g > \.875[\s\S]*?m == 3 \|\| m == 6[\s\S]*?m = 33/);
+});
+
+test('a boardwalk junction leaves the branch open and keeps the opposite guard', () => {
+  const walls = [], terrain = { deck: () => null, ground: () => 3 };
+  stand(whole(lay({ walks: [], things: [{ kind: 'bridge', line: [[0, 0], [20, 0]], half: 1, gaps: [[1, 8, 12]] }] }, { terrain })),
+    { terrain, city: { addWalls: (w) => walls.push(...w) } });
+  const barred = (x, side) => walls.some((v, k) => k % 6 === 0 && walls[k + 1] * side > 0 && v <= x && x <= walls[k + 2]);
+  assert.ok(barred(4, 1) && barred(16, 1) && barred(10, -1));
+  assert.ok(!barred(10, 1));
+});
+
+const cross = (deck, decks, gaps = [], line = [[0, 0], [20, 0]]) => {
+  const terrain = { ground: () => 3, deck, rideable: (x, y) => deck(x, y) !== null, step: () => .15, floors: [], built: [], addFloor: Terrain.prototype.addFloor, surface: Terrain.prototype.surface };
+  const all = whole(lay({ walks: [], things: [{ kind: 'bridge', line, half: 1, gaps, decks }] }, { terrain }));
+  stand(all, { terrain, city: { addWalls() {} } });
+  const parts = [...all.squares.values()].flatMap((q) => q.things);
+  const barred = (x, side) => all.walls.some((w) => w.some((v, k) => k % 6 === 0 && w[k + 1] * side > 0 && v <= x && x <= w[k + 2]));
+  return { parts, barred, terrain, all };
+};
+
+test('only the uncovered boardwalk gets timbers, also on a map without deck intervals', () => {
+  for (const exact of [true, false]) {
+    assert.equal(cross(() => 10, exact ? [[0, 20]] : undefined).parts.length, 0);
+    assert.deepEqual(cross(() => null, exact ? [] : undefined).parts.map((r) => r.line), [[[0, 0], [20, 0]]]);
+    const { parts, barred } = cross((x) => x <= 6.37 ? 3.2 : null, exact ? [[0, 6.37]] : undefined, [[1, 2, 7], [-1, 10, 12]]);
+    assert.equal(parts.length, 1);
+    assert.ok(Math.abs(parts[0].line[0][0] - 6.37) < .001);
+    assert.ok(!barred(4, -1) && !barred(6.8, 1) && barred(6.8, -1) && barred(11, 1) && !barred(11, -1));
+  }
+});
+
+test('a deck between vertices cuts both guards and keeps the fork at its original distance', () => {
+  for (const exact of [true, false]) {
+    const { parts, barred } = cross((x) => x >= 7 && x <= 12 ? 3.2 : null, exact ? [[7, 12]] : undefined, [[1, 5, 8], [1, 9, 11], [-1, 10, 14]], [[0, 0], [0, 0], [5, 0], [18, 0], [20, 0]]);
+    assert.equal(parts.length, 2);
+    assert.deepEqual(parts.map((p) => p.line.map(([x]) => Math.round(x))), [[0, 5, 7], [12, 18, 20]]);
+    assert.ok(barred(6, -1) && !barred(6, 1) && !barred(9, 1) && !barred(9, -1) && !barred(13, -1) && barred(13, 1));
+    assert.ok(barred(15, -1) && barred(15, 1));
+  }
+});
+
+test('the deck height extends past the drawn edge. Boards and their floor meet it from both sides', () => {
+  const { parts, terrain, all } = cross((x) => x >= 5 && x <= 15 ? 4 : null, [[7, 13]]);
+  assert.deepEqual(parts.map((r) => r.line), [[[0, 0], [7, 0]], [[13, 0], [20, 0]]]);
+  terrain.rideable = (x) => x >= 6.5 && x <= 13.5;
+  for (const sign of [1, -1]) {
+    let z = 3.15;
+    for (let i = 0; i <= 400; i++) {
+      const x = sign > 0 ? i / 20 : 20 - i / 20, h = terrain.surface(x, 0, z + .6);
+      assert.ok(Math.abs(z - h) <= .06, `step at ${x}: ${z} to ${h}`);
+      if (x >= 7 && x <= 13) assert.ok(Math.abs(h - 4) <= .06);
+      z = h;
+    }
+  }
+  for (const w of all.walls) for (let i = 0; i < w.length; i += 6) assert.ok(w[i + 1] * w[i + 3] > 0);
+});
+
+test('an older map keeps a newly exposed paved fork open on its own side', () => {
+  const terrain = { deck: (x) => x < 3 ? 3.15 : null, ground: () => 3 };
+  const things = [{ kind: 'bridge', line: [[0, 0], [7, 0], [20, 0]], half: 1 }];
+  const paved = [{ p: [[7, 0], [17, 4]], half: 1 }];
+  const all = whole(lay({ things, paved, walks: [] }, { terrain }));
+  const [side, a, b] = [...all.squares.values()][0].things[0].gaps[0];
+  assert.equal(side, 1);
+  assert.ok(a < 6.8 && b > 6.8, 'the shallow branch crosses the guard 2.8 m beyond the fork');
+});
+
+test('a short link between two decks stays up over the bank', () => {
+  const { terrain } = cross((x) => x <= 8 || x >= 12 ? 4 : null, [[0, 8], [12, 20]]);
+  for (let x = 8; x <= 12; x += .125) assert.ok(Math.abs(terrain.surface(x, 0, 4.6) - 4) <= .06);
+});
+
+test('a boardwalk measured before the tile arrives stands on the same bank as its boards', () => {
+  let ready = false;
+  const terrain = { ground: () => ready ? 3 : 3.6, deck: (x) => x >= 5 ? 3.2 : null, step: () => .15, rideable: (x) => x >= 5, floors: [], built: [], addFloor: Terrain.prototype.addFloor, surface: Terrain.prototype.surface };
+  const city = { get came() { return Number(ready); }, there: () => ready, addWalls: () => [], dropWalls() {} }, scene = new Scene();
+  const all = whole(lay({ walks: [], things: [{ kind: 'bridge', line: [[0, 0], [10, 0]], half: 1, decks: [[5, 10]] }] }, { terrain }));
+  const side = Object.assign(new Trailside(), { squares: all.squares, scene, own: { terrain, city }, at: [1e9, 1e9] });
+  side.update(5, 0);
+  assert.equal(terrain.floors.length, 0, 'wait for the bank before installing the floor');
+  ready = true;
+  side.update(5, 0);
+  assert.ok(terrain.floors.length && scene.children.length);
+  assert.ok(Math.abs(terrain.surface(4.99, 0, 4) - 3.2) <= .02);
+  side.update(900, 0);
+  assert.equal(terrain.floors.length, 0);
+  side.update(5, 0);
+  assert.ok(Math.abs(terrain.surface(4.99, 0, 4) - 3.2) <= .02);
+  side.update(900, 0);
+});
+
+test('a hollow between samples of the bank leaves no step under the first or last board', () => {
+  const deck = (x, y) => x >= 7 && x <= 13 ? 3.6 - .14 * Math.exp(-(((y - .77) / .13) ** 2)) : null;
+  const { all, terrain } = cross(deck, [[7, 13]]);
+  for (const joint of all.joints) {
+    const dir = joint.x === 7 ? -1 : 1;
+    for (let j = 60; j <= 95; j++) {
+      const y = j / 100, h = terrain.surface(joint.x + dir * .01, y, 4);
+      assert.ok(Math.abs(h - deck(joint.x, y)) <= .02, `step at ${joint.x}, ${y}`);
+      assert.ok(Math.abs(joint.height(y * dir) - h) <= .01, `board at ${joint.x}, ${y}`);
+    }
+  }
+});
+
+test('a walker already on a landing rises to the boards at their own offset', () => {
+  const { terrain } = cross((x, y) => x >= 7 ? 3.6 + .2 * y : null, [[7, 20]]);
+  const r = new Rider({}, terrain);
+  r.walk = true; r.x = 6.5; r.y = .8; r.base = r.z = r.own = r.floor = 3.15;
+  r.lifted(terrain.floors);
+  assert.ok(r.z > 3.7);
+  assert.equal(r.z, terrain.surface(r.x, r.y, 4));
+});
+
+test('a bridge overhead cannot draw the boards up to its railing', () => {
+  const { all } = cross((x) => x >= 7 && x <= 13 ? 12 : null, [[7, 13]]);
+  assert.deepEqual(all.joints, []);
+  assert.deepEqual(all.floors, []);
+  assert.equal(cross(() => 12, [[0, 0]]).all.joints.length, 0);
+});
+
+test('at either end a sloping deck carries the boards and wheels at both sides of the walk', () => {
+  const { all, terrain } = cross((x, y) => x >= 7 && x <= 13 ? 3.9 + .24 * y : null, [[7, 13]]);
+  assert.equal(all.joints.length, 2);
+  for (const joint of all.joints) {
+    const dir = joint.x === 7 ? -1 : 1;
+    for (const y of [-1, -.5, 0, .5, 1]) {
+      const deck = 3.9 + .24 * y;
+      for (const s of [.01, .25, .72, 1]) assert.ok(Math.abs(terrain.surface(joint.x + s * dir, y, 5) - deck) <= .06, `floor at ${joint.x}, ${y}`);
+      assert.ok(Math.abs(joint.height(y * dir) - deck) <= .06);
+    }
+  }
+});
+
+test('where the deck touches the end over a hollow, both the first board and the floor reach its height', () => {
+  const { all, terrain } = cross((x) => x <= .4 ? 4.7 : null, [[0, 0]]);
+  assert.equal(all.joints.length, 1);
+  assert.ok(Math.abs(all.joints[0].z - 4.72) <= .06);
+  assert.ok(Math.abs(terrain.surface(.5, 0, 4.7) - 4.72) <= .06);
+});
+
 test('where rails and floors are is known without building a single board', { skip }, () => {
   const own = Kit.prototype.take, T = { ground: () => 9, deck: () => null, floors: [], addFloor(f) { this.floors.push(f); } }; let made = 0, walls = 0; Kit.prototype.take = function (...a) { made++; return own.apply(this, a); };
   try { stand(whole(lay(d, { terrain: T, water: afloat(lakesOf(man)) })), { terrain: T, city: { addWalls: (a) => { walls += a.length; } } }); } finally { Kit.prototype.take = own; } assert.ok(walls > 100 && T.floors.length > 1); assert.equal(made, 0);

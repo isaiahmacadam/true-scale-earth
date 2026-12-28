@@ -35,15 +35,26 @@ class Walls extends Solid {
 
 // The city as the physics sees it, with every landmark. Tiles are built when the robot gets near them.
 // What the game builds round the rider while they ride, and what stops them too: garden fences and hedges, porches, things in parks, the low walls behind a beach
+// It gives back what has to be done when tiles have come: the slabs of a front walk lie on the lawn as it is drawn, which only its tile knows
 async function extras(city, base, raw, man, T, W) {
+  let laid = () => {};
   const there = (n) => existsSync(new URL(n, base)), none = { add: () => null };
-  if (there('gardens.bin')) { const g = Object.assign(Object.create(Gardens.prototype), { city: W, terrain: T, man, tiles: [] }); g.take(raw('gardens.bin')); if (there('yards.bin')) g.take(raw('yards.bin'), 'y'); for (const t of g.tiles) g.make(t); }
+  if (there('gardens.bin')) { const g = Object.assign(Object.create(Gardens.prototype), { city: W, terrain: T, man, tiles: [], laid: new Set() }); g.take(raw('gardens.bin')); if (there('yards.bin')) g.take(raw('yards.bin'), 'y'); for (const t of g.tiles) g.make(t); laid = walks(g, T, W, man); }
   const dirty = new URL(`../cities/${city}/rough-walls.json`, import.meta.url); if (existsSync(dirty)) W.addWalls(Float32Array.from(sidesOf(JSON.parse(readFileSync(dirty)).things, (x, y) => T.ground(x, y))), 'rough', 0);
   if (there('parks.json')) for (const [i, o] of JSON.parse(readFileSync(new URL('parks.json', base))).fields.entries()) W.addWalls(Float32Array.from(place(o, (x, y) => T.ground(x, y) + .15).solid), `p${i}`, 0);
   if (there('porches.bin')) { const p = new Porches({ facades: none, addWalls: (...a) => W.addWalls(...a) }, T, raw('porches.bin')); for (const c of p.cells.values()) p.fill(c, 1); }
   if (there('trails.bin')) stand(whole(lay(read(raw('trails.bin')), { terrain: T, water: afloat(lakesOf(man)) })), { terrain: T, city: W });      // bridges, lookouts, stumps and signs along the trails
   const sand = new URL(`../cities/${city}/beaches.json`, import.meta.url);
   if (there('beaches.bin') && existsSync(sand)) Beach.prototype.walls.call({ city: W, t: T }, beaches(raw('beaches.bin')).wall || [], JSON.parse(readFileSync(sand)).walls?.[0] || {});
+  return laid;
+}
+
+// The slabs of all gardens under the feet, as Gardens does it for those around a player. Here every garden is there, so they are looked up by tile
+export function walks(g, T, W, man) {
+  const S = man.tile, [X0, Y0] = man.grid, at = new Map(), slim = (t) => { t.made.lines = t.made.lines.filter((o) => o.k === 6); t.made.things = t.made.poles = []; };
+  for (const t of g.tiles) { slim(t); const [a, b, c, d] = t.box.map((v, k) => Math.floor((v + (k > 1 ? 3 : -3) - (k & 1 ? Y0 : X0)) / S)); for (let i = a; i <= c; i++) for (let j = b; j <= d; j++) { const k = i * 100000 + j; if (!at.has(k)) at.set(k, { laid: [] }); at.get(k).laid.push(t); } }
+  T.paving = (x, y, z) => { const l = at.get(Math.floor((x - X0) / S) * 100000 + Math.floor((y - Y0) / S)); return l ? g.top.call(l, x, y, z) : null; };
+  return () => { W.floors = W.tiles.size; g.settle(); for (const t of g.tiles) if (t.stale) { g.make(t); slim(t); } };
 }
 
 export async function world(city, look = null) {
@@ -53,14 +64,17 @@ export async function world(city, look = null) {
   for (const name of man.models) { const s = new Site(T); W.addPanels(s.exterior((await import(`../cities/${city}/models/${name}.js`)).build)); W.addWalls(new Float32Array(s.walls), 'model', 0); W.addWalls(new Float32Array(s.rails), 'model', 2); W.addRoofs(new Float32Array(s.roofs), 'model'); if (s.tiles.length) T.addLand(s.tiles); for (const f of s.floors) T.addFloor(f); }
   if (existsSync(new URL('seawall.bin', base))) W.addWalls(stops(runsOf(raw('seawall.bin')).walls), 'seawall', 2);      // the game loads these a moment after the start
   W.addWalls(pondStops(held(man), (x, y) => T.ground(x, y)), 'ponds', 2);
-  await extras(city, base, raw, man, T, W);
-  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a, stride = 5) => { for (let i = 0; i < a.length; i += stride) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [], trees: [] }); for (let q = 0; q < stride; q++) c[list].push(a[i + q]); } };
+  const laid = await extras(city, base, raw, man, T, W);
+  const have = new Set(man.tiles.map(([i, j]) => `${i}_${j}`)), done = new Set(), cells = new Map(), put = (list, a, stride = 5, scales) => { for (let i = 0; i < a.length; i += stride) { const k = `${Math.floor(a[i] / CELL)},${Math.floor(a[i + 1] / CELL)}`; let c = cells.get(k); if (!c) cells.set(k, c = { objs: [], cars: [], trees: [], scales: [] }); for (let q = 0; q < stride; q++) c[list].push(a[i + q]); if (list === 'objs') c.scales.push(scales?.[i / 5] ?? 1); } };
   W.near = (x, y, r) => { const out = [], i = Math.floor((x - r) / CELL), j = Math.floor((y - r) / CELL); for (let b = j; b * CELL <= y + r; b++) for (let a = i; a * CELL <= x + r; a++) { const c = cells.get(`${a},${b}`); if (c) out.push(c); } return out; };
   const need = async (x0, y0, x1, y1) => {
+    const n = W.tiles.size;
     for (let j = Math.floor((y0 - Y0) / S); j <= (y1 - Y0) / S; j++) for (let i = Math.floor((x0 - X0) / S); i <= (x1 - X0) / S; i++) {
       const id = `${i}_${j}`; if (!have.has(id) || done.has(id)) continue; done.add(id); await globalThis.onmessage({ data: { id, url: new URL(`tiles/${id}.bin`, base).href } }); const d = got; if (d.error) throw new Error(d.error);
-      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs); put('cars', d.cars); put('trees', d.trees, 6);
+      W.settle(d, T.land);
+      W.tiles.set(id, { road: d.road, rough: d.rough, soft: d.soft, rise: d.rise, pier: d.pier, fore: d.fore }); look?.(id, d); W.addWalls(d.walls, id, 0); W.addWalls(d.rails, id, 2); W.addWalls(d.raised, id, 4); W.addRoofs(d.roofs, id); put('objs', d.objs, 5, d.scales); put('cars', d.cars); put('trees', d.trees, 6);
     }
+    if (W.tiles.size > n) laid();
   };
   const wet = (x, y) => { let c = false; for (const p of [...man.water, ...(man.lakes || []).map((l) => l.p)]) { for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > y) !== (p[j + 1] > y) && x < (p[j] - p[i]) * (y - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c; } return c; };
   return { man, T, W, need, wet, terr, net: new Network(raw('network.bin')) };

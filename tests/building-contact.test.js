@@ -1,6 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { gather } from '../src/city/blocks.js';
+import { STYLE } from '../src/city/styles.js';
+import { buildingsOf } from '../src/city/tile.worker.js';
+import { parts, side, survey } from '../tools/check-building-contact.mjs';
 import { Solid } from '../src/world/solid.js';
 import { Rider } from '../src/play/rider.js';
 import { Garage } from '../src/play/garage.js';
@@ -160,5 +164,34 @@ test('the whole seaplane hits a tower absent from its map, even in a long frame'
       assert.ok(!r.lost && r.x < 402 && Math.abs(r.x - x) <= step * speed + .1, JSON.stringify([speed, step, x, r.x]));
     }
     assert.ok(touched);
+  }
+});
+
+test('an omitted shell does not change whose roof comes next or where a wall under the eaves stands', async () => {
+  const empty = gather(new Uint16Array(4), 2, 2);
+  const terrain = { meta: { w: 2, h: 2, cell: 400, dw: 2, dh: 2, dcell: 400, rcell: 400, rw: 2, rh: 2 }, cm: new Uint16Array(4).fill(2000), decks: empty, ride: empty };
+  await globalThis.onmessage({ data: { init: { terrain, extent: [0, 0, 400, 400] } } });
+  const box = (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
+  // A lower storey, a duplicate 4 cm shell and three overlapping pitched parts that step apart.
+  const base = box(20, 20, 30, 20), inner = box(20.04, 20.04, 29.92, 19.92).reverse(), upper = box(28, 24, 12, 9);
+  const d = {
+    meta: { x: 0, y: 0 }, bstyle: [STYLE.house, STYLE.house], bflag: [0, 0], brgb: new Uint8Array(12).fill(170),
+    bz: [2000, 2000, 300, 1, 2000, 2000, 300, 2], pb: [0, 0, 1, 1, 1], pz: [2000, 3000, 2000, 3000, 3000, 3900, 3000, 3900, 3000, 3900],
+    pr: [1, 2, 1, 1, 1], rn: [4, 4, 4, 4, 4, 4], xy: [base, base, inner, upper, upper, upper].flat(2).map((x) => Math.round(x * 50)),
+    gable: [2, 0, 2, 3, 0, 2, 4, 0, 2], mb: [],
+  };
+  const sources = [], { roofs, walls, raised } = buildingsOf(d, null, null, undefined, undefined, sources);
+  const tile = { ...d, sources, roofs: Float32Array.from(roofs), walls: Float32Array.from(walls), rails: [] };
+  const list = [...parts(tile, '0_0')];
+  assert.deepEqual(list.map(({ p }) => p), [0, 2, 3, 4]);
+  assert.equal(list[1].of, '0_0:1'); assert.equal(list[1].low, 10);
+  assert.equal(side(list[3].rings).y, Math.fround(24.16));
+  // Take away just the stops. The same approaches must now fail.
+  for (const [stops, missed] of [[raised, 0], [[], 1]]) {
+    const scan = survey(man, flat, sky);
+    scan.run('0_0', { ...tile, raised: Float32Array.from(stops) });
+    const { rows, untested } = scan.report();
+    assert.deepEqual(untested, []);
+    for (const mode of ['roof wheels', 'roof foot', 'photo', 'drone', 'gull', 'helicopter wall', 'seaplane wall']) assert.equal(rows[mode][1], missed, mode);
   }
 });

@@ -7,6 +7,7 @@ import { LIKELY, dress, warmth } from './wardrobe.js';
 import { Figures, WEAR } from '../world/figures.js';
 import { PEOPLE } from '../settings.js';
 import { SEATS, along, seatsNear } from '../play/seats.js';
+import { behind, way } from './perch.js';
 import { Scenes } from './scenes.js';
 import { Remeasure } from './remeasure.js';
 
@@ -51,6 +52,19 @@ export class People {
       if (!good) continue; if (w.kind !== 1 && on / (n + 1) > .45) w.roads = [[0, L]]; w.ok = true; break;
     }
     if (w.kind === 1) w.roads = [[min(.4, L * .1), L - min(.4, L * .1)]]; w.roads = w.roads.filter((r) => r[1] - r[0] > 1.5); w.along = w.kind !== 1 && w.roads.some((r) => r[1] - r[0] > 26); if (w.along) w.ok = false;       // that is no crossing but a walk in the road
+    // The mapped crossing can start out on the asphalt. Measure back
+    // along its approach so the queue stops at the actual kerb.
+    const approach = (node, dir) => {
+      if (w.kind === 1 || w.along || !this.net.wout[node].some(v => v.kind === 1)) return 0;
+      let d = 0;
+      while (d < L) {
+        w.line.at(dir > 0 ? L - d : d, 0, Q);
+        if (this.city.step(Q.x, Q.y) !== 0) break;
+        d += .25;
+      }
+      return min(d, L);
+    };
+    w.startRoad = approach(w.a, -1); w.endRoad = approach(w.b, 1);
     w.line.at(L / 2, 0, Q); const name = this.streets.where(Q.x, Q.y)[0], P = this.place; let q = P.streets?.[name]; const sea_ = !q && (this.man.quays || []).some((k) => { const l = k.line; for (let i = 0; i < l.length - 1; i++) { const dx = l[i + 1][0] - l[i][0], dy = l[i + 1][1] - l[i][1], t = clamp(((Q.x - l[i][0]) * dx + (Q.y - l[i][1]) * dy) / (dx * dx + dy * dy || 1), 0, 1); if (hypot(Q.x - l[i][0] - dx * t, Q.y - l[i][1] - dy * t) < 14) return true; } return false; });
     if (q?.box && (Q.x < q.box[0] || Q.y < q.box[1] || Q.x > q.box[2] || Q.y > q.box[3])) q = null; w.area = sea_ ? P.seawall : q || (name ? { busy: 1, peak: 'all' } : P.paths) || { busy: 1, peak: 'all' }; w.place = sea_ ? 'seawall' : name;
   }
@@ -151,7 +165,7 @@ export class People {
     const l = p.lat * dir; p.x += sin(Q.a) * l; p.y -= cos(Q.a) * l; p.draw = [[0, 0, 0, 0], [0, 0, 0, 1], o.body, o.tone, o.tone2, [0, ...o.cut]]; this.pose(p, 0); this.list.push(p); return p;
   }
   bench(b) {                                           // one or two on a bench, facing the way it faces
-    const two = this.rnd() < .35, a = b.a; const mid = (this.rnd() * 2 - 1) * max(0, b.half - .85); for (const k of two ? [mid - .42, mid + .42] : [mid + (this.rnd() - .5) * .8]) { const p = this.add(this.rnd() < .3 ? 'elder' : 'walk', this.walks[0], 0, 1); if (p.child) continue; p.holds = p.holds === 'phone' ? 'phone' : ''; p.key = b.key; p.still = two ? 'sitTalk' : p.holds === 'phone' ? 'sitPhone' : 'sit'; this.bare(p, ['umbrella', 'cup', 'pack', 'tote', 'coat', 'skirt']); [p.x, p.y] = along(b, k); p.along = k; p.z = b.z + b.high - .47; p.a = p.face = a + (two ? -sign(k - mid) * .12 : 0); p.chat = two; this.clipTo(p, p.still, true); }
+    const two = this.rnd() < .35, a = b.a; const mid = (this.rnd() * 2 - 1) * max(0, b.half - .85); for (const k of two ? [mid - .42, mid + .42] : [mid + (this.rnd() - .5) * .8]) { const p = this.add(this.rnd() < .3 ? 'elder' : 'walk', this.walks[0], 0, 1); if (p.child) continue; p.holds = p.holds === 'phone' ? 'phone' : ''; p.key = b.key; p.still = way(b, two, p.holds === 'phone', p.height, this.rnd()); this.bare(p, ['umbrella', 'cup', 'pack', 'tote', 'coat', 'skirt']); p.set = behind(b, p.still, p.height); [p.x, p.y] = along(b, k); p.x -= cos(a) * p.set; p.y -= sin(a) * p.set; p.along = k; p.z = b.z + b.high - .47; p.a = p.face = a + (two ? -sign(k - mid) * .12 : 0); p.chat = two; this.clipTo(p, p.still, true); }
   }
   // somebody who belongs to a room (world/rooms.js): stays in one place, and is not asked to step aside
   settled(spec, x, y, z, a) {
@@ -311,13 +325,16 @@ export class People {
         const vx = p.sx - q.sx, vy = p.sy - q.sy;
         const t = clamp(-(x * vx + y * vy) / (vx * vx + vy * vy || 1), 0, 1.1);
         const dx = x + vx * t, dy = y + vy * t, d = hypot(dx, dy);
-        if (d >= SPACE) continue;
         // A bench or a group across the path calls for a route round
         // the whole obstruction, even outside the usual steering range.
         if (this.around && (p.still || q.still)) {
           const walker = p.still ? q : p;
-          (walker.with || walker).blocked = this.time + 2;
+          // Allow for knees in front of a seat, before heading into
+          // the low wall that keeps a rider clear of them.
+          if (d < SPACE || d < 1 && this.feet?.manners?.seats?.has(p.still ? p : q))
+            (walker.with || walker).blocked = this.time + 2;
         }
+        if (d >= SPACE) continue;
         // If the remaining side step cannot clear a collision, ease off before meeting.
         // Keep moving at least at a shuffle so two people can still get past.
         if (p.with !== q && q.with !== p && t > 0 && t < .65 && d + t * .65 < .50) {
@@ -382,15 +399,21 @@ export class People {
       const p = near[i], q = near[i + 1];
       const x = q.x + q.ox - p.x - p.ox, y = q.y + q.oy - p.y - p.oy, r = hypot(x, y);
       if (r >= .45) continue;
-      this.trim(p, x, y, r, me);
-      this.trim(q, -x, -y, r, me);
+      const shared = p.mind && p.mind === q.mind ? dt : 0;
+      this.trim(p, x, y, r, me, shared);
+      this.trim(q, -x, -y, r, me, shared);
     }
   }
-  trim(p, x, y, r, me) {
-    // The way back after a dodge can cross another path. An active dodge
-    // still has priority, but once it ends, brake at the drawn position.
-    if (p.still || p.moves || p.stay || p.firm || p.mind?.act || p.jolt || p.leap) return;
-    const dx = p.x + p.ox - p.px, dy = p.y + p.oy - p.py, closing = x * dx + y * dy;
+  trim(p, x, y, r, me, shared = 0) {
+    if (p.still || p.moves || p.stay || p.firm || p.jolt || p.leap) return;
+    let dx = p.x + p.ox - p.px, dy = p.y + p.oy - p.py;
+    // Companions take the same step aside for the rider. Keep that
+    // step intact and brake only the stride towards each other.
+    if (p.mind?.act && (p.mind.vx || p.mind.vy)) {
+      if (!shared) return;
+      dx -= p.mind.vx * shared; dy -= p.mind.vy * shared;
+    }
+    const closing = x * dx + y * dy;
     if (closing <= 0) return;
     const k = min(1, (.45 - r) * r / closing), a = p.x - dx * k, b = p.y - dy * k;
     if (this.safeStep(p, a + p.ox, b + p.oy, me, true, true)) { p.x = a; p.y = b; }
@@ -435,13 +458,14 @@ export class People {
     // The road can start at the first point of the next path. Pick that
     // path once, while we can still stop (3 m/s², plus one frame).
     const end = p.dir > 0 ? L - p.s : p.s, brake = p.v * p.v / 6 + p.v * dt;
+    const back = (p.dir > 0 ? w.endRoad : w.startRoad) || 0;
     const look = max(1.3, brake + .3);
     let clear = null, stop = false;
-    if (end < look && !p.onward?.[0].ok) p.onward = this.next(p);
-    if (end < look && p.onward) {
+    if (end - back < look && !p.onward?.[0].ok) p.onward = this.next(p);
+    if (end - back < look && p.onward) {
       const [way, dir] = p.onward, road = dir > 0 ? way.roads[0] : way.roads.at(-1);
       if (road) {
-        const edge = dir > 0 ? road[0] : road[1], d = end + (dir > 0 ? edge : way.line.L - edge);
+        const edge = dir > 0 ? road[0] : road[1], d = way.kind === 1 ? end - back : end + (dir > 0 ? edge : way.line.L - edge);
         if (d < look) {
           // Choosing the route is final. Permission to enter it can change until the last step.
           way.line.at(edge, 0, Q);

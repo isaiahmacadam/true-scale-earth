@@ -113,10 +113,11 @@ gRel = vec3(0.); int fin = int(vKit.w); if (fin > 0) {
     float moss = smoothstep(.60, .74, fbm(p * .42 + 60.)) * smoothstep(.35, .6, vnoise(p * 3.1)) * (1. - trod), leaf = step(.965, h21(floor(p * 9.) + 3.)) * smoothstep(.5, .7, vnoise(p * .5 + 80.)) * smoothstep(.42, .2, length(fract(p * 9.) - .5)) * fine; c = mix(c, vec3(.085, .095, .040), moss * .45); c = mix(c, vec3(.16, .085, .030), leaf * .7);
     diffuseColor.rgb = c * mix(1., .72, uWet); rough_ = mix(.96, .8, uWet); vec2 n = (texture(uSurfN, vec3(u, 7.)).xy * 2. - 1.) * near * .7; gRel = vec3(n.x, 0., -n.y); }
   else if (fin == 36) {      // a wall of natural stones: grey, dark and tan blocks of many sizes, none quite straight, in deep joints. Every field of 95 by 62 cm is split into two to four stones
+    float deep = step(.1, run); q *= 1. + deep * run;
     vec2 u = q + (vec2(vnoise(q * 2.6), vnoise(q * 2.6 + 31.)) - .5) * .13, F = vec2(.95, .62), s = u / F; s.x += h11(floor(s.y) + 7.); vec2 i = floor(s), f = s - i; float a = mix(.34, .66, h21(i + 3.)), left = step(f.x, a), k = h21(i + vec2(left * 17., 5.)), b = mix(.36, .64, h21(i + vec2(left * 9., 11.))), two = step(.30, k), low = two * step(f.y, b);
     vec2 lo = vec2(left > .5 ? 0. : a, two * (1. - low) * b), hi = vec2(left > .5 ? a : 1., two * low > .5 ? b : 1.), e = min(f - lo, hi - f) * F; float near_ = min(e.x, e.y), w = max(fwidth(q.x), fwidth(q.y)), far = smoothstep(.12, .40, w), id = h21(i * 1.7 + vec2(left * 3.1, low * 7.3)), tone = h21(i + vec2(low * 5.7, left * 13.3)), joint = (1. - smoothstep(.006, .018 + w, near_)) * (1. - smoothstep(.02, .12, w)), face = vnoise(q * 9. + id * 40.) * .6 + vnoise(q * 27.) * .4;
-    vec3 rock = tone < .5 ? vec3(.92, .95, .98) : tone < .72 ? vec3(.52, .53, .55) : tone < .9 ? vec3(1.22, 1.04, .80) : vec3(1.28, 1.24, 1.16); diffuseColor.rgb = c * mix(rock * mix(.80, 1.16, id), vec3(.93, .90, .87), far) * mix(1., mix(.72, 1.22, face), 1. - far * .7) * (1. - .66 * joint) * mix(.86, 1.05, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .96;
-    vec2 n = (vec2(f.x - (lo.x + hi.x) * .5, f.y - (lo.y + hi.y) * .5) * 1.2 + (face - .5) * .7) * (1. - far); gRel = t * n.x + vec3(0., n.y, 0.); }
+    vec3 rock = tone < .5 ? vec3(.92, .95, .98) : tone < .72 ? vec3(.52, .53, .55) : tone < .9 ? vec3(1.22, 1.04, .80) : vec3(1.28, 1.24, 1.16); rock = mix(rock, mix(vec3(.96, .95, .93), rock, .55), deep); diffuseColor.rgb = c * mix(rock * mix(.80, 1.16, id), vec3(.93, .90, .87), far) * mix(1., mix(.72, 1.22, face), 1. - far * .7) * (1. - .66 * joint) * mix(.86, 1.05, fbm(vec2(q.x * .4, q.y * .16) + 9.)); rough_ = .96;
+    vec2 n = (vec2(f.x - (lo.x + hi.x) * .5, f.y - (lo.y + hi.y) * .5) * 1.2 + (face - .5) * .7 + deep * .8 * (smoothstep(0., .05, (f - lo) * F) - smoothstep(0., .05, (hi - f) * F))) * (1. - far); gRel = t * n.x + vec3(0., n.y, 0.); }
   // what feet, rain and years leave on paving: broad stains, slabs relaid at another time, small dark spots
   if (N.y > .8 && (fin == 3 || fin == 16 || fin == 7 || fin == 9 || fin == 12 || fin == 32)) {
     float old = fbm(p * .13 + 3.), slab = h21(floor(p / 2.44)); diffuseColor.rgb *= mix(.80, 1.08, smoothstep(.28, .66, old)) * mix(.955, 1.035, slab) * mix(1., .86, smoothstep(.60, .74, vnoise(p * .55 + 40.)));
@@ -159,14 +160,16 @@ function panels(pos, segments) {
 }
 
 export class Site {
-  constructor(terrain) { this.terrain = terrain; this.lent = new Lent(true); this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
+  constructor(terrain) { this.terrain = terrain; this.lent = new Lent(true); this.kit = new Kit(); this.glass = new Kit(); this.shrubs = []; this.sparkling = []; this.flying = []; this.lace = new Kit(); this.thin = new Kit(); this.walls = []; this.rails = []; this.roofs = []; this.insides = []; this.floors = []; this.halls = []; this.extra = []; this.land = new Patches(); this.tiles = []; this.cut = []; this.beds = []; this.bands = []; this.lamps = []; this.moving = []; this.afloat = []; this.berth = null; this.berths = []; this.planes = []; this.spare = null; this.planted = []; this.feet = []; this.sides = []; this.wild = []; }
 
   // Only the permanent part of a landmark. Movable doors, rooms and later decoration
   // have their own sites and can still come and go without leaving a wall behind.
   exterior(build) {
-    const walls = []; this.upright = (pos) => panels(pos, walls);
-    try { build(this); } finally { this.upright = null; }
-    return Float32Array.from(walls);
+    const walls = [], shafts = this.shafts = new Map(); this.upright = (pos) => panels(pos, walls);
+    try { build(this); } finally { this.upright = this.shafts = null; }
+    const faces = Float32Array.from(walls);
+    if (shafts.size) faces.shafts = Array.from(shafts, ([stride, sides]) => [stride, Float32Array.from(sides)]);
+    return faces;
   }
 
   // What is only built when somebody comes near, for those who want all of it: `steps` is a generator that adds it to the site it is given.
@@ -190,6 +193,14 @@ export class Site {
   // straight prism between two heights
   prism(poly, z0, z1, style, { solid = false, top = style } = {}) { const p = area(poly) < 0 ? [...poly].reverse() : poly; this.slab(p.map(([x, y]) => [x, y, z1]), z1 - z0, { top, edge: style }); if (solid) this.solid(p, z1); return this; }
   solid(line, top, closed = true) { for (let i = 0; i < line.length - (closed ? 0 : 1); i++) { const a = line[i], b = line[(i + 1) % line.length]; this.walls.push(a[0], a[1], b[0], b[1], top); } if (closed) this.roofs.push(top, 1, line.length, ...line.flatMap(([x, y]) => [x, y]), 0); return this; }
+  // A roof that is drawn already, level or a little sloping: from here on the city knows it, so one can land on it and get out. Not for canopies and glass
+  // holes: outlines in a level one where no roof is drawn, such as skylights
+  stand(poly, z, holes = []) {
+    const p = poly.map(([x, y, h]) => [x, y, z ?? h]), top = Math.max(...p.map((q) => q[2])), level = p.every((q) => top - q[2] < .01), tri = level ? [] : THREE.ShapeUtils.triangulateShape(p.map(([x, y]) => new THREE.Vector2(x, y)), []);
+    this.roofs.push(top, 1 + holes.length, ...[p, ...holes].flatMap((l) => [l.length, ...l.flatMap(([x, y]) => [x, y])]), tri.length, ...tri.flatMap((t) => t.flatMap((i) => p[i]))); return this;
+  }
+  // Where nobody gets out of an aircraft because one counts as indoors there, such as a terrace of the rooms of this landmark: at(x, y, z) says it before any of them is loaded, from the plan that both share
+  indoors(at) { this.insides.push(at); return this; }
   // --- built ground -------------------------------------------------------------------------------------------------
   // Surfaces to ride and walk on that replace the terrain below them: plazas, ramps, banks, steps. Pieces that touch share
   // their corners. A corner without a height takes the height of the street or path that it joins.
@@ -422,7 +433,7 @@ export class Site {
     if (this.passing && this.once) throw new Error('What stands only for a while is put together once: a second group would lose its colours with the first'); this.once = true;
     for (const end of this.ending || []) end();      // what collected its parts by itself hands them over
     const { lent } = this, g = new THREE.Group(), add = function* (geo, mat, cast) { const m = yield* packing(new THREE.Mesh(yield* slimming(geo, lent), mat)); m.castShadow = cast; m.receiveShadow = true; g.add(m); yield; return m; };
-    if (this.kit.parts.length) { let all = yield* this.kit.building(); if (this.afar) all = yield* slimming(all, lent); const large = all.index.count > LARGE, afar = this.afar && !large && simple(all), meshes = []; for (const part of yield* splitting(all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part) : part, OPAQUE ||= siteMaterial(), true))); if (this.afar && large) for (const m of meshes) this.packed?.add(m); if (afar) g.userData.afar = { ...afar, meshes }; }
+    if (this.kit.parts.length) { let all = yield* this.kit.building(); if (this.afar) all = yield* slimming(all, lent); const large = all.index.count > LARGE, afar = this.afar && !large && simple(all), meshes = []; for (const part of yield* splitting(all)) meshes.push(lighten(yield* add(this.afar && large ? aside(part, undefined, this.cubes) : part, OPAQUE ||= siteMaterial(), true))); if (this.afar && large) for (const m of meshes) this.packed?.add(m); if (afar) g.userData.afar = { ...afar, meshes }; }
     if (this.lace.parts.length) lighten(yield* add(yield* this.lace.building(), LACE ||= siteMaterial('lace', BARS), false));      // railings: no solid shadow from what is mostly air
     // The glass of lobbies and shops at the sidewalk costs a drawing of its own, so from afar, where it is a few pixels high, it is left out.
     if (this.glass.parts.length) {
@@ -439,13 +450,16 @@ export class Site {
 const STREET = 260;      // metres from which the glass at the sidewalk is drawn
 let OPAQUE, LACE, GLASS, INST, COPIES, PEBBLE, THIN, RIM;
 const smallMaterial = () => kitMaterial({ key: 'small', slim: true });
-const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer('2.')}`); }; return m; };
+const rimMaterial = () => { const m = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }); m.onBeforeCompile = (s) => { s.vertexShader = s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${closer((2 + FACING_RANK).toFixed(2))}`); }; return m; };
 // one ready shape with the surface of a landmark, for those who join shapes themselves (see later.js)
 export const surfaced = (geo, lent) => { const m = pack(new THREE.Mesh(slim(geo, lent), OPAQUE ||= siteMaterial())); m.receiveShadow = true; return m; };
 // Railings of thin upright bars, from afar just a thin veil, have a material of their own. One `discard` in a material keeps
 // graphics chips (Apple's and those of phones above all) from skipping what is hidden behind something else, for all it draws.
 const BARS = `if (int(vKit.w) == ${FINISH.bars}) { float s_ = dot(vW, normalize(vec3(N.z, 0., -N.x))) / .115, w_ = fwidth(s_); if (w_ < .7 ? abs(fract(s_) - .5) > .11 + w_ * .25 : fract(52.98 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711, .00584)))) > .3) discard; }`;
-const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { contact: true, fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
+// Two faces back to back in one place (a wall above the roof that two neighbours share, a roof seen from above and from inside) are both drawn from either side, and would take
+// turns. The one that looks at the viewer lies half a rank nearer. Never the other one further away: it would fall behind what core/front.js has drawn ahead of it.
+export const FACING_RANK = .5;
+const siteMaterial = (key = 'site', more = '') => kitMaterial({ key, slim: true, finish: FINISHES + more, std: { side: THREE.DoubleSide }, patch: { vEnd: closer('floor(kit.x * .5) + ' + FACING_RANK.toFixed(2) + ' * step(0., dot(vWN, cameraPosition - vW))'), contact: true, fPars: WILD + 'varying vec4 vKit; varying vec3 vTone; vec3 gRel;', fNormal: 'normal = normalize(normal + (viewMatrix * vec4(gRel, 0.)).xyz);' } });
 
 // Glass is drawn twice, first the panes that turn their back, so that the nearest lies on top. From far away nobody can tell, and once will do.
 const ONCE = {}, once = (m, k) => { const near = m.material, far = ONCE[k] ||= Object.assign(glassMaterial(k), { forceSinglePass: true }); m.material = far; m.renderOrder = 3; m.onBeforeRender = (r, s, camera) => { m.material = away(m, camera) > 400 ? far : near; }; };
@@ -467,6 +481,6 @@ function glassMaterial(k = 1) {
       vec2 id_ = floor(pane_ + 1e-4), in_ = pane_ - id_ - .5; vec2 bent_ = ((h22(id_) - .5) * .020 + in_ * (h22(id_ + 7.) - .35) * .030) * (1. - smoothstep(.25, .8, fwidth(pane_.x))) * (sheet_ ? .3 : 1.); vec3 n_ = normalize(N * side_ + T_ * bent_.x + vec3(0., bent_.y, 0.)); float hall_ = step(.5, vHall.x), fr_ = pow(1. - clamp(dot(vd_, n_), 0., 1.), 4.), mir_ = mix(mix(sheet_ ? .48 : .30, .13, uNight), .10, hall_); mir_ += (1. - mir_) * fr_;
       vec3 r_ = reflect(-vd_, n_), seen_ = behind(r_); if (hall_ > .5) { float out_ = vHall.y * 25. / max(r_.y, .001) * abs(dot(r_, N)); seen_ = mix(vec3(.16, .10, .055) * uHorizon * .5, seen_, r_.y > 0. ? smoothstep(5.5, 7., out_) : 1.) * mix(1., .35, smoothstep(.03, -.05, r_.y)); }      // upwards it mirrors the wooden ceiling of the roof, below the horizon the paving in its shade
       float clear_ = (1. - mir_) * mix(mix(.40, .84, uNight), mix(.52, .88, uNight), hall_); diffuseColor.a = 1. - clear_; emi = seen_ * vec3(.90, 1., .985) * mir_ * mix(.62, 1., skyOpen(vW)) / diffuseColor.a; diffuseColor.rgb *= .22; diffuseColor.a *= uThin; rough_ = .06; occ = .5; occS = 0.;
-      if (sheet_) { vec2 w_ = fwidth(pane_) + 1e-4, half_ = vec2(.017, abs(N.y) > .9 ? .017 : .010), j_ = clamp((half_ + w_ * .5 - (.5 - abs(in_))) / w_, 0., 1.) * min(vec2(1.), 2. * half_ / w_); j_ = mix(j_, 2. * half_, smoothstep(.3, .8, w_)); float J_ = max(j_.x, j_.y); diffuseColor = vec4(mix(diffuseColor.rgb, vec3(.012), J_), mix(diffuseColor.a, 1., J_ * .92)); emi *= 1. - J_; }`, vEnd: closer('1.'),        // always in front of a solid part in the same place
+      if (sheet_) { vec2 w_ = fwidth(pane_) + 1e-4, half_ = vec2(.017, abs(N.y) > .9 ? .017 : .010), j_ = clamp((half_ + w_ * .5 - (.5 - abs(in_))) / w_, 0., 1.) * min(vec2(1.), 2. * half_ / w_); j_ = mix(j_, 2. * half_, smoothstep(.3, .8, w_)); float J_ = max(j_.x, j_.y); diffuseColor = vec4(mix(diffuseColor.rgb, vec3(.012), J_), mix(diffuseColor.a, 1., J_ * .92)); emi *= 1. - J_; }`, vEnd: closer((1 + FACING_RANK).toFixed(2)),        // always in front of a solid part in the same place
   }));
 }

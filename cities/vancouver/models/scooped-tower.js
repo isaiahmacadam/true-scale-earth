@@ -97,8 +97,8 @@ function tower(F) {
     // where a storey reaches further out than the one below it, its underside shows; where it steps back, its roof. Both lie inside the floor between them
     if (up.length && sides(q).some((k) => !sides(up).includes(k))) { F.flat(up.map((p) => P(p, t - .03)), under, false); up.forEach((p, k) => { const f = frame(pt(p), pt(up[(k + 1) % up.length])); if (q.some((c, m) => curved(c[2]) && !sides(up).includes(c[2]) && [q.at(m - 1)[2], q[(m + 1) % q.length][2]].includes(p[2]))) F.rect(f, 0, t - .03, f.l, t, 0, back); }); } if (up.length && sides(up).some((k) => !sides(q).includes(k))) F.flat(q.map((p) => P(p, t - .05)), deck);
   }
-  const r = body(133), o = r.map(pt); F.flat(r.map((p) => P(p, TOP)), tar).parapet(o, TOP, TOP + 1.2, slab, back); o.forEach((p, i) => F.rect(frame(p, o[(i + 1) % o.length]), 0, TOP, Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]), TOP + 1.2, 0, r[i][2] === 'west' ? slab : skin[3]));
-  F.prism([[7, 12], [17, 12], [22, 25], [12, 25]].map(pt), TOP, TOP + 3.2, skin[5], tar);
+  const r = body(133), o = r.map(pt); F.roof(r.map((p) => P(p, TOP)), tar).parapet(o, TOP, TOP + 1.2, slab, back); o.forEach((p, i) => F.rect(frame(p, o[(i + 1) % o.length]), 0, TOP, Math.hypot(o[(i + 1) % o.length][0] - p[0], o[(i + 1) % o.length][1] - p[1]), TOP + 1.2, 0, r[i][2] === 'west' ? slab : skin[3]));
+  F.box([[7, 12], [17, 12], [22, 25], [12, 25]].map(pt), TOP, TOP + 3.2, skin[5], tar);
 }
 // The street: shops up the hill on the north-west and south-west, lobbies on Alberni Street, at the court and at the garden behind
 const LOW = { nw: 2, sw: 2, se: 0, ne: 1, east: 1 }, NAMES = { nw: ['', 'MOSS', 'PAPER', 'TEA'], sw: ['BOWLS', 'KNIVES', '', 'LAMPS'], se: ['', 'CYCLES', ''], ne: ['MUSIC', '', 'FLOWERS'], east: ['', 'PIANO'] };
@@ -116,14 +116,26 @@ function street(s, F) {
 function foot(F) {
   const q = body(0), N = 13; q.forEach((p, i) => p[2] in LOW || F.rect(frame(pt(p), pt(q[(i + 1) % q.length])), 0, 8, 1e-3 + Math.hypot(...[0, 1].map((k) => pt(q[(i + 1) % q.length])[k] - pt(p)[k])), G, 0, stone));
   const edge = (z, t) => { const e = east(z), l = Math.min(e < 0 ? 0 : e, LB), a1 = (LB - e) / 2, p = [0, l], r = [Math.max(0, a1), LB]; return [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t]; }, z0 = OPEN * H;
-  for (let k = 0; k <= N; k++) for (let j = 0; j < 4; j++) { const a = edge(z0 * j / 4, k / N), b = edge(z0 * (j + 1) / 4, k / N); F.s.rod(P(a, G - (j ? 0 : 2) + z0 * j / 4), P(b, G - .2 + z0 * (j + 1) / 4), .2, beam, 4); }
+  // each beam is one square skin over its bends: every corner runs on to the plane halfway between two pieces, so they meet there
+  for (let k = 0; k <= N; k++) {
+    const q = [[0, -2], [1, 0], [2, 0], [3, 0], [4, -.2]].map(([j, dz]) => P(edge(z0 * j / 4, k / N), G + dz + z0 * j / 4)), way = q.slice(1).map((p, i) => p.map((v, m) => v - q[i][m])).map((v) => v.map((n) => n / Math.hypot(...v))), dot = (u, v) => u[0] * v[0] + u[1] * v[1] + u[2] * v[2];
+    const rows = [[[.2, 0], [0, .2], [-.2, 0], [0, -.2]].map(([x, y]) => [q[0][0] + x, q[0][1] + y, q[0][2]])]; way.forEach((e, i) => { const n = e.map((v, m) => v + (way[i + 1] || e)[m]); rows.push(rows[i].map((c) => { const t = dot(q[i + 1].map((v, m) => v - c[m]), n) / dot(e, n); return c.map((v, m) => v + e[m] * t); })); });
+    F.s.kit.loft(rows.map((l) => l.map(([x, y, z]) => [x, z, -y])), beam, { closed: true }).parts.at(-1).userData.thick = .4; F.flat(rows[4], beam); F.s.foot(rows[0].map(([x, y]) => [x, y]), G - 2);
+  }
 }
 
 const YARD = [[.4, 25], [6, 35.6], [.4, 35.6]], yard = (s) => Math.max(...YARD.map(([a, b]) => s.terrain.ground(...pt([a, b])) + .22));
 
 // the court: moss, wide steps to sit on, and a grand piano of our own
 function court(F) {
-  const tri = YARD, g = yard(F.s) - .02;      // the thresholds of the doors lie a little higher
-  F.flat(tri.map((p) => P(p, g)), stone); for (const p of [[[.6, 27.8], [1.55, 29.7], [1.55, 30], [.6, 30]], [[.6, 31], [1.9, 31], [1.9, 35.2], [.6, 35.2]]]) F.prism(p.map(pt), g, g + .18, moss);
-  const x = [2.75, 34.3], prism = (p, a, b, st) => F.prism(p.map(([u, v]) => pt([x[0] + u, x[1] + v])), g + a, g + b, st, st, true); prism([[-.75, -.6], [.75, -.6], [.75, .3], [.2, 1], [-.35, 1.25], [-.75, 1.1]], .62, .98, black); prism([[-.75, -.85], [.75, -.85], [.75, -.6], [-.75, -.6]], .6, .74, slab); for (const [u, v] of [[-.6, -.4], [.6, -.4], [-.4, .9]]) prism([[u - .06, v - .06], [u + .06, v - .06], [u + .06, v + .06], [u - .06, v + .06]], 0, .62, black); prism([[-.4, -1.55], [.4, -1.55], [.4, -1.2], [-.4, -1.2]], .4, .5, black); prism([[-.3, -1.5], [.3, -1.5], [.3, -1.25], [-.3, -1.25]], 0, .4, black);
+  const { s } = F, g = yard(s) - .02, land = (p) => s.height(pt(p));      // the thresholds of the doors lie a little higher
+  F.flat(YARD.map((p) => P(p, g)), stone); s.floors.push({ poly: YARD.map(pt), z: g, up: .1 });
+  // The grass along Alberni Street dips in front of the stone, .6 m and more at the north-west end, and is as high as the stone at the south-east one. The sides are closed down into the
+  // ground and stop whoever comes from below: one gets in where the step is low, near the slanted beams. How one really gets in is not known: estimated
+  for (const l of [[YARD[2], YARD[0]], [YARD[1], YARD[2]]]) { const f = frame(...l.map(pt)); F.rect(f, 0, Math.min(...[0, .25, .5, .75, 1].map((k) => land([0, 1].map((m) => l[0][m] + (l[1][m] - l[0][m]) * k)))) - .5, f.l, g, 0, stone); s.solid(l.map(pt), g, false); }
+  for (const p of [[[.6, 27.8], [1.55, 29.7], [1.55, 30], [.6, 30]], [[.6, 31], [1.9, 31], [1.9, 35.2], [.6, 35.2]]]) { F.prism(p.map(pt), g, g + .18, moss); s.floors.push({ poly: p.map(pt), z: g + .18, up: .1 }); }
+  // Stool, keys and piano stop one as a single block without a gap for a wheel. It reaches higher than anybody hops, so nobody lands on it and gets caught at its edge
+  s.solid([[2.35, 32.75], [3.15, 32.75], [3.5, 33.45], [3.5, 34.6], [2.95, 35.3], [2.4, 35.55], [2, 35.4], [2, 33.45]].map(pt), g + 2.7);
+  const x = [2.75, 34.3], prism = (p, a, b, st) => { const q = p.map(([u, v]) => pt([x[0] + u, x[1] + v])); F.prism(q, g + a, g + b, st, st, true); };
+  prism([[-.75, -.6], [.75, -.6], [.75, .3], [.2, 1], [-.35, 1.25], [-.75, 1.1]], .62, .98, black); prism([[-.75, -.85], [.75, -.85], [.75, -.6], [-.75, -.6]], .6, .74, slab); for (const [u, v] of [[-.6, -.4], [.6, -.4], [-.4, .9]]) prism([[u - .06, v - .06], [u + .06, v - .06], [u + .06, v + .06], [u - .06, v + .06]], 0, .62, black); prism([[-.4, -1.55], [.4, -1.55], [.4, -1.2], [-.4, -1.2]], .4, .5, black); prism([[-.3, -1.5], [.3, -1.5], [.3, -1.25], [-.3, -1.25]], 0, .4, black);
 }

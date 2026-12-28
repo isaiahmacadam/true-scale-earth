@@ -87,8 +87,8 @@ export class Litter {
       if (covered) { s.fill(0, k, k + 4); s.fill(0, band + k, band + k + 4); }
     }
   }
-  // a trail from a to b: half its width, how earthy it is (0 grey gravel, 1 forest earth). Red: metres inside its edge
-  way(ax, ay, bx, by, half, earth) { this.nearWay = true; this.band(ax, ay, bx, by, half, (d, o, v) => { if (v > d[o]) { d[o] = v; d[o + 1] = earth * 255; } }); }
+  // a trail from a to b: half its width, how earthy it is (0 grey gravel, 1 forest earth, -1 for a greenway). Red: metres inside its edge
+  way(ax, ay, bx, by, half, earth) { this.nearWay = true; this.band(ax, ay, bx, by, half, (d, o, v) => { if (v > d[o]) { d[o] = v; d[o + 1] = earth < 0 ? 255 : earth * 192; } }); }
   // calls put for each cell around the way from a to b, with how far inside its edge that lies, as the map says it: 255 for EDGE metres inside, 0 for as many outside
   band(ax, ay, bx, by, half, put) {
     const d = this.map.image.data, R = half + EDGE, ux = bx - ax, uy = by - ay, ll = ux * ux + uy * uy || 1, X = this.x - HALF, Y = this.y - HALF, on = (v) => Math.min(N - 1, Math.max(0, Math.round(v / CELL - .5)));
@@ -139,8 +139,12 @@ export class Litter {
 // that wanders. What is left of the mapped path outside of it grows over. way_: distance inside the edge (m), how earthy it is, and how close to a lake (see bank)
 export const WAYS = `
   vec3 way_ = vec3(-4., 0., 0.); if (vert < .5 && (m == 2 || m == 3 || m == 6 || m == 8 || m == 9 || m == 10)) {
-    vec4 w_ = trailAt(p); way_ = w_.xyz; if (w_.a > .5 && (m == 3 || m == 6)) way_.x = -4.;      // paving stays
-    if (way_.x > -2.5) {
+    vec4 w_ = trailAt(p); way_ = vec3(w_.x, min(1., w_.y * (255. / 192.)), w_.z); if (w_.a > .5 && (m == 3 || m == 6)) way_.x = -4.;      // paving stays
+    // A gravel greenway takes the edges of the path triangles. Keep the same gravel, without painting over the adjoining lawn.
+    if (w_.g > .875) {
+      if (way_.x > -2.5 && (m == 3 || m == 6)) { m = 33; way_.xy = vec2(max(.8, way_.x), 0.); }
+      else way_.x = -4.;
+    } else if (way_.x > -2.5) {
       way_.x = trailEdge(p, way_.x);
       if (way_.x > 0.) m = 33;
       else if (m == 3 || m == 6) m = way_.y > .3 ? 9 : 2;      // neighbouring gravel stays gravel

@@ -17,6 +17,7 @@ import { checkFlicker } from './check-flicker.mjs';
 import { checkRoofs, sayRoof } from './check-roofs.mjs';
 import { checkBalconies, sayBalcony } from './check-balconies.mjs';
 import { checkMachines, sayMachine } from './check-machines.mjs';
+import { checkBumps, sayBump } from './check-bumps.mjs';
 import { checkQuays } from './check-quays.mjs';
 import { checkHumps, sayHump } from './check-humps.mjs';
 import { checkWaves, sayWaves } from './check-waves.mjs';
@@ -110,6 +111,13 @@ export const JOBS = {
   async shore(city) {
     for (const [ok, text] of sayShore(checkShore(city))) report(ok, `${city} ${text}`);
     const { metres, places } = await checkWaterside(city); atMost(`${city} looks from the water in below the land, along ${(metres / 1000).toFixed(0)} km of shore`, Math.round(places.reduce((n, o) => n + o.long, 0)), OPEN, ' m'); for (const o of places.slice(0, 6)) console.log(`      ${sayWaterside(o)}`);
+  },
+  async bumps(city) {
+    const ride = await checkBumps(city); if (!ride) return;
+    atMost(`${city} abrupt ground changes, blocked cycle crossings or long flights on nine rides along ${ride.km.toFixed(2)} km of seawall`, ride.bad.length, 0);
+    for (const b of ride.bad.slice(0, 12)) console.log(`      ${sayBump(b)}`);
+    // Single curbs elsewhere may be real. Keep their locations in the ride log.
+    for (const b of ride.all) if (b.right === 0 && b.speed === 45 && b.curb >= .12 && !ride.bad.includes(b)) console.log(`      Check curb on the route at ${sayBump(b)}`);
   },
   async quays(city) {
     const quays = await checkQuays(city); atMost(`${city} seawall rides that stop halfway, of ${quays.length}`, quays.filter((r) => !r.done).length, 0); for (const r of quays.filter((r) => !r.done)) console.log(`      ${r.name} ${r.how}, ${r.way}, at ${r.at}`);

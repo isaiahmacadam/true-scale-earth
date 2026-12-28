@@ -3,7 +3,8 @@
 // It is a model of its own because the mapped ground goes on below it (overQuay), while the bridge has nothing but water.
 // Its line: OpenStreetMap, a path on a bridge. Its height, its width of 5.3 m, nearly twice that of the
 // bridge's floor, and where its railing ends: federal laser scan 2016. The railing of galvanized steel, the thick timber beside it and
-// the dark planks: photo of 2024 named in olympic-steps.js, looked at only. Guessed: piles, how far the posts stand apart. 3D made with: Claude Opus 5.6
+// the dark planks: photo of 2024 named in olympic-steps.js, looked at only. Guessed: piles, how far the posts stand apart. 3D made with: Claude Opus 5.6, GPT-6.3 Astra (support contact)
+import { pile as support } from '../../../src/city/columns.js';
 import { FINISH } from '../../../src/world/site.js';
 import { HALF, L, P, END, edge, planks } from './canoe-bridge.js';
 
@@ -27,7 +28,7 @@ export function build(s) {
     s.run([[P(u, -WIDE, z), P(u, WIDE, z)], [P(b, -WIDE, y), P(b, WIDE, y)]], [planks], { step: 4, under: .3 });
     for (const v of [1, -1]) {
       const f = [P(u, WIDE * v, z - .3), P(b, WIDE * v, y - .3), P(b, WIDE * v, y), P(u, WIDE * v, z)]; s.panel(...(v > 0 ? f.reverse() : f), edge);
-      if (i < 4) s.rod(P(b, 2.05 * v, 0), P(b, 2.05 * v, z - .3), .14, pile, 9);
+      if (i < 4) { const foot = P(b, 2.05 * v, 0), cap = P(b, 2.05 * v, z - .3); s.rod(foot, cap, .14, pile, 9); support(s, foot, cap, .14, 9); }
     }
     if (i % 2 === 0) { const [x, k] = P((a + b) / 2, 2.2 * (i ? 1 : -1), 0); s.lamp(x, k, z + 1.9, 1.9, { reach: 5, power: .22, glow: false }); }
     if (!i) s.panel(P(u, WIDE, z - .3), P(u, -WIDE, z - .3), P(u, -WIDE, z), P(u, WIDE, z), edge);

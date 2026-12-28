@@ -77,13 +77,15 @@ export class Manners {
     if (p.leap && (p.leap.t += dt) >= p.leap.long) { p.leap = null; M.vx = M.vy = 0; M.land = .3; }
     if (M.land > 0) M.land -= dt;
     // where the two of you will be closest, if both go on like this: when, and how far to which side of your way
-    const own = p.still ? 0 : p.v, ox = cos(p.a) * own, oy = sin(p.a) * own, wx = ox - ux * speed, wy = oy - uy * speed, ww = wx * wx + wy * wy, f = dx * ux + dy * uy, t = speed > .6 && ww > .1 ? max(0, -(dx * wx + dy * wy) / ww) : 99, cx = dx + wx * min(t, 9), cy = dy + wy * min(t, 9), e = cy * ux - cx * uy, now = dy * ux - dx * uy, drift = oy * ux - ox * uy, room = (me.wide || ROOM) + min(.5, speed * .03) + (partner ? abs((partner.y - p.y) * ux - (partner.x - p.x) * uy) * .5 : 0);
+    const own = p.still ? 0 : p.v, ox = cos(p.a) * own, oy = sin(p.a) * own, wx = ox - ux * speed, wy = oy - uy * speed, ww = wx * wx + wy * wy, f = dx * ux + dy * uy, t = speed > .6 && ww > .1 ? max(0, -(dx * wx + dy * wy) / ww) : 99, cx = dx + wx * min(t, 9), cy = dy + wy * min(t, 9), e = cy * ux - cx * uy, now = dy * ux - dx * uy, drift = oy * ux - ox * uy, half = partner ? abs((partner.y - p.y) * ux - (partner.x - p.x) * uy) * .5 : 0, room = (me.wide || ROOM) + min(.5, speed * .03) + half;
     const soon = here && t < (lost ? .5 : mild || partner ? 3.2 : 1.7 + M.late * 1.6) && f > -.4 && (f > .3 || D < 1.6), inWay = soon && abs(e) < room; let ax = 0, ay = 0, quick = 5;
     // nobody is quicker than a person: it takes a moment to see you, longer for whoever looks at a phone
     M.saw = inWay ? M.saw + dt : max(0, M.saw - dt * 2); const awake = mild || M.act || M.saw > .1 + M.late * .3;
     if (struck?.jolt) { const j = struck.jolt, v = j.v * Math.exp(-j.t / .2); ax = j.x * v; ay = j.y * v; quick = 60; p.halt = true; M.act = 'step'; M.calm = .7; }
     else if (inWay && !sits && awake) {
-      if (!M.act) this.choose(p, M, { t, e, now, drift, room, ux, uy, own });
+      // If a blocked pair straddles the rider’s path, look again while
+      // there is time. Once both are on one side, keep that side.
+      if (!M.act || (mild && M.blocked && abs(now) < half && t > 1.2 && !p.leap)) this.choose(p, M, { t, e, now, drift, room, ux, uy, own });
       p.aside = true; if (p.asked !== 'bumped') p.asked = speed < 6 && D < 5; M.calm = .35 + M.late * 1.6;
       // sideways to your way, as fast as it takes to be out of it in time
       const need = room + .14 - M.way * e, left = max(.12, t - .22), go = need / left; p.halt = M.act === 'wait' || (M.act === 'let' && M.way * now > room - .15); if (M.act === 'on') p.hurry = max(p.hurry || 1, this.haste(p, need, left, abs(drift))); else p.hurry = 1;
@@ -201,7 +203,8 @@ export class Manners {
   }
   shift(p, M, x, y, side) {
     const q = this.people.companions?.get(p), ok = (a, b) => this.clear(p, a, b) && (!q || this.clear(q, a, b));
-    if (ok(x, y)) { p.ox += x; p.oy += y; return true; }
+    const open = ok(x, y); if (M) M.blocked = !open;
+    if (open) { p.ox += x; p.oy += y; return true; }
     if (!M) return false;
     if (abs(x) > 1e-4 && ok(x, 0)) { p.ox += x; M.vy = 0; return true; }
     if (abs(y) > 1e-4 && ok(0, y)) { p.oy += y; M.vx = 0; return true; }

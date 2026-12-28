@@ -1,12 +1,13 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Movement in metres and seconds: riding, walking, hills, walls and parked cars.
+import { SHAFT } from '../city/columns.js';
 import { trunks, clearTrunks, offRoot } from './trunks.js';
-import { inside } from '../city/land.js';
+import { floorHeight, inside } from '../city/terrain.js';
 import { CAR_LENGTH, CAR_TOP, carKind, isParked } from '../world/cars.js';
 import { VEHICLES, G, drive, maxSteer } from './vehicles.js'; import { Springs, uneven } from './springs.js';
 
 // Low street furniture you can bump into, jump over or land on: object kind -> half depth, half width, height (metres)
-export const LOW = { 0: [.3, .85, .47], 1: [.17, .17, .75], 2: [.3, .3, 1], 6: [.27, .27, 1.42], 12: [.55, .55, .6], 16: [.09, 1.01, 1.12], 17: [.06, 1.01, 1.11], 18: [.05, 1.01, 1.11], 19: [.07, 1.01, 1.11], 20: [.25, 1.01, .36], 21: [.21, 1.01, .51], 22: [.14, .14, 3.96], 23: [.11, .11, 4.11], 24: [.1, .1, 5.09], 25: [.09, .09, 4.03], 26: [.2, .2, 4.24], 38: [.2, .2, 7], 27: [.07, 1.12, .62], 28: [.1, .1, .78], 29: [.32, .9, .47], 43: [.32, .9, .47], 30: [.28, 1.01, .34] };
+export const LOW = { 0: [.27, 1.22, .43], 1: [.17, .17, .75], 2: [.3, .3, 1], 6: [.27, .27, 1.42], 12: [.55, .55, .6], 16: [.09, 1.01, 1.12], 17: [.06, 1.01, 1.11], 18: [.05, 1.01, 1.11], 19: [.07, 1.01, 1.11], 20: [.25, 1.01, .36], 21: [.21, 1.01, .51], 22: [.14, .14, 3.96], 23: [.11, .11, 4.11], 24: [.1, .1, 5.09], 25: [.09, .09, 4.03], 26: [.2, .2, 4.24], 38: [.2, .2, 7], 27: [.07, 1.12, .62], 28: [.1, .1, .78], 29: [.3, .9, .44], 43: [.32, .9, .44], 30: [.28, 1.01, .34] };
 // Height of the top at a point along the object: a car has a bonnet, a windscreen and a roof.
 export const topAt = (b, lx) => { const h = b.h ?? 1.5; if (!b.car) return b.z + h; const t = clamp((.64 - Math.abs(lx) / b.l) / .26, 0, 1); return b.z + h * (.62 + .38 * t); };
 
@@ -24,7 +25,7 @@ export class Rider {
   place(x, y, look, z) { this.swim?.stop(); if (!this.walk && this.spec.put) return this.spec.put(this, x, y, this.a); this.x = x; this.y = y; this.z = this.t.land?.at(x, y) ?? this.t.surface(x, y, this.t.ground(x, y) + 3); if (z !== undefined) this.z = this.t.surface(x, y, z + .6); if (look) this.a = Math.atan2(look[1] - y, look[0] - x); this.lift = null; this.v = this.wx = this.wy = 0; this.steer = 0; this.base = this.floor = this.own = this.z; this.air = this.on = false; this.vz = this.climb = this.wob = this.kx = this.ky = this.rattle = 0; this.sway.rest(); this.want = 0; if (z > this.z + STEP_UP) { this.z = z; this.air = true; } if (!this.air && this.city.near) { this.still = null; this.gather(); } }
 
   // These floors have just come. Whoever stands where one of them carries them is on it at once, and doesn't rise through its boards. For everybody else nothing changes
-  lifted(floors) { if (this.air || this.on || this.swim?.on || !this.walk && this.spec.move) return; const z = this.t.surface(this.x, this.y, this.feet() + .6); if (z > this.z && floors.some((f) => (f.slope ? f.slope[0] * this.x + f.slope[1] * this.y + f.slope[2] : f.z) === z && inside(f.poly, this.x, this.y))) this.z = this.base = this.floor = this.own = z; }
+  lifted(floors) { if (this.air || this.on || this.swim?.on || !this.walk && this.spec.move) return; const z = this.t.surface(this.x, this.y, this.feet() + .6); if (z > this.z && floors.some((f) => floorHeight(f, this.x, this.y) === z && inside(f.poly, this.x, this.y))) this.z = this.base = this.floor = this.own = z; }
 
   jump() { if (this.swim?.on) return this.swim.climb(); if (this.walk || !this.spec.move) this.want = .14; }                          // pressed just before landing still counts
 
@@ -33,6 +34,9 @@ export class Rider {
     for (const s of this.city.wallsNear(px, py, true)) {
       if (this.bare && s.id === this.bare || s.top < z + STEP_UP || s.bot > z + 1.6 || (s.kind === 3 && this.walk)) continue;      // whatever you are above, you clear, and on foot you go through a door
       const dx = s.bx - s.ax, dy = s.by - s.ay, L = dx * dx + dy * dy || 1, t = clamp(((px + nx - s.ax) * dx + (py + ny - s.ay) * dy) / L, 0, 1), ex = px + nx - s.ax - dx * t, ey = py + ny - s.ay - dy * t, d = Math.hypot(ex, ey);
+      // A tile can arrive around a player. Its columns run clockwise:
+      // the inside face must let the player leave without a shove.
+      if (s.column && dx * ey < dy * ex) continue;
       if (d < r && d > 1e-5) { nx += ex / d * (r - d); ny += ey / d * (r - d); }
     }
     const boxes = this.boxes ||= []; for (const b of boxes) {
@@ -57,9 +61,14 @@ export class Rider {
 
   // parked cars and street furniture within so many metres
   things(R, tiles = this.city.near(this.x, this.y, R), ahead = true) {
-    const b = []; for (const t of tiles) { for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const k = LOW[o[i + 4]]; if (k && Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: k[0], w: k[1], h: k[2] }); } for (let i = 0, o = t.cars || []; i < o.length; i += 5) if (Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R && isParked(o[i + 4], this.city.parked ?? 1)) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: CAR_LENGTH[carKind(o[i + 4])] / 2, w: .95, h: CAR_TOP[carKind(o[i + 4])], car: true }); }
+    const b = []; for (const t of tiles) { for (let i = 0, o = t.objs || []; i < o.length; i += 5) { const k = LOW[o[i + 4]]; if (k && Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: k[0], w: k[1] * Math.abs(t.scales?.[i / 5] ?? 1), h: k[2] }); } for (let i = 0, o = t.cars || []; i < o.length; i += 5) if (Math.abs(o[i] - this.x) < R && Math.abs(o[i + 1] - this.y) < R && isParked(o[i + 4], this.city.parked ?? 1)) b.push({ x: o[i], y: o[i + 1], z: o[i + 2], a: o[i + 3], l: CAR_LENGTH[carKind(o[i + 4])] / 2, w: .95, h: CAR_TOP[carKind(o[i + 4])], car: true }); }
     // Let the automatic rider plan a way round the very same posts. They cannot support wheels.
     if (ahead) for (const [x, y, top, z, w] of trunks({ city: this.city }, this.x, this.y, tiles, R)) b.push({ x, y, z, a: 0, l: w, w, h: top - z, round: true });
+    if (ahead) for (const { columns: p } of tiles) if (p) for (let i = 0; i < p.length; i += SHAFT) {
+      // The first and sixth corners are opposite ends of the diameter.
+      const x = (p[i] + p[i + SHAFT / 2]) / 2, y = p[i + 1], w = p[i] - x;
+      if (Math.abs(x - this.x) < R && Math.abs(y - this.y) < R && this.z < p[i + 4]) b.push({ x, y, z: this.z, a: 0, l: w, w, round: true });
+    }
     return b;
   }
   gather() {                                           // what is close enough to touch, traffic too

@@ -43,7 +43,7 @@ export class Helicopter extends Craft {
       const s = (this.screen = new Screen(.40, .20)).mesh, c = Math.cos(PANEL.tilt), n = Math.sin(PANEL.tilt); s.position.set(...face(.06, .32, .012)); s.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), new THREE.Vector3(-n, c, 0), new THREE.Vector3(-c, -n, 0))); this.inside.add(s); }];
     this.near.add(this.lamps = lamps(LAMPS)); this.far = afar(helicopter(), SLATE); this.g.add(this.far); this.wake = new Wake(scene, [[0, 1.15, 2.4], [0, -1.15, 2.4]]); this.spin = 0; this.angle = 0; this.t = 0; this.due = 0; scene.add(this.g, this.shade = shade(OUTLINE));
   }
-  moor({ x, y, a, wet }, z) { this.still = !wet; this.z = z; this.pose({ x, y, z, a, v: 0, lean: 0, pitch: 0, fl: null }, 0); }
+  moor(at, z) { const { x, y, a, wet } = at; this.at = at; this.still = !wet; this.z = z; this.pose({ x, y, z, a, v: 0, lean: 0, pitch: 0, fl: null }, 0); }
 
   // The rotor takes its time to start and to stop. Fast enough, the eye sees a disc instead of blades.
   turn(power, dt) {
@@ -67,7 +67,7 @@ export class Helicopter extends Craft {
 
   // nobody on board: the rotor runs down, and on water it rocks a little
   busy() { return this.aboard || this.spin > .5; }
-  rest(dt) { this.t += dt; this.aboard = false; this.turn(0, dt); const k = +!this.still; this.g.rotation.x = Math.sin(this.t * 1.1) * .012 * k; this.g.rotation.z = Math.sin(this.t * 1.4) * .008 * k; this.shade.visible = false; this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
+  rest(dt) { this.t += dt; this.aboard = false; this.turn(0, dt); const k = +!this.still; this.g.rotation.x = Math.sin(this.t * 1.1) * .012 * k; this.g.rotation.z = Math.sin(this.t * 1.4) * .008 * k; const p = this.at?.carry?.(dt); if (p) { this.g.position.set(p.x, p.z, -p.y); this.g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); } this.shade.visible = false; this.shine(null); this.wake.update({ x: 0, y: 0, a: 0, v: 0, fl: null }, dt); }
 
   pose(p, dt) {
     const g = this.g, f = p.fl; if (this.aboard = !!f) this.detail(true, true); this.t += dt; g.position.set(p.x, p.z, -p.y); g.rotation.set(p.lean, p.a, p.pitch, 'YZX'); if (!f) return;

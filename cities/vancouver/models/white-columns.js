@@ -63,7 +63,7 @@ export function darkTower(s, F, lines, plan, { LOW, HEAD, TOP, floors, id, up })
     for (const u of [0, w.l - .7]) F.block(w, u, LOW, u + .7, HEAD, -.12, 0, white, { top: false, under: false }); F.rect(w, 0, slot, w.l, TOP, 0, white).rect(w, 0, HEAD, w.l, slot, -.6, shade).quad(w(0, slot, -.6), w(w.l, slot, -.6), w(w.l, slot, 0), w(0, slot, 0), white).quad(w(0, HEAD, 0), w(w.l, HEAD, 0), w(w.l, HEAD, -.6), w(0, HEAD, -.6), white);
     const n = Math.round(w.l / 1.5); for (let i = 0; i <= n; i++) { const u = Math.min(w.l - .36, i * w.l / n); F.block(w, u, HEAD, u + .36, slot, -.6, 0, white, { top: false, under: false }); }
   });
-  const low = plan.map((p) => [...p, TOP]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; F.quad(low[i], low[j], up[j], up[i], roof); } F.flat(up, roof);
+  const low = plan.map((p) => [...p, TOP]); for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; F.quad(low[i], low[j], up[j], up[i], roof); } F.roof(up, roof);
 }
 
 // The pavilion at Dunsmuir Street: one flat white roof over six squares, glass all round

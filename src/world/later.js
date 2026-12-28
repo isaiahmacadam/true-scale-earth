@@ -66,6 +66,8 @@ export function visited(s, [x, y], reach, makes, { solid = false } = {}) {
     if (all.visible && !made) little(work ||= build(), jump); else if (far > reach + 200) { work?.return(); if (made) { all.remove(made); clear(made); } made = work = null; moving = []; }
     if (all.visible && made && now.length) for (const move of moving) move(...now);
   };
+  // what was put together is out of date: it is made anew at once, so nobody sees a gap
+  all.userData.renew = () => { work?.return(); const old = made; made = work = null; if (!old) return; all.remove(old); clear(old); little(work = build(), true); };
   s.moving.push(step); s.afterwards(function* (site) { for (const make of makes) { make(site); yield; } }); return all;
 }
 

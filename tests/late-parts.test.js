@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Parts of the program that come after the start put themselves into what is there already. Nothing may be missing until then, and nothing may be lost when they come.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { registerHooks } from 'node:module';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync, readdirSync } from 'node:fs'; import { execFile } from 'node:child_process'; import { promisify } from 'node:util'; import { registerHooks } from 'node:module'; import { gunzipSync } from 'node:zlib';
 import { VEHICLES } from '../src/play/vehicles.js'; import { Garage } from '../src/play/garage.js'; import { Rider } from '../src/play/rider.js'; import { Engine } from '../src/play/engine.js';
 
 const read = (f) => readFileSync(new URL(`../src/${f}`, import.meta.url), 'utf8'), all = readdirSync(new URL('../src/', import.meta.url), { recursive: true }).filter((f) => f.endsWith('.js'));
@@ -20,6 +20,14 @@ const TAKEOFF = `const { VEHICLES: V } = await import('./src/play/vehicles.js'),
 test('in whatever order the parts come, no number of a vehicle is lost, and the plane takes off by itself without the nose', async () => {
   const run = promisify(execFile), got = await Promise.all([['flight', 'hover', 'boating'], ['boating', 'hover', 'flight'], ['hover', 'flight']].map(async (o) => JSON.parse((await run(process.execPath, ['--input-type=module', '-e', TAKEOFF.replace('ORDER', JSON.stringify(o))], { cwd: new URL('..', import.meta.url) })).stdout)));
   for (const { lost, t } of got) { assert.deepEqual(lost, []); assert.ok(t > 5 && t < 13, `up after ${t.toFixed(1)} s`); } assert.equal(got[1].t, got[0].t); assert.equal(got[2].t, got[0].t);
+});
+
+test('until the streets of the network and their traffic have come, no car is there and nothing asks for one; then they drive', async () => {
+  const { Drive } = await import('../src/world/drive.js'), { parse } = await import('../src/city/format.js'), b = gunzipSync(readFileSync(new URL('../public/data/vancouver/network.bin', import.meta.url))), T = { ground: () => 0, surface: () => 0 }, d = Object.assign(Object.create(Drive.prototype), { t: null, terrain: T, version: 5 });
+  assert.deepEqual(d.cars, []); d.update(1 / 60, {}, {}); d.set('heavy'); assert.equal(d.net, undefined, 'it came with the start');
+  for (const _ of d.start(parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)), await import('../src/life/traffic.js'))); assert.ok(d.net.walks.length > 1000); assert.equal(d.t.net, d.net); assert.equal(d.version, -1, 'the lights are looked for anew');
+  d.set('heavy'); const me = { x: 330, y: 430, a: 0, v: 0 }; for (let i = 0; i < 60; i++) d.t.update(1 / 30, me, i / 30); assert.ok(d.cars.length > 5);
+  assert.match(read('main.js'), /Promise\.all\(\[load\(`\$\{BASE\}network\.\$\{EXT\}`\), import\('\.\/life\/traffic\.js'\)\]\)/, 'asked for beside the data, so that nobody waits for it');
 });
 
 test('until the music is there, what stands in for it has all that anybody reads, and an engine can be heard', () => {
