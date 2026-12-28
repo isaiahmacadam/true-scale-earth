@@ -342,6 +342,32 @@ test('ground that never comes holds nobody for long, however often a worker is r
   Object.assign(city, { workers: [w], blocked: t, waited: 8000 }); now += 250; city.listen(); assert.deepEqual([t.slow, other.slow], [1, 0]); }
 });
 
+test('a missing worker script after a release brings the ride back before the ground deadline', async (test) => {
+  const { Newer } = await import('../src/core/newer.js'), { news } = await import('../src/city/format.js'), { lost } = await import('../src/core/patient.js');
+  const tick = clock(test), before = news.missed;
+  test.after(() => { news.missed = before; lost.clear(); });
+  for (const version of ['new', 'old', 'transient']) {
+    const { city, settle } = world(true, [[0, 0], [10, 0]]), opened = [];
+    city.radius = 1000; city.workers.length = city.each = 1; settle(200);
+    news.missed = 0; lost.clear(); let checks = 0;
+    const newer = new Newer({ news, lost, mark: 'old', look: async () => { checks++; return `<meta name="map" content="${version === 'new' ? 'new' : 'old'}">`; },
+      now: () => ['busy', city.bare(4200, 200, 300)], tell() {}, go: mark => opened.push(mark) });
+    city.workers[0].onerror({ message: 'died' });
+    for (let n = 1; n <= 80; n++) {
+      tick(); city.update(4200, 200); city.here(4200, 200, 0);
+      while (asked.length) {
+        const [w, m] = asked.shift();
+        if (version === 'transient') w.onmessage({ data: answer(m) });
+        else w.onerror({ message: 'missing worker script' });
+      }
+      if (!(n % 4)) await newer.step(1);
+    }
+    assert.equal(checks, 1);
+    assert.deepEqual(opened, version === 'transient' ? [] : [version === 'new' ? 'new' : 'old once more']);
+    assert.equal(city.failed, 0, 'a missing program is not a failed tile');
+  }
+});
+
 test('no worker ever starts: the ride goes on after two minutes, at a corner of four tiles too', (test) => {
   test.mock.timers.enable({ apis: ['setTimeout'] }); test.mock.method(console, 'error', () => {});
   let now = 0; test.mock.method(performance, 'now', () => now);

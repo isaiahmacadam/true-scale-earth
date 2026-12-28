@@ -5,6 +5,7 @@ import { joined } from '../city/markings.js';
 import { ramps } from '../city/ramps.js';
 import * as THREE from 'three';
 import { EXT, columnOf, mark, news } from '../city/format.js';
+import { lost as missingParts } from '../core/patient.js';
 import { Solid } from './solid.js';
 import { soon, shadeNear } from './small.js';
 import { Batch, Pieces, boxAt } from './batch.js';
@@ -74,19 +75,27 @@ export class City extends Solid {
       if (w.spoke && !lame && (!stuck || stuck === t)) this.miss(t);
       else t.state = this.tiles.has(t.id) ? 2 : 0;
     }
-    this.replace();
+    this.replace(!w.spoke || lame);
   }
-  replace() {
+  replace(missing = true) {
+    // The worker's own file can disappear in a release, before it can report a failed tile.
+    news.missed++;
     if (++this.lost <= 6) {
       this.hiring++;
       setTimeout(() => { this.hiring--; this.hire(); this.pump(); }, 500 * this.lost);
-    } else if (!this.workers.length) globalThis.loading?.stale();
+    } else if (!this.workers.length) {
+      globalThis.loading?.stale();
+      // A release of code alone keeps the map's mark. Use the same single retry as for a missing import.
+      if (missing && this.blocked && !this.hiring && !this.reported && navigator.onLine !== false) {
+        this.reported = true; missingParts.add(new Error('tile worker'));
+      }
+    }
   }
   // Three times in a row, then it is lost, and nobody waits for it. It is still asked for now and then, after one minute, two, and then every four: a visit can last an hour, and a connection comes back
   miss(ref) { ref.tries = (ref.tries || 0) + 1; const lost = ref.tries >= 3; ref.state = lost ? 3 : this.tiles.has(ref.id) ? 2 : 0; if (lost) { ref.next = performance.now() + 60000 * Math.min(4, 2 ** (ref.tries - 3)); this.failed += !ref.lost; ref.lost = true; ref.slow = 0; } news.missed++; }
   found(ref) { ref.tries = ref.slow = 0; if (ref.lost) { ref.lost = false; this.failed--; } }
-  // whether ground is missing within r metres that did not come after three tries
-  bare(x, y, r) { return this.index.some((t) => t.lost && this.dist(t, x, y) < r); }
+  // A rider without a worker can be stranded even before a tile has had three tries.
+  bare(x, y, r) { return this.index.some((t) => (t.lost || t === this.blocked && !t.near && !this.workers.length) && this.dist(t, x, y) < r); }
   listen() {
     const now = performance.now(), gap = Math.min(2000, now - (this.heard ?? now)); this.heard = now;
     for (const w of [...this.workers]) {
