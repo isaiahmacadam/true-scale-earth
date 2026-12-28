@@ -86,6 +86,15 @@ test('F ends every choice that waits, and leaves the hands on the ride alone', a
     const t = await game(false), b = begin(t), from = t.garage.now; F[0](t); const now = t.garage.now; assert.notEqual(now, from); t.step(30, b.held); if (/G may/.test(what)) t.lift('KeyV'); else b.up(); await settle(); t.step(30); assert.equal(t.garage.now, now, what); assert.deepEqual(t.did, [], what); assert.ok(!t.ui.q('.ways').classList.contains('held'), what);
   }
 });
+test('asking to walk while looking sideways never turns the plane in flight', async () => {
+  await import('../src/play/flight.js');
+  const t = await game(false), { env, garage } = t, r = env.rider;
+  garage.join('seaplane', { g: {} }); garage.last = 'seaplane'; r.spec = VEHICLES.seaplane; r.fl = { up: true };
+  env.flying = () => !r.walk && !!r.spec.move; env.head.yawTo = .9; const heading = r.a;
+  t.press('KeyV'); t.step(20); t.press('Digit1'); t.lift('Digit1'); t.lift('KeyV'); t.step();
+  assert.equal(garage.now, 'seaplane'); assert.equal(r.a, heading);
+  t.press('KeyF'); t.lift('KeyF'); assert.equal(garage.now, 'seaplane'); assert.equal(r.a, heading);
+});
 test('a report out of a pause ends what was begun in it, and the pause goes on', async () => {
   for (const flies of [false, true]) for (const [what, begin] of Object.entries(BEGUN)) for (const early of [true, false]) {
     const t = await game(flies), name = `${what}, ${flies ? 'in the air' : 'on the street'}`; t.pause(true); const b = begin(t), still = () => flies ? t.drone && !t.drone.flies : t.env.paused; if (what === 'Space') continue; t.did.length = 0; t.report(); if (early) b.up(); await settle(); t.step(10, early ? [] : b.held); assert.ok(still(), name); t.form(); if (!early) b.up(); await settle(); t.step(10); assert.ok(still(), `${name}: the pause goes on`); assert.deepEqual(t.did, [], name); const { keys, boost, stick, drag } = state(t); assert.deepEqual({ keys, boost, stick, drag }, { keys: [], boost: false, stick: false, drag: false }, name);
