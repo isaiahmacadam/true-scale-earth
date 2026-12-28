@@ -1,6 +1,6 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // Canada Place: the pier with its walk-round deck, the podium with the five sails, the round hall, the hall at the harbour
-// end and the hotel at the street. Outlines and heights are read from the federal LiDAR (2016), finishes from photos (2022).
+// end and the hotel at the street. Outlines and heights are read from the federal LiDAR (2016), finishes from photos (2022). 3D made with: Claude Opus 5.6
 import * as THREE from 'three';
 import { FINISH } from '../../../src/world/site.js';
 import { tents } from '../../../src/world/tent.js';

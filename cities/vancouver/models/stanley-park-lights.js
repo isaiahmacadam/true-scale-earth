@@ -1,7 +1,7 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // The light at Prospect Point and the evening gun on the Stanley Park seawall. The light at Brockton Point: brockton-point.js. Positions, heights and outlines: federal laser scan 2018 and
 // OpenStreetMap. Looks: photos on Wikimedia Commons, 2006 to 2024. Heights also from the Coast Guard's list of lights.
-// Inner details that no photo shows are guesses.
+// Inner details that no photo shows are guesses. 3D made with: Claude Opus 5.6
 const white = { c: '#e9e8e2', r: .62, finish: 7 }, red = { c: '#b3271f', r: .45 }, dark = { c: '#2b2f31', r: .6 }, glow = { c: '#ffe9c4', r: .3, glow: 1 }, pane = { c: '#b9cfd4', r: .08, m: .2 };
 const mossy = { c: '#6f7164', r: .95, finish: 7 }, pale = { c: '#aca89d', r: .9, finish: 7 }, rust = { c: '#6b4634', r: .75 }, pipe = { c: '#9aa0a2', r: .4, m: .6 }, roof = { c: '#3f6d57', r: .5, m: .3, finish: 4 }, mesh = { c: '#6d7577', r: .5, m: .6 }, iron = { c: '#22282a', r: .5, m: .5 }, bronze = { c: '#5c4c33', r: .5, m: .5 };
 
