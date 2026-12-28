@@ -1,10 +1,10 @@
 // True Scale Earth, © 2026 Isaiah Macadam and contributors. AGPL-3.0-or-later with additional terms: LICENSE-EXCEPTION.md
 // node tools/check-vehicle-depth.mjs [--survey] [--others]
-// Newline-delimited JSON. Only the boat test is a gate. The other fleets are a survey.
+// Newline-delimited JSON. Boats and road vehicles also have regression tests.
 import * as THREE from 'three';
 import { boats } from './boat-depth.mjs';
 import { vehicleDepth } from './vehicle-depth.mjs';
-import { carModels, carBlock, CAR_KINDS, taxiSign, poles } from '../src/world/cars.js';
+import { traffic } from './traffic-depth.mjs';
 import { car } from '../src/world/railcar.js';
 import { Site } from '../src/world/site.js';
 import { build as yard } from '../cities/vancouver/models/rail-yard.js';
@@ -31,10 +31,7 @@ function* fleet() {
   }
   yield ['floatplane', floatplane()];
   yield ['helicopter distant', helicopter()];
-  for (const [i, list] of carModels().entries()) for (const [k, g] of list.entries()) yield [CAR_KINDS[i] + ' ' + k, g, k ? { from: 23, to: 330 } : { to: 54 }];
-  yield ['distant traffic', carBlock(34, 1).geo];
-  yield ['taxi sign', taxiSign()];
-  yield ['trolley poles', poles()];
+  yield* traffic();
   for (const front of [1, 0, -1]) yield ['rail car ' + front, car({ front })];
   for (const build of [yard, port]) {
     const s = new Site({ level: () => 0, ground: () => 0 });
@@ -44,7 +41,7 @@ function* fleet() {
 }
 const survey = process.argv.includes('--survey');
 for (const [name, model, options] of fleet()) {
-  const { triangles, thin, hits, reverse, exact } = vehicleDepth(model, { ...options, survey });
+  const { triangles, thin, hits, reverse, exact, late } = vehicleDepth(model, { ...options, survey });
   const d24 = Object.groupBy(hits, h => h.distance);
-  console.log(JSON.stringify({ name, triangles, thin, reverse, exact, d24: Object.fromEntries(Object.entries(d24).map(([d, list]) => [d, list.length])) }));
+  console.log(JSON.stringify({ name, triangles, thin, reverse, exact, late, d24: Object.fromEntries(Object.entries(d24).map(([d, list]) => [d, list.length])) }));
 }
